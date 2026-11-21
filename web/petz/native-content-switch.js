@@ -54,6 +54,7 @@ import {createNativeCasePetPopup} from './native-case-pet-popup.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeAdoptionEligibleBreedCount} from './native-adoption-pet-menu.js';
 import {menuControlKey} from '../shared/ui-availability.js';
+import {PETZ_SPECIES} from './species.js';
 import {LOCAL_FILE_FOLDERS,localFileFolder,localFilesOff,localFileOffKey,localFileKept} from './browser-local-files-types.js';
 
 const nil=x=>x===null||x===0||x===undefined;
@@ -114,7 +115,7 @@ export function createNativeContentSwitch(world,{off=null}={}){
   return false;
  }
  // Breeds. The breed catalog's rows (66a598: file +202, names +102 and +330), in Pick A Pet's order.
- const BREEDS=['catz','dogz','pigz','bunnyz'],breedsOff=()=>BREEDS.some(folder=>count(folder)>0);
+ const BREEDS=PETZ_SPECIES.map(s=>s.key),breedsOff=()=>BREEDS.some(folder=>count(folder)>0);
  const breedRow=i=>{const source=world.global66a598;return Array.isArray(source)?source[i]:nativeLoadInfoRows(source)[i];};
  const breedOff=row=>unticked.size>0&&breedsOff()&&pathOff(breedRow(row).field202);
  // The row to use in place of a drawn one among the first size rows: the same share of the rows that are on, -1 when none is.

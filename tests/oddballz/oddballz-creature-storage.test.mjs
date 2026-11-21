@@ -488,7 +488,7 @@ test('General Options changes the live On-screen Tips preference only on OK and 
   return createOddballzWorld({shelf:{named:()=>rect},eggs:[],creatureProfiles},{width:640,height:480},{next:()=>100});
  }
  const w=await world(db),button=new EventTarget(),form=new EventTarget(),cancel=new EventTarget();
- const tips={focus(){}},grub={focus(){}},popup={focus(){}},dialog={querySelector:()=>form,showModal(){this.open=true;},close(){this.open=false;}};
+ const tips={focus(){}},grub={focus(){}},popup={focus(){}},dialog={querySelector:()=>form,show(){this.open=true;},close(){this.open=false;}};
  const nodes={'oddballz-general':button,'odd-general-dialog':dialog,'odd-general-tips':tips,'odd-general-cancel':cancel,
   'odd-general-grub':grub,'odd-general-grub-row':{hidden:true},'odd-general-feed':{},'odd-general-feed-row':{hidden:true},
   'odd-general-popup':popup,'odd-general-popup-row':{hidden:true}};
@@ -513,7 +513,7 @@ test('General Options changes the live On-screen Tips preference only on OK and 
  assert.equal(restored.shell.field440,0);reopened.close();
 });
 
-test('General Options preserves another playpen’s muted sound when the player changes only the Grub Jar',async()=>{
+test('General Options preserves another playpen’s profile row when the player changes only the Grub Jar',async()=>{
  const {indexedDB}=memoryOrigin(),open=()=>openOddballzStorage({indexedDB});
  const rect={left:0,top:0,right:30,bottom:15,width:30,height:15};
  async function room(){
@@ -526,25 +526,27 @@ test('General Options preserves another playpen’s muted sound when the player 
   }};
   const world=createOddballzWorld(scene,{width:640,height:480},{next:()=>100});
   world.shelfSound={};world.foodOwners=[];
-  const launch=new EventTarget(),form=new EventTarget(),grub={focus(){}},sound={focus(){}};
-  const dialog={querySelector:()=>form,showModal(){this.open=true;},close(){this.open=false;}};
+  const launch=new EventTarget(),form=new EventTarget(),grub={focus(){}};
+  const dialog={querySelector:()=>form,show(){this.open=true;},close(){this.open=false;}};
   const nodes={'oddballz-general':launch,'odd-general-dialog':dialog,'odd-general-cancel':new EventTarget(),
-   'odd-general-tips-row':{},'odd-general-grub-row':{},'odd-general-sound-row':{},'odd-general-grub':grub,'odd-general-sound':sound};
+   'odd-general-tips-row':{},'odd-general-grub-row':{},'odd-general-grub':grub};
   bindOddballzGeneralOptions({getElementById:id=>nodes[id]},world);
-  return {show(){launch.dispatchEvent(new Event('click'));},grub,sound,writes,close:()=>db.close(),
+  return {show(){launch.dispatchEvent(new Event('click'));},grub,db,world,writes,close:()=>db.close(),
    async ok(reject=false){fail=reject;form.dispatchEvent(new Event('submit'));await pending;}};
  }
  const first=await room(),second=await room();
  try{
-  first.show();second.show();assert.equal(second.sound.checked,true);
-  first.sound.checked=false;await first.ok();
+  first.show();second.show();assert.equal(second.world.shell.field432,1);
+  // Another playpen writes a row of the same profile meanwhile (row 43, an earlier build's Play Sound Effects).
+  await first.db.writeToyOptions(new Map([[43,0]]));
   second.grub.checked=true;await second.ok(true);
   second.show();assert.equal(second.grub.checked,true);await second.ok();
   second.show();await second.ok();
   assert.deepEqual(second.writes,[[[47,1]],[[47,1]]]);
  }finally{first.close();second.close();}
  const fresh=await room();
- try{fresh.show();assert.deepEqual([fresh.sound.checked,fresh.grub.checked],[false,true]);}
+ // The peer's row is still there; the world no longer reads it (the Shell word +432 stays set in the port).
+ try{fresh.show();assert.deepEqual([fresh.world.scene.creatureProfiles.toyOptions.get(43),fresh.world.shell.field432,fresh.grub.checked],[0,1,true]);}
  finally{fresh.close();}
 });
 

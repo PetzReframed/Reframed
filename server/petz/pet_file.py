@@ -36,6 +36,8 @@ from __future__ import annotations
 
 import struct
 
+from server.petz.species import ENGINE_TYPES, SPECIES
+
 HEADER = 0x330
 VERSION = 0x0ACB0003
 STATE = b'p.f.magicpetzIII\0'
@@ -53,7 +55,10 @@ MAX_ANCESTRY = 1024
 MAX_DEPTH = 64
 PICTURE_SIZE = (40 + 108 * 3 * 80, 65536)
 FILE_NAME = set(b'\\/:*?"<>|')
-FOLDERS = {'Catz': ('cat', 0), 'Dogz': ('dog', 1), 'Pigz': ('pig', None), 'Bunnyz': ('bunny', None)}
+# A species' run-time folder: its breed files' ending and, for an engine's own species, the species number a pet
+# of it has (the pig and the bunny are taken with either).
+FOLDERS = {row['folder']: (row['extension'][1:], None if 'breed' in row else ENGINE_TYPES[row['engine']])
+           for row in SPECIES}
 
 
 class PetFileError(ValueError):

@@ -428,7 +428,11 @@ export function pointOddballzEgg(egg,w){
  if(oddballzSpriteEdges(egg).leftHolder){
   const taken=takeOddballzEgg(w.crate,w.place,shell,shelf);
   if(!taken.egg){w.held=0;egg.held=0;}
-  else{egg.code=taken.egg.code;egg.player=createOddballzFilmstripPlayer(w.strips(taken.egg.code));w.refreshPlaypenTitle?.();}
+  else{
+   egg.code=taken.egg.code;egg.player=createOddballzFilmstripPlayer(w.strips(taken.egg.code));w.refreshPlaypenTitle?.();
+   // Port addition: the rest of this egg's voice is fetched while the egg wobbles (shelf-sound.js loadEggVoice).
+   w.shelfSound?.loadEggVoice?.(egg.code);
+  }
   putOddballzSpriteAway(egg,taken.egg?0:1,shelf);
   if(taken.rect)setOddballzSpriteRect(egg,taken.rect,stage);
  }

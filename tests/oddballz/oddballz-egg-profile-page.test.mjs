@@ -10,7 +10,7 @@ function setup(eggs=[{name:'Walret',tray:1,slot:7},{name:'Jester',tray:2,slot:4}
  function node(id){
   const n=Object.assign(new EventTarget(),{hidden:false,disabled:false,value:'',files:[],children:[],
    append(child){this.children.push(child);},focus(){doc.activeElement=this;},
-   showModal(){this.open=true;},close(){this.open=false;this.dispatchEvent(new Event('close'));}});
+   show(){this.open=true;},close(){this.open=false;this.dispatchEvent(new Event('close'));}});
   ids.set(id,n);return n;
  }
  const doc={defaultView:new EventTarget(),getElementById:id=>ids.get(id),createElement:()=>node(Symbol())};

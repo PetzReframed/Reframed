@@ -14,8 +14,10 @@ when the game needs it (web/petz/native-application-loader.js); a reader on this
 Version 2 of the form (docs converted-formats.md) also carries sprites, PCM sounds and body animations as packages of
 web/shared/browser-sprite-package.js, browser-sound-flac.js and browser-animation-package.js: converted_places finds
 them in the byte files and has Node make the packages with those modules (tools/petz/bundle_formats.mjs), each kept
-only where it rebuilds its bytes and is smaller after brotli than they are. A sound's stream is the project's own
-encoder's for now: the tree does not hold FLAC streams yet. A form without such a package is version 1, as before.
+only where it rebuilds its bytes and is smaller after brotli than they are. A sound the asset tree holds as a .flac
+file travels as that stream (tree_pictures answers the tree's streams as its "sounds"), with the recipe of the bytes
+the sound has in the byte file; any other PCM sound as the project's own encoder's stream. A form without such a
+package is version 1, as before.
 """
 
 from __future__ import annotations
@@ -46,14 +48,23 @@ def digest(data: bytes) -> str:
     return sha256(data).hexdigest()
 
 
+class TreeForms(dict):
+    """tree_pictures' answer: the tree's pictures, and as "sounds" its FLAC streams ({SHA-256 of the bytes a sound has
+    in the game: its .flac file}, tools/petz/assets/sounds_flac.py streams), which converted_places ships."""
+    sounds: dict = {}
+
+
 def tree_pictures(tree: Path) -> dict:
     """{SHA-256 of the bytes a picture has in the game: (their length, the recipe that rebuilds exactly those bytes,
     the .jxl file)} for every picture the tree records. An RT_BITMAP resource is a packed DIB: the tree records the .bmp
-    file its kind writes, 14 bytes longer, so its recipe loses the file header (and keeps every other field)."""
+    file its kind writes, 14 bytes longer, so its recipe loses the file header (and keeps every other field). The
+    answer also carries the tree's FLAC sounds (TreeForms)."""
     from tools.petz.assets.pictures import expand, palettes
+    from tools.petz.assets.sounds_flac import streams
     tree = Path(tree)
     index = json.loads((tree / "index.json").read_text(encoding="utf-8"))
-    table, found = palettes(tree), {}
+    table, found = palettes(tree), TreeForms()
+    found.sounds = {identity: str(path) for identity, path in streams(tree, index).items()}
     for row in index["modules"]:
         doc = json.loads((tree / row["tree"] / "module.json").read_text(encoding="utf-8"))
         for entry in doc["entries"]:
@@ -148,7 +159,7 @@ def form(data: bytes, places: list, pictures: dict, converted: dict | None = Non
     return head + b"".join(table) + lengths + bytes(rest) + b"".join(packages)
 
 
-def converted_places(files: dict, references: dict, modules: dict, found: dict) -> tuple[dict, dict]:
+def converted_places(files: dict, references: dict, modules: dict, found: dict, sounds: dict | None = None) -> tuple[dict, dict]:
     """The sprites, PCM sounds and body animations of the byte files, beside their pictures: (found with their places
     added, {SHA-256: (kind, package)}). found is picture_places' answer and is not changed.
 
@@ -158,7 +169,12 @@ def converted_places(files: dict, references: dict, modules: dict, found: dict) 
     15 BDT as an animation of one of the ball counts the byte files' BHDs give, anything else as a sprite. It answers
     only packages that rebuild their bytes and are smaller after brotli (quality 5) than those bytes after brotli, so
     most candidates (text, ADPCM sounds, 8-bit sprites) stay where they are. A byte file with no picture and no
-    package stays a plain file."""
+    package stays a plain file.
+
+    sounds ({SHA-256 of a sound's bytes in the game: the asset tree's .flac file of it}, tree_pictures(...).sounds): such
+    a sound's package holds that stream, not one encoded here, with the recipe of the range's own bytes, under the same
+    two conditions. A tree stream that does not rebuild the range's bytes is not used: the sound is packed with the
+    project's encoder, as a sound the tree does not hold as FLAC is."""
     from bisect import bisect_left
     from tools.petz.assets.pe import PeError, read_pe
     ranges, balls = {name: set(spans) for name, spans in references.items()}, set()
@@ -208,7 +224,7 @@ def converted_places(files: dict, references: dict, modules: dict, found: dict) 
                 source.write_bytes(files[name])
                 tasks.append({"file": str(source), "out": str(source) + ".packages", "ranges": chosen[name]})
             job = Path(temp) / f"job-{number}.json"
-            job.write_text(json.dumps({"balls": sorted(balls), "tasks": tasks}), encoding="utf-8")
+            job.write_text(json.dumps({"balls": sorted(balls), "sounds": sounds or {}, "tasks": tasks}), encoding="utf-8")
             running.append((tasks, subprocess.Popen([node, str(FORMATS_BRIDGE), str(job)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)))
         failures = []
         for share, (tasks, process) in zip(shares, running):

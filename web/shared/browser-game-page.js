@@ -1,0 +1,80 @@
+import {BROWSER_GAME_TOP} from './browser-game-area.js';
+// The game page both games show (Petz 5: petz/native-application-page.js; Oddballz: oddballz/app.js): the page's column,
+// the game view with the 1024 by 768 game area in it, the start button with the game's icon over the middle of the game
+// area, the loading line that takes its place, and the notices over the game. What a game does when its start button is
+// pressed is its own.
+
+// Page-owned notices sit over the visible game, outside native mount/replaceChildren.
+// They never change native geometry, capture input or replace the loading/crash UI.
+export function createBrowserGameStatus({status,viewport}){
+ const view=status.ownerDocument.defaultView;let timer=null,revision=0;
+ Object.assign(status.style,{position:'absolute',zIndex:'19',margin:'0',padding:'10px 14px',boxSizing:'border-box',background:'#d4d0c8',color:'#000',border:'2px outset #fff',borderRadius:'0',boxShadow:'1px 1px 0 #000',font:'16px/22px Tahoma, sans-serif',textAlign:'center',overflowWrap:'anywhere',pointerEvents:'none',transform:'translateX(-50%)'});
+ status.dataset.gameStatus='true';viewport.append(status);
+ function position(){
+  if(status.hidden)return;
+  const r=viewport.getBoundingClientRect?.();if(!r)return;
+  const visual=view.visualViewport,x=visual?.offsetLeft??0,y=visual?.offsetTop??0,w=visual?.width??view.innerWidth,h=visual?.height??view.innerHeight;
+  const left=Math.max(r.left,x),right=Math.min(r.right??r.left+r.width,x+w),top=Math.max(r.top,y),bottom=Math.min(r.bottom??r.top+r.height,y+h),width=right-left,height=bottom-top;
+  status.style.visibility=width>24&&height>24?'visible':'hidden';
+  status.style.maxWidth=Math.max(1,width-24)+'px';status.style.maxHeight=Math.max(1,height-16)+'px';status.style.overflow='hidden';
+  status.style.left=((viewport.scrollLeft??0)+left-r.left+width/2)+'px';
+  const noticeHeight=status.offsetHeight||44;
+  status.style.top=((viewport.scrollTop??0)+Math.max(top-r.top+8,Math.min(Math.max(56,top-r.top+8),bottom-r.top-noticeHeight-8)))+'px';
+ }
+ function hide(){revision++;if(timer!==null)view.clearTimeout?.(timer);timer=null;status.hidden=true;}
+ function show(text,role='status',{duration=0,backupReminder=false}={}){
+  status.dataset.backupReminder=String(backupReminder);status.style.background=backupReminder?'#17365d':'#d4d0c8';status.style.color=backupReminder?'#fff':'#000';
+  hide();status.textContent=text;status.setAttribute('role',role);status.setAttribute('aria-live',role==='alert'?'assertive':'polite');status.hidden=false;position();
+  if(role!=='alert'&&duration>0&&typeof view.setTimeout==='function'){const current=revision;timer=view.setTimeout(()=>{if(current===revision)hide();},duration);}
+ }
+ view.addEventListener?.('resize',position);view.addEventListener?.('scroll',position,true);viewport.addEventListener?.('scroll',position);view.visualViewport?.addEventListener('resize',position);view.visualViewport?.addEventListener('scroll',position);
+ return Object.freeze({show,hide,position});
+}
+
+// The frame: page (the column), viewport (the game view), workspace (the game area), overlay with start (the start
+// button) and progress (the loading line: spinner, then label). The viewport holds the workspace and the overlay; the
+// caller puts the viewport in the page and the page in the document. gameLabel names the game area for a screen reader.
+// icon: the picture on the start button (a URL), where it is not Petz 5's.
+// fill (Oddballz, whose playpen is a window of any size): the page is the whole browser window, without the column's
+// width and margins, and the game area fills it instead of being 1024 by 768; it still starts BROWSER_GAME_TOP rows
+// above the game view, so what is placed in it (a game window from that row down, the options panels, the failure
+// window) is placed as in Petz 5. Such a page is not given shared/browser-mobile-layout.js's fit: its game follows
+// the window's size itself.
+export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,fill=false}){
+ const view=doc.defaultView;
+ const page=doc.createElement('main'),start=doc.createElement('button'),viewport=doc.createElement('div'),workspace=doc.createElement('div'),overlay=doc.createElement('div'),progress=doc.createElement('p');
+ // The start button shows the game icon (web/icons, drawn by tools/petz/make_site_icons.py) in place of the word: the
+ // page's sheet below (.run-icon) paints the icon as the button's background, hides the text and gives the button its
+ // raised, pressable look. The word stays the button's text, so it keeps its name for screen readers, and is its tooltip.
+ const runFace=()=>{start.className='run-button run-icon';start.title=t('action.run');start.textContent=t('action.run');};
+ start.type='button';runFace();if(icon)start.style.setProperty('--run-icon',`url(${icon})`);
+ progress.setAttribute('role','status');progress.setAttribute('aria-live','polite');progress.hidden=true;
+ // Native scene maps and backdrop coordinates cover1024x768. Keep that logical
+ // desktop fixed; the outer viewport scrolls when the browser is narrower.
+ // The game area is at the top; failures open a page-owned top-layer report dialog.
+ // The viewport (the game view) shows the workspace from row BROWSER_GAME_TOP down: the workspace sits that far above
+ // the viewport's top, whose overflow clips the main window's caption strip, so the menu bar is the game's top edge.
+ Object.assign(page.style,{maxWidth:'1056px',boxSizing:'border-box',padding:'16px',margin:'0 auto'});Object.assign(viewport.style,{overflow:'auto',width:'100%',position:'relative',marginBottom:'8px'});viewport.dataset.gameView='true';Object.assign(workspace.style,{position:'relative',width:'1024px',height:'768px',marginTop:-BROWSER_GAME_TOP+'px',background:'#285b60',overflow:'hidden'});workspace.setAttribute('aria-label',gameLabel);
+ if(fill){
+  // 100dvh where the browser knows it (a phone's bars): an unknown value leaves the 100vh before it.
+  Object.assign(page.style,{maxWidth:'none',padding:'0',margin:'0',height:'100vh'});page.style.height='100dvh';
+  Object.assign(viewport.style,{overflow:'hidden',height:'100%',marginBottom:'0'});Object.assign(workspace.style,{width:'100%',height:`calc(100% + ${BROWSER_GAME_TOP}px)`});
+ }
+ Object.assign(overlay.style,{position:'absolute',inset:'0',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'16px',pointerEvents:'none',zIndex:'20'});
+ Object.assign(start.style,{pointerEvents:'auto',font:'bold 20px Tahoma, sans-serif',padding:'12px 48px',cursor:'pointer'});
+ Object.assign(progress.style,{margin:'0',padding:'8px 14px',maxWidth:'90%',background:'#000b',color:'#fff',font:'14px Tahoma, sans-serif',borderRadius:'4px',textAlign:'center'});
+ // Loading indicator (port addition, key toolbar.loading_indicator): a 16 px ring before the loading text, shown and
+ // hidden with it. A CSS transform animation on its own layer turns it on the compositor, so it keeps turning while
+ // the main-thread runtime runs a long step; reduced motion pulses its opacity instead. No script drives it.
+ const spinner=doc.createElement('span'),label=doc.createElement('span');spinner.className='petz-loading-indicator';spinner.setAttribute('aria-hidden','true');progress.append(spinner,label);
+ // The page's CSP blocks <style> elements, so the rules are a constructed sheet adopted by the document.
+ // On a small screen the rows of the File, Options, Web and Help menus are 44-pixel touch targets (the bar itself keeps its height).
+ // The start button: the game icon on a raised key that lifts under the pointer and goes down when pressed.
+ // A menu bar's buttons (shared/browser-application-menu-platform.js gives them their look) have the pointer, the
+ // disabled look and the focus outline of the page's plain buttons, at no weight (:where) so a page's own rules stand.
+ if(typeof view.CSSStyleSheet==='function'){const css=new view.CSSStyleSheet();css.replaceSync('.petz-loading-indicator{display:inline-block;box-sizing:border-box;width:16px;height:16px;margin:0 8px 0 0;vertical-align:-3px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;will-change:transform;animation:petz-loading-turn .9s linear infinite}.petz-loading-indicator[hidden]{display:none}@keyframes petz-loading-turn{to{transform:rotate(360deg)}}@keyframes petz-loading-pulse{to{opacity:.3}}@media (prefers-reduced-motion:reduce){.petz-loading-indicator{border-color:#fff;will-change:opacity;animation:petz-loading-pulse 1.2s ease-in-out infinite alternate}}@media (max-width:1055px){[role=menubar] [role=menu] [role^=menuitem]{min-height:44px}}'
+  +'.run-button.run-icon{width:140px;height:128px;padding:0!important;font-size:0!important;color:transparent;background:var(--run-icon,url(/icons/icon-96.png)) center/96px 96px no-repeat,linear-gradient(#fffef4,#efe9cf)!important;image-rendering:pixelated;border:2px solid #1b1b1b;border-radius:16px;box-shadow:0 6px 0 #173b3d,0 12px 20px rgba(0,0,0,.3);transition:transform .08s,box-shadow .08s,filter .08s}.run-button.run-icon:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 0 #173b3d,0 16px 24px rgba(0,0,0,.32);filter:brightness(1.05)}.run-button.run-icon:active:not(:disabled){transform:translateY(5px);box-shadow:0 1px 0 #173b3d,0 3px 6px rgba(0,0,0,.3)}.run-button.run-icon:focus-visible{outline:3px solid #ff0;outline-offset:4px}.run-button.run-icon:disabled{filter:grayscale(.7);opacity:.75;cursor:default}@media(prefers-reduced-motion:reduce){.run-button.run-icon{transition:none}}'
+  +':where([role=menubar]) button{cursor:pointer;border-radius:8px}:where([role=menubar]) button:disabled{opacity:.5;cursor:wait}:where([role=menubar]) button:focus-visible{outline:3px solid #c99257;outline-offset:3px}');doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,css];}
+ overlay.append(start,progress);viewport.append(workspace,overlay);
+ return{page,viewport,workspace,overlay,start,progress,spinner,label,runFace};
+}

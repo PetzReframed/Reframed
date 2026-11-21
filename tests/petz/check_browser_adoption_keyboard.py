@@ -13,7 +13,7 @@ def main():
  out=ROOT/'local/adoption-keyboard';out.mkdir(parents=True,exist_ok=True)
  original=Path(r'D:\Others\Petz 5\Petz 5.exe');data=original.read_bytes();assert hashlib.sha256(data).hexdigest()=='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'
  pe=pefile.PE(data=data);entry=next(x for t in pe.DIRECTORY_ENTRY_RESOURCE.entries if t.id==5 for n in t.directory.entries if n.id==163 for x in n.directory.entries);raw=pe.get_data(entry.data.struct.OffsetToData,entry.data.struct.Size)
- pins={str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in [ROOT/'web/petz/browser-mobile-layout.js',ROOT/'web/petz/browser-intro-dialog-platform.js',ROOT/'web/petz/browser-adoption-name.js']}
+ pins={str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in [ROOT/'web/shared/browser-mobile-layout.js',ROOT/'web/petz/browser-intro-dialog-platform.js',ROOT/'web/petz/browser-adoption-name.js']}
  class Handler(SimpleHTTPRequestHandler):
   extensions_map={**SimpleHTTPRequestHandler.extensions_map,'.mjs':'text/javascript','.js':'text/javascript'}
   def log_message(self,*args):pass

@@ -1,4 +1,4 @@
 {
- "BULBBUZZ1": {"file": "sounds/BULBBUZZ1.wav", "label": "bulbbuzz1", "format": "PCM 16-bit, 22050 Hz, mono, 0.105 s", "lists": {"Toyz/Xmas Light Box.toy SOUNDS_XMAS_L1": [0]}},
- "BULBBUZZ2": {"file": "sounds/BULBBUZZ2.wav", "label": "bulbbuzz2", "format": "PCM 16-bit, 22050 Hz, mono, 0.105 s", "lists": {"Toyz/Xmas Light Box.toy SOUNDS_XMAS_L1": [1]}}
+ "BULBBUZZ1": {"file": "sounds/BULBBUZZ1.flac", "label": "bulbbuzz1", "format": "PCM 16-bit, 22050 Hz, mono, 0.105 s", "lists": {"Toyz/Xmas Light Box.toy SOUNDS_XMAS_L1": [0]}},
+ "BULBBUZZ2": {"file": "sounds/BULBBUZZ2.flac", "label": "bulbbuzz2", "format": "PCM 16-bit, 22050 Hz, mono, 0.105 s", "lists": {"Toyz/Xmas Light Box.toy SOUNDS_XMAS_L1": [1]}}
 }

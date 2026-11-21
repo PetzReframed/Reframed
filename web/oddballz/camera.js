@@ -4,6 +4,7 @@ import {createOddballzBallzCaptureSurface} from './art.js';
 import {drawOddballzBallzFrame} from './draw.js';
 import {createOddballzSurface,drawOddballzFrame} from './playpen.js';
 import {drawOddballzPopBox} from './pop-box.js';
+import {createOddballzRandom} from './raster.js';
 
 const word=value=>value<<16>>16;
 export const hasOddballzPhotoResources=scene=>Boolean(scene.creatures?.size&&scene.drawing&&scene.eggs.length);
@@ -39,19 +40,37 @@ export function prepareOddballzCatPhoto(world,{toys=true}={}){
  return {catRect,bounds,behind,inFront};
 }
 
+// What a photo is drawn on, its top left corner at (left, top) of the stage. The original fills with colour 245.
+// background (port addition, the Background box of the Petz Photo dialog, shared/browser-photo-options.js): the
+// playpen's background is behind instead, as the stage has it at that place (1060:1287: the tile repeated from the
+// stage's corner, playpen.js drawOddballzBackground; black with the lights off, 1060:17ab).
+function fillOddballzPhoto(world,surface,left,top,background,fill){
+ const {scene}=world,{width,height,pixels}=surface;
+ if(!background){pixels.fill(fill);return;}
+ if(!(world.lightsOn??true)){pixels.fill(scene.colours.lookup[0]);return;}
+ const {tile}=scene,wrap=(n,size)=>(n%size+size)%size;
+ for(let y=0;y<height;y++){
+  const source=(tile.height-1-wrap(top+y,tile.height))*tile.stride,row=y*width;
+  for(let x=0;x<width;x++)pixels[row+x]=tile.pixels[source+wrap(left+x,tile.width)];
+ }
+}
+
 // Working 8-bit surface before 1010:469c packages the DIB. The Egg
 // filmstrip and Ballz draw into a new surface with their own origins.
-export function renderOddballzPhoto(world,options){
- const {cat,scene}=world,clear=scene.colours.index(253),background=scene.colours.index(245);
+// fill and clock serve the Transparent box's second drawing (captureOddballzPhoto): the colour in place of 245, and
+// the whisker clock (1040:3033) in place of the stage's.
+export function renderOddballzPhoto(world,options={}){
+ const {cat,scene}=world,clear=scene.colours.index(253),{background=false,fill=scene.colours.index(245),clock=world}=options;
  if(cat.sm.state===0x54){
-  const player=world.resolveSprite(14).player,frame=player.strip.frames[player.current];
+  const egg=world.resolveSprite(14),player=egg.player,frame=player.strip.frames[player.current];
   const surface=createOddballzSurface(frame.width,frame.height);
-  surface.pixels.fill(background);drawOddballzFrame(surface,frame,0,0,clear);
+  fillOddballzPhoto(world,surface,egg.rect?.left??0,egg.rect?.top??0,background,fill);drawOddballzFrame(surface,frame,0,0,clear);
   return surface;
  }
  const {catRect,bounds,behind,inFront}=prepareOddballzCatPhoto(world,options);
  world.shell.field424=100; // 1030:9c8b sets the shell's scale before capture.
- const surface=createOddballzBallzCaptureSurface(bounds.right-bounds.left,bounds.bottom-bounds.top,background);
+ const surface=createOddballzBallzCaptureSurface(bounds.right-bounds.left,bounds.bottom-bounds.top,fill);
+ if(background)fillOddballzPhoto(world,surface,bounds.left,bounds.top,background,fill);
  const lightsOn=world.lightsOn??true;
  function drawPhysical(owner){
   if(owner.type===20){drawOddballzPopBox(owner,world,surface,clear,bounds.left,bounds.top);return;}
@@ -59,7 +78,7 @@ export function renderOddballzPhoto(world,options){
    if(owner.type===25&&owner.holder!==null)return;
    const frame=oddballzCreatureDrawing(owner);
    frame.pose=owner.poseOf(owner.state);frame.point={x:owner.rect.left-bounds.left,y:owner.rect.top-bounds.top};
-   drawOddballzBallzFrame(surface,scene.drawing,frame,lightsOn,world);return;
+   drawOddballzBallzFrame(surface,scene.drawing,frame,lightsOn,clock);return;
   }
   if(owner.player&&owner.holder===null){
    drawOddballzFrame(surface,owner.player.strip.frames[owner.player.current],owner.rect.left-bounds.left,owner.rect.top-bounds.top,clear);
@@ -72,25 +91,36 @@ export function renderOddballzPhoto(world,options){
   frame.attachedBall=cat.attachedBall;
   frame.drawAttachment=()=>drawPhysical(world.resolveSprite(cat.attachedType));
  }
- drawOddballzBallzFrame(surface,cat.being.scene,frame,lightsOn,world);
+ drawOddballzBallzFrame(surface,cat.being.scene,frame,lightsOn,clock);
  if(inFront)drawPhysical(inFront);
  return surface;
 }
 
 // 11b8:55fa sends the hint and shutter for both the loose egg and the
 // hatched creature. Event 9 follows capture on either branch.
-export function captureOddballzPhoto(world,options){
+// transparent (port addition, the Transparent box of the Petz Photo dialog; without background, as there): the same
+// photo is drawn once more on another colour, and a pixel that took both fills had nothing drawn on it: surface.clear
+// holds 1 for it (the alpha channel of the kept photo, oddballzPhotoPng), as Petz 5's photo mask does. The second
+// drawing starts from the whisker clock the first started from, so the two differ in the fill alone and the stage's
+// clock and random stream move as for one photo.
+export function captureOddballzPhoto(world,options={}){
  if(!world.crate.out.length)return null;
  world.shelfSound?.camera();
  world.resolveSprite(30)?.showTip?.(world.retail?9034:9045);
+ const transparent=options.transparent===true&&!options.background;
+ const clock=transparent?{whiskerPhase:world.whiskerPhase,random:createOddballzRandom(world.random?.state)}:null;
  const surface=renderOddballzPhoto(world,options);
+ if(transparent){
+  const other=renderOddballzPhoto(world,{...options,fill:world.scene.colours.index(245)===0?1:0,clock});
+  surface.clear=Uint8Array.from(surface.pixels,(value,i)=>Number(value!==other.pixels[i]));
+ }
  world.event(9);
  return surface;
 }
 
 // Petz stages a lossless RGB PNG for its JPEG XL photo worker. The Oddballz
 // renderer supplies top-down palette indices, so it can enter at the RGB step.
-export function oddballzPhotoPng({width,height,pixels},palette){
+export function oddballzPhotoPng({width,height,pixels,clear=null},palette){
  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||
     width*height>64*1024*1024/3||pixels?.length!==width*height||palette?.length!==768)
   throw Error('An indexed photo and its 256-colour palette are required.');
@@ -99,5 +129,5 @@ export function oddballzPhotoPng({width,height,pixels},palette){
   const source=pixels[i]*3,dest=i*3;
   rgb[dest]=palette[source];rgb[dest+1]=palette[source+1];rgb[dest+2]=palette[source+2];
  }
- return encodePhotoRgbPng({width,height,rgb});
+ return encodePhotoRgbPng({width,height,rgb},clear&&{width,height,clear});
 }

@@ -51,7 +51,7 @@ function coverWorld(){
 test('Close Grubz Hole from General Options closes the open shelf iris until the hand returns',()=>{
  const w=coverWorld();w.scene={};w.foodOwners=[];
  const form=new EventTarget(),button=new EventTarget(),grub={focus(){}};
- const dialog={querySelector:()=>form,showModal(){this.open=true;},close(){this.open=false;}};
+ const dialog={querySelector:()=>form,show(){this.open=true;},close(){this.open=false;}};
  const nodes={'oddballz-general':button,'odd-general-dialog':dialog,'odd-general-grub':grub,
   'odd-general-grub-row':{},'odd-general-tips-row':{},'odd-general-cancel':new EventTarget()};
  bindOddballzGeneralOptions({getElementById:id=>nodes[id]},w);
@@ -89,7 +89,7 @@ test('default jar opens over four ticks; Bars opens on inclusive hover and close
 test('Auto-feed in General Options opens the stocked dispenser while the pointer stays away',()=>{
  const w=coverWorld(),s=w.shelf;w.scene={};w.retail=true;w.foodOwners=[];w.slimeFood={type:24};
  const form=new EventTarget(),button=new EventTarget(),feed={focus(){}},cancel=new EventTarget();
- const dialog={querySelector:()=>form,showModal(){this.open=true;},close(){this.open=false;}};
+ const dialog={querySelector:()=>form,show(){this.open=true;},close(){this.open=false;}};
  const nodes={'oddballz-general':button,'odd-general-dialog':dialog,'odd-general-feed':feed,
   'odd-general-feed-row':{hidden:true},'odd-general-tips-row':{},'odd-general-cancel':cancel};
  const writes=[];w.scene.writeToyOptions=changes=>writes.push([...changes]);

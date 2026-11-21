@@ -3,7 +3,7 @@
 Chooser on (PETZ_GAME_CHOOSER=true, given to the server here): /games/ shows two tiles (cream rounded squares on dark
 teal, each with its game's icon and name), inside the window without sideways scrolling, isolated like the game page
 and without a console error. The keyboard reaches both tiles and opens one; on the phone they are tapped. The
-Oddballz tile opens /oddballz/: the page says it is being built, names its milestone, writes its version record to
+Oddballz tile opens /oddballz/: the page shows no development status, writes its version record to
 its own database (read back here from the browser's IndexedDB), and its link goes back to the chooser. With the
 asset tree (resources/oddballz/; the check writes the Oddballz bundle from it into a folder of its own) the page draws
 the playpen of a first start on its canvas over the space the page gives it (the stage of
@@ -49,9 +49,16 @@ CHOOSER = """()=>{const box=e=>{const r=e.getBoundingClientRect();return[Math.ro
    return{game:a.dataset.game,href:a.getAttribute('href'),name:a.querySelector('.name').textContent,link:box(a),tile:box(tile),icon:box(img),picture:[img.naturalWidth,img.naturalHeight,img.complete],
     background:style.backgroundColor,radius:parseFloat(style.borderTopLeftRadius),shadow:style.boxShadow!=='none',rendering:getComputedStyle(img).imageRendering};})};}"""
 FOCUS = "()=>{const a=document.activeElement;return{game:a?.dataset?.game??null,ring:a?getComputedStyle(a).outlineStyle+' '+getComputedStyle(a).outlineWidth:null};}"
-SHELL = """()=>({title:document.title,isolated:crossOriginIsolated,status:document.getElementById('oddballz-status').textContent,role:document.getElementById('oddballz-status').getAttribute('role'),
- milestone:document.getElementById('oddballz-milestone').textContent,storage:document.getElementById('oddballz-storage').textContent,back:document.getElementById('oddballz-back').getAttribute('href'),
- scroll:[document.documentElement.scrollWidth,innerWidth]})"""
+# The Oddballz page before its start button is pressed: no title area (no header strip, name or status line), the mark
+# on the game window that its version record is kept (a failure of the saved data leaves its key instead), the way back
+# (a command: File > Exit presses it) and the start button with the game's icon, as Petz 5's page has it.
+SHELL = """()=>{const game=document.getElementById('oddballz-window'),start=document.querySelector('button.run-button.run-icon');
+ return{title:document.title,isolated:crossOriginIsolated,titleArea:document.querySelector('header,h1,#oddballz-status,#oddballz-storage')!==null,
+ milestone:document.getElementById('oddballz-milestone')?.textContent??null,storage:game.dataset.storage??null,notice:game.dataset.storageNotice??null,back:document.getElementById('oddballz-back').getAttribute('href'),
+ start:start?[start.hidden,getComputedStyle(start).backgroundImage.includes('/oddballz/icons/icon-192.png')]:null,background:getComputedStyle(document.body).backgroundColor,
+ scroll:[document.documentElement.scrollWidth,innerWidth]};}"""
+READY = "()=>{const d=document.getElementById('oddballz-window').dataset;return d.storage==='ready'||d.storageNotice!==undefined;}"
+START = 'button.run-button.run-icon'
 # The playpen's canvas: its size, where it is on the page, its update count (a first start: milestone 6) and the
 # SHA-256 of its pixels as the browser holds them, all read before the first await so that they belong to one update.
 PLAYPEN = """async()=>{const canvas=document.getElementById('oddballz-playpen'),note=document.getElementById('oddballz-playpen-note'),r=canvas.getBoundingClientRect(),b=document.getElementById('oddballz-stage').getBoundingClientRect();
@@ -153,15 +160,18 @@ def chooser_on(browser, origin, runtime, size, out, folder):
         assert page.url == origin + '/oddballz/', page.url
         assert page.evaluate("""async()=>{const wave=await import('/oddballz/sound-wave.js'),shelf=await import('/oddballz/shelf-sound.js');
           return typeof wave.createOddballzWaveDevice==='function' && typeof shelf.loadOddballzShelfWaves==='function';}""")
-        page.wait_for_function("()=>document.getElementById('oddballz-storage').textContent!==''||document.getElementById('oddballz-status').getAttribute('role')==='alert'")
+        page.wait_for_function(READY)
         shell = page.evaluate(SHELL)
-        assert shell == {'title': 'Oddballz', 'isolated': True, 'status': 'Oddballz is being built.', 'role': 'status', 'storage': 'Saved data: ready.', 'back': '/games/',
-                         'milestone': f"Milestone {STATUS['milestone']} of {STATUS['milestones']}: {STATUS['name']}", 'scroll': [SIZES[size]['viewport']['width']] * 2}, shell
+        assert shell == {'title': 'Oddballz', 'isolated': True, 'titleArea': False, 'storage': 'ready', 'notice': None, 'back': '/games/', 'start': [False, True],
+                         'background': 'rgb(247, 245, 239)', 'milestone': None, 'scroll': [SIZES[size]['viewport']['width']] * 2}, shell
+        # Nothing of the playpen is loaded before the start button is pressed; the press starts it, as on Petz 5's page.
+        assert page.evaluate("()=>document.getElementById('oddballz-playpen').hidden&&document.getElementById('oddballz-playpen-note').textContent===''")
+        page.locator(START).tap() if touch else page.locator(START).click()
         stored = page.evaluate(STORED)
         assert stored['record'] == RECORD and oddballz(stored['names']) == ['oddballz.game.v1'] and not petz(stored['names'] + stored['keys'] + stored['cacheNames']), stored
         page.wait_for_function(PLAYPEN_DONE, timeout=120000); playpen = page.evaluate(PLAYPEN); width, height = SIZES[size]['viewport']['width'], SIZES[size]['viewport']['height']
         if HAS_TREE:
-            # The stage is the space the page gives the playpen; its pixels are Node's for that stage at that update.
+            # The stage is the space the page gives the playpen (the browser window below the menu bar); its pixels are Node's for that stage at that update.
             stage = list(layout(*playpen['area'])[0]); want = pins(folder, [{'civilTime': playpen['civilTime'], 'startupSeed': playpen['startupSeed'], 'sizes': [stage], 'looks': [[0, playpen['updates']]], 'trayOneGlyph': tray_one_glyph(page)}])[0]['steps'][0]
             assert (playpen['hidden'], playpen['size'], playpen['background'], playpen['note'], playpen['rendering']) == (False, stage, 'PLAIN', '', 'pixelated'), playpen
             # A first start (milestone 6): the eggs in their crate, one to drag out.
@@ -169,7 +179,8 @@ def chooser_on(browser, origin, runtime, size, out, folder):
             assert playpen['shelf'] == f"{want['shelf'][0]},{want['shelf'][1]}", (playpen, want)
             x, y, w, h = playpen['box']
             assert x >= 0 and x + w <= width and y >= 0 and y + h <= height, playpen
-            assert page.evaluate(SHELL)['scroll'] == [width] * 2, 'the playpen must not widen the page'
+            after = page.evaluate(SHELL)
+            assert after['scroll'] == [width] * 2 and after['start'] == [True, True], ('the playpen must not widen the page, and the start button is gone', after)
             if out: page.locator('#oddballz-playpen').screenshot(path=str(out / f'playpen-{size}.png'))
         else:
             assert playpen['hidden'] and playpen['note'] == 'The Oddballz art is not on this server.', playpen
@@ -177,14 +188,16 @@ def chooser_on(browser, origin, runtime, size, out, folder):
         if out: page.screenshot(path=str(out / f'oddballz-{size}.png'))
         # More Oddballz data, through its own names: a setting and a cache.
         page.evaluate("async()=>{const {oddballzStorageName}=await import('/oddballz/storage.js');localStorage.setItem(oddballzStorageName('check'),'kept');await(await caches.open(oddballzStorageName('check.v1'))).put('/oddballz/check',new Response('kept'));}")
-        back = page.locator('#oddballz-back')
-        with page.expect_navigation(): back.tap() if touch else back.click()
+        # The way back: File > Exit (the original's command 109).
+        heading, leave = page.locator('#oddballz-menubar [data-ui-control="menu.file"]'), page.locator('#oddballz-menubar [data-ui-command="109"]')
+        heading.tap() if touch else heading.click()
+        with page.expect_navigation(): leave.tap() if touch else leave.click()
         assert page.url == origin + '/games/' and page.locator('a[data-game]').count() == 2, page.url
         result['oddballz'] = shell
         assert not problems, problems
         if HAS_TREE:
             # Another background, by its name in the address.
-            other, more = watched(context); other.goto(origin + '/oddballz/?background=ODD_MOON'); other.wait_for_function(PLAYPEN_DONE, timeout=120000)
+            other, more = watched(context); other.goto(origin + '/oddballz/?background=ODD_MOON'); other.locator(START).click(); other.wait_for_function(PLAYPEN_DONE, timeout=120000)
             moon = other.evaluate(PLAYPEN); want = pins(folder, [{'civilTime': moon['civilTime'], 'startupSeed': moon['startupSeed'], 'sizes': [moon['size']], 'background': 'ODD_MOON', 'looks': [[0, moon['updates']]], 'trayOneGlyph': tray_one_glyph(other)}])[0]
             assert (moon['background'], moon['sha256'], moon['hidden']) == ('ODD_MOON', want['steps'][0]['sha256'], False) and want['background'] == 'ODD_MOON', (moon, want)
             if out: other.locator('#oddballz-playpen').screenshot(path=str(out / f'playpen-moon-{size}.png'))
@@ -207,7 +220,7 @@ def chooser_on(browser, origin, runtime, size, out, folder):
         assert petz(with_game['keys']) and petz(with_game['names']) and with_game['record'] == RECORD, with_game  # Petz 5 saved its own data and left the record
         game.close()
         # Both games' data in one origin; each reset through the game's own code, on the browser's real storage.
-        page, problems = watched(context); page.goto(origin + '/oddballz/'); page.wait_for_function("()=>document.getElementById('oddballz-storage').textContent!==''")
+        page, problems = watched(context); page.goto(origin + '/oddballz/'); page.wait_for_function(READY)
         page.evaluate(PET); before = page.evaluate(STORED)
         assert oddballz(before['keys']) == ['oddballz.check'] and oddballz(before['cacheNames']) == ['oddballz.check.v1'] and before['record'] == RECORD, before
         assert (before['pets'], before['petFiles']) == (1, 1), before
@@ -225,8 +238,8 @@ def chooser_on(browser, origin, runtime, size, out, folder):
         assert (petz(end['names']), petz(end['keys']), petz(end['cacheNames']), end['pets'], end['petFiles']) == (petz(middle['names']), petz(middle['keys']), petz(middle['cacheNames']), middle['pets'], middle['petFiles']), (middle, end)
         assert 'petz-port.frame-rate' in end['keys'] and 'petz-native.application.v1:check' in end['keys'], end
         # The page starts again on an empty database.
-        page.reload(); page.wait_for_function("()=>document.getElementById('oddballz-storage').textContent!==''")
-        again = page.evaluate(STORED); assert again['record'] == RECORD and page.evaluate(SHELL)['status'] == 'Oddballz is being built.', again
+        page.reload(); page.wait_for_function(READY)
+        again = page.evaluate(STORED); assert again['record'] == RECORD and page.evaluate(SHELL)['storage'] == 'ready', again
         assert not problems, problems
         result['resets'] = {'petz5Data': {'keys': len(petz(with_game['keys'])), 'databases': petz(with_game['names']), 'pets': before['pets']},
                             'afterPetz5Reset': {'oddballz': oddballz(after['names'] + after['keys'] + after['cacheNames']), 'petz5Keys': len(petz(after['keys'])), 'pets': after['pets']},
@@ -241,10 +254,11 @@ def no_bundle(browser, origin):
     context = browser.new_context(**SIZES['desktop'])
     try:
         page = context.new_page(); errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto(origin + '/oddballz/'); page.wait_for_function(PLAYPEN_DONE, timeout=120000)
+        page.goto(origin + '/oddballz/'); page.wait_for_function(READY); page.locator(START).click(); page.wait_for_function(PLAYPEN_DONE, timeout=120000)
         playpen, shell = page.evaluate(PLAYPEN), page.evaluate(SHELL)
         assert playpen['hidden'] and playpen['note'] == 'The Oddballz art is not on this server.' and playpen['noteRole'] == 'status', playpen
-        assert shell['status'] == 'Oddballz is being built.' and shell['storage'] == 'Saved data: ready.' and not errors, (shell, errors)
+        # Said in the game window; no failure window (a server without the art is no failure).
+        assert shell['storage'] == 'ready' and page.locator('dialog.petz-crash-dialog').count() == 0 and not errors, (shell, errors)
         return {'note': playpen['note']}
     finally:
         context.close()

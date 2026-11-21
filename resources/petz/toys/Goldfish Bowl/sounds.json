@@ -1,11 +1,11 @@
 {
- "TY_GOLDFISHBOWL-DROP01": {"file": "sounds/TY_GOLDFISHBOWL-DROP01.wav", "label": "ty_goldfishbowl-drop01", "format": "PCM 16-bit, 22050 Hz, mono, 0.920 s", "lists": {"Toyz/Goldfish Bowl.toy SOUNDS_FISH_G1": [0]}},
- "TY_GOLDFISHBOWL-DROP02": {"file": "sounds/TY_GOLDFISHBOWL-DROP02.wav", "label": "ty_goldfishbowl-drop02", "format": "PCM 16-bit, 22050 Hz, mono, 1.007 s", "lists": {"Toyz/Goldfish Bowl.toy SOUNDS_FISH_G1": [1]}},
- "TY_GOLDFISHBOWL-PICK01": {"file": "sounds/TY_GOLDFISHBOWL-PICK01.wav", "label": "ty_goldfishbowl-pick01", "format": "PCM 16-bit, 22050 Hz, mono, 0.832 s", "lists": {"Toyz/Goldfish Bowl.toy SOUNDS_FISH_G1": [2]}},
- "TY_GOLDFISHBOWL-PICK02": {"file": "sounds/TY_GOLDFISHBOWL-PICK02.wav", "label": "ty_goldfishbowl-pick02", "format": "PCM 16-bit, 22050 Hz, mono, 1.022 s", "lists": {"Toyz/Goldfish Bowl.toy SOUNDS_FISH_G1": [3]}},
- "TY_GOLDFISHBOWL-SPLASH01": {"file": "sounds/TY_GOLDFISHBOWL-SPLASH01.wav", "label": "ty_goldfishbowl-splash01", "format": "PCM 16-bit, 22050 Hz, mono, 0.628 s", "lists": {"Toyz/Goldfish Bowl.toy SOUNDS_FISH_G1": [4]}},
- "TY_GOLDFISHBOWL-SPLASH02": {"file": "sounds/TY_GOLDFISHBOWL-SPLASH02.wav", "label": "ty_goldfishbowl-splash02", "format": "PCM 16-bit, 22050 Hz, mono, 0.725 s", "lists": {"Toyz/Goldfish Bowl.toy SOUNDS_FISH_G1": [5]}},
- "TY_GOLDFISHBOWL-SPLASH03": {"file": "sounds/TY_GOLDFISHBOWL-SPLASH03.wav", "label": "ty_goldfishbowl-splash03", "format": "PCM 16-bit, 22050 Hz, mono, 0.773 s", "lists": {"Toyz/Goldfish Bowl.toy SOUNDS_FISH_G1": [6]}},
- "TY_GOLDFISHBOWL-SPLASH04": {"file": "sounds/TY_GOLDFISHBOWL-SPLASH04.wav", "label": "ty_goldfishbowl-splash04", "format": "PCM 16-bit, 22050 Hz, mono, 0.628 s", "lists": {"Toyz/Goldfish Bowl.toy SOUNDS_FISH_G1": [7]}},
- "TY_GOLDFISHBOWL-SPLASH05": {"file": "sounds/TY_GOLDFISHBOWL-SPLASH05.wav", "label": "ty_goldfishbowl-splash05", "format": "PCM 16-bit, 22050 Hz, mono, 0.677 s", "lists": {"Toyz/Goldfish Bowl.toy SOUNDS_FISH_G1": [8]}}
+ "TY_GOLDFISHBOWL-DROP01": {"file": "sounds/TY_GOLDFISHBOWL-DROP01.flac", "label": "ty_goldfishbowl-drop01", "format": "PCM 16-bit, 22050 Hz, mono, 0.920 s", "lists": {"Toyz/Goldfish Bowl.toy SOUNDS_FISH_G1": [0]}},
+ "TY_GOLDFISHBOWL-DROP02": {"file": "sounds/TY_GOLDFISHBOWL-DROP02.flac", "label": "ty_goldfishbowl-drop02", "format": "PCM 16-bit, 22050 Hz, mono, 1.007 s", "lists": {"Toyz/Goldfish Bowl.toy SOUNDS_FISH_G1": [1]}},
+ "TY_GOLDFISHBOWL-PICK01": {"file": "sounds/TY_GOLDFISHBOWL-PICK01.flac", "label": "ty_goldfishbowl-pick01", "format": "PCM 16-bit, 22050 Hz, mono, 0.832 s", "lists": {"Toyz/Goldfish Bowl.toy SOUNDS_FISH_G1": [2]}},
+ "TY_GOLDFISHBOWL-PICK02": {"file": "sounds/TY_GOLDFISHBOWL-PICK02.flac", "label": "ty_goldfishbowl-pick02", "format": "PCM 16-bit, 22050 Hz, mono, 1.022 s", "lists": {"Toyz/Goldfish Bowl.toy SOUNDS_FISH_G1": [3]}},
+ "TY_GOLDFISHBOWL-SPLASH01": {"file": "sounds/TY_GOLDFISHBOWL-SPLASH01.flac", "label": "ty_goldfishbowl-splash01", "format": "PCM 16-bit, 22050 Hz, mono, 0.628 s", "lists": {"Toyz/Goldfish Bowl.toy SOUNDS_FISH_G1": [4]}},
+ "TY_GOLDFISHBOWL-SPLASH02": {"file": "sounds/TY_GOLDFISHBOWL-SPLASH02.flac", "label": "ty_goldfishbowl-splash02", "format": "PCM 16-bit, 22050 Hz, mono, 0.725 s", "lists": {"Toyz/Goldfish Bowl.toy SOUNDS_FISH_G1": [5]}},
+ "TY_GOLDFISHBOWL-SPLASH03": {"file": "sounds/TY_GOLDFISHBOWL-SPLASH03.flac", "label": "ty_goldfishbowl-splash03", "format": "PCM 16-bit, 22050 Hz, mono, 0.773 s", "lists": {"Toyz/Goldfish Bowl.toy SOUNDS_FISH_G1": [6]}},
+ "TY_GOLDFISHBOWL-SPLASH04": {"file": "sounds/TY_GOLDFISHBOWL-SPLASH04.flac", "label": "ty_goldfishbowl-splash04", "format": "PCM 16-bit, 22050 Hz, mono, 0.628 s", "lists": {"Toyz/Goldfish Bowl.toy SOUNDS_FISH_G1": [7]}},
+ "TY_GOLDFISHBOWL-SPLASH05": {"file": "sounds/TY_GOLDFISHBOWL-SPLASH05.flac", "label": "ty_goldfishbowl-splash05", "format": "PCM 16-bit, 22050 Hz, mono, 0.677 s", "lists": {"Toyz/Goldfish Bowl.toy SOUNDS_FISH_G1": [8]}}
 }

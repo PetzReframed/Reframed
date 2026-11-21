@@ -9,7 +9,7 @@ import {listeners,menuElement} from './oddballz-menubar-fixture.mjs';
 // that platform on a small document and check Oddballz's part: the menu's content, the commands' buttons, its keys.
 const t=createBrowserI18n().t,read=name=>fs.readFileSync(new URL('../../web/oddballz/'+name,import.meta.url),'utf8');
 const element=menuElement;
-const CAPTIONS={'oddballz-photos-open':'Saved Photos','odd-file-import':'Import Egg Profile…','odd-file-install':'Install Egg…'};
+const CAPTIONS={'oddballz-photos-open':'Picture Gallery...','odd-file-import':'Import Egg Profile...','odd-file-install':'Install Egg...','oddballz-sound':'Sound Options...'};
 const sourcesOf=rows=>rows.flatMap(row=>Array.isArray(row)?(row[2]?[row[2]]:[]):sourcesOf(row.rows));
 function fixture({fullScreen=true,hidden=[]}={}){
  const nodes=new Map(),clicked=[],state={modal:false,departures:0,fullScreen:0};
@@ -48,14 +48,15 @@ test('the Oddballz bar is the shared bar with the original menu 1000 rows the po
  // Its corner: the full screen icon alone. Oddballz has no backup or save, so neither of those icons.
  assert.deepEqual(f.bar.children.slice(3).map(node=>node.dataset.portCommand),['full-screen']);
  f.bar.children[3].click();assert.equal(f.state.fullScreen,1);
- assert.deepEqual(f.texts(f.open('menu.file')),['Saved Photos','Import Egg Profile…','Install Egg…','Exit']);
+ assert.deepEqual(f.texts(f.open('menu.file')),['Picture Gallery...','Import Egg Profile...','Install Egg...','Exit']);
  assert.equal(f.panel().style.background,'ButtonFace');assert.equal(f.panel().style.top,'22px');
  const options=f.open('menu.options');
- assert.deepEqual(f.texts(options),['General Options...','Toy Options...','-','Cleanup Playpen','Restore Original Colors']);
- assert.deepEqual(options.children.map(node=>node.dataset.uiCommand).filter(Boolean),['111','112','106']);
+ // Sound Options... (a port addition, command 61603) follows General Options, as in Petz 5's Options menu.
+ assert.deepEqual(f.texts(options),['General Options...','Sound Options...','Toy Options...','-','Cleanup','Restore Original Colors']);
+ assert.deepEqual(options.children.map(node=>node.dataset.uiCommand).filter(Boolean),['111','61603','112','106']);
  // A submenu opens in place of its row, as Petz 5 Reframed's Import From does.
  f.row(options,'Restore Original Colors').click();
- assert.deepEqual(f.texts(options),['General Options...','Toy Options...','-','Cleanup Playpen','(menu)']);
+ assert.deepEqual(f.texts(options),['General Options...','Sound Options...','Toy Options...','-','Cleanup','(menu)']);
  assert.deepEqual(f.texts(options.children.at(-1)),['Everything','-','Oddballz','Grubz','Liqui-Food','Locopop']);
  assert.deepEqual(options.children.at(-1).children.map(node=>node.dataset.uiCommand).filter(Boolean),['117','113','114','115','116']);
  const help=f.open('menu.help');
@@ -66,12 +67,12 @@ test('the Oddballz bar is the shared bar with the original menu 1000 rows the po
 });
 
 test('a row is its command button: shown, greyed, chosen and its heading with it',()=>{
- const f=fixture({hidden:['oddballz-toys','odd-restore-colors','oddballz-help-topics','oddballz-order','oddballz-startup','oddballz-get-info','oddballz-about']});
+ const f=fixture({hidden:['oddballz-sound','oddballz-toys','odd-restore-colors','oddballz-help-topics','oddballz-order','oddballz-startup','oddballz-get-info','oddballz-about']});
  assert.deepEqual(['menu.file','menu.options','menu.help'].map(key=>f.heading(key).hidden),[false,false,true]);
  f.nodes.get('oddballz-cleanup').disabled=true;
  let options=f.open('menu.options');
- assert.deepEqual(f.texts(options),['General Options...','-','Cleanup Playpen']);
- const cleanup=f.row(options,'Cleanup Playpen');assert.equal(cleanup.disabled,true);cleanup.fire('click');
+ assert.deepEqual(f.texts(options),['General Options...','-','Cleanup']);
+ const cleanup=f.row(options,'Cleanup');assert.equal(cleanup.disabled,true);cleanup.fire('click');
  assert.deepEqual(f.clicked,[]);assert.ok(oddballzMenuOpen(f.bar));
  f.row(options,'General Options...').click();
  assert.deepEqual(f.clicked,['oddballz-general']);assert.equal(oddballzMenuOpen(f.bar),false);assert.equal(f.doc.activeElement,f.heading('menu.options'));
@@ -83,10 +84,10 @@ test('a row is its command button: shown, greyed, chosen and its heading with it
 });
 
 test('a dialog opened from the bar gives the focus back to its heading',()=>{
- const f=fixture(),dialog=f.add('oddballz-cleanup-dialog','DIALOG',{open:false,showModal(){this.open=true;},close(){this.open=false;}});
+ const f=fixture(),dialog=f.add('oddballz-cleanup-dialog','DIALOG',{open:false,show(){this.open=true;},close(){this.open=false;}});
  const cancel=f.add('oddballz-cleanup-cancel');f.add('oddballz-cleanup-yes');
  let cleanups=0;bindOddballzCleanup(f.doc,{cleanupPlaypen:()=>cleanups++},()=>{});
- f.row(f.open('menu.options'),'Cleanup Playpen').click();
+ f.row(f.open('menu.options'),'Cleanup').click();
  assert.equal(dialog.open,true);assert.equal(f.doc.activeElement,cancel);
  cancel.click();assert.equal(dialog.open,false);assert.equal(cleanups,0);assert.equal(f.doc.activeElement,f.heading('menu.options'));
 });
@@ -95,19 +96,21 @@ test('the original menu keys work on the shared bar: Alt letters, arrows, row le
  const f=fixture();
  assert.equal(f.key('ArrowDown'),false);assert.equal(f.key('x'),false);
  assert.ok(f.key('f',{altKey:true}));assert.ok(oddballzMenuOpen(f.bar));
- const file=f.panel();assert.equal(f.doc.activeElement,f.row(file,'Saved Photos'));
+ const file=f.panel();assert.equal(f.doc.activeElement,f.row(file,'Picture Gallery...'));
  assert.equal(f.key('ArrowDown',{ctrlKey:true}),false);assert.equal(f.key('ArrowDown',{shiftKey:true}),false);
- assert.ok(f.key('ArrowDown'));assert.equal(f.doc.activeElement,f.row(file,'Import Egg Profile…'));
+ assert.ok(f.key('ArrowDown'));assert.equal(f.doc.activeElement,f.row(file,'Import Egg Profile...'));
  assert.ok(f.key('ArrowUp'));assert.ok(f.key('ArrowUp'));assert.equal(f.doc.activeElement,f.row(file,'Exit'));
  assert.ok(f.key('ArrowRight'));assert.equal(f.doc.activeElement,f.row(f.panel(),'General Options...'));
- assert.ok(f.key('ArrowLeft'));assert.equal(f.doc.activeElement,f.row(f.panel(),'Saved Photos'));
+ assert.ok(f.key('ArrowLeft'));assert.equal(f.doc.activeElement,f.row(f.panel(),'Picture Gallery...'));
  assert.ok(f.key('ArrowLeft'));assert.equal(f.doc.activeElement,f.row(f.panel(),'Help...'));
  // Escape closes the menu and gives the bar the focus (the shared bar's own key).
  assert.ok(f.key('Escape'));assert.equal(oddballzMenuOpen(f.bar),false);assert.equal(f.doc.activeElement,f.heading('menu.file'));
  assert.equal(f.key('g'),false);assert.equal(f.key('O',{ctrlKey:true,altKey:true}),false);
- assert.ok(f.key('O',{altKey:true}));assert.equal(f.key('s'),false);
+ assert.ok(f.key('O',{altKey:true}));assert.equal(f.key('z'),false);
  assert.ok(f.key('g',{repeat:true}));assert.deepEqual(f.clicked,[]);
  assert.ok(f.key('G'));assert.deepEqual(f.clicked,['oddballz-general']);assert.equal(oddballzMenuOpen(f.bar),false);
+ // The port's Sound Options... row has a letter of its own, one the original's Options menu leaves free.
+ assert.ok(f.key('o',{altKey:true}));assert.ok(f.key('s'));assert.deepEqual(f.clicked,['oddballz-general','oddballz-sound']);assert.equal(oddballzMenuOpen(f.bar),false);
  // Restore Original Colors opens in place; its rows' letters then choose.
  for(const [letter,id] of [['e','everything'],['o','oddball'],['g','grubz'],['f','tube'],['l','lollipop']]){
   assert.ok(f.key('o',{altKey:true}));assert.ok(f.key('r'));
@@ -133,19 +136,21 @@ test('the press that dismisses an open menu does nothing in the playpen',()=>{
  const panel=f.open('menu.help');press(panel.children[0]);assert.ok(oddballzMenuOpen(f.bar));
 });
 
-test('the page has the bar on the playpen’s top edge, below the header strip, and its commands out of sight',()=>{
+test('the page has the bar on the playpen’s top edge, no header strip, and its commands out of sight',()=>{
  const html=read('index.html'),css=read('style.css'),app=read('app.js');
- // The game window: the bar, then the playpen. A menu's height is held to this window by the shared platform.
- assert.match(html,/<div id="oddballz-window">\s*<nav id="oddballz-menubar" aria-label="Oddballz" hidden><\/nav>\s*<main id="oddballz-stage">/);
- assert.match(html,/<\/header>\s*<div id="oddballz-commands" hidden>/);
+ // The game window: the bar, then the playpen. A menu's height is held to this window by the shared platform. It is
+ // not shown until the page has put it in the game area.
+ assert.match(html,/<div id="oddballz-window" hidden>\s*<nav id="oddballz-menubar" aria-label="Oddballz" hidden><\/nav>\s*<div id="oddballz-stage">/);
+ assert.match(html,/<body>\s*<div id="oddballz-commands" hidden>/);
  assert.doesNotMatch(html,/<details|<summary|oddballz-main-menu/);
- // The way back, the name and the status lines stay in the header strip.
- const header=html.match(/<header>([\s\S]*?)<\/header>/)[1];
- for(const id of ['oddballz-back','oddballz-status','oddballz-milestone','oddballz-storage'])assert.match(header,new RegExp(`id="${id}"`));
- assert.match(header,/<h1>Oddballz<\/h1>/);assert.doesNotMatch(header,/<button|<nav/);
+ // No title area: no header strip, no name, no status line. The way back is a command (File > Exit presses it).
+ assert.doesNotMatch(html,/<header|<h1|oddballz-status"|oddballz-storage|oddballz-milestone/);
  const commands=html.match(/<div id="oddballz-commands" hidden>([\s\S]*?)\n  <\/div>/)[1];
- for(const id of [...sourcesOf(ODDBALLZ_MENU),'odd-restore-colors'])assert.match(commands,new RegExp(`id="${id}"`),id);
- // The system colours are the light ones Petz 5 Reframed's page gives its bar; nothing else of the bar's look is Oddballz's.
- assert.match(css,/#oddballz-menubar\{flex:none;color-scheme:light\}/);assert.doesNotMatch(css,/details|summary|\[role=/);
+ for(const id of [...sourcesOf(ODDBALLZ_MENU),'odd-restore-colors','oddballz-back'])assert.match(commands,new RegExp(`id="${id}"`),id);
+ // Nothing of the bar's look is Oddballz's: its place in the game window alone. The page's sheet for both games
+ // (shared/browser-game-page.js) gives a menu bar's buttons their pointer, disabled look and focus outline.
+ assert.match(css,/#oddballz-menubar\{flex:none\}/);
+ assert.doesNotMatch(css,/#oddballz-menubar\)? button|details|summary|\[role="?menu|header/);
+ assert.match(read('../shared/browser-game-page.js'),/:where\(\[role=menubar\]\) button\{cursor:pointer;border-radius:8px\}/);
  assert.match(app,/from '\.\.\/shared\/browser-application-menu-platform\.js'/);assert.doesNotMatch(app,/browser-menubar\.js|\/petz\//);
 });

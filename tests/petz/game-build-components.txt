@@ -571,3 +571,11 @@ tests/shared/browser-sprite-package.test.mjs
 tests/petz/browser-container-form.test.mjs
 tests/oddballz/oddballz-leave-checkpoint-storage.test.mjs
 tests/oddballz/oddballz-sound-output-independence.test.mjs
+tests/petz/native-pigs-bunnies.test.mjs
+tests/oddballz/oddballz-sound-package-bundle.test.mjs
+tests/shared/browser-game-page-fill.test.mjs
+tests/oddballz/oddballz-creature-voice.test.mjs
+tests/oddballz/oddballz-suckling-attach-request.test.mjs
+tests/oddballz/oddballz-toy-sound-stop.test.mjs
+tests/oddballz/oddballz-sound-options.test.mjs
+tests/oddballz/oddballz-photo-background-transparent.test.mjs

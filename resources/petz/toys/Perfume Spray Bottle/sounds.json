@@ -1,4 +1,4 @@
 {
- "PERFSPRAY01": {"file": "sounds/PERFSPRAY01.wav", "label": "perfspray01", "format": "PCM 16-bit, 22050 Hz, mono, 1.040 s", "lists": {"Toyz/Perfume Spray Bottle.toy SOUNDS_SPRA_P1": [0]}},
- "PERFSPRAY02": {"file": "sounds/PERFSPRAY02.wav", "label": "perfspray02", "format": "PCM 16-bit, 22050 Hz, mono, 3.422 s", "lists": {"Toyz/Perfume Spray Bottle.toy SOUNDS_SPRA_P1": [1]}}
+ "PERFSPRAY01": {"file": "sounds/PERFSPRAY01.flac", "label": "perfspray01", "format": "PCM 16-bit, 22050 Hz, mono, 1.040 s", "lists": {"Toyz/Perfume Spray Bottle.toy SOUNDS_SPRA_P1": [0]}},
+ "PERFSPRAY02": {"file": "sounds/PERFSPRAY02.flac", "label": "perfspray02", "format": "PCM 16-bit, 22050 Hz, mono, 3.422 s", "lists": {"Toyz/Perfume Spray Bottle.toy SOUNDS_SPRA_P1": [1]}}
 }

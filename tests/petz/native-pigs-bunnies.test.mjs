@@ -17,7 +17,7 @@ import {nativePigsBunniesFilePath,nativePigBunnyBreed,nativeSamePigBunnyBreed,na
 import {createBrowserPigsBunniesSetting,createBrowserGeneralOptionsExtension,BROWSER_PIGS_BUNNIES_KEY,BROWSER_PIGS_BUNNIES_KEYS} from '../../web/petz/browser-general-options-extension.js';
 const PIG={pig:true,bunny:false},BUNNY={pig:false,bunny:true};
 
-const source=name=>readFileSync(new URL(`../../web/${name}`,import.meta.url),'utf8');
+const source=name=>readFileSync(new URL(`../../web/petz/${name}`,import.meta.url),'utf8');
 
 test('the switch moves only Pig.dog and Bunny.cat, and only when on',()=>{
  assert.equal(nativePigsBunniesFilePath('C:/Petz/Resource/Dogz/Pig.dog',true),'C:\\Petz\\Resource\\Pigz\\Pig.pig');
@@ -108,7 +108,8 @@ test('every gate keeps the original condition and adds only a switch-guarded pig
  // A breed module's pet (Pig, Bunny, Sheepdog: moved reference head, own films) is deleted by its own slot 0.
  for(const name of['native-lnz-appearance-descriptor.js','native-pet-child-restoration.js','native-pet-lnz-libraries.js'])assert.match(source(name),/getNativeBreedVtableEvidence\(t\)\?createNativeBreedDeletion\(world\)\.invoke\((a|pet),t,0,/);
  // nativePigBunnyBreed answers a pig or a bunny only while its own animal is on.
- assert.match(source('native-pigs-bunnies.js'),/return \(name === 'Pig\.dog' && on\.pig\) \|\| \(name === 'Bunny\.cat' && on\.bunny\) \? name : null;/);
+ // The breed's file name is the species table's (species.js: Pig.dog, Bunny.cat) and the answer needs that animal's switch.
+ assert.match(source('native-pigs-bunnies.js'),/return PETZ_HOSTED_SPECIES\.some\(s => s\.original === name && on\[s\.animal\]\) \? name : null;/);
  // The worker runtime: a change made in the worker reaches the page (code, not a comment), which keeps each animal's own box.
  assert.match(source('browser-native-application-worker.js'),/^ const pigsBunnies=createBrowserPigsBunniesSetting\(\{initial:pigs\}\);pigsBunnies\.subscribe\(value=>post\(\{k:'pigsBunnies',v:value\}\)\);/m);
  assert.match(source('browser-native-application-host.js'),/case 'pigsBunnies':for\(const which of \['pig','bunny'\]\)pigsBunnies\?\.set\(which,data\.v\?\.\[which\]===true\);break;/);

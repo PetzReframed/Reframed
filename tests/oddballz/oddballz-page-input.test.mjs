@@ -2,6 +2,7 @@
 // No bundle, original resource, drawing loop or browser is started by these fixtures.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import * as page from '../../web/oddballz/app.js';
 import {createOddballzPointer,createOddballzShell,sampleOddballzShell} from '../../web/oddballz/input.js';
 import {createOddballzSprite,pointOddballzEgg} from '../../web/oddballz/egg.js';
@@ -12,6 +13,9 @@ function target(){
   count(){return [...listeners.values()].reduce((sum,list)=>sum+list.length,0);},
   emit(type,values={}){const event={type,clientX:30,clientY:40,button:0,detail:1,timeStamp:1000,preventDefault(){this.prevented=true;},...values};for(const fn of listeners.get(type)??[])fn(event);return event;}};
 }
+// An event over a dialog's window. No Oddballz dialog is modal (owner, 2026-11-21: "All menus should not stop the
+// game"): a dialog owns what happens over it while it is open, and the playpen beside it plays on.
+const over=dialog=>({target:{closest:selector=>dialog.open&&selector.includes('dialog[open]')?dialog:null}});
 function fixture(onPhysicalMove,eggInfoDialog,eggNameDialog,dialogs={},documentState={},signal){
  assert.equal(typeof page.bindOddballzPlaypenPointer,'function','the mounted page exposes its actual pointer binding');
  const canvas=Object.assign(target(),{dataset:{},getBoundingClientRect:()=>({left:10,top:20,width:200,height:150})}),win=target(),doc=Object.assign(target(),documentState),captures=new Set(),released=[];
@@ -87,34 +91,34 @@ test('opening the naming dialog after a two-finger release frees the first touch
  const {x,y}=f.pointer;assert.deepEqual([...f.captures],[1]);
  dialog.open=true;dialog.emit('focusin');assert.equal(f.captures.size,0);
  f.touch('pointermove',1,{clientX:170,clientY:140});f.touch('pointerup',1,{clientX:170,clientY:140});
- f.touch('pointerdown',3);assert.equal(f.captures.size,0);
- assert.deepEqual([f.pointer.x,f.pointer.y],[x,y]);
- dialog.open=false;f.touch('pointerdown',4,{timeStamp:1100});assert.deepEqual(f.sample(),[1,0,0]);
+ assert.equal(f.captures.size,0);assert.deepEqual([f.pointer.x,f.pointer.y],[x,y]);
+ // The prompt is still open and is not modal: a new finger on the playpen beside it plays on.
+ f.touch('pointerdown',4,{timeStamp:1100});assert.equal(f.captures.size,1);assert.deepEqual(f.sample(),[1,0,0]);
 });
 
 for(const id of ['oddballz-photos','toy-tunes-dialog']){
- test(id+' gives the modal ownership of mouse and touch input until it closes',()=>{
+ test(id+' owns the mouse over its window and takes the touch it opens under; the playpen beside it plays on',()=>{
   const dialog=target(),f=fixture(()=>{},undefined,undefined,{[id]:dialog});
   f.touch('pointerdown',1);const {x,y}=f.pointer;
   dialog.open=true;dialog.emit('focusin');
   assert.equal(f.captures.size,0);
-  f.canvas.emit('mouseleave',{clientX:160,clientY:40});
-  f.win.emit('mousemove',{clientX:125,clientY:30});f.win.emit('mouseup',{clientX:125,clientY:30});
-  f.touch('pointerdown',2,{clientX:145,clientY:35});
+  f.canvas.emit('mouseleave',{clientX:160,clientY:40,relatedTarget:over(dialog).target});
+  f.win.emit('mousemove',{clientX:125,clientY:30,...over(dialog)});f.win.emit('mouseup',{clientX:125,clientY:30,...over(dialog)});
   assert.deepEqual([f.pointer.x,f.pointer.y],[x,y]);assert.equal(f.captures.size,0);
-  dialog.open=false;
+  // Still open: a finger that lands on the playpen (the canvas is its target) is the playpen's.
   f.touch('pointerdown',3,{timeStamp:1100});
-  assert.deepEqual(f.sample(),[1,0,0]);
+  assert.equal(f.captures.size,1);assert.deepEqual(f.sample(),[1,0,0]);
  });
 }
 
-test('moving the desktop window while the photo album is open leaves the playpen pointer still',()=>{
+test('moving the desktop window while the photo album is open moves the playpen pointer as without it',()=>{
  const album=target(),f=fixture(undefined,undefined,undefined,{'oddballz-photos':album});
  Object.assign(f.win,{screenX:20,screenY:30});f.win.emit('mousemove');
  const {x,y}=f.pointer;
+ // The playpen runs on under the album, so its timer sample sees the window move: 30 pixels are 60 of this stage.
  album.open=true;f.win.screenX+=30;f.displaced.sampleWindowMove();
- assert.deepEqual([f.pointer.x,f.pointer.y,f.pointer.windowMoved],[x,y,false]);
- album.open=false;f.win.emit('mousemove',{clientX:53,clientY:60});
+ assert.deepEqual([f.pointer.x,f.pointer.y,f.pointer.windowMoved],[x-60,y,true]);
+ f.win.emit('mousemove',{clientX:53,clientY:60});
  assert.deepEqual([f.pointer.x,f.pointer.y],[86,80]);
 });
 
@@ -236,23 +240,23 @@ test('touching the playpen after reading modeless Help restores the stage Space 
  assert.equal(help.open,true);
 });
 
-test('Egg Info modal mouse movement and release leave the playpen hand at the Info button',()=>{
+test('mouse movement and release over the open Egg Info leave the playpen hand at the Info button',()=>{
  const dialog={open:false},f=fixture(undefined,dialog);
  f.win.emit('mousemove');assert.deepEqual([f.pointer.x,f.pointer.y],[40,40]);
  dialog.open=true;
- f.win.emit('mousemove',{clientX:110,clientY:75});f.win.emit('mouseup',{clientX:110,clientY:75});
+ f.win.emit('mousemove',{clientX:110,clientY:75,...over(dialog)});f.win.emit('mouseup',{clientX:110,clientY:75,...over(dialog)});
  assert.deepEqual([f.pointer.x,f.pointer.y],[40,40]);
  dialog.open=false;f.win.emit('mousemove',{clientX:110,clientY:75});
  assert.deepEqual([f.pointer.x,f.pointer.y],[200,110]);
 });
 
-test('a modal mouseup releases the stage-owned button without moving the hand into the dialog',()=>{
+test('a mouseup over a dialog releases the stage-owned button without moving the hand into the dialog',()=>{
  for(const button of [0,2]){
   const dialog=target(),f=fixture(undefined,dialog);
   f.canvas.emit('mousedown',{button});
   assert.deepEqual(f.sample(),button===0?[1,0,0]:[0,1,0]);
   dialog.open=true;dialog.emit('focusin');
-  const release={clientX:110,clientY:75};
+  const release={clientX:110,clientY:75,...over(dialog)};
   f.win.emit('mouseup',{...release,button:button===0?2:0});
   assert.deepEqual(f.sample(),button===0?[1,0,0]:[0,1,0]);
   f.win.emit('mouseup',{...release,button});dialog.open=false;
@@ -269,11 +273,11 @@ test('a mouseup in the naming dialog reconciles a missed release of the other st
   const heldBit=heldButton===0?1:2,dialogButton=heldButton===0?2:0;
   f.canvas.emit('mousedown',{button:heldButton,buttons:heldBit});f.sample();
   dialog.open=true;dialog.emit('focusin');
-  const release={button:dialogButton,clientX:112,clientY:82};
+  const release={button:dialogButton,clientX:112,clientY:82,...over(dialog)};
   f.win.emit('mouseup',{...release,buttons:heldBit});
   assert.deepEqual(f.sample(),heldButton===0?[1,0,0]:[0,1,0]);
   // The stage button was lifted outside the page. No mousemove or window
-  // blur arrives before the modal's next mouseup, which reports both up.
+  // blur arrives before the dialog's next mouseup, which reports both up.
   f.win.emit('mouseup',{...release,buttons:0});dialog.open=false;
   assert.deepEqual(f.sample(),[0,0,0]);assert.deepEqual([f.pointer.x,f.pointer.y],[40,40]);
   f.canvas.emit('mousedown',{button:heldButton,buttons:heldBit});f.sample();
@@ -289,9 +293,9 @@ test('a naming dialog with both stage buttons down releases only the buttons rep
   dialog.open=true;dialog.emit('focusin');
   const released=remaining===0?2:0;
   // Without a physical mask only the named button is known to have gone up.
-  f.win.emit('mouseup',{button:released,clientX:112,clientY:82});
+  f.win.emit('mouseup',{button:released,clientX:112,clientY:82,...over(dialog)});
   assert.deepEqual(f.sample(),remaining===0?[1,0,0]:[0,1,0]);
-  f.win.emit('mouseup',{button:1,buttons:0,clientX:112,clientY:82});dialog.open=false;
+  f.win.emit('mouseup',{button:1,buttons:0,clientX:112,clientY:82,...over(dialog)});dialog.open=false;
   assert.deepEqual(f.sample(),[0,0,0]);assert.deepEqual([f.pointer.x,f.pointer.y],[40,40]);
  }
 });
@@ -499,7 +503,7 @@ test('a new touch before the next tick supersedes an undelivered tap at its own 
  }
 });
 
-test('opening a modal cancels a completed short tap before it can act on the playpen',()=>{
+test('a dialog taking the keyboard cancels a completed short tap before it can act on the playpen',()=>{
  const dialog=target(),f=fixture(undefined,dialog);
  f.touch('pointerdown',1);f.touch('pointerup',1,{timeStamp:1010});
  dialog.open=true;dialog.emit('focusin');dialog.open=false;
@@ -795,4 +799,101 @@ test('restoring the cached playpen releases the two-finger claim and accepts the
  assert.equal(f.pointer.leftDouble,1,'the completed double tap has not yet been sampled');
  f.win.emit('pagehide',{persisted:true});f.win.emit('blur');f.win.emit('pageshow',{persisted:true});
  assert.equal(f.pointer.active,true);assert.deepEqual(f.sample(),[0,0,0]);
+});
+
+// The dialogs as windows over a running game (owner, 2026-11-21: "All menus should not stop the game"): none is
+// modal, so what a modal dialog had from the browser is the page's own.
+test('the dialog manager puts the dialog opened or pressed last on top, sends Escape as a cancel request and closes nothing at a press outside',()=>{
+ const observers=[];
+ class MutationObserver{constructor(report){this.report=report;this.watched=[];observers.push(this);}observe(node,options){assert.deepEqual(options.attributeFilter,['open']);this.watched.push(node);}}
+ class Event{constructor(type,init={}){this.type=type;this.cancelable=Boolean(init.cancelable);}}
+ const dialog=name=>{
+  const node=target(),style=new Map();
+  return Object.assign(node,{name,open:false,closes:0,layer:()=>style.get('--odd-layer'),
+   style:{setProperty:(key,value)=>style.set(key,value),removeProperty:key=>style.delete(key)},
+   show(){node.open=true;observers[0].report([{target:node}]);},
+   close(){node.open=false;node.closes++;observers[0].report([{target:node}]);},
+   dispatchEvent(event){assert.equal(event.type,'cancel');assert.equal(event.cancelable,true);return !node.emit('cancel').prevented;}});
+ };
+ const general=dialog('general'),help=dialog('help'),name=dialog('name'),all=[general,help,name],bar={children:[]};
+ const doc=Object.assign(target(),{defaultView:{MutationObserver,Event},querySelectorAll:selector=>{assert.equal(selector,'dialog');return all;},getElementById:id=>id==='oddballz-menubar'?bar:null});
+ assert.equal(page.manageOddballzDialogs({defaultView:{}}),null,'a page double without observers is left alone');
+ const manager=page.manageOddballzDialogs(doc);
+ assert.deepEqual(observers[0].watched,all);assert.deepEqual(manager.order(),[]);
+ general.show();help.show();name.show();
+ assert.deepEqual(all.map(node=>node.layer()),['2','3','4'],'under the drop-downs of the menu bar, which are at 10');
+ general.emit('pointerdown');
+ assert.deepEqual(manager.order().map(node=>node.name),['help','name','general']);assert.deepEqual(all.map(node=>node.layer()),['4','2','3']);
+ // A press on the playpen or anywhere outside a dialog closes none of them and changes no order.
+ doc.emit('pointerdown');doc.emit('click');
+ assert.deepEqual(all.map(node=>[node.open,node.closes]),[[true,0],[true,0],[true,0]]);
+ // Escape typed in a dialog is that dialog's, wherever it stands in the order; one without a cancel listener closes.
+ const typedIn=node=>({key:'Escape',target:{closest:selector=>{assert.equal(selector,'dialog[open]');return node;}}});
+ assert.equal(doc.emit('keydown',typedIn(help)).prevented,true);
+ assert.deepEqual([help.open,help.closes,help.layer()],[false,1,undefined]);assert.deepEqual([general.layer(),name.layer()],['3','2']);
+ // Escape typed on the stage goes to the top dialog. Its own cancel listener answers: here it refuses (it is saving).
+ let asked=0;general.addEventListener('cancel',event=>{asked++;event.preventDefault();});
+ assert.equal(doc.emit('keydown',typedIn(null)).prevented,true);assert.deepEqual([asked,general.open,name.open],[1,true,true]);
+ // Not a key of the manager: one a dialog handled itself, a held key, another key, or Escape of an open menu.
+ for(const values of [{defaultPrevented:true},{repeat:true},{key:'Enter'},{isComposing:true}])doc.emit('keydown',{...typedIn(name),...values});
+ bar.children=[{getAttribute:()=>'menu'}];doc.emit('keydown',typedIn(name));bar.children=[];
+ assert.deepEqual([asked,name.open,name.closes],[1,true,0]);
+ doc.emit('keydown',typedIn(name));assert.deepEqual([name.open,name.closes],[false,1]);
+ assert.deepEqual(manager.order(),[general]);
+ // More dialogs than layers: the top one is still under the drop-downs and above all the others.
+ const many=Array.from({length:11},(_,i)=>dialog('extra'+i));all.push(...many);
+ for(const node of many){observers[0].report([{target:Object.assign(node,{open:true})}]);}
+ assert.deepEqual(manager.order().map(node=>node.layer()),['2','2','2','2','2','3','4','5','6','7','8','9']);
+});
+
+test('the background ticker gives turns from a worker while started, falls back to the page timer and leaves nothing running when stopped',()=>{
+ const made=[],timers=new Map();let turns=0,serial=0;
+ class Worker{constructor(url){this.url=String(url);made.push(this);}postMessage(period){this.period=period;}terminate(){this.ended=true;}}
+ const win={setInterval(fn,ms){timers.set(++serial,[fn,ms]);return serial;},clearInterval(id){timers.delete(id);}};
+ const ticker=page.createOddballzBackgroundTicker(win,()=>turns++,{Worker});
+ assert.equal(made.length,0);assert.equal(ticker.running,false);
+ ticker.start();ticker.start();
+ assert.equal(made.length,1);assert.match(made[0].url,/\/web\/oddballz\/background-ticker-worker\.js$/);
+ assert.equal(made[0].period,30,'one turn every update period');assert.equal(timers.size,0);
+ made[0].onmessage({data:0});made[0].onmessage({data:0});assert.equal(turns,2);
+ ticker.stop();assert.equal(made[0].ended,true);assert.equal(ticker.running,false);
+ made[0].onmessage({data:0});assert.equal(turns,2,'a late message of an ended worker is no turn');
+ // A worker the browser refuses: the page's own timer, at the same period.
+ ticker.start();made[1].onerror({});
+ assert.equal(made[1].ended,true);assert.deepEqual([...timers.values()].map(([,ms])=>ms),[30]);
+ [...timers.values()][0][0]();assert.equal(turns,3);
+ ticker.stop();assert.equal(timers.size,0);
+ // No workers at all, and a constructor that throws.
+ for(const Refused of [null,class{constructor(){throw Error('refused');}}]){
+  const own=page.createOddballzBackgroundTicker(win,()=>turns++,{Worker:Refused});
+  own.start();assert.equal(timers.size,1);own.stop();assert.equal(timers.size,0);
+ }
+ // The worker itself: one empty message a period until the page ends it; it runs nothing of the game.
+ const source=readFileSync(new URL('../../web/oddballz/background-ticker-worker.js',import.meta.url),'utf8');
+ assert.doesNotMatch(source,/^\s*import\b/m);
+ const posted=[],intervals=[],self={postMessage:value=>posted.push(value)};
+ new Function('self','setInterval','clearInterval',source)(self,(fn,ms)=>{intervals.push([fn,ms]);return intervals.length;},id=>{intervals[id-1]=null;});
+ self.onmessage({data:30});assert.equal(intervals[0][1],30);intervals[0][0]();intervals[0][0]();assert.deepEqual(posted,[0,0]);
+ self.onmessage({data:0});assert.deepEqual(intervals,[null]);
+});
+
+test('while the page is hidden every profile write is immediate and the checkpoint is repeated only when asked',async()=>{
+ const win=target(),doc=Object.assign(target(),{visibilityState:'visible'}),writes=[],checkpoints=[];
+ const storage={close(){},readCreatureProfiles:async()=>({integers:new Map(),toyOptions:new Map()}),
+  writeCreatureProfile:async(delta,options)=>{writes.push(['creature',options.immediate]);},
+  writeToyOptions:async(changes,guard,options)=>{writes.push(['options',options.immediate]);}};
+ const scene={};
+ const release=await page.bindOddballzCreatureProfiles(scene,{win,doc,openStorage:async()=>storage,
+  onFailure:(key,error)=>assert.fail(error??key),checkpoint:options=>checkpoints.push(options)});
+ const write=async()=>{await scene.writeCreatureProfile({tray:1,slot:0,values:[[20,1]]});await scene.writeToyOptions(new Map([[47,1]]));};
+ await write();release.checkpointHidden();assert.deepEqual(checkpoints,[],'a shown page has no hidden checkpoint');
+ doc.visibilityState='hidden';doc.emit('visibilitychange');
+ assert.deepEqual(checkpoints,[{continuing:true}],'the leave-time checkpoint');
+ // The game runs on in the hidden page, which may be discarded without another event.
+ await write();assert.equal(checkpoints.length,1,'no write of its own at an update');
+ release.checkpointHidden();assert.deepEqual(checkpoints,[{continuing:true},{continuing:true}]);
+ doc.visibilityState='visible';doc.emit('visibilitychange');await write();
+ release.checkpointHidden();assert.equal(checkpoints.length,2);
+ assert.deepEqual(writes,[['creature',false],['options',false],['creature',true],['options',true],['creature',false],['options',false]]);
+ release();
 });

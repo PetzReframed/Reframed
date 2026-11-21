@@ -71,6 +71,12 @@ def verify_manifest(manifest, expected_optional=None):
     if (script.get('source') != {'module': 'common/base', 'type': 'SCP', 'name': 'GRUB', 'path': 'scripts/GRUB.scp'}
             or script.get('resource') != {'size': GRUB_SIZE, 'sha256': GRUB_SHA}):
         raise ValueError('Incorrect original resource for GRUB.scp')
+    # Each creature that hatches has the rest of its voice as one item (bundle.py); without it the creature is
+    # silent for most of its everyday sounds.
+    for code in sorted(installed):
+        voice = manifest['files'].get(f'cat-waves/{code}/voice', {}).get('voice')
+        if not isinstance(voice, dict) or type(voice.get('waves')) is not int or voice['waves'] < 1:
+            raise ValueError(f'Missing creature voice for {code}')
 
 
 def verify_transfer(request, path, raw_size, encoding):
@@ -150,11 +156,11 @@ _WALRET_PROFILE = """async () => {
     const store = await openOddballzStorage();
     try {
         const {integers} = await store.readCreatureProfiles();
-        const status = document.querySelector('#oddballz-storage');
+        const game = document.querySelector('#oddballz-window');
         const dateWords = d => [d.getDate(), d.getMonth()+1, d.getFullYear()-1900];
         return {date:[55,56,57].map(id => integers.get('1/6/'+id) ?? null),
                 navigationDate:dateWords(new Date(performance.timeOrigin)), sampleDate:dateWords(new Date()),
-                alert:status.getAttribute('role') === 'alert' ? status.textContent : null};
+                alert:game.dataset.storageNotice ?? null};
     } finally { store.close(); }
 }"""
 
@@ -342,6 +348,8 @@ def check_browser(origin):
                 page.goto(origin+'/games/', wait_until='domcontentloaded', timeout=remaining())
                 page.locator('a[data-game="oddballz"][href="/oddballz/"]').click(timeout=remaining())
                 page.wait_for_url(origin+'/oddballz/', wait_until='domcontentloaded', timeout=remaining())
+                # The page starts as Petz 5's does: the start button with the game's icon, pressed, loads the playpen.
+                page.locator('button.run-button.run-icon').click(timeout=remaining())
                 canvas = page.locator('#oddballz-playpen')
                 canvas.wait_for(state='visible', timeout=remaining())
                 page.wait_for_function("Number(document.querySelector('#oddballz-playpen')?.dataset.updates)>=2",

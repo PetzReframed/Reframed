@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import os
 
-from tools.petz.assets import fonts, packets, pictures, tables
+from tools.petz.assets import fonts, packets, pictures, sounds_flac, tables
 from tools.petz.assets.index import write_index
 from tools.petz.assets.kinds import is_preview, kind_for, kinds as registered_kinds, owns
 from tools.petz.assets.pe import read_pe, split
@@ -119,6 +119,7 @@ class Placer:
         self.written = set() if written is None else written
         self.rows = {"modules": [], "files": [], "assets": []}
         self.palettes: dict = {}  # colour tables of the pictures written (index.json "pictures")
+        self.sounds = 0  # sounds written as FLAC (index.json "sounds")
 
     def store(self, path: str, payload: bytes, group: str) -> tuple[str | None, bool]:
         """(the first file of this group with the same bytes, whether this one is not written)."""
@@ -129,7 +130,12 @@ class Placer:
         return (first if first != path else None), False
 
     def plain(self, tree: str, key: str, data: bytes, origin: str, row: dict | None) -> None:
-        stored, picture, held = data, None, None
+        stored, picture, held, sound = data, None, None, None
+        if tree.lower().endswith(".wav") and sounds_flac.packs(data):  # a PCM sound is stored as FLAC where that is smaller
+            made = sounds_flac.pack([data])[0]
+            if not isinstance(made, sounds_flac.SoundError) and len(made[1]) < len(data):
+                tree, stored, sound = sounds_flac.stored_name(tree), made[1], sounds_flac.compact(made[0])
+                self.sounds += 1
         if tree.lower().endswith(".bmp") and pictures.packs(data):  # a bitmap is stored as JPEG XL
             tree = pictures.stored_name(tree)
             files = {tree: data}
@@ -152,14 +158,22 @@ class Placer:
             entry["picture"] = picture
         if held:
             entry["pictures"] = held
+        if sound:
+            entry["sound"] = sound
         self.rows["files"].append({k: v for k, v in entry.items() if v is not None})
 
     def module(self, tree: str, key: str, data: bytes, origin: str, row: dict | None, module, manifest: dict) -> dict:
         """Convert a read module (entries with module, install, note and file set) into its folder; returns its doc."""
         files, owner, groups, held = convert(module, self.registered)
         records = pictures.store(files, held, self.palettes)
+        heard = sounds_flac.rename(files, module.entries)  # a PCM sound as <NAME>.flac where that is smaller
+        for path in heard:
+            groups[path] = groups.pop(path[:-len(sounds_flac.SUFFIX)] + ".wav")
+        sounds = sounds_flac.store(files, heard)
+        self.sounds += len(sounds)
         for entry in module.entries:
             entry.picture = records.get(entry.file)
+            entry.sound = sounds.get(entry.file)
         doc = {"format": FORMAT, "install": key, "origin": origin, "size": len(data), "sha256": digest(data)}
         if row:
             doc["manifest"] = row
@@ -207,6 +221,8 @@ def entry_row(entry, kind) -> dict:
         row["note"] = entry.note
     if entry.picture:
         row["picture"] = entry.picture
+    if entry.sound:
+        row["sound"] = entry.sound
     return row
 
 
@@ -235,6 +251,7 @@ def extract(game_dir: Path, out: Path = GAME_ROOT, tree: Path | None = None) -> 
     """The installation (+ the files it lacks, from the existing tree: tree, default out itself, read in memory before
     anything is written) -> the tree in out."""
     pictures.encoder()  # its bitmaps are stored with libjxl's tools: refused before anything is written without them
+    sounds_flac.encoder()  # and its PCM sounds with the reference flac program
     game_dir, out = Path(game_dir).resolve(), Path(out).resolve()
     manifest, rows = inventory(game_dir, Path(tree).resolve() if tree is not None else out)
     font_packets = {key: data for key, data, _, _ in rows if key in FONTS}
@@ -269,6 +286,8 @@ def extract(game_dir: Path, out: Path = GAME_ROOT, tree: Path | None = None) -> 
             placer.plain(tree, key, data, origin, row)
     written = placer.written
     index["pictures"] = {"format": pictures.FORMAT, "palettes": dict(sorted(placer.palettes.items()))}
+    if placer.sounds:
+        index["sounds"] = {"format": sounds_flac.FORMAT}
     for name, payload in write_index(index, registered).items():
         put(out / name, payload, written)
     from server.petz.import_assets import installation_packets

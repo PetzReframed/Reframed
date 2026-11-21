@@ -86,6 +86,8 @@ export function createOddballzCat({retainTrace=true}={}){
   field963b:0,field963d:0,magneticToyPoints:Array.from({length:38},()=>({x:-1,y:-1})),
   magneticToyTypes:new Int16Array(38),
   attachedType:0,attachedBall:-1,trackAttachment:0,attachmentBounds:{left:0,top:0,right:0,bottom:0},
+  //+24c3/+24c5: the attachment asked for through +d4 (1068:4b28).
+  attachRequest:0,attachRequestBall:0,
   tray:-1,slot:-1,code:null,shown:0,holder:'egg',z:0,being:null,events:new Int16Array(10).fill(-1),heard:retainTrace?[]:null,active:0,dangling:0,trace:null});
  //25eb's left-input claim and1429's held-follow latch are the SAME+7e53
  //WORD. Keep the source-address API on the actual inherited storage.

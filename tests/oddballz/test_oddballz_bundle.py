@@ -6,13 +6,15 @@ What the page makes of the bundle is checked in tests/oddballz/oddballz-playpen.
 from hashlib import sha256
 from contextlib import ExitStack
 import json
+import math
 from pathlib import Path, PureWindowsPath
+import shutil
 import struct
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.oddballz.assets.bundle import BUNDLE_ROOT, FORMAT, bundle
+from tools.oddballz.assets.bundle import BUNDLE_ROOT, FORMAT, bundle, sound_packages
 from tools.oddballz.assets.egg_pack import egg_pack, reconstruct_egg_manifest
 from tools.oddballz.assets.tree import BUILD_ROOT, TREE_ROOT, TreeError
 
@@ -610,6 +612,43 @@ class WithoutATreeTests(unittest.TestCase):
         self.assertEqual(BUNDLE_ROOT, BUILD_ROOT / 'bundle')
 
 
+@unittest.skipUnless(shutil.which('node'), 'needs Node.js, as the bundle does for its sounds')
+class SoundPackageTests(unittest.TestCase):
+    """The writer's step for sounds with files made here: Node, through tools/petz/bundle_formats.mjs."""
+
+    @staticmethod
+    def wave(samples, kind=1):
+        # 16-bit PCM, one channel, 22050 Hz; kind is the format tag (1 is PCM).
+        data = struct.pack(f'<{len(samples)}h', *samples)
+        return (b'RIFF' + struct.pack('<I', 36 + len(data)) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, kind, 1, 22050, 44100, 2, 16)
+                + b'data' + struct.pack('<I', len(data)) + data)
+
+    def test_a_pcm_sound_is_packed_and_everything_else_is_left_as_it_is(self):
+        seed, samples = 1, []
+        for i in range(20000):  # a tone under a little noise: far smaller as FLAC than as brotli
+            seed = (seed * 1103515245 + 12345) & 0xffffffff
+            samples.append(round(8000 * math.sin(i / 50)) + (seed >> 16) % 9 - 4)
+        tone = self.wave(samples)
+        made = sound_packages({'tone': tone, 'again': tone, 'adpcm': self.wave(samples[:400], kind=2), 'text': b'not a sound', 'short': b'RIFF'})
+        self.assertEqual(sorted(made), ['again', 'tone'])
+        package = made['tone']
+        self.assertEqual(made['again'], package)
+        self.assertEqual(package[:8], b'PZSF\x01\x00\x00\x00')
+        length = struct.unpack_from('<I', package, 8)[0]
+        recipe = json.loads(package[12:12 + length])
+        self.assertEqual((recipe['format'], recipe['size'], recipe['sha256'], recipe['head']),
+                         ('petz-sound-flac-v1', len(tone), sha256(tone).hexdigest(), tone[:44].hex()))
+        self.assertEqual(package[12 + length:16 + length], b'fLaC')
+        self.assertLess(len(package), len(tone) // 2)
+        self.assertEqual(sound_packages({'text': b'not a sound'}), {})
+
+    def test_without_node_a_bundle_with_sounds_stops_and_one_without_them_does_not_need_it(self):
+        with patch('tools.oddballz.assets.bundle.shutil.which', return_value=None):
+            self.assertEqual(sound_packages({'text': b'not a sound'}), {})
+            with self.assertRaisesRegex(TreeError, 'need Node.js'):
+                sound_packages({'tone': self.wave([0, 1, 2, 3])})
+
+
 @unittest.skipUnless(HAS_TREE, 'needs the asset tree resources/oddballz/')
 class BundleTests(unittest.TestCase):
     @classmethod
@@ -663,6 +702,33 @@ class BundleTests(unittest.TestCase):
                 self.assertEqual(recipe['bits'], 8)
                 self.assertNotIn('palette', recipe)  # the colour table is back in its head
                 self.assertTrue(any(recipe['head'].endswith(table) for table in tables.values()))
+
+    def test_pcm_sounds_travel_as_sound_packages_and_never_beside_their_wav_files(self):
+        base, packed = self.module('sounds/base'), 0
+        for stem in ('EC_OPEN1', 'EC_CLOS1', 'EC_SUCK1'):
+            with self.subTest(stem=stem):
+                entry, row = base[f'sounds/{stem}.wav'], self.manifest['files'][f'sounds/{stem}']
+                original = (TREE_ROOT / 'sounds/base' / entry['file']).read_bytes()
+                record = {'size': entry['size'], 'sha256': entry['sha256']}
+                self.assertEqual((len(original), sha256(original).hexdigest()), (entry['size'], entry['sha256']))
+                self.assertEqual(row['resource'], record)
+                data = (self.out / row['file']).read_bytes()
+                if 'sound' not in row:  # a package that is not smaller: the file itself
+                    self.assertEqual(data, original)
+                    continue
+                packed += 1
+                self.assertEqual(row['sound'], record)
+                # A package: 'PZSF', version 1, the recipe's JSON, then the FLAC stream.
+                self.assertEqual(data[:8], b'PZSF\x01\x00\x00\x00')
+                length = struct.unpack_from('<I', data, 8)[0]
+                recipe = json.loads(data[12:12 + length])
+                self.assertEqual(data[12 + length:16 + length], b'fLaC')
+                self.assertEqual((recipe['format'], recipe['size'], recipe['sha256']), ('petz-sound-flac-v1', entry['size'], entry['sha256']))
+                self.assertEqual(bytes.fromhex(recipe['head']), original[:len(recipe['head']) // 2])
+                self.assertLess(len(data), len(original))
+                self.assertFalse((self.out / (entry['sha256'] + '.bin')).exists())
+        self.assertGreater(packed, 0)
+        self.assertEqual({name for name, row in self.manifest['files'].items() if 'sound' in row} - {f'sounds/{stem}' for stem in ('EC_OPEN1', 'EC_CLOS1', 'EC_SUCK1')}, set())
 
     def test_filmstrips_carry_the_records_of_their_original_flm_and_frame_table(self):
         base = self.module('common/base')

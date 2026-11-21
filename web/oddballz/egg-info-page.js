@@ -3,7 +3,9 @@ import {oddballzPackedPalette} from './playpen.js';
 import {guardPendingEggWrite} from './egg-profile-page.js';
 const canWriteEggInfo=scene=>typeof scene.writeEggInfo==='function'&&scene.canWriteEggInfo?.()!==false;
 
-// Dialog 602 blocks the original message loop. Its shell command is consumed
+// Dialog 602 is a modal dialog of the original, opened from inside its timer handler (11b0:286e); the dialog's message
+// loop still delivers the timer, so the playpen runs on under it. Here it is a window over the running game (app.js
+// manageOddballzDialogs; owner, 2026-11-21: "All menus should not stop the game"). Its shell command is consumed
 // before the browser starts its asynchronous resource read.
 export function bindOddballzEggInfo(doc,world,t,loadData,createBook=createOddballzEggInfo){
  const get=id=>doc.getElementById('egg-info-'+id);
@@ -185,7 +187,7 @@ export function bindOddballzEggInfo(doc,world,t,loadData,createBook=createOddbal
   title.textContent=t('oddballz.eggInfo.title');status.textContent=t('oddballz.eggInfo.loading');
   fields.hidden=true;ok.disabled=next.disabled=prev.disabled=true;
   if(helpButton)helpButton.disabled=true;
-  dialog.showModal();cancel.focus();
+  dialog.show();cancel.focus();
   void load(ticket,code??null,openCode);
  }
  // Menu 102 calls the same first-out slot lookup and dialog directly (11b0:3c0a).
@@ -206,6 +208,11 @@ export function bindOddballzEggInfo(doc,world,t,loadData,createBook=createOddbal
 
 // 11b8:02b2 / 0371. Get Info opens the just-returned slot, without committing
 // the edit. A nonempty OK writes at most 128 characters to profile key 45.
+// The prompt holds nothing of the game: the creature is already in its egg and the egg in its tray when it is asked
+// (egg.js returnOddballzEgg, which has cleared First Time), and the name is written to the egg's slot when it is given,
+// whatever the playpen has done meanwhile (the egg may be out again: the window's title then takes the name). The
+// question is asked once for an egg, so a second egg's first return while the prompt is still open waits its turn
+// (waiting) and is asked when this one is answered.
 export function bindOddballzEggName(doc,world,t,dispatchInfo){
  const dialog=doc.getElementById('egg-name-dialog');
  world.scene.eggNameAvailable=Boolean(dialog);
@@ -214,8 +221,22 @@ export function bindOddballzEggName(doc,world,t,dispatchInfo){
  // Dialog 616 can name a returned egg without opening the separate book (602).
  info.hidden=get('later').hidden=!world.scene.eggInfoAvailable;
  let egg,saving=false,returnFocus;
+ const waiting=[];
+ function ask(next){
+  egg=next;
+  get('prompt').textContent=t('oddballz.eggName.prompt',{breed:egg.name});
+  get('later').textContent=t('oddballz.eggName.later',{breed:egg.name});
+  const writable=canWriteEggInfo(world.scene);
+  status.textContent=writable?'':t('oddballz.eggInfo.saveUnavailable');input.value='';input.disabled=!writable;
+  dialog.show();(writable?input:ok).focus();
+ }
  function close(){
-  dialog.close();returnFocus?.focus();egg=null;
+  dialog.close();egg=null;
+  // An egg that was named meanwhile (Egg Info) is not asked.
+  const names=world.scene.creatureProfiles?.eggNames;
+  let next;
+  while((next=waiting.shift())&&names?.get(next.tray+'/'+(next.slot-1)));
+  if(next)ask(next);else returnFocus?.focus();
  }
  cancel.addEventListener('click',()=>{if(!saving)close();});
  dialog.addEventListener('cancel',event=>{event.preventDefault();if(!saving)close();});
@@ -235,7 +256,7 @@ export function bindOddballzEggName(doc,world,t,dispatchInfo){
    const {tray,slot}=egg;
    await world.scene.writeEggInfo({tray,slot:slot-1,name});
    const profiles=world.scene.creatureProfiles;
-   (profiles.eggNames??=new Map()).set(tray+'/'+(slot-1),name);close();
+   (profiles.eggNames??=new Map()).set(tray+'/'+(slot-1),name);world.refreshPlaypenTitle?.();close();
   }catch{status.textContent=t('oddballz.eggInfo.saveFailed');}
   finally{
    release();
@@ -246,15 +267,12 @@ export function bindOddballzEggName(doc,world,t,dispatchInfo){
  return ()=>{
   if(world.shell.field4===16){
    world.shell.field4=0;
-   if(dialog.open)return true;
-   egg=world.crate.eggs.find(row=>row.tray===world.shell.field20c+1&&row.slot===world.shell.field20e+1);
-   if(egg){
-    get('prompt').textContent=t('oddballz.eggName.prompt',{breed:egg.name});
-    get('later').textContent=t('oddballz.eggName.later',{breed:egg.name});
-    const writable=canWriteEggInfo(world.scene);
-    status.textContent=writable?'':t('oddballz.eggInfo.saveUnavailable');input.value='';input.disabled=!writable;
+   const returned=world.crate.eggs.find(row=>row.tray===world.shell.field20c+1&&row.slot===world.shell.field20e+1);
+   if(returned&&dialog.open){
+    if(returned!==egg&&!waiting.includes(returned))waiting.push(returned);
+   }else if(returned){
     returnFocus=doc.activeElement===doc.body?doc.getElementById('oddballz-playpen'):doc.activeElement;
-    dialog.showModal();(writable?input:ok).focus();
+    ask(returned);
    }
   }
   return dialog.open;

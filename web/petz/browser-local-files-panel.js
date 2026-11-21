@@ -67,6 +67,7 @@
 // data-browser-options (browser-mobile-layout.js).
 import {classicPortPanel,classicPushButton} from '../shared/browser-classic-dialog-style.js';
 import {identifyLocalPetFile} from './browser-local-pet-files.js';
+import {PETZ_SPECIES,PETZ_HOSTED_SPECIES} from './species.js';
 import {BROWSER_GAME_TOP} from '../shared/browser-game-area.js';
 import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {nativeUnixTime} from '../shared/browser-system-time.js';
@@ -75,7 +76,7 @@ import {openBrowserLocalFilesStore,setBrowserLocalFilesActive,setBrowserLocalBre
 const MiB=1024*1024,MAX_AT_ONCE=32,RESULTS_KEPT=16,VOICE='voice';
 // Where the game keeps the pig and the bunny while each is off (native-pigs-bunnies.js): the window lists them in
 // Breeds: Pigz and Breeds: Bunnyz all the same, and not in these folders; and the animal whose choice the box is.
-const PIG_BUNNY_OFF=Object.freeze({pigz:['dogz','pig.dog','pig'],bunnyz:['catz','bunny.cat','bunny']});
+const PIG_BUNNY_OFF=Object.freeze(Object.fromEntries(PETZ_HOSTED_SPECIES.map(s=>[s.key,[s.host,s.original.toLowerCase(),s.animal]])));
 // The place Reload game left (the folder, the chosen row, where both lists were scrolled, the lines about the files added
 // last), read back after the reload: it is checked and bounded like anything that crossed one.
 function reopenedPlace(value){
@@ -414,7 +415,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
      const made=await owner.switch({off:[...next],untick:entry.off?null:{folder,name:entry.name}});
      if(made?.ok!==true){const code=typeof made?.code==='string'?made.code:'other';throw new LocalFileError(BROWSER_LOCAL_FILE_REFUSALS.has('off-'+code)?'off-'+code:code,entry.name);}
      try{p.off=writeBrowserLocalFilesOff(storage,next);}catch(reason){try{await owner.switch({off:[...p.off],untick:null});}catch{}try{onError(reason);}catch{}throw new LocalFileError('browser-quota');}
-     p.chosen=entry.id;return t((entry.off?'localFiles.done.onNow.':'localFiles.done.offNow.')+(['catz','dogz','pigz','bunnyz'].includes(folder)?'breed':folder),{name:entry.label??entry.name});
+     p.chosen=entry.id;return t((entry.off?'localFiles.done.onNow.':'localFiles.done.offNow.')+(PETZ_SPECIES.some(s=>s.key===folder)?'breed':folder),{name:entry.label??entry.name});
     }).then(()=>{if(alive())focusList();});
     return;
    }

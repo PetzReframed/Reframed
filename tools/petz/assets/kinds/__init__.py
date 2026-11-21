@@ -8,7 +8,8 @@ A kind module (tools/petz/assets/kinds/<name>.py) exposes:
   to_files(entries) -> {module-relative path: bytes}; sets entry.file (the file that holds the entry) on every entry
           and may set entry.note (JSON-serializable dict, saved in module.json and handed back to from_files).
           A .bmp file it writes is stored in the tree as <stem>.jxl (tools/petz/assets/pictures.py); from_files receives
-          the same bitmap bytes under that name.
+          the same bitmap bytes under that name. A PCM .wav the sounds kind writes is stored as <stem>.flac
+          (tools/petz/assets/sounds_flac.py), and its from_files receives the same .wav bytes under that name.
   from_files(files, entries) -> {entry: resource bytes}; files = every file of this kind in the module folder.
   prepare(entries)  optional: called once by extract before any to_files, with every entry of every module (data and
           install set), e.g. to find labels in another module's lists. Not called by build: from_files must not need it.
@@ -68,6 +69,7 @@ class Entry:
     module_entries: list = field(default_factory=list, repr=False)  # every entry of the same module (context)
     rva: int = 0             # where the data sits in the module (pipeline-owned; kinds ignore it)
     picture: dict | None = None  # the recipe of a bitmap file the tree stores as JPEG XL (pipeline-owned)
+    sound: dict | None = None  # the recipe of a .wav file the tree stores as FLAC (pipeline-owned)
 
     @property
     def key(self) -> tuple:

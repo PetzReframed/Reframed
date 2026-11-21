@@ -1,5 +1,5 @@
 import {clearOddballzFilmstrip,oddballzFilmstripIdle,oddballzSpriteEdges,queueOddballzFilmstrip,setOddballzSpriteRect,stepOddballzFilmstrip,updateOddballzSprite} from './egg.js';
-import {playOddballzPhysicalSound,prepareOddballzPhysicalSound} from './physical-owner.js';
+import {playOddballzPhysicalSound,prepareOddballzPhysicalSound,stopOddballzPhysicalSound} from './physical-owner.js';
 import {clampOddballzCatScale} from './states.js';
 
 const word=n=>n<<16>>16;
@@ -60,9 +60,9 @@ function handEdges(ball,w){
   if(ball.was.field7e49||!ball.field7e49){w.cursor(4,1);w.event(99);}
  }else if(edge.enteredHolder){
   Object.assign(ball.clampRect,{left:0,top:0,right:0,bottom:0});
-  ball.sound.clear();playOddballzPhysicalSound(ball,99,w.shell);w.cursor(0,0);w.event(100);
+  stopOddballzPhysicalSound(ball);playOddballzPhysicalSound(ball,99,w.shell);w.cursor(0,0);w.event(100);
  }else if(edge.dropped||edge.droppedRight||(!ball.was.field7e47&&ball.field7e47)){
-  ball.sound.clear();
+  stopOddballzPhysicalSound(ball);
   if(!ball.speed){
    clearOddballzFilmstrip(p);queueOddballzFilmstrip(p,'DroppedA');playOddballzPhysicalSound(ball,79,w.shell);
   }else{
@@ -71,7 +71,7 @@ function handEdges(ball,w){
   }
   if(edge.dropped){w.cursor(0,0);w.event(ball.speed>50?103:102);}
  }else if(edge.grabbed||edge.grabbedRight){
-  queueOddballzFilmstrip(p,'GrabbedA');ball.sound.clear();playOddballzPhysicalSound(ball,79,w.shell);
+  queueOddballzFilmstrip(p,'GrabbedA');stopOddballzPhysicalSound(ball);playOddballzPhysicalSound(ball,79,w.shell);
   if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30).showTip(0x2342);w.event(101);}
  }
 }
@@ -90,7 +90,7 @@ export function tickOddballzAtomicBall(ball,w){
   if(!ball.held&&!ball.heldRight)steer(ball,w);
   if(ball.held)growCat(ball,w);
   if(ball.field7f73>200){
-   ball.field7f73=0;w.resolveSprite(28).activate(w,Number(after));ball.sound.clear();
+   ball.field7f73=0;w.resolveSprite(28).activate(w,Number(after));stopOddballzPhysicalSound(ball);
    for(const id of [77,79]){
     const request=prepareOddballzPhysicalSound(ball,id);request.loop=3;ball.sound.admit(request,shell);
    }

@@ -1,8 +1,8 @@
 {
- "MOSQUITO01": {"file": "sounds/MOSQUITO01.wav", "label": "mosquito01", "format": "PCM 16-bit, 22050 Hz, mono, 1.044 s", "lists": {"Toyz/Mosquito.toy SOUNDS_FBUG_M1": [0]}},
- "MOSQUITO02": {"file": "sounds/MOSQUITO02.wav", "label": "mosquito02", "format": "PCM 16-bit, 22050 Hz, mono, 1.494 s", "lists": {"Toyz/Mosquito.toy SOUNDS_FBUG_M1": [1]}},
- "MOSQUITO03": {"file": "sounds/MOSQUITO03.wav", "label": "mosquito03", "format": "PCM 16-bit, 22050 Hz, mono, 1.460 s", "lists": {"Toyz/Mosquito.toy SOUNDS_FBUG_M1": [2]}},
- "MOSQUITO04": {"file": "sounds/MOSQUITO04.wav", "label": "mosquito04", "format": "PCM 16-bit, 22050 Hz, mono, 1.173 s", "lists": {"Toyz/Mosquito.toy SOUNDS_FBUG_M1": [3]}},
- "MOSQUITO05": {"file": "sounds/MOSQUITO05.wav", "label": "mosquito05", "format": "PCM 16-bit, 22050 Hz, mono, 2.518 s", "lists": {"Area/Arabia.env SOUNDS_AREA_ARABIA": [256], "Toyz/Mosquito.toy SOUNDS_FBUG_M1": [4]}},
- "MOSQUITO06": {"file": "sounds/MOSQUITO06.wav", "label": "mosquito06", "format": "PCM 16-bit, 22050 Hz, mono, 4.588 s", "lists": {"Area/Arabia.env SOUNDS_AREA_ARABIA": [257], "Toyz/Mosquito.toy SOUNDS_FBUG_M1": [5]}}
+ "MOSQUITO01": {"file": "sounds/MOSQUITO01.flac", "label": "mosquito01", "format": "PCM 16-bit, 22050 Hz, mono, 1.044 s", "lists": {"Toyz/Mosquito.toy SOUNDS_FBUG_M1": [0]}},
+ "MOSQUITO02": {"file": "sounds/MOSQUITO02.flac", "label": "mosquito02", "format": "PCM 16-bit, 22050 Hz, mono, 1.494 s", "lists": {"Toyz/Mosquito.toy SOUNDS_FBUG_M1": [1]}},
+ "MOSQUITO03": {"file": "sounds/MOSQUITO03.flac", "label": "mosquito03", "format": "PCM 16-bit, 22050 Hz, mono, 1.460 s", "lists": {"Toyz/Mosquito.toy SOUNDS_FBUG_M1": [2]}},
+ "MOSQUITO04": {"file": "sounds/MOSQUITO04.flac", "label": "mosquito04", "format": "PCM 16-bit, 22050 Hz, mono, 1.173 s", "lists": {"Toyz/Mosquito.toy SOUNDS_FBUG_M1": [3]}},
+ "MOSQUITO05": {"file": "sounds/MOSQUITO05.flac", "label": "mosquito05", "format": "PCM 16-bit, 22050 Hz, mono, 2.518 s", "lists": {"Area/Arabia.env SOUNDS_AREA_ARABIA": [256], "Toyz/Mosquito.toy SOUNDS_FBUG_M1": [4]}},
+ "MOSQUITO06": {"file": "sounds/MOSQUITO06.flac", "label": "mosquito06", "format": "PCM 16-bit, 22050 Hz, mono, 4.588 s", "lists": {"Area/Arabia.env SOUNDS_AREA_ARABIA": [257], "Toyz/Mosquito.toy SOUNDS_FBUG_M1": [5]}}
 }

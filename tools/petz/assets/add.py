@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from tools.petz.assets import pictures
+from tools.petz.assets import pictures, sounds_flac
 from tools.petz.assets.extract import Placer, ExtractError, digest, put, read_module
 from tools.petz.assets.index import write_index
 from tools.petz.assets.kinds import kinds as registered_kinds
@@ -115,6 +115,8 @@ def add(rows: list, game: Path = GAME_ROOT, *, log=print) -> list:
         mark_same(index)
         if placer.palettes:
             index["pictures"] = {"format": pictures.FORMAT, "palettes": dict(sorted(placer.palettes.items()))}
+        if placer.sounds:
+            index["sounds"] = {"format": sounds_flac.FORMAT}
         for name, payload in write_index(index, registered).items():
             put(game / name, payload, set())
         check_round_trip(game, sorted(modules))  # after the index: it holds the pictures' colour tables

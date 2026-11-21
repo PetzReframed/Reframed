@@ -1,4 +1,4 @@
-// The Oddballz page while the game is being built (web/oddballz/): its page, its texts, its own saved-data namespace,
+// The Oddballz page (web/oddballz/): its page, its texts, its own saved-data namespace,
 // and that neither game's reset can remove the other's data.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -169,12 +169,13 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
  }
  assert.deepEqual(imports.filter(row=>!row.path.startsWith('./')).map(row=>row.name+' '+row.path),
   ['app.js ../shared/browser-i18n.js','app.js ../shared/browser-application-menu-platform.js','app.js ../shared/browser-back-up-now.js',
-   'app.js ../shared/ui-availability.js','bundle.js ../shared/browser-picture-keep.js',
+   'app.js ../shared/browser-game-page.js','app.js ../shared/browser-crash-dialog.js',
+   'app.js ../shared/ui-availability.js','app.js ../shared/browser-options-panels.js','app.js ../shared/browser-sound-output.js','bundle.js ../shared/browser-picture-keep.js','bundle.js ../shared/browser-sound-flac.js',
    'camera.js ../shared/browser-photo-encoding.js','classic-dialogs.js ../shared/browser-classic-dialog-layout.js',
    'photo-gallery-data.js ../shared/browser-native-photo-storage.js',
    'photo-gallery-data.js ../shared/browser-picture-gallery.js','photo-gallery-data.js ../shared/browser-picture-keep.js',
    'photo-gallery-data.js ../shared/browser-system-time.js','photo-gallery-data.js ../shared/browser-picture-jxl.js',
-   'photo-gallery-data.js ../shared/browser-photo-encoding.js','photo-page.js ../shared/browser-photo-options.js','text-tips-canvas.js ../shared/browser-palette-platform.js']);
+   'photo-gallery-data.js ../shared/browser-photo-encoding.js','photo-page.js ../shared/browser-photo-options.js','shelf-sound.js ../shared/browser-sound-output.js','text-tips-canvas.js ../shared/browser-palette-platform.js']);
  assert.deepEqual(imports.filter(row=>row.name==='storage.js').map(row=>row.path),['./pop-box-tunes.js','./brain.js','./egg-profile-import.js']);
  assert.doesNotMatch(read('storage.js'),/\bimport\s*\(/);
 });
@@ -225,19 +226,21 @@ test('the Oddballz reset removes every piece of Oddballz data and nothing of Pet
  await assert.rejects(resetOddballzStorage({storage:origin.storage,indexedDB:blocked,cacheStorage:null}),/in use by another tab/);
 });
 
-test('the page shows the milestone of its status file and writes its version record',async()=>{
+// The page shows no development status (owner, 2026-11-21): the status file's milestone goes to the version record only.
+test('the page shows no development status and writes its version record',async()=>{
  assert.deepEqual(STATUS,{format:'oddballz-status-v1',milestone:6,milestones:12,name:'Hatching and hands'});
  const origin=memoryOrigin(),doc=page();
  await mountOddballzShell(doc,{t,fetch:fetchStatus(),indexedDB:origin.indexedDB});
- assert.equal(doc.getElementById('oddballz-status').textContent,'Oddballz is being built.');
- assert.equal(doc.getElementById('oddballz-status').attributes.role,'status');
- assert.equal(doc.getElementById('oddballz-milestone').textContent,'Milestone 6 of 12: Hatching and hands');
- assert.equal(doc.getElementById('oddballz-storage').textContent,'Saved data: ready.');
+ // No title area and no status line: the record's readiness is a mark on the game window that nothing shows.
+ for(const id of ['oddballz-status','oddballz-storage','oddballz-milestone'])assert.equal(doc.getElementById(id),null,id);
+ assert.doesNotMatch(doc.html,/[Mm]ilestone|being built|build information|<header|<h1|Saved data/);
+ assert.ok(doc.elements.every(e=>!/[Mm]ilestone|being built|Saved data/.test(e.textContent)));
+ assert.deepEqual(doc.getElementById('oddballz-window').dataset,{storage:'ready'});
  assert.equal(doc.getElementById('oddballz-back').textContent,'Games');
  assert.deepEqual(origin.snapshot(),{keys:[],databases:[['oddballz.game.v1',[['records',[RECORD]]]]],caches:[]});
 });
 
-test('a page that cannot read its status or keep its record says so and claims nothing',async()=>{
+test('a page that cannot read its status or keep its record claims nothing, and marks a failure of the saved data',async()=>{
  const failing={open(){const request={};queueMicrotask(()=>{request.error=Error('storage denied');request.onerror();});return request;}};
  const forgetful=memoryOrigin().indexedDB,open=forgetful.open;
  // A database that opens and then drops what is written to it.
@@ -249,10 +252,8 @@ test('a page that cannot read its status or keep its record says so and claims n
   for(const [name,options] of cases){
    const doc=page();await mountOddballzShell(doc,{t,...options});
    const storageFailed=name==='storage refused'||name==='record not kept';
-   assert.equal(doc.getElementById('oddballz-status').textContent,storageFailed?'Oddballz is being built.':'Oddballz build information is unavailable.',name);
-   assert.equal(doc.getElementById('oddballz-status').attributes.role,storageFailed?'status':'alert',name);
-   assert.equal(doc.getElementById('oddballz-storage').textContent,storageFailed?t('oddballz.profilesUnavailable'):'',name);
-   if(storageFailed)assert.equal(doc.getElementById('oddballz-storage').attributes.role,'alert');
+   // Said over the game by the page's notices (mountOddballzPage); here, without the page, the mark alone.
+   assert.deepEqual(doc.getElementById('oddballz-window').dataset,storageFailed?{storageNotice:'oddballz.profilesUnavailable'}:{},name);
   }
  }finally{console.error=error;}
  assert.equal(seen.length,cases.length);assert.match(String(seen.at(-1)),/did not keep its version record/);
@@ -272,27 +273,33 @@ test('the retail Restore Original Colors commands keep the authored order and ar
  assert.deepEqual(ids.map(id=>controls.get(id).hidden),[false,false,false,false,false]);
 });
 
-test('the page is a plain frame: its own files, the way back, texts from the catalogue',()=>{
+test('the page is a plain frame without a title area: its own files, the way back, texts from the catalogue',()=>{
  const {html,elements}=page();
  assert.match(html,/^<!doctype html>\r?\n<html lang="en">/);assert.match(html,/<title>Oddballz<\/title>/);
  assert.match(html,/<meta name="viewport" content="width=device-width, initial-scale=1">/);
  // Every address is the site's own and absolute: the chooser, or a file under /oddballz/. Nothing inline (the page's Content-Security-Policy allows none).
  const addresses=elements.flatMap(e=>[e.attributes.href,e.attributes.src]).filter(Boolean);
- assert.deepEqual(addresses,['/oddballz/icons/favicon.ico','/oddballz/icons/icon-32.png','/oddballz/icons/icon-192.png','/oddballz/style.css','/oddballz/app.js','/games/','/oddballz/icons/icon-32.png']);
+ assert.deepEqual(addresses,['/oddballz/icons/favicon.ico','/oddballz/icons/icon-32.png','/oddballz/icons/icon-192.png','/oddballz/style.css','/oddballz/app.js','/games/']);
  // The playpen's box, its canvas and its note: the box is what the stage fills.
- assert.deepEqual(['oddballz-stage','oddballz-playpen','oddballz-playpen-note'].map(id=>elements.find(e=>e.id===id)?.tag),['main','canvas','p']);
+ assert.deepEqual(['oddballz-stage','oddballz-playpen','oddballz-playpen-note'].map(id=>elements.find(e=>e.id===id)?.tag),['div','canvas','p']);
+ assert.doesNotMatch(html,/<header|<h1|<main/); // the page's column and the game area are made by shared/browser-game-page.js
  assert.doesNotMatch(html,/<style|style=|\son\w+=|https?:|\/\//);
  assert.deepEqual(elements.filter(e=>e.tag==='script').map(e=>e.attributes),[{type:'module',src:'/oddballz/app.js'}]);
  const back=elements.find(e=>e.id==='oddballz-back');assert.equal(back.tag,'a');assert.equal(back.attributes.href,'/games/');
  // The texts in the page are the catalogue's English, which the script puts in again.
  const texts=elements.filter(e=>e.dataset.i18n).map(e=>[e.dataset.i18n,e.textContent]);
- for(const key of ['oddballz.back','oddballz.loading','oddballz.photosTitle','oddballz.photo.title','oddballz.toys.title'])assert.ok(texts.some(([id])=>id===key),key);
+ for(const key of ['oddballz.back','picturePicker.gallery','oddballz.photo.title','oddballz.toys.title'])assert.ok(texts.some(([id])=>id===key),key);
  for(const [key,text] of texts)assert.equal(english[key],text);
  // Every photo is kept as it is taken, as in Petz 5: no Save, Cancel or Auto Save Photos control or text is left.
  assert.doesNotMatch(html,/odd-photo-(save|cancel|auto)|odd-general-photo/);for(const key of ['oddballz.photo.save','oddballz.photo.auto','oddballz.photo.prompt'])assert.equal(english[key],undefined,key);
  for(const key of ['photo.toys','photo.gallery','photo.kept'])assert.equal(typeof english[key],'string',key);
- for(const key of ['oddballz.building','oddballz.milestone','oddballz.storageReady','oddballz.profilesUnavailable','oddballz.profileSaveFailed','oddballz.error'])assert.equal(typeof english[key],'string',key);
+ for(const key of ['oddballz.profilesUnavailable','oddballz.profileSaveFailed','oddballz.progress.load'])assert.equal(typeof english[key],'string',key);
+ for(const key of ['oddballz.loading','oddballz.building','oddballz.milestone','oddballz.storageReady','oddballz.error','oddballz.photosTitle'])assert.equal(english[key],undefined,key);
  const css=read('style.css');assert.doesNotMatch(css,/url\(|@import|https?:/);assert.match(css,/a:focus-visible\{outline:/);
+ // The page's colours are Petz 5's page's; the game window is in the game area from row 26 down. The game area is
+ // the whole browser window (the shared frame's fill; the fit of Petz 5's fixed window is not used), so the page never scrolls.
+ assert.match(css,/body\{margin:0;overflow:hidden;background:var\(--cream\);/);assert.match(css,/#oddballz-window\{position:absolute;inset:26px 0 0;/);
+ assert.match(read('app.js'),/createBrowserGameFrame\(doc,\{[^}]*fill:true\}\)/);assert.doesNotMatch(read('app.js'),/createBrowserMobileLayout/);
 });
 
 test('the playpen step: the stage fills the box on the canvas and follows its size; without the bundle the page says the art is not there',async()=>{

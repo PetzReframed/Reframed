@@ -15,7 +15,7 @@ import os
 from pathlib import Path
 import shutil
 
-from tools.petz.assets import fonts, pictures, tables
+from tools.petz.assets import fonts, pictures, sounds_flac, tables
 from tools.petz.assets.kinds import RAW, Entry, is_preview
 from tools.petz.assets.pe import join
 from tools.petz.assets.tree import GAME_ROOT, indexed_files
@@ -67,6 +67,7 @@ def module_payloads(game: Path, folder: str, doc: dict, registered: list, only: 
         names |= {path for path in shared if path.startswith(kind.KIND + "/") or path == kind.KIND + ".json"}
         files = {path: read_file(game, folder, path, shared) for path in sorted(names)}
         files = pictures.bitmaps(game, folder, doc["entries"], files)  # a .jxl as the bitmap it rebuilds, checked
+        files = sounds_flac.waves(game, folder, doc["entries"], files)  # a .flac as the .wav it rebuilds, checked
         result = kind.from_files(files, members)
         for entry in members:
             data = result.get(entry)
@@ -121,9 +122,11 @@ def build(game: Path = GAME_ROOT, out: Path = BUILD_ROOT, *, bundle: bool = True
     out.mkdir(parents=True, exist_ok=True)
     try:
         log(f"Unpacked {pictures.warm(game, index)} pictures")
+        log(f"Unpacked {sounds_flac.warm(game, index)} sounds")
         return _build(game, out, index, bundle, media, voice, log)
     finally:
         pictures.forget()
+        sounds_flac.forget()
 
 
 def _build(game: Path, out: Path, index: dict, bundle: bool, media: bool, voice: bool, log) -> dict:

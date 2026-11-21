@@ -16,9 +16,9 @@ import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
 
 // Every photo is kept as it is taken (owner, 2026-11-21, as in Petz 5): the dialog has no Save, Cancel or Auto Save
 // Photos. autoSave is a value an older version stored for that choice (toy option 0x28); it is read and ignored.
-function fixture({autoSave,retail=true,stageWorld,profile,hasManual=false}={}){
- const nodes=new Map(),alerts=[],writes=[],pixels=[],saves=[];
- for(const id of ['dialog','preview','message','reshoot','help']){
+function fixture({autoSave,retail=true,stageWorld,profile,photoOptions=null,surface=null}={}){
+ const nodes=new Map(),alerts=[],writes=[],pixels=[],saves=[],asked=[],chosen=[];
+ for(const id of ['dialog','preview','message','reshoot']){
   const listeners=new Map();
   nodes.set(id,{addEventListener(type,fn){listeners.set(type,fn);},
    click(){return listeners.get('click')?.();},
@@ -27,9 +27,9 @@ function fixture({autoSave,retail=true,stageWorld,profile,hasManual=false}={}){
  }
  const el=id=>nodes.get(id),panel=el('dialog');
  Object.assign(panel,{open:false,shows:0,show(){this.open=true;this.shows++;},close(){this.open=false;}});
- el('preview').getContext=()=>({createImageData:()=>({data:new Uint8ClampedArray(4)}),
+ el('preview').getContext=()=>({createImageData:(width,height)=>({data:new Uint8ClampedArray(4*width*height)}),
   putImageData(image){pixels.push([...image.data]);}});
- const doc={getElementById:id=>el(id.slice('odd-photo-'.length))};
+ const doc={getElementById:id=>{asked.push(id);return el(id.slice('odd-photo-'.length));}};
  const win=new EventTarget();
  const prefs=profile?.toyOptions??new Map([[0x44,3]]),rgb=new Uint8Array(768);
  if(autoSave!==undefined)prefs.set(0x28,autoSave);
@@ -38,8 +38,8 @@ function fixture({autoSave,retail=true,stageWorld,profile,hasManual=false}={}){
  Object.assign(world.scene,{rgb,showCameraNotice:message=>alerts.push(message),creatureProfiles:{toyOptions:prefs},writeToyOptions:profile?.write??(change=>writes.push([...change]))});
  let captures=0,refreshed=0,encodes=0;
  const take=bindOddballzPhotoPreview(doc,win,world,(key,args)=>args?key+' '+args.size:key,()=>refreshed++,{
-  hasManual,
-  capture(w){assert.equal(w,world);return{width:1,height:1,pixels:Uint8Array.of(++captures)};},
+  photoOptions,
+  capture(w,options){assert.equal(w,world);chosen.push(options);return surface??{width:1,height:1,pixels:Uint8Array.of(++captures)};},
   encode(surface,palette){
    assert.equal(palette[3],1);encodes++;return Uint8Array.of(surface.pixels[0]);
   },
@@ -49,21 +49,21 @@ function fixture({autoSave,retail=true,stageWorld,profile,hasManual=false}={}){
   }}
 
  });
- return {el,panel,doc,win,world,take,prefs,alerts,writes,pixels,saves,get encodes(){return encodes;},get captures(){return captures;},get refreshed(){return refreshed;}};
+ return {el,panel,doc,win,world,take,prefs,alerts,writes,pixels,saves,asked,chosen,get encodes(){return encodes;},get captures(){return captures;},get refreshed(){return refreshed;}};
 }
 // One photo from the camera command, with the album's answer to keeping it.
 async function shoot(f,result={name:'oddz0.jxl'}){
  const taken=f.take();f.saves.at(-1).resolve(result);await taken;
 }
 
-test('camera notices keep one modal, consume Enter or Escape and restore the player’s focus',()=>{
+test('camera notices keep one window, consume Enter or Escape and restore the player’s focus',()=>{
  const win=new EventTarget(),nodes=new Map(),doc={getElementById:id=>nodes.get(id)};
  const node=id=>{
   const n=new EventTarget();n.focus=()=>{doc.activeElement=n;};nodes.set(id,n);return n;
  };
  const panel=node('odd-camera-notice'),message=node('odd-camera-notice-text'),ok=node('odd-camera-notice-ok');
  const reshoot=node('odd-photo-reshoot'),stage=node('oddballz-playpen');let shows=0;
- panel.showModal=()=>{panel.open=true;shows++;};panel.close=()=>{panel.open=false;};
+ panel.show=()=>{panel.open=true;shows++;};panel.close=()=>{panel.open=false;};
  reshoot.focus();const notice=photoPage.bindOddballzCameraNotice(doc,win);
  notice('Album full');notice('Album full');
  assert.deepEqual([shows,message.textContent,doc.activeElement===ok],[1,'Album full',true]);
@@ -79,12 +79,30 @@ test('camera notices keep one modal, consume Enter or Escape and restore the pla
  notice('Instructions');win.dispatchEvent(new Event('pagehide'));assert.equal(panel.open,false);
 });
 
-test('Photo Help uses the retail reader when supplied and retains instructions for older bundles',async()=>{
- for(const hasManual of [true,false]){
-  const f=fixture({hasManual});await shoot(f);f.el('help').click();
-  assert.equal(f.panel.open,true);
-  assert.deepEqual(f.alerts,hasManual?[]:['oddballz.photo.helpText']);
- }
+test('the Photo dialog has no Help button: nothing asks for one and no instruction notice is left',async()=>{
+ const f=fixture();await shoot(f);
+ assert.deepEqual(f.asked.filter(id=>id.includes('help')),[]);assert.deepEqual(f.alerts,[]);
+ assert.doesNotMatch(bindOddballzPhotoPreview.toString(),/hasManual|helpText/);
+});
+
+test('a photo is taken with the three boxes as they are kept: Toyz on, Background and Transparent off at first',async()=>{
+ const f=fixture();await shoot(f);
+ assert.deepEqual(f.chosen,[{toys:true,background:false,transparent:false}]);
+ const options={format:'jxl',toys:false,background:true,transparent:false,setToys(){},setTransparent(){},setBackground(){},subscribe:()=>()=>{}};
+ const chosen=[],world={retail:true,shell:{},crate:{out:[{}]},scene:{rgb:new Uint8Array(768),creatureProfiles:{toyOptions:new Map()}}};
+ const nodes=new Map(['dialog','preview','message','reshoot'].map(id=>[id,{addEventListener(){},focus(){},open:true,parentNode:{append(){}},
+  getContext:()=>({createImageData:()=>({data:new Uint8ClampedArray(4)}),putImageData(){}})}]));
+ // With the shared settings (here a stand-in) the boxes are built and each photo reads the choices as they are then.
+ const take=bindOddballzPhotoPreview({getElementById:id=>nodes.get(id.slice('odd-photo-'.length)),createElement:()=>({dataset:{},style:{},setAttribute(){},addEventListener(){},appendChild(){}})},
+  new EventTarget(),world,key=>key,()=>{},{photoOptions:options,capture(_w,o){chosen.push(o);return{width:1,height:1,pixels:Uint8Array.of(0)};},encode:()=>Uint8Array.of(0),gallery:{save:async()=>({name:'oddz0.jxl'})}});
+ await take();options.background=false;options.transparent=true;await take();
+ assert.deepEqual(chosen,[{toys:false,background:true,transparent:false},{toys:false,background:false,transparent:true}]);
+});
+
+test('a Transparent photo is shown clear where nothing was drawn',async()=>{
+ const surface={width:2,height:1,pixels:Uint8Array.of(1,2),clear:Uint8Array.of(0,1)};
+ const f=fixture({surface});await shoot(f);
+ assert.deepEqual(f.pixels.at(-1),[1,11,21,255,2,12,22,0]);
 });
 
 test('every photo is kept in the album as it is taken; the dialog shows it and says it is in the Picture Gallery',async()=>{
@@ -166,7 +184,7 @@ test('Escape closes the Photo dialog; a photo still being kept stays kept and do
 
 test('General Options has no Auto Save Photos row and writes nothing for the camera',()=>{
  const f=fixture({autoSave:1}),button=new EventTarget(),form=new EventTarget(),cancel=new EventTarget(),asked=[];
- const dialog={showModal(){this.open=true;},close(){this.open=false;},querySelector:()=>form};
+ const dialog={show(){this.open=true;},close(){this.open=false;},querySelector:()=>form};
  const nodes={'oddballz-general':button,'odd-general-dialog':dialog,'odd-general-tips':{focus(){}},
   'odd-general-tips-row':{},'odd-general-cancel':cancel};
  const doc={getElementById:id=>{asked.push(id);return nodes[id];}};

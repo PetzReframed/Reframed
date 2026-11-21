@@ -175,7 +175,7 @@ class FoodBundleTests(unittest.TestCase):
             contents[tree / folder / 'module.json'] = json.dumps({'entries': entries}).encode()
         return tree, out, contents, written, modules
 
-    def export(self, fixture, *, cli_args=None, hatchable=('WA',), **options):
+    def export(self, fixture, *, cli_args=None, hatchable=('WA',), sounds=lambda waves: {}, **options):
         tree, out, contents, written, _ = fixture
 
         def write(path, data, **_kwargs):
@@ -194,6 +194,8 @@ class FoodBundleTests(unittest.TestCase):
             stack.enter_context(patch('tools.oddballz.assets.bundle.palettes',return_value={}))
             stack.enter_context(patch('tools.oddballz.assets.bundle.expand',side_effect=lambda r,t:r))
             stack.enter_context(patch('tools.oddballz.assets.bundle.package',side_effect=lambda r,d:b'packed:'+d))
+            # No Node here: the sounds' packages are the given stand-ins (none: every sound travels as its file).
+            stack.enter_context(patch('tools.oddballz.assets.bundle.sound_packages',side_effect=sounds))
             if cli_args is not None:
                 with patch('sys.argv',['oddballz_assets','bundle','--tree',str(tree),'--out',str(out),*cli_args]), redirect_stdout(io.StringIO()):
                     self.assertEqual(main(),0)
@@ -415,6 +417,115 @@ class FoodBundleTests(unittest.TestCase):
             self.assertEqual(row['source'], dict(module=module, name=stem, type='WAV', path='sounds/' + stem + '.wav'))
             self.assertEqual(written[out / row['file']], stem.encode())
         self.assertNotIn('sounds/EY_FEAR2', files)
+
+    def test_a_packed_sound_replaces_its_wav_file_and_names_the_wav_it_rebuilds(self):
+        fixture = self.fixture()
+        tree, out, contents, written, _ = fixture
+        plain = self.export(fixture, include_food=True)['files']
+        self.assertFalse(any('sound' in row for row in plain.values()))
+        packed, asked = (b'JB_POP1', b'installed song 2', b'walret hatch'), []
+
+        def stand_in(waves):
+            asked.append(dict(waves))
+            return {digest: b'PZSF' + data[:3] for digest, data in waves.items() if data in packed}
+
+        for path in [path for path in contents if path.parent == out]:
+            del contents[path]
+        written.clear()
+        files = self.export(fixture, include_food=True, sounds=stand_in)['files']
+        # Every WAV resource and Pop Box song is offered once, by the SHA-256 of its bytes; nothing else is.
+        offered = {key for key, row in plain.items() if row.get('source', {}).get('type') == 'WAV' or key.startswith('songs/')}
+        self.assertEqual(asked, [{plain[key]['sha256']: contents[tree / plain[key]['source']['module'] / plain[key]['source']['path']]
+                                  if 'module' in plain[key]['source'] else contents[tree / key] for key in offered}])
+        self.assertTrue({'sounds/JB_POP1', 'songs/JB_TUNE2.WAV', 'cat-waves/WA/WA_EGOT1', 'sounds/CAMOFLG1'} <= offered)
+        changed = {key for key in files if files[key] != plain[key]}
+        self.assertEqual(changed, {'sounds/JB_POP1', 'songs/JB_TUNE2.WAV', 'cat-waves/WA/WA_EGOT1'})
+        for key in changed:
+            row, before = files[key], plain[key]
+            data = written[out / row['file']]
+            self.assertEqual(data[:4], b'PZSF')
+            self.assertEqual((row['size'], row['sha256'], row['file']), (len(data), sha256(data).hexdigest(), sha256(data).hexdigest() + '.bin'))
+            self.assertEqual(row['sound'], {'size': before['size'], 'sha256': before['sha256']})
+            self.assertEqual({k: v for k, v in row.items() if k not in ('file', 'size', 'sha256', 'sound')},
+                             {k: v for k, v in before.items() if k not in ('file', 'size', 'sha256')})
+            self.assertNotIn(out / before['file'], written)  # the WAV file is not shipped beside its package
+        self.assertEqual(files['sounds/JB_POP1']['resource'], files['sounds/JB_POP1']['sound'])
+        self.assertNotIn('resource', files['songs/JB_TUNE2.WAV'])
+        self.assertNotIn('sound', files['sounds/CAMOFLG1'])
+        self.assertEqual(written[out / files['sounds/CAMOFLG1']['file']], b'camouflage')
+
+    def test_the_rest_of_a_listed_voice_is_one_item_an_egg_and_one_common_item(self):
+        fixture = self.fixture()
+        tree, out, contents, written, modules = fixture
+
+        def wave(folder, stem, data, held=True):
+            row = dict(file=f'sounds/{stem}.wav', type='WAV', name=stem, size=len(data), padded=(len(data)+511)//512*512,
+                       sha256=sha256(data).hexdigest())
+            modules.setdefault(folder, []).append(row)
+            contents[tree / folder / 'module.json'] = json.dumps({'entries': modules[folder]}).encode()
+            if held:
+                contents[tree / folder / row['file']] = data
+            return {'size': row['size'], 'sha256': row['sha256']}
+
+        # Nine of the list's free rows (ids 0 to 8): an own sound, one that both of the egg's modules hold (in small
+        # letters), one whose file the tree lacks, one no module has, a shared-library sound under the egg's folder,
+        # one with no folder, one the bundle already has as sounds/BOING, the first again by another folder, and one
+        # the bundle already has as the single item cat-waves/WA/COW.
+        table = tree / 'eggs/WA/odd/text/WA_SND.txt'
+        rows = contents[table].split(b'\r\n')
+        self.assertEqual(rows[1:10], [b'one'] * 9)
+        rows[1:10] = [b'PTZFILES\\ODD\\WA\\SOUNDS\\WA_CURI1.WAV', b'ptzfiles\\odd\\wa\\sounds\\wa_huhh1.wav',
+                      b'PTZFILES\\ODD\\WA\\SOUNDS\\WA_GONE1.WAV', b'PTZFILES\\ODD\\WA\\SOUNDS\\ZZ_NONE1.WAV',
+                      b'PTZFILES\\ODD\\WA\\SOUNDS\\DOING.WAV', b'PIG1.WAV', b'SOUNDS\\BOING.WAV', b'SOUNDS\\WA_CURI1.WAV',
+                      b'SOUNDS\\COW.WAV']
+        contents[table] = b'\r\n'.join(rows)
+        record = next(row for row in modules['eggs/WA/odd'] if row['file'] == 'text/WA_SND.txt')
+        record.update(size=len(contents[table]), padded=(len(contents[table])+511)//512*512, sha256=sha256(contents[table]).hexdigest())
+        curious = wave('eggs/WA/odd', 'WA_CURI1', b'walret curious')
+        wave('eggs/WA/odd', 'WA_HUHH1', b'starter huh')
+        huh = wave('eggs/WA/odx', 'WA_HUHH1', b'retail huh')
+        wave('eggs/WA/odd', 'WA_GONE1', b'not in the tree', held=False)
+        doing = wave('sounds/retail', 'DOING', b'doing')
+        pig = wave('common/retail', 'PIG1', b'pig')
+        asked = []
+
+        def stand_in(waves):
+            asked.append(dict(waves))
+            return {digest: b'PZSF' + data[:3] for digest, data in waves.items() if data == b'walret curious'}
+
+        files = self.export(fixture, include_food=True, sounds=stand_in)['files']
+
+        def voice(key):
+            row = files[key]
+            data = written[out / row['file']]
+            self.assertEqual((row['size'], row['sha256']), (len(data), sha256(data).hexdigest()))
+            self.assertFalse({'sound', 'resource', 'source', 'parts'} & set(row))
+            head = struct.unpack_from('<I', data)[0]
+            return row['voice'], json.loads(data[4:4 + head])['waves'], data[4 + head:]
+
+        self.assertEqual(voice('cat-waves/WA/voice'), (
+            {'waves': 2, 'size': len(b'walret curious') + len(b'retail huh')},
+            [dict(name='WA_CURI1', module='eggs/WA/odd', size=7, packed=True, wave=curious),
+             dict(name='WA_HUHH1', module='eggs/WA/odx', size=10, packed=False, wave=huh)],
+            b'PZSFwal' + b'retail huh'))
+        self.assertEqual(voice('cat-waves/common'), (
+            {'waves': 2, 'size': len(b'doing') + len(b'pig')},
+            [dict(name='DOING', module='sounds/retail', size=5, packed=False, wave=doing),
+             dict(name='PIG1', module='common/retail', size=3, packed=False, wave=pig)], b'doingpig'))
+        # A voice's sounds are offered to the packer with the single items, and are written only inside the voice.
+        self.assertTrue({curious['sha256'], huh['sha256'], doing['sha256'], pig['sha256']} <= set(asked[0]))
+        self.assertEqual(len(asked), 1)
+        for data in (b'walret curious', b'PZSFwal', b'retail huh', b'doing', b'pig'):
+            self.assertNotIn(out / (sha256(data).hexdigest() + '.bin'), written)
+        self.assertEqual({key for key in files if key.startswith('cat-waves/') and not key.startswith('cat-waves/WA/WA_')},
+                         {'cat-waves/WA/COW', 'cat-waves/WA/voice', 'cat-waves/common'})
+        # An egg that does not hatch from this bundle has no voice in it; the common voice is the same, so that
+        # installing the egg changes no item of the bundle it is installed into.
+        for path in [path for path in contents if path.parent == out]:
+            del contents[path]
+        unhatched = self.export(fixture, include_food=True, hatchable=(), sounds=stand_in)['files']
+        self.assertNotIn('cat-waves/WA/voice', unhatched)
+        self.assertEqual(unhatched['cat-waves/common'], files['cat-waves/common'])
 
     def test_default_export_does_not_request_food_resources(self):
         f=self.fixture();m=self.export(f)

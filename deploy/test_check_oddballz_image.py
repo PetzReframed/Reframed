@@ -135,6 +135,9 @@ class OddballzImageTests(unittest.TestCase):
         manifest = dict(format='oddballz-bundle-v1', stageContents=1, eggs=installed,
                         downloads=optional[1:], hatchable=list(installed),
                         files={'creature/header': dict(file=digest+'.bin', size=len(payload), sha256=digest), help_key: help_row})
+        for code in [*probe.RETAIL, *probe.OPTIONAL]:
+            manifest['files'][f'cat-waves/{code}/voice'] = dict(file=digest+'.bin', size=len(payload), sha256=digest,
+                                                                 voice={'waves': 1, 'size': 1})
         routes = {'/games/': ('text/html', b'<a data-game="oddballz">'),
                   '/oddballz/': ('text/html', b'<canvas id="oddballz-playpen">'),
                   probe.BUNDLE+digest+'.bin': ('application/octet-stream', payload),
@@ -220,6 +223,12 @@ class OddballzImageTests(unittest.TestCase):
             for change in [dict(slot=1), dict(tray=2)]:
                 with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'Incorrect slot for QP'):
                     probe.verify_manifest({**manifest, 'eggs': [installed[0], {**installed[1], **change}, *installed[2:]]})
+            for voice in [None, {}, {'waves': 0, 'size': 0}, {'waves': True, 'size': 1}]:
+                files = {**manifest['files'], 'cat-waves/WA/voice': {**manifest['files']['cat-waves/WA/voice'], 'voice': voice}}
+                with self.subTest(voice=voice), self.assertRaisesRegex(ValueError, 'Missing creature voice for WA'):
+                    probe.verify_manifest({**manifest, 'files': files})
+            # A download that is not installed needs no voice in this bundle: its pack brings it.
+            probe.verify_manifest({**manifest, 'files': {key: row for key, row in manifest['files'].items() if key != 'cat-waves/GZ/voice'}})
             manifest['downloads'].append(optional[0])
             with self.assertRaisesRegex(ValueError, 'creatures disagree'):
                 probe.verify_manifest(manifest)

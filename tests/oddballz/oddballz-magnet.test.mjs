@@ -12,7 +12,8 @@ function field(){
  const frames=['GrabbedA','DroppedA','PlayLoopA','PlayLoopB'].map(name=>({name,flags:4,left:0,top:0,right:10,bottom:10}));
  Object.assign(magnet,{holder:null,player:createOddballzFilmstripPlayer({frames}),field7f73:1,field7f75:0,field7f77:0,field7f79:0,
   soundRequest:{},sound:{requestDefaults:{field3a:0,field3c:0,field40:100,field44:100},
-   clear:()=>sounds.push('clear'),admit:r=>sounds.push(['admit',r.id]),enqueueIndexed:r=>sounds.push(['queue',r.id,r.loop])}});
+   // +1c4 (1130:1ffb) stops the device before it empties the queue: oddballz-toy-sound-stop.test.mjs follows the stops.
+   stop(){},clear:()=>sounds.push('clear'),admit:r=>sounds.push(['admit',r.id]),enqueueIndexed:r=>sounds.push(['queue',r.id,r.loop])}});
  const shell={rightDouble:[0],x:[0,0],y:[0,0],magnetRange:350,magnetOnlyWhenHeld:0,magnetCriticalMass:4,magnetIntensity:2};
  const w={stage,shell,resolveSprite:type=>owners[type],random:{next:()=>{throw Error('unexpected random draw');}},event:id=>events.push(id)};
  moveOddballzSprite(magnet,100,100,stage);

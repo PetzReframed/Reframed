@@ -45,7 +45,7 @@ function page(){
   nodes.get(id).querySelectorAll=selector=>{assert.equal(selector,'[data-option]');return inputs;};
  }
  const tunes=nodes.get('toy-tunes-dialog'),tuneForm=element(),list=nodes.get('toy-tunes-list');
- tunes.showModal=()=>{tunes.open=true;};tunes.close=()=>{tunes.open=false;};tunes.querySelector=()=>tuneForm;
+ tunes.show=()=>{tunes.open=true;};tunes.close=()=>{tunes.open=false;};tunes.querySelector=()=>tuneForm;
  list.querySelectorAll=selector=>list.children.map(label=>label.children[0]).filter(input=>selector==='input'||input.checked);
  return {doc,nodes,dialog,button,form,fields,tunes,tuneForm,list};
 }
@@ -72,8 +72,9 @@ test('Escape on the playpen leaves a modeless Toy Options preview active',()=>{
 
 test('Escape from first-return Name preserves the open Toy Options preview until its own dismissal',()=>{
  const {doc,nodes,button,dialog,fields}=page(),name=nodes.get('egg-name-dialog'),nameForm=new EventTarget();
- name.querySelector=()=>nameForm;name.showModal=()=>{name.open=true;};name.close=()=>{name.open=false;};
- doc.querySelector=selector=>{assert.equal(selector,'dialog:modal');return name.open?name:null;};
+ name.querySelector=()=>nameForm;name.show=()=>{name.open=true;};name.close=()=>{name.open=false;};
+ // No Oddballz dialog is modal: the Name prompt is a window beside Toy Options, and each answers its own Escape.
+ doc.querySelector=selector=>{assert.equal(selector,'dialog:modal');return null;};
  const world={roboPogo:{type:21},shell:createOddballzShell({width:800,height:600}),crate:{eggs:[{code:'HK',name:'Honker',tray:1,slot:1}]},
   scene:{creatureProfiles:{},writeEggInfo:assert.fail}};
  bindOddballzToySettings(world);bindOddballzToyOptions(doc,world);button.click();
@@ -83,7 +84,7 @@ test('Escape from first-return Name preserves the open Toy Options preview until
  Object.assign(world.shell,{field4:16,field20c:0,field20e:0});assert.equal(dispatchName(),true);
  const escape=()=>Object.assign(new Event('keydown',{cancelable:true}),{key:'Escape'});
  const first=escape();doc.dispatchEvent(first);
- assert.equal(first.defaultPrevented,false,'the top modal receives native Escape cancellation');
+ assert.equal(first.defaultPrevented,false,'Toy Options takes Escape only from its own controls');
  name.dispatchEvent(new Event('cancel',{cancelable:true}));
  assert.equal(dispatchName(),false);assert.ok(dialog.open);assert.equal(world.shell.roboPogoFollow,2);
  const second=escape();dialog.dispatchEvent(second);assert.ok(second.defaultPrevented);
@@ -224,40 +225,42 @@ test('Toy Options authored mnemonics preview both checkboxes, open Select Tunes 
  for(const key of ['m','o','c'])assert.equal(press(key,limited.dialog),false);
 });
 
-test('General Options accepts the retail Alt+E sound mnemonic and commits its checkbox only on OK',()=>{
+test('General Options accepts a retail Alt mnemonic (Alt+C, Close Grubz Hole) and commits its checkbox only on OK',()=>{
  const {doc,nodes}=page(),get=id=>nodes.get(id),form=new EventTarget(),dialog=get('odd-general-dialog');
- dialog.querySelector=()=>form;dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;};
- const sound=get('odd-general-sound'),writes=[];
- sound.accessKey=/id="odd-general-sound" accesskey="([^"]+)"/.exec(html)[1];
- sound.addEventListener('click',()=>{sound.checked=!sound.checked;});
- const world={shelfSound:{},shell:{field432:1},scene:{writeToyOptions:rows=>writes.push([...rows])}};
+ dialog.querySelector=()=>form;dialog.show=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;};
+ const grub=get('odd-general-grub'),writes=[];
+ grub.accessKey=/id="odd-general-grub" accesskey="([^"]+)"/.exec(html)[1];
+ grub.addEventListener('click',()=>{grub.checked=!grub.checked;});
+ const world={foodOwners:[],shell:{field436:1},scene:{writeToyOptions:rows=>writes.push([...rows])}};
  bindOddballzGeneralOptions(doc,world);
  const press=(key,flags={})=>{
   const event=Object.assign(new Event('keydown',{cancelable:true}),{key,altKey:true,...flags});
   form.dispatchEvent(event);return event.defaultPrevented;
  };
- assert.equal(press('e'),false);get('oddballz-general').click();
- assert.equal(press('p'),false);assert.equal(press('e',{ctrlKey:true}),false);
- assert.equal(press('E'),true);assert.equal(sound.checked,false);assert.equal(world.shell.field432,1);
- assert.equal(press('e',{repeat:true}),true);assert.equal(sound.checked,false);
+ assert.equal(press('c'),false);get('oddballz-general').click();
+ assert.equal(press('p'),false);assert.equal(press('c',{ctrlKey:true}),false);
+ assert.equal(press('C'),true);assert.equal(grub.checked,false);assert.equal(world.shell.field436,1);
+ assert.equal(press('c',{repeat:true}),true);assert.equal(grub.checked,false);
  get('odd-general-cancel').click();assert.deepEqual(writes,[]);
- get('oddballz-general').click();assert.equal(sound.checked,true);press('e');
+ get('oddballz-general').click();assert.equal(grub.checked,true);press('c');
  form.dispatchEvent(new Event('submit',{cancelable:true}));
- assert.equal(world.shell.field432,0);assert.deepEqual(writes,[[[43,0]]]);
+ assert.equal(world.shell.field436,0);assert.deepEqual(writes,[[[47,0]]]);
+ // Play Sound Effects is no longer a box of this dialog (nor of any: Sound Options' levels and Mute say it): its letter does nothing here.
+ assert.doesNotMatch(html,/odd-general-sound/);get('oddballz-general').click();assert.equal(press('e'),false);
 });
 
-test('General Options Enter on Play Sound Effects commits the audible preference',()=>{
+test('General Options Enter on a check box commits the preference',()=>{
  const {doc,nodes}=page(),get=id=>nodes.get(id),form=new EventTarget(),dialog=get('odd-general-dialog');
- dialog.querySelector=()=>form;dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;};
+ dialog.querySelector=()=>form;dialog.show=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;};
  form.requestSubmit=()=>form.dispatchEvent(new Event('submit',{cancelable:true}));
- const writes=[],world={shelfSound:{},shell:{field432:1},scene:{writeToyOptions:rows=>writes.push([...rows])}};
+ const writes=[],world={foodOwners:[],shell:{field436:1},scene:{writeToyOptions:rows=>writes.push([...rows])}};
  bindOddballzGeneralOptions(doc,world);get('oddballz-general').click();
- const sound=get('odd-general-sound');sound.checked=false;sound.dispatchEvent(new Event('input'));
+ const grub=get('odd-general-grub');grub.checked=false;grub.dispatchEvent(new Event('input'));
  // EventTarget has no parent chain. Deliver the focused checkbox event to its form.
  const enter=Object.assign(new Event('keydown',{cancelable:true}),{key:'Enter'});
- Object.defineProperty(enter,'target',{value:sound});form.dispatchEvent(enter);
+ Object.defineProperty(enter,'target',{value:grub});form.dispatchEvent(enter);
  assert.equal(dialog.open,false);assert.ok(enter.defaultPrevented);
- assert.deepEqual(writes,[[[43,0]]]);assert.equal(world.shell.field432,0);
+ assert.deepEqual(writes,[[[47,0]]]);assert.equal(world.shell.field436,0);
 });
 
 test('Select Tunes Enter on a song saves the checked filenames and returns to Toy Options',async()=>{
@@ -388,8 +391,8 @@ test('Robo Pogo Follow previews the retail cursor, Oddballz and nobody choices o
 test('Pop Box song length previews on change and Select Tunes keeps cancel, playback and empty confirmation independent',async()=>{
  const {doc,nodes,button,dialog,tunes,tuneForm,list,fields}=page(),calls=[],commits=[];
  const one='\\songs\\JB_TUNE1.WAV',two='\\songs\\JB_TUNE2.WAV';
- let confirmed=false;
- doc.defaultView={confirm(prompt){assert.match(prompt,/don't want the Pop Box/);return confirmed;}};
+ // The question is asked in the dialog: the page's own question box would stop the page, playpen included.
+ doc.defaultView={confirm(){assert.fail('no page-stopping question box');}};
  const world={jack:{},openToyOptions(){return{read:()=>1,preview:(id,n)=>calls.push([id,n]),cancel:()=>calls.push('parent cancel')};},
   openPopBoxTuneSelection(){return {songs:[{filename:one,selected:true},{filename:two,selected:false}],
    preview:f=>calls.push(f),accept:values=>commits.push(values)};}};
@@ -406,7 +409,8 @@ test('Pop Box song length previews on change and Select Tunes keeps cancel, play
  choose.click();assert.deepEqual(list.querySelectorAll('input:checked').map(o=>o.value),[one]);
  nodes.get('toy-tunes-clear').click();const submit=()=>tuneForm.dispatchEvent(new Event('submit',{cancelable:true}));
  submit();assert.equal(tunes.open,true);assert.deepEqual(commits,[]);
- confirmed=true;submit();submit();await Promise.resolve();assert.equal(tunes.open,false);assert.deepEqual(commits,[[]]);
+ assert.match(nodes.get('toy-tunes-error').textContent,/don't want the Pop Box/);
+ submit();submit();await Promise.resolve();assert.equal(tunes.open,false);assert.deepEqual(commits,[[]]);
 });
 
 test('Select Tunes retains its edited selection across repeated Help, failed loading and retry',async()=>{
@@ -417,7 +421,7 @@ test('Select Tunes retains its edited selection across repeated Help, failed loa
  const trigger=nodes.get('toy-tunes-help'),help=nodes.get('oddballz-help-dialog'),close=nodes.get('oddballz-help-close');
  const topic=nodes.get('oddballz-help-topic'),status=nodes.get('oddballz-help-status');
  for(const node of [trigger,close,topic])node.focus=()=>{doc.activeElement=node;};
- help.showModal=()=>{assert.ok(tunes.open);help.open=true;};
+ help.show=()=>{assert.ok(tunes.open);help.open=true;};
  help.close=()=>{help.open=false;help.dispatchEvent(new Event('close'));};
  bindOddballzHelp(doc,key=>key,()=>{const request=Promise.withResolvers();loads.push(request);return request.promise;});
  trigger.click();trigger.click();assert.equal(loads.length,1);

@@ -1,6 +1,6 @@
 {
- "LOAD_CANNON01": {"file": "sounds/LOAD_CANNON01.wav", "label": "load_cannon01", "format": "PCM 16-bit, 22050 Hz, mono, 0.339 s", "lists": {"Toyz/Confetti Ball.toy SOUNDS_CONF_X1": [0]}},
- "LOAD_CANNON02": {"file": "sounds/LOAD_CANNON02.wav", "label": "load_cannon02", "format": "PCM 16-bit, 22050 Hz, mono, 0.897 s", "lists": {"Toyz/Confetti Ball.toy SOUNDS_CONF_X1": [1]}},
- "POOF01": {"file": "sounds/POOF01.wav", "label": "poof01", "format": "PCM 16-bit, 22050 Hz, mono, 0.404 s", "lists": {"Toyz/Confetti Ball.toy SOUNDS_CONF_X1": [2]}},
- "POOF02": {"file": "sounds/POOF02.wav", "label": "poof02", "format": "PCM 16-bit, 22050 Hz, mono, 0.559 s", "lists": {"Toyz/Confetti Ball.toy SOUNDS_CONF_X1": [3]}}
+ "LOAD_CANNON01": {"file": "sounds/LOAD_CANNON01.flac", "label": "load_cannon01", "format": "PCM 16-bit, 22050 Hz, mono, 0.339 s", "lists": {"Toyz/Confetti Ball.toy SOUNDS_CONF_X1": [0]}},
+ "LOAD_CANNON02": {"file": "sounds/LOAD_CANNON02.flac", "label": "load_cannon02", "format": "PCM 16-bit, 22050 Hz, mono, 0.897 s", "lists": {"Toyz/Confetti Ball.toy SOUNDS_CONF_X1": [1]}},
+ "POOF01": {"file": "sounds/POOF01.flac", "label": "poof01", "format": "PCM 16-bit, 22050 Hz, mono, 0.404 s", "lists": {"Toyz/Confetti Ball.toy SOUNDS_CONF_X1": [2]}},
+ "POOF02": {"file": "sounds/POOF02.flac", "label": "poof02", "format": "PCM 16-bit, 22050 Hz, mono, 0.559 s", "lists": {"Toyz/Confetti Ball.toy SOUNDS_CONF_X1": [3]}}
 }

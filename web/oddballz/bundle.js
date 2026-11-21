@@ -3,8 +3,14 @@
 // against its size and SHA-256 when it arrives. A picture (a filmstrip's sheet, a playpen background) arrives as a
 // JPEG XL package and is rebuilt in memory, exactly, by the project's picture keeper (browser-picture-keep.js); a
 // filmstrip's FLM frames are then cut out of its sheet and checked against the size and SHA-256 the asset tree records
-// for them. Nothing rebuilt is stored.
+// for them. A PCM sound arrives as a sound package (browser-sound-flac.js) where that is smaller: its row has "sound",
+// the size and SHA-256 of the WAV file, which is rebuilt here, on the page, when the item is read, and checked before
+// any reader sees it; the port's sound code gets the WAV's bytes as before. The sounds the playpen needs at once are
+// read while it loads (shelf-sound.js loadOddballzShelfWaves); the rest of a creature's voice is one item, a voice
+// (loadOddballzVoice), read in the background when its egg is taken out. An item without "sound" is the file itself (a
+// bundle or an installed egg pack written before, a sound whose package was not smaller). Nothing rebuilt is stored.
 import {browserPictureKeeper} from '../shared/browser-picture-keep.js';
+import {unpackBrowserSound} from '../shared/browser-sound-flac.js';
 import {readOddballzPalette,oddballzColourLookup,readOddballzSheetFilmstrip,readOddballzBitmapFrame} from './art.js';
 import {applyOddballzLnzModel,readOddballzLnz,readOddballzLnzModel} from './lnz.js';
 import {readOddballzBallzHeader} from './ballz.js';
@@ -48,7 +54,8 @@ export function checkOddballzManifest(manifest){
  if(manifest?.format!==ODDBALLZ_BUNDLE_FORMAT||manifest.files===null||typeof manifest.files!=='object'||Array.isArray(manifest.files)||!Array.isArray(manifest.eggs)||!Array.isArray(manifest.playpens))fail();
  for(const [name,row] of Object.entries(manifest.files)){
   if(!/^[A-Za-z0-9_]+(?:[/.-][A-Za-z0-9_]+)*$/.test(name)||!sized(row)||row.file!==row.sha256+'.bin')fail();
-  if(row.picture!==undefined&&!sized(row.picture)||row.frames!==undefined&&!(sized(row.frames)&&row.picture)||row.resource!==undefined&&!(sized(row.resource)&&row.resource.size<=row.size))fail();
+  if(row.picture!==undefined&&!sized(row.picture)||row.frames!==undefined&&!(sized(row.frames)&&row.picture)||row.sound!==undefined&&!(sized(row.sound)&&!row.picture)
+   ||row.resource!==undefined&&!(sized(row.resource)&&row.resource.size<=(row.sound??row).size))fail();
   if(row.parts!==undefined&&!(Array.isArray(row.parts)&&row.parts.length>0&&row.parts.length<=1200&&row.parts.every(sized)&&row.parts.reduce((total,part)=>total+part.size,0)===row.size))fail();
  }
  if(manifest.downloads!==undefined&&!Array.isArray(manifest.downloads))fail();
@@ -88,7 +95,9 @@ const responseArrayBuffer=BrowserResponse?.prototype.arrayBuffer;
 
 // file(name): an item's bytes, a picture rebuilt. filmstrip(name): a filmstrip of art.js. A server without the bundle
 // answers the manifest 404: the error then has missing: true.
-export async function openOddballzBundle({fetch=globalThis.fetch,openEggStorage,signal,unpack=(packed,options)=>browserPictureKeeper().unpack(packed,options)}={}){
+// onProgress({files:{done,count},bytes:{loaded,total}}): the files asked of the server so far and those that have come,
+// with their sizes by the manifest, told as each is asked for and as each comes.
+export async function openOddballzBundle({fetch=globalThis.fetch,openEggStorage,signal,onProgress=null,unpack=(packed,options)=>browserPictureKeeper().unpack(packed,options)}={}){
  const checkLifetime=()=>{if(signal?.aborted)throw signal.reason;};
  checkLifetime();
  const request=signal?{signal}:undefined;
@@ -115,6 +124,7 @@ export async function openOddballzBundle({fetch=globalThis.fetch,openEggStorage,
  // Keep at most six bodies in transfer, checksum or picture reconstruction at once.
  const waiting=[];
  let available=6;
+ const asked={files:0,bytes:0},come={files:0,bytes:0},progressed=()=>onProgress?.({files:{done:come.files,count:asked.files},bytes:{loaded:come.bytes,total:asked.bytes}});
  // Wake queued callers on shutdown even if an active decoder takes time to return.
  signal?.addEventListener('abort',()=>{for(const wake of waiting.splice(0))wake();},{once:true});
  async function readFile(name,item){
@@ -125,16 +135,23 @@ export async function openOddballzBundle({fetch=globalThis.fetch,openEggStorage,
    let bytes,privateBytes=false;
    if(localEggs?.localFiles.has(item.file))bytes=await localEggs.readBlob(item);
    else{
+    asked.files++;asked.bytes+=item.size;progressed();
     const answer=await fetch(ODDBALLZ_BUNDLE_ROUTE+item.file,request);checkLifetime();if(!answer.ok)throw Error(`Cannot load ${name} of the Oddballz bundle.`);
     const readBody=answer.arrayBuffer;
     privateBytes=typeof BrowserResponse==='function'&&readBody===responseArrayBuffer&&answer instanceof BrowserResponse;
     bytes=new Uint8Array(await readBody.call(answer));
+    come.files++;come.bytes+=item.size;progressed();
    }
    checkLifetime();
    const raw=await checked(bytes,item,name,privateBytes);
    if(item.picture){
     const rebuilt=await unpack(raw.bytes,request);checkLifetime();
     return await checked(rebuilt,item.picture,name+' (rebuilt)');
+   }
+   if(item.sound){
+    // The package's own SHA-256 check is left out: the rebuilt file is checked against the manifest's record.
+    let rebuilt=null;try{rebuilt=unpackBrowserSound(raw.bytes,{verify:false});}catch(error){if(!error?.reason)throw error;}
+    return await checked(rebuilt,item.sound,name+' (rebuilt)',true);
    }
    return raw;
   }finally{
@@ -147,7 +164,7 @@ export async function openOddballzBundle({fetch=globalThis.fetch,openEggStorage,
  const pendingFiles=new Map();
  async function verifiedFile(name){
   checkLifetime();
-  const item=row(name),key=item.file+':'+item.size+(item.picture?':'+item.picture.sha256+':'+item.picture.size:'');
+  const item=row(name),rebuilt=item.picture??item.sound,key=item.file+':'+item.size+(rebuilt?':'+rebuilt.sha256+':'+rebuilt.size:'');
   const existing=pendingFiles.get(key);
   if(existing){const {bytes,digest}=await existing;return {bytes:new Uint8Array(bytes),digest};}
   const pending=readFile(name,item);
@@ -173,16 +190,49 @@ export async function namedResource(bundle,key,type,name,path,module='common/bas
  return checkedOriginalResource(bundle,key,padded);
 }
 async function checkedOriginalResource(bundle,key,padded){
- const item=bundle.manifest.files[key];
- if(!sized(item?.resource)||item.resource.size>item.size)throw Error(`The resource ${key} has no valid original record.`);
+ const item=bundle.manifest.files[key],size=sized(item?.sound)?item.sound.size:item?.size; //what the item gives: a sound's rebuilt file
+ if(!sized(item?.resource)||item.resource.size>size)throw Error(`The resource ${key} has no valid original record.`);
  const {bytes,digest}=await readBundleFile(bundle,key);
  const r=item.resource,raw=bytes.subarray(0,r.size);
  const whole=r.size===bytes.length;
- if(bytes.length===item.size){
+ if(bytes.length===size){
   const originalDigest=whole&&digest!==undefined?digest:await sum(raw);
   if(originalDigest===r.sha256&&(whole||!bytes.subarray(r.size).some(Boolean)))return padded?bytes:raw;
  }
  throw Error(`The bundle's ${key} is not the resource its manifest names.`);
+}
+// A voice (bundle.py _voice_item): many sounds in one item, whose row has "voice". The item is a 32-bit little-endian
+// length, that many bytes of JSON ({waves: [{name, module, size, packed, wave: {size, sha256}}]}), then each sound's
+// "size" bytes in that order: its sound package (packed) or the WAV file. The whole item is checked against the
+// manifest first, so its list is the bundle writer's; each WAV is then checked against its "wave" record.
+// Answers Map(name -> {module, bytes: the WAV file}).
+export async function loadOddballzVoice(bundle,key){
+ const item=bundle.manifest.files[key],count=item?.voice?.waves;
+ if(!sized(item)||!Number.isInteger(count)||count<1||count>1200)throw Error(`The Oddballz bundle has no voice ${key}.`);
+ const {bytes,digest}=await readBundleFile(bundle,key);
+ if(!(bytes instanceof Uint8Array)||bytes.length!==item.size||(digest??await sum(bytes))!==item.sha256)throw Error(`The bundle's ${key} is not the file its manifest names.`);
+ const fail=()=>{throw Error(`The voice ${key} is not valid.`);};
+ const head=bytes.length<4?fail():new DataView(bytes.buffer,bytes.byteOffset,4).getUint32(0,true);
+ if(head>bytes.length-4)fail();
+ let rows;
+ try{rows=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes.subarray(4,4+head)))?.waves;}catch{fail();}
+ if(!Array.isArray(rows)||rows.length!==count)fail();
+ const waves=new Map();
+ let at=4+head;
+ for(const row of rows){
+  if(typeof row?.name!=='string'||!/^[A-Z0-9_]{1,8}$/.test(row.name)||waves.has(row.name)||typeof row.module!=='string'||typeof row.packed!=='boolean'
+   ||!Number.isInteger(row.size)||row.size<1||row.size>bytes.length-at||!sized(row.wave))fail();
+  const body=bytes.subarray(at,at+row.size);
+  at+=row.size;
+  let wave=null;
+  if(!row.packed)wave=body.slice();
+  else try{wave=unpackBrowserSound(body,{verify:false});}catch(error){if(!error?.reason)throw error;}
+  // Each digest is awaited, so a long voice never holds the page for more than one sound's unpacking.
+  if(!(wave instanceof Uint8Array)||wave.length!==row.wave.size||await sum(wave)!==row.wave.sha256)throw Error(`The voice ${key}'s ${row.name} is not the sound its record names.`);
+  waves.set(row.name,{module:row.module,bytes:wave});
+ }
+ if(at!==bytes.length)fail();
+ return waves;
 }
 // 1120:0854 selects a single extension. Keep the alternatives separate
 // until the world selects its tray slot and edition.

@@ -1,6 +1,6 @@
 {
- "TYSCROW_GIGGLE01": {"file": "sounds/TYSCROW_GIGGLE01.wav", "label": "TYscrow_giggle01", "format": "PCM 16-bit, 22050 Hz, mono, 1.746 s", "lists": {"Toyz/Scarecrow Ragdoll.toy SOUNDS_CHEW_R1": [2]}},
- "TYSCROW_GIGGLE02": {"file": "sounds/TYSCROW_GIGGLE02.wav", "label": "TYscrow_giggle02", "format": "PCM 16-bit, 22050 Hz, mono, 1.061 s", "lists": {"Toyz/Scarecrow Ragdoll.toy SOUNDS_CHEW_R1": [3]}},
- "TYSCROW_HAYPICKUP": {"file": "sounds/TYSCROW_HAYPICKUP.wav", "label": "TYscrow_haypickup", "format": "PCM 16-bit, 22050 Hz, mono, 0.552 s", "lists": {"Toyz/Scarecrow Ragdoll.toy SOUNDS_CHEW_R1": [0]}},
- "TYSCROW_HAYPUTDOWN": {"file": "sounds/TYSCROW_HAYPUTDOWN.wav", "label": "TYscrow_hayputdown", "format": "PCM 16-bit, 22050 Hz, mono, 0.546 s", "lists": {"Toyz/Scarecrow Ragdoll.toy SOUNDS_CHEW_R1": [1]}}
+ "TYSCROW_GIGGLE01": {"file": "sounds/TYSCROW_GIGGLE01.flac", "label": "TYscrow_giggle01", "format": "PCM 16-bit, 22050 Hz, mono, 1.746 s", "lists": {"Toyz/Scarecrow Ragdoll.toy SOUNDS_CHEW_R1": [2]}},
+ "TYSCROW_GIGGLE02": {"file": "sounds/TYSCROW_GIGGLE02.flac", "label": "TYscrow_giggle02", "format": "PCM 16-bit, 22050 Hz, mono, 1.061 s", "lists": {"Toyz/Scarecrow Ragdoll.toy SOUNDS_CHEW_R1": [3]}},
+ "TYSCROW_HAYPICKUP": {"file": "sounds/TYSCROW_HAYPICKUP.flac", "label": "TYscrow_haypickup", "format": "PCM 16-bit, 22050 Hz, mono, 0.552 s", "lists": {"Toyz/Scarecrow Ragdoll.toy SOUNDS_CHEW_R1": [0]}},
+ "TYSCROW_HAYPUTDOWN": {"file": "sounds/TYSCROW_HAYPUTDOWN.flac", "label": "TYscrow_hayputdown", "format": "PCM 16-bit, 22050 Hz, mono, 0.546 s", "lists": {"Toyz/Scarecrow Ragdoll.toy SOUNDS_CHEW_R1": [1]}}
 }

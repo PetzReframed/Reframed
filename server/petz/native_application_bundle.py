@@ -252,7 +252,8 @@ def export_application_bundle(payload, destination, plan=None, pictures=None):
     published only as its JPEG XL form, checked by rebuilding it in Node first: its row is {name, size, sha256, jxl:
     {file, size, sha256}}, the size and SHA-256 of the byte file the form rebuilds, and no plain file is written. With
     pictures given, a sprite, PCM sound or body animation that is smaller as a package travels in its byte file's form
-    too (tools/petz/bundle_jxl.py converted_places), and such a byte file is published as its form in the same way.
+    too (tools/petz/bundle_jxl.py converted_places), and such a byte file is published as its form in the same way. A sound
+    the tree holds as a .flac file (pictures.sounds, which tree_pictures answers) travels as that stream.
     """
     destination = Path(destination)
     segments = (DELIVERY if plan is None else plan).get('segments', {})
@@ -357,7 +358,8 @@ def export_application_bundle(payload, destination, plan=None, pictures=None):
         if pictures:
             from tools.petz.bundle_jxl import FormError, converted_places, picture_places
             try:
-                found, converted = converted_places(files, references, modules, picture_places(files, references, modules, pictures))
+                found, converted = converted_places(files, references, modules, picture_places(files, references, modules, pictures),
+                                                    getattr(pictures, 'sounds', None))
             except FormError as error:
                 raise AssetError(str(error)) from error
 

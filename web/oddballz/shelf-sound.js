@@ -1,7 +1,8 @@
-import {namedResource,oddballzEggSoundModule} from './bundle.js';
+import {loadOddballzVoice,namedResource,oddballzEggSoundModule} from './bundle.js';
 import {createOddballzSoundOwner,createOddballzSoundSharedState} from './sound-queue.js';
 import {readOddballzSoundTable} from './sound-table.js';
 import {createOddballzMixerDevice,createOddballzWaveDevice} from './sound-wave.js';
+import {createBrowserSoundOutput} from '../shared/browser-sound-output.js';
 
 const cues=[[0x26,'EC_CLOS1'],[0x2b,'EC_OPEN1'],[0x2e,'EC_SUCK1']];
 const irisCues=[[0x28,'EC_IRSO1'],[0x27,'EC_IRSC1']];
@@ -43,6 +44,56 @@ async function addWavesInOrder(target,entries,read){
   const [name,wave]=result.value;
   target.set(name,wave);
  }
+}
+
+// The rest of a creature's voice: every row of its sound list whose file the bundle holds, by the row's own path.
+// 1018:1580 opens a row's file through 1020:14fc, which looks its base name up in the egg's ODX, its ODD, then the
+// shared libraries, whatever folder the row names. The egg's own sounds beyond those read at the start are one item
+// (cat-waves/<CODE>/voice), the shared libraries' further ones another (cat-waves/common), read once for all eggs.
+// Each egg's load is started once; a failed one is forgotten, so that the next request starts it again.
+function eggVoiceLoader(bundle,resources){
+ const loads=new Map(),stemOf=name=>/(?:^|[\\/])([A-Za-z0-9_]{1,8})\.WAV$/i.exec(name)?.[1].toUpperCase();
+ let common=null,atStart=null;
+ // The shared libraries' sounds read at the start (sounds/<STEM>), by base name, whichever owner's path holds them.
+ function startWaves(){
+  const waves=new Map();
+  for(const [name,wave] of resources.bytes){const stem=stemOf(name);if(stem&&!waves.has(stem))waves.set(stem,wave);}
+  for(const [stem,wave] of resources.sharedCatWaves)waves.set(stem,wave);
+  for(const [property,stem] of catWaves)if(resources[property])waves.set(stem,resources[property]);
+  return waves;
+ }
+ const voice=async(key,modules)=>{
+  if(!Object.hasOwn(bundle.manifest.files,key))return new Map();
+  const waves=await loadOddballzVoice(bundle,key);
+  for(const [stem,wave] of waves)if(!modules.includes(wave.module))throw Error('Unexpected module for the voice sound '+stem+'.');
+  return waves;
+ };
+ async function load(code){
+  const odd=oddballzEggSoundModule(bundle,code),name=code+'_SND';
+  const shared=common??=voice('cat-waves/common',['sounds/retail','sounds/base','common/retail']);
+  shared.catch(()=>{if(common===shared)common=null;});
+  const [table,own,libraries]=await Promise.all([
+   namedResource(bundle,'cat-sounds/'+code,'TXT',name,'text/'+name+'.txt',odd),
+   voice('cat-waves/'+code+'/voice',[odd.slice(0,-3)+'odx',odd]),shared]);
+  const parsed=readOddballzSoundTable(table,''),start=resources.eggWaves.get(code),paths=new Map();
+  atStart??=startWaves();
+  for(const row of parsed.names){
+   const stem=stemOf(row);
+   if(!stem)continue;
+   const wave=own.get(stem)?.bytes??start?.get(stem)??libraries.get(stem)?.bytes??atStart.get(stem);
+   if(wave)paths.set(parsed.root+row,wave);
+  }
+  return paths;
+ }
+ return code=>{
+  let pending=loads.get(code);
+  if(!pending){
+   pending=load(code);
+   loads.set(code,pending);
+   pending.catch(()=>{if(loads.get(code)===pending)loads.delete(code);});
+  }
+  return pending;
+ };
 }
 
 export async function loadOddballzShelfWaves(bundle){
@@ -161,6 +212,7 @@ export async function loadOddballzShelfWaves(bundle){
    resources.eggWaves.get(code).set(stem,wave);
   }
  }
+ if(Object.keys(files).some(key=>key==='cat-waves/common'||/^cat-waves\/[A-Z]{2}\/voice$/.test(key)))resources.loadEggVoice=eggVoiceLoader(bundle,resources);
  if(catWaves.some(([,stem])=>Object.hasOwn(files,'sounds/'+stem))||Object.keys(files).some(key=>key.startsWith('cat-sounds/'))){
   for(const [property,stem] of catWaves){
    if(property==='catDrop'&&!Object.hasOwn(files,'sounds/'+stem))continue;
@@ -174,9 +226,21 @@ export async function loadOddballzShelfWaves(bundle){
 // event, and requests missed before activation never play later. One audio
 // context carries both original outputs: the HMI mixer the playpen uses by
 // default and the single SNDPLAYSOUND slot it falls back to.
-export function createOddballzPlaypenWaveOutput(win){
+// Port addition (Sound Options, as in Petz 5): with storage, the context is wrapped by the levels Petz 5 uses
+// (shared/browser-sound-output.js), kept under Oddballz's own name: a master gain with Mute, and under it one gain for
+// each kind of sound below. A mixed sample sounds through its kind's gain (the kind is the file's place: an egg's own
+// sound table has the root ".", so its files are the Oddball's voice and the sounds it makes; the Pop Box plays from
+// \songs; every other file is the shelf's, a toy's or the food's). The single Wave slot has the master alone. What the
+// program admits, queues and stops is unchanged. backgroundMute (shared, optional) adds its stage before the output.
+export const ODDBALLZ_SOUND_CHANNELS=Object.freeze([{id:'pets',key:'petsVolume',labelKey:'oddballz.sound.creatures'},
+ {id:'effects',key:'effectsVolume'},{id:'music',key:'musicVolume'}].map(Object.freeze));
+const soundCategory=path=>path.startsWith('\\.\\')?'pets':/^\\songs\\/i.test(path)?'music':'effects';
+export function createOddballzPlaypenWaveOutput(win,{storage=null,backgroundMute=null}={}){
  const Audio=win?.AudioContext??win?.webkitAudioContext;
- let context=null,device=null,mixer=null,pending=null,disposed=false;
+ let context=null,device=null,mixer=null,pending=null,disposed=false,levels=null;
+ const kept={storage,key:'sound-output',channels:ODDBALLZ_SOUND_CHANNELS};
+ // Before the browser gives a context, the levels are read and kept all the same: a context without sound stands in.
+ const output=()=>levels??createBrowserSoundOutput({createGain:()=>({gain:{},connect(){},disconnect(){}}),destination:{}},kept);
  const gestures=['pointerdown','pointerup','keydown'];
  function silence(){
   try{device?.playWave(null,0);}finally{mixer?.stopAllSamples();}
@@ -188,8 +252,11 @@ export function createOddballzPlaypenWaveOutput(win){
    if(!context||context.state==='closed'){
     // Samples of a closed context never end; release them for the program.
     mixer?.stopAllSamples();
-    context=new Audio();device=createOddballzWaveDevice(context,{cacheSmallPcm:true});
-    mixer=createOddballzMixerDevice(context);pending=null;
+    context=new Audio();
+    levels=storage?createBrowserSoundOutput(backgroundMute?backgroundMute.attach(context):context,kept):null;
+    const sounding=levels?.context??context;
+    device=createOddballzWaveDevice(sounding,{cacheSmallPcm:true});
+    mixer=createOddballzMixerDevice(sounding,levels?sample=>levels.destinationFor(sample.category??'effects'):undefined);pending=null;
    }
    if(context.state==='running'||pending)return;
    const resume=Promise.resolve(context.resume());
@@ -207,7 +274,7 @@ export function createOddballzPlaypenWaveOutput(win){
   }
   const closing=context;
   try{silence();}catch{/* A device already interrupted by the browser can no longer stop the source. */}
-  device=null;mixer=null;context=null;pending=null;
+  device=null;mixer=null;context=null;pending=null;levels=null;
   if(closing&&closing.state!=='closed'){
    try{void closing.close().catch(()=>{});}catch{/* The stage can still finish closing. */}
   }
@@ -220,7 +287,9 @@ export function createOddballzPlaypenWaveOutput(win){
   for(const type of gestures)win.addEventListener(type,activate,true);
   win.addEventListener('pagehide',hide);
  }
- return {dispose,get running(){return !!device&&context.state==='running';},
+ return {dispose,activate,get running(){return !!device&&context.state==='running';},
+  // What the Sound Options panel reads and writes (shared/browser-options-panels.js); null when the page has no sound.
+  soundOptions:storage&&typeof Audio==='function'?{snapshot:()=>output().snapshot(),apply:values=>output().setMaster(values)}:null,
   playWave(bytes,flags){
    if(bytes===null){return device?device.playWave(null,flags):1;}
    return this.running?device.playWave(bytes,flags):0;
@@ -268,7 +337,7 @@ function resourcePlatform(readFileBytes,output,readShell,callbacks){
    blocks.set(handle,bytes.length+0xfe);
    // 1580 overwrites field40 with 1 before every start, so the device reads
    // the file's channel count from its own copy.
-   row.sample={bytes,channels,field10:length,field38:view.getUint32(0x18,true),field3c:bits,field40:channels,
+   row.sample={bytes,channels,category:soundCategory(path),field10:length,field38:view.getUint32(0x18,true),field3c:bits,field40:channels,
     field44:bits===8?0x8000:0,fieldfc:handle};
    return 0;
   },
@@ -305,7 +374,13 @@ export function createOddballzShelfSound(resources,output,random,readTicks=()=>M
  shared.field0d92=0;shared.field0d94=0;shared.field6a74=0;
  let shell;
  function bindShell(target){
-  Object.defineProperty(target,'field214',{configurable:true,get:()=>Number(!!target.active&&output.running)});
+  // +214 is the original's "this program is in front" word (WM_ACTIVATEAPP, 11b0:3102): with it clear the program
+  // starts no sound. Port deviation (owner, 2026-11-21: "The game still wont play sounds when I move to other
+  // windows / tabs, fix it"): the word no longer follows the browser window's focus or the tab's visibility. It is
+  // set for as long as the page has a sounding output, so the game goes on starting its sounds in the background;
+  // whether they are heard there is Sound Options' "Mute when the game is in the background" (the output's last
+  // gain: shared/browser-sound-output.js). The pointer's own word (target.active, input.js) still follows the focus.
+  Object.defineProperty(target,'field214',{configurable:true,get:()=>Number(output.running)});
   // +444 is the INI key "Want Sound Mixing" (default 1). No dialog of the
   // original writes it. +870 is the window handed to the driver.
   target.field216??=0;target.field432??=1;target.field444??=1;target.field2da??=1;target.field2d8??=0;target.field982??=0;target.field54e??='';target.field870??=0;
@@ -327,6 +402,10 @@ export function createOddballzShelfSound(resources,output,random,readTicks=()=>M
  for(const [property,stem] of catWaves)if(resources[property])files.set('\\.\\SOUNDS\\'+stem+'.WAV',resources[property]);
  for(const [stem,bytes] of resources.sharedCatWaves??[])files.set('\\.\\SOUNDS\\'+stem+'.WAV',bytes);
  const packet=new Uint8Array(272),view=new DataView(packet.buffer);
+ // The voices that have come (loadEggVoice), by egg: the selected egg's are served beside its start-up sounds.
+ const voices=new Map();
+ let selectedEgg=null;
+ const serveVoice=code=>{for(const [path,bytes] of voices.get(code)??[])eggFiles.set(path,bytes);};
  const trayVoices=new Set();
  for(const [code,waves] of resources.eggWaves??[]){
   if([...waves.keys()].some(stem=>stem.startsWith(code+'_LAFF')))trayVoices.add(code);
@@ -349,9 +428,26 @@ export function createOddballzShelfSound(resources,output,random,readTicks=()=>M
   },
   selectEgg(code){
    eggFiles.clear();
+   selectedEgg=code;
    for(const [stem,bytes] of resources.eggWaves?.get(code)??[]){
     eggFiles.set('\\.\\'+eggWaveFilename(code,stem),bytes);
    }
+   serveVoice(code);
+  },
+  // Port addition: asks for the rest of an egg's voice (its egg taken out: egg.js; its creature loaded: world.js).
+  // Nothing waits for it. Until it has come, a sound of it that is asked for finds no file, as a row whose file no
+  // module holds does in the program: 1018:1580 starts nothing that once. Admission draws no random number and
+  // nothing of the game reads its answer, so play is the same with the voice or without it. Answers whether it came.
+  loadEggVoice(code){
+   if(!resources.loadEggVoice)return Promise.resolve(false);
+   return resources.loadEggVoice(code).then(paths=>{
+    voices.set(code,paths);
+    if(selectedEgg===code)serveVoice(code);
+    return true;
+   },error=>{
+    console.warn('Oddballz could not load the voice of '+code+':',error);
+    return false;
+   });
   },
   irisOpen(){direct(0x28);},
   stepPaintSelector(direction){direct(direction<0?36:123);},

@@ -1,3 +1,3 @@
 {
- "GENIE01": {"file": "sounds/GENIE01.wav", "label": "genie01", "format": "PCM 16-bit, 22050 Hz, mono, 1.489 s", "lists": {"Toyz/Genie Lamp.toy SOUNDS_GLMP_X1": [0]}}
+ "GENIE01": {"file": "sounds/GENIE01.flac", "label": "genie01", "format": "PCM 16-bit, 22050 Hz, mono, 1.489 s", "lists": {"Toyz/Genie Lamp.toy SOUNDS_GLMP_X1": [0]}}
 }

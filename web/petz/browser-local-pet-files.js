@@ -20,11 +20,12 @@
 import {readRehomingPet,RehomingPetFileError} from './browser-rehoming-pet-file.js';
 import {LocalFileError} from './browser-local-files-types.js';
 import {nativeAnsiDisplay,nativeAnsiText} from './native-ansi-text.js';
+import {PETZ_SPECIES,PETZ_HOSTED_SPECIES} from './species.js';
 // The games a pet can come from, newest first (File > Import From's rows, browser-application-menu-platform.js).
 export const LOCAL_PET_VERSIONS=Object.freeze(['petz5','petz4','petz3','petz2','catz1','dogz1']);
 // The animal a pet is, from its breed file's path (LoadInfo +202): the folder, or the pig and the bunny the game keeps
 // as a dog and a cat breed while they are not adoptable (native-pigs-bunnies.js).
-const KINDS={catz:'cat',dogz:'dog',pigz:'pig',bunnyz:'bunny'},SPECIAL={'pig.dog':'pig','bunny.cat':'bunny'};
+const KINDS=Object.fromEntries(PETZ_SPECIES.map(s=>[s.folder.toLowerCase(),s.animal])),SPECIAL=Object.fromEntries(PETZ_HOSTED_SPECIES.map(s=>[s.original.toLowerCase(),s.animal]));
 export function localPetKind(path,species){const parts=String(path).toLowerCase().split('\\'),file=parts.at(-1)??'';return SPECIAL[file]??KINDS[parts.at(-2)]??(species===1?'dog':'cat');}
 const HEADER=0x330,MAX_TEXT_FILE=65536,MAX_LNZ=65536,MAX_TEXT=255,MAX_ROWS=4096,MAX_RECORDS=1024,MAX_ANCESTRY=1024,MAX_DEPTH=64,PICTURE=[40,0x100000];
 const bytesOf=text=>Uint8Array.from(text,c=>c.charCodeAt(0)),STATE=bytesOf('p.f.magicpetzIII\0'),FAMILY=bytesOf('PfMaGiCpEtZIII\0'),PICTURE_MARKER=bytesOf('PFMAGICPETZIII\0'),LNZ_END=Uint8Array.of(0xaa,0xcc,0xbb,0x03);

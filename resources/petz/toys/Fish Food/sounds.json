@@ -1,7 +1,7 @@
 {
- "TY_GOLDFISHFOOD-DROP01": {"file": "sounds/TY_GOLDFISHFOOD-DROP01.wav", "label": "ty_goldfishfood-drop01", "format": "PCM 16-bit, 22050 Hz, mono, 0.291 s", "lists": {"Toyz/Fish Food.toy SOUNDS_FOOD_F1": [0]}},
- "TY_GOLDFISHFOOD-PICK01": {"file": "sounds/TY_GOLDFISHFOOD-PICK01.wav", "label": "ty_goldfishfood-pick01", "format": "PCM 16-bit, 22050 Hz, mono, 0.295 s", "lists": {"Toyz/Fish Food.toy SOUNDS_FOOD_F1": [1]}},
- "TY_GOLDFISHFOOD-SHAKE01": {"file": "sounds/TY_GOLDFISHFOOD-SHAKE01.wav", "label": "ty_goldfishfood-shake01", "format": "PCM 16-bit, 22050 Hz, mono, 0.741 s", "lists": {"Toyz/Fish Food.toy SOUNDS_FOOD_F1": [2]}},
- "TY_GOLDFISHFOOD-SHAKE02": {"file": "sounds/TY_GOLDFISHFOOD-SHAKE02.wav", "label": "ty_goldfishfood-shake02", "format": "PCM 16-bit, 22050 Hz, mono, 0.694 s", "lists": {"Toyz/Fish Food.toy SOUNDS_FOOD_F1": [3]}},
- "TY_GOLDFISHFOOD-SHAKE03": {"file": "sounds/TY_GOLDFISHFOOD-SHAKE03.wav", "label": "ty_goldfishfood-shake03", "format": "PCM 16-bit, 22050 Hz, mono, 0.678 s", "lists": {"Toyz/Fish Food.toy SOUNDS_FOOD_F1": [4]}}
+ "TY_GOLDFISHFOOD-DROP01": {"file": "sounds/TY_GOLDFISHFOOD-DROP01.flac", "label": "ty_goldfishfood-drop01", "format": "PCM 16-bit, 22050 Hz, mono, 0.291 s", "lists": {"Toyz/Fish Food.toy SOUNDS_FOOD_F1": [0]}},
+ "TY_GOLDFISHFOOD-PICK01": {"file": "sounds/TY_GOLDFISHFOOD-PICK01.flac", "label": "ty_goldfishfood-pick01", "format": "PCM 16-bit, 22050 Hz, mono, 0.295 s", "lists": {"Toyz/Fish Food.toy SOUNDS_FOOD_F1": [1]}},
+ "TY_GOLDFISHFOOD-SHAKE01": {"file": "sounds/TY_GOLDFISHFOOD-SHAKE01.flac", "label": "ty_goldfishfood-shake01", "format": "PCM 16-bit, 22050 Hz, mono, 0.741 s", "lists": {"Toyz/Fish Food.toy SOUNDS_FOOD_F1": [2]}},
+ "TY_GOLDFISHFOOD-SHAKE02": {"file": "sounds/TY_GOLDFISHFOOD-SHAKE02.flac", "label": "ty_goldfishfood-shake02", "format": "PCM 16-bit, 22050 Hz, mono, 0.694 s", "lists": {"Toyz/Fish Food.toy SOUNDS_FOOD_F1": [3]}},
+ "TY_GOLDFISHFOOD-SHAKE03": {"file": "sounds/TY_GOLDFISHFOOD-SHAKE03.flac", "label": "ty_goldfishfood-shake03", "format": "PCM 16-bit, 22050 Hz, mono, 0.678 s", "lists": {"Toyz/Fish Food.toy SOUNDS_FOOD_F1": [4]}}
 }

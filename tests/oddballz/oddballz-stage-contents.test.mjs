@@ -28,7 +28,7 @@ test('General Options keeps Show Popup Help independent from on-screen tips acro
  }
  const w=openPlaypen();assert.equal(w.shell.field440,1);assert.equal(w.shell.field442,0);
  const form=new EventTarget(),open=new EventTarget(),cancel=new EventTarget(),popup={focus(){}};
- const row={hidden:true},dialog={showModal(){this.open=true;},close(){this.open=false;},querySelector:()=>form};
+ const row={hidden:true},dialog={show(){this.open=true;},close(){this.open=false;},querySelector:()=>form};
  const nodes={'oddballz-general':open,'odd-general-dialog':dialog,'odd-general-popup':popup,
   'odd-general-popup-row':row,'odd-general-tips-row':{},'odd-general-cancel':cancel};
  const doc={getElementById:id=>nodes[id]};
@@ -49,7 +49,7 @@ test('stock Auto-feed opens and closes the shelved Slime Food dispenser through 
   createShelfSound:rng=>createOddballzShelfSound({table:f.resources.shelf.defaultSounds,bytes:new Map()},{running:false,playWave(){return 1;}},rng,()=>100)};
  const w=createOddballzWorld(scene,stage,createOddballzRandom(1)),pointer=createOddballzPointer();
  const form=new EventTarget(),open=new EventTarget(),feed={focus(){}};
- const nodes={'oddballz-general':open,'odd-general-dialog':{showModal(){this.open=true;},close(){this.open=false;},querySelector:()=>form},
+ const nodes={'oddballz-general':open,'odd-general-dialog':{show(){this.open=true;},close(){this.open=false;},querySelector:()=>form},
   'odd-general-feed':feed,'odd-general-feed-row':{},'odd-general-tips-row':{},'odd-general-cancel':new EventTarget()};
  bindOddballzGeneralOptions({getElementById:id=>nodes[id]},w);
  const setFeed=checked=>{

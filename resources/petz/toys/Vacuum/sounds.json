@@ -1,7 +1,7 @@
 {
- "VACUUMDROP1": {"file": "sounds/VACUUMDROP1.wav", "label": "vacuumdrop1", "format": "PCM 16-bit, 22050 Hz, mono, 0.202 s", "lists": {"Toyz/Vacuum.toy SOUNDS_VACUUM_X1": [1]}},
- "VACUUMDROP2": {"file": "sounds/VACUUMDROP2.wav", "label": "vacuumdrop2", "format": "PCM 16-bit, 22050 Hz, mono, 0.236 s", "lists": {"Toyz/Vacuum.toy SOUNDS_VACUUM_X1": [2]}},
- "VACUUMDROP3": {"file": "sounds/VACUUMDROP3.wav", "label": "vacuumdrop3", "format": "PCM 16-bit, 22050 Hz, mono, 0.202 s", "lists": {"Toyz/Vacuum.toy SOUNDS_VACUUM_X1": [3]}},
- "VACUUMDROP4": {"file": "sounds/VACUUMDROP4.wav", "label": "vacuumdrop4", "format": "PCM 16-bit, 22050 Hz, mono, 0.292 s", "lists": {"Toyz/Vacuum.toy SOUNDS_VACUUM_X1": [4]}},
- "VACUUMON": {"file": "sounds/VACUUMON.wav", "label": "vacuumon", "format": "PCM 16-bit, 22050 Hz, mono, 2.514 s", "lists": {"Toyz/Vacuum.toy SOUNDS_VACUUM_X1": [0]}}
+ "VACUUMDROP1": {"file": "sounds/VACUUMDROP1.flac", "label": "vacuumdrop1", "format": "PCM 16-bit, 22050 Hz, mono, 0.202 s", "lists": {"Toyz/Vacuum.toy SOUNDS_VACUUM_X1": [1]}},
+ "VACUUMDROP2": {"file": "sounds/VACUUMDROP2.flac", "label": "vacuumdrop2", "format": "PCM 16-bit, 22050 Hz, mono, 0.236 s", "lists": {"Toyz/Vacuum.toy SOUNDS_VACUUM_X1": [2]}},
+ "VACUUMDROP3": {"file": "sounds/VACUUMDROP3.flac", "label": "vacuumdrop3", "format": "PCM 16-bit, 22050 Hz, mono, 0.202 s", "lists": {"Toyz/Vacuum.toy SOUNDS_VACUUM_X1": [3]}},
+ "VACUUMDROP4": {"file": "sounds/VACUUMDROP4.flac", "label": "vacuumdrop4", "format": "PCM 16-bit, 22050 Hz, mono, 0.292 s", "lists": {"Toyz/Vacuum.toy SOUNDS_VACUUM_X1": [4]}},
+ "VACUUMON": {"file": "sounds/VACUUMON.flac", "label": "vacuumon", "format": "PCM 16-bit, 22050 Hz, mono, 2.514 s", "lists": {"Toyz/Vacuum.toy SOUNDS_VACUUM_X1": [0]}}
 }

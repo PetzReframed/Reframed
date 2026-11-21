@@ -37,12 +37,13 @@ test('user suckling takes the paint snapshot before the release enters local 44 
  Object.assign(toy,{rect:{...cat.rect},ballz:{balls:9,added:0},poseOf:()=>pose,held:0,
   sprite:{fudgers:createOddballzScriptFudgers()},model:{drawOmitted:new Uint8Array(10)}});
  cat.sm.state=43;cat.heard=[];cat.events=[-1];w.saveCatPaint=()=>changes.push('save');
- w.restoreCatPaint=()=>changes.push('restore');
+ w.restoreCatPaint=()=>changes.push('restore');cat.attachedType=0;
  stepOddballzSucklingUser(w,true,false,id=>{changes.push(id);cat.sm.next=id;},assert.fail);
- assert.deepEqual(changes,['save',44]);assert.equal(cat.attachedBall,65);
+ // Cat +d4 (1068:4b28) only asks; this fixture's body has no 437d to make the attachment.
+ assert.deepEqual(changes,['save',44]);assert.deepEqual([cat.attachRequest,cat.attachRequestBall,cat.attachedType],[25,65,0]);
  assert.deepEqual([...toy.model.drawOmitted],[0,0,1,1,1,1,1,1,1,0]);
  stepOddballzSucklingUser(w,false,true,assert.fail,assert.fail);
- assert.deepEqual(changes,['save',44,'restore']);assert.equal(cat.attachedType,0);
+ assert.deepEqual(changes,['save',44,'restore']);assert.deepEqual([cat.attachRequest,cat.attachedType],[0,0]);
  assert.deepEqual([...toy.model.drawOmitted],Array(10).fill(0));assert.deepEqual(cat.events,[-1]);
 });
 
@@ -59,7 +60,7 @@ test('favorite Grub global publishes the love and movement fields before local 2
 
 test('self suckling queues the rolled run of action 123 then 127 and gives a regrab back to local 43',()=>{
  const {w,cat,sprite,owners}=eatingFixture([39]),toy=owners.get(25),changes=[];
- cat.type=8;cat.holder=null;cat.events=[-1];cat.heard=[];owners.set(8,cat);
+ cat.type=8;cat.holder=null;cat.events=[-1];cat.heard=[];owners.set(8,cat);cat.attachedType=0;
  cat.being.ballz={};sprite.trace=[];
  Object.assign(toy,{held:1,sprite:{fudgers:createOddballzScriptFudgers()},model:{drawOmitted:new Uint8Array(10)}});
  w.saveCatPaint=()=>changes.push('save');w.restoreCatPaint=()=>changes.push('restore');

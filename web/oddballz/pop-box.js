@@ -1,5 +1,5 @@
 import {clearOddballzFilmstrip,oddballzFilmstripIdle,oddballzSpriteEdges,queueOddballzFilmstrip,setOddballzSpriteRect,stepOddballzFilmstrip,updateOddballzSprite} from './egg.js';
-import {initializeJackHead,playOddballzPhysicalSound,putOddballzPhysicalInLimbo} from './physical-owner.js';
+import {initializeJackHead,playOddballzPhysicalSound,putOddballzPhysicalInLimbo,stopOddballzPhysicalSound} from './physical-owner.js';
 import {drawOddballzFrame} from './playpen.js';
 import {drawOddballzJackHead} from './jack-head.js';
 
@@ -11,7 +11,7 @@ const songLimits=[100,300,600];
 // to find an enabled filename. No selected songs still starts the timer state.
 export function startOddballzPopBoxSong(box,w){
  const songs=w.shell.popBoxTunes??[];
- box.sound.clear();
+ stopOddballzPhysicalSound(box);
  if(box.field7fd5&&songs.length)box.field7fcb=draw(w,songs.length);
  if(songs.some(song=>song.selected)){
   do{box.field7fcb=word(box.field7fcb+1)%songs.length;}while(!songs[box.field7fcb].selected);
@@ -49,13 +49,13 @@ export function openOddballzPopBoxLid(box){
 // appends GrabbedA after any frames already queued on Jack's player.
 export function resetOddballzPopBoxHead(box,w){
  box.field7fc7=0;box.field7fc9=0;box.field7fcf=1;box.field7fd3=0;box.field7fd1=0;
- box.sound.clear();playOddballzPhysicalSound(box,57,w.shell);
+ stopOddballzPhysicalSound(box);playOddballzPhysicalSound(box,57,w.shell);
  putOddballzPhysicalInLimbo(w.resolveSprite(37),1,w);
  queueOddballzFilmstrip(box.player,'GrabbedA');
 }
 
 function releaseHead(box,w){
- box.field7fd1=0;box.field7fd3=1;box.sound.clear();playOddballzPhysicalSound(box,56,w.shell);
+ box.field7fd1=0;box.field7fd3=1;stopOddballzPhysicalSound(box);playOddballzPhysicalSound(box,56,w.shell);
  box.field7f81=word(box.middle.x+10);box.field7f89=box.middle.y;box.field7fad=1;
  box.field7f99=20;box.field7f91=-1.570796326794895;
  const head=w.resolveSprite(37);putOddballzPhysicalInLimbo(head,0,w);
@@ -63,7 +63,7 @@ function releaseHead(box,w){
 }
 
 function stopSong(box,w){
- box.field7fc7=0;box.field7fc9=0;box.sound.clear();
+ box.field7fc7=0;box.field7fc9=0;stopOddballzPhysicalSound(box);
  playOddballzPhysicalSound(box,96,w.shell);w.event(118);
 }
 
@@ -86,7 +86,7 @@ function updateSong(box,w,edge){
  else if(draw(w,5)!==0)openOddballzPopBoxLid(box);
  else{
   box.field7fc7=0;box.field7fc9=0;box.field7fcf=1;box.field7fd3=0;box.field7fd1=0;
-  box.sound.clear();playOddballzPhysicalSound(box,57,w.shell);w.event(118);
+  stopOddballzPhysicalSound(box);playOddballzPhysicalSound(box,57,w.shell);w.event(118);
  }
 }
 
@@ -139,7 +139,7 @@ function handEdges(box,w,edge){
   else{queueOddballzFilmstrip(p,'DroppedB');box.field7fd5=0;startOddballzPopBoxSong(box,w);songEvent(box,w);}
  }else if(edge.enteredHolder){
   Object.assign(box.clampRect,{left:0,right:0,top:0,bottom:0});initializeJackHead(box,w.random);
-  box.sound.clear();playOddballzPhysicalSound(box,99,w.shell);
+  stopOddballzPhysicalSound(box);playOddballzPhysicalSound(box,99,w.shell);
   w.cursor(0,0);w.event(110);putOddballzPhysicalInLimbo(w.resolveSprite(37),1,w);
  }else if(edge.dropped||edge.droppedRight||(!box.was.field7e47&&box.field7e47)){
   if(!box.field7fd1){clearOddballzFilmstrip(p);queueOddballzFilmstrip(p,box.field7fd3?'DroppedC':box.field7fd5?'DroppedA':'DroppedB');}
@@ -147,7 +147,7 @@ function handEdges(box,w,edge){
   if(edge.dropped||draw(w,101)<25){w.cursor(0,0);startOddballzPopBoxSong(box,w);if(box.speed>50)w.event(113);else songEvent(box,w);}
  }else if(edge.grabbed||edge.grabbedRight){
   if(!box.field7fd1){clearOddballzFilmstrip(p);queueOddballzFilmstrip(p,box.field7fd3?'GrabbedB':'GrabbedA');}
-  box.sound.clear();
+  stopOddballzPhysicalSound(box);
   if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30).showTip(0x2343);if(box.field7fc7)w.event(118);w.event(111);}
  }
 }

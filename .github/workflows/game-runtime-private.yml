@@ -55,11 +55,16 @@ jobs:
               output.write('PETZ_ASSETS_DIR=' + value + '\n')
               output.write('RUNTIME_CONTEXT=' + tempfile.mkdtemp(prefix='petz-smoke-assets-', dir=os.environ['RUNNER_TEMP']) + '\n')
           PY
+      # The Oddballz bundle packs its sounds with Node (tools/oddballz/assets/bundle.py sound_packages).
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
       - name: Export and compress the approved runtime assets
         run: |
           odd_work=$(mktemp -d "$RUNNER_TEMP/oddballz-bundle-XXXXXXXX")
           trap 'rm -rf -- "$odd_work"' EXIT
-          python3 -m tools.oddballz.assets bundle --include-food --out "$odd_work"
+          python3 -m tools.oddballz.assets bundle --include-food --install-egg NV --install-egg JE --install-egg SM --install-egg PF --install-egg DA --install-egg GZ --out "$odd_work"
           python3 -m server.petz.runtime_assets --assets-dir "$PETZ_ASSETS_DIR" --out "$RUNTIME_CONTEXT/assets" --oddballz-bundle "$odd_work"
           python3 -m tools.shared.prepare_http_compression --kind bundle --root "$RUNTIME_CONTEXT/assets/native-application" --out "$RUNTIME_CONTEXT/http-compression"
           python3 -m tools.shared.prepare_http_compression --kind help --root "$RUNTIME_CONTEXT/assets/help" --out "$RUNTIME_CONTEXT/http-compression/help"
@@ -140,11 +145,6 @@ jobs:
       - name: Public MAIN startup, Licence and Exit
         if: inputs.browser_acceptance
         run: '"$RUNNER_TEMP/petz-browser-venv/bin/python" -X utf8 deploy/check_browser.py --url http://127.0.0.1:18080 --expected-build-id "$BROWSER_BUILD_ID" --runtime main --out "$RUNNER_TEMP/petz-browser-main-${{ github.run_id }}-${{ github.run_attempt }}"'
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: inputs.packed_breed
-        with:
-          node-version: '26'
-          package-manager-cache: false
       - name: Adopt, reopen and transfer a private packed Cat between Chromium profiles
         if: inputs.packed_breed
         timeout-minutes: 20

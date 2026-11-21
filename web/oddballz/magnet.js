@@ -1,5 +1,5 @@
 import {clearOddballzFilmstrip,oddballzFilmstripIdle,oddballzSpriteEdges,queueOddballzFilmstrip,setOddballzSpriteRect,stepOddballzFilmstrip,updateOddballzSprite} from './egg.js';
-import {playOddballzPhysicalSound} from './physical-owner.js';
+import {playOddballzPhysicalSound,stopOddballzPhysicalSound} from './physical-owner.js';
 import {affectOddballzMagnetCat} from './magnet-cat.js';
 import {enterOddballzMagnetContact} from './states.js';
 
@@ -18,7 +18,7 @@ function queueSound(magnet,id,loop){
 // 1158:4498,4501,456a. Each transition interrupts the old queue. The
 // repeated middle recording and final tail are enqueued only under load.
 function changeSound(magnet,w,id,active){
- magnet.sound.clear();
+ stopOddballzPhysicalSound(magnet);
  playOddballzPhysicalSound(magnet,id,w.shell);
  if(active){
   queueSound(magnet,id===70?71:id===67?74:72,20);
@@ -108,7 +108,7 @@ export function tickOddballzMagnet(magnet,w){
    if(!magnet.field7f79){changeSound(magnet,w,70,true);magnet.field7f79=1;}
    queueOddballzFilmstrip(magnet.player,magnet.field7f73===1?'PlayLoopA':'PlayLoopB');
   }else if(magnet.field7f79){
-   magnet.sound.clear();magnet.field7f79=0;queueOddballzFilmstrip(magnet.player,'GrabbedA');
+   stopOddballzPhysicalSound(magnet);magnet.field7f79=0;queueOddballzFilmstrip(magnet.player,'GrabbedA');
   }
  }
  const rect=stepOddballzFilmstrip(magnet.player,magnet.rect);

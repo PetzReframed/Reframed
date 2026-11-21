@@ -4,6 +4,7 @@ import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeBreedLoadInfo,nativeLoadInfoRows} from './native-breed-load-info.js';
 import {createNativePetSaveFileList} from './native-pet-save-file-list.js';
 import {nativePigsBunniesOn,nativeSpecialBreedOn} from './native-pigs-bunnies.js';
+import {PETZ_HOSTED_SPECIES} from './species.js';
 // Full4bbb70 outer. The CRT sorter preserves fixed row addresses and native
 // tie ordering; directory/module discovery never fabricates catalog entries.
 export function createNativeRuntimeInitialization(world){
@@ -17,9 +18,11 @@ export function createNativeRuntimeInitialization(world){
   toys.field4=0;scan(toys,'\\Resource\\Toyz','*.toy',2);scan(toys,'\\Resource\\Clothes','*.clo',2);breeds.field4=0;
   if(call('getShlGlobals').field278!==0)scan(breeds,'\\Resource\\Dogz','*.dog',1);
   //Port switches (native-pigs-bunnies.js), one per animal: Pig.pig is a dog breed file and Bunny.bunny a cat one.
-  if(nativePigsBunniesOn(world).pig&&call('getShlGlobals').field278!==0)scan(breeds,'\\Resource\\Pigz','*.pig',1);
+  //Each species with a breed of its own (species.js) is scanned after its engine's folder, with that engine's ELoadType.
+  const own=(engine,without)=>{for(const s of PETZ_HOSTED_SPECIES)if(s.engine===engine&&nativePigsBunniesOn(world)[s.animal]&&call('getShlGlobals').field278!==without)scan(breeds,'\\Resource\\'+s.folder,'*'+s.extension,s.type);};
+  own('dog',0);
   if(call('getShlGlobals').field278!==1)scan(breeds,'\\Resource\\Catz','*.cat',0);
-  if(nativePigsBunniesOn(world).bunny&&call('getShlGlobals').field278!==1)scan(breeds,'\\Resource\\Bunnyz','*.bunny',0);
+  own('cat',1);
   areas.field4=0;const files=world.global66a360,heap=nativeRuntimeMemoryFor(files);if(!heap)throw Error('Native runtime initialization requires shared global66a360 FileList.');const bytes=heap.bytes(files,8,4);new DataView(bytes.buffer,bytes.byteOffset,4).setInt32(0,0,true);
   if(world.enumerateNativeRuntimeAreas4784a0!==undefined)call('enumerateNativeRuntimeAreas4784a0',files,'\\Resource\\Area','*.env',0);else createNativePetSaveFileList(world).enumerate(files,'\\Resource\\Area','*.env',0);
   scan(areas,'\\Resource\\Area','*.env',4);shrink(toys);shrink(breeds);shrink(areas);

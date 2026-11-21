@@ -1,12 +1,16 @@
 import {clearOddballzScript,ODDBALLZ_OPCODES as OP,playOddballzAction,playOddballzEmotionAnimation,pushOddballzScript,stepOddballzScript,transitionOddballzScript} from './script.js';
 import {oddballzLollipopDistance,alignOddballzLollipop,aimOddballzLollipopAtHand,poseOddballzSucklingLollipop} from './lollipop-geometry.js';
 import {queueOddballzEvent} from './states.js';
+import {requestOddballzCatAttachment} from './cat-attachment.js';
 
 const roll=(w,modulus)=>(w.random.next()<<16>>16)%modulus;
 
+// 1190:073f/1087 call Cat +d4 (1068:4b28) with the Lollipop and ball 65, or
+// with type zero on leaving: the mouth takes the toy in 1068:437d, through
+// 10c0:38da, once the two rectangles overlap.
 function mouthAttachment(w,lolly,attached){
  const {cat}=w;
- cat.attachedType=attached?25:0;cat.attachedBall=65;cat.trackAttachment=0;
+ requestOddballzCatAttachment(w,attached?25:0,65);
  cat.being.ballz.field14ea=attached?0:1;lolly.model.drawOmitted.fill(attached?1:0,2,9);
 }
 

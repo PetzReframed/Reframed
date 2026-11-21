@@ -2,7 +2,8 @@
 readers take, by their paths under source/) read from resources/petz/ in memory, with no copy on disk.
 
 A file is made when it is first read: a module put together from its pe parts and its kinds' files, a plain file as
-the tree holds it, a picture as the bitmap its .jxl rebuilds (Node, tools/petz/picture_jxl.mjs), a packet by its recipe;
+the tree holds it, a picture as the bitmap its .jxl rebuilds (Node, tools/petz/picture_jxl.mjs), a PCM sound as the .wav its
+.flac rebuilds (Node, tools/petz/sound_flac.mjs), a packet by its recipe;
 each is checked against its record as the build checks it. What was read stays in memory for the process.
 
 store() gives a server.petz.assets.AssetStore over these files: its paths are SourcePath values, which answer the part of
@@ -16,7 +17,7 @@ import json
 from pathlib import Path, PurePath, PurePosixPath
 from types import SimpleNamespace
 
-from tools.petz.assets import packets, pictures
+from tools.petz.assets import packets, pictures, sounds_flac
 from tools.petz.assets.build import BuildError, digest, module_bytes, program_parts, read_file
 from tools.petz.assets.kinds import kinds as registered_kinds
 from tools.petz.assets.tree import GAME_ROOT
@@ -86,7 +87,7 @@ class Source:
             data = module_bytes(self.game, row["tree"], doc, self._kinds())
         elif name in self.files:
             row = self.files[name]
-            data = pictures.plain(self.game, row)
+            data = sounds_flac.plain(self.game, row)  # a picture as its bitmap, a sound as its .wav
             if len(data) != row["size"] or digest(data) != row["sha256"]:
                 raise BuildError(f"{row['tree']} differs from its index record")
         elif name in self.packets:
@@ -101,10 +102,13 @@ class Source:
         return data
 
     def warm(self, names) -> None:
-        """Unpack the pictures of the named files at once, in a few Node processes, so that reading them finds their
-        bitmaps: for a reader of many files much faster than one decode run per file (about 0.25 s of Node start
-        each)."""
-        table, items, program = pictures.palettes(self.game), [], self._program is not None
+        """Unpack the pictures and sounds of the named files at once, in a few Node processes, so that reading them
+        finds their bitmaps and .wav files: for a reader of many files much faster than one decode run per file (about
+        0.25 s of Node start each)."""
+        table, items, sounds, program = pictures.palettes(self.game), [], [], self._program is not None
+        heard = lambda tree, doc: [(read_file(self.game, tree, path, doc.get("shared", {})), sounds_flac.expand(record))
+                                   for path, record in dict((row["file"], row["sound"]) for row in doc["entries"]
+                                                            if "sound" in row).items()]
         held = lambda tree, doc: [(read_file(self.game, tree, path, doc.get("shared", {})), pictures.expand(record, table))
                                   for path, record in dict((row["file"], row["picture"]) for row in doc["entries"]
                                                            if "picture" in row).items()]
@@ -113,8 +117,11 @@ class Source:
                 continue
             if name in self.modules:
                 items += held(self.modules[name]["tree"], self._doc(self.modules[name]["tree"]))
+                sounds += heard(self.modules[name]["tree"], self._doc(self.modules[name]["tree"]))
             elif name in self.files:
                 row = self.files[name]
+                if "sound" in row:
+                    sounds.append(((self.game / row.get("storedAt", row["tree"])).read_bytes(), sounds_flac.expand(row["sound"])))
                 if "picture" in row:
                     items.append(((self.game / row.get("storedAt", row["tree"])).read_bytes(), pictures.expand(row["picture"], table)))
                 if pictures.restored_rows(row["tree"]):
@@ -125,6 +132,8 @@ class Source:
                 program = True
         if items:
             pictures.unpack(items, strict=False)
+        if sounds:
+            sounds_flac.unpack(sounds, strict=False)
 
 
 class SourcePath:

@@ -8,9 +8,12 @@
 // lengths, so a file with valid checksums but a huge or negative count would
 // make it allocate or loop without bound; such a file stops here.
 import {inspectPetHeader} from './pet-save.js';
+import {PETZ_SPECIES,PETZ_ENGINE_TYPES} from './species.js';
 const HEADER=0x330,VERSION=0x0acb0003,MAX_LNZ=65536,MAX_TEXT=255,MAX_ROWS=4096,MAX_RECORDS=1024,MAX_ANCESTRY=1024,MAX_DEPTH=64,PICTURE=[40+108*3*80,65536];
 const bytesOf=text=>Uint8Array.from(text,c=>c.charCodeAt(0)),STATE=bytesOf('p.f.magicpetzIII\0'),FAMILY=bytesOf('PfMaGiCpEtZIII\0'),PICTURE_MARKER=bytesOf('PFMAGICPETZIII\0'),LNZ_END=Uint8Array.of(0xaa,0xcc,0xbb,0x03);
-const FOLDERS={Catz:['cat',0],Dogz:['dog',1],Pigz:['pig',null],Bunnyz:['bunny',null]},FILE_NAME=new Set([...'\\/:*?"<>|'].map(c=>c.charCodeAt(0)));
+// A species' run-time folder (species.js): its breed files' ending and, for an engine's own species, the species
+// number a pet of it has (the pig and the bunny are taken with either); and a saved breed path of any species.
+const FOLDERS=Object.fromEntries(PETZ_SPECIES.map(s=>[s.folder,[s.extension.slice(1),s.breed?null:PETZ_ENGINE_TYPES[s.engine]]])),BREED_PATH=new RegExp('^\\\\Resource\\\\(?:'+PETZ_SPECIES.map(s=>s.folder+'\\\\[^\\\\/:*?"<>|]+\\'+s.extension).join('|')+')$','i'),FILE_NAME=new Set([...'\\/:*?"<>|'].map(c=>c.charCodeAt(0)));
 const latin=bytes=>String.fromCharCode(...bytes);
 export class RehomingPetFileError extends Error{}
 const fail=message=>{throw new RehomingPetFileError(message);};
@@ -78,7 +81,7 @@ function recordFamilyBreed(data,[offset,length],state){
 }
 export function readSavedPetBreedPaths(data){
  const header=inspectPetHeader(data),path=header.definitionPath;
- if(!/^\\Resource\\(?:Catz\\[^\\/:*?"<>|]+\.cat|Dogz\\[^\\/:*?"<>|]+\.dog|Pigz\\[^\\/:*?"<>|]+\.pig|Bunnyz\\[^\\/:*?"<>|]+\.bunny)$/i.test(path))fail('Unexpected saved breed path');
+ if(!BREED_PATH.test(path))fail('Unexpected saved breed path');
  const breedPaths=new Set([('C:\\Petz'+path).toLowerCase()]),r=reader(data,HEADER);
  petzInfo(r,data,{nodes:0,adopters:[],breedPaths,species:header.species});
  if(sum16(data.subarray(HEADER,r.position))!==header.payloadChecksum)fail('Pet payload checksum mismatch');

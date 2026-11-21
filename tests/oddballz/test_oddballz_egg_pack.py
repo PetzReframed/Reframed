@@ -119,6 +119,21 @@ class EggPackTest(unittest.TestCase):
         for record in pack['files'].values():
             self.assertEqual(sha256((self.out / record['file']).read_bytes()).hexdigest(), record['sha256'])
 
+    def test_a_packed_sound_travels_in_the_pack_as_its_package_with_its_wav_record(self):
+        from tools.oddballz.assets.apply_egg_pack import apply_egg_pack
+        wav = {'size': 4044, 'sha256': sha256(b'the WAV file').hexdigest()}
+        row = {**self.blob(self.installed, b'PZSF sound package'), 'sound': wav, 'resource': wav,
+               'source': {'module': 'eggs/JESTER/odd', 'type': 'WAV', 'name': 'JE_EGOT1', 'path': 'sounds/JE_EGOT1.wav'}}
+        self.full['files']['cat-waves/JE/JE_EGOT1'] = row
+        self.write_manifests()
+        pack = egg_pack(self.base, self.installed, self.out, 'JE')
+        self.assertEqual(pack['files']['cat-waves/JE/JE_EGOT1'], row)
+        self.assertEqual((self.out / row['file']).read_bytes(), b'PZSF sound package')
+        self.assertFalse((self.out / (wav['sha256'] + '.bin')).exists())
+        target = self.root / 'expanded'
+        self.assertEqual(apply_egg_pack(self.base, self.out, target)['files']['cat-waves/JE/JE_EGOT1'], row)
+        self.assertEqual((target / row['file']).read_bytes(), b'PZSF sound package')
+
     def test_corrupt_or_missing_blob_does_not_publish(self):
         path = self.installed / self.full['files']['creatures/JE/scripts']['file']
         path.write_bytes(b'corrupt')

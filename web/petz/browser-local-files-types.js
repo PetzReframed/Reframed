@@ -32,6 +32,7 @@
 import {MOD_SKIN_BYTES} from './browser-mod-content-types.js';
 import {browserPngToBmp} from '../shared/browser-picture-png.js';
 import {readEditorPlayscene,editorPlaysceneFileName,EditorPlaysceneError} from './browser-playscene-file.js';
+import {PETZ_SPECIES} from './species.js';
 const MiB=1024*1024;
 export const LOCAL_FILE_LIMITS=Object.freeze({fileBytes:32*MiB,totalBytes:1024*MiB,files:1000,nameLength:100,musicSeconds:600,musicDecodedBytes:64*MiB});
 // The total and the number of files are the deployment's (PETZ_LOCAL_FILES_MAX_MB, 16 to 4,096 MiB, and
@@ -60,10 +61,9 @@ export const LOCAL_FILE_FOLDERS=Object.freeze([
  {id:'petz',path:'C:\\Petz\\Adopted Petz',accepts:'pet',external:true,pets:true},
  {id:'skinz',path:'C:\\Petz\\Skinz',backup:'Skinz',accepts:'skin',live:true},
  {id:'songz',path:'C:\\Petz\\Resource\\Songz',backup:'Resource\\Songz',accepts:'music',live:false,switch:true},
- {id:'catz',path:'C:\\Petz\\Resource\\Catz',backup:'Resource\\Catz',accepts:'cat',live:false,prepared:true,offer:true},
- {id:'dogz',path:'C:\\Petz\\Resource\\Dogz',backup:'Resource\\Dogz',accepts:'dog',live:false,prepared:true,offer:true},
- {id:'pigz',path:'C:\\Petz\\Resource\\Pigz',unsupported:'breed-pig',pigsBunnies:'Pig.pig'},
- {id:'bunnyz',path:'C:\\Petz\\Resource\\Bunnyz',unsupported:'breed-bunny',pigsBunnies:'Bunny.bunny'},
+ // The species' folders (species.js): an engine's own takes breed files, one with a single breed of its own has its box.
+ ...PETZ_SPECIES.map(s=>s.breed?{id:s.key,path:'C:\\Petz\\Resource\\'+s.folder,unsupported:'breed-'+s.animal,pigsBunnies:s.breed+s.extension}
+  :{id:s.key,path:'C:\\Petz\\Resource\\'+s.folder,backup:'Resource\\'+s.folder,accepts:s.animal,live:false,prepared:true,offer:true}),
  {id:'palettes',path:'C:\\Petz\\Resource\\palettes',backup:'Resource\\palettes',accepts:'palette',live:false,prepared:true,switch:true},
  {id:'toyz',path:'C:\\Petz\\Resource\\Toyz',unsupported:'toy',offer:true},
  {id:'clothes',path:'C:\\Petz\\Resource\\Clothes',unsupported:'clothes',offer:true},
@@ -152,8 +152,7 @@ export const LOCAL_FILE_KINDS=Object.freeze({
  skin:Object.freeze({folder:'skinz',extension:'.bmp'}),
  music:Object.freeze({folder:'songz',extension:'.wav'}),
  playscene:Object.freeze({folder:'area',extension:'.env'}),
- cat:Object.freeze({folder:'catz',extension:'.cat'}),
- dog:Object.freeze({folder:'dogz',extension:'.dog'}),
+ ...Object.fromEntries(PETZ_SPECIES.filter(s=>!s.breed).map(s=>[s.animal,Object.freeze({folder:s.key,extension:s.extension})])), //cat, dog
  palette:Object.freeze({folder:'palettes',extension:'.bmp'}),
 });
 // The breed loader's inspection and the palette reader, fetched when first needed and kept. A check that needs them
@@ -199,7 +198,7 @@ export function localFileName(name,kind){
  return base+ending;
 }
 // A program module by its name's ending: its kind and the folder it belongs in (the refusal names both).
-const MODULES=Object.freeze({'.pig':['breed','pigz'],'.bunny':['breed','bunnyz'],'.toy':['toy','toyz'],'.clo':['clothes','clothes'],'.env':['playscene','area']});
+const MODULES=Object.freeze({...Object.fromEntries(PETZ_SPECIES.filter(s=>s.breed).map(s=>[s.extension,['breed',s.key]])),'.toy':['toy','toyz'],'.clo':['clothes','clothes'],'.env':['playscene','area']});
 // What the bytes are. Answers {kind, folder, name, bytes, info, converted}: bytes are what is stored (the file as
 // given, or the BMP made from a PNG, or the rewritten WAVE file) and converted says whether they differ from it.
 export function identifyLocalFile(name,bytes,{exact=false}={}){

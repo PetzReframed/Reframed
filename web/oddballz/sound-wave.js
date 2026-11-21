@@ -70,6 +70,7 @@ function sameWave(a,b){
 // lowest unused number; the sample's completion callback runs once when its
 // last repeat ends, and also when a stop silences it (otherwise the program
 // could never release that sample's cache row).
+// destinationFor(sample): where the sample sounds (port addition: Sound Options' level for its kind, shelf-sound.js).
 function decodeHmiSample(context,sample){
  // 11c8:057e points the sample at file offset 0x2c for field10 bytes.
  const {bytes,channels,field3c:bits,field38:rate}=sample;
@@ -78,7 +79,7 @@ function decodeHmiSample(context,sample){
  if(!(frames>0))return null;
  return {...decodePcm(context,bytes,{channels,rate,bits,data:0x2c,align,frames}),seconds:frames/rate};
 }
-export function createOddballzMixerDevice(context){
+export function createOddballzMixerDevice(context,destinationFor=()=>context.destination){
  if(typeof context?.createBuffer!=='function'||typeof context.createBufferSource!=='function'||!context.destination)
   throw Error('Oddballz sound mixing requires an AudioContext with an output destination.');
  const playing=new Map(),decoded=new WeakMap();
@@ -97,7 +98,7 @@ export function createOddballzMixerDevice(context){
    const source=context.createBufferSource();
    source.buffer=pcm.buffer;
    if(pcm.playbackRate!==1)source.playbackRate.value=pcm.playbackRate;
-   source.connect(context.destination);
+   source.connect(destinationFor(sample));
    source.onended=()=>{if(playing.get(handle)?.source===source)finish(handle);};
    playing.set(handle,{source,done});
    try{

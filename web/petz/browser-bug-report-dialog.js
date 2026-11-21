@@ -1,4 +1,4 @@
-import {installBrowserCrashDialogStyle} from './browser-crash-dialog.js';
+import {installBrowserCrashDialogStyle} from '../shared/browser-crash-dialog.js';
 import {createBrowserErrorReport,bindBrowserErrorReportUpload,cleanBrowserBugText,BROWSER_BUG_REPORT_LIMITS} from './browser-error-report.js';
 // Help > Report a Bug... (port addition; the Help menu's bug-report row, browser-help-content.js). The player says what
 // went wrong in a dialog with the crash popup's look (browser-crash-dialog.js): "What happened?" (required), what they

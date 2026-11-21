@@ -1,19 +1,32 @@
 import assert from 'node:assert/strict';
 import {oddballzCreatureBallPoint} from '../../web/oddballz/creature.js';
 import {oddballzStartupSeed} from '../../web/oddballz/raster.js';
+import {setOddballzGlobal} from '../../web/oddballz/states.js';
 import {loadStockOddballzTransformResolver} from './oddballz-stock-transform-fixture.mjs';
 
 // AE.lnz names the Lollipop as Modvark's favorite toy. Leave it on the
 // shelf for the swat and catch it at its new position on the next update.
+// Directed. An untouched room reaches this only through local 14's look list (10e8:2abf: with a tenth of the
+// looks, target = the favorite toy +9221 and global 15), within the limit on a minority of visits; the earlier
+// form pinned the one swept visit that did. Here the favorite is made the target and global 15 entered as that
+// routine does, every draw of the entry (1170:0043) at 100: no excited prelude. The walk, the swat and the
+// one-in-two knock through the Shelf (1170:06cc) are Modvark's own; play that ends without the knock is entered again.
 export async function exerciseFavoriteLollipopCatch(hatchFirstRetailEgg){
- // Srand 11 is the first swept visit (shift 9 of 0..15) on which Modvark chooses this by itself within the limit.
  const {w,pointer,step}=await hatchFirstRetailEgg('MODVARK','AE',11),{cat,lollipop}=w;
  assert.equal(cat.field9221,25);assert.equal(lollipop.holder,w.shelf);
- let swatting=false;
+ for(let tick=0;tick<240&&cat.gs.state===28;tick++)step();
+ assert.notEqual(cat.gs.state,28,'the first-hatch state ended');
+ const play=()=>{
+  const draw=w.random.next;w.random.next=()=>100;
+  try{cat.targetType=cat.field9221;setOddballzGlobal(w,15);}finally{w.random.next=draw;}
+  assert.deepEqual([cat.gs.state,cat.targetType,cat.field94b5],[15,25,25]);
+ };
+ let swatting=false,entries=0;
  for(let tick=0;tick<2200;tick++){
+  if((cat.gs.state!==15||cat.targetType!==25)&&lollipop.holder===w.shelf&&entries<8){play();entries++;}
   if(cat.gs.state===15&&cat.sm.state===54&&cat.targetType===25)swatting=true;
   if(w.shelf.field7e39&&lollipop.field7e3b){
-   assert.ok(swatting,'the native favorite-toy decision led to a shelf swat');
+   assert.ok(swatting,'play with the favorite toy led to a shelf swat');
    assert.ok(cat.gs.history.includes(3),'the swat requested food while the toy was still shelved');
    step();assert.equal(lollipop.holder,null);
    pointer.moveTo(lollipop.middle.x,lollipop.middle.y);pointer.leftDown();step();
@@ -22,7 +35,9 @@ export async function exerciseFavoriteLollipopCatch(hatchFirstRetailEgg){
   }
   step();
  }
- assert.fail('Modvark did not knock its favorite toy off the shelf');
+ assert.fail('Modvark did not knock its favorite toy off the shelf: '+JSON.stringify({entries,swatting,
+  globals:[...cat.gs.history],locals:[...cat.sm.history],target:cat.targetType,packet:cat.responsePacket,
+  shelfOpen:w.shelf.field7f73,holder:lollipop.holder===w.shelf?'shelf':lollipop.holder===null?null:'other'}));
 }
 
 // 10e8:2be8 can select a loose Lollipop during local 14. Offer it by hand

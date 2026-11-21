@@ -70,7 +70,9 @@ def verify(out: Path | None = None, reference: Path | None = None, game_dir: Pat
     counts["build record"] = len(stamp["files"])
     from tools.petz.assets import pictures
     counts["pictures"] = pictures.check(game, problems)  # every .jxl of the tree rebuilds its recorded bitmap
-    if game_dir is not None:  # after the pictures, which the game's files made in memory then find unpacked
+    from tools.petz.assets import sounds_flac
+    counts["sounds"] = sounds_flac.check(game, problems)  # every .flac of the tree rebuilds its recorded .wav
+    if game_dir is not None:  # after the pictures and sounds, which the game's files made in memory then find unpacked
         counts["installation"] = verify_installation(Path(game_dir).resolve(), game, problems)
     from tools.petz.assets.edit import edits
     return {"problems": problems, "compared": counts, "edits": edits(game)}

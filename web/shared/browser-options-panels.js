@@ -1,0 +1,85 @@
+// Browser-owned settings panels, shared by both games: the panel window with its modal overlay, focus, Escape, Tab,
+// busy state, error line and buttons, and the Sound Options panel. A game's own panels are given as builders
+// (Petz 5: petz/browser-options-panels.js adds Keybind, Hosts, Cheat and Debug Options; Oddballz has Sound Options alone).
+// Each panel is drawn as a classic dialog like General Options
+// (browser-classic-dialog-style.js): caption, close button, frame, dialog font,
+// group boxes, check boxes, trackbars, combo boxes and push buttons.
+// sound: {snapshot(), apply(values), backgroundMute?} with soundChannels, the game's categories ({id, key}; the row's
+// text is soundOptions.channel.<id>, or the channel's own labelKey).
+// panels: {kind: {title(), closeLabel?(), build(panel, tools)}}; tools are this module's node, button, input, run,
+// enabled, footer, close and isActive.
+import {createBrowserI18n} from './browser-i18n.js';
+import {browserWheelDelta,trackbarWheelLines} from './browser-trackbar-wheel.js';
+import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
+import {BROWSER_GAME_TOP} from './browser-game-area.js';
+export function createBrowserOptionsPanels({container,sound,soundChannels=[],panels={},i18n=createBrowserI18n(),onError}={}){
+ if(!container?.ownerDocument)throw TypeError('Options panels require a DOM container.');
+ const {t}=i18n,doc=container.ownerDocument;let active=null,disposed=false,soundWrites=Promise.resolve();
+ const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
+ function close(){const p=active;if(!p)return true;if(p.closing)return p.closing;
+  const finish=()=>{if(active===p){active=null;p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();}return true;};
+  const failed=error=>{p.closing=null;p.closeFailed?.();if(active===p)p.error.textContent=String(error.message??error);try{onError?.(error);}catch{}return false;};
+  try{const result=p.beforeClose?.();if(result?.then)return p.closing=Promise.resolve(result).then(finish,failed);return finish();}catch(error){return failed(error);}
+ }
+ function enabled(p){for(const {element,allowed}of p.controls)element.disabled=p.busy||!allowed();p.dialog.setAttribute('aria-busy',String(p.busy));}
+ async function run(p,action){if(active!==p||p.busy)return;p.busy=true;p.error.textContent='';enabled(p);try{await action();}catch(error){if(active===p){p.error.textContent=String(error?.message??error);try{onError?.(error);}catch{}}}finally{if(active===p){p.busy=false;enabled(p);}}}
+ function button(p,label,action,allowed=()=>true){const b=classicPushButton(doc,label);p.controls.push({element:b,allowed});b.addEventListener('click',()=>{if(!b.disabled)void run(p,action);});return b;}
+ function input(p,label,type,parent=p.body){const line=node('label'),e=node('input');e.type=type;e.style.font='inherit';if(type==='number'){e.className='nd-edit nd-sunken';e.style.height='21px';}e.setAttribute('aria-label',label);Object.assign(line.style,{display:'flex',alignItems:'center',gap:'4px',margin:'6px 0'});if(type==='checkbox'){line.appendChild(e);line.appendChild(node('span',label));}else{line.appendChild(node('span',label));line.appendChild(e);}p.controls.push({element:e,allowed:()=>true});parent.appendChild(line);return e;}
+ function make(kind){
+  const previous=doc.activeElement,overlay=node('div'),own=kind==='sound'?null:panels[kind],name=own?own.title():t('soundOptions.title'),{dialog,body}=classicPortPanel(doc,name,()=>active?.dismiss?active.dismiss():close(),own?.closeLabel?own.closeLabel():i18n.t('dialog.closeWindow'));overlay.dataset.browserOptions=kind;
+  // Centred in the shown game area, below the rows the page cuts off (browser-game-area.js).
+  Object.assign(overlay.style,{position:'absolute',inset:`${BROWSER_GAME_TOP}px 0 0`,zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
+  dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',name);dialog.tabIndex=-1;
+  const error=node('p');error.setAttribute('role','alert');Object.assign(error.style,{color:'#a00000',whiteSpace:'pre-wrap'});
+  const p={kind,overlay,dialog,body,error,previous,controls:[],busy:false,status:null};
+  for(const type of ['pointerdown','pointerup','pointermove','click','wheel','keyup'])overlay.addEventListener(type,e=>e.stopPropagation());
+  overlay.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();if(p.dismiss)p.dismiss();else close();return;}if(e.key==='Tab'){const elements=[...dialog.querySelectorAll('button,input,select,textarea')].filter(x=>!x.disabled&&x.tabIndex!==-1);if(!elements.length){e.preventDefault();dialog.focus();return;}const first=elements[0],last=elements.at(-1);if(e.shiftKey&&(doc.activeElement===first||doc.activeElement===dialog)){e.preventDefault();last.focus();}else if(!e.shiftKey&&(doc.activeElement===last||doc.activeElement===dialog)){e.preventDefault();first.focus();}}});
+  overlay.appendChild(dialog);container.appendChild(overlay);active=p;dialog.focus();return p;
+ }
+ function footer(p,{cancel=false,keepLabel='Close',cancelLabel='Cancel'}={}){p.body.appendChild(p.error);const row=node('div');Object.assign(row.style,{display:'flex',justifyContent:'flex-end',gap:'6px',marginTop:'10px'});if(cancel){const b=classicPushButton(doc,cancelLabel);b.addEventListener('click',()=>p.dismiss?p.dismiss():close());row.appendChild(b);}const b=classicPushButton(doc,keepLabel);b.addEventListener('click',()=>p.keep?p.keep():close());row.appendChild(b);p.body.appendChild(row);}
+ async function open(kind){
+  if(disposed)return;if(kind!=='sound'&&!Object.hasOwn(panels,kind))throw TypeError('Unknown browser options panel.');const closing=close();if((closing?.then?await closing:closing)===false||disposed)return;const p=make(kind);
+  if(kind==='sound'){
+   let initial=null,initialBackground=false,pending=null,flushing=null,changed=false,backgroundChanged=false,writeError=null;
+   const report=error=>{if(active!==p)return;p.error.textContent=String(error?.message??error);try{onError?.(error);}catch{}};
+   // One write at a time across panels; rapid input replaces the queued value.
+   // Never disable the sliders while a worker applies a preview.
+   function queue(value){pending=value;if(flushing)return flushing;writeError=null;
+    const previous=soundWrites;flushing=(async()=>{await previous;while(pending){const next=pending;pending=null;await sound.apply(next);}})();
+    soundWrites=flushing.catch(()=>{});flushing.then(()=>{flushing=null;},error=>{pending=null;flushing=null;writeError=error;report(error);});return flushing;
+   }
+   const values=()=>({...Object.fromEntries(Object.entries(sliders).map(([key,{control}])=>[key,Number(control.value)])),muted:fields.muted.checked});
+   function preview(){if(active!==p||!p.loaded||p.busy)return;changed=true;p.error.textContent='';void queue(values());}
+   function finish(cancel){if(active!==p)return;if(!p.loaded||(!changed&&!backgroundChanged&&!flushing)){close();return;}
+    return run(p,async()=>{if(cancel){
+      // Publish rollback before yielding so a reopened panel waits for it too.
+      const restored=soundWrites.then(async()=>{if(changed)await sound.apply(initial);if(backgroundChanged)sound.backgroundMute.set(initialBackground);});
+      soundWrites=restored.catch(()=>{});await restored;
+     }else if(flushing)await flushing;else if(writeError)await queue(values());if(active===p)close();});
+   }
+   p.dismiss=()=>finish(true);p.keep=()=>finish(false);
+   const levels=node('fieldset');levels.appendChild(node('legend',t('soundOptions.levels')));p.body.appendChild(levels);const sliders={};
+   for(const {key,label}of [{key:'volume',label:t('soundOptions.master')},...soundChannels.map(channel=>({...channel,label:t(channel.labelKey??'soundOptions.channel.'+channel.id)}))]){
+    const control=input(p,label,'range',levels),level=node('output');control.min='0';control.max='100';control.step='1';control.style.width='100%';
+    Object.assign(control.parentElement.style,{display:'grid',gridTemplateColumns:'minmax(0, 1.2fr) minmax(0, 1fr) 40px'});Object.assign(level.style,{textAlign:'right',fontVariantNumeric:'tabular-nums'});
+    control.parentElement.appendChild(level);control.addEventListener('input',()=>{level.textContent=t('soundOptions.percent',{value:control.value});preview();});sliders[key]={control,level};
+    // The wheel over a slider moves it as a trackbar does (browser-trackbar-wheel.js): one step a notch, shown like an arrow key's.
+    const wheel={wheel:0};control.addEventListener('wheel',e=>{if(control.disabled)return;e.preventDefault();const lines=trackbarWheelLines(wheel,browserWheelDelta(e)),value=Math.max(0,Math.min(100,Number(control.value)+lines));if(String(value)===control.value)return;control.value=String(value);level.textContent=t('soundOptions.percent',{value:control.value});preview();},{passive:false});
+   }
+   // Original Sound Effects flags are not edited by this panel.
+   const fields={muted:input(p,t('soundOptions.mute'),'checkbox')},background=sound.backgroundMute?input(p,t('soundOptions.backgroundMute'),'checkbox'):null;
+   fields.muted.addEventListener('change',preview);
+   if(background){p.controls.find(c=>c.element===background).allowed=()=>p.loaded&&sound.backgroundMute.allowed();
+    background.addEventListener('change',()=>{if(active!==p||background.disabled||!p.loaded||p.busy)return;try{sound.backgroundMute.set(background.checked);backgroundChanged=true;}catch(error){report(error);}});
+   }
+   for(const {control}of Object.values(sliders))p.controls.find(c=>c.element===control).allowed=()=>Boolean(p.loaded);
+   p.controls.find(c=>c.element===fields.muted).allowed=()=>Boolean(p.loaded);
+   footer(p,{cancel:true,keepLabel:t('soundOptions.close'),cancelLabel:t('soundOptions.cancel')});
+   await run(p,async()=>{await soundWrites;const value=await sound.snapshot();if(active!==p)return;
+    for(const[key,{control,level}]of Object.entries(sliders)){control.value=String(value[key]);level.textContent=t('soundOptions.percent',{value:value[key]});}fields.muted.checked=Boolean(value.muted);
+    initial=values();if(background){initialBackground=sound.backgroundMute.enabled();background.checked=initialBackground;}p.loaded=true;
+   });
+  }else await panels[kind].build(p,{node,button,input,run,enabled,footer,close,isActive:()=>active===p});
+ }
+ return{open,close,dispose(){close();disposed=true;}};
+}

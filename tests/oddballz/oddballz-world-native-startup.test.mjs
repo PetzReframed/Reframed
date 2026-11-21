@@ -839,7 +839,7 @@ test('continuing Walret checkpoints preserve later learning and the transformed 
  const firstColour=being.model.colours[0];
  reward();
  const first=snapshot();
- assert.deepEqual([first.tray,first.slot,first.code,first.paintStem],[1,6,'WA','COW']);
+ assert.deepEqual([first.tray,first.slot,first.code,first.paintStem],[1,6,'WA','WA/COW']);
  assert.equal(new Map(first.values).get(6),42);assert.equal(w.catProfile.readProfileInt(6,-1,1,6),storedSlider);
  assert.equal(first.paint.split('\r\n')[2],firstColour+' 1');
  assert.deepEqual([ballz.field0df8,ballz.field0dfa],[0,0]);
@@ -856,7 +856,7 @@ test('continuing Walret checkpoints preserve later learning and the transformed 
  reward();paintOddballzBall(being,0,7,w);cat.sliders[0].setValue(43);
  w.checkpointActiveCreature();
  const last=writes.at(-1);
- assert.equal(last.code,'WA');assert.equal(last.paintStem,'COW');
+ assert.equal(last.code,'WA');assert.equal(last.paintStem,'WA/COW');
  assert.deepEqual([new Map(last.values).get(6),w.catProfile.readProfileInt(6,-1,1,6)],[43,43]);
  assert.equal(last.paint.split('\r\n')[2],being.model.colours[0]+' 1');
  assert.equal(weight(last.brain.events),initial+15);
@@ -1239,7 +1239,7 @@ async function cleanupMenu(w){
  const control=nodes.get('oddballz-cleanup'),dialog=nodes.get('oddballz-cleanup-dialog');
  assert.ok(dialog,'Cleanup requires explicit player confirmation');
  const cancel=nodes.get('oddballz-cleanup-cancel'),yes=nodes.get('oddballz-cleanup-yes');
- dialog.showModal=()=>{assert.ok(!dialog.open);dialog.open=true;};
+ dialog.show=()=>{assert.ok(!dialog.open);dialog.open=true;};
  dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new Event('close'));};
  let draws=0;
  const {bindOddballzCleanup}=await import('../../web/oddballz/app.js');
@@ -2612,13 +2612,13 @@ for(const [stroke,title] of [
  assert.deepEqual([ball.holder===cat,ball.shown,cat.shown],[true,0,1]);
  assert.ok(cat.events.includes(106));
  const trace=cat.being.sprite.trace=[];
- // HK.RDB gives 217, 173 and 237 equal weight for event 106. Keep the
- // ordinary seeded choice and select 217 only in the two spit-action cases.
- if(stroke==='spit'||stroke==='spitting'){
-  const row=new DataView(w.brain.events.buffer,w.brain.events.byteOffset+106*20,20);
-  assert.deepEqual([2,8,14].map(offset=>[row.getInt16(offset,true),row.getInt16(offset+2,true)]),[[217,50],[173,50],[237,50]]);
-  w.brain.forced=217;
- }
+ // HK.RDB gives 217, 173 and 237 equal weight for event 106. The answer each
+ // case is about is selected through the forced word: 217 in the two
+ // spit-action cases, 173 in the eating case (one visit's draw gave 173
+ // and another's 237).
+ const row=new DataView(w.brain.events.buffer,w.brain.events.byteOffset+106*20,20);
+ assert.deepEqual([2,8,14].map(offset=>[row.getInt16(offset,true),row.getInt16(offset+2,true)]),[[217,50],[173,50],[237,50]]);
+ w.brain.forced=stroke?217:173;
  step();
  const swallow=choices.mock.calls.filter(call=>call.arguments[0]===106).map(call=>call.result.slice(0,6));
  assert.equal(swallow.length,1);
@@ -3118,6 +3118,12 @@ test('stock Grinnz reacts when the player handles the shelved Pop Box',originalW
   scene.eggBrainTables=new Map([['GZ',{RDB:readOddballzSpeciesBrain(bank,scene.brainDefaults)}]]);
  });
  const {cat}=w,box=w.resolveSprite(20),choices=[],trace=cat.being.sprite.trace=[];
+ // GZ.RDB row 109 is 293, 197 and 198 at 50 each. Action 995 belongs to 293, so that answer is selected when
+ // the row is consulted (four lifts of one visit drew only 197 and 198).
+ const row=new DataView(w.brain.events.buffer,w.brain.events.byteOffset+109*20,20);
+ assert.deepEqual([2,8,14].map(offset=>row.getInt16(offset,true)),[293,197,198]);
+ const choose=w.brain.chooseEvent;
+ w.brain.chooseEvent=index=>{if(index===109)w.brain.forced=293;return choose(index);};
  for(let lift=0;lift<4;lift++){
   pointer.moveTo(box.middle.x,box.middle.y);step();step();
   pointer.leftDown();step();assert.equal(box.held,1);
@@ -3975,7 +3981,7 @@ test('a frozen stock COW form restores its own paint on right press and preserve
  const cow=being.model.colours[0];
  assert.notEqual(cow,walret);
  applyOddballzBaseResponse(w,[22,148,94,100,-1,75,undefined]);
- assert.deepEqual(['WA','COW'].map(stem=>Number(paints.get(stem)?.trim().split(/\s+/)[1])),[walret,cow],
+ assert.deepEqual(['WA','WA/COW'].map(stem=>Number(paints.get(stem)?.trim().split(/\s+/)[1])),[walret,cow],
   `saved stems ${[...paints.keys()]} at age ${cat.age}, last age ${cat.lastAge}`);
  for(let i=0;i<15&&cat.field93e7<14;i++)step();
  assert.deepEqual([cat.gs.state,cat.sm.state,cat.field920d],[43,101,9227]);
@@ -5157,14 +5163,20 @@ test('stock Lips in a dark room with a loose Pop Box wakes and chooses to play w
  //   50), no seeking (Liveliness 10 or more), play (sliders 2 or 3 under 50, Liveliness under 50).
  // - every draw of the release updates is 50: each predicate's 10% fallback is declined and its 90% roll taken,
  //   and global 15 does not chase the loose Grub instead (1170:0043, global 16 when rand()%101 < slider 1 / 3).
+ // - which Grub the Jar gives. The Jar draws it on the press (1150:772a, rand()%3+9) and type 9 has Lips's poison
+ //   flavor (7), which plays without a choice. Every draw of the take's two updates is 50: 50%3+9 is type 11,
+ //   flavor 5.
  for(const [slider,value] of [[0,30],[2,30],[3,30],[5,30],[7,30]])cat.sliders[slider].setValue(value);
- const grub=takeTrainingGrub({w,pointer,step});
+ const draw=w.random.next;w.random.next=()=>50;
+ let grub;
+ try{grub=takeTrainingGrub({w,pointer,step});}finally{w.random.next=draw;}
+ assert.equal(grub.type,11);
  const x=cat.middle.x<w.stage.width/2?cat.middle.x+320:cat.middle.x-320,y=Math.max(120,Math.min(w.stage.height-120,cat.middle.y));
  pointer.moveTo(x,y);step();step();step();
  assert.notEqual(grub.field7f71,cat.field9225,'the offered Grub is not the poison flavor, which plays without a choice');
  assert.ok(Math.hypot(cat.middle.x-grub.middle.x,cat.middle.y-grub.middle.y)>=200,'the Grub is let go away from Lips');
  const playing=()=>cat.gs.state===15&&cat.targetType===grub.type;
- const draw=w.random.next;w.random.next=()=>50;
+ w.random.next=()=>50;
  try{
   pointer.leftUp();
   for(let tick=0;tick<6&&!playing();tick++)step();
@@ -5308,7 +5320,13 @@ test('stock Zott at low Energy ends its swat of the loose Atomic Ball and return
  pointer.moveTo(x-direction*12,y);pointer.leftUp();step();
  assert.deepEqual([ball.held,ball.holder],[0,null]);
  pointer.moveTo(direction>0?40:w.stage.width-40,40);step();step();step();
- cat.sliders[1].setValue(10);
+ // AN.lnz makes Zott's Energy a square wave (slider mode 4): its next update publishes 100 again, and a value set
+ // once lasted for the entry only (one visit ended this test at Energy 100, in the chase). Directed: the wave's
+ // update is suspended and Energy put back to 10 on every slider pass for the rest of the test.
+ const energy=cat.sliders[1];
+ assert.equal(energy.mode,4);
+ t.mock.method(energy,'update',function(){if(this.value!==10){this.previous=this.value;this.value=10;}});
+ energy.setValue(10);
  clearOddballzScript(cat.being.sprite,2,cat.being.body);
  const draw=w.random.next;w.random.next=()=>100;
  try{cat.targetType=19;setOddballzGlobal(w,15);}finally{w.random.next=draw;}
@@ -5543,7 +5561,7 @@ test('retail hatching the Starter Kit Walret posts the demo egg warning on emerg
  const {bindOddballzDemoEgg}=await import('../../web/oddballz/app.js'),nodes=new Map();
  const doc={createElement:()=>({}),getElementById(id){
   if(!nodes.has(id))nodes.set(id,Object.assign(new EventTarget(),{focus(){},replaceChildren(...children){this.children=children;},
-   showModal(){this.open=true;},close(){this.open=false;}}));
+   show(){this.open=true;},close(){this.open=false;}}));
   return nodes.get(id);
  }};
  const path='dialogs/618 Demo Egg Only.json',key='program/dialogs/618';
@@ -6468,16 +6486,16 @@ test('stock Skorch plays its Gravitron pickup reaction when the player lifts it 
  const {w,pointer,step}=await hatchStockSkorch(),{cat,magnet}=w;
  const row=new DataView(w.brain.events.buffer,w.brain.events.byteOffset+77*20,20);
  assert.deepEqual([2,8,14].map(offset=>row.getInt16(offset,true)),[297,198,209]);
- const trace=cat.being.sprite.trace=[],choices=[];
- for(let lift=0;lift<2;lift++){
-  assert.equal(magnet.holder===w.shelf,true);
-  pointer.moveTo(magnet.middle.x,magnet.middle.y);step();step();
-  pointer.leftDown();step();assert.equal(magnet.held,1);
-  for(let i=0;i<4&&cat.responsePacket[1]!==77;i++)step();
-  choices.push(cat.responsePacket.slice(0,3));
-  if(lift===0){pointer.leftUp();step();step();w.publishShelfContents();}
- }
- assert.deepEqual(choices,[[18,77,209],[18,77,297]]);
+ const trace=cat.being.sprite.trace=[];
+ // PF.RDB row 77 is 297, 198 and 209 at 50 each. Action 999 belongs to 297, so that answer is selected when the
+ // row is consulted (one visit drew it on the second lift, another on the first).
+ const choose=w.brain.chooseEvent;
+ w.brain.chooseEvent=index=>{if(index===77)w.brain.forced=297;return choose(index);};
+ assert.equal(magnet.holder===w.shelf,true);
+ pointer.moveTo(magnet.middle.x,magnet.middle.y);step();step();
+ pointer.leftDown();step();assert.equal(magnet.held,1);
+ for(let i=0;i<4&&cat.responsePacket[1]!==77;i++)step();
+ assert.deepEqual(cat.responsePacket.slice(0,3),[18,77,297]);
  assert.deepEqual([cat.gs.state,cat.sm.state,cat.targetType],[26,79,18]);
  const action=trace.find(([verb,id])=>verb==='play'&&id===999);
  assert.equal(action?.[2],0);
@@ -8455,18 +8473,25 @@ test('stock Zott starts Gathering when the loose Pop Box finishes its Single',or
  await w.openPopBoxTuneSelection().accept(['\\songs\\JB_TUNE3.WAV']);
  for(let i=0;i<240&&cat.gs.state===28;i++)step();
  let expired=false;
+ const draw=w.random.next;
  for(let play=0;play<2&&!expired;play++){
   pointer.moveTo(jack.middle.x,jack.middle.y);step();pointer.leftDown();step();assert.equal(jack.held,1);
   pointer.moveTo(570,320);step();step();pointer.leftUp();step();
   assert.deepEqual([jack.held,jack.holder,jack.field7fc7],[0,null,1]);
   pointer.moveTo(8,8);
   for(let i=0;i<305&&!expired;i++){
-   const elapsed=jack.field7fc9,at=cat.heard.length;
-   step();
-   expired=elapsed===300&&cat.heard.slice(at).some(([kind,id])=>kind==='event'&&id===118);
+   const elapsed=jack.field7fc9,at=cat.heard.length,open=jack.field7fd3;
+   // Directed. A closed box whose Single runs out draws rand()%5 (1158:5ce6): four in five the lid opens and the
+   // head springs (119), one in five the box resets with event 118 at once and springs later, when the creature
+   // comes within 70 of it, which ends the Gathering that 118 started (one visit took that arm). The expiry
+   // under test is the open box's (stopSong), so every draw of the closed box's expiry update is 51: 51%5 is 1,
+   // the lid opens.
+   if(elapsed===300&&!open)w.random.next=()=>51;
+   try{step();}finally{w.random.next=draw;}
+   expired=elapsed===300&&open===1&&cat.heard.slice(at).some(([kind,id])=>kind==='event'&&id===118);
    if(!jack.field7fc7)break;
   }
-  // The first expiry may spring the head (119) instead. Let it emerge;
+  // The closed box's expiry springs the head (119). Let it emerge;
   // dropping the now-open box starts a Single whose expiry takes stopSong.
   if(!expired)for(let i=0;i<40&&!jack.field7fd3;i++)step();
  }
@@ -8493,7 +8518,13 @@ test('stock Zott starts Gathering when the loose Pop Box finishes its Single',or
    return;
   }
   if(chose&&cat.gs.state!==24||!chose&&i>=4)break;
-  step();
+  // Directed. Local 71's release cue asks the box to leave the grip (+7e37); in its next update the box, let go
+  // by a creature and not by the hand, draws rand()%101 (1158:5ce6, decompiled.c 89023; pop-box.js handEdges):
+  // 25 in 101 it starts a Single at once. This Brain answers that Single's event 117 with 251 (priority 80,
+  // singing), which ends the Gathering before local 71 has recorded the place (one visit took that arm). The
+  // set-down is under test, so every draw of that one update is 51: no Single.
+  if(jack.field7e37)w.random.next=()=>51;
+  try{step();}finally{w.random.next=draw;}
  }
  assert.fail(JSON.stringify({chose,carried,states:[...states],history:w.brain.history,packet:cat.responsePacket}));
 });
@@ -10811,7 +10842,7 @@ test('Grinnz and Honker can each be named and recalled from slot one on their ow
     const {ball,colour}=grinnzPaint;
     assert.deepEqual([cat.being.ballz.paintFlags[ball],cat.being.model.colours[ball]],[1,colour]);
     assert.equal(profiles.paint.get('GZ').split('\r\n')[2+ball],colour+' 1');
-    assert.ok(profiles.paint.has(formStem),'the funnel saved the transformed model under its own stem');
+    assert.ok(profiles.paint.has('GZ/'+formStem),'the funnel saved the coat of the transformed model for Grinnz and its form');
    }
    const point=oddballzCreatureBallPoint(cat,36);
    pointer.moveTo(point.x,point.y);pointer.rightDown();step();assert.equal(cat.held,1);
@@ -10956,37 +10987,76 @@ for(const pair of [['JE','GZ'],['SM','NV'],['DA','PF']]){
  });
 }
 
-test('Walret and Honker overwrite the same COW paint file across fresh worlds',originalWalret,async()=>{
- const {indexedDB}=memoryOrigin(),store=await openOddballzStorage({indexedDB});
+// Port deviation (docs oddballz.md "Transformation coats"): the original's COW.SAV is one file for every egg that
+// provides COW.LNZ (1030:63d7 and 6772 name it from the LNZ path). The page keeps a form's coat for its egg.
+async function cowFormWorld(store,directory,code){
  const read=name=>readFileSync(new URL(name,tree)),master=readOddballzLnzModel(read('common/base/lnz/MASTER.lnz'));
- const names=JSON.parse(read('program/strings.json')),writes=[];
- assert.equal(names[9227].toLowerCase(),'\\ptzfiles\\odd\\cow.lnz');
+ assert.equal(JSON.parse(read('program/strings.json'))[9227].toLowerCase(),'\\ptzfiles\\odd\\cow.lnz');
+ const profiles=await store.readCreatureProfiles(),writes=[];
+ const cow=readOddballzLnzModel(read('eggs/'+directory+'/odd/lnz/COW.lnz'),master);
+ const {w,pointer,step}=modernEggWorld(directory,code,1,false,null,[],scene=>{
+  scene.creatureProfiles=profiles;
+  scene.writeCreatureProfile=delta=>{const write=store.writeCreatureProfile(delta);writes.push(write);return write;};
+  scene.resolveTransformation=(selected,id)=>{
+   assert.equal(selected,code);assert.equal(id,9227);
+   return {stem:'COW',model:cow,textures:scene.creatures.get(code).textures};
+  };
+ });
+ const slot=oddballzCrateRects(w.crate,w.place).slots[w.scene.eggs[0].slot-1];
+ pointer.moveTo(Math.trunc((slot.left+slot.right)/2),Math.trunc((slot.top+slot.bottom)/2));step();step();
+ pointer.leftDown();step();pointer.moveTo(500,360);step();step();pointer.leftUp();step();
+ for(let tick=0;tick<500&&w.cat.inEgg;tick++)step();
+ step();assert.deepEqual([w.cat.code,w.cat.inEgg,w.cat.lastAge,w.cat.age],[code,0,1,1]);
+ w.applySelectedCatTransformation(9227);
+ return {w,cow,settle:()=>Promise.all(writes)};
+}
+test('Walret and Honker each keep their own COW coat across fresh worlds',originalWalret,async()=>{
+ const {indexedDB}=memoryOrigin(),store=await openOddballzStorage({indexedDB});
  try{
   for(const [directory,code,colour] of [['WALRET','WA',168],['HONKER','HK',76]]){
-   const profiles=await store.readCreatureProfiles();
-   const cow=readOddballzLnzModel(read('eggs/'+directory+'/odd/lnz/COW.lnz'),master);
-   const {w,pointer,step}=modernEggWorld(directory,code,1,false,null,[],scene=>{
-    scene.creatureProfiles=profiles;
-    scene.writeCreatureProfile=delta=>{const write=store.writeCreatureProfile(delta);writes.push(write);return write;};
-    scene.resolveTransformation=(selected,id)=>{
-     assert.equal(selected,code);assert.equal(id,9227);
-     return {stem:'COW',model:cow,textures:scene.creatures.get(code).textures};
-    };
-   });
-   const slot=oddballzCrateRects(w.crate,w.place).slots[w.scene.eggs[0].slot-1];
-   pointer.moveTo(Math.trunc((slot.left+slot.right)/2),Math.trunc((slot.top+slot.bottom)/2));step();step();
-   pointer.leftDown();step();pointer.moveTo(500,360);step();step();pointer.leftUp();step();
-   for(let tick=0;tick<500&&w.cat.inEgg;tick++)step();
-   step();assert.deepEqual([w.cat.code,w.cat.inEgg,w.cat.lastAge,w.cat.age],[code,0,1,1]);
-   w.applySelectedCatTransformation(9227);
+   const {w,cow,settle}=await cowFormWorld(store,directory,code);
    const {model,ballz}=w.cat.being;
-   // The positive transform resets the incoming paint even when COW.sav exists.
+   // The positive transform resets the incoming paint even when a COW coat exists.
    assert.deepEqual([model.colours[0],ballz.paintFlags[0]],[cow.coloursBackup[0],0]);
    model.colours[0]=colour;ballz.paintFlags[0]=1;
-   w.checkpointActiveCreature();await Promise.all(writes);
+   w.checkpointActiveCreature();await settle();
    const {paint}=await store.readCreatureProfiles();
-   assert.deepEqual([...paint.keys()].sort(),(code==='WA'?['COW','WA']:['COW','HK','WA']));
-   assert.equal(paint.get('COW').split('\r\n')[2],colour+' 1');
+   assert.deepEqual([...paint.keys()].sort(),(code==='WA'?['WA','WA/COW']:['HK','HK/COW','WA','WA/COW']));
+   assert.equal(paint.get(code+'/COW').split('\r\n')[2],colour+' 1');
+   assert.equal(paint.get('WA/COW').split('\r\n')[2],'168 1','Honker\'s COW coat leaves Walret\'s as it was');
   }
  }finally{store.close();}
+});
+test('a COW coat an earlier page saved under the form name alone is taken once, by an egg without its own, if it is that model\'s',originalWalret,async()=>{
+ const made=await openOddballzStorage({indexedDB:memoryOrigin().indexedDB});
+ let coat;
+ try{
+  const {w,settle}=await cowFormWorld(made,'WALRET','WA');
+  w.cat.being.model.colours[0]=168;w.cat.being.ballz.paintFlags[0]=1;
+  w.checkpointActiveCreature();await settle();
+  coat=(await made.readCreatureProfiles()).paint.get('WA/COW');
+ }finally{made.close();}
+ assert.equal(coat.split('\r\n')[2],'168 1');
+ const other=coat.split('\r\n');other[2]='76 1';
+ for(const [why,old,own,colour] of [
+  ['it is this model\'s coat',coat,undefined,168],
+  ['it names a texture this model does not list',coat.trimEnd()+'\r\n0 \\art\\textures\\nosuch.bmp 0\r\n\r\n',undefined,null],
+  ['it has one colour row more than this model has paintable balls',coat.replace('168 1\r\n','168 1\r\n40 0\r\n'),undefined,null],
+  ['the egg has its own coat for the form',coat,other.join('\r\n'),76],
+ ]){
+  const store=await openOddballzStorage({indexedDB:memoryOrigin().indexedDB});
+  try{
+   await store.writeCreatureProfile({values:[],paintStem:'COW',paint:old});
+   if(own)await store.writeCreatureProfile({values:[],paintStem:'WA/COW',paint:own});
+   const {w,cow,settle}=await cowFormWorld(store,'WALRET','WA');
+   await settle();
+   const {model,ballz}=w.cat.being,fresh=[cow.coloursBackup[0],0];
+   assert.deepEqual([model.colours[0],ballz.paintFlags[0]],fresh,why+': the transformation starts from the form\'s own coat');
+   w.restoreCatPaint();await settle();
+   assert.deepEqual([model.colours[0],ballz.paintFlags[0]],colour===null?fresh:[colour,1],why);
+   const {paint}=await store.readCreatureProfiles();
+   assert.equal(paint.get('COW'),old,why+': the old coat is left where it was');
+   assert.equal(paint.get('WA/COW'),colour===null?undefined:own??old,why);
+  }finally{store.close();}
+ }
 });

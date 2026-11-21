@@ -1,40 +1,34 @@
-/* The Oddballz page while the game is being built (oddballz/index.html), in the chooser's colours: a bar with the way
-   back, the title and the status lines, and the playpen filling the rest of the window. app.js sizes and places the
-   canvas (whole stage pixels, kept sharp); the page itself never scrolls. */
-:root{color-scheme:dark;--teal:#0c4a4d;--cream:#f7f5ef;--focus:#f2c230}
+/* The Oddballz page (oddballz/index.html) is the game page Petz 5 Reframed has, filling the browser window:
+   shared/browser-game-page.js (fill) makes the page, the game view and the game area as large as the window, the start
+   button and the loading line, and gives them and the menu bar's buttons their look. The page's colours and text are
+   that game's page's (petz/style.css). The game window (app.js puts it in the game area) is the area from row 26 down
+   (shared/browser-game-area.js: the rows above are not shown): the menu bar on its top edge
+   (shared/browser-application-menu-platform.js) and the playpen below it, the rest of the window. app.js sizes and
+   places the canvas (whole stage pixels, kept sharp); the page itself never scrolls. */
+:root{color-scheme:light;--ink:#293d38;--cream:#f7f5ef;--focus:#f2c230}
 *{box-sizing:border-box}
-body{margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;background:var(--teal);color:var(--cream);font:16px/1.4 "Segoe UI",sans-serif}
-header{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;padding:6px 16px}
-header a{color:inherit;font-weight:600;border-radius:6px;padding:4px 6px}
-header a::before{content:"\2190\00a0"}
+body{margin:0;overflow:hidden;background:var(--cream);color:var(--ink);font:14px/1.5 "Segoe UI",sans-serif}
 a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-header img{width:24px;height:24px}
-h1{margin:0 8px 0 -4px;font-size:20px;font-weight:600}
-header p{margin:0;font-size:13px}
-/* The game window: the menu bar on the playpen's top edge, as wide as it. The bar is Petz 5 Reframed's
-   (shared/browser-application-menu-platform.js makes it and gives it its look, and shared/browser-back-up-now.js its full
-   screen icon); a menu is held to the window's height less 48 pixels by that platform, so it stays inside the playpen
-   and scrolls on a small screen. Only what that game's page gives its bar from outside is repeated here, at the same
-   weight (:where): the light system colours, and its buttons' pointer, disabled look and focus outline
-   (petz/style.css's plain button rules). */
-#oddballz-window{flex:1;min-height:0;display:flex;flex-direction:column}
-#oddballz-menubar{flex:none;color-scheme:light}
-:where(#oddballz-menubar) button{cursor:pointer;border-radius:8px}
-:where(#oddballz-menubar) button:disabled{opacity:.5;cursor:wait}
-:where(#oddballz-menubar) button:focus-visible{outline:3px solid #c99257;outline-offset:3px}
+#oddballz-window{position:absolute;inset:26px 0 0;display:flex;flex-direction:column;color:var(--cream)}
+#oddballz-window[hidden]{display:none}
+#oddballz-menubar{flex:none}
 /* The dialogs are classic Windows dialogs laid out from their original templates (classic-dialogs.js, with the look and
    layout of shared/browser-classic-dialog-style.js and browser-classic-dialog-layout.js); only what their content needs
    beside that is here. */
+/* No dialog stops the playpen (owner, 2026-11-21): each is opened as a window over the running game, not as a modal
+   dialog (app.js manageOddballzDialogs). The one opened or pressed last is on top (--odd-layer is its place in that
+   order; the layout's own z-index is the same for all). A dialog without a template has no place of its own: the
+   middle of the browser window, where a modal dialog stood. The Picture Gallery's dialog and the layer Petz 5's panels
+   stand in (Sound Options, the gallery) cover the game without being seen: a press beside the panel goes through to
+   the playpen. */
+dialog[open]{z-index:var(--odd-layer,2)!important}
+dialog:not([data-native-dialog-id]){position:fixed;inset:0;margin:auto;height:fit-content}
+#oddballz-photos,[data-browser-options]{pointer-events:none}
+#oddballz-photos>p,#oddballz-photos>button,[data-browser-options]>*{pointer-events:auto}
 .startup-order-note{display:none}
 #oddballz-startup-dialog:has([data-page="2005"]) .startup-order-note{display:block}
 #demo-egg-message p{margin:0 0 13px}
 #oddballz-help-dialog{position:fixed;inset:3rem .5rem auto auto;margin:0;z-index:2;max-width:min(38rem,calc(100vw - 1rem));max-height:calc(100dvh - 4rem);overflow:auto}
-@media(max-width:54rem){
- /* A modeless manual shares the game window's row, below the menu bar's 22 pixels, so the bar remains reachable. */
- body:has(>#oddballz-help-dialog[open]:not(:modal)){display:grid;grid-template: auto minmax(0,1fr) / minmax(0,1fr)}
- #oddballz-window,#oddballz-help-dialog[open]:not(:modal){grid-area:2 / 1}
- #oddballz-help-dialog[open]:not(:modal){position:relative;inset:auto;align-self:start;justify-self:end;max-height:calc(100% - 22px);margin:22px .5rem 0}
-}
 #oddballz-help-topic{max-width:100%}
 #oddballz-help-article{max-height:55dvh;overflow:auto;white-space:pre-wrap}
 #oddballz-help-article a{color:inherit;text-decoration:underline}
@@ -49,11 +43,11 @@ header p{margin:0;font-size:13px}
 #oddballz-help-popup h3{margin:0 0 .4rem}
 #oddballz-help-popup-text{max-height:36dvh;overflow:auto;white-space:pre-wrap}
 p:empty{display:none}
-main{position:relative;flex:1;min-height:0;overflow:hidden}
+#oddballz-stage{position:relative;flex:1;min-height:0;overflow:hidden}
 img,canvas{image-rendering:pixelated}
 canvas{position:absolute;display:block;touch-action:none;user-select:none}
 canvas[hidden]{display:none}
-main>p{position:absolute;inset:0;height:fit-content;margin:auto;padding:16px;text-align:center}
+#oddballz-stage>p{position:absolute;inset:0;height:fit-content;margin:auto;padding:16px;text-align:center}
 #oddballz-toys{min-height:2rem;padding:.2rem .65rem}
 #odd-photo-dialog,#odd-camera-notice{color-scheme:light;background:#f7f5ef;color:#173739;border:2px solid #316767;border-radius:5px;max-width:calc(100vw - 1rem);max-height:85dvh;overflow:auto}
 #odd-photo-dialog h2,#odd-camera-notice h2{margin:0 0 .5rem;font-size:1.1rem}

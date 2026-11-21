@@ -3,7 +3,7 @@ import {createBrowserSurfacePlatform} from '/web/petz/browser-surface-platform.j
 import {createBrowserWindowPlatform} from '/web/petz/browser-window-platform.js';
 import {createBrowserMessagePlatform} from '/web/petz/browser-message-platform.js';
 import {createBrowserIntroDialogPlatform} from '/web/petz/browser-intro-dialog-platform.js';
-import {createBrowserMobileLayout} from '/web/petz/browser-mobile-layout.js';
+import {createBrowserMobileLayout} from '/web/shared/browser-mobile-layout.js';
 export function profileCase(raw,{asynchronous=false}={}){
  const page=document.createElement('main'),viewport=document.createElement('div'),workspace=document.createElement('div');
  Object.assign(page.style,{padding:'16px',maxWidth:'1056px',boxSizing:'border-box',margin:'0 auto'});Object.assign(viewport.style,{position:'relative',width:'100%'});Object.assign(workspace.style,{position:'relative',width:'1024px',height:'768px'});viewport.append(workspace);page.append(viewport);document.body.replaceChildren(page);document.body.style.margin='0';

@@ -16,6 +16,12 @@ export function oddballzLocalPreferences(win){
   set:(key,value)=>win.localStorage.setItem(oddballzStorageName(key),value)
  };
 }
+// The same preferences as the storage a shared module asks for (the sound levels: shared/browser-sound-output.js).
+// A browser that denies access keeps nothing: the choice then lasts for the visit.
+export function oddballzPreferenceStorage(win){
+ const kept=oddballzLocalPreferences(win);
+ return {getItem:key=>{try{return kept.get(key);}catch{return null;}},setItem:(key,value)=>{try{kept.set(key,value);}catch{}}};
+}
 export const ODDBALLZ_DATABASE=oddballzStorageName('game.v1'),ODDBALLZ_STORAGE_FORMAT='oddballz-storage-v1';
 const STORE='records',VERSION_RECORD='version';
 // Brain reinforcements can replace a response ID and its strength together.

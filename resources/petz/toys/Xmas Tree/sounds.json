@@ -1,7 +1,7 @@
 {
- "XMAS2": {"file": "sounds/XMAS2.wav", "label": "xmas2", "format": "PCM 16-bit, 22050 Hz, mono, 1.088 s", "lists": {"Toyz/Xmas Tree.toy SOUNDS_XMAS_T1": [0]}},
+ "XMAS2": {"file": "sounds/XMAS2.flac", "label": "xmas2", "format": "PCM 16-bit, 22050 Hz, mono, 1.088 s", "lists": {"Toyz/Xmas Tree.toy SOUNDS_XMAS_T1": [0]}},
  "XMAS3": {"file": "sounds/XMAS3.wav", "label": "xmas3", "format": "IMA ADPCM, 22050 Hz, mono, 3.046 s", "lists": {"Toyz/Xmas Tree.toy SOUNDS_XMAS_T1": [1]}},
- "XMAS4": {"file": "sounds/XMAS4.wav", "label": "xmas4", "format": "PCM 16-bit, 22050 Hz, mono, 1.756 s", "lists": {"Toyz/Xmas Tree.toy SOUNDS_XMAS_T1": [2]}},
+ "XMAS4": {"file": "sounds/XMAS4.flac", "label": "xmas4", "format": "PCM 16-bit, 22050 Hz, mono, 1.756 s", "lists": {"Toyz/Xmas Tree.toy SOUNDS_XMAS_T1": [2]}},
  "XMAS5": {"file": "sounds/XMAS5.wav", "label": "xmas5", "format": "IMA ADPCM, 22050 Hz, mono, 2.900 s", "lists": {"Toyz/Xmas Tree.toy SOUNDS_XMAS_T1": [3]}},
  "XMAS6": {"file": "sounds/XMAS6.wav", "label": "xmas6", "format": "IMA ADPCM, 22050 Hz, mono, 2.747 s", "lists": {"Toyz/Xmas Tree.toy SOUNDS_XMAS_T1": [4]}},
  "XMAS7": {"file": "sounds/XMAS7.wav", "label": "xmas7", "format": "IMA ADPCM, 22050 Hz, mono, 2.625 s", "lists": {"Toyz/Xmas Tree.toy SOUNDS_XMAS_T1": [5]}},

@@ -1,7 +1,7 @@
 {
  "BOWLDROP": {"file": "sounds/BOWLDROP.wav", "label": "bowldrop", "format": "IMA ADPCM, 22050 Hz, mono, 0.485 s", "lists": {"Toyz/Blue Dog Food Bowl.toy SOUNDS_BOWL_D2": [0], "Toyz/Catnip Plant.toy SOUNDS_BOWL_N1": [0], "Toyz/Feeder.toy SOUNDS_FEEDER_X1": [0], "Toyz/Gray Dog Food Bowl.toy SOUNDS_BOWL_D1": [0], "Toyz/Green Cat Food Bowl.toy SOUNDS_BOWL_C2": [0], "Toyz/Red Cat Food Bowl.toy SOUNDS_BOWL_C1": [0]}},
- "FOODFALL1": {"file": "sounds/FOODFALL1.wav", "label": "foodfall1", "format": "PCM 16-bit, 22050 Hz, mono, 0.656 s", "lists": {"Toyz/Feeder.toy SOUNDS_FEEDER_X1": [1]}},
- "FOODFALL2": {"file": "sounds/FOODFALL2.wav", "label": "foodfall2", "format": "PCM 16-bit, 22050 Hz, mono, 0.735 s", "lists": {"Toyz/Feeder.toy SOUNDS_FEEDER_X1": [2]}},
- "FOODFALL3": {"file": "sounds/FOODFALL3.wav", "label": "foodfall3", "format": "PCM 16-bit, 22050 Hz, mono, 0.420 s", "lists": {"Toyz/Feeder.toy SOUNDS_FEEDER_X1": [3]}},
- "FOODFALL4": {"file": "sounds/FOODFALL4.wav", "label": "foodfall4", "format": "PCM 16-bit, 22050 Hz, mono, 0.360 s", "lists": {"Toyz/Feeder.toy SOUNDS_FEEDER_X1": [4]}}
+ "FOODFALL1": {"file": "sounds/FOODFALL1.flac", "label": "foodfall1", "format": "PCM 16-bit, 22050 Hz, mono, 0.656 s", "lists": {"Toyz/Feeder.toy SOUNDS_FEEDER_X1": [1]}},
+ "FOODFALL2": {"file": "sounds/FOODFALL2.flac", "label": "foodfall2", "format": "PCM 16-bit, 22050 Hz, mono, 0.735 s", "lists": {"Toyz/Feeder.toy SOUNDS_FEEDER_X1": [2]}},
+ "FOODFALL3": {"file": "sounds/FOODFALL3.flac", "label": "foodfall3", "format": "PCM 16-bit, 22050 Hz, mono, 0.420 s", "lists": {"Toyz/Feeder.toy SOUNDS_FEEDER_X1": [3]}},
+ "FOODFALL4": {"file": "sounds/FOODFALL4.flac", "label": "foodfall4", "format": "PCM 16-bit, 22050 Hz, mono, 0.360 s", "lists": {"Toyz/Feeder.toy SOUNDS_FEEDER_X1": [4]}}
 }

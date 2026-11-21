@@ -433,6 +433,6 @@
  "RD_SCREAM06": {"file": "sounds/all/RD_SCREAM06.wav", "label": "rd_scream06", "format": "IMA ADPCM, 22050 Hz, mono, 0.830 s", "lists": {"Catz/Chinchilla Persian.cat RDSND": [304, 355]}},
  "RD_SCREAM07": {"file": "sounds/all/RD_SCREAM07.wav", "label": "rd_scream07", "format": "IMA ADPCM, 22050 Hz, mono, 1.522 s", "lists": {"Catz/Chinchilla Persian.cat RDSND": [305, 356]}},
  "RD_THUD": {"file": "sounds/all/RD_THUD.wav", "label": "rd_thud", "format": "Microsoft ADPCM, 22050 Hz, mono, 0.460 s", "lists": {"Catz/Chinchilla Persian.cat RDSND": [347]}},
- "ROACH": {"file": "sounds/mouse/ROACH.wav", "label": "roach", "format": "PCM 8-bit, 22050 Hz, mono, 0.500 s", "lists": {"Petz 5 Rez.dll ROACHSND": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]}},
+ "ROACH": {"file": "sounds/mouse/ROACH.flac", "label": "roach", "format": "PCM 8-bit, 22050 Hz, mono, 0.500 s", "lists": {"Petz 5 Rez.dll ROACHSND": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]}},
  "SI_SURPRISE02": {"file": "sounds/all/SI_SURPRISE02.wav", "label": "si_surprise02", "format": "Microsoft ADPCM, 22050 Hz, mono, 0.431 s", "lists": {"Catz/Bunny.cat BNSND": [342], "Catz/Alley Cat.cat ACSND": [342], "Catz/B+W Shorthair.cat BWSND": [342], "Catz/Calico.cat CASND": [342], "Catz/Japanese Bobtail.cat JBSND": [342], "Catz/Maine Coon.cat MCSND": [342], "Catz/Orange Shorthair.cat ORSND": [342], "Catz/Persian.cat PRSND": [342], "Catz/Scottish Fold.cat SFSND": [342], "Catz/Siamese.cat SISND": [342]}}
 }

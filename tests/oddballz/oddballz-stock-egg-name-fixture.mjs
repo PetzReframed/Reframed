@@ -11,7 +11,7 @@ export function bindStockEggNameFixture(world){
  }
  const dialog=get('egg-name-dialog'),form=new EventTarget();
  dialog.open=false;
- dialog.showModal=()=>{dialog.open=true;};
+ dialog.show=()=>{dialog.open=true;};
  dialog.close=()=>{dialog.open=false;};
  dialog.querySelector=selector=>{assert.equal(selector,'form');return form;};
  const dispatch=bindOddballzEggName({getElementById:get},world,(_key,{breed})=>breed,assert.fail);

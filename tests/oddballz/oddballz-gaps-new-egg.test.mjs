@@ -16,7 +16,7 @@ function page(){
    addEventListener(type,listener){(listeners.get(type)??listeners.set(type,[]).get(type)).push(listener);},
    emit(type){for(const listener of listeners.get(type)??[])listener({type,target:node});},
    click(){node.emit('click');},focus(){node.focused++;},
-   showModal(){node.open=true;node.shown++;},close(){if(!node.open)return;node.open=false;node.emit('close');}};
+   show(){node.open=true;node.shown++;},close(){if(!node.open)return;node.open=false;node.emit('close');}};
   return node;
  };
  for(const id of ['new-egg-dialog','new-egg-ok','new-egg-help','new-egg-breed'])nodes.set(id,element(id));
@@ -53,7 +53,7 @@ test('on a later run each new egg is announced at the second update, the last on
  w.updates=2;assert.equal(dispatch(),true);
  // The egg on tray 2 has no name of its own in the roster: its creature's name is shown.
  assert.deepEqual([dialog.shown,breed.textContent,ok.focused],[1,'Grinnz',1]);
- assert.equal(dispatch(),true,'the playpen waits while the dialog is open');
+ assert.equal(dispatch(),true,'the announcement is still open; the playpen runs on under it (oddballz-frame-buffer.test.mjs)');
  ok.click();
  assert.deepEqual([dialog.shown,dialog.open,breed.textContent],[2,true,'Walret']);
  // Help ends the dialog as OK does (the page's Help binder opens the manual).

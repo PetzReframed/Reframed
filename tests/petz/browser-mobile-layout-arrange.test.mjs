@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserMobileLayout} from '../../web/petz/browser-mobile-layout.js';
+import {createBrowserMobileLayout} from '../../web/shared/browser-mobile-layout.js';
 import {createBrowserGeneralOptionsExtension} from '../../web/petz/browser-general-options-extension.js';
 import {createBrowserRemoteWorkerObjects,createBrowserRemotePageObjects} from '../../web/petz/browser-remote-objects.js';
 // A game page with no window open: just enough DOM for the phone layout to arrange it. The page's style records what it

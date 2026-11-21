@@ -101,7 +101,7 @@ test('Playpen Background retries a failed save on the next OK and restores the c
   }};
  const form=new EventTarget(),open=new EventTarget(),cancel=new EventTarget(),control=new EventTarget(),submit={};
  control.focus=control.setAttribute=()=>{};
- const dialog=Object.assign(new EventTarget(),{open:false,showModal(){this.open=true;},
+ const dialog=Object.assign(new EventTarget(),{open:false,show(){this.open=true;},
   close(){this.open=false;this.dispatchEvent(new Event('close'));},querySelector:s=>s==='form'?form:submit});
  const ctx={createImageData:()=>({data:new Uint8ClampedArray(4)}),putImageData(){}};
  const nodes={'odd-general-dialog':dialog,'oddballz-general':open,'odd-general-cancel':cancel,'odd-general-tips-row':{},
@@ -130,7 +130,7 @@ async function backgroundTab(storage,onFailure){
  await restoreOddballzBackground(scene,null);
  const node=()=>new EventTarget(),open=node(),form=node(),control=node(),tips=node(),submit={};
  control.setAttribute=tips.focus=()=>{};
- const dialog=Object.assign(node(),{open:false,showModal(){this.open=true;},
+ const dialog=Object.assign(node(),{open:false,show(){this.open=true;},
   close(){this.open=false;this.dispatchEvent(new Event('close'));},querySelector:s=>s==='form'?form:submit});
  const ctx={createImageData:()=>({data:new Uint8ClampedArray(4)}),putImageData(){}};
  const nodes={'odd-general-dialog':dialog,'oddballz-general':open,'odd-general-cancel':node(),
@@ -193,7 +193,7 @@ test('slow Playpen Background requests cannot replace a newer preview or a reope
   },writeToyOptions:changes=>writes.push([...changes])};
  const control=new EventTarget(),open=new EventTarget(),cancel=new EventTarget(),form=new EventTarget(),submit={};
  control.focus=()=>{};control.setAttribute=()=>{};
- const dialog=Object.assign(new EventTarget(),{open:false,showModal(){this.open=true;},
+ const dialog=Object.assign(new EventTarget(),{open:false,show(){this.open=true;},
   close(){this.open=false;this.dispatchEvent(new Event('close'));},querySelector:s=>s==='form'?form:submit});
  const ctx={createImageData:()=>({data:new Uint8ClampedArray(4)}),
   putImageData:image=>pixels.push([...image.data]),clearRect:()=>clears.push(true)};
@@ -239,7 +239,7 @@ test('retail Playpen Background previews stock bitmaps, preserves Cancel and red
  w.scene.writeToyOptions=changes=>writes.push([...changes]);
  const form=new EventTarget(),open=new EventTarget(),cancel=new EventTarget(),submit={},range=new EventTarget();
  range.setAttribute=()=>{};range.focus=()=>{};
- const dialog={querySelector:s=>s==='form'?form:submit,showModal(){this.open=true;},close(){this.open=false;}};
+ const dialog={querySelector:s=>s==='form'?form:submit,show(){this.open=true;},close(){this.open=false;}};
  const preview=[],canvas={width:14,height:12,getContext:()=>({
   createImageData:(width,height)=>({data:new Uint8ClampedArray(width*height*4)}),
   putImageData:(image,x,y)=>{assert.deepEqual([x,y],[2,2]);preview.push(image.data);}
@@ -290,11 +290,11 @@ function fixture(){
  const node=()=>({...listeners(),dataset:{},style:{},textContent:'',setAttribute(){}});
  const canvas=node(),note=node(),size={width:375,height:300},box={getBoundingClientRect:()=>({left:0,top:0,right:size.width,bottom:size.height,...size})};
  canvas.getContext=()=>({putImageData(image,x,y,...dirty){assert.deepEqual([x,y],[0,0]);publications.push({image,pixels:image.data.slice(),dirty});}});
- const storageStatus=node(),{indexedDB}=memoryOrigin();
- const nodes={'oddballz-playpen':canvas,'oddballz-playpen-note':note,'oddballz-stage':box,'oddballz-storage':storageStatus},doc={...listeners(),getElementById:id=>nodes[id]};
+ const {indexedDB}=memoryOrigin();
+ const nodes={'oddballz-playpen':canvas,'oddballz-playpen-note':note,'oddballz-stage':box},doc={...listeners(),getElementById:id=>nodes[id]};
  class ImageData{constructor(data,width,height){Object.assign(this,{data,width,height});images.push(this);}}
  class ResizeObserver{constructor(fn){observers.push(fn);}observe(){}}
- return{doc,canvas,note,storageStatus,size,images,publications,callbacks,observers,bundle,data,options:{
+ return{doc,canvas,note,size,images,publications,callbacks,observers,bundle,data,options:{
   open:async()=>bundle,openStorage:options=>openOddballzStorage({...options,indexedDB}),ImageData,ResizeObserver,win:null,requestFrame:fn=>callbacks.push(fn)}};
 }
 
@@ -377,36 +377,66 @@ test('mounted older playpen names its unavailable crate eggs while the stage kee
  assert.equal(status.textContent,'This playpen has no shelf toys or food. Eggs that cannot hatch here: Dynaroo, Honker.');
 });
 
-test('the Oddballz playpen draws while milestone status is pending and preserves a profile warning',async()=>{
- const f=fixture(),lookup=f.doc.getElementById;
- const shellNodes={'oddballz-status':{},'oddballz-milestone':{}};
- f.doc.getElementById=id=>shellNodes[id]??lookup(id);
+// The game page's own parts (shared/browser-game-page.js) stood in for: the start button, the loading line, the notices
+// over the game and the failure window.
+function pageFrame(){
+ const clicks=[],said=[],failures=[],lines=[];
+ const label={set textContent(text){lines.push(text);},get textContent(){return lines.at(-1)??'';}};
+ return{clicks,said,failures,lines,frame:{start:{hidden:false,disabled:false,addEventListener(type,fn){assert.equal(type,'click');clicks.push(fn);}},
+  progress:{hidden:true},label,overlay:{style:{}},notice:(...args)=>said.push(args),fail:(...args)=>failures.push(args)}};
+}
+test('the Oddballz page waits for its start button, shows the loading line until the playpen is up and preserves a profile warning',async()=>{
+ const f=fixture(),lookup=f.doc.getElementById,game={dataset:{}},p=pageFrame(),{frame}=p;
+ f.doc.getElementById=id=>id==='oddballz-window'?game:lookup(id);
  f.doc.querySelectorAll=()=>[];
  const status=Promise.withResolvers(),drawn=Promise.withResolvers();
  let opened=false;
- const pageLoad=mountOddballzPage(f.doc,{...f.options,t:key=>key,indexedDB:memoryOrigin().indexedDB,
-  fetch:()=>status.promise,open:()=>{opened=true;return f.bundle;},
+ const pageLoad=mountOddballzPage(f.doc,{...f.options,frame,t:key=>key,indexedDB:memoryOrigin().indexedDB,
+  fetch:()=>status.promise,open:({onProgress})=>{opened=true;onProgress({files:{done:1,count:3},bytes:{loaded:1572864,total:4194304}});return f.bundle;},
   openStorage:options=>openOddballzStorage({...options,indexedDB:null}),
   requestFrame:()=>drawn.resolve()});
  try{
-  assert.equal(opened,true,'bundle loading starts while the shell waits for its status file');
-  await drawn.promise;
+  // Mounted: the start button alone; nothing is loaded before it is pressed.
+  assert.deepEqual([opened,frame.start.hidden,frame.start.disabled,frame.progress.hidden,frame.overlay.style.display,p.clicks.length],[false,false,false,true,'flex',1]);
+  const playing=p.clicks[0]();
+  assert.deepEqual([opened,frame.start.hidden,frame.start.disabled,frame.progress.hidden,frame.overlay.style.display],[true,true,true,false,'flex']);
+  // The loading line: the game page's first line, then the bundle's files as they come.
+  assert.deepEqual(p.lines,['progress.files','oddballz.progress.load']);
+  p.clicks[0](); // a second press starts nothing
+  await drawn.promise;await playing;
   assert.equal(f.canvas.hidden,false);assert.ok(f.publications.length);
-  assert.equal(f.storageStatus.textContent,'oddballz.profilesUnavailable');
+  assert.deepEqual([frame.progress.hidden,frame.overlay.style.display],[true,'none']);
+  assert.deepEqual(p.said,[['oddballz.profilesUnavailable','status',{duration:12000}]]);assert.deepEqual(p.failures,[]);
+  assert.equal(game.dataset.storageNotice,'oddballz.profilesUnavailable');
  }finally{
   status.resolve({ok:true,json:async()=>({format:'oddballz-status-v1',milestone:6,milestones:12,name:'Hatching and hands'})});
   await pageLoad;
  }
- assert.equal(shellNodes['oddballz-status'].textContent,'oddballz.building');
- assert.equal(f.storageStatus.textContent,'oddballz.profilesUnavailable');
+ assert.equal(game.dataset.storage,undefined,'a failure of the saved data is not followed by the ready mark');
 });
 
-test('hatching playpen without IndexedDB shows the saved-progress warning and keeps drawing without console errors',async()=>{
- const f=fixture(),errors=[],log=console.error;console.error=e=>errors.push(e);
+test('an Oddballz start that fails opens the failure window with the reason; a server without the art is no failure',async()=>{
+ const status=async()=>({ok:true,json:async()=>({format:'oddballz-status-v1',milestone:6,milestones:12,name:'Hatching and hands'})});
+ const error=console.error;console.error=()=>{};
+ try{
+  for(const [reason,expected] of [[Error('not the file its manifest names'),'oddballz.playpenError not the file its manifest names'],[Object.assign(Error('none'),{missing:true}),null]]){
+   const f=fixture(),p=pageFrame(),{frame}=p;f.doc.querySelectorAll=()=>[];
+   const page=await mountOddballzPage(f.doc,{...f.options,frame,t:key=>key,indexedDB:memoryOrigin().indexedDB,fetch:status,open:async()=>{throw reason;}});
+   await page.start();
+   assert.deepEqual([page.snapshot().phase,frame.start.hidden,frame.progress.hidden,frame.overlay.style.display,f.canvas.hidden],['failed',true,true,'none',true]);
+   assert.deepEqual(p.failures,expected?[[reason,expected]]:[]);
+   assert.equal(f.note.textContent,expected?'oddballz.playpenError':'oddballz.artMissing');
+  }
+ }finally{console.error=error;}
+});
+
+test('hatching playpen without IndexedDB marks the saved-progress warning and keeps drawing without console errors',async()=>{
+ const f=fixture(),errors=[],log=console.error,lookup=f.doc.getElementById,game={dataset:{}};console.error=e=>errors.push(e);
+ f.doc.getElementById=id=>id==='oddballz-window'?game:lookup(id);
  try{
   await mountOddballzPlaypen(f.doc,{...f.options,t:key=>key,openStorage:options=>openOddballzStorage({...options,indexedDB:null})});
  }finally{console.error=log;}
- assert.equal(f.storageStatus.textContent,'oddballz.profilesUnavailable');
+ assert.equal(game.dataset.storageNotice,'oddballz.profilesUnavailable');
  assert.equal(f.canvas.hidden,false);assert.ok(f.publications.length>0);assert.equal(errors.length,0);
 });
 
@@ -783,11 +813,11 @@ test('Shelf cover opens and closes through its original ODDSND slots; early mode
  assert.deepEqual(heard,[[40,7],[39,7]]);
 });
 
-test('Play Sound Effects gates the stock Shelf Wave on OK, preserves Cancel and reopens the saved setting',{
+test('Play Sound Effects is no choice of the port: the Shell word +432 stays set whatever profile row 43 kept, and General Options has no such box',{
  skip:!existsSync(new URL('../../resources/oddballz/sounds/base/sounds/EC_MIN1.wav',import.meta.url))
 },async()=>{
  const {loadOddballzShelfWaves,createOddballzShelfSound}=await import('../../web/oddballz/shelf-sound.js');
- const fixture=mountSoundFixture({shelfTab:true}),heard=[],writes=[];
+ const fixture=mountSoundFixture({shelfTab:true}),heard=[];
  const original=readFileSync(new URL('../../resources/oddballz/sounds/base/sounds/EC_MIN1.wav',import.meta.url));
  fixture.add('sounds/EC_MIN1',original,'sounds/base','WAV','EC_MIN1','sounds/EC_MIN1.wav');
  const resources=await loadOddballzShelfWaves(fixture.bundle);
@@ -795,29 +825,23 @@ test('Play Sound Effects gates the stock Shelf Wave on OK, preserves Cancel and 
  async function room(){
   const scene=await loadOddballzPlaypen(fixture.bundle);
   scene.creatureProfiles=await store.readCreatureProfiles();
-  scene.writeToyOptions=changes=>writes.push(store.writeToyOptions(changes));
   scene.createShelfSound=random=>createOddballzShelfSound(resources,{running:true,
    playWave(bytes,flags){heard.push([Buffer.from(bytes),flags]);return 1;}},random,()=>500);
   const {world}=createOddballzPlaypen(scene,{width:400,height:300});
-  const checkbox=new EventTarget(),button=new EventTarget(),cancel=new EventTarget(),form=new EventTarget();
-  checkbox.focus=()=>{};const dialog={showModal(){this.open=true;},close(){this.open=false;},querySelector:()=>form};
-  const nodes={'oddballz-general':button,'odd-general-dialog':dialog,'odd-general-cancel':cancel,'odd-general-tips-row':{},
-   'odd-general-sound':checkbox,'odd-general-sound-row':{hidden:true}};
-  bindOddballzGeneralOptions({getElementById:id=>nodes[id]},world);
-  assert.equal(nodes['odd-general-sound-row'].hidden,false);
-  return {world,checkbox,open:()=>button.dispatchEvent(new Event('click')),cancel:()=>cancel.dispatchEvent(new Event('click')),
-   ok:()=>form.dispatchEvent(new Event('submit')),cue:()=>world.shelfSound.setShelfMinimized(true)};
+  // General Options asks for no sound box, and Sound Options has none either (oddballz-sound-options.test.mjs).
+  const asked=[];bindOddballzGeneralOptions({getElementById:id=>{asked.push(id);return id==='odd-general-dialog'?{querySelector:()=>new EventTarget()}:new EventTarget();}},world);
+  assert.deepEqual(asked.filter(id=>id.includes('sound')),[]);
+  return {world,cue:()=>world.shelfSound.setShelfMinimized(true)};
  }
- const first=await room();first.open();assert.equal(first.checkbox.checked,true);
- first.checkbox.checked=false;first.cancel();first.cue();
- assert.deepEqual(heard,[[original,7]]);assert.equal(writes.length,0);
- first.open();first.checkbox.checked=false;first.ok();await writes[0];
- assert.equal(first.world.shell.field432,0);first.cue();assert.equal(heard.length,1);
- const reopened=await room();reopened.open();assert.equal(reopened.checkbox.checked,false);
- reopened.cue();assert.equal(heard.length,1);
- reopened.checkbox.checked=true;reopened.ok();await writes[1];reopened.cue();
- assert.deepEqual(heard,[[original,7],[original,7]]);
- assert.equal((await store.readCreatureProfiles()).toyOptions.get(43),1);store.close();
+ const first=await room();assert.equal(first.world.shell.field432,1);first.cue();
+ assert.deepEqual(heard,[[original,7]]);
+ // The word is still the program's gate (1018:1580): cleared, no sound starts. Nothing in the port clears it now.
+ first.world.shell.field432=0;first.cue();assert.equal(heard.length,1);
+ // A row an earlier build kept as "off" is not read by a new playpen: the page turned that choice into Sound
+ // Options' Mute (retireOddballzSoundEffectsChoice: oddballz-sound-options.test.mjs), and the game starts its sounds.
+ await store.writeToyOptions(new Map([[43,0]]));
+ const reopened=await room();assert.equal(reopened.world.shell.field432,1);
+ reopened.cue();assert.deepEqual(heard,[[original,7],[original,7]]);store.close();
 });
 
 test('Walret paw sounds are admitted from the base Wave library for modern bundles',async()=>{
@@ -1204,4 +1228,52 @@ test('mounted playpen reuses one ImageData across timer frames and replaces it o
  f.callbacks.shift()(150);assert.equal(f.images.length,2);assert.equal(f.publications.at(-1).image,f.images[1]);
  assert.deepEqual(first.data,pixels,'resizing leaves the old frame buffer unchanged');
  f.observers[0]();assert.equal(f.images.length,2,'an unchanged stage size needs no replacement');
+});
+
+// Owner, 2026-11-21: "All menus should not stop the game." The frame loop once skipped its updates while any of these
+// dialogs was open (and after a dispatcher opened one). The original's timer runs under its modal dialogs too.
+test('no open dialog holds the updates: the stage ticks on under every dialog that once paused it',async()=>{
+ const f=fixture(),dialogs={},known=f.doc.getElementById;
+ const ids=['odd-camera-notice','new-egg-dialog','demo-egg-dialog','oddballz-startup-dialog','oddballz-about-dialog','oddballz-order-dialog',
+  'oddballz-cleanup-dialog','egg-import-dialog','egg-install-dialog','oddballz-photos','toy-tunes-dialog','oddballz-help-dialog'];
+ f.doc.getElementById=id=>ids.includes(id)?(dialogs[id]??={addEventListener(){},open:true,dataset:{},style:{}}):known(id);
+ await mountOddballzPlaypen(f.doc,f.options);
+ f.callbacks.shift()(0);
+ for(const time of [30,60,90])f.callbacks.shift()(time);
+ assert.equal(f.canvas.dataset.updates,'3');
+ assert.deepEqual(Object.keys(dialogs).filter(id=>!dialogs[id].open),[],'and the loop closed none of them');
+ assert.equal(f.callbacks.length,1,'one frame is asked for at a time');
+});
+
+// Owner, 2026-11-21: with "Mute when the game is in the background" unticked the game must keep playing in another
+// tab. A hidden page gets no animation frame: its updates come from the background ticker, counted on the same clock.
+test('a hidden page keeps its updates at the game\'s rate on the background ticker, puts nothing on the canvas and brings no burst back',async()=>{
+ const f=fixture(),listeners=new Map();let time=0,ticker=null;
+ f.doc.visibilityState='visible';
+ f.doc.addEventListener=(type,fn)=>{listeners.set(type,[...(listeners.get(type)??[]),fn]);};
+ f.doc.removeEventListener=(type,fn)=>{listeners.set(type,(listeners.get(type)??[]).filter(other=>other!==fn));};
+ const visibility=state=>{f.doc.visibilityState=state;for(const fn of listeners.get('visibilitychange')??[])fn({type:'visibilitychange'});};
+ await mountOddballzPlaypen(f.doc,{...f.options,now:()=>time,createTicker(win,onTick){
+  assert.equal(ticker,null,'one ticker a playpen');
+  return ticker={running:false,start(){this.running=true;},stop(){this.running=false;},turn:onTick};
+ }});
+ f.callbacks.shift()(0);f.callbacks.shift()(30);
+ assert.equal(f.canvas.dataset.updates,'1');assert.equal(ticker.running,false);
+ ticker.turn();assert.equal(f.canvas.dataset.updates,'1','a turn of the ticker is nothing while the page is shown');
+ time=30;visibility('hidden');assert.equal(ticker.running,true);
+ const shown=f.publications.length;
+ // One update for each period, whether the turns come on time or two periods late.
+ for(time=60;time<=600;time+=30)ticker.turn();          // 19 turns, 19 updates
+ time=660;ticker.turn();                                 // two periods at once: both updates
+ // A browser that held the turns back for ten seconds gets two updates, not three hundred.
+ time=10660;ticker.turn();time=10690;ticker.turn();
+ assert.equal(f.publications.length,shown,'nothing is put on the canvas of a hidden page');
+ assert.equal(f.canvas.dataset.updates,'1');
+ visibility('visible');assert.equal(ticker.running,false);
+ // The last hidden update is shown on return: its count is published with it.
+ assert.equal(f.canvas.dataset.updates,String(1+19+2+2+1));
+ // The animation frames take over on the same clock: a frame stamped before the last hidden turn is no time at all.
+ f.callbacks.shift()(10680);assert.equal(f.canvas.dataset.updates,'25');
+ f.callbacks.shift()(10720);assert.equal(f.canvas.dataset.updates,'26');
+ assert.equal(f.callbacks.length,1);
 });

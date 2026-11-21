@@ -35,9 +35,17 @@ export function bindOddballzEggProfileImport(doc,world,t){
  launch.addEventListener('click',()=>{
   if(dialog.open)return;
   generation++;profile=null;file.value=target.value='';
-  status.textContent=ready()?'':unavailable();
-  controls();dialog.showModal();(file.disabled?close:file).focus();
+  allowed=ready();status.textContent=allowed?'':unavailable();
+  controls();dialog.show();(file.disabled?close:file).focus();
  });
+ // The playpen runs on under the dialog (app.js manageOddballzDialogs): an egg can be taken out or put back while it
+ // is open. What it allows follows the scene whenever the player comes to it, and OK asks again before it writes.
+ let allowed=ready();
+ function follow(){
+  if(!dialog.open||saving||allowed===ready())return;
+  allowed=ready();status.textContent=allowed?'':unavailable();controls();
+ }
+ for(const type of ['pointerover','focusin'])dialog.addEventListener(type,follow);
  close.addEventListener('click',()=>{if(!saving)dialog.close();});
  dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault();});
  dialog.addEventListener('close',()=>{

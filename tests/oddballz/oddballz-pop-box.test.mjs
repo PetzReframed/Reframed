@@ -11,7 +11,8 @@ function fixture(draws=[]){
   ({index,name,flags:name==='PopA'?0:4,left:0,top:0,right:4,bottom:4,width:4,height:4,stride:4,pixels:new Uint8Array(16).fill(index+1)}));
  const strip={frames,named:name=>frames.find(f=>f.name===name)};
  box.player=createOddballzFilmstripPlayer(strip);initializeJackHead(box,{next:()=>0});
- box.sound={requestDefaults:{field3a:0,field3c:5,field40:98,field44:70},clear:()=>requests.push('clear'),
+ // +1c4 (1130:1ffb) stops the device before it empties the queue: oddballz-toy-sound-stop.test.mjs follows the stops.
+ box.sound={requestDefaults:{field3a:0,field3c:5,field40:98,field44:70},stop(){},clear:()=>requests.push('clear'),
   admit:r=>requests.push({...r}),enqueue:bytes=>requests.push(bytes.slice())};
  head.holder=limbo;head.updateFrame=(...args)=>updates.push(args);
  const w={stage,shell:{rightDouble:[0],x:[0,0],y:[0,0],popBoxSongLength:1,

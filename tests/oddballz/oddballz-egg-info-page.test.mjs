@@ -39,7 +39,7 @@ test('Help menu lets a player read a second original topic, dismiss its popup de
  const node=id=>nodes.get('oddballz-help-'+id),dialog=node('dialog'),select=node('topic');
  const article=node('article');
  article.replaceChildren=(...children)=>{article.children=children;article.textContent=children.map(n=>n.textContent??n).join('');};
- dialog.show=()=>{dialog.open=true;dialog.modal=false;};dialog.showModal=()=>{dialog.open=true;dialog.modal=true;};
+ dialog.show=()=>{dialog.open=true;dialog.modal=false;};dialog.showModal=()=>{throw Error('No Oddballz dialog is modal.');};
  dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new Event('close'));};
  select.replaceChildren=(...options)=>{select.options=options;};
  const {bindOddballzHelp}=await import('../../web/oddballz/app.js');
@@ -75,12 +75,13 @@ test('Help menu lets a player read a second original topic, dismiss its popup de
  select.selectedIndex=0;select.dispatchEvent(new Event('change'));assert.equal(article.textContent,'Topic: Feeding.');
  click(node('close'));assert.equal(doc.activeElement,summary);
  click(node('topics'));assert.equal(node('article').textContent,'Topic: Feeding.');assert.equal(pending.length,2);
- const fromStartup=nodes.get('oddballz-startup-help');click(fromStartup);assert.equal(dialog.modal,true);assert.equal(select.selectedIndex,0);
+ const fromStartup=nodes.get('oddballz-startup-help');click(fromStartup);assert.equal(dialog.modal,false,'no Oddballz dialog is modal: the playpen runs on under each');assert.equal(select.selectedIndex,0);
  click(node('close'));assert.equal(doc.activeElement,fromStartup);
  // Help is a separate command in the Select Tunes form; keyboard activation
  // must never submit the current song choices as if the player pressed OK.
  assert.match(html,/<dialog id="toy-tunes-dialog"[^>]*>(?:(?!<\/dialog>)[\s\S])*?<button type="button" id="toy-tunes-help"/);
- for(const [id,modal] of [['odd-photo-help',false],['toy-help',false],['toy-tunes-help',true],['odd-general-help',true]]){
+ assert.doesNotMatch(html,/odd-photo-help/); // the Photo dialog has no Help button (owner, 2026-11-21)
+ for(const [id,modal] of [['toy-help',false],['toy-tunes-help',false],['odd-general-help',false]]){
   const help=nodes.get(id);assert.ok(help,id);assert.equal(help.hidden,false,id);
   click(help);assert.equal(dialog.open,true,id);assert.equal(dialog.modal,modal,id);
   assert.equal(select.selectedIndex,0);click(node('close'));assert.equal(doc.activeElement,help);
@@ -149,7 +150,7 @@ test('File Install Egg accepts a flat pack, preserves a failed selection for ret
  const get=id=>doc.getElementById('egg-install-'+id),menu=doc.getElementById('odd-file-install');
  const dialog=get('dialog'),files=get('files'),ok=get('ok'),close=get('close'),status=get('status'),form=new EventTarget();
  const submits=[],attempts=[];
- dialog.querySelector=()=>form;dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new Event('close'));};
+ dialog.querySelector=()=>form;dialog.show=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new Event('close'));};
  const t=(key,fields)=>fields?key+' '+fields.reason:key;
  const remaining=[{name:'Grinnz'}];
  assert.equal(bindOddballzEggPackInstall(doc,undefined,t,remaining),undefined);assert.equal(menu.hidden,true);
@@ -178,12 +179,12 @@ test('File Install Egg accepts a flat pack, preserves a failed selection for ret
  click(close);assert.equal(dialog.open,false);assert.equal(doc.activeElement,menu);click(menu);assert.equal(dialog.open,false);
 });
 
-test('Demo Egg Only keeps the retail egg paused while Help is open and resumes on OK',async()=>{
+test('Demo Egg Only stays open, not modal, while Help is open over it and closes on OK',async()=>{
  const {bindOddballzDemoEgg,bindOddballzHelp}=await import('../../web/oddballz/app.js');
  const {doc,node,click}=manualPictureFixture(),egg=id=>doc.getElementById('demo-egg-'+id);
  const prompt=egg('dialog'),manual=node('dialog');
- prompt.showModal=()=>{prompt.open=true;};prompt.close=()=>{prompt.open=false;};
- manual.showModal=()=>{assert.ok(prompt.open);manual.open=true;};
+ prompt.show=()=>{prompt.open=true;};prompt.close=()=>{prompt.open=false;};
+ manual.show=()=>{assert.ok(prompt.open);manual.open=true;};
  const world={retail:1,crate:{eggs:[{}]},shell:{field4:19}};
  assert.equal(await bindOddballzDemoEgg(doc,world,{}),undefined);
  world.crate.eggs[0].demoEggOnly=true;world.retail=0;
@@ -201,11 +202,11 @@ test('Demo Egg Only keeps the retail egg paused while Help is open and resumes o
  click(egg('ok'));assert.equal(dispatch(),false);
 });
 
-test('first-return Name Help opens above the paused prompt and preserves the draft through Escape and Close',async()=>{
+test('first-return Name Help opens above the open prompt, not modal, and preserves the draft through Escape and Close',async()=>{
  const {bindOddballzHelp}=await import('../../web/oddballz/app.js'),{doc,node,click}=manualPictureFixture();
  const name=id=>doc.getElementById('egg-name-'+id),prompt=name('dialog'),manual=node('dialog'),form=new EventTarget();
- prompt.querySelector=()=>form;prompt.showModal=()=>{prompt.open=true;};prompt.close=()=>{prompt.open=false;};
- manual.showModal=()=>{assert.ok(prompt.open);manual.open=true;manual.modal=true;};
+ prompt.querySelector=()=>form;prompt.show=()=>{prompt.open=true;};prompt.close=()=>{prompt.open=false;};
+ manual.show=()=>{assert.ok(prompt.open);manual.open=true;};manual.showModal=()=>assert.fail('Help is never modal');
  const stage=doc.getElementById('oddballz-playpen'),writes=[];
  const world={shell:{field4:16,field20c:0,field20e:0},crate:{eggs:[{code:'HK',name:'Honker',tray:1,slot:1}]},
   scene:{eggInfoAvailable:true,creatureProfiles:{},writeEggInfo:async edit=>writes.push(edit)}};
@@ -215,7 +216,7 @@ test('first-return Name Help opens above the paused prompt and preserves the dra
  assert.equal(name('help').hidden,false);
  for(const dismissal of ['Escape','Close']){
   click(name('help'));await Promise.resolve();
-  assert.ok(manual.open&&manual.modal);assert.equal(doc.activeElement,node('topic'));assert.equal(dispatch(),true);
+  assert.ok(manual.open);assert.equal(doc.activeElement,node('topic'));assert.equal(dispatch(),true);
   if(dismissal==='Escape')manual.dispatchEvent(Object.assign(new Event('keydown',{cancelable:true}),{key:'Escape'}));
   else click(node('close'));
   assert.equal(manual.open,false);assert.equal(doc.activeElement,name('help'));assert.equal(dispatch(),true);
@@ -229,8 +230,8 @@ test('first-return Name Help opens above the paused prompt and preserves the dra
 test('Egg Info Help opens Contents above the book and leaves the current egg and unsaved notes intact',async()=>{
  const {bindOddballzHelp}=await import('../../web/oddballz/app.js'),{doc,node,click}=manualPictureFixture();
  const get=id=>doc.getElementById('egg-info-'+id),book=get('dialog'),manual=node('dialog'),form=new EventTarget();
- book.querySelector=()=>form;book.showModal=()=>{book.open=true;};book.close=()=>{book.open=false;book.dispatchEvent(new Event('close'));};
- manual.showModal=()=>{assert.ok(book.open);manual.open=true;};
+ book.querySelector=()=>form;book.show=()=>{book.open=true;};book.close=()=>{book.open=false;book.dispatchEvent(new Event('close'));};
+ manual.show=()=>{assert.ok(book.open);manual.open=true;};
  const writes=[],save=Promise.withResolvers(),world={shell:{field4:15},cat:{},crate:{out:[{tray:1,slot:0}],eggs:info.entries},
   scene:{eggInfoAvailable:true,creatureProfiles:{},writeEggInfo(edit){writes.push(edit);return save.promise;}}};
  const dispatch=bindOddballzEggInfo(doc,world,k=>k,async()=>info);
@@ -315,7 +316,7 @@ test('retail walkthrough navigates real startup templates, returns from nested o
   const doc=Object.assign(new EventTarget(),{getElementById:id=>nodes.get(id),createElement:element});
   for(const [,id] of html.matchAll(/ id="([^"]+)"/g))nodes.set(id,element());
   const node=s=>nodes.get('oddballz-startup'+s),dialog=node('-dialog'),body=node('-body');
-  dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new Event('close'));};
+  dialog.show=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new Event('close'));};
   nodes.get('oddballz-help-topics').hidden=false;
   let delay=null,loads=0;const visits=[],created=[],revoked=[];
   const load=async()=>{loads++;return {pages:[...templates.keys()],done:'Done',exit:'Exit',async page(id){
@@ -370,7 +371,7 @@ test('How To Order opens original retail dialog 2005 on demand and closes to the
  for(const [,id] of html.matchAll(/ id="([^"]+)"/g))
   nodes.set(id,Object.assign(new EventTarget(),{hidden:true,dataset:{},focus(){doc.activeElement=this;}}));
  const node=s=>nodes.get('oddballz-order'+s),dialog=node('-dialog'),body=node('-text');
- dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new Event('close'));};
+ dialog.show=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new Event('close'));};
  body.replaceChildren=(...children)=>{body.children=children;};
  const {key,summary}=wireHelpMenu(doc,nodes,true);
  await prepareOddballzOrder(doc,bundle,k=>k,async(url,init)=>{
@@ -421,7 +422,7 @@ test('Help About opens retail credits on demand, survives a failed read and rest
  const menu=nodes.get('oddballz-about');
  assert.ok(menu,'Help menu includes the original About command 107');
  const dialog=nodes.get('oddballz-about-dialog'),credits=nodes.get('oddballz-about-credits'),status=nodes.get('oddballz-about-status');
- dialog.showModal=()=>{assert.ok(!dialog.open);dialog.open=true;};
+ dialog.show=()=>{assert.ok(!dialog.open);dialog.open=true;};
  dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new Event('close'));};
  const {bindOddballzAbout}=await import('../../web/oddballz/app.js');
  const click=node=>node.dispatchEvent(new Event('click')),pending=[];
@@ -450,7 +451,7 @@ function fixture({view,createBook}={}){
  const get=id=>nodes.get('egg-info-'+id),form=element(),dialog=get('dialog');
  nodes.get('oddballz-help-topics').hidden=nodes.get('oddballz-about').hidden=nodes.get('oddballz-order').hidden=nodes.get('oddballz-startup').hidden=true;
  dialog.querySelector=selector=>{assert.equal(selector,'form');return form;};
- dialog.showModal=()=>{assert.ok(!dialog.open);dialog.open=true;};
+ dialog.show=()=>{assert.ok(!dialog.open);dialog.open=true;};
  dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new Event('close'));};
  doc.activeElement=doc.body;
  const world={scene:{eggInfoAvailable:true,creatureProfiles:{integers:new Map(),eggNames:new Map(),eggNotes:new Map()}},shell:{field4:15},crate:{out:[{tray:1,slot:0}],eggs:[{tray:1,slot:1,code:'HK'}]},cat:{sliders:Array(15).fill({value:4})}};
@@ -798,7 +799,7 @@ test('Name Your Oddballz accepts a nonempty name and opens Get Info on the retur
  world.crate.out=[];world.crate.eggs[0].name='Honker';world.scene.eggNameAvailable=true;
  world.scene.writeEggInfo=changes=>writes.push(changes);
  const el=id=>nodes.get('egg-name-'+id),panel=el('dialog'),form=new EventTarget();
- panel.showModal=()=>{panel.open=true;};panel.close=()=>{panel.open=false;};panel.querySelector=()=>form;
+ panel.show=()=>{panel.open=true;};panel.close=()=>{panel.open=false;};panel.querySelector=()=>form;
  const modal=bindOddballzEggName(doc,world,(_key,{breed})=>breed,dispatch);
  const open=()=>{Object.assign(world.shell,{field4:16,field20c:0,field20e:0});assert.ok(modal());};
  open();assert.equal(el('prompt').textContent,'Honker');assert.equal(doc.activeElement,el('input'));
@@ -844,7 +845,7 @@ test('Name Your Oddballz retries a failed write to the original slot and resumes
  world.crate.eggs.push({tray:2,slot:1,code:'GZ',name:'Grinnz'});
  world.scene.writeEggInfo=delta=>{writes.push(delta);return new Promise((resolve,reject)=>pending.push({resolve,reject}));};
  const el=id=>nodes.get('egg-name-'+id),panel=el('dialog'),form=new EventTarget();
- panel.showModal=()=>{assert.ok(!panel.open);panel.open=true;};panel.close=()=>{panel.open=false;};panel.querySelector=()=>form;
+ panel.show=()=>{assert.ok(!panel.open);panel.open=true;};panel.close=()=>{panel.open=false;};panel.querySelector=()=>form;
  const dispatch=bindOddballzEggName(doc,world,(key,args)=>args?.breed??key,()=>assert.fail('Get Info during save'));
  Object.assign(world.shell,{field4:16,field20c:0,field20e:0});assert.ok(dispatch());
  assert.ok(canLeave(win));
@@ -871,7 +872,10 @@ test('Name Your Oddballz retries a failed write to the original slot and resumes
  assert.equal(doc.activeElement,otherControl,'retain focus moved elsewhere while the write was pending');
  form.dispatchEvent(new Event('submit'));pending[3].resolve();await Promise.resolve();
  assert.ok(canLeave(win));
- assert.equal(dispatch(),false);
+ // The playpen runs on under the prompt: the second egg's first return came while the first name was being kept.
+ // It is asked once the first is answered, not lost (the game asks only at an egg's first return).
+ assert.equal(dispatch(),true);assert.equal(el('prompt').textContent,'Grinnz');assert.equal(el('input').value,'');
+ el('cancel').click();assert.equal(dispatch(),false);
  assert.deepEqual(writes,Array.from({length:4},()=>({tray:1,slot:0,name:'Holly'})));
  assert.deepEqual([...world.scene.creatureProfiles.eggNames],[['1/0','Holly']]);
 });
@@ -883,7 +887,7 @@ test('first-return naming saves the returned egg when its hatch bundle predates 
  world.crate.out=[];
  world.crate.eggs.push({tray:2,slot:1,code:'GZ',name:'Grinnz'});
  const el=id=>nodes.get('egg-name-'+id),dialog=el('dialog'),form=new EventTarget();
- dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;};dialog.querySelector=()=>form;
+ dialog.show=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;};dialog.querySelector=()=>form;
  const dispatch=bindOddballzEggName(doc,world,(key,args)=>args?.breed??key,()=>assert.fail('unavailable book opened'));
  assert.equal(world.scene.eggNameAvailable,true);
  Object.assign(world.shell,{field4:16,field20c:1,field20e:0});
@@ -919,7 +923,7 @@ test('a database version change preserves the open Egg Info draft and makes reop
  form.dispatchEvent(new Event('submit'));assert.equal(dialog.open,false);
 
  const el=id=>nodes.get('egg-name-'+id),panel=el('dialog'),nameForm=new EventTarget();
- panel.querySelector=()=>nameForm;panel.showModal=()=>{panel.open=true;};panel.close=()=>{panel.open=false;};
+ panel.querySelector=()=>nameForm;panel.show=()=>{panel.open=true;};panel.close=()=>{panel.open=false;};
  const name=bindOddballzEggName(doc,world,key=>key,dispatch);
  Object.assign(world.shell,{field4:16,field20c:0,field20e:0});assert.ok(name());
  assert.ok(el('input').disabled);assert.equal(el('status').textContent,'oddballz.eggInfo.saveUnavailable');
@@ -944,7 +948,7 @@ test('unavailable IndexedDB keeps the book browsable and the first-return prompt
  get('prev').click();assert.equal(get('notes').value,'HK notes');
  form.dispatchEvent(new Event('submit'));assert.equal(dialog.open,false);
  const el=id=>nodes.get('egg-name-'+id),panel=el('dialog'),nameForm=new EventTarget();
- panel.showModal=()=>{panel.open=true;};panel.close=()=>{panel.open=false;};panel.querySelector=()=>nameForm;
+ panel.show=()=>{panel.open=true;};panel.close=()=>{panel.open=false;};panel.querySelector=()=>nameForm;
  const name=bindOddballzEggName(doc,world,key=>key,dispatch);
  Object.assign(world.shell,{field4:16,field20c:0,field20e:0});assert.ok(name());
  assert.equal(el('status').textContent,'oddballz.eggInfo.saveUnavailable');

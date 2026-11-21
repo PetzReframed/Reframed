@@ -41,6 +41,11 @@ describes the file (`"picture"` in `module.json`, or in `index.json` for a plain
 Petz 4 rows' bitmaps under `"pictures"` in their file's row), and checks it against the recorded SHA-256. A picture
 of a 256-colour bitmap shows its palette colours and must keep to them.
 
+Uncompressed (PCM) sounds are FLAC files (`.flac`), which audio players and editors open. The game reads RIFF/WAVE
+files: the build rebuilds each `.wav` byte for byte from the stream and the recipe kept in the record that describes
+the file (`"sound"` in `module.json`, or in `index.json` for a plain file), and checks it against the recorded SHA-256.
+ADPCM sounds, and the few PCM ones FLAC does not make smaller, are `.wav` files.
+
 To change an asset, edit its file here and run `python -m tools.petz.assets accept <file>`: it checks the file is
 something the game reads, records it (index.json and module.json keep the original values under "edited") and the
 next build makes the game's files from it; `python -m tools.petz.assets verify --game-dir <installation>` lists the

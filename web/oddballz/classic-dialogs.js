@@ -12,7 +12,8 @@
 // A template control with no page element is created as the template gives it:
 // Statics and group boxes with their text, anything else disabled (dialog 613's
 // "Display Logo in Fullscreen Mode" has no meaning in a page). A named element
-// the page lacks is left out, as before.
+// the page lacks is left out, as before. A group box whose controls are all left out is left out with them, and
+// what stands below it in its column moves up into its place (withoutEmptyGroups).
 // Port additions without a resource (Import Egg Profile, Install Egg, the Help
 // reader, the Cleanup Playpen question, the camera notice) are classic windows
 // with their content in page order (classicFlowDialog).
@@ -22,8 +23,10 @@ import {oddballzDialogTemplate} from './dialog-templates.js';
 const toyRow=n=>({[2000+n]:`input[type=range][data-option="${100+n}"]`,[3000+n]:`#toy-label-${100+n}`,[1000+n]:`#toy-number-${100+n}`});
 export const ODDBALLZ_DIALOG_PLANS=Object.freeze([
  // Auto Save Photos (10063) is not shown: every photo is kept as it is taken (photo-page.js), as in Petz 5.
+ // Play Sound Effects (10064) is not shown either: it is in Sound Options (app.js bindOddballzSoundOptions). Their
+ // group boxes, Camera Options (104) and Sound Effects (102), go with them and System Options moves up (withoutEmptyGroups).
  {id:613,dialog:'odd-general-dialog',heading:'#odd-general-title',client:'form',
-  controls:{1:'button[type=submit]',2:'#odd-general-cancel',10:'#odd-general-help',10056:'#odd-general-grub-row',10059:'#odd-general-popup-row',14:'#odd-general-feed-row',10058:'#odd-general-tips-row',10064:'#odd-general-sound-row',10063:false,10060:'#odd-background-range',10062:'#odd-background-name',10061:'#odd-background-preview'},
+  controls:{1:'button[type=submit]',2:'#odd-general-cancel',10:'#odd-general-help',10056:'#odd-general-grub-row',10059:'#odd-general-popup-row',14:'#odd-general-feed-row',10058:'#odd-general-tips-row',10064:false,10063:false,10060:'#odd-background-range',10062:'#odd-background-name',10061:'#odd-background-preview'},
   parents:{10054:'#odd-general-background'},flat:['#odd-general-background','form>div']},
  {id:606,dialog:'oddballz-toy-dialog',heading:'#oddballz-toy-title',client:'form',
   controls:{1:'button[type=submit]',2:'#toy-cancel',10:'#toy-help',10024:'#toy-defaults',10071:'#toy-choose-tunes',...toyRow(1),...toyRow(2),...toyRow(3),...toyRow(4),...toyRow(6),
@@ -50,12 +53,16 @@ export const ODDBALLZ_DIALOG_PLANS=Object.freeze([
  {id:616,dialog:'egg-name-dialog',heading:'#egg-name-title',client:'form',
   controls:{10014:'#egg-name-input',1:'#egg-name-ok',2:'#egg-name-cancel',10:'#egg-name-help',10003:'#egg-name-prompt',10004:'#egg-name-later',10005:'#egg-name-info'},
   extras:[{node:'#egg-name-status',x:22,y:84,width:205,height:9}]},
- // Dialog 614 as Petz 5 shows its Petz Photo dialog (every photo is kept as it is taken: photo-page.js): Save (1) is
- // not shown, and the port's Gallery button and Toyz box (Petz 5's controls, which photo-page.js adds once the camera
- // is bound; redressOddballzDialog then lays the dialog out again) are the controls at Cancel's (2) and Auto Save
- // Photos' (10063) places. Until they exist, and on a page without a camera, neither is shown. The close box closes.
+ // Dialog 614 as Petz 5 shows its Petz Photo dialog (every photo is kept as it is taken: photo-page.js): Save (1) and
+ // Help (10; owner, 2026-11-21) are not shown, and the port's Gallery button and Background, Toyz and Transparent
+ // boxes (Petz 5's controls, which photo-page.js adds once the camera is bound; redressOddballzDialog then lays the
+ // dialog out again) are at Cancel's (2) place and in the row of Auto Save Photos (10063, whose control Toyz is; the
+ // places are photo-page.js's ODDBALLZ_PHOTO_PLACES). Until they exist, and on a page without a camera, none is
+ // shown. The close box closes.
  {id:614,dialog:'odd-photo-dialog',heading:'#odd-photo-title',
-  controls:{10009:'#odd-photo-reshoot',1:false,2:'[data-photo-control="gallery"]',10:'#odd-photo-help',10063:'[data-photo-control="toys"]',10008:'#odd-photo-message',10007:'#odd-photo-preview'},flat:['.photo-actions']},
+  controls:{10009:'#odd-photo-reshoot',1:false,2:'[data-photo-control="gallery"]',10:false,10063:'[data-photo-control="toys"]',10008:'#odd-photo-message',10007:'#odd-photo-preview'},flat:['.photo-actions'],
+  rects:{10063:{x:92,y:194,width:40,height:12}},
+  extras:[{node:'[data-photo-control="background"]',x:27,y:194,width:60,height:12},{node:'[data-photo-control="transparent"]',x:137,y:194,width:68,height:12}]},
  {id:618,dialog:'demo-egg-dialog',heading:'#demo-egg-title',controls:{1:'#demo-egg-ok',10:'#demo-egg-help'},at:{2:'#demo-egg-message'}},
  // How To Order (the startup program's dialog 2005, opened from the Help menu): app.js writes one paragraph for each
  // text Static, from the top down; each takes its Static's rectangle when they arrive.
@@ -92,10 +99,33 @@ function pageContent(dialog,plan,template){
  }
  return found;
 }
+// The template as the dialog is dressed, after its left-out controls are known (given: adopt's answer for each
+// control, false for one left out). A group box (button style 7) that had controls inside its rectangle and has
+// none left is left out too. Every control below it that shares its columns then moves up by what the first of them
+// that is shown needs to stand at the group's top, and the dialog is as much lower as its lowest shown control
+// came up (the margin under it is kept). The transcribed template itself is not changed.
+function withoutEmptyGroups(template,given){
+ const isGroup=item=>item.className.ordinal===128&&(item.style&15)===7,controls=template.controls.map(item=>({...item})),out=given.map(answer=>answer===false);
+ const inside=(item,group)=>{const x=item.x+item.width/2,y=item.y+item.height/2;return x>=group.x&&x<group.x+group.width&&y>=group.y&&y<group.y+group.height;};
+ let changed=false;
+ // From the bottom up, so a group is judged and moved before the ones above it move it.
+ for(const at of controls.map((_,i)=>i).filter(i=>isGroup(controls[i])&&!out[i]).sort((a,b)=>controls[b].y-controls[a].y)){
+  const group=controls[at],members=controls.map((_,i)=>i).filter(i=>i!==at&&!isGroup(controls[i])&&inside(controls[i],group));
+  if(!members.length||members.some(i=>!out[i]))continue;
+  out[at]=true;changed=true;
+  const below=controls.map((_,i)=>i).filter(i=>controls[i].y>=group.y+group.height&&controls[i].x<group.x+group.width&&controls[i].x+controls[i].width>group.x),shown=below.filter(i=>!out[i]);
+  if(!shown.length)continue;
+  const rise=Math.min(...shown.map(i=>controls[i].y))-group.y;
+  for(const i of below)controls[i].y-=rise;
+ }
+ if(!changed)return{template,out};
+ const bottom=list=>Math.max(...list.map(item=>item.y+item.height)),left=controls.filter((_,i)=>!out[i]);
+ return{template:{...template,controls,height:left.length?Math.min(template.height,bottom(left)+template.height-bottom(template.controls)):template.height},out};
+}
 export function layoutOddballzDialog(doc,plan,{closeLabel='Close window',page=plan.id}={}){
  const dialog=doc.getElementById(plan.dialog);if(!dialog)return null;
- const find=selector=>dialog.querySelector(selector),template=oddballzDialogTemplate(page),content=plan.paragraphs||plan.pages?pageContent(dialog,plan,template):null;
- const adopt=(item,index)=>{
+ const find=selector=>dialog.querySelector(selector),original=oddballzDialogTemplate(page),content=plan.paragraphs||plan.pages?pageContent(dialog,plan,original):null;
+ const answer=(item,index)=>{
   if(content?.has(index))return content.get(index);
   const named=plan.at?.[index]??(item.id===65535?undefined:plan.controls?.[item.id]);
   if(named===false)return false;
@@ -104,6 +134,7 @@ export function layoutOddballzDialog(doc,plan,{closeLabel='Close window',page=pl
   const inner=node.tagName==='LABEL'?node.querySelector('input,select,textarea'):null,rows=item.className.ordinal===131&&node.tagName!=='PRE';
   return{node,rect:plan.rects?.[item.id],focus:rows?()=>node.querySelector('input:not(:disabled)'):inner??node};
  };
+ const given=original.controls.map(answer),{template,out}=withoutEmptyGroups(original,given),adopt=(item,index)=>out[index]?false:given[index];
  const extras=(plan.extras??[]).map(extra=>({...extra,node:find(extra.node)})).filter(extra=>extra.node),flat=(plan.flat??[]).flatMap(selector=>[...dialog.querySelectorAll(selector)]);
  const stage=doc.getElementById('oddballz-stage'),first=!dialog.dataset.nativeDialogId;
  const layout=layoutClassicDialog(dialog,template,{id:page,heading:find(plan.heading),client:plan.client?find(plan.client):null,adopt,extras,flat,closeLabel,anchor:stage?()=>stage.getBoundingClientRect():null});
@@ -126,10 +157,14 @@ export function layoutOddballzDialog(doc,plan,{closeLabel='Close window',page=pl
   if(text){text.classList.add('nd-scroll');Object.assign(text.style,{pointerEvents:'',overflowY:'auto',padding:'2px'});}
   if(portrait)portrait.style.border='1px solid #000';
  }
- if(plan.id===614){const photo=control(10007)?.node;if(photo)Object.assign(photo.style,{maxWidth:'none',maxHeight:'none',objectFit:'contain'});}
+ if(plan.id===614){
+  const photo=control(10007)?.node;if(photo)Object.assign(photo.style,{maxWidth:'none',maxHeight:'none',objectFit:'contain'});
+  // The two boxes without a template control look as the one that has it (Toyz).
+  for(const {node} of extras)node.classList.add('nd-check');
+ }
  return layout;
 }
-// Lays one dressed dialog out again after the page gave it more controls (the Photo dialog's Toyz and Gallery). A
+// Lays one dressed dialog out again after the page gave it more controls (the Photo dialog's boxes and Gallery). A
 // dialog that was not dressed is left as it is.
 export function redressOddballzDialog(doc,id){
  const plan=ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===id);

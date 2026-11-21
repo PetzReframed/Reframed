@@ -7,7 +7,7 @@ function fixture(createPanel,getGallery){
   listeners:new Map(),open:false,hidden:true,
   addEventListener(type,fn){this.listeners.set(type,fn);},
   fire(type){return this.listeners.get(type)?.();},
-  showModal(){this.open=true;},close(){this.open=false;this.fire('close');},focus(){this.focused=true;}
+  show(){this.open=true;},close(){this.open=false;this.fire('close');},focus(){this.focused=true;}
  });
  const dialog=control(),opener=control(),status=control(),close=control();
  const nodes={'oddballz-photos':dialog,'oddballz-photos-open':opener,

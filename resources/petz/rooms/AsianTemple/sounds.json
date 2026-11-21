@@ -1,5 +1,5 @@
 {
- "ENVASIAN_CHIMES01": {"file": "sounds/ENVASIAN_CHIMES01.wav", "label": "ENVasian_chimes01", "format": "PCM 16-bit, 22050 Hz, mono, 6.152 s", "lists": {"Area/AsianTemple.env SOUNDS_AREA_ASIANTEMPLE": [240]}},
- "ENVASIAN_CHIMES02": {"file": "sounds/ENVASIAN_CHIMES02.wav", "label": "ENVasian_chimes02", "format": "PCM 16-bit, 22050 Hz, mono, 5.944 s", "lists": {"Area/AsianTemple.env SOUNDS_AREA_ASIANTEMPLE": [241]}},
- "ENVASIAN_GONG": {"file": "sounds/ENVASIAN_GONG.wav", "label": "ENVasian_gong", "format": "PCM 16-bit, 22050 Hz, mono, 7.548 s", "lists": {"Area/AsianTemple.env SOUNDS_AREA_ASIANTEMPLE": [242]}}
+ "ENVASIAN_CHIMES01": {"file": "sounds/ENVASIAN_CHIMES01.flac", "label": "ENVasian_chimes01", "format": "PCM 16-bit, 22050 Hz, mono, 6.152 s", "lists": {"Area/AsianTemple.env SOUNDS_AREA_ASIANTEMPLE": [240]}},
+ "ENVASIAN_CHIMES02": {"file": "sounds/ENVASIAN_CHIMES02.flac", "label": "ENVasian_chimes02", "format": "PCM 16-bit, 22050 Hz, mono, 5.944 s", "lists": {"Area/AsianTemple.env SOUNDS_AREA_ASIANTEMPLE": [241]}},
+ "ENVASIAN_GONG": {"file": "sounds/ENVASIAN_GONG.flac", "label": "ENVasian_gong", "format": "PCM 16-bit, 22050 Hz, mono, 7.548 s", "lists": {"Area/AsianTemple.env SOUNDS_AREA_ASIANTEMPLE": [242]}}
 }

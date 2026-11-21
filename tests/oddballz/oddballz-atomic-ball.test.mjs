@@ -18,7 +18,8 @@ function scene(draws=[]){
  const ball=owners[19],cat=owners[8],sounds=[],events=[],scales=[],quarks=[];
  const frames=['GrabbedA','DroppedA','PlayLoopB'].map(name=>({name,flags:4,left:0,top:0,right:10,bottom:10}));
  Object.assign(ball,{holder:null,friction:1,spread:2.0943951023931935,field7f73:0,player:createOddballzFilmstripPlayer({frames}),
-  sound:{requestDefaults:{field3a:0,field3c:0,field40:100,field44:100},clear:()=>sounds.push('clear'),
+  // +1c4 (1130:1ffb) stops the device before it empties the queue: oddballz-toy-sound-stop.test.mjs follows the stops.
+  sound:{requestDefaults:{field3a:0,field3c:0,field40:100,field44:100},stop(){},clear:()=>sounds.push('clear'),
    admit:r=>sounds.push(['play',r.id,r.loop]),enqueueIndexed:r=>sounds.push(['queue',r.id,r.loop])}});
  moveOddballzSprite(ball,100,100,stage);
  const state=new Int16Array(32),fudgers=[];

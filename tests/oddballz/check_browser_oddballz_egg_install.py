@@ -17,6 +17,7 @@ def open_game(context, origin, ui):
     page.clock.install(time='2026-11-18T12:05:00Z')
     page.goto(origin + '/games/')
     page.locator('a[data-game="oddballz"][href="/oddballz/"]').click()
+    page.locator('button.run-button.run-icon').click()  # the start button, as on Petz 5's page
     ready(page, ui, errors)
     return page, errors
 
@@ -24,20 +25,21 @@ def open_game(context, origin, ui):
 def ready(page, ui, errors):
     result = page.wait_for_function("""labels=>{
       const c=document.getElementById('oddballz-playpen'),note=document.getElementById('oddballz-playpen-note'),
-        status=document.getElementById('oddballz-status');
-      if(status?.getAttribute('role')==='alert')return {error:status.textContent};
+        game=document.getElementById('oddballz-window'),failure=document.querySelector('dialog.petz-crash-dialog[open]');
+      if(failure)return {error:failure.textContent};
+      if(game?.dataset.storageNotice)return {error:game.dataset.storageNotice};
       if(c?.hidden && note && !note.hidden &&
           (note.getAttribute('role')==='alert' || note.textContent.startsWith(labels.missing)))
         return {error:note.textContent};
-      return c && !c.hidden && Number(c.dataset.updates)>=2 && status?.textContent===labels.ready && {ready:true};
-    }""", arg={'missing': ui['oddballz.artMissing'], 'ready': ui['oddballz.building']}, timeout=120000).json_value()
+      return c && !c.hidden && Number(c.dataset.updates)>=2 && game?.dataset.storage==='ready' && {ready:true};
+    }""", arg={'missing': ui['oddballz.artMissing']}, timeout=120000).json_value()
     assert result.get('ready'), ('Oddballz startup failed', result, errors)
 
 
 def dismiss_new_eggs(page, allowed=()):
     """Answer dialog 615, New Egg (app.js bindOddballzNewEggs). On a run after the first the program shows it at its
-    second update, once for each egg registered since the last run (11b0:38a6, 11b8:0068); the modal dialog holds the
-    playpen and the pointer until each is answered. ready() has waited for that update (the frame that runs it opens
+    second update, once for each egg registered since the last run (11b0:38a6, 11b8:0068); the dialog is a window over
+    the running playpen (no dialog stops it) and the next egg's is shown when one is answered. ready() has waited for that update (the frame that runs it opens
     the dialog before it publishes the count). Returns the breed names."""
     dialog, names = page.locator('#new-egg-dialog'), []
     more = dialog.evaluate('d=>d.open')
@@ -165,7 +167,7 @@ def check(browser_type, fixtures, root):
             dismiss_new_eggs(page)  # a first run announces nothing
             for code in ('PF', 'JE'):
                 install(page, fixtures / code, ui['oddballz.install.done'])
-            page.reload()
+            page.reload(); page.locator('button.run-button.run-icon').click()  # a reloaded page starts again from its start button
             ready(page, ui, errors)
             # The second run: only the two eggs installed since the first may be announced.
             evidence['newEggDialogs'] = dismiss_new_eggs(page, [DOWNLOAD_SLOTS[code][0] for code in ('PF', 'JE')])

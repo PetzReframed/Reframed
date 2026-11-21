@@ -3,7 +3,7 @@ import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platf
 import {createBrowserWindowPlatform} from '../../web/petz/browser-window-platform.js';
 import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
 import {createBrowserIntroDialogPlatform} from '../../web/petz/browser-intro-dialog-platform.js';
-import {createBrowserMobileLayout} from '../../web/petz/browser-mobile-layout.js';
+import {createBrowserMobileLayout} from '../../web/shared/browser-mobile-layout.js';
 import {createBrowserAdoptionDialogGdi} from '../../web/petz/browser-adoption-dialog-gdi.js';
 import {createNativeAdoptionDialogs,initializeNativeAdoptionDialogGlobals,NATIVE_ADOPTION_DIALOGS} from '../../web/petz/native-adoption-dialogs.js';
 export function createPledgeCase(raw,dib){

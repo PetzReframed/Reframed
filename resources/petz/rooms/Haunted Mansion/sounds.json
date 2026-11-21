@@ -1,6 +1,6 @@
 {
- "ENVHM_CHAINS": {"file": "sounds/ENVHM_CHAINS.wav", "label": "ENVhm_chains", "format": "PCM 16-bit, 22050 Hz, mono, 4.225 s", "lists": {"Area/Haunted Mansion.env SOUNDS_AREA_HAUNTEDMANSION": [240]}},
- "ENVHM_CHUCKLE": {"file": "sounds/ENVHM_CHUCKLE.wav", "label": "ENVhm_chuckle", "format": "PCM 16-bit, 22050 Hz, mono, 4.264 s", "lists": {"Area/Haunted Mansion.env SOUNDS_AREA_HAUNTEDMANSION": [241]}},
- "ENVHM_CLOCKTICK": {"file": "sounds/ENVHM_CLOCKTICK.wav", "label": "ENVhm_clocktick", "format": "PCM 16-bit, 22050 Hz, mono, 9.748 s", "lists": {"Area/Haunted Mansion.env SOUNDS_AREA_HAUNTEDMANSION": [242]}},
- "ENVHM_LIGHTNING": {"file": "sounds/ENVHM_LIGHTNING.wav", "label": "ENVhm_lightning", "format": "PCM 16-bit, 22050 Hz, mono, 6.323 s", "lists": {"Area/Haunted Mansion.env SOUNDS_AREA_HAUNTEDMANSION": [243]}}
+ "ENVHM_CHAINS": {"file": "sounds/ENVHM_CHAINS.flac", "label": "ENVhm_chains", "format": "PCM 16-bit, 22050 Hz, mono, 4.225 s", "lists": {"Area/Haunted Mansion.env SOUNDS_AREA_HAUNTEDMANSION": [240]}},
+ "ENVHM_CHUCKLE": {"file": "sounds/ENVHM_CHUCKLE.flac", "label": "ENVhm_chuckle", "format": "PCM 16-bit, 22050 Hz, mono, 4.264 s", "lists": {"Area/Haunted Mansion.env SOUNDS_AREA_HAUNTEDMANSION": [241]}},
+ "ENVHM_CLOCKTICK": {"file": "sounds/ENVHM_CLOCKTICK.flac", "label": "ENVhm_clocktick", "format": "PCM 16-bit, 22050 Hz, mono, 9.748 s", "lists": {"Area/Haunted Mansion.env SOUNDS_AREA_HAUNTEDMANSION": [242]}},
+ "ENVHM_LIGHTNING": {"file": "sounds/ENVHM_LIGHTNING.flac", "label": "ENVhm_lightning", "format": "PCM 16-bit, 22050 Hz, mono, 6.323 s", "lists": {"Area/Haunted Mansion.env SOUNDS_AREA_HAUNTEDMANSION": [243]}}
 }

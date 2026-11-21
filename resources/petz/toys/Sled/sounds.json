@@ -1,7 +1,7 @@
 {
- "SLED-LOOP01": {"file": "sounds/SLED-LOOP01.wav", "label": "sled-loop01", "format": "PCM 16-bit, 22050 Hz, mono, 2.756 s", "lists": {"Toyz/Sled.toy SOUNDS_SLED_X1": [3]}},
- "SLED-LOOP02": {"file": "sounds/SLED-LOOP02.wav", "label": "sled-loop02", "format": "PCM 16-bit, 22050 Hz, mono, 1.895 s", "lists": {"Toyz/Sled.toy SOUNDS_SLED_X1": [4]}},
- "SLED01": {"file": "sounds/SLED01.wav", "label": "sled01", "format": "PCM 16-bit, 22050 Hz, mono, 1.233 s", "lists": {"Toyz/Sled.toy SOUNDS_SLED_X1": [0]}},
- "SLED02": {"file": "sounds/SLED02.wav", "label": "sled02", "format": "PCM 16-bit, 22050 Hz, mono, 1.847 s", "lists": {"Toyz/Sled.toy SOUNDS_SLED_X1": [1]}},
- "SLED03": {"file": "sounds/SLED03.wav", "label": "sled03", "format": "PCM 16-bit, 22050 Hz, mono, 2.019 s", "lists": {"Toyz/Sled.toy SOUNDS_SLED_X1": [2]}}
+ "SLED-LOOP01": {"file": "sounds/SLED-LOOP01.flac", "label": "sled-loop01", "format": "PCM 16-bit, 22050 Hz, mono, 2.756 s", "lists": {"Toyz/Sled.toy SOUNDS_SLED_X1": [3]}},
+ "SLED-LOOP02": {"file": "sounds/SLED-LOOP02.flac", "label": "sled-loop02", "format": "PCM 16-bit, 22050 Hz, mono, 1.895 s", "lists": {"Toyz/Sled.toy SOUNDS_SLED_X1": [4]}},
+ "SLED01": {"file": "sounds/SLED01.flac", "label": "sled01", "format": "PCM 16-bit, 22050 Hz, mono, 1.233 s", "lists": {"Toyz/Sled.toy SOUNDS_SLED_X1": [0]}},
+ "SLED02": {"file": "sounds/SLED02.flac", "label": "sled02", "format": "PCM 16-bit, 22050 Hz, mono, 1.847 s", "lists": {"Toyz/Sled.toy SOUNDS_SLED_X1": [1]}},
+ "SLED03": {"file": "sounds/SLED03.flac", "label": "sled03", "format": "PCM 16-bit, 22050 Hz, mono, 2.019 s", "lists": {"Toyz/Sled.toy SOUNDS_SLED_X1": [2]}}
 }

@@ -7,6 +7,12 @@ manifest.json (FORMAT) lists every item by name; an item is one content-addresse
   tree's JPEG XL stream with its recipe ("picture": the size and SHA-256 of the bitmap it rebuilds). A filmstrip's row
   also names the size and SHA-256 of its FLM frames ("frames"), which the page cuts out of the sheet with the frame
   table and checks. No bitmap and no FLM bytes are written here: the page rebuilds them in memory.
+- a PCM sound (a WAV resource, a Pop Box song) travels as a sound package of web/shared/browser-sound-flac.js where that
+  is smaller (sound_packages): its row then has "sound", the size and SHA-256 of the WAV file the page rebuilds, and
+  the WAV's bytes are not written. A sound whose package is not smaller travels as it is, with no "sound".
+- a voice (cat-waves/<CODE>/voice, cat-waves/common; _voice_item) is the rest of what a creature's sound list names,
+  many sounds joined in one item that the page reads when that egg is taken out: its row has "voice" (how many
+  sounds, their WAV bytes in all), and the item starts with its own list of them.
 - everything else (frame tables, the palette's text) travels as it is.
 "eggs" lists each egg of the retail disk with its TAG (name, tray and slot, counted from 1 as the TAG does) and its
 filmstrip, "downloads" the downloadable eggs the same way (the page's first start shows only "eggs"); both come from
@@ -28,13 +34,16 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+import shutil
 import struct
+import subprocess
+import tempfile
 
 from server.oddballz.win16 import dialog_bytes, strings_bytes
 
 from tools.petz.assets.pictures import expand, palettes
 from tools.petz.assets.kinds import state_names
-from tools.petz.bundle_jxl import package
+from tools.petz.bundle_jxl import FORMATS_BRIDGE, package
 from tools.oddballz.assets.tree import BUILD_ROOT, TREE_ROOT, TreeError
 from tools.oddballz.assets import module as ne_module
 
@@ -54,6 +63,40 @@ PALETTE = ("common/base", "text/PAL.out")
 CREATURE = {"egg": "WALRET", "code": "WA", "animation": 1, "frame": 0, "textures": ("HAIR10",)}
 # The libraries the shared ODD animations are in (each in one of them).
 ANIMATION_LIBRARIES = ("common/base", "common/retail")
+
+
+def sound_packages(waves: dict[str, bytes]) -> dict[str, bytes]:
+    """{name: sound package} for those of waves ({name: a file's bytes}) that travel as one.
+
+    Node makes the packages with the browser's own module through the Petz bundle's bridge (tools/petz/bundle_formats.mjs,
+    as tools/petz/bundle_jxl.py converted_places does): the RIFF/WAVE files go to it as the ranges of one byte file, and
+    it answers a package only where it unpacks to the file's bytes and is smaller after brotli (quality 5) than those
+    bytes after the same brotli, the form an item is served in. Anything else (not RIFF/WAVE, not PCM, not smaller)
+    is left out. Node is started only when there is a RIFF/WAVE file."""
+    names = [name for name, data in waves.items() if data[:4] == b"RIFF" and data[8:12] == b"WAVE"]
+    if not names:
+        return {}
+    node = shutil.which("node")
+    if node is None:
+        raise TreeError("The bundle's sound packages need Node.js (tools/petz/bundle_formats.mjs); install Node.js")
+    with tempfile.TemporaryDirectory(prefix="oddballz-bundle-sounds-") as temp:
+        source, ranges, at = Path(temp) / "sounds.bin", [], 0
+        for name in names:
+            ranges.append([at, len(waves[name])])
+            at += len(waves[name])
+        source.write_bytes(b"".join(waves[name] for name in names))
+        job = Path(temp) / "job.json"
+        job.write_text(json.dumps({"balls": [], "tasks": [{"file": str(source), "out": str(source) + ".packages", "ranges": ranges}]}), encoding="utf-8")
+        done = subprocess.run([node, str(FORMATS_BRIDGE), str(job)], capture_output=True)
+        if done.returncode:
+            raise TreeError(f"tools/petz/bundle_formats.mjs failed: {done.stderr.decode('utf-8', 'replace').strip()[-400:]}")
+        packed, made = Path(str(source) + ".packages").read_bytes(), {}
+        for index, kind, start, size in json.loads(done.stdout)["results"][0]:
+            data = packed[start:start + size]
+            if kind != 2 or len(data) != size or data[:4] != b"PZSF":
+                raise TreeError(f"tools/petz/bundle_formats.mjs answered no sound package for {names[index]}")
+            made[names[index]] = data
+    return made
 
 
 def _module(tree: Path, folder: str) -> dict:
@@ -111,6 +154,36 @@ def _tray_wave_stems(code: str, table: bytes, entries: dict) -> list[str]:
     if code == 'GZ' and not any(path.lower() == 'sounds/gz_laff5.wav' for path in entries):
         stems = [stem for stem in stems if stem != 'GZ_LAFF5']
     return stems
+
+
+def _table_wave_stems(table: bytes) -> list[str]:
+    """The base names of the sound files a sound list names (upper case, in its order, each once). 1018:07b1 reads the
+    rows up to the first empty line; 1020:14fc finds a row's file by its base name, whatever folder the row gives."""
+    stems = []
+    for line in table.decode('latin-1').split('\n')[1:]:
+        words = line.split()
+        if not words:
+            break
+        match = re.fullmatch(r'(?:.*[\\/])?([A-Za-z0-9_]{1,8})\.WAV', words[0], re.I)
+        if match and match[1].upper() not in stems:
+            stems.append(match[1].upper())
+    return stems
+
+
+def _voice_item(rows: list[tuple[str, str, dict, bytes]], packages: dict[str, bytes]) -> bytes:
+    """A voice: rows are (name, the module's folder, the tree's record, the WAV file), packages {SHA-256 of a WAV: its
+    sound package}. The item is a 32-bit little-endian length, that many bytes of JSON ({"waves": [{"name", "module",
+    "size", "packed", "wave": {"size", "sha256"}}]}), then each sound in the list's order, "size" bytes: its package
+    ("packed": true) or the WAV file itself; "wave" is the size and SHA-256 of the WAV file. The manifest names the item
+    by the SHA-256 of all of it, so the list needs no rows of its own there."""
+    listed, bodies = [], []
+    for name, folder, entry, data in rows:
+        body = packages.get(entry['sha256'], data)
+        listed.append({'name': name, 'module': folder, 'size': len(body), 'packed': entry['sha256'] in packages,
+                       'wave': {'size': entry['size'], 'sha256': entry['sha256']}})
+        bodies.append(body)
+    head = json.dumps({'waves': listed}, separators=(',', ':'), sort_keys=True).encode('utf-8')
+    return struct.pack('<I', len(head)) + head + b''.join(bodies)
 
 
 def _singing_wave_stems(code: str, table: bytes) -> list[str]:
@@ -205,7 +278,7 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
         raise TreeError('Installing downloadable eggs requires --include-food')
     if not (tree / "index.json").is_file():
         raise TreeError(f"{tree} is not an Oddballz asset tree (no index.json)")
-    table, files, blobs = palettes(tree), {}, {}
+    table, files, blobs, sounds, voices = palettes(tree), {}, {}, [], {}
 
     def put(name: str, data: bytes, **more) -> None:
         digest = sha256(data).hexdigest()
@@ -431,7 +504,18 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
             raise TreeError(f"{folder}/{path} has invalid padding")
         put(key, data + bytes(entry["padded"] - len(data)) if padded else data,
             resource={"size": entry["size"], "sha256": entry["sha256"]}, source=source)
+        if kind == "WAV" and not padded:
+            sounds.append(key)
         return data
+
+    def held_wave(folder: str, stem: str) -> tuple[dict, bytes] | None:
+        """A module's WAV resource of that name with its file, checked; None when the module has none or the tree does
+        not hold its file (the program then opens nothing and plays nothing)."""
+        path = f'sounds/{stem}.wav'
+        entry = module_entries(folder).get(path) if (tree / folder / 'module.json').is_file() else None
+        if entry is None or (entry.get('type'), entry.get('name')) != ('WAV', stem) or not (tree / folder / path).is_file():
+            return None
+        return record(folder, path)
 
     # 1030:427a opens each BDT beside the model first, then from the shared
     # animation library. Jester also supplies the BHD that indexes both sets.
@@ -588,14 +672,17 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
             if len(data) != row['size'] or sha256(data).hexdigest() != row['sha256']:
                 raise TreeError(f"Invalid installed Pop Box song {path}")
             put(path, data, source=row['source'])
+            sounds.append(path)
         for stem in ('JB_POP1', 'JB_RSET1'):
             named_resource(f'sounds/{stem}', 'sounds/retail', f'sounds/{stem}.wav', 'WAV', stem)
         # 1158:06e9 asks the Cat for a voice before the egg hatches, even
         # when only its tray filmstrip is available.
+        listed_waves = []
         for egg in index['creatures']:
             code = egg['code']
             name = code + '_SND'
             sound_table = named_resource(f'cat-sounds/{code}', egg['egg'] + '/odd', f'text/{name}.txt', 'TXT', name)
+            listed_waves.append((code, egg['egg'], _table_wave_stems(sound_table)))
             stems = _tray_wave_stems(code, sound_table, module_entries(egg['egg'] + '/odd'))
             if code in hatch_codes:
                 stems.extend(_grub_meal_wave_stems(code, sound_table))
@@ -654,6 +741,33 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
                               ("GR_IDLE1", "retail"), ("GR_IDLE2", "retail"), ("GR_IDLE3", "retail"),
                               ("GR_IDLE4", "retail"), ("GR_IDLE5", "retail"), ("GR_IDLE6", "retail"), ("GR_FEAR2", "retail")):
             named_resource(f"sounds/{stem}", f"sounds/{edition}", f"sounds/{stem}.wav", "WAV", stem)
+        # The rest of what a creature's list names (1018:1580 opens a row's file through 1020:14fc: by its base name,
+        # in the egg's ODX, its ODD, then the shared libraries). The sounds above are single items the page reads at
+        # its start; the others of a creature that hatches are one voice of its egg, read when the egg is taken out.
+        # Shared-library sounds that no sounds/<STEM> item holds are one common voice, of every egg's list whether
+        # installed or not, so that installing an egg changes no item of the bundle it is installed into.
+        common = {}
+        for code, folder, stems in listed_waves:
+            own = []
+            for stem in stems:
+                for extension in ('odx', 'odd'):
+                    held = held_wave(f'{folder}/{extension}', stem)
+                    if held is not None:
+                        if f'cat-waves/{code}/{stem}' not in files:
+                            own.append((stem, f'{folder}/{extension}', *held))
+                        break
+                else:
+                    if f'sounds/{stem}' in files or stem in common:
+                        continue
+                    for library in ('sounds/retail', 'sounds/base', 'common/retail'):
+                        held = held_wave(library, stem)
+                        if held is not None:
+                            common[stem] = (stem, library, *held)
+                            break
+            if own and code in hatch_codes:
+                voices[f'cat-waves/{code}/voice'] = own
+        if common:
+            voices['cat-waves/common'] = [common[stem] for stem in sorted(common)]
         header = named_resource("food/header", "common/base", "animations/GRUB.bhd", "BHD", "GRUB")
         if len(header) < 1430 or not 1 <= (count := struct.unpack_from("<H", header, 1428)[0]) <= 1200:
             raise TreeError("GRUB has an invalid animation count")
@@ -701,6 +815,26 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
         manifest["paintPatterns"] = patterns
     if brain is not None:
         manifest['brain'] = {'file': 'brain/defaults'}
+    # The sounds' packages replace their WAV files: a WAV no row names any more is not written.
+    sounds = list(dict.fromkeys(sounds))
+    waves = {files[name]["sha256"]: blobs[files[name]["file"]] for name in sounds}
+    for rows in voices.values():
+        for _, _, entry, data in rows:
+            waves.setdefault(entry["sha256"], data)
+    packages = sound_packages(waves)
+    for digest, packed in packages.items():
+        if not any(files[name]["sha256"] == digest for name in sounds):
+            continue  # only a voice has this sound: its package is written inside the voice's item
+        identity = sha256(packed).hexdigest()
+        blobs[identity + ".bin"] = packed
+        for name in sounds:
+            if files[name]["sha256"] == digest:
+                files[name] = {**files[name], "file": identity + ".bin", "size": len(packed), "sha256": identity,
+                               "sound": {"size": files[name]["size"], "sha256": digest}}
+        if not any(row["file"] == digest + ".bin" for row in files.values()):
+            del blobs[digest + ".bin"]
+    for name, rows in voices.items():
+        put(name, _voice_item(rows, packages), voice={"waves": len(rows), "size": sum(entry["size"] for _, _, entry, _ in rows)})
     out.mkdir(parents=True, exist_ok=True)
     for name, data in blobs.items():
         if not (out / name).is_file() or (out / name).read_bytes() != data:

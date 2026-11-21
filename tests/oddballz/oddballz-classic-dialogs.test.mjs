@@ -11,6 +11,7 @@ import {classicDialogUnits,classicControlLook,classicControlRect,layoutClassicDi
 import {classicLabel} from '../../web/shared/browser-classic-dialog-style.js';
 import {ODDBALLZ_DIALOG_IDS,oddballzDialogTemplate} from '../../web/oddballz/dialog-templates.js';
 import {ODDBALLZ_DIALOG_PLANS,ODDBALLZ_FLOW_DIALOGS,layoutOddballzDialog,dressOddballzDialogs,redressOddballzDialog} from '../../web/oddballz/classic-dialogs.js';
+import {ODDBALLZ_PHOTO_PLACES} from '../../web/oddballz/photo-page.js';
 
 const root=new URL('../../',import.meta.url);
 // A document double with the few DOM members the layout uses. A dialog answers querySelector with one remembered element
@@ -85,10 +86,14 @@ test('each planned dialog is laid out by the shared code from its template',()=>
   assert.equal(layout.caption,node.querySelector(plan.heading),name+' keeps the page title element as its caption');assert.equal(layout.caption.parent,layout.title);
   // Left out: a control the plan says the page does not show, and (no page content has arrived here) the texts and pictures of a page filled later.
   const later=Boolean(plan.paragraphs||plan.pages),chosen=(item,index)=>plan.at?.[index]??(item.id===65535?undefined:plan.controls?.[item.id]);
-  const expected=template.controls.filter((item,index)=>!(later&&item.className.ordinal===130&&item.title)&&chosen(item,index)!==false);
+  // Left out with them: a group box all of whose controls are left out; what stands below it in its column is that
+  // much higher (classic-dialogs.js withoutEmptyGroups). General Options: Sound Effects (102, y 91) and Camera
+  // Options (104) are empty, so System Options (103, y 122) and its check box 10053 stand 31 units up.
+  const emptied={613:{groups:[102,104],risen:{103:31,10053:31}}}[plan.id];
+  const expected=template.controls.filter((item,index)=>!(later&&item.className.ordinal===130&&item.title)&&chosen(item,index)!==false&&!emptied?.groups.includes(item.id));
   assert.equal(layout.controls.length,expected.length,name+' control count');
   for(const c of layout.controls){
-   const item=template.controls[c.index],rect=plan.rects?.[c.id]??item,look=classicControlLook(c.kind,item.style,0),local=plan.rects?.[c.id]?{x:u.x(rect.x),y:u.y(rect.y),width:u.x(rect.width),height:u.y(rect.height)}:classicControlRect(u,c.kind,item,look.sunken);
+   const item=template.controls[c.index],rect=plan.rects?.[c.id]??item,look=classicControlLook(c.kind,item.style,0),local=plan.rects?.[c.id]?{x:u.x(rect.x),y:u.y(rect.y),width:u.x(rect.width),height:u.y(rect.height)}:classicControlRect(u,c.kind,{...item,y:item.y-(emptied?.risen[c.id]??0)},look.sunken);
    assert.deepEqual([c.node.style.position,c.node.style.left,c.node.style.top,c.node.style.width,c.node.style.height],['absolute',local.x+'px',local.y+'px',local.width+'px',local.height+'px'],name+' control '+c.id);
    for(const part of look.className.split(' '))assert.ok(c.node.classList.contains(part),name+' control '+c.id+' is '+part);
    assert.equal(c.node.dataset.nativeControlId,String(item.id));
@@ -121,23 +126,35 @@ test('General Options 613 has its original places, its page check boxes and the 
  const group=at(10054);assert.equal(group.adopted,false);assert.equal(group.node.parent,node.querySelector('#odd-general-background'));assert.equal(group.node.children[1].textContent,'Playpen Background');
  assert.ok(node.querySelector('#odd-general-background').classList.contains('nd-flat'));
  assert.equal(at(10053).node.disabled,true);assert.equal(at(10053).node.children[1].textContent,' Display Logo in Fullscreen Mode');
+ // Play Sound Effects (in Sound Options) and Auto Save Photos are left out, and so are their group boxes, Sound
+ // Effects (102) and Camera Options (104), which would stand empty. System Options (103) and its box stand where
+ // Sound Effects was, 31 units up; the buttons' column keeps the dialog's height.
+ for(const id of [10064,10063,102,104])assert.equal(at(id),undefined,String(id));
+ const u=layout.units,top=id=>at(id).node.style.top,place=(id,rise=0)=>{const item=oddballzDialogTemplate(613).controls.find(c=>c.id===id);return classicControlRect(u,128,{...item,y:item.y-rise},classicControlLook(128,item.style,0).sunken).y+'px';};
+ assert.deepEqual([top(103),top(10053)],[place(103,31),place(10053,31)]);assert.equal(top(101),place(101),'the groups above stay');assert.notEqual(place(103,31),place(103));
+ for(const id of [102,104,10064])assert.ok(oddballzDialogTemplate(613).controls.some(c=>c.id===id),'the transcribed template keeps '+id);
 });
 
-test('Photo 614 shows no Save or Auto Save Photos: Gallery has Cancel\'s place and Toyz that of Auto Save Photos once the page has made them',()=>{
+test('Photo 614 shows no Save, Help or Auto Save Photos: Gallery has Cancel\'s place and the three boxes the row of Auto Save Photos once the page has made them',()=>{
  const {doc,dialog,element}=page(),node=dialog('odd-photo-dialog'),plan=ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===614),made=new Map();
- // The page has neither port control until the camera is bound (photo-page.js adds them): nothing stands in their places.
+ // The page has no port control until the camera is bound (photo-page.js adds them): nothing stands in their places.
  node.querySelector=(base=>selector=>selector.startsWith('[data-photo-control')?made.get(selector)??null:base(selector))(node.querySelector);
  assert.equal(redressOddballzDialog(doc,614),null,'a dialog that was not dressed is left as it is');
- const before=layoutOddballzDialog(doc,plan);assert.deepEqual(before.controls.map(c=>c.id),[10009,10,10008,10007]);
- const toys=element('label'),gallery=element('button');made.set('[data-photo-control="toys"]',toys);made.set('[data-photo-control="gallery"]',gallery);
+ const before=layoutOddballzDialog(doc,plan);assert.deepEqual(before.controls.map(c=>c.id),[10009,10008,10007]);
+ const toys=element('label'),gallery=element('button'),background=element('label'),transparent=element('label');
+ for(const [name,made_] of [['toys',toys],['gallery',gallery],['background',background],['transparent',transparent]])made.set(`[data-photo-control="${name}"]`,made_);
  const after=redressOddballzDialog(doc,614),at=id=>after.controls.find(c=>c.id===id),u=after.units;
  assert.equal(after.title,before.title);assert.equal(node.children.filter(child=>child===before.title).length,1);
- // Template order, which Tab follows: Reshoot, Gallery (Cancel's control), Help, Toyz (Auto Save Photos' control); Save is left out.
- assert.deepEqual(after.controls.map(c=>c.id),[10009,2,10,10063,10008,10007]);
+ // Template order: Reshoot, Gallery (Cancel's control), Toyz (Auto Save Photos' control); Save and Help (owner, 2026-11-21) are left out.
+ assert.deepEqual(after.controls.map(c=>c.id),[10009,2,10063,10008,10007]);
  assert.equal(at(2).node,gallery);assert.ok(gallery.classList.contains('nd-push'));
  assert.deepEqual([gallery.style.left,gallery.style.top,gallery.style.width,gallery.style.height],[u.x(118)+'px',u.y(176)+'px',u.x(40)+'px',u.y(14)+'px']);
  assert.equal(at(10063).node,toys);assert.ok(toys.classList.contains('nd-check'));assert.equal(at(10063).focus,toys.querySelector('input,select,textarea'));
- assert.deepEqual([toys.style.left,toys.style.top,toys.style.width,toys.style.height],[u.x(79)+'px',u.y(194)+'px',u.x(72)+'px',u.y(12)+'px']);
+ // The three boxes share the row of Auto Save Photos, at the places photo-page.js builds them with, and look alike.
+ const placed=node=>[node.style.left,node.style.top,node.style.width,node.style.height],units=([x,y,width,height])=>[u.x(x)+'px',u.y(y)+'px',u.x(width)+'px',u.y(height)+'px'];
+ for(const [name,box] of [['background',background],['toys',toys],['transparent',transparent]]){assert.deepEqual(placed(box),units(ODDBALLZ_PHOTO_PLACES[name]),name);assert.ok(box.classList.contains('nd-check'),name);}
+ assert.deepEqual(placed(gallery),units(ODDBALLZ_PHOTO_PLACES.gallery));
+ assert.ok(oddballzDialogTemplate(614).controls.some(c=>c.id===10&&c.title==='Help'),'the transcribed template keeps Help');
  assert.equal(after.defaultId,10009);assert.equal(at(10009).node,node.querySelector('#odd-photo-reshoot'));
  // General Options has no Auto Save Photos box either; the transcribed templates still have both.
  const general=page();general.dialog('odd-general-dialog');
@@ -226,4 +243,20 @@ test('Petz 5 builds its native dialogs with the same shared functions, and no ga
  assert.match(platform,/import \{classicDialogUnits,classicControlLook,classicControlElement,classicControlParts,classicControlRect,classicStaticLook,classicDialogCaption\} from '\.\.\/shared\/browser-classic-dialog-layout\.js';/);
  for(const name of ['classicDialogUnits(doc,template.font,fail)','classicControlLook(kind,item.style,item.exStyle)','classicControlElement(doc,kind,group,multiline)','classicControlParts(doc,node,box)','classicControlRect(u,kind,item,sunken)','classicStaticLook(node,item.style,sunken)','classicDialogCaption(title,caption,close,frame,'])assert.ok(platform.includes(name),name);
  assert.doesNotMatch(oddballz,/from '[^']*\/petz\//);assert.doesNotMatch(shared,/from '[^']*\/(petz|oddballz)\//);
+});
+
+test('no dressed dialog keeps a group box whose controls were all left out',()=>{
+ const isGroup=item=>item.className.ordinal===128&&(item.style&15)===7;
+ const inside=(item,group)=>{const x=item.x+item.width/2,y=item.y+item.height/2;return x>=group.x&&x<group.x+group.width&&y>=group.y&&y<group.y+group.height;};
+ let groups=0;
+ for(const plan of ODDBALLZ_DIALOG_PLANS.filter(plan=>!plan.paragraphs&&!plan.pages)){
+  const {doc,dialog}=page();dialog(plan.dialog);
+  const layout=layoutOddballzDialog(doc,plan),shown=new Set(layout.controls.map(c=>c.index)),template=oddballzDialogTemplate(plan.id);
+  template.controls.forEach((group,at)=>{
+   if(!isGroup(group)||!shown.has(at))return;
+   const members=template.controls.map((item,i)=>i).filter(i=>i!==at&&!isGroup(template.controls[i])&&inside(template.controls[i],group));
+   groups++;assert.ok(!members.length||members.some(i=>shown.has(i)),`dialog ${plan.id}: group "${group.title}" stands empty`);
+  });
+ }
+ assert.ok(groups>=4,'General Options keeps the groups that have a control');
 });

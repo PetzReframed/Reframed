@@ -1,6 +1,6 @@
 {
- "TREASCHEST_CL01": {"file": "sounds/TREASCHEST_CL01.wav", "label": "treaschest_cl01", "format": "PCM 16-bit, 22050 Hz, mono, 0.620 s", "lists": {"Toyz/Treasure Chest.toy SOUNDS_TCST_X1": [0]}},
- "TREASCHEST_CL02": {"file": "sounds/TREASCHEST_CL02.wav", "label": "treaschest_cl02", "format": "PCM 16-bit, 22050 Hz, mono, 0.404 s", "lists": {"Toyz/Treasure Chest.toy SOUNDS_TCST_X1": [1]}},
- "TREASCHEST_OP01": {"file": "sounds/TREASCHEST_OP01.wav", "label": "treaschest_op01", "format": "PCM 16-bit, 22050 Hz, mono, 0.719 s", "lists": {"Toyz/Treasure Chest.toy SOUNDS_TCST_X1": [2]}},
- "TREASCHEST_OP02": {"file": "sounds/TREASCHEST_OP02.wav", "label": "treaschest_op02", "format": "PCM 16-bit, 22050 Hz, mono, 0.841 s", "lists": {"Toyz/Treasure Chest.toy SOUNDS_TCST_X1": [3]}}
+ "TREASCHEST_CL01": {"file": "sounds/TREASCHEST_CL01.flac", "label": "treaschest_cl01", "format": "PCM 16-bit, 22050 Hz, mono, 0.620 s", "lists": {"Toyz/Treasure Chest.toy SOUNDS_TCST_X1": [0]}},
+ "TREASCHEST_CL02": {"file": "sounds/TREASCHEST_CL02.flac", "label": "treaschest_cl02", "format": "PCM 16-bit, 22050 Hz, mono, 0.404 s", "lists": {"Toyz/Treasure Chest.toy SOUNDS_TCST_X1": [1]}},
+ "TREASCHEST_OP01": {"file": "sounds/TREASCHEST_OP01.flac", "label": "treaschest_op01", "format": "PCM 16-bit, 22050 Hz, mono, 0.719 s", "lists": {"Toyz/Treasure Chest.toy SOUNDS_TCST_X1": [2]}},
+ "TREASCHEST_OP02": {"file": "sounds/TREASCHEST_OP02.flac", "label": "treaschest_op02", "format": "PCM 16-bit, 22050 Hz, mono, 0.841 s", "lists": {"Toyz/Treasure Chest.toy SOUNDS_TCST_X1": [3]}}
 }

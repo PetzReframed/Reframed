@@ -1,6 +1,6 @@
 {
- "CANNON01": {"file": "sounds/CANNON01.wav", "label": "cannon01", "format": "PCM 16-bit, 22050 Hz, mono, 0.234 s", "lists": {"Toyz/Circus Cannon.toy SOUNDS_CNON_C1": [0]}},
- "CANNON02": {"file": "sounds/CANNON02.wav", "label": "cannon02", "format": "PCM 16-bit, 22050 Hz, mono, 0.234 s", "lists": {"Toyz/Circus Cannon.toy SOUNDS_CNON_C1": [1]}},
- "CANNON03": {"file": "sounds/CANNON03.wav", "label": "cannon03", "format": "PCM 16-bit, 22050 Hz, mono, 0.412 s", "lists": {"Toyz/Circus Cannon.toy SOUNDS_CNON_C1": [2]}},
- "CANNON04": {"file": "sounds/CANNON04.wav", "label": "cannon04", "format": "PCM 16-bit, 22050 Hz, mono, 0.254 s", "lists": {"Toyz/Circus Cannon.toy SOUNDS_CNON_C1": [3]}}
+ "CANNON01": {"file": "sounds/CANNON01.flac", "label": "cannon01", "format": "PCM 16-bit, 22050 Hz, mono, 0.234 s", "lists": {"Toyz/Circus Cannon.toy SOUNDS_CNON_C1": [0]}},
+ "CANNON02": {"file": "sounds/CANNON02.flac", "label": "cannon02", "format": "PCM 16-bit, 22050 Hz, mono, 0.234 s", "lists": {"Toyz/Circus Cannon.toy SOUNDS_CNON_C1": [1]}},
+ "CANNON03": {"file": "sounds/CANNON03.flac", "label": "cannon03", "format": "PCM 16-bit, 22050 Hz, mono, 0.412 s", "lists": {"Toyz/Circus Cannon.toy SOUNDS_CNON_C1": [2]}},
+ "CANNON04": {"file": "sounds/CANNON04.flac", "label": "cannon04", "format": "PCM 16-bit, 22050 Hz, mono, 0.254 s", "lists": {"Toyz/Circus Cannon.toy SOUNDS_CNON_C1": [3]}}
 }

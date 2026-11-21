@@ -9,6 +9,10 @@ untouched) and the entry's note keeps the shipped values, which from_files write
 conversion. A resource it cannot express keeps its exact bytes (<NAME>.raw, the source) next to a decoded PCM
 <NAME>.preview.wav that is only for listening.
 
+The tree stores a PCM .wav this kind writes as <NAME>.flac with a recipe that rebuilds the .wav exactly, where that is
+smaller (tools/petz/assets/sounds_flac.py, which also puts that name in entry.file and sounds.json); from_files receives
+the rebuilt .wav bytes under that name. ADPCM sounds stay .wav files.
+
 Files are named by the resource name. The game's sound lists (TXT resources that start with "Sounds root path=", whose
 zero-based rows are the sound ids scripts play and which the game resolves to WAV resources by file stem) give each
 sound's label (the list's own spelling, e.g. CaseButt01) and its original folder. A sound library (a module without
@@ -29,8 +33,10 @@ from tools.petz.assets.kinds import safe_name, stem
 
 KIND = "sounds"
 TYPES = ("WAV",)
-README = ("sounds/<NAME>.wav: the module's sounds (WAV resources) as RIFF/WAVE files (PCM, IMA or Microsoft ADPCM) that "
-          "desktop players open (browsers play only the PCM ones); in the three sound libraries, in sub-folders named "
+README = ("sounds/<NAME>.flac: an uncompressed (PCM) sound of the module (a WAV resource) as a FLAC file, with the recipe "
+          "that rebuilds its .wav byte for byte in module.json (\"sound\"); sounds/<NAME>.wav: the other sounds as "
+          "RIFF/WAVE files (IMA or Microsoft ADPCM, and a PCM sound FLAC does not make smaller) that "
+          "desktop players open; in the three sound libraries, in sub-folders named "
           "after the game's own sound folders. Most "
           "shipped sounds had wrong header sizes; their .wav has them corrected and the note in module.json keeps the "
           "shipped values, which the build writes back. sounds.json, one line per sound: its label (its spelling in "
@@ -248,16 +254,22 @@ def to_files(entries: list) -> dict:
         entry.note = {"label": row["label"] if row else str(entry.name), **note}
         index[str(entry.name)] = {"file": entry.file, "label": entry.note["label"], "format": describe(entry.data),
                                   **({"lists": row["lists"]} if row else {})}
-    if entries:  # one line per sound
-        files[f"{KIND}.json"] = ("{\n" + ",\n".join(f" {json.dumps(name)}: {json.dumps(row)}" for name, row in index.items())
-                                 + "\n}\n").encode("utf-8")
+    if entries:
+        files[f"{KIND}.json"] = listing(index)
     return files
+
+
+def listing(index: dict) -> bytes:
+    """sounds.json: one line per sound."""
+    return ("{\n" + ",\n".join(f" {json.dumps(name)}: {json.dumps(row)}" for name, row in index.items()) + "\n}\n").encode("utf-8")
 
 
 def from_files(files: dict, entries: list) -> dict:
     result = {}
     for entry in entries:
         base = entry.file.rsplit(".", 1)[0]
-        result[entry] = from_file({suffix: files[base + suffix] for suffix in (".wav", ".raw") if base + suffix in files},
-                                  entry.note)
+        found = {suffix: files[base + suffix] for suffix in (".wav", ".raw") if base + suffix in files}
+        if base + ".flac" in files:  # a PCM sound the tree stores as FLAC: the pipeline hands its rebuilt .wav bytes
+            found[".wav"] = files[base + ".flac"]
+        result[entry] = from_file(found, entry.note)
     return result

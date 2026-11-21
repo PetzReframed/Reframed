@@ -1,4 +1,4 @@
-"""python -m tools.petz.assets extract|build|previews|verify|accept|pins|fonts|pictures (see tools/petz/assets/__init__.py)."""
+"""python -m tools.petz.assets extract|build|previews|verify|accept|pins|fonts|pictures|sounds (see tools/petz/assets/__init__.py)."""
 
 from __future__ import annotations
 
@@ -49,15 +49,24 @@ def main() -> int:
     for command in (one, five, eight):
         command.add_argument("--jxl-tools", type=Path, help="the folder holding libjxl's cjxl and djxl (default: PETZ_JXL_TOOLS); "
                              "without them no picture is stored and an edited .jxl cannot be read")
+    nine = commands.add_parser("sounds", help="store the PCM sounds resources/petz/ still holds as .wav files as FLAC (asset-layout.md, Sounds)")
+    nine.add_argument("--game", type=Path, default=GAME_ROOT)
+    nine.add_argument("--dry-run", action="store_true", help="encode and check everything, print the totals, write nothing")
+    for command in (one, five, nine):
+        command.add_argument("--flac-tools", type=Path, help="the folder holding the reference flac program (default: PETZ_FLAC_TOOLS); "
+                             "without it no sound is stored as FLAC")
     args = parser.parse_args()
     if getattr(args, "jxl_tools", None):
         os.environ["PETZ_JXL_TOOLS"] = str(args.jxl_tools)
+    if getattr(args, "flac_tools", None):
+        os.environ["PETZ_FLAC_TOOLS"] = str(args.flac_tools)
     started = time.time()
     if args.command == "extract":
         from tools.petz.assets.pictures import PictureError
+        from tools.petz.assets.sounds_flac import SoundError
         try:
             index = extract(args.game_dir, args.out, args.tree)
-        except PictureError as error:
+        except (PictureError, SoundError) as error:
             print("NOT EXTRACTED", error)
             return 1
         print(f"Extracted {len(index['modules'])} modules, {len(index['files'])} plain files and "
@@ -98,6 +107,17 @@ def main() -> int:
             return 1
         print(f"Converted {converted} bitmaps of {args.game} ({time.time() - started:.0f} s); "
               "python -m tools.petz.assets build makes the game's files from them")
+        return 0
+    if args.command == "sounds":
+        from tools.petz.assets.sounds_flac import SoundError, convert as convert_sounds
+        try:
+            totals = convert_sounds(args.game, dry_run=args.dry_run)
+        except SoundError as error:
+            print("NOT CONVERTED", error)
+            return 1
+        print(f"{'Would convert' if args.dry_run else 'Converted'} {totals['converted']} sounds of {args.game} "
+              f"({time.time() - started:.0f} s)" + ("" if args.dry_run else
+              "; python -m tools.petz.assets build makes the game's files from them"))
         return 0
     if args.command == "pins":
         from tools.petz.assets.pins import report as pin_report, runtime_files

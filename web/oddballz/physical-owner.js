@@ -14,6 +14,12 @@ export function prepareOddballzPhysicalSound(owner,id){
  request.volume=defaults.field44;request.filenameFlag=0;request.id=id;
  return request;
 }
+// 1130:1ffb (+1c4): the owner's sound-player +1c (1018:1f02: every sounding
+// sample of the device stops, and rand is drawn) and then +18 (1f44: its queue
+// empties). Emptying the queue alone leaves a looped sample sounding on the mixer.
+export function stopOddballzPhysicalSound(owner){
+ owner.sound.stop();owner.sound.clear();
+}
 export function playOddballzPhysicalSound(owner,id,shell){
  const request=prepareOddballzPhysicalSound(owner,id);
  owner.sound.admit(request,shell);

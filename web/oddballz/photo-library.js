@@ -30,7 +30,7 @@ export function bindOddballzPhotoLibrary(doc,win,t,getGallery,createPanel=openPa
   const started=++session;
   // A native close event may still be queued when the album is opened again.
   panel?.close();panel=null;
-  status.textContent=t('pictureGallery.reading');close.hidden=false;dialog.showModal();
+  status.textContent=t('pictureGallery.reading');close.hidden=false;dialog.show();
   try{
    const gallery=await getGallery();
    if(started!==session||!dialog.open)return;

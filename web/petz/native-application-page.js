@@ -1,7 +1,7 @@
 import {createBrowserPhotoFormatSettings} from './browser-photo-format-settings.js';
 import './browser-capabilities.js';
 import {createBrowserMusicBoxJukebox} from './browser-music-box-jukebox.js';
-import {createBrowserCrashDialog} from './browser-crash-dialog.js';
+import {createBrowserCrashDialog} from '../shared/browser-crash-dialog.js';
 import {createBrowserCrashAttachments} from './browser-crash-attachments.js';
 import {createBrowserPetAutosaveSettings} from './browser-pet-autosave-settings.js';
 import {BROWSER_HOST_ROOMS} from './browser-host-options.js';
@@ -21,8 +21,7 @@ import {browserImportPetKeys,browserImportFromKeys,BROWSER_LOCAL_PET_DELETE_KEY,
 import {createBrowserPlayerTransferPanel} from './browser-player-transfer-panel.js';
 import {BROWSER_SAVE_NOW,BROWSER_BACK_UP_NOW,browserSaveNowState,browserBackUpNowState,applyBrowserFileIcon,browserBackupSize,createBackupReminderClock,startBrowserBackupDownload,installBrowserBackUpNowStyle} from '../shared/browser-back-up-now.js';
 import {createBrowserMobileControls} from './browser-mobile-controls.js';
-import {createBrowserMobileLayout} from './browser-mobile-layout.js';
-import {BROWSER_GAME_TOP} from '../shared/browser-game-area.js';
+import {createBrowserMobileLayout} from '../shared/browser-mobile-layout.js';
 import {createBrowserAudioUnlock} from './browser-audio-unlock.js';
 import {createBrowserHelpViewer} from './browser-help-viewer.js';
 import {browserHelpPortTopic,loadBrowserHelpPage,createBrowserLicenceDialog} from './browser-help-content.js';
@@ -37,6 +36,7 @@ import {createBrowserRehoming} from './browser-rehoming.js';
 import {createBrowserVaseSend} from './browser-vase-send.js';
 import {createBrowserModBoot} from './browser-mod-boot.js';
 import {createBrowserSavedData,BROWSER_SAVED_DATA_CONTROL} from './browser-saved-data.js';
+import {createBrowserGameStatus,createBrowserGameFrame} from '../shared/browser-game-page.js';
 // User activation creates/resumes audio before asynchronous resource preload.
 // skipPregame still skips native Intro screens, but waits for audio activation before constructing the runtime.
 // The Application runs in a dedicated worker when the page is cross-origin
@@ -53,32 +53,8 @@ import {createBrowserSavedData,BROWSER_SAVED_DATA_CONTROL} from './browser-saved
 // Restore validates the archive, closes the Application, then merges stored
 // files and reloads. Existing names are kept.
 const BACKUP_PHASES=['idle','playing','stopped','closed'],RESTORE_PHASES=BACKUP_PHASES;
-// Page-owned notices sit over the visible game, outside native mount/replaceChildren.
-// They never change native geometry, capture input or replace the loading/crash UI.
-export function createBrowserGameStatus({status,viewport}){
- const view=status.ownerDocument.defaultView;let timer=null,revision=0;
- Object.assign(status.style,{position:'absolute',zIndex:'19',margin:'0',padding:'10px 14px',boxSizing:'border-box',background:'#d4d0c8',color:'#000',border:'2px outset #fff',borderRadius:'0',boxShadow:'1px 1px 0 #000',font:'16px/22px Tahoma, sans-serif',textAlign:'center',overflowWrap:'anywhere',pointerEvents:'none',transform:'translateX(-50%)'});
- status.dataset.gameStatus='true';viewport.append(status);
- function position(){
-  if(status.hidden)return;
-  const r=viewport.getBoundingClientRect?.();if(!r)return;
-  const visual=view.visualViewport,x=visual?.offsetLeft??0,y=visual?.offsetTop??0,w=visual?.width??view.innerWidth,h=visual?.height??view.innerHeight;
-  const left=Math.max(r.left,x),right=Math.min(r.right??r.left+r.width,x+w),top=Math.max(r.top,y),bottom=Math.min(r.bottom??r.top+r.height,y+h),width=right-left,height=bottom-top;
-  status.style.visibility=width>24&&height>24?'visible':'hidden';
-  status.style.maxWidth=Math.max(1,width-24)+'px';status.style.maxHeight=Math.max(1,height-16)+'px';status.style.overflow='hidden';
-  status.style.left=((viewport.scrollLeft??0)+left-r.left+width/2)+'px';
-  const noticeHeight=status.offsetHeight||44;
-  status.style.top=((viewport.scrollTop??0)+Math.max(top-r.top+8,Math.min(Math.max(56,top-r.top+8),bottom-r.top-noticeHeight-8)))+'px';
- }
- function hide(){revision++;if(timer!==null)view.clearTimeout?.(timer);timer=null;status.hidden=true;}
- function show(text,role='status',{duration=0,backupReminder=false}={}){
-  status.dataset.backupReminder=String(backupReminder);status.style.background=backupReminder?'#17365d':'#d4d0c8';status.style.color=backupReminder?'#fff':'#000';
-  hide();status.textContent=text;status.setAttribute('role',role);status.setAttribute('aria-live',role==='alert'?'assertive':'polite');status.hidden=false;position();
-  if(role!=='alert'&&duration>0&&typeof view.setTimeout==='function'){const current=revision;timer=view.setTimeout(()=>{if(current===revision)hide();},duration);}
- }
- view.addEventListener?.('resize',position);view.addEventListener?.('scroll',position,true);viewport.addEventListener?.('scroll',position);view.visualViewport?.addEventListener('resize',position);view.visualViewport?.addEventListener('scroll',position);
- return Object.freeze({show,hide,position});
-}
+// Page-owned notices over the game (createBrowserGameStatus) and the page's frame are the game page's both games show.
+export {createBrowserGameStatus};
 
 // introPictures (app.js): settles when the Intro pages' JPEG XL pictures, decoded after the page has started, are in
 // uiConfiguration.introPages; the game is made after it, or after INTRO_PICTURES_WAIT_MS, unless the start skips the
@@ -97,35 +73,18 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const photoFormat=createBrowserPhotoFormatSettings({storage:optionStorage});
  const petAutosave=createBrowserPetAutosaveSettings({storage:optionStorage});
  const petLimit=createBrowserPetLimitSetting({storage:optionStorage,defaultMaxPets:uiConfiguration.maxPets,maxPetsCap:uiConfiguration.maxPetsCap}),runtimeConfiguration={...uiConfiguration,maxPets:petLimit.current,...(new URLSearchParams(view.location?.search??'').get('assets')==='all'?{assetDelivery:'all'}:{})};
- const page=doc.createElement('main'),start=doc.createElement('button'),fileInput=doc.createElement('input'),status=doc.createElement('p'),viewport=doc.createElement('div'),workspace=doc.createElement('div'),overlay=doc.createElement('div'),progress=doc.createElement('p');
+ // The page's frame (shared/browser-game-page.js): the column, the game view and area, the start button with the game
+ // icon and the loading line with its indicator (key toolbar.loading_indicator).
+ const {page,viewport,workspace,overlay,start,progress,spinner,label,runFace}=createBrowserGameFrame(doc,{t,gameLabel:t('aria.game')}),fileInput=doc.createElement('input'),status=doc.createElement('p');
  fileInput.type='file';fileInput.accept='.pet';fileInput.hidden=true;
- // The start button shows the game icon (web/icons, drawn by tools/petz/make_site_icons.py) in place of the word: style.css
- // (.run-icon) paints the icon as the button's background, hides the text and gives the button its raised, pressable
- // look. The word stays the button's text, so it keeps its name for screen readers, and is its tooltip.
- const runFace=()=>{start.className='run-button run-icon';start.title=t('action.run');start.textContent=t('action.run');};
- start.type='button';runFace();progress.setAttribute('role','status');progress.setAttribute('aria-live','polite');progress.hidden=true;status.hidden=true;status.setAttribute('role','status');status.setAttribute('aria-live','polite');
- // Native scene maps and backdrop coordinates cover1024x768. Keep that logical
- // desktop fixed; the outer viewport scrolls when the browser is narrower.
- // The game area is at the top; failures open a page-owned top-layer report dialog.
- // The viewport (the game view) shows the workspace from row BROWSER_GAME_TOP down: the workspace sits that far above
- // the viewport's top, whose overflow clips the main window's caption strip, so the menu bar is the game's top edge.
- Object.assign(page.style,{maxWidth:'1056px',boxSizing:'border-box',padding:'16px',margin:'0 auto'});Object.assign(viewport.style,{overflow:'auto',width:'100%',position:'relative',marginBottom:'8px'});viewport.dataset.gameView='true';Object.assign(workspace.style,{position:'relative',width:'1024px',height:'768px',marginTop:-BROWSER_GAME_TOP+'px',background:'#285b60',overflow:'hidden'});workspace.setAttribute('aria-label',t('aria.game'));
- Object.assign(overlay.style,{position:'absolute',inset:'0',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'16px',pointerEvents:'none',zIndex:'20'});
- Object.assign(start.style,{pointerEvents:'auto',font:'bold 20px Tahoma, sans-serif',padding:'12px 48px',cursor:'pointer'});
- Object.assign(progress.style,{margin:'0',padding:'8px 14px',maxWidth:'90%',background:'#000b',color:'#fff',font:'14px Tahoma, sans-serif',borderRadius:'4px',textAlign:'center'});
- // Loading indicator (port addition, key toolbar.loading_indicator): a 16 px ring before the loading text, shown and
- // hidden with it. A CSS transform animation on its own layer turns it on the compositor, so it keeps turning while
- // the main-thread runtime runs a long step; reduced motion pulses its opacity instead. No script drives it.
- const spinner=doc.createElement('span'),label=doc.createElement('span');spinner.className='petz-loading-indicator';spinner.setAttribute('aria-hidden','true');availability.apply(spinner,'toolbar.loading_indicator');progress.append(spinner,label);
- // The page's CSP blocks <style> elements, so the rules are a constructed sheet adopted by the document.
- // On a small screen the rows of the File, Options, Web and Help menus are 44-pixel touch targets (the bar itself keeps its height).
- if(typeof view.CSSStyleSheet==='function'){const css=new view.CSSStyleSheet();css.replaceSync('.petz-loading-indicator{display:inline-block;box-sizing:border-box;width:16px;height:16px;margin:0 8px 0 0;vertical-align:-3px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;will-change:transform;animation:petz-loading-turn .9s linear infinite}.petz-loading-indicator[hidden]{display:none}@keyframes petz-loading-turn{to{transform:rotate(360deg)}}@keyframes petz-loading-pulse{to{opacity:.3}}@media (prefers-reduced-motion:reduce){.petz-loading-indicator{border-color:#fff;will-change:opacity;animation:petz-loading-pulse 1.2s ease-in-out infinite alternate}}@media (max-width:1055px){[role=menubar] [role=menu] [role^=menuitem]{min-height:44px}}');doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,css];}
+ status.hidden=true;status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ availability.apply(spinner,'toolbar.loading_indicator');
  // A start in this tab that ended before the game began (the browser ended the page, most often for memory) is said on
  // the next load, with the diagnostics page, until a start reaches the game.
  const interrupted=doc.createElement('p');interrupted.hidden=!startRecord?.previous;interrupted.dataset.startInterrupted='true';interrupted.setAttribute('role','status');
  Object.assign(interrupted.style,{position:'absolute',left:'50%',top:'64px',transform:'translateX(-50%)',boxSizing:'border-box',width:'max-content',maxWidth:'90%',margin:'0',padding:'8px 14px',background:'#000b',color:'#fff',font:'14px Tahoma, sans-serif',borderRadius:'4px',textAlign:'center',pointerEvents:'auto',zIndex:'21'});
  if(startRecord?.previous){const link=doc.createElement('a');link.href='/petz/diagnostics.html';link.textContent=t('capability.diagnostics');link.style.color='#9cf';interrupted.append(t('start.interrupted',{step:startRecord.previous.step}),' ',link);}
- overlay.append(start,progress);viewport.append(workspace,overlay,interrupted);
+ viewport.append(interrupted);
  const crashDialog=createBrowserCrashDialog({document:doc,t,configuration:uiConfiguration.crashReports,area:workspace,reload:()=>view.location.reload()}),crashAttachments=createBrowserCrashAttachments({document:doc,t,configuration:uiConfiguration.crashReports});
  const {copy:copyError,download:downloadError,send:sendError,status:copyStatus,details:errorDetails,text:errorText}=crashDialog;
  let currentErrorReport=null;

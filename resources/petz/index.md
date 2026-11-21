@@ -1,6 +1,6 @@
 # Asset index
 
-Written by `python -m tools.assets extract`. Paths are relative to `resources/petz/`.
+Written by `python -m tools.petz.assets extract`. Paths are relative to `resources/petz/`.
 
 ## Modules
 
@@ -432,42 +432,42 @@ Written by `python -m tools.assets extract`. Paths are relative to `resources/pe
 
 | File | Installation path | Origin | Bytes |
 | --- | --- | --- | ---: |
-| `sounds/bunnyz/BN_CHEW01.wav` | project addition | port addition | 18964 |
-| `sounds/bunnyz/BN_CHEW02.wav` | project addition | port addition | 22094 |
-| `sounds/bunnyz/BN_CHEW03.wav` | project addition | port addition | 19890 |
-| `sounds/bunnyz/BN_CHEW04.wav` | project addition | port addition | 28710 |
-| `sounds/bunnyz/BN_DRINK01.wav` | project addition | port addition | 22094 |
-| `sounds/bunnyz/BN_DRINK02.wav` | project addition | port addition | 11070 |
-| `sounds/bunnyz/BN_DRINK03.wav` | project addition | port addition | 11068 |
-| `sounds/bunnyz/BN_DRINK04.wav` | project addition | port addition | 8864 |
-| `sounds/bunnyz/BN_GRUNT01.wav` | project addition | port addition | 22976 |
-| `sounds/bunnyz/BN_GRUNT02.wav` | project addition | port addition | 7980 |
-| `sounds/bunnyz/BN_OINK01.wav` | project addition | port addition | 33120 |
-| `sounds/bunnyz/BN_OINK02.wav` | project addition | port addition | 17684 |
-| `sounds/bunnyz/BN_OINK03.wav` | project addition | port addition | 19888 |
-| `sounds/bunnyz/BN_OINK04.wav` | project addition | port addition | 22094 |
-| `sounds/bunnyz/BN_PURR01.wav` | project addition | port addition | 26504 |
-| `sounds/bunnyz/BN_PURR02.wav` | project addition | port addition | 26502 |
-| `sounds/bunnyz/BN_PURR03.wav` | project addition | port addition | 24298 |
-| `sounds/bunnyz/BN_PURR04.wav` | project addition | port addition | 22094 |
-| `sounds/bunnyz/BN_SNEEZE01.wav` | project addition | port addition | 17684 |
-| `sounds/bunnyz/BN_SQUEAK01.wav` | project addition | port addition | 19890 |
-| `sounds/bunnyz/BN_SQUEAK02.wav` | project addition | port addition | 13904 |
-| `sounds/bunnyz/BN_SQUEAK03.wav` | project addition | port addition | 23584 |
-| `sounds/bunnyz/BN_SQUEAK04.wav` | project addition | port addition | 18964 |
-| `sounds/bunnyz/BN_THUMP01.wav` | project addition | port addition | 15004 |
-| `sounds/bunnyz/BN_THUMP02.wav` | project addition | port addition | 18964 |
+| `sounds/bunnyz/BN_CHEW01.flac` | project addition | port addition | 18964 |
+| `sounds/bunnyz/BN_CHEW02.flac` | project addition | port addition | 22094 |
+| `sounds/bunnyz/BN_CHEW03.flac` | project addition | port addition | 19890 |
+| `sounds/bunnyz/BN_CHEW04.flac` | project addition | port addition | 28710 |
+| `sounds/bunnyz/BN_DRINK01.flac` | project addition | port addition | 22094 |
+| `sounds/bunnyz/BN_DRINK02.flac` | project addition | port addition | 11070 |
+| `sounds/bunnyz/BN_DRINK03.flac` | project addition | port addition | 11068 |
+| `sounds/bunnyz/BN_DRINK04.flac` | project addition | port addition | 8864 |
+| `sounds/bunnyz/BN_GRUNT01.flac` | project addition | port addition | 22976 |
+| `sounds/bunnyz/BN_GRUNT02.flac` | project addition | port addition | 7980 |
+| `sounds/bunnyz/BN_OINK01.flac` | project addition | port addition | 33120 |
+| `sounds/bunnyz/BN_OINK02.flac` | project addition | port addition | 17684 |
+| `sounds/bunnyz/BN_OINK03.flac` | project addition | port addition | 19888 |
+| `sounds/bunnyz/BN_OINK04.flac` | project addition | port addition | 22094 |
+| `sounds/bunnyz/BN_PURR01.flac` | project addition | port addition | 26504 |
+| `sounds/bunnyz/BN_PURR02.flac` | project addition | port addition | 26502 |
+| `sounds/bunnyz/BN_PURR03.flac` | project addition | port addition | 24298 |
+| `sounds/bunnyz/BN_PURR04.flac` | project addition | port addition | 22094 |
+| `sounds/bunnyz/BN_SNEEZE01.flac` | project addition | port addition | 17684 |
+| `sounds/bunnyz/BN_SQUEAK01.flac` | project addition | port addition | 19890 |
+| `sounds/bunnyz/BN_SQUEAK02.flac` | project addition | port addition | 13904 |
+| `sounds/bunnyz/BN_SQUEAK03.flac` | project addition | port addition | 23584 |
+| `sounds/bunnyz/BN_SQUEAK04.flac` | project addition | port addition | 18964 |
+| `sounds/bunnyz/BN_THUMP01.flac` | project addition | port addition | 15004 |
+| `sounds/bunnyz/BN_THUMP02.flac` | project addition | port addition | 18964 |
 | `sounds/bunnyz/LICENSE.md` | project addition | port addition | 3426 |
-| `sounds/editor/Bird1.wav` | `Resource/Playscene Editor/Bird1.wav` | installation | 70604 |
-| `sounds/editor/Bird2.wav` | `Resource/Playscene Editor/Bird2.wav` | installation | 22424 |
-| `sounds/editor/Bird3.wav` | `Resource/Playscene Editor/Bird3.wav` | installation | 17684 |
-| `sounds/editor/Bird4.wav` | `Resource/Playscene Editor/Bird4.wav` | installation | 16788 |
-| `sounds/editor/Bird5.wav` | `Resource/Playscene Editor/Bird5.wav` | installation | 5420 |
-| `sounds/editor/Bird6.wav` | `Resource/Playscene Editor/Bird6.wav` | installation | 21804 |
-| `sounds/editor/Bird7.wav` | `Resource/Playscene Editor/Bird7.wav` | installation | 13996 |
-| `sounds/editor/Calypso.wav` | `Resource/Playscene Editor/Calypso.wav` | installation | 192520 |
-| `sounds/editor/desbird1.WAV` | `Resource/Playscene Editor/desbird1.WAV` | installation | 49712 |
-| `sounds/editor/desbird2.WAV` | `Resource/Playscene Editor/desbird2.WAV` | installation | 132136 |
+| `sounds/editor/Bird1.flac` | `Resource/Playscene Editor/Bird1.wav` | installation | 70604 |
+| `sounds/editor/Bird2.flac` | `Resource/Playscene Editor/Bird2.wav` | installation | 22424 |
+| `sounds/editor/Bird3.flac` | `Resource/Playscene Editor/Bird3.wav` | installation | 17684 |
+| `sounds/editor/Bird4.flac` | `Resource/Playscene Editor/Bird4.wav` | installation | 16788 |
+| `sounds/editor/Bird5.flac` | `Resource/Playscene Editor/Bird5.wav` | installation | 5420 |
+| `sounds/editor/Bird6.flac` | `Resource/Playscene Editor/Bird6.wav` | installation | 21804 |
+| `sounds/editor/Bird7.flac` | `Resource/Playscene Editor/Bird7.wav` | installation | 13996 |
+| `sounds/editor/Calypso.flac` | `Resource/Playscene Editor/Calypso.wav` | installation | 192520 |
+| `sounds/editor/desbird1.flac` | `Resource/Playscene Editor/desbird1.WAV` | installation | 49712 |
+| `sounds/editor/desbird2.flac` | `Resource/Playscene Editor/desbird2.WAV` | installation | 132136 |
 | `sounds/editor/dh_angry01.wav` | `Resource/Playscene Editor/dh_angry01.wav` | installation | 4154 |
 | `sounds/editor/dh_angry02.wav` | `Resource/Playscene Editor/dh_angry02.wav` | installation | 4320 |
 | `sounds/editor/dh_angry03.wav` | `Resource/Playscene Editor/dh_angry03.wav` | installation | 5452 |
@@ -479,28 +479,28 @@ Written by `python -m tools.assets extract`. Paths are relative to `resources/pe
 | `sounds/editor/fo_sandycontact04.wav` | `Resource/Playscene Editor/fo_sandycontact04.wav` | installation | 6204 |
 | `sounds/editor/fo_sandycontact05.wav` | `Resource/Playscene Editor/fo_sandycontact05.wav` | installation | 6204 |
 | `sounds/editor/fo_sandycontact06.wav` | `Resource/Playscene Editor/fo_sandycontact06.wav` | installation | 4668 |
-| `sounds/editor/Loop 01.WAV` | `Resource/Playscene Editor/Loop 01.WAV` | installation | 88244 |
-| `sounds/editor/Loop 02.WAV` | `Resource/Playscene Editor/Loop 02.WAV` | installation | 88244 |
-| `sounds/editor/Loop 03.WAV` | `Resource/Playscene Editor/Loop 03.WAV` | installation | 88244 |
-| `sounds/editor/Loop 04.WAV` | `Resource/Playscene Editor/Loop 04.WAV` | installation | 88244 |
-| `sounds/editor/Loop 05.WAV` | `Resource/Playscene Editor/Loop 05.WAV` | installation | 88244 |
-| `sounds/editor/Loop 06.WAV` | `Resource/Playscene Editor/Loop 06.WAV` | installation | 88244 |
-| `sounds/editor/Loop 07.WAV` | `Resource/Playscene Editor/Loop 07.WAV` | installation | 88244 |
-| `sounds/editor/Loop 08.WAV` | `Resource/Playscene Editor/Loop 08.WAV` | installation | 88244 |
-| `sounds/editor/Ocean1.wav` | `Resource/Playscene Editor/Ocean1.wav` | installation | 215692 |
-| `sounds/editor/Ocean2.wav` (same bytes as `sounds/editor/Ocean1.wav`) | `Resource/Playscene Editor/Ocean2.wav` | installation | 215692 |
-| `sounds/editor/Ocean3.wav` | `Resource/Playscene Editor/Ocean3.wav` | installation | 140563 |
-| `sounds/editor/Ocean4.wav` | `Resource/Playscene Editor/Ocean4.wav` | installation | 198996 |
-| `sounds/editor/Ocean5.wav` (same bytes as `sounds/editor/Ocean3.wav`) | `Resource/Playscene Editor/Ocean5.wav` | installation | 140563 |
+| `sounds/editor/Loop 01.flac` | `Resource/Playscene Editor/Loop 01.WAV` | installation | 88244 |
+| `sounds/editor/Loop 02.flac` | `Resource/Playscene Editor/Loop 02.WAV` | installation | 88244 |
+| `sounds/editor/Loop 03.flac` | `Resource/Playscene Editor/Loop 03.WAV` | installation | 88244 |
+| `sounds/editor/Loop 04.flac` | `Resource/Playscene Editor/Loop 04.WAV` | installation | 88244 |
+| `sounds/editor/Loop 05.flac` | `Resource/Playscene Editor/Loop 05.WAV` | installation | 88244 |
+| `sounds/editor/Loop 06.flac` | `Resource/Playscene Editor/Loop 06.WAV` | installation | 88244 |
+| `sounds/editor/Loop 07.flac` | `Resource/Playscene Editor/Loop 07.WAV` | installation | 88244 |
+| `sounds/editor/Loop 08.flac` | `Resource/Playscene Editor/Loop 08.WAV` | installation | 88244 |
+| `sounds/editor/Ocean1.flac` | `Resource/Playscene Editor/Ocean1.wav` | installation | 215692 |
+| `sounds/editor/Ocean2.flac` (same bytes as `sounds/editor/Ocean1.flac`) | `Resource/Playscene Editor/Ocean2.wav` | installation | 215692 |
+| `sounds/editor/Ocean3.flac` | `Resource/Playscene Editor/Ocean3.wav` | installation | 140563 |
+| `sounds/editor/Ocean4.flac` | `Resource/Playscene Editor/Ocean4.wav` | installation | 198996 |
+| `sounds/editor/Ocean5.flac` (same bytes as `sounds/editor/Ocean3.flac`) | `Resource/Playscene Editor/Ocean5.wav` | installation | 140563 |
 | `sounds/editor/Sandycontract.wav` (same bytes as `sounds/editor/fo_sandycontact01.wav`) | `Resource/Playscene Editor/Sandycontract.wav` | installation | 5692 |
-| `sounds/editor/Seagulls1.wav` | `Resource/Playscene Editor/Seagulls1.wav` | installation | 43166 |
-| `sounds/editor/Seagulls2.wav` | `Resource/Playscene Editor/Seagulls2.wav` | installation | 15548 |
-| `sounds/editor/Water.wav` | `Resource/Playscene Editor/Water.wav` | installation | 253398 |
-| `sounds/editor/Water2.wav` | `Resource/Playscene Editor/Water2.wav` | installation | 114998 |
-| `sounds/editor/Water3.wav` | `Resource/Playscene Editor/Water3.wav` | installation | 70016 |
-| `sounds/editor/Wind1.wav` | `Resource/Playscene Editor/Wind1.wav` | installation | 442280 |
+| `sounds/editor/Seagulls1.flac` | `Resource/Playscene Editor/Seagulls1.wav` | installation | 43166 |
+| `sounds/editor/Seagulls2.flac` | `Resource/Playscene Editor/Seagulls2.wav` | installation | 15548 |
+| `sounds/editor/Water.flac` | `Resource/Playscene Editor/Water.wav` | installation | 253398 |
+| `sounds/editor/Water2.flac` | `Resource/Playscene Editor/Water2.wav` | installation | 114998 |
+| `sounds/editor/Water3.flac` | `Resource/Playscene Editor/Water3.wav` | installation | 70016 |
+| `sounds/editor/Wind1.flac` | `Resource/Playscene Editor/Wind1.wav` | installation | 442280 |
 | `sounds/editor/Wind2.wav` | `Resource/Playscene Editor/Wind2.wav` | installation | 98508 |
-| `sounds/editor/Wind3.wav` | `Resource/Playscene Editor/Wind3.wav` | installation | 324904 |
+| `sounds/editor/Wind3.flac` | `Resource/Playscene Editor/Wind3.wav` | installation | 324904 |
 | `breeds/bunnyz/restored-rows.json` | project addition | port addition | 5625 |
 | `breeds/pigz/restored-rows.json` | project addition | port addition | 2543 |
 | `help/Petz5.cnt` | `Petz5.cnt` | installation | 2933 |
@@ -510,25 +510,25 @@ Written by `python -m tools.assets extract`. Paths are relative to `resources/pe
 | `links/pfmpetz.url` | `Resource/Online/pfmpetz.url` | installation | 46 |
 | `links/pfmtoys.url` | `Resource/Online/pfmtoys.url` | installation | 51 |
 | `skins/Default.jxl` | `Skinz/Default.bmp` | installation | 1440056 |
-| `songs/Blinky.wav` | `Resource/Songz/Blinky.wav` | installation | 216940 |
-| `songs/Calypso.wav` (same bytes as `sounds/editor/Calypso.wav`) | `Resource/Songz/Calypso.wav` | installation | 192520 |
-| `songs/Circus.wav` | `Resource/Songz/Circus.wav` | installation | 278956 |
-| `songs/Country.wav` | `Resource/Songz/Country.wav` | installation | 248459 |
-| `songs/Dance.wav` | `Resource/Songz/Dance.wav` | installation | 169404 |
-| `songs/Happy.wav` | `Resource/Songz/Happy.wav` | installation | 214992 |
-| `songs/Leopardy.wav` | `Resource/Songz/Leopardy.wav` | installation | 351788 |
+| `songs/Blinky.flac` | `Resource/Songz/Blinky.wav` | installation | 216940 |
+| `songs/Calypso.flac` (same bytes as `sounds/editor/Calypso.flac`) | `Resource/Songz/Calypso.wav` | installation | 192520 |
+| `songs/Circus.flac` | `Resource/Songz/Circus.wav` | installation | 278956 |
+| `songs/Country.flac` | `Resource/Songz/Country.wav` | installation | 248459 |
+| `songs/Dance.flac` | `Resource/Songz/Dance.wav` | installation | 169404 |
+| `songs/Happy.flac` | `Resource/Songz/Happy.wav` | installation | 214992 |
+| `songs/Leopardy.flac` | `Resource/Songz/Leopardy.wav` | installation | 351788 |
 | `songs/LoveAccordian.wav` | `Resource/Songz/LoveAccordian.wav` | installation | 80048 |
-| `songs/LovePiano.wav` | `Resource/Songz/LovePiano.wav` | installation | 257256 |
+| `songs/LovePiano.flac` | `Resource/Songz/LovePiano.wav` | installation | 257256 |
 | `songs/LoveStrings.wav` | `Resource/Songz/LoveStrings.wav` | installation | 81948 |
-| `songs/Lullaby.wav` | `Resource/Songz/Lullaby.wav` | installation | 314627 |
-| `songs/Patio.wav` | `Resource/Songz/Patio.wav` | installation | 189084 |
-| `songs/Plinky.wav` | `Resource/Songz/Plinky.wav` | installation | 204278 |
-| `songs/Pop.wav` | `Resource/Songz/Pop.wav` | installation | 226452 |
-| `songs/Rap.wav` | `Resource/Songz/Rap.wav` | installation | 199783 |
-| `songs/Rock.wav` | `Resource/Songz/Rock.wav` | installation | 143252 |
-| `songs/Spy.wav` | `Resource/Songz/Spy.wav` | installation | 192514 |
-| `songs/TYenchbx_jingle.wav` | `Resource/Songz/TYenchbx_jingle.wav` | installation | 414112 |
-| `songs/TYhbox_tune.wav` | `Resource/Songz/TYhbox_tune.wav` | installation | 272320 |
+| `songs/Lullaby.flac` | `Resource/Songz/Lullaby.wav` | installation | 314627 |
+| `songs/Patio.flac` | `Resource/Songz/Patio.wav` | installation | 189084 |
+| `songs/Plinky.flac` | `Resource/Songz/Plinky.wav` | installation | 204278 |
+| `songs/Pop.flac` | `Resource/Songz/Pop.wav` | installation | 226452 |
+| `songs/Rap.flac` | `Resource/Songz/Rap.wav` | installation | 199783 |
+| `songs/Rock.flac` | `Resource/Songz/Rock.wav` | installation | 143252 |
+| `songs/Spy.flac` | `Resource/Songz/Spy.wav` | installation | 192514 |
+| `songs/TYenchbx_jingle.flac` | `Resource/Songz/TYenchbx_jingle.wav` | installation | 414112 |
+| `songs/TYhbox_tune.flac` | `Resource/Songz/TYhbox_tune.wav` | installation | 272320 |
 | `text/catzsplash.txt` | `Resource/catzsplash.txt` | installation | 2358 |
 | `text/dogzsplash.txt` | `Resource/dogzsplash.txt` | installation | 2384 |
 | `text/petzsplash.txt` | `Resource/petzsplash.txt` | installation | 2789 |
@@ -2098,7 +2098,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `sounds/catz/pe/.text.bin` (stored once, at `common/pe/.text.bin`) | pe |  |  | 4096 |
 | `sounds/catz/pe/debug.bin` | pe |  |  | 9621 |
 | `sounds/catz/pe/headers.bin` | pe |  |  | 4096 |
-| `sounds/catz/sounds.json` | sounds |  |  | 270995 |
+| `sounds/catz/sounds.json` | sounds |  |  | 270996 |
 | `sounds/catz/sounds/all/ACNEWYA1.wav` | sounds | WAV/ACNEWYA1/1033 | acnewya1 | 9558 |
 | `sounds/catz/sounds/all/ACNEWYA2.wav` | sounds | WAV/ACNEWYA2/1033 | acnewya2 | 5850 |
 | `sounds/catz/sounds/all/ACNEWYA3.wav` | sounds | WAV/ACNEWYA3/1033 | acnewya3 | 7408 |
@@ -2534,7 +2534,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `sounds/catz/sounds/mouse/MSSTRUG2.wav` | sounds | WAV/MSSTRUG2/1033 | MSstrug2 | 8480 |
 | `sounds/catz/sounds/mouse/MSSTRUG3.wav` | sounds | WAV/MSSTRUG3/1033 | MSstrug3 | 7692 |
 | `sounds/catz/sounds/mouse/MSSTRUG4.wav` | sounds | WAV/MSSTRUG4/1033 | MSstrug4 | 10880 |
-| `sounds/catz/sounds/mouse/ROACH.wav` | sounds | WAV/ROACH/1033 | roach | 11070 |
+| `sounds/catz/sounds/mouse/ROACH.flac` | sounds | WAV/ROACH/1033 | roach | 118 |
 | `sounds/catz/strings.json` (same bytes as `common/strings.json`) | strings | 6/1/1033 |  | 37 |
 | `sounds/common/pe/.data.bin` (stored once, at `common/pe/.data.bin`) | pe |  |  | 4096 |
 | `sounds/common/pe/.rdata.bin` | pe |  |  | 4096 |
@@ -2542,8 +2542,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `sounds/common/pe/.text.bin` (stored once, at `common/pe/.text.bin`) | pe |  |  | 4096 |
 | `sounds/common/pe/debug.bin` | pe |  |  | 4853 |
 | `sounds/common/pe/headers.bin` | pe |  |  | 4096 |
-| `sounds/common/sounds.json` | sounds |  |  | 31011 |
-| `sounds/common/sounds/ADOPTMUSIC.wav` | sounds | WAV/ADOPTMUSIC/1033 | adoptmusic | 321426 |
+| `sounds/common/sounds.json` | sounds |  |  | 31068 |
+| `sounds/common/sounds/ADOPTMUSIC.flac` | sounds | WAV/ADOPTMUSIC/1033 | adoptmusic | 151783 |
 | `sounds/common/sounds/ADPTBUTT01.wav` | sounds | WAV/ADPTBUTT01/1033 | AdptButt01 | 1344 |
 | `sounds/common/sounds/BD_CHEWMETAL01.wav` | sounds | WAV/BD_CHEWMETAL01/1033 | bd_chewmetal01 | 790 |
 | `sounds/common/sounds/BD_CHEWMETAL02.wav` | sounds | WAV/BD_CHEWMETAL02/1033 | bd_chewmetal02 | 1582 |
@@ -2598,9 +2598,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `sounds/common/sounds/door/LOCKSHUT01.wav` | sounds | WAV/LOCKSHUT01/1033 | LockShut01 | 2830 |
 | `sounds/common/sounds/door/LOCKSHUT02.wav` | sounds | WAV/LOCKSHUT02/1033 | LockShut02 | 3740 |
 | `sounds/common/sounds/door/LOCKSHUT03.wav` | sounds | WAV/LOCKSHUT03/1033 | LockShut03 | 3672 |
-| `sounds/common/sounds/DROPPLAIN.wav` | sounds | WAV/DROPPLAIN/1033 | dropplain | 4076 |
-| `sounds/common/sounds/DROPPLAIN2.wav` | sounds | WAV/DROPPLAIN2/1033 | dropplain2 | 6146 |
-| `sounds/common/sounds/DROPPLAIN3.wav` | sounds | WAV/DROPPLAIN3/1033 | dropplain3 | 4466 |
+| `sounds/common/sounds/DROPPLAIN.flac` | sounds | WAV/DROPPLAIN/1033 | dropplain | 2147 |
+| `sounds/common/sounds/DROPPLAIN2.flac` | sounds | WAV/DROPPLAIN2/1033 | dropplain2 | 2926 |
+| `sounds/common/sounds/DROPPLAIN3.flac` | sounds | WAV/DROPPLAIN3/1033 | dropplain3 | 2427 |
 | `sounds/common/sounds/FO_CHEWCLOTH01.wav` | sounds | WAV/FO_CHEWCLOTH01/1033 | fo_chewcloth01 | 2600 |
 | `sounds/common/sounds/FO_CHEWCLOTH02.wav` | sounds | WAV/FO_CHEWCLOTH02/1033 | fo_chewcloth02 | 2988 |
 | `sounds/common/sounds/FO_CHEWCLOTH03.wav` | sounds | WAV/FO_CHEWCLOTH03/1033 | fo_chewcloth03 | 3460 |
@@ -2656,64 +2656,64 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `sounds/common/sounds/FO_SLIDEWOOD02.wav` | sounds | WAV/FO_SLIDEWOOD02/1033 | fo_slidewood02 | 12208 |
 | `sounds/common/sounds/FO_SLIDEWOOD03.wav` | sounds | WAV/FO_SLIDEWOOD03/1033 | fo_slidewood03 | 7558 |
 | `sounds/common/sounds/FO_SLIDEWOOD04.wav` | sounds | WAV/FO_SLIDEWOOD04/1033 | fo_slidewood04 | 7186 |
-| `sounds/common/sounds/FO_WETCONTACT01.wav` | sounds | WAV/FO_WETCONTACT01/1033 | fo_wetcontact01 | 17066 |
-| `sounds/common/sounds/FO_WETCONTACT02.wav` | sounds | WAV/FO_WETCONTACT02/1033 | fo_wetcontact02 | 15766 |
-| `sounds/common/sounds/FO_WETCONTACT03.wav` | sounds | WAV/FO_WETCONTACT03/1033 | fo_wetcontact03 | 19626 |
-| `sounds/common/sounds/FO_WETCONTACT04.wav` | sounds | WAV/FO_WETCONTACT04/1033 | fo_wetcontact04 | 15140 |
-| `sounds/common/sounds/FO_WETCONTACT05.wav` | sounds | WAV/FO_WETCONTACT05/1033 | fo_wetcontact05 | 21132 |
-| `sounds/common/sounds/FO_WETCONTACT06.wav` | sounds | WAV/FO_WETCONTACT06/1033 | fo_wetcontact06 | 22638 |
-| `sounds/common/sounds/FO_WETCONTACT07.wav` | sounds | WAV/FO_WETCONTACT07/1033 | fo_wetcontact07 | 13534 |
+| `sounds/common/sounds/FO_WETCONTACT01.flac` | sounds | WAV/FO_WETCONTACT01/1033 | fo_wetcontact01 | 8767 |
+| `sounds/common/sounds/FO_WETCONTACT02.flac` | sounds | WAV/FO_WETCONTACT02/1033 | fo_wetcontact02 | 7811 |
+| `sounds/common/sounds/FO_WETCONTACT03.flac` | sounds | WAV/FO_WETCONTACT03/1033 | fo_wetcontact03 | 8540 |
+| `sounds/common/sounds/FO_WETCONTACT04.flac` | sounds | WAV/FO_WETCONTACT04/1033 | fo_wetcontact04 | 8043 |
+| `sounds/common/sounds/FO_WETCONTACT05.flac` | sounds | WAV/FO_WETCONTACT05/1033 | fo_wetcontact05 | 8504 |
+| `sounds/common/sounds/FO_WETCONTACT06.flac` | sounds | WAV/FO_WETCONTACT06/1033 | fo_wetcontact06 | 9721 |
+| `sounds/common/sounds/FO_WETCONTACT07.flac` | sounds | WAV/FO_WETCONTACT07/1033 | fo_wetcontact07 | 6829 |
 | `sounds/common/sounds/kennel/KENNELCLICK.wav` (same bytes as `sounds/common/sounds/ADPTBUTT01.wav`) | sounds | WAV/KENNELCLICK/1033 | KennelClick | 1344 |
 | `sounds/common/sounds/kennel/KENNELDOORCLOSE.wav` (same bytes as `sounds/common/sounds/door/DOOROPEN02.wav`) | sounds | WAV/KENNELDOORCLOSE/1033 | KennelDoorClose | 5180 |
 | `sounds/common/sounds/kennel/KENNELDOOROPEN.wav` (same bytes as `sounds/common/sounds/door/DOOROPEN06.wav`) | sounds | WAV/KENNELDOOROPEN/1033 | KennelDoorOpen | 5180 |
-| `sounds/common/sounds/LOVEPIANO1_16.wav` | sounds | WAV/LOVEPIANO1_16/1033 | lovepiano1_16 | 309908 |
-| `sounds/common/sounds/minigames/AHH1.wav` | sounds | WAV/AHH1/1033 | Ahh1 | 82464 |
-| `sounds/common/sounds/minigames/AHH2.wav` | sounds | WAV/AHH2/1033 | Ahh2 | 84420 |
-| `sounds/common/sounds/minigames/AR_JINGLESTART.wav` | sounds | WAV/AR_JINGLESTART/1033 | AR_jinglestart | 144956 |
-| `sounds/common/sounds/minigames/AR_JINGLEWIN.wav` | sounds | WAV/AR_JINGLEWIN/1033 | AR_jinglewin | 169432 |
-| `sounds/common/sounds/minigames/AR_LIDPOPUP.wav` | sounds | WAV/AR_LIDPOPUP/1033 | AR_lidpopup | 18470 |
-| `sounds/common/sounds/minigames/AR_SCARABPOOF01.wav` | sounds | WAV/AR_SCARABPOOF01/1033 | AR_scarabpoof01 | 27642 |
-| `sounds/common/sounds/minigames/AR_SCARABPOOF02.wav` | sounds | WAV/AR_SCARABPOOF02/1033 | AR_scarabpoof02 | 21894 |
-| `sounds/common/sounds/minigames/AR_SNAKEHISS01.wav` | sounds | WAV/AR_SNAKEHISS01/1033 | AR_snakehiss01 | 173030 |
-| `sounds/common/sounds/minigames/AT_GONGSELECTITEM.wav` | sounds | WAV/AT_GONGSELECTITEM/1033 | AT_gongselectitem | 172772 |
-| `sounds/common/sounds/minigames/AT_JINGLESTART.wav` | sounds | WAV/AT_JINGLESTART/1033 | AT_jinglestart | 124386 |
-| `sounds/common/sounds/minigames/AT_JINGLEWIN.wav` | sounds | WAV/AT_JINGLEWIN/1033 | AT_jinglewin | 328680 |
+| `sounds/common/sounds/LOVEPIANO1_16.flac` | sounds | WAV/LOVEPIANO1_16/1033 | lovepiano1_16 | 140718 |
+| `sounds/common/sounds/minigames/AHH1.flac` | sounds | WAV/AHH1/1033 | Ahh1 | 36256 |
+| `sounds/common/sounds/minigames/AHH2.flac` | sounds | WAV/AHH2/1033 | Ahh2 | 42056 |
+| `sounds/common/sounds/minigames/AR_JINGLESTART.flac` | sounds | WAV/AR_JINGLESTART/1033 | AR_jinglestart | 81449 |
+| `sounds/common/sounds/minigames/AR_JINGLEWIN.flac` | sounds | WAV/AR_JINGLEWIN/1033 | AR_jinglewin | 93723 |
+| `sounds/common/sounds/minigames/AR_LIDPOPUP.flac` | sounds | WAV/AR_LIDPOPUP/1033 | AR_lidpopup | 12249 |
+| `sounds/common/sounds/minigames/AR_SCARABPOOF01.flac` | sounds | WAV/AR_SCARABPOOF01/1033 | AR_scarabpoof01 | 14741 |
+| `sounds/common/sounds/minigames/AR_SCARABPOOF02.flac` | sounds | WAV/AR_SCARABPOOF02/1033 | AR_scarabpoof02 | 11488 |
+| `sounds/common/sounds/minigames/AR_SNAKEHISS01.flac` | sounds | WAV/AR_SNAKEHISS01/1033 | AR_snakehiss01 | 121695 |
+| `sounds/common/sounds/minigames/AT_GONGSELECTITEM.flac` | sounds | WAV/AT_GONGSELECTITEM/1033 | AT_gongselectitem | 82749 |
+| `sounds/common/sounds/minigames/AT_JINGLESTART.flac` | sounds | WAV/AT_JINGLESTART/1033 | AT_jinglestart | 53761 |
+| `sounds/common/sounds/minigames/AT_JINGLEWIN.flac` | sounds | WAV/AT_JINGLEWIN/1033 | AT_jinglewin | 219656 |
 | `sounds/common/sounds/minigames/BUZZ1.wav` | sounds | WAV/BUZZ1/1033 | Buzz1 | 6716 |
-| `sounds/common/sounds/minigames/CLAP1.wav` | sounds | WAV/CLAP1/1033 | Clap1 | 78374 |
-| `sounds/common/sounds/minigames/CLAP2.wav` | sounds | WAV/CLAP2/1033 | Clap2 | 91214 |
-| `sounds/common/sounds/minigames/CLAP3.wav` | sounds | WAV/CLAP3/1033 | Clap3 | 112968 |
-| `sounds/common/sounds/minigames/FC_ARMORARMDOWN.wav` | sounds | WAV/FC_ARMORARMDOWN/1033 | FC_armorarmdown | 19754 |
-| `sounds/common/sounds/minigames/FC_ARMORVISOROPEN.wav` | sounds | WAV/FC_ARMORVISOROPEN/1033 | FC_armorvisoropen | 30384 |
-| `sounds/common/sounds/minigames/FC_JINGLESTART.wav` | sounds | WAV/FC_JINGLESTART/1033 | FC_jinglestart | 146946 |
-| `sounds/common/sounds/minigames/FC_JINGLEWIN.wav` | sounds | WAV/FC_JINGLEWIN/1033 | FC_jinglewin | 145288 |
-| `sounds/common/sounds/minigames/FC_PAGERUFFLE01.wav` | sounds | WAV/FC_PAGERUFFLE01/1033 | FC_pageruffle01 | 56964 |
-| `sounds/common/sounds/minigames/FC_PAGERUFFLE02.wav` | sounds | WAV/FC_PAGERUFFLE02/1033 | FC_pageruffle02 | 110840 |
-| `sounds/common/sounds/minigames/FC_PAGERUFFLE03.wav` | sounds | WAV/FC_PAGERUFFLE03/1033 | FC_pageruffle03 | 40070 |
-| `sounds/common/sounds/minigames/FC_TINGSELECTICON.wav` | sounds | WAV/FC_TINGSELECTICON/1033 | FC_tingselecticon | 68690 |
-| `sounds/common/sounds/minigames/GENS_APPLAUSEWINALL.wav` | sounds | WAV/GENS_APPLAUSEWINALL/1033 | GenS_applausewinall | 263644 |
-| `sounds/common/sounds/minigames/GENS_AWELOSE.wav` | sounds | WAV/GENS_AWELOSE/1033 | GenS_awelose | 130150 |
-| `sounds/common/sounds/minigames/GENS_TRINGREWARD.wav` | sounds | WAV/GENS_TRINGREWARD/1033 | GenS_tringreward | 75914 |
-| `sounds/common/sounds/minigames/HM_DO.wav` | sounds | WAV/HM_DO/1033 | HM_do | 164654 |
-| `sounds/common/sounds/minigames/HM_FA.wav` | sounds | WAV/HM_FA/1033 | HM_fa | 165072 |
-| `sounds/common/sounds/minigames/HM_JINGLESTART.wav` | sounds | WAV/HM_JINGLESTART/1033 | HM_jinglestart | 141142 |
-| `sounds/common/sounds/minigames/HM_JINGLEWIN.wav` | sounds | WAV/HM_JINGLEWIN/1033 | HM_jinglewin | 135654 |
-| `sounds/common/sounds/minigames/HM_LA.wav` | sounds | WAV/HM_LA/1033 | HM_la | 168288 |
-| `sounds/common/sounds/minigames/HM_MI.wav` | sounds | WAV/HM_MI/1033 | HM_mi | 166204 |
-| `sounds/common/sounds/minigames/HM_RE.wav` | sounds | WAV/HM_RE/1033 | HM_re | 166894 |
-| `sounds/common/sounds/minigames/HM_SO.wav` | sounds | WAV/HM_SO/1033 | HM_so | 166166 |
-| `sounds/common/sounds/minigames/MONKEY1.wav` | sounds | WAV/MONKEY1/1033 | Monkey1 | 72096 |
-| `sounds/common/sounds/minigames/MONKEY2.wav` | sounds | WAV/MONKEY2/1033 | Monkey2 | 122444 |
-| `sounds/common/sounds/minigames/MOVECOMPLETED1.wav` | sounds | WAV/MOVECOMPLETED1/1033 | MoveCompleted1 | 95558 |
-| `sounds/common/sounds/minigames/MOVECOMPLETED2.wav` | sounds | WAV/MOVECOMPLETED2/1033 | MoveCompleted2 | 44098 |
+| `sounds/common/sounds/minigames/CLAP1.flac` | sounds | WAV/CLAP1/1033 | Clap1 | 44377 |
+| `sounds/common/sounds/minigames/CLAP2.flac` | sounds | WAV/CLAP2/1033 | Clap2 | 58371 |
+| `sounds/common/sounds/minigames/CLAP3.flac` | sounds | WAV/CLAP3/1033 | Clap3 | 67673 |
+| `sounds/common/sounds/minigames/FC_ARMORARMDOWN.flac` | sounds | WAV/FC_ARMORARMDOWN/1033 | FC_armorarmdown | 13265 |
+| `sounds/common/sounds/minigames/FC_ARMORVISOROPEN.flac` | sounds | WAV/FC_ARMORVISOROPEN/1033 | FC_armorvisoropen | 22966 |
+| `sounds/common/sounds/minigames/FC_JINGLESTART.flac` | sounds | WAV/FC_JINGLESTART/1033 | FC_jinglestart | 74978 |
+| `sounds/common/sounds/minigames/FC_JINGLEWIN.flac` | sounds | WAV/FC_JINGLEWIN/1033 | FC_jinglewin | 75497 |
+| `sounds/common/sounds/minigames/FC_PAGERUFFLE01.flac` | sounds | WAV/FC_PAGERUFFLE01/1033 | FC_pageruffle01 | 33199 |
+| `sounds/common/sounds/minigames/FC_PAGERUFFLE02.flac` | sounds | WAV/FC_PAGERUFFLE02/1033 | FC_pageruffle02 | 49108 |
+| `sounds/common/sounds/minigames/FC_PAGERUFFLE03.flac` | sounds | WAV/FC_PAGERUFFLE03/1033 | FC_pageruffle03 | 25708 |
+| `sounds/common/sounds/minigames/FC_TINGSELECTICON.flac` | sounds | WAV/FC_TINGSELECTICON/1033 | FC_tingselecticon | 21020 |
+| `sounds/common/sounds/minigames/GENS_APPLAUSEWINALL.flac` | sounds | WAV/GENS_APPLAUSEWINALL/1033 | GenS_applausewinall | 167543 |
+| `sounds/common/sounds/minigames/GENS_AWELOSE.flac` | sounds | WAV/GENS_AWELOSE/1033 | GenS_awelose | 57484 |
+| `sounds/common/sounds/minigames/GENS_TRINGREWARD.flac` | sounds | WAV/GENS_TRINGREWARD/1033 | GenS_tringreward | 36538 |
+| `sounds/common/sounds/minigames/HM_DO.flac` | sounds | WAV/HM_DO/1033 | HM_do | 59001 |
+| `sounds/common/sounds/minigames/HM_FA.flac` | sounds | WAV/HM_FA/1033 | HM_fa | 63740 |
+| `sounds/common/sounds/minigames/HM_JINGLESTART.flac` | sounds | WAV/HM_JINGLESTART/1033 | HM_jinglestart | 72516 |
+| `sounds/common/sounds/minigames/HM_JINGLEWIN.flac` | sounds | WAV/HM_JINGLEWIN/1033 | HM_jinglewin | 90111 |
+| `sounds/common/sounds/minigames/HM_LA.flac` | sounds | WAV/HM_LA/1033 | HM_la | 70335 |
+| `sounds/common/sounds/minigames/HM_MI.flac` | sounds | WAV/HM_MI/1033 | HM_mi | 62700 |
+| `sounds/common/sounds/minigames/HM_RE.flac` | sounds | WAV/HM_RE/1033 | HM_re | 60473 |
+| `sounds/common/sounds/minigames/HM_SO.flac` | sounds | WAV/HM_SO/1033 | HM_so | 66981 |
+| `sounds/common/sounds/minigames/MONKEY1.flac` | sounds | WAV/MONKEY1/1033 | Monkey1 | 40186 |
+| `sounds/common/sounds/minigames/MONKEY2.flac` | sounds | WAV/MONKEY2/1033 | Monkey2 | 76541 |
+| `sounds/common/sounds/minigames/MOVECOMPLETED1.flac` | sounds | WAV/MOVECOMPLETED1/1033 | MoveCompleted1 | 32631 |
+| `sounds/common/sounds/minigames/MOVECOMPLETED2.flac` | sounds | WAV/MOVECOMPLETED2/1033 | MoveCompleted2 | 31062 |
 | `sounds/common/sounds/minigames/POPOUT.wav` | sounds | WAV/POPOUT/1033 | popout | 3260 |
-| `sounds/common/sounds/minigames/VICTORY1.wav` | sounds | WAV/VICTORY1/1033 | Victory1 | 64428 |
-| `sounds/common/sounds/minigames/WW_JINGLESTART.wav` | sounds | WAV/WW_JINGLESTART/1033 | WW_JingleStart | 112298 |
-| `sounds/common/sounds/minigames/WW_JINGLEWIN.wav` | sounds | WAV/WW_JINGLEWIN/1033 | WW_Jinglewin | 116806 |
-| `sounds/common/sounds/minigames/WW_PDOGBURROW.wav` | sounds | WAV/WW_PDOGBURROW/1033 | WW_pdogburrow | 81150 |
-| `sounds/common/sounds/NEWLUV04B.wav` | sounds | WAV/NEWLUV04B/1033 | newluv04b | 305038 |
-| `sounds/common/sounds/PERFUMEVIBE02.wav` | sounds | WAV/PERFUMEVIBE02/1033 | perfumevibe02 | 84042 |
-| `sounds/common/sounds/PERFUMEVIBE03.wav` | sounds | WAV/PERFUMEVIBE03/1033 | perfumevibe03 | 100392 |
-| `sounds/common/sounds/PERFUMEVIBE04.wav` (same bytes as `sounds/common/sounds/minigames/MOVECOMPLETED1.wav`) | sounds | WAV/PERFUMEVIBE04/1033 | perfumevibe04 | 95558 |
+| `sounds/common/sounds/minigames/VICTORY1.flac` | sounds | WAV/VICTORY1/1033 | Victory1 | 45225 |
+| `sounds/common/sounds/minigames/WW_JINGLESTART.flac` | sounds | WAV/WW_JINGLESTART/1033 | WW_JingleStart | 69358 |
+| `sounds/common/sounds/minigames/WW_JINGLEWIN.flac` | sounds | WAV/WW_JINGLEWIN/1033 | WW_Jinglewin | 74777 |
+| `sounds/common/sounds/minigames/WW_PDOGBURROW.flac` | sounds | WAV/WW_PDOGBURROW/1033 | WW_pdogburrow | 31087 |
+| `sounds/common/sounds/NEWLUV04B.flac` | sounds | WAV/NEWLUV04B/1033 | newluv04b | 147791 |
+| `sounds/common/sounds/PERFUMEVIBE02.flac` | sounds | WAV/PERFUMEVIBE02/1033 | perfumevibe02 | 31001 |
+| `sounds/common/sounds/PERFUMEVIBE03.flac` | sounds | WAV/PERFUMEVIBE03/1033 | perfumevibe03 | 34756 |
+| `sounds/common/sounds/PERFUMEVIBE04.flac` (same bytes as `sounds/common/sounds/minigames/MOVECOMPLETED1.flac`) | sounds | WAV/PERFUMEVIBE04/1033 | perfumevibe04 | 32631 |
 | `sounds/common/strings.json` (same bytes as `common/strings.json`) | strings | 6/1/1033 |  | 37 |
 | `sounds/dogz/pe/.data.bin` (stored once, at `common/pe/.data.bin`) | pe |  |  | 4096 |
 | `sounds/dogz/pe/.rdata.bin` | pe |  |  | 4096 |
@@ -2721,7 +2721,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `sounds/dogz/pe/.text.bin` (stored once, at `common/pe/.text.bin`) | pe |  |  | 4096 |
 | `sounds/dogz/pe/debug.bin` | pe |  |  | 12897 |
 | `sounds/dogz/pe/headers.bin` | pe |  |  | 4096 |
-| `sounds/dogz/sounds.json` | sounds |  |  | 326614 |
+| `sounds/dogz/sounds.json` | sounds |  |  | 326621 |
 | `sounds/dogz/sounds/all/BRUSHFUR01.wav` (same bytes as `sounds/catz/sounds/all/CATBRUSHFUR01.wav`) | sounds | WAV/BRUSHFUR01/1033 | brushfur01 | 6682 |
 | `sounds/dogz/sounds/all/BRUSHFUR02.wav` (same bytes as `sounds/catz/sounds/all/CATBRUSHFUR02.wav`) | sounds | WAV/BRUSHFUR02/1033 | brushfur02 | 9178 |
 | `sounds/dogz/sounds/all/BRUSHFUR03.wav` (same bytes as `sounds/catz/sounds/all/CATBRUSHFUR03.wav`) | sounds | WAV/BRUSHFUR03/1033 | brushfur03 | 8984 |
@@ -3279,13 +3279,13 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `sounds/dogz/sounds/puppy/PS_INFANT07.wav` | sounds | WAV/PS_INFANT07/1033 | ps_infant07 | 3382 |
 | `sounds/dogz/sounds/puppy/PS_INFANT08.wav` | sounds | WAV/PS_INFANT08/1033 | ps_infant08 | 10192 |
 | `sounds/dogz/sounds/puppy/PS_INFANT09.wav` | sounds | WAV/PS_INFANT09/1033 | ps_infant09 | 6360 |
-| `sounds/dogz/sounds/puppy/PS_NEWBORNCRY01.wav` | sounds | WAV/PS_NEWBORNCRY01/1033 | ps_newborncry01 | 26194 |
-| `sounds/dogz/sounds/puppy/PS_NEWBORNCRY02.wav` | sounds | WAV/PS_NEWBORNCRY02/1033 | ps_newborncry02 | 50432 |
-| `sounds/dogz/sounds/puppy/PS_NEWBORNCRY03.wav` | sounds | WAV/PS_NEWBORNCRY03/1033 | ps_newborncry03 | 43360 |
-| `sounds/dogz/sounds/puppy/PS_NEWBORNCRY05.wav` | sounds | WAV/PS_NEWBORNCRY05/1033 | ps_newborncry05 | 23010 |
-| `sounds/dogz/sounds/puppy/PS_NEWBORNCRY06.wav` | sounds | WAV/PS_NEWBORNCRY06/1033 | ps_newborncry06 | 29150 |
-| `sounds/dogz/sounds/puppy/PS_NEWBORNCRY07.wav` | sounds | WAV/PS_NEWBORNCRY07/1033 | ps_newborncry07 | 23692 |
-| `sounds/dogz/sounds/puppy/PS_NEWBORNCRY08.wav` | sounds | WAV/PS_NEWBORNCRY08/1033 | ps_newborncry08 | 36766 |
+| `sounds/dogz/sounds/puppy/PS_NEWBORNCRY01.flac` | sounds | WAV/PS_NEWBORNCRY01/1033 | ps_newborncry01 | 12498 |
+| `sounds/dogz/sounds/puppy/PS_NEWBORNCRY02.flac` | sounds | WAV/PS_NEWBORNCRY02/1033 | ps_newborncry02 | 20565 |
+| `sounds/dogz/sounds/puppy/PS_NEWBORNCRY03.flac` | sounds | WAV/PS_NEWBORNCRY03/1033 | ps_newborncry03 | 20280 |
+| `sounds/dogz/sounds/puppy/PS_NEWBORNCRY05.flac` | sounds | WAV/PS_NEWBORNCRY05/1033 | ps_newborncry05 | 12469 |
+| `sounds/dogz/sounds/puppy/PS_NEWBORNCRY06.flac` | sounds | WAV/PS_NEWBORNCRY06/1033 | ps_newborncry06 | 15784 |
+| `sounds/dogz/sounds/puppy/PS_NEWBORNCRY07.flac` | sounds | WAV/PS_NEWBORNCRY07/1033 | ps_newborncry07 | 12747 |
+| `sounds/dogz/sounds/puppy/PS_NEWBORNCRY08.flac` | sounds | WAV/PS_NEWBORNCRY08/1033 | ps_newborncry08 | 16261 |
 | `sounds/dogz/sounds/puppy/PS_NEWBORNMOAN01.wav` | sounds | WAV/PS_NEWBORNMOAN01/1033 | ps_newbornmoan01 | 15830 |
 | `sounds/dogz/sounds/puppy/PS_NEWBORNMOAN02.wav` | sounds | WAV/PS_NEWBORNMOAN02/1033 | ps_newbornmoan02 | 10364 |
 | `sounds/dogz/sounds/puppy/PS_NEWBORNMOAN03.wav` | sounds | WAV/PS_NEWBORNMOAN03/1033 | ps_newbornmoan03 | 11596 |
@@ -3373,20 +3373,20 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Adoption Center/pe/.text.bin` | pe |  |  | 16384 |
 | `rooms/Adoption Center/pe/debug.bin` | pe |  |  | 68114 |
 | `rooms/Adoption Center/pe/headers.bin` | pe |  |  | 4096 |
-| `rooms/Adoption Center/sounds.json` | sounds |  |  | 2901 |
-| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRP03.wav` | sounds | WAV/ADPT_BIRDSCHIRP03/1033 | adpt_birdschirp03 | 13996 |
-| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRP18.wav` | sounds | WAV/ADPT_BIRDSCHIRP18/1033 | adpt_birdschirp18 | 21804 |
-| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRP19.wav` | sounds | WAV/ADPT_BIRDSCHIRP19/1033 | adpt_birdschirp19 | 5420 |
-| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING23.wav` | sounds | WAV/ADPT_BIRDSCHIRPING23/1033 | adpt_birdschirping23 | 14124 |
-| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING24.wav` | sounds | WAV/ADPT_BIRDSCHIRPING24/1033 | adpt_birdschirping24 | 41516 |
-| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING25.wav` | sounds | WAV/ADPT_BIRDSCHIRPING25/1033 | adpt_birdschirping25 | 51116 |
-| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING26.wav` | sounds | WAV/ADPT_BIRDSCHIRPING26/1033 | adpt_birdschirping26 | 35372 |
-| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING27.wav` | sounds | WAV/ADPT_BIRDSCHIRPING27/1033 | adpt_birdschirping27 | 40108 |
-| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING28.wav` | sounds | WAV/ADPT_BIRDSCHIRPING28/1033 | adpt_birdschirping28 | 20034 |
-| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING29.wav` | sounds | WAV/ADPT_BIRDSCHIRPING29/1033 | adpt_birdschirping29 | 23084 |
-| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING30.wav` | sounds | WAV/ADPT_BIRDSCHIRPING30/1033 | adpt_birdschirping30 | 26480 |
-| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING31.wav` | sounds | WAV/ADPT_BIRDSCHIRPING31/1033 | adpt_birdschirping31 | 28972 |
-| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING32.wav` | sounds | WAV/ADPT_BIRDSCHIRPING32/1033 | adpt_birdschirping32 | 48372 |
+| `rooms/Adoption Center/sounds.json` | sounds |  |  | 2914 |
+| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRP03.flac` | sounds | WAV/ADPT_BIRDSCHIRP03/1033 | adpt_birdschirp03 | 5598 |
+| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRP18.flac` | sounds | WAV/ADPT_BIRDSCHIRP18/1033 | adpt_birdschirp18 | 9494 |
+| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRP19.flac` | sounds | WAV/ADPT_BIRDSCHIRP19/1033 | adpt_birdschirp19 | 2568 |
+| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING23.flac` | sounds | WAV/ADPT_BIRDSCHIRPING23/1033 | adpt_birdschirping23 | 6589 |
+| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING24.flac` | sounds | WAV/ADPT_BIRDSCHIRPING24/1033 | adpt_birdschirping24 | 18476 |
+| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING25.flac` | sounds | WAV/ADPT_BIRDSCHIRPING25/1033 | adpt_birdschirping25 | 18733 |
+| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING26.flac` | sounds | WAV/ADPT_BIRDSCHIRPING26/1033 | adpt_birdschirping26 | 14631 |
+| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING27.flac` | sounds | WAV/ADPT_BIRDSCHIRPING27/1033 | adpt_birdschirping27 | 13551 |
+| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING28.flac` | sounds | WAV/ADPT_BIRDSCHIRPING28/1033 | adpt_birdschirping28 | 7964 |
+| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING29.flac` | sounds | WAV/ADPT_BIRDSCHIRPING29/1033 | adpt_birdschirping29 | 11637 |
+| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING30.flac` | sounds | WAV/ADPT_BIRDSCHIRPING30/1033 | adpt_birdschirping30 | 9815 |
+| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING31.flac` | sounds | WAV/ADPT_BIRDSCHIRPING31/1033 | adpt_birdschirping31 | 10452 |
+| `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING32.flac` | sounds | WAV/ADPT_BIRDSCHIRPING32/1033 | adpt_birdschirping32 | 23077 |
 | `rooms/Adoption Center/sprites/LARGEPOST.spr` | sprites | SPR/LARGEPOST/1033 |  | 2082812 |
 | `rooms/Adoption Center/sprites/SMALLPOST.spr` | sprites | SPR/SMALLPOST/1033 |  | 18078 |
 | `rooms/Adoption Center/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 123 |
@@ -3406,34 +3406,34 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Arabia/pe/.text.bin` | pe |  |  | 12288 |
 | `rooms/Arabia/pe/debug.bin` | pe |  |  | 60969 |
 | `rooms/Arabia/pe/headers.bin` | pe |  |  | 4096 |
-| `rooms/Arabia/sounds.json` | sounds |  |  | 5118 |
-| `rooms/Arabia/sounds/CAMEL01.wav` | sounds | WAV/CAMEL01/1033 | camel01 | 87848 |
-| `rooms/Arabia/sounds/CAMEL02.wav` | sounds | WAV/CAMEL02/1033 | camel02 | 46522 |
-| `rooms/Arabia/sounds/CREAK01.wav` | sounds | WAV/CREAK01/1033 | creak01 | 18102 |
-| `rooms/Arabia/sounds/CREAK02.wav` | sounds | WAV/CREAK02/1033 | creak02 | 84344 |
-| `rooms/Arabia/sounds/CREAK03.wav` | sounds | WAV/CREAK03/1033 | creak03 | 78394 |
-| `rooms/Arabia/sounds/ENV_ARABSTEP01.wav` | sounds | WAV/ENV_ARABSTEP01/1033 | env_arabstep01 | 199596 |
-| `rooms/Arabia/sounds/ENV_ARABSTREET01.wav` | sounds | WAV/ENV_ARABSTREET01/1033 | env_arabstreet01 | 265594 |
-| `rooms/Arabia/sounds/ENV_ARABSTREET02.wav` | sounds | WAV/ENV_ARABSTREET02/1033 | env_arabstreet02 | 285920 |
-| `rooms/Arabia/sounds/ENV_ARABSTREET03.wav` | sounds | WAV/ENV_ARABSTREET03/1033 | env_arabstreet03 | 241954 |
-| `rooms/Arabia/sounds/ENV_ARABSTREET04.wav` | sounds | WAV/ENV_ARABSTREET04/1033 | env_arabstreet04 | 290146 |
-| `rooms/Arabia/sounds/ENV_JINGLE01.wav` | sounds | WAV/ENV_JINGLE01/1033 | env_jingle01 | 165932 |
-| `rooms/Arabia/sounds/ENV_JINGLE02.wav` | sounds | WAV/ENV_JINGLE02/1033 | env_jingle02 | 45814 |
-| `rooms/Arabia/sounds/ENV_SAND01.wav` | sounds | WAV/ENV_SAND01/1033 | env_sand01 | 301358 |
-| `rooms/Arabia/sounds/ENV_SAND02.wav` | sounds | WAV/ENV_SAND02/1033 | env_sand02 | 250844 |
-| `rooms/Arabia/sounds/ENV_SAND03.wav` | sounds | WAV/ENV_SAND03/1033 | env_sand03 | 308908 |
-| `rooms/Arabia/sounds/ENV_WATER01.wav` | sounds | WAV/ENV_WATER01/1033 | env_water01 | 253398 |
-| `rooms/Arabia/sounds/ENV_WATER02.wav` | sounds | WAV/ENV_WATER02/1033 | env_water02 | 114998 |
-| `rooms/Arabia/sounds/ENV_WATER03.wav` | sounds | WAV/ENV_WATER03/1033 | env_water03 | 70016 |
-| `rooms/Arabia/sounds/HORSE01.wav` | sounds | WAV/HORSE01/1033 | horse01 | 135418 |
-| `rooms/Arabia/sounds/HORSE02.wav` | sounds | WAV/HORSE02/1033 | horse02 | 168740 |
-| `rooms/Arabia/sounds/HORSE03.wav` | sounds | WAV/HORSE03/1033 | horse03 | 183318 |
-| `rooms/Arabia/sounds/HORSE04.wav` | sounds | WAV/HORSE04/1033 | horse04 | 179152 |
-| `rooms/Arabia/sounds/HORSE05.wav` | sounds | WAV/HORSE05/1033 | horse05 | 218892 |
-| `rooms/Arabia/sounds/JEWELDR01.wav` | sounds | WAV/JEWELDR01/1033 | JEWELDR01 | 9924 |
-| `rooms/Arabia/sounds/JEWELDR02.wav` | sounds | WAV/JEWELDR02/1033 | JEWELDR02 | 4846 |
-| `rooms/Arabia/sounds/MOSQUITO05.wav` | sounds | WAV/MOSQUITO05/1033 | mosquito05 | 111070 |
-| `rooms/Arabia/sounds/MOSQUITO06.wav` | sounds | WAV/MOSQUITO06/1033 | mosquito06 | 202358 |
+| `rooms/Arabia/sounds.json` | sounds |  |  | 5145 |
+| `rooms/Arabia/sounds/CAMEL01.flac` | sounds | WAV/CAMEL01/1033 | camel01 | 31370 |
+| `rooms/Arabia/sounds/CAMEL02.flac` | sounds | WAV/CAMEL02/1033 | camel02 | 16015 |
+| `rooms/Arabia/sounds/CREAK01.flac` | sounds | WAV/CREAK01/1033 | creak01 | 14009 |
+| `rooms/Arabia/sounds/CREAK02.flac` | sounds | WAV/CREAK02/1033 | creak02 | 47750 |
+| `rooms/Arabia/sounds/CREAK03.flac` | sounds | WAV/CREAK03/1033 | creak03 | 42451 |
+| `rooms/Arabia/sounds/ENV_ARABSTEP01.flac` | sounds | WAV/ENV_ARABSTEP01/1033 | env_arabstep01 | 91871 |
+| `rooms/Arabia/sounds/ENV_ARABSTREET01.flac` | sounds | WAV/ENV_ARABSTREET01/1033 | env_arabstreet01 | 125165 |
+| `rooms/Arabia/sounds/ENV_ARABSTREET02.flac` | sounds | WAV/ENV_ARABSTREET02/1033 | env_arabstreet02 | 131929 |
+| `rooms/Arabia/sounds/ENV_ARABSTREET03.flac` | sounds | WAV/ENV_ARABSTREET03/1033 | env_arabstreet03 | 132928 |
+| `rooms/Arabia/sounds/ENV_ARABSTREET04.flac` | sounds | WAV/ENV_ARABSTREET04/1033 | env_arabstreet04 | 139178 |
+| `rooms/Arabia/sounds/ENV_JINGLE01.flac` | sounds | WAV/ENV_JINGLE01/1033 | env_jingle01 | 112778 |
+| `rooms/Arabia/sounds/ENV_JINGLE02.flac` | sounds | WAV/ENV_JINGLE02/1033 | env_jingle02 | 34378 |
+| `rooms/Arabia/sounds/ENV_SAND01.flac` | sounds | WAV/ENV_SAND01/1033 | env_sand01 | 147636 |
+| `rooms/Arabia/sounds/ENV_SAND02.flac` | sounds | WAV/ENV_SAND02/1033 | env_sand02 | 115561 |
+| `rooms/Arabia/sounds/ENV_SAND03.flac` | sounds | WAV/ENV_SAND03/1033 | env_sand03 | 166932 |
+| `rooms/Arabia/sounds/ENV_WATER01.flac` | sounds | WAV/ENV_WATER01/1033 | env_water01 | 161940 |
+| `rooms/Arabia/sounds/ENV_WATER02.flac` | sounds | WAV/ENV_WATER02/1033 | env_water02 | 68393 |
+| `rooms/Arabia/sounds/ENV_WATER03.flac` | sounds | WAV/ENV_WATER03/1033 | env_water03 | 34334 |
+| `rooms/Arabia/sounds/HORSE01.flac` | sounds | WAV/HORSE01/1033 | horse01 | 70607 |
+| `rooms/Arabia/sounds/HORSE02.flac` | sounds | WAV/HORSE02/1033 | horse02 | 75788 |
+| `rooms/Arabia/sounds/HORSE03.flac` | sounds | WAV/HORSE03/1033 | horse03 | 84443 |
+| `rooms/Arabia/sounds/HORSE04.flac` | sounds | WAV/HORSE04/1033 | horse04 | 91218 |
+| `rooms/Arabia/sounds/HORSE05.flac` | sounds | WAV/HORSE05/1033 | horse05 | 141838 |
+| `rooms/Arabia/sounds/JEWELDR01.flac` | sounds | WAV/JEWELDR01/1033 | JEWELDR01 | 5007 |
+| `rooms/Arabia/sounds/JEWELDR02.flac` | sounds | WAV/JEWELDR02/1033 | JEWELDR02 | 3411 |
+| `rooms/Arabia/sounds/MOSQUITO05.flac` | sounds | WAV/MOSQUITO05/1033 | mosquito05 | 68851 |
+| `rooms/Arabia/sounds/MOSQUITO06.flac` | sounds | WAV/MOSQUITO06/1033 | mosquito06 | 106892 |
 | `rooms/Arabia/sprites/VASELIDS.spr` | sprites | SPR/VASELIDS/1033 |  | 4110 |
 | `rooms/Arabia/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 97 |
 | `rooms/Arabia/surface maps/ARABIA.json` | surface maps | SRF/ARABIA/1033 |  | 14150 |
@@ -3455,10 +3455,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/AsianTemple/pe/.text.bin` | pe |  |  | 12288 |
 | `rooms/AsianTemple/pe/debug.bin` | pe |  |  | 64594 |
 | `rooms/AsianTemple/pe/headers.bin` | pe |  |  | 4096 |
-| `rooms/AsianTemple/sounds.json` | sounds |  |  | 618 |
-| `rooms/AsianTemple/sounds/ENVASIAN_CHIMES01.wav` | sounds | WAV/ENVASIAN_CHIMES01/1033 | ENVasian_chimes01 | 271368 |
-| `rooms/AsianTemple/sounds/ENVASIAN_CHIMES02.wav` | sounds | WAV/ENVASIAN_CHIMES02/1033 | ENVasian_chimes02 | 262160 |
-| `rooms/AsianTemple/sounds/ENVASIAN_GONG.wav` | sounds | WAV/ENVASIAN_GONG/1033 | ENVasian_gong | 332916 |
+| `rooms/AsianTemple/sounds.json` | sounds |  |  | 621 |
+| `rooms/AsianTemple/sounds/ENVASIAN_CHIMES01.flac` | sounds | WAV/ENVASIAN_CHIMES01/1033 | ENVasian_chimes01 | 136480 |
+| `rooms/AsianTemple/sounds/ENVASIAN_CHIMES02.flac` | sounds | WAV/ENVASIAN_CHIMES02/1033 | ENVasian_chimes02 | 143456 |
+| `rooms/AsianTemple/sounds/ENVASIAN_GONG.flac` | sounds | WAV/ENVASIAN_GONG/1033 | ENVasian_gong | 109218 |
 | `rooms/AsianTemple/sprites/DAYTOCLOUDY.spr` | sprites | SPR/DAYTOCLOUDY/1033 |  | 7264791 |
 | `rooms/AsianTemple/sprites/TEMPLERAIN.spr` | sprites | SPR/TEMPLERAIN/1033 |  | 318048 |
 | `rooms/AsianTemple/sprites/TEMPLESNOW.spr` | sprites | SPR/TEMPLESNOW/1033 |  | 2882815 |
@@ -3480,25 +3480,25 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Back Yard/pe/.text.bin` | pe |  |  | 20480 |
 | `rooms/Back Yard/pe/debug.bin` | pe |  |  | 72532 |
 | `rooms/Back Yard/pe/headers.bin` | pe |  |  | 4096 |
-| `rooms/Back Yard/sounds.json` | sounds |  |  | 7430 |
-| `rooms/Back Yard/sounds/ENV_BIRDSCHIRP03.wav` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRP03.wav`) | sounds | WAV/ENV_BIRDSCHIRP03/1033 | Env_birdschirp03 | 13996 |
-| `rooms/Back Yard/sounds/ENV_BIRDSCHIRP18.wav` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRP18.wav`) | sounds | WAV/ENV_BIRDSCHIRP18/1033 | Env_birdschirp18 | 21804 |
-| `rooms/Back Yard/sounds/ENV_BIRDSCHIRP19.wav` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRP19.wav`) | sounds | WAV/ENV_BIRDSCHIRP19/1033 | Env_birdschirp19 | 5420 |
-| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING00.wav` | sounds | WAV/ENV_BIRDSCHIRPING00/1033 | Env_birdschirping00 | 16788 |
-| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING14.wav` | sounds | WAV/ENV_BIRDSCHIRPING14/1033 | Env_birdschirping14 | 17684 |
-| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING15.wav` | sounds | WAV/ENV_BIRDSCHIRPING15/1033 | Env_birdschirping15 | 22424 |
-| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING20.wav` | sounds | WAV/ENV_BIRDSCHIRPING20/1033 | Env_birdschirping20 | 70604 |
-| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING21.wav` | sounds | WAV/ENV_BIRDSCHIRPING21/1033 | Env_birdschirping21 | 75014 |
-| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING23.wav` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING23.wav`) | sounds | WAV/ENV_BIRDSCHIRPING23/1033 | Env_birdschirping23 | 14124 |
-| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING24.wav` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING24.wav`) | sounds | WAV/ENV_BIRDSCHIRPING24/1033 | Env_birdschirping24 | 41516 |
-| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING25.wav` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING25.wav`) | sounds | WAV/ENV_BIRDSCHIRPING25/1033 | Env_birdschirping25 | 51116 |
-| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING26.wav` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING26.wav`) | sounds | WAV/ENV_BIRDSCHIRPING26/1033 | Env_birdschirping26 | 35372 |
-| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING27.wav` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING27.wav`) | sounds | WAV/ENV_BIRDSCHIRPING27/1033 | Env_birdschirping27 | 40108 |
-| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING28.wav` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING28.wav`) | sounds | WAV/ENV_BIRDSCHIRPING28/1033 | Env_birdschirping28 | 20034 |
-| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING29.wav` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING29.wav`) | sounds | WAV/ENV_BIRDSCHIRPING29/1033 | Env_birdschirping29 | 23084 |
-| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING30.wav` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING30.wav`) | sounds | WAV/ENV_BIRDSCHIRPING30/1033 | Env_birdschirping30 | 26480 |
-| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING31.wav` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING31.wav`) | sounds | WAV/ENV_BIRDSCHIRPING31/1033 | Env_birdschirping31 | 28972 |
-| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING32.wav` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING32.wav`) | sounds | WAV/ENV_BIRDSCHIRPING32/1033 | Env_birdschirping32 | 48372 |
+| `rooms/Back Yard/sounds.json` | sounds |  |  | 7449 |
+| `rooms/Back Yard/sounds/ENV_BIRDSCHIRP03.flac` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRP03.flac`) | sounds | WAV/ENV_BIRDSCHIRP03/1033 | Env_birdschirp03 | 5598 |
+| `rooms/Back Yard/sounds/ENV_BIRDSCHIRP18.flac` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRP18.flac`) | sounds | WAV/ENV_BIRDSCHIRP18/1033 | Env_birdschirp18 | 9494 |
+| `rooms/Back Yard/sounds/ENV_BIRDSCHIRP19.flac` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRP19.flac`) | sounds | WAV/ENV_BIRDSCHIRP19/1033 | Env_birdschirp19 | 2568 |
+| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING00.flac` | sounds | WAV/ENV_BIRDSCHIRPING00/1033 | Env_birdschirping00 | 6476 |
+| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING14.flac` | sounds | WAV/ENV_BIRDSCHIRPING14/1033 | Env_birdschirping14 | 6960 |
+| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING15.flac` | sounds | WAV/ENV_BIRDSCHIRPING15/1033 | Env_birdschirping15 | 8959 |
+| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING20.flac` | sounds | WAV/ENV_BIRDSCHIRPING20/1033 | Env_birdschirping20 | 29023 |
+| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING21.flac` | sounds | WAV/ENV_BIRDSCHIRPING21/1033 | Env_birdschirping21 | 28293 |
+| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING23.flac` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING23.flac`) | sounds | WAV/ENV_BIRDSCHIRPING23/1033 | Env_birdschirping23 | 6589 |
+| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING24.flac` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING24.flac`) | sounds | WAV/ENV_BIRDSCHIRPING24/1033 | Env_birdschirping24 | 18476 |
+| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING25.flac` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING25.flac`) | sounds | WAV/ENV_BIRDSCHIRPING25/1033 | Env_birdschirping25 | 18733 |
+| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING26.flac` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING26.flac`) | sounds | WAV/ENV_BIRDSCHIRPING26/1033 | Env_birdschirping26 | 14631 |
+| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING27.flac` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING27.flac`) | sounds | WAV/ENV_BIRDSCHIRPING27/1033 | Env_birdschirping27 | 13551 |
+| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING28.flac` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING28.flac`) | sounds | WAV/ENV_BIRDSCHIRPING28/1033 | Env_birdschirping28 | 7964 |
+| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING29.flac` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING29.flac`) | sounds | WAV/ENV_BIRDSCHIRPING29/1033 | Env_birdschirping29 | 11637 |
+| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING30.flac` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING30.flac`) | sounds | WAV/ENV_BIRDSCHIRPING30/1033 | Env_birdschirping30 | 9815 |
+| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING31.flac` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING31.flac`) | sounds | WAV/ENV_BIRDSCHIRPING31/1033 | Env_birdschirping31 | 10452 |
+| `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING32.flac` (same bytes as `rooms/Adoption Center/sounds/ADPT_BIRDSCHIRPING32.flac`) | sounds | WAV/ENV_BIRDSCHIRPING32/1033 | Env_birdschirping32 | 23077 |
 | `rooms/Back Yard/sounds/ENV_CHAINSAW00.wav` | sounds | WAV/ENV_CHAINSAW00/1033 | Env_chainsaw00 | 119196 |
 | `rooms/Back Yard/sounds/ENV_DISTANTBARKS01.wav` | sounds | WAV/ENV_DISTANTBARKS01/1033 | Env_distantbarks01 | 11456 |
 | `rooms/Back Yard/sounds/ENV_DISTANTBARKS02.wav` | sounds | WAV/ENV_DISTANTBARKS02/1033 | Env_distantbarks02 | 3612 |
@@ -3506,7 +3506,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Back Yard/sounds/ENV_DISTANTBARKS04.wav` | sounds | WAV/ENV_DISTANTBARKS04/1033 | Env_distantbarks04 | 7104 |
 | `rooms/Back Yard/sounds/ENV_DISTANTBARKS05.wav` | sounds | WAV/ENV_DISTANTBARKS05/1033 | Env_distantbarks05 | 13916 |
 | `rooms/Back Yard/sounds/ENV_DISTANTBARKS11.wav` | sounds | WAV/ENV_DISTANTBARKS11/1033 | Env_distantbarks11 | 11112 |
-| `rooms/Back Yard/sounds/ENV_FROGS00.wav` | sounds | WAV/ENV_FROGS00/1033 | Env_frogs00 | 52574 |
+| `rooms/Back Yard/sounds/ENV_FROGS00.flac` | sounds | WAV/ENV_FROGS00/1033 | Env_frogs00 | 22646 |
 | `rooms/Back Yard/sounds/ENV_HAMMERING02.wav` | sounds | WAV/ENV_HAMMERING02/1033 | Env_hammering02 | 16716 |
 | `rooms/Back Yard/sounds/ENV_HAMMERING10.wav` | sounds | WAV/ENV_HAMMERING10/1033 | Env_hammering10 | 23524 |
 | `rooms/Back Yard/sounds/ENV_HAMMERING11.wav` | sounds | WAV/ENV_HAMMERING11/1033 | Env_hammering11 | 31644 |
@@ -3538,29 +3538,29 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Beach/pe/.text.bin` | pe |  |  | 20480 |
 | `rooms/Beach/pe/debug.bin` | pe |  |  | 69852 |
 | `rooms/Beach/pe/headers.bin` | pe |  |  | 4096 |
-| `rooms/Beach/sounds.json` | sounds |  |  | 8271 |
-| `rooms/Beach/sounds/ENV_BOATHORNSOUNDS00.wav` | sounds | WAV/ENV_BOATHORNSOUNDS00/1033 | env_boathornsounds00 | 40212 |
-| `rooms/Beach/sounds/ENV_OCEAN01_9SEC.wav` | sounds | WAV/ENV_OCEAN01_9SEC/1033 | env_ocean01_9sec | 215692 |
-| `rooms/Beach/sounds/ENV_OCEAN03_9SEC.wav` | sounds | WAV/ENV_OCEAN03_9SEC/1033 | env_ocean03_9sec | 211518 |
-| `rooms/Beach/sounds/ENV_OCEAN05_13SEC.wav` | sounds | WAV/ENV_OCEAN05_13SEC/1033 | env_ocean05_13sec | 288038 |
-| `rooms/Beach/sounds/ENV_OCEAN10_9SEC.wav` | sounds | WAV/ENV_OCEAN10_9SEC/1033 | env_ocean10_9sec | 198996 |
-| `rooms/Beach/sounds/ENV_OKOCEAN06_13SEC.wav` | sounds | WAV/ENV_OKOCEAN06_13SEC/1033 | env_okocean06_13sec | 293604 |
-| `rooms/Beach/sounds/ENV_OKOCEAN08_6SEC.wav` | sounds | WAV/ENV_OKOCEAN08_6SEC/1033 | env_okocean08_6sec | 140564 |
-| `rooms/Beach/sounds/ENV_PLANEOVERHEAD01.wav` | sounds | WAV/ENV_PLANEOVERHEAD01/1033 | env_Planeoverhead01 | 218742 |
-| `rooms/Beach/sounds/ENV_SEAGULLS00.wav` | sounds | WAV/ENV_SEAGULLS00/1033 | env_seagulls00 | 60070 |
-| `rooms/Beach/sounds/ENV_SEAGULLS01.wav` | sounds | WAV/ENV_SEAGULLS01/1033 | env_seagulls01 | 40744 |
-| `rooms/Beach/sounds/ENV_SEAGULLS02.wav` | sounds | WAV/ENV_SEAGULLS02/1033 | env_seagulls02 | 15548 |
-| `rooms/Beach/sounds/ENV_SEAGULLS06.wav` | sounds | WAV/ENV_SEAGULLS06/1033 | env_seagulls06 | 43166 |
-| `rooms/Beach/sounds/ENV_SEAGULLS07.wav` | sounds | WAV/ENV_SEAGULLS07/1033 | env_seagulls07 | 45588 |
-| `rooms/Beach/sounds/ENV_SEAGULLS08.wav` | sounds | WAV/ENV_SEAGULLS08/1033 | env_seagulls08 | 27662 |
-| `rooms/Beach/sounds/ENV_SEAGULLS12.wav` | sounds | WAV/ENV_SEAGULLS12/1033 | env_seagulls12 | 52614 |
-| `rooms/Beach/sounds/ENV_SEAGULLS13.wav` | sounds | WAV/ENV_SEAGULLS13/1033 | env_seagulls13 | 15790 |
-| `rooms/Beach/sounds/ENV_SEAGULLS14.wav` | sounds | WAV/ENV_SEAGULLS14/1033 | env_seagulls14 | 67390 |
-| `rooms/Beach/sounds/ENV_SEAGULLS18.wav` | sounds | WAV/ENV_SEAGULLS18/1033 | env_seagulls18 | 86190 |
-| `rooms/Beach/sounds/ENV_SEAGULLS20.wav` | sounds | WAV/ENV_SEAGULLS20/1033 | env_seagulls20 | 27232 |
-| `rooms/Beach/sounds/ENV_SEAGULLS20B.wav` | sounds | WAV/ENV_SEAGULLS20B/1033 | env_seagulls20b | 79250 |
-| `rooms/Beach/sounds/ENV_SEAGULLS22.wav` | sounds | WAV/ENV_SEAGULLS22/1033 | env_seagulls22 | 97686 |
-| `rooms/Beach/sounds/ENV_SEAGULLS25.wav` | sounds | WAV/ENV_SEAGULLS25/1033 | env_seagulls25 | 134024 |
+| `rooms/Beach/sounds.json` | sounds |  |  | 8293 |
+| `rooms/Beach/sounds/ENV_BOATHORNSOUNDS00.flac` | sounds | WAV/ENV_BOATHORNSOUNDS00/1033 | env_boathornsounds00 | 12076 |
+| `rooms/Beach/sounds/ENV_OCEAN01_9SEC.flac` | sounds | WAV/ENV_OCEAN01_9SEC/1033 | env_ocean01_9sec | 74667 |
+| `rooms/Beach/sounds/ENV_OCEAN03_9SEC.flac` | sounds | WAV/ENV_OCEAN03_9SEC/1033 | env_ocean03_9sec | 70199 |
+| `rooms/Beach/sounds/ENV_OCEAN05_13SEC.flac` | sounds | WAV/ENV_OCEAN05_13SEC/1033 | env_ocean05_13sec | 80602 |
+| `rooms/Beach/sounds/ENV_OCEAN10_9SEC.flac` | sounds | WAV/ENV_OCEAN10_9SEC/1033 | env_ocean10_9sec | 77618 |
+| `rooms/Beach/sounds/ENV_OKOCEAN06_13SEC.flac` | sounds | WAV/ENV_OKOCEAN06_13SEC/1033 | env_okocean06_13sec | 86556 |
+| `rooms/Beach/sounds/ENV_OKOCEAN08_6SEC.flac` | sounds | WAV/ENV_OKOCEAN08_6SEC/1033 | env_okocean08_6sec | 44893 |
+| `rooms/Beach/sounds/ENV_PLANEOVERHEAD01.flac` | sounds | WAV/ENV_PLANEOVERHEAD01/1033 | env_Planeoverhead01 | 67045 |
+| `rooms/Beach/sounds/ENV_SEAGULLS00.flac` | sounds | WAV/ENV_SEAGULLS00/1033 | env_seagulls00 | 25933 |
+| `rooms/Beach/sounds/ENV_SEAGULLS01.flac` | sounds | WAV/ENV_SEAGULLS01/1033 | env_seagulls01 | 18989 |
+| `rooms/Beach/sounds/ENV_SEAGULLS02.flac` | sounds | WAV/ENV_SEAGULLS02/1033 | env_seagulls02 | 7995 |
+| `rooms/Beach/sounds/ENV_SEAGULLS06.flac` | sounds | WAV/ENV_SEAGULLS06/1033 | env_seagulls06 | 20390 |
+| `rooms/Beach/sounds/ENV_SEAGULLS07.flac` | sounds | WAV/ENV_SEAGULLS07/1033 | env_seagulls07 | 27794 |
+| `rooms/Beach/sounds/ENV_SEAGULLS08.flac` | sounds | WAV/ENV_SEAGULLS08/1033 | env_seagulls08 | 16122 |
+| `rooms/Beach/sounds/ENV_SEAGULLS12.flac` | sounds | WAV/ENV_SEAGULLS12/1033 | env_seagulls12 | 24550 |
+| `rooms/Beach/sounds/ENV_SEAGULLS13.flac` | sounds | WAV/ENV_SEAGULLS13/1033 | env_seagulls13 | 6254 |
+| `rooms/Beach/sounds/ENV_SEAGULLS14.flac` | sounds | WAV/ENV_SEAGULLS14/1033 | env_seagulls14 | 32910 |
+| `rooms/Beach/sounds/ENV_SEAGULLS18.flac` | sounds | WAV/ENV_SEAGULLS18/1033 | env_seagulls18 | 49276 |
+| `rooms/Beach/sounds/ENV_SEAGULLS20.flac` | sounds | WAV/ENV_SEAGULLS20/1033 | env_seagulls20 | 16900 |
+| `rooms/Beach/sounds/ENV_SEAGULLS20B.flac` | sounds | WAV/ENV_SEAGULLS20B/1033 | env_seagulls20b | 41320 |
+| `rooms/Beach/sounds/ENV_SEAGULLS22.flac` | sounds | WAV/ENV_SEAGULLS22/1033 | env_seagulls22 | 51215 |
+| `rooms/Beach/sounds/ENV_SEAGULLS25.flac` | sounds | WAV/ENV_SEAGULLS25/1033 | env_seagulls25 | 81120 |
 | `rooms/Beach/sounds/ENV_WATERONSANDINOUT00.wav` | sounds | WAV/ENV_WATERONSANDINOUT00/1033 | env_wateronsandinout00 | 66356 |
 | `rooms/Beach/sounds/ENV_WATERONSANDINOUT01.wav` | sounds | WAV/ENV_WATERONSANDINOUT01/1033 | env_wateronsandinout01 | 59408 |
 | `rooms/Beach/sounds/ENV_WATERONSANDINOUT02.wav` | sounds | WAV/ENV_WATERONSANDINOUT02/1033 | env_wateronsandinout02 | 66348 |
@@ -3586,37 +3586,37 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Circus/pe/.text.bin` | pe |  |  | 20480 |
 | `rooms/Circus/pe/debug.bin` | pe |  |  | 74253 |
 | `rooms/Circus/pe/headers.bin` | pe |  |  | 4096 |
-| `rooms/Circus/sounds.json` | sounds |  |  | 5400 |
-| `rooms/Circus/sounds/AUD_CLAP01.wav` (same bytes as `sounds/common/sounds/minigames/CLAP1.wav`) | sounds | WAV/AUD_CLAP01/1033 | aud_clap01 | 78374 |
-| `rooms/Circus/sounds/AUD_CLAP02.wav` (same bytes as `sounds/common/sounds/minigames/CLAP2.wav`) | sounds | WAV/AUD_CLAP02/1033 | aud_clap02 | 91214 |
-| `rooms/Circus/sounds/AUD_CLAP03.wav` (same bytes as `sounds/common/sounds/minigames/CLAP3.wav`) | sounds | WAV/AUD_CLAP03/1033 | aud_clap03 | 112968 |
-| `rooms/Circus/sounds/AUDIENCE_AHH01.wav` (same bytes as `sounds/common/sounds/minigames/AHH1.wav`) | sounds | WAV/AUDIENCE_AHH01/1033 | audience_ahh01 | 82464 |
-| `rooms/Circus/sounds/AUDIENCE_AHH02.wav` (same bytes as `sounds/common/sounds/minigames/AHH2.wav`) | sounds | WAV/AUDIENCE_AHH02/1033 | audience_ahh02 | 84420 |
-| `rooms/Circus/sounds/BASEDRUM.wav` | sounds | WAV/BASEDRUM/1033 | basedrum | 38388 |
-| `rooms/Circus/sounds/BELL.wav` | sounds | WAV/BELL/1033 | bell | 41472 |
-| `rooms/Circus/sounds/CYMBAL01.wav` | sounds | WAV/CYMBAL01/1033 | cymbal01 | 99682 |
-| `rooms/Circus/sounds/CYMBAL02.wav` | sounds | WAV/CYMBAL02/1033 | cymbal02 | 95234 |
-| `rooms/Circus/sounds/CYMBAL03.wav` | sounds | WAV/CYMBAL03/1033 | cymbal03 | 114114 |
-| `rooms/Circus/sounds/CYMBAL04.wav` | sounds | WAV/CYMBAL04/1033 | cymbal04 | 97856 |
-| `rooms/Circus/sounds/DRUM01.wav` | sounds | WAV/DRUM01/1033 | drum01 | 50580 |
-| `rooms/Circus/sounds/DRUM02.wav` | sounds | WAV/DRUM02/1033 | drum02 | 57182 |
-| `rooms/Circus/sounds/DRUM03.wav` | sounds | WAV/DRUM03/1033 | drum03 | 39326 |
-| `rooms/Circus/sounds/DRUM04.wav` | sounds | WAV/DRUM04/1033 | drum04 | 35300 |
-| `rooms/Circus/sounds/ELEPHANT01.wav` | sounds | WAV/ELEPHANT01/1033 | elephant01 | 79170 |
-| `rooms/Circus/sounds/ELEPHANT02.wav` | sounds | WAV/ELEPHANT02/1033 | elephant02 | 94116 |
-| `rooms/Circus/sounds/HORSE01.wav` (same bytes as `rooms/Arabia/sounds/HORSE01.wav`) | sounds | WAV/HORSE01/1033 | horse01 | 135418 |
-| `rooms/Circus/sounds/HORSE02.wav` (same bytes as `rooms/Arabia/sounds/HORSE02.wav`) | sounds | WAV/HORSE02/1033 | horse02 | 168740 |
-| `rooms/Circus/sounds/HORSE03.wav` (same bytes as `rooms/Arabia/sounds/HORSE03.wav`) | sounds | WAV/HORSE03/1033 | horse03 | 183318 |
-| `rooms/Circus/sounds/HORSE04.wav` (same bytes as `rooms/Arabia/sounds/HORSE04.wav`) | sounds | WAV/HORSE04/1033 | horse04 | 179152 |
-| `rooms/Circus/sounds/ORGAN01.wav` | sounds | WAV/ORGAN01/1033 | Organ01 | 211724 |
-| `rooms/Circus/sounds/ORGAN02.wav` | sounds | WAV/ORGAN02/1033 | Organ02 | 211724 |
-| `rooms/Circus/sounds/ORGAN03.wav` | sounds | WAV/ORGAN03/1033 | Organ03 | 211724 |
-| `rooms/Circus/sounds/ORGAN04.wav` | sounds | WAV/ORGAN04/1033 | Organ04 | 211724 |
-| `rooms/Circus/sounds/ORGAN05.wav` | sounds | WAV/ORGAN05/1033 | Organ05 | 211724 |
-| `rooms/Circus/sounds/TRUMPET1.wav` (same bytes as `sounds/common/sounds/minigames/VICTORY1.wav`) | sounds | WAV/TRUMPET1/1033 | trumpet1 | 64428 |
-| `rooms/Circus/sounds/TRUMPET2.wav` | sounds | WAV/TRUMPET2/1033 | trumpet2 | 94764 |
-| `rooms/Circus/sounds/TUBA.wav` | sounds | WAV/TUBA/1033 | tuba | 50496 |
-| `rooms/Circus/sounds/XYLOPHONE.wav` (same bytes as `sounds/common/sounds/minigames/MOVECOMPLETED2.wav`) | sounds | WAV/XYLOPHONE/1033 | xylophone | 44098 |
+| `rooms/Circus/sounds.json` | sounds |  |  | 5430 |
+| `rooms/Circus/sounds/AUD_CLAP01.flac` (same bytes as `sounds/common/sounds/minigames/CLAP1.flac`) | sounds | WAV/AUD_CLAP01/1033 | aud_clap01 | 44377 |
+| `rooms/Circus/sounds/AUD_CLAP02.flac` (same bytes as `sounds/common/sounds/minigames/CLAP2.flac`) | sounds | WAV/AUD_CLAP02/1033 | aud_clap02 | 58371 |
+| `rooms/Circus/sounds/AUD_CLAP03.flac` (same bytes as `sounds/common/sounds/minigames/CLAP3.flac`) | sounds | WAV/AUD_CLAP03/1033 | aud_clap03 | 67673 |
+| `rooms/Circus/sounds/AUDIENCE_AHH01.flac` (same bytes as `sounds/common/sounds/minigames/AHH1.flac`) | sounds | WAV/AUDIENCE_AHH01/1033 | audience_ahh01 | 36256 |
+| `rooms/Circus/sounds/AUDIENCE_AHH02.flac` (same bytes as `sounds/common/sounds/minigames/AHH2.flac`) | sounds | WAV/AUDIENCE_AHH02/1033 | audience_ahh02 | 42056 |
+| `rooms/Circus/sounds/BASEDRUM.flac` | sounds | WAV/BASEDRUM/1033 | basedrum | 2695 |
+| `rooms/Circus/sounds/BELL.flac` | sounds | WAV/BELL/1033 | bell | 22054 |
+| `rooms/Circus/sounds/CYMBAL01.flac` | sounds | WAV/CYMBAL01/1033 | cymbal01 | 64564 |
+| `rooms/Circus/sounds/CYMBAL02.flac` | sounds | WAV/CYMBAL02/1033 | cymbal02 | 66735 |
+| `rooms/Circus/sounds/CYMBAL03.flac` | sounds | WAV/CYMBAL03/1033 | cymbal03 | 75982 |
+| `rooms/Circus/sounds/CYMBAL04.flac` | sounds | WAV/CYMBAL04/1033 | cymbal04 | 69130 |
+| `rooms/Circus/sounds/DRUM01.flac` | sounds | WAV/DRUM01/1033 | drum01 | 24822 |
+| `rooms/Circus/sounds/DRUM02.flac` | sounds | WAV/DRUM02/1033 | drum02 | 35155 |
+| `rooms/Circus/sounds/DRUM03.flac` | sounds | WAV/DRUM03/1033 | drum03 | 23746 |
+| `rooms/Circus/sounds/DRUM04.flac` | sounds | WAV/DRUM04/1033 | drum04 | 18574 |
+| `rooms/Circus/sounds/ELEPHANT01.flac` | sounds | WAV/ELEPHANT01/1033 | elephant01 | 38191 |
+| `rooms/Circus/sounds/ELEPHANT02.flac` | sounds | WAV/ELEPHANT02/1033 | elephant02 | 42844 |
+| `rooms/Circus/sounds/HORSE01.flac` (same bytes as `rooms/Arabia/sounds/HORSE01.flac`) | sounds | WAV/HORSE01/1033 | horse01 | 70607 |
+| `rooms/Circus/sounds/HORSE02.flac` (same bytes as `rooms/Arabia/sounds/HORSE02.flac`) | sounds | WAV/HORSE02/1033 | horse02 | 75788 |
+| `rooms/Circus/sounds/HORSE03.flac` (same bytes as `rooms/Arabia/sounds/HORSE03.flac`) | sounds | WAV/HORSE03/1033 | horse03 | 84443 |
+| `rooms/Circus/sounds/HORSE04.flac` (same bytes as `rooms/Arabia/sounds/HORSE04.flac`) | sounds | WAV/HORSE04/1033 | horse04 | 91218 |
+| `rooms/Circus/sounds/ORGAN01.flac` | sounds | WAV/ORGAN01/1033 | Organ01 | 79086 |
+| `rooms/Circus/sounds/ORGAN02.flac` | sounds | WAV/ORGAN02/1033 | Organ02 | 77357 |
+| `rooms/Circus/sounds/ORGAN03.flac` | sounds | WAV/ORGAN03/1033 | Organ03 | 73144 |
+| `rooms/Circus/sounds/ORGAN04.flac` | sounds | WAV/ORGAN04/1033 | Organ04 | 79851 |
+| `rooms/Circus/sounds/ORGAN05.flac` | sounds | WAV/ORGAN05/1033 | Organ05 | 80192 |
+| `rooms/Circus/sounds/TRUMPET1.flac` (same bytes as `sounds/common/sounds/minigames/VICTORY1.flac`) | sounds | WAV/TRUMPET1/1033 | trumpet1 | 45225 |
+| `rooms/Circus/sounds/TRUMPET2.flac` | sounds | WAV/TRUMPET2/1033 | trumpet2 | 70201 |
+| `rooms/Circus/sounds/TUBA.flac` | sounds | WAV/TUBA/1033 | tuba | 33675 |
+| `rooms/Circus/sounds/XYLOPHONE.flac` (same bytes as `sounds/common/sounds/minigames/MOVECOMPLETED2.flac`) | sounds | WAV/XYLOPHONE/1033 | xylophone | 31062 |
 | `rooms/Circus/sprites/BAND_X1.spr` | sprites | SPR/BAND_X1/1033 |  | 779385 |
 | `rooms/Circus/sprites/BLLN_M1.spr` | sprites | SPR/BLLN_M1/1033 |  | 59876 |
 | `rooms/Circus/sprites/DIAL01.spr` | sprites | SPR/DIAL01/1033 |  | 15565 |
@@ -3647,31 +3647,31 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Family Room/pe/.text.bin` | pe |  |  | 20480 |
 | `rooms/Family Room/pe/debug.bin` | pe |  |  | 75586 |
 | `rooms/Family Room/pe/headers.bin` | pe |  |  | 4096 |
-| `rooms/Family Room/sounds.json` | sounds |  |  | 5217 |
+| `rooms/Family Room/sounds.json` | sounds |  |  | 5233 |
 | `rooms/Family Room/sounds/ENV_FIRECRACKLE1.wav` | sounds | WAV/ENV_FIRECRACKLE1/1033 | env_firecrackle1 | 84260 |
 | `rooms/Family Room/sounds/ENV_FIRECRACKLE2.wav` | sounds | WAV/ENV_FIRECRACKLE2/1033 | env_firecrackle2 | 44400 |
 | `rooms/Family Room/sounds/ENV_FIRECRACKLE3.wav` | sounds | WAV/ENV_FIRECRACKLE3/1033 | env_firecrackle3 | 102204 |
 | `rooms/Family Room/sounds/ENV_FIREHISSFADEOUT.wav` | sounds | WAV/ENV_FIREHISSFADEOUT/1033 | env_firehissfadeout | 7284 |
-| `rooms/Family Room/sounds/ENV_FIREHISSLOOP.wav` | sounds | WAV/ENV_FIREHISSLOOP/1033 | env_firehissloop | 136592 |
+| `rooms/Family Room/sounds/ENV_FIREHISSLOOP.flac` | sounds | WAV/ENV_FIREHISSLOOP/1033 | env_firehissloop | 65544 |
 | `rooms/Family Room/sounds/ENV_FIREPLACESWITCH02.wav` | sounds | WAV/ENV_FIREPLACESWITCH02/1033 | env_fireplaceswitch02 | 1000 |
 | `rooms/Family Room/sounds/ENV_FIREPLACESWITCH04.wav` | sounds | WAV/ENV_FIREPLACESWITCH04/1033 | env_fireplaceswitch04 | 1284 |
 | `rooms/Family Room/sounds/ENV_FIREPLACESWITCH05.wav` | sounds | WAV/ENV_FIREPLACESWITCH05/1033 | env_fireplaceswitch05 | 1196 |
 | `rooms/Family Room/sounds/ENV_FIREPLACETURNON01.wav` | sounds | WAV/ENV_FIREPLACETURNON01/1033 | env_fireplaceturnon01 | 9468 |
-| `rooms/Family Room/sounds/FMRM_BIRDSCHIRP03.wav` | sounds | WAV/FMRM_BIRDSCHIRP03/1033 | fmrm_birdschirp03 | 13996 |
-| `rooms/Family Room/sounds/FMRM_BIRDSCHIRP18.wav` | sounds | WAV/FMRM_BIRDSCHIRP18/1033 | fmrm_birdschirp18 | 21804 |
-| `rooms/Family Room/sounds/FMRM_BIRDSCHIRP19.wav` | sounds | WAV/FMRM_BIRDSCHIRP19/1033 | fmrm_birdschirp19 | 5420 |
-| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING23.wav` | sounds | WAV/FMRM_BIRDSCHIRPING23/1033 | fmrm_birdschirping23 | 14124 |
-| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING24.wav` | sounds | WAV/FMRM_BIRDSCHIRPING24/1033 | fmrm_birdschirping24 | 41516 |
-| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING25.wav` | sounds | WAV/FMRM_BIRDSCHIRPING25/1033 | fmrm_birdschirping25 | 51116 |
-| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING26.wav` | sounds | WAV/FMRM_BIRDSCHIRPING26/1033 | fmrm_birdschirping26 | 35372 |
-| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING27.wav` | sounds | WAV/FMRM_BIRDSCHIRPING27/1033 | fmrm_birdschirping27 | 40108 |
-| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING28.wav` | sounds | WAV/FMRM_BIRDSCHIRPING28/1033 | fmrm_birdschirping28 | 20034 |
-| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING29.wav` | sounds | WAV/FMRM_BIRDSCHIRPING29/1033 | fmrm_birdschirping29 | 23084 |
-| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING30.wav` | sounds | WAV/FMRM_BIRDSCHIRPING30/1033 | fmrm_birdschirping30 | 26480 |
-| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING31.wav` | sounds | WAV/FMRM_BIRDSCHIRPING31/1033 | fmrm_birdschirping31 | 28972 |
-| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING32.wav` | sounds | WAV/FMRM_BIRDSCHIRPING32/1033 | fmrm_birdschirping32 | 48372 |
-| `rooms/Family Room/sounds/FMRM_WINDOWCLOSE.wav` | sounds | WAV/FMRM_WINDOWCLOSE/1033 | fmrm_windowclose | 20026 |
-| `rooms/Family Room/sounds/FMRM_WINDOWOPEN.wav` | sounds | WAV/FMRM_WINDOWOPEN/1033 | fmrm_windowopen | 15892 |
+| `rooms/Family Room/sounds/FMRM_BIRDSCHIRP03.flac` | sounds | WAV/FMRM_BIRDSCHIRP03/1033 | fmrm_birdschirp03 | 4622 |
+| `rooms/Family Room/sounds/FMRM_BIRDSCHIRP18.flac` | sounds | WAV/FMRM_BIRDSCHIRP18/1033 | fmrm_birdschirp18 | 7736 |
+| `rooms/Family Room/sounds/FMRM_BIRDSCHIRP19.flac` | sounds | WAV/FMRM_BIRDSCHIRP19/1033 | fmrm_birdschirp19 | 2126 |
+| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING23.flac` | sounds | WAV/FMRM_BIRDSCHIRPING23/1033 | fmrm_birdschirping23 | 5455 |
+| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING24.flac` | sounds | WAV/FMRM_BIRDSCHIRPING24/1033 | fmrm_birdschirping24 | 15234 |
+| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING25.flac` | sounds | WAV/FMRM_BIRDSCHIRPING25/1033 | fmrm_birdschirping25 | 14869 |
+| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING26.flac` | sounds | WAV/FMRM_BIRDSCHIRPING26/1033 | fmrm_birdschirping26 | 11868 |
+| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING27.flac` | sounds | WAV/FMRM_BIRDSCHIRPING27/1033 | fmrm_birdschirping27 | 10765 |
+| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING28.flac` | sounds | WAV/FMRM_BIRDSCHIRPING28/1033 | fmrm_birdschirping28 | 6416 |
+| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING29.flac` | sounds | WAV/FMRM_BIRDSCHIRPING29/1033 | fmrm_birdschirping29 | 9760 |
+| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING30.flac` | sounds | WAV/FMRM_BIRDSCHIRPING30/1033 | fmrm_birdschirping30 | 8038 |
+| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING31.flac` | sounds | WAV/FMRM_BIRDSCHIRPING31/1033 | fmrm_birdschirping31 | 8504 |
+| `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING32.flac` | sounds | WAV/FMRM_BIRDSCHIRPING32/1033 | fmrm_birdschirping32 | 19123 |
+| `rooms/Family Room/sounds/FMRM_WINDOWCLOSE.flac` | sounds | WAV/FMRM_WINDOWCLOSE/1033 | fmrm_windowclose | 10054 |
+| `rooms/Family Room/sounds/FMRM_WINDOWOPEN.flac` | sounds | WAV/FMRM_WINDOWOPEN/1033 | fmrm_windowopen | 8215 |
 | `rooms/Family Room/sprites/DAYTOCLOUDY.spr` | sprites | SPR/DAYTOCLOUDY/1033 |  | 4300380 |
 | `rooms/Family Room/sprites/FAMILYROOM_FIRE.spr` | sprites | SPR/FAMILYROOM_FIRE/1033 |  | 1901490 |
 | `rooms/Family Room/sprites/FAMILYROOM_LAIR_A.spr` | sprites | SPR/FAMILYROOM_LAIR_A/1033 |  | 6588 |
@@ -3716,11 +3716,11 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Haunted Mansion/pe/.text.bin` | pe |  |  | 16384 |
 | `rooms/Haunted Mansion/pe/debug.bin` | pe |  |  | 74334 |
 | `rooms/Haunted Mansion/pe/headers.bin` | pe |  |  | 4096 |
-| `rooms/Haunted Mansion/sounds.json` | sounds |  |  | 828 |
-| `rooms/Haunted Mansion/sounds/ENVHM_CHAINS.wav` | sounds | WAV/ENVHM_CHAINS/1033 | ENVhm_chains | 186382 |
-| `rooms/Haunted Mansion/sounds/ENVHM_CHUCKLE.wav` | sounds | WAV/ENVHM_CHUCKLE/1033 | ENVhm_chuckle | 188066 |
-| `rooms/Haunted Mansion/sounds/ENVHM_CLOCKTICK.wav` | sounds | WAV/ENVHM_CLOCKTICK/1033 | ENVhm_clocktick | 429936 |
-| `rooms/Haunted Mansion/sounds/ENVHM_LIGHTNING.wav` | sounds | WAV/ENVHM_LIGHTNING/1033 | ENVhm_lightning | 278902 |
+| `rooms/Haunted Mansion/sounds.json` | sounds |  |  | 832 |
+| `rooms/Haunted Mansion/sounds/ENVHM_CHAINS.flac` | sounds | WAV/ENVHM_CHAINS/1033 | ENVhm_chains | 97907 |
+| `rooms/Haunted Mansion/sounds/ENVHM_CHUCKLE.flac` | sounds | WAV/ENVHM_CHUCKLE/1033 | ENVhm_chuckle | 113623 |
+| `rooms/Haunted Mansion/sounds/ENVHM_CLOCKTICK.flac` | sounds | WAV/ENVHM_CLOCKTICK/1033 | ENVhm_clocktick | 174876 |
+| `rooms/Haunted Mansion/sounds/ENVHM_LIGHTNING.flac` | sounds | WAV/ENVHM_LIGHTNING/1033 | ENVhm_lightning | 108707 |
 | `rooms/Haunted Mansion/sprites/BAT.spr` | sprites | SPR/BAT/1033 |  | 28517 |
 | `rooms/Haunted Mansion/sprites/EYES.spr` | sprites | SPR/EYES/1033 |  | 4524 |
 | `rooms/Haunted Mansion/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 123 |
@@ -3738,46 +3738,46 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Kitchen/pe/.text.bin` | pe |  |  | 16384 |
 | `rooms/Kitchen/pe/debug.bin` | pe |  |  | 67758 |
 | `rooms/Kitchen/pe/headers.bin` | pe |  |  | 4096 |
-| `rooms/Kitchen/sounds.json` | sounds |  |  | 8992 |
-| `rooms/Kitchen/sounds/ENV_CABINETCLOSE00.wav` | sounds | WAV/ENV_CABINETCLOSE00/1033 | env_cabinetclose00 | 17822 |
-| `rooms/Kitchen/sounds/ENV_CABINETCLOSE02.wav` | sounds | WAV/ENV_CABINETCLOSE02/1033 | env_cabinetclose02 | 16920 |
-| `rooms/Kitchen/sounds/ENV_CABINETCLOSE13.wav` | sounds | WAV/ENV_CABINETCLOSE13/1033 | env_cabinetclose13 | 20900 |
-| `rooms/Kitchen/sounds/ENV_CABINTETOPEN00.wav` | sounds | WAV/ENV_CABINTETOPEN00/1033 | env_cabintetopen00 | 19320 |
-| `rooms/Kitchen/sounds/ENV_CABINTETOPEN01.wav` | sounds | WAV/ENV_CABINTETOPEN01/1033 | env_cabintetopen01 | 14684 |
-| `rooms/Kitchen/sounds/ENV_CABINTETOPEN08.wav` (same bytes as `rooms/Family Room/sounds/FMRM_WINDOWOPEN.wav`) | sounds | WAV/ENV_CABINTETOPEN08/1033 | env_cabintetopen08 | 15892 |
-| `rooms/Kitchen/sounds/ENV_CABINTETOPEN09.wav` (same bytes as `rooms/Family Room/sounds/FMRM_WINDOWCLOSE.wav`) | sounds | WAV/ENV_CABINTETOPEN09/1033 | env_cabintetopen09 | 20026 |
-| `rooms/Kitchen/sounds/ENV_FRIDGECLOSE00.wav` | sounds | WAV/ENV_FRIDGECLOSE00/1033 | env_fridgeclose00 | 28520 |
-| `rooms/Kitchen/sounds/ENV_FRIDGECLOSE02.wav` | sounds | WAV/ENV_FRIDGECLOSE02/1033 | env_fridgeclose02 | 28520 |
-| `rooms/Kitchen/sounds/ENV_FRIDGECLOSE13.wav` | sounds | WAV/ENV_FRIDGECLOSE13/1033 | env_fridgeclose13 | 28520 |
+| `rooms/Kitchen/sounds.json` | sounds |  |  | 9024 |
+| `rooms/Kitchen/sounds/ENV_CABINETCLOSE00.flac` | sounds | WAV/ENV_CABINETCLOSE00/1033 | env_cabinetclose00 | 9602 |
+| `rooms/Kitchen/sounds/ENV_CABINETCLOSE02.flac` | sounds | WAV/ENV_CABINETCLOSE02/1033 | env_cabinetclose02 | 8304 |
+| `rooms/Kitchen/sounds/ENV_CABINETCLOSE13.flac` | sounds | WAV/ENV_CABINETCLOSE13/1033 | env_cabinetclose13 | 9506 |
+| `rooms/Kitchen/sounds/ENV_CABINTETOPEN00.flac` | sounds | WAV/ENV_CABINTETOPEN00/1033 | env_cabintetopen00 | 10398 |
+| `rooms/Kitchen/sounds/ENV_CABINTETOPEN01.flac` | sounds | WAV/ENV_CABINTETOPEN01/1033 | env_cabintetopen01 | 7732 |
+| `rooms/Kitchen/sounds/ENV_CABINTETOPEN08.flac` (same bytes as `rooms/Family Room/sounds/FMRM_WINDOWOPEN.flac`) | sounds | WAV/ENV_CABINTETOPEN08/1033 | env_cabintetopen08 | 8215 |
+| `rooms/Kitchen/sounds/ENV_CABINTETOPEN09.flac` (same bytes as `rooms/Family Room/sounds/FMRM_WINDOWCLOSE.flac`) | sounds | WAV/ENV_CABINTETOPEN09/1033 | env_cabintetopen09 | 10054 |
+| `rooms/Kitchen/sounds/ENV_FRIDGECLOSE00.flac` | sounds | WAV/ENV_FRIDGECLOSE00/1033 | env_fridgeclose00 | 18393 |
+| `rooms/Kitchen/sounds/ENV_FRIDGECLOSE02.flac` | sounds | WAV/ENV_FRIDGECLOSE02/1033 | env_fridgeclose02 | 18316 |
+| `rooms/Kitchen/sounds/ENV_FRIDGECLOSE13.flac` | sounds | WAV/ENV_FRIDGECLOSE13/1033 | env_fridgeclose13 | 17945 |
 | `rooms/Kitchen/sounds/ENV_FRIDGEGRATING01.wav` | sounds | WAV/ENV_FRIDGEGRATING01/1033 | env_fridgegrating01 | 6236 |
 | `rooms/Kitchen/sounds/ENV_FRIDGEGRATING02.wav` | sounds | WAV/ENV_FRIDGEGRATING02/1033 | env_fridgegrating02 | 2904 |
-| `rooms/Kitchen/sounds/ENV_FRIDGEOPEN00.wav` | sounds | WAV/ENV_FRIDGEOPEN00/1033 | env_fridgeopen00 | 28520 |
-| `rooms/Kitchen/sounds/ENV_FRIDGEOPEN01.wav` | sounds | WAV/ENV_FRIDGEOPEN01/1033 | env_fridgeopen01 | 28520 |
-| `rooms/Kitchen/sounds/ENV_FRIDGEOPEN08.wav` | sounds | WAV/ENV_FRIDGEOPEN08/1033 | env_fridgeopen08 | 28520 |
-| `rooms/Kitchen/sounds/ENV_REFRIDGERATORHUM02.wav` | sounds | WAV/ENV_REFRIDGERATORHUM02/1033 | env_refridgeratorhum02 | 76392 |
+| `rooms/Kitchen/sounds/ENV_FRIDGEOPEN00.flac` | sounds | WAV/ENV_FRIDGEOPEN00/1033 | env_fridgeopen00 | 18196 |
+| `rooms/Kitchen/sounds/ENV_FRIDGEOPEN01.flac` | sounds | WAV/ENV_FRIDGEOPEN01/1033 | env_fridgeopen01 | 17960 |
+| `rooms/Kitchen/sounds/ENV_FRIDGEOPEN08.flac` | sounds | WAV/ENV_FRIDGEOPEN08/1033 | env_fridgeopen08 | 18517 |
+| `rooms/Kitchen/sounds/ENV_REFRIDGERATORHUM02.flac` | sounds | WAV/ENV_REFRIDGERATORHUM02/1033 | env_refridgeratorhum02 | 38204 |
 | `rooms/Kitchen/sounds/ENV_REFRIDGERATOROFF00.wav` | sounds | WAV/ENV_REFRIDGERATOROFF00/1033 | env_refridgeratoroff00 | 43828 |
 | `rooms/Kitchen/sounds/ENV_REFRIDGERATORON00.wav` | sounds | WAV/ENV_REFRIDGERATORON00/1033 | env_refridgeratoron00 | 30168 |
-| `rooms/Kitchen/sounds/ENV_SINKDRIP01.wav` | sounds | WAV/ENV_SINKDRIP01/1033 | env_sinkdrip01 | 12022 |
-| `rooms/Kitchen/sounds/ENV_SINKDRIP02.wav` | sounds | WAV/ENV_SINKDRIP02/1033 | env_sinkdrip02 | 6160 |
+| `rooms/Kitchen/sounds/ENV_SINKDRIP01.flac` | sounds | WAV/ENV_SINKDRIP01/1033 | env_sinkdrip01 | 4635 |
+| `rooms/Kitchen/sounds/ENV_SINKDRIP02.flac` | sounds | WAV/ENV_SINKDRIP02/1033 | env_sinkdrip02 | 2942 |
 | `rooms/Kitchen/sounds/ENV_SINKOFF1.wav` | sounds | WAV/ENV_SINKOFF1/1033 | env_sinkoff1 | 19424 |
 | `rooms/Kitchen/sounds/ENV_SINKOFF2.wav` | sounds | WAV/ENV_SINKOFF2/1033 | env_sinkoff2 | 6380 |
 | `rooms/Kitchen/sounds/ENV_SINKON1.wav` | sounds | WAV/ENV_SINKON1/1033 | env_sinkon1 | 3904 |
-| `rooms/Kitchen/sounds/ENV_SINKWATERFLOWING03.wav` | sounds | WAV/ENV_SINKWATERFLOWING03/1033 | env_sinkwaterflowing03 | 41742 |
-| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRP03.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRP03.wav`) | sounds | WAV/KTCH_BIRDSCHIRP03/1033 | ktch_birdschirp03 | 13996 |
-| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRP18.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRP18.wav`) | sounds | WAV/KTCH_BIRDSCHIRP18/1033 | ktch_birdschirp18 | 21804 |
-| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRP19.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRP19.wav`) | sounds | WAV/KTCH_BIRDSCHIRP19/1033 | ktch_birdschirp19 | 5420 |
-| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING23.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING23.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING23/1033 | ktch_birdschirping23 | 14124 |
-| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING24.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING24.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING24/1033 | ktch_birdschirping24 | 41516 |
-| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING25.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING25.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING25/1033 | ktch_birdschirping25 | 51116 |
-| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING26.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING26.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING26/1033 | ktch_birdschirping26 | 35372 |
-| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING27.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING27.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING27/1033 | ktch_birdschirping27 | 40108 |
-| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING28.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING28.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING28/1033 | ktch_birdschirping28 | 20034 |
-| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING29.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING29.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING29/1033 | ktch_birdschirping29 | 23084 |
-| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING30.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING30.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING30/1033 | ktch_birdschirping30 | 26480 |
-| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING31.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING31.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING31/1033 | ktch_birdschirping31 | 28972 |
-| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING32.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING32.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING32/1033 | ktch_birdschirping32 | 48372 |
-| `rooms/Kitchen/sounds/KTCH_WINDOWCLOSE.wav` (same bytes as `rooms/Family Room/sounds/FMRM_WINDOWCLOSE.wav`) | sounds | WAV/KTCH_WINDOWCLOSE/1033 | ktch_windowclose | 20026 |
-| `rooms/Kitchen/sounds/KTCH_WINDOWOPEN.wav` (same bytes as `rooms/Family Room/sounds/FMRM_WINDOWOPEN.wav`) | sounds | WAV/KTCH_WINDOWOPEN/1033 | ktch_windowopen | 15892 |
+| `rooms/Kitchen/sounds/ENV_SINKWATERFLOWING03.flac` | sounds | WAV/ENV_SINKWATERFLOWING03/1033 | env_sinkwaterflowing03 | 20124 |
+| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRP03.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRP03.flac`) | sounds | WAV/KTCH_BIRDSCHIRP03/1033 | ktch_birdschirp03 | 4622 |
+| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRP18.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRP18.flac`) | sounds | WAV/KTCH_BIRDSCHIRP18/1033 | ktch_birdschirp18 | 7736 |
+| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRP19.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRP19.flac`) | sounds | WAV/KTCH_BIRDSCHIRP19/1033 | ktch_birdschirp19 | 2126 |
+| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING23.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING23.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING23/1033 | ktch_birdschirping23 | 5455 |
+| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING24.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING24.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING24/1033 | ktch_birdschirping24 | 15234 |
+| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING25.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING25.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING25/1033 | ktch_birdschirping25 | 14869 |
+| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING26.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING26.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING26/1033 | ktch_birdschirping26 | 11868 |
+| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING27.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING27.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING27/1033 | ktch_birdschirping27 | 10765 |
+| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING28.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING28.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING28/1033 | ktch_birdschirping28 | 6416 |
+| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING29.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING29.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING29/1033 | ktch_birdschirping29 | 9760 |
+| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING30.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING30.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING30/1033 | ktch_birdschirping30 | 8038 |
+| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING31.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING31.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING31/1033 | ktch_birdschirping31 | 8504 |
+| `rooms/Kitchen/sounds/KTCH_BIRDSCHIRPING32.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING32.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING32/1033 | ktch_birdschirping32 | 19123 |
+| `rooms/Kitchen/sounds/KTCH_WINDOWCLOSE.flac` (same bytes as `rooms/Family Room/sounds/FMRM_WINDOWCLOSE.flac`) | sounds | WAV/KTCH_WINDOWCLOSE/1033 | ktch_windowclose | 10054 |
+| `rooms/Kitchen/sounds/KTCH_WINDOWOPEN.flac` (same bytes as `rooms/Family Room/sounds/FMRM_WINDOWOPEN.flac`) | sounds | WAV/KTCH_WINDOWOPEN/1033 | ktch_windowopen | 8215 |
 | `rooms/Kitchen/sprites/KITCHEN_CABINETA.spr` | sprites | SPR/KITCHEN_CABINETA/1033 |  | 372002 |
 | `rooms/Kitchen/sprites/KITCHEN_CABINETB.spr` | sprites | SPR/KITCHEN_CABINETB/1033 |  | 145288 |
 | `rooms/Kitchen/sprites/KITCHEN_CABINETC.spr` | sprites | SPR/KITCHEN_CABINETC/1033 |  | 135078 |
@@ -3807,27 +3807,27 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Nursery/pe/.text.bin` | pe |  |  | 12288 |
 | `rooms/Nursery/pe/debug.bin` | pe |  |  | 67370 |
 | `rooms/Nursery/pe/headers.bin` | pe |  |  | 4096 |
-| `rooms/Nursery/sounds.json` | sounds |  |  | 5017 |
-| `rooms/Nursery/sounds/ENVNURSERY_CHIME.wav` | sounds | WAV/ENVNURSERY_CHIME/1033 | ENVNURSERY_CHIME | 324078 |
-| `rooms/Nursery/sounds/KTCH_BIRDSCHIRP03.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRP03.wav`) | sounds | WAV/KTCH_BIRDSCHIRP03/1033 | ktch_birdschirp03 | 13996 |
-| `rooms/Nursery/sounds/KTCH_BIRDSCHIRP18.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRP18.wav`) | sounds | WAV/KTCH_BIRDSCHIRP18/1033 | ktch_birdschirp18 | 21804 |
-| `rooms/Nursery/sounds/KTCH_BIRDSCHIRP19.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRP19.wav`) | sounds | WAV/KTCH_BIRDSCHIRP19/1033 | ktch_birdschirp19 | 5420 |
-| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING23.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING23.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING23/1033 | ktch_birdschirping23 | 14124 |
-| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING24.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING24.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING24/1033 | ktch_birdschirping24 | 41516 |
-| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING25.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING25.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING25/1033 | ktch_birdschirping25 | 51116 |
-| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING26.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING26.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING26/1033 | ktch_birdschirping26 | 35372 |
-| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING27.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING27.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING27/1033 | ktch_birdschirping27 | 40108 |
-| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING28.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING28.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING28/1033 | ktch_birdschirping28 | 20034 |
-| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING29.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING29.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING29/1033 | ktch_birdschirping29 | 23084 |
-| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING30.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING30.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING30/1033 | ktch_birdschirping30 | 26480 |
-| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING31.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING31.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING31/1033 | ktch_birdschirping31 | 28972 |
-| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING32.wav` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING32.wav`) | sounds | WAV/KTCH_BIRDSCHIRPING32/1033 | ktch_birdschirping32 | 48372 |
-| `rooms/Nursery/sounds/KTCH_WINDOWCLOSE.wav` (same bytes as `rooms/Family Room/sounds/FMRM_WINDOWCLOSE.wav`) | sounds | WAV/KTCH_WINDOWCLOSE/1033 | ktch_windowclose | 20026 |
-| `rooms/Nursery/sounds/KTCH_WINDOWOPEN.wav` (same bytes as `rooms/Family Room/sounds/FMRM_WINDOWOPEN.wav`) | sounds | WAV/KTCH_WINDOWOPEN/1033 | ktch_windowopen | 15892 |
-| `rooms/Nursery/sounds/TYMOBILE_JINGLE01.wav` | sounds | WAV/TYMOBILE_JINGLE01/1033 | TYmobile_jingle01 | 413732 |
-| `rooms/Nursery/sounds/TYMOBILE_JINGLE02.wav` | sounds | WAV/TYMOBILE_JINGLE02/1033 | TYmobile_jingle02 | 433754 |
-| `rooms/Nursery/sounds/TYMOBILE_TURNOFF.wav` | sounds | WAV/TYMOBILE_TURNOFF/1033 | TYmobile_turnoff | 11204 |
-| `rooms/Nursery/sounds/TYMOBILE_TURNON.wav` | sounds | WAV/TYMOBILE_TURNON/1033 | TYmobile_turnon | 6934 |
+| `rooms/Nursery/sounds.json` | sounds |  |  | 5037 |
+| `rooms/Nursery/sounds/ENVNURSERY_CHIME.flac` | sounds | WAV/ENVNURSERY_CHIME/1033 | ENVNURSERY_CHIME | 169505 |
+| `rooms/Nursery/sounds/KTCH_BIRDSCHIRP03.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRP03.flac`) | sounds | WAV/KTCH_BIRDSCHIRP03/1033 | ktch_birdschirp03 | 4622 |
+| `rooms/Nursery/sounds/KTCH_BIRDSCHIRP18.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRP18.flac`) | sounds | WAV/KTCH_BIRDSCHIRP18/1033 | ktch_birdschirp18 | 7736 |
+| `rooms/Nursery/sounds/KTCH_BIRDSCHIRP19.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRP19.flac`) | sounds | WAV/KTCH_BIRDSCHIRP19/1033 | ktch_birdschirp19 | 2126 |
+| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING23.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING23.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING23/1033 | ktch_birdschirping23 | 5455 |
+| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING24.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING24.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING24/1033 | ktch_birdschirping24 | 15234 |
+| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING25.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING25.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING25/1033 | ktch_birdschirping25 | 14869 |
+| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING26.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING26.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING26/1033 | ktch_birdschirping26 | 11868 |
+| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING27.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING27.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING27/1033 | ktch_birdschirping27 | 10765 |
+| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING28.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING28.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING28/1033 | ktch_birdschirping28 | 6416 |
+| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING29.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING29.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING29/1033 | ktch_birdschirping29 | 9760 |
+| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING30.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING30.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING30/1033 | ktch_birdschirping30 | 8038 |
+| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING31.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING31.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING31/1033 | ktch_birdschirping31 | 8504 |
+| `rooms/Nursery/sounds/KTCH_BIRDSCHIRPING32.flac` (same bytes as `rooms/Family Room/sounds/FMRM_BIRDSCHIRPING32.flac`) | sounds | WAV/KTCH_BIRDSCHIRPING32/1033 | ktch_birdschirping32 | 19123 |
+| `rooms/Nursery/sounds/KTCH_WINDOWCLOSE.flac` (same bytes as `rooms/Family Room/sounds/FMRM_WINDOWCLOSE.flac`) | sounds | WAV/KTCH_WINDOWCLOSE/1033 | ktch_windowclose | 10054 |
+| `rooms/Nursery/sounds/KTCH_WINDOWOPEN.flac` (same bytes as `rooms/Family Room/sounds/FMRM_WINDOWOPEN.flac`) | sounds | WAV/KTCH_WINDOWOPEN/1033 | ktch_windowopen | 8215 |
+| `rooms/Nursery/sounds/TYMOBILE_JINGLE01.flac` | sounds | WAV/TYMOBILE_JINGLE01/1033 | TYmobile_jingle01 | 133611 |
+| `rooms/Nursery/sounds/TYMOBILE_JINGLE02.flac` | sounds | WAV/TYMOBILE_JINGLE02/1033 | TYmobile_jingle02 | 120827 |
+| `rooms/Nursery/sounds/TYMOBILE_TURNOFF.flac` | sounds | WAV/TYMOBILE_TURNOFF/1033 | TYmobile_turnoff | 6184 |
+| `rooms/Nursery/sounds/TYMOBILE_TURNON.flac` | sounds | WAV/TYMOBILE_TURNON/1033 | TYmobile_turnon | 5068 |
 | `rooms/Nursery/sprites/NURSERY_BOWL.spr` | sprites | SPR/NURSERY_BOWL/1033 |  | 112306 |
 | `rooms/Nursery/sprites/NURSERYMOBILE.spr` | sprites | SPR/NURSERYMOBILE/1033 |  | 2587326 |
 | `rooms/Nursery/sprites/NURSERYWINDOWS.spr` | sprites | SPR/NURSERYWINDOWS/1033 |  | 85497 |
@@ -3849,12 +3849,12 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Salon/pe/.text.bin` | pe |  |  | 24576 |
 | `rooms/Salon/pe/debug.bin` | pe |  |  | 81680 |
 | `rooms/Salon/pe/headers.bin` | pe |  |  | 4096 |
-| `rooms/Salon/sounds.json` | sounds |  |  | 1193 |
-| `rooms/Salon/sounds/ENVSALON_PETIN.wav` | sounds | WAV/ENVSALON_PETIN/1033 | ENVsalon_petin | 98292 |
-| `rooms/Salon/sounds/ENVSALON_PETOUT.wav` | sounds | WAV/ENVSALON_PETOUT/1033 | ENVsalon_petout | 104406 |
-| `rooms/Salon/sounds/ENVSALON_SHOWER.wav` | sounds | WAV/ENVSALON_SHOWER/1033 | ENVsalon_shower | 54188 |
-| `rooms/Salon/sounds/KTCH_WINDOWCLOSE.wav` (same bytes as `rooms/Family Room/sounds/FMRM_WINDOWCLOSE.wav`) | sounds | WAV/KTCH_WINDOWCLOSE/1033 | ktch_windowclose | 20026 |
-| `rooms/Salon/sounds/KTCH_WINDOWOPEN.wav` (same bytes as `rooms/Family Room/sounds/FMRM_WINDOWOPEN.wav`) | sounds | WAV/KTCH_WINDOWOPEN/1033 | ktch_windowopen | 15892 |
+| `rooms/Salon/sounds.json` | sounds |  |  | 1198 |
+| `rooms/Salon/sounds/ENVSALON_PETIN.flac` | sounds | WAV/ENVSALON_PETIN/1033 | ENVsalon_petin | 59133 |
+| `rooms/Salon/sounds/ENVSALON_PETOUT.flac` | sounds | WAV/ENVSALON_PETOUT/1033 | ENVsalon_petout | 64049 |
+| `rooms/Salon/sounds/ENVSALON_SHOWER.flac` | sounds | WAV/ENVSALON_SHOWER/1033 | ENVsalon_shower | 41696 |
+| `rooms/Salon/sounds/KTCH_WINDOWCLOSE.flac` (same bytes as `rooms/Family Room/sounds/FMRM_WINDOWCLOSE.flac`) | sounds | WAV/KTCH_WINDOWCLOSE/1033 | ktch_windowclose | 10054 |
+| `rooms/Salon/sounds/KTCH_WINDOWOPEN.flac` (same bytes as `rooms/Family Room/sounds/FMRM_WINDOWOPEN.flac`) | sounds | WAV/KTCH_WINDOWOPEN/1033 | ktch_windowopen | 8215 |
 | `rooms/Salon/sprites/BATHTUBFRONT.spr` | sprites | SPR/BATHTUBFRONT/1033 |  | 96694 |
 | `rooms/Salon/sprites/BUBBLES.spr` | sprites | SPR/BUBBLES/1033 |  | 412623 |
 | `rooms/Salon/sprites/CLOSETBUTTONS.spr` | sprites | SPR/CLOSETBUTTONS/1033 |  | 423345 |
@@ -3888,27 +3888,27 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Snow Scene/pe/.text.bin` | pe |  |  | 24576 |
 | `rooms/Snow Scene/pe/debug.bin` | pe |  |  | 85409 |
 | `rooms/Snow Scene/pe/headers.bin` | pe |  |  | 4096 |
-| `rooms/Snow Scene/sounds.json` | sounds |  |  | 4340 |
-| `rooms/Snow Scene/sounds/ENV_BIRDCALLS01.wav` | sounds | WAV/ENV_BIRDCALLS01/1033 | env_birdcalls01 | 151180 |
-| `rooms/Snow Scene/sounds/ENV_BIRDCALLS02.wav` | sounds | WAV/ENV_BIRDCALLS02/1033 | env_birdcalls02 | 69838 |
-| `rooms/Snow Scene/sounds/ENV_BIRDCALLS03.wav` | sounds | WAV/ENV_BIRDCALLS03/1033 | env_birdcalls03 | 137316 |
-| `rooms/Snow Scene/sounds/ENV_BIRDCALLS04.wav` | sounds | WAV/ENV_BIRDCALLS04/1033 | env_birdcalls04 | 232826 |
-| `rooms/Snow Scene/sounds/ENV_BIRDCALLS05.wav` | sounds | WAV/ENV_BIRDCALLS05/1033 | env_birdcalls05 | 317422 |
-| `rooms/Snow Scene/sounds/ENV_BIRDCALLS06.wav` (same bytes as `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING21.wav`) | sounds | WAV/ENV_BIRDCALLS06/1033 | env_birdcalls06 | 75014 |
-| `rooms/Snow Scene/sounds/ENV_BIRDCALLS07.wav` | sounds | WAV/ENV_BIRDCALLS07/1033 | env_birdcalls07 | 73168 |
-| `rooms/Snow Scene/sounds/ENV_BIRDCALLS08.wav` | sounds | WAV/ENV_BIRDCALLS08/1033 | env_birdcalls08 | 206244 |
-| `rooms/Snow Scene/sounds/ENV_BIRDCALLS09.wav` | sounds | WAV/ENV_BIRDCALLS09/1033 | env_birdcalls09 | 218420 |
+| `rooms/Snow Scene/sounds.json` | sounds |  |  | 4359 |
+| `rooms/Snow Scene/sounds/ENV_BIRDCALLS01.flac` | sounds | WAV/ENV_BIRDCALLS01/1033 | env_birdcalls01 | 47614 |
+| `rooms/Snow Scene/sounds/ENV_BIRDCALLS02.flac` | sounds | WAV/ENV_BIRDCALLS02/1033 | env_birdcalls02 | 32603 |
+| `rooms/Snow Scene/sounds/ENV_BIRDCALLS03.flac` | sounds | WAV/ENV_BIRDCALLS03/1033 | env_birdcalls03 | 63251 |
+| `rooms/Snow Scene/sounds/ENV_BIRDCALLS04.flac` | sounds | WAV/ENV_BIRDCALLS04/1033 | env_birdcalls04 | 93427 |
+| `rooms/Snow Scene/sounds/ENV_BIRDCALLS05.flac` | sounds | WAV/ENV_BIRDCALLS05/1033 | env_birdcalls05 | 95292 |
+| `rooms/Snow Scene/sounds/ENV_BIRDCALLS06.flac` (same bytes as `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING21.flac`) | sounds | WAV/ENV_BIRDCALLS06/1033 | env_birdcalls06 | 28293 |
+| `rooms/Snow Scene/sounds/ENV_BIRDCALLS07.flac` | sounds | WAV/ENV_BIRDCALLS07/1033 | env_birdcalls07 | 29576 |
+| `rooms/Snow Scene/sounds/ENV_BIRDCALLS08.flac` | sounds | WAV/ENV_BIRDCALLS08/1033 | env_birdcalls08 | 71635 |
+| `rooms/Snow Scene/sounds/ENV_BIRDCALLS09.flac` | sounds | WAV/ENV_BIRDCALLS09/1033 | env_birdcalls09 | 81870 |
 | `rooms/Snow Scene/sounds/ENV_CHAINSAW01.wav` (same bytes as `rooms/Back Yard/sounds/ENV_CHAINSAW00.wav`) | sounds | WAV/ENV_CHAINSAW01/1033 | env_chainsaw01 | 119196 |
-| `rooms/Snow Scene/sounds/ENV_GEESE01.wav` | sounds | WAV/ENV_GEESE01/1033 | env_geese01 | 369782 |
-| `rooms/Snow Scene/sounds/ENV_GEESE02.wav` | sounds | WAV/ENV_GEESE02/1033 | env_geese02 | 349090 |
-| `rooms/Snow Scene/sounds/ENV_SLEIGHBELLS01.wav` | sounds | WAV/ENV_SLEIGHBELLS01/1033 | env_sleighbells01 | 242926 |
-| `rooms/Snow Scene/sounds/ENV_WIND01.wav` | sounds | WAV/ENV_WIND01/1033 | env_wind01 | 110444 |
-| `rooms/Snow Scene/sounds/ENV_WIND02.wav` | sounds | WAV/ENV_WIND02/1033 | env_wind02 | 117976 |
-| `rooms/Snow Scene/sounds/ENV_WIND03.wav` | sounds | WAV/ENV_WIND03/1033 | env_wind03 | 324904 |
-| `rooms/Snow Scene/sounds/ENV_WIND04.wav` | sounds | WAV/ENV_WIND04/1033 | env_wind04 | 259034 |
-| `rooms/Snow Scene/sounds/ENV_WOLFDISTANT01.wav` | sounds | WAV/ENV_WOLFDISTANT01/1033 | env_wolfdistant01 | 164790 |
-| `rooms/Snow Scene/sounds/ENV_WOLFDISTANT02.wav` | sounds | WAV/ENV_WOLFDISTANT02/1033 | env_wolfdistant02 | 95486 |
-| `rooms/Snow Scene/sounds/ENV_WOLFNEARBY01.wav` | sounds | WAV/ENV_WOLFNEARBY01/1033 | env_wolfnearby01 | 164002 |
+| `rooms/Snow Scene/sounds/ENV_GEESE01.flac` | sounds | WAV/ENV_GEESE01/1033 | env_geese01 | 196427 |
+| `rooms/Snow Scene/sounds/ENV_GEESE02.flac` | sounds | WAV/ENV_GEESE02/1033 | env_geese02 | 179752 |
+| `rooms/Snow Scene/sounds/ENV_SLEIGHBELLS01.flac` | sounds | WAV/ENV_SLEIGHBELLS01/1033 | env_sleighbells01 | 120467 |
+| `rooms/Snow Scene/sounds/ENV_WIND01.flac` | sounds | WAV/ENV_WIND01/1033 | env_wind01 | 20389 |
+| `rooms/Snow Scene/sounds/ENV_WIND02.flac` | sounds | WAV/ENV_WIND02/1033 | env_wind02 | 23615 |
+| `rooms/Snow Scene/sounds/ENV_WIND03.flac` | sounds | WAV/ENV_WIND03/1033 | env_wind03 | 61030 |
+| `rooms/Snow Scene/sounds/ENV_WIND04.flac` | sounds | WAV/ENV_WIND04/1033 | env_wind04 | 58009 |
+| `rooms/Snow Scene/sounds/ENV_WOLFDISTANT01.flac` | sounds | WAV/ENV_WOLFDISTANT01/1033 | env_wolfdistant01 | 50404 |
+| `rooms/Snow Scene/sounds/ENV_WOLFDISTANT02.flac` | sounds | WAV/ENV_WOLFDISTANT02/1033 | env_wolfdistant02 | 24759 |
+| `rooms/Snow Scene/sounds/ENV_WOLFNEARBY01.flac` | sounds | WAV/ENV_WOLFNEARBY01/1033 | env_wolfnearby01 | 52494 |
 | `rooms/Snow Scene/sprites/SNOWLITESNIGHT.spr` | sprites | SPR/SNOWLITESNIGHT/1033 |  | 2358 |
 | `rooms/Snow Scene/sprites/SNOWSMOKE.spr` | sprites | SPR/SNOWSMOKE/1033 |  | 865980 |
 | `rooms/Snow Scene/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 108 |
@@ -3931,21 +3931,21 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/South Seas/pe/.text.bin` | pe |  |  | 12288 |
 | `rooms/South Seas/pe/debug.bin` | pe |  |  | 68045 |
 | `rooms/South Seas/pe/headers.bin` | pe |  |  | 4096 |
-| `rooms/South Seas/sounds.json` | sounds |  |  | 2870 |
-| `rooms/South Seas/sounds/ENV_OCEAN01.wav` (same bytes as `rooms/Beach/sounds/ENV_OCEAN01_9SEC.wav`) | sounds | WAV/ENV_OCEAN01/1033 | env_ocean01 | 215692 |
-| `rooms/South Seas/sounds/ENV_OCEAN02.wav` (same bytes as `rooms/Beach/sounds/ENV_OKOCEAN08_6SEC.wav`) | sounds | WAV/ENV_OCEAN02/1033 | ENV_OCEAN02 | 140564 |
-| `rooms/South Seas/sounds/ENV_SEAGULLS20.wav` (same bytes as `rooms/Beach/sounds/ENV_SEAGULLS20B.wav`) | sounds | WAV/ENV_SEAGULLS20/1033 | env_seagulls20 | 79250 |
-| `rooms/South Seas/sounds/ENV_SEAGULLS25.wav` (same bytes as `rooms/Beach/sounds/ENV_SEAGULLS25.wav`) | sounds | WAV/ENV_SEAGULLS25/1033 | env_seagulls25 | 134024 |
-| `rooms/South Seas/sounds/MONKEY01.wav` (same bytes as `sounds/common/sounds/minigames/MONKEY1.wav`) | sounds | WAV/MONKEY01/1033 | monkey01 | 72096 |
-| `rooms/South Seas/sounds/MONKEY03.wav` (same bytes as `sounds/common/sounds/minigames/MONKEY2.wav`) | sounds | WAV/MONKEY03/1033 | monkey03 | 122444 |
-| `rooms/South Seas/sounds/SOUTH_ENV01.wav` | sounds | WAV/SOUTH_ENV01/1033 | south_env01 | 254664 |
-| `rooms/South Seas/sounds/SOUTH_ENV02.wav` | sounds | WAV/SOUTH_ENV02/1033 | south_env02 | 213940 |
-| `rooms/South Seas/sounds/SOUTH_ENV03.wav` | sounds | WAV/SOUTH_ENV03/1033 | south_env03 | 197488 |
-| `rooms/South Seas/sounds/SOUTH_ENV04.wav` | sounds | WAV/SOUTH_ENV04/1033 | south_env04 | 144836 |
-| `rooms/South Seas/sounds/SOUTH_ENV05.wav` | sounds | WAV/SOUTH_ENV05/1033 | south_env05 | 181656 |
-| `rooms/South Seas/sounds/SOUTH_ENV06.wav` | sounds | WAV/SOUTH_ENV06/1033 | south_env06 | 231186 |
-| `rooms/South Seas/sounds/SOUTH_ENV07.wav` | sounds | WAV/SOUTH_ENV07/1033 | south_env07 | 264206 |
-| `rooms/South Seas/sounds/SOUTH_ENV08.wav` | sounds | WAV/SOUTH_ENV08/1033 | south_env08 | 235812 |
+| `rooms/South Seas/sounds.json` | sounds |  |  | 2884 |
+| `rooms/South Seas/sounds/ENV_OCEAN01.flac` (same bytes as `rooms/Beach/sounds/ENV_OCEAN01_9SEC.flac`) | sounds | WAV/ENV_OCEAN01/1033 | env_ocean01 | 74667 |
+| `rooms/South Seas/sounds/ENV_OCEAN02.flac` (same bytes as `rooms/Beach/sounds/ENV_OKOCEAN08_6SEC.flac`) | sounds | WAV/ENV_OCEAN02/1033 | ENV_OCEAN02 | 44893 |
+| `rooms/South Seas/sounds/ENV_SEAGULLS20.flac` (same bytes as `rooms/Beach/sounds/ENV_SEAGULLS20B.flac`) | sounds | WAV/ENV_SEAGULLS20/1033 | env_seagulls20 | 41320 |
+| `rooms/South Seas/sounds/ENV_SEAGULLS25.flac` (same bytes as `rooms/Beach/sounds/ENV_SEAGULLS25.flac`) | sounds | WAV/ENV_SEAGULLS25/1033 | env_seagulls25 | 81120 |
+| `rooms/South Seas/sounds/MONKEY01.flac` (same bytes as `sounds/common/sounds/minigames/MONKEY1.flac`) | sounds | WAV/MONKEY01/1033 | monkey01 | 40186 |
+| `rooms/South Seas/sounds/MONKEY03.flac` (same bytes as `sounds/common/sounds/minigames/MONKEY2.flac`) | sounds | WAV/MONKEY03/1033 | monkey03 | 76541 |
+| `rooms/South Seas/sounds/SOUTH_ENV01.flac` | sounds | WAV/SOUTH_ENV01/1033 | south_env01 | 149408 |
+| `rooms/South Seas/sounds/SOUTH_ENV02.flac` | sounds | WAV/SOUTH_ENV02/1033 | south_env02 | 107613 |
+| `rooms/South Seas/sounds/SOUTH_ENV03.flac` | sounds | WAV/SOUTH_ENV03/1033 | south_env03 | 95450 |
+| `rooms/South Seas/sounds/SOUTH_ENV04.flac` | sounds | WAV/SOUTH_ENV04/1033 | south_env04 | 62263 |
+| `rooms/South Seas/sounds/SOUTH_ENV05.flac` | sounds | WAV/SOUTH_ENV05/1033 | south_env05 | 97081 |
+| `rooms/South Seas/sounds/SOUTH_ENV06.flac` | sounds | WAV/SOUTH_ENV06/1033 | south_env06 | 150283 |
+| `rooms/South Seas/sounds/SOUTH_ENV07.flac` | sounds | WAV/SOUTH_ENV07/1033 | south_env07 | 185239 |
+| `rooms/South Seas/sounds/SOUTH_ENV08.flac` | sounds | WAV/SOUTH_ENV08/1033 | south_env08 | 165865 |
 | `rooms/South Seas/sprites/PIRATESHIP.spr` | sprites | SPR/PIRATESHIP/1033 |  | 475879 |
 | `rooms/South Seas/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 108 |
 | `rooms/South Seas/surface maps/SOUTHSEAS.json` | surface maps | SRF/SOUTHSEAS/1033 |  | 14350 |
@@ -3966,64 +3966,64 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Wild West/pe/.text.bin` | pe |  |  | 32768 |
 | `rooms/Wild West/pe/debug.bin` | pe |  |  | 84700 |
 | `rooms/Wild West/pe/headers.bin` | pe |  |  | 4096 |
-| `rooms/Wild West/sounds.json` | sounds |  |  | 10658 |
-| `rooms/Wild West/sounds/BATCLOSE01.wav` | sounds | WAV/BATCLOSE01/1033 | batclose01 | 30248 |
-| `rooms/Wild West/sounds/BATCLOSE02.wav` | sounds | WAV/BATCLOSE02/1033 | batclose02 | 32176 |
-| `rooms/Wild West/sounds/BATCLOSE03.wav` | sounds | WAV/BATCLOSE03/1033 | batclose03 | 47548 |
-| `rooms/Wild West/sounds/BATCLOSE04.wav` | sounds | WAV/BATCLOSE04/1033 | batclose04 | 64084 |
-| `rooms/Wild West/sounds/BATOPEN01.wav` | sounds | WAV/BATOPEN01/1033 | batopen01 | 41128 |
-| `rooms/Wild West/sounds/BATOPEN02.wav` | sounds | WAV/BATOPEN02/1033 | batopen02 | 31882 |
-| `rooms/Wild West/sounds/BATOPEN03.wav` | sounds | WAV/BATOPEN03/1033 | batopen03 | 50250 |
-| `rooms/Wild West/sounds/BATOPEN04.wav` | sounds | WAV/BATOPEN04/1033 | batopen04 | 40454 |
-| `rooms/Wild West/sounds/BATUSE02.wav` | sounds | WAV/BATUSE02/1033 | batuse02 | 137768 |
-| `rooms/Wild West/sounds/BATUSE03.wav` | sounds | WAV/BATUSE03/1033 | batuse03 | 175980 |
-| `rooms/Wild West/sounds/COYOTE01.wav` | sounds | WAV/COYOTE01/1033 | coyote01 | 208464 |
-| `rooms/Wild West/sounds/COYOTE02.wav` | sounds | WAV/COYOTE02/1033 | coyote02 | 130122 |
-| `rooms/Wild West/sounds/COYOTE03.wav` | sounds | WAV/COYOTE03/1033 | coyote03 | 120144 |
-| `rooms/Wild West/sounds/CREAK01.wav` (same bytes as `rooms/Arabia/sounds/CREAK01.wav`) | sounds | WAV/CREAK01/1033 | creak01 | 18102 |
-| `rooms/Wild West/sounds/CREAK02.wav` (same bytes as `rooms/Arabia/sounds/CREAK02.wav`) | sounds | WAV/CREAK02/1033 | creak02 | 84344 |
-| `rooms/Wild West/sounds/CREAK03.wav` (same bytes as `rooms/Arabia/sounds/CREAK03.wav`) | sounds | WAV/CREAK03/1033 | creak03 | 78394 |
-| `rooms/Wild West/sounds/DESBIRD01.wav` | sounds | WAV/DESBIRD01/1033 | desbird01 | 132136 |
-| `rooms/Wild West/sounds/DESBIRD02.wav` | sounds | WAV/DESBIRD02/1033 | desbird02 | 224098 |
-| `rooms/Wild West/sounds/DESBIRD03.wav` | sounds | WAV/DESBIRD03/1033 | desbird03 | 49712 |
-| `rooms/Wild West/sounds/DESBIRD04.wav` | sounds | WAV/DESBIRD04/1033 | desbird04 | 124294 |
-| `rooms/Wild West/sounds/DESBIRD06.wav` | sounds | WAV/DESBIRD06/1033 | desbird06 | 162318 |
-| `rooms/Wild West/sounds/DESBIRD07.wav` (same bytes as `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING20.wav`) | sounds | WAV/DESBIRD07/1033 | desbird07 | 70604 |
-| `rooms/Wild West/sounds/DESBIRD08.wav` (same bytes as `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING21.wav`) | sounds | WAV/DESBIRD08/1033 | desbird08 | 75014 |
-| `rooms/Wild West/sounds/DESBIRDCHIRP01.wav` | sounds | WAV/DESBIRDCHIRP01/1033 | desbirdchirp01 | 12372 |
-| `rooms/Wild West/sounds/DESBIRDCHIRP02.wav` | sounds | WAV/DESBIRDCHIRP02/1033 | desbirdchirp02 | 14396 |
-| `rooms/Wild West/sounds/DESBIRDCHIRP03.wav` | sounds | WAV/DESBIRDCHIRP03/1033 | desbirdchirp03 | 35270 |
-| `rooms/Wild West/sounds/ENV_FROGS00.wav` (same bytes as `rooms/Back Yard/sounds/ENV_FROGS00.wav`) | sounds | WAV/ENV_FROGS00/1033 | Env_frogs00 | 52574 |
-| `rooms/Wild West/sounds/ENV_WILDWIND01.wav` | sounds | WAV/ENV_WILDWIND01/1033 | env_wildwind01 | 442280 |
+| `rooms/Wild West/sounds.json` | sounds |  |  | 10714 |
+| `rooms/Wild West/sounds/BATCLOSE01.flac` | sounds | WAV/BATCLOSE01/1033 | batclose01 | 17297 |
+| `rooms/Wild West/sounds/BATCLOSE02.flac` | sounds | WAV/BATCLOSE02/1033 | batclose02 | 17854 |
+| `rooms/Wild West/sounds/BATCLOSE03.flac` | sounds | WAV/BATCLOSE03/1033 | batclose03 | 23941 |
+| `rooms/Wild West/sounds/BATCLOSE04.flac` | sounds | WAV/BATCLOSE04/1033 | batclose04 | 34679 |
+| `rooms/Wild West/sounds/BATOPEN01.flac` | sounds | WAV/BATOPEN01/1033 | batopen01 | 25361 |
+| `rooms/Wild West/sounds/BATOPEN02.flac` | sounds | WAV/BATOPEN02/1033 | batopen02 | 18429 |
+| `rooms/Wild West/sounds/BATOPEN03.flac` | sounds | WAV/BATOPEN03/1033 | batopen03 | 35578 |
+| `rooms/Wild West/sounds/BATOPEN04.flac` | sounds | WAV/BATOPEN04/1033 | batopen04 | 24412 |
+| `rooms/Wild West/sounds/BATUSE02.flac` | sounds | WAV/BATUSE02/1033 | batuse02 | 84046 |
+| `rooms/Wild West/sounds/BATUSE03.flac` | sounds | WAV/BATUSE03/1033 | batuse03 | 90675 |
+| `rooms/Wild West/sounds/COYOTE01.flac` | sounds | WAV/COYOTE01/1033 | coyote01 | 103293 |
+| `rooms/Wild West/sounds/COYOTE02.flac` | sounds | WAV/COYOTE02/1033 | coyote02 | 36834 |
+| `rooms/Wild West/sounds/COYOTE03.flac` | sounds | WAV/COYOTE03/1033 | coyote03 | 29616 |
+| `rooms/Wild West/sounds/CREAK01.flac` (same bytes as `rooms/Arabia/sounds/CREAK01.flac`) | sounds | WAV/CREAK01/1033 | creak01 | 14009 |
+| `rooms/Wild West/sounds/CREAK02.flac` (same bytes as `rooms/Arabia/sounds/CREAK02.flac`) | sounds | WAV/CREAK02/1033 | creak02 | 47750 |
+| `rooms/Wild West/sounds/CREAK03.flac` (same bytes as `rooms/Arabia/sounds/CREAK03.flac`) | sounds | WAV/CREAK03/1033 | creak03 | 42451 |
+| `rooms/Wild West/sounds/DESBIRD01.flac` | sounds | WAV/DESBIRD01/1033 | desbird01 | 61907 |
+| `rooms/Wild West/sounds/DESBIRD02.flac` | sounds | WAV/DESBIRD02/1033 | desbird02 | 94103 |
+| `rooms/Wild West/sounds/DESBIRD03.flac` | sounds | WAV/DESBIRD03/1033 | desbird03 | 22809 |
+| `rooms/Wild West/sounds/DESBIRD04.flac` | sounds | WAV/DESBIRD04/1033 | desbird04 | 62541 |
+| `rooms/Wild West/sounds/DESBIRD06.flac` | sounds | WAV/DESBIRD06/1033 | desbird06 | 80988 |
+| `rooms/Wild West/sounds/DESBIRD07.flac` (same bytes as `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING20.flac`) | sounds | WAV/DESBIRD07/1033 | desbird07 | 29023 |
+| `rooms/Wild West/sounds/DESBIRD08.flac` (same bytes as `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING21.flac`) | sounds | WAV/DESBIRD08/1033 | desbird08 | 28293 |
+| `rooms/Wild West/sounds/DESBIRDCHIRP01.flac` | sounds | WAV/DESBIRDCHIRP01/1033 | desbirdchirp01 | 7808 |
+| `rooms/Wild West/sounds/DESBIRDCHIRP02.flac` | sounds | WAV/DESBIRDCHIRP02/1033 | desbirdchirp02 | 9668 |
+| `rooms/Wild West/sounds/DESBIRDCHIRP03.flac` | sounds | WAV/DESBIRDCHIRP03/1033 | desbirdchirp03 | 19704 |
+| `rooms/Wild West/sounds/ENV_FROGS00.flac` (same bytes as `rooms/Back Yard/sounds/ENV_FROGS00.flac`) | sounds | WAV/ENV_FROGS00/1033 | Env_frogs00 | 22646 |
+| `rooms/Wild West/sounds/ENV_WILDWIND01.flac` | sounds | WAV/ENV_WILDWIND01/1033 | env_wildwind01 | 235697 |
 | `rooms/Wild West/sounds/ENV_WILDWIND02.wav` (same bytes as `rooms/Back Yard/sounds/ENV_OUTDOORWIND05.wav`) | sounds | WAV/ENV_WILDWIND02/1033 | env_wildwind02 | 98508 |
-| `rooms/Wild West/sounds/ENV_WILDWIND03.wav` (same bytes as `rooms/Snow Scene/sounds/ENV_WIND03.wav`) | sounds | WAV/ENV_WILDWIND03/1033 | env_wildwind03 | 324904 |
-| `rooms/Wild West/sounds/PIANO01.wav` | sounds | WAV/PIANO01/1033 | Piano01 | 176556 |
-| `rooms/Wild West/sounds/PIANO02.wav` | sounds | WAV/PIANO02/1033 | Piano02 | 176428 |
-| `rooms/Wild West/sounds/PIANO03.wav` | sounds | WAV/PIANO03/1033 | Piano03 | 176812 |
-| `rooms/Wild West/sounds/POSTER01.wav` | sounds | WAV/POSTER01/1033 | poster01 | 54548 |
-| `rooms/Wild West/sounds/POSTER02.wav` | sounds | WAV/POSTER02/1033 | poster02 | 41570 |
-| `rooms/Wild West/sounds/POSTER03.wav` | sounds | WAV/POSTER03/1033 | poster03 | 45896 |
-| `rooms/Wild West/sounds/PUMPDN01.wav` | sounds | WAV/PUMPDN01/1033 | pumpdn01 | 47714 |
-| `rooms/Wild West/sounds/PUMPDN02.wav` | sounds | WAV/PUMPDN02/1033 | pumpdn02 | 38180 |
-| `rooms/Wild West/sounds/PUMPDN04.wav` | sounds | WAV/PUMPDN04/1033 | pumpdn04 | 34650 |
-| `rooms/Wild West/sounds/PUMPDN05.wav` | sounds | WAV/PUMPDN05/1033 | pumpdn05 | 50222 |
-| `rooms/Wild West/sounds/PUMPDROPS01.wav` | sounds | WAV/PUMPDROPS01/1033 | pumpdrops01 | 107320 |
-| `rooms/Wild West/sounds/PUMPSINGLEDROP01.wav` | sounds | WAV/PUMPSINGLEDROP01/1033 | pumpsingledrop01 | 8012 |
-| `rooms/Wild West/sounds/PUMPSINGLEDROP02.wav` | sounds | WAV/PUMPSINGLEDROP02/1033 | pumpsingledrop02 | 9384 |
-| `rooms/Wild West/sounds/PUMPUP01.wav` | sounds | WAV/PUMPUP01/1033 | pumpup01 | 22538 |
-| `rooms/Wild West/sounds/PUMPUP02.wav` | sounds | WAV/PUMPUP02/1033 | pumpup02 | 22538 |
-| `rooms/Wild West/sounds/PUMPUP03.wav` | sounds | WAV/PUMPUP03/1033 | pumpup03 | 17346 |
-| `rooms/Wild West/sounds/PUMPUP04.wav` | sounds | WAV/PUMPUP04/1033 | pumpup04 | 17348 |
-| `rooms/Wild West/sounds/PUMPUP05.wav` | sounds | WAV/PUMPUP05/1033 | pumpup05 | 22538 |
-| `rooms/Wild West/sounds/PUMPWATER01.wav` | sounds | WAV/PUMPWATER01/1033 | pumpwater01 | 34500 |
-| `rooms/Wild West/sounds/PUMPWATER02.wav` | sounds | WAV/PUMPWATER02/1033 | pumpwater02 | 28688 |
-| `rooms/Wild West/sounds/PUMPWATER03.wav` | sounds | WAV/PUMPWATER03/1033 | pumpwater03 | 28640 |
-| `rooms/Wild West/sounds/TRAIN01.wav` | sounds | WAV/TRAIN01/1033 | train01 | 181838 |
-| `rooms/Wild West/sounds/TRAIN02.wav` | sounds | WAV/TRAIN02/1033 | train02 | 325598 |
-| `rooms/Wild West/sounds/WATERDROP01.wav` | sounds | WAV/WATERDROP01/1033 | waterdrop01 | 9190 |
-| `rooms/Wild West/sounds/WATERDROP02.wav` | sounds | WAV/WATERDROP02/1033 | waterdrop02 | 10264 |
-| `rooms/Wild West/sounds/WOODFOOTSTEP01.wav` | sounds | WAV/WOODFOOTSTEP01/1033 | WOODFOOTSTEP01 | 3870 |
-| `rooms/Wild West/sounds/WOODFOOTSTEP02.wav` | sounds | WAV/WOODFOOTSTEP02/1033 | WOODFOOTSTEP02 | 3962 |
+| `rooms/Wild West/sounds/ENV_WILDWIND03.flac` (same bytes as `rooms/Snow Scene/sounds/ENV_WIND03.flac`) | sounds | WAV/ENV_WILDWIND03/1033 | env_wildwind03 | 61030 |
+| `rooms/Wild West/sounds/PIANO01.flac` | sounds | WAV/PIANO01/1033 | Piano01 | 87970 |
+| `rooms/Wild West/sounds/PIANO02.flac` | sounds | WAV/PIANO02/1033 | Piano02 | 83380 |
+| `rooms/Wild West/sounds/PIANO03.flac` | sounds | WAV/PIANO03/1033 | Piano03 | 73652 |
+| `rooms/Wild West/sounds/POSTER01.flac` | sounds | WAV/POSTER01/1033 | poster01 | 37460 |
+| `rooms/Wild West/sounds/POSTER02.flac` | sounds | WAV/POSTER02/1033 | poster02 | 29783 |
+| `rooms/Wild West/sounds/POSTER03.flac` | sounds | WAV/POSTER03/1033 | poster03 | 31887 |
+| `rooms/Wild West/sounds/PUMPDN01.flac` | sounds | WAV/PUMPDN01/1033 | pumpdn01 | 30113 |
+| `rooms/Wild West/sounds/PUMPDN02.flac` | sounds | WAV/PUMPDN02/1033 | pumpdn02 | 27369 |
+| `rooms/Wild West/sounds/PUMPDN04.flac` | sounds | WAV/PUMPDN04/1033 | pumpdn04 | 23381 |
+| `rooms/Wild West/sounds/PUMPDN05.flac` | sounds | WAV/PUMPDN05/1033 | pumpdn05 | 35890 |
+| `rooms/Wild West/sounds/PUMPDROPS01.flac` | sounds | WAV/PUMPDROPS01/1033 | pumpdrops01 | 48368 |
+| `rooms/Wild West/sounds/PUMPSINGLEDROP01.flac` | sounds | WAV/PUMPSINGLEDROP01/1033 | pumpsingledrop01 | 3963 |
+| `rooms/Wild West/sounds/PUMPSINGLEDROP02.flac` | sounds | WAV/PUMPSINGLEDROP02/1033 | pumpsingledrop02 | 5073 |
+| `rooms/Wild West/sounds/PUMPUP01.flac` | sounds | WAV/PUMPUP01/1033 | pumpup01 | 15919 |
+| `rooms/Wild West/sounds/PUMPUP02.flac` | sounds | WAV/PUMPUP02/1033 | pumpup02 | 16058 |
+| `rooms/Wild West/sounds/PUMPUP03.flac` | sounds | WAV/PUMPUP03/1033 | pumpup03 | 12231 |
+| `rooms/Wild West/sounds/PUMPUP04.flac` | sounds | WAV/PUMPUP04/1033 | pumpup04 | 13130 |
+| `rooms/Wild West/sounds/PUMPUP05.flac` | sounds | WAV/PUMPUP05/1033 | pumpup05 | 16906 |
+| `rooms/Wild West/sounds/PUMPWATER01.flac` | sounds | WAV/PUMPWATER01/1033 | pumpwater01 | 22395 |
+| `rooms/Wild West/sounds/PUMPWATER02.flac` | sounds | WAV/PUMPWATER02/1033 | pumpwater02 | 20356 |
+| `rooms/Wild West/sounds/PUMPWATER03.flac` | sounds | WAV/PUMPWATER03/1033 | pumpwater03 | 20285 |
+| `rooms/Wild West/sounds/TRAIN01.flac` | sounds | WAV/TRAIN01/1033 | train01 | 99417 |
+| `rooms/Wild West/sounds/TRAIN02.flac` | sounds | WAV/TRAIN02/1033 | train02 | 122008 |
+| `rooms/Wild West/sounds/WATERDROP01.flac` | sounds | WAV/WATERDROP01/1033 | waterdrop01 | 4234 |
+| `rooms/Wild West/sounds/WATERDROP02.flac` | sounds | WAV/WATERDROP02/1033 | waterdrop02 | 4207 |
+| `rooms/Wild West/sounds/WOODFOOTSTEP01.flac` | sounds | WAV/WOODFOOTSTEP01/1033 | WOODFOOTSTEP01 | 3249 |
+| `rooms/Wild West/sounds/WOODFOOTSTEP02.flac` | sounds | WAV/WOODFOOTSTEP02/1033 | WOODFOOTSTEP02 | 3252 |
 | `rooms/Wild West/sprites/DOOR_X1.spr` | sprites | SPR/DOOR_X1/1033 |  | 4801091 |
 | `rooms/Wild West/sprites/HUMMINGBIRD.spr` | sprites | SPR/HUMMINGBIRD/1033 |  | 22423 |
 | `rooms/Wild West/sprites/PMPH_X1.spr` | sprites | SPR/PMPH_X1/1033 |  | 199246 |
@@ -4052,16 +4052,16 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `editor/pe/.text.bin` | pe |  |  | 114688 |
 | `editor/pe/debug.bin` | pe |  |  | 136237 |
 | `editor/pe/headers.bin` | pe |  |  | 4096 |
-| `editor/sounds.json` | sounds |  |  | 2208 |
-| `editor/sounds/ENV_BIRDCALLS01.wav` (same bytes as `rooms/Snow Scene/sounds/ENV_BIRDCALLS01.wav`) | sounds | WAV/ENV_BIRDCALLS01/1033 | env_birdcalls01 | 151180 |
-| `editor/sounds/ENV_BIRDCALLS02.wav` (same bytes as `rooms/Snow Scene/sounds/ENV_BIRDCALLS02.wav`) | sounds | WAV/ENV_BIRDCALLS02/1033 | env_birdcalls02 | 69838 |
-| `editor/sounds/ENV_BIRDCALLS03.wav` (same bytes as `rooms/Snow Scene/sounds/ENV_BIRDCALLS03.wav`) | sounds | WAV/ENV_BIRDCALLS03/1033 | env_birdcalls03 | 137316 |
-| `editor/sounds/ENV_BIRDCALLS04.wav` (same bytes as `rooms/Snow Scene/sounds/ENV_BIRDCALLS04.wav`) | sounds | WAV/ENV_BIRDCALLS04/1033 | env_birdcalls04 | 232826 |
-| `editor/sounds/ENV_BIRDCALLS05.wav` (same bytes as `rooms/Snow Scene/sounds/ENV_BIRDCALLS05.wav`) | sounds | WAV/ENV_BIRDCALLS05/1033 | env_birdcalls05 | 317422 |
-| `editor/sounds/ENV_BIRDCALLS06.wav` (same bytes as `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING21.wav`) | sounds | WAV/ENV_BIRDCALLS06/1033 | env_birdcalls06 | 75014 |
-| `editor/sounds/ENV_BIRDCALLS07.wav` (same bytes as `rooms/Snow Scene/sounds/ENV_BIRDCALLS07.wav`) | sounds | WAV/ENV_BIRDCALLS07/1033 | env_birdcalls07 | 73168 |
-| `editor/sounds/ENV_BIRDCALLS08.wav` (same bytes as `rooms/Snow Scene/sounds/ENV_BIRDCALLS08.wav`) | sounds | WAV/ENV_BIRDCALLS08/1033 | env_birdcalls08 | 206244 |
-| `editor/sounds/ENV_BIRDCALLS09.wav` (same bytes as `rooms/Snow Scene/sounds/ENV_BIRDCALLS09.wav`) | sounds | WAV/ENV_BIRDCALLS09/1033 | env_birdcalls09 | 218420 |
+| `editor/sounds.json` | sounds |  |  | 2217 |
+| `editor/sounds/ENV_BIRDCALLS01.flac` (same bytes as `rooms/Snow Scene/sounds/ENV_BIRDCALLS01.flac`) | sounds | WAV/ENV_BIRDCALLS01/1033 | env_birdcalls01 | 47614 |
+| `editor/sounds/ENV_BIRDCALLS02.flac` (same bytes as `rooms/Snow Scene/sounds/ENV_BIRDCALLS02.flac`) | sounds | WAV/ENV_BIRDCALLS02/1033 | env_birdcalls02 | 32603 |
+| `editor/sounds/ENV_BIRDCALLS03.flac` (same bytes as `rooms/Snow Scene/sounds/ENV_BIRDCALLS03.flac`) | sounds | WAV/ENV_BIRDCALLS03/1033 | env_birdcalls03 | 63251 |
+| `editor/sounds/ENV_BIRDCALLS04.flac` (same bytes as `rooms/Snow Scene/sounds/ENV_BIRDCALLS04.flac`) | sounds | WAV/ENV_BIRDCALLS04/1033 | env_birdcalls04 | 93427 |
+| `editor/sounds/ENV_BIRDCALLS05.flac` (same bytes as `rooms/Snow Scene/sounds/ENV_BIRDCALLS05.flac`) | sounds | WAV/ENV_BIRDCALLS05/1033 | env_birdcalls05 | 95292 |
+| `editor/sounds/ENV_BIRDCALLS06.flac` (same bytes as `rooms/Back Yard/sounds/ENV_BIRDSCHIRPING21.flac`) | sounds | WAV/ENV_BIRDCALLS06/1033 | env_birdcalls06 | 28293 |
+| `editor/sounds/ENV_BIRDCALLS07.flac` (same bytes as `rooms/Snow Scene/sounds/ENV_BIRDCALLS07.flac`) | sounds | WAV/ENV_BIRDCALLS07/1033 | env_birdcalls07 | 29576 |
+| `editor/sounds/ENV_BIRDCALLS08.flac` (same bytes as `rooms/Snow Scene/sounds/ENV_BIRDCALLS08.flac`) | sounds | WAV/ENV_BIRDCALLS08/1033 | env_birdcalls08 | 71635 |
+| `editor/sounds/ENV_BIRDCALLS09.flac` (same bytes as `rooms/Snow Scene/sounds/ENV_BIRDCALLS09.flac`) | sounds | WAV/ENV_BIRDCALLS09/1033 | env_birdcalls09 | 81870 |
 | `editor/sprites/ICONS.spr` | sprites | SPR/ICONS/1033 |  | 47820 |
 | `editor/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 97 |
 | `editor/surface maps/EDITOR.json` (same bytes as `rooms/Snow Scene/surface maps/SNOWSCENE.json`) | surface maps | SRF/EDITOR/1033 |  | 14406 |
@@ -4087,10 +4087,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Art Deco Clock/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Art Deco Clock/pe/debug.bin` | pe |  |  | 38157 |
 | `toys/Art Deco Clock/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Art Deco Clock/sounds.json` | sounds |  |  | 1421 |
-| `toys/Art Deco Clock/sounds/CKHOOK1.wav` | sounds | WAV/CKHOOK1/1033 | ckhook1 | 5688 |
-| `toys/Art Deco Clock/sounds/CKHOOK2.wav` | sounds | WAV/CKHOOK2/1033 | ckhook2 | 5932 |
-| `toys/Art Deco Clock/sounds/CKHOOK3.wav` | sounds | WAV/CKHOOK3/1033 | ckhook3 | 5952 |
+| `toys/Art Deco Clock/sounds.json` | sounds |  |  | 1424 |
+| `toys/Art Deco Clock/sounds/CKHOOK1.flac` | sounds | WAV/CKHOOK1/1033 | ckhook1 | 2670 |
+| `toys/Art Deco Clock/sounds/CKHOOK2.flac` | sounds | WAV/CKHOOK2/1033 | ckhook2 | 4528 |
+| `toys/Art Deco Clock/sounds/CKHOOK3.flac` | sounds | WAV/CKHOOK3/1033 | ckhook3 | 4560 |
 | `toys/Art Deco Clock/sounds/TICK.wav` | sounds | WAV/TICK/1033 | tick | 8740 |
 | `toys/Art Deco Clock/sprites/CLOC_M1.spr` | sprites | SPR/CLOC_M1/1033 | Art Deco Clock | 62046 |
 | `toys/Art Deco Clock/sprites/CLOC_M1_AWAY.spr` | sprites | SPR/CLOC_M1_AWAY/1033 |  | 5060 |
@@ -4196,8 +4196,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Bird Feeder/pe/.text.bin` | pe |  |  | 8192 |
 | `toys/Bird Feeder/pe/debug.bin` | pe |  |  | 48050 |
 | `toys/Bird Feeder/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Bird Feeder/sounds.json` | sounds |  |  | 213 |
-| `toys/Bird Feeder/sounds/TYBRDFEEDR_CLIPON.wav` | sounds | WAV/TYBRDFEEDR_CLIPON/1033 | TYbrdfeedr_clipon | 12006 |
+| `toys/Bird Feeder/sounds.json` | sounds |  |  | 214 |
+| `toys/Bird Feeder/sounds/TYBRDFEEDR_CLIPON.flac` | sounds | WAV/TYBRDFEEDR_CLIPON/1033 | TYbrdfeedr_clipon | 7044 |
 | `toys/Bird Feeder/sprites/BIRDFEEDERBIRD.spr` (same bytes as `rooms/Wild West/sprites/HUMMINGBIRD.spr`) | sprites | SPR/BIRDFEEDERBIRD/1033 |  | 22423 |
 | `toys/Bird Feeder/sprites/CLOC_B1.spr` | sprites | SPR/CLOC_B1/1033 | Bird Feeder | 152140 |
 | `toys/Bird Feeder/sprites/CLOC_B1_AWAY.spr` | sprites | SPR/CLOC_B1_AWAY/1033 |  | 20199 |
@@ -4211,14 +4211,14 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Blue Balloon/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Blue Balloon/pe/debug.bin` | pe |  |  | 38463 |
 | `toys/Blue Balloon/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Blue Balloon/sounds.json` | sounds |  |  | 2005 |
-| `toys/Blue Balloon/sounds/BALLOON_INFLATE01.wav` | sounds | WAV/BALLOON_INFLATE01/1033 | balloon_inflate01 | 48802 |
-| `toys/Blue Balloon/sounds/BALLOON_INFLATE02.wav` | sounds | WAV/BALLOON_INFLATE02/1033 | balloon_inflate02 | 43424 |
-| `toys/Blue Balloon/sounds/BALLOON_INFLATE03.wav` | sounds | WAV/BALLOON_INFLATE03/1033 | balloon_inflate03 | 61280 |
-| `toys/Blue Balloon/sounds/BALLOON_PICKUP01.wav` | sounds | WAV/BALLOON_PICKUP01/1033 | balloon_pickup01 | 23228 |
-| `toys/Blue Balloon/sounds/BALLOON_PICKUP02.wav` | sounds | WAV/BALLOON_PICKUP02/1033 | balloon_pickup02 | 17880 |
-| `toys/Blue Balloon/sounds/BALLOON_PICKUP03.wav` | sounds | WAV/BALLOON_PICKUP03/1033 | balloon_pickup03 | 15874 |
-| `toys/Blue Balloon/sounds/BALLOON_POP01.wav` | sounds | WAV/BALLOON_POP01/1033 | balloon_pop01 | 16180 |
+| `toys/Blue Balloon/sounds.json` | sounds |  |  | 2012 |
+| `toys/Blue Balloon/sounds/BALLOON_INFLATE01.flac` | sounds | WAV/BALLOON_INFLATE01/1033 | balloon_inflate01 | 37002 |
+| `toys/Blue Balloon/sounds/BALLOON_INFLATE02.flac` | sounds | WAV/BALLOON_INFLATE02/1033 | balloon_inflate02 | 31479 |
+| `toys/Blue Balloon/sounds/BALLOON_INFLATE03.flac` | sounds | WAV/BALLOON_INFLATE03/1033 | balloon_inflate03 | 50450 |
+| `toys/Blue Balloon/sounds/BALLOON_PICKUP01.flac` | sounds | WAV/BALLOON_PICKUP01/1033 | balloon_pickup01 | 13549 |
+| `toys/Blue Balloon/sounds/BALLOON_PICKUP02.flac` | sounds | WAV/BALLOON_PICKUP02/1033 | balloon_pickup02 | 11341 |
+| `toys/Blue Balloon/sounds/BALLOON_PICKUP03.flac` | sounds | WAV/BALLOON_PICKUP03/1033 | balloon_pickup03 | 11127 |
+| `toys/Blue Balloon/sounds/BALLOON_POP01.flac` | sounds | WAV/BALLOON_POP01/1033 | balloon_pop01 | 10366 |
 | `toys/Blue Balloon/sprites/BLLN_B1.spr` | sprites | SPR/BLLN_B1/1033 | Blue Balloon | 472566 |
 | `toys/Blue Balloon/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 110 |
 | `toys/Blue Balloon/text/BEVENT_BLLN_B1.txt` | text | TXT/BEVENT_BLLN_B1/1033 |  | 42 |
@@ -4296,10 +4296,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Blue Picture Frame/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Blue Picture Frame/pe/debug.bin` | pe |  |  | 38141 |
 | `toys/Blue Picture Frame/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Blue Picture Frame/sounds.json` | sounds |  |  | 840 |
-| `toys/Blue Picture Frame/sounds/B1HOOK1.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK1.wav`) | sounds | WAV/B1HOOK1/1033 | b1hook1 | 5688 |
-| `toys/Blue Picture Frame/sounds/B1HOOK2.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK2.wav`) | sounds | WAV/B1HOOK2/1033 | b1hook2 | 5932 |
-| `toys/Blue Picture Frame/sounds/B1HOOK3.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK3.wav`) | sounds | WAV/B1HOOK3/1033 | b1hook3 | 5952 |
+| `toys/Blue Picture Frame/sounds.json` | sounds |  |  | 843 |
+| `toys/Blue Picture Frame/sounds/B1HOOK1.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK1.flac`) | sounds | WAV/B1HOOK1/1033 | b1hook1 | 2670 |
+| `toys/Blue Picture Frame/sounds/B1HOOK2.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK2.flac`) | sounds | WAV/B1HOOK2/1033 | b1hook2 | 4528 |
+| `toys/Blue Picture Frame/sounds/B1HOOK3.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK3.flac`) | sounds | WAV/B1HOOK3/1033 | b1hook3 | 4560 |
 | `toys/Blue Picture Frame/sprites/PICT_B1.spr` | sprites | SPR/PICT_B1/1033 | Blue Picture Frame | 97860 |
 | `toys/Blue Picture Frame/sprites/PICT_B1_AWAY.spr` | sprites | SPR/PICT_B1_AWAY/1033 |  | 3682 |
 | `toys/Blue Picture Frame/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 122 |
@@ -4381,12 +4381,12 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Brown Message Bottle/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Brown Message Bottle/pe/debug.bin` | pe |  |  | 37971 |
 | `toys/Brown Message Bottle/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Brown Message Bottle/sounds.json` | sounds |  |  | 1463 |
-| `toys/Brown Message Bottle/sounds/BOTTLE01.wav` | sounds | WAV/BOTTLE01/1033 | bottle01 | 6928 |
-| `toys/Brown Message Bottle/sounds/BOTTLE02.wav` | sounds | WAV/BOTTLE02/1033 | bottle02 | 5138 |
-| `toys/Brown Message Bottle/sounds/BOTTLE03.wav` | sounds | WAV/BOTTLE03/1033 | bottle03 | 9924 |
-| `toys/Brown Message Bottle/sounds/BOTTLE_CORK01.wav` | sounds | WAV/BOTTLE_CORK01/1033 | bottle_cork01 | 6690 |
-| `toys/Brown Message Bottle/sounds/BOTTLE_CORK02.wav` | sounds | WAV/BOTTLE_CORK02/1033 | bottle_cork02 | 6690 |
+| `toys/Brown Message Bottle/sounds.json` | sounds |  |  | 1468 |
+| `toys/Brown Message Bottle/sounds/BOTTLE01.flac` | sounds | WAV/BOTTLE01/1033 | bottle01 | 5062 |
+| `toys/Brown Message Bottle/sounds/BOTTLE02.flac` | sounds | WAV/BOTTLE02/1033 | bottle02 | 3635 |
+| `toys/Brown Message Bottle/sounds/BOTTLE03.flac` | sounds | WAV/BOTTLE03/1033 | bottle03 | 3496 |
+| `toys/Brown Message Bottle/sounds/BOTTLE_CORK01.flac` | sounds | WAV/BOTTLE_CORK01/1033 | bottle_cork01 | 3915 |
+| `toys/Brown Message Bottle/sounds/BOTTLE_CORK02.flac` | sounds | WAV/BOTTLE_CORK02/1033 | bottle_cork02 | 3138 |
 | `toys/Brown Message Bottle/sprites/BTTL_B1.spr` | sprites | SPR/BTTL_B1/1033 | Brown Message Bottle | 68228 |
 | `toys/Brown Message Bottle/sprites/BTTL_B1_AWAY.spr` | sprites | SPR/BTTL_B1_AWAY/1033 |  | 1322 |
 | `toys/Brown Message Bottle/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 126 |
@@ -4399,10 +4399,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Brown Picture Frame/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Brown Picture Frame/pe/debug.bin` | pe |  |  | 38142 |
 | `toys/Brown Picture Frame/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Brown Picture Frame/sounds.json` (same bytes as `toys/Blue Picture Frame/sounds.json`) | sounds |  |  | 840 |
-| `toys/Brown Picture Frame/sounds/B1HOOK1.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK1.wav`) | sounds | WAV/B1HOOK1/1033 | b1hook1 | 5688 |
-| `toys/Brown Picture Frame/sounds/B1HOOK2.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK2.wav`) | sounds | WAV/B1HOOK2/1033 | b1hook2 | 5932 |
-| `toys/Brown Picture Frame/sounds/B1HOOK3.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK3.wav`) | sounds | WAV/B1HOOK3/1033 | b1hook3 | 5952 |
+| `toys/Brown Picture Frame/sounds.json` (same bytes as `toys/Blue Picture Frame/sounds.json`) | sounds |  |  | 843 |
+| `toys/Brown Picture Frame/sounds/B1HOOK1.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK1.flac`) | sounds | WAV/B1HOOK1/1033 | b1hook1 | 2670 |
+| `toys/Brown Picture Frame/sounds/B1HOOK2.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK2.flac`) | sounds | WAV/B1HOOK2/1033 | b1hook2 | 4528 |
+| `toys/Brown Picture Frame/sounds/B1HOOK3.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK3.flac`) | sounds | WAV/B1HOOK3/1033 | b1hook3 | 4560 |
 | `toys/Brown Picture Frame/sprites/PICT_D1.spr` | sprites | SPR/PICT_D1/1033 | Brown Picture Frame | 103935 |
 | `toys/Brown Picture Frame/sprites/PICT_D1_AWAY.spr` | sprites | SPR/PICT_D1_AWAY/1033 |  | 3627 |
 | `toys/Brown Picture Frame/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 124 |
@@ -4631,11 +4631,11 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Circus Cannon/pe/.text.bin` | pe |  |  | 8192 |
 | `toys/Circus Cannon/pe/debug.bin` | pe |  |  | 45024 |
 | `toys/Circus Cannon/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Circus Cannon/sounds.json` | sounds |  |  | 695 |
-| `toys/Circus Cannon/sounds/CANNON01.wav` | sounds | WAV/CANNON01/1033 | cannon01 | 10348 |
-| `toys/Circus Cannon/sounds/CANNON02.wav` | sounds | WAV/CANNON02/1033 | cannon02 | 10348 |
-| `toys/Circus Cannon/sounds/CANNON03.wav` | sounds | WAV/CANNON03/1033 | cannon03 | 18198 |
-| `toys/Circus Cannon/sounds/CANNON04.wav` | sounds | WAV/CANNON04/1033 | cannon04 | 11242 |
+| `toys/Circus Cannon/sounds.json` | sounds |  |  | 699 |
+| `toys/Circus Cannon/sounds/CANNON01.flac` | sounds | WAV/CANNON01/1033 | cannon01 | 4557 |
+| `toys/Circus Cannon/sounds/CANNON02.flac` | sounds | WAV/CANNON02/1033 | cannon02 | 4407 |
+| `toys/Circus Cannon/sounds/CANNON03.flac` | sounds | WAV/CANNON03/1033 | cannon03 | 5922 |
+| `toys/Circus Cannon/sounds/CANNON04.flac` | sounds | WAV/CANNON04/1033 | cannon04 | 4557 |
 | `toys/Circus Cannon/sprites/CNON_C1.spr` | sprites | SPR/CNON_C1/1033 | Circus Cannon | 1108483 |
 | `toys/Circus Cannon/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 112 |
 | `toys/Circus Cannon/text/BEVENT_CNON_C1.txt` | text | TXT/BEVENT_CNON_C1/1033 |  | 84 |
@@ -4647,12 +4647,12 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Clear Message Bottle/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Clear Message Bottle/pe/debug.bin` | pe |  |  | 37971 |
 | `toys/Clear Message Bottle/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Clear Message Bottle/sounds.json` (same bytes as `toys/Brown Message Bottle/sounds.json`) | sounds |  |  | 1463 |
-| `toys/Clear Message Bottle/sounds/BOTTLE01.wav` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE01.wav`) | sounds | WAV/BOTTLE01/1033 | bottle01 | 6928 |
-| `toys/Clear Message Bottle/sounds/BOTTLE02.wav` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE02.wav`) | sounds | WAV/BOTTLE02/1033 | bottle02 | 5138 |
-| `toys/Clear Message Bottle/sounds/BOTTLE03.wav` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE03.wav`) | sounds | WAV/BOTTLE03/1033 | bottle03 | 9924 |
-| `toys/Clear Message Bottle/sounds/BOTTLE_CORK01.wav` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE_CORK01.wav`) | sounds | WAV/BOTTLE_CORK01/1033 | bottle_cork01 | 6690 |
-| `toys/Clear Message Bottle/sounds/BOTTLE_CORK02.wav` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE_CORK02.wav`) | sounds | WAV/BOTTLE_CORK02/1033 | bottle_cork02 | 6690 |
+| `toys/Clear Message Bottle/sounds.json` (same bytes as `toys/Brown Message Bottle/sounds.json`) | sounds |  |  | 1468 |
+| `toys/Clear Message Bottle/sounds/BOTTLE01.flac` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE01.flac`) | sounds | WAV/BOTTLE01/1033 | bottle01 | 5062 |
+| `toys/Clear Message Bottle/sounds/BOTTLE02.flac` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE02.flac`) | sounds | WAV/BOTTLE02/1033 | bottle02 | 3635 |
+| `toys/Clear Message Bottle/sounds/BOTTLE03.flac` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE03.flac`) | sounds | WAV/BOTTLE03/1033 | bottle03 | 3496 |
+| `toys/Clear Message Bottle/sounds/BOTTLE_CORK01.flac` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE_CORK01.flac`) | sounds | WAV/BOTTLE_CORK01/1033 | bottle_cork01 | 3915 |
+| `toys/Clear Message Bottle/sounds/BOTTLE_CORK02.flac` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE_CORK02.flac`) | sounds | WAV/BOTTLE_CORK02/1033 | bottle_cork02 | 3138 |
 | `toys/Clear Message Bottle/sprites/BTTL_C1.spr` | sprites | SPR/BTTL_C1/1033 | Clear Message Bottle | 68228 |
 | `toys/Clear Message Bottle/sprites/BTTL_C1_AWAY.spr` (same bytes as `toys/Brown Message Bottle/sprites/BTTL_B1_AWAY.spr`) | sprites | SPR/BTTL_C1_AWAY/1033 |  | 1322 |
 | `toys/Clear Message Bottle/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 126 |
@@ -4691,11 +4691,11 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Confetti Ball/pe/.text.bin` | pe |  |  | 8192 |
 | `toys/Confetti Ball/pe/debug.bin` | pe |  |  | 42428 |
 | `toys/Confetti Ball/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Confetti Ball/sounds.json` | sounds |  |  | 713 |
-| `toys/Confetti Ball/sounds/LOAD_CANNON01.wav` | sounds | WAV/LOAD_CANNON01/1033 | load_cannon01 | 14990 |
-| `toys/Confetti Ball/sounds/LOAD_CANNON02.wav` | sounds | WAV/LOAD_CANNON02/1033 | load_cannon02 | 39608 |
-| `toys/Confetti Ball/sounds/POOF01.wav` | sounds | WAV/POOF01/1033 | poof01 | 17912 |
-| `toys/Confetti Ball/sounds/POOF02.wav` | sounds | WAV/POOF02/1033 | poof02 | 24684 |
+| `toys/Confetti Ball/sounds.json` | sounds |  |  | 717 |
+| `toys/Confetti Ball/sounds/LOAD_CANNON01.flac` | sounds | WAV/LOAD_CANNON01/1033 | load_cannon01 | 11661 |
+| `toys/Confetti Ball/sounds/LOAD_CANNON02.flac` | sounds | WAV/LOAD_CANNON02/1033 | load_cannon02 | 30303 |
+| `toys/Confetti Ball/sounds/POOF01.flac` | sounds | WAV/POOF01/1033 | poof01 | 8206 |
+| `toys/Confetti Ball/sounds/POOF02.flac` | sounds | WAV/POOF02/1033 | poof02 | 11617 |
 | `toys/Confetti Ball/sprites/CONF_X1.spr` | sprites | SPR/CONF_X1/1033 | Confetti Ball | 245944 |
 | `toys/Confetti Ball/sprites/CONF_X1_AWAY.spr` | sprites | SPR/CONF_X1_AWAY/1033 |  | 5332 |
 | `toys/Confetti Ball/sprites/CONF_X1_EXPLODE.spr` | sprites | SPR/CONF_X1_EXPLODE/1033 |  | 116466 |
@@ -4730,11 +4730,11 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Cuckoo Clock/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Cuckoo Clock/pe/debug.bin` | pe |  |  | 39331 |
 | `toys/Cuckoo Clock/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Cuckoo Clock/sounds.json` | sounds |  |  | 1686 |
-| `toys/Cuckoo Clock/sounds/CKHOOK1.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK1.wav`) | sounds | WAV/CKHOOK1/1033 | ckhook1 | 5688 |
-| `toys/Cuckoo Clock/sounds/CKHOOK2.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK2.wav`) | sounds | WAV/CKHOOK2/1033 | ckhook2 | 5932 |
-| `toys/Cuckoo Clock/sounds/CKHOOK3.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK3.wav`) | sounds | WAV/CKHOOK3/1033 | ckhook3 | 5952 |
-| `toys/Cuckoo Clock/sounds/CUCKOO1.wav` | sounds | WAV/CUCKOO1/1033 | cuckoo1 | 24994 |
+| `toys/Cuckoo Clock/sounds.json` | sounds |  |  | 1690 |
+| `toys/Cuckoo Clock/sounds/CKHOOK1.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK1.flac`) | sounds | WAV/CKHOOK1/1033 | ckhook1 | 2670 |
+| `toys/Cuckoo Clock/sounds/CKHOOK2.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK2.flac`) | sounds | WAV/CKHOOK2/1033 | ckhook2 | 4528 |
+| `toys/Cuckoo Clock/sounds/CKHOOK3.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK3.flac`) | sounds | WAV/CKHOOK3/1033 | ckhook3 | 4560 |
+| `toys/Cuckoo Clock/sounds/CUCKOO1.flac` | sounds | WAV/CUCKOO1/1033 | cuckoo1 | 9748 |
 | `toys/Cuckoo Clock/sounds/TICK.wav` (same bytes as `toys/Art Deco Clock/sounds/TICK.wav`) | sounds | WAV/TICK/1033 | tick | 8740 |
 | `toys/Cuckoo Clock/sprites/CLOC_C1.spr` | sprites | SPR/CLOC_C1/1033 | Cuckoo Clock | 116558 |
 | `toys/Cuckoo Clock/sprites/CLOC_C1_AWAY.spr` | sprites | SPR/CLOC_C1_AWAY/1033 |  | 6156 |
@@ -4782,10 +4782,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Diamond/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Diamond/pe/debug.bin` | pe |  |  | 38210 |
 | `toys/Diamond/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Diamond/sounds.json` | sounds |  |  | 1026 |
-| `toys/Diamond/sounds/GLASSDROP1.wav` | sounds | WAV/GLASSDROP1/1033 | glassdrop1 | 9924 |
-| `toys/Diamond/sounds/GLASSDROP2.wav` | sounds | WAV/GLASSDROP2/1033 | glassdrop2 | 4846 |
-| `toys/Diamond/sounds/GLASSDROP3.wav` | sounds | WAV/GLASSDROP3/1033 | glassdrop3 | 4362 |
+| `toys/Diamond/sounds.json` | sounds |  |  | 1029 |
+| `toys/Diamond/sounds/GLASSDROP1.flac` | sounds | WAV/GLASSDROP1/1033 | glassdrop1 | 4798 |
+| `toys/Diamond/sounds/GLASSDROP2.flac` | sounds | WAV/GLASSDROP2/1033 | glassdrop2 | 3336 |
+| `toys/Diamond/sounds/GLASSDROP3.flac` | sounds | WAV/GLASSDROP3/1033 | glassdrop3 | 2898 |
 | `toys/Diamond/sprites/SHEL_J1.spr` | sprites | SPR/SHEL_J1/1033 | Diamond | 10801 |
 | `toys/Diamond/sprites/SHEL_J1_AWAY.spr` | sprites | SPR/SHEL_J1_AWAY/1033 |  | 895 |
 | `toys/Diamond/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 100 |
@@ -4838,8 +4838,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/DoubloonA/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/DoubloonA/pe/debug.bin` | pe |  |  | 38140 |
 | `toys/DoubloonA/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/DoubloonA/sounds.json` | sounds |  |  | 339 |
-| `toys/DoubloonA/sounds/COIN_PK01.wav` (same bytes as `rooms/Arabia/sounds/JEWELDR02.wav`) | sounds | WAV/COIN_PK01/1033 | coin_pk01 | 4846 |
+| `toys/DoubloonA/sounds.json` | sounds |  |  | 340 |
+| `toys/DoubloonA/sounds/COIN_PK01.flac` (same bytes as `rooms/Arabia/sounds/JEWELDR02.flac`) | sounds | WAV/COIN_PK01/1033 | coin_pk01 | 3411 |
 | `toys/DoubloonA/sprites/SHEL_C1.spr` | sprites | SPR/SHEL_C1/1033 | DoubloonA | 21441 |
 | `toys/DoubloonA/sprites/SHEL_C1_AWAY.spr` | sprites | SPR/SHEL_C1_AWAY/1033 |  | 1327 |
 | `toys/DoubloonA/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 104 |
@@ -4852,8 +4852,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/DoubloonB/pe/.text.bin` (stored once, at `toys/DoubloonA/pe/.text.bin`) | pe |  |  | 4096 |
 | `toys/DoubloonB/pe/debug.bin` | pe |  |  | 38140 |
 | `toys/DoubloonB/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/DoubloonB/sounds.json` (same bytes as `toys/DoubloonA/sounds.json`) | sounds |  |  | 339 |
-| `toys/DoubloonB/sounds/COIN_PK01.wav` (same bytes as `rooms/Arabia/sounds/JEWELDR02.wav`) | sounds | WAV/COIN_PK01/1033 | coin_pk01 | 4846 |
+| `toys/DoubloonB/sounds.json` (same bytes as `toys/DoubloonA/sounds.json`) | sounds |  |  | 340 |
+| `toys/DoubloonB/sounds/COIN_PK01.flac` (same bytes as `rooms/Arabia/sounds/JEWELDR02.flac`) | sounds | WAV/COIN_PK01/1033 | coin_pk01 | 3411 |
 | `toys/DoubloonB/sprites/SHEL_C2.spr` | sprites | SPR/SHEL_C2/1033 | DoubloonB | 23087 |
 | `toys/DoubloonB/sprites/SHEL_C2_AWAY.spr` (same bytes as `toys/DoubloonA/sprites/SHEL_C1_AWAY.spr`) | sprites | SPR/SHEL_C2_AWAY/1033 |  | 1327 |
 | `toys/DoubloonB/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 104 |
@@ -4866,8 +4866,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/DoubloonC/pe/.text.bin` (stored once, at `toys/DoubloonA/pe/.text.bin`) | pe |  |  | 4096 |
 | `toys/DoubloonC/pe/debug.bin` | pe |  |  | 38140 |
 | `toys/DoubloonC/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/DoubloonC/sounds.json` (same bytes as `toys/DoubloonA/sounds.json`) | sounds |  |  | 339 |
-| `toys/DoubloonC/sounds/COIN_PK01.wav` (same bytes as `rooms/Arabia/sounds/JEWELDR02.wav`) | sounds | WAV/COIN_PK01/1033 | coin_pk01 | 4846 |
+| `toys/DoubloonC/sounds.json` (same bytes as `toys/DoubloonA/sounds.json`) | sounds |  |  | 340 |
+| `toys/DoubloonC/sounds/COIN_PK01.flac` (same bytes as `rooms/Arabia/sounds/JEWELDR02.flac`) | sounds | WAV/COIN_PK01/1033 | coin_pk01 | 3411 |
 | `toys/DoubloonC/sprites/SHEL_C3.spr` | sprites | SPR/SHEL_C3/1033 | DoubloonC | 20516 |
 | `toys/DoubloonC/sprites/SHEL_C3_AWAY.spr` (same bytes as `toys/DoubloonA/sprites/SHEL_C1_AWAY.spr`) | sprites | SPR/SHEL_C3_AWAY/1033 |  | 1327 |
 | `toys/DoubloonC/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 104 |
@@ -4937,12 +4937,12 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Easter Egg/pe/.reloc.bin` | pe |  |  | 8192 |
 | `toys/Easter Egg/pe/.text.bin` | pe |  |  | 8192 |
 | `toys/Easter Egg/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Easter Egg/sounds.json` | sounds |  |  | 898 |
-| `toys/Easter Egg/sounds/EGGBREAK1.wav` | sounds | WAV/EGGBREAK1/1033 | EggBreak1 | 9696 |
-| `toys/Easter Egg/sounds/EGGBREAK2.wav` | sounds | WAV/EGGBREAK2/1033 | EggBreak2 | 12696 |
-| `toys/Easter Egg/sounds/EGGBREAK3.wav` | sounds | WAV/EGGBREAK3/1033 | EggBreak3 | 10354 |
-| `toys/Easter Egg/sounds/EGGBREAK4.wav` | sounds | WAV/EGGBREAK4/1033 | EggBreak4 | 10702 |
-| `toys/Easter Egg/sounds/EGGBREAK5.wav` | sounds | WAV/EGGBREAK5/1033 | EggBreak5 | 18822 |
+| `toys/Easter Egg/sounds.json` | sounds |  |  | 903 |
+| `toys/Easter Egg/sounds/EGGBREAK1.flac` | sounds | WAV/EGGBREAK1/1033 | EggBreak1 | 6019 |
+| `toys/Easter Egg/sounds/EGGBREAK2.flac` | sounds | WAV/EGGBREAK2/1033 | EggBreak2 | 9228 |
+| `toys/Easter Egg/sounds/EGGBREAK3.flac` | sounds | WAV/EGGBREAK3/1033 | EggBreak3 | 7063 |
+| `toys/Easter Egg/sounds/EGGBREAK4.flac` | sounds | WAV/EGGBREAK4/1033 | EggBreak4 | 7453 |
+| `toys/Easter Egg/sounds/EGGBREAK5.flac` | sounds | WAV/EGGBREAK5/1033 | EggBreak5 | 13179 |
 | `toys/Easter Egg/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 112 |
 | `toys/Easter Egg/text/BEVENT_EASTER_EGG_X1.txt` | text | TXT/BEVENT_EASTER_EGG_X1/1033 |  | 52 |
 | `toys/Easter Egg/text/SOUNDS_EASTER_EGG_X1.txt` | text | TXT/SOUNDS_EASTER_EGG_X1/1033 |  | 129 |
@@ -4953,10 +4953,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Emerald/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Emerald/pe/debug.bin` | pe |  |  | 38210 |
 | `toys/Emerald/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Emerald/sounds.json` (same bytes as `toys/Diamond/sounds.json`) | sounds |  |  | 1026 |
-| `toys/Emerald/sounds/GLASSDROP1.wav` (same bytes as `toys/Diamond/sounds/GLASSDROP1.wav`) | sounds | WAV/GLASSDROP1/1033 | glassdrop1 | 9924 |
-| `toys/Emerald/sounds/GLASSDROP2.wav` (same bytes as `toys/Diamond/sounds/GLASSDROP2.wav`) | sounds | WAV/GLASSDROP2/1033 | glassdrop2 | 4846 |
-| `toys/Emerald/sounds/GLASSDROP3.wav` (same bytes as `toys/Diamond/sounds/GLASSDROP3.wav`) | sounds | WAV/GLASSDROP3/1033 | glassdrop3 | 4362 |
+| `toys/Emerald/sounds.json` (same bytes as `toys/Diamond/sounds.json`) | sounds |  |  | 1029 |
+| `toys/Emerald/sounds/GLASSDROP1.flac` (same bytes as `toys/Diamond/sounds/GLASSDROP1.flac`) | sounds | WAV/GLASSDROP1/1033 | glassdrop1 | 4798 |
+| `toys/Emerald/sounds/GLASSDROP2.flac` (same bytes as `toys/Diamond/sounds/GLASSDROP2.flac`) | sounds | WAV/GLASSDROP2/1033 | glassdrop2 | 3336 |
+| `toys/Emerald/sounds/GLASSDROP3.flac` (same bytes as `toys/Diamond/sounds/GLASSDROP3.flac`) | sounds | WAV/GLASSDROP3/1033 | glassdrop3 | 2898 |
 | `toys/Emerald/sprites/SHEL_J2.spr` | sprites | SPR/SHEL_J2/1033 | Emerald | 7288 |
 | `toys/Emerald/sprites/SHEL_J2_AWAY.spr` | sprites | SPR/SHEL_J2_AWAY/1033 |  | 885 |
 | `toys/Emerald/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 100 |
@@ -4969,12 +4969,12 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Enchanted Box/pe/.text.bin` | pe |  |  | 20480 |
 | `toys/Enchanted Box/pe/debug.bin` | pe |  |  | 59908 |
 | `toys/Enchanted Box/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Enchanted Box/sounds.json` | sounds |  |  | 993 |
-| `toys/Enchanted Box/sounds/TYENCHBX_JINGLE.wav` | sounds | WAV/TYENCHBX_JINGLE/1033 | TYenchbx_jingle | 373802 |
-| `toys/Enchanted Box/sounds/TYENCHBX_LIDCLOSE.wav` | sounds | WAV/TYENCHBX_LIDCLOSE/1033 | TYenchbx_lidclose | 11522 |
-| `toys/Enchanted Box/sounds/TYENCHBX_PICKUP.wav` | sounds | WAV/TYENCHBX_PICKUP/1033 | TYenchbx_pickup | 15686 |
-| `toys/Enchanted Box/sounds/TYENCHBX_PUTDOWN.wav` | sounds | WAV/TYENCHBX_PUTDOWN/1033 | TYenchbx_putdown | 9658 |
-| `toys/Enchanted Box/sounds/TYENCHBX_STARTOPEN.wav` | sounds | WAV/TYENCHBX_STARTOPEN/1033 | TYenchbx_startopen | 136294 |
+| `toys/Enchanted Box/sounds.json` | sounds |  |  | 998 |
+| `toys/Enchanted Box/sounds/TYENCHBX_JINGLE.flac` | sounds | WAV/TYENCHBX_JINGLE/1033 | TYenchbx_jingle | 98853 |
+| `toys/Enchanted Box/sounds/TYENCHBX_LIDCLOSE.flac` | sounds | WAV/TYENCHBX_LIDCLOSE/1033 | TYenchbx_lidclose | 3707 |
+| `toys/Enchanted Box/sounds/TYENCHBX_PICKUP.flac` | sounds | WAV/TYENCHBX_PICKUP/1033 | TYenchbx_pickup | 9465 |
+| `toys/Enchanted Box/sounds/TYENCHBX_PUTDOWN.flac` | sounds | WAV/TYENCHBX_PUTDOWN/1033 | TYenchbx_putdown | 5362 |
+| `toys/Enchanted Box/sounds/TYENCHBX_STARTOPEN.flac` | sounds | WAV/TYENCHBX_STARTOPEN/1033 | TYenchbx_startopen | 95730 |
 | `toys/Enchanted Box/sprites/EBOX_A1.spr` | sprites | SPR/EBOX_A1/1033 | Enchanted Box | 3664942 |
 | `toys/Enchanted Box/sprites/EBOX_A1_AWAY.spr` | sprites | SPR/EBOX_A1_AWAY/1033 |  | 24687 |
 | `toys/Enchanted Box/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 112 |
@@ -5040,12 +5040,12 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Feeder/pe/.reloc.bin` | pe |  |  | 8192 |
 | `toys/Feeder/pe/.text.bin` | pe |  |  | 8192 |
 | `toys/Feeder/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Feeder/sounds.json` | sounds |  |  | 1103 |
+| `toys/Feeder/sounds.json` | sounds |  |  | 1107 |
 | `toys/Feeder/sounds/BOWLDROP.wav` (same bytes as `toys/Blue Dog Food Bowl/sounds/BOWLDROP.wav`) | sounds | WAV/BOWLDROP/1033 | bowldrop | 5442 |
-| `toys/Feeder/sounds/FOODFALL1.wav` | sounds | WAV/FOODFALL1/1033 | foodfall1 | 28990 |
-| `toys/Feeder/sounds/FOODFALL2.wav` | sounds | WAV/FOODFALL2/1033 | foodfall2 | 32464 |
-| `toys/Feeder/sounds/FOODFALL3.wav` | sounds | WAV/FOODFALL3/1033 | foodfall3 | 18570 |
-| `toys/Feeder/sounds/FOODFALL4.wav` | sounds | WAV/FOODFALL4/1033 | foodfall4 | 15942 |
+| `toys/Feeder/sounds/FOODFALL1.flac` | sounds | WAV/FOODFALL1/1033 | foodfall1 | 19119 |
+| `toys/Feeder/sounds/FOODFALL2.flac` | sounds | WAV/FOODFALL2/1033 | foodfall2 | 19892 |
+| `toys/Feeder/sounds/FOODFALL3.flac` | sounds | WAV/FOODFALL3/1033 | foodfall3 | 13139 |
+| `toys/Feeder/sounds/FOODFALL4.flac` | sounds | WAV/FOODFALL4/1033 | foodfall4 | 11423 |
 | `toys/Feeder/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 100 |
 | `toys/Feeder/text/BEVENT_FEEDER_X1.txt` | text | TXT/BEVENT_FEEDER_X1/1033 |  | 104 |
 | `toys/Feeder/text/SOUNDS_FEEDER_X1.txt` | text | TXT/SOUNDS_FEEDER_X1/1033 |  | 126 |
@@ -5071,12 +5071,12 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Fish Food/pe/.text.bin` | pe |  |  | 8192 |
 | `toys/Fish Food/pe/debug.bin` | pe |  |  | 40448 |
 | `toys/Fish Food/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Fish Food/sounds.json` | sounds |  |  | 1067 |
-| `toys/Fish Food/sounds/TY_GOLDFISHFOOD-DROP01.wav` | sounds | WAV/TY_GOLDFISHFOOD-DROP01/1033 | ty_goldfishfood-drop01 | 12862 |
-| `toys/Fish Food/sounds/TY_GOLDFISHFOOD-PICK01.wav` | sounds | WAV/TY_GOLDFISHFOOD-PICK01/1033 | ty_goldfishfood-pick01 | 13052 |
-| `toys/Fish Food/sounds/TY_GOLDFISHFOOD-SHAKE01.wav` | sounds | WAV/TY_GOLDFISHFOOD-SHAKE01/1033 | ty_goldfishfood-shake01 | 32724 |
-| `toys/Fish Food/sounds/TY_GOLDFISHFOOD-SHAKE02.wav` | sounds | WAV/TY_GOLDFISHFOOD-SHAKE02/1033 | ty_goldfishfood-shake02 | 30632 |
-| `toys/Fish Food/sounds/TY_GOLDFISHFOOD-SHAKE03.wav` | sounds | WAV/TY_GOLDFISHFOOD-SHAKE03/1033 | ty_goldfishfood-shake03 | 29936 |
+| `toys/Fish Food/sounds.json` | sounds |  |  | 1072 |
+| `toys/Fish Food/sounds/TY_GOLDFISHFOOD-DROP01.flac` | sounds | WAV/TY_GOLDFISHFOOD-DROP01/1033 | ty_goldfishfood-drop01 | 7418 |
+| `toys/Fish Food/sounds/TY_GOLDFISHFOOD-PICK01.flac` | sounds | WAV/TY_GOLDFISHFOOD-PICK01/1033 | ty_goldfishfood-pick01 | 7897 |
+| `toys/Fish Food/sounds/TY_GOLDFISHFOOD-SHAKE01.flac` | sounds | WAV/TY_GOLDFISHFOOD-SHAKE01/1033 | ty_goldfishfood-shake01 | 20749 |
+| `toys/Fish Food/sounds/TY_GOLDFISHFOOD-SHAKE02.flac` | sounds | WAV/TY_GOLDFISHFOOD-SHAKE02/1033 | ty_goldfishfood-shake02 | 21032 |
+| `toys/Fish Food/sounds/TY_GOLDFISHFOOD-SHAKE03.flac` | sounds | WAV/TY_GOLDFISHFOOD-SHAKE03/1033 | ty_goldfishfood-shake03 | 19059 |
 | `toys/Fish Food/sprites/FOOD_F1.spr` | sprites | SPR/FOOD_F1/1033 | Fish Food | 65912 |
 | `toys/Fish Food/sprites/FOOD_F1_AWAY.spr` | sprites | SPR/FOOD_F1_AWAY/1033 |  | 3373 |
 | `toys/Fish Food/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 104 |
@@ -5110,10 +5110,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Flea Circus/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Flea Circus/pe/debug.bin` | pe |  |  | 38346 |
 | `toys/Flea Circus/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Flea Circus/sounds.json` | sounds |  |  | 499 |
-| `toys/Flea Circus/sounds/FLEAC1.wav` | sounds | WAV/FLEAC1/1033 | fleac1 | 266044 |
-| `toys/Flea Circus/sounds/FLEAC2.wav` | sounds | WAV/FLEAC2/1033 | fleac2 | 528004 |
-| `toys/Flea Circus/sounds/FLEAC3.wav` | sounds | WAV/FLEAC3/1033 | fleac3 | 355004 |
+| `toys/Flea Circus/sounds.json` | sounds |  |  | 502 |
+| `toys/Flea Circus/sounds/FLEAC1.flac` | sounds | WAV/FLEAC1/1033 | fleac1 | 130476 |
+| `toys/Flea Circus/sounds/FLEAC2.flac` | sounds | WAV/FLEAC2/1033 | fleac2 | 284830 |
+| `toys/Flea Circus/sounds/FLEAC3.flac` | sounds | WAV/FLEAC3/1033 | fleac3 | 230529 |
 | `toys/Flea Circus/sprites/FLEA_X1.spr` | sprites | SPR/FLEA_X1/1033 | Flea Circus | 789668 |
 | `toys/Flea Circus/sprites/FLEA_X1_AWAY.spr` | sprites | SPR/FLEA_X1_AWAY/1033 |  | 2366 |
 | `toys/Flea Circus/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 108 |
@@ -5155,11 +5155,11 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Flute/pe/.text.bin` | pe |  |  | 8192 |
 | `toys/Flute/pe/debug.bin` | pe |  |  | 43916 |
 | `toys/Flute/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Flute/sounds.json` | sounds |  |  | 651 |
-| `toys/Flute/sounds/FLUTE01.wav` | sounds | WAV/FLUTE01/1033 | flute01 | 77622 |
-| `toys/Flute/sounds/FLUTE02.wav` | sounds | WAV/FLUTE02/1033 | flute02 | 130990 |
-| `toys/Flute/sounds/FLUTE03.wav` | sounds | WAV/FLUTE03/1033 | flute03 | 115952 |
-| `toys/Flute/sounds/FLUTE04.wav` | sounds | WAV/FLUTE04/1033 | flute04 | 133060 |
+| `toys/Flute/sounds.json` | sounds |  |  | 655 |
+| `toys/Flute/sounds/FLUTE01.flac` | sounds | WAV/FLUTE01/1033 | flute01 | 43889 |
+| `toys/Flute/sounds/FLUTE02.flac` | sounds | WAV/FLUTE02/1033 | flute02 | 79532 |
+| `toys/Flute/sounds/FLUTE03.flac` | sounds | WAV/FLUTE03/1033 | flute03 | 64011 |
+| `toys/Flute/sounds/FLUTE04.flac` | sounds | WAV/FLUTE04/1033 | flute04 | 85143 |
 | `toys/Flute/sprites/FLTE_X1.spr` | sprites | SPR/FLTE_X1/1033 | Flute | 69899 |
 | `toys/Flute/sprites/FLTE_X1_AWAY.spr` | sprites | SPR/FLTE_X1_AWAY/1033 |  | 1426 |
 | `toys/Flute/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 96 |
@@ -5184,8 +5184,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Genie Lamp/pe/.text.bin` | pe |  |  | 8192 |
 | `toys/Genie Lamp/pe/debug.bin` | pe |  |  | 47633 |
 | `toys/Genie Lamp/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Genie Lamp/sounds.json` | sounds |  |  | 170 |
-| `toys/Genie Lamp/sounds/GENIE01.wav` | sounds | WAV/GENIE01/1033 | genie01 | 65708 |
+| `toys/Genie Lamp/sounds.json` | sounds |  |  | 171 |
+| `toys/Genie Lamp/sounds/GENIE01.flac` | sounds | WAV/GENIE01/1033 | genie01 | 44521 |
 | `toys/Genie Lamp/sprites/GLMP_X1.spr` | sprites | SPR/GLMP_X1/1033 | Genie Lamp | 157163 |
 | `toys/Genie Lamp/sprites/GLMP_X1_AWAY.spr` | sprites | SPR/GLMP_X1_AWAY/1033 |  | 3598 |
 | `toys/Genie Lamp/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 106 |
@@ -5210,16 +5210,16 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Goldfish Bowl/pe/.text.bin` | pe |  |  | 12288 |
 | `toys/Goldfish Bowl/pe/debug.bin` | pe |  |  | 47456 |
 | `toys/Goldfish Bowl/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Goldfish Bowl/sounds.json` | sounds |  |  | 1968 |
-| `toys/Goldfish Bowl/sounds/TY_GOLDFISHBOWL-DROP01.wav` | sounds | WAV/TY_GOLDFISHBOWL-DROP01/1033 | ty_goldfishbowl-drop01 | 40596 |
-| `toys/Goldfish Bowl/sounds/TY_GOLDFISHBOWL-DROP02.wav` | sounds | WAV/TY_GOLDFISHBOWL-DROP02/1033 | ty_goldfishbowl-drop02 | 44458 |
-| `toys/Goldfish Bowl/sounds/TY_GOLDFISHBOWL-PICK01.wav` | sounds | WAV/TY_GOLDFISHBOWL-PICK01/1033 | ty_goldfishbowl-pick01 | 36734 |
-| `toys/Goldfish Bowl/sounds/TY_GOLDFISHBOWL-PICK02.wav` | sounds | WAV/TY_GOLDFISHBOWL-PICK02/1033 | ty_goldfishbowl-pick02 | 45136 |
-| `toys/Goldfish Bowl/sounds/TY_GOLDFISHBOWL-SPLASH01.wav` | sounds | WAV/TY_GOLDFISHBOWL-SPLASH01/1033 | ty_goldfishbowl-splash01 | 27754 |
-| `toys/Goldfish Bowl/sounds/TY_GOLDFISHBOWL-SPLASH02.wav` | sounds | WAV/TY_GOLDFISHBOWL-SPLASH02/1033 | ty_goldfishbowl-splash02 | 32018 |
-| `toys/Goldfish Bowl/sounds/TY_GOLDFISHBOWL-SPLASH03.wav` | sounds | WAV/TY_GOLDFISHBOWL-SPLASH03/1033 | ty_goldfishbowl-splash03 | 34150 |
-| `toys/Goldfish Bowl/sounds/TY_GOLDFISHBOWL-SPLASH04.wav` | sounds | WAV/TY_GOLDFISHBOWL-SPLASH04/1033 | ty_goldfishbowl-splash04 | 27756 |
-| `toys/Goldfish Bowl/sounds/TY_GOLDFISHBOWL-SPLASH05.wav` | sounds | WAV/TY_GOLDFISHBOWL-SPLASH05/1033 | ty_goldfishbowl-splash05 | 29886 |
+| `toys/Goldfish Bowl/sounds.json` | sounds |  |  | 1977 |
+| `toys/Goldfish Bowl/sounds/TY_GOLDFISHBOWL-DROP01.flac` | sounds | WAV/TY_GOLDFISHBOWL-DROP01/1033 | ty_goldfishbowl-drop01 | 11761 |
+| `toys/Goldfish Bowl/sounds/TY_GOLDFISHBOWL-DROP02.flac` | sounds | WAV/TY_GOLDFISHBOWL-DROP02/1033 | ty_goldfishbowl-drop02 | 13102 |
+| `toys/Goldfish Bowl/sounds/TY_GOLDFISHBOWL-PICK01.flac` | sounds | WAV/TY_GOLDFISHBOWL-PICK01/1033 | ty_goldfishbowl-pick01 | 7528 |
+| `toys/Goldfish Bowl/sounds/TY_GOLDFISHBOWL-PICK02.flac` | sounds | WAV/TY_GOLDFISHBOWL-PICK02/1033 | ty_goldfishbowl-pick02 | 9606 |
+| `toys/Goldfish Bowl/sounds/TY_GOLDFISHBOWL-SPLASH01.flac` | sounds | WAV/TY_GOLDFISHBOWL-SPLASH01/1033 | ty_goldfishbowl-splash01 | 8879 |
+| `toys/Goldfish Bowl/sounds/TY_GOLDFISHBOWL-SPLASH02.flac` | sounds | WAV/TY_GOLDFISHBOWL-SPLASH02/1033 | ty_goldfishbowl-splash02 | 10183 |
+| `toys/Goldfish Bowl/sounds/TY_GOLDFISHBOWL-SPLASH03.flac` | sounds | WAV/TY_GOLDFISHBOWL-SPLASH03/1033 | ty_goldfishbowl-splash03 | 10897 |
+| `toys/Goldfish Bowl/sounds/TY_GOLDFISHBOWL-SPLASH04.flac` | sounds | WAV/TY_GOLDFISHBOWL-SPLASH04/1033 | ty_goldfishbowl-splash04 | 8598 |
+| `toys/Goldfish Bowl/sounds/TY_GOLDFISHBOWL-SPLASH05.flac` | sounds | WAV/TY_GOLDFISHBOWL-SPLASH05/1033 | ty_goldfishbowl-splash05 | 10760 |
 | `toys/Goldfish Bowl/sprites/FISH_G1.spr` | sprites | SPR/FISH_G1/1033 | Goldfish Bowl | 195186 |
 | `toys/Goldfish Bowl/sprites/FISH_G1_AWAY.spr` | sprites | SPR/FISH_G1_AWAY/1033 |  | 6604 |
 | `toys/Goldfish Bowl/sprites/FSHL_G1.spr` | sprites | SPR/FSHL_G1/1033 |  | 39413 |
@@ -5248,14 +5248,14 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Green Balloon/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Green Balloon/pe/debug.bin` | pe |  |  | 38552 |
 | `toys/Green Balloon/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Green Balloon/sounds.json` (same bytes as `toys/Blue Balloon/sounds.json`) | sounds |  |  | 2005 |
-| `toys/Green Balloon/sounds/BALLOON_INFLATE01.wav` (same bytes as `toys/Blue Balloon/sounds/BALLOON_INFLATE01.wav`) | sounds | WAV/BALLOON_INFLATE01/1033 | balloon_inflate01 | 48802 |
-| `toys/Green Balloon/sounds/BALLOON_INFLATE02.wav` (same bytes as `toys/Blue Balloon/sounds/BALLOON_INFLATE02.wav`) | sounds | WAV/BALLOON_INFLATE02/1033 | balloon_inflate02 | 43424 |
-| `toys/Green Balloon/sounds/BALLOON_INFLATE03.wav` (same bytes as `toys/Blue Balloon/sounds/BALLOON_INFLATE03.wav`) | sounds | WAV/BALLOON_INFLATE03/1033 | balloon_inflate03 | 61280 |
-| `toys/Green Balloon/sounds/BALLOON_PICKUP01.wav` (same bytes as `toys/Blue Balloon/sounds/BALLOON_PICKUP01.wav`) | sounds | WAV/BALLOON_PICKUP01/1033 | balloon_pickup01 | 23228 |
-| `toys/Green Balloon/sounds/BALLOON_PICKUP02.wav` (same bytes as `toys/Blue Balloon/sounds/BALLOON_PICKUP02.wav`) | sounds | WAV/BALLOON_PICKUP02/1033 | balloon_pickup02 | 17880 |
-| `toys/Green Balloon/sounds/BALLOON_PICKUP03.wav` (same bytes as `toys/Blue Balloon/sounds/BALLOON_PICKUP03.wav`) | sounds | WAV/BALLOON_PICKUP03/1033 | balloon_pickup03 | 15874 |
-| `toys/Green Balloon/sounds/BALLOON_POP01.wav` (same bytes as `toys/Blue Balloon/sounds/BALLOON_POP01.wav`) | sounds | WAV/BALLOON_POP01/1033 | balloon_pop01 | 16180 |
+| `toys/Green Balloon/sounds.json` (same bytes as `toys/Blue Balloon/sounds.json`) | sounds |  |  | 2012 |
+| `toys/Green Balloon/sounds/BALLOON_INFLATE01.flac` (same bytes as `toys/Blue Balloon/sounds/BALLOON_INFLATE01.flac`) | sounds | WAV/BALLOON_INFLATE01/1033 | balloon_inflate01 | 37002 |
+| `toys/Green Balloon/sounds/BALLOON_INFLATE02.flac` (same bytes as `toys/Blue Balloon/sounds/BALLOON_INFLATE02.flac`) | sounds | WAV/BALLOON_INFLATE02/1033 | balloon_inflate02 | 31479 |
+| `toys/Green Balloon/sounds/BALLOON_INFLATE03.flac` (same bytes as `toys/Blue Balloon/sounds/BALLOON_INFLATE03.flac`) | sounds | WAV/BALLOON_INFLATE03/1033 | balloon_inflate03 | 50450 |
+| `toys/Green Balloon/sounds/BALLOON_PICKUP01.flac` (same bytes as `toys/Blue Balloon/sounds/BALLOON_PICKUP01.flac`) | sounds | WAV/BALLOON_PICKUP01/1033 | balloon_pickup01 | 13549 |
+| `toys/Green Balloon/sounds/BALLOON_PICKUP02.flac` (same bytes as `toys/Blue Balloon/sounds/BALLOON_PICKUP02.flac`) | sounds | WAV/BALLOON_PICKUP02/1033 | balloon_pickup02 | 11341 |
+| `toys/Green Balloon/sounds/BALLOON_PICKUP03.flac` (same bytes as `toys/Blue Balloon/sounds/BALLOON_PICKUP03.flac`) | sounds | WAV/BALLOON_PICKUP03/1033 | balloon_pickup03 | 11127 |
+| `toys/Green Balloon/sounds/BALLOON_POP01.flac` (same bytes as `toys/Blue Balloon/sounds/BALLOON_POP01.flac`) | sounds | WAV/BALLOON_POP01/1033 | balloon_pop01 | 10366 |
 | `toys/Green Balloon/sprites/BLLN_G1.spr` | sprites | SPR/BLLN_G1/1033 | Green Balloon | 185486 |
 | `toys/Green Balloon/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 112 |
 | `toys/Green Balloon/text/BEVENT_BLLN_G1.txt` | text | TXT/BEVENT_BLLN_G1/1033 |  | 42 |
@@ -5312,12 +5312,12 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Green Message Bottle/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Green Message Bottle/pe/debug.bin` | pe |  |  | 37971 |
 | `toys/Green Message Bottle/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Green Message Bottle/sounds.json` (same bytes as `toys/Brown Message Bottle/sounds.json`) | sounds |  |  | 1463 |
-| `toys/Green Message Bottle/sounds/BOTTLE01.wav` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE01.wav`) | sounds | WAV/BOTTLE01/1033 | bottle01 | 6928 |
-| `toys/Green Message Bottle/sounds/BOTTLE02.wav` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE02.wav`) | sounds | WAV/BOTTLE02/1033 | bottle02 | 5138 |
-| `toys/Green Message Bottle/sounds/BOTTLE03.wav` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE03.wav`) | sounds | WAV/BOTTLE03/1033 | bottle03 | 9924 |
-| `toys/Green Message Bottle/sounds/BOTTLE_CORK01.wav` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE_CORK01.wav`) | sounds | WAV/BOTTLE_CORK01/1033 | bottle_cork01 | 6690 |
-| `toys/Green Message Bottle/sounds/BOTTLE_CORK02.wav` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE_CORK02.wav`) | sounds | WAV/BOTTLE_CORK02/1033 | bottle_cork02 | 6690 |
+| `toys/Green Message Bottle/sounds.json` (same bytes as `toys/Brown Message Bottle/sounds.json`) | sounds |  |  | 1468 |
+| `toys/Green Message Bottle/sounds/BOTTLE01.flac` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE01.flac`) | sounds | WAV/BOTTLE01/1033 | bottle01 | 5062 |
+| `toys/Green Message Bottle/sounds/BOTTLE02.flac` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE02.flac`) | sounds | WAV/BOTTLE02/1033 | bottle02 | 3635 |
+| `toys/Green Message Bottle/sounds/BOTTLE03.flac` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE03.flac`) | sounds | WAV/BOTTLE03/1033 | bottle03 | 3496 |
+| `toys/Green Message Bottle/sounds/BOTTLE_CORK01.flac` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE_CORK01.flac`) | sounds | WAV/BOTTLE_CORK01/1033 | bottle_cork01 | 3915 |
+| `toys/Green Message Bottle/sounds/BOTTLE_CORK02.flac` (same bytes as `toys/Brown Message Bottle/sounds/BOTTLE_CORK02.flac`) | sounds | WAV/BOTTLE_CORK02/1033 | bottle_cork02 | 3138 |
 | `toys/Green Message Bottle/sprites/BTTL_G1.spr` | sprites | SPR/BTTL_G1/1033 | Green Message Bottle | 63757 |
 | `toys/Green Message Bottle/sprites/BTTL_G1_AWAY.spr` (same bytes as `toys/Brown Message Bottle/sprites/BTTL_B1_AWAY.spr`) | sprites | SPR/BTTL_G1_AWAY/1033 |  | 1322 |
 | `toys/Green Message Bottle/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 126 |
@@ -5330,10 +5330,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Green Picture Frame/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Green Picture Frame/pe/debug.bin` | pe |  |  | 38142 |
 | `toys/Green Picture Frame/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Green Picture Frame/sounds.json` (same bytes as `toys/Blue Picture Frame/sounds.json`) | sounds |  |  | 840 |
-| `toys/Green Picture Frame/sounds/B1HOOK1.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK1.wav`) | sounds | WAV/B1HOOK1/1033 | b1hook1 | 5688 |
-| `toys/Green Picture Frame/sounds/B1HOOK2.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK2.wav`) | sounds | WAV/B1HOOK2/1033 | b1hook2 | 5932 |
-| `toys/Green Picture Frame/sounds/B1HOOK3.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK3.wav`) | sounds | WAV/B1HOOK3/1033 | b1hook3 | 5952 |
+| `toys/Green Picture Frame/sounds.json` (same bytes as `toys/Blue Picture Frame/sounds.json`) | sounds |  |  | 843 |
+| `toys/Green Picture Frame/sounds/B1HOOK1.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK1.flac`) | sounds | WAV/B1HOOK1/1033 | b1hook1 | 2670 |
+| `toys/Green Picture Frame/sounds/B1HOOK2.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK2.flac`) | sounds | WAV/B1HOOK2/1033 | b1hook2 | 4528 |
+| `toys/Green Picture Frame/sounds/B1HOOK3.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK3.flac`) | sounds | WAV/B1HOOK3/1033 | b1hook3 | 4560 |
 | `toys/Green Picture Frame/sprites/PICT_D2.spr` | sprites | SPR/PICT_D2/1033 | Green Picture Frame | 99939 |
 | `toys/Green Picture Frame/sprites/PICT_D2_AWAY.spr` | sprites | SPR/PICT_D2_AWAY/1033 |  | 4847 |
 | `toys/Green Picture Frame/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 124 |
@@ -5375,16 +5375,16 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Haunted Box/pe/.text.bin` | pe |  |  | 20480 |
 | `toys/Haunted Box/pe/debug.bin` | pe |  |  | 64214 |
 | `toys/Haunted Box/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Haunted Box/sounds.json` | sounds |  |  | 1743 |
-| `toys/Haunted Box/sounds/TYHBOX_CLOSE.wav` | sounds | WAV/TYHBOX_CLOSE/1033 | TYhbox_close | 38916 |
-| `toys/Haunted Box/sounds/TYHBOX_GHOSTGIGGLE01.wav` | sounds | WAV/TYHBOX_GHOSTGIGGLE01/1033 | TYhbox_ghostgiggle01 | 193176 |
-| `toys/Haunted Box/sounds/TYHBOX_GHOSTGIGGLE02.wav` | sounds | WAV/TYHBOX_GHOSTGIGGLE02/1033 | TYhbox_ghostgiggle02 | 212622 |
-| `toys/Haunted Box/sounds/TYHBOX_GHOSTGROAN01.wav` | sounds | WAV/TYHBOX_GHOSTGROAN01/1033 | TYhbox_ghostgroan01 | 335516 |
-| `toys/Haunted Box/sounds/TYHBOX_GHOSTGROAN02.wav` | sounds | WAV/TYHBOX_GHOSTGROAN02/1033 | TYhbox_ghostgroan02 | 244930 |
-| `toys/Haunted Box/sounds/TYHBOX_OPEN.wav` | sounds | WAV/TYHBOX_OPEN/1033 | TYhbox_open | 90890 |
-| `toys/Haunted Box/sounds/TYHBOX_PICKUP.wav` | sounds | WAV/TYHBOX_PICKUP/1033 | TYhbox_pickup | 9314 |
-| `toys/Haunted Box/sounds/TYHBOX_PUTDOWN.wav` | sounds | WAV/TYHBOX_PUTDOWN/1033 | TYhbox_putdown | 8940 |
-| `toys/Haunted Box/sounds/TYHBOX_TUNE.wav` | sounds | WAV/TYHBOX_TUNE/1033 | TYhbox_tune | 272320 |
+| `toys/Haunted Box/sounds.json` | sounds |  |  | 1752 |
+| `toys/Haunted Box/sounds/TYHBOX_CLOSE.flac` | sounds | WAV/TYHBOX_CLOSE/1033 | TYhbox_close | 24013 |
+| `toys/Haunted Box/sounds/TYHBOX_GHOSTGIGGLE01.flac` | sounds | WAV/TYHBOX_GHOSTGIGGLE01/1033 | TYhbox_ghostgiggle01 | 58270 |
+| `toys/Haunted Box/sounds/TYHBOX_GHOSTGIGGLE02.flac` | sounds | WAV/TYHBOX_GHOSTGIGGLE02/1033 | TYhbox_ghostgiggle02 | 78505 |
+| `toys/Haunted Box/sounds/TYHBOX_GHOSTGROAN01.flac` | sounds | WAV/TYHBOX_GHOSTGROAN01/1033 | TYhbox_ghostgroan01 | 79165 |
+| `toys/Haunted Box/sounds/TYHBOX_GHOSTGROAN02.flac` | sounds | WAV/TYHBOX_GHOSTGROAN02/1033 | TYhbox_ghostgroan02 | 65918 |
+| `toys/Haunted Box/sounds/TYHBOX_OPEN.flac` | sounds | WAV/TYHBOX_OPEN/1033 | TYhbox_open | 42378 |
+| `toys/Haunted Box/sounds/TYHBOX_PICKUP.flac` | sounds | WAV/TYHBOX_PICKUP/1033 | TYhbox_pickup | 4852 |
+| `toys/Haunted Box/sounds/TYHBOX_PUTDOWN.flac` | sounds | WAV/TYHBOX_PUTDOWN/1033 | TYhbox_putdown | 4360 |
+| `toys/Haunted Box/sounds/TYHBOX_TUNE.flac` | sounds | WAV/TYHBOX_TUNE/1033 | TYhbox_tune | 96575 |
 | `toys/Haunted Box/sprites/GHOST.spr` | sprites | SPR/GHOST/1033 |  | 636955 |
 | `toys/Haunted Box/sprites/HBOX_A1.spr` | sprites | SPR/HBOX_A1/1033 | Haunted Box | 1615920 |
 | `toys/Haunted Box/sprites/HBOX_A1_AWAY.spr` | sprites | SPR/HBOX_A1_AWAY/1033 |  | 17682 |
@@ -5445,7 +5445,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Jack O'Lantern/pe/.text.bin` | pe |  |  | 12288 |
 | `toys/Jack O'Lantern/pe/debug.bin` | pe |  |  | 47101 |
 | `toys/Jack O'Lantern/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Jack O'Lantern/sounds.json` | sounds |  |  | 2284 |
+| `toys/Jack O'Lantern/sounds.json` | sounds |  |  | 2286 |
 | `toys/Jack O'Lantern/sounds/TY_HALLOWEEN10.wav` | sounds | WAV/TY_HALLOWEEN10/1033 | ty_halloween10 | 37628 |
 | `toys/Jack O'Lantern/sounds/TY_HALLOWEEN16.wav` | sounds | WAV/TY_HALLOWEEN16/1033 | ty_halloween16 | 60744 |
 | `toys/Jack O'Lantern/sounds/TY_HALLOWEEN18.wav` | sounds | WAV/TY_HALLOWEEN18/1033 | ty_halloween18 | 31768 |
@@ -5456,8 +5456,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Jack O'Lantern/sounds/TY_HALLOWEEN42.wav` | sounds | WAV/TY_HALLOWEEN42/1033 | ty_halloween42 | 22520 |
 | `toys/Jack O'Lantern/sounds/TY_HALLOWEEN43.wav` | sounds | WAV/TY_HALLOWEEN43/1033 | ty_halloween43 | 31804 |
 | `toys/Jack O'Lantern/sounds/TY_HALLOWEEN45.wav` | sounds | WAV/TY_HALLOWEEN45/1033 | ty_halloween45 | 60260 |
-| `toys/Jack O'Lantern/sounds/TY_TERROR34.wav` | sounds | WAV/TY_TERROR34/1033 | ty_terror34 | 207354 |
-| `toys/Jack O'Lantern/sounds/TY_TERROR35.wav` | sounds | WAV/TY_TERROR35/1033 | ty_terror35 | 189510 |
+| `toys/Jack O'Lantern/sounds/TY_TERROR34.flac` | sounds | WAV/TY_TERROR34/1033 | ty_terror34 | 131570 |
+| `toys/Jack O'Lantern/sounds/TY_TERROR35.flac` | sounds | WAV/TY_TERROR35/1033 | ty_terror35 | 94859 |
 | `toys/Jack O'Lantern/sprites/JACK_X1.spr` | sprites | SPR/JACK_X1/1033 | Jack O'Lantern | 177321 |
 | `toys/Jack O'Lantern/sprites/JACK_X1_AWAY.spr` | sprites | SPR/JACK_X1_AWAY/1033 |  | 7557 |
 | `toys/Jack O'Lantern/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 114 |
@@ -5489,15 +5489,15 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Leprechaun/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Leprechaun/pe/debug.bin` | pe |  |  | 38057 |
 | `toys/Leprechaun/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Leprechaun/sounds.json` | sounds |  |  | 1435 |
-| `toys/Leprechaun/sounds/LEPRECHAUN1.wav` | sounds | WAV/LEPRECHAUN1/1033 | Leprechaun1 | 18900 |
-| `toys/Leprechaun/sounds/LEPRECHAUN2.wav` | sounds | WAV/LEPRECHAUN2/1033 | Leprechaun2 | 12024 |
-| `toys/Leprechaun/sounds/LEPRECHAUN3.wav` | sounds | WAV/LEPRECHAUN3/1033 | Leprechaun3 | 21340 |
-| `toys/Leprechaun/sounds/LEPRECHAUN4.wav` | sounds | WAV/LEPRECHAUN4/1033 | Leprechaun4 | 17348 |
-| `toys/Leprechaun/sounds/LEPRECHAUN5.wav` | sounds | WAV/LEPRECHAUN5/1033 | Leprechaun5 | 28660 |
-| `toys/Leprechaun/sounds/LEPRECHAUN6.wav` | sounds | WAV/LEPRECHAUN6/1033 | Leprechaun6 | 15350 |
-| `toys/Leprechaun/sounds/LEPRECHAUN7.wav` | sounds | WAV/LEPRECHAUN7/1033 | Leprechaun7 | 15350 |
-| `toys/Leprechaun/sounds/LEPRECHAUN8.wav` | sounds | WAV/LEPRECHAUN8/1033 | Leprechaun8 | 20010 |
+| `toys/Leprechaun/sounds.json` | sounds |  |  | 1443 |
+| `toys/Leprechaun/sounds/LEPRECHAUN1.flac` | sounds | WAV/LEPRECHAUN1/1033 | Leprechaun1 | 13079 |
+| `toys/Leprechaun/sounds/LEPRECHAUN2.flac` | sounds | WAV/LEPRECHAUN2/1033 | Leprechaun2 | 6111 |
+| `toys/Leprechaun/sounds/LEPRECHAUN3.flac` | sounds | WAV/LEPRECHAUN3/1033 | Leprechaun3 | 13283 |
+| `toys/Leprechaun/sounds/LEPRECHAUN4.flac` | sounds | WAV/LEPRECHAUN4/1033 | Leprechaun4 | 11262 |
+| `toys/Leprechaun/sounds/LEPRECHAUN5.flac` | sounds | WAV/LEPRECHAUN5/1033 | Leprechaun5 | 18266 |
+| `toys/Leprechaun/sounds/LEPRECHAUN6.flac` | sounds | WAV/LEPRECHAUN6/1033 | Leprechaun6 | 10448 |
+| `toys/Leprechaun/sounds/LEPRECHAUN7.flac` | sounds | WAV/LEPRECHAUN7/1033 | Leprechaun7 | 9452 |
+| `toys/Leprechaun/sounds/LEPRECHAUN8.flac` | sounds | WAV/LEPRECHAUN8/1033 | Leprechaun8 | 12704 |
 | `toys/Leprechaun/sprites/CHEW_L1.spr` | sprites | SPR/CHEW_L1/1033 | Leprechaun | 39413 |
 | `toys/Leprechaun/sprites/CHEW_L1_AWAY.spr` | sprites | SPR/CHEW_L1_AWAY/1033 |  | 21542 |
 | `toys/Leprechaun/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 106 |
@@ -5522,10 +5522,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Love Potion Bottle/pe/.text.bin` | pe |  |  | 8192 |
 | `toys/Love Potion Bottle/pe/debug.bin` | pe |  |  | 50769 |
 | `toys/Love Potion Bottle/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Love Potion Bottle/sounds.json` | sounds |  |  | 716 |
+| `toys/Love Potion Bottle/sounds.json` | sounds |  |  | 718 |
 | `toys/Love Potion Bottle/sounds/LOVESPRAY.wav` (same bytes as `toys/Flea Spray Bottle/sounds/SPRAY2.wav`) | sounds | WAV/LOVESPRAY/1033 | LOVESPRAY | 3158 |
-| `toys/Love Potion Bottle/sounds/LOVESPRAY01.wav` | sounds | WAV/LOVESPRAY01/1033 | lovespray01 | 45896 |
-| `toys/Love Potion Bottle/sounds/LOVESPRAY02.wav` | sounds | WAV/LOVESPRAY02/1033 | lovespray02 | 150934 |
+| `toys/Love Potion Bottle/sounds/LOVESPRAY01.flac` | sounds | WAV/LOVESPRAY01/1033 | lovespray01 | 22979 |
+| `toys/Love Potion Bottle/sounds/LOVESPRAY02.flac` | sounds | WAV/LOVESPRAY02/1033 | lovespray02 | 60690 |
 | `toys/Love Potion Bottle/sounds/SPRAY2.wav` (same bytes as `toys/Flea Spray Bottle/sounds/SPRAY2.wav`) | sounds | WAV/SPRAY2/1033 | spray2 | 3158 |
 | `toys/Love Potion Bottle/sprites/MIST_L1.spr` (same bytes as `toys/Flea Spray Bottle/sprites/MIST_F1.spr`) | sprites | SPR/MIST_L1/1033 | Love Mist | 4317 |
 | `toys/Love Potion Bottle/sprites/SPRA_L1.spr` | sprites | SPR/SPRA_L1/1033 | Love Potion Bottle | 11383 |
@@ -5552,9 +5552,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Medicine Bottle/pe/.text.bin` | pe |  |  | 8192 |
 | `toys/Medicine Bottle/pe/debug.bin` | pe |  |  | 40318 |
 | `toys/Medicine Bottle/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Medicine Bottle/sounds.json` | sounds |  |  | 359 |
-| `toys/Medicine Bottle/sounds/DROPLET01.wav` | sounds | WAV/DROPLET01/1033 | droplet01 | 9190 |
-| `toys/Medicine Bottle/sounds/DROPLET02.wav` | sounds | WAV/DROPLET02/1033 | droplet02 | 10264 |
+| `toys/Medicine Bottle/sounds.json` | sounds |  |  | 361 |
+| `toys/Medicine Bottle/sounds/DROPLET01.flac` | sounds | WAV/DROPLET01/1033 | droplet01 | 4498 |
+| `toys/Medicine Bottle/sounds/DROPLET02.flac` | sounds | WAV/DROPLET02/1033 | droplet02 | 4504 |
 | `toys/Medicine Bottle/sprites/BOTL_M1.spr` | sprites | SPR/BOTL_M1/1033 | Medicine Bottle | 64001 |
 | `toys/Medicine Bottle/sprites/BOTL_M1_AWAY.spr` | sprites | SPR/BOTL_M1_AWAY/1033 |  | 3404 |
 | `toys/Medicine Bottle/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 116 |
@@ -5601,13 +5601,13 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Mosquito/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Mosquito/pe/debug.bin` | pe |  |  | 37423 |
 | `toys/Mosquito/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Mosquito/sounds.json` | sounds |  |  | 1137 |
-| `toys/Mosquito/sounds/MOSQUITO01.wav` | sounds | WAV/MOSQUITO01/1033 | mosquito01 | 46070 |
-| `toys/Mosquito/sounds/MOSQUITO02.wav` | sounds | WAV/MOSQUITO02/1033 | mosquito02 | 65928 |
-| `toys/Mosquito/sounds/MOSQUITO03.wav` | sounds | WAV/MOSQUITO03/1033 | mosquito03 | 64450 |
-| `toys/Mosquito/sounds/MOSQUITO04.wav` | sounds | WAV/MOSQUITO04/1033 | mosquito04 | 51778 |
-| `toys/Mosquito/sounds/MOSQUITO05.wav` (same bytes as `rooms/Arabia/sounds/MOSQUITO05.wav`) | sounds | WAV/MOSQUITO05/1033 | mosquito05 | 111070 |
-| `toys/Mosquito/sounds/MOSQUITO06.wav` (same bytes as `rooms/Arabia/sounds/MOSQUITO06.wav`) | sounds | WAV/MOSQUITO06/1033 | mosquito06 | 202358 |
+| `toys/Mosquito/sounds.json` | sounds |  |  | 1143 |
+| `toys/Mosquito/sounds/MOSQUITO01.flac` | sounds | WAV/MOSQUITO01/1033 | mosquito01 | 27022 |
+| `toys/Mosquito/sounds/MOSQUITO02.flac` | sounds | WAV/MOSQUITO02/1033 | mosquito02 | 41865 |
+| `toys/Mosquito/sounds/MOSQUITO03.flac` | sounds | WAV/MOSQUITO03/1033 | mosquito03 | 39960 |
+| `toys/Mosquito/sounds/MOSQUITO04.flac` | sounds | WAV/MOSQUITO04/1033 | mosquito04 | 32750 |
+| `toys/Mosquito/sounds/MOSQUITO05.flac` (same bytes as `rooms/Arabia/sounds/MOSQUITO05.flac`) | sounds | WAV/MOSQUITO05/1033 | mosquito05 | 68851 |
+| `toys/Mosquito/sounds/MOSQUITO06.flac` (same bytes as `rooms/Arabia/sounds/MOSQUITO06.flac`) | sounds | WAV/MOSQUITO06/1033 | mosquito06 | 106892 |
 | `toys/Mosquito/sprites/FBUG_M1.spr` | sprites | SPR/FBUG_M1/1033 | Mosquito | 106503 |
 | `toys/Mosquito/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 102 |
 | `toys/Mosquito/text/BEVENT_FBUG_M1.txt` | text | TXT/BEVENT_FBUG_M1/1033 |  | 84 |
@@ -5694,13 +5694,13 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Parrot Plush/pe/headers.bin` | pe |  |  | 4096 |
 | `toys/Parrot Plush/scripts/_CAT_CHEW_P1.scp` | scripts | SCP/_CAT_CHEW_P1/1033 |  | 668 |
 | `toys/Parrot Plush/scripts/_DOG_CHEW_P1.scp` | scripts | SCP/_DOG_CHEW_P1/1033 |  | 668 |
-| `toys/Parrot Plush/sounds.json` | sounds |  |  | 1035 |
-| `toys/Parrot Plush/sounds/PARROT01.wav` | sounds | WAV/PARROT01/1033 | parrot01 | 31872 |
-| `toys/Parrot Plush/sounds/PARROT02.wav` | sounds | WAV/PARROT02/1033 | parrot02 | 46422 |
-| `toys/Parrot Plush/sounds/PARROT03.wav` | sounds | WAV/PARROT03/1033 | parrot03 | 51856 |
-| `toys/Parrot Plush/sounds/PARROT04.wav` | sounds | WAV/PARROT04/1033 | parrot04 | 46404 |
-| `toys/Parrot Plush/sounds/PARROT05.wav` | sounds | WAV/PARROT05/1033 | parrot05 | 33380 |
-| `toys/Parrot Plush/sounds/PARROT06.wav` | sounds | WAV/PARROT06/1033 | parrot06 | 48812 |
+| `toys/Parrot Plush/sounds.json` | sounds |  |  | 1041 |
+| `toys/Parrot Plush/sounds/PARROT01.flac` | sounds | WAV/PARROT01/1033 | parrot01 | 10350 |
+| `toys/Parrot Plush/sounds/PARROT02.flac` | sounds | WAV/PARROT02/1033 | parrot02 | 13671 |
+| `toys/Parrot Plush/sounds/PARROT03.flac` | sounds | WAV/PARROT03/1033 | parrot03 | 19678 |
+| `toys/Parrot Plush/sounds/PARROT04.flac` | sounds | WAV/PARROT04/1033 | parrot04 | 16586 |
+| `toys/Parrot Plush/sounds/PARROT05.flac` | sounds | WAV/PARROT05/1033 | parrot05 | 18701 |
+| `toys/Parrot Plush/sounds/PARROT06.flac` | sounds | WAV/PARROT06/1033 | parrot06 | 15630 |
 | `toys/Parrot Plush/sprites/CHEW_P1.spr` | sprites | SPR/CHEW_P1/1033 | Parrot Plush | 232485 |
 | `toys/Parrot Plush/sprites/CHEW_P1_AWAY.spr` | sprites | SPR/CHEW_P1_AWAY/1033 |  | 2917 |
 | `toys/Parrot Plush/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 110 |
@@ -5725,9 +5725,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Perfume Spray Bottle/pe/.text.bin` | pe |  |  | 8192 |
 | `toys/Perfume Spray Bottle/pe/debug.bin` | pe |  |  | 42619 |
 | `toys/Perfume Spray Bottle/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Perfume Spray Bottle/sounds.json` | sounds |  |  | 381 |
-| `toys/Perfume Spray Bottle/sounds/PERFSPRAY01.wav` (same bytes as `toys/Love Potion Bottle/sounds/LOVESPRAY01.wav`) | sounds | WAV/PERFSPRAY01/1033 | perfspray01 | 45896 |
-| `toys/Perfume Spray Bottle/sounds/PERFSPRAY02.wav` (same bytes as `toys/Love Potion Bottle/sounds/LOVESPRAY02.wav`) | sounds | WAV/PERFSPRAY02/1033 | perfspray02 | 150934 |
+| `toys/Perfume Spray Bottle/sounds.json` | sounds |  |  | 383 |
+| `toys/Perfume Spray Bottle/sounds/PERFSPRAY01.flac` (same bytes as `toys/Love Potion Bottle/sounds/LOVESPRAY01.flac`) | sounds | WAV/PERFSPRAY01/1033 | perfspray01 | 22979 |
+| `toys/Perfume Spray Bottle/sounds/PERFSPRAY02.flac` (same bytes as `toys/Love Potion Bottle/sounds/LOVESPRAY02.flac`) | sounds | WAV/PERFSPRAY02/1033 | perfspray02 | 60690 |
 | `toys/Perfume Spray Bottle/sprites/MIST_P1.spr` (same bytes as `toys/Flea Spray Bottle/sprites/MIST_F1.spr`) | sprites | SPR/MIST_P1/1033 | Perfume Mist | 4317 |
 | `toys/Perfume Spray Bottle/sprites/SPRA_P1.spr` | sprites | SPR/SPRA_P1/1033 | Perfume Spray Bottle | 16227 |
 | `toys/Perfume Spray Bottle/sprites/SPRA_P1_AWAY.spr` | sprites | SPR/SPRA_P1_AWAY/1033 |  | 10887 |
@@ -5741,11 +5741,11 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Pirate Flag/pe/.text.bin` | pe |  |  | 8192 |
 | `toys/Pirate Flag/pe/debug.bin` | pe |  |  | 45334 |
 | `toys/Pirate Flag/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Pirate Flag/sounds.json` | sounds |  |  | 711 |
-| `toys/Pirate Flag/sounds/FLAG_DR01.wav` | sounds | WAV/FLAG_DR01/1033 | flag_dr01 | 51182 |
-| `toys/Pirate Flag/sounds/FLAG_DR02.wav` | sounds | WAV/FLAG_DR02/1033 | flag_dr02 | 43142 |
-| `toys/Pirate Flag/sounds/FLAG_LOOP01.wav` | sounds | WAV/FLAG_LOOP01/1033 | flag_loop01 | 142492 |
-| `toys/Pirate Flag/sounds/FLAG_LOOP02.wav` | sounds | WAV/FLAG_LOOP02/1033 | flag_loop02 | 142492 |
+| `toys/Pirate Flag/sounds.json` | sounds |  |  | 715 |
+| `toys/Pirate Flag/sounds/FLAG_DR01.flac` | sounds | WAV/FLAG_DR01/1033 | flag_dr01 | 26049 |
+| `toys/Pirate Flag/sounds/FLAG_DR02.flac` | sounds | WAV/FLAG_DR02/1033 | flag_dr02 | 22877 |
+| `toys/Pirate Flag/sounds/FLAG_LOOP01.flac` | sounds | WAV/FLAG_LOOP01/1033 | flag_loop01 | 80163 |
+| `toys/Pirate Flag/sounds/FLAG_LOOP02.flac` | sounds | WAV/FLAG_LOOP02/1033 | flag_loop02 | 80168 |
 | `toys/Pirate Flag/sprites/FLAG_P1.spr` | sprites | SPR/FLAG_P1/1033 | Pirate Flag | 536193 |
 | `toys/Pirate Flag/sprites/FLAG_P1_FLAPLARGE.spr` | sprites | SPR/FLAG_P1_FLAPLARGE/1033 |  | 374441 |
 | `toys/Pirate Flag/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 108 |
@@ -5805,14 +5805,14 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Propeller Plane/pe/.text.bin` | pe |  |  | 12288 |
 | `toys/Propeller Plane/pe/debug.bin` | pe |  |  | 43818 |
 | `toys/Propeller Plane/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Propeller Plane/sounds.json` | sounds |  |  | 1303 |
-| `toys/Propeller Plane/sounds/PLANE-BANK01.wav` | sounds | WAV/PLANE-BANK01/1033 | plane-bank01 | 49502 |
-| `toys/Propeller Plane/sounds/PLANE-BANK02.wav` | sounds | WAV/PLANE-BANK02/1033 | plane-bank02 | 97382 |
-| `toys/Propeller Plane/sounds/PLANE-FLY01.wav` | sounds | WAV/PLANE-FLY01/1033 | plane-fly01 | 61132 |
-| `toys/Propeller Plane/sounds/PLANE-FLY02.wav` | sounds | WAV/PLANE-FLY02/1033 | plane-fly02 | 31854 |
-| `toys/Propeller Plane/sounds/PLANE-FLY03.wav` | sounds | WAV/PLANE-FLY03/1033 | plane-fly03 | 93596 |
-| `toys/Propeller Plane/sounds/PLANE-STOP01.wav` | sounds | WAV/PLANE-STOP01/1033 | plane-stop01 | 64680 |
-| `toys/Propeller Plane/sounds/PLANE-STOP02.wav` | sounds | WAV/PLANE-STOP02/1033 | plane-stop02 | 61680 |
+| `toys/Propeller Plane/sounds.json` | sounds |  |  | 1310 |
+| `toys/Propeller Plane/sounds/PLANE-BANK01.flac` | sounds | WAV/PLANE-BANK01/1033 | plane-bank01 | 29213 |
+| `toys/Propeller Plane/sounds/PLANE-BANK02.flac` | sounds | WAV/PLANE-BANK02/1033 | plane-bank02 | 62631 |
+| `toys/Propeller Plane/sounds/PLANE-FLY01.flac` | sounds | WAV/PLANE-FLY01/1033 | plane-fly01 | 34406 |
+| `toys/Propeller Plane/sounds/PLANE-FLY02.flac` | sounds | WAV/PLANE-FLY02/1033 | plane-fly02 | 21959 |
+| `toys/Propeller Plane/sounds/PLANE-FLY03.flac` | sounds | WAV/PLANE-FLY03/1033 | plane-fly03 | 60471 |
+| `toys/Propeller Plane/sounds/PLANE-STOP01.flac` | sounds | WAV/PLANE-STOP01/1033 | plane-stop01 | 40119 |
+| `toys/Propeller Plane/sounds/PLANE-STOP02.flac` | sounds | WAV/PLANE-STOP02/1033 | plane-stop02 | 38874 |
 | `toys/Propeller Plane/sprites/PLAN_B1.spr` | sprites | SPR/PLAN_B1/1033 | Propeller Plane | 432447 |
 | `toys/Propeller Plane/sprites/PLAN_B1_AWAY.spr` | sprites | SPR/PLAN_B1_AWAY/1033 |  | 4082 |
 | `toys/Propeller Plane/sprites/PLAN_B1B.spr` | sprites | SPR/PLAN_B1B/1033 |  | 432465 |
@@ -5850,14 +5850,14 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Rattlesnake Tail/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Rattlesnake Tail/pe/debug.bin` | pe |  |  | 38047 |
 | `toys/Rattlesnake Tail/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Rattlesnake Tail/sounds.json` | sounds |  |  | 1247 |
-| `toys/Rattlesnake Tail/sounds/RATTLE01.wav` | sounds | WAV/RATTLE01/1033 | rattle01 | 49640 |
-| `toys/Rattlesnake Tail/sounds/RATTLE02.wav` | sounds | WAV/RATTLE02/1033 | rattle02 | 28836 |
-| `toys/Rattlesnake Tail/sounds/RATTLE03.wav` | sounds | WAV/RATTLE03/1033 | rattle03 | 69988 |
-| `toys/Rattlesnake Tail/sounds/RATTLE04.wav` | sounds | WAV/RATTLE04/1033 | rattle04 | 78732 |
-| `toys/Rattlesnake Tail/sounds/RATTLE05.wav` | sounds | WAV/RATTLE05/1033 | rattle05 | 83102 |
-| `toys/Rattlesnake Tail/sounds/RATTLEDR01.wav` | sounds | WAV/RATTLEDR01/1033 | rattledr01 | 14030 |
-| `toys/Rattlesnake Tail/sounds/RATTLEDR02.wav` | sounds | WAV/RATTLEDR02/1033 | rattledr02 | 13796 |
+| `toys/Rattlesnake Tail/sounds.json` | sounds |  |  | 1254 |
+| `toys/Rattlesnake Tail/sounds/RATTLE01.flac` | sounds | WAV/RATTLE01/1033 | rattle01 | 39773 |
+| `toys/Rattlesnake Tail/sounds/RATTLE02.flac` | sounds | WAV/RATTLE02/1033 | rattle02 | 23405 |
+| `toys/Rattlesnake Tail/sounds/RATTLE03.flac` | sounds | WAV/RATTLE03/1033 | rattle03 | 55896 |
+| `toys/Rattlesnake Tail/sounds/RATTLE04.flac` | sounds | WAV/RATTLE04/1033 | rattle04 | 56596 |
+| `toys/Rattlesnake Tail/sounds/RATTLE05.flac` | sounds | WAV/RATTLE05/1033 | rattle05 | 63197 |
+| `toys/Rattlesnake Tail/sounds/RATTLEDR01.flac` | sounds | WAV/RATTLEDR01/1033 | rattledr01 | 10612 |
+| `toys/Rattlesnake Tail/sounds/RATTLEDR02.flac` | sounds | WAV/RATTLEDR02/1033 | rattledr02 | 10721 |
 | `toys/Rattlesnake Tail/sprites/RTLE_X1.spr` | sprites | SPR/RTLE_X1/1033 | Rattlesnake Tail | 29150 |
 | `toys/Rattlesnake Tail/sprites/RTLE_X1_AWAY.spr` | sprites | SPR/RTLE_X1_AWAY/1033 |  | 1692 |
 | `toys/Rattlesnake Tail/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 118 |
@@ -5882,14 +5882,14 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Red Balloon/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Red Balloon/pe/debug.bin` | pe |  |  | 38550 |
 | `toys/Red Balloon/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Red Balloon/sounds.json` (same bytes as `toys/Blue Balloon/sounds.json`) | sounds |  |  | 2005 |
-| `toys/Red Balloon/sounds/BALLOON_INFLATE01.wav` (same bytes as `toys/Blue Balloon/sounds/BALLOON_INFLATE01.wav`) | sounds | WAV/BALLOON_INFLATE01/1033 | balloon_inflate01 | 48802 |
-| `toys/Red Balloon/sounds/BALLOON_INFLATE02.wav` (same bytes as `toys/Blue Balloon/sounds/BALLOON_INFLATE02.wav`) | sounds | WAV/BALLOON_INFLATE02/1033 | balloon_inflate02 | 43424 |
-| `toys/Red Balloon/sounds/BALLOON_INFLATE03.wav` (same bytes as `toys/Blue Balloon/sounds/BALLOON_INFLATE03.wav`) | sounds | WAV/BALLOON_INFLATE03/1033 | balloon_inflate03 | 61280 |
-| `toys/Red Balloon/sounds/BALLOON_PICKUP01.wav` (same bytes as `toys/Blue Balloon/sounds/BALLOON_PICKUP01.wav`) | sounds | WAV/BALLOON_PICKUP01/1033 | balloon_pickup01 | 23228 |
-| `toys/Red Balloon/sounds/BALLOON_PICKUP02.wav` (same bytes as `toys/Blue Balloon/sounds/BALLOON_PICKUP02.wav`) | sounds | WAV/BALLOON_PICKUP02/1033 | balloon_pickup02 | 17880 |
-| `toys/Red Balloon/sounds/BALLOON_PICKUP03.wav` (same bytes as `toys/Blue Balloon/sounds/BALLOON_PICKUP03.wav`) | sounds | WAV/BALLOON_PICKUP03/1033 | balloon_pickup03 | 15874 |
-| `toys/Red Balloon/sounds/BALLOON_POP01.wav` (same bytes as `toys/Blue Balloon/sounds/BALLOON_POP01.wav`) | sounds | WAV/BALLOON_POP01/1033 | balloon_pop01 | 16180 |
+| `toys/Red Balloon/sounds.json` (same bytes as `toys/Blue Balloon/sounds.json`) | sounds |  |  | 2012 |
+| `toys/Red Balloon/sounds/BALLOON_INFLATE01.flac` (same bytes as `toys/Blue Balloon/sounds/BALLOON_INFLATE01.flac`) | sounds | WAV/BALLOON_INFLATE01/1033 | balloon_inflate01 | 37002 |
+| `toys/Red Balloon/sounds/BALLOON_INFLATE02.flac` (same bytes as `toys/Blue Balloon/sounds/BALLOON_INFLATE02.flac`) | sounds | WAV/BALLOON_INFLATE02/1033 | balloon_inflate02 | 31479 |
+| `toys/Red Balloon/sounds/BALLOON_INFLATE03.flac` (same bytes as `toys/Blue Balloon/sounds/BALLOON_INFLATE03.flac`) | sounds | WAV/BALLOON_INFLATE03/1033 | balloon_inflate03 | 50450 |
+| `toys/Red Balloon/sounds/BALLOON_PICKUP01.flac` (same bytes as `toys/Blue Balloon/sounds/BALLOON_PICKUP01.flac`) | sounds | WAV/BALLOON_PICKUP01/1033 | balloon_pickup01 | 13549 |
+| `toys/Red Balloon/sounds/BALLOON_PICKUP02.flac` (same bytes as `toys/Blue Balloon/sounds/BALLOON_PICKUP02.flac`) | sounds | WAV/BALLOON_PICKUP02/1033 | balloon_pickup02 | 11341 |
+| `toys/Red Balloon/sounds/BALLOON_PICKUP03.flac` (same bytes as `toys/Blue Balloon/sounds/BALLOON_PICKUP03.flac`) | sounds | WAV/BALLOON_PICKUP03/1033 | balloon_pickup03 | 11127 |
+| `toys/Red Balloon/sounds/BALLOON_POP01.flac` (same bytes as `toys/Blue Balloon/sounds/BALLOON_POP01.flac`) | sounds | WAV/BALLOON_POP01/1033 | balloon_pop01 | 10366 |
 | `toys/Red Balloon/sprites/BLLN_R1.spr` | sprites | SPR/BLLN_R1/1033 | Red Balloon | 432186 |
 | `toys/Red Balloon/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 108 |
 | `toys/Red Balloon/text/BEVENT_BLLN_R1.txt` | text | TXT/BEVENT_BLLN_R1/1033 |  | 42 |
@@ -5965,10 +5965,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Red Picture Frame/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Red Picture Frame/pe/debug.bin` | pe |  |  | 38140 |
 | `toys/Red Picture Frame/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Red Picture Frame/sounds.json` | sounds |  |  | 525 |
-| `toys/Red Picture Frame/sounds/R1HOOK1.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK1.wav`) | sounds | WAV/R1HOOK1/1033 | r1hook1 | 5688 |
-| `toys/Red Picture Frame/sounds/R1HOOK2.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK2.wav`) | sounds | WAV/R1HOOK2/1033 | r1hook2 | 5932 |
-| `toys/Red Picture Frame/sounds/R1HOOK3.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK3.wav`) | sounds | WAV/R1HOOK3/1033 | r1hook3 | 5952 |
+| `toys/Red Picture Frame/sounds.json` | sounds |  |  | 528 |
+| `toys/Red Picture Frame/sounds/R1HOOK1.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK1.flac`) | sounds | WAV/R1HOOK1/1033 | r1hook1 | 2670 |
+| `toys/Red Picture Frame/sounds/R1HOOK2.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK2.flac`) | sounds | WAV/R1HOOK2/1033 | r1hook2 | 4528 |
+| `toys/Red Picture Frame/sounds/R1HOOK3.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK3.flac`) | sounds | WAV/R1HOOK3/1033 | r1hook3 | 4560 |
 | `toys/Red Picture Frame/sprites/PICT_R1.spr` | sprites | SPR/PICT_R1/1033 | Red Picture Frame | 111378 |
 | `toys/Red Picture Frame/sprites/PICT_R1_AWAY.spr` | sprites | SPR/PICT_R1_AWAY/1033 |  | 4172 |
 | `toys/Red Picture Frame/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 120 |
@@ -6094,8 +6094,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Rubber Duo Ball/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Rubber Duo Ball/pe/debug.bin` | pe |  |  | 37918 |
 | `toys/Rubber Duo Ball/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Rubber Duo Ball/sounds.json` | sounds |  |  | 301 |
-| `toys/Rubber Duo Ball/sounds/BALL.wav` | sounds | WAV/BALL/1033 | ball | 4272 |
+| `toys/Rubber Duo Ball/sounds.json` | sounds |  |  | 302 |
+| `toys/Rubber Duo Ball/sounds/BALL.flac` | sounds | WAV/BALL/1033 | ball | 2216 |
 | `toys/Rubber Duo Ball/sprites/BALL_D1.spr` | sprites | SPR/BALL_D1/1033 | Rubber Duo Ball | 174482 |
 | `toys/Rubber Duo Ball/sprites/BALL_D1_AWAY.spr` | sprites | SPR/BALL_D1_AWAY/1033 |  | 3697 |
 | `toys/Rubber Duo Ball/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 116 |
@@ -6108,8 +6108,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Rubber Star Ball/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Rubber Star Ball/pe/debug.bin` | pe |  |  | 37919 |
 | `toys/Rubber Star Ball/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Rubber Star Ball/sounds.json` (same bytes as `toys/Rubber Duo Ball/sounds.json`) | sounds |  |  | 301 |
-| `toys/Rubber Star Ball/sounds/BALL.wav` (same bytes as `toys/Rubber Duo Ball/sounds/BALL.wav`) | sounds | WAV/BALL/1033 | ball | 4272 |
+| `toys/Rubber Star Ball/sounds.json` (same bytes as `toys/Rubber Duo Ball/sounds.json`) | sounds |  |  | 302 |
+| `toys/Rubber Star Ball/sounds/BALL.flac` (same bytes as `toys/Rubber Duo Ball/sounds/BALL.flac`) | sounds | WAV/BALL/1033 | ball | 2216 |
 | `toys/Rubber Star Ball/sprites/BALL_S1.spr` | sprites | SPR/BALL_S1/1033 | Rubber Star Ball | 201566 |
 | `toys/Rubber Star Ball/sprites/BALL_S1_AWAY.spr` | sprites | SPR/BALL_S1_AWAY/1033 |  | 3628 |
 | `toys/Rubber Star Ball/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 118 |
@@ -6122,10 +6122,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Ruby/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Ruby/pe/debug.bin` | pe |  |  | 38207 |
 | `toys/Ruby/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Ruby/sounds.json` (same bytes as `toys/Diamond/sounds.json`) | sounds |  |  | 1026 |
-| `toys/Ruby/sounds/GLASSDROP1.wav` (same bytes as `toys/Diamond/sounds/GLASSDROP1.wav`) | sounds | WAV/GLASSDROP1/1033 | glassdrop1 | 9924 |
-| `toys/Ruby/sounds/GLASSDROP2.wav` (same bytes as `toys/Diamond/sounds/GLASSDROP2.wav`) | sounds | WAV/GLASSDROP2/1033 | glassdrop2 | 4846 |
-| `toys/Ruby/sounds/GLASSDROP3.wav` (same bytes as `toys/Diamond/sounds/GLASSDROP3.wav`) | sounds | WAV/GLASSDROP3/1033 | glassdrop3 | 4362 |
+| `toys/Ruby/sounds.json` (same bytes as `toys/Diamond/sounds.json`) | sounds |  |  | 1029 |
+| `toys/Ruby/sounds/GLASSDROP1.flac` (same bytes as `toys/Diamond/sounds/GLASSDROP1.flac`) | sounds | WAV/GLASSDROP1/1033 | glassdrop1 | 4798 |
+| `toys/Ruby/sounds/GLASSDROP2.flac` (same bytes as `toys/Diamond/sounds/GLASSDROP2.flac`) | sounds | WAV/GLASSDROP2/1033 | glassdrop2 | 3336 |
+| `toys/Ruby/sounds/GLASSDROP3.flac` (same bytes as `toys/Diamond/sounds/GLASSDROP3.flac`) | sounds | WAV/GLASSDROP3/1033 | glassdrop3 | 2898 |
 | `toys/Ruby/sprites/SHEL_J3.spr` | sprites | SPR/SHEL_J3/1033 | Ruby | 7259 |
 | `toys/Ruby/sprites/SHEL_J3_AWAY.spr` | sprites | SPR/SHEL_J3_AWAY/1033 |  | 1041 |
 | `toys/Ruby/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 94 |
@@ -6138,10 +6138,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Sapphire/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Sapphire/pe/debug.bin` | pe |  |  | 38211 |
 | `toys/Sapphire/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Sapphire/sounds.json` (same bytes as `toys/Diamond/sounds.json`) | sounds |  |  | 1026 |
-| `toys/Sapphire/sounds/GLASSDROP1.wav` (same bytes as `toys/Diamond/sounds/GLASSDROP1.wav`) | sounds | WAV/GLASSDROP1/1033 | glassdrop1 | 9924 |
-| `toys/Sapphire/sounds/GLASSDROP2.wav` (same bytes as `toys/Diamond/sounds/GLASSDROP2.wav`) | sounds | WAV/GLASSDROP2/1033 | glassdrop2 | 4846 |
-| `toys/Sapphire/sounds/GLASSDROP3.wav` (same bytes as `toys/Diamond/sounds/GLASSDROP3.wav`) | sounds | WAV/GLASSDROP3/1033 | glassdrop3 | 4362 |
+| `toys/Sapphire/sounds.json` (same bytes as `toys/Diamond/sounds.json`) | sounds |  |  | 1029 |
+| `toys/Sapphire/sounds/GLASSDROP1.flac` (same bytes as `toys/Diamond/sounds/GLASSDROP1.flac`) | sounds | WAV/GLASSDROP1/1033 | glassdrop1 | 4798 |
+| `toys/Sapphire/sounds/GLASSDROP2.flac` (same bytes as `toys/Diamond/sounds/GLASSDROP2.flac`) | sounds | WAV/GLASSDROP2/1033 | glassdrop2 | 3336 |
+| `toys/Sapphire/sounds/GLASSDROP3.flac` (same bytes as `toys/Diamond/sounds/GLASSDROP3.flac`) | sounds | WAV/GLASSDROP3/1033 | glassdrop3 | 2898 |
 | `toys/Sapphire/sprites/SHEL_J4.spr` | sprites | SPR/SHEL_J4/1033 | Sapphire | 8056 |
 | `toys/Sapphire/sprites/SHEL_J4_AWAY.spr` | sprites | SPR/SHEL_J4_AWAY/1033 |  | 800 |
 | `toys/Sapphire/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 102 |
@@ -6165,8 +6165,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/ScarabA/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/ScarabA/pe/debug.bin` | pe |  |  | 37906 |
 | `toys/ScarabA/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/ScarabA/sounds.json` (same bytes as `toys/DoubloonA/sounds.json`) | sounds |  |  | 339 |
-| `toys/ScarabA/sounds/COIN_PK01.wav` (same bytes as `rooms/Arabia/sounds/JEWELDR02.wav`) | sounds | WAV/COIN_PK01/1033 | coin_pk01 | 4846 |
+| `toys/ScarabA/sounds.json` (same bytes as `toys/DoubloonA/sounds.json`) | sounds |  |  | 340 |
+| `toys/ScarabA/sounds/COIN_PK01.flac` (same bytes as `rooms/Arabia/sounds/JEWELDR02.flac`) | sounds | WAV/COIN_PK01/1033 | coin_pk01 | 3411 |
 | `toys/ScarabA/sprites/SHEL_S1.spr` | sprites | SPR/SHEL_S1/1033 | ScarabA | 12462 |
 | `toys/ScarabA/sprites/SHEL_S1_AWAY.spr` | sprites | SPR/SHEL_S1_AWAY/1033 |  | 1568 |
 | `toys/ScarabA/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 100 |
@@ -6179,8 +6179,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/ScarabB/pe/.text.bin` (stored once, at `toys/ScarabA/pe/.text.bin`) | pe |  |  | 4096 |
 | `toys/ScarabB/pe/debug.bin` | pe |  |  | 37902 |
 | `toys/ScarabB/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/ScarabB/sounds.json` (same bytes as `toys/DoubloonA/sounds.json`) | sounds |  |  | 339 |
-| `toys/ScarabB/sounds/COIN_PK01.wav` (same bytes as `rooms/Arabia/sounds/JEWELDR02.wav`) | sounds | WAV/COIN_PK01/1033 | coin_pk01 | 4846 |
+| `toys/ScarabB/sounds.json` (same bytes as `toys/DoubloonA/sounds.json`) | sounds |  |  | 340 |
+| `toys/ScarabB/sounds/COIN_PK01.flac` (same bytes as `rooms/Arabia/sounds/JEWELDR02.flac`) | sounds | WAV/COIN_PK01/1033 | coin_pk01 | 3411 |
 | `toys/ScarabB/sprites/SHEL_S2.spr` | sprites | SPR/SHEL_S2/1033 | ScarabB | 13848 |
 | `toys/ScarabB/sprites/SHEL_S2_AWAY.spr` | sprites | SPR/SHEL_S2_AWAY/1033 |  | 1491 |
 | `toys/ScarabB/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 100 |
@@ -6193,11 +6193,11 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Scarecrow Ragdoll/pe/.text.bin` | pe |  |  | 8192 |
 | `toys/Scarecrow Ragdoll/pe/debug.bin` | pe |  |  | 41676 |
 | `toys/Scarecrow Ragdoll/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Scarecrow Ragdoll/sounds.json` | sounds |  |  | 816 |
-| `toys/Scarecrow Ragdoll/sounds/TYSCROW_GIGGLE01.wav` | sounds | WAV/TYSCROW_GIGGLE01/1033 | TYscrow_giggle01 | 77040 |
-| `toys/Scarecrow Ragdoll/sounds/TYSCROW_GIGGLE02.wav` | sounds | WAV/TYSCROW_GIGGLE02/1033 | TYscrow_giggle02 | 46826 |
-| `toys/Scarecrow Ragdoll/sounds/TYSCROW_HAYPICKUP.wav` | sounds | WAV/TYSCROW_HAYPICKUP/1033 | TYscrow_haypickup | 24390 |
-| `toys/Scarecrow Ragdoll/sounds/TYSCROW_HAYPUTDOWN.wav` | sounds | WAV/TYSCROW_HAYPUTDOWN/1033 | TYscrow_hayputdown | 24128 |
+| `toys/Scarecrow Ragdoll/sounds.json` | sounds |  |  | 820 |
+| `toys/Scarecrow Ragdoll/sounds/TYSCROW_GIGGLE01.flac` | sounds | WAV/TYSCROW_GIGGLE01/1033 | TYscrow_giggle01 | 45781 |
+| `toys/Scarecrow Ragdoll/sounds/TYSCROW_GIGGLE02.flac` | sounds | WAV/TYSCROW_GIGGLE02/1033 | TYscrow_giggle02 | 28604 |
+| `toys/Scarecrow Ragdoll/sounds/TYSCROW_HAYPICKUP.flac` | sounds | WAV/TYSCROW_HAYPICKUP/1033 | TYscrow_haypickup | 16521 |
+| `toys/Scarecrow Ragdoll/sounds/TYSCROW_HAYPUTDOWN.flac` | sounds | WAV/TYSCROW_HAYPUTDOWN/1033 | TYscrow_hayputdown | 16617 |
 | `toys/Scarecrow Ragdoll/sprites/CHEW_R1.spr` | sprites | SPR/CHEW_R1/1033 | Scarecrow Ragdoll | 125543 |
 | `toys/Scarecrow Ragdoll/sprites/CHEW_R1_AWAY.spr` | sprites | SPR/CHEW_R1_AWAY/1033 |  | 23452 |
 | `toys/Scarecrow Ragdoll/sprites/HAY.spr` | sprites | SPR/HAY/1033 |  | 6267 |
@@ -6211,10 +6211,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/School Clock/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/School Clock/pe/debug.bin` | pe |  |  | 38155 |
 | `toys/School Clock/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/School Clock/sounds.json` (same bytes as `toys/Art Deco Clock/sounds.json`) | sounds |  |  | 1421 |
-| `toys/School Clock/sounds/CKHOOK1.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK1.wav`) | sounds | WAV/CKHOOK1/1033 | ckhook1 | 5688 |
-| `toys/School Clock/sounds/CKHOOK2.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK2.wav`) | sounds | WAV/CKHOOK2/1033 | ckhook2 | 5932 |
-| `toys/School Clock/sounds/CKHOOK3.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK3.wav`) | sounds | WAV/CKHOOK3/1033 | ckhook3 | 5952 |
+| `toys/School Clock/sounds.json` (same bytes as `toys/Art Deco Clock/sounds.json`) | sounds |  |  | 1424 |
+| `toys/School Clock/sounds/CKHOOK1.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK1.flac`) | sounds | WAV/CKHOOK1/1033 | ckhook1 | 2670 |
+| `toys/School Clock/sounds/CKHOOK2.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK2.flac`) | sounds | WAV/CKHOOK2/1033 | ckhook2 | 4528 |
+| `toys/School Clock/sounds/CKHOOK3.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK3.flac`) | sounds | WAV/CKHOOK3/1033 | ckhook3 | 4560 |
 | `toys/School Clock/sounds/TICK.wav` (same bytes as `toys/Art Deco Clock/sounds/TICK.wav`) | sounds | WAV/TICK/1033 | tick | 8740 |
 | `toys/School Clock/sprites/CLOC_O1.spr` | sprites | SPR/CLOC_O1/1033 | School Clock | 127748 |
 | `toys/School Clock/sprites/CLOC_O1_AWAY.spr` | sprites | SPR/CLOC_O1_AWAY/1033 |  | 7459 |
@@ -6255,18 +6255,18 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Skateboard/pe/.reloc.bin` | pe |  |  | 8192 |
 | `toys/Skateboard/pe/.text.bin` | pe |  |  | 12288 |
 | `toys/Skateboard/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Skateboard/sounds.json` | sounds |  |  | 2386 |
-| `toys/Skateboard/sounds/TY_SKATEBOARD_DROP_1.wav` | sounds | WAV/TY_SKATEBOARD_DROP_1/1033 | ty_skateboard_drop_1 | 36932 |
-| `toys/Skateboard/sounds/TY_SKATEBOARD_DROP_2.wav` | sounds | WAV/TY_SKATEBOARD_DROP_2/1033 | ty_skateboard_drop_2 | 24800 |
-| `toys/Skateboard/sounds/TY_SKATEBOARD_DROP_3.wav` | sounds | WAV/TY_SKATEBOARD_DROP_3/1033 | ty_skateboard_drop_3 | 18312 |
-| `toys/Skateboard/sounds/TY_SKATEBOARD_DROP_4.wav` | sounds | WAV/TY_SKATEBOARD_DROP_4/1033 | ty_skateboard_drop_4 | 25036 |
-| `toys/Skateboard/sounds/TY_SKATEBOARD_DROP_5.wav` | sounds | WAV/TY_SKATEBOARD_DROP_5/1033 | ty_skateboard_drop_5 | 24648 |
-| `toys/Skateboard/sounds/TY_SKATEBOARD_PICKUP_1.wav` | sounds | WAV/TY_SKATEBOARD_PICKUP_1/1033 | ty_skateboard_pickup_1 | 23740 |
-| `toys/Skateboard/sounds/TY_SKATEBOARD_PICKUP_2.wav` | sounds | WAV/TY_SKATEBOARD_PICKUP_2/1033 | ty_skateboard_pickup_2 | 23596 |
-| `toys/Skateboard/sounds/TY_SKATEBOARD_PICKUP_3.wav` | sounds | WAV/TY_SKATEBOARD_PICKUP_3/1033 | ty_skateboard_pickup_3 | 29268 |
-| `toys/Skateboard/sounds/TY_SKATEBOARD_PICKUP_4.wav` | sounds | WAV/TY_SKATEBOARD_PICKUP_4/1033 | ty_skateboard_pickup_4 | 28688 |
-| `toys/Skateboard/sounds/TY_SKATEBOARD_PICKUP_5.wav` | sounds | WAV/TY_SKATEBOARD_PICKUP_5/1033 | ty_skateboard_pickup_5 | 19800 |
-| `toys/Skateboard/sounds/TY_SKATEBOARD_ROLL_1.wav` | sounds | WAV/TY_SKATEBOARD_ROLL_1/1033 | ty_skateboard_roll_1 | 441450 |
+| `toys/Skateboard/sounds.json` | sounds |  |  | 2397 |
+| `toys/Skateboard/sounds/TY_SKATEBOARD_DROP_1.flac` | sounds | WAV/TY_SKATEBOARD_DROP_1/1033 | ty_skateboard_drop_1 | 3561 |
+| `toys/Skateboard/sounds/TY_SKATEBOARD_DROP_2.flac` | sounds | WAV/TY_SKATEBOARD_DROP_2/1033 | ty_skateboard_drop_2 | 2484 |
+| `toys/Skateboard/sounds/TY_SKATEBOARD_DROP_3.flac` | sounds | WAV/TY_SKATEBOARD_DROP_3/1033 | ty_skateboard_drop_3 | 1924 |
+| `toys/Skateboard/sounds/TY_SKATEBOARD_DROP_4.flac` | sounds | WAV/TY_SKATEBOARD_DROP_4/1033 | ty_skateboard_drop_4 | 2589 |
+| `toys/Skateboard/sounds/TY_SKATEBOARD_DROP_5.flac` | sounds | WAV/TY_SKATEBOARD_DROP_5/1033 | ty_skateboard_drop_5 | 2494 |
+| `toys/Skateboard/sounds/TY_SKATEBOARD_PICKUP_1.flac` | sounds | WAV/TY_SKATEBOARD_PICKUP_1/1033 | ty_skateboard_pickup_1 | 1487 |
+| `toys/Skateboard/sounds/TY_SKATEBOARD_PICKUP_2.flac` | sounds | WAV/TY_SKATEBOARD_PICKUP_2/1033 | ty_skateboard_pickup_2 | 3384 |
+| `toys/Skateboard/sounds/TY_SKATEBOARD_PICKUP_3.flac` | sounds | WAV/TY_SKATEBOARD_PICKUP_3/1033 | ty_skateboard_pickup_3 | 9221 |
+| `toys/Skateboard/sounds/TY_SKATEBOARD_PICKUP_4.flac` | sounds | WAV/TY_SKATEBOARD_PICKUP_4/1033 | ty_skateboard_pickup_4 | 9264 |
+| `toys/Skateboard/sounds/TY_SKATEBOARD_PICKUP_5.flac` | sounds | WAV/TY_SKATEBOARD_PICKUP_5/1033 | ty_skateboard_pickup_5 | 5690 |
+| `toys/Skateboard/sounds/TY_SKATEBOARD_ROLL_1.flac` | sounds | WAV/TY_SKATEBOARD_ROLL_1/1033 | ty_skateboard_roll_1 | 161224 |
 | `toys/Skateboard/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 112 |
 | `toys/Skateboard/text/BEVENT_SKATEBOARD_X1.txt` | text | TXT/BEVENT_SKATEBOARD_X1/1033 |  | 88 |
 | `toys/Skateboard/text/SOUNDS_SKATEBOARD_X1.txt` | text | TXT/SOUNDS_SKATEBOARD_X1/1033 |  | 350 |
@@ -6277,12 +6277,12 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Sled/pe/.text.bin` | pe |  |  | 16384 |
 | `toys/Sled/pe/debug.bin` | pe |  |  | 54267 |
 | `toys/Sled/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Sled/sounds.json` | sounds |  |  | 823 |
-| `toys/Sled/sounds/SLED-LOOP01.wav` | sounds | WAV/SLED-LOOP01/1033 | sled-loop01 | 121568 |
-| `toys/Sled/sounds/SLED-LOOP02.wav` | sounds | WAV/SLED-LOOP02/1033 | sled-loop02 | 83616 |
-| `toys/Sled/sounds/SLED01.wav` | sounds | WAV/SLED01/1033 | sled01 | 54432 |
-| `toys/Sled/sounds/SLED02.wav` | sounds | WAV/SLED02/1033 | sled02 | 81496 |
-| `toys/Sled/sounds/SLED03.wav` | sounds | WAV/SLED03/1033 | sled03 | 89066 |
+| `toys/Sled/sounds.json` | sounds |  |  | 828 |
+| `toys/Sled/sounds/SLED-LOOP01.flac` | sounds | WAV/SLED-LOOP01/1033 | sled-loop01 | 90527 |
+| `toys/Sled/sounds/SLED-LOOP02.flac` | sounds | WAV/SLED-LOOP02/1033 | sled-loop02 | 57935 |
+| `toys/Sled/sounds/SLED01.flac` | sounds | WAV/SLED01/1033 | sled01 | 34522 |
+| `toys/Sled/sounds/SLED02.flac` | sounds | WAV/SLED02/1033 | sled02 | 57357 |
+| `toys/Sled/sounds/SLED03.flac` | sounds | WAV/SLED03/1033 | sled03 | 63700 |
 | `toys/Sled/sprites/SLED_X1.spr` | sprites | SPR/SLED_X1/1033 | Sled | 179554 |
 | `toys/Sled/sprites/SLED_X1_AWAY.spr` | sprites | SPR/SLED_X1_AWAY/1033 |  | 3067 |
 | `toys/Sled/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 94 |
@@ -6344,19 +6344,19 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Snowballz/pe/.text.bin` | pe |  |  | 12288 |
 | `toys/Snowballz/pe/debug.bin` | pe |  |  | 53284 |
 | `toys/Snowballz/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Snowballz/sounds.json` | sounds |  |  | 2285 |
-| `toys/Snowballz/sounds/SNOWBALL_DROP01.wav` | sounds | WAV/SNOWBALL_DROP01/1033 | snowball_drop01 | 25454 |
-| `toys/Snowballz/sounds/SNOWBALL_DROP02.wav` | sounds | WAV/SNOWBALL_DROP02/1033 | snowball_drop02 | 7948 |
-| `toys/Snowballz/sounds/SNOWBALL_HIT01.wav` | sounds | WAV/SNOWBALL_HIT01/1033 | snowball_hit01 | 11914 |
-| `toys/Snowballz/sounds/SNOWBALL_HIT02.wav` | sounds | WAV/SNOWBALL_HIT02/1033 | snowball_hit02 | 6752 |
-| `toys/Snowballz/sounds/SNOWBALL_HIT03.wav` | sounds | WAV/SNOWBALL_HIT03/1033 | snowball_hit03 | 12034 |
-| `toys/Snowballz/sounds/SNOWBALL_HIT04.wav` | sounds | WAV/SNOWBALL_HIT04/1033 | snowball_hit04 | 9586 |
-| `toys/Snowballz/sounds/SNOWBALL_MAKE01.wav` | sounds | WAV/SNOWBALL_MAKE01/1033 | snowball_make01 | 24850 |
-| `toys/Snowballz/sounds/SNOWBALL_MAKE02.wav` | sounds | WAV/SNOWBALL_MAKE02/1033 | snowball_make02 | 26686 |
-| `toys/Snowballz/sounds/SNOWBALL_MAKE03.wav` | sounds | WAV/SNOWBALL_MAKE03/1033 | snowball_make03 | 48232 |
-| `toys/Snowballz/sounds/SNOWBALL_MAKE04.wav` | sounds | WAV/SNOWBALL_MAKE04/1033 | snowball_make04 | 32226 |
-| `toys/Snowballz/sounds/SNOWBALL_PICKUP01.wav` | sounds | WAV/SNOWBALL_PICKUP01/1033 | snowball_pickup01 | 10126 |
-| `toys/Snowballz/sounds/SNOWBALL_PICKUP02.wav` | sounds | WAV/SNOWBALL_PICKUP02/1033 | snowball_pickup02 | 14364 |
+| `toys/Snowballz/sounds.json` | sounds |  |  | 2297 |
+| `toys/Snowballz/sounds/SNOWBALL_DROP01.flac` | sounds | WAV/SNOWBALL_DROP01/1033 | snowball_drop01 | 13595 |
+| `toys/Snowballz/sounds/SNOWBALL_DROP02.flac` | sounds | WAV/SNOWBALL_DROP02/1033 | snowball_drop02 | 6016 |
+| `toys/Snowballz/sounds/SNOWBALL_HIT01.flac` | sounds | WAV/SNOWBALL_HIT01/1033 | snowball_hit01 | 8188 |
+| `toys/Snowballz/sounds/SNOWBALL_HIT02.flac` | sounds | WAV/SNOWBALL_HIT02/1033 | snowball_hit02 | 4982 |
+| `toys/Snowballz/sounds/SNOWBALL_HIT03.flac` | sounds | WAV/SNOWBALL_HIT03/1033 | snowball_hit03 | 8269 |
+| `toys/Snowballz/sounds/SNOWBALL_HIT04.flac` | sounds | WAV/SNOWBALL_HIT04/1033 | snowball_hit04 | 6507 |
+| `toys/Snowballz/sounds/SNOWBALL_MAKE01.flac` | sounds | WAV/SNOWBALL_MAKE01/1033 | snowball_make01 | 17642 |
+| `toys/Snowballz/sounds/SNOWBALL_MAKE02.flac` | sounds | WAV/SNOWBALL_MAKE02/1033 | snowball_make02 | 19493 |
+| `toys/Snowballz/sounds/SNOWBALL_MAKE03.flac` | sounds | WAV/SNOWBALL_MAKE03/1033 | snowball_make03 | 32072 |
+| `toys/Snowballz/sounds/SNOWBALL_MAKE04.flac` | sounds | WAV/SNOWBALL_MAKE04/1033 | snowball_make04 | 22890 |
+| `toys/Snowballz/sounds/SNOWBALL_PICKUP01.flac` | sounds | WAV/SNOWBALL_PICKUP01/1033 | snowball_pickup01 | 7558 |
+| `toys/Snowballz/sounds/SNOWBALL_PICKUP02.flac` | sounds | WAV/SNOWBALL_PICKUP02/1033 | snowball_pickup02 | 9023 |
 | `toys/Snowballz/sprites/SNWB_B1.spr` | sprites | SPR/SNWB_B1/1033 | Snowballz | 33714 |
 | `toys/Snowballz/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 104 |
 | `toys/Snowballz/text/BEVENT_SNWB_B1.txt` | text | TXT/BEVENT_SNWB_B1/1033 |  | 42 |
@@ -6572,8 +6572,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Tennis Ball/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Tennis Ball/pe/debug.bin` | pe |  |  | 37914 |
 | `toys/Tennis Ball/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Tennis Ball/sounds.json` (same bytes as `toys/Rubber Duo Ball/sounds.json`) | sounds |  |  | 301 |
-| `toys/Tennis Ball/sounds/BALL.wav` (same bytes as `toys/Rubber Duo Ball/sounds/BALL.wav`) | sounds | WAV/BALL/1033 | ball | 4272 |
+| `toys/Tennis Ball/sounds.json` (same bytes as `toys/Rubber Duo Ball/sounds.json`) | sounds |  |  | 302 |
+| `toys/Tennis Ball/sounds/BALL.flac` (same bytes as `toys/Rubber Duo Ball/sounds/BALL.flac`) | sounds | WAV/BALL/1033 | ball | 2216 |
 | `toys/Tennis Ball/sprites/BALL_T1.spr` | sprites | SPR/BALL_T1/1033 | Tennis Ball | 91741 |
 | `toys/Tennis Ball/sprites/BALL_T1_AWAY.spr` | sprites | SPR/BALL_T1_AWAY/1033 |  | 5187 |
 | `toys/Tennis Ball/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 108 |
@@ -6603,11 +6603,11 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Treasure Chest/pe/.text.bin` | pe |  |  | 8192 |
 | `toys/Treasure Chest/pe/debug.bin` | pe |  |  | 44329 |
 | `toys/Treasure Chest/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Treasure Chest/sounds.json` | sounds |  |  | 783 |
-| `toys/Treasure Chest/sounds/TREASCHEST_CL01.wav` | sounds | WAV/TREASCHEST_CL01/1033 | treaschest_cl01 | 27374 |
-| `toys/Treasure Chest/sounds/TREASCHEST_CL02.wav` | sounds | WAV/TREASCHEST_CL02/1033 | treaschest_cl02 | 17844 |
-| `toys/Treasure Chest/sounds/TREASCHEST_OP01.wav` | sounds | WAV/TREASCHEST_OP01/1033 | treaschest_op01 | 31730 |
-| `toys/Treasure Chest/sounds/TREASCHEST_OP02.wav` | sounds | WAV/TREASCHEST_OP02/1033 | treaschest_op02 | 37118 |
+| `toys/Treasure Chest/sounds.json` | sounds |  |  | 787 |
+| `toys/Treasure Chest/sounds/TREASCHEST_CL01.flac` | sounds | WAV/TREASCHEST_CL01/1033 | treaschest_cl01 | 16950 |
+| `toys/Treasure Chest/sounds/TREASCHEST_CL02.flac` | sounds | WAV/TREASCHEST_CL02/1033 | treaschest_cl02 | 12725 |
+| `toys/Treasure Chest/sounds/TREASCHEST_OP01.flac` | sounds | WAV/TREASCHEST_OP01/1033 | treaschest_op01 | 22517 |
+| `toys/Treasure Chest/sounds/TREASCHEST_OP02.flac` | sounds | WAV/TREASCHEST_OP02/1033 | treaschest_op02 | 26724 |
 | `toys/Treasure Chest/sprites/TCST_X1.spr` | sprites | SPR/TCST_X1/1033 | Treasure Chest | 434396 |
 | `toys/Treasure Chest/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 114 |
 | `toys/Treasure Chest/text/BEVENT_TCST_X1.txt` | text | TXT/BEVENT_TCST_X1/1033 |  | 42 |
@@ -6619,8 +6619,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Tug Toy/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Tug Toy/pe/debug.bin` | pe |  |  | 40342 |
 | `toys/Tug Toy/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Tug Toy/sounds.json` | sounds |  |  | 158 |
-| `toys/Tug Toy/sounds/TUGS.wav` (same bytes as `toys/Rubber Duo Ball/sounds/BALL.wav`) | sounds | WAV/TUGS/1033 | tugs | 4272 |
+| `toys/Tug Toy/sounds.json` | sounds |  |  | 159 |
+| `toys/Tug Toy/sounds/TUGS.flac` (same bytes as `toys/Rubber Duo Ball/sounds/BALL.flac`) | sounds | WAV/TUGS/1033 | tugs | 2216 |
 | `toys/Tug Toy/sprites/TUGS_X1.spr` | sprites | SPR/TUGS_X1/1033 | Tug Toy | 2961 |
 | `toys/Tug Toy/sprites/TUGS_X1_AWAY.spr` | sprites | SPR/TUGS_X1_AWAY/1033 |  | 3590 |
 | `toys/Tug Toy/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 100 |
@@ -6655,14 +6655,14 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Tumbleweedz/pe/.text.bin` | pe |  |  | 8192 |
 | `toys/Tumbleweedz/pe/debug.bin` | pe |  |  | 41482 |
 | `toys/Tumbleweedz/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Tumbleweedz/sounds.json` | sounds |  |  | 1414 |
-| `toys/Tumbleweedz/sounds/ENV_WILDWIND01.wav` (same bytes as `rooms/Wild West/sounds/ENV_WILDWIND01.wav`) | sounds | WAV/ENV_WILDWIND01/1033 | env_wildwind01 | 442280 |
+| `toys/Tumbleweedz/sounds.json` | sounds |  |  | 1420 |
+| `toys/Tumbleweedz/sounds/ENV_WILDWIND01.flac` (same bytes as `rooms/Wild West/sounds/ENV_WILDWIND01.flac`) | sounds | WAV/ENV_WILDWIND01/1033 | env_wildwind01 | 235697 |
 | `toys/Tumbleweedz/sounds/ENV_WILDWIND02.wav` (same bytes as `rooms/Back Yard/sounds/ENV_OUTDOORWIND05.wav`) | sounds | WAV/ENV_WILDWIND02/1033 | env_wildwind02 | 98508 |
-| `toys/Tumbleweedz/sounds/TUMBLEPICKUP01.wav` | sounds | WAV/TUMBLEPICKUP01/1033 | tumblePickup01 | 9366 |
-| `toys/Tumbleweedz/sounds/TUMBLEPICKUP02.wav` | sounds | WAV/TUMBLEPICKUP02/1033 | tumblePickup02 | 16882 |
-| `toys/Tumbleweedz/sounds/TUMBLEPICKUP03.wav` | sounds | WAV/TUMBLEPICKUP03/1033 | tumblePickup03 | 20164 |
-| `toys/Tumbleweedz/sounds/TUMBLEWEED01.wav` | sounds | WAV/TUMBLEWEED01/1033 | tumbleweed01 | 165932 |
-| `toys/Tumbleweedz/sounds/TUMBLEWEED02.wav` | sounds | WAV/TUMBLEWEED02/1033 | tumbleweed02 | 172076 |
+| `toys/Tumbleweedz/sounds/TUMBLEPICKUP01.flac` | sounds | WAV/TUMBLEPICKUP01/1033 | tumblePickup01 | 6991 |
+| `toys/Tumbleweedz/sounds/TUMBLEPICKUP02.flac` | sounds | WAV/TUMBLEPICKUP02/1033 | tumblePickup02 | 11884 |
+| `toys/Tumbleweedz/sounds/TUMBLEPICKUP03.flac` | sounds | WAV/TUMBLEPICKUP03/1033 | tumblePickup03 | 13888 |
+| `toys/Tumbleweedz/sounds/TUMBLEWEED01.flac` | sounds | WAV/TUMBLEWEED01/1033 | tumbleweed01 | 113187 |
+| `toys/Tumbleweedz/sounds/TUMBLEWEED02.flac` | sounds | WAV/TUMBLEWEED02/1033 | tumbleweed02 | 115592 |
 | `toys/Tumbleweedz/sprites/BALL_T2.spr` | sprites | SPR/BALL_T2/1033 | Tumbleweedz | 409365 |
 | `toys/Tumbleweedz/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 108 |
 | `toys/Tumbleweedz/text/BEVENT_BALL_T2.txt` | text | TXT/BEVENT_BALL_T2/1033 |  | 42 |
@@ -6674,10 +6674,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Unicorn/pe/.text.bin` | pe |  |  | 8192 |
 | `toys/Unicorn/pe/debug.bin` | pe |  |  | 41822 |
 | `toys/Unicorn/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Unicorn/sounds.json` | sounds |  |  | 600 |
-| `toys/Unicorn/sounds/TYUNIC_CLIPCLOPPUTDOWN.wav` | sounds | WAV/TYUNIC_CLIPCLOPPUTDOWN/1033 | TYunic_clipclopputdown | 20122 |
-| `toys/Unicorn/sounds/TYUNIC_NAYPICKUP.wav` | sounds | WAV/TYUNIC_NAYPICKUP/1033 | TYunic_naypickup | 174346 |
-| `toys/Unicorn/sounds/TYUNIC_SNORTPICKUP.wav` | sounds | WAV/TYUNIC_SNORTPICKUP/1033 | TYunic_snortpickup | 175710 |
+| `toys/Unicorn/sounds.json` | sounds |  |  | 603 |
+| `toys/Unicorn/sounds/TYUNIC_CLIPCLOPPUTDOWN.flac` | sounds | WAV/TYUNIC_CLIPCLOPPUTDOWN/1033 | TYunic_clipclopputdown | 9063 |
+| `toys/Unicorn/sounds/TYUNIC_NAYPICKUP.flac` | sounds | WAV/TYUNIC_NAYPICKUP/1033 | TYunic_naypickup | 117802 |
+| `toys/Unicorn/sounds/TYUNIC_SNORTPICKUP.flac` | sounds | WAV/TYUNIC_SNORTPICKUP/1033 | TYunic_snortpickup | 115093 |
 | `toys/Unicorn/sprites/CHEW_U1.spr` | sprites | SPR/CHEW_U1/1033 | Unicorn | 357250 |
 | `toys/Unicorn/sprites/CHEW_U1_AWAY.spr` | sprites | SPR/CHEW_U1_AWAY/1033 |  | 14507 |
 | `toys/Unicorn/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 100 |
@@ -6693,12 +6693,12 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Vacuum/pe/.reloc.bin` | pe |  |  | 4096 |
 | `toys/Vacuum/pe/.text.bin` | pe |  |  | 8192 |
 | `toys/Vacuum/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Vacuum/sounds.json` | sounds |  |  | 879 |
-| `toys/Vacuum/sounds/VACUUMDROP1.wav` | sounds | WAV/VACUUMDROP1/1033 | vacuumdrop1 | 8966 |
-| `toys/Vacuum/sounds/VACUUMDROP2.wav` | sounds | WAV/VACUUMDROP2/1033 | vacuumdrop2 | 10454 |
-| `toys/Vacuum/sounds/VACUUMDROP3.wav` | sounds | WAV/VACUUMDROP3/1033 | vacuumdrop3 | 8966 |
-| `toys/Vacuum/sounds/VACUUMDROP4.wav` | sounds | WAV/VACUUMDROP4/1033 | vacuumdrop4 | 12932 |
-| `toys/Vacuum/sounds/VACUUMON.wav` | sounds | WAV/VACUUMON/1033 | vacuumon | 110920 |
+| `toys/Vacuum/sounds.json` | sounds |  |  | 884 |
+| `toys/Vacuum/sounds/VACUUMDROP1.flac` | sounds | WAV/VACUUMDROP1/1033 | vacuumdrop1 | 6307 |
+| `toys/Vacuum/sounds/VACUUMDROP2.flac` | sounds | WAV/VACUUMDROP2/1033 | vacuumdrop2 | 7193 |
+| `toys/Vacuum/sounds/VACUUMDROP3.flac` | sounds | WAV/VACUUMDROP3/1033 | vacuumdrop3 | 6179 |
+| `toys/Vacuum/sounds/VACUUMDROP4.flac` | sounds | WAV/VACUUMDROP4/1033 | vacuumdrop4 | 7698 |
+| `toys/Vacuum/sounds/VACUUMON.flac` | sounds | WAV/VACUUMON/1033 | vacuumon | 103275 |
 | `toys/Vacuum/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 100 |
 | `toys/Vacuum/text/BEVENT_VACUUM_X1.txt` | text | TXT/BEVENT_VACUUM_X1/1033 |  | 60 |
 | `toys/Vacuum/text/SOUNDS_VACUUM_X1.txt` | text | TXT/SOUNDS_VACUUM_X1/1033 |  | 134 |
@@ -6746,14 +6746,14 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Watering Can/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Watering Can/pe/debug.bin` | pe |  |  | 38043 |
 | `toys/Watering Can/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Watering Can/sounds.json` | sounds |  |  | 1621 |
+| `toys/Watering Can/sounds.json` | sounds |  |  | 1622 |
 | `toys/Watering Can/sounds/TY_WATERINGCANDROP04.wav` | sounds | WAV/TY_WATERINGCANDROP04/1033 | ty_wateringcandrop04 | 10400 |
 | `toys/Watering Can/sounds/TY_WATERINGCANDROP06.wav` | sounds | WAV/TY_WATERINGCANDROP06/1033 | ty_wateringcandrop06 | 7364 |
 | `toys/Watering Can/sounds/TY_WATERINGCANDROP07.wav` | sounds | WAV/TY_WATERINGCANDROP07/1033 | ty_wateringcandrop07 | 16188 |
 | `toys/Watering Can/sounds/TY_WATERINGCANPICKUP00.wav` | sounds | WAV/TY_WATERINGCANPICKUP00/1033 | ty_wateringcanpickup00 | 10616 |
 | `toys/Watering Can/sounds/TY_WATERINGCANPICKUP02.wav` | sounds | WAV/TY_WATERINGCANPICKUP02/1033 | ty_wateringcanpickup02 | 6448 |
 | `toys/Watering Can/sounds/TY_WATERINGCANPICKUP03.wav` | sounds | WAV/TY_WATERINGCANPICKUP03/1033 | ty_wateringcanpickup03 | 7380 |
-| `toys/Watering Can/sounds/WATERPOUR.wav` | sounds | WAV/WATERPOUR/1033 | waterpour | 48860 |
+| `toys/Watering Can/sounds/WATERPOUR.flac` | sounds | WAV/WATERPOUR/1033 | waterpour | 27716 |
 | `toys/Watering Can/sounds/WATERPOUREND.wav` | sounds | WAV/WATERPOUREND/1033 | waterpourend | 10240 |
 | `toys/Watering Can/sprites/WCAN_X1.spr` | sprites | SPR/WCAN_X1/1033 | Watering Can | 125905 |
 | `toys/Watering Can/sprites/WCAN_X1_AWAY.spr` | sprites | SPR/WCAN_X1_AWAY/1033 |  | 14001 |
@@ -6880,9 +6880,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Xmas Light Box/pe/.text.bin` | pe |  |  | 16384 |
 | `toys/Xmas Light Box/pe/debug.bin` | pe |  |  | 55621 |
 | `toys/Xmas Light Box/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Xmas Light Box/sounds.json` | sounds |  |  | 357 |
-| `toys/Xmas Light Box/sounds/BULBBUZZ1.wav` | sounds | WAV/BULBBUZZ1/1033 | bulbbuzz1 | 4678 |
-| `toys/Xmas Light Box/sounds/BULBBUZZ2.wav` | sounds | WAV/BULBBUZZ2/1033 | bulbbuzz2 | 4688 |
+| `toys/Xmas Light Box/sounds.json` | sounds |  |  | 359 |
+| `toys/Xmas Light Box/sounds/BULBBUZZ1.flac` | sounds | WAV/BULBBUZZ1/1033 | bulbbuzz1 | 3381 |
+| `toys/Xmas Light Box/sounds/BULBBUZZ2.flac` | sounds | WAV/BULBBUZZ2/1033 | bulbbuzz2 | 3331 |
 | `toys/Xmas Light Box/sprites/XMAS_L1.spr` | sprites | SPR/XMAS_L1/1033 | Xmas Light | 9629 |
 | `toys/Xmas Light Box/sprites/XMAS_L2.spr` | sprites | SPR/XMAS_L2/1033 |  | 9518 |
 | `toys/Xmas Light Box/sprites/XMAS_L3.spr` | sprites | SPR/XMAS_L3/1033 |  | 9514 |
@@ -6901,10 +6901,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Xmas Ornament Box/pe/.text.bin` | pe |  |  | 12288 |
 | `toys/Xmas Ornament Box/pe/debug.bin` | pe |  |  | 55136 |
 | `toys/Xmas Ornament Box/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Xmas Ornament Box/sounds.json` (same bytes as `toys/Diamond/sounds.json`) | sounds |  |  | 1026 |
-| `toys/Xmas Ornament Box/sounds/GLASSDROP1.wav` (same bytes as `toys/Diamond/sounds/GLASSDROP1.wav`) | sounds | WAV/GLASSDROP1/1033 | glassdrop1 | 9924 |
-| `toys/Xmas Ornament Box/sounds/GLASSDROP2.wav` (same bytes as `toys/Diamond/sounds/GLASSDROP2.wav`) | sounds | WAV/GLASSDROP2/1033 | glassdrop2 | 4846 |
-| `toys/Xmas Ornament Box/sounds/GLASSDROP3.wav` (same bytes as `toys/Diamond/sounds/GLASSDROP3.wav`) | sounds | WAV/GLASSDROP3/1033 | glassdrop3 | 4362 |
+| `toys/Xmas Ornament Box/sounds.json` (same bytes as `toys/Diamond/sounds.json`) | sounds |  |  | 1029 |
+| `toys/Xmas Ornament Box/sounds/GLASSDROP1.flac` (same bytes as `toys/Diamond/sounds/GLASSDROP1.flac`) | sounds | WAV/GLASSDROP1/1033 | glassdrop1 | 4798 |
+| `toys/Xmas Ornament Box/sounds/GLASSDROP2.flac` (same bytes as `toys/Diamond/sounds/GLASSDROP2.flac`) | sounds | WAV/GLASSDROP2/1033 | glassdrop2 | 3336 |
+| `toys/Xmas Ornament Box/sounds/GLASSDROP3.flac` (same bytes as `toys/Diamond/sounds/GLASSDROP3.flac`) | sounds | WAV/GLASSDROP3/1033 | glassdrop3 | 2898 |
 | `toys/Xmas Ornament Box/sprites/XMAS_B1.spr` | sprites | SPR/XMAS_B1/1033 | Xmas Ornament | 13521 |
 | `toys/Xmas Ornament Box/sprites/XMAS_B2.spr` | sprites | SPR/XMAS_B2/1033 |  | 13551 |
 | `toys/Xmas Ornament Box/sprites/XMAS_B3.spr` | sprites | SPR/XMAS_B3/1033 |  | 13253 |
@@ -6922,10 +6922,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Xmas Tree/pe/.text.bin` | pe |  |  | 12288 |
 | `toys/Xmas Tree/pe/debug.bin` | pe |  |  | 48192 |
 | `toys/Xmas Tree/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Xmas Tree/sounds.json` | sounds |  |  | 1118 |
-| `toys/Xmas Tree/sounds/XMAS2.wav` | sounds | WAV/XMAS2/1033 | xmas2 | 48044 |
+| `toys/Xmas Tree/sounds.json` | sounds |  |  | 1120 |
+| `toys/Xmas Tree/sounds/XMAS2.flac` | sounds | WAV/XMAS2/1033 | xmas2 | 19893 |
 | `toys/Xmas Tree/sounds/XMAS3.wav` (same bytes as `toys/Snow Globe/sounds/TY_SG_SLEIGHBELLS02.wav`) | sounds | WAV/XMAS3/1033 | xmas3 | 33880 |
-| `toys/Xmas Tree/sounds/XMAS4.wav` | sounds | WAV/XMAS4/1033 | xmas4 | 77472 |
+| `toys/Xmas Tree/sounds/XMAS4.flac` | sounds | WAV/XMAS4/1033 | xmas4 | 34748 |
 | `toys/Xmas Tree/sounds/XMAS5.wav` | sounds | WAV/XMAS5/1033 | xmas5 | 32252 |
 | `toys/Xmas Tree/sounds/XMAS6.wav` | sounds | WAV/XMAS6/1033 | xmas6 | 30560 |
 | `toys/Xmas Tree/sounds/XMAS7.wav` | sounds | WAV/XMAS7/1033 | xmas7 | 29204 |
@@ -6942,8 +6942,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Yarn Ball/pe/.text.bin` | pe |  |  | 8192 |
 | `toys/Yarn Ball/pe/debug.bin` | pe |  |  | 38628 |
 | `toys/Yarn Ball/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Yarn Ball/sounds.json` (same bytes as `toys/Rubber Duo Ball/sounds.json`) | sounds |  |  | 301 |
-| `toys/Yarn Ball/sounds/BALL.wav` (same bytes as `toys/Rubber Duo Ball/sounds/BALL.wav`) | sounds | WAV/BALL/1033 | ball | 4272 |
+| `toys/Yarn Ball/sounds.json` (same bytes as `toys/Rubber Duo Ball/sounds.json`) | sounds |  |  | 302 |
+| `toys/Yarn Ball/sounds/BALL.flac` (same bytes as `toys/Rubber Duo Ball/sounds/BALL.flac`) | sounds | WAV/BALL/1033 | ball | 2216 |
 | `toys/Yarn Ball/sprites/BALL_Y1.spr` | sprites | SPR/BALL_Y1/1033 | Yarn Ball | 179666 |
 | `toys/Yarn Ball/sprites/BALL_Y1_AWAY.spr` | sprites | SPR/BALL_Y1_AWAY/1033 |  | 3064 |
 | `toys/Yarn Ball/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 104 |
@@ -6996,10 +6996,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Yellow Picture Frame/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Yellow Picture Frame/pe/debug.bin` | pe |  |  | 38143 |
 | `toys/Yellow Picture Frame/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Yellow Picture Frame/sounds.json` | sounds |  |  | 534 |
-| `toys/Yellow Picture Frame/sounds/Y1HOOK1.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK1.wav`) | sounds | WAV/Y1HOOK1/1033 | y1hook1 | 5688 |
-| `toys/Yellow Picture Frame/sounds/Y1HOOK2.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK2.wav`) | sounds | WAV/Y1HOOK2/1033 | y1hook2 | 5932 |
-| `toys/Yellow Picture Frame/sounds/Y1HOOK3.wav` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK3.wav`) | sounds | WAV/Y1HOOK3/1033 | y1hook3 | 5952 |
+| `toys/Yellow Picture Frame/sounds.json` | sounds |  |  | 537 |
+| `toys/Yellow Picture Frame/sounds/Y1HOOK1.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK1.flac`) | sounds | WAV/Y1HOOK1/1033 | y1hook1 | 2670 |
+| `toys/Yellow Picture Frame/sounds/Y1HOOK2.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK2.flac`) | sounds | WAV/Y1HOOK2/1033 | y1hook2 | 4528 |
+| `toys/Yellow Picture Frame/sounds/Y1HOOK3.flac` (same bytes as `toys/Art Deco Clock/sounds/CKHOOK3.flac`) | sounds | WAV/Y1HOOK3/1033 | y1hook3 | 4560 |
 | `toys/Yellow Picture Frame/sprites/PICT_Y1.spr` | sprites | SPR/PICT_Y1/1033 | Yellow Picture Frame | 100398 |
 | `toys/Yellow Picture Frame/sprites/PICT_Y1_AWAY.spr` | sprites | SPR/PICT_Y1_AWAY/1033 |  | 3302 |
 | `toys/Yellow Picture Frame/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 126 |
@@ -10096,7 +10096,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Egyptian Mau/pe/debug.bin` | pe |  |  | 112963 |
 | `breeds/catz/Egyptian Mau/pe/headers.bin` | pe |  |  | 4096 |
 | `breeds/catz/Egyptian Mau/scripts/EM.scp` (same bytes as `breeds/catz/Desert Lynx/scripts/DL.scp`) | scripts | SCP/EM/1033 |  | 13872 |
-| `breeds/catz/Egyptian Mau/sounds.json` | sounds |  |  | 13198 |
+| `breeds/catz/Egyptian Mau/sounds.json` | sounds |  |  | 13200 |
 | `breeds/catz/Egyptian Mau/sounds/EM_ANGRY01.wav` | sounds | WAV/EM_ANGRY01/1033 | em_angry01 | 5210 |
 | `breeds/catz/Egyptian Mau/sounds/EM_ANGRY02.wav` | sounds | WAV/EM_ANGRY02/1033 | em_angry02 | 3674 |
 | `breeds/catz/Egyptian Mau/sounds/EM_ANGRY03.wav` | sounds | WAV/EM_ANGRY03/1033 | em_angry03 | 7770 |
@@ -10106,12 +10106,12 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Egyptian Mau/sounds/EM_ANGRY07.wav` | sounds | WAV/EM_ANGRY07/1033 | EM_ANGRY07 | 10330 |
 | `breeds/catz/Egyptian Mau/sounds/EM_ANGRY08.wav` | sounds | WAV/EM_ANGRY08/1033 | em_angry08 | 7770 |
 | `breeds/catz/Egyptian Mau/sounds/EM_CURIOUS01.wav` | sounds | WAV/EM_CURIOUS01/1033 | em_curious01 | 8282 |
-| `breeds/catz/Egyptian Mau/sounds/EM_CURIOUS02.wav` | sounds | WAV/EM_CURIOUS02/1033 | em_curious02 | 32624 |
+| `breeds/catz/Egyptian Mau/sounds/EM_CURIOUS02.flac` | sounds | WAV/EM_CURIOUS02/1033 | em_curious02 | 14713 |
 | `breeds/catz/Egyptian Mau/sounds/EM_CURIOUS03.wav` | sounds | WAV/EM_CURIOUS03/1033 | em_curious03 | 10330 |
 | `breeds/catz/Egyptian Mau/sounds/EM_CURIOUS04.wav` | sounds | WAV/EM_CURIOUS04/1033 | em_curious04 | 9306 |
 | `breeds/catz/Egyptian Mau/sounds/EM_DISGUST01.wav` | sounds | WAV/EM_DISGUST01/1033 | em_disgust01 | 6234 |
 | `breeds/catz/Egyptian Mau/sounds/EM_DISGUST02.wav` | sounds | WAV/EM_DISGUST02/1033 | em_disgust02 | 11866 |
-| `breeds/catz/Egyptian Mau/sounds/EM_HAPPY01.wav` | sounds | WAV/EM_HAPPY01/1033 | em_happy01 | 28552 |
+| `breeds/catz/Egyptian Mau/sounds/EM_HAPPY01.flac` | sounds | WAV/EM_HAPPY01/1033 | em_happy01 | 15257 |
 | `breeds/catz/Egyptian Mau/sounds/EM_HAPPY02.wav` | sounds | WAV/EM_HAPPY02/1033 | em_happy02 | 6746 |
 | `breeds/catz/Egyptian Mau/sounds/EM_HAPPY03.wav` | sounds | WAV/EM_HAPPY03/1033 | em_happy03 | 6234 |
 | `breeds/catz/Egyptian Mau/sounds/EM_HAPPY04.wav` | sounds | WAV/EM_HAPPY04/1033 | em_happy04 | 6234 |
@@ -10534,7 +10534,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Russian Blue/pe/debug.bin` | pe |  |  | 113003 |
 | `breeds/catz/Russian Blue/pe/headers.bin` | pe |  |  | 4096 |
 | `breeds/catz/Russian Blue/scripts/RB.scp` (same bytes as `breeds/catz/Desert Lynx/scripts/DL.scp`) | scripts | SCP/RB/1033 |  | 13872 |
-| `breeds/catz/Russian Blue/sounds.json` | sounds |  |  | 14690 |
+| `breeds/catz/Russian Blue/sounds.json` | sounds |  |  | 14692 |
 | `breeds/catz/Russian Blue/sounds/RB_ANGRY01.wav` | sounds | WAV/RB_ANGRY01/1033 | rb_angry01 | 4790 |
 | `breeds/catz/Russian Blue/sounds/RB_ANGRY02.wav` | sounds | WAV/RB_ANGRY02/1033 | rb_angry02 | 3162 |
 | `breeds/catz/Russian Blue/sounds/RB_ANGRY03.wav` | sounds | WAV/RB_ANGRY03/1033 | rb_angry03 | 7258 |
@@ -10544,12 +10544,12 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Russian Blue/sounds/RB_ANGRY07.wav` | sounds | WAV/RB_ANGRY07/1033 | rb_angry07 | 9818 |
 | `breeds/catz/Russian Blue/sounds/RB_ANGRY08.wav` | sounds | WAV/RB_ANGRY08/1033 | rb_angry08 | 7258 |
 | `breeds/catz/Russian Blue/sounds/RB_CURIOUS01.wav` | sounds | WAV/RB_CURIOUS01/1033 | rb_curious01 | 7770 |
-| `breeds/catz/Russian Blue/sounds/RB_CURIOUS02.wav` | sounds | WAV/RB_CURIOUS02/1033 | rb_curious02 | 32638 |
+| `breeds/catz/Russian Blue/sounds/RB_CURIOUS02.flac` | sounds | WAV/RB_CURIOUS02/1033 | rb_curious02 | 14321 |
 | `breeds/catz/Russian Blue/sounds/RB_CURIOUS03.wav` | sounds | WAV/RB_CURIOUS03/1033 | rb_curious03 | 9818 |
 | `breeds/catz/Russian Blue/sounds/RB_CURIOUS04.wav` | sounds | WAV/RB_CURIOUS04/1033 | rb_curious04 | 9818 |
 | `breeds/catz/Russian Blue/sounds/RB_DISGUST01.wav` | sounds | WAV/RB_DISGUST01/1033 | rb_disgust01 | 5722 |
 | `breeds/catz/Russian Blue/sounds/RB_DISGUST02.wav` | sounds | WAV/RB_DISGUST02/1033 | rb_disgust02 | 12890 |
-| `breeds/catz/Russian Blue/sounds/RB_HAPPY01.wav` | sounds | WAV/RB_HAPPY01/1033 | rb_happy01 | 28566 |
+| `breeds/catz/Russian Blue/sounds/RB_HAPPY01.flac` | sounds | WAV/RB_HAPPY01/1033 | rb_happy01 | 14833 |
 | `breeds/catz/Russian Blue/sounds/RB_HAPPY02.wav` | sounds | WAV/RB_HAPPY02/1033 | rb_happy02 | 6746 |
 | `breeds/catz/Russian Blue/sounds/RB_HAPPY03.wav` | sounds | WAV/RB_HAPPY03/1033 | rb_happy03 | 6234 |
 | `breeds/catz/Russian Blue/sounds/RB_HAPPY04.wav` | sounds | WAV/RB_HAPPY04/1033 | rb_happy04 | 6234 |
@@ -11872,24 +11872,24 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Pug/pe/debug.bin` | pe |  |  | 113162 |
 | `breeds/dogz/Pug/pe/headers.bin` | pe |  |  | 4096 |
 | `breeds/dogz/Pug/scripts/PU.scp` (same bytes as `breeds/dogz/Bulldog/scripts/BD.scp`) | scripts | SCP/PU/1033 |  | 29456 |
-| `breeds/dogz/Pug/sounds.json` | sounds |  |  | 11117 |
-| `breeds/dogz/Pug/sounds/PU_BARKANGRY01.wav` | sounds | WAV/PU_BARKANGRY01/1033 | pu_barkangry01 | 14940 |
+| `breeds/dogz/Pug/sounds.json` | sounds |  |  | 11139 |
+| `breeds/dogz/Pug/sounds/PU_BARKANGRY01.flac` | sounds | WAV/PU_BARKANGRY01/1033 | pu_barkangry01 | 8244 |
 | `breeds/dogz/Pug/sounds/PU_BARKANGRY02.wav` | sounds | WAV/PU_BARKANGRY02/1033 | pu_barkangry02 | 6204 |
 | `breeds/dogz/Pug/sounds/PU_BARKANGRY03.wav` | sounds | WAV/PU_BARKANGRY03/1033 | pu_barkangry03 | 3644 |
-| `breeds/dogz/Pug/sounds/PU_BARKFUN01.wav` | sounds | WAV/PU_BARKFUN01/1033 | pu_barkfun01 | 11908 |
+| `breeds/dogz/Pug/sounds/PU_BARKFUN01.flac` | sounds | WAV/PU_BARKFUN01/1033 | pu_barkfun01 | 6765 |
 | `breeds/dogz/Pug/sounds/PU_BARKFUN02.wav` | sounds | WAV/PU_BARKFUN02/1033 | pu_barkfun02 | 3644 |
-| `breeds/dogz/Pug/sounds/PU_BARKHAPPY01.wav` | sounds | WAV/PU_BARKHAPPY01/1033 | pu_barkhappy01 | 11844 |
+| `breeds/dogz/Pug/sounds/PU_BARKHAPPY01.flac` | sounds | WAV/PU_BARKHAPPY01/1033 | pu_barkhappy01 | 6623 |
 | `breeds/dogz/Pug/sounds/PU_BARKHAPPY02.wav` | sounds | WAV/PU_BARKHAPPY02/1033 | pu_barkhappy02 | 3132 |
 | `breeds/dogz/Pug/sounds/PU_BARKHAPPY03.wav` | sounds | WAV/PU_BARKHAPPY03/1033 | pu_barkhappy03 | 2620 |
 | `breeds/dogz/Pug/sounds/PU_BARKHAPPY04.wav` | sounds | WAV/PU_BARKHAPPY04/1033 | pu_barkhappy04 | 5180 |
-| `breeds/dogz/Pug/sounds/PU_BARKLOW01.wav` | sounds | WAV/PU_BARKLOW01/1033 | pu_barklow01 | 19994 |
+| `breeds/dogz/Pug/sounds/PU_BARKLOW01.flac` | sounds | WAV/PU_BARKLOW01/1033 | pu_barklow01 | 7393 |
 | `breeds/dogz/Pug/sounds/PU_BARKLOW03.wav` | sounds | WAV/PU_BARKLOW03/1033 | pu_barklow03 | 3132 |
 | `breeds/dogz/Pug/sounds/PU_BARKLOW04.wav` | sounds | WAV/PU_BARKLOW04/1033 | pu_barklow04 | 2620 |
 | `breeds/dogz/Pug/sounds/PU_BARKLOW05.wav` | sounds | WAV/PU_BARKLOW05/1033 | pu_barklow05 | 2620 |
 | `breeds/dogz/Pug/sounds/PU_BARKLOW06.wav` | sounds | WAV/PU_BARKLOW06/1033 | pu_barklow06 | 2620 |
 | `breeds/dogz/Pug/sounds/PU_BARKLOW07.wav` | sounds | WAV/PU_BARKLOW07/1033 | pu_barklow07 | 8252 |
-| `breeds/dogz/Pug/sounds/PU_BARKPLAY01.wav` | sounds | WAV/PU_BARKPLAY01/1033 | pu_barkplay01 | 53406 |
-| `breeds/dogz/Pug/sounds/PU_BARKPLAY02.wav` | sounds | WAV/PU_BARKPLAY02/1033 | pu_barkplay02 | 29194 |
+| `breeds/dogz/Pug/sounds/PU_BARKPLAY01.flac` | sounds | WAV/PU_BARKPLAY01/1033 | pu_barkplay01 | 20926 |
+| `breeds/dogz/Pug/sounds/PU_BARKPLAY02.flac` | sounds | WAV/PU_BARKPLAY02/1033 | pu_barkplay02 | 13008 |
 | `breeds/dogz/Pug/sounds/PU_BARKPLAY03.wav` | sounds | WAV/PU_BARKPLAY03/1033 | pu_barkplay03 | 10812 |
 | `breeds/dogz/Pug/sounds/PU_BREED01.wav` | sounds | WAV/PU_BREED01/1033 | pu_breed01 | 4668 |
 | `breeds/dogz/Pug/sounds/PU_BREED02.wav` | sounds | WAV/PU_BREED02/1033 | pu_breed02 | 4668 |
@@ -11903,43 +11903,43 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Pug/sounds/PU_BREED10.wav` | sounds | WAV/PU_BREED10/1033 | pu_breed10 | 3644 |
 | `breeds/dogz/Pug/sounds/PU_BREED11.wav` | sounds | WAV/PU_BREED11/1033 | pu_breed11 | 11324 |
 | `breeds/dogz/Pug/sounds/PU_BREED12.wav` | sounds | WAV/PU_BREED12/1033 | pu_breed12 | 12860 |
-| `breeds/dogz/Pug/sounds/PU_CURIOUS01.wav` | sounds | WAV/PU_CURIOUS01/1033 | pu_curious01 | 42292 |
+| `breeds/dogz/Pug/sounds/PU_CURIOUS01.flac` | sounds | WAV/PU_CURIOUS01/1033 | pu_curious01 | 21648 |
 | `breeds/dogz/Pug/sounds/PU_CURIOUS02.wav` | sounds | WAV/PU_CURIOUS02/1033 | pu_curious02 | 10812 |
 | `breeds/dogz/Pug/sounds/PU_CURIOUS03.wav` | sounds | WAV/PU_CURIOUS03/1033 | pu_curious03 | 4668 |
 | `breeds/dogz/Pug/sounds/PU_FLEEI1.wav` | sounds | WAV/PU_FLEEI1/1033 | pu_fleei1 | 11324 |
 | `breeds/dogz/Pug/sounds/PU_FLEEI2.wav` | sounds | WAV/PU_FLEEI2/1033 | pu_fleei2 | 10812 |
 | `breeds/dogz/Pug/sounds/PU_FLEEI3.wav` | sounds | WAV/PU_FLEEI3/1033 | pu_fleei3 | 10300 |
-| `breeds/dogz/Pug/sounds/PU_HELLO02.wav` | sounds | WAV/PU_HELLO02/1033 | pu_hello02 | 15364 |
-| `breeds/dogz/Pug/sounds/PU_HELLO03.wav` | sounds | WAV/PU_HELLO03/1033 | pu_hello03 | 22952 |
-| `breeds/dogz/Pug/sounds/PU_HELLO04.wav` | sounds | WAV/PU_HELLO04/1033 | pu_hello04 | 15678 |
+| `breeds/dogz/Pug/sounds/PU_HELLO02.flac` | sounds | WAV/PU_HELLO02/1033 | pu_hello02 | 7106 |
+| `breeds/dogz/Pug/sounds/PU_HELLO03.flac` | sounds | WAV/PU_HELLO03/1033 | pu_hello03 | 11206 |
+| `breeds/dogz/Pug/sounds/PU_HELLO04.flac` | sounds | WAV/PU_HELLO04/1033 | pu_hello04 | 7445 |
 | `breeds/dogz/Pug/sounds/PU_HELLO05.wav` | sounds | WAV/PU_HELLO05/1033 | pu_hello05 | 6716 |
 | `breeds/dogz/Pug/sounds/PU_HELLO06.wav` | sounds | WAV/PU_HELLO06/1033 | pu_hello06 | 7228 |
-| `breeds/dogz/Pug/sounds/PU_HOWL02.wav` | sounds | WAV/PU_HOWL02/1033 | pu_howl02 | 23850 |
+| `breeds/dogz/Pug/sounds/PU_HOWL02.flac` | sounds | WAV/PU_HOWL02/1033 | pu_howl02 | 13115 |
 | `breeds/dogz/Pug/sounds/PU_HOWL04.wav` | sounds | WAV/PU_HOWL04/1033 | pu_howl04 | 10300 |
 | `breeds/dogz/Pug/sounds/PU_HOWL07.wav` | sounds | WAV/PU_HOWL07/1033 | pu_howl07 | 7740 |
 | `breeds/dogz/Pug/sounds/PU_HOWLYIPHIGH03.wav` | sounds | WAV/PU_HOWLYIPHIGH03/1033 | pu_howlyiphigh03 | 4668 |
 | `breeds/dogz/Pug/sounds/PU_HOWLYIPHIGH06.wav` | sounds | WAV/PU_HOWLYIPHIGH06/1033 | pu_howlyiphigh06 | 2620 |
 | `breeds/dogz/Pug/sounds/PU_HOWLYIPLOW01.wav` | sounds | WAV/PU_HOWLYIPLOW01/1033 | pu_howlyiplow01 | 3644 |
 | `breeds/dogz/Pug/sounds/PU_HOWLYIPLOW05.wav` | sounds | WAV/PU_HOWLYIPLOW05/1033 | pu_howlyiplow05 | 3644 |
-| `breeds/dogz/Pug/sounds/PU_MOAN01.wav` | sounds | WAV/PU_MOAN01/1033 | pu_moan01 | 36684 |
-| `breeds/dogz/Pug/sounds/PU_MOAN02.wav` | sounds | WAV/PU_MOAN02/1033 | pu_moan02 | 40340 |
-| `breeds/dogz/Pug/sounds/PU_MOAN03.wav` | sounds | WAV/PU_MOAN03/1033 | pu_moan03 | 40710 |
+| `breeds/dogz/Pug/sounds/PU_MOAN01.flac` | sounds | WAV/PU_MOAN01/1033 | pu_moan01 | 16007 |
+| `breeds/dogz/Pug/sounds/PU_MOAN02.flac` | sounds | WAV/PU_MOAN02/1033 | pu_moan02 | 19909 |
+| `breeds/dogz/Pug/sounds/PU_MOAN03.flac` | sounds | WAV/PU_MOAN03/1033 | pu_moan03 | 19620 |
 | `breeds/dogz/Pug/sounds/PU_PICKUP01.wav` | sounds | WAV/PU_PICKUP01/1033 | pu_pickup01 | 11324 |
-| `breeds/dogz/Pug/sounds/PU_PICKUP02.wav` | sounds | WAV/PU_PICKUP02/1033 | pu_pickup02 | 37536 |
-| `breeds/dogz/Pug/sounds/PU_PICKUP03.wav` | sounds | WAV/PU_PICKUP03/1033 | pu_pickup03 | 30930 |
+| `breeds/dogz/Pug/sounds/PU_PICKUP02.flac` | sounds | WAV/PU_PICKUP02/1033 | pu_pickup02 | 18621 |
+| `breeds/dogz/Pug/sounds/PU_PICKUP03.flac` | sounds | WAV/PU_PICKUP03/1033 | pu_pickup03 | 15663 |
 | `breeds/dogz/Pug/sounds/PU_PICKUP04.wav` (same bytes as `breeds/dogz/Pug/sounds/PU_FLEEI2.wav`) | sounds | WAV/PU_PICKUP04/1033 | pu_pickup04 | 10812 |
 | `breeds/dogz/Pug/sounds/PU_PLEAS1.wav` (same bytes as `breeds/dogz/Pug/sounds/PU_PICKUP01.wav`) | sounds | WAV/PU_PLEAS1/1033 | pu_pleas1 | 11324 |
 | `breeds/dogz/Pug/sounds/PU_PLEAS2.wav` | sounds | WAV/PU_PLEAS2/1033 | pu_pleas2 | 14908 |
 | `breeds/dogz/Pug/sounds/PU_PLEAS3.wav` | sounds | WAV/PU_PLEAS3/1033 | pu_pleas3 | 8252 |
 | `breeds/dogz/Pug/sounds/PU_PLEAS4.wav` | sounds | WAV/PU_PLEAS4/1033 | pu_pleas4 | 12348 |
-| `breeds/dogz/Pug/sounds/PU_PLEAS5.wav` | sounds | WAV/PU_PLEAS5/1033 | pu_pleas5 | 42024 |
-| `breeds/dogz/Pug/sounds/PU_PLEAS6.wav` | sounds | WAV/PU_PLEAS6/1033 | pu_pleas6 | 55916 |
+| `breeds/dogz/Pug/sounds/PU_PLEAS5.flac` | sounds | WAV/PU_PLEAS5/1033 | pu_pleas5 | 17661 |
+| `breeds/dogz/Pug/sounds/PU_PLEAS6.flac` | sounds | WAV/PU_PLEAS6/1033 | pu_pleas6 | 23980 |
 | `breeds/dogz/Pug/sounds/PU_PLEAS7.wav` (same bytes as `breeds/dogz/Pug/sounds/PU_BREED07.wav`) | sounds | WAV/PU_PLEAS7/1033 | pu_pleas7 | 3132 |
-| `breeds/dogz/Pug/sounds/PU_PLEAS8.wav` | sounds | WAV/PU_PLEAS8/1033 | pu_pleas8 | 35700 |
-| `breeds/dogz/Pug/sounds/PU_SURPRISED01.wav` | sounds | WAV/PU_SURPRISED01/1033 | pu_surprised01 | 41126 |
+| `breeds/dogz/Pug/sounds/PU_PLEAS8.flac` | sounds | WAV/PU_PLEAS8/1033 | pu_pleas8 | 11556 |
+| `breeds/dogz/Pug/sounds/PU_SURPRISED01.flac` | sounds | WAV/PU_SURPRISED01/1033 | pu_surprised01 | 20407 |
 | `breeds/dogz/Pug/sounds/PU_SURPRISED02.wav` (same bytes as `breeds/dogz/Pug/sounds/PU_PLEAS3.wav`) | sounds | WAV/PU_SURPRISED02/1033 | pu_surprised02 | 8252 |
-| `breeds/dogz/Pug/sounds/PU_YAWN02.wav` | sounds | WAV/PU_YAWN02/1033 | pu_yawn02 | 48494 |
-| `breeds/dogz/Pug/sounds/PU_YELPS1.wav` | sounds | WAV/PU_YELPS1/1033 | PU_YELPS1 | 17528 |
+| `breeds/dogz/Pug/sounds/PU_YAWN02.flac` | sounds | WAV/PU_YAWN02/1033 | pu_yawn02 | 26513 |
+| `breeds/dogz/Pug/sounds/PU_YELPS1.flac` | sounds | WAV/PU_YELPS1/1033 | PU_YELPS1 | 7290 |
 | `breeds/dogz/Pug/sounds/PU_YELPS2.wav` | sounds | WAV/PU_YELPS2/1033 | PU_YELPS2 | 4156 |
 | `breeds/dogz/Pug/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 89 |
 | `breeds/dogz/Pug/text/BEVENT_DOG_PU.txt` | text | TXT/BEVENT_DOG_PU/1033 |  | 43 |

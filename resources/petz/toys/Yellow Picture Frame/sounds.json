@@ -1,5 +1,5 @@
 {
- "Y1HOOK1": {"file": "sounds/Y1HOOK1.wav", "label": "y1hook1", "format": "PCM 16-bit, 22050 Hz, mono, 0.128 s", "lists": {"Toyz/Yellow Picture Frame.toy SOUNDS_PICT_Y1": [0]}},
- "Y1HOOK2": {"file": "sounds/Y1HOOK2.wav", "label": "y1hook2", "format": "PCM 16-bit, 22050 Hz, mono, 0.134 s", "lists": {"Toyz/Yellow Picture Frame.toy SOUNDS_PICT_Y1": [1]}},
- "Y1HOOK3": {"file": "sounds/Y1HOOK3.wav", "label": "y1hook3", "format": "PCM 16-bit, 22050 Hz, mono, 0.134 s", "lists": {"Toyz/Yellow Picture Frame.toy SOUNDS_PICT_Y1": [2]}}
+ "Y1HOOK1": {"file": "sounds/Y1HOOK1.flac", "label": "y1hook1", "format": "PCM 16-bit, 22050 Hz, mono, 0.128 s", "lists": {"Toyz/Yellow Picture Frame.toy SOUNDS_PICT_Y1": [0]}},
+ "Y1HOOK2": {"file": "sounds/Y1HOOK2.flac", "label": "y1hook2", "format": "PCM 16-bit, 22050 Hz, mono, 0.134 s", "lists": {"Toyz/Yellow Picture Frame.toy SOUNDS_PICT_Y1": [1]}},
+ "Y1HOOK3": {"file": "sounds/Y1HOOK3.flac", "label": "y1hook3", "format": "PCM 16-bit, 22050 Hz, mono, 0.134 s", "lists": {"Toyz/Yellow Picture Frame.toy SOUNDS_PICT_Y1": [2]}}
 }

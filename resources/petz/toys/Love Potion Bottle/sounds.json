@@ -1,6 +1,6 @@
 {
  "LOVESPRAY": {"file": "sounds/LOVESPRAY.wav", "label": "LOVESPRAY", "format": "IMA ADPCM, 22050 Hz, mono, 0.279 s"},
- "LOVESPRAY01": {"file": "sounds/LOVESPRAY01.wav", "label": "lovespray01", "format": "PCM 16-bit, 22050 Hz, mono, 1.040 s", "lists": {"Toyz/Love Potion Bottle.toy SOUNDS_SPRA_L1": [0]}},
- "LOVESPRAY02": {"file": "sounds/LOVESPRAY02.wav", "label": "lovespray02", "format": "PCM 16-bit, 22050 Hz, mono, 3.422 s", "lists": {"Toyz/Love Potion Bottle.toy SOUNDS_SPRA_L1": [1]}},
+ "LOVESPRAY01": {"file": "sounds/LOVESPRAY01.flac", "label": "lovespray01", "format": "PCM 16-bit, 22050 Hz, mono, 1.040 s", "lists": {"Toyz/Love Potion Bottle.toy SOUNDS_SPRA_L1": [0]}},
+ "LOVESPRAY02": {"file": "sounds/LOVESPRAY02.flac", "label": "lovespray02", "format": "PCM 16-bit, 22050 Hz, mono, 3.422 s", "lists": {"Toyz/Love Potion Bottle.toy SOUNDS_SPRA_L1": [1]}},
  "SPRAY2": {"file": "sounds/SPRAY2.wav", "label": "spray2", "format": "IMA ADPCM, 22050 Hz, mono, 0.279 s", "lists": {"Toyz/Flea Spray Bottle.toy SOUNDS_SPRA_F1": [0], "Toyz/Water Spray Bottle.toy SOUNDS_SPRA_W1": [0]}}
 }

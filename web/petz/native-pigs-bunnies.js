@@ -16,12 +16,12 @@
 //   conception banner 529c90 names a "piglet" or a "baby bunny".
 import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {PETZ_HOSTED_SPECIES} from './species.js';
 
-export const NATIVE_PIGS_BUNNIES_FILES = Object.freeze({
-  'c:\\petz\\resource\\dogz\\pig.dog': 'C:\\Petz\\Resource\\Pigz\\Pig.pig',
-  'c:\\petz\\resource\\catz\\bunny.cat': 'C:\\Petz\\Resource\\Bunnyz\\Bunny.bunny',
-});
-const ANIMALS = Object.freeze({'c:\\petz\\resource\\dogz\\pig.dog': 'pig', 'c:\\petz\\resource\\catz\\bunny.cat': 'bunny'});
+// The original file of each animal (lower case) and the file it moves to, and its animal: the species table's rows
+// with a breed of their own (species.js).
+export const NATIVE_PIGS_BUNNIES_FILES = Object.freeze(Object.fromEntries(PETZ_HOSTED_SPECIES.map(s => [s.originalPath.toLowerCase(), s.path])));
+const ANIMALS = Object.freeze(Object.fromEntries(PETZ_HOSTED_SPECIES.map(s => [s.originalPath.toLowerCase(), s.animal])));
 const NONE = Object.freeze({pig: false, bunny: false}), PIG = Object.freeze({pig: true, bunny: false});
 const BUNNY = Object.freeze({pig: false, bunny: true}), BOTH = Object.freeze({pig: true, bunny: true});
 // The two switches as one value, {pig, bunny}: true is both, an object gives each, anything else is neither.
@@ -63,7 +63,7 @@ export function nativePigBunnyBreed(world, actor) {
   const on = nativePigsBunniesOn(world);
   if (on === NONE) return null;
   const name = getNativeBreedVtableEvidence(actor?.execution?.field0)?.name;
-  return (name === 'Pig.dog' && on.pig) || (name === 'Bunny.cat' && on.bunny) ? name : null;
+  return PETZ_HOSTED_SPECIES.some(s => s.original === name && on[s.animal]) ? name : null;
 }
 export function nativeSamePigBunnyBreed(world, first, second) {
   const breed = nativePigBunnyBreed(world, first);

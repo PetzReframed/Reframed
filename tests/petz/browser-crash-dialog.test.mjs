@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBrowserCrashDialog} from '../../web/petz/browser-crash-dialog.js';
+import {createBrowserCrashDialog} from '../../web/shared/browser-crash-dialog.js';
 function dom(){const doc={adoptedStyleSheets:[],defaultView:{CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};doc.createElement=tag=>({tag,style:{},children:[],listeners:{},open:false,checked:false,disabled:false,setAttribute(k,v){this[k]=v;},append(...children){this.children.push(...children);},addEventListener(k,fn){this.listeners[k]=fn;},showModal(){this.open=true;},close(){this.open=false;},focus(){doc.activeElement=this;},select(){this.selected=true;},remove(){this.removed=true;}});doc.body=doc.createElement('body');return doc;}
 const all=node=>[node,...node.children.flatMap(all)];
 test('attachment opt-ins require report feature flags, start unchecked and reset only for a new crash',()=>{

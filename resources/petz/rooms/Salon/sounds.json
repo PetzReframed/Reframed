@@ -1,7 +1,7 @@
 {
- "ENVSALON_PETIN": {"file": "sounds/ENVSALON_PETIN.wav", "label": "ENVsalon_petin", "format": "PCM 16-bit, 22050 Hz, mono, 2.228 s", "lists": {"Area/Salon.env SOUNDS_AREA_SALON_SHOWER": [0]}},
- "ENVSALON_PETOUT": {"file": "sounds/ENVSALON_PETOUT.wav", "label": "ENVsalon_petout", "format": "PCM 16-bit, 22050 Hz, mono, 2.366 s", "lists": {"Area/Salon.env SOUNDS_AREA_SALON_SHOWER": [1]}},
- "ENVSALON_SHOWER": {"file": "sounds/ENVSALON_SHOWER.wav", "label": "ENVsalon_shower", "format": "PCM 16-bit, 22050 Hz, mono, 1.228 s", "lists": {"Area/Salon.env SOUNDS_AREA_SALON_SHOWER": [2]}},
- "KTCH_WINDOWCLOSE": {"file": "sounds/KTCH_WINDOWCLOSE.wav", "label": "ktch_windowclose", "format": "PCM 16-bit, 22050 Hz, mono, 0.453 s", "lists": {"Area/Kitchen.env SOUNDS_AREA_KITCHEN_WINDOW": [14], "Area/Nursery.env SOUNDS_AREA_NURSERY_WINDOW": [14], "Area/Salon.env SOUNDS_AREA_SALON_DOORS": [1]}},
- "KTCH_WINDOWOPEN": {"file": "sounds/KTCH_WINDOWOPEN.wav", "label": "ktch_windowopen", "format": "PCM 16-bit, 22050 Hz, mono, 0.359 s", "lists": {"Area/Kitchen.env SOUNDS_AREA_KITCHEN_WINDOW": [13], "Area/Nursery.env SOUNDS_AREA_NURSERY_WINDOW": [13], "Area/Salon.env SOUNDS_AREA_SALON_DOORS": [0]}}
+ "ENVSALON_PETIN": {"file": "sounds/ENVSALON_PETIN.flac", "label": "ENVsalon_petin", "format": "PCM 16-bit, 22050 Hz, mono, 2.228 s", "lists": {"Area/Salon.env SOUNDS_AREA_SALON_SHOWER": [0]}},
+ "ENVSALON_PETOUT": {"file": "sounds/ENVSALON_PETOUT.flac", "label": "ENVsalon_petout", "format": "PCM 16-bit, 22050 Hz, mono, 2.366 s", "lists": {"Area/Salon.env SOUNDS_AREA_SALON_SHOWER": [1]}},
+ "ENVSALON_SHOWER": {"file": "sounds/ENVSALON_SHOWER.flac", "label": "ENVsalon_shower", "format": "PCM 16-bit, 22050 Hz, mono, 1.228 s", "lists": {"Area/Salon.env SOUNDS_AREA_SALON_SHOWER": [2]}},
+ "KTCH_WINDOWCLOSE": {"file": "sounds/KTCH_WINDOWCLOSE.flac", "label": "ktch_windowclose", "format": "PCM 16-bit, 22050 Hz, mono, 0.453 s", "lists": {"Area/Kitchen.env SOUNDS_AREA_KITCHEN_WINDOW": [14], "Area/Nursery.env SOUNDS_AREA_NURSERY_WINDOW": [14], "Area/Salon.env SOUNDS_AREA_SALON_DOORS": [1]}},
+ "KTCH_WINDOWOPEN": {"file": "sounds/KTCH_WINDOWOPEN.flac", "label": "ktch_windowopen", "format": "PCM 16-bit, 22050 Hz, mono, 0.359 s", "lists": {"Area/Kitchen.env SOUNDS_AREA_KITCHEN_WINDOW": [13], "Area/Nursery.env SOUNDS_AREA_NURSERY_WINDOW": [13], "Area/Salon.env SOUNDS_AREA_SALON_DOORS": [0]}}
 }

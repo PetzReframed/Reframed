@@ -41,9 +41,27 @@ export function trackOddballzCatTarget(w,enabled){
  if(w.cat.attachedType)w.cat.trackAttachment=enabled;
 }
 
+// 1068:4b28, Cat +d4. The attachment is only asked for (+24c3 type, +24c5
+// ball); 437d makes it. Type zero withdraws the request and releases through +dc.
+export function requestOddballzCatAttachment(w,type,ball){
+ const {cat}=w;
+ cat.attachRequest=type;cat.attachRequestBall=ball;
+ if(!type)detachOddballzCatTarget(w);
+}
+
 // 1068:437d, called after the script's pose, alignment and throw updates.
+// A request comes first: while the Cat's rectangle and the asked sprite's
+// overlap, a Cat holding nothing attaches it through +d0 and the request is
+// spent (also when 38da refuses a shelved sprite); while they do not overlap,
+// whatever the Cat holds is released through +dc.
 export function updateOddballzCatAttachment(w){
  const {cat}=w;
+ if(cat.attachRequest){
+  const a=cat.rect,b=w.resolveSprite(cat.attachRequest).rect;
+  if(Math.max(a.left,b.left)<Math.min(a.right,b.right)&&Math.max(a.top,b.top)<Math.min(a.bottom,b.bottom)){
+   if(!cat.attachedType){attachOddballzCatTarget(w,cat.attachRequest,cat.attachRequestBall);cat.attachRequest=0;}
+  }else if(cat.attachedType)detachOddballzCatTarget(w);
+ }
  if(!cat.attachedType)return;
  const target=w.resolveSprite(cat.attachedType);
  if(cat.trackAttachment){

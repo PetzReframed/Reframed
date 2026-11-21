@@ -209,9 +209,28 @@ export function snapshotOddballzPaint(ballz,model){
 
 // Ballz +0c. The playpen supplies its own saved text. Model colours
 // and paint flags are explicit even on balls without a texture.
+// Port addition. The saved coat is named after the model's LNZ path alone (FUTURE10.SAV), and several eggs carry
+// their own model of one name (102, Jester, Norvil, Skorch and Snowbo each have a FUTURE10): the rows one egg's
+// form saved name its balls and its textures (\art\textures\dalmat4.bmp), which another egg's form of that name
+// does not have. The original opens such a texture by name (1030:6772, then 10a0:15b1 and 1048:23b4) and raises
+// its error when no module of the selected egg holds it. Here a coat that is not this model's is left unread: the
+// model keeps the coat of its LNZ.
+export function oddballzPaintFits(ballz,text,model,scene){
+ const words=text.trim().split(/\s+/),whole=word=>/^-?\d+$/.test(word);
+ let p=1;
+ for(const _ of paintableBalls(ballz,model)){if(!whole(words[p]??'')||!whole(words[p+1]??''))return false;p+=2;}
+ if(!whole(words[0])||(words.length-p)%3!==0)return false;
+ for(;p<words.length;p+=3){
+  const i=Number(words[p]),path=words[p+1].toLowerCase();
+  if(!whole(words[p])||i<0||i>=ballz.balls+model.added.length||!whole(words[p+2]))return false;
+  if(!scene?.paintPatterns?.some(entry=>entry.name.toLowerCase()===path)&&
+     !model.textureList.some(entry=>entry.name?.toLowerCase()===path))return false;
+ }
+ return true;
+}
 export function restoreOddballzPaint(ballz,text,model,scene){
  ballz.field0dfa=0;
- if(text==null)return;
+ if(text==null||!oddballzPaintFits(ballz,text,model,scene))return;
  const words=text.trim().split(/\s+/);let p=0;
  model.eyelidColour=s16(Number(words[p++]));
  for(const i of paintableBalls(ballz,model)){

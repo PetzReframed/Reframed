@@ -8,6 +8,12 @@ decoder plays, JSON and every other kind make resource bytes that convert back t
 put into the recorded bitmap's layout and palette, and stored again as the tree's own lossless stream. A BMP saved in a
 picture's place (X.bmp beside X.jxl, named instead of it) is that picture's new bitmap: it is stored as X.jxl with its
 recipe by libjxl's cjxl, checked to rebuild the BMP exactly, and the BMP is removed; without the tools nothing is taken.
+A PCM sound is a .flac file (tools/petz/assets/sounds_flac.py) in the same way: a WAV saved in its place (X.wav beside
+X.flac, named instead of it) is that sound's new .wav, stored as X.flac with its recipe by the reference flac program
+(PETZ_FLAC_TOOLS), checked to rebuild the WAV exactly, and removed; an X.flac an audio editor saved is read by the
+project's decoder, its samples become a plain .wav (44-byte header) and are stored again as the tree's own stream
+(the original stream put back gives the original .wav). A place keeps its form: a .flac stays a .flac whatever its
+size, a .wav a .wav.
 The module is then
 put together again: a resource that changed size gets a new place in the resource section (pe.relayout) and the parts
 of the module that move are stored beside the original ones under pe/edited/, so the original parts stay as they
@@ -25,7 +31,7 @@ from hashlib import sha256
 import json
 from pathlib import Path, PurePosixPath
 
-from tools.petz.assets import fonts as font_files, pictures, tables
+from tools.petz.assets import fonts as font_files, pictures, sounds_flac, tables
 from tools.petz.assets.add import load_index, mark_same, text_entries
 from tools.petz.assets.build import BuildError, module_bytes, read_file
 from tools.petz.assets.extract import asset_row, entry_row, module_json, put
@@ -91,7 +97,7 @@ class Session:
         self.pending: dict = {}  # path -> bytes to write, or None to remove; nothing is written before every check passed
         self.palettes = dict(self.index.get("pictures", {}).get("palettes", {}))  # the pictures' colour tables
         self.repack: set = set()  # (module folder, path) of pictures a paint program saved: stored again as the tree's form
-        self.dropped: dict = {}  # tree path of a picture (.jxl) -> the bytes of the BMP dropped beside it in its place
+        self.dropped: dict = {}  # tree path of a picture (.jxl) or sound (.flac) -> the bytes of the BMP or WAV dropped beside it in its place
 
     def write(self, path: Path, data: bytes) -> None:
         self.pending[path] = data
@@ -118,7 +124,7 @@ class Session:
         touched, files, font, table_files = {}, [], False, []
         for path in paths:
             name = tree_relative(path, self.game)
-            if name.lower().endswith(".bmp") and name not in plain and name not in assets:
+            if name.lower().endswith((".bmp", ".wav")) and name not in plain and name not in assets:
                 name = self.drop(name, plain, assets)
             if name in plain:
                 files.append(plain[name])
@@ -141,7 +147,16 @@ class Session:
     def drop(self, name: str, plain: dict, assets: dict) -> str:
         """A BMP dropped in the place of one of the tree's pictures (the same folder and stem as its .jxl): its bytes are
         that picture's new bitmap, stored as its .jxl and recipe when every check passes, and the BMP is then removed.
-        Returns the picture's tree path."""
+        A WAV dropped in the place of one of the tree's FLAC sounds (its .flac) is that sound's new .wav in the same
+        way. Returns the picture's or sound's tree path."""
+        if name.lower().endswith(".wav"):
+            sound = sounds_flac.stored_name(name)
+            row = plain.get(sound) or assets.get(sound)
+            if row is None or (sound in plain and "sound" not in row) or (sound in assets and row["kind"] != "sounds"):
+                raise AcceptError(f"{name}: the tree has no sound {PurePosixPath(sound).name} in its place to take it as")
+            self.dropped[sound] = (self.game / name).read_bytes()
+            self.delete(self.game / name)
+            return sound
         picture = pictures.stored_name(name)
         row = plain.get(picture) or assets.get(picture)
         if row is None or (picture in plain and "picture" not in row) or (picture in assets and row["kind"] in ("pe", "tables")):
@@ -167,8 +182,8 @@ class Session:
         for comparing an edit with what it replaces; None when the tree no longer makes it: a file edited in place
         replaced the original, while a BMP saved beside its picture leaves the picture there."""
         try:
-            data = module_bytes(self.game, row["tree"], doc, self.registered) if doc else pictures.plain(self.game, row)
-        except (BuildError, pictures.PictureError):
+            data = module_bytes(self.game, row["tree"], doc, self.registered) if doc else sounds_flac.plain(self.game, row)
+        except (BuildError, pictures.PictureError, sounds_flac.SoundError):
             return None
         return data if digest(data) == row["sha256"] else None
 
@@ -186,10 +201,16 @@ class Session:
 
     # --- pictures -----------------------------------------------------------------------------------------------
     def read(self, tree: str, doc: dict, kind, shared: dict, named: set) -> dict:
-        """A kind's files as its converter reads them: a picture as the bitmap it rebuilds. A named picture that no
-        longer rebuilds the recorded bitmap was changed in a paint program: djxl reads it."""
+        """A kind's files as its converter reads them: a picture as the bitmap it rebuilds, a FLAC sound as its .wav.
+        A named picture that no longer rebuilds the recorded bitmap was changed in a paint program: djxl reads it. A
+        named .flac that no longer rebuilds the recorded .wav was changed in an audio editor: its samples are the
+        sound."""
         files = kind_files(self.game, tree, kind, shared)
         made = pictures.bitmaps(self.game, tree, doc["entries"], files, strict=False)
+        try:
+            made = sounds_flac.waves(self.game, tree, doc["entries"], made, strict=False)
+        except sounds_flac.SoundError as error:
+            raise AcceptError(str(error)) from error
         for path, value in made.items():
             if f"{tree}/{path}" in self.dropped:  # a BMP dropped in its place: its bitmap, stored again as the tree's form
                 made[path] = self.dropped[f"{tree}/{path}"]
@@ -203,7 +224,40 @@ class Session:
                               if (old["type"], old["name"], old["language"]) == (row["type"], row["name"], row["language"])), None)
                 made[path] = self.edited(f"{tree}/{path}", files[path], row["picture"], first)
                 self.repack.add((tree, path))
+            elif isinstance(value, sounds_flac.SoundError):
+                if path not in named:
+                    raise AcceptError(f"{tree}/{path} changed too; name it to accept it")
+                row = next(row for row in doc["entries"] if row["file"] == path)
+                first = next((old.get("sound") for old in ((doc.get("edited") or {}).get("original") or {}).get("entries", ())
+                              if (old["type"], old["name"], old["language"]) == (row["type"], row["name"], row["language"])), None)
+                made[path] = self.edited_sound(f"{tree}/{path}", files[path], first)
+                self.repack.add((tree, path))
         return made
+
+    def edited_sound(self, name: str, flac: bytes, first: dict | None = None) -> bytes:
+        """The .wav of a .flac an audio editor saved (first: the record of the original an accepted edit replaced, so
+        that the original stream put back makes the original .wav)."""
+        try:
+            return sounds_flac.edited(flac, first and sounds_flac.expand(first))
+        except sounds_flac.SoundError as error:
+            raise AcceptError(f"{name}: {error}") from error
+
+    def pack_sounds(self, tree: str, doc: dict, new_files: dict, heard: set) -> dict:
+        """Store the .wav files the sounds converter wrote under the names heard as FLAC: new_files gets their .flac
+        bytes. Returns {path: the record}. A sound whose .wav did not change keeps its file and its record."""
+        current = {row["file"]: row["sound"] for row in doc["entries"] if "sound" in row}
+        records, fresh = {}, set()
+        for path in sorted(heard):
+            if path in current and current[path]["sha256"] == digest(new_files[path]) and (tree, path) not in self.repack:
+                records[path] = current[path]
+                new_files[path] = (self.game / tree / path).read_bytes()
+            else:
+                fresh.add(path)
+        try:
+            records.update(sounds_flac.store(new_files, fresh))
+        except sounds_flac.SoundError as error:
+            raise AcceptError(f"{tree}: {error}") from error
+        return records
 
     def edited(self, name: str, jxl: bytes, record: dict, first: dict | None = None) -> bytes:
         """The bitmap of a picture a paint program saved (first: the record of the original an accepted edit replaced,
@@ -282,11 +336,15 @@ class Session:
         self.prepare(tree, full)
         new_files: dict = {}
         held: set = set()  # the files that are pictures (bitmaps, packed below)
+        heard: set = set()  # the files that are FLAC sounds (.wav files, packed below)
+        slots = {r["file"] for r in doc["entries"] if "sound" in r}  # a sound keeps the form its place has
         renames: dict = {}  # entry -> its new file (a converter names it after text the edit changed)
         for kind_name in sorted(named_kinds):
             kind, members = self.kinds[kind_name], groups[kind_name]
             made = kind.to_files([copies[e] for e in members])
             held |= pictures.rename(made, [copies[e] for e in members])
+            if kind_name == "sounds":
+                heard |= sounds_flac.rename(made, [copies[e] for e in members], slots)
             for entry in members:
                 if copies[entry].file != entry.file:
                     if entry.file not in named:  # a name taken from text another edited file changed
@@ -304,15 +362,16 @@ class Session:
             new_files.update(made)
         notes = {entry: copies[entry].note for entry in entries if rows[entry]["kind"] in named_kinds}
         records = self.pack(tree, doc, new_files, held)
+        sounds = self.pack_sounds(tree, doc, new_files, heard)
         self.write_module(tree, doc, row, entries, rows, payloads, changed, new_files, notes, original_doc, renames,
-                          records)
+                          records, sounds)
 
     @staticmethod
     def owns(kind: str, path: str) -> bool:
         return path.startswith(kind + "/") or path == kind + ".json"
 
     def write_module(self, tree, doc, row, entries, rows, payloads, changed, new_files, notes, original_doc, renames,
-                     records):
+                     records, sounds):
         game = self.game
         if original_doc is None:
             original_doc = {"size": doc["size"], "sha256": doc["sha256"], "pe": doc["pe"],
@@ -366,6 +425,10 @@ class Session:
             picture = records.get(rows[entry]["file"], rows[entry].pop("picture", None))
             if picture:  # after the note, as extract writes the row
                 rows[entry]["picture"] = picture
+            kept = rows[entry].pop("sound", None)  # a place that is no longer a .flac loses its recipe
+            sound = sounds.get(rows[entry]["file"], kept if rows[entry]["file"].lower().endswith(sounds_flac.SUFFIX) else None)
+            if sound:
+                rows[entry]["sound"] = sound
         if reverted:
             doc["pe"] = original_doc["pe"]
             doc["entries"] = original_doc["entries"]
@@ -451,6 +514,17 @@ class Session:
             repack = row["tree"] in self.dropped and digest(data) != row["sha256"]  # a dropped BMP: stored as the tree's form
             if isinstance(data, pictures.PictureError):
                 data, repack = self.edited(row["tree"], stored, row["picture"], (row.get("edited") or {}).get("originalPicture")), True
+        if "sound" in row:  # the .wav the stream rebuilds; the samples of a .flac an audio editor saved
+            name = name[:-len(sounds_flac.SUFFIX)] + ".wav"
+            stored = data
+            try:
+                data = self.dropped.get(row["tree"]) or sounds_flac.unpack([(stored, sounds_flac.expand(row["sound"]))], strict=False)[0]
+            except sounds_flac.SoundError as error:
+                raise AcceptError(f"{row['tree']}: {error}") from error
+            repack = row["tree"] in self.dropped and digest(data) != row["sha256"]  # a dropped WAV: stored as the tree's form
+            if isinstance(data, sounds_flac.SoundError):
+                data, repack = self.edited_sound(row["tree"], stored, (row.get("edited") or {}).get("originalSound")), True
+        first_sound = (row.get("edited") or {}).get("originalSound", row.get("sound"))
         first_picture = (row.get("edited") or {}).get("originalPicture", row.get("picture"))
         first = (row.get("edited") or {}).get("originalSha256", row["sha256"])
         first_size = (row.get("edited") or {}).get("originalSize", row["size"])
@@ -464,7 +538,17 @@ class Session:
             self.log(f"{row['tree']}: {note}")
         if digest(data) != first:
             self.pinned(row["tree"], [first])
-        if repack:
+        if repack and "sound" in row:
+            try:
+                made = sounds_flac.pack([data])[0]
+            except sounds_flac.SoundError as error:
+                raise AcceptError(f"{row['tree']}: {error}") from error
+            if isinstance(made, sounds_flac.SoundError):
+                raise AcceptError(f"{row['tree']}: {made}; the tree holds this sound as FLAC, which takes PCM of 8 or 16 bits "
+                                  "and one or two channels")
+            row["sound"] = sounds_flac.compact(made[0])
+            self.write(self.game / row["tree"], made[1])
+        elif repack:
             files = {row["tree"]: data}
             try:
                 row["picture"] = pictures.store(files, {row["tree"]}, self.palettes)[row["tree"]]
@@ -478,6 +562,8 @@ class Session:
             row["edited"] = {"originalSize": first_size, "originalSha256": first}
             if first_picture:
                 row["edited"]["originalPicture"] = first_picture
+            if first_sound:
+                row["edited"]["originalSound"] = first_sound
         self.accepted.append({"file": row["tree"], "size": len(data), "originalSize": first_size})
         self.log(f"{row['tree']}: accepted")
 

@@ -33,7 +33,7 @@ import {createOddballzCursor,setOddballzCursor,goOddballzCursor,playOddballzCurs
 import {createOddballzSprite,createOddballzEgg,createOddballzCrate,oddballzEggCrateRect,oddballzShelfRect,oddballzEggsAtHome,pointOddballzEgg,updateOddballzEgg,updateOddballzFunnel,
  putOddballzSpriteAway,setOddballzSpriteRect,spriteCenterHalf,moveOddballzSprite,pushOddballzSprite,updateOddballzSprite,stepOddballzFilmstrip,keepOddballzSpriteInside,openOddballzFunnel,oddballzFunnelX,ODDBALLZ_Z} from './egg.js';
 import {changeOddballzGlobalMachine,createOddballzCat,startOddballzCat,tickOddballzCat,queueOddballzEvent,resetOddballzEmotionRecords,initializeOddballzCatFudgers,applyOddballzCatHeadLimits,ODDBALLZ_STATE} from './states.js';
-import {createOddballzBallz,paintableBalls,resetOddballzPaint,saveOddballzPaint,snapshotOddballzPaint,restoreOddballzPaint} from './ballz.js';
+import {createOddballzBallz,paintableBalls,resetOddballzPaint,saveOddballzPaint,snapshotOddballzPaint,restoreOddballzPaint,oddballzPaintFits} from './ballz.js';
 import {completeOddballzLearnedBrain,createOddballzBrain} from './brain.js';
 import {initializeOddballzCatSchedules} from './cat-calendar.js';
 import {readOddballzScripts,createOddballzScriptSprite,loadOddballzScripts,clearOddballzScript,createOddballzThrowMotion} from './script.js';
@@ -129,8 +129,8 @@ export function createOddballzWorld(scene,stage,random,{readLocalTime=()=>new Da
   crate:createOddballzCrate(scene.shelf,scene.eggs),funnel:createOddballzSprite(2),limboSprite:createOddballzSprite(4),cursorSprite:createOddballzSprite(5),cat:createOddballzCat({retainTrace}),catSprite:null};
  // The egg table reads profile row 0x81 after counting trays. Its index is
  // zero-based, while an authored TAG and the browser crate number start at one.
- const playSound=scene.creatureProfiles?.toyOptions?.get(0x2b);
- if(playSound===0||playSound===1)shell.field432=playSound;
+ // Play Sound Effects (profile row 0x2b, Shell +432) is not read: the word stays set in the port, and a kept "off"
+ // became Sound Options' Mute (app.js retireOddballzSoundEffectsChoice).
  const grubPreference=scene.creatureProfiles?.toyOptions?.get(0x2f);
  if(grubPreference===0||grubPreference===1)shell.field436=grubPreference;
  const autoFeed=scene.creatureProfiles?.toyOptions?.get(0x30);
@@ -339,9 +339,22 @@ function bindWorld(w,retainTrace){
   if(selected)for(const key of banks)brain[key].set(selected[key]);
   brainEgg=code;
  };
- let savedModel=null,selectedCreature=null,modelScene=w.scene.drawing,paintStem=null;
+ let savedModel=null,selectedCreature=null,modelScene=w.scene.drawing,paintStem=null,formStem=null;
  let loadedTray=-1,loadedSlot=-1,loadedEggVisit=null;
  const savedPaint=w.scene.creatureProfiles?.paint??new Map();
+ // Port deviation (docs oddballz.md "Transformation coats"). The original names a form's coat after the form's LNZ
+ // alone (COW.SAV), so every egg that takes a form of that name reads and overwrites one file. Here a form's coat is
+ // kept for its egg ('WA/COW'). A coat an earlier page saved under the form's name alone is taken once, when this
+ // egg has none of its own and that coat is this model's (oddballzPaintFits); the old one is left where it is.
+ const savedCoat=model=>{
+  const coat=savedPaint.get(paintStem);
+  if(coat!=null||formStem===null)return coat;
+  const old=savedPaint.get(formStem);
+  if(old==null||!oddballzPaintFits(w.cat.being.ballz,old,model,modelScene))return undefined;
+  savedPaint.set(paintStem,old);
+  w.scene.writeCreatureProfile?.({values:[],paintStem,paint:old});
+  return old;
+ };
  const saveCurrentPaint=()=>{
   const paint=saveOddballzPaint(w.cat.being.ballz,activeModel);
   if(paint!==null)savedPaint.set(paintStem,paint);
@@ -351,7 +364,7 @@ function bindWorld(w,retainTrace){
   const paint=saveCurrentPaint();
   if(paint!==null)w.scene.writeCreatureProfile?.({values:[],paintStem,paint});
  };
- w.restoreCatPaint=()=>restoreOddballzPaint(w.cat.being.ballz,savedPaint.get(paintStem),activeModel,modelScene);
+ w.restoreCatPaint=()=>restoreOddballzPaint(w.cat.being.ballz,savedCoat(activeModel),activeModel,modelScene);
  w.saveSelectedCreature=()=>{
   if(w.shell.eggTray===-1||w.shell.eggSlot===-1||!w.cat.sliders)return;
   const learnedFile=closeBrainEgg();
@@ -391,14 +404,14 @@ function bindWorld(w,retainTrace){
   const library=selectedCreature?.header?selectedCreature:w.scene;
   w.cat.being.reloadModel({model,header:library.header,animations:library.animations,scene:modelScene});
   w.cat.scaleBounds=model.scaleBounds;
-  if(w.retail&&paintStem!==null)restoreOddballzPaint(w.cat.being.ballz,savedPaint.get(paintStem),model,modelScene);
+  if(w.retail&&paintStem!==null)restoreOddballzPaint(w.cat.being.ballz,savedCoat(model),model,modelScene);
  };
  // 28a9 calls 380d with the raw parents and the current age. Before selection
  // both parent pointers are null: 4ac3 returns, but 380d still publishes geometry.
  w.refreshCatAgeModel=()=>{
   if(selectedCreature){
    modelScene={...w.scene.drawing,textures:selectedCreature.textures};
-   paintStem=w.cat.code;
+   paintStem=w.cat.code;formStem=null;
   }
   if(selectedCreature?.parents){
    const {primary,secondary}=selectedCreature.parents;
@@ -420,9 +433,9 @@ function bindWorld(w,retainTrace){
   cat.sliders[13].setValue(model.locomoteTypes[1]);
   if(form!==0&&w.retail)w.saveCatPaint();
   modelScene={...w.scene.drawing,textures:source.textures};
-  // Ballz names its .sav from the logical LNZ path. The retail eggs that
-  // provide COW.LNZ therefore share COW.SAV even with separate model owners.
-  paintStem=form===0?egg.code:source.stem;
+  // Ballz names its .sav from the logical LNZ path: in the original the retail eggs that provide COW.LNZ
+  // share COW.SAV even with separate model owners. Here the form's coat is kept for this egg (savedCoat).
+  paintStem=form===0?egg.code:cat.code+'/'+source.stem;formStem=form===0?null:source.stem;
   reconstructOddballzAgeModel(activeModel,model,model,cat.age,w.random);
   publishModel(activeModel);
   resetOddballzPaint(ballz,activeModel,modelScene);
@@ -443,7 +456,7 @@ function bindWorld(w,retainTrace){
   //boundary deliberately does not reproduce native malformed-file side effects.
   const library=readOddballzScripts(c.scripts),being=w.cat.being;
   if(!being)throw Error('The creature requires the common startup resources.');
-  selectedCreature=c;modelScene={...w.scene.drawing,textures:c.textures};paintStem=code;
+  selectedCreature=c;modelScene={...w.scene.drawing,textures:c.textures};paintStem=code;formStem=null;
   if(c.parents){
    const {primary,secondary}=c.parents;
    savedModel??=emptyOddballzLnzModel();
@@ -464,6 +477,8 @@ function bindWorld(w,retainTrace){
    paintBallIds:w.retail?[...paintableBalls(being.ballz,activeModel)]:undefined});
   // 1408:154a reinitializes the same bank after loading the model and scripts.
   w.shelfSound?.selectEgg?.(code);
+  // Port addition: the creature's everyday sounds, if its egg's taking out has not asked for them already.
+  w.shelfSound?.loadEggVoice?.(code);
   initializeWorldCatSliders(w);
   w.cat.field946d=0;w.cat.ageTicks=0;w.cat.field93e5=0;w.cat.field920d=-1;
   resetVisitResponseIds(w.cat);resetOddballzEmotionRecords(w);applyOddballzCatHeadLimits(being.sprite,being.model);

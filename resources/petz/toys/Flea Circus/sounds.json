@@ -1,5 +1,5 @@
 {
- "FLEAC1": {"file": "sounds/FLEAC1.wav", "label": "fleac1", "format": "PCM 16-bit, 22050 Hz, mono, 6.032 s", "lists": {"Toyz/Flea Circus.toy SOUNDS_FLEA_X1": [0]}},
- "FLEAC2": {"file": "sounds/FLEAC2.wav", "label": "fleac2", "format": "PCM 16-bit, 22050 Hz, mono, 11.972 s", "lists": {"Toyz/Flea Circus.toy SOUNDS_FLEA_X1": [1]}},
- "FLEAC3": {"file": "sounds/FLEAC3.wav", "label": "fleac3", "format": "PCM 16-bit, 22050 Hz, mono, 8.049 s", "lists": {"Toyz/Flea Circus.toy SOUNDS_FLEA_X1": [2]}}
+ "FLEAC1": {"file": "sounds/FLEAC1.flac", "label": "fleac1", "format": "PCM 16-bit, 22050 Hz, mono, 6.032 s", "lists": {"Toyz/Flea Circus.toy SOUNDS_FLEA_X1": [0]}},
+ "FLEAC2": {"file": "sounds/FLEAC2.flac", "label": "fleac2", "format": "PCM 16-bit, 22050 Hz, mono, 11.972 s", "lists": {"Toyz/Flea Circus.toy SOUNDS_FLEA_X1": [1]}},
+ "FLEAC3": {"file": "sounds/FLEAC3.flac", "label": "fleac3", "format": "PCM 16-bit, 22050 Hz, mono, 8.049 s", "lists": {"Toyz/Flea Circus.toy SOUNDS_FLEA_X1": [2]}}
 }
