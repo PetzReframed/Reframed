@@ -1143,8 +1143,12 @@ def phone_info_tap(browser, origin, middle, cursor_file, label, out=None, ball_m
         point = playpen_client_point(look, sx + middle[0], sy + middle[1])
         page.evaluate("""([x,y])=>{
           const c=document.querySelector('#oddballz-playpen');
-          if(!navigator.maxTouchPoints || document.querySelector('dialog[open]') || document.elementFromPoint(x,y)!==c)
-            throw Error('The full-crate Info button must be exposed in a fresh touch playpen');
+          const name=e=>e?e.tagName+(e.id?'#'+e.id:'')+(typeof e.className==='string'&&e.className?'.'+e.className.trim().replace(/\\s+/g,'.'):''):'nothing';
+          const open=document.querySelector('dialog[open]'),at=document.elementFromPoint(x,y);
+          if(!navigator.maxTouchPoints || open || at!==c)
+            throw Error('The full-crate Info button must be exposed in a fresh touch playpen: touch points '+navigator.maxTouchPoints
+              +', open dialog '+name(open)+', at ('+x+','+y+') '+name(at)+', its ancestors '+[...function*(e){for(e=e?.parentElement;e;e=e.parentElement)yield name(e);}(at)].join(' < ')
+              +', view '+innerWidth+'x'+innerHeight+', canvas '+JSON.stringify(c?.getBoundingClientRect()));
           window.infoTapEvents=[];
           for(const type of ['pointerdown','pointerup'])c.addEventListener(type,e=>{
             window.infoTapEvents.push([type,e.pointerType,e.isTrusted,Number(c.dataset.updates)]);

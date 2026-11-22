@@ -150,7 +150,7 @@ export function bindOddballzPhotoPreview(doc,win,world,t,refreshLibrary,{
    if(!dialog?.show||!postcards)return;
    const open=bindBrowserPostcardWindow({elements:{dialog,picture:part('picture'),previous:part('previous'),next:part('next'),choices:[0,1,2].map(at=>part('choice-'+at)),card:part('card'),
     browse:part('browse'),file:part('file'),save:part('save'),cancel:part('cancel'),up:part('up'),right:part('right'),left:part('left'),down:part('down')},
-    pictures:set,save:keepPostcard,refused:reason=>notice(POSTCARD_REFUSALS[reason]),
+    pictures:set,save:keepPostcard,refused:reason=>notice(POSTCARD_REFUSALS[reason]),named:index=>t('oddballz.postcards.choice',{number:index+1}),
     // The Photo dialog comes back as it was, with the photo it has, however the Postcards window closed.
     closed(){hidden=false;if(current){panel.show();postcards.focus();}}});
    postcards.disabled=false;postcards.title='';

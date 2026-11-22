@@ -1689,6 +1689,7 @@
   "oddballz.photo.postcards.why": "Postcards are not available in this copy of Oddballz.",
   "oddballz.postcards.title": "Postcards",
   "oddballz.postcards.browse": "Browse For Picture",
+  "oddballz.postcards.choice": "Postcard {number}",
   "oddballz.postcards.save": "Save",
   "oddballz.postcards.up": "Up",
   "oddballz.postcards.right": "Right",

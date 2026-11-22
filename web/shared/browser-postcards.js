@@ -90,10 +90,11 @@ export function drawBrowserPostcardPicture(canvas,picture){
 // that photo and answers false, opening nothing, when the photo is too large for a postcard.
 // closed(): the window has closed, by Save, Cancel, its close box or Escape (the Photo dialog, hidden meanwhile as
 // Petz 5 hides its own, is shown again there).
-export function bindBrowserPostcardWindow({elements,pictures,save,refused=()=>{},closed=()=>{},keeper=null}){
+// named(index): the accessible name of the choice showing postcard index (0..3); a choice holds only a picture.
+export function bindBrowserPostcardWindow({elements,pictures,save,refused=()=>{},closed=()=>{},keeper=null,named=null}){
  const {dialog,previous,next,choices,card,browse,file,up,right,left,down}=elements;
  let postcard=null,background=null,reading=0;const draw=drawBrowserPostcardPicture;
- const show=()=>draw(card,postcard.compose()),strip=()=>choices.forEach((choice,at)=>draw(choice.querySelector('canvas'),pictures.postcards[postcard.strip-1+at]));
+ const show=()=>draw(card,postcard.compose()),strip=()=>choices.forEach((choice,at)=>{const index=postcard.strip-1+at;draw(choice.querySelector('canvas'),pictures.postcards[index]);if(named)choice.setAttribute('aria-label',named(index));});
  const close=()=>{if(!postcard)return;postcard=null;reading++;if(dialog.open)dialog.close();closed();};
  const act=(node,work)=>node.addEventListener('click',()=>postcard?work():undefined);
  act(previous,()=>{postcard.scroll(-1);strip();});act(next,()=>{postcard.scroll(1);strip();});

@@ -168,6 +168,14 @@ def oddballz_manifest_records(manifest):
         if not packet and 'packet' in row:
             if 'file' in row or not isinstance(row['packet'], str) or row['packet'] not in packets:
                 raise ValueError('Invalid Oddballz packet item')
+            # The item's place in its packet's unpacked bytes ("bytes"; a packet without it is its own bytes), and its
+            # own hash: what the game checks before it starts (web/oddballz/bundle.js checkOddballzManifest).
+            size, offset, digest, source = row.get('size'), row.get('offset'), row.get('sha256'), packets[row['packet']]
+            limit = source.get('bytes', source.get('size')) if isinstance(source, dict) else None
+            if (type(size) is not int or not 0 < size <= 16 * 1024 * 1024 or type(offset) is not int or offset < 0
+                    or type(limit) is not int or not 0 < limit <= 16 * 1024 * 1024 or offset + size > limit
+                    or not isinstance(digest, str) or not re.fullmatch(r'[0-9a-f]{64}', digest)):
+                raise ValueError('Invalid Oddballz packet item')
             continue
         name, size, digest = row.get('file'), row.get('size'), row.get('sha256')
         if (not isinstance(digest, str) or not re.fullmatch(r'[0-9a-f]{64}', digest)

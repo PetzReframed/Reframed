@@ -75,9 +75,11 @@ test('on, each missed calendar day is one step by the original rule on the value
 test('on, at most twenty steps: twenty take growth 0 to 100, so a longer absence changes nothing more',()=>{
  const after=days=>launch({last:noon(2026,1,1),now:noon(2026,1,1+days),on:true,growth:[0]}).growth[0];
  assert.equal(after(19),99);assert.equal(after(20),100);assert.equal(after(21),100);assert.equal(after(300),100);
- // Days are calendar days across a year's end; the same date a year later does not set the original's flag at all.
+ // Days are calendar days across a year's end. The same date a year later does not set the original's flag (it compares
+ // only the day of the year): with the option on, the full calendar difference counts all the same; off, nothing grows.
  assert.deepEqual(launch({last:noon(2026,12,30),now:noon(2027,1,2),on:true,growth:[0,13]}).growth,[9,31]);
- const year=launch({last:noon(2026,3,1),now:noon(2027,3,1),on:true,growth:[0,13]});assert.equal(year.flag,0);assert.deepEqual(year.growth,[0,13]);assert.deepEqual(year.dirty,[0,0]);
+ const year=launch({last:noon(2026,3,1),now:noon(2027,3,1),on:true,growth:[0,13]});assert.equal(year.flag,0);assert.deepEqual(year.growth,[100,100]);assert.deepEqual(year.dirty,[1,1]);
+ const off=launch({last:noon(2026,3,1),now:noon(2027,3,1),on:false,growth:[0,13]});assert.equal(off.flag,0);assert.deepEqual(off.growth,[0,13]);assert.deepEqual(off.dirty,[0,0]);assert.deepEqual(off.calls,[]);
 });
 
 test('on, a clock set back or a missing or unreadable last launch date gives the one original step',()=>{
@@ -92,7 +94,8 @@ test('on, a clock set back or a missing or unreadable last launch date gives the
 
 test('on or off, a start on the same day changes nothing',()=>{
  const last=Math.floor(new Date(2026,2,1,8).getTime()/1000),now=Math.floor(new Date(2026,2,1,22).getTime()/1000);
- for(const on of[false,true]){const f=launch({last,now,on,growth:STARTS});assert.equal(f.flag,0);assert.deepEqual(f.growth,STARTS);assert.deepEqual(f.dirty,STARTS.map(()=>0));assert.deepEqual(f.calls,[]);}
+ // Off, the two dates are not read at all; on, they are read once to see that no calendar day has passed.
+ for(const on of[false,true]){const f=launch({last,now,on,growth:STARTS});assert.equal(f.flag,0);assert.deepEqual(f.growth,STARTS);assert.deepEqual(f.dirty,STARTS.map(()=>0));assert.deepEqual(f.calls,on?[last,now]:[]);}
 });
 
 const doc={createElement:tag=>({tag,style:{},dataset:{},attributes:{},children:[],listeners:{},disabled:false,checked:false,value:'',textContent:'',

@@ -28,15 +28,17 @@ export function createNativePetRegistryNormalization(world){
  // Shell +360 (Time Last Launched, as 4795c0 read it) to Shell +35c (this launch), on the days of the
  // same localtime that set +364. A clock set back, a missing date or an unreadable one gives the one
  // original step. At most 20: twenty steps take growth 0 to 100, so more would change nothing.
- const awaySteps=()=>{
+ // The original's +364 compares only the day of the year, so the same date a year later is no new day to it. With
+ // the option on, a full calendar-day difference of one or more is a new day as well (awayDays below); off, +364 alone
+ // decides, as the original does.
+ const awayDays=()=>{
   const shell=call('getShell'),localtime=world.localtime;
-  if(typeof localtime!=='function'||!Number.isInteger(shell.field360)||!Number.isInteger(shell.field35c)||shell.field360===0)return 1;
+  if(typeof localtime!=='function'||!Number.isInteger(shell.field360)||!Number.isInteger(shell.field35c)||shell.field360===0)return NaN;
   const dayOf=seconds=>{const time=new Uint8Array(4);new DataView(time.buffer).setInt32(0,seconds,true);const tm=localtime.call(world,time),owner=nativeRuntimeMemoryFor(tm);if(!owner)return NaN;const b=owner.bytes(tm),d=new DataView(b.buffer,b.byteOffset,b.length);return Date.UTC(1900+d.getInt32(0x14,true),0,1)/86400000+d.getInt32(0x1c,true);};
-  const last=dayOf(shell.field360),count=dayOf(shell.field35c)-last;
-  return count>=1?Math.min(count,20):1;
+  const last=dayOf(shell.field360);return dayOf(shell.field35c)-last;
  };
  function* runTask(){
-  let steps=0;
+  let away=null;
   world.nativeNeglectProtection?.start?.();
   if(world.global66aa14<=0)return;
   const clock=world.nextUnixTime;if(typeof clock!=='function')fail('nextUnixTime');
@@ -72,8 +74,10 @@ export function createNativePetRegistryNormalization(world){
     }
    }
    info(index).flag4=0;
-   if(low(call('getShell').flag364)){
-    let value=invoke(trait(info(index),8),0xc);for(let step=world.nativeGrowWhileAway===true?(steps||=awaySteps()):1;step>0;step--){value=(value+(value<=12?3:6))|0;if(value>100)value=100;}
+   // The two dates are read once for the whole registry, and only with the option on.
+   const gone=world.nativeGrowWhileAway===true?(away??=awayDays()):NaN;
+   if(low(call('getShell').flag364)||gone>=1){
+    let value=invoke(trait(info(index),8),0xc);for(let step=gone>=1?Math.min(gone,20):1;step>0;step--){value=(value+(value<=12?3:6))|0;if(value>100)value=100;}
     invoke(trait(info(index),8),0x10,value);info(index).flag4=1;
    }
    // Native captures the live count before incrementing its stack index.

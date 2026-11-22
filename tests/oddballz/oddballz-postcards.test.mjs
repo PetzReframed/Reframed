@@ -18,7 +18,7 @@ const solid=(width,height,r,g,b)=>picture(width,height,()=>[r,g,b]);
 function element(more={}){
  const listeners={},node={listeners,open:false,disabled:false,title:'',value:'chosen',focused:0,shown:null,
   addEventListener(type,fn){listeners[type]=fn;},click(){return listeners.click?.({});},focus(){node.focused++;},
-  show(){node.open=true;},close(){node.open=false;},
+  show(){node.open=true;},close(){node.open=false;},attributes:{},setAttribute(name,value){node.attributes[name]=String(value);},
   getContext:()=>({createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),putImageData(image){node.shown=image;}}),...more};
  return node;
 }
@@ -89,7 +89,8 @@ const postcards=[1,2,3,4].map(n=>solid(W,H,n,n*10,n*20)),pictures={window:solid(
 
 test('the Postcards window: three choices of four with < and >, a choice or a browsed file as the background, the arrows, Save and Cancel',async()=>{
  const elements=windowParts(),kept=[],told=[];let answer=true,closings=0;
- const open=bindBrowserPostcardWindow({elements,pictures,save:async card=>{kept.push(card);return answer;},refused:reason=>told.push(reason),closed:()=>closings++});
+ const open=bindBrowserPostcardWindow({elements,pictures,save:async card=>{kept.push(card);return answer;},refused:reason=>told.push(reason),closed:()=>closings++,named:index=>'Postcard '+(index+1)});
+ const names=()=>elements.choices.map(choice=>choice.attributes['aria-label']);
  const photo=solid(1,1,250,128,64),expected=(background,dx=0,dy=0)=>{const card=createBrowserPostcard(photo,background);for(let n=0;n<Math.abs(dx);n++)card.move(Math.sign(dx),0);for(let n=0;n<Math.abs(dy);n++)card.move(0,Math.sign(dy));return card.compose();};
  // Before a window is open its controls do nothing.
  elements.choices[0].click();elements.up.click();await elements.save.click();assert.deepEqual([elements.card.shown,kept.length],[null,0]);
@@ -99,7 +100,8 @@ test('the Postcards window: three choices of four with < and >, a choice or a br
  shows(elements.picture,pictures.window);shows(elements.card,expected(null));
  // The strip starts at 1: the first three postcards; > shows the last three, < the first three again; neither goes further.
  const strip=()=>elements.choices.map(choice=>choice.canvas.shown.data[0]);
- assert.deepEqual(strip(),[1,2,3]);elements.next.click();assert.deepEqual(strip(),[2,3,4]);elements.next.click();assert.deepEqual(strip(),[2,3,4]);
+ // A choice holds only a picture, so each is named, and its name follows the strip.
+ assert.deepEqual(strip(),[1,2,3]);assert.deepEqual(names(),['Postcard 1','Postcard 2','Postcard 3']);elements.next.click();assert.deepEqual(strip(),[2,3,4]);assert.deepEqual(names(),['Postcard 2','Postcard 3','Postcard 4']);elements.next.click();assert.deepEqual(strip(),[2,3,4]);
  elements.previous.click();assert.deepEqual(strip(),[1,2,3]);elements.previous.click();assert.deepEqual(strip(),[1,2,3]);
  // A choice is the background at once; after > the same button is the next postcard.
  elements.choices[1].click();shows(elements.card,expected(postcards[1]));
