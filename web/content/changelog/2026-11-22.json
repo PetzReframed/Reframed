@@ -75,6 +75,10 @@
     {
       "type": "add",
       "message": "If your browser cannot write the game's options (its storage for this site is full or not being saved), the game now says so once when it starts, instead of quietly forgetting them."
+    },
+    {
+      "type": "fix",
+      "message": "A click on a window's button or close box, or a key press in the game, at the very moment your petz were being saved is no longer ignored: it now takes effect as soon as the save is done. This could happen right after closing a file picker or the Picture Gallery."
     }
   ]
 }

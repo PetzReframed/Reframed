@@ -72,8 +72,10 @@ def adopt(page,poll,tick,name):
 
 def take(page,poll):
  """The Space bar on the focused game client; the Petz Photo dialog opens with the photo."""
- assert page.locator(photo.DIALOG).count()==0
+ assert page.locator(photo.DIALOG).count()==0;page.evaluate(BROWSE_WATCH)
  client=page.locator('[data-native-window-class] > [tabindex="0"]:visible');assert client.count()==1;client.focus()
+ # A script's focus() is refused while a pet autosave keeps the game inert (a player's press on the game is kept, browser-application-client-input.js).
+ client.evaluate("e=>new Promise(done=>{const again=()=>{if(document.activeElement!==e)e.focus();if(document.activeElement===e)done();else setTimeout(again,20);};again();})")
  wait_native(page,"R=>R.owners.world.getForegroundWindow()===R.owners.world.getShlGlobals().field540")
  page.keyboard.down('Space')
  try:photo.wait_ticks(page,poll,2)
@@ -129,7 +131,7 @@ def png_file(width,height,depth,color,interlace=0,extra=b'',rows=None):
 # events also say whether another element took the pointer (gotpointercapture) between the press and the release, and
 # frames above 0 would mean an earlier command of the dialog had not ended (the dialog platform ignores a press then).
 BROWSE_WATCH=r"""()=>{if(window.__browseEvents)return;const log=window.__browseEvents=[],name=t=>t?.closest?.('[data-native-control-id]')?.dataset.nativeControlId??t?.closest?.('[data-photo-control]')?.dataset.photoControl??(t?.tagName?t.tagName+(typeof t.className==='string'&&t.className?'.'+t.className:''):null);
- for(const type of['pointerdown','mousedown','gotpointercapture','lostpointercapture','pointerup','mouseup','click'])document.addEventListener(type,e=>{log.push([type,name(e.target),Math.round(e.timeStamp)]);if(log.length>80)log.shift();},true);}"""
+ for(const type of['pointerdown','mousedown','gotpointercapture','lostpointercapture','pointerup','mouseup','click','keydown','keyup','focusin','focusout'])document.addEventListener(type,e=>{log.push([type,name(e.target),Math.round(e.timeStamp)]);if(log.length>80)log.shift();},true);}"""
 BROWSE_PAGE=r"""selector=>{const b=document.querySelector(selector),r=b?.getBoundingClientRect(),top=r?document.elementFromPoint(r.left+r.width/2,r.top+r.height/2):null,p=document.querySelector('[data-native-open-file]');
  return{events:window.__browseEvents??null,now:Math.round(performance.now()),button:b?{disabled:b.disabled,box:[r.left,r.top,r.width,r.height]}:null,top:top?{tag:top.tagName,control:top.closest('[data-native-control-id]')?.dataset.nativeControlId??null,dialog:top.closest('[data-native-dialog-id]')?.dataset.nativeDialogId??null}:null,
   picker:p?{open:p.open,connected:p.isConnected}:null,modal:[...document.querySelectorAll('dialog[open]')].map(d=>d.className),active:document.activeElement?.dataset?.nativeControlId??document.activeElement?.tagName??null};}"""
@@ -454,7 +456,7 @@ def child(a):
     close_observed(page,poll,lambda c:closed('phoneClose',c));record('passed',status='passed')
    except BaseException as exc:
     if page and not page.is_closed():
-     try:e['failureRuntime']=page.evaluate("()=>{const s=entryModule.applicationSession.snapshot();return{phase:s.phase,error:s.error?.stack??s.error?.message??null,tick:s.application?.tick};}")
+     try:e['failureRuntime']=page.evaluate("()=>{const s=entryModule.applicationSession.snapshot();return{phase:s.phase,error:s.error?.stack??s.error?.message??null,tick:s.application?.tick,now:Math.round(performance.now()),autosave:s.application?.autosave??null,queued:s.application?.messages?.queued??null,frames:s.application?.stack?.frames??null,inert:[...document.querySelectorAll('[inert]')].map(e=>e.id||e.className||e.tagName),active:document.activeElement?.dataset?.nativeControlId??document.activeElement?.tagName??null,events:window.__browseEvents??null};}")
      except BaseException as secondary:e['failureReadError']=repr(secondary)
     record('failed',status='failed',error=repr(exc),traceback=traceback.format_exc())
     if page and not page.is_closed():

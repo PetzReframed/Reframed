@@ -43,8 +43,25 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  // the browser gives a button event over the game to an ancestor of the container. Windows leaves input in the
  // busy thread's queue, so the press belongs to the element under the pointer without that inertness. A worker
  // hears of the event a little later, so the element is looked up when the event is handled.
- const pointed=e=>{const t=e.target;if(t===container||!t?.contains?.(container)||typeof doc.elementFromPoint!=='function')return t;const inert=container.inert===true;if(inert)container.inert=false;try{return doc.elementFromPoint(e.clientX,e.clientY)??t;}finally{if(inert)container.inert=true;}};
+ // One lookup an event: its listeners here share the answer.
+ let looked=null,found=null;
+ const pointed=e=>{const t=e.target;if(t===container||!t?.contains?.(container)||typeof doc.elementFromPoint!=='function')return t;if(e===looked)return found;const inert=container.inert===true;if(inert)container.inert=false;try{found=doc.elementFromPoint(e.clientX,e.clientY)??t;looked=e;return found;}finally{if(inert)container.inert=true;}};
  const post=(hwnd,id,wp,lp)=>{if(!messagePlatform.hostServices.postMessageA(hwnd,id,wp,lp))fail('live message HWND');};
+ // The same inertness, for the rest of what the container holds and for the keyboard (a pet autosave is such a
+ // boundary, every minute by default, and it starts as soon as a dialog's command or a press has ended):
+ // - a click on a page control inside the container (a dialog's button or close box, a menu row) is given by the
+ //   browser to an ancestor of the container, and the control never hears it. The control under the pointer where the
+ //   press began and ended is clicked instead, once, after the boundary (at once when only the press began inside
+ //   it). The game's own windows take their presses as messages (mouse below) and are not clicked. A drag from the
+ //   page into the container ends on another element than it began on and clicks nothing, as in the browser.
+ // - the browser takes the keyboard focus from an inert element (document.activeElement becomes the body). The game
+ //   window that had it (held; one pressed during the boundary takes it) keeps the keys, posted as ever, and its held
+ //   key bindings; resume() gives it the focus again when the boundary did not.
+ let pressed=null,held=null;const waiting=[];
+ const covered=()=>suspended&&container.inert===true;
+ const unfocused=()=>{const a=doc.activeElement;return a==null||a===doc.body;};
+ const heldFocus=()=>held!==null&&windows.has(held)&&covered()&&unfocused()?held:null;
+ function deliverClicks(){if(disposed||suspended)return;for(const target of waiting.splice(0))if(target.isConnected!==false)target.click();}
  function bindWindow(hwnd,{client,classStyle}){live();if(windows.has(hwnd)||!messagePlatform.ownsWindow(hwnd)||!client?.addEventListener||!Number.isInteger(classStyle))fail('distinct live HWND and client');client.tabIndex=0;const previousTouchAction=client.style?.touchAction;if(client.style)client.style.touchAction='pinch-zoom';const onWheel=e=>wheel(hwnd,e);client.addEventListener('wheel',onWheel,{passive:false});windows.set(hwnd,{client,classStyle,onWheel,previousTouchAction});}
  // Port addition: WM_MOUSEWHEEL for the wheel over the client, which the page
  // then does not scroll. wParam: signed delta high word (WHEEL_DELTA 120 a
@@ -96,7 +113,7 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
   const pull=inputPlatform.pullDelta?.()??{x:0,y:0},x=Math.trunc((e.clientX-r.left)*sx+(w.client.scrollLeft||0))+pull.x,y=Math.trunc((e.clientY-r.top)*sy+(w.client.scrollTop||0))+pull.y,lp=((y&65535)<<16)|(x&65535);let id=0x200;
   if(e.type!=='mousemove'){
    const base={0:0x201,1:0x207,2:0x204}[e.button];if(base===undefined)return;
-   if(e.type==='mousedown'){w.client.focus({preventScroll:true});id=base+((w.classStyle&8)&&e.detail>0&&e.detail%2===0?2:0);}else id=base+1;
+   if(e.type==='mousedown'){w.client.focus({preventScroll:true});if(suspended)held=hwnd;id=base+((w.classStyle&8)&&e.detail>0&&e.detail%2===0?2:0);}else id=base+1;
   }
   post(hwnd,id,mask(e),lp);e.preventDefault();
  }
@@ -111,7 +128,7 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  }
  function releaseBindings(hwnd=null){for(const [code,binding]of heldBindings)if(hwnd===null||binding.hwnd===hwnd){heldBindings.delete(code);bindingMessage(binding,true);}}
  const unsubscribeBindings=keybinds?.subscribe(()=>releaseBindings());
- function keyboard(e){live();const hwnd=hit(doc.activeElement);
+ function keyboard(e){live();const hwnd=hit(doc.activeElement)??heldFocus();
   if(keybinds&&e.type==='keyup'&&heldBindings.has(e.code)){const binding=heldBindings.get(e.code);heldBindings.delete(e.code);bindingMessage(binding,true);e.preventDefault();return;}
   if(hwnd===null||editable(e.target)||e.isComposing)return;
   if(keybinds){
@@ -196,10 +213,12 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  listen(doc,'pointercancel',e=>{if(touch&&e.pointerId===touch.id){cancelTouch(e.viewGesture===true);return;}if(e.pointerId===pointerId)cancelMousePointer();});
  listen(doc,'lostpointercapture',e=>{if(touch&&e.pointerId===touch.id){cancelTouch();return;}if(pointerButtons&&e.pointerId===pointerId&&windows.get(capture)?.client===e.target)cancelMousePointer();});
  for(const name of ['mousedown','mouseup','mousemove'])listen(doc,name,e=>{if(suppressMouse||touch){if(hit(e.target)!==null&&!editable(e.target))e.preventDefault();return;}mouse(e);});
+ listen(doc,'mousedown',e=>{const t=pointed(e);pressed=t&&t!==container&&container.contains?.(t)&&hit(t)===null?t:null;},true);
+ listen(doc,'click',e=>{const t=e.target,target=pressed;pressed=null;if(target===null||t===container||!t?.contains?.(container)||pointed(e)!==target)return;waiting.push(target);deliverClicks();},true);
  for(const name of ['keydown','keyup'])listen(doc,name,keyboard);
  listen(doc,'contextmenu',e=>{if(capture!==null||hit(e.target)!==null)e.preventDefault();});
  listen(doc,'focusin',e=>{if(hit(e.target)===null||editable(e.target))releaseBindings();if(container.contains?.(e.target))activate(true);});
- listen(doc,'focusout',e=>{if(hit(e.relatedTarget)===null||editable(e.relatedTarget))releaseBindings();if(e.relatedTarget&&!container.contains?.(e.relatedTarget))activate(false);});
+ listen(doc,'focusout',e=>{if((hit(e.relatedTarget)===null||editable(e.relatedTarget))&&!(e.relatedTarget==null&&held!==null&&covered()))releaseBindings();if(e.relatedTarget&&!container.contains?.(e.relatedTarget))activate(false);});
  listen(doc.defaultView,'focus',()=>{if(container.contains?.(doc.activeElement))activate(true);});
  listen(doc.defaultView,'blur',()=>{releaseBindings();cancelTouch();activate(false);cancelPointerInput();keys.clear();altAlone=false;alternate=null;pointerButtons=0;changeCapture(null);pointerId=null;});
  function releasePageInput(){
@@ -209,7 +228,9 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  }
  listen(doc.defaultView,'pagehide',releasePageInput);
  listen(doc,'visibilitychange',()=>{if(doc.hidden)releasePageInput();});
- function suspend(){live();if(suspended)fail('exclusive asynchronous input suspension');suspended=true;let released=false;return()=>{if(released)return;released=true;suspended=false;};}
+ // The boundary resumes input before its messages and its own state: waiting clicks are given in a task of their own.
+ function suspend(){live();if(suspended)fail('exclusive asynchronous input suspension');suspended=true;held=hit(doc.activeElement);let released=false;return()=>{if(released)return;released=true;suspended=false;
+  const client=windows.get(held)?.client;held=null;if(client&&!disposed&&unfocused())client.focus({preventScroll:true});if(waiting.length)setTimeout(deliverClicks,0);};}
  function dispose(){if(disposed)return;unwatchDrag?.();unsubscribeBindings?.();for(const binding of heldBindings.values())inputPlatform.setGameKey(binding.action.vk,false);heldBindings.clear();cancelTouch();changeCapture(null);for(const [owner,name,fn,capture]of listeners)owner.removeEventListener(name,fn,capture);for(const w of windows.values()){w.client.removeEventListener('wheel',w.onWheel);if(w.client.style)w.client.style.touchAction=w.previousTouchAction??'';}windows.clear();keys.clear();alternates.clear();disposed=true;}
  return{bindWindow,unbindWindow,alternatePress,suspend,dispose,hostServices:{setCapture,releaseCapture,getCapture:()=>{live();return capture;}},diagnostics:()=>({windows:windows.size,captured:capture!==null,active,disposed})};
 }
