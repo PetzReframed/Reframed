@@ -1145,7 +1145,9 @@ def phone_info_tap(browser, origin, middle, cursor_file, label, out=None, ball_m
           const c=document.querySelector('#oddballz-playpen');
           const name=e=>e?e.tagName+(e.id?'#'+e.id:'')+(typeof e.className==='string'&&e.className?'.'+e.className.trim().replace(/\\s+/g,'.'):''):'nothing';
           const open=document.querySelector('dialog[open]'),at=document.elementFromPoint(x,y);
-          if(!navigator.maxTouchPoints || open || at!==c)
+          // A touch context: Chromium reports its touch points; Playwright's WebKit has touch events with maxTouchPoints 0
+          // (hosted run of 2026-11-23), so either sign counts. The tap below must then arrive as pointer type "touch".
+          if(!(navigator.maxTouchPoints || 'ontouchstart' in window) || open || at!==c)
             throw Error('The full-crate Info button must be exposed in a fresh touch playpen: touch points '+navigator.maxTouchPoints
               +', open dialog '+name(open)+', at ('+x+','+y+') '+name(at)+', its ancestors '+[...function*(e){for(e=e?.parentElement;e;e=e.parentElement)yield name(e);}(at)].join(' < ')
               +', view '+innerWidth+'x'+innerHeight+', canvas '+JSON.stringify(c?.getBoundingClientRect()));
