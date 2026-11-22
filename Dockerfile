@@ -13,14 +13,14 @@ RUN npm run build:web -- --out /build/web-release
 # Brotli comes from Node (Python has none): made and decoded back here, listed by the compression stage.
 RUN node tools/shared/http_brotli.mjs --root /build/web-release --out /build/web-brotli
 
-FROM python:3.12-slim-bookworm AS web-compression
+FROM python:3.15-slim-bookworm AS web-compression
 WORKDIR /build
 COPY tools/shared/prepare_http_compression.py tools/shared/prepare_http_compression.py
 COPY --from=web-build /build/web-release/ web-release/
 COPY --from=web-build /build/web-brotli/ web-brotli/
 RUN python tools/shared/prepare_http_compression.py --kind engine --root /build/web-release --out /build/web-compression --brotli /build/web-brotli
 
-FROM python:3.12-slim-bookworm AS runtime
+FROM python:3.15-slim-bookworm AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app
 WORKDIR /app
 RUN groupadd --gid 10001 petz && useradd --uid 10001 --gid petz --no-create-home petz \
