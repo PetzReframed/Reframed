@@ -59,6 +59,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             resources/petz
+            resources/shared
             deploy
             server
             tests

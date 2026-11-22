@@ -111,6 +111,43 @@ class RuntimeAssetsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'integrity'):
                 runtime.load_runtime_assets(out)
 
+    def test_optional_oddballz_packets_are_payload_files_and_a_packed_row_names_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); source = root / 'input'; self.fixture(source)
+            bundle = root / 'bundle'; manifest, row = self.oddballz_fixture(bundle)
+            data = b'a packet that holds many items'
+            digest = hashlib.sha256(data).hexdigest()
+            packet = {'file': digest + '.bin', 'size': len(data), 'sha256': digest, 'bytes': 64}
+            (bundle / packet['file']).write_bytes(data)
+            # A packed row's size and hash describe decoded data: no file of that name exists.
+            item = {'packet': 'eggs/WA', 'offset': 2, 'size': 6, 'sha256': '1' * 64}
+            manifest['packets'] = {'eggs/WA': packet}
+            manifest['files']['egg-tips/WA'] = item
+            path = bundle / 'manifest.json'; path.write_bytes(runtime.canonical(manifest))
+            self.assertEqual(runtime.oddballz_file_records(bundle),
+                             {row['file']: (row['size'], row['sha256']), packet['file']: (len(data), digest)})
+            out = root / 'prepared'
+            exported = runtime.export_runtime_assets(source, out, oddballz_bundle=bundle)
+            self.assertEqual({p.name for p in exported.oddballz_bundle_root.iterdir()}, {'manifest.json', row['file'], packet['file']})
+            self.assertEqual(runtime.load_runtime_assets(out).oddballz_bundle_root, out / 'oddballz/bundle')
+            for change in [lambda m: m['files'].__setitem__('egg-tips/WA', {**item, 'packet': 'eggs/HK'}),
+                           lambda m: m['files'].__setitem__('egg-tips/WA', {**item, 'packet': 7}),
+                           lambda m: m['files'].__setitem__('egg-tips/WA', {**item, 'file': row['file']}),
+                           lambda m: m.__setitem__('packets', [packet]),
+                           lambda m: m['packets'].__setitem__('eggs/WA', {**packet, 'file': '../' + packet['file']}),
+                           lambda m: m['packets'].__setitem__('eggs/WA', {**packet, 'size': len(data) + 1}),
+                           lambda m: m['packets'].__setitem__('eggs/WA', {**item}),
+                           lambda m: m['packets'].__setitem__('../x', packet)]:
+                changed = json.loads(json.dumps(manifest)); change(changed)
+                path.write_bytes(runtime.canonical(changed))
+                with self.assertRaises(ValueError):
+                    runtime.export_runtime_assets(source, root / 'bad', oddballz_bundle=bundle)
+                self.assertFalse((root / 'bad').exists())
+            path.write_bytes(runtime.canonical(manifest))
+            (bundle / packet['file']).write_bytes(data[::-1])
+            with self.assertRaisesRegex(ValueError, 'integrity'):
+                runtime.export_runtime_assets(source, root / 'corrupt', oddballz_bundle=bundle)
+
     def test_optional_oddballz_rejects_symlinked_payload(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); source = root / 'input'; self.fixture(source)

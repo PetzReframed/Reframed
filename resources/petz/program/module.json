@@ -20,6 +20,14 @@
       "sha256": "37ab0de17a3dd5da84ece9e380d987fdf93e804c310f91db2919851cc610619d"
     }
   ],
+  "shared": {
+    "bitmaps/227.jxl": "../shared/photo/227.jxl",
+    "bitmaps/228.jxl": "../shared/photo/228.jxl",
+    "bitmaps/229.jxl": "../shared/photo/229.jxl",
+    "bitmaps/230.jxl": "../shared/photo/230.jxl",
+    "bitmaps/233.jxl": "../shared/photo/233.jxl",
+    "bitmaps/234.jxl": "../shared/photo/234.jxl"
+  },
   "entries": [
     {"type": "BMP", "name": "PALETTE", "language": 1033, "codepage": 0, "rva": 8315688, "size": 1630, "sha256": "067d5cf094baec943d741c2cf974be435bb8395f674be19e31b5611a60d8664e", "kind": "bitmaps", "file": "bitmaps/PALETTE.jxl", "picture": {"sha256": "067d5cf094baec943d741c2cf974be435bb8395f674be19e31b5611a60d8664e", "size": 1630, "width": 23, "height": 23, "bits": 8, "head": "424d5e0600000000000036040000280000001700000017000000010008000000000028020000120b0000120b00000000000000000000", "palette": "38d7e3f37a1d", "pad": "b82929b52a2a4a2be4ffffffffff1b4a492bb52a2a2cb4", "defaults": [255]}},
     {"type": "OUT", "name": "PAL", "language": 1033, "codepage": 0, "rva": 8317320, "size": 4426, "sha256": "92e99fe9d264441b0c9995a8845b2d4b4539cba875b0bd76cb978e6ed11d48ae", "kind": "text", "file": "text/PAL.out"},

@@ -133,7 +133,11 @@ const shown=node=>!node.disabled&&!node.closest?.('[hidden]')&&node.style.displa
 // outside a form presses the default button; Escape stays the <dialog>'s own.
 // Calling it again for the same dialog lays out another template in the same
 // window (a page of a walkthrough): the controls created before are removed.
-export function layoutClassicDialog(dialog,template,{id=null,heading=null,client=null,adopt=()=>null,extras=[],flat=[],closeLabel='Close window',anchor=null}={}){
+// phone(width, height, outer, client): asked at each fit with the browser window's size, the dialog's own and its
+// client area; a dialog that
+// has another arrangement for that window (the Photo dialog's one column on a phone) makes it and answers true, and
+// the fit above is left out; false, and whatever it changed must be as the layout left it.
+export function layoutClassicDialog(dialog,template,{id=null,heading=null,client=null,adopt=()=>null,extras=[],flat=[],closeLabel='Close window',anchor=null,phone=null}={}){
  const doc=dialog.ownerDocument,view=doc.defaultView;installClassicDialogStyle(doc);installPageDialogStyle(doc);
  const u=classicDialogUnits(doc,template.font),frame=classicDialogFrame(template.style,template.exStyle??0),outer={width:u.x(template.width)+frame.left+frame.right,height:u.y(template.height)+frame.top+frame.bottom};
  let state=states.get(dialog);
@@ -191,6 +195,7 @@ export function layoutClassicDialog(dialog,template,{id=null,heading=null,client
  });
  for(const extra of extras){extra.node.classList.add('nd-static');Object.assign(extra.node.style,{position:'absolute',boxSizing:'border-box',left:`${u.x(extra.x)}px`,top:`${u.y(extra.y)}px`,width:`${u.x(extra.width)}px`,height:`${u.y(extra.height)}px`,margin:'0',overflow:'hidden'});}
  const fit=()=>{
+  if(phone?.(view.innerWidth,view.innerHeight,outer,state.client))return; // the dialog arranged itself for this window (a phone's column)
   const w=view.innerWidth,h=view.innerHeight,scale=Math.min(1,(w-16)/outer.width,(h-16)/outer.height),shownWidth=outer.width*scale,shownHeight=outer.height*scale,box=template.style&0x800?null:anchor?.()??null;
   const hold=(n,room)=>Math.round(Math.max(8,Math.min(n,room-8))),left=hold(box?box.left+u.x(template.x)*scale:(w-shownWidth)/2,w-shownWidth),top=hold(box?box.top+u.y(template.y)*scale:(h-shownHeight)/2,h-shownHeight);
   Object.assign(dialog.style,{position:'fixed',margin:'0',left:`${left}px`,top:`${top}px`,right:'auto',bottom:'auto',zIndex:'2',transformOrigin:'0 0',scale:scale<1?String(scale):''});

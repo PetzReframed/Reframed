@@ -62,6 +62,13 @@ FOLDER = '\\resource\\playscene editor\\'
 SOUNDS = ['Bird1.wav', 'Loop 01.WAV']  # 8-bit PCM and IMA ADPCM among the Editor's own
 FILE_AT = r"""(R,C,self,path)=>{const b=R.owners.filesystem.fileBytes(path);return b?Array.from(b):null;}"""
 AREA_FILE = r"""(R,C,self,name)=>{const b=R.owners.filesystem.fileBytes('C:\\Petz\\Resource\\Area\\'+name);return b?Array.from(b):null;}"""
+# The first two bytes of a room's file, read as the game reads the head of every Resource\Area\*.env (the ifstream
+# service; UserAreaFindFiles::Accept 4bb290). A room that has not been entered has only its head in the filesystem
+# (rooms arrive when they are entered, assets-and-running.md "Load on demand"), and fileBytes refuses such a file.
+AREA_HEAD = r"""(R,C,self,name)=>{const{world}=R.owners,z=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),input=world.constructNativePetSaveFileInput(z('C:\\Petz\\Resource\\Area\\'+name),0xa1,world.getNativePetSaveFileOpenProtection(),1);
+ if(input.fileDescriptor===-1){world.destroyNativePetSaveFileInput(input);return null;}const head=new Uint8Array(2);input.read(head,2);world.closeNativePetSaveFileInput(input);world.destroyNativePetSaveFileInput(input);return Array.from(head);}"""
+# The Back Up window's Download link once the backup is made: it is gray, without an address, until then.
+DOWNLOAD_READY = "()=>document.querySelector('[data-player-transfer=backup] a[href][aria-disabled=false]')!==null"
 # Go To's custom scenes as the game holds them: the file list 66a360 and whether an Area of that name is registered.
 SCENES = r"""async R=>{const{createNativeAreaLookup}=await import('/petz/native-area-lookup.js');const{world:w,heap}=R.owners,files=w.global66a360,out=[];
  for(let i=0;i<w.global66a368;i++){const b=heap.bytes(heap.readPointer(files,4)).subarray(i*0x208,i*0x208+260);let name=String.fromCharCode(...b.subarray(0,b.indexOf(0)));const dot=name.indexOf('.');if(dot>=0)name=name.slice(0,dot);out.push([name,createNativeAreaLookup(w).find(w.global66a810,name)!==null]);}
@@ -331,7 +338,7 @@ def run(browser, origin, runtime, out, pack_room=False):
         results = g.upload([files / name for name in hostile])
         for name, (_, code, word) in hostile.items():
             assert results[name]['kind'] == 'refused' and results[name]['code'] == code and word in results[name]['text'], results[name]
-        assert [n for n, _, _ in page.evaluate(STORED)] == [SCENE + '.env'] and scenes() == [[SCENE, True]] and native(page, AREA_FILE, 'Kitchen.env')[:2] == [0x4d, 0x5a]
+        assert [n for n, _, _ in page.evaluate(STORED)] == [SCENE + '.env'] and scenes() == [[SCENE, True]] and native(page, AREA_HEAD, 'Kitchen.env') == [0x4d, 0x5a]
         page.screenshot(path=str(out / 'first-window-refused.png'))
         save('refused', results={n: [r['code'], r['text']] for n, r in results.items()})
 
@@ -440,8 +447,9 @@ def run(browser, origin, runtime, out, pack_room=False):
         page.locator('[data-port-command="backup"]').click()
         transfer = page.locator('[data-player-transfer="backup"]')
         transfer.wait_for(state='visible')
+        page.wait_for_function(DOWNLOAD_READY, timeout=180000)
         with page.expect_download(timeout=180000) as pending:
-            transfer.get_by_role('link', name='Download backup', exact=True).click()
+            transfer.get_by_role('link', name='Download', exact=True).click()
         archive_bytes = Path(pending.value.path()).read_bytes()
         transfer.get_by_role('button', name='Close', exact=True).click()
         with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
@@ -615,8 +623,9 @@ def exercise_room_pack(game, package, editor_bytes, go, go_custom, inside, scene
     save('pack-room-visited', menu=rows, inside=evidence)
 
     panel = transfer('backup')
+    page.wait_for_function(DOWNLOAD_READY, timeout=180000)
     with page.expect_download(timeout=180000) as pending:
-        panel.get_by_role('link', name='Download backup', exact=True).click()
+        panel.get_by_role('link', name='Download', exact=True).click()
     backup = Path(pending.value.path()).read_bytes()
     panel.get_by_role('button', name='Close', exact=True).click()
     with zipfile.ZipFile(io.BytesIO(backup)) as archive:

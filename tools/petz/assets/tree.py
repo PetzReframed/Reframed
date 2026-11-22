@@ -53,6 +53,13 @@ PLAIN_FILES = {
     "Petz5.cnt": "help/Petz5.cnt",
 }
 TEXT_FOLDER = "text"  # loose Resource/*.txt
+# Module files kept once outside the tree, {tree path: where the file is, relative to the tree}: what another game of
+# the project shows too lives in resources/shared/. The module's module.json ("shared") and the file's index row
+# ("storedAt") name the place, as they do for the pe/ parts stored once, and index.json in the place's folder records
+# what each file is (extract.outside_records), for a reader without this tree.
+# photo/: the program's four postcards (227-230), the Postcards window's picture (233) and the camera tile of the photo
+# window (234), which Oddballz's photo and Postcards windows show too (owner, 2026-11-22).
+OUTSIDE = {f"program/bitmaps/{number}.jxl": f"../shared/photo/{number}.jxl" for number in (227, 228, 229, 230, 233, 234)}
 # Converted font packets (the bundle reads native-application-fonts.json), stored in fonts/ one file per font by
 # tools/petz/assets/fonts.py and joined back by the build.
 FONTS = ("native-fonts.json", "native-splash-fonts.json", "native-application-fonts.json")
@@ -126,7 +133,7 @@ def indexed_files(root: Path = GAME_ROOT) -> list:
     index = json.loads((root / "index.json").read_text(encoding="utf-8"))
     names = {"README.md", "index.json", "index.md"}
     names |= {f"{row['tree']}/module.json" for row in index["modules"]}
-    names |= {row["path"] for row in index["assets"] if "storedAt" not in row}
+    names |= {row.get("storedAt", row["path"]) for row in index["assets"]}  # a copy stored once; a file kept outside
     names |= {row["tree"] for row in index["files"]}
     names |= {item["file"] for row in index["files"] for item in row.get("pictures", ())}  # the help's, the Petz 4 rows'
     names |= {f"fonts/{path}" for path in index.get("fonts", {}).get("files", [])}

@@ -15,9 +15,22 @@ export function readOddballzPalette(bytes){
   const match=/^\s*([0-9a-f]+)\s+([0-9a-f]+)\s+([0-9a-f]+)/i.exec((lines[i+3]??'').slice(3));if(!match)refuse(`The Oddballz palette has no colour ${i}.`);
   for(let c=0;c<3;c++)rgb[i*3+c]=parseInt(match[c+1],16)&255;
  }
+ return fixed(rgb);
+}
+// The six entries 1010:098d sets after it has read the 256: the system's four, black and white.
+function fixed(rgb){
  for(const [index,colour] of Object.entries(ODDBALLZ_SYSTEM_COLOURS))rgb.set([colour>>16,colour>>8&255,colour&255],index*3);
  rgb.fill(0,0,3);rgb.fill(255,765);
  return rgb;
+}
+// A player's palette as the colours the playpen is shown in (port addition; Local Files > Palettes,
+// local-files-runtime.js): the 256 entries of a bitmap's colour table (blue, green, red, 0 each), with the same six
+// entries set as for the game's own. Only the colours shown change: the look-up and every index stay the game's.
+export function oddballzShownPalette(table){
+ if(!(table instanceof Uint8Array)||table.length!==1024)refuse('A shown palette needs a 256-colour table.');
+ const rgb=new Uint8Array(768);
+ for(let i=0;i<256;i++){rgb[i*3]=table[i*4+2];rgb[i*3+1]=table[i*4+1];rgb[i*3+2]=table[i*4];}
+ return fixed(rgb);
 }
 // The colour look-up (XPLAT\XDRAW.CPP 1040:12cb). lookup: for each colour of 4 bits a channel (key: blue's high bits,
 // green's, red's) the nearest of entries 1..254 to its nibbles repeated, by squared distance, the lowest entry on a
@@ -84,6 +97,42 @@ export function oddballzSheetFrames(table,bmp){
   }
   source=end;
  }
+ return out;
+}
+// The size of a filmstrip's sheet by its frame table: as wide as the widest padded frame, as high as the distinct
+// frames together (oddballzSheetFrames).
+export function oddballzSheetSize(table){
+ const seen=new Set();let width=0,height=0;
+ for(const frame of table)if(frame.width&&frame.height&&!seen.has(frame.offset)){seen.add(frame.offset);width=Math.max(width,frame.stride);height+=frame.height;}
+ return{width,height};
+}
+// A player's picture for a filmstrip (port addition; Local Files > Skinz and Toyz, local-files-runtime.js) as that
+// filmstrip's FLM bytes: an uncompressed 8-bit bitmap with 256 colours, of the size of the filmstrip's own sheet, its
+// frames where the sheet has them. The frame table stays the game's. A pixel keeps its index when the bitmap's own
+// colour for it is the palette's; otherwise it becomes the look-up's entry for the bitmap's colour, as the program
+// maps a playpen background (readOddballzBitmapFrame). So the game's own sheet, saved with the game's colours as its
+// colour table (oddballzSheetWithColours), gives the game's own FLM bytes.
+export function oddballzPlayerSheetFrames(table,bmp,rgb,colours){
+ const view=new DataView(bmp.buffer,bmp.byteOffset,bmp.byteLength),{width,height}=oddballzSheetSize(table);
+ if(bmp.length<54+1024||bmp[0]!==0x42||bmp[1]!==0x4d||view.getUint32(14,true)!==40||view.getUint16(26,true)!==1||view.getUint16(28,true)!==8||view.getUint32(30,true)!==0||view.getUint32(46,true)%256)refuse('The picture is not an uncompressed 8-bit bitmap with 256 colours.');
+ if(view.getInt32(18,true)!==width||view.getInt32(22,true)!==height)refuse(`The picture is not ${width} by ${height}, the size of the filmstrip's sheet.`);
+ const data=view.getUint32(10,true);if(data<54+1024||bmp.length<data+width*height)refuse('The picture is cut short.');
+ const remap=new Uint8Array(256);
+ for(let i=0;i<256;i++){
+  const blue=bmp[54+i*4],green=bmp[55+i*4],red=bmp[56+i*4];
+  remap[i]=red===rgb[i*3]&&green===rgb[i*3+1]&&blue===rgb[i*3+2]?i:colours.lookup[oddballzColourKey(red,green,blue)];
+ }
+ const mapped=bmp.slice(0,data+width*height);
+ for(let i=data;i<mapped.length;i++)mapped[i]=remap[mapped[i]];
+ return oddballzSheetFrames(table,mapped);
+}
+// A filmstrip's sheet with the colours given (256 x red, green, blue) as its colour table: the file a player starts
+// a picture of their own from. The pixels are the sheet's.
+export function oddballzSheetWithColours(sheet,rgb){
+ const view=new DataView(sheet.buffer,sheet.byteOffset,sheet.byteLength);
+ if(sheet.length<54+1024||sheet[0]!==0x42||sheet[1]!==0x4d||view.getUint32(14,true)!==40||view.getUint16(28,true)!==8||view.getUint32(10,true)<54+1024)refuse('The sheet is not an 8-bit bitmap with 256 colours.');
+ const out=sheet.slice();
+ for(let i=0;i<256;i++)out.set([rgb[i*3+2],rgb[i*3+1],rgb[i*3],0],54+i*4);
  return out;
 }
 // A filmstrip: its frames with their pixels (views into the FLM), by number and by sequence name.

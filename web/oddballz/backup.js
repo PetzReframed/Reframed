@@ -17,6 +17,12 @@
 // - Oddballz/Songs/<name>.wav: each of the player's own Pop Box songs, the file the Local Files store gives for a
 //   download (its WAV, also for a song the store keeps packed), listed in backup.json's songs by its path in the box
 //   (songs\<name>), SHA-256, size and file times. A song an older build's row still holds is carried the same way.
+// - Oddballz/Palettes/<name>.bmp: each of the player's palettes (Local Files > Palettes), the BMP the store gives for a
+//   download, listed in backup.json's palettes (palettes\<name>) as a song is. A backup without palettes has no
+//   such list, as before there were any. Which palette is ticked is a preference, carried with the settings.
+// - Oddballz/Skinz/<name>.bmp and Oddballz/Toyz/<name>.bmp: each of the player's pictures for the Toy Shelf and the
+//   toys (Local Files > Skinz and Toyz), carried and listed (backup.json's pictures: skinz\<name>, toyz\<name>) as
+//   the palettes are; which ones are ticked is a preference too.
 // - Oddballz/Photos/<name>: each photo of the Picture Gallery as its file, listed in photos (Photos\<name>), as Petz 5's
 //   backup lists its photos. A photo's gallery name and star are no part of its file and are not carried.
 // - Oddballz/Settings/storage.json: this game's settings keys of the browser's local storage (storage.js
@@ -26,7 +32,8 @@
 // Restore checks the whole archive before it writes: backup.json's shape, every member against its entry (size and
 // SHA-256), every row's shape, every song with the store's own checks, every photo, every key; a member backup.json
 // does not list refuses the backup, as does one it lists that is missing. Then, in this order:
-// 1. songs are added to the Local Files store in one transaction: all of them or none; a stored name is kept;
+// 1. songs are added to the Local Files store in one transaction: all of them or none; a stored name is kept; then
+//    the palettes, in the same way;
 // 2. photos are added to the gallery's store: each whole or not at all; a stored name is kept;
 // 3. the player's rows are replaced as one set in one transaction (storage.js replaceOddballzBackupRows): the old set
 //    or the backup's, never a mix;
@@ -45,7 +52,10 @@ export const ODDBALLZ_BACKUP_GAME_MEMBER='Oddballz/Game/saved.json',ODDBALLZ_BAC
 export const ODDBALLZ_BACKUP_SETTINGS_MEMBER='Oddballz/Settings/storage.json',ODDBALLZ_BACKUP_SETTINGS_FORMAT='oddballz-browser-settings';
 export const ODDBALLZ_BACKUP_LIMITS=Object.freeze({rows:4096,rowValues:4096,textLength:1048576,gameBytes:16*1024*1024,settingsKeys:256,settingsBytes:1048576});
 const SONGS='songs',SONG_MEMBERS='Oddballz/Songs/',PHOTO_MEMBERS='Oddballz/Photos/',PHOTO_PATHS='Photos\\',SHARED_PHOTO_PATHS='PetzPix\\';
-const MEMBER=/^(?:backup\.json|Oddballz\/Game\/saved\.json|Oddballz\/Songs\/[^/\\\x00-\x1f]+|Oddballz\/Photos\/[^/\\\x00-\x1f]+|Oddballz\/Settings\/storage\.json)$/;
+const PALETTES='colours',PALETTE_MEMBERS='Oddballz/Palettes/',PALETTE_PATHS='palettes\\';
+// The picture folders (Local Files > Skinz and Toyz), each with its members' folder and its paths' beginning.
+const PICTURES=Object.freeze({shelf:Object.freeze({members:'Oddballz/Skinz/',paths:'skinz\\'}),toys:Object.freeze({members:'Oddballz/Toyz/',paths:'toyz\\'})});
+const MEMBER=/^(?:backup\.json|Oddballz\/Game\/saved\.json|Oddballz\/Songs\/[^/\\\x00-\x1f]+|Oddballz\/Palettes\/[^/\\\x00-\x1f]+|Oddballz\/(?:Skinz|Toyz)\/[^/\\\x00-\x1f]+|Oddballz\/Photos\/[^/\\\x00-\x1f]+|Oddballz\/Settings\/storage\.json)$/;
 const OTHER_GAME='This is a backup of Petz 5, not of Oddballz. Restore it in Petz 5, with File > Restore... there.',NOT_OURS='This file is not an Oddballz backup.';
 const songMember=name=>SONG_MEMBERS+name,photoMember=name=>PHOTO_MEMBERS+name;
 // A song's path in a backup: its name in the box's list without the leading backslash (songs\<name>).
@@ -89,7 +99,7 @@ function unpack(value,depth=0){
 }
 // Whether a row is one a backup holds, in the shape the game reads (storage.js readCreatureProfiles), with nothing
 // else in it. Back Up leaves out a stored row that is not (and counts it); Restore refuses a backup with one.
-const TOY=/^toy\/(?:1|40|43|46|47|48|50|58|68|96|10[0-8]|129|138)$/;
+const TOY=/^toy\/(?:1|2[1-4]|40|43|46|47|48|50|58|68|96|10[0-8]|129|138|20[0-2])$/,TOY_WORDS=/^toy\/(?:1|201|202)$/;
 export function oddballzBackupRowValid(row){
  const id=row?.id,limits=ODDBALLZ_BACKUP_LIMITS;
  if(!oddballzBackupRowName(id)||id.length>200||/[\x00-\x1f]/.test(id))return false;
@@ -101,7 +111,7 @@ export function oddballzBackupRowValid(row){
  if(id.startsWith('toy/')){
   const value=row.value;
   return TOY.test(id)&&exactKeys(row,['id','value'])&&(Number.isFinite(value)||text(value)&&value.length<=limits.textLength||typeof value==='boolean'||
-   id==='toy/1'&&Array.isArray(value)&&value.length<=limits.rowValues&&value.every(Number.isInteger));
+   TOY_WORDS.test(id)&&Array.isArray(value)&&value.length<=limits.rowValues&&value.every(Number.isInteger));
  }
  if(id==='pop-box/excluded')return exactKeys(row,['id','names'])&&Array.isArray(row.names)&&row.names.length<=limits.rowValues&&row.names.every(name=>text(name)&&name.length<=260);
  return exactKeys(row,['id','text'])&&text(row.text)&&row.text.length<=limits.textLength; //egg-name/<tray>/<slot>, egg-notes/<page>
@@ -145,20 +155,33 @@ export async function exportOddballzBackup({game,songs=null,photos=null,settings
  if(settingBytes)add(ODDBALLZ_BACKUP_SETTINGS_MEMBER,{bytes:settingBytes});
  // The songs one at a time: each is read and checked a piece at a time by the store (backupEntry; one that fails stops
  // the backup by name: nothing is left out silently) and the Blob the store gives becomes its member.
- const songList=[],held=new Set();
+ // The palettes are files of the same store and are carried the same way.
+ const songList=[],paletteList=[],pictureList=[],held=new Set();
  let store=null;
  if(songs)try{store=await songs.open({create:false});}catch(error){if(!absent(error)&&!unavailable(error))throw error;}
  if(store)try{
   for(const row of await store.list()){
    signal?.throwIfAborted();
-   if(row.folder!==SONGS)continue;
+   const pictures=Object.hasOwn(PICTURES,row.folder)?PICTURES[row.folder]:null;
+   if(row.folder!==SONGS&&row.folder!==PALETTES&&!pictures)continue;
+   const what=row.folder===SONGS?'song':pictures?'picture':'palette';
    let file;
    try{file=await store.backupEntry(row.key);}
    catch(error){
-    if(error?.code==='store')throw Error('A song could not be read just now: '+row.name+'. Nothing was changed. Back up again.');
-    throw Error('A song is damaged: '+row.name+'. Delete it in File > Local Files..., then back up again.');
+    if(error?.code==='store')throw Error('A '+what+' could not be read just now: '+row.name+'. Nothing was changed. Back up again.');
+    throw Error('A '+what+' is damaged: '+row.name+'. Delete it in File > Local Files..., then back up again.');
    }
    if(!file)continue;
+   if(pictures){
+    pictureList.push({id:file.id,path:pictures.paths+file.name,size:file.size,ctime:file.stat.ctime,mtime:file.stat.mtime});
+    add(pictures.members+file.name,{blob:file.blob,size:file.size,crc:file.crc});
+    continue;
+   }
+   if(row.folder===PALETTES){
+    paletteList.push({id:file.id,path:PALETTE_PATHS+file.name,size:file.size,ctime:file.stat.ctime,mtime:file.stat.mtime});
+    add(PALETTE_MEMBERS+file.name,{blob:file.blob,size:file.size,crc:file.crc});
+    continue;
+   }
    held.add(file.key);songList.push({id:file.id,path:songPath(file.name),size:file.size,ctime:file.stat.ctime,mtime:file.stat.mtime});
    add(songMember(file.name),{blob:file.blob,size:file.size,crc:file.crc});
   }
@@ -185,12 +208,14 @@ export async function exportOddballzBackup({game,songs=null,photos=null,settings
   ...(gameBytes?{game:{id:await digest(gameBytes),size:gameBytes.length,rows:rows.length}}:{}),
   songs:songList,
   photos:photoFiles.map(photo=>({id:photo.id,path:PHOTO_PATHS+photo.name,size:photo.bytes.length,ctime:photo.stat.ctime,mtime:photo.stat.mtime})),
+  ...(paletteList.length?{palettes:paletteList}:{}),
+  ...(pictureList.length?{pictures:pictureList}:{}),
   ...(settingBytes?{settings:{id:await digest(settingBytes),size:settingBytes.length,keys:settingEntries.length}}:{})};
  const writer=createBackupArchiveWriter();
  writer.add(GAME_BACKUP_LIST,{bytes:encoder.encode(JSON.stringify(manifest))});
  for(const [member,part] of members)writer.add(member,part);
  return{file:new File(writer.finish(),backupArchiveFilename(ODDBALLZ_BACKUP_FORMAT),{type:'application/zip',lastModified:0}),
-  rows:rows.length,songs:songList.length,songBytes:songList.reduce((sum,song)=>sum+song.size,0),photos:photoFiles.length,settings:settingEntries.length,leftOut};
+  rows:rows.length,songs:songList.length,songBytes:songList.reduce((sum,song)=>sum+song.size,0),palettes:paletteList.length,pictures:pictureList.length,photos:photoFiles.length,settings:settingEntries.length,leftOut};
 }
 
 // Restore. file: the ZIP. game: {replace(rows)} (storage.js replaceOddballzBackupRows). songs and photos: as for Back
@@ -202,9 +227,9 @@ export async function exportOddballzBackup({game,songs=null,photos=null,settings
 // duplicates, kept), or null when it was stopped.
 export async function restoreOddballzBackup({file,game,songs=null,photos=null,settings=null,beforeRestore=async()=>true}){
  const {manifest:listed,members}=await openGameBackupArchive(file,MEMBER,mark=>mark===ODDBALLZ_BACKUP_FORMAT?null:mark===GAME_BACKUP_FORMATS.petz?OTHER_GAME:NOT_OURS);
- const manifest=listed??{},withGame=Object.hasOwn(manifest,'game'),withSettings=Object.hasOwn(manifest,'settings');
+ const manifest=listed??{},withGame=Object.hasOwn(manifest,'game'),withSettings=Object.hasOwn(manifest,'settings'),withPalettes=Object.hasOwn(manifest,'palettes'),withPictures=Object.hasOwn(manifest,'pictures');
  if(whole(manifest.version)&&manifest.version>ODDBALLZ_BACKUP_VERSION)throw Error('This backup was made by a newer Oddballz than this one. Update the game, then restore again.');
- if(!exactKeys(manifest,['format','version','songs','photos',...(withGame?['game']:[]),...(withSettings?['settings']:[])])||manifest.version!==ODDBALLZ_BACKUP_VERSION)throw Error('This file is not a supported Oddballz backup.');
+ if(!exactKeys(manifest,['format','version','songs','photos',...(withGame?['game']:[]),...(withSettings?['settings']:[]),...(withPalettes?['palettes']:[]),...(withPictures?['pictures']:[])])||manifest.version!==ODDBALLZ_BACKUP_VERSION)throw Error('This file is not a supported Oddballz backup.');
  // Every member but a song is small and is read now, by its content ID; the songs are read and checked one at a
  // time below, and only their slices of the backup are kept.
  const ids=new Map(),files=new Map(),bytesOf=new Map();
@@ -220,23 +245,36 @@ export async function restoreOddballzBackup({file,game,songs=null,photos=null,se
  },{limits:songs?.limits??LOCAL_FILE_LIMITS,check:checkOddballzLocalFile,checkHead:checkOddballzLocalFileHead,
   place:path=>{const name=songOfPath(path);return name?{folder:SONGS,name,member:songMember(name)}:null;}});
  for(const entry of songEntries)ids.set(entry.member,entry.id); //each checked against its content ID as it was read
+ // The palettes are small and were read above: each is checked whole, as a stored palette is.
+ const paletteEntries=withPalettes?await localFileBackupEntries(manifest.palettes,async member=>{const bytes=bytesOf.get(member);return bytes?{bytes}:null;},
+  {limits:songs?.limits??LOCAL_FILE_LIMITS,check:checkOddballzLocalFile,checkHead:checkOddballzLocalFileHead,
+   place:path=>{const name=path.startsWith(PALETTE_PATHS)?path.slice(PALETTE_PATHS.length):'';return name&&!/[\\/]/.test(name)?{folder:PALETTES,name,member:PALETTE_MEMBERS+name}:null;}}):[];
+ // The pictures likewise, each in the folder its path names.
+ const pictureEntries=withPictures?await localFileBackupEntries(manifest.pictures,async member=>{const bytes=bytesOf.get(member);return bytes?{bytes}:null;},
+  {limits:songs?.limits??LOCAL_FILE_LIMITS,check:checkOddballzLocalFile,checkHead:checkOddballzLocalFileHead,
+   place:path=>{
+    const folder=Object.keys(PICTURES).find(id=>path.startsWith(PICTURES[id].paths)),name=folder?path.slice(PICTURES[folder].paths.length):'';
+    return name&&!/[\\/]/.test(name)?{folder,name,member:PICTURES[folder].members+name}:null;
+   }}):[];
  if(!Array.isArray(manifest.photos))throw Error('Photo backup has missing or malformed entries.');
  const photoEntries=await browserPhotoBackupEntries(manifest.photos.map(entry=>exactKeys(entry,['id','path','size','ctime','mtime'])&&text(entry.path)&&entry.path.startsWith(PHOTO_PATHS)?{...entry,path:SHARED_PHOTO_PATHS+entry.path.slice(PHOTO_PATHS.length)}:null),files);
  const settingEntries=withSettings?readBackupSettingsMember(manifest.settings,bytesOf.get(ODDBALLZ_BACKUP_SETTINGS_MEMBER),ids.get(ODDBALLZ_BACKUP_SETTINGS_MEMBER),{format:ODDBALLZ_BACKUP_SETTINGS_FORMAT,accepts:oddballzSettingsKey}):null;
  if(settingEntries&&(settingEntries.length>ODDBALLZ_BACKUP_LIMITS.settingsKeys||manifest.settings.size>ODDBALLZ_BACKUP_LIMITS.settingsBytes))throw Error('Settings backup holds more than this game keeps.');
- const expected=[...(withGame?[[ODDBALLZ_BACKUP_GAME_MEMBER,manifest.game.id]]:[]),...songEntries.map(entry=>[entry.member,entry.id]),...photoEntries.map(entry=>[photoMember(entry.name),entry.id]),...(withSettings?[[ODDBALLZ_BACKUP_SETTINGS_MEMBER,manifest.settings.id]]:[])];
+ const expected=[...(withGame?[[ODDBALLZ_BACKUP_GAME_MEMBER,manifest.game.id]]:[]),...songEntries.map(entry=>[entry.member,entry.id]),...paletteEntries.map(entry=>[entry.member,entry.id]),...pictureEntries.map(entry=>[entry.member,entry.id]),...photoEntries.map(entry=>[photoMember(entry.name),entry.id]),...(withSettings?[[ODDBALLZ_BACKUP_SETTINGS_MEMBER,manifest.settings.id]]:[])];
  if(expected.length!==members.size||expected.some(([member,id])=>ids.get(member)!==id))throw Error('Player backup files do not match its backup.json list.');
  if(withGame&&typeof game?.replace!=='function')throw Error('This backup has saved eggs, which need the game\'s storage.');
  if(songEntries.length&&!songs)throw Error('This backup has songs, which need the Local Files store.');
+ if(paletteEntries.length&&!songs)throw Error('This backup has palettes, which need the Local Files store.');
+ if(pictureEntries.length&&!songs)throw Error('This backup has pictures, which need the Local Files store.');
  if(photoEntries.length&&!photos)throw Error('This backup has photos, which need the photo store.');
  if(withSettings&&!settings)throw Error('This backup has preferences, which need this browser\'s settings storage.');
  // The songs must fit this browser's store beside the ones it holds: found out now, while nothing has changed. A
  // browser without the store has room for what the checks above allowed.
- if(songEntries.length){
+ if(songEntries.length||paletteEntries.length||pictureEntries.length){
   let store=null;
   try{store=await songs.open({create:false});}catch(error){if(!absent(error))throw error;}
-  if(store)try{await store.fits(songEntries);}
-  catch{throw Error('This browser has no room for the songs of this backup. Delete some in File > Local Files..., then restore again.');}
+  if(store)try{await store.fits([...songEntries,...paletteEntries,...pictureEntries]);}
+  catch{throw Error('This browser has no room for the '+(pictureEntries.length?'songs, palettes and pictures':paletteEntries.length?'songs and palettes':'songs')+' of this backup. Delete some in File > Local Files..., then restore again.');}
   finally{try{store.close();}catch{}}
  }
  if(!await beforeRestore({rows:rows?.length??0,songs:songEntries.length,photos:photoEntries.length,settings:settingEntries?.length??0}))return null;
@@ -244,6 +282,14 @@ export async function restoreOddballzBackup({file,game,songs=null,photos=null,se
  if(songEntries.length){
   const store=await songs.open({create:true});
   try{result.songs=await store.restoreFiles(songEntries);}finally{try{store.close();}catch{}}
+ }
+ if(paletteEntries.length){
+  const store=await songs.open({create:true});
+  try{result.palettes=await store.restoreFiles(paletteEntries);}finally{try{store.close();}catch{}}
+ }
+ if(pictureEntries.length){
+  const store=await songs.open({create:true});
+  try{result.pictures=await store.restoreFiles(pictureEntries);}finally{try{store.close();}catch{}}
  }
  if(photoEntries.length){
   const album=await photos.open({create:true});
@@ -260,11 +306,13 @@ export function oddballzBackupItems(result,{t,list}){
  const items=[];
  if(result.rows)items.push(t('oddballz.backup.eggs'));
  if(result.songs)items.push(t('oddballz.count.song',{count:result.songs}));
+ if(result.palettes)items.push(t('oddballz.count.palette',{count:result.palettes}));
+ if(result.pictures)items.push(t('oddballz.count.picture',{count:result.pictures}));
  if(result.photos)items.push(t('count.photo',{count:result.photos}));
  if(result.settings)items.push(t('oddballz.backup.settings'));
  return list(items);
 }
-export const oddballzBackupEmpty=result=>!result.rows&&!result.songs&&!result.photos&&!result.settings;
+export const oddballzBackupEmpty=result=>!result.rows&&!result.songs&&!result.palettes&&!result.pictures&&!result.photos&&!result.settings;
 export function oddballzBackupLeftOut(result,{t}){
  return(result.leftOut?.rows?' '+t('oddballz.backup.leftOutRows',{count:result.leftOut.rows}):'')+(result.leftOut?.songs?' '+t('oddballz.backup.leftOutSongs',{count:result.leftOut.songs}):'');
 }
@@ -272,7 +320,9 @@ export function oddballzRestoreSaid(result,{t,list}){
  const items=[];
  if(result.rows)items.push(t('oddballz.backup.eggs'));
  items.push(t('oddballz.count.song',{count:result.songs.imported}),t('count.photo',{count:result.photos.imported}));
+ if(result.palettes)items.push(t('oddballz.count.palette',{count:result.palettes.imported}));
+ if(result.pictures)items.push(t('oddballz.count.picture',{count:result.pictures.imported}));
  if(result.settings)items.push(t('oddballz.backup.settings'));
- const kept=result.songs.duplicates+result.songs.kept+result.photos.duplicates+result.photos.kept;
+ const kept=result.songs.duplicates+result.songs.kept+result.photos.duplicates+result.photos.kept+(result.palettes?result.palettes.duplicates+result.palettes.kept:0)+(result.pictures?result.pictures.duplicates+result.pictures.kept:0);
  return t('oddballz.restore.complete',{items:list(items),keptNote:kept?t('restore.kept',{count:kept}):''});
 }

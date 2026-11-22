@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createBrowserPictureKeeper} from '../../web/shared/browser-picture-keep.js';
-import {readNativeApplicationJxl,rebuildNativeApplicationJxl,writeNativeApplicationJxl} from '../../web/petz/native-application-jxl.js';
+import {readNativeApplicationJxl,rebuildNativeApplicationJxl,writeNativeApplicationJxl} from '../../web/shared/browser-packet-form.js';
 import {BROWSER_CONTAINER_FORM_GAIN,browserContainerKept,breedContainerPlaces,packBrowserContainer,unpackBrowserContainer,packBrowserBreedFile,packBrowserPlaysceneFile} from '../../web/petz/browser-container-form.js';
 import {readBreedModule} from '../../web/petz/custom-breed-file.js';
 import {readEditorPlayscene} from '../../web/petz/browser-playscene-file.js';

@@ -19,7 +19,7 @@ Its own servers on free ports with skipPregame (a fresh profile starts in the Ad
 - Phone sizes 390x844 and 844x390 (each window opened at the desktop size, then the page resized): Visiting host and
   Hosts Options' two settings are at least 44 pixels high and on the screen once scrolled to; the Hosts Options
   window stays within the screen and its rows scroll.
-- The Case camera: Petz Photo (dialog 135) photographs a host; Take Other Petz Photo goes to the other host and back
+- The Case camera: Petz Photo (dialog 135) photographs a host; Take Next Petz Photo goes to the other host and back
   (the original reads an uninitialized slot for a second host); Take Both Petz Photo; Cancel.
 - Leaving for the Family Room: both hosts are removed and freed, none follows, Arabia's pointer is empty and no
   arrival banner waits.
@@ -341,7 +341,7 @@ def run(browser, origin, runtime, out):
             result.setdefault('photoRetries', []).append({'shots': shots, 'hosts': native(page, HOSTS), 'watch': native(page, WATCHED)}); save()
             page.locator(f'{DIALOG} .nd-close').click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)  # no Cancel: the close box
         page.screenshot(path=str(out / 'photo.png'))
-        # Take Other Petz Photo (418900 type 1, then DlgGlobals +38 = 0): the other host, then the first again.
+        # Take Next Petz Photo (the original's Take Other Petz Photo; 418900 type 1, then DlgGlobals +38 = 0): the other host, then the first again.
         control(0x41d).click(); wait_ticks(5); shots['other'] = native(page, PHOTO)
         control(0x41d).click(); wait_ticks(5); shots['back'] = native(page, PHOTO)
         control(0x41e).click(); wait_ticks(5); shots['both'] = native(page, PHOTO)

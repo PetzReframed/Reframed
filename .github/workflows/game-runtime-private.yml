@@ -35,6 +35,7 @@ jobs:
             server
             tools
             resources/oddballz
+            resources/shared
             wasm
             deploy
             tests
@@ -55,7 +56,9 @@ jobs:
               output.write('PETZ_ASSETS_DIR=' + value + '\n')
               output.write('RUNTIME_CONTEXT=' + tempfile.mkdtemp(prefix='petz-smoke-assets-', dir=os.environ['RUNNER_TEMP']) + '\n')
           PY
-      # The Oddballz bundle packs its sounds with Node (tools/oddballz/assets/bundle.py sound_packages).
+      # The Oddballz bundle packs its sounds with Node (tools/oddballz/assets/bundle.py sound_packages). Its Photo
+      # window's pictures are Petz 5 program bitmaps (PHOTO_PICTURES), read from the committed resources/shared/photo;
+      # the Petz 5 game itself still comes from the approved asset directory.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '26'

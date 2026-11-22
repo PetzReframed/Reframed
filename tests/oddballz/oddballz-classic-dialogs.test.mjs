@@ -11,7 +11,8 @@ import {classicDialogUnits,classicControlLook,classicControlRect,layoutClassicDi
 import {classicLabel} from '../../web/shared/browser-classic-dialog-style.js';
 import {ODDBALLZ_DIALOG_IDS,oddballzDialogTemplate} from '../../web/oddballz/dialog-templates.js';
 import {ODDBALLZ_DIALOG_PLANS,ODDBALLZ_FLOW_DIALOGS,layoutOddballzDialog,dressOddballzDialogs,redressOddballzDialog} from '../../web/oddballz/classic-dialogs.js';
-import {ODDBALLZ_PHOTO_PLACES} from '../../web/oddballz/photo-page.js';
+import {BROWSER_PHOTO_DIALOG} from '../../web/shared/browser-photo-options.js';
+import {BROWSER_POSTCARD_DIALOG} from '../../web/shared/browser-postcards.js';
 
 const root=new URL('../../',import.meta.url);
 // A document double with the few DOM members the layout uses. A dialog answers querySelector with one remembered element
@@ -73,7 +74,7 @@ test('dialog units, control looks and rectangles are the classic ones Petz 5 use
 
 test('each planned dialog is laid out by the shared code from its template',()=>{
  for(const plan of ODDBALLZ_DIALOG_PLANS){
-  const {doc,dialog}=page(),node=dialog(plan.dialog),template=oddballzDialogTemplate(plan.id),layout=layoutOddballzDialog(doc,plan),u=layout.units,name='dialog '+plan.id;
+  const {doc,dialog}=page(),node=dialog(plan.dialog),template=plan.template??oddballzDialogTemplate(plan.id),layout=layoutOddballzDialog(doc,plan),u=layout.units,name='dialog '+plan.id; // plan.template: the Photo dialog's, made from the layout Petz 5 shares
   assert.equal(layout.dialog,node);assert.ok(node.classList.contains('nd-window')&&node.classList.contains('nd-frame3'),name);
   assert.equal(node.dataset.nativeDialogId,String(plan.id));
   // The 3-pixel frame, the 18-pixel caption and its line, then the client area of the template's size.
@@ -135,31 +136,88 @@ test('General Options 613 has its original places, its page check boxes and the 
  for(const id of [102,103,104,10053,10064])assert.ok(oddballzDialogTemplate(613).controls.some(c=>c.id===id),'the transcribed template keeps '+id);
 });
 
-test('Photo 614 shows no Save, Help or Auto Save Photos: Gallery has Cancel\'s place and the three boxes the row of Auto Save Photos once the page has made them',()=>{
- const {doc,dialog,element}=page(),node=dialog('odd-photo-dialog'),plan=ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===614),made=new Map();
+test('Photo 614 is laid out as Petz 5\'s Petz Photo dialog, from the layout both games share: no Save, Cancel, Help or Auto Save Photos, and the port\'s boxes and Gallery once the page has made them',()=>{
+ const {doc,dialog,element}=page(),node=dialog('odd-photo-dialog'),plan=ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===614),made=new Map(),places=BROWSER_PHOTO_DIALOG.places;
  // The page has no port control until the camera is bound (photo-page.js adds them): nothing stands in their places.
  node.querySelector=(base=>selector=>selector.startsWith('[data-photo-control')?made.get(selector)??null:base(selector))(node.querySelector);
  assert.equal(redressOddballzDialog(doc,614),null,'a dialog that was not dressed is left as it is');
- const before=layoutOddballzDialog(doc,plan);assert.deepEqual(before.controls.map(c=>c.id),[10009,10008,10007]);
- const toys=element('label'),gallery=element('button'),background=element('label'),transparent=element('label');
- for(const [name,made_] of [['toys',toys],['gallery',gallery],['background',background],['transparent',transparent]])made.set(`[data-photo-control="${name}"]`,made_);
+ // Take Another Photo (Reshoot's control), Take Next Oddballz Photo, Take All Oddballz Photo, Postcards, the line, the photo and the camera picture.
+ const before=layoutOddballzDialog(doc,plan);assert.deepEqual(before.controls.map(c=>c.id),[10009,1053,1054,1267,10008,10007,1310]);
+ // The window is as large as Petz 5's (375 by 191 units), with dialog 614's own caption, styles and font.
+ assert.deepEqual([node.style.width,node.style.height],[before.units.x(375)+6+'px',before.units.y(191)+25+'px']);
+ assert.deepEqual([plan.template.width,plan.template.height],[BROWSER_PHOTO_DIALOG.width,BROWSER_PHOTO_DIALOG.height]);
+ {const original=oddballzDialogTemplate(614);assert.deepEqual([plan.template.title,plan.template.style,plan.template.font,plan.template.x,plan.template.y],[original.title,original.style,original.font,original.x,original.y]);}
+ const box=()=>element('label'),gallery=element('button'),ported={background:box(),toys:box(),transparent:box(),nameTags:box(),gallery};
+ for(const [name,made_] of Object.entries(ported))made.set(`[data-photo-control="${name}"]`,made_);
  const after=redressOddballzDialog(doc,614),at=id=>after.controls.find(c=>c.id===id),u=after.units;
  assert.equal(after.title,before.title);assert.equal(node.children.filter(child=>child===before.title).length,1);
- // Template order: Reshoot, Gallery (Cancel's control), Toyz (Auto Save Photos' control); Save and Help (owner, 2026-11-21) are left out.
- assert.deepEqual(after.controls.map(c=>c.id),[10009,2,10063,10008,10007]);
- assert.equal(at(2).node,gallery);assert.ok(gallery.classList.contains('nd-push'));
- assert.deepEqual([gallery.style.left,gallery.style.top,gallery.style.width,gallery.style.height],[u.x(118)+'px',u.y(176)+'px',u.x(40)+'px',u.y(14)+'px']);
- assert.equal(at(10063).node,toys);assert.ok(toys.classList.contains('nd-check'));assert.equal(at(10063).focus,toys.querySelector('input,select,textarea'));
- // The three boxes share the row of Auto Save Photos, at the places photo-page.js builds them with, and look alike.
+ // The keyboard's order: the four buttons, the two rows of boxes, Gallery. Every control is the page's own element.
+ assert.deepEqual(after.controls.map(c=>c.id),[10009,1053,1054,1267,1055,10063,1051,65535,2,10008,10007,1310]);
+ assert.ok(after.controls.every(c=>c.adopted));
+ // Each stands at its place in the shared layout, which is where Petz 5's dialog has it.
  const placed=node=>[node.style.left,node.style.top,node.style.width,node.style.height],units=([x,y,width,height])=>[u.x(x)+'px',u.y(y)+'px',u.x(width)+'px',u.y(height)+'px'];
- for(const [name,box] of [['background',background],['toys',toys],['transparent',transparent]]){assert.deepEqual(placed(box),units(ODDBALLZ_PHOTO_PLACES[name]),name);assert.ok(box.classList.contains('nd-check'),name);}
- assert.deepEqual(placed(gallery),units(ODDBALLZ_PHOTO_PLACES.gallery));
+ const names=['take','next','all','postcards','background','toys','transparent','nameTags','gallery','note','photo','camera'];
+ names.forEach((name,index)=>assert.deepEqual(placed(after.controls[index].node),units(places[name]),name));
+ assert.deepEqual(Object.keys(places).sort(),[...names].sort(),'no place of the shared layout is left unused');
+ for(const [index,selector] of [[1,'#odd-photo-next'],[2,'#odd-photo-all'],[3,'#odd-photo-postcards'],[9,'#odd-photo-message'],[10,'#odd-photo-preview'],[11,'#odd-photo-camera']])assert.equal(after.controls[index].node,node.querySelector(selector),selector);
+ for(const index of [0,1,2,3])assert.ok(after.controls[index].node.classList.contains('nd-push'));
+ assert.equal(at(2).node,gallery);assert.ok(gallery.classList.contains('nd-push'));
+ for(const [index,name] of [[4,'background'],[5,'toys'],[6,'transparent'],[7,'nameTags']]){const c=after.controls[index];assert.equal(c.node,ported[name],name);assert.ok(c.node.classList.contains('nd-check'),name);assert.equal(c.focus,c.node.querySelector('input,select,textarea'),name);}
+ // The photo and the camera picture are shown whole inside their frames.
+ for(const id of [10007,1310])assert.equal(at(id).node.style.objectFit,'contain',String(id));
  assert.ok(oddballzDialogTemplate(614).controls.some(c=>c.id===10&&c.title==='Help'),'the transcribed template keeps Help');
  assert.equal(after.defaultId,10009);assert.equal(at(10009).node,node.querySelector('#odd-photo-reshoot'));
  // General Options has no Auto Save Photos box either; the transcribed templates still have both.
  const general=page();general.dialog('odd-general-dialog');
  assert.equal(layoutOddballzDialog(general.doc,ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===613)).controls.some(c=>c.id===10063),false);
  for(const id of [613,614])assert.ok(oddballzDialogTemplate(id).controls.some(c=>c.id===10063),'template '+id);
+});
+
+test('on a phone the Photo dialog is one column arranged by the code that arranges Petz 5\'s: 44-pixel rows inside the screen, none over another; a wide window has the layout back',()=>{
+ // One definition for both games: Petz 5's phone layout and Oddballz's dialog call the same arranger.
+ const mobile=readFileSync(new URL('web/shared/browser-mobile-layout.js',root),'utf8'),own=readFileSync(new URL('web/oddballz/classic-dialogs.js',root),'utf8');
+ assert.match(mobile,/function photoDialog\([^)]*\)\{[^]*?browserPhotoPhoneColumn\(style,panelWidth,/);assert.match(own,/browserPhotoPhoneColumn\(style,panel,/);
+ assert.equal(mobile.split('export function browserPhotoPhoneColumn(').length,2);
+ const {doc,dialog}=page(),node=dialog('odd-photo-dialog'),plan=ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===614),layout=layoutOddballzDialog(doc,plan),view=doc.defaultView;
+ const names=['take','next','all','postcards','background','toys','transparent','nameTags','gallery','note','photo','camera'],part=name=>layout.controls[names.indexOf(name)].node;
+ const rect=name=>['left','top','width','height'].map(key=>parseFloat(part(name).style[key])),desktop=Object.fromEntries(names.map(name=>[name,rect(name)])),wide=[node.style.width,node.style.height];
+ view.innerWidth=390;view.innerHeight=844;layout.fit();
+ // The panel: 374 wide (the screen less 16), centred, 16-pixel text; its client area scrolls.
+ assert.deepEqual([node.style.width,node.style.left,node.style.top,node.style.fontSize,node.style.scale,layout.client.style.overflowY],['374px','8px','8px','16px','','auto']);
+ // The line, the photo's frame at its own size and centred, the buttons two to a row, Background and Toyz side by
+ // side, then Transparent, Name tags and Gallery, a row each; the camera picture is left out.
+ const photo=desktop.photo;
+ assert.deepEqual(rect('note'),[8,8,346,44]);assert.deepEqual(rect('photo'),[8+(346-photo[2])/2,60,photo[2],photo[3]]);
+ const y=60+photo[3]+8;
+ assert.deepEqual([rect('take'),rect('next'),rect('all'),rect('postcards')],[[8,y,169,44],[185,y,169,44],[8,y+52,169,44],[185,y+52,169,44]]);
+ assert.deepEqual([rect('background'),rect('toys'),rect('transparent'),rect('nameTags'),rect('gallery')],[[8,y+104,169,44],[185,y+104,169,44],[8,y+156,346,44],[8,y+208,346,44],[8,y+260,346,44]]);
+ assert.equal(part('camera').style.display,'none');assert.equal(node.style.height,y+312+60+'px');
+ for(const name of names.filter(name=>name!=='camera')){const [left,,width]=rect(name);assert.ok(left>=0&&left+width<=374-12,name+' inside the panel');assert.equal(part(name).style.fontSize??'16px','16px',name);}
+ const shown=names.filter(name=>name!=='camera').map(rect);
+ for(const [i,a] of shown.entries())for(const b of shown.slice(i+1))assert.ok(a[0]+a[2]<=b[0]||b[0]+b[2]<=a[0]||a[1]+a[3]<=b[1]||b[1]+b[3]<=a[1],'two rows overlap');
+ // A window as wide as the dialog again: every control where the layout had it, the camera picture back.
+ view.innerWidth=1280;view.innerHeight=900;layout.fit();
+ for(const name of names)assert.deepEqual(rect(name),desktop[name],name);
+ assert.deepEqual([node.style.width,node.style.height,part('camera').style.display,part('take').style.fontSize],[...wide,undefined,undefined]);
+ // Laid out again on the phone (the page adds the port's controls after the first layout): the same column.
+ view.innerWidth=390;const again=redressOddballzDialog(doc,614);assert.deepEqual(['left','top','width','height'].map(key=>parseFloat(again.controls[0].node.style[key])),[8,y,169,44]);
+});
+
+test('the Postcards window is laid out from the shared Postcards layout: Petz 5\'s dialog 225 controls, the postcard pixel for pixel',()=>{
+ const {doc,dialog}=page(),node=dialog('odd-postcard-dialog'),plan=ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===225),layout=layoutOddballzDialog(doc,plan),u=layout.units,places=BROWSER_POSTCARD_DIALOG.places;
+ assert.deepEqual([plan.template.width,plan.template.height,plan.template.style,plan.template.font],[BROWSER_POSTCARD_DIALOG.width,BROWSER_POSTCARD_DIALOG.height,oddballzDialogTemplate(614).style,oddballzDialogTemplate(614).font]);
+ assert.deepEqual([node.style.width,node.style.height],[u.x(406)+6+'px',u.y(287)+25+'px']);
+ // Dialog 225's ids, in the keyboard's order; Save is the default button, as there.
+ assert.deepEqual(layout.controls.map(c=>c.id),[1311,1303,1305,1306,1307,1268,1308,1304,4,3,1314,1315,1316,1317]);
+ assert.equal(layout.defaultId,4);assert.ok(layout.controls.every(c=>c.adopted));
+ const names=['picture','previous','choice0','choice1','choice2','next','card','browse','save','cancel','up','right','left','down'];
+ assert.deepEqual(Object.keys(places).sort(),[...names].sort());
+ names.forEach((name,index)=>{const [x,y,width,height]=places[name],s=layout.controls[index].node.style;assert.deepEqual([s.left,s.top,s.width,s.height],[u.x(x)+'px',u.y(y)+'px',u.x(width)+'px',u.y(height)+'px'],name);});
+ // The postcard's frame is where Petz 5's WM_INITDIALOG puts it (15, 150) at 432 by 306 pixels, without an edge.
+ const card=layout.controls[6].node;assert.deepEqual([card.style.left,card.style.top,card.style.width,card.style.height,card.style.border],['15px','150px','432px','306px',undefined]);
+ assert.ok(u.y(places.card[1]+places.card[3])<=u.y(BROWSER_POSTCARD_DIALOG.height),'the postcard is whole inside the window');
+ assert.equal(card,node.querySelector('#odd-postcard-card'));assert.equal(card.style.objectFit,'contain');
+ for(const index of [2,3,4])assert.ok(layout.controls[index].node.classList.contains('nd-push'));
 });
 
 test('the close button is the cancel request, Tab follows the template and Enter presses the default button',()=>{
@@ -251,7 +309,7 @@ test('no dressed dialog keeps a group box whose controls were all left out',()=>
  let groups=0;
  for(const plan of ODDBALLZ_DIALOG_PLANS.filter(plan=>!plan.paragraphs&&!plan.pages)){
   const {doc,dialog}=page();dialog(plan.dialog);
-  const layout=layoutOddballzDialog(doc,plan),shown=new Set(layout.controls.map(c=>c.index)),template=oddballzDialogTemplate(plan.id);
+  const layout=layoutOddballzDialog(doc,plan),shown=new Set(layout.controls.map(c=>c.index)),template=plan.template??oddballzDialogTemplate(plan.id);
   template.controls.forEach((group,at)=>{
    if(!isGroup(group)||!shown.has(at))return;
    const members=template.controls.map((item,i)=>i).filter(i=>i!==at&&!isGroup(template.controls[i])&&inside(template.controls[i],group));

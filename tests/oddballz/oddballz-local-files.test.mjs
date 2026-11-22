@@ -34,8 +34,8 @@ async function visit(origin,{keeper,stock=[STOCK],excluded=[],old=null,later=()=
 test('a new song is taken as Petz 5 takes one; a stored song only has to be what the box could always play',()=>{
  assert.equal(ODDBALLZ_LOCAL_FILES_DATABASE,'oddballz.local-files.v1');assert.ok(ODDBALLZ_LOCAL_FILES_DATABASE.startsWith(ODDBALLZ_STORAGE_PREFIX));
  // Songs is the store's folder; Egg Profiles keeps no file (its rows are the game's own: local-files-page.js).
- assert.deepEqual(ODDBALLZ_LOCAL_FILE_FOLDERS.map(folder=>[folder.id,folder.path,folder.accepts,folder.external===true]),[['songs','\\songs','music',false],['profiles',undefined,'profile',true]]);
- assert.deepEqual(ODDBALLZ_LOCAL_FILE_KINDS,{music:{folder:'songs',extension:'.wav'}});
+ assert.deepEqual(ODDBALLZ_LOCAL_FILE_FOLDERS.map(folder=>[folder.id,folder.path,folder.accepts,folder.external===true]),[['songs','\\songs','music',false],['profiles',undefined,'profile',true],['colours',undefined,'palette',false],['shelf',undefined,'shelf',false],['toys',undefined,'toy',false]]);
+ assert.deepEqual(ODDBALLZ_LOCAL_FILE_KINDS,{music:{folder:'songs',extension:'.wav'},palette:{folder:'colours',extension:'.bmp'},shelf:{folder:'shelf',extension:'.bmp'},toy:{folder:'toys',extension:'.bmp'}});
  const quiet=pcmWave({frames:200,level:5}),dressed=pcmWave({frames:200,level:5,list:true,pad:true});
  // The file the cleaner would write comes back as it is; any other is rewritten to it, under its name with ".wav".
  const plain=identifyOddballzLocalFile('Quiet.wav',quiet);

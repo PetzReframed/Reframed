@@ -32,6 +32,7 @@
             <button id="odd-restore-tube" type="button" data-i18n="oddballz.restoreTube">Liqui-Food</button>
             <button id="odd-restore-lollipop" type="button" data-i18n="oddballz.restoreLollipop">Locopop</button>
         </div>
+        <button id="oddballz-name-tags" type="button" aria-pressed="false" data-i18n="oddballz.nameTags" hidden>Draw name tags on Oddballz</button>
         <button id="oddballz-help-topics" type="button" aria-haspopup="dialog" aria-controls="oddballz-help-dialog" data-i18n="oddballz.help.topics" hidden>Help...</button>
         <button id="oddballz-order" type="button" aria-haspopup="dialog" aria-controls="oddballz-order-dialog" data-i18n="oddballz.order.menu" hidden>How To Order...</button>
         <button id="oddballz-startup" type="button" aria-haspopup="dialog" aria-controls="oddballz-startup-dialog" data-i18n="oddballz.startup.menu" hidden>Startup Screens...</button>
@@ -125,11 +126,35 @@
   </div>
   <dialog id="odd-photo-dialog" aria-labelledby="odd-photo-title">
     <h2 id="odd-photo-title" data-i18n="oddballz.photo.title">Oddballz Photo</h2>
-    <canvas id="odd-photo-preview" role="img" aria-labelledby="odd-photo-title"></canvas>
     <p id="odd-photo-message"></p>
+    <canvas id="odd-photo-camera" aria-hidden="true"></canvas>
     <div class="photo-actions">
-      <button type="button" id="odd-photo-reshoot" data-i18n="oddballz.photo.reshoot" autofocus>Reshoot</button>
+      <button type="button" id="odd-photo-reshoot" data-i18n="oddballz.photo.another" autofocus>Take Another Photo</button>
+      <button type="button" id="odd-photo-next" data-i18n="oddballz.photo.next" disabled>Take Next Oddballz Photo</button>
+      <button type="button" id="odd-photo-all" data-i18n="oddballz.photo.all" disabled>Take All Oddballz Photo</button>
+      <button type="button" id="odd-photo-postcards" data-i18n="oddballz.photo.postcards" disabled>Postcards</button>
     </div>
+    <canvas id="odd-photo-preview" role="img" aria-labelledby="odd-photo-title"></canvas>
+  </dialog>
+  <dialog id="odd-postcard-dialog" aria-labelledby="odd-postcard-title">
+    <h2 id="odd-postcard-title" data-i18n="oddballz.postcards.title">Postcards</h2>
+    <canvas id="odd-postcard-picture" aria-hidden="true"></canvas>
+    <div class="photo-actions">
+      <button type="button" id="odd-postcard-previous">&lt;</button>
+      <button type="button" id="odd-postcard-choice-0"><canvas></canvas></button>
+      <button type="button" id="odd-postcard-choice-1"><canvas></canvas></button>
+      <button type="button" id="odd-postcard-choice-2"><canvas></canvas></button>
+      <button type="button" id="odd-postcard-next">&gt;</button>
+      <button type="button" id="odd-postcard-browse" data-i18n="oddballz.postcards.browse">Browse For Picture</button>
+      <button type="button" id="odd-postcard-save" data-i18n="oddballz.postcards.save">Save</button>
+      <button type="button" id="odd-postcard-cancel" data-i18n="oddballz.toys.cancel">Cancel</button>
+      <button type="button" id="odd-postcard-up" data-i18n="oddballz.postcards.up">Up</button>
+      <button type="button" id="odd-postcard-right" data-i18n="oddballz.postcards.right">Right</button>
+      <button type="button" id="odd-postcard-left" data-i18n="oddballz.postcards.left">Left</button>
+      <button type="button" id="odd-postcard-down" data-i18n="oddballz.postcards.down">Down</button>
+    </div>
+    <input type="file" id="odd-postcard-file" accept=".bmp,.png,.jxl,image/bmp,image/png,image/jxl" hidden>
+    <canvas id="odd-postcard-card" role="img" aria-labelledby="odd-postcard-title"></canvas>
   </dialog>
   <dialog id="oddballz-photos" aria-label="Picture Gallery" data-i18n-aria-label="pictureGallery.title">
     <p id="oddballz-photos-status" role="status"></p>

@@ -92,6 +92,7 @@ export function createNativeBallzDrawing(world){
   const stateBytes=bytes(state),words=new Uint32Array(stateBytes.buffer,stateBytes.byteOffset,77);
   const frame=getNativeCartesianDrawingFrame(actor,scoped,ballz,words,call);
   if(bounds.field0>=bounds.field8||bounds.field4>=bounds.fieldc){memory.releaseStackStorage(stack);return;}
+  world.nativePetNameTags?.head(actor,ballz,frame,bounds,destination); // port addition, presentation-only, read-only: Draw name tags on petz (browser-pet-name-tags.js)
   world.nativeBallzPoseFrames?.observe(actor,ballz,frame,bounds,state,destination); // presentation-only, read-only
   let temporary=null,effect=false,headStarted=false,headCount=0;
   if(b(state,0xe8)){

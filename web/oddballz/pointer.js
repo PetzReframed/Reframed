@@ -1,5 +1,5 @@
 // Cat pointer dispatcher 10c0:25eb, called in stage depth order.
-import {oddballzCatOut,tickOddballzEmotionTimers,checkOddballzCreaturePickup} from './states.js';
+import {oddballzCatOut,tickOddballzEmotionTimers,checkOddballzCreaturePickup,oddballzCreaturePickupReaches} from './states.js';
 import {oddballzCreatureHitBall} from './creature.js';
 const fail=message=>{throw Error(message);};
 const s16=value=>(value<<16)>>16;
@@ -35,4 +35,16 @@ export function pointOddballzCreature(w,receiver=w.cat){
  if((cat.field7e53??fail('Pointer dispatch requires Cat left ownership field7e53.'))!==0&&shell.left[0]===0&&shell.left[1]!==0){
   w.held=0;cat.field7e53=0;
  }
+}
+// Port addition (phone touch; the same question Petz 5's browser-touch-long-press.js answers for a pet): may a finger
+// held still become the right button? Only where the left press started nothing to undo and the right button lifts:
+// the creature took the left press at the last update (the claim above: +7e53 with the world's held word, which a
+// carried creature also has, so it must not be carried), it still takes input (the active word of that update), it is
+// not frozen (0x65: a right press there thaws it and lifts nothing), and the pickup check's place tests (10e0:5b93)
+// pass at (x, y). The page (app.js) asks between two updates; nothing here changes the game.
+export function oddballzTouchHoldLifts(w,x,y){
+ const cat=w.cat;
+ if(!cat?.being||!w.held||!cat.field7e53||cat.held===1||!cat.active||cat.sm.state===0x65)return false;
+ if(cat.holder===w.resolveSprite?.(4))return false;
+ return oddballzCreaturePickupReaches(w,x,y);
 }

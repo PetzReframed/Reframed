@@ -43,7 +43,7 @@ def run(browser,origin,out):
  context=browser.new_context(viewport={'width':900,'height':850},accept_downloads=True);page=context.new_page()
  try:
   result['beforeRun']=watch(page);page.evaluate(SEED,list(PHOTO));seed=page.evaluate(READ)
-  p=panel(page,'backup');link=p.get_by_role('link',name='Download backup',exact=True)
+  p=panel(page,'backup');link=p.get_by_role('link',name='Download',exact=True)
   with page.expect_download(timeout=30000) as pending:link.click()
   download=pending.value;data=Path(download.path()).read_bytes()
   with zipfile.ZipFile(io.BytesIO(data)) as archive:assert archive.read('Photos/petz0.bmp')==PHOTO;result['members']=archive.namelist()
@@ -60,7 +60,7 @@ def run(browser,origin,out):
   result['duplicateIdle']=restore(page,data);assert page.evaluate(READ)==first;result['photoSha256']=hashlib.sha256(bytes(first[0]['bytes'])).hexdigest();result['exactPhotoAndMetadata']=True
   # Reopen after the second navigation: catches stale transfer ownership/menu
   # callbacks independently of native startup prompts or active-game state.
-  p=panel(page,'backup');p.get_by_role('link',name='Download backup',exact=True).wait_for(state='visible');page.screenshot(path=str(out/'restored-idle-backup.png'));p.get_by_role('button',name='Close',exact=True).click();idle(page)
+  p=panel(page,'backup');p.get_by_role('link',name='Download',exact=True).wait_for(state='visible');page.screenshot(path=str(out/'restored-idle-backup.png'));p.get_by_role('button',name='Close',exact=True).click();idle(page)
   assert not errors,errors;assert not any('browser-native-application-worker.js' in url or '/native-application/' in url for url in requests),requests
   result.update(status='passed',engineStarted=False,workerCount=len(page.workers),pageErrors=errors)
  except BaseException:

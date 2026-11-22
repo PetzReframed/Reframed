@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createBrowserGeneralOptionsExtension,browserGeneralOptionsLayout,BROWSER_GENERAL_OPTIONS_CAMERA} from '../../web/petz/browser-general-options-extension.js';
-import {createBrowserPhotoFormatSettings,createBrowserPhotoFormatExtension,browserPhotoDialogLayout,BROWSER_PHOTO_FORMAT_KEY,BROWSER_PHOTO_TOYS_KEY,BROWSER_PHOTO_TRANSPARENT_KEY,BROWSER_PHOTO_FORMAT_CONTROL} from '../../web/petz/browser-photo-format-settings.js';
+import {createBrowserPhotoFormatSettings,createBrowserPhotoFormatExtension,browserPhotoDialogLayout,BROWSER_PHOTO_FORMAT_KEY,BROWSER_PHOTO_TOYS_KEY,BROWSER_PHOTO_TRANSPARENT_KEY,BROWSER_PHOTO_NAME_TAGS_KEY,BROWSER_PHOTO_FORMAT_CONTROL} from '../../web/petz/browser-photo-format-settings.js';
 import {resetBrowserGame} from '../../web/petz/browser-game-reset.js';
 import {createBrowserKeybindSettings,BROWSER_KEYBIND_DEFAULTS} from '../../web/petz/browser-keybind-settings.js';
 const doc={createElement:tag=>({tag,style:{},dataset:{},children:[],listeners:{},setAttribute(k,v){this[k]=v;},appendChild(c){this.children.push(c);return c;},addEventListener(k,f){this.listeners[k]=f;}})},all=n=>n.children.flatMap(c=>[c,...all(c)]),i18n={t:k=>k};
@@ -45,25 +45,35 @@ test('the Petz Photo dialog\'s Toyz and Transparent boxes and its Gallery button
  // Toyz beside Background (y 143), Transparent where Auto Save Photos was (y 160), Gallery where Cancel was (287, 158).
  assert.deepEqual([part('toys').style.left,part('toys').style.top],['135px','232.375px']);assert.deepEqual([part('transparent').style.left,part('transparent').style.top],['22.5px','260px']);
  assert.deepEqual([button.style.left,button.style.top,button.style.width,button.style.height,button.className,button.textContent],['430.5px','256.75px','99px','29.25px','nd-push','photo.gallery']);
- assert.deepEqual(node.focusable(),[toys,clear,button]);assert.deepEqual(s.writes,[]);
+ // Name tags (both games' box, owner 2026-11-22): on Transparent's row, in Toyz's column (90, 160), unticked at first.
+ const [tags,tagsText]=part('nameTags').children;assert.deepEqual([part('nameTags').style.left,part('nameTags').style.top],[part('toys').style.left,part('transparent').style.top]);
+ assert.deepEqual([tags.type,tags.checked,tags.disabled,tags['aria-label'],tagsText.textContent,photoFormat.nameTags],['checkbox',false,false,'photo.nameTags','photo.nameTags',false]);
+ assert.deepEqual([part('nameTags').style.left,part('nameTags').style.top,part('nameTags').style.width],['135px','260px','135px']);
+ assert.ok(parseFloat(part('transparent').style.left)+parseFloat(part('transparent').style.width)<=parseFloat(part('nameTags').style.left),'right of Transparent, not over it');
+ assert.deepEqual(node.focusable(),[toys,clear,tags,button]);assert.deepEqual(s.writes,[]);
  toys.checked=false;toys.listeners.change();assert.equal(photoFormat.toys,false);clear.checked=true;clear.listeners.change();assert.equal(photoFormat.transparent,true);
  assert.deepEqual(s.writes,[[BROWSER_PHOTO_TOYS_KEY,'false'],[BROWSER_PHOTO_TRANSPARENT_KEY,'true']]);
  const again=createBrowserPhotoFormatSettings({storage:s.storage});assert.deepEqual([again.toys,again.transparent,again.format],[false,true,'jxl'],'kept for the next start');
  // The dialog's own Background box (0x41f): while it is ticked Transparent is greyed and says why; the choice itself stays.
  const own={checked:'true',listeners:{},getAttribute(k){assert.equal(k,'aria-checked');return this.checked;},addEventListener(k,f){this.listeners[k]=f;}};node.mount({control:id=>id===0x41f?own:null});
- assert.deepEqual([clear.disabled,clear.checked,clearText.className,clear.title],[true,true,'nd-disabled','photo.transparent.why']);assert.deepEqual(node.focusable(),[toys,button]);
+ assert.deepEqual([clear.disabled,clear.checked,clearText.className,clear.title],[true,true,'nd-disabled','photo.transparent.why']);assert.deepEqual(node.focusable(),[toys,tags,button]);
  clear.checked=false;clear.listeners.change();assert.equal(photoFormat.transparent,true,'a greyed box changes nothing');assert.equal(clear.checked,true);
  own.checked='false';own.listeners.click();assert.deepEqual([clear.disabled,clearText.className,clear.title],[false,'','']);
  assert.throws(()=>photoFormat.set('png'),/Unsupported/);assert.equal(photoFormat.format,'jxl');assert.equal(clear.disabled,false);
  button.listeners.click();assert.equal(opened,1);
  // store() and snapshot(): the game's worker and the page keep each other's copy by key.
- assert.deepEqual(photoFormat.snapshot(),{[BROWSER_PHOTO_TOYS_KEY]:'false',[BROWSER_PHOTO_TRANSPARENT_KEY]:'true'});photoFormat.store(BROWSER_PHOTO_TOYS_KEY,'true');photoFormat.store(BROWSER_PHOTO_TRANSPARENT_KEY,'false');photoFormat.store(undefined,'jxl');
+ assert.deepEqual(photoFormat.snapshot(),{[BROWSER_PHOTO_TOYS_KEY]:'false',[BROWSER_PHOTO_TRANSPARENT_KEY]:'true',[BROWSER_PHOTO_NAME_TAGS_KEY]:'false'});photoFormat.store(BROWSER_PHOTO_TOYS_KEY,'true');photoFormat.store(BROWSER_PHOTO_TRANSPARENT_KEY,'false');photoFormat.store(undefined,'jxl');
  assert.deepEqual([photoFormat.toys,photoFormat.transparent,photoFormat.format,toys.checked,clear.checked],[true,false,'jxl',true,false]);
+ // Name tags: kept at once under its own key, crosses by store() and snapshot() like the other two, and is read again at the next start.
+ const before=s.writes.length;tags.checked=true;tags.listeners.change();assert.equal(photoFormat.nameTags,true);assert.deepEqual(s.writes.slice(before),[[BROWSER_PHOTO_NAME_TAGS_KEY,'true']]);
+ assert.equal(BROWSER_PHOTO_NAME_TAGS_KEY,'petz-port.photo-name-tags');assert.equal(photoFormat.snapshot()[BROWSER_PHOTO_NAME_TAGS_KEY],'true');assert.equal(createBrowserPhotoFormatSettings({storage:s.storage}).nameTags,true);
+ photoFormat.store(BROWSER_PHOTO_NAME_TAGS_KEY,'false');assert.deepEqual([photoFormat.nameTags,tags.checked,photoFormat.toys,photoFormat.transparent],[false,false,true,false]);
+ for(const value of ['yes','',null,'TRUE'])assert.equal(createBrowserPhotoFormatSettings({storage:stored([[BROWSER_PHOTO_NAME_TAGS_KEY,value]]).storage}).nameTags,false,'anything else stored is unticked');
  for(const value of ['yes','',null,'TRUE'])assert.deepEqual([createBrowserPhotoFormatSettings({storage:stored([[BROWSER_PHOTO_TOYS_KEY,value],[BROWSER_PHOTO_TRANSPARENT_KEY,value]]).storage}).toys,createBrowserPhotoFormatSettings({storage:stored([[BROWSER_PHOTO_TRANSPARENT_KEY,value]]).storage}).transparent],[true,false],'anything else stored is the default');
  // Deployment keys: each control alone, the gallery's own keys, and no button without a way to open the gallery.
  const built=config=>{const n=createBrowserPhotoFormatExtension({photoFormat,i18n,gallery:()=>opened++,uiConfiguration:config})(doc,{units});return name=>all(n).find(x=>x.dataset?.photoControl===name);};
- for(const [key,name] of [['photo.toys','toys'],['photo.transparent','transparent'],['photo.gallery','gallery'],['command.61404','gallery'],['menu.file.picture_gallery','gallery']]){const find=built({hidden:[key]});assert.equal(find(name),undefined,key);assert.equal(find('format'),undefined,key);}
- assert.equal(built({disabled:['photo.toys']})('toys').children[0].disabled,true);assert.equal(built({disabled:['photo.transparent']})('transparent').children[0].disabled,true);assert.equal(built({disabled:['photo.gallery']})('gallery').disabled,true);assert.equal(built({disabled:['command.61404']})('gallery'),undefined);
+ for(const [key,name] of [['photo.toys','toys'],['photo.transparent','transparent'],['photo.name_tags','nameTags'],['photo.gallery','gallery'],['command.61404','gallery'],['menu.file.picture_gallery','gallery']]){const find=built({hidden:[key]});assert.equal(find(name),undefined,key);assert.equal(find('format'),undefined,key);}
+ assert.equal(built({disabled:['photo.toys']})('toys').children[0].disabled,true);assert.equal(built({disabled:['photo.transparent']})('transparent').children[0].disabled,true);assert.equal(built({disabled:['photo.name_tags']})('nameTags').children[0].disabled,true);assert.equal(built({disabled:['photo.gallery']})('gallery').disabled,true);assert.equal(built({disabled:['command.61404']})('gallery'),undefined);
  assert.equal(all(createBrowserPhotoFormatExtension({photoFormat,i18n})(doc,{units})).find(x=>x.dataset?.photoControl==='gallery'),undefined);
  const locked=built({disabled:['photo.toys']})('toys').children[0];locked.checked=false;locked.listeners.change();assert.equal(photoFormat.toys,true);
 });
@@ -94,5 +104,5 @@ test('the Case camera\'s zone is placed while a Case runs input and follows its 
  options.input(actor);options.endUpdate();assert.deepEqual(events.at(-1),['place',[300,500,325,523],true],'placed again');assert.equal(d.flag29,0,'placing asks for no photo');
 });
 test('Reset rooms removes photo preference only after successful Close without touching pet storage',async()=>{
- for(const accepted of [false,true]){const values=new Map([[BROWSER_PHOTO_FORMAT_KEY,'png'],[BROWSER_PHOTO_TOYS_KEY,'false'],[BROWSER_PHOTO_TRANSPARENT_KEY,'true'],['petz-native.pet-heads.v1','keep']]);let release,reloads=0;const result=resetBrowserGame({scope:'rooms',storage:{get length(){return values.size;},key:i=>[...values.keys()][i],getItem:k=>values.get(k),removeItem:k=>values.delete(k)},indexedDB:{open(){assert.fail('pet storage touched');}},close:()=>new Promise(r=>release=r),reload:()=>reloads++});assert.equal(values.get(BROWSER_PHOTO_FORMAT_KEY),'png');release(accepted);assert.equal(await result,accepted);for(const key of [BROWSER_PHOTO_FORMAT_KEY,BROWSER_PHOTO_TOYS_KEY,BROWSER_PHOTO_TRANSPARENT_KEY])assert.equal(values.has(key),!accepted,key);assert.equal(values.get('petz-native.pet-heads.v1'),'keep');assert.equal(reloads,Number(accepted));}
+ for(const accepted of [false,true]){const values=new Map([[BROWSER_PHOTO_FORMAT_KEY,'png'],[BROWSER_PHOTO_TOYS_KEY,'false'],[BROWSER_PHOTO_TRANSPARENT_KEY,'true'],[BROWSER_PHOTO_NAME_TAGS_KEY,'true'],['petz-native.pet-heads.v1','keep']]);let release,reloads=0;const result=resetBrowserGame({scope:'rooms',storage:{get length(){return values.size;},key:i=>[...values.keys()][i],getItem:k=>values.get(k),removeItem:k=>values.delete(k)},indexedDB:{open(){assert.fail('pet storage touched');}},close:()=>new Promise(r=>release=r),reload:()=>reloads++});assert.equal(values.get(BROWSER_PHOTO_FORMAT_KEY),'png');release(accepted);assert.equal(await result,accepted);for(const key of [BROWSER_PHOTO_FORMAT_KEY,BROWSER_PHOTO_TOYS_KEY,BROWSER_PHOTO_TRANSPARENT_KEY,BROWSER_PHOTO_NAME_TAGS_KEY])assert.equal(values.has(key),!accepted,key);assert.equal(values.get('petz-native.pet-heads.v1'),'keep');assert.equal(reloads,Number(accepted));}
 });

@@ -210,6 +210,9 @@ class OddballzImageTests(unittest.TestCase):
         for code in probe.EGGS:
             manifest['files'][f'cat-waves/{code}/voice'] = dict(file=digest+'.bin', size=len(payload), sha256=digest,
                                                                  voice={'waves': 1, 'size': 1})
+        for key, number in probe.PHOTO_PICTURES:
+            manifest['files'][key] = dict(file=digest+'.bin', size=len(payload), sha256=digest, picture={'size': 1, 'sha256': digest},
+                                          source={'game': 'petz', 'module': 'program', 'type': 2, 'name': number, 'path': f'bitmaps/{number}.jxl'})
         routes = {'/games/': ('text/html', b'<a data-game="oddballz">'),
                   '/oddballz/': ('text/html', b'<canvas id="oddballz-playpen">'),
                   probe.BUNDLE+digest+'.bin': ('application/octet-stream', payload),
@@ -300,6 +303,39 @@ class OddballzImageTests(unittest.TestCase):
             # Each of the six added eggs needs its voice as the retail seven do.
             with self.assertRaisesRegex(ValueError, 'Missing creature voice for GZ'):
                 probe.verify_manifest({**manifest, 'files': {key: row for key, row in manifest['files'].items() if key != 'cat-waves/GZ/voice'}})
+            # The Photo window's six pictures: each an item of its own (not in a packet) naming its Petz 5 program bitmap.
+            camera = manifest['files']['photo/camera']
+            for change in [None, {**camera, 'packet': 'start'}, {key: value for key, value in camera.items() if key != 'picture'},
+                           {**camera, 'source': {**camera['source'], 'name': 233}}]:
+                files = {key: row for key, row in manifest['files'].items() if key != 'photo/camera'}
+                if change is not None:
+                    files['photo/camera'] = change
+                with self.subTest(camera=change), self.assertRaisesRegex(ValueError, 'Missing Photo window picture photo/camera'):
+                    probe.verify_manifest({**manifest, 'files': files})
+            with self.assertRaisesRegex(ValueError, 'Missing Photo window picture photo/postcards/4'):
+                probe.verify_manifest({**manifest, 'files': {key: row for key, row in manifest['files'].items() if key != 'photo/postcards/4'}})
+
+    def test_image_page_must_start_the_compiled_oddballz_release_served_immutable_with_brotli(self):
+        entry = '/releases/' + 'a' * 64 + '/oddballz-app.js'
+        page = f'<link rel="stylesheet" href="/releases/{"a" * 64}/oddballz-style.css"><script type="module" src="{entry}"></script>'.encode()
+        good = {'Content-Encoding': 'br', 'Cache-Control': 'public, max-age=31536000, immutable'}
+        asked = []
+
+        def request(path, limit, headers):
+            asked.append((path, headers))
+            return 200, good, b'compiled'
+
+        probe.verify_release_page(page, request)
+        self.assertEqual(asked, [(entry, {'Accept-Encoding': 'br'})])
+        for source in (b'<script type="module" src="/oddballz/app.js"></script>',
+                       page + b'<script type="module" src="/oddballz/app.js"></script>',
+                       page + b'<link rel="stylesheet" href="/oddballz/style.css">'):
+            with self.subTest(page=source), self.assertRaisesRegex(ValueError, 'does not start the compiled'):
+                probe.verify_release_page(source, request)
+        for status, headers, body in ((404, good, b'x'), (200, {**good, 'Cache-Control': 'no-cache'}, b'x'),
+                                      (200, {'Cache-Control': good['Cache-Control']}, b'x'), (200, good, b'')):
+            with self.subTest(status=status, headers=headers, body=body), self.assertRaisesRegex(ValueError, 'immutable release file'):
+                probe.verify_release_page(page, lambda path, limit, asked: (status, headers, body))
 
     def test_disabled_requires_404_including_the_known_real_blob(self):
         paths = []

@@ -31,6 +31,12 @@ animations serve every creature. "hatchable" lists the creatures that hatch (eve
 its egg's script library (creatures/<code>/...) and the textures it names; "cursors" the program's cursor resources by
 number, the item "cursors" their .cur files one after another ("parts": the size and SHA-256 of each). The server sends
 the folder only when the game chooser is on (server/shared/server.py).
+
+With packets (the command line; _pack) the many small items every start reads do not travel one by one: they lie in a
+few packets, one for each egg and one for the shared start set, each a byte file in Petz 5's packet form
+(tools/petz/bundle_jxl.py form, read by web/shared/browser-packet-form.js). "packets" lists them ({file, size, sha256,
+bytes}); a packed item's row has "packet" and "offset" and no "file", and its size and SHA-256 are of the bytes the
+page gets (the bitmap, the WAV file, the resource), which the page checks when it cuts the item out.
 """
 
 from __future__ import annotations
@@ -48,7 +54,7 @@ from server.oddballz.win16 import dialog_bytes, strings_bytes
 
 from tools.petz.assets.pictures import expand, palettes
 from tools.petz.assets.kinds import state_names
-from tools.petz.bundle_jxl import FORMATS_BRIDGE, package
+from tools.petz.bundle_jxl import FORMATS_BRIDGE, form, package
 from tools.oddballz.assets.tree import BUILD_ROOT, TREE_ROOT, TreeError
 from tools.oddballz.assets import module as ne_module
 
@@ -71,6 +77,67 @@ PALETTE = ("common/base", "text/PAL.out")
 CREATURE = {"egg": "WALRET", "code": "WA", "animation": 1, "frame": 0, "textures": ("HAIR10",)}
 # The libraries the shared ODD animations are in (each in one of them).
 ANIMATION_LIBRARIES = ("common/base", "common/retail")
+# Items that stay one file each when the start's items are packed (_pack): the four originals the image's check asks
+# for by their own SHA-256 (deploy/check_oddballz_image.py), the animation set (one large item already), the cursors
+# (a touch-only device reads them later, if at all), the two items of the earlier single creature (unused), and
+# everything the page reads on demand (ON_DEMAND; a voice is told by its row). An egg's own items (EGG_ITEM: its code)
+# go to its packet, everything else to the shared start packet.
+WHOLE = ("creature/header", "creature/animations", "creature/lnz", "creature/scripts", "food/scripts", "brain/defaults", "cursors")
+ON_DEMAND = re.compile(r"(?:help|about|startup|egg-info|playpens|program|photo)/|filmstrips/PLAY\.")
+# The Photo window's pictures, which both games show (owner, 2026-11-22: "Put the postcards assets and camera icon (in
+# the camera UI) as shared assets"; "Move to shared folder"). They are bitmap resources of Petz 5's program, kept once in
+# the tracked trees, in PHOTO_TREE (resources/shared/photo/<number>.jxl): the Petz asset tool writes them there with
+# index.json, the record of what each is and the recipe that rebuilds its bitmap, and rebuilds the original program
+# from the same files (tools/petz/assets/tree.py OUTSIDE), so this tool needs no Petz 5 tree. The bundle carries
+# each as a picture item of its own, read on demand: the camera picture of the Photo window's left box (234, Petz 5's
+# photo dialog control 0x51e), the Postcards window's picture (233) and its four postcards in the window's order (230,
+# 229, 227, 228: Petz 5's word table 63b478).
+PHOTO_TREE = TREE_ROOT.parent / "shared" / "photo"
+PHOTO_PICTURES = (("photo/camera", 234), ("photo/postcard-window", 233), ("photo/postcards/1", 230), ("photo/postcards/2", 229),
+                  ("photo/postcards/3", 227), ("photo/postcards/4", 228))
+EGG_ITEM = re.compile(r"(?:eggs|creatures|cat-waves|cat-sounds|egg-tips|brain/eggs|transforms(?:/textures)?)/([A-Z0-9]{1,8})(?:[/.]|$)")
+
+
+def _pack(files: dict, blobs: dict, codes: set) -> dict:
+    """Move the start's items into packets: the manifest's "packets" ({name: {file, size, sha256, bytes}}).
+
+    A packet's byte file is its items one after another, each as the page reads it: an item that travels as a picture
+    or sound package is a place of the form (kind 0 or 2) holding that package, the size and SHA-256 of what it
+    rebuilds being the place's; any other item lies there as it is. Items of equal bytes share their place. The file
+    is Petz 5's form of that byte file (tools/petz/bundle_jxl.py form), or the byte file itself when no item is a
+    package ("bytes" is then absent). files' rows and blobs are changed in place: a packed row loses "file" and
+    "sound" and names its packet and offset, and a file no row names any more is dropped."""
+    groups = {}
+    for key in sorted(files):
+        if key in WHOLE or "voice" in files[key] or ON_DEMAND.match(key):
+            continue
+        egg = EGG_ITEM.match(key)
+        groups.setdefault(f"eggs/{egg[1]}" if egg and egg[1] in codes else "start", []).append(key)
+    packets = {}
+    for name, keys in groups.items():
+        data, places, packages, laid = bytearray(), [], {}, {}
+        for key in keys:
+            row = files[key]
+            given = row.get("picture") or row.get("sound") or row
+            identity = (given["size"], given["sha256"])
+            if identity not in laid:
+                laid[identity] = len(data)
+                if given is row:
+                    data += blobs[row["file"]]
+                else:
+                    places.append((len(data), given["size"], given["sha256"]))
+                    packages[given["sha256"]] = (0 if "picture" in row else 2, blobs[row["file"]])
+                    data += bytes(given["size"])
+            files[key] = {**{field: value for field, value in row.items() if field not in ("file", "sound")},
+                          "packet": name, "offset": laid[identity], "size": given["size"], "sha256": given["sha256"]}
+        made = form(bytes(data), places, {}, packages) if places else bytes(data)
+        digest = sha256(made).hexdigest()
+        blobs[digest + ".bin"] = made
+        packets[name] = {"file": digest + ".bin", "size": len(made), "sha256": digest, **({"bytes": len(data)} if places else {})}
+    named = {row["file"] for row in (*files.values(), *packets.values()) if "file" in row}
+    for stale in [name for name in blobs if name not in named]:
+        del blobs[stale]
+    return packets
 
 
 def sound_packages(waves: dict[str, bytes]) -> dict[str, bytes]:
@@ -273,11 +340,32 @@ def _program_bitmap(tree, entries, picture, key, number):
             source={'module':'program','type':2,'name':number,'path':path,'size':entry['size'],'sha256':entry['sha256']})
 
 
-def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: bool = False) -> dict:
-    """Write the bundle; the manifest."""
+def _photo_pictures(tree: Path) -> list:
+    """[(item name, resource number, the picture's file, its recipe, where Petz 5's program has it)] of PHOTO_PICTURES
+    in their folder (tree), by the record the Petz asset tool writes beside them (index.json). Each is a 24-bit bitmap
+    resource: its recipe rebuilds the resource behind a BMP file header."""
+    if not (tree / "index.json").is_file():
+        raise TreeError(f"{tree} is not the folder the Photo window's pictures come from (no index.json)")
+    rows, found = json.loads((tree / "index.json").read_text(encoding="utf-8")).get("files", []), []
+    for key, number in PHOTO_PICTURES:
+        row = next((row for row in rows if (row.get("module"), row.get("type"), row.get("name")) == ("program", 2, number)), {})
+        record = row.get("picture")
+        if (not isinstance(record, dict) or record.get("bits") != 24 or record.get("size") != row.get("size", 0) + 14
+                or not (tree / str(row.get("file"))).is_file()):
+            raise TreeError(f"{tree} has no program bitmap {number} for the Photo window")
+        found.append((key, number, tree / row["file"], record, row["path"]))
+    return found
+
+
+def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: bool = False, packets: bool = False,
+           photo_tree: Path | None = None) -> dict:
+    """Write the bundle; the manifest. packets: the start's items travel in packets (_pack), as the command line
+    writes them; without it every item is one file. photo_tree: the folder the Photo window's pictures come from
+    (PHOTO_PICTURES; the command line names PHOTO_TREE); without it the bundle has none of them."""
     tree, out = Path(tree), Path(out)
     if not (tree / "index.json").is_file():
         raise TreeError(f"{tree} is not an Oddballz asset tree (no index.json)")
+    photo_pictures = _photo_pictures(Path(photo_tree)) if photo_tree is not None else []  # refused before anything is built
     table, files, blobs, sounds, voices = palettes(tree), {}, {}, [], {}
 
     def put(name: str, data: bytes, **more) -> None:
@@ -389,6 +477,8 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
             stem = Path(row["tree"]).stem
             picture(f"playpens/{stem}.bmp", tree / row["tree"], row["picture"])
             playpens.append(stem)
+    for key, number, path, record, where in photo_pictures:
+        picture(key, path, record, source={"game": "petz", "module": "program", "type": 2, "name": number, "path": where})
 
     modules = {}
 
@@ -836,6 +926,8 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
             del blobs[digest + ".bin"]
     for name, rows in voices.items():
         put(name, _voice_item(rows, packages), voice={"waves": len(rows), "size": sum(entry["size"] for _, _, entry, _ in rows)})
+    if packets:
+        manifest["packets"] = _pack(files, blobs, {egg["code"] for egg in eggs})
     out.mkdir(parents=True, exist_ok=True)
     for name, data in blobs.items():
         if not (out / name).is_file() or (out / name).read_bytes() != data:

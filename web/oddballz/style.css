@@ -48,13 +48,16 @@ dialog:not([data-native-dialog-id]){position:fixed;inset:0;margin:auto;height:fi
 p:empty{display:none}
 #oddballz-stage{position:relative;flex:1;min-height:0;overflow:hidden}
 img,canvas{image-rendering:pixelated}
-canvas{position:absolute;display:block;touch-action:none;user-select:none}
+canvas{position:absolute;display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas[hidden]{display:none}
 #oddballz-stage>p{position:absolute;inset:0;height:fit-content;margin:auto;padding:16px;text-align:center}
 #oddballz-toys{min-height:2rem;padding:.2rem .65rem}
 #odd-photo-dialog,#odd-camera-notice{color-scheme:light;background:#f7f5ef;color:#173739;border:2px solid #316767;border-radius:5px;max-width:calc(100vw - 1rem);max-height:85dvh;overflow:auto}
 #odd-photo-dialog h2,#odd-camera-notice h2{margin:0 0 .5rem;font-size:1.1rem}
-#odd-photo-preview{position:static;max-width:100%;max-height:50dvh;object-fit:contain;margin:auto;touch-action:auto}
+#odd-photo-preview,#odd-photo-camera,#odd-postcard-picture,#odd-postcard-card{position:static;max-width:100%;max-height:50dvh;object-fit:contain;margin:auto;touch-action:auto}
+/* The Postcards window's three choices: each button shows its postcard, whole, inside the button's edge. */
+#odd-postcard-dialog button:has(>canvas){padding:3px}
+#odd-postcard-dialog button>canvas{position:static;width:100%;height:100%;touch-action:auto;pointer-events:none}
 #oddballz-photos{color-scheme:light;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:.75rem;border:0;background:transparent}
 #oddballz-photos canvas{position:static;touch-action:auto}
 #oddballz-photos [data-gallery-big] canvas{touch-action:inherit}

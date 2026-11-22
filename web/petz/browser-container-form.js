@@ -1,7 +1,7 @@
 // A player's container file kept as a form (port addition; docs converted-formats.md, "Containers"). A breed file
 // (.cat / .dog, a program module) and a playscene made in the Editor (.env) hold Windows bitmaps and WAV sounds inside
 // them. Where it is clearly smaller, such a file is kept in this browser as the byte-file form of the game's own
-// files (native-application-jxl.js, 'PZJF'): the file without those parts, and each different part as a package of the
+// files (../shared/browser-packet-form.js, 'PZJF'): the file without those parts, and each different part as a package of the
 // picture keeper (browser-picture-keep.js: a bitmap as its JPEG XL package, a PCM sound as its sound package). The
 // stores (Local Files, playscenes, mod packs) swap the file for its form and rebuild it, checked against the file's
 // SHA-256, for the game, a download and a backup; record IDs, sizes and hashes stay the file's.
@@ -14,9 +14,9 @@
 //   saved (about a quarter of a second for each megabyte of bitmap, a twentieth for each megabyte of sound), so a file
 //   with little to gain stays as it is. The form is rebuilt once and compared byte for byte before it is answered.
 // - A stored form could be altered: the reader checks its layout against the file's size before anything is decoded
-//   (native-application-jxl.js), each unpacker checks its package (browser-picture-jxl.js, browser-sound-flac.js), and
+//   (browser-packet-form.js), each unpacker checks its package (browser-picture-jxl.js, browser-sound-flac.js), and
 //   the rebuilt file is admitted by its SHA-256 only. A form never gives a wrong file.
-import {rebuildNativeApplicationJxl,writeNativeApplicationJxl} from './native-application-jxl.js';
+import {rebuildNativeApplicationJxl,writeNativeApplicationJxl} from '../shared/browser-packet-form.js';
 import {browserPictureKeeper,browserSoundFile,browserSoundKept} from '../shared/browser-picture-keep.js';
 export const BROWSER_CONTAINER_FORM_GAIN=8,BROWSER_CONTAINER_FORM_LEAST=4096,BROWSER_CONTAINER_MAX_BYTES=64*1024*1024;
 const ROW=17,PLACES=65536; //a place's 12 bytes, its package's length and kind; the reader's bound on places

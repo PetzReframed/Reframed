@@ -44,7 +44,7 @@ from deploy.check_oddballz_image import VISIBLE_CAT_POINT
 from deploy.server import GameServer, production_handler
 from server.shared.crash_reports import CrashReportConfig
 from server.shared.server import PetzHTTPServer, handler_for
-from tools.oddballz.assets.bundle import bundle
+from tools.oddballz.assets.bundle import PHOTO_TREE, bundle
 from tools.oddballz.assets.tree import TREE_ROOT
 from tools.petz.assets.kinds._graphics import png
 from server.oddballz import ballz as original_ballz
@@ -76,6 +76,9 @@ LOOK = """async()=>{const canvas=document.getElementById('oddballz-playpen'),box
 DRAWN = "()=>!document.getElementById('oddballz-playpen').hidden||document.getElementById('oddballz-playpen-note').textContent!==''"
 UPDATES = "()=>Number(document.getElementById('oddballz-playpen').dataset.updates)"
 DATA = "()=>({...document.getElementById('oddballz-playpen').dataset})"
+# The scenarios on a paused clock count their updates in the 30 ms the program's timer asks for: Game Speed's "timer"
+# value (stored only, no menu row), kept before the page starts (the default is the original's 54.925 ms: web/oddballz/game-speed.js).
+TIMER_SPEED = "try{localStorage.setItem('oddballz.game-speed','timer');}catch{}"
 # Chromium's touch input creates an active pointer that the canvas can capture.
 # Playwright's touchscreen helper supports taps only.
 def send_touch(session, kind, x, y):
@@ -88,9 +91,38 @@ SETTLED = """([w,h])=>{const r=document.getElementById('oddballz-stage').getBoun
  return innerWidth===w&&innerHeight===h&&document.getElementById('oddballz-playpen').dataset.stage===Math.max(375,Math.floor(W/z))+'x'+Math.max(300,Math.floor(H/z));}"""
 
 
+def item_file(manifest, key):
+    """The bundle file an item travels in: its own, or its packet's (tools/oddballz/assets/bundle.py _pack)."""
+    row = manifest['files'][key]
+    return row['file'] if 'file' in row else manifest['packets'][row['packet']]['file']
+
+
+def packed_item(manifest, key, data):
+    """An item that travels as it is (no picture or sound package), from its bundle file's bytes: the file itself, or
+    the item's range of its packet's byte file, cut from the literal bytes of the packet's form
+    (web/shared/browser-packet-form.js) and checked against the item's size and SHA-256."""
+    row = manifest['files'][key]
+    if 'packet' not in row:
+        return data
+    offset, size, packet = row['offset'], row['size'], manifest['packets'][row['packet']]
+    if 'bytes' in packet:
+        assert data[:4] == b'PZJF' and data[4] in (1, 2), key
+        places, packages = struct.unpack_from('<II', data, 8)
+        before = 0
+        for at in range(16, 16 + 12 * places, 12):
+            start, length, _ = struct.unpack_from('<III', data, at)
+            assert start + length <= offset or start >= offset + size, key
+            if start < offset:
+                before += length
+        offset += 16 + 12 * places + packages * (5 if data[4] == 2 else 4) - before
+    item = data[offset:offset + size]
+    assert (len(item), sha256(item).hexdigest()) == (size, row['sha256']), key
+    return item
+
+
 def shelf_frame_middle(folder, name):
     """Read the authored frame's centre relative to ShlfA from the exported SHLF table."""
-    manifest = json.loads((folder / 'manifest.json').read_text(encoding='utf-8')); table = (folder / manifest['files']['filmstrips/SHLF.flh']['file']).read_bytes()
+    manifest = json.loads((folder / 'manifest.json').read_text(encoding='utf-8')); table = packed_item(manifest, 'filmstrips/SHLF.flh', (folder / item_file(manifest, 'filmstrips/SHLF.flh')).read_bytes())
     frames = {}
     for index in range(struct.unpack_from('<H', table, 4)[0]):
         offset = 12 + 40 * index
@@ -585,6 +617,7 @@ def open_playpen_startup_screens(page):
 def modern_grub(browser, origin, folder, manifest, out):
     """Drive the visible grab through the normal page, checking moving pixels and original requests."""
     context = browser.new_context(**SIZES['desktop'])
+    context.add_init_script(TIMER_SPEED)
     page = None
     try:
         page = context.new_page()
@@ -594,7 +627,7 @@ def modern_grub(browser, origin, folder, manifest, out):
         texture_keys = {f'textures/{stem}.bmp' for food in manifest['foods'] if food['type'] in (9, 10, 11)
                         for stem in food['textures']}
         assert texture_keys, 'the Grub models must have authored textures'
-        required = {manifest['files'][key]['file'] for key in texture_keys | {
+        required = {item_file(manifest, key) for key in texture_keys | {
             'filmstrips/SHLF.flh', 'filmstrips/SHLF.flm', 'tips/565', 'tips/566', 'sounds/EC_IRSO1',
             'egg-info/strings/582', 'popup/strings/583', 'popup/strings/588', 'popup/strings/589'}}
         painter_modules = {origin + '/oddballz/text-tips-canvas.js', origin + '/shared/browser-palette-platform.js'}
@@ -1068,6 +1101,7 @@ def phone_empty_camera_notice(page, look, middle):
 
 def phone_info_tap(browser, origin, middle, cursor_file, label, out=None, ball_middle=None, camera_middle=None):
     context = browser.new_context(**SIZES['phone'], locale='en-US', timezone_id='UTC')
+    context.add_init_script(TIMER_SPEED)
     page = None
     try:
         page = context.new_page()
@@ -1198,8 +1232,8 @@ def phone_menu_geometry(page):
             if name == 'options':
                 # Reveal the submenu's row using only the dropdown's own scroll area; it opens in place.
                 menu.evaluate('list=>list.scrollTop=list.scrollHeight')
-                tap_control(menu.locator(':scope > [aria-haspopup=menu]'))
-            state = menu.evaluate("""(list, last) => {
+                tap_control(menu.locator(':scope > [aria-haspopup=menu]:not([data-port-command])'))
+            reach = """(list, last) => {
             const bar = document.getElementById('oddballz-menubar').getBoundingClientRect();
             const button = list.querySelector(`[data-ui-command="${last}"]`);
             list.scrollTop = list.scrollHeight;
@@ -1209,9 +1243,16 @@ def phone_menu_geometry(page):
               reachable:rect.width > 0 && rect.height > 0 && rect.top >= panel.top - 1 && rect.bottom <= panel.bottom + 1 &&
                 document.elementFromPoint((rect.left + rect.right)/2, (rect.top + rect.bottom)/2) === button,
               scroll:list.scrollTop};
-            }""", last)
+            }"""
+            state = menu.evaluate(reach, last)
             assert all(state[key] for key in ('open','below','inside','reachable')), (width,height,name,state)
             result[name] = state
+            if name == 'options':
+                # Game Speed, the shared bar's own submenu, ends the menu after it: its last row (3x, command 61608)
+                # is reachable too. Opened in place and not chosen: the speed stays as it is.
+                tap_control(menu.locator(':scope > [data-port-command="game-speed"]'))
+                speed = menu.evaluate(reach, 61608)
+                assert all(speed[key] for key in ('open','below','inside','reachable')), (width,height,'game speed',speed)
             close_menu()
         reader = page.locator('#oddballz-help-dialog')
         tap_heading('help')
@@ -1383,9 +1424,58 @@ def phone_zott_return(page, dispatch, look, middle):
                 returned=after['states'], savedSlots=slots)
 
 
+def phone_long_hold_lift(page, dispatch, look):
+    """One finger held still on the hatched creature becomes the right button and lifts it (app.js
+    ODDBALLZ_TOUCH_HOLD_MS, 500 ms of the page's clock; an update is 30 ms here). The finger then carries it a little
+    way from the Shelf and lets it go on the floor. No second contact is sent."""
+    states = []
+    for band in (-1, 1, 0, 2, -1):
+        point = page.evaluate(VISIBLE_CAT_POINT, band)
+        if not point:
+            one_update(page)
+            continue
+        contact = walret_touch_points(look, tuple(point))[:1]
+        dispatch('touchStart', contact)
+        touch_arrived(page, look, contact[0])
+        for ticks in range(1, 31):
+            one_update(page)
+            states.append(page.evaluate(DATA)['states'])
+            if states[-1].endswith(',35'):
+                break
+        if states[-1].endswith(',35'):
+            break
+        # The creature walked out from under the still finger before the hold time: try where it is now.
+        dispatch('touchEnd', [])
+        one_update(page); one_update(page)
+    else:
+        raise AssertionError(('a long hold with one finger did not lift Walret', states, page_state(page)))
+    # A press alone must not lift: the hold time is about seventeen 30 ms updates.
+    assert ticks >= 12, ('one finger lifted Walret before the hold time', ticks, states)
+    assert page.evaluate('()=>window.funnelContacts()')[0] == 1, 'the lift used a single contact'
+    x, y = point
+    carried = (max(0, x - 24), y)
+    moved = walret_touch_points(look, carried)[:1]
+    dispatch('touchMove', moved)
+    arrived = touch_arrived(page, look, moved[0])
+    one_update(page); one_update(page)
+    held = page.evaluate(DATA)
+    assert arrived and held['states'].endswith(',35'), ('the lifted Walret did not stay with the moving finger', carried, held)
+    dispatch('touchEnd', [])
+    for _ in range(300):
+        one_update(page)
+        loose = page.evaluate(DATA)
+        if not loose['states'].endswith((',35', ',36')) and page.evaluate(VISIBLE_CAT_POINT, -1):
+            break
+    else:
+        raise AssertionError(('Walret was not let go when the single finger lifted', page_state(page)))
+    assert loose['egg'] == 'WA' and loose['creature'], loose
+    return dict(updatesHeld=ticks, liftedState=held['states'], releasedState=loose['states'])
+
+
 def phone_walret_return(browser, origin, out, zott_middle):
     """Hatch Walret using one finger and return it to the funnel using two real touch contacts."""
     context = browser.new_context(**SIZES['phone'], timezone_id='UTC')
+    context.add_init_script(TIMER_SPEED)
     page = context.new_page()
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
@@ -1413,6 +1503,7 @@ def phone_walret_return(browser, origin, out, zott_middle):
         def dispatch(kind, points):
             session.send('Input.dispatchTouchEvent', dict(type=kind, touchPoints=points))
 
+        long_hold = phone_long_hold_lift(page, dispatch, first)
         for band in (-1, 1, 0, 2, -1):
             point = page.evaluate(VISIBLE_CAT_POINT, band)
             if point:
@@ -1555,7 +1646,7 @@ def phone_walret_return(browser, origin, out, zott_middle):
             time.sleep(.05)
         verify_phone_walret_second_hatch(stored, home, second_held, hatching, active, saved)
         assert not errors, errors
-        return dict(egg='WA', heldState=held['states'], dropPoint=actual, firstReturnPrompt=True, recalledEgg=recalled['egg'], zott=zott,
+        return dict(egg='WA', longHold=long_hold, heldState=held['states'], dropPoint=actual, firstReturnPrompt=True, recalledEgg=recalled['egg'], zott=zott,
                     secondVisit=dict(slot='1/6', savedAge=stored['age'], returnedAge=saved['age'],
                                      day=saved['day'], creature=active['creature'], state=active['states'],
                                      visiblePoint=active['visiblePoint']))
@@ -1723,18 +1814,92 @@ def dynaroo_album_photo(page, folder, out):
         }""")
     first = preview()
     # Every photo is kept as it is taken, as in Petz 5: the dialog has no Save, Cancel, Help or Auto Save Photos,
-    # General Options has no Auto Save Photos row, and Petz 5's Background, Toyz and Transparent boxes and Gallery
-    # button stand in the dialog: the boxes in one row, in that order, as kept at first (the original photo: toys,
-    # the plain colour, nothing clear).
+    # General Options has no Auto Save Photos row. The window is Petz 5's Petz Photo window (owner, 2026-11-22): its
+    # four buttons under Oddballz's names (the next and all-together ones and Postcards disabled, Postcards with its
+    # reason), and Petz 5's boxes in its two rows, Background and Toyz above Transparent and Name tags, as kept at
+    # first (the original photo: toys, the plain colour, nothing clear, no name tag), and Gallery.
     removed = page.locator('#odd-photo-save, #odd-photo-cancel, #odd-photo-help, #odd-photo-auto, #odd-general-photo').evaluate_all('list=>list.map(node=>node.id)')
     assert removed == [], ('controls the Photo dialog and General Options no longer have', removed)
-    buttons = dialog.get_by_role('button').evaluate_all("list=>list.filter(b=>b.offsetParent&&!b.classList.contains('nd-close')).map(b=>b.textContent)")
-    assert buttons == ['Reshoot', 'Gallery'], ('Photo dialog buttons', buttons)
+    # The pictures both games share (the camera picture and the postcards) are items of a bundle built with the Petz 5
+    # tree beside it (main); the window reads them when it first opens. With them Postcards can be used; without them
+    # it stays disabled and says why.
+    shared = page.evaluate("fetch('/api/oddballz/bundle/manifest.json').then(r=>r.json()).then(m=>'photo/camera' in m.files)")
+    postcards = dialog.locator('#odd-photo-postcards')
+    if shared:
+        for _ in range(200):
+            if postcards.is_enabled():
+                break
+            time.sleep(0.05)
+    buttons = dialog.get_by_role('button').evaluate_all("list=>list.filter(b=>b.offsetParent&&!b.classList.contains('nd-close')).map(b=>[b.textContent,b.disabled,b.title])")
+    assert buttons == [['Take Another Photo', False, ''], ['Take Next Oddballz Photo', True, ''], ['Take All Oddballz Photo', True, ''],
+                       ['Postcards', False, ''] if shared else ['Postcards', True, 'Postcards are not available in this copy of Oddballz.'],
+                       ['Gallery', False, '']], ('Photo dialog buttons', shared, buttons)
     gallery = dialog.locator('[data-photo-control="gallery"]')
-    boxes = dialog.evaluate("""d=>['background','toys','transparent'].map(name=>{const label=d.querySelector(`[data-photo-control="${name}"]`),
+    boxes = dialog.evaluate("""d=>['background','toys','transparent','nameTags'].map(name=>{const label=d.querySelector(`[data-photo-control="${name}"]`),
       box=label.querySelector('input'),r=label.getBoundingClientRect();return [label.textContent,box.checked,box.disabled,Math.round(r.left),Math.round(r.top),r.width>0&&r.height>0];})""")
-    assert [row[:3] for row in boxes] == [['Background', False, False], ['Toyz', True, False], ['Transparent', False, False]], boxes
-    assert all(row[5] for row in boxes) and boxes[0][3] < boxes[1][3] < boxes[2][3] and len({row[4] for row in boxes}) == 1 and gallery.is_visible(), boxes
+    assert [row[:3] for row in boxes] == [['Background', False, False], ['Toyz', True, False], ['Transparent', False, False], ['Name tags', False, False]], boxes
+    assert all(row[5] for row in boxes) and gallery.is_visible(), boxes
+    assert boxes[0][3] == boxes[2][3] < boxes[1][3] == boxes[3][3] and boxes[0][4] == boxes[1][4] < boxes[2][4] == boxes[3][4], ('two rows of two boxes', boxes)
+    # Every control stands at its place in the layout Petz 5's window has (shared/browser-photo-options.js), in the
+    # dialog units of the window's font.
+    misplaced = dialog.evaluate("""async d=>{
+      const [{BROWSER_PHOTO_DIALOG},{classicDialogUnits}]=await Promise.all([import('/shared/browser-photo-options.js'),import('/shared/browser-classic-dialog-layout.js')]);
+      const u=classicDialogUnits(document,{face:'MS Sans Serif',size:8}),own={take:'#odd-photo-reshoot',next:'#odd-photo-next',all:'#odd-photo-all',
+        postcards:'#odd-photo-postcards',note:'#odd-photo-message',photo:'#odd-photo-preview',camera:'#odd-photo-camera'};
+      return Object.entries(BROWSER_PHOTO_DIALOG.places).filter(([name,[x,y,width,height]])=>{
+        const s=d.querySelector(own[name]??`[data-photo-control="${name}"]`)?.style;
+        return !s||s.left!==u.x(x)+'px'||s.top!==u.y(y)+'px'||s.width!==u.x(width)+'px'||s.height!==u.y(height)+'px';}).map(([name])=>name);
+    }""")
+    # (In a window narrower than the dialog it is the phone's one column instead, checked below from a wide window.)
+    desktop = page.evaluate("()=>getComputedStyle(document.getElementById('odd-photo-camera')).display!=='none'")
+    assert misplaced == [] or not desktop, ('Photo dialog controls away from the shared layout', misplaced)
+    # The frame at the left has the camera picture Petz 5's window has (42 by 42, its program's bitmap 234), or, in a
+    # bundle without the shared pictures, Oddballz's own camera cut from the Shelf's picture: something is drawn in it.
+    camera = dialog.locator('#odd-photo-camera').evaluate("c=>[c.width,c.height,new Set(c.getContext('2d').getImageData(0,0,c.width,c.height).data).size>2]")
+    assert 0 < camera[0] < 100 and 0 < camera[1] < 100 and camera[2], ('the camera picture', camera)
+    assert not shared or camera[:2] == [42, 42], ('the shared camera picture', camera)
+    if shared:
+        # Postcards: a photo of at most 432 by 306 opens the Postcards window over this one (Petz 5's dialog 225 layout,
+        # the postcard pixel for pixel); a larger one gives Petz 5's message. Nothing is saved here, so the album's
+        # names below stay as they are; keeping a postcard is covered by tests/oddballz/oddballz-postcards.test.mjs.
+        postcards.click()
+        card = page.locator('#odd-postcard-dialog')
+        if first['size'][0] <= 432 and first['size'][1] <= 306:
+            card.wait_for(state='visible', timeout=10000)
+            look = card.evaluate("""async d=>{
+              const [{BROWSER_POSTCARD_DIALOG},{classicDialogUnits}]=await Promise.all([import('/shared/browser-postcards.js'),import('/shared/browser-classic-dialog-layout.js')]);
+              const u=classicDialogUnits(document,{face:'MS Sans Serif',size:8}),id=name=>'#odd-postcard-'+name.replace(/choice(\\d)/,'choice-$1');
+              const misplaced=Object.entries(BROWSER_POSTCARD_DIALOG.places).filter(([name,[x,y,width,height]])=>{const s=d.querySelector(id(name))?.style;
+                return !s||s.left!==u.x(x)+'px'||s.top!==u.y(y)+'px'||s.width!==u.x(width)+'px'||s.height!==u.y(height)+'px';}).map(([name])=>name);
+              const c=d.querySelector('#odd-postcard-card'),r=c.getBoundingClientRect(),w=d.getBoundingClientRect(),scale=w.width/d.offsetWidth;
+              const colours=canvas=>new Set(canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data).size;
+              return {misplaced,card:[c.width,c.height,Math.round(r.width/scale),Math.round(r.height/scale)],inside:r.right<=w.right+1&&r.bottom<=w.bottom+1,
+                choices:[0,1,2].map(n=>{const canvas=d.querySelector('#odd-postcard-choice-'+n+' canvas');return [canvas.width,canvas.height,colours(canvas)>2];}),
+                picture:[d.querySelector('#odd-postcard-picture').width,d.querySelector('#odd-postcard-picture').height],
+                buttons:[...d.querySelectorAll('button:not(.nd-close)')].filter(b=>b.textContent.trim()).map(b=>b.textContent.trim())};
+            }""")
+            assert look['misplaced'] == [] and look['card'] == [432, 306, 432, 306] and look['inside'], ('Postcards window layout', look)
+            assert look['choices'] == [[432, 306, True]] * 3 and look['picture'] == [42, 42], ('Postcards pictures', look)
+            assert look['buttons'] == ['<', '>', 'Browse For Picture', 'Save', 'Cancel', 'Up', 'Right', 'Left', 'Down'], look['buttons']
+            pixels = "c=>Array.from(new Uint8Array(c.getContext('2d').getImageData(0,0,c.width,c.height).data.buffer)).reduce((sum,v,i)=>(sum+v*(i%251+1))%1000000007,0)"
+            plain = card.locator('#odd-postcard-card').evaluate(pixels)
+            card.locator('#odd-postcard-choice-0').click()
+            chosen = card.locator('#odd-postcard-card').evaluate(pixels)
+            card.locator('#odd-postcard-right').click()
+            moved = card.locator('#odd-postcard-card').evaluate(pixels)
+            assert len({plain, chosen, moved}) == 3, ('a postcard choice and a move must each change the postcard', plain, chosen, moved)
+            assert not dialog.is_visible(), 'the Photo dialog is hidden while the Postcards window is open, as in Petz 5'
+            card.locator('#odd-postcard-cancel').click()
+            card.wait_for(state='hidden', timeout=10000)
+            dialog.wait_for(state='visible', timeout=10000)
+            assert preview() == first, 'the Photo dialog came back with another photo'
+        else:
+            notice = page.get_by_role('alertdialog', name='Oddballz Photo')
+            notice.wait_for(state='visible', timeout=10000)
+            assert notice.locator('#odd-camera-notice-text').inner_text() == 'Postcards are limited to 432 by 306 pixels or less'
+            notice.locator('#odd-camera-notice-ok').click()
+            assert not card.is_visible()
+        dialog.locator('#odd-photo-reshoot').focus()
     line = dialog.locator('#odd-photo-message')
     def kept():
         for _ in range(200):
@@ -1838,6 +2003,40 @@ def dynaroo_album_photo(page, folder, out):
     assert (line.text_content() or '') == '', 'a photo that was not kept must not say it is'
     page.keyboard.press('Enter')  # Reshoot is still focused: this photo is kept as oddz2.
     kept()
+    # On a phone-sized window the dialog is Petz 5's one column (shared/browser-mobile-layout.js browserPhotoPhoneColumn):
+    # every control a target at least 44 pixels high inside the window's width, none over another, the camera picture
+    # left out. The window's own size again: every control back at its place in the shared layout.
+    # The browser window itself is not resized: that resizes the stage (the playpen's ResizeObserver, a window resize
+    # to the game), which moves the Shelf and the creature under the fixed points the rest of this sequence uses (a
+    # real resize to 390 by 844 and back made the later return through the funnel miss). The dialogs alone are told
+    # a phone's width: their fit reads window.innerWidth at a resize event, while the game page measures the visual
+    # viewport and the stage its own box, so neither changes.
+    narrow = """w=>{
+      if(w===null){const own=window.__oddInnerWidth;delete window.__oddInnerWidth;if(own)Object.defineProperty(window,'innerWidth',own);else delete window.innerWidth;}
+      else{window.__oddInnerWidth=Object.getOwnPropertyDescriptor(window,'innerWidth');Object.defineProperty(window,'innerWidth',{configurable:true,get:()=>w});}
+      window.dispatchEvent(new Event('resize'));}"""
+    stage_before = page.evaluate(DATA)
+    if desktop: page.evaluate(narrow, 390)
+    column = "()=>getComputedStyle(document.getElementById('odd-photo-camera')).display==='none'"
+    page.wait_for_function(column, timeout=10000)
+    rows = dialog.evaluate("""d=>['#odd-photo-reshoot','#odd-photo-next','#odd-photo-all','#odd-photo-postcards','[data-photo-control="background"]','[data-photo-control="toys"]',
+      '[data-photo-control="transparent"]','[data-photo-control="nameTags"]','[data-photo-control="gallery"]'].map(s=>{const r=d.querySelector(s).getBoundingClientRect();return [s,r.left,r.top,r.width,r.height];})""")
+    for name, left, top, width, height in rows:
+        assert height >= 43.99 and left >= 0 and left + width <= 390, ('a phone row of the Photo dialog', name, left, top, width, height)
+    ordered = sorted(rows, key=lambda row: (row[2], row[1]))
+    for one, two in zip(ordered, ordered[1:]):
+        assert one[2] + one[4] <= two[2] + 0.01 or one[1] + one[3] <= two[1] + 0.01, ('phone rows overlap', one, two)
+    assert dialog.evaluate("d=>{const r=d.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=0;}"), 'the phone panel is inside the window'
+    if desktop:
+        page.evaluate(narrow, None)
+        page.wait_for_function("()=>getComputedStyle(document.getElementById('odd-photo-camera')).display!=='none'", timeout=10000)
+        assert dialog.evaluate("""async d=>{
+          const [{BROWSER_PHOTO_DIALOG},{classicDialogUnits}]=await Promise.all([import('/shared/browser-photo-options.js'),import('/shared/browser-classic-dialog-layout.js')]);
+          const u=classicDialogUnits(document,{face:'MS Sans Serif',size:8}),[x,y,width,height]=BROWSER_PHOTO_DIALOG.places.take,s=d.querySelector('#odd-photo-reshoot').style;
+          return s.left===u.x(x)+'px'&&s.top===u.y(y)+'px'&&s.width===u.x(width)+'px'&&s.height===u.y(height)+'px'&&!s.fontSize;}"""), 'the Photo dialog did not return to its own layout'
+    stage_after = page.evaluate(DATA)
+    assert all(stage_after[key] == stage_before[key] for key in ('stage', 'shelf', 'zoom', 'updates', 'creature')), ('the phone step changed the game', stage_before, stage_after)
+    reshoot.focus()
     page.keyboard.press('Escape')  # the close box and Escape close the dialog; the photos stay kept
     dialog.wait_for(state='hidden', timeout=10000)
     choose_menu_command(page, 'file', 61600)
@@ -1863,7 +2062,7 @@ def modern_hatch(browser, origin, folder, manifest, out, code, with_grinnz=False
     entry = next(item for item in manifest['hatchable'] if item['code'] == code)
     assert set(entry['textures']) == textures
     assert entry['brainTables'] == {kind: f'brain/eggs/{code}/{kind.lower()}' for kind in ('RDB', 'SDB')}
-    required = {manifest['files'][key]['file'] for key in
+    required = {item_file(manifest, key) for key in
                 [f'eggs/{code}.flh', f'eggs/{code}.flm', 'creature/header', 'creature/animations',
                  f'creatures/{code}/lnz', f'creatures/{code}/scripts', entry['littleOne']['file'], *entry['brainTables'].values(),
                  *(f'snow/{name}' for name in ('model', 'scripts', 'header', 'animation0', 'animation1')),
@@ -1872,6 +2071,7 @@ def modern_hatch(browser, origin, folder, manifest, out, code, with_grinnz=False
     # real-asset stage fixture. Render/simulation deltas retain their own clock.
     civil_time = '2026-11-18T12:05:00Z'
     context = browser.new_context(**SIZES['desktop'], timezone_id='UTC')
+    context.add_init_script(TIMER_SPEED)
     page = None
     try:
         page = context.new_page()
@@ -2086,24 +2286,27 @@ def verify_egg_brain_delivery(code, manifest, banks, received):
         key = creature['brainTables'][kind]
         assert key == f'brain/eggs/{code}/{kind.lower()}', (code, kind, key)
         item = manifest['files'][key]
-        assert item['source'] == source and item['file'] == url.rsplit('/', 1)[1], (code, kind, item)
-        assert received.get(url) == original, (code, kind, url)
+        assert item['source'] == source and item.get('file', url.rsplit('/', 1)[1]) == url.rsplit('/', 1)[1], (code, kind, item)
+        # A table in its egg's packet has no file of its own: it is cut out of the packet that was served.
+        served = url.rsplit('/', 1)[0] + '/' + item_file(manifest, key)
+        assert served in received and packed_item(manifest, key, received[served]) == original, (code, kind, served)
 
 
 def hatch_installed_egg(browser, origin, folder, out, code, saved_context=None, honker=None):
     """Take the registered egg from its authored tray and wait for its creature to emerge."""
     name, tray, slot = DOWNLOAD_SLOTS[code]
     banks = stock_egg_brain_resources(origin, code)
-    bank_urls = {url for _, _, url in banks.values()}
     received = {}
     context = saved_context or browser.new_context(**SIZES['desktop'], timezone_id='UTC')
+    if saved_context is None:
+        context.add_init_script(TIMER_SPEED)
     page = None
     problems = []
     try:
         page = context.new_page()
         page.on('pageerror', lambda error: problems.append(str(error)))
         def record_bank(reply):
-            if reply.url in bank_urls:
+            if reply.url.startswith(origin + '/api/oddballz/bundle/') and reply.url.endswith('.bin'):
                 received[reply.url] = reply
         page.on('response', record_bank)
         if saved_context is None:
@@ -2307,6 +2510,7 @@ def verify_walret_info(breed, name, age, expected_name, expected_age):
 def durable_walret(browser, origin, out, *, jar_middle, info_middle):
     """Return Walret on two days, then reload while the renamed creature is out on day three."""
     context = browser.new_context(**SIZES['desktop'], timezone_id='UTC')
+    context.add_init_script(TIMER_SPEED)
     page = context.new_page()
     problems = []
     page.on('pageerror', lambda error: problems.append(str(error)))
@@ -2519,10 +2723,19 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
         assert book.locator('#egg-info-notes').input_value() == note
         book.locator('#egg-info-description').press('Enter')
         book.wait_for(state='hidden', timeout=10000)
+        # This restart carries a kept option of each kind: the notes above are a row of the game's database, and
+        # Options > Draw name tags on Oddballz is a preference (set by the menu row's own button, put back after).
+        tags = "()=>[document.getElementById('oddballz-name-tags').getAttribute('aria-pressed'),localStorage.getItem('oddballz.name-tags')]"
+        assert page.evaluate(tags)[0] == 'false', page.evaluate(tags)
+        page.evaluate("()=>document.getElementById('oddballz-name-tags').click()")
+        assert page.evaluate(tags) == ['true', 'true'], page.evaluate(tags)
         page.clock.resume()
         page.reload(); enter(page)
         page.wait_for_function(DRAWN, timeout=120000)
         paused(page)
+        assert page.evaluate(tags) == ['true', 'true'], ('Draw name tags on Oddballz was not kept over a reload', page.evaluate(tags))
+        page.evaluate("()=>document.getElementById('oddballz-name-tags').click()")
+        assert page.evaluate(tags) == ['false', 'false'], page.evaluate(tags)
         book = open_walret_info(expected_name, 'Baby')
         assert book.locator('#egg-info-notes').input_value() == note, 'Walret lost its Egg Info notes on reload'
         # Turning the page commits the edited slot. Cancel on the next page
@@ -2756,7 +2969,8 @@ def local_files_backup(browser, origin, out):
         assert (saved['format'], saved['version']) == ('oddballz-saved-rows', 1) and {'id': 'egg-notes/CHECK', 'text': 'kept by the check'} in saved['rows'], saved
         assert len(saved['rows']) == listed['game']['rows'] and ['oddballz.check-backup', 'kept'] in kept['entries'], (listed, kept)
         assert page.evaluate(ODDBALLZ_DATABASES) == ['oddballz.game.v1', 'oddballz.local-files.v1'], 'a backup makes no database'
-        transfer.locator('button').filter(has_text=re.compile('^Close$')).click(); transfer.wait_for(state='hidden', timeout=10000)
+        assert link.inner_text() == 'Download' and transfer.locator('.nd-msg-buttons > *').count() == 1 and not transfer.locator('select').count(), 'Download is the one bottom button; Oddballz has no choice of game'
+        transfer.get_by_role('button', name='Close', exact=True).click(); transfer.wait_for(state='hidden', timeout=10000)
         assert not errors, errors
         # The browser's data is lost: everything of Oddballz is deleted from another page of the site.
         page.goto(origin + '/api/runtime-config')
@@ -2881,7 +3095,10 @@ def main():
     if args.out: args.out.mkdir(parents=True, exist_ok=True)
     scratch = tempfile.TemporaryDirectory(); root = Path(scratch.name)
     folder = root / 'oddballz-bundle'
-    manifest = bundle(TREE_ROOT, folder, include_food=args.include_food)
+    # As the command line writes the served bundle: with the Photo window's pictures where their shared folder is in
+    # the checkout (one without it gets a bundle without them, and the Photo window's fallback is what is checked).
+    photo_tree = PHOTO_TREE if args.include_food and (PHOTO_TREE / 'index.json').is_file() else None
+    manifest = bundle(TREE_ROOT, folder, include_food=args.include_food, packets=True, photo_tree=photo_tree)
     server = serve(root, folder, args.server == 'production'); origin = f'http://127.0.0.1:{server.server_port}'
     result = {'server': args.server, 'sizes': {}, 'hands': {}}
     try:
@@ -2895,7 +3112,7 @@ def main():
                 result['localFilesBackup'] = local_files_backup(browser, origin, args.out)
                 seen, inputs, tray_ink = {}, {}, {}
                 for name, options in SIZES.items():
-                    context = browser.new_context(**options, timezone_id='UTC'); page = context.new_page(); problems = []
+                    context = browser.new_context(**options, timezone_id='UTC'); context.add_init_script(TIMER_SPEED); page = context.new_page(); problems = []
                     page.on('pageerror', lambda error: problems.append(str(error)))
                     page.on('console', lambda message: problems.append(message.text) if message.type == 'error' else None)
                     page.clock.install(time=LEGACY_CIVIL_TIME)

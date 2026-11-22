@@ -131,7 +131,7 @@ def files_flow(page,dialog,out,name,touch=False,seeded=False):
   page.wait_for_function("s=>[...document.querySelectorAll(s+' [data-local-files-row]')].some(r=>r.innerText.includes('Biscuit'))",arg=LOCAL,timeout=60000)
   petz=page.evaluate(ROWS,LOCAL);assert any(r.startswith('Biscuit the ') for r in petz['rows']) and (petz['usage'] or '').startswith('Yours: 1 file,') and UNAVAILABLE not in petz['usage'],petz
   page.screenshot(path=str(out/f'files-{name}-petz.png'))
-  music=page.locator(LOCAL+' [data-local-files-folders] [role=option]',has_text='Music').first
+  music=page.locator(LOCAL+' [data-local-files-folders] [role=option]',has_text='Songz').first
   if touch:music.tap()
   else:music.click()
   page.wait_for_function("s=>[...document.querySelectorAll(s+' [data-local-files-row]')].some(r=>r.innerText.includes('Tune.wav'))",arg=LOCAL,timeout=60000)

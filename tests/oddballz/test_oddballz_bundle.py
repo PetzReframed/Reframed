@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.oddballz.assets.bundle import BUNDLE_ROOT, FORMAT, bundle, sound_packages
+from tools.oddballz.assets.bundle import BUNDLE_ROOT, FORMAT, PHOTO_PICTURES, PHOTO_TREE, bundle, sound_packages
 from tools.oddballz.assets.tree import BUILD_ROOT, TREE_ROOT, TreeError
 
 HAS_TREE = (TREE_ROOT / 'index.json').is_file()
@@ -134,7 +134,13 @@ class HonkerSourceTests(unittest.TestCase):
         self.assertEqual(([e['code'] for e in legacy['eggs']], [e['code'] for e in legacy['hatchable']]), (['WA'], ['WA']))
         self.assertNotIn('creatures/GZ/lnz', legacy['files'])
         self.assertIn('eggs/GZ.flh', legacy['files'])
-        installed = helper.export(fixture, cli_args=['--include-food'])
+        # The command writes the start's items in packets (bundle.py _pack): the same rows, an egg's in its packet;
+        # the items' own bytes are read below from the export without packets.
+        packed = helper.export(fixture, cli_args=['--include-food'])
+        installed = helper.export(fixture, include_food=True)
+        self.assertEqual({key: value for key, value in packed.items() if key not in ('files', 'packets')},
+                         {key: value for key, value in installed.items() if key != 'files'})
+        self.assertEqual((set(packed['files']), set(packed['packets'])), (set(installed['files']), {'eggs/WA', 'eggs/GZ', 'start'}))
         self.assertNotIn('downloads', legacy)
         self.assertNotIn('downloads', installed)
         self.assertEqual([e['code'] for e in installed['eggs']], ['WA', 'GZ'])
@@ -155,7 +161,9 @@ class HonkerSourceTests(unittest.TestCase):
             entry = files[key]
             self.assertEqual(entry['resource'], {'size':len(raw),'sha256':sha256(raw).hexdigest()})
             self.assertEqual(written[out/entry['file']][:len(raw)],raw)
-        loose = {entry.get('tree'): entry for entry in json.loads((TREE_ROOT / 'index.json').read_text())['files']}
+            self.assertEqual((packed['files'][key]['resource'], packed['files'][key].get('packet')),
+                             (entry['resource'], None if key.startswith('egg-info/') else 'eggs/GZ'), key)
+        loose ={entry.get('tree'): entry for entry in json.loads((TREE_ROOT / 'index.json').read_text())['files']}
         base = {entry.get('file'): entry for entry in json.loads((TREE_ROOT / 'common/base/module.json').read_text())['entries']}
         for stem in ('SUEDE10', 'PURP'):
             row = loose[f'textures/{stem}.jxl']
@@ -816,6 +824,96 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(bundle(TREE_ROOT, self.out), self.manifest)
         self.assertFalse(stale.exists())
         self.assertEqual({path.name: path.stat().st_mtime_ns for path in self.out.iterdir() if path.suffix == '.bin'}, before)
+
+
+class PhotoPictureTests(unittest.TestCase):
+    """The Photo window's pictures (bundle.py PHOTO_PICTURES): Petz 5 program bitmaps, read from the shared folder that
+    keeps the only tracked copy with the Petz asset tool's record, and carried by the Oddballz bundle as picture
+    items read on demand."""
+
+    def photo_folder(self, folder, change=None):
+        rows = [{'file': f'{number}.jxl', 'module': 'program', 'path': f'bitmaps/{number}.jxl', 'type': 2, 'name': number, 'size': 100,
+                 'picture': {'format': 'petz-picture-jxl-v1', 'size': 114, 'sha256': '0' * 64, 'width': 2, 'height': 2, 'bits': 24, 'head': '', 'tail': ''}}
+                for _, number in PHOTO_PICTURES]
+        folder.mkdir(parents=True)
+        for row in rows:
+            (folder / row['file']).write_bytes(b'\xff\x0a' + bytes([row['name']]))
+        if change:
+            change(rows, folder)
+        (folder / 'index.json').write_text(json.dumps({'format': 'petz-outside-files-v1', 'files': rows}), encoding='utf-8')
+        return folder
+
+    def test_the_six_pictures_are_the_petz_program_records_and_anything_else_is_refused(self):
+        from tools.oddballz.assets.bundle import _photo_pictures
+        self.assertEqual(PHOTO_PICTURES, (('photo/camera', 234), ('photo/postcard-window', 233), ('photo/postcards/1', 230),
+                                          ('photo/postcards/2', 229), ('photo/postcards/3', 227), ('photo/postcards/4', 228)))
+        with tempfile.TemporaryDirectory() as temp:
+            tree = self.photo_folder(Path(temp) / 'photo')
+            found = _photo_pictures(tree)
+            self.assertEqual([(key, number) for key, number, _, _, _ in found], list(PHOTO_PICTURES))
+            for _, number, path, record, where in found:
+                self.assertEqual((path, record['size'], where), (tree / f'{number}.jxl', 114, f'bitmaps/{number}.jxl'))
+            changes = {'no record': lambda rows, folder: rows.pop(0),
+                       'no file': lambda rows, folder: (folder / '228.jxl').unlink(),
+                       'a colour table': lambda rows, folder: rows[2]['picture'].update(bits=8),
+                       'another resource size': lambda rows, folder: rows[3].update(size=99),
+                       'another type': lambda rows, folder: rows[5].update(type=3),
+                       'another module': lambda rows, folder: rows[4].update(module='common')}
+            for name, change in changes.items():
+                with self.subTest(name=name), self.assertRaisesRegex(TreeError, 'has no program bitmap 2'):
+                    _photo_pictures(self.photo_folder(Path(temp) / name.replace(' ', '-'), change))
+
+    def test_the_command_line_gives_only_the_served_bundle_of_the_projects_own_tree_the_pictures_by_default(self):
+        # --include-food of the tracked tree is what the workflows publish: it names the shared pictures' folder itself,
+        # so it is refused where that folder is absent. Another tree's bundle, or one without the food owners, has no
+        # pictures unless --photo-tree names their folder.
+        import io
+        from contextlib import redirect_stdout
+        from tools.oddballz.assets import __main__ as command
+        seen = []
+
+        def made(tree, out, **options):
+            seen.append(options['photo_tree'])
+            return {'files': {}, 'packets': {}}
+        for more in ([ '--include-food'], [], ['--include-food', '--tree', 'elsewhere'], ['--tree', 'elsewhere', '--photo-tree', 'pictures']):
+            with patch.object(command, 'bundle', made), patch('sys.argv', ['oddballz_assets', 'bundle', '--out', 'out', *more]), redirect_stdout(io.StringIO()):
+                self.assertEqual(command.main(), 0, more)
+        self.assertEqual(seen, [PHOTO_TREE, None, None, Path('pictures')])
+        self.assertEqual(PHOTO_TREE, TREE_ROOT.parent / 'shared' / 'photo')
+
+    def test_a_missing_picture_folder_is_refused_before_anything_is_written(self):
+        with tempfile.TemporaryDirectory() as temp:
+            tree, out = Path(temp) / 'tree', Path(temp) / 'out'
+            tree.mkdir()
+            (tree / 'index.json').write_text('{}', encoding='utf-8')
+            with self.assertRaisesRegex(TreeError, "not the folder the Photo window's pictures come from"):
+                bundle(tree, out, photo_tree=Path(temp) / 'absent')
+            self.assertFalse(out.exists())
+
+    @unittest.skipUnless(HAS_TREE and (PHOTO_TREE / 'index.json').is_file(), 'needs the committed Oddballz tree and the shared pictures (resources/shared/photo/)')
+    def test_the_served_bundle_carries_each_picture_on_demand_as_the_petz_trees_own_stream(self):
+        records = {row['name']: row for row in json.loads((PHOTO_TREE / 'index.json').read_text(encoding='utf-8'))['files']}
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp)
+            manifest = bundle(TREE_ROOT, out, include_food=True, packets=True, photo_tree=PHOTO_TREE)
+            self.assertEqual(sorted(name for name in manifest['files'] if name.startswith('photo/')), sorted(key for key, _ in PHOTO_PICTURES))
+            for key, number in PHOTO_PICTURES:
+                with self.subTest(key=key):
+                    row, record = manifest['files'][key], records[number]['picture']
+                    self.assertNotIn('packet', row)  # read when the Photo window opens, not at the start
+                    self.assertEqual(row['picture'], {'size': record['size'], 'sha256': record['sha256']})
+                    self.assertEqual(row['source'], {'game': 'petz', 'module': 'program', 'type': 2, 'name': number, 'path': f'bitmaps/{number}.jxl'})
+                    data = (out / row['file']).read_bytes()
+                    self.assertEqual((data[:8], row['file'], row['size']), (b'PZJX\x01\x00\x00\x00', sha256(data).hexdigest() + '.bin', len(data)))
+                    length = struct.unpack_from('<I', data, 8)[0]
+                    recipe = json.loads(data[12:12 + length])
+                    self.assertEqual((recipe['format'], recipe['size'], recipe['sha256'], recipe['bits']),
+                                     ('petz-picture-jxl-v1', record['size'], record['sha256'], 24))
+                    self.assertEqual(data[12 + length:], (PHOTO_TREE / f'{number}.jxl').read_bytes())
+            sizes = {key: (records[number]['picture']['width'], records[number]['picture']['height']) for key, number in PHOTO_PICTURES}
+            self.assertEqual(sizes, {'photo/camera': (42, 42), 'photo/postcard-window': (42, 42), **{f'photo/postcards/{n}': (432, 306) for n in (1, 2, 3, 4)}})
+            # The same bundle without the pictures' folder has every other item and none of these.
+            self.assertEqual(len(manifest['files']), len(bundle(TREE_ROOT, out, include_food=True, packets=True)['files']) + len(PHOTO_PICTURES))
 
 
 if __name__ == '__main__':

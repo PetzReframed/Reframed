@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {existsSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import * as photoPage from '../../web/oddballz/photo-page.js';
 import {bindOddballzPhotoPreview} from '../../web/oddballz/photo-page.js';
 import {bindOddballzCameraCommand,bindOddballzGeneralOptions} from '../../web/oddballz/app.js';
@@ -18,7 +18,7 @@ import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
 // Photos. autoSave is a value an older version stored for that choice (toy option 0x28); it is read and ignored.
 function fixture({autoSave,retail=true,stageWorld,profile,photoOptions=null,surface=null}={}){
  const nodes=new Map(),alerts=[],writes=[],pixels=[],saves=[],asked=[],chosen=[];
- for(const id of ['dialog','preview','message','reshoot']){
+ for(const id of ['dialog','preview','message','reshoot','postcards','camera']){
   const listeners=new Map();
   nodes.set(id,{addEventListener(type,fn){listeners.set(type,fn);},
    click(){return listeners.get('click')?.();},
@@ -83,6 +83,37 @@ test('the Photo dialog has no Help button: nothing asks for one and no instructi
  const f=fixture();await shoot(f);
  assert.deepEqual(f.asked.filter(id=>id.includes('help')),[]);assert.deepEqual(f.alerts,[]);
  assert.doesNotMatch(bindOddballzPhotoPreview.toString(),/hasManual|helpText/);
+});
+
+test('the window has Petz 5\'s buttons under Oddballz\'s names: Take Another Photo, the next and all-together buttons disabled, and Postcards disabled with its reason',async()=>{
+ const read=name=>readFileSync(new URL('../../web/'+name,import.meta.url),'utf8'),html=read('oddballz/index.html'),english=JSON.parse(read('content/ui-en.json'));
+ const buttons=[...html.matchAll(/<button type="button" id="odd-photo-([a-z]+)" data-i18n="([a-z.]+)" (autofocus|disabled)>([^<]+)</g)].map(match=>match.slice(1));
+ assert.deepEqual(buttons,[['reshoot','oddballz.photo.another','autofocus','Take Another Photo'],['next','oddballz.photo.next','disabled','Take Next Oddballz Photo'],
+  ['all','oddballz.photo.all','disabled','Take All Oddballz Photo'],['postcards','oddballz.photo.postcards','disabled','Postcards']]);
+ for(const [,key,,text] of buttons)assert.equal(english[key],text,key);
+ assert.equal(english['oddballz.photo.reshoot'],undefined);assert.equal(typeof english['oddballz.photo.postcards.why'],'string');
+ assert.match(html,/<canvas id="odd-photo-camera" aria-hidden="true"><\/canvas>/);
+ // The page gives Postcards its reason as a tooltip and binds nothing to the three disabled buttons.
+ const f=fixture();assert.equal(f.el('postcards').title,'oddballz.photo.postcards.why');
+ assert.deepEqual(f.asked.filter(id=>/next|all/.test(id)),[]);assert.equal(f.el('postcards').click(),undefined);assert.equal(f.captures,0);
+ // Take Another Photo is Reshoot's button and does what Reshoot did (the tests below press it).
+ await shoot(f);const again=f.el('reshoot').click();f.saves[1].resolve({name:'oddz1.jxl'});await again;assert.equal(f.captures,2);
+});
+
+test('the frame at the left shows Oddballz\'s own camera, cut from the Shelf\'s picture, when the dialog opens',async()=>{
+ const f=fixture(),drawn=[];
+ // The Shelf 4 by 3 at (10, 20), rows stored from the bottom; the camera button's rectangle is its 2 by 2 middle right part.
+ const frames={ShlfA:{left:10,top:20,right:14,bottom:23,width:4,height:3,stride:4,pixels:Uint8Array.of(1,4,2,1, 1,2,3,1, 1,1,1,1)},Shlf_Button4A:{left:11,top:21,right:13,bottom:23}};
+ f.world.scene.shelf={named:name=>frames[name]};
+ f.el('camera').getContext=()=>({createImageData:(width,height)=>({data:new Uint8ClampedArray(4*width*height)}),putImageData(image){drawn.push([...image.data]);}});
+ await shoot(f);
+ assert.deepEqual([f.el('camera').width,f.el('camera').height],[2,2]);
+ assert.deepEqual(drawn,[[2,12,22,255, 3,13,23,255, 4,14,24,255, 2,12,22,255]]);
+ await shoot(f,{name:'oddz1.jxl'});assert.equal(drawn.length,1,'drawn when the dialog opens, not for each photo');
+ // A bundle whose Shelf has no such frame leaves the frame empty and the camera working.
+ const bare=fixture(),warn=console.warn;bare.world.scene.shelf={named(){throw Error('no frame');}};bare.el('camera').getContext=()=>assert.fail('nothing to draw');
+ console.warn=()=>{};try{await shoot(bare);}finally{console.warn=warn;}
+ assert.equal(bare.panel.open,true);assert.deepEqual(bare.alerts,[]);
 });
 
 test('a photo is taken with the three boxes as they are kept: Toyz on, Background and Transparent off at first',async()=>{

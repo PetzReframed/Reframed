@@ -3,7 +3,8 @@
 // its frame, its two lists, Upload..., Download, Rename, Delete, the questions, the keys, the results list and the
 // layout. This module is Oddballz's part of it: the folders (local-files-types.js) and what each action does here.
 // Like every window of the page it does not stop the playpen, and a press beside it is the playpen's (style.css lets
-// it through the layer the options panels use). Oddballz has no Reload game: everything here applies at once.
+// it through the layer the options panels use). Oddballz has no Reload game: everything here applies at once, but
+// the palettes and the pictures of Skinz and Toyz, which the next start of the game uses.
 //
 // Songs: the player's own tunes for the Pop Box, kept in the Local Files store (local-files-runtime.js), listed with
 // the tunes of the box itself ("Game file", which nothing can be done to but ticking) and with any song an older
@@ -30,21 +31,51 @@
 //   downloaded file is always one that Upload takes, with the same values. Refused while an egg is out (the values in
 //   play are saved when it is back) and for an egg that has nothing saved yet.
 // - There is no rename and no delete: an egg is not a file.
+//
+// Palettes: the player's colour palettes for the playpen, kept in the Local Files store (local-files-types.js: the
+// file Petz 5's Palettes folder takes). The original has one palette for all it draws, so one palette is used at a
+// time, for the whole playpen: the ticked one.
+// As Petz 5's Palettes folder (owner, 2026-11-22: "Like Petz 5"), a change is used from the next start of the game:
+// the running playpen keeps the colours it started with, and a row whose state is not the running game's says
+// "(after reload)", as a picture's of Skinz and Toyz does.
+// - Upload... or a drop of a 256-colour BMP stores it and ticks it. A name the folder already has is refused.
+// - A row's check box ticks that palette and unticks the one before; unticking it gives the playpen the game's own
+//   colours back. The tick is a preference of the page (local-files-runtime.js), read when the game starts.
+// - Download gives the stored BMP back. Rename keeps the tick with the palette. Delete of the ticked palette leaves
+//   none ticked.
+//
+// Skinz and Toyz: the pictures the Toy Shelf and the toys are drawn from, one row for each filmstrip of the game
+// (local-files-types.js ODDBALLZ_PICTURE_STEMS), under the name a picture that replaces it must have (SHLF.bmp).
+// A row is the game's own picture ("Game file") or the player's in its place ("Yours (replaces the game's)"), as a
+// file of Petz 5's named like one of the game's.
+// - Download on a game's row gives the game's own picture: the filmstrip's sheet, an 8-bit BMP with the game's colours.
+//   That is the file to paint over: its size and the places of its frames are what a picture must keep.
+// - Upload... or a drop of a 256-colour BMP named like a row replaces that row's picture: it is checked against the
+//   game's frame table (the sheet's size), the window asks once (Replace / Skip, Petz 5's sentences), and Replace
+//   stores it, ticked. A bitmap added in these folders under another name is refused with the names' rule, and is
+//   not taken for a palette.
+// - Pictures are used from the next start of the game, never under a running playpen (local-files-runtime.js): a row
+//   whose state is not the running game's says "(after reload)". Unticking a row gives the game's own picture back
+//   from the next start and keeps the file. Delete does the same and removes it. There is no rename: the name says
+//   what a picture replaces.
 // Eggs (a fan-made egg's .esp) is a folder to come (local-files-types.js).
 import {createLocalFilesWindow} from '../shared/browser-local-files-window.js';
 import {LOCAL_FILE_LIMITS,LocalFileError,localFileNameWith,localWaveFile} from '../shared/browser-local-files-core.js';
 import {localFileKey} from '../shared/browser-local-files-store-core.js';
-import {ODDBALLZ_LOCAL_FILE_FOLDERS,ODDBALLZ_LOCAL_FILE_KINDS,identifyOddballzLocalFile,oddballzLocalFileRefusal,oddballzSongPath} from './local-files-types.js';
+import {ODDBALLZ_LOCAL_FILE_FOLDERS,ODDBALLZ_LOCAL_FILE_KINDS,ODDBALLZ_PICTURE_STEMS,identifyOddballzLocalFile,oddballzLocalFileRefusal,oddballzSongPath,oddballzPaletteFileName,oddballzPictureTarget} from './local-files-types.js';
+import {ODDBALLZ_PALETTE_PREFERENCE,oddballzTickedPalette,addOddballzLocalPalette,ODDBALLZ_PICTURES_PREFERENCE,oddballzTickedPictures,putOddballzLocalPicture} from './local-files-runtime.js';
+import {keepOddballzPreference} from './storage.js';
 import {popBoxCapacity,popBoxImportBytes,popBoxSongPath} from './pop-box-tunes.js';
 import {oddballzPopBoxSongPlaying,oddballzPopBoxSongChanged} from './pop-box.js';
 import {readOddballzEggProfile,OddballzEggVisitDateConflict,ODDBALLZ_EGG_PROFILE_MAX_BYTES} from './egg-profile-import.js';
 import {oddballzEggProfileRows,oddballzEggProfileBlocked,oddballzEggProfileLike,describeOddballzEggProfile,importOddballzEggProfile,exportOddballzEggProfile} from './egg-profile-page.js';
-const MiB=1024*1024,SONGS='songs',PROFILES='profiles',ENDING=ODDBALLZ_LOCAL_FILE_KINDS.music.extension;
+const MiB=1024*1024,SONGS='songs',PROFILES='profiles',PALETTES='colours',ENDING=ODDBALLZ_LOCAL_FILE_KINDS.music.extension,BMP=ODDBALLZ_LOCAL_FILE_KINDS.palette.extension;
+const pictured=folder=>Object.hasOwn(ODDBALLZ_PICTURE_STEMS,folder); //Skinz and Toyz
 // The longest name the rename box takes: what the box's list holds with ".wav" (pop-box-tunes.js popBoxSongPath).
 const NAME_LENGTH=63-7-ENDING.length;
 // The refusals with a sentence of Oddballz's own (oddballz.localFiles.refused.<code>); the store's and the song
 // checks' are Petz 5's (local-files-types.js). 'song-box' carries the Pop Box's own sentence as its detail.
-export const ODDBALLZ_LOCAL_FILES_REFUSALS=new Set(['unknown','song-playing','song-last','song-unavailable','profile-out','profile-out-download','profile-unavailable','profile-large','profile-invalid','profile-target','profile-one','profile-date','profile-save','profile-empty','profile-export']);
+export const ODDBALLZ_LOCAL_FILES_REFUSALS=new Set(['unknown','song-playing','song-last','song-unavailable','profile-out','profile-out-download','profile-unavailable','profile-large','profile-invalid','profile-target','profile-one','profile-date','profile-save','profile-empty','profile-export','picture-format','picture-size','picture-name','picture-unavailable']);
 export function oddballzLocalFilesRefusal(error,t){
  const code=typeof error?.code==='string'?error.code:null,detail=String(error?.detail??'');
  if(code==='song-box')return detail;
@@ -67,14 +98,27 @@ export function oddballzLocalFilesWindowStore(open){
   rename:request=>use(store=>store.rename(request),gone),remove:key=>use(store=>store.remove(key),gone),close(){}};
 }
 // open: as above. download({name, bytes}): gives the player a file, or null. win: the page's window (the guard of a
-// profile write). onError(reason): told of a failure that is no refusal. Answers the window ({open, close, isOpen}),
-// or null where the page has no place or no command for it.
-export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.defaultView??null,signal=null,list=names=>names.join(', '),onError=reason=>globalThis.console?.warn('Oddballz Local Files:',reason)}={}){
+// profile write). storage: the page's preferences (storage.js oddballzPreferenceStorage), where the ticked palette is
+// kept; without one the tick lasts for the visit. palette: the file name of the palette this game started with
+// (null: the game's own colours). pictures: the game's own pictures (local-files-runtime.js
+// oddballzGamePictures) with applied, the file names of the player's pictures this game started with; without it
+// Skinz and Toyz list the player's files only and take none. onError(reason): told of a failure that is no refusal.
+// Answers the window ({open, close, isOpen}), or null where the page has no place or no command for it.
+export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.defaultView??null,storage=null,palette:started=null,pictures=null,signal=null,list=names=>names.join(', '),onError=reason=>globalThis.console?.warn('Oddballz Local Files:',reason)}={}){
  const control=doc.getElementById('oddballz-local-files'),container=doc.getElementById('oddballz-window')?.parentElement;
  if(!control||!container?.ownerDocument||typeof open!=='function')return null;
  const tunes=()=>world.openPopBoxTuneSelection?.()??null,box=world.jack??null;
  const same=(a,b)=>a.toUpperCase()===b.toUpperCase();
  const boxed=error=>error?.name==='LocalFileError'?error:new LocalFileError('song-box',String(error?.message??error));
+ // The ticked palette, by its file name (null: none, the game's own colours), kept as it changes: the next start of
+ // the game reads it. shown: the stored palette the running playpen has had since its start (null: none of the
+ // stored ones); it follows a rename and ends with a delete, and the playpen's colours stay until the next start.
+ let palette=oddballzTickedPalette(storage),shown=started;
+ function tickPalette(name){palette=name;keepOddballzPreference(storage,ODDBALLZ_PALETTE_PREFERENCE,name??'');}
+ // The ticked pictures (their file names), kept as they change, and the ones stored anew since this game started:
+ // the running game has neither change before its next start.
+ let ticked=oddballzTickedPictures(storage);const changed=new Set(),applied=pictures?.applied??[];
+ function tickPicture(name,on){ticked=ticked.filter(other=>other!==name);if(on)ticked.push(name);keepOddballzPreference(storage,ODDBALLZ_PICTURES_PREFERENCE,ticked.join(','));}
  const session=({p,size,megabytes,alive,chosen,run,message,result,focusList,status})=>{
   // Songs: the store's, each with its row of the box's list where the box has it; then the box's other tunes.
   function songEntries(){
@@ -91,12 +135,46 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
   }
   // Egg Profiles: the crate's eggs in the tray's order, each with where it is.
   const profileEntries=()=>oddballzEggProfileRows(world,t).map(({egg,key,label})=>({id:'egg:'+key,key:'egg:'+key,name:label,egg,size:0,status:world.crate.out.some(out=>out.tray===egg.tray&&out.slot+1===egg.slot)?'out':'tray',waiting:false,current:false,failed:null}));
-  const entries=folder=>folder===PROFILES?profileEntries():songEntries();
+  // Palettes: the store's, the ticked one on and the others off; one waits while its tick is not the running game's.
+  const paletteEntries=()=>p.rows.filter(row=>row.folder===PALETTES).map(record=>{const on=palette!==null&&same(record.name,palette);return{id:'own:'+record.key,key:record.key,name:record.name,size:record.size,status:'own',off:!on,waiting:on!==(shown!==null&&same(record.name,shown)),current:false,failed:null};});
+  // Skinz and Toyz: the player's pictures, each in the place of the game's of its name; then the game's other pictures.
+  function pictureEntries(folder){
+   const own=p.rows.filter(row=>row.folder===folder);
+   const rows=own.map(record=>{const on=ticked.includes(record.name);return{id:'own:'+record.key,key:record.key,name:record.name,size:record.size,status:'replaced',off:!on,waiting:changed.has(record.name)||on!==applied.includes(record.name),current:false,failed:null};});
+   for(const stem of ODDBALLZ_PICTURE_STEMS[folder]){
+    const name=stem+BMP;
+    if(pictures?.has(stem)&&!own.some(record=>record.name===name))rows.push({id:'game:'+name,key:'game:'+name,stem,name,size:0,status:'original',waiting:applied.includes(name),current:false,failed:null});
+   }
+   return rows.sort((a,b)=>a.name<b.name?-1:1);
+  }
+  const entries=folder=>folder===PROFILES?profileEntries():folder===PALETTES?paletteEntries():pictured(folder)?pictureEntries(folder):songEntries();
   const texts=entry=>p.folder===PROFILES?[entry.name,t('localFiles.type.profiles'),'',t('oddballz.localFiles.status.'+entry.status)]
+   :pictured(p.folder)?[entry.name,t('localFiles.type.'+p.folder),entry.size?size(entry.size):'',entry.waiting?t('localFiles.status.waiting',{status:t('localFiles.status.'+entry.status)}):t('localFiles.status.'+entry.status)]
+   :p.folder===PALETTES?[entry.name,t('localFiles.type.'+PALETTES),size(entry.size),entry.waiting?t('localFiles.status.waiting',{status:t('localFiles.status.own')}):t('localFiles.status.own')]
    :[entry.name,t('localFiles.type.songs'),entry.size?size(entry.size):'',entry.status==='old'?t('oddballz.localFiles.status.old'):entry.waiting?t('oddballz.localFiles.status.nextStart'):t('localFiles.status.'+entry.status)];
   // A song's box is the Pop Box's tick, kept as it is changed; the last ticked tune stays ticked (pop-box-jukebox.js).
-  const check=entry=>p.folder===SONGS&&entry.ticks&&tunes()?!entry.off:null;
+  // A palette's box says whether the playpen is shown in it from the game's next start: ticking one unticks the one before.
+  // A picture's box says whether the game uses it from its next start; a game's own picture has none.
+  const check=entry=>p.folder===PALETTES?!entry.off:pictured(p.folder)?entry.status==='original'?null:!entry.off:p.folder===SONGS&&entry.ticks&&tunes()?!entry.off:null;
   function toggle(entry){
+   if(pictured(p.folder)){
+    delete status.dataset.code;
+    const on=entry.off;
+    void run(async()=>{
+     tickPicture(entry.name,on);
+     p.chosen=entry.id;return t(on?'oddballz.localFiles.done.pictureOn':'oddballz.localFiles.done.pictureOff',{name:entry.name});
+    }).then(()=>{if(alive())focusList();});
+    return;
+   }
+   if(p.folder===PALETTES){
+    delete status.dataset.code;
+    const on=entry.off;
+    void run(async()=>{
+     tickPalette(on?entry.name:null);
+     p.chosen=entry.id;return t(on?'oddballz.localFiles.done.paletteOn':'oddballz.localFiles.done.paletteOff',{name:entry.name});
+    }).then(()=>{if(alive())focusList();});
+    return;
+   }
    const selection=tunes();if(!selection)return;
    delete status.dataset.code;
    const songs=selection.songs,want=entry.off;
@@ -108,7 +186,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
    }).then(()=>{if(alive())focusList();});
   }
   // The egg an added profile updates: the row chosen in Egg Profiles when the files were given.
-  let target=null,profiles=0;
+  let target=null,profiles=0,from=null; //from: the folder shown when the files were given
   async function addSong(file,given){
    const selection=tunes();if(!selection)throw new LocalFileError('song-unavailable');
    let stored;
@@ -118,9 +196,34 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
    result('added',name,t('localFiles.result.added',{name,folder:t('localFiles.folder.'+SONGS),note:t('oddballz.localFiles.note.songReady')}),{folder:SONGS,ready:true});
    p.folder=SONGS;p.chosen='own:'+localFileKey(SONGS,name);
   }
+  // A palette is stored, then ticked, for the next start.
+  async function addPalette(file,given){
+   const {name}=await addOddballzLocalPalette(open,file.name,given);
+   tickPalette(name);
+   result('added',name,t('localFiles.result.added',{name,folder:t('localFiles.folder.'+PALETTES),note:t('oddballz.localFiles.note.paletteReady')}),{folder:PALETTES,ready:false});
+   p.folder=PALETTES;p.chosen='own:'+localFileKey(PALETTES,name);
+  }
+  // A picture is checked against the game's own of its name (its sheet's size, then the whole cut into frames) and
+  // asked about: it takes the place of the game's, or of the player's earlier one.
+  async function addPicture(found,conflicts){
+   const {stem,width,height}=found.info;
+   if(!pictures?.has(stem))throw new LocalFileError('picture-unavailable');
+   const needed=await pictures.size(stem);
+   if(width!==needed.width||height!==needed.height)throw new LocalFileError('picture-size',needed.width+' × '+needed.height);
+   try{await pictures.frames(stem,found.bytes,world.scene.rgb,world.scene.colours);}catch{throw new LocalFileError('picture-format');}
+   const key=localFileKey(found.folder,found.name),mine=p.rows.some(row=>row.key===key);
+   conflicts.push({found:{...found,mine},key,mine,game:true});
+  }
   async function addFile(file,given,conflicts){
    if(localWaveFile(given)){await addSong(file,given);return;}
-   if(!oddballzEggProfileLike(file.name,given)){identifyOddballzLocalFile(file.name,given);throw new LocalFileError('unknown');} //compressed music is refused in the song check's words
+   if(!oddballzEggProfileLike(file.name,given)){
+    // A bitmap given in Skinz or Toyz is meant as a picture: under a name that is no picture's it is not taken for a palette.
+    if(pictured(from)&&given[0]===66&&given[1]===77&&!oddballzPictureTarget(file.name))throw new LocalFileError('picture-name');
+    const found=identifyOddballzLocalFile(file.name,given); //compressed music and a bitmap that is neither are refused in their checks' words
+    if(found.kind==='palette'){await addPalette(file,given);return;}
+    if(pictured(found.folder)){await addPicture(found,conflicts);return;}
+    throw new LocalFileError('unknown');
+   }
    const blocked=oddballzEggProfileBlocked(world);if(blocked)throw new LocalFileError('profile-'+blocked);
    if(given.length>ODDBALLZ_EGG_PROFILE_MAX_BYTES)throw new LocalFileError('profile-large');
    let profile;try{profile=readOddballzEggProfile(given);}catch(error){throw new LocalFileError('profile-invalid',String(error?.message??error));}
@@ -130,6 +233,13 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
   }
   // Replace was answered for a profile: the write, after asking the scene again whether it can be made now.
   async function keep(found){
+   if(pictured(found.folder)){
+    // Replace was answered for a picture: stored in the place of the one of its name, ticked, for the next start.
+    await putOddballzLocalPicture(open,found);tickPicture(found.name,true);changed.add(found.name);
+    result(found.mine?'replaced':'added',found.name,t(found.mine?'localFiles.result.replaced':'localFiles.result.added',{name:found.name,folder:t('localFiles.folder.'+found.folder),note:t('oddballz.localFiles.note.pictureReady')}),{folder:found.folder,ready:false});
+    p.folder=found.folder;p.chosen='own:'+localFileKey(found.folder,found.name);
+    return;
+   }
    const blocked=oddballzEggProfileBlocked(world);if(blocked)throw new LocalFileError('profile-'+blocked);
    try{await importOddballzEggProfile(world,found.egg,found.profile,win);}
    catch(error){if(!(error instanceof OddballzEggVisitDateConflict))try{onError(error);}catch{}throw new LocalFileError(error instanceof OddballzEggVisitDateConflict?'profile-date':'profile-save');}
@@ -145,7 +255,28 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
   // The saved ticks follow a song: names leaves the list or joins it for each name of changes (storage.js
   // writePopBoxSelection). A failure leaves the file as it was stored and is told to the page, as Petz 5's.
   async function ticks(names,changes){try{await world.scene.writePopBoxSelection?.(names,changes);}catch(reason){try{onError(reason);}catch{}}}
+  // A palette's rename and delete: the tick goes with the renamed palette, and the ticked palette deleted leaves
+  // none ticked. The running playpen keeps its colours: a deleted palette it has is gone from its next start.
+  const running=entry=>shown!==null&&same(entry.name,shown);
+  async function renamePalette(entry,typed){
+   const name=oddballzPaletteFileName((typed.toLowerCase().endsWith(BMP)?typed.slice(0,-BMP.length):typed)+BMP);
+   if(name===entry.name)return'';
+   await p.store.rename({key:entry.key,name});
+   if(running(entry))shown=name;
+   if(!entry.off)tickPalette(name);
+   p.chosen='own:'+localFileKey(PALETTES,name);
+   return t('localFiles.done.renamed',{old:entry.name,name});
+  }
+  async function removePalette(entry){
+   await p.store.remove(entry.key);
+   const restored=running(entry)&&!entry.off; //the playpen has it and no other is ticked: the game's colours are next
+   if(running(entry))shown=null;
+   if(!entry.off)tickPalette(null);
+   p.chosen=null;
+   return t(restored?'oddballz.localFiles.done.paletteDeleted':'localFiles.done.deleted',{name:entry.name});
+  }
   async function rename(entry,typed){
+   if(p.folder===PALETTES)return renamePalette(entry,typed);
    const name=localFileNameWith((typed.toLowerCase().endsWith(ENDING)?typed.slice(0,-ENDING.length):typed)+ENDING,ENDING);
    if(name===entry.name)return'';
    try{popBoxSongPath(name);}catch(error){throw boxed(error);}
@@ -159,6 +290,13 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
    return t('localFiles.done.renamed',{old:entry.name,name});
   }
   async function remove(question){
+   if(p.folder===PALETTES)return removePalette(question.entry);
+   if(pictured(p.folder)){
+    // A picture deleted: the game's own is back from the next start (Petz 5's sentence for a file that replaced one).
+    await p.store.remove(question.entry.key);tickPicture(question.entry.name,false);
+    p.chosen=null;
+    return t('localFiles.done.deletedRestored',{name:question.entry.name});
+   }
    const entry=question.entry,selection=free(entry);
    if(selection?.songs.some(song=>song.selected&&same(song.filename,entry.filename))&&!selection.songs.some(song=>song.selected&&!same(song.filename,entry.filename)))throw new LocalFileError('song-last');
    await p.store.remove(entry.key);
@@ -169,6 +307,8 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
    return t('localFiles.done.deleted',{name:entry.name});
   }
   async function read(entry){
+   // The game's own picture: its sheet with the game's colours, the file to paint over.
+   if(pictured(p.folder)&&entry.status==='original')return{name:entry.name,bytes:await pictures.sheet(entry.stem,world.scene.rgb)};
    if(p.folder!==PROFILES)return p.store.read(entry.key);
    if(oddballzEggProfileBlocked(world)==='out')throw new LocalFileError('profile-out-download');
    try{return exportOddballzEggProfile(world,entry.egg);}
@@ -177,6 +317,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
   // Delete, F2 or Enter on a row that has no such action: the window says why.
   function keyRefused(entry,key){
    if(p.folder===PROFILES){if(key==='Enter')return false;message(t('oddballz.localFiles.readonlyProfile'));return true;}
+   if(pictured(p.folder)){if(key==='Enter'||key==='Delete'&&entry.status!=='original')return false;message(t('oddballz.localFiles.readonlyPicture'));return true;}
    if(!entry.key){message(t(entry.status==='old'?'oddballz.localFiles.readonlyOld':'oddballz.localFiles.readonlyStock'));return true;}
    return false;
   }
@@ -186,13 +327,20 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
   }
   return{entries,texts,check,keyRefused,addFile,keep,rename,remove,read,usage,
    refresh:async()=>{p.rows=await p.store.list();},
-   addBegin:()=>{target=p.folder===PROFILES?chosen():null;profiles=0;},
-   count:folder=>folder.id===SONGS?p.rows.filter(row=>row.folder===SONGS).length:0,
+   addBegin:()=>{target=p.folder===PROFILES?chosen():null;profiles=0;from=p.folder;},
+   count:folder=>folder.id===PROFILES?0:p.rows.filter(row=>row.folder===folder.id).length,
    pressed:(entry,{boxed:onBox})=>{if(onBox&&check(entry)!==null)toggle(entry);},
    space:entry=>{if(check(entry)===null)return false;toggle(entry);return true;},
    statusColumn:folder=>folder===PROFILES?'localFiles.column.where':'localFiles.column.status',
-   replaceQuestion:question=>question.conflicts.map(({found})=>t('oddballz.localFiles.confirm.profile',{name:found.name,egg:found.label,values:describeOddballzEggProfile(found.profile,t)})).join('\n'),
-   renames:folder=>folder===SONGS,deletes:folder=>folder===SONGS};
+   // A profile's question is this game's; a picture's is the window's own (Petz 5's two sentences), also beside a profile's.
+   replaceQuestion:question=>{
+    const pictureNames=mine=>question.conflicts.filter(({found,mine:own})=>pictured(found.folder)&&own===mine).map(({found})=>found.name),theirs=pictureNames(false),own=pictureNames(true);
+    if(theirs.length+own.length===question.conflicts.length)return null;
+    return[...question.conflicts.filter(({found})=>!pictured(found.folder)).map(({found})=>t('oddballz.localFiles.confirm.profile',{name:found.name,egg:found.label,values:describeOddballzEggProfile(found.profile,t)})),
+     theirs.length?t('localFiles.confirm.replaceOriginal',{names:list(theirs)}):'',own.length?t('localFiles.confirm.replaceOwn',{names:list(own)}):''].filter(Boolean).join('\n');
+   },
+   deleteQuestion:question=>pictured(p.folder)?t('localFiles.confirm.deleteReplaced',{name:question.entry.name}):null,
+   renames:folder=>folder!==PROFILES&&!pictured(folder),deletes:folder=>folder!==PROFILES&&!(pictured(folder)&&chosen()?.status==='original')};
  };
  const panel=createLocalFilesWindow({container,folders:ODDBALLZ_LOCAL_FILE_FOLDERS,bounds:{fileBytes:LOCAL_FILE_LIMITS.fileBytes,nameLength:NAME_LENGTH},
   openStore:async()=>oddballzLocalFilesWindowStore(open),download,reload:false,refusal:oddballzLocalFilesRefusal,session,introKey:'oddballz.localFiles.intro',i18n:{t,list},onError});

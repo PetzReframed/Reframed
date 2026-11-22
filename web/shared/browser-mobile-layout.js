@@ -225,27 +225,44 @@ function closetFilter(workspace,scale,style){
   for(const select of bar.querySelectorAll('select')){style(select,{fontSize:text,borderWidth:'0.5px'});if(paired){style(select,{width:control,padding:'0',color:'transparent'});style(select.nextElementSibling,{right:'6.5px',top:'8px'});}}
   for(const hint of bar.parentElement.parentElement.querySelectorAll('[data-closet-filter-empty]'))style(hint,{transform:`translate(-50%,-50%) scale(${16/(12*scale)})`});}
 }
+// The column itself is one definition for both games' Photo windows (owner, 2026-11-22: Oddballz's has "the same phone
+// layout as Petz 5"): browserPhotoPhoneColumn arranges the parts it is given, whichever dialog they belong to. Petz 5's
+// native dialog 135 gives its controls here (photoDialog); Oddballz's page-owned dialog gives its own elements
+// (oddballz/classic-dialogs.js). width: the panel's width in pixels (browserPhotoPhoneWidth of the room). parts: client
+// (the scrolled client area), caption and close (the caption bar's), note, icon (left out), picture ({width, height,
+// place(left, top)}: the photo's box and how the game puts it there), buttons (the Take buttons and Postcards, two to a
+// row), background (a native check box, placed as a button is, or a port label), toys, transparent, nameTags, format
+// and gallery (the port's controls). A part that is absent takes no row. Returns the height the panel needs.
+export const browserPhotoPhoneWidth=room=>Math.min(480,room-16);
+export function browserPhotoPhoneColumn(style,width,{client,caption=null,close=null,note=null,icon=null,picture=null,buttons=[],background=null,toys=null,transparent=null,nameTags=null,format=null,gallery=null}){
+ const inner=width-28,half=(inner-8)/2;
+ style(client,{left:'6px',right:'6px',top:'52px',bottom:'8px',overflowX:'hidden',overflowY:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
+ if(caption)style(caption,{height:'46px',lineHeight:'46px',fontSize:'16px',paddingRight:'48px'});
+ if(close)style(close,{width:'44px',height:'44px',backgroundPosition:'18px 18px'});
+ let y=8;if(icon)style(icon,{display:'none'});
+ if(note){style(note,{left:'8px',top:y+'px',width:inner+'px',height:'44px',fontSize:'16px',lineHeight:'22px',whiteSpace:'normal'});y+=52;}
+ if(picture){picture.place(8+Math.max(0,(inner-picture.width)/2),y);y+=picture.height+8;}
+ const place=(node,left,w)=>{if(node)style(node,{left:left+'px',top:y+'px',width:w+'px',height:'44px',fontSize:'16px',lineHeight:'20px',whiteSpace:'normal',padding:'4px'});};
+ for(let at=0;at<buttons.length;at+=2){place(buttons[at],8,half);place(buttons[at+1],16+half,half);y+=52;}
+ const boxRow=(label,left,w)=>{style(label,{left:left+'px',top:y+'px',width:w+'px',height:'44px',fontSize:'16px',lineHeight:'20px',gap:'8px'});};
+ {if(background)(background.tagName==='LABEL'?boxRow:place)(background,8,toys?half:inner);if(toys)boxRow(toys,16+half,half);y+=52;}
+ if(transparent){boxRow(transparent,8,inner);y+=52;}
+ if(nameTags){boxRow(nameTags,8,inner);y+=52;} // the Name tags box (shared/browser-photo-options.js): a row of its own
+ if(format){style(format,{left:'8px',top:y+'px',width:inner+'px',height:'44px',fontSize:'16px',lineHeight:'20px',gap:'8px'});for(const select of format.querySelectorAll('select'))style(select,{height:'44px',fontSize:'16px'});for(const text of format.querySelectorAll('span'))style(text,{width:'auto'});y+=52;}
+ if(gallery){place(gallery,8,inner);y+=52;}
+ return y+60;
+}
 function photoDialog(dialog,width,height,menuRow,scale,style){
  if(dialog.dataset.nativeDialogId!=='135')return false;
  const control=id=>dialog.querySelector(`[data-native-control-id="${id}"]`),picture=control(1110),client=picture?.parentElement,canvas=client?.querySelector(':scope > canvas');
  if(!picture||!canvas)return false;
- const box={x:parseFloat(picture.style.left)||0,y:parseFloat(picture.style.top)||0,w:parseFloat(picture.style.width)||0,h:parseFloat(picture.style.height)||0},panelWidth=Math.min(480,width-16),inner=panelWidth-28,half=(inner-8)/2,port=name=>dialog.querySelector(`[data-port-photo-format] [data-photo-control="${name}"]`),format=port('format');
+ const box={x:parseFloat(picture.style.left)||0,y:parseFloat(picture.style.top)||0,w:parseFloat(picture.style.width)||0,h:parseFloat(picture.style.height)||0},panelWidth=browserPhotoPhoneWidth(width),port=name=>dialog.querySelector(`[data-port-photo-format] [data-photo-control="${name}"]`);
  style(dialog,{width:panelWidth+'px',height:Math.max(80,height-16)+'px',fontSize:'16px',lineHeight:'20px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
- style(client,{left:'6px',right:'6px',top:'52px',bottom:'8px',overflowX:'hidden',overflowY:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
- const caption=dialog.querySelector('.nd-caption');if(caption)style(caption,{height:'46px',lineHeight:'46px',fontSize:'16px',paddingRight:'48px'});
- const close=dialog.querySelector('.nd-close');if(close)style(close,{width:'44px',height:'44px',backgroundPosition:'18px 18px'});
- let y=8;const size=control(1109),icon=control(1310);if(icon)style(icon,{display:'none'});
- if(size){style(size,{left:'8px',top:y+'px',width:inner+'px',height:'44px',fontSize:'16px',lineHeight:'22px',whiteSpace:'normal'});y+=52;}
- const px=8+Math.max(0,(inner-box.w)/2);style(picture,{left:px+'px',top:y+'px'});
- style(canvas,{left:px+'px',top:y+'px',width:box.w+'px',height:box.h+'px',objectFit:'none',objectPosition:`${-box.x}px ${-box.y}px`});y+=box.h+8;
- const place=(node,left,w)=>{if(node)style(node,{left:left+'px',top:y+'px',width:w+'px',height:'44px',fontSize:'16px',lineHeight:'20px',whiteSpace:'normal',padding:'4px'});};
- for(const ids of [[1052,1053],[1054,1267]]){place(control(ids[0]),8,half);place(control(ids[1]),16+half,half);y+=52;}
- const boxRow=(label,left,w)=>{style(label,{left:left+'px',top:y+'px',width:w+'px',height:'44px',fontSize:'16px',lineHeight:'20px',gap:'8px'});};
- {const toys=port('toys');place(control(1055),8,toys?half:inner);if(toys)boxRow(toys,16+half,half);y+=52;}
- {const clear=port('transparent');if(clear){boxRow(clear,8,inner);y+=52;}}
- if(format){style(format,{left:'8px',top:y+'px',width:inner+'px',height:'44px',fontSize:'16px',lineHeight:'20px',gap:'8px'});for(const select of format.querySelectorAll('select'))style(select,{height:'44px',fontSize:'16px'});for(const text of format.querySelectorAll('span'))style(text,{width:'auto'});y+=52;}
- {const gallery=port('gallery');if(gallery){place(gallery,8,inner);y+=52;}}
- style(dialog,{height:Math.min(y+60,Math.max(80,height-16))+'px'});return true;
+ // The photo is the native paint surface cropped to the photo box at 1:1.
+ const needed=browserPhotoPhoneColumn(style,panelWidth,{client,caption:dialog.querySelector('.nd-caption'),close:dialog.querySelector('.nd-close'),note:control(1109),icon:control(1310),
+  picture:{width:box.w,height:box.h,place(left,top){style(picture,{left:left+'px',top:top+'px'});style(canvas,{left:left+'px',top:top+'px',width:box.w+'px',height:box.h+'px',objectFit:'none',objectPosition:`${-box.x}px ${-box.y}px`});}},
+  buttons:[control(1052),control(1053),control(1054),control(1267)],background:control(1055),toys:port('toys'),transparent:port('transparent'),nameTags:port('nameTags'),format:port('format'),gallery:port('gallery')});
+ style(dialog,{height:Math.min(needed,Math.max(80,height-16))+'px'});return true;
 }
 // Phone mode, for a fitted game on a device that can show the touch bar: below the game the bar is held at
 // the bottom of the screen, under the thumb, and the page does not answer a downward swipe by reloading.

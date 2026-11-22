@@ -41,7 +41,10 @@
 // been replaced is dropped. On the main-thread runtime this presenter starts the worker where the page allows it.
 // Once one has come, stats() has poses: {joined (to a frame while it showed), dropped (their frame was over),
 // phases (in-between phases shown with at least one pose)}.
+// An overlay record with tags (Draw name tags on petz, browser-pet-name-tags.js) is placed as any record and then
+// handed, with the frame's phase, to browser-name-tag-frames.js, which draws the tags on a canvas of its own.
 import {composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases} from './browser-frame-motion.js';
+import {createBrowserNameTagFrames} from './browser-name-tag-frames.js';
 import {createBrowserFrameProducer,carryBrowserFrameOverlays} from './browser-frame-producer.js';
 import {createBrowserFrameGpu} from './browser-frame-gpu.js';
 import {browserFramePhaseRate} from '../shared/browser-game-speed.js';
@@ -51,7 +54,7 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
  const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map();let frame=0,fps=60,frames=0,selected=60,speed=1;
  let producer=null;const snapshots=new Map(),snapshotRecords=new Map();
  const poseCounts={joined:0,dropped:0,phases:0},counts={published:0,presented:0,skipped:0},intervals=[],shownAt=new Map(),marked=new Set(),waiters=[],overlaid=new WeakMap();
- let overlays=[],spareOverlays=null;
+ let overlays=[],spareOverlays=null,nameTags=null;
  const intervalLimit=4096;
  let oldestInterval=0;
  let gpu=null,unsubscribeGpu=null,disposed=false,paused=false,ownedPoseWorker=null,ownedPoseLink=null;
@@ -123,11 +126,12 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
   if(!oldestInterval)return intervals.slice();
   return intervals.slice(oldestInterval).concat(intervals.slice(0,oldestInterval));
  }
- function place(o,phase){
+ function place(o,phase,visible,frame){
   const last=overlaid.get(o.element);if(last!==undefined&&o.seq<last)return;overlaid.set(o.element,o.seq);
   if(o.styles.length){for(const [element,key,value] of o.styles)element.style[key]=value;o.styles=[];}
   const s=o.element.style,left=`${o.x+Math.round((o.dx??0)*(1-phase))}px`,top=`${o.y+Math.round((o.dy??0)*(1-phase))}px`;
   if(s.left!==left)s.left=left;if(s.top!==top)s.top=top;if(o.element.hidden!==o.hidden)o.element.hidden=o.hidden;
+  if(o.tags)(nameTags??=createBrowserNameTagFrames(view))(o,phase,visible,frame);
  }
  function hasPoseAt(header,phase){return header.pets.some(pet=>pet.poses.some(p=>Math.abs(p.t-phase)<1e-9));}
  function disjoint(a,b){
@@ -169,7 +173,7 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
   for(const [visible,m] of motions){
    const t=(time-m.arrival)/m.interval,phase=browserFramePhase(t,fps);
    const phaseChanged=phase!==m.phase;
-   if(m.overlays&&phaseChanged)for(const o of m.overlays)place(o,phase);
+   if(m.overlays&&phaseChanged)for(const o of m.overlays)place(o,phase,visible,m.frame);
    if(phaseChanged||m.posesShown!==m.poses){
     // At the same phase only the old pose rectangle can have overwritten the toy.
     // A CPU pose replaces its whole rectangle, including any toy pixels beneath it.
@@ -238,12 +242,12 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
    // A native-rate bitmap with no further work is complete on its first paint.
    if(t>=1||(fps===20&&m.bitmapOnly&&!m.poses))motions.delete(visible);
   }
-  if(overlays.length===1)place(overlays.pop().record,1);
+  if(overlays.length===1){const {backing,record}=overlays.pop();place(record,1,visibles.get(backing));}
   else if(overlays.length){
    // Style setters can enqueue more controls or unbind a backing. They see
    // the next queue while this frame finishes its original placements.
    const batch=overlays;overlays=spareOverlays??[];spareOverlays=null;
-   try{for(const {record} of batch)place(record,1);}
+   try{for(const {backing,record} of batch)place(record,1,visibles.get(backing));}
    finally{batch.length=0;if(!disposed)spareOverlays=batch;}
   }
   if(shownNew)frames++;

@@ -55,9 +55,14 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
   const legacy=e.wheelDeltaY,mode=e.deltaMode,delta=Math.max(-32768,Math.min(32767,Math.round(Number.isFinite(legacy)&&legacy!==0?legacy:-e.deltaY*(mode===1?40:mode===2?120:1.2))));if(delta===0)return;
   inputPlatform.observePointer(e);const p=inputPlatform.cursorPosition();post(hwnd,0x20a,((delta&65535)<<16)|mask(e),((p.y&65535)<<16)|(p.x&65535));
  }
+ // A pointer that has already ended (its release reached the page between two of the worker's requests) has no capture
+ // to take or give back: the browser answers NotFoundError (Firefox: "Invalid pointer id"), which is not a fault of the game.
+ const gone=e=>e?.name==='NotFoundError'||e?.name==='InvalidStateError'||/^(NotFoundError|InvalidStateError)\b/.test(String(e?.message??e));
+ const dropPointer=(node,id)=>{try{if(node?.hasPointerCapture?.(id))node.releasePointerCapture(id);}catch(e){if(!gone(e))throw e;}};
+ const holdPointer=(node,id)=>{try{node.setPointerCapture(id);}catch(e){if(!gone(e))throw e;}};
  function changeCapture(next){const old=capture;if(old===next)return old;capture=next;
-  const previous=windows.get(old)?.client;if(pointerId!==null&&previous?.hasPointerCapture?.(pointerId))previous.releasePointerCapture(pointerId);
-  const client=windows.get(next)?.client;if(pointerId!==null&&pointerButtons&&!pagePress&&client)client.setPointerCapture(pointerId);
+  const previous=windows.get(old)?.client;if(pointerId!==null)dropPointer(previous,pointerId);
+  const client=windows.get(next)?.client;if(pointerId!==null&&pointerButtons&&!pagePress&&client)holdPointer(client,pointerId);
   if(old!==null&&windows.has(old))send(old,0x215,0,next);return old;
  }
  function setCapture(hwnd){live();if(!windows.has(hwnd))fail('owned capture HWND');return changeCapture(hwnd);}
@@ -156,7 +161,7 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
   // The final pointerup sample may be the first one outside the tap radius.
   if(type!=='mousedown')t.moved||=Math.hypot(e.clientX-t.start.clientX,e.clientY-t.start.clientY)>TAP_SLOP;
   t.point={clientX:e.clientX,clientY:e.clientY};mouse({type,target:windows.get(t.hwnd)?.client??e.target,clientX:e.clientX,clientY:e.clientY,buttons,button:t.button,detail:t.detail,shiftKey:false,ctrlKey:false,preventDefault:()=>e.preventDefault()});}
- function cancelTouch(abandoned=false){lastTap=null;if(!touch)return;const t=touch;touch=null;inputPlatform.observeButton(t.button,false);cancelPointerInput(abandoned);pointerButtons=0;const client=windows.get(t.hwnd)?.client;if(client?.hasPointerCapture?.(t.id))client.releasePointerCapture(t.id);changeCapture(null);pointerId=null;}
+ function cancelTouch(abandoned=false){lastTap=null;if(!touch)return;const t=touch;touch=null;inputPlatform.observeButton(t.button,false);cancelPointerInput(abandoned);pointerButtons=0;const client=windows.get(t.hwnd)?.client;dropPointer(client,t.id);changeCapture(null);pointerId=null;}
  // Port addition: a left touch held still for HOLD milliseconds where longPress(hwnd) answers that the right button
  // acts and the left press started nothing to undo (a pet the right button lifts, browser-touch-long-press.js)
  // becomes the right button there, as a mouse player presses the right button and lets the left one go: the right
@@ -177,7 +182,7 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
   const button=container.getAttribute?.('data-touch-mode')==='lift'?2:0;
   const double=lastTap&&lastTap.hwnd===hwnd&&lastTap.button===button&&e.timeStamp-lastTap.time>=0&&e.timeStamp-lastTap.time<=500&&Math.hypot(e.clientX-lastTap.clientX,e.clientY-lastTap.clientY)<=TAP_REPEAT;
   touch={id:e.pointerId,hwnd,button,detail:double?2:1,start:{clientX:e.clientX,clientY:e.clientY},started:e.timeStamp,moved:false};lastTap=null;suppressMouse=true;pointerId=e.pointerId;pointerButtons=button===2?2:1;
-  windows.get(hwnd).client.setPointerCapture(e.pointerId);touchMouse(e,'mousedown',pointerButtons);
+  holdPointer(windows.get(hwnd).client,e.pointerId);touchMouse(e,'mousedown',pointerButtons);
   const held=alternates.size?alternates.get(e.target):null;if(held){const t=touch;setTimeout(()=>{if(disposed||touch!==t||t.moved)return;cancelTouch(true);held();},HOLD);}
   else if(button===0&&longPress){const t=touch;setTimeout(()=>{if(!disposed&&touch===t&&!t.moved&&longPress(t.hwnd))secondary(t);},HOLD);}
  });
@@ -186,7 +191,7 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  // new single tap, not the second half of a double click.
  listen(doc,'pointerdown',e=>{if(hit(e.target)===null&&hit(pointed(e))===null)lastTap=null;},true);
  listen(doc,'pointermove',e=>{if(!touch){if(mouseSource(e))suppressMouse=false;return;}if(e.pointerId===touch.id)touchMouse(e,'mousemove',touch.button===2?2:1);else if(touch.point)inputPlatform.observePointer(touch.point);});
- listen(doc,'pointerup',e=>{if(touch&&e.pointerId===touch.id){touchMouse(e,'mouseup',0);const t=touch;if(!t.moved&&t.detail===1&&e.timeStamp-t.started>=0&&e.timeStamp-t.started<=500)lastTap={hwnd:t.hwnd,button:t.button,...t.start,time:e.timeStamp};touch=null;pointerButtons=0;const client=windows.get(t.hwnd)?.client;if(client?.hasPointerCapture?.(t.id))client.releasePointerCapture(t.id);pointerId=null;return;}if(e.pointerId===pointerId)pointerButtons=e.buttons;});
+ listen(doc,'pointerup',e=>{if(touch&&e.pointerId===touch.id){touchMouse(e,'mouseup',0);const t=touch;if(!t.moved&&t.detail===1&&e.timeStamp-t.started>=0&&e.timeStamp-t.started<=500)lastTap={hwnd:t.hwnd,button:t.button,...t.start,time:e.timeStamp};touch=null;pointerButtons=0;const client=windows.get(t.hwnd)?.client;dropPointer(client,t.id);pointerId=null;return;}if(e.pointerId===pointerId)pointerButtons=e.buttons;});
  // The phone page's two-finger view takes the touch with a pointercancel it marks viewGesture (browser-mobile-layout.js).
  listen(doc,'pointercancel',e=>{if(touch&&e.pointerId===touch.id){cancelTouch(e.viewGesture===true);return;}if(e.pointerId===pointerId)cancelMousePointer();});
  listen(doc,'lostpointercapture',e=>{if(touch&&e.pointerId===touch.id){cancelTouch();return;}if(pointerButtons&&e.pointerId===pointerId&&windows.get(capture)?.client===e.target)cancelMousePointer();});

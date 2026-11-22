@@ -11,6 +11,70 @@
     {
       "type": "tweak",
       "message": "Closing an options window with X or Escape now keeps your changes; only Cancel puts them back."
+    },
+    {
+      "type": "fix",
+      "message": "In Firefox, the volume sliders in Sound Options and the Music Box now show their track and the same square handle as in other browsers."
+    },
+    {
+      "type": "tweak",
+      "message": "The Music folder in Local Files is now called Songz."
+    },
+    {
+      "type": "fix",
+      "message": "In Firefox, letting go of the mouse at an unlucky moment no longer stops the game with an \"Invalid pointer id\" error."
+    },
+    {
+      "type": "add",
+      "message": "New choice, Petz grow up while game is closed (off by default), in Options > Behavior Options under Extra Options: when it is on, your petz grow for every day you were away, not only once at the next start."
+    },
+    {
+      "type": "add",
+      "message": "Options has a new Behavior Options window with a tab for Dogz, Catz, Pigz and Bunnyz. Each tab lists that kind of pet's Goals by the game's own names; untick one and that kind of pet no longer starts it by itself. Enable all and Disable all set a whole tab's Goals at once, and Goals Reframed, the goals this port added, has its own pair. Everything is on to begin with, so nothing changes until you use it. Idle, Eat, Sleep and the baby-care goals always stay on."
+    },
+    {
+      "type": "tweak",
+      "message": "Cats hunt and eat mice and the two Prevent neglect choices moved from General Options to Behavior Options: the cats one is on the Catz tab under Goals Reframed, the neglect ones are below the tabs under Extra Options. Your choices are kept."
+    },
+    {
+      "type": "tweak",
+      "message": "General Options now applies Mouse Holes Closed, Petz Door Locked, on-screen tips, weather and day-night as soon as you change them, with the window still open. Cancel puts them back; OK, X and Escape keep them."
+    },
+    {
+      "type": "add",
+      "message": "New choice, Draw name tags on petz (off by default), in Options > General Options under Name Tags: each of your petz out in the room has its name floating above its head. The Petz Photo window has a Name tags box too: tick it to have the names in your photos."
+    },
+    {
+      "type": "fix",
+      "message": "Clicking the fireplace in the Family Room with a pet out no longer stops the game with an error: the pet now goes to watch the fire, or reacts when it goes out, as in the original game."
+    },
+    {
+      "type": "tweak",
+      "message": "When the connection drops or the game is being updated while it is loading, it now keeps trying for about half a minute and says so, instead of giving up after a few seconds."
+    },
+    {
+      "type": "tweak",
+      "message": "The Music volume bar of the Music Box window and the one in Sound Options are now the same bar: with both windows open, moving one moves the other. Cancel in Sound Options puts back only what you changed there."
+    },
+    {
+      "type": "tweak",
+      "message": "Save in the Postcards window keeps your postcard in the Picture Gallery and no longer also downloads it. Download it from the gallery when you want the file."
+    },
+    {
+      "type": "tweak",
+      "message": "The Back Up window's button is now Download: it downloads your backup once it is ready. Close the window with the X in its title bar or with Escape."
+    },
+    {
+      "type": "add",
+      "message": "Files for Petz 4: the Back Up window and the Local Files window have a new choice, Make files for: Petz 5 or Petz 4. With Petz 4, Back Up makes a set of files to copy into your Petz 4 folder (your pets written the way Petz 4 writes them, your BMP photos and your songs) and lists what it left out and why; Download in Local Files does the same for one pet or song. A pet in clothes keeps them when Petz 4 has everything it wears; otherwise it is left out and the clothes are named. It is not a backup, so keep a Petz 5 backup too. The pet files have not been tried in Petz 4 itself yet."
+    },
+    {
+      "type": "tweak",
+      "message": "In the Petz Photo window, Take Other Petz Photo is now called Take Next Petz Photo: with more than two petz out, each press photographs the next one and comes back to the first after the last. Take Both Petz Photo reads Take All Petz Photo while more than two petz are out."
+    },
+    {
+      "type": "add",
+      "message": "If your browser cannot write the game's options (its storage for this site is full or not being saved), the game now says so once when it starts, instead of quietly forgetting them."
     }
   ]
 }

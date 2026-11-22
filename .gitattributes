@@ -16,6 +16,10 @@ web/vendor/jxl* -text
 
 # The project's own pictures are JPEG XL files and keep their exact bytes.
 resources/shared/branding/** -text
+
+# Petz 5 program pictures both games show, with their record: named asset files kept outside resources/petz/.
+resources/shared/photo/** -text
+resources/shared/photo/** -whitespace
 web/content/images/** -text
 
 # Reference FLAC streams and the sample hashes recorded for them.

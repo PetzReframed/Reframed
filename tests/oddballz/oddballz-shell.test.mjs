@@ -170,21 +170,22 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
  assert.deepEqual(imports.filter(row=>!row.path.startsWith('./')).map(row=>row.name+' '+row.path),
   ['app.js ../shared/browser-i18n.js','app.js ../shared/browser-application-menu-platform.js','app.js ../shared/browser-back-up-now.js',
    'app.js ../shared/browser-game-page.js','app.js ../shared/browser-crash-dialog.js',
-   'app.js ../shared/ui-availability.js','app.js ../shared/browser-options-panels.js','app.js ../shared/browser-sound-output.js',
+   'app.js ../shared/ui-availability.js','app.js ../shared/browser-options-panels.js','app.js ../shared/browser-sound-output.js','app.js ../shared/browser-name-tags.js',
    'backup-page.js ../shared/browser-player-transfer-panel.js',
    'backup.js ../shared/browser-file-backup.js','backup.js ../shared/browser-backup-core.js','backup.js ../shared/browser-local-files-core.js','backup.js ../shared/browser-local-files-store-core.js','backup.js ../shared/browser-native-photo-storage.js',
-   'bundle.js ../shared/browser-picture-keep.js','bundle.js ../shared/browser-sound-flac.js',
-   'camera.js ../shared/browser-photo-encoding.js','classic-dialogs.js ../shared/browser-classic-dialog-layout.js',
+   'bundle.js ../shared/browser-picture-keep.js','bundle.js ../shared/browser-packet-form.js','bundle.js ../shared/browser-sound-flac.js',
+   'camera.js ../shared/browser-photo-encoding.js','classic-dialogs.js ../shared/browser-classic-dialog-layout.js','classic-dialogs.js ../shared/browser-photo-options.js','classic-dialogs.js ../shared/browser-postcards.js','classic-dialogs.js ../shared/browser-mobile-layout.js',
    'local-files-page.js ../shared/browser-local-files-window.js','local-files-page.js ../shared/browser-local-files-core.js','local-files-page.js ../shared/browser-local-files-store-core.js',
    'local-files-runtime.js ../shared/browser-local-files-store-core.js','local-files-runtime.js ../shared/browser-local-files-core.js','local-files-runtime.js ../shared/browser-picture-keep.js',
-   'local-files-types.js ../shared/browser-local-files-core.js',
+   'local-files-types.js ../shared/browser-local-files-core.js','local-files-types.js ../shared/browser-palette-file.js',
+   'name-tags.js ../shared/browser-name-tags.js',
    'photo-gallery-data.js ../shared/browser-native-photo-storage.js',
    'photo-gallery-data.js ../shared/browser-picture-gallery.js','photo-gallery-data.js ../shared/browser-picture-keep.js',
    'photo-gallery-data.js ../shared/browser-system-time.js','photo-gallery-data.js ../shared/browser-picture-jxl.js',
-   'photo-gallery-data.js ../shared/browser-photo-encoding.js','photo-page.js ../shared/browser-photo-options.js',
-   'pop-box-jukebox.js ../shared/browser-music-box-controller.js','pop-box-jukebox.js ../shared/browser-music-box-jukebox.js','shelf-sound.js ../shared/browser-sound-output.js','text-tips-canvas.js ../shared/browser-palette-platform.js',
+   'photo-gallery-data.js ../shared/browser-photo-encoding.js','photo-page.js ../shared/browser-photo-options.js','photo-page.js ../shared/browser-photo-encoding.js','photo-page.js ../shared/browser-postcards.js',
+   'pop-box-jukebox.js ../shared/browser-music-box-controller.js','pop-box-jukebox.js ../shared/browser-music-box-jukebox.js','shelf-sound.js ../shared/browser-sound-output.js','storage.js ../shared/browser-game-page.js','text-tips-canvas.js ../shared/browser-palette-platform.js',
    'welcome-page.js ../shared/browser-intro-welcome.js','welcome-page.js ../shared/browser-classic-dialog-layout.js','welcome-page.js ../shared/ui-availability.js']);
- assert.deepEqual(imports.filter(row=>row.name==='storage.js').map(row=>row.path),['./brain.js','./egg-profile-import.js']);
+ assert.deepEqual(imports.filter(row=>row.name==='storage.js').map(row=>row.path),['./brain.js','./egg-profile-import.js','../shared/browser-game-page.js']);
  assert.doesNotMatch(read('storage.js'),/\bimport\s*\(/);
 });
 

@@ -31,10 +31,15 @@ def digest(data: bytes) -> str:
     return sha256(data).hexdigest()
 
 
+def place(folder: str, path: str, shared: dict) -> str:
+    """Where a module file is stored, relative to the tree: in its module's folder, or where the module's shared map
+    says its copy is (a pe/ part stored once; a file kept outside the tree, tree.py OUTSIDE)."""
+    return shared.get(path) or f"{folder}/{path}"
+
+
 def read_file(game: Path, folder: str, path: str, shared: dict) -> bytes:
     """A module file, following the module's shared map to the stored copy."""
-    copy = shared.get(path)
-    return (game / copy).read_bytes() if copy else (game / folder / path).read_bytes()
+    return (game / place(folder, path, shared)).read_bytes()
 
 
 def module_payloads(game: Path, folder: str, doc: dict, registered: list, only: set | None = None) -> tuple[list, dict]:

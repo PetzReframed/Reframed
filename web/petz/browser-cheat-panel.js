@@ -1,4 +1,5 @@
 import {createBrowserI18n} from '../shared/browser-i18n.js';
+import {classicTabs} from '../shared/browser-classic-dialog-style.js';
 import {BROWSER_PET_LIMIT_CONTROL,BROWSER_PET_LIMIT_DEFAULT_CAP} from '../shared/browser-pet-limit-setting.js';
 import {browserCheatControlKey} from './browser-cheat-options.js';
 import {browserCheatConfirm} from './browser-cheat-confirm.js';
@@ -21,13 +22,7 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  const number=(parent,label,max,allowed)=>{const e=input(p,label,'number',parent);e.min='0';e.max=String(max);e.step='1';e.style.width='70px';p.controls.at(-1).allowed=allowed;e.addEventListener('input',()=>enabled(p));return e;};
  const valid=(e,max=100)=>e.value.trim()!==''&&Number.isInteger(Number(e.value))&&Number(e.value)>=0&&Number(e.value)<=max;
  const summary=node('p');summary.setAttribute('role','status');summary.setAttribute('aria-live','polite');p.body.appendChild(summary);
- const tabs=node('div'),panels={},tabButtons={};tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label',t('cheats.categories'));Object.assign(tabs.style,{display:'flex',gap:'3px',margin:'8px 0'});p.body.appendChild(tabs);
- const selectTab=key=>{for(const name of Object.keys(panels)){const active=name===key;panels[name].hidden=!active;panels[name].style.display=active?'block':'none';tabButtons[name].setAttribute('aria-selected',String(active));tabButtons[name].tabIndex=active?0:-1;tabButtons[name].style.fontWeight=active?'bold':'normal';}};
- for(const key of ['pets','toys','rooms']){const label=t('cheats.tab.'+key);
-  const tab=node('button',label),panel=node('div');tab.type='button';tab.className='nd-push';tab.id='cheat-tab-'+key;tab.dataset.cheatTab=key;tab.setAttribute('role','tab');tab.setAttribute('aria-controls','cheat-panel-'+key);Object.assign(tab.style,{minWidth:'75px',height:'23px'});
-  panel.id='cheat-panel-'+key;panel.dataset.cheatPanel=key;panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',tab.id);tabs.appendChild(tab);p.body.appendChild(panel);panels[key]=panel;tabButtons[key]=tab;
-  tab.addEventListener('click',()=>selectTab(key));tab.addEventListener('keydown',event=>{const keys=Object.keys(panels),index=keys.indexOf(key),next=event.key==='ArrowRight'?keys[(index+1)%keys.length]:event.key==='ArrowLeft'?keys[(index+keys.length-1)%keys.length]:event.key==='Home'?keys[0]:event.key==='End'?keys.at(-1):null;if(next){event.preventDefault();selectTab(next);tabButtons[next].focus();}});
- }
+ const {panels,select:selectTab}=classicTabs(node,p.body,{name:'cheat',label:t('cheats.categories'),keys:['pets','toys','rooms'],text:key=>t('cheats.tab.'+key)}); //the tab row is the shared one (browser-classic-dialog-style.js)
  selectTab('pets');
  const section=(label,parent=panels.pets)=>{const e=node('fieldset');e.style.margin='8px 0';e.appendChild(node('legend',label));parent.appendChild(e);return e;};
  let showLimit=()=>{};

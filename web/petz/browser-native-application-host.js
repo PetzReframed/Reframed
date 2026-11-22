@@ -69,7 +69,7 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
  }catch(error){try{dispose();}catch{}throw error;}
 }
 
-export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,language=null,photoFormat=null,petAutosave=null,onAutosaveStatus=()=>{},onProgress=()=>{},onAssetStatus=()=>{},onSceneLoad=()=>{},onImportRequest=null,onPlayerFilesRequest=null,onPictureRequest=null,onOpenFileRequest=null,onFileDownload=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,onJukeboxRequest=null,onRehomeRequest=null,onRehomeConfirm=null,onVaseSendRequest=null,helpMenu=null,viewport,frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,backupReminders=null,weatherFast=null,pigsBunnies=null,neglectOffline=null,neglectPutAway=null,catsEatMice=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
+export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,language=null,photoFormat=null,petAutosave=null,onAutosaveStatus=()=>{},onProgress=()=>{},onAssetStatus=()=>{},onSceneLoad=()=>{},onImportRequest=null,onPlayerFilesRequest=null,onPictureRequest=null,onOpenFileRequest=null,onFileDownload=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,onJukeboxRequest=null,onRehomeRequest=null,onRehomeConfirm=null,onVaseSendRequest=null,helpMenu=null,viewport,frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,backupReminders=null,weatherFast=null,pigsBunnies=null,neglectOffline=null,neglectPutAway=null,catsEatMice=null,growWhileAway=null,nameTags=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
  const view=container?.ownerDocument?.defaultView;
  if(!view||!browserNativeApplicationWorkerAvailable(view))throw Error('Worker Application requires a cross-origin isolated page with module workers and OffscreenCanvas.');
  if(!optionStorage?.getItem||!audioContext||typeof viewport!=='function')throw Error('Worker Application requires option storage, a caller-owned AudioContext and a viewport.');
@@ -103,6 +103,8 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
    case 'neglectOffline':neglectOffline?.set(data.v);break;
    case 'neglectPutAway':neglectPutAway?.set(data.v);break;
    case 'catsEatMice':catsEatMice?.set(data.v);break;
+   case 'growWhileAway':growWhileAway?.set(data.v);break;
+   case 'nameTags':nameTags?.set(data.v);break;
    case 'petAutosave':petAutosave?.update(data.v);break;
    case 'autosaveStatus':onAutosaveStatus(data.v);break;
    case 'progress':onProgress(data.v);break;
@@ -130,7 +132,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   const i=nextCommand++;return new Promise((resolve,reject)=>{results.set(i,{resolve,reject});worker.postMessage({k:'command',i,name,args});});
  }
  const pictureSlots=view.navigator?browserPictureKeepSlots(view.navigator):undefined;
- await command('create',{pictureSlots,saveData:view.navigator?.connection?.saveData===true,buffer:bridge.buffer,roots:bridge.roots,locale:language?.locale??'en',photoFormat:photoFormat?.format??'png',photoOptions:photoFormat?.snapshot?.()??null,petAutosave:petAutosave?.snapshot(),uiConfiguration,storageNamespace,helpMenu,frameRate:frameRate?.fps??uiConfiguration.fps??60,rateOverlay:rateOverlay?.enabled===true,gpuDrawing:gpuDrawing?{available:gpuDrawing.available===true,chosen:gpuDrawing.chosen??null}:null,voiceFeedback:voiceFeedback?.enabled!==false,backupReminders:backupReminders?.enabled!==false,weatherFast:weatherFast?.enabled!==false,pigsBunnies:pigsBunnies?pigsBunnies.enabled:uiConfiguration?.pigsBunnies===true,neglectOffline:neglectOffline?neglectOffline.enabled===true:uiConfiguration.preventOfflineNeglect===true,neglectPutAway:neglectPutAway?neglectPutAway.enabled===true:uiConfiguration.preventPutAwayNeglect===true,catsEatMice:catsEatMice?catsEatMice.enabled===true:uiConfiguration.catsEatMice===true});
+ await command('create',{pictureSlots,saveData:view.navigator?.connection?.saveData===true,buffer:bridge.buffer,roots:bridge.roots,locale:language?.locale??'en',photoFormat:photoFormat?.format??'png',photoOptions:photoFormat?.snapshot?.()??null,petAutosave:petAutosave?.snapshot(),uiConfiguration,storageNamespace,helpMenu,frameRate:frameRate?.fps??uiConfiguration.fps??60,rateOverlay:rateOverlay?.enabled===true,gpuDrawing:gpuDrawing?{available:gpuDrawing.available===true,chosen:gpuDrawing.chosen??null}:null,voiceFeedback:voiceFeedback?.enabled!==false,backupReminders:backupReminders?.enabled!==false,weatherFast:weatherFast?.enabled!==false,pigsBunnies:pigsBunnies?pigsBunnies.enabled:uiConfiguration?.pigsBunnies===true,neglectOffline:neglectOffline?neglectOffline.enabled===true:uiConfiguration.preventOfflineNeglect===true,neglectPutAway:neglectPutAway?neglectPutAway.enabled===true:uiConfiguration.preventPutAwayNeglect===true,catsEatMice:catsEatMice?catsEatMice.enabled===true:uiConfiguration.catsEatMice===true,growWhileAway:growWhileAway?growWhileAway.enabled===true:uiConfiguration.growWhileAway===true,nameTags:nameTags?nameTags.enabled===true:uiConfiguration.nameTags===true});
  return Object.freeze({
   runtime:'worker',
   initialize:()=>command('initialize'),
@@ -144,6 +146,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   soundOptions:{snapshot:()=>command('soundSnapshot'),apply:value=>command('soundApply',value)},
   keybindOptions:{snapshot:()=>command('keybindSnapshot'),apply:value=>command('keybindApply',value)},
   hostOptions:{snapshot:()=>command('hostSnapshot'),apply:value=>command('hostApply',value)},
+  behaviorOptions:{snapshot:()=>command('behaviorSnapshot'),apply:value=>command('behaviorApply',value)},
   cheatOptions:{snapshot:()=>command('cheatSnapshot'),apply:value=>command('cheatApply',value),hostStatus:()=>command('cheatHostStatus')},
   rehoming:{snapshot:()=>command('rehomeSnapshot'),file:id=>command('rehomeFile',id),describe:pet=>command('rehomeDescribe',pet),surrender:id=>command('rehomeSurrender',id),visit:text=>command('rehomeVisit',text),visitor:()=>command('rehomeVisitor'),sendHome:()=>command('rehomeSendHome'),forget:()=>command('rehomeForget')},
   vaseSend:{move:(token,name)=>command('vaseSendMove',token,name)},

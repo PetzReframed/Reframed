@@ -160,10 +160,10 @@ def file_rows(page):
 
 
 def file_backup(page):
- """File > Back Up... and its Download backup link."""
+ """File > Back Up... and its Download button (a link)."""
  page.locator(GAME_FILE_MENU).click();page.locator('[role=menubar] [data-port-command="backup"]').click()
  panel=page.locator('[data-player-transfer="backup"]');panel.wait_for(state='visible')
- link=panel.get_by_role('link',name='Download backup',exact=True)
+ link=panel.get_by_role('link',name='Download',exact=True)
  with page.expect_download(timeout=60000) as pending:link.click()
  data=Path(pending.value.path()).read_bytes();name=pending.value.suggested_filename
  panel.get_by_role('button',name='Close',exact=True).click();panel.wait_for(state='detached');return name,data
@@ -326,7 +326,7 @@ def desktop(browser,origin,runtime,out,result):
   check_notice(wait_for(page,lambda:(s:=status(page)) and s['text'].startswith('Backup downloaded') and s,'the notice'),data)
   # The press's user activation has run out: File > Back Up...'s window offers the made file.
   page.evaluate(EXPIRED);early=[];caught=lambda d:early.append(d);page.on('download',caught);page.locator(ICON).click()
-  panel=page.locator('[data-player-transfer="backup"]');panel.wait_for(state='visible');link=panel.get_by_role('link',name='Download backup',exact=True);link.wait_for()
+  panel=page.locator('[data-player-transfer="backup"]');panel.wait_for(state='visible');link=panel.get_by_role('link',name='Download',exact=True);link.wait_for()
   assert not early,'no download before the link';page.remove_listener('download',caught)
   said=status(page);assert said['text'].startswith('Backed up ') and said['text'].endswith('Keep the file outside this browser.'),said
   page.screenshot(path=str(out/'desktop-expired-activation.png'))

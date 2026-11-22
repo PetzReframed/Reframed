@@ -197,8 +197,8 @@ class FoodBundleTests(unittest.TestCase):
             # No Node here: the sounds' packages are the given stand-ins (none: every sound travels as its file).
             stack.enter_context(patch('tools.oddballz.assets.bundle.sound_packages',side_effect=sounds))
             if cli_args is not None:
-                with patch('sys.argv',['oddballz_assets','bundle','--tree',str(tree),'--out',str(out),*cli_args]), redirect_stdout(io.StringIO()):
-                    self.assertEqual(main(),0)
+                with patch('sys.argv',['oddballz_assets','bundle','--tree',str(tree),'--out',str(out),*cli_args]), redirect_stdout(io.StringIO()) as said:
+                    self.assertEqual(main(),0,said.getvalue())  # what the command printed (its "NOT DONE: ..." line)
                 return json.loads(written[out/'manifest.json'])
             return bundle(tree,out,**options)
 
@@ -241,7 +241,93 @@ class FoodBundleTests(unittest.TestCase):
         self.assertGreater(prepared['files']['cursors']['parts'][0]['size'], 0)
         self.assertEqual([row['type'] for row in prepared['foods']],[9,10,11,12,13])
         self.assertEqual(prepared['stageContents'],1)
-        self.assertEqual(prepared,self.export(self.fixture(),include_food=True))
+        # The command writes the start's items in packets; the function does so when asked.
+        self.assertEqual(set(ordinary['packets']), {'eggs/WA', 'start'})
+        self.assertEqual(set(prepared['packets']), {'eggs/WA', 'start'})
+        self.assertEqual(prepared['files']['cursors']['file'], prepared['files']['cursors']['sha256'] + '.bin')
+        self.assertEqual(prepared,self.export(self.fixture(),include_food=True,packets=True))
+        self.assertNotIn('packets',self.export(self.fixture(),include_food=True))
+
+    def packet_parts(self, packet, data):
+        """A packet's file read apart, by the layout alone (web/shared/browser-packet-form.js): the byte file with
+        zeros where a package lies, and {offset: (length, kind, package)} of those places."""
+        if 'bytes' not in packet:
+            return data, {}
+        self.assertEqual((data[:4], data[5:8]), (b'PZJF', bytes(3)))
+        version = data[4]
+        count, held = struct.unpack_from('<II', data, 8)
+        places = [struct.unpack_from('<III', data, 16 + 12 * index) for index in range(count)]
+        lengths = struct.unpack_from(f'<{held}I', data, 16 + 12 * count)
+        at = 16 + 12 * count + 4 * held
+        kinds = data[at:at + held] if version == 2 else bytes(held)
+        at += held if version == 2 else 0
+        self.assertEqual(version, 2 if any(kinds) else 1)
+        literal = packet['bytes'] - sum(length for _, length, _ in places)
+        rest, at, packages = data[at:at + literal], at + literal, []
+        for length in lengths:
+            packages.append(data[at:at + length])
+            at += length
+        self.assertEqual(at, len(data))
+        whole, taken, found = bytearray(), 0, {}
+        for offset, length, index in places:
+            self.assertGreaterEqual(offset, len(whole))
+            step = offset - len(whole)
+            whole += rest[taken:taken + step]
+            taken += step
+            found[offset] = (length, kinds[index], packages[index])
+            whole += bytes(length)
+        whole += rest[taken:]
+        self.assertEqual(len(whole), packet['bytes'])
+        return bytes(whole), found
+
+    def test_packets_hold_every_start_item_exactly_and_leave_the_others_whole(self):
+        pop = sha256(b'JB_POP1').hexdigest()
+        sounds = lambda waves: {pop: b'PZSF pop box package'}
+        plain_fixture, packed_fixture = self.fixture(transforms=True), self.fixture(transforms=True)
+        plain = self.export(plain_fixture, include_food=True, sounds=sounds)
+        packed = self.export(packed_fixture, include_food=True, sounds=sounds, packets=True)
+        plain_out, plain_written, out, written = plain_fixture[1], plain_fixture[3], packed_fixture[1], packed_fixture[3]
+        self.assertEqual({key: value for key, value in packed.items() if key not in ('files', 'packets')},
+                         {key: value for key, value in plain.items() if key != 'files'})
+        self.assertEqual(set(packed['files']), set(plain['files']))
+        self.assertEqual(set(packed['packets']), {'eggs/WA', 'start'})
+        files, byte_files = packed['files'], {}
+        for name, packet in packed['packets'].items():
+            data = written[out / packet['file']]
+            self.assertEqual((packet['file'], packet['size'], packet['sha256']),
+                             (sha256(data).hexdigest() + '.bin', len(data), sha256(data).hexdigest()), name)
+            byte_files[name] = self.packet_parts(packet, data)
+        for name, keys in [('eggs/WA', ('eggs/WA.flh', 'eggs/WA.flm', 'creatures/WA/lnz', 'creatures/WA/scripts', 'cat-sounds/WA',
+                                        'egg-tips/WA', 'cat-waves/WA/WA_ROAR1')),
+                           ('start', ('palette', 'filmstrips/RBUL.flh', 'filmstrips/RBUL.flm', 'sounds/JB_POP1', 'songs/JB_TUNE1.WAV',
+                                      'food/animations', 'food/header', 'food/lnz/EYE', 'lollipop/model', 'common/default_sounds',
+                                      'creature/master', 'textures/HAIR10.bmp', 'tips/564', 'transforms/names/576')),
+                           (None, ('creature/header', 'creature/animations', 'creature/lnz', 'creature/scripts', 'food/scripts',
+                                   'cursors', 'egg-info/strings/582', 'about/strings/88'))]:
+            for key in keys:
+                self.assertEqual(files[key].get('packet'), name, key)
+        for key, before in plain['files'].items():
+            row, blob = files[key], plain_written[plain_out / before['file']]
+            if 'packet' not in row:
+                self.assertEqual(row, before, key)
+                self.assertEqual(written[out / row['file']], blob, key)
+                continue
+            given = before.get('picture') or before.get('sound') or before
+            self.assertEqual((row['size'], row['sha256']), (given['size'], given['sha256']), key)
+            self.assertEqual({field: value for field, value in row.items() if field not in ('packet', 'offset', 'size', 'sha256')},
+                             {field: value for field, value in before.items() if field not in ('file', 'size', 'sha256', 'sound')}, key)
+            whole, places = byte_files[row['packet']]
+            if given is before:  # travels as it is: the item's bytes lie in the byte file
+                self.assertEqual(whole[row['offset']:row['offset'] + row['size']], blob, key)
+            else:  # travels as a package: a place of the item's rebuilt size, holding the very package the item had
+                self.assertEqual(places[row['offset']], (given['size'], 0 if 'picture' in before else 2, blob), key)
+        self.assertEqual(byte_files['start'][1][files['sounds/JB_POP1']['offset']][1:], (2, b'PZSF pop box package'))
+        self.assertEqual(files['eggs/WA.flm']['picture'], {field: files['eggs/WA.flm'][field] for field in ('size', 'sha256')})
+        self.assertEqual(files['sounds/EC_BUTA1']['offset'], files['sounds/PULL1']['offset'])  # equal bytes, one place
+        # Only the files the manifest names are written: no packed item also travels as a file of its own.
+        named = {row['file'] for row in (*files.values(), *packed['packets'].values()) if 'file' in row}
+        self.assertEqual({path.name for path in written}, named | {'manifest.json'})
+        self.assertLess(len(named), len({row['file'] for row in plain['files'].values()}) // 2)
 
     def test_help_exports_the_authenticated_disk_file_only_for_the_prepared_playpen(self):
         path = 'help/ODDZHELP.HLP'

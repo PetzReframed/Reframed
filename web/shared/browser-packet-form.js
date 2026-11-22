@@ -5,6 +5,8 @@
 // taken out, and each different picture as a package of browser-picture-jxl.js (the asset tree's JPEG XL picture and
 // its recipe). The manifest names it in the byte file's row ({jxl: {file, size, sha256}}). The loader fetches it and
 // keeps it as it is, and rebuilds the byte file from it when the game needs that file; the game's code never sees it.
+// Both games read their packets with this one module: Oddballz's start packets (web/oddballz/bundle.js; written by
+// tools/oddballz/assets/bundle.py with the same writer) are byte files in this form too.
 //
 // The form, integers uint32 little-endian:
 //   'PZJF', the version (1 or 2), three zero bytes, the number of places n, the number of packages k;
@@ -18,10 +20,10 @@
 //   the k packages, each placed wherever its picture lies (equal pictures share one).
 // A sprite, sound or animation package is unpacked here, on the thread that rebuilds, before the pictures go to the
 // keeper: plain loops, no codec. Their own SHA-256 checks are left out, because the caller checks the whole file's.
-import {unpackExactApplicationPicture} from '../shared/browser-picture-keep.js';
-import {unpackBrowserSprite} from '../shared/browser-sprite-package.js';
-import {unpackBrowserSound} from '../shared/browser-sound-flac.js';
-import {unpackBrowserAnimation} from '../shared/browser-animation-package.js';
+import {unpackExactApplicationPicture} from './browser-picture-keep.js';
+import {unpackBrowserSprite} from './browser-sprite-package.js';
+import {unpackBrowserSound} from './browser-sound-flac.js';
+import {unpackBrowserAnimation} from './browser-animation-package.js';
 export const NATIVE_APPLICATION_JXL_VERSION=1;
 const MAGIC=[0x50,0x5a,0x4a,0x46],MOST=65536,HEAD=16;
 // By kind: the package's fourth magic letter after 'PZ' and its third (a picture's is not looked at here: the keeper

@@ -1,5 +1,6 @@
 // General Options keeps native controls/procedure and groups browser controls
-// in the same client area. Changes preview live; only OK keeps browser settings.
+// in the same client area. Changes apply live; OK keeps them, and so do the caption's X and Escape, which this
+// dialog gets as IDOK (the dialog platform's closeCommand); the Cancel button puts back what the dialog opened with.
 import {createUiAvailability} from '../shared/ui-availability.js';
 import {BROWSER_LOCALES,createBrowserI18n} from '../shared/browser-i18n.js';
 import {BROWSER_PET_AUTOSAVE_INTERVALS} from './browser-pet-autosave-settings.js';
@@ -86,8 +87,12 @@ export const BROWSER_GENERAL_OPTIONS_LOGO=0x405;
 export const BROWSER_GENERAL_OPTIONS_SOUND=Object.freeze([0x3f8,0x401,0x403]);
 // Auto Save Photos and Include Background In Photos: the Petz Photo dialog owns them (owner choice).
 export const BROWSER_GENERAL_OPTIONS_CAMERA=Object.freeze([0x3fa,0x402]);
-export const BROWSER_NEGLECT_PUT_AWAY_CONTROL='menu.options.general_options.neglect_put_away';
-export const BROWSER_NEGLECT_OFFLINE_CONTROL='menu.options.general_options.neglect_offline';
+// The pet rules of the port (the two neglect switches, Cats hunt and eat mice, Petz grow up while game is closed):
+// their boxes are in Options > Behavior Options' Reframed sections since 2026-11-22 (browser-behavior-panel.js), not
+// in this dialog. Their services and storage keys stay here unchanged; their control keys are Behavior Options'
+// (the server still accepts the earlier menu.options.general_options.* names, runtime_config.py RENAMED_CONTROLS).
+export const BROWSER_NEGLECT_PUT_AWAY_CONTROL='menu.options.behavior_options.neglect_put_away';
+export const BROWSER_NEGLECT_OFFLINE_CONTROL='menu.options.behavior_options.neglect_offline';
 export const BROWSER_NEGLECT_PUT_AWAY_KEY='petz-port.neglect-put-away';
 export const BROWSER_NEGLECT_OFFLINE_KEY='petz-port.neglect-offline';
 export const BROWSER_BACKUP_REMINDERS_CONTROL='menu.options.general_options.backup_reminders';
@@ -103,9 +108,16 @@ export const createBrowserNeglectOfflineSetting=options=>booleanSetting(BROWSER_
 // Cats hunt and eat mice (port addition, deliberate deviation; off by default from PETZ_CATS_EAT_MICE): on, a
 // hungry cat whose Liveliness is 90 or more may hunt a Mouse for food (native-cat-mouse-food.js). Kept per
 // browser under its own key; a change applies at once.
-export const BROWSER_CATS_EAT_MICE_CONTROL='menu.options.general_options.cats_eat_mice';
+export const BROWSER_CATS_EAT_MICE_CONTROL='menu.options.behavior_options.cats_eat_mice';
 export const BROWSER_CATS_EAT_MICE_KEY='petz-port.cats-eat-mice';
 export const createBrowserCatsEatMiceSetting=options=>booleanSetting(BROWSER_CATS_EAT_MICE_KEY,options);
+// Petz grow up while game is closed (port addition, deliberate deviation; off by default from
+// PETZ_GROW_WHILE_AWAY): on, a start on a new day gives every pet the original's launch-day growth step once for
+// each calendar day since the last start, not once (native-pet-registry-normalization.js). Kept per browser under
+// its own key; the game reads it when it starts, so a change applies at the next start.
+export const BROWSER_GROW_WHILE_AWAY_CONTROL='menu.options.behavior_options.grow_while_away';
+export const BROWSER_GROW_WHILE_AWAY_KEY='petz-port.grow-while-away';
+export const createBrowserGrowWhileAwaySetting=options=>booleanSetting(BROWSER_GROW_WHILE_AWAY_KEY,options);
 // Use GPU drawing (port addition): the frame presenter composes in-between frames in WebGL2
 // (browser-frame-gpu.js) and falls back to its canvas path by itself. Kept per browser under its own key; a
 // change applies at once. Three stored states: no key (never chosen), 'true' and 'false'. chosen is that state
@@ -131,6 +143,13 @@ export function createBrowserGpuDrawingSetting({storage=null,detect=null}={}){
   subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
  });
 }
+// Draw name tags on petz (port addition, owner request 2026-11-22 after the PetzA add-on's "Draw name tags on pets";
+// off by default from PETZ_NAME_TAGS): on, each named pet out in the room has its name above its head
+// (browser-pet-name-tags.js; the look is shared/browser-name-tags.js's, the owner's choice). Presentation only. Kept
+// per browser under its own key; a change applies at once.
+export const BROWSER_NAME_TAGS_CONTROL='menu.options.general_options.name_tags';
+export const BROWSER_NAME_TAGS_KEY='petz-port.name-tags';
+export const createBrowserNameTagsSetting=options=>booleanSetting(BROWSER_NAME_TAGS_KEY,options);
 const roomBackgroundKey='menu.options.general_options.room_background_downloads';
 const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
 export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfiguration={}}={}){
@@ -150,24 +169,22 @@ export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfi
   return at?{...c,x:at[0],y:at[1],width:at[2],height:at[3]}:c;
  })};
 }
-export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,backupReminders=null,weatherFast=null,neglectPutAway=null,neglectOffline=null,catsEatMice=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
+export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,gpuDrawing=null,nameTags=null,voiceFeedback=null,backupReminders=null,weatherFast=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
  const policy=createUiAvailability(uiConfiguration);
  return function extension(doc,{units={x:n=>n,y:n=>n}}={}){
   const rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
-  const fps=frameRate&&!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay=rateOverlay&&!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),gpu=gpuDrawing&&!policy.hidden(BROWSER_GPU_DRAWING_CONTROL),feedback=voiceFeedback&&!browserVoiceFeedbackHidden(policy),weather=weatherFast&&!policy.hidden(BROWSER_WEATHER_FAST_CONTROL),putAway=neglectPutAway&&!policy.hidden(BROWSER_NEGLECT_PUT_AWAY_CONTROL),offline=neglectOffline&&!policy.hidden(BROWSER_NEGLECT_OFFLINE_CONTROL),mice=catsEatMice&&!policy.hidden(BROWSER_CATS_EAT_MICE_CONTROL);
+  const fps=frameRate&&!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay=rateOverlay&&!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),gpu=gpuDrawing&&!policy.hidden(BROWSER_GPU_DRAWING_CONTROL),feedback=voiceFeedback&&!browserVoiceFeedbackHidden(policy),weather=weatherFast&&!policy.hidden(BROWSER_WEATHER_FAST_CONTROL);
   const autosave=petAutosave&&!policy.hidden(BROWSER_PET_AUTOSAVE_CONTROL),autosaveInterval=petAutosave&&!policy.hidden(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL);
   const showLanguage=language&&!policy.hidden(BROWSER_LANGUAGE_CONTROL);
-  const reminders=backupReminders&&!policy.hidden(BROWSER_BACKUP_REMINDERS_CONTROL);
+  const reminders=backupReminders&&!policy.hidden(BROWSER_BACKUP_REMINDERS_CONTROL),tags=nameTags&&!policy.hidden(BROWSER_NAME_TAGS_CONTROL);
   const roomBox=roomDownloads&&!policy.hidden(roomBackgroundKey),roomButton=roomDownloads&&!policy.hidden(roomDownloadKey);
-  if(!roomBox&&!roomButton&&!reminders&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!weather&&!putAway&&!offline&&!mice&&!autosave&&!autosaveInterval)return null;
+  if(!roomBox&&!roomButton&&!reminders&&!tags&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!weather&&!autosave&&!autosaveInterval)return null;
   const node=doc.createElement('div'),controls=[],snapshots=[],unsubscribers=[];
   node.dataset.portGeneralOptions='true';node.dataset.nativeDialogClient='true';
   Object.assign(node.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'1'});
   const place=(element,x,y,w,h)=>Object.assign(element.style,{position:'absolute',left:`${units.x(x)}px`,top:`${units.y(y)}px`,width:`${units.x(w)}px`,height:`${units.y(h)}px`,boxSizing:'border-box'});
   const group=(key,title,x,y,w,h)=>{const box=doc.createElement('div'),frame=doc.createElement('span'),label=doc.createElement('span');box.className='nd-group';box.dataset.optionsGroup=key;box.setAttribute('role','group');box.setAttribute('aria-label',title);frame.className='nd-frame';label.className='nd-label';label.textContent=title;box.appendChild(frame);box.appendChild(label);place(box,x,y,w,h);node.appendChild(box);};
   if(fps||overlay||gpu)group('display',i18n.t('general.display.title'),182,4,170,56);
-  // With the cats-and-mice box the Pets group holds three rows 13 apart and Pet autosave sits 5 lower; without it, the two-row layout.
-  if(putAway||offline||mice)group('pets',i18n.t('general.pets.title'),182,189,170,mice?52:47);
   const row=(control,labelText,groupName,x,y,w)=>{const label=doc.createElement('label'),span=doc.createElement('span');span.textContent=labelText;label.dataset.optionsGroup=groupName;Object.assign(label.style,{display:'flex',alignItems:'center',gap:'4px',pointerEvents:'auto'});place(label,x,y,w,14);label.appendChild(control);label.appendChild(span);node.appendChild(label);controls.push(control);return span;};
   const observe=(service,read,update)=>{const chosen=service.chosen;snapshots.push(service.choose?()=>service.choose(chosen):()=>service.set(read));if(service.subscribe)unsubscribers.push(service.subscribe(update));};
   if(fps){
@@ -192,10 +209,12 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRa
    group('backups',i18n.t('general.backups.title'),4,264,170,26);
    check(backupReminders,BROWSER_BACKUP_REMINDERS_CONTROL,i18n.t('general.backupReminders'),'backups',12,274,154);
   }
+  // Beside Backups, under the right column: the Display group has no row left.
+  if(tags){
+   group('nameTags',i18n.t('general.nameTags.title'),182,264,170,26);
+   check(nameTags,BROWSER_NAME_TAGS_CONTROL,i18n.t('general.nameTags'),'nameTags',190,274,154);
+  }
   if(weather)check(weatherFast,BROWSER_WEATHER_FAST_CONTROL,i18n.t('general.fastWeather'),'weather',190,94);
-  if(putAway)check(neglectPutAway,BROWSER_NEGLECT_PUT_AWAY_CONTROL,i18n.t('general.neglectPutAway'),'pets',190,mice?200:201);
-  if(offline)check(neglectOffline,BROWSER_NEGLECT_OFFLINE_CONTROL,i18n.t('general.neglectOffline'),'pets',190,mice?213:219);
-  if(mice)check(catsEatMice,BROWSER_CATS_EAT_MICE_CONTROL,i18n.t('general.catsEatMice'),'pets',190,226);
   if(showLanguage){
    group('language',i18n.t('general.language.title'),4,215,170,46);
    const select=doc.createElement('select');select.className='nd-combo';select.setAttribute('aria-label',i18n.t('general.language.label'));
@@ -205,11 +224,12 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRa
    observe(language,language.locale,update);row(select,i18n.t('general.language.label'),'language',12,230,154);
   }
   if(autosave||autosaveInterval){
-   const down=mice?5:0;group('pet autosave',i18n.t('general.autosave.title'),182,240+down,170,46);
+   // Under Day-Night Effects, where the Pets group was until its boxes moved to Behavior Options.
+   group('pet autosave',i18n.t('general.autosave.title'),182,189,170,46);
    const opening=petAutosave.snapshot(),box=autosave?doc.createElement('input'):null,select=autosaveInterval?doc.createElement('select'):null;
    const update=()=>{const value=petAutosave.snapshot();if(box)box.checked=value.enabled;if(select){select.value=String(value.intervalSeconds);select.disabled=!value.enabled||!policy.allowed(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL);}};
-   if(box){const label=i18n.t('general.autosave.enabled');box.type='checkbox';box.setAttribute('aria-label',label);box.disabled=!policy.allowed(BROWSER_PET_AUTOSAVE_CONTROL);box.addEventListener('change',()=>{if(policy.allowed(BROWSER_PET_AUTOSAVE_CONTROL))petAutosave.update({enabled:box.checked});update();});row(box,label,'autosave',190,251+down,154);}
-   if(select){const label=i18n.t('general.autosave.interval');select.className='nd-combo';select.setAttribute('aria-label',label);for(const seconds of BROWSER_PET_AUTOSAVE_INTERVALS){const option=doc.createElement('option');option.value=String(seconds);option.textContent=i18n.t(seconds<60?'general.autosave.seconds':'general.autosave.minutes',{count:seconds<60?seconds:seconds/60});select.appendChild(option);}select.addEventListener('change',()=>{const intervalSeconds=Number(select.value);if(petAutosave.snapshot().enabled&&policy.allowed(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL)&&BROWSER_PET_AUTOSAVE_INTERVALS.includes(intervalSeconds))petAutosave.update({intervalSeconds});update();});row(select,label,'autosave',190,269+down,154);}
+   if(box){const label=i18n.t('general.autosave.enabled');box.type='checkbox';box.setAttribute('aria-label',label);box.disabled=!policy.allowed(BROWSER_PET_AUTOSAVE_CONTROL);box.addEventListener('change',()=>{if(policy.allowed(BROWSER_PET_AUTOSAVE_CONTROL))petAutosave.update({enabled:box.checked});update();});row(box,label,'autosave',190,200,154);}
+   if(select){const label=i18n.t('general.autosave.interval');select.className='nd-combo';select.setAttribute('aria-label',label);for(const seconds of BROWSER_PET_AUTOSAVE_INTERVALS){const option=doc.createElement('option');option.value=String(seconds);option.textContent=i18n.t(seconds<60?'general.autosave.seconds':'general.autosave.minutes',{count:seconds<60?seconds:seconds/60});select.appendChild(option);}select.addEventListener('change',()=>{const intervalSeconds=Number(select.value);if(petAutosave.snapshot().enabled&&policy.allowed(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL)&&BROWSER_PET_AUTOSAVE_INTERVALS.includes(intervalSeconds))petAutosave.update({intervalSeconds});update();});row(select,label,'autosave',190,218,154);}
    update();snapshots.push(()=>petAutosave.update(opening));if(petAutosave.subscribe)unsubscribers.push(petAutosave.subscribe(update));
   }
   let finished=false,commitRoomPreference=null;

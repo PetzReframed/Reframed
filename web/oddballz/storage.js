@@ -4,6 +4,7 @@
 // (browser-game-reset.js, browser-player-backup.js), and the reset here touches only names with this prefix.
 import {completeOddballzLearnedBrain} from './brain.js';
 import {OddballzEggVisitDateConflict,possibleOddballzVisitDate} from './egg-profile-import.js';
+import {browserOptionsKept} from '../shared/browser-game-page.js';
 export const ODDBALLZ_STORAGE_PREFIX='oddballz.';
 // The name of a cache or a settings key: "files.v1" -> "oddballz.files.v1".
 export const oddballzStorageName=name=>{if(typeof name!=='string'||!/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/.test(name))throw TypeError('Invalid Oddballz storage name.');return ODDBALLZ_STORAGE_PREFIX+name;};
@@ -21,6 +22,9 @@ export function oddballzPreferenceStorage(win){
  const kept=oddballzLocalPreferences(win);
  return {getItem:key=>{try{return kept.get(key);}catch{return null;}},setItem:(key,value)=>{try{kept.set(key,value);}catch{}}};
 }
+// Whether those preferences will be there at the next start (shared/browser-game-page.js browserOptionsKept: a write
+// of a name of this game's, taken out again). The page asks once, at its start, and tells the player when not.
+export const oddballzOptionsKept=win=>browserOptionsKept(()=>win.localStorage,oddballzStorageName('storage-probe'));
 // One preference written through such a storage (or none: a page without one keeps the choice for the visit).
 export const keepOddballzPreference=(storage,key,value)=>{storage?.setItem(key,value);};
 export const ODDBALLZ_DATABASE=oddballzStorageName('game.v1'),ODDBALLZ_STORAGE_FORMAT='oddballz-storage-v1';
@@ -181,9 +185,11 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
      if(row.brain!==null&&typeof row.brain==='object')learned.set(id.slice(6),row.brain);else skip(row,'what an egg learned');
     }else if(id.startsWith('paint/')){
      if(text(row.paint))paint.set(id.slice(6),row.paint);else skip(row,'a coat');
-    }else if(/^toy\/(?:1|40|43|46|47|48|50|58|68|96|10[0-8]|129|138)$/.test(id)){
+    // 21 to 24 are a Food owner's four sliders (stage-contents.js). 200 to 202 are rows of the port's own
+    // (kept-playpen.js: the Switch, the toys left out, the food colours).
+    }else if(/^toy\/(?:1|2[1-4]|40|43|46|47|48|50|58|68|96|10[0-8]|129|138|20[0-2])$/.test(id)){
      const key=Number(id.slice(4)),value=row.value;
-     if(Number.isFinite(value)||text(value)||typeof value==='boolean'||(key===1&&Array.isArray(value)&&value.every(Number.isInteger)))toyOptions.set(key,value);
+     if(Number.isFinite(value)||text(value)||typeof value==='boolean'||((key===1||key===201||key===202)&&Array.isArray(value)&&value.every(Number.isInteger)))toyOptions.set(key,value);
      else skip(row,'an option');
     }else if(id==='pop-box/imports'){
      if(row.files instanceof Map){

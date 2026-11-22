@@ -170,15 +170,16 @@ test('Cancel/error restore live previews; OK keeps them; repeated close is inert
  const ok=fixture();ok.fps.value='40';ok.fps.fire('change');ok.node.finish(0,null,{commandId:1});assert.equal(ok.frameRate.fps,40);
  const failed=fixture();failed.fps.value='60';failed.fps.fire('change');failed.node.finish(0,Error('failure'),{commandId:1});assert.equal(failed.frameRate.fps,20);
 });
-test('Pets groups neglect protection, with rollback and policy; adoptable pigs and bunnies is in Local Files, not here',()=>{
+// The neglect switches (with Cats hunt and eat mice and Petz grow up while game is closed) moved to Behavior Options'
+// Reframed sections on 2026-11-22: their rollback, independence and policy keys are tested there
+// (browser-behavior-panel.test.mjs).
+test('the pet rules are not in General Options: no Pets group and no neglect box; adoptable pigs and bunnies is in Local Files',()=>{
  const neglect={enabled:false,set(v){this.enabled=v;}},offline={enabled:false,set(v){this.enabled=v;}};
- const node=createBrowserGeneralOptionsExtension({neglectPutAway:neglect,neglectOffline:offline})(doc,{units:{x:n=>n*2,y:n=>n*3}});
- const box=find(node,'Prevent neglect while put away');assert.equal(find(node,'Adoptable pigs and bunnies (on reload)'),undefined);
- box.checked=true;box.fire('change');assert.equal(neglect.enabled,true);assert.equal(offline.enabled,false,'independent offline choice');
- const closed=find(node,'Prevent neglect while game is closed');closed.checked=true;closed.fire('change');assert.equal(offline.enabled,true);
- assert.ok(node.children.some(c=>c.dataset.optionsGroup==='pets'&&c.style.left==='364px'));
- node.finish(2);assert.equal(neglect.enabled,false);assert.equal(offline.enabled,false);
- const hidden=createBrowserGeneralOptionsExtension({neglectPutAway:neglect,uiConfiguration:{hidden:['menu.options.general_options.neglect_put_away']}})(doc);assert.equal(hidden,null);
+ assert.equal(createBrowserGeneralOptionsExtension({neglectPutAway:neglect,neglectOffline:offline})(doc,{units:{x:n=>n*2,y:n=>n*3}}),null,'their services alone give no extension');
+ const node=createBrowserGeneralOptionsExtension({neglectPutAway:neglect,neglectOffline:offline,rateOverlay:{enabled:false,set(v){this.enabled=v;}}})(doc,{units:{x:n=>n*2,y:n=>n*3}});
+ for(const label of ['Prevent neglect while put away','Prevent neglect while game is closed','Cats hunt and eat mice','Petz grow up while game is closed','Adoptable pigs and bunnies (on reload)'])assert.equal(find(node,label),undefined,label);
+ assert.equal(node.children.some(c=>c.dataset.optionsGroup==='pets'),false);
+ neglect.enabled=true;node.finish(2);assert.equal(neglect.enabled,true,'closing General Options does not touch them');
 });
 
 test('pet autosave controls preview both fields and Cancel restores one complete preference',async()=>{
@@ -205,24 +206,23 @@ test('General translated Display labels retain rate values, numeric writes, roll
 });
 
 test('General translated checkboxes retain separate settings, subscriptions and OK/Cancel semantics',()=>{
- const controls=[['rateOverlay','general.fpsOverlay'],['voiceFeedback','general.voiceFeedback'],['weatherFast','general.fastWeather'],['neglectPutAway','general.neglectPutAway'],['neglectOffline','general.neglectOffline']];
- const calls=[],services={},messages={'general.pets.title':'Animals'};
+ const controls=[['rateOverlay','general.fpsOverlay'],['voiceFeedback','general.voiceFeedback'],['weatherFast','general.fastWeather']];
+ const calls=[],services={},messages={};
  for(const [key,id]of controls){const listeners=new Set();messages[id]='Label '+key;services[key]={enabled:false,set(value){this.enabled=value;calls.push([key,value]);for(const f of listeners)f();},subscribe(f){listeners.add(f);return()=>listeners.delete(f);}};}
  const i18n=createBrowserI18n({messages}),node=createBrowserGeneralOptionsExtension({...services,i18n})(doc);
- assert.equal(node.children.find(c=>c.getAttribute('aria-label')==='Animals').dataset.optionsGroup,'pets');
  for(const [key]of controls){const box=find(node,'Label '+key);assert.ok(box);box.checked=true;box.fire('change');assert.deepEqual(calls.at(-1),[key,true]);}
- services.neglectOffline.set(false);assert.equal(find(node,'Label neglectOffline').checked,false);assert.equal(services.neglectPutAway.enabled,true,'two neglect settings remain independent');
+ services.weatherFast.set(false);assert.equal(find(node,'Label weatherFast').checked,false);assert.equal(services.voiceFeedback.enabled,true,'the settings remain independent');
  node.finish(2);assert.ok(Object.values(services).every(s=>!s.enabled));const prior=calls.length;node.finish(2);assert.equal(calls.length,prior);
  services.rateOverlay.set(true);assert.equal(find(node,'Label rateOverlay').checked,true,'unsubscribed controls retain last visible value');
- const kept=createBrowserGeneralOptionsExtension({...services,i18n})(doc);const box=find(kept,'Label neglectOffline');box.checked=true;box.fire('change');kept.finish(0,null,{commandId:1});assert.equal(services.neglectOffline.enabled,true);
+ const kept=createBrowserGeneralOptionsExtension({...services,i18n})(doc);const box=find(kept,'Label weatherFast');box.checked=true;box.fire('change');kept.finish(0,null,{commandId:1});assert.equal(services.weatherFast.enabled,true);
 });
 
 test('General translated labels cannot bypass hidden and disabled stable policy keys',()=>{
- const i18n=createBrowserI18n({messages:{'general.presentationFps':'Rate','general.neglectPutAway':'Protect stored pets','general.neglectOffline':'Protect closed game'}}),writes=[];
- const frameRate={fps:20,set(v){writes.push(v);this.fps=v;}},neglectPutAway={enabled:false,set(){throw Error('disabled');}},neglectOffline={enabled:false,set(){throw Error('hidden');}};
- const node=createBrowserGeneralOptionsExtension({i18n,frameRate,neglectPutAway,neglectOffline,uiConfiguration:{hidden:['command.61040','menu.options.general_options.neglect_offline'],disabled:['command.61060','menu.options.general_options.neglect_put_away']}})(doc);
+ const i18n=createBrowserI18n({messages:{'general.presentationFps':'Rate','general.fastWeather':'Quick weather','general.fpsOverlay':'Counters'}}),writes=[];
+ const frameRate={fps:20,set(v){writes.push(v);this.fps=v;}},weatherFast={enabled:false,set(){throw Error('disabled');}},rateOverlay={enabled:false,set(){throw Error('hidden');}};
+ const node=createBrowserGeneralOptionsExtension({i18n,frameRate,weatherFast,rateOverlay,uiConfiguration:{hidden:['command.61040','menu.options.general_options.fps_overlay'],disabled:['command.61060','menu.options.general_options.weather_fast']}})(doc);
  const rate=find(node,'Rate');assert.ok(rate);assert.deepEqual(rate.children.map(o=>[o.value,o.disabled]),[['20',false],['60',true]]);rate.value='60';rate.fire('change');assert.equal(rate.value,'20');assert.deepEqual(writes,[]);
- const box=find(node,'Protect stored pets');assert.ok(box.disabled);box.checked=true;box.fire('change');assert.equal(box.checked,false);assert.equal(find(node,'Protect closed game'),undefined);node.finish(0,null,{commandId:1});
+ const box=find(node,'Quick weather');assert.ok(box.disabled);box.checked=true;box.fire('change');assert.equal(box.checked,false);assert.equal(find(node,'Counters'),undefined);node.finish(0,null,{commandId:1});
 });
 
 test('General translated existing group titles preserve English dataset identities and fallback',async()=>{

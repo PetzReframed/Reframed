@@ -14,7 +14,7 @@
 // Close (or OK) button does, the panel's keep; only its Cancel button puts back what was changed (the panel's dismiss).
 // A panel without a keep (Debug, Cheat: nothing to put back) just closes.
 import {createBrowserI18n} from './browser-i18n.js';
-import {browserWheelDelta,trackbarWheelLines} from './browser-trackbar-wheel.js';
+import {soundLevelRow} from './browser-trackbar-wheel.js';
 import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
 import {BROWSER_GAME_TOP} from './browser-game-area.js';
 export function createBrowserOptionsPanels({container,sound,soundChannels=[],panels={},i18n=createBrowserI18n(),onError}={}){
@@ -22,7 +22,7 @@ export function createBrowserOptionsPanels({container,sound,soundChannels=[],pan
  const {t}=i18n,doc=container.ownerDocument;let active=null,disposed=false,soundWrites=Promise.resolve();
  const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  function close(){const p=active;if(!p)return true;if(p.closing)return p.closing;
-  const finish=()=>{if(active===p){active=null;p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();}return true;};
+  const finish=()=>{if(active===p){active=null;p.unsubscribe?.();p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();}return true;};
   const failed=error=>{p.closing=null;p.closeFailed?.();if(active===p)p.error.textContent=String(error.message??error);try{onError?.(error);}catch{}return false;};
   try{const result=p.beforeClose?.();if(result?.then)return p.closing=Promise.resolve(result).then(finish,failed);return finish();}catch(error){return failed(error);}
  }
@@ -45,35 +45,41 @@ export function createBrowserOptionsPanels({container,sound,soundChannels=[],pan
  async function open(kind){
   if(disposed)return;if(kind!=='sound'&&!Object.hasOwn(panels,kind))throw TypeError('Unknown browser options panel.');const closing=close();if((closing?.then?await closing:closing)===false||disposed)return;const p=make(kind);
   if(kind==='sound'){
-   let initial=null,initialBackground=false,pending=null,flushing=null,changed=false,backgroundChanged=false,writeError=null;
+   let initial=null,initialBackground=false,pending=null,flushing=null,backgroundChanged=false,writeError=null;
+   // touched: the levels (and Mute) the player changed in this panel. A write carries only those (owner, 2026-11-22),
+   // so the panel never writes over a level set elsewhere (the Music Box / Pop Box panel's Music volume), and Cancel
+   // puts back only those, each to the value the panel opened with.
+   const touched=new Set(),only=from=>Object.fromEntries([...touched].map(key=>[key,from[key]]));
    const report=error=>{if(active!==p)return;p.error.textContent=String(error?.message??error);try{onError?.(error);}catch{}};
-   // One write at a time across panels; rapid input replaces the queued value.
+   // One write at a time across panels; rapid input joins the waiting write, the newest value of each key.
    // Never disable the sliders while a worker applies a preview.
-   function queue(value){pending=value;if(flushing)return flushing;writeError=null;
+   function queue(value){pending={...pending,...value};if(flushing)return flushing;writeError=null;
     const previous=soundWrites;flushing=(async()=>{await previous;while(pending){const next=pending;pending=null;await sound.apply(next);}})();
     soundWrites=flushing.catch(()=>{});flushing.then(()=>{flushing=null;},error=>{pending=null;flushing=null;writeError=error;report(error);});return flushing;
    }
    const values=()=>({...Object.fromEntries(Object.entries(sliders).map(([key,{control}])=>[key,Number(control.value)])),muted:fields.muted.checked});
-   function preview(){if(active!==p||!p.loaded||p.busy)return;changed=true;p.error.textContent='';void queue(values());}
-   function finish(cancel){if(active!==p)return;if(!p.loaded||(!changed&&!backgroundChanged&&!flushing&&!checks.some(row=>row.changed))){close();return;}
+   function preview(key){if(active!==p||!p.loaded||p.busy)return;touched.add(key);p.error.textContent='';void queue({[key]:values()[key]});}
+   function finish(cancel){if(active!==p)return;if(!p.loaded||(!touched.size&&!backgroundChanged&&!flushing&&!checks.some(row=>row.changed))){close();return;}
     return run(p,async()=>{if(cancel){
       // Publish rollback before yielding so a reopened panel waits for it too.
-      const restored=soundWrites.then(async()=>{if(changed)await sound.apply(initial);if(backgroundChanged)sound.backgroundMute.set(initialBackground);for(const row of checks)if(row.changed)row.check.set(row.initial);});
+      const restored=soundWrites.then(async()=>{if(touched.size)await sound.apply(only(initial));if(backgroundChanged)sound.backgroundMute.set(initialBackground);for(const row of checks)if(row.changed)row.check.set(row.initial);});
       soundWrites=restored.catch(()=>{});await restored;
-     }else if(flushing)await flushing;else if(writeError)await queue(values());if(active===p)close();});
+     }else if(flushing)await flushing;else if(writeError)await queue(only(values()));if(active===p)close();});
    }
    p.dismiss=()=>finish(true);p.keep=()=>finish(false);
    const levels=node('fieldset');levels.appendChild(node('legend',t('soundOptions.levels')));p.body.appendChild(levels);const sliders={};
    for(const {key,label}of [{key:'volume',label:t('soundOptions.master')},...soundChannels.map(channel=>({...channel,label:t(channel.labelKey??'soundOptions.channel.'+channel.id)}))]){
-    const control=input(p,label,'range',levels),level=node('output');control.min='0';control.max='100';control.step='1';control.style.width='100%';
-    Object.assign(control.parentElement.style,{display:'grid',gridTemplateColumns:'minmax(0, 1.2fr) minmax(0, 1fr) 40px'});Object.assign(level.style,{textAlign:'right',fontVariantNumeric:'tabular-nums'});
-    control.parentElement.appendChild(level);control.addEventListener('input',()=>{level.textContent=t('soundOptions.percent',{value:control.value});preview();});sliders[key]={control,level};
-    // The wheel over a slider moves it as a trackbar does (browser-trackbar-wheel.js): one step a notch, shown like an arrow key's.
-    const wheel={wheel:0};control.addEventListener('wheel',e=>{if(control.disabled)return;e.preventDefault();const lines=trackbarWheelLines(wheel,browserWheelDelta(e)),value=Math.max(0,Math.min(100,Number(control.value)+lines));if(String(value)===control.value)return;control.value=String(value);level.textContent=t('soundOptions.percent',{value:control.value});preview();},{passive:false});
+    // The row, with its wheel, is the one the Music Box / Pop Box panel's Music volume uses (browser-trackbar-wheel.js).
+    const {row,control,show}=soundLevelRow(doc,label,value=>t('soundOptions.percent',{value}),()=>preview(key));levels.appendChild(row);p.controls.push({element:control,allowed:()=>true});sliders[key]={control,show};
    }
    // Original Sound Effects flags are not edited by this panel.
    const fields={muted:input(p,t('soundOptions.mute'),'checkbox')},background=sound.backgroundMute?input(p,t('soundOptions.backgroundMute'),'checkbox'):null;
-   fields.muted.addEventListener('change',preview);
+   fields.muted.addEventListener('change',()=>preview('muted'));
+   // A level written by another window (the Music Box / Pop Box panel's Music volume) shows here at once. A key
+   // whose newer value still waits to be written is left alone: the bar is ahead of what was kept, and of the
+   // answers to the panel's own earlier writes.
+   p.unsubscribe=sound.subscribe?.((next,written)=>{if(active!==p)return;
+    for(const key of Object.keys(written)){if(pending&&key in pending)continue;if(sliders[key])sliders[key].show(next[key]);else if(key==='muted')fields.muted.checked=Boolean(next.muted);}});
    if(background){p.controls.find(c=>c.element===background).allowed=()=>p.loaded&&sound.backgroundMute.allowed();
     background.addEventListener('change',()=>{if(active!==p||background.disabled||!p.loaded||p.busy)return;try{sound.backgroundMute.set(background.checked);backgroundChanged=true;}catch(error){report(error);}});
    }
@@ -85,7 +91,7 @@ export function createBrowserOptionsPanels({container,sound,soundChannels=[],pan
    p.controls.find(c=>c.element===fields.muted).allowed=()=>Boolean(p.loaded);
    footer(p,{cancel:true,keepLabel:t('soundOptions.close'),cancelLabel:t('soundOptions.cancel')});
    await run(p,async()=>{await soundWrites;const value=await sound.snapshot();if(active!==p)return;
-    for(const[key,{control,level}]of Object.entries(sliders)){control.value=String(value[key]);level.textContent=t('soundOptions.percent',{value:value[key]});}fields.muted.checked=Boolean(value.muted);
+    for(const[key,{show}]of Object.entries(sliders))show(value[key]);fields.muted.checked=Boolean(value.muted);
     initial=values();if(background){initialBackground=sound.backgroundMute.enabled();background.checked=initialBackground;}
     for(const row of checks){row.initial=row.check.enabled()===true;row.box.checked=row.initial;}p.loaded=true;
    });

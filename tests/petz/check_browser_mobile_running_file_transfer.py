@@ -99,7 +99,7 @@ def run(browser,origin,out):
     page.locator('input[type=file][accept=".pet"]').set_input_files(SAVED_PET)
     page.wait_for_function("()=>document.querySelector('[data-game-status]')?.textContent.includes('Pet imported.')")
     page.evaluate(STORE_PHOTO,list(PHOTO))
-    p=panel(page,'backup');link=p.get_by_role('link',name='Download backup',exact=True);link.wait_for(state='visible');result['backupPortrait']=view(page,p,out,'backup-portrait')
+    p=panel(page,'backup');link=p.get_by_role('link',name='Download',exact=True);link.wait_for(state='visible');result['backupPortrait']=view(page,p,out,'backup-portrait')
     with page.expect_download(timeout=60000) as pending:tap(page,link)
     download=pending.value;data=Path(download.path()).read_bytes()
     with zipfile.ZipFile(io.BytesIO(data)) as z:

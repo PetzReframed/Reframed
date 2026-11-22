@@ -155,10 +155,20 @@ def oddballz_manifest_records(manifest):
             or not isinstance(manifest.get('eggs'), list) or not isinstance(manifest.get('playpens'), list)
             or not isinstance(manifest.get('files'), dict) or not manifest['files']):
         raise ValueError('Invalid Oddballz bundle manifest')
+    # "packets" (tools/oddballz/assets/bundle.py _pack): files that hold many items. An item inside one has "packet"
+    # and no file of its own; its size and hash describe decoded data.
+    packets = manifest.get('packets', {})
+    if not isinstance(packets, dict):
+        raise ValueError('Invalid Oddballz bundle manifest')
     blobs = {}
-    for key, row in manifest['files'].items():
+    for key, row, packet in [*((key, row, True) for key, row in packets.items()),
+                             *((key, row, False) for key, row in manifest['files'].items())]:
         if not re.fullmatch(r'[A-Za-z0-9_]+(?:[/.-][A-Za-z0-9_]+)*', key) or not isinstance(row, dict):
             raise ValueError('Invalid Oddballz bundle file row')
+        if not packet and 'packet' in row:
+            if 'file' in row or not isinstance(row['packet'], str) or row['packet'] not in packets:
+                raise ValueError('Invalid Oddballz packet item')
+            continue
         name, size, digest = row.get('file'), row.get('size'), row.get('sha256')
         if (not isinstance(digest, str) or not re.fullmatch(r'[0-9a-f]{64}', digest)
                 or name != digest + '.bin' or type(size) is not int or not 0 < size <= 16 * 1024 * 1024):

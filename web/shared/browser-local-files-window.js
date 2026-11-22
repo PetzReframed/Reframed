@@ -36,6 +36,8 @@
 // - bounds: {fileBytes, nameLength}, the largest file read and the longest name typed.
 // - openStore(): answers the store the session works on, with close(); the window keeps it as p.store.
 // - download({name, bytes}), or null for no downloads.
+// - tool(doc): an element of the game's own for the toolbar's right end, opposite the four buttons (Petz 5: the game a
+//   download is made for), or nothing.
 // - reload: false for a game without Reload game. restart(place): its restart, or null (the button then says that the
 //   game cannot be reloaded from here). running(): whether a game runs.
 // - place(value): checks and bounds what a Reload game left, answering {folder, chosen, list, folders, results} or null.
@@ -65,7 +67,7 @@ import {createBrowserI18n} from './browser-i18n.js';
 import {LocalFileError} from './browser-local-files-core.js';
 const MiB=1024*1024;
 export const LOCAL_FILES_AT_ONCE=32,LOCAL_FILES_RESULTS_KEPT=16;
-export function createLocalFilesWindow({container,folders:listed=[],bounds,openStore,download=null,reload:reloads=true,restart=null,running=()=>true,place:reopened=()=>null,refusal,session,introKey='localFiles.intro',i18n=createBrowserI18n(),onError=()=>{}}={}){
+export function createLocalFilesWindow({container,folders:listed=[],bounds,openStore,download=null,tool=null,reload:reloads=true,restart=null,running=()=>true,place:reopened=()=>null,refusal,session,introKey='localFiles.intro',i18n=createBrowserI18n(),onError=()=>{}}={}){
  if(!container?.ownerDocument)throw TypeError('Local Files requires a DOM container.');
  const {t}=i18n,doc=container.ownerDocument,view=doc.defaultView;let active=null;
  const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
@@ -92,6 +94,7 @@ export function createLocalFilesWindow({container,folders:listed=[],bounds,openS
   const uploadButton=button(t('localFiles.action.upload'),async()=>fileInput.click()),downloadButton=button(t('localFiles.action.download'),()=>save(),()=>typeof download==='function'&&can('downloads')),renameButton=button(t('localFiles.action.rename'),async()=>askRename(),()=>can('renames')),deleteButton=button(t('localFiles.action.delete'),async()=>askDelete(),()=>can('deletes'));
   fileInput.addEventListener('change',()=>{const files=[...(fileInput.files??[])];fileInput.value='';if(files.length&&alive())void add(files);});
   const toolbar=row(uploadButton,downloadButton,renameButton,deleteButton,fileInput);toolbar.dataset.localFilesToolbar='true';toolbar.style.margin='0 0 6px';
+  const extra=tool?.(doc)??null;if(extra){extra.style.marginLeft='auto';toolbar.append(extra);} //a game's own control, at the toolbar's other end
   // Places that never change size. stack(): elements that share one place, which is as tall as the tallest of them;
   // show() leaves one of them visible. lines(): a fixed number of text lines, scrolling inside.
   const stack=(...children)=>{const s=node('div');Object.assign(s.style,{display:'grid'});for(const c of children){c.style.gridArea='1 / 1';c.style.minWidth='0';s.append(c);}return s;},show=(element,on)=>{element.style.visibility=on?'visible':'hidden';},lines=(element,count)=>Object.assign(element.style,{boxSizing:'content-box',height:count+'lh',overflowY:'auto',overflowWrap:'anywhere'});

@@ -21,7 +21,7 @@ test('actual filename text, translated controls, explicit transport command and 
  assert.deepEqual(f.rows().map(n=>n.textContent),['<Real & song>','Second','Third']);assert.deepEqual(f.rows().map(n=>n.attributes['aria-selected']),['true','false','false']);assert.equal(list.attributes['aria-activedescendant'],f.rows()[0].id);
  assert.equal(f.all().some(n=>n.tag==='select'),false,'no native select: its focus ring, colours and row height are the browser\'s');
  assert.deepEqual(f.calls[0],[1,'repeat',1],'the Repeat mode (all) reaches the game on opening');f.button('Listen').fire('click');await settle();assert.deepEqual(f.calls[1],[1,'play',undefined]);
- const volume=f.all().find(n=>n.tag==='input');assert.equal(volume.value,'71');assert.equal(volume.parentElement.style.gap,'6px');volume.value='23';volume.fire('input');await settle();assert.deepEqual(f.calls[2],{musicVolume:23});
+ const volume=f.all().find(n=>n.tag==='input');assert.equal(volume.value,'71');assert.equal(volume.attributes['aria-label'],'Music volume');assert.deepEqual([volume.parentElement.tag,volume.parentElement.style.display,volume.parentElement.style.gap,volume.parentElement.children.at(-1).textContent],['label','grid','4px','71%'],'Sound Options\' level row');volume.value='23';volume.fire('input');await settle();assert.deepEqual(f.calls[2],{musicVolume:23});
  f.api.close();assert.equal(f.timers.size,0);assert.equal(f.doc.activeElement,f.prior);assert.equal(f.calls.length,3,'closing does not stop song');
 });
 test('Escape contains game input and stale snapshot closes only its panel',async()=>{

@@ -7,9 +7,11 @@ import {resetBrowserGame} from '../../web/petz/browser-game-reset.js';
 import {browserSettingsBackupKey} from '../../web/petz/browser-player-backup.js';
 
 // Cats hunt and eat mice (port addition, off by default): the per-browser
-// setting, its General Options box in the Pets group, the deployment default's
-// validation, and the two places that handle stored settings by key (Reset
-// Game, Back Up).
+// setting, the deployment default's validation, and the two places that handle
+// stored settings by key (Reset Game, Back Up). Its box moved from General
+// Options' Pets group to Behavior Options' Catz tab on 2026-11-22
+// (browser-behavior-panel.test.mjs tests it there); here: General Options no
+// longer has it, and has no Pets group.
 const doc={createElement:tag=>({tag,style:{},dataset:{},attributes:{},children:[],listeners:{},disabled:false,checked:false,value:'',textContent:'',
  setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},appendChild(c){this.children.push(c);return c;},addEventListener(k,f){this.listeners[k]=f;},fire(k){this.listeners[k]();}})};
 const all=node=>node.children.flatMap(c=>[c,...all(c)]);
@@ -19,7 +21,7 @@ const service=(enabled=false)=>{const listeners=new Set();return{enabled,set(v){
 const LABEL='Cats hunt and eat mice';
 
 test('the setting is off by default; a stored choice overrides the deployment default; reading never writes',()=>{
- assert.equal(BROWSER_CATS_EAT_MICE_KEY,'petz-port.cats-eat-mice');assert.equal(BROWSER_CATS_EAT_MICE_CONTROL,'menu.options.general_options.cats_eat_mice');
+ assert.equal(BROWSER_CATS_EAT_MICE_KEY,'petz-port.cats-eat-mice');assert.equal(BROWSER_CATS_EAT_MICE_CONTROL,'menu.options.behavior_options.cats_eat_mice');
  assert.equal(createBrowserCatsEatMiceSetting().enabled,false);
  for(const fallback of[false,true])for(const stored of[null,'true','false','invalid']){
   const setting=createBrowserCatsEatMiceSetting({fallback,storage:{getItem(key){assert.equal(key,BROWSER_CATS_EAT_MICE_KEY);return stored;},setItem(){assert.fail('reading must not write');}}});
@@ -31,36 +33,21 @@ test('the setting is off by default; a stored choice overrides the deployment de
  const denied=createBrowserCatsEatMiceSetting({storage:{getItem(){throw Error('denied');},setItem(){throw Error('denied');}}});denied.set(true);assert.equal(denied.enabled,true,'kept for the session without storage');
 });
 
-test('General Options > Pets shows the box as a third row; Cancel restores it and OK keeps it',()=>{
+test('General Options no longer has the box: given the service it shows nothing for it, and its text is unchanged',()=>{
  assert.equal(JSON.parse(readFileSync(new URL('../../web/content/ui-en.json',import.meta.url),'utf8'))['general.catsEatMice'],LABEL);
- const mice=service(),node=createBrowserGeneralOptionsExtension({neglectPutAway:service(),neglectOffline:service(),catsEatMice:mice})(doc),box=find(node,LABEL);
- assert.equal(box.type,'checkbox');assert.equal(box.checked,false);assert.equal(box.disabled,false);assert.equal(rowOf(node,box).dataset.optionsGroup,'pets');
- const group=node.children.find(c=>c.dataset.optionsGroup==='pets'&&c.getAttribute('role')==='group');assert.deepEqual([group.style.top,group.style.height],['189px','52px']);
- assert.deepEqual(['Prevent neglect while put away','Prevent neglect while game is closed',LABEL].map(label=>rowOf(node,find(node,label)).style.top),['200px','213px','226px']);
- box.checked=true;box.fire('change');assert.equal(mice.enabled,true,'a change applies at once');
- mice.set(false);assert.equal(box.checked,false,'the box follows the setting');box.checked=true;box.fire('change');
- node.finish(2);assert.equal(mice.enabled,false,'Cancel restores the opening choice');
- const kept=createBrowserGeneralOptionsExtension({catsEatMice:mice})(doc);find(kept,LABEL).checked=true;find(kept,LABEL).fire('change');kept.finish(0,null,{commandId:1});assert.equal(mice.enabled,true,'OK keeps it');
- const failed=createBrowserGeneralOptionsExtension({catsEatMice:mice})(doc);find(failed,LABEL).checked=false;find(failed,LABEL).fire('change');failed.finish(0,Error('closed'),{commandId:1});assert.equal(mice.enabled,true,'an error restores it');
+ const mice=service();assert.equal(createBrowserGeneralOptionsExtension({neglectPutAway:service(),neglectOffline:service(),catsEatMice:mice,growWhileAway:service()})(doc),null,'the moved services alone give no extension');
+ const node=createBrowserGeneralOptionsExtension({catsEatMice:mice,weatherFast:service(true)})(doc);assert.equal(find(node,LABEL),undefined);assert.ok(find(node,'Fast weather'));
+ assert.equal(all(node).some(c=>c.dataset.optionsGroup==='pets'),false,'no Pets group');
+ node.finish(2);assert.equal(mice.enabled,false,'closing the dialog does not touch the setting');
 });
 
-test('without the box the Pets group and Pet autosave keep their two-row layout',async()=>{
+test('without the Pets group Pet autosave sits in its place, under Day-Night Effects',async()=>{
  const {createBrowserPetAutosaveSettings}=await import('../../web/petz/browser-pet-autosave-settings.js');
- const tops=options=>{const node=createBrowserGeneralOptionsExtension({neglectPutAway:service(),neglectOffline:service(),petAutosave:createBrowserPetAutosaveSettings(),...options})(doc),groups=Object.fromEntries(node.children.filter(c=>c.getAttribute('role')==='group').map(c=>[c.dataset.optionsGroup,[c.style.top,c.style.height]]));
-  return{groups,rows:['Prevent neglect while put away','Prevent neglect while game is closed','Automatically save active pets','Save every'].map(label=>rowOf(node,find(node,label)).style.top),box:find(node,LABEL)};};
- const original={groups:{pets:['189px','47px'],'pet autosave':['240px','46px']},rows:['201px','219px','251px','269px']};
- const absent=tops({});assert.deepEqual({groups:absent.groups,rows:absent.rows},original);assert.equal(absent.box,undefined);
- const hidden=tops({catsEatMice:service(),uiConfiguration:{hidden:[BROWSER_CATS_EAT_MICE_CONTROL]}});assert.deepEqual({groups:hidden.groups,rows:hidden.rows},original,'a hidden box changes nothing');assert.equal(hidden.box,undefined);
- const shown=tops({catsEatMice:service()});assert.deepEqual(shown.groups,{pets:['189px','52px'],'pet autosave':['245px','46px']});assert.deepEqual(shown.rows,['200px','213px','256px','274px']);
- assert.ok(245+46<294,'Pet autosave still ends above the OK, Cancel and Help buttons (y 294)');
-});
-
-test('the policy key hides or disables the box',()=>{
- assert.equal(createBrowserGeneralOptionsExtension({catsEatMice:service(),uiConfiguration:{hidden:[BROWSER_CATS_EAT_MICE_CONTROL]}})(doc),null,'hidden and alone: no extension');
- assert.equal(createBrowserGeneralOptionsExtension({catsEatMice:service(),uiConfiguration:{hidden:['menu.options.general_options']}})(doc),null,'a parent key hides it too');
- const mice=service(),node=createBrowserGeneralOptionsExtension({catsEatMice:mice,uiConfiguration:{disabled:[BROWSER_CATS_EAT_MICE_CONTROL]}})(doc),box=find(node,LABEL);
- assert.equal(box.disabled,true);box.checked=true;box.fire('change');assert.equal(mice.enabled,false);assert.equal(box.checked,false,'a disabled box cannot change the setting');
- assert.equal(node.focusable().includes(box),false);
+ const node=createBrowserGeneralOptionsExtension({neglectPutAway:service(),neglectOffline:service(),catsEatMice:service(),growWhileAway:service(),petAutosave:createBrowserPetAutosaveSettings()})(doc),groups=Object.fromEntries(node.children.filter(c=>c.getAttribute('role')==='group').map(c=>[c.dataset.optionsGroup,[c.style.top,c.style.height]]));
+ assert.deepEqual(groups,{'pet autosave':['189px','46px']});
+ assert.deepEqual(['Automatically save active pets','Save every'].map(label=>rowOf(node,find(node,label)).style.top),['200px','218px']);
+ for(const label of ['Prevent neglect while put away','Prevent neglect while game is closed',LABEL,'Petz grow up while game is closed'])assert.equal(find(node,label),undefined,label);
+ assert.ok(189+46<294,'Pet autosave ends above the OK, Cancel and Help buttons (y 294)');
 });
 
 test('the deployment default is an optional boolean',async()=>{

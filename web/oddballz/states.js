@@ -1005,15 +1005,21 @@ export function checkOddballzCreaturePickup(w){
  const {cat,shell}=w;
  if(shell.right[0]===0||shell.right[1]!==0||w.held!==0)return;
  if(cat.sm.state===0x65)return interruptOddballzFrozen(w,setOddballzGlobal);
- const being=cat.being,r=oddballzCreaturePickupRect(being),x=shell.x[0],y=shell.y[0];
- if(x<r.left||x>r.right||y<r.top||y>r.bottom)return;
- const shelf=w.resolveSprite?.(1)?.rect??fail('Pickup requires the shelf rectangle.');
- const point=being.middle??fail('Pickup requires the creature stored point.');
- if(cat.z===-20000&&point.x>=shelf.left&&point.x<=shelf.right&&point.y>=shelf.top&&point.y<=shelf.bottom)return;
- if(w.canPickUpCreature?.()===false)return;
+ if(!oddballzCreaturePickupReaches(w,shell.x[0],shell.y[0]))return;
+ const being=cat.being;
  // Cat+104,10c0:5a6f changes the global flag only on a local change.
  if(cat.held!==1)w.held=1;cat.held=1;
  clearOddballzScript(being.sprite,2,being.body);setLocalStateAndAlign(w,ODDBALLZ_STATE.dangling);
+}
+// The place tests of 10e0:5b93, in its order: the pickup square, the shelf rectangle, the Cat's stored point. Apart so
+// that the page's touch hold (pointer.js oddballzTouchHoldLifts) asks the same question the right press is asked.
+export function oddballzCreaturePickupReaches(w,x,y){
+ const cat=w.cat,being=cat.being,r=oddballzCreaturePickupRect(being);
+ if(x<r.left||x>r.right||y<r.top||y>r.bottom)return false;
+ const shelf=w.resolveSprite?.(1)?.rect??fail('Pickup requires the shelf rectangle.');
+ const point=being.middle??fail('Pickup requires the creature stored point.');
+ if(cat.z===-20000&&point.x>=shelf.left&&point.x<=shelf.right&&point.y>=shelf.top&&point.y<=shelf.bottom)return false;
+ return w.canPickUpCreature?.()!==false;
 }
 // Cat1a22 tail: loaded model head limits are applied after script/default resets.
 // Keep this distinct from0fcf startup-only scale overrides and configuration.

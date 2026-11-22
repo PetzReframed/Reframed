@@ -14,7 +14,7 @@ from server.oddballz.downloads import ENVIRONMENT as DOWNLOADS, DownloadsError
 from server.oddballz.ne import NeError
 from tools.petz.assets.pictures import PictureError
 from tools.oddballz.assets.build import BuildError, build, verify
-from tools.oddballz.assets.bundle import BUNDLE_ROOT, bundle
+from tools.oddballz.assets.bundle import BUNDLE_ROOT, PHOTO_TREE, bundle
 from tools.oddballz.assets.extract import ExtractError, extract
 from tools.oddballz.assets.tree import BUILD_ROOT, TREE_ROOT, TreeError
 
@@ -42,6 +42,10 @@ def main() -> int:
     four.add_argument("--tree", type=Path, default=TREE_ROOT)
     four.add_argument("--out", type=Path, default=BUNDLE_ROOT)
     four.add_argument("--include-food", action="store_true", help="include the five FoodSprite owners' models, scripts, sounds and state tables")
+    four.add_argument("--photo-tree", type=Path,
+                      help="the folder the Photo window's pictures come from (default: resources/shared/photo/ for the "
+                           "served bundle, --include-food of the project's own tree, which is refused without it; "
+                           "none for any other bundle)")
     args = parser.parse_args()
     started = time.time()
     try:
@@ -54,8 +58,16 @@ def main() -> int:
         elif args.command == "build":
             build(args.tree, args.out)
         elif args.command == "bundle":
-            manifest = bundle(args.tree, args.out, include_food=args.include_food)
-            print(f"{len(manifest['files'])} items, {sum(row['size'] for row in manifest['files'].values())} bytes, in {args.out}")
+            # The served bundle (what the workflows publish) always has the Photo window's pictures: built from the
+            # project's own tree it takes them from resources/shared/photo/ and is refused when that is absent. A
+            # bundle of another tree (a test's) or without the food owners (the earlier milestones') has none unless
+            # --photo-tree names their folder.
+            photo_tree = args.photo_tree
+            if photo_tree is None and args.include_food and args.tree.resolve() == TREE_ROOT.resolve():
+                photo_tree = PHOTO_TREE
+            manifest = bundle(args.tree, args.out, include_food=args.include_food, packets=True, photo_tree=photo_tree)
+            stored = {row["file"]: row["size"] for row in (*manifest["files"].values(), *manifest["packets"].values()) if "file" in row}
+            print(f"{len(manifest['files'])} items in {len(stored)} files ({len(manifest['packets'])} of them packets), {sum(stored.values())} bytes, in {args.out}")
         else:
             report = verify(args.tree, args.disk_dir, args.esp_dir)
             print(json.dumps(report["compared"]))

@@ -149,7 +149,7 @@ test('File > Back Up...\'s window offers a backup already made by its link, with
  doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),append(...c){for(const x of c)this.appendChild(x);},appendChild(c){c.parentElement=this;this.children.push(c);return c;},setAttribute(k,v){this.attributes[k]=v;},addEventListener(k,fn){this.listeners.set(k,fn);},showModal(){this.open=true;},close(){this.open=false;},remove(){},focus(){doc.activeElement=this;}});
  const container=doc.createElement('main'),panel=createBrowserPlayerTransferPanel({container,backup:async()=>{made++;return null;},restore:async()=>false,i18n:{t:k=>k}}),file={name:'petz-player-backup-made.zip'};
  panel.open('backup',{file});await new Promise(resolve=>setImmediate(resolve));
- const body=container.children[0].children[1],link=body.children.find(n=>n.tag==='a');assert.equal(made,0);assert.deepEqual(created,[file]);assert.equal(link.download,'petz-player-backup-made.zip');assert.equal(link.textContent,'transfer.download');assert.equal(doc.activeElement,link);
+ const buttons=container.children[0].children[2],link=buttons.children.find(n=>n.tag==='a');assert.equal(made,0);assert.deepEqual(created,[file]);assert.equal(link.download,'petz-player-backup-made.zip');assert.equal(link.textContent,'transfer.download');assert.equal(doc.activeElement,link);
 });
 
 test('the touch bar\'s two buttons wait hidden on a line of their own, download then save, 44-pixel targets 12 pixels apart, and a press goes to the page',()=>{

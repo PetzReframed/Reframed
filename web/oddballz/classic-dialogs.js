@@ -18,6 +18,58 @@
 // with their content in page order (classicFlowDialog).
 import {layoutClassicDialog,classicFlowDialog} from '../shared/browser-classic-dialog-layout.js';
 import {oddballzDialogTemplate} from './dialog-templates.js';
+import {BROWSER_PHOTO_DIALOG} from '../shared/browser-photo-options.js';
+import {BROWSER_POSTCARD_DIALOG} from '../shared/browser-postcards.js';
+import {browserPhotoPhoneColumn,browserPhotoPhoneWidth} from '../shared/browser-mobile-layout.js';
+
+// The Photo dialog on a phone (owner, 2026-11-22: "Same phone layout as Petz 5"): in a browser window too narrow for
+// the dialog at its own size it is one column, arranged by the code that arranges Petz 5's Petz Photo dialog there
+// (shared/browser-mobile-layout.js browserPhotoPhoneColumn): the line, the photo's frame, the four buttons two to a
+// row, Background and Toyz side by side, Transparent, Name tags and Gallery, each a 44-pixel target with 16-pixel
+// text, the camera picture left out, the client area scrolled when the column is longer than the window. The panel
+// stands under the menu bar, centred. One arranger for each dialog: it remembers what it changed and puts it back
+// before each fit, so a window made wide again has the dialog as the layout left it.
+const photoPhones=new WeakMap();
+function photoPhone(dialog){
+ if(photoPhones.has(dialog))return photoPhones.get(dialog);
+ const kept=new Map(),style=(node,values)=>{let was=kept.get(node);if(!was)kept.set(node,was={});for(const [key,value] of Object.entries(values)){if(!(key in was))was[key]=node.style[key];node.style[key]=value;}};
+ const arrange=(width,height,outer,client)=>{
+  for(const [node,was] of kept)Object.assign(node.style,was);
+  kept.clear();
+  const find=selector=>dialog.querySelector(selector),photo=find('#odd-photo-preview');
+  if(width-16>=outer.width||!photo)return false;
+  const panel=browserPhotoPhoneWidth(width),port=name=>find(`[data-photo-control="${name}"]`),bar=dialog.ownerDocument.getElementById('oddballz-menubar')?.getBoundingClientRect?.(),top=(bar?.height>0?bar.bottom:0)+8;
+  const needed=browserPhotoPhoneColumn(style,panel,{client,caption:find('.nd-caption'),close:find('.nd-close'),note:find('#odd-photo-message'),icon:find('#odd-photo-camera'),
+   picture:{width:parseFloat(photo.style.width)||0,height:parseFloat(photo.style.height)||0,place(left,y){style(photo,{left:left+'px',top:y+'px'});}},
+   buttons:['reshoot','next','all','postcards'].map(name=>find('#odd-photo-'+name)),background:port('background'),toys:port('toys'),transparent:port('transparent'),nameTags:port('nameTags'),gallery:port('gallery')});
+  style(dialog,{position:'fixed',margin:'0',right:'auto',bottom:'auto',zIndex:'2',scale:'',left:Math.round((width-panel)/2)+'px',top:top+'px',width:panel+'px',height:Math.min(needed,Math.max(80,height-top-8))+'px',fontSize:'16px',lineHeight:'20px'});
+  return true;
+ };
+ photoPhones.set(dialog,arrange);return arrange;
+}
+
+// The Photo dialog's controls, in the order of the keyboard: id, class, style, the control's place in the layout both
+// games share (BROWSER_PHOTO_DIALOG.places) and the page's element. The ids are dialog 614's own where it has the
+// control (Reshoot 10009, here Take Another Photo; the line 10008; the photo's frame 10007; Cancel 2, whose control
+// Gallery is, and Auto Save Photos 10063, whose control Toyz is, as before), Petz 5's dialog 135 ids for what only that
+// dialog has (1053, 1054, 1267, Background 1055, the camera picture's frame 1310; Transparent stands where its Auto
+// Save Photos 1051 was), and none for Name tags, which neither original has.
+const ODDBALLZ_PHOTO_PARTS=[[10009,128,0x50010001,'take','#odd-photo-reshoot'],[1053,128,0x50010000,'next','#odd-photo-next'],[1054,128,0x50010000,'all','#odd-photo-all'],[1267,128,0x50010000,'postcards','#odd-photo-postcards'],
+ [1055,128,0x50010003,'background','[data-photo-control="background"]'],[10063,128,0x50010003,'toys','[data-photo-control="toys"]'],[1051,128,0x50010003,'transparent','[data-photo-control="transparent"]'],[65535,128,0x50010003,'nameTags','[data-photo-control="nameTags"]'],
+ [2,128,0x50010000,'gallery','[data-photo-control="gallery"]'],[10008,130,0x50020001,'note','#odd-photo-message'],[10007,130,0x50000007,'photo','#odd-photo-preview'],[1310,130,0x50000007,'camera','#odd-photo-camera']];
+const sharedTemplate=(parts,layout,more)=>({...oddballzDialogTemplate(614),...more,width:layout.width,height:layout.height,
+ controls:parts.map(([id,ordinal,style,name])=>{const [x,y,width,height]=layout.places[name];return{id,className:{ordinal},title:'',x,y,width,height,style,exStyle:0};})});
+// Dialog 614's caption, position, styles and font (the same as Petz 5's dialog 135) with the shared layout's size and places.
+export function oddballzPhotoTemplate(){return sharedTemplate(ODDBALLZ_PHOTO_PARTS,BROWSER_PHOTO_DIALOG);}
+// The Postcards window (port addition; Oddballz has no such dialog): the controls of Petz 5's dialog 225 under its ids, at
+// the places of the shared layout (shared/browser-postcards.js BROWSER_POSTCARD_DIALOG), in the keyboard's order. The
+// three choices, owner-drawn buttons there, are push buttons that hold their picture; the postcard's frame has no
+// edge, so the postcard is shown pixel for pixel. Styles and font are dialog 614's (the same as 225's), the place 225's.
+const ODDBALLZ_POSTCARD_PARTS=[[1311,130,0x50000007,'picture','#odd-postcard-picture'],[1303,128,0x50010000,'previous','#odd-postcard-previous'],[1305,128,0x50010000,'choice0','#odd-postcard-choice-0'],
+ [1306,128,0x50010000,'choice1','#odd-postcard-choice-1'],[1307,128,0x50010000,'choice2','#odd-postcard-choice-2'],[1268,128,0x50010000,'next','#odd-postcard-next'],[1308,130,0x50000000,'card','#odd-postcard-card'],
+ [1304,128,0x50010000,'browse','#odd-postcard-browse'],[4,128,0x50010001,'save','#odd-postcard-save'],[3,128,0x50010000,'cancel','#odd-postcard-cancel'],
+ [1314,128,0x50010000,'up','#odd-postcard-up'],[1315,128,0x50010000,'right','#odd-postcard-right'],[1316,128,0x50010000,'left','#odd-postcard-left'],[1317,128,0x50010000,'down','#odd-postcard-down']];
+export function oddballzPostcardTemplate(){return sharedTemplate(ODDBALLZ_POSTCARD_PARTS,BROWSER_POSTCARD_DIALOG,{title:'Postcards',x:0,y:0});}
 
 const toyRow=n=>({[2000+n]:`input[type=range][data-option="${100+n}"]`,[3000+n]:`#toy-label-${100+n}`,[1000+n]:`#toy-number-${100+n}`});
 export const ODDBALLZ_DIALOG_PLANS=Object.freeze([
@@ -57,16 +109,19 @@ export const ODDBALLZ_DIALOG_PLANS=Object.freeze([
  {id:616,dialog:'egg-name-dialog',heading:'#egg-name-title',client:'form',
   controls:{10014:'#egg-name-input',1:'#egg-name-ok',2:'#egg-name-cancel',10:'#egg-name-help',10003:'#egg-name-prompt',10004:'#egg-name-later',10005:'#egg-name-info'},
   extras:[{node:'#egg-name-status',x:22,y:84,width:205,height:9}]},
- // Dialog 614 as Petz 5 shows its Petz Photo dialog (every photo is kept as it is taken: photo-page.js): Save (1) and
- // Help (10; owner, 2026-11-21) are not shown, and the port's Gallery button and Background, Toyz and Transparent
- // boxes (Petz 5's controls, which photo-page.js adds once the camera is bound; redressOddballzDialog then lays the
- // dialog out again) are at Cancel's (2) place and in the row of Auto Save Photos (10063, whose control Toyz is; the
- // places are photo-page.js's ODDBALLZ_PHOTO_PLACES). Until they exist, and on a page without a camera, none is
- // shown. The close box closes.
- {id:614,dialog:'odd-photo-dialog',heading:'#odd-photo-title',
-  controls:{10009:'#odd-photo-reshoot',1:false,2:'[data-photo-control="gallery"]',10:false,10063:'[data-photo-control="toys"]',10008:'#odd-photo-message',10007:'#odd-photo-preview'},flat:['.photo-actions'],
-  rects:{10063:{x:92,y:194,width:40,height:12}},
-  extras:[{node:'[data-photo-control="background"]',x:27,y:194,width:60,height:12},{node:'[data-photo-control="transparent"]',x:137,y:194,width:68,height:12}]},
+ // Dialog 614 in the layout of Petz 5's Petz Photo dialog (owner, 2026-11-22: "It should match"): not the transcribed
+ // template but one made from the layout both games share (oddballzPhotoTemplate), so every control stands where
+ // Petz 5's does: the line at the top, the camera picture's frame at the left, the four buttons beside it, the photo
+ // at the right, the two rows of boxes below the buttons and Gallery at the bottom right. Save, Cancel, Help (owner,
+ // 2026-11-21) and Auto Save Photos are not in it (every photo is kept as it is taken: photo-page.js); the close
+ // box closes. The Background, Toyz, Transparent and Name tags boxes and Gallery are Petz 5's controls, which
+ // photo-page.js adds once the camera is bound (redressOddballzDialog then lays the dialog out again); until they
+ // exist, and on a page without a camera, none is shown.
+ {id:614,dialog:'odd-photo-dialog',heading:'#odd-photo-title',template:oddballzPhotoTemplate(),
+  at:Object.fromEntries(ODDBALLZ_PHOTO_PARTS.map((part,index)=>[index,part[4]])),flat:['.photo-actions']},
+ // The Postcards window, which the Photo dialog's Postcards button opens (photo-page.js): id 225 is Petz 5's dialog.
+ {id:225,dialog:'odd-postcard-dialog',heading:'#odd-postcard-title',template:oddballzPostcardTemplate(),
+  at:Object.fromEntries(ODDBALLZ_POSTCARD_PARTS.map((part,index)=>[index,part[4]])),flat:['.photo-actions']},
  {id:618,dialog:'demo-egg-dialog',heading:'#demo-egg-title',controls:{1:'#demo-egg-ok',10:'#demo-egg-help'},at:{2:'#demo-egg-message'}},
  // How To Order (the startup program's dialog 2005, opened from the Help menu): app.js writes one paragraph for each
  // text Static, from the top down; each takes its Static's rectangle when they arrive.
@@ -129,7 +184,7 @@ function withoutEmptyGroups(template,given,stay=[]){
 // template: a template made by the caller instead of the transcribed one (the Welcome page, welcome-page.js).
 export function layoutOddballzDialog(doc,plan,{closeLabel='Close window',page=plan.id,template:made=null}={}){
  const dialog=doc.getElementById(plan.dialog);if(!dialog)return null;
- const find=selector=>dialog.querySelector(selector),original=made??oddballzDialogTemplate(page),content=plan.paragraphs||plan.pages?pageContent(dialog,plan,original):null;
+ const find=selector=>dialog.querySelector(selector),original=made??plan.template??oddballzDialogTemplate(page),content=plan.paragraphs||plan.pages?pageContent(dialog,plan,original):null;
  const answer=(item,index)=>{
   if(content?.has(index))return content.get(index);
   const named=plan.at?.[index]??(item.id===65535?undefined:plan.controls?.[item.id]);
@@ -142,7 +197,7 @@ export function layoutOddballzDialog(doc,plan,{closeLabel='Close window',page=pl
  const given=original.controls.map(answer),{template,out}=withoutEmptyGroups(original,given,plan.stay),adopt=(item,index)=>out[index]?false:given[index];
  const extras=(plan.extras??[]).map(extra=>({...extra,node:find(extra.node)})).filter(extra=>extra.node),flat=(plan.flat??[]).flatMap(selector=>[...dialog.querySelectorAll(selector)]);
  const stage=doc.getElementById('oddballz-stage'),first=!dialog.dataset.nativeDialogId;
- const layout=layoutClassicDialog(dialog,template,{id:page,heading:find(plan.heading),client:plan.client?find(plan.client):null,adopt,extras,flat,closeLabel,anchor:stage?()=>stage.getBoundingClientRect():null});
+ const layout=layoutClassicDialog(dialog,template,{id:page,heading:find(plan.heading),client:plan.client?find(plan.client):null,adopt,extras,flat,closeLabel,anchor:stage?()=>stage.getBoundingClientRect():null,phone:plan.id===614?photoPhone(dialog):null});
  if(first)Object.assign(dialog.style,CLASSIC,{padding:'0',maxWidth:'none',maxHeight:'none',overflow:'hidden',colorScheme:'light'});
  const control=id=>layout.controls.find(c=>c.id===id&&c.adopted);
  if(plan.id===613){
@@ -162,10 +217,9 @@ export function layoutOddballzDialog(doc,plan,{closeLabel='Close window',page=pl
   if(text){text.classList.add('nd-scroll');Object.assign(text.style,{pointerEvents:'',overflowY:'auto',padding:'2px'});}
   if(portrait)portrait.style.border='1px solid #000';
  }
- if(plan.id===614){
-  const photo=control(10007)?.node;if(photo)Object.assign(photo.style,{maxWidth:'none',maxHeight:'none',objectFit:'contain'});
-  // The two boxes without a template control look as the one that has it (Toyz).
-  for(const {node} of extras)node.classList.add('nd-check');
+ if(plan.id===614||plan.id===225){
+  // The photo and the camera picture, the postcard and the Postcards picture, each whole inside its frame.
+  for(const id of [10007,1310,1308,1311]){const picture=control(id)?.node;if(picture)Object.assign(picture.style,{maxWidth:'none',maxHeight:'none',objectFit:'contain'});}
  }
  return layout;
 }

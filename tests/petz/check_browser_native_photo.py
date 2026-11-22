@@ -13,8 +13,9 @@ profile has (a JPEG XL file with the photo's exact pixels, in the browser's
 photo store and, once stored, the game's PetzPix file), the line saying it is
 in the Picture Gallery, no Auto Save box and no Save or Cancel button,
 Background, Toyz (ticked) and Transparent (not), Gallery, and Take Another
-Photo, Take Other Petz Photo, Take Both Petz Photo and Postcards enabled. Take
-Other Petz Photo, Take Both Petz Photo and, with Background ticked (stored at
+Photo, Take Next Petz Photo (the original's Take Other Petz Photo, control
+0x41d), Take Both Petz Photo and Postcards enabled. Take
+Next Petz Photo, Take Both Petz Photo and, with Background ticked (stored at
 once), Take Another Photo each keep a new photo (petz1 to petz3.jxl). The close
 box closes the dialog; the photos stay kept and nothing is handed to the
 computer. The same press then runs in the Circus (petz4.jxl). The game keeps
@@ -24,7 +25,7 @@ three owner-drawn choices show the postcard pictures, a choice puts its picture
 under the photo, > scrolls the strip, Right moves the photo, Browse For
 Picture takes a 432 by 306 BMP through the page's file picker as the
 background, and Save writes the postcard as petz5.jxl (a JPEG XL file of its
-432 by 306 pixels, stored) and hands that file to the computer; the photo
+432 by 306 pixels, stored, and not handed to the computer); the photo
 dialog then shows again. After a reload the six files are back in
 C:\\Petz\\PetzPix with their exact bytes and the next free name is petz6.jxl.
 A pet over a Case button takes the press, as it takes a player's
@@ -140,17 +141,17 @@ def postcards(page, poll, out, runtime, formats, files):
     out['currentDirectory'] = [before_browse, run(page, CWD)]
     assert out['currentDirectory'][0] == out['currentDirectory'][1], out  # OFN_NOCHANGEDIR (Flags 0xe): the upload leaves it
     page.screenshot(path=str(OUT / f'postcard-browsed-{runtime}.png'))
-    # Save: the postcard (659760) under the next free name of the photo format, kept as a photo and handed to the computer.
+    # Save: the postcard (659760) under the next free name of the photo format, kept as a photo is: in the photo store
+    # (the Picture Gallery), and not handed to the computer (owner, 2026-11-22; the caller's download list stays empty).
     dib = bytes(run(page, formats.BLOCK, 'global659760')['bytes'])
-    with page.expect_download(timeout=60000) as info: page.locator(f'{POSTCARD} [data-native-control-id="4"]').click()
+    page.locator(f'{POSTCARD} [data-native-control-id="4"]').click()
     page.locator(POSTCARD).wait_for(state='detached', timeout=60000)
     page.locator(DIALOG).wait_for(state='visible', timeout=60000)
-    given = Path(info.value.path()).read_bytes(); out['postcardDownload'] = {'name': info.value.suggested_filename, 'size': len(given), 'head': given[:16].hex()}
     files = formats.stored_photos(page, [*files, 'petz5.jxl']); card = files['petz5.jxl']
+    out['postcardStored'] = {'name': 'petz5.jxl', 'size': len(card), 'head': card[:16].hex()}
     out['postcardJxl'] = formats.check_jxl(page, card, dib)  # a JPEG XL file of the postcard's exact pixels, 432 by 306
-    assert info.value.suggested_filename == 'petz5.jxl' and (out['postcardJxl']['width'], out['postcardJxl']['height']) == (432, 306), out
-    assert given == card, out  # the file handed to the computer is the stored JPEG XL file
-    formats.in_folder(page, 'petz5.jxl', card)
+    assert (out['postcardJxl']['width'], out['postcardJxl']['height']) == (432, 306), out
+    formats.in_folder(page, 'petz5.jxl', card)  # the game's own PetzPix file is the stored JPEG XL file
     return files
 
 
@@ -286,10 +287,12 @@ def run(browser, origin, runtime):
         assert first['open'] == 1 and first['window'] and first['dib'] and first['dib']['bits'] == 24, out
         assert first['dib']['size'] == first['dib']['image'] + 0x13c8, out  # 440a60: GlobalAlloc(image + 0x428 + 0xfa0)
         # The photo is kept at once, as JPEG XL, and the dialog says so; it has no Auto Save box, Save or Cancel.
-        assert formats.select(page).input_value() == 'jxl' and formats.kept(page) == 'petz0.jxl', out
+        # (The dialog has had no Format selector since photos are always JPEG XL, 2026-11-16: the format is the game's
+        # own, read from it, as the photo formats check reads it; this line still asked the selector until 2026-11-22.)
+        assert formats.select(page).count() == 0 and native(page, formats.FORMAT) == 'jxl' and formats.kept(page) == 'petz0.jxl', out
         out['line'] = size_line(page); assert out['line'] == formats.KEPT, out
         shown = formats.boxes(page); out['boxes'] = shown; ticked = shown['background'][1] == 'true'
-        assert shown['autoSave'] == shown['save'] == shown['cancel'] == 'none' and shown['background'][0] == 'Background' and shown['toys'] == ['Toyz', True, False] and shown['transparent'][:3] == ['Transparent', False, ticked] and shown['gallery'] == ['BUTTON', 'Gallery', False], out
+        assert shown['autoSave'] == shown['save'] == shown['cancel'] == 'none' and shown['background'][0] == 'Background' and shown['toys'] == ['Toyz', True, False] and shown['transparent'][:3] == ['Transparent', False, ticked] and shown['nameTags'] == ['Name tags', False, False] and shown['gallery'] == ['BUTTON', 'Gallery', False], out
         out['buttons'] = {hex(i): control(page, i).is_enabled() for i in (0x41c, 0x41d, 0x41e, 0x4f3)}
         # Two pets: Take Other/Both enabled; Postcards (dialog 225) is enabled.
         assert out['buttons'] == {'0x41c': True, '0x41d': True, '0x41e': True, '0x4f3': True}, out
@@ -297,7 +300,8 @@ def run(browser, origin, runtime):
         page.screenshot(path=str(OUT / f'dialog-{runtime}.png'))
         wait_ticks(page, poll, 20)  # the game keeps running behind the modeless dialog
 
-        # Take Other Petz Photo: the next pet in adopted order becomes the photographed pet; each take keeps its photo.
+        # Take Next Petz Photo (the original's Take Other Petz Photo): the next pet in adopted order becomes the photographed pet; each take keeps its photo.
+        out['captions'] = [control(page, i).inner_text().strip() for i in (0x41d, 0x41e)]; assert out['captions'] == ['Take Next Petz Photo', 'Take Both Petz Photo'], out
         before = first['target']; name = take_again(page, formats, 0x41d)
         other = native(page, PHOTO); out['other'] = other; dibs[name] = bytes(native(page, formats.DIB))
         assert name == 'petz1.jxl' and other['target'] != before and other['type'] == 0 and other['dib'], out
@@ -337,7 +341,8 @@ def run(browser, origin, runtime):
         page.screenshot(path=str(OUT / f'circus-{runtime}.png'))
         files = postcards(page, poll, out, runtime, formats, files)
         (OUT / f'petz5-postcard-{runtime}.jxl').write_bytes(files['petz5.jxl'])
-        assert given == ['petz5.jxl'], out  # the postcard only
+        wait_ticks(page, poll, 10)
+        assert given == [], out  # nothing is handed to the computer: neither the photos nor the postcard
         formats.close_dialog(page)
         wait_ticks(page, poll, 40)
         assert not errors, errors

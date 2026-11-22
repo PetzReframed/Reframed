@@ -95,6 +95,27 @@ let playpenTile;
 // One stage update represents ODDBALLZ_UPDATE_MS; the caller owns that clock
 // through beforeStep. Returns the hatched stage and the event that hatched it.
 export async function hatchSweepCreature({directory,code,edition,seed,beforeStep}){
+ const {scene,random,bank}=await sweepPlaypenScene({directory,code,edition,seed});
+ const w=createOddballzWorld(scene,{width:1280,height:757},random,{readLocalTime:stockPlaypenClock}),pointer=createOddballzPointer();
+ const step=()=>{beforeStep();updateOddballzWorld(w,pointer);};
+ const {cat}=w,slot=oddballzCrateRects(w.crate,w.place).slots[scene.eggs[0].slot-1];
+ // The original egg drop reports event 40, whose default row is response 101.
+ let hatchEvent=null;
+ const hatchStep=()=>{
+  step();
+  const chosen=w.brain.history.find(record=>record[2]===101);
+  if(chosen)hatchEvent=chosen[1];
+ };
+ pointer.moveTo(Math.trunc((slot.left+slot.right)/2),Math.trunc((slot.top+slot.bottom)/2));
+ hatchStep();hatchStep();pointer.leftDown();hatchStep();pointer.moveTo(500,360);hatchStep();hatchStep();pointer.leftUp();hatchStep();
+ for(let i=0;i<500&&cat.inEgg;i++)hatchStep();
+ assert.deepEqual([cat.code,cat.inEgg],[code,0],code+' did not hatch');
+ for(let i=0;i<240&&cat.gs.state===28;i++)hatchStep();
+ return {w,pointer,step,bank,hatchEvent};
+}
+// The scene of that playpen and its seeded stream, before a world is made of them (the world's own start is the
+// caller's: oddballz-kept-playpen.test.mjs starts several worlds on one saved profile).
+export async function sweepPlaypenScene({directory,code,edition,seed}){
  if(!transformResolvers.has(code))transformResolvers.set(code,loadStockOddballzTransformResolver({[code]:directory}));
  playpenTile??=openStockOddballzPictures().then(pictures=>pictures.filmstrip('common/base','PLAY').frames[0]);
  const resolveTransformation=await transformResolvers.get(code),tile=await playpenTile;
@@ -118,20 +139,5 @@ export async function hatchSweepCreature({directory,code,edition,seed,beforeStep
   creatureProfiles:{toyOptions:new Map([[0x81,scene.eggs[0].tray-1]])},
   createShelfSound:rng=>createOddballzShelfSound({table:resources.shelf.defaultSounds,bytes:new Map(),eggWaves},
    {running:false,playWave:()=>1},rng,()=>100)});
- const w=createOddballzWorld(scene,{width:1280,height:757},random,{readLocalTime:stockPlaypenClock}),pointer=createOddballzPointer();
- const step=()=>{beforeStep();updateOddballzWorld(w,pointer);};
- const {cat}=w,slot=oddballzCrateRects(w.crate,w.place).slots[scene.eggs[0].slot-1];
- // The original egg drop reports event 40, whose default row is response 101.
- let hatchEvent=null;
- const hatchStep=()=>{
-  step();
-  const chosen=w.brain.history.find(record=>record[2]===101);
-  if(chosen)hatchEvent=chosen[1];
- };
- pointer.moveTo(Math.trunc((slot.left+slot.right)/2),Math.trunc((slot.top+slot.bottom)/2));
- hatchStep();hatchStep();pointer.leftDown();hatchStep();pointer.moveTo(500,360);hatchStep();hatchStep();pointer.leftUp();hatchStep();
- for(let i=0;i<500&&cat.inEgg;i++)hatchStep();
- assert.deepEqual([cat.code,cat.inEgg],[code,0],code+' did not hatch');
- for(let i=0;i<240&&cat.gs.state===28;i++)hatchStep();
- return {w,pointer,step,bank,hatchEvent};
+ return {scene,random,bank};
 }

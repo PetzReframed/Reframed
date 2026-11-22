@@ -213,7 +213,14 @@ const diskFetch=async url=>{
 };
 
 test('every row of every hatchable egg\'s list plays the file the tree holds under its base name, or nothing',{skip:noTree||noBundle,timeout:600000},async t=>{
- const bundle=await openOddballzBundle({fetch:diskFetch,unpack(){assert.fail('a sound is no picture');}});
+ // The sounds read at the start lie in packets beside pictures (bundle.py _pack), and a packet is rebuilt whole: the
+ // keeper is asked for its pictures. It is never handed a sound: every package it gets is a picture's ('PZJX').
+ const {createBrowserPictureKeeper}=await import('../../web/shared/browser-picture-keep.js'),keeper=createBrowserPictureKeeper({Worker:null});
+ t.after(()=>keeper.close?.());
+ const bundle=await openOddballzBundle({fetch:diskFetch,unpack(packed){
+  assert.equal(Buffer.from(packed.subarray(0,4)).toString('latin1'),'PZJX','a sound is no picture');
+  return keeper.unpack(packed);
+ }});
  const resources=await loadOddballzShelfWaves(bundle);
  if(!resources?.loadEggVoice){t.skip('this bundle has no voices (written before, or without --include-food)');return;}
  const index=JSON.parse(fs.readFileSync(path.join(tree,'index.json'),'utf8'));

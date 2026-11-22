@@ -9,7 +9,15 @@
 // read while it loads (shelf-sound.js loadOddballzShelfWaves); the rest of a creature's voice is one item, a voice
 // (loadOddballzVoice), read in the background when its egg is taken out. An item without "sound" is the file itself (a
 // bundle written before, a sound whose package was not smaller). Nothing rebuilt is stored.
-import {browserPictureKeeper} from '../shared/browser-picture-keep.js';
+// The many small items every start reads travel together, in Petz 5's packet form (../shared/browser-packet-form.js,
+// 'PZJF'; bundle.py _pack): manifest.packets names a few files, {file, size, sha256, bytes}, one for each egg and one
+// for the shared start set. A packet is a byte file, the items one after another as the page reads them (the bitmap,
+// the WAV file, the resource), its pictures and PCM sounds as packages; "bytes" is that byte file's size (absent: the
+// file is the byte file itself). A packed item's row has "packet" and "offset" and no "file"; its size and SHA-256
+// are of the bytes it gives. The packet is asked for once, checked, rebuilt by the shared module and kept in memory
+// while the bundle lives; each item read is cut out of it and checked against its own row.
+import {browserPictureKeeper,browserPictureKeepSlots} from '../shared/browser-picture-keep.js';
+import {rebuildNativeApplicationJxl} from '../shared/browser-packet-form.js';
 import {unpackBrowserSound} from '../shared/browser-sound-flac.js';
 import {readOddballzPalette,oddballzColourLookup,readOddballzSheetFilmstrip,readOddballzBitmapFrame} from './art.js';
 import {applyOddballzLnzModel,readOddballzLnz,readOddballzLnzModel} from './lnz.js';
@@ -52,8 +60,16 @@ function brainRecord(manifest){
 export function checkOddballzManifest(manifest){
  const fail=()=>{throw Error('The Oddballz bundle manifest is not valid.');};
  if(manifest?.format!==ODDBALLZ_BUNDLE_FORMAT||manifest.files===null||typeof manifest.files!=='object'||Array.isArray(manifest.files)||!Array.isArray(manifest.eggs)||!Array.isArray(manifest.playpens))fail();
+ const NAME=/^[A-Za-z0-9_]+(?:[/.-][A-Za-z0-9_]+)*$/,packets=manifest.packets??{};
+ if(packets===null||typeof packets!=='object'||Array.isArray(packets))fail();
+ for(const [name,row] of Object.entries(packets))if(!NAME.test(name)||!sized(row)||row.file!==row.sha256+'.bin'||row.bytes!==undefined&&!(Number.isInteger(row.bytes)&&row.bytes>0&&row.bytes<=MOST))fail();
  for(const [name,row] of Object.entries(manifest.files)){
-  if(!/^[A-Za-z0-9_]+(?:[/.-][A-Za-z0-9_]+)*$/.test(name)||!sized(row)||row.file!==row.sha256+'.bin')fail();
+  if(!NAME.test(name)||!sized(row))fail();
+  if(row.packet===undefined){if(row.file!==row.sha256+'.bin')fail();}
+  else{
+   const packet=typeof row.packet==='string'&&Object.hasOwn(packets,row.packet)?packets[row.packet]:fail();
+   if(row.file!==undefined||row.sound!==undefined||row.voice!==undefined||!Number.isInteger(row.offset)||row.offset<0||row.offset+row.size>(packet.bytes??packet.size))fail();
+  }
   if(row.picture!==undefined&&!sized(row.picture)||row.frames!==undefined&&!(sized(row.frames)&&row.picture)||row.sound!==undefined&&!(sized(row.sound)&&!row.picture)
    ||row.resource!==undefined&&!(sized(row.resource)&&row.resource.size<=(row.sound??row).size))fail();
   if(row.parts!==undefined&&!(Array.isArray(row.parts)&&row.parts.length>0&&row.parts.length<=1200&&row.parts.every(sized)&&row.parts.reduce((total,part)=>total+part.size,0)===row.size))fail();
@@ -157,6 +173,11 @@ export async function openOddballzBundle({fetch=globalThis.fetch,signal,onProgre
    come.files++;come.bytes+=item.size;progressed();
    checkLifetime();
    const raw=await checked(bytes,item,name,privateBytes);
+   if(item.bytes!==undefined){
+    // A packet in its form: the byte file its items lie in. Each item is checked when it is cut out (verifiedFile).
+    try{return{bytes:await rebuildNativeApplicationJxl(raw.bytes,item.bytes,keeper,request)};}
+    catch(error){checkLifetime();if(!error?.reason)throw error;throw Error(`The Oddballz bundle's ${name} does not rebuild its items (${error.reason}).`,{cause:error});}
+   }
    if(item.picture){
     const rebuilt=await unpack(raw.bytes,request);checkLifetime();
     return await checked(rebuilt,item.picture,name+' (rebuilt)');
@@ -175,9 +196,26 @@ export async function openOddballzBundle({fetch=globalThis.fetch,signal,onProgre
  // Two names can refer to the same stored bytes. Match the expected decoded
  // representation too, so a raw file and a rebuilt picture are checked independently.
  const pendingFiles=new Map();
+ // A packet's byte file, asked for by the first read of one of its items; a failed one is forgotten, so that the next
+ // read asks again.
+ const keeper={unpack:(packed,options)=>unpack(packed,options),slots:browserPictureKeepSlots(globalThis.navigator)},packets=new Map();
+ function packetBytes(name){
+  let pending=packets.get(name);
+  if(!pending){
+   pending=readFile(name,manifest.packets[name]).then(read=>read.bytes);
+   packets.set(name,pending);
+   pending.catch(()=>{if(packets.get(name)===pending)packets.delete(name);});
+  }
+  return pending;
+ }
  async function verifiedFile(name){
   checkLifetime();
-  const item=row(name),rebuilt=item.picture??item.sound,key=item.file+':'+item.size+(rebuilt?':'+rebuilt.sha256+':'+rebuilt.size:'');
+  const item=row(name);
+  if(item.packet!==undefined){
+   const whole=await packetBytes(item.packet);checkLifetime();
+   return checked(whole.slice(item.offset,item.offset+item.size),item,name,true);
+  }
+  const rebuilt=item.picture??item.sound,key=item.file+':'+item.size+(rebuilt?':'+rebuilt.sha256+':'+rebuilt.size:'');
   const existing=pendingFiles.get(key);
   if(existing){const {bytes,digest}=await existing;return {bytes:new Uint8Array(bytes),digest};}
   const pending=readFile(name,item);

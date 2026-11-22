@@ -235,7 +235,7 @@ test('a photo is kept quietly; the dialog has no Save or Cancel: its boxes are s
   // The quiet flag is up only while the file is written and closed (the page's download of PetzPix files reads it).
   const close=f.world.fclose;f.world.fclose=x=>{seen.push(f.world.browserPhotoKeeping===true);return close(x);};
   put(name,`C:\\Petz\\PetzPix\\petz4.${format}`);assert.equal(f.api.save(name,f.handle,true).next().done,true);assert.deepEqual(seen,[true]);assert.equal(f.world.browserPhotoKeeping,false);
-  put(name,`C:\\Petz\\PetzPix\\petz5.${format}`);assert.equal(f.api.save(name,f.handle).next().done,true);assert.deepEqual(seen,[true,false],'a postcard\'s Save is not quiet');assert.equal(f.done.length,2);
+  put(name,`C:\\Petz\\PetzPix\\petz5.${format}`);assert.equal(f.api.save(name,f.handle).next().done,true);assert.deepEqual(seen,[true,false],'a save that is not asked to be quiet is not (a postcard\'s Save asks, since 2026-11-22: native-postcard-dialog.test.mjs)');assert.equal(f.done.length,2);
   // The Background box (0x41f) is stored at each mark; the close box (as Cancel) and the unseen Save only close.
   const calls=[],h={hwnd:'photo'};let ticked=1;Object.assign(f.world,{isDlgButtonChecked:(w,id)=>{assert.equal(id,0x41f);return ticked;},writeNativeShellOption477ab0:(file,option,bytes)=>calls.push([option,[...bytes]]),destroyWindow:w=>calls.push(w),downloadBrowserPhoto:()=>assert.fail('nothing is handed over')});
   f.world.global65975c=f.handle;f.world.browserPhotoKept='petz4.png';

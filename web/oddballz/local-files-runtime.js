@@ -22,13 +22,29 @@
 //   finds each copy made and each old song gone. Names do not change, so the box's ticks (the row 'pop-box/excluded',
 //   which stays where it is: it is a setting, not a file) still match.
 // - removeOddballzLocalSong deletes a stored song (the old row had no way to remove one). No window calls it yet.
+// - Palettes (the folder 'colours', local-files-types.js): the one palette a player ticked is the colours the playpen
+//   is shown in. Its file name is a preference of the page (ODDBALLZ_PALETTE_PREFERENCE: "oddballz.palette" among the
+//   browser's settings, which a backup carries). A starting playpen with none ticked opens no store and has the game's
+//   colours; with one it reads that file alone (loadOddballzTickedPalette). The colours are for the picture only
+//   (art.js oddballzShownPalette): the game's palette, its look-up and every index it draws stay as they are.
+//   It is read at a start only, as Petz 5's palettes are (owner, 2026-11-22): a tick changed in the window is the
+//   next start's, and the running playpen keeps its colours.
+// - Skinz and Toyz (the folders 'shelf' and 'toys', local-files-types.js): a player's pictures in place of the game's
+//   own filmstrips. The ticked ones' file names are a preference of the page (ODDBALLZ_PICTURES_PREFERENCE:
+//   "oddballz.pictures", a list, which a backup carries). A starting game with none ticked opens no store and reads
+//   the served bundle as it is; with some it reads those files (withOddballzPlayerPictures) and its bundle gives each
+//   one's filmstrip, cut by the game's own frame table, where the game's would be. A picture that is no longer stored,
+//   fails its checks or is not of the sheet's size is left out, said in the console, and the game's own is shown.
+//   They are used from a start on, not at once: the toys copy and repaint their frames while they are out
+//   (food-filmstrip.js), so a filmstrip changed under a running playpen would show both.
 // Only storage.js touches browser storage in this game: the store works on the indexedDB the page hands this module.
 import {openLocalFilesStoreCore,localFileKey,localFileDigest} from '../shared/browser-local-files-store-core.js';
 import {LOCAL_FILE_LIMITS,LocalFileError} from '../shared/browser-local-files-core.js';
 import {browserPictureKeeper} from '../shared/browser-picture-keep.js';
 import {ODDBALLZ_LOCAL_FILES_DATABASE} from './storage.js';
-import {identifyOddballzLocalFile,oddballzLocalFileKinds,oddballzSongPath,oddballzSongName} from './local-files-types.js';
-const SONGS='songs',UNAVAILABLE='Saving songs is unavailable in this browser.';
+import {identifyOddballzLocalFile,checkOddballzLocalFile,oddballzLocalFileKinds,oddballzSongPath,oddballzSongName,oddballzPictureTarget} from './local-files-types.js';
+import {oddballzShownPalette,readOddballzPalette,oddballzColourLookup,readOddballzFrameTable,readOddballzFilmstrip,oddballzPlayerSheetFrames,oddballzSheetWithColours,oddballzSheetSize} from './art.js';
+const SONGS='songs',PALETTES='colours',UNAVAILABLE='Saving songs is unavailable in this browser.';
 const reject=(code,detail)=>{throw new LocalFileError(code,detail);};
 const seconds=()=>Math.trunc(Date.now()/1000);
 // The store, on the IndexedDB it is given. stockSongs: the served box's own tunes, for the songs folder's bounds
@@ -56,6 +72,72 @@ export async function addOddballzLocalSong(open,name,bytes,{stockSongs=null,time
 export async function removeOddballzLocalSong(open,filename){
  const name=oddballzSongName(filename);if(name===null)reject('missing');let store=null;
  try{store=await open();return await store.remove(localFileKey(SONGS,name));}
+ finally{try{store?.close();}catch{}}
+}
+// The ticked palette's file name, or null for none. storage: the page's preferences (storage.js
+// oddballzPreferenceStorage), or none.
+export const ODDBALLZ_PALETTE_PREFERENCE='palette';
+export const oddballzTickedPalette=storage=>{const name=storage?.getItem(ODDBALLZ_PALETTE_PREFERENCE);return typeof name==='string'&&name?name:null;};
+// A stored palette as the colours to show, 256 x (red, green, blue); null when no palette of that name is stored.
+// It rejects for a file that fails its checks, and where the store cannot be opened.
+export async function readOddballzLocalPalette(open,name){
+ let store=null;
+ try{store=await open({create:false});}catch(error){if(absentStore(error))return null;throw error;}
+ try{const file=await store.read(localFileKey(PALETTES,name));return file?oddballzShownPalette(checkOddballzLocalFile(PALETTES,file.name,file.bytes).info.table):null;}
+ finally{try{store.close();}catch{}}
+}
+// The ticked palette for a starting playpen: its colours, or null (none is ticked, the ticked one is no longer
+// stored, or it cannot be read now: that is said in the console, the playpen has the game's colours and the tick stays).
+export async function loadOddballzTickedPalette({open,storage}){
+ const name=oddballzTickedPalette(storage);if(name===null)return null;
+ try{return await readOddballzLocalPalette(open,name);}
+ catch(error){if(!storeError(error,'unavailable'))globalThis.console?.warn('Oddballz could not read the palette '+name+'. The playpen has the game\'s colours.',error);return null;}
+}
+// Stores a file a player adds as a palette (local-files-types.js identifyOddballzLocalFile); answers its record.
+export async function addOddballzLocalPalette(open,name,bytes,{time=seconds()}={}){
+ const found=identifyOddballzLocalFile(name,bytes);if(found.kind!=='palette')reject('unknown');let store=null;
+ try{store=await open();return await store.put({folder:found.folder,name:found.name,bytes:found.bytes,stat:{mtime:time,ctime:time}});}
+ finally{try{store?.close();}catch{}}
+}
+// The ticked pictures' file names (SHLF.bmp, ...), in the order they were ticked; none for no preference.
+export const ODDBALLZ_PICTURES_PREFERENCE='pictures';
+export const oddballzTickedPictures=storage=>{const names=storage?.getItem(ODDBALLZ_PICTURES_PREFERENCE);return typeof names==='string'&&names?[...new Set(names.split(',').filter(name=>oddballzPictureTarget(name)?.name===name))]:[];};
+// The game's own pictures a player's can replace, of the served bundle. has(stem): the bundle has that filmstrip (an
+// older bundle lacks some). size(stem): its sheet's {width, height}, which a picture in its place must have.
+// frames(stem, bytes, rgb, colours): a player's picture as its FLM bytes (art.js oddballzPlayerSheetFrames; it throws
+// for one that cannot be). sheet(stem, rgb): its sheet with those colours as its colour table, the file a player
+// starts from (Download on a game's row: local-files-page.js).
+export function oddballzGamePictures(bundle){
+ const item=stem=>'filmstrips/'+stem,files=bundle.manifest.files??{},table=async stem=>readOddballzFrameTable(await bundle.file(item(stem)+'.flh'));
+ return{has:stem=>Boolean(files[item(stem)+'.flh']&&files[item(stem)+'.flm']),
+  size:async stem=>oddballzSheetSize(await table(stem)),
+  frames:async(stem,bytes,rgb,colours)=>oddballzPlayerSheetFrames(await table(stem),bytes,rgb,colours),
+  sheet:async(stem,rgb)=>oddballzSheetWithColours(await bundle.file(item(stem)+'.flm'),rgb)};
+}
+// The bundle a starting game reads, with the ticked pictures: {bundle, applied}, applied being the file names in use.
+// names: oddballzTickedPictures, not empty. bundle.filmstrip gives a player's filmstrip new each time, as the served
+// bundle gives its own. With nothing to use the bundle is the served one itself.
+export async function withOddballzPlayerPictures(bundle,{names,open}){
+ const strips=new Map(),applied=[],game=oddballzGamePictures(bundle);let store=null,rgb=null,colours=null;
+ try{
+  store=await open({create:false});
+  for(const name of names)try{
+   const target=oddballzPictureTarget(name);if(!game.has(target.stem))continue;
+   const file=await store.read(localFileKey(target.folder,name));if(!file)continue;
+   checkOddballzLocalFile(target.folder,file.name,file.bytes);
+   rgb??=readOddballzPalette(await bundle.file('palette'));colours??=oddballzColourLookup(rgb);
+   const flh=await bundle.file('filmstrips/'+target.stem+'.flh'),flm=oddballzPlayerSheetFrames(readOddballzFrameTable(flh),file.bytes,rgb,colours);
+   strips.set('filmstrips/'+target.stem,()=>readOddballzFilmstrip(flh,flm.slice()));applied.push(name);
+  }catch(error){globalThis.console?.warn('Oddballz could not use the picture '+name+'. The game\'s own is shown.',error);}
+ }catch(error){if(!absentStore(error)&&!storeError(error,'unavailable'))globalThis.console?.warn('Oddballz could not read its pictures. The game\'s own are shown.',error);}
+ finally{try{store?.close();}catch{}}
+ return{bundle:strips.size?{...bundle,filmstrip:async name=>strips.get(name)?.()??bundle.filmstrip(name)}:bundle,applied};
+}
+// Stores a picture a player adds (found: local-files-types.js identifyOddballzLocalFile, of the kind shelf or toy),
+// in the place of the one stored under its name; answers its record.
+export async function putOddballzLocalPicture(open,found,{time=seconds()}={}){
+ let store=null;
+ try{store=await open();return await store.put({folder:found.folder,name:found.name,bytes:found.bytes,stat:{mtime:time,ctime:time},replace:true});}
  finally{try{store?.close();}catch{}}
 }
 // Moves the songs of the old row into the store (see above). files: the old row's Map of '\songs\<name>' to Blob;

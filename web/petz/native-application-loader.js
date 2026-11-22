@@ -3,6 +3,8 @@
 // {stage:'download'|'verify'|'rebuild',file,files:{done,count},bytes:{loaded,total}}.
 // Verification/rebuild events identify resource; rebuild also has images:{done,count}
 // for completed picture packages. A checked file reports completed:true after its count advances.
+// {stage:'retry',file:null,files,bytes,attempt,attempts} precedes the wait for the fourth and later attempts of a
+// network error or a 502, 503 or 504, which only the start of the game has (until the bundle's first loadModules is in).
 // Without an injected fetchImpl, packet bodies use XMLHttpRequest progress
 // events. (A fetch body stream read to its end can still be reported as an
 // aborted request by Chromium.) An injected fetchImpl reports whole files.
@@ -24,7 +26,7 @@ const byteParts=bytes=>bytes===undefined?[]:validFile(bytes,'.bin')?[bytes]:Arra
 // A v2 bundle has one byte file per module, {size,files:[{name,file,size,sha256}]}; a reference names its file:
 // {$nativeBytes:[name,offset,size]}, with a fourth element 1 when the builder checked that the SHA-256 of those
 // bytes is the `sha256` beside the reference. null if invalid.
-// A byte file that holds pictures of the game travels only as its JPEG XL form (native-application-jxl.js; docs
+// A byte file that holds pictures of the game travels only as its JPEG XL form (../shared/browser-packet-form.js; docs
 // jpeg-xl-pictures.md, "Shipped pictures"): its row is {name,size,sha256,jxl:{file,size,sha256}}, the size and SHA-256
 // of the byte file the form rebuilds, and names no plain file (tools/petz/bundle_jxl.py).
 const formOf=row=>row?.jxl??null;
@@ -42,13 +44,13 @@ function browserPacketCacheStorage(){try{return globalThis.caches;}catch{return 
 // Checked transfer of manifest-listed files below base, with shared progress.
 // Headers have 60 seconds; packet bodies have 10 minutes for large downloads
 // on slower connections. XHR also rejects 60 seconds without body progress;
-// fetch fallback bodies use the overall deadline. At most three attempts.
+// fetch fallback bodies use the overall deadline. At most three attempts (seven for network errors and 502/503/504 while the game starts).
 function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,clock=globalThis,cacheStorage,keepFiles,verifyStored=false,pictureKeeper=null}){
  const privateNetworkBytes=fetchImpl===undefined&&cryptoImpl===globalThis.crypto;
  const xhr=fetchImpl===undefined&&typeof XMLHttpRequest==='function';fetchImpl??=fetch;
  const aborted=()=>signal?.reason??new DOMException('Native application resource loading was aborted.','AbortError');
  const transient=message=>Object.assign(Error(message),{retryable:true});
- const statusError=status=>Object.assign(Error(`Cannot load native application resources (${status}).`),{status,retryable:status===408||status===429||(status>=500&&status<=599)});
+ const statusError=status=>Object.assign(Error(`Cannot load native application resources (${status}).`),{status,retryable:status===408||status===429||(status>=500&&status<=599),away:status>=502&&status<=504});
  const checkAbort=()=>{if(signal?.aborted)throw aborted();};
  async function attempt(work){
   checkAbort();const controller=new AbortController();let timer,onAbort,beginBody;
@@ -69,12 +71,19 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
    const timer=clock.setTimeout(()=>{cleanup();resolve();},ms);signal?.addEventListener('abort',onAbort,{once:true});
   });
  }
+ // Waits before the next attempt. Timeouts, stalls and the other retryable statuses stop after three attempts.
+ // While the game starts, a server that is away (a network error: no answer at all; or its proxy's 502, 503 or
+ // 504, as while the server is being replaced) gets seven, about 33 seconds of waiting; from its third failure on, a {stage:'retry',attempt,attempts} event lets the loading line
+ // say so. settle() ends that: later loads (rooms) have an owner that waits and asks again by itself.
+ const RETRY_WAITS=[250,750,2000,5000,10000,15000];let patient=true;
  async function retry(work){
-  for(let index=0;index<3;index++){
+  for(let index=0;;index++){
    try{return await attempt(work);}catch(error){
     checkAbort();if(error?.name==='AbortError'||!(error?.retryable===true||error instanceof TypeError))throw error;
-    if(index===2)throw Error(`Cannot load native application resources after 3 attempts. Check your connection and reload. ${error.message}`,{cause:error});
-    await delay(index===0?250:750);
+    const attempts=patient&&(error?.away===true||error instanceof TypeError)?RETRY_WAITS.length+1:3;
+    if(index>=attempts-1)throw Error(`Cannot load native application resources after ${index+1} attempts. Check your connection and reload. ${error.message}`,{cause:error});
+    if(index>=2)onProgress({stage:'retry',file:null,files:{...progress.files},bytes:{...progress.bytes},attempt:index+2,attempts});
+    await delay(RETRY_WAITS[index]);
    }
   }
  }
@@ -117,7 +126,7 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
   transfer.onreadystatechange=()=>{if(transfer.readyState===2)activity();};
   transfer.onprogress=event=>{activity();count(entry,name,Math.floor(event.loaded*scale));};
   transfer.onload=()=>{if(transfer.status<200||transfer.status>299){finish(statusError(transfer.status));return;}const bytes=transfer.response;count(entry,name,Math.floor(bytes.byteLength*scale));finish(null,bytes);};
-  transfer.onerror=()=>finish(transient('Cannot load native application resources (network error).'));transfer.onabort=()=>finish(attemptSignal.reason??aborted());
+  transfer.onerror=()=>finish(Object.assign(transient('Cannot load native application resources (network error).'),{away:true}));transfer.onabort=()=>finish(attemptSignal.reason??aborted());
   transfer.open('GET',url);attemptSignal.addEventListener('abort',onAbort,{once:true});
   if(attemptSignal.aborted){finish(attemptSignal.reason??aborted());return;}
   try{transfer.send();}catch(error){finish(error);}
@@ -243,7 +252,7 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
  // warm(): the form reader and the keeper are imported while the first files download.
  // Unconsumed forms belong to this transport; listen for cancellation only while it holds any.
  const held=new Map(),clearHeld=()=>{held.clear();signal?.removeEventListener('abort',clearHeld);};let coder=null;
- const codec=()=>coder??=Promise.all([import('./native-application-jxl.js'),pictureKeeper??import('../shared/browser-picture-keep.js').then(m=>m.browserPictureKeeper())]).catch(error=>{coder=null;throw error;});
+ const codec=()=>coder??=Promise.all([import('../shared/browser-packet-form.js'),pictureKeeper??import('../shared/browser-picture-keep.js').then(m=>m.browserPictureKeeper())]).catch(error=>{coder=null;throw error;});
  const rebuild=async(form,size,options)=>{const [{rebuildNativeApplicationJxl},keeper]=await codec();return rebuildNativeApplicationJxl(form,size,keeper,options);};
  const unusable=(entry,name,reason,cause)=>{const error=Object.assign(Error(`Native application resource ${entry.name??name}: its JPEG XL form does not rebuild the file (${reason}).`,...(cause?[{cause}]:[])),{jxl:true});console.error(error.message,...(cause?[cause]:[]));return error;};
  async function fromForm(entry,name,cache,wanted,receipt){
@@ -322,7 +331,7 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
    if(completed)observer.tell({stage:'verify',file:'bytes'});
   };
  }
- return{request,fetchChecked,read,readGroup,observe,checkAbort,canCache:()=>!cacheFull&&!cacheDisabled,warm:()=>{codec().catch(()=>{});}};
+ return{request,fetchChecked,read,readGroup,observe,checkAbort,settle:()=>{patient=false;},canCache:()=>!cacheFull&&!cacheDisabled,warm:()=>{codec().catch(()=>{});}};
 }
 // Restores shared strings and transported bytes inside one packet tree.
 function createRestore(strings,table){
@@ -559,7 +568,7 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
  }
  return{format:manifest.format,files:v2?parts.map(part=>{const {name,file,size,sha256}=part,form=formOf(part);return form?{name,size,sha256,jxl:{file:form.file,size:form.size,sha256:form.sha256}}:{name,file,size,sha256};}):[],modules:v2&&manifest.modules&&typeof manifest.modules==='object'?manifest.modules:{},
   refers:Object.fromEntries(manifest.entries.map(entry=>[entry.key,Array.isArray(entry.refers)?[...entry.refers]:[]])),
-  present:name=>v2?resident.has(name):tableReady,loadModules:(names,options)=>loadModules(names,true,options?.onProgress),prefetch:(names,options)=>loadModules(names,false,undefined,options?.hold===true,options?.confirmStorage===true),canCache:transport.canCache,sizes,payload:restored,attach:value=>restore(value,undefined,true),discard:value=>restore(value,undefined,true,true)};
+  present:name=>v2?resident.has(name):tableReady,loadModules:(names,options)=>{const loaded=loadModules(names,true,options?.onProgress);loaded.then(transport.settle,()=>{});return loaded;},prefetch:(names,options)=>loadModules(names,false,undefined,options?.hold===true,options?.confirmStorage===true),canCache:transport.canCache,sizes,payload:restored,attach:value=>restore(value,undefined,true),discard:value=>restore(value,undefined,true,true)};
 }
 // The transported array at holder[key], handed over for keeps when the loaded payload refers to it from that one
 // place only: the place is cleared, so nothing else can reach the array and its taker need not copy it. null for

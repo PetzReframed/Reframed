@@ -11,6 +11,7 @@ import {existsSync,readFileSync} from 'node:fs';
 import {openStockOddballzPictures} from './oddballz-stock-pictures-fixture.mjs';
 import {openOddballzStorage} from '../../web/oddballz/storage.js';
 import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
+import {createOddballzGameSpeed} from '../../web/oddballz/game-speed.js';
 
 const rgb=Uint8Array.from({length:768},(_,i)=>(i*37+11)&255);
 const expected=pixels=>Uint8ClampedArray.from([...pixels].flatMap(p=>[rgb[p*3],rgb[p*3+1],rgb[p*3+2],255]));
@@ -291,11 +292,14 @@ function fixture(){
  const canvas=node(),note=node(),size={width:375,height:300},box={getBoundingClientRect:()=>({left:0,top:0,right:size.width,bottom:size.height,...size})};
  canvas.getContext=()=>({putImageData(image,x,y,...dirty){assert.deepEqual([x,y],[0,0]);publications.push({image,pixels:image.data.slice(),dirty});}});
  const {indexedDB}=memoryOrigin();
+ // These tests count their frames in the 30 ms the program's timer asks for: Game Speed's "timer" choice
+ // (the default, the original's 54.925 ms, is oddballz-game-speed.test.mjs's).
+ const gameSpeed=createOddballzGameSpeed(null);gameSpeed.choose('timer');
  const nodes={'oddballz-playpen':canvas,'oddballz-playpen-note':note,'oddballz-stage':box},doc={...listeners(),getElementById:id=>nodes[id]};
  class ImageData{constructor(data,width,height){Object.assign(this,{data,width,height});images.push(this);}}
  class ResizeObserver{constructor(fn){observers.push(fn);}observe(){}}
  return{doc,canvas,note,size,images,publications,callbacks,observers,bundle,data,options:{
-  open:async()=>bundle,openStorage:options=>openOddballzStorage({...options,indexedDB}),ImageData,ResizeObserver,win:null,requestFrame:fn=>callbacks.push(fn)}};
+  open:async()=>bundle,openStorage:options=>openOddballzStorage({...options,indexedDB}),ImageData,ResizeObserver,win:null,gameSpeed,requestFrame:fn=>callbacks.push(fn)}};
 }
 
 test('mounted playpen samples its startup seed once across paints and resizes',async t=>{
@@ -1267,6 +1271,38 @@ test('a hidden page keeps its updates at the game\'s rate on the background tick
  f.callbacks.shift()(10680);assert.equal(f.canvas.dataset.updates,'25');
  f.callbacks.shift()(10720);assert.equal(f.canvas.dataset.updates,'26');
  assert.equal(f.callbacks.length,1);
+});
+
+// Owner, 2026-11-22: "The game running speed is not the same as the original game". Options > Game Speed
+// (web/oddballz/game-speed.js) is the time between two updates; an update is the same update at every speed.
+test('the playpen counts its updates by Game Speed, the original\'s 54.925 ms by default, and a seeded run is the same run at every speed',async t=>{
+ t.mock.method(performance,'now',()=>0x1234*17);
+ const mounted=await observingMountedPlaypen();
+ async function play(speed,updates=20){
+  const f=fixture(),gameSpeed=createOddballzGameSpeed(null);
+  if(speed)gameSpeed.choose(speed);
+  await mounted.mountOddballzPlaypen(f.doc,{...f.options,gameSpeed});
+  // A frame every 5 ms: no update is ever late enough to be dropped, and each arrives in a frame of its own.
+  let time=0;f.callbacks.shift()(0);
+  while(Number(f.canvas.dataset.updates??0)<updates){time+=5;f.callbacks.shift()(time);}
+  return {time,random:mounted.observedPlaypen.world.random.state,data:{...f.canvas.dataset},pixels:f.publications.at(-1).pixels};
+ }
+ const original=await play(null);
+ // Twenty updates: the first frame at or after 20 periods (1098.5 ms, 600 ms, 549.3 ms, 366.2 ms).
+ assert.equal(original.time,1100,'nothing chosen is the original speed');
+ for(const [speed,time] of [['original',1100],['timer',600],['double',550],['triple',370]]){
+  const run=await play(speed);
+  assert.equal(run.time,time,speed);
+  assert.deepEqual(run.random,original.random,speed+': the random stream');
+  assert.deepEqual(run.data,original.data,speed+': what the canvas says it holds');
+  assert.deepEqual(run.pixels,original.pixels,speed+': the picture');
+ }
+ // A change of speed is taken at the next frame: one more update after the new period, not the old one.
+ const f=fixture(),gameSpeed=createOddballzGameSpeed(null);
+ await mountOddballzPlaypen(f.doc,{...f.options,gameSpeed});
+ f.callbacks.shift()(0);f.callbacks.shift()(30);assert.equal(Number(f.canvas.dataset.updates??0),0,'30 ms is no update at the original speed');
+ f.callbacks.shift()(55);assert.equal(f.canvas.dataset.updates,'1');
+ gameSpeed.choose('timer');f.callbacks.shift()(85);assert.equal(f.canvas.dataset.updates,'2');
 });
 
 // The hardening of 2026-11-22: a start that throws before the playpen's own failure path (nothing known does) is said

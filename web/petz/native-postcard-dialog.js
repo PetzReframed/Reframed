@@ -193,7 +193,9 @@ export function createNativePostcardDialog(world,{save,chooseDestination}={}){
  function* command(h,id){
   if(id===2||id===3){showPhoto();call('destroyWindow',h);return 0;}
   if(id===4){
-   return yield* automaticTask(0x100,function*(raw,m){const file=m.bytes(raw,0,0x100);if(!(yield* chooseDestination(file,h)))return 0;yield* save(file,zero('global659760'));showPhoto();call('destroyWindow',h);return 0;});
+   // Port change (owner, 2026-11-22): the postcard is written quietly, as a photo is (native-photo-dialog.js save,
+   // quiet): kept in this browser, where the Picture Gallery has it to download, and not also handed to the computer.
+   return yield* automaticTask(0x100,function*(raw,m){const file=m.bytes(raw,0,0x100);if(!(yield* chooseDestination(file,h)))return 0;yield* save(file,zero('global659760'),true);showPhoto();call('destroyWindow',h);return 0;});
   }
   if(id===0x4f4){invalidate(h);strip((world.global6590c0+1)|0);return 0;}
   if(id===0x517){invalidate(h);strip((world.global6590c0-1)|0);return 0;}

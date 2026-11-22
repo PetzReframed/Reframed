@@ -218,6 +218,19 @@ test('a primary pen can pick up and release with its barrel button immediately a
   assert.equal(f.received.at(-1).message,0x205);
  }finally{f.bridge.dispose();f.input.dispose();}
 });
+// Crash report RF-417571F5 (Firefox, 2026-11-22): the pointer had ended on the page before the worker's request to give
+// its capture back arrived; "NotFoundError: Element.releasePointerCapture: Invalid pointer id" stopped the game.
+test('a pointer that has already ended has no capture to give back or take: the browser\'s NotFoundError is no fault of the game',()=>{
+ const f=setup();try{
+  const ended=name=>()=>{throw Object.assign(new Error('Element.releasePointerCapture: Invalid pointer id'),{name});};
+  f.event('pointerdown',{pointerType:'pen',pointerId:12,isPrimary:true,button:2,buttons:2});f.event('mousedown',{button:2,buttons:2});
+  f.bridge.hostServices.setCapture(f.hwnd);assert.equal(f.client.hasPointerCapture(12),true);
+  f.client.releasePointerCapture=ended('NotFoundError');assert.doesNotThrow(()=>f.bridge.hostServices.releaseCapture());
+  f.client.setPointerCapture=ended('NotFoundError');assert.doesNotThrow(()=>f.bridge.hostServices.setCapture(f.hwnd));
+  // Any other failure is still reported.
+  f.client.releasePointerCapture=ended('TypeError');assert.throws(()=>f.bridge.hostServices.releaseCapture(),/Invalid pointer id/);
+ }finally{f.bridge.dispose();f.input.dispose();}
+});
 test('a primary pen losing capture or being cancelled releases the native held button',()=>{
  for(const cause of ['pointercancel','lostpointercapture']){
   const f=setup();try{

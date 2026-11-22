@@ -303,11 +303,12 @@ def plain(game: Path, row: dict) -> bytes:
 
 def recorded(game: Path, index: dict) -> list:
     """[(tree path, flac bytes, full recipe)] of every sound the tree's records name."""
+    from tools.petz.assets.build import read_file
     game, found = Path(game), []
     for row in index["modules"]:
         doc = json.loads((game / row["tree"] / "module.json").read_text(encoding="utf-8"))
         for path, record in dict((entry["file"], entry["sound"]) for entry in doc["entries"] if "sound" in entry).items():
-            found.append((f"{row['tree']}/{path}", (game / row["tree"] / path).read_bytes(), expand(record)))
+            found.append((f"{row['tree']}/{path}", read_file(game, row["tree"], path, doc.get("shared", {})), expand(record)))
     for row in index["files"]:
         if "sound" in row:
             found.append((row["tree"], (game / row.get("storedAt", row["tree"])).read_bytes(), expand(row["sound"])))
@@ -317,6 +318,7 @@ def recorded(game: Path, index: dict) -> list:
 def streams(game: Path, index: dict | None = None) -> dict:
     """{SHA-256 of the bytes a sound has in the game (a module's resource, a plain file): its .flac file} for every
     sound the tree's records name: what the application bundle ships (tools/petz/bundle_jxl.py)."""
+    from tools.petz.assets.build import place
     game, found = Path(game), {}
     if index is None:
         index = json.loads((game / "index.json").read_text(encoding="utf-8"))
@@ -324,7 +326,7 @@ def streams(game: Path, index: dict | None = None) -> dict:
         doc = json.loads((game / row["tree"] / "module.json").read_text(encoding="utf-8"))
         for entry in doc["entries"]:
             if "sound" in entry:
-                found.setdefault(entry["sha256"], game / row["tree"] / entry["file"])
+                found.setdefault(entry["sha256"], game / place(row["tree"], entry["file"], doc.get("shared", {})))
     for row in index["files"]:
         if "sound" in row:
             found.setdefault(row["sha256"], game / row.get("storedAt", row["tree"]))

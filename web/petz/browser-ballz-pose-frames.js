@@ -397,7 +397,8 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
  function drawnActors(){const list=[...observed];observed.clear();return list;}
  // Whether a destination surface draws into the given bitmap handle.
  const sameBitmap=(destination,handle)=>{try{return surface.bitmapForSurface(destination)===handle;}catch{return false;}};
- return {observe,drawn,render,setCapturing,drawnActors,discardDrawnActors:()=>observed.clear(),sameBitmap,get capturing(){return capturing;},
+ // rendering: whether a Ballz draw running now is one of render()'s in-between poses, not the game's own.
+ return {observe,drawn,render,setCapturing,drawnActors,discardDrawnActors:()=>observed.clear(),sameBitmap,get capturing(){return capturing;},get rendering(){return rendering;},
   setRemote(value,{reportsCopies=false}={}){remote=value;reportsWorkerCopies=reportsCopies;},
   // Headers need only geometry. Returning these numbers keeps the copies of
   // the coordinates private if the worker resumes with the next observation.

@@ -37,7 +37,9 @@ test('page restrictions guard File save and toolbar methods before audio or file
  const {root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:{hidden:['toolbar.import_pet'],disabled:['toolbar.start','toolbar.save_pets','toolbar.close_game']}}),controls=buttons(root);
  assert.equal(controls.some(x=>x.textContent==='Save pets'||x.textContent==='Save Petz'),false,'no external or hidden Save button');
  const run=controls.find(x=>x.textContent==='Run');assert.equal(run.disabled,true);assert.equal(run.hidden,false);assert.equal(run.parentElement.style.position,'absolute');assert.equal(run.parentElement.style.display,'flex');
- controls.find(x=>x.textContent==='File').listeners.click();const save=buttons(root).find(x=>x.dataset.portCommand==='save');assert.equal(save.textContent,'Save Petz');assert.equal(save.disabled,true);save.listeners.click();
+ // Before Run there is nothing to save: the page's File menu (attachBrowserIdleFileMenu) leaves Save Petz out and keeps
+ // Back Up and Restore. The row itself and its policy keys are checked on the game's menu, below ('File Save Petz dispatches...').
+ controls.find(x=>x.textContent==='File').listeners.click();const rows=buttons(root).filter(x=>x.dataset.portCommand);assert.equal(rows.some(x=>x.dataset.portCommand==='save'||x.textContent==='Save Petz'),false,'no Save Petz row before Run');assert.deepEqual(rows.filter(x=>['backup','restore'].includes(x.dataset.portCommand)).map(x=>x.textContent),['Back Up...','Restore...']);
  await session.start();await session.importPet({arrayBuffer(){assert.fail('restricted file read');}});await session.savePets();assert.equal(await session.close(),false);assert.equal(session.snapshot().phase,'idle');
 });
 test('File Back Up and Restore preserve toolbar aliases and command/menu policies before Run',()=>{

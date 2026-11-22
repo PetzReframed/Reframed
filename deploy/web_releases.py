@@ -22,6 +22,11 @@ CONTENT_TYPES = {
     '.map': 'application/json; charset=utf-8',
     '.LICENSE': 'text/plain; charset=utf-8',
 }
+# Oddballz, the second game, in a release that was built with it (tools/shared/build_web_release.mjs): both entries
+# or neither, every file of it named oddballz-…, its page beside index.html.
+ODDBALLZ_ENTRIES = {'oddballzApp': '.js', 'oddballzStyle': '.css'}
+ODDBALLZ_PREFIX = 'oddballz-'
+ODDBALLZ_INDEX = 'oddballz.html'
 
 
 def _plain(path: Path, root: Path):
@@ -87,6 +92,8 @@ def load_release(directory: Path, identifier: str) -> WebRelease:
     if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_FILES or not isinstance(entries, dict):
         raise ValueError('Invalid release inventory')
     required = {'app': '.js', 'worker': '.js', 'voiceWorker': '.js', 'voiceWorklet': '.js', 'style': '.css'}
+    if set(entries) & set(ODDBALLZ_ENTRIES):
+        required |= ODDBALLZ_ENTRIES
     if set(entries) != set(required):
         raise ValueError('Incomplete release entrypoints')
     files = {}
@@ -132,20 +139,26 @@ class WebReleases:
         releases_root = image_root / 'releases'
         _plain(releases_root, image_root)
         self.current = load_release(releases_root / identifier, identifier)
-        index_path = image_root / 'index.html'
-        _plain(index_path, image_root)
-        self.index_path = index_path
-        with index_path.open('rb') as source:
-            self.index = source.read(1024 * 1024 + 1)
-        if len(self.index) > 1024 * 1024:
-            raise ValueError('Release index is too large')
-        for name in ('app', 'style'):
-            expected = f'/releases/{identifier}/{self.current.entries[name]}'.encode()
-            if self.index.count(expected) != 1:
-                raise ValueError('Index does not select the current release')
+        self.index_path, self.index = self._page(image_root, 'index.html', ('app', 'style'))
+        # Oddballz's page, when the current release was built with that game; None without it.
+        self.oddballz_index_path, self.oddballz_index = (
+            self._page(image_root, ODDBALLZ_INDEX, tuple(ODDBALLZ_ENTRIES)) if 'oddballzApp' in self.current.entries else (None, None))
         self.releases = {identifier: self.current}
         if archive_root is not None:
             self._archive(Path(archive_root), keep)
+
+    def _page(self, image_root, filename, names):
+        index_path = image_root / filename
+        _plain(index_path, image_root)
+        with index_path.open('rb') as source:
+            index = source.read(1024 * 1024 + 1)
+        if len(index) > 1024 * 1024:
+            raise ValueError('Release index is too large')
+        for name in names:
+            expected = f'/releases/{self.current.identifier}/{self.current.entries[name]}'.encode()
+            if index.count(expected) != 1:
+                raise ValueError('Index does not select the current release')
+        return index_path, index
 
     def _archive(self, archive_root, keep):
         archive_root.mkdir(parents=True, exist_ok=True)
