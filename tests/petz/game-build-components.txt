@@ -605,6 +605,7 @@ tests/shared/browser-name-tags.test.mjs
 tests/oddballz/oddballz-name-tags.test.mjs
 tests/oddballz/oddballz-kept-settings.test.mjs
 tests/oddballz/oddballz-kept-playpen.test.mjs
+tests/oddballz/oddballz-grubz-kept.test.mjs
 tests/petz/browser-name-tags-option.test.mjs
 tests/petz/browser-pet-name-tags.test.mjs
 tests/petz/browser-name-tag-frames.test.mjs

@@ -119,6 +119,10 @@
     {
       "type": "add",
       "message": "If your browser is not saving this site's data, Oddballz now says once at the start that your options will not be kept."
+    },
+    {
+      "type": "fix",
+      "message": "The moods of the Grubz and of an Oddball's popped-out eyes are now carried from one visit to the next, as in the original game. They used to start over at every visit."
     }
   ]
 }
