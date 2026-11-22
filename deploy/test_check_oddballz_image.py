@@ -1,5 +1,6 @@
 import hashlib
 import json
+from pathlib import Path
 import unittest
 from unittest.mock import Mock, call, patch
 
@@ -7,18 +8,69 @@ from deploy import check_oddballz_image as probe
 
 
 class OddballzImageTests(unittest.TestCase):
-    def test_cli_parses_stock_named_and_unspecified_optional_egg_rosters(self):
+    def test_cli_names_the_browser_to_open_and_chromium_is_the_default(self):
         origin = 'http://127.0.0.1:18080'
         command = ['check_oddballz_image', '--url', origin, '--mode', 'enabled', '--browser']
-        for tail, expected in [(['--expect-optional-eggs'], []),
-                               (['--expect-optional-eggs', 'NV', 'GZ'], ['NV', 'GZ']), ([], None)]:
+        for tail, expected in [([], ('chromium', None)), (['--browser-name', 'chromium'], ('chromium', None)),
+                               (['--browser-name', 'firefox'], ('firefox', None)),
+                               (['--browser-name', 'firefox', '--out', '/out/oddballz-firefox'],
+                                ('firefox', Path('/out/oddballz-firefox')))]:
             with self.subTest(tail=tail), patch('sys.argv', command + tail), \
                     patch.object(probe, 'check') as check, patch.object(probe, 'check_browser') as browser:
                 probe.main()
                 check.assert_called_once()
                 self.assertEqual(check.call_args.args[0], 'enabled')
-                self.assertEqual(check.call_args.kwargs, {'expected_optional': expected})
-                browser.assert_called_once_with(origin)
+                self.assertEqual(check.call_args.kwargs, {})
+                browser.assert_called_once_with(origin, *expected)
+        # Without --browser no browser is opened, whatever is named; an unknown browser and the removed roster option
+        # are refused before anything is asked of the image.
+        with patch('sys.argv', command[:-1] + ['--browser-name', 'firefox']), \
+                patch.object(probe, 'check'), patch.object(probe, 'check_browser') as browser:
+            probe.main()
+            browser.assert_not_called()
+        for tail in (['--browser-name', 'webkit'], ['--expect-optional-eggs', 'NV']):
+            with self.subTest(tail=tail), patch('sys.argv', command + tail), patch('sys.stderr'), \
+                    patch.object(probe, 'check') as check, self.assertRaises(SystemExit):
+                probe.main()
+            check.assert_not_called()
+
+    def test_each_browser_is_launched_by_its_own_name_and_only_chromium_gets_chromium_switches(self):
+        playwright = Mock()
+        self.assertIs(probe.launch_browser(playwright, 'chromium', 15000), playwright.chromium.launch.return_value)
+        playwright.chromium.launch.assert_called_once_with(headless=True, timeout=15000, args=['--disable-gpu'])
+        playwright.firefox.launch.assert_not_called()
+        self.assertIs(probe.launch_browser(playwright, 'firefox', 9000), playwright.firefox.launch.return_value)
+        playwright.firefox.launch.assert_called_once_with(headless=True, timeout=9000)
+        playwright.chromium.launch.assert_called_once()
+        with self.assertRaisesRegex(ValueError, 'Unsupported browser: webkit'):
+            probe.launch_browser(playwright, 'webkit', 1000)
+        playwright.webkit.launch.assert_not_called()
+
+    def test_a_failed_start_reports_what_the_program_saw_and_what_the_page_recorded(self):
+        seen = {'page errors': ['TypeError: x is not a function\n    at draw (app.js:1:2)'],
+                'answers of 400 and over': ['404 http://127.0.0.1:18080/oddballz/missing.js'], 'workers': []}
+        state = {'userAgent': 'Mozilla/5.0 Firefox/155.0', 'crossOriginIsolated': True, 'readyState': 'complete',
+                 'game': {'storage': 'ready'}, 'canvas': {'hidden': True}, 'note': 'The playpen could not be drawn.',
+                 'alerts': ['oddballz-playpen-note: The playpen could not be drawn.'], 'status': [],
+                 'record': ['worker error: /shared/browser-picture-keep-worker.js (module): no message',
+                            'console.error: Error: Cannot rebuild\n    at unpack (keep.js:3:4)']}
+        text = probe.failure_report('Firefox', 'http://127.0.0.1:18080/oddballz/', TimeoutError('Timeout 85000ms exceeded'),
+                                    seen, state, '/out/oddballz-firefox/failure.png')
+        for line in ['--- Oddballz Firefox failure: TimeoutError: Timeout 85000ms exceeded',
+                     'page address: http://127.0.0.1:18080/oddballz/', 'page errors (1):',
+                     '  TypeError: x is not a function', 'answers of 400 and over (1):',
+                     '  404 http://127.0.0.1:18080/oddballz/missing.js', 'workers (0):',
+                     'userAgent: "Mozilla/5.0 Firefox/155.0"', 'note: "The playpen could not be drawn."',
+                     'failure window and alerts (1):', '  oddballz-playpen-note: The playpen could not be drawn.',
+                     "the page's own record (2):",
+                     '  worker error: /shared/browser-picture-keep-worker.js (module): no message',
+                     '  console.error: Error: Cannot rebuild\n        at unpack (keep.js:3:4)',
+                     'picture: /out/oddballz-firefox/failure.png']:
+            self.assertIn(line, text)
+        # A page that no longer answers still leaves what the checking program saw.
+        unread = probe.failure_report('Firefox', 'about:blank', RuntimeError('closed'), seen, None, 'not kept (no --out)')
+        self.assertIn('page state: could not be read', unread)
+        self.assertIn('  404 http://127.0.0.1:18080/oddballz/missing.js', unread)
 
     def test_first_walret_visit_requires_a_new_committed_profile_even_when_the_hatch_succeeded(self):
         first = dict(date=[None]*3, navigationDate=[30, 11, 126], sampleDate=[1, 12, 126], alert=None)
@@ -107,6 +159,29 @@ class OddballzImageTests(unittest.TestCase):
                 probe.carry_visible_walret(page, canvas, Mock(), lambda: 1000)
             self.assertEqual(page.mouse.method_calls, [call.down(button='right'), call.up(button='right')])
 
+    def test_welcome_page_is_closed_with_play_or_was_skipped(self):
+        for state, clicks in (('open', 1), ('skipped', 0)):
+            page = Mock()
+            page.wait_for_function.return_value.json_value.return_value = state
+            page.locator.return_value.count.return_value = 2
+            with self.subTest(state=state):
+                self.assertEqual(probe.pass_welcome(page, lambda: 1000), state)
+                self.assertEqual(page.locator.call_args_list,
+                                 [call('#oddballz-welcome-dialog [data-intro-entry]'), call('#oddballz-welcome-play')] * clicks)
+                self.assertEqual(page.locator.return_value.click.call_count, clicks)
+                self.assertEqual(page.wait_for_function.call_count, 1 + clicks)
+        # An open page without Oddballz's changelog: the image lacks the dated files or their address.
+        page = Mock()
+        page.wait_for_function.return_value.json_value.return_value = 'open'
+        page.locator.return_value.count.return_value = 0
+        with self.assertRaisesRegex(ValueError, 'no changelog'):
+            probe.pass_welcome(page, lambda: 1000)
+        page.locator.return_value.click.assert_not_called()
+        page = Mock()
+        page.wait_for_function.return_value.json_value.return_value = 'closed'
+        with self.assertRaisesRegex(ValueError, 'Welcome page state'):
+            probe.pass_welcome(page, lambda: 1000)
+
     def test_browser_stage_requires_painted_tray_after_updates_with_no_egg_out(self):
         sample = dict(updates=2, stage='720x480', size=[720, 480], shelf='410,185',
                       inBounds=True, colours=24, canvasReceivesPointer=True, note='', egg='', creature='', frame='')
@@ -128,14 +203,11 @@ class OddballzImageTests(unittest.TestCase):
         help_sha = hashlib.sha256(help_bytes).hexdigest()
         help_key = 'help/ODDZHELP.HLP'
         help_row = dict(file=help_sha+'.bin', size=len(help_bytes), sha256=help_sha, source={'disk':'ODDZHELP.HLP'})
-        optional = [{'code': code, 'tray': tray, 'slot': slot} for code, (tray, slot) in probe.OPTIONAL.items()]
-        installed = [dict(code=code, tray=1, slot=slot) for code, slot in
-                     [('HK', 1), ('QP', 2), ('AN', 4), ('WA', 7), ('DI', 8), ('AE', 9), ('LP', 10)]]
-        installed += optional[:1]
-        manifest = dict(format='oddballz-bundle-v1', stageContents=1, eggs=installed,
-                        downloads=optional[1:], hatchable=list(installed),
+        installed = [{'code': code, 'tray': tray, 'slot': slot} for code, (tray, slot) in probe.EGGS.items()]
+        self.assertEqual(len(installed), 13)
+        manifest = dict(format='oddballz-bundle-v1', stageContents=1, eggs=installed, hatchable=list(installed),
                         files={'creature/header': dict(file=digest+'.bin', size=len(payload), sha256=digest), help_key: help_row})
-        for code in [*probe.RETAIL, *probe.OPTIONAL]:
+        for code in probe.EGGS:
             manifest['files'][f'cat-waves/{code}/voice'] = dict(file=digest+'.bin', size=len(payload), sha256=digest,
                                                                  voice={'waves': 1, 'size': 1})
         routes = {'/games/': ('text/html', b'<a data-game="oddballz">'),
@@ -190,21 +262,19 @@ class OddballzImageTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'brain'):
                 probe.check('enabled', get)
             routes[probe.BUNDLE+brain_sha+'.bin'] = ('application/octet-stream', brain_bytes)
-            # Norvil is genuinely installed in all three catalogs. A custom image
-            # can serve it, but it is absent from the standard first-start crate.
-            probe.check('enabled', get, expected_optional=['NV'])
-            with self.assertRaisesRegex(ValueError, 'Expected optional eggs'):
-                probe.check('enabled', get, expected_optional=[])
-            # Switch the same valid fixture from Norvil to tray-two Grinnz, then
-            # to the standard retail crate. Each expected roster is independent.
-            retail = installed[:-1]
-            grinnz = next(row for row in optional if row['code'] == 'GZ')
-            swapped = dict(manifest, eggs=retail+[grinnz], hatchable=retail+[grinnz],
-                           downloads=[row for row in optional if row != grinnz])
-            probe.verify_manifest(swapped, ['GZ'])
-            with self.assertRaisesRegex(ValueError, 'Expected optional eggs'):
-                probe.verify_manifest(swapped, ['NV'])
-            probe.verify_manifest(dict(manifest, eggs=retail, hatchable=retail, downloads=optional), [])
+            # Every image ships all thirteen: a crate without one of the six added eggs, an egg that is listed and
+            # does not hatch, an unknown egg and the removed catalog of eggs to install are all refused.
+            grinnz = next(row for row in installed if row['code'] == 'GZ')
+            without = [row for row in installed if row is not grinnz]
+            for change in [dict(eggs=without, hatchable=without), dict(hatchable=without), dict(eggs=without),
+                           dict(eggs=installed[:7], hatchable=installed[:7]),
+                           dict(eggs=installed+[dict(code='ZZ', tray=2, slot=2)], hatchable=installed+[dict(code='ZZ')])]:
+                with self.subTest(change=sorted(change)), self.assertRaisesRegex(ValueError, 'all thirteen eggs'):
+                    probe.verify_manifest({**manifest, **change})
+            with self.assertRaisesRegex(ValueError, 'removed catalog'):
+                probe.verify_manifest({**manifest, 'downloads': []})
+            with self.assertRaisesRegex(ValueError, 'Duplicate eggs entry'):
+                probe.verify_manifest({**manifest, 'eggs': installed+[grinnz]})
             del manifest['files'][help_key]
             with self.assertRaisesRegex(ValueError, 'ODDZHELP.HLP'):
                 probe.check('enabled', get)
@@ -227,15 +297,9 @@ class OddballzImageTests(unittest.TestCase):
                 files = {**manifest['files'], 'cat-waves/WA/voice': {**manifest['files']['cat-waves/WA/voice'], 'voice': voice}}
                 with self.subTest(voice=voice), self.assertRaisesRegex(ValueError, 'Missing creature voice for WA'):
                     probe.verify_manifest({**manifest, 'files': files})
-            # A download that is not installed needs no voice in this bundle: its pack brings it.
-            probe.verify_manifest({**manifest, 'files': {key: row for key, row in manifest['files'].items() if key != 'cat-waves/GZ/voice'}})
-            manifest['downloads'].append(optional[0])
-            with self.assertRaisesRegex(ValueError, 'creatures disagree'):
-                probe.verify_manifest(manifest)
-            manifest['downloads'].pop()
-            manifest['eggs'] = installed[1:]
-            with self.assertRaisesRegex(ValueError, 'creatures disagree'):
-                probe.verify_manifest(manifest)
+            # Each of the six added eggs needs its voice as the retail seven do.
+            with self.assertRaisesRegex(ValueError, 'Missing creature voice for GZ'):
+                probe.verify_manifest({**manifest, 'files': {key: row for key, row in manifest['files'].items() if key != 'cat-waves/GZ/voice'}})
 
     def test_disabled_requires_404_including_the_known_real_blob(self):
         paths = []

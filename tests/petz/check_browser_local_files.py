@@ -730,7 +730,7 @@ def run(browser, origin, runtime, out, fixtures, served):
         assert g.shown['on'] == 'Rainy Day.wav' and g.shown['before'] >= 1 and g.shown['keyboard']['inert'] == 0, g.shown
         # The start fetches the three start-up modules; the window that opens again brings its own.
         # The reopened window lists the Petz folder too: its game side (browser-local-files-pets.js) loads with it.
-        assert local_modules() == ['/petz/browser-local-files-panel.js', '/petz/browser-local-files-pets.js', '/petz/browser-local-files-runtime.js', '/petz/browser-local-files-store.js', '/petz/browser-local-files-types.js'], local_modules()
+        assert local_modules() == ['/petz/browser-local-files-panel.js', '/petz/browser-local-files-pets.js', '/petz/browser-local-files-runtime.js', '/petz/browser-local-files-store.js', '/petz/browser-local-files-types.js', '/shared/browser-local-files-core.js', '/shared/browser-local-files-store-core.js', '/shared/browser-local-files-window.js'], local_modules()
         expected_songs = sorted(baseline['songs'] + ['LoveLocal.wav', 'Rainy Day.wav', 'Stereo Tune.wav'])
         assert sorted(g.songs()) == expected_songs, g.songs()
         assert g.file(SONGZ + 'Blinky.wav') == {'size': len(data['Blinky.wav']), 'sha': sha(data['Blinky.wav'])}, "the game's own song is the player's file"

@@ -11,8 +11,6 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {openOddballzBundle,checkOddballzManifest,namedResource} from '../../web/oddballz/bundle.js';
 import {packBrowserSound,unpackBrowserSound} from '../../web/shared/browser-sound-flac.js';
-import {openOddballzEggPackStorage} from '../../web/oddballz/storage.js';
-import {idbModel} from '../shared/mod-music-idb-model.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const sha=data=>createHash('sha256').update(data).digest('hex');
@@ -154,37 +152,4 @@ test('the manifest check takes a sound record only where it can be one',()=>{
  // Without the record the resource cannot be longer than the shipped file, as before.
  const plain=good();delete plain.files['sounds/TONE8'].sound;
  assert.throws(()=>checkOddballzManifest(plain),/manifest is not valid/);
-});
-
-test('an installed egg pack keeps the pack\'s own blobs: a package is rebuilt when read, a plain WAV from an older pack is read as it is',async()=>{
- const packed=packBrowserSound(tone8),raw=Uint8Array.of(11,21),local=Uint8Array.of(35,57,89);
- const egg={code:'GZ',name:'Grinnz',tray:2,slot:1};
- const base={format:'oddballz-bundle-v1',stageContents:1,playpens:['PLAY'],eggs:[],hatchable:[],downloads:[egg],files:{}};
- for(const name of ['eggs/GZ.flh','eggs/GZ.flm','cat-sounds/GZ','egg-tips/GZ'])base.files[name]=row(raw);
- const encoded=JSON.stringify(base,null,1)+'\n';
- const source=stem=>({module:'eggs/GRINNZ/odd',type:'WAV',name:stem,path:'sounds/'+stem+'.wav'});
- const pack={format:'oddballz-egg-pack-v1',baseManifestSha256:sha(encoded),egg,hatchable:{code:'GZ',name:'Grinnz',textures:[]},removedFiles:[],files:{
-  'creatures/GZ/lnz':row(local),'creatures/GZ/scripts':row(local),
-  'cat-waves/GZ/GZ_EGOT1':{...row(packed),sound:record(tone8),resource:record(tone8),source:source('GZ_EGOT1')},
-  'cat-waves/GZ/GZ_EGOT2':{...row(hiss),resource:record(hiss),source:source('GZ_EGOT2')}}};
- const model=idbModel();
- const open=()=>openOddballzBundle({openEggStorage:()=>openOddballzEggPackStorage({indexedDB:model.indexedDB}),fetch:async url=>{
-  if(url.endsWith('/manifest.json'))return new Response(encoded);
-  assert.ok(url.endsWith('/'+row(raw).file),'local egg data was requested from the server: '+url);
-  return new Response(raw);
- }});
- const first=await open();
- assert.equal(await first.installEggPack([new File([JSON.stringify(pack)],'pack.json'),new File([local],row(local).file),
-  new File([packed],row(packed).file),new File([hiss],row(hiss).file)]),'Grinnz');
- const db=await openOddballzEggPackStorage({indexedDB:model.indexedDB});
- try{
-  const stored=new Uint8Array(await (await db.getEggPackBlob(sha(packed))).arrayBuffer());
-  assert.equal(Buffer.compare(stored,packed),0,'the browser stores the package');
-  assert.equal(await db.getEggPackBlob(sha(tone8)),null,'and no WAV file beside it');
- }finally{db.close();}
- const next=await open();
- assert.equal(next.hasInstalledEggPacks,true);
- const module='eggs/GRINNZ/odd';
- assert.equal(Buffer.compare(await namedResource(next,'cat-waves/GZ/GZ_EGOT1','WAV','GZ_EGOT1','sounds/GZ_EGOT1.wav',module),tone8),0);
- assert.equal(Buffer.compare(await namedResource(next,'cat-waves/GZ/GZ_EGOT2','WAV','GZ_EGOT2','sounds/GZ_EGOT2.wav',module),hiss),0);
 });

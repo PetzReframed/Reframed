@@ -70,7 +70,7 @@ def run(browser,origin,out):
 
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,default=Path('local/idle-file-transfer'));a=p.parse_args();a.out.mkdir(parents=True,exist_ok=True)
- paths=[Path('web')/'petz'/n for n in ['native-application-page.js','browser-application-menu-platform.js','browser-player-transfer-panel.js','browser-player-backup.js','browser-native-photo-storage.js']];pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths};before=pins()
+ paths=[Path('web')/n for n in ['petz/native-application-page.js','shared/browser-application-menu-platform.js','petz/browser-player-transfer-panel.js','shared/browser-player-transfer-panel.js','petz/browser-player-backup.js','shared/browser-backup-core.js','shared/browser-native-photo-storage.js']];pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths};before=pins()
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False})
  class Handler(base):
   def log_message(self,*args):pass

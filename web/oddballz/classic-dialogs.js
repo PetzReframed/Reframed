@@ -10,11 +10,10 @@
 // (rects), elements that keep their own size (natural), wrappers that make no
 // box (flat) and port additions with a place in dialog units (extras).
 // A template control with no page element is created as the template gives it:
-// Statics and group boxes with their text, anything else disabled (dialog 613's
-// "Display Logo in Fullscreen Mode" has no meaning in a page). A named element
+// Statics and group boxes with their text, anything else disabled. A named element
 // the page lacks is left out, as before. A group box whose controls are all left out is left out with them, and
 // what stands below it in its column moves up into its place (withoutEmptyGroups).
-// Port additions without a resource (Import Egg Profile, Install Egg, the Help
+// Port additions without a resource (the Help
 // reader, the Cleanup Playpen question, the camera notice) are classic windows
 // with their content in page order (classicFlowDialog).
 import {layoutClassicDialog,classicFlowDialog} from '../shared/browser-classic-dialog-layout.js';
@@ -24,18 +23,23 @@ const toyRow=n=>({[2000+n]:`input[type=range][data-option="${100+n}"]`,[3000+n]:
 export const ODDBALLZ_DIALOG_PLANS=Object.freeze([
  // Auto Save Photos (10063) is not shown: every photo is kept as it is taken (photo-page.js), as in Petz 5.
  // Play Sound Effects (10064) is not shown either: it is in Sound Options (app.js bindOddballzSoundOptions). Their
- // group boxes, Camera Options (104) and Sound Effects (102), go with them and System Options moves up (withoutEmptyGroups).
+ // group boxes, Camera Options (104) and Sound Effects (102), go with them (withoutEmptyGroups).
+ // Display Logo in Fullscreen Mode (10053) is not shown, and its group System Options (103) goes with it: the box
+ // belongs to the original's Fullscreen mode, where the playpen's window is gone and the Oddballz roam the desktop
+ // with the logo in a corner. The page's full screen (the Shelf's window-size button, the menu bar's icon) is the
+ // same playpen filling the screen, so the box has nothing to switch.
  {id:613,dialog:'odd-general-dialog',heading:'#odd-general-title',client:'form',
-  controls:{1:'button[type=submit]',2:'#odd-general-cancel',10:'#odd-general-help',10056:'#odd-general-grub-row',10059:'#odd-general-popup-row',14:'#odd-general-feed-row',10058:'#odd-general-tips-row',10064:false,10063:false,10060:'#odd-background-range',10062:'#odd-background-name',10061:'#odd-background-preview'},
+  controls:{1:'button[type=submit]',2:'#odd-general-cancel',10:'#odd-general-help',10056:'#odd-general-grub-row',10059:'#odd-general-popup-row',14:'#odd-general-feed-row',10058:'#odd-general-tips-row',10064:false,10063:false,10053:false,10060:'#odd-background-range',10062:'#odd-background-name',10061:'#odd-background-preview'},
   parents:{10054:'#odd-general-background'},flat:['#odd-general-background','form>div']},
  {id:606,dialog:'oddballz-toy-dialog',heading:'#oddballz-toy-title',client:'form',
-  controls:{1:'button[type=submit]',2:'#toy-cancel',10:'#toy-help',10024:'#toy-defaults',10071:'#toy-choose-tunes',...toyRow(1),...toyRow(2),...toyRow(3),...toyRow(4),...toyRow(6),
-   2007:'#toy-song-length',3007:'label[for=toy-song-length]',2008:'#toy-follow',3008:'label[for=toy-follow]',2000:'label:has([data-option="100"])',2005:'label:has([data-option="105"])'},
-  parents:{100:'#toy-transformer',101:'#toy-seismo',102:'#toy-gravitron',103:'#toy-atomic',104:'#toy-popbox',105:'#toy-robo-pogo'},flat:['fieldset','.toy-number','.toy-actions']},
- // The page adds songs from a file, so the template's note about the "Songs" folder (the eighth control) is not shown; the page's error line has its place.
- {id:10065,dialog:'toy-tunes-dialog',heading:'#toy-tunes-title',client:'form',
-  controls:{1:'#toy-tunes-ok',2:'#toy-tunes-cancel',10:'#toy-tunes-help',10067:'#toy-tunes-list',10068:'#toy-tunes-all',10069:'#toy-tunes-clear',10070:'#toy-tunes-add'},
-  at:{6:'#toy-tunes-label',7:'#toy-tunes-error',9:'p[data-i18n="oddballz.toys.previewTune"]'},flat:['.tune-actions','.toy-actions']},
+  controls:{1:'button[type=submit]',2:'#toy-cancel',10:'#toy-help',10024:'#toy-defaults',10071:false,...toyRow(1),...toyRow(2),...toyRow(3),...toyRow(4),...toyRow(6),
+   2007:false,3007:false,2008:'#toy-follow',3008:'label[for=toy-follow]',2000:'label:has([data-option="100"])',2005:'label:has([data-option="105"])'},
+  parents:{100:'#toy-transformer',101:'#toy-seismo',102:'#toy-gravitron',103:'#toy-atomic',105:'#toy-robo-pogo'},flat:['fieldset','.toy-number','.toy-actions'],
+  // The Pop Box's controls (Song Length 2007 with its label 3007, Choose Tunes 10071) are not shown: they are in the
+  // box's own panel, which a click on the box opens (pop-box-jukebox.js; owner, 2026-11-22). Their group box (104)
+  // goes with them and Robo Pogo's group moves up into its place (withoutEmptyGroups); the four buttons stay at the
+  // bottom of the dialog, where a dialog has them (stay), and the dialog keeps its size.
+  stay:[1,2,10024,10]},
  // Dialog 602: the description is drawn in the black frame 10012 and scrolled by the bar 10013 beside it; the page's
  // scrolling text has both rectangles. The illustration, the generated portrait and the failure note share frame 10000.
  {id:602,dialog:'egg-info-dialog',heading:'#egg-info-title',client:'form',
@@ -77,8 +81,6 @@ export const ODDBALLZ_DIALOG_PLANS=Object.freeze([
   extras:[{node:'#oddballz-startup-status',x:8,y:3,width:300,height:9},{node:'.startup-order-note',x:6,y:21,width:209,height:9}]},
 ]);
 export const ODDBALLZ_FLOW_DIALOGS=Object.freeze([
- {dialog:'egg-import-dialog',heading:'#egg-import-title',buttons:['#egg-import-ok','#egg-import-close'],combos:['#egg-import-target'],width:480},
- {dialog:'egg-install-dialog',heading:'#egg-install-title',buttons:['#egg-install-ok','#egg-install-close'],width:480},
  {dialog:'oddballz-help-dialog',heading:'#oddballz-help-title',buttons:['#oddballz-help-close','#oddballz-help-popup-close'],combos:['#oddballz-help-topic'],panes:['#oddballz-help-article'],width:608},
  {dialog:'oddballz-cleanup-dialog',heading:'#oddballz-cleanup-title',buttons:['#oddballz-cleanup-cancel','#oddballz-cleanup-yes']},
  {dialog:'odd-camera-notice',heading:'#odd-camera-notice-title',buttons:['#odd-camera-notice-ok']},
@@ -103,8 +105,10 @@ function pageContent(dialog,plan,template){
 // control, false for one left out). A group box (button style 7) that had controls inside its rectangle and has
 // none left is left out too. Every control below it that shares its columns then moves up by what the first of them
 // that is shown needs to stand at the group's top, and the dialog is as much lower as its lowest shown control
-// came up (the margin under it is kept). The transcribed template itself is not changed.
-function withoutEmptyGroups(template,given){
+// came up (the margin under it is kept). The transcribed template itself is not changed. stay: ids of controls that
+// keep their place (a dialog's buttons at its bottom). A combo box counts as high as it stands closed (14 units):
+// its template height is the open list's, which reaches below the dialog's last control.
+function withoutEmptyGroups(template,given,stay=[]){
  const isGroup=item=>item.className.ordinal===128&&(item.style&15)===7,controls=template.controls.map(item=>({...item})),out=given.map(answer=>answer===false);
  const inside=(item,group)=>{const x=item.x+item.width/2,y=item.y+item.height/2;return x>=group.x&&x<group.x+group.width&&y>=group.y&&y<group.y+group.height;};
  let changed=false;
@@ -113,18 +117,19 @@ function withoutEmptyGroups(template,given){
   const group=controls[at],members=controls.map((_,i)=>i).filter(i=>i!==at&&!isGroup(controls[i])&&inside(controls[i],group));
   if(!members.length||members.some(i=>!out[i]))continue;
   out[at]=true;changed=true;
-  const below=controls.map((_,i)=>i).filter(i=>controls[i].y>=group.y+group.height&&controls[i].x<group.x+group.width&&controls[i].x+controls[i].width>group.x),shown=below.filter(i=>!out[i]);
+  const below=controls.map((_,i)=>i).filter(i=>!stay.includes(controls[i].id)&&controls[i].y>=group.y+group.height&&controls[i].x<group.x+group.width&&controls[i].x+controls[i].width>group.x),shown=below.filter(i=>!out[i]);
   if(!shown.length)continue;
   const rise=Math.min(...shown.map(i=>controls[i].y))-group.y;
   for(const i of below)controls[i].y-=rise;
  }
  if(!changed)return{template,out};
- const bottom=list=>Math.max(...list.map(item=>item.y+item.height)),left=controls.filter((_,i)=>!out[i]);
+ const bottom=list=>Math.max(...list.map(item=>item.y+(item.className.ordinal===133?14:item.height))),left=controls.filter((_,i)=>!out[i]);
  return{template:{...template,controls,height:left.length?Math.min(template.height,bottom(left)+template.height-bottom(template.controls)):template.height},out};
 }
-export function layoutOddballzDialog(doc,plan,{closeLabel='Close window',page=plan.id}={}){
+// template: a template made by the caller instead of the transcribed one (the Welcome page, welcome-page.js).
+export function layoutOddballzDialog(doc,plan,{closeLabel='Close window',page=plan.id,template:made=null}={}){
  const dialog=doc.getElementById(plan.dialog);if(!dialog)return null;
- const find=selector=>dialog.querySelector(selector),original=oddballzDialogTemplate(page),content=plan.paragraphs||plan.pages?pageContent(dialog,plan,original):null;
+ const find=selector=>dialog.querySelector(selector),original=made??oddballzDialogTemplate(page),content=plan.paragraphs||plan.pages?pageContent(dialog,plan,original):null;
  const answer=(item,index)=>{
   if(content?.has(index))return content.get(index);
   const named=plan.at?.[index]??(item.id===65535?undefined:plan.controls?.[item.id]);
@@ -134,7 +139,7 @@ export function layoutOddballzDialog(doc,plan,{closeLabel='Close window',page=pl
   const inner=node.tagName==='LABEL'?node.querySelector('input,select,textarea'):null,rows=item.className.ordinal===131&&node.tagName!=='PRE';
   return{node,rect:plan.rects?.[item.id],focus:rows?()=>node.querySelector('input:not(:disabled)'):inner??node};
  };
- const given=original.controls.map(answer),{template,out}=withoutEmptyGroups(original,given),adopt=(item,index)=>out[index]?false:given[index];
+ const given=original.controls.map(answer),{template,out}=withoutEmptyGroups(original,given,plan.stay),adopt=(item,index)=>out[index]?false:given[index];
  const extras=(plan.extras??[]).map(extra=>({...extra,node:find(extra.node)})).filter(extra=>extra.node),flat=(plan.flat??[]).flatMap(selector=>[...dialog.querySelectorAll(selector)]);
  const stage=doc.getElementById('oddballz-stage'),first=!dialog.dataset.nativeDialogId;
  const layout=layoutClassicDialog(dialog,template,{id:page,heading:find(plan.heading),client:plan.client?find(plan.client):null,adopt,extras,flat,closeLabel,anchor:stage?()=>stage.getBoundingClientRect():null});

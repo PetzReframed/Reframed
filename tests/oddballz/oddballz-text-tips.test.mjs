@@ -231,7 +231,7 @@ test('Egg Info lazily authenticates retail and uncollected pages and decodes ori
 
 test('egg tip files use the original egg module, including downloadable eggs',async()=>{
  const eggs=[{code:'WA',sourceModule:'EGGZ/WALRET/WALRET.ODD'},{code:'JE',sourceModule:'EGGZ/JESTER/JESTER.ODD'}];
- const files={},blobs=new Map(),bundle={manifest:{eggs:eggs.slice(0,1),downloads:eggs.slice(1),files},file:async key=>blobs.get(key)};
+ const files={},blobs=new Map(),bundle={manifest:{eggs,files},file:async key=>blobs.get(key)};
  assert.equal(await loadOddballzEggTipTables(bundle),null);
  for(const {code,sourceModule} of eggs){
   const key='egg-tips/'+code,bytes=new TextEncoder().encode('[ODDBALLZ]\r\nstring0='+code),size=bytes.length;

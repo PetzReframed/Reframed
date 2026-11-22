@@ -11,7 +11,7 @@ def main():
  def route(request):
   path=request.request.url.removeprefix(ORIGIN).split('?',1)[0]
   if path=='/':request.fulfill(content_type='text/html',body='<canvas id="output" width="2" height="2"></canvas>')
-  elif re.fullmatch(r'/[a-z0-9-]+\.js',path) and (ROOT/'web'/path[1:]).is_file():
+  elif re.fullmatch(r'/(?:vendor|petz|shared)/[a-z0-9-]+\.js',path) and (ROOT/'web'/path[1:]).is_file():
    request.fulfill(content_type='text/javascript',body=(ROOT/'web'/path[1:]).read_text('utf-8'))
   else:request.fulfill(status=404,body='No test resource')
  with sync_playwright() as p:

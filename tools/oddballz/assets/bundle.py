@@ -14,15 +14,20 @@ manifest.json (FORMAT) lists every item by name; an item is one content-addresse
   many sounds joined in one item that the page reads when that egg is taken out: its row has "voice" (how many
   sounds, their WAV bytes in all), and the item starts with its own list of them.
 - everything else (frame tables, the palette's text) travels as it is.
-"eggs" lists each egg of the retail disk with its TAG (name, tray and slot, counted from 1 as the TAG does) and its
-filmstrip, "downloads" the downloadable eggs the same way (the page's first start shows only "eggs"); both come from
-the tree's catalogue (index.json "creatures"). "playpens" lists the playpen backgrounds. "creature" names what the
+"eggs" lists the eggs of the crate, each with its TAG (name, tray and slot, counted from 1 as the TAG does) and its
+filmstrip: the seven of the retail disk and then, in the playpen that is served (include_food), the six downloadable
+ones (DOWNLOADED), so all thirteen of the project's tree; they come from the tree's catalogue (index.json
+"creatures"). There is no choice of eggs and nothing to install afterwards. Without include_food (the bundle of the
+earlier milestones, which only tests build) the crate is the retail seven, as it was. "playpens" lists the playpen
+backgrounds.
+"creature" names what the
 playpen's creature is drawn and moved from (milestone 4: Walret standing; milestone 5: animated by its scripts): its
 LNZ and the default one at their padded length (the program reads a resource so; the row's "resource" is the tree's
 record of the true bytes), the animations' header, its egg's script library and every animation of the header's set
 (creature/animations: the BDTs one after another in the header's order, each from the library that holds it; the
 row's "parts" are the tree's records of each), and its texture as a picture; the default LNZ, the header and the
-animations serve every creature. "hatchable" lists the creatures that hatch (milestone 6), each with its LNZ (padded),
+animations serve every creature. "hatchable" lists the creatures that hatch (every egg of "eggs"), each with its LNZ
+(padded),
 its egg's script library (creatures/<code>/...) and the textures it names; "cursors" the program's cursor resources by
 number, the item "cursors" their .cur files one after another ("parts": the size and SHA-256 of each). The server sends
 the folder only when the game chooser is on (server/shared/server.py).
@@ -56,7 +61,10 @@ FILMSTRIPS = (
 # The seven retail eggs in the first-start crate, in tray order.
 # Each carries its LNZ (padded), its egg's script library and the textures its [Texture List] names.
 HATCHABLE = ("HK", "QP", "AN", "WA", "DI", "AE", "LP")
-INSTALLABLE_EGGS = ("GZ", "NV", "SM", "DA", "PF", "JE")
+# The six downloadable eggs, in tray order: in the served playpen (include_food) those the tree holds join the crate
+# after the retail seven (the project's tree holds all six). Unlike a retail egg, each brings its textures in its own
+# ODD (textureOverrides), and Jester its own animation header and clips.
+DOWNLOADED = ("NV", "JE", "SM", "PF", "DA", "GZ")
 PALETTE = ("common/base", "text/PAL.out")
 # The creature of milestones 4 and 5 (the port's choice): Walret, the Starter Kit's creature; it stands at frame 0 of
 # animation 1 of the shared ODD set before its first script; the texture its [Texture List] names.
@@ -265,17 +273,9 @@ def _program_bitmap(tree, entries, picture, key, number):
             source={'module':'program','type':2,'name':number,'path':path,'size':entry['size'],'sha256':entry['sha256']})
 
 
-def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: bool = False,
-           install_egg: str | list[str] | tuple[str, ...] | None = None) -> dict:
+def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: bool = False) -> dict:
     """Write the bundle; the manifest."""
     tree, out = Path(tree), Path(out)
-    requested = (install_egg,) if isinstance(install_egg, str) else tuple(install_egg or ())
-    requested = tuple(dict.fromkeys(requested))
-    for code in requested:
-        if code not in INSTALLABLE_EGGS:
-            raise TreeError(f'Unsupported downloadable hatchable egg: {code}')
-    if requested and not include_food:
-        raise TreeError('Installing downloadable eggs requires --include-food')
     if not (tree / "index.json").is_file():
         raise TreeError(f"{tree} is not an Oddballz asset tree (no index.json)")
     table, files, blobs, sounds, voices = palettes(tree), {}, {}, [], {}
@@ -363,7 +363,7 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
     for folder, stems in FILMSTRIPS:
         for stem in stems:
             filmstrip(f"filmstrips/{stem}", folder, stem)
-    eggs, downloads = [], []
+    eggs, downloaded = [], {}
     for row in sorted(index["creatures"], key=lambda row: row["egg"]):  # an egg's filmstrip has its TAG's code
         if f"eggs/{row['code']}.flh" in files:
             raise TreeError(f"two eggs have the code {row['code']}")
@@ -371,15 +371,17 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
         sources = [entry for entry in index.get('modules', []) if entry.get('tree') == row['egg'] + '/odd']
         if len(sources) != 1 or not isinstance(sources[0].get('install'), str) or not re.fullmatch(r'[A-Za-z0-9_]+(?:/[A-Za-z0-9_]+)*\.[Oo][Dd][Dd]', sources[0]['install']):
             raise TreeError(f"{row['egg']}: no unique safe original module identity")
-        (eggs if row["origin"] == "retail" else downloads).append({**{key: row[key] for key in ("code", "name", "tray", "slot")}, 'sourceModule': sources[0]['install']})
-    hatch_codes = (*HATCHABLE, *requested)
-    for code in requested:
-        selected = next((row for row in downloads if row['code'] == code), None)
-        if selected is None:
-            raise TreeError(f'The tree has no downloadable {code} egg')
+        egg = {**{key: row[key] for key in ("code", "name", "tray", "slot")}, 'sourceModule': sources[0]['install']}
+        if row["origin"] == "retail":
+            eggs.append(egg)
+        else:
+            downloaded[row["code"]] = egg
+    added = tuple(code for code in DOWNLOADED if code in downloaded) if include_food else ()
+    hatch_codes = (*HATCHABLE, *added)
+    for code in added:
+        selected = downloaded[code]
         if any((row['tray'], row['slot']) == (selected['tray'], selected['slot']) for row in eggs):
             raise TreeError(f'{code} has an occupied egg tray slot')
-        downloads.remove(selected)
         eggs.append(selected)
     playpens = []
     for row in index["files"]:
@@ -476,7 +478,7 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
                 if stem not in stems:
                     stems.append(stem)
         for stem in stems:
-            bitmap = module_entries(folder).get(f'bitmaps/{stem}.jxl') if code in requested else None
+            bitmap = module_entries(folder).get(f'bitmaps/{stem}.jxl') if code in added else None
             if bitmap is None:
                 texture(stem)
             else:
@@ -519,7 +521,7 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
 
     # 1030:427a opens each BDT beside the model first, then from the shared
     # animation library. Jester also supplies the BHD that indexes both sets.
-    if 'JE' in requested:
+    if 'JE' in hatch_codes:
         jester = next(row for row in hatchable if row['code'] == 'JE')
         folder = next(row['egg'] + '/odd' for row in index['creatures'] if row['code'] == 'JE')
         key = 'creatures/JE/header'
@@ -595,7 +597,7 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
             common_entries = module_entries('common/base')
             pages = {r['name']: 'common/base' for r in common_entries.values() if r.get('type') == 'TAG'}
             # Dialog 602 can open a PTZFILES model for a slot that has no installed egg.
-            # Keep these records stable when an optional egg overlays its book page.
+            # An egg of the tree then overlays that slot's book page with its own.
             retail_codes = {row['code'] for row in index['creatures'] if row['origin'] == 'retail'}
             for code in sorted(pages.keys() - retail_codes):
                 path = f'lnz/{code}.lnz'
@@ -744,8 +746,7 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
         # The rest of what a creature's list names (1018:1580 opens a row's file through 1020:14fc: by its base name,
         # in the egg's ODX, its ODD, then the shared libraries). The sounds above are single items the page reads at
         # its start; the others of a creature that hatches are one voice of its egg, read when the egg is taken out.
-        # Shared-library sounds that no sounds/<STEM> item holds are one common voice, of every egg's list whether
-        # installed or not, so that installing an egg changes no item of the bundle it is installed into.
+        # Shared-library sounds that no sounds/<STEM> item holds are one common voice, of every egg's list.
         common = {}
         for code, folder, stems in listed_waves:
             own = []
@@ -797,7 +798,7 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
     cursor_ids = [int(path.stem) for path in cursor_files]
     cursor_blob = [path.read_bytes() for path in cursor_files]
     put("cursors", b"".join(cursor_blob), parts=[{"size": len(data), "sha256": sha256(data).hexdigest()} for data in cursor_blob])
-    manifest = {"format": FORMAT, "files": files, "eggs": eggs, "downloads": downloads, "playpens": sorted(playpens), "creature": creature,
+    manifest = {"format": FORMAT, "files": files, "eggs": eggs, "playpens": sorted(playpens), "creature": creature,
                 "hatchable": hatchable, "cursors": cursor_ids}
     if include_food:
         manifest["foods"] = foods

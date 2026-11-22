@@ -23,6 +23,10 @@
     {
       "type": "tweak",
       "message": "Your petz are saved right away when you switch away from the game's tab or app, if autosave is on."
+    },
+    {
+      "type": "fix",
+      "message": "While the game starts, the line \"Preparing game files\" now counts steadily upwards. Before, it said \"Preparing game images\" and its numbers jumped back and forth between several files."
     }
   ]
 }

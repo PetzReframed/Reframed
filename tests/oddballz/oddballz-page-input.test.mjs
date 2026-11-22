@@ -96,7 +96,7 @@ test('opening the naming dialog after a two-finger release frees the first touch
  f.touch('pointerdown',4,{timeStamp:1100});assert.equal(f.captures.size,1);assert.deepEqual(f.sample(),[1,0,0]);
 });
 
-for(const id of ['oddballz-photos','toy-tunes-dialog']){
+for(const id of ['oddballz-photos']){
  test(id+' owns the mouse over its window and takes the touch it opens under; the playpen beside it plays on',()=>{
   const dialog=target(),f=fixture(()=>{},undefined,undefined,{[id]:dialog});
   f.touch('pointerdown',1);const {x,y}=f.pointer;

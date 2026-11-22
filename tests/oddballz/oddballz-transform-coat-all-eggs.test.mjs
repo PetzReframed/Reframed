@@ -3,8 +3,8 @@
 // (FUTURE10 is in 102, Jester, Norvil, Skorch and Snowbo): a coat one egg's form saved must not stop another's.
 // The page keeps a form's coat for its egg (world.js; the world test covers that and coats saved the older way).
 // The first tests need no asset. The last ones read a built bundle (ODDBALLZ_BUNDLE_DIR, or
-// build/resources/oddballz/bundle: python -m tools.oddballz.assets bundle --include-food --install-egg ... for all
-// six downloads) through the page's own reader and are skipped without one that hatches all thirteen eggs.
+// build/resources/oddballz/bundle: python -m tools.oddballz.assets bundle --include-food, which holds all thirteen
+// eggs) through the page's own reader and are skipped without one that hatches all thirteen eggs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

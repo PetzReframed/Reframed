@@ -38,12 +38,15 @@ PAGE = r"""async()=>{
  // A file read back is the file that was seeded: its length and its SHA-256.
  async function equal(step,f,got){if(!(got instanceof Uint8Array))fail(step,f.label,'no bytes were read');const id=got.length===f.bytes.length?await sha(got):null;if(id!==f.id)fail(step,f.label,'the bytes differ: read '+got.length+' bytes'+(id?', SHA-256 '+id:'')+'; expected '+f.bytes.length+' bytes, SHA-256 '+f.id);}
  // The observable for the worker path: every job posted to a codec worker (its op and what its bytes are) and every
- // message a worker answered with. The keeper settles a job only from its worker's message, or runs it on the calling
- // thread after a worker error: then a posted job has no answer and the counts differ.
- const jobs=[],counts={made:0,answered:0,failed:0},Native=globalThis.Worker;
+ // message a worker answered a job with. The keeper settles a job only from its worker's message, or runs it on the
+ // calling thread after a worker error or a worker that did not start: then a posted job has no answer, the counts
+ // differ and open names it. A worker's {ready: true} (said once when its modules have run: the keeper's start
+ // handshake, browser-picture-keep-worker.js) answers no job and is counted apart, as started.
+ const jobs=[],open=new Map(),counts={made:0,started:0,answered:0,failed:0},Native=globalThis.Worker;
+ const unanswered=()=>'unanswered: '+([...open.values()].join()||'none')+'; '+JSON.stringify({...counts,posted:jobs.length});
  const what=b=>keep.browserSoundFile(b)?'wav':keep.browserSoundKept(b)?'sound-package':forms.browserContainerKept(b)?'form':'picture';
- class Counted extends Native{constructor(...a){super(...a);counts.made++;this.addEventListener('message',e=>{if(e.data?.error)counts.failed++;else counts.answered++;});}
-  postMessage(message,...rest){jobs.push(String(message?.op)+':'+what(message?.bytes));return super.postMessage(message,...rest);}}
+ class Counted extends Native{constructor(...a){super(...a);counts.made++;this.addEventListener('message',e=>{if(e.data?.ready===true){counts.started++;return;}open.delete(this);if(e.data?.error)counts.failed++;else counts.answered++;});}
+  postMessage(message,...rest){const job=String(message?.op)+':'+what(message?.bytes);jobs.push(job);open.set(this,'job '+jobs.length+' '+job);return super.postMessage(message,...rest);}}
  globalThis.Worker=Counted; //the Mods store packs through the page's shared keeper, made after this
  // quiet: an hour, so nothing is converted behind the check; it calls each store's convert() itself.
  const keeper=keep.createBrowserPictureKeeper({Worker:Counted,quiet:3600000});
@@ -172,7 +175,8 @@ PAGE = r"""async()=>{
   await equal(step+': unpacked',big,back);
   if(!marked(made.packed,'PZSF')||made.packed.length>=big.bytes.length*0.8)fail(step+': pack',big.label,'its package is '+made.packed.length+' bytes');
   const sent=jobs.slice(posted).join();if(sent!=='pack:wav,unpack:sound-package')fail(step+': worker',big.label,'the codec worker was given other jobs than this pack and unpack: '+sent);
-  if(counts.made<1||counts.failed||counts.answered!==jobs.length)fail(step+': worker',big.label,'a job was not answered by a worker (the keeper ran it on the page): '+JSON.stringify({...counts,posted:jobs.length}));
+  if(counts.made<1||counts.failed||counts.answered!==jobs.length)fail(step+': worker',big.label,'a job was not answered by a worker (the keeper ran it on the page): '+unanswered());
+  if(counts.started!==counts.made)fail(step+': worker',big.label,'a codec worker answered its job without saying that it started ({ready: true}): '+unanswered());
   if(!jobs.includes('pack:wav')||!jobs.includes('unpack:sound-package'))fail(step+': worker','(all)','no sound was packed and unpacked by a worker: '+jobs.join());
   at=performance.now();const added=await S.L.put({folder:big.folder,name:big.name,bytes:big.bytes,stat:STAT}),addMs=ms(at);
   if(added.packed!==true)fail(step+': add',big.label,'it was stored as its WAV: '+JSON.stringify(added));
@@ -237,7 +241,7 @@ PAGE = r"""async()=>{
 
  async function finish(){
   try{closeAll();}catch{}keeper.close();
-  if(counts.answered+counts.failed!==jobs.length)fail('finish','(all)','a job was not answered by a worker: '+JSON.stringify({...counts,posted:jobs.length}));
+  if(counts.answered+counts.failed!==jobs.length)fail('finish','(all)','a job was not answered by a worker: '+unanswered());
   for(const name of Object.values(DB))indexedDB.deleteDatabase(name);
   const kinds={};for(const job of jobs)kinds[job]=(kinds[job]??0)+1;
   return{workers:counts.made,jobs:kinds,answered:counts.answered,answeredWithAnError:counts.failed};}

@@ -26,6 +26,7 @@ from deploy.web_releases import WebReleases
 from server.shared.browser_i18n import browser_i18n_module
 from server.shared.crash_reports import CrashReportConfig
 from server.shared.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
+from server.shared.changelog import GAME_ROUTES, game_root
 from server.shared.public_url import with_public_url
 from server.petz.runtime_assets import RuntimeAssets
 from server.shared.server import CHOOSER_STATIC, STATIC, WEB_ROOT, PetzHTTPServer, handler_for
@@ -161,16 +162,15 @@ class SettingTests(unittest.TestCase):
 
 
 class RouteTableTests(unittest.TestCase):
-    def test_the_browser_egg_pack_importer_and_its_manifest_dependency_have_javascript_routes(self):
-        for module in ('egg-pack-import.js', 'egg-pack.js'):
-            with self.subTest(module=module):
-                name = 'oddballz/' + module
-                self.assertEqual(CHOOSER_STATIC['/' + name], (name, 'text/javascript; charset=utf-8'))
-                self.assertTrue(allowed_get('/' + name))
-
     def test_every_chooser_and_oddballz_file_has_its_route(self):
         files = {path.relative_to(WEB_ROOT).as_posix() for folder in ('games', 'oddballz') for path in (WEB_ROOT / folder).rglob('*') if path.is_file()}
-        self.assertEqual({str(name) for name, _ in CHOOSER_STATIC.values()}, files)
+        # Oddballz's dated changelog files are not served one by one: the server combines them at one address
+        # (server/shared/changelog.py), which is answered only with the chooser on, as the page is.
+        notes = {path.relative_to(WEB_ROOT).as_posix() for path in game_root('oddballz').iterdir()}
+        self.assertTrue(notes and notes < files)
+        self.assertEqual({str(name) for name, _ in CHOOSER_STATIC.values()}, files - notes)
+        self.assertNotIn(GAME_ROUTES['oddballz'], STATIC)
+        self.assertTrue(allowed_get(GAME_ROUTES['oddballz']))
         self.assertEqual((CHOOSER_STATIC[GAMES_PAGE][0], CHOOSER_STATIC[ODDBALLZ_PAGE][0]), ('games/index.html', 'oddballz/index.html'))
         for route, (name, content_type) in CHOOSER_STATIC.items():
             with self.subTest(route=route):
@@ -190,7 +190,7 @@ class OffTests(unittest.TestCase):
                 get, _ = served(variant, False)
                 absent = get(ABSENT)
                 self.assertEqual((absent[0], absent[2]), (404, b'{"error": "Not found"}'))
-                for route in [*CHOOSER_STATIC, *NOWHERE, GAMES_PAGE + '?runtime=main', *BUNDLE_ROUTES, BUNDLE_ROUTES[1] + '?nostore']:
+                for route in [*CHOOSER_STATIC, *NOWHERE, GAMES_PAGE + '?runtime=main', *BUNDLE_ROUTES, BUNDLE_ROUTES[1] + '?nostore', GAME_ROUTES['oddballz']]:
                     self.assertEqual(get(route), absent, route)
                     self.assertEqual(get(route, Accept_Encoding='gzip', If_None_Match='*'), absent, route)
 

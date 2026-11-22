@@ -48,8 +48,8 @@ test('Cat table loader authenticates the hatchable egg module and distinguishes 
  assert.equal(await api.loadOddballzCatSoundTables(bundle),null);
  bundle.manifest.files['cat-sounds/WA']=row;
  const data=await api.loadOddballzCatSoundTables(bundle);assert.equal(data.get(filename).length,table.length);
- // A downloadable egg already has a tray voice even without a hatchable model.
- bundle.manifest.downloads=[{code:'GZ',sourceModule:'EGGZ/GRINNZ/GRINNZ.ODD'}];
+ // An egg of the crate has a tray voice even without a hatchable model.
+ bundle.manifest.eggs.push({code:'GZ',sourceModule:'EGGZ/GRINNZ/GRINNZ.ODD'});
  bundle.manifest.files['cat-sounds/GZ']={...row,source:{module:'eggs/GRINNZ/odd',name:'GZ_SND',type:'TXT',path:'text/GZ_SND.txt'}};
  const withDownload=await api.loadOddballzCatSoundTables(bundle);
  assert.deepEqual(withDownload.get('\\ptzfiles\\odd\\gz\\gz_snd.txt'),data.get(filename));

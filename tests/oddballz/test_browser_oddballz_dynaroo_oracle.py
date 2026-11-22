@@ -19,19 +19,6 @@ from tools.oddballz.assets.tree import TREE_ROOT
 
 
 class HostedBrowserScopeTests(unittest.TestCase):
-    def test_locally_installed_eggs_keep_their_own_names_across_a_restart(self):
-        from tests.oddballz.check_browser_oddballz_egg_install import check_saved_names
-        page = Mock()
-        for jester, skorch in [('Jester Five', None), ('Jester Five', 'Skorch Eleven'), (None, None)]:
-            expected = {'JE': jester, 'PF': skorch}
-            page.evaluate.return_value = expected
-            self.assertEqual(check_saved_names(page, jester, skorch), expected)
-            self.assertEqual(page.evaluate.call_args.args[1], {'JE': '1/4', 'PF': '1/10'})
-        for jester, skorch in [(None, None), ('Skorch Eleven', 'Jester Five'), ('Jester Five', None)]:
-            page.evaluate.return_value = {'JE': jester, 'PF': skorch}
-            with self.assertRaisesRegex(AssertionError, 'installed egg names'):
-                check_saved_names(page, 'Jester Five', 'Skorch Eleven')
-
     def test_visible_walret_info_requires_the_returned_name_breed_and_age_band(self):
         checker.verify_walret_info('Walret', 'Wally', 'Just Hatched', 'Wally', 'Just Hatched')
         checker.verify_walret_info('Walret', 'Renamed', 'Baby', 'Renamed', 'Baby')
@@ -39,31 +26,6 @@ class HostedBrowserScopeTests(unittest.TestCase):
                                  ('Walret', 'Renamed', 'Just Hatched')]:
             with self.subTest(breed=breed, name=name, age=age), self.assertRaises(AssertionError):
                 checker.verify_walret_info(breed, name, age, 'Renamed', 'Baby')
-
-    def test_fresh_pack_profile_requires_empty_skorch_slot_and_working_retail_pickup(self):
-        from tests.oddballz import check_browser_oddballz_egg_install as installer
-        for retail in ('WA', None):
-            with self.subTest(retail=retail), ExitStack() as stack:
-                page = Mock()
-                page.evaluate.side_effect = [
-                    {'creature': None, 'egg': None, 'shelf': '10,20'},
-                    {'pointer': '111,40'}, {'egg': ''},
-                    {'pointer': '80,40'}, {'egg': retail},
-                ]
-                page.locator.return_value.evaluate.return_value = True
-                for name in ('paused', 'one_update'):
-                    stack.enter_context(patch.object(installer, name))
-                stack.enter_context(patch.object(installer, 'shown', return_value=(640, 480)))
-                stack.enter_context(patch.object(installer, 'playpen_client_point', side_effect=lambda _, x, y: (x, y)))
-                frames = stack.enter_context(patch.object(installer, 'shelf_frame_middle',
-                                                          side_effect=[(101, 20), (70, 20)]))
-                if retail:
-                    self.assertEqual(installer.try_slot(page, Path('base'), 'PF', False)['controlPicked'], 'WA')
-                else:
-                    with self.assertRaisesRegex(AssertionError, 'fresh tray did not accept'):
-                        installer.try_slot(page, Path('base'), 'PF', False)
-                self.assertEqual([c.args[1] for c in frames.call_args_list], ['EggK', 'EggG'])
-                self.assertEqual(page.mouse.up.call_count, 2)
 
     def test_reloading_a_named_active_walret_requires_the_live_visit_to_reach_the_next_session(self):
         name = 'Wally from the Playpen'
@@ -123,24 +85,6 @@ class HostedBrowserScopeTests(unittest.TestCase):
             (folder / 'shelf.flh').write_bytes(table)
             self.assertEqual(checker.shelf_frame_middle(folder, 'Camera'), (25, 30))
 
-    def test_browser_uses_reconstructed_egg_pack_and_keeps_earlier_eggs_installed(self):
-        reconstructed = {'eggs': ['GZ', 'PF', 'JE']}
-        with tempfile.TemporaryDirectory() as scratch, patch.object(checker, 'bundle') as export, \
-                patch.object(checker, 'egg_pack') as pack, \
-                patch.object(checker, 'apply_egg_pack', return_value=reconstructed) as install:
-            folder, manifest = checker.prepare_browser_bundle(Path(scratch), True, ['GZ', 'PF', 'JE'], 2)
-        exports = export.call_args_list
-        base = exports[0].args[1]
-        self.assertEqual([call.kwargs['install_egg'] for call in exports], [['GZ'], ['GZ', 'PF'], ['GZ', 'JE']])
-        self.assertTrue(all(call.kwargs['include_food'] for call in exports))
-        self.assertEqual([call.args for call in pack.call_args_list], [
-            (base, exports[1].args[1], base.parent / 'PF', 'PF'),
-            (base, exports[2].args[1], base.parent / 'JE', 'JE'),
-        ])
-        install.assert_called_once_with(base, [base.parent / 'PF', base.parent / 'JE'], folder)
-        self.assertNotIn(folder, [call.args[1] for call in exports])
-        self.assertIs(manifest, reconstructed)
-
     def test_album_download_requires_the_stored_jxl_bytes_and_viewed_pixels(self):
         # The hosted browser supplies the storage digest and a real decoder result.
         data = b'\xff\x0aexample'
@@ -176,7 +120,7 @@ class HostedBrowserScopeTests(unittest.TestCase):
                 checker.verify_about_credits('\n'.join(changed), strings)
 
     def test_webkit_and_retail_get_independent_outcomes_from_one_preparation(self):
-        args = SimpleNamespace(touch_info=True,browser='chromium',install_egg=None,out=None)
+        args = SimpleNamespace(touch_info=True,browser='chromium',out=None)
         retail_slots = [('DI',8),('HK',1),('LP',10),('AE',9),('QP',2),('WA',7),('AN',4)]
         manifest = {'stageContents':1,'files':{'cursors':{'file':'cursor-fixture.bin'}},
                     'eggs':[{'code':code,'tray':1,'slot':slot} for code,slot in retail_slots]}
@@ -197,7 +141,10 @@ class HostedBrowserScopeTests(unittest.TestCase):
                 phone=mock('phone_info_tap',return_value={'closed':True,'emptyCameraNotice':True,'roboPogoFollowReload':{'saved':2,'restored':2}})
                 middle = mock('shelf_frame_middle',return_value=(15,8))
                 retail = mock('modern_grub',side_effect=fail_grub if fail_retail else None,return_value={})
-                mock('modern_hatch',return_value={})
+                hatch = mock('modern_hatch',side_effect=lambda *given: {'grinnz': {}} if given[5] == 'HK' else {})
+                added = mock('hatch_installed_egg',return_value={})
+                # The Welcome page is a scope of its own between the taps and the hatching (stood in for here).
+                welcome = mock('welcome_page',return_value={})
                 mock('phone_walret_return',return_value={})
                 mock('durable_walret',return_value={})
                 expected = [e for failed,e in [(fail_webkit,webkit_error),(fail_retail,retail_error)] if failed]
@@ -222,9 +169,13 @@ class HostedBrowserScopeTests(unittest.TestCase):
                 middle.assert_any_call(Path('same-export'),'Shlf_Button4A')
                 self.assertEqual(phone.call_count,1 if fail_webkit else 2)
                 self.assertTrue(all(call.kwargs['camera_middle']==(15,8) for call in phone.call_args_list))
+                welcome.assert_called_once_with(engines.chromium.launch.return_value,'same-origin',None)
                 retail.assert_called_once_with(engines.chromium.launch.return_value,'same-origin',Path('same-export'),manifest,None)
                 if not fail_retail:
                     middle.assert_any_call(Path('same-export'),'EggD')
+                    # Grinnz is hatched with the Honker; the other five added eggs always follow, each once.
+                    self.assertEqual([call.args[5:] for call in hatch.call_args_list], [('DI', False), ('HK', True)])
+                    self.assertEqual([call.args[4] for call in added.call_args_list], ['NV', 'SM', 'DA', 'PF', 'JE'])
                 self.assertIn('Chromium single tap',output.getvalue())
                 self.assertEqual('WebKit single tap' in output.getvalue(),not fail_webkit)
                 self.assertEqual('walretProfile' in output.getvalue(),not fail_retail)
@@ -332,32 +283,18 @@ class DownloadInstallationTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             verify_egg_brain_delivery('JE', dict(manifest, hatchable=[dict(code='JE', brainTables=swapped)]), banks, received)
 
-    def test_only_grinnz_is_added_to_seven_retail_eggs(self):
-        codes = ['HK', 'QP', 'AN', 'WA', 'DI', 'AE', 'LP', 'GZ']
-        rows = [{'code': code} for code in codes]
-        rows[-1].update(name='Grinnz', tray=2, slot=1)
-        optional = [{'code': code} for code in ('NV', 'JE', 'SM', 'PF', 'DA')]
-        manifest = dict(eggs=rows, hatchable=rows, downloads=optional)
-        verify_installed_eggs(manifest, ['GZ'])
-        for change in (dict(downloads=optional+[rows[-1]]), dict(eggs=rows+[optional[0]]),
-                       dict(hatchable=rows[:-1]), dict(eggs=rows+[rows[0]]),
-                       dict(eggs=rows[:-1]+[dict(rows[-1], tray=1)])):
-            with self.subTest(change=change), self.assertRaises(AssertionError):
-                verify_installed_eggs({**manifest, **change}, ['GZ'])
-
-    def test_coinstalled_downloads_keep_their_own_slots_and_the_remaining_downloads_stay_out(self):
+    def test_the_served_crate_is_all_thirteen_with_the_six_added_eggs_in_their_own_slots(self):
         retail = [{'code': code} for code in ('HK', 'QP', 'AN', 'WA', 'DI', 'AE', 'LP')]
-        downloads = [dict(code='NV', name='Norvil', tray=1, slot=3),
-                     dict(code='SM', name='Snowbo', tray=1, slot=6)]
-        rows = retail + downloads
-        optional = [{'code': code} for code in ('DA', 'PF', 'JE', 'GZ')]
-        manifest = dict(eggs=rows, hatchable=rows, downloads=optional)
-        requested = ['SM', 'NV']
-        verify_installed_eggs(manifest, requested)
-        for change in (dict(eggs=retail + [downloads[0], dict(downloads[1], slot=3)]),
-                       dict(hatchable=retail + [downloads[1]]), dict(downloads=optional[:-1])):
+        added = [dict(code=code, name=name, tray=tray, slot=slot) for code, (name, tray, slot) in checker.DOWNLOAD_SLOTS.items()]
+        self.assertEqual(len(added), 6)
+        rows = retail + added
+        manifest = dict(eggs=rows, hatchable=rows)
+        verify_installed_eggs(manifest)
+        for change in (dict(downloads=[]), dict(eggs=rows[:-1]), dict(hatchable=rows[:-1]), dict(eggs=rows+[rows[0]]),
+                       dict(eggs=retail), dict(eggs=rows[:-1]+[dict(rows[-1], tray=1)]),
+                       dict(eggs=retail+[dict(added[0], slot=6)]+added[1:]), dict(eggs=rows+[{'code': 'ZZ'}])):
             with self.subTest(change=change), self.assertRaises(AssertionError):
-                verify_installed_eggs({**manifest, **change}, requested)
+                verify_installed_eggs({**manifest, **change})
 
 
 class PickupWaveTests(unittest.TestCase):

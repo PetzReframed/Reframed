@@ -602,10 +602,14 @@ test('Local Files: a song is kept as its sound package where that is smaller; th
  // The game, in a worker (read and rebuilt when first opened) and on the page (read at the start); no picture decoder is asked for.
  const blobs=new Map();for(const [,blob]of model.store('bytes'))blobs.set(blob,await blob.arrayBuffer());
  const folders=()=>createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz','C:\\Petz\\Skinz','C:\\Petz\\Resource\\Songz'],currentDirectory:'C:\\Petz'}),SONGZ='C:\\Petz\\Resource\\Songz\\';
+ // Each start asks the keeper to run its background conversion later (browser-local-files-runtime.js); the keeper's own
+ // timer could fire while the rows below are being added and pack one of them first, uncounted. They are run here.
+ const afterStart=[];
  for(const readSync of [blob=>blobs.get(blob),null]){
-  const fs=folders(),runtime=createBrowserLocalFilesRuntime({filesystem:fs,open,readSync,keeper:{...keeper,ready:async()=>assert.fail('a song needs no picture decoder')}});
+  const fs=folders(),runtime=createBrowserLocalFilesRuntime({filesystem:fs,open,readSync,keeper:{...keeper,later:work=>afterStart.push(work),ready:async()=>assert.fail('a song needs no picture decoder')}});
   assert.deepEqual((await runtime.start()).failed,[]);assert.ok(same(fs.fileBytes(SONGZ+'Tune.wav'),song)&&same(fs.fileBytes(SONGZ+'Hiss.wav'),noise),readSync?'worker':'page');assert.deepEqual(runtime.snapshot().failed,[]);
  }
+ assert.equal(afterStart.length,2,'each start schedules one conversion');for(const work of afterStart)await work();
  // Songs stored as their WAV before this form: read as before, packed after a start; one that does not pack smaller is marked and not tried again.
  const old=localFileKey('songz','Old.wav'),raw=localFileKey('songz','Raw.wav');
  for(const [k,name,bytes]of [[old,'Old.wav',song],[raw,'Raw.wav',noise]]){model.store('files').set(k,{key:k,folder:'songz',name,id:await sha(bytes),size:bytes.length,stat});model.store('bytes').set(k,new Blob([bytes]));}

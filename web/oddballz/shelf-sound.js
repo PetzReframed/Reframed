@@ -232,12 +232,19 @@ export async function loadOddballzShelfWaves(bundle){
 // sound table has the root ".", so its files are the Oddball's voice and the sounds it makes; the Pop Box plays from
 // \songs; every other file is the shelf's, a toy's or the food's). The single Wave slot has the master alone. What the
 // program admits, queues and stops is unchanged. backgroundMute (shared, optional) adds its stage before the output.
+// eggVoices (optional: Sound Options' "Mute Oddballz in their eggs", app.js createOddballzNoCreatureMute): a sound of
+// the Oddball kind that starts while the creature is in its egg (eggVoices.inEgg()) sounds through one more gain in
+// front of that kind's, which is 0 while the box is ticked and 1 otherwise. Those are the voices of the eggs in the
+// tray (10e0:0bea, cat-sound.js tickOddballzTrayVoices) and whatever else the creature's table sounds from inside its
+// egg. Every other kind, and every Oddball sound started while the creature is out, hatching or going back, never
+// passes that gain. The single Wave slot has no gains of its own: there an Oddball sound that would start in the egg
+// while the box is ticked is not sounded (the slot falls silent, as it does when a new sound takes it).
 export const ODDBALLZ_SOUND_CHANNELS=Object.freeze([{id:'pets',key:'petsVolume',labelKey:'oddballz.sound.creatures'},
  {id:'effects',key:'effectsVolume'},{id:'music',key:'musicVolume'}].map(Object.freeze));
 const soundCategory=path=>path.startsWith('\\.\\')?'pets':/^\\songs\\/i.test(path)?'music':'effects';
-export function createOddballzPlaypenWaveOutput(win,{storage=null,backgroundMute=null}={}){
+export function createOddballzPlaypenWaveOutput(win,{storage=null,backgroundMute=null,eggVoices=null}={}){
  const Audio=win?.AudioContext??win?.webkitAudioContext;
- let context=null,device=null,mixer=null,pending=null,disposed=false,levels=null;
+ let context=null,device=null,mixer=null,pending=null,disposed=false,levels=null,inEggGain=null;
  const kept={storage,key:'sound-output',channels:ODDBALLZ_SOUND_CHANNELS};
  // Before the browser gives a context, the levels are read and kept all the same: a context without sound stands in.
  const output=()=>levels??createBrowserSoundOutput({createGain:()=>({gain:{},connect(){},disconnect(){}}),destination:{}},kept);
@@ -256,7 +263,12 @@ export function createOddballzPlaypenWaveOutput(win,{storage=null,backgroundMute
     levels=storage?createBrowserSoundOutput(backgroundMute?backgroundMute.attach(context):context,kept):null;
     const sounding=levels?.context??context;
     device=createOddballzWaveDevice(sounding,{cacheSmallPcm:true});
-    mixer=createOddballzMixerDevice(sounding,levels?sample=>levels.destinationFor(sample.category??'effects'):undefined);pending=null;
+    inEggGain=levels&&eggVoices?context.createGain():null;
+    if(inEggGain){inEggGain.gain.value=eggVoices.enabled?0:1;inEggGain.connect(levels.destinationFor('pets'));eggVoices.changed=()=>{if(inEggGain)inEggGain.gain.value=eggVoices.enabled?0:1;};}
+    mixer=createOddballzMixerDevice(sounding,levels?sample=>{
+     const kind=sample.category??'effects';
+     return inEggGain&&kind==='pets'&&eggVoices.inEgg()?inEggGain:levels.destinationFor(kind);
+    }:undefined);pending=null;
    }
    if(context.state==='running'||pending)return;
    const resume=Promise.resolve(context.resume());
@@ -274,7 +286,7 @@ export function createOddballzPlaypenWaveOutput(win,{storage=null,backgroundMute
   }
   const closing=context;
   try{silence();}catch{/* A device already interrupted by the browser can no longer stop the source. */}
-  device=null;mixer=null;context=null;pending=null;levels=null;
+  device=null;mixer=null;context=null;pending=null;levels=null;inEggGain=null;
   if(closing&&closing.state!=='closed'){
    try{void closing.close().catch(()=>{});}catch{/* The stage can still finish closing. */}
   }
@@ -290,9 +302,12 @@ export function createOddballzPlaypenWaveOutput(win,{storage=null,backgroundMute
  return {dispose,activate,get running(){return !!device&&context.state==='running';},
   // What the Sound Options panel reads and writes (shared/browser-options-panels.js); null when the page has no sound.
   soundOptions:storage&&typeof Audio==='function'?{snapshot:()=>output().snapshot(),apply:values=>output().setMaster(values)}:null,
-  playWave(bytes,flags){
+  // category: the kind of the file in the slot (resourcePlatform), for the egg voices' box alone.
+  playWave(bytes,flags,category){
    if(bytes===null){return device?device.playWave(null,flags):1;}
-   return this.running?device.playWave(bytes,flags):0;
+   if(!this.running)return 0;
+   if(inEggGain&&category==='pets'&&eggVoices.enabled&&eggVoices.inEgg())return device.playWave(null,0);
+   return device.playWave(bytes,flags);
   },
   samplesPlaying:()=>mixer?mixer.samplesPlaying():0,
   startSample:(sample,done)=>mixer?mixer.startSample(sample,done):-1,
@@ -303,7 +318,7 @@ export function createOddballzPlaypenWaveOutput(win,{storage=null,backgroundMute
 // loader, and the Wave branch's two synchronous opens and three rotating
 // locked allocations. Sound bytes stay owned by the bundle.
 function resourcePlatform(readFileBytes,output,readShell,callbacks){
- const opened=new Map(),allocations=new WeakMap(),blocks=new Map();
+ const opened=new Map(),allocations=new WeakMap(),blocks=new Map(),paths=new Map(),kinds=new WeakMap();
  let driver=0,lastError=0;
  return {
   // DS:210a is zero in the playpen, where 1580 may mix through HMI. Mode 1 is
@@ -352,16 +367,16 @@ function resourcePlatform(readFileBytes,output,readShell,callbacks){
   openFile(path,mode,size){
    const bytes=readFileBytes(path);if(!bytes)return -1;
    let handle=0;while(opened.has(handle))handle++;
-   opened.set(handle,bytes);size.value=bytes.length;return handle;
+   opened.set(handle,bytes);paths.set(handle,path);size.value=bytes.length;return handle;
   },
   closeFile(handle){if(!opened.delete(handle))throw Error('Invalid Shelf sound file handle.');},
-  readFile(handle,buffer,size){const bytes=opened.get(handle);if(bytes?.length!==size)throw Error('Invalid Shelf sound read.');buffer.set(bytes);},
+  readFile(handle,buffer,size){const bytes=opened.get(handle);if(bytes?.length!==size)throw Error('Invalid Shelf sound read.');buffer.set(bytes);kinds.set(buffer,soundCategory(paths.get(handle)));},
   allocateGlobal(flags,size){return {bytes:new Uint8Array(size),locked:false};},
   lockGlobal(handle){handle.locked=true;allocations.set(handle.bytes,handle);return handle.bytes;},
   globalHandle:pointer=>allocations.get(pointer),
   unlockGlobal(handle){if(!handle.locked)throw Error('Shelf Wave allocation already unlocked.');handle.locked=false;},
   freeGlobal(handle){if(handle.locked)throw Error('Shelf Wave allocation still locked.');allocations.delete(handle.bytes);handle.bytes=null;},
-  playWave:(bytes,flags)=>output.playWave(bytes,flags)
+  playWave:(bytes,flags)=>output.playWave(bytes,flags,bytes?kinds.get(bytes):undefined)
  };
 }
 
@@ -417,6 +432,10 @@ export function createOddballzShelfSound(resources,output,random,readTicks=()=>M
  return {
   soundContext,bindShell,hasTrayVoice:code=>trayVoices.has(code),
   registerPopBoxTune(filename,bytes){files.set(filename,bytes);},
+  // Local Files renamed or deleted one of the player's songs (pop-box-tunes.js): its file goes with it. A sound that
+  // is being played keeps the samples it was started with.
+  renamePopBoxTune(filename,to){const bytes=files.get(filename);if(bytes===undefined)return false;files.delete(filename);files.set(to,bytes);return true;},
+  forgetPopBoxTune(filename){return files.delete(filename);},
   // MYLBPROC (11b8:0f60) stops Cat +23a9 before it copies that owner's
   // request defaults and admits the selected filename. Earlier bundles
   // without Cat sound tables can use the Shelf's loaded physical owner.
@@ -459,6 +478,8 @@ export function createOddballzShelfSound(resources,output,random,readTicks=()=>M
   setShelfMinimized(minimized){
    if(resources.bytes.has(minimized?'EC_MIN1.WAV':'EC_MAX1.WAV'))direct(minimized?42:41);
   },
+  // 1150:158f / 15ec: the window-size button asks for 0x29 going to full screen and 0x2a coming back (the tab's two).
+  setFullScreen(full){this.setShelfMinimized(!full);},
   open(){direct(0x2b);},
   close(){owner.stop();owner.clear();direct(0x26);},
   busy(){

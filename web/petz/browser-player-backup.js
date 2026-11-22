@@ -1,4 +1,5 @@
-import {encodeBackupArchive,backupArchiveFilename,createBackupArchiveWriter,openBackupArchive} from '../shared/browser-file-backup.js';
+import {encodeBackupArchive,backupArchiveFilename,createBackupArchiveWriter} from '../shared/browser-file-backup.js';
+import {GAME_BACKUP_FORMATS,backupExactKeys as exactKeys,openGameBackupArchive,createBackupSettingsStore,readBackupSettingsMember} from '../shared/browser-backup-core.js';
 import {browserNativePetBackupEntries} from './browser-native-pet-storage.js';
 import {browserPlaysceneBackupEntries} from './browser-native-playscene-storage.js';
 import {browserPhotoBackupEntries} from '../shared/browser-native-photo-storage.js';
@@ -46,28 +47,19 @@ import {browserPictureBackupEntries,browserPictureBackupPath,browserPictureBacku
 export const BROWSER_PLAYER_BACKUP_FORMAT='petz-player-backup',BROWSER_PLAYER_BACKUP_VERSION=1,BROWSER_PLAYER_BACKUP_LIST='backup.json';
 export const BROWSER_SETTINGS_BACKUP_MEMBER='Settings/storage.json',BROWSER_SETTINGS_BACKUP_FORMAT='petz-browser-settings';
 const MOD_LOCK_MEMBER='Mods/lock.json';
+// Oddballz makes backups of its own in the same container (../shared/browser-backup-core.js): Restore says whose it is.
+const OTHER_GAME='This is a backup of Oddballz, not of Petz 5. Restore it in Oddballz, with File > Restore... there.';
 const MEMBER=/^(?:backup\.json|Pets\/(?:[^/\\\x00-\x1f]+\/)?[^/\\\x00-\x1f]+|Playscenes\/[^/\\\x00-\x1f]+|Photos\/[^/\\\x00-\x1f]+|Uploads\/[^/\\\x00-\x1f]+|Playscene Editor\/[^/\\\x00-\x1f]+|Local Files\/[A-Za-z]+\/[^/\\\x00-\x1f]+|Frame Pictures\/(?:Uploads\/)?[0-9a-f]{64}\.bmp|Settings\/storage\.json|Mods\/lock\.json)$/;
 const petMember=(directory,name)=>'Pets/'+(directory==='Adopted Petz'?'':directory+'/')+name,sceneMember=name=>'Playscenes/'+name,photoMember=name=>'Photos/'+name,uploadMember=(folder,name)=>folder+'/'+name,localMember=(folder,name)=>{const path=browserLocalFileBackupPath(folder,name).split('\\');return'Local Files/'+path.at(-2)+'/'+path.at(-1);};
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
-const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
 const entry=(path,file)=>({id:file.id,path,size:file.bytes.length,ctime:file.stat.ctime,mtime:file.stat.mtime});
 // The native registry, option files, room checkpoint and neglect timing; then every port setting.
 const SETTINGS_NAMESPACE='petz-native.application.v1';
 export const browserSettingsBackupKey=key=>typeof key==='string'&&(key.startsWith(SETTINGS_NAMESPACE+':')||key.startsWith(SETTINGS_NAMESPACE+'-files:')||key.startsWith('petz-port.'));
-export function createBrowserSettingsBackupStore(storage){
- if(typeof storage?.getItem!=='function'||typeof storage?.setItem!=='function'||typeof storage?.removeItem!=='function'||typeof storage?.key!=='function')throw TypeError('Settings backup requires Storage.');
- const loadEntries=()=>{const keys=[];for(let i=0;i<storage.length;i++){const key=storage.key(i);if(browserSettingsBackupKey(key))keys.push(key);}return keys.sort().map(key=>[key,storage.getItem(key)]);};
- const replace=entries=>{for(const [key]of loadEntries())storage.removeItem(key);for(const [key,value]of entries)storage.setItem(key,value);};
- // A failed write (quota) puts the previous keys back before it is reported.
- function restoreEntries(entries){const previous=loadEntries();try{replace(entries);}catch(error){replace(previous);throw error;}return{keys:entries.length};}
- return{loadEntries,restoreEntries,close(){}};
-}
+// The keys as one set, replaced as one set (../shared/browser-backup-core.js createBackupSettingsStore).
+export const createBrowserSettingsBackupStore=storage=>createBackupSettingsStore(storage,browserSettingsBackupKey);
 function settingsBackupEntries(row,bytes,id){
- if(!exactKeys(row,['id','size','keys'])||!bytes||row.id!==id||row.size!==bytes.length||!Number.isSafeInteger(row.keys)||row.keys<1)throw Error('Settings backup has a missing or malformed entry.');
- let record;try{record=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{throw Error('Settings backup is not readable.');}
- if(!exactKeys(record,['format','version','entries'])||record.format!==BROWSER_SETTINGS_BACKUP_FORMAT||record.version!==1||!Array.isArray(record.entries)||record.entries.length!==row.keys)throw Error('Settings backup is not a supported settings list.');
- const values=new Map();
- for(const pair of record.entries){if(!Array.isArray(pair)||pair.length!==2||!browserSettingsBackupKey(pair[0])||typeof pair[1]!=='string'||values.has(pair[0]))throw Error('Settings backup has a malformed, foreign or duplicate key.');values.set(pair[0],pair[1]);}
+ const record={entries:readBackupSettingsMember(row,bytes,id,{format:BROWSER_SETTINGS_BACKUP_FORMAT,accepts:browserSettingsBackupKey})},values=new Map(record.entries);
  // The game refuses to start on a room checkpoint it cannot read, so check it with the game's own reader.
  try{createBrowserOptionCheckpoint({storage:{getItem:key=>values.get(key)??null,setItem(){},removeItem(){}},namespace:SETTINGS_NAMESPACE});}catch{throw Error('Settings backup holds an unreadable room checkpoint.');}
  return record.entries;
@@ -150,7 +142,7 @@ export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=
 // A frame pictures section is checked whole like the others (browserPictureBackupEntries); its pictures are added
 // before the settings that name them, and a picture this browser already stores is kept as it is.
 export async function restoreBrowserPlayerBackup({pets,playscenes,photos,uploads=null,settings=null,localFiles=null,framePictures=null,confirmSettings=async()=>true,hasPackSkin=async()=>false,confirmFilesOnly=async()=>false,prepareMods=null,activePackRooms=async()=>[],file,beforeRestore=async()=>true}){
- const {manifest,members}=await openBackupArchive(file,BROWSER_PLAYER_BACKUP_LIST,MEMBER);
+ const {manifest,members}=await openGameBackupArchive(file,MEMBER,mark=>mark===GAME_BACKUP_FORMATS.oddballz?OTHER_GAME:null);
  const withMods=Object.hasOwn(manifest??{},'mods');
  const withUploads=Object.hasOwn(manifest??{},'uploads'),withSettings=Object.hasOwn(manifest??{},'settings'),withLocal=Object.hasOwn(manifest??{},'localFiles'),withFramed=Object.hasOwn(manifest??{},'framePictures');if(!exactKeys(manifest,['format','version','pets','playscenes','photos',...(withMods?['mods']:[]),...(withUploads?['uploads']:[]),...(withLocal?['localFiles']:[]),...(withFramed?['framePictures']:[]),...(withSettings?['settings']:[])])||manifest.format!==BROWSER_PLAYER_BACKUP_FORMAT||manifest.version!==BROWSER_PLAYER_BACKUP_VERSION)throw Error('This file is not a supported player backup.');
  // Every member but a local file or a frame picture is small and is read now, by its content ID. Those are read and

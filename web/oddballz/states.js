@@ -114,6 +114,11 @@ const note=(cat,...what)=>{if(cat.trace)cat.trace.push(what);};
 const animateEmotion=(cat,id,world)=>{note(cat,'emotion',id);playOddballzEmotionAnimation(cat,id,world);};
 // 10d8:10d5 (virtual +0x24c): the creature is not out while it is in or entering its egg, or hatching and not yet out.
 export const oddballzCatOut=cat=>!(cat.sm.state===0x52||cat.sm.state===0x54||cat.sm.state===0x55||(cat.sm.state===0x53&&cat.out===0));
+// Port addition (read by Sound Options' "Mute Oddballz in their eggs" alone: app.js): the creature is in its egg, the
+// local state inEgg. An egg in the crate, in the hand or wobbling is that state; hatching (exitEgg), going back in
+// (enterEgg) and the funnel are not, so the hatch and the return are still heard. A state's leaving handler runs
+// before the state word changes (setOddballzState), so what the return itself sounds is not yet "in its egg".
+export const oddballzCatInEgg=cat=>cat.sm.state===ODDBALLZ_STATE.inEgg;
 
 //1a22 calls1110:0000 after script loading. Its default-target column is
 //separate from the static percentage column;005c resets only timed IDs.

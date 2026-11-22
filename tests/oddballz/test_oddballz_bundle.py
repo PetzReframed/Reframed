@@ -15,7 +15,6 @@ import unittest
 from unittest.mock import patch
 
 from tools.oddballz.assets.bundle import BUNDLE_ROOT, FORMAT, bundle, sound_packages
-from tools.oddballz.assets.egg_pack import egg_pack, reconstruct_egg_manifest
 from tools.oddballz.assets.tree import BUILD_ROOT, TREE_ROOT, TreeError
 
 HAS_TREE = (TREE_ROOT / 'index.json').is_file()
@@ -125,38 +124,26 @@ class HonkerSourceTests(unittest.TestCase):
                     contents[tree/folder/path] = (TREE_ROOT/folder/path).read_bytes()
             contents[tree/folder/'module.json'] = json.dumps({'entries':modules[folder]}).encode()
 
-    def test_install_grinnz_registers_original_tag_models_scripts_transforms_and_present_voices(self):
+    def test_grinnz_registers_original_tag_models_scripts_transforms_and_present_voices(self):
         helper, fixture = self.grinnz_fixture()
         tree, out, contents, written, modules = fixture
         self.add_stock_shared_animations(fixture)
-        available = helper.export(fixture, include_food=True)
-        base_bytes = bytes(written[out/'manifest.json'])
-        self.assertEqual([e['code'] for e in available['downloads']], ['GZ'])
-        self.assertNotIn('creatures/GZ/lnz', available['files'])
-        installed = helper.export(fixture, cli_args=['--include-food','--install-egg','GZ'])
-        # Exercise the pack against the same two real-shaped exports. Only the
-        # delta blobs need to be materialized from this in-memory bundle writer.
-        with tempfile.TemporaryDirectory() as root:
-            base_dir, installed_dir, pack_dir = (Path(root)/n for n in ('base', 'installed', 'pack'))
-            base_dir.mkdir()
-            installed_dir.mkdir()
-            (base_dir/'manifest.json').write_bytes(base_bytes)
-            (installed_dir/'manifest.json').write_bytes(written[out/'manifest.json'])
-            for key, record in installed['files'].items():
-                if available['files'].get(key) != record:
-                    (installed_dir/record['file']).write_bytes(written[out/record['file']])
-            pack = egg_pack(base_dir, installed_dir, pack_dir, 'GZ')
-            self.assertEqual(reconstruct_egg_manifest(base_bytes, pack), installed)
-            self.assertIn('transforms/GZ/odd/PIG', pack['files'])
-            self.assertNotIn('creature/animations', pack['files'])
-        self.assertEqual(installed['downloads'], [])
-        self.assertEqual(installed['eggs'], [*available['eggs'], *available['downloads']])
+        # The legacy bundle (no food) keeps the retail crate; the playpen that is served holds every egg of the tree,
+        # with no choice of eggs and no catalog of eggs to install.
+        legacy = helper.export(fixture)
+        self.assertEqual(([e['code'] for e in legacy['eggs']], [e['code'] for e in legacy['hatchable']]), (['WA'], ['WA']))
+        self.assertNotIn('creatures/GZ/lnz', legacy['files'])
+        self.assertIn('eggs/GZ.flh', legacy['files'])
+        installed = helper.export(fixture, cli_args=['--include-food'])
+        self.assertNotIn('downloads', legacy)
+        self.assertNotIn('downloads', installed)
+        self.assertEqual([e['code'] for e in installed['eggs']], ['WA', 'GZ'])
         self.assertEqual((installed['eggs'][-1]['tray'], installed['eggs'][-1]['slot']), (2,1))
         self.assertEqual(installed['hatchable'][-1], {'code':'GZ','name':'Grinnz','textures':['SUEDE10','PURP'],
             'littleOne':{'name':'gz_small.lnz','file':'creatures/GZ/little_one'}, 'brainTables': {'SDB': 'brain/eggs/GZ/sdb', 'RDB': 'brain/eggs/GZ/rdb'}})
         files = installed['files']
-        self.assertEqual(files['creature/header'], available['files']['creature/header'])
-        self.assertEqual(files['creature/animations'], available['files']['creature/animations'])
+        self.assertEqual(files['creature/header'], legacy['files']['creature/header'])
+        self.assertEqual(files['creature/animations'], legacy['files']['creature/animations'])
         self.assertEqual(len(files['creature/animations']['parts']),340)
         for key, path in [('creatures/GZ/lnz','lnz/GZ.lnz'),('creatures/GZ/little_one','lnz/GZ_SMALL.lnz'),
                           ('creatures/GZ/scripts','scripts/GZ.scp'),('cat-sounds/GZ','text/GZ_SND.txt'),('egg-info/entries/GZ/tag','text/GZ.tag'),
@@ -207,14 +194,13 @@ class HonkerSourceTests(unittest.TestCase):
         contents[tree / 'index.json'] = json.dumps(index).encode()
         return helper, fixture
 
-    def test_install_norvil_and_snowbo_together_uses_authored_slots_forms_and_sound_tables(self):
+    def test_norvil_and_snowbo_together_use_authored_slots_forms_and_sound_tables(self):
         helper, fixture = self.downloadable_fixture(('SM', 'NV'))
-        ordinary = helper.export(fixture, include_food=True)
-        self.assertEqual({row['code'] for row in ordinary['downloads']}, {'GZ', 'NV', 'SM'})
-        installed = helper.export(fixture, cli_args=['--include-food', '--install-egg', 'SM', '--install-egg', 'NV', '--install-egg', 'SM'])
-        self.assertEqual(installed['downloads'], [row for row in ordinary['downloads'] if row['code'] == 'GZ'])
-        self.assertEqual([(row['code'], row['tray'], row['slot']) for row in installed['eggs'][-2:]], [('SM', 1, 6), ('NV', 1, 3)])
-        self.assertEqual([(row['code'], row['textures']) for row in installed['hatchable'][-2:]], [('SM', ['ANT4']), ('NV', ['HAIR10'])])
+        installed = helper.export(fixture, cli_args=['--include-food'])
+        self.assertNotIn('downloads', installed)
+        # After the retail egg, the added eggs the tree holds in tray order (bundle.py DOWNLOADED).
+        self.assertEqual([(row['code'], row['tray'], row['slot']) for row in installed['eggs'][1:]], [('NV', 1, 3), ('SM', 1, 6), ('GZ', 2, 1)])
+        self.assertEqual([(row['code'], row['textures']) for row in installed['hatchable'][1:3]], [('NV', ['HAIR10']), ('SM', ['ANT4'])])
         files = installed['files']
         for code, folder, forms, voices in (
             ('NV', 'NORVIL', (9, 10, 11), ['EGOT1', 'EGOT2', 'IDL21', *(f'SING{n}' for n in range(1, 9))]),
@@ -230,18 +216,19 @@ class HonkerSourceTests(unittest.TestCase):
         self.assertNotIn('cat-waves/SM/SM_EGOT1', files)
         self.assertNotIn('cat-waves/SM/SM_SING3', files)
 
-    def test_install_102_and_skorch_resolves_primary_and_transformed_materials_inside_each_odd(self):
+    def test_102_and_skorch_resolve_primary_and_transformed_materials_inside_each_odd(self):
         helper, fixture = self.downloadable_fixture(('DA', 'PF'))
-        manifest = helper.export(fixture, include_food=True, install_egg=('DA', 'PF'))
+        manifest = helper.export(fixture, include_food=True)
         files = manifest['files']
-        self.assertEqual([(row['code'], row['tray'], row['slot']) for row in manifest['eggs'][-2:]], [('DA', 1, 12), ('PF', 1, 11)])
-        for row, (code, folder, textures, forms, voices) in zip(manifest['hatchable'][-2:], (
+        self.assertEqual([(row['code'], row['tray'], row['slot']) for row in manifest['eggs'][1:]], [('PF', 1, 11), ('DA', 1, 12), ('GZ', 2, 1)])
+        hatchable = {row['code']: row for row in manifest['hatchable']}
+        for code, folder, textures, forms, voices in (
             ('DA','eggs/102/odd', ['DALMAT2','DALMAT1','DALMAT4'], range(10,15),
              ['EGOT1', *(f'SING{n}' for n in range(1,7))]),
             ('PF','eggs/SKORCH/odd', ['SNAKE1','A3','LAVA','FEATHERS'], (10,11),
              ['EGOT2','SING9','SING4','SING8', *(f'SNG{n}' for n in range(10,16))]),
-        )):
-            self.assertEqual(row['code'], code)
+        ):
+            row = hatchable[code]
             self.assertEqual(row['textures'], textures)
             self.assertEqual(row['textureOverrides'], {stem:f'creatures/{code}/textures/{stem}' for stem in textures})
             original = {r.get('file'):r for r in json.loads((TREE_ROOT / folder / 'module.json').read_text())['entries']}
@@ -260,11 +247,8 @@ class HonkerSourceTests(unittest.TestCase):
         slots = {'NV': (1, 3), 'JE': (1, 5), 'SM': (1, 6), 'PF': (1, 11), 'DA': (1, 12), 'GZ': (2, 1)}
         helper, fixture = self.downloadable_fixture([code for code in slots if code != 'GZ'])
         self.add_stock_shared_animations(fixture)
-        args = ['--include-food']
-        for code in slots:
-            args.extend(['--install-egg', code])
-        result = helper.export(fixture, cli_args=args)
-        self.assertEqual(result['downloads'], [])
+        result = helper.export(fixture, cli_args=['--include-food'])
+        self.assertNotIn('downloads', result)
         eggs = result['eggs']
         self.assertEqual([row['code'] for row in eggs], ['WA', *slots])
         self.assertEqual({row['code']: (row['tray'], row['slot']) for row in eggs[1:]}, slots)
@@ -284,7 +268,7 @@ class HonkerSourceTests(unittest.TestCase):
         row = next(entry for entry in source if entry.get('file') == rdb)
         contents[tree/folder/'module.json'] = json.dumps({'entries': [row]}).encode()
         contents[tree/folder/rdb] = (TREE_ROOT/folder/rdb).read_bytes()
-        result = helper.export(fixture, include_food=True, install_egg='JE')
+        result = helper.export(fixture, include_food=True)
         selected = next(egg for egg in result['hatchable'] if egg['code'] == 'JE')
         self.assertEqual(selected['brainTables'], {'SDB': 'brain/eggs/JE/sdb', 'RDB': 'brain/eggs/JE/rdb'})
         for kind, key in selected['brainTables'].items():
@@ -293,21 +277,21 @@ class HonkerSourceTests(unittest.TestCase):
             record = result['files'][key]
             self.assertEqual(record['source'], dict(module=source_folder, type=kind, name='JE', path=path))
             self.assertEqual(written[out/record['file']], (TREE_ROOT/source_folder/path).read_bytes())
-        self.assertNotIn('brain/eggs/GZ/sdb', result['files'])
         contents[tree/folder/rdb] = b'changed'
         with self.assertRaisesRegex(TreeError, 'JE.rdb is not the file its record names'):
-            helper.export(fixture, include_food=True, install_egg='JE')
+            helper.export(fixture, include_food=True)
 
-    def test_install_jester_uses_its_header_and_three_clips_with_shared_fallback(self):
+    def test_jester_uses_its_header_and_three_clips_with_shared_fallback(self):
         from server.oddballz import ballz
         helper, fixture = self.downloadable_fixture(('JE',))
         self.add_stock_shared_animations(fixture)
         _, out, _, written, _ = fixture
-        manifest = helper.export(fixture, include_food=True, install_egg='JE')
-        jester = manifest['hatchable'][-1]
-        self.assertEqual((jester['code'], manifest['eggs'][-1]['slot']), ('JE', 5))
-        for row in manifest['hatchable'][:-1]:
-            self.assertNotIn('animationOverrides', row)
+        manifest = helper.export(fixture, include_food=True)
+        jester = next(row for row in manifest['hatchable'] if row['code'] == 'JE')
+        self.assertEqual(next(egg for egg in manifest['eggs'] if egg['code'] == 'JE')['slot'], 5)
+        for row in manifest['hatchable']:
+            if row is not jester:
+                self.assertNotIn('animationOverrides', row)
         folder = 'eggs/JESTER/odd'
         overrides = jester['animationOverrides']
         self.assertEqual(overrides, {'header':'creatures/JE/header',
@@ -356,7 +340,7 @@ class HonkerSourceTests(unittest.TestCase):
     def test_scary_roar_slots_export_egg_owned_waves_with_retail_extension_and_silent_missing_files(self):
         helper, fixture = self.downloadable_fixture(('DA', 'SM', 'NV'))
         tree, out, contents, written, _ = fixture
-        manifest = helper.export(fixture, include_food=True, install_egg=('GZ', 'DA', 'SM', 'NV'))
+        manifest = helper.export(fixture, include_food=True)
         files = manifest['files']
         for code, folder in [('WA', 'WA'), ('GZ', 'GRINNZ'), ('DA', '102'), ('NV', 'NORVIL'), ('SM', 'SNOWBO')]:
             root = 'eggs/' + folder
@@ -669,7 +653,7 @@ class BundleTests(unittest.TestCase):
         manifest = self.manifest
         self.assertEqual(manifest, json.loads((self.out / 'manifest.json').read_text(encoding='utf-8')))
         self.assertEqual((manifest['format'], FORMAT), ('oddballz-bundle-v1',) * 2)
-        self.assertEqual(sorted(manifest), ['brain', 'creature', 'cursors', 'downloads', 'eggs', 'files', 'format', 'hatchable', 'playpens'])
+        self.assertEqual(sorted(manifest), ['brain', 'creature', 'cursors', 'eggs', 'files', 'format', 'hatchable', 'playpens'])
         self.assertEqual(manifest['brain'], {'file': 'brain/defaults'})
         brain = manifest['files']['brain/defaults']
         self.assertEqual((brain['size'], brain['sha256']), (5276, 'c478ea3cc1a91116fc3a98960bad52bf4e08b4302b9e643f48ac0592e9f0d4ec'))
@@ -750,19 +734,19 @@ class BundleTests(unittest.TestCase):
         eggs = {egg['code']: (egg['name'], egg['tray'], egg['slot']) for egg in self.manifest['eggs']}
         self.assertEqual(eggs, {'HK': ('Honker', 1, 1), 'QP': ('Quadrapus', 1, 2), 'AN': ('Zott', 1, 4), 'WA': ('Walret', 1, 7),
                                 'DI': ('Dynaroo', 1, 8), 'AE': ('Modvark', 1, 9), 'LP': ('Lips', 1, 10)})
-        # The downloadable eggs are listed apart, so that the crate of a first start keeps the retail disk's seven.
-        downloads = {egg['code']: (egg['name'], egg['tray'], egg['slot']) for egg in self.manifest['downloads']}
-        self.assertEqual(downloads, {'NV': ('Norvil', 1, 3), 'JE': ('Jester', 1, 5), 'SM': ('Snowbo', 1, 6), 'PF': ('Skorch', 1, 11),
-                                     'DA': ('102', 1, 12), 'GZ': ('Grinnz', 2, 1)})
-        self.assertEqual([sorted(egg) for egg in self.manifest['eggs'] + self.manifest['downloads']], [['code', 'name', 'slot', 'sourceModule', 'tray']] * 13)
+        # This bundle (no food: the earlier milestones') keeps the retail disk's seven in its crate; the six added eggs
+        # are listed, and hatch, in the playpen that is served (include_food). No catalog of eggs to install is left.
+        self.assertNotIn('downloads', self.manifest)
+        self.assertEqual([sorted(egg) for egg in self.manifest['eggs']], [['code', 'name', 'slot', 'sourceModule', 'tray']] * 7)
         original_modules = {row['tree']: row['install'] for row in self.index['modules']}
         catalog = {row['code']: row for row in self.index['creatures']}
-        for egg in self.manifest['eggs'] + self.manifest['downloads']:
+        for egg in self.manifest['eggs']:
             self.assertEqual(egg['sourceModule'], original_modules[catalog[egg['code']]['egg'] + '/odd'])
-        for code in eggs | downloads:
+        self.assertEqual(len(catalog), 13)
+        for code in catalog:
             self.assertIn(f'eggs/{code}.flh', self.manifest['files'])
             self.assertIn('frames', self.manifest['files'][f'eggs/{code}.flm'])
-        # Jester's TAG is in the base library too; its egg is a download, so it is not in the crate.
+        # Jester's TAG is in the base library too; its egg is not in this bundle's crate.
         self.assertTrue((TREE_ROOT / 'common/base/text/JE.tag').is_file())
         self.assertNotIn('JE', eggs)
         files = {Path(row['tree']).stem: row for row in self.index['files'] if row.get('tree', '').startswith('playpens/')}

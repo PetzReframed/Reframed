@@ -31,11 +31,11 @@ test('slow configuration keeps localized status visible and does not import or e
 });
 for(const index of [0,1,2,3])test(`bootstrap dependency ${index} failure shows a localized alert without controls`,async()=>{
  const f=fixture(),error=Error('dependency failed');if(index===3){f.ready();await settle();}f.gates[index].reject(error);
- assert.equal(await f.result,null);assert.equal(f.root.hidden,false);assert.deepEqual(f.root.children,[f.status]);assert.equal(f.status.role,'alert');assert.equal(f.status.textContent,'Bootstrap failed');assert.deepEqual(f.errors,[error]);if(index!==3)assert.deepEqual(f.calls,[0,1,2]);
+ assert.equal(await f.result,null);assert.equal(f.root.hidden,false);assert.deepEqual(f.root.children,[f.status]);assert.equal(f.status.role,'alert');assert.equal(f.status.textContent,'Bootstrap failed dependency failed');assert.deepEqual(f.errors,[error]);if(index!==3)assert.deepEqual(f.calls,[0,1,2]);
  for(const [i,gate]of f.gates.entries())if(i!==index)gate.resolve(i===3?{mountNativeApplicationPage:()=>assert.fail('late dependency must not mount controls')}:{});
- await settle();assert.equal(f.root.hidden,false);assert.deepEqual(f.root.children,[f.status]);assert.equal(f.status.role,'alert');assert.equal(f.status.textContent,'Bootstrap failed');assert.deepEqual(f.errors,[error]);
+ await settle();assert.equal(f.root.hidden,false);assert.deepEqual(f.root.children,[f.status]);assert.equal(f.status.role,'alert');assert.equal(f.status.textContent,'Bootstrap failed dependency failed');assert.deepEqual(f.errors,[error]);
 });
 test('mount failure replaces partial controls with the localized error',async()=>{
  const f=fixture();f.ready();await settle();const error=Error('mount failed');f.gates[3].resolve({mountNativeApplicationPage:root=>{root.replaceChildren({tag:'button'});throw error;}});
- assert.equal(await f.result,null);assert.deepEqual(f.root.children,[f.status]);assert.equal(f.status.role,'alert');assert.equal(f.status.textContent,'Bootstrap failed');assert.equal(f.root.hidden,false);assert.deepEqual(f.errors,[error]);
+ assert.equal(await f.result,null);assert.deepEqual(f.root.children,[f.status]);assert.equal(f.status.role,'alert');assert.equal(f.status.textContent,'Bootstrap failed mount failed');assert.equal(f.root.hidden,false);assert.deepEqual(f.errors,[error]);
 });

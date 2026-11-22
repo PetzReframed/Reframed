@@ -10,7 +10,8 @@ import * as sharedWheel from '../../web/shared/browser-trackbar-wheel.js';
 import * as petzSound from '../../web/petz/browser-sound-options.js';
 import * as petzWheel from '../../web/petz/browser-trackbar-wheel.js';
 import {createOddballzPlaypenWaveOutput,createOddballzShelfSound,ODDBALLZ_SOUND_CHANNELS} from '../../web/oddballz/shelf-sound.js';
-import {bindOddballzSoundOptions,retireOddballzSoundEffectsChoice,ODDBALLZ_MENU} from '../../web/oddballz/app.js';
+import {bindOddballzSoundOptions,createOddballzNoCreatureMute,retireOddballzSoundEffectsChoice,ODDBALLZ_MENU} from '../../web/oddballz/app.js';
+import {ODDBALLZ_STATE,oddballzCatInEgg} from '../../web/oddballz/states.js';
 import {oddballzPreferenceStorage} from '../../web/oddballz/storage.js';
 
 const source=name=>readFileSync(new URL('../../web/'+name,import.meta.url),'utf8');
@@ -208,7 +209,8 @@ test('Play Sound Effects is no box of Sound Options: the Shell word stays set, a
  const inputs=f.all().filter(node=>node.tag==='input').map(node=>[node.type,node.getAttribute('aria-label')]);
  assert.equal(f.input('Play Sound Effects'),undefined);assert.equal(inputs[0][0],'range');assert.equal(inputs.filter(([type])=>type==='range').length,4);
  assert.deepEqual(inputs.filter(([type])=>type==='checkbox').map(([,label])=>label)[0],'Mute');
- assert.doesNotMatch(source('shared/browser-options-panels.js'),/soundChecks/,'the shared panel has no game-owned check boxes');
+ // A game's own check boxes come through the panel's checks (Oddballz: "Mute Oddballz in their eggs", below); Petz 5 gives none.
+ assert.doesNotMatch(source('petz/browser-options-panels.js'),/checks/);
  f.button('Cancel').fire('click');await settle();
  // A player who had Play Sound Effects off: read once, the choice is Mute in the kept levels, and the row is on again.
  const writes=[],options=new Map([[43,0],[47,1]]),scene={creatureProfiles:{toyOptions:options},writeToyOptions:async rows=>{writes.push([...rows]);return true;}};
@@ -229,4 +231,107 @@ test('Play Sound Effects is no box of Sound Options: the Shell word stays set, a
  // The world no longer reads the row: the program's word +432 stays set (input.js), so the game starts its sounds.
  assert.doesNotMatch(source('oddballz/world.js').replace(/^\s*\/\/.*$/gm,''),/field432/);
  assert.match(source('oddballz/input.js'),/field432:1/);
+});
+
+test('Mute Oddballz in their eggs: only an Oddball sound that starts while the creature is in its egg is silenced; the shelf, the toys, the tunes and a creature that is out are heard',()=>{
+ const rows=new Map(),win={localStorage:{getItem:key=>rows.get(key)??null,setItem:(key,value)=>rows.set(key,value)}};
+ const cat={sm:{state:ODDBALLZ_STATE.inEgg}};let made=null,started=0;
+ const eggVoices=createOddballzNoCreatureMute(oddballzPreferenceStorage(win),()=>made);
+ const a=audio(),output=createOddballzPlaypenWaveOutput(a.win,{storage:oddballzPreferenceStorage(win),eggVoices});a.press();
+ const [context]=a.contexts,[master,pets,effects,music,inEgg]=context.gains;
+ // One more gain, in front of the Oddball kind's alone; the master and the other kinds are as without the box.
+ assert.equal(context.gains.length,5);assert.equal(inEgg.to,pets);assert.equal(master.to,context.destination);for(const node of [pets,effects,music])assert.equal(node.to,master);
+ const start=category=>{assert.ok(output.startSample({bytes:wav(2244),channels:1,field10:2200,field38:22050,field3c:8,category},()=>{})>=0);started++;return context.sources.at(-1).to;};
+ // Unticked (as at first): an egg's voice from the tray takes the in-egg gain, which is 1. Before there is a playpen nothing does.
+ assert.deepEqual([eggVoices.enabled,inEgg.gain.value],[false,1]);assert.equal(start('pets'),pets);
+ made={cat};assert.equal(start('pets'),inEgg);
+ // Ticked: at once (a voice already sounding from the tray falls silent), and kept.
+ eggVoices.set(true);assert.deepEqual([...rows],[['oddballz.sound-no-creature-mute','true']]);assert.equal(inEgg.gain.value,0);
+ // With the creature in its egg: the Oddball kind is silent; a toy or the shelf, a tune and a sound without a kind are heard.
+ assert.deepEqual([start('pets'),start('effects'),start('music'),start(undefined)],[inEgg,effects,music,effects]);
+ assert.deepEqual([master,pets,effects,music].map(node=>node.gain.value),[1,1,1,1],'no level is changed');
+ // From the hatch (exitEgg) until it is back in its egg (through enterEgg or the funnel) its sounds are heard.
+ for(const [state,to] of [[ODDBALLZ_STATE.exitEgg,pets],[ODDBALLZ_STATE.passTheTime,pets],[ODDBALLZ_STATE.dangling,pets],[ODDBALLZ_STATE.enterEgg,pets],
+  [ODDBALLZ_STATE.inEgg,inEgg],[ODDBALLZ_STATE.exitEgg,pets],[ODDBALLZ_STATE.suckedIntoFunnel,pets],[ODDBALLZ_STATE.jumpInFunnel,pets],[ODDBALLZ_STATE.inEgg,inEgg]]){
+  cat.sm.state=state;assert.equal(start('pets'),to,'state '+state.toString(16));assert.equal(oddballzCatInEgg(cat),to===inEgg);
+  assert.equal(start('effects'),effects);assert.equal(start('music'),music);
+ }
+ // Nothing is stopped or refused, and the kept levels are untouched.
+ assert.equal(output.samplesPlaying(),started);assert.deepEqual(output.soundOptions.snapshot(),defaults);
+ eggVoices.set(false);assert.equal(inEgg.gain.value,1,'unticking sounds at once');assert.equal(rows.get('oddballz.sound-no-creature-mute'),'false');eggVoices.set(true);
+ // A playpen without a creature has no egg to be in.
+ made={};assert.equal(start('pets'),pets);made={cat};
+ output.dispose();
+ // The next visit starts with the kept choice; the background mute keeps its place before the speaker.
+ const next=createOddballzNoCreatureMute(oddballzPreferenceStorage(win),()=>({cat}));assert.equal(next.enabled,true);
+ const backgroundMute={attach(audioContext){const node=audioContext.createGain();node.connect(audioContext.destination);
+  return new Proxy(audioContext,{get:(target,name)=>name==='destination'?node:typeof target[name]==='function'?target[name].bind(target):target[name]});}};
+ const b=audio(),again=createOddballzPlaypenWaveOutput(b.win,{storage:oddballzPreferenceStorage(win),backgroundMute,eggVoices:next});b.press();
+ const [stage,levels,kind,,,quiet]=b.contexts[0].gains;
+ assert.equal(b.contexts[0].gains.length,6);assert.deepEqual([quiet.gain.value,quiet.to,levels.to,stage.to],[0,kind,stage,b.contexts[0].destination]);
+ again.dispose();
+ // The shared output has no stage of its own for this: the whole output is never silenced by the box.
+ assert.doesNotMatch(source('shared/browser-sound-output.js'),/createBrowserSoundGate/);
+});
+
+test('Mute Oddballz in their eggs on the single Wave slot: an Oddball sound that would start in the egg is not sounded, every other file is',()=>{
+ const kept=storage(),cat={sm:{state:ODDBALLZ_STATE.inEgg}},eggVoices=createOddballzNoCreatureMute(kept,()=>({cat}));
+ const a=audio(),output=createOddballzPlaypenWaveOutput(a.win,{storage:kept,eggVoices});a.press();
+ const [context]=a.contexts,[master]=context.gains,sounded=()=>context.sources.length;
+ // Unticked: every kind sounds through the master.
+ assert.equal(output.playWave(wav(64),7,'pets'),1);assert.equal(sounded(),1);assert.equal(context.sources[0].to,master);
+ eggVoices.set(true);
+ // Ticked, in the egg: the slot takes the Oddball sound as silence (the answer is the same); the others sound.
+ assert.equal(output.playWave(wav(64),7,'pets'),1);assert.equal(sounded(),1);
+ assert.equal(output.playWave(wav(64),7,'effects'),1);assert.equal(output.playWave(wav(64),7,'music'),1);assert.equal(output.playWave(wav(64),7),1);assert.equal(sounded(),4);
+ // Out of the egg its sounds are heard.
+ cat.sm.state=ODDBALLZ_STATE.exitEgg;assert.equal(output.playWave(wav(64),7,'pets'),1);assert.equal(sounded(),5);
+ output.dispose();
+ // The program's Wave branch (1018:1580: open, read into a locked block, play) tells the output the kind of the file it read.
+ const played=[],fake={running:true,playWave(bytes,flags,category){played.push([bytes===null?null:bytes.length,flags,category]);return 1;},samplesPlaying:()=>0,startSample:()=>-1,stopAllSamples(){}};
+ const tone=wav(100),table=new TextEncoder().encode('Sounds root path=Sounds\n'+Array.from({length:45},(_,i)=>'S'+i+'.WAV').join('\n')+'\n\n');
+ const service=createOddballzShelfSound({table,bytes:new Map([['S0.WAV',tone]]),sharedCatWaves:new Map([['THUD1',tone]]),popBoxSongs:new Map([['\\songs\\JB_TUNE1.WAV',tone]])},fake,{next:()=>0},()=>100);
+ const {platform}=service.soundContext;
+ for(const path of ['\\Sounds\\S0.WAV','\\.\\SOUNDS\\THUD1.WAV','\\songs\\JB_TUNE1.WAV']){
+  const size={},handle=platform.openFile(path,0,size),block=platform.lockGlobal(platform.allocateGlobal(2,size.value));
+  platform.readFile(handle,block,size.value);platform.closeFile(handle);platform.playWave(block,7);
+ }
+ platform.playWave(null,0);
+ assert.deepEqual(played,[[144,7,'effects'],[144,7,'pets'],[144,7,'music'],[null,0,undefined]]);
+});
+
+test('Mute Oddballz in their eggs is the third check box of Sound Options, after the background mute: set at once, put back by Cancel, kept by Close, Escape and the caption X',async()=>{
+ const f=page(),kept=storage(),a=audio(),cat={sm:{state:ODDBALLZ_STATE.inEgg}};
+ const eggVoices=createOddballzNoCreatureMute(kept,()=>({cat})),output=createOddballzPlaypenWaveOutput(a.win,{storage:kept,eggVoices});a.press();
+ const background=(()=>{let on=false;return{get enabled(){return on;},set(value){on=value;}};})(),{t}=createBrowserI18n(),[master,,,,inEgg]=a.contexts[0].gains;
+ assert.ok(bindOddballzSoundOptions(f.doc,t,output.soundOptions,background,null,eggVoices));
+ f.control.fire('click');await settle();
+ assert.deepEqual(f.all().filter(node=>node.tag==='input'&&node.type==='checkbox').map(node=>node.getAttribute('aria-label')),
+  ['Mute','Mute when the game is in the background','Mute Oddballz in their eggs']);
+ const box=()=>f.input('Mute Oddballz in their eggs');
+ assert.deepEqual([box().checked,box().disabled,eggVoices.enabled,inEgg.gain.value],[false,false,false,1],'off by default');
+ // Ticked: at once. Cancel puts back what the panel opened with.
+ box().checked=true;box().fire('change');assert.deepEqual([eggVoices.enabled,inEgg.gain.value,master.gain.value,kept.rows.get('sound-no-creature-mute')],[true,0,1,'true']);
+ f.button('Cancel').fire('click');await settle();
+ assert.equal(f.overlay(),undefined);assert.deepEqual([eggVoices.enabled,inEgg.gain.value,kept.rows.get('sound-no-creature-mute')],[false,1,'false']);
+ // Close keeps it, and the panel opens with it the next time.
+ f.control.fire('click');await settle();box().checked=true;box().fire('change');f.button('Close').fire('click');await settle();
+ assert.equal(f.overlay(),undefined);assert.deepEqual([eggVoices.enabled,inEgg.gain.value],[true,0]);
+ f.control.fire('click');await settle();assert.equal(box().checked,true);
+ // Escape and the caption's X keep a change too (owner, 2026-11-22: "X and Escape keep changes"); only Cancel puts it back.
+ box().checked=false;box().fire('change');f.overlay().fire('keydown',{key:'Escape'});await settle();
+ assert.equal(f.overlay(),undefined);assert.deepEqual([eggVoices.enabled,inEgg.gain.value,kept.rows.get('sound-no-creature-mute')],[false,1,'false']);
+ f.control.fire('click');await settle();assert.equal(box().checked,false);
+ box().checked=true;box().fire('change');f.all().find(node=>node.className==='nd-close').fire('click');await settle();
+ assert.equal(f.overlay(),undefined);assert.deepEqual([eggVoices.enabled,inEgg.gain.value],[true,0]);
+ f.control.fire('click');await settle();assert.equal(box().checked,true);
+ // The other controls are as they were: the box changes no level and no other choice.
+ assert.deepEqual(output.soundOptions.snapshot(),defaults);assert.equal(background.enabled,false);
+ f.button('Close').fire('click');await settle();assert.equal(eggVoices.enabled,true);
+ output.dispose();
+ // Without it (a caller that gives none) the panel has Petz 5's two boxes alone.
+ const plain=page(),c=audio(),other=createOddballzPlaypenWaveOutput(c.win,{storage:storage()});c.press();
+ assert.ok(bindOddballzSoundOptions(plain.doc,t,other.soundOptions,background));plain.control.fire('click');await settle();
+ assert.deepEqual(plain.all().filter(node=>node.tag==='input'&&node.type==='checkbox').map(node=>node.getAttribute('aria-label')),['Mute','Mute when the game is in the background']);
+ other.dispose();
 });

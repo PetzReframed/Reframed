@@ -47,7 +47,7 @@ const key=(type,key,more={})=>({type,key,defaultPrevented:false,preventDefault()
 const classes={Button:128,Edit:129,Static:130,ListBox:131,ScrollBar:132,ComboBox:133};
 
 test('every Oddballz dialog template is the extracted original resource',{skip:!existsSync(new URL('resources/oddballz/program/dialogs/',root))&&'requires the extracted Oddballz resources'},()=>{
- assert.deepEqual([...ODDBALLZ_DIALOG_IDS].sort((a,b)=>a-b),[602,606,611,613,614,615,616,618,2001,2002,2003,2004,2005,10065]);
+ assert.deepEqual([...ODDBALLZ_DIALOG_IDS].sort((a,b)=>a-b),[602,606,611,613,614,615,616,618,2001,2002,2003,2004,2005]); // 10065 (Select Tunes) has no window in the port: the Pop Box's panel does its work
  for(const id of ODDBALLZ_DIALOG_IDS){
   const folder=new URL(id>=2001&&id<=2005?'resources/oddballz/startup/retail/dialogs/':'resources/oddballz/program/dialogs/',root);
   const file=readdirSync(folder).find(name=>name.startsWith(id+' ')||name===id+'.json');assert.ok(file,'resource of dialog '+id);
@@ -88,8 +88,9 @@ test('each planned dialog is laid out by the shared code from its template',()=>
   const later=Boolean(plan.paragraphs||plan.pages),chosen=(item,index)=>plan.at?.[index]??(item.id===65535?undefined:plan.controls?.[item.id]);
   // Left out with them: a group box all of whose controls are left out; what stands below it in its column is that
   // much higher (classic-dialogs.js withoutEmptyGroups). General Options: Sound Effects (102, y 91) and Camera
-  // Options (104) are empty, so System Options (103, y 122) and its check box 10053 stand 31 units up.
-  const emptied={613:{groups:[102,104],risen:{103:31,10053:31}}}[plan.id];
+  // Options (104) are empty, and so is System Options (103: its box 10053 is not shown); nothing shown stands below them.
+  // Toy Options: the Pop Box group (104) is empty; Robo Pogo's group and its two shown controls stand 63 units higher.
+  const emptied={613:{groups:[102,103,104],risen:{}},606:{groups:[104],risen:{105:63,2008:63,3008:63}}}[plan.id];
   const expected=template.controls.filter((item,index)=>!(later&&item.className.ordinal===130&&item.title)&&chosen(item,index)!==false&&!emptied?.groups.includes(item.id));
   assert.equal(layout.controls.length,expected.length,name+' control count');
   for(const c of layout.controls){
@@ -122,17 +123,16 @@ test('General Options 613 has its original places, its page check boxes and the 
  // The preview is the gray frame 10061 at its real size (76 by 60 units), the canvas pixel for pixel; the scroll bar and the centred name are below it.
  const preview=at(10061).node;assert.deepEqual([preview.style.left,preview.style.top,preview.width,preview.height,preview.style.outline],['270px','28px',114,98,'1px solid #808080']);
  assert.ok(at(10060).node.classList.contains('nd-scrollbar'));assert.equal(at(10062).node.style.textAlign,'center');
- // The Playpen Background group box is created inside the page's field set, so it hides with it; the unported Fullscreen Logo box is shown disabled.
+ // The Playpen Background group box is created inside the page's field set, so it hides with it.
  const group=at(10054);assert.equal(group.adopted,false);assert.equal(group.node.parent,node.querySelector('#odd-general-background'));assert.equal(group.node.children[1].textContent,'Playpen Background');
  assert.ok(node.querySelector('#odd-general-background').classList.contains('nd-flat'));
- assert.equal(at(10053).node.disabled,true);assert.equal(at(10053).node.children[1].textContent,' Display Logo in Fullscreen Mode');
- // Play Sound Effects (in Sound Options) and Auto Save Photos are left out, and so are their group boxes, Sound
- // Effects (102) and Camera Options (104), which would stand empty. System Options (103) and its box stand where
- // Sound Effects was, 31 units up; the buttons' column keeps the dialog's height.
- for(const id of [10064,10063,102,104])assert.equal(at(id),undefined,String(id));
- const u=layout.units,top=id=>at(id).node.style.top,place=(id,rise=0)=>{const item=oddballzDialogTemplate(613).controls.find(c=>c.id===id);return classicControlRect(u,128,{...item,y:item.y-rise},classicControlLook(128,item.style,0).sunken).y+'px';};
- assert.deepEqual([top(103),top(10053)],[place(103,31),place(10053,31)]);assert.equal(top(101),place(101),'the groups above stay');assert.notEqual(place(103,31),place(103));
- for(const id of [102,104,10064])assert.ok(oddballzDialogTemplate(613).controls.some(c=>c.id===id),'the transcribed template keeps '+id);
+ // Play Sound Effects (in Sound Options), Auto Save Photos and Display Logo in Fullscreen Mode (the page's full
+ // screen is the same playpen: no logo mode) are left out, and so are their group boxes, Sound Effects (102), Camera
+ // Options (104) and System Options (103), which would stand empty; the buttons' column keeps the dialog's height.
+ for(const id of [10064,10063,10053,102,103,104])assert.equal(at(id),undefined,String(id));
+ const u=layout.units,top=id=>at(id).node.style.top,place=id=>{const item=oddballzDialogTemplate(613).controls.find(c=>c.id===id);return classicControlRect(u,128,item,classicControlLook(128,item.style,0).sunken).y+'px';};
+ assert.equal(top(101),place(101),'the groups above stay');
+ for(const id of [102,103,104,10053,10064])assert.ok(oddballzDialogTemplate(613).controls.some(c=>c.id===id),'the transcribed template keeps '+id);
 });
 
 test('Photo 614 shows no Save, Help or Auto Save Photos: Gallery has Cancel\'s place and the three boxes the row of Auto Save Photos once the page has made them',()=>{
@@ -259,4 +259,20 @@ test('no dressed dialog keeps a group box whose controls were all left out',()=>
   });
  }
  assert.ok(groups>=4,'General Options keeps the groups that have a control');
+});
+
+test('Toy Options 606 shows no Pop Box group: Robo Pogo takes its place, the buttons and the dialog\'s size stay',()=>{
+ const {doc,dialog}=page(),node=dialog('oddballz-toy-dialog'),plan=ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===606);
+ const layout=layoutOddballzDialog(doc,plan),u=layout.units,top=id=>layout.controls.find(c=>c.id===id).node.style.top;
+ for(const id of [104,2007,3007,10071])assert.equal(layout.controls.some(c=>c.id===id),false,'no control '+id);
+ const template=oddballzDialogTemplate(606),was=id=>template.controls.find(c=>c.id===id);
+ // The group box of Robo Pogo stands where the Pop Box's stood; its label and combo box keep their place inside it.
+ assert.equal(top(105),u.y(was(104).y)+'px');
+ for(const id of [3008,2008])assert.equal(top(id),u.y(was(id).y-(was(105).y-was(104).y))+'px','control '+id);
+ // Atomic Ball above, and the whole left column, are where the template has them; the buttons stay at the bottom.
+ for(const id of [103,102,2005,1,2,10024,10])assert.equal(top(id),u.y(was(id).y)+'px','control '+id);
+ // The dialog is as high as the template's: its frame adds what it adds to Name Your Oddballz (the same window style).
+ dialog('egg-name-dialog');const other=layoutOddballzDialog(doc,ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===616));
+ assert.equal(layout.outer.height-u.y(template.height),other.outer.height-other.units.y(oddballzDialogTemplate(616).height));
+ for(const id of [104,2007,3007,10071])assert.ok(was(id),'the transcribed template keeps control '+id);
 });

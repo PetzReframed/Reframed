@@ -1,7 +1,8 @@
 // The original dialog templates the page lays its dialogs out from: ODDBALLZ.EXE
 // dialogs 602 (Info), 606 (Toy Options), 611 (About), 613 (General Options), 614
-// (Oddballz Photo), 615 (New Egg), 616 (Name Your Oddballz), 618 (Demo Egg Only) and 10065
-// (Select Tunes), and the startup program's pages 2001 to 2005. Each entry is
+// (Oddballz Photo), 615 (New Egg), 616 (Name Your Oddballz) and 618 (Demo Egg Only),
+// and the startup program's pages 2001 to 2005 (10065, Select Tunes, has no window in the port: its work is in the
+// Pop Box's panel, pop-box-jukebox.js). Each entry is
 // the resource as extracted (resources/oddballz/program/dialogs/*.json and
 // startup/retail/dialogs/*.json): caption, position and size in dialog units,
 // window style, then every control in resource order as
@@ -67,18 +68,6 @@ const TEMPLATES={
   [2008,133,"",100,133,76,63,0x50010003],
   [3008,130,"Follow:",100,122,76,8,0x50020000],
   [1008,130,"Cursor,Oddballz,Nobody",191,135,138,9,0x40020000],
- ]],
- 10065:["Select Tunes",109,74,183,153,0x90C800C0,[
-  [1,128,"OK",11,109,41,14,0x50010001],
-  [2,128,"Cancel",71,109,41,14,0x50010000],
-  [10,128,"Help",130,109,41,14,0x50010000],
-  [10067,131,"",14,35,95,75,0x50A00809],
-  [10068,128,"Select All",117,38,58,14,0x50010000],
-  [10069,128,"Clear All",117,60,58,14,0x50010000],
-  [65535,130,"Highlight the songs you want the Pop Box to play.",5,6,172,8,0x50020001],
-  [65535,130,"You can also add your own songs by copying them into the \"Songs\" folder.",7,129,171,21,0x50020000],
-  [10070,128,"Add Song...",117,81,58,14,0x50010000],
-  [65535,130,"Double-click for a preview.",14,17,155,9,0x50020001],
  ]],
  602:["Info on:  %s",64,56,261,267,0x90C800C0,[
   [1,128,"OK",106,229,50,14,0x50010001],

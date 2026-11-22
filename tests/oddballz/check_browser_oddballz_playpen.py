@@ -23,8 +23,9 @@ without the Petz 5 assets; the check needs only the asset tree and Node.js.
 --server production puts the production handler (deploy/server.py) in front; --out DIR keeps screenshots
 (fill-<size>.png, fill-resize-<n>.png, hands-<size>-<moment>.png: egg-out, carried, dropped, hatching, out, later, and
 funnel-<moment>.png: carried, falling, returned).
---include-food exercises the desktop Grub Jar and LightSwitch and hatches Dynaroo and Honker on a food-enabled bundle.
-Repeat --install-egg to prepare selected downloads together and hatch each from its original tray slot.
+--include-food exercises the desktop Grub Jar and LightSwitch and hatches Dynaroo and Honker on a food-enabled bundle,
+then each of the six added eggs (Grinnz, Norvil, Snowbo, 102, Skorch, Jester) from its original tray slot: every
+food-enabled bundle holds all thirteen.
 """
 import sys
 from pathlib import Path
@@ -32,7 +33,6 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import argparse, json, math, os, shutil, struct, subprocess, tempfile, threading, time
 from base64 import b64decode, b64encode
-from contextlib import nullcontext
 from hashlib import sha256
 import wave
 from types import SimpleNamespace
@@ -44,9 +44,7 @@ from deploy.check_oddballz_image import VISIBLE_CAT_POINT
 from deploy.server import GameServer, production_handler
 from server.shared.crash_reports import CrashReportConfig
 from server.shared.server import PetzHTTPServer, handler_for
-from tools.oddballz.assets.bundle import INSTALLABLE_EGGS, bundle
-from tools.oddballz.assets.egg_pack import egg_pack
-from tools.oddballz.assets.apply_egg_pack import apply_egg_pack
+from tools.oddballz.assets.bundle import bundle
 from tools.oddballz.assets.tree import TREE_ROOT
 from tools.petz.assets.kinds._graphics import png
 from server.oddballz import ballz as original_ballz
@@ -140,7 +138,8 @@ def pins(folder, runs):
 def serve(root, folder, production):
     with patch('server.shared.server.report_build_id', return_value='check-build'):
         base = handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), root / 'audio', root / 'textures', font_packet_path=root / 'fonts.json',
-                           application_bundle_root=root / 'bundle', voice_root=root / 'voice', runtime_config={'hidden': [], 'disabled': []}, game_chooser=True,
+                           # skipPregame: the Welcome page (web/oddballz/welcome-page.js) is not opened over the stage these checks press.
+                           application_bundle_root=root / 'bundle', voice_root=root / 'voice', runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True}, game_chooser=True,
                            crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'), oddballz_bundle_root=folder)
 
     class Handler(production_handler(base) if production else base):
@@ -443,7 +442,7 @@ def verify_about_credits(rendered, strings):
 
 # The page's menu bar is Petz 5 Reframed's shared one (app.js bindOddballzMenubar): its headings are the bar's buttons, an
 # open menu is a child of the bar, and a row carries its original MENU 1000 command number (the port's File additions
-# 61600 Saved Photos, 61601 Import Egg Profile, 61602 Install Egg). The commands' own buttons are never shown.
+# 61601 Local Files, 61600 Picture Gallery). The commands' own buttons are never shown.
 def menu_heading(page, name):
     return page.locator(f'#oddballz-menubar > button[data-ui-control="menu.{name}"]')
 
@@ -1677,7 +1676,10 @@ def sound_options(page):
     controls = panel.locator('input').evaluate_all("list=>list.map(i=>[i.type,i.getAttribute('aria-label')])")
     assert page.locator('#odd-general-sound, #odd-general-sound-row').count() == 0  # Play Sound Effects is no box of the port
     assert controls == [['range', 'Master volume'], ['range', 'Oddballz volume'], ['range', 'Toys and effects volume'], ['range', 'Music volume'],
-                        ['checkbox', 'Mute'], ['checkbox', 'Mute when the game is in the background']], (controls, page_state(page))
+                        ['checkbox', 'Mute'], ['checkbox', 'Mute when the game is in the background'],
+                        ['checkbox', 'Mute Oddballz in their eggs']], (controls, page_state(page))
+    # Oddballz's own box (off by default): it is not ticked here, so every sound of the checks below is as before.
+    assert not panel.get_by_label('Mute Oddballz in their eggs').is_checked(), page_state(page)
     kept = "()=>JSON.parse(localStorage.getItem('oddballz.sound-output'))"
     for value in ('40', '100'):
         panel.get_by_label('Music volume').fill(value)
@@ -1848,7 +1850,7 @@ def dynaroo_album_photo(page, folder, out):
                 jxlSha256=jxl_digest)
 
 
-def modern_hatch(browser, origin, folder, manifest, out, code, grinnz_install=None):
+def modern_hatch(browser, origin, folder, manifest, out, code, with_grinnz=False):
     """Hatch the retail egg with trusted mouse input, then check its published pixels."""
     name, slot, frame, textures = {
         'DI': ('Dynaroo', 8, 'EggH', {'SUEDE10', 'POLKA12', 'POLKA15', 'PURP'}),
@@ -2007,10 +2009,9 @@ def modern_hatch(browser, origin, folder, manifest, out, code, grinnz_install=No
             recall = recall_stock_egg(page, move, tick, (sx + dx, sy + dy), (sx + 40, sy - 80),
                                       code, name, 'Honker One')
         assert not problems, problems
-        honker = page.evaluate(SLOT_ONE_PROFILES)['HK'] if grinnz_install else None
+        honker = page.evaluate(SLOT_ONE_PROFILES)['HK'] if with_grinnz else None
         page.close()
-        grinnz = (hatch_installed_egg(browser, origin, folder, out, 'GZ', grinnz_install, context, honker)
-                  if grinnz_install else None)
+        grinnz = hatch_installed_egg(browser, origin, folder, out, 'GZ', context, honker) if with_grinnz else None
         # Release the normal page's full asset scene before loading the reference.
         oracle = context.new_page()
         page = oracle  # Capture the live reference page if replay or parity fails.
@@ -2054,15 +2055,16 @@ DOWNLOAD_SLOTS = {'NV': ('Norvil', 1, 3), 'JE': ('Jester', 1, 5), 'SM': ('Snowbo
                   'PF': ('Skorch', 1, 11), 'DA': ('102', 1, 12), 'GZ': ('Grinnz', 2, 1)}
 
 
-def verify_installed_eggs(manifest, requested):
-    retail = {'HK', 'QP', 'AN', 'WA', 'DI', 'AE', 'LP'}
-    installed = retail | set(requested)
-    optional = set(DOWNLOAD_SLOTS).difference(requested)
-    for field, expected in [('eggs', installed), ('hatchable', installed), ('downloads', optional)]:
+def verify_installed_eggs(manifest):
+    """The served crate is all thirteen: the retail seven and the six added eggs, each of those in its own tray slot,
+    all of them hatchable; no catalog of eggs to install is left."""
+    installed = {'HK', 'QP', 'AN', 'WA', 'DI', 'AE', 'LP'} | set(DOWNLOAD_SLOTS)
+    assert 'downloads' not in manifest, sorted(manifest)
+    for field in ('eggs', 'hatchable'):
         codes = [row['code'] for row in manifest[field]]
-        assert len(codes) == len(expected) and set(codes) == expected, (field, codes)
+        assert len(codes) == len(installed) and set(codes) == installed, (field, codes)
     for egg in manifest['eggs']:
-        if egg['code'] in requested:
+        if egg['code'] in DOWNLOAD_SLOTS:
             assert (egg['name'], egg['tray'], egg['slot']) == DOWNLOAD_SLOTS[egg['code']], egg
 
 
@@ -2088,7 +2090,7 @@ def verify_egg_brain_delivery(code, manifest, banks, received):
         assert received.get(url) == original, (code, kind, url)
 
 
-def hatch_installed_egg(browser, origin, folder, out, code, requested, saved_context=None, honker=None):
+def hatch_installed_egg(browser, origin, folder, out, code, saved_context=None, honker=None):
     """Take the registered egg from its authored tray and wait for its creature to emerge."""
     name, tray, slot = DOWNLOAD_SLOTS[code]
     banks = stock_egg_brain_resources(origin, code)
@@ -2112,7 +2114,7 @@ def hatch_installed_egg(browser, origin, folder, out, code, requested, saved_con
             page.goto(origin + '/oddballz/'); enter(page)
         assert published.value.ok, published.value.status
         manifest = published.value.json()
-        verify_installed_eggs(manifest, requested)
+        verify_installed_eggs(manifest)
         page.wait_for_function(DRAWN, timeout=120000)
         paused(page)
         first = page.evaluate(LOOK)
@@ -2598,6 +2600,190 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
         context.close()
 
 
+# The Welcome page as the page shows it (web/oddballz/welcome-page.js): the window, its changelog box and its row.
+WELCOME = """()=>{const d=document.getElementById('oddballz-welcome-dialog'),game=document.getElementById('oddballz-window'),canvas=document.getElementById('oddballz-playpen'),
+ box=e=>{const r=e.getBoundingClientRect();return[Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)];},
+ notes=d.querySelector('[data-intro-changelog]'),play=document.getElementById('oddballz-welcome-play'),discord=d.querySelector('a[data-intro-discord]'),games=d.querySelector('a[data-intro-games]');
+ return{state:game.dataset.welcome??null,open:d.open,modal:d.matches(':modal'),title:d.querySelector('.nd-caption')?.textContent.trim()??null,view:[innerWidth,innerHeight],window:box(d),
+  dates:[...d.querySelectorAll('[data-intro-entry]')].map(e=>e.dataset.introEntry),lines:[...d.querySelectorAll('[data-intro-change]')].map(e=>[e.dataset.introChangeType,e.children[1].textContent]),
+  notes:notes&&box(notes),scrolls:notes&&getComputedStyle(notes).overflowY,row:[play,discord,games].map(e=>e&&[e.textContent.trim(),box(e)]),
+  discord:discord&&[discord.getAttribute('href'),discord.target],games:games&&[games.getAttribute('href'),games.target],files:d.querySelector('[data-intro-files]')!==null,
+  logo:box(document.getElementById('oddballz-welcome-logo')),focus:document.activeElement?.id??null,updates:Number(canvas.dataset.updates)};}"""
+
+
+def welcome_page(browser, origin, out):
+    """Oddballz's Welcome page, at a desktop and a phone size, on a server that does not skip the pages before the game
+    (the other checks' server does: this page's /api/runtime-config is answered without skipPregame). Nothing of it
+    before the start button; when the loading line ends it is open over the playpen, not modal, with Oddballz's own
+    changelog (every date and line of web/oddballz/content/changelog/, none of Petz 5's), Play, Discord and Games in
+    one row and no Files button, whole inside the browser window; the playpen keeps its updates behind it; Play
+    closes it and the stage takes the pointer."""
+    from server.shared.changelog import game_root, read_changelog
+    own, petz = read_changelog(game_root('oddballz')), read_changelog(game_root('petz'))
+    evidence = {}
+    for name in ('desktop', 'phone'):
+        context = browser.new_context(**SIZES[name], timezone_id='UTC'); page = context.new_page(); errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        try:
+            def with_pregame(route):
+                config = route.fetch().json(); config['skipPregame'] = False
+                route.fulfill(json=config)
+            page.route(origin + '/api/runtime-config', with_pregame)
+            page.goto(origin + '/oddballz/')
+            page.wait_for_function("()=>{const d=document.getElementById('oddballz-window').dataset;return d.storage==='ready'||d.storageNotice!==undefined;}")
+            assert page.evaluate("()=>document.getElementById('oddballz-window').dataset.welcome===undefined&&!document.getElementById('oddballz-welcome-dialog').open"), 'no Welcome page before the start button'
+            enter(page)
+            page.wait_for_function("()=>document.getElementById('oddballz-window').dataset.welcome", timeout=120000)
+            look = page.evaluate(WELCOME); width, height = look['view']; left, top, w, h = look['window']
+            assert (look['state'], look['open'], look['modal'], look['title']) == ('open', True, False, 'Welcome to Oddballz'), look
+            assert look['dates'] == [entry['date'] for entry in own], look['dates']
+            assert look['lines'] == [[change['type'], change['message']] for entry in own for change in entry['changes']], look['lines']
+            assert not {words for _, words in look['lines']} & {change['message'] for entry in petz for change in entry['changes']}, "Petz 5's changelog is not Oddballz's"
+            assert left >= 0 and top >= 0 and left + w <= width and top + h <= height, look
+            assert look['notes'] and look['notes'][2] > 100 and look['notes'][3] > 40 and look['scrolls'] == 'scroll', look
+            assert [button and button[0] for button in look['row']] == ['Play', 'Discord', 'Games'], look['row']
+            boxes = [button[1] for button in look['row']]
+            assert len({box[1] for box in boxes}) == 1 and all(a[0] + a[2] <= b[0] for a, b in zip(boxes, boxes[1:])), boxes
+            assert all(left <= box[0] and box[0] + box[2] <= left + w and box[1] + box[3] <= top + h for box in boxes), (boxes, look['window'])
+            assert look['notes'][1] >= look['logo'][1] + look['logo'][3] and look['notes'][1] + look['notes'][3] <= boxes[0][1], look
+            assert look['discord'] == ['https://discord.gg/6YS8SAqZsV', '_blank'] and look['games'] == ['/games/', ''] and not look['files'], look
+            assert look['focus'] == 'oddballz-welcome-play', look['focus']
+            # The larger window where the browser window has room (Petz 5's size), the original page's own width where it has not.
+            assert (w >= 700) if name == 'desktop' else (w <= width - 15), (name, look['window'])
+            if out: page.screenshot(path=str(out / f'welcome-{name}.png'))
+            # No dialog stops the playpen: it has more updates while the page is open.
+            page.wait_for_function("n=>Number(document.getElementById('oddballz-playpen').dataset.updates)>n+2", arg=look['updates'], timeout=30000)
+            page.locator('#oddballz-welcome-play').click()
+            page.wait_for_function("()=>document.getElementById('oddballz-window').dataset.welcome==='closed'")
+            assert page.evaluate("""()=>{const c=document.getElementById('oddballz-playpen'),r=c.getBoundingClientRect();
+              return !document.getElementById('oddballz-welcome-dialog').open&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===c;}"""), 'Play closes the page and the stage takes the pointer'
+            assert not errors, (name, errors)
+            evidence[name] = {'view': look['view'], 'window': look['window'], 'dates': len(look['dates']), 'lines': len(look['lines'])}
+        finally:
+            context.close()
+    return evidence
+
+
+# The stored state the Local Files and backup step reads: the player's rows by name, the songs' records, one preference,
+# and the sentence a restore leaves for the next start (taken by then).
+BACKUP_STATE = """async()=>{
+  const open=name=>new Promise((resolve,reject)=>{const r=indexedDB.open(name);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+  const all=(db,store)=>new Promise((resolve,reject)=>{const r=db.transaction(store).objectStore(store).getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+  const game=await open('oddballz.game.v1'),rows=await all(game,'records');game.close();
+  const local=await open('oddballz.local-files.v1'),files=await all(local,'files');local.close();
+  return{note:rows.find(row=>row.id==='egg-notes/CHECK')?.text??null,songs:files.map(file=>[file.key,file.name,file.id,file.size]),
+    kept:localStorage.getItem('oddballz.check-backup'),notice:sessionStorage.getItem('oddballz.restore-notice')};
+}"""
+ODDBALLZ_DATABASES = "async()=>(await indexedDB.databases()).map(d=>d.name).filter(name=>name.startsWith('oddballz.')).sort()"
+
+
+def local_files_backup(browser, origin, out):
+    """File > Local Files... and File > Back Up... / Restore... on a fresh desktop page, with the real clock. Before the
+    start the File menu has Back Up... and Restore... (and no Local Files...). In the playpen: a small PCM WAV is added
+    to Songs, listed and ticked, downloaded (the same bytes) and renamed; an egg's profile is downloaded, or refused
+    with the sentence for an egg that has nothing saved yet; Back Up opens Petz 5's transfer window beside the running
+    playpen (not modal there; modal before the start) and its ZIP holds the list, the saved rows, the song and the preferences. Then the game's
+    databases are deleted from another page, Restore is used from the page before its start, the page loads again,
+    and the song, a saved row and a preference are back. The databases are exactly the expected ones throughout."""
+    import hashlib, io as bytes_io, re, struct, time, zipfile
+    data = b''.join(struct.pack('<h', (n * 37) % 2000 - 1000) for n in range(4000))
+    wave = b'RIFF' + struct.pack('<I', 36 + len(data)) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, 1, 1, 8000, 16000, 2, 16) + b'data' + struct.pack('<I', len(data)) + data
+    ready = "()=>{const d=document.getElementById('oddballz-window').dataset;return d.storage==='ready'||d.storageNotice!==undefined;}"
+    context = browser.new_context(**SIZES['desktop'], timezone_id='UTC', accept_downloads=True); page = context.new_page(); errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    try:
+        page.goto(origin + '/oddballz/'); page.wait_for_function(ready)
+        # Before the start: Back Up... and Restore... end the File menu; Local Files... is the playpen's.
+        menu_heading(page, 'file').click(timeout=5000)
+        rows = page.evaluate("()=>[...document.querySelectorAll('#oddballz-menubar [role=menu] [data-ui-command]')].map(row=>[row.dataset.uiCommand,row.textContent])")
+        assert rows[-2:] == [['61604', 'Back Up...'], ['61605', 'Restore...']] and '61601' not in [row[0] for row in rows], rows
+        page.keyboard.press('Escape'); assert not menu_open(page)
+        enter(page); page.wait_for_function(DRAWN, timeout=120000)
+        assert page.evaluate(ODDBALLZ_DATABASES) == ['oddballz.game.v1'], 'a start makes the game database alone'
+        # Local Files: a song is added, listed, ticked, downloaded as it was given, and renamed.
+        choose_menu_command(page, 'file', 61601)
+        window = page.locator('[data-browser-options="local-files"]'); window.wait_for(state='visible', timeout=10000)
+        button = lambda label: window.locator('button').filter(has_text=re.compile('^' + re.escape(label) + '$'))
+        row = lambda name: window.locator('[data-local-files-list] [data-local-files-row]').filter(has_text=name)
+        window.locator('input[type=file]').set_input_files({'name': 'Check Tune.wav', 'mimeType': 'audio/wav', 'buffer': wave})
+        row('Check Tune.wav').wait_for(state='visible', timeout=20000)
+        assert row('Check Tune.wav').locator('[data-local-files-check="true"]').count() == 1, 'the added song is ticked for the Pop Box'
+        assert page.evaluate(ODDBALLZ_DATABASES) == ['oddballz.game.v1', 'oddballz.local-files.v1']
+        row('Check Tune.wav').click()
+        with page.expect_download(timeout=10000) as pending: button('Download').click()
+        assert pending.value.suggested_filename == 'Check Tune.wav' and Path(pending.value.path()).read_bytes() == wave, 'the song is downloaded as it was given'
+        button('Rename').click()
+        rename = window.locator('[data-local-files-rename]'); rename.locator('input').fill('Check Song')
+        rename.locator('button').filter(has_text=re.compile('^OK$')).click()
+        row('Check Song.wav').wait_for(state='visible', timeout=10000)
+        assert row('Check Tune.wav').count() == 0
+        # Egg Profiles: the first egg's profile is downloaded, or refused in words where the egg has nothing saved yet.
+        status = window.locator('[data-local-files-status]')
+        window.locator('[data-local-files-folder="profiles"]').click()
+        window.locator('[data-local-files-list] [data-local-files-row]').first.click()
+        said = status.text_content().strip()
+        profiles = []
+        def profile_download(download): profiles.append(download.suggested_filename)
+        page.on('download', profile_download)
+        button('Download').click(); deadline = time.monotonic() + 10
+        while not profiles and status.text_content().strip() in ('', said) and time.monotonic() < deadline: page.wait_for_timeout(100)
+        page.remove_listener('download', profile_download)
+        profile = profiles[0] if profiles else status.text_content().strip()
+        assert (profiles and profile.lower().endswith('.ini')) or profile == 'This egg has no saved values yet.', profile
+        button('Close').click(); window.wait_for(state='hidden', timeout=10000)
+        # A saved row and a preference of the check's own, which no egg and no option uses.
+        page.evaluate("""async()=>{
+          const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('oddballz.game.v1');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+          await new Promise((resolve,reject)=>{const tx=db.transaction('records','readwrite');tx.objectStore('records').put({id:'egg-notes/CHECK',text:'kept by the check'});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
+          db.close();localStorage.setItem('oddballz.check-backup','kept');}""")
+        # Back Up: the shared window beside the playpen, which goes on; the ZIP is read here.
+        updates = page.evaluate("()=>Number(document.getElementById('oddballz-playpen').dataset.updates)")
+        choose_menu_command(page, 'file', 61604)
+        transfer = page.locator('dialog[data-player-transfer="backup"]'); link = transfer.locator('a[download]'); link.wait_for(state='visible', timeout=30000)
+        assert page.evaluate("()=>{const d=document.querySelector('dialog[data-player-transfer]');return d.open&&!d.matches(':modal');}"), 'Back Up is not modal'
+        page.wait_for_function("n=>Number(document.getElementById('oddballz-playpen').dataset.updates)>n+2", arg=updates, timeout=30000)
+        with page.expect_download(timeout=10000) as pending: link.click()
+        name = pending.value.suggested_filename; archive = Path(pending.value.path()).read_bytes()
+        assert re.fullmatch(r'oddballz-player-backup-\d{8}T\d{6}\.\d{3}Z\.zip', name), name
+        with zipfile.ZipFile(bytes_io.BytesIO(archive)) as packed:
+            members = packed.namelist(); listed = json.loads(packed.read('backup.json'))
+            saved = json.loads(packed.read('Oddballz/Game/saved.json')); kept = json.loads(packed.read('Oddballz/Settings/storage.json'))
+            assert packed.read('Oddballz/Songs/Check Song.wav') == wave, 'the backup holds the song as its file'
+        assert members[0] == 'backup.json' and 'Oddballz/Songs/Check Song.wav' in members and all(member == 'backup.json' or member.startswith('Oddballz/') for member in members), members
+        assert not [member for member in members if member.startswith('Oddballz/Photos/')], members
+        assert (listed['format'], listed['version'], listed['photos']) == ('oddballz-player-backup', 1, []), listed
+        assert listed['songs'] == [{'id': hashlib.sha256(wave).hexdigest(), 'path': 'songs\\Check Song.wav', 'size': len(wave), 'ctime': listed['songs'][0]['ctime'], 'mtime': listed['songs'][0]['mtime']}], listed['songs']
+        assert (saved['format'], saved['version']) == ('oddballz-saved-rows', 1) and {'id': 'egg-notes/CHECK', 'text': 'kept by the check'} in saved['rows'], saved
+        assert len(saved['rows']) == listed['game']['rows'] and ['oddballz.check-backup', 'kept'] in kept['entries'], (listed, kept)
+        assert page.evaluate(ODDBALLZ_DATABASES) == ['oddballz.game.v1', 'oddballz.local-files.v1'], 'a backup makes no database'
+        transfer.locator('button').filter(has_text=re.compile('^Close$')).click(); transfer.wait_for(state='hidden', timeout=10000)
+        assert not errors, errors
+        # The browser's data is lost: everything of Oddballz is deleted from another page of the site.
+        page.goto(origin + '/api/runtime-config')
+        page.evaluate("""async()=>{
+          for(const {name} of await indexedDB.databases())if(name.startsWith('oddballz.'))await new Promise((resolve,reject)=>{const r=indexedDB.deleteDatabase(name);r.onsuccess=()=>resolve();r.onerror=()=>reject(r.error);});
+          for(const key of Object.keys(localStorage))if(key.startsWith('oddballz.'))localStorage.removeItem(key);}""")
+        assert page.evaluate(ODDBALLZ_DATABASES) == []
+        # Restore, from the page before its start: the archive is checked, the stores are written, the page loads again.
+        page.goto(origin + '/oddballz/'); page.wait_for_function(ready)
+        assert 'oddballz.local-files.v1' not in page.evaluate(ODDBALLZ_DATABASES)
+        menu_heading(page, 'file').click(timeout=5000); menu_row(page, 61605).click(timeout=5000)
+        transfer = page.locator('dialog[data-player-transfer="restore"]'); transfer.wait_for(state='visible', timeout=10000)
+        assert page.evaluate("()=>document.querySelector('dialog[data-player-transfer]').matches(':modal')"), 'before the start the window is modal, over the start button, as on the Petz 5 page'
+        transfer.locator('input[type=file]').set_input_files({'name': name, 'mimeType': 'application/zip', 'buffer': archive})
+        with page.expect_navigation(timeout=60000):
+            transfer.locator('button').filter(has_text=re.compile('^Restore and reload$')).click()
+        page.wait_for_function(ready)
+        assert page.evaluate(ODDBALLZ_DATABASES) == ['oddballz.game.v1', 'oddballz.local-files.v1'], 'a restore makes the databases it fills, and no other'
+        state = page.evaluate(BACKUP_STATE)
+        assert state == {'note': 'kept by the check', 'songs': [['songs\\check song.wav', 'Check Song.wav', hashlib.sha256(wave).hexdigest(), len(wave)]], 'kept': 'kept', 'notice': None}, state
+        assert not errors, errors
+        if out: page.screenshot(path=str(out / 'local-files-backup.png'))
+        return {'members': members, 'rows': len(saved['rows']), 'profile': profile, 'archiveBytes': len(archive)}
+    finally:
+        context.close()
+
+
 def run_browser_scopes(scopes):
     failures = []
     for label, check in scopes:
@@ -2628,9 +2814,9 @@ def check_modern_browsers(p, args, origin, folder, manifest, result):
         browser = desktop_browser()
         result['grubJar'] = modern_grub(browser, origin, folder, manifest, args.out)
         for code, key in [('DI', 'dynaroo'), ('HK', 'honker')]:
-            shared = args.install_egg if code == 'HK' and 'GZ' in (args.install_egg or []) else None
-            result[key] = modern_hatch(browser, origin, folder, manifest, args.out, code, shared)
-            if shared:
+            # Grinnz is recalled against the named Honker in the same profile.
+            result[key] = modern_hatch(browser, origin, folder, manifest, args.out, code, code == 'HK')
+            if code == 'HK':
                 result['grinnz'] = result[key].pop('grinnz')
         zott = next(egg for egg in manifest['eggs'] if egg['code'] == 'AN')
         assert zott['tray'] == 1
@@ -2638,10 +2824,8 @@ def check_modern_browsers(p, args, origin, folder, manifest, result):
             shelf_frame_middle(folder, 'Egg' + 'ABCDEFGHIJKL'[zott['slot'] - 1]))
         result['walretProfile'] = durable_walret(browser, origin, args.out,
             jar_middle=shelf_frame_middle(folder, 'GJarA'), info_middle=shelf_frame_middle(folder, 'Shlf_Button1A'))
-        for code in dict.fromkeys(args.install_egg or []):
-            if code != 'GZ':  # Already recalled against the named Honker in the same profile.
-                key = DOWNLOAD_SLOTS[code][0].lower()
-                result[key] = hatch_installed_egg(browser, origin, folder, args.out, code, args.install_egg)
+        for code in ('NV', 'SM', 'DA', 'PF', 'JE'):
+            result[DOWNLOAD_SLOTS[code][0].lower()] = hatch_installed_egg(browser, origin, folder, args.out, code)
         return list(result)
 
     def tap(browser, label):
@@ -2667,6 +2851,8 @@ def check_modern_browsers(p, args, origin, folder, manifest, result):
         if args.touch_info:
             scopes.extend([('Chromium single tap',lambda: tap(desktop_browser(),'Chromium phone emulation')),
                            ('WebKit single tap',webkit_tap)])
+        scopes.append(('Welcome page',lambda: result.setdefault('welcome', welcome_page(desktop_browser(), origin, args.out))))
+        scopes.append(('Local Files and backup',lambda: result.setdefault('localFilesBackup', local_files_backup(desktop_browser(), origin, args.out))))
         scopes.append(('Retail hatching and return',retail))
         try:
             run_browser_scopes(scopes)
@@ -2679,29 +2865,6 @@ def check_modern_browsers(p, args, origin, folder, manifest, result):
             chromium.close()
 
 
-def prepare_browser_bundle(root, include_food, install_eggs, check_egg_pack, keep_egg_pack_fixtures=None):
-    folder = root / 'oddballz-bundle'
-    if not check_egg_pack:
-        return folder, bundle(TREE_ROOT, folder, include_food=include_food, install_egg=install_eggs)
-    eggs = list(dict.fromkeys(install_eggs))
-    included, separate = eggs[:-check_egg_pack], eggs[-check_egg_pack:]
-    if keep_egg_pack_fixtures is not None:
-        keep_egg_pack_fixtures.mkdir()
-    with (nullcontext(keep_egg_pack_fixtures) if keep_egg_pack_fixtures is not None else
-          tempfile.TemporaryDirectory(dir=root)) as directory:
-        work = Path(directory)
-        base = work / 'base'
-        bundle(TREE_ROOT, base, include_food=True, install_egg=included)
-        packs = []
-        for code in separate:
-            pack = work / code
-            with tempfile.TemporaryDirectory(dir=work) as direct:
-                bundle(TREE_ROOT, Path(direct), include_food=True, install_egg=[*included, code])
-                egg_pack(base, Path(direct), pack, code)
-            packs.append(pack)
-        return folder, apply_egg_pack(base, packs, folder)
-
-
 def main():
     from playwright.sync_api import sync_playwright
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
@@ -2709,29 +2872,18 @@ def main():
     parser.add_argument('--browser', choices=['msedge', 'chromium'], default='msedge',
                         help='use Microsoft Edge (default) or Playwright Chromium')
     parser.add_argument('--out', type=Path, help='a folder for screenshots')
-    parser.add_argument('--include-food', action='store_true', help='check the modern Grub Jar, Dynaroo and Honker in a food-enabled desktop playpen')
+    parser.add_argument('--include-food', action='store_true', help='check the modern Grub Jar, Dynaroo, Honker and the six added eggs in a food-enabled desktop playpen')
     parser.add_argument('--touch-info', action='store_true', help='also check one native tap with Chromium and Playwright WebKit phone emulation')
-    parser.add_argument('--install-egg', action='append', choices=INSTALLABLE_EGGS, help='install this egg and check its hatch (repeatable, requires --include-food)')
-    parser.add_argument('--check-egg-pack', nargs='?', type=int, const=1, default=0, choices=range(1, len(INSTALLABLE_EGGS)+1),
-                        help='serve the playpen with the last N requested eggs installed from independent packs (default 1)')
-    parser.add_argument('--keep-egg-pack-fixtures', type=Path, help='retain the prepared base and separate packs in a new directory for the browser installer check')
     args = parser.parse_args()
-    if args.keep_egg_pack_fixtures and not args.check_egg_pack:
-        parser.error('--keep-egg-pack-fixtures requires --check-egg-pack')
-    if args.check_egg_pack > len(set(args.install_egg or [])):
-        parser.error('--check-egg-pack requires that many distinct --install-egg selections')
     if args.touch_info and (not args.include_food or args.browser != 'chromium'):
         parser.error('--touch-info requires --include-food --browser chromium')
-    if args.install_egg and not args.include_food:
-        parser.error('--install-egg requires --include-food')
     if not (TREE_ROOT / 'index.json').is_file(): sys.exit('needs the Oddballz asset tree (resources/oddballz/)')
     if args.out: args.out.mkdir(parents=True, exist_ok=True)
     scratch = tempfile.TemporaryDirectory(); root = Path(scratch.name)
-    folder, manifest = prepare_browser_bundle(root, args.include_food, args.install_egg, args.check_egg_pack, args.keep_egg_pack_fixtures)
+    folder = root / 'oddballz-bundle'
+    manifest = bundle(TREE_ROOT, folder, include_food=args.include_food)
     server = serve(root, folder, args.server == 'production'); origin = f'http://127.0.0.1:{server.server_port}'
     result = {'server': args.server, 'sizes': {}, 'hands': {}}
-    if args.check_egg_pack:
-        result['installedFromPacks'] = list(dict.fromkeys(args.install_egg))[-args.check_egg_pack:]
     try:
         with sync_playwright() as p:
             if args.include_food:
@@ -2739,6 +2891,8 @@ def main():
                 return
             browser = p.chromium.launch(channel=args.browser, headless=True)
             try:
+                result['welcome'] = welcome_page(browser, origin, args.out)
+                result['localFilesBackup'] = local_files_backup(browser, origin, args.out)
                 seen, inputs, tray_ink = {}, {}, {}
                 for name, options in SIZES.items():
                     context = browser.new_context(**options, timezone_id='UTC'); page = context.new_page(); problems = []

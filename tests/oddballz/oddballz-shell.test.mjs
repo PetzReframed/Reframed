@@ -170,13 +170,21 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
  assert.deepEqual(imports.filter(row=>!row.path.startsWith('./')).map(row=>row.name+' '+row.path),
   ['app.js ../shared/browser-i18n.js','app.js ../shared/browser-application-menu-platform.js','app.js ../shared/browser-back-up-now.js',
    'app.js ../shared/browser-game-page.js','app.js ../shared/browser-crash-dialog.js',
-   'app.js ../shared/ui-availability.js','app.js ../shared/browser-options-panels.js','app.js ../shared/browser-sound-output.js','bundle.js ../shared/browser-picture-keep.js','bundle.js ../shared/browser-sound-flac.js',
+   'app.js ../shared/ui-availability.js','app.js ../shared/browser-options-panels.js','app.js ../shared/browser-sound-output.js',
+   'backup-page.js ../shared/browser-player-transfer-panel.js',
+   'backup.js ../shared/browser-file-backup.js','backup.js ../shared/browser-backup-core.js','backup.js ../shared/browser-local-files-core.js','backup.js ../shared/browser-local-files-store-core.js','backup.js ../shared/browser-native-photo-storage.js',
+   'bundle.js ../shared/browser-picture-keep.js','bundle.js ../shared/browser-sound-flac.js',
    'camera.js ../shared/browser-photo-encoding.js','classic-dialogs.js ../shared/browser-classic-dialog-layout.js',
+   'local-files-page.js ../shared/browser-local-files-window.js','local-files-page.js ../shared/browser-local-files-core.js','local-files-page.js ../shared/browser-local-files-store-core.js',
+   'local-files-runtime.js ../shared/browser-local-files-store-core.js','local-files-runtime.js ../shared/browser-local-files-core.js','local-files-runtime.js ../shared/browser-picture-keep.js',
+   'local-files-types.js ../shared/browser-local-files-core.js',
    'photo-gallery-data.js ../shared/browser-native-photo-storage.js',
    'photo-gallery-data.js ../shared/browser-picture-gallery.js','photo-gallery-data.js ../shared/browser-picture-keep.js',
    'photo-gallery-data.js ../shared/browser-system-time.js','photo-gallery-data.js ../shared/browser-picture-jxl.js',
-   'photo-gallery-data.js ../shared/browser-photo-encoding.js','photo-page.js ../shared/browser-photo-options.js','shelf-sound.js ../shared/browser-sound-output.js','text-tips-canvas.js ../shared/browser-palette-platform.js']);
- assert.deepEqual(imports.filter(row=>row.name==='storage.js').map(row=>row.path),['./pop-box-tunes.js','./brain.js','./egg-profile-import.js']);
+   'photo-gallery-data.js ../shared/browser-photo-encoding.js','photo-page.js ../shared/browser-photo-options.js',
+   'pop-box-jukebox.js ../shared/browser-music-box-controller.js','pop-box-jukebox.js ../shared/browser-music-box-jukebox.js','shelf-sound.js ../shared/browser-sound-output.js','text-tips-canvas.js ../shared/browser-palette-platform.js',
+   'welcome-page.js ../shared/browser-intro-welcome.js','welcome-page.js ../shared/browser-classic-dialog-layout.js','welcome-page.js ../shared/ui-availability.js']);
+ assert.deepEqual(imports.filter(row=>row.name==='storage.js').map(row=>row.path),['./brain.js','./egg-profile-import.js']);
  assert.doesNotMatch(read('storage.js'),/\bimport\s*\(/);
 });
 
@@ -279,7 +287,8 @@ test('the page is a plain frame without a title area: its own files, the way bac
  assert.match(html,/<meta name="viewport" content="width=device-width, initial-scale=1">/);
  // Every address is the site's own and absolute: the chooser, or a file under /oddballz/. Nothing inline (the page's Content-Security-Policy allows none).
  const addresses=elements.flatMap(e=>[e.attributes.href,e.attributes.src]).filter(Boolean);
- assert.deepEqual(addresses,['/oddballz/icons/favicon.ico','/oddballz/icons/icon-32.png','/oddballz/icons/icon-192.png','/oddballz/style.css','/oddballz/app.js','/games/']);
+ assert.deepEqual(addresses,['/oddballz/icons/favicon.ico','/oddballz/icons/icon-32.png','/oddballz/icons/icon-192.png','/oddballz/style.css','/oddballz/app.js','/games/',
+  '/oddballz/icons/icon-192.png']); // the last: the Welcome page's picture, the game's own icon (welcome-page.js)
  // The playpen's box, its canvas and its note: the box is what the stage fills.
  assert.deepEqual(['oddballz-stage','oddballz-playpen','oddballz-playpen-note'].map(id=>elements.find(e=>e.id===id)?.tag),['div','canvas','p']);
  assert.doesNotMatch(html,/<header|<h1|<main/); // the page's column and the game area are made by shared/browser-game-page.js

@@ -8,23 +8,21 @@ from tools.oddballz.assets.tree import TreeError
 
 
 class EggSourceTests(unittest.TestCase):
-    def fixture(self, origin='retail'):
+    def fixture(self):
         helper = food_fixture.FoodBundleTests()
         fixture = helper.fixture()
         tree, _, contents, _, modules = fixture
         index = json.loads(contents[tree / 'index.json'])
-        index['creatures'][0]['origin'] = origin
         index['modules'] = [{'tree': 'eggs/WA/odd', 'install': 'EGGZ/MixedFolder/OtherName.ODD'}]
         contents[tree / 'index.json'] = json.dumps(index).encode()
         return helper, fixture, index
 
-    def test_source_module_comes_from_exact_index_join_for_retail_and_download(self):
-        for origin, collection in [('retail', 'eggs'), ('download', 'downloads')]:
-            with self.subTest(origin=origin):
-                helper, fixture, _ = self.fixture(origin)
-                row = helper.export(fixture)[collection][0]
-                self.assertEqual(row['sourceModule'], 'EGGZ/MixedFolder/OtherName.ODD')
-                self.assertEqual((row['code'], row['name'], row['tray'], row['slot']), ('WA', 'Walret', 1, 1))
+    def test_source_module_comes_from_exact_index_join(self):
+        # One line of the bundle writer joins an egg's row to its original module, whatever the egg's origin.
+        helper, fixture, _ = self.fixture()
+        row = helper.export(fixture)['eggs'][0]
+        self.assertEqual(row['sourceModule'], 'EGGZ/MixedFolder/OtherName.ODD')
+        self.assertEqual((row['code'], row['name'], row['tray'], row['slot']), ('WA', 'Walret', 1, 1))
 
     def test_missing_ambiguous_or_unsafe_original_module_identity_is_not_guessed(self):
         for mutate in [lambda rows: rows.clear(), lambda rows: rows.append(dict(rows[0])),

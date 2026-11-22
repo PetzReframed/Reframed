@@ -595,8 +595,9 @@ test('the tree\'s bundle: filmstrips rebuild to the FLM bytes the tree records, 
  assert.deepEqual([manifest.files['creature/animations'].size,manifest.files['creature/animations'].parts.length,manifest.files['creature/animations'].parts[1].size],[4845140,340,10451]);
  assert.equal(manifest.files['textures/HAIR10.bmp'].picture.sha256,'0ecf2fdddffa0a12ef25a45db2e433b77b92d57f45e20d3e81a07292ed8ff256');
  assert.deepEqual(manifest.eggs.map(egg=>[egg.code,egg.name,egg.tray,egg.slot]).sort(),[['AE','Modvark',1,9],['AN','Zott',1,4],['DI','Dynaroo',1,8],['HK','Honker',1,1],['LP','Lips',1,10],['QP','Quadrapus',1,2],['WA','Walret',1,7]]);
- // The downloadable eggs are listed apart (their filmstrips are in the bundle); a first start's crate shows "eggs" only.
- assert.deepEqual(manifest.downloads.map(egg=>[egg.code,egg.name,egg.tray,egg.slot]).sort(),[['DA','102',1,12],['GZ','Grinnz',2,1],['JE','Jester',1,5],['NV','Norvil',1,3],['PF','Skorch',1,11],['SM','Snowbo',1,6]]);
+ // This bundle (no --include-food, the earlier milestones') keeps the retail crate; the six added eggs' filmstrips are
+ // in it unlisted. The playpen that is served (--include-food) lists all thirteen. No catalog of eggs to install is left.
+ assert.equal(Object.hasOwn(manifest,'downloads'),false);
  assert.equal(manifest.playpens.length,24);
  // No file of the bundle is a bitmap or FLM: pictures are packages (PZJX), the rest frame tables and the palette's text.
  for(const [name,row] of Object.entries(manifest.files)){
@@ -621,7 +622,7 @@ test('the tree\'s bundle: filmstrips rebuild to the FLM bytes the tree records, 
  // hold 32,624 of them and none of 253, and so does every egg's filmstrip (counted inside the frames, not their padding).
  const count=(strip,index)=>{let n=0;const seen=new Set();for(const f of strip.frames){if(seen.has(f.offset))continue;seen.add(f.offset);for(let y=0;y<f.height;y++)for(let x=0;x<f.width;x++)n+=f.pixels[y*f.stride+x]===index;}return n;};
  assert.deepEqual([count(shelf,225),count(shelf,253)],[32624,0]);
- for(const egg of [...manifest.eggs,...manifest.downloads]){const strip=await bundle.filmstrip('eggs/'+egg.code);assert.deepEqual([count(strip,225)>10000,count(strip,253)],[true,0],egg.code);}
+ for(const code of [...manifest.eggs.map(egg=>egg.code),'DA','GZ','JE','NV','PF','SM']){const strip=await bundle.filmstrip('eggs/'+code);assert.deepEqual([count(strip,225)>10000,count(strip,253)],[true,0],code);}
  assert.deepEqual(['ShlfA','ShlfB','ShlfC','Shlf_FnlA','EggA','EggL_Shadow','ViewA'].map(name=>{const f=shelf.named(name);return[f.left,f.top,f.width,f.height];}),[[29,24,338,277],[171,24,196,277],[174,24,193,94],[46,24,118,14],[46,110,28,37],[137,201,29,40],[210,236,53,23]]);
 });
 

@@ -127,7 +127,7 @@ jobs:
           # The build writes the bundle's byte files that hold pictures only as their JPEG XL forms (Node checks each);
           # the export copies them, so neither the image nor the sidecars hold a plain copy of those files.
           "$READY_WORK/venv/bin/python" -m tools.petz.assets build --out "$READY_WORK/built-assets"
-          "$READY_WORK/venv/bin/python" -m tools.oddballz.assets bundle --include-food --install-egg NV --install-egg JE --install-egg SM --install-egg PF --install-egg DA --install-egg GZ --out "$READY_WORK/oddballz"
+          "$READY_WORK/venv/bin/python" -m tools.oddballz.assets bundle --include-food --out "$READY_WORK/oddballz"
           node --input-type=module - "$READY_WORK/oddballz/manifest.json" <<'JS'
           import {readFileSync} from 'node:fs';
           import {checkOddballzManifest} from './web/oddballz/bundle.js';
@@ -171,7 +171,10 @@ jobs:
             "$READY_WORK/venv/bin/python" -m deploy.wait_container "$READY_CONTAINER"
           }
           start_image -e PETZ_GAME_CHOOSER=true
-          docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 3m python3 -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode enabled --browser --expect-optional-eggs NV JE SM PF DA GZ
+          docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 3m python3 -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode enabled --browser
+          # The same start in Firefox, while the chooser is on. A failure prints the page's errors, its failure window
+          # and its workers' errors here; failure.png and failure.txt stay in this run's browser evidence folder.
+          docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 3m python3 -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode enabled --browser --browser-name firefox --out /out/oddballz-firefox
           docker rm -f "$READY_CONTAINER"
           start_image -e PETZ_GAME_CHOOSER=false
           "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode disabled

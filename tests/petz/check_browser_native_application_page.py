@@ -64,7 +64,7 @@ def main(skip=False,worker=False,fps=None,import_pet=False,viewport_width=1200,v
     assert app['messages']['timers']==0 and not app['messages']['faulted'],app
     assert intro==['2006','2007'],intro;assert blocked; assert not errors,errors;assert not failures,failures
     assert not any(url.endswith('/petz/simulation-clock.js') for url in requests),requests
-    texts=page.evaluate('loadingTexts');phases=[t for t in texts if not t.startswith(('Loading ','Verifying ','Preparing game images '))]
+    texts=page.evaluate('loadingTexts');phases=[t for t in texts if not t.startswith(('Loading ','Verifying ','Preparing game files ('))]
     phases=[text for i,text in enumerate(phases) if i==0 or text!=phases[i-1]]
     assert phases[-3:]==['Preparing game resources…','Starting native application…',f"Building {app['scene']}…"],texts
     assert any(t.startswith('Loading resource data (file ') and ' MB (' in t for t in texts) and any(t.startswith('Verifying resource data') for t in texts),texts

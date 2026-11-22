@@ -2,7 +2,6 @@
 // their data is told apart by name alone: every database, cache and settings key of Oddballz starts with "oddballz."
 // and none of Petz 5's does (they start with "petz-"). Petz 5's reset and backup touch only names of their own
 // (browser-game-reset.js, browser-player-backup.js), and the reset here touches only names with this prefix.
-import {popBoxCapacity,popBoxImportBytes} from './pop-box-tunes.js';
 import {completeOddballzLearnedBrain} from './brain.js';
 import {OddballzEggVisitDateConflict,possibleOddballzVisitDate} from './egg-profile-import.js';
 export const ODDBALLZ_STORAGE_PREFIX='oddballz.';
@@ -22,6 +21,8 @@ export function oddballzPreferenceStorage(win){
  const kept=oddballzLocalPreferences(win);
  return {getItem:key=>{try{return kept.get(key);}catch{return null;}},setItem:(key,value)=>{try{kept.set(key,value);}catch{}}};
 }
+// One preference written through such a storage (or none: a page without one keeps the choice for the visit).
+export const keepOddballzPreference=(storage,key,value)=>{storage?.setItem(key,value);};
 export const ODDBALLZ_DATABASE=oddballzStorageName('game.v1'),ODDBALLZ_STORAGE_FORMAT='oddballz-storage-v1';
 const STORE='records',VERSION_RECORD='version';
 // Brain reinforcements can replace a response ID and its strength together.
@@ -107,6 +108,8 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
  // Each slot's row as this connection last read or wrote it ('slider/<tray>/<slot>' to its values): what a write
  // made while the page leaves is merged into, since it cannot wait for a read.
  const slotRows=new Map();
+ // Slot rows whose stored values this build cannot read (readCreatureProfiles): they are never written over.
+ const unreadableSlots=new Set();
  let committedShelf,committedTray;
  let loaded=false;
  function remember({tray,slot,values,code,brain,paintStem,paint,paintBallIds},defaults=false){
@@ -131,6 +134,7 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
  // issued there is lost, and with it the visit's age. Rows another tab wrote to the same slot since are not seen.
  function mergeSlotRows(store,tray,slot,rows,checkpoint=false,acceptMerged,immediate=false){
   const id='slider/'+tray+'/'+slot;
+  if(unreadableSlots.has(id))throw Error('The saved row '+id+' cannot be read, so it is left as it is.');
   const merge=stored=>{
    const merged=new Map(stored),changes=new Map(rows),prefix=tray+'/'+slot+'/';
    const changed=key=>!merged.has(key)||seenIntegers.get(prefix+key)!==changes.get(key);
@@ -157,18 +161,45 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
    const records=await run('readonly',store=>store.getAll());
    const integers=new Map(),learned=new Map(),paint=new Map(),toyOptions=new Map();
    const profiles={integers,learned,paint,toyOptions};
+   // A row this build cannot read (the shape of another build, damage) stays in the database as it is and the game
+   // starts with that item's defaults: one row never fails a start, and nothing is deleted to recover. Each is named
+   // in the console. A row whose name this build does not know is passed over without a word, as before.
+   const skip=(row,what)=>{globalThis.console?.warn('Oddballz cannot read a saved row and leaves it as it is ('+what+'): '+String(row?.id));};
+   const whole=Number.isSafeInteger,text=value=>typeof value==='string';
    for(const row of records){
-    if(row.id.startsWith('slider/')){
-     const slot=row.id.slice(7);
-     slotRows.set(row.id,new Map(row.values));
-     for(const [id,value] of row.values)integers.set(slot+'/'+id,value);
-    }else if(row.id.startsWith('brain/'))learned.set(row.id.slice(6),row.brain);
-    else if(row.id.startsWith('paint/'))paint.set(row.id.slice(6),row.paint);
-    else if(/^toy\/(?:1|40|43|46|47|48|50|58|68|96|10[0-8]|129|138)$/.test(row.id))toyOptions.set(Number(row.id.slice(4)),row.value);
-    else if(row.id==='pop-box/imports')profiles.popBoxFiles=row.files;
-    else if(row.id==='pop-box/excluded')profiles.excludedPopBoxTunes=row.names;
-    else if(row.id.startsWith('egg-name/'))(profiles.eggNames??=new Map()).set(row.id.slice(9),row.text);
-    else if(row.id.startsWith('egg-notes/'))(profiles.eggNotes??=new Map()).set(row.id.slice(10),row.text);
+    const id=row?.id;
+    if(!text(id)){skip(row,'its name');continue;}
+    if(id.startsWith('slider/')){
+     const slot=id.slice(7),pairs=row.values;
+     if(!Array.isArray(pairs)||!pairs.every(pair=>Array.isArray(pair)&&pair.length===2)){unreadableSlots.add(id);skip(row,'the values of a slot');continue;}
+     slotRows.set(id,new Map(pairs));
+     for(const [key,value] of pairs){
+      if(whole(key)&&whole(value))integers.set(slot+'/'+key,value);
+      else skip(row,'value '+String(key));
+     }
+    }else if(id.startsWith('brain/')){
+     if(row.brain!==null&&typeof row.brain==='object')learned.set(id.slice(6),row.brain);else skip(row,'what an egg learned');
+    }else if(id.startsWith('paint/')){
+     if(text(row.paint))paint.set(id.slice(6),row.paint);else skip(row,'a coat');
+    }else if(/^toy\/(?:1|40|43|46|47|48|50|58|68|96|10[0-8]|129|138)$/.test(id)){
+     const key=Number(id.slice(4)),value=row.value;
+     if(Number.isFinite(value)||text(value)||typeof value==='boolean'||(key===1&&Array.isArray(value)&&value.every(Number.isInteger)))toyOptions.set(key,value);
+     else skip(row,'an option');
+    }else if(id==='pop-box/imports'){
+     if(row.files instanceof Map){
+      const files=profiles.popBoxFiles=new Map();
+      for(const [name,file] of row.files){
+       // A file that cannot be read is reported where it is read (app.js: the song is unavailable for the visit).
+       if(text(name))files.set(name,file);else skip(row,'a song name');
+      }
+     }else skip(row,'the imported songs');
+    }else if(id==='pop-box/excluded'){
+     if(Array.isArray(row.names))profiles.excludedPopBoxTunes=row.names.filter(text);else skip(row,'the songs left out');
+    }else if(id.startsWith('egg-name/')){
+     if(text(row.text))(profiles.eggNames??=new Map()).set(id.slice(9),row.text);else skip(row,'an egg name');
+    }else if(id.startsWith('egg-notes/')){
+     if(text(row.text))(profiles.eggNotes??=new Map()).set(id.slice(10),row.text);else skip(row,'egg notes');
+    }
    }
    if(!loaded){
     for(const [key,value] of integers)seenIntegers.set(key,value);
@@ -241,23 +272,23 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
     store.put({id,names:[...merged]});
    };
   }),
-  async addPopBoxSong(filename,file,stockCount){
-   let problem;
-   // Check and append in the same readwrite transaction across open tabs.
-   // IndexedDB copies Blob references when reading the catalogue.
+  // A build before 2026-11-22 kept the songs a player added to the Pop Box in one row here, 'pop-box/imports': a Map
+  // of '\songs\<name>' to the WAV file as a Blob. They are kept in the Local Files store now (local-files-runtime.js),
+  // which moves each song there and, once its copy is verified, takes it out of this row with this call: one
+  // transaction, which removes the name only while the row still holds a file of that size under it, and deletes the
+  // row with its last song. Answers whether the song was taken out. Nothing adds to the row any more.
+  async takePopBoxImport(filename,size){
+   let taken=false;
    await run('readwrite',store=>{
     const id='pop-box/imports',read=store.get(id);
     read.onsuccess=()=>{
-     const files=read.result?.files??new Map();
-     if([...files.keys()].some(key=>key.toUpperCase()===filename.toUpperCase()))
-      problem='A song with this name already exists.';
-     else if(files.size+stockCount>=popBoxCapacity)problem='The Pop Box song list is full.';
-     else if([...files.values()].reduce((total,blob)=>total+blob.size,file.size)>popBoxImportBytes)
-      problem='The Pop Box can keep up to 64 MiB of imported songs.';
-     else{files.set(filename,file);store.put({id,files});}
+     const files=read.result?.files;
+     if(!(files instanceof Map)||files.get(filename)?.size!==size)return;
+     files.delete(filename);taken=true;
+     if(files.size)store.put({id,files});else store.delete(id);
     };
    });
-   if(problem)throw Error(problem);
+   return taken;
   },
   async importEggProfile({tray,slot,values,name}){
    if(!Number.isSafeInteger(tray)||tray<1||!Number.isSafeInteger(slot)||slot<0)
@@ -336,14 +367,107 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
   },
   close:()=>db.close()});
 }
+// Back Up and Restore (backup.js, backup-page.js). What a player would lose of ODDBALLZ_DATABASE is every row
+// readCreatureProfiles reads but two: the version record (what wrote the database, written again at every start) and
+// 'pop-box/imports' (an older build's songs: files, which a backup carries as songs). These are the rows a backup holds
+// and a restore replaces, by their names: a slot's values, what an egg learned, a coat, a toy option, the tunes left
+// out of the box, an egg's name and its notes.
+export const oddballzBackupRowName=id=>typeof id==='string'&&(/^(?:slider|brain|paint|toy|egg-name|egg-notes)\/./.test(id)||id==='pop-box/excluded');
+// A database of this game opened only where the browser has it: the upgrade of a missing one is aborted, which
+// leaves none. Answers the connection, or null.
+function openExistingDatabase(indexedDB,name){
+ return new Promise(resolve=>{
+  const request=indexedDB.open(name);
+  request.onupgradeneeded=()=>request.transaction.abort();
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=event=>{event?.preventDefault?.();resolve(null);};
+ });
+}
+export async function oddballzDatabaseExists(name,{indexedDB=globalThis.indexedDB}={}){
+ if(!indexedDB||typeof name!=='string'||!name.startsWith(ODDBALLZ_STORAGE_PREFIX))return false;
+ const db=await openExistingDatabase(indexedDB,name);
+ db?.close();return Boolean(db);
+}
+// The player's rows as they are stored, in the order of their names, and the songs an older build's row still holds
+// (oldSongs: '\songs\<name>' to the file). Reads only: a browser without the database has neither, and gets none.
+export async function readOddballzBackupRows({indexedDB=globalThis.indexedDB}={}){
+ const found={rows:[],oldSongs:new Map()};
+ if(!indexedDB)return found;
+ const db=await openExistingDatabase(indexedDB,ODDBALLZ_DATABASE);
+ if(!db)return found;
+ try{
+  const records=await assetTransaction(db,STORE,'storage','readonly',(store,done)=>{
+   const read=store.getAll();read.onsuccess=()=>done(read.result);
+  });
+  for(const row of records){
+   if(oddballzBackupRowName(row?.id))found.rows.push(row);
+   else if(row?.id==='pop-box/imports'&&row.files instanceof Map)for(const [name,file] of row.files)if(typeof name==='string')found.oldSongs.set(name,file);
+  }
+  found.rows.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+  return found;
+ }finally{db.close();}
+}
+// Restore: the player's rows replaced as one set, in one transaction. Every stored row with such a name is deleted
+// and every row given is put, so the database holds the old set or the new one and never a mix; a row of another
+// name (the version record, an older build's songs, a row this build does not know) is left as it is. The rows are
+// checked by the caller (backup.js); only their names are checked again here.
+export async function replaceOddballzBackupRows(rows,{indexedDB=globalThis.indexedDB}={}){
+ if(!indexedDB)throw new DOMException('IndexedDB is unavailable.','NotSupportedError');
+ const names=new Set();
+ for(const row of rows){
+  if(!oddballzBackupRowName(row?.id)||names.has(row.id))throw TypeError('A backup row must be one of the player\'s saved rows, once.');
+  names.add(row.id);
+ }
+ const db=await new Promise((resolve,reject)=>{
+  const request=indexedDB.open(ODDBALLZ_DATABASE,1);
+  request.onblocked=()=>reject(Error('Oddballz storage is in use by another tab.'));
+  request.onupgradeneeded=()=>request.result.createObjectStore(STORE,{keyPath:'id'});
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+ });
+ try{
+  return await assetTransaction(db,STORE,'storage','readwrite',(store,done)=>{
+   const read=store.getAll();
+   read.onsuccess=()=>{
+    let removed=0;
+    for(const row of read.result)if(oddballzBackupRowName(row?.id)){store.delete(row.id);removed++;}
+    for(const row of rows)store.put(row);
+    done({rows:rows.length,removed});
+   };
+  });
+ }finally{db.close();}
+}
+// This game's settings keys of the browser's local storage, as a backup keeps them: every key with the game's prefix
+// (the sound levels and mutes, the photo options, the Picture Gallery's and the Welcome page's choices). The game
+// keeps no cache and nothing derived there. create(storage, accepts): the shared maker of a settings backup store
+// (shared/browser-backup-core.js createBackupSettingsStore), handed in so that this module needs none of that
+// module at a start. storage: the Storage, the window's own by default. Null where the browser denies it.
+export const oddballzSettingsKey=key=>typeof key==='string'&&key.startsWith(ODDBALLZ_STORAGE_PREFIX)&&/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/.test(key.slice(ODDBALLZ_STORAGE_PREFIX.length));
+export function oddballzSettingsBackupStore(create,{win=null,storage=null}={}){
+ try{return create(storage??win.localStorage,oddballzSettingsKey);}catch{return null;}
+}
+// What a restore did, said by the page that starts next (a restore ends in a reload): one sentence kept for this tab
+// alone. leave(text) answers whether it was kept; take() answers it once, or null.
+export function oddballzRestoreNotice(win){
+ const key=oddballzStorageName('restore-notice');
+ return{
+  leave(text){try{win.sessionStorage.setItem(key,String(text));return true;}catch{return false;}},
+  take(){
+   try{const text=win.sessionStorage.getItem(key);win.sessionStorage.removeItem(key);return typeof text==='string'&&text.length>0&&text.length<=4000?text:null;}
+   catch{return null;}
+  }};
+}
 export const ODDBALLZ_PHOTO_DATABASE=oddballzStorageName('photos.v1');
 export const ODDBALLZ_GALLERY_DATABASE=oddballzStorageName('gallery.v1');
 export const ODDBALLZ_EGG_PACK_DATABASE=oddballzStorageName('egg-packs.v1');
 export const ODDBALLZ_PORTRAIT_DATABASE=oddballzStorageName('egg-info-portraits.v1');
+// The player's own files (the songs added to the Pop Box): the Local Files store both games share, opened on this
+// name by local-files-runtime.js with the IndexedDB the page hands it.
+export const ODDBALLZ_LOCAL_FILES_DATABASE=oddballzStorageName('local-files.v1');
 const photoStore='photos';
 const photoName=name=>typeof name==='string'&&/^oddz(0|[1-9]\d*)\.bmp$/.test(name);
 
-// Photos and installed egg packs each open a separate database on demand.
+// Photos and Egg Info portraits each open a separate database on demand.
 // A creature-profile read never opens either asset database.
 async function openAssetDatabase(indexedDB,database,storeName,label){
  if(!indexedDB)throw new DOMException('IndexedDB is unavailable.','NotSupportedError');
@@ -422,48 +546,33 @@ export async function cachedOddballzPortrait(stem,generate,signal,indexedDB){
   }catch{return signal?.aborted?null:display;}
  }finally{db?.close();}
 }
-export async function openOddballzEggPackStorage({indexedDB=globalThis.indexedDB}={}){
- const db=await openAssetDatabase(indexedDB,ODDBALLZ_EGG_PACK_DATABASE,'packs','egg packs');
- const run=(mode,work)=>assetTransaction(db,'packs','egg pack',mode,work);
- return Object.freeze({
-  getEggPacks:base=>readPackRecord(run,'base/'+packDigest(base)).then(value=>value??[]),
-  getEggPackBlob:sha=>readPackRecord(run,'blob/'+packDigest(sha)).then(value=>value??null),
-  installEggPack:(base,pack,blobs,expectedCodes)=>installEggPack(run,base,pack,blobs,expectedCodes),
-  close:()=>db.close(),
+// A build before 2026-11-22 kept the eggs a player installed from prepared packs in this database, one 'base/<SHA-256>'
+// row per served manifest listing the packs and one Blob per file. Every egg ships now and no start reads it, so it is
+// deleted once every egg it names is shipped (shipped: the codes the served bundle hatches); a pack of another egg is
+// left alone. Creature profiles were never in it (they are in ODDBALLZ_DATABASE, by tray slot and code). A browser
+// without the database gets none: the upgrade of a missing one is aborted. True when the database was deleted.
+export async function removeOddballzInstalledEggPacks(shipped,{indexedDB=globalThis.indexedDB}={}){
+ if(!indexedDB)return false;
+ const db=await new Promise(resolve=>{
+  const request=indexedDB.open(ODDBALLZ_EGG_PACK_DATABASE);
+  request.onupgradeneeded=()=>request.transaction.abort();
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=event=>{event?.preventDefault?.();resolve(null);};
  });
-}
-function packDigest(value){
- if(typeof value!=='string'||!/^[0-9a-f]{64}$/.test(value))throw TypeError('Invalid Oddballz egg pack SHA-256.');
- return value;
-}
-function readPackRecord(run,key){
- return run('readonly',(store,done)=>{
-  const request=store.get(key);request.onsuccess=()=>done(request.result);
- });
-}
-// Pack parsing, descriptor verification and hashing happen before this call.
-// Blob/File references keep large payloads out of the manifest and profile scans.
-async function installEggPack(run,base,pack,blobs,expectedCodes){
- const key='base/'+packDigest(base),manifest=structuredClone(pack),code=manifest?.egg?.code;
- if(manifest?.format!=='oddballz-egg-pack-v1'||manifest.baseManifestSha256!==base||typeof code!=='string'||!/^[A-Z]{2}$/.test(code))
-  throw TypeError('Invalid Oddballz egg pack identity.');
- const payloads=new Map(blobs),expected=expectedCodes===undefined?null:new Set(expectedCodes);
- for(const [sha,blob] of payloads){
-  packDigest(sha);
-  if(!(blob instanceof Blob)||!blob.size)throw TypeError('Missing Oddballz egg pack blob.');
- }
- await run('readwrite',(store,_done,abort)=>{
-  const read=store.get(key);
-  read.onsuccess=()=>{
-   try{
-    const packs=read.result??[];
-    if(expected&&(expected.size!==packs.length||packs.some(p=>!expected.has(p.egg.code))))
-     throw Object.assign(Error('Installed Oddballz egg packs changed in another tab.'),{code:'oddballz-egg-roster-changed'});
-    if(packs.some(p=>p.egg.code===code))throw Error('Oddballz egg pack is already installed.');
-    for(const [sha,blob] of payloads)store.put(blob,'blob/'+sha);
-    store.put([...packs,manifest],key);
-   }catch(error){abort(error);}
-  };
+ if(!db)return false;
+ let codes;
+ try{
+  const rows=await assetTransaction(db,'packs','egg pack','readonly',(store,done)=>{
+   const read=store.getAll();read.onsuccess=()=>done(read.result);
+  });
+  codes=rows.flatMap(row=>Array.isArray(row)?row.map(pack=>pack?.egg?.code):[]);
+ }catch{return false;}
+ finally{db.close();}
+ const ships=new Set(shipped);
+ if(!codes.every(code=>ships.has(code)))return false;
+ return new Promise(resolve=>{
+  const request=indexedDB.deleteDatabase(ODDBALLZ_EGG_PACK_DATABASE);
+  request.onsuccess=()=>resolve(true);request.onerror=request.onblocked=()=>resolve(false);
  });
 }
 
@@ -482,7 +591,7 @@ export async function readOddballzAutoPhoto(name,{indexedDB=globalThis.indexedDB
 
 // Remove Oddballz databases and the game's prefixed cache and settings keys.
 export async function resetOddballzStorage({storage,indexedDB=globalThis.indexedDB,cacheStorage=(()=>{try{return globalThis.caches??null;}catch{return null;}})()}){
- for(const name of [ODDBALLZ_DATABASE,ODDBALLZ_PHOTO_DATABASE,ODDBALLZ_GALLERY_DATABASE,ODDBALLZ_EGG_PACK_DATABASE,ODDBALLZ_PORTRAIT_DATABASE])await new Promise((resolve,reject)=>{
+ for(const name of [ODDBALLZ_DATABASE,ODDBALLZ_PHOTO_DATABASE,ODDBALLZ_GALLERY_DATABASE,ODDBALLZ_EGG_PACK_DATABASE,ODDBALLZ_PORTRAIT_DATABASE,ODDBALLZ_LOCAL_FILES_DATABASE])await new Promise((resolve,reject)=>{
   const request=indexedDB.deleteDatabase(name);
   request.onsuccess=()=>resolve();request.onerror=()=>reject(request.error);request.onblocked=()=>reject(Error('Oddballz storage is in use by another tab.'));
  });

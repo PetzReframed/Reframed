@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createOddballzFilmstripPlayer,createOddballzSprite,moveOddballzSprite} from '../../web/oddballz/egg.js';
-import {startOddballzPopBoxSong,tickOddballzPopBox} from '../../web/oddballz/pop-box.js';
+import {createOddballzPopBoxJukeboxControl,startOddballzPopBoxSong,tickOddballzPopBox} from '../../web/oddballz/pop-box.js';
 import {initializeJackHead,stopOddballzPhysicalSound} from '../../web/oddballz/physical-owner.js';
 import {createOddballzShelfSound} from '../../web/oddballz/shelf-sound.js';
 import {createOddballzSoundOwner} from '../../web/oddballz/sound-queue.js';
@@ -112,4 +112,39 @@ test('Physical +1c4 silences a looped sample that emptying the queue alone would
  stopOddballzPhysicalSound(box);
  assert.deepEqual(s.sounding(),[]);
  assert.equal(s.output.samplesPlaying(),0);
+});
+
+// The panel (pop-box.js createOddballzPopBoxJukeboxControl) on the box's real sound owner and the mixing output.
+test('the panel\'s Play, Pause and track changes are heard as the box does them, and the tune still ends by Song Length',()=>{
+ const s=stage(),{box}=s;s.w.retail=true;
+ const control=createOddballzPopBoxJukeboxControl(box,s.w);
+ assert.equal(control.command('play').state,'playing');
+ assert.deepEqual(s.sounding(),['tune']);assert.deepEqual(s.events,[117]);
+ for(let i=0;i<10;i++)s.tick();
+ assert.deepEqual(s.sounding(),['tune']);
+ assert.equal(control.command('pause').state,'stopped');
+ assert.deepEqual(s.sounding(),[],'Pause silences the tune and plays no cue');assert.equal(s.events.at(-1),118);
+ for(let i=0;i<10;i++)s.tick();
+ assert.deepEqual(s.sounding(),[],'a stopped box queues nothing');assert.equal(box.sound.count,0);
+ control.command('next');assert.deepEqual(s.sounding(),['tune']);
+ control.command('select',0);
+ assert.deepEqual(s.sounding(),['tune'],'a change of tune leaves one tune sounding');
+ assert.deepEqual(s.events.slice(-3),[117,118,117]);
+ // Jingle: after 100 updates the lid opens (the fixed draw is not the 1 in 5 reset) and the head comes out.
+ for(let i=0;i<140;i++)s.tick();
+ assert.equal(s.sounding().includes('tune'),false);
+ assert.deepEqual([box.field7fc7,box.field7fd3],[0,1]);assert.ok(s.events.includes(119));
+});
+
+test('Repeat all is heard as pop, a pause for the cue, then the next tune with the head out',()=>{
+ const s=stage(),{box}=s;s.w.retail=true;
+ const control=createOddballzPopBoxJukeboxControl(box,s.w);
+ control.command('repeat',1);control.command('play');
+ let updates=0;while(!box.field7fd3&&updates<140){s.tick();updates++;}
+ assert.equal(box.field7fd3,1,'the head came out by Song Length');
+ assert.deepEqual(s.sounding(),['cue'],'the pop cue, the tune stopped by the release');
+ updates=0;while(!box.field7fc7&&updates<60){s.tick();updates++;}
+ assert.equal(box.field7fc7,1);assert.ok(updates>=20,'the cue had its time: '+updates);
+ assert.deepEqual(s.sounding(),['tune'],'one tune, the cue over');
+ assert.deepEqual(s.events.filter(event=>[117,119].includes(event)),[117,119,117]);
 });

@@ -4,6 +4,9 @@ Confirmed Discord message IDs and their exact entries are kept in cumulative
 GitHub Actions receipt artifacts. Empty tracking means the entire history is unposted.
 Each acknowledged message is saved before sending the next; retries resume from
 those receipts. No game-branch files or changelog sources are rewritten.
+
+Each game is announced by its own run of this tool (--game): its own dated files, its name in the cards' titles, its
+page as their link, and its own receipt artifacts and receipt step, so one game's history never stands for the other's.
 """
 from __future__ import annotations
 import argparse
@@ -36,6 +39,12 @@ TRIES, LONGEST_WAIT = 5, 30.0
 AGENT = 'Petz5Reframed-changelog/1 (Python urllib)'
 WEBHOOK = re.compile(r'https://(?:(?:canary|ptb)\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[A-Za-z0-9_-]+')
 NO_WEBHOOK = 'CHANGELOG_DISCORD_WEBHOOK is not set'
+# What differs by game. Petz 5's names are the ones its receipts have always had; page is the game's address below
+# GAME_PUBLIC_URL (the site's address, Petz 5's page).
+GAMES = {'petz': {'title': TITLE, 'prefix': RECEIPT_PREFIX, 'file': RECEIPT_FILE, 'step': RECEIPT_STEP, 'page': ''},
+         'oddballz': {'title': 'Oddballz {}', 'prefix': 'oddballz-changelog-delivery-receipt-',
+                      'file': 'oddballz-changelog-delivery-receipt.json',
+                      'step': 'Preserve confirmed Oddballz delivery receipts', 'page': 'oddballz/'}}
 
 
 class PublishError(Exception):
@@ -50,7 +59,7 @@ def key(entry):
     return entry['date'], entry['type'], entry['message']
 
 
-def date_cards(entry, link=None):
+def date_cards(entry, link=None, title=TITLE):
     """Keep each card's exact entries beside its display text for per-message receipts."""
     cards, text, changes = [], '', []
     for change in entry['changes']:
@@ -62,7 +71,7 @@ def date_cards(entry, link=None):
         text = joined
         changes.append({'date': entry['date'], **change})
     cards.append((text, changes))
-    first = {'title': TITLE.format(entry['date']), **({'url': link} if link else {})}
+    first = {'title': title.format(entry['date']), **({'url': link} if link else {})}
     return [({'description': text, **(first if i == 0 else {})}, changes) for i, (text, changes) in enumerate(cards)]
 
 
@@ -70,10 +79,10 @@ def date_embeds(entry, link=None):
     return [embed for embed, _ in date_cards(entry, link)]
 
 
-def message_batches(entries, link=None):
+def message_batches(entries, link=None, title=TITLE):
     batches, embeds, lines, total = [], [], [], 0
     for entry in entries:
-        for embed, changes in date_cards(entry, link):
+        for embed, changes in date_cards(entry, link, title):
             units = size(embed.get('title', '')) + size(embed['description'])
             if embeds and (len(embeds) == EMBEDS or total + units > TOTAL):
                 batches.append({'payload': {'embeds': embeds, 'allowed_mentions': {'parse': []}}, 'entries': lines})
@@ -220,8 +229,8 @@ def validate_state(value):
 
 class ReceiptHistory:
     """Read only trusted build receipts, including partial deliveries from failed attempts."""
-    def __init__(self, env, request=http):
-        self.env, self.request = env, request
+    def __init__(self, env, request=http, game=GAMES['petz']):
+        self.env, self.request, self.game = env, request, game
         if not env.get('GITHUB_TOKEN') or not env.get('GITHUB_REPOSITORY'):
             raise PublishError('GITHUB_TOKEN and GITHUB_REPOSITORY are needed for Discord delivery tracking.')
         self.base = (env.get('GITHUB_API_URL') or 'https://api.github.com') + '/repos/' + env['GITHUB_REPOSITORY'] + '/'
@@ -247,7 +256,7 @@ class ReceiptHistory:
             artifacts = self.get(f'actions/artifacts?per_page=100&page={page}')['artifacts']
             for artifact in sorted(artifacts, key=lambda item: item['id'], reverse=True):
                 run_id = (artifact.get('workflow_run') or {}).get('id')
-                if not re.fullmatch(re.escape(RECEIPT_PREFIX) + str(run_id) + r'-\d+', artifact.get('name', '')):
+                if not re.fullmatch(re.escape(self.game['prefix']) + str(run_id) + r'-\d+', artifact.get('name', '')):
                     continue
                 if not self.trusted(self.get(f'actions/runs/{run_id}')):
                     continue
@@ -256,9 +265,9 @@ class ReceiptHistory:
                 raw = self.get(f'actions/artifacts/{artifact["id"]}/zip', raw=True)
                 try:
                     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-                        if archive.namelist() != [RECEIPT_FILE] or archive.getinfo(RECEIPT_FILE).file_size > MAX_RESPONSE:
+                        if archive.namelist() != [self.game['file']] or archive.getinfo(self.game['file']).file_size > MAX_RESPONSE:
                             raise PublishError('Invalid delivery receipt archive.')
-                        return validate_state(json.loads(archive.read(RECEIPT_FILE), object_pairs_hook=changelog.unique_object))
+                        return validate_state(json.loads(archive.read(self.game['file']), object_pairs_hook=changelog.unique_object))
                 except (zipfile.BadZipFile, ValueError) as error:
                     raise PublishError('Unreadable delivery receipt; refusing to reset history.') from error
             if len(artifacts) < 100:
@@ -271,20 +280,21 @@ class ReceiptHistory:
             if not self.trusted(run):
                 continue
             jobs = self.get(f'actions/runs/{run["id"]}/jobs?filter=all&per_page=100')['jobs']
-            if any(job.get('name') == 'announce-changelog' and any(step.get('name') == RECEIPT_STEP and step.get('conclusion') == 'success'
+            if any(job.get('name') == 'announce-changelog' and any(step.get('name') == self.game['step'] and step.get('conclusion') == 'success'
                     for step in job.get('steps', [])) for job in jobs):
                 raise PublishError('A build saved delivery receipts, but they are missing. Restore a backup before posting.')
         return {'version': 1, 'deliveries': []}
 
 
-def publish(directory, receipt_path, env, request=http, sleep=time.sleep, say=print):
+def publish(directory, receipt_path, env, request=http, sleep=time.sleep, say=print, game=GAMES['petz']):
     url = webhook_address(env.get('CHANGELOG_DISCORD_WEBHOOK'))
     shown = changelog.read_changelog(directory)
     commit, run_id = env.get('GITHUB_SHA', ''), env.get('GITHUB_RUN_ID', '')
     if not re.fullmatch(r'[0-9a-f]{40}', commit) or not run_id.isdigit():
         raise PublishError('GITHUB_SHA and GITHUB_RUN_ID are needed to identify the published build.')
-    state = ReceiptHistory(env, request).read()
-    batches = message_batches(choose(shown, state), game_link(env.get('GAME_PUBLIC_URL')))
+    state = ReceiptHistory(env, request, game).read()
+    link = game_link(env.get('GAME_PUBLIC_URL'))
+    batches = message_batches(choose(shown, state), link and game['page'] and link.rstrip('/') + '/' + game['page'] or link, game['title'])
     # Carry the confirmed history into every build, including those with no new changes.
     receipt_path.write_text(json.dumps(state, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     if env.get('GITHUB_OUTPUT'):
@@ -311,11 +321,12 @@ def publish(directory, receipt_path, env, request=http, sleep=time.sleep, say=pr
 
 def main(argv=None, env=os.environ, request=http, sleep=time.sleep, say=print):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--directory', type=Path, default=changelog.ROOT)
+    parser.add_argument('--game', choices=sorted(GAMES), default='petz', help='whose changes to announce')
+    parser.add_argument('--directory', type=Path, help="the game's dated files (default: its own folder)")
     parser.add_argument('--receipt', type=Path, required=True, help='backup of confirmed deliveries for this build')
     args = parser.parse_args(argv)
     try:
-        publish(args.directory, args.receipt, env, request, sleep, say)
+        publish(args.directory or changelog.game_root(args.game), args.receipt, env, request, sleep, say, GAMES[args.game])
     except (PublishError, changelog.ChangelogError, ValueError, KeyError, TypeError) as error:
         print(f'publish_changelog_discord: {error}', file=sys.stderr)
         return 1

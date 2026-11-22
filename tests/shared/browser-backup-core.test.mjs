@@ -1,0 +1,169 @@
+// The parts of Back Up and Restore no game owns (web/shared/browser-backup-core.js): a game's settings keys as one
+// set, the settings member's checks, an archive opened under a game's member rule with another game's backup told
+// apart by its mark, and a backup's Local Files list checked against its members. Also the transfer window's
+// non-modal form (web/shared/browser-player-transfer-panel.js), which Oddballz uses. Petz 5's own use of these is
+// tests/petz/browser-player-backup.test.mjs and tests/petz/browser-player-transfer-panel.test.mjs.
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createBackupArchiveWriter,crc32} from '../../web/shared/browser-file-backup.js';
+import {GAME_BACKUP_LIST,GAME_BACKUP_FORMATS,backupExactKeys,backupDigest,openGameBackupArchive,createBackupSettingsStore,backupSettingsBytes,readBackupSettingsMember,localFileBackupEntries} from '../../web/shared/browser-backup-core.js';
+import {createBrowserPlayerTransferPanel} from '../../web/shared/browser-player-transfer-panel.js';
+
+const encode=value=>new TextEncoder().encode(JSON.stringify(value));
+function archive(manifest,members={}){
+ const writer=createBackupArchiveWriter();
+ writer.add(GAME_BACKUP_LIST,{bytes:encode(manifest)});
+ for(const [path,bytes] of Object.entries(members))writer.add(path,{bytes});
+ return new File(writer.finish(),'backup.zip',{type:'application/zip'});
+}
+function memoryStorage(entries=[]){
+ const values=new Map(entries);
+ return{values,get length(){return values.size;},key:i=>[...values.keys()][i]??null,getItem:key=>values.get(key)??null,setItem(key,value){values.set(key,String(value));},removeItem(key){values.delete(key);}};
+}
+
+test('the marks of the two games differ, and exact keys are exact',()=>{
+ assert.deepEqual(GAME_BACKUP_FORMATS,{petz:'petz-player-backup',oddballz:'oddballz-player-backup'});assert.equal(GAME_BACKUP_LIST,'backup.json');
+ assert.ok(backupExactKeys({b:1,a:2},['a','b']));
+ for(const value of [{a:1},{a:1,b:2,c:3},null,[],'ab'])assert.equal(backupExactKeys(value,['a','b']),false);
+});
+
+test('a settings store reads a game\'s keys in key order and replaces them as one set',()=>{
+ const storage=memoryStorage([['game.b','2'],['other.x','kept'],['game.a','1']]),store=createBackupSettingsStore(storage,key=>key.startsWith('game.'));
+ assert.deepEqual(store.loadEntries(),[['game.a','1'],['game.b','2']]);
+ assert.deepEqual(store.restoreEntries([['game.c','3']]),{keys:1});
+ assert.deepEqual([...storage.values].sort(),[['game.c','3'],['other.x','kept']]);
+ assert.throws(()=>createBackupSettingsStore({},()=>true),TypeError);
+});
+
+test('a settings write that fails puts the previous keys back',()=>{
+ const storage=memoryStorage([['game.a','1'],['game.b','2'],['other.x','kept']]),set=storage.setItem.bind(storage);
+ let refuse=true;
+ storage.setItem=(key,value)=>{if(refuse&&key==='game.z'){refuse=false;throw Object.assign(Error('full'),{name:'QuotaExceededError'});}set(key,value);};
+ const store=createBackupSettingsStore(storage,key=>key.startsWith('game.'));
+ assert.throws(()=>store.restoreEntries([['game.y','9'],['game.z','8']]),/full/);
+ assert.deepEqual([...storage.values].sort(),[['game.a','1'],['game.b','2'],['other.x','kept']]);
+});
+
+test('a settings member is checked against its row, its format and every pair',async()=>{
+ const entries=[['game.a','1'],['game.b','2']],bytes=backupSettingsBytes('game-settings',entries),id=await backupDigest(bytes),row={id,size:bytes.length,keys:2};
+ const options={format:'game-settings',accepts:key=>typeof key==='string'&&key.startsWith('game.')};
+ assert.deepEqual(readBackupSettingsMember(row,bytes,id,options),entries);
+ assert.throws(()=>readBackupSettingsMember(row,undefined,undefined,options),/missing or malformed entry/);
+ assert.throws(()=>readBackupSettingsMember({...row,size:1},bytes,id,options),/missing or malformed entry/);
+ assert.throws(()=>readBackupSettingsMember({...row,extra:1},bytes,id,options),/missing or malformed entry/);
+ assert.throws(()=>readBackupSettingsMember(row,bytes,'0'.repeat(64),options),/missing or malformed entry/);
+ assert.throws(()=>readBackupSettingsMember(row,bytes,id,{...options,format:'another'}),/not a supported settings list/);
+ const bad=async list=>{const b=backupSettingsBytes('game-settings',list),i=await backupDigest(b);return()=>readBackupSettingsMember({id:i,size:b.length,keys:list.length},b,i,options);};
+ assert.throws(await bad([['other.a','1']]),/malformed, foreign or duplicate key/);
+ assert.throws(await bad([['game.a','1'],['game.a','2']]),/malformed, foreign or duplicate key/);
+ assert.throws(await bad([['game.a',1]]),/malformed, foreign or duplicate key/);
+ const text=new TextEncoder().encode('{not json'),textId=await backupDigest(text);
+ assert.throws(()=>readBackupSettingsMember({id:textId,size:text.length,keys:1},text,textId,options),/not readable/);
+});
+
+test('an archive opens under the game\'s member rule, and another game\'s backup is refused by its mark',async()=>{
+ const rule=/^(?:backup\.json|Mine\/[a-z.]+)$/,foreign=mark=>mark==='theirs'?'This is their backup.':null;
+ const mine=await openGameBackupArchive(archive({format:'mine'},{'Mine/a.txt':encode(1)}),rule,foreign);
+ assert.deepEqual(mine.manifest,{format:'mine'});assert.deepEqual([...mine.members.keys()],['Mine/a.txt']);
+ // Their members do not pass this game's rule: the mark is read and the refusal says whose backup it is.
+ await assert.rejects(openGameBackupArchive(archive({format:'theirs'},{'Theirs/a.txt':encode(1)}),rule,foreign),{message:'This is their backup.'});
+ // Their backup may hold only members this rule allows: the mark still refuses it.
+ await assert.rejects(openGameBackupArchive(archive({format:'theirs'},{'Mine/a.txt':encode(1)}),rule,foreign),{message:'This is their backup.'});
+ // A mark that says nothing leaves the container's own refusal, unchanged.
+ await assert.rejects(openGameBackupArchive(archive({format:'unknown'},{'Else/a.txt':encode(1)}),rule,foreign),/Invalid file library backup: unsafe, unexpected, or duplicate ZIP path\./);
+ await assert.rejects(openGameBackupArchive(archive({},{'Else/a.txt':encode(1)}),rule,foreign),/unsafe, unexpected, or duplicate ZIP path/);
+ await assert.rejects(openGameBackupArchive(new File([new Uint8Array(64)],'x.zip'),rule,foreign),/Invalid file library backup: missing ZIP end record\./);
+ // A game may refuse every mark but its own, an absent one too.
+ const strict=mark=>mark==='mine'?null:'Not mine.';
+ await assert.rejects(openGameBackupArchive(archive({},{'Else/a.txt':encode(1)}),rule,strict),{message:'Not mine.'});
+ await assert.rejects(openGameBackupArchive(archive({other:1}),rule,strict),{message:'Not mine.'});
+ assert.deepEqual((await openGameBackupArchive(archive({format:'mine'}),rule,strict)).manifest,{format:'mine'});
+});
+
+test('a backup\'s local files are checked against their members before anything is written',async()=>{
+ const song=Uint8Array.from({length:300},(_,i)=>i%251),other=Uint8Array.from({length:120},(_,i)=>(i*7)%256),id=await backupDigest(song),otherId=await backupDigest(other);
+ const members=new Map([['Songs/a.wav',{blob:new Blob([song]),crc:crc32(song)}],['Songs/b.wav',{bytes:other}]]),read=async member=>members.get(member)??null;
+ const checked=[];
+ const options={limits:{files:4,totalBytes:1000},
+  place:path=>path.startsWith('songs\\')&&path.length>6?{folder:'songs',name:path.slice(6),member:'Songs/'+path.slice(6)}:null,
+  check:(folder,name,bytes)=>{checked.push(['whole',name,bytes.length]);if(name==='bad.wav')throw Object.assign(Error('no'),{code:'wave'});},
+  checkHead:(folder,name,head,size)=>{checked.push(['head',name,head.length,size]);}};
+ const entry=(path,bytesId,size)=>({id:bytesId,path,size,ctime:5,mtime:6});
+ const entries=await localFileBackupEntries([entry('songs\\a.wav',id,300),entry('songs\\b.wav',otherId,120)],read,options);
+ assert.deepEqual(entries.map(e=>[e.key,e.folder,e.name,e.id,e.size,e.stat,e.member,e.blob.size]),
+  [['songs\\a.wav','songs','a.wav',id,300,{mtime:6,ctime:5},'Songs/a.wav',300],['songs\\b.wav','songs','b.wav',otherId,120,{mtime:6,ctime:5},'Songs/b.wav',120]]);
+ // A stored member is judged by its first 64 bytes and its size, one read whole by the whole check.
+ assert.deepEqual(checked,[['head','a.wav',64,300],['whole','b.wav',120]]);
+ const refused=(list,message,reader=read,given=options)=>assert.rejects(localFileBackupEntries(list,reader,given),message);
+ await refused(null,/missing or malformed entries/);
+ await refused([{...entry('songs\\a.wav',id,300),extra:1}],/missing or malformed entries/);
+ await refused([entry('songs\\a.wav','xyz',300)],/missing or malformed entries/);
+ await refused([entry('songs\\a.wav',id,0)],/missing or malformed entries/);
+ await refused([entry('elsewhere\\a.wav',id,300)],/a path this game does not keep/);
+ await refused([entry('songs\\a.wav',id,300),entry('songs\\A.WAV',id,300)],/duplicate filenames/);
+ await refused([entry('songs\\none.wav',id,300)],/do not match its backup\.json list/);
+ await refused([entry('songs\\a.wav',id,299)],/size mismatch/);
+ await refused([entry('songs\\a.wav',otherId,300)],/checksum mismatch/);
+ await refused([entry('songs\\b.wav',id,120)],/checksum mismatch/);
+ await refused([entry('songs\\a.wav',id,300)],/ZIP CRC mismatch/,async()=>({blob:new Blob([song]),crc:1}));
+ await refused([{...entry('songs\\a.wav',id,300),ctime:1.5}],/malformed file times/);
+ members.set('Songs/bad.wav',{bytes:other});
+ await refused([entry('songs\\bad.wav',otherId,120)],/holds a file the game cannot use: bad\.wav \(wave\)/);
+ await refused([entry('songs\\a.wav',id,300),entry('songs\\b.wav',otherId,120)],/keeps at most 1 of them/,read,{...options,limits:{files:1,totalBytes:1000}});
+ await refused([entry('songs\\a.wav',id,300),entry('songs\\b.wav',otherId,120)],/keeps at most/,read,{...options,limits:{files:4,totalBytes:400}});
+});
+
+// The transfer window on a small model of a page: elements with children, listeners and the two ways a dialog opens.
+function page(){
+ const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{CSSStyleSheet:class{replaceSync(text){this.text=text;}},URL:{createObjectURL:()=>'blob:made',revokeObjectURL(){}}}};
+ doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,textContent:'',parentElement:null,opened:[],
+  append(...children){for(const child of children)this.appendChild(child);},appendChild(child){child.parentElement=this;this.children.push(child);return child;},
+  insertBefore(child,before){child.parentElement=this;this.children.splice(this.children.indexOf(before),0,child);return child;},
+  remove(){const list=this.parentElement?.children;if(list)list.splice(list.indexOf(this),1);this.parentElement=null;},
+  showModal(){this.open=true;this.opened.push('modal');},show(){this.open=true;this.opened.push('beside');},close(){this.open=false;},
+  setAttribute(key,value){this.attributes[key]=value;},getAttribute(key){return this.attributes[key];},
+  get isConnected(){return this===doc.root||Boolean(this.parentElement?.isConnected);},
+  addEventListener(type,fn){if(!this.listeners.has(type))this.listeners.set(type,[]);this.listeners.get(type).push(fn);},
+  fire(type,event={}){event.preventDefault??=()=>{event.prevented=true;};for(const fn of this.listeners.get(type)??[])fn(event);return event;},
+  focus(){doc.activeElement=this;}});
+ doc.root=doc.createElement('main');
+ const all=(node=doc.root,out=[])=>{for(const child of node.children){out.push(child);all(child,out);}return out;};
+ return{doc,all,dialog:()=>doc.root.children.find(node=>node.tag==='dialog')};
+}
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+
+test('the transfer window opens beside a running game when asked, with the game\'s own sentences, and tells the page of its element',async()=>{
+ const f=page(),seen=[],keys=[],t=key=>{keys.push(key);return key;};
+ let made={file:{name:'made.zip'}};
+ const panel=createBrowserPlayerTransferPanel({container:f.doc.root,backup:async()=>made,restore:async()=>false,i18n:{t},modal:false,onDialog:dialog=>seen.push(dialog),titles:{backup:'game.backup.title',restore:'game.restore.title',none:'game.backup.none'}});
+ panel.open('backup');
+ const dialog=f.dialog();
+ assert.deepEqual(dialog.opened,['beside']);assert.deepEqual(seen,[dialog]);assert.equal(dialog.dataset.playerTransfer,'backup');
+ assert.ok(keys.includes('game.backup.title'));assert.equal(keys.includes('backup.title'),false);
+ await settle();
+ assert.equal(f.all().filter(node=>node.tag==='a').map(node=>node.download).join(),'made.zip');
+ dialog.fire('cancel');assert.equal(f.dialog(),undefined);
+ // Nothing to back up: the game's sentence, not Petz 5's.
+ made=false;panel.open('backup');await settle();
+ assert.ok(f.all().some(node=>node.textContent==='game.backup.none'));assert.equal(keys.includes('backup.none'),false);
+ f.dialog().fire('cancel');
+ // A restore that is refused opens the window again, beside the game as before.
+ panel.open('restore');
+ const again=f.dialog(),input=f.all().find(node=>node.tag==='input'),use=f.all().find(node=>node.textContent==='transfer.restoreReload');
+ assert.ok(keys.includes('game.restore.title'));
+ input.files=[{name:'backup.zip'}];input.fire('change');use.fire('click');assert.equal(again.open,false);
+ await settle();
+ assert.deepEqual(again.opened,['beside','beside']);assert.equal(again.open,true);
+});
+
+test('the transfer window is modal for a caller that asks nothing else, with Petz 5\'s sentences',async()=>{
+ const f=page(),keys=[];
+ const panel=createBrowserPlayerTransferPanel({container:f.doc.root,backup:async()=>false,restore:async()=>false,i18n:{t:key=>{keys.push(key);return key;}}});
+ panel.open('backup');assert.deepEqual(f.dialog().opened,['modal']);
+ await settle();
+ assert.ok(keys.includes('backup.title'));assert.ok(f.all().some(node=>node.textContent==='backup.none'));
+ // A page may answer each time the window is shown (Oddballz: beside a running playpen, modal before its start).
+ const g=page();let running=false;
+ const asked=createBrowserPlayerTransferPanel({container:g.doc.root,backup:async()=>false,restore:async()=>false,i18n:{t:key=>key},modal:()=>!running});
+ asked.open('restore');assert.deepEqual(g.dialog().opened,['modal']);g.dialog().fire('cancel');
+ running=true;asked.open('restore');assert.deepEqual(g.dialog().opened,['beside']);
+});

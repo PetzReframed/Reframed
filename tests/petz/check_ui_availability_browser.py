@@ -147,7 +147,7 @@ def main():
                     page.route('**/api/runtime-config', lambda route: route.fulfill(status=503, body='unavailable'))
                     page.goto(origin)
                     status = page.get_by_role('alert')
-                    expect(status).to_have_text('The game could not load. Check the server configuration and reload. Browser diagnostics', timeout=LOAD)
+                    expect(status).to_have_text('The game could not load. Check the server configuration and reload. Cannot load deployment settings. Browser diagnostics', timeout=LOAD)
                     expect(status.get_by_role('link', name='Browser diagnostics')).to_have_attribute('href', '/petz/diagnostics.html')
                     expect(page.get_by_role('button')).to_have_count(0)
                     print('PASS: Run disabled without a start, command and system command guard, restore button, menu bar, '

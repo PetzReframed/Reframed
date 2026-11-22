@@ -24,14 +24,12 @@ on:
       - 'deploy/check_oddballz_image.py'
       - 'tests/shared/browser_gallery_replacement.py'
       - 'tests/oddballz/check_browser_oddballz_playpen.py'
-      - 'tests/oddballz/check_browser_oddballz_egg_install.py'
       - 'tests/oddballz/test_browser_oddballz_dynaroo_oracle.py'
       - 'tests/shared/test_game_chooser.py'
       - 'tests/oddballz/oddballz-*.mjs'
       - 'tests/oddballz/oddballz-playpen-ci.sh'
       - 'tests/oddballz/oddballz_stage_pins.mjs'
       - 'tests/oddballz/test_oddballz_bundle.py'
-      - 'tests/oddballz/test_oddballz_egg_pack.py'
       - 'tests/oddballz/test_oddballz_food_bundle.py'
       - 'tests/shared/browser_launch_guard.py'
 permissions:
@@ -69,7 +67,7 @@ jobs:
           python -m pip install 'playwright==1.65.2' 'pefile==2024.8.26'
           python -m playwright install --with-deps chromium webkit
       - name: Check hatch rendering and Scary roar bundle provenance
-        run: python -m unittest tests.oddballz.test_oddballz_egg_pack tests.oddballz.test_browser_oddballz_dynaroo_oracle tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_install_grinnz_registers_original_tag_models_scripts_transforms_and_present_voices tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_scary_roar_slots_export_egg_owned_waves_with_retail_extension_and_silent_missing_files tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_original_zott_recall_resolves_five_egg_local_waves tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_order_dialog_preserves_verified_retail_template_and_omits_absent_module tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_startup_walkthrough_exports_four_dialogs_and_five_program_bitmap_recipes tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_help_exports_the_authenticated_disk_file_only_for_the_prepared_playpen tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_advertised_egg_info_portrait_preserves_common_model_and_texture_identity tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_stage_contents_exports_existing_eye_action_21_waves
+        run: python -m unittest tests.oddballz.test_browser_oddballz_dynaroo_oracle tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_grinnz_registers_original_tag_models_scripts_transforms_and_present_voices tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_scary_roar_slots_export_egg_owned_waves_with_retail_extension_and_silent_missing_files tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_original_zott_recall_resolves_five_egg_local_waves tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_order_dialog_preserves_verified_retail_template_and_omits_absent_module tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_startup_walkthrough_exports_four_dialogs_and_five_program_bitmap_recipes tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_help_exports_the_authenticated_disk_file_only_for_the_prepared_playpen tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_advertised_egg_info_portrait_preserves_common_model_and_texture_identity tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_stage_contents_exports_existing_eye_action_21_waves
       - name: Compare all seven first-start Walret stage frames
         env:
           REQUIRED_NODE_TEST: the stages the browser check compares
@@ -79,20 +77,13 @@ jobs:
             --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr \
             --test-name-pattern="$REQUIRED_NODE_TEST" tests/oddballz/oddballz-creature.test.mjs
       - name: Check Chromium retail play, phone Info taps and Chromium multi-touch Toy Options
-        id: retail-playpen
         env:
           PETZ_CHECK_WEBKIT: '1'
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/oddballz-playpen"
           python -u -m tests.oddballz.check_browser_oddballz_playpen --server production --browser chromium --include-food --touch-info \
-            --install-egg GZ --install-egg NV --install-egg SM --install-egg DA --install-egg PF --install-egg JE --check-egg-pack 2 \
-            --keep-egg-pack-fixtures "$RUNNER_TEMP/oddballz-install-fixtures" \
             --out "$RUNNER_TEMP/oddballz-playpen" 2>&1 | tee "$RUNNER_TEMP/oddballz-playpen/browser.log"
-      - name: Install real Skorch and Jester egg packs through the Chromium File menu
-        if: ${{ !cancelled() && steps.retail-playpen.outcome != 'skipped' }}
-        timeout-minutes: 12
-        run: python -u -m tests.oddballz.check_browser_oddballz_egg_install --fixtures "$RUNNER_TEMP/oddballz-install-fixtures" --out "$RUNNER_TEMP/oddballz-playpen/local-egg-install.json"
       - name: Retain browser results and screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

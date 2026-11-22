@@ -273,7 +273,9 @@ def close_dialog(page,tap=False):
  page.locator(photo.DIALOG).wait_for(state='detached',timeout=60000)
 def keep(page,name,tap=False):
  """The open dialog's photo, kept under that name: the dialog is closed and the stored bytes are answered."""
- assert kept(page)==name,kept(page);close_dialog(page,tap)
+ got=kept(page)
+ if got!=name:raise AssertionError({'kept':got,'expected':name,'format':native(page,FORMAT),'stored':[r['name']for r in page.evaluate(photo.STORED_PHOTOS)]})
+ close_dialog(page,tap)
  for _ in range(240):
   rows={r['name']:bytes(r['bytes'])for r in page.evaluate(photo.STORED_PHOTOS)}
   if name in rows:return rows[name]

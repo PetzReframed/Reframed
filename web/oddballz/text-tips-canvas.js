@@ -9,7 +9,7 @@ const decoder=new TextDecoder('windows-1252');
 export function createOddballzTextCanvas(doc,scene){
  const canvas=doc.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
  const {rgb,colours:{lookup}}=scene;
- let cached=null,measurement=null,trayInk=null;
+ let cached=null,measurement=null,trayInk=null,warned=false;
  function systemColorIndex(slot){
   const id=systemSlots.get(slot);
   if(id===undefined)throw Error('Unknown TextTips system color '+slot+'.');
@@ -19,9 +19,17 @@ export function createOddballzTextCanvas(doc,scene){
  function metrics(text,css){
   if(measurement?.css===css&&measurement.text===text)return measurement;
   ctx.font=css;
-  const value=ctx.measureText(text),ascent=value.fontBoundingBoxAscent??value.actualBoundingBoxAscent;
-  const descent=value.fontBoundingBoxDescent??value.actualBoundingBoxDescent;
-  return measurement={text,css,ascent,height:Math.ceil(ascent+descent),width:Math.ceil(value.width)};
+  const value=ctx.measureText(text);let ascent=value.fontBoundingBoxAscent??value.actualBoundingBoxAscent;
+  let descent=value.fontBoundingBoxDescent??value.actualBoundingBoxDescent,width=value.width;
+  // A browser that gives no usable metrics (none has been seen) gets the usual proportions of the font's pixel size
+  // instead of a playpen that cannot start: the hint strip's height and a line's place may then be a pixel or two off.
+  const size=Number.parseFloat(css)||10;
+  if(!Number.isFinite(ascent)||!Number.isFinite(descent)||ascent+descent<=0){
+   if(!warned){warned=true;globalThis.console?.warn('This browser gives no text metrics for '+css+'; Oddballz uses approximate ones.');}
+   ascent=Math.round(size*.9);descent=Math.round(size*.25);
+  }
+  if(!Number.isFinite(width))width=text.length*size*.5;
+  return measurement={text,css,ascent,height:Math.ceil(ascent+descent),width:Math.ceil(width)};
  }
  const cssColour=i=>'rgb('+rgb[i*3]+','+rgb[i*3+1]+','+rgb[i*3+2]+')';
  // 1010:3f45 size/style 0 selects the 10-pixel MS Sans Serif cell.

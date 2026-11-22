@@ -7,7 +7,7 @@ import {BROWSER_SOUND_CHANNELS} from '../../web/petz/browser-sound-options.js';
 import {createBrowserKeybindSettings,BROWSER_KEYBIND_DEFAULTS} from '../../web/petz/browser-keybind-settings.js';
 const categoryDefaults=Object.fromEntries(BROWSER_SOUND_CHANNELS.map(({key})=>[key,100]));
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
-test('Keybind Options previews changes, rejects duplicates, restores defaults, and Cancel restores its opening snapshot',async()=>{
+test('Keybind Options previews changes, rejects duplicates, restores defaults, Cancel restores its opening snapshot and Escape keeps the change',async()=>{
  const f=fixture();await f.api.open('keybind');const photo=()=>f.input('Take a photo / open camera');
  assert.equal(photo().value,'Space');assert.equal(f.button('Apply'),undefined);
  photo().value='KeyP';photo().fire('change');await settle();assert.equal(f.keybinds.snapshot().photo,'KeyP');
@@ -17,13 +17,24 @@ test('Keybind Options previews changes, rejects duplicates, restores defaults, a
  await f.api.open('keybind');assert.equal(photo().value,'KeyP');f.button('Reset Defaults').fire('click');await settle();assert.deepEqual(f.keybinds.snapshot(),BROWSER_KEYBIND_DEFAULTS);
  f.button('Cancel').fire('click');await settle();assert.equal(f.keybinds.snapshot().photo,'KeyP');assert.equal(f.overlay(),undefined);
  await f.api.open('keybind');photo().value='';photo().fire('change');await settle();assert.equal(f.keybinds.snapshot().photo,null);
- f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.keybinds.snapshot().photo,'KeyP');assert.equal(f.overlay(),undefined);f.api.dispose();
+ f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.keybinds.snapshot().photo,null,'Escape keeps the change, as Close does');assert.equal(f.overlay(),undefined);f.api.dispose();
 });
 
-for(const dismissal of ['Cancel','Escape'])test(`Keybind ${dismissal} drains a pending preview before restoring its snapshot`,async()=>{
+// Owner, 2026-11-22: "X and Escape keep changes". Only Cancel puts the opening values back.
+test('Keybind Escape and the caption X keep the change like Close, and like Close wait for a pending preview',async()=>{
  const f=fixture(),apply=f.keybinds.apply,pending=[];f.keybinds.apply=value=>new Promise(resolve=>pending.push(()=>resolve(apply(value))));
  await f.api.open('keybind');const photo=f.input('Take a photo / open camera');photo.value='KeyP';photo.fire('change');await settle();assert.equal(pending.length,1);
- if(dismissal==='Cancel')f.button('Cancel').fire('click');else f.overlay().fire('keydown',{key:'Escape'});
+ f.overlay().fire('keydown',{key:'Escape'});await settle();assert.ok(f.overlay(),'as Close: not while the write is under way');assert.equal(pending.length,1,'no rollback is queued');
+ pending.shift()();await settle();assert.equal(f.keybinds.snapshot().photo,'KeyP');
+ f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.equal(f.keybinds.snapshot().photo,'KeyP');
+ await f.api.open('keybind');const again=f.input('Take a photo / open camera');again.value='KeyZ';again.fire('change');await settle();pending.shift()();await settle();
+ f.all().find(e=>e.className==='nd-close').fire('click');await settle();assert.equal(f.overlay(),undefined);assert.equal(f.keybinds.snapshot().photo,'KeyZ');f.api.dispose();await settle();
+});
+
+for(const dismissal of ['Cancel'])test(`Keybind ${dismissal} drains a pending preview before restoring its snapshot`,async()=>{
+ const f=fixture(),apply=f.keybinds.apply,pending=[];f.keybinds.apply=value=>new Promise(resolve=>pending.push(()=>resolve(apply(value))));
+ await f.api.open('keybind');const photo=f.input('Take a photo / open camera');photo.value='KeyP';photo.fire('change');await settle();assert.equal(pending.length,1);
+ f.button('Cancel').fire('click');
  const reopening=f.api.open('keybind');pending.shift()();await settle();assert.equal(pending.length,1,'rollback follows the preview');assert.equal(photo.disabled,true);
  photo.value='KeyZ';photo.fire('change');assert.equal(pending.length,1,'dismissal blocks additional changes');
  pending.shift()();await reopening;assert.deepEqual(f.keybinds.snapshot(),BROWSER_KEYBIND_DEFAULTS);assert.equal(f.input('Take a photo / open camera').value,'Space');f.api.dispose();await settle();
@@ -86,7 +97,7 @@ function fixture({i18n}={}){
  return{...f,api,calls,debug,sound,cheats,hosts,keybinds,overlay,all,button,input};
 }
 
-test('Sound changes take effect immediately; Cancel restores the opening values and Close keeps edits',async()=>{
+test('Sound changes take effect immediately; Cancel restores the opening values, and Close and Escape keep edits',async()=>{
  const f=fixture();await f.api.open('sound');assert.equal(f.button('Apply'),undefined);
  const initial={volume:72,...categoryDefaults,muted:false};
  f.input('Master volume').value='33';f.input('Master volume').fire('input');await settle();assert.deepEqual(f.calls.at(-1),['apply',{...initial,volume:33}]);
@@ -94,7 +105,7 @@ test('Sound changes take effect immediately; Cancel restores the opening values 
  f.button('Cancel').fire('click');await settle();assert.deepEqual(await f.sound.snapshot(),initial);assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);
  await f.api.open('sound');f.input('Master volume').value='48';f.input('Master volume').fire('input');f.button('Close').fire('click');await settle();
  await f.api.open('sound');assert.equal(f.input('Master volume').value,'48');f.input('Master volume').value='12';f.input('Master volume').fire('input');await settle();
- f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal((await f.sound.snapshot()).volume,48,'Escape restores this opening, not defaults');f.api.dispose();
+ f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal((await f.sound.snapshot()).volume,12,'Escape keeps the edit, as Close does');assert.equal(f.overlay(),undefined);f.api.dispose();
 });
 
 
@@ -220,10 +231,13 @@ test('every panel is a classic dialog like General Options: frame, caption with 
 });
 
 
-test('background mute previews immediately and Cancel restores its opening state; policy is retained',async()=>{
+test('background mute previews immediately; Cancel restores its opening state, Close, Escape and the caption X keep it; policy is retained',async()=>{
  const f=fixture();let enabled=false,allowed=true;const sets=[];f.sound.backgroundMute={enabled:()=>enabled,set:v=>{sets.push(v);enabled=v;},allowed:()=>allowed};
  await f.api.open('sound');const box=f.input('Mute when the game is in the background');assert.equal(box.checked,false);box.checked=true;box.fire('change');assert.equal(enabled,true);f.button('Cancel').fire('click');await settle();assert.deepEqual(sets,[true,false]);
  await f.api.open('sound');f.input('Mute when the game is in the background').checked=true;f.input('Mute when the game is in the background').fire('change');f.button('Close').fire('click');await settle();assert.equal(enabled,true);
+ await f.api.open('sound');f.input('Mute when the game is in the background').checked=false;f.input('Mute when the game is in the background').fire('change');f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.equal(enabled,false,'Escape keeps');
+ await f.api.open('sound');f.input('Mute when the game is in the background').checked=true;f.input('Mute when the game is in the background').fire('change');f.all().find(e=>e.className==='nd-close').fire('click');await settle();assert.equal(f.overlay(),undefined);assert.equal(enabled,true,'the caption X keeps');
+ assert.deepEqual(sets,[true,false,true,false,true],'nothing was put back after the Cancel');
  allowed=false;await f.api.open('sound');const locked=f.input('Mute when the game is in the background');assert.equal(locked.disabled,true);locked.checked=false;locked.fire('change');assert.equal(enabled,true);f.api.dispose();
 });
 
@@ -275,13 +289,13 @@ test('Cancel rollback completes before a concurrent reopen captures its baseline
 });
 
 
-test('Hosts preview per room and restore on Cancel, Escape and panel replacement; OK persists',async()=>{
+test('Hosts preview per room and restore on Cancel and panel replacement; OK and Escape persist',async()=>{
  const f=fixture();await f.api.open('hosts');assert.equal(f.all().filter(e=>e.tag==='select'&&e.dataset.hostRoom).length,10);assert.equal(f.input('Wild West').children.find(e=>e.value==='modded').disabled,true);
  f.input('Wild West').value='all';f.input('Wild West').fire('change');await settle();assert.equal(f.hosts.get('wildWest'),'all');assert.equal(f.hosts.get('southSeas'),'original');
  f.button('Cancel').fire('click');await settle();assert.equal(f.hosts.get('wildWest'),'original');assert.equal(f.overlay(),undefined);
  await f.api.open('hosts');f.input('South Seas').value='none';f.input('South Seas').fire('change');f.button('OK').fire('click');await settle();assert.equal(f.hosts.get('southSeas'),'none');
- await f.api.open('hosts');f.input('South Seas').value='original';f.input('South Seas').fire('change');f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.hosts.get('southSeas'),'none');
- await f.api.open('hosts');f.input('South Seas').value='all';f.input('South Seas').fire('change');await f.api.open('debug');assert.equal(f.hosts.get('southSeas'),'none');f.api.dispose();
+ await f.api.open('hosts');f.input('South Seas').value='original';f.input('South Seas').fire('change');f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.equal(f.hosts.get('southSeas'),'original','Escape keeps, as OK does');
+ await f.api.open('hosts');f.input('South Seas').value='all';f.input('South Seas').fire('change');await f.api.open('debug');assert.equal(f.hosts.get('southSeas'),'original','another panel opened over it is no OK');f.api.dispose();
 });
 
 
@@ -299,12 +313,22 @@ test('Hosts failed initial read leaves controls disabled and can close and reope
  f.button('Cancel').fire('click');await settle();assert.equal(f.overlay(),undefined);f.hosts.snapshot=snapshot;await f.api.open('hosts');assert.equal(f.input('Wild West').disabled,false);f.api.dispose();await settle();
 });
 
-for(const dismissal of ['Cancel','Escape'])test(`Hosts failed OK followed by ${dismissal} restores opening policy`,async()=>{
+test('Hosts failed OK followed by Escape tries the OK again and keeps the choice',async()=>{
+ const f=fixture(),apply=f.hosts.apply;await f.api.open('hosts');
+ f.input('Wild West').value='none';f.input('Wild West').fire('change');await settle();assert.equal(f.hosts.get('wildWest'),'none');
+ f.hosts.apply=async()=>{throw Error('storage quota');};f.button('OK').fire('click');await settle();
+ assert.ok(f.overlay(),'failed OK keeps the dialog open');
+ f.overlay().fire('keydown',{key:'Escape'});await settle();assert.ok(f.overlay(),'Escape is OK: while the write still fails the dialog stays');
+ f.hosts.apply=apply;f.overlay().fire('keydown',{key:'Escape'});await settle();
+ assert.equal(f.overlay(),undefined);assert.equal(f.hosts.get('wildWest'),'none','kept');f.api.dispose();
+});
+
+for(const dismissal of ['Cancel'])test(`Hosts failed OK followed by ${dismissal} restores opening policy`,async()=>{
  const f=fixture(),apply=f.hosts.apply;await f.api.open('hosts');
  f.input('Wild West').value='none';f.input('Wild West').fire('change');await settle();assert.equal(f.hosts.get('wildWest'),'none');
  f.hosts.apply=async()=>{throw Error('storage quota');};f.button('OK').fire('click');await settle();
  assert.ok(f.overlay(),'failed OK keeps the dialog open');assert.equal(f.input('Wild West').disabled,false);
- f.hosts.apply=apply;if(dismissal==='Escape')f.overlay().fire('keydown',{key:'Escape'});else f.button('Cancel').fire('click');await settle();
+ f.hosts.apply=apply;f.button('Cancel').fire('click');await settle();
  assert.equal(f.overlay(),undefined);assert.equal(f.hosts.get('wildWest'),'original','dismissal must roll back even after a failed OK');f.api.dispose();
 });
 
@@ -364,13 +388,13 @@ test('Debug translated copy feedback preserves raw bytes, fallback selection and
  f.debug.status=async()=>{throw Error('backend <literal> {tick}');};f.button('Refresh diagnostics').fire('click');await settle();assert.equal(body.children.find(e=>e.getAttribute('role')==='alert').textContent,'backend <literal> {tick}');assert.deepEqual(f.calls.at(-1),['error','backend <literal> {tick}']);f.api.dispose();
 });
 
-test('caption label translates for each Options panel while dismissal retains existing rollback',async()=>{
+test('caption label translates for each Options panel, and the caption X keeps a change as Close does',async()=>{
  for(const kind of ['sound','debug','cheat','hosts']){
   const f=fixture({i18n:createBrowserI18n({messages:{'dialog.closeWindow':'Dismiss <window>'}})});await f.api.open(kind);
   const close=f.all().find(e=>e.className==='nd-close');assert.equal(close.getAttribute('aria-label'),'Dismiss <window>');
   let original;if(kind==='sound'){original=f.sound.snapshot();f.input('Master volume').value='11';f.input('Master volume').fire('input');await settle();}
   close.fire('click');await settle();assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);
-  if(kind==='sound'){const actual=await f.sound.snapshot(),expected=await original;for(const key of ['volume',...Object.keys(categoryDefaults),'muted'])assert.equal(actual[key],expected[key]);}f.api.dispose();
+  if(kind==='sound'){const actual=await f.sound.snapshot(),expected=await original;assert.equal(actual.volume,11,'kept');for(const key of [...Object.keys(categoryDefaults),'muted'])assert.equal(actual[key],expected[key]);}f.api.dispose();
  }
 });
 test('Cheat caption follows the same service catalog precedence as its panel',async()=>{
@@ -386,7 +410,7 @@ test('Debug shows the phone controls check box only when the page offers it, and
 });
 // Most hosts at once and Hosts visit even with many pets out (moved here from Cheat Options > Rooms > Hosts).
 const memoryStorage=()=>{const values=new Map();return{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};};
-test('Hosts: Most hosts at once and Hosts visit even with many pets out sit below Disable all hosts, preview, and Cancel or Escape restore them, not chosen included; OK keeps them',async()=>{
+test('Hosts: Most hosts at once and Hosts visit even with many pets out sit below Disable all hosts, preview, and Cancel restores them, not chosen included; OK and Escape keep them',async()=>{
  const f=fixture(),storage=memoryStorage();Object.assign(f.hosts,createBrowserHostSettings({storage,defaultVisits:{mostAtOnce:2,withManyPets:false}}));
  await f.api.open('hosts');const most=f.input('Most hosts at once'),many=f.input('Hosts visit even with many pets out'),box=f.input('Disable all hosts'),lines=box.parentElement.parentElement.children,at=e=>lines.indexOf(e.parentElement);
  assert.equal(most.tag,'select');assert.deepEqual(most.children.map(o=>[o.value,o.textContent]),[['1','1'],['2','2']]);assert.equal(most.value,'2','the deployment default');assert.equal(many.type,'checkbox');assert.equal(many.checked,false);assert.equal(most.disabled||many.disabled,false);
@@ -396,7 +420,7 @@ test('Hosts: Most hosts at once and Hosts visit even with many pets out sit belo
  assert.ok(!lines.some(e=>/1 is the original game|lifts the original rule/.test(e.textContent??'')),'no explanation line under the two settings');
  most.value='1';most.fire('change');many.checked=true;many.fire('change');await settle();assert.deepEqual([f.hosts.snapshot().mostAtOnce,f.hosts.snapshot().withManyPets],[1,true],'previewed at once');
  f.button('Cancel').fire('click');await settle();assert.equal(f.overlay(),undefined);assert.deepEqual([f.hosts.snapshot().mostAtOnce,f.hosts.snapshot().chosen],[2,{mostAtOnce:null,withManyPets:null}],'Cancel: the default again, not chosen');
- await f.api.open('hosts');f.input('Most hosts at once').value='1';f.input('Most hosts at once').fire('change');await settle();f.overlay().fire('keydown',{key:'Escape'});await settle();assert.deepEqual(f.hosts.snapshot().chosen,{mostAtOnce:null,withManyPets:null},'Escape too');
+ await f.api.open('hosts');f.input('Most hosts at once').value='1';f.input('Most hosts at once').fire('change');await settle();f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.deepEqual([f.hosts.snapshot().mostAtOnce,f.hosts.snapshot().chosen.mostAtOnce],[1,1],'Escape keeps, as OK does');
  await f.api.open('hosts');f.input('Most hosts at once').value='1';f.input('Most hosts at once').fire('change');f.input('Hosts visit even with many pets out').checked=true;f.input('Hosts visit even with many pets out').fire('change');f.button('OK').fire('click');await settle();
  assert.deepEqual(f.hosts.snapshot().chosen,{mostAtOnce:1,withManyPets:true});const stored=JSON.parse(storage.getItem('petz-port.host-options'));assert.deepEqual([stored.mostAtOnce,stored.withManyPets],[1,true],'stored with the room choices');
  await f.api.open('hosts');assert.deepEqual([f.input('Most hosts at once').value,f.input('Hosts visit even with many pets out').checked],['1',true],'reopened as kept');f.input('Most hosts at once').value='2';f.input('Most hosts at once').fire('change');await f.api.open('debug');assert.equal(f.hosts.snapshot().mostAtOnce,1,'another panel restores too');f.api.dispose();await settle();

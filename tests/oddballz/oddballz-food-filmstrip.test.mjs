@@ -43,7 +43,8 @@ const table=new URL('../../resources/oddballz/common/retail/filmstrips/FOOD.flh'
 test('Incubator refuses an empty slot or a second egg with one sound on the press',()=>{
  const slots=Array.from({length:25},(_,i)=>({left:10*i,right:10*i+6,top:10,bottom:18}));
  const away={left:-100,right:-90,top:-100,bottom:-90};
- const shelf={field7f73:1,field7f77:1,contents:{slots,home:new Uint8Array(25),
+ // 1150:0214 clears the thirteen button offsets when the Shelf opens; 1150:0efb reads button 2's on every update.
+ const shelf={field7f73:1,field7f77:1,buttonFrameOffsets:new Int16Array(13),contents:{slots,home:new Uint8Array(25),
   crateBounds:{left:125,right:250,top:6,bottom:22},buttons:Array(13).fill(away)}};
  const shell=createOddballzShell({width:300,height:100}),actions=[];
  const crate={tray:1,eggs:[{tray:2,slot:1},{tray:1,slot:2}],out:[],most:1};
@@ -70,7 +71,7 @@ test('Incubator refuses an empty slot or a second egg with one sound on the pres
 });
 test('starter Shelf presses explain unavailable toys without resolving them and post the Switch order command',()=>{
  const slots=Array.from({length:25},(_,i)=>({left:50*i,right:50*i+40,top:10,bottom:30}));
- const shelf={field7f73:0,contents:{slots,buttons:slots.map(()=>({left:-20,right:-10,top:-20,bottom:-10}))}};
+ const shelf={field7f73:0,buttonFrameOffsets:new Int16Array(13),contents:{slots,buttons:slots.map(()=>({left:-20,right:-10,top:-20,bottom:-10}))}};
  const shell=createOddballzShell({width:800,height:100}),tips=[],toy={holder:shelf};
  const w={retail:false,shell,shelf,crate:{out:[]},held:0,textTips:{field7f73:1,showTip:id=>tips.push(id)},
   resolveSprite(type){assert.ok([16,19].includes(type),'starter tried to resolve unavailable owner '+type);return toy;}};

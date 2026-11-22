@@ -26,7 +26,7 @@ from server.petz.import_assets import load_project_assets
 from server.petz.runtime_assets import load_runtime_assets
 from server.shared.crash_reports import load_crash_report_config, warn_crash_report_storage
 from server.shared.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
-from server.shared.server import PetzHTTPServer, STATIC, WEB_ROOT, handler_for
+from server.shared.server import CHANGELOG_GAMES, PetzHTTPServer, STATIC, WEB_ROOT, handler_for
 from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 
 # Only routes needed by the game, not the server-side research renderers.
@@ -35,7 +35,8 @@ GAME_APIS = frozenset(('/api/health', '/api/runtime-config', '/api/native-help',
 
 
 def allowed_get(path):
-    if path in GAME_APIS or path == '/content/changelog.json':
+    # CHANGELOG_GAMES: each game's combined changelog; the base handler answers Oddballz's only with the game chooser on.
+    if path in GAME_APIS or path in CHANGELOG_GAMES:
         return True
     if path in STATIC:
         filename = str(STATIC[path][0]).replace('\\', '/')

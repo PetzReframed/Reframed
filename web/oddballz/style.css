@@ -23,8 +23,11 @@ a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
    the playpen. */
 dialog[open]{z-index:var(--odd-layer,2)!important}
 dialog:not([data-native-dialog-id]){position:fixed;inset:0;margin:auto;height:fit-content}
-#oddballz-photos,[data-browser-options]{pointer-events:none}
-#oddballz-photos>p,#oddballz-photos>button,[data-browser-options]>*{pointer-events:auto}
+#oddballz-photos,[data-browser-options],[data-jukebox]{pointer-events:none}
+#oddballz-photos>p,#oddballz-photos>button,[data-browser-options]>*,[data-jukebox]>*{pointer-events:auto}
+/* The Pop Box panel's tick boxes (pop-box-jukebox.js): inside the list's 13-pixel rows, and its 40-pixel rows on a phone. */
+[data-jukebox] input[data-pop-box=tick]{width:11px;height:11px;margin:1px 4px 1px 1px;vertical-align:top}
+@media(max-width:1055px){[data-jukebox] input[data-pop-box=tick]{width:24px;height:24px;margin:8px 8px 8px 0}}
 .startup-order-note{display:none}
 #oddballz-startup-dialog:has([data-page="2005"]) .startup-order-note{display:block}
 #demo-egg-message p{margin:0 0 13px}
@@ -57,8 +60,6 @@ canvas[hidden]{display:none}
 #oddballz-photos [data-gallery-big] canvas{touch-action:inherit}
 .photo-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.7rem}
 .photo-actions button{min-height:2rem}
-#egg-import-dialog input,#egg-import-dialog select{max-width:100%}
-#egg-import-status{overflow-wrap:anywhere}
 #egg-info-status:empty{display:none}
 #egg-info-art,#egg-info-portrait{padding:2px;object-fit:none;object-position:center}
 #egg-info-portrait{background:#d4d0c8}

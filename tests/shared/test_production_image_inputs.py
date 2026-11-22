@@ -69,6 +69,13 @@ class ImageInputsTests(unittest.TestCase):
         self.assertLess(disabled, publish)
         self.assertIn('PETZ_GAME_CHOOSER=true', workflow[image:enabled])
         self.assertNotIn('PETZ_GAME_CHOOSER=true', (ROOT / 'Dockerfile').read_text())
+        # The same start in Firefox blocks publication too, while the chooser is still on; the bundle has every egg,
+        # so neither the build nor the check names any.
+        firefox = workflow.index('--mode enabled --browser --browser-name firefox')
+        self.assertLess(enabled, firefox)
+        self.assertLess(firefox, disabled)
+        self.assertNotIn('--install-egg', workflow)
+        self.assertNotIn('--expect-optional-eggs', workflow)
 
     def test_production_workflow_exports_and_checks_before_publishing(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text()

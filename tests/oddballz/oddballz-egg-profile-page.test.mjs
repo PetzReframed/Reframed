@@ -1,112 +1,105 @@
+// Egg profiles on the page (web/oddballz/egg-profile-page.js) and the file's writer (egg-profile-import.js
+// writeOddballzEggProfile): what File > Local Files' Egg Profiles folder is made of. The folder itself, in the
+// window, is tests/oddballz/oddballz-local-files-window.test.mjs. Until 2026-11-22 this file tested the Import Egg
+// Profile dialog, which that folder replaced.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bindOddballzEggProfileImport} from '../../web/oddballz/egg-profile-page.js';
+import {oddballzEggProfileRows,oddballzEggProfileBlocked,oddballzEggProfileLike,describeOddballzEggProfile,importOddballzEggProfile,exportOddballzEggProfile,guardPendingEggWrite} from '../../web/oddballz/egg-profile-page.js';
+import {readOddballzEggProfile,writeOddballzEggProfile,ODDBALLZ_EGG_PROFILE_FIELDS} from '../../web/oddballz/egg-profile-import.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {openOddballzStorage} from '../../web/oddballz/storage.js';
 import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
 
-function setup(eggs=[{name:'Walret',tray:1,slot:7},{name:'Jester',tray:2,slot:4}]){
- const ids=new Map();
- function node(id){
-  const n=Object.assign(new EventTarget(),{hidden:false,disabled:false,value:'',files:[],children:[],
-   append(child){this.children.push(child);},focus(){doc.activeElement=this;},
-   show(){this.open=true;},close(){this.open=false;this.dispatchEvent(new Event('close'));}});
-  ids.set(id,n);return n;
- }
- const doc={defaultView:new EventTarget(),getElementById:id=>ids.get(id),createElement:()=>node(Symbol())};
- const launcher=node('odd-file-import'),dialog=node('egg-import-dialog'),target=node('egg-import-target'),
-  file=node('egg-import-file'),status=node('egg-import-status'),confirm=node('egg-import-ok'),close=node('egg-import-close');
- const changes=[],world={crate:{eggs,out:[]},
-  scene:{async importEggProfile(change){changes.push(change);}}};
- bindOddballzEggProfileImport(doc,world,createBrowserI18n().t);
- const click=n=>n.dispatchEvent(new Event('click',{cancelable:true}));
- const choose=f=>{file.files=[f];file.dispatchEvent(new Event('change'));};
- return {win:doc.defaultView,launcher,dialog,target,file,status,confirm,close,changes,world,click,choose};
+const t=createBrowserI18n().t;
+const bytes=text=>Uint8Array.from(text,c=>c.charCodeAt(0)),text=data=>new TextDecoder('windows-1252').decode(data);
+function playpen(eggs=[{name:'Walret',tray:1,slot:7},{name:'Jester',tray:2,slot:4}]){
+ const changes=[];
+ return{changes,world:{crate:{eggs,out:[]},scene:{creatureProfiles:{integers:new Map(),eggNames:new Map()},async importEggProfile(change){changes.push(change);}}}};
 }
-const next=()=>new Promise(resolve=>setImmediate(resolve));
-const profile=new Blob(['[ODDBALLZ]\r\nAge=18\r\nOddball Name=Wally\r\n']);
 
-test('Import Egg Profile identifies the current named destination through file selection, cancellation and import',async()=>{
- const f=setup([{name:'Jester',tray:1,slot:7},{name:'Jester',tray:2,slot:4}]);
- const names=new Map([['1/6','<b>Joy</b>'],['2/3','']]);
- f.world.scene.creatureProfiles={eggNames:names};
- const labels=()=>f.target.children.map(option=>[option.value,option.textContent]);
- f.click(f.launcher);
- assert.deepEqual(labels(),[['1/7','"<b>Joy</b>" the Jester'],['2/4','Jester']]);
- f.target.value='2/4';names.set('2/3','<b>Joy</b>');
- f.choose(profile);await next();
- assert.equal(f.target.value,'2/4');assert.deepEqual(labels().map(row=>row[1]),['"<b>Joy</b>" the Jester','"<b>Joy</b>" the Jester']);
- f.click(f.close);assert.deepEqual(f.changes,[]);
- names.set('1/6','Renamed');f.click(f.launcher);assert.equal(f.target.value,'');
- assert.deepEqual(labels(),[['1/7','"Renamed" the Jester'],['2/4','"<b>Joy</b>" the Jester']]);
- f.target.value='2/4';f.choose(profile);await next();
- f.world.scene.importEggProfile=async edit=>{f.changes.push(edit);names.set(edit.tray+'/'+edit.slot,edit.name);};
- f.click(f.confirm);await next();
- assert.deepEqual(f.changes,[{tray:2,slot:3,values:[[20,18]],name:'Wally'}]);
- assert.equal(f.target.value,'2/4');assert.deepEqual(labels(),[['1/7','"Renamed" the Jester'],['2/4','"Wally" the Jester']]);
+test('the folder’s rows are the crate’s eggs, each by the creature’s name and breed as the window title has it',()=>{
+ const f=playpen([{name:'Jester',tray:1,slot:7},{name:'Jester',tray:2,slot:4}]);
+ f.world.scene.creatureProfiles.eggNames.set('1/6','<b>Joy</b>').set('2/3','');
+ assert.deepEqual(oddballzEggProfileRows(f.world,t).map(row=>[row.key,row.label,row.egg.tray]),[['1/7','"<b>Joy</b>" the Jester',1],['2/4','Jester',2]]);
+ delete f.world.scene.creatureProfiles;
+ assert.deepEqual(oddballzEggProfileRows(f.world,t).map(row=>row.label),['Jester','Jester']);
 });
 
-test('File rejects an impossible visit date before committing the imported age or name',async()=>{
- const f=setup();f.click(f.launcher);f.target.value='1/7';
- f.choose(profile);await next();assert.equal(f.confirm.disabled,false);
- f.choose(new Blob(['[ODDBALLZ]\nLast Year=126\nLast Month=2\nLast Day=29\nAge=95\nOddball Name=Replacement']));
- await next();assert.equal(f.confirm.disabled,true);assert.match(f.status.textContent,/visit date/i);
- f.click(f.confirm);assert.deepEqual(f.changes,[]);
+test('a profile is written or read only while every egg is in the tray and the playpen can save',()=>{
+ const f=playpen();
+ assert.equal(oddballzEggProfileBlocked(f.world),null);
+ f.world.scene.canWriteEggInfo=()=>false;assert.equal(oddballzEggProfileBlocked(f.world),'unavailable');
+ f.world.scene.canWriteEggInfo=()=>true;assert.equal(oddballzEggProfileBlocked(f.world),null);
+ f.world.crate.out.push({tray:2,slot:3});assert.equal(oddballzEggProfileBlocked(f.world),'out');
+ f.world.crate.out.length=0;delete f.world.scene.importEggProfile;assert.equal(oddballzEggProfileBlocked(f.world),'unavailable');
 });
 
-test('File explains a visit date conflict and retries the same profile on a different egg',async()=>{
- const f=setup(),store=await openOddballzStorage({indexedDB:memoryOrigin().indexedDB});
+test('a file is offered as an egg profile by its name or by how its text begins',()=>{
+ assert.equal(oddballzEggProfileLike('Walret.INI',bytes('anything')),true);
+ assert.equal(oddballzEggProfileLike('walret.txt',bytes('; saved\r\n\r\n[ODDBALLZ]\r\nAge=1\r\n')),true);
+ assert.equal(oddballzEggProfileLike('walret.txt',bytes('Age=1\r\n')),false);
+ assert.equal(oddballzEggProfileLike('song.wav',bytes('RIFF....WAVE')),false);
+});
+
+test('what a profile holds is said with every value and what it does to the saved name',()=>{
+ assert.equal(describeOddballzEggProfile({values:[[20,18],[13,7]],name:'Wally'},t),'Age = 18, Fear = 7 Saved name: Wally.');
+ assert.equal(describeOddballzEggProfile({values:[[20,18]]},t),'Age = 18');
+ assert.match(describeOddballzEggProfile({values:[],name:''},t),/clears the saved name/);
+});
+
+test('an import is one write into the egg’s slot, with the page guarded while it is on its way',async()=>{
+ const f=playpen(),win=new EventTarget(),pending=Promise.withResolvers();
+ const canLeave=()=>{const event=new Event('beforeunload',{cancelable:true});Object.defineProperty(event,'returnValue',{value:'',writable:true});return win.dispatchEvent(event);};
+ f.world.scene.importEggProfile=change=>{f.changes.push(change);return pending.promise;};
+ assert.equal(canLeave(),true);
+ const writing=importOddballzEggProfile(f.world,f.world.crate.eggs[0],{values:[[20,18]],name:'Wally'},win);
+ assert.deepEqual(f.changes,[{tray:1,slot:6,values:[[20,18]],name:'Wally'}]);assert.equal(canLeave(),false);
+ pending.reject(Error('Storage unavailable'));await assert.rejects(writing,/Storage unavailable/);assert.equal(canLeave(),true,'a failed write releases the page');
+ // The guard alone, as Egg Info uses it.
+ const release=guardPendingEggWrite(win);assert.equal(canLeave(),false);release();assert.equal(canLeave(),true);
+});
+
+test('the writer gives the text the reader takes back: the same values and the same name',()=>{
+ const values=[[6,5],[20,18],[55,29],[56,2],[57,100],[99,1],[137,0]];
+ const made=writeOddballzEggProfile({values:[...values].reverse().concat([[3,9]]),name:'Wälly €'});
+ assert.equal(text(made),'[ODDBALLZ]\r\nLiveliness=5\r\nAge=18\r\nOddball Name=Wälly €\r\nLast Day=29\r\nLast Month=2\r\nLast Year=100\r\nFirst Time=1\r\nBrand New Egg=0\r\n');
+ assert.equal(made[made.indexOf(0x80)],0x80,'the euro sign is its windows-1252 byte');
+ assert.deepEqual(readOddballzEggProfile(made),{values,name:'Wälly €'});
+ // A name the reader would change is written between quotes: spaces at an end, a pair of quotes around it.
+ for(const name of [' padded ','"quoted"',"'single'",'',' ','"','a"b','[x]',';x','=x'])assert.equal(readOddballzEggProfile(writeOddballzEggProfile({values:[[20,1]],name})).name,name,JSON.stringify(name));
+ assert.equal(text(writeOddballzEggProfile({values:[[20,1]],name:'"quoted"'})),'[ODDBALLZ]\r\nAge=1\r\nOddball Name=""quoted""\r\n');
+ // No name given: no name line, and the reader leaves the saved name alone.
+ assert.deepEqual(readOddballzEggProfile(writeOddballzEggProfile({values:[[20,1]]})),{values:[[20,1]]});
+ assert.deepEqual(readOddballzEggProfile(writeOddballzEggProfile({name:'Only'})),{values:[],name:'Only'});
+ assert.deepEqual(ODDBALLZ_EGG_PROFILE_FIELDS,[6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,45,55,56,57,99,137]);
+ // What no such file can hold is refused, never written wrong.
+ assert.throws(()=>writeOddballzEggProfile({values:[[20,101]]}),/Invalid egg profile value for age/);
+ assert.throws(()=>writeOddballzEggProfile({values:[[20,1.5]]}),/Invalid egg profile value for age/);
+ assert.throws(()=>writeOddballzEggProfile({values:[[3,9]]}),/No supported fields/);
+ assert.throws(()=>writeOddballzEggProfile({values:[[20,1]],name:'x'.repeat(129)}),/Invalid Oddball Name/);
+ assert.throws(()=>writeOddballzEggProfile({values:[[20,1]],name:'line\nbreak'}),/Invalid Oddball Name/);
+ assert.throws(()=>writeOddballzEggProfile({values:[[20,1]],name:'snow ☃'}),/Invalid Oddball Name/);
+});
+
+test('an egg’s download is its saved rows as that text, checked by reading it back',async()=>{
+ const origin=memoryOrigin(),store=await openOddballzStorage({indexedDB:origin.indexedDB});
  try{
-  await store.importEggProfile({tray:1,slot:6,values:[[55,31],[56,3]]});
-  f.world.scene.importEggProfile=change=>store.importEggProfile(change);
-  f.click(f.launcher);f.target.value='1/7';
-  f.choose(new Blob(['[ODDBALLZ]\nLast Month=4\nOddball Name=April']));
-  await next();f.click(f.confirm);await next();
-  assert.match(f.status.textContent,/visit date.*selected egg/i);
-  assert.equal(f.confirm.disabled,false);assert.equal(f.dialog.open,true);
-  f.target.value='2/4';f.target.dispatchEvent(new Event('change'));f.click(f.confirm);
-  await next();assert.match(f.status.textContent,/Imported.*Jester/);
-  const {integers,eggNames}=await store.readCreatureProfiles();
-  assert.equal(integers.get('1/6/56'),3);assert.equal(eggNames.has('1/6'),false);
-  assert.equal(integers.get('2/3/56'),4);assert.equal(eggNames.get('2/3'),'April');
+  await store.importEggProfile({tray:1,slot:6,values:[[20,18],[13,7],[55,31],[56,3]],name:'Wally'});
+  const profiles=await store.readCreatureProfiles(),f=playpen();f.world.scene.creatureProfiles=profiles;
+  const file=exportOddballzEggProfile(f.world,f.world.crate.eggs[0]);
+  assert.equal(file.name,'Walret.ini');
+  assert.equal(text(file.bytes),'[ODDBALLZ]\r\nFear=7\r\nAge=18\r\nOddball Name=Wally\r\nLast Day=31\r\nLast Month=3\r\n');
+  // The file goes back into another egg as it came out.
+  const read=readOddballzEggProfile(file.bytes);
+  await store.importEggProfile({tray:2,slot:3,...read});
+  const again=await store.readCreatureProfiles();
+  for(const id of [13,20,55,56])assert.equal(again.integers.get('2/3/'+id),profiles.integers.get('1/6/'+id));
+  assert.equal(again.eggNames.get('2/3'),'Wally');
+  // An egg with nothing saved, and rows no such file can hold, give no file.
+  assert.throws(()=>exportOddballzEggProfile(f.world,f.world.crate.eggs[1]),/No supported fields/);
+  profiles.integers.set('2/3/20',400);assert.throws(()=>exportOddballzEggProfile(f.world,f.world.crate.eggs[1]),/Invalid egg profile value for age/);
+  profiles.integers.set('2/3/20',4).set('2/3/55',31).set('2/3/56',2);assert.throws(()=>exportOddballzEggProfile(f.world,f.world.crate.eggs[1]),/visit date/);
+  // A breed whose name no file name can hold is written under a safe one.
+  assert.equal(exportOddballzEggProfile(f.world,{name:'Wal/ret?',tray:1,slot:7}).name,'Wal_ret_.ini');
  }finally{store.close();}
-});
-
-test('File imports only after a player chooses an installed egg and confirms the parsed profile',async()=>{
- const f=setup();f.click(f.launcher);assert.ok(f.dialog.open);assert.equal(f.confirm.disabled,true);
- f.choose(profile);await next();assert.equal(f.confirm.disabled,true);assert.deepEqual(f.changes,[]);
- f.target.value='1/7';f.target.dispatchEvent(new Event('change'));
- assert.equal(f.confirm.disabled,false);assert.match(f.status.textContent,/Age = 18/);assert.match(f.status.textContent,/Wally/);
- f.click(f.confirm);await next();assert.deepEqual(f.changes,[{tray:1,slot:6,values:[[20,18]],name:'Wally'}]);
- assert.match(f.status.textContent,/Walret/);assert.equal(f.confirm.disabled,true);
-});
-
-test('a failed import can be retried and a pending import takes only one confirmation',async()=>{
- const f=setup(),pending=Promise.withResolvers();let attempts=0;
- const canLeave=()=>{const event=new Event('beforeunload',{cancelable:true});
-  Object.defineProperty(event,'returnValue',{value:'',writable:true});
-  const proceed=f.win.dispatchEvent(event);assert.equal(Boolean(event.returnValue),!proceed);return proceed;};
- f.world.scene.importEggProfile=()=>++attempts===1?pending.promise:Promise.resolve();
- f.click(f.launcher);f.choose(profile);await next();
- f.target.value='1/7';f.target.dispatchEvent(new Event('change'));assert.ok(canLeave());f.click(f.confirm);
- f.click(f.confirm);f.click(f.close);
- assert.equal(attempts,1);assert.equal(f.dialog.open,true);
- assert.equal(canLeave(),false);
- assert.equal(f.dialog.dispatchEvent(new Event('cancel',{cancelable:true})),false);
- pending.reject(Error('Storage unavailable'));await next();
- assert.match(f.status.textContent,/could not be saved/);assert.equal(f.confirm.disabled,false);
- assert.ok(canLeave());f.click(f.confirm);assert.equal(canLeave(),false);
- await next();assert.equal(attempts,2);assert.match(f.status.textContent,/Walret/);assert.ok(canLeave());
-});
-
-test('profile selection rejects large files before reading, forgets cancelled reads and protects active eggs',async()=>{
- const f=setup(),old=Promise.withResolvers();
- f.click(f.launcher);f.choose({size:32,arrayBuffer:()=>old.promise});f.click(f.close);
- f.click(f.launcher);f.choose({size:70000,arrayBuffer(){assert.fail('oversize read');}});
- await next();old.resolve(await profile.arrayBuffer());await next();assert.match(f.status.textContent,/64 KiB/);
- f.target.value='2/4';f.target.dispatchEvent(new Event('change'));assert.equal(f.confirm.disabled,true);
- f.choose(profile);await next();assert.equal(f.confirm.disabled,false);
- f.world.crate.out.push({tray:2,slot:3});
- f.click(f.confirm);await next();assert.deepEqual(f.changes,[]);assert.match(f.status.textContent,/return.*egg/i);
- f.click(f.close);f.click(f.launcher);assert.equal(f.file.disabled,true);
 });

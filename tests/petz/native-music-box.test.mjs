@@ -284,6 +284,21 @@ test('Jukebox: pause ends panel driving and Play resumes it; Play from stopped i
  c.command('stop');const before=f.quiet();c.command('play');const after=f.quiet();assert.equal(after.sounds,before.sounds+1,'the button\'s Foley');assert.deepEqual(f.events.slice(before.events).map(e=>e[0]),[0x11,0xd]);assert.equal(after.draws,before.draws+2,'new play time and Foley draws');
  assert.equal(c.snapshot().driven,true);assert.equal(f.buffer.loop,false);
 });
+// Owner, 2026-11-22: the window closes when the toy is put away, in both games (Oddballz: the Pop Box in the Shelf).
+// Here "in the Case" is the box added to a sprite host: ToySprite::AddInHostExtraCode, the box's +1fc (23b0), which
+// every way into the Case and every move to another room's host runs. The control then answers "not available", and
+// the shared window closes on that answer (browser-music-box-jukebox.test.mjs: a stale snapshot closes its panel).
+test('Jukebox: a Music Box put into the Case (+1fc inside a sprite host) or moved to another host is not available any more, which closes its window',()=>{
+ const f=playlistFixture(),c=f.control;c.command('select',1);
+ assert.deepEqual([c.snapshot().available,c.snapshot().state,f.s.flag3c71],[true,'playing',1]);
+ f.s.flag3666=0;f.api.invoke(f.box,f.s.field0,0x1fc,f.s.field3b64);
+ assert.deepEqual(c.snapshot(),{available:false});
+ for(const action of ['play','pause','next','stop'])assert.deepEqual(c.command(action),{available:false},action);
+ assert.deepEqual([f.s.flag3c71,f.s.flag3c72,f.s.flag3c74],[0,0,0],'shut and silent in the Case, as the original puts it away');
+ // A box whose host is no longer the one its window was opened in (no Added seen: a retired or replaced host).
+ const g=playlistFixture(),d=g.control;assert.equal(d.snapshot().available,true);
+ g.s.field3b64={};assert.deepEqual(d.snapshot(),{available:false});
+});
 test('Jukebox pause keeps actual native song/countdown and global pause never resumes the user-paused buffer',()=>{
  const f=fixture(),pool=createNativeSoundBufferPool(f.heap.registerStaticStorage(new Uint8Array(80*0x15c))),g={field662058:{},field662070:{},field65b390:1,field65b4c0:pool};
  const buffer={field0:{},playing:true,position:42},cache=nativeSoundCacheStorage(g),row=cache.slots[0],calls=[];

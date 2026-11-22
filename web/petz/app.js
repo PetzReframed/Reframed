@@ -18,7 +18,8 @@ try{
  const {mountNativeApplicationPage}=await import('./native-application-page.js');
  applicationSession=mountNativeApplicationPage(document.body,{i18n,language,uiConfiguration:{...uiConfiguration,introPages},helpMenu,introPictures:uiConfiguration.skipPregame===true?null:Promise.all(later.map(work=>work()))});
 }catch(error){
- bootStatus.textContent=i18n.t('error.bootstrap');bootStatus.setAttribute('role','alert');
+ // The reason follows the message, so a player can pass it on without opening the browser's console.
+ bootStatus.textContent=i18n.t('error.bootstrap')+' '+String(error?.message??error);bootStatus.setAttribute('role','alert');
  // A browser that lacks what the page itself needs is told what (browser-capabilities.js), with the diagnostics page.
  // The plain message above stands whatever becomes of these additions.
  try{

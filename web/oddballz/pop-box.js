@@ -2,6 +2,7 @@ import {clearOddballzFilmstrip,oddballzFilmstripIdle,oddballzSpriteEdges,queueOd
 import {initializeJackHead,playOddballzPhysicalSound,putOddballzPhysicalInLimbo,stopOddballzPhysicalSound} from './physical-owner.js';
 import {drawOddballzFrame} from './playpen.js';
 import {drawOddballzJackHead} from './jack-head.js';
+import {oddballzPopBoxList,oddballzPopBoxTracks} from './pop-box-tunes.js';
 
 const word=n=>n<<16>>16;
 const draw=(w,n)=>word(w.random.next())%n;
@@ -42,12 +43,13 @@ function expired(box,w){
 
 export function openOddballzPopBoxLid(box){
  box.field7fc7=0;box.field7fc9=0;box.field7fcf=0;box.field7fd1=1;
- queueOddballzFilmstrip(box.player,'PopA');
+ queueOddballzFilmstrip(box.player,'PopA');tuneEnded(box);
 }
 
 // 1158:7720. Snow resets playback, sends the actual Head to Limbo, then
 // appends GrabbedA after any frames already queued on Jack's player.
 export function resetOddballzPopBoxHead(box,w){
+ leavePanel(box);
  box.field7fc7=0;box.field7fc9=0;box.field7fcf=1;box.field7fd3=0;box.field7fd1=0;
  stopOddballzPhysicalSound(box);playOddballzPhysicalSound(box,57,w.shell);
  putOddballzPhysicalInLimbo(w.resolveSprite(37),1,w);
@@ -64,7 +66,7 @@ function releaseHead(box,w){
 
 function stopSong(box,w){
  box.field7fc7=0;box.field7fc9=0;stopOddballzPhysicalSound(box);
- playOddballzPhysicalSound(box,96,w.shell);w.event(118);
+ playOddballzPhysicalSound(box,96,w.shell);w.event(118);tuneEnded(box);
 }
 
 function updateSong(box,w,edge){
@@ -86,7 +88,7 @@ function updateSong(box,w,edge){
  else if(draw(w,5)!==0)openOddballzPopBoxLid(box);
  else{
   box.field7fc7=0;box.field7fc9=0;box.field7fcf=1;box.field7fd3=0;box.field7fd1=0;
-  stopOddballzPhysicalSound(box);playOddballzPhysicalSound(box,57,w.shell);w.event(118);
+  stopOddballzPhysicalSound(box);playOddballzPhysicalSound(box,57,w.shell);w.event(118);tuneEnded(box);
  }
 }
 
@@ -132,6 +134,7 @@ function songEvent(box,w){w.event(box.field7fc7?(draw(w,101)<5?116:117):112);}
 
 function handEdges(box,w,edge){
  const p=box.player;
+ watchPress(box,w,edge);
  if(edge.leftHolder){
   box.field7fd5=1;clearOddballzFilmstrip(p);queueOddballzFilmstrip(p,'TakeOutA');
   playOddballzPhysicalSound(box,98,w.shell);
@@ -175,6 +178,7 @@ export function tickOddballzPopBox(box,w){
   w.resolveSprite(37).updateFrame(box.rect,{left:box.field7f73,top:box.field7f75,right:box.field7f77,bottom:box.field7f79},box.field7f7d+box.field7f7b);
  }
  if(box.field7fd1&&box.player.current===box.player.strip.named('PopA1').index)releaseHead(box,w);
+ continueList(box,w);
  Object.assign(box.clampRect,box.rect,{top:Math.max(box.rect.top,word(box.rect.bottom-55))});
 }
 
@@ -185,4 +189,170 @@ export function drawOddballzPopBox(box,w,surface,clear,originX=0,originY=0){
   if(!box.field7fad)drawOddballzJackHead(w.resolveSprite(37),surface,w.scene.colours,originX,originY);
   box.field7fad=0;
  }
+}
+// Port addition: the Pop Box's panel (Petz 5's Music Box window, web/shared/browser-music-box-jukebox.js, opened by
+// a click on the box: pop-box-jukebox.js). Everything below reads the box or moves it by the routines above; the
+// sound follows from them and nothing touches the sound alone, so what a creature is told is what is heard.
+// One record for a box: the Repeat mode the panel gave (none until a panel has opened: the original), whether the
+// playing tune was started from the panel (driven), the count to the list's next start, the press being watched, and
+// the row of an unticked tune the panel is letting the player hear (cursor: the list's selected row meanwhile).
+const panels=new WeakMap();
+const panelOf=box=>{let s=panels.get(box);if(!s)panels.set(box,s={mode:'off',driven:false,wait:0,press:null,cursor:null});return s;};
+// The hand, Snow and the Shelf take the box back from the panel's list: what plays next is the original's.
+function leavePanel(box){const s=panels.get(box);if(s){s.driven=false;s.wait=0;s.cursor=null;}}
+
+// A click on the box opens its panel (w.openPopBoxPanel, set by the page). A click is the left button pressed on a
+// box standing in the playpen and let go within POP_BOX_CLICK_UPDATES updates, the hand never more than
+// POP_BOX_CLICK_PIXELS playpen pixels from where it pressed. It is only watched: the box is grabbed and dropped by
+// the program exactly as without it (the grab stops a tune and sends 118 and 111, the drop starts the next tune and
+// sends 116 or 117), and the panel opens after the drop. A drag, a longer hold, the right button and a box taken
+// from the Shelf open nothing.
+export const POP_BOX_CLICK_UPDATES=15,POP_BOX_CLICK_PIXELS=4;
+function watchPress(box,w,edge){
+ const s=panelOf(box);
+ if(edge.leftHolder||edge.enteredHolder||edge.dropped||edge.droppedRight||edge.grabbed||edge.grabbedRight)leavePanel(box);
+ if(edge.grabbed&&!edge.leftHolder&&!edge.enteredHolder)s.press={x:w.shell.x[0],y:w.shell.y[0],updates:0};
+ const press=s.press;
+ if(!press)return;
+ const near=Math.abs(w.shell.x[0]-press.x)<=POP_BOX_CLICK_PIXELS&&Math.abs(w.shell.y[0]-press.y)<=POP_BOX_CLICK_PIXELS;
+ if(edge.dropped){
+  s.press=null;
+  if(near&&box.holder===null)w.openPopBoxPanel?.();
+ }else if(!box.held||!near||++press.updates>POP_BOX_CLICK_UPDATES)s.press=null;
+}
+
+// The panel's start: 72e6, then the drop's event (116 or 117). slot null is 72e6 as it stands, the next ticked tune
+// after +7fcb; a slot aims it (from the slot before, the next ticked tune is that one). A tune that was playing is
+// first told stopped (118), as a grab before a drop tells it, and the clock starts at 0. The random start of a box
+// just out of the Shelf (+7fd5) is the next drop's, not this start's.
+function startFromPanel(box,w,slot=null){
+ if(box.field7fc7)w.event(118);
+ const taken=box.field7fd5;
+ box.field7fd5=0;box.field7fc7=0;
+ if(slot!==null)box.field7fcb=slot-1;
+ startOddballzPopBoxSong(box,w);
+ box.field7fd5=taken;songEvent(box,w);
+ panelOf(box).driven=true;
+}
+// Repeat. A tune always ends by the box's own routine above (Song Length: the lid and the head with event 119, the
+// armed box or the stop with 118; also the lid a creature opens by coming near an armed box). tuneEnded is told by
+// each of those routines and changes nothing of them. Only a tune the panel started is followed: POP_BOX_REPEAT_WAIT updates after
+// that end (counted from the head's release when the lid opens, so the pop, reset or closing cue is heard and the
+// release does not stop the new tune), Repeat one starts the same tune again and Repeat all the next ticked one, by
+// startFromPanel: what a drop does to the box in the state the end left it (head out: it plays with the head out
+// and ends with the stop; armed: it plays armed). The creature is told of every end and every start.
+export const POP_BOX_REPEAT_WAIT=30;
+function tuneEnded(box){
+ const s=panels.get(box);
+ if(!s?.driven)return;
+ if(s.mode==='off')s.driven=false;else s.wait=POP_BOX_REPEAT_WAIT;
+}
+function continueList(box,w){
+ const s=panels.get(box);
+ if(!s?.wait||box.field7fd1)return;
+ if(s.mode==='off'||box.field7fc7||box.held||box.heldRight){s.wait=0;return;}
+ if(--s.wait)return;
+ const rows=oddballzPopBoxTracks(w.shell.popBoxTunes);
+ if(!rows.length){s.driven=false;return;}
+ startFromPanel(box,w,s.mode==='one'&&rows.some(row=>row.slot===box.field7fcb)?box.field7fcb:null);
+}
+
+// What the panel reads and asks (the control of web/shared/browser-music-box-controller.js).
+// - The list is every tune the box has, in the box's order, each with its tick (ticked: the box plays it by itself;
+//   the ticks are the selection the original's Select Tunes kept, changed from the panel: pop-box-jukebox.js). The
+//   selected row is the box's tune (+7fcb).
+// - Play, Previous and Next are startFromPanel aimed at a ticked tune: the selected row's (the next ticked one after
+//   it when it is not ticked), the ticked one before it, the ticked one after it. With none ticked they are refused
+//   with a message.
+// - A choice of a ticked row starts that tune on the box, as Play does. A choice of an unticked row lets the player
+//   hear it without making it one of the box's tunes: a tune the box is playing is stopped as Pause stops it, and the
+//   file is played by the original's preview (Select Tunes' double click, 11b8:0f60: on the creature's sound owner;
+//   the box does not start, no creature is told of a tune, and the state stays "stopped"). The row stays selected
+//   until the box starts a tune or is taken by the hand; the next start from the panel stops the preview.
+// - Pause is a stop: the playing word and the clock are cleared, the box's sound is stopped and event 118 is sent,
+//   as a grab sends it; the head stays in and the list ends. The mixer plays whole samples and the tune's length is
+//   the box's clock, so there is no tune held in its middle: the state is "stopped" and Play starts the tune again.
+// - Repeat (0 off, 1 all, 2 one) is the mode of the list above.
+// - In the hand the box takes no command (its drop starts its next tune). In a creature's hold a command is refused
+//   with a message the panel shows. In the Shelf (put back by the hand or by Cleanup), without a tune, or in a
+//   playpen that does not run the box, the answer is "not available": the panel does not open, and an open one closes.
+// Local Files (local-files-page.js) renames or deletes one of the player's own songs while the playpen runs.
+// oddballzPopBoxSongPlaying: the box's playing word is set and its tune (+7fcb) is the row at that slot of its list.
+// The window refuses the change meanwhile: the sound queue repeats the tune by its file name (startOddballzPopBoxSong),
+// so the file must stay what it is until the box's own stop. A box whose word is set without a sound (in the hand,
+// or with no ticked tune) refuses too: that errs on the side of the box.
+export const oddballzPopBoxSongPlaying=(box,slot)=>Boolean(box.field7fc7)&&box.field7fcb===slot;
+// oddballzPopBoxSongChanged: the row at slot was renamed, or removed (the rows after it moved up one). A preview of
+// that row (an unticked tune the panel lets the player hear) ends as the panel's next start ends it; removed, the
+// box's tune and the panel's row keep pointing at the song they were on, and a box whose tune was the removed row
+// (not playing: see above) is left on the row before it, so that its next start takes the tune that follows.
+export function oddballzPopBoxSongChanged(box,w,slot,removed){
+ const s=panels.get(box);
+ if(s&&s.cursor!==null){
+  if(s.cursor===slot){s.cursor=null;w.cat?.sound?.stop?.();}
+  else if(removed&&s.cursor>slot)s.cursor--;
+ }
+ // +7fcb of a box not yet played is no row (58 to 61: physical-owner.js) and is left as it is.
+ if(removed&&Number.isInteger(box.field7fcb)&&box.field7fcb>=slot&&box.field7fcb<=(w.shell.popBoxTunes?.length??0))box.field7fcb--;
+}
+const REPEAT=Object.freeze(['off','all','one']);
+export function createOddballzPopBoxJukeboxControl(box,w){
+ const list=()=>oddballzPopBoxList(w.shell.popBoxTunes);
+ const inHand=()=>Boolean(box.held||box.heldRight);
+ const inShelf=()=>box.holder!==null&&box.holder!==w.cat;
+ function snapshot(){
+  const rows=list();
+  if(!w.retail||!w.brain||!rows.length||inShelf())return {available:false};
+  const s=panelOf(box),at=s.cursor??box.field7fcb;
+  return {available:true,tracks:rows.map(row=>row.label),ticked:rows.map(row=>row.ticked),
+   // A slot that is no row (a box not yet played holds 58 to 61 there: physical-owner.js) shows the first row.
+   index:Number.isInteger(at)&&at>=0&&at<rows.length?at:0,
+   state:box.field7fc7&&!inHand()?'playing':'stopped',repeat:s.mode};
+ }
+ function halt(){
+  leavePanel(box);
+  if(box.field7fc7){box.field7fc7=0;box.field7fc9=0;stopOddballzPhysicalSound(box);w.event(118);}
+ }
+ // The preview of an unticked row plays on the creature's sound owner: the next start from the panel ends it.
+ function endPreview(){
+  const s=panelOf(box);
+  if(s.cursor===null)return;
+  s.cursor=null;w.cat?.sound?.stop?.();
+ }
+ function command(action,index){
+  const now=snapshot();
+  if(!now.available)return now;
+  if(action==='repeat'){
+   if(!REPEAT[index])throw RangeError('Invalid Pop Box repeat.');
+   panelOf(box).mode=REPEAT[index];return snapshot();
+  }
+  const rows=list(),count=rows.length;
+  if(action==='select'){
+   if(!Number.isInteger(index)||index<0||index>=count)throw RangeError('Invalid Pop Box tune.');
+   if(!rows[index].ticked){
+    if(box.holder===null&&!inHand())halt();
+    panelOf(box).cursor=index;
+    w.shelfSound?.previewPopBoxTune(rows[index].filename,w.cat?.sound);
+    return snapshot();
+   }
+  }
+  if(box.holder!==null)throw Error('Put the Pop Box in the playpen to play its tunes.');
+  if(action==='pause'||action==='stop'){
+   if(inHand())return now;
+   endPreview();halt();
+  }else if(action==='play'||action==='select'||action==='previous'||action==='next'){
+   if(inHand())return now;
+   if(!rows.some(row=>row.ticked))throw Error('Tick a tune for the Pop Box to play.');
+   let chosen=index;
+   if(action!=='select'){
+    const step=action==='previous'?count-1:1;
+    chosen=action==='play'?now.index:(now.index+step)%count;
+    while(!rows[chosen].ticked)chosen=(chosen+step)%count;
+   }
+   endPreview();
+   startFromPanel(box,w,rows[chosen].slot);
+  }else throw TypeError('Unknown Pop Box control.');
+  return snapshot();
+ }
+ return Object.freeze({snapshot,command});
 }

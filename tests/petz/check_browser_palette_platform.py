@@ -19,7 +19,7 @@ def main():
             request.fulfill(content_type='text/html', body='<canvas width="1024" height="768"></canvas>')
         elif path == '/palette.bmp':
             request.fulfill(content_type='image/bmp', body=bitmap)
-        elif re.fullmatch(r'/[a-z0-9-]+\.js', path) and (ROOT / 'web' / path[1:]).is_file():
+        elif re.fullmatch(r'/(?:vendor|petz|shared)/[a-z0-9-]+\.js', path) and (ROOT / 'web' / path[1:]).is_file():
             request.fulfill(content_type='text/javascript', body=(ROOT / 'web' / path[1:]).read_text('utf-8'))
         else:
             request.fulfill(status=404, body='No test resource')

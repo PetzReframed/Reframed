@@ -21,6 +21,14 @@ import {BROWSER_PICTURE_PNG_FORMAT,loadBrowserPictureJxl,browserPictureJxlPack,b
 //   (packing what a start finds in an old form, a thumbnail for a package without one) takes the last slot only while
 //   nobody holds it. Where a worker cannot be started, every job runs on the calling thread, the event loop turning
 //   between codestreams.
+// - A worker that cannot be used is never waited for (2026-11-22). A worker says {ready: true} once its modules have
+//   run; one that cannot be made, fails to load, says nothing at all within BROWSER_PICTURE_KEEP_START_MS (and a short
+//   grace, for a thread that was busy), or reports that its codec did not start ({error: {start: true}}) ends the use
+//   of workers for the visit: that job and every later one run on the calling thread, and one console warning names
+//   the reason. A worker that had worked and then dies has its job run once more on the calling thread; workers stay
+//   in use. A worker that started and is only slow keeps the job's own deadline (timeout), as before.
+// - Web Locks that the browser refuses (a SecurityError where site data is blocked) are replaced, for the visit, by
+//   locks of this realm alone: the codec count is then no longer shared with other tabs, which costs memory at worst.
 // - unpackNow is the synchronous unpack for a file the game opens before it was unpacked ahead (ready() first); it
 //   cannot wait for a slot.
 // - pixels decodes a JPEG XL picture that is only shown (browserPictureJxlPixels: an Intro page's image, a thumbnail)
@@ -39,7 +47,8 @@ import {packBrowserSound,unpackBrowserSound,readBrowserSoundFlacPackage} from '.
 import {browserPictureKeepSlots} from './browser-picture-codec-slots.js';
 export {BROWSER_PICTURE_KEEP_SLOTS,browserPictureKeepSlots} from './browser-picture-codec-slots.js';
 export const BROWSER_PICTURE_KEEP_LOCK='petz-picture-codec',BROWSER_PICTURE_KEEP_QUIET_MS=20000,BROWSER_PICTURE_KEEP_WARM_BYTES=48*1024*1024;
-const IDLE_MS=5000,RETRY_MS=1000;
+const IDLE_MS=5000,RETRY_MS=1000,START_GRACE_MS=500;
+export const BROWSER_PICTURE_KEEP_START_MS=8000;
 const exactUnpack=Symbol('exact application picture'),applicationKeepers=new WeakMap();
 // Only the normal codec worker can supply a fresh, exclusively transferred reply.
 // Replacement methods and other keepers keep their usual borrowed-result contract.
@@ -116,27 +125,61 @@ function localLocks(){
 }
 // quiet: how long background work (later) waits, so that a starting game is not slowed.
 // timeout: foreground lock + codec deadline in milliseconds. unpack(bytes, {signal}) also accepts caller cancellation.
-export function createBrowserPictureKeeper({Worker=globalThis.Worker,locks=globalThis.navigator?.locks??null,slots=browserPictureKeepSlots(globalThis.navigator),url=null,quiet=BROWSER_PICTURE_KEEP_QUIET_MS,clock=globalThis,timeout=120000}={}){
- const names=Array.from({length:Math.max(1,slots|0)},(_,i)=>BROWSER_PICTURE_KEEP_LOCK+'.'+(i+1)),own=locks??localLocks(),idle=[],active=new Set(),pending=new Set();let workerless=typeof Worker!=='function',closed=false;
+// start: how long a new worker may stay silent before it is given up (BROWSER_PICTURE_KEEP_START_MS).
+export function createBrowserPictureKeeper({Worker=globalThis.Worker,locks=globalThis.navigator?.locks??null,slots=browserPictureKeepSlots(globalThis.navigator),url=null,quiet=BROWSER_PICTURE_KEEP_QUIET_MS,clock=globalThis,timeout=120000,start=BROWSER_PICTURE_KEEP_START_MS}={}){
+ const names=Array.from({length:Math.max(1,slots|0)},(_,i)=>BROWSER_PICTURE_KEEP_LOCK+'.'+(i+1)),local=localLocks(),idle=[],active=new Set(),pending=new Set();let workerless=typeof Worker!=='function',closed=false,granted=typeof locks?.request==='function'?locks:null;
+ // The browser's locks while it grants them. A request it refuses before the work began (site data blocked: Firefox
+ // rejects with SecurityError) is asked of this realm's own locks, and so is every later one: only this tab's codecs
+ // are then counted, since the browser gave no lock to share with the others.
+ const own={request(name,options,work){
+  if(!granted)return local.request(name,options,work);
+  let entered=false,asked;try{asked=Promise.resolve(granted.request(name,options,lock=>{entered=true;return work(lock);}));}catch(error){asked=Promise.reject(error);}
+  return asked.catch(error=>{
+   if(entered||!['SecurityError','NotAllowedError','InvalidStateError','NotSupportedError'].includes(error?.name))throw error;
+   if(granted){granted=null;globalThis.console?.warn('Web Locks are refused by this browser ('+error.name+': '+error.message+'); the picture codec is limited within this tab only.');}
+   return local.request(name,options,work);
+  });
+ }};
  const end=unit=>{clock.clearTimeout(unit.timer);unit.worker.terminate();};
+ // No worker is started again on this visit; said once, with the reason.
+ const giveUp=reason=>{if(workerless)return;workerless=true;globalThis.console?.warn('The picture codec worker is not used on this visit ('+reason+'); pictures are decoded on the calling thread.');};
  const answer=(op,data)=>op==='pixels'||op==='chosen'?(data?.bytes?{width:data.width,height:data.height,rgba:data.bytes}:null):op==='pack'?(data?.bytes?{packed:data.bytes,thumb:data.thumb??null}:{reason:data?.reason??'corrupt'}):op==='photo'?(data?.bytes?{file:data.bytes,thumb:data.thumb??null,alpha:data.alpha===true}:{reason:data?.reason??'corrupt'}):data?.bytes??null;
  function run(op,bytes,side,signal){return new Promise((resolve,reject)=>{
   if(signal.aborted){reject(pictureAbort(signal));return;}
-  let unit;try{unit=idle.pop()??{worker:new Worker(url??new URL('./browser-picture-keep-worker.js',import.meta.url),{type:'module'}),used:false,timer:null};}catch(error){workerless=true;reject(unavailable(error));return;}
+  let unit;try{unit=idle.pop()??{worker:new Worker(url??new URL('./browser-picture-keep-worker.js',import.meta.url),{type:'module'}),used:false,started:false,timer:null};}catch(error){giveUp('it could not be created: '+String(error?.message??error));reject(unavailable(error));return;}
   // Root active workers in the keeper, not only in their own event-handler closure cycle.
-  active.add(unit);clock.clearTimeout(unit.timer);let settled=false;
+  active.add(unit);clock.clearTimeout(unit.timer);let settled=false,waking=null;
   const stop=()=>done(reject,pictureAbort(signal),false);
-  const done=(settle,value,keep)=>{if(settled)return;settled=true;active.delete(unit);unit.cancel=null;signal.removeEventListener('abort',stop);unit.worker.onmessage=unit.worker.onerror=unit.worker.onmessageerror=null;if(keep&&!closed){unit.used=true;unit.timer=clock.setTimeout(()=>{idle.splice(idle.indexOf(unit),1);end(unit);},IDLE_MS);unit.timer?.unref?.();idle.push(unit);}else end(unit);settle(value);};
+  const done=(settle,value,keep)=>{if(settled)return;settled=true;clock.clearTimeout(waking);active.delete(unit);unit.cancel=null;signal.removeEventListener('abort',stop);unit.worker.onmessage=unit.worker.onerror=unit.worker.onmessageerror=null;if(keep&&!closed){unit.used=true;unit.timer=clock.setTimeout(()=>{idle.splice(idle.indexOf(unit),1);end(unit);},IDLE_MS);unit.timer?.unref?.();idle.push(unit);}else end(unit);settle(value);};
   unit.cancel=()=>done(reject,new DOMException('The picture keeper is closed.','AbortError'),false);
-  unit.worker.onmessage=({data})=>data?.error?done(reject,Object.assign(Error(String(data.error.message)),data.error.reason?{reason:data.error.reason}:{}),true):done(resolve,op===exactUnpack?{bytes:data?.bytes,owned:true}:answer(op,data),true);
-  // A worker that fails before its first answer could not be started here (its script, module workers): none is tried again.
-  unit.worker.onerror=unit.worker.onmessageerror=event=>{if(settled)return;event?.preventDefault?.();if(!unit.used)workerless=true;done(reject,unavailable(event?.message),false);};
+  // A new worker that says nothing (not even that it started) is not waited for until the job's deadline. The grace
+  // lets a message that was already waiting behind a busy thread arrive before the worker is given up.
+  if(!unit.started){
+   const silent=()=>{giveUp('it did not start within '+start/1000+' seconds');done(reject,unavailable('Its worker did not start.'),false);};
+   waking=clock.setTimeout(()=>{waking=clock.setTimeout(silent,START_GRACE_MS);waking?.unref?.();},start);waking?.unref?.();
+  }
+  unit.worker.onmessage=({data})=>{
+   if(!unit.started){unit.started=true;clock.clearTimeout(waking);waking=null;}
+   if(data?.ready===true)return;
+   if(data?.error?.start===true){giveUp('its codec did not start: '+String(data.error.message));done(reject,unavailable(data.error.message),false);return;}
+   if(data?.error)done(reject,Object.assign(Error(String(data.error.message)),data.error.reason?{reason:data.error.reason}:{}),true);
+   else done(resolve,op===exactUnpack?{bytes:data?.bytes,owned:true}:answer(op,data),true);
+  };
+  // A worker that fails before its first answer could not be started here (its script, module workers): none is tried
+  // again. One that had answered and then fails has this job run again on the calling thread (job).
+  unit.worker.onerror=unit.worker.onmessageerror=event=>{
+   if(settled)return;event?.preventDefault?.();
+   const said=String(event?.message??'no message from the browser');
+   if(!unit.used)giveUp('it failed to load or run: '+said);
+   else globalThis.console?.warn('A picture codec worker stopped ('+said+'); its job runs again on the calling thread.');
+   done(reject,unavailable(event?.message),false);
+  };
   signal.addEventListener('abort',stop,{once:true});
   try{const copy=bytes.slice();unit.worker.postMessage({op:op===exactUnpack?'unpack':op,bytes:copy,side},[copy.buffer]);}catch(error){done(reject,error,false);}
  });}
  async function job(op,bytes,side=0,signal){
   if(signal.aborted)throw pictureAbort(signal);
-  if(!workerless)try{return await run(op,bytes,side,signal);}catch(error){if(!error.unavailable||!workerless)throw error;}
+  if(!workerless)try{return await run(op,bytes,side,signal);}catch(error){if(!error.unavailable)throw error;}
   if(signal.aborted)throw pictureAbort(signal);
   if(!browserSoundFile(bytes)&&!browserSoundKept(bytes))await loadBrowserPictureJxl({encoder:op==='pack'||op==='thumb'||op==='photo'});await turn();
   if(signal.aborted)throw pictureAbort(signal);

@@ -33,15 +33,12 @@ import {MOD_SKIN_BYTES} from './browser-mod-content-types.js';
 import {browserPngToBmp} from '../shared/browser-picture-png.js';
 import {readEditorPlayscene,editorPlaysceneFileName,EditorPlaysceneError} from './browser-playscene-file.js';
 import {PETZ_SPECIES} from './species.js';
+// The part no game owns (the bounds, the refusal, the name rule, a song's rewriting, the off list's reading) is the
+// shared core's, which Oddballz's Local Files has too; this module adds Petz 5's folders and kinds and gives the
+// core's names under its own, as before.
+import {LOCAL_FILE_LIMITS,LocalFileError,LOCAL_FILE_HEAD_BYTES,checkLocalFileBytes,localFilesOffOf,localFileNameWith,localWaveFile,localCompressedMusic,cleanLocalWave,checkLocalWaveHead} from '../shared/browser-local-files-core.js';
+export {LOCAL_FILE_LIMITS,localFileLimits,LocalFileError,LOCAL_FILE_HEAD_BYTES,localFileOffKey} from '../shared/browser-local-files-core.js';
 const MiB=1024*1024;
-export const LOCAL_FILE_LIMITS=Object.freeze({fileBytes:32*MiB,totalBytes:1024*MiB,files:1000,nameLength:100,musicSeconds:600,musicDecodedBytes:64*MiB});
-// The total and the number of files are the deployment's (PETZ_LOCAL_FILES_MAX_MB, 16 to 4,096 MiB, and
-// PETZ_LOCAL_FILES_MAX_FILES, 16 to 10,000: the page's configuration has them as localFilesMaxMb and localFilesMaxFiles),
-// otherwise those above: the bounds with them, for the store, the window and Restore.
-const within=(n,most)=>Number.isInteger(n)&&n>=16&&n<=most;
-export const localFileLimits=configuration=>{const mb=configuration?.localFilesMaxMb,files=configuration?.localFilesMaxFiles;return Object.freeze({...LOCAL_FILE_LIMITS,...(within(mb,4096)?{totalBytes:mb*MiB}:{}),...(within(files,10000)?{files}:{})});};
-// Stable codes: the window has a sentence for each (localFiles.refused.<code>); detail fills its {detail}.
-export class LocalFileError extends Error{constructor(code,detail=''){super('Local file: '+code+(detail?' ('+detail+')':''));this.name='LocalFileError';this.code=code;this.detail=String(detail);}}
 const reject=(code,detail)=>{throw new LocalFileError(code,detail);};
 // The folders of the window, in its order. accepts: the kind a folder takes. live: a file can enter a running game
 // (nothing but the Select Skinz picker reads the folder); otherwise the folder is read when the game starts.
@@ -80,12 +77,7 @@ export const localFileFolder=id=>LOCAL_FILE_FOLDERS.find(folder=>folder.id===id)
 // Center (where a pet is adopted), the Family Room (where every game begins) and the Nursery (never in Go To).
 // A folder with offer is switched the other way: its files stay where they are and only the game's offer of their
 // content goes (native-content-switch.js); the list and its rules are the same.
-export const localFileOffKey=(folder,name)=>folder+'\\'+String(name).toLowerCase();
-export function localFilesOff(value){
- const out=new Set();if(!Array.isArray(value))return out;
- for(const item of value.slice(0,2048)){if(typeof item!=='string'||item.length>200)continue;const cut=item.indexOf('\\'),folder=localFileFolder(item.slice(0,cut)),name=item.slice(cut+1);if(cut<1||(folder?.switch!==true&&folder?.offer!==true)||!name||name!==name.toLowerCase()||/[\\\/:*?"<>|\x00-\x1f]/.test(name))continue;out.add(folder.id+'\\'+name);}
- return out;
-}
+export const localFilesOff=value=>localFilesOffOf(value,id=>{const folder=localFileFolder(id);return folder?.switch===true||folder?.offer===true;});
 const KEPT=Object.freeze({songz:Object.freeze({'tyenchbx_jingle.wav':'toy-tune','tyenchbx_jingle2.wav':'toy-tune','tyhbox_tune.wav':'toy-tune'}),
  area:Object.freeze({'adoption center.env':'needed','family room.env':'needed','nursery.env':'needed'})});
 export const localFileKept=(folder,name)=>KEPT[folder]?.[String(name).toLowerCase()]??null;
@@ -110,38 +102,8 @@ function png(bytes){
  if(width!==800||height!==600||bmp.length!==MOD_SKIN_BYTES)reject('skin-size',`${width} x ${height}`);
  return skin(bmp);
 }
-const FORMATS=Object.freeze({2:'ADPCM',3:'float',6:'A-law',7:'mu-law',17:'IMA ADPCM',49:'GSM',80:'MPEG',85:'MP3'});
-// The walk is bounded by the file's length and a chunk count; a RIFF size is never trusted. A data chunk that claims
-// more than the file holds gives what the file holds; a last incomplete sample frame is dropped.
-function wave(bytes){
- const d=view(bytes);let at=12,format=null,data=null,chunks=0;
- while(at+8<=bytes.length){
-  if(++chunks>64)reject('wave-damaged','chunks');
-  const tag=d.getUint32(at,true),size=d.getUint32(at+4,true),start=at+8;
-  if(tag===0x20746d66){
-   if(format||size<16||start+size>bytes.length)reject('wave-damaged','format');
-   format={tag:d.getUint16(start,true),channels:d.getUint16(start+2,true),rate:d.getUint32(start+4,true),bits:d.getUint16(start+14,true)};
-   // WAVE_FORMAT_EXTENSIBLE carrying plain PCM: the sub-format's first word is the real tag.
-   if(format.tag===0xfffe&&size>=40)format.tag=d.getUint16(start+24,true);
-  }else if(tag===0x61746164){if(data)reject('wave-damaged','data');data={start,length:Math.min(size,bytes.length-start)};}
-  at=start+size+(size&1);
- }
- if(!format||!data)reject('wave-damaged',format?'data':'format');
- if(format.tag!==1)reject('wave-compressed',FORMATS[format.tag]??'format '+format.tag);
- if(format.channels!==1&&format.channels!==2)reject('wave-channels',String(format.channels));
- if(format.bits!==8&&format.bits!==16)reject('wave-bits',String(format.bits));
- if(format.rate<8000||format.rate>48000)reject('wave-rate',String(format.rate));
- const align=format.channels*format.bits/8,frames=Math.floor(data.length/align),length=frames*align;
- if(!frames)reject('wave-empty');
- if(frames>format.rate*LOCAL_FILE_LIMITS.musicSeconds)reject('wave-long',String(Math.ceil(frames/format.rate/60)));
- // The mixer plays a sound from 32-bit samples of every channel, held whole in memory (browser-audio-platform.js).
- if(frames*format.channels*4>LOCAL_FILE_LIMITS.musicDecodedBytes)reject('wave-large',String(Math.ceil(frames*format.channels*4/MiB)));
- const out=new Uint8Array(44+length),o=view(out);
- o.setUint32(0,0x46464952,true);o.setUint32(4,36+length,true);o.setUint32(8,0x45564157,true);o.setUint32(12,0x20746d66,true);o.setUint32(16,16,true);
- o.setUint16(20,1,true);o.setUint16(22,format.channels,true);o.setUint32(24,format.rate,true);o.setUint32(28,format.rate*align,true);o.setUint16(32,align,true);o.setUint16(34,format.bits,true);
- o.setUint32(36,0x61746164,true);o.setUint32(40,length,true);out.set(bytes.subarray(data.start,data.start+length),44);
- return{bytes:out,info:{channels:format.channels,rate:format.rate,bits:format.bits,seconds:frames/format.rate}};
-}
+// A song's samples in a new file with the 44-byte header: the shared core's rewriting (cleanLocalWave).
+const wave=cleanLocalWave;
 // The whole file through the strict reader. The window has a sentence for the picture, icon and sound refusals; any
 // other reason is a damaged file. detail keeps the reader's reason and part.
 function playscene(bytes){
@@ -188,34 +150,28 @@ function palette(name,bytes){
 // the game's ANSI paths can hold unchanged (printable ASCII and Latin-1), short enough for the Music Box's 256-byte
 // rows, and not one the Mods runtime uses (mod_<digest>).
 export function localFileName(name,kind){
- const ending=LOCAL_FILE_KINDS[kind]?.extension;if(!ending||typeof name!=='string')reject('name','');
- const last=name.slice(Math.max(name.lastIndexOf('/'),name.lastIndexOf('\\'))+1),dot=last.lastIndexOf('.'),base=dot>=0?last.slice(0,dot):last;
- if(!base||base.length>LOCAL_FILE_LIMITS.nameLength)reject('name',base?'length':'empty');
- if(base.trim()!==base||base.endsWith('.')||/[\\/:*?"<>|]/.test(base)||[...base].some(c=>{const n=c.charCodeAt(0);return c.length!==1||n<0x20||n>0x7e&&n<0xa0||n>0xff;}))reject('name','characters');
- if(/^mod_/i.test(base))reject('name','reserved');
+ const fileName=localFileNameWith(name,LOCAL_FILE_KINDS[kind]?.extension,{reserved:/^mod_/i});
  // A playscene's file name is its name in the game, with rules of its own (browser-playscene-file.js).
- if(kind==='playscene')try{editorPlaysceneFileName(base+ending);}catch(error){reject('name',error?.detail==='length'?'playscene-length':'playscene');}
- return base+ending;
+ if(kind==='playscene')try{editorPlaysceneFileName(fileName);}catch(error){reject('name',error?.detail==='length'?'playscene-length':'playscene');}
+ return fileName;
 }
 // A program module by its name's ending: its kind and the folder it belongs in (the refusal names both).
 const MODULES=Object.freeze({...Object.fromEntries(PETZ_SPECIES.filter(s=>s.breed).map(s=>[s.extension,['breed',s.key]])),'.toy':['toy','toyz'],'.clo':['clothes','clothes'],'.env':['playscene','area']});
 // What the bytes are. Answers {kind, folder, name, bytes, info, converted}: bytes are what is stored (the file as
 // given, or the BMP made from a PNG, or the rewritten WAVE file) and converted says whether they differ from it.
 export function identifyLocalFile(name,bytes,{exact=false}={}){
- if(!(bytes instanceof Uint8Array))reject('unreadable');
- if(bytes.length>LOCAL_FILE_LIMITS.fileBytes)reject('too-large',String(LOCAL_FILE_LIMITS.fileBytes/MiB));
- if(!bytes.length)reject('empty');
+ checkLocalFileBytes(bytes);
  const ending=(String(name).match(/\.[^.\\/]+$/)?.[0]??'').toLowerCase(),d=view(bytes);
  let kind,result;
  if(paletteBitmap(bytes)){result=palette(name,bytes);kind=result.kind;}
  else if(ascii(bytes,0,'BM')){kind='skin';result=skin(bytes);}
  else if(ascii(bytes,0,'\x89PNG\r\n\x1a\n')){kind='skin';result=png(bytes);}
- else if(ascii(bytes,0,'RIFF')&&ascii(bytes,8,'WAVE')){kind='music';result=wave(bytes);}
+ else if(localWaveFile(bytes)){kind='music';result=wave(bytes);}
  else if(ascii(bytes,0,'MZ')){if(ending==='.cat'||ending==='.dog'){result=breed(name,ending,bytes,exact);kind=result.kind;}else{if(MODULES[ending])reject(MODULES[ending][0]+'-unsupported',MODULES[ending][1]);reject('program');}}
  else if(d.byteLength>=8&&d.getUint32(0,true)===0x05000000&&ascii(bytes,8,EDITOR_PLAYSCENE)){kind='playscene';result=playscene(bytes);}
  else if(bytes.length>=0x330&&d.getUint32(0x318,true)===0x0acb0003)reject('pet');
  else if(ascii(bytes,0,'PK\x03\x04')||ascii(bytes,0,'PK\x05\x06'))reject(ending==='.petzmod'?'mod-pack':'archive');
- else if(ascii(bytes,0,'ID3')||ending==='.mp3'||ending==='.ogg'||ascii(bytes,0,'OggS'))reject('wave-compressed',ending==='.ogg'||ascii(bytes,0,'OggS')?'Ogg':'MP3');
+ else if(localCompressedMusic(bytes,ending))reject('wave-compressed',localCompressedMusic(bytes,ending));
  else reject('unknown');
  return{kind,folder:LOCAL_FILE_KINDS[kind].folder,name:result.name??localFileName(name,kind),bytes:result.bytes,info:result.info,converted:!same(result.bytes,bytes),...(result.renamed?{renamed:true}:{})};
 }
@@ -233,17 +189,13 @@ export function checkLocalFile(folder,name,bytes){
 // a stored skin is a 54-byte header and its pixels, a stored song a 44-byte header and its samples, and pixels and
 // samples may be any bytes. A start that reads a file only when the game opens it checks each so (head: the file's
 // first LOCAL_FILE_HEAD_BYTES bytes, or all of a shorter one).
-export const LOCAL_FILE_HEAD_BYTES=64;
 export function checkLocalFileHead(folder,name,head,size){
  const place=localFileFolder(folder),kind=place?.accepts;if((kind!=='skin'&&kind!=='music')||place.external)reject('folder',String(folder));
  if(!(head instanceof Uint8Array)||!Number.isSafeInteger(size)||size<1||size>LOCAL_FILE_LIMITS.fileBytes||head.length<Math.min(size,LOCAL_FILE_HEAD_BYTES))reject('stored','size');
  if(localFileName(name,kind)!==name)reject('stored','name');
  const d=view(head),whole=n=>head.length>=n;
  if(kind==='skin'){if(!(whole(54)&&ascii(head,0,'BM')&&d.getUint32(14,true)===40&&d.getUint16(28,true)===24&&d.getInt32(18,true)===800&&Math.abs(d.getInt32(22,true))===600&&d.getUint32(10,true)===54&&d.getUint16(26,true)===1&&d.getUint32(30,true)===0&&size>=MOD_SKIN_BYTES&&size<=LOCAL_SKIN_MAX_BYTES))reject('stored','head');return;}
- if(!whole(44))reject('stored','head');
- const channels=d.getUint16(22,true),rate=d.getUint32(24,true),bits=d.getUint16(34,true),align=channels*bits/8,length=size-44;
- if(!(ascii(head,0,'RIFF')&&d.getUint32(4,true)===size-8&&ascii(head,8,'WAVE')&&ascii(head,12,'fmt ')&&d.getUint32(16,true)===16&&d.getUint16(20,true)===1&&(channels===1||channels===2)&&(bits===8||bits===16)&&rate>=8000&&rate<=48000&&d.getUint32(28,true)===rate*align&&d.getUint16(32,true)===align&&ascii(head,36,'data')&&d.getUint32(40,true)===length&&length>0&&length%align===0))reject('stored','head');
- const frames=length/align;if(frames>rate*LOCAL_FILE_LIMITS.musicSeconds||frames*channels*4>LOCAL_FILE_LIMITS.musicDecodedBytes)reject('stored','head');
+ checkLocalWaveHead(head,size);
 }
 // A stored file's bytes checked as checkLocalFile checks them, but a skin or a song by its header and size (the same
 // verdict, without rewriting the file into a copy); one that fails is checked whole, so that its refusal names why.

@@ -9,7 +9,9 @@ import {packBrowserPictureTurns,unpackBrowserPictureTurns,thumbBrowserPictureTur
 // a RIFF/WAVE file, 'unpack' of a sound package) takes the same two jobs and loads no picture codec.
 globalThis.onmessage=async({data})=>{
  try{
-  if(!browserSoundFile(data.bytes)&&!browserSoundKept(data.bytes))await loadBrowserPictureJxl({encoder:data.op==='pack'||data.op==='thumb'||data.op==='photo'});
+  // A codec that does not start here (its script or WebAssembly file) is told apart from a job that fails: the keeper
+  // then runs this job, and every later one of the visit, on its own thread.
+  if(!browserSoundFile(data.bytes)&&!browserSoundKept(data.bytes))try{await loadBrowserPictureJxl({encoder:data.op==='pack'||data.op==='thumb'||data.op==='photo'});}catch(error){globalThis.postMessage({error:{message:String(error?.message??error),reason:null,start:true}});return;}
   if(data.op==='pixels'||data.op==='chosen'){const {width,height,rgba}=(data.op==='chosen'?browserPictureJxlChosen:browserPictureJxlPixels)(data.bytes);globalThis.postMessage({bytes:rgba,width,height},[rgba.buffer]);return;}
   if(data.op==='photo'){let made;try{made=await browserPictureJxlPhotoTurns(data.bytes,{thumb:data.side||0});}catch(error){if(!error?.reason)throw error;made={reason:error.reason};}globalThis.postMessage({bytes:made.jxl??null,thumb:made.thumb??null,alpha:made.alpha===true,reason:made.reason??null},[made.jxl?.buffer,made.thumb?.buffer].filter(Boolean));return;}
   if(data.op==='pack'){const made=await packBrowserPictureTurns(data.bytes,{thumb:data.side||0});globalThis.postMessage({bytes:made.packed??null,thumb:made.thumb??null,reason:made.reason??null},[made.packed?.buffer,made.thumb?.buffer].filter(Boolean));return;}
@@ -17,3 +19,5 @@ globalThis.onmessage=async({data})=>{
   globalThis.postMessage({bytes},bytes?[bytes.buffer]:[]);
  }catch(error){globalThis.postMessage({error:{message:String(error?.message??error),reason:error?.reason??null}});}
 };
+// Said once every module above has loaded and run: the keeper's proof that this worker started (its start deadline).
+globalThis.postMessage({ready:true});

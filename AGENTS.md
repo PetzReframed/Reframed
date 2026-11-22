@@ -113,19 +113,22 @@ For multi-step tasks, state a brief plan:
 ## Player changelog
 
 - Write player-facing notes in `web/content/changelog/YYYY-MM-DD.json`; append
-  to the day's changes when needed. The game combines these files on request.
+  to the day's changes when needed. Each game combines its own files on request.
   Do not recreate a pending file, version numbers, a tracked combined changelog,
   or an automation that rewrites notes or pushes release commits.
 - Changelogs describe visible gameplay or interface changes. Keep CI, Docker,
   server logging, tests and internal refactoring in technical documentation.
-- Do not add Oddballz player changelog entries until Oddballz is fully done.
-  Its isolated `web/oddballz/` and `resources/oddballz/` development paths are exempt
-  from the note requirement; Petz and shared chooser/UI changes remain gated.
-- Run `python -m tools.shared.check_changelog`. It validates the dated files. A push
-  that changes gameplay/UI or assets without a dated note is not refused: the run
+- Oddballz has its own changelog (owner, 2026-11-21), shown on its own Welcome page:
+  `web/oddballz/content/changelog/YYYY-MM-DD.json`, same form. A change Oddballz
+  players see (`web/oddballz/`, `resources/oddballz/`) gets a line there. Petz changes
+  and shared chooser/UI changes go to Petz's files; when Oddballz players see a
+  shared change too, add an Oddballz line as well. Neither game's page shows the other's.
+- Run `python -m tools.shared.check_changelog`. It validates both games' dated files. A push
+  that changes gameplay/UI or assets without a dated note in that game's folder is not refused: the run
   prints a notice instead. Still add a note for every player-visible change; a
   commit trailer `Changelog: none - <reason>` silences the notice for internal work.
-- Discord announcements run after successful production publication. Track
+- Discord announcements run after successful production publication, one run of the
+  tool for each game (`--game`), each with its own receipt artifacts. Track
   confirmed message IDs and their exact entries in cumulative Actions receipt
   artifacts, including partial successes. A skipped or successful workflow step
   alone is not proof of delivery. Keep repository permissions read-only and

@@ -129,6 +129,19 @@ export function pointOddballzShelfButtons(w,staticButtons=null){
  const {shelf,shell}=w;
  if(staticButtons&&shelf.field826b){setOddballzCursor(w.hand,0,shell,1);shelf.field826b=0;}
  const offsets=staticButtons?.offsets??shelf.buttonFrameOffsets;
+ // 1150:0efb: the window-size button (2; its frames: window, pressed, full screen, pressed) loses its full-screen
+ // picture when the Shell is not in full screen (the original's word is +2b8; the port's is shell.fullScreen, the
+ // browser's full screen as app.js keeps it, so +2b8 and what the game does by it stay as in a window). Port additions:
+ // a button nobody is pressing also takes the full-screen picture when the page went there by another control (the
+ // menu bar's icon), so the two always show the same state; and a button held down when full screen ends (Escape,
+ // which the original's full screen has no like of) is let go with its picture.
+ if(!staticButtons&&shelf.contents){
+  const full=shell.fullScreen===1,rest=full?2:0,pressed=shelf.pressedButton===2;
+  if(pressed?!full&&offsets[2]>1:offsets[2]!==rest){
+   if(pressed){shelf.pressedButton=null;shelf.buttonOutside=false;}
+   offsets[2]=rest;dirtyShelfSlot(shelf,shelf.contents.buttons[2]);
+  }
+ }
  if(w.held){
   // The held-object branch of 1150:0e3c disarms each pressed button.
   const i=shelf.pressedButton;
@@ -152,7 +165,8 @@ export function pointOddballzShelfButtons(w,staticButtons=null){
   const help=i===0&&w.scene?.helpAvailable;
   const camera=i===4&&(w.crate?.out?.length?w.scene?.cameraAvailable:w.scene?.showEmptyCamera);
   const quit=i===5&&w.scene?.quitAvailable;
-  if(i<6&&!help&&!(i===1&&w.scene?.eggInfoAvailable)&&!camera&&!quit&&shelf.pressedButton!==i)continue;
+  const size=i===2&&!staticButtons&&w.retail&&w.scene?.fullScreenAvailable;
+  if(i<6&&!help&&!(i===1&&w.scene?.eggInfoAvailable)&&!camera&&!quit&&!size&&shelf.pressedButton!==i)continue;
   const r=staticButtons?staticButtons.entries[i].rect:shelf.contents.buttons[i],x=shell.x[0],y=shell.y[0];
   const inside=x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
   const tab=i===6||i===9;
@@ -176,6 +190,15 @@ export function pointOddballzShelfButtons(w,staticButtons=null){
     const egg=w.crate.out[0];
     w.event(11);shell.field4=15;shell.field20c=egg?egg.tray-1:-1;shell.field20e=egg?.slot??-1;
     w.shelfSound.buttonClick(w.random.next()%2===0);
+   }else if(i===2){
+    // 1150:152c..166c, the retail branches (DS:82e0 set). The release left the frame at 0 (back to the window:
+    // command 10, event 8, then sound 0x2a) or at 2 (full screen: command 9, sound 0x29, event 7, then the tip
+    // 0x2349). Both clear the pop-up's hover count (+8259). Neither draws a random number.
+    if(inside&&size){
+     shelf.field8259=0;
+     if(offsets[i]===0){shell.field4=10;w.event(8);w.shelfSound?.setFullScreen(false);}
+     else{shell.field4=9;w.shelfSound?.setFullScreen(true);w.event(7);w.resolveSprite(30)?.showTip?.(0x2349);}
+    }
    }else if(i===4){
     if(inside&&camera)shell.field4=7;
    }else if(i===5){

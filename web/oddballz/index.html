@@ -16,10 +16,11 @@
         <a href="/games/" id="oddballz-back" data-i18n="oddballz.back">Games</a>
         <p id="oddballz-bundle-status" role="status" hidden></p>
         <p id="oddballz-background-status" role="status" hidden></p>
+        <button type="button" id="oddballz-local-files" aria-haspopup="dialog" data-i18n="menu.file.localFiles" hidden>Local Files...</button>
         <button type="button" id="oddballz-photos-open" aria-haspopup="dialog" aria-controls="oddballz-photos" data-i18n="picturePicker.gallery" hidden>Picture Gallery...</button>
-        <button type="button" id="odd-file-import" aria-haspopup="dialog" aria-controls="egg-import-dialog" data-i18n="oddballz.import.menu" hidden>Import Egg Profile...</button>
-        <button type="button" id="odd-file-install" aria-haspopup="dialog" aria-controls="egg-install-dialog" data-i18n="oddballz.install.menu" hidden>Install Egg...</button>
         <button type="button" id="odd-file-exit" data-i18n="oddballz.file.exit">Exit</button>
+        <button type="button" id="oddballz-backup" aria-haspopup="dialog" data-i18n="oddballz.file.backUp" hidden>Back Up...</button>
+        <button type="button" id="oddballz-restore" aria-haspopup="dialog" data-i18n="oddballz.file.restore" hidden>Restore...</button>
         <button type="button" id="oddballz-general" aria-haspopup="dialog" aria-controls="odd-general-dialog" data-i18n="oddballz.general.title" hidden>General Options</button>
         <button type="button" id="oddballz-sound" aria-haspopup="dialog" data-i18n="menu.options.sound" hidden>Sound Options...</button>
         <button type="button" id="oddballz-toys" aria-haspopup="dialog" aria-controls="oddballz-toy-dialog" aria-expanded="false" data-i18n="oddballz.toys.title" hidden>Toy Options</button>
@@ -37,28 +38,6 @@
         <button id="oddballz-get-info" type="button" aria-haspopup="dialog" aria-controls="egg-info-dialog" data-i18n="oddballz.help.getInfo" hidden>Get Oddballz Info...</button>
         <button id="oddballz-about" type="button" aria-haspopup="dialog" aria-controls="oddballz-about-dialog" data-i18n="oddballz.about.menu" hidden>About...</button>
   </div>
-  <dialog id="egg-import-dialog" aria-labelledby="egg-import-title">
-    <h2 id="egg-import-title" data-i18n="oddballz.import.title">Import Egg Profile</h2>
-    <p data-i18n="oddballz.import.explanation">Import replaces the selected egg’s saved values for the fields present in the file.</p>
-    <p><label for="egg-import-file" data-i18n="oddballz.import.file">Original Oddballz INI file</label>
-      <input type="file" accept=".ini" id="egg-import-file"></p>
-    <p><label for="egg-import-target" data-i18n="oddballz.import.target">Egg to update</label>
-      <select id="egg-import-target"><option value="" data-i18n="oddballz.import.choose">Choose an egg</option></select></p>
-    <p id="egg-import-status" role="status"></p>
-    <button type="button" id="egg-import-ok" data-i18n="oddballz.import.ok" disabled>Import</button>
-    <button type="button" id="egg-import-close" data-i18n="oddballz.help.close">Close</button>
-  </dialog>
-  <dialog id="egg-install-dialog" aria-labelledby="egg-install-title">
-    <form>
-      <h2 id="egg-install-title" data-i18n="oddballz.install.title">Install Egg</h2>
-      <p id="egg-install-instructions" data-i18n="oddballz.install.instructions">From one prepared egg pack, select pack.json and all its .bin files together. The egg is saved in this browser.</p>
-      <label for="egg-install-files" data-i18n="oddballz.install.files">Egg pack files</label>
-      <input id="egg-install-files" type="file" multiple accept=".json,.bin" aria-describedby="egg-install-instructions">
-      <p id="egg-install-status" role="status"></p>
-      <button id="egg-install-ok" type="submit" data-i18n="oddballz.install.ok" disabled>Install</button>
-      <button id="egg-install-close" type="button" data-i18n="oddballz.help.close">Close</button>
-    </form>
-  </dialog>
   <dialog id="oddballz-help-dialog" aria-labelledby="oddballz-help-title">
     <h2 id="oddballz-help-title" data-i18n="oddballz.help.book">Oddballz Help</h2>
     <p id="oddballz-help-status" role="status"></p>
@@ -101,6 +80,11 @@
       <button id="oddballz-startup-order" type="button" hidden></button>
     </div>
   </dialog>
+  <dialog id="oddballz-welcome-dialog" aria-labelledby="oddballz-welcome-title">
+    <h2 id="oddballz-welcome-title" data-i18n="oddballz.welcome.title">Welcome to Oddballz</h2>
+    <img id="oddballz-welcome-logo" src="/oddballz/icons/icon-192.png" alt="">
+    <button id="oddballz-welcome-play" type="button" data-i18n="intro.play">Play</button>
+  </dialog>
   <dialog id="odd-camera-notice" role="alertdialog" aria-labelledby="odd-camera-notice-title" aria-describedby="odd-camera-notice-text">
     <h2 id="odd-camera-notice-title" data-i18n="oddballz.photo.title">Oddballz Photo</h2>
     <p id="odd-camera-notice-text"></p>
@@ -137,7 +121,6 @@
   <div id="oddballz-stage">
     <canvas id="oddballz-playpen" tabindex="-1" width="375" height="300" role="img" hidden></canvas>
     <p id="oddballz-playpen-note" role="status" aria-live="polite"></p>
-    <a id="oddballz-retail-recovery" data-i18n="oddballz.install.recovery" hidden>Play without installed eggs</a>
   </div>
   </div>
   <dialog id="odd-photo-dialog" aria-labelledby="odd-photo-title">
@@ -194,17 +177,6 @@
           <input type="range" data-option="106" min="1" max="7" aria-labelledby="toy-label-106">
         </div>
       </fieldset>
-      <fieldset id="toy-popbox" hidden>
-        <legend data-i18n="oddballz.toys.popBox">Pop Box</legend>
-        <label for="toy-song-length" data-i18n="oddballz.toys.songLength">Song Length:</label>
-        <select id="toy-song-length" data-option="107">
-          <option value="0" data-i18n="oddballz.toys.jingle">Jingle</option>
-          <option value="1" data-i18n="oddballz.toys.single">Single</option>
-          <option value="2" data-i18n="oddballz.toys.remix">Extended Remix</option>
-          <option value="3" data-i18n="oddballz.toys.random">Random</option>
-        </select>
-        <button type="button" id="toy-choose-tunes" aria-haspopup="dialog" aria-controls="toy-tunes-dialog" data-i18n="oddballz.toys.chooseTunes">Choose Tunes...</button>
-      </fieldset>
       <fieldset id="toy-robo-pogo" hidden>
         <legend data-i18n="oddballz.toys.roboPogo">Robo Pogo</legend>
         <label for="toy-follow" data-i18n="oddballz.toys.follow">Follow:</label>
@@ -219,26 +191,6 @@
         <button type="submit" data-i18n="oddballz.toys.ok">OK</button>
         <button type="button" id="toy-cancel" data-i18n="oddballz.toys.cancel">Cancel</button>
         <button type="button" id="toy-help" data-i18n="oddballz.help.title" aria-haspopup="dialog" aria-controls="oddballz-help-dialog" hidden>Help</button>
-      </div>
-    </form>
-  </dialog>
-  <dialog id="toy-tunes-dialog" aria-labelledby="toy-tunes-title">
-    <form>
-      <h2 id="toy-tunes-title" data-i18n="oddballz.toys.selectTunes">Select Tunes</h2>
-      <p id="toy-tunes-label" data-i18n="oddballz.toys.highlightSongs">Highlight the songs you want the Pop Box to play.</p>
-      <p data-i18n="oddballz.toys.previewTune">Double-click for a preview.</p>
-      <div id="toy-tunes-list" role="group" aria-labelledby="toy-tunes-label"></div>
-      <div class="tune-actions">
-        <button type="button" id="toy-tunes-all" data-i18n="oddballz.toys.allTunes">Select All</button>
-        <button type="button" id="toy-tunes-clear" data-i18n="oddballz.toys.clearTunes">Clear All</button>
-        <button type="button" id="toy-tunes-add" data-i18n="oddballz.toys.addSong">Add Song...</button>
-        <input type="file" id="toy-tunes-file" accept=".wav,audio/wav,audio/x-wav" hidden>
-      </div>
-      <p id="toy-tunes-error" role="alert"></p>
-      <div class="toy-actions">
-        <button type="submit" id="toy-tunes-ok" data-i18n="oddballz.toys.ok">OK</button>
-        <button type="button" id="toy-tunes-cancel" data-i18n="oddballz.toys.cancel">Cancel</button>
-        <button type="button" id="toy-tunes-help" data-i18n="oddballz.help.title" aria-haspopup="dialog" aria-controls="oddballz-help-dialog" hidden>Help</button>
       </div>
     </form>
   </dialog>

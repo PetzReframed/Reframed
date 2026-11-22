@@ -6,7 +6,12 @@ import json
 from pathlib import Path
 import re
 
-ROOT = Path(__file__).resolve().parents[2] / 'web/content/changelog'
+WEB_ROOT = Path(__file__).resolve().parents[2] / 'web'
+# Each game has its own dated files (owner, 2026-11-21) and its own combined address, read by its own Welcome page:
+# Petz 5 Reframed's are where they always were; Oddballz's are in its own content folder. Paths are below web/.
+GAME_FOLDERS = {'petz': 'content/changelog', 'oddballz': 'oddballz/content/changelog'}
+GAME_ROUTES = {'petz': '/content/changelog.json', 'oddballz': '/oddballz/content/changelog.json'}
+ROOT = WEB_ROOT / GAME_FOLDERS['petz']
 TYPES = ('add', 'fix', 'tweak', 'remove')
 MAX_TEXT = 1000
 
@@ -60,6 +65,11 @@ def parse_day(name, text):
         seen.add(key)
         changes.append(item)
     return {'date': name[:-5], 'changes': changes}
+
+
+def game_root(game, web_root=WEB_ROOT):
+    """The folder of one game's dated files."""
+    return Path(web_root) / GAME_FOLDERS[game]
 
 
 def read_changelog(directory=ROOT):

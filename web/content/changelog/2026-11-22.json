@@ -1,0 +1,16 @@
+{
+  "changes": [
+    {
+      "type": "tweak",
+      "message": "The Music Box's song window is now titled Music Box."
+    },
+    {
+      "type": "tweak",
+      "message": "When the game cannot load, the page now says why."
+    },
+    {
+      "type": "tweak",
+      "message": "Closing an options window with X or Escape now keeps your changes; only Cancel puts them back."
+    }
+  ]
+}

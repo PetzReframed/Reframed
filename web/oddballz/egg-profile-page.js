@@ -1,86 +1,59 @@
-import {readOddballzEggProfile,oddballzEggProfileLabel,OddballzEggVisitDateConflict,ODDBALLZ_EGG_PROFILE_MAX_BYTES} from './egg-profile-import.js';
+// Egg profiles on the page: what File > Local Files' Egg Profiles folder (local-files-page.js) does with an egg's
+// saved values. An egg profile is the original program's INI text of a slot's values (egg-profile-import.js: the
+// section ODDBALLZ with the sliders, the name, the last visit and the two first-time flags). The game keeps no such
+// file: the values are rows of its own database (storage.js importEggProfile), so a file that is added is read into
+// the chosen egg's rows and a download is written from them. Until 2026-11-22 this was File > Import Egg Profile...,
+// a dialog of its own with a file box and a list of eggs (owner: one place for a player's files, and no overlaps).
+import {readOddballzEggProfile,writeOddballzEggProfile,oddballzEggProfileLabel,ODDBALLZ_EGG_PROFILE_FIELDS} from './egg-profile-import.js';
 
 export function guardPendingEggWrite(win){
  const pending=event=>{event.preventDefault();event.returnValue=true;};
  win?.addEventListener?.('beforeunload',pending);
  return ()=>win?.removeEventListener?.('beforeunload',pending);
 }
-
-export function bindOddballzEggProfileImport(doc,world,t){
- const launch=doc.getElementById('odd-file-import'),get=id=>doc.getElementById('egg-import-'+id);
- const dialog=get('dialog');
- if(!launch||!dialog||!world.scene.importEggProfile||!world.crate.eggs.length)return;
- const target=get('target'),file=get('file'),status=get('status'),ok=get('ok'),close=get('close');
- const eggs=new Map();
- for(const egg of world.crate.eggs){
-  const key=egg.tray+'/'+egg.slot,option=doc.createElement('option');
-  option.value=key;option.textContent=egg.name;target.append(option);eggs.set(key,{egg,option});
- }
- let generation=0,profile=null,saving=false;
- const ready=()=>!world.crate.out.length&&(world.scene.canWriteEggInfo?.()??true);
- function controls(){
-  const names=world.scene.creatureProfiles?.eggNames;
-  for(const {egg,option} of eggs.values()){
-   const name=names?.get(egg.tray+'/'+(egg.slot-1));
-   const label=name?t('oddballz.windowTitle.named',{name,breed:egg.name}):egg.name;
-   if(option.textContent!==label)option.textContent=label;
-  }
-  file.disabled=target.disabled=saving||!ready();
-  close.disabled=saving;ok.disabled=file.disabled||!profile||!eggs.has(target.value);
- }
- function unavailable(){
-  return t(world.crate.out.length?'oddballz.import.putAway':'oddballz.import.unavailable');
- }
- launch.hidden=false;
- launch.addEventListener('click',()=>{
-  if(dialog.open)return;
-  generation++;profile=null;file.value=target.value='';
-  allowed=ready();status.textContent=allowed?'':unavailable();
-  controls();dialog.show();(file.disabled?close:file).focus();
+// The eggs of the crate as the folder lists them: each with its tray and slot, its breed (the egg's own name) and, where
+// the player named the creature, that name with the breed as the window title has it.
+export function oddballzEggProfileRows(world,t){
+ const names=world.scene.creatureProfiles?.eggNames;
+ return world.crate.eggs.map(egg=>{
+  const name=names?.get(egg.tray+'/'+(egg.slot-1));
+  return{egg,key:egg.tray+'/'+egg.slot,label:name?t('oddballz.windowTitle.named',{name,breed:egg.name}):egg.name};
  });
- // The playpen runs on under the dialog (app.js manageOddballzDialogs): an egg can be taken out or put back while it
- // is open. What it allows follows the scene whenever the player comes to it, and OK asks again before it writes.
- let allowed=ready();
- function follow(){
-  if(!dialog.open||saving||allowed===ready())return;
-  allowed=ready();status.textContent=allowed?'':unavailable();controls();
+}
+// Why a profile cannot be written or read now, or null: 'out' while an egg or creature is out of the tray (the one
+// that is out has values in play that its slot's rows do not hold yet, and its checkpoint would write over an
+// import), 'unavailable' when the playpen cannot save.
+export const oddballzEggProfileBlocked=world=>world.crate.out.length?'out':
+ !world.scene.importEggProfile||world.scene.canWriteEggInfo?.()===false?'unavailable':null;
+// Whether a file a player adds is offered as an egg profile: an INI file by its name, or text that begins with a
+// section (after blank lines and comments). The reader then says whether it is one the game can use.
+export const oddballzEggProfileLike=(name,bytes)=>/\.ini$/i.test(String(name))||/^\s*(;[^\n]*\n\s*)*\[/.test(new TextDecoder('windows-1252').decode(bytes.subarray(0,512)));
+// What a profile holds, in a sentence: every value, then what it does to the saved name.
+export function describeOddballzEggProfile(profile,t){
+ const summary=profile.values.map(([id,value])=>t('oddballz.import.value',{field:oddballzEggProfileLabel(id),value})).join(', ');
+ const name=profile.name===undefined?'':profile.name?t('oddballz.import.name',{name:profile.name}):t('oddballz.import.clearName');
+ return[summary,name].filter(Boolean).join(' ');
+}
+// Writes a profile into an egg's slot (scene.importEggProfile: one transaction, with its check of the visit date). The
+// page is guarded against being left while the write is on its way.
+export async function importOddballzEggProfile(world,egg,profile,win){
+ const release=guardPendingEggWrite(win);
+ try{await world.scene.importEggProfile({tray:egg.tray,slot:egg.slot-1,...profile});}
+ finally{release();}
+}
+// An egg's saved values as the original's file: every field of the format that the slot has a row for, and the saved
+// name. The file is read back before it is given: a download is always a file that Add takes, with the same values.
+// It throws the writer's or the reader's reason for a slot whose rows no such file can hold (nothing saved yet, a
+// value outside its field's range, a name with a character the file's code page lacks).
+export function exportOddballzEggProfile(world,egg){
+ const profiles=world.scene.creatureProfiles,prefix=egg.tray+'/'+(egg.slot-1),values=[];
+ for(const id of ODDBALLZ_EGG_PROFILE_FIELDS){
+  const value=profiles?.integers?.get(prefix+'/'+id);
+  if(id!==45&&value!==undefined)values.push([id,value]);
  }
- for(const type of ['pointerover','focusin'])dialog.addEventListener(type,follow);
- close.addEventListener('click',()=>{if(!saving)dialog.close();});
- dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault();});
- dialog.addEventListener('close',()=>{
-  if(dialog.open)return;
-  generation++;profile=null;
-  (doc.getElementById('oddballz-menubar')?.querySelector('[data-ui-control="menu.file"]')??launch).focus();
- });
- target.addEventListener('change',controls);
- file.addEventListener('change',async()=>{
-  const request=++generation,source=file.files[0];
-  profile=null;status.textContent='';controls();
-  if(!source)return;
-  if(source.size>ODDBALLZ_EGG_PROFILE_MAX_BYTES){status.textContent=t('oddballz.import.tooLarge');return;}
-  try{
-   const parsed=readOddballzEggProfile(new Uint8Array(await source.arrayBuffer()));
-   if(request!==generation||!dialog.open)return;
-   profile=parsed;
-   const summary=parsed.values.map(([id,value])=>t('oddballz.import.value',{field:oddballzEggProfileLabel(id),value})).join(', ');
-   const name=parsed.name===undefined?'':parsed.name?t('oddballz.import.name',{name:parsed.name}):t('oddballz.import.clearName');
-   status.textContent=[summary,name].filter(Boolean).join(' ');
-  }catch(error){if(request===generation)status.textContent=t('oddballz.import.invalid',{reason:error.message});}
-  if(request===generation)controls();
- });
- ok.addEventListener('click',async()=>{
-  if(!dialog.open||saving||!profile)return;
-  if(!ready()){status.textContent=unavailable();controls();return;}
-  const egg=eggs.get(target.value)?.egg;if(!egg)return;
-  saving=true;controls();
-  const release=guardPendingEggWrite(doc.defaultView);
-  try{
-   await world.scene.importEggProfile({tray:egg.tray,slot:egg.slot-1,...profile});
-   status.textContent=t('oddballz.import.saved',{egg:egg.name});
-   profile=null;file.value='';
-  }catch(error){status.textContent=t(error instanceof OddballzEggVisitDateConflict?'oddballz.import.dateConflict':'oddballz.eggInfo.saveFailed');}
-  finally{release();saving=false;controls();(profile?ok:close).focus();}
- });
- return dialog;
+ const name=profiles?.eggNames?.get(prefix),bytes=writeOddballzEggProfile({values,...(typeof name==='string'&&{name})});
+ const back=readOddballzEggProfile(bytes),same=back.name===(typeof name==='string'?name:undefined)&&back.values.length===values.length&&
+  values.every(([id,value])=>back.values.some(([otherId,other])=>otherId===id&&other===value));
+ if(!same)throw Error('The file does not read back as it was written.');
+ return{name:egg.name.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_')+'.ini',bytes};
 }

@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import http.client
 import json
+from pathlib import Path
 import re
 from time import monotonic
 from urllib.parse import urlsplit
@@ -18,8 +19,10 @@ GRUB_SHA = 'ad85b81c55710250861f47aab5b891f6e9f04b607f07af7e355c9079bd5f957e'
 GRUB_SIZE = 1734
 BRAIN_SHA = 'c478ea3cc1a91116fc3a98960bad52bf4e08b4302b9e643f48ac0592e9f0d4ec'
 BRAIN_SIZE = 5276
-RETAIL = {'HK': (1, 1), 'QP': (1, 2), 'AN': (1, 4), 'WA': (1, 7), 'DI': (1, 8), 'AE': (1, 9), 'LP': (1, 10)}
-OPTIONAL = {'NV': (1, 3), 'JE': (1, 5), 'SM': (1, 6), 'PF': (1, 11), 'DA': (1, 12), 'GZ': (2, 1)}
+# Every image ships all thirteen eggs, each in its TAG's tray slot: the retail disk's seven and the six downloadable.
+EGGS = {'HK': (1, 1), 'QP': (1, 2), 'AN': (1, 4), 'WA': (1, 7), 'DI': (1, 8), 'AE': (1, 9), 'LP': (1, 10),
+        'NV': (1, 3), 'JE': (1, 5), 'SM': (1, 6), 'PF': (1, 11), 'DA': (1, 12), 'GZ': (2, 1)}
+BROWSERS = ('chromium', 'firefox')
 
 
 def original_resources():
@@ -29,26 +32,23 @@ def original_resources():
             ('brain/defaults', 'brain-defaults.bin', BRAIN_SIZE, BRAIN_SHA))
 
 
-def verify_manifest(manifest, expected_optional=None):
+def verify_manifest(manifest):
     if manifest.get('format') != 'oddballz-bundle-v1' or type(manifest.get('stageContents')) is not int or manifest['stageContents'] != 1:
         raise ValueError('Expected the modern Oddballz playpen bundle')
-    slots = RETAIL | OPTIONAL
+    if 'downloads' in manifest:
+        raise ValueError('The manifest still has the removed catalog of eggs to install')
     codes = {}
-    for key in ('eggs', 'downloads', 'hatchable'):
+    for key in ('eggs', 'hatchable'):
         rows = manifest[key]
         codes[key] = {row['code'] for row in rows}
         if len(codes[key]) != len(rows):
             raise ValueError(f'Duplicate {key} entry')
-        if key != 'hatchable':
-            for row in rows:
-                if row['code'] in slots and (row['tray'], row['slot']) != slots[row['code']]:
-                    raise ValueError(f'Incorrect slot for {row["code"]}')
-    installed = codes['eggs']
-    if not RETAIL.keys() <= installed <= slots.keys() or codes['hatchable'] != installed or codes['downloads'] != OPTIONAL.keys() - installed:
-        raise ValueError('Installed, hatchable and downloadable creatures disagree')
-    included = installed & OPTIONAL.keys()
-    if expected_optional is not None and included != set(expected_optional):
-        raise ValueError(f'Expected optional eggs {sorted(expected_optional)}, found {sorted(included)}')
+    for row in manifest['eggs']:
+        if row['code'] in EGGS and (row['tray'], row['slot']) != EGGS[row['code']]:
+            raise ValueError(f'Incorrect slot for {row["code"]}')
+    if codes['eggs'] != EGGS.keys() or codes['hatchable'] != EGGS.keys():
+        raise ValueError(f'The image must ship and hatch all thirteen eggs: eggs {sorted(codes["eggs"])}, '
+                         f'hatchable {sorted(codes["hatchable"])}')
     expected_foods = [(9, 'GRUB1', 'GR_SND'), (10, 'GRUB2', 'GR_SND'), (11, 'GRUB3', 'GR_SND'),
                       (12, 'EYE', 'EY_SND'), (13, 'EYE', 'EY_SND')]
     foods = manifest.get('foods')
@@ -73,7 +73,7 @@ def verify_manifest(manifest, expected_optional=None):
         raise ValueError('Incorrect original resource for GRUB.scp')
     # Each creature that hatches has the rest of its voice as one item (bundle.py); without it the creature is
     # silent for most of its everyday sounds.
-    for code in sorted(installed):
+    for code in sorted(EGGS):
         voice = manifest['files'].get(f'cat-waves/{code}/voice', {}).get('voice')
         if not isinstance(voice, dict) or type(voice.get('waves')) is not int or voice['waves'] < 1:
             raise ValueError(f'Missing creature voice for {code}')
@@ -91,7 +91,7 @@ def verify_transfer(request, path, raw_size, encoding):
         raise ValueError(f'{path} did not revalidate its {encoding} representation')
 
 
-def check(mode, get, transfer=None, *, expected_optional=None):
+def check(mode, get, transfer=None):
     pages = [('/games/', b'data-game="oddballz"'), ('/oddballz/', b'id="oddballz-playpen"')]
     manifest = BUNDLE + 'manifest.json'
     if mode == 'disabled':
@@ -112,7 +112,7 @@ def check(mode, get, transfer=None, *, expected_optional=None):
         if marker not in read(path, 'text/html', 512 * 1024):
             raise ValueError(f'{path} is missing its page marker')
     raw_manifest = read(manifest, 'application/json', 4 * 1024 * 1024)
-    verify_manifest(json.loads(raw_manifest), expected_optional)
+    verify_manifest(json.loads(raw_manifest))
     if transfer:
         verify_transfer(transfer, manifest, len(raw_manifest), 'br')
         verify_transfer(transfer, BUNDLE + HEADER_SHA + '.bin', HEADER_SIZE, 'gzip')
@@ -325,25 +325,132 @@ def hatch_walret(page, canvas, initial, remaining):
     return dict(picked=picked, carried=carried, released=released, hatched=hatched, grip=grip)
 
 
-def check_browser(origin):
+def pass_welcome(page, remaining):
+    """The Welcome page opens over the playpen when the loading line ends, unless the deployment skips the pages before
+    the game (PETZ_SKIP_PREGAME). The game window says which in data-welcome (web/oddballz/welcome-page.js); an open
+    page shows Oddballz's changelog (the image carries its dated files and combines them) and is closed with its Play
+    button, so the stage under it takes the pointer."""
+    state = page.wait_for_function("document.querySelector('#oddballz-window')?.dataset.welcome",
+                                   timeout=remaining()).json_value()
+    if state == 'open':
+        if page.locator('#oddballz-welcome-dialog [data-intro-entry]').count() < 1:
+            raise ValueError('the Oddballz Welcome page shows no changelog')
+        page.locator('#oddballz-welcome-play').click(timeout=remaining())
+        page.wait_for_function("document.querySelector('#oddballz-window')?.dataset.welcome==='closed'", timeout=remaining())
+    elif state != 'skipped':
+        raise ValueError(f'unexpected Oddballz Welcome page state: {state!r}')
+    return state
+
+
+# What a failed start leaves in the Actions log. The page keeps its own record from before its first script, because
+# a browser does not hand everything to the checking program: an Error written to the console arrives as its text
+# without the stack in some browsers, and a worker's failure to load, parse or run is an event on the Worker object
+# of the page that made it (the picture keeper's module worker is made by the page; web/shared/browser-picture-keep.js).
+_PAGE_RECORD = """(() => {
+    const record = window.__oddballzCheckRecord = [];
+    const note = (kind, text) => { if (record.length < 60) record.push(kind + ': ' + String(text).slice(0, 2000)); };
+    const told = value => {
+        if (!(value instanceof Error)) { try { return typeof value === 'string' ? value : JSON.stringify(value) ?? String(value); } catch { return String(value); } }
+        const stack = String(value.stack ?? ''), head = value.name + ': ' + value.message;
+        return (stack.includes(value.message) ? stack : head + '\\n' + stack) + (value.cause ? '\\ncaused by ' + told(value.cause) : '');
+    };
+    const where = event => event.filename ? ' at ' + event.filename + ':' + event.lineno + ':' + event.colno : '';
+    for (const level of ['error', 'warn']) {
+        const original = console[level];
+        console[level] = function (...values) { note('console.' + level, values.map(told).join(' ')); return original.apply(this, values); };
+    }
+    addEventListener('error', event => note('window error', event.error ? told(event.error) + where(event)
+        : (event.message || 'a ' + (event.target?.tagName ?? 'resource') + ' failed to load: ' + (event.target?.src ?? event.target?.href ?? '')) + where(event)), true);
+    addEventListener('unhandledrejection', event => note('unhandled rejection', told(event.reason)));
+    const Native = window.Worker;
+    if (Native) window.Worker = class extends Native {
+        constructor(url, options) {
+            super(url, options);
+            const name = String(url) + ' (' + (options?.type ?? 'classic') + ')';
+            note('worker made', name);
+            this.addEventListener('error', event => note('worker error', name + ': '
+                + (event.message || 'no message: its script, or a module it imports, failed to load or to parse') + where(event)));
+            this.addEventListener('messageerror', () => note('worker messageerror', name));
+        }
+    };
+})()"""
+
+_PAGE_STATE = """() => {
+    const text = element => (element.innerText ?? element.textContent ?? '').replace(/\\s+/g, ' ').trim().slice(0, 1500);
+    const shown = element => { const box = element.getBoundingClientRect(); return box.width > 0 && box.height > 0; };
+    const game = document.querySelector('#oddballz-window'), canvas = document.querySelector('#oddballz-playpen');
+    return {
+        record: window.__oddballzCheckRecord ?? null,
+        userAgent: navigator.userAgent, crossOriginIsolated: globalThis.crossOriginIsolated, readyState: document.readyState,
+        game: game ? {...game.dataset} : null, canvas: canvas ? {hidden: canvas.hidden, ...canvas.dataset} : null,
+        note: document.querySelector('#oddballz-playpen-note')?.textContent ?? null,
+        alerts: [...document.querySelectorAll('[role=alert],[role=alertdialog],dialog[open],[role=dialog]')].filter(shown)
+            .map(element => (element.id || element.className || element.tagName) + ': ' + text(element)).slice(0, 8),
+        status: [...document.querySelectorAll('[role=status],[role=progressbar]')].filter(shown).map(text).filter(Boolean).slice(0, 8)};
+}"""
+
+
+def launch_browser(playwright, name, timeout):
+    """Playwright's bundled browser of that name, headless. --disable-gpu is a Chromium switch; Firefox gets none."""
+    if name not in BROWSERS:
+        raise ValueError(f'Unsupported browser: {name}')
+    options = {'args': ['--disable-gpu']} if name == 'chromium' else {}
+    return getattr(playwright, name).launch(headless=True, timeout=timeout, **options)
+
+
+def failure_report(name, url, error, seen, state, picture):
+    """The lines printed when the browser start fails: what the checking program saw, then what the page recorded."""
+    lines = [f'--- Oddballz {name} failure: {type(error).__name__}: {str(error)[:1500]}', f'page address: {url}']
+    for title, rows in seen.items():
+        lines += [f'{title} ({len(rows)}):', *('  ' + row for row in rows)]
+    if state is None:
+        lines.append('page state: could not be read')
+    else:
+        for key in ('userAgent', 'crossOriginIsolated', 'readyState', 'game', 'canvas', 'note'):
+            lines.append(f'{key}: {json.dumps(state.get(key))}')
+        for key, title in (('alerts', 'failure window and alerts'), ('status', 'status lines'),
+                           ('record', "the page's own record")):
+            rows = state.get(key) or []
+            lines += [f'{title} ({len(rows)}):', *('  ' + str(row).replace('\n', '\n    ') for row in rows)]
+    lines.append(f'picture: {picture}')
+    return '\n'.join(lines)
+
+
+def check_browser(origin, name='chromium', out=None):
     from playwright.sync_api import sync_playwright
 
     deadline = monotonic() + 85
     def remaining():
         return max(1, int(1000 * (deadline - monotonic())))
 
-    messages = []
-    def report(message):
-        if len(messages) < 8:
-            messages.append(str(message)[:300])
+    seen = {'page errors': [], 'console errors and warnings': [], 'answers of 400 and over': [], 'failed requests': [],
+            'workers': []}
+    def report(kind, message, limit=600):
+        if len(seen[kind]) < 40:
+            seen[kind].append(str(message)[:limit])
 
+    def console(message):
+        if message.type in ('error', 'warning'):
+            place = message.location or {}
+            report('console errors and warnings',
+                   f"{message.type}: {message.text} ({place.get('url', '')}:{place.get('lineNumber', '')})")
+
+    def worker(made):
+        report('workers', 'started ' + made.url)
+        made.on('close', lambda closed: report('workers', 'closed ' + closed.url))
+
+    title = name.capitalize()
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True, args=['--disable-gpu'], timeout=min(15000, remaining()))
+        browser = launch_browser(playwright, name, min(15000, remaining()))
         try:
+            print(f'Oddballz browser: {title} {browser.version}', flush=True)
             page = browser.new_page(viewport={'width': 1280, 'height': 800})
-            page.on('pageerror', report)
-            page.on('response', lambda response: report(f'{response.status} {response.url}') if response.status >= 400 else None)
-            page.on('requestfailed', lambda request: report(f'{request.failure} {request.url}'))
+            page.add_init_script(_PAGE_RECORD)
+            page.on('pageerror', lambda error: report('page errors', getattr(error, 'stack', None) or error, 2000))
+            page.on('console', console)
+            page.on('worker', worker)
+            page.on('response', lambda response: report('answers of 400 and over', f'{response.status} {response.url}') if response.status >= 400 else None)
+            page.on('requestfailed', lambda request: report('failed requests', f'{request.failure} {request.method} {request.url}'))
             try:
                 page.goto(origin+'/games/', wait_until='domcontentloaded', timeout=remaining())
                 page.locator('a[data-game="oddballz"][href="/oddballz/"]').click(timeout=remaining())
@@ -354,6 +461,7 @@ def check_browser(origin):
                 canvas.wait_for(state='visible', timeout=remaining())
                 page.wait_for_function("Number(document.querySelector('#oddballz-playpen')?.dataset.updates)>=2",
                                        timeout=remaining())
+                print('Oddballz browser Welcome page:', pass_welcome(page, remaining))
                 sample = canvas.evaluate(_STAGE_SAMPLE, timeout=remaining())
                 verify_stage(sample)
                 print('Oddballz browser stage:', json.dumps(sample))
@@ -363,12 +471,30 @@ def check_browser(origin):
                 verify_first_visit_saved(before, after)
                 print('Oddballz browser Walret hatch:', json.dumps(dict(hatch, savedVisit=after['date'])))
             except Exception as error:
+                # The deadline may be spent: the picture has its own short limit, and a page that no longer answers
+                # leaves what the checking program saw.
+                state = picture = None
                 try:
-                    report(page.locator('#oddballz-playpen-note').text_content(timeout=1500))
-                    report(page.locator('#oddballz-playpen').evaluate('c=>JSON.stringify(c.dataset)', timeout=1500))
-                except Exception:
-                    pass
-                raise RuntimeError(f'Chromium Oddballz startup failed at {page.url}: {messages}') from error
+                    state = page.evaluate(_PAGE_STATE)
+                except Exception as unread:
+                    report('page errors', f'the page state could not be read: {unread}')
+                if out is None:
+                    picture = 'not kept (no --out)'
+                else:
+                    try:
+                        out.mkdir(parents=True, exist_ok=True)
+                        page.screenshot(path=str(out / 'failure.png'), timeout=5000)
+                        picture = str(out / 'failure.png')
+                    except Exception as unsaved:
+                        picture = f'not kept: {unsaved}'
+                text = failure_report(title, page.url, error, seen, state, picture)
+                if out is not None:
+                    try:
+                        (out / 'failure.txt').write_text(text + '\n', encoding='utf-8')
+                    except OSError:
+                        pass
+                print(text, flush=True)
+                raise RuntimeError(f'{title} Oddballz startup failed at {page.url}: {str(error)[:300]}') from error
         finally:
             browser.close()
 
@@ -377,14 +503,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--url', required=True, help='Local HTTP image origin')
     parser.add_argument('--mode', choices=('disabled', 'enabled'), default='disabled')
-    parser.add_argument('--browser', action='store_true', help='Open the enabled image in bundled headless Chromium')
-    parser.add_argument('--expect-optional-eggs', nargs='*', choices=sorted(OPTIONAL),
-                        help='Check the exact installed optional eggs. Pass no codes for the standard retail image.')
+    parser.add_argument('--browser', action='store_true', help='Open the enabled image in a bundled headless browser (--browser-name)')
+    parser.add_argument('--browser-name', choices=BROWSERS, default='chromium',
+                        help='The bundled Playwright browser --browser opens (default: chromium)')
+    parser.add_argument('--out', type=Path, help='Folder for failure.png and failure.txt of a failed --browser start')
     args = parser.parse_args()
     if args.browser and args.mode != 'enabled':
         parser.error('--browser requires --mode enabled')
-    if args.expect_optional_eggs is not None and args.mode != 'enabled':
-        parser.error('--expect-optional-eggs requires --mode enabled')
     url = urlsplit(args.url)
     if url.scheme != 'http' or url.hostname not in {'localhost', '127.0.0.1', '::1'} or url.username is not None or url.path not in ('', '/') or url.query or url.fragment:
         parser.error('--url must be a local HTTP origin')
@@ -405,9 +530,9 @@ def main():
         status, headers, body = request(path, limit, {'Accept-Encoding': 'identity'})
         return status, headers.get_content_type(), body
 
-    check(args.mode, get, request, expected_optional=args.expect_optional_eggs)
+    check(args.mode, get, request)
     if args.browser:
-        check_browser(args.url.rstrip('/'))
+        check_browser(args.url.rstrip('/'), args.browser_name, args.out)
     print(f'Oddballz image probe passed ({args.mode})')
 
 

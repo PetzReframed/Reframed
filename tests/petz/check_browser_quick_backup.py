@@ -4,9 +4,11 @@ the right end of the game's menu bar.
 Own servers on free ports, one per deployment setting; Edge headless; --runtime main|worker; evidence and screenshots
 in --out. Every pet, photo and file is made by the check in a fresh browser profile.
 - Before play (the idle page, no game): no icon, in the idle File menu bar or the touch bar; the idle File menu has
-  Local Files... and keeps Save Petz (disabled: no game runs), Back Up... and Restore....
+  Picture Gallery..., Back Up... and Restore..., and neither Local Files... nor Save Petz (the page's own File menu
+  omits both since 2026-11-20: game-ui.md, Download and save icons).
 - Desktop (1200x900, mouse), in play: the menu bar ends with the download icon, then 6 pixels further the save icon, its
-  right edge on the bar's, on the row of File, Options, Web and Help; each 24 by 22 with a 16 by 16 picture (the arrow
+  right edge on the bar's, or, where the browser lets a page fill the screen, 6 pixels left of the Full screen icon
+  that then ends the bar; on the row of File, Options, Web and Help; each 24 by 22 with a 16 by 16 picture (the arrow
   into a tray; the floppy disk), a menuitem named and titled "Download a backup of your Petz" and "Save Petz". The File
   menu has Back Up... and Restore... and no Save Petz. Under the pointer an icon shows a raised edge, pressed a sunken
   one with the picture one pixel down and right; a press moved off it does nothing. Tab goes File, Options, Web, Help,
@@ -69,10 +71,13 @@ TOUCH='[data-touch-bar] [data-mobile-files] > [data-port-command="back-up-now"]'
 NAME=re.compile(r'^petz-player-backup-\d{8}T\d{6}\.\d{3}Z\.zip$')
 SAVED=re.compile(r'^Saved [1-9][0-9]* pets? in this browser\.$')
 NEGLECT='petz-native.application.v1:neglect-timing'
-# An icon's place and look; null when there is none.
+# An icon's place and look; null when there is none. last: nothing follows it but the Full screen icon; end: where the
+# pair's right edge belongs (the bar's, or 6 pixels left of a shown Full screen icon, whose box is full).
 LOOK="""s=>{const e=document.querySelector(s);if(!e)return null;const box=n=>{const r=n.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom];},c=getComputedStyle(e),g=e.firstElementChild,bar=e.parentElement;
+ // The Full screen icon follows the pair where the browser offers full screen: the pair then ends 6 pixels left of it.
+ const full=[...bar.children].find(n=>n.dataset?.portCommand==='full-screen'&&n.getClientRects().length);
  return{box:box(e),glyph:g?box(g):null,picture:g?getComputedStyle(g).backgroundImage:null,shift:g?getComputedStyle(g).transform:null,shown:e.getClientRects().length>0,hidden:e.hidden,disabled:e.disabled,busy:e.getAttribute('aria-busy'),title:e.title,label:e.getAttribute('aria-label'),role:e.getAttribute('role'),control:e.dataset.uiControl??null,
-  edge:c.boxShadow,cursor:c.cursor,opacity:c.opacity,last:bar.lastElementChild===e,next:e.nextElementSibling?.dataset?.portCommand??null,bar:box(bar),barHeight:bar.getBoundingClientRect().height,view:[innerWidth,innerHeight],menus:[...bar.children].filter(n=>n.tagName==='BUTTON'&&!n.dataset.portCommand).map(n=>({text:n.textContent,box:box(n)}))};}"""
+  edge:c.boxShadow,cursor:c.cursor,opacity:c.opacity,last:!e.nextElementSibling||e.nextElementSibling.dataset?.portCommand==='full-screen',full:full?box(full):null,end:full?box(full)[0]-6:box(bar)[2],next:e.nextElementSibling?.dataset?.portCommand??null,bar:box(bar),barHeight:bar.getBoundingClientRect().height,view:[innerWidth,innerHeight],menus:[...bar.children].filter(n=>n.tagName==='BUTTON'&&!n.dataset.portCommand).map(n=>({text:n.textContent,box:box(n)}))};}"""
 # Which of the icon sheet's pictures its picture span shows, read from the sheet's own rules.
 PICTURE="""s=>{const e=document.querySelector(s+' > span');if(!e)return null;const shown=getComputedStyle(e).backgroundImage,rules=[];
  for(const sheet of document.adoptedStyleSheets)for(const r of sheet.cssRules)if(/save-now|back-up-now/.test(r.selectorText??'')&&r.style?.backgroundImage.startsWith('url('))rules.push([r.selectorText,r.style.backgroundImage]);
@@ -218,8 +223,8 @@ def idle(browser,origin,result):
   assert row['inBars']==0 and row['shown']==0 and row['bars']==[['File']],row
   page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click();page.locator('[role=menubar] [role=menu]').first.wait_for()
   row['fileRows']=page.evaluate(FILE_ROWS);result['beforePlay']=row
-  # Local Files... comes first: before Run the page's File menu opens the window on the stored files alone.
-  assert [(r['text'],r['disabled']) for r in row['fileRows']]==[('Local Files...',False),('Picture Gallery...',False),('Save Petz',True),('Back Up...',False),('Restore...',False)],row
+  # The page's own File menu omits Local Files... and Save Petz (attachBrowserIdleFileMenu, browser-application-menu-platform.js).
+  assert [(r['text'],r['disabled']) for r in row['fileRows']]==[('Picture Gallery...',False),('Back Up...',False),('Restore...',False)],row
   assert not errors,errors
  finally:context.close()
 
@@ -234,7 +239,7 @@ def desktop(browser,origin,runtime,out,result):
   b,s,bar=rest['box'],saving['box'],rest['bar']
   assert rest['pictureName']=='download' and rest['shown'] and rest['next']=='save-now' and rest['role']=='menuitem' and rest['control']=='menu.back_up_now' and rest['title']==LABEL and rest['label']==LABEL and not rest['disabled'] and rest['busy']=='false',rest
   assert saving['pictureName']=='disk' and saving['shown'] and saving['last'] and saving['role']=='menuitem' and saving['control']=='menu.save_now' and saving['title']==SAVE_LABEL and saving['label']==SAVE_LABEL and not saving['disabled'] and saving['busy']=='false',saving
-  assert abs(s[2]-bar[2])<=0.5 and abs(b[1]-bar[1])<=0.5 and abs(s[1]-bar[1])<=0.5 and rest['barHeight']==22,rest
+  assert abs(s[2]-saving['end'])<=0.5 and (saving['full'] is None or abs(saving['full'][2]-bar[2])<=0.5) and abs(b[1]-bar[1])<=0.5 and abs(s[1]-bar[1])<=0.5 and rest['barHeight']==22,(rest,saving)
   for box in (b,s):assert abs((box[3]-box[1])-22)<=0.5 and abs((box[2]-box[0])-24)<=0.5,(box,rest)
   result['gap']=s[0]-b[2];assert abs(result['gap']-6)<=0.5,result['gap']
   assert [m['text'] for m in rest['menus']]==['File','Options','Web','Help'] and all(abs(m['box'][1]-b[1])<=0.5 and m['box'][2]<=b[0] for m in rest['menus']),rest
@@ -265,11 +270,11 @@ def desktop(browser,origin,runtime,out,result):
   page.screenshot(path=str(out/'desktop-saved.png'),clip={'x':0,'y':0,'width':1200,'height':200})
   stored=page.evaluate(STORES);pets={f['name']:bytes(f['bytes']) for f in stored['pets'] if f['path'].startswith('C:\\Petz\\Adopted Petz\\')};assert len(pets)>=1,list(pets)
   # The photo.
-  take(page,poll);shot=save(page,'petz0.png')
+  take(page,poll);shot=save(page,'petz0.jxl')  # a photo taken is kept as JPEG XL (check_browser_native_photo_formats.py)
   # The photo is stored once it is packed (browser-native-photo-storage.js), a moment after its save.
   stored=wait_for(page,lambda:(s:=page.evaluate(STORES))['photos'] and s,'the photo to be stored')
   pets={f['name']:bytes(f['bytes']) for f in stored['pets'] if f['path'].startswith('C:\\Petz\\Adopted Petz\\')}
-  assert len(pets)>=1 and [f['name'] for f in stored['photos']]==['petz0.png'] and bytes(stored['photos'][0]['bytes'])==shot,(list(pets),[f['name'] for f in stored['photos']])
+  assert len(pets)>=1 and [f['name'] for f in stored['photos']]==['petz0.jxl'] and bytes(stored['photos'][0]['bytes'])==shot,(list(pets),[f['name'] for f in stored['photos']])
   result['content']={'pets':sorted(pets),'photo':len(shot)}
   # Keyboard: Tab order, keys that open nothing, Escape; Enter and Space on each icon.
   page.locator(BAR+' [data-ui-control="menu.file"]').focus();order=[]
@@ -301,7 +306,7 @@ def desktop(browser,origin,runtime,out,result):
   result['sameMoment']=attempts;assert not attempts[-1]['differences'],attempts
   assert NAME.match(a_name) and NAME.match(b_name),(a_name,b_name);check_notice(said,b);result['notice']=said['text']
   with zipfile.ZipFile(io.BytesIO(b)) as z:
-   names=z.namelist();assert names[0]=='backup.json' and 'Settings/storage.json' in names and z.read('Photos/petz0.png')==shot,names
+   names=z.namelist();assert names[0]=='backup.json' and 'Settings/storage.json' in names and z.read('Photos/petz0.jxl')==shot,names
    for pet,data in pets.items():assert z.read('Pets/'+pet)==data,(pet,names)
   result['members']=names;(out/'icon-backup.zip').write_bytes(b);(out/'file-menu-backup.zip').write_bytes(a)
   # A double press and a third one while the backup is held: busy, one backup, one download.
@@ -355,7 +360,7 @@ def policy(browser,origin,runtime,out,name,result):
  try:
   page,errors,poll,tick=start(context,origin,runtime);row={}
   for kind,selector in (('save',SAVE),('download',ICON)):
-   icon=look(page,selector);row[kind]=None if icon is None else {**{k:icon[k] for k in ('shown','disabled','title','last','box','bar')},'picture':page.evaluate(PICTURE,selector)}
+   icon=look(page,selector);row[kind]=None if icon is None else {**{k:icon[k] for k in ('shown','disabled','title','last','box','bar','end')},'picture':page.evaluate(PICTURE,selector)}
   row['fileRows']=[(r['text'],r['disabled']) for r in file_rows(page)]
   for kind,selector in (('save',SAVE),('download',ICON)):
    if row[kind] and row[kind]['shown'] and row[kind]['disabled']:
@@ -413,9 +418,9 @@ def narrow(browser,origin,runtime,out,label,size,result):
  try:
   page,errors,poll,tick=start(context,origin,runtime);page.wait_for_timeout(500)
   saving,rest=look(page,SAVE),look(page,ICON);s,b,bar=saving['box'],rest['box'],rest['bar'];help_right=max(m['box'][2] for m in rest['menus'])
-  row={'download':b,'save':s,'bar':bar,'menus':rest['menus'],'view':rest['view'],'gap':s[0]-b[2],'clear':b[0]-help_right}
+  row={'download':b,'save':s,'bar':bar,'end':saving['end'],'full':saving['full'],'menus':rest['menus'],'view':rest['view'],'gap':s[0]-b[2],'clear':b[0]-help_right}
   assert saving['shown'] and rest['shown'] and saving['last'] and rest['next']=='save-now' and abs(rest['barHeight']-22)<=0.5,row
-  assert abs(row['gap']-6)<=0.5 and row['clear']>=8 and abs(s[2]-bar[2])<=0.5 and bar[2]<=rest['view'][0]+0.5,row
+  assert abs(row['gap']-6)<=0.5 and row['clear']>=8 and abs(s[2]-saving['end'])<=0.5 and bar[2]<=rest['view'][0]+0.5,row
   assert all(bar[1]-0.5<=box[1] and box[3]<=bar[3]+0.5 for box in (s,b)),row
   page.screenshot(path=str(out/f'{label}.png'));page.screenshot(path=str(out/f'{label}-bar.png'),clip={'x':max(0,bar[0]),'y':max(0,bar[1]-2),'width':min(bar[2],rest['view'][0])-max(0,bar[0]),'height':28})
   said,log,downloads=press_save(page);check_saved(said,log,downloads,roster=False);row['save']=said['text']
@@ -431,7 +436,7 @@ def policies(browser,server,runtime,out,result):
  # No save icon: File > Save Petz is back and saves; the download icon is greyed at the bar's end and downloads nothing.
  page,context,row=policy(browser,server(hidden=['menu.save_now'],disabled=['menu.back_up_now']),runtime,out,'save-hidden-download-disabled',rows)
  try:
-  d=row['download'];assert row['save'] is None and d['shown'] and d['disabled'] and d['last'] and abs(d['box'][2]-d['bar'][2])<=0.5 and d['picture']=='downloadDisabled' and d['afterPress']['downloads']==0,row
+  d=row['download'];assert row['save'] is None and d['shown'] and d['disabled'] and d['last'] and abs(d['box'][2]-d['end'])<=0.5 and d['picture']=='downloadDisabled' and d['afterPress']['downloads']==0,row
   assert row['fileRows'][-3:]==[('Save Petz',False),('Back Up...',False),('Restore...',False)],row
   page.evaluate(CLEAR_STATUS);page.locator(GAME_FILE_MENU).click();page.locator('[role=menubar] [role=menu] [data-port-command="save"]').click()
   said=wait_for(page,lambda:(s:=status(page)) and s,'File > Save Petz\'s notice');row['fileSave']=said;assert said=={'text':'No pets are ready to save.','role':'status'},said
@@ -439,7 +444,7 @@ def policies(browser,server,runtime,out,result):
  # The save icon greyed, at the bar's end; File > Save Petz is back and usable; no download icon.
  page,context,row=policy(browser,server(disabled=['menu.save_now'],hidden=['menu.back_up_now']),runtime,out,'save-disabled-download-hidden',rows)
  try:
-  v=row['save'];assert row['download'] is None and v['shown'] and v['disabled'] and v['last'] and abs(v['box'][2]-v['bar'][2])<=0.5 and v['picture']=='diskDisabled' and v['afterPress']['downloads']==0 and v['afterPress']['status'] is None,row
+  v=row['save'];assert row['download'] is None and v['shown'] and v['disabled'] and v['last'] and abs(v['box'][2]-v['end'])<=0.5 and v['picture']=='diskDisabled' and v['afterPress']['downloads']==0 and v['afterPress']['status'] is None,row
   assert row['fileRows'][-3:]==[('Save Petz',False),('Back Up...',False),('Restore...',False)],row
  finally:context.close()
  # Save Petz's command and Back Up's alias disabled: both icons greyed, both rows disabled.

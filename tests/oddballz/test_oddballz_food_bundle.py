@@ -1,5 +1,5 @@
 """Opt-in food export: real packaging logic, tiny in-memory inputs, no original assets."""
-from contextlib import ExitStack, redirect_stdout
+from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from hashlib import sha256
 import json
 import io
@@ -283,14 +283,14 @@ class FoodBundleTests(unittest.TestCase):
             entry, = (e for e in fixture[4]['program'] if e['type'] == 6 and e['name'] == block)
             self.assertEqual(row['resource'], {'sha256': entry['sha256'], 'size': entry['size']})
 
-    def test_downloadable_egg_installation_rejects_unavailable_or_unsupported_eggs(self):
-        fixture = self.fixture()
-        with self.assertRaisesRegex(TreeError, 'requires --include-food'):
-            self.export(fixture, install_egg='GZ')
-        with self.assertRaisesRegex(TreeError, 'no downloadable GZ'):
-            self.export(fixture, include_food=True, install_egg='GZ')
-        with self.assertRaisesRegex(TreeError, 'Unsupported downloadable'):
-            self.export(fixture, include_food=True, install_egg=['GZ', 'XX'])
+    def test_the_bundle_has_no_choice_of_eggs(self):
+        # Every egg of the tree is in the served playpen: the option and the argument that installed one are gone.
+        with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+            self.export(self.fixture(), cli_args=['--include-food', '--install-egg', 'GZ'])
+        with self.assertRaises(TypeError):
+            self.export(self.fixture(), include_food=True, install_egg='GZ')
+        for options in ({}, {'include_food': True}):
+            self.assertNotIn('downloads', self.export(self.fixture(), **options))
 
     def test_egg_info_uses_retail_modules_and_uncollected_base_tags_only_on_request(self):
         f = self.fixture(transforms=True)

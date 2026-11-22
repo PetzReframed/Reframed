@@ -8,16 +8,19 @@
 // makes the playpen in the game window, below the menu bar: the eggs in their crate, one taken out with the pointer,
 // hatching, its creature moving as its scripts move it, the hand as the cursor.
 import {createBrowserI18n} from '../shared/browser-i18n.js';
-import {createBrowserApplicationMenuPlatform} from '../shared/browser-application-menu-platform.js';
-import {installBrowserBackUpNowStyle} from '../shared/browser-back-up-now.js';
+import {createBrowserApplicationMenuPlatform,browserFullScreenAvailable,toggleBrowserFullScreen} from '../shared/browser-application-menu-platform.js';
+import {installBrowserBackUpNowStyle,startBrowserBackupDownload} from '../shared/browser-back-up-now.js';
 import {createBrowserGameFrame,createBrowserGameStatus} from '../shared/browser-game-page.js';
 import {createBrowserCrashDialog} from '../shared/browser-crash-dialog.js';
 import {menuControlKey} from '../shared/ui-availability.js';
 import {createBrowserOptionsPanels} from '../shared/browser-options-panels.js';
 import {createBrowserBackgroundMute} from '../shared/browser-sound-output.js';
-import {openOddballzEggPackStorage,openOddballzStorage,oddballzPreferenceStorage,ODDBALLZ_STORAGE_FORMAT} from './storage.js';
+import {oddballzCatInEgg} from './states.js';
+import {removeOddballzInstalledEggPacks,openOddballzStorage,oddballzPreferenceStorage,keepOddballzPreference,ODDBALLZ_STORAGE_FORMAT} from './storage.js';
+import {openOddballzLocalFilesStore,bindOddballzLocalSongs} from './local-files-runtime.js';
 import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,loadOddballzCursors,loadOddballzFood,loadOddballzShelfResources,loadOddballzTextTips,loadOddballzPopupStrings,loadOddballzEggTipTables,loadOddballzBrainDefaults,hasOddballzEggInfo,loadOddballzEggInfo,hasOddballzAbout,loadOddballzAbout} from './bundle.js';
-import {bindOddballzEggProfileImport,guardPendingEggWrite} from './egg-profile-page.js';
+import {bindOddballzLocalFiles} from './local-files-page.js';
+import {bindOddballzBackup,oddballzBackupPlaypen} from './backup-page.js';
 import {bindOddballzEggInfo,bindOddballzEggName} from './egg-info-page.js';
 import {hasOddballzHelp,loadOddballzHelp,hasOddballzOrder,loadOddballzOrder,hasOddballzStartupScreens,loadOddballzStartupScreens} from './bundle.js';
 import {bindOddballzBackgroundOptions,restoreOddballzBackground} from './background-options.js';
@@ -31,6 +34,8 @@ import {oddballzOnCrate} from './egg.js';
 import {ODDBALLZ_CURSOR_RESOURCE} from './cursor.js';
 import {loadOddballzShelfWaves,createOddballzPlaypenWaveOutput,createOddballzShelfSound,ODDBALLZ_SOUND_CHANNELS} from './shelf-sound.js';
 import {bindOddballzCameraNotice,bindOddballzPhotoPreview,oddballzPhotoOptions} from './photo-page.js';
+import {bindOddballzPopBoxJukebox} from './pop-box-jukebox.js';
+import {bindOddballzWelcome} from './welcome-page.js';
 import {hasOddballzPhotoResources} from './camera.js';
 import {bindOddballzPhotoLibrary} from './photo-library.js';
 import {createOddballzTextCanvas} from './text-tips-canvas.js';
@@ -103,8 +108,8 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
   // Menus, dialogs and the Sound Options panel can cover an interactive part of the stage. None of them stops the
   // playpen (owner, 2026-11-21: "All menus should not stop the game"; the original's timer runs under its dialogs
   // too): what is pressed, moved or lifted over one of them is its own, and everything beside them is the playpen's.
-  const overControl=target=>Boolean(target?.closest?.('dialog[open], #oddballz-menubar, [data-browser-options]'));
-  const dialogs=[eggInfoDialog,generalDialog,eggNameDialog,doc?.getElementById?.('egg-import-dialog'),doc?.getElementById?.('egg-install-dialog'),doc?.getElementById?.('oddballz-about-dialog'),doc?.getElementById?.('oddballz-order-dialog'),doc?.getElementById?.('oddballz-startup-dialog'),doc?.getElementById?.('oddballz-cleanup-dialog'),doc?.getElementById?.('oddballz-photos'),doc?.getElementById?.('toy-tunes-dialog')].filter(Boolean);
+  const overControl=target=>Boolean(target?.closest?.('dialog[open], #oddballz-menubar, [data-browser-options], [data-jukebox]'));
+  const dialogs=[eggInfoDialog,generalDialog,eggNameDialog,doc?.getElementById?.('oddballz-about-dialog'),doc?.getElementById?.('oddballz-order-dialog'),doc?.getElementById?.('oddballz-startup-dialog'),doc?.getElementById?.('oddballz-cleanup-dialog'),doc?.getElementById?.('oddballz-photos')].filter(Boolean);
   const cameraNotice=doc?.getElementById?.('odd-camera-notice');
   if(cameraNotice)dialogs.push(cameraNotice);
   const demoEgg=doc?.getElementById?.('demo-egg-dialog');
@@ -115,9 +120,9 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
   const menubar=doc?.getElementById?.('oddballz-menubar');
   // What can lie over the stage: a captured finger's target stays the canvas, so its place is looked up under these.
   const touchOverlays=[...dialogs,...['oddballz-help-dialog',
-   'odd-photo-dialog','oddballz-toy-dialog'].map(id=>doc?.getElementById?.(id)).filter(Boolean)];
+   'odd-photo-dialog','oddballz-toy-dialog','oddballz-welcome-dialog'].map(id=>doc?.getElementById?.(id)).filter(Boolean)];
   if(menubar)touchOverlays.push({get open(){return oddballzMenuOpen(menubar);}});
-  if(doc?.querySelector)touchOverlays.push({get open(){return Boolean(doc.querySelector('[data-browser-options]'));}});
+  if(doc?.querySelector)touchOverlays.push({get open(){return Boolean(doc.querySelector('[data-browser-options], [data-jukebox]'));}});
   // The browser can move or scale the playpen underneath a stationary hand.
   // Recheck at layout changes and button messages, without creating button edges.
   const sampleLayout=()=>{
@@ -389,7 +394,10 @@ function remainingCreatureProfile(previous,next,replacesVisitDate=false){
  return {tray,slot,values,newEggSlots,...(brain&&{code:previous.code,brain:previous.brain}),
   ...(paint&&{paintStem:previous.paintStem,paint:previous.paint})};
 }
-export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,openStorage=openOddballzStorage,onFailure,checkpoint}){
+// localFiles: the player's own files (local-files-runtime.js), {open, later}: open(options) answers the Local Files
+// store on the page's IndexedDB; later(work), when given, runs the background move of the songs an older build kept.
+export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,openStorage=openOddballzStorage,onFailure,checkpoint,
+ localFiles={open:options=>openOddballzLocalFilesStore({indexedDB:win?.indexedDB??null,...options})}}){
  let storage,retired=false,suspended=false,resumes=0;
  // While the page is being hidden or left, a write must put its rows itself and commit at once (storage.js
  // writeCreatureProfile, immediate): a page that is torn down runs no later task, so a row put from a read's
@@ -423,6 +431,15 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
   finally{leaving=false;}
  }
  retire.checkpointHidden=checkpointHidden;
+ // Back Up and Restore (backup-page.js). checkpointNow: what is in play is saved as a hidden page saves it, while the
+ // game goes on, so a backup holds the eggs as they are. finish: the visit's last save, as a page that leaves makes
+ // it; after it this playpen writes nothing more (a restore replaces the saved rows, then the page is loaded again).
+ retire.checkpointNow=()=>{
+  if(retired||!scene.writeCreatureProfile||!storage)return;
+  try{checkpoint({continuing:true});}
+  catch(error){onFailure('oddballz.profileSaveFailed',error);}
+ };
+ retire.finish=()=>hide({persisted:false});
  function resume(){
   if(!suspended||retired)return;
   suspended=false;resumes++;
@@ -474,25 +491,17 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
    if(!retired)storage.rememberCreatureDefaults(defaults);
   };
   const unreadableExclusions=[];
-  if(scene.popBoxTunes&&profiles.popBoxFiles){
-   const waves=new Map();
-   let firstError;
-   for(const [filename,blob] of profiles.popBoxFiles){
-    try{waves.set(filename,new Uint8Array(await blob.arrayBuffer()));}
-    catch(error){
-     firstError??=error;
-     const key=filename.toUpperCase();
-     if(profiles.excludedPopBoxTunes?.includes(key))unreadableExclusions.push(key);
-    }
-    if(retired)return retire;
-   }
-   scene.customPopBoxWaves=waves;
-   if(firstError)onFailure('oddballz.popBoxFilesUnavailable',firstError);
+  if(scene.popBoxTunes){
+   // The player's own songs: the Local Files store's, then those an older build left in this database's own row
+   // (profiles.popBoxFiles), which the runtime moves to the store in the background, one verified song at a time.
+   const old=profiles.popBoxFiles?{files:profiles.popBoxFiles,...(storage.takePopBoxImport&&{take:(filename,size)=>{
+    if(retired||!storage)throw Error('Oddballz storage is closed.');
+    return storage.takePopBoxImport(filename,size);
+   }})}:null;
+   const songs=await bindOddballzLocalSongs(scene,{...localFiles,old,onFailure,stopped:()=>retired});
+   if(retired||!songs)return retire;
+   for(const key of songs.unreadable)if(profiles.excludedPopBoxTunes?.includes(key))unreadableExclusions.push(key);
   }
-  scene.addPopBoxSong=(filename,file,stockCount)=>{
-   if(retired)throw Error('Saving songs is unavailable in this browser.');
-   return storage.addPopBoxSong(filename,file,stockCount);
-  };
   scene.writePopBoxSelection=(names,changes)=>{
    if(retired)throw Error('Saving songs is unavailable in this browser.');
    // Keep the saved selections for songs the player cannot edit this session.
@@ -623,85 +632,6 @@ function submitOptionOnEnter(event,form){
  if(!event.repeat)form.requestSubmit();
 }
 
-// Program dialog 10065 keeps its own song selection until OK.
-function bindPopBoxTunes(doc,world,t){
- const get=id=>doc.getElementById('toy-tunes-'+id);
- const dialog=get('dialog'),list=get('list'),file=get('file'),add=get('add'),ok=get('ok'),error=get('error');
- const choose=doc.getElementById('toy-choose-tunes'),cancel=get('cancel');let selection=null,asked=false;
- const form=dialog.querySelector('form');
- function selected(){return [...list.querySelectorAll('input:checked')].map(input=>input.value);}
- function lockSelection(locked){
-  get('all').disabled=get('clear').disabled=locked;
-  for(const input of list.querySelectorAll('input'))input.disabled=locked;
- }
- function populate(chosen){
-  list.replaceChildren();
-  for(const {filename} of selection.songs){
-   const row=doc.createElement('label'),input=doc.createElement('input');
-   input.type='checkbox';input.value=filename;input.checked=chosen.has(filename);
-   input.addEventListener('keydown',event=>{
-    if(!dialog.open||ok.disabled)return;
-    const key=event.key;
-    if(key!=='ArrowUp'&&key!=='ArrowDown'&&key!=='Home'&&key!=='End'){submitOptionOnEnter(event,form);return;}
-    if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
-    // Dialog 10065's song list has a movable caret. Keep the browser's
-    // checkbox selection and its native Space activation independent of focus.
-    const rows=Array.from(list.querySelectorAll('input')).filter(song=>!song.disabled);
-    const index=rows.indexOf(input);
-    if(index<0)return;
-    event.preventDefault();
-    if(key==='Home')rows[0].focus();
-    else if(key==='End')rows[rows.length-1].focus();
-    else rows[index+(key==='ArrowDown'?1:-1)]?.focus();
-   });
-   row.append(input,filename.split(/[\\/]/).pop());
-   row.addEventListener('dblclick',()=>{if(!input.disabled)selection?.preview(filename);});
-   list.append(row);
-  }
- }
- function close(){selection=null;dialog.close();choose.focus();}
- choose.addEventListener('click',()=>{
-  if(selection)return;
-  selection=world.openPopBoxTuneSelection();
-  populate(new Set(selection.songs.filter(song=>song.selected).map(song=>song.filename)));
-  lockSelection(false);
-  error.textContent='';asked=false;ok.disabled=cancel.disabled=false;add.disabled=typeof selection.addSong!=='function';add.hidden=add.disabled;
-  // No dialog stops the playpen (owner, 2026-11-21): a window over the running game, like every other.
-  dialog.show();
- });
- list.addEventListener?.('change',()=>{if(asked){asked=false;error.textContent='';}});
- for(const [id,checked] of [['all',true],['clear',false]])get(id).addEventListener('click',()=>{
-  for(const input of list.querySelectorAll('input'))input.checked=checked;
- });
- cancel.addEventListener('click',()=>{if(!cancel.disabled)close();});
- dialog.addEventListener('cancel',event=>{event.preventDefault();if(!cancel.disabled)close();});
- add.addEventListener('click',()=>file.click());
- file.addEventListener('change',async()=>{
-  const song=file.files[0],current=selection;file.value='';
-  if(!song||!current||add.disabled)return;
-  // 11b8:184f completes the file copy and list update before another dialog command.
-  cancel.disabled=add.disabled=ok.disabled=true;lockSelection(true);error.textContent='';
-  try{
-   const filename=await current.addSong(song);
-   if(current===selection)populate(new Set([...selected(),filename]));
-  }catch(e){if(current===selection)error.textContent=e.message;}
-  finally{if(current===selection){cancel.disabled=add.disabled=ok.disabled=false;lockSelection(false);}}
- });
- form.addEventListener('submit',async event=>{
-  event.preventDefault();const current=selection;if(!current||ok.disabled)return;
-  // The original asks in a message box. The page's own question box would stop the whole page, playpen included:
-  // the question is put in the dialog and a second OK with still nothing ticked is the answer yes.
-  const filenames=selected();if(!filenames.length&&!asked){asked=true;error.textContent=t('oddballz.toys.noTunes');return;}
-  ok.disabled=add.disabled=cancel.disabled=true;lockSelection(true);error.textContent='';
-  try{await current.accept(filenames);if(current===selection)close();}
-  catch(e){if(current===selection){error.textContent=e.message;ok.disabled=cancel.disabled=false;add.disabled=add.hidden;lockSelection(false);}}
- });
- const open=()=>selection!==null;
- // Toy Options closing takes its Select Tunes with it (the original's is modal to it), unless a song is being kept.
- open.cancel=()=>{if(selection&&!cancel.disabled)close();};
- return open;
-}
-
 export function bindOddballzHelp(doc,t,loadBook,retail=true){
   const get=id=>doc.getElementById('oddballz-help-'+id);
   const menu=get('topics'),dialog=get('dialog'),status=get('status'),select=get('topic'),article=get('article'),close=get('close');
@@ -829,7 +759,7 @@ export function bindOddballzHelp(doc,t,loadBook,retail=true){
   startupHelp?.addEventListener('click',()=>show(startupHelp));
   // Retail command 10 opens HELP_CONTENTS (Select Tunes: 11b8:1a6c).
   // Keep the manual above its invoking window, including the first-return Name prompt.
-  if(retail)for(const id of ['toy-help','toy-tunes-help','odd-general-help','egg-name-help','egg-info-help','demo-egg-help','new-egg-help']){
+  if(retail)for(const id of ['toy-help','odd-general-help','egg-name-help','egg-info-help','demo-egg-help','new-egg-help']){
     const trigger=doc.getElementById(id);
     if(trigger){trigger.hidden=false;trigger.addEventListener('click',()=>show(trigger));}
   }
@@ -981,15 +911,19 @@ function bindRetailTextDialog(doc,t,node,kind,load,display){
 // The page's menu bar is Petz 5 Reframed's own (shared/browser-application-menu-platform.js: the bar, its headings, the
 // drop-down menus, their dismissal and Escape, and the full screen icon at its right end), attached as that game's main
 // window attaches it. Its content is Oddballz's: the rows of the original's MENU 1000 that the port has, with their
-// captions, order and separators ([0] is a separator), the port's three File additions before Exit and Sound Options
+// captions, order and separators ([0] is a separator), the port's File additions before Exit and Sound Options
 // after General Options, where Petz 5 has it (commands 61600 to 61603, the port's own numbers; their captions are
-// their buttons'). A row both games have is worded as Petz 5's is
-// (Picture Gallery..., Cleanup), and a row that opens a dialog ends in three full stops. Each row's command is a button of the page's
+// their buttons'). A row both games have is worded and placed as Petz 5's is
+// (Local Files... with Picture Gallery... right under it, Cleanup), and a row that opens a dialog ends in three full
+// stops. Local Files... (61601: local-files-page.js) is where an egg's profile is added, the row Import Egg Profile...
+// once was. Each row's command is a button of the page's
 // #oddballz-commands, which is never shown: the row is in its menu while its button is shown (its binder decides), greyed
 // while the button is disabled (a deployment's restriction), and choosing the row clicks the button. A heading is on the
-// bar while its menu has a row. Oddballz has no backup or save, so the bar has neither of those icons.
+// bar while its menu has a row. A separator with a button's name ([0,'',name]) is there while that button is shown.
+// Back Up... and Restore... (61604, 61605: backup-page.js) end the File menu after a separator, as they end Petz 5's.
+// Oddballz saves by itself, so the bar has no save icon, and it has no Back up now icon.
 export const ODDBALLZ_MENU=Object.freeze([
- {text:'&File',rows:[[61600,'Picture &Gallery...','oddballz-photos-open'],[61601,'&Import Egg Profile...','odd-file-import'],[61602,'Install &Egg...','odd-file-install'],[109,'E&xit','odd-file-exit']]},
+ {text:'&File',rows:[[61601,'&Local Files...','oddballz-local-files'],[61600,'Picture &Gallery...','oddballz-photos-open'],[109,'E&xit','odd-file-exit'],[0,'','oddballz-backup'],[61604,'&Back Up...','oddballz-backup'],[61605,'&Restore...','oddballz-restore']]},
  {text:'&Options',rows:[[111,'&General Options...','oddballz-general'],[61603,'&Sound Options...','oddballz-sound'],[112,'&Toy Options...','oddballz-toys'],[0],[106,'&Cleanup','oddballz-cleanup'],
   {text:'&Restore Original Colors',group:'odd-restore-colors',rows:[[117,'&Everything','odd-restore-everything'],[0],[113,'&Oddballz','odd-restore-oddball'],[114,'&Grubz','odd-restore-grubz'],[115,'Liqui-&Food','odd-restore-tube'],[116,'&Locopop','odd-restore-lollipop']]}]},
  {text:'&Help',rows:[[108,'&Help...','oddballz-help-topics'],[0],[100,'How To &Order...','oddballz-order'],[101,'&Startup Screens...','oddballz-startup'],[0],[102,'&Get Oddballz Info...','oddballz-get-info'],[107,'&About...','oddballz-about']]}]);
@@ -1019,8 +953,8 @@ function createOddballzMenuResources(doc){
     return row.group&&(!group||group.hidden)?[]:[{text:row.text,id:0,flags:0,children:row.children}];
    }
    const [id,text,source]=row;
-   if(!id)return [{text:'',id:0,flags:0}];
-   const button=doc.getElementById(source);
+   const button=source?doc.getElementById(source):null;
+   if(!id)return source&&(!button||button.hidden)?[]:[{text:'',id:0,flags:0}];
    if(!button||button.hidden)return [];
    return [{text,id,flags:button.disabled?1:0,...(id>=61600?{displayText:button.textContent}:{})}];
   });
@@ -1101,48 +1035,6 @@ export function bindOddballzMenubar(doc,t=createBrowserI18n().t){
  return binding;
 }
 
-export function bindOddballzEggPackInstall(doc,installEggPack,t,downloads){
- const trigger=doc.getElementById('odd-file-install'),get=id=>doc.getElementById('egg-install-'+id);
- const dialog=get('dialog');
- if(!trigger||!dialog||typeof installEggPack!=='function'||!downloads?.length)return;
- const files=get('files'),status=get('status'),ok=get('ok'),close=get('close');
- const remaining=new Set(downloads.map(egg=>egg.name));
- let busy=false;
- trigger.hidden=false;
- trigger.addEventListener('click',()=>{
-  if(dialog.open||busy||!remaining.size)return;
-  files.value='';status.textContent='';ok.disabled=true;
-  dialog.show();files.focus();
- });
- files.addEventListener('change',()=>{if(!busy){status.textContent='';ok.disabled=!files.files.length;}});
- dialog.querySelector('form').addEventListener('submit',async event=>{
-  event.preventDefault();
-  if(!dialog.open||busy||ok.disabled)return;
-  const selection=Array.from(files.files);
-  if(!selection.some(file=>file.name==='pack.json')){status.textContent=t('oddballz.install.missing');files.focus();return;}
-  busy=true;files.disabled=ok.disabled=close.disabled=true;
-  status.textContent=t('oddballz.install.working');
-  const release=guardPendingEggWrite(doc.defaultView);
-  try{
-   const name=await installEggPack(selection);
-   remaining.delete(name);
-   if(!remaining.size)trigger.hidden=true;
-   files.value='';status.textContent=t('oddballz.install.done');
-  }catch(error){
-   ok.disabled=false;status.textContent=t('oddballz.install.failed',{reason:error?.message??String(error)});
-  }finally{
-   release();busy=false;files.disabled=!remaining.size;close.disabled=false;
-   (ok.disabled?close:ok).focus();
-  }
- });
- dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
- close.addEventListener('click',()=>{if(!busy)dialog.close();});
- dialog.addEventListener('close',()=>{
-  if(!dialog.open)focusMenuControl(trigger);
- });
- return dialog;
-}
-
 // Options > Sound Options... (port addition, as in Petz 5): Petz 5's Sound Options panel
 // (shared/browser-options-panels.js) over the game area, with the levels Oddballz's sounds have (shelf-sound.js):
 // Master volume, Oddballz, Toys and effects, Music, Mute, and Mute when the game is in the background. A change sounds
@@ -1150,15 +1042,34 @@ export function bindOddballzEggPackInstall(doc,installEggPack,t,downloads){
 // The panel has no Play Sound Effects box (owner, 2026-11-21: "Why sound effects not a slider?": the levels and Mute
 // already say it): retireOddballzSoundEffectsChoice. The game runs on under the panel, and a press beside it is the
 // playpen's (style.css lets it through the panel's layer).
-export function bindOddballzSoundOptions(doc,t,sound,backgroundMute=null,signal=null){
+// eggVoices (createOddballzNoCreatureMute) adds Oddballz's own box after those, "Mute Oddballz in their eggs", through
+// the panel's checks: set at once and put back by Cancel, as the background mute is.
+export function bindOddballzSoundOptions(doc,t,sound,backgroundMute=null,signal=null,eggVoices=null){
  const control=doc.getElementById('oddballz-sound'),container=doc.getElementById('oddballz-window')?.parentElement;
  if(!control||!sound||!container?.ownerDocument)return null;
  const panels=createBrowserOptionsPanels({container,i18n:{t},soundChannels:ODDBALLZ_SOUND_CHANNELS,
-  sound:{snapshot:()=>sound.snapshot(),apply:levels=>sound.apply(levels),backgroundMute:backgroundMute&&{enabled:()=>backgroundMute.enabled,set:value=>backgroundMute.set(value),allowed:()=>true}}});
+  sound:{snapshot:()=>sound.snapshot(),apply:levels=>sound.apply(levels),backgroundMute:backgroundMute&&{enabled:()=>backgroundMute.enabled,set:value=>backgroundMute.set(value),allowed:()=>true},
+   checks:eggVoices?[{labelKey:'oddballz.sound.muteNoCreature',enabled:()=>eggVoices.enabled,set:value=>eggVoices.set(value)}]:[]}});
  control.addEventListener('click',()=>void panels.open('sound'));
  signal?.addEventListener('abort',()=>panels.dispose());
  control.hidden=false;
  return panels;
+}
+// Sound Options' "Mute Oddballz in their eggs" (port addition; owner, 2026-11-21: "Add a option to mute sounds that
+// play when there isnt a oddballz pet around", then: it "should just mute the random oddballz noises playing when
+// there isnt any oddballz in the room"). Off by default, kept in Oddballz's preferences (storage: storage.js's). While
+// it is ticked, the Oddball kind of sound (the "Oddballz" slider's: files of an egg's own table) is not heard when it
+// starts while the creature is in its egg (states.js oddballzCatInEgg: the egg in the crate, in the hand, or wobbling):
+// the eggs' voices from the tray (cat-sound.js tickOddballzTrayVoices) and anything else the creature's table sounds
+// from inside the egg. The shelf, the toys, the food, the Pop Box's tunes and every sound from the hatch until the
+// creature is back in its egg are heard as without the box. Output only (shelf-sound.js
+// createOddballzPlaypenWaveOutput's eggVoices): the game starts, queues and stops every sound as it does without it.
+// world: a function giving the playpen's world once there is one. changed: the output's, told when the box changes.
+export function createOddballzNoCreatureMute(storage,world){
+ const key='sound-no-creature-mute';let enabled=storage?.getItem(key)==='true';
+ return{changed:null,get enabled(){return enabled;},
+  set(value){value=value===true;if(value===enabled)return;enabled=value;keepOddballzPreference(storage,key,String(value));this.changed?.();},
+  inEgg(){const cat=world()?.cat;return Boolean(cat?.sm)&&oddballzCatInEgg(cat);}};
 }
 // Play Sound Effects, the original's General Options box (dialog 613 control 10064: Shell word +432, which 1018:1580
 // reads before it admits a sound; profile row 0x2b), is no longer a choice of the port: the word is always set (the
@@ -1306,12 +1217,11 @@ export function bindOddballzGeneralOptions(doc,world,redraw){
 export function bindOddballzToyOptions(doc,world,t=createBrowserI18n().t){
  const button=doc.getElementById('oddballz-toys');
  if(!button||!world.openToyOptions)return;
- const popBox=world.jack&&world.openPopBoxTuneSelection;
- const owners=[['transformer',world.rayBullet],['seismo',world.bigMetalBall],['gravitron',world.magnet],['atomic',world.atomicBall&&world.quark],['popbox',popBox],['robo-pogo',world.roboPogo]];
+ // The Pop Box's group (Song Length, Choose Tunes) is not in this dialog: it is in the box's own panel (pop-box-jukebox.js).
+ const owners=[['transformer',world.rayBullet],['seismo',world.bigMetalBall],['gravitron',world.magnet],['atomic',world.atomicBall&&world.quark],['robo-pogo',world.roboPogo]];
  if(!owners.some(([,owner])=>owner))return;
  const dialog=doc.getElementById('oddballz-toy-dialog'),form=dialog.querySelector('form'),controls=[];
  let session=null;
- const tunesOpen=popBox?bindPopBoxTunes(doc,world,t):()=>false;
  for(const [name,owner] of owners){
   const group=doc.getElementById('toy-'+name);
   group.hidden=!owner;group.disabled=!owner;
@@ -1326,7 +1236,6 @@ export function bindOddballzToyOptions(doc,world,t=createBrowserI18n().t){
  }
  function close(accept){
   if(!session)return;
-  if(tunesOpen()){tunesOpen.cancel?.();if(tunesOpen())return;}
   if(accept)session.accept();else session.cancel();
   session=null;dialog.close();button.setAttribute('aria-expanded','false');focusMenuControl(button);
  }
@@ -1335,7 +1244,7 @@ export function bindOddballzToyOptions(doc,world,t=createBrowserI18n().t){
   // Dialog 606's IDOK is the default button. HTML sliders and checkboxes
   // have their own key handling but don't submit the form on Return.
   if(input.type==='range'||input.type==='checkbox')input.addEventListener('keydown',event=>{
-   if(event.key==='Enter'&&session&&!tunesOpen()&&!doc.querySelector?.('dialog:modal'))submitOptionOnEnter(event,form);
+   if(event.key==='Enter'&&session&&!doc.querySelector?.('dialog:modal'))submitOptionOnEnter(event,form);
   });
   const preview=()=>{
    if(!session)return;
@@ -1354,20 +1263,19 @@ export function bindOddballzToyOptions(doc,world,t=createBrowserI18n().t){
  doc.getElementById('toy-cancel').addEventListener('click',()=>close(false));
  form.addEventListener('submit',event=>{event.preventDefault();close(true);});
  dialog.addEventListener('cancel',event=>{event.preventDefault();close(false);});
- // Dialog 606 controls 2000, 2005 and 10071. The modeless dialog
+ // Dialog 606 controls 2000 and 2005. The modeless dialog
  // receives these keys only from its own focused controls.
  dialog.addEventListener('keydown',event=>{
   if(!session||event.defaultPrevented||event.isComposing||!event.altKey||event.ctrlKey||event.metaKey||
-     event.shiftKey||tunesOpen()||doc.querySelector?.('dialog:modal'))return;
+     event.shiftKey||doc.querySelector?.('dialog:modal'))return;
   const key=event.key.toLowerCase();
-  const control=key==='c'&&popBox?doc.getElementById('toy-choose-tunes'):
-   key==='m'||key==='o'?controls.find(input=>input.dataset.option===(key==='m'?'100':'105')):null;
+  const control=key==='m'||key==='o'?controls.find(input=>input.dataset.option===(key==='m'?'100':'105')):null;
   if(!control||control.disabled)return;
   event.preventDefault();
   if(!event.repeat){control.focus();control.click();}
  });
  dialog.addEventListener('keydown',event=>{
-  if(session&&!tunesOpen()&&event.key==='Escape'&&!event.defaultPrevented){
+  if(session&&event.key==='Escape'&&!event.defaultPrevented){
    // A later modal dialog owns Escape while this modeless preview stays live.
    if(doc.querySelector?.('dialog:modal'))return;
    event.preventDefault();close(false);
@@ -1375,7 +1283,7 @@ export function bindOddballzToyOptions(doc,world,t=createBrowserI18n().t){
  });
  function open(){
   if(!session){session=world.openToyOptions();refresh();dialog.show();button.setAttribute('aria-expanded','true');}
-  if(!tunesOpen()&&!dialog.contains?.(doc.activeElement))controls[0].focus();
+  if(!dialog.contains?.(doc.activeElement))controls[0].focus();
  }
  button.addEventListener('click',open);
  button.hidden=false;
@@ -1514,6 +1422,32 @@ export function bindOddballzNewEggs(doc,world){
  };
 }
 
+// The Shelf's window-size button (2: shelf-contents.js) leaves command 9 (11b0:286e calls 11b0:402e: the playpen's
+// window gives way to the whole screen, +2b8 set) or 10 (11b0:43ca: back to the window). In the port the playpen fills
+// the browser window and follows its size, so the two are the browser's full screen, entered and left by the menu
+// bar's Full screen icon's own function (shared toggleBrowserFullScreen), on the browsers that icon is on
+// (browserFullScreenAvailable: not an iPhone, where the button stays as unpressable as it was). shell.fullScreen is
+// the page's state, whoever changed it (this button, the icon, Escape): the button's picture and pop-up text follow
+// it. A request is believed until the browser has answered, so the button does not spring back meanwhile; a refused
+// one puts it back. The original's +2b8 stays 0: the playpen is still a window with walls for the game.
+// 11b0:402e also holds the timer's updates while it moves the window (DS:48b0); the page has nothing to hold: the
+// resize is the ordinary one of the stage's box (mountOddballzPlaypen's ResizeObserver).
+export function bindOddballzFullScreenCommand(world,doc,signal=null){
+ if(!world.retail||!browserFullScreenAvailable(doc))return null;
+ const {shell}=world,sync=()=>{shell.fullScreen=Number(doc.fullscreenElement!=null);};
+ world.scene.fullScreenAvailable=true;sync();
+ doc.addEventListener('fullscreenchange',sync,signal?{signal}:undefined);
+ return ()=>{
+  const command=shell.field4;
+  if(command!==9&&command!==10)return;
+  shell.field4=0;
+  const full=command===9;
+  if((doc.fullscreenElement!=null)===full){sync();return;}
+  shell.fullScreen=Number(full);
+  void toggleBrowserFullScreen(doc).then(sync);
+ };
+}
+
 // Shelf command 13 posts WM_CLOSE. The existing Games link leaves the playpen
 // through its normal page lifecycle, also when the browser keeps it in history.
 export function bindOddballzQuitCommand(world,link){
@@ -1581,35 +1515,28 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
  requestFrame=globalThis.requestAnimationFrame?.bind(globalThis),win=globalThis.window??null,URL=globalThis.URL,openStorage=openOddballzStorage,
  onProgress=null,onFailure=null,gesture=null,now=()=>globalThis.performance.now(),createTicker=createOddballzBackgroundTicker}={}){
  const canvas=doc.getElementById('oddballz-playpen'),note=doc.getElementById('oddballz-playpen-note'),box=doc.getElementById('oddballz-stage');
- const bundleStatus=doc.getElementById('oddballz-bundle-status'),recovery=doc.getElementById('oddballz-retail-recovery');
- const params=new URLSearchParams(search),retailOnly=params.get('eggs')==='retail';
+ const bundleStatus=doc.getElementById('oddballz-bundle-status');
+ const params=new URLSearchParams(search);
  const lifetime=new AbortController();
- let releaseProfiles,resizeObserver,waveOutput,stopped=false,loadingInstalledEggs=false;
+ let releaseProfiles,resizeObserver,waveOutput,stopped=false,soundWorld=null;
  // gesture: the press that started the game (the page's start button). The sound output is made and woken in it, so
  // sound runs from the first update without another press; a browser that refuses is asked again at the next press.
  // Sound Options' levels are kept in Oddballz's own preferences; the background mute needs a page to watch.
- const soundLevels={storage:oddballzPreferenceStorage(win),backgroundMute:typeof win?.addEventListener==='function'&&typeof doc.addEventListener==='function'?createBrowserBackgroundMute({view:win,doc,storage:oddballzPreferenceStorage(win)}):null};
+ const soundLevels={eggVoices:createOddballzNoCreatureMute(oddballzPreferenceStorage(win),()=>soundWorld),storage:oddballzPreferenceStorage(win),backgroundMute:typeof win?.addEventListener==='function'&&typeof doc.addEventListener==='function'?createBrowserBackgroundMute({view:win,doc,storage:oddballzPreferenceStorage(win)}):null};
  if(gesture&&win)try{waveOutput=createOddballzPlaypenWaveOutput(win,soundLevels);waveOutput.activate(gesture);}catch{}
- if(recovery){recovery.hidden=true;recovery.removeAttribute?.('href');}
  function stop(error,duringPlay=false){
   if(stopped)return;
   stopped=true;
   lifetime.abort();
   resizeObserver?.disconnect?.();
   waveOutput?.dispose();
+  oddballzBackupPlaypen(doc,null);
   releaseProfiles?.();
   canvas.hidden=true;note.hidden=false;
   if(bundleStatus){bundleStatus.hidden=true;bundleStatus.textContent='';}
   if(duringPlay){
    note.textContent=t('oddballz.playpenStopped',{reason:String(error?.message??error)});
-  }else{
-   note.textContent=t(error?.missing?'oddballz.artMissing':'oddballz.playpenError');
-   if(recovery&&!retailOnly&&(loadingInstalledEggs||error?.installedEggPack)){
-    params.set('eggs','retail');
-    recovery.href='?'+params.toString()+(win?.location?.hash??'');recovery.hidden=false;
-    note.append?.(' ',recovery);
-   }
-  }
+  }else note.textContent=t(error?.missing?'oddballz.artMissing':'oddballz.playpenError');
   if(duringPlay||!error?.missing){note.setAttribute('role','alert');globalThis.console?.error(error);}
   // onFailure (the page): the failure is said in the page's failure window too, never only here.
   onFailure?.(error,duringPlay);
@@ -1622,8 +1549,9 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
  }
  try{
   const requestedBackground=params.get('background');
-  const bundle=await open({fetch,signal:lifetime.signal,openEggStorage:retailOnly?undefined:openOddballzEggPackStorage,...(onProgress?{onProgress}:{})});
-  loadingInstalledEggs=Boolean(bundle.hasInstalledEggPacks);
+  const bundle=await open({fetch,signal:lifetime.signal,...(onProgress?{onProgress}:{})});
+  // The eggs an older build installed from prepared packs all ship now: their database goes, quietly (storage.js).
+  removeOddballzInstalledEggPacks((bundle.manifest.hatchable??[]).map(egg=>egg.code),{indexedDB:win?.indexedDB??null}).catch(()=>{});
   const scene=await loadOddballzPlaypen(bundle,{background:requestedBackground});
   scene.eggInfoAvailable=hasOddballzEggInfo(bundle)&&Boolean(doc.getElementById('egg-info-dialog'));
   if(bundle.manifest.brain!==undefined)scene.brainDefaults=await loadOddballzBrainDefaults(bundle);
@@ -1653,7 +1581,6 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    scene.textPlatform=createOddballzTextCanvas(doc,scene);
    scene.measureTextHeight=scene.textPlatform.measureTextHeight;
   }
-  loadingInstalledEggs=false;
   const palette=oddballzPackedPalette(scene.rgb);
   let playpen=null,drawn='',image=null,imageWords=null,indexedSurface=null,mouseDisplaced;
   const hand=createOddballzDisplacedHand(canvas,ImageData);
@@ -1667,6 +1594,8 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    onFailure:(key,error)=>showProfileFailure(doc,t,key,error),checkpoint:options=>{
     playpen?.world.checkpointActiveCreature(options);playpen?.world.checkpointEggTray();playpen?.world.checkpointShelfPosition();
    }});
+  // File > Back Up... and Restore... (backup-page.js) ask this playpen to save, and to stop saving before a restore.
+  oddballzBackupPlaypen(doc,{checkpoint:()=>releaseProfiles?.checkpointNow?.(),finish:()=>releaseProfiles?.finish?.()});
   if(scene.creatureProfiles?.toyOptions?.get(0x2b)===0){
    if(win)try{waveOutput??=createOddballzPlaypenWaveOutput(win,soundLevels);}catch{}
    retireOddballzSoundEffectsChoice(scene,waveOutput?.soundOptions);
@@ -1736,6 +1665,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    const layout=oddballzStageLayout(width,height),{stage}=layout,size=`${stage.width}x${stage.height}`;
    if(!playpen){
     playpen=createOddballzPlaypen(scene,stage,{retainTrace:false});
+    soundWorld=playpen.world;
     const buttons=playpen.world.shelf.staticButtons?.entries;
     if(buttons?.[10]||buttons?.[11])playpen.world.scene.textPlatform=createOddballzTextCanvas(doc,scene);
    }else if(size!==drawn)playpen.resize(stage);
@@ -1782,7 +1712,9 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   const help=hasManual&&bindOddballzHelp(doc,t,()=>loadOddballzHelp(bundle),playpen.world.retail);
   const dispatchHelp=bindOddballzShelfHelp(playpen.world,help&&(()=>doc.getElementById('oddballz-help-topics').click()));
   bindOddballzCleanup(doc,playpen.world,()=>paint(playpen.draw(indexedSurface)));
-  bindOddballzSoundOptions(doc,t,waveOutput?.soundOptions,soundLevels.backgroundMute,lifetime.signal);
+  bindOddballzSoundOptions(doc,t,waveOutput?.soundOptions,soundLevels.backgroundMute,lifetime.signal,soundLevels.eggVoices);
+  const dispatchFullScreen=bindOddballzFullScreenCommand(playpen.world,doc,lifetime.signal);
+  bindOddballzPopBoxJukebox(doc,playpen.world,t,{sound:waveOutput?.soundOptions,storage:soundLevels.storage,signal:lifetime.signal});
   const generalDialog=bindOddballzGeneralOptions(doc,playpen.world,()=>{
    canvas.dataset.background=playpen.world.scene.background;
    paint(playpen.draw(indexedSurface));
@@ -1793,8 +1725,10 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    return eggInfoData;
   });
   const dispatchEggName=bindOddballzEggName(doc,playpen.world,t,dispatchEggInfo);
-  bindOddballzEggProfileImport(doc,playpen.world,t);
-  bindOddballzEggPackInstall(doc,scene.stageContents&&bundle.installEggPack?.bind(bundle),t,bundle.manifest.downloads);
+  // File > Local Files...: the window both games share, on this playpen's songs and eggs. A download starts while
+  // the press that asked for it still counts (shared/browser-back-up-now.js).
+  bindOddballzLocalFiles(doc,playpen.world,t,{win,signal:lifetime.signal,open:storeOptions=>openOddballzLocalFilesStore({indexedDB:win?.indexedDB??null,...storeOptions}),
+   download:win?.File?({name,bytes})=>startBrowserBackupDownload(win,new win.File([bytes],name,{type:'application/octet-stream'})):null});
   syncOddballzMenubar(doc); // the commands bound above are shown: their headings follow
   mouseDisplaced=bindOddballzPlaypenPointer({canvas,playpen,doc,win,signal:lifetime.signal,onPhysicalMove:hand.clear,eggInfoDialog:doc.getElementById('egg-info-dialog'),generalDialog,eggNameDialog:doc.getElementById('egg-name-dialog')});
   canvas.setAttribute('aria-label',t(scene.creatures?'oddballz.playpenEggs':'oddballz.playpen'));canvas.dataset.background=scene.background;canvas.hidden=false;note.hidden=true;note.textContent='';
@@ -1838,7 +1772,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
      for(let n=0;owed>=ODDBALLZ_UPDATE_MS&&n<ODDBALLZ_UPDATES_A_FRAME;n++){
       owed-=ODDBALLZ_UPDATE_MS;dispatchCameraKey?.();mouseDisplaced.sampleWindowMove();playpen.update();
       latest=playpen.draw(indexedSurface);dispatchToyOptions?.();
-      dispatchCamera?.();dispatchHelp?.();
+      dispatchCamera?.();dispatchHelp?.();dispatchFullScreen?.();
       if(dispatchQuit?.()){owed=0;break;}
       dispatchNewEggs?.();dispatchDemoEgg?.();dispatchEggName();dispatchEggInfo();
      }
@@ -1879,6 +1813,10 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
 // Keys typed in a dialog do nothing in the playpen: the playpen's keys are taken from the stage or the page alone
 // (bindOddballzCameraKey) and the bar's from outside dialogs (bindOddballzMenubar).
 export const ODDBALLZ_DIALOG_LAYER=2,ODDBALLZ_DIALOG_LAYERS=8;
+// A window made after the page was mounted (File > Back Up... and Restore...: the shared transfer window) joins the
+// order of its document's dialogs.
+const oddballzDialogOrders=new WeakMap();
+export function watchOddballzDialog(dialog){oddballzDialogOrders.get(dialog?.ownerDocument)?.watch(dialog);}
 export function manageOddballzDialogs(doc){
  const view=doc?.defaultView;
  if(!view?.MutationObserver||typeof doc.querySelectorAll!=='function')return null;
@@ -1901,11 +1839,12 @@ export function manageOddballzDialogs(doc){
  }
  const sync=dialog=>{if(dialog.open)raise(dialog);else drop(dialog);};
  const watch=new view.MutationObserver(records=>{for(const {target} of records)sync(target);});
- for(const dialog of doc.querySelectorAll('dialog')){
+ const join=dialog=>{
   watch.observe(dialog,{attributes:true,attributeFilter:['open']});
   dialog.addEventListener('pointerdown',()=>{if(dialog.open)raise(dialog);},true);
   sync(dialog);
- }
+ };
+ for(const dialog of doc.querySelectorAll('dialog'))join(dialog);
  doc.addEventListener('keydown',event=>{
   if(event.key!=='Escape'||event.defaultPrevented||event.isComposing||event.repeat)return;
   const bar=doc.getElementById('oddballz-menubar');
@@ -1915,7 +1854,9 @@ export function manageOddballzDialogs(doc){
   event.preventDefault();
   if(dialog.dispatchEvent(new view.Event('cancel',{cancelable:true})))dialog.close();
  });
- return{raise,order:()=>stack.slice()};
+ const order_=()=>stack.slice();
+ oddballzDialogOrders.set(doc,{watch:join});
+ return{raise,order:order_,watch:join};
 }
 // The game page's own parts for a document: the frame (shared/browser-game-page.js, filling the browser window) with
 // the game window in its game area, the notices over the game, and the failure window (shared/browser-crash-dialog.js, with the
@@ -1929,8 +1870,36 @@ function createOddballzPageFrame(doc,t,win){
   fail(error,text){
    crash??=createBrowserCrashDialog({document:doc,t,area:frame.workspace,reload:()=>win.location.reload()});
    for(const button of [crash.copy,crash.download,crash.send])button.hidden=true;
-   crash.show({text:['Oddballz',new Date().toISOString(),win.navigator?.userAgent??'',String(error?.stack??error)].join('\n')},text);
+   crash.show({text:oddballzFailureReport(win,error)},text);
   }};
+}
+// The report a player copies from the failure window: the game, the time, the browser, the page, and the error with its
+// message, its stack and what caused it. Firefox's stack holds no message, so the message is always written out.
+export function oddballzFailureReport(win,error){
+ const lines=['Oddballz',new Date().toISOString(),String(win?.navigator?.userAgent??''),String(win?.location?.href??'')];
+ for(let cause=error,depth=0;cause!=null&&depth<4;cause=cause.cause,depth++){
+  const said=String(cause),stack=typeof cause.stack==='string'?cause.stack:'';
+  lines.push((depth?'Caused by: ':'')+said);
+  if(stack)lines.push(stack.startsWith(said)?stack.slice(said.length).replace(/^\r?\n/,''):stack);
+ }
+ return lines.join('\n');
+}
+// A start that fails before the page is up (mountOddballzPage throws): said in the failure window with the reason
+// and, where that window cannot be made either, as plain text on the page. Never in the console alone.
+export function showOddballzStartFailure(doc,error,{t=null,win=globalThis.window??null}={}){
+ globalThis.console?.error(error);
+ try{
+  t??=createBrowserI18n().t;
+  const crash=createBrowserCrashDialog({document:doc,t,reload:()=>win.location.reload()});
+  for(const button of [crash.copy,crash.download,crash.send])button.hidden=true;
+  crash.show({text:oddballzFailureReport(win,error)},t('oddballz.playpenError')+' '+String(error?.message??error));
+ }catch{showOddballzPlainFailure(doc,error,win);}
+}
+function showOddballzPlainFailure(doc,error,win){
+ const note=doc.createElement('pre');
+ note.setAttribute('role','alert');note.style.whiteSpace='pre-wrap';
+ note.textContent='Oddballz could not start. '+String(error?.message??error)+'\n\n'+oddballzFailureReport(win,error);
+ doc.body.append(note);
 }
 // The page, from its first picture to the playpen. Mounted: the game window with its menu bar (File alone, until the
 // playpen gives the other menus their rows) and, over its middle, the start button. Pressed (the press also wakes the
@@ -1938,11 +1907,14 @@ function createOddballzPageFrame(doc,t,win){
 // is up. The playpen is made only then, in a game window that has had its size since the page was mounted, so nothing
 // that comes later changes the stage's box but the player's own resize of the browser window. A start or a playpen that fails opens the failure window with the reason;
 // a server without the Oddballz art says so in the game window and is no failure.
+// When the loading line is done the Welcome page opens (welcome-page.js: Petz 5's Welcome page with Oddballz's changelog),
+// over the playpen, which is running: no dialog of this page stops it.
 export async function mountOddballzPage(doc,options={}){
  const t=options.t??createBrowserI18n().t,win=options.win===undefined?globalThis.window??null:options.win;
  // The dialogs take their classic windows before anything opens one; the elements and their listeners are unchanged.
  dressOddballzDialogs(doc,t);
  manageOddballzDialogs(doc);
+ const welcome=bindOddballzWelcome(doc,{t,win,fetch:options.fetch});
  const frame=options.frame??createOddballzPageFrame(doc,t,win),{start,progress,label,overlay}=frame;
  oddballzNotices.set(doc,frame.notice);
  let phase='idle';
@@ -1951,17 +1923,31 @@ export async function mountOddballzPage(doc,options={}){
  async function launch(event){
   if(phase!=='idle')return;
   phase='loading';showProgress(t('progress.files'));
-  await mountOddballzPlaypen(doc,{...options,t,win,gesture:event??null,
-   onProgress:({files,bytes})=>{if(phase==='loading')showProgress(t('oddballz.progress.load',{done:files.done,count:files.count,loaded:(bytes.loaded/1048576).toFixed(1)}));},
-   onFailure:(error,duringPlay)=>{
-    phase='failed';progress.hidden=true;controls();
-    if(!error?.missing)frame.fail(error,duringPlay?t('oddballz.playpenStopped',{reason:String(error?.message??error)}):t('oddballz.playpenError')+' '+String(error?.message??error));
-   }});
-  if(phase==='loading'){phase='playing';progress.hidden=true;controls();}
+  const onFailure=(error,duringPlay)=>{
+   phase='failed';progress.hidden=true;controls();
+   if(error?.missing)return;
+   // A failure window that cannot be opened leaves the reason on the page as plain text.
+   try{frame.fail(error,duringPlay?t('oddballz.playpenStopped',{reason:String(error?.message??error)}):t('oddballz.playpenError')+' '+String(error?.message??error));}
+   catch(second){globalThis.console?.error(second);showOddballzPlainFailure(doc,error,win);}
+  };
+  // The playpen reports its own failures (onFailure). One raised before it can (nothing known does) is said the same
+  // way, so a start never ends on the loading line with only a console error.
+  try{
+   await mountOddballzPlaypen(doc,{...options,t,win,gesture:event??null,
+    onProgress:({files,bytes})=>{if(phase==='loading')showProgress(t('oddballz.progress.load',{done:files.done,count:files.count,loaded:(bytes.loaded/1048576).toFixed(1)}));},
+    onFailure});
+  }catch(error){
+   globalThis.console?.error(error);
+   if(phase!=='failed')onFailure(error,false);
+   return;
+  }
+  if(phase==='loading'){phase='playing';progress.hidden=true;controls();void welcome?.open();}
  }
+ // File > Back Up... and Restore... are there from the first picture, as Petz 5's are before Run.
+ bindOddballzBackup(doc,t,{win,notice:frame.notice,onDialog:watchOddballzDialog});
  bindOddballzMenubar(doc,t);
  start.addEventListener('click',launch);controls();
  await mountOddballzShell(doc,{...options,t});
  return Object.freeze({start:launch,snapshot:()=>({phase,loading:progress.hidden?null:label.textContent})});
 }
-if(globalThis.document)await mountOddballzPage(document);
+if(globalThis.document)try{await mountOddballzPage(document);}catch(error){showOddballzStartFailure(document,error);}

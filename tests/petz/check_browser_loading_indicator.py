@@ -223,7 +223,11 @@ def phases(browser, origin, runtime):
         texts = [s['text'] for s in shown]
         # A turned ring's bounding box is larger than its 16 px layout box (up to the 22.6 px diagonal).
         out_turned = sum(1 for s in shown if s['bounds'] > 16.5)
-        kinds = [s['text'] for s in startup if s['text'] is not None and not s['text'].startswith(('Loading ', 'Verifying '))]
+        # "Preparing game files (file n/N, part d/t)…": byte files that travel as their converted forms are rebuilt
+        # (several at once, counted together: the parts done and their total only go up).
+        parts = [tuple(map(int, s['text'].split('part ')[1].rstrip(')…').split('/'))) for s in startup if (s['text'] or '').startswith('Preparing game files (')]
+        assert all(a[0] <= b[0] and a[1] <= b[1] and b[0] <= b[1] for a, b in zip(parts, parts[1:])), parts
+        kinds = [s['text'] for s in startup if s['text'] is not None and not s['text'].startswith(('Loading ', 'Verifying ', 'Preparing game files ('))]
         # A room wait at the first update (the room's file loaded, or its JPEG XL form rebuilt) shows the building line
         # before and after its "Loading <room>… n%" lines: the step counts once.
         kinds = [text for index, text in enumerate(kinds) if index == 0 or text != kinds[index - 1]]

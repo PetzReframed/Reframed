@@ -10,7 +10,7 @@ import {readOddballzTexture} from '../../web/oddballz/texture.js';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const text=s=>new TextEncoder().encode(s);
 function fixture(){
- const manifest={format:ODDBALLZ_BUNDLE_FORMAT,files:{},eggs:[{code:'WA',name:'Walret',tray:1,slot:1,sourceModule:'EGGZ/MixedFolder/OtherName.ODD'}],downloads:[],playpens:[],
+ const manifest={format:ODDBALLZ_BUNDLE_FORMAT,files:{},eggs:[{code:'WA',name:'Walret',tray:1,slot:1,sourceModule:'EGGZ/MixedFolder/OtherName.ODD'}],playpens:[],
   creature:{code:'WA',name:'Walret',animation:0,frame:0,textures:[]},
   hatchable:[{code:'WA',name:'Walret',textures:[],littleOne:{name:'KiD.lNz',file:'creatures/WA/little_one'}}]},data=new Map(),calls=[];
  function put(key,raw,{padded=false,source}={}){
@@ -277,10 +277,10 @@ test('sourceModule preserves exact original path case and old manifest metadata 
  assert.equal(checkOddballzManifest(manifest),manifest);assert.equal(Object.hasOwn(manifest.eggs[0],'sourceModule'),false);
 });
 
-test('present sourceModule metadata rejects traversal, backslashes, absolute paths and nonODD sources in either catalog',()=>{
- for(const collection of ['eggs','downloads'])for(const path of [null,'','../X.ODD','EGGZ/../X.ODD','EGGZ\\X.ODD','/EGGZ/X.ODD','C:/EGGZ/X.ODD','EGGZ/X.ODX','EGGZ//X.ODD']){
-  const {manifest}=fixture();manifest[collection]=[{...manifest.eggs[0],sourceModule:path}];
-  assert.throws(()=>checkOddballzManifest(manifest),/manifest is not valid/,`${collection}:${path}`);
+test('present sourceModule metadata rejects traversal, backslashes, absolute paths and nonODD sources',()=>{
+ for(const path of [null,'','../X.ODD','EGGZ/../X.ODD','EGGZ\\X.ODD','/EGGZ/X.ODD','C:/EGGZ/X.ODD','EGGZ/X.ODX','EGGZ//X.ODD']){
+  const {manifest}=fixture();manifest.eggs=[{...manifest.eggs[0],sourceModule:path}];
+  assert.throws(()=>checkOddballzManifest(manifest),/manifest is not valid/,String(path));
  }
 });
 

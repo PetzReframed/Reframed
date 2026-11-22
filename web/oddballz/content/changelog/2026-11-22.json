@@ -1,0 +1,52 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Oddballz, PF.Magic's game from 1996, plays in your browser. Take an egg out of the crate on the Shelf, let go of it in the playpen and wait for it to hatch."
+    },
+    {
+      "type": "add",
+      "message": "Thirteen Oddballz are in the crate: the seven of the original disk and the six that were downloads."
+    },
+    {
+      "type": "add",
+      "message": "Stroke, pick up and feed your Oddballz, and play with the toys on the Shelf, with a mouse or a finger. The playpen fills the browser window."
+    },
+    {
+      "type": "add",
+      "message": "Your Oddballz, their names and what they have learned are saved in this browser."
+    },
+    {
+      "type": "add",
+      "message": "The camera on the Shelf, or the Space bar, takes a photo. Your photos are kept in the Picture Gallery, in the File menu."
+    },
+    {
+      "type": "add",
+      "message": "Sound Options, in the Options menu, has separate volumes for your Oddballz, the music and the effects."
+    },
+    {
+      "type": "add",
+      "message": "Click the Pop Box to open its panel: tick the tunes it plays, add your own songs, choose a tune, pause it, skip to the next one, repeat the list and set the music's volume."
+    },
+    {
+      "type": "add",
+      "message": "Local Files, in the File menu, keeps your own Pop Box songs: add, rename, download and delete them, and tick the tunes the box plays. Its Egg Profiles folder puts an original egg profile (.ini) into one of your eggs and saves an egg's values as one."
+    },
+    {
+      "type": "add",
+      "message": "Back Up and Restore, in the File menu, save your eggs and Oddballz, your options, your Pop Box songs, your photos and your preferences in one ZIP file, and bring them back in this or another browser."
+    },
+    {
+      "type": "add",
+      "message": "The game plays on while its tab is in the background. Sound Options can mute it there."
+    },
+    {
+      "type": "add",
+      "message": "A Welcome page opens when the game starts, with this list of changes and buttons for Discord and the Games page."
+    },
+    {
+      "type": "fix",
+      "message": "Oddballz starts in a browser that cannot run its picture decoder in the background, and tries a failed download again. If a start still fails, its window says why."
+    }
+  ]
+}

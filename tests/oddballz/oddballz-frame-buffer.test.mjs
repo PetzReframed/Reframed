@@ -326,26 +326,20 @@ test('mounted playpen samples its startup seed once across paints and resizes',a
  assert.equal(firstDraw,0x1236);
 });
 
-test('mounted playpen offers an explicit retail recovery for failed installed egg loading and preserves the visit URL',async t=>{
+// Every egg ships in the bundle: a start opens no store of installed eggs, and a failed load offers no way round one
+// (the "Play without installed eggs" link and its ?eggs=retail address went with Install Egg).
+test('a failed playpen load stops the bundle reads and the bundle is opened without any installed egg storage',async t=>{
  t.mock.method(console,'error',()=>{});
- for(const [kind,retail,expectLink] of [['reconstruction',false,true],['hydration',false,true],['stock',false,false],['reconstruction',true,false]]){
-  const f=fixture(),lookup=f.doc.getElementById,link={hidden:true},opens=[];
-  f.doc.getElementById=id=>id==='oddballz-retail-recovery'?link:lookup(id);
+ for(const search of ['?background=Logo&tag=one','?background=Logo&eggs=retail']){
+  const f=fixture(),opens=[];
   f.note.setAttribute=()=>{};
   const failure=Error('Bad resource');
-  const open=async options=>{
-   opens.push(options);
-   if(kind==='reconstruction')throw Object.assign(failure,{installedEggPack:true});
-   return {...f.bundle,hasInstalledEggPacks:kind==='hydration',filmstrip:async()=>{throw failure;}};
-  };
-  const search='?background=Logo&tag=one&tag=two'+(retail?'&eggs=retail':'');
+  const open=async options=>{opens.push(options);return {...f.bundle,filmstrip:async()=>{throw failure;}};};
   await mountOddballzPlaypen(f.doc,{...f.options,open,search,win:{location:{hash:'#play'}}});
-  assert.equal(opens.length,1,'recovery requires player activation');
+  assert.equal(opens.length,1,search);
   assert.equal(opens[0].signal?.aborted,true,'a failed playpen stops outstanding bundle reads');
-  assert.equal(typeof opens[0].openEggStorage,retail?'undefined':'function');
-  assert.equal(f.canvas.hidden,true);assert.equal(link.hidden,!expectLink,kind);
-  if(expectLink)assert.equal(link.href,'?background=Logo&tag=one&tag=two&eggs=retail#play');
-  else assert.equal(link.href,undefined);
+  assert.equal(Object.hasOwn(opens[0],'openEggStorage'),false,search);
+  assert.equal(f.canvas.hidden,true);assert.equal(f.note.hidden,false);
  }
 });
 
@@ -362,7 +356,6 @@ test('mounted older playpen names its unavailable crate eggs while the stage kee
  const f=fixture(),lookup=f.doc.getElementById,status={hidden:true,textContent:''};
  f.doc.getElementById=id=>id==='oddballz-bundle-status'?status:lookup(id);
  f.bundle.manifest.eggs=[{code:'DI',name:'Dynaroo',tray:1,slot:8},{code:'HK',name:'Honker',tray:1,slot:1}];
- f.bundle.manifest.downloads=[{code:'NV',name:'Norvil',tray:1,slot:3}];
  const filmstrip=f.bundle.filmstrip;
  f.bundle.filmstrip=async key=>{
   if(!key.startsWith('eggs/'))return filmstrip(key);
@@ -403,7 +396,8 @@ test('the Oddballz page waits for its start button, shows the loading line until
   // The loading line: the game page's first line, then the bundle's files as they come.
   assert.deepEqual(p.lines,['progress.files','oddballz.progress.load']);
   p.clicks[0](); // a second press starts nothing
-  await drawn.promise;await playing;
+  // A start that ends without a frame (a failed mount) fails the lines below instead of waiting for one for ever.
+  await Promise.race([drawn.promise,playing]);await playing;
   assert.equal(f.canvas.hidden,false);assert.ok(f.publications.length);
   assert.deepEqual([frame.progress.hidden,frame.overlay.style.display],[true,'none']);
   assert.deepEqual(p.said,[['oddballz.profilesUnavailable','status',{duration:12000}]]);assert.deepEqual(p.failures,[]);
@@ -723,16 +717,13 @@ test('Cat walk and swat Wave resources authenticate shared and egg-local source 
   ['cat-waves/WA/WA_SING1','eggs/WALRET/odd','WA_SING1'],['cat-waves/LP/LP_SNG16','eggs/LIPS/odd','LP_SNG16']]){
   f.add(key,Uint8Array.of(stem.length),module,'WAV',stem,'sounds/'+stem+'.wav');
  }
- let moduleReads=0,downloadReads=0;
+ let moduleReads=0;
  for(const egg of f.bundle.manifest.eggs){
   const source=egg.sourceModule;
   Object.defineProperty(egg,'sourceModule',{get(){moduleReads++;return source;}});
  }
- f.bundle.manifest.downloads=[{code:'NV'}];
- const downloadEgg=f.bundle.manifest.downloads[0];
- Object.defineProperty(f.bundle.manifest.downloads,0,{get(){downloadReads++;return downloadEgg;}});
  const waves=await loadOddballzShelfWaves(f.bundle);
- assert.deepEqual([moduleReads,downloadReads],[3,0],'resolve each installed egg once across Wave batches');
+ assert.equal(moduleReads,3,'resolve each egg once across Wave batches');
  assert.equal(waves.sharedCatWaves.get('THUD1')[0],5);assert.equal(waves.eggWaves.get('WA').get('COW')[0],3);
  assert.equal(waves.eggWaves.get('LP').get('TURKEY1')[0],7);
  assert.equal(waves.eggWaves.get('LP').get('LP_SNG16')[0],8);
@@ -1235,7 +1226,7 @@ test('mounted playpen reuses one ImageData across timer frames and replaces it o
 test('no open dialog holds the updates: the stage ticks on under every dialog that once paused it',async()=>{
  const f=fixture(),dialogs={},known=f.doc.getElementById;
  const ids=['odd-camera-notice','new-egg-dialog','demo-egg-dialog','oddballz-startup-dialog','oddballz-about-dialog','oddballz-order-dialog',
-  'oddballz-cleanup-dialog','egg-import-dialog','egg-install-dialog','oddballz-photos','toy-tunes-dialog','oddballz-help-dialog'];
+  'oddballz-cleanup-dialog','oddballz-photos','oddballz-help-dialog'];
  f.doc.getElementById=id=>ids.includes(id)?(dialogs[id]??={addEventListener(){},open:true,dataset:{},style:{}}):known(id);
  await mountOddballzPlaypen(f.doc,f.options);
  f.callbacks.shift()(0);
@@ -1276,4 +1267,21 @@ test('a hidden page keeps its updates at the game\'s rate on the background tick
  f.callbacks.shift()(10680);assert.equal(f.canvas.dataset.updates,'25');
  f.callbacks.shift()(10720);assert.equal(f.canvas.dataset.updates,'26');
  assert.equal(f.callbacks.length,1);
+});
+
+// The hardening of 2026-11-22: a start that throws before the playpen's own failure path (nothing known does) is said
+// in the failure window like any other, and the page does not stay on its loading line.
+test('an Oddballz start that throws before the playpen can report it still opens the failure window with the reason',async()=>{
+ const status=async()=>({ok:true,json:async()=>({format:'oddballz-status-v1',milestone:6,milestones:12,name:'Hatching and hands'})});
+ const error=console.error,logged=[];console.error=(...args)=>logged.push(args);
+ try{
+  const f=fixture(),p=pageFrame(),{frame}=p,lookup=f.doc.getElementById;f.doc.querySelectorAll=()=>[];
+  const page=await mountOddballzPage(f.doc,{...f.options,frame,t:key=>key,indexedDB:memoryOrigin().indexedDB,fetch:status,open:async()=>assert.fail('nothing is loaded')});
+  const reason=Error('no canvas here');
+  f.doc.getElementById=id=>{if(id==='oddballz-playpen')throw reason;return lookup(id);};
+  await page.start();
+  assert.deepEqual([page.snapshot().phase,frame.start.hidden,frame.progress.hidden,frame.overlay.style.display],['failed',true,true,'none']);
+  assert.deepEqual(p.failures,[[reason,'oddballz.playpenError no canvas here']]);
+  assert.ok(logged.some(args=>args[0]===reason),'the console has it too');
+ }finally{console.error=error;}
 });

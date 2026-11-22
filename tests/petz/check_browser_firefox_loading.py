@@ -17,7 +17,7 @@ from server.shared.server import handler_for, PetzHTTPServer
 
 PACKET=re.compile(r'/api/native-application/[a-f0-9]{64}\.(?:bin|json)(?:\?|$)')
 OBSERVE="""window.loadingProbe={images:false,lastImage:null};new MutationObserver(()=>{
- for(const e of document.querySelectorAll('[role=status]'))if(e.textContent.startsWith('Preparing game images')){
+ for(const e of document.querySelectorAll('[role=status]'))if(e.textContent.startsWith('Preparing game files (')){
   loadingProbe.images=true;loadingProbe.lastImage=e.textContent;
  }}).observe(document,{childList:true,subtree:true,characterData:true});"""
 STATE="""()=>{const s=window.loadingEntry?.applicationSession?.snapshot();return{

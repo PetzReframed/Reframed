@@ -77,11 +77,8 @@ test('Help menu lets a player read a second original topic, dismiss its popup de
  click(node('topics'));assert.equal(node('article').textContent,'Topic: Feeding.');assert.equal(pending.length,2);
  const fromStartup=nodes.get('oddballz-startup-help');click(fromStartup);assert.equal(dialog.modal,false,'no Oddballz dialog is modal: the playpen runs on under each');assert.equal(select.selectedIndex,0);
  click(node('close'));assert.equal(doc.activeElement,fromStartup);
- // Help is a separate command in the Select Tunes form; keyboard activation
- // must never submit the current song choices as if the player pressed OK.
- assert.match(html,/<dialog id="toy-tunes-dialog"[^>]*>(?:(?!<\/dialog>)[\s\S])*?<button type="button" id="toy-tunes-help"/);
  assert.doesNotMatch(html,/odd-photo-help/); // the Photo dialog has no Help button (owner, 2026-11-21)
- for(const [id,modal] of [['toy-help',false],['toy-tunes-help',false],['odd-general-help',false]]){
+ for(const [id,modal] of [['toy-help',false],['odd-general-help',false]]){
   const help=nodes.get(id);assert.ok(help,id);assert.equal(help.hidden,false,id);
   click(help);assert.equal(dialog.open,true,id);assert.equal(dialog.modal,modal,id);
   assert.equal(select.selectedIndex,0);click(node('close'));assert.equal(doc.activeElement,help);
@@ -142,41 +139,6 @@ test('modeless Help finishing its load preserves focus on the playpen',async()=>
  click(node('topics'));stage.focus();
  request.resolve([{title:'Contents',paragraphs:['Welcome']}]);await Promise.resolve();
  assert.ok(node('dialog').open);assert.equal(node('topic').selectedIndex,0);assert.equal(doc.activeElement,stage);
-});
-
-test('File Install Egg accepts a flat pack, preserves a failed selection for retry and leaves the current stage open',async()=>{
- const {bindOddballzEggPackInstall}=await import('../../web/oddballz/app.js'),{doc,click}=manualPictureFixture();
- doc.defaultView=Object.assign(new EventTarget(),doc.defaultView);
- const get=id=>doc.getElementById('egg-install-'+id),menu=doc.getElementById('odd-file-install');
- const dialog=get('dialog'),files=get('files'),ok=get('ok'),close=get('close'),status=get('status'),form=new EventTarget();
- const submits=[],attempts=[];
- dialog.querySelector=()=>form;dialog.show=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new Event('close'));};
- const t=(key,fields)=>fields?key+' '+fields.reason:key;
- const remaining=[{name:'Grinnz'}];
- assert.equal(bindOddballzEggPackInstall(doc,undefined,t,remaining),undefined);assert.equal(menu.hidden,true);
- assert.equal(bindOddballzEggPackInstall(doc,assert.fail,t,[]),undefined);assert.equal(menu.hidden,true);
- bindOddballzEggPackInstall(doc,selection=>{submits.push(selection);const result=Promise.withResolvers();attempts.push(result);return result.promise;},t,remaining);
- assert.equal(menu.hidden,false);click(menu);assert.equal(doc.activeElement,files);assert.equal(ok.disabled,true);
- const pick=entries=>{files.files=entries;files.dispatchEvent(new Event('change'));};
- const submit=()=>form.dispatchEvent(new Event('submit',{cancelable:true}));
- const blob={name:'ab.bin'},manifest={name:'pack.json'};
- pick([blob]);submit();assert.equal(status.textContent,'oddballz.install.missing');assert.equal(submits.length,0);
- pick([blob,manifest]);files.dispatchEvent(new Event('cancel',{bubbles:true}));assert.equal(dialog.open,true);assert.equal(ok.disabled,false);
- assert.ok(canLeave(doc.defaultView));
- submit();submit();click(close);click(menu);
- assert.equal(canLeave(doc.defaultView),false);
- assert.equal(dialog.dispatchEvent(new Event('cancel',{cancelable:true})),false);
- assert.equal(dialog.open,true);assert.deepEqual(submits,[[blob,manifest]]);
- attempts[0].reject(Error('Missing original texture'));await Promise.resolve();
- assert.equal(status.textContent,'oddballz.install.failed Missing original texture');assert.equal(doc.activeElement,ok);
- assert.ok(canLeave(doc.defaultView));submit();assert.equal(canLeave(doc.defaultView),false);
- assert.deepEqual(submits,[[blob,manifest],[blob,manifest]]);
- attempts[1].resolve('Grinnz');await Promise.resolve();
- assert.ok(dialog.open);assert.equal(ok.disabled,true);assert.equal(files.value,'');assert.equal(menu.hidden,true);
- assert.equal(status.textContent,'oddballz.install.done');assert.equal(doc.activeElement,close);
- assert.ok(canLeave(doc.defaultView));
- // Without a bar on this document the command's own button takes the focus (on the page it is File's heading: oddballz-menubar.test.mjs).
- click(close);assert.equal(dialog.open,false);assert.equal(doc.activeElement,menu);click(menu);assert.equal(dialog.open,false);
 });
 
 test('Demo Egg Only stays open, not modal, while Help is open over it and closes on OK',async()=>{

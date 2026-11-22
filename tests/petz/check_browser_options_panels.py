@@ -1,6 +1,6 @@
 """Use the production Options menu and real controls in an isolated browser.
 
-Checks immediate Sound Options changes and Cancel/Escape rollback against live native
+Checks immediate Sound Options changes, Cancel rollback and Escape keeping them (as Close) against live native
 preferences and actual master/category gains,
 General Options synchronization, unsupported Windows startup checkbox, and
 Debug pause/one native tick/resume. Clipboard permission is deliberately absent
@@ -75,7 +75,8 @@ def run(browser,origin,runtime):
         sound.get_by_role('button',name='Cancel',exact=True).click();sound.wait_for(state='detached')
         restored=sound_state(result['initial']['settings'])
         assert {k:restored[k] for k in ('settings','gain','channels','flags')}=={k:result['initial'][k] for k in ('settings','gain','channels','flags')},restored
-        # Wheel and checkbox changes are live too; Escape rolls all of them back together.
+        # Wheel and checkbox changes are live too; Escape keeps all of them, as Close does (owner, 2026-11-22:
+        # "X and Escape keep changes"). Only Cancel puts the opening values back.
         sound=panel('sound');volume=sound.get_by_label('Master volume',exact=True)
         volume.hover();page.mouse.wheel(0,-100)
         poll("()=>document.querySelector('[data-browser-options=sound] input[type=range]').value==='99'");settled('sound')
@@ -88,10 +89,16 @@ def run(browser,origin,runtime):
         sound.get_by_label('Mute when the game is in the background',exact=True).check();settled('sound')
         poll("()=>entryModule.applicationSession.backgroundMute.enabled===true")
         page.keyboard.press('Escape');sound.wait_for(state='detached')
-        restored=sound_state(result['initial']['settings']);result['escapeRestored']=restored
-        assert {k:restored[k] for k in ('settings','gain','channels','flags')}=={k:result['initial'][k] for k in ('settings','gain','channels','flags')},restored
-        assert page.evaluate("()=>entryModule.applicationSession.backgroundMute.enabled") is False
-        sound=panel('sound');assert sound.get_by_label('Mini-games volume',exact=True).input_value()=='100'
+        kept=sound_state({'volume':99,'muted':True});result['escapeKept']=kept
+        assert kept['settings']['volume']==99 and kept['settings']['muted'] is True and kept['gain']==0,kept
+        assert page.evaluate("()=>entryModule.applicationSession.backgroundMute.enabled") is True
+        # The next steps start from an unmuted game: untick by hand what Escape kept.
+        sound=panel('sound');assert sound.get_by_label('Master volume',exact=True).input_value()=='99'
+        assert sound.get_by_label('Mute',exact=True).is_checked() and sound.get_by_label('Mute when the game is in the background',exact=True).is_checked()
+        sound.get_by_label('Mute',exact=True).uncheck();settled('sound');sound_state({'muted':False})
+        sound.get_by_label('Mute when the game is in the background',exact=True).uncheck()
+        poll("()=>entryModule.applicationSession.backgroundMute.enabled===false")
+        assert sound.get_by_label('Mini-games volume',exact=True).input_value()=='100'
         volume=sound.get_by_label('Master volume',exact=True);volume.focus();volume.press('Home')
         for _ in range(37):volume.press('ArrowRight')
         assert volume.input_value()=='37'

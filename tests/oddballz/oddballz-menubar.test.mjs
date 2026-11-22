@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {ODDBALLZ_MENU,bindOddballzMenubar,syncOddballzMenubar,oddballzMenuOpen,bindOddballzCleanup} from '../../web/oddballz/app.js';
+import {ODDBALLZ_MENU,bindOddballzMenubar,syncOddballzMenubar,oddballzMenuOpen,bindOddballzCleanup,bindOddballzFullScreenCommand} from '../../web/oddballz/app.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {listeners,menuElement} from './oddballz-menubar-fixture.mjs';
 
@@ -9,7 +9,7 @@ import {listeners,menuElement} from './oddballz-menubar-fixture.mjs';
 // that platform on a small document and check Oddballz's part: the menu's content, the commands' buttons, its keys.
 const t=createBrowserI18n().t,read=name=>fs.readFileSync(new URL('../../web/oddballz/'+name,import.meta.url),'utf8');
 const element=menuElement;
-const CAPTIONS={'oddballz-photos-open':'Picture Gallery...','odd-file-import':'Import Egg Profile...','odd-file-install':'Install Egg...','oddballz-sound':'Sound Options...'};
+const CAPTIONS={'oddballz-local-files':'Local Files...','oddballz-photos-open':'Picture Gallery...','oddballz-sound':'Sound Options...','oddballz-backup':'Back Up...','oddballz-restore':'Restore...'};
 const sourcesOf=rows=>rows.flatMap(row=>Array.isArray(row)?(row[2]?[row[2]]:[]):sourcesOf(row.rows));
 function fixture({fullScreen=true,hidden=[]}={}){
  const nodes=new Map(),clicked=[],state={modal:false,departures:0,fullScreen:0};
@@ -48,7 +48,12 @@ test('the Oddballz bar is the shared bar with the original menu 1000 rows the po
  // Its corner: the full screen icon alone. Oddballz has no backup or save, so neither of those icons.
  assert.deepEqual(f.bar.children.slice(3).map(node=>node.dataset.portCommand),['full-screen']);
  f.bar.children[3].click();assert.equal(f.state.fullScreen,1);
- assert.deepEqual(f.texts(f.open('menu.file')),['Picture Gallery...','Import Egg Profile...','Install Egg...','Exit']);
+ // Local Files... with Picture Gallery... right under it, as Petz 5's File menu has them (port additions 61601, 61600).
+ // Back Up... and Restore... end the menu after a separator, as they end Petz 5's (port additions 61604, 61605).
+ assert.deepEqual(f.texts(f.open('menu.file')),['Local Files...','Picture Gallery...','Exit','-','Back Up...','Restore...']);
+ assert.deepEqual(f.panel().children.map(node=>node.dataset.uiCommand).filter(Boolean),['61601','61600','109','61604','61605']);
+ // Their separator is theirs: without the two commands the menu ends with Exit.
+ const bare=fixture({hidden:['oddballz-backup','oddballz-restore']});assert.deepEqual(bare.texts(bare.open('menu.file')),['Local Files...','Picture Gallery...','Exit']);
  assert.equal(f.panel().style.background,'ButtonFace');assert.equal(f.panel().style.top,'22px');
  const options=f.open('menu.options');
  // Sound Options... (a port addition, command 61603) follows General Options, as in Petz 5's Options menu.
@@ -96,12 +101,12 @@ test('the original menu keys work on the shared bar: Alt letters, arrows, row le
  const f=fixture();
  assert.equal(f.key('ArrowDown'),false);assert.equal(f.key('x'),false);
  assert.ok(f.key('f',{altKey:true}));assert.ok(oddballzMenuOpen(f.bar));
- const file=f.panel();assert.equal(f.doc.activeElement,f.row(file,'Picture Gallery...'));
+ const file=f.panel();assert.equal(f.doc.activeElement,f.row(file,'Local Files...'));
  assert.equal(f.key('ArrowDown',{ctrlKey:true}),false);assert.equal(f.key('ArrowDown',{shiftKey:true}),false);
- assert.ok(f.key('ArrowDown'));assert.equal(f.doc.activeElement,f.row(file,'Import Egg Profile...'));
- assert.ok(f.key('ArrowUp'));assert.ok(f.key('ArrowUp'));assert.equal(f.doc.activeElement,f.row(file,'Exit'));
+ assert.ok(f.key('ArrowDown'));assert.equal(f.doc.activeElement,f.row(file,'Picture Gallery...'));
+ assert.ok(f.key('ArrowUp'));assert.ok(f.key('ArrowUp'));assert.equal(f.doc.activeElement,f.row(file,'Restore...'));
  assert.ok(f.key('ArrowRight'));assert.equal(f.doc.activeElement,f.row(f.panel(),'General Options...'));
- assert.ok(f.key('ArrowLeft'));assert.equal(f.doc.activeElement,f.row(f.panel(),'Picture Gallery...'));
+ assert.ok(f.key('ArrowLeft'));assert.equal(f.doc.activeElement,f.row(f.panel(),'Local Files...'));
  assert.ok(f.key('ArrowLeft'));assert.equal(f.doc.activeElement,f.row(f.panel(),'Help...'));
  // Escape closes the menu and gives the bar the focus (the shared bar's own key).
  assert.ok(f.key('Escape'));assert.equal(oddballzMenuOpen(f.bar),false);assert.equal(f.doc.activeElement,f.heading('menu.file'));
@@ -153,4 +158,27 @@ test('the page has the bar on the playpen’s top edge, no header strip, and its
  assert.doesNotMatch(css,/#oddballz-menubar\)? button|details|summary|\[role="?menu|header/);
  assert.match(read('../shared/browser-game-page.js'),/:where\(\[role=menubar\]\) button\{cursor:pointer;border-radius:8px\}/);
  assert.match(app,/from '\.\.\/shared\/browser-application-menu-platform\.js'/);assert.doesNotMatch(app,/browser-menubar\.js|\/petz\//);
+});
+
+test('the Shelf window-size button and the bar’s Full screen icon are one switch: each shows what the other did, and Escape shows on both',()=>{
+ const f=fixture(),icon=f.bar.children[3],world={retail:true,shell:{field4:0},scene:{}};
+ // The browser's part: the page is in full screen or not, and says so.
+ f.doc.documentElement.requestFullscreen=()=>{f.state.fullScreen++;f.doc.fullscreenElement=f.doc.documentElement;f.doc.fire('fullscreenchange');return Promise.resolve();};
+ f.doc.exitFullscreen=()=>{f.state.fullScreen--;f.doc.fullscreenElement=null;f.doc.fire('fullscreenchange');return Promise.resolve();};
+ const dispatch=bindOddballzFullScreenCommand(world,f.doc),shown=()=>[f.state.fullScreen,icon.getAttribute('aria-pressed'),icon.getAttribute('aria-label'),world.shell.fullScreen];
+ assert.equal(world.scene.fullScreenAvailable,true);assert.deepEqual(shown(),[0,'false','Full screen',0]);
+ // The Shelf button (command 9) goes to full screen: the icon is pressed.
+ world.shell.field4=9;dispatch();assert.deepEqual(shown(),[1,'true','Leave full screen',1]);assert.equal(world.shell.field4,0);
+ // The icon leaves it: the Shell, by which the button draws itself (shelf-contents.js), is back in its window.
+ icon.click();assert.deepEqual(shown(),[0,'false','Full screen',0]);
+ // The icon enters it, the Shelf button (command 10) leaves it.
+ icon.click();assert.deepEqual(shown(),[1,'true','Leave full screen',1]);
+ world.shell.field4=10;dispatch();assert.deepEqual(shown(),[0,'false','Full screen',0]);
+ // Escape (the browser leaves full screen by itself) shows on both.
+ icon.click();f.doc.fullscreenElement=null;f.doc.fire('fullscreenchange');
+ assert.deepEqual([icon.getAttribute('aria-pressed'),world.shell.fullScreen],['false',0]);
+ // A browser without full screen for a page (an iPhone) has neither: no icon, and the button is not bound.
+ const none=fixture({fullScreen:false}),kept={retail:true,shell:{field4:0},scene:{}};
+ assert.deepEqual(none.bar.children.slice(3).map(node=>node.dataset.portCommand),[]);
+ assert.equal(bindOddballzFullScreenCommand(kept,none.doc),null);assert.equal(kept.scene.fullScreenAvailable,undefined);
 });

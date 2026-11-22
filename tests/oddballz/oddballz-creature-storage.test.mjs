@@ -618,14 +618,14 @@ test('brand new egg registration merges multiple installed slots without replaci
  const {indexedDB}=memoryOrigin();
  let store=await openOddballzStorage({indexedDB});
  await store.writeCreatureProfile({tray:1,slot:6,values:[[20,32],[137,1]],code:'WA',brain:{groups:[17]},
-  paintStem:'WA',paint:{flags:[1,0]}});
+  paintStem:'WA',paint:'saved coat'}); // a coat is its paint file's text: a row of another shape is left unread (oddballz-load-hardening.test.mjs)
  await store.writeCreatureProfile({tray:2,slot:0,values:[[20,8],[137,1]]});
  await store.writeCreatureProfile({newEggSlots:[{tray:1,slot:6},{tray:1,slot:0}]});
  store.close();store=await openOddballzStorage({indexedDB});
  const {integers,paint,learned}=await store.readCreatureProfiles();
  assert.deepEqual([integers.get('1/6/20'),integers.get('1/6/137'),integers.get('1/0/137')],[32,0,0]);
  assert.deepEqual([integers.get('2/0/20'),integers.get('2/0/137')],[8,1]);
- assert.deepEqual(paint.get('WA'),{flags:[1,0]});assert.deepEqual(learned.get('WA'),{groups:[17]});store.close();
+ assert.equal(paint.get('WA'),'saved coat');assert.deepEqual(learned.get('WA'),{groups:[17]});store.close();
 });
 
 test('Dropper selected paint reopens outside the egg profile and older bundles fall back if its pattern is unavailable',async()=>{
@@ -672,18 +672,24 @@ test('Toy Options previews the live rows, cancels to the opening values and save
  }
  const first=await start(),editor=first.world.openToyOptions();
  const ids=[100,101,102,103,104,105,106,107,108],changed=[1,7,220,4,12,1,7,3,2],defaults=[0,4,350,2,4,0,2,1,0];
+ // Song Length (107) left the dialog for the Pop Box's own panel (pop-box-jukebox.js): it is set through
+ // world.writeToyOption, kept at once, and neither the dialog's Defaults nor its Cancel touches it.
+ const length=ids.indexOf(107),lengthKept=(values,value)=>values.with(length,value);
  assert.equal(first.world.shell.roboPogoFollow,0);
- ids.forEach((id,i)=>editor.preview(id,changed[i]));
+ ids.forEach((id,i)=>{if(id!==107)editor.preview(id,changed[i]);});
+ assert.deepEqual(first.scene.creatureProfiles.toyOptions,new Map());
+ await first.world.writeToyOption(107,changed[length]);
+ assert.deepEqual(first.scene.creatureProfiles.toyOptions,new Map([[107,changed[length]]]));
  assert.deepEqual(ids.map(editor.read),changed);
  assert.equal(first.world.profileInts.get(100),1);
  assert.equal(first.world.shell.magnetOnlyWhenHeld,true);
  assert.equal(first.world.shell.roboPogoFollow,2);
- assert.deepEqual(first.scene.creatureProfiles.toyOptions,new Map());
  await editor.accept();first.close();
  const second=await start(),reopened=second.world.openToyOptions();
  assert.deepEqual(ids.map(reopened.read),changed);
- reopened.defaults();assert.deepEqual(ids.map(reopened.read),defaults);
- reopened.cancel();assert.deepEqual(ids.map(reopened.read),changed);
+ reopened.defaults();assert.deepEqual(ids.map(reopened.read),lengthKept(defaults,changed[length]));
+ await second.world.writeToyOption(107,2);
+ reopened.cancel();assert.deepEqual(ids.map(reopened.read),lengthKept(changed,2));
  reopened.preview(102,101);
  const next=second.world.openToyOptions();
  assert.equal(next.read(102),220);
@@ -691,7 +697,7 @@ test('Toy Options previews the live rows, cancels to the opening values and save
  next.preview(104,-1);assert.equal(next.read(104),1);
  next.defaults();await next.accept();second.close();
  const third=await start();
- assert.deepEqual(ids.map(third.world.openToyOptions().read),defaults);
+ assert.deepEqual(ids.map(third.world.openToyOptions().read),lengthKept(defaults,2));
  third.close();
 });
 

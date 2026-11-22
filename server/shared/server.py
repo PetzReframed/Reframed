@@ -20,6 +20,7 @@ from server.petz.rehoming import RehomingRejected, RehomingStore, load_breeds, l
 from server.petz.mods import load_mods_config
 from server.shared.public_url import load_public_url, with_public_url
 from server.shared.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
+from server.shared.changelog import GAME_ROUTES
 from server.petz.assets import MAX_FRAME_TRACE, AssetError, AssetStore
 from server.petz.audio import AUDIO_ROOT, SoundLibrary
 from server.petz.import_assets import ASSET_ROOT, load_project_assets
@@ -84,6 +85,8 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/shared/browser-mobile-layout.js": ("shared/browser-mobile-layout.js", "text/javascript; charset=utf-8"),
           "/petz/browser-player-transfer-panel.js": ("petz/browser-player-transfer-panel.js", "text/javascript; charset=utf-8"),
           "/shared/browser-back-up-now.js": ("shared/browser-back-up-now.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-player-transfer-panel.js": ("shared/browser-player-transfer-panel.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-backup-core.js": ("shared/browser-backup-core.js", "text/javascript; charset=utf-8"),
           "/petz/browser-cheat-rooms.js": ("petz/browser-cheat-rooms.js", "text/javascript; charset=utf-8"),
           "/petz/browser-cheat-room-context.js": ("petz/browser-cheat-room-context.js", "text/javascript; charset=utf-8"),
           "/petz/browser-cheat-room-time.js": ("petz/browser-cheat-room-time.js", "text/javascript; charset=utf-8"),
@@ -817,6 +820,9 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/browser-mod-service.js": ("petz/browser-mod-service.js", "text/javascript; charset=utf-8"),
           "/petz/browser-mod-store.js": ("petz/browser-mod-store.js", "text/javascript; charset=utf-8"),
           "/petz/browser-mods-panel.js": ("petz/browser-mods-panel.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-local-files-core.js": ("shared/browser-local-files-core.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-local-files-store-core.js": ("shared/browser-local-files-store-core.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-local-files-window.js": ("shared/browser-local-files-window.js", "text/javascript; charset=utf-8"),
           "/petz/browser-local-files-types.js": ("petz/browser-local-files-types.js", "text/javascript; charset=utf-8"),
           "/petz/browser-local-files-store.js": ("petz/browser-local-files-store.js", "text/javascript; charset=utf-8"),
           "/petz/browser-local-files-runtime.js": ("petz/browser-local-files-runtime.js", "text/javascript; charset=utf-8"),
@@ -1527,9 +1533,12 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/shared/browser-caption-drag.js": ("shared/browser-caption-drag.js", "text/javascript; charset=utf-8"),
           "/shared/browser-game-area.js": ("shared/browser-game-area.js", "text/javascript; charset=utf-8"),
           "/shared/browser-game-page.js": ("shared/browser-game-page.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-intro-welcome.js": ("shared/browser-intro-welcome.js", "text/javascript; charset=utf-8"),
           "/shared/browser-options-panels.js": ("shared/browser-options-panels.js", "text/javascript; charset=utf-8"),
           "/shared/browser-sound-output.js": ("shared/browser-sound-output.js", "text/javascript; charset=utf-8"),
           "/shared/browser-trackbar-wheel.js": ("shared/browser-trackbar-wheel.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-music-box-controller.js": ("shared/browser-music-box-controller.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-music-box-jukebox.js": ("shared/browser-music-box-jukebox.js", "text/javascript; charset=utf-8"),
           "/petz/native-dialog-template.js": ("petz/native-dialog-template.js", "text/javascript; charset=utf-8"),
           "/petz/native-application-intro-sequence.js": ("petz/native-application-intro-sequence.js", "text/javascript; charset=utf-8"),
           "/petz/native-catalog-directory-refresh.js": ("petz/native-catalog-directory-refresh.js", "text/javascript; charset=utf-8"),
@@ -1976,6 +1985,12 @@ CHOOSER_STATIC = {GAMES_PAGE: ("games/index.html", "text/html; charset=utf-8"),
                   "/oddballz/magnet-reaction.js": ("oddballz/magnet-reaction.js", "text/javascript; charset=utf-8"),
                   "/oddballz/pop-box.js": ("oddballz/pop-box.js", "text/javascript; charset=utf-8"),
                   "/oddballz/pop-box-tunes.js": ("oddballz/pop-box-tunes.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/pop-box-jukebox.js": ("oddballz/pop-box-jukebox.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/local-files-types.js": ("oddballz/local-files-types.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/local-files-runtime.js": ("oddballz/local-files-runtime.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/local-files-page.js": ("oddballz/local-files-page.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/backup-page.js": ("oddballz/backup-page.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/backup.js": ("oddballz/backup.js", "text/javascript; charset=utf-8"),
                   "/oddballz/toy-settings.js": ("oddballz/toy-settings.js", "text/javascript; charset=utf-8"),
                   "/oddballz/atomic-ball.js": ("oddballz/atomic-ball.js", "text/javascript; charset=utf-8"),
                   "/oddballz/swallowed-magnet.js": ("oddballz/swallowed-magnet.js", "text/javascript; charset=utf-8"),
@@ -2018,8 +2033,6 @@ CHOOSER_STATIC = {GAMES_PAGE: ("games/index.html", "text/html; charset=utf-8"),
                   "/oddballz/text-tips-canvas.js": ("oddballz/text-tips-canvas.js", "text/javascript; charset=utf-8"),
                   "/oddballz/sound-queue.js": ("oddballz/sound-queue.js", "text/javascript; charset=utf-8"),
                   "/oddballz/sound-wave.js": ("oddballz/sound-wave.js", "text/javascript; charset=utf-8"),
-                  "/oddballz/egg-pack.js": ("oddballz/egg-pack.js", "text/javascript; charset=utf-8"),
-                  "/oddballz/egg-pack-import.js": ("oddballz/egg-pack-import.js", "text/javascript; charset=utf-8"),
                   "/oddballz/shelf-sound.js": ("oddballz/shelf-sound.js", "text/javascript; charset=utf-8"),
                   "/oddballz/sound-admission.js": ("oddballz/sound-admission.js", "text/javascript; charset=utf-8"),
                   "/oddballz/response-sound.js": ("oddballz/response-sound.js", "text/javascript; charset=utf-8"),
@@ -2033,6 +2046,7 @@ CHOOSER_STATIC = {GAMES_PAGE: ("games/index.html", "text/html; charset=utf-8"),
                   "/oddballz/egg-profile-import.js": ("oddballz/egg-profile-import.js", "text/javascript; charset=utf-8"),
                   "/oddballz/egg-info-page.js": ("oddballz/egg-info-page.js", "text/javascript; charset=utf-8"),
                   "/oddballz/texture.js": ("oddballz/texture.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/welcome-page.js": ("oddballz/welcome-page.js", "text/javascript; charset=utf-8"),
                   "/oddballz/world.js": ("oddballz/world.js", "text/javascript; charset=utf-8"),
                   "/oddballz/style.css": ("oddballz/style.css", "text/css; charset=utf-8"),
                   "/oddballz/content/status.json": ("oddballz/content/status.json", "application/json; charset=utf-8"),
@@ -2040,6 +2054,10 @@ CHOOSER_STATIC = {GAMES_PAGE: ("games/index.html", "text/html; charset=utf-8"),
                   "/oddballz/icons/icon-32.png": ("oddballz/icons/icon-32.png", "image/png"),
                   "/oddballz/icons/icon-192.png": ("oddballz/icons/icon-192.png", "image/png")}
 STATIC.update(CHOOSER_STATIC)
+# Each game's combined changelog (its dated files, read on request): Petz 5's wherever the site runs, Oddballz's only
+# with the chooser on, as its page.
+CHANGELOG_GAMES = {route: game for game, route in GAME_ROUTES.items()}
+ODDBALLZ_CHANGELOG = GAME_ROUTES['oddballz']
 LOG = logging.getLogger("petz")
 
 
@@ -2480,7 +2498,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
         def do_GET(self) -> None:
             parsed = urlsplit(self.path)
             oddballz_file = ODDBALLZ_BUNDLE.fullmatch(parsed.path)
-            if (parsed.path in CHOOSER_STATIC or oddballz_file) and not chooser:
+            if (parsed.path in CHOOSER_STATIC or oddballz_file or parsed.path == ODDBALLZ_CHANGELOG) and not chooser:
                 # The game chooser is off: its pages and Oddballz are answered as an address that does not exist.
                 self.send_json(404, {"error": "Not found"})
                 return
@@ -2533,10 +2551,11 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                         self.send_json(500, {"error": "Could not load browser English catalog; see server log"})
                         return
                     self.send_data(200, body, "text/javascript; charset=utf-8")
-                elif parsed.path == "/content/changelog.json":
-                    from server.shared.changelog import ChangelogError, read_changelog
+                elif parsed.path in CHANGELOG_GAMES:
+                    # Each game's own dated files, combined for its own Welcome page (server/shared/changelog.py).
+                    from server.shared.changelog import ChangelogError, game_root, read_changelog
                     try:
-                        entries = read_changelog(Path(web_root) / "content" / "changelog")
+                        entries = read_changelog(game_root(CHANGELOG_GAMES[parsed.path], web_root))
                     except (ChangelogError, OSError):
                         LOG.exception("Could not read dated changelog")
                         self.send_json(500, {"error": "Could not load changelog; see server log"})

@@ -135,23 +135,95 @@ class ChangelogTests(unittest.TestCase):
         with self.assertRaises(changelog.ChangelogError):
             check_changelog.check_changes(['web/a.js', 'web/content/changelog/2026-11-16.json'], 'Delete a file', [])
 
-    def test_oddballz_only_development_does_not_require_player_notes(self):
+    def test_oddballz_changes_need_a_note_in_oddballz_own_folder(self):
+        # Each game has its own dated notes (owner, 2026-11-21): a Petz note does not cover an Oddballz change.
+        petz_note, odd_note = 'web/content/changelog/2026-11-22.json', 'web/oddballz/content/changelog/2026-11-22.json'
         paths = ['web/oddballz/app.js', 'web/oddballz/content/status.json',
                  'web/oddballz/icons/icon-32.png', 'resources/oddballz/eggs/egg.json']
         for path in paths:
             with self.subTest(path=path):
-                check_changelog.check_changes([path], 'Continue Oddballz development')
-        check_changelog.check_changes(paths, 'Continue Oddballz development', [])
+                for notes in ([], [petz_note]):
+                    with self.assertRaisesRegex(changelog.ChangelogError, r'web/oddballz/content/changelog/YYYY-MM-DD\.json \(Oddballz\)') as missing:
+                        check_changelog.check_changes([path, *notes], 'Change Oddballz')
+                    self.assertNotIn('(Petz 5)', str(missing.exception))
+                check_changelog.check_changes([path, odd_note], 'Change Oddballz')
+        check_changelog.check_changes([odd_note], 'Only a note')
+        check_changelog.check_changes(paths, 'Refactor\n\nChangelog: none - Internal Oddballz refactor; nothing to see.')
+        with self.assertRaises(changelog.ChangelogError):
+            check_changelog.check_changes([*paths, odd_note], 'Delete the note', [])
 
-    def test_oddballz_exemption_does_not_cover_shared_or_similarly_named_paths(self):
-        oddballz = ['web/oddballz/app.js', 'resources/oddballz/eggs/egg.json']
-        for path in ['web/games/chooser.js', 'web/games/chooser.css', 'web/content/ui-en.json',
+    def test_shared_and_petz_changes_need_a_petz_note_whatever_oddballz_notes(self):
+        oddballz, odd_note = ['web/oddballz/app.js', 'resources/oddballz/eggs/egg.json'], 'web/oddballz/content/changelog/2026-11-22.json'
+        for path in ['web/games/chooser.js', 'web/games/chooser.css', 'web/content/ui-en.json', 'web/shared/browser-game-page.js',
                      'web/native-toy.js', 'resources/petz/toy.json', 'web/oddballz-tools.js',
                      'web/oddballz', 'resources/oddballz-extra/egg.json']:
-            with self.subTest(path=path), self.assertRaises(changelog.ChangelogError):
-                check_changelog.check_changes([*oddballz, path], 'Mixed player changes')
+            with self.subTest(path=path):
+                with self.assertRaisesRegex(changelog.ChangelogError, r'web/content/changelog/YYYY-MM-DD\.json \(Petz 5\)') as missing:
+                    check_changelog.check_changes([*oddballz, path, odd_note], 'Mixed player changes')
+                self.assertNotIn('(Oddballz)', str(missing.exception))
+                with self.assertRaisesRegex(changelog.ChangelogError, r'\(Petz 5\) and web/oddballz/content/changelog/YYYY-MM-DD\.json \(Oddballz\)'):
+                    check_changelog.check_changes([*oddballz, path], 'Mixed player changes')
         check_changelog.check_changes([*oddballz, 'web/games/chooser.js'], 'Mixed player changes',
-                                      ['web/content/changelog/2026-11-17.json'])
+                                      ['web/content/changelog/2026-11-17.json', odd_note])
+
+    def test_each_game_has_its_own_folder_route_and_default_validation(self):
+        self.assertEqual(changelog.GAME_FOLDERS, {'petz': 'content/changelog', 'oddballz': 'oddballz/content/changelog'})
+        self.assertEqual(changelog.GAME_ROUTES, {'petz': '/content/changelog.json', 'oddballz': '/oddballz/content/changelog.json'})
+        self.assertEqual(changelog.game_root('petz'), changelog.ROOT)
+        self.assertEqual(changelog.game_root('oddballz', self.directory), self.directory/'oddballz/content/changelog')
+        self.assertEqual(check_changelog.NOTES, {'petz': 'web/content/changelog/', 'oddballz': 'web/oddballz/content/changelog/'})
+        petz, oddballz = (changelog.read_changelog(changelog.game_root(game)) for game in ('petz', 'oddballz'))
+        self.assertTrue(petz and oddballz)
+        self.assertFalse(changelog.game_root('oddballz').is_relative_to(changelog.ROOT))
+        # Without --directory the tool validates both games' folders and counts both.
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            self.assertEqual(check_changelog.main([]), 0)
+        total = sum(len(e['changes']) for e in [*petz, *oddballz])
+        self.assertIn(f'Valid changelog: {len(petz) + len(oddballz)} dates, {total} player-facing entries.', said.getvalue())
+        broken = {'petz': changelog.ROOT, 'oddballz': self.directory/'absent'}
+        with patch.object(check_changelog, 'game_root', side_effect=broken.get), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(check_changelog.main([]), 1)
+
+    def test_oddballz_route_combines_its_own_files_only_with_the_chooser_on(self):
+        from deploy.server import GameServer, allowed_get, production_handler
+        from server.shared.crash_reports import CrashReportConfig
+        from server.shared.server import handler_for
+        web = self.directory/'web'
+        petz, oddballz = web/'content'/'changelog', web/'oddballz'/'content'/'changelog'
+        for folder, message in ((petz, 'A Petz note.'), (oddballz, 'An Oddballz note.')):
+            folder.mkdir(parents=True)
+            (folder/'2026-11-22.json').write_text(json.dumps(day(message)), encoding='utf-8')
+        self.assertTrue(allowed_get('/content/changelog.json') and allowed_get('/oddballz/content/changelog.json'))
+        store = SimpleNamespace(breeds={}, scenes={}, resource_root=self.directory)
+        for chooser in (True, False):
+            with patch.dict('os.environ', {}, clear=True):
+                base = handler_for(store, self.directory/'audio', self.directory/'textures',
+                    font_packet_path=self.directory/'fonts.json', voice_root=self.directory/'voice',
+                    web_root=web, content_images=web/'content'/'images',
+                    runtime_config={'hidden': [], 'disabled': []}, game_chooser=chooser,
+                    crash_report_config=CrashReportConfig(enabled=False, directory=self.directory/'reports'))
+            server = GameServer(('127.0.0.1', 0), production_handler(base))
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                origin = f'http://127.0.0.1:{server.server_port}'
+                with urlopen(origin + '/content/changelog.json', timeout=5) as response:
+                    self.assertEqual(json.load(response), {'entries': [{'date': '2026-11-22', **day('A Petz note.')}]})
+                if chooser:
+                    with urlopen(origin + '/oddballz/content/changelog.json', timeout=5) as response:
+                        self.assertEqual(response.headers['Cache-Control'], 'no-store')
+                        self.assertEqual(json.load(response), {'entries': [{'date': '2026-11-22', **day('An Oddballz note.')}]})
+                else:
+                    with self.assertRaises(HTTPError) as failed:
+                        urlopen(origin + '/oddballz/content/changelog.json', timeout=5)
+                    self.assertEqual(failed.exception.code, 404)
+                    failed.exception.close()
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=5)
+            self.assertFalse(thread.is_alive())
 
     def test_push_and_pr_events_check_the_actual_changed_commits(self):
         self.write('2026-11-16.json', day())

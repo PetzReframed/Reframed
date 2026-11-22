@@ -272,8 +272,58 @@ class PublishChangelogDiscordTests(unittest.TestCase):
         self.assertFalse((ROOT/'.github/workflows/changelog-discord.yml').exists())
         self.assertNotIn('git push',build)
 
+    def test_oddballz_is_announced_from_its_own_files_with_its_own_cards_and_receipts(self):
+        # Petz 5's receipt already holds a line with the same date, type and words: it says nothing about Oddballz.
+        day=DAY('2026-11-22',LINE('Shared words.','add'));self.write(day)
+        petz={'version':1,'deliveries':[receipt({'date':day['date'],**day['changes'][0]})]}
+        game=tool.GAMES['oddballz'];receipt_path=self.root/game['file']
+        self.assertEqual({name:(g['prefix'],g['file'],g['step']) for name,g in tool.GAMES.items()},
+            {'petz':(tool.RECEIPT_PREFIX,tool.RECEIPT_FILE,tool.RECEIPT_STEP),
+             'oddballz':('oddballz-changelog-delivery-receipt-','oddballz-changelog-delivery-receipt.json','Preserve confirmed Oddballz delivery receipts')})
+        env={'GITHUB_TOKEN':'job-token','GITHUB_REPOSITORY':'o/r','GITHUB_API_URL':API.rsplit('/repos/',1)[0],'GITHUB_SHA':'c'*40,
+             'GITHUB_RUN_ID':'2','CHANGELOG_DISCORD_WEBHOOK':HOOK,'GAME_PUBLIC_URL':'https://game.example'}
+        fake=Fake(petz)
+        # An earlier build saved Petz 5's receipts: that is no sign of missing Oddballz receipts.
+        fake.runs=[fake.run];fake.jobs=[{'name':'announce-changelog','steps':[{'name':tool.RECEIPT_STEP,'conclusion':'success'}]}]
+        run=lambda:tool.main(['--game','oddballz','--directory',str(self.notes),'--receipt',str(receipt_path)],env,fake,lambda s:None,lambda s:None)
+        self.assertEqual(run(),0)
+        self.assertEqual(fake.posts(),[batch['payload'] for batch in tool.message_batches([day],'https://game.example/oddballz/','Oddballz {}')])
+        card=fake.posts()[0]['embeds'][0]
+        self.assertEqual((card['title'],card['url']),('Oddballz 2026-11-22','https://game.example/oddballz/'))
+        kept=json.loads(receipt_path.read_text(encoding='utf-8'))
+        self.assertEqual([r['entries'] for r in kept['deliveries']],[[{'date':day['date'],**day['changes'][0]}]])
+        self.assertFalse(self.receipt.exists(),"Petz 5's receipt file is not written by the Oddballz run")
+        # Its own receipt artifact is what the next Oddballz run reads; nothing is posted twice.
+        output=io.BytesIO()
+        with zipfile.ZipFile(output,'w') as zipped:
+            zipped.writestr(game['file'],json.dumps(kept))
+        again=Fake();again.artifacts=[{'id':10,'name':game['prefix']+'1-1','expired':False,'workflow_run':{'id':1}}];again.raw=output.getvalue()
+        self.assertEqual(tool.main(['--game','oddballz','--directory',str(self.notes),'--receipt',str(receipt_path)],env,again,lambda s:None,lambda s:None),0)
+        self.assertEqual(again.posts(),[])
+        # And an Oddballz artifact is not Petz 5's history: with only that one, Petz 5's whole history is unposted.
+        code,error,_,_=self.run_tool(again)
+        self.assertEqual((code,error),(0,''))
+        self.assertEqual(again.posts(),tool.build_messages([day]))
+        self.assertEqual(again.posts()[0]['embeds'][0]['title'],'Petz 5 Reframed 2026-11-22')
+        # An Oddballz step that saved receipts which are now gone stops the Oddballz run, as Petz 5's does its own.
+        lost=Fake();lost.runs=[lost.run];lost.jobs=[{'name':'announce-changelog','steps':[{'name':game['step'],'conclusion':'success'}]}]
+        error=io.StringIO()
+        with contextlib.redirect_stderr(error):
+            self.assertEqual(tool.main(['--game','oddballz','--directory',str(self.notes),'--receipt',str(receipt_path)],env,lost,lambda s:None,lambda s:None),1)
+        self.assertIn('receipts, but they are missing',error.getvalue());self.assertEqual(lost.posts(),[])
+        # The default folder of each game is its own.
+        self.assertEqual(changelog.game_root('oddballz'),ROOT/'web/oddballz/content/changelog')
+        build=(ROOT/'.github/workflows/game-build.yml').read_text()
+        announce=build.split('  announce-changelog:',1)[1]
+        self.assertIn('web/oddballz/content',announce)
+        self.assertIn('publish_changelog_discord.py --game oddballz --receipt "$RUNNER_TEMP/'+game['file']+'"',announce)
+        self.assertIn('- name: '+game['step'],announce)
+        self.assertIn("if: always() && steps.post-oddballz.outputs.receipt == 'true'",announce)
+        self.assertIn('name: '+game['prefix']+'${{ github.run_id }}-${{ github.run_attempt }}',announce)
+        self.assertLess(announce.index('- name: '+tool.RECEIPT_STEP),announce.index('--game oddballz'),"Petz 5's receipts are saved before the Oddballz post")
+
     def test_marks_match_the_welcome_screen(self):
-        source=(ROOT/'web/petz/browser-intro-pages.js').read_text(encoding='utf-8')
+        source=(ROOT/'web/shared/browser-intro-welcome.js').read_text(encoding='utf-8')
         marks=re.search(r'INTRO_CHANGE_MARKS=Object.freeze\(\{(.*?)\}\);',source)[1]
         unescape=lambda s:re.sub(r'\\u\{([0-9A-Fa-f]+)\}|\\u([0-9A-Fa-f]{4})',lambda m:chr(int(m[1] or m[2],16)),s)
         self.assertEqual({k:unescape(v) for k,v in re.findall(r"(\w+):'([^']*)'",marks)},tool.MARKS)

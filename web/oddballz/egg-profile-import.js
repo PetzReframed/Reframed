@@ -77,3 +77,40 @@ export function readOddballzEggProfile(bytes){
  if(seen.has(55)&&seen.has(56)&&!possibleOddballzVisitDate(new Map(values)))throw Error('Invalid egg profile visit date.');
  return name===undefined?{values}:{values,name};
 }
+
+// The file of a slot's saved values, as text the reader above takes back to the same values and name: the section
+// ODDBALLZ, one "Label=value" line for each of the reader's fields that is given, in the order of their profile
+// numbers, decimal words, CR LF line ends, ANSI (windows-1252). values: [[id, value], ...] (other ids are passed
+// over); name: the saved name, or undefined for none. A name is written between double quotes where the reader would
+// otherwise change it (spaces at an end, or a pair of quotes around it). It throws for a value outside its field's
+// range, for a name the file cannot hold (over 128 characters, a control character, a character windows-1252 does
+// not have) and when nothing is given: such a file could not be read back.
+// The original program's own writer emits the same lines (1118:2812: WritePrivateProfileString per value); the order
+// of its lines has no original save fixture.
+const ansi=new Map(Array.from({length:128},(_,i)=>[decoder.decode(Uint8Array.of(128+i)),128+i]));
+export function writeOddballzEggProfile({values=[],name}={}){
+ const rows=new Map(values),lines=['[ODDBALLZ]'];
+ for(const [label,id,min,max] of [...definitions].sort((a,b)=>a[1]-b[1])){
+  if(id===45){
+   if(name===undefined)continue;
+   if(typeof name!=='string'||name.length>128||/[\u0000-\u001f\u007f-\u009f]/.test(name))throw Error('Invalid Oddball Name.');
+   const quoted=trimIni(name)!==name||name.length>=2&&(name[0]==='"'||name[0]==="'")&&name.at(-1)===name[0];
+   lines.push(label+'='+(quoted?'"'+name+'"':name));
+   continue;
+  }
+  const value=rows.get(id);
+  if(value===undefined)continue;
+  if(!Number.isInteger(value)||value<min||value>max)throw Error('Invalid egg profile value for '+label.toLowerCase()+'.');
+  lines.push(label+'='+value);
+ }
+ if(lines.length===1)throw Error('No supported fields in the ODDBALLZ section.');
+ const text=lines.join('\r\n')+'\r\n',bytes=new Uint8Array(text.length);
+ for(let i=0;i<text.length;i++){
+  const code=text.charCodeAt(i),byte=code<128?code:ansi.get(text[i]);
+  if(byte===undefined)throw Error('Invalid Oddball Name.');
+  bytes[i]=byte;
+ }
+ return bytes;
+}
+// The profile numbers of the fields a file holds (the name's, 45, among them).
+export const ODDBALLZ_EGG_PROFILE_FIELDS=Object.freeze(definitions.map(([,id])=>id));

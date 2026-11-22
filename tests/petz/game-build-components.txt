@@ -579,3 +579,15 @@ tests/oddballz/oddballz-suckling-attach-request.test.mjs
 tests/oddballz/oddballz-toy-sound-stop.test.mjs
 tests/oddballz/oddballz-sound-options.test.mjs
 tests/oddballz/oddballz-photo-background-transparent.test.mjs
+tests/oddballz/oddballz-shelf-full-screen.test.mjs
+tests/oddballz/oddballz-welcome-page.test.mjs
+tests/shared/browser-picture-keep-fallback.test.mjs
+tests/oddballz/oddballz-load-hardening.test.mjs
+tests/shared/browser-local-files-store-core.test.mjs
+tests/oddballz/oddballz-local-files.test.mjs
+tests/oddballz/oddballz-local-files-migration.test.mjs
+tests/shared/browser-local-files-window.test.mjs
+tests/oddballz/oddballz-local-files-window.test.mjs
+tests/shared/browser-backup-core.test.mjs
+tests/oddballz/oddballz-backup.test.mjs
+tests/oddballz/oddballz-backup-page.test.mjs

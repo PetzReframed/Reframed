@@ -8,7 +8,7 @@
 // any reader sees it; the port's sound code gets the WAV's bytes as before. The sounds the playpen needs at once are
 // read while it loads (shelf-sound.js loadOddballzShelfWaves); the rest of a creature's voice is one item, a voice
 // (loadOddballzVoice), read in the background when its egg is taken out. An item without "sound" is the file itself (a
-// bundle or an installed egg pack written before, a sound whose package was not smaller). Nothing rebuilt is stored.
+// bundle written before, a sound whose package was not smaller). Nothing rebuilt is stored.
 import {browserPictureKeeper} from '../shared/browser-picture-keep.js';
 import {unpackBrowserSound} from '../shared/browser-sound-flac.js';
 import {readOddballzPalette,oddballzColourLookup,readOddballzSheetFilmstrip,readOddballzBitmapFrame} from './art.js';
@@ -58,8 +58,7 @@ export function checkOddballzManifest(manifest){
    ||row.resource!==undefined&&!(sized(row.resource)&&row.resource.size<=(row.sound??row).size))fail();
   if(row.parts!==undefined&&!(Array.isArray(row.parts)&&row.parts.length>0&&row.parts.length<=1200&&row.parts.every(sized)&&row.parts.reduce((total,part)=>total+part.size,0)===row.size))fail();
  }
- if(manifest.downloads!==undefined&&!Array.isArray(manifest.downloads))fail();
- for(const egg of [...manifest.eggs,...(manifest.downloads??[])])if(typeof egg?.code!=='string'||!/^[A-Z0-9]{1,8}$/.test(egg.code)||typeof egg.name!=='string'||!Number.isInteger(egg.tray)||!Number.isInteger(egg.slot)||egg.tray<1||egg.slot<1||egg.slot>12
+ for(const egg of manifest.eggs)if(typeof egg?.code!=='string'||!/^[A-Z0-9]{1,8}$/.test(egg.code)||typeof egg.name!=='string'||!Number.isInteger(egg.tray)||!Number.isInteger(egg.slot)||egg.tray<1||egg.slot<1||egg.slot>12
   ||egg.sourceModule!==undefined&&!(typeof egg.sourceModule==='string'&&MODULE.test(egg.sourceModule)))fail();
  if(manifest.playpens.some(name=>typeof name!=='string'||!/^[A-Z0-9_]{1,8}$/.test(name)))fail();
  const c=manifest.creature,stems=list=>Array.isArray(list)&&list.every(stem=>typeof stem==='string'&&/^[A-Z0-9_]{1,8}$/.test(stem));
@@ -97,22 +96,37 @@ const responseArrayBuffer=BrowserResponse?.prototype.arrayBuffer;
 // answers the manifest 404: the error then has missing: true.
 // onProgress({files:{done,count},bytes:{loaded,total}}): the files asked of the server so far and those that have come,
 // with their sizes by the manifest, told as each is asked for and as each comes.
-export async function openOddballzBundle({fetch=globalThis.fetch,openEggStorage,signal,onProgress=null,unpack=(packed,options)=>browserPictureKeeper().unpack(packed,options)}={}){
+// retryWait: the wait before a transfer is asked again (transfer, below), in milliseconds.
+export async function openOddballzBundle({fetch=globalThis.fetch,signal,onProgress=null,unpack=(packed,options)=>browserPictureKeeper().unpack(packed,options),retryWait=400}={}){
  const checkLifetime=()=>{if(signal?.aborted)throw signal.reason;};
  checkLifetime();
  const request=signal?{signal}:undefined;
- const response=await fetch(ODDBALLZ_BUNDLE_ROUTE+'manifest.json',{cache:'no-cache',...request});
+ // One transfer of the bundle: {answer, body} (body: read(answer), of an answer that is ok). A failure that can pass
+ // is asked again, twice at most, after retryWait and then twice retryWait: the network (fetch or the body's read
+ // rejects with a TypeError) and the statuses 408, 429 and 5xx, as Petz 5's loader does
+ // (native-application-loader.js). Any other status is answered as it is, and bytes that are not the manifest's
+ // (checked) are never asked for again. The error of a transfer that kept failing says what failed and why.
+ async function transfer(file,init,what,read){
+  for(let attempt=0;;attempt++){
+   let failure;
+   try{
+    const answer=await fetch(ODDBALLZ_BUNDLE_ROUTE+file,init);checkLifetime();
+    if(answer.ok)return{answer,body:await read(answer)};
+    if(answer.status!==408&&answer.status!==429&&!(answer.status>=500))return{answer};
+    failure=Error(`Cannot load ${what} (HTTP ${answer.status}).`);
+   }catch(error){
+    checkLifetime();if(!(error instanceof TypeError))throw error;
+    failure=Error(`Cannot load ${what}: ${error.message}`,{cause:error});
+   }
+   if(attempt===2)throw failure;
+   await new Promise(resolve=>setTimeout(resolve,retryWait*(attempt+1)));checkLifetime();
+  }
+ }
+ const {answer:response,body:listed}=await transfer('manifest.json',{cache:'no-cache',...request},'the Oddballz bundle',answer=>answer.json());
  checkLifetime();
  if(response.status===404)throw Object.assign(Error('This server has no Oddballz bundle.'),{missing:true});
- if(!response.ok)throw Error('Cannot load the Oddballz bundle.');
- const baseBytes=openEggStorage?new Uint8Array(await response.arrayBuffer()):null;
- let manifest=checkOddballzManifest(baseBytes?JSON.parse(new TextDecoder().decode(baseBytes)):await response.json());
- let localEggs=null;
- if(baseBytes&&manifest.stageContents===1&&manifest.downloads?.length){
-  const {openLocalOddballzEggs}=await import('./egg-pack-import.js');
-  localEggs=await openLocalOddballzEggs(manifest,baseBytes,openEggStorage);
-  if(localEggs)manifest=localEggs.manifest;
- }
+ if(!response.ok)throw Error(`Cannot load the Oddballz bundle (HTTP ${response.status}).`);
+ const manifest=checkOddballzManifest(listed);
  checkLifetime();
  const row=name=>manifest.files[name]??(()=>{throw Error(`The Oddballz bundle has no ${name}.`);})();
  async function checked(bytes,record,what,privateBytes=false){
@@ -132,16 +146,15 @@ export async function openOddballzBundle({fetch=globalThis.fetch,openEggStorage,
   if(available>0)available--;
   else{await new Promise(resolve=>waiting.push(resolve));checkLifetime();}
   try{
-   let bytes,privateBytes=false;
-   if(localEggs?.localFiles.has(item.file))bytes=await localEggs.readBlob(item);
-   else{
-    asked.files++;asked.bytes+=item.size;progressed();
-    const answer=await fetch(ODDBALLZ_BUNDLE_ROUTE+item.file,request);checkLifetime();if(!answer.ok)throw Error(`Cannot load ${name} of the Oddballz bundle.`);
+   asked.files++;asked.bytes+=item.size;progressed();
+   const {answer,body}=await transfer(item.file,request,`${name} of the Oddballz bundle`,async answer=>{
     const readBody=answer.arrayBuffer;
-    privateBytes=typeof BrowserResponse==='function'&&readBody===responseArrayBuffer&&answer instanceof BrowserResponse;
-    bytes=new Uint8Array(await readBody.call(answer));
-    come.files++;come.bytes+=item.size;progressed();
-   }
+    const privateBytes=typeof BrowserResponse==='function'&&readBody===responseArrayBuffer&&answer instanceof BrowserResponse;
+    return{privateBytes,bytes:new Uint8Array(await readBody.call(answer))};
+   });
+   checkLifetime();if(!answer.ok)throw Error(`Cannot load ${name} of the Oddballz bundle (HTTP ${answer.status}).`);
+   const {privateBytes,bytes}=body;
+   come.files++;come.bytes+=item.size;progressed();
    checkLifetime();
    const raw=await checked(bytes,item,name,privateBytes);
    if(item.picture){
@@ -177,7 +190,7 @@ export async function openOddballzBundle({fetch=globalThis.fetch,openEggStorage,
   const [flh,sheet]=await Promise.all([file(name+'.flh'),file(name+'.flm')]);
   return readOddballzSheetFilmstrip(flh,sheet,frames=>checked(frames,row(name+'.flm').frames,name+' (frames)'));
  }
- return{manifest,file,filmstrip,...(localEggs&&{hasInstalledEggPacks:localEggs.hasInstalled,installEggPack:localEggs.installEggPack})};
+ return{manifest,file,filmstrip};
 }
 function checkResourceSource(record,type,name,path,module='common/base'){
  const s=record.source;
@@ -264,7 +277,7 @@ export async function loadOddballzEggBrainTables(bundle,defaults){
 }
 // 1118:22bc reads the selected egg's STB separately from program tips.
 export async function loadOddballzEggTipTables(bundle){
- const eggs=[...bundle.manifest.eggs,...(bundle.manifest.downloads??[])];
+ const {eggs}=bundle.manifest;
  if(!eggs.some(egg=>Object.hasOwn(bundle.manifest.files,'egg-tips/'+egg.code)))return null;
  return new Map(await Promise.all(eggs.map(async({code,sourceModule})=>{
   const directory=/^EGGZ\/([A-Z0-9_]+)\/[A-Z0-9_]+\.ODD$/i.exec(sourceModule)?.[1];
@@ -277,9 +290,7 @@ export async function loadOddballzEggTipTables(bundle){
 // The supported hatchable parents and their Little one models select
 // per-egg [Sounds] files. Hidden startup selects the absent file "sounds".
 export function oddballzEggSoundModule(bundle,code){
- const {eggs,downloads}=bundle.manifest;
- const egg=eggs.find(egg=>egg.code===code)??downloads?.find(egg=>egg.code===code);
- const source=egg?.sourceModule;
+ const source=bundle.manifest.eggs.find(egg=>egg.code===code)?.sourceModule;
  const directory=/^EGGZ\/([A-Z0-9_]+)\/[A-Z0-9_]+\.ODD$/i.exec(source)?.[1];
  if(!directory)throw Error('Missing original Cat sound module for '+code+'.');
  return 'eggs/'+directory+'/odd';

@@ -1,0 +1,272 @@
+// The Local Files window both games share (web/shared/browser-local-files-window.js), with a game that is neither:
+// three folders of plain rows and a store that is a Map. What is checked is the window's own part: its lists, buttons,
+// questions, keys and lines, and what it asks of a game. Petz 5's use of it is checked in a browser
+// (tests/petz/check_browser_local_files.py); Oddballz's in tests/oddballz/oddballz-local-files-window.test.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createLocalFilesWindow,LOCAL_FILES_AT_ONCE,LOCAL_FILES_RESULTS_KEPT} from '../../web/shared/browser-local-files-window.js';
+import {LocalFileError} from '../../web/shared/browser-local-files-core.js';
+import {localFilesDocument,localFilesWindowView,localFilesIdle,shownText} from './local-files-window-dom.mjs';
+
+// Texts are their keys, with the values they were given: the tests read which sentence the window chose.
+const t=(key,values)=>values?key+' '+JSON.stringify(values):key;
+const FOLDERS=[{id:'notes',accepts:'note'},{id:'other',accepts:'note'},{id:'fixed',unsupported:'fixed'}];
+const keyOf=(folder,name)=>folder+'\\'+name.toLowerCase();
+const row=(folder,name,size,extra={})=>({key:keyOf(folder,name),folder,name,size,...extra});
+const file=(name,bytes=5)=>new File([new Uint8Array(bytes)],name);
+// hooks(api, files, calls): the game's own hooks over the plain ones; options: createLocalFilesWindow's.
+function game({rows=[],hooks=()=>({}),options={}}={}){
+ const {doc,add}=localFilesDocument(),container=add('area'),calls=[],downloads=[],files=new Map(rows.map(r=>[r.key,r]));
+ const store={list:async()=>[...files.values()],close(){calls.push('close');}};
+ let api=null;
+ const session=given=>{api=given;const {p}=given;return{
+  entries:folder=>p.rows.filter(r=>r.folder===folder).map(r=>({id:'own:'+r.key,key:r.locked?null:r.key,name:r.name,size:r.size,status:r.locked?'original':'own',waiting:false,current:false,off:r.off===true,failed:null})),
+  refresh:async()=>{calls.push('refresh');p.rows=await p.store.list();},
+  texts:entry=>[entry.name,'Note',entry.size?given.size(entry.size):'',entry.status],
+  count:folder=>p.rows.filter(r=>r.folder===folder.id&&!r.locked).length,
+  usage:()=>'usage '+p.rows.length,
+  ...hooks(given,files,calls)};};
+ const panel=createLocalFilesWindow({container,folders:FOLDERS,bounds:{fileBytes:1000,nameLength:20},openStore:async()=>store,download:given=>downloads.push(given),
+  reload:false,refusal:error=>'refused:'+(error?.code??error?.message),session,i18n:{t,list:names=>names.join(', ')},onError:reason=>calls.push(['error',reason]),...options});
+ return{doc,container,panel,view:localFilesWindowView(container),files,calls,downloads,api:()=>api};
+}
+const key=(element,name,fields={})=>element.fire('keydown',{key:name,...fields});
+const ROWS=()=>[row('notes','b.txt',2048),row('notes','A.txt',10,{locked:true}),row('other','c.txt',5)];
+
+test('the window lists the folders and the chosen folder’s rows, and offers only what a row can take',async()=>{
+ const g=game({rows:ROWS()}),v=g.view;
+ assert.equal(g.panel.isOpen,false);await g.panel.open();assert.equal(g.panel.isOpen,true);
+ // The layer and the frame are those of the other port panels.
+ assert.equal(v.overlay().dataset.browserOptions,'local-files');assert.equal(v.overlay().style.zIndex,'10000');
+ assert.deepEqual([v.dialog().getAttribute('role'),v.dialog().getAttribute('aria-label'),v.dialog().style.width,v.dialog().dataset.portPanel],['dialog','localFiles.title','760px','true']);
+ assert.deepEqual(v.all('[data-local-files-folder]').map(node=>[node.dataset.localFilesFolder,node.textContent,node.getAttribute('aria-selected')]),
+  [['notes','localFiles.folder.notes (1)','true'],['other','localFiles.folder.other (1)','false'],['fixed','localFiles.folder.fixed','false']]);
+ assert.deepEqual(v.one('[data-local-files-header]').children.map(cell=>[cell.dataset.column,cell.textContent]),
+  [['check',''],['name','localFiles.column.name'],['type','localFiles.column.type'],['size','localFiles.column.size'],['status','localFiles.column.status']]);
+ assert.deepEqual(v.names(),['b.txt','A.txt']);
+ assert.deepEqual(v.cells('b.txt'),{check:'',name:'b.txt',type:'Note',size:'localFiles.size.kb {"size":2}',status:'own'});
+ assert.deepEqual([v.row('A.txt').dataset.status,v.row('A.txt').dataset.waiting,v.row('A.txt').dataset.off,v.row('A.txt').title],['original','false','false','A.txt']);
+ assert.equal(v.usage(),'usage 3');
+ // A folder that takes files says what works; one that does not has its own sentence.
+ assert.ok(v.note().startsWith('localFiles.note.notes'));assert.ok(v.note().includes('localFiles.works.notes'));
+ v.folder('fixed').click();assert.equal(v.note(),'localFiles.unsupported.fixed');assert.equal(shownText(v.one('[data-local-files-list]')).includes('localFiles.empty'),true);
+ v.folder('notes').click();
+ // Nothing chosen: only Upload... can be pressed. A row with a file: everything. A row without one: Upload... again.
+ const pressable=()=>['upload','download','rename','delete'].map(name=>!v.button('localFiles.action.'+name).disabled);
+ assert.deepEqual(pressable(),[true,false,false,false]);
+ v.row('b.txt').click();assert.equal(v.row('b.txt').getAttribute('aria-selected'),'true');assert.deepEqual(pressable(),[true,true,true,true]);
+ v.row('A.txt').click();assert.deepEqual(pressable(),[true,false,false,false]);
+ // A game without Reload game has Close alone.
+ assert.equal(v.one('[data-local-files-reload]'),null);assert.ok(v.button('localFiles.action.close'));
+ v.button('localFiles.action.close').click();assert.equal(g.panel.isOpen,false);assert.equal(v.overlay(),null);assert.ok(g.calls.includes('close'));
+});
+
+test('a folder’s actions are the game’s to withhold, and no download is offered without a way to give one',async()=>{
+ const g=game({rows:ROWS(),hooks:()=>({downloads:folder=>folder!=='other',renames:()=>false,deletes:folder=>folder==='other'})}),v=g.view;
+ await g.panel.open();
+ const pressable=()=>['download','rename','delete'].map(name=>!v.button('localFiles.action.'+name).disabled);
+ v.row('b.txt').click();assert.deepEqual(pressable(),[true,false,false]);
+ v.folder('other').click();v.row('c.txt').click();assert.deepEqual(pressable(),[false,false,true]);
+ // F2 does nothing where the folder has no rename; Enter nothing where it has no download.
+ v.row('c.txt').focus();key(g.doc.activeElement,'F2');assert.equal(v.renameBox(),null);
+ key(g.doc.activeElement,'Enter');await localFilesIdle(v);assert.deepEqual(g.downloads,[]);
+ g.panel.close();
+ const bare=game({rows:ROWS(),options:{download:null}});await bare.panel.open();
+ bare.view.row('b.txt').click();assert.equal(bare.view.button('localFiles.action.download').disabled,true);
+});
+
+test('Reload game is the game’s restart with the place the window shows, and says why it cannot be pressed',async()=>{
+ const places=[],g=game({rows:ROWS(),options:{reload:true,restart:async place=>{places.push(place);}}}),v=g.view;
+ await g.panel.open();
+ const reload=v.one('[data-local-files-reload]'),reason=v.one('[data-local-files-reload-reason]');
+ assert.equal(reload.textContent,'localFiles.action.reload');assert.equal(reload.disabled,false);assert.equal(reason.textContent,'');
+ v.row('b.txt').click();v.one('[data-local-files-list]').scrollTop=12;
+ v.one('[data-local-files-reload]').click();await localFilesIdle(v);
+ assert.deepEqual(places,[{folder:'notes',chosen:'own:'+keyOf('notes','b.txt'),list:12,folders:0,results:[]}]);
+ g.panel.close();
+ const none=game({rows:ROWS(),options:{reload:true}});await none.panel.open();
+ assert.equal(none.view.one('[data-local-files-reload]').disabled,true);assert.equal(none.view.one('[data-local-files-reload-reason]').textContent,'localFiles.reload.unavailable');
+ none.panel.close();
+ const stopped=game({rows:ROWS(),options:{reload:true,restart:async()=>{},running:()=>false}});await stopped.panel.open();
+ assert.equal(stopped.view.one('[data-local-files-reload-reason]').textContent,'localFiles.reload.notRunning');
+});
+
+// A game that stores a note under its name, asks before it takes the place of another, and refuses "bad" files.
+const adding=(api,files,calls)=>{
+ const {p}=api,put=(name,bytes,kind)=>{files.set(keyOf('notes',name),row('notes',name,bytes.length));api.result(kind,name,kind+' '+name,{folder:'notes',ready:true});p.folder='notes';p.chosen='own:'+keyOf('notes',name);};
+ return{addBegin:()=>calls.push('begin'),addEnd:async()=>{calls.push('end');},
+  async addFile(given,bytes,conflicts){
+   calls.push(['file',given.name,bytes.length]);
+   if(given.name.startsWith('bad'))throw new LocalFileError('bad-kind');
+   if(files.has(keyOf('notes',given.name))){conflicts.push({found:{name:given.name,bytes},key:keyOf('notes',given.name),mine:true,game:false});return;}
+   put(given.name,bytes,'added');
+  },
+  async keep(found,replace){calls.push(['keep',found.name,replace]);if(found.name==='b.txt'&&files.get(keyOf('notes','b.txt')).size===7)throw new LocalFileError('kept-twice');put(found.name,found.bytes,'replaced');}};
+};
+
+test('Upload... hands each file to the game, lists what happened, and asks once about files that take another’s place',async()=>{
+ const g=game({rows:ROWS(),hooks:adding}),v=g.view;
+ await g.panel.open();v.folder('other').click();
+ v.upload([file('new.txt',5),file('big.txt',2000),file('bad.bin',3),file('b.txt',7)]);await localFilesIdle(v);
+ assert.deepEqual(g.calls.filter(call=>call==='begin'||call==='end'||Array.isArray(call)),['begin',['file','new.txt',5],['file','bad.bin',3],['file','b.txt',7],'end']);
+ assert.deepEqual(v.results(),[{kind:'added',name:'new.txt',code:null,text:'added new.txt'},
+  {kind:'refused',name:'big.txt',code:'too-large',text:'localFiles.result.refused {"name":"big.txt","reason":"refused:too-large"}'},
+  {kind:'refused',name:'bad.bin',code:'bad-kind',text:'localFiles.result.refused {"name":"bad.bin","reason":"refused:bad-kind"}'}]);
+ // The game put the window on the added file's folder and row.
+ assert.equal(v.folder('notes').getAttribute('aria-selected'),'true');assert.equal(v.row('new.txt').getAttribute('aria-selected'),'true');
+ // The file that would replace another waits for the answer; Skip leaves everything as it was.
+ let asked=v.question();assert.equal(asked.kind,'replace');assert.equal(asked.text,'localFiles.confirm.replaceOwn {"names":"b.txt"}');
+ assert.deepEqual(asked.buttons.map(button=>button.textContent),['localFiles.action.replace','localFiles.action.skip']);assert.equal(g.doc.activeElement,asked.buttons[0]);
+ asked.buttons[1].click();await localFilesIdle(v);
+ assert.equal(v.question(),null);assert.equal(g.files.get(keyOf('notes','b.txt')).size,2048);
+ assert.deepEqual(v.results().at(-1),{kind:'skipped',name:'b.txt',code:'skipped',text:'localFiles.result.skipped {"name":"b.txt"}'});
+ // Replace: the game keeps it; a refusal of the kept file is a line too.
+ v.upload([file('b.txt',7)]);await localFilesIdle(v);v.question().buttons[0].click();await localFilesIdle(v);
+ assert.deepEqual(g.calls.at(-2),['keep','b.txt',true]);assert.equal(g.files.get(keyOf('notes','b.txt')).size,7);assert.deepEqual(v.results().map(line=>line.kind),['replaced']);
+ v.upload([file('b.txt',9)]);await localFilesIdle(v);v.question().buttons[0].click();await localFilesIdle(v);
+ assert.deepEqual(v.results().at(-1),{kind:'refused',name:'b.txt',code:'kept-twice',text:'localFiles.result.refused {"name":"b.txt","reason":"refused:kept-twice"}'});
+ // Only so many files are taken in one go, and the window says so.
+ const taken=g.calls.filter(Array.isArray).length;
+ v.upload(Array.from({length:LOCAL_FILES_AT_ONCE+1},(_,index)=>file('n'+index+'.txt',1)));await localFilesIdle(v);
+ assert.equal(g.calls.filter(Array.isArray).length-taken,LOCAL_FILES_AT_ONCE);
+ assert.deepEqual(v.results().at(-1),{kind:'refused',name:'',code:'too-many',text:'localFiles.result.tooMany {"count":'+LOCAL_FILES_AT_ONCE+'}'});
+});
+
+test('files dropped on the window are added; a drag that carries no file is not the window’s',async()=>{
+ const g=game({rows:[],hooks:adding}),v=g.view;
+ await g.panel.open();
+ const drop=v.one('[data-local-files-drop]');
+ assert.equal(v.dialog().fire('dragenter',{dataTransfer:{types:['text/plain']}}).defaultPrevented,false);
+ assert.equal(v.dialog().fire('dragenter',{dataTransfer:{types:['Files']}}).defaultPrevented,true);assert.equal(drop.style.background,'#ffffe1');
+ const over=v.dialog().fire('dragover',{dataTransfer:{types:['Files'],dropEffect:''}});assert.equal(over.dataTransfer.dropEffect,'copy');
+ v.dialog().fire('drop',{dataTransfer:{types:['Files'],files:[file('dropped.txt',4)]}});assert.equal(drop.style.background,'');
+ await localFilesIdle(v);assert.deepEqual(v.names(),['dropped.txt']);
+});
+
+test('Delete asks in the window; Escape leaves the question, then the window',async()=>{
+ const g=game({rows:ROWS(),hooks:(api,files)=>({deleteQuestion:question=>question.entry.name==='c.txt'?'really '+question.entry.name+'?':undefined,
+  async remove(question){files.delete(question.entry.key);api.p.chosen=null;return'gone '+question.entry.name;}})}),v=g.view;
+ await g.panel.open();
+ v.button('localFiles.action.delete').click();assert.equal(v.question(),null,'nothing is chosen');
+ v.row('b.txt').click();v.button('localFiles.action.delete').click();
+ let asked=v.question();assert.equal(asked.kind,'delete');assert.equal(asked.text,'localFiles.confirm.delete {"name":"b.txt"}');
+ assert.deepEqual(asked.buttons.map(button=>button.textContent),['localFiles.action.delete','localFiles.action.cancel']);
+ assert.equal(key(v.dialog(),'Escape').defaultPrevented,true);assert.equal(v.question(),null);assert.equal(g.panel.isOpen,true);assert.ok(g.files.has(keyOf('notes','b.txt')));
+ // The Delete key asks too; Cancel answers no.
+ v.row('b.txt').focus();key(g.doc.activeElement,'Delete');v.question().buttons[1].click();assert.equal(v.question(),null);assert.ok(g.files.has(keyOf('notes','b.txt')));
+ key(g.doc.activeElement,'Delete');v.question().buttons[0].click();await localFilesIdle(v);
+ assert.equal(g.files.has(keyOf('notes','b.txt')),false);assert.deepEqual(v.names(),['A.txt']);assert.equal(v.status().textContent,'gone b.txt');
+ assert.equal(v.folder('notes').textContent,'localFiles.folder.notes','the count beside the folder follows');
+ // The game words its own question where it has one.
+ v.folder('other').click();v.row('c.txt').click();v.button('localFiles.action.delete').click();assert.equal(v.question().text,'really c.txt?');
+ key(v.dialog(),'Escape');key(v.dialog(),'Escape');assert.equal(g.panel.isOpen,false);
+});
+
+test('Rename is typed in the window, without the ending, and a refusal is said with its code',async()=>{
+ const asked=[],g=game({rows:ROWS(),hooks:(api,files)=>({async rename(entry,typed,folder){
+  asked.push([entry.name,typed,folder]);if(typed==='taken')throw new LocalFileError('exists');if(typed==='broken')throw Error('disk');
+  const next=row(folder,typed+'.txt',entry.size);files.delete(entry.key);files.set(next.key,next);api.p.chosen='own:'+next.key;return'now '+next.name;}})}),v=g.view;
+ await g.panel.open();
+ v.row('b.txt').click();v.row('b.txt').focus();key(g.doc.activeElement,'F2');
+ const box=v.renameBox();assert.equal(box.value,'b');assert.equal(box.maxLength,20);assert.equal(g.doc.activeElement,box);assert.equal(box.getAttribute('aria-label'),'localFiles.rename.label {"name":"b.txt"}');
+ // Escape leaves the box and the name.
+ key(box,'Escape');assert.equal(v.renameBox(),null);assert.deepEqual(asked,[]);
+ v.button('localFiles.action.rename').click();v.renameBox().value='  taken ';key(v.renameBox(),'Enter');await localFilesIdle(v);
+ assert.deepEqual(asked,[['b.txt','taken','notes']]);
+ assert.deepEqual([v.status().textContent,v.status().dataset.code,v.status().style.color],['refused:exists','exists','#a00000']);assert.deepEqual(g.calls.filter(Array.isArray),[],'a refusal is no failure');
+ // A failure that is no refusal is said the same way and told to the page.
+ v.button('localFiles.action.rename').click();v.renameBox().value='broken';v.button('localFiles.action.ok').click();await localFilesIdle(v);
+ assert.deepEqual([v.status().textContent,v.status().dataset.code],['refused:disk','other']);assert.equal(g.calls.filter(Array.isArray).at(-1)[0],'error');
+ v.button('localFiles.action.rename').click();v.renameBox().value='d';key(v.renameBox(),'Enter');await localFilesIdle(v);
+ assert.deepEqual(v.names(),['A.txt','d.txt']);assert.equal(v.status().textContent,'now d.txt');assert.equal(v.status().dataset.code,undefined);assert.equal(v.row('d.txt').getAttribute('aria-selected'),'true');
+});
+
+test('Download gives the file the game reads; a file that is gone is said so',async()=>{
+ const g=game({rows:ROWS(),hooks:()=>({read:async entry=>entry.name==='b.txt'?{name:'b.txt',bytes:Uint8Array.of(1,2)}:null})}),v=g.view;
+ await g.panel.open();
+ v.row('b.txt').click();v.button('localFiles.action.download').click();await localFilesIdle(v);
+ assert.deepEqual(g.downloads,[{name:'b.txt',bytes:Uint8Array.of(1,2)}]);assert.equal(v.status().textContent,'localFiles.done.downloaded {"name":"b.txt"}');
+ v.folder('other').click();v.row('c.txt').click();v.row('c.txt').focus();key(g.doc.activeElement,'Enter');await localFilesIdle(v);
+ assert.equal(g.downloads.length,1);assert.deepEqual([v.status().textContent,v.status().dataset.code],['refused:missing','missing']);
+});
+
+test('the check box column is the game’s: a press on a box, Space, and two presses on a row',async()=>{
+ const pressed=[],g=game({rows:[row('notes','on.txt',1),row('notes','off.txt',1,{off:true}),row('notes','none.txt',1,{locked:true})],
+  hooks:()=>({check:entry=>entry.key?!entry.off:null,pressed:(entry,how)=>pressed.push([entry.name,how.boxed,how.twice]),space:entry=>{if(!entry.key)return false;pressed.push([entry.name,'space']);return true;}})}),v=g.view;
+ await g.panel.open();
+ assert.deepEqual(['on.txt','off.txt','none.txt'].map(name=>[v.tick(name).className,v.tick(name).getAttribute('aria-checked'),v.tick(name).dataset.localFilesCheck??null]),
+  [['nd-check','true','true'],['nd-check','false','false'],['',null,null]]);
+ assert.equal(v.row('off.txt').dataset.off,'true');assert.equal(v.row('off.txt').style.color,'#808080','an unticked row is grey until it is chosen');
+ v.tick('off.txt').click();assert.deepEqual(pressed,[['off.txt',true,false]]);assert.equal(v.row('off.txt').getAttribute('aria-selected'),'true');
+ v.row('on.txt').click();v.row('on.txt').click();assert.deepEqual(pressed.slice(1),[['on.txt',false,false],['on.txt',false,true]]);
+ v.row('on.txt').focus();assert.equal(key(g.doc.activeElement,' ').defaultPrevented,true);assert.deepEqual(pressed.at(-1),['on.txt','space']);
+ v.row('none.txt').click();v.row('none.txt').focus();assert.equal(key(g.doc.activeElement,' ').defaultPrevented,false);
+});
+
+test('the keys move through both lists, a row without a file says why nothing can be done, and Tab stays inside',async()=>{
+ const g=game({rows:[row('notes','a.txt',1),row('notes','b.txt',1),row('notes','c.txt',1,{locked:true}),row('other','d.txt',1)],
+  hooks:api=>({keyRefused:(entry,name)=>{if(entry.name==='c.txt'&&name==='F2'){api.message('the game says no');return true;}return false;}})}),v=g.view;
+ await g.panel.open();
+ const chosen=()=>v.rows().find(node=>node.getAttribute('aria-selected')==='true')?.dataset.localFilesRow??null;
+ // Opened plainly, the keyboard is on the chosen folder.
+ assert.equal(g.doc.activeElement,v.folder('notes'));
+ key(g.doc.activeElement,'ArrowRight');assert.equal(g.doc.activeElement,v.row('a.txt'));
+ key(g.doc.activeElement,'ArrowDown');assert.equal(chosen(),'b.txt');assert.equal(g.doc.activeElement,v.row('b.txt'));
+ key(g.doc.activeElement,'End');assert.equal(chosen(),'c.txt');key(g.doc.activeElement,'ArrowDown');assert.equal(chosen(),'c.txt');
+ // The game's own word for one key, the window's for the others.
+ key(g.doc.activeElement,'F2');assert.equal(v.status().textContent,'the game says no');
+ key(g.doc.activeElement,'Delete');assert.equal(v.status().textContent,'localFiles.readonly');assert.equal(v.question(),null);
+ key(g.doc.activeElement,'Home');assert.equal(chosen(),'a.txt');key(g.doc.activeElement,'ArrowUp');assert.equal(chosen(),'a.txt');
+ key(g.doc.activeElement,'ArrowLeft');assert.equal(g.doc.activeElement,v.folder('notes'));
+ key(g.doc.activeElement,'ArrowDown');assert.equal(v.folder('other').getAttribute('aria-selected'),'true');assert.deepEqual(v.names(),['d.txt']);assert.equal(g.doc.activeElement,v.folder('other'));
+ // Tab from the last control goes to the first, and back.
+ const first=v.button('localFiles.action.upload'),last=v.button('localFiles.action.close');
+ last.focus();assert.equal(key(last,'Tab').defaultPrevented,true);assert.equal(g.doc.activeElement,first);
+ assert.equal(key(first,'Tab',{shiftKey:true}).defaultPrevented,true);assert.equal(g.doc.activeElement,last);
+});
+
+test('one operation runs at a time, and the game’s lists are read again after each',async()=>{
+ const gate=Promise.withResolvers(),g=game({rows:ROWS(),hooks:()=>({read:async()=>{await gate.promise;return{name:'b.txt',bytes:Uint8Array.of(9)};},remove:async()=>{throw Error('must not run');}})}),v=g.view;
+ await g.panel.open();
+ const reads=()=>g.calls.filter(call=>call==='refresh').length,before=reads();
+ v.row('b.txt').click();v.button('localFiles.action.download').click();
+ assert.equal(v.dialog().getAttribute('aria-busy'),'true');assert.equal(v.one('[data-local-files-progress]').style.visibility,'visible');assert.equal(v.one('[data-local-files-progress]').textContent,'localFiles.progress.working');
+ assert.deepEqual(['upload','download','rename','delete'].map(name=>v.button('localFiles.action.'+name).disabled),[true,true,true,true]);
+ // Nothing else starts meanwhile: not a key, not a folder.
+ v.row('b.txt').focus();key(g.doc.activeElement,'Delete');assert.equal(v.question(),null);
+ v.folder('other').click();assert.equal(v.folder('notes').getAttribute('aria-selected'),'true');
+ gate.resolve();await localFilesIdle(v);
+ assert.equal(v.dialog().getAttribute('aria-busy'),'false');assert.equal(v.one('[data-local-files-progress]').style.visibility,'hidden');assert.equal(reads(),before+1);assert.equal(g.downloads.length,1);
+});
+
+test('a store that cannot be opened is said in the window, which then offers nothing',async()=>{
+ const g=game({options:{openStore:async()=>{throw new LocalFileError('store','unavailable');}}}),v=g.view;
+ await g.panel.open();
+ assert.equal(v.status().textContent,'localFiles.error.open {"message":"refused:store"}');assert.equal(v.status().dataset.code,'store');
+ assert.deepEqual(['upload','download','rename','delete'].map(name=>v.button('localFiles.action.'+name).disabled),[true,true,true,true]);
+ assert.equal(v.button('localFiles.action.close').disabled,false);
+});
+
+test('a window opened again after a reload shows the place it left, checked by the game',async()=>{
+ const place=value=>value&&typeof value==='object'?{folder:value.folder,chosen:value.chosen,list:0,folders:0,results:(value.results??[]).slice(-LOCAL_FILES_RESULTS_KEPT)}:null;
+ const g=game({rows:ROWS(),options:{place}}),v=g.view;
+ await g.panel.open({folder:'other',chosen:'own:'+keyOf('other','c.txt'),results:[{kind:'added',name:'c.txt',text:'c.txt was added',folder:'other',ready:true}]});
+ assert.equal(v.folder('other').getAttribute('aria-selected'),'true');assert.equal(v.row('c.txt').getAttribute('aria-selected'),'true');assert.equal(g.doc.activeElement,v.row('c.txt'));
+ assert.deepEqual(v.results(),[{kind:'added',name:'c.txt',code:null,text:'c.txt was added'}]);
+ // A folder the game does not have is its first folder; opening again replaces the window.
+ await g.panel.open({folder:'gone',chosen:null});
+ assert.equal(g.container.children.filter(node=>node.dataset.browserOptions).length,1);assert.equal(v.folder('notes').getAttribute('aria-selected'),'true');
+});
+
+test('what is pressed or typed in the window stays in it, and closing gives the keyboard back',async()=>{
+ const g=game({rows:ROWS()}),v=g.view,heard=[];
+ const before=g.doc.createElement('button');g.doc.body.append(before);before.focus();
+ for(const type of ['pointerdown','pointerup','pointermove','click','wheel','keydown','keyup'])g.container.addEventListener(type,()=>heard.push(type));
+ await g.panel.open();
+ for(const type of ['pointerdown','pointerup','pointermove','wheel','keyup'])v.dialog().fire(type);
+ v.row('b.txt').click();key(v.row('b.txt'),'x');
+ assert.deepEqual(heard,[]);
+ // The layer itself is not the window: the page decides whether a press beside the window reaches its game.
+ assert.equal(v.overlay().style.background,'transparent');assert.equal(v.overlay().children.length,1);
+ assert.equal(g.panel.close(),true);assert.equal(g.doc.activeElement,before);assert.equal(g.panel.close(),true);
+});

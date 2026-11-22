@@ -50,14 +50,23 @@ export function bindOddballzToySettings(world){
    }
   }
  }
- let active=null;
+ let active=null,opening=null;
+ // Port addition: one option written outside dialog 606. Song Length (107) left the dialog for the Pop Box's own
+ // panel (pop-box-jukebox.js): the value is set and kept at once, under the same profile row as before. An open
+ // dialog takes it as its opening value, so its Cancel does not put the old one back.
+ world.writeToyOption=(id,value)=>{
+  write(id,value);const kept=read(id);
+  if(active)opening.set(id,kept);
+  return save(new Map([[id,kept]]));
+ };
  world.openToyOptions=()=>{
   if(active)return active;
-  const opening=new Map(Array.from(rows.keys(),id=>[id,read(id)]));
+  opening=new Map(Array.from(rows.keys(),id=>[id,read(id)]));
   const editor={
    read,
    preview(id,value){if(active===editor&&Number.isInteger(value))write(id,value);},
-   defaults(){if(active===editor)for(const [id,row] of rows)write(id,row.initial);},
+   // Defaults is the dialog's button: Song Length (107) is no longer one of its controls and keeps its value.
+   defaults(){if(active===editor)for(const [id,row] of rows)if(id!==107)write(id,row.initial);},
    cancel(){
     if(active!==editor)return;
     for(const [id,value] of opening)write(id,value);

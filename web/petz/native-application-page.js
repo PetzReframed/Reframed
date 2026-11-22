@@ -397,12 +397,14 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // and Intro pages stay visible; resource loading is shown centred.
  function showProgress(text,bottom=false){loadingStage=phase==='loading'?(loadingStage??'files'):phase==='playing'?'scene-build':phase;label.textContent=text;progress.hidden=false;overlay.style.justifyContent=bottom?'flex-end':'center';controls();syncProgress();}
  function hideProgress(){loadingStage=null;progress.hidden=true;controls();}
- const megabytes=n=>(n/1048576).toFixed(1),fileLabel=name=>({strings:t('progress.strings'),bytes:t('progress.bytes')})[name]??name.replace(/[A-Z]/g,c=>' '+c.toLowerCase());
+ const prepared=new Map(),megabytes=n=>(n/1048576).toFixed(1),fileLabel=name=>({strings:t('progress.strings'),bytes:t('progress.bytes')})[name]??name.replace(/[A-Z]/g,c=>' '+c.toLowerCase());
  function loaderProgress(event){
   if(phase!=='loading')return;loadingStage=event.stage;if(event.stage==='prepare'){noteStartStep('prepare');showProgress(t('progress.prepare'));return;}
   const {files,bytes,images}=event,done=Math.min(files.done+(event.completed?0:1),files.count),count=`${done}/${files.count}`;
   noteStartStep(`${event.stage} ${event.resource??event.file} ${done} of ${files.count}${images?` image ${images.done} of ${images.count}`:''}`);
-  if(event.stage==='rebuild'){showProgress(t('progress.images',{count,done:images.done,total:images.count}));return;}
+  // Several byte files are prepared at once, each with a count of its own parts (pictures, sprites, sounds, animations):
+  // the line counts the parts of all of them together, so it only goes up.
+  if(event.stage==='rebuild'){prepared.set(event.resource??event.file,images);let made=0,total=0;for(const row of prepared.values()){made+=row.done;total+=row.count;}showProgress(t('progress.images',{count,done:made,total}));return;}
   showProgress(event.stage==='verify'?t('progress.verify',{file:fileLabel(event.file),count}):t('progress.load',{file:fileLabel(event.file),count,loaded:megabytes(bytes.loaded),total:megabytes(bytes.total),percent:Math.floor(bytes.loaded*100/bytes.total)}));
  }
  // The first update builds the scene the original chose; progress stays until it has run.

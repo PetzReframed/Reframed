@@ -20,7 +20,8 @@ function popupLabel(w){
  const count=shelf.field7f73?(shelf.field7f77?13:10):7;
  for(let i=0;i<count;i++){
   if(!hit(buttons[i]))continue;
-  if(i===2)return strings.get(shell.field2b8?9404:9403);
+  // 1150:48c2 reads Shell +2b8; the port's full screen is the browser's (shell.fullScreen: shelf-contents.js).
+  if(i===2)return strings.get(shell.fullScreen?9404:9403);
   if(i===6)return strings.get(shelf.field7f73?9408:9409);
   if(i===9)return strings.get(shelf.field7f77?9413:9414);
   if((i===12&&w.retail)||((i===10||i===11)&&!w.retail))return;
