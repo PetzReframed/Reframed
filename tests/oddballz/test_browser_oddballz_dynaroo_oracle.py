@@ -85,6 +85,44 @@ class HostedBrowserScopeTests(unittest.TestCase):
             (folder / 'shelf.flh').write_bytes(table)
             self.assertEqual(checker.shelf_frame_middle(folder, 'Camera'), (25, 30))
 
+    def test_checker_cuts_a_literal_item_out_of_its_packet_and_checks_it(self):
+        from tools.petz.bundle_jxl import form
+        table, other, picture = b'frame table bytes', b'another literal item', bytes(range(40))
+        # The byte file: a picture's place, the table, a sound's place, the other item (bundle.py _pack).
+        data = bytes(len(picture)) + table + bytes(30) + other
+        places = [(0, len(picture), 'p' * 64), (len(picture) + len(table), 30, 's' * 64)]
+        packed = form(data, places, {}, {'p' * 64: (0, b'PZJX stand-in package'), 's' * 64: (2, b'PZSF stand-in')})
+        row = lambda offset, item: dict(packet='start', offset=offset, size=len(item), sha256=sha256(item).hexdigest())
+        base = 'https://playpen.example/api/oddballz/bundle/'
+        banks = {'SDB': (dict(module='eggs/JESTER/odd'), table, base + sha256(table).hexdigest() + '.bin'),
+                 'RDB': (dict(module='eggs/JESTER/odx'), other, base + sha256(other).hexdigest() + '.bin')}
+        tables = {'SDB': 'brain/eggs/JE/sdb', 'RDB': 'brain/eggs/JE/rdb'}
+        files = {'filmstrips/SHLF.flh': row(len(picture), table), 'tips/564': row(len(data) - len(other), other),
+                 'textures/A.bmp': row(0, picture), 'whole': dict(file='whole.bin'),
+                 tables['SDB']: dict(row(len(picture), table), source=banks['SDB'][0]),
+                 tables['RDB']: dict(row(len(data) - len(other), other), source=banks['RDB'][0])}
+        manifest = dict(files=files, hatchable=[dict(code='JE', brainTables=tables)],
+                        packets={'start': dict(file='packet.bin', size=len(packed), sha256=sha256(packed).hexdigest(), bytes=len(data))})
+        self.assertEqual((checker.item_file(manifest, 'tips/564'), checker.item_file(manifest, 'whole')), ('packet.bin', 'whole.bin'))
+        self.assertEqual(checker.packed_item(manifest, 'filmstrips/SHLF.flh', packed), table)
+        self.assertEqual(checker.packed_item(manifest, 'tips/564', packed), other)
+        self.assertEqual(checker.packed_item(manifest, 'whole', b'as served'), b'as served')
+        at = packed.index(other)
+        for key, served in [('textures/A.bmp', packed),  # a picture travels as a package: not a literal item
+                            ('tips/564', packed[:at] + b'A' + packed[at + 1:]), ('tips/564', b'')]:
+            with self.subTest(key=key, size=len(served)), self.assertRaises(AssertionError):
+                checker.packed_item(manifest, key, served)
+        # A packet that is the byte file itself.
+        plain = dict(files={'tips/564': row(len(table), other)}, packets={'start': dict(file='plain.bin')})
+        self.assertEqual(checker.packed_item(plain, 'tips/564', table + other), other)
+        # An egg's Brain tables are read out of the packet that was served, and must be the originals.
+        verify_egg_brain_delivery('JE', manifest, banks, {base + 'packet.bin': packed})
+        swapped = dict(files, **{tables['SDB']: dict(files[tables['RDB']], source=banks['SDB'][0])})
+        for changed, received in [(manifest, {}), (manifest, {banks['SDB'][2]: table, banks['RDB'][2]: other}),
+                                  (dict(manifest, files=swapped), {base + 'packet.bin': packed})]:
+            with self.assertRaises(AssertionError):
+                verify_egg_brain_delivery('JE', changed, banks, received)
+
     def test_album_download_requires_the_stored_jxl_bytes_and_viewed_pixels(self):
         # The hosted browser supplies the storage digest and a real decoder result.
         data = b'\xff\x0aexample'
@@ -145,6 +183,8 @@ class HostedBrowserScopeTests(unittest.TestCase):
                 added = mock('hatch_installed_egg',return_value={})
                 # The Welcome page is a scope of its own between the taps and the hatching (stood in for here).
                 welcome = mock('welcome_page',return_value={})
+                # So is Local Files and backup (check_modern_browsers' scope since 2026-11-22), stood in for too.
+                local_files = mock('local_files_backup',return_value={})
                 mock('phone_walret_return',return_value={})
                 mock('durable_walret',return_value={})
                 expected = [e for failed,e in [(fail_webkit,webkit_error),(fail_retail,retail_error)] if failed]
@@ -170,6 +210,7 @@ class HostedBrowserScopeTests(unittest.TestCase):
                 self.assertEqual(phone.call_count,1 if fail_webkit else 2)
                 self.assertTrue(all(call.kwargs['camera_middle']==(15,8) for call in phone.call_args_list))
                 welcome.assert_called_once_with(engines.chromium.launch.return_value,'same-origin',None)
+                local_files.assert_called_once_with(engines.chromium.launch.return_value,'same-origin',None)
                 retail.assert_called_once_with(engines.chromium.launch.return_value,'same-origin',Path('same-export'),manifest,None)
                 if not fail_retail:
                     middle.assert_any_call(Path('same-export'),'EggD')

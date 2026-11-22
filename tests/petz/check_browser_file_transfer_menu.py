@@ -48,7 +48,7 @@ def run(browser, origin, runtime, out, with_editor=False):
    from tests.petz.check_browser_player_backup import save_playscene
    saved_scene=save_playscene(page,poll)
   page.evaluate(STORE_PHOTO,list(PHOTO))
-  panel=file_panel(page,'backup');download=panel.get_by_role('link',name='Download backup',exact=True)
+  panel=file_panel(page,'backup');download=panel.get_by_role('link',name='Download',exact=True)
   with page.expect_download(timeout=60000) as pending:download.click()
   downloaded=pending.value;data=Path(downloaded.path()).read_bytes();result['filename']=downloaded.suggested_filename
   with zipfile.ZipFile(io.BytesIO(data)) as archive:
@@ -58,6 +58,23 @@ def run(browser, origin, runtime, out, with_editor=False):
     from tests.petz.check_browser_native_editor_save import NAME
     assert list(archive.read('Playscenes/'+NAME+'.env'))==saved_scene
    result['members']=archive.namelist()
+  # The game the download is made for: Petz 5 unless chosen. Petz 4 gives a set of files in Petz 4's folders (no
+  # backup.json, every pet in Petz 4's version), says it is no backup and lists what is left out; then Petz 5 again.
+  choice=panel.locator('label[data-export-target] select');settled="()=>!document.querySelector('[data-player-transfer=backup] select').disabled"
+  assert choice.evaluate('s=>[s.value,[...s.options].map(o=>o.textContent)]')==['petz5',['Petz 5','Petz 4']]
+  choice.select_option('petz4');page.wait_for_function(settled,timeout=60000);said=panel.inner_text();page.screenshot(path=str(out/'backup-petz4.png'))
+  assert 'not a backup' in said and 'Left out' in said and page.evaluate("()=>localStorage.getItem('petz-port.export-target')")=='petz4',said
+  result['petz4']={'text':said,'members':None}
+  if download.count():
+   with page.expect_download(timeout=60000) as pending:download.click()
+   assert pending.value.suggested_filename.startswith('petz-4-files-'),pending.value.suggested_filename
+   with zipfile.ZipFile(io.BytesIO(Path(pending.value.path()).read_bytes())) as archive:
+    names=archive.namelist();result['petz4']['members']=names
+    assert names and 'backup.json' not in names and all(n.split('/')[0] in ('Adopted Petz','PetzPix','Resource') for n in names),names
+    assert archive.read('PetzPix/petz0.bmp')==PHOTO
+    for n in names:
+     if n.startswith('Adopted Petz/'):assert archive.read(n)[0x318:0x31c]==bytes([2,0,0xcb,0x0a]),n
+  choice.select_option('petz5');page.wait_for_function(settled,timeout=60000);download.wait_for(state='visible');assert page.evaluate("()=>localStorage.getItem('petz-port.export-target')") is None
   page.screenshot(path=str(out/'backup.png'));panel.get_by_role('button',name='Close',exact=True).click()
   panel=file_panel(page,'restore');panel.get_by_role('button',name='Close',exact=True).click()
   assert page.evaluate('entryModule.applicationSession.snapshot().phase')=='playing'

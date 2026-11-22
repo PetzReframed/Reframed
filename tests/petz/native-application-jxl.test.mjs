@@ -4,7 +4,7 @@ import {createHash,webcrypto} from 'node:crypto';
 import {getEventListeners} from 'node:events';
 import {loadBrowserPictureJxl,browserPictureJxlPack,writeBrowserPictureJxlPackage} from '../../web/shared/browser-picture-jxl.js';
 import {createBrowserPictureKeeper} from '../../web/shared/browser-picture-keep.js';
-import {readNativeApplicationJxl,rebuildNativeApplicationJxl} from '../../web/petz/native-application-jxl.js';
+import {readNativeApplicationJxl,rebuildNativeApplicationJxl} from '../../web/shared/browser-packet-form.js';
 import {packBrowserSprite} from '../../web/shared/browser-sprite-package.js';
 import {packBrowserSound} from '../../web/shared/browser-sound-flac.js';
 import {packBrowserAnimation} from '../../web/shared/browser-animation-package.js';

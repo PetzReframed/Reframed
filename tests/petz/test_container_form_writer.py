@@ -1,4 +1,4 @@
-"""The browser's form writer (web/petz/native-application-jxl.js writeNativeApplicationJxl, which packs a player's
+"""The browser's form writer (web/shared/browser-packet-form.js writeNativeApplicationJxl, which packs a player's
 breed file or playscene: web/petz/browser-container-form.js) writes byte for byte what the bundle's writer
 (tools/petz/bundle_jxl.py form) writes for the same places and packages. The packages are opaque bytes here: neither
 writer looks inside one. Needs Node.js, no original asset."""
@@ -10,7 +10,7 @@ import unittest
 
 from tools.petz import bundle_jxl
 
-MODULE = Path(__file__).resolve().parents[2] / "web" / "petz" / "native-application-jxl.js"
+MODULE = Path(__file__).resolve().parents[2] / "web" / "shared" / "browser-packet-form.js"
 SCRIPT = """
 import {writeNativeApplicationJxl} from %s;
 let text='';for await(const chunk of process.stdin)text+=chunk;

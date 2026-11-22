@@ -523,11 +523,12 @@ def plain(game: Path, row: dict) -> bytes:
 
 def recorded(game: Path, index: dict) -> list:
     """[(tree path, jxl bytes, full recipe)] of every picture the tree's records name."""
-    game, table, found = Path(game), index.get("pictures", {}).get("palettes", {}), []
+    from tools.petz.assets.build import read_file
+    game, table, found =Path(game), index.get("pictures", {}).get("palettes", {}), []
     for row in index["modules"]:
         doc = json.loads((game / row["tree"] / "module.json").read_text(encoding="utf-8"))
         for path, record in dict((entry["file"], entry["picture"]) for entry in doc["entries"] if "picture" in entry).items():
-            found.append((f"{row['tree']}/{path}", (game / row["tree"] / path).read_bytes(), expand(record, table)))
+            found.append((f"{row['tree']}/{path}", read_file(game, row["tree"], path, doc.get("shared", {})), expand(record, table)))
     for row in index["files"]:
         if "picture" in row:
             found.append((row["tree"], (game / row["tree"]).read_bytes(), expand(row["picture"], table)))

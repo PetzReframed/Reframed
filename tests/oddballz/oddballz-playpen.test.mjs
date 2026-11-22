@@ -600,11 +600,28 @@ test('the tree\'s bundle: filmstrips rebuild to the FLM bytes the tree records, 
  assert.equal(Object.hasOwn(manifest,'downloads'),false);
  assert.equal(manifest.playpens.length,24);
  // No file of the bundle is a bitmap or FLM: pictures are packages (PZJX), the rest frame tables and the palette's text.
+ // The command line writes the start's items in packets (bundle.py _pack): a packet is a file of the bundle too, a
+ // form ('PZJF') when it holds a package; a packed item is read out of it by the page's reader, is the bytes its row
+ // names, and a packed picture's bitmap lies nowhere in its packet's file.
+ const packetFiles=new Map(Object.entries(manifest.packets).map(([name,row])=>{
+  const bytes=fs.readFileSync(path.join(made.out,row.file));assert.deepEqual([bytes.length,sha(bytes)],[row.size,row.sha256],name);
+  assert.equal(bytes.subarray(0,4).toString('latin1')==='PZJF',row.bytes!==undefined,name);assert.notEqual(bytes.subarray(0,2).toString('latin1'),'BM',name);
+  return[name,bytes];
+ }));
+ assert.deepEqual([...packetFiles.keys()].sort(),[...manifest.eggs.map(egg=>'eggs/'+egg.code),'start'].sort());
+ let packed=0;
  for(const [name,row] of Object.entries(manifest.files)){
+  if(row.packet!==undefined){
+   const bytes=Buffer.from(await bundle.file(name));packed++;
+   assert.deepEqual([bytes.length,sha(bytes)],[row.size,row.sha256],name);assert.equal(row.file,undefined,name);
+   if(row.picture){assert.deepEqual(row.picture,{size:row.size,sha256:row.sha256},name);assert.equal(packetFiles.get(row.packet).includes(bytes),false,name);}
+   continue;
+  }
   const bytes=fs.readFileSync(path.join(made.out,row.file));assert.equal(sha(bytes),row.sha256,name);
   assert.equal(bytes.subarray(0,4).toString('latin1')==='PZJX',Boolean(row.picture),name);assert.notEqual(bytes.subarray(0,2).toString('latin1'),'BM',name);
  }
- assert.deepEqual(fs.readdirSync(made.out).sort(),[...new Set(Object.values(manifest.files).map(row=>row.file)),'manifest.json'].sort());
+ assert.ok(packed>0&&manifest.files.palette.packet==='start'&&manifest.files['eggs/WA.flm'].packet==='eggs/WA'&&manifest.files.cursors.file,'the start\'s items are packed, the cursors are not');
+ assert.deepEqual(fs.readdirSync(made.out).sort(),[...new Set([...Object.values(manifest.files),...Object.values(manifest.packets)].filter(row=>row.file).map(row=>row.file)),'manifest.json'].sort());
  // Reconstructed frame bytes must match the original FLM records in the asset tree.
  for(const [name,folder,stem,count] of [
   ['filmstrips/SHLF','common/base','SHLF',84],['filmstrips/PLAY','common/base','PLAY',2],['filmstrips/FUNL','common/base','FUNL',1],

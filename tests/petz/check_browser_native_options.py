@@ -6,19 +6,21 @@ original menu bar (WM_COMMAND 0x4e2a -> 4046b0 -> DoGeneralDialog 40a890) and
 requires dialog 128 with its procedure 40b0b0: every check box mirrors its
 ShlGlobals byte, the wallpaper chooser is hidden, the logo preview frame is
 not shown (port layout; check_browser_classic_panels checks the moved groups)
-and the world holds still. The Sound Effects group (now in Sound Options) is
+and the world keeps updating behind it. The Sound Effects group (now in Sound Options) is
 hidden and OK leaves its bytes unchanged. With real clicks it toggles Mouse
-Holes Closed and Weather Effects, chooses Always Night and presses OK. The ShlGlobals bytes,
-the stored options and the Family Room's day/night controller (Area +690,
-updated from +4fc by Area::RunUpdate) must follow. Options > Screen Saver
+Holes Closed and Weather Effects and chooses Always Night: the ShlGlobals bytes and the
+Family Room's day/night controller (Area +690, updated from +4fc by Area::RunUpdate) must
+follow at once, with the dialog open (port addition); Cancel must put them back; the same
+clicks and OK must keep them, with the stored options. Options > Screen Saver
 Options (0x4e2c -> 4b2df0) must end in the original error message, because the
 browser has no rundll32.exe to open the Display Properties screen saver tab.
 With Startup in Desktop Mode then stored as 1 (the dialog keeps that box
 disabled: Desktop mode is not available in the browser port), a second page in
 the same browser context must still start in the normal scene, with the saved options
 (including Weather Effects through the original-bug startup correction)
-and show them in the dialog; there Help and Reset are pressed and the title-bar
-Close button (WM_CLOSE, so IDCANCEL) ends the dialog without storing.
+and show them in the dialog; there Help and Reset are pressed, Mouse Holes Closed is
+clicked and the title-bar Close button (WM_CLOSE; IDOK for this dialog in the port) ends
+the dialog and keeps the change.
 The page runs in its default worker runtime; --runtime main pins the
 main-thread runtime instead."""
 import argparse, json, re, threading, time
@@ -148,7 +150,26 @@ def run(browser, origin, runtime):
         # here, still set from the bytes, so OK leaves +3ec/+3ed/+3ee as they are.
         out['soundHidden'] = [control(page, i).is_visible() for i in (0x3F8, 0x401, 0x403)]
         assert out['soundHidden'] == [False, False, False], out
-        # Real clicks: Mouse Holes, Weather, Always Night, OK.
+        # Real clicks: Mouse Holes, Weather, Always Night.
+        control(page, 0x3FB).click(); control(page, 0x40B).click(); control(page, 0x4FA).click()
+        # Port addition (owner, 2026-11-22): they apply on the click, with the dialog still open; the room's
+        # day/night controller follows from the next Area update, without a room change.
+        wait_ticks(10)
+        live = native(page, OPTIONS); out['live'] = live
+        assert live['bytes']['3ef'] == 1 - before['bytes']['3ef'] and live['bytes']['4f8'] == 1 - before['bytes']['4f8'] and live['mode'] == 3 and live['modal'] == 1, out
+        assert all(live['bytes'][o] == before['bytes'][o] for o in before['bytes'] if o not in ('3ef', '4f8')), out
+        if live['controller'] is not None: assert live['controller'] == 5, out
+        # The Cancel button puts all three back.
+        control(page, 2).click()
+        dialog.wait_for(state='detached', timeout=60000)
+        wait_ticks(10)
+        cancelled = native(page, OPTIONS); out['cancelled'] = cancelled
+        assert cancelled['bytes'] == before['bytes'] and cancelled['mode'] == before['mode'] and cancelled['modal'] == 0, out
+        if cancelled['controller'] is not None: assert cancelled['controller'] == before['controller'], out
+        # Again, and OK.
+        open_general(page)
+        out['mirroredAfterCancel'] = mirrored(page, cancelled)
+        assert all(out['mirroredAfterCancel'].values()), out
         control(page, 0x3FB).click(); control(page, 0x40B).click(); control(page, 0x4FA).click()
         out['radiosChosen'] = {hex(id): checked(page, id) for id in (0x4F8, 0x4F9, 0x4FA, 0x4FB)}
         assert out['radiosChosen'] == {'0x4f8': False, '0x4f9': False, '0x4fa': True, '0x4fb': False}, out
@@ -190,11 +211,11 @@ def run(browser, origin, runtime):
         control(page, 9).click()  # Help: DoHelpThing(0); the browser has no WinHelp viewer
         control(page, 0x473).click()  # Reset: warnings and confirmations back on
         control(page, 0x3FB).click()
-        page.locator(DIALOG).get_by_label('Close', exact=True).click()  # WM_CLOSE: DefDlgProc sends IDCANCEL, which keeps the options
+        page.locator(DIALOG).get_by_label('Close window', exact=True).click()  # WM_CLOSE: for this dialog the port sends IDOK, so X keeps the change (owner, 2026-11-22); only the Cancel button puts it back
         page.locator(DIALOG).wait_for(state='detached', timeout=60000)
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 10)
-        final = native(page, OPTIONS); out['afterCancel'] = final
-        assert final['bytes'] == reloaded['bytes'] and final['warnings'] == [1, 1, final['warnings'][2], final['warnings'][3], final['warnings'][4], 1, 1, 1, 1, 1, 1], out
+        final = native(page, OPTIONS); out['afterClose'] = final
+        assert final['bytes'] == {**reloaded['bytes'], '3ef': 1 - reloaded['bytes']['3ef']} and final['mode'] == reloaded['mode'] and final['warnings'] == [1, 1, final['warnings'][2], final['warnings'][3], final['warnings'][4], 1, 1, 1, 1, 1, 1], out
         assert not errors and not page.evaluate(SNAPSHOT)['error'], errors
         return out
     finally:

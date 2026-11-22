@@ -130,7 +130,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   }
   function optionsRows(parent,path,anchor){
    if(path!=='menu.options'||!optionsPanels)return;
-   for(const [kind,id,text] of [['sound',61200,'Sound Options...'],['keybind',61206,'Keybind Options...'],['debug',61201,'Debug Options...'],['cheat',61202,'Cheat Options...'],['voice',61203,'Voice Commands...'],['hosts',61204,'Hosts Options...'],['mods',61205,'Mods...']]){
+   for(const [kind,id,text] of [['sound',61200,'Sound Options...'],['keybind',61206,'Keybind Options...'],['debug',61201,'Debug Options...'],['cheat',61202,'Cheat Options...'],['voice',61203,'Voice Commands...'],['hosts',61204,'Hosts Options...'],['behavior',61207,'Behavior Options...'],['mods',61205,'Mods...']]){
     const key=menuControlKey(path,text),command='command.'+id;
     if(typeof optionsPanels[kind]!=='function'||policy.hidden(key)||policy.hidden(command))continue;
     const allowed=()=>policy.allowed(path)&&policy.allowed(key)&&policy.allowed(command);
@@ -157,8 +157,9 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   // Port addition: Options > Game Speed (browser-game-speed.js). Its radio rows
   // Pause, Normal, 2x and 3x (commands 61300-61303) never reach the native window
   // procedure; gameSpeed ({state, choose}) owns them and Pause is the Debug pause.
+  // A game with speeds of its own (Oddballz) gives its rows as gameSpeed.menu.
   function gameSpeedRows(parent,path,anchor){
-   const {parent:speedParent,text,items}=BROWSER_GAME_SPEED_MENU,key=menuControlKey(speedParent,text);
+   const {parent:speedParent,text,items}=gameSpeed?.menu??BROWSER_GAME_SPEED_MENU,key=menuControlKey(speedParent,text);
    if(!gameSpeed||path!==speedParent||policy.hidden(key))return;
    const speeds=items.map(item=>({...item,key:menuControlKey(key,item.text),command:'command.'+item.id})).filter(row=>!policy.hidden(row.key)&&!policy.hidden(row.command));if(!speeds.length)return;
    const allowed=row=>policy.allowed(path)&&policy.allowed(key)&&(!row||policy.allowed(row.key)&&policy.allowed(row.command));
@@ -180,7 +181,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    const items=[...parent.children].filter(node=>node.dataset.uiControl),placed=new Set();
    const groups=[
     ['general_options','sound_options','keybind_options','voice_commands'],
-    ['hosts_options','game_speed','cleanup'],
+    ['hosts_options','behavior_options','game_speed','cleanup'],
     ['mods'],
     ['cheat_options','debug_options'],
    ].map(keys=>keys.flatMap(key=>{const row=items.find(node=>node.dataset.uiControl===path+'.'+key);if(!row)return [];placed.add(row);return [row];}));

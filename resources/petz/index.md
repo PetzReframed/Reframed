@@ -658,12 +658,12 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `program/bitmaps/2010 Enter Dogz 5 Serial Number and User Name.jxl` | bitmaps | 2/2010/1033 | Enter Dogz 5 Serial Number and User Name | 16973 |
 | `program/bitmaps/2020.jxl` | bitmaps | 2/2020/1033 |  | 35437 |
 | `program/bitmaps/2040 Enter Catz 5 Serial Number and User Name.jxl` | bitmaps | 2/2040/1033 | Enter Catz 5 Serial Number and User Name | 21783 |
-| `program/bitmaps/227.jxl` | bitmaps | 2/227/1033 |  | 14529 |
-| `program/bitmaps/228.jxl` | bitmaps | 2/228/1033 |  | 28139 |
-| `program/bitmaps/229.jxl` | bitmaps | 2/229/1033 |  | 40506 |
-| `program/bitmaps/230.jxl` | bitmaps | 2/230/1033 |  | 43844 |
-| `program/bitmaps/233.jxl` | bitmaps | 2/233/1033 |  | 1069 |
-| `program/bitmaps/234.jxl` | bitmaps | 2/234/1033 |  | 748 |
+| `program/bitmaps/227.jxl` (stored once, at `../shared/photo/227.jxl`) | bitmaps | 2/227/1033 |  | 14529 |
+| `program/bitmaps/228.jxl` (stored once, at `../shared/photo/228.jxl`) | bitmaps | 2/228/1033 |  | 28139 |
+| `program/bitmaps/229.jxl` (stored once, at `../shared/photo/229.jxl`) | bitmaps | 2/229/1033 |  | 40506 |
+| `program/bitmaps/230.jxl` (stored once, at `../shared/photo/230.jxl`) | bitmaps | 2/230/1033 |  | 43844 |
+| `program/bitmaps/233.jxl` (stored once, at `../shared/photo/233.jxl`) | bitmaps | 2/233/1033 |  | 1069 |
+| `program/bitmaps/234.jxl` (stored once, at `../shared/photo/234.jxl`) | bitmaps | 2/234/1033 |  | 748 |
 | `program/bitmaps/237.jxl` | bitmaps | 2/237/1033 |  | 159380 |
 | `program/bitmaps/244.jxl` | bitmaps | 2/244/1033 |  | 2499 |
 | `program/bitmaps/501.jxl` | bitmaps | 2/501/1033 |  | 185257 |

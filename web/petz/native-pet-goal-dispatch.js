@@ -107,6 +107,7 @@ import { getNativeGoalRegistry, getNativePlanRegistry } from "./native-behavior-
 import {createNativePlushBehavior,isNativePlushBehaviorTable} from './native-plush-behavior.js';
 import {createNativeMusicBoxBehavior,isNativeMusicBoxBehaviorTable} from './native-music-box-behavior.js';
 import {createNativeBackYardBehavior,isNativeBackYardBehaviorTable} from './native-back-yard-behavior.js';
+import {createNativeFamilyRoomBehaviorRegistration,isNativeFamilyRoomBehaviorTable} from './native-family-room-behavior-registration.js';
 import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {createNativePlanGoToOpenFullscreenArea} from './native-plan-go-to-open-fullscreen-area.js';
 import {createNativePlanDefendToy} from './native-plan-defend-toy.js';
@@ -198,6 +199,8 @@ export function createNativePetGoalDispatch(world) {
     return value;
   };
   const address = table => typeof table === "number" ? table : table?.address;
+  // For error messages: an executable table by address, a module table as container:rva.
+  const tableLabel = table => table?.module ? ` ${table.module.container}:${Number(table.rva).toString(16)}` : `0x${Number(address(table)).toString(16)}`;
   const known = table => isNativeBreedVtable(table) || [0x5b7e28, 0x5b88c0, 0x5b92d8].includes(address(table));
   function ownerVirtual(owner, table, slot, ...args) {
     if((slot===0x260||slot===0x26c)&&world.callNativePetGoalOwnerVirtual===undefined)return createNativeGoalTargetTypes(world).invoke(owner,table,slot,...args);
@@ -306,6 +309,7 @@ export function createNativePetGoalDispatch(world) {
     if(nativeSpecialBreedBehavior(descriptor.field0)?.kind==='goal')return yield* createNativeSpecialBreedBehavior(world).executeGoalTask(descriptor,owner,token); //Bunny/Pig module goals
     if(isNativeSnowSceneActColdTable(descriptor.field0))return createNativeSnowSceneActCold(world).executeGoal(descriptor,owner,token);
     if(isNativeBackYardBehaviorTable(descriptor.field0))return createNativeBackYardBehavior(world).executeGoal(descriptor,owner,token,{ownerVirtual,managerVirtual,patchBackYard:(area,...a)=>createNativeSceneAreaVirtuals(world).invoke(area,area.field0,0x11c,...a)}); //Back Yard GoalDistantDogBarking Execute 10001520
+    if(isNativeFamilyRoomBehaviorTable(descriptor.field0))return yield* createNativeFamilyRoomBehaviorRegistration(world).executeGoalTask(descriptor,owner,token,{ownerVirtual,managerVirtualTask,cast:input=>known(input?.execution?.field0)?input:call('castNativeGoalCandidateOwnerToPet',input,0,0x10009750,0x10009770,1)}); //Family Room GoalWatchFire Execute 100027d0
     if(isNativeMusicBoxBehaviorTable(descriptor.field0))return yield* createNativeMusicBoxBehavior(world).executeGoalTask(descriptor,owner,token,{managerVirtual,toyVirtual:(toy,table,slot,...args)=>createNativeToyUpdateVirtuals(world)(toy,table,slot,...args)}); //Music Box goal 2b10; Respond and +1ec
     if(address(descriptor.field0)===0x5be308)return yield* executePlanTask(createNativeGoalCircleTogether(world),owner,token);
     if(address(descriptor.field0)===0x5be8bc)return yield* executePlanTask(createNativeGoalSleepwalk(world),owner,token);
@@ -373,7 +377,7 @@ export function createNativePetGoalDispatch(world) {
     // Goal batch 3 (native-goal-batch-3.js): status machines over the acquire plans.
     const batch3Goal=NATIVE_GOAL_BATCH3_NAMES.get(address(descriptor.field0));
     if(batch3Goal!==undefined)return createNativeGoalBatch3(world,{call,cast:input=>known(input?.execution?.field0)?input:call('castNativeGoalCandidateOwnerToPet',input,0,0x649510,0x6477a0,1),ownerVirtual,managerVirtual})[batch3Goal](owner,token);
-    if(typeof world.executeNativeGoalVirtual!=="function")throw Error(`Native goal dispatch requires executeNativeGoalVirtual (id${mapped}, table0x${Number(address(descriptor.field0)).toString(16)}).`);
+    if(typeof world.executeNativeGoalVirtual!=="function")throw Error(`Native goal dispatch requires executeNativeGoalVirtual (id${mapped}, table${tableLabel(descriptor.field0)}).`);
     return yield* resolveNativeTaskResultTask(call("executeNativeGoalVirtual", descriptor, owner, token));
   }
   //GoalInBasket541460..541555. Rechecks target after the printed priority change.
@@ -771,7 +775,7 @@ export function createNativePetGoalDispatch(world) {
     if (address(descriptor.field0) === 0x5beff8) return yield* executeSSIdlePlanTask(owner, plan);
     if (address(descriptor.field0) === 0x5beb98) return yield* executePlanTask(createNativePlanCaptureSprite(world),owner,plan);
     if(world.executeNativePlanVirtualTask!==undefined)return yield* resolveNativeTaskResultTask(call("executeNativePlanVirtualTask",descriptor,owner,plan));
-    if(typeof world.executeNativePlanVirtual!=="function")throw Error(`Native goal dispatch requires executeNativePlanVirtual (id${mapped}, table0x${Number(address(descriptor.field0)).toString(16)}, phase${plan.field38}).`);
+    if(typeof world.executeNativePlanVirtual!=="function")throw Error(`Native goal dispatch requires executeNativePlanVirtual (id${mapped}, table${tableLabel(descriptor.field0)}, phase${plan.field38}).`);
     return yield* resolveNativeTaskResultTask(call("executeNativePlanVirtual", descriptor, owner, plan));
   }
   // GoalGreetUser53f420..53f54c: face the cursor, then one Metascript.

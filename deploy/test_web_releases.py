@@ -21,9 +21,11 @@ from server.shared.server import handler_for
 from tools.shared.prepare_http_compression import prepare
 
 
-def make_image(root, revision='first', mutate=None, raw_manifest=None):
+def make_image(root, revision='first', mutate=None, raw_manifest=None, oddballz=False):
     entries = {'app': 'app.js', 'worker': 'worker.js', 'voiceWorker': 'voice.js',
                'voiceWorklet': 'worklet.js', 'style': 'style.css'}
+    if oddballz:
+        entries.update(oddballzApp='oddballz-app.js', oddballzStyle='oddballz-style.css')
     bodies = {name: (revision + ':' + name).encode() for name in entries.values()}
     bodies['module.js.map'] = b'{"version":3}'
     bodies['library.LICENSE'] = b'synthetic license'
@@ -41,6 +43,8 @@ def make_image(root, revision='first', mutate=None, raw_manifest=None):
     (directory / 'manifest.json').write_bytes(raw)
     (root / 'current.json').write_text(json.dumps({'format': 'petz-web-current-v1', 'release': identifier}))
     (root / 'index.html').write_text(f'<link href="/releases/{identifier}/style.css"><script type="module" src="/releases/{identifier}/app.js"></script>')
+    if oddballz:
+        (root / 'oddballz.html').write_text(f'<link href="/releases/{identifier}/oddballz-style.css"><script type="module" src="/releases/{identifier}/oddballz-app.js"></script>')
     return identifier, directory, bodies
 
 
@@ -57,6 +61,26 @@ class WebReleaseTests(unittest.TestCase):
             self.assertFalse(releases.voice_worker(f'/releases/{identifier}/worker.js'))
             for tail in ('missing.js', 'manifest.json', '../app.js', '%2e%2e/app.js', 'app.js?x=1'):
                 self.assertIsNone(releases.resolve(f'/releases/{identifier}/{tail}'))
+
+    def test_oddballz_entries_come_together_with_a_page_that_selects_the_release(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            make_image(root / 'petz')
+            self.assertIsNone(WebReleases(root / 'petz').oddballz_index)
+            identifier, _, bodies = make_image(root / 'both', oddballz=True)
+            releases = WebReleases(root / 'both')
+            self.assertEqual(releases.oddballz_index_path, root / 'both' / 'oddballz.html')
+            self.assertIn(f'/releases/{identifier}/oddballz-app.js'.encode(), releases.oddballz_index)
+            selected = releases.resolve(f'/releases/{identifier}/oddballz-app.js')
+            self.assertEqual(selected[0].read(selected[1])[0], bodies['oddballz-app.js'])
+            for key in ('oddballzApp', 'oddballzStyle'):
+                lone, directory, _ = make_image(root / key, oddballz=True, mutate=lambda m: m['entries'].pop(key))
+                with self.subTest(missing=key), self.assertRaisesRegex(ValueError, 'Incomplete'):
+                    load_release(directory, lone)
+            (root / 'both' / 'oddballz.html').write_text('<script type="module" src="/oddballz/app.js"></script>')
+            with self.assertRaisesRegex(ValueError, 'Index'): WebReleases(root / 'both')
+            (root / 'both' / 'oddballz.html').unlink()
+            with self.assertRaises(OSError): WebReleases(root / 'both')
 
     def test_manifest_tampering_and_duplicate_keys_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -245,6 +269,64 @@ class ReleaseHTTPTests(unittest.TestCase):
         self.assertNotIn('ETag', headers)
         for path in (self.prefix + 'unknown.js', self.prefix + '../app.js', '/releases/' + '0' * 64 + '/app.js'):
             self.assertEqual(self.get(path)[0], 404)
+
+
+class OddballzReleaseHTTPTests(unittest.TestCase):
+    def serve(self, chooser):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        image = root / 'image'
+        identifier, _, bodies = make_image(image, 'compressible' * 1000, oddballz=True)
+        releases = WebReleases(image)
+        prepare(image, root / 'gzip', 'engine')
+        compressed = CompressionIndex(image, root / 'gzip', 'engine')
+        base = handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root),
+                           audio_root=root / 'audio', texture_root=root / 'textures',
+                           font_packet_path=root / 'fonts.json', web_root=image, game_chooser=chooser,
+                           runtime_config={}, crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'))
+        server = GameServer(('127.0.0.1', 0), production_handler(base, releases=releases, compression=(compressed,)))
+        thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': .01}, daemon=True)
+        thread.start()
+
+        def close():
+            server.shutdown()
+            server.server_close()
+            thread.join(3)
+            self.assertFalse(thread.is_alive())
+        self.addCleanup(close)
+
+        def get(path, headers=None):
+            connection = HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+            try:
+                connection.request('GET', path, headers=headers or {})
+                response = connection.getresponse()
+                return response.status, dict(response.getheaders()), response.read()
+            finally:
+                connection.close()
+        return get, releases, f'/releases/{identifier}/', bodies
+
+    def test_oddballz_page_and_files_come_from_the_release_with_the_chooser_on(self):
+        get, releases, prefix, bodies = self.serve(True)
+        status, headers, body = get('/oddballz/')
+        self.assertEqual((status, body), (200, releases.oddballz_index))
+        self.assertEqual(headers['Cache-Control'], 'no-cache')
+        self.assertEqual(get('/oddballz/', {'If-None-Match': headers['ETag']})[0], 304)
+        for name in ('oddballz-app.js', 'oddballz-style.css'):
+            status, headers, body = get(prefix + name, {'Accept-Encoding': 'gzip'})
+            self.assertEqual((status, gzip.decompress(body)), (200, bodies[name]))
+            self.assertEqual(headers['Cache-Control'], 'public, max-age=31536000, immutable')
+            self.assertNotIn("'unsafe-eval'", headers['Content-Security-Policy'])
+        # Petz 5's page is the one it was.
+        self.assertEqual(get('/')[2], releases.index)
+
+    def test_oddballz_release_files_are_absent_with_the_chooser_off(self):
+        get, releases, prefix, bodies = self.serve(False)
+        for path in ('/oddballz/', prefix + 'oddballz-app.js', prefix + 'oddballz-style.css'):
+            status, headers, _ = get(path)
+            self.assertEqual((status, headers['Cache-Control']), (404, 'no-store'), path)
+        self.assertEqual(get(prefix + 'app.js')[::2], (200, bodies['app.js']))
+        self.assertEqual(get('/')[2], releases.index)
 
 
 if __name__ == '__main__': unittest.main()

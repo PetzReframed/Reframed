@@ -1,7 +1,7 @@
 // The Jukebox: the panel of Petz 5's Music Box, which Oddballz's Pop Box uses too (web/oddballz/pop-box-jukebox.js).
 // The game behind it is the caller's: runtime() answers snapshot(session) and command(session,action,index).
 import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
-import {browserWheelDelta,trackbarWheelLines} from './browser-trackbar-wheel.js';
+import {soundLevelRow} from './browser-trackbar-wheel.js';
 const styled=new WeakSet();
 // Scoped to the Jukebox: the page's form rules (style.css: rounded borders, a 3-pixel tan focus
 // ring) stay off the classic window. The track list is a classic list box: whole 13-pixel rows,
@@ -43,26 +43,34 @@ const NEXT_REPEAT=Object.freeze({all:'one',one:'off',off:'all'});
 // on what it adds is its own: the list takes only a press on a row itself.
 export function createBrowserMusicBoxJukebox({container,runtime,sound,i18n,storage=null,titleKey='jukebox.title',extras=null,rows=null}){
  const doc=container.ownerDocument,view=doc.defaultView,{t}=i18n,store=storage??(()=>{try{return view.localStorage??null;}catch{return null;}})();let repeat='all',active=null,volumeRevision=0,volumePending=null,volumeWriting=false,lastVolume=null;
+ // The Music volume is Sound Options' Music level: one value and one row (soundLevelRow), and each window follows the
+ // other while both are open (sound().subscribe, when the game's levels have it).
  async function volumeDrain(){
   if(volumeWriting)return;volumeWriting=true;
   try{while(volumePending!==null){const value=volumePending,revision=volumeRevision;volumePending=null;
-   try{const next=await sound().apply({musicVolume:value});if(active&&revision===volumeRevision){active.volume.value=String(next.musicVolume);active.output.textContent=t('soundOptions.percent',{value:next.musicVolume});}}
+   try{const next=await sound().apply({musicVolume:value});if(active&&revision===volumeRevision)active.level.show(next.musicVolume);}
    catch(error){if(active&&revision===volumeRevision)active.error.textContent=String(error?.message??error);}
   }}finally{volumeWriting=false;}
  }
- function close(){const p=active;if(!p)return;active=null;view.clearTimeout(p.timer);p.cleanup?.();p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();}
+ function close(){const p=active;if(!p)return;active=null;view.clearTimeout(p.timer);p.cleanup?.();p.unsubscribe?.();p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();}
  function open(initial){
   close();try{repeat=jukeboxRepeatMode(store?.getItem(BROWSER_JUKEBOX_REPEAT_KEY));}catch{repeat='all';}const overlay=doc.createElement('div'),previous=doc.activeElement,{dialog,body}=classicPortPanel(doc,t(titleKey),close,t('dialog.closeWindow'));style(doc);
   overlay.dataset.jukebox='';Object.assign(overlay.style,{position:'absolute',inset:'0',zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box'});
   dialog.setAttribute('role','dialog');dialog.setAttribute('aria-label',t(titleKey));dialog.setAttribute('aria-modal','true');dialog.tabIndex=-1;
-  const label=doc.createElement('div'),frame=doc.createElement('div'),list=doc.createElement('div'),status=doc.createElement('p'),error=doc.createElement('p'),buttons=doc.createElement('div'),volumeLabel=doc.createElement('label'),volumeText=doc.createElement('span'),volume=doc.createElement('input'),output=doc.createElement('output'),footer=doc.createElement('div');
+  const label=doc.createElement('div'),frame=doc.createElement('div'),list=doc.createElement('div'),status=doc.createElement('p'),error=doc.createElement('p'),buttons=doc.createElement('div'),footer=doc.createElement('div');
   label.textContent=t('jukebox.tracks');label.style.marginBottom='3px';frame.className='nd-sunken';Object.assign(frame.style,{padding:'2px',background:'#fff'});
   list.className='nd-list nd-scroll';list.tabIndex=0;list.setAttribute('role','listbox');list.setAttribute('aria-label',t('jukebox.tracks'));frame.append(list);label.addEventListener('click',()=>list.focus());
-  buttons.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:7px';volume.type='range';volume.min=0;volume.max=100;volume.step=1;volume.setAttribute('aria-label',t('soundOptions.channel.music'));volumeText.textContent=t('soundOptions.channel.music');Object.assign(volumeLabel.style,{display:'flex',alignItems:'center',gap:'6px',flexWrap:'wrap',marginTop:'10px'});Object.assign(volume.style,{flex:'1 1 120px',minWidth:'80px',maxWidth:'240px'});Object.assign(output.style,{minWidth:'40px',fontVariantNumeric:'tabular-nums'});volumeLabel.append(volumeText,volume,output);
+  buttons.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:7px';
+  const setVolume=value=>{volumeRevision++;volumePending=value;lastVolume=value;void volumeDrain();};
+  // Sound Options' own row for a level, with its wheel (browser-trackbar-wheel.js).
+  const level=soundLevelRow(doc,t('soundOptions.channel.music'),value=>t('soundOptions.percent',{value}),setVolume);level.row.style.marginTop='10px';
   status.setAttribute('role','status');error.setAttribute('role','alert');Object.assign(status.style,{flex:'1 1 auto',margin:'0'});Object.assign(error.style,{margin:'6px 0 0',color:'#a00000',whiteSpace:'pre-wrap'});Object.assign(footer.style,{display:'flex',alignItems:'center',gap:'6px',marginTop:'10px'});
   const own=extras?doc.createElement('div'):null;if(own){own.dataset.jukeboxExtras='';own.style.marginTop='10px';extras({doc,node:own,button:text=>classicPushButton(doc,text),close});}
-  body.append(label,frame,buttons,volumeLabel,...(own?[own]:[]),error,footer);overlay.append(dialog);container.append(overlay);
-  const p={overlay,dialog,previous,session:initial.session,timer:null,busy:false,pending:null,revision:0,shown:-1,toggle:null,sync:false,state:initial,volume,output,error};active=p;
+  body.append(label,frame,buttons,level.row,...(own?[own]:[]),error,footer);overlay.append(dialog);container.append(overlay);
+  const p={overlay,dialog,previous,session:initial.session,timer:null,busy:false,pending:null,revision:0,shown:-1,toggle:null,sync:false,state:initial,level,error};active=p;
+  // A level written in another window shows here at once. Not while a move of this bar is being written or waits:
+  // that write is the later one and shows its own result (so the bar's own writes are never shown back to it).
+  p.unsubscribe=sound().subscribe?.(next=>{if(volumeWriting||volumePending!==null)return;volumeRevision++;lastVolume=next.musicVolume;level.show(next.musicVolume);});
   // Phone widths: the whole visible window, as the other port panels; otherwise the visible part of the game.
   const fit=()=>{const row=list.children[0]?.offsetHeight,available=overlay.clientHeight-2*parseFloat(overlay.style.padding);if(!(row>0)||!(available>0))return;const chrome=dialog.offsetHeight-body.clientHeight+body.scrollHeight-list.offsetHeight,height=jukeboxListRows(available-chrome,row)*row+'px';if(list.style.height!==height){list.style.height=height;reveal(p.shown);}};
   const position=()=>{if(active!==p)return;const narrow=view.innerWidth<NARROW,r=container.getBoundingClientRect?.();if(!r&&!narrow)return;
@@ -103,10 +111,6 @@ export function createBrowserMusicBoxJukebox({container,runtime,sound,i18n,stora
   list.addEventListener('click',e=>choose([...list.children].indexOf(e.target)));
   list.addEventListener('dblclick',e=>{if([...list.children].includes(e.target))command('play');});
   list.addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey)return;const row=list.children[0]?.offsetHeight,page=row>0?Math.round(list.clientHeight/row):8,next=jukeboxListKey(e.key,{index:p.shown,count:list.children.length,page,names:p.state.tracks});if(next===null)return;e.preventDefault();choose(next);});
-  const setVolume=value=>{volumeRevision++;volumePending=value;lastVolume=value;output.textContent=t('soundOptions.percent',{value});void volumeDrain();};
-  volume.addEventListener('input',()=>setVolume(Number(volume.value)));
-  // The wheel moves the trackbar as in Sound Options (browser-trackbar-wheel.js).
-  const wheel={wheel:0};volume.addEventListener('wheel',e=>{e.preventDefault();const value=Math.max(0,Math.min(100,Number(volume.value)+trackbarWheelLines(wheel,browserWheelDelta(e))));if(String(value)===volume.value)return;volume.value=String(value);setVolume(value);},{passive:false});
   for(const type of ['pointerdown','pointerup','pointermove','click','dblclick','wheel','keyup'])overlay.addEventListener(type,e=>e.stopPropagation());
   // A press beside the window keeps the focus (and so Escape and Tab) inside it.
   overlay.addEventListener('mousedown',e=>{if(e.target===overlay)e.preventDefault();});
@@ -117,8 +121,8 @@ export function createBrowserMusicBoxJukebox({container,runtime,sound,i18n,stora
    if(active===p)p.timer=view.setTimeout(poll,250);
   }
   paint(initial);position();list.focus();command('repeat');const initialVolumeRevision=volumeRevision;
-  if(volumeWriting||volumePending!==null){volume.value=String(lastVolume);output.textContent=t('soundOptions.percent',{value:lastVolume});}
-  else void Promise.resolve(sound().snapshot()).then(value=>{if(active!==p||volumeRevision!==initialVolumeRevision)return;volume.value=String(value.musicVolume);output.textContent=t('soundOptions.percent',{value:value.musicVolume});},e=>{if(active===p)error.textContent=String(e?.message??e);});p.timer=view.setTimeout(poll,250);
+  if(volumeWriting||volumePending!==null)level.show(lastVolume);
+  else void Promise.resolve(sound().snapshot()).then(value=>{if(active!==p||volumeRevision!==initialVolumeRevision)return;level.show(value.musicVolume);},e=>{if(active===p)error.textContent=String(e?.message??e);});p.timer=view.setTimeout(poll,250);
  }
  return Object.freeze({open,close,dispose:close,isOpen:()=>active!==null});
 }

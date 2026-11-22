@@ -850,7 +850,8 @@ test('the background ticker gives turns from a worker while started, falls back 
  const made=[],timers=new Map();let turns=0,serial=0;
  class Worker{constructor(url){this.url=String(url);made.push(this);}postMessage(period){this.period=period;}terminate(){this.ended=true;}}
  const win={setInterval(fn,ms){timers.set(++serial,[fn,ms]);return serial;},clearInterval(id){timers.delete(id);}};
- const ticker=page.createOddballzBackgroundTicker(win,()=>turns++,{Worker});
+ let period=30;
+ const ticker=page.createOddballzBackgroundTicker(win,()=>turns++,{Worker,period:()=>period});
  assert.equal(made.length,0);assert.equal(ticker.running,false);
  ticker.start();ticker.start();
  assert.equal(made.length,1);assert.match(made[0].url,/\/web\/oddballz\/background-ticker-worker\.js$/);
@@ -861,11 +862,14 @@ test('the background ticker gives turns from a worker while started, falls back 
  // A worker the browser refuses: the page's own timer, at the same period.
  ticker.start();made[1].onerror({});
  assert.equal(made[1].ended,true);assert.deepEqual([...timers.values()].map(([,ms])=>ms),[30]);
+ // The period is the game speed's when the ticker starts (Options > Game Speed).
+ ticker.stop();period=55;ticker.start();assert.equal(made[2].period,55);made[2].onerror({});
+ assert.deepEqual([...timers.values()].map(([,ms])=>ms),[55]);
  [...timers.values()][0][0]();assert.equal(turns,3);
  ticker.stop();assert.equal(timers.size,0);
  // No workers at all, and a constructor that throws.
  for(const Refused of [null,class{constructor(){throw Error('refused');}}]){
-  const own=page.createOddballzBackgroundTicker(win,()=>turns++,{Worker:Refused});
+  const own=page.createOddballzBackgroundTicker(win,()=>turns++,{Worker:Refused,period:()=>period});
   own.start();assert.equal(timers.size,1);own.stop();assert.equal(timers.size,0);
  }
  // The worker itself: one empty message a period until the page ends it; it runs nothing of the game.

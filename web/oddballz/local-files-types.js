@@ -16,27 +16,87 @@
 //   (sound-wave.js readOddballzWaveFormat). A song a player added before this store existed was kept as the file as
 //   given (storage.js, the old row), with the looser checks of that time: it is moved here byte for byte, never
 //   rewritten and never refused by the rule for new songs. Every song the first rule makes passes the second.
+// - Palettes (the folder's id is 'colours': Petz 5's folder has other words under 'palettes'): colour palettes for the
+//   playpen. A palette is the file Petz 5's Palettes folder takes, read by the same reader
+//   (../shared/browser-palette-file.js): an uncompressed 8-bit Windows bitmap with all 256 colours, under a plain name
+//   that ends in .bmp. The original has one palette for everything it draws (art.js readOddballzPalette) and no file
+//   of an egg names another, so a palette here is for the whole playpen: the ticked one's colours are the ones the
+//   playpen is shown in (local-files-runtime.js), and the bytes are stored as given. A stored palette is checked as a
+//   new one.
+// - Skinz (the folder's id is 'shelf') and Toyz ('toys'): a player's pictures in place of the game's own for the Toy
+//   Shelf and for the toys, as a file of Petz 5's that is named like one of the game's takes its place. The game draws
+//   these from filmstrips (\art\flmstrps\Shlf.flm and the others: ODDBALLZ_PICTURE_STEMS); a picture here is one
+//   filmstrip's sheet, the 8-bit bitmap the project keeps a filmstrip as (art.js oddballzSheetFrames), under the
+//   filmstrip's name: SHLF.bmp replaces the shelf's. The name decides what a bitmap is: one named like a filmstrip is
+//   its picture, any other is a palette. The checks here are of the file alone (an uncompressed 8-bit bitmap with all
+//   256 colours and all its pixels); that it has the size of the game's own sheet is checked against the served
+//   game's frame table where the picture is added and again where it is used (local-files-page.js,
+//   local-files-runtime.js). The bytes are stored as given.
 // A new kind needs a row in ODDBALLZ_LOCAL_FILE_KINDS (its folder and ending), a folder that accepts it, and its two
 // checks here; the store and the runtime read this table.
 import {LOCAL_FILE_HEAD_BYTES,LocalFileError,checkLocalFileBytes,localFileNameWith,localWaveFile,localCompressedMusic,cleanLocalWave} from '../shared/browser-local-files-core.js';
+import {PALETTE_FILE_LIMITS,PaletteFileError,paletteFileName,readPaletteFile} from '../shared/browser-palette-file.js';
 import {readOddballzWaveFormat} from './sound-wave.js';
 import {popBoxCapacity,popBoxImportBytes,popBoxSongPath} from './pop-box-tunes.js';
 const reject=(code,detail)=>{throw new LocalFileError(code,detail);};
 // The folders, in the window's order (File > Local Files...: local-files-page.js). accepts: the kind a folder takes.
 // path: where the game has its files (a song is '\songs\<name>' in the box's list). switch: its rows have a check box
-// (a song's is the Pop Box's tick). external: what is added goes into the game's own storage and the store keeps no
+// (a song's is the Pop Box's tick, a palette's says which one the playpen is shown in). external: what is added goes into the game's own storage and the store keeps no
 // file of it (an egg profile is read into its egg's saved rows: egg-profile-page.js), as Petz 5's pets.
-// Eggs (a fan-made egg's .esp, stage B3) is the row to come: a third folder here whose files the store keeps, with its
+// Eggs (a fan-made egg's .esp, stage B3) is the row to come: another folder here whose files the store keeps, with its
 // kind in ODDBALLZ_LOCAL_FILE_KINDS and its two checks below; the window and the store need nothing else for it.
 export const ODDBALLZ_LOCAL_FILE_FOLDERS=Object.freeze([
  {id:'songs',path:'\\songs',accepts:'music',switch:true},
  {id:'profiles',accepts:'profile',external:true},
+ {id:'colours',accepts:'palette',switch:true},
+ {id:'shelf',accepts:'shelf',switch:true},
+ {id:'toys',accepts:'toy',switch:true},
 ].map(Object.freeze));
 export const ODDBALLZ_LOCAL_FILE_KINDS=Object.freeze({
  music:Object.freeze({folder:'songs',extension:'.wav'}),
+ palette:Object.freeze({folder:'colours',extension:'.bmp'}),
+ shelf:Object.freeze({folder:'shelf',extension:'.bmp'}),
+ toy:Object.freeze({folder:'toys',extension:'.bmp'}),
 });
 export const oddballzLocalFileFolder=id=>ODDBALLZ_LOCAL_FILE_FOLDERS.find(folder=>folder.id===id)??null;
-const SONGS=oddballzLocalFileFolder('songs');
+const SONGS=oddballzLocalFileFolder('songs'),PALETTES=oddballzLocalFileFolder('colours');
+// The filmstrips a player's picture can replace, by folder: the Toy Shelf's own two (the shelf with all its
+// parts, and the funnel) and the toys' (physical-owner.js, raygun.js and quark.js ask for each by its path).
+export const ODDBALLZ_PICTURE_STEMS=Object.freeze({shelf:Object.freeze(['SHLF','FUNL']),toys:Object.freeze(['BALL','DROP','FIRE','FOOD','JACK','MAGN','MOLE','QURK','RBUL','RGUN','VIEW','WIND'])});
+export const ODDBALLZ_PICTURE_BYTES=8*1024*1024;
+// What a picture of that file name replaces: {folder, kind, stem, name}, name being the name it is kept under
+// (SHLF.bmp); null for a name that is no filmstrip's.
+export function oddballzPictureTarget(name){
+ const stem=/^([a-z0-9]{1,8})\.bmp$/i.exec(String(name).replace(/^.*[\\/]/,''))?.[1].toUpperCase();
+ for(const [folder,stems] of Object.entries(ODDBALLZ_PICTURE_STEMS))if(stems.includes(stem))return{folder,kind:oddballzLocalFileFolder(folder).accepts,stem,name:stem+ODDBALLZ_LOCAL_FILE_KINDS.shelf.extension};
+ return null;
+}
+// A picture by its header and its size: the 54-byte header of an uncompressed 8-bit bitmap, bottom-up, a colour table
+// of 256 and all its pixels. Answers its width and height, or null.
+function pictureSize(head,size){
+ if(head.length<54||head[0]!==66||head[1]!==77)return null;
+ const d=new DataView(head.buffer,head.byteOffset,head.byteLength),width=d.getInt32(18,true),height=d.getInt32(22,true),data=d.getUint32(10,true);
+ if(d.getUint32(14,true)!==40||d.getUint16(26,true)!==1||d.getUint16(28,true)!==8||d.getUint32(30,true)!==0||d.getUint32(46,true)%256||width<1||height<1||data<54+1024||size<data+(width+3&~3)*height)return null;
+ return{width,height};
+}
+function picture(target,bytes){
+ if(bytes.length>ODDBALLZ_PICTURE_BYTES)reject('too-large',String(ODDBALLZ_PICTURE_BYTES/1024/1024));
+ const size=pictureSize(bytes,bytes.length);if(!size)reject('picture-format');
+ return{kind:target.kind,folder:target.folder,name:target.name,bytes,info:{stem:target.stem,...size},converted:false};
+}
+// The name a palette keeps: the given name with ".bmp", which must be a palette file's name (Petz 5's rule). The
+// reader's refusals are passed on under their own codes (palette-...: Petz 5's sentences, customBreeds.refused.<code>).
+const passed=error=>{if(error instanceof PaletteFileError)reject(error.code,error.detail);throw error;};
+export function oddballzPaletteFileName(name){
+ const fileName=localFileNameWith(name,ODDBALLZ_LOCAL_FILE_KINDS.palette.extension);
+ try{paletteFileName(fileName);}catch(error){passed(error);}
+ return fileName;
+}
+// A palette: info.table is its colour table (1024 bytes: blue, green, red, 0 for each of the 256).
+function palette(name,bytes){
+ const fileName=oddballzPaletteFileName(name);
+ try{return{kind:'palette',folder:PALETTES.id,name:fileName,bytes,info:{table:readPaletteFile(bytes)},converted:false};}catch(error){passed(error);}
+}
 // A song's name in the box's list, and back: '\songs\<name>' is the store's file <name> of the songs folder; null for
 // a path that is not one.
 export const oddballzSongPath=name=>SONGS.path+'\\'+name;
@@ -48,6 +108,7 @@ const same=(a,b)=>a===b||a.length===b.length&&a.every((value,index)=>value===b[i
 // is stored (the rewritten WAVE file) and converted says whether they differ from the file as given.
 export function identifyOddballzLocalFile(name,bytes){
  checkLocalFileBytes(bytes);
+ if(bytes[0]===66&&bytes[1]===77){const target=oddballzPictureTarget(name);return target?picture(target,bytes):palette(name,bytes);} //"BM": a bitmap named like a filmstrip is its picture; any other is a palette or is refused as one
  if(!localWaveFile(bytes)){
   const music=localCompressedMusic(bytes,(String(name).match(/\.[^.\\/]+$/)?.[0]??'').toLowerCase());
   if(music)reject('wave-compressed',music);
@@ -63,6 +124,15 @@ const kept=folder=>{const place=oddballzLocalFileFolder(folder);return Boolean(p
 export function checkOddballzLocalFile(folder,name,bytes){
  if(!kept(folder))reject('folder',String(folder));
  if(!(bytes instanceof Uint8Array)||!bytes.length)reject('stored','bytes');
+ if(folder===PALETTES.id){
+  let found;try{found=palette(name,bytes);}catch(error){reject('stored',error?.code==='name'||error?.code==='palette-name'?'name':'kind');}
+  if(found.name!==name)reject('stored','name');
+  return found;
+ }
+ if(Object.hasOwn(ODDBALLZ_PICTURE_STEMS,folder)){
+  const target=oddballzPictureTarget(name);if(target?.folder!==folder||target.name!==name)reject('stored','name');
+  try{return picture(target,bytes);}catch{reject('stored','kind');}
+ }
  if(typeof name!=='string'||!listed(name))reject('stored','name');
  const format=readOddballzWaveFormat(bytes);if(!format)reject('stored','kind');
  return{kind:'music',folder,name,bytes,info:{channels:format.channels,rate:format.rate,bits:format.bits,seconds:format.frames/format.rate},converted:false};
@@ -73,6 +143,19 @@ export function checkOddballzLocalFile(folder,name,bytes){
 export function checkOddballzLocalFileHead(folder,name,head,size){
  if(!kept(folder))reject('folder',String(folder));
  if(!(head instanceof Uint8Array)||!Number.isSafeInteger(size)||size<1||head.length<Math.min(size,LOCAL_FILE_HEAD_BYTES))reject('stored','size');
+ if(folder===PALETTES.id){
+  // A stored palette by its header: the bitmap the reader takes, large enough for its 256 colours.
+  let named=null;try{named=oddballzPaletteFileName(name);}catch{}
+  if(named!==name)reject('stored','name');
+  const d=new DataView(head.buffer,head.byteOffset,head.byteLength);
+  if(head.length<54||head[0]!==66||head[1]!==77||d.getUint32(14,true)!==40||d.getUint16(26,true)!==1||d.getUint16(28,true)!==8||d.getUint32(30,true)!==0||size<54+1024||size>PALETTE_FILE_LIMITS.fileBytes)reject('stored','head');
+  return;
+ }
+ if(Object.hasOwn(ODDBALLZ_PICTURE_STEMS,folder)){
+  const target=oddballzPictureTarget(name);if(target?.folder!==folder||target.name!==name)reject('stored','name');
+  if(size>ODDBALLZ_PICTURE_BYTES||!pictureSize(head,size))reject('stored','head');
+  return;
+ }
  if(typeof name!=='string'||!listed(name))reject('stored','name');
  if(!localWaveFile(head))reject('stored','head');
 }
@@ -81,7 +164,7 @@ export function checkOddballzLocalFileHead(folder,name,head,size){
 // player's together), checked by the store inside the transaction that adds a song, so two pages cannot pass them
 // together. Without it (the move of the songs a player already has) the folder has none.
 export const oddballzLocalFileKinds=({stockSongs=null}={})=>Object.freeze({kept,check:checkOddballzLocalFile,checkStored:checkOddballzLocalFile,checkHead:checkOddballzLocalFileHead,
- pictured:()=>false,sounded:folder=>oddballzLocalFileFolder(folder)?.accepts==='music',whole:()=>true,
+ pictured:folder=>['palette','shelf','toy'].includes(oddballzLocalFileFolder(folder)?.accepts),sounded:folder=>oddballzLocalFileFolder(folder)?.accepts==='music',whole:()=>true,
  folderLimits:folder=>Number.isInteger(stockSongs)&&folder===SONGS.id?{files:Math.max(0,popBoxCapacity-stockSongs),totalBytes:popBoxImportBytes}:null});
 // The sentence for a refusal (Petz 5's own, content/ui-en.json localFiles.refused.<code>); a code without a sentence
 // reads as "could not be stored".
@@ -89,5 +172,6 @@ const REFUSALS=new Set(['too-large','empty','unreadable','wave-damaged','wave-co
 export function oddballzLocalFileRefusal(error,t){
  const code=typeof error?.code==='string'?error.code:'other',detail=String(error?.detail??'').slice(0,80);
  if(code==='name')return t('localFiles.refused.name.'+(['empty','length','characters'].includes(detail)?detail:'characters'));
+ if(['palette-name','palette-file','palette-size','palette-format','palette-colours'].includes(code))return t('customBreeds.refused.'+code,{detail});
  return t('localFiles.refused.'+(REFUSALS.has(code)?code:'other'),{detail});
 }

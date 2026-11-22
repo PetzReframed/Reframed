@@ -17,6 +17,20 @@ class WatchFireEvidence(unittest.TestCase):
   self.assertEqual(p.get_data(0x2739,6),bytes.fromhex('ff90ec020000'))
   self.assertEqual(p.get_data(0x27c2,5),bytes.fromhex('e955fbffff'))
 
+ def test_execute_body_plans_and_actions(self):
+  import pefile
+  root=Path(os.environ['PETZ_GAME_DIR']);p=pefile.PE(str(root/'Resource'/'Area'/'Family Room.env'))
+  # vtable 6d04 +4 Execute 100027d0..10002941 (ret 8), then padding.
+  self.assertEqual(struct.unpack('<I',p.get_data(0x6d08,4))[0],0x100027d0)
+  self.assertEqual(hashlib.sha256(p.get_data(0x27d0,0x172)).hexdigest(),'458b2847db65c906b191b2b525f8bcd6a2974273916f051d94cd63be7aeb4628')
+  self.assertEqual(p.get_data(0x293f,8),bytes.fromhex('c208009090909090'))
+  imports={x.address:x.name for d in p.DIRECTORY_ENTRY_IMPORT for x in d.imports}
+  self.assertEqual(imports[0x1000601c],b'rand');self.assertEqual(imports[0x1000600c],b'__RTDynamicCast');self.assertEqual(p.get_data(0x4c6e,6),bytes.fromhex('ff250c600010'))
+  # Plan 34 with -4; plan 53 with actions 489 (fire put out) and 457/456 (watching).
+  self.assertEqual(p.get_data(0x28db,7),bytes.fromhex('c7464422000000'));self.assertEqual(p.get_data(0x2928,7),bytes.fromhex('c74668fcffffff'))
+  self.assertEqual(p.get_data(0x2873,14),bytes.fromhex('c7464435000000c74668e9010000'))
+  self.assertEqual(p.get_data(0x28b9,5),bytes.fromhex('b8c9010000'));self.assertEqual(p.get_data(0x28c3,5),bytes.fromhex('b8c8010000'))
+
  def test_goal_name_buffer_and_all32_imports(self):
   import pefile,json,re
   root=Path(os.environ['PETZ_GAME_DIR']);exe=pefile.PE(str(root/'Petz 5.exe'))

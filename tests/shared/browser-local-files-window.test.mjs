@@ -61,6 +61,15 @@ test('the window lists the folders and the chosen folder’s rows, and offers on
  v.button('localFiles.action.close').click();assert.equal(g.panel.isOpen,false);assert.equal(v.overlay(),null);assert.ok(g.calls.includes('close'));
 });
 
+test('a game’s own control stands at the toolbar’s right end, opposite the four buttons; without one the toolbar has only them',async()=>{
+ const plain=game({rows:ROWS()});await plain.panel.open();
+ assert.deepEqual(plain.view.one('[data-local-files-toolbar]').children.map(node=>node.tagName),['BUTTON','BUTTON','BUTTON','BUTTON','INPUT']);assert.equal(plain.view.all('select').length,0);
+ let made=null;const g=game({rows:ROWS(),options:{tool:doc=>{made=doc.createElement('label');made.append(doc.createElement('select'));return made;}}});await g.panel.open();
+ const toolbar=g.view.one('[data-local-files-toolbar]');
+ assert.deepEqual(toolbar.children.map(node=>node.tagName),['BUTTON','BUTTON','BUTTON','BUTTON','INPUT','LABEL']);assert.equal(toolbar.children.at(-1),made);assert.equal(made.style.marginLeft,'auto');
+ assert.deepEqual(toolbar.children.slice(0,4).map(node=>node.textContent),['localFiles.action.upload','localFiles.action.download','localFiles.action.rename','localFiles.action.delete']);
+});
+
 test('a folder’s actions are the game’s to withhold, and no download is offered without a way to give one',async()=>{
  const g=game({rows:ROWS(),hooks:()=>({downloads:folder=>folder!=='other',renames:()=>false,deletes:folder=>folder==='other'})}),v=g.view;
  await g.panel.open();

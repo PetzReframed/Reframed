@@ -33,8 +33,8 @@ from pathlib import Path, PurePosixPath
 
 from tools.petz.assets import fonts as font_files, pictures, sounds_flac, tables
 from tools.petz.assets.add import load_index, mark_same, text_entries
-from tools.petz.assets.build import BuildError, module_bytes, read_file
-from tools.petz.assets.extract import asset_row, entry_row, module_json, put
+from tools.petz.assets.build import BuildError, module_bytes, place, read_file
+from tools.petz.assets.extract import asset_row, entry_row, module_json, outside_records, put
 from tools.petz.assets.index import write_index
 from tools.petz.assets.kinds import RAW, Entry, is_preview, kinds as registered_kinds
 from tools.petz.assets.pe import read_pe, relayout, split
@@ -57,6 +57,8 @@ def tree_relative(path: str | Path, game: Path) -> str:
         full = (candidate if candidate.is_absolute() else base / candidate).resolve()
         if full.is_relative_to(game) and full.exists():
             return full.relative_to(game).as_posix()
+        if full.is_relative_to(game.parent) and full.exists():  # beside the tree: a module file kept outside it
+            return "../" + full.relative_to(game.parent).as_posix()
     raise AcceptError(f"{path} is not a file of the asset tree {game}")
 
 
@@ -120,6 +122,8 @@ class Session:
         modules = {row["tree"]: row for row in self.index["modules"]}
         plain = {row["tree"]: row for row in self.index["files"]}
         assets = {row["path"]: row for row in self.index["assets"]}
+        # A module file kept outside the tree (tree.py OUTSIDE) is also named by the place it is stored at.
+        assets |= {row["storedAt"]: row for row in self.index["assets"] if row.get("storedAt", "").startswith("../")}
         fonts = {f"fonts/{name}" for name in self.index["fonts"]["files"]}
         touched, files, font, table_files = {}, [], False, []
         for path in paths:
@@ -137,7 +141,7 @@ class Session:
                 if row["kind"] == "tables":
                     table_files.append(name)
                     continue
-                touched.setdefault(row["module"], set()).add(name.removeprefix(row["module"] + "/"))
+                touched.setdefault(row["module"], set()).add(row["path"].removeprefix(row["module"] + "/"))
             elif any(name.startswith(tree + "/") for tree in modules):
                 raise AcceptError(f"{name} is not one of its module's files (index.json lists them)")
             else:
@@ -154,14 +158,14 @@ class Session:
             row = plain.get(sound) or assets.get(sound)
             if row is None or (sound in plain and "sound" not in row) or (sound in assets and row["kind"] != "sounds"):
                 raise AcceptError(f"{name}: the tree has no sound {PurePosixPath(sound).name} in its place to take it as")
-            self.dropped[sound] = (self.game / name).read_bytes()
+            self.dropped[row.get("path", sound)] = (self.game / name).read_bytes()  # a module file by its module path
             self.delete(self.game / name)
             return sound
         picture = pictures.stored_name(name)
         row = plain.get(picture) or assets.get(picture)
         if row is None or (picture in plain and "picture" not in row) or (picture in assets and row["kind"] in ("pe", "tables")):
             raise AcceptError(f"{name}: the tree has no picture {PurePosixPath(picture).name} in its place to take it as")
-        self.dropped[picture] = (self.game / name).read_bytes()
+        self.dropped[row.get("path", picture)] = (self.game / name).read_bytes()  # a module file by its module path
         self.delete(self.game / name)
         return picture
 
@@ -250,7 +254,7 @@ class Session:
         for path in sorted(heard):
             if path in current and current[path]["sha256"] == digest(new_files[path]) and (tree, path) not in self.repack:
                 records[path] = current[path]
-                new_files[path] = (self.game / tree / path).read_bytes()
+                new_files[path] = read_file(self.game, tree, path, doc.get("shared", {}))
             else:
                 fresh.add(path)
         try:
@@ -275,7 +279,7 @@ class Session:
         for path in sorted(held):
             if path in current and current[path]["sha256"] == digest(new_files[path]) and (tree, path) not in self.repack:
                 records[path] = current[path]
-                new_files[path] = (self.game / tree / path).read_bytes()
+                new_files[path] = read_file(self.game, tree, path, doc.get("shared", {}))
             else:
                 fresh.add(path)
         try:
@@ -380,7 +384,7 @@ class Session:
         reverted = all(digest(payloads[e]) == original_rows[e.key]["sha256"] for e in entries)
         # The files: what the converters wrote (previews too, untracked), and the tree's records of them.
         for path, payload in sorted(new_files.items()):
-            self.write(game / tree / path, payload)
+            self.write(game / place(tree, path, doc.get("shared", {})), payload)
         assets = [r for r in self.index["assets"] if r["module"] == tree]
         recorded = {r["path"].removeprefix(tree + "/"): r for r in assets}
         for entry, new in renames.items():
@@ -464,7 +468,7 @@ class Session:
             for old, new in renamed.items():
                 self.write(game / tree / new, new_parts[old])
             doc["pe"] = description
-            doc["shared"] = {path: copy for path, copy in shared.items() if path in keep}
+            doc["shared"] = {path: copy for path, copy in shared.items() if path in keep or path not in parts}
             if not doc["shared"]:
                 doc.pop("shared")
             for entry in entries:
@@ -484,7 +488,9 @@ class Session:
             self.order_assets()
         self.order_assets()
         self.write(game / tree / "module.json", module_json(doc))
-        self.accepted += [{"file": f"{tree}/{entry.file}", "resource": list(entry.key), "size": len(payloads[entry]),
+        for path, payload in outside_records(tree, doc, self.palettes).items():
+            self.write(game / path, payload)
+        self.accepted +=[{"file": f"{tree}/{entry.file}", "resource": list(entry.key), "size": len(payloads[entry]),
                            "originalSize": original_rows[entry.key]["size"]} for entry in changed]
         if changed or reverted:
             self.log(f"{tree}: accepted {len(changed)} changed resources" + (" (all original again)" if reverted else ""))

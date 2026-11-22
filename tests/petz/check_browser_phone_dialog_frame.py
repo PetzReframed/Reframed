@@ -28,7 +28,8 @@ is taller a finger moved up over it scrolls it and it keeps its place; every row
 frame and on top; the Custom Scenes submenu's rows are as high and it lies inside the frame; and a touch on a room's
 row travels there (Family Room, Adoption Center, Family Room, Wild West, whose row is below the fold sideways, and
 Adoption Center again).
-The game is then closed (its own Exit), and at 412x915 and 844x390 the page's own File menu opens Local Files: it lies on
+The game is then closed (its own Exit), and at 412x915 and 844x390 the page's own File menu opens the Picture Gallery
+(that menu has no Local Files row): it lies on
 the screen, below that menu's bar and clear of the touch bar (where the page shows one then), and its Close is pressed.
 The closed game holds nothing (check_held), the About Area icons included: the original never deletes the icon that
 dialog paints; the port does (bug-fixes.md, "About Area leaks its icon bitmap on every paint").
@@ -72,7 +73,7 @@ CASES = [
     ('mods', 'Options', 'Mods...', PANEL.format('mods'), None, None),
     ('local-files', 'File', 'Local Files...', PANEL.format('local-files'), None, None),
     ('how-to-order', 'Help', 'How To Order...', '[data-native-dialog-id="2000"]', None, 'text=OK'),
-    ('startup-screens', 'Help', 'Startup Screens...', '[data-native-dialog-id="2006"]', None, 'text=Done'),
+    ('startup-screens', 'Help', 'Startup Screens...', '[data-native-dialog-id="2006"]', None, 'text=Play'),  # the Welcome page closes with Play (it has no Done)
     ('about-area', 'Help', 'About Area...', '[data-native-dialog-id="190"]', None, None),
     ('about', 'Help', 'About...', '[data-native-dialog-id="129"]', None, None),
     ('licence', 'Help', 'Licence...', '[data-licence] [role=dialog]', None, None),
@@ -262,14 +263,16 @@ def check_held(held, findings):
 
 
 def check_closed(page, size, out, findings):
-    """The game closed: the page's own File menu opens Local Files, which lies on the screen below that menu's bar and
-    clear of the touch bar; its Close is pressed."""
-    label = f'{size[0]}x{size[1]} local-files (game closed)'; selector = PANEL.format('local-files')
+    """The game closed: the page's own File menu opens the Picture Gallery, which lies on the screen below that menu's
+    bar and clear of the touch bar; its Close is pressed. (This step opened Local Files; the page's own File menu has
+    had no Local Files row since 2026-11-21 at the latest: attachBrowserIdleFileMenu hides it. The Picture Gallery is
+    the page-owned window that menu has.)"""
+    label = f'{size[0]}x{size[1]} picture-gallery (game closed)'; selector = PANEL.format('picture-gallery')
     page.locator('[data-game-controls] [role=menubar]').get_by_role('menuitem', name='File', exact=True).click()
-    page.get_by_role('menuitem', name='Local Files...', exact=True).click(); settle(page, selector)
+    page.get_by_role('menuitem', name='Picture Gallery...', exact=True).click(); settle(page, selector)
     row = page.evaluate("""s=>{const f=phoneFrame,d=document.querySelector(s),touch=document.querySelector('[data-touch-bar]');
      return{screen:{left:0,top:0,right:innerWidth,bottom:innerHeight},dialog:f.rect(d),menuBar:f.rect(document.querySelector('[data-game-controls] [role=menubar]')),touchBar:touch.offsetHeight?f.rect(touch):null,button:f.reach(s,null)};}""", selector)
-    page.screenshot(path=str(out / 'local-files-game-closed.png'))
+    page.screenshot(path=str(out / 'picture-gallery-game-closed.png'))
     d, bar, b = row['dialog'], row['touchBar'], row['button']
     clear = lambda r: not bar or r['bottom'] <= bar['top'] + EDGE or r['right'] <= bar['left'] + EDGE  # the bar is not shown while no game runs
     if not (inside(d, row['screen']) and d['top'] >= row['menuBar']['bottom'] - EDGE and clear(d)): findings.append(f'{label}: over the File menu bar, the touch bar or the screen edge')

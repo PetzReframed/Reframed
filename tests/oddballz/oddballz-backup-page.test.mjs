@@ -65,7 +65,7 @@ test('Back Up... and Restore... end the File menu after a separator, as Petz 5\'
  for(const key of ['oddballz.backup.title','oddballz.restore.title','oddballz.backup.none','oddballz.backup.eggs','oddballz.backup.settings','oddballz.backup.complete','oddballz.restore.complete','oddballz.restore.failed','oddballz.count.song','oddballz.backup.leftOutRows','oddballz.backup.leftOutSongs'])assert.ok(english[key],key);
  // The page binds them before its menu bar, at its first picture; the window is the one Petz 5 uses.
  const app=read('app.js'),source=read('backup-page.js');
- assert.match(app,/ bindOddballzBackup\(doc,t,\{win,notice:frame\.notice,onDialog:watchOddballzDialog\}\);\r?\n bindOddballzMenubar\(doc,t\);\r?\n start\.addEventListener/);
+ assert.match(app,/ bindOddballzBackup\(doc,t,\{win,notice:frame\.notice,onDialog:watchOddballzDialog\}\);\r?\n bindOddballzMenubar\(doc,t,win\);\r?\n start\.addEventListener/);
  assert.match(source,/from '\.\.\/shared\/browser-player-transfer-panel\.js'/);assert.match(source,/modal:\(\)=>!playpens\.has\(doc\)/);
  assert.doesNotMatch(source.replace(/^\s*\/\/.*$/gm,''),/showModal|\.confirm\(|\.alert\(|\.prompt\(/);
  assert.equal(fs.readFileSync(new URL('../../web/petz/browser-player-transfer-panel.js',import.meta.url),'utf8').includes("export {createBrowserPlayerTransferPanel} from '../shared/browser-player-transfer-panel.js';"),true);
@@ -88,9 +88,16 @@ test('the page shows the two commands and opens Petz 5\'s transfer window beside
  const dialog=f.dialog();
  assert.deepEqual([dialog.opened,dialog.dataset.playerTransfer,seen[0]===dialog],[['beside'],'backup',true]);
  assert.ok(f.all().some(node=>node.textContent===english['oddballz.backup.title']));assert.ok(f.all().some(node=>node.textContent===english['transfer.preparing']));
+ // The one bottom button is "Download" (owner, 2026-11-22), gray and no link until the backup is made; the window
+ // has no "Close" button (its caption's close box and Escape close it) and no choice of game to export for.
+ const download=f.all().find(node=>node.tag==='a');
+ assert.deepEqual([download.textContent,download.href,download.className,download.attributes['aria-disabled'],download.parentElement.className],['Download',undefined,'nd-push nd-disabled','true','nd-msg-buttons']);
+ assert.deepEqual(f.all().filter(node=>node.tag==='button').map(node=>[node.className,node.attributes['aria-label']]),[['nd-close',english['transfer.close']]]);
+ assert.equal(f.all().some(node=>node.tag==='select'),false);
  await settle();
- assert.deepEqual(f.all().filter(node=>node.tag==='a').map(node=>[node.href,node.download,node.textContent]),[['blob:made','made.zip',english['transfer.download']]]);
- dialog.fire('cancel');assert.equal(f.dialog(),undefined);
+ assert.deepEqual(f.all().filter(node=>node.tag==='a').map(node=>[node.href,node.download,node.textContent,node.className,node.attributes['aria-disabled']]),[['blob:made','made.zip',english['transfer.download'],'nd-push','false']]);
+ f.all().find(node=>node.className==='nd-close').click();assert.equal(f.dialog(),undefined);
+ f.nodes.get('oddballz-backup').click();await settle();f.dialog().fire('cancel');assert.equal(f.dialog(),undefined);
  f.nodes.get('oddballz-restore').click();
  assert.deepEqual([f.dialog().opened,f.dialog().dataset.playerTransfer],[['beside'],'restore']);
  assert.ok(f.all().some(node=>node.textContent===english['oddballz.restore.title']));
@@ -130,7 +137,7 @@ test('a backup asks the running playpen to save first, reads the stores of the p
  const empty=bindOddballzBackup(g.doc,t,{...none,notice:noted(said)});
  assert.equal(await empty.backUp(),false);assert.deepEqual(said,[[english['oddballz.backup.none']]]);
  g.nodes.get('oddballz-backup').click();await settle();
- assert.ok(g.all().some(node=>node.textContent===english['oddballz.backup.none']));assert.equal(g.all().some(node=>node.tag==='a'),false);
+ assert.ok(g.all().some(node=>node.textContent===english['oddballz.backup.none']));assert.deepEqual(g.all().filter(node=>node.tag==='a').map(node=>[node.href,node.className,node.attributes['aria-disabled']]),[[undefined,'nd-push nd-disabled','true']],'Download stays gray and is no link');
  // A failure is said and handed to the window.
  const broken=parts({fail:Error('A song is damaged: Bell.wav.')});said.length=0;
  await assert.rejects(bindOddballzBackup(page().doc,t,{...broken,notice:noted(said)}).backUp(),/A song is damaged/);

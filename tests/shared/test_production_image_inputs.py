@@ -87,7 +87,8 @@ class ImageInputsTests(unittest.TestCase):
         self.assertNotIn('vars.PETZ_APPROVED_ASSETS_DIR', workflow)
         checkout = re.search(r'sparse-checkout:\s*\|\n((?:[ ]{12}[^\n]*\n)+)', workflow)
         self.assertIsNotNone(checkout)
-        self.assertIn('resources/petz', checkout.group(1).split())
+        # The Petz 5 tree keeps a few module files in resources/shared/ (tools/petz/assets/tree.py OUTSIDE); the build reads them.
+        self.assertTrue({'resources/petz', 'resources/shared'} <= set(checkout.group(1).split()))
         self.assertNotIn('PETZ_PREPARED_IMAGE', workflow)
         self.assertIn('ghcr.io/${GITHUB_REPOSITORY,,}', workflow)
         # The committed named asset tree is built into the files the export reads (Petz5Reframed-Docs asset-layout.md).
@@ -147,6 +148,17 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn('workflow_dispatch:', workflow)
         self.assertIn('environment: original-assets-validation', workflow)
         self.assertIn('self-hosted', workflow)
+        # The Oddballz bundle takes its Photo window's pictures from the committed resources/shared/photo
+        # (tools/oddballz/assets/bundle.py PHOTO_PICTURES), so both jobs that build it check that folder out; it
+        # needs nothing of the Petz 5 tree.
+        checkout = re.search(r'sparse-checkout:\s*\|\n((?:[ ]{12}[^\n]*\n)+)', workflow)[1].split()
+        self.assertTrue({'resources/oddballz', 'resources/shared'} <= set(checkout), checkout)
+        self.assertFalse([name for name in checkout if name.startswith('resources/petz')], checkout)
+        # Both build it in the form that is refused without those pictures: the project's own tree, with its food owners.
+        for name in ('game-runtime-private.yml', 'game-container.yml'):
+            lines = [line for line in (ROOT / '.github/workflows' / name).read_text().splitlines() if '-m tools.oddballz.assets bundle' in line]
+            self.assertEqual(len(lines), 1, name)
+            self.assertRegex(lines[0], r'-m tools\.oddballz\.assets bundle --include-food --out "\$\w+(?:/oddballz)?"$', name)
         export = workflow.index('-m server.petz.runtime_assets')
         compress = workflow.index('-m tools.shared.prepare_http_compression')
         build = workflow.index('docker compose up --build')
@@ -205,7 +217,13 @@ class ImageInputsTests(unittest.TestCase):
                      # The pose drawing worker, started by URL like the picture keeper's.
                      'browser-mod-archive-worker.js': 'export const modWorker=true;',
                      'browser-ballz-pose-worker.js': "import {value} from './shared.js';globalThis.poseWorker=value;",
-                     'vendor/jxl.LICENSE': 'codec licence', 'vendor/jxl-third-party.LICENSE': 'codec notices'}
+                     'vendor/jxl.LICENSE': 'codec licence', 'vendor/jxl-third-party.LICENSE': 'codec notices',
+                     # Oddballz, compiled into the same release (its page beside index.html as oddballz.html).
+                     'oddballz/app.js': "import {value} from '../shared.js';export const made=()=>new Worker(new URL('./background-ticker-worker.js',import.meta.url));export {value};",
+                     'oddballz/background-ticker-worker.js': 'self.onmessage=()=>self.postMessage(0);',
+                     'oddballz/style.css': 'canvas{display:block;}\n' * 300,
+                     'oddballz/index.html': '<link rel="stylesheet" href="/oddballz/style.css"><script type="module" src="/oddballz/app.js"></script>'}
+            (web / 'oddballz').mkdir()
             for name, text in files.items(): (web / name).write_text(text)
             for name in ('native-wasm-kernels.wasm', 'native-wasm-kernels-scalar.wasm', 'vendor/jxl_dec.wasm', 'vendor/jxl_enc.wasm'):
                 (web / name).write_bytes(b'\0asm\x01\0\0\0')
@@ -234,6 +252,9 @@ class ImageInputsTests(unittest.TestCase):
                 self.assertIsNotNone(encoded)
                 self.assertEqual(gzip.decompress(encoded), raw)
             self.assertIn(('/releases/' + releases.current.identifier + '/app.js').encode(), releases.index)
+            self.assertIn(('/releases/' + releases.current.identifier + '/oddballz-app.js').encode(), releases.oddballz_index)
+            for name in ('oddballz-app.js', 'oddballz-style.css'):
+                self.assertIn('releases/' + releases.current.identifier + '/' + name, [row['path'] for row in manifest['entries']])
 
 
 if __name__ == '__main__': unittest.main()

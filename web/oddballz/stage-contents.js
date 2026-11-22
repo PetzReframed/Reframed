@@ -20,6 +20,10 @@ import {createOddballzShelfLimbo,createOddballzUtility,createOddballzLightSwitch
 export function initializeOddballzStageContents(world,resources,{measureTextHeight,soundContext}){
  const {shelf,crate,list}=world,assets=resources.shelf;
  const profile=world.profileInts??=new Map();
+ // 1108:0d47 reads profile rows 21..24 (1020:01bb, the game's own section) into the four sliders of every Food owner:
+ // the three Grubz and both eyes read the same four rows. They are the option rows 'toy/21'..'toy/24' here.
+ const stored=world.scene?.creatureProfiles?.toyOptions;
+ for(let id=21;id<=24;id++){const value=stored?.get(id);if(Number.isInteger(value))profile.set(id,value);}
  const context={shelf,crate,stage:world.stage,random:world.random,retail:world.retail,
   stageRoot:'',soundContext,measureTextHeight,resolveSprite:world.resolveSprite,
   readTicks:()=>Math.trunc((soundContext.readTicks()>>>0)/17),
@@ -48,6 +52,23 @@ export function initializeOddballzStageContents(world,resources,{measureTextHeig
   const owner=createOddballzFoodOwner(type,resources.food,context);
   register(owner,list.indexOf(world.egg)+1);world.foodOwners.push(owner);
  }
+ // 1108:0360, the Food destructor, writes its four sliders to rows 21..24 (1020:0200). The stage's destructor
+ // 11a0:0cce deletes its owners in the order of their types, so what a clean exit leaves in the profile is the
+ // sliders of the last one, type 13 (the second eye). A page has no such exit: the rows are written with the page's
+ // other checkpoints (app.js: leaving, hiding, every 60 seconds), each when it differs from what was read or last
+ // written, so the first checkpoint of a fresh profile writes all four as the original's first exit does.
+ world.checkpointFoodSliders=()=>{
+  if(!world.scene?.writeToyOptions)return;
+  const changes=new Map();
+  world.foodOwners[4].sliders.forEach((slider,i)=>{if(slider.value!==profile.get(21+i))changes.set(21+i,slider.value);});
+  if(!changes.size)return;
+  for(const [id,value] of changes){profile.set(id,value);stored?.set(id,value);}
+  // A write that failed is made again by the next checkpoint.
+  return Promise.resolve(world.scene.writeToyOptions(changes)).then(written=>{
+   if(written===false)for(const id of changes.keys())profile.delete(id);
+   return written;
+  });
+ };
  if(world.shelfSound){
   const egg=world.egg;
   egg.sound=createOddballzSoundOwner(soundContext.shared,{...soundContext,random:world.random});

@@ -74,10 +74,12 @@ test('File > Local Files... is Petz 5’s own window on Oddballz’s folders, in
  f.control.click();assert.equal(f.panel.isOpen,true);assert.equal(v.overlay().dataset.browserOptions,'local-files');
  f.control.click();assert.equal(f.page.doc.getElementById('area').children.filter(node=>node.dataset.browserOptions).length,1);
  await f.panel.open();
- assert.deepEqual(v.all('[data-local-files-folder]').map(node=>[node.dataset.localFilesFolder,node.textContent]),[['songs','Songs'],['profiles','Egg Profiles']]);
- assert.match(v.dialog().querySelectorAll('p')[0].textContent,/Pop Box songs and your eggs/);
+ // Oddballz has no choice of a game to make files for (Petz 5's toolbar has it at its right end): the four buttons alone.
+ assert.deepEqual(v.one('[data-local-files-toolbar]').children.map(node=>node.tagName),['BUTTON','BUTTON','BUTTON','BUTTON','INPUT']);assert.equal(v.all('select').length,0);
+ assert.deepEqual(v.all('[data-local-files-folder]').map(node=>[node.dataset.localFilesFolder,node.textContent]),[['songs','Songz'],['profiles','Egg Profiles'],['colours','Palettes'],['shelf','Skinz'],['toys','Toyz']]);
+ assert.match(v.dialog().querySelectorAll('p')[0].textContent,/Pop Box songs, your eggs/);
  assert.match(v.note(),/Your own songs for the Pop Box/);assert.match(v.note(),/What files work\?/);
- // Oddballz has no Reload game: everything applies at once.
+ // Oddballz has no Reload game button: palettes and pictures wait for a reload of the page, the rest applies at once.
  assert.equal(v.one('[data-local-files-reload]'),null);
  v.button(t('localFiles.action.close')).click();assert.equal(f.panel.isOpen,false);
  // A page without the command or without a game window has no window.
@@ -99,14 +101,14 @@ test('Songs lists the box’s tunes with the player’s own; Upload... adds a so
  v.upload([wave('Bell.wav'),new File([Uint8Array.from([73,68,51,3,0,0,0,0,0,0])],'song.mp3'),new File([Uint8Array.of(1,2,3)],'thing.bin'),wave('Bell.wav')]);await localFilesIdle(v);
  const lines=v.results();
  assert.deepEqual(lines.map(line=>[line.kind,line.name,line.code]),[['added','Bell.wav',null],['refused','song.mp3','wave-compressed'],['refused','thing.bin','unknown'],['refused','Bell.wav','song-box']]);
- assert.equal(lines[0].text,'Bell.wav → Songs: added. The Pop Box has it now, ticked.');
+ assert.equal(lines[0].text,'Bell.wav → Songz: added. The Pop Box has it now, ticked.');
  assert.match(lines[1].text,/Its sound is MP3/);assert.match(lines[2].text,/Oddballz has no use for this kind of file/);assert.match(lines[3].text,/A song with this name already exists\./);
  // The song is in the store, in the box's list (ticked) with its file, and chosen in the window.
  assert.deepEqual(f.stored(),['songs\\bell.wav']);
  assert.deepEqual(f.list(),[[S1,true],[S2,true],[BELL,true]]);assert.ok(same(f.files.get(BELL),bell));
  assert.deepEqual(v.names(),['Bell.wav','JB_TUNE1.WAV','JB_TUNE2.WAV']);assert.equal(v.row('Bell.wav').getAttribute('aria-selected'),'true');
  assert.deepEqual(v.cells('Bell.wav'),{check:'',name:'Bell.wav',type:'Song',size:'8 KB',status:'Yours'});
- assert.equal(v.folder('songs').textContent,'Songs (1)');assert.deepEqual(pressable(v),[true,true,true,true]);
+ assert.equal(v.folder('songs').textContent,'Songz (1)');assert.deepEqual(pressable(v),[true,true,true,true]);
  assert.equal(v.usage(),'Your songs: 1 file, 0.0 MB of the 64 MB the Pop Box can keep (up to 29 songs).');
  // The Pop Box's panel reads the same list.
  assert.deepEqual([f.jukebox().tracks,f.jukebox().ticked],[['JB_TUNE1','JB_TUNE2','Bell'],[true,true,true]]);
@@ -190,7 +192,7 @@ test('Delete takes the song out of the store, the box and the saved ticks; the p
  // A box that has not played yet holds no row in its tune word: a delete leaves it alone.
  v.tick('JB_TUNE1.WAV').click();await localFilesIdle(v);f.box.field7fcb=59;
  v.row('Zing.wav').click();v.button(t('localFiles.action.delete')).click();await answer(v,0);
- assert.deepEqual(f.stored(),[]);assert.equal(f.box.field7fcb,59);assert.equal(v.folder('songs').textContent,'Songs');
+ assert.deepEqual(f.stored(),[]);assert.equal(f.box.field7fcb,59);assert.equal(v.folder('songs').textContent,'Songz');
  assert.deepEqual(f.errors,[]);f.release();
 });
 

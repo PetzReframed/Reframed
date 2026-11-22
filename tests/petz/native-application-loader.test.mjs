@@ -327,6 +327,60 @@ test('fetch body network failures retry but fetch AbortError is terminal',async(
  let calls=0;f.options.fetchImpl=async()=>{calls++;throw new DOMException('cancelled','AbortError');};clock.delays.length=0;
  await assert.rejects(loadNativeApplicationPayload(f.options),{name:'AbortError'});assert.equal(calls,1);assert.deepEqual(clock.delays,[]);assert.equal(clock.pending.size,0);
 });
+test('a network error is retried patiently: seven attempts with growing waits, announced from the third failure',async()=>{
+ const waits=[250,750,2000,5000,10000,15000];
+ {const f=setup(),clock=transportClock(),events=[];let calls=0;Object.assign(f.options,{clock,onProgress:event=>events.push(event)});
+  f.options.fetchImpl=async()=>{calls++;throw new TypeError('offline');};
+  await assert.rejects(loadNativeApplicationPayload(f.options),/after 7 attempts\. Check your connection and reload\. offline/);
+  assert.equal(calls,7);assert.deepEqual(clock.delays,waits);assert.equal(clock.pending.size,0);
+  assert.deepEqual(events.map(event=>[event.stage,event.attempt,event.attempts]),[4,5,6,7].map(attempt=>['retry',attempt,7]));
+  assert.ok(events.every(event=>event.file===null&&event.files.done===0&&event.bytes.loaded===0));}
+ {const f=setup(),fetch=f.options.fetchImpl,clock=transportClock(),events=[];let calls=0;Object.assign(f.options,{clock,onProgress:event=>events.push(event)});
+  f.options.fetchImpl=(url,options)=>url.endsWith('manifest.json')&&++calls<6?Promise.reject(new TypeError('offline')):fetch(url,options);
+  await loadNativeApplicationPayload(f.options);assert.equal(calls,6);assert.deepEqual(clock.delays,waits.slice(0,5));assert.equal(clock.pending.size,0);
+  assert.deepEqual(events.filter(event=>event.stage==='retry').map(event=>event.attempt),[4,5,6]);checkProgress(f,events.filter(event=>event.stage!=='retry'));}
+});
+test('a server that is away gets the longer schedule (502, 503, 504); other statuses still stop after three attempts',async()=>{
+ for(const status of [502,503,504]){
+  const f=setup(),clock=transportClock(),events=[];let calls=0;Object.assign(f.options,{clock,onProgress:event=>events.push(event)});
+  f.options.fetchImpl=async()=>{calls++;return{ok:false,status};};
+  await assert.rejects(loadNativeApplicationPayload(f.options),new RegExp(`after 7 attempts\\. Check your connection and reload\\. .*\\(${status}\\)`));
+  assert.equal(calls,7);assert.deepEqual(clock.delays,[250,750,2000,5000,10000,15000]);assert.equal(clock.pending.size,0);
+  assert.deepEqual(events.map(event=>[event.stage,event.attempt,event.attempts]),[4,5,6,7].map(attempt=>['retry',attempt,7]));
+ }
+ for(const status of [408,429,500,501,505,599]){
+  const f=setup(),clock=transportClock(),events=[];let calls=0;Object.assign(f.options,{clock,onProgress:event=>events.push(event)});
+  f.options.fetchImpl=async()=>{calls++;return{ok:false,status};};
+  await assert.rejects(loadNativeApplicationPayload(f.options),new RegExp(`after 3 attempts.*\\(${status}\\)`));
+  assert.equal(calls,3);assert.deepEqual(clock.delays,[250,750]);assert.deepEqual(events,[]);assert.equal(clock.pending.size,0);
+ }
+ // Two network errors, then a status of the short kind: the third failure ends it there.
+ const mixed=setup(),mixedClock=transportClock();let count=0;mixed.options.clock=mixedClock;
+ mixed.options.fetchImpl=async()=>{if(++count<3)throw new TypeError('offline');return{ok:false,status:500};};
+ await assert.rejects(loadNativeApplicationPayload(mixed.options),/after 3 attempts.*\(500\)/);assert.equal(count,3);assert.deepEqual(mixedClock.delays,[250,750]);
+ // A network error, 502 and 503 in turn count as one run of the long kind; the server is back for the sixth attempt.
+ const back=setup(),backFetch=back.options.fetchImpl,backClock=transportClock();let asked=0;back.options.clock=backClock;
+ back.options.fetchImpl=(url,options)=>{if(!url.endsWith('manifest.json')||++asked>5)return backFetch(url,options);if(asked%3===1)return Promise.reject(new TypeError('offline'));return Promise.resolve({ok:false,status:asked%3===2?502:503});};
+ await loadNativeApplicationPayload(back.options);assert.equal(asked,6);assert.deepEqual(backClock.delays,[250,750,2000,5000,10000]);
+});
+test('the patient schedule ends with the start: a byte file asked for later keeps three attempts',async()=>{
+ for(const failure of [null,503])for(const started of [false,true]){
+  const f=setupV2({'start.bin':Buffer.from([1,2,3]),'room.bin':Buffer.from([4,5,6,7])}),fetch=f.options.fetchImpl,clock=transportClock(),room='/bundle/'+f.manifest.bytes.files[1].file;let calls=0;f.options.clock=clock;
+  f.options.fetchImpl=(url,options)=>{if(url.startsWith(room)){calls++;return failure===null?Promise.reject(new TypeError('offline')):Promise.resolve({ok:false,status:failure});}return fetch(url,options);};
+  const bundle=await openNativeApplicationBundle(f.options);if(started)await bundle.loadModules(['start.bin']);await turn();clock.delays.length=0;
+  await assert.rejects(bundle.loadModules(['room.bin']),started?/after 3 attempts/:/after 7 attempts/);
+  assert.equal(calls,started?3:7);assert.deepEqual(clock.delays,started?[250,750]:[250,750,2000,5000,10000,15000]);
+ }
+});
+test('an XHR network error gets the same seven attempts',async()=>{
+ const f=setup(),clock=transportClock(),events=[],attempts=new Map(),saved=[globalThis.fetch,globalThis.XMLHttpRequest];
+ globalThis.fetch=f.options.fetchImpl;delete f.options.fetchImpl;f.options.clock=clock;f.options.onProgress=event=>events.push(event);
+ globalThis.XMLHttpRequest=class{open(method,url){this.url=url;}abort(){this.onabort?.();}send(){queueMicrotask(()=>{attempts.set(this.url,(attempts.get(this.url)??0)+1);this.onerror?.();});}};
+ try{
+  await assert.rejects(loadNativeApplicationPayload(f.options),/after 7 attempts\. Check your connection and reload\. Cannot load native application resources \(network error\)\./);
+  assert.equal(Math.max(...attempts.values()),7);assert.ok(events.some(event=>event.stage==='retry'&&event.attempt===7&&event.attempts===7));
+ }finally{[globalThis.fetch,globalThis.XMLHttpRequest]=saved;}
+});
 
 
 test('XHR body progress survives sixty seconds, stalls retry, and ten-minute cap cannot extend',async()=>{

@@ -11,7 +11,7 @@ from tools.petz.assets import fonts, packets, pictures, sounds_flac, tables
 from tools.petz.assets.index import write_index
 from tools.petz.assets.kinds import is_preview, kind_for, kinds as registered_kinds, owns
 from tools.petz.assets.pe import read_pe, split
-from tools.petz.assets.tree import FONTS, GAME_ROOT, RESTORED_ROWS, indexed_files, order_key, tree_files, tree_path
+from tools.petz.assets.tree import FONTS, GAME_ROOT, OUTSIDE, RESTORED_ROWS, indexed_files, order_key, tree_files, tree_path
 
 PROGRAM = "Petz 5.exe"
 FORMAT = "petz-module-v1"
@@ -200,7 +200,11 @@ class Placer:
             if is_preview(path):  # derived: written for viewing, never shared, tracked or indexed
                 put(self.out / tree / path, payload, self.written)
                 continue
-            same, shared = self.store(f"{tree}/{path}", payload, groups[path])
+            if f"{tree}/{path}" in OUTSIDE:  # kept once outside the tree: written there, never in the module folder
+                same, shared = OUTSIDE[f"{tree}/{path}"], True
+                put(self.out / same, payload, self.written)
+            else:
+                same, shared = self.store(f"{tree}/{path}", payload, groups[path])
             if shared:
                 shared_map[path] = same
             self.rows["assets"].append(asset_row(tree, path, groups[path], payload, resources_in.get(path, []),
@@ -208,6 +212,8 @@ class Placer:
         if shared_map:
             doc["shared"] = shared_map
         put(self.out / tree / "module.json", module_json(doc), self.written)
+        for path, payload in outside_records(tree, doc, self.palettes).items():
+            put(self.out / path, payload, self.written)
         self.rows["modules"].append({"tree": tree, "install": key, "target": target(key), "origin": origin,
                                      "size": len(data), "sha256": digest(data)})
         return doc
@@ -238,6 +244,24 @@ def asset_row(tree: str, path: str, group: str, payload: bytes, held: list, same
     if same:
         asset["storedAt" if shared else "sameAs"] = same
     return asset
+
+
+def outside_records(tree: str, doc: dict, table: dict) -> dict:
+    """{place: bytes} of index.json beside a module's files kept outside the tree (tree.py OUTSIDE), one per folder:
+    for each file the resource it is and, for a picture, its full recipe (table: the tree's colour tables), so that
+    a reader without the tree can use the file. A folder holds the files of one module."""
+    folders: dict = {}
+    for row in doc["entries"]:
+        where = OUTSIDE.get(f"{tree}/{row['file']}")
+        if where:
+            folder, name = where.rsplit("/", 1)
+            item = {"file": name, "module": tree, "path": row["file"],
+                    **{key: row[key] for key in ("type", "name", "language", "size", "sha256")}}
+            if "picture" in row:
+                item["picture"] = pictures.expand(row["picture"], table)
+            folders.setdefault(folder, []).append(item)
+    return {f"{folder}/index.json": (json.dumps({"format": "petz-outside-files-v1", "files": items}, indent=1) + "\n").encode("utf-8")
+            for folder, items in folders.items()}
 
 
 def read_module(tree: str, key: str, data: bytes):

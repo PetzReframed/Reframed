@@ -219,7 +219,7 @@ test('rooms: closing during row verification prevents late registry installation
 // ---- rooms, with the real loader over a small v2 bundle -----------------------------------------------------------
 const KEYS=['breeds','case','family','adoption','nursery','enchantedBox','commands','familyToys','adoptionToys','sounds','application','media','files','gotoIcons','intro','editor','suitcase','mouse','icon','ui','splash','palette','fonts','cursor','clothes','kitchen'];
 const digest=body=>createHash('sha256').update(body).digest('hex');
-// forms: byte files that travel only as their JPEG XL form (native-application-jxl.js), the first 300 bytes (the BMP
+// forms: byte files that travel only as their JPEG XL form (browser-packet-form.js), the first 300 bytes (the BMP
 // row) taken out as a package; a test's keeper "unpacks" a package by copying it.
 const formOf=(body,length)=>{const u32=values=>Buffer.from(new Uint32Array(values).buffer);return Buffer.concat([Buffer.from([0x50,0x5a,0x4a,0x46,1,0,0,0]),u32([1,1]),u32([0,length,0]),u32([length]),body.subarray(length),body.subarray(0,length)]);};
 function bundleFixture({withHeads=true,forms=[],unproven=false,sharedReferences=false}={}){

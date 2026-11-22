@@ -23,6 +23,8 @@ BRAIN_SIZE = 5276
 EGGS = {'HK': (1, 1), 'QP': (1, 2), 'AN': (1, 4), 'WA': (1, 7), 'DI': (1, 8), 'AE': (1, 9), 'LP': (1, 10),
         'NV': (1, 3), 'JE': (1, 5), 'SM': (1, 6), 'PF': (1, 11), 'DA': (1, 12), 'GZ': (2, 1)}
 BROWSERS = ('chromium', 'firefox')
+PHOTO_PICTURES = (('photo/camera', 234), ('photo/postcard-window', 233), ('photo/postcards/1', 230), ('photo/postcards/2', 229),
+                  ('photo/postcards/3', 227), ('photo/postcards/4', 228))
 
 
 def original_resources():
@@ -77,6 +79,15 @@ def verify_manifest(manifest):
         voice = manifest['files'].get(f'cat-waves/{code}/voice', {}).get('voice')
         if not isinstance(voice, dict) or type(voice.get('waves')) is not int or voice['waves'] < 1:
             raise ValueError(f'Missing creature voice for {code}')
+    # The Photo window's pictures (tools/oddballz/assets/bundle.py PHOTO_PICTURES): each a picture item of its own, read
+    # when the window opens, that names the Petz 5 program bitmap it is. Without them the window has no camera picture
+    # and no Postcards.
+    for key, number in PHOTO_PICTURES:
+        row = manifest['files'].get(key, {})
+        picture = row.get('picture')
+        if ('packet' in row or not isinstance(picture, dict) or type(picture.get('size')) is not int
+                or row.get('source') != {'game': 'petz', 'module': 'program', 'type': 2, 'name': number, 'path': f'bitmaps/{number}.jxl'}):
+            raise ValueError(f'Missing Photo window picture {key}')
 
 
 def verify_transfer(request, path, raw_size, encoding):
@@ -89,6 +100,18 @@ def verify_transfer(request, path, raw_size, encoding):
     status, _, body = request(path, raw_size, {**headers, 'If-None-Match': tag})
     if status != 304 or body:
         raise ValueError(f'{path} did not revalidate its {encoding} representation')
+
+
+def verify_release_page(page, request):
+    """The image's Oddballz page starts the compiled release (tools/shared/build_web_release.mjs), not source modules."""
+    entry = re.search(rb'<script type="module" src="(/releases/[a-f0-9]{64}/oddballz-app\.js)"></script>', page)
+    if not entry or b'"/oddballz/app.js"' in page or b'"/oddballz/style.css"' in page:
+        raise ValueError('/oddballz/ does not start the compiled Oddballz release')
+    path = entry[1].decode()
+    status, response, body = request(path, 16 * 1024 * 1024, {'Accept-Encoding': 'br'})
+    if (status != 200 or response.get('Content-Encoding') != 'br' or not body
+            or response.get('Cache-Control') != 'public, max-age=31536000, immutable'):
+        raise ValueError(f'{path} is not served as an immutable release file with its prepared brotli representation')
 
 
 def check(mode, get, transfer=None):
@@ -109,8 +132,11 @@ def check(mode, get, transfer=None):
         return body
 
     for path, marker in pages:
-        if marker not in read(path, 'text/html', 512 * 1024):
+        page = read(path, 'text/html', 512 * 1024)
+        if marker not in page:
             raise ValueError(f'{path} is missing its page marker')
+    if transfer:
+        verify_release_page(page, transfer)
     raw_manifest = read(manifest, 'application/json', 4 * 1024 * 1024)
     verify_manifest(json.loads(raw_manifest))
     if transfer:
@@ -151,6 +177,8 @@ def verify_stage(sample):
 
 # 10c0:1a22 saves the opening date when Walret is selected. Read the real
 # transaction back independently; a session-only playpen can still hatch.
+# The page runs the compiled release; this reader is the source module of the same commit, which the image still
+# serves at its own address (a second copy of the module: it opens its own connection to the same database).
 _WALRET_PROFILE = """async () => {
     const {openOddballzStorage} = await import('/oddballz/storage.js');
     const store = await openOddballzStorage();
@@ -446,6 +474,8 @@ def check_browser(origin, name='chromium', out=None):
             print(f'Oddballz browser: {title} {browser.version}', flush=True)
             page = browser.new_page(viewport={'width': 1280, 'height': 800})
             page.add_init_script(_PAGE_RECORD)
+            # The 85 s budget was set for 30 ms updates: keep Game Speed's stored "timer" value (no menu row; default is 54.925 ms).
+            page.add_init_script("try{localStorage.setItem('oddballz.game-speed','timer');}catch{}")
             page.on('pageerror', lambda error: report('page errors', getattr(error, 'stack', None) or error, 2000))
             page.on('console', console)
             page.on('worker', worker)

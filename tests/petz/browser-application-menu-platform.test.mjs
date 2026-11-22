@@ -156,7 +156,7 @@ test('outside focus and browser blur dismiss menus; disposal releases every list
 });
 
 test('Sound, Keybind, Debug, Cheat and Hosts Options rows use their callbacks, close the menu, and honor deployment restrictions',()=>{
- for(const [kind,id] of [['sound',61200],['keybind',61206],['debug',61201],['cheat',61202],['hosts',61204]]){
+ for(const [kind,id] of [['sound',61200],['keybind',61206],['debug',61201],['cheat',61202],['hosts',61204],['behavior',61207]]){
   let calls=0;const setup=config=>{const f=fixture(false,{uiConfiguration:config,optionsPanels:{[kind]:()=>calls++}});f.root.children[1].fire('click');return[f,f.panel()?.children.find(n=>n.dataset.portCommand===kind+'-options')];};
   const [f,row]=setup({});assert.ok(row);row.fire('click');assert.equal(calls,1);assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,message])=>message===0x111));
   for(const key of ['menu.options.'+kind+'_options','command.'+id]){
@@ -168,7 +168,7 @@ test('Sound, Keybind, Debug, Cheat and Hosts Options rows use their callbacks, c
 });
 
 test('browser-added Options labels use the catalog while policy keys and command callbacks keep their identities',()=>{
- for(const [kind,id,key,english]of[['sound',61200,'sound_options','Sound Options...'],['keybind',61206,'keybind_options','Keybind Options...'],['debug',61201,'debug_options','Debug Options...'],['cheat',61202,'cheat_options','Cheat Options...'],['voice',61203,'voice_commands','Voice Commands...'],['hosts',61204,'hosts_options','Hosts Options...'],['mods',61205,'mods','Mods...']]){
+ for(const [kind,id,key,english]of[['sound',61200,'sound_options','Sound Options...'],['keybind',61206,'keybind_options','Keybind Options...'],['debug',61201,'debug_options','Debug Options...'],['cheat',61202,'cheat_options','Cheat Options...'],['voice',61203,'voice_commands','Voice Commands...'],['hosts',61204,'hosts_options','Hosts Options...'],['behavior',61207,'behavior_options','Behavior Options...'],['mods',61205,'mods','Mods...']]){
   const message=kind==='keybind'?'keybinds.menu':'menu.options.'+kind,translated='Changed '+kind+' & <literal> && more';let calls=0;
   const setup=(messages=null,uiConfiguration={})=>{const f=fixture(true,{...(messages?{i18n:createBrowserI18n({messages})}:{}),uiConfiguration,optionsPanels:{[kind]:()=>calls++}});f.root.children[1].fire('click');return[f,f.panel()?.children.find(n=>n.dataset.portCommand===kind+'-options')];};
   const [fallback,plain]=setup();assert.equal(plain.textContent,english);fallback.binding.dispose();

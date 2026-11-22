@@ -41,8 +41,10 @@ BUNDLE_FILE = b'PZJX\x01\x00\x00\x00 not a real package'
 BUNDLE = '/api/oddballz/bundle/'
 BUNDLE_ROUTES = (BUNDLE + 'manifest.json', BUNDLE + sha256(BUNDLE_FILE).hexdigest() + '.bin')
 # Addresses that are nobody's, on or off: earlier addresses of the chooser and of Petz 5 beside it, and near misses.
-NOWHERE = ('/petz5/', '/petz5', '/petz5/?runtime=main', '/chooser.html', '/chooser.js', '/chooser.css', '/games', '/games/index.html',
-           '/games/chooser.html', '/oddballz', '/oddballz/index.html', '/oddballz/content/', '/oddballz/../index.html')
+NOWHERE = ('/petz5/', '/petz5', '/petz5/?runtime=main', '/chooser.html', '/chooser.js', '/chooser.css', '/games/index.html',
+           '/games/chooser.html', '/oddballz/index.html', '/oddballz/content/', '/oddballz/../index.html')
+# The chooser's pages typed without the last slash: sent on to the page with the chooser on (owner, 2026-11-22), nobody's with it off.
+SLASHLESS = ('/games', '/oddballz')
 
 
 _servers = {}
@@ -190,7 +192,7 @@ class OffTests(unittest.TestCase):
                 get, _ = served(variant, False)
                 absent = get(ABSENT)
                 self.assertEqual((absent[0], absent[2]), (404, b'{"error": "Not found"}'))
-                for route in [*CHOOSER_STATIC, *NOWHERE, GAMES_PAGE + '?runtime=main', *BUNDLE_ROUTES, BUNDLE_ROUTES[1] + '?nostore', GAME_ROUTES['oddballz']]:
+                for route in [*CHOOSER_STATIC, *NOWHERE, *SLASHLESS, GAMES_PAGE + '?runtime=main', *BUNDLE_ROUTES, BUNDLE_ROUTES[1] + '?nostore', GAME_ROUTES['oddballz']]:
                     self.assertEqual(get(route), absent, route)
                     self.assertEqual(get(route, Accept_Encoding='gzip', If_None_Match='*'), absent, route)
 
@@ -267,6 +269,19 @@ class OnTests(unittest.TestCase):
                 self.assertEqual(page.count(b'<meta property="og:url" content="https://reframed.example/games/">'), 1)
                 self.assertEqual(page.count(b'content="https://reframed.example/icons/icon-512.png"'), 1)
                 self.assertEqual(off(GAMES_PAGE)[0], 404)
+
+    def test_a_chooser_page_typed_without_its_last_slash_goes_to_the_page_and_does_not_exist_with_the_chooser_off(self):
+        for variant in VARIANTS:
+            with self.subTest(variant=variant):
+                get, _ = served(variant, True)
+                for route in ('/games', '/oddballz'):
+                    status, headers, body = get(route)
+                    self.assertEqual((status, headers['Location'], body), (308, route + '/', b''), route)
+                self.assertEqual((get('/oddballz?x=1')[0], get('/oddballz?x=1')[1]['Location']), (308, '/oddballz/?x=1'))
+                self.assertEqual(get('/oddballzz')[0], 404)
+                off, _ = served(variant, False)
+                for route in ('/games', '/oddballz'):
+                    self.assertEqual(off(route)[0], 404, route)
 
     def test_the_chooser_the_oddballz_page_and_every_new_file_are_served_with_the_page_headers(self):
         for variant in VARIANTS:

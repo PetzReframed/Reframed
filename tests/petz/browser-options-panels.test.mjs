@@ -56,7 +56,7 @@ test('Sound translated chrome preserves all stable numeric channel keys and Canc
  const sliders=[['volume','Main level'],...BROWSER_SOUND_CHANNELS.map(({id,key})=>[key,'Channel '+id])];
  for(let i=0;i<sliders.length;i++){
   const [key,label]=sliders[i],control=f.input(label);assert.equal(control.type,'range');control.value=String(20+i);control.fire('input');expected[key]=20+i;await settle();
-  assert.deepEqual(f.calls.at(-1),['apply',{...expected}]);assert.equal(control.parentElement.children.find(e=>e.tag==='output').textContent,`${20+i} percent`);
+  assert.deepEqual(f.calls.at(-1),['apply',{[key]:20+i}],'a write carries the moved level alone');assert.deepEqual(await f.sound.snapshot(),expected);assert.equal(control.parentElement.children.find(e=>e.tag==='output').textContent,`${20+i} percent`);
  }
  f.input('Silence').checked=true;f.input('Silence').fire('change');await settle();assert.equal((await f.sound.snapshot()).muted,true);
  f.button('Undo changes').fire('click');await settle();assert.deepEqual(await f.sound.snapshot(),initial);assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
@@ -86,11 +86,12 @@ function dom(){
  doc.root=doc.createElement('main');const prior=doc.createElement('button');doc.root.appendChild(prior);prior.focus();return{doc,container:doc.root,prior};
 }
 function fixture({i18n}={}){
- const f=dom(),calls=[];let running=true,tick=5,settings={volume:72,...categoryDefaults,muted:false,soundEffects:true,areaSounds:true,onlyWhenActive:false};
+ // The levels as both games keep them: a write may name any part, the rest stays.
+ const f=dom(),calls=[];let running=true,tick=5,settings={volume:72,...categoryDefaults,muted:false};
  const status=()=>({ready:true,running,paused:!running,canPause:running,canResume:!running,canStep:!running,runtime:{tick}});
  const debug={status:async()=>status(),pause:async()=>{calls.push('pause');running=false;},resume:async()=>{calls.push('resume');running=true;},step:async()=>{calls.push('step');tick++;},diagnosticsText:async()=>JSON.stringify(status())};
  const cheats={snapshot:async()=>({ready:true,pets:[],inventory:{}}),apply:async value=>{calls.push(['cheat',value]);return cheats.snapshot();}};
- const sound={snapshot:async()=>({...settings}),apply:async value=>{calls.push(['apply',value]);settings={...value};return{...settings};}};
+ const sound={snapshot:async()=>({...settings}),apply:async value=>{calls.push(['apply',value]);settings={...settings,...value};return{...settings};}};
  const hosts={...createBrowserHostSettings()},keybinds={...createBrowserKeybindSettings()};
  const api=createBrowserOptionsPanels({container:f.container,i18n,debug,sound,cheats,hosts,keybinds,reset:async scope=>calls.push(['reset',scope]),onError:error=>calls.push(['error',error.message])});
  const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),all=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog').querySelectorAll('button,input,select,textarea')??[],button=name=>all().find(e=>e.tag==='button'&&e.textContent===name),input=name=>all().find(e=>e.getAttribute('aria-label')===name);
@@ -100,9 +101,9 @@ function fixture({i18n}={}){
 test('Sound changes take effect immediately; Cancel restores the opening values, and Close and Escape keep edits',async()=>{
  const f=fixture();await f.api.open('sound');assert.equal(f.button('Apply'),undefined);
  const initial={volume:72,...categoryDefaults,muted:false};
- f.input('Master volume').value='33';f.input('Master volume').fire('input');await settle();assert.deepEqual(f.calls.at(-1),['apply',{...initial,volume:33}]);
- f.input('Mute').checked=true;f.input('Mute').fire('change');await settle();assert.equal((await f.sound.snapshot()).muted,true);
- f.button('Cancel').fire('click');await settle();assert.deepEqual(await f.sound.snapshot(),initial);assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);
+ f.input('Master volume').value='33';f.input('Master volume').fire('input');await settle();assert.deepEqual(f.calls.at(-1),['apply',{volume:33}]);
+ f.input('Mute').checked=true;f.input('Mute').fire('change');await settle();assert.deepEqual(f.calls.at(-1),['apply',{muted:true}],'Mute alone');assert.equal((await f.sound.snapshot()).muted,true);
+ f.button('Cancel').fire('click');await settle();assert.deepEqual(f.calls.at(-1),['apply',{volume:72,muted:false}],'Cancel puts back what was changed here, nothing else');assert.deepEqual(await f.sound.snapshot(),initial);assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);
  await f.api.open('sound');f.input('Master volume').value='48';f.input('Master volume').fire('input');f.button('Close').fire('click');await settle();
  await f.api.open('sound');assert.equal(f.input('Master volume').value,'48');f.input('Master volume').value='12';f.input('Master volume').fire('input');await settle();
  f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal((await f.sound.snapshot()).volume,12,'Escape keeps the edit, as Close does');assert.equal(f.overlay(),undefined);f.api.dispose();
@@ -111,7 +112,7 @@ test('Sound changes take effect immediately; Cancel restores the opening values,
 
 test('every category has immediate independent feedback and a matching sound gain request',async()=>{
  const f=fixture();await f.api.open('sound');const values={};for(const [index,{key,label}]of BROWSER_SOUND_CHANNELS.entries()){const e=f.input(label),value=index*17;assert.deepEqual([e.type,e.min,e.max,e.step],['range','0','100','1']);e.value=String(value);e.fire('input');await settle();assert.equal(e.parentElement.children.at(-1).textContent,`${value}%`);values[key]=value;assert.equal((await f.sound.snapshot())[key],value);}
- assert.deepEqual(f.calls.at(-1),['apply',{volume:72,...values,muted:false}]);f.button('Close').fire('click');await settle();await f.api.open('sound');for(const {key,label}of BROWSER_SOUND_CHANNELS)assert.equal(f.input(label).value,String(values[key]));f.api.dispose();
+ const last=BROWSER_SOUND_CHANNELS.at(-1).key;assert.deepEqual(f.calls.at(-1),['apply',{[last]:values[last]}]);assert.equal(f.calls.length,BROWSER_SOUND_CHANNELS.length,'one write a move');assert.deepEqual(await f.sound.snapshot(),{volume:72,...values,muted:false});f.button('Close').fire('click');await settle();await f.api.open('sound');for(const {key,label}of BROWSER_SOUND_CHANNELS)assert.equal(f.input(label).value,String(values[key]));f.api.dispose();
 });
 
 
@@ -122,7 +123,7 @@ test('wheel input previews only its slider and Cancel reverses the preview',asyn
  master.fire('wheel',{wheelDeltaY:0,deltaY:50,deltaMode:0});assert.equal(master.value,'73');master.fire('wheel',{wheelDeltaY:0,deltaY:50,deltaMode:0});assert.equal(master.value,'74');
  master.fire('wheel',{wheelDeltaY:0,deltaY:-1,deltaMode:1});master.fire('wheel',{wheelDeltaY:0,deltaY:-2,deltaMode:1});assert.equal(master.value,'73');
  for(let i=0;i<5;i++)pets.fire('wheel',{wheelDeltaY:-120,deltaY:100,deltaMode:0});assert.equal(pets.value,'100');pets.fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(pets.value,'99');
- f.overlay().fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(master.value,'73');await settle();assert.deepEqual(f.calls.at(-1),['apply',{volume:73,...categoryDefaults,[BROWSER_SOUND_CHANNELS[0].key]:99,muted:false}]);
+ f.overlay().fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(master.value,'73');await settle();assert.deepEqual(f.calls.at(-1),['apply',{volume:73,[BROWSER_SOUND_CHANNELS[0].key]:99}],'two sliders moved while a write waits: both land in the next one');assert.deepEqual(await f.sound.snapshot(),{volume:73,...categoryDefaults,[BROWSER_SOUND_CHANNELS[0].key]:99,muted:false});
  f.button('Cancel').fire('click');await settle();assert.deepEqual(await f.sound.snapshot(),{volume:72,...categoryDefaults,muted:false});f.api.dispose();
 });
 
@@ -274,7 +275,7 @@ test('Close recovers the latest coalesced values after an earlier preview reject
  master.value='30';master.fire('input');master.value='40';master.fire('input');f.input('Mute').checked=true;f.input('Mute').fire('change');
  assert.equal(writes.length,1);reject(Error('First preview failed'));await settle();
  f.sound.apply=async value=>{writes.push({...value});return apply(value);};f.button('Close').fire('click');await settle();
- assert.deepEqual(writes.map(v=>[v.volume,v.muted]),[[20,false],[40,true]]);assert.equal(f.overlay(),undefined);
+ assert.deepEqual(writes,[{volume:20},{volume:40,muted:true}]);assert.equal(f.overlay(),undefined);
  assert.deepEqual(await f.sound.snapshot(),{volume:40,...categoryDefaults,muted:true});f.api.dispose();
 });
 

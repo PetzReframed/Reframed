@@ -36,6 +36,7 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
   const record={seq:o.seq,element:objects.handleOf(o.element),x:o.x,y:o.y,hidden:o.hidden,dx:o.dx,dy:o.dy};
   const styles=o.styles;
   if(styles.length)record.styles=styles.map(([e,k,v])=>[objects.handleOf(e),k,v]);
+  if(o.tags)record.tags=o.tags; // Draw name tags on petz (browser-pet-name-tags.js): plain data, drawn by the page
   return record;
  }
  // Erase planes are retained by native capture. For a rectangle wholly

@@ -16,27 +16,9 @@
 // reads each pet's own LNZ and writes the section into an adopted pet's file); there is no default palette, no
 // replacement of the game's own palette (petz.bmp) and no "Unlock palette": a pet's palette is all 256 entries of its
 // file. local/breeds/feasibility.md has the comparison.
-export const PET_PALETTE_LIMITS=Object.freeze({fileBytes:8*1024*1024,name:96});
-export class PetPaletteError extends Error{constructor(code,detail=''){super(`Palette file refused (${code})${detail===''?'':': '+detail}.`);this.name='PetPaletteError';this.code=code;this.detail=String(detail);}}
-const refuse=(code,detail='')=>{throw new PetPaletteError(code,detail);};
-// The palette name a player's file answers to: its name without the .bmp ending, or a refusal.
-export function petPaletteName(fileName){
- const named=typeof fileName==='string'?/^([\x20-\x7e]+)\.bmp$/i.exec(fileName):null;
- if(!named||named[1].length>PET_PALETTE_LIMITS.name||/[\\/:*?"<>|]/.test(named[1])||/^ | $|\.$/.test(named[1]))refuse('palette-name',String(fileName));
- return named[1];
-}
-// The colour table of a palette file: 1024 bytes, blue, green, red, 0 for each of 256 entries, as the game keeps its
-// own. The file is an uncompressed 8-bit Windows bitmap with a 40-byte header and all 256 colours (the form of the
-// game's own \Art\palette.bmp); its picture is not read.
-export function readPetPaletteFile(bytes){
- if(!(bytes instanceof Uint8Array))refuse('palette-file');
- if(bytes.length<54+1024||bytes.length>PET_PALETTE_LIMITS.fileBytes)refuse('palette-size',String(bytes.length));
- const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),used=view.getUint32(46,true),pixels=view.getUint32(10,true);
- if(bytes[0]!==66||bytes[1]!==77||view.getUint32(14,true)!==40||view.getUint16(26,true)!==1||view.getUint16(28,true)!==8||view.getUint32(30,true)!==0)refuse('palette-format');
- if((used!==0&&used!==256)||pixels<54+1024||pixels>bytes.length)refuse('palette-colours',String(used));
- const table=bytes.slice(54,54+1024);for(let index=3;index<1024;index+=4)table[index]=0;
- return table;
-}
+// The palette file itself (its name, its bounds, its colour table and its refusals) is the shared module's, which
+// Oddballz's Palettes folder reads too; its names are given here under this module's own, as before.
+export {PALETTE_FILE_LIMITS as PET_PALETTE_LIMITS,PaletteFileError as PetPaletteError,paletteFileName as petPaletteName,readPaletteFile as readPetPaletteFile} from '../shared/browser-palette-file.js';
 // world.nativePetPalettes for a starting game. assign(module, table): pets whose class belongs to that breed module
 // are drawn with table. around(actor, draw): draw() with the palette of actor's breed, or the game's.
 export function createNativePetPalettes({world,heap}){

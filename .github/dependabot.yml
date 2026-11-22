@@ -1,0 +1,40 @@
+# Dependabot opens pull requests for outdated dependencies; it never pushes to the default branch.
+# Not covered here: the Python packages pinned inline in the workflows (playwright, pefile) have no
+# requirements file for Dependabot to read, so they are raised by hand.
+version: 2
+updates:
+  # Actions used by the workflows (pinned by commit, with the version in a comment).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: ci
+
+  # Build tools of the web release (package.json and package-lock.json at the root).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+
+  # Base images of the production image (Dockerfile). compose.yaml names only this project's own image.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: build

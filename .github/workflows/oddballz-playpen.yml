@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/oddballz-playpen.yml'
       - 'resources/oddballz/**'
+      - 'resources/shared/**'
       - 'server/oddballz/**'
       - 'web/oddballz/**'
       - 'web/shared/browser-menubar.js'
@@ -48,6 +49,7 @@ jobs:
           filter: blob:none
           sparse-checkout: |
             resources/oddballz
+            resources/shared
             deploy
             server
             tests

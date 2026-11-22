@@ -123,6 +123,79 @@ class TreeTests(unittest.TestCase):
                 tree_path(key)
 
 
+class OutsideFileTests(unittest.TestCase):
+    """A module file kept outside the tree (tree.py OUTSIDE): named by its module's shared map and its index row."""
+    PLACE = "../shared/photo/7.jxl"
+
+    def tree(self, temp):
+        game = Path(temp) / "assets"
+        (game / "m").mkdir(parents=True)
+        (game.parent / "shared/photo").mkdir(parents=True)
+        (game.parent / "shared/photo/7.jxl").write_bytes(b"jxl")
+        doc = {"shared": {"bitmaps/7.jxl": self.PLACE}, "entries": [
+            {"type": 2, "name": 7, "language": 1033, "size": 40, "sha256": "aa", "file": "bitmaps/7.jxl",
+             "picture": {"sha256": "bb", "size": 54, "width": 1, "height": 1, "bits": 24, "head": "424d" + "00" * 52}}]}
+        index = {"modules": [{"tree": "m"}], "files": [], "pictures": {"palettes": {}}, "assets": [
+            {"path": "m/bitmaps/7.jxl", "module": "m", "kind": "bitmaps", "size": 3, "sha256": "cc", "storedAt": self.PLACE},
+            {"path": "m/text/a.txt", "module": "m", "kind": "text", "size": 1, "sha256": "dd"}]}
+        (game / "m/module.json").write_text(json.dumps(doc), encoding="utf-8")
+        (game / "index.json").write_text(json.dumps(index), encoding="utf-8")
+        return game, doc, index
+
+    def test_every_reader_finds_the_file_at_its_place(self):
+        import tempfile
+        from tools.petz.assets import pictures
+        from tools.petz.assets.build import place, read_file
+        from tools.petz.assets.edit import tree_relative
+        from tools.petz.assets.tree import indexed_files
+        from tools.petz.bundle_jxl import tree_pictures
+        with tempfile.TemporaryDirectory() as temp:
+            game, doc, index = self.tree(Path(temp).resolve())
+            self.assertEqual(place("m", "bitmaps/7.jxl", doc["shared"]), self.PLACE)
+            self.assertEqual(place("m", "text/a.txt", doc["shared"]), "m/text/a.txt")
+            self.assertEqual(read_file(game, "m", "bitmaps/7.jxl", doc["shared"]), b"jxl")
+            self.assertEqual([(path, data) for path, data, _ in pictures.recorded(game, index)], [("m/bitmaps/7.jxl", b"jxl")])
+            listed = indexed_files(game)
+            self.assertIn(game / self.PLACE, listed)
+            self.assertIn(game / "m/text/a.txt", listed)
+            self.assertNotIn(game / "m/bitmaps/7.jxl", listed)
+            self.assertEqual(tree_pictures(game)["aa"][2], game / self.PLACE)
+            self.assertEqual(tree_relative(game.parent / "shared/photo/7.jxl", game), self.PLACE)
+
+    def test_the_record_beside_the_files_says_what_each_is(self):
+        import tempfile
+        from tools.petz.assets import pictures
+        from tools.petz.assets.extract import outside_records
+        from tools.petz.assets.tree import OUTSIDE
+        with tempfile.TemporaryDirectory() as temp:
+            _, doc, _ = self.tree(Path(temp).resolve())
+            with patch.dict(OUTSIDE, {"m/bitmaps/7.jxl": self.PLACE}, clear=True):
+                made = outside_records("m", doc, {})
+            self.assertEqual(list(made), ["../shared/photo/index.json"])
+            self.assertEqual(json.loads(made["../shared/photo/index.json"]), {"format": "petz-outside-files-v1", "files": [
+                {"file": "7.jxl", "module": "m", "path": "bitmaps/7.jxl", "type": 2, "name": 7, "language": 1033, "size": 40,
+                 "sha256": "aa", "picture": {"format": pictures.FORMAT, **doc["entries"][0]["picture"]}}]})
+            with patch.dict(OUTSIDE, {}, clear=True):
+                self.assertEqual(outside_records("m", doc, {}), {})
+
+    def test_the_tracked_tree_keeps_its_outside_files_once_and_recorded(self):
+        if not (GAME_ROOT / "index.json").is_file():
+            self.skipTest("resources/petz/ is not extracted (no resources/petz/index.json)")
+        from tools.petz.assets.extract import outside_records
+        from tools.petz.assets.tree import OUTSIDE
+        index = json.loads((GAME_ROOT / "index.json").read_text(encoding="utf-8"))
+        rows = {row["path"]: row for row in index["assets"]}
+        for path, where in OUTSIDE.items():
+            module = rows[path]["module"]
+            doc = json.loads((GAME_ROOT / module / "module.json").read_text(encoding="utf-8"))
+            self.assertEqual((rows[path].get("storedAt"), doc["shared"].get(path.removeprefix(module + "/"))), (where, where), path)
+            self.assertTrue((GAME_ROOT / where).is_file(), where)
+            self.assertFalse((GAME_ROOT / path).exists(), path)
+            for record, payload in outside_records(module, doc, index["pictures"]["palettes"]).items():
+                self.assertEqual((GAME_ROOT / record).read_bytes(), payload, record)
+        self.assertEqual({row["path"] for row in index["assets"] if row.get("storedAt", "").startswith("../")}, set(OUTSIDE))
+
+
 class GeneratedDirectoryTests(unittest.TestCase):
     def test_a_directory_built_in_an_earlier_format_or_from_another_tree_is_built_again(self):
         import tempfile

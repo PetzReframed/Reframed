@@ -37,6 +37,35 @@ test('complete versioned graph is deterministic across output directories and bi
  assert.equal(await fs.readFile(path.join(directory,'manifest.json'),'utf8'),bytes.toString());
 });
 
+test('a web root with Oddballz compiles it into the same release under its own names and leaves every Petz 5 file as it was',async t=>{
+ const {root,web}=await fixture(t),alone=path.join(root,'alone'),both=path.join(root,'both');
+ const first=await buildWebRelease({webRoot:web,outRoot:alone}),before=JSON.parse(await fs.readFile(path.join(alone,'releases',first.release,'manifest.json')));
+ assert.equal(before.entries.oddballzApp,undefined);await assert.rejects(fs.access(path.join(alone,'oddballz.html')));
+ await fs.mkdir(path.join(web,'oddballz'));
+ const game={'app.js':"import {value} from '../shared.js';export const made=()=>new Worker(new URL('./background-ticker-worker.js',import.meta.url));export const later=()=>import('./later.js');export {value};",
+  'later.js':'export const late=9;','background-ticker-worker.js':'self.onmessage=()=>self.postMessage(0);','style.css':'canvas{display:block}',
+  'index.html':'<link rel="stylesheet" href="/oddballz/style.css"><script type="module" src="/oddballz/app.js"></script>'};
+ for(const [name,body]of Object.entries(game))await fs.writeFile(path.join(web,'oddballz',name),body);
+ const second=await buildWebRelease({webRoot:web,outRoot:both}),directory=path.join(both,'releases',second.release);
+ const manifest=JSON.parse(await fs.readFile(path.join(directory,'manifest.json')));
+ assert.notEqual(second.release,first.release);assert.equal(second.inputs,first.inputs);assert.equal(second.oddballzInputs,4);assert.deepEqual(second.transformed,['oddballz/app.js']);
+ assert.deepEqual(manifest.entries,{...before.entries,oddballzApp:'oddballz-app.js',oddballzStyle:'oddballz-style.css'});
+ const rows=new Map(manifest.files.map(file=>[file.path,file]));
+ for(const file of before.files)assert.deepEqual(rows.get(file.path),file,file.path);
+ const added=manifest.files.map(file=>file.path).filter(name=>!before.files.some(file=>file.path===name));
+ assert.ok(added.every(name=>name.startsWith('oddballz-')),added.join());
+ for(const name of ['oddballz-app.js','oddballz-app.js.map','oddballz-background-ticker-worker.js','oddballz-style.css'])assert.ok(added.includes(name),name);
+ assert.ok(added.some(name=>/^oddballz-(?!app\.|background-).+\.js$/.test(name)),added.join()); //the lazily imported module's own file
+ assert.deepEqual(await fs.readFile(path.join(directory,'oddballz-style.css')),await fs.readFile(path.join(web,'oddballz','style.css')));
+ // The ticker is a classic worker: its compiled file has no module syntax.
+ assert.doesNotMatch(await fs.readFile(path.join(directory,'oddballz-background-ticker-worker.js'),'utf8'),/^\s*(?:import|export)\b/m);
+ const app=await fs.readFile(path.join(directory,'oddballz-app.js'),'utf8');assert.match(app,/new URL\("\.\/oddballz-background-ticker-worker\.js", import\.meta\.url\)/);
+ const entry=await import(pathToFileURL(path.join(directory,'oddballz-app.js')).href);assert.equal(entry.value,42);assert.equal((await entry.later()).late,9);
+ assert.equal(await fs.readFile(path.join(both,'oddballz.html'),'utf8'),`<link rel="stylesheet" href="/releases/${second.release}/oddballz-style.css"><script type="module" src="/releases/${second.release}/oddballz-app.js"></script>`);
+ assert.match(await fs.readFile(path.join(both,'index.html'),'utf8'),new RegExp('src="/releases/'+second.release+'/app.js"'));
+ assert.match(await fs.readFile(path.join(web,'oddballz','app.js'),'utf8'),/'\.\/background-ticker-worker\.js'/);
+});
+
 test('an immutable release keeps the mod engine commit it was built with across deployments',async t=>{
  const {root,web}=await fixture(t),outRoot=path.join(root,'out');
  // Both entry points use the same immutable module, as the installer and runtime do.

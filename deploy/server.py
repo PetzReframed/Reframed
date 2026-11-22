@@ -21,7 +21,7 @@ import threading
 from urllib.parse import urlsplit
 
 from deploy.compression import CompressionIndex, negotiate_encoding
-from deploy.web_releases import WebReleases
+from deploy.web_releases import ODDBALLZ_PREFIX, WebReleases
 from server.petz.import_assets import load_project_assets
 from server.petz.runtime_assets import load_runtime_assets
 from server.shared.crash_reports import load_crash_report_config, warn_crash_report_storage
@@ -36,7 +36,8 @@ GAME_APIS = frozenset(('/api/health', '/api/runtime-config', '/api/native-help',
 
 def allowed_get(path):
     # CHANGELOG_GAMES: each game's combined changelog; the base handler answers Oddballz's only with the game chooser on.
-    if path in GAME_APIS or path in CHANGELOG_GAMES:
+    # A chooser page's address without its last slash: the base handler sends it to the page, only with the game chooser on.
+    if path in GAME_APIS or path in CHANGELOG_GAMES or path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE):
         return True
     if path in STATIC:
         filename = str(STATIC[path][0]).replace('\\', '/')
@@ -333,7 +334,14 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                 if path == '/':
                     self.send_entry_page(releases.index_path, releases.index)
                     return
+                # Oddballz in the release, only with the game chooser on (as the base handler answers its source).
+                if path == ODDBALLZ_PAGE and releases.oddballz_index is not None and self.game_chooser:
+                    self.send_prepared_file(releases.oddballz_index_path, releases.oddballz_index, 'text/html; charset=utf-8')
+                    return
                 selected = releases.resolve(path)
+                if selected is not None and selected[1].startswith(ODDBALLZ_PREFIX) and not self.game_chooser:
+                    self.send_json(404, {'error': 'Not found'})
+                    return
                 if selected is not None:
                     release, name = selected
                     try:

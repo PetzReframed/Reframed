@@ -468,7 +468,7 @@ def run(browser, origin, runtime, out, fixtures, served):
 
         g.open()
         folders = [t.strip() for t in panel.locator('[data-local-files-folder]').all_inner_texts()]
-        assert folders == ['Petz', 'Skinz', 'Music', 'Breeds: Catz', 'Breeds: Dogz', 'Breeds: Pigz', 'Breeds: Bunnyz', 'Palettes', 'Toyz', 'Clothes', 'Playscenes', 'Hosts', 'Voice Commands Engine'], folders
+        assert folders == ['Petz', 'Skinz', 'Songz', 'Breeds: Catz', 'Breeds: Dogz', 'Breeds: Pigz', 'Breeds: Bunnyz', 'Palettes', 'Toyz', 'Clothes', 'Playscenes', 'Hosts', 'Voice Commands Engine'], folders
         g.close()
         page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
         file_rows = [t.strip() for t in page.get_by_role('menubar').get_by_role('menu').get_by_role('menuitem').all_inner_texts()]
@@ -686,6 +686,15 @@ def run(browser, origin, runtime, out, fixtures, served):
             g.button('Download').click()
         assert Path(pending.value.path()).read_bytes() == data['Sunset.bmp']
         g.settle()
+        # The game a download is made for, at the toolbar's right end: Petz 5 unless chosen. With Petz 4 a skin, which
+        # Petz 4 has no form of, is refused with the reason; the choice is then put back.
+        choice = panel.locator('[data-local-files-toolbar] label[data-export-target] select')
+        assert choice.evaluate('s=>[s.value,[...s.options].map(o=>o.textContent),s.closest("label")===s.closest("[data-local-files-toolbar]").lastElementChild]') == ['petz5', ['Petz 5', 'Petz 4'], True]
+        choice.select_option('petz4'); g.button('Download').click(); g.settle()
+        refusal = panel.locator('[data-local-files-status]')
+        assert refusal.get_attribute('data-code') == 'petz4-kind' and 'Petz 4 has no file of this kind' in refusal.inner_text(), (refusal.get_attribute('data-code'), refusal.inner_text())
+        choice.select_option('petz5'); assert page.evaluate("()=>localStorage.getItem('petz-port.export-target')") is None
+        g.settle()
         # A file dropped on the window is added like an uploaded one.
         assert page.evaluate(DROP, {'name': 'Dropped Skin.bmp', 'bytes': list(data['Sunset.bmp'][:54]), 'fill': len(data['Sunset.bmp']) - 54}) is False, 'the drop is taken by the window'
         page.wait_for_function("()=>[...document.querySelectorAll('[data-browser-options=local-files] [data-local-files-results] [data-result]')].some(r=>r.dataset.name==='Dropped Skin.bmp')", timeout=60000)
@@ -880,7 +889,7 @@ def run(browser, origin, runtime, out, fixtures, served):
         began = time.monotonic()
         page.evaluate(WATCH)
         with page.expect_download(timeout=180000) as pending:
-            transfer.get_by_role('link', name='Download backup', exact=True).click()
+            transfer.get_by_role('link', name='Download', exact=True).click()
         archive_bytes = Path(pending.value.path()).read_bytes()
         backup_stall, backup_seconds = page.evaluate(WATCHED), round(time.monotonic() - began, 2)
         said = g.notice()
@@ -1130,7 +1139,7 @@ def run_small_limits(browser, origin, runtime, out, fixtures):
         transfer = page.locator('[data-player-transfer="backup"]')
         transfer.wait_for(state='visible')
         with page.expect_download(timeout=180000) as pending:
-            transfer.get_by_role('link', name='Download backup', exact=True).click()
+            transfer.get_by_role('link', name='Download', exact=True).click()
         archive_bytes = Path(pending.value.path()).read_bytes()
         transfer.get_by_role('button', name='Close', exact=True).click()
         with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:

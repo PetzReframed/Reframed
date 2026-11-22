@@ -2,7 +2,7 @@ import {loadOddballzVoice,namedResource,oddballzEggSoundModule} from './bundle.j
 import {createOddballzSoundOwner,createOddballzSoundSharedState} from './sound-queue.js';
 import {readOddballzSoundTable} from './sound-table.js';
 import {createOddballzMixerDevice,createOddballzWaveDevice} from './sound-wave.js';
-import {createBrowserSoundOutput} from '../shared/browser-sound-output.js';
+import {createBrowserSoundOutput,createBrowserSoundLevels} from '../shared/browser-sound-output.js';
 
 const cues=[[0x26,'EC_CLOS1'],[0x2b,'EC_OPEN1'],[0x2e,'EC_SUCK1']];
 const irisCues=[[0x28,'EC_IRSO1'],[0x27,'EC_IRSC1']];
@@ -300,8 +300,9 @@ export function createOddballzPlaypenWaveOutput(win,{storage=null,backgroundMute
   win.addEventListener('pagehide',hide);
  }
  return {dispose,activate,get running(){return !!device&&context.state==='running';},
-  // What the Sound Options panel reads and writes (shared/browser-options-panels.js); null when the page has no sound.
-  soundOptions:storage&&typeof Audio==='function'?{snapshot:()=>output().snapshot(),apply:values=>output().setMaster(values)}:null,
+  // What the Sound Options panel reads and writes (shared/browser-options-panels.js), and the Pop Box panel's Music
+  // volume with it: each hears the other's writes (createBrowserSoundLevels). null when the page has no sound.
+  soundOptions:storage&&typeof Audio==='function'?createBrowserSoundLevels({snapshot:()=>output().snapshot(),apply:values=>output().setMaster(values)}):null,
   // category: the kind of the file in the slot (resourcePlatform), for the egg voices' box alone.
   playWave(bytes,flags,category){
    if(bytes===null){return device?device.playWave(null,flags):1;}

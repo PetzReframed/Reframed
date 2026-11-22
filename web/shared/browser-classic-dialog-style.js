@@ -93,6 +93,10 @@ ${W} input[type=checkbox]:focus-visible{outline:1px dotted ${TEXT};outline-offse
 ${W} input[type=range]{appearance:none;height:21px;margin:0;padding:0;background:transparent;outline:none}
 ${W} input[type=range]::-webkit-slider-runnable-track{height:4px;background:${FACE};box-shadow:${SUNKEN}}
 ${W} input[type=range]::-webkit-slider-thumb{appearance:none;width:11px;height:21px;margin-top:-9px;background:${FACE};box-shadow:${WINDOW}}
+${W} input[type=range]::-moz-range-track{height:4px;background:${FACE};box-shadow:${SUNKEN}}
+${W} input[type=range]::-moz-range-thumb{box-sizing:border-box;width:11px;height:21px;border:0;border-radius:0;background:${FACE};box-shadow:${WINDOW}}
+${W} input[type=range].nd-vert::-moz-range-track{width:4px;height:auto}
+${W} input[type=range].nd-vert::-moz-range-thumb{width:21px;height:11px}
 ${W} input[type=range]:focus-visible{outline:1px dotted ${TEXT}}
 ${W} input[type=range].nd-vert::-webkit-slider-runnable-track{width:4px;height:auto}
 ${W} input[type=range].nd-vert::-webkit-slider-thumb{width:21px;height:11px;margin:0 0 0 -9px}
@@ -188,6 +192,21 @@ export function browserCaptionMove(caption,windowElement,{area,buttons=[]}){
 }
 // A classic push button of a port panel: at least 75 by 23 pixels.
 export function classicPushButton(doc,text){const b=doc.createElement('button');b.type='button';b.className='nd-push';b.textContent=text;Object.assign(b.style,{height:'23px',minWidth:'75px',padding:'0 8px'});return b;}
+// The tab row of a port panel (Cheat Options, Behavior Options): a role="tablist" of push buttons above one
+// role="tabpanel" each, appended to parent in that order; the arrow keys, Home and End move between the tabs.
+// node(tag, text) is the panel's element maker; name prefixes the ids and data attributes (cheat: cheat-tab-<key>,
+// cheat-panel-<key>, data-cheat-tab, data-cheat-panel); text(key) is a tab's caption. Nothing is selected until
+// select(key) is called.
+export function classicTabs(node,parent,{name,label,keys,text}){
+ const tabs=node('div'),panels={},buttons={};tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label',label);Object.assign(tabs.style,{display:'flex',gap:'3px',margin:'8px 0'});parent.appendChild(tabs);
+ const select=key=>{for(const each of Object.keys(panels)){const active=each===key;panels[each].hidden=!active;panels[each].style.display=active?'block':'none';buttons[each].setAttribute('aria-selected',String(active));buttons[each].tabIndex=active?0:-1;buttons[each].style.fontWeight=active?'bold':'normal';}};
+ for(const key of keys){
+  const tab=node('button',text(key)),panel=node('div');tab.type='button';tab.className='nd-push';tab.id=name+'-tab-'+key;tab.dataset[name+'Tab']=key;tab.setAttribute('role','tab');tab.setAttribute('aria-controls',name+'-panel-'+key);Object.assign(tab.style,{minWidth:'75px',height:'23px'});
+  panel.id=name+'-panel-'+key;panel.dataset[name+'Panel']=key;panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',tab.id);tabs.appendChild(tab);parent.appendChild(panel);panels[key]=panel;buttons[key]=tab;
+  tab.addEventListener('click',()=>select(key));tab.addEventListener('keydown',event=>{const all=Object.keys(panels),index=all.indexOf(key),next=event.key==='ArrowRight'?all[(index+1)%all.length]:event.key==='ArrowLeft'?all[(index+all.length-1)%all.length]:event.key==='Home'?all[0]:event.key==='End'?all.at(-1):null;if(next){event.preventDefault();select(next);buttons[next].focus();}});
+ }
+ return{tabs,panels,buttons,select};
+}
 // The text Windows draws for a Button or a Static without SS_NOPREFIX: "&x"
 // marks a mnemonic (its underline is hidden until the keyboard is used) and
 // "&&" draws "&".

@@ -1,10 +1,11 @@
-"""Cats hunt and eat mice (port addition, off by default): the General Options box and the hunt.
+"""Cats hunt and eat mice (port addition, off by default): the Behavior Options box and the hunt.
 
-The box: Options > General Options > Pets shows "Cats hunt and eat mice", off. Ticking it applies at once
-(world.nativeCatsEatMice), Cancel restores, OK stores petz-port.cats-eat-mice, a reload keeps it. The Pets rows
-and Pet autosave stay inside the dialog above its buttons. A deployment with catsEatMice true starts ticked with
-nothing stored; one that hides menu.options.general_options.cats_eat_mice shows no box and keeps the two-row
-layout; one that disables it shows a box that cannot be changed.
+The box: Options > Behavior Options > Catz > Goals Reframed shows "Cats hunt and eat mice", off (it was General
+Options' until 2026-11-22; General Options must no longer show it, nor a Pets group). Ticking it applies at once
+(world.nativeCatsEatMice) and stores petz-port.cats-eat-mice, Cancel restores, OK and Escape keep, a reload keeps
+it. A deployment with catsEatMice true starts ticked with nothing stored; one that hides
+menu.options.behavior_options.cats_eat_mice shows no box and no empty Goals Reframed box; one that disables it shows a
+box that cannot be changed.
 
 The hunt (--part hunt): the check adopts a Persian and then a Maine Coon through Pick A Pet (Adopt Now puts the
 first away), ticks the box, and for each cat sets Liveliness (85 and 95) and Fullness (5) with Cheat Options'
@@ -34,42 +35,43 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import start, open_general, control, DIALOG
+from tests.petz.check_browser_native_options import start, open_general, control, menu, DIALOG
 from tests.petz.native_application_context import application_worker, native, wait_native
 from tests.petz.check_browser_native_goto import AREA
 from tests.petz.check_browser_rehoming import adopt, to_adoption_center
 
 ROOT = Path(__file__).parents[2]
 KEY = 'petz-port.cats-eat-mice'
-CONTROL = 'menu.options.general_options.cats_eat_mice'
+CONTROL = 'menu.options.behavior_options.cats_eat_mice'
 LABEL = 'Cats hunt and eat mice'
 EXTENSION = DIALOG + ' [data-port-general-options]'
+PANEL = '[data-browser-options="behavior"]'
 FLAG = 'R=>R.owners.world.nativeCatsEatMice'
 STORED = f"()=>localStorage.getItem('{KEY}')"
-# Dialog-relative rectangles of the extension's Pets group, its rows, the Pet autosave group and rows, and the OK button.
-# A row's rect is its label box (14 dialog units high; the Pets rows are 13 apart with the box shown); its content is
-# what the row shows, the union of the control and the text.
-LAYOUT = """()=>{const dialog=document.querySelector('[data-native-dialog-id="128"]'),ext=dialog.querySelector('[data-port-general-options]'),d=dialog.getBoundingClientRect();
- const rect=e=>{const r=e.getBoundingClientRect();return[r.left-d.left,r.top-d.top,r.right-d.left,r.bottom-d.top].map(Math.round);};
- const union=rs=>rs.reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]);
- const rows=name=>[...ext.querySelectorAll('label[data-options-group="'+name+'"]')].map(e=>({text:e.textContent,rect:rect(e),content:union([...e.children].map(rect))}));
- const group=name=>{const e=ext.querySelector('.nd-group[data-options-group="'+name+'"]');return e?rect(e):null;};
- return{dialog:[Math.round(d.width),Math.round(d.height)],pets:group('pets'),petRows:rows('pets'),autosave:group('pet autosave'),autosaveRows:rows('autosave'),ok:rect(dialog.querySelector('[data-native-control-id="1"]'))};}"""
 
 
 def flag(page, expected):
     wait_native(page, '(R,C,G,want)=>R.owners.world.nativeCatsEatMice===want', expected)
 
 
-def layout_ok(layout, rows):
-    assert [r['text'] for r in layout['petRows']] == rows, layout['petRows']
-    stack = layout['petRows'] + layout['autosaveRows']
-    for above, below in zip(stack, stack[1:]):
-        assert above['rect'][1] < below['rect'][1] and above['content'][3] <= below['content'][1], ('rows overlap', above, below)
-    assert layout['pets'][3] <= layout['autosave'][1], ('groups overlap', layout['pets'], layout['autosave'])
-    assert layout['petRows'][-1]['rect'][3] <= layout['pets'][3] and layout['autosave'][3] <= layout['ok'][1], layout
-    for r in stack:
-        assert 0 <= r['rect'][0] and r['rect'][2] <= layout['dialog'][0], ('row outside the dialog', r, layout['dialog'])
+def open_behavior(page):
+    """Options > Behavior Options, loaded (its boxes are enabled once the game's choices have arrived), on its Catz tab."""
+    menu(page, '^Behavior Options'); panel = page.locator(PANEL); panel.wait_for(state='visible', timeout=60000)
+    panel.locator('[data-behavior-goal]:not([disabled])').first.wait_for(state='attached', timeout=60000)
+    tab = panel.get_by_role('tab', name='Catz', exact=True); tab.click(); assert tab.get_attribute('aria-selected') == 'true', tab.get_attribute('aria-selected')
+    return panel
+
+
+def close_behavior(panel, button):
+    panel.get_by_role('button', name=button, exact=True).click(); panel.wait_for(state='detached', timeout=60000)
+
+
+def set_option(page, on):
+    """Tick or untick the box in Behavior Options and keep it with OK."""
+    panel = open_behavior(page); box = panel.get_by_label(LABEL, exact=True)
+    if on: box.check()
+    else: box.uncheck()
+    flag(page, on); close_behavior(panel, 'OK'); flag(page, on)
 
 
 def box_checks(browser, origins, runtime, out_dir):
@@ -79,34 +81,43 @@ def box_checks(browser, origins, runtime, out_dir):
         page, errors, poll, tick = start(context, origins['plain'], runtime)
         assert ('worker' if application_worker(page) else 'main') == runtime
         assert page.evaluate(STORED) is None and native(page, FLAG) is False
-        open_general(page); extension = page.locator(EXTENSION); box = extension.get_by_label(LABEL, exact=True)
-        assert box.count() == 1 and not box.is_checked() and box.is_enabled()
-        layout = page.evaluate(LAYOUT); out['layout'] = layout
+        # General Options no longer has the box, nor a Pets group.
+        open_general(page); extension = page.locator(EXTENSION); extension.wait_for(state='visible', timeout=60000)
+        assert extension.get_by_label(LABEL, exact=True).count() == 0 and extension.locator('[data-options-group="pets"]').count() == 0
         page.locator(DIALOG).screenshot(path=str(out_dir / f'general-options-{runtime}.png'))
-        layout_ok(layout, ['Prevent neglect while put away', 'Prevent neglect while game is closed', LABEL])
-        box.check(); flag(page, True); assert page.evaluate(STORED) == 'true'  # a change applies (and is stored) at once
         control(page, 2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        # Behavior Options: the Catz tab's Goals Reframed group holds it, and no other tab does.
+        panel = open_behavior(page); box = panel.get_by_label(LABEL, exact=True)
+        assert panel.locator('[data-behavior-reframed="catz"] > legend').inner_text() == 'Goals Reframed' and panel.locator('[data-behavior-reframed="all"] > legend').inner_text() == 'Extra Options'
+        assert panel.locator('[data-behavior-reframed="catz"]').get_by_role('button').all_inner_texts() == ['Enable all', 'Disable all'] and panel.locator('[data-behavior-reframed="all"]').get_by_role('button').count() == 0
+        assert box.count() == 1 and not box.is_checked() and box.is_enabled()
+        assert panel.locator('[data-behavior-panel="catz"] [data-behavior-reframed="catz"]').get_by_label(LABEL, exact=True).count() == 1
+        assert box.is_visible(); panel.screenshot(path=str(out_dir / f'behavior-options-catz-{runtime}.png'))
+        panel.get_by_role('tab', name='Dogz', exact=True).click(); assert not box.is_visible(); panel.get_by_role('tab', name='Catz', exact=True).click()
+        box.check(); flag(page, True); poll("k=>localStorage.getItem(k)==='true'", KEY)  # a change applies (and is stored) at once
+        close_behavior(panel, 'Cancel')
         flag(page, False); assert page.evaluate(STORED) == 'false', 'Cancel restores the opening choice'
-        open_general(page); box = page.locator(EXTENSION).get_by_label(LABEL, exact=True); assert not box.is_checked()
+        panel = open_behavior(page); box = panel.get_by_label(LABEL, exact=True); assert not box.is_checked()
         box.check(); flag(page, True)
-        control(page, 1).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        close_behavior(panel, 'OK')
         flag(page, True); assert page.evaluate(STORED) == 'true', 'OK keeps it'
         assert not errors, errors
         page.close()
         page, errors, poll, tick = start(context, origins['plain'], runtime)
         assert native(page, FLAG) is True and page.evaluate(STORED) == 'true', 'a reload keeps the choice'
-        open_general(page); box = page.locator(EXTENSION).get_by_label(LABEL, exact=True); assert box.is_checked()
+        panel = open_behavior(page); box = panel.get_by_label(LABEL, exact=True); assert box.is_checked()
         box.uncheck(); flag(page, False)
-        control(page, 1).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
-        assert page.evaluate(STORED) == 'false' and native(page, FLAG) is False and not errors, errors
-        out['plain'] = 'off by default; live; Cancel restores; OK and a reload keep it'
+        page.keyboard.press('Escape'); panel.wait_for(state='detached', timeout=60000)   # Escape keeps, as OK does
+        flag(page, False); poll("k=>localStorage.getItem(k)==='false'", KEY)
+        assert native(page, FLAG) is False and not errors, errors
+        out['plain'] = 'off by default; on the Catz tab only; live; Cancel restores; OK, Escape and a reload keep it'
         page.close()
 
         page, errors, poll, tick = start(context, origins['default_on'], runtime)
         assert page.evaluate(STORED) is None and native(page, FLAG) is True, 'the deployment default applies without a stored choice'
-        open_general(page); box = page.locator(EXTENSION).get_by_label(LABEL, exact=True); assert box.is_checked()
+        panel = open_behavior(page); box = panel.get_by_label(LABEL, exact=True); assert box.is_checked()
         box.uncheck(); flag(page, False)
-        control(page, 1).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        close_behavior(panel, 'OK')
         assert page.evaluate(STORED) == 'false', 'a stored choice overrides the deployment default'
         page.close(); page, errors, poll, tick = start(context, origins['default_on'], runtime)
         assert native(page, FLAG) is False and not errors, errors
@@ -114,20 +125,17 @@ def box_checks(browser, origins, runtime, out_dir):
         page.close()
 
         page, errors, poll, tick = start(context, origins['hidden'], runtime)
-        open_general(page); extension = page.locator(EXTENSION); extension.wait_for(state='visible', timeout=60000)
-        assert extension.get_by_label(LABEL, exact=True).count() == 0 and native(page, FLAG) is False
-        hidden = page.evaluate(LAYOUT); out['hiddenLayout'] = hidden
-        layout_ok(hidden, ['Prevent neglect while put away', 'Prevent neglect while game is closed'])
-        assert hidden['dialog'] == layout['dialog'] and hidden['pets'][3] < layout['pets'][3] and hidden['autosave'][1] < layout['autosave'][1], (hidden, layout)
-        control(page, 2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        panel = open_behavior(page)
+        assert panel.get_by_label(LABEL, exact=True).count() == 0 and panel.locator('[data-behavior-reframed="catz"]').count() == 0 and native(page, FLAG) is False
+        close_behavior(panel, 'Cancel')
         assert not errors, errors
-        out['hidden'] = 'no box; the two-row Pets group'
+        out['hidden'] = 'no box and no empty Goals Reframed box on the Catz tab'
         page.close()
 
         page, errors, poll, tick = start(context, origins['disabled'], runtime)
-        open_general(page); box = page.locator(EXTENSION).get_by_label(LABEL, exact=True)
+        panel = open_behavior(page); box = panel.get_by_label(LABEL, exact=True)
         assert box.count() == 1 and not box.is_checked() and not box.is_enabled()
-        control(page, 2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        close_behavior(panel, 'Cancel')
         assert native(page, FLAG) is False and page.evaluate(STORED) is None and not errors, errors
         out['disabled'] = 'a box that cannot be changed'
         page.close()
@@ -253,9 +261,7 @@ def hunt(browser, origin, runtime, out_dir, updates, require_meal, meal_updates,
         for breed, name, liveliness, budget in (('Persian', 'Dozer', 85, min(updates, 3000)), ('Maine Coon', 'Mouser', 95, updates)):
             if native(page, AREA) != 'Adoption Center': to_adoption_center(page, poll, tick)
             adopt(page, poll, tick, breed, name, 'Tester'); assert native(page, AREA) == 'Family Room'
-            if not native(page, FLAG):
-                open_general(page); page.locator(EXTENSION).get_by_label(LABEL, exact=True).check()
-                control(page, 1).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000); flag(page, True)
+            if not native(page, FLAG): set_option(page, True)
             prepared = native(page, PREPARE, [name, liveliness, 5]); assert prepared['mice'] == 2 and prepared['option'] is True, prepared
             native(page, 'R=>R.gameSpeed.choose(3)'); page.mouse.move(1100, 120)
             # Enough: the cat below the threshold refused a Mouse five times; the one above it took the eat goal toward one
@@ -279,8 +285,7 @@ def hunt(browser, origin, runtime, out_dir, updates, require_meal, meal_updates,
                 # The option off: the same hungry cat takes no eat goal toward a Mouse. An eat goal it took while the
                 # option was on is not ended by the switch (it ends by itself); the check waits for such goals to end,
                 # then watches.
-                open_general(page); page.locator(EXTENSION).get_by_label(LABEL, exact=True).uncheck()
-                control(page, 1).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000); flag(page, False)
+                set_option(page, False)
                 native(page, PREPARE, [name, liveliness, 5]); native(page, 'R=>R.gameSpeed.choose(3)')
                 first = tick(); row = native(page, WATCH)
                 while row['present'] and any(g[0] == 23 and g[3] for g in row['goals']) and tick() - first < 3000:

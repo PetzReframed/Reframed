@@ -46,6 +46,7 @@ import {drawOddballzBallzFrame,prepareOddballzStageWhiskers} from './draw.js';
 import {ODDBALLZ_SHELF_STRIP,oddballzShelfPlace,oddballzShelfKeptInside,drawOddballzShelf,drawOddballzFrame,drawOddballzBackground,createOddballzSurface} from './playpen.js';
 import {bindOddballzPopBoxTunes} from './pop-box-tunes.js';
 import {bindOddballzToySettings} from './toy-settings.js';
+import {restoreOddballzKeptColours,restoreOddballzKeptPlaypen} from './kept-playpen.js';
 const s16=v=>(v<<16)>>16;
 function resetVisitResponseIds(cat){
  // 10c0:1a22 invalidates the response word of each packet (+9265, +9273,
@@ -273,7 +274,10 @@ export function createOddballzWorld(scene,stage,random,{readLocalTime=()=>new Da
  }
  startOddballzCat(world);
  if(world.foodOwners)for(const food of world.foodOwners)startOddballzFood(food);
+ // Port additions (kept-playpen.js): the food colours, then the Switch and the toys, as the last visit left them.
+ restoreOddballzKeptColours(world);
  if(world.slimeFood){refreshOddballzShelfPaint(world);refreshOddballzShelfFlavor(world);refreshOddballzShelfLollipop(world);}
+ restoreOddballzKeptPlaypen(world);
  // The window's first painting (WM_PAINT, 1080:138c) draws the shelf, which gives the egg in it the crate's rectangle.
  if(world.publishShelfContents)world.publishShelfContents();
  else if(world.egg.holder===world.shelf)setOddballzSpriteRect(world.egg,oddballzEggCrateRect(world.crate,world.place),world.stage);

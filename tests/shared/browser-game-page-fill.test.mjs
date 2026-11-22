@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserGameFrame} from '../../web/shared/browser-game-page.js';
+import {createBrowserGameFrame,browserOptionsKept} from '../../web/shared/browser-game-page.js';
 
 function documentModel(){
  const node=tag=>({tag,style:{setProperty(){}},dataset:{},children:[],setAttribute(){},append(...nodes){this.children.push(...nodes);}});
@@ -24,4 +24,20 @@ test('a filling game frame is the whole browser window, its game area still star
  // The start button and the loading line lie over the game and take no room in it.
  assert.deepEqual([overlay.style.position,overlay.style.inset],['absolute','0']);assert.deepEqual(overlay.children,[start,progress]);
  assert.deepEqual(viewport.children,[workspace,overlay]);
+});
+
+// Both games ask this once at a start, and say storage.optionsNotKept over the game when the answer is no.
+test('a game\'s options are kept where the site\'s storage takes a write, and the probe leaves nothing behind',()=>{
+ const values=new Map([['petz-port.fps','60']]),calls=[];
+ const storage={getItem:key=>values.get(key)??null,setItem(key,value){calls.push(['set',key,value]);values.set(key,String(value));},removeItem(key){calls.push(['remove',key]);values.delete(key);}};
+ assert.equal(browserOptionsKept(()=>storage,'petz-port.storage-probe'),true);
+ assert.deepEqual(calls,[['set','petz-port.storage-probe','1'],['remove','petz-port.storage-probe']]);
+ assert.deepEqual([...values],[['petz-port.fps','60']]);
+ // Site data blocked: the access throws. Storage switched off: there is none. Storage full: the write throws.
+ assert.equal(browserOptionsKept(()=>{throw Object.assign(Error('denied'),{name:'SecurityError'});},'k'),false);
+ assert.equal(browserOptionsKept(()=>null,'k'),false);
+ assert.equal(browserOptionsKept(()=>undefined,'k'),false);
+ assert.equal(browserOptionsKept(()=>({...storage,setItem(){throw Object.assign(Error('full'),{name:'QuotaExceededError'});}}),'k'),false);
+ // A storage that took the write keeps options, whatever becomes of the probe's removal.
+ assert.equal(browserOptionsKept(()=>({...storage,removeItem(){throw Error('no');}}),'k'),true);
 });

@@ -31,14 +31,15 @@ def orientations(page,panel,out,label):
  rows=[]
  panel.evaluate('e=>{e.__testInput=e.querySelector("input");e.__testFile=e.__testInput?.files[0]??null;}')
  page.set_viewport_size({'width':1200,'height':850});page.wait_for_timeout(100)
- desktop=panel.evaluate('e=>({font:getComputedStyle(e).fontSize,buttons:[...e.querySelectorAll("button")].map(b=>({width:b.getBoundingClientRect().width,height:b.getBoundingClientRect().height,font:getComputedStyle(b).fontSize}))})')
+ desktop=panel.evaluate('e=>({font:getComputedStyle(e).fontSize,buttons:[...e.querySelectorAll("button:not(.nd-close),a.nd-push")].map(b=>({width:b.getBoundingClientRect().width,height:b.getBoundingClientRect().height,font:getComputedStyle(b).fontSize}))})')
  assert desktop['font']=='11px' and all(b['width']==75 and b['height']==23 and b['font']=='11px' for b in desktop['buttons']),desktop
  for width,height in [(390,844),(844,390)]:
   page.set_viewport_size({'width':width,'height':height});page.wait_for_timeout(100)
-  row=panel.evaluate('e=>{const r=e.getBoundingClientRect();return {rect:[r.left,r.top,r.right,r.bottom],viewport:[innerWidth,innerHeight],scroll:[e.scrollWidth,e.clientWidth],textFonts:[...e.querySelectorAll("h2,p,label")].map(x=>getComputedStyle(x).fontSize),controls:[...e.querySelectorAll("button,input,a")].map(x=>{const b=x.getBoundingClientRect();return {tag:x.tagName,rect:[b.left,b.top,b.right,b.bottom],font:getComputedStyle(x).fontSize,scrollWidth:x.scrollWidth,clientWidth:x.clientWidth,scrollHeight:x.scrollHeight,clientHeight:x.clientHeight};})};}')
+  row=panel.evaluate('e=>{const r=e.getBoundingClientRect();return {rect:[r.left,r.top,r.right,r.bottom],viewport:[innerWidth,innerHeight],scroll:[e.scrollWidth,e.clientWidth],textFonts:[...e.querySelectorAll("h2,p,label")].map(x=>getComputedStyle(x).fontSize),closeBox:[...e.querySelectorAll(".nd-close")].map(x=>[x.getBoundingClientRect().width,x.getBoundingClientRect().height]),controls:[...e.querySelectorAll("button:not(.nd-close),input,select,a")].map(x=>{const b=x.getBoundingClientRect();return {tag:x.tagName,rect:[b.left,b.top,b.right,b.bottom],font:getComputedStyle(x).fontSize,scrollWidth:x.scrollWidth,clientWidth:x.clientWidth,scrollHeight:x.scrollHeight,clientHeight:x.clientHeight};})};}')
   l,t,r,b=row['rect'];assert l>=0 and t>=0 and r<=width+1 and b<=height+1,row
   assert row['scroll'][0]<=row['scroll'][1]+1,row
   assert all(float(font.removesuffix('px'))>=16 for font in row['textFonts']),row
+  assert all(w>=44 and h>=44 for w,h in row['closeBox']),row  # Back Up's caption close box (a picture, no text)
   for control in row['controls']:
    l,t,r,b=control['rect'];assert l>=0 and t>=0 and r<=width+1 and b<=height+1,control
    assert b-t>=44 and float(control['font'].removesuffix('px'))>=16,control
@@ -51,7 +52,7 @@ def orientations(page,panel,out,label):
   assert panel.evaluate('e=>e.open&&e.__testInput===e.querySelector("input")&&e.__testFile===(e.__testInput?.files[0]??null)')
   page.screenshot(path=str(out/f'{label}-{width}x{height}.png'));rows.append(row)
  page.set_viewport_size({'width':1200,'height':850});page.wait_for_timeout(100)
- restored=panel.evaluate('e=>({font:getComputedStyle(e).fontSize,buttons:[...e.querySelectorAll("button")].map(b=>({width:b.getBoundingClientRect().width,height:b.getBoundingClientRect().height,font:getComputedStyle(b).fontSize}))})')
+ restored=panel.evaluate('e=>({font:getComputedStyle(e).fontSize,buttons:[...e.querySelectorAll("button:not(.nd-close),a.nd-push")].map(b=>({width:b.getBoundingClientRect().width,height:b.getBoundingClientRect().height,font:getComputedStyle(b).fontSize}))})')
  assert restored==desktop,(desktop,restored)
  assert panel.evaluate('e=>e.open&&e.__testInput===e.querySelector("input")&&e.__testFile===(e.__testInput?.files[0]??null)')
  page.screenshot(path=str(out/f'{label}-desktop-restored.png'));rows.append({'desktopBefore':desktop,'desktopRestored':restored,'sameInputAndFile':True})
@@ -87,7 +88,7 @@ def run(browser,origin,out):
  context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=1,accept_downloads=True);page=context.new_page()
  try:
   result['beforeRun']=watch(page);page.evaluate(SEED,list(PHOTO));seed=page.evaluate(READ)
-  p=panel(page,'backup');p.get_by_role('link',name='Download backup',exact=True).wait_for(state='visible');result['geometry']+=orientations(page,p,out,'backup');link=p.get_by_role('link',name='Download backup',exact=True)
+  p=panel(page,'backup');p.get_by_role('link',name='Download',exact=True).wait_for(state='visible');result['geometry']+=orientations(page,p,out,'backup');link=p.get_by_role('link',name='Download',exact=True)
   with page.expect_download(timeout=30000) as pending:tap(page,link)
   download=pending.value;data=Path(download.path()).read_bytes()
   with zipfile.ZipFile(io.BytesIO(data)) as archive:assert archive.read('Photos/petz0.bmp')==PHOTO;result['members']=archive.namelist()
@@ -109,7 +110,7 @@ def run(browser,origin,out):
   page.set_viewport_size({'width':390,'height':844});result['duplicateIdle']=restore(page,data);assert page.evaluate(READ)==first;result['photoSha256']=hashlib.sha256(bytes(first[0]['bytes'])).hexdigest();result['exactPhotoAndMetadata']=True
   # Reopen after the second navigation: catches stale transfer ownership/menu
   # callbacks independently of native startup prompts or active-game state.
-  p=panel(page,'backup');p.get_by_role('link',name='Download backup',exact=True).wait_for(state='visible');page.screenshot(path=str(out/'restored-idle-backup.png'));tap(page,p.get_by_role('button',name='Close',exact=True));idle(page)
+  p=panel(page,'backup');p.get_by_role('link',name='Download',exact=True).wait_for(state='visible');page.screenshot(path=str(out/'restored-idle-backup.png'));tap(page,p.get_by_role('button',name='Close',exact=True));idle(page)
   assert not errors,errors;assert not any('browser-native-application-worker.js' in url or '/native-application/' in url for url in requests),requests
   assert touches and all(row['trusted'] and row['type']=='touch' for row in touches),touches
   result.update(status='passed',engineStarted=False,workerCount=len(page.workers),pageErrors=errors,trustedTouch=touches)

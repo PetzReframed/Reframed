@@ -53,7 +53,7 @@ test('Oddballz uses the sound levels, panel and trackbar wheel of Petz 5: one mo
  // The Oddballz page builds no slider, check box or panel of its own, and keeps its levels through storage.js.
  const app=source('oddballz/app.js'),binder=app.slice(app.indexOf('export function bindOddballzSoundOptions'),app.indexOf('export function bindOddballzCleanup'));
  assert.match(binder,/createBrowserOptionsPanels\(\{container,i18n:\{t\},soundChannels:ODDBALLZ_SOUND_CHANNELS,/);assert.doesNotMatch(binder,/createElement/);
- assert.match(source('oddballz/shelf-sound.js'),/import \{createBrowserSoundOutput\} from '\.\.\/shared\/browser-sound-output\.js';/);
+ assert.match(source('oddballz/shelf-sound.js'),/import \{createBrowserSoundOutput,createBrowserSoundLevels\} from '\.\.\/shared\/browser-sound-output\.js';/);
  // Its kinds of sound are three of Petz 5's categories, under the same keys; the first has its own name in Oddballz.
  assert.deepEqual(ODDBALLZ_SOUND_CHANNELS,[{id:'pets',key:'petsVolume',labelKey:'oddballz.sound.creatures'},{id:'effects',key:'effectsVolume'},{id:'music',key:'musicVolume'}]);
  for(const {id,key} of ODDBALLZ_SOUND_CHANNELS)assert.equal(petzSound.BROWSER_SOUND_CHANNELS.find(channel=>channel.id===id).key,key,id);
@@ -162,10 +162,26 @@ test('Sound Options is the panel of Petz 5 in the game area with the levels of O
  f.button('Cancel').fire('click');await settle();
  assert.equal(f.overlay(),undefined);assert.equal(pets.gain.value,1);assert.equal(mute.enabled,false);assert.deepEqual(output.soundOptions.snapshot(),defaults);
  f.control.fire('click');await settle();
+ // The Pop Box panel's Music volume writes the same levels: the open Sound Options shows it at once (the page test
+ // of both windows is tests/petz/browser-music-volume-sync.test.mjs).
+ assert.equal(output.soundOptions.apply({musicVolume:35}).musicVolume,35);assert.equal(f.input('Music volume').value,'35');assert.equal(music.gain.value,.35);
  f.input('Music volume').value='60';f.input('Music volume').fire('input');f.input('Mute').checked=true;f.input('Mute').fire('change');await settle();
  assert.deepEqual([master.gain.value,music.gain.value],[0,.6]);
  f.button('Close').fire('click');await settle();
  assert.equal(f.overlay(),undefined);assert.deepEqual(JSON.parse(kept.rows.get('sound-output')),{version:2,...defaults,musicVolume:60,muted:true});
+ // A write carries only the level that was moved, and Cancel puts back only what was changed in the panel (owner,
+ // 2026-11-22): a level another window set meanwhile (the Pop Box panel's Music volume) is kept.
+ const written=[];
+ f.control.fire('click');await settle();
+ output.soundOptions.apply({musicVolume:45});assert.equal(f.input('Music volume').value,'45');
+ kept.setItem=(key,value)=>{written.push(JSON.parse(value));kept.rows.set(key,value);};
+ f.input('Master volume').value='80';f.input('Master volume').fire('input');await settle();
+ f.input('Mute').checked=false;f.input('Mute').fire('change');await settle();
+ assert.deepEqual(written,[{version:2,...defaults,volume:80,musicVolume:45,muted:true},{version:2,...defaults,volume:80,musicVolume:45,muted:false}],'each alone, kept with the rest as it stands');
+ assert.equal(master.gain.value,.8);
+ f.button('Cancel').fire('click');await settle();
+ assert.equal(f.overlay(),undefined);assert.deepEqual(output.soundOptions.snapshot(),{...defaults,musicVolume:45,muted:true});assert.deepEqual([master.gain.value,music.gain.value],[0,.45]);
+ assert.deepEqual(JSON.parse(kept.rows.get('sound-output')),{version:2,...defaults,musicVolume:45,muted:true});
  // A stopped playpen takes its panel away.
  f.control.fire('click');await settle();assert.ok(f.overlay());abort.abort();assert.equal(f.overlay(),undefined);
  output.dispose();

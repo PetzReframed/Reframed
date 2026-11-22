@@ -7,7 +7,7 @@ from pathlib import Path
 # project's tests set it, so that a developer's private .env never reaches them).
 ENV_PATH = Path(os.environ['PETZ_ENV_FILE']) if 'PETZ_ENV_FILE' in os.environ else Path(__file__).resolve().parents[2] / '.env'
 ASSET_DELIVERY = ('all', 'shadow', 'rooms')
-KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_SKIP_PREGAME', 'PETZ_FRAME_INTERPOLATION', 'PETZ_FPS', 'PETZ_PIGS_BUNNIES', 'PETZ_PREVENT_OFFLINE_NEGLECT', 'PETZ_PREVENT_PUT_AWAY_NEGLECT', 'PETZ_CATS_EAT_MICE', 'PETZ_TEST_CRASH', 'PETZ_MAX_PETS', 'PETZ_MAX_PETS_CAP', 'PETZ_MAX_HOSTS', 'PETZ_HOSTS_WITH_MANY_PETS', 'PETZ_INTRO_ALWAYS', 'PETZ_LOCAL_FILES_MAX_MB', 'PETZ_LOCAL_FILES_MAX_FILES', 'PETZ_ASSET_DELIVERY', 'PETZ_ASSET_BACKGROUND')
+KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_SKIP_PREGAME', 'PETZ_FRAME_INTERPOLATION', 'PETZ_FPS', 'PETZ_PIGS_BUNNIES', 'PETZ_PREVENT_OFFLINE_NEGLECT', 'PETZ_PREVENT_PUT_AWAY_NEGLECT', 'PETZ_CATS_EAT_MICE', 'PETZ_GROW_WHILE_AWAY', 'PETZ_NAME_TAGS', 'PETZ_TEST_CRASH', 'PETZ_MAX_PETS', 'PETZ_MAX_PETS_CAP', 'PETZ_MAX_HOSTS', 'PETZ_HOSTS_WITH_MANY_PETS', 'PETZ_INTRO_ALWAYS', 'PETZ_LOCAL_FILES_MAX_MB', 'PETZ_LOCAL_FILES_MAX_FILES', 'PETZ_ASSET_DELIVERY', 'PETZ_ASSET_BACKGROUND')
 FRAME_INTERPOLATION = ('pose', 'translation', 'off')
 # Most pets out (port addition): the most a deployment may allow, and the cap a deployment that sets none keeps.
 # The Case could index 1000 (pet IDs 3000..3999), but one page cannot hold that many: each pet out takes about
@@ -26,7 +26,12 @@ LOCAL_FILES_MAX_FILES_DEFAULT = 1000
 # Earlier UI control names still accepted in .env files.
 RENAMED_CONTROLS = {'menu.options.general_options.photo_format': 'photo.format', 'menu.options.cheat_options.restore_runaway': 'menu.options.cheat_options.restore_pet',
                     # Most hosts at once and Hosts visit even with many pets out moved from Cheat Options to Hosts Options.
-                    'menu.options.cheat_options.max_hosts': 'menu.options.hosts_options.most_hosts', 'menu.options.cheat_options.hosts_many_pets': 'menu.options.hosts_options.many_pets'}
+                    'menu.options.cheat_options.max_hosts': 'menu.options.hosts_options.most_hosts', 'menu.options.cheat_options.hosts_many_pets': 'menu.options.hosts_options.many_pets',
+                    # The port's pet rules moved from General Options to Behavior Options' Reframed sections.
+                    'menu.options.general_options.cats_eat_mice': 'menu.options.behavior_options.cats_eat_mice',
+                    'menu.options.general_options.neglect_put_away': 'menu.options.behavior_options.neglect_put_away',
+                    'menu.options.general_options.neglect_offline': 'menu.options.behavior_options.neglect_offline',
+                    'menu.options.general_options.grow_while_away': 'menu.options.behavior_options.grow_while_away'}
 
 def load_environment_values(keys, path=ENV_PATH, environ=None):
     values = {}
@@ -107,6 +112,10 @@ def load_runtime_config(path=ENV_PATH, environ=None):
             'preventPutAwayNeglect': boolean('PETZ_PREVENT_PUT_AWAY_NEGLECT', 'false'), 'maxPets': max_pets, 'maxPetsCap': cap,
             # Cats hunt and eat mice (port addition, deliberate deviation), off by default.
             'catsEatMice': boolean('PETZ_CATS_EAT_MICE', 'false'),
+            # Petz grow up while game is closed (port addition, deliberate deviation), off by default.
+            'growWhileAway': boolean('PETZ_GROW_WHILE_AWAY', 'false'),
+            # Draw name tags on petz (port addition, presentation only), off by default.
+            'nameTags': boolean('PETZ_NAME_TAGS', 'false'),
             # Debug Options' Test crash report button (a testing aid): shown only when asked for.
             'testCrash': boolean('PETZ_TEST_CRASH', 'false'),
             # Local Files (port addition): the most the player's own files may take together, in MiB, and the most files.

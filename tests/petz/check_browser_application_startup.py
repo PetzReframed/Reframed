@@ -70,7 +70,7 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
             elif re.fullmatch(r'/(web|tests)/(vendor/)?[a-z0-9-]+\.(js|mjs)', path) and (ROOT / path[1:]).is_file():
                 content_type, body = 'text/javascript', (ROOT / path[1:]).read_bytes()
             elif re.fullmatch(r'/web/vendor/jxl_dec\.(js|wasm)', path):
-                # The picture decoder, for a bundle whose byte files have JPEG XL forms (native-application-jxl.js).
+                # The picture decoder, for a bundle whose byte files have JPEG XL forms (browser-packet-form.js).
                 content_type, body = 'application/wasm' if path.endswith('.wasm') else 'text/javascript', (ROOT / path[1:]).read_bytes()
             elif re.fullmatch(r'/web/content/[a-z0-9-]+\.json', path) and (ROOT / path[1:]).is_file():
                 content_type, body = 'application/json', (ROOT / path[1:]).read_bytes()  # browser-i18n.js imports its catalog as a JSON module

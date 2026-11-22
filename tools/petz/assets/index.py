@@ -32,8 +32,11 @@ assets are in one folder per kind, `pe/` holds the parts that are not assets (co
 path, resource and origin (the installation, a legacy download, or a port addition); `index.md` is the same as
 tables. Every asset file is in its own module's folder; one with the same bytes as an earlier file is marked
 `sameAs` in the index. The modules' identical `pe/` parts are stored once: `module.json` (`shared`) and the index
-(`storedAt`) point to the stored copy. `*.preview.png` files are pictures made for viewing (`python -m
-tools.petz.assets previews` writes them); Git does not track them and the build never reads them.
+(`storedAt`) point to the stored copy. In the same way they point to the few module files kept outside this tree, in
+`resources/shared/`, because another game of the project shows them too (the program's postcards and camera
+picture, `../shared/photo/`; the `index.json` there records what each file is). `*.preview.png` files are pictures
+made for viewing (`python -m tools.petz.assets previews` writes them); Git does not track them and the build never
+reads them.
 
 Pictures are JPEG XL files (`.jxl`), lossless, which image viewers and paint programs open. The game reads
 Windows bitmaps: the build rebuilds each one byte for byte from its picture and the recipe kept in the record that

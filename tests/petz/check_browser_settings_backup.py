@@ -44,7 +44,7 @@ def transfer(page,kind):
  panel=page.locator('[data-player-transfer="'+kind+'"]');panel.wait_for(state='visible');return panel
 
 def download(page):
- panel=transfer(page,'backup');link=panel.get_by_role('link',name='Download backup',exact=True)
+ panel=transfer(page,'backup');link=panel.get_by_role('link',name='Download',exact=True)
  with page.expect_download(timeout=60000) as pending:link.click()
  data=Path(pending.value.path()).read_bytes();panel.get_by_role('button',name='Close',exact=True).click();return data
 

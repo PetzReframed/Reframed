@@ -9,6 +9,18 @@ export function validateBrowserSoundSettings(settings,keys,levels){
  }
 }
 
+// The levels as the page's windows read and write them: the game's {snapshot, apply} with a notice of every write
+// that was kept, so each open bar of a level follows a change made in another window (Sound Options and the Music
+// Box / Pop Box panel). apply(values) answers as the game's apply does (a promise only when that is one), and
+// values may name any part of the levels: the rest stays as kept. subscribe(listener) returns its release, and the
+// listener is called with the levels now and the values written.
+export function createBrowserSoundLevels({snapshot,apply}){
+ const listeners=new Set(),tell=(next,values)=>{for(const listener of [...listeners])listener(next,values);return next;};
+ return{snapshot,
+  apply(values){const result=apply(values);return typeof result?.then==='function'?result.then(next=>tell(next,values)):tell(result,values);},
+  subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);}};
+}
+
 // A wrapped context's property: a method is bound to the real context. The
 // bound copy is kept per name while the property still holds the same
 // function, instead of a new bind() on every read (every sound play).

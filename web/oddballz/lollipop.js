@@ -14,23 +14,33 @@ function aimAtCat(owner,w){
 }
 // b975..baa3. A second script step follows the instantaneous tilt. The
 // painted pose bounds, centred at the hand, replace the old Shelf slot.
-function centerPickup(owner,w){
+function centerPickup(owner,w,x=w.shell.x[0],y=w.shell.y[0]){
  owner.sprite.fudgers[1].setNow(-23);
  stepOddballzScript(owner.sprite,owner.body);
  const r=owner.poseOf(owner.state).bounds;
- const dx=word(w.shell.x[0]-Math.trunc(word(r.left+r.right)/2)),dy=word(w.shell.y[0]-Math.trunc(word(r.top+r.bottom)/2));
+ const dx=word(x-Math.trunc(word(r.left+r.right)/2)),dy=word(y-Math.trunc(word(r.top+r.bottom)/2));
  publishOddballzCreatureRect(owner,{left:word(r.left+dx),top:word(r.top+dy),right:word(r.right+dx),bottom:word(r.bottom+dy)});
+}
+// The script of a Locopop that has just left its holder (the first lines of b511's update for that edge).
+function restartScript(owner){
+ // 1068:3ac6 increments the DWORD at working BallState +42.
+ const state=owner.state,stamp=((state[34]<<16)|(state[33]&65535))+1;
+ state[33]=stamp;state[34]=stamp>>>16;
+ clearOddballzScript(owner.sprite,2,owner.body);
+}
+// Port addition (kept-playpen.js): the Locopop a start stands where it was left. Its script and its painted bounds
+// are those of a Locopop just taken out of the Shelf, centred on the kept point instead of the hand; nothing is
+// sounded and no creature is told, since nothing took it out.
+export function standOddballzLollipop(owner,w,x,y){
+ restartScript(owner);
+ if(stepOddballzScript(owner.sprite,owner.body)&1)playOddballzAction(owner.sprite,1,-1,owner.body);
+ centerPickup(owner,w,x,y);
 }
 
 function animateLollipop(owner,w,edge){
  const {shell,cat}=w,r=owner.rect,x=shell.x[0],y=shell.y[0];
  if(shell.rightDouble[0]&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)shell.field4=2;
- if(edge.leftHolder){
-  // 1068:3ac6 increments the DWORD at working BallState +42.
-  const state=owner.state,stamp=((state[34]<<16)|(state[33]&65535))+1;
-  state[33]=stamp;state[34]=stamp>>>16;
-  clearOddballzScript(owner.sprite,2,owner.body);
- }
+ if(edge.leftHolder)restartScript(owner);
  if(stepOddballzScript(owner.sprite,owner.body)&1){
   playOddballzAction(owner.sprite,1,-1,owner.body);
   if(w.resolveSprite(25).field5b&&w.resolveSprite(25).held&&cat.gs.state!==4){

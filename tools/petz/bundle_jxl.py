@@ -1,5 +1,5 @@
 """JPEG XL forms of the application bundle's byte files (docs jpeg-xl-pictures.md, "Shipped pictures"). Layout and
-reader: web/petz/native-application-jxl.js.
+reader: web/shared/browser-packet-form.js.
 
 A byte file of the bundle (server/petz/native_application_bundle.py) that holds pictures of the game as Windows bitmaps
 (RT_BITMAP and BMP resources of its modules, loose .bmp files) is published only as its JPEG XL form: the byte file
@@ -59,6 +59,7 @@ def tree_pictures(tree: Path) -> dict:
     the .jxl file)} for every picture the tree records. An RT_BITMAP resource is a packed DIB: the tree records the .bmp
     file its kind writes, 14 bytes longer, so its recipe loses the file header (and keeps every other field). The
     answer also carries the tree's FLAC sounds (TreeForms)."""
+    from tools.petz.assets.build import place
     from tools.petz.assets.pictures import expand, palettes
     from tools.petz.assets.sounds_flac import streams
     tree = Path(tree)
@@ -74,7 +75,7 @@ def tree_pictures(tree: Path) -> dict:
             if recipe["size"] == entry["size"] + 14 and recipe["head"].startswith("424d"):
                 recipe = {**recipe, "head": recipe["head"][28:], "size": entry["size"], "sha256": entry["sha256"]}
             if (recipe["size"], recipe["sha256"]) == (entry["size"], entry["sha256"]):
-                found[entry["sha256"]] = (entry["size"], recipe, tree / row["tree"] / entry["file"])
+                found[entry["sha256"]] = (entry["size"], recipe, tree / place(row["tree"], entry["file"], doc.get("shared", {})))
     for row in index["files"]:
         if "picture" in row and row["sha256"] not in found:
             found[row["sha256"]] = (row["size"], expand(row["picture"], table), tree / row.get("storedAt", row["tree"]))
@@ -259,7 +260,7 @@ def _workers(count: int) -> int:
 
 
 def check_forms(tasks: list) -> None:
-    """Rebuild each form [{form: path, size, sha256, name}] in Node through web/petz/native-application-jxl.js; a form that
+    """Rebuild each form [{form: path, size, sha256, name}] in Node through web/shared/browser-packet-form.js; a form that
     does not give its byte file back exactly raises FormError."""
     if not tasks:
         return
@@ -316,7 +317,7 @@ def help_pictures(packet: bytes, tree: Path) -> bytes:
 
 
 def rebuilt(path: Path, size: int, sha256_hex: str) -> bytes:
-    """The byte file a form file rebuilds, in memory (Node through web/petz/native-application-jxl.js), checked against its
+    """The byte file a form file rebuilds, in memory (Node through web/shared/browser-packet-form.js), checked against its
     size and SHA-256: for a reader on this machine (tests, tools). Nothing is written."""
     done = subprocess.run([_node(), str(BRIDGE), "--rebuild", str(path), str(size)], capture_output=True)
     if done.returncode:

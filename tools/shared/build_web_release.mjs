@@ -16,6 +16,11 @@ const WORKERS=['browser-picture-keep-worker.js','browser-ballz-pose-worker.js','
 // their names. SHARED names the entries that live in web/shared.
 // A web root without those folders (a test's small one) holds every file at its top.
 const SHARED=new Set(['browser-picture-keep-worker.js','browser-native-photo-storage.js']);
+// Oddballz, the second game (web/oddballz, when the web root has it): compiled by a build of its own into the same
+// release, so Petz 5's files are the bytes they are without it. Each of its files is named oddballz-… (the server
+// leaves those out with the game chooser off); its page is written beside index.html as oddballz.html.
+const ODDBALLZ={oddballzApp:'oddballz-app.js',oddballzStyle:'oddballz-style.css'};
+const ODDBALLZ_SOURCES=['app.js','background-ticker-worker.js'];
 async function folders(webRoot){let split=true;try{await fs.access(path.join(webRoot,'petz'));}catch{split=false;}return Object.assign(name=>split?(SHARED.has(name)?'shared/':'petz/')+name:name,{fromPetz:name=>split&&SHARED.has(name)?['..','shared',name].join('/'):'./'+name});}
 // The JPEG XL codec (browser-picture-jxl.js looks for it in vendor/ beside itself): a release is one flat folder, so the
 // two WebAssembly files and the notices are copied beside the chunks and the module's paths are rewritten to match.
@@ -88,6 +93,7 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
     contents=once(contents,"new view.Worker('/petz/browser-voice-recognizer-worker.js'","new view.Worker(new URL('./browser-voice-recognizer-worker.js',import.meta.url)",name);transformed.push(name);
     contents=once(contents,"context.audioWorklet.addModule('/petz/browser-voice-capture-worklet.js')","context.audioWorklet.addModule(new URL('./browser-voice-capture-worklet.js',import.meta.url))",name);
    }
+   if(name==='oddballz/app.js'){contents=once(contents,"'./background-ticker-worker.js'","'./oddballz-background-ticker-worker.js'",name);transformed.push(name);}
    if(name==='browser-picture-jxl.js'){for(const file of JXL.filter(f=>f.endsWith('.wasm')))contents=once(contents,"'../vendor/"+file+"'","'./"+file+"'",name);transformed.push(name);}
    walk(parse(contents),node=>{
     if(node.type!=='ImportExpression'||node.source.type==='Literal')return;
@@ -99,9 +105,11 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
  }};
  const virtualOut=path.join(webRoot,'__release_output__');
  // Preserving inferred function names injects property writes into per-tick factories.
- const result=await esbuild.build({absWorkingDir:webRoot,entryPoints:[...Object.values(ENTRIES).filter(n=>n.endsWith('.js')),...WORKERS].map(name=>'./'+sourceOf(name)),outdir:virtualOut,write:false,bundle:true,splitting:true,format:'esm',platform:'browser',target:'es2022',entryNames:'[name]',chunkNames:'chunk-[hash]',metafile:true,sourcemap:'linked',sourcesContent:true,minify:false,treeShaking:false,keepNames:false,external:['node:fs/promises'],plugins:[plugin],logLevel:'silent'});
+ const compile=(entryPoints,prefix)=>esbuild.build({absWorkingDir:webRoot,entryPoints,outdir:virtualOut,write:false,bundle:true,splitting:true,format:'esm',platform:'browser',target:'es2022',entryNames:prefix+'[name]',chunkNames:prefix+'chunk-[hash]',metafile:true,sourcemap:'linked',sourcesContent:true,minify:false,treeShaking:false,keepNames:false,external:['node:fs/promises'],plugins:[plugin],logLevel:'silent'});
+ const result=await compile([...Object.values(ENTRIES).filter(n=>n.endsWith('.js')),...WORKERS].map(name=>'./'+sourceOf(name)),'');
+ const oddballz='oddballz/app.js' in pins?await compile(ODDBALLZ_SOURCES.map(name=>'./oddballz/'+name),'oddballz-'):null;
  const outputs=new Map();
- for(const output of result.outputFiles){
+ for(const output of [...result.outputFiles,...(oddballz?.outputFiles??[])]){
   const name=path.basename(output.path);let bytes=Buffer.from(output.contents);
   if(name.endsWith('.map')){
    const map=JSON.parse(bytes.toString('utf8'));
@@ -113,6 +121,7 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
  outputs.set('fflate.js',await fs.readFile(path.join(webRoot,'vendor/fflate.js')));
  outputs.set('fflate.LICENSE',await fs.readFile(path.join(webRoot,'vendor/fflate.LICENSE')));
  for(const name of JXL)outputs.set(name,await fs.readFile(path.join(webRoot,'vendor',name)));
+ if(oddballz)outputs.set(ODDBALLZ.oddballzStyle,await fs.readFile(path.join(webRoot,'oddballz','style.css')));
  auditOutput(outputs);
  // Reject changed inputs instead of publishing a graph assembled across edits.
  const after=await walkFiles(webRoot);
@@ -122,7 +131,7 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
   const contentType=mime(name);if(!contentType||!/^[A-Za-z0-9_.-]+$/.test(name))throw Error('Invalid emitted asset: '+name);
   return{path:name,size:bytes.length,sha256:sha(bytes),contentType};
  });
- const manifest={format:'petz-web-release-v1',entries:ENTRIES,files,source},manifestBytes=Buffer.from(json(manifest)),release=sha(manifestBytes);
+ const manifest={format:'petz-web-release-v1',entries:oddballz?{...ENTRIES,...ODDBALLZ}:ENTRIES,files,source},manifestBytes=Buffer.from(json(manifest)),release=sha(manifestBytes);
  const destination=path.join(outRoot,'releases',release);await fs.mkdir(path.dirname(destination),{recursive:true});
  let existing=false;try{await fs.access(destination);existing=true;}catch(error){if(error.code!=='ENOENT')throw error;}
  if(existing){
@@ -139,8 +148,14 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
  html=once(html,'href="/petz/style.css"',`href="/releases/${release}/style.css"`,'index.html stylesheet');
  html=once(html,'src="/petz/app.js"',`src="/releases/${release}/app.js"`,'index.html script');
  await fs.writeFile(path.join(outRoot,'index.html'),html);
+ if(oddballz){
+  let page=await fs.readFile(path.join(webRoot,'oddballz','index.html'),'utf8');
+  page=once(page,'href="/oddballz/style.css"',`href="/releases/${release}/${ODDBALLZ.oddballzStyle}"`,'oddballz/index.html stylesheet');
+  page=once(page,'src="/oddballz/app.js"',`src="/releases/${release}/${ODDBALLZ.oddballzApp}"`,'oddballz/index.html script');
+  await fs.writeFile(path.join(outRoot,'oddballz.html'),page);
+ }
  await fs.writeFile(path.join(outRoot,'current.json'),json({format:'petz-web-current-v1',release}));
- const report={release,source,inputs:Object.keys(result.metafile.inputs).length,javascript:files.filter(f=>f.path.endsWith('.js')).length,files:files.length,bytes:files.reduce((sum,f)=>sum+f.size,0),transformed:transformed.sort(),dynamicImports:dynamicImports.sort((a,b)=>a.file.localeCompare(b.file)||a.expression.localeCompare(b.expression)),warnings:result.warnings.map(w=>({text:w.text,location:w.location})),limitations:['English catalog is compiled; live editing integration remains separate','Optional /voice engine assets remain installation-managed']};
+ const report={release,source,inputs:Object.keys(result.metafile.inputs).length,...(oddballz?{oddballzInputs:Object.keys(oddballz.metafile.inputs).length}:{}),javascript:files.filter(f=>f.path.endsWith('.js')).length,files:files.length,bytes:files.reduce((sum,f)=>sum+f.size,0),transformed:[...new Set(transformed)].sort(),dynamicImports:dynamicImports.sort((a,b)=>a.file.localeCompare(b.file)||a.expression.localeCompare(b.expression)),warnings:[...result.warnings,...(oddballz?.warnings??[])].map(w=>({text:w.text,location:w.location})),limitations:['English catalog is compiled; live editing integration remains separate','Optional /voice engine assets remain installation-managed']};
  await fs.writeFile(path.join(outRoot,'build-report.json'),json(report));return report;
 }
 

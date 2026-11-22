@@ -6,6 +6,7 @@ import {createNativePetGoalNotification} from './native-pet-goal-notification.js
 import {createNativePersonalityWillingness} from './native-personality-willingness.js';
 import {createNativeGoalCandidateFilters} from './native-goal-candidate-filters.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {nativeGoalVetoed} from './native-behavior-options.js';
 
 export const NATIVE_GOAL_REQUEST_ROW_TABLE=Object.freeze({address:0x5bf1b4});
 // These31 actual descriptor slots all contain53ccf0 (xor eax,eax;ret24).
@@ -54,6 +55,8 @@ export function createNativeGoalManagerCandidates(world){
     links.assign(first,nil(firstTarget)?null:firstTarget);links.assign(second,nil(secondTarget)?null:secondTarget);
     priorityOut.value=0;v28.value=-1;v2c.value=-1;v30.value=-1;
     const owner=manager.field10;if(nil(descriptor)||nil(owner))continue;
+    // Port addition (Behavior Options, native-behavior-options.js): a goal the player cleared for this kind of pet is passed over as a weight-0 one is, before its Filter is called. null (nothing cleared) is the original path.
+    const veto=world.nativeBehaviorVeto;if(veto&&nativeGoalVetoed(veto,owner,descriptor))continue;
     const table=descriptor.field0,weight=world.invokeNativeGoalCandidateDescriptorVirtual===undefined?(zeroFilters.has(table?.address)?0:createNativeGoalCandidateFilters(world).invoke(descriptor,table,0xc,owner,mode,priority,priorityOut,first,second,v28,v2c,v30)):call('invokeNativeGoalCandidateDescriptorVirtual',descriptor,table,0xc,owner,mode,priority,priorityOut,first,second,v28,v2c,v30);
     if(!weight)continue;
     const values=[v28.value,v2c.value,v30.value],copies=args(),goalPriority=priorityOut.value,goalId=descriptor.field20;

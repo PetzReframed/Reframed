@@ -1,5 +1,5 @@
 // JPEG XL forms of the bundle's byte files for tools/petz/bundle_jxl.py: each form is rebuilt into its byte file through
-// the browser's own code (web/petz/native-application-jxl.js, with the picture keeper of web/shared/browser-picture-keep.js, which
+// the browser's own code (web/shared/browser-packet-form.js, with the picture keeper of web/shared/browser-picture-keep.js, which
 // without a worker unpacks on this thread between two turns of the event loop).
 //
 //   node --expose-gc tools/petz/bundle_jxl.mjs JOB.json
@@ -11,7 +11,7 @@
 // --rebuild writes the byte file FORM rebuilds (SIZE bytes) to stdout, for a reader on this machine; nothing is stored.
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {rebuildNativeApplicationJxl} from '../../web/petz/native-application-jxl.js';
+import {rebuildNativeApplicationJxl} from '../../web/shared/browser-packet-form.js';
 import {createBrowserPictureKeeper} from '../../web/shared/browser-picture-keep.js';
 
 const keeper=createBrowserPictureKeeper({Worker:null});

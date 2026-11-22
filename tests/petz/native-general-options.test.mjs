@@ -91,9 +91,69 @@ test('IDOK stores every option, writes Weather Enabled and Day-Night Mode, saves
  for(const offset of Object.values(BOXES))assert.equal(f.heap.bytes(f.shell,offset,1)[0],1);
  assert.equal(f.heap.bytes(f.shell,0x4f8,1)[0],0);assert.equal(f.shell.field4fc,3);assert.equal(ansi(f.heap.bytes(f.shell,0x3f4,0x104)),'Logo');
  assert.deepEqual(f.log.filter(e=>e[0]!=='com'&&e[0]!=='class'),[['write','Weather Enabled',[0],1,3],['write','Day-Night Mode',[3,0,0,0],4,3],['save',true],['close',0]]);
- // Cancel ends without storing; the Off radio stores mode 0.
- const g=fixture();g.api.procedure('dlg',0x110,0,0);g.api.procedure('dlg',0x111,0x4fb,0);g.log.length=0;g.api.procedure('dlg',0x111,2,0);assert.deepEqual(g.log,[['close',0]]);assert.equal(g.shell.field4fc,2);
+ // The Off radio stores mode 0 at once (port addition, below); Cancel puts mode 2 and its stored option back before it ends the dialog.
+ const g=fixture();g.api.procedure('dlg',0x110,0,0);g.api.procedure('dlg',0x111,0x4fb,0);assert.equal(g.shell.field4fc,0);g.log.length=0;g.api.procedure('dlg',0x111,2,0);assert.deepEqual(g.log,[['write','Day-Night Mode',[2,0,0,0],4,3],['close',0]]);assert.equal(g.shell.field4fc,2);
  g.api.procedure('dlg',0x111,1,0);assert.equal(g.shell.field4fc,0);
+});
+// Port addition (owner, 2026-11-22): the options the game reads every time apply on the click.
+const LIVE_BOXES={0x3fb:0x3ef,0x3fd:0x3f1,0x404:0x3f2,0x40b:0x4f8};
+const click=(f,id,checked)=>{f.control(id).checked=checked;f.api.procedure('dlg',0x111,id,0);}; //BS_AUTOCHECKBOX: the box is toggled before BN_CLICKED
+test('live apply: a click on Mouse Holes Closed, On-screen Tips, Petz Door Locked or Weather Effects writes its Shell byte at once',()=>{
+ for(const [key,offset] of Object.entries(LIVE_BOXES)){
+  const id=Number(key),f=fixture(),cell=f.heap.bytes(f.shell,offset,1),others=()=>Object.values(BOXES).filter(o=>o!==offset).map(o=>f.heap.bytes(f.shell,o,1)[0]);
+  f.api.procedure('dlg',0x110,0,0);const before=cell[0],untouched=others();f.log.length=0;
+  click(f,id,before^1);assert.equal(cell[0],before^1,`on the click: ${id.toString(16)}`);assert.deepEqual(others(),untouched,'no other option byte moves');
+  // Only Weather Effects has a stored option; nothing is saved or closed by a click.
+  assert.deepEqual(f.log,id===0x40b?[['write','Weather Enabled',[before^1],1,3]]:[]);
+  click(f,id,before);assert.equal(cell[0],before,'and back on the next click');
+ }
+ // A box that is not one of the four keeps the original: stored at IDOK only.
+ const f=fixture();f.api.procedure('dlg',0x110,0,0);const sound=f.heap.bytes(f.shell,0x3ec,1)[0];click(f,0x3f8,sound^1);assert.equal(f.heap.bytes(f.shell,0x3ec,1)[0],sound);
+ const desktop=f.heap.bytes(f.shell,0x3f3,1)[0];click(f,0x400,desktop^1);assert.equal(f.heap.bytes(f.shell,0x3f3,1)[0],desktop);
+});
+test('live apply: a Day-Night radio writes Shell +4fc and the stored option on the click',()=>{
+ for(const [id,mode] of [[0x4f8,1],[0x4f9,2],[0x4fa,3],[0x4fb,0]]){
+  const f=fixture({mode:mode===2?1:2});f.api.procedure('dlg',0x110,0,0);f.log.length=0;f.api.procedure('dlg',0x111,id,0);
+  assert.equal(f.shell.field4fc,mode);assert.deepEqual(f.log,[['write','Day-Night Mode',[mode,0,0,0],4,3]]);
+  assert.deepEqual([0x4f8,0x4f9,0x4fa,0x4fb].map(r=>f.control(r).checked),[0x4f8,0x4f9,0x4fa,0x4fb].map(r=>Number(r===id)));
+ }
+});
+test('live apply: Cancel puts back every changed byte, the mode and the two stored options; an untouched option is not written',()=>{
+ const f=fixture({mode:2});f.api.procedure('dlg',0x110,0,0);
+ const opening=Object.fromEntries(Object.values(LIVE_BOXES).map(o=>[o,f.heap.bytes(f.shell,o,1)[0]]));
+ for(const [key,offset] of Object.entries(LIVE_BOXES))click(f,Number(key),opening[offset]^1);
+ click(f,0x3fb,opening[0x3ef]);click(f,0x3fb,opening[0x3ef]^1); //clicked three times: the value the dialog opened with is the one remembered
+ f.api.procedure('dlg',0x111,0x4fa,0);f.api.procedure('dlg',0x111,0x4f8,0);assert.equal(f.shell.field4fc,1);
+ f.log.length=0;assert.equal(f.api.procedure('dlg',0x111,2,0),0);
+ for(const [offset,value] of Object.entries(opening))assert.equal(f.heap.bytes(f.shell,Number(offset),1)[0],value,Number(offset).toString(16));
+ assert.equal(f.shell.field4fc,2);
+ assert.deepEqual(f.log,[['write','Weather Enabled',[opening[0x4f8]],1,3],['write','Day-Night Mode',[2,0,0,0],4,3],['close',0]]);
+ // Nothing clicked, or everything clicked back: Cancel writes nothing, as in the original.
+ const g=fixture();g.api.procedure('dlg',0x110,0,0);const weather=g.heap.bytes(g.shell,0x4f8,1)[0];click(g,0x40b,weather^1);click(g,0x40b,weather);g.log.length=0;g.api.procedure('dlg',0x111,2,0);assert.deepEqual(g.log,[['close',0]]);
+ // A value the game changed while the dialog was open (the pet door locks itself) is left alone unless its box was clicked.
+ const h=fixture();h.api.procedure('dlg',0x110,0,0);const door=h.heap.bytes(h.shell,0x3f2,1);door[0]^=1;const moved=door[0];h.api.procedure('dlg',0x111,2,0);assert.equal(door[0],moved);
+});
+test('live apply: IDOK, which the caption X and Escape send for this dialog, keeps the changes and saves; a reopened dialog starts afresh',()=>{
+ const f=fixture({mode:2});f.api.procedure('dlg',0x110,0,0);const holes=f.heap.bytes(f.shell,0x3ef,1),before=holes[0];
+ click(f,0x3fb,before^1);f.api.procedure('dlg',0x111,0x4fb,0);f.log.length=0;f.api.procedure('dlg',0x111,1,0);
+ assert.equal(holes[0],before^1);assert.equal(f.shell.field4fc,0);
+ assert.deepEqual(f.log.filter(e=>e[0]!=='com'&&e[0]!=='class').map(e=>e[0]),['write','write','save','close']);
+ // The next dialog's Cancel does not undo what the last one kept.
+ f.api.procedure('dlg',2,0,0);f.api.procedure('dlg',0x110,0,0);f.log.length=0;f.api.procedure('dlg',0x111,2,0);assert.equal(holes[0],before^1);assert.equal(f.shell.field4fc,0);assert.deepEqual(f.log,[['close',0]]);
+});
+test('live apply: the dialog platform sends X and Escape as IDOK for General Options only; every other dialog keeps IDCANCEL',async()=>{
+ // The platform itself runs in a browser (tests/petz/check_browser_native_options.py presses X and Escape there); here: its default and its one user.
+ const {readFileSync}=await import('node:fs'),read=name=>readFileSync(new URL('../../web/petz/'+name,import.meta.url),'utf8'),platform=read('browser-intro-dialog-platform.js'),application=read('browser-native-application.js');
+ assert.match(platform,/templateOverride=\(\)=>null,closeCommand=\(\)=>2,/,'IDCANCEL unless a game says otherwise');
+ assert.match(platform,/const closeId=closeCommand\(\{module,id,entry\}\)/);
+ assert.match(platform,/const cancel=lookup\(w\.hwnd,closeId\);if\(!cancel\|\|cancel\.enabled\)void command\(w,closeId,cancel\);/,'the caption X, after an unhandled WM_CLOSE');
+ assert.match(platform,/if\(event\.key==='Escape'\)\{event\.preventDefault\(\);void command\(w,closeId\);\}/);
+ assert.doesNotMatch(platform,/void command\(w,2[,)]/,'no other path sends a fixed IDCANCEL for X or Escape');
+ assert.equal(application.match(/closeCommand:/g).length,1);assert.match(application,/closeCommand:\(\{entry\}\)=>entry===NATIVE_GENERAL_OPTIONS_DIALOG\?1:2,/);
+});
+test('live apply: the demo build still stops at its retail-only dialog before anything is written',()=>{
+ const demo=fixture({retail:0});demo.api.procedure('dlg',0x110,0,0);const holes=demo.heap.bytes(demo.shell,0x3ef,1)[0];demo.control(0x3fb).checked=holes^1;
+ assert.throws(()=>demo.api.procedure('dlg',0x111,0x3fb,0),/retail-only option dialog 172/);assert.equal(demo.heap.bytes(demo.shell,0x3ef,1)[0],holes);
 });
 test('Sounds On gates its two options, Reset turns the warnings back on, Help reaches 40a080',()=>{
  const f=fixture();f.api.procedure('dlg',0x110,0,0);f.control(0x3f8).checked=0;f.api.procedure('dlg',0x111,0x3f8,0);
@@ -139,7 +199,7 @@ test('native OK and Cancel both return zero; explicit command intent commits onl
  const {createBrowserGeneralOptionsExtension}=await import('../../web/petz/browser-general-options-extension.js');
  const doc={createElement:tag=>({tag,style:{},dataset:{},children:[],listeners:{},setAttribute(){},appendChild(child){this.children.push(child);},addEventListener(name,fn){this.listeners[name]=fn;}})};
  for(const commandId of [1,2]){
-  const f=fixture(),setting={enabled:false,set(value){this.enabled=value;}},node=createBrowserGeneralOptionsExtension({neglectPutAway:setting})(doc);
+  const f=fixture(),setting={enabled:false,set(value){this.enabled=value;}},node=createBrowserGeneralOptionsExtension({weatherFast:setting})(doc);
   const box=node.children.find(child=>child.tag==='label').children[0];box.checked=true;box.listeners.change();assert.equal(setting.enabled,true);
   let returned=null;f.world.closeNativeIntroDialog401ef0=(_h,result)=>{returned=result;node.finish(result,null,{commandId});return 1;};
   f.api.procedure('dialog',0x110,0,0);f.api.procedure('dialog',0x111,commandId,0);

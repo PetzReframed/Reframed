@@ -107,7 +107,7 @@ def file_panel(page,kind):
 
 def back_up(page):
  panel=file_panel(page,'backup')
- with page.expect_download(timeout=60000) as download:panel.get_by_role('link',name='Download backup',exact=True).click()
+ with page.expect_download(timeout=60000) as download:panel.get_by_role('link',name='Download',exact=True).click()
  data=Path(download.value.path()).read_bytes();panel.get_by_role('button',name='Close',exact=True).click()
  return download.value.suggested_filename,data
 

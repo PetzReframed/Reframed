@@ -30,6 +30,15 @@ export function createBrowserGameStatus({status,viewport}){
  view.addEventListener?.('resize',position);view.addEventListener?.('scroll',position,true);viewport.addEventListener?.('scroll',position);view.visualViewport?.addEventListener('resize',position);view.visualViewport?.addEventListener('scroll',position);
  return Object.freeze({show,hide,position});
 }
+// Whether the browser keeps what a game's options write: the site's storage is there and takes a write. read answers
+// the storage (it may throw: a browser that blocks site data throws at the access); key is a name of the game's own,
+// written and taken out again. Both games ask once at a start and say storage.optionsNotKept over the game when not.
+export function browserOptionsKept(read,key){
+ let storage;
+ try{storage=read();storage.setItem(key,'1');}catch{return false;}
+ try{storage.removeItem(key);}catch{}
+ return true;
+}
 
 // The frame: page (the column), viewport (the game view), workspace (the game area), overlay with start (the start
 // button) and progress (the loading line: spinner, then label). The viewport holds the workspace and the overlay; the

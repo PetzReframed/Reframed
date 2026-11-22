@@ -59,6 +59,8 @@ const TITLE=0x158c,PREFIX=0x1589;
 // 418900 Take Other Petz (type 1): the scene's pets in roster row order (a row's +0 id against the pet's +3694), then
 // the host characters (AmIHostChar 4cfe90, +930). The original takes the first host and stops, so a second host would
 // read its uninitialized slot; every host follows here, in scene order (Most hosts at once, native-room-host-list.js).
+// Port change (owner, 2026-11-22): more than two pets can be out here, and the step after the last pet is the first
+// again, so the button reads Take Next Petz Photo (its caption is the catalog's, browser-native-resource-labels.js).
 export function nativePhotoPetOrder(count,rowIds,petId,isHost){const order=[];for(const id of rowIds)for(let i=0;i<count;i++)if(petId(i)===id){order.push(i);break;}for(let i=0;i<count;i++)if(isHost(i))order.push(i);return order;}
 export function createNativePhotoDialog(world){
  const fail=n=>{throw Error(`Native photo dialog requires ${n}.`);},nil=x=>x===null||x===0||x===undefined;
@@ -70,7 +72,19 @@ export function createNativePhotoDialog(world){
  const put=(b,s)=>{if(s.length+1>b.length)fail('original buffer bounds');for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i)&255;b[s.length]=0;};
  const root=()=>text(heap().bytes(shell(),0x38,260));
  const photoFormat=()=>{const value=world.getBrowserPhotoFormat?.()??'bmp';if(!['bmp','gif','png','jxl'].includes(value))fail('supported photo format');return value;};
- const photoOptions=()=>{const o=world.getBrowserPhotoOptions?.();return{toys:o?.toys!==false,transparent:o?.transparent===true&&['png','jxl'].includes(photoFormat())};}; //port additions: the Toyz and Transparent boxes (transparency is the PNG and JPEG XL photos')
+ const photoOptions=()=>{const o=world.getBrowserPhotoOptions?.();return{toys:o?.toys!==false,transparent:o?.transparent===true&&['png','jxl'].includes(photoFormat()),nameTags:o?.nameTags===true};}; //port additions: the Toyz, Transparent and Name tags boxes (transparency is the PNG and JPEG XL photos')
+ // Port addition (Name tags ticked; tagged is browser-pet-name-tags.js's camera part): the name tags of the photo's pets
+ // laid over the photo's own pixels, so the dialog, the kept file and a postcard all show them. The photo's corner in
+ // the room is the rectangle's, clamped to the client as the two captures with background clamp it. A pixel a tag
+ // took is not a clear pixel of a Transparent photo.
+ function stampNameTags(tagged,area,background){
+  const corner=Number(background)&255?automatic(16,raw=>{const client=rect(raw,0);call('getClientRect',shell().field540,client);const clamp=(v,low,high)=>v<low?low:high<v?high:v;return{x:clamp(area.field0,client.field0,client.field8),y:clamp(area.field4,client.field4,client.fieldc)};}):{x:area.field0,y:area.field4};
+  const tags=tagged.tags(area,corner);if(!tags.length)return;
+  const dib=world.global65975c,locked=call('globalLock',dib);let taken;
+  try{taken=tagged.stamp(heap().bytes(locked,0,call('globalSize',dib)),tags);}finally{call('globalUnlock',dib);}
+  const mask=world.browserPhotoMask;
+  if(taken&&mask&&mask.clear.length===taken.length)for(let i=0;i<taken.length;i++)if(taken[i])mask.clear[i]=0;
+ }
  const toy=actor=>/\.toy$/i.test(String(nativeRuntimeMemoryFor(actor)?.readPointer(actor,0)?.module?.container??'')); //a sprite whose class table is a .toy file's: the Case's toys and what they make
  const forgetMask=()=>{world.browserPhotoMask=null;};
  const item=(h,id)=>call('getDlgItem',h,id);
@@ -380,10 +394,12 @@ export function createNativePhotoDialog(world){
     {const r=drawRect(target());area.field0=r.field0;area.field8=r.field8;area.field4=r.field4;area.fieldc=r.fieldc;}
     if(type===2)for(let i=0;i<pets.field4;i++){const r=drawRect(pointerAt(pets.field0,i));if(r.field0<area.field0)area.field0=r.field0;area.field4=r.field4<area.field4?r.field4:area.field4;area.field8=r.field8>area.field8?r.field8:area.field8;area.fieldc=r.fieldc>area.fieldc?r.fieldc:area.fieldc;}
     const chosen=photoOptions();collect(target().execution.field32fc,area,list,chosen.toys); //ScriptSprite::GetControlSprite 420d10 (+100)
+    const tagged=chosen.nameTags?world.nativePetNameTags?.photo??null:null;if(tagged)area.field4=(area.field4-tagged.room(area))|0; //port addition (Name tags ticked): the photo is taller by the room the tags need above the heads
     if(!nil(zero('global65975c'))){call('globalFree',world.global65975c);world.global65975c=0;}
     const update=createNativeApplicationUpdate(world);update.acquireDisplay(); //OpenScreenDrawPort 43e220
     world.global65975c=capture(global('global668e30'),list,area,byte(shell(),0x3e5)[0],chosen)??0;
     update.releaseDisplay(); //CloseScreenDrawPort 43e3a0
+    if(tagged&&!nil(world.global65975c))stampNameTags(tagged,area,byte(shell(),0x3e5)[0]);
     dlg().field34=0;
     {const cursor=global('global66a338');createNativeAlpoDestruction(world).notify(0x30,emptySprite(),cursor,0);} //PushEventToAllPetz 4cefd0
     if(nil(world.global65975c)){if(shell().field550===0)yield* message(0x1e,undefined,0x10);return;}
@@ -420,6 +436,10 @@ export function createNativePhotoDialog(world){
  // Port addition: a dialog opened without a photo (photoTask) says why instead, with the camera's own message for no
  // pets (error 0x20: string 0x15df + the code, as ErrorMessage 401000 loads it; the one for hidden pets does not fit).
  function sizeText(h){automatic(0x200,(raw,m)=>{const format=m.bytes(raw,0,0x100),out=m.bytes(raw,0x100,0x100);if(world.browserPhotoDialogEmpty){string(0x15ff,out,0x100);call('setDlgItemTextA',h,0x455,out);return;}const kept=world.browserPhotoKept?world.getBrowserPhotoKeptText?.():null;if(typeof kept==='string'&&kept.length<0x100){put(out,kept);call('setDlgItemTextA',h,0x455,out);return;}string(0x1b5e,format,0x100);const size=nil(zero('global65975c'))?0:call('globalSize',world.global65975c);let used=false;put(out,text(format).replace(/%(%|d)/g,(_m,c)=>{if(c==='%')return '%';if(used)fail('one photo size argument');used=true;return String(Math.floor((size>>>0)/1000));}));call('setDlgItemTextA',h,0x455,out);});}
+ // Port change (owner, 2026-11-22): Take Both Petz Photo (0x41e, type 2) frames every pet, so with more than two pets
+ // out it reads Take All Petz Photo, and Take Both Petz Photo again when two are left (WM_SETTEXT, where the buttons
+ // are enabled: WM_INITDIALOG and 0x85d).
+ const allCaption=(h,count)=>automatic(0x20,(raw,m)=>{const out=m.bytes(raw,0,0x20);put(out,count>2?'Take A&ll Petz Photo':'Take &Both Petz Photo');call('setDlgItemTextA',h,0x41e,out);});
  function initialize(h,count){
   dlg().flag28=1;
   automatic(16,(raw,m)=>{const r=rect(raw,0);call('getWindowRect',h,r);const at=o=>new DataView(m.bytes(dlg(),o,4).buffer,m.bytes(dlg(),o,4).byteOffset,4).getInt32(0,true),left=at(0x3c),top=at(0x40),right=at(0x44);
@@ -427,6 +447,7 @@ export function createNativePhotoDialog(world){
   call('checkDlgButton',h,0x41f,byte(shell(),0x3e5)[0]); //the Auto Save box 0x41b is no longer shown or read (port change)
   sizeText(h);
   call('enableWindow',item(h,0x41c),Number(count>0));const two=Number(count>1);call('enableWindow',item(h,0x41d),two);call('enableWindow',item(h,0x41e),two);
+  if(count>2)allCaption(h,count);
   if(world.browserPhotoDialogEmpty)call('enableWindow',item(h,0x4f3),0); //port addition: no photo, no postcard of it
   world.global658fcc=world.loadNativePhotoBitmap43d350===undefined?createNativeApplicationSplashBitmap(world).load(shell().field518,0xea,world.global6626a8):call('loadNativePhotoBitmap43d350',shell().field518,0xea,world.global6626a8);
   return 1;
@@ -460,7 +481,7 @@ export function createNativePhotoDialog(world){
     query(pets,NATIVE_PET_SCENE_PREDICATE,8);const count=pets.field4;let i=0;
     for(;i<count;i++)if(pointerAt(pets.field0,i)===heap().readPointer(shell(),0x2c8))break;
     if(i>=count)heap().writePointer(shell(),0x2c8,count===0?null:pointerAt(pets.field0,0));
-    call('enableWindow',item(h,0x41c),Number(count>=0));const two=Number(count>1);call('enableWindow',item(h,0x41d),two);call('enableWindow',item(h,0x41e),two);
+    call('enableWindow',item(h,0x41c),Number(count>=0));const two=Number(count>1);call('enableWindow',item(h,0x41d),two);call('enableWindow',item(h,0x41e),two);allCaption(h,count);
    }finally{release(pets);}
   });
  }

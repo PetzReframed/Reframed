@@ -72,8 +72,10 @@ def adopt(page,poll,tick,name):
 
 def take(page,poll):
  """The Space bar on the focused game client; the Petz Photo dialog opens with the photo."""
- assert page.locator(photo.DIALOG).count()==0
+ assert page.locator(photo.DIALOG).count()==0;page.evaluate(BROWSE_WATCH)
  client=page.locator('[data-native-window-class] > [tabindex="0"]:visible');assert client.count()==1;client.focus()
+ # A script's focus() is refused while a pet autosave keeps the game inert (a player's press on the game is kept, browser-application-client-input.js).
+ client.evaluate("e=>new Promise(done=>{const again=()=>{if(document.activeElement!==e)e.focus();if(document.activeElement===e)done();else setTimeout(again,20);};again();})")
  wait_native(page,"R=>R.owners.world.getForegroundWindow()===R.owners.world.getShlGlobals().field540")
  page.keyboard.down('Space')
  try:photo.wait_ticks(page,poll,2)
@@ -116,10 +118,38 @@ def png_file(width,height,depth,color,interlace=0,extra=b'',rows=None):
  chunk=lambda kind,data:struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data))
  rows=rows if rows is not None else b''.join(b'\0'+bytes(width*3)for _ in range(height))
  return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',width,height,depth,color,0,0,interlace))+extra+chunk(b'IDAT',zlib.compress(rows))+chunk(b'IEND',b'')
+# Diagnostics for a Browse For Picture press that shows no picker (2 of 7 runs on 2026-11-22, worker runtime, cause not
+# established by reading): what the page received of the press, and whether the game holds a suspended command.
+# - events: the last mouse events the page saw, by control id (capture phase, before any listener of the dialog);
+# - top: what is at the button's centre; modal: the page's open <dialog> elements; picker: the picker element, if any;
+# - frames: registered native stack frames (the Browse command keeps one while it waits for the picker's answer: above
+#   0 with no picker, the request or its answer was lost between the game and the page; 0, no command is running, so
+#   the press never became one or it ended at once); ticks: the update count twice, 1.5 s apart (a command that never
+#   ends holds WM_TIMER).
+# The same record serves the Petz Photo window's close box (close_dialog), whose press left the window open once (worker
+# runtime, 2026-11-22, right after the Picture Gallery was closed over it; the game running, no error): there the
+# events also say whether another element took the pointer (gotpointercapture) between the press and the release, and
+# frames above 0 would mean an earlier command of the dialog had not ended (the dialog platform ignores a press then).
+BROWSE_WATCH=r"""()=>{if(window.__browseEvents)return;const log=window.__browseEvents=[],name=t=>t?.closest?.('[data-native-control-id]')?.dataset.nativeControlId??t?.closest?.('[data-photo-control]')?.dataset.photoControl??(t?.tagName?t.tagName+(typeof t.className==='string'&&t.className?'.'+t.className:''):null);
+ for(const type of['pointerdown','mousedown','gotpointercapture','lostpointercapture','pointerup','mouseup','click','keydown','keyup','focusin','focusout'])document.addEventListener(type,e=>{log.push([type,name(e.target),Math.round(e.timeStamp)]);if(log.length>80)log.shift();},true);}"""
+BROWSE_PAGE=r"""selector=>{const b=document.querySelector(selector),r=b?.getBoundingClientRect(),top=r?document.elementFromPoint(r.left+r.width/2,r.top+r.height/2):null,p=document.querySelector('[data-native-open-file]');
+ return{events:window.__browseEvents??null,now:Math.round(performance.now()),button:b?{disabled:b.disabled,box:[r.left,r.top,r.width,r.height]}:null,top:top?{tag:top.tagName,control:top.closest('[data-native-control-id]')?.dataset.nativeControlId??null,dialog:top.closest('[data-native-dialog-id]')?.dataset.nativeDialogId??null}:null,
+  picker:p?{open:p.open,connected:p.isConnected}:null,modal:[...document.querySelectorAll('dialog[open]')].map(d=>d.className),active:document.activeElement?.dataset?.nativeControlId??document.activeElement?.tagName??null};}"""
+BROWSE_GAME="R=>{const w=R.owners.world;return{frames:R.owners.heap.stackDiagnostics().frames,modalDepth:w.getShlGlobals().field550,photoOpen:w.getNativeApplicationGlobals().flag28};}"
+BROWSE_TICK="()=>entryModule.applicationSession.snapshot().application?.tick??null"
+def browse_state(page,selector=photo.POSTCARD+' [data-native-control-id="1304"]'):
+ state={}
+ for key,read in[('page',lambda:page.evaluate(BROWSE_PAGE,selector)),('game',lambda:native(page,BROWSE_GAME)),('ticks',lambda:[page.evaluate(BROWSE_TICK),page.wait_for_timeout(1500),page.evaluate(BROWSE_TICK)][::2])]:
+  try:state[key]=read()
+  except BaseException as error:state[key]=repr(error)
+ return state
 def browse(page,name,data,refused=None):
  """Browse For Picture with one file: refused shows the picker's message and leaves the background; else the new background block."""
- before=native(page,BLOCK,'global659768');page.locator(photo.POSTCARD+' [data-native-control-id="1304"]').click()
- picker=page.locator('[data-native-open-file="true"]');picker.wait_for(state='visible',timeout=60000);field=picker.locator('input[type=file]')
+ before=native(page,BLOCK,'global659768');page.evaluate(BROWSE_WATCH);page.locator(photo.POSTCARD+' [data-native-control-id="1304"]').click()
+ picker=page.locator('[data-native-open-file="true"]')
+ try:picker.wait_for(state='visible',timeout=60000)
+ except BaseException as exc:raise AssertionError(('Browse For Picture: no picker',name,browse_state(page)))from exc
+ field=picker.locator('input[type=file]')
  assert field.get_attribute('accept')=='.bmp,.png,.jxl,image/bmp,image/png,image/jxl',field.get_attribute('accept')
  field.set_input_files({'name':name,'mimeType':'application/octet-stream','buffer':data})
  if refused:
@@ -228,7 +258,7 @@ TOYS_KEY='petz-port.photo-toys';CLEAR_KEY='petz-port.photo-transparent'
 # The dialog's boxes as shown: the original's Auto Save box (1051) and background box (1055), and the port's controls.
 CONTROLS=r"""e=>{const own=id=>e.querySelector('[data-native-control-id="'+id+'"]'),port=n=>e.querySelector('[data-photo-control="'+n+'"]'),box=n=>port(n)?.querySelector('input');
  return{autoSave:getComputedStyle(own(1051)).display,save:getComputedStyle(own(1)).display,cancel:getComputedStyle(own(2)).display,background:[own(1055).innerText.trim(),own(1055).getAttribute('aria-checked')],toys:[port('toys').innerText.trim(),box('toys').checked,box('toys').disabled],
-  transparent:[port('transparent').innerText.trim(),box('transparent').checked,box('transparent').disabled,box('transparent').title],gallery:[port('gallery').tagName,port('gallery').innerText.trim(),port('gallery').disabled]};}"""
+  transparent:[port('transparent').innerText.trim(),box('transparent').checked,box('transparent').disabled,box('transparent').title],nameTags:[port('nameTags').innerText.trim(),box('nameTags').checked,box('nameTags').disabled],gallery:[port('gallery').tagName,port('gallery').innerText.trim(),port('gallery').disabled]};}"""
 OPTIONS="R=>R.owners.world.getBrowserPhotoOptions()"
 MASK="R=>{const m=R.owners.world.browserPhotoMask;return m?{width:m.width,height:m.height,clear:m.clear.reduce((a,b)=>a+b,0)}:null;}"
 # The room drawn again without its toys (Toyz unticked with Background) against the screen copy of the same moment, over the whole
@@ -267,10 +297,11 @@ def boxes(page):return page.locator(photo.DIALOG).evaluate(CONTROLS)
 def port(page,name):return page.locator(photo.DIALOG+f' [data-photo-control="{name}"]')
 def close_dialog(page,tap=False):
  """The dialog's close box: the dialog goes; its photo stays kept."""
- box=page.locator(photo.DIALOG+' .nd-close')
+ box=page.locator(photo.DIALOG+' .nd-close');page.evaluate(BROWSE_WATCH)
  if tap:box.tap()
  else:box.click()
- page.locator(photo.DIALOG).wait_for(state='detached',timeout=60000)
+ try:page.locator(photo.DIALOG).wait_for(state='detached',timeout=60000)
+ except BaseException as exc:raise AssertionError(('Petz Photo close box: the window stayed',browse_state(page,photo.DIALOG+' .nd-close')))from exc
 def keep(page,name,tap=False):
  """The open dialog's photo, kept under that name: the dialog is closed and the stored bytes are answered."""
  got=kept(page)
@@ -303,14 +334,14 @@ def child(a):
    try:
     # Fresh profile: every photo is kept as it is taken, JPEG XL by default (a .jxl file, no package); nothing is handed to the computer.
     context=browser.new_context(viewport={'width':1200,'height':900},accept_downloads=True);contexts.append(context)
-    page,errors,poll,tick=start(context);assert page.evaluate(STORED)is None and native(page,FORMAT)=='jxl' and native(page,OPTIONS)=={'toys':True,'transparent':False}
+    page,errors,poll,tick=start(context);assert page.evaluate(STORED)is None and native(page,FORMAT)=='jxl' and native(page,OPTIONS)=={'toys':True,'transparent':False,'nameTags':False}
     given=[];page.on('download',lambda d:given.append(d.suggested_filename))
     record('adopted',named=adopt(page,poll,tick,'Shutter'))
     dib=take(page,poll);assert select(page).count()==0;assert kept(page)=='petz0.jxl'
     files=stored_photos(page,['petz0.jxl']);jxl=files['petz0.jxl'];assert given==[],'a photo taken is not handed to the computer by itself'
     e['jxl']={'size':len(jxl),'sha256':hashlib.sha256(jxl).hexdigest(),**check_jxl(page,jxl,dib)};(out/'petz0.jxl').write_bytes(jxl);in_folder(page,'petz0.jxl',jxl)
     shown=boxes(page);e['boxes']=shown;background=shown['background'][1]=='true'
-    assert shown['autoSave']==shown['save']==shown['cancel']=='none' and shown['background'][0]=='Background' and shown['toys']==['Toyz',True,False] and shown['transparent'][:2]==['Transparent',False] and shown['transparent'][2]==background and shown['gallery']==['BUTTON','Gallery',False],shown
+    assert shown['autoSave']==shown['save']==shown['cancel']=='none' and shown['background'][0]=='Background' and shown['toys']==['Toyz',True,False] and shown['transparent'][:2]==['Transparent',False] and shown['transparent'][2]==background and shown['nameTags']==['Name tags',False,False] and shown['gallery']==['BUTTON','Gallery',False],shown
     assert photo.size_line(page)==KEPT,photo.size_line(page);page.wait_for_timeout(300);page.locator(photo.DIALOG).screenshot(path=str(out/'dialog-desktop.png'))
     # The background box is stored as it is marked, with no button; closing the dialog keeps the photo and hands nothing over.
     own=photo.control(page,0x41f);was=native(page,SHELL,[0x3e5,None]);assert was==int(background);own.click();wait_native(page,"(R,C,G,v)=>R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x3e5,1)[0]===v",1-was);own.click();wait_native(page,"(R,C,G,v)=>R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x3e5,1)[0]===v",was)
@@ -371,7 +402,7 @@ def child(a):
     try:close_observed(page,poll,lambda c:None)
     except AssertionError:pass
     shut=page.evaluate('entryModule.applicationSession.snapshot()');assert shut['phase']=='closed',shut;e['freshCloseRaw']=shut['application'];closed('freshClose',postcard_leaks(shut['application'],len(first)));page.close();page=None;poll=None
-    page,errors,poll,tick=start(context);assert page.evaluate(STORED)is None and native(page,FORMAT)=='jxl' and native(page,OPTIONS)=={'toys':True,'transparent':False}
+    page,errors,poll,tick=start(context);assert page.evaluate(STORED)is None and native(page,FORMAT)=='jxl' and native(page,OPTIONS)=={'toys':True,'transparent':False,'nameTags':False}
     assert page.evaluate(f"()=>[localStorage.getItem('{TOYS_KEY}'),localStorage.getItem('{CLEAR_KEY}')]")==['true','false']
     for name,data in files.items():assert bytes(native(page,photo.FILE,name))==data,name
     assert stored_photos(page,files)==files and not errors,errors;e['kept']=sorted(files);record('reloaded')
@@ -379,13 +410,34 @@ def child(a):
     # Stored-BMP profile on a phone: the stored picture and choice are unchanged, and Toyz unticked before the start is the game's.
     context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,accept_downloads=True);contexts.append(context)
     seeded=photo.picture_bytes(6,4,(10,20,200));seed=context.new_page();seed.goto(origin+'/api/runtime-config');seed.evaluate(SEED,{'bytes':list(seeded),'key':KEY});seed.evaluate(f"()=>localStorage.setItem('{TOYS_KEY}','false')");seed.close()
-    page,errors,poll,tick=start(context);assert page.evaluate(STORED)=='bmp' and native(page,FORMAT)=='jxl' and bytes(native(page,photo.FILE,'petz0.bmp'))==seeded and native(page,OPTIONS)=={'toys':False,'transparent':False}
+    page,errors,poll,tick=start(context);assert page.evaluate(STORED)=='bmp' and native(page,FORMAT)=='jxl' and bytes(native(page,photo.FILE,'petz0.bmp'))==seeded and native(page,OPTIONS)=={'toys':False,'transparent':False,'nameTags':False}
     record('phone-adopted',named=adopt(page,poll,tick,'Flash'))
     dib=take(page,poll);assert select(page).count()==0 and kept(page)=='petz0.jxl'
     page.wait_for_timeout(500);page.screenshot(path=str(out/'dialog-phone.png'))
-    targets={str(id):photo.control(page,id).bounding_box()for id in(0x41c,0x41f)};targets.update({n:port(page,n).bounding_box()for n in('toys','transparent','gallery')});e['phoneTargets']=targets
-    for id,box in targets.items():assert box and box['height']>=44 and box['x']>=0 and box['x']+box['width']<=390,(id,box)
-    assert not any(photo.control(page,id).is_visible()for id in(1,2,0x41b)) and boxes(page)['toys'][1]is False and boxes(page)['transparent'][2]is True
+    targets={str(id):photo.control(page,id).bounding_box()for id in(0x41c,0x41f)};targets.update({n:port(page,n).bounding_box()for n in('toys','transparent','nameTags','gallery')});e['phoneTargets']=targets
+    # 43.99: the phone dialog is scaled by 1/scale inside the game's scale, and the product of the two is not exactly 1.
+    for id,box in targets.items():assert box and box['height']>=43.99 and box['x']>=0 and box['x']+box['width']<=390,(id,box)
+    # No two of the rows share a place (a box the phone layout does not know would stay at its desktop place, over another).
+    rows=sorted(targets.items(),key=lambda row:(row[1]['y'],row[1]['x']))
+    for (a,one),(b,two) in zip(rows,rows[1:]):assert one['y']+one['height']<=two['y']+0.01 or one['x']+one['width']<=two['x']+0.01,('phone rows overlap',a,one,b,two)
+    shown=boxes(page);e['phoneBoxes']=shown;visible={id:photo.control(page,id).is_visible()for id in(1,2,0x41b)}
+    assert not any(visible.values()),('Save, Cancel or Auto Save is shown on the phone',visible)
+    assert shown['toys'][1]is False,('Toyz stored unticked before the start is ticked in the dialog',shown['toys'])
+    assert shown['nameTags'][1:]==[False,False],('Name tags is not unticked and usable',shown['nameTags'])
+    # Transparent follows the dialog's own Background box: greyed exactly while Background is ticked (a fresh profile's is the game's default).
+    assert shown['transparent'][2]is(shown['background'][1]=='true'),('Transparent does not follow Background',shown['background'],shown['transparent'])
+    # A fresh profile's Background is unticked, the game's own default: the Shell constructor clears +3e5
+    # (native-shell-construction.js) and start-up leaves it so while no "Photo Has Background" option is stored. So
+    # Transparent is usable here. (Until 2026-11-16 this profile's Transparent was greyed for another reason, its stored
+    # BMP format; since photos are always JPEG XL only Background greys it, and the line that expected "greyed" was stale.)
+    assert shown['background'][1]=='false' and native(page,SHELL,[0x3e5,None])==0,('Background is ticked in a fresh phone profile',shown['background'])
+    assert shown['transparent'][2:]==[False,''],('Transparent is greyed although Background is unticked',shown['background'],shown['transparent'])
+    # A tap on Background ticks it, stores it and greys Transparent with its reason; a second tap puts all three back.
+    own=photo.control(page,0x41f);own.tap();wait_native(page,"(R,C,G,v)=>R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x3e5,1)[0]===v",1)
+    poll("()=>document.querySelector('[data-photo-control=transparent] input').disabled",timeout=15);ticked=boxes(page);e['phoneBoxesBackground']=ticked
+    assert ticked['background'][1]=='true' and ticked['transparent'][1:]==[False,True,'Transparent needs Background unticked.'],('Transparent is not greyed with its reason while Background is ticked',ticked['background'],ticked['transparent'])
+    own.tap();wait_native(page,"(R,C,G,v)=>R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x3e5,1)[0]===v",0)
+    poll("()=>!document.querySelector('[data-photo-control=transparent] input').disabled",timeout=15);assert boxes(page)['background'][1]=='false'
     files=stored_photos(page,['petz0.bmp','petz0.jxl']);phone=files['petz0.jxl'];check_jxl(page,phone,dib);assert files['petz0.bmp']==seeded;close_dialog(page,tap=True)
     # No tab; a finger held on the camera button opens the Picture Gallery and takes no photo, though the press had reached the game.
     page.wait_for_timeout(500);e['phoneCamera']=bare_camera(page);zone=page.locator(ZONE);cdp=context.new_cdp_session(page);page.screenshot(path=str(out/'case-camera-phone.png'))
@@ -404,7 +456,7 @@ def child(a):
     close_observed(page,poll,lambda c:closed('phoneClose',c));record('passed',status='passed')
    except BaseException as exc:
     if page and not page.is_closed():
-     try:e['failureRuntime']=page.evaluate("()=>{const s=entryModule.applicationSession.snapshot();return{phase:s.phase,error:s.error?.stack??s.error?.message??null,tick:s.application?.tick};}")
+     try:e['failureRuntime']=page.evaluate("()=>{const s=entryModule.applicationSession.snapshot();return{phase:s.phase,error:s.error?.stack??s.error?.message??null,tick:s.application?.tick,now:Math.round(performance.now()),autosave:s.application?.autosave??null,queued:s.application?.messages?.queued??null,frames:s.application?.stack?.frames??null,inert:[...document.querySelectorAll('[inert]')].map(e=>e.id||e.className||e.tagName),active:document.activeElement?.dataset?.nativeControlId??document.activeElement?.tagName??null,events:window.__browseEvents??null};}")
      except BaseException as secondary:e['failureReadError']=repr(secondary)
     record('failed',status='failed',error=repr(exc),traceback=traceback.format_exc())
     if page and not page.is_closed():

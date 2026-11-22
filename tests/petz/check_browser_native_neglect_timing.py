@@ -9,7 +9,6 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz import check_browser_native_scene_soak as soak
 from tests.petz.fixture_pets import fixture_pet_path
-from tests.petz.check_browser_native_options import open_general, control, DIALOG
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_snow_decoration import close_observed
 from tests.petz.native_application_context import native
@@ -56,11 +55,12 @@ def main():
                     session.rest();page.wait_for_timeout(100)
                 assert state and state['active'],state
                 record('active',petState=state)
-                open_general(page)
-                panel=page.locator(DIALOG+' [data-port-general-options]')
+                # The switch is in Options > Behavior Options' Extra Options group (it was General Options' until 2026-11-22).
+                from tests.petz.check_browser_native_options import menu
+                menu(page,'^Behavior Options');panel=page.locator('[data-browser-options=behavior]');panel.locator('[data-behavior-switch="neglectPutAway"]:not([disabled])').wait_for(state='visible',timeout=60000)
                 panel.get_by_label('Prevent neglect while put away',exact=True).check()
                 assert not panel.get_by_label('Prevent neglect while game is closed',exact=True).is_checked()
-                control(page,1).click();page.locator(DIALOG).wait_for(state='detached')
+                panel.get_by_role('button',name='OK',exact=True).click();panel.wait_for(state='detached')
                 session.poll("()=>localStorage.getItem('petz-port.neglect-put-away')==='true'",timeout=30)
                 native(page,'R=>R.owners.world.nativeNeglectProtection.checkpoint()')
                 active_before=page.evaluate(LEDGER);assert active_before and state['key'] in active_before['pets'],active_before

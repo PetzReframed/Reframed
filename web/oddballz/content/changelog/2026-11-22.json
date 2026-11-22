@@ -46,7 +46,83 @@
     },
     {
       "type": "fix",
+      "message": "Oddballz now plays at the speed it had on Windows 95, about 18 updates a second. It was running nearly twice as fast."
+    },
+    {
+      "type": "add",
+      "message": "Game Speed, in the Options menu, sets how fast Oddballz plays: Normal, 2x or 3x. Your choice is kept."
+    },
+    {
+      "type": "fix",
       "message": "Oddballz starts in a browser that cannot run its picture decoder in the background, and tries a failed download again. If a start still fails, its window says why."
+    },
+    {
+      "type": "fix",
+      "message": "On a phone or tablet, hold one finger still on your Oddball for half a second to pick it up, then drag to carry it and lift the finger to let go. Stroking still pets it, and two fingers still pick it up at once."
+    },
+    {
+      "type": "fix",
+      "message": "In Firefox, the volume sliders in Sound Options and the Pop Box now show their track and the same square handle as in other browsers."
+    },
+    {
+      "type": "fix",
+      "message": "Oddballz starts faster: its game files now arrive in a few larger downloads instead of several hundred small ones."
+    },
+    {
+      "type": "tweak",
+      "message": "The Songs folder in Local Files is now called Songz."
+    },
+    {
+      "type": "add",
+      "message": "Local Files has a Palettes folder: add a 256-colour BMP and tick it to see the whole playpen in its colours the next time the game starts, or untick it for the game's own. Reload the page to see a change. Back Up and Restore carry your palettes."
+    },
+    {
+      "type": "add",
+      "message": "Local Files has Skinz and Toyz folders: download the picture the Toy Shelf or a toy is drawn from, paint over it and add it under the same name (a 256-colour BMP) to see yours in its place the next time the game starts. Untick or delete yours for the game's own. Back Up and Restore carry your pictures."
+    },
+    {
+      "type": "add",
+      "message": "New choice, Draw name tags on Oddballz (off by default), in the Options menu: your Oddball's name floats above its head once you have named it. The Oddballz Photo window has a Name tags box too: tick it to have the name in your photos."
+    },
+    {
+      "type": "tweak",
+      "message": "The Oddballz Photo window is laid out like the Petz Photo window of Petz 5: the buttons at the left, the photo at the right, the boxes in two rows and Gallery at the bottom. Reshoot is now called Take Another Photo. Take Next Oddballz Photo and Take All Oddballz Photo are shown but cannot be used yet."
+    },
+    {
+      "type": "add",
+      "message": "Postcards, in the Oddballz Photo window: put your photo on one of four postcards or on a picture of your own (BMP, PNG or JPEG XL, up to 432 by 306 pixels), move it with Up, Left, Right and Down, and Save to keep the postcard in the Picture Gallery."
+    },
+    {
+      "type": "tweak",
+      "message": "The Music volume bar of the Pop Box panel and the one in Sound Options are now the same bar: with both windows open, moving one moves the other. Cancel in Sound Options puts back only what you changed there."
+    },
+    {
+      "type": "tweak",
+      "message": "File > Back Up... now has one button, Download: it downloads your Oddballz backup once it is ready. Close the window with the X in its title bar or with Escape."
+    },
+    {
+      "type": "fix",
+      "message": "Oddballz now saves the Oddball you are playing with, the egg tray shown and the Shelf's place once a minute while you play, so a browser that crashes or is closed by the system loses a minute at most. Your options were already kept as you changed them."
+    },
+    {
+      "type": "add",
+      "message": "The toys you leave out in the playpen are where you left them the next time you start Oddballz, at rest. A toy your Oddball was holding is back on the Shelf."
+    },
+    {
+      "type": "add",
+      "message": "The light Switch is kept: a playpen you left dark starts dark."
+    },
+    {
+      "type": "add",
+      "message": "The colours the Dropper gave the Liqui-Food and the Locopop are kept between visits. A Grub keeps the flavour you gave it; it gets its own coat back whenever it returns to the Jar, as in the original game."
+    },
+    {
+      "type": "add",
+      "message": "If your browser is not saving this site's data, Oddballz now says once at the start that your options will not be kept."
+    },
+    {
+      "type": "fix",
+      "message": "The moods of the Grubz and of an Oddball's popped-out eyes are now carried from one visit to the next, as in the original game. They used to start over at every visit."
     }
   ]
 }

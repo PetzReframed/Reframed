@@ -58,7 +58,7 @@ jobs:
           node --test --test-name-pattern="breed startup inventories CRLF definitions|startup resources share canonical LnZ|startup acquisition rejects altered|fetch route, cancellation" tests/petz/native-startup-resources.test.mjs
           node --test --test-name-pattern="with background the photo is the screen rectangle" tests/petz/native-photo-dialog.test.mjs
           node --test tests/oddballz/oddballz-snow-collision.test.mjs
-          node --test tests/oddballz/oddballz-shelf-camera.test.mjs tests/oddballz/oddballz-photo-page.test.mjs tests/oddballz/oddballz-photo-library.test.mjs tests/oddballz/oddballz-photo-storage.test.mjs tests/oddballz/oddballz-photo-shared-options.test.mjs
+          node --test tests/oddballz/oddballz-shelf-camera.test.mjs tests/oddballz/oddballz-photo-page.test.mjs tests/oddballz/oddballz-photo-library.test.mjs tests/oddballz/oddballz-photo-storage.test.mjs tests/oddballz/oddballz-photo-shared-options.test.mjs tests/oddballz/oddballz-postcards.test.mjs
           node --test tests/oddballz/oddballz-menubar.test.mjs tests/oddballz/oddballz-classic-dialogs.test.mjs
           node --test tests/oddballz/oddballz-tricks.test.mjs
           node --test tests/oddballz/oddballz-food-reaction-globals.test.mjs

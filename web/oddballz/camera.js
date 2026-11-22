@@ -5,6 +5,7 @@ import {drawOddballzBallzFrame} from './draw.js';
 import {createOddballzSurface,drawOddballzFrame} from './playpen.js';
 import {drawOddballzPopBox} from './pop-box.js';
 import {createOddballzRandom} from './raster.js';
+import {oddballzPhotoTag} from './name-tags.js';
 
 const word=value=>value<<16>>16;
 export const hasOddballzPhotoResources=scene=>Boolean(scene.creatures?.size&&scene.drawing&&scene.eggs.length);
@@ -59,6 +60,9 @@ function fillOddballzPhoto(world,surface,left,top,background,fill){
 // filmstrip and Ballz draw into a new surface with their own origins.
 // fill and clock serve the Transparent box's second drawing (captureOddballzPhoto): the colour in place of 245, and
 // the whisker clock (1040:3033) in place of the stage's.
+// nameTags (port addition, the Name tags box of the Photo dialog, shared/browser-photo-options.js): the photo of a named
+// creature is made taller at its top until its name tag has room above the head, and says where the tag goes
+// (surface.tag, name-tags.js; the page lays it over the photo's colours). The egg's photo has none.
 export function renderOddballzPhoto(world,options={}){
  const {cat,scene}=world,clear=scene.colours.index(253),{background=false,fill=scene.colours.index(245),clock=world}=options;
  if(cat.sm.state===0x54){
@@ -68,6 +72,7 @@ export function renderOddballzPhoto(world,options={}){
   return surface;
  }
  const {catRect,bounds,behind,inFront}=prepareOddballzCatPhoto(world,options);
+ const tag=options.nameTags===true?oddballzPhotoTag(world,catRect,bounds):null;
  world.shell.field424=100; // 1030:9c8b sets the shell's scale before capture.
  const surface=createOddballzBallzCaptureSurface(bounds.right-bounds.left,bounds.bottom-bounds.top,fill);
  if(background)fillOddballzPhoto(world,surface,bounds.left,bounds.top,background,fill);
@@ -93,6 +98,7 @@ export function renderOddballzPhoto(world,options={}){
  }
  drawOddballzBallzFrame(surface,cat.being.scene,frame,lightsOn,clock);
  if(inFront)drawPhysical(inFront);
+ if(tag)surface.tag=tag;
  return surface;
 }
 
@@ -120,7 +126,11 @@ export function captureOddballzPhoto(world,options={}){
 
 // Petz stages a lossless RGB PNG for its JPEG XL photo worker. The Oddballz
 // renderer supplies top-down palette indices, so it can enter at the RGB step.
-export function oddballzPhotoPng({width,height,pixels,clear=null},palette){
+// rgba (port addition): the colours of a photo with a name tag laid over it (name-tags.js tagOddballzPhoto), kept in
+// place of the palette's.
+// oddballzPhotoRgb: the photo's colours alone, rows from the top ({width, height, rgb}): what a postcard is made of
+// (shared/browser-postcards.js), where every pixel of the photo is opaque, as in Petz 5's.
+export function oddballzPhotoRgb({width,height,pixels,rgba=null},palette){
  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||
     width*height>64*1024*1024/3||pixels?.length!==width*height||palette?.length!==768)
   throw Error('An indexed photo and its 256-colour palette are required.');
@@ -129,5 +139,10 @@ export function oddballzPhotoPng({width,height,pixels,clear=null},palette){
   const source=pixels[i]*3,dest=i*3;
   rgb[dest]=palette[source];rgb[dest+1]=palette[source+1];rgb[dest+2]=palette[source+2];
  }
- return encodePhotoRgbPng({width,height,rgb},clear&&{width,height,clear});
+ if(rgba)for(let i=0;i<pixels.length;i++){rgb[i*3]=rgba[i*4];rgb[i*3+1]=rgba[i*4+1];rgb[i*3+2]=rgba[i*4+2];}
+ return{width,height,rgb};
+}
+export function oddballzPhotoPng(photo,palette){
+ const {width,height,clear=null}=photo;
+ return encodePhotoRgbPng(oddballzPhotoRgb(photo,palette),clear&&{width,height,clear});
 }

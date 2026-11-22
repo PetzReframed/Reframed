@@ -1,0 +1,125 @@
+{
+ "format": "petz-outside-files-v1",
+ "files": [
+  {
+   "file": "227.jxl",
+   "module": "program",
+   "path": "bitmaps/227.jxl",
+   "type": 2,
+   "name": 227,
+   "language": 1033,
+   "size": 396618,
+   "sha256": "ce9dbe5f05cd1f3c122bff54fd2d31065755c6b1b28c30061b36a511ebe8e4f8",
+   "picture": {
+    "format": "petz-picture-jxl-v1",
+    "sha256": "b5020fe27ae98ec59875995fb87baccc268d30c89dd727af28fa6bca4dc2d218",
+    "size": 396632,
+    "width": 432,
+    "height": 306,
+    "bits": 24,
+    "head": "424d580d0600000000003600000028000000b001000032010000010018000000000000000000120b0000120b00000000000000000000",
+    "tail": "0000"
+   }
+  },
+  {
+   "file": "228.jxl",
+   "module": "program",
+   "path": "bitmaps/228.jxl",
+   "type": 2,
+   "name": 228,
+   "language": 1033,
+   "size": 396618,
+   "sha256": "7dd0b47f2a437025d2cfb388bd64ffa573b542038018f8d48d150714544e17c8",
+   "picture": {
+    "format": "petz-picture-jxl-v1",
+    "sha256": "4e1527b6b1166c251cfaabda3c0c1a0b42fe7769e4e21ea86de68f2b7fa05114",
+    "size": 396632,
+    "width": 432,
+    "height": 306,
+    "bits": 24,
+    "head": "424d580d0600000000003600000028000000b001000032010000010018000000000000000000120b0000120b00000000000000000000",
+    "tail": "0000"
+   }
+  },
+  {
+   "file": "229.jxl",
+   "module": "program",
+   "path": "bitmaps/229.jxl",
+   "type": 2,
+   "name": 229,
+   "language": 1033,
+   "size": 396618,
+   "sha256": "920011be3674bf42813fc670334ccc4a5aa2031499ae963f0b5d914fdccb1de9",
+   "picture": {
+    "format": "petz-picture-jxl-v1",
+    "sha256": "76546529d443df82cd6ff3e0a5fae82e5fde7c735d595eec89326287326a329c",
+    "size": 396632,
+    "width": 432,
+    "height": 306,
+    "bits": 24,
+    "head": "424d580d0600000000003600000028000000b001000032010000010018000000000000000000120b0000120b00000000000000000000",
+    "tail": "0000"
+   }
+  },
+  {
+   "file": "230.jxl",
+   "module": "program",
+   "path": "bitmaps/230.jxl",
+   "type": 2,
+   "name": 230,
+   "language": 1033,
+   "size": 396618,
+   "sha256": "a9e74c5b0561f966ab627e725087210cd37616187b4aab92d9eadb89f42747fe",
+   "picture": {
+    "format": "petz-picture-jxl-v1",
+    "sha256": "06f5ffcd185955265cd739fe296aba0a292ad7daafcdc9964b162d9cf760db73",
+    "size": 396632,
+    "width": 432,
+    "height": 306,
+    "bits": 24,
+    "head": "424d580d0600000000003600000028000000b001000032010000010018000000000000000000120b0000120b00000000000000000000",
+    "tail": "0000"
+   }
+  },
+  {
+   "file": "233.jxl",
+   "module": "program",
+   "path": "bitmaps/233.jxl",
+   "type": 2,
+   "name": 233,
+   "language": 1033,
+   "size": 5418,
+   "sha256": "e356084e35e7398e6ee77c0baea24a72caa6ebe037bdb7b30d2abdcfe462c3c6",
+   "picture": {
+    "format": "petz-picture-jxl-v1",
+    "sha256": "e16c7bf79c9c68c22cfde18e054f0c5d2d46ae676c7f424bd4e1d3837a063f11",
+    "size": 5432,
+    "width": 42,
+    "height": 42,
+    "bits": 24,
+    "head": "424d381500000000000036000000280000002a0000002a000000010018000000000000000000120b0000120b00000000000000000000",
+    "tail": "0000"
+   }
+  },
+  {
+   "file": "234.jxl",
+   "module": "program",
+   "path": "bitmaps/234.jxl",
+   "type": 2,
+   "name": 234,
+   "language": 1033,
+   "size": 5418,
+   "sha256": "9f6df79c45d15000c8b32fe51885ea75dbe07178c126706fae6af4df9ed16adc",
+   "picture": {
+    "format": "petz-picture-jxl-v1",
+    "sha256": "323c0621cc870828d1c12847795873cbc933cea016e2e7dfbce184cb35c4a85e",
+    "size": 5432,
+    "width": 42,
+    "height": 42,
+    "bits": 24,
+    "head": "424d381500000000000036000000280000002a0000002a000000010018000000000000000000120b0000120b00000000000000000000",
+    "tail": "0000"
+   }
+  }
+ ]
+}
