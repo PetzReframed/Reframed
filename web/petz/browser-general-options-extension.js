@@ -28,7 +28,7 @@ export function createBrowserVoiceFeedbackSetting({storage=null}={}){
   subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
  });
 }
-// Fast weather (port addition, owner-approved deviation; on by default): idle
+// Fast weather (port addition, deliberate deviation; on by default): idle
 // weather particles skip the per-sprite passes that change nothing for them
 // (native-weather-dormancy.js); off runs the original path. Kept per browser
 // under its own key; the page and the worker read it without the game modules.
@@ -46,7 +46,7 @@ export function createBrowserWeatherFastSetting({storage=null}={}){
   subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
  });
 }
-// Adoptable pigs and bunnies (port addition, owner-approved deviation; on by
+// Adoptable pigs and bunnies (port addition, deliberate deviation; on by
 // default from PETZ_PIGS_BUNNIES): one choice for the pig and one for the bunny.
 // On, Pick a Pet lists that animal, it arrives able to breed and a pair of it can
 // mate (native-pigs-bunnies.js). Read when the game loads (the breed catalog

@@ -10,6 +10,7 @@ import {ODDBALLZ_UPDATE_MS} from '../../web/oddballz/creature.js';
 import {sweepEggPresent,sweepTreePresent} from './oddballz-response-sweep-fixture.mjs';
 import {buildSoakSchedule,createSoakPlayer,readSoakStateNames,soakCreatureProblem} from './oddballz-soak-fixture.mjs';
 import {hatchAll,takeOutEgg,unitsFingerprint,unitsPlaypen,unitsState,UNITS_DROPS,UNITS_EGGS} from './oddballz-units-stage-fixture.mjs';
+import {addOddballzEggCopies,oddballzEggCopySlot,writeOddballzEggCopies,ODDBALLZ_EGG_COPIES_ROW} from '../../web/oddballz/egg-copies.js';
 
 const SEED=1;
 const FIRST_ACTION=300,ACTION_PERIOD=150,ACTIVE_CYCLES=10;
@@ -98,4 +99,50 @@ test('Oddballz units play: the time of an update with one, two and five creature
   lines.push(`${count} out: ${(ms/UPDATES).toFixed(3)} ms an update`);
  }
  t.diagnostic('time of one update (Node, no drawing, '+UPDATES+' updates each): '+lines.join('; '));
+});
+
+// Many creatures out: the six installed eggs of this fixture and copies of them (egg-copies.js) on as many trays as
+// they need, all taken out by the pointer one after the other, then left alone. Ten and twenty run with the other
+// tests here; forty and eighty (the most a deployment may allow) take minutes and run only when asked for:
+//   ODDBALLZ_UNITS_MANY=1 node --test --test-name-pattern "units play: many" tests/oddballz/oddballz-units-play.test.mjs
+const MANY=process.env.ODDBALLZ_UNITS_MANY==='1'?[10,20,40,80]:[10,20];
+test('Oddballz units play: many creatures out at once hatch and play without a throw; the time of an update with each number out',present(6),async t=>{
+ const lines=[],PLAYED=600,HATCHING=1500;
+ for(const count of MANY){
+  t.mock.restoreAll();
+  let elapsed=0;
+  t.mock.method(performance,'now',()=>elapsed);
+  const stage=await unitsPlaypen({eggs:UNITS_EGGS,seed:SEED,creatures:count,beforeStep(){elapsed+=ODDBALLZ_UPDATE_MS;},change(scene){
+   const copies=[];
+   for(let n=0;n<count-scene.eggs.length;n++)copies.push({code:UNITS_EGGS[n%UNITS_EGGS.length][1],n:1+Math.floor(n/UNITS_EGGS.length),...oddballzEggCopySlot(scene.eggs,copies)});
+   scene.creatureProfiles.toyOptions.set(ODDBALLZ_EGG_COPIES_ROW,writeOddballzEggCopies(copies));addOddballzEggCopies(scene);
+  }}),{w}=stage,rows=w.crate.eggs;
+  assert.deepEqual([rows.length,w.crate.most],[count,count]);
+  const fail=(update,phase,error)=>{throw Error(`${count} out stopped at update ${update} during the ${phase}: ${error.message}\n`+String(error.stack??'').split('\n').slice(1,7).join('\n')+'\n'+unitsState(w).slice(0,1500),{cause:error});};
+  // A grid of places left of the shelf, clear of the funnel's reach; the crate is turned to each egg's tray.
+  for(const [i,row] of rows.entries()){
+   // A creature that stands in front of the crate takes the press in place of the egg: tried again a little later.
+   for(let attempt=0;attempt<6&&w.crate.out.length===i;attempt++){
+    try{
+     for(let wait=0;wait<30*attempt;wait++)stage.step();
+     w.crate.tray=row.tray;
+     takeOutEgg(stage,row.code,[80+(i%10)*85,120+Math.floor(i/10)*80],row);
+    }catch(error){fail(w.updates,'taking out of egg '+(i+1),error);}
+   }
+   assert.equal(w.crate.out.length,i+1,`egg ${i+1} of ${count} (tray ${row.tray}, slot ${row.slot}) was not taken out`);
+  }
+  assert.deepEqual([w.crate.out.length,w.allUnits.length],[count,count]);
+  const out=()=>w.allUnits.filter(unit=>!unit.cat.inEgg).length;
+  for(let update=0;update<HATCHING&&out()<count;update++)try{stage.step();}catch(error){fail(w.updates,'hatching',error);}
+  const hatched=out(),started=Date.now();
+  assert.ok(hatched>=count/2,`${hatched} of ${count} hatched in ${HATCHING} updates`);
+  for(let update=1;update<=PLAYED;update++)try{stage.step();}catch(error){fail(w.updates,'play',error);}
+  const ms=Date.now()-started;
+  // Nobody was lost: every unit has its creature either out or in its egg, and each creature has one eye of each side.
+  assert.equal(w.allUnits.length,count);assert.ok(w.crate.out.length<=count);
+  assert.equal(new Set(w.allUnits.flatMap(unit=>unit.cat.eyes??[])).size,w.allUnits[0].cat.eyes?2*count:0);
+  lines.push(`${count} out (${hatched} hatched, ${w.list.length} sprites): ${(ms/PLAYED).toFixed(3)} ms an update`+
+   (w.noticed?`, ${w.noticed.looks} looks and ${w.noticed.approaches+w.noticed.retreats} walks`:''));
+ }
+ t.diagnostic('time of one update with many out (Node, no drawing, '+PLAYED+' updates each after the hatching): '+lines.join('; '));
 });

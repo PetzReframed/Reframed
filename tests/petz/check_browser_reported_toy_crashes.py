@@ -1,4 +1,4 @@
-"""Owner-reported Family Room game stops, replayed with real input on the production page.
+"""Reported Family Room game stops, replayed with real input on the production page.
 
 reported-bugs.md (2026-10-31, worker runtime, Family Room):
 - the held Vacuum over a Sunflower seed reached the seed's +6c;

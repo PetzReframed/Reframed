@@ -1,4 +1,4 @@
-"""Owner-reported pet and Case game stops, replayed with real input on the production page.
+"""Reported pet and Case game stops, replayed with real input on the production page.
 
 reported-bugs.md (2026-10-31, worker runtime, Family Room):
 - pressing the Hermit Crab's Case row (the Cheat Options "Unlock

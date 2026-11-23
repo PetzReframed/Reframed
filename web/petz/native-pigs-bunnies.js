@@ -1,4 +1,4 @@
-// Adoptable pigs and bunnies (port addition, owner-approved deviation; one switch
+// Adoptable pigs and bunnies (port addition, deliberate deviation; one switch
 // for each animal: the deployment's PETZ_PIGS_BUNNIES default and the box of File >
 // Local Files' Breeds: Pigz or Breeds: Bunnyz, read at load).
 // world.nativePigsBunnies says which were on as the game loaded: {pig, bunny}, or

@@ -26,7 +26,7 @@
     },
     {
       "type": "add",
-      "message": "Up to five Oddballz can be out of the Incubator together. Take another egg from the crate while one is playing and it hatches beside it; each goes back to its own slot through the funnel. A sixth egg stays in the crate until one of the five is home. The window title names everyone who is out, each has its own name tag and its own age in Egg Info, and Cleanup Playpen settles them all."
+      "message": "Many Oddballz can be out of the Incubator together: ten, unless the site is set up for more or fewer. Take another egg from the crate while one is playing and it hatches beside it; each goes back to its own slot through the funnel. Once that many are out, the next egg stays in the crate until one of them is home. The window title names who is out (the first few when there are many), each has its own name tag and its own age in Egg Info, and Cleanup Playpen settles them all."
     },
     {
       "type": "add",

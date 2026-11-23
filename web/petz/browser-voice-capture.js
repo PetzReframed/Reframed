@@ -7,7 +7,7 @@
 // Two speech engines (server/petz/voice_engine.py): Vosk decodes against the game's
 // vocabulary (the default when installed) and Moonshine transcribes freely;
 // the chosen one is stored with the option. web/content/voice-aliases.json
-// (owner-editable) is reread each time voice commands are enabled.
+// (editable per deployment) is reread each time voice commands are enabled.
 // The recognizer worker keeps the engine's files in this browser
 // (browser-voice-engine-store.js) and downloads them the first time; when it
 // cannot (no storage, storage full, no download, a file that is not the

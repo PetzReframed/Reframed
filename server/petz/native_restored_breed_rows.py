@@ -1,4 +1,4 @@
-"""Petz 4 resources restored to Petz 5's Pig and Bunny (owner-approved deviation).
+"""Petz 4 resources restored to Petz 5's Pig and Bunny (deliberate deviation).
 
 Petz 5's Pig.dog and Bunny.cat carry Petz 4's pig and bunny content unchanged,
 but three resources the Petz 5 code still reads were left out:

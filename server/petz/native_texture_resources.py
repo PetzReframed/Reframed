@@ -86,7 +86,7 @@ def native_texture_resource_packet(assets: AssetStore, breed_id: str, *, allow_m
             found.add(identity)
         modules.append({"container": container, "size": len(pe.data),
                         "sha256": sha256(pe.data).hexdigest(), "resources": resources})
-    # Owner-approved restoration: Petz 4's Bunny COTTONGREY travels beside the
+    # Restoration: Petz 4's Bunny COTTONGREY travels beside the
     # unchanged module (native_restored_breed_rows.py); absent without its file.
     restored = [row for row in restored_breed_rows(assets, modules[0]["container"], modules[0]["sha256"])
                 if row["type"] == "BMP" and row["name"].upper() in names and row["name"].upper() not in found]

@@ -242,6 +242,17 @@ test('a unit looks up its own creature, egg, points and eyes; two creatures exch
  assert.equal(new Set(pairs()).size,4);
 });
 
+test('the window title names up to five creatures that are out and counts the rest',async()=>{
+ const {bindOddballzPlaypenTitle}=await import('../../web/oddballz/app.js');
+ const doc={title:''},eggs=Array.from({length:8},(_,i)=>({name:'Breed'+i,tray:1,slot:i+1}));
+ const world={crate:{eggs,out:[]},scene:{creatureProfiles:{eggNames:new Map([['1/1','Bo']])}}};
+ bindOddballzPlaypenTitle(doc,world,(key,values)=>key+' '+JSON.stringify(values??{}));
+ const out=count=>{world.crate.out=eggs.slice(0,count).map(egg=>({tray:egg.tray,slot:egg.slot-1}));world.refreshPlaypenTitle();return doc.title;};
+ assert.equal(out(5),'oddballz.windowTitle.several {"names":"Breed0, Bo, Breed2, Breed3, Breed4"}');
+ assert.equal(out(6),'oddballz.windowTitle.more {"names":"Breed0, Bo, Breed2, Breed3","count":2}');
+ assert.equal(out(8),'oddballz.windowTitle.more {"names":"Breed0, Bo, Breed2, Breed3","count":4}');
+});
+
 test('a funnel that two things fall into stays open until the last of them has landed',()=>{
  const base={left:0,top:0,right:400,bottom:100,width:400,height:100},small={left:0,top:0,right:8,bottom:8,width:8,height:8};
  const w=createOddballzWorld({shelf:{named:n=>n==='ShlfA'?base:small},eggs:[],creatures:new Map()},{width:640,height:480},{next:()=>100});
