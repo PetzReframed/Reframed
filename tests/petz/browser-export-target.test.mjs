@@ -1,7 +1,7 @@
 // The "Petz 5" / "Petz 4" export choice (web/petz/browser-export-target.js): the kept choice and its drop-down, a
 // saved pet written as Petz 4 writes it, the files for Petz 4 with what is left out, and the lines the window lists.
 // Every pet file is built here in the game's layout (none is a player's); the pet files and the clothes modules of a
-// Petz 4 installation are read as data when PETZ4_GAME_DIR (default D:\Others\Petz 4) is there, and those tests are
+// Petz 4 installation are read as data when PETZ4_GAME_DIR names one, and those tests are
 // skipped otherwise.
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';
 import {BROWSER_EXPORT_TARGETS,BROWSER_EXPORT_TARGET_KEY,readBrowserExportTarget,writeBrowserExportTarget,createBrowserExportTargetSelect,ExportTargetError,PETZ4_GARMENTS,readSavedPetSections,savedPetForPetz4,exportTargetFile,exportBrowserFilesForPetz4,exportTargetLines} from '../../web/petz/browser-export-target.js';
@@ -129,7 +129,7 @@ test('the garments of Petz 4 are the pinned table',()=>{
 });
 // The same table made again from a Petz 4 installation's clothes modules, read as data: each module's string 1002 and
 // the slot names that start the clothing rows of its CLZ resource of that name.
-const CLOTHES=path.join(process.env.PETZ4_GAME_DIR??'D:\\Others\\Petz 4','Resource','Clothes');
+const CLOTHES=path.join(process.env.PETZ4_GAME_DIR??'','Resource','Clothes');
 test('the garments of Petz 4 equal the Clothes folder of a Petz 4 installation',{skip:fs.existsSync(CLOTHES)?false:'no Petz 4 installation'},()=>{
  const folder=CLOTHES;
  // A module's resources, [type, name, bytes], from its PE resource directory.
@@ -215,7 +215,7 @@ test('files for Petz 4: pets in Petz 4\'s form, BMP photos and songs in the fold
 // Petz 4's own pet files, read as data: each walks in Petz 4's layout to its last byte with its checksums, the port's
 // reader of Petz 3 and Petz 4 pets takes it, and the writer gives it back byte for byte, both as it is and from the
 // same pet laid out as Petz 5 lays it (the three spans put in with zeros, which is what Petz 5's reader makes of one).
-const PETZ4=path.join(process.env.PETZ4_GAME_DIR??'D:\\Others\\Petz 4','Adopted Petz'),authentic=fs.existsSync(PETZ4)?fs.readdirSync(PETZ4).filter(name=>/\.pet$/i.test(name)):[];
+const PETZ4=path.join(process.env.PETZ4_GAME_DIR??'','Adopted Petz'),authentic=fs.existsSync(PETZ4)?fs.readdirSync(PETZ4).filter(name=>/\.pet$/i.test(name)):[];
 test('the pet files of a Petz 4 installation are read in Petz 4\'s layout and written back byte for byte',{skip:authentic.length?false:'no Petz 4 installation with adopted pets'},()=>{
  for(const name of authentic){
   const data=new Uint8Array(fs.readFileSync(path.join(PETZ4,name))),found=readSavedPetSections(data);

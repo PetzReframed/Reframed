@@ -17,7 +17,8 @@ import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platf
 import {createBrowserPalettePlatform,installBrowserPalettePlatform} from '../../web/shared/browser-palette-platform.js';
 import {createNativePaletteGlobals,createNativePaletteState,NATIVE_PALETTE_SOURCE} from '../../web/petz/native-palette-state.js';
 
-const game=process.env.PETZ_GAME_DIR??'D:/Others/Petz 5',source=fixturePetBytes('Pouncer'),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});let info;
+if(!process.env.PETZ_GAME_DIR)throw Error('Set PETZ_GAME_DIR to the original Petz 5 folder.');
+const game=process.env.PETZ_GAME_DIR,source=fixturePetBytes('Pouncer'),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});let info;
 const world={...heap.hostServices,...nativePetSaveInputHostServices,...nativePetSaveOutputHostServices,getNativePetSaveStackBytes:n=>new Uint8Array(n).fill(0xa5),global66a598:null,global66a59c:0,getShell:()=>({field278:2}),nextUnixTime:()=>info?.field48??0,nextMilliseconds:()=>123};
 Object.assign(world,createNativeLnzSaveStreamPlatform(world).hostServices);
 const surface=createBrowserSurfacePlatform(heap),window={},context={canvas:{width:160,height:160},createImageData:(w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),putImageData:()=>assert.fail('save setup must not render')};surface.bindWindow(window,context);surface.setDesktopWindow(window);Object.assign(world,surface.hostServices,createNativePaletteGlobals());installBrowserPalettePlatform(world,createBrowserPalettePlatform({surface,systemColors:Array.from({length:20},(_,i)=>i*0x0a0a0a)}));

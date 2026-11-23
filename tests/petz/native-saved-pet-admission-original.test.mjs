@@ -25,7 +25,8 @@ import {createNativeModuleUnloading} from '../../web/petz/native-module-unloadin
 
 
 test('original Pouncer roster info initializes an actual verified B+W actor without replacing saved identity',async context=>{
- const root=fileURLToPath(new URL('../..',import.meta.url)),python=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`,game=process.env.PETZ_GAME_DIR??'D:/Others/Petz 5';
+ const root=fileURLToPath(new URL('../..',import.meta.url)),python=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`,game=process.env.PETZ_GAME_DIR;
+ if(!game){context.skip('Set PETZ_GAME_DIR for original evidence');return;}
  if(!existsSync(python)||!existsSync(`${root}/resources/petz/index.json`)||!existsSync(fixturePetPath('Pouncer'))){context.skip('Imported originals, Pouncer and project Python required');return;}
  const result=spawnSync(python,['-c',"import json;from dataclasses import asdict;from server.petz.import_assets import load_project_assets;from server.petz.scp import ScriptLibrary;from server.petz.native_texture_resources import native_startup_resource_packet;from server.petz.native_state_name_resources import native_state_name_sources;from server.petz.native_palette_resources import native_palette_sources;s=load_project_assets();print(json.dumps(dict(palette=native_palette_sources(s),startup=native_startup_resource_packet(s,'cat-767cdc04a0d124a6'),pouncer=native_startup_resource_packet(s,'cat-808277b01299e279'),names=native_state_name_sources(s),commands=[asdict(v) for v in ScriptLibrary(s).specs()],adoption=None)))"],{cwd:root,encoding:'utf8',maxBuffer:80*1024*1024});assert.equal(result.status,0,result.stderr);
  const source=JSON.parse(result.stdout),original=fixturePetBytes('Pouncer');

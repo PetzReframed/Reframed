@@ -73,7 +73,7 @@ test('periodic retained references really unlink on native exception, with 2520 
 test('verified installed breed table uses real trait mapping instead of unknown virtual fallback',async t=>{
  const {readFileSync,existsSync}=await import('node:fs');
  const {createNativeBreedStartupValues}=await import('../../web/petz/native-breed-startup-values.js');
- const path=(process.env.PETZ_GAME_DIR??'D:/Others/Petz 5')+'/Resource/Catz/Alley Cat.cat';
+ const path=(process.env.PETZ_GAME_DIR??'')+'/Resource/Catz/Alley Cat.cat';
  if(!existsSync(path)){t.skip('Original Alley module unavailable');return;}
  const {actor,traits}=fixture(),values=await createNativeBreedStartupValues({},new Uint8Array(readFileSync(path)),{});
  actor.execution.field0=values.vtable;traits[2].field4=51;actor.execution.field4b64.field5bb84=null;
