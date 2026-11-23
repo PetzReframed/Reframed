@@ -1,9 +1,10 @@
 """Original Snow Globe snowflake owners, borrowed parent and movement bodies."""
-import unittest,hashlib,struct
+import unittest,hashlib,os,struct
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 from tools.petz.assets.source import game_file
+PETZ4_EXE=os.path.join(os.environ.get('PETZ4_GAME_DIR',''),'Petz 4.exe');PETZ5_EXE=os.path.join(os.environ.get('PETZ_GAME_DIR',''),'Petz 5.exe')
 BODIES=[(5712, 654, '8c604577dda04dae05829c631988c176b8baed819876087aa634dc6118293f83'),(4320, 287, '41d6b7a65f8e73cba7aae52664515cdaeb69bc8cdf6b38a5415fd9dc24e74b85'), (4624, 43, '5a587d75cb734bb6e4840768b96ef106594779335f39757e97b725a034171885'), (4672, 157, '775999676180ba349a966e585168a66f9782179215b9f9ba72dffad19c3c4fb3'), (4832, 466, '095f7b4fae14be988e6644cd2311680e015507ca1dfde4a2ce60b2b6966092f5'), (5312, 8, 'a9e4b1382597e77e0cd2af7f25d506b11b6365f659f3234b48b6aa6b15e8cff5'), (5328, 379, '51b5d5915ea9deaec7f5e8cb9f49580f86a3565a9eb0019cdcc4f1c614820e9c'), (11152, 47, '558a62d3bd2326bacaa1217da4350c0d49b7428bc53103eff579d988bce3245e')]
 class LegacySnowflakeSource(unittest.TestCase):
  @classmethod
@@ -38,7 +39,7 @@ class LegacySnowflakeSource(unittest.TestCase):
   self.assertEqual(asm[0x100016c3],('inc','ecx'))
   self.assertEqual(asm[0x10001797],('push','0x12c'))
   self.assertEqual(p.get_string_at_rva(0x6620),b'\\Art\\NewDownloads\\Toyz\\Snow_Globe_X1\\Snowflake_X%d.flm')
-  for path,ctor,first,fields in [(Path('D:/Others/Petz 4/Petz 4.exe'),0xa2100,0xa247c,[0x3bb4,0x3bb8,0x3bbc,0x3bc0]),(Path('D:/Others/Petz 5/Petz 5.exe'),0xa6700,0xa6a7c,[0x3bb0,0x3bb4,0x3bb8,0x3bbc])]:
+  for path,ctor,first,fields in [(Path(PETZ4_EXE),0xa2100,0xa247c,[0x3bb4,0x3bb8,0x3bbc,0x3bc0]),(Path(PETZ5_EXE),0xa6700,0xa6a7c,[0x3bb0,0x3bb4,0x3bb8,0x3bbc])]:
    if not path.exists():self.skipTest('Original P4/P5 executable unavailable')
    exe=pefile.PE(str(path),fast_load=True);exe.parse_data_directories(directories=[0]);exports={x.name:x.address for x in exe.DIRECTORY_ENTRY_EXPORT.symbols}
    self.assertEqual(exports[b'??0AlpoSprite@@QAE@XZ'],ctor)
@@ -58,7 +59,7 @@ class LegacySnowflakeSource(unittest.TestCase):
   self.assertEqual(p.get_data(0x1f00,1),b'\xc3')
 
  def test_inherited_drop_target_slots_preserve_named_engine_bodies(self):
-  p4path=Path('D:/Others/Petz 4/Petz 4.exe');p5path=Path('D:/Others/Petz 5/Petz 5.exe')
+  p4path=Path(PETZ4_EXE);p5path=Path(PETZ5_EXE)
   if not p4path.exists() or not p5path.exists():self.skipTest('Original P4/P5 executables unavailable')
   p4=pefile.PE(str(p4path));p5=pefile.PE(str(p5path));names={x.ordinal:x.name for x in p4.DIRECTORY_ENTRY_EXPORT.symbols};self.pe.parse_data_directories(directories=[1])
   imports={x.address:x.name or names[x.ordinal] for d in self.pe.DIRECTORY_ENTRY_IMPORT for x in d.imports};exports={x.name:x.address+0x400000 for x in p5.DIRECTORY_ENTRY_EXPORT.symbols}

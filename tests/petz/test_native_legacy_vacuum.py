@@ -1,9 +1,10 @@
 """Untouched legacy Vacuum complete bodies, art, routed slots and its mouse branch."""
-import hashlib,struct,unittest
+import hashlib,os,struct,unittest
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 from tools.petz.assets.source import game_file
+PETZ4_EXE=os.path.join(os.environ.get('PETZ4_GAME_DIR',''),'Petz 4.exe');PETZ5_EXE=os.path.join(os.environ.get('PETZ_GAME_DIR',''),'Petz 5.exe')
 BODIES=[[4320, 232, 'f6e89622968741b872fc66976f0acdc6fec4b6c87ba0af244221e5ff8869b508'], [4560, 19, 'dc64435ccbf5edf471f925f674dc6dfe3cd63274e511b540a64b7c0b3a65a435'], [4592, 43, '4bb595f58feb2ce867af66854c77a10ea20cbac9f309c37a195d329ebe6ddd13'], [4640, 148, '9786d5753a43e842ecd6c6a41d8e7526e41de5fed241c7f651bb4cc7d312eee9'], [4800, 26, '630f73053c01c001d12594105980e0a6f08da3d9554bfe4b6a96baa24ca88e3f'], [4832, 372, 'caee93ca9e8b984508628cb0f46d9ca297403b129fb634f6cf7878f34f264412'], [5216, 32, '2bec0b28833246d789df7dff7435f0a7c06bb838b1caac1529ee898bbb059973'], [5248, 31, '3cb046ca7271f00e28e4cc6d9adc47ed723cc1fccddb7517f6feb293c922658e'], [5280, 64, '93b9321bf06021d556d86f77958f1f531fc32de3da1c244161a5455a95a61822'], [5344, 711, 'd086e0ba10a1c2bfb2e050ab8ce4a741ef3d1979a67f080b2f70a46418858c39'], [6064, 183, 'c4fb3af3aa1a04481e9e4e1f56d2b41951c80c465bdc646462bf4da0bf047c70'], [6256, 124, '6372bed2e0d007f23e6da7707066b2424c64424d8447045263dcb3d48fbbd0c6'], [6384, 44, '808b705aa262d026a13b49c09caafe957b604239861591058fca9dd716579c01'], [6432, 158, '4a10336118d594ec3f260686f918ce11d0e7de65ff011dd1f8f1856c7a0f2250'], [6736, 27, '3a151855efcd2ce820d12533e61929b13f0054eccd20ec7841d51d393c1c35f8'], [6768, 361, '18f7f9e275ffd33f6db1b190c44c411c2af245ee06552501a7dfe685ef8ad826']]
 class LegacyVacuumSource(unittest.TestCase):
  @classmethod
@@ -44,7 +45,7 @@ class LegacyVacuumSource(unittest.TestCase):
   self.assertEqual(p.get_data(0x13e4,0x36),bytes.fromhex('8b96083d00008d8e083d0000ff520883f80174228b06689a0200006aff8bceff90a40300008bb6543d00006a648b562c8d4e2cff5210'))
  def test_mouse_3d54_is_the_xbrain_biorhythm_vector_and_slot10_is_set_val(self):
   # Earlier premise (Pet+3d54 GoalManager) is for pets; GetIsMice admits only MouseSprite.
-  for path,mouse,bio,state,brains,detach in [('D:/Others/Petz 4/Petz 4.exe',0x19aefc,'8d81543d0000c3',0x19ae94,0x18d114,0x3a4),('D:/Others/Petz 5/Petz 5.exe',0x1b7124,'8d814c3d0000c3',0x1b70bc,0x1a95bc,0x3a0)]:
+  for path,mouse,bio,state,brains,detach in [(PETZ4_EXE,0x19aefc,'8d81543d0000c3',0x19ae94,0x18d114,0x3a4),(PETZ5_EXE,0x1b7124,'8d814c3d0000c3',0x1b70bc,0x1a95bc,0x3a0)]:
    if not Path(path).exists():self.skipTest('Original Petz 4/5 executable unavailable')
    with self.subTest(path=path):
     e=pefile.PE(path);x={s.name:s.address+0x400000 for s in e.DIRECTORY_ENTRY_EXPORT.symbols if s.name};o={s.name:s.ordinal for s in e.DIRECTORY_ENTRY_EXPORT.symbols if s.name}
@@ -54,12 +55,12 @@ class LegacyVacuumSource(unittest.TestCase):
     self.assertEqual(e.get_data(x[b'?GetBiorhythms@MouseSprite@@UAEAAV?$pfvector@VXBrain@@PBD@@XZ']-0x400000,7),bytes.fromhex(bio))
     self.assertEqual(e.get_dword_at_rva(brains+0x10),x[b'?SetVal@XBrain@@UAEXH@Z']);self.assertEqual(x[b'??_7XBrain@@6B@'],brains+0x400000)
   # Installed P4 MouseSprite ctor: StateMachine +3d08, four 2c-byte XBrains (b0 bytes) at +3d54, root 59aefc.
-  e=pefile.PE('D:/Others/Petz 4/Petz 4.exe')
+  e=pefile.PE(PETZ4_EXE)
   self.assertEqual(e.get_data(0xc6dbb,6),bytes.fromhex('8d8e083d0000'));self.assertEqual(e.get_data(0xc6dce,11),bytes.fromhex('8dbe543d000068b0000000'));self.assertEqual(e.get_data(0xc6e85,6),bytes.fromhex('c706fcae5900'))
   x={s.name:s.address+0x400000 for s in e.DIRECTORY_ENTRY_EXPORT.symbols if s.name};self.assertEqual(e.get_data(0xc873a,8),bytes.fromhex('e801a8f8ff83c62c'));self.assertEqual(0x4c873f+struct.unpack('<i',e.get_data(0xc873b,4))[0],x[b'??0XBrain@@QAE@XZ'])
  def test_every_inherited_slot_is_the_same_named_p5_toysprite_body(self):
   # Factory/scene/input/drawing routes treat non-module slots as plain P5 ToySprite.
-  paths=[Path('D:/Others/Petz 4/Petz 4.exe'),Path('D:/Others/Petz 5/Petz 5.exe')]
+  paths=[Path(PETZ4_EXE),Path(PETZ5_EXE)]
   if not all(p.exists() for p in paths):self.skipTest('Original Petz 4/5 executables required')
   p4,p5=(pefile.PE(str(p)) for p in paths);o4={s.ordinal:s.name for s in p4.DIRECTORY_ENTRY_EXPORT.symbols};n5={s.name:s.address+0x400000 for s in p5.DIRECTORY_ENTRY_EXPORT.symbols if s.name}
   imports={i.address:o4[i.ordinal] for d in self.pe.DIRECTORY_ENTRY_IMPORT for i in d.imports if i.ordinal}
