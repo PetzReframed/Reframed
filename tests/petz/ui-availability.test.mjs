@@ -39,12 +39,12 @@ test('page restrictions guard File save and toolbar methods before audio or file
  const run=controls.find(x=>x.textContent==='Run');assert.equal(run.disabled,true);assert.equal(run.hidden,false);assert.equal(run.parentElement.style.position,'absolute');assert.equal(run.parentElement.style.display,'flex');
  // Before Run there is nothing to save: the page's File menu (attachBrowserIdleFileMenu) leaves Save Petz out and keeps
  // Back Up and Restore. The row itself and its policy keys are checked on the game's menu, below ('File Save Petz dispatches...').
- controls.find(x=>x.textContent==='File').listeners.click();const rows=buttons(root).filter(x=>x.dataset.portCommand);assert.equal(rows.some(x=>x.dataset.portCommand==='save'||x.textContent==='Save Petz'),false,'no Save Petz row before Run');assert.deepEqual(rows.filter(x=>['backup','restore'].includes(x.dataset.portCommand)).map(x=>x.textContent),['Back Up...','Restore...']);
+ controls.find(x=>x.textContent==='File').listeners.click();const rows=buttons(root).filter(x=>x.dataset.portCommand);assert.equal(rows.some(x=>x.dataset.portCommand==='save'||x.textContent==='Save Petz'),false,'no Save Petz row before Run');assert.deepEqual(rows.filter(x=>['backup','restore'].includes(x.dataset.portCommand)).map(x=>x.textContent),['Backup...','Restore...']);
  await session.start();await session.importPet({arrayBuffer(){assert.fail('restricted file read');}});await session.savePets();assert.equal(await session.close(),false);assert.equal(session.snapshot().phase,'idle');
 });
 test('File Back Up and Restore preserve toolbar aliases and command/menu policies before Run',()=>{
  const state=config=>{const {root}=dom();mountNativeApplicationPage(root,{uiConfiguration:config});buttons(root).find(x=>x.textContent==='File')?.listeners.click();return buttons(root).filter(x=>['backup','restore'].includes(x.dataset.portCommand));};
- assert.deepEqual(state({}).map(x=>[x.textContent,x.dataset.uiControl,x.disabled]),[['Back Up...','menu.file.back_up',false],['Restore...','menu.file.restore',false]]);
+ assert.deepEqual(state({}).map(x=>[x.textContent,x.dataset.uiControl,x.disabled]),[['Backup...','menu.file.back_up',false],['Restore...','menu.file.restore',false]]);
  for(const key of ['toolbar.back_up','menu.file.back_up','command.61400']){const rows=state({disabled:[key]});const backup=rows.find(x=>x.dataset.portCommand==='backup');assert.equal(backup.disabled,true,key);backup.listeners.click();assert.equal(state({hidden:[key]}).some(x=>x.dataset.portCommand==='backup'),false,key);}
  for(const key of ['toolbar.restore','menu.file.restore','command.61401']){const row=state({disabled:[key]}).find(x=>x.dataset.portCommand==='restore');assert.equal(row.disabled,true,key);row.listeners.click();assert.equal(state({hidden:[key]}).some(x=>x.dataset.portCommand==='restore'),false,key);}
  assert.deepEqual(state({hidden:['toolbar']}),[]);assert.deepEqual(state({hidden:['menu.file']}),[]);

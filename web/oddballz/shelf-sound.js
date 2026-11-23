@@ -420,7 +420,8 @@ export function createOddballzShelfSound(resources,output,random,readTicks=()=>M
  const packet=new Uint8Array(272),view=new DataView(packet.buffer);
  // The voices that have come (loadEggVoice), by egg: the selected egg's are served beside its start-up sounds.
  const voices=new Map();
- let selectedEgg=null;
+ // Port addition (units.js): one selected egg for each creature unit, by the unit's number. The original has one.
+ const selectedEggs=[];
  const serveVoice=code=>{for(const [path,bytes] of voices.get(code)??[])eggFiles.set(path,bytes);};
  const trayVoices=new Set();
  for(const [code,waves] of resources.eggWaves??[]){
@@ -446,13 +447,18 @@ export function createOddballzShelfSound(resources,output,random,readTicks=()=>M
    return actorSound.admit({loop:d.field3a,pan:d.field3c,pitch:d.field40,volume:d.field44,
     id:0,filename,filenameFlag:filename.charCodeAt(0)},shell);
   },
-  selectEgg(code){
+  // unit: the creature unit that selects (0, the first, when not given). Every unit's selected egg is served; where
+  // two eggs name a file alike, the lower unit's is the one found.
+  selectEgg(code,unit=0){
    eggFiles.clear();
-   selectedEgg=code;
-   for(const [stem,bytes] of resources.eggWaves?.get(code)??[]){
-    eggFiles.set('\\.\\'+eggWaveFilename(code,stem),bytes);
+   selectedEggs[unit]=code;
+   for(let i=selectedEggs.length-1;i>=0;i--){
+    const selected=selectedEggs[i];if(selected==null)continue;
+    for(const [stem,bytes] of resources.eggWaves?.get(selected)??[]){
+     eggFiles.set('\\.\\'+eggWaveFilename(selected,stem),bytes);
+    }
+    serveVoice(selected);
    }
-   serveVoice(code);
   },
   // Port addition: asks for the rest of an egg's voice (its egg taken out: egg.js; its creature loaded: world.js).
   // Nothing waits for it. Until it has come, a sound of it that is asked for finds no file, as a row whose file no
@@ -462,7 +468,7 @@ export function createOddballzShelfSound(resources,output,random,readTicks=()=>M
    if(!resources.loadEggVoice)return Promise.resolve(false);
    return resources.loadEggVoice(code).then(paths=>{
     voices.set(code,paths);
-    if(selectedEgg===code)serveVoice(code);
+    if(selectedEggs.includes(code))serveVoice(code);
     return true;
    },error=>{
     console.warn('Oddballz could not load the voice of '+code+':',error);

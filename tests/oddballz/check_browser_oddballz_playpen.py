@@ -1572,6 +1572,9 @@ def phone_walret_return(browser, origin, out, zott_middle):
             dispatch('touchEnd', [])
         page.clock.resume()
         page.clock.set_system_time('2026-11-19T12:05:00Z')
+        # A day later the backup reminder is due (its countdown carries on while the game is closed) and would open
+        # over the playpen a minute into this start: its Options row is off for the rest of this step.
+        page.evaluate("()=>localStorage.setItem('oddballz.backup-reminders','false')")
         page.reload(); enter(page)
         page.wait_for_function(DRAWN, timeout=120000)
         paused(page)
@@ -2563,6 +2566,9 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
             if day == 19:
                 page.clock.resume()
                 page.clock.set_system_time('2026-11-19T12:05:00Z')
+                # A day later the backup reminder is due and would open over the playpen a minute into this start
+                # (its countdown carries on while the game is closed): its Options row is off for the second day.
+                page.evaluate("()=>localStorage.setItem('oddballz.backup-reminders','false')")
                 page.reload(); enter(page)
             page.wait_for_function(DRAWN, timeout=120000)
             paused(page)
@@ -2898,7 +2904,8 @@ ODDBALLZ_DATABASES = "async()=>(await indexedDB.databases()).map(d=>d.name).filt
 
 def local_files_backup(browser, origin, out):
     """File > Local Files... and File > Back Up... / Restore... on a fresh desktop page, with the real clock. Before the
-    start the File menu has Back Up... and Restore... (and no Local Files...). In the playpen: a small PCM WAV is added
+    start the File menu has Back Up... and Restore... (and no Local Files...). In the playpen: Options > Backup
+    reminders is ticked, and choosing it turns the reminders off and on again, kept; a small PCM WAV is added
     to Songs, listed and ticked, downloaded (the same bytes) and renamed; an egg's profile is downloaded, or refused
     with the sentence for an egg that has nothing saved yet; Back Up opens Petz 5's transfer window beside the running
     playpen (not modal there; modal before the start) and its ZIP holds the list, the saved rows, the song and the preferences. Then the game's
@@ -2915,10 +2922,28 @@ def local_files_backup(browser, origin, out):
         # Before the start: Back Up... and Restore... end the File menu; Local Files... is the playpen's.
         menu_heading(page, 'file').click(timeout=5000)
         rows = page.evaluate("()=>[...document.querySelectorAll('#oddballz-menubar [role=menu] [data-ui-command]')].map(row=>[row.dataset.uiCommand,row.textContent])")
-        assert rows[-2:] == [['61604', 'Back Up...'], ['61605', 'Restore...']] and '61601' not in [row[0] for row in rows], rows
+        english = json.loads((ROOT / 'web' / 'content' / 'ui-en.json').read_text(encoding='utf-8'))
+        assert rows[-2:] == [['61604', english['oddballz.file.backUp']], ['61605', 'Restore...']] and english['oddballz.file.backUp'] == 'Backup...' and '61601' not in [row[0] for row in rows], rows
         page.keyboard.press('Escape'); assert not menu_open(page)
         enter(page); page.wait_for_function(DRAWN, timeout=120000)
         assert page.evaluate(ODDBALLZ_DATABASES) == ['oddballz.game.v1'], 'a start makes the game database alone'
+        # Options > Backup reminders (command 61610, backup-page.js): in the menu once the playpen is up, ticked (the
+        # reminders are on by default); choosing it turns them off, kept under oddballz.backup-reminders, and choosing it
+        # again turns them on. No reminder window is open at a start: the first is an hour of play away, and Oddballz has
+        # no debug window to ask for one (the window itself: tests/shared/browser-backup-reminder.test.mjs and
+        # tests/oddballz/oddballz-backup-page.test.mjs; in a browser: tests/petz/check_browser_backup_reminder.py).
+        reminders = "()=>{const b=document.getElementById('oddballz-backup-reminders');return[b.hidden,b.getAttribute('aria-pressed'),localStorage.getItem('oddballz.backup-reminders'),document.querySelectorAll('[data-browser-options=\"backup-reminder\"]').length];}"
+        assert page.evaluate(reminders) == [False, 'true', None, 0], page.evaluate(reminders)
+        # The first start wrote the stamp the reminder's countdown runs from (the time of day); no backup carries it.
+        assert page.evaluate(r"()=>/^\d+$/.test(localStorage.getItem('oddballz.backup-reminder-started')??'')"), 'the first start writes the countdown stamp'
+        menu_heading(page, 'options').click(timeout=5000)
+        assert menu_row(page, 61610).inner_text() == '✓ ' + english['general.backupReminders'], menu_row(page, 61610).inner_text()
+        menu_row(page, 61610).click(timeout=5000)
+        assert not menu_open(page) and page.evaluate(reminders) == [False, 'false', 'false', 0], page.evaluate(reminders)
+        menu_heading(page, 'options').click(timeout=5000)
+        assert menu_row(page, 61610).inner_text() == english['general.backupReminders'], menu_row(page, 61610).inner_text()
+        menu_row(page, 61610).click(timeout=5000)
+        assert page.evaluate(reminders) == [False, 'true', 'true', 0], page.evaluate(reminders)
         # Local Files: a song is added, listed, ticked, downloaded as it was given, and renamed.
         choose_menu_command(page, 'file', 61601)
         window = page.locator('[data-browser-options="local-files"]'); window.wait_for(state='visible', timeout=10000)
@@ -2958,10 +2983,21 @@ def local_files_backup(browser, origin, out):
         # Back Up: the shared window beside the playpen, which goes on; the ZIP is read here.
         updates = page.evaluate("()=>Number(document.getElementById('oddballz-playpen').dataset.updates)")
         choose_menu_command(page, 'file', 61604)
-        transfer = page.locator('dialog[data-player-transfer="backup"]'); link = transfer.locator('a[download]'); link.wait_for(state='visible', timeout=30000)
-        assert page.evaluate("()=>{const d=document.querySelector('dialog[data-player-transfer]');return d.open&&!d.matches(':modal');}"), 'Back Up is not modal'
+        transfer = page.locator('dialog[data-player-transfer="backup"]'); link = transfer.get_by_role('button', name=english['transfer.download'], exact=True); link.wait_for(state='visible', timeout=30000)
+        assert page.evaluate("()=>{const d=document.querySelector('dialog[data-player-transfer]');return d.open&&!d.matches(':modal');}"), 'Backup is not modal'
+        # Opening the window makes nothing; it stands in the middle of the game window and its caption moves it.
+        said_line = transfer.locator('[role=status]'); assert said_line.inner_text() == '' and link.is_enabled(), 'nothing is made before Download is pressed'
+        placed = page.evaluate("()=>{const d=document.querySelector('dialog[data-player-transfer]').getBoundingClientRect(),g=document.getElementById('oddballz-window').getBoundingClientRect();return[(d.left+d.right)/2-(g.left+g.right)/2,(d.top+d.bottom)/2-(g.top+g.bottom)/2,d.left,d.top];}")
+        assert abs(placed[0]) <= 1 and abs(placed[1]) <= 1, placed
+        caption = transfer.locator('.nd-caption').bounding_box(); page.mouse.move(caption['x'] + 40, caption['y'] + 8); page.mouse.down(); page.mouse.move(caption['x'] + 100, caption['y'] + 38, steps=4); page.mouse.up()
+        moved = transfer.bounding_box(); assert (round(moved['x'] - placed[2]), round(moved['y'] - placed[3])) == (60, 30), (placed, moved)
         page.wait_for_function("n=>Number(document.getElementById('oddballz-playpen').dataset.updates)>n+2", arg=updates, timeout=30000)
-        with page.expect_download(timeout=10000) as pending: link.click()
+        # One press makes the backup and downloads it; had it taken longer than the press's activation, the window
+        # would keep the file and ask for a second press.
+        with page.expect_download(timeout=30000) as pending:
+            link.click()
+            page.wait_for_function("()=>{const d=document.querySelector('dialog[data-player-transfer=backup]');return d.querySelector('[role=status]').textContent!==''&&!d.querySelector('.nd-msg-buttons button').disabled;}", timeout=30000)
+            if said_line.inner_text() == english['transfer.ready']: link.click()
         name = pending.value.suggested_filename; archive = Path(pending.value.path()).read_bytes()
         assert re.fullmatch(r'oddballz-player-backup-\d{8}T\d{6}\.\d{3}Z\.zip', name), name
         with zipfile.ZipFile(bytes_io.BytesIO(archive)) as packed:
@@ -2974,6 +3010,7 @@ def local_files_backup(browser, origin, out):
         assert listed['songs'] == [{'id': hashlib.sha256(wave).hexdigest(), 'path': 'songs\\Check Song.wav', 'size': len(wave), 'ctime': listed['songs'][0]['ctime'], 'mtime': listed['songs'][0]['mtime']}], listed['songs']
         assert (saved['format'], saved['version']) == ('oddballz-saved-rows', 1) and {'id': 'egg-notes/CHECK', 'text': 'kept by the check'} in saved['rows'], saved
         assert len(saved['rows']) == listed['game']['rows'] and ['oddballz.check-backup', 'kept'] in kept['entries'], (listed, kept)
+        assert 'oddballz.backup-reminder-started' not in [entry[0] for entry in kept['entries']], 'the reminder\'s countdown stamp is this browser\'s own'
         assert page.evaluate(ODDBALLZ_DATABASES) == ['oddballz.game.v1', 'oddballz.local-files.v1'], 'a backup makes no database'
         assert link.inner_text() == 'Download' and transfer.locator('.nd-msg-buttons > *').count() == 1 and not transfer.locator('select').count(), 'Download is the one bottom button; Oddballz has no choice of game'
         transfer.get_by_role('button', name='Close', exact=True).click(); transfer.wait_for(state='hidden', timeout=10000)
@@ -3000,6 +3037,281 @@ def local_files_backup(browser, origin, out):
         assert not errors, errors
         if out: page.screenshot(path=str(out / 'local-files-backup.png'))
         return {'members': members, 'rows': len(saved['rows']), 'profile': profile, 'archiveBytes': len(archive)}
+    finally:
+        context.close()
+
+
+def several_creatures(browser, origin, folder, manifest, out):
+    """Several creatures out together (web/oddballz/units.js): two eggs taken one after the other hatch side by side,
+    both are drawn and named in the title, the Photo window's Take Next and Take All are live, a reload finds both in
+    their eggs in the crate, five eggs can be out and a sixth stays in the crate."""
+    eggs = {egg['code']: egg for egg in manifest['eggs']}
+    order = ['HK', 'QP', 'AN', 'WA', 'DI', 'AE']
+    assert all(eggs[code]['tray'] == 1 for code in order), [eggs[code] for code in order]
+    context = browser.new_context(**SIZES['desktop'], timezone_id='UTC')
+    context.add_init_script(TIMER_SPEED)
+    page = None
+    problems = []
+    try:
+        page = context.new_page()
+        page.on('pageerror', lambda error: problems.append(str(error)))
+        page.clock.install(time='2026-11-18T12:05:00Z')
+        geometry = {}
+
+        def start():
+            page.wait_for_function(DRAWN, timeout=120000)
+            paused(page)
+            look = page.evaluate(LOOK)
+            geometry['size'] = shown(look, 'several creatures')
+            geometry['rect'] = look['rect']
+            geometry['shelf'] = tuple(map(int, look['shelf'].split(',')))
+            return look
+
+        def move(x, y):
+            left, top, css_w, css_h = geometry['rect']
+            width, height = geometry['size']
+            page.mouse.move(left + (x + .5) * css_w / width, top + (y + .5) * css_h / height)
+            assert page.evaluate(DATA)['pointer'] == f'{x},{y}'
+
+        def advance():
+            before = page.evaluate(UPDATES)
+            for _ in range(12):
+                page.clock.run_for(8)
+                if page.evaluate(UPDATES) > before:
+                    return
+            raise AssertionError(('several creatures', 'stage stopped', before, problems))
+
+        def out_eggs():
+            return [part.split(':')[1] for part in page.evaluate(DATA).get('out', '').split()]
+
+        def drawn():
+            return {part.split(':')[0]: tuple(map(int, part.split(':')[1].split(',')))
+                    for part in page.evaluate(DATA).get('creatures', '').split()}
+
+        def take(code, drop):
+            sx, sy = geometry['shelf']
+            # Left of the shelf: an egg let go above the shelf's funnel would fall into it and go home.
+            assert drop[0] < sx - 20, (drop, geometry['shelf'])
+            dx, dy = shelf_frame_middle(folder, 'Egg' + 'ABCDEFGHIJKL'[eggs[code]['slot'] - 1])
+            move(sx + dx, sy + dy); advance()
+            page.mouse.down(); advance()
+            move(*drop); advance(); advance()
+            page.mouse.up(); advance()
+
+        def wait_drawn(codes, limit=900):
+            for _ in range(limit):
+                assert not problems, problems
+                seen = drawn()
+                if all(code in seen for code in codes):
+                    return seen
+                advance()
+            raise AssertionError(('not hatched', codes, page.evaluate(DATA)))
+
+        page.goto(origin + '/oddballz/'); enter(page)
+        first = start()
+        width, height = geometry['size']
+        assert first['states'] == '28,84' and not first['egg'], first
+        empty_title = page.title()
+        drops = [(500, 360), (240, 360), (370, 220), (620, 220), (120, 220)]
+        take('HK', drops[0])
+        assert out_eggs() == ['HK'], page.evaluate(DATA)
+        wait_drawn(['HK'])
+        one_title = page.title()
+        # A second egg while the first creature plays: it comes out and hatches beside it.
+        take('QP', drops[1])
+        assert out_eggs() == ['HK', 'QP'], page.evaluate(DATA)
+        seen = wait_drawn(['HK', 'QP'])
+        for code, (x0, y0, x1, y1) in seen.items():
+            assert x1 > x0 and y1 > y0 and max(x0, 0) < min(x1, width) and max(y0, 0) < min(y1, height), (code, seen)
+        both_title = page.title()
+        assert both_title not in (empty_title, one_title) and both_title.startswith('Oddballz Playpen: '), (empty_title, one_title, both_title)
+        names = [eggs[code].get('name') for code in ('HK', 'QP')]
+        if all(names):
+            assert both_title == 'Oddballz Playpen: ' + ', '.join(names), (both_title, names)
+        if out:
+            page.screenshot(path=str(out / 'several-two-out.png'))
+        # The camera: with two out, Take Next and Take All are live; Take All's photo holds both.
+        sx, sy = geometry['shelf']
+        dx, dy = shelf_frame_middle(folder, 'Shlf_Button4A')
+        move(sx + dx, sy + dy); advance()
+        page.mouse.down(); advance()
+        page.mouse.up(); advance()
+        dialog = page.locator('#odd-photo-dialog')
+        dialog.wait_for(state='visible', timeout=10000)
+        size = "d=>{const c=d.querySelector('#odd-photo-preview');return [c.width,c.height];}"
+        single = dialog.evaluate(size)
+        assert dialog.locator('#odd-photo-next').is_enabled() and dialog.locator('#odd-photo-all').is_enabled()
+        dialog.locator('#odd-photo-all').click()
+        together = dialog.evaluate(size)
+        boxes = drawn()
+        span = (max(box[2] for box in boxes.values()) - min(box[0] for box in boxes.values()),
+                max(box[3] for box in boxes.values()) - min(box[1] for box in boxes.values()))
+        assert together[0] >= span[0] and together[1] >= span[1] and together[0] * together[1] > single[0] * single[1], (single, together, boxes)
+        dialog.locator('#odd-photo-next').click()
+        other = dialog.evaluate(size)
+        assert other[0] * other[1] < together[0] * together[1], (other, together)
+        if out:
+            page.screenshot(path=str(out / 'several-photo.png'))
+        page.keyboard.press('Escape')
+        dialog.wait_for(state='hidden', timeout=10000)
+        assert not problems, problems
+        # A reload: both are in their eggs in the crate again.
+        page.clock.resume()
+        page.reload(); enter(page)
+        restored = start()
+        assert not restored['egg'] and not restored['creature'] and restored['states'] == '28,84', restored
+        assert out_eggs() == [] and drawn() == {} and page.title() == empty_title, (page.evaluate(DATA), page.title())
+        # Five eggs out, one after the other; the sixth stays in the crate.
+        for code, drop in zip(order[:5], drops):
+            take(code, drop)
+        assert out_eggs() == order[:5], page.evaluate(DATA)
+        sx, sy = geometry['shelf']
+        dx, dy = shelf_frame_middle(folder, 'Egg' + 'ABCDEFGHIJKL'[eggs[order[5]]['slot'] - 1])
+        move(sx + dx, sy + dy); advance()
+        page.mouse.down(); advance()
+        move(500, 120); advance()
+        page.mouse.up(); advance()
+        assert out_eggs() == order[:5], ('the sixth egg left the crate', page.evaluate(DATA))
+        # The two that were out before the reload hatch again from what was kept for them.
+        again = wait_drawn(['HK', 'QP'])
+        assert not problems, problems
+        if out:
+            page.screenshot(path=str(out / 'several-five-out.png'))
+        five = out_eggs()
+        # Egg copies (web/oddballz/egg-copies.js). File > Local Files > Egg Profiles: Copy Egg makes a second Honker
+        # egg, which lies in the first free slot after the installed eggs. The window is used on the browser's own time.
+        import re
+        honker = eggs['HK']['name']
+        last = max(manifest['eggs'], key=lambda egg: (egg['tray'], egg['slot']))
+        copy_tray, copy_slot = (last['tray'], last['slot'] + 1) if last['slot'] < 12 else (last['tray'] + 1, 1)
+        copy_rows = [f'slider/{copy_tray}/{copy_slot - 1}', f'egg-name/{copy_tray}/{copy_slot - 1}']
+        saved_keys = """async()=>{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('oddballz.game.v1');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+          try{return await new Promise((resolve,reject)=>{const store=db.transaction('records').objectStore('records'),keys=store.getAllKeys(),list=store.get('toy/203');
+            list.onsuccess=()=>resolve({keys:keys.result,copies:list.result?.value??null});list.onerror=keys.onerror=()=>reject(list.error??keys.error);});}finally{db.close();}}"""
+
+        def local_files():
+            choose_menu_command(page, 'file', 61601)
+            window = page.locator('[data-browser-options="local-files"]'); window.wait_for(state='visible', timeout=10000)
+            window.locator('[data-local-files-folder="profiles"]').click()
+            tool = lambda label: window.locator('[data-local-files-toolbar] button').filter(has_text=re.compile('^' + re.escape(label) + '$'))
+            row = lambda text: window.locator('[data-local-files-list] [data-local-files-row]').filter(has_text=text)
+            return window, tool, row, window.locator('[data-local-files-status]')
+
+        page.clock.resume()
+        page.reload(); enter(page)
+        start(); page.clock.resume()
+        assert out_eggs() == [], page.evaluate(DATA)
+        window, tool, row, status = local_files()
+        assert row('(copy').count() == 0 and page.evaluate(saved_keys)['copies'] is None
+        row(honker).first.click()
+        assert tool('Delete').is_disabled(), "the game's own egg can be deleted"
+        tool('Copy Egg').click()
+        row('(copy 1)').wait_for(state='visible', timeout=10000)
+        assert row('(copy 1)').get_attribute('data-local-files-row') == honker + ' (copy 1)', row('(copy 1)').get_attribute('data-local-files-row')
+        assert f'Another {honker} egg is in egg tray {copy_tray} now' in status.text_content(), status.text_content()
+        assert row('(copy 1)').get_attribute('aria-selected') == 'true' and tool('Delete').is_enabled()
+        assert page.evaluate(saved_keys)['copies'] == f'HK~1@{copy_tray}/{copy_slot}', page.evaluate(saved_keys)
+        if out:
+            page.screenshot(path=str(out / 'several-copy-egg.png'))
+        tool_close = window.locator('button').filter(has_text=re.compile('^Close$'))
+        tool_close.click(); window.wait_for(state='hidden', timeout=10000)
+        assert not problems, problems
+        # A reload: the copy is in the crate. Both Honker eggs come out, the copy from its own tray and slot.
+        page.reload(); enter(page)
+        start()
+
+        def take_slot(tray, slot, drop):
+            sx, sy = geometry['shelf']
+            assert drop[0] < sx - 20, (drop, geometry['shelf'])
+            for frame in ['EgCr_Button1A'] * (tray - 1) + ['Egg' + 'ABCDEFGHIJKL'[slot - 1]]:
+                dx, dy = shelf_frame_middle(folder, frame)
+                move(sx + dx, sy + dy); advance()
+                page.mouse.down(); advance()
+                if frame == 'EgCr_Button1A':
+                    page.mouse.up(); advance(); advance()
+            move(*drop); advance(); advance()
+            page.mouse.up(); advance()
+
+        take('HK', drops[0])
+        take_slot(copy_tray, copy_slot, drops[1])
+        both_out = f"{eggs['HK']['tray']}/{eggs['HK']['slot'] - 1}:HK {copy_tray}/{copy_slot - 1}:HK"
+        assert page.evaluate(DATA).get('out') == both_out, (both_out, page.evaluate(DATA))
+        for _ in range(900):
+            assert not problems, problems
+            twins = page.evaluate(DATA).get('creatures', '').split()
+            if len(twins) == 2:
+                break
+            advance()
+        else:
+            raise AssertionError(('the two Honkers did not hatch', page.evaluate(DATA)))
+        assert all(part.startswith('HK:') for part in twins), twins
+        assert page.title() == f'Oddballz Playpen: {honker}, {honker}', page.title()
+        # Each is named on its own Egg Info page: the installed egg's page opens first, the copy's is the last egg page.
+        book = page.locator('#egg-info-dialog')
+        breed, name = book.locator('#egg-info-breed'), book.locator('#egg-info-name')
+
+        def open_info():
+            page.evaluate("()=>document.getElementById('oddballz-get-info').click()")
+            book.locator('#egg-info-fields').wait_for(state='visible', timeout=10000)
+            assert breed.inner_text() == honker, breed.inner_text()
+
+        open_info()
+        assert name.input_value() == '', name.input_value()
+        name.fill('First')
+        book.locator('#egg-info-ok').click(); book.wait_for(state='hidden', timeout=10000)
+        open_info()
+        assert name.input_value() == 'First', name.input_value()
+        for _ in range(20):
+            book.locator('#egg-info-prev').press('Enter')
+            if breed.is_visible() and breed.inner_text() == honker and name.input_value() == '':
+                break
+        else:
+            raise AssertionError(('the copy has no Egg Info page of its own', breed.text_content(), problems))
+        name.fill('Twin')
+        book.locator('#egg-info-ok').click(); book.wait_for(state='hidden', timeout=10000)
+        assert page.title() == 'Oddballz Playpen: First, Twin', page.title()
+        # Options > Draw name tags on Oddballz: each of the two has its tag.
+        tags = "()=>{const layer=document.querySelector('canvas[data-name-tags]');return [document.getElementById('oddballz-name-tags').getAttribute('aria-pressed'),layer?!layer.hidden:false];}"
+        assert page.evaluate(tags) == ['false', False] and 'tags' not in page.evaluate(DATA), (page.evaluate(tags), page.evaluate(DATA))
+        page.evaluate("()=>document.getElementById('oddballz-name-tags').click()")
+        advance()
+        assert page.evaluate(tags) == ['true', True], page.evaluate(tags)
+        assert sorted(page.evaluate(DATA).get('tags', '').split('\n')) == ['First', 'Twin'], page.evaluate(DATA)
+        if out:
+            page.screenshot(path=str(out / 'several-copy-name-tags.png'))
+        page.evaluate("()=>document.getElementById('oddballz-name-tags').click()")
+        advance()
+        assert page.evaluate(tags) == ['false', False] and 'tags' not in page.evaluate(DATA), (page.evaluate(tags), page.evaluate(DATA))
+        assert not problems, problems
+        # A reload: the copy's values and name are rows of its own slot. Deleted in Egg Profiles, the copy is gone
+        # with them; the installed Honker keeps its name.
+        page.clock.resume()
+        page.reload(); enter(page)
+        start(); page.clock.resume()
+        kept = page.evaluate(saved_keys)
+        assert all(key in kept['keys'] for key in copy_rows) and kept['copies'] == f'HK~1@{copy_tray}/{copy_slot}', kept
+        window, tool, row, status = local_files()
+        row('"First" the ' + honker).first.wait_for(state='visible', timeout=10000)
+        assert row('(copy 1)').get_attribute('data-local-files-row') == f'"Twin" the {honker} (copy 1)', row('(copy 1)').get_attribute('data-local-files-row')
+        row('(copy 1)').click()
+        tool('Delete').click()
+        question = window.locator('[data-local-files-confirm]')
+        assert 'This copy of the egg goes for good' in question.text_content(), question.text_content()
+        question.locator('button').first.click()
+        row('(copy 1)').wait_for(state='detached', timeout=10000)
+        assert 'was deleted with everything it had saved' in status.text_content(), status.text_content()
+        after = page.evaluate(saved_keys)
+        gone = copy_rows + ['brain/HK~1', 'paint/HK~1', 'egg-notes/eggz/HK~1', 'toy/203']
+        assert after['copies'] is None and not [key for key in after['keys'] if key in gone or key.startswith('paint/HK~1/')], after
+        assert f"egg-name/{eggs['HK']['tray']}/{eggs['HK']['slot'] - 1}" in after['keys'], after
+        window.locator('button').filter(has_text=re.compile('^Close$')).click(); window.wait_for(state='hidden', timeout=10000)
+        assert not problems, problems
+        return {'two': {'title': both_title, 'creatures': seen}, 'photo': {'one': single, 'all': together, 'next': other},
+                'reload': {'title': empty_title}, 'five': five, 'again': sorted(again),
+                'copy': {'slot': [copy_tray, copy_slot], 'out': both_out, 'creatures': twins, 'rows': copy_rows}}
+    except Exception as error:
+        capture_failure(page, out, 'several-creatures', error)
+        raise
     finally:
         context.close()
 
@@ -3074,6 +3386,7 @@ def check_modern_browsers(p, args, origin, folder, manifest, result):
         scopes.append(('Welcome page',lambda: result.setdefault('welcome', welcome_page(desktop_browser(), origin, args.out))))
         scopes.append(('Local Files and backup',lambda: result.setdefault('localFilesBackup', local_files_backup(desktop_browser(), origin, args.out))))
         scopes.append(('Retail hatching and return',retail))
+        scopes.append(('Several creatures out',lambda: result.setdefault('severalCreatures', several_creatures(desktop_browser(), origin, folder, manifest, args.out))))
         try:
             run_browser_scopes(scopes)
         except Exception:

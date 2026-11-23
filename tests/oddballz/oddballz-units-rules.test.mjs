@@ -1,0 +1,237 @@
+// Several creatures out, the rules (web/oddballz/units.js; docs oddballz.md, "Several creatures out"). Stock playpens
+// with two eggs taken out by the pointer; the world option that allows it is on in these tests and off everywhere
+// else. One test compares one creature out with the option on and off. Needs the imported asset tree
+// (resources/oddballz); without it every test here is skipped. Each test hatches one or two creatures first.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {ODDBALLZ_UPDATE_MS} from '../../web/oddballz/creature.js';
+import {sweepEggPresent,sweepTreePresent} from './oddballz-response-sweep-fixture.mjs';
+import {buildSoakSchedule,createSoakPlayer} from './oddballz-soak-fixture.mjs';
+import {hatchAll,takeOutEgg,unitsFingerprint,unitsPlaypen,unitsState,UNITS_DROPS,UNITS_EGGS} from './oddballz-units-stage-fixture.mjs';
+import {oddballzCreatureFor,oddballzUnitBusy,oddballzUnits} from '../../web/oddballz/units.js';
+import {noticeOddballzCreatures,ODDBALLZ_NOTICE} from '../../web/oddballz/notice.js';
+import {attachOddballzCatTarget,detachOddballzCatTarget} from '../../web/oddballz/cat-attachment.js';
+import {applyOddballzFastBallContacts} from '../../web/oddballz/metal-ball-contacts.js';
+import {setOddballzPhysicalHolder} from '../../web/oddballz/physical-owner.js';
+import {oddballzCreaturePickupReaches,setOddballzGlobal,ODDBALLZ_GLOBAL} from '../../web/oddballz/states.js';
+import {clearOddballzScript} from '../../web/oddballz/script.js';
+import {oddballzEggsAtHome,setOddballzSpriteRect} from '../../web/oddballz/egg.js';
+
+const PAIR=UNITS_EGGS.slice(0,2),[FIRST,SECOND]=PAIR.map(row=>row[1]);
+const TIMING={glide:8,grubOffer:90,stroke:48,strokeRun:8,strokeStep:3};
+const present={skip:!sweepTreePresent()?'Original Oddballz assets are unavailable':
+ !PAIR.every(([directory,code])=>sweepEggPresent(directory,code))&&'The two original eggs are unavailable'};
+const heardEvents=cat=>cat.heard.filter(([kind])=>kind==='event').map(([,event])=>event);
+// The mocked 30 ms clock of one test: what advances it before each update, and its return to zero for a second
+// playpen that must start as the first did.
+function clock(t){
+ let elapsed=0;
+ t.mock.method(performance,'now',()=>elapsed);
+ const tick=()=>{elapsed+=ODDBALLZ_UPDATE_MS;};
+ tick.reset=()=>{elapsed=0;};
+ return tick;
+}
+const playpen=(beforeStep,creatures=5,eggs=PAIR)=>unitsPlaypen({eggs,creatures,beforeStep});
+async function twoOut(t,tick=clock(t)){
+ const stage=await playpen(tick),units=hatchAll(stage,[FIRST,SECOND]);
+ // Both are out of their eggs, loaded from the asset tree, before the test's own steps.
+ assert.deepEqual(units.map(({cat})=>[cat.code,cat.inEgg,cat.shown,cat.being.library!==undefined]),[[FIRST,0,1,true],[SECOND,0,1,true]]);
+ t.diagnostic(`hatched by the pointer: ${stage.hatched.join(', ')}; ${stage.w.updates} updates so far`);
+ return {...stage,units};
+}
+
+test('Oddballz units: with one creature out, play is the same with several allowed as with one',present,async t=>{
+ const UPDATES=1500,prints=[],tick=clock(t);
+ for(const creatures of [1,5]){
+  // Its own egg alone in the crate: with another egg there, a press on it would be taken in one and refused in the other.
+  tick.reset();
+  const stage=await playpen(tick,creatures,[PAIR[0]]),{w}=stage;
+  assert.equal(w.crate.most,creatures);
+  hatchAll(stage,[FIRST]);
+  const schedule=buildSoakSchedule({updates:UPDATES,firstAction:100,actionPeriod:150,pattern:['toy','grub','stroke','call','rest'],activeCycles:2});
+  const player=createSoakPlayer(stage,schedule,TIMING);
+  for(let update=1;update<=UPDATES;update++){player.act(update);stage.step();}
+  assert.equal(w.allUnits.length,1,'no second unit is made while one creature is out');
+  assert.deepEqual([w.units.length,w.units[0]===w.allUnits[0]],[1,true]);
+  prints.push(unitsFingerprint(w)+'; '+heardEvents(w.cat).length+' events heard');
+  t.diagnostic(`creatures ${creatures}: hatched ${stage.hatched.join(', ')}; ${w.updates} updates; actions: ${player.outcomes.join(' | ')}`);
+ }
+ t.diagnostic('one creature out, either way: '+prints[0]);
+ assert.equal(prints[1],prints[0]);
+});
+
+test('Oddballz units: a second egg comes out beside a creature only where several are allowed; each unit has its own parts',present,async t=>{
+ const tick=clock(t),one=await playpen(tick,1);
+ hatchAll(one,[FIRST]);
+ assert.equal(takeOutEgg(one,SECOND,UNITS_DROPS[1]),null,'the original refuses a second egg');
+ assert.deepEqual([one.w.crate.out.length,one.w.allUnits.length],[1,1]);
+ const {w,units:[a,b]}=await twoOut(t,tick);
+ assert.deepEqual([w.allUnits.length,w.units.length,w.crate.out.length],[2,2,2]);
+ assert.equal(a,w.allUnits[0]);assert.equal(b,w.allUnits[1]);assert.equal(a.cat,w.cat);assert.equal(a.egg,w.egg);
+ assert.deepEqual([a.cat.code,b.cat.code,a.cat.inEgg,b.cat.inEgg,a.cat.shown,b.cat.shown],[FIRST,SECOND,0,0,1,1]);
+ for(const part of ['cat','egg','brain','catSprite','shapePercentages','shapeDefaults','shell','event','loadCreature','resolveSprite'])
+  assert.notEqual(b[part],a[part],part);
+ assert.equal(a.shell,w.shell);assert.equal(Object.getPrototypeOf(b.shell),w.shell);
+ // Each has its own selected egg; the crate lists both.
+ const slots=PAIR.map(([,code])=>w.scene.eggs.find(egg=>egg.code===code).slot-1);
+ assert.deepEqual([a.shell.eggSlot,b.shell.eggSlot],slots);
+ assert.deepEqual(w.crate.out.map(o=>o.slot),slots);
+ assert.ok(oddballzUnitBusy(a)&&oddballzUnitBusy(b));
+ // A unit looks itself up at type 8 and its egg at 14; the room's lookup answers the first unit's.
+ for(const [type,part] of [[8,'cat'],[14,'egg']]){
+  assert.equal(a.resolveSprite(type),a[part]);assert.equal(b.resolveSprite(type),b[part]);assert.equal(w.resolveSprite(type),a[part]);
+ }
+ assert.equal(b.resolveSprite(1),w.shelf);assert.equal(a.resolveSprite(1),w.shelf);
+ assert.ok(w.list.includes(a.cat)&&w.list.includes(b.cat)&&w.list.includes(b.egg));
+});
+
+test('Oddballz units: a toy one creature has attached cannot be attached by the other',present,async t=>{
+ const {w,units:[a,b]}=await twoOut(t),toy=w.bigMetalBall;
+ setOddballzPhysicalHolder(toy,null,w);
+ attachOddballzCatTarget(a,toy.type,7);
+ assert.deepEqual([a.cat.attachedType,toy.field5f],[toy.type,1]);
+ attachOddballzCatTarget(b,toy.type,7);
+ assert.deepEqual([a.cat.attachedType,b.cat.attachedType,toy.field5f],[toy.type,0,1],'the second attach is refused');
+ assert.equal(oddballzCreatureFor(w,toy),a,'the toy concerns the creature that has it');
+ detachOddballzCatTarget(a);
+ attachOddballzCatTarget(b,toy.type,7);
+ assert.deepEqual([a.cat.attachedType,b.cat.attachedType],[0,toy.type]);
+ assert.equal(oddballzCreatureFor(w,toy),b);
+ detachOddballzCatTarget(b);
+});
+
+test('Oddballz units: a fact about the room reaches every creature out, a contact the one touched',present,async t=>{
+ const stage=await twoOut(t),{w,units:[a,b]}=stage;
+ // The room: the Atomic Ball taken off the shelf by the pointer (event 99, 1158:48e2's holder edge).
+ const schedule=buildSoakSchedule({updates:400,firstAction:1,actionPeriod:150,pattern:['toy'],activeCycles:1});
+ assert.equal(schedule[0].toy[0],19);
+ const player=createSoakPlayer(stage,schedule,TIMING);
+ for(let update=1;update<=150;update++){player.act(update);stage.step();}
+ assert.ok(heardEvents(a.cat).includes(99),'the first creature is told the ball was taken: '+player.outcomes.join('; '));
+ assert.ok(heardEvents(b.cat).includes(99),'the second creature is told the ball was taken');
+ // A contact: the fast Seismo-Ball over the second creature alone (event 74, 1158:27ef).
+ a.centreCat(250,480);b.centreCat(1000,480);
+ const ball=w.bigMetalBall,r=b.cat.rect,before=[a,b].map(unit=>heardEvents(unit.cat).filter(event=>event===74).length);
+ assert.ok(a.cat.rect.right<r.left,'the two creatures stand apart');
+ setOddballzSpriteRect(ball,{left:r.left,top:r.top,right:r.right,bottom:r.bottom},w.stage);ball.speed=80;
+ assert.equal(oddballzCreatureFor(w,ball),b,'the nearest creature is the one a free toy concerns');
+ applyOddballzFastBallContacts(ball,w);
+ assert.deepEqual([a,b].map(unit=>heardEvents(unit.cat).filter(event=>event===74).length),[before[0],before[1]+1]);
+});
+
+test('Oddballz units: the hand takes the creature in front',present,async t=>{
+ const stage=await twoOut(t),{w,pointer,step,units:[a,b]}=stage;
+ // Both take input (the active word of the pointer phase, 10c0:25eb) before they are stood on one spot.
+ for(let i=0;i<600&&!(a.cat.active&&b.cat.active&&w.held===0);i++)step();
+ assert.deepEqual([a.cat.active,b.cat.active,w.held],[1,1,0]);
+ a.centreCat(640,480);b.centreCat(640,480);
+ // A point inside both pickup squares (10e0:5b93: 200 pixels at the default scale around ball 36).
+ const at=[[0,0],[0,-40],[0,40],[-40,0],[40,0],[0,-80],[0,80],[-80,0],[80,0]].map(([dx,dy])=>[640+dx,480+dy])
+  .find(([x,y])=>oddballzCreaturePickupReaches(a,x,y)&&oddballzCreaturePickupReaches(b,x,y));
+ assert.ok(at,'a point is on both creatures');
+ const [x,y]=at;
+ // The pointer phase visits the stage's list from its end: the later of the two is in front.
+ const [front,back]=w.list.indexOf(a.cat)>w.list.indexOf(b.cat)?[a,b]:[b,a];
+ pointer.moveTo(x,y);pointer.rightDown();step();
+ assert.deepEqual([front.cat.held,back.cat.held===1,w.held],[1,false,1]);
+ pointer.rightUp();step();
+});
+
+test('Oddballz units: each creature goes back through the funnel to its own slot',present,async t=>{
+ const stage=await twoOut(t),{w,step,units:[a,b]}=stage;
+ const slotOf=code=>w.scene.eggs.find(egg=>egg.code===code).slot-1,home=()=>oddballzEggsAtHome(w.crate).map(egg=>egg.code).sort();
+ // The creature's own way home (response 99, 10d8:0000 with request 1): the walk to the funnel and the jump.
+ const sendHome=unit=>{
+  const {cat}=unit;
+  clearOddballzScript(cat.being.sprite,1,cat.being.body);cat.request=1;setOddballzGlobal(unit,ODDBALLZ_GLOBAL.egg);
+  let updates=0;
+  while(oddballzUnitBusy(unit)&&updates<6000){step();updates++;}
+  assert.equal(oddballzUnitBusy(unit),false,cat.code+' did not reach its egg in '+updates+' updates; '+unitsState(w));
+  return updates;
+ };
+ assert.deepEqual(home(),[]);
+ const second=sendHome(b);
+ assert.deepEqual(w.crate.out.map(o=>o.slot),[slotOf(FIRST)],'only the second creature\'s egg is back');
+ assert.deepEqual([b.cat.inEgg,b.cat.shown,b.cat.tray,b.cat.slot,a.cat.inEgg,a.cat.shown],[1,0,1,slotOf(SECOND),0,1]);
+ assert.deepEqual(home(),[SECOND]);assert.equal(b.egg.holder,w.shelf);
+ step();
+ assert.deepEqual(oddballzUnits(w),[a],'a unit whose egg is home is no longer in play');
+ const first=sendHome(a);
+ assert.deepEqual([w.crate.out.length,a.cat.inEgg,a.cat.tray,a.cat.slot],[0,1,1,slotOf(FIRST)]);
+ assert.deepEqual(home(),[FIRST,SECOND].sort());
+ t.diagnostic(`updates to the egg: ${SECOND} ${second}, ${FIRST} ${first}`);
+ // An egg taken again comes out in a unit that is free: no third unit is made.
+ const again=takeOutEgg(stage,SECOND,UNITS_DROPS[1]);
+ assert.ok(again,'the egg comes out again');
+ assert.deepEqual([w.allUnits.length,w.crate.out.length,again.egg.code,again.shell.eggSlot],[2,1,SECOND,slotOf(SECOND)]);
+ for(const unit of w.allUnits)if(unit!==again)assert.equal(oddballzUnitBusy(unit),false);
+});
+
+test('Oddballz units: a creature that is due notices another: it looks at it, backs away to the far corner or comes to its side, and never targets it',present,async t=>{
+ const stage=await twoOut(t),{w,step,units}=stage,half=w.stage.width/2,[a,b]=units,N=ODDBALLZ_NOTICE;
+ const mate=unit=>unit===a?b:a,counted=()=>[w.noticed.looks,w.noticed.approaches,w.noticed.retreats];
+ // The two are kept within each other's range, and both are made due for one kind of notice (the countdown is
+ // otherwise 400 to 800 updates): the notice is then taken at the first moment the rule allows, which the test
+ // waits for with a bound. Answers the creature that took it, as it stands at the end of that update.
+ function notice(kind,counter,limit){
+  const was=counted()[counter];
+  for(let update=0;update<limit;update++){
+   const dx=a.cat.middle.x-b.cat.middle.x,dy=a.cat.middle.y-b.cat.middle.y;
+   if(dx*dx+dy*dy>300*300&&a.cat.held!==1&&b.cat.held!==1){a.centreCat(560,480);b.centreCat(720,480);}
+   if(update%250===0)for(const {cat} of units){cat.noticeWait=-1;cat.noticeKind=kind;}
+   const before=units.map(({cat})=>cat.noticeWait);
+   step();
+   if(counted()[counter]>was)return units.find(({cat},i)=>cat.noticeWait>0&&before[i]<0);
+  }
+  assert.fail(`no notice of kind ${kind} in ${limit} updates; counted ${counted()}; ${unitsState(w)}`);
+ }
+ step();assert.ok(w.noticed,'the stream exists once two are in play');
+ // Looking: in a calm state (idle with what idle chose, lazy, or wandering) the head follows the other's stored point.
+ const looker=notice(0,0,3000),seen=mate(looker).cat;
+ assert.equal(looker.cat.noticed,seen);assert.equal(looker.cat.being.sprite.lookSprite,seen);
+ assert.ok(N.calm.includes(looker.cat.gs.state),'it looked in a calm state: global '+looker.cat.gs.state);
+ assert.ok(looker.cat.noticeWait>=N.wait&&looker.cat.noticeWait<N.wait+N.spread,'the next notice is 400 to 800 updates away: '+looker.cat.noticeWait);
+ assert.notEqual(looker.resolveSprite(33),seen,'no sprite type answers with the other creature');
+ // Global 20 walks when its own roll against slider 1 says so: at 100 it always does.
+ for(const {cat} of units)cat.sliders[1].setValue(100);
+ // Backing away, at the moment idle chooses what to do next: global 20 and the corner across from the other creature.
+ const shy=notice(2,2,4000),feared=mate(shy).cat;
+ // The walk to the point (local 24) may already have gone on to its steps (25) within the update.
+ assert.ok(shy.cat.gs.state===20&&[24,25].includes(shy.cat.sm.state),unitsState(w));
+ assert.equal(shy.cat.field93a5>half,feared.middle.x<half,'the far side from the other creature');
+ assert.equal(shy.cat.noticed,feared);
+ // Coming nearer: the same walk to the corner on the other creature's side.
+ const bold=notice(1,1,4000),liked=mate(bold).cat;
+ assert.ok(bold.cat.gs.state===20&&[24,25].includes(bold.cat.sm.state),unitsState(w));
+ assert.equal(bold.cat.field93a5<half,liked.middle.x<half,'the other creature\'s side');
+ t.diagnostic('counted (looks, came nearer, backed away): '+counted());
+ const otherCat=sprite=>units.some(({cat})=>cat===sprite);
+ for(const {cat} of units)assert.deepEqual([cat.targetType===33,cat.attachedType===33,otherCat(cat.holder),otherCat(cat.being.sprite.targetSprite)],
+  [false,false,false,false],cat.code+' never has the other creature as its target');
+ // A creature that is no longer out is let go of.
+ a.cat.noticed=b.cat;a.cat.being.sprite.lookSprite=b.cat;b.cat.shown=0;
+ noticeOddballzCreatures(w,w.units);
+ assert.deepEqual([a.cat.noticed,a.cat.being.sprite.lookSprite],[null,0]);b.cat.shown=1;
+ // With one creature in play nothing is drawn and nothing happens.
+ const before=w.noticed.state;noticeOddballzCreatures(w,[a]);assert.equal(w.noticed.state,before);
+});
+
+test('Oddballz units: a creature whose OddLove hatches beside it, and the one hatching, have the OddLove event; nobody else',present,async t=>{
+ // Honker's OddLove is the Quadrapus and the Quadrapus's the Honker; the Walret's is no creature of this crate.
+ const trio=UNITS_EGGS.slice(0,3),codes=trio.map(row=>row[1]),tick=clock(t),grown=scene=>{
+  const integers=scene.creatureProfiles.integers=new Map();
+  // Old enough for the event (over 17, 10d8:0626): row 20 is the age the egg is hatched with.
+  for(const egg of scene.eggs)integers.set(`${egg.tray}/${egg.slot-1}/20`,30);
+ };
+ const loved=cat=>heardEvents(cat).filter(event=>event===171).length;
+ const stage=await unitsPlaypen({eggs:trio,creatures:5,beforeStep:tick,change:grown}),[walret,honker,quadrapus]=hatchAll(stage,codes);
+ assert.deepEqual([walret,honker,quadrapus].map(unit=>unit.cat.being.model.breedName),['Walret','Honker','Quadrapus']);
+ assert.ok(quadrapus.cat.age>17&&honker.cat.age>17,'both are old enough: '+honker.cat.age+', '+quadrapus.cat.age);
+ assert.deepEqual([loved(walret.cat),loved(honker.cat),loved(quadrapus.cat)],[0,1,1],unitsState(stage.w));
+ // The original's own test is untouched: the partner's egg is in a tray, so nobody misses a partner (event 172).
+ assert.deepEqual([honker.cat.hasOddLovePartner,quadrapus.cat.hasOddLovePartner,walret.cat.hasOddLovePartner],[true,true,false]);
+ // Without its love out, a Honker of the same age hatching beside the Walret has no such event.
+ tick.reset();
+ const pair=await unitsPlaypen({eggs:trio,creatures:5,beforeStep:tick,change:grown}),[first,second]=hatchAll(pair,codes.slice(0,2));
+ assert.deepEqual([loved(first.cat),loved(second.cat),second.cat.being.model.oddLoveBreedName],[0,0,'Quadrapus']);
+});

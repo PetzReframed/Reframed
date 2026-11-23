@@ -39,7 +39,7 @@ export const readBrowserExportTarget=storage=>{try{const value=storage?.getItem(
 export function writeBrowserExportTarget(storage,target){if(!BROWSER_EXPORT_TARGETS.includes(target))return;try{if(target==='petz5')storage?.removeItem(BROWSER_EXPORT_TARGET_KEY);else storage?.setItem(BROWSER_EXPORT_TARGET_KEY,target);}catch{}}
 // The choice as both windows show it: a label with its drop-down. onChange(target) after the choice is kept.
 export function createBrowserExportTargetSelect(doc,{t,storage,onChange=null}){
- const label=doc.createElement('label'),select=doc.createElement('select');label.dataset.exportTarget='true';label.textContent=t('exportTarget.label')+' ';select.style.font='inherit';
+ const label=doc.createElement('label'),select=doc.createElement('select');label.dataset.exportTarget='true';label.textContent=t('exportTarget.label')+' ';select.className='nd-combo'; //the classic drop-down of the window it stands in (browser-classic-dialog-style.js)
  for(const target of BROWSER_EXPORT_TARGETS){const option=doc.createElement('option');option.value=target;option.textContent=t('exportTarget.'+target);select.append(option);}
  select.value=readBrowserExportTarget(storage);select.addEventListener('change',()=>{writeBrowserExportTarget(storage,select.value);onChange?.(select.value);});label.append(select);
  return{element:label,select};

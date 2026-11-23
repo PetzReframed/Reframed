@@ -458,6 +458,9 @@ export function createNativeLnzLoading(world) {
     const textSource = pointer(lnz.field8b4);
     const text = nil(textSource) ? null : pointer(call("getNativeLnzLoadingText", textSource));
     if (!nil(text)) bytes(text);
+    // Port switch (native-bunny-looks.js): the seed a new bunny's adoption drew becomes its look (a coat code or a
+    // classic look's seed), with no further random value. A seed that was given, and a pet with saved text, keep theirs.
+    if (signed(seed) === 0 && nil(text) && world?.nativeBunnyLooks?.adoptionSeed) chosenSeed = signed(world.nativeBunnyLooks.adoptionSeed(bytes(name), chosenSeed) | 0);
     const libraries = pointer(lnz.field8b8);
     const status = world?.collectNativeLnzLoadingSections === undefined
       ? sections.reload(record(section), bytes(name), chosenSeed, libraries, text)

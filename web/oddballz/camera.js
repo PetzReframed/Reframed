@@ -6,6 +6,7 @@ import {createOddballzSurface,drawOddballzFrame} from './playpen.js';
 import {drawOddballzPopBox} from './pop-box.js';
 import {createOddballzRandom} from './raster.js';
 import {oddballzPhotoTag} from './name-tags.js';
+import {oddballzUnitsOut,tellOddballzCreatures} from './units.js';
 
 const word=value=>value<<16>>16;
 export const hasOddballzPhotoResources=scene=>Boolean(scene.creatures?.size&&scene.drawing&&scene.eggs.length);
@@ -63,20 +64,29 @@ function fillOddballzPhoto(world,surface,left,top,background,fill){
 // nameTags (port addition, the Name tags box of the Photo dialog, shared/browser-photo-options.js): the photo of a named
 // creature is made taller at its top until its name tag has room above the head, and says where the tag goes
 // (surface.tag, name-tags.js; the page lays it over the photo's colours). The egg's photo has none.
+// subject (port addition, units.js): the creature unit photographed when several are out; the world itself with one.
 export function renderOddballzPhoto(world,options={}){
- const {cat,scene}=world,clear=scene.colours.index(253),{background=false,fill=scene.colours.index(245),clock=world}=options;
+ const unit=options.subject??world,{scene}=world,{cat}=unit;
+ const clear=scene.colours.index(253),{background=false,fill=scene.colours.index(245),clock=world}=options;
  if(cat.sm.state===0x54){
-  const egg=world.resolveSprite(14),player=egg.player,frame=player.strip.frames[player.current];
+  const egg=unit===world?world.resolveSprite(14):unit.egg,player=egg.player,frame=player.strip.frames[player.current];
   const surface=createOddballzSurface(frame.width,frame.height);
   fillOddballzPhoto(world,surface,egg.rect?.left??0,egg.rect?.top??0,background,fill);drawOddballzFrame(surface,frame,0,0,clear);
   return surface;
  }
- const {catRect,bounds,behind,inFront}=prepareOddballzCatPhoto(world,options);
- const tag=options.nameTags===true?oddballzPhotoTag(world,catRect,bounds):null;
+ const {catRect,bounds,behind,inFront}=prepareOddballzCatPhoto(unit,options);
+ const tag=options.nameTags===true?oddballzPhotoTag(world,catRect,bounds,unit):null;
  world.shell.field424=100; // 1030:9c8b sets the shell's scale before capture.
  const surface=createOddballzBallzCaptureSurface(bounds.right-bounds.left,bounds.bottom-bounds.top,fill);
  if(background)fillOddballzPhoto(world,surface,bounds.left,bounds.top,background,fill);
- const lightsOn=world.lightsOn??true;
+ drawOddballzPhotoSubject(world,surface,bounds,{cat,catRect,behind,inFront},clear,clock);
+ if(tag)surface.tag=tag;
+ return surface;
+}
+// One creature with what it holds and the toy photographed with it, drawn on a photo whose corner is the corner of
+// bounds on the stage (the drawing of 11b8:59fd's capture).
+function drawOddballzPhotoSubject(world,surface,bounds,{cat,catRect,behind,inFront},clear,clock){
+ const {scene}=world,lightsOn=world.lightsOn??true;
  function drawPhysical(owner){
   if(owner.type===20){drawOddballzPopBox(owner,world,surface,clear,bounds.left,bounds.top);return;}
   if((owner.type>=9&&owner.type<=13)||owner.type===25){
@@ -98,8 +108,40 @@ export function renderOddballzPhoto(world,options={}){
  }
  drawOddballzBallzFrame(surface,cat.being.scene,frame,lightsOn,clock);
  if(inFront)drawPhysical(inFront);
- if(tag)surface.tag=tag;
+}
+// Port addition (Take All Oddballz Photo, photo-page.js; Petz 5's Take Both Petz Photo): every creature and loose egg
+// that is out in one photo. Its rectangle is the union of what each one's own photo would cover; they are drawn
+// back to front in the stage's order, each as its own photo draws it. units: the units with an egg out.
+export function renderOddballzGroupPhoto(world,units,options={}){
+ const {scene}=world,clear=scene.colours.index(253),{background=false,fill=scene.colours.index(245),clock=world}=options;
+ const parts=units.map(unit=>{
+  const {cat,egg}=unit;
+  if(cat.sm.state!==0x54)return {unit,sprite:cat,...prepareOddballzCatPhoto(unit,options)};
+  const frame=egg.player.strip.frames[egg.player.current],{left,top}=egg.rect;
+  return {unit,sprite:egg,frame,bounds:{left,top,right:left+frame.width,bottom:top+frame.height}};
+ });
+ const bounds=parts.map(part=>part.bounds).reduce(union);
+ // The first pass gives every tag its room above the heads; the second places them in the photo as it then is.
+ const tagged=options.nameTags===true?parts.filter(part=>!part.frame):[];
+ for(const part of tagged)oddballzPhotoTag(world,part.catRect,bounds,part.unit);
+ const tags=tagged.map(part=>oddballzPhotoTag(world,part.catRect,bounds,part.unit)).filter(Boolean);
+ world.shell.field424=100;
+ const surface=createOddballzBallzCaptureSurface(bounds.right-bounds.left,bounds.bottom-bounds.top,fill);
+ if(background)fillOddballzPhoto(world,surface,bounds.left,bounds.top,background,fill);
+ parts.sort((a,b)=>world.list.indexOf(a.sprite)-world.list.indexOf(b.sprite));
+ for(const part of parts){
+  if(part.frame)drawOddballzFrame(surface,part.frame,part.sprite.rect.left-bounds.left,part.sprite.rect.top-bounds.top,clear);
+  else drawOddballzPhotoSubject(world,surface,bounds,{cat:part.sprite,catRect:part.catRect,behind:part.behind,inFront:part.inFront},clear,clock);
+ }
+ if(tags.length)surface.tags=tags;
  return surface;
+}
+// Port addition (units.js): the creature a photo is of when several are out: the one the hand last took (stroked
+// or lifted), else the first that came out. With one out, the world itself, as the camera always took it.
+export function oddballzCameraSubject(world){
+ if(!(world.allUnits?.length>1))return world;
+ const out=oddballzUnitsOut(world);
+ return out.find(unit=>unit.cat===world.touchedCat)??out[0]??world.allUnits[0];
 }
 
 // 11b8:55fa sends the hint and shutter for both the loose egg and the
@@ -115,12 +157,19 @@ export function captureOddballzPhoto(world,options={}){
  world.resolveSprite(30)?.showTip?.(world.retail?9034:9045);
  const transparent=options.transparent===true&&!options.background;
  const clock=transparent?{whiskerPhase:world.whiskerPhase,random:createOddballzRandom(world.random?.state)}:null;
- const surface=renderOddballzPhoto(world,options);
+ // Port addition (units.js): with several out, options.all asks for all of them in one photo (Take All), and
+ // options.subject names the one to take; without either it is the camera's own choice (oddballzCameraSubject).
+ const out=options.all===true?oddballzUnitsOut(world):[];
+ const render=out.length>1?drawn=>renderOddballzGroupPhoto(world,out,drawn):
+  world.allUnits?.length>1&&!options.subject?drawn=>renderOddballzPhoto(world,{...drawn,subject:oddballzCameraSubject(world)}):
+  drawn=>renderOddballzPhoto(world,drawn);
+ const surface=render(options);
  if(transparent){
-  const other=renderOddballzPhoto(world,{...options,fill:world.scene.colours.index(245)===0?1:0,clock});
+  const other=render({...options,fill:world.scene.colours.index(245)===0?1:0,clock});
   surface.clear=Uint8Array.from(surface.pixels,(value,i)=>Number(value!==other.pixels[i]));
  }
- world.event(9);
+ // The shutter is the room's: every creature out is told (the original tells its one Cat).
+ tellOddballzCreatures(world,9);
  return surface;
 }
 

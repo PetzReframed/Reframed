@@ -1,6 +1,7 @@
 import {openOddballzPortraitPoses} from './creature.js';
 import {oddballzEyelidAngle} from './draw.js';
 import {cachedOddballzPortrait} from './storage.js';
+import {oddballzUnitsOut} from './units.js';
 
 // Dialog 602 has a 177 × 175 image control in this shell. 11b8:2ebb
 // fills its working bitmap with COLOR_BTNFACE; the classic controls use #d4d0c8.
@@ -31,12 +32,20 @@ async function portraitDisplay(world,row,signal){
 // in tray order (11b8:514e..5330). The active egg supplies its live age.
 export function createOddballzEggInfo(world,data,outCode,openCode=outCode){
  const {scene}=world,{strings}=data;
- const pages=[{kind:'welcome',...data.welcome},...data.entries.map(entry=>({kind:'egg',...entry})),{kind:'collection',...data.collection}];
- let index=Math.max(0,pages.findIndex(row=>row.code===openCode&&row.kind==='egg'));
+ const eggs=data.entries.map(entry=>({kind:'egg',...entry}));
+ // Port addition (egg-copies.js): a copy of an egg has a page of its own after the eggs' pages: its type's page with
+ // the copy's slot (its name and age) and key (its notes). openCode names a copy by its key.
+ for(const egg of world.crate?.eggs??[]){
+  const type=egg.key&&eggs.find(row=>row.code===egg.code&&row.collected&&!row.key);
+  if(type)eggs.push({...type,tray:egg.tray,slot:egg.slot,key:egg.key});
+ }
+ const copied=eggs.some(row=>row.key);
+ const pages=[{kind:'welcome',...data.welcome},...eggs,{kind:'collection',...data.collection}];
+ let index=Math.max(0,pages.findIndex(row=>(row.key??row.code)===openCode&&row.kind==='egg'));
  const profiles=scene.creatureProfiles;
  // 1118:012b plus 11b8:3f2f resolves the TXU beside the egg's LNZ.
  // The prepared Eggz installation and an advertised PTZFILES slot use separate directories.
- const notesKey=row=>row.kind==='egg'?(row.collected?'eggz/':'ptzfiles/odd/')+row.code:row.kind;
+ const notesKey=row=>row.kind==='egg'?(row.collected?'eggz/':'ptzfiles/odd/')+(row.key??row.code):row.kind;
  function current(){
   const row=pages[index],egg=row.kind==='egg',slot=egg?row.slot-1:null;
   const profileKey=row.tray+'/'+slot;
@@ -45,7 +54,9 @@ export function createOddballzEggInfo(world,data,outCode,openCode=outCode){
   if(egg){
    if(row.collected){
     name=profiles?.eggNames?.get(profileKey)??'';
-    const live=row.code===outCode?world.cat.sliders?.[14]?.value:undefined;
+    // Port addition (units.js): with several eggs out, each one's creature gives its own live age.
+    const live=world.allUnits?.length>1?oddballzUnitsOut(world).find(unit=>unit.shell.eggTray===row.tray&&unit.shell.eggSlot===slot)?.cat.sliders?.[14]?.value:
+     row.code===outCode&&(!copied||world.crate.out.some(out=>out.tray===row.tray&&out.slot===slot))?world.cat.sliders?.[14]?.value:undefined;
     // 11b8:3f2f asks the profile receiver for integer 20, including
     // checkpointed values from this room when durable storage is unavailable.
     const value=live!=null&&live!==-1?live:world.catProfile?.readProfileInt(20,0,row.tray,slot)??profiles?.integers?.get(profileKey+'/20')??0;
@@ -54,7 +65,7 @@ export function createOddballzEggInfo(world,data,outCode,openCode=outCode){
    }else name=age=strings.get(7150)??'';
   }
   // Earlier saves identified a page only by code. Its original directory cannot be inferred.
-  const notes=profiles?.eggNotes?.get(notesKey(row))??(egg?profiles?.eggNotes?.get('egg/'+row.code):undefined);
+  const notes=profiles?.eggNotes?.get(notesKey(row))??(egg&&!row.key?profiles?.eggNotes?.get('egg/'+row.code):undefined);
   return {kind:row.kind,title:'Info on:  '+breed,breed,name,age,description:row.description,
    ...(row.picture&&{picture:row.picture}),
    ...(egg&&row.collected&&scene.creatures?.has(row.code)&&{portrait:()=>openOddballzPortraitPoses(scene,row.code)}),

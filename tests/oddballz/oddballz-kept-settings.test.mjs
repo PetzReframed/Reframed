@@ -11,9 +11,11 @@ import assert from 'node:assert/strict';
 import {readdirSync,readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
-import {openOddballzStorage,oddballzPreferenceStorage,oddballzLocalPreferences,oddballzOptionsKept,keepOddballzPreference,oddballzSettingsKey,oddballzBackupRowName,ODDBALLZ_STORAGE_PREFIX} from '../../web/oddballz/storage.js';
+import {openOddballzStorage,oddballzPreferenceStorage,oddballzLocalPreferences,oddballzOptionsKept,keepOddballzPreference,oddballzSettingsKey,oddballzBackupRowName,ODDBALLZ_STORAGE_PREFIX,ODDBALLZ_BACKUP_REMINDER_STARTED_KEY} from '../../web/oddballz/storage.js';
 import {createOddballzGameSpeed} from '../../web/oddballz/game-speed.js';
 import {createOddballzNameTagsSetting} from '../../web/oddballz/name-tags.js';
+import {createOddballzBackupRemindersSetting,ODDBALLZ_BACKUP_REMINDER_INTERVAL_KEY} from '../../web/oddballz/backup-page.js';
+import {createBackupReminderInterval,createBackupReminderClock} from '../../web/shared/browser-backup-reminder.js';
 import {createOddballzNoCreatureMute,createOddballzShownCheckpoint,bindOddballzCreatureProfiles,oddballzOptionsNotice,ODDBALLZ_HIDDEN_CHECKPOINT_MS} from '../../web/oddballz/app.js';
 import {oddballzPhotoOptions} from '../../web/oddballz/photo-page.js';
 import {ODDBALLZ_SOUND_CHANNELS} from '../../web/oddballz/shelf-sound.js';
@@ -48,6 +50,12 @@ const PREFERENCES=[
  {option:'Sound Options: Mute Oddballz in their eggs',key:'sound-no-creature-mute',initial:false,changed:true,change:win=>createOddballzNoCreatureMute(kept(win),()=>null).set(true),read:win=>createOddballzNoCreatureMute(kept(win),()=>null).enabled},
  {option:'Options > Game Speed',key:'game-speed',initial:'original',changed:'double',change:win=>createOddballzGameSpeed(kept(win)).choose('double'),read:win=>createOddballzGameSpeed(kept(win)).speed},
  {option:'Options > Draw name tags on Oddballz',key:'name-tags',initial:false,changed:true,change:win=>createOddballzNameTagsSetting(kept(win)).set(true),read:win=>createOddballzNameTagsSetting(kept(win)).enabled},
+ {option:'Options > Backup reminders (and the reminder\'s "Don\'t show this again")',key:'backup-reminders',initial:true,changed:false,change:win=>createOddballzBackupRemindersSetting(kept(win)).set(false),read:win=>createOddballzBackupRemindersSetting(kept(win)).enabled},
+ // The reminder window keeps its time through the storage it is handed (shared/browser-backup-reminder.js; Oddballz hands it these preferences).
+ {option:'Backup reminder: Remind me again in',key:ODDBALLZ_BACKUP_REMINDER_INTERVAL_KEY,initial:60,changed:120,change:win=>createBackupReminderInterval({storage:kept(win),key:ODDBALLZ_BACKUP_REMINDER_INTERVAL_KEY}).set(120),read:win=>createBackupReminderInterval({storage:kept(win),key:ODDBALLZ_BACKUP_REMINDER_INTERVAL_KEY}).minutes},
+ // When the reminder's countdown last started: kept so that it carries on while the game is closed, and this browser's
+ // own (backup: false: no backup carries it and no restore changes it).
+ {option:'Backup reminder: the stamp of its countdown',key:ODDBALLZ_BACKUP_REMINDER_STARTED_KEY,backup:false,initial:null,changed:'1800000000000',change:win=>createBackupReminderClock({storage:kept(win),key:ODDBALLZ_BACKUP_REMINDER_STARTED_KEY,now:()=>1800000000000}).restart(),read:win=>kept(win).getItem(ODDBALLZ_BACKUP_REMINDER_STARTED_KEY)},
  {option:'Photo window: Background',...photo('background',false,'setBackground','background')},
  {option:'Photo window: Toyz',...photo('toys',true,'setToys','toys')},
  {option:'Photo window: Transparent',...photo('transparent',false,'setTransparent','transparent')},
@@ -69,7 +77,7 @@ test('every preference of Oddballz is kept as it is changed and read by the page
   row.change(win);
   assert.deepEqual(row.read(win),row.changed,row.option+': kept for the next start');
   assert.notEqual(origin.storage.getItem(ODDBALLZ_STORAGE_PREFIX+row.key),null,row.option+': written under its own key');
-  assert.ok(oddballzSettingsKey(ODDBALLZ_STORAGE_PREFIX+row.key),row.option+': a key Back Up carries');
+  assert.equal(oddballzSettingsKey(ODDBALLZ_STORAGE_PREFIX+row.key),row.backup!==false,row.option+': a key Back Up carries, unless it is this browser\'s own');
   // A browser that denies its storage: the page goes on, and the next start has the default.
   assert.doesNotThrow(()=>row.change(denied),row.option);assert.deepEqual(row.read(denied),row.initial,row.option+': nothing is kept without storage');
  }
@@ -111,7 +119,7 @@ test('the modules of Oddballz that keep a preference are the ones this table cov
  const folder=fileURLToPath(new URL('../../web/oddballz/',import.meta.url));
  const keeping=readdirSync(folder).filter(name=>name.endsWith('.js')&&/keepOddballzPreference|oddballzPreferenceStorage|oddballzLocalPreferences|localStorage/.test(readFileSync(folder+name,'utf8'))).sort();
  // A module added to this list keeps something new: give it a row in PREFERENCES above and in the docs' table.
- assert.deepEqual(keeping,['app.js','game-speed.js','local-files-page.js','local-files-runtime.js','name-tags.js','photo-library.js','photo-page.js','storage.js']);
+ assert.deepEqual(keeping,['app.js','backup-page.js','game-speed.js','local-files-page.js','local-files-runtime.js','name-tags.js','photo-library.js','photo-page.js','storage.js']);
 });
 
 // The option rows of the game's database ('toy/<id>': the original's profile integers and strings), each with a

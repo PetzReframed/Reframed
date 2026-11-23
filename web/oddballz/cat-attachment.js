@@ -1,5 +1,6 @@
 import {oddballzCreatureBallPoint} from './creature.js';
 import {moveOddballzSprite} from './egg.js';
+import {oddballzUnits} from './units.js';
 
 // The local 6 wrestling receiver supports the three Grubs, both eyes and
 // physical toys 16–25. Its exit releases the saved target through +358.
@@ -25,6 +26,9 @@ export function attachOddballzCatTarget(w,type,ball){
  const target=w.resolveSprite(type);
  if(target.holder!=null&&(target.holder===w.resolveSprite(1)||target.holder===w.resolveSprite(3)))return;
  const {cat}=w;
+ // Port addition (units.js): a toy another creature has in its mouth or carries stays that creature's. The original
+ // has one Cat and no such test; the request is spent as it is for a shelved toy.
+ if(oddballzUnits(w).some(unit=>unit.cat!==cat&&(unit.cat.attachedType===type||target.holder===unit.cat)))return;
  if(cat.attachedType)detachOddballzCatTarget(w);
  cat.attachedType=type;target.field5f=1;
  cat.attachedBall=ball;cat.trackAttachment=0;

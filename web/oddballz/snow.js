@@ -3,6 +3,7 @@ import {initializeOddballzNamedPhysicalOwner,putOddballzPhysicalInLimbo,playOddb
 import {initializeOddballzMode0Model} from './lollipop.js';
 import {clearOddballzScript,playOddballzAction,stepOddballzScript} from './script.js';
 import {recordOddballzSnowContacts,applyOddballzSnowContact} from './snow-collision.js';
+import {recordOddballzCreatures,tellOddballzCreatures} from './units.js';
 
 // 1140:1a85,1cfe. 10e0:0fb9 consults the WORD +7fc5 of this registered owner.
 export function createOddballzSnow(resources,context){
@@ -34,7 +35,7 @@ function launchSnow(snow,w){
  playOddballzAction(snow.sprite,1,-1,snow.body);
  snow.field7f73=1;
  putOddballzPhysicalInLimbo(snow,0,w);
- w.event(147);
+ tellOddballzCreatures(w,147);
 }
 
 // 1158:96f3..9774, in Fire's +f4 before its +44 steps to the next frame.
@@ -57,7 +58,7 @@ export function tickOddballzSnow(snow,w){
   const contact=recordOddballzSnowContacts(snow,w).findIndex(value=>value!==0);
   if(contact!==-1)applyOddballzSnowContact(snow,w,contact);
   else if(snow.rect.left<0){
-   w.event(150);w.brain.recordEvent(150,-1);snow.field7f73=0;
+   tellOddballzCreatures(w,150);recordOddballzCreatures(w,150,-1);snow.field7f73=0;
   }
   if(snow.field7f73===0){
    clearOddballzScript(sprite,2,body);playOddballzAction(sprite,3,-1,body);

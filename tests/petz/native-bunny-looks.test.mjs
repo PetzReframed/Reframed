@@ -11,7 +11,8 @@ import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {createNativeLnzParser} from '../../web/petz/native-lnz-parser.js';
 import {createNativeLnzSections} from '../../web/petz/native-lnz-sections.js';
-import {mergeNativeBunnyLooks,nativeBunnyLooksPacket,createNativeBunnyLooks} from '../../web/petz/native-bunny-looks.js';
+import {mergeNativeBunnyLooks,nativeBunnyLooksPacket,createNativeBunnyLooks,nativeBunnyAdoptionSeed} from '../../web/petz/native-bunny-looks.js';
+import {isNativeBunnyCoatSeed} from '../../web/petz/native-bunny-coats.js';
 
 const ascii=text=>Uint8Array.from([...text].map(c=>c.charCodeAt(0)));
 const nul=text=>Uint8Array.from([...text].map(c=>c.charCodeAt(0)).concat(0));
@@ -186,12 +187,20 @@ function parsedMember(service,seed,{adopting=false,saved=null}={}){
  const ball=section.field17c.field0.slice(0,section.field17c.field4).find(e=>text(e.field0)==='[Ballz Info]');
  return{section,look:text(ball.field4[0]).trim()};
 }
-test('actual native letter parser excludes pink only during adoption and stores a stable reload seed without changing existing pink',()=>{
+// Since 2026-11-23 the adoption rule is asked where the seed is drawn (native-lnz-loading.js), not at every read:
+// a seed that is given keeps its look, in an adoption too. The rule gives a drawn seed a classic look (white, albino or
+// brown: an old-style seed at or just after it, never pink) or a coat code (tests/petz/native-bunny-coats.test.mjs).
+test('a given seed keeps its look in an adoption too; the adoption rule never gives pink; existing pink stays',()=>{
  const service=createNativeBunnyLooks([packet()],looks);let pinkSeed;
  for(let seed=1;seed<60;seed++){
   const old=parsedMember(service,seed),fresh=parsedMember(service,seed,{adopting:true});
-  assert.notEqual(fresh.look,'pink-ball');assert.equal(parsedMember(service,fresh.section.field104).look,fresh.look,'empty saved text reload uses published native seed');
-  if(old.look==='pink-ball'){pinkSeed??=seed;assert.notEqual(fresh.section.field104,seed);}else assert.equal(fresh.section.field104,seed,'enabled looks keep original seed');
+  assert.equal(fresh.look,old.look);assert.equal(fresh.section.field104,seed,'a seed that is given is kept');
+  if(old.look==='pink-ball')pinkSeed??=seed;
+  assert.equal(service.adoptionSeed(nul('bn.lnz'),seed),seed,'outside an adoption the rule is not applied');
+  const adopted=service.withAdoption(()=>service.adoptionSeed(nul('bn.lnz'),seed));assert.equal(adopted,nativeBunnyAdoptionSeed(seed));
+  assert.equal(service.withAdoption(()=>service.adoptionSeed(nul('bnkit.lnz'),seed)),seed,'only bn.lnz');
+  if(isNativeBunnyCoatSeed(adopted))assert.equal(service.withAdoption(()=>service.adoptionSeed(nul('bn.lnz'),adopted)),adopted,'a coat code is kept');
+  else{assert.ok(adopted>=seed&&adopted-seed<=8);assert.notEqual(parsedMember(service,adopted).look,'pink-ball','a classic look, never pink');}
  }
  assert.ok(pinkSeed);assert.equal(parsedMember(service,pinkSeed).look,'pink-ball');
  const failure=Error('initializer failed');assert.throws(()=>service.withAdoption(()=>{throw failure;}),e=>e===failure);assert.equal(parsedMember(service,pinkSeed).look,'pink-ball','scope restored on failure');
@@ -200,5 +209,5 @@ test('actual native letter parser excludes pink only during adoption and stores 
  const member=()=>({field8b8:null,field8b0:{field0:nul('bn.lnz'),field104:0},field33a8:nul('bnkit.lnz')}),adult=member(),young=member(),root={field8b8:null,field1e274:adult,field3c4e8:young,field5a75c:0};
  const world={loadPetLnzMember(_actor,lnz,_name,_ref,seed){const loaded=parsedMember(service,seed);lnz.field8b0=loaded.section;lnz.look=loaded.look;}};
  service.withAdoption(()=>createNativePetLnzLoading({execution:{}},world).loadMembers(root,nul('bn.lnz'),pinkSeed,null,()=>null));
- assert.notEqual(root.field5a75c,pinkSeed);assert.equal(root.field5a75c,adult.field8b0.field104);assert.equal(young.field8b0.field104,root.field5a75c);assert.equal(parsedMember(service,root.field5a75c).look,adult.look);
+ assert.equal(root.field5a75c,pinkSeed);assert.equal(root.field5a75c,adult.field8b0.field104);assert.equal(young.field8b0.field104,root.field5a75c);assert.equal(adult.look,'pink-ball');
 });

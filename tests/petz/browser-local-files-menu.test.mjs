@@ -47,10 +47,10 @@ test('File > Import From is in Local Files: the submenu leaves the File menu whe
 });
 test('an empty File menu can expose Local Files when its caller supplies the window and permits the command',()=>{
  const asked=[],f=fixture({fileItems:[],asked,playerFiles:kind=>asked.push(kind)});
- assert.deepEqual(f.labels(),['Local Files...','-','Save Petz','Back Up...','Restore...']);
+ assert.deepEqual(f.labels(),['Local Files...','-','Save Petz','Backup...','Restore...']);
  f.row().fire('click');assert.deepEqual(asked,['local-files']);
  // Hidden by the deployment, or with no window from the page, it is not there; disabled, it is greyed.
- assert.deepEqual(fixture({fileItems:[],uiConfiguration:{hidden:['menu.file.local_files']},playerFiles:()=>{}}).labels(),['Save Petz','Back Up...','Restore...']);
+ assert.deepEqual(fixture({fileItems:[],uiConfiguration:{hidden:['menu.file.local_files']},playerFiles:()=>{}}).labels(),['Save Petz','Backup...','Restore...']);
  assert.equal(fixture({fileItems:[],optionsPanels:{},playerFiles:()=>{}}).row(),undefined);
  assert.equal(fixture({fileItems:[],uiConfiguration:{disabled:['command.61403']},playerFiles:()=>{}}).row().disabled,true);
 });

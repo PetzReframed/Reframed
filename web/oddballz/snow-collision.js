@@ -1,6 +1,7 @@
 import {applyOddballzBaseResponse} from './states.js';
 import {resetOddballzPopBoxHead} from './pop-box.js';
 import {x87Double,x87Mul,x87Round,x87Store} from './raster.js';
+import {oddballzCreatureFor,oddballzUnits,recordOddballzCreatures,tellOddballzCreatures} from './units.js';
 
 const word=n=>n<<16>>16;
 const roll=w=>word(w.random.next());
@@ -10,9 +11,22 @@ const lookup=(w,type)=>w.list.find(owner=>owner.type===type)??w.secondarySprites
 // including excluded types. An eligible type is looked up again for its rect.
 export function recordOddballzSnowContacts(snow,w){
  const {left,top,right,bottom}=snow.rect,flags=snow.contacts??=new Int16Array(38);
+ const units=oddballzUnits(w);
  for(let type=0;type<38;type++){
+  if(type===8&&units.length>1){
+   // Port addition (units.js): with several creatures, the first one out that the Snow overlaps is the one hit.
+   snow.hitUnit=units.find(({cat})=>cat.holder===null&&cat.z!==-20000&&
+    Math.max(left,cat.rect.left)<Math.min(right,cat.rect.right)&&Math.max(top,cat.rect.top)<Math.min(bottom,cat.rect.bottom));
+   flags[type]=Number(snow.hitUnit!==undefined);continue;
+  }
+  if(type===14&&units.length>1){
+   // And the first loose egg it overlaps, whichever unit's.
+   snow.hitEgg=units.map(unit=>unit.egg).find(egg=>egg.holder===null&&
+    Math.max(left,egg.rect.left)<Math.min(right,egg.rect.right)&&Math.max(top,egg.rect.top)<Math.min(bottom,egg.rect.bottom));
+   flags[type]=Number(snow.hitEgg!==undefined);continue;
+  }
   const owner=lookup(w,type);
-  if(owner.holder!==null||type<8||type>25||type===15||type===22||(type===8&&w.cat.z===-20000)){
+  if(owner.holder!==null||type<8||type>25||type===15||type===22||(type===8&&oddballzCreatureFor(w,snow).cat.z===-20000)){
    flags[type]=0;continue;
   }
   const r=lookup(w,type).rect;
@@ -39,8 +53,8 @@ export function addPolarVelocity(owner,speed,angle){
 }
 
 // 1140:28fd (+1f4). An eyeball instead receives the fixed speed at 23c0.
-function scatter(w,type,fixedSpeed){
- const owner=lookup(w,type),angle=(roll(w)%789/1000+2.3562)*(roll(w)%2===0?-1:1);
+function scatter(w,type,fixedSpeed,owner=lookup(w,type)){
+ const angle=(roll(w)%789/1000+2.3562)*(roll(w)%2===0?-1:1);
  addPolarVelocity(owner,fixedSpeed??roll(w)%30+15,angle);
 }
 
@@ -49,12 +63,13 @@ function scatter(w,type,fixedSpeed){
 export function applyOddballzSnowContact(snow,w,type){
  if(type===8){
   snow.field7fc5=word(snow.field7fc5+1);
-  w.event(148);w.brain.recordEvent(148,-1);
-  const banks=w.cat.being.sprite.fudgers;
+  const several=oddballzUnits(w).length>1,u=several?snow.hitUnit:oddballzCreatureFor(w,snow);
+  u.event(148);u.brain.recordEvent(148,-1);
+  const banks=u.cat.being.sprite.fudgers;
   for(let i=49;i<=51;i++)if(banks[i].value!==100){
-   applyOddballzBaseResponse(w,[22,undefined,36+i-49,100,-1,-2,undefined]);break;
+   applyOddballzBaseResponse(u,[22,undefined,36+i-49,100,-1,-2,undefined]);break;
   }
-  scatter(w,type);
+  if(several)scatter(w,type,undefined,u.cat);else scatter(w,type);
  }else{
   if(type>=9&&type<=13){
    const food=lookup(w,type);food.field823b=Math.min(100,word(food.field823b+30));
@@ -68,8 +83,8 @@ export function applyOddballzSnowContact(snow,w,type){
    w.resolveSprite(28).activate(w,variant);
   }else if(type===20)resetOddballzPopBoxHead(lookup(w,type),w);
   else if(type!==14&&type!==17&&type!==23&&type!==24)throw Error('Unexpected Snow contact type '+type+'.');
-  if(type!==19&&type!==21)scatter(w,type,type===12||type===13?50:undefined);
-  w.event(150);w.brain.recordEvent(150,-1);
+  if(type!==19&&type!==21)scatter(w,type,type===12||type===13?50:undefined,type===14&&oddballzUnits(w).length>1?snow.hitEgg:undefined);
+  tellOddballzCreatures(w,150);recordOddballzCreatures(w,150,-1);
  }
  snow.field7f73=0;
 }

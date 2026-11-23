@@ -53,7 +53,9 @@ export function updateOddballzCursorMotion(w,queueEvent,expireEmotion){
   repeats=0;cat.field917b=0;
  }
  if(shortChanges<10||cat.sm.state===0x36||cat.gs.state===6)return;
- const type=w.list.find(owner=>owner.field5b&&owner.held)?.type||5;
+ // Port addition (units.js): another creature in the hand is not this one being shaken; it counts as the bare hand.
+ const held=w.list.find(owner=>owner.field5b&&owner.held);
+ const type=(held?.type===8&&held!==cat&&w.allUnits?.length>1?0:held?.type)||5;
  if(cat.sm.state===0x4f&&[0xd6,0x5b,0x5f,0x5c,0x5d].includes(cat.field9273))return;
  if(type===8){
   cat.field94df=1;

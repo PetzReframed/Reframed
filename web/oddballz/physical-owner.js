@@ -6,6 +6,7 @@ import {createOddballzSprite,createOddballzFilmstripOwner,setupOddballzFilmstrip
 import {createOddballzSoundOwner} from './sound-queue.js';
 import {expireOddballzBaseEmotion} from './states.js';
 import {oddballzCatWantsToPlay} from './cat-periodic.js';
+import {oddballzCreatureFor,oddballzUnits,recordOddballzCreatures,tellOddballzCreatures} from './units.js';
 const fail=message=>{throw Error(message);},s16=value=>value<<16>>16;
 // 1130:204e (+1c8) and 210d (+1cc), with a zero loop override.
 export function prepareOddballzPhysicalSound(owner,id){
@@ -130,25 +131,28 @@ export function createOddballzLightSwitch(resources,context){
 // for this update only. The native holder setter leaves its depth untouched.
 export function tickOddballzLightSwitch(owner,w){
  owner.field7f75=s16(owner.field7f75+1);
- if(!owner.field7f73&&owner.field7f75>0&&owner.field7f75%2520===0)w.event(164);
+ if(!owner.field7f73&&owner.field7f75>0&&owner.field7f75%2520===0)tellOddballzCreatures(w,164);
  if(owner.holder!==null)return;
  if(!w.retail){w.shell.field4=0x12;return;}
  w.held=0;owner.held=0;
  setOddballzPhysicalHolder(owner,w.resolveSprite(1),w);
- toggleOddballzLightSwitch(w,!oddballzCatWantsToPlay(w.cat));
+ toggleOddballzLightSwitch(w,!oddballzCatWantsToPlay(oddballzCreatureFor(w,owner).cat));
 }
 
 // 1150:7a87 toggles the visible switch and the stage lighting separately.
 export function toggleOddballzLightSwitch(w,report){
- const owner=w.resolveSprite(26),cat=w.cat;
+ // Port addition (units.js): the lights are the room's, so what the original does to its one Cat is done to each.
+ const owner=w.resolveSprite(26),units=oddballzUnits(w);
  owner.field7f73=Number(!owner.field7f73);
  w.lightsOn=!w.lightsOn;
- cat.field920f=0;
- const notify=id=>{w.event(id);w.brain.recordEvent(id,-1);};
+ for(const {cat} of units)cat.field920f=0;
+ const notify=id=>{tellOddballzCreatures(w,id);recordOddballzCreatures(w,id,-1);};
  if(owner.field7f73){
   if(owner.field7f75<=28){
-   if(cat.field920d!==-1)expireOddballzBaseEmotion(w,153);
-   else notify(163);
+   for(const u of units){
+    if(u.cat.field920d!==-1)expireOddballzBaseEmotion(u,153);
+    else{u.event(163);u.brain.recordEvent(163,-1);}
+   }
   }else if(report)notify(161);
  }else if(report)notify(162);
  playOddballzPhysicalSound(owner,owner.field7f73?66:65,w.shell);

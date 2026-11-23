@@ -1,4 +1,5 @@
 import {installBrowserCrashDialogStyle} from '../shared/browser-crash-dialog.js';
+import {browserCaptionMove,browserDialogArea} from '../shared/browser-classic-dialog-style.js';
 import {createBrowserErrorReport,bindBrowserErrorReportUpload,cleanBrowserBugText,BROWSER_BUG_REPORT_LIMITS} from './browser-error-report.js';
 // Help > Report a Bug... (port addition; the Help menu's bug-report row, browser-help-content.js). The player says what
 // went wrong in a dialog with the crash popup's look (browser-crash-dialog.js): "What happened?" (required), what they
@@ -48,7 +49,7 @@ export function createBrowserBugReportDialog({document:doc,i18n,configuration=nu
   close({force:true,restore:false});installStyle(doc);
   const previous=doc.activeElement,dialog=node('dialog',undefined,'petz-crash-dialog petz-bug-dialog nd-window nd-frame3'),caption=node('h2',t('bugReport.title'),'nd-caption nd-has-close'),closer=node('button',undefined,'nd-close'),body=node('div',undefined,'petz-crash-body');
   dialog.setAttribute('aria-label',t('bugReport.title'));dialog.setAttribute('aria-modal','true');dialog.dataset.bugReport='true';dialog.tabIndex=-1;
-  closer.type='button';closer.tabIndex=-1;closer.setAttribute('aria-label',t('dialog.closeWindow'));caption.append(closer);dialog.append(caption,body);body.append(node('p',t('bugReport.intro')));
+  closer.type='button';closer.tabIndex=-1;closer.setAttribute('aria-label',t('dialog.closeWindow'));caption.append(closer);dialog.append(caption,body);browserCaptionMove(caption,dialog,{area:()=>browserDialogArea(doc,()=>area),buttons:[closer]}); //moved by its caption, as the port's other windowsbody.append(node('p',t('bugReport.intro')));
   const field=(key,label,rows)=>{const row=node('label',undefined,'petz-bug-field'),input=node('textarea',undefined,'nd-edit nd-sunken petz-bug-answer');input.rows=rows;input.maxLength=BROWSER_BUG_REPORT_LIMITS[key];input.dataset.bugAnswer=key;row.append(node('span',label),input);body.append(row);return input;};
   const happened=field('happened',t('bugReport.happened'),4),expected=field('expected',t('bugReport.expected'),2),steps=field('steps',t('bugReport.steps'),3);happened.required=true;happened.setAttribute('aria-required','true');
   const s={dialog,previous,pending:false,sent:false,measure:null,listeners:[],observer:null},choices={};let measured=null,measuredReady=false;

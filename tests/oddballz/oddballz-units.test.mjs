@@ -1,0 +1,253 @@
+// Creature units (web/oddballz/units.js; docs oddballz.md, "Several creatures out"), without the original assets:
+// the view a creature's routines are given, the guard on that view, the functions the toys, Food and the frame reach
+// "the creature" through, the shell's duties inside the Cat's update, and the parts several units need (the shell
+// view, whose egg is out, the creature a toy concerns, a unit's sprite lookup with the shared eyes, the one sound
+// device). The playpens made here have one creature; several out are in oddballz-units-rules and -play.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createOddballzCreatureView,createOddballzShellView,createOddballzUnitLookup,oddballzCreatureFor,oddballzEyesCat,oddballzOfType,
+ oddballzOwnEggOut,oddballzUnitBusy,oddballzUnitOf,oddballzUnits,recordOddballzCreatures,tellOddballzCreatures,
+ ODDBALLZ_SHELL_FORWARDS,ODDBALLZ_UNITS_MOST,ODDBALLZ_VIEW_FORWARDS} from '../../web/oddballz/units.js';
+import {createOddballzShelfSound} from '../../web/oddballz/shelf-sound.js';
+import {initializeOddballzCatSound,playOddballzCatSound} from '../../web/oddballz/cat-sound.js';
+import {createOddballzEgg,openOddballzFunnel} from '../../web/oddballz/egg.js';
+import {createOddballzCat,ODDBALLZ_STATE,tickOddballzCat} from '../../web/oddballz/states.js';
+import {createOddballzWorld} from '../../web/oddballz/world.js';
+
+test('a view reads the world, passes on the words a creature writes, and holds only what its unit owns',()=>{
+ const world={held:0,grabWait:0,lightsOn:true,cat:{name:'first'},shell:{x:[0]},updates:7};
+ const first=createOddballzCreatureView(world,0);
+ assert.equal(first.unit,0);assert.equal(Object.getPrototypeOf(first),world);assert.deepEqual(Object.keys(first),[]);
+ assert.equal(first.cat,world.cat);assert.equal(first.shell,world.shell);assert.equal(first.updates,7);
+ // The first unit's parts are the world's: one replaced on the world (as the tests do) is the one the view reads.
+ world.cat={name:'replaced'};assert.equal(first.cat,world.cat);
+ assert.deepEqual(ODDBALLZ_VIEW_FORWARDS,['held','grabWait','lightsOn']);
+ first.held=1;first.grabWait=3;first.grabWait--;first.lightsOn=!first.lightsOn;
+ assert.deepEqual([world.held,world.grabWait,world.lightsOn],[1,2,false]);
+ assert.deepEqual([first.held,first.grabWait,first.lightsOn],[1,2,false]);
+ world.held=0;assert.equal(first.held,0);
+ // What a part holds is shared as it is: only an assignment of a world field itself needs the view's care.
+ first.shell.x[0]=5;assert.equal(world.shell.x[0],5);
+ // Another unit owns its parts; the world's are untouched.
+ const cat={name:'second'},second=createOddballzCreatureView(world,1,view=>{view.cat=cat;});
+ assert.equal(second.unit,1);assert.equal(second.cat,cat);assert.equal(world.cat.name,'replaced');
+ second.cat=first.cat;assert.equal(second.cat,world.cat);
+ second.held=1;assert.equal(world.held,1);
+});
+
+test('under the tests a write of any other world field through a view throws where it happens',()=>{
+ const world={held:0,grabWait:0,lightsOn:true,updates:7,place:{x:1,y:2}},view=createOddballzCreatureView(world,0);
+ assert.equal(Object.isExtensible(view),false);
+ assert.throws(()=>{view.updates=8;},TypeError);assert.throws(()=>{view.updates++;},TypeError);
+ assert.throws(()=>{view.place={x:0,y:0};},TypeError);assert.throws(()=>{view.fresh=1;},TypeError);
+ assert.deepEqual(world,{held:0,grabWait:0,lightsOn:true,updates:7,place:{x:1,y:2}});
+ // The world itself still takes new fields, and the view reads them.
+ world.fresh=2;assert.equal(view.fresh,2);
+});
+
+test('the room tells every unit, a toy asks for the creature concerned, and a world without a list is its own unit',()=>{
+ const heard=[],learned=[],hear=who=>id=>heard.push([who,id]),learn=who=>({recordEvent:(...row)=>learned.push([who,...row])});
+ const world={cat:{},event:hear('first'),brain:learn('first')},toy={type:19};
+ assert.deepEqual(oddballzUnits(world),[world]);assert.equal(oddballzCreatureFor(world,toy),world);
+ tellOddballzCreatures(world,5);recordOddballzCreatures(world,5,-1);
+ assert.deepEqual([heard,learned],[[['first',5]],[['first',5,-1]]]);
+ const first=createOddballzCreatureView(world,0);
+ const second=createOddballzCreatureView(world,1,view=>{view.cat={};view.event=hear('second');view.brain=learn('second');});
+ Object.defineProperty(world,'units',{value:[first,second],writable:true,configurable:true});
+ assert.deepEqual(Object.keys(world),['cat','event','brain']);
+ assert.equal(oddballzUnits(world),world.units);assert.equal(oddballzUnits(second),world.units);
+ // Asked by the room, the one unit there is in this stage of the work; asked by a creature's own routine, itself.
+ assert.equal(oddballzCreatureFor(world,toy),first);assert.equal(oddballzCreatureFor(first,toy),first);
+ assert.equal(oddballzCreatureFor(second,toy),second);
+ heard.length=learned.length=0;
+ tellOddballzCreatures(world,7);tellOddballzCreatures(second,8);recordOddballzCreatures(world,7,3);
+ assert.deepEqual(heard,[['first',7],['second',7],['first',8],['second',8]]);
+ assert.deepEqual(learned,[['first',7,3],['second',7,3]]);
+ // w.event(n) is "this creature": the first unit's is the world's own, also when a test has replaced it.
+ heard.length=0;world.event=hear('replaced');
+ first.event(1);second.event(2);tellOddballzCreatures(world,9);
+ assert.deepEqual(heard,[['replaced',1],['second',2],['replaced',9],['second',9]]);
+});
+
+test('a playpen with one creature is its own first unit; the first unit gets a view when a second is made',()=>{
+ const base={left:0,top:0,right:400,bottom:100,width:400,height:100},small={left:0,top:0,right:8,bottom:8,width:8,height:8};
+ const w=createOddballzWorld({shelf:{named:n=>n==='ShlfA'?base:small},eggs:[],creatures:new Map()},{width:640,height:480},{next:()=>100});
+ // Alone, the creature's routines are given the world itself, as before there were units.
+ assert.deepEqual([w.units.length,w.allUnits.length,w.units[0]===w,w.allUnits[0]===w,w.unit,w.crate.most],[1,1,true,true,undefined,1]);
+ for(const name of ['units','allUnits','unitEntries','splitFirstUnit'])assert.equal(Object.keys(w).includes(name),false,name);
+ assert.equal(oddballzCreatureFor(w,w.shelf),w);assert.deepEqual(oddballzUnits(w),[w]);
+ // The world's event is the first creature's queue, and the room's telling reaches it once.
+ w.cat.events.fill(-1);tellOddballzCreatures(w,3);
+ assert.deepEqual([...w.cat.events.slice(0,2)],[3,-1]);
+ // What making a second unit does to the first: a view over the world, in both lists, with its own sprite lookup.
+ const lookup=w.resolveSprite,unit=w.splitFirstUnit();
+ assert.deepEqual([w.units[0]===unit,w.allUnits[0]===unit,Object.getPrototypeOf(unit)===w,unit.unit,w.unit],[true,true,true,0,undefined]);
+ for(const part of ['cat','egg','brain','catSprite','shapePercentages','shell','crate','event','loadCreature','centreCat'])assert.equal(unit[part],w[part],part);
+ assert.equal(w.resolveSprite,lookup);assert.notEqual(unit.resolveSprite,lookup);
+ assert.equal(unit.resolveSprite(8),w.cat);assert.equal(unit.resolveSprite(14),w.egg);assert.equal(unit.resolveSprite(1),w.shelf);
+ assert.equal(oddballzCreatureFor(w,w.shelf),unit);assert.equal(oddballzCreatureFor(unit,w.shelf),unit);
+ w.cat.events.fill(-1);tellOddballzCreatures(w,4);unit.event(5);
+ assert.deepEqual([...w.cat.events.slice(0,3)],[4,5,-1]);
+ unit.held=1;assert.equal(w.held,1);unit.held=0;assert.equal(w.held,0);
+});
+
+// A Cat in its egg with no egg out: its update draws once in the egg state (10d8:0386) and stops there.
+function eggedCat({double=1,grabWait=0}={}){
+ const cat=createOddballzCat(),calls=[];cat.sm.state=ODDBALLZ_STATE.inEgg;
+ const w={cat,egg:createOddballzEgg(),crate:{out:[]},shell:{leftDouble:[double],left:[0],right:[0]},grabWait,retail:true,screenSaver:false,
+  random:{next(){calls.push('draw');return 0;}},canHatch:()=>false,
+  cursorReset(keep){calls.push(['reset',keep]);},cursorRun(resource,hold){calls.push(['run',resource,hold]);},cursorGo(base){calls.push(['go',base]);}};
+ return{w,cat,calls};
+}
+const heard=cat=>cat.heard.filter(([kind])=>kind==='event').map(([,event])=>event);
+
+test('the shell\'s duties in the Cat\'s update are the first creature\'s; the next is handed the double click\'s answer',()=>{
+ // Alone, or first in the frame: the call's cue is drawn, the hand reset, the creature called, the hand rested.
+ const first=eggedCat();
+ assert.equal(tickOddballzCat(first.w),true);
+ assert.deepEqual(first.calls,['draw',['reset',0],['run',0,1],['go',0],['go',0],'draw']);
+ assert.deepEqual(heard(first.cat),[15]);
+ // Next in the frame: called as well, without a second cue, hand reset or resting hand.
+ const next=eggedCat();
+ assert.equal(tickOddballzCat(next.w,true),true);
+ assert.deepEqual(next.calls,['draw']);assert.deepEqual(heard(next.cat),[15]);
+ // The answer is the first creature's, whatever the shell shows by then.
+ const uncalled=eggedCat();
+ assert.equal(tickOddballzCat(uncalled.w,false),false);
+ assert.deepEqual(uncalled.calls,['draw']);assert.deepEqual(heard(uncalled.cat),[]);
+ // The grab wait: the first creature's update counts it down and it holds the call back; the next leaves it alone.
+ const waiting=eggedCat({grabWait:2});
+ assert.equal(tickOddballzCat(waiting.w),false);
+ assert.equal(waiting.w.grabWait,1);assert.deepEqual(heard(waiting.cat),[]);assert.deepEqual(waiting.calls,[['go',0],'draw']);
+ const later=eggedCat({grabWait:2});
+ assert.equal(tickOddballzCat(later.w,false),false);
+ assert.equal(later.w.grabWait,2);assert.deepEqual(later.calls,['draw']);
+ const quiet=eggedCat({double:0});
+ assert.equal(tickOddballzCat(quiet.w),false);assert.deepEqual(quiet.calls,[['go',0],'draw']);
+});
+
+// ---- Several units (the world option that allows them is off unless a playpen is made with it) ----
+const several=(world,views)=>{
+ Object.defineProperty(world,'units',{value:views,writable:true,configurable:true});
+ Object.defineProperty(world,'allUnits',{value:views,writable:true,configurable:true});
+};
+
+test('a unit after the first has its own selected egg on a view of the shell',()=>{
+ const shell={eggTray:3,eggSlot:7,field4:0,left:[0,0],x:[5]},view=createOddballzShellView(shell);
+ assert.equal(ODDBALLZ_UNITS_MOST,5);assert.deepEqual(ODDBALLZ_SHELL_FORWARDS,['field4','field20c','field20e']);
+ assert.deepEqual([view.eggTray,view.eggSlot],[-1,-1]);
+ view.eggTray=1;view.eggSlot=4;
+ assert.deepEqual([shell.eggTray,shell.eggSlot,view.eggTray,view.eggSlot],[3,7,1,4]);
+ // The page's command word and the egg it names are the shell's, whichever unit writes them.
+ view.field4=16;view.field20c=0;view.field20e=4;
+ assert.deepEqual([shell.field4,shell.field20c,shell.field20e,view.field4],[16,0,4,16]);
+ assert.equal(view.left,shell.left);shell.x[0]=9;assert.equal(view.x[0],9);
+ assert.throws(()=>{view.active=false;},TypeError);assert.throws(()=>{view.x=[];},TypeError);
+ assert.deepEqual(shell.x,[9]);
+});
+
+test('a unit\'s egg is out while the entry it put on the crate\'s list is there',()=>{
+ const mine={tray:1,slot:0},other={tray:1,slot:3},world={crate:{out:[mine]},unitEntries:[mine]};
+ const first=createOddballzCreatureView(world,0),second=createOddballzCreatureView(world,1,view=>{view.cat={};});
+ // One unit made: "an egg is out" is the crate's first, as the original asks it.
+ assert.equal(oddballzOwnEggOut(first),mine);
+ assert.equal(oddballzOwnEggOut({crate:{out:[]}}),null);assert.equal(oddballzUnitBusy({crate:{out:[mine]}}),false);
+ several(world,[first,second]);
+ assert.deepEqual([oddballzUnitBusy(first),oddballzUnitBusy(second),oddballzOwnEggOut(first),oddballzOwnEggOut(second)],[true,false,true,false]);
+ world.unitEntries[1]=other;world.crate.out.push(other);
+ assert.equal(oddballzUnitBusy(second),true);
+ // The first unit's egg goes home; the same tray and slot taken later by another unit is not the first one's.
+ world.crate.out.splice(0,1);world.crate.out.push({tray:1,slot:0});
+ assert.deepEqual([oddballzUnitBusy(first),oddballzUnitBusy(second),oddballzOwnEggOut(first)],[false,true,false]);
+});
+
+test('with several out, a toy concerns the creature that has it, else the nearest one shown',()=>{
+ const cat=(x,y,more)=>({shown:1,middle:{x,y},attachedType:0,...more}),world={cat:cat(100,100)};
+ const first=createOddballzCreatureView(world,0),second=createOddballzCreatureView(world,1,view=>{view.cat=cat(900,100);});
+ const third=createOddballzCreatureView(world,2,view=>{view.cat=cat(500,500,{shown:0});});
+ several(world,[first,second,third]);
+ const toy=(x,y,more)=>({type:19,holder:null,middle:{x,y},...more});
+ assert.equal(oddballzCreatureFor(world,toy(800,120)),second);
+ assert.equal(oddballzCreatureFor(world,toy(150,90)),first);
+ assert.equal(oddballzCreatureFor(world,toy(480,500)),first,'a creature that is not shown is passed over');
+ second.cat.attachedType=19;
+ assert.equal(oddballzCreatureFor(world,toy(100,100)),second,'the creature with the toy in its mouth');
+ second.cat.attachedType=0;
+ assert.equal(oddballzCreatureFor(world,toy(100,100,{holder:third.cat})),third,'the creature that carries it');
+ assert.equal(oddballzCreatureFor(world,toy(100,100,{type:12,eyeCat:second.cat})),second,'the creature whose eye it is');
+ assert.equal(oddballzCreatureFor(world,{type:1}),first);assert.equal(oddballzCreatureFor(world),first);
+ for(const unit of [first,second,third])assert.equal(oddballzCreatureFor(unit,toy(800,120)),unit,'a creature\'s own routine means itself');
+ // A toy's scan over the sprite types meets every creature and every egg; the unit of one it met.
+ assert.deepEqual(oddballzOfType({cat:1},8,'found'),['found']);
+ assert.deepEqual(oddballzOfType(world,9,'found'),['found']);
+ assert.deepEqual(oddballzOfType(world,8,'found').map(found=>found.middle.x),[100,900,500]);
+ assert.equal(oddballzUnitOf(world,second.cat),second);assert.equal(oddballzUnitOf(world,{type:8}),first);
+});
+
+test('a unit looks up its own creature and egg, and another creature\'s eyes are away',()=>{
+ const shelf={type:1},limbo={type:3},eye=type=>({type,sm:{state:1},behavior:{state:1}}),eyes={12:eye(12),13:eye(13)};
+ const world={cat:{name:'first'},egg:{code:'A'},resolveSprite:type=>({1:shelf,3:limbo,12:eyes[12],13:eyes[13]})[type]??null};
+ const first=createOddballzCreatureView(world,0),second=createOddballzCreatureView(world,1,view=>{view.cat={name:'second'};view.egg={code:'B'};});
+ const mine=createOddballzUnitLookup(world,first),yours=createOddballzUnitLookup(world,second);
+ assert.equal(mine(8),world.cat);assert.equal(yours(8),second.cat);assert.equal(mine(14),world.egg);assert.equal(yours(14),second.egg);
+ assert.equal(yours(1),shelf);assert.equal(yours(0x10001),shelf,'the type is a signed word');assert.equal(yours(30),null);
+ // No eye out: both see the eyes in their sockets.
+ assert.equal(oddballzEyesCat(world),null);assert.equal(mine(12),eyes[12]);assert.equal(yours(13),eyes[13]);
+ // The first creature loses its left eye (food.js marks it): the pair is its own.
+ eyes[12].eyeCat=world.cat;eyes[12].sm.state=3;eyes[12].behavior.state=2;
+ assert.equal(oddballzEyesCat(world),world.cat);assert.equal(mine(12),eyes[12]);assert.equal(mine(13),eyes[13]);
+ for(const type of [12,13]){
+  const away=yours(type);
+  assert.deepEqual([away.type,away.sm.state===1,away.behavior.state,away.shown,away.holder===limbo],[type,false,1,0,true]);
+ }
+ // Back in its socket the pair is free again, though the eye still names its last creature.
+ eyes[12].sm.state=1;eyes[12].behavior.state=1;
+ assert.equal(oddballzEyesCat(world),null);assert.equal(yours(12),eyes[12]);
+});
+
+test('a funnel that two things fall into stays open until the last of them has landed',()=>{
+ const base={left:0,top:0,right:400,bottom:100,width:400,height:100},small={left:0,top:0,right:8,bottom:8,width:8,height:8};
+ const w=createOddballzWorld({shelf:{named:n=>n==='ShlfA'?base:small},eggs:[],creatures:new Map()},{width:640,height:480},{next:()=>100});
+ const other={egg:{falling:1},cat:{sm:{state:0}}};
+ w.units=[{egg:w.egg,cat:w.cat},other];
+ const state=()=>[w.crate.funnel,w.crate.funnelBusy];
+ openOddballzFunnel(w,1);w.crate.funnelBusy=1;
+ // The first egg lands while another unit's egg still falls: the funnel is left open and busy for that one.
+ openOddballzFunnel(w,0,w.egg);assert.deepEqual(state(),[1,1]);
+ // The same while another creature is being drawn in (local 0x25).
+ other.egg.falling=0;other.cat.sm.state=0x25;
+ openOddballzFunnel(w,0,w.egg);assert.deepEqual(state(),[1,1]);
+ other.cat.sm.state=5;
+ openOddballzFunnel(w,0,w.egg);assert.deepEqual(state(),[0,0]);
+ // A close that names nobody (the shelf moved, a Grub landed) is the original's, whatever else falls.
+ openOddballzFunnel(w,1);w.crate.funnelBusy=1;other.egg.falling=1;
+ openOddballzFunnel(w,0);assert.deepEqual(state(),[0,0]);
+});
+
+test('five creatures sound on the one device of three channels, each with its own egg\'s voice',()=>{
+ const encode=text=>new TextEncoder().encode(text),codes=['WA','HK','QP','AN','DI'];
+ const path=code=>'\\ptzfiles\\odd\\'+code.toLowerCase()+'\\'+code.toLowerCase()+'_snd.txt';
+ const table=code=>encode('Sounds root path=.\n'+'one\n'.repeat(13)+'PTZFILES\\ODD\\'+code+'\\SOUNDS\\'+code+'_A.WAV\n');
+ const played=[],shell={active:true};
+ const shelfSound=createOddballzShelfSound({table:encode('Sounds root path=Sounds\none\n'),bytes:new Map(),
+  eggWaves:new Map(codes.map((code,i)=>[code,new Map([[code+'_A',Uint8Array.of(82,73,70,70,i)]])]))},
+  {running:true,playWave(bytes){if(bytes)played.push(bytes[4]);return 1;}},{next:()=>42},()=>570);
+ shelfSound.bindShell(shell);
+ const scene={catSoundTables:new Map(codes.map(code=>[path(code),table(code)]))},shared=shelfSound.soundContext.shared;
+ const worlds=codes.map(code=>({shell,shelfSound,scene,random:{next:()=>42},cat:{being:{model:{sounds:path(code)},ballz:{textureOverride:null}}}}));
+ for(const [unit,w] of worlds.entries()){
+  initializeOddballzCatSound(w);
+  if(unit)shelfSound.selectEgg(codes[unit],unit);else shelfSound.selectEgg(codes[unit]);
+ }
+ // The first unit selecting again (a tray voice, a reload) keeps the other units' eggs served.
+ shelfSound.selectEgg(codes[0]);
+ assert.equal(new Set(worlds.map(w=>w.cat.sound)).size,5,'each creature has its own sound owner');
+ assert.equal(shared.channels.length,3);
+ for(const [unit,w] of worlds.entries()){
+  playOddballzCatSound(w,13);
+  assert.equal(played.length,unit+1,codes[unit]+' is admitted');
+  assert.equal(played[unit],unit,codes[unit]+' sounds its own egg\'s recording');
+  assert.equal(shared.channels.length,3);assert.equal(shared.field6a72,(unit+1)%3,'the three channels are taken in turn');
+  assert.equal(shared.channels.filter(channel=>channel!==null).length,Math.min(3,unit+1));
+ }
+});

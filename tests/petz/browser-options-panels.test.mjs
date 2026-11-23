@@ -365,6 +365,15 @@ test('Hosts global disable follows Sound mute placement, previews and rolls back
 test('Debug test-crash control exists only for supplied callback and respects its availability',async()=>{
  const f=fixture();await f.api.open('debug');assert.equal(f.button('Test crash report'),undefined);f.api.close();let enabled=false;f.debug.testCrash=async()=>f.calls.push('intentional-crash');f.debug.canTestCrash=()=>enabled;await f.api.open('debug');assert.equal(f.button('Test crash report').disabled,true);enabled=true;f.button('Refresh diagnostics').fire('click');await settle();assert.equal(f.button('Test crash report').disabled,false);f.button('Test crash report').fire('click');await settle();assert.ok(f.calls.includes('intentional-crash'));f.api.dispose();
 });
+// Show backup reminder now (shared/browser-backup-reminder.js): the page's callback closes this panel and opens the reminder.
+test('Debug shows the backup reminder button only for a supplied callback, and a press calls it once',async()=>{
+ const f=fixture();await f.api.open('debug');assert.equal(f.button('Show backup reminder now'),undefined);f.api.close();
+ f.debug.backupReminder=async()=>{f.calls.push('reminder');f.api.close();};await f.api.open('debug');
+ const button=f.button('Show backup reminder now');assert.deepEqual([button.tag,button.className,button.disabled],['button','nd-push',false]);
+ // Beside the other actions, before the diagnostics; the panel's last button is still Close.
+ assert.equal(button.parentElement,f.button('Copy diagnostics').parentElement);assert.equal(f.all().filter(e=>e.tag==='button').at(-1).textContent,'Close');
+ button.fire('click');await settle();assert.deepEqual(f.calls,['reminder']);assert.equal(f.overlay(),undefined,'the callback closed the panel');f.api.dispose();
+});
 
 test('Debug translated actions preserve service gates, literal diagnostics and paused Close',async()=>{
  const messages={'debug.title':'Test controls','debug.diagnostics':'Raw report','debug.running':'Active','debug.paused':'Stopped','debug.stateTick':'{tick}: {state}','debug.pause':'Hold','debug.resume':'Continue','debug.step':'Advance','debug.refresh':'Read status','debug.copy':'Copy report','debug.close':'Leave controls'};

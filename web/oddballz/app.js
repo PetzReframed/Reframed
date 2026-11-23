@@ -23,6 +23,7 @@ import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,loadOddballz
 import {bindOddballzLocalFiles} from './local-files-page.js';
 import {bindOddballzBackup,oddballzBackupPlaypen} from './backup-page.js';
 import {bindOddballzEggInfo,bindOddballzEggName} from './egg-info-page.js';
+import {addOddballzEggCopies} from './egg-copies.js';
 import {hasOddballzHelp,loadOddballzHelp,hasOddballzOrder,loadOddballzOrder,hasOddballzStartupScreens,loadOddballzStartupScreens} from './bundle.js';
 import {bindOddballzBackgroundOptions,restoreOddballzBackground} from './background-options.js';
 import {dressOddballzDialogs,redressOddballzDialog} from './classic-dialogs.js';
@@ -34,6 +35,7 @@ import {createOddballzGameSpeed} from './game-speed.js';
 import {createOddballzNameTagsSetting,oddballzNameTags} from './name-tags.js';
 import {createBrowserNameTagLayer} from '../shared/browser-name-tags.js';
 import {oddballzOnCrate} from './egg.js';
+import {oddballzUnitEgg,oddballzUnitsOut,tellOddballzCreatures,ODDBALLZ_UNITS_MOST} from './units.js';
 import {ODDBALLZ_CURSOR_RESOURCE} from './cursor.js';
 import {loadOddballzShelfWaves,createOddballzPlaypenWaveOutput,createOddballzShelfSound,ODDBALLZ_SOUND_CHANNELS} from './shelf-sound.js';
 import {bindOddballzCameraNotice,bindOddballzPhotoPreview,oddballzPhotoOptions,oddballzPhotoPictures} from './photo-page.js';
@@ -253,6 +255,9 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
    // A cancelled mouse can lose its grip without a mouseup or a window blur.
    on(win??doc,'pointercancel',e=>{if(e.pointerType==='mouse')reconcileMouseButtons({buttons:0});});
    on(canvas,'contextmenu',e=>e.preventDefault());
+   // Port addition (owner, 2026-11-23): the wheel turns the Flavorizer's open colour list, a row a notch, as its
+   // arrows do. The notches wait for the next update (flavor-picker.js), like every other input of the hand.
+   on(canvas,'wheel',e=>{if(e.deltaY&&world.flavorPicker?.field7f7b)world.flavorWheel=(world.flavorWheel|0)+Math.sign(e.deltaY);});
    const tapDistance=e=>Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y);
    // Pointer capture keeps e.target on the canvas even over a visible control.
    // Keep ownership so the button still releases at its last playpen point.
@@ -597,6 +602,17 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
    const entry={delta,failed:false};
    unfinished.add(entry);
    return submit(entry);
+  };
+  // Port addition (egg-copies.js): the list of egg copies written with the rows of the copy it makes or deletes
+  // taken out (change.clear). A save of such a copy that has not finished is given up, so that no retry writes a
+  // row back. Answers whether the list was written.
+  if(storage.writeEggCopies)scene.writeEggCopies=async change=>{
+   if(retired)throw Error('Saving eggs is unavailable in this browser.');
+   for(const {tray,slot,key} of change.clear??[])for(const entry of unfinished){
+    const {delta}=entry,mine=name=>name===key||name?.startsWith?.(key+'/');
+    if(delta.tray===tray&&delta.slot===slot||mine(delta.code)||mine(delta.paintStem))unfinished.delete(entry);
+   }
+   return storage.writeEggCopies(change);
   };
  }catch(error){
   if(!retired)onFailure('oddballz.profilesUnavailable',error);
@@ -953,12 +969,13 @@ function bindRetailTextDialog(doc,t,node,kind,load,display){
 // while the button is disabled (a deployment's restriction), and choosing the row clicks the button. A heading is on the
 // bar while its menu has a row. A separator with a button's name ([0,'',name]) is there while that button is shown.
 // Back Up... and Restore... (61604, 61605: backup-page.js) end the File menu after a separator, as they end Petz 5's.
+// Backup reminders (61610: backup-page.js), an option on or off, ends the Options menu's own rows after Draw name tags on Oddballz.
 // Oddballz saves by itself, so the bar has no save icon, and it has no Back up now icon.
 export const ODDBALLZ_MENU=Object.freeze([
  {text:'&File',rows:[[61601,'&Local Files...','oddballz-local-files'],[61600,'Picture &Gallery...','oddballz-photos-open'],[109,'E&xit','odd-file-exit'],[0,'','oddballz-backup'],[61604,'&Back Up...','oddballz-backup'],[61605,'&Restore...','oddballz-restore']]},
  {text:'&Options',rows:[[111,'&General Options...','oddballz-general'],[61603,'&Sound Options...','oddballz-sound'],[112,'&Toy Options...','oddballz-toys'],[0],[106,'&Cleanup','oddballz-cleanup'],
   {text:'&Restore Original Colors',group:'odd-restore-colors',rows:[[117,'&Everything','odd-restore-everything'],[0],[113,'&Oddballz','odd-restore-oddball'],[114,'&Grubz','odd-restore-grubz'],[115,'Liqui-&Food','odd-restore-tube'],[116,'&Locopop','odd-restore-lollipop']]},
-  [0,'','oddballz-name-tags'],[61609,'Draw &name tags on Oddballz','oddballz-name-tags']]},
+  [0,'','oddballz-name-tags'],[61609,'Draw &name tags on Oddballz','oddballz-name-tags'],[61610,'&Backup reminders','oddballz-backup-reminders']]},
  {text:'&Help',rows:[[108,'&Help...','oddballz-help-topics'],[0],[100,'How To &Order...','oddballz-order'],[101,'&Startup Screens...','oddballz-startup'],[0],[102,'&Get Oddballz Info...','oddballz-get-info'],[107,'&About...','oddballz-about']]}]);
 const menuChildren=node=>Array.from(node.children??[]);
 const isOddballzMenu=node=>node.getAttribute?.('role')==='menu';
@@ -989,7 +1006,7 @@ function createOddballzMenuResources(doc){
    const button=source?doc.getElementById(source):null;
    if(!id)return source&&(!button||button.hidden)?[]:[{text:'',id:0,flags:0}];
    if(!button||button.hidden)return [];
-   // A row that is an option on or off (Draw name tags on Oddballz: its button is pressed while it is on) has a tick.
+   // A row that is an option on or off (Draw name tags on Oddballz, Backup reminders: its button is pressed while it is on) has a tick.
    const on=button.getAttribute?.('aria-pressed')==='true';
    return [{text,id,flags:(button.disabled?1:0)|(on?8:0),...(id>=61600?{displayText:(on?'✓ ':'')+button.textContent}:{})}];
   });
@@ -1173,8 +1190,11 @@ export function bindOddballzRestoreColors(doc,world,redraw){
  // 11b0:3b2a..3bbf dispatches commands 5–8 synchronously. The stage
  // skips the normal game tick for each command (11a0:4bd7).
  function oddball(){
-  const body=world.cat.being;
-  if(body)resetOddballzPaint(body.ballz,body.model,body.scene);
+  // Port addition (units.js): every creature unit's body, as the one Cat's.
+  for(const unit of world.allUnits??[world]){
+   const body=unit.cat.being;
+   if(body)resetOddballzPaint(body.ballz,body.model,body.scene);
+  }
  }
  // 11a0:4a7c (command 6) pushes 7, 5 and 11 for types 9, 10 and 11 (the bytes at 4ab5, 4ab9, 4abd) and calls the
  // flavour setter 10c0:6173. The Food set-up 1108:0719 gives 7, 11 and 5 (food.js): the original's own restore swaps
@@ -1396,7 +1416,7 @@ export function bindOddballzCameraKey(doc,canvas,world,takePhoto){
   // The native capture already sends one event and shutter. Only the
   // keyboard caller repeats them after the capture, in this order.
   takePhoto();
-  if(world.crate.out.length){world.event(9);world.shelfSound?.camera();}
+  if(world.crate.out.length){tellOddballzCreatures(world,9);world.shelfSound?.camera();}
  };
 }
 
@@ -1524,6 +1544,13 @@ export function bindOddballzQuitCommand(world,link){
 // refreshes it from the first occupied out-slot (1118:25c1).
 export function bindOddballzPlaypenTitle(doc,world,t=createBrowserI18n().t){
  world.refreshPlaypenTitle=()=>{
+  // Port addition (units.js): with several eggs out the caption names each, in the order they came out: the name
+  // Egg Info keeps for it, or its breed.
+  if(world.crate.out.length>1){
+   const names=world.crate.out.map(out=>world.scene.creatureProfiles?.eggNames?.get(out.tray+'/'+out.slot)||
+    world.crate.eggs.find(row=>row.tray===out.tray&&row.slot===out.slot+1)?.name).filter(Boolean);
+   doc.title=t('oddballz.windowTitle.several',{names:names.join(', ')});return;
+  }
   const out=world.crate.out[0];
   const egg=out&&world.crate.eggs.find(row=>row.tray===out.tray&&row.slot===out.slot+1);
   if(!egg){doc.title=t('oddballz.windowTitle.empty');return;}
@@ -1672,8 +1699,10 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   // no canvas is made and a picture draws nothing more.
   let tagLayer=null;
   const showNameTags=()=>{
-   if(!playpen||!nameTags.enabled){tagLayer?.draw([]);return;}
-   (tagLayer??=createBrowserNameTagLayer({host:box,target:canvas,view:win})).draw(oddballzNameTags(playpen.world));
+   if(!playpen||!nameTags.enabled){tagLayer?.draw([]);delete canvas.dataset.tags;return;}
+   const tags=oddballzNameTags(playpen.world);
+   (tagLayer??=createBrowserNameTagLayer({host:box,target:canvas,view:win})).draw(tags);
+   canvas.dataset.tags=tags.map(tag=>tag.name).join('\n'); // the names drawn, one a line, for the browser checks
   };
   const stopNameTags=nameTags.subscribe(whilePlaying(showNameTags));
   lifetime.signal.addEventListener('abort',()=>{
@@ -1691,6 +1720,8 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
     // The Food owners' four sliders, which the original writes at its exit (stage-contents.js, rows 21 to 24).
     playpen?.world.checkpointFoodSliders?.();
    }});
+  // Port addition (egg-copies.js): the copies of eggs the player made lie in the crate after the installed eggs.
+  addOddballzEggCopies(scene);
   // File > Back Up... and Restore... (backup-page.js) ask this playpen to save, and to stop saving before a restore.
   oddballzBackupPlaypen(doc,{checkpoint:()=>releaseProfiles?.checkpointNow?.(),finish:()=>releaseProfiles?.finish?.()});
   if(scene.creatureProfiles?.toyOptions?.get(0x2b)===0){
@@ -1750,6 +1781,9 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    publishStageValue('frame',c?String(playpen.being.state[0]):'');
    publishStageValue('egg',w.crate.out.length?w.egg.code:'');
    publishStageValue('states',`${w.cat.gs.state},${w.cat.sm.state}`);
+   // Port addition (units.js): the eggs out as tray/slot:code, and the creatures drawn with their rectangles.
+   publishStageValue('out',oddballzUnitsOut(w).map(unit=>{const egg=oddballzUnitEgg(w,unit);return `${egg.tray}/${egg.slot}:${unit.egg.code??''}`;}).join(' '));
+   publishStageValue('creatures',(w.allUnits??[w]).filter(unit=>unit.cat.shown&&unit.cat.being).map(({cat})=>{const r=cat.being.rect;return `${cat.code}:${r.left},${r.top},${r.right},${r.bottom}`;}).join(' '));
    const id=playpen.cursor,displaced=mouseDisplaced?.()&&cursors.has(id);
    if(id!==null&&canvas.dataset.cursor!==String(id))displayCursor(id);
    if(displaced&&styles.has(id))hand.draw(image,cursors.get(id),playpen.pointer,styles.get(id).style);
@@ -1762,7 +1796,8 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    const r=box.getBoundingClientRect(),left=Math.ceil(r.left),top=Math.ceil(r.top),width=Math.max(0,Math.floor(r.right)-left),height=Math.max(0,Math.floor(r.bottom)-top);
    const layout=oddballzStageLayout(width,height),{stage}=layout,size=`${stage.width}x${stage.height}`;
    if(!playpen){
-    playpen=createOddballzPlaypen(scene,stage,{retainTrace:false});
+    // Port addition (units.js; owner, 2026-11-23): up to five creatures may be out together.
+    playpen=createOddballzPlaypen(scene,stage,{retainTrace:false,creatures:ODDBALLZ_UNITS_MOST});
     soundWorld=playpen.world;
     const buttons=playpen.world.shelf.staticButtons?.entries;
     if(buttons?.[10]||buttons?.[11])playpen.world.scene.textPlatform=createOddballzTextCanvas(doc,scene);

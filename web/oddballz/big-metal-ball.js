@@ -1,6 +1,7 @@
 import {clearOddballzFilmstrip,oddballzFilmstripIdle,oddballzSpriteEdges,pushOddballzSprite,queueOddballzFilmstrip,setOddballzSpriteRect,stepOddballzFilmstrip,updateOddballzSprite} from './egg.js';
 import {playOddballzPhysicalSound} from './physical-owner.js';
 import {applyOddballzBallDrop,applyOddballzFastBallContacts} from './metal-ball-contacts.js';
+import {oddballzCreatureFor,tellOddballzCreatures} from './units.js';
 
 const word=n=>n<<16>>16;
 const draw=w=>word(w.random.next());
@@ -26,7 +27,7 @@ function updateRollingBall(ball,w){
   if(!ball.field7f75){ball.field7f75=1;queueBallSound(ball,0);}
   queueBallSound(ball,4);
   if(ball.speed>10)applyOddballzFastBallContacts(ball,w);
-  if(roll(w)<2)w.event(75);
+  if(roll(w)<2)tellOddballzCreatures(w,75);
  }else if(ball.field7f75){
   ball.field7f75=0;ball.sound.clear();queueBallSound(ball,1);
  }
@@ -40,16 +41,16 @@ function handleBallEdges(ball,w,edge,nearCat){
  if(edge.leftHolder){
   replaceSequence(ball,'GrabbedA');playOddballzPhysicalSound(ball,98,w.shell);
   ball.field7f73=0;ball.field7f77=0;
-  if(ball.was.field7e49||!ball.field7e49){w.cursor(4,1);w.event(67);}
+  if(ball.was.field7e49||!ball.field7e49){w.cursor(4,1);tellOddballzCreatures(w,67);}
  }else if(edge.enteredHolder){
   playOddballzPhysicalSound(ball,99,w.shell);ball.speed=0;ball.field7f77=0;
-  w.cursor(0,0);w.event(68);
+  w.cursor(0,0);tellOddballzCreatures(w,68);
  }else if(edge.dropped||edge.droppedRight||(!ball.was.field7e47&&ball.field7e47)){
   replaceSequence(ball,'DroppedA');ball.field7f73=0;ball.field7f77=0;
-  if(edge.dropped){w.cursor(0,0);if(ball.speed>50)w.event(71);else if(!nearCat)w.event(70);}
+  if(edge.dropped){w.cursor(0,0);if(ball.speed>50)tellOddballzCreatures(w,71);else if(!nearCat)tellOddballzCreatures(w,70);}
  }else if(edge.grabbed||edge.grabbedRight){
   replaceSequence(ball,'GrabbedA');ball.field7f73=0;ball.speed=0;ball.field7f77=0;
-  if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30).showTip(0x233d);w.event(69);}
+  if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30).showTip(0x233d);tellOddballzCreatures(w,69);}
  }
 }
 
@@ -57,10 +58,11 @@ function kickIdleBall(ball,w){
  if(roll(w)<95)ball.field7f73=word(ball.field7f73-draw(w)%15*14);
  else ball.field7f73=0;
  let dx,dy;
- if(w.cat.holder===null){
-  dx=word(w.cat.middle.x-ball.middle.x);dy=word(w.cat.middle.y-ball.middle.y);
+ const u=oddballzCreatureFor(w,ball),{cat}=u;
+ if(cat.holder===null){
+  dx=word(cat.middle.x-ball.middle.x);dy=word(cat.middle.y-ball.middle.y);
   const divisor=Math.trunc(Math.max(Math.abs(dx),Math.abs(dy))/5)||1;
-  dx=Math.trunc(dx/divisor);dy=Math.trunc(dy/divisor);w.event(76);
+  dx=Math.trunc(dx/divisor);dy=Math.trunc(dy/divisor);u.event(76);
  }else{dx=5-draw(w)%10;dy=5-draw(w)%10;}
  pushOddballzSprite(ball,dx,dy);playOddballzPhysicalSound(ball,3,w.shell);ball.field7f77=1;
 }

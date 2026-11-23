@@ -1,6 +1,6 @@
 import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {BROWSER_PICTURE_MAX_BYTES,validateBrowserPicture} from './browser-picture-storage.js';
-import {installFilePickerStyle,browserCaptionMove} from '../shared/browser-classic-dialog-style.js';
+import {installFilePickerStyle,browserCaptionMove,browserDialogInGameArea} from '../shared/browser-classic-dialog-style.js';
 import {browserPictureKind,browserPngToBmp,browserPictureRgbaBmp} from '../shared/browser-picture-png.js';
 
 // Normalize imported art for the existing native 24-bit bitmap decoder. The
@@ -61,7 +61,7 @@ export function createBrowserPicturePicker({container,area=container,i18n=create
    input.addEventListener('change',async()=>{const current=++version;selected=null;use.disabled=true;const file=input.files?.[0];if(!file)return;status.textContent=t('picturePicker.reading');try{const picture=await normalizeBrowserPicture(file,view,i18n),given=new Uint8Array(await file.arrayBuffer());if(active!==dialog||current!==version)return;selected={picture,upload:browserPictureKind(given)==='bmp'?{name:file.name,bytes:given}:null};status.textContent=file.name;use.disabled=false;}catch(error){if(active===dialog&&current===version)status.textContent=error.message;}});
    use.addEventListener('click',()=>{if(selected)finish(selected);});
    if(gallery){const stored=doc.createElement('button');stored.type='button';stored.className='nd-push';stored.textContent=t('picturePicker.gallery');stored.dataset.pictureGallery='';buttons.prepend(stored);
-    stored.addEventListener('click',async()=>{if(active!==dialog)return;dialog.close();let picture=null;try{picture=await gallery();}catch{}if(active!==dialog)return;if(picture)finish({picture,upload:null});else{dialog.showModal();stored.focus();}});}cancel.addEventListener('click',()=>finish(null));dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});try{dialog.showModal();input.focus();}catch(error){active=null;dialog.remove();reject(error);}
+    stored.addEventListener('click',async()=>{if(active!==dialog)return;dialog.close();let picture=null;try{picture=await gallery();}catch{}if(active!==dialog)return;if(picture)finish({picture,upload:null});else{dialog.showModal();browserDialogInGameArea(dialog,()=>area);stored.focus();}});}cancel.addEventListener('click',()=>finish(null));dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});try{dialog.showModal();browserDialogInGameArea(dialog,()=>area);input.focus();}catch(error){active=null;dialog.remove();reject(error);}
   });
  }
  return{open};

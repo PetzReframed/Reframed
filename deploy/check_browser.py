@@ -24,7 +24,7 @@ def request_start(page, on_timeout=None, *, touch=False):
 def wait_for_licence(panel):
     """The modal opens before its Markdown fetch completes; wait for rendered content."""
     panel.wait_for(state='visible')
-    expect(panel).to_contain_text('Python 3.12', timeout=10000)
+    expect(panel).to_contain_text('Python 3.15', timeout=10000)
 
 
 def close_licence(page):

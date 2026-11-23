@@ -26,6 +26,7 @@ export function initializeOddballzStageContents(world,resources,{measureTextHeig
  for(let id=21;id<=24;id++){const value=stored?.get(id);if(Number.isInteger(value))profile.set(id,value);}
  const context={shelf,crate,stage:world.stage,random:world.random,retail:world.retail,
   stageRoot:'',soundContext,measureTextHeight,resolveSprite:world.resolveSprite,
+  otherEggs:()=>world.allUnits?.length>1?world.allUnits.slice(1).map(unit=>unit.egg):undefined,
   readTicks:()=>Math.trunc((soundContext.readTicks()>>>0)/17),
   readProfileInt:(id,fallback)=>profile.get(id)??fallback};
  const register=(owner,index=0)=>{

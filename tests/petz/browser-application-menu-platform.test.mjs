@@ -227,7 +227,7 @@ test('local file actions use literal catalog captions with stable dispatch and p
 test('File Save Petz, Back Up and Restore close the menu, use page callbacks and retain legacy restrictions',()=>{
  for(const [kind,id,key,alias] of [['save',61402,'menu.file.save_petz','toolbar.save_pets'],['backup',61400,'menu.file.back_up','toolbar.back_up'],['restore',61401,'menu.file.restore','toolbar.restore']]){
   let calls=0;const setup=config=>{const f=fixture(true,{uiConfiguration:config,playerFiles:action=>{assert.equal(action,kind);calls++;}});f.root.children.find(n=>n.textContent==='File')?.fire('click');return[f,f.panel()?.children.find(n=>n.dataset.portCommand===kind)];};
-  const[f,row]=setup({});assert.ok(row);assert.equal(row.textContent,{save:'Save Petz',backup:'Back Up...',restore:'Restore...'}[kind]);row.fire('click');assert.equal(calls,1);assert.equal(f.panel(),undefined);assert.equal(f.sent.filter(([,m])=>m===0x212).length,1);assert.ok(!f.sent.some(([,m])=>m===0x111));
+  const[f,row]=setup({});assert.ok(row);assert.equal(row.textContent,{save:'Save Petz',backup:createBrowserI18n().t('action.backup')+'...',restore:'Restore...'}[kind]);row.fire('click');assert.equal(calls,1);assert.equal(f.panel(),undefined);assert.equal(f.sent.filter(([,m])=>m===0x212).length,1);assert.ok(!f.sent.some(([,m])=>m===0x111));
   for(const restriction of ['menu.file',key,alias,'command.'+id]){const[hidden,hiddenRow]=setup({hidden:[restriction]});assert.equal(hiddenRow,undefined);hidden.binding.dispose();const[disabled,disabledRow]=setup({disabled:[restriction]});if(disabledRow){assert.equal(disabledRow.disabled,true);disabledRow.fire('click');}assert.equal(calls,1);disabled.binding.dispose();}
  }
 });

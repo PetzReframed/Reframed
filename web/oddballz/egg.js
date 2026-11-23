@@ -6,6 +6,7 @@
 // press anywhere on the crate takes it out; it then becomes the egg of the slot under the pointer.
 import {oddballzPressed,oddballzReleased} from './input.js';
 import {x87Double,x87Round,x87Mul,x87Store} from './raster.js';
+import {oddballzUnitBusy,oddballzUnits,tellOddballzCreatures} from './units.js';
 const s16=v=>(v<<16)>>16,half=(a,b)=>Math.trunc((a+b)/2),inside=(r,x,y)=>!(x<r.left||r.right<x||y<r.top||r.bottom<y);
 // The program's constants (DS:42xx, DS:45xx): its 15-digit pi, 2 pi and pi / 2 (as M4's turning tables), the speed
 // below which a sprite stops (0.5), the base friction (0.85; the egg's 0.95), the fastest throw (200.0f), the fastest
@@ -345,8 +346,12 @@ const currentShelfRect=w=>w.shelf?.rect??oddballzShelfRect(w.crate,w.place);
 export const oddballzFunnelX=shelfRect=>Math.trunc((shelfRect.right-0xb4-shelfRect.left)/2)+shelfRect.left;
 // 1150:28e0: open (the funnel sprite shown, "FunlA", in place of the shelf's own funnel frame) or close (put away; both
 // the open and the busy flags cleared). The funnel sprite's rectangle is the funnel's place, z -20000.
-export function openOddballzFunnel(world,open){
+// by (port addition, units.js): the egg or creature whose landing closes the funnel. While another unit's egg is
+// still falling into it, or another creature is still being drawn into it (local 0x25), it stays open and busy for
+// that one, which closes it in its turn; the original has one egg and one Cat.
+export function openOddballzFunnel(world,open,by){
  const {crate,funnel}=world;
+ if(!open&&by&&world.units?.length>1&&world.units.some(({egg,cat})=>(egg!==by&&egg.falling)||(cat!==by&&cat.sm.state===0x25)))return;
  if(!open&&crate.funnel){
   crate.funnel=0;crate.funnelBusy=0;putOddballzSpriteAway(funnel,1,world.shelf);
   // 1018:1f02 draws even without a loaded table (including older bundles).
@@ -362,19 +367,22 @@ export function openOddballzFunnel(world,open){
 // (or, open, plays its sound) while the Cat or a grub dangles near it or the egg is held or let go near it; otherwise an open
 // funnel closes unless something is falling into it.
 export function updateOddballzFunnel(world){
- const {egg,cat}=world,shelf=currentShelfRect(world),e=oddballzSpriteEdges(egg);
+ const shelf=currentShelfRect(world);
  const near=s=>oddballzNearFunnel(shelf,s.middle.x,s.middle.y);
  // 1d15..1d63 resolves each grub before the short-circuit point tests at 22ec..23bf.
  const grubs=world.foodOwners?[world.resolveSprite(9),world.resolveSprite(10),world.resolveSprite(11)]:[];
  // 1150:22a0..22e8: exact local state23, then Cat+30's published point.
  // The legacy creature alias and a separate dangling flag are not native gates.
  const shelfAvailable=world.shelf?.field7f73!==0&&world.shelf?.field7f77!==0&&!world.shelf?.speed;
+ // Port addition (units.js): any creature dangling near, and any creature's egg, as the one of each in the original.
+ const units=oddballzUnits(world);
  let catNear=false;
- if(shelfAvailable&&cat?.sm?.state===0x23){
+ if(shelfAvailable)for(const {cat} of units)if(cat?.sm?.state===0x23){
   const point=cat.being?.middle;if(!point)throw Error('Funnel requires the creature stored point.');
-  catNear=oddballzNearFunnel(shelf,point.x,point.y);
+  catNear||=oddballzNearFunnel(shelf,point.x,point.y);
  }
- const want=shelfAvailable&&(catNear||grubs.some(grub=>grub.sm.state===6&&near(grub))||((egg.held||e.dropped)&&near(egg)));
+ const want=shelfAvailable&&(catNear||grubs.some(grub=>grub.sm.state===6&&near(grub))||
+  units.some(({egg})=>(egg.held||oddballzSpriteEdges(egg).dropped)&&near(egg)));
  if(world.crate.funnel&&(want||world.crate.funnelBusy)){world.shelfSound?.busy();world.note('sound',0x2e);}
  else if(want||world.crate.funnel)openOddballzFunnel(world,want);
 }
@@ -405,7 +413,10 @@ export function pointOddballzEgg(egg,w){
  if(egg.field7e3b)putOddballzSpriteAway(egg,0);
  egg.field7e3b=0;
  const shelf=w.shelf??'shelf',holder=egg.holder;
- const available=egg.takeable&&holder?.type!==3&&holder?.type!==4&&holder!=='limbo'&&holder!=='shelfLimbo';
+ // Port addition (units.js): with several units, an egg sprite at home in the crate takes a press only while its
+ // unit has no egg out (the original's one sprite takes it and is refused by the count of eggs out).
+ const available=egg.takeable&&holder?.type!==3&&holder?.type!==4&&holder!=='limbo'&&holder!=='shelfLimbo'&&
+  !(holder===shelf&&w.allUnits?.length>1&&oddballzUnitBusy(w));
  if(available){
   if(!w.held&&oddballzPressed(shell,'left')&&inside(leftPressRect(egg),x,y)){putOddballzSpriteAway(egg,0);w.grabWait=3;egg.z=ODDBALLZ_Z.held;w.held=1;egg.held=1;egg.hold.started=0;}
   if(egg.held&&oddballzReleased(shell,'left')){
@@ -446,26 +457,26 @@ export function updateOddballzEgg(egg,w){
   const voice=random.next()%2===1?0xb1:0xb0;
   w.note('creature sound list',egg.code);w.note('sound',voice);w.playEggVoice?.(egg.code,voice);
   w.note('sound',0x62);w.playEggSound?.(0x62);
-  if(egg.was.field7e49||!egg.field7e49){w.cursor(5,1);w.event(0x25);}
+  if(egg.was.field7e49||!egg.field7e49){w.cursor(5,1);tellOddballzCreatures(w,0x25);}
  }else if(e.enteredHolder){
-  returnOddballzEgg(w.crate,shell.eggTray,shell.eggSlot,w);w.note('sound',99);w.playEggSound?.(99);w.cursor(0,0);w.event(0x26);
+  returnOddballzEgg(w.crate,shell.eggTray,shell.eggSlot,w);w.note('sound',99);w.playEggSound?.(99);w.cursor(0,0);tellOddballzCreatures(w,0x26);
  }else if(e.dropped){
   w.cursor(0,0);
   if(egg.speed<=ODDBALLZ_SPRITE_PHYSICS.dropMost){
-   if(!oddballzNearFunnel(currentShelfRect(w),egg.middle.x,egg.middle.y))w.event(0x28);
+   if(!oddballzNearFunnel(currentShelfRect(w),egg.middle.x,egg.middle.y))tellOddballzCreatures(w,0x28);
    else{
     clearOddballzFilmstrip(egg.player);for(const name of ODDBALLZ_EGG_FUNNEL_FRAMES)queueOddballzFilmstrip(egg.player,name);
     w.crate.funnelBusy=1;egg.takeable=0;egg.falling=1;w.crate.tray=shell.eggTray<0?w.crate.tray:shell.eggTray;egg.fall=1;egg.z=ODDBALLZ_Z.fallingIntoFunnel;
    }
    egg.speed=0;
-  }else w.event(0x29);
+  }else tellOddballzCreatures(w,0x29);
  // 1158:0608 rechecks +158 inside the three-edge release arm. The
  // other two release edges suppress grabbing but do not drop the egg.
  }else if(!e.droppedRight&&(egg.was.field7e47||!egg.field7e47)&&(e.grabbed||e.grabbedRight)){
   clearOddballzFilmstrip(egg.player);queueOddballzFilmstrip(egg.player,'GrabbedA');
   if(e.grabbed){
    w.cursor(5,1);const voice=random.next()%2===1?0xb1:0xb0;
-   w.note('sound',voice);w.playEggSound?.(voice);w.event(0x27);
+   w.note('sound',voice);w.playEggSound?.(voice);tellOddballzCreatures(w,0x27);
   }
  }
  if(egg.holder===null){
@@ -475,7 +486,7 @@ export function updateOddballzEgg(egg,w){
    const shelf=currentShelfRect(w),{x,y}=egg.middle,drop=ftol(egg.fall),d=s16(oddballzFunnelX(shelf)-x);let nx=x;
    if(d!==0)nx=s16(x+(d>drop?drop:-drop<=d?d:-drop));
    moveOddballzSprite(egg,nx,s16(y+drop),stage);
-   if(shelf.top+0x32<egg.rect.top){egg.takeable=1;egg.falling=0;egg.z=0;putOddballzSpriteAway(egg,1,w.shelf);openOddballzFunnel(w,0);returnOddballzEgg(w.crate,shell.eggTray,shell.eggSlot,w);}
+   if(shelf.top+0x32<egg.rect.top){egg.takeable=1;egg.falling=0;egg.z=0;putOddballzSpriteAway(egg,1,w.shelf);openOddballzFunnel(w,0,egg);returnOddballzEgg(w.crate,shell.eggTray,shell.eggSlot,w);}
    if(!w.crate.funnel){egg.takeable=1;egg.falling=0;egg.z=0;openOddballzFunnel(w,0);}
   }
  }

@@ -43,6 +43,8 @@ export function pointOddballzCreature(w,receiver=w.cat){
 // not frozen (0x65: a right press there thaws it and lifts nothing), and the pickup check's place tests (10e0:5b93)
 // pass at (x, y). The page (app.js) asks between two updates; nothing here changes the game.
 export function oddballzTouchHoldLifts(w,x,y){
+ // Port addition (units.js): with several creatures, the one that took the press.
+ if(w.unit===undefined&&w.allUnits?.length>1)return w.units.some(unit=>oddballzTouchHoldLifts(unit,x,y));
  const cat=w.cat;
  if(!cat?.being||!w.held||!cat.field7e53||cat.held===1||!cat.active||cat.sm.state===0x65)return false;
  if(cat.holder===w.resolveSprite?.(4))return false;

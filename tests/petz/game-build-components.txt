@@ -88,6 +88,7 @@ tests/petz/native-vase-send.test.mjs
 tests/petz/browser-cats-eat-mice-setting.test.mjs
 tests/petz/browser-grow-while-away.test.mjs
 tests/petz/native-behavior-options.test.mjs
+tests/petz/native-behavior-options-started.test.mjs
 tests/petz/browser-behavior-panel.test.mjs
 tests/petz/browser-cheat-room-items.test.mjs
 tests/petz/browser-cheat-room-items-panel.test.mjs
@@ -228,6 +229,7 @@ tests/petz/native-bird-feeder-departure-observer.test.mjs
 tests/petz/native-bird-feeder-departure-placement.test.mjs
 tests/petz/native-breed-load-info.test.mjs
 tests/petz/native-breed-startup-values.test.mjs
+tests/petz/native-bunny-coats.test.mjs
 tests/petz/native-carpet-ground-hole-observer.test.mjs
 tests/petz/native-case-icon-cache.test.mjs
 tests/petz/native-case-skin-ownership.test.mjs
@@ -448,6 +450,7 @@ tests/oddballz/oddballz-scale-bounds.test.mjs
 tests/oddballz/oddballz-food-lnz.test.mjs
 tests/oddballz/oddballz-food-slider.test.mjs
 tests/oddballz/oddballz-food-settings.test.mjs
+tests/oddballz/oddballz-flavor-picker-wheel.test.mjs
 tests/oddballz/oddballz-food-owner.test.mjs
 tests/oddballz/oddballz-named-physical-owner.test.mjs
 tests/oddballz/oddballz-filmstrip-owner-setup.test.mjs
@@ -599,6 +602,7 @@ tests/oddballz/oddballz-shelf-toy-pictures.test.mjs
 tests/shared/browser-backup-core.test.mjs
 tests/oddballz/oddballz-backup.test.mjs
 tests/oddballz/oddballz-backup-page.test.mjs
+tests/shared/browser-backup-reminder.test.mjs
 tests/oddballz/oddballz-game-speed.test.mjs
 tests/oddballz/oddballz-touch-hold-lift.test.mjs
 tests/shared/browser-name-tags.test.mjs
@@ -606,6 +610,12 @@ tests/oddballz/oddballz-name-tags.test.mjs
 tests/oddballz/oddballz-kept-settings.test.mjs
 tests/oddballz/oddballz-kept-playpen.test.mjs
 tests/oddballz/oddballz-grubz-kept.test.mjs
+tests/oddballz/oddballz-units.test.mjs
+tests/oddballz/oddballz-units-rules.test.mjs
+tests/oddballz/oddballz-units-play.test.mjs
+tests/oddballz/oddballz-units-page.test.mjs
+tests/oddballz/oddballz-egg-copies.test.mjs
+tests/oddballz/oddballz-egg-copies-stage.test.mjs
 tests/petz/browser-name-tags-option.test.mjs
 tests/petz/browser-pet-name-tags.test.mjs
 tests/petz/browser-name-tag-frames.test.mjs

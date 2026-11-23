@@ -186,7 +186,7 @@ export function createBrowserAboutBox(doc,source,open=url=>doc.defaultView.open(
 // window fits the game's area with 8-pixel margins, as About's fitted window does, with 14-pixel text and OK 44
 // pixels tall, below the menu bar's 22-pixel row (the overlay's top padding), which it leaves uncovered.
 // The page's Content-Security-Policy blocks <style> elements, so these rules are a constructed sheet.
-const LICENCE_STYLE='[data-licence] .nd-window .nd-push{width:78px;height:28px}@media(max-width:1055.98px){[data-licence] [data-port-about-list]{font-size:14px;line-height:20px}[data-licence] .nd-window .nd-push{height:44px;font-size:14px}[data-licence]{padding-top:30px!important}}';
+const LICENCE_STYLE='[data-licence] .nd-window .nd-push{width:78px;height:28px}@media(max-width:1055.98px){[data-licence] [data-port-about-list]{font-size:14px;line-height:20px}[data-licence] .nd-window .nd-push{height:44px;font-size:14px}[data-licence] .nd-window select.nd-combo{height:44px;font-size:14px;background-position:right 2px center}[data-licence]{padding-top:30px!important}}';
 async function appendModCredits(doc,list,links,t,installedMods,dialog,alive){
  const node=(tag,text)=>{const el=doc.createElement(tag);el.textContent=text;return el;};
  const failure=parent=>{const row=node('div',t('licence.modUnavailable'));row.setAttribute('role','alert');parent.append(row);};
@@ -195,7 +195,7 @@ async function appendModCredits(doc,list,links,t,installedMods,dialog,alive){
  catch{if(alive())failure(list);return;}
  if(!alive()||!packs.length)return;
  const heading=node('div',t('licence.installedMods'));heading.style.fontWeight='bold';heading.style.marginTop='5px';
- const picker=doc.createElement('select');picker.setAttribute('aria-label',heading.textContent);picker.style.maxWidth='100%';
+ const picker=doc.createElement('select');picker.className='nd-combo';picker.setAttribute('aria-label',heading.textContent);picker.style.maxWidth='100%';
  const option=(select,value,label)=>{const row=node('option',label);row.value=value;select.append(row);};
  option(picker,'',t('licence.selectMod'));
  for(const pack of packs)option(picker,pack.key,pack.name+' ('+pack.key+')');
@@ -217,7 +217,7 @@ async function appendModCredits(doc,list,links,t,installedMods,dialog,alive){
   details.textContent='';
   details.append(node('div',t('mods.details.by',{authors:credits.authors.join(', ')})),node('div',t('mods.details.license',{license:credits.license})));
   if(!credits.notices.length)return;
-  noticePicker=doc.createElement('select');noticePicker.setAttribute('aria-label',t('licence.notice'));noticePicker.style.maxWidth='100%';
+  noticePicker=doc.createElement('select');noticePicker.className='nd-combo';noticePicker.setAttribute('aria-label',t('licence.notice'));noticePicker.style.maxWidth='100%';
   option(noticePicker,'',t('licence.selectNotice'));
   for(const [index,notice] of credits.notices.entries())option(noticePicker,String(index),notice.path);
   const text=node('div','');text.style.whiteSpace='pre-wrap';

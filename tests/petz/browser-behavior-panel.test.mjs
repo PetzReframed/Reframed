@@ -55,15 +55,37 @@ test('four tabs with the shared tab row, Dogz first; one list of Goals a tab wit
  // The readable name is shown; the class name is the row's tooltip; a goal's plans are text, not boxes.
  const chase=f.goal('dogz',20015);assert.equal(chase.parentElement.children[1].textContent,'Chase Sprite');assert.equal(chase.parentElement.title,'GoalChaseSprite');
  assert.ok(f.every().some(e=>e.tag==='div'&&e.textContent==='Plans: Cat Nap, In Basket, Metascript, Pick Up Sprite, Swat Sprite'&&e.parentElement.dataset.behaviorList==='catz'));
- assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorGoal).length,67+67+70+59);assert.equal(f.every().filter(e=>e.tag==='input').length,67+67+70+59+4,'the goal boxes and the four Reframed switches are the only boxes: Plans have none');
+ assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorGoal).length,84+83+87+75);assert.equal(f.every().filter(e=>e.tag==='input').length,84+83+87+75+4,'the goal boxes and the four Reframed switches are the only boxes: Plans have none');
  f.api.dispose();
+});
+// Owner, 2026-11-23: the goals of toys and rooms and the reactions the game starts are listed too.
+test('each list goes on, under a heading of their own, with the goals of toys and rooms and with the reactions the game starts; they are boxes like the rest',async()=>{
+ const f=fixture();await f.api.open('behavior');
+ for(const species of NATIVE_BEHAVIOR_SPECIES){
+  const list=f.every().find(e=>e.dataset.behaviorList===species),heads=list.children.filter(e=>e.dataset.behaviorGroup),rows=nativeBehaviorGoals(species);
+  assert.deepEqual(heads.map(e=>[e.dataset.behaviorGroup,e.tag,e.textContent,e.style.fontWeight]),[['toyz','div','Toyz and Rooms','bold'],['started','div','Started by the game','bold']],species);
+  // Each heading stands right before its first row; the rows before the first heading are the goals a pet chooses.
+  const labels=list.children.filter(e=>e.tag==='label'),at=e=>list.children.indexOf(e),first=group=>labels.find(row=>row.children[0].dataset.behaviorGoal===String(rows.find(goal=>goal.group===group).id));
+  assert.equal(at(first('toyz')),at(heads[0])+1);assert.equal(at(first('started')),at(heads[1])+2,'one line of explanation between the heading and its rows');
+  assert.equal(list.children[at(heads[1])+1].textContent,'The game starts these when something happens to a pet. Unticked, that kind of pet skips the reaction and carries on.');
+  assert.ok(at(heads[0])>at(f.goal(species,rows.filter(goal=>goal.group==='goals').at(-1).id).parentElement));
+  for(const goal of rows.filter(goal=>goal.group!=='goals')){const box=f.goal(species,goal.id);assert.equal(box.checked,true);assert.equal(box.disabled,false,goal.name);assert.equal(box.parentElement.children[1].textContent,goal.label);assert.equal(box.parentElement.title,goal.name);}
+ }
+ // A room's goal is there with no room loaded; the Back Yard's is on the dog-kind tabs only.
+ assert.equal(f.goal('catz',20114).parentElement.children[1].textContent,'Family Room: Watch Fire');assert.equal(f.goal('catz',20114).parentElement.title,'familyRoom_watchFire');
+ assert.ok(f.goal('dogz',20113)&&f.goal('pigz',20113));assert.equal(f.goal('catz',20113),undefined);assert.equal(f.goal('bunnyz',20113),undefined);
+ // Cleared like any goal: applied at once, kept by OK, and each tab its own.
+ f.flip(f.goal('catz',20114),false);f.flip(f.goal('dogz',20069),false);f.flip(f.goal('bunnyz',20047),false);await settle();
+ assert.deepEqual(f.settings.snapshot().off,{dogz:[20069],catz:[20114],pigz:[],bunnyz:[20047]});assert.deepEqual([...nativeBehaviorVeto(f.settings.snapshot().off).dogz],[20069]);
+ f.button('OK').fire('click');await settle();await f.api.open('behavior');
+ assert.deepEqual([f.goal('catz',20114).checked,f.goal('dogz',20069).checked,f.goal('bunnyz',20047).checked,f.goal('dogz',20114).checked,f.goal('catz',20069).checked],[false,false,false,true,true]);f.api.dispose();
 });
 test('locked goals are ticked, greyed and cannot be unticked',async()=>{
  const f=fixture();await f.api.open('behavior');
  for(const species of NATIVE_BEHAVIOR_SPECIES){
-  const locked=nativeBehaviorGoals(species).filter(goal=>goal.locked);assert.equal(locked.length,10);
+  const locked=nativeBehaviorGoals(species).filter(goal=>goal.locked);assert.equal(locked.length,8);
   for(const goal of locked){const box=f.goal(species,goal.id);assert.equal(box.checked,true);assert.equal(box.disabled,true,goal.name);assert.equal(box.parentElement.dataset.behaviorLocked,'true');assert.equal(box.parentElement.children[1].className,'nd-disabled');}
-  assert.equal(f.every().filter(e=>e.tag==='div'&&e.textContent==='Always on'&&e.parentElement.dataset.behaviorList===species).length,10);
+  assert.equal(f.every().filter(e=>e.tag==='div'&&e.textContent==='Always on'&&e.parentElement.dataset.behaviorList===species).length,8);
   assert.equal(nativeBehaviorGoals(species).filter(goal=>!goal.locked).every(goal=>f.goal(species,goal.id).disabled===false),true);
  }
  // A change event forced on a locked box changes nothing.
@@ -96,7 +118,7 @@ test('Cancel puts back what the window opened with; the caption X and Escape kee
 test('Enable all and Disable all are on every tab; Disable all unticks that tab\'s unlocked goals in one change and leaves locked rows, other tabs and Reframed alone; Enable all restores; Cancel puts back',async()=>{
  const f=fixture();f.settings.apply({off:{dogz:[20081]}});f.services.neglectOffline.set(true);await f.api.open('behavior');
  const inside=(key,name)=>{const out=[];const visit=n=>{for(const c of n.children){out.push(c);visit(c);}};visit(f.panel(key));return out.find(e=>e.tag==='button'&&e.textContent===name);};
- const boxes=key=>nativeBehaviorGoals(key).map(goal=>[goal,f.goal(key,goal.id)]),clearable=key=>nativeBehaviorGoals(key).filter(goal=>!goal.locked).map(goal=>goal.id);
+ const boxes=key=>nativeBehaviorGoals(key).map(goal=>[goal,f.goal(key,goal.id)]),clearable=key=>nativeBehaviorGoals(key).filter(goal=>!goal.locked).map(goal=>goal.id).sort((a,b)=>a-b);
  for(const key of NATIVE_BEHAVIOR_SPECIES){
   const on=inside(key,'Enable all'),off=inside(key,'Disable all');assert.ok(on&&off,key);assert.deepEqual([on.className,off.className,on.disabled,off.disabled,on.dataset.behaviorAll,off.dataset.behaviorAll],['nd-push','nd-push',false,false,'on','off']);
   // In the Goals box, in a row of their own above the list: no group box of their own.
@@ -106,7 +128,7 @@ test('Enable all and Disable all are on every tab; Disable all unticks that tab\
  assert.equal(f.every().filter(e=>e.tag==='fieldset').length,6,'four Goals boxes and the two Reframed ones: the buttons added none');
  const before=f.applied.length;inside('catz','Disable all').fire('click');await settle();
  assert.equal(f.applied.length,before+1,'one change, not one a box');
- assert.deepEqual(f.settings.snapshot().off,{dogz:[20081],catz:clearable('catz'),pigz:[],bunnyz:[]});assert.equal(clearable('catz').length,57);
+ assert.deepEqual(f.settings.snapshot().off,{dogz:[20081],catz:clearable('catz'),pigz:[],bunnyz:[]});assert.equal(clearable('catz').length,75,'the toy, room and game-started rows are in the list, so the pair sets them too');
  for(const [goal,box] of boxes('catz'))assert.equal(box.checked,goal.locked,goal.name);
  for(const [goal,box] of boxes('catz'))if(goal.locked)assert.equal(box.disabled,true);
  for(const key of ['pigz','bunnyz'])assert.ok(boxes(key).every(([,box])=>box.checked===true),key);assert.equal(f.goal('dogz',20081).checked,false);assert.equal(f.goal('dogz',20015).checked,true);
@@ -118,7 +140,7 @@ test('Enable all and Disable all are on every tab; Disable all unticks that tab\
  assert.deepEqual(f.settings.snapshot().off,{dogz:[20081],catz:[],pigz:[],bunnyz:[]});assert.ok(boxes('catz').every(([,box])=>box.checked===true));
  // Enable all on a tab with a cleared goal ticks it; the other tabs stay.
  inside('pigz','Disable all').fire('click');inside('dogz','Enable all').fire('click');await settle();
- assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[],pigz:clearable('pigz'),bunnyz:[]});assert.equal(clearable('pigz').length,60);
+ assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[],pigz:clearable('pigz'),bunnyz:[]});assert.equal(clearable('pigz').length,79);
  // Cancel puts back what the window opened with.
  f.button('Cancel').fire('click');await settle();assert.equal(f.overlay(),undefined);assert.deepEqual(f.settings.snapshot().off,{dogz:[20081],catz:[],pigz:[],bunnyz:[]});assert.equal(f.services.neglectOffline.enabled,true);
  // X and Escape keep.
@@ -149,8 +171,8 @@ test('Goals Reframed has its own Enable all and Disable all, independent of the 
  assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[],pigz:[],bunnyz:[]},'no goal box moved');
  assert.deepEqual([f.services.neglectPutAway.enabled,f.services.neglectOffline.enabled,f.services.growWhileAway.enabled],[true,false,false],'Extra Options is not touched');
  // The Goals pair of the same tab leaves Goals Reframed alone, both ways.
- press(goalsBox('catz'),'Disable all');await settle();assert.equal(f.settings.snapshot().off.catz.length,57);assert.equal(f.services.catsEatMice.enabled,true);assert.equal(f.switchBox('catsEatMice').checked,true);
- press(reframed,'Disable all');await settle();assert.equal(f.services.catsEatMice.enabled,false);assert.equal(f.settings.snapshot().off.catz.length,57,'the cleared goals stay cleared');
+ press(goalsBox('catz'),'Disable all');await settle();assert.equal(f.settings.snapshot().off.catz.length,75);assert.equal(f.services.catsEatMice.enabled,true);assert.equal(f.switchBox('catsEatMice').checked,true);
+ press(reframed,'Disable all');await settle();assert.equal(f.services.catsEatMice.enabled,false);assert.equal(f.settings.snapshot().off.catz.length,75,'the cleared goals stay cleared');
  press(goalsBox('catz'),'Enable all');await settle();assert.deepEqual(f.settings.snapshot().off.catz,[]);assert.equal(f.services.catsEatMice.enabled,false);
  assert.deepEqual([f.services.neglectPutAway.enabled,f.services.neglectOffline.enabled,f.services.growWhileAway.enabled],[true,false,false]);
  // Cancel restores those switches too; X and Escape keep.

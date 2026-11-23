@@ -80,7 +80,7 @@ CASES = [
 ]
 # The page's own modal dialogs: held to the screen, not to the game frame.
 PAGE_DIALOGS = [
-    ('back-up', 'File', 'Back Up...', 'dialog[data-player-transfer]'),
+    ('back-up', 'File', json.loads((ROOT / 'web' / 'content' / 'ui-en.json').read_text(encoding='utf-8'))['action.backup'] + '...', 'dialog[data-player-transfer]', '.nd-close'),  # File > Backup..., by its text's key; its last button is Download, so it is closed by the caption's X
     ('screen-saver-message', 'Options', 'Screen Saver Options...', 'dialog[data-native-error-dialog]'),
     ('report-a-bug', 'Help', 'Report a Bug...', 'dialog[data-bug-report]'),
 ]
@@ -226,15 +226,18 @@ def check_dialog(page, size, case, out, findings, phone):
 
 
 def check_page_dialog(page, size, case, out, findings):
-    name, menu, item, selector = case
+    name, menu, item, selector, *closer = case
     label = f'{size[0]}x{size[1]} {name}'; row = {}
     choose(page, menu, item); settle(page, selector)
     m = page.evaluate('s=>phoneFrame.measure(s)', selector); row['opened'] = m; page.screenshot(path=str(out / f'{name}.png'))
     if not inside(m['dialog'], m['screen']): findings.append(f'{label}: outside the screen'); row['beyond'] = beyond(m['dialog'], m['screen'])
     b = page.evaluate('([s,c])=>phoneFrame.reach(s,c)', [selector, None]); row['pressed'] = b
     if not (b and inside(b, m['screen']) and b['onTop']): findings.append(f'{label}: its last button cannot be brought onto the screen')
+    if closer:
+        b = page.evaluate('([s,c])=>phoneFrame.reach(s,c)', [selector, closer[0]]); row['closer'] = b
+        if not (b and inside(b, m['screen']) and b['onTop']): findings.append(f'{label}: its closing button cannot be brought onto the screen')
     try: page.touchscreen.tap(b['x'], b['y']); page.locator(selector).first.wait_for(state='detached', timeout=15000); row['closed'] = True
-    except Exception as error: findings.append(f'{label}: pressing its last button did not close it'); row['error'] = str(error)[:300]; close_left_open(page)
+    except Exception as error: findings.append(f'{label}: pressing its closing button did not close it'); row['error'] = str(error)[:300]; close_left_open(page)
     return row
 
 

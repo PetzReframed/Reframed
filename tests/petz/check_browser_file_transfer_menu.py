@@ -8,8 +8,15 @@ from tests.petz.check_browser_native_options import start
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.native_manual_close import GAME_FILE_MENU
 from tests.petz.check_browser_player_backup import STORES, STORE_PHOTO, PHOTO, STORAGE, SAVED_PET
+from tests.petz.backup_window_download import press_download, download_button, UI
 
 ROOT=Path(__file__).parents[2]
+# The Backup window as the page draws it: its status line; the Download button (tag, classes, disabled, width, height)
+# and its look; the drop-down (class, computed appearance); the window's rectangle; and how far the window's centre is
+# from the centre of the shown game area (the game area from the game view's top down, inside the browser window).
+WINDOW="""()=>{const d=document.querySelector('[data-player-transfer=backup]'),b=[...d.querySelectorAll('.nd-msg-buttons>*')].find(x=>x.textContent==='Download'),s=d.querySelector('label[data-export-target] select'),r=d.getBoundingClientRect(),q=b.getBoundingClientRect(),c=getComputedStyle(b);
+ const g=document.querySelector('[data-game-view] [aria-label="Petz game"]').getBoundingClientRect(),v=document.querySelector('[data-game-view]').getBoundingClientRect(),left=Math.max(0,g.left),top=Math.max(0,g.top,v.top),right=Math.min(innerWidth,g.right),bottom=Math.min(innerHeight,g.bottom);
+ return{status:d.querySelector('[role=status]').textContent,download:[b.tagName,b.className,b.disabled,q.width,q.height],look:[c.padding,c.lineHeight,c.fontWeight,c.boxShadow,c.color,c.textDecorationLine,q.left-r.left,q.top-r.top],combo:[s.className,getComputedStyle(s).appearance],rect:[r.left,r.top,r.width,r.height],centre:[(r.left+r.right)/2-(left+right)/2,(r.top+r.bottom)/2-(top+bottom)/2]};}"""
 
 def file_panel(page, kind):
  page.locator(GAME_FILE_MENU).click()
@@ -35,7 +42,7 @@ def run(browser, origin, runtime, out, with_editor=False):
   page,errors,poll,_=start(context,origin,runtime)
   print(runtime,'source-started',flush=True)
   assert page.get_by_text('Development build.',exact=False).count()==0
-  assert page.get_by_role('button',name='Back Up',exact=True).count()==0
+  assert page.get_by_role('button',name=UI['action.backup'],exact=True).count()==0
   assert page.get_by_role('button',name='Restore',exact=True).count()==0
   # Existing storage boundary proof also covers playscenes, duplicate names,
   # rejected archives, exact bytes and signed file times.
@@ -48,9 +55,17 @@ def run(browser, origin, runtime, out, with_editor=False):
    from tests.petz.check_browser_player_backup import save_playscene
    saved_scene=save_playscene(page,poll)
   page.evaluate(STORE_PHOTO,list(PHOTO))
-  panel=file_panel(page,'backup');download=panel.get_by_role('link',name='Download',exact=True)
-  with page.expect_download(timeout=60000) as pending:download.click()
-  downloaded=pending.value;data=Path(downloaded.path()).read_bytes();result['filename']=downloaded.suggested_filename
+  # Opening the window makes nothing: no status line, Download a classic push button that can be pressed, as wide and
+  # as high under the pointer as at rest, and the window in the middle of the game area, moved by its caption.
+  panel=file_panel(page,'backup');download=download_button(panel)
+  result['window']=window=page.evaluate(WINDOW);page.screenshot(path=str(out/'backup-opened.png'))
+  assert window['status']=='' and window['download']==['BUTTON','nd-push',False,75,23] and window['combo']==['nd-combo','none'],window
+  assert abs(window['centre'][0])<=1 and abs(window['centre'][1])<=1,window
+  download.hover();hovered=page.evaluate(WINDOW);assert hovered['rect']==window['rect'] and hovered['download']==window['download'] and hovered['look']==window['look'],(window,hovered)
+  caption=panel.locator('.nd-caption').bounding_box();page.mouse.move(caption['x']+60,caption['y']+8);page.mouse.down();page.mouse.move(caption['x']+160,caption['y']+48,steps=4);page.mouse.up()
+  moved=page.evaluate(WINDOW);assert [round(moved['rect'][0]-window['rect'][0]),round(moved['rect'][1]-window['rect'][1])]==[100,40],(window,moved)
+  downloaded,result['presses']=press_download(page,panel);data=Path(downloaded.path()).read_bytes();result['filename']=downloaded.suggested_filename
+  assert page.evaluate(WINDOW)['download']==window['download'],'Download is the same button after the download'
   with zipfile.ZipFile(io.BytesIO(data)) as archive:
    assert archive.read('Pets/'+SAVED_PET.name)==SAVED_PET.read_bytes()
    assert archive.read('Photos/petz0.bmp')==PHOTO
@@ -62,19 +77,21 @@ def run(browser, origin, runtime, out, with_editor=False):
   # backup.json, every pet in Petz 4's version), says it is no backup and lists what is left out; then Petz 5 again.
   choice=panel.locator('label[data-export-target] select');settled="()=>!document.querySelector('[data-player-transfer=backup] select').disabled"
   assert choice.evaluate('s=>[s.value,[...s.options].map(o=>o.textContent)]')==['petz5',['Petz 5','Petz 4']]
-  choice.select_option('petz4');page.wait_for_function(settled,timeout=60000);said=panel.inner_text();page.screenshot(path=str(out/'backup-petz4.png'))
-  assert 'not a backup' in said and 'Left out' in said and page.evaluate("()=>localStorage.getItem('petz-port.export-target')")=='petz4',said
+  # Changing the choice makes nothing either: its note shows, the status line is empty, and Download waits for a press.
+  choice.select_option('petz4');page.wait_for_function(settled,timeout=60000);noted=panel.inner_text()
+  assert 'not a backup' in noted and 'Left out' not in noted and panel.locator('[role=status]').inner_text()=='' and download.is_enabled() and page.evaluate("()=>localStorage.getItem('petz-port.export-target')")=='petz4',noted
+  made,_=press_download(page,panel);said=panel.inner_text();page.screenshot(path=str(out/'backup-petz4.png'))
+  assert 'not a backup' in said and 'Left out' in said,said
   result['petz4']={'text':said,'members':None}
-  if download.count():
-   with page.expect_download(timeout=60000) as pending:download.click()
-   assert pending.value.suggested_filename.startswith('petz-4-files-'),pending.value.suggested_filename
-   with zipfile.ZipFile(io.BytesIO(Path(pending.value.path()).read_bytes())) as archive:
-    names=archive.namelist();result['petz4']['members']=names
-    assert names and 'backup.json' not in names and all(n.split('/')[0] in ('Adopted Petz','PetzPix','Resource') for n in names),names
-    assert archive.read('PetzPix/petz0.bmp')==PHOTO
-    for n in names:
-     if n.startswith('Adopted Petz/'):assert archive.read(n)[0x318:0x31c]==bytes([2,0,0xcb,0x0a]),n
-  choice.select_option('petz5');page.wait_for_function(settled,timeout=60000);download.wait_for(state='visible');assert page.evaluate("()=>localStorage.getItem('petz-port.export-target')") is None
+  assert made.suggested_filename.startswith('petz-4-files-'),made.suggested_filename
+  with zipfile.ZipFile(io.BytesIO(Path(made.path()).read_bytes())) as archive:
+   names=archive.namelist();result['petz4']['members']=names
+   assert names and 'backup.json' not in names and all(n.split('/')[0] in ('Adopted Petz','PetzPix','Resource') for n in names),names
+   assert archive.read('PetzPix/petz0.bmp')==PHOTO
+   for n in names:
+    if n.startswith('Adopted Petz/'):assert archive.read(n)[0x318:0x31c]==bytes([2,0,0xcb,0x0a]),n
+  choice.select_option('petz5');page.wait_for_function(settled,timeout=60000);assert panel.locator('[role=status]').inner_text()=='' and download.is_enabled() and 'Left out' not in panel.inner_text()
+  assert page.evaluate("()=>localStorage.getItem('petz-port.export-target')") is None
   page.screenshot(path=str(out/'backup.png'));panel.get_by_role('button',name='Close',exact=True).click()
   panel=file_panel(page,'restore');panel.get_by_role('button',name='Close',exact=True).click()
   assert page.evaluate('entryModule.applicationSession.snapshot().phase')=='playing'

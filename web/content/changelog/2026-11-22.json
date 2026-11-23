@@ -79,6 +79,10 @@
     {
       "type": "fix",
       "message": "A click on a window's button or close box, or a key press in the game, at the very moment your petz were being saved is no longer ignored: it now takes effect as soon as the save is done. This could happen right after closing a file picker or the Picture Gallery."
+    },
+    {
+      "type": "tweak",
+      "message": "The licence page now names Python 3.15, the version the game's server runs on."
     }
   ]
 }

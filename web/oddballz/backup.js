@@ -45,7 +45,7 @@ import {GAME_BACKUP_LIST,GAME_BACKUP_FORMATS,backupExactKeys as exactKeys,backup
 import {LOCAL_FILE_LIMITS} from '../shared/browser-local-files-core.js';
 import {localFileKey} from '../shared/browser-local-files-store-core.js';
 import {browserPhotoBackupEntries} from '../shared/browser-native-photo-storage.js';
-import {oddballzBackupRowName,oddballzSettingsKey} from './storage.js';
+import {oddballzBackupRowName,oddballzSettingsKey,oddballzEggCopiesText} from './storage.js';
 import {checkOddballzLocalFile,checkOddballzLocalFileHead,oddballzSongName,oddballzSongPath} from './local-files-types.js';
 export const ODDBALLZ_BACKUP_FORMAT=GAME_BACKUP_FORMATS.oddballz,ODDBALLZ_BACKUP_VERSION=1;
 export const ODDBALLZ_BACKUP_GAME_MEMBER='Oddballz/Game/saved.json',ODDBALLZ_BACKUP_GAME_FORMAT='oddballz-saved-rows';
@@ -110,6 +110,7 @@ export function oddballzBackupRowValid(row){
   (row.paintBallIds===undefined||Array.isArray(row.paintBallIds)&&row.paintBallIds.length<=limits.rowValues&&row.paintBallIds.every(ball=>whole(ball)&&ball>=0));
  if(id.startsWith('toy/')){
   const value=row.value;
+  if(id==='toy/203')return exactKeys(row,['id','value'])&&oddballzEggCopiesText(value)&&value.length<=limits.textLength; //the egg copies (egg-copies.js)
   return TOY.test(id)&&exactKeys(row,['id','value'])&&(Number.isFinite(value)||text(value)&&value.length<=limits.textLength||typeof value==='boolean'||
    TOY_WORDS.test(id)&&Array.isArray(value)&&value.length<=limits.rowValues&&value.every(Number.isInteger));
  }

@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {pointOddballzFlavorPicker} from '../../web/oddballz/flavor-picker.js';
+
+// The Flavorizer's open colour list (1150:69b1): six rows of a ring of `count` colours, row 0 holding +7f75.
+function openPicker(count=16,first=3){
+ const rect=(left,top,right,bottom)=>({left,top,right,bottom});
+ const picker={field7f7b:1,field7f79:5,field7f77:0,field7f7d:0,field7f7f:0,field7f73:count,field7f75:first,held:0,
+  slotBounds:rect(0,200,40,240),popupBounds:rect(50,50,150,250),arrows:[rect(60,60,140,70),rect(60,230,140,240)],
+  swatches:Array.from({length:6},(_,i)=>rect(60,80+i*25,140,100+i*25)),selectors:Int16Array.from({length:6},(_,i)=>(first+i)%count)};
+ const w={shell:{x:[100,100],y:[150,150],left:[0,0]},grabWait:0,held:1,flavorWheel:0};
+ return{picker,w,rows:()=>[...picker.selectors]};
+}
+
+test('the wheel turns the open colour list one row a notch, as its arrows move it, and wraps round the ring',()=>{
+ const f=openPicker();
+ f.w.flavorWheel=1;pointOddballzFlavorPicker(f.picker,f.w);
+ assert.deepEqual(f.rows(),[4,5,6,7,8,9]);assert.equal(f.picker.field7f75,4);assert.equal(f.w.flavorWheel,0,'the notches are used once');
+ f.w.flavorWheel=-2;pointOddballzFlavorPicker(f.picker,f.w);
+ assert.deepEqual(f.rows(),[2,3,4,5,6,7]);
+ f.w.flavorWheel=-3;pointOddballzFlavorPicker(f.picker,f.w);
+ assert.deepEqual(f.rows(),[15,0,1,2,3,4],'up past the first colour comes round to the last');
+ // The held-arrow tick count is the arrows' own: the wheel leaves it alone.
+ assert.equal(f.picker.field7f77,0);
+});
+
+test('without a wheel notch the list stays, and a wild count of notches turns at most once round',()=>{
+ const f=openPicker(16,3),before=f.rows();
+ pointOddballzFlavorPicker(f.picker,f.w);assert.deepEqual(f.rows(),before);
+ f.w.flavorWheel=1000;pointOddballzFlavorPicker(f.picker,f.w);assert.deepEqual(f.rows(),before,'sixteen rows of sixteen come back to the start');
+});

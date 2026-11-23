@@ -5,6 +5,7 @@
 import {oddballzCatInEgg} from './states.js';
 import {keepOddballzPreference} from './storage.js';
 import {oddballzSurfaceRgba} from './playpen.js';
+import {oddballzUnitEgg,oddballzUnitsOut} from './units.js';
 import {stampBrowserNameTags,BROWSER_NAME_TAG_ROOM} from '../shared/browser-name-tags.js';
 // The choice, kept in Oddballz's preferences (storage: storage.js's; none keeps it for the visit); set() tells its
 // listeners, so a change shows at once.
@@ -23,8 +24,9 @@ export function createOddballzNameTagsSetting(storage){
  });
 }
 // The creature's name as Egg Info shows it (egg-info.js: the name kept for the egg that is out), or '' without one.
-export function oddballzCreatureName(world){
- const out=world.crate?.out?.[0];
+// unit (port addition, units.js): one of several creature units, named by the egg it has out.
+export function oddballzCreatureName(world,unit=world){
+ const out=unit===world?world.crate?.out?.[0]:oddballzUnitEgg(world,unit);
  return out?world.scene?.creatureProfiles?.eggNames?.get(out.tray+'/'+out.slot)??'':'';
 }
 // The top of a creature's head where it is drawn: the head key ball ([Key Balls], model.keyBalls.head) of its pose,
@@ -39,15 +41,21 @@ export function oddballzHeadTop(being,point={x:being.rect.left,y:being.rect.top}
 // shown, and with the lights off only an owner the dark still shows) and it has a name. In its egg it has none; held
 // or carried it keeps its tag.
 export function oddballzNameTags(world){
- const cat=world.cat,name=oddballzCreatureName(world);
- if(!name||!cat?.shown||!cat.being||oddballzCatInEgg(cat)||!((world.lightsOn??true)||cat.field67))return[];
- const head=oddballzHeadTop(cat.being);
- return head?[{name,x:head.x,y:head.y}]:[];
+ const tags=[];
+ // Port addition (units.js): every creature that is out has its tag.
+ for(const unit of world.allUnits?.length>1?oddballzUnitsOut(world):[world]){
+  const cat=unit.cat,name=oddballzCreatureName(world,unit);
+  if(!name||!cat?.shown||!cat.being||oddballzCatInEgg(cat)||!((world.lightsOn??true)||cat.field67))continue;
+  const head=oddballzHeadTop(cat.being);
+  if(head)tags.push({name,x:head.x,y:head.y});
+ }
+ return tags;
 }
 // A photo with the Name tags box ticked (camera.js): the creature's tag in the photo's own pixels, or null (no name, or
 // the egg). bounds is the photo's rectangle on the stage; its top moves up until the tag has its room above the head.
-export function oddballzPhotoTag(world,catRect,bounds){
- const name=oddballzCreatureName(world),head=name?oddballzHeadTop(world.cat.being,{x:catRect.left,y:catRect.top}):null;
+// unit: the creature photographed, when it is one of several (camera.js).
+export function oddballzPhotoTag(world,catRect,bounds,unit=world){
+ const name=oddballzCreatureName(world,unit),head=name?oddballzHeadTop(unit.cat.being,{x:catRect.left,y:catRect.top}):null;
  if(!head)return null;
  bounds.top=Math.min(bounds.top,Math.floor(head.y)-BROWSER_NAME_TAG_ROOM);
  return{name,x:head.x-bounds.left,y:head.y-bounds.top};
@@ -55,9 +63,11 @@ export function oddballzPhotoTag(world,catRect,bounds){
 // Lays a photo's tag (surface.tag, set by the camera) over the photo's colours: the photo is then shown and kept from
 // surface.rgba, not from its palette indices, and a pixel the tag took is not a clear pixel of a Transparent photo.
 export function tagOddballzPhoto(doc,surface,palette){
- if(!surface?.tag)return;
+ // surface.tags: the tags of a photo of several creatures (camera.js).
+ const tags=surface?.tags??(surface?.tag?[surface.tag]:null);
+ if(!tags?.length)return;
  const rgba=oddballzSurfaceRgba(surface,palette);
- const taken=stampBrowserNameTags(rgba,surface.width,surface.height,[surface.tag],{createCanvas:(width,height)=>Object.assign(doc.createElement('canvas'),{width,height})});
+ const taken=stampBrowserNameTags(rgba,surface.width,surface.height,tags,{createCanvas:(width,height)=>Object.assign(doc.createElement('canvas'),{width,height})});
  if(!taken)return;
  surface.rgba=rgba;
  if(surface.clear)for(let i=0;i<taken.length;i++)if(taken[i])surface.clear[i]=0;

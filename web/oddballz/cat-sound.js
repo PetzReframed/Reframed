@@ -32,10 +32,11 @@ export function playOddballzCatSound({cat,shell},id){
 
 // 10e0:0dd6 (+230) replaces the Cat table with the selected egg's
 // *_snd.txt, then admits the request from Cat +983b on the same device.
-export function playOddballzEggVoice({cat,scene,shelfSound,shell},code,id){
+export function playOddballzEggVoice({cat,scene,shelfSound,shell,unit},code,id){
  if(cat.sound&&scene.catSoundTables){
   const lower=code.toLowerCase();
-  shelfSound.selectEgg(code);
+  // Port addition (units.js): a unit after the first selects its egg beside the others' (shelf-sound.js).
+  if(unit)shelfSound.selectEgg(code,unit);else shelfSound.selectEgg(code);
   cat.sound.setup(scene.catSoundTables.get('\\ptzfiles\\odd\\'+lower+'\\'+lower+'_snd.txt')??null,'');
   const d=cat.sound.requestDefaults,request=cat.eggVoiceRequest??={};
   Object.assign(request,{loop:d.field3a,pan:d.field3c,pitch:d.field40,volume:d.field44,id,filenameFlag:0});
@@ -57,6 +58,7 @@ export function initializeOddballzTrayVoices(w){
  const newEggSlots=[];
  if(!w.debugWord){
   for(const egg of eggs){
+   if(egg.key)continue; // Port addition (egg-copies.js): a copy the player made is no newly installed egg.
    const slot=egg.slot-1,key=egg.tray+'/'+slot+'/137';
    if((integers?.get(key)??1)===0)continue;
    newEggSlots.push({tray:egg.tray,slot});

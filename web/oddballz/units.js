@@ -1,0 +1,120 @@
+// Port addition (docs oddballz.md, "Several creatures out"). The original was written with a count of creatures (shell
+// +40c) and never run with more than one: outside the Cat's own code everything speaks to the one global Cat
+// (DAT_11d8_82d8). Here a creature with what is its own (its egg sprite, its Brain tables, its shape percentages) is a
+// unit, and the Cat's routines, which all take the world, are given a view of the world instead: an object whose
+// prototype is the world. What a unit owns is found on its view; everything else is read through to the world. The
+// first unit's parts stay on the world itself (world.cat, world.egg, world.brain ...). While it is the only unit it
+// is the world itself, so a playpen with one creature runs exactly as it did, on the same object; it is given a view
+// that owns only its sprite lookup when a second unit is made (world.js).
+//
+// Which world a routine is given says who is meant. The frame, the shelf and the toys hold the world: "the room". A
+// creature's routines hold that creature's view, and w.cat, w.egg, w.event(n) there are its own.
+// The tests load this module from a file; a browser never does.
+const GUARDED=import.meta.url.startsWith('file:');
+// The world's own words that a creature's routines write (the hand's claim in pointer.js, states.js, cat-attachment.js
+// and the egg; the grab wait; the Light Switch pressed by a creature). An assignment through a view would make a
+// field on the view and leave the world's as it was, so on a view these three pass on to the world.
+export const ODDBALLZ_VIEW_FORWARDS=Object.freeze(['held','grabWait','lightsOn']);
+// index: the unit's number (0 for the first). fill(view) puts on the view what the unit owns. In the tests, never in
+// a browser, the finished view takes no new field: a write of a world field that is not forwarded then throws a
+// TypeError where it happens instead of being lost on the view.
+export function createOddballzCreatureView(world,index,fill){
+ const view=Object.create(world,{unit:{value:index}});
+ for(const name of ODDBALLZ_VIEW_FORWARDS)Object.defineProperty(view,name,{get(){return world[name];},set(value){world[name]=value;}});
+ fill?.(view);
+ if(GUARDED)Object.preventExtensions(view);
+ return view;
+}
+// The most creatures out at once: the original's own table of creature types (DS:476a) and its list of eggs out
+// (1150:3033) hold five. A playpen allows one unless crate.most says more (world.js, option creatures).
+export const ODDBALLZ_UNITS_MOST=5;
+// The selected egg (shell +210/+212, eggTray and eggSlot) is one pair in the shell. A unit after the first has its
+// own pair on a view of the shell; the three shell words a creature or its egg writes (the command for the page,
+// +4, and the two words of the egg it names) pass on to the shell, and the rest is read through.
+export const ODDBALLZ_SHELL_FORWARDS=Object.freeze(['field4','field20c','field20e']);
+export function createOddballzShellView(shell){
+ const view=Object.create(shell,{eggTray:{value:-1,writable:true,enumerable:true},eggSlot:{value:-1,writable:true,enumerable:true}});
+ for(const name of ODDBALLZ_SHELL_FORWARDS)Object.defineProperty(view,name,{get(){return shell[name];},set(value){shell[name]=value;}});
+ if(GUARDED)Object.preventExtensions(view);
+ return view;
+}
+// The units in play: the first always, as the one creature always is, and each other one while its egg is out of
+// the crate (world.js keeps the list). A world put together without a list (the tests' own small worlds) is its own
+// one unit.
+export const oddballzUnits=w=>w.units??[w];
+// A unit has an egg out: the entry it put on the crate's list of eggs out (1150:3033) is still there. The tray and
+// slot alone would not say so, since another unit may take the same egg later.
+export const oddballzUnitBusy=w=>!!w.unitEntries&&w.crate.out.includes(w.unitEntries[w.unit??0]);
+// The units that have an egg out, for the page (title, camera, name tags, Egg Info): in the order they were made.
+// With one unit made it is the world when the crate lists an egg out, as the page asked before there were units.
+export const oddballzUnitsOut=world=>world.allUnits?.length>1?world.allUnits.filter(unit=>oddballzUnitBusy(unit)):world.crate?.out?.length?[world]:[];
+// The tray and slot (from 0) of the egg a unit has out: its own selected pair, or the crate's first with one unit.
+export const oddballzUnitEgg=(world,unit)=>world.allUnits?.length>1?{tray:unit.shell.eggTray,slot:unit.shell.eggSlot}:world.crate.out[0];
+// "An egg is out" as the Cat in its egg asks it (1150:2fe3): once a second unit exists, this unit's own egg.
+export const oddballzOwnEggOut=w=>w.allUnits?.length>1?oddballzUnitBusy(w):w.crate.out[0]??null;
+// The creature a toy, a Food owner or the shelf means where the original reads the global Cat. Asked by a creature's
+// own routine: that creature. Asked by the room: the creature that has the toy in its mouth or carries it, or whose
+// eye it is; else the nearest creature that is shown; else the first.
+export function oddballzCreatureFor(w,toy){
+ if(w.unit!==undefined||!w.units)return w;
+ const units=w.units;
+ if(units.length===1||!toy)return units[0];
+ for(const unit of units){const cat=unit.cat;if(cat.attachedType===toy.type||toy.holder===cat||toy.eyeCat===cat)return unit;}
+ let best=units[0],least=Infinity;const at=toy.middle;
+ if(at)for(const unit of units){
+  const cat=unit.cat;if(!cat.shown)continue;
+  const dx=cat.middle.x-at.x,dy=cat.middle.y-at.y,distance=dx*dx+dy*dy;
+  if(distance<least){least=distance;best=unit;}
+ }
+ return best;
+}
+// What a toy's scan over the sprite types meets at type 8 (a creature) and type 14 (its egg). With one unit, the
+// sprite the toy's own lookup found, as in the original; with several, each unit's.
+export function oddballzOfType(w,type,found){
+ const units=oddballzUnits(w);
+ if(units.length<2||(type!==8&&type!==14))return [found];
+ return units.map(unit=>type===8?unit.cat:unit.egg);
+}
+// The unit of a creature or an egg that such a scan met.
+export const oddballzUnitOf=(w,sprite)=>oddballzUnits(w).find(unit=>unit.cat===sprite||unit.egg===sprite)??oddballzCreatureFor(w,sprite);
+// OddLove with several out (port addition; owner, 2026-11-23: "Same type can be the love"). The original plays its
+// OddLove event (171) at a hatch when the new creature's OddLove breed (its LNZ's [OddLove Breed Name]) is the breed
+// of the creature that was out before it (10d8:0626). Here a creature's love is also a creature out beside it of
+// that breed, or of its own breed. Asked by the creature that has just hatched: beside, whether its love is out;
+// lovers, the units whose love it is and who are old enough for the event (over 17, as the original asks of the
+// one hatching). Asked by a world that is not a unit's view (one creature): nobody.
+const loves=(cat,other)=>{
+ const mine=cat.being?.model,theirs=other.being?.model;
+ return !!mine&&!!theirs?.breedName&&(mine.oddLoveBreedName===theirs.breedName||mine.breedName===theirs.breedName);
+};
+export function oddballzOddLove(w){
+ const others=w.unit===undefined?[]:oddballzUnits(w).filter(unit=>unit!==w&&unit.cat.shown&&!unit.cat.inEgg);
+ return {beside:others.some(unit=>loves(w.cat,unit.cat)),lovers:others.filter(unit=>loves(unit.cat,w.cat)&&unit.cat.age>17)};
+}
+// The two eyes (types 12 and 13, with Utility 7 their meeting point) are single sprites. The pair is the creature's
+// that has an eye out (food.js marks the eye when it leaves, eyeCat); to every other creature both eyes are away:
+// out of their sockets, so it cannot lose its own, and not on the stage, so it does not go after them.
+export function oddballzEyesCat(world){
+ for(const type of [12,13]){const eye=world.resolveSprite(type);if(eye?.eyeCat&&eye.sm.state!==1)return eye.eyeCat;}
+ return null;
+}
+const awayEye=(world,type)=>Object.freeze({type,sm:Object.freeze({state:0}),behavior:Object.freeze({state:1}),shown:0,held:0,heldRight:0,
+ field5b:0,field5f:0,z:0,holder:world.resolveSprite(3),rect:Object.freeze({left:0,top:0,right:0,bottom:0}),middle:Object.freeze({x:0,y:0})});
+// A unit's lookup of a sprite by type (1080:17dc): its own creature and egg for 8 and 14, the eyes as above, and the
+// world's answer for the rest.
+export function createOddballzUnitLookup(world,unit){
+ return type=>{
+  type=type<<16>>16;
+  if(type===8)return unit.cat;
+  if(type===14)return unit.egg;
+  // No type answers with another creature: the scans over every type (the idle scan 1180:17f2 and the rest) must
+  // never meet one (notice.js hands the creature it noticed to the two routines it uses directly).
+  if(type===12||type===13){const cat=oddballzEyesCat(world);if(cat&&cat!==unit.cat)return awayEye(world,type);}
+  return world.resolveSprite(type);
+ };
+}
+// A fact about the room (a toy taken, dropped or thrown, the shelf, the window, the camera, an egg): the original
+// queues it for its one Cat (10e0:2a94); every creature is told.
+export function tellOddballzCreatures(w,event){for(const unit of oddballzUnits(w))unit.event(event);}
+// What the Brain is told with it (1120's record of the last event), where the original does both.
+export function recordOddballzCreatures(w,event,detail){for(const unit of oddballzUnits(w))unit.brain.recordEvent(event,detail);}

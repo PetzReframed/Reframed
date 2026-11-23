@@ -2,6 +2,7 @@ import {clearOddballzFilmstrip,keepOddballzSpriteInside,oddballzFilmstripIdle,od
 import {playOddballzPhysicalSound,putOddballzPhysicalInShelf} from './physical-owner.js';
 import {reinforceOddballzCat} from './cat-reinforcement.js';
 import {refreshOddballzShelfFlavor} from './shelf-contents.js';
+import {oddballzCreatureFor,oddballzUnits,tellOddballzCreatures} from './units.js';
 
 const word=n=>n<<16>>16;
 
@@ -29,13 +30,15 @@ function sequence(tube,name){
 }
 function drop(tube,w){
  w.cursor(0,0);
- if(tube.speed>50){w.event(50);return;}
+ if(tube.speed>50){tellOddballzCreatures(w,50);return;}
  // ac4e..ac5e expands the Cat's right edge twice, with no change to bottom.
- const cat=w.cat.rect,r=tube.rect;
+ const u=oddballzCreatureFor(w,tube),cat=u.cat.rect,r=tube.rect;
  if(Math.max(r.left,word(cat.left-100))<Math.min(r.right,word(cat.right+200))&&
     Math.max(r.top,word(cat.top-100))<Math.min(r.bottom,cat.bottom)){
-  w.event(49);if(w.cat.sm.state!==84)reinforceOddballzCat(w.cat,1,w);
- }else w.event(48);
+  u.event(49);if(u.cat.sm.state!==84)reinforceOddballzCat(u.cat,1,u);
+  // Port addition (units.js): to the other creatures it was dropped somewhere else.
+  for(const unit of oddballzUnits(w))if(unit!==u)unit.event(48);
+ }else tellOddballzCreatures(w,48);
 }
 
 // Slime Food +f4 (1158:a746). +f0 has already sampled the button edges.
@@ -49,16 +52,16 @@ export function tickOddballzSlimeFood(tube,w){
  const edge=oddballzSpriteEdges(tube);
  if(edge.leftHolder){
   tube.field7f73=100;sequence(tube,'GrabbedA');cue(tube,w,111);
-  if(tube.was.field7e49||!tube.field7e49){w.cursor(4,1);w.event(45);}
+  if(tube.was.field7e49||!tube.field7e49){w.cursor(4,1);tellOddballzCreatures(w,45);}
  }else if(edge.enteredHolder){
-  cue(tube,w,113);w.cursor(0,0);w.event(46);
+  cue(tube,w,113);w.cursor(0,0);tellOddballzCreatures(w,46);
  }else if(edge.dropped||edge.droppedRight||(!tube.was.field7e47&&tube.field7e47)){
   if(tube.field7f73===100)sequence(tube,'DroppedA');
   tube.field7f75=1;cue(tube,w,113);
   if(edge.dropped)drop(tube,w);
  }else if(edge.grabbed||edge.grabbedRight){
   sequence(tube,'GrabbedA');cue(tube,w,111);
-  if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30).showTip(0x2347);w.event(47);}
+  if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30).showTip(0x2347);tellOddballzCreatures(w,47);}
  }
  if(tube.holder===null){
   const rect=stepOddballzFilmstrip(tube.player,tube.rect);

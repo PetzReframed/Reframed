@@ -1,18 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync}from'node:fs';
 import{createBrowserGameStatus}from'../../web/petz/native-application-page.js';
-import {createBackupReminderClock} from '../../web/shared/browser-back-up-now.js';
 import{createBrowserI18n}from'../../web/shared/browser-i18n.js';
-test('hourly backup tip waits for a visible free viewport, skips missed intervals and restarts after export',()=>{
- const hour=3600000,f=fixture(),ready=()=>f.status.hidden;
- let now=5000;const clock=createBackupReminderClock(()=>now);
- assert.equal(clock.sample(ready),false);now+=hour-1;assert.equal(clock.sample(ready),false);
- f.api.show('Keep this alert','alert');now+=1;assert.equal(clock.sample(ready),false);
- now+=hour*4;f.api.hide();assert.equal(clock.sample(ready),true);assert.equal(clock.sample(ready),false);
- f.api.show('Back up','status',{duration:12000,backupReminder:true});
- assert.equal(f.status.style.background,'#17365d');assert.equal(f.status.style.color,'#fff');assert.equal(f.status.parentElement,f.viewport);
- f.api.show('Exported');assert.equal(f.status.style.background,'#d4d0c8');assert.equal(f.status.dataset.backupReminder,'false');
- f.api.hide();now+=hour-1;clock.restart();now+=2;assert.equal(clock.sample(ready),false);
- now+=hour;assert.equal(clock.sample(ready),true);
+// The backup reminder is a window of its own since 2026-11-23 (tests/shared/browser-backup-reminder.test.mjs), no longer a notice.
+test('every notice has the one look: the backup reminder is no longer a notice with colours of its own',()=>{
+ const f=fixture();f.api.show('Back up','status',{duration:12000,backupReminder:true});
+ assert.equal(f.status.style.background,'#d4d0c8');assert.equal(f.status.style.color,'#000');assert.equal(f.status.dataset.backupReminder,undefined);assert.equal(f.status.parentElement,f.viewport);
 });
 function fixture(){const callbacks=new Map(),listeners={},view={innerWidth:1200,innerHeight:900,setTimeout(fn){callbacks.set(callbacks.size+1,fn);return callbacks.size;},clearTimeout(){},addEventListener(k,fn){listeners[k]=fn;}},status={ownerDocument:{defaultView:view},style:{},dataset:{},hidden:true,offsetHeight:44,setAttribute(k,v){this[k]=v;}},workspace={children:['native canvas']},viewport={children:[workspace],scrollTop:0,scrollLeft:0,rect:{left:88,top:16,right:1112,bottom:784,width:1024,height:768},getBoundingClientRect(){return this.rect;},append(n){this.children.push(n);n.parentElement=this;},addEventListener(k,fn){listeners['viewport-'+k]=fn;}};return{view,status,workspace,viewport,callbacks,listeners,api:createBrowserGameStatus({status,viewport})};}
 test('confirmation is in game viewport outside native replacement and remains a polite input-transparent notice',()=>{const f=fixture();f.api.show('Saved 9 pets in this browser.','status',{duration:6000});assert.equal(f.status.parentElement,f.viewport);assert.equal(f.status.role,'status');assert.equal(f.status['aria-live'],'polite');assert.equal(f.status.style.pointerEvents,'none');assert.equal(f.status.textContent,'Saved 9 pets in this browser.');f.workspace.children=[];assert.ok(f.viewport.children.includes(f.status));assert.equal(f.status.style.top,'56px');assert.equal(f.callbacks.size,1);});

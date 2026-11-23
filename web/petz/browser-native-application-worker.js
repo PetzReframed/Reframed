@@ -14,7 +14,7 @@ import {createBrowserPetAutosaveSettings} from './browser-pet-autosave-settings.
 import {createBrowserRateOverlaySetting} from './browser-rate-overlay.js';
 import {createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting} from './browser-general-options-extension.js';
 
-let bridge=null,application=null,snapshotTimer=0,frameRate=null;
+let bridge=null,application=null,snapshotTimer=0,frameRate=null,backupReminders=null;
 const closeRequests=new Map();let nextCloseRequest=1;
 const pictureRequests=new Map();let nextPictureRequest=1;
 const post=(message,transfer=[])=>self.postMessage(message,transfer);
@@ -56,8 +56,9 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  // Its Use GPU drawing switch (port setting): the page detects the GPU, persists the choice (true, false or null for
  // never chosen) and its presenter applies it.
  const gpuDrawing=createBrowserGpuDrawingSetting({detect:()=>gpu?.available===true,storage:{getItem:()=>typeof gpu?.chosen==='boolean'?String(gpu.chosen):null,setItem:(_key,value)=>post({k:'gpuDrawing',v:value==='true'}),removeItem:()=>post({k:'gpuDrawing',v:null})}});
+ // Its Backup reminders switch (port setting, on by default): the page persists it and shows the reminder, whose "Don't show this again" turns it off from there (setBackupReminders).
+ backupReminders=createBrowserBackupReminderSetting({fallback:reminders});backupReminders.subscribe(v=>post({k:'backupReminders',v}));
  // Its voice command feedback switch (port setting, on by default): the page persists it and shows the feedback.
- const backupReminders=createBrowserBackupReminderSetting({fallback:reminders});backupReminders.subscribe(v=>post({k:'backupReminders',v}));
  const voiceFeedback=createBrowserVoiceFeedbackSetting({storage:{getItem:()=>String(feedback!==false),setItem(){}}});voiceFeedback.subscribe(value=>post({k:'voiceFeedback',v:value}));
  // Its fast weather switch (port setting, on by default): the page persists it; the game here applies it.
  const weatherFast=createBrowserWeatherFastSetting({storage:{getItem:()=>String(fast!==false),setItem(){}}});weatherFast.subscribe(value=>post({k:'weatherFast',v:value}));
@@ -109,6 +110,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
 const commands={
  create,
  setFrameRate:fps=>frameRate.set(fps),
+ setBackupReminders:value=>backupReminders.set(value===true),
  initialize:()=>application.initialize(),
  start:()=>application.start(),
  stop:()=>application.stop(),

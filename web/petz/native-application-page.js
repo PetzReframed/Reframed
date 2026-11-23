@@ -15,12 +15,13 @@ import {nativeUnixTime} from '../shared/browser-system-time.js';
 import {withNativeApplicationAssets} from './native-asset-store.js';
 import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {createBrowserRateOverlaySetting,createBrowserRateOverlay} from './browser-rate-overlay.js';
-import {BROWSER_FPS_OVERLAY_CONTROL,BROWSER_GPU_DRAWING_CONTROL,createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,BROWSER_BACKUP_REMINDERS_CONTROL,browserVoiceFeedbackHidden,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting,BROWSER_PIGS_BUNNIES_CONTROL,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting} from './browser-general-options-extension.js';
+import {BROWSER_FPS_OVERLAY_CONTROL,BROWSER_GPU_DRAWING_CONTROL,createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,BROWSER_BACKUP_REMINDERS_CONTROL,BROWSER_BACKUP_REMINDER_INTERVAL_KEY,BROWSER_BACKUP_REMINDER_STARTED_KEY,browserVoiceFeedbackHidden,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting,BROWSER_PIGS_BUNNIES_CONTROL,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting} from './browser-general-options-extension.js';
 import {detectBrowserGpu} from './browser-gpu-detection.js';
 import {browserImportPetKeys,browserImportFromKeys,BROWSER_LOCAL_PET_DELETE_KEY,browserPlayerFileKeys,browserPlayerFileCaption,browserLocalFilesKeys,browserPictureGalleryKeys,browserSelectSkinzKeys,attachBrowserIdleFileMenu} from '../shared/browser-application-menu-platform.js';
 import {createBrowserPlayerTransferPanel} from './browser-player-transfer-panel.js';
 import {readBrowserExportTarget,createBrowserExportTargetSelect,exportBrowserFilesForPetz4,exportTargetLines} from './browser-export-target.js';
-import {BROWSER_SAVE_NOW,BROWSER_BACK_UP_NOW,browserSaveNowState,browserBackUpNowState,applyBrowserFileIcon,browserBackupSize,createBackupReminderClock,startBrowserBackupDownload,installBrowserBackUpNowStyle} from '../shared/browser-back-up-now.js';
+import {BROWSER_SAVE_NOW,BROWSER_BACK_UP_NOW,browserSaveNowState,browserBackUpNowState,applyBrowserFileIcon,browserBackupSize,startBrowserBackupDownload,installBrowserBackUpNowStyle} from '../shared/browser-back-up-now.js';
+import {createBrowserBackupReminder,createBackupReminderInterval} from '../shared/browser-backup-reminder.js';
 import {createBrowserMobileControls} from './browser-mobile-controls.js';
 import {createBrowserMobileLayout} from '../shared/browser-mobile-layout.js';
 import {createBrowserAudioUnlock} from './browser-audio-unlock.js';
@@ -103,8 +104,12 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  touchControls.dataset.touchBar='true';Object.assign(touchControls.style,{boxSizing:'border-box',maxWidth:'100%'});
  gameControls.append(idleMenu);viewport.append(gameControls);page.append(viewport,touchControls,fileInput);root.replaceChildren(page);
  const gameStatus=createBrowserGameStatus({status,viewport});
- const backupReminders=createBrowserBackupReminderSetting({storage:optionStorage}),reminderClock=createBackupReminderClock();
- backupReminders.subscribe(()=>{reminderClock.restart();if(status.dataset.backupReminder==='true')gameStatus.hide();});
+ // The backup reminder (port addition; shared/browser-backup-reminder.js): a window in the game area with Download, the
+ // time until the next one and "Don't show this again", which turns General Options' Backup reminders off. Its Download
+ // makes the full Petz 5 backup (backUpPlayer), whatever File > Backup...'s window was last set to. Its countdown is kept
+ // (BROWSER_BACKUP_REMINDER_STARTED_KEY) and carries on while the game is closed; a start begins none anew.
+ const backupReminders=createBrowserBackupReminderSetting({storage:optionStorage});
+ const backupReminder=createBrowserBackupReminder({container:workspace,i18n,setting:backupReminders,interval:createBackupReminderInterval({storage:optionStorage,key:BROWSER_BACKUP_REMINDER_INTERVAL_KEY}),backup:()=>backUpPlayer(),allowed:canShowBackupReminder,storage:optionStorage,startedKey:BROWSER_BACKUP_REMINDER_STARTED_KEY});
  // While the game has a modal dialog open, the port's own windows wait under it, unavailable (browser-port-window-stacking.js).
  createBrowserPortWindowStacking({workspace,viewport});
  followBrowserCursorPull(workspace); // the hand drawn where the game pulled its pointer (SetCursorPos), kept on the real pointer
@@ -245,13 +250,11 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  function breadcrumb(action,fields={}){breadcrumbs.push({action,ms:Date.now()-mountedAt,...fields});if(breadcrumbs.length>24)breadcrumbs.shift();sampleErrorContext();}
  workspace.addEventListener('pointerdown',event=>{const rect=workspace.getBoundingClientRect?.();if(rect&&Number.isFinite(event.clientX)&&Number.isFinite(event.clientY))breadcrumb('pointer',{x:Math.round(event.clientX-rect.left),y:Math.round(event.clientY-rect.top)});},{capture:true});
  workspace.addEventListener('click',event=>{const value=event.target?.closest?.('[data-command-id]')?.dataset?.commandId;if(value!==undefined&&/^\d+$/.test(value))breadcrumb('command',{command:Number(value)});},{capture:true});
- function canShowBackupReminder(){return !doc.hidden&&status.hidden&&!saving&&!importing&&browserPlayerFileKeys('backup').every(availability.allowed);}
+ function canShowBackupReminder(){return !doc.hidden&&!saving&&!importing&&!availability.hidden(BROWSER_BACKUP_REMINDERS_CONTROL)&&browserPlayerFileKeys('backup').every(availability.allowed);}
  function sampleWhilePlaying(){
   if(phase==='playing'){
    sampleErrorContext();
-   if(backupReminders.enabled&&!availability.hidden(BROWSER_BACKUP_REMINDERS_CONTROL)&&reminderClock.sample(canShowBackupReminder)){
-    gameStatus.show(t('backup.reminder'),'status',{duration:12000,backupReminder:true});
-   }
+   backupReminder.sample();
   }else if(phase!=='closing')return;
   // A player can cancel the exit dialog after one or more timer intervals.
   view.setTimeout(sampleWhilePlaying,5000);
@@ -298,7 +301,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  }
  // File > Back Up...'s window makes its download for the game chosen in it (browser-export-target.js); the Back up now
  // icon always makes the full Petz 5 backup.
- const playerTransfer=createBrowserPlayerTransferPanel({container:doc.body,backup:()=>readBrowserExportTarget(optionStorage)==='petz4'?filesForPetz4():backUpPlayer(),restore:restorePlayer,i18n,
+ const playerTransfer=createBrowserPlayerTransferPanel({container:doc.body,area:()=>workspace,backup:()=>readBrowserExportTarget(optionStorage)==='petz4'?filesForPetz4():backUpPlayer(),restore:restorePlayer,i18n,
   choice:(panelDocument,changed)=>{const made=createBrowserExportTargetSelect(panelDocument,{t,storage:optionStorage,onChange:changed});return{...made,note:()=>made.select.value==='petz4'?t('exportTarget.note.petz4'):''};}});
  function requestPlayerFiles(kind){if(kind==='save')return savePets();if(kind===BROWSER_SAVE_NOW.kind)return saveNow();if(kind===BROWSER_BACK_UP_NOW.kind)return backUpNow();if(!['backup','restore'].includes(kind)||!browserPlayerFileKeys(kind).every(availability.allowed)||saving||importing||!BACKUP_PHASES.includes(phase))return;playerTransfer.open(kind);}
  // Keep gallery and backup access before Run and after native Close, without Save Petz or Local Files.
@@ -351,10 +354,13 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   optionsPanels??=createBrowserOptionsPanels({container:workspace,keybinds:{snapshot:()=>application.keybindOptions.snapshot(),apply:value=>application.keybindOptions.apply(value)},hosts:{rooms:BROWSER_HOST_ROOMS,snapshot:()=>application.hostOptions.snapshot(),apply:value=>application.hostOptions.apply(value),control:key=>({hidden:availability.hidden(key),allowed:availability.allowed(key)})},behavior:{snapshot:()=>application.behaviorOptions.snapshot(),apply:value=>application.behaviorOptions.apply(value),control:key=>({hidden:availability.hidden(key),allowed:availability.allowed(key)})},i18n,
    sound:{snapshot:()=>soundLevels.snapshot(),apply:value=>soundLevels.apply(value),subscribe:listener=>soundLevels.subscribe(listener),backgroundMute:availability.hidden(BROWSER_BACKGROUND_MUTE_CONTROL)?null:{enabled:()=>backgroundMute.enabled,set:value=>backgroundMute.set(value),allowed:()=>availability.allowed(BROWSER_BACKGROUND_MUTE_CONTROL)}},
    cheats:{snapshot:()=>application.cheatOptions.snapshot(),apply:value=>application.cheatOptions.apply(value),hostStatus:()=>application.cheatOptions.hostStatus(),control:key=>({hidden:availability.hidden(key),allowed:availability.allowed(key)}),i18n,petLimit:{cap:petLimit.cap,snapshot:petLimit.snapshot,set:value=>{if(!availability.allowed(BROWSER_PET_LIMIT_CONTROL))throw Error(t('petLimit.disabled'));try{return petLimit.set(value);}catch(error){throw Error(t('petLimit.saveFailed',{message:error.message}));}}}},
-   debug:{...Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>application.debugOptions[name]()])),testCrash:uiConfiguration.testCrash!==true||availability.hidden('menu.options.debug_options.test_crash')?undefined:requestTestCrash,canTestCrash:()=>availability.allowed('menu.options.debug_options.test_crash'),touchControls:{shown:()=>mobileControls.visible,set:value=>mobileControls.setVisible(value)}},
+   debug:{...Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>application.debugOptions[name]()])),testCrash:uiConfiguration.testCrash!==true||availability.hidden('menu.options.debug_options.test_crash')?undefined:requestTestCrash,canTestCrash:()=>availability.allowed('menu.options.debug_options.test_crash'),touchControls:{shown:()=>mobileControls.visible,set:value=>mobileControls.setVisible(value)},backupReminder:browserPlayerFileKeys('backup').some(availability.hidden)?undefined:showBackupReminder},
    reset:resetGame});
   void optionsPanels.open(kind);
  }
+ // Debug Options' Show backup reminder now: the panel closes (the reminder lies under an open panel) and the reminder
+ // opens at once, whatever its clock and General Options' Backup reminders say.
+ async function showBackupReminder(){await optionsPanels?.close();if(phase==='playing')backupReminder.open();}
  async function requestTestCrash(){
   if(phase!=='playing'||saving||importing||!availability.allowed('menu.options.debug_options.test_crash'))return false;
   if(!view.confirm(t('debug.testCrashConfirm')))return false;
@@ -457,7 +463,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // What a report says about the game, the page and the browser at this moment (browser-error-report.js): a crash's, and a bug report's as its dialog opens.
  function reportContext(state){const snapshot=sampleErrorContext(),environment={};for(const [key,read]of Object.entries({userAgent:()=>view.navigator.userAgent,platform:()=>view.navigator.platform,pixelRatio:()=>view.devicePixelRatio,crossOriginIsolated:()=>view.crossOriginIsolated===true,wasm:()=>typeof view.WebAssembly==='object',capabilities:()=>capabilityApi?capabilityApi.summary(capabilityApi.probe(view)):undefined,deviceMemory:()=>view.navigator.deviceMemory,previousStart:()=>startRecord?.previous?.step,storagePersisted:()=>savedData.recorded()?.state})){try{environment[key]=read();}catch{}}
   return{phase:state,runtime:application?.runtime??(application?'main':'starting'),snapshot,viewport:{width:view.innerWidth,height:view.innerHeight},buildId:uiConfiguration.buildId??uiConfiguration.crashReports?.buildId,environment,elapsedMs:Date.now()-mountedAt,fps:frameRate.fps,frameInterpolation:uiConfiguration.frameInterpolation,loadingStage,breadcrumbs:[...breadcrumbs]};}
- function failed(reason){if(phase==='failed')return;closeModWindows();mobileControls.releaseArrows();audioUnlock?.dispose();const previous=phase;error=reason;phase='failed';start.disabled=true;progress.hidden=true;gameStatus.hide();const context=reportContext(previous);startRecord?.finish();interrupted.hidden=true;savedData.hide();void bugReport?.then(dialog=>dialog.close({force:true})).catch(()=>{});
+ function failed(reason){if(phase==='failed')return;closeModWindows();backupReminder.close();mobileControls.releaseArrows();audioUnlock?.dispose();const previous=phase;error=reason;phase='failed';start.disabled=true;progress.hidden=true;gameStatus.hide();const context=reportContext(previous);startRecord?.finish();interrupted.hidden=true;savedData.hide();void bugReport?.then(dialog=>dialog.close({force:true})).catch(()=>{});
   const report=createBrowserErrorReport(reason,context);currentErrorReport=report;status.textContent=reason?.unsupported===true?report.message:t('error.failed',{code:report.code,message:report.message});errorText.value=report.text;copyStatus.textContent='';if(uiConfiguration.crashReports?.enabled===true&&uiConfiguration.crashReports.screenshotEnabled===true)crashAttachments.capture(workspace);crashDialog.show(report,status.textContent);view.console.error(reason);controls();}
  // Petz Profile Copy: the pet file's exact bytes as a browser download.
  function downloadFile({name,bytes}){const url=view.URL.createObjectURL(new view.Blob([bytes],{type:'application/octet-stream'})),link=doc.createElement('a');link.href=url;link.download=name;link.click();view.setTimeout(()=>view.URL.revokeObjectURL(url),60000);}
@@ -498,7 +504,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
     }
    });
    if(phase==='failed')return;phase='initializing';noteStartStep('initialize');showProgress(t('progress.start'),true);if(application.runtime!=='worker')await painted();if(phase==='failed')return;const initialized=await application.initialize();if(phase==='failed')return;if(initialized!==true)throw Error('Application initialization did not succeed.');
-   application.start();if(phase==='failed')return;phase='playing';reminderClock.restart();noteStartStep('first scene');gameStatus.hide();if(restoreNotice){gameStatus.show(restoreNotice,'status',{duration:20000});restoreNotice=null;}else if(!optionsNoticeSaid&&!browserOptionsKept(()=>optionStorage,'petz-port.storage-probe')){optionsNoticeSaid=true;gameStatus.show(t('storage.optionsNotKept'),'status',{duration:12000});} /*port addition: a browser whose site storage takes no write (full, or not saving) is said once, at the first start; one that gives no storage at all never gets here (browser-capabilities.js: Run is refused with what is missing)*/if(localFilesReopen){const place=localFilesReopen;localFilesReopen=null;reopenLocalFiles(place);}sampleWhilePlaying();watchToyCar();awaitFirstUpdate();startReached(application.currentTick());modBoot.confirm(()=>application.currentTick(),()=>phase);if(runtimeConfiguration.localFilesActive)void Promise.resolve(application.localFiles?.snapshot()).then(held=>{if(phase==='playing'&&held?.failed.length)gameStatus.show(t('localFiles.notice.failed',{count:held.failed.length}),'status',{duration:12000});}).catch(reason=>view.console.error(reason));void startVoice().catch(reason=>view.console.error(reason));
+   application.start();if(phase==='failed')return;phase='playing';backupReminder.begin();noteStartStep('first scene');gameStatus.hide();if(restoreNotice){gameStatus.show(restoreNotice,'status',{duration:20000});restoreNotice=null;}else if(!optionsNoticeSaid&&!browserOptionsKept(()=>optionStorage,'petz-port.storage-probe')){optionsNoticeSaid=true;gameStatus.show(t('storage.optionsNotKept'),'status',{duration:12000});} /*port addition: a browser whose site storage takes no write (full, or not saving) is said once, at the first start; one that gives no storage at all never gets here (browser-capabilities.js: Run is refused with what is missing)*/if(localFilesReopen){const place=localFilesReopen;localFilesReopen=null;reopenLocalFiles(place);}sampleWhilePlaying();watchToyCar();awaitFirstUpdate();startReached(application.currentTick());modBoot.confirm(()=>application.currentTick(),()=>phase);if(runtimeConfiguration.localFilesActive)void Promise.resolve(application.localFiles?.snapshot()).then(held=>{if(phase==='playing'&&held?.failed.length)gameStatus.show(t('localFiles.notice.failed',{count:held.failed.length}),'status',{duration:12000});}).catch(reason=>view.console.error(reason));void startVoice().catch(reason=>view.console.error(reason));
   }catch(reason){failed(reason);}
  }
  let autosaveFailureMessage=null;
@@ -524,7 +530,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(!['playing','stopped'].includes(phase)||saving||(importing&&!restore)){if(request){const reason=Error('Native Exit requires an available Application close boundary.');try{request.commands.fail(reason);}catch(error){failed(error);}}return false;}
   const previous=phase;phase='closing';controls();
   try{const closed=await application.close(request);if(!closed){phase=previous;return false;}
-   closeModWindows();jukeboxPanel.close();rehomingPanel.close();vaseSendPanel.close();rehomingPanel.endVisit();optionsPanels?.close();void localFilesPanel?.then(panel=>panel.close()).catch(()=>{});void bugReport?.then(dialog=>dialog.close({force:true})).catch(()=>{});modBoot.release();voicePanel?.close();voice?.dispose();voiceFeedback?.dispose();phase='closed';petStorage?.close();playsceneStorage?.close();photoStorage?.close();uploadStorage?.close();audioUnlock?.dispose();await audio.close();gameStatus.show(t('status.closed'));return true;
+   closeModWindows();backupReminder.close();jukeboxPanel.close();rehomingPanel.close();vaseSendPanel.close();rehomingPanel.endVisit();optionsPanels?.close();void localFilesPanel?.then(panel=>panel.close()).catch(()=>{});void bugReport?.then(dialog=>dialog.close({force:true})).catch(()=>{});modBoot.release();voicePanel?.close();voice?.dispose();voiceFeedback?.dispose();phase='closed';petStorage?.close();playsceneStorage?.close();photoStorage?.close();uploadStorage?.close();audioUnlock?.dispose();await audio.close();gameStatus.show(t('status.closed'));return true;
   }catch(reason){failed(reason);return false;}
   finally{controls();}
  }
@@ -553,12 +559,12 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(!browserPlayerFileKeys('backup').every(availability.allowed)||importing||saving||!BACKUP_PHASES.includes(phase))return false;
   try{return await playerBackup(async(backup,stores)=>{const result=await backup.exportBrowserPlayerBackup({...stores,loadModLock:modBoot.enabled?async()=>(await installedModService()).backupSelection():null});
    if(!result.pets&&!result.playscenes&&!result.photos&&!result.uploads&&!result.localFiles&&!result.framePictures&&!result.settings&&!result.modSelection){report(t('backup.none'));return false;}
-   reminderClock.restart();
+   backupReminder.restart();
    const said={items:items([count(result.pets,'pet'),count(result.playscenes,'playscene'),count(result.photos,'photo'),...(result.uploads?[count(result.uploads,'uploaded file')]:[]),...(result.localFiles?[t('backup.localFiles',{count:result.localFiles,size:megabytes(result.localFileBytes)})]:[]),...(result.framePictures?[count(result.framePictures,'frame picture')]:[]),...(result.settings?[t('backup.settings')]:[]),...(result.modSelection?[t('backup.modSelection')]:[])]),savedNote:(['playing','stopped'].includes(phase)?t('backup.savedNote'):'')+(result.framePicturesLeftOut?t('backup.framePicturesLeftOut',{count:result.framePicturesLeftOut}):'')};report(deliver?.(result.file)===true?t('backup.downloaded',{...said,size:browserBackupSize(result.file.size,t)}):t('backup.complete',said),'status',{duration:6000});return result;});}
   catch(reason){report(t('backup.failed',{message:reason.message}),'alert');view.console.error(reason);throw reason;}
  }
  // Back Up with "Petz 4" chosen: the files Petz 4 can hold, in its forms, and what the window lists as left out
- // (browser-export-target.js). No backup: the hourly reminder is not restarted.
+ // (browser-export-target.js). No backup: the backup reminder's clock is not restarted.
  async function filesForPetz4(){
   if(!browserPlayerFileKeys('backup').every(availability.allowed)||importing||saving||!BACKUP_PHASES.includes(phase))return false;
   try{return await playerBackup(async(_backup,stores)=>{const result=await exportBrowserFilesForPetz4({...stores,loadModLock:modBoot.enabled?async()=>(await installedModService()).backupSelection():null}),notes=exportTargetLines(result,t);
@@ -571,7 +577,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // The menu bar's two icons (port additions; browser-back-up-now.js), or the touch bar's in phone mode. The save icon runs
  // File > Save Petz (savePets, with its messages) and is busy while a save runs. Back up now, the download icon, makes
  // File > Back Up...'s backup (backUpPlayer, with its messages) and starts the download in the same press. Once the
- // press's user activation has run out, File > Back Up...'s window offers the made file by its link instead. Presses
+ // press's user activation has run out, File > Backup...'s window offers the made file by its Download button instead. Presses
  // meanwhile are ignored; a keyboard user's focus returns to the icon pressed (a disabled button loses it).
  const refocus=(node,kind)=>{if(node?.dataset?.portCommand===kind&&node.isConnected&&(!doc.activeElement||doc.activeElement===doc.body))node.focus({preventScroll:true});};
  async function saveNow(){

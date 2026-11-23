@@ -4,6 +4,7 @@ import { isNativeBreedVtable } from "./native-breed-startup-values.js";
 import { createNativeGoalTokens, createNativeInteractionTokens,
   createNativePettingCleanup } from "./native-petting-cleanup.js";
 import { createNativeSpriteHolderQuery } from './native-sprite-holder-query.js';
+import { nativeGoalStartVetoed } from './native-behavior-options.js';
 
 // GoalManager::AddGoal 51b7c0..51bae1 (including the continuation after the
 // capacity RET at 51b8aa). Fixed ten-slot storage; never owns its input token.
@@ -184,6 +185,8 @@ export function createNativeGoalInsertion(actor, world) {
     let replacedTemporary = false;
     if (boolean(ownerVirtual(owner(gm), 0x310), "owner +310") && read(input, "field38") !== 100) return;
     if (read(input, "field38") === 0) return;
+    // Port addition (Behavior Options, native-behavior-options.js): a goal the game starts itself that the player cleared for this kind of pet is refused as a priority-0 one is. null (nothing cleared) is the original path.
+    const veto = world?.nativeBehaviorVeto; if (veto && nativeGoalStartVetoed(veto, world, owner(gm), read(input, "field4"))) return;
     const priority = { value: read(input, "field38") };
     ownerVirtual(owner(gm), 0x2e4, read(input, "field4"), priority, target(input, "field8"), target(input, "field18"));
     for (let index = 0; index < 10; index++) {

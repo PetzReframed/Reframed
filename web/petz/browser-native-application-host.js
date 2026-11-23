@@ -77,11 +77,11 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
  let latest={state:'prepared'},nextCommand=1,terminated=false;const results=new Map();
  const error=e=>Object.assign(Error(e.m),{name:e.n,stack:e.s||undefined},Number.isInteger(e.nativeCode)?{nativeCode:e.nativeCode}:{});
  function fail(reason){if(terminated)return;latest={...latest,state:'failed'};for(const {reject}of results.values())reject(reason);results.clear();if(typeof onFailure==='function')onFailure(reason);else view.reportError(reason);}
- let bridge=null,unsubscribeFrameRate=null;
+ let bridge=null,unsubscribeFrameRate=null,unsubscribeReminders=null,remindersFromWorker=false;
  function release(reason=Error('Worker Application has ended.')){
   if(terminated)return;terminated=true;worker.onerror=null;worker.onmessage=null;
   for(const {reject}of results.values())reject(reason);results.clear();
-  try{unsubscribeFrameRate?.();unsubscribeFrameRate=null;}
+  try{unsubscribeFrameRate?.();unsubscribeFrameRate=null;unsubscribeReminders?.();unsubscribeReminders=null;}
   finally{try{if(bridge?.dispose)bridge.dispose();else bridge?.endPoseWorker();}finally{worker.terminate();}}
  }
  try{
@@ -96,7 +96,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
    case 'gpuDrawing':gpuDrawing?.choose(data.v);break;
    case 'language':language?.set(data.v);break;
    case 'photoFormat':photoFormat?.store(data.key,data.v);break;
-   case 'backupReminders':backupReminders?.set(data.v);break;
+   case 'backupReminders':remindersFromWorker=true;try{backupReminders?.set(data.v);}finally{remindersFromWorker=false;}break;
    case 'voiceFeedback':voiceFeedback?.set(data.v);break;
    case 'weatherFast':weatherFast?.set(data.v);break;
    case 'pigsBunnies':for(const which of ['pig','bunny'])pigsBunnies?.set(which,data.v?.[which]===true);break;
@@ -126,6 +126,9 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   }
  }});
  if(frameRate){bridge.presenter.setFrameRate(frameRate.fps);unsubscribeFrameRate=frameRate.subscribe(fps=>{bridge.presenter.setFrameRate(fps);if(!terminated)void command('setFrameRate',fps).catch(fail);});}
+ // Backup reminders turned off on the page (the reminder's "Don't show this again"): General Options, in the worker, is
+ // told, so its box shows it. A change that came from the worker is not sent back.
+ unsubscribeReminders=backupReminders?.subscribe(value=>{if(!remindersFromWorker&&!terminated)void command('setBackupReminders',value).catch(fail);})??null;
  worker.onerror=event=>{event.preventDefault();fail(event.error??Error(event.message||'Worker Application failed to load.'));};
  function command(name,...args){
   if(terminated)return Promise.reject(Error('Worker Application has ended.'));

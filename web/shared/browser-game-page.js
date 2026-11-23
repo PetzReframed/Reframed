@@ -22,8 +22,7 @@ export function createBrowserGameStatus({status,viewport}){
   status.style.top=((viewport.scrollTop??0)+Math.max(top-r.top+8,Math.min(Math.max(56,top-r.top+8),bottom-r.top-noticeHeight-8)))+'px';
  }
  function hide(){revision++;if(timer!==null)view.clearTimeout?.(timer);timer=null;status.hidden=true;}
- function show(text,role='status',{duration=0,backupReminder=false}={}){
-  status.dataset.backupReminder=String(backupReminder);status.style.background=backupReminder?'#17365d':'#d4d0c8';status.style.color=backupReminder?'#fff':'#000';
+ function show(text,role='status',{duration=0}={}){
   hide();status.textContent=text;status.setAttribute('role',role);status.setAttribute('aria-live',role==='alert'?'assertive':'polite');status.hidden=false;position();
   if(role!=='alert'&&duration>0&&typeof view.setTimeout==='function'){const current=revision;timer=view.setTimeout(()=>{if(current===revision)hide();},duration);}
  }

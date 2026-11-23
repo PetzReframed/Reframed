@@ -5,6 +5,7 @@ import {initializeOddballzNamedPhysicalOwner,playOddballzPhysicalSound,putOddbal
 import {addPolarVelocity} from './snow-collision.js';
 import {hitOddballzFoodWithRay} from './food.js';
 import {openOddballzPopBoxLid,startOddballzPopBoxSong} from './pop-box.js';
+import {oddballzCreatureFor,oddballzUnits,recordOddballzCreatures,tellOddballzCreatures} from './units.js';
 
 export const rayBulletPath='\\art\\flmstrps\\RBul.flm';
 const word=n=>n<<16>>16;
@@ -48,16 +49,30 @@ export function launchOddballzRayBullet(bullet,w){
  putOddballzPhysicalInLimbo(bullet,0,w);
  moveOddballzSprite(bullet,word(x-15),word(y+15),w.stage);
  clearOddballzFilmstrip(bullet.player);queueOddballzFilmstrip(bullet.player,'FiredA');
- w.event(63);
+ tellOddballzCreatures(w,63);
 }
 
 // 1140:06ef..0a51. Save all contacts before applying the first response.
 // +40 searches both stage lists and otherwise returns the first Eye.
 const lookup=(w,id)=>w.list.find(s=>s.type===id)??w.secondarySprites.find(s=>s.type===id)??w.resolveSprite(12);
 function markContacts(bullet,w){
- const {left,top,right,bottom}=bullet.rect;
+ const {left,top,right,bottom}=bullet.rect,units=oddballzUnits(w);
  for(let id=0;id<bullet.contacts.length;id++){
   bullet.contacts[id]=0;
+  if(id===8&&units.length>1){
+   // Port addition (units.js): with several creatures, the first one out that the ray overlaps is the one hit.
+   bullet.hitUnit=units.find(({cat})=>cat.holder===null&&cat.z!==-20000&&cat.sm.state!==71&&
+    Math.max(left,cat.rect.left)<Math.min(right,cat.rect.right)&&Math.max(top,cat.rect.top)<Math.min(bottom,cat.rect.bottom));
+   if(bullet.hitUnit)bullet.contacts[id]=1;
+   continue;
+  }
+  if(id===14&&units.length>1){
+   // And the first loose egg it overlaps, whichever unit's.
+   bullet.hitEgg=units.map(unit=>unit.egg).find(egg=>egg.holder===null&&
+    Math.max(left,egg.rect.left)<Math.min(right,egg.rect.right)&&Math.max(top,egg.rect.top)<Math.min(bottom,egg.rect.bottom));
+   if(bullet.hitEgg)bullet.contacts[id]=1;
+   continue;
+  }
   if(lookup(w,id).holder!==null||id<8||id>25||id===15||id===16)continue;
   const target=lookup(w,id),r=target.rect;
   if(Math.max(left,r.left)>=Math.min(right,r.right)||Math.max(top,r.top)>=Math.min(bottom,r.bottom))continue;
@@ -67,11 +82,11 @@ function markContacts(bullet,w){
  }
  return bullet.contacts.indexOf(1);
 }
-function applyContact(w,id){
+function applyContact(w,id,bullet){
  if(id===8)return w.rayOption()===0?64:65;
  if(id>=9&&id<=11){hitOddballzFoodWithRay(lookup(w,id),w);return 66;}
  if(id<0)return 66;
- const target=lookup(w,id),roll=()=>word(w.random.next());
+ const target=id===14&&oddballzUnits(w).length>1?bullet.hitEgg:lookup(w,id),roll=()=>word(w.random.next());
  if(id===21){target.field7f73=60;return 66;}
  if(id===20){
   if(target.field7fd3)startOddballzPopBoxSong(target,w);
@@ -99,8 +114,11 @@ export function tickOddballzRayBullet(bullet,w){
   moveOddballzSprite(bullet,x,bullet.middle.y,w.stage);
   const id=markContacts(bullet,w);
   if(id>=0||x<0){
-   const event=applyContact(w,id);
-   w.event(event);w.brain.recordEvent(event,-1);bullet.field7f75=0;
+   const event=applyContact(w,id,bullet);
+   // The creature hit learns of it (64, 65); a hit on anything else, or a miss (66), is the room's.
+   if(id===8){const u=oddballzUnits(w).length>1?bullet.hitUnit:oddballzCreatureFor(w,bullet);u.event(event);u.brain.recordEvent(event,-1);}
+   else{tellOddballzCreatures(w,event);recordOddballzCreatures(w,event,-1);}
+   bullet.field7f75=0;
    setOddballzPhysicalHolder(bullet,w.resolveSprite(4),w);
    playOddballzPhysicalSound(bullet,106,w.shell);hideOddballzPhysicalOwner(bullet);
   }

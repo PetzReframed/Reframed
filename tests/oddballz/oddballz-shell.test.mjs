@@ -171,11 +171,11 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
   ['app.js ../shared/browser-i18n.js','app.js ../shared/browser-application-menu-platform.js','app.js ../shared/browser-back-up-now.js',
    'app.js ../shared/browser-game-page.js','app.js ../shared/browser-crash-dialog.js',
    'app.js ../shared/ui-availability.js','app.js ../shared/browser-options-panels.js','app.js ../shared/browser-sound-output.js','app.js ../shared/browser-name-tags.js',
-   'backup-page.js ../shared/browser-player-transfer-panel.js',
+   'backup-page.js ../shared/browser-player-transfer-panel.js','backup-page.js ../shared/browser-backup-reminder.js',
    'backup.js ../shared/browser-file-backup.js','backup.js ../shared/browser-backup-core.js','backup.js ../shared/browser-local-files-core.js','backup.js ../shared/browser-local-files-store-core.js','backup.js ../shared/browser-native-photo-storage.js',
    'bundle.js ../shared/browser-picture-keep.js','bundle.js ../shared/browser-packet-form.js','bundle.js ../shared/browser-sound-flac.js',
    'camera.js ../shared/browser-photo-encoding.js','classic-dialogs.js ../shared/browser-classic-dialog-layout.js','classic-dialogs.js ../shared/browser-photo-options.js','classic-dialogs.js ../shared/browser-postcards.js','classic-dialogs.js ../shared/browser-mobile-layout.js',
-   'local-files-page.js ../shared/browser-local-files-window.js','local-files-page.js ../shared/browser-local-files-core.js','local-files-page.js ../shared/browser-local-files-store-core.js',
+   'local-files-page.js ../shared/browser-local-files-window.js','local-files-page.js ../shared/browser-local-files-core.js','local-files-page.js ../shared/browser-local-files-store-core.js','local-files-page.js ../shared/browser-classic-dialog-style.js',
    'local-files-runtime.js ../shared/browser-local-files-store-core.js','local-files-runtime.js ../shared/browser-local-files-core.js','local-files-runtime.js ../shared/browser-picture-keep.js',
    'local-files-types.js ../shared/browser-local-files-core.js','local-files-types.js ../shared/browser-palette-file.js',
    'name-tags.js ../shared/browser-name-tags.js',
@@ -334,7 +334,7 @@ test('the playpen step: the stage fills the box on the canvas and follows its si
  assert.equal(canvas.attributes['aria-label'],english['oddballz.playpen']);assert.equal(page.nodes['oddballz-playpen-note'].textContent,'');
  assert.equal(page.nodes['oddballz-playpen-note'].hidden,true,'the empty status layer must release the middle of the canvas for pointer input');
  // The pointer (milestone 6): the canvas takes the presses (mouse and touch), the page the releases and moves.
- assert.deepEqual([Object.keys(canvas.listeners).sort(),Object.keys(page.doc.listeners).sort()],[['contextmenu','lostpointercapture','mousedown','mouseleave','pointercancel','pointerdown','pointermove','pointerup'],['mousemove','mouseup','pointercancel','visibilitychange']]);
+ assert.deepEqual([Object.keys(canvas.listeners).sort(),Object.keys(page.doc.listeners).sort()],[['contextmenu','lostpointercapture','mousedown','mouseleave','pointercancel','pointerdown','pointermove','pointerup','wheel'],['mousemove','mouseup','pointercancel','visibilitychange']]);
  assert.deepEqual([image.width,image.height,image.data.length],[640,480,640*480*4]);
  // The background's index 5 in the palette's colour; the shelf frame's pixel (index 20) at 20 from the right and 40 from the bottom.
  assert.deepEqual([...image.data.subarray(0,4)],[5,0x80,0,255]);assert.deepEqual([...image.data.subarray((439*640+619)*4,(439*640+619)*4+4)],[20,0,0,255]);

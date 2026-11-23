@@ -98,6 +98,12 @@ export const BROWSER_NEGLECT_OFFLINE_KEY='petz-port.neglect-offline';
 export const BROWSER_BACKUP_REMINDERS_CONTROL='menu.options.general_options.backup_reminders';
 export const BROWSER_BACKUP_REMINDERS_KEY='petz-port.backup-reminders';
 export const createBrowserBackupReminderSetting=options=>booleanSetting(BROWSER_BACKUP_REMINDERS_KEY,{fallback:true,...options});
+// The time until the next backup reminder, chosen in the reminder itself (shared/browser-backup-reminder.js createBackupReminderInterval).
+export const BROWSER_BACKUP_REMINDER_INTERVAL_KEY='petz-port.backup-reminder-interval';
+// When the reminder's countdown last started (shared/browser-backup-reminder.js createBackupReminderClock), so that it
+// carries on while the game is closed. This browser's own, as the petz-local-files.* marks are: outside the petz-port.
+// prefix, so no backup carries it and no restore changes it (a backup restored elsewhere brings no countdown).
+export const BROWSER_BACKUP_REMINDER_STARTED_KEY='petz-backup-reminder.started';
 function booleanSetting(key,{storage=null,fallback=false}={}){
  let enabled=fallback===true;try{const stored=storage?.getItem(key);if(stored==='true'||stored==='false')enabled=stored==='true';}catch{}
  const listeners=new Set();

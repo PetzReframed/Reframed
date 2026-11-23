@@ -1,4 +1,5 @@
-import {captureOddballzPhoto,oddballzPhotoPng,oddballzPhotoRgb} from './camera.js';
+import {captureOddballzPhoto,oddballzCameraSubject,oddballzPhotoPng,oddballzPhotoRgb} from './camera.js';
+import {oddballzUnitsOut} from './units.js';
 import {oddballzSurfaceRgba,createOddballzSurface,drawOddballzFrame} from './playpen.js';
 import {oddballzLocalPreferences} from './storage.js';
 import {tagOddballzPhoto} from './name-tags.js';
@@ -178,12 +179,33 @@ export function bindOddballzPhotoPreview(doc,win,world,t,refreshLibrary,{
   if(!panel.open){if(pictures)sharedPictures();else cameraPicture();panel.show();}
   reshoot.focus();
  }
- async function take(){
+ // Port addition (units.js; owner, 2026-11-23): with two or more out, Take Next Oddballz Photo takes the creature
+ // after the one shown, in the order they came out and round again, and Take All Oddballz Photo takes them all in
+ // one photo, as Petz 5's two buttons do for its pets. Take Another Photo repeats what is shown. The camera button
+ // takes the creature the hand last took, else the first out (camera.js oddballzCameraSubject).
+ const next=byId('odd-photo-next'),all=byId('odd-photo-all');
+ let shownCat=null,shownAll=false;
+ function several(){
+  const out=oddballzUnitsOut(world);
+  if(next)next.disabled=out.length<2;if(all)all.disabled=out.length<2;
+  return out.length>1?out:null;
+ }
+ function choose(which){
+  const out=several();
+  if(!out)return null;
+  if(which==='all'||(which!=='next'&&panel.open&&shownAll))return {all:true};
+  const shown=out.find(unit=>unit.cat===shownCat);
+  if(which==='next')return {subject:out[(out.indexOf(shown)+1)%out.length]};
+  return {subject:panel.open&&shown?shown:oddballzCameraSubject(world)};
+ }
+ async function take(which){
   if(!world.crate.out.length){notice('oddballz.cameraEmpty');return;}
   let photo;
+  const chosen=choose(which);
   try{
    // Reshoot (11b8:628b) replaces DS:838a, the bitmap the dialog paints.
-   photo={surface:capture(world,{toys:photoOptions?.toys!==false,background:photoOptions?.background===true,transparent:photoOptions?.transparent===true,...(photoOptions?.nameTags===true&&{nameTags:true})}),palette:(world.scene.shown??world.scene.rgb).slice()};
+   photo={surface:capture(world,{toys:photoOptions?.toys!==false,background:photoOptions?.background===true,transparent:photoOptions?.transparent===true,...(photoOptions?.nameTags===true&&{nameTags:true}),...chosen}),palette:(world.scene.shown??world.scene.rgb).slice()};
+   shownAll=chosen?.all===true;shownCat=chosen?.subject?.cat??null;
    tagOddballzPhoto(doc,photo.surface,photo.palette);
    preview(photo);
   }catch{notice('oddballz.photo.captureError');return;}
@@ -201,6 +223,7 @@ export function bindOddballzPhotoPreview(doc,win,world,t,refreshLibrary,{
   notice(failure);
  }
  reshoot.addEventListener('click',take);
+ next?.addEventListener('click',()=>take('next'));all?.addEventListener('click',()=>take('all'));
  panel.addEventListener('keydown',event=>{
   if(event.key==='Escape'){event.preventDefault();close();}
  });

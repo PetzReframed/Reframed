@@ -87,7 +87,7 @@ test('a tag only for a named creature the stage is drawing: not in its egg, not 
 
 test('the Options menu has the row after the original\'s rows; it is ticked while the option is on and a press turns it over',()=>{
  const options=ODDBALLZ_MENU.find(menu=>menu.text==='&Options').rows;
- assert.deepEqual(options.slice(-2),[[0,'','oddballz-name-tags'],[61609,'Draw &name tags on Oddballz','oddballz-name-tags']]);
+ assert.deepEqual(options.slice(-3,-1),[[0,'','oddballz-name-tags'],[61609,'Draw &name tags on Oddballz','oddballz-name-tags']]); // Backup reminders (61610) follows it
  const html=fs.readFileSync(new URL('../../web/oddballz/index.html',import.meta.url),'utf8');
  assert.match(html,/<button id="oddballz-name-tags" type="button" aria-pressed="false" data-i18n="oddballz\.nameTags" hidden>Draw name tags on Oddballz<\/button>/);
  const t=createBrowserI18n().t;assert.equal(t('oddballz.nameTags'),'Draw name tags on Oddballz');
