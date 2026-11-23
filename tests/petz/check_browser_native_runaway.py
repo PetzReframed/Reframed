@@ -7,6 +7,7 @@ The original Pouncer file is read-only and checked unchanged.
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import threading
 import time
@@ -155,6 +156,7 @@ def run(browser, origin, runtime):
 
 
 def main():
+    if not os.environ.get('PETZ_GAME_DIR'):raise SystemExit('Set PETZ_GAME_DIR to the original Petz 5 folder.')  # the fixture script reads its palette
     parser=argparse.ArgumentParser(description=__doc__.split('\n\n')[0]);parser.add_argument('--runtime',choices=['worker','main'],default='worker');args=parser.parse_args()
     Path(INPUT_PET).parent.mkdir(parents=True,exist_ok=True)
     built=subprocess.run([str(ROOT/'.venv/Lib/site-packages/playwright/driver/node.exe'),str(ROOT/'tests/petz/native-runaway-save-fixture.mjs'),INPUT_PET],cwd=ROOT,check=True,capture_output=True,text=True)
