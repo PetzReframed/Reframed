@@ -124,7 +124,7 @@ const observeMusicBox=(context,pet={})=>observePlayerInteraction({skip:reason=>a
  assert.ok(acceptedAt>=0&&acceptedAt<=limit&&updates()>=acceptedAt+40&&updates()<=limit+40,'completed inside phase13 with bounded40-update followup');assert.ok(danceFrames.size>1,'actual downloaded dance frames changed');delete globalThis.__musicViewportProbe;
  context.diagnostic(JSON.stringify({songs,countdown,investigated,chosen,acted,presses,music,pets:[...pets],states:[...states],goals:[...new Set(seen)],actions:[...actions],plays:mixed.length,patched:b.field3ce0===actor,loaded,frames,scripts:s.field33b0,corrupt,trace:trace.slice(0,40)}));
  assert.ok(chosen>=0,'the pet chooses the registered Music Box goal');
- // Bug fix (owner decision 2026-11-03): the dog's dance frames (_DOG_MBOX_H1) are version 14,
+ // Bug fix: the dog's dance frames (_DOG_MBOX_H1) are version 14,
  // which _LoadBallzHeader refuses (451ae5); the original dog never dances. They now travel
  // converted to version 15 (server/petz/ballz_version_conversion.py), so the dog loads them as well.
  assert.deepEqual(corrupt,[],'no frame file is refused');

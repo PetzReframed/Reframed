@@ -7,6 +7,8 @@ on:
         type: boolean
         default: false
   pull_request:
+    # A draft runs nothing; marking it ready for review starts the check.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/mods-upgrade.yml'
       - 'web/petz/browser-mod*.js'
@@ -22,6 +24,7 @@ permissions:
   contents: read
 jobs:
   upgrade:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:

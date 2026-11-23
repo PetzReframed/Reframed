@@ -1,5 +1,5 @@
 // castNativeStartupArea: __RTDynamicCast(Host 63bf30 -> Area 643c98), e.g. Clip4a83a0 on +3b64.
-// RTTI facts: tests/petz/test_native_startup_area_host_rtti.py. Owner report RF-C87EA51F.
+// RTTI facts: tests/petz/test_native_startup_area_host_rtti.py. Crash report RF-C87EA51F.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';

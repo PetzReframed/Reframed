@@ -18,13 +18,13 @@ const box=a=>({left:a.execution.field140,top:a.execution.field144,right:a.execut
 const inside=(p,b)=>p.x>=b.left&&p.x<b.right&&p.y>=b.top&&p.y<b.bottom;
 const f64=(heap,a,o)=>{const b=heap.bytes(a);return new DataView(b.buffer,b.byteOffset,b.length).getFloat64(o,true);};
 
-// Owner report RF-AEB996B5 (worker runtime, Snow Scene): a dropped pet stopped the game at
+// Crash report RF-AEB996B5 (worker runtime, Snow Scene): a dropped pet stopped the game at
 // StateDropped's Pet +954 (BumpNearbyToys 5808c0), which had no route. StateDropped calls it on the
 // landing's cue 6 when +414(self, 5) is 0 and no pillow is under the pet. A pet with trait 5 at 0
 // dropped low and slowly, away from the screen bottom, always takes the feet landing 0x7e (cat 530,
 // which plays cat 622 with cue 6). Each listed sprite closer than 100, hosted by an Area and
 // grabbable gets SetAngle(away from the pet), SetSpeed(5.0) and its own SetUsed(pet).
-// Synthetic: the cat's trait 5 is set to 0 (the owner's pet had it at 0), and the Shell screen
+// Synthetic: the cat's trait 5 is set to 0 (the reported pet had it at 0), and the Shell screen
 // rectangle is 1024x768, as production sizes it from the desktop. At the fixture's 640x480 an adult
 // pet (+3e08 = 70) cannot be within half its height of the floor and also more than 4 x +3e08 above
 // the screen bottom, which the feet landing needs. Everything else is real mouse input and ordinary

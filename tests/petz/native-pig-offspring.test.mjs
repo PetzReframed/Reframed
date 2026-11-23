@@ -28,7 +28,7 @@ test('a pig pair with the switch on has its DoLnzMate finished by the pig\'s coa
  assert.deepEqual(litter(pig,pig,true),['descriptor',[true,true,true,'mix, pigCoatFinish'],'prepare']);
  assert.deepEqual(litter(pig,pig,{pig:true,bunny:false}),['descriptor',[true,true,true,'mix, pigCoatFinish'],'prepare']);
 });
-// A bunny litter (port switch, owner request 2026-11-23): a bunny pair's DoLnzMate is finished by the bunny's coat
+// A bunny litter (port switch): a bunny pair's DoLnzMate is finished by the bunny's coat
 // pass (bunnyCoat in native-lnz-offspring-appearance.js, native-bunny-coats.js);
 // tests/petz/native-bunny-litter-original.test.mjs runs it on real bunnies.
 test('a bunny pair with the switch on has its DoLnzMate finished by the bunny\'s coat pass',{skip:!process.env.PETZ_GAME_DIR},async()=>{

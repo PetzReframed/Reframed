@@ -13,7 +13,7 @@ import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adoption-ball-construction.js';
 import {createNativeAdoptionStarterToyConstruction} from '../../web/petz/native-adoption-starter-toy-construction.js';
 import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
-// Owner-reported game stops (reported-bugs.md, 2026-10-31, worker runtime, Family Room).
+// Reported game stops (reported-bugs.md, 2026-10-31, worker runtime, Family Room).
 const row=container=>{const m=inventory.find(x=>x.container===container);assert.ok(m,container);return m;};
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,global66a094:null,global66a338:{cursor:true},nextRandom:()=>4,getShlGlobals:()=>({flag2d:1,field2f8:300,field2fc:200}),

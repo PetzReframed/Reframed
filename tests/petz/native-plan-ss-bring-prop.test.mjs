@@ -17,7 +17,7 @@ test('phase4 retains eight shell owners and invokes Y then X random ranges befor
 test('actual shell embedded RECT uses signed native DWORD edges',()=>{const f=fixture(),shell=createNativeShellStorage(f.world.allocateNativePetConstruction(0x764));const b=f.heap.bytes(shell),v=new DataView(b.buffer,b.byteOffset,b.byteLength);for(const[o,n]of[[0x2ac,10],[0x2b0,20],[0x2b4,110],[0x2b8,220]])v.setInt32(o,n,true);assert.equal(typeof shell.field2ac,'object');f.world.getShlGlobals=()=>shell;f.values.push(0,0,0,8);f.api.execute(f.actor,f.plan);assert.deepEqual(f.events.at(-1),[0x6b4,12,-980]);});
 
 test('490bc0 equal reversed and signed-overflow ranges return first edge without extra RNG',()=>{for(const[left,right]of[[7,7],[9,3],[-2147483648,2147483647]]){const f=fixture();f.world.getShlGlobals=()=>({field2ac:left,field2b0:0,field2b4:right,field2b8:40});f.values.push(0,0,0);f.api.execute(f.actor,f.plan);assert.equal(f.events.filter(x=>x==='random').length,3);assert.deepEqual(f.events.at(-1),[0x6b4,left,-1000]);}});
-// Owner report RF-FECCA378 named neither: an owner virtual no router here answers stops naming its slot and the
+// Crash report RF-FECCA378 named neither: an owner virtual no router here answers stops naming its slot and the
 // receiver's table, in a form the error report's cleaning keeps; a world hook still takes it when present.
 test('an unrouted owner virtual names its slot and table and survives the error report cleaning',()=>{
  const world={},api=createNativePlanSSBringProp(world),toy={module:{container:'Toyz/Tennis Ball.toy'},rva:0x249c},exe={address:0x5aaaa0};

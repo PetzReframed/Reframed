@@ -4,6 +4,8 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+    # A draft runs nothing; marking it ready for review starts the checks.
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,6 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   source:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
@@ -146,8 +149,9 @@ jobs:
 
   pr-gate:
     # The one check a pull request needs before merging: it always reports, also when `image` was skipped.
+    # A draft is not checked (it cannot be merged); the gate reports once the pull request is ready for review.
     needs: [source, image]
-    if: always() && github.event_name == 'pull_request'
+    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}

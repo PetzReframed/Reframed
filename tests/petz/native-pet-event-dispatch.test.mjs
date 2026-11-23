@@ -305,7 +305,7 @@ test('event 17 love query (+268, 500263) answers AlpoSprite false 4b2670 for pet
  assert.throws(()=>api.child(f.actor,{module,rva:0x79e4},0x268),/invokeUnknownNativePetEventDispatchVirtual/);
 });
 test('event 17 love query answers 4b2670 false for every AlpoSprite inventory table (RF-C0C74AF8)',()=>{
- // Owner report: opening the Family Room window (Sprite_WinF, rva 6d80) pushed event 17 and
+ // Crash report: opening the Family Room window (Sprite_WinF, rva 6d80) pushed event 17 and
  // its +268 had no route. 611 of the 612 AlpoSprite classes keep 4b2670 (test_native_pet_event_get_love.py).
  const family={container:'Area/Family Room.env',sha256:'aa780ca840e5b7834451639e9aad0c655eb1e113fc49b4de0933074569bd58cb'},f=fixture(),api=createNativePetEventDispatch(f.world);
  for(const rva of[0x6d80,0x6a14,0x66a0,0x70c4])assert.equal(api.child(f.actor,{module:family,rva},0x268),0);

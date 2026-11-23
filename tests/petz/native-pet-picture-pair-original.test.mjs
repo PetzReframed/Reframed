@@ -6,7 +6,7 @@ import {createNativePetPicture} from '../../web/petz/native-pet-picture.js';
 // 40-byte header followed by the game palette 662cd8 (one memory, as on the page).
 // The Snapshot background is palette index 4 (43f230 fill) and the composite
 // treats exactly that colour as transparent: a black background hides the mother
-// behind the partner's whole 72x53 box (the owner's "head cut off" picture). The
+// behind the partner's whole 72x53 box (the reported "head cut off" picture). The
 // last step gives 662cb0 a separate zeroed colour table, the layout the browser
 // had before 2026-11-01: the fill must still read 662cd8 (fails with the old fill).
 const W=108,H=80,PW=72,PH=53;

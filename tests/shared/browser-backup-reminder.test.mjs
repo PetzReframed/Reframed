@@ -1,4 +1,4 @@
-// The backup reminder (port addition, web/shared/browser-backup-reminder.js; owner, 2026-11-23), the one window both
+// The backup reminder (port addition, web/shared/browser-backup-reminder.js), the one window both
 // games show in place of the hourly notice: its countdown on an injected time of day (a kept stamp, so it carries on
 // while the game is closed), the length that is kept the moment it is chosen, the window (not modal, in a holder that
 // takes no press), "Don't show this again", Download with the flow of Backup's window (the second press included),

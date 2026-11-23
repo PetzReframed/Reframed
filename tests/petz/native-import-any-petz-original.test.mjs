@@ -17,7 +17,7 @@ import {createNativePetSaveOutput} from '../../web/petz/native-pet-save-output.j
 // roster, catalog, file system, ImportAnyPetz 4c4ed0 with 4da600/4da2e0, the
 // arms 404c05/404b4b and their DirSpyTask::UpdateAdoptedPets 41c510 rescan.
 // Petz 3 imports a Petz 4 cat (0xacb0002, same format as Petz 3) copied from
-// D:\Others\Petz 4 into local/import-from/pets; Petz II a synthetic 0x4d3 file.
+// a Petz 4 installation into local/import-from/pets; Petz II a synthetic 0x4d3 file.
 const name=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
 const PETS=fileURLToPath(new URL('../../local/import-from/pets/',import.meta.url));
 const ROOT='C:\\Petz5';

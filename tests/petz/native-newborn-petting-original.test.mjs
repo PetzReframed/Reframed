@@ -14,7 +14,7 @@ import {createNativePetSocialAwareness} from '../../web/petz/native-pet-social-a
 import {createNativePettingContact} from '../../web/petz/native-petting-contact.js';
 import {createNativePetGoalPause} from '../../web/petz/native-pet-goal-pause.js';
 
-// Owner report RF-92AC547F: petting a newborn kitten in the Nursery stopped the
+// Crash report RF-92AC547F: petting a newborn kitten in the Nursery stopped the
 // game with "Native petting requires mapAndPlayPetSound". HandlePetting
 // 51ef1c..51ef2e calls Pet +988 with 0x22 when +47c GetIsNewborn holds; +988 is
 // PetSprite::ILoveYouMom 581840 (all three Pet tables), not a sound. It finds

@@ -5,7 +5,7 @@ import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
 // The test's own cat, adopted through the port's code (native-built-pet-fixture.js); no saved pet file is read.
 const BUILT_CAT={name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:33};
 
-// Owner report RF-A98A51D5 (Family Room, worker runtime, update 1103): a Mouse
+// Crash report RF-A98A51D5 (Family Room, worker runtime, update 1103): a Mouse
 // picked up and thrown reaches AlpoSprite::DoDefaultPhysics 4a9ac0 through
 // MouseSprite::DoPhysics 4cb610 (+2bc, state 7 and +438 in the air), which asks
 // MouseSprite's own table (EXE 5b7124) for +1d4 GetDropped 420740 (and that

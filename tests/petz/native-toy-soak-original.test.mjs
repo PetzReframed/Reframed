@@ -47,7 +47,7 @@ const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 const ansi=value=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).concat(0));
 const toyPath=container=>'\\Resource\\'+container.replaceAll('/','\\');
 
-// PETZ_VASE_FLOWERS: every flower module (selector) that goes in the Marble Vase, owner request 2026-11-02.
+// PETZ_VASE_FLOWERS: every flower module (selector) that goes in the Marble Vase (port rule).
 const VASE_FLOWER_KINDS=[['Daisy Seeds',1],['Tulip Seeds',1],['Carnation Seeds',1],['Rose Seeds',1],['Violet Seeds',1],['Exotic Seeds I',1],['Exotic Seeds II',1],['Sunflower Seeds',1],['Flowers',0]];
 // Toy batches. Each batch runs in a fresh shared Family Room world.
 export const NATIVE_TOY_SOAK_BATCHES={
@@ -326,7 +326,7 @@ async function soak(context,species,batch,updates,{singleCat=false}={}){
     context.diagnostic(JSON.stringify({vaseSelectedGrowth:true,nativeGrowthUpdates:growth,selectedNativeAdmission:true,realFilledCarry:true}));
    }
    if(batch==='vase'&&process.env.PETZ_VASE_FLOWERS==='1'){
-    // Owner request 2026-11-02: every flower goes in the Vase. Original art and cursor drops; growth to bloom is component-selected.
+    // Port rule: every flower goes in the Vase. Original art and cursor drops; growth to bloom is component-selected.
     const vase=[...toys.keys()][0],vs=vase.execution,api=createNativeSpriteSeed(world),verdicts=[],placed=[];
     const press=async(a,label,points=[[.5,.5],[.5,.3],[.4,.6],[.6,.6],[.3,.4],[.7,.4],[.5,.8],[.2,.5],[.8,.5]])=>{const s=a.execution;for(const[fx,fy]of points){const at=[s.field140+((s.field148-s.field140)*fx|0),s.field144+((s.field14c-s.field144)*fy|0)];mouse(...at,1);await frame();if(s.field3c38===cursor)return at;mouse(...at,0);await frame();mouse(20,20,0);await frame();}assert.fail(`real press picks up ${label}`);};
     const release=async(a,name,picked=false)=>{const s=a.execution,at=picked?[(s.field140+s.field148)>>1,(s.field144+s.field14c)>>1]:await press(a,name);if(picked){mouse(...at,1);await frame();assert.equal(s.field3c38,cursor);}const mouth=[(vs.field3c68+vs.field3c70)>>1,(vs.field3c6c+vs.field3c74)>>1];await drag(at,mouth,8);const width=s.field148-s.field140,vaseWidth=vs.field148-vs.field140;await drop(mouth);for(let n=0;n<3;n++)await frame();return{name,width,vaseWidth,originalWidthRule:width<vaseWidth+10,inside:heap.token(s.field3b64)===heap.token(vs.field3430)};};

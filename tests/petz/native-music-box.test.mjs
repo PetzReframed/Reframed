@@ -284,7 +284,7 @@ test('Jukebox: pause ends panel driving and Play resumes it; Play from stopped i
  c.command('stop');const before=f.quiet();c.command('play');const after=f.quiet();assert.equal(after.sounds,before.sounds+1,'the button\'s Foley');assert.deepEqual(f.events.slice(before.events).map(e=>e[0]),[0x11,0xd]);assert.equal(after.draws,before.draws+2,'new play time and Foley draws');
  assert.equal(c.snapshot().driven,true);assert.equal(f.buffer.loop,false);
 });
-// Owner, 2026-11-22: the window closes when the toy is put away, in both games (Oddballz: the Pop Box in the Shelf).
+// The window closes when the toy is put away, in both games (Oddballz: the Pop Box in the Shelf).
 // Here "in the Case" is the box added to a sprite host: ToySprite::AddInHostExtraCode, the box's +1fc (23b0), which
 // every way into the Case and every move to another room's host runs. The control then answers "not available", and
 // the shared window closes on that answer (browser-music-box-jukebox.test.mjs: a stale snapshot closes its panel).
