@@ -7,7 +7,7 @@ import unittest
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
-GAME = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
+GAME = Path(os.environ.get('PETZ_GAME_DIR', ''))
 IB = 0x10000000
 EDITOR = [
     (0x10011910, 0x21, '0a88839f2177082add4aaf7a3fabfbb6cce5f0c796f3ef37818d7890c20301d2'),  # pages 7 and 11: sound list of +c94
@@ -21,6 +21,7 @@ EDITOR = [
 ]
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class EditorPropertyPageEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

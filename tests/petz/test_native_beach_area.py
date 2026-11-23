@@ -14,7 +14,7 @@ from server.petz.native_beach_inventory import INVENTORY
 from server.petz.native_beach_resources import native_beach_resource_packet
 
 BASE = 0x10000000
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
 BODIES = {  # rva: (byte count, sha256)
     0x1110: (0x991, '9c33926a23fd04a54ba96048c4fb1cb3159fb5bf16f5fa1525585346447f0c65'),  # Ocean Wave Host RunUpdate
     0x1ab0: (0x94, 'd2ff8cb4b74c85a010b17b13d4497abadfa177c77ba9950c98c38920dd4c85de'),  # Ocean Wave Start (+2dc)
@@ -41,6 +41,7 @@ INHERITED = {0x0: 0x4c0b50, 0x30: 0x4b0060, 0x7c: 0x4b0d50, 0xb0: 0x4ad510, 0xbc
              0x120: 0x4adb70, 0x130: 0x4b0dc0, 0x134: 0x4b0e20}
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class BeachAreaEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

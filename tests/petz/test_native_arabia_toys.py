@@ -9,7 +9,7 @@ import hashlib, os, struct, unittest
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
 BASE = 0x10000000
 MD = Cs(CS_ARCH_X86, CS_MODE_32)
 
@@ -28,6 +28,7 @@ def imports(pe):
     return {i.address: exports.get(i.ordinal) for m in pe.DIRECTORY_ENTRY_IMPORT for i in m.imports if i.ordinal}
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class ArabiaToyEvidence(unittest.TestCase):
     def test_tasselled_pillow(self):
         pe = module('Blue Tasselled Pillow')

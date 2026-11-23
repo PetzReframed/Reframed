@@ -14,7 +14,7 @@ from server.petz.native_arabia_inventory import INVENTORY
 from server.petz.native_arabia_resources import native_arabia_resource_packet
 
 BASE = 0x10000000
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
 BODIES = {  # rva: (length to the final ret inclusive, sha256)
     0x1110: (0xff, 'f6a9e96f8c6048f599de4488228fbb9a15cc4d5fa273a075d9d791e76d0e44a0'),  # constructor
     0x1210: (3, '01cb47d078b4841b8408ec4fe278efa83115c6f6e101972987507d2b2b57dcf0'),  # +cc: xor al,al; ret
@@ -43,6 +43,7 @@ INHERITED = {0x14: 0x4c1c60, 0x20: 0x4c0a80, 0x3c: 0x4cfdb0, 0x40: 0x4cfdb0, 0x5
 UNLINK_406470 = '558a62d3bd2326bacaa1217da4350c0d49b7428bc53103eff579d988bce3245e'
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class ArabiaAreaEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

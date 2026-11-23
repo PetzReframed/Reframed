@@ -15,7 +15,7 @@ from server.petz.native_asian_temple_inventory import INVENTORY
 from server.petz.native_asian_temple_resources import native_asian_temple_resource_packet
 
 BASE = 0x10000000
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
 BODIES = {  # rva: (byte count, sha256)
     0x1dc0: (0x103, '496cb315424de8d394b92ad6eeb88ff04f67b14963bdb89ad7223992dd0145a7'),  # constructor
     0x2bb0: (0xc0, '46d9fc198623d0a90b8dc78db0f1181df9e85fe522163fd94ec221fd7594a5fe'),  # GetSprite
@@ -74,6 +74,7 @@ SPRITES = {'monkey': (0x45f0, 0x45bc, 0x45ac, 0x459c, (0x48dc, -0x130, 0x3b38), 
                       {0x0: 0x1bb0, 0x74: 0x1da0, 0x188: 0x1ba0, 0x2d8: 0x1c20}, {0x8: 0x1d80})}
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class AsianTempleAreaEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
