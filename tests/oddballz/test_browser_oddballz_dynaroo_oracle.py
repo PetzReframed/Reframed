@@ -185,6 +185,8 @@ class HostedBrowserScopeTests(unittest.TestCase):
                 welcome = mock('welcome_page',return_value={})
                 # So is Local Files and backup (check_modern_browsers' scope since 2026-11-22), stood in for too.
                 local_files = mock('local_files_backup',return_value={})
+                # And several creatures out (a scope since 2026-11-23), stood in for too.
+                mock('several_creatures',return_value={})
                 mock('phone_walret_return',return_value={})
                 mock('durable_walret',return_value={})
                 expected = [e for failed,e in [(fail_webkit,webkit_error),(fail_retail,retail_error)] if failed]
