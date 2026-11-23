@@ -11,7 +11,7 @@ import {takeOutEgg,unitsPlaypen,unitsProblem,unitsState,waitForHatch,UNITS_DROPS
 import {addOddballzEggCopies,copyOddballzEgg,deleteOddballzEggCopy,oddballzEggCopySlot,writeOddballzEggCopies,ODDBALLZ_EGG_COPIES_ROW} from '../../web/oddballz/egg-copies.js';
 import {oddballzCrateRects,oddballzEggsAtHome} from '../../web/oddballz/egg.js';
 import {oddballzUnitBusy} from '../../web/oddballz/units.js';
-import {setOddballzGlobal,oddballzCatInEgg,ODDBALLZ_GLOBAL} from '../../web/oddballz/states.js';
+import {setOddballzGlobal,oddballzCatInEgg,oddballzCreaturePickupReaches,ODDBALLZ_GLOBAL} from '../../web/oddballz/states.js';
 import {clearOddballzScript} from '../../web/oddballz/script.js';
 import {createOddballzNoCreatureMute} from '../../web/oddballz/app.js';
 
@@ -236,4 +236,55 @@ test('Oddballz egg copies: one copy out with the other eggs in the crate stays o
  press(stock.slot);press(copy.slot);
  assert.deepEqual([w.allUnits.length,w.crate.out.length,shownCreatures()],[2,2,2],unitsState(w));
  watch(400);
+});
+
+test('Oddballz egg copies: an egg taken out, its creature carried into the funnel by the hand, and the same egg taken out again gives one creature each time',present,async t=>{
+ // A player's own way: the egg out and hatched, the creature lifted with the right button, carried over the funnel
+ // and let go, then the same egg again; here with a press on the egg's slot while the creature still falls. For a
+ // copy, for the installed egg, and for the copy once more.
+ const stage=await playpen(t,{listed:scene=>{
+  const one={code:TYPE,n:1,...oddballzEggCopySlot(scene.eggs)};
+  return [one,{code:TYPE,n:2,...oddballzEggCopySlot(scene.eggs,[one])}];
+ }}),{w,pointer,step}=stage;
+ const shownCreatures=()=>w.allUnits.filter(unit=>unit.cat.shown).length;
+ const watch=(updates=1)=>{
+  for(let i=0;i<updates;i++){
+   step();
+   const wrong=unitsProblem(w);
+   assert.equal(wrong,null,`update ${w.updates}: ${wrong}; `+unitsState(w));
+   assert.ok(shownCreatures()<=w.crate.out.length,`update ${w.updates}: ${shownCreatures()} creatures shown, ${w.crate.out.length} eggs out; `+unitsState(w));
+  }
+ };
+ const slotPoint=slot=>{const r=oddballzCrateRects(w.crate,w.place).slots[slot-1];return [Math.trunc((r.left+r.right)/2),Math.trunc((r.top+r.bottom)/2)];};
+ function carryHome(cat,row){
+  const unit=w.allUnits.find(made=>made.cat===cat);
+  // Lifted where the pointer reaches its pickup square (10e0:5b93), once it takes input.
+  let lifted=false;
+  for(let attempt=0;attempt<40&&!lifted;attempt++){
+   const {x,y}=cat.middle,at=cat.active&&w.held===0&&[[0,0],[0,-40],[0,40],[-40,0],[40,0]].map(([dx,dy])=>[x+dx,y+dy]).find(([px,py])=>oddballzCreaturePickupReaches(unit,px,py));
+   if(!at){watch(10);continue;}
+   pointer.moveTo(...at);watch();pointer.rightDown();watch();
+   lifted=cat.held===1;
+   if(!lifted){pointer.rightUp();watch(5);}
+  }
+  assert.ok(lifted,'the hand did not lift the creature; '+unitsState(w));
+  // Over the funnel: 60 right of the Shelf's corner and 5 below its top, then let go.
+  const shelf=w.shelf.rect;
+  pointer.moveTo(shelf.left+60,shelf.top+5);watch(3);pointer.rightUp();watch(2);
+  // A press on the egg's own slot at once, before the egg is back in it.
+  pointer.moveTo(...slotPoint(row.slot));watch();pointer.leftDown();watch();pointer.leftUp();watch();
+  pointer.moveTo(300,600);
+  for(let i=0;i<600&&oddballzUnitBusy(unit);i++)watch();
+  assert.equal(oddballzUnitBusy(unit),false,'the creature let go over the funnel did not get home; '+unitsState(w));
+ }
+ watch(4);
+ const copy=stage.row('HK~1'),stock=stage.row(undefined);
+ for(const [turn,row] of [copy,stock,copy].entries()){
+  const cat=hatch(stage,row,UNITS_DROPS[0]);
+  assert.deepEqual([w.allUnits.length,w.crate.out.length,shownCreatures(),w.shell.eggTray,w.shell.eggSlot],[1,1,1,row.tray,row.slot-1],`turn ${turn+1}, out; `+unitsState(w));
+  watch(150);
+  carryHome(cat,row);
+  watch(150);
+  assert.deepEqual([w.allUnits.length,w.crate.out.length,shownCreatures(),oddballzEggsAtHome(w.crate).length],[1,0,0,4],`turn ${turn+1}, home; `+unitsState(w));
+ }
 });
