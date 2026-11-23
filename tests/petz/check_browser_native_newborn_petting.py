@@ -1,6 +1,6 @@
 """Petting a newborn kitten or puppy in the Nursery on the production page.
 
-Crash report RF-92AC547F: stroking a newborn kitten in the Nursery stopped the
+Reproduces a game stop: stroking a newborn kitten in the Nursery stopped the
 game with "Native petting requires mapAndPlayPetSound". HandlePetting calls
 Pet +988 (PetSprite::ILoveYouMom 581840) with goal 0x22 for a newborn (+47c).
 

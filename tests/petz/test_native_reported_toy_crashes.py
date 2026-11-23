@@ -1,10 +1,10 @@
 """Original slots behind the reported Vacuum-on-seeds and moving-a-clock game stops.
 
-RF-10B37C28: the held Vacuum (P4 module) calls +6c SetShouldIBeDeleted(1) on each toy of an
+The held Vacuum (P4 module) calls +6c SetShouldIBeDeleted(1) on each toy of an
 accepted type under its nozzle. Every seed, seed box, Cheese crumb, feather, Snowballz and dug
 dirt table holds AlpoSprite::SetShouldIBeDeleted there: ordinal 6251 in each module (resolved
 against the engine the module was built for) or the EXE table itself.
-RF-860D01E3: the Cuckoo Clock imports GetHoldPoint/SetHoldPoint, GetPhysical/SetPhysical and
+The Cuckoo Clock imports GetHoldPoint/SetHoldPoint, GetPhysical/SetPhysical and
 Sprite_Cloc::RunClicksDropped (called from its own +19c, which then clears word +3c7c)."""
 import hashlib, os, struct, unittest
 import pefile

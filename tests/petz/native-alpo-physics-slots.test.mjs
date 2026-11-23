@@ -1,8 +1,8 @@
 // AlpoSprite::DoDefaultPhysics 4a9ac0 asks its sprite for +28, +2c, +30, +34, +18c, +1b4, +1d4,
 // +228, +27c and +2a8 (tests/petz/test_native_alpo_physics_slots.py). +1d4 GetDropped 420740 (which asks
 // +21c), +21c GetGrabbing 420960 and +228 GetGrabRect 420970 are one body in all 612 AlpoSprite
-// classes, so physics answers them for every Alpo table identity it accepts. Crash report
-// RF-A98A51D5: a thrown Mouse (MouseSprite 5b7124) asked +1d4 and had no route.
+// classes, so physics answers them for every Alpo table identity it accepts. The case
+// covered: a thrown Mouse (MouseSprite 5b7124) asked +1d4 and had no route.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';

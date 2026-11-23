@@ -1,11 +1,11 @@
 """Owner-reported pet and Case game stops, replayed with real input on the production page.
 
 reported-bugs.md (2026-10-31, worker runtime, Family Room):
-- RF-B39B78D8: pressing the Hermit Crab's Case row (the Cheat Options "Unlock
+- pressing the Hermit Crab's Case row (the Cheat Options "Unlock
   supported toys" button listed it) reached the Case geometry's away placement
   of a toy with no away strip. The Case now refuses the crab and Unlock no
   longer lists it, so the row an older save holds is appended natively first;
-- RF-0BCED3B1: stroking a cat lying in a Wicker Basket reached HandlePetting's
+- stroking a cat lying in a Wicker Basket reached HandlePetting's
   cast of the pet's Host.
 
 The imported original cat is read only. Real input only: page import, Case
@@ -175,12 +175,12 @@ def run(browser, origin, runtime):
         assert panel.locator('[role=alert]').inner_text() == ''
         panel.get_by_role('button', name='Close', exact=True).click()
 
-        # RF-B39B78D8: an older save's Hermit Crab row puts a crab on the cursor; it is dropped on the floor.
+        # An older save's Hermit Crab row puts a crab on the cursor; it is dropped on the floor.
         assert native(page, OLD_ROW)
         result['crab'] = from_case('Hermit Crab.toy', 640, 520)
         progress('crab-out-of-case', crab=result['crab'])
 
-        # RF-0BCED3B1: a Wicker Basket on the floor, the cat carried into it, then stroked.
+        # A Wicker Basket on the floor, the cat carried into it, then stroked.
         basket = from_case('Wicker Basket.toy', 450, 420)
         result['basket'] = basket
         fit = lambda: native(page, FIT, basket['token'])

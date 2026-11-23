@@ -4,7 +4,7 @@ AlpoSprite::DoDefaultPhysics 4a9ac0..4ac658 makes 49 virtual calls on sprites: +
 +18c, +1b4, +1d4, +228, +27c and +2a8 (the receiver and its collision candidates), besides the Area
 (+ac, +c0, +d8, +f0) and ledge-reference (+8) calls. Across the 612 AlpoSprite classes every one of
 +28, +30, +34, +18c, +1b4, +1d4 GetDropped 420740 (which asks +21c), +21c GetGrabbing 420960 and +228
-GetGrabRect 420970 is a single body. Crash report RF-A98A51D5: a thrown Mouse reached DoDefaultPhysics
+GetGrabRect 420970 is a single body. The case covered: a thrown Mouse reached DoDefaultPhysics
 through MouseSprite::DoPhysics 4cb610 (the only class with its own EXE +2bc) and asked +1d4. MouseSprite
 is the only class that can run DoDefaultPhysics whose +2a8 is 519180 (RET 8)."""
 from collections import Counter

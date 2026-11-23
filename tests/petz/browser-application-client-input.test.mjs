@@ -218,7 +218,7 @@ test('a primary pen can pick up and release with its barrel button immediately a
   assert.equal(f.received.at(-1).message,0x205);
  }finally{f.bridge.dispose();f.input.dispose();}
 });
-// Crash report RF-417571F5 (Firefox, 2026-11-22): the pointer had ended on the page before the worker's request to give
+// Reproduces a game stop seen in Firefox: the pointer had ended on the page before the worker's request to give
 // its capture back arrived; "NotFoundError: Element.releasePointerCapture: Invalid pointer id" stopped the game.
 test('a pointer that has already ended has no capture to give back or take: the browser\'s NotFoundError is no fault of the game',()=>{
  const f=setup();try{

@@ -100,13 +100,18 @@ export function oddballzEyesCat(world){
 }
 const awayEye=(world,type)=>Object.freeze({type,sm:Object.freeze({state:0}),behavior:Object.freeze({state:1}),shown:0,held:0,heldRight:0,
  field5b:0,field5f:0,z:0,holder:world.resolveSprite(3),rect:Object.freeze({left:0,top:0,right:0,bottom:0}),middle:Object.freeze({x:0,y:0})});
-// A unit's lookup of a sprite by type (1080:17dc): its own creature and egg for 8 and 14, the eyes as above, and the
-// world's answer for the rest.
+// A unit's lookup of a sprite by type (1080:17dc): its own creature and egg for 8 and 14, its own destination point
+// for 6, the eyes as above, and the world's answer for the rest.
+// The point (Utility 6) is where a creature that walks to a place puts its destination: the walk then goes to that
+// sprite's stored point, read again each update (locomotion.js). The original's one Cat has the one sprite. A unit
+// after the first has a point of its own (world.js); sharing the stage's would let one creature's next walk move
+// the place another is walking to, its way home to the funnel included. The first unit keeps the stage's.
 export function createOddballzUnitLookup(world,unit){
  return type=>{
   type=type<<16>>16;
   if(type===8)return unit.cat;
   if(type===14)return unit.egg;
+  if(type===6&&unit.point)return unit.point;
   // No type answers with another creature: the scans over every type (the idle scan 1180:17f2 and the rest) must
   // never meet one (notice.js hands the creature it noticed to the two routines it uses directly).
   if(type===12||type===13){const cat=oddballzEyesCat(world);if(cat&&cat!==unit.cat)return awayEye(world,type);}

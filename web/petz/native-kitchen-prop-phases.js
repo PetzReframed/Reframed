@@ -24,7 +24,7 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
  const frames=createNativeFilmstripFrames(world),playback=createNativeFilmstripPlayback(world),nil=x=>x===null||x===0;
  const owner=(actor,kind)=>actor instanceof Uint8Array?nativeKitchenPropView(actor,kind):actor;
  function virtual(actor,table,slot,...args){if(world.invokeNativeKitchenPropPhaseVirtual!==undefined)return call('invokeNativeKitchenPropPhaseVirtual',actor,table,slot,...args);const kind=nativeKitchenPropKind(table);if(kind&&slot===0x21c)return actor.execution.field3c38;if(kind&&slot===0x4c)return createNativeAlpoDrawPoint(actor,world).dirty(...args);if(kind&&slot===0x2a4)return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args);if(kind&&(slot===0x1bc||slot===0x1a4))return createNativeAlpoDropTargets(world,virtual).invoke(actor,table,slot,...args);if(kind)return createNativeKitchenProp(world,table).invoke(actor,table,slot,...args);if(world.invokeUnknownNativeKitchenPropPhaseVirtual===undefined)return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);return call('invokeUnknownNativeKitchenPropPhaseVirtual',actor,table,slot,...args);}
- // A released clock hand (RF-858CDE71) asks every drop candidate +1bc/+1a4: a scene prop through the
+ // A released clock hand asks every drop candidate +1bc/+1a4: a scene prop through the
  // drop-target bodies, any other sprite (a pet, a toy, the Case) as a dropped toy's input phase asks it.
  const child=(actor,slot,...args)=>virtual(actor,actor.execution.field0,slot,...args);
  const random=()=>{const n=call('nextRandom');if(!Number.isInteger(n)||n<0||n>32767)throw Error('Native Kitchen prop phases require CRT rand.');return n;};

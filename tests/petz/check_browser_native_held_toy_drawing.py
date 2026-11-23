@@ -1,6 +1,6 @@
 """A pet carrying toys in its mouth, and the Enchanted and Haunted Boxes through the Case, on the production page.
 
-Crash report RF-7B753E9C: a pet carrying the Haunted Box stopped the game in the Ballz loop (459140).
+Reproduces a game stop: a pet carrying the Haunted Box stopped the game in the Ballz loop (459140).
 Fresh browser storage, the saved test male cat imported read only, the original Intro and Case
 admission, Cheat Options "Unlock supported toys". In the Family Room real page input takes the
 Enchanted Box and the Haunted Box out of the Case, drops each in the room, then drags it back over its

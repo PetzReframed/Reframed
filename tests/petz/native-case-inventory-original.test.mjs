@@ -245,7 +245,7 @@ test('Auto-Rolling Ball comes out of the Case and rolls by itself in the Family 
  assert.ok(scene().includes(ball));
 }}));
 
-// A Hermit Crab in the Case (report RF-B39B78D8). Sprite_Crab's InitToyResources
+// A Hermit Crab in the Case. Sprite_Crab's InitToyResources
 // (497730) loads no _Away strip, so +3c60 keeps the ToySprite constructor's 0
 // (4eb872), yet its LoadInfo flags (3) let Case Host +14 (4e2560) take it. Pressing
 // its row adds the crab to the Case Host first; ToySprite::Added (4ebdb0) refreshes

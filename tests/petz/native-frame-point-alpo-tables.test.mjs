@@ -1,4 +1,4 @@
-// Every AlpoSprite table answers the frame point slots (RF-7A38D582: a pet on a Family
+// Every AlpoSprite table answers the frame point slots (the case covered: a pet on a Family
 // Room ledge whose script looks at the Window, Sprite_WinF rva 6d80, asked its +34).
 import test from 'node:test';
 import assert from 'node:assert/strict';

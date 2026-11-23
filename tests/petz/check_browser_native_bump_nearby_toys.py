@@ -1,6 +1,6 @@
 """Drop the saved cat in the Snow Scene so StateDropped bumps the toys beside it (Pet +954).
 
-Crash report RF-AEB996B5 (worker runtime, Snow Scene): StateDropped's Pet +954 (BumpNearbyToys
+Reproduces a game stop (worker runtime, Snow Scene): StateDropped's Pet +954 (BumpNearbyToys
 5808c0) had no route and stopped the game. StateDropped calls it on the landing's cue 6 when
 +414(self, 5) is 0 and no pillow is under the pet; a pet with trait 5 at 0 dropped low and slowly,
 away from the screen bottom, takes the feet landing (cat 530 -> 622, cue 6).

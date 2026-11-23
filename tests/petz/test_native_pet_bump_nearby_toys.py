@@ -1,7 +1,7 @@
 """Read-only original evidence for Pet +954 PetSprite::BumpNearbyToys (5808c0..580a87).
 
 StateDropped (State 10) calls it at the landing's cue 6 when +414(self, 5) is 0 and
-no pillow (+408) is under the pet. Crash report RF-AEB996B5 (Snow Scene): the port
+no pillow (+408) is under the pet. The case covered (Snow Scene): the port
 had no route for the slot and stopped at invokeUnknownNativeBounceDockVirtual.
 Every Pet table, EXE or breed module, holds 5808c0 at +954. The body asks each listed
 sprite for +214, +288, +280 and +274; the first three are one AlpoSprite body each in

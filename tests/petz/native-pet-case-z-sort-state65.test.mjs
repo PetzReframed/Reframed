@@ -5,7 +5,7 @@ import { NATIVE_AREA_TABLES } from '../../web/petz/native-area-construction.js';
 import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
 import { NATIVE_CASE_TABLES } from '../../web/petz/native-case-construction.js';
 
-// RF-7FDA7E3F: PetSprite::HandleCaseZSort 51d9d0 asks the pet's own +21c
+// PetSprite::HandleCaseZSort 51d9d0 asks the pet's own +21c
 // (AlpoSprite::GetGrabbing 420960) only in state 65, the tumble a disciplined
 // cat can enter. Production has no invokeNativePetCaseVirtual, so every Pet
 // slot the routine reaches must be routed by the module itself.

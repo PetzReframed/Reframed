@@ -1,4 +1,4 @@
-"""Crash report RF-C0C74AF8: opening the Family Room window with a pet present.
+"""Reproduces a game stop: opening the Family Room window with a pet present.
 
 Adopts an Alley Cat by Pick A Pet (tests/petz/check_browser_native_adoption_flow.py), so the
 pet is built in this run, not loaded from a saved .pet. In the Family Room the check

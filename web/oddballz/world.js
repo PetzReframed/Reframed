@@ -597,6 +597,8 @@ function addCreatureUnit(world){
   w.brain=world.brain&&createOddballzBrain(scene.brainDefaults,random);
   w.shapePercentages=new Int16Array(179);w.shapeDefaults=new Int16Array(179);
   w.shell=createOddballzShellView(world.shell);
+  // Its own destination point (units.js createOddballzUnitLookup): a hidden sprite of type 6, as the stage's Utility.
+  w.point=createOddballzSprite(6);w.point.shown=0;w.point.takeable=0;
   w.catSprite=null;w.catProfile=undefined;
   w.resolveSprite=createOddballzUnitLookup(world,w);
   if(world.processCatEvents)w.processCatEvents=()=>processOddballzCatEvents(w);

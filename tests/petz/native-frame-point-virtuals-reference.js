@@ -17,7 +17,7 @@ import { NATIVE_CURSOR_TABLES } from '../../web/petz/native-cursor-construction.
 import { createNativeGazeTargets } from '../../web/petz/native-gaze-targets.js';
 import { isNativeAdoptionSpriteTable } from '../../web/petz/native-adoption-sprite-construction.js';
 import {isNativeKitchenCabinetTable} from '../../web/petz/native-kitchen-cabinet.js';
-// The routing of the live file (RF-7A38D582): every verified AlpoSprite table.
+// The routing of the live file: every verified AlpoSprite table.
 import {isNativeAlpoSpriteTable} from '../../web/petz/native-alpo-sprite-tables.js';
 
 // Native bodies [start,end), SHA256:

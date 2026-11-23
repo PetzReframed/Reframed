@@ -1,4 +1,4 @@
-"""Family Room ledges and scenery look-at targets, on the production page (RF-7A38D582).
+"""Family Room ledges and scenery look-at targets, on the production page.
 
 The saved test male cat with the saved test female dog (--pets mixed, the default) or the
 saved test cat pair (--pets cats; read-only copies, fresh browser storage) start through the

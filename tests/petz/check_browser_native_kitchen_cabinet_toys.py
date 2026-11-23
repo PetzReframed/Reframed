@@ -1,6 +1,6 @@
 """Real-input check: every Case toy goes into an open Kitchen cabinet, and matching toys stack there.
 
-Crash report RF-1367A169 (worker, Kitchen): putting a toy into a cabinet stopped the game with
+Reproduces a game stop (worker, Kitchen): putting a toy into a cabinet stopped the game with
 "Native Kitchen cabinet requires invokeUnknownNativeKitchenCabinetChildVirtual" (MoveAlpoInside
 4dfc00 asking the dropped Surprise present's or Paint Can's own +1a8). On the production page,
 Cheat Options > Unlock supported toys fills the Case; in the Kitchen the fridge (cabinet A, 3x3

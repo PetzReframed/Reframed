@@ -14,7 +14,7 @@ the +74 bodies pinned here. Carrying (Pet ShiftSprite 47f4a0) and tugging a toy 
 
 (51e910) the hand dragging it (+1a0, AlpoSprite 4a7780) and dropping it on the Case (+144, +210) reach +10, +28, +34, +3c, +44, +48, +10c, +1a0, +220 and +224, the same bodies in every class (IsPet +10
 
-is 4cfdb0 for the pets), and +40, which a few modules own (OWN_HOLD). Crash report RF-7B753E9C."""
+is 4cfdb0 for the pets), and +40, which a few modules own (OWN_HOLD)."""
 
 from collections import Counter
 
@@ -289,7 +289,7 @@ class NativeHeldSpriteDrawingTests(unittest.TestCase):
         # PlanSwitchSprite (56c210) phase 48 (0x30): the sprite the pet holds (+330c, read at 56c459) is asked +18c(4) and,
         # unless that is 100, deleted through its own +6c(1) (56c51d..56c538) once the Stick or Bone is made. +6c is
         # AlpoSprite 4a85e0 in every class but the pets (4d3cd0) and Sprite_Spra/Sprite_Danc (499cc0: the +3c68 child's +6c,
-        # then 4a85e0). Crash report RF-FECCA378 (tests/petz/native-ballz-held-toy-drawing.test.mjs).
+        # then 4a85e0); see tests/petz/native-ballz-held-toy-drawing.test.mjs.
         self.assertEqual(Counter(row[2][0x6c] for row in self.classes.values()), Counter({0x4a85e0: 570, 0x4d3cd0: 35, 0x499cc0: 7}))
         pets = {key for key, row in self.classes.items() if 'PetSprite' in row[0]}
         self.assertEqual({key for key, row in self.classes.items() if row[2][0x6c] == 0x4d3cd0}, pets)

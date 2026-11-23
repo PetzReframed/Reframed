@@ -1,4 +1,4 @@
-"""Original facts behind the scene props' input-phase slots (RF-858CDE71).
+"""Original facts behind the scene props' input-phase slots.
 
 AlpoSprite::RunClicks 4a7070 (the Host +0 of every scene prop that does not override it) asks an
 actor that keeps +3667 its +21c, +28, +194, +228, +220, +180, +18c, +298, +1d0, +1d4, +198 and +19c.

@@ -1,4 +1,4 @@
-"""Original facts behind the Jack O'Lantern's pet routing (crash report RF-D77E6A72).
+"""Original facts behind the Jack O'Lantern's pet routing.
 
 The Jack's reaction 1890..210d calls, through each live snapshot candidate's own
 table, +10 (IsPet), +47c, +414 (GetTraitValue), +410 (MapTraitToRange), +18

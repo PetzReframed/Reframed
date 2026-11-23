@@ -23,7 +23,7 @@ function fixture(){
  const make=(container,id,selector=0)=>{info.field0=id;info.field308=selector;return factory.getSprite(row(container),info,null);};
  return{heap,world,make};
 }
-// RF-10B37C28: the held Vacuum's RunAlways (14e0) calls +6c SetShouldIBeDeleted(1) on a seed in its
+// The held Vacuum's RunAlways (14e0) calls +6c SetShouldIBeDeleted(1) on a seed in its
 // nozzle. Every seed table holds AlpoSprite::SetShouldIBeDeleted there (P5 4a85e0 ordinal 6251; the P4
 // Exotic and P3 Sunflower modules import the same ordinal, Petz 4 4a3f40 and Petz 3 41e6f0).
 test('the held Vacuum deletes a Sunflower seed under its nozzle through the seed +6c',()=>{
@@ -53,7 +53,7 @@ test('every seed, seed box and other Vacuum target routes +6c to AlpoSprite::Set
   remove(balls.construct(world.allocateNativePetConstruction(size),kind,NATIVE_TOY_RESOURCE_INVENTORY.find(x=>x.container===container)),container);
  remove(createNativeAdoptionStarterToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cb4),'dirt'),'dirt');
 });
-// RF-860D01E3: carrying the Cuckoo Clock runs AlpoSprite::RunUpdateGrabbed (+1a0 4a7780), which
+// Carrying the Cuckoo Clock runs AlpoSprite::RunUpdateGrabbed (+1a0 4a7780), which
 // calls +40; the Cuckoo Clock module imports SetHoldPoint 4a82b0 (ordinal 6165) and GetHoldPoint
 // 4a8180 (ordinal 4452) like the Art Deco and School clocks.
 test('carrying the Cuckoo Clock moves it through the inherited SetHoldPoint',()=>{

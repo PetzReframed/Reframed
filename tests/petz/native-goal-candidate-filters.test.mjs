@@ -107,7 +107,7 @@ test('canonical species and live subtype slots drive the original cat/dog-only g
 
 test('social cat-only peer gate rejects canonical Cursor through original IsCat and preserves unknown RTTI',()=>{const f=fixture();delete f.world.invokeNativeGoalCandidateOwnerVirtual;const cursor={execution:{field0:NATIVE_CURSOR_TABLES.root}};assert.equal(f.api.child(cursor,NATIVE_CURSOR_TABLES.root,0x14),0);assert.throws(()=>f.api.child(cursor,{...NATIVE_CURSOR_TABLES.root},0x14),/invokeUnknownNativeGoalCandidateOwnerVirtual/);});
 test('social cat-only peer gate rejects a canonical Mouse through original IsCat and IsDog and preserves unknown RTTI',()=>{const f=fixture();delete f.world.invokeNativeGoalCandidateOwnerVirtual;const mouse={execution:{field0:NATIVE_MOUSE_SPRITE_TABLES.root}};assert.equal(f.api.child(mouse,NATIVE_MOUSE_SPRITE_TABLES.root,0x14),0);assert.equal(f.api.child(mouse,NATIVE_MOUSE_SPRITE_TABLES.root,0x18),0);assert.throws(()=>f.api.child(mouse,{...NATIVE_MOUSE_SPRITE_TABLES.root},0x14),/invokeUnknownNativeGoalCandidateOwnerVirtual/);assert.throws(()=>f.api.child(mouse,NATIVE_MOUSE_SPRITE_TABLES.root,0x1c),/invokeUnknownNativeGoalCandidateOwnerVirtual/);});
-// Report RF-83FE1357: a cat's goal request had an Auto-Rolling Ball (AlpoSprite table rva 4530) as its second
+// Reproduces a game stop: a cat's goal request had an Auto-Rolling Ball (AlpoSprite table rva 4530) as its second
 // target; GoalCatFight::Filter 5386b0 asks that target's +14, XSprite::GetIsCatz 4b2670 in every class but the pets'.
 test('cat fight filter asks a toy second target whether it is a cat and gets no (XSprite::GetIsCatz 4b2670)',()=>{
  const f=fixture();delete f.world.invokeNativeGoalCandidateOwnerVirtual;

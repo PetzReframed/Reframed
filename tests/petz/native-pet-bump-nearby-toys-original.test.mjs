@@ -18,7 +18,7 @@ const box=a=>({left:a.execution.field140,top:a.execution.field144,right:a.execut
 const inside=(p,b)=>p.x>=b.left&&p.x<b.right&&p.y>=b.top&&p.y<b.bottom;
 const f64=(heap,a,o)=>{const b=heap.bytes(a);return new DataView(b.buffer,b.byteOffset,b.length).getFloat64(o,true);};
 
-// Crash report RF-AEB996B5 (worker runtime, Snow Scene): a dropped pet stopped the game at
+// Reproduces a game stop (worker runtime, Snow Scene): a dropped pet stopped the game at
 // StateDropped's Pet +954 (BumpNearbyToys 5808c0), which had no route. StateDropped calls it on the
 // landing's cue 6 when +414(self, 5) is 0 and no pillow is under the pet. A pet with trait 5 at 0
 // dropped low and slowly, away from the screen bottom, always takes the feet landing 0x7e (cat 530,

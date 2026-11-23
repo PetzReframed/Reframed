@@ -277,7 +277,7 @@ class NativePettingEvidenceTests(unittest.TestCase):
         self.assertEqual(module.data[offset:offset + 14], bytes.fromhex("8b066a646a128bceff9090010000"))
 
     def test_attachment_cast_and_attachment_class_bodies(self):
-        # Report RF-0BCED3B1: HandlePetting 51ed60..51edbb casts Host +3b64 to
+        # HandlePetting 51ed60..51edbb casts Host +3b64 to
         # AlpoSprite (__RTDynamicCast Host 63bf30 -> AlpoSprite 63bfb0), then asks +8 and
         # +240; both true resets the stack (+84(0, 5)) and sets +4a7c.
         import pefile

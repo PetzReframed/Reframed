@@ -1,6 +1,6 @@
 """Jack O'Lantern reactions to real pets in the Family Room, on the production page.
 
-Crash report RF-D77E6A72: with pets in the room, the Jack's reaction +2ec
+Reproduces a game stop: with pets in the room, the Jack's reaction +2ec
 reached through the toy router (a gentle drop's PlayFoleySound +2a8 event 1)
 failed on the first pet candidate's +10. This check imports the saved test
 male cat and female dog (read-only pinned copies, fresh browser storage),
