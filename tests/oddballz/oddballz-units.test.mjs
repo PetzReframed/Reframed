@@ -299,3 +299,52 @@ test('five creatures sound on the one device of three channels, each with its ow
   assert.equal(shared.channels.filter(channel=>channel!==null).length,Math.min(3,unit+1));
  }
 });
+
+test('with two creatures out a creature\'s stop silences its own sounds on the mixer; with one out it stops the device, as the original',()=>{
+ const encode=text=>new TextEncoder().encode(text),codes=['WA','HK'];
+ const path=code=>'\\ptzfiles\\odd\\'+code.toLowerCase()+'\\'+code.toLowerCase()+'_snd.txt';
+ const table=code=>encode('Sounds root path=.\n'+'one\n'.repeat(13)+'PTZFILES\\ODD\\'+code+'\\SOUNDS\\'+code+'_A.WAV\n');
+ // Unsigned 8-bit mono PCM behind one 44-byte header, its first sample the mark the test knows it by.
+ const wave=mark=>{
+  const bytes=new Uint8Array(44+64),view=new DataView(bytes.buffer);
+  bytes.set([82,73,70,70],0);view.setUint32(4,36+64,true);bytes.set([87,65,86,69,102,109,116,32],8);
+  view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,22050,true);view.setUint32(28,22050,true);
+  view.setUint16(32,1,true);view.setUint16(34,8,true);bytes.set([100,97,116,97],36);view.setUint32(40,64,true);bytes[44]=mark;
+  return bytes;
+ };
+ // A mixing output that records: what sounds now (by mark), and what a stop ended.
+ const playing=new Map(),ended=[];let handles=0;
+ const end=handle=>{const entry=playing.get(handle);playing.delete(handle);ended.push(entry.sample.bytes[44]);entry.done();};
+ const output={running:true,playWave:()=>1,samplesPlaying:()=>playing.size,
+  startSample(sample,done){playing.set(handles,{sample,done});return handles++;},
+  stopSample(handle,sample){if(playing.get(handle)?.sample===sample)end(handle);},
+  stopAllSamples(){for(const handle of [...playing.keys()])end(handle);}};
+ const sounding=()=>[...playing.values()].map(entry=>entry.sample.bytes[44]).sort();
+ const shell={active:true},shelfSound=createOddballzShelfSound({table:encode('Sounds root path=Sounds\none\n'),bytes:new Map(),
+  eggWaves:new Map(codes.map((code,i)=>[code,new Map([[code+'_A',wave(i+1)]])]))},output,{next:()=>42},()=>570);
+ shelfSound.bindShell(shell);
+ const scene={catSoundTables:new Map(codes.map(code=>[path(code),table(code)]))},shared=shelfSound.soundContext.shared;
+ // Two units of one playpen, as units.js knows them: each with the entry of its egg on the crate's list while it is out.
+ const crate={out:[]},unitEntries=[{tray:1,slot:0},{tray:1,slot:1}];
+ const worlds=codes.map((code,unit)=>({unit,shell,shelfSound,scene,crate,unitEntries,random:{next:()=>42},cat:{being:{model:{sounds:path(code)},ballz:{textureOverride:null}}}}));
+ for(const [unit,w] of worlds.entries()){
+  w.allUnits=worlds;initializeOddballzCatSound(w);
+  if(unit)shelfSound.selectEgg(codes[unit],unit);else shelfSound.selectEgg(codes[unit]);
+ }
+ const [first,second]=worlds;
+ // Both out, both sounding: the first one's stop ends its own sample and leaves the other's playing.
+ crate.out=[...unitEntries];
+ playOddballzCatSound(first,13);playOddballzCatSound(second,13);
+ assert.deepEqual(sounding(),[1,2]);
+ first.cat.sound.stop();
+ assert.deepEqual([sounding(),ended,shared.epoch],[[2],[1],0],'the other creature goes on sounding, and no other owner is told its sounds are over');
+ assert.deepEqual([first.cat.sound.primaryId,first.cat.sound.secondaryId],[-1,-1],'its own queue is free again');
+ assert.equal(second.cat.sound.secondaryId,13);
+ // A stop with nothing of its own sounding ends nothing.
+ first.cat.sound.stop();assert.deepEqual([sounding(),ended],[[2],[1]]);
+ // One creature out (the first one's egg is home): its stop is the original's, every sample of the device.
+ playOddballzCatSound(first,13);assert.deepEqual(sounding(),[1,2]);
+ crate.out=[unitEntries[1]];
+ second.cat.sound.stop();
+ assert.deepEqual([sounding(),ended,shared.epoch],[[],[1,2,1],42]);
+});
