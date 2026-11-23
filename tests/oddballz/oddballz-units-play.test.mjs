@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {ODDBALLZ_UPDATE_MS} from '../../web/oddballz/creature.js';
 import {sweepEggPresent,sweepTreePresent} from './oddballz-response-sweep-fixture.mjs';
 import {buildSoakSchedule,createSoakPlayer,readSoakStateNames,soakCreatureProblem} from './oddballz-soak-fixture.mjs';
-import {hatchAll,takeOutEgg,unitsFingerprint,unitsPlaypen,unitsState,UNITS_DROPS,UNITS_EGGS} from './oddballz-units-stage-fixture.mjs';
+import {hatchAll,takeOutEgg,unitsFingerprint,unitsPlaypen,unitsProblem,unitsState,UNITS_DROPS,UNITS_EGGS} from './oddballz-units-stage-fixture.mjs';
 import {addOddballzEggCopies,oddballzEggCopySlot,writeOddballzEggCopies,ODDBALLZ_EGG_COPIES_ROW} from '../../web/oddballz/egg-copies.js';
 
 const SEED=1;
@@ -48,6 +48,9 @@ async function play(t,count,updates,{crate=count,creatures=5}={}){
    if(cat.targetType===33||cat.attachedType===33||cat.attachRequest===33||other(cat.holder)||other(cat.being.sprite.targetSprite))
     stop(update,'validity check of '+cat.code,Error(`another creature became a target: target type ${cat.targetType}, attached ${cat.attachedType}, request ${cat.attachRequest}`));
   }
+  // A creature shown without its egg out, a unit whose selection is not its egg, or an egg two units have.
+  const wrong=unitsProblem(w);
+  if(wrong)stop(update,'validity check of the units',Error(wrong));
   if(w.crate.out.length>w.crate.most||w.units.length>w.allUnits.length||w.units[0]!==w.allUnits[0])
    stop(update,'validity check of the units',Error(`${w.crate.out.length} eggs out, ${w.units.length} of ${w.allUnits.length} units in play`));
   if(update%256===0&&Date.now()-started>WALL_LIMIT_MS)stop(update,'run (too slow)',Error(`${Date.now()-started} ms of real time`));
@@ -136,7 +139,11 @@ test('Oddballz units play: many creatures out at once hatch and play without a t
   for(let update=0;update<HATCHING&&out()<count;update++)try{stage.step();}catch(error){fail(w.updates,'hatching',error);}
   const hatched=out(),started=Date.now();
   assert.ok(hatched>=count/2,`${hatched} of ${count} hatched in ${HATCHING} updates`);
-  for(let update=1;update<=PLAYED;update++)try{stage.step();}catch(error){fail(w.updates,'play',error);}
+  for(let update=1;update<=PLAYED;update++){
+   try{stage.step();}catch(error){fail(w.updates,'play',error);}
+   const wrong=unitsProblem(w);
+   if(wrong)fail(w.updates,'play (validity of the units)',Error(wrong));
+  }
   const ms=Date.now()-started;
   // Nobody was lost: every unit has its creature either out or in its egg, and each creature has one eye of each side.
   assert.equal(w.allUnits.length,count);assert.ok(w.crate.out.length<=count);

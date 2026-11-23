@@ -1,6 +1,7 @@
 import {createOddballzSoundOwner} from './sound-queue.js';
 import {playOddballzPhysicalSound} from './physical-owner.js';
 import {bindOddballzScriptSound} from './script.js';
+import {oddballzUnitsOut} from './units.js';
 
 // 1068:13d3 constructs +23a9 only if absent. 10c0:1a22 then selects
 // the live model's [+230d] table on each startup or reload.
@@ -9,6 +10,10 @@ export function initializeOddballzCatSound(world){
  if(!cat.sound){
   const context=shelfSound.soundContext;
   cat.sound=createOddballzSoundOwner(context.shared,{...context,random});
+  // Port addition (units.js): while two or more creatures are out, a creature's stop (its script's, the hand's
+  // lift) silences its own sounds and not the other creatures', the toys' or the Pop Box's. One creature out stops
+  // the device, as the original's one Cat does.
+  cat.sound.ownSamplesOnly=()=>oddballzUnitsOut(world).length>1;
  }
  const path=cat.being.model.sounds.toLowerCase();
  cat.sound.setup(scene.catSoundTables.get(path)??null,'');

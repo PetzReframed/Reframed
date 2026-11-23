@@ -2,7 +2,7 @@
 //real synchronous platform operations; no silent audio fallback is provided.
 //readTicks is GETTICKCOUNT milliseconds, not /17 ticks.
 import{setupOddballzSoundTable}from './sound-table.js';
-import{admitOddballzSound}from './sound-admission.js';
+import{admitOddballzSound,oddballzSoundRowOwner}from './sound-admission.js';
 
 // OSNDCLBK.DLL has 40 signed WORD counters followed by a separate WORD total
 // at DS:0050. Its #3 reset clears a row only; the total changes in #4 and #5.
@@ -74,8 +74,16 @@ export function createOddballzSoundOwner(shared,{readTicks,play,onOverflow,rando
  owner.nameCount=0;owner.table=null;
  shared.field6a5c=0;
  owner.random=random;
- owner.stopBackend=stopBackend??(platform?()=>stopSoundDevice(shared,platform):undefined);
- owner.writeEpoch=value=>{shared.epoch=value;};
+ // Port addition: ownSamplesOnly, when the owner has one and it answers true, makes this owner's stop silence only
+ // the samples it started itself (cat-sound.js: a creature while several creatures are out). The original's stop,
+ // which every other owner and a lone creature keep, stops every sample of the device (1018:1f55) and tells every
+ // owner's queue through the shared word that its sounds are over; an owner that stops only its own clears its own.
+ owner.ownSamplesOnly=null;
+ owner.stopBackend=stopBackend??(platform?()=>stopSoundDevice(shared,platform,owner.ownSamplesOnly?.()?owner:null):undefined);
+ owner.writeEpoch=value=>{
+  if(owner.ownSamplesOnly?.()){owner.primaryId=-1;owner.secondaryId=-1;}
+  else shared.epoch=value;
+ };
  owner.setup=(bytes,stageRoot)=>{
   for(let i=0;i<40;i++)shared.cache[i].id=-1;
   return setupOddballzSoundTable(owner,bytes,stageRoot);
@@ -144,7 +152,8 @@ export function createOddballzSoundQueue({readTicks,readEpoch,play,onOverflow}={
 
 //1018:1f55 and its caller at1f12. A disabled or unavailable HMI driver goes
 //straight to SNDPLAYSOUND(NULL,0). Only a ready driver reads the init flag.
-function stopSoundDevice(shared,platform){
+// only (port addition): the owner whose samples alone are stopped, where the device mixes; null stops them all.
+function stopSoundDevice(shared,platform,only=null){
  function word(value,name){
   if(!Number.isInteger(value))throw Error(`Sound stop requires integer ${name}.`);
   return value&0xffff;
@@ -158,7 +167,11 @@ function stopSoundDevice(shared,platform){
  }
  if(word(shared.field0d92,'field0d92')===0&&word(call('hmiDriverReady'),'hmiDriverReady')!==0&&word(shared.field6a74,'field6a74')!==0){
   const handle=word(call('hmiDriverHandle'),'hmiDriverHandle');
-  call('stopAllSamples',handle);
+  if(only===null)call('stopAllSamples',handle);
+  // A row's first word is the handle of the sample it is playing, -1 when it plays none (1018:1580).
+  // A sample that has ended keeps its row's handle until the row is retired, and the mixer gives the handle out
+  // again meanwhile: the device stops it only while it still plays this row's sample.
+  else for(const row of shared.cache)if(oddballzSoundRowOwner(row)===only&&row.field0!==-1&&row.sample)call('stopSample',row.field0,row.sample);
  }else call('playWave',null,0);
 }
 

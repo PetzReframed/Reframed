@@ -413,10 +413,14 @@ export function pointOddballzEgg(egg,w){
  if(egg.field7e3b)putOddballzSpriteAway(egg,0);
  egg.field7e3b=0;
  const shelf=w.shelf??'shelf',holder=egg.holder;
- // Port addition (units.js): with several units, an egg sprite at home in the crate takes a press only while its
- // unit has no egg out (the original's one sprite takes it and is refused by the count of eggs out).
+ // Port addition (units.js): where several creatures may be out, an egg sprite at home in the crate takes a press
+ // only while its unit has no egg out. The original's one sprite takes every press on the crate and is refused by
+ // the count of eggs out (1150:2a1b), which is full with one egg out; with room for more it is not refused, and a
+ // press beside the eggs would clear the selected tray and slot of a creature that is out (takeOddballzEgg): that
+ // creature could then not be saved or sent home, and came out of its egg again by itself. So this holds from
+ // the first egg on, with one unit made as with several.
  const available=egg.takeable&&holder?.type!==3&&holder?.type!==4&&holder!=='limbo'&&holder!=='shelfLimbo'&&
-  !(holder===shelf&&w.allUnits?.length>1&&oddballzUnitBusy(w));
+  !(holder===shelf&&(w.allUnits?.length>1||w.crate.most>1)&&oddballzUnitBusy(w));
  if(available){
   if(!w.held&&oddballzPressed(shell,'left')&&inside(leftPressRect(egg),x,y)){putOddballzSpriteAway(egg,0);w.grabWait=3;egg.z=ODDBALLZ_Z.held;w.held=1;egg.held=1;egg.hold.started=0;}
   if(egg.held&&oddballzReleased(shell,'left')){

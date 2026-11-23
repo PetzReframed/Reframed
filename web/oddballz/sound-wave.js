@@ -100,7 +100,7 @@ export function createOddballzMixerDevice(context,destinationFor=()=>context.des
    if(pcm.playbackRate!==1)source.playbackRate.value=pcm.playbackRate;
    source.connect(destinationFor(sample));
    source.onended=()=>{if(playing.get(handle)?.source===source)finish(handle);};
-   playing.set(handle,{source,done});
+   playing.set(handle,{source,done,sample});
    try{
     // field34 is the loop count 1580 writes: that many repeats after the
     // first playing, as its own end-time arithmetic (loop+1) assumes.
@@ -113,6 +113,13 @@ export function createOddballzMixerDevice(context,destinationFor=()=>context.des
     playing.delete(handle);source.onended=null;source.disconnect();return -1;
    }
    return handle;
+  },
+  // Port addition (sound-queue.js: one owner's stop): the sample with that handle, while it is still that sample.
+  stopSample(handle,sample){
+   const entry=playing.get(handle);
+   if(!entry||entry.sample!==sample)return;
+   try{entry.source.stop();}catch{/* A closed context can refuse; the sample is released all the same. */}
+   finish(handle);
   },
   stopAllSamples(){
    for(const handle of [...playing.keys()]){

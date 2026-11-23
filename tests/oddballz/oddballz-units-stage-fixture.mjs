@@ -63,6 +63,21 @@ export function unitsState(w){
   }).join('; ')+`; crate: ${w.crate.out.length} of ${w.crate.most} out (${w.crate.out.map(o=>o.tray+'/'+o.slot).join(' ')}), `+
   `funnel ${w.crate.funnel} busy ${w.crate.funnelBusy}; hand holds ${w.held}`;
 }
+// What must hold after every update, with any number out: a creature that is shown has its egg out; a unit with an
+// egg out has that egg's tray and slot selected; no two units have the same egg; every egg on the crate's list of
+// eggs out is some unit's. Answers what is wrong, or null.
+export function unitsProblem(w){
+ const number=unit=>unit.unit??0,busy=w.allUnits.filter(unit=>oddballzUnitBusy(unit)),entries=busy.map(unit=>w.unitEntries[number(unit)]);
+ for(const unit of w.allUnits){
+  const entry=w.unitEntries[number(unit)],out=oddballzUnitBusy(unit);
+  if(unit.cat.shown&&!out)return `unit ${number(unit)}: its creature is shown and its egg is not out of the crate`;
+  if(out&&(unit.shell.eggTray!==entry.tray||unit.shell.eggSlot!==entry.slot))
+   return `unit ${number(unit)}: tray ${unit.shell.eggTray}, slot ${unit.shell.eggSlot} selected while its egg out is ${entry.tray}/${entry.slot}`;
+ }
+ if(new Set(entries.map(entry=>entry.tray+'/'+entry.slot)).size!==entries.length)return 'two units have the same egg out';
+ if(w.crate.out.length!==entries.length)return `${w.crate.out.length} eggs on the crate's list of eggs out, ${entries.length} units with an egg out`;
+ return null;
+}
 // Updates until that unit's creature is out of its egg and past its first state: how many it took.
 export function waitForHatch({w,step},unit,code){
  const {cat}=unit,started=w.updates;

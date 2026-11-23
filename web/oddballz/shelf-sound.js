@@ -312,6 +312,7 @@ export function createOddballzPlaypenWaveOutput(win,{storage=null,backgroundMute
   },
   samplesPlaying:()=>mixer?mixer.samplesPlaying():0,
   startSample:(sample,done)=>mixer?mixer.startSample(sample,done):-1,
+  stopSample(handle,sample){mixer?.stopSample(handle,sample);},
   stopAllSamples(){mixer?.stopAllSamples();}};
 }
 
@@ -365,6 +366,8 @@ function resourcePlatform(readFileBytes,output,readShell,callbacks){
    if(handle>=0)row.field0=handle;
   },
   stopAllSamples(){output.stopAllSamples();},
+  // One owner's samples (sound-queue.js). An output without it stops them all, as before.
+  stopSample(handle,sample){if(typeof output.stopSample==='function')output.stopSample(handle,sample);else output.stopAllSamples();},
   openFile(path,mode,size){
    const bytes=readFileBytes(path);if(!bytes)return -1;
    let handle=0;while(opened.has(handle))handle++;

@@ -7,9 +7,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ODDBALLZ_UPDATE_MS} from '../../web/oddballz/creature.js';
 import {sweepEggPresent,sweepTreePresent} from './oddballz-response-sweep-fixture.mjs';
-import {takeOutEgg,unitsPlaypen,unitsState,waitForHatch,UNITS_DROPS,UNITS_EGGS} from './oddballz-units-stage-fixture.mjs';
+import {takeOutEgg,unitsPlaypen,unitsProblem,unitsState,waitForHatch,UNITS_DROPS,UNITS_EGGS} from './oddballz-units-stage-fixture.mjs';
 import {addOddballzEggCopies,copyOddballzEgg,deleteOddballzEggCopy,oddballzEggCopySlot,writeOddballzEggCopies,ODDBALLZ_EGG_COPIES_ROW} from '../../web/oddballz/egg-copies.js';
-import {oddballzEggsAtHome} from '../../web/oddballz/egg.js';
+import {oddballzCrateRects,oddballzEggsAtHome} from '../../web/oddballz/egg.js';
 import {oddballzUnitBusy} from '../../web/oddballz/units.js';
 import {setOddballzGlobal,oddballzCatInEgg,ODDBALLZ_GLOBAL} from '../../web/oddballz/states.js';
 import {clearOddballzScript} from '../../web/oddballz/script.js';
@@ -174,4 +174,66 @@ test('Oddballz egg copies: the copies that are out keep their voices while the o
  w.cleanupPlaypen();for(let i=0;i<4;i++)step();
  assert.deepEqual([oddballzCatInEgg(original),oddballzCatInEgg(third),eggVoices.inEgg()],[false,false,false]);voices(original,third);
  assert.equal(ball?.sound?.table,toyTable);assert.equal(w.egg.sound?.table,eggTable);
+});
+
+test('Oddballz egg copies: one copy out with the other eggs in the crate stays one creature with its egg, through presses beside the eggs, a way home and a second time out',present,async t=>{
+ // The case: a playpen that allows several out, one creature out, and a press on the crate where no egg lies (the
+ // empty slot of the egg that is out). The one egg sprite took that press as the original's does, and with room
+ // for more eggs out it was not refused: the creature's selected tray and slot were cleared, so it had no name
+ // tag, was not saved, and when sent home came out of its egg again by itself.
+ const stage=await playpen(t,{listed:scene=>{
+  const one={code:TYPE,n:1,...oddballzEggCopySlot(scene.eggs)};
+  return [one,{code:TYPE,n:2,...oddballzEggCopySlot(scene.eggs,[one])}];
+ }}),{w,pointer,step}=stage;
+ const copy=stage.row('HK~1'),stock=stage.row(undefined);
+ const shownCreatures=()=>w.allUnits.filter(unit=>unit.cat.shown).length;
+ // After every update: the units' invariant (oddballz-units-stage-fixture.mjs) and no more creatures than eggs out.
+ const watch=(updates=1)=>{
+  for(let i=0;i<updates;i++){
+   step();
+   const wrong=unitsProblem(w);
+   assert.equal(wrong,null,`update ${w.updates}: ${wrong}; `+unitsState(w));
+   assert.ok(shownCreatures()<=w.crate.out.length,`update ${w.updates}: ${shownCreatures()} creatures shown, ${w.crate.out.length} eggs out; `+unitsState(w));
+  }
+ };
+ const press=slot=>{
+  const r=oddballzCrateRects(w.crate,w.place).slots[slot-1];
+  pointer.moveTo(Math.trunc((r.left+r.right)/2),Math.trunc((r.top+r.bottom)/2));watch(2);pointer.leftDown();watch();pointer.leftUp();watch(2);
+ };
+ const sendHome=cat=>{
+  const unit=w.allUnits.find(made=>made.cat===cat);
+  for(let updates=0;oddballzUnitBusy(unit)&&updates<6000;updates++){
+   if(updates%1500===0&&cat.gs.state!==ODDBALLZ_GLOBAL.egg&&cat.held!==1){
+    clearOddballzScript(cat.being.sprite,1,cat.being.body);cat.request=1;setOddballzGlobal(unit,ODDBALLZ_GLOBAL.egg);
+   }
+   watch();
+  }
+  assert.equal(oddballzUnitBusy(unit),false,'the copy did not reach its egg; '+unitsState(w));
+ };
+ watch(4);
+ const cat=hatch(stage,copy,UNITS_DROPS[0]);
+ assert.deepEqual([w.allUnits.length,w.crate.out.length,shownCreatures(),w.shell.eggTray,w.shell.eggSlot],[1,1,1,copy.tray,copy.slot-1]);
+ // Presses beside the eggs: the slot the copy left, a slot no egg has, and the same again later.
+ for(const slot of [copy.slot,12,copy.slot]){
+  press(slot);
+  assert.deepEqual([w.allUnits.length,w.crate.out.length,shownCreatures(),w.shell.eggTray,w.shell.eggSlot,w.held],[1,1,1,copy.tray,copy.slot-1,0],'a press on slot '+slot+'; '+unitsState(w));
+ }
+ pointer.moveTo(300,600);
+ watch(2000);
+ press(copy.slot);
+ assert.deepEqual([w.shell.eggTray,w.shell.eggSlot],[copy.tray,copy.slot-1]);
+ pointer.moveTo(300,600);
+ // Home: its egg is back in its slot and nobody is left in the playpen.
+ sendHome(cat);
+ watch(200);
+ assert.deepEqual([w.crate.out.length,shownCreatures(),oddballzEggsAtHome(w.crate).length],[0,0,4],unitsState(w));
+ // Out again, and the installed Honker beside it: two eggs out, two creatures, each unit its own egg.
+ const again=hatch(stage,copy,UNITS_DROPS[0]);
+ assert.equal(again,cat);
+ const other=hatch(stage,stock,UNITS_DROPS[1]);
+ assert.notEqual(other,cat);
+ watch(600);
+ press(stock.slot);press(copy.slot);
+ assert.deepEqual([w.allUnits.length,w.crate.out.length,shownCreatures()],[2,2,2],unitsState(w));
+ watch(400);
 });
