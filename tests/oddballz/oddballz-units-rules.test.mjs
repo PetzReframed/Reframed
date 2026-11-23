@@ -17,6 +17,7 @@ import {oddballzCreaturePickupReaches,setOddballzGlobal,ODDBALLZ_GLOBAL} from '.
 import {clearOddballzScript} from '../../web/oddballz/script.js';
 import {moveOddballzSprite,oddballzEggsAtHome,setOddballzSpriteRect} from '../../web/oddballz/egg.js';
 import {ejectOddballzEye} from '../../web/oddballz/food.js';
+import {addOddballzEggCopies,oddballzEggCopySlot,writeOddballzEggCopies,ODDBALLZ_EGG_COPIES_ROW} from '../../web/oddballz/egg-copies.js';
 
 const PAIR=UNITS_EGGS.slice(0,2),[FIRST,SECOND]=PAIR.map(row=>row[1]);
 const TIMING={glide:8,grubOffer:90,stroke:48,strokeRun:8,strokeStep:3};
@@ -166,6 +167,33 @@ test('Oddballz units: each creature goes back through the funnel to its own slot
  assert.ok(again,'the egg comes out again');
  assert.deepEqual([w.allUnits.length,w.crate.out.length,again.egg.code,again.shell.eggSlot],[2,1,SECOND,slotOf(SECOND)]);
  for(const unit of w.allUnits)if(unit!==again)assert.equal(oddballzUnitBusy(unit),false);
+});
+
+test('Oddballz units: a playpen lets out as many eggs as it is made for, two or seven, and refuses the next with tip 9047',
+ {skip:present.skip||!UNITS_EGGS.every(([directory,code])=>sweepEggPresent(directory,code))&&'The six original eggs are unavailable'},async t=>{
+ const tick=clock(t),drops=[...UNITS_DROPS,[200,560],[700,560]];
+ for(const limit of [2,7]){
+  tick.reset();
+  // Six installed eggs and two copies of one of them: eight eggs on the first tray.
+  const stage=await unitsPlaypen({eggs:UNITS_EGGS,creatures:limit,beforeStep:tick,change(scene){
+   const one={code:SECOND,n:1,...oddballzEggCopySlot(scene.eggs)};
+   scene.creatureProfiles.toyOptions.set(ODDBALLZ_EGG_COPIES_ROW,writeOddballzEggCopies([one,{code:SECOND,n:2,...oddballzEggCopySlot(scene.eggs,[one])}]));
+   addOddballzEggCopies(scene);
+  }}),{w}=stage,rows=w.crate.eggs;
+  assert.deepEqual([rows.length,w.crate.most],[8,limit]);
+  for(let i=0;i<limit;i++)assert.ok(takeOutEgg(stage,rows[i].code,drops[i],rows[i]),`egg ${i+1} of ${limit} was not taken out; `+unitsState(w));
+  assert.deepEqual([w.crate.out.length,w.allUnits.length],[limit,limit],unitsState(w));
+  // Every slot whose egg is out is empty on the Shelf, beyond the original's five entries too.
+  const home=w.publishShelfContents().home;
+  assert.deepEqual(rows.map(row=>home[12+row.slot]),rows.map((_,i)=>Number(i>=limit)));
+  const tips=[],refusals=[],showTip=w.textTips.showTip,refuseEgg=w.shelfSound.refuseEgg;
+  w.textTips.showTip=id=>{tips.push(id);return showTip(id);};
+  w.shelfSound.refuseEgg=()=>{refusals.push(w.updates);return refuseEgg.call(w.shelfSound);};
+  assert.equal(takeOutEgg(stage,rows[limit].code,[640,200],rows[limit]),null,'no unit takes an egg beyond the limit; '+unitsState(w));
+  assert.deepEqual([w.crate.out.length,w.allUnits.length],[limit,limit]);
+  assert.ok(tips.includes(9047),`limit ${limit}: tip 9047 is asked for: `+tips.join(','));
+  assert.ok(refusals.length>=1,'the refusal is sounded (sound 85)');
+ }
 });
 
 test('Oddballz units: each creature walks to a point of its own, and the first goes home through the funnel while the second keeps walking',present,async t=>{

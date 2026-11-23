@@ -25,7 +25,7 @@ from deploy.test_web_releases import make_image
 from deploy.web_releases import WebReleases
 from server.shared.browser_i18n import browser_i18n_module
 from server.shared.crash_reports import CrashReportConfig
-from server.shared.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
+from server.shared.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser, load_oddballz_max_creatures
 from server.shared.changelog import GAME_ROUTES, game_root
 from server.shared.public_url import with_public_url
 from server.petz.runtime_assets import RuntimeAssets
@@ -137,6 +137,48 @@ class SettingTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'PETZ_GAME_CHOOSER must be true or false'):
                 self.load('PETZ_GAME_CHOOSER=' + value)
 
+    def test_the_most_oddballz_creatures_out_is_a_whole_number_from_1_to_12_defaulting_to_5(self):
+        def load(text, env=None):
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / '.env'
+                path.write_text(text, encoding='utf-8')
+                return load_oddballz_max_creatures(path, {} if env is None else env)
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(load_oddballz_max_creatures(Path(directory) / 'missing', {}), 5)
+        for text, expected in (('', 5), ('ODDBALLZ_MAX_CREATURES=1', 1), ('ODDBALLZ_MAX_CREATURES=7', 7), ('ODDBALLZ_MAX_CREATURES=12', 12),
+                               ('ODDBALLZ_MAX_CREATURES="2" # a pair', 2), ('OTHER=9', 5)):
+            with self.subTest(text=text):
+                self.assertEqual(load(text), expected)
+        self.assertEqual(load('ODDBALLZ_MAX_CREATURES=3', {'ODDBALLZ_MAX_CREATURES': '4'}), 4)
+        for value in ('', '0', '13', '05', '-1', '2.5', 'five', '1 2'):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'ODDBALLZ_MAX_CREATURES must be an integer from 1 to 12'):
+                load('ODDBALLZ_MAX_CREATURES=' + value)
+        # The example file names the setting commented out, at its default.
+        example = (ROOT / '.env.example').read_text(encoding='utf-8').splitlines()
+        self.assertIn('# ODDBALLZ_MAX_CREATURES=5', example)
+        self.assertFalse([line for line in example if line.startswith('ODDBALLZ_MAX_CREATURES=')])
+
+    def test_a_server_tells_the_oddballz_page_the_number_with_the_chooser_on_and_refuses_an_invalid_one(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def make(**settings):
+                with patch('server.shared.server.report_build_id', return_value='test-build'):
+                    return handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), root / 'audio', root / 'textures',
+                                       font_packet_path=root / 'fonts.json', application_bundle_root=root / 'bundle', voice_root=root / 'voice',
+                                       runtime_config={}, crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'), **settings)
+            told = lambda get: json.loads(get('/api/runtime-config')[2]).get('oddballzMaxCreatures')
+            environment = {key: value for key, value in os.environ.items() if key != 'ODDBALLZ_MAX_CREATURES'}
+            with patch.dict(os.environ, environment, clear=True):
+                self.assertEqual(told(start(make(game_chooser=True))), 5)
+                self.assertIsNone(told(start(make(game_chooser=False))), 'without the chooser there is no Oddballz page to tell')
+                self.assertEqual(told(start(make(game_chooser=True, oddballz_max_creatures=2))), 2)
+            with patch.dict(os.environ, {'ODDBALLZ_MAX_CREATURES': '7'}):
+                self.assertEqual(told(start(make(game_chooser=True))), 7)
+            # A bad value stops the start, with the chooser on or off.
+            for chooser in (True, False):
+                with patch.dict(os.environ, {'ODDBALLZ_MAX_CREATURES': '0'}), self.assertRaisesRegex(ValueError, 'ODDBALLZ_MAX_CREATURES'):
+                    make(game_chooser=chooser)
+
     def test_the_example_file_leaves_it_on(self):
         lines = [line for line in (ROOT / '.env.example').read_text(encoding='utf-8').splitlines() if line.startswith('PETZ_GAME_CHOOSER=')]
         self.assertEqual(lines, ['PETZ_GAME_CHOOSER=true'])
@@ -227,7 +269,8 @@ class OffTests(unittest.TestCase):
                 # The configuration: the same answer with one more key.
                 (status, headers, body), (on_status, on_headers, on_body) = off('/api/runtime-config'), on('/api/runtime-config')
                 self.assertEqual((status, on_status), (200, 200))
-                self.assertEqual(json.loads(on_body), {**json.loads(body), 'gameChooser': True})
+                # The second key is Oddballz's own setting (ODDBALLZ_MAX_CREATURES), at its default.
+                self.assertEqual(json.loads(on_body), {**json.loads(body), 'gameChooser': True, 'oddballzMaxCreatures': 5})
                 self.assertEqual({**on_headers, 'Content-Length': ''}, {**headers, 'Content-Length': ''})
 
 
