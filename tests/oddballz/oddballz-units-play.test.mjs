@@ -73,7 +73,7 @@ test('Oddballz units play: one seed gives one fingerprint on repeat with two cre
  assert.equal(second.fingerprint,first.fingerprint);
 });
 
-test('Oddballz units play: five out at once play 5000 updates; the sixth egg is refused with tip 9047',present(6),async t=>{
+test('Oddballz units play: five out at once, the limit this playpen is made with, play 5000 updates; the egg beyond the limit is refused with tip 9047',present(6),async t=>{
  const {stage,units}=await play(t,5,5000,{crate:6}),{w}=stage;
  assert.equal(units.length,5);assert.equal(w.allUnits.length,5);
  // Whatever went back to its egg during play is taken out again, so that five are out.
@@ -84,7 +84,7 @@ test('Oddballz units play: five out at once play 5000 updates; the sixth egg is 
  w.textTips.showTip=id=>{tips.push(id);return showTip(id);};
  w.shelfSound.refuseEgg=()=>{refusals.push(w.updates);return refuseEgg.call(w.shelfSound);};
  const sixth=UNITS_EGGS[5][1];
- assert.equal(takeOutEgg(stage,sixth,[640,200]),null,'no unit takes a sixth egg; '+unitsState(w));
+ assert.equal(takeOutEgg(stage,sixth,[640,200]),null,'no unit takes an egg beyond the limit; '+unitsState(w));
  assert.deepEqual([w.crate.out.length,w.allUnits.length],[5,5]);
  assert.ok(tips.includes(9047),'tip 9047 is asked for: '+tips.join(','));
  assert.ok(refusals.length>=1,'the refusal is sounded (sound 85)');

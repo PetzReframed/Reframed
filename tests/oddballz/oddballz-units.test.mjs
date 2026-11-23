@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createOddballzCreatureView,createOddballzShellView,createOddballzUnitLookup,exchangeOddballzLooseEyes,oddballzCreatureFor,oddballzOfType,
  oddballzOwnEggOut,oddballzUnitBusy,oddballzUnitOf,oddballzUnits,recordOddballzCreatures,tellOddballzCreatures,
- ODDBALLZ_EYE_EXCHANGE_MARGIN,ODDBALLZ_SHELL_FORWARDS,ODDBALLZ_UNITS_MOST,ODDBALLZ_VIEW_FORWARDS} from '../../web/oddballz/units.js';
+ ODDBALLZ_EYE_EXCHANGE_MARGIN,ODDBALLZ_SHELL_FORWARDS,ODDBALLZ_UNITS_DEFAULT,ODDBALLZ_UNITS_LIMIT,ODDBALLZ_VIEW_FORWARDS} from '../../web/oddballz/units.js';
 import {createOddballzShelfSound} from '../../web/oddballz/shelf-sound.js';
 import {initializeOddballzCatSound,playOddballzCatSound} from '../../web/oddballz/cat-sound.js';
 import {createOddballzEgg,openOddballzFunnel} from '../../web/oddballz/egg.js';
@@ -134,7 +134,7 @@ const several=(world,views)=>{
 
 test('a unit after the first has its own selected egg on a view of the shell',()=>{
  const shell={eggTray:3,eggSlot:7,field4:0,left:[0,0],x:[5]},view=createOddballzShellView(shell);
- assert.equal(ODDBALLZ_UNITS_MOST,5);assert.deepEqual(ODDBALLZ_SHELL_FORWARDS,['field4','field20c','field20e']);
+ assert.deepEqual([ODDBALLZ_UNITS_DEFAULT,ODDBALLZ_UNITS_LIMIT],[5,12]);assert.deepEqual(ODDBALLZ_SHELL_FORWARDS,['field4','field20c','field20e']);
  assert.deepEqual([view.eggTray,view.eggSlot],[-1,-1]);
  view.eggTray=1;view.eggSlot=4;
  assert.deepEqual([shell.eggTray,shell.eggSlot,view.eggTray,view.eggSlot],[3,7,1,4]);
