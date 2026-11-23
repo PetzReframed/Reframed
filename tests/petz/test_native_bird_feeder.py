@@ -3,7 +3,7 @@ from pathlib import Path
 from hashlib import sha256
 import os,struct,unittest
 import pefile
-ROOT=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+ROOT=Path(os.environ.get('PETZ_GAME_DIR',''))
 FILE=ROOT/'Resource/Toyz/Bird Feeder.toy'
 @unittest.skipUnless(FILE.exists(),'original Bird Feeder module unavailable')
 class BirdFeederSourceTests(unittest.TestCase):

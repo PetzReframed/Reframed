@@ -18,7 +18,7 @@ from server.petz.assets import PeFile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
 BASE = 0x10000000
-GAME = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
+GAME = Path(os.environ.get('PETZ_GAME_DIR', ''))
 SHA = '3648acbad9c0cf02f4ebc93ca745dd267264668358a227c9cf9988a8210d0d63'
 BODIES = {
     0x2360: (217, '4ce4b6603b37e3bb25372b14a451ef140b00a501011438bf314e22c28415c7e1'),

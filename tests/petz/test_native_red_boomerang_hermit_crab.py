@@ -10,7 +10,7 @@ import pefile
 from server.petz.import_assets import load_project_assets
 from server.petz.native_toy_inventory import INVENTORY
 
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
 BASE = 0x10000000
 BODIES = {
     'Toyz/Red Boomerang.toy': {
@@ -39,6 +39,7 @@ EXE_BODIES = {
 TOYSPRITE_ROOT, TOYSPRITE_HOST = 0x5ab954, 0x5ab920
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class RedBoomerangHermitCrabEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

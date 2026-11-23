@@ -12,7 +12,7 @@ from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 from server.petz.import_assets import load_project_assets
 
 BASE = 0x10000000
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
 ROOT = os.path.dirname(GAME)
 EXES = {'5': os.path.join(GAME, 'Petz 5.exe'), '4': os.path.join(ROOT, 'Petz 4', 'Petz 4.exe'), '3': os.path.join(ROOT, 'Petz 3', 'Petz 3.exe')}
 DELETE = {'5': 0x4a85e0, '4': 0x4a3f40, '3': 0x41e6f0}  # ?SetShouldIBeDeleted@AlpoSprite@@UAE_N_N@Z
@@ -30,6 +30,7 @@ CUCKOO = {0x3c: 0x4a8180, 0x40: 0x4a82b0, 0x170: 0x420660, 0x174: 0x420670, 0x20
 CLOCK_HOLD = {'Toyz/Art Deco Clock.toy': 0x2490, 'Toyz/School Clock.toy': 0x2490, 'Toyz/Cat Night Light.toy': 0x34d0, 'Toyz/Paw Night Light.toy': 0x34d0, 'Toyz/Bird Feeder.toy': 0x38b0}
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class ReportedToyCrashEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -12,7 +12,7 @@ from server.petz.import_assets import load_project_assets
 from server.petz.native_family_room_toy_inventory import INVENTORY
 
 BASE = 0x10000000
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
 COMMON = {  # rva: (byte count, sha256), the same in both modules
     0x11f0: (0x96, '140e71de5f18fe9b7d55356fff72fa2e27b0e07e88ecf84982e71e964e7594db'),  # +40 SetHoldPoint
     0x1290: (0x3, 'e598d0c3ba86d917b177d7adde0556aa99bc355543c57aee0a3e50b684dd7e99'),  # +2ec DrawFace: ret 4
@@ -45,6 +45,7 @@ INHERITED = {0x28: 0x420c10, 0x2c: 0x4a8040, 0x34: 0x48d490, 0x48: 0x4207b0, 0x4
              0x2a4: 0x4a8c90}
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class NightLightEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -13,7 +13,7 @@ import unittest
 import capstone
 import pefile
 
-GAME = Path(os.environ.get('PETZ_GAME_DIR', 'D:/Others/Petz 5'))
+GAME = Path(os.environ.get('PETZ_GAME_DIR', ''))
 BASE = 0x10000000
 HASHES = {
     'Coal Bag': '8b81d614413a8c98996be47b45c85e0af4dfc74ba4bcde3658eb4b42428c4199',

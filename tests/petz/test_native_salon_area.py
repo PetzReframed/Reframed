@@ -14,7 +14,7 @@ from server.petz.native_salon_inventory import INVENTORY
 from server.petz.native_salon_resources import native_salon_resource_packet
 
 BASE = 0x10000000
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
 BODIES = {  # rva: (byte count, sha256)
     0x51e0: (0xbc, 'f42d51a58fb5e4334207b29ddb94660c971972d629e3e7f2680adda0b5ad94c3'),
     0x42c0: (0x118, '6825443f5406634ef462da36b10bd7d4c3754d58b3a2bbc9f55de04a5bb81258'),
@@ -102,6 +102,7 @@ SPRITES = {'weather': (0x7670, 0x763c, 0x12a0, 0x14a0), 'door': (0x79e4, 0x79b0,
            'suds': (0x8a4c, 0x8a18, 0x2dd0, 0x2ed0), 'head': (0x8d90, 0x8d5c, 0x3190, 0x32a0)}
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class SalonAreaEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

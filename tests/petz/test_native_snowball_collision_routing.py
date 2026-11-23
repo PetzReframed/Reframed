@@ -6,7 +6,7 @@ import unittest
 
 import pefile
 
-GAME = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
+GAME = Path(os.environ.get('PETZ_GAME_DIR', ''))
 
 
 class SnowballCollisionRoutingSource(unittest.TestCase):

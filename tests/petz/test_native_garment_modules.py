@@ -14,7 +14,7 @@ from server.petz.import_assets import load_project_assets
 from server.petz.native_garment_inventory import INVENTORY
 
 BASE = 0x10000000
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
 FACTORY = open(os.path.join(os.path.dirname(__file__), '..', '..', 'web', 'petz', 'native-garment-factory.js'), encoding='utf-8').read()
 DESCRIPTORS = json.loads(FACTORY[FACTORY.index('NATIVE_GARMENT_MODULES=Object.freeze(') + 37:FACTORY.index('.map(r=>Object.freeze(')])
 ROWS = [(d['container'], d['kind'], ','.join(f'"{p}"' for p in [d['name']] + ['XDownload'] * 4)) for d in DESCRIPTORS]
@@ -23,6 +23,7 @@ UNLISTED = ['Clothes/Cowboy Boots WestHost.clo', 'Clothes/Epaulets Left SouthHos
             'Clothes/Sherrif Star WestHost.clo', 'Clothes/Sox Dark CircHost.clo', 'Clothes/Sweater Pink SnowHost.clo']
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class GarmentModuleEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

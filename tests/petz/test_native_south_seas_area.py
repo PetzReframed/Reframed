@@ -14,7 +14,7 @@ from server.petz.native_south_seas_inventory import INVENTORY
 from server.petz.native_south_seas_resources import native_south_seas_resource_packet
 
 BASE = 0x10000000
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
 BODIES = {  # rva: (byte count, sha256)
     0x1110: (0xda, 'b33d35f53158fa2e2fa063ce0402a3775b75ae13da98644c69e9952d1db37441'),  # Sprite_Ship constructor
     0x11f0: (0x5, '0f0d08009759d20417f735a3838cc26c59c4dcc4b8edf12c9e0275abeb03b6e3'),  # ship GetClassID: mov ax,0xd1
@@ -49,6 +49,7 @@ LOCAL = {0x8: 0x18d0, 0x1c: 0x21b0, 0x30: 0x1a90, 0x7c: 0x1ae0, 0x8c: 0x1b00, 0x
 INHERITED = {0x0: 0x4c0b50, 0xb0: 0x4ad510, 0xbc: 0x4afd20, 0xe4: 0x4b2670, 0x100: 0x4b0740, 0x120: 0x4adb70, 0x130: 0x4b0dc0, 0x134: 0x4b0e20}
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class SouthSeasAreaEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

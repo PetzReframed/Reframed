@@ -20,7 +20,7 @@ from urllib.request import urlopen
 from server.petz import voice_engine
 from server.shared.server import PetzHTTPServer, handler_for
 
-PETZ5 = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
+PETZ5 = Path(os.environ.get('PETZ_GAME_DIR', ''))
 MODEL = f'vosk/model/{voice_engine.VOSK_MODEL_NAME}/'
 # Stand-ins for the kept files (the real ones are 75 MB): every listed path, with its own small bytes.
 FIXTURE = {name: (b'export default 1;' if name.endswith('.mjs') else b'kept ' + name.encode()) for name in voice_engine.kept_file_names()}

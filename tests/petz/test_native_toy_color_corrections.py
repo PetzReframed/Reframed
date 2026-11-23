@@ -13,7 +13,7 @@ from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 from server.petz.assets import PeFile
 from server.petz.ui_assets import decode_ui_sprite
 
-GAME = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
+GAME = Path(os.environ.get('PETZ_GAME_DIR', ''))
 ROWS = [
  ('Red Pillow', 0x12d0, 2, '34704288e940fe731abbad4d581f83f7a2b118f988b470d2a66bf3b32f8e930b', 'PILL_R1', '6726dd0ee49f4c645bcf35e9530f6543af0ede1f75c3fa9684615131afad0c14'),
  ('Blue Pillow', 0x12d0, 5, '763562674e922ced2c62ebeb47cdbf440dc5de9d6ae25a61ec9690d49b249c80', 'PILL_B1', '1db826fb882be29fb959c0a62d2eb2398b10179eb39d2a37697da6fc7c351ccb'),

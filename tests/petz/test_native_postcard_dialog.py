@@ -8,7 +8,7 @@ from pathlib import Path
 import capstone
 import pefile
 
-GAME = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
+GAME = Path(os.environ.get('PETZ_GAME_DIR', ''))
 EXE = GAME / 'Petz 5.exe'
 # Whole bodies: the dialog 225 procedure and its jump/index tables, Browse For
 # Picture (416d20), the postcard build (416eb0), the DIB object (constructor,

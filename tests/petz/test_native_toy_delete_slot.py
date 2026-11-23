@@ -14,7 +14,7 @@ from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 from server.petz.import_assets import load_project_assets
 
 BASE = 0x10000000
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
 MD = Cs(CS_ARCH_X86, CS_MODE_32)
 DELETE, SPRA_DANC = 0x4a85e0, 0x499cc0
 T = 'Toyz/'
@@ -43,6 +43,7 @@ EXE_ROOTS = (0x5ab954, 0x5ab600, 0x5ad220, 0x5b4a30, 0x5ae078, 0x5acea8, 0x5b03b
 GEMS_AND_SHELLS = ROOTS[0x249c][6:]
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class ToyDeleteSlotEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

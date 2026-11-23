@@ -20,7 +20,7 @@ from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 from tools.petz.assets.source import game_file
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
 PETZ4 = os.path.join(os.path.dirname(GAME), 'Petz 4', 'Petz 4.exe')
 PETZ3 = os.path.join(os.path.dirname(GAME), 'Petz 3', 'Petz 3.exe')
 FACTORY = open(os.path.join(ROOT, 'web', 'petz', 'native-garment-factory.js'), encoding='utf-8').read()
@@ -42,6 +42,7 @@ def ops(pe, va, n, base):
     return [f'{i.mnemonic} {i.op_str}'.strip() for i in md.disasm(pe.get_data(va - base, n), va)]
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class LegacyGarmentEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

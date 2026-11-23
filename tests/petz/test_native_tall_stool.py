@@ -6,7 +6,8 @@ from server.petz.ui_assets import decode_ui_sprite
 from tests.petz.test_native_sprite_stool import EXE_BODIES,MODULE_BODIES
 from tools.petz.assets.source import game_file
 ROOT=Path(__file__).parents[2]
-GAME=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+GAME=Path(os.environ.get('PETZ_GAME_DIR',''))
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class TallStoolSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):

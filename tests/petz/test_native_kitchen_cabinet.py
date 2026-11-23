@@ -2,7 +2,7 @@
 import hashlib, os, struct, unittest
 import capstone, pefile
 
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
 BODIES = [  # address, size, SHA-256
     (0x4df240, 331, '975bc04fb56d6c0bcc5c3de1c58658ad86ac44ab7654252906bc9c7b824ed0c3'),  # Sprite_Cabn ctor
     (0x4df390, 13, '145a6e3410d5b0b4cc2b715ba2bacd20f1b09b1397f0f627ce6b5986d5beab0d'),  # SetDoDropSound
@@ -28,6 +28,7 @@ FILL_TOYS = {'Plate of Leftovers': 0x24b4, 'Cheese': 0x3860, 'Flea Spray Bottle'
              'Fish Treat Box': 0x3870, 'Milk Bottle': 0x24dc, 'Bone': 0x24cc}
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class KitchenCabinetEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
