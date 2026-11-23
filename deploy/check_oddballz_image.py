@@ -358,13 +358,15 @@ def pass_welcome(page, remaining):
     the game (PETZ_SKIP_PREGAME). The game window says which in data-welcome (web/oddballz/welcome-page.js); an open
     page shows Oddballz's changelog (the image carries its dated files and combines them) and is closed with its Play
     button, so the stage under it takes the pointer."""
-    state = page.wait_for_function("document.querySelector('#oddballz-window')?.dataset.welcome",
+    # Each wait is given a function, not a bare expression: the page's Content-Security-Policy has no 'unsafe-eval',
+    # and an expression is evaluated again as a string at every poll after the first, which the policy refuses.
+    state = page.wait_for_function("()=>document.querySelector('#oddballz-window')?.dataset.welcome",
                                    timeout=remaining()).json_value()
     if state == 'open':
         if page.locator('#oddballz-welcome-dialog [data-intro-entry]').count() < 1:
             raise ValueError('the Oddballz Welcome page shows no changelog')
         page.locator('#oddballz-welcome-play').click(timeout=remaining())
-        page.wait_for_function("document.querySelector('#oddballz-window')?.dataset.welcome==='closed'", timeout=remaining())
+        page.wait_for_function("()=>document.querySelector('#oddballz-window')?.dataset.welcome==='closed'", timeout=remaining())
     elif state != 'skipped':
         raise ValueError(f'unexpected Oddballz Welcome page state: {state!r}')
     return state
@@ -489,7 +491,7 @@ def check_browser(origin, name='chromium', out=None):
                 page.locator('button.run-button.run-icon').click(timeout=remaining())
                 canvas = page.locator('#oddballz-playpen')
                 canvas.wait_for(state='visible', timeout=remaining())
-                page.wait_for_function("Number(document.querySelector('#oddballz-playpen')?.dataset.updates)>=2",
+                page.wait_for_function("()=>Number(document.querySelector('#oddballz-playpen')?.dataset.updates)>=2",
                                        timeout=remaining())
                 print('Oddballz browser Welcome page:', pass_welcome(page, remaining))
                 sample = canvas.evaluate(_STAGE_SAMPLE, timeout=remaining())
