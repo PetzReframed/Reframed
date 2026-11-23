@@ -10,6 +10,10 @@ import {sweepEggPresent,sweepTreePresent} from './oddballz-response-sweep-fixtur
 import {takeOutEgg,unitsPlaypen,unitsState,waitForHatch,UNITS_DROPS,UNITS_EGGS} from './oddballz-units-stage-fixture.mjs';
 import {addOddballzEggCopies,copyOddballzEgg,deleteOddballzEggCopy,oddballzEggCopySlot,writeOddballzEggCopies,ODDBALLZ_EGG_COPIES_ROW} from '../../web/oddballz/egg-copies.js';
 import {oddballzEggsAtHome} from '../../web/oddballz/egg.js';
+import {oddballzUnitBusy} from '../../web/oddballz/units.js';
+import {setOddballzGlobal,oddballzCatInEgg,ODDBALLZ_GLOBAL} from '../../web/oddballz/states.js';
+import {clearOddballzScript} from '../../web/oddballz/script.js';
+import {createOddballzNoCreatureMute} from '../../web/oddballz/app.js';
 
 const PAIR=UNITS_EGGS.slice(0,2),TYPE='HK';
 const present={skip:!sweepTreePresent()?'Original Oddballz assets are unavailable':
@@ -23,9 +27,10 @@ function clock(t){
 }
 // The playpen with what a page gives it for saving: the maps of the saved rows, and writers that record.
 // listed(scene): the copies the saved list names at this start. ages: the age each Honker egg is hatched with.
-async function playpen(t,{listed=()=>[],age=30}={}){
+// eggs: the installed eggs; the fixture's shelf sound holds the tray-voice files of the first one only.
+async function playpen(t,{listed=()=>[],age=30,eggs=PAIR}={}){
  const writes=[],lists=[];
- const stage=await unitsPlaypen({eggs:PAIR,creatures:5,beforeStep:clock(t),change(scene){
+ const stage=await unitsPlaypen({eggs,creatures:5,beforeStep:clock(t),change(scene){
   const profiles=scene.creatureProfiles;
   profiles.integers=new Map();profiles.learned=new Map();profiles.paint=new Map();
   const copies=listed(scene);
@@ -93,4 +98,75 @@ test('Oddballz egg copies: a copy made while the game runs lies in the crate at 
  const other=hatch(stage,stock,UNITS_DROPS[1]);
  assert.ok(other.age>=30&&other.age>cat.age,'ages '+other.age+', '+cat.age);
  assert.deepEqual(checkpoint(stage),[[1,stock.slot-1,TYPE,TYPE],[1,copy.slot-1,'HK~1','HK~1']]);
+});
+
+test('Oddballz egg copies: the copies that are out keep their voices while the original Honker, the first creature, is in its egg, out again or home',present,async t=>{
+ // The owner's play, 2026-11-23, with Sound Options' "Mute Oddballz in their eggs" ticked: the original Honker put
+ // back while its copies were out, and the creatures fell silent until the original was out again. The box asked
+ // the first creature alone whether "the creature" is in its egg (app.js createOddballzNoCreatureMute).
+ const stage=await playpen(t,{eggs:[PAIR[1],PAIR[0]],listed:scene=>{
+  const one={code:TYPE,n:1,...oddballzEggCopySlot(scene.eggs)};
+  return [one,{code:TYPE,n:2,...oddballzEggCopySlot(scene.eggs,[one])}];
+ }}),{w,step}=stage;
+ const eggVoices=createOddballzNoCreatureMute({getItem:()=>'true',setItem(){}},()=>w);
+ assert.equal(eggVoices.enabled,true);
+ const unitOf=cat=>w.allUnits.find(unit=>unit.cat===cat),platform=w.shelfSound.soundContext.platform;
+ // A creature's voice as the game finds it: its own sound table's two take-out voices (rows 176 and 177), opened
+ // among the files the shelf serves for the eggs selected (shelf-sound.js selectEgg, one selection a unit).
+ const voice=cat=>{
+  const {table,root}=cat.sound;
+  if(!table)return 'no table';
+  return [176,177].map(id=>{
+   const handle=platform.openFile(root+table.names[id],0,{});
+   if(handle===-1)return 'no file for '+table.names[id];
+   platform.closeFile(handle);return table.names[id].split('\\').at(-1);
+  }).join(' ');
+ };
+ const HONKER='HK_EGGG2.WAV HK_EGGG3.WAV';
+ const voices=(...cats)=>assert.deepEqual(cats.map(voice),cats.map(()=>HONKER),unitsState(w));
+ // The creature's own way home (response 99), as in oddballz-units-rules.test.mjs.
+ const sendHome=cat=>{
+  const unit=unitOf(cat);let updates=0;
+  clearOddballzScript(cat.being.sprite,1,cat.being.body);cat.request=1;setOddballzGlobal(unit,ODDBALLZ_GLOBAL.egg);
+  while(oddballzUnitBusy(unit)&&updates<6000){step();updates++;}
+  assert.equal(oddballzUnitBusy(unit),false,'a Honker did not reach its egg in '+updates+' updates; '+unitsState(w));
+  // Its egg is in the crate; the creature's own state follows within a few updates.
+  for(let i=0;i<200&&!oddballzCatInEgg(cat);i++)step();
+  assert.equal(oddballzCatInEgg(cat),true,unitsState(w));
+ };
+ // The toys and the egg sprites have sound owners of their own, which nothing here may disturb.
+ const ball=w.resolveSprite(17),toyTable=ball?.sound?.table,eggTable=w.egg.sound?.table;
+ const stock=stage.row(undefined),copies=[stage.row('HK~1'),stage.row('HK~2')];
+ for(let i=0;i<4;i++)step();
+ // Everyone in an egg: what sounds of the creatures' kind now is the eggs' voices from the tray, which the box silences.
+ assert.equal(eggVoices.inEgg(),true);
+ // The original's egg out: while it wobbles nobody is out of an egg yet; from its hatch the creature is heard.
+ const first=takeOutEgg(stage,TYPE,UNITS_DROPS[0],stock);
+ assert.ok(first,'the original Honker egg was not taken out; '+unitsState(w));
+ const original=first.cat;
+ assert.equal(eggVoices.inEgg(),oddballzCatInEgg(original));
+ waitForHatch(stage,first,TYPE);
+ assert.equal(eggVoices.inEgg(),false);voices(original);
+ // Its two copies beside it.
+ const second=hatch(stage,copies[0],UNITS_DROPS[1]),third=hatch(stage,copies[1],UNITS_DROPS[2]);
+ assert.equal(w.allUnits.length,3);assert.equal(unitOf(original),w.allUnits[0],'the original is the first creature');
+ assert.equal(eggVoices.inEgg(),false);voices(original,second,third);
+ // The original put back while the copies play: they keep their voices (silent before the fix: the first creature
+ // is in its egg, and it alone was asked).
+ sendHome(original);
+ assert.deepEqual([oddballzCatInEgg(original),oddballzCatInEgg(second),oddballzCatInEgg(third)],[true,false,false]);
+ assert.equal(eggVoices.inEgg(),false,'two creatures are out');voices(second,third);
+ // The original's egg out again: wobbling, then hatched.
+ const again=takeOutEgg(stage,TYPE,UNITS_DROPS[0],stock);
+ assert.equal(again?.cat,original,'it comes out in its free unit; '+unitsState(w));
+ assert.equal(eggVoices.inEgg(),false);voices(second,third,original);
+ waitForHatch(stage,again,TYPE);
+ assert.equal(eggVoices.inEgg(),false);voices(original,second,third);
+ // The mirror: a copy home while the original and the other copy stay.
+ sendHome(second);
+ assert.equal(eggVoices.inEgg(),false);voices(original,third);
+ // Cleanup Playpen with two out: nobody goes home and nobody loses its voice.
+ w.cleanupPlaypen();for(let i=0;i<4;i++)step();
+ assert.deepEqual([oddballzCatInEgg(original),oddballzCatInEgg(third),eggVoices.inEgg()],[false,false,false]);voices(original,third);
+ assert.equal(ball?.sound?.table,toyTable);assert.equal(w.egg.sound?.table,eggTable);
 });

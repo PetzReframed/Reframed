@@ -1242,7 +1242,9 @@ def phone_menu_geometry(page):
             reach = """(list, last) => {
             const bar = document.getElementById('oddballz-menubar').getBoundingClientRect();
             const button = list.querySelector(`[data-ui-command="${last}"]`);
-            list.scrollTop = list.scrollHeight;
+            // Brought into view by the dropdown's own scroll area. (The menu's end is not this row's place any more:
+            // the port's own rows, such as Backup reminders, come after the original's last row.)
+            list.scrollTop = list.scrollHeight; button.scrollIntoView({block:'nearest'});
             const rect = button.getBoundingClientRect(), panel = list.getBoundingClientRect();
             return {open:list.isConnected, below:panel.top >= bar.bottom - 1, room:innerHeight - bar.bottom,
               inside:panel.left >= 0 && panel.right <= innerWidth + 1 && panel.bottom <= innerHeight + 1,
