@@ -102,7 +102,7 @@ def setup_workload(s,runtime,record=lambda value:None):
  checkpoint('setup-complete');return result
 
 def child(a):
- out=a.out;out.mkdir(parents=True,exist_ok=True);names=['Pigo']if a.runtime=='worker'else['Pouncer','Jeep'];files=[*ROOT.glob('web/*.js'),*(ROOT/'web').rglob('*.wasm'),*ROOT.glob('web/content/**/*.json'),*ROOT.glob('tests/*.py'),*ROOT.glob('petz/*.py'),Path(__file__),ROOT/'web/content/ui-en.json',ROOT.parent/'Petz5OnlineEditor/web/pet-save.js',ROOT/'tests/petz/native-logical-residency-fixture.mjs',*[input_pet(n)for n in names]]
+ out=a.out;out.mkdir(parents=True,exist_ok=True);names=['Pigo']if a.runtime=='worker'else['Pouncer','Jeep'];files=[*(p for folder in['web/petz','web/shared','web/content','web/vendor','server/petz','server/shared','tests/petz','tests/shared']for p in(ROOT/folder).rglob('*')if p.is_file()and p.suffix in{'.js','.mjs','.json','.py','.wasm'}),Path(__file__),ROOT/'web/content/ui-en.json',ROOT.parent/'Petz5OnlineEditor/web/pet-save.js',ROOT/'tests/petz/native-logical-residency-fixture.mjs',*[input_pet(n)for n in names]]
  hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in files};proof={'before':hashes()};e={'status':'running','runtime':a.runtime,'scope':__doc__};s=None
  def save(stage):e['stage']=stage;(out/'evidence.json').write_text(json.dumps(e,indent=2,default=str),encoding='utf8');(out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf8');print(stage,flush=True)
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'pigsBunnies':True,'fps':20})

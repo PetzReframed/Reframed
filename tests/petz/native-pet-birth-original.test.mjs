@@ -18,7 +18,7 @@ import {inspectPetAppearance} from '../../../Petz5OnlineEditor/web/pet-save.js';
 test('original saved pregnancy delivers children through native world updates and Nursery',async context=>{let messages,family=null,resources=null;const jobs=new Map();try{await runNativeOriginalPregnancyReload(context,async(owners,pregnancy,parentCompletion)=>{
  const{world,heap,shell,area,filesystem,petRegistry,companionActor:mother}=owners,info=mother.execution.field4b64;
  const ansi=value=>{const bytes=value instanceof Uint8Array?value:heap.bytes(value);return String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));};
- const result=spawnSync('.venv/Scripts/python.exe',['-c',`import json
+ const result=spawnSync(process.env.PETZ_TEST_PYTHON??(process.platform==='win32'?'.venv/Scripts/python.exe':'.venv/bin/python'),['-c',`import json
 from server.petz.import_assets import load_project_assets
 from server.petz.native_nursery_resources import native_nursery_resource_packet
 from server.petz.native_enchanted_box_resources import native_enchanted_box_resource_packet,native_enchanted_box_file_sources

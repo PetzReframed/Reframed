@@ -5,7 +5,7 @@ Example: python -m tests.petz.check_browser_native_pig_performance --subjects So
 
 PASS means runtime/Close/pins stayed healthy, not a performance threshold.
 Natural behavior and newborns remain unchanged; inspect residency and room counts.
-No browser starts until explicitly invoked. Fresh profiles, original read-only pets,
+No browser starts until explicitly invoked. Fresh profiles, pets built for the run (build-test-pets.mjs),
 public admission/FPS controls, natural behavior, screenshots and strict Close.
 
 firstAdmission applies equally to Pig and control subjects in fresh sessions.
@@ -190,7 +190,7 @@ def child(a):
   save('terminal')
  return 0 if result['status']=='passed'else 1
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--out',type=Path,required=True);p.add_argument('--web-root',type=Path,default=ROOT/'web');p.add_argument('--label',default='pig-performance');p.add_argument('--seconds',type=int,default=60);p.add_argument('--subjects',nargs='+',choices=list(PETS),default=['Sow'],help='Built subjects, one fresh context each');p.add_argument('--fps',nargs='+',type=int,choices=[20,60],default=[20,60]);p.add_argument('--pose-packets',type=Path,help='Capture the verified sow and the piglet she carries for private offline replay in a new directory outside the checkout');p.add_argument('--child',action='store_true');a=p.parse_args();a.out=a.out.resolve();a.web_root=a.web_root.resolve();a.pet_dir=a.pet_dir.resolve();assert 20<=a.seconds<=120;assert all(Path(name).name==name and (a.pet_dir/(name+'.pet')).is_file() for name in a.subjects)
+ p=argparse.ArgumentParser();p.add_argument('--out',type=Path,required=True);p.add_argument('--web-root',type=Path,default=ROOT/'web');p.add_argument('--label',default='pig-performance');p.add_argument('--seconds',type=int,default=60);p.add_argument('--subjects',nargs='+',choices=list(PETS),default=['Sow'],help='Built subjects, one fresh context each');p.add_argument('--fps',nargs='+',type=int,choices=[20,60],default=[20,60]);p.add_argument('--pose-packets',type=Path,help='Capture the verified sow and the piglet she carries for private offline replay in a new directory outside the checkout');p.add_argument('--child',action='store_true');a=p.parse_args();a.out=a.out.resolve();a.web_root=a.web_root.resolve();assert 20<=a.seconds<=120
  if a.pose_packets is not None:
   a.pose_packets=a.pose_packets.resolve()
   if a.pose_packets.is_relative_to(ROOT) or a.subjects!=['Sow'] or a.fps!=[60]:p.error('--pose-packets requires an external directory, --subjects Sow and --fps 60')
