@@ -4,7 +4,7 @@ Skipped unless --launch-webkit is given (or the launch guard's switches PETZ_CHE
 tests/shared/browser_launch_guard.py refuses a WebKit launch without one). Playwright's Windows WebKit draws WebGL through ANGLE on Direct3D 11, on the
 machine's real graphics card: the launcher passes --disable-accelerated-compositing and has no switch that turns WebGL
 off or selects a software renderer, and the game asks for a WebGL2 context at every start. On a machine whose GPU must
-not be used the browser is therefore not started at all (testing.md, "Mobile WebKit check"). What an iPhone's browser
+not be used the browser is therefore not started at all (testing/startup-and-loading.md, "Mobile WebKit check"). What an iPhone's browser
 lacks or does differently is covered instead by tests/petz/browser-capabilities.test.mjs and
 tests/petz/check_browser_capabilities.py (Chromium with capabilities removed).
 
@@ -99,7 +99,9 @@ def run_hosted(browser, device, origin, out, manifest, *, force_main=False):
           window.entryModule = await import(script.src);
         }""")
         state_expr = 'entryModule.applicationSession.snapshot()'
-        deadline = time.monotonic() + 120
+        # A start under phone emulation on a shared runner has taken about two minutes; the time is recorded.
+        started = time.monotonic()
+        deadline = started + 200
         tapped_start = False
         while time.monotonic() < deadline:
             state = page.evaluate(state_expr)
@@ -108,10 +110,11 @@ def run_hosted(browser, device, origin, out, manifest, *, force_main=False):
                 evidence['startAction'] = request_start(page, touch=True)
                 tapped_start = True
             if state['phase'] == 'playing' and state['application']['tick'] >= 20:
+                evidence['startupSeconds'] = round(time.monotonic() - started, 1)
                 break
             page.wait_for_timeout(100)
         else:
-            raise AssertionError(f"WebKit startup timed out at {state['phase']}")
+            raise AssertionError(f"WebKit startup timed out after {round(time.monotonic() - started)} s at {state['phase']}")
 
         runtime = page.evaluate("entryModule.applicationSession.runtime.runtime ?? 'main'")
         expected = 'main' if force_main else page.evaluate("petzBrowserCapabilities.probe(window).runtime")
