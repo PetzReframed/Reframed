@@ -1,6 +1,6 @@
-"""The Case search darkens with the game picture (owner report, 2026-11-01).
+"""The Case search darkens with the game picture.
 
-Owner: "Search should not glow when a popup darkens the screen" (the Certificate of Birth).
+The search must not glow when a popup darkens the screen (the Certificate of Birth).
 The darkening is the game's own: the Area's day/night backdrop fade (4ad7c0) sets the renderer's
 brightness (+b8) and each frame publication (48e350) applies it to the whole game picture
 through 43e770 (one of nine levels, a byte shift transform). The search (browser-case-search.js,

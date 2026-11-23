@@ -1,4 +1,4 @@
-"""Version-14 Ballz frames (BHD/BDT) converted to version 15 (bug fix, owner decision 2026-11-03).
+"""Version-14 Ballz frames (BHD/BDT) converted to version 15 (bug fix).
 
 Petz 4 and 5 load only version-15 frame files (_LoadBallzHeader 451ae5,
 GetRawFramePtr 452242). Petz 3's files are version 14. Every shipped file was

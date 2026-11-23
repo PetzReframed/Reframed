@@ -5,8 +5,8 @@ the default when installed; see the second half of this file) and Moonshine
 (transcription). Moonshine is Moonshine Voice for the Web
 (@moonshine-ai/moonshine-wasm 0.1.5, MIT code) with the Moonshine Base English
 model (MIT weights per the pinned LICENSE),
-checked 2026-10-30. Base replaced Tiny after a fixture comparison (owner
-decision 2026-10-30; local/voice/voice-followup-report.md). The files are
+checked 2026-10-30. Base replaced Tiny after a fixture comparison
+(2026-10-30). The files are
 large, so they are downloaded at image build by tools/fetch-voice-engine.py and
 verified by SHA-256; they are never committed. The server serves only the files
 listed here, from resources/petz/voice/, and only when the download completed.

@@ -1,4 +1,4 @@
-"""Bunny's own rabbit recordings (port addition, owner decision 2026-11-07).
+"""Bunny's own rabbit recordings (port addition).
 
 Petz 5's Bunny.cat, like Petz 4's, ships no WAV of its own: its sound list BNSND names
 shared adult cat and kitten recordings. Under the pigs and bunnies option the port plays

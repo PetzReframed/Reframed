@@ -1,6 +1,6 @@
 """The Case search sits in the game picture's layer, under every window over the game.
 
-Owner report (2026-11-01): "Search should not glow when a popup darkens the screen." The
+The search must not glow when a popup darkens the screen. The
 search (browser-case-search.js, a port addition) is drawn in the game window's client over
 the game canvas; any window, menu or panel drawn over the game must also be drawn over the
 search, so whatever covers or darkens the game covers or darkens the search alike. Real

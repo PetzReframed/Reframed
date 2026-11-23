@@ -1,6 +1,6 @@
 """The open Case inventory's name search (port addition, browser-case-search.js).
 
-Owner request (2026-11-01): a search for the open Case that shows only the rows whose toy
+Port addition: a search for the open Case that shows only the rows whose toy
 name contains the text (ignoring case); it clears each time the Case closes and is never
 saved. Owner redesign (same day): a magnifier button in the Case's own button style opens
 a search field just above the Case (below it when the Case is at the top of the game area),
@@ -23,12 +23,12 @@ roster, isolated storage: Go To the Family Room and Cheat Options "Unlock suppor
   reopening shows the button, no field and every row;
 - while the Case is dragged by its handle, in every presented frame (sampled after each
   animation frame: the drawn Case found in the visible canvas by its Go To pixels) the
-  button keeps its place on the drawn Case within 1 pixel (owner report: it trailed);
+  button keeps its place on the drawn Case within 1 pixel (it once trailed);
 - dragged to the top of the game area, the open field shows just below the Case;
 - Go To the Adoption Center (no Case) with the field open and text typed: no button and no
   field show and the filter is cleared; back in the Family Room no stale filter remains;
 - PETZ_UI_HIDDEN=case.search and PETZ_UI_DISABLED=case.search both show no button and no
-  search (owner choice: a disabled search is not shown).
+  search (a disabled search is not shown).
 Screenshots of the closed and filtered states go to local/case-search-look/.
 Default worker runtime; --runtime main runs the same input on the main thread. --fps sets
 PETZ_FPS (default 60, so the worker runtime presents in-between frames)."""
@@ -122,7 +122,7 @@ def run(browser, origin, runtime, config):
         if config != 'default':
             s = state(); assert s['open'] == 1, s; wait(4)
             u = ui()
-            # Hidden or disabled: no button, no field and no search view (owner choice, 2026-11-01).
+            # Hidden or disabled: no button, no field and no search view.
             assert u is None and s['search'] is None, (u, s['search'])
             result['ui'] = u; assert not errors, errors
             print(json.dumps(result), flush=True)

@@ -1,4 +1,4 @@
-"""The species of the game, one row each (owner decision, 2026-11-21).
+"""The species of the game, one row each.
 
 The server's copy of web/petz/species.js, which explains the fields; the asset tree's table is SPECIES of
 tools/petz/assets/tree.py. tests/petz/test_species_table.py keeps the three in step.
