@@ -14,7 +14,7 @@ import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frame
 import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
 import {createNativeCaseHostAdd} from '../../web/petz/native-case-host-add.js';
 
-// Port addition (owner request): the Case name search (browser-case-search.js) is a
+// Port addition: the Case name search (browser-case-search.js) is a
 // view over the Case's row indices. In the saved Family Room world with every
 // supported toy unlocked (the Cheat Options path), Case drawing 4e40e0, the cell
 // press 4e1952..4e1ae7, the slider 4e4880 and the wheel run the same bodies with an
@@ -145,7 +145,7 @@ test('Case search: an empty search draws, presses and scrolls exactly as no sear
  context.diagnostic(`rows ${s.field3dcc}, '${needle}' matches ${expected.length}, filtered range ${view.range}`);
 }));
 
-// Owner choice (2026-11-01): case.search disabled behaves as hidden: no button, no field, no search view.
+// case.search disabled behaves as hidden: no button, no field, no search view.
 test('a hidden or disabled case.search creates no Case search', ()=>{
  const client=()=>{throw Error('no element is built before the Case opens');};
  for(const uiConfiguration of [{hidden:['case.search']},{disabled:['case.search']},{disabled:['case']}]){const world={};
@@ -153,7 +153,7 @@ test('a hidden or disabled case.search creates no Case search', ()=>{
  const world={},search=createBrowserCaseSearch(world,{uiConfiguration:{},client});assert.equal(world.nativeCaseSearch,search);assert.equal(typeof search.view,'function');
 });
 
-// Owner report (2026-11-01): the search exists only while an open Case runs input. A world update
+// The search exists only while an open Case runs input. A world update
 // with no Case input (the Case is gone) or a scene change closes it; Case drawing places it.
 test('Case search closes when no open Case ran input in a world update, and follows the drawn Case',()=>{
  const calls=[],search=createNativeCaseSearch({},{show:()=>calls.push('show'),hide:()=>calls.push('hide'),place:(...a)=>calls.push(a.slice(0,5))});

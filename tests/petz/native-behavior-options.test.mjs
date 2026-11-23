@@ -136,7 +136,7 @@ test('a cleared goal\'s Filter is not called and draws nothing; the goals around
  // Everything cleared that can be: the locked fallback is still offered, so the row list is never empty because of the window.
  const all=fixture(CAT,GOALS);all.world.nativeBehaviorVeto=nativeBehaviorVeto({catz:ids('catz')});assert.deepEqual(all.run().rows.map(r=>r[0]),[11,13],'idle (locked) and burySprite (not a Catz row: its own Filter decides)');
 });
-// Owner decision 2026-11-22: the boxes apply by the kind of animal, hosts included. The veto asks the searching pet's
+// The boxes apply by the kind of animal, hosts included. The veto asks the searching pet's
 // class and nothing else, so two pets of different kinds in one room (a player's dog and a visiting cat, here two
 // managers over one registry and one world) each follow their own tab.
 test('every pet of a kind follows that kind\'s tab, whoever it is: a cat beside a dog has its cleared goal passed over and the dog does not',()=>{

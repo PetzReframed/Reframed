@@ -23,7 +23,7 @@ import {nativeBehaviorVeto,nativeBehaviorSpecies,nativeBehaviorGoals,NATIVE_BEHA
 // PETZ_BEHAVIOR_OPTIONS_UPDATES shortens the runs; PETZ_BEHAVIOR_OPTIONS_KINDS (for example "pigz,bunnyz") runs
 // only those kinds.
 const UPDATES=Number(process.env.PETZ_BEHAVIOR_OPTIONS_UPDATES??240);
-// The boxes apply by the kind of animal, whoever it is (owner decision 2026-11-22: hosts and any other pet in the
+// The boxes apply by the kind of animal, whoever it is (hosts and any other pet in the
 // room included). The fixture's Family Room has a cat in it beside the adopted pet (`scene` shows catz in the pig's
 // and the bunny's rooms). One more pig run, `present`, clears the goals of that other kind: the cat's list must then
 // be consulted and goals passed over, while the pig's own kind is never consulted. Its length is its own

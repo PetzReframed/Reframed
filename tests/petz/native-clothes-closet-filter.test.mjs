@@ -9,7 +9,7 @@ import {NATIVE_GARMENT_RESOURCE_INVENTORY} from '../../web/petz/native-garment-r
 import {CLOTHES_CLOSET_CATEGORIES,clothingRows,clothesClosetRowKind,clothesClosetCategory,clothesClosetRowClothing,clothesClosetArt,clothesClosetLook,createNativeClothesClosetFilter,createBrowserClothesClosetFilter} from '../../web/petz/browser-clothes-closet-filter.js';
 import {gameFiles,gameFilesAvailable} from './game-files.mjs';
 
-// Port addition (owner request, 2026-11-11): the Salon clothes closet's wheel, name search and kind
+// Port addition: the Salon clothes closet's wheel, name search and kind
 // filter (native-clothes-closet.js, browser-clothes-closet-filter.js). The kind of a garment is where
 // its own CLZ text says it is worn (the slot and, for an added garment, the pet ball it hangs from);
 // the search and the kind are a view over the closet's rows that changes none of them, nor the
@@ -161,7 +161,7 @@ test('the wheel is one arrow step a notch, stops where the arrows stop and leave
  const pressArrow=b=>{arrow.input(b?950:670,290,1);arrow.shell.flag2da=0;arrow.shell.flag2db=1;arrow.api.runClicks(arrow.actor,()=>{});return arrow.s.field3ccc;};
  // Toward the user (negative delta): the right arrow's step, one column; away: the left arrow's.
  assert.equal(f.wheel(-120),0);assert.equal(f.s.field3ccc,1);assert.equal(pressArrow(1),1);
- // The wheel's step is silent (owner decision); the arrow's press still plays CaseButt01 (sound 0).
+ // The wheel's step is silent; the arrow's press still plays CaseButt01 (sound 0).
  assert.deepEqual(f.sounds,[]);assert.deepEqual(arrow.sounds,[0]);
  assert.equal(f.wheel(120),0);assert.equal(f.s.field3ccc,0);assert.equal(pressArrow(0),0);
  // The ends (corrected: column 0 and the column that puts the last garment in the last shown column, 14 - 5 = 9):

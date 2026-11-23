@@ -1,5 +1,5 @@
-// A bunny litter mixes its parents' coats (port switch; bunnies cannot breed in the original; owner request
-// 2026-11-23). A doe and a buck are adopted through port code with chosen LnZ seeds (coat codes of
+// A bunny litter mixes its parents' coats (port switch; bunnies cannot breed in the original).
+// A doe and a buck are adopted through port code with chosen LnZ seeds (coat codes of
 // web/petz/native-bunny-coats.js, or an old-style seed for the classic white bunny), then mated through
 // PetSprite::Mate 57f1b0. Half the kits take one parent line's whole coat, the others take each body area (ears,
 // head with the eyes, feet, legs, tail, body) from one line or the other; the young LnZ agrees with the adult one,

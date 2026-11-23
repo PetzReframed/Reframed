@@ -200,7 +200,7 @@ test("resumable displaced status1 is changed to2, copied into last goal with own
   assert.equal(f.gm.field14[2].field34, 2); assert.deepEqual(f.events, ["time"]);
 });
 
-// The owner's Back Yard crash (RF-0A525600): a running Enchanted Box goal displaced.
+// The Back Yard crash report RF-0A525600: a running Enchanted Box goal displaced.
 // Its registered clone reads back from the registry as the raw owner allocation.
 test("displaced running Enchanted Box goal reads its registered definition's byte +16", () => {
   const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });

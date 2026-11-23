@@ -1,4 +1,4 @@
-// Bunny coats (port addition, owner request 2026-11-23; web/petz/native-bunny-coats.js). A new bunny's LnZ seed can be
+// Bunny coats (port addition; web/petz/native-bunny-coats.js). A new bunny's LnZ seed can be
 // a coat code: one colour or one of four patterns. The port answers the read of bn.lnz for such a seed with BN.lnz
 // rewritten as that coat (native-bunny-looks.js text), and every other seed keeps the merged classic looks.
 // These tests need no game files except the one that reads the real BN.lnz of the project's tree.

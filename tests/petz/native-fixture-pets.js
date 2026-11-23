@@ -2,7 +2,7 @@ import {existsSync,readFileSync,statSync} from 'node:fs';
 import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-// The owner's saved test pets for original-resource tests and gates. Playing the
+// The saved test pets for original-resource tests and gates. Playing the
 // original game re-saves <PETZ_GAME_DIR>/Adopted Petz, so tests read a pinned
 // copy in the git-ignored local/fixture-pets/<FIXTURE_PETS_PIN>/ by default:
 // its bytes, and the live files' times recorded in its stat.json when pinned.

@@ -81,7 +81,7 @@ test('the saved slot vector keeps every slot and the restore gives each its pet 
  const o=other.execution;assert.deepEqual([0,1,2,3].map(k=>slots.target(o,k).execution.field3694),[3000,3001,3002,3003]);
  assert.deepEqual([0,1,2,3].map(k=>slots.index(o,k)),[0,1,2,3]);
  // A two-row vector (the Adoption Center's after Adopt Now) fills slots 0 and 1; the pets that held
- // slots before and lost them take the free slots in their old order (owner choice, 2026-11-03).
+ // slots before and lost them take the free slots in their old order.
  createNativeCaseRestoredObjects(world).restore(other,{field4:2,field0:[{fieldc:f.pets[4]},{fieldc:null}]});
  assert.deepEqual([0,1,2,3].map(k=>slots.target(o,k)?.execution.field3694??null),[3004,3000,3001,3002],'no room is left for the fifth');
  assert.deepEqual([0,1,2,3].map(k=>slots.index(o,k)),[4,0,1,2]);

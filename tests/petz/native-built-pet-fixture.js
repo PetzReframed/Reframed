@@ -115,7 +115,7 @@ async function adopt({name,species='cat',breed,sex,age=null,traits={},lnzSeed=nu
  const bytes=await runNativeSavedPetWorldFixture({source,buildPet,definitionPath,companion,audio,assert,digest:b=>createHash('sha256').update(b).digest('hex'),familyMode:2,pigsBunnies});
  return{name,breed,definitionPath,bytes,pigsBunnies,stat:{mtime:ADOPTED_SECONDS,ctime:ADOPTED_SECONDS}};
 }
-// The owner's saved test pets as built pets: each file's species, breed, sex and age in the pin
+// The saved test pets as built pets: each file's species, breed, sex and age in the pin
 // (local/fixture-pets/2026-11-01). Nothing else is copied: personality, look, ID and GUID are the new pet's own,
 // and it has no relationships or event history yet.
 export const BUILT_PETS=Object.freeze({Pouncer:{name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:33},Jeep:{name:'Jeep',species:'cat',breed:'Siamese',sex:'female',age:45},Jester:{name:'Jester',species:'cat',breed:'Calico',sex:'female',age:51},Chip:{name:'Chip',species:'dog',breed:'Scottie',sex:'male',age:51},Lass:{name:'Lass',species:'dog',breed:'Scottie',sex:'female',age:51}});
