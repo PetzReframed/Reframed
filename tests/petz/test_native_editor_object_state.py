@@ -8,10 +8,11 @@ import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class EditorObjectStateEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        root=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+        root=Path(os.environ['PETZ_GAME_DIR'])
         cls.module=pefile.PE(str(root/'Resource/Area/Editor.env'))
         cls.exe=pefile.PE(str(root/'Petz 5.exe'))
         cls.md=Cs(CS_ARCH_X86,CS_MODE_32)

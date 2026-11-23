@@ -45,10 +45,11 @@ RESOURCES=[
 ]
 TOY_TABLES=(0x5ab954,0x5ab920,0x5ab910,0x5ab900) #ToySprite root, Host, BannerAble, XSmartObject
 PET_ROOT=0x5b7e28
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class FluteSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.game=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'));raw=(cls.game/'Resource/Toyz/Flute.toy').read_bytes()
+  cls.game=Path(os.environ['PETZ_GAME_DIR']);raw=(cls.game/'Resource/Toyz/Flute.toy').read_bytes()
   assert hashlib.sha256(raw).hexdigest()=='68d8f28419f12009a7b9651e50021fa179a8cc510e66a27e4ceb1d38acb5c2ea'
   exe=(cls.game/'Petz 5.exe').read_bytes();assert hashlib.sha256(exe).hexdigest()=='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'
   snake=(cls.game/'Resource/Toyz/Snake Basket.toy').read_bytes();assert hashlib.sha256(snake).hexdigest()=='93aa77b45f7bea01ac20a42d4023cda276bc4d9b7159ec12341cbd5484956b0e'

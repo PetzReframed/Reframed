@@ -9,10 +9,11 @@ import os,struct,unittest
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class EditorDialogEvidence(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  root=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'));cls.editor=pefile.PE(str(root/'Resource/Area/Editor.env'));cls.exe=pefile.PE(str(root/'Petz 5.exe'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  root=Path(os.environ['PETZ_GAME_DIR']);cls.editor=pefile.PE(str(root/'Resource/Area/Editor.env'));cls.exe=pefile.PE(str(root/'Petz 5.exe'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,r,n):return {i.address:(i.mnemonic,i.op_str) for i in self.md.disasm(self.editor.get_data(r,n),0x10000000+r)}
  def test_complete_original_bodies_and_switch_tables(self):
   for r,n,h in [(0x17010,162,'908d4d404f64d2fe3900245336eeeb81cc9f07c4415ecfcd8de61ba14e6f4724'),(0x11780,1360,'f0153ba549892061e6e929ee85d3fe56126ee52096dd12b178c6fb45794e56e1'),(0x136e0,1488,'f2f21ad80665b41faa0a4d30148889e86feae00976500d4c887b337d8c324c84'),(0x15c30,5088,'c17fcb5296b2470499c0803adf604cae7d6eb8fad7ed4ccfdef4427a68a6aed6')]:self.assertEqual(sha256(self.editor.get_data(r,n)).hexdigest(),h)

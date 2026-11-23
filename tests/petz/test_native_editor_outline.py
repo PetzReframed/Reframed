@@ -8,10 +8,11 @@ import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class EditorOutlineEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        path = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')) / 'Resource/Area/Editor.env'
+        path = Path(os.environ['PETZ_GAME_DIR']) / 'Resource/Area/Editor.env'
         assert sha256(path.read_bytes()).hexdigest() == '7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'
         cls.pe = pefile.PE(str(path))
         cls.md = Cs(CS_ARCH_X86, CS_MODE_32)
@@ -58,7 +59,7 @@ class EditorOutlineEvidence(unittest.TestCase):
         self.assertEqual(self.pe.get_data(0x1360,5),bytes.fromhex('66b8d100c3'))
         self.assertEqual(self.pe.get_data(0x1a5ca,6),bytes.fromhex('ff25a8d40110'))
         entry=next(i for d in self.pe.DIRECTORY_ENTRY_IMPORT for i in d.imports if i.address==0x1001d4a8)
-        exe=pefile.PE(str(Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Petz 5.exe'))
+        exe=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
         target=next(x for x in exe.DIRECTORY_ENTRY_EXPORT.symbols if x.ordinal==entry.ordinal)
         self.assertEqual(target.address,0xb2670);self.assertEqual(exe.get_data(target.address,3),bytes.fromhex('32c0c3'))
 
@@ -66,7 +67,7 @@ class EditorOutlineEvidence(unittest.TestCase):
         self.assertEqual(struct.unpack('<I',self.pe.get_data(0x20430,4))[0],0x1001a91e)
         self.assertEqual(self.pe.get_data(0x1a91e,6),bytes.fromhex('ff25e0d60110'))
         entry=next(i for d in self.pe.DIRECTORY_ENTRY_IMPORT for i in d.imports if i.address==0x1001d6e0)
-        exe=pefile.PE(str(Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Petz 5.exe'))
+        exe=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
         target=next(x for x in exe.DIRECTORY_ENTRY_EXPORT.symbols if x.ordinal==entry.ordinal)
         self.assertEqual(target.address,0xeb230);self.assertEqual(struct.unpack('<I',exe.get_data(0x1bc128,4))[0],0x4eb230)
 

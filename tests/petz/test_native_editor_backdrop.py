@@ -4,10 +4,11 @@ from hashlib import sha256
 import os,struct,unittest
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class EditorBackdropEvidence(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  root=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'));cls.editor=pefile.PE(str(root/'Resource/Area/Editor.env'));cls.exe=pefile.PE(str(root/'Petz 5.exe'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  root=Path(os.environ['PETZ_GAME_DIR']);cls.editor=pefile.PE(str(root/'Resource/Area/Editor.env'));cls.exe=pefile.PE(str(root/'Petz 5.exe'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,p,r,n,base):return {i.address:(i.mnemonic,i.op_str) for i in self.md.disasm(p.get_data(r,n),base+r)}
  def test_complete_native_bodies_and_three_unwind_states(self):
   for p,a,n,h in [(self.editor,0xf300,1506,'ab1160227b45bac835f4427aecdb0bbc7e7d7d9dd54c54406524cb81d359cf32'),(self.exe,0x36ef0,1710,'8a0ff61a46fc5d0914e9f5eebd6f9c8bb436eb1731899cf3bd81451e541f3220'),(self.exe,0x3759e,96,'9ccbe7eb41c222fbabe3bf012888f3fc726df41838a2cf58e0ec591800bf749f'),(self.exe,0x36380,296,'339edd9babea8c3e3cb46b7b62dbbfe1d0dd025c446fdd90f7b7dff44ac76a63'),(self.exe,0x359b0,126,'cae0eeac428495558e6738dc6a81356f7b0aab784a27d604e118e0a59c1a8943')]:self.assertEqual(sha256(p.get_data(a,n)).hexdigest(),h)
