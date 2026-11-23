@@ -16,7 +16,7 @@ import {skinBmp,wav} from './local-files-fixture.mjs';
 // are written, while the game, every download and every backup get the old-format bytes. The four stores run here as
 // the real modules over a small in-memory model of IndexedDB, with a keeper that packs on the calling thread (no
 // worker, as a browser without module workers: a browser packs in a worker; real IndexedDB, the worker and the game
-// reading a rebuilt picture are covered by the browser checks named in testing.md). Every picture is made here.
+// reading a rebuilt picture are covered by the browser checks named in testing/pictures-and-converted-formats.md). Every picture is made here.
 function memoryIndexedDB({onGetAll=()=>{}}={}){
  const stores=new Map();let made=false;
  const order=(a,b)=>typeof a==='number'&&typeof b==='number'?a-b:String(a)<String(b)?-1:String(a)>String(b)?1:0,clone=v=>v instanceof Blob?v:structuredClone(v);

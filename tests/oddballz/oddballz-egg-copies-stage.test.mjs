@@ -1,4 +1,4 @@
-// Egg copies out in the playpen (web/oddballz/egg-copies.js; docs oddballz.md "Egg copies"): the stock playpen of
+// Egg copies out in the playpen (web/oddballz/egg-copies.js; docs oddballz/several-creatures-out.md "Egg copies"): the stock playpen of
 // oddballz-units-stage-fixture.mjs with the Walret's and the Honker's eggs and copies of the Honker's. Two eggs of one
 // type are taken out and hatched by the pointer; what each creature saves goes by its own egg's names, and each is
 // the other's OddLove (units.js, OddLove with several out: "same type can be the love"). The storage's part, with a modelled

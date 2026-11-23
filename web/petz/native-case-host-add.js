@@ -32,7 +32,7 @@ import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js'
 // row, its 260-byte name row and its downloaded Petz5Filmstrip, writes both
 // options back and recomputes the Case scrollbar like Case4e49f0. Bytes after
 // the copied name come from the automatic frame (zero here).
-// Port fix (bug-fixes.md): Sprite_Crab's InitToyResources 497730 loads no away strip, so a
+// Port fix (original-game/bug-fixes.md): Sprite_Crab's InitToyResources 497730 loads no away strip, so a
 // Hermit Crab row has no picture and, with the crab in the Case, FixRects' away placement
 // (4ebbe0 -> 435010) faults. The Case refuses it here and in its drop test, as it refuses a
 // toy whose LoadInfo flags lack bit 1; a crab row an older save holds still comes out.
@@ -125,7 +125,7 @@ export function createNativeCaseHostAdd(world){
   if(!nil(second))child(toyActor,0x2a8,1,-1);
   return 1;
  }
- // Port fix (bug-fixes.md): the gate refuses the Surprise lid (LoadInfo flags 1), so a lid
+ // Port fix (original-game/bug-fixes.md): the gate refuses the Surprise lid (LoadInfo flags 1), so a lid
  // left out of its present stayed in the room for good, even through Cleanup. A lid that is
  // not on a present is admitted without a row: the present's own row brings a new lid back.
  // The Bubble Maker (flags 1, caseable at 10002879) gets the same fix.

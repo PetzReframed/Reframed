@@ -25,6 +25,13 @@ text that fails the caller's name check (server/petz/name_filter.py) by "Unknown
 the result is read again. The pet's own name is the caller's to refuse: read_pet() gives where its family
 record repeats it ('ownName') and where the relatives' names and breeds are ('relatives').
 
+sanitize() also repairs, in its copy, three things the game's loader reads without a check but its writer does not
+produce (hand-edited pets hold them, and a player's own game accepts them): a sex or spayed byte above 1 becomes 1
+(the game reads each as a flag); a saved trait outside 0..100 becomes the nearer of the two, as the trait's own
+setter would store it; an LnZ byte the game does not write becomes a space or a question mark (LNZ_WRITTEN). Each
+keeps its length. read_pet() refuses all three unless it is asked to note the repairs, so what is stored and handed
+to another player always passes the strict reading, here and in the browser.
+
 read_pet() also returns the few facts the Petz Profile shows that a player may see before a pet
 changes hands ('facts'), each read where the game's loader reads it: the sex, spayed/neutered and
 pregnancy bytes after the appearance, the age (trait 8 of the nine saved traits), and from the pet's
@@ -55,6 +62,11 @@ MAX_ANCESTRY = 1024
 MAX_DEPTH = 64
 PICTURE_SIZE = (40 + 108 * 3 * 80, 65536)
 FILE_NAME = set(b'\\/:*?"<>|')
+# LnZ text as the game writes it: printable ASCII, tab, CR and LF. The table gives each other byte the one sanitize()
+# puts in its place. The game's LnZ readers tell a space from a digit from any other character and read no byte
+# from 128 as either, so a vertical tab or a form feed becomes a space and every other byte a question mark: the
+# text keeps its length, its lines and how each row is read. Only a name with such a byte (a texture file's) changes.
+LNZ_WRITTEN = bytes(c if 0x20 <= c < 0x7f or c in (9, 10, 13) else 0x20 if c in (11, 12) else 0x3f for c in range(256))
 # A species' run-time folder: its breed files' ending and, for an engine's own species, the species number a pet
 # of it has (the pig and the bunny are taken with either).
 FOLDERS = {row['folder']: (row['extension'][1:], None if 'breed' in row else ENGINE_TYPES[row['engine']])
@@ -84,8 +96,10 @@ def _printable(text, label, *, empty=False):
 
 
 class _Reader:
-    def __init__(self, data, position):
-        self.data, self.position = data, position
+    # repairs: None for the strict reading; a list for sanitize(), which takes what the game's loader reads without
+    # a check but its writer does not produce, and notes there the bytes to put in its place (start, length, bytes).
+    def __init__(self, data, position, repairs=None):
+        self.data, self.position, self.repairs = data, position, repairs
 
     def take(self, count, label):
         if count < 0 or self.position + count > len(self.data):
@@ -101,6 +115,13 @@ class _Reader:
         value = self.data[self.take(1, label)]
         if allowed is not None and value not in allowed:
             raise PetFileError(f'Unexpected {label} value {value}')
+        return value
+
+    def flag(self, label):
+        # A byte the game reads as a flag (set when it is not 0) and writes as 0 or 1.
+        value = self.byte(label, (0, 1) if self.repairs is None else None)
+        if value > 1:
+            self.repairs.append((self.position - 1, 1, b'\1'))
         return value
 
     def count(self, label, high, *, low=0, exact=None):
@@ -129,8 +150,12 @@ def _lnz(reader, label):
     end = reader.data.find(b'\0', start, start + MAX_LNZ + 1)
     if end < 0:
         raise PetFileError(f'{label} LnZ is unterminated or too long')
-    if any(not (0x20 <= c < 0x7f or c in (9, 10, 13)) for c in reader.data[start:end]):
-        raise PetFileError(f'{label} LnZ has characters the game does not write')
+    text = reader.data[start:end]
+    written = text.translate(LNZ_WRITTEN)
+    if written != text:
+        if reader.repairs is None:
+            raise PetFileError(f'{label} LnZ has characters the game does not write')
+        reader.repairs.append((start, end - start, written))
     reader.position = end + 1
     reader.marker(LNZ_END, label + ' LnZ end')
 
@@ -191,7 +216,11 @@ def _petz_info(reader, state):
     for index in range(9):
         value = reader.int32('brain value')
         if not 0 <= value <= 100:
-            raise PetFileError(f'Saved brain value {index} is out of range')
+            if reader.repairs is None:
+                raise PetFileError(f'Saved brain value {index} is out of range')
+            # The value the trait's own setter (XBrain::SetVal 45b590) would keep.
+            value = min(100, max(0, value))
+            reader.repairs.append((reader.position - 4, 4, struct.pack('<i', value)))
         if index == 8:
             facts['age'] = value
     reader.take(4, 'post-brain field')
@@ -203,8 +232,8 @@ def _petz_info(reader, state):
     reader.marker(STATE, 'appearance')
     _aggregate(reader)
     reader.marker(STATE, 'post-appearance')
-    facts['female'] = bool(reader.byte('sex', (0, 1)))
-    facts['fixed'] = bool(reader.byte('spayed flag', (0, 1)))
+    facts['female'] = bool(reader.flag('sex'))
+    facts['fixed'] = bool(reader.flag('spayed flag'))
     if reader.byte('dependent flag', (0, 1)):
         raise PetFileError('A dependent newborn is kept with its mother')
     unborn = reader.byte('pregnancy flag', (0, 1))
@@ -280,15 +309,18 @@ def _header(data):
     return name, breed, species, payload
 
 
-def read_pet(data, breeds=None):
-    """Validate the whole file. Returns its name, breed, species and text spans."""
+def read_pet(data, breeds=None, repairs=None):
+    """Validate the whole file. Returns its name, breed, species and text spans. repairs, when a list, is for the
+    file a player offers (sanitize() and the upload's first reading): a sex or spayed byte above 1, a saved trait
+    outside 0..100 and LnZ bytes the game does not write are then not refused; each is noted there with the bytes
+    sanitize() stores in its place. Everything else is checked as always, and the facts returned are the repaired ones."""
     if not isinstance(data, (bytes, bytearray)):
         raise PetFileError('Expected pet file bytes')
     data = bytes(data)
     name, breed, species, payload = _header(data)
     if breeds is not None and breed.decode('latin-1') not in breeds:
         raise PetFileError('Unknown breed')
-    reader, state = _Reader(data, HEADER), {'nodes': 0, 'adopters': [], 'relatives': []}
+    reader, state = _Reader(data, HEADER, repairs), {'nodes': 0, 'adopters': [], 'relatives': []}
     _petz_info(reader, state)
     state['facts']['noPregnancyLine'] = bool(struct.unpack_from('<I', data, 0x314)[0] & 8)
     end = reader.position
@@ -320,13 +352,15 @@ def shared_texts(data, pet):
 
 
 def sanitize(data, breeds=None, blocked=None):
-    """A copy without the previous owner's typed text, read again before it is returned. blocked(text), when
-    given, names the relatives' names and breed texts to replace."""
-    pet = read_pet(data, breeds)
+    """A copy without the previous owner's typed text and with the values the game reads but does not write
+    repaired (read_pet's repairs), read again strictly before it is returned. blocked(text), when given, names the
+    relatives' names and breed texts to replace. The bytes passed in are not changed."""
+    repairs = []
+    pet = read_pet(data, breeds, repairs)
     end = pet['payloadEnd']
     owner = struct.pack('<i', len(OWNER)) + OWNER
-    # Each replacement: (start, old length including its 4-byte length, new bytes).
-    edits = [(start, 4 + length, owner) for start, length in pet['adopters']]
+    # Each replacement: (start, old length including its 4-byte length, new bytes). A repair keeps its length.
+    edits = repairs + [(start, 4 + length, owner) for start, length in pet['adopters']]
     start, length = pet['owner']
     edits.append((start, 4 + length, struct.pack('<i', 0)))
     start, length = pet['comment']

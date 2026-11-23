@@ -1,6 +1,6 @@
 """A hungry cat walks up to a food bowl and eats without shoving it, on the production page.
 
-Plan 24 (eatDrinkFromBowl) fix (bug-fixes.md, "Plan 24 sorts the pet behind the bowl before it docks"): on every
+Plan 24 (eatDrinkFromBowl) fix (original-game/bug-fixes.md, "Plan 24 sorts the pet behind the bowl before it docks"): on every
 update of the walk up to the bowl (phase 1, which phase 0 starts: the first approach and every walk back after a
 failed dock or after eating) the port marks the pet for re-sorting (+3b78), so the scene sort (4c1ce0) orders it
 against the bowl by depth while they overlap. The original keeps an overlapping pair in its old order: a pet that

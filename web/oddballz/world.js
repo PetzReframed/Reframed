@@ -438,7 +438,7 @@ function bindCreature(w,on=w){
  let loadedCode=null,loadedKey=null;
  let loadedTray=-1,loadedSlot=-1,loadedEggVisit=null;
  const savedPaint=w.scene.creatureProfiles?.paint??new Map();
- // Port deviation (docs oddballz.md "Transformation coats"). The original names a form's coat after the form's LNZ
+ // Port deviation (docs oddballz/creature-behaviour.md "Transformation coats"). The original names a form's coat after the form's LNZ
  // alone (COW.SAV), so every egg that takes a form of that name reads and overwrites one file. Here a form's coat is
  // kept for its egg ('WA/COW'). A coat an earlier page saved under the form's name alone is taken once, when this
  // egg has none of its own and that coat is this model's (oddballzPaintFits); the old one is left where it is.

@@ -5,7 +5,7 @@ scene. Each host scene's own MakeHostCharacter (its Area slot +138) passes the
 scene's art folder, a dog breed id, LnZ, banner-event file and data-file key,
 then the same for a cat, and its RunUpdate calls +138 every twentieth Shell
 tick while it has no host. Not yet ported; these checks pin the traced rules
-recorded in game-runtime.md (Scene host characters)."""
+recorded in world/hosts.md (Scene host characters)."""
 import os, struct, unittest
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32

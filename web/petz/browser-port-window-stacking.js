@@ -1,4 +1,4 @@
-// The game's modal dialogs above the port's own windows (port rule; game-ui.md "Port windows under the game's
+// The game's modal dialogs above the port's own windows (port rule; interface/page-and-windows.md "Port windows under the game's
 // dialogs"). In Windows a modal dialog of the game comes above the game's other windows and takes the input; the
 // port's windows (classicPortPanel marks each with data-port-panel: Sound, Debug, Cheat and Hosts Options, Local Files,
 // Mods, the rehoming dialogs, the Vase's room list, Voice Commands, About Host, the Jukebox, the Licence window and the

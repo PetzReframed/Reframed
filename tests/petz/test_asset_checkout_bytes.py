@@ -16,7 +16,7 @@ class AssetCheckoutBytesTests(unittest.TestCase):
         attributes = (ROOT / '.gitattributes').read_bytes()
         resource = b':Title Synthetic help contents\r\n1 Fixture topic\r\n'
         metadata = b'{\r\n  "fixture": "named asset record"\r\n}\r\n'
-        # The tracked assets are the named tree under resources/petz/ (the docs' asset-layout.md).
+        # The tracked assets are the named tree under resources/petz/ (the docs' formats/asset-layout.md).
         assets = {
             'resources/petz/help/Petz5.cnt': resource,
             'resources/petz/rooms/Kitchen/module.json': metadata,

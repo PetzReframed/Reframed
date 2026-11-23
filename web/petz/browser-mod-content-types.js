@@ -1,4 +1,4 @@
-// Mods (port addition, mods.md): the file types a resource pack may carry and their bounded validators.
+// Mods (port addition, interface/mods.md): the file types a resource pack may carry and their bounded validators.
 // A type listed here has a validator; a content type also has a runtime adapter (browser-mod-runtime.js).
 // Every other type of the manifest schema is unsupported: a pack that lists one is refused whole, with a
 // stable code. Nothing here executes pack data; each check reads headers and sizes only.

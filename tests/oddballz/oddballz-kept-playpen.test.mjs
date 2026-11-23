@@ -1,4 +1,4 @@
-// What the playpen keeps of itself between visits (web/oddballz/kept-playpen.js, port addition; docs oddballz.md
+// What the playpen keeps of itself between visits (web/oddballz/kept-playpen.js, port addition; docs oddballz/page-and-storage.md
 // "What Oddballz keeps between visits"): the light Switch, the toys left standing in the playpen and the colours the
 // Dropper gave the Liqui-Food, the Locopop and the Grubz. Each visit here is the stock playpen of
 // oddballz-response-sweep-fixture.mjs (Walret's egg in its crate, never taken out) bound to one modelled browser

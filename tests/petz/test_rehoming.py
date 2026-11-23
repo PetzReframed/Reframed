@@ -123,6 +123,44 @@ class PetFileTests(unittest.TestCase):
         self.assertEqual(pet['facts'], read_pet(adopted, BREEDS)['facts']); self.assertEqual(clean[pet['picture']:pet['picture'] + len(PICTURE)], PICTURE)
         self.assertEqual(len(clean) - pet['picture'], len(PICTURE) + 4 + 40 + 25920 + 5024)
 
+    def test_sanitize_repairs_what_the_game_reads_but_does_not_write(self):
+        # A hand-edited pet: what the game's loader takes without a check. The strict reading refuses each kind; the
+        # sanitized copy holds the repaired value and reads strictly; the bytes passed in are not changed.
+        for label, pet in {'sex': build_pet(sex=2), 'spayed': build_pet(fixed=200), 'trait above': build_pet(brain=101),
+                           'trait below': build_pet(age=-5), 'lnz control': build_pet(lnz=b'[Species]\x7f\n'),
+                           'lnz high': build_pet(lnz=b'[Species]\n1\n;caf\xe9\n'), 'unborn lnz': build_pet(unborn=1, litter=2, lnz=b'[Species]\n\x80\n')}.items():
+            with self.subTest(label):
+                with self.assertRaises(PetFileError):
+                    read_pet(pet, BREEDS)
+                read_pet(sanitize(pet, BREEDS), BREEDS)
+        traits = 0x330 + len(STATE) + 1 + 32 + 1 + 32 + 0x960
+        odd = bytearray(build_pet(sex=7, fixed=255, unborn=1, litter=2, lnz=b'[Species]\n1\n;\xe9\x80\xff\x01\x0b\x0c\x1a\x7f\n'))
+        struct.pack_into('<9i', odd, traits, -1, 101, 255, 100000, 0x7fffffff, -0x80000000, 0, 100, 50)
+        odd = reseal(odd)
+        given = bytearray(odd)
+        clean = sanitize(given, BREEDS)
+        self.assertEqual(given, odd)
+        pet = read_pet(clean, BREEDS)
+        self.assertEqual(struct.unpack_from('<9i', clean, traits), (0, 100, 100, 100, 100, 0, 0, 100, 50))
+        self.assertEqual({k: pet['facts'][k] for k in ('female', 'fixed', 'age', 'pregnant')}, {'female': True, 'fixed': True, 'age': 50, 'pregnant': True})
+        flags = clean.index(STATE, clean.index(STATE, traits) + 1) + len(STATE)
+        self.assertEqual(clean[flags:flags + 2], b'\1\1')
+        # The pet's two texts and its two unborn kittens' two each: a vertical tab and a form feed are spaces, the rest question marks.
+        self.assertEqual(clean.count(b'[Species]\n1\n;????  ??\n\0' + LNZ_END), 6)
+        self.assertEqual(sanitize(clean, BREEDS), clean)
+
+    def test_sanitize_leaves_a_pet_the_game_wrote_as_it_did_before(self):
+        # Nothing to repair: the copy differs from the file only where the owner's typed text was (from the family
+        # record on) and in the two checksums.
+        pet = build_pet(sex=1, fixed=1, brain=0, age=100, lnz=b'[Species]\n1\n\t; a note\r\n')
+        repairs = []
+        read_pet(pet, BREEDS, repairs)
+        self.assertEqual(repairs, [])
+        clean = sanitize(pet, BREEDS)
+        family = pet.index(FAMILY)
+        self.assertEqual(clean[:0x31c] + clean[0x320:family], pet[:0x31c] + pet[0x320:family])
+        self.assertEqual(sanitize(clean, BREEDS), clean)
+
     def test_rejected_classes(self):
         pet = build_pet()
         end = pet.rindex(PICTURE)
@@ -235,6 +273,22 @@ class StoreTests(unittest.TestCase):
             self.assertEqual((caught.exception.status, str(caught.exception)), (409, 'adopted'))
             self.assertEqual(target.adopted(receipt['id'], {'claim': result['claim']}, '203.0.113.9'), {'adopted': True})
             self.assertEqual(list(root.rglob('*.pet')), [])
+
+    def test_upload_of_a_hand_edited_pet_stores_a_repaired_copy_and_says_nothing(self):
+        with store() as (target, clock, root):
+            odd = build_pet(sex=7, fixed=255, brain=101, age=-3, lnz=b'[Species]\n1\n;caf\xe9\n')
+            receipt = upload(target, odd)
+            self.assertEqual(set(receipt), {'id', 'withdraw', 'name', 'breed'})
+            stored = next((root / 'available').glob('*.pet')).read_bytes()
+            facts = read_pet(stored, BREEDS)['facts']  # the strict reading, as the adopting browser's
+            self.assertEqual((facts['female'], facts['fixed'], facts['age']), (True, True, 0))
+            self.assertIn(b'[Species]\n1\n;caf?\n\0', stored)
+            self.assertEqual(target.preview(receipt['id'])['facts'], facts)
+            self.assertEqual(base64.b64decode(claim(target, receipt['id'])['pet']), stored)
+            # A file damaged in another way is refused as before.
+            with self.assertRaises(RehomingRejected) as caught:
+                upload(target, odd[:0x400] + bytes([odd[0x400] ^ 1]) + odd[0x401:])
+            self.assertEqual((caught.exception.status, str(caught.exception)), (422, 'invalid'))
 
     def test_invalid_uploads_rejected_and_count_against_allowance(self):
         with store(uploads_per_ip=3) as (target, clock, root):

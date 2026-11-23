@@ -85,7 +85,7 @@ test('a pet Petz 4 could not hold as it is is refused with its reason, and a dam
  refused(()=>savedPetForPetz4('pet'),'unreadable');
 });
 
-// The clothes of these tests, as the two games have them (file-storage.md, "Files for Petz 4").
+// The clothes of these tests, as the two games have them (interface/file-storage.md, "Files for Petz 4").
 const SOCKS=[3,4,5,6].map(slot=>[slot,'Cotton Socks','Clot_SoxCotton']),HAT=[8,'Top Hat','Clot_HatTopHat'],SHIRT=[1,'Red Sweater','Clot_SweaterRed'],GLASSES=[12,'Sunglasses','Clot_GlassesSun'];
 test('a dressed pet is written for Petz 4 with its clothes when Petz 4 has everything it wears, and is left out, the garments named, when it does not',()=>{
  for(const made of [{wear:[HAT]},{wear:[SHIRT,[2,'Denim Pants','Clot_PantsDenim'],...SOCKS,HAT,[10,'Clown Nose','Clot_NoseClown'],GLASSES,[14,'Sphinx Beard ArabHost','Clot_BeardSxArabHost']]},{wear:SOCKS,unborn:1,scores:2},

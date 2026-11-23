@@ -1,4 +1,4 @@
-// Transformation forms and their saved coats with every egg installed (docs oddballz.md "Transformation coats").
+// Transformation forms and their saved coats with every egg installed (docs oddballz/creature-behaviour.md "Transformation coats").
 // The original names the saved coat after the form's LNZ alone, and several eggs carry their own model of one name
 // (FUTURE10 is in 102, Jester, Norvil, Skorch and Snowbo): a coat one egg's form saved must not stop another's.
 // The page keeps a form's coat for its egg (world.js; the world test covers that and coats saved the older way).

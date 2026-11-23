@@ -962,7 +962,7 @@ function stateHandler(w,state,enter,leave){
  }
  if(state===100){
   // 1198:1389, shootGrubs. The Starter Kit idles on entry; the retail handler only advances the script and never
-  // changes state. No instruction in the program asks for local 100 (see oddballz.md, "The state table").
+  // changes state. No instruction in the program asks for local 100 (see oddballz/milestones-and-limits.md, "The state table").
   if(enter&&!w.retail){setOddballzGlobal(w,5);return;}
   if(leave)return;
   const {sprite,body}=w.cat.being;

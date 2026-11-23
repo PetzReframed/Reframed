@@ -125,7 +125,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // Saved data (port addition, key notice.saved_data; browser-saved-data.js): once the game has begun, the next touch or key
  // asks the browser to keep the site's data, and a tab on an iPhone or iPad whose saves may be deleted is told once.
  const savedData=createBrowserSavedData({view,storage:optionStorage,capabilities:capabilityApi,t,area:viewport,hidden:availability.hidden(BROWSER_SAVED_DATA_CONTROL)});
- // Mods (port addition, PETZ_MODS_ENABLED; mods.md): what a start does about enabled packs (browser-mod-boot.js). The
+ // Mods (port addition, PETZ_MODS_ENABLED; interface/mods.md): what a start does about enabled packs (browser-mod-boot.js). The
  // installer is shared by the Mods window and the installed credits in Help > Licence.
  const modBoot=createBrowserModBoot({configuration:uiConfiguration,storage:optionStorage,view,t,notify:(text,role)=>gameStatus.show(text,role,{duration:role==='alert'?0:9000})});let modsPanel=null,modService=null;
  function installedModService(){

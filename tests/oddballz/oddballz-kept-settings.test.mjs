@@ -1,4 +1,4 @@
-// What Oddballz keeps between visits (docs: oddballz.md "What Oddballz keeps between visits"). Two tables list every
+// What Oddballz keeps between visits (docs: oddballz/page-and-storage.md "What Oddballz keeps between visits"). Two tables list every
 // kept option: the preferences (the browser's local storage under "oddballz.", through web/oddballz/storage.js) and
 // the rows of the game's database (IndexedDB, the original's profile rows). Each row is changed through the module
 // that owns it, then read by a new object on the same storage, as a page that starts again reads it. The lists are

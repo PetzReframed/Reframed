@@ -226,7 +226,7 @@ class SouthSeasAreaEvidence(unittest.TestCase):
                      'push 0x10006958']:
             self.assertIn(line, update)
         # A failed draw (je 1000142d) pushes the state's own group again, "WaitA" from its first frame: the port's
-        # waitTurn replaces only that push (bug-fixes.md, "The South Seas ship jumps back while it waits").
+        # waitTurn replaces only that push (original-game/bug-fixes.md, "The South Seas ship jumps back while it waits").
         at = update.index('call dword ptr [eax + 0x2b8]')
         self.assertEqual(update[at + 1:at + 3], ['test al, al', 'je 0x1000142d'])
         at = update.index('mov edx, dword ptr [esi + 0x830]')

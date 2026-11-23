@@ -21,7 +21,7 @@ import {createNativePetBiorhythmUpdate} from '../../web/petz/native-pet-biorhyth
 //    a cat, Plan 92: State 31 (stalk) and State 32 (pounce).
 //  - The cat below it (a female Persian set to Liveliness 85) must be asked
 //    about a Mouse and never take the eat goal toward one.
-// In these Node worlds a natural catch is rare and was lost again (docs game-runtime.md, Cats
+// In these Node worlds a natural catch is rare and was lost again (docs pets/cats-eat-mice.md, Cats
 // eat mice: a pounce is mostly replaced before its catch cue, and a catch whose
 // pounce is replaced is dropped at the cat's next walk), so the catch is
 // CONSTRUCTED and says so: with the eat goal on a Mouse that is out, the test makes the

@@ -10,7 +10,7 @@ import {packBrowserSound} from '../../web/shared/browser-sound-flac.js';
 import {packBrowserAnimation} from '../../web/shared/browser-animation-package.js';
 import {loadNativeApplicationPayload,openNativeApplicationBundle} from '../../web/petz/native-application-loader.js';
 
-// JPEG XL forms of the bundle's byte files (docs jpeg-xl-pictures.md, "Shipped pictures"): the form, the loader's
+// JPEG XL forms of the bundle's byte files (docs formats/jpeg-xl-pictures.md, "Shipped pictures"): the form, the loader's
 // path through it, and its failures (there is no plain file to go back to). The pictures are the tests' own, packed
 // with the vendored encoder; the form is written here in the layout tools/petz/bundle_jxl.py writes.
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');

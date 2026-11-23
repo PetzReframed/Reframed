@@ -1,4 +1,4 @@
-// Mods (port addition, mods.md): dependency and conflict resolution. Pure: no storage, network or pack bytes.
+// Mods (port addition, interface/mods.md): dependency and conflict resolution. Pure: no storage, network or pack bytes.
 // A release row is {key,id,version,dependencies:[{id,version,optional}],conflicts:[id]} with exact dependency
 // versions (the v1 contract). Conflicts are refused, never ordered: there is no last-writer-wins rule.
 import {ModPackError} from './browser-mod-content-types.js';

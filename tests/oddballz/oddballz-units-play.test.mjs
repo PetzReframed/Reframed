@@ -1,4 +1,4 @@
-// Several creatures out, long play (web/oddballz/units.js; docs oddballz.md, "Several creatures out"): two and five
+// Several creatures out, long play (web/oddballz/units.js; docs oddballz/several-creatures-out.md, "Several creatures out"): two and five
 // creatures hatched by the pointer play the soak's schedule of ordinary pointer actions against the mocked 30 ms
 // clock. Nothing is forced. The stage is never drawn; the Shelf layout is published after each update.
 // Slow: run one test at a time, for example

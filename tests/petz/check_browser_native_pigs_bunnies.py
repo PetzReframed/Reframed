@@ -16,7 +16,7 @@ Make pregnant asks for a litter of --litter kits (the Cheat Options' Litter
 size, default 3). The last step grows the first kit up. While others of the
 litter are younger it stays in the Nursery at its young stage; when it is the
 whole litter (a litter of one, as natural mating gives one time in four), the
-family's restoration empties the Nursery as the original does (quirks.md, "When
+family's restoration empties the Nursery as the original does (original-game/quirks.md, "When
 a litter comes of age the family leaves the Nursery"): the check then expects
 the Growing Up notice and neither the kit nor its mother left out.
 """

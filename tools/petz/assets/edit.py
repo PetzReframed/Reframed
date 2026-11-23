@@ -692,7 +692,7 @@ def overlay(game: Path) -> dict | None:
     for each edited container (by its path under Resource/, as the game's inventories name it), file, program
     resource, font packet and table, the original size and SHA-256 next to the edited ones; for containers also every
     resource whose place, size or bytes differ (file offsets, as the inventories give them). This is what the game's
-    code would read to follow accepted edits instead of refusing them (asset-layout.md, Editing an asset)."""
+    code would read to follow accepted edits instead of refusing them (formats/asset-layout.md, Editing an asset)."""
     from tools.petz.assets.pe import _section_from_headers
     game = Path(game)
     index = load_index(game)

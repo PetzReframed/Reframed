@@ -1,4 +1,4 @@
-// Mods (port addition, mods.md): what the game page does about mods at every start. Nothing else of the feature
+// Mods (port addition, interface/mods.md): what the game page does about mods at every start. Nothing else of the feature
 // is loaded until Options > Mods... is opened or a start has packs to mount.
 // - One settings key says whether any pack is enabled. Without it a start costs two settings reads: no store is
 //   opened and no mods module is fetched. The keys are not player settings: Back Up, Restore and the resets

@@ -18,7 +18,7 @@ import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 //   fifteen themed toys through its themed-toy steps (the toy link +c90, InitToy(1, 0), a fill point or the message
 //   bottles' own rule, MoveAlpoToHere). The doubloons are in both tables and come with a host: the themed-toy steps
 //   leave a doubloon with the empty rectangle it was constructed with, which nobody can see or take until something
-//   drops it, in the original as here (its strip has no "RestingA"; quirks.md, "South Seas entry doubloons cannot be
+//   drops it, in the original as here (its strip has no "RestingA"; original-game/quirks.md, "South Seas entry doubloons cannot be
 //   seen"), while a host carries it in and offers it.
 // - Arabia: InitTempAlpo, which is the themed toy alone (its forced-selection hook names the toy; the link +c98);
 //   the host's gems and scarabs with a called host.

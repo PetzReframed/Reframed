@@ -32,7 +32,7 @@ The game is then closed (its own Exit), and at 412x915 and 844x390 the page's ow
 (that menu has no Local Files row): it lies on
 the screen, below that menu's bar and clear of the touch bar (where the page shows one then), and its Close is pressed.
 The closed game holds nothing (check_held), the About Area icons included: the original never deletes the icon that
-dialog paints; the port does (bug-fixes.md, "About Area leaks its icon bitmap on every paint").
+dialog paints; the port does (original-game/bug-fixes.md, "About Area leaks its icon bitmap on every paint").
 A second browser, launched without the touch-device arguments, then opens the same dialogs and panels in a 1200x900
 context without touch: the phone layout styles none of them, and
 their rectangles are recorded for comparison between runs. It opens Go To as well: 29-pixel rows, no style of the

@@ -4,8 +4,8 @@ Reported case: in the South Seas, with the pirate host, the coin looked like a d
 and the cat seemed to pick it up away from it. In the original a holder's SetUsed (4a88f0: no "UsedA" in the doubloon
 strips) leaves a pending holder that RunClicks (4a7070, +1d4 420740) takes for a drop, so the coin's RunClicksDropped
 (100011e0) plays a dropped group while it is still held and leaves it lying flat in the hold, below a cat's paw
-(quirks.md, "A pet holding a doubloon shows it lying on the ground below it"). The port keeps a held doubloon on
-"GrabbedA" (bug-fixes.md, "A doubloon a host or a pet holds keeps its coin image"); this check pins that and that the
+(original-game/quirks.md, "A pet holding a doubloon shows it lying on the ground below it"). The port keeps a held doubloon on
+"GrabbedA" (original-game/bug-fixes.md, "A doubloon a host or a pet holds keeps its coin image"); this check pins that and that the
 visit goes on without a stop.
 
 Its own server on a free port with skipPregame; every browser is headless with --disable-gpu. The check adopts an

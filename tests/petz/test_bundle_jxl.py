@@ -1,5 +1,5 @@
 """JPEG XL forms of the application bundle's byte files (tools/petz/bundle_jxl.py, written by the bundle's export,
-server/petz/native_application_bundle.py; docs jpeg-xl-pictures.md, "Shipped pictures"). A small tree and payload of the
+server/petz/native_application_bundle.py; docs formats/jpeg-xl-pictures.md, "Shipped pictures"). A small tree and payload of the
 test's own: the pictures are packed with the vendored encoder (tools/petz/picture_jxl.mjs), every byte file that holds one is
 published only as its form (even where the form is not smaller), each form is rebuilt in Node through the browser's
 code before the manifest names it, and readers rebuild it in memory. Needs Node.js, no original asset."""

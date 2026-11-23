@@ -267,7 +267,7 @@ export function createNativeToyUpdateVirtuals(world){
     if(slot===0x198)return createNativeToyPickup(world,virtual).pickup(actor,...args);
     // A refill replays the Basket's drop animation without a real drop; retain its drawing origin.
     if(slot===0x19c&&nativeFamilyRoomToyKind(table)==='easterbasket')return createNativeToyPickup(world,virtual).release(actor,args[0],args[1],s.field3c48===actor);
-    // Doubloon RunClicksDropped 100011e0. Port fix (bug-fixes.md): the holder's SetUsed (4a88f0, no "UsedA" in the
+    // Doubloon RunClicksDropped 100011e0. Port fix (original-game/bug-fixes.md): the holder's SetUsed (4a88f0, no "UsedA" in the
     // strip) leaves a pending holder that RunClicks (4a7070, +1d4 420740) takes for a drop, so the original plays a
     // dropped group in a host's or a pet's hold and leaves the coin lying flat there. While held (+3320) the draws,
     // the event and the sound stay; ToySprite's strip change (4ebb50) is left out, so it keeps "GrabbedA".

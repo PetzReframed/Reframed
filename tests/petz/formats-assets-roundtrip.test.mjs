@@ -11,7 +11,7 @@ import {packBrowserAnimation,unpackBrowserAnimation} from '../../web/shared/brow
 // animations of Oddballz, an animation the frame walk does not tile). An animation's ball count is its folder's BHD
 // files' (offset 6); each of them is tried. Totals a kind and tree are printed: files, bytes, the packages' bytes
 // (before HTTP compression, which is where a sprite or animation package gains) and seconds. A PCM sound the tree
-// holds as a .flac file (asset-layout.md, Sounds) is first rebuilt into its .wav from that stream and the recipe in
+// holds as a .flac file (formats/asset-layout.md, Sounds) is first rebuilt into its .wav from that stream and the recipe in
 // its record, which the unpacker checks against the recorded SHA-256 (a .flac no record names fails); the rebuilt
 // .wav then goes through its package like a .wav file (treeFlac counts those). Without resources/ (the asset-free CI
 // checkout) it is skipped.

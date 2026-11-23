@@ -1,6 +1,6 @@
 """Loading indicator (toolbar.loading_indicator) on the production page, in one runtime.
 
-The page's loading line (game-ui.md "Loading text") starts with a 16 px ring.
+The page's loading line (interface/page-and-windows.md "Loading text") starts with a 16 px ring.
 An init script records every change of that line (text, whether the ring is
 seen, its computed animation) and the page's long tasks. Scenarios, each in a
 fresh context on this check's own server (a free port):

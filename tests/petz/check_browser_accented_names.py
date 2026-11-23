@@ -1,7 +1,7 @@
 """Accented and other non-ASCII text a player types, from the edit box to the game's own text.
 
 Its own server on a free port with PETZ_SKIP_PREGAME (a fresh profile starts in the Adoption Center). It needs the
-Windows-1252 font packets (asset-layout.md, Fonts): PETZ_ASSETS_DIR selects the asset directory.
+Windows-1252 font packets (formats/asset-layout.md, Fonts): PETZ_ASSETS_DIR selects the asset directory.
 The pet picked here is named through the naming dialog (163), whose two edits have the original WM_CHAR filter:
 - typed, a character becomes the byte an ANSI window receives on an English Windows (web/petz/native-ansi-text.js): an
   accented Latin letter or a Windows-1252 symbol stays, a Latin letter of another code page becomes its best fit

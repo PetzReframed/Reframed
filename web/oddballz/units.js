@@ -1,4 +1,4 @@
-// Port addition (docs oddballz.md, "Several creatures out"). The original was written with a count of creatures (shell
+// Port addition (docs oddballz/several-creatures-out.md, "Several creatures out"). The original was written with a count of creatures (shell
 // +40c) and never run with more than one: outside the Cat's own code everything speaks to the one global Cat
 // (DAT_11d8_82d8). Here a creature with what is its own (its egg sprite, its Brain tables, its shape percentages) is a
 // unit, and the Cat's routines, which all take the world, are given a view of the world instead: an object whose

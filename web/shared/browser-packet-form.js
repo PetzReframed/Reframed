@@ -1,4 +1,4 @@
-// The JPEG XL form of a byte file of the application bundle (port addition; docs jpeg-xl-pictures.md, "Shipped
+// The JPEG XL form of a byte file of the application bundle (port addition; docs formats/jpeg-xl-pictures.md, "Shipped
 // pictures"). A byte file (native-application-loader.js) whose bytes hold pictures of the game (RT_BITMAP and BMP
 // resources of its modules, loose .bmp files) travels only in this form, which the bundle's export
 // (server/petz/native_application_bundle.py, tools/petz/bundle_jxl.py) writes in its place: the byte file with its pictures' bytes
@@ -12,7 +12,7 @@
 //   'PZJF', the version (1 or 2), three zero bytes, the number of places n, the number of packages k;
 //   n places: the offset in the byte file, the length and the package of a picture, offsets increasing, apart;
 //   k package lengths;
-//   version 2 only: k kind bytes, a package's kind (docs converted-formats.md): 0 a picture (browser-picture-jxl.js),
+//   version 2 only: k kind bytes, a package's kind (docs formats/converted-formats.md): 0 a picture (browser-picture-jxl.js),
 //   1 a sprite (browser-sprite-package.js), 2 a PCM sound (browser-sound-flac.js), 3 a body animation
 //   (browser-animation-package.js). A version 1 form holds pictures only, and a form with pictures only is written
 //   as version 1;

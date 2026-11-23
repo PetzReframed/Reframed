@@ -87,7 +87,7 @@ export function createNativeSouthSeasProps(world){
  // state 0 goes to 1 with "WaitA"; state 1 stays on "WaitA" unless a 15% draw (+2b8) moves it to
  // 2 with "OffscreenA"; in state 2 the ship goes to the Crib once its rectangle has left the
  // screen. On every even Shell tick the Host's +1f8.
- // Port fix (Petz5Reframed-Docs bug-fixes.md, "The South Seas ship jumps back while it waits"): the
+ // Port fix (Petz5Reframed-Docs original-game/bug-fixes.md, "The South Seas ship jumps back while it waits"): the
  // original pushes "WaitA" again on a failed draw (1000142d..10001454, PushGroup 4351a0), so the
  // group's last frame is followed by its first, and the art is one slow turn whose ends do not
  // join. waitTurn queues as many frames of the group instead, as a turn back and out again: each

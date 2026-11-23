@@ -18,7 +18,7 @@
 //   frame direction, transparent colour, embedded pictures); four background sound lists and their four rates;
 // - the backdrop byte and (1) the embedded backdrop; per sound "more", \resource\playscene editor\<name> and the
 //   embedded .wav; then "done" and the end of the file.
-// What each bound protects is in file-storage.md ("Playscenes"); the numbers are EDITOR_PLAYSCENE_LIMITS.
+// What each bound protects is in interface/file-storage.md ("Playscenes"); the numbers are EDITOR_PLAYSCENE_LIMITS.
 const MiB=1024*1024;
 export const EDITOR_PLAYSCENE_SIGNATURE='Playscene Editor (c) 2002 Ubi Soft Inc.';
 export const EDITOR_PLAYSCENE_SOUND_FOLDER='\\resource\\playscene editor\\';

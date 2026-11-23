@@ -1,4 +1,4 @@
-// Several creatures out (web/oddballz/units.js; docs oddballz.md, "Several creatures out"): a stock food-enabled
+// Several creatures out (web/oddballz/units.js; docs oddballz/several-creatures-out.md, "Several creatures out"): a stock food-enabled
 // playpen whose crate holds several of the imported eggs. It is the response sweep's one-egg scene with the eggs,
 // creatures, Brain tables and sound tables of the others added; every egg here is on tray 1. Eggs are taken out and
 // dropped by the pointer, as oddballz-response-sweep-fixture.mjs hatches its one. The Shelf layout the draw pass

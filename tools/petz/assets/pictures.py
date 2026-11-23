@@ -1,4 +1,4 @@
-"""The tree's pictures as JPEG XL (Petz5Reframed-Docs/jpeg-xl-pictures.md, asset-layout.md).
+"""The tree's pictures as JPEG XL (Petz5Reframed-Docs/formats/jpeg-xl-pictures.md, formats/asset-layout.md).
 
 resources/petz/ holds a Windows bitmap as <stem>.jxl, a lossless picture any JPEG XL viewer opens (a palette bitmap as its
 palette colours), and a recipe that puts the bitmap's exact bytes back together: the value "picture" in the record
@@ -34,7 +34,7 @@ FORMAT = "petz-picture-jxl-v1"
 SUFFIX = ".jxl"
 TOOLS = "PETZ_JXL_TOOLS"
 VENDORED = "PETZ_JXL_ENCODER"  # tests only: "vendored" packs with the codec the game ships instead of libjxl's cjxl
-# Lossless, effort 7, the second faster-decoding tier (jpeg-xl-pictures.md gives the measurements); one thread, so
+# Lossless, effort 7, the second faster-decoding tier (formats/jpeg-xl-pictures.md gives the measurements); one thread, so
 # that the same bitmap always makes the same stream.
 ENCODER = ("-d", "0", "-e", "7", "--faster_decoding=2", "--num_threads=0")
 BRIDGE = Path(__file__).resolve().parents[1] / "picture_jxl.mjs"

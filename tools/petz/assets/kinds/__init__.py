@@ -1,4 +1,4 @@
-"""Kind converters: resource bytes <-> named files inside a module folder (layout: Petz5Reframed-Docs/asset-layout.md).
+"""Kind converters: resource bytes <-> named files inside a module folder (layout: Petz5Reframed-Docs/formats/asset-layout.md).
 
 A kind module (tools/petz/assets/kinds/<name>.py) exposes:
   KIND    plain-word folder it writes in every module folder ("bitmaps", "sounds"), or a file stem: KIND "strings"

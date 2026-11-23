@@ -10987,7 +10987,7 @@ for(const pair of [['JE','GZ'],['SM','NV'],['DA','PF']]){
  });
 }
 
-// Port deviation (docs oddballz.md "Transformation coats"): the original's COW.SAV is one file for every egg that
+// Port deviation (docs oddballz/creature-behaviour.md "Transformation coats"): the original's COW.SAV is one file for every egg that
 // provides COW.LNZ (1030:63d7 and 6772 name it from the LNZ path). The page keeps a form's coat for its egg.
 async function cowFormWorld(store,directory,code){
  const read=name=>readFileSync(new URL(name,tree)),master=readOddballzLnzModel(read('common/base/lnz/MASTER.lnz'));

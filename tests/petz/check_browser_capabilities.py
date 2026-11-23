@@ -1,7 +1,7 @@
 """The start-up capability check, the note about a start the browser ended, and the diagnostics page, in Chromium.
 
 No phone and no WebKit here: capabilities are taken away from headless Edge one at a time by an init script, and the
-page must answer as browser-dependencies.md says.
+page must answer as setup/browser-dependencies.md says.
 - /petz/diagnostics.html lists every capability, reads the game's script syntax, and its report can be copied.
 - With a required capability gone (Web Audio, IndexedDB, crypto.subtle, structuredClone, modal dialogs, localStorage)
   the game page names it in plain words, offers the report and the diagnostics page, and has requested none of the

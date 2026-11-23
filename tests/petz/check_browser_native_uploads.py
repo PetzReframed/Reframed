@@ -7,7 +7,7 @@
    behaviour for a deleted file); the other upload is still there.
 3. Back up (during play) downloads a ZIP whose Uploads/<name> and Playscene Editor/<name> members hold the exact
    bytes, listed in backup.json's uploads section. The notice names the uploads and the game settings the backup
-   also holds (file-storage.md, Backing up and restoring).
+   also holds (interface/backup-and-restore.md, Backing up and restoring).
 4. A second fresh profile, before Run, restores that ZIP, asked once whether to replace its game settings (it keeps
    its own): the uploads store then holds both files with their exact bytes and file times.
 

@@ -15,7 +15,7 @@ import {zlibSync,Unzlib} from '../vendor/fflate.js';
 //   one number in the recipe (rest).
 // - The codestream is lossless, but the decoder that unpacks it (it converts its output to 8-bit sRGB through
 //   skcms) gives some green-dominant colours back one level of red darker, 01ff01 as 00ff01: 80,431 of the
-//   16,777,216 colours, measured over the whole RGB cube (docs, jpeg-xl-pictures.md). Packing decodes what it encoded
+//   16,777,216 colours, measured over the whole RGB cube (docs, formats/jpeg-xl-pictures.md). Packing decodes what it encoded
 //   and lists each pixel that does not come back with its own colour (fixes). Alpha comes back as it was.
 // - A picture the packer encodes itself that has more than BROWSER_PICTURE_JXL_BAND pixels is cut into bands of whole
 //   rows, each its own codestream of at most that many pixels, one after the other in the package: the encoder needs
@@ -73,7 +73,7 @@ import {zlibSync,Unzlib} from '../vendor/fflate.js';
 export const BROWSER_PICTURE_JXL_FORMAT='petz-picture-jxl-v1',BROWSER_PICTURE_PNG_FORMAT='petz-picture-png-v1',BROWSER_PICTURE_GIF_FORMAT='petz-picture-gif-v1';
 export const BROWSER_PICTURE_JXL_LIMITS=Object.freeze({side:4096,pixels:4194304,bytes:16*1024*1024,recipe:1024*1024});
 export const BROWSER_PICTURE_JXL_BAND=1048576,BROWSER_PICTURE_JXL_THUMB=160;
-// Lossless at effort 7, without a faster-decoding tier (the measurements and the choice: docs, jpeg-xl-pictures.md).
+// Lossless at effort 7, without a faster-decoding tier (the measurements and the choice: docs, formats/jpeg-xl-pictures.md).
 export const BROWSER_PICTURE_JXL_SETTINGS=Object.freeze({effort:7,quality:100,progressive:false,epf:-1,lossyPalette:false,decodingSpeedTier:0,photonNoiseIso:0,lossyModular:false});
 const MAGIC=[0x50,0x5a,0x4a,0x58],VERSION=1,HEADERS=[40,108,124],RATIOS=[null,[1,1],[12,10],[4,3],[3,2],[16,9],[5,4],[2,1]];
 const SHARED=['format','sha256','size','width','height','head','fixes','band','streams'];

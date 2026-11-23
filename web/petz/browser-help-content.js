@@ -182,7 +182,7 @@ export function createBrowserAboutBox(doc,source,open=url=>doc.defaultView.open(
 // keeps its native credits and ID. The window has About's size (438 by 429) and the box of createBrowserAboutBox
 // (standalone): one group box, titled by the page's front matter, whose scrolling white box fills the window
 // above OK; OK is where About has its OK (78 by 28, 25 pixels in from the right and 17 up from the bottom of the
-// client). Small screens (a page narrower than 1056 pixels, docs game-ui.md "Small-screen game layout"): the same
+// client). Small screens (a page narrower than 1056 pixels, docs interface/touch-and-phone.md "Small-screen game layout"): the same
 // window fits the game's area with 8-pixel margins, as About's fitted window does, with 14-pixel text and OK 44
 // pixels tall, below the menu bar's 22-pixel row (the overlay's top padding), which it leaves uncovered.
 // The page's Content-Security-Policy blocks <style> elements, so these rules are a constructed sheet.

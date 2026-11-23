@@ -266,7 +266,7 @@ class EquivalenceTests(unittest.TestCase):
             self.skipTest('needs a v1 bundle and a v2 bundle')
         apart = ()
         if a.packet('fonts').get('codePage') != b.packet('fonts').get('codePage'):
-            # The v1 bundle was kept before the Windows-1252 font packets (docs asset-layout.md, Fonts): the fonts it
+            # The v1 bundle was kept before the Windows-1252 font packets (docs formats/asset-layout.md, Fonts): the fonts it
             # holds are the older conversion's. The font packet is the build's input, the same text in both formats.
             apart = ('fonts',)
             fonts = load_native_font_packet(new.parent / 'native-application-fonts.json')

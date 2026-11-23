@@ -204,7 +204,7 @@ export function createNativeClothesCloset(world,updateScenePhase){
    if(over&&s[k.out]){s[k.out]=0;s[k.frame]=(s[k.frame]+1)|0;dirtyRect(actor,k.rect);}else if(!over&&!s[k.out]){s[k.out]=1;s[k.frame]=(s[k.frame]-1)|0;dirtyRect(actor,k.rect);}}
   // The scroll buttons repeat every fourth update while held: left down to 2-columns, right up to rows/3-1.
   for(let b=0;b<2;b++){const k=button(s,b);if(s[k.state]===1){if(s.field3c94%4===0)step(actor,b===0?-1:1);s.field3c94=(s.field3c94+1)|0;}if(s[k.state]===2)s[k.state]=0;}}
- // Reframed correction (bug-fixes.md "The clothes closet scrolls into empty shelves"): the
+ // Reframed correction (original-game/bug-fixes.md "The clothes closet scrolls into empty shelves"): the
  // original ends are 2-columns on the left and rows/3-1 on the right, so its last steps show three and four bare columns
  // (4e5bf0). Corrected, the column runs 0 to the one that puts the last garment in the last shown column: no bare column
  // at either end, and a closet smaller than one view does not scroll. An arrow that can move nothing is not drawn (the

@@ -19,7 +19,7 @@ import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 import {nativePigsBunniesOn} from './native-pigs-bunnies.js';
 import {createBrowserCheatNeglect,BROWSER_CHEAT_NEGLECT_ACTIONS,browserCheatLeave} from './browser-cheat-neglect.js';
 
-// Biorhythms in the saved channel order (save-formats.md); age (8) is Set age.
+// Biorhythms in the saved channel order (formats/save-formats.md); age (8) is Set age.
 export const BROWSER_CHEAT_NEEDS=Object.freeze(['Energy','Fullness','Fatness','Sickness','Catnip effect','Fleas','Breeding drive','Neglect']);
 // PetzInfo +5bc44: a wins / played pair per game, in the Petz Profile's order
 // (string 0x1bdd); Mr Bonez 58e4b0 adds a win to +5bc4c and a game to +5bc50.

@@ -21,7 +21,7 @@ export function createBrowserCheatInventory(world){
  function toys(){const result=[],seen=new Set();if(nil(world.global66a348))return result;const rows=nativeLoadInfoRows(world.global66a348);
   for(let i=0;i<(world.global66a34c|0);i++){const row=rows[i],path=key(row.field202),id=(row.field0<<16)>>16;
    // Case4e49f0 eligibility, restricted to implemented primary ToySprite exports.
-   // The Case refuses the Hermit Crab (no away strip; bug-fixes.md), so it is never unlocked.
+   // The Case refuses the Hermit Crab (no away strip; original-game/bug-fixes.md), so it is never unlocked.
    if(!(row.field314&2)||id>=15000||row.field308!==0||!supportedPaths.has(path)||path==='\\resource\\toyz\\hermit crab.toy'||seen.has(path))continue;
    seen.add(path);result.push(row);
   }return result;

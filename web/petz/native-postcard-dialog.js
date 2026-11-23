@@ -47,7 +47,7 @@ import {createNativeOpenDib} from './native-open-dib.js';
 // 65976c, 659770, 659774 load as zero; 63b474 loads as 1.
 export const NATIVE_POSTCARD_DIALOG=Object.freeze({address:0x417010});
 export const NATIVE_POSTCARD_PICTURES=Object.freeze([230,229,227,228]);
-// Bug fix (bug-fixes.md): the original keeps
+// Bug fix (original-game/bug-fixes.md): the original keeps
 // 659764 (the chosen picture) across Postcards dialogs, as it keeps the browsed
 // file 659768 and 65976c, but WM_DESTROY deletes the pictures, so the next
 // dialog's first rebuild converted a deleted HBITMAP (Windows NT GDI: NULL, the
@@ -86,7 +86,7 @@ export function createNativePostcardDialog(world,{save,chooseDestination}={}){
   if(sourceRow>targetRow||(source.field0>>>0)>(target.field0>>>0))return false;
   const left=((Math.trunc(((target.field4-source.field4)|0)/2)|0)+x)|0,bottom=((Math.trunc(((target.field0-source.field0)|0)/2)|0)+y)|0;
   const out=bytes(target.fieldc),input=bytes(source.fieldc),rows=source.field0>>>0;
-  // Bug fix (bug-fixes.md): a photo 425 or more pixels
+  // Bug fix (original-game/bug-fixes.md): a photo 425 or more pixels
   // wide (299 or more high) moved to the edge gets an offset outside the postcard,
   // where the original (no bounds check, the column shifted unsigned) writes
   // outside its pixels. Pixels outside the postcard are not drawn; a placement

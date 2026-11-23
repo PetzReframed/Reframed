@@ -1,4 +1,4 @@
-"""JPEG XL forms of the application bundle's byte files (docs jpeg-xl-pictures.md, "Shipped pictures"). Layout and
+"""JPEG XL forms of the application bundle's byte files (docs formats/jpeg-xl-pictures.md, "Shipped pictures"). Layout and
 reader: web/shared/browser-packet-form.js.
 
 A byte file of the bundle (server/petz/native_application_bundle.py) that holds pictures of the game as Windows bitmaps
@@ -11,7 +11,7 @@ its byte file by Node through the browser's own code (tools/petz/bundle_jxl.mjs)
 does not give the byte file back exactly stops the bundle's export. The browser rebuilds the byte file from its form
 when the game needs it (web/petz/native-application-loader.js); a reader on this machine takes rebuilt(), in memory.
 
-Version 2 of the form (docs converted-formats.md) also carries sprites, PCM sounds and body animations as packages of
+Version 2 of the form (docs formats/converted-formats.md) also carries sprites, PCM sounds and body animations as packages of
 web/shared/browser-sprite-package.js, browser-sound-flac.js and browser-animation-package.js: converted_places finds
 them in the byte files and has Node make the packages with those modules (tools/petz/bundle_formats.mjs), each kept
 only where it rebuilds its bytes and is smaller after brotli than they are. A sound the asset tree holds as a .flac

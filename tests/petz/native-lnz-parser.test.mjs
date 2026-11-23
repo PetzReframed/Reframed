@@ -198,7 +198,16 @@ test("malformed brackets, CRT overflow, unsupported locale and invalid table ind
   assert.throws(() => fixture().parse("[A]\n#3.?\n"), /random-table index/);
   const f = fixture(); f.world.getNativeLnzParserLocale = () => "tr-TR";
   assert.throws(() => f.parse("[A]\n"), /C locale/);
-  const g = fixture(); assert.throws(() => g.parse("[A]\n\u0080x\n"), /signed-char/);
+  assert.throws(() => fixture().parse("[A]\n#3.é\n"), /random-table index/);
+});
+
+// MSVCRT's isspace and isdigit give a byte from 128 no class in the C locale: at the start of a line, before a
+// comment and after a number it is an ordinary character of its row. Inside a comment no byte is looked at.
+test("a byte from 128 is neither a space nor a digit: it stays in its row and is not a boundary", () => {
+  const f = fixture();
+  assert.equal(f.parse("[A]\n\u0080x ;cé\n1é // ÿ\n;\u0080\nÿ\n[é]\n7\u0080\n"), null);
+  assert.deepEqual(entries(f).map(entry => text(entry.field0)), ["[A]", "[é]"]);
+  assert.deepEqual(rows(f), [["\u0080x", "1é", "ÿ", ""], ["7\u0080", ""]]);
 });
 
 test("missing and async services reject rather than report successful empty parsing", () => {

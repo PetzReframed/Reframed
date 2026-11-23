@@ -51,7 +51,7 @@ export function createNativePetMating(world){
    const initialTable=first.execution.field0;raw[59]=0;const species=child(first,initialTable,0x18c,1);second=p(68);if(species!==v(second,0x18c,1))return raw[59];
    //Port switch (native-pigs-bunnies.js): a pig with a pig or a bunny with a bunny; never pig x dog or bunny x cat.
    if(!nativeSamePigBunnyBreed(world,first,second)){if(!low(v(first,0x18))&&!low(v(first,0x14)))return raw[59];if(!low(v(second,0x18))&&!low(v(second,0x14)))return raw[59];}
-   const a=info(first),b=info(second),sex=a.flag5bbb0,otherSex=b.flag5bbb0;if(sex===otherSex||low(a.flag5bbb1)||low(b.flag5bbb1))return raw[59];if(!low(v(first,0x48c))||!low(v(second,0x48c)))return raw[59];
+   const a=info(first),b=info(second),sex=low(a.flag5bbb0),otherSex=low(b.flag5bbb0); /*Port deviation (original-game/bug-fixes.md): the original compares the two sex bytes; here a pair is two females, whatever value says female*/if(sex===otherSex||low(a.flag5bbb1)||low(b.flag5bbb1))return raw[59];if(!low(v(first,0x48c))||!low(v(second,0x48c)))return raw[59];
    if(low(info(first).flag5bbb0)){mother=first;put(64,second);}else{mother=second;put(64,first);}put(52,mother);if(!nil(info(mother).field5bb90)||((Number(mother.execution.field4900)<<16)>>16)!==-1)return raw[59];
    //Port switch: a pig or bunny saved without LnZ genes (Petz 4 import, switch-off save) gets them as 4bed10 builds them.
    if(nativeSamePigBunnyBreed(world,first,second))for(const x of[first,second])createNativeGenomeStartup(x,world).ensureLnzGenes(info(x).field5bb88);

@@ -3,7 +3,7 @@
 // "Petz 5" changes nothing: every file is the one the game holds. "Petz 4" gives only what Petz 4 can hold, in the
 // form Petz 4 writes, and names everything else as left out with its reason: a Petz 4 download never holds a file
 // Petz 4 would read wrongly. The study with the evidence is local/petz/export-choice/STUDY.md; the docs say the same
-// (file-storage.md, "Files for Petz 4").
+// (interface/file-storage.md, "Files for Petz 4").
 // - A pet. Petz 4 writes LoadInfo version 0xacb0002, Petz 5 0xacb0003. The payload differs in the three places Petz 5's
 //   own reader branches on (native-lnz-aggregate-reading.js, native-petz-info-reading.js,
 //   native-petz-info-tail-reading.js), which Petz 4's writer (PetzInfo::StreamOut 4d65d0, LnzInfo::StreamOut 4c3860 of
@@ -53,7 +53,7 @@ const PETZ4_BREEDS=Object.freeze({catz:['alley cat','b+w shorthair','bunny','cal
  dogz:['bulldog','chihuahua','dachshund','dalmatian','great dane','labrador','mutt','pig','poodle','scottie','sheepdog']});
 // The garments of Petz 4 (its Resource\Clothes, 168 files): [file name without ".clo", the module's string 1002 (the
 // name of its CLZ resource), the slot numbers of that text's clothing rows]. Made from a Petz 4 installation read as
-// data (file-storage.md, "Files for Petz 4", says how); the test compares it with one when one is there.
+// data (interface/file-storage.md, "Files for Petz 4", says how); the test compares it with one when one is there.
 export const PETZ4_GARMENTS=Object.freeze([
  ["Admiral Hat SouthHost","Clot_HatAdmiralSouthHost",[8]],["Admiral Shirt SouthHost","Clot_ShirtAdmSouthHost",[1]],
  ["Ameoba Pants","Clot_PantsAmeoba",[2]],["Antennae","Clot_HatAntennae",[8]],["Antlers","Clot_HatAntlers",[8]],

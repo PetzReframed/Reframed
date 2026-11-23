@@ -65,7 +65,7 @@ FILE_AT = r"""(R,C,self,path)=>{const b=R.owners.filesystem.fileBytes(path);retu
 AREA_FILE = r"""(R,C,self,name)=>{const b=R.owners.filesystem.fileBytes('C:\\Petz\\Resource\\Area\\'+name);return b?Array.from(b):null;}"""
 # The first two bytes of a room's file, read as the game reads the head of every Resource\Area\*.env (the ifstream
 # service; UserAreaFindFiles::Accept 4bb290). A room that has not been entered has only its head in the filesystem
-# (rooms arrive when they are entered, assets-and-running.md "Load on demand"), and fileBytes refuses such a file.
+# (rooms arrive when they are entered, setup/assets-and-running.md "Load on demand"), and fileBytes refuses such a file.
 AREA_HEAD = r"""(R,C,self,name)=>{const{world}=R.owners,z=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),input=world.constructNativePetSaveFileInput(z('C:\\Petz\\Resource\\Area\\'+name),0xa1,world.getNativePetSaveFileOpenProtection(),1);
  if(input.fileDescriptor===-1){world.destroyNativePetSaveFileInput(input);return null;}const head=new Uint8Array(2);input.read(head,2);world.closeNativePetSaveFileInput(input);world.destroyNativePetSaveFileInput(input);return Array.from(head);}"""
 # Go To's custom scenes as the game holds them: the file list 66a360 and whether an Area of that name is registered.

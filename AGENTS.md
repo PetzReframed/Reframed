@@ -1,9 +1,12 @@
 # AGENTS.md
 
 Project documentation lives in the sibling `../Petz5Reframed-Docs` repository.
-Read its `README.md`,
-`implementation-status.md` and `completion-plan.md` for project context.
-Update documentation there, including the original-game bug-fix record;
+Read its `README.md`, `project/implementation-status.md` and
+`project/completion-plan.md` for project context; its `AGENTS.md` says where
+each kind of page goes. A comment names a docs page by its path in that
+repository (`original-game/bug-fixes.md`, `oddballz/several-creatures-out.md`).
+Update documentation there, including the original-game bug-fix record
+(`original-game/bug-fixes.md`);
 do not recreate a `docs` directory in this code repository.
 Keep external research as attributed written findings with verification limits.
 Do not store imported spreadsheets, their cell exports, or outside reference
@@ -137,7 +140,7 @@ read by people who never saw the conversation that produced it.
   copy can hide newline conversion. Do not rewrite manifest hashes to accept it.
 - Oddballz, the second game, has its own readers (`server/oddballz/`), asset tool
   (`tools/oddballz/assets`) and tracked tree (`resources/oddballz/**`, also `-text`,
-  under the same byte-exact rule; docs `oddballz.md`). No Petz 5 path moves for it.
+  under the same byte-exact rule; docs `oddballz/README.md`). No Petz 5 path moves for it.
 - `.github/workflows/game-build.yml` owns source gates and invokes the reusable
   `game-container.yml` publisher after they pass. Publish the same repository
   GHCR package with assets included, without a separate prepared-image channel.

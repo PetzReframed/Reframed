@@ -74,7 +74,7 @@ export function createNativeArabiaLifecycle(world){
  // RealExitArea 10001a60: delete the lids (slot 0), KillHostCharacter, DownloadArea 4b0d50.
  function exit(area){for(let i=0;i<4;i++){const lid=area[lidKey(i)];if(!nil(lid)){lids.deleteActor(lid,1);area[lidKey(i)]=null;}}invoke(area,area.field0,0x13c);return createNativeFamilyRoomLifecycle(world).exit(area);}
  // InitTempAlpo 10001aa0: one of five themed toys at a random point below max(bottom-250, horizon), deflated by 50.
-// Test hook (documented in testing.md, "Scene module travel"): world.forceNativeArabiaThemedToy
+// Test hook (documented in testing/rooms-general.md, "Scene module travel"): world.forceNativeArabiaThemedToy
 // names the toy to load; the CRT draw is still made, so the sequence is unchanged. Cheat Options > Rooms > Room items
 // (browser-cheat-room-items.js) sets it around one InitTempAlpo to make a chosen toy of the table now.
  function initTemp(area){return frame(area,0x20,(h,raw,v)=>{const r=shell(),left=typeof r.field2ac==="object"?r.field2ac.field0??r.field2ac.left:r.field2ac,top=r.field2b0,right=r.field2b4,bottom=r.field2b8,point=v.record(0,8);
@@ -103,7 +103,7 @@ export function createNativeArabiaLifecycle(world){
    if(!nil(grabbing))return finish(0);
    call('getCursorSprite');if(!nil(world.global66a088.fieldc))return finish(0);
    const point=shell(),x=point.field2f8;if(x<rect.field0||x>=rect.field8)return finish(0);const y=point.field2fc;if(y<rect.field4||y>=rect.fieldc)return finish(0);
-   // Original-bug fix (bug-fixes.md): 4adb70 tests only the rectangle, so a press on
+   // Original-bug fix (original-game/bug-fixes.md): 4adb70 tests only the rectangle, so a press on
    // the Case lying over it also tried the mini-game. A press inside the Case's drawn bounds (+140..+14c),
    // the sprite on top, is the Case's alone.
    const box=world.global66ab54;if(box!=null&&!nil(box)&&castNativeStartupArea(box.execution.field3b64,world)===world.global66a820){const c=box.execution;if(x>=c.field140&&x<c.field148&&y>=c.field144&&y<c.field14c)return finish(0);}

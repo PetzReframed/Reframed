@@ -1,6 +1,6 @@
 """A Candy Hearts box in Kitchen cabinet D's lower-left cell is drawn behind the open door.
 
-Original-game fix (bug-fixes.md). PETZ_SKIP_PREGAME starts the page in the
+Original-game fix (original-game/bug-fixes.md). PETZ_SKIP_PREGAME starts the page in the
 Adoption Center; the check travels to the Kitchen through Go To and opens
 cabinet D with real input (a press on its shut-door rectangle, RunClicks
 4df870), and takes a screenshot. It shuts D with real input, puts a Candy

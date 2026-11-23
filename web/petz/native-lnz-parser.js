@@ -14,8 +14,8 @@ import { nativeRuntimeMemoryFor } from "../shared/native-runtime-memory.js";
 // nextNativeLnzSectionRandom(); sorted collections use searchNativeLnzSections.
 // Outside-section rows call reportNativeLnzParserWarning(0x63e104, lineBytes).
 // No expression evaluator is guessed: native433a10 ONLY strips comments.
-// Non-C locales, invalid signed-char CRT inputs, atoi overflow, malformed
-// headers/letter indices and x86 division faults are explicit boundaries.
+// Non-C locales, atoi overflow, malformed headers/letter indices and x86
+// division faults are explicit boundaries.
 const fail = name => { throw new Error(`Native LnZ parser requires ${name}.`); };
 const nil = value => value === null || value === 0;
 const signed = value => {
@@ -54,9 +54,11 @@ export function createNativeLnzParser(world) {
     return result;
   };
   function classify(byte) {
-    // Native movsx passes a signed char to MSVCRT; only EOF (-1) is valid
-    // outside unsigned-char range. Do not substitute Unicode classification.
-    if (byte === undefined || (byte >= 128 && byte !== 255)) fail("valid signed-char CRT classification input");
+    // Native movsx passes a signed char to MSVCRT isspace/isdigit. The runtime
+    // indexes its table with the low byte (EOF, -1, apart), and in the C locale
+    // no byte from 128 has a class: it is neither a space nor a digit, as the
+    // comparisons below already answer. Do not substitute Unicode classification.
+    if (byte === undefined) fail("valid signed-char CRT classification input");
     return byte;
   }
   const space = byte => { classify(byte); return byte === 32 || (byte >= 9 && byte <= 13); };

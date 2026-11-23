@@ -2,7 +2,8 @@
 // told by its bytes alone. Each file is read whole by a strict reader before any of it reaches the game, which imports
 // it with the import of that game (File > Import From's own code, with the file already chosen). A reader takes
 // fixed fields within the file's own length and bounds every count and string; it never trusts a stated size.
-// - Petz 5: a saved pet (LoadInfo version 0xacb0003 at +318), read by the rehoming reader (browser-rehoming-pet-file.js).
+// - Petz 5: a saved pet (LoadInfo version 0xacb0003 at +318), read by the rehoming reader (browser-rehoming-pet-file.js)
+//   as the player's own file (its ownPet option: any sex and spayed byte, any saved trait value, any LnZ text bytes).
 // - Petz 3 or Petz 4: version 0xacb0002. Both games write this one format (native-import-any-petz.js), so no byte says
 //   which; the Petz 3 importer takes either. The reader below is the rehoming reader's walk with the three differences
 //   the game's own reader makes for this version (native-lnz-aggregate-reading.js, native-petz-info-reading.js,
@@ -54,7 +55,8 @@ function reader(data,start){
   text(label,high=MAX_TEXT){const length=r.count(label+' length',high);r.take(length,label);}};
  return r;
 }
-// The PetzInfo stream of a Petz 3 or Petz 4 pet (the game's reader of version 0xacb0002), and its pictures.
+// The PetzInfo stream of a Petz 3 or Petz 4 pet (the game's reader of version 0xacb0002), and its pictures. Like the
+// Petz 5 reader for the player's own file, it takes the nine saved trait values and the LnZ text bytes as they are.
 function lnz(r,data,label){
  const start=r.position,end=data.subarray(start,start+MAX_LNZ+1).indexOf(0);if(end<0)damaged(`${label} LnZ is unterminated or too long`);
  r.position=start+end+1;r.marker(LNZ_END,label+' LnZ end');
@@ -72,7 +74,7 @@ function petzInfo(r,data,state,depth){
  r.take(4,'post-brain field');r.take(6,'saved-color fields');
  for(const [n,stride] of [[512,1],[15,4],[512,4]]){r.count('saved-color',n,{exact:n});r.take(n*stride,'saved colors');}
  r.take(4,'post-color field');r.marker(STATE,'appearance');aggregate(r,data);r.marker(STATE,'post-appearance');
- r.byte('sex',[0,1]);r.byte('spayed flag',[0,1]);r.byte('dependent flag',[0,1]);const unborn=r.byte('pregnancy flag',[0,1]);
+ r.byte('sex');r.byte('spayed flag'); /*any values: the game reads each byte as a flag, female and spayed or neutered when it is not 0 (the file keeps its values)*/r.byte('dependent flag',[0,1]);const unborn=r.byte('pregnancy flag',[0,1]);
  for(let i=r.count('history',MAX_ROWS);i>0;i--){r.take(8,'history row');for(let k=0;k<2;k++)r.take(4*r.count('history value',MAX_ROWS),'history values');}
  r.take(40*r.count('history event',MAX_ROWS),'history events');genome(r);
  const litter=unborn?1:0;if(unborn){genome(r);aggregate(r,data);ancestry(r,state,0);r.take(5,'pregnancy fields');}
@@ -130,7 +132,7 @@ export function identifyLocalPetFile(name,data){
  const view=new DataView(data.buffer,data.byteOffset,data.byteLength),version=data.length>=0x31c?view.getUint32(0x318,true):null;
  if(version===0x0acb0003)return as('petz5',()=>{
   let pet;
-  try{pet=readRehomingPet(data);}catch(error){if(error instanceof RehomingPetFileError)damaged(error.message);throw error;}
+  try{pet=readRehomingPet(data,{ownPet:true});}catch(error){if(error instanceof RehomingPetFileError)damaged(error.message);throw error;}
   return{version:'petz5',name,pet:{name:nativeAnsiDisplay(pet.name),breed:nativeAnsiDisplay(pet.breed),kind:localPetKind(path(data),pet.species==='dog'?1:0)}};
  });
  if(version===0x0acb0002)return as('petz3',()=>({version:'petz3',name,pet:readPetz3(data)}));
