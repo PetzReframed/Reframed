@@ -19,7 +19,7 @@ const centre=a=>({x:(a.execution.field140+a.execution.field148)>>1,y:(a.executio
 const isMouse=a=>a?.execution?.field0===NATIVE_MOUSE_SPRITE_TABLES.root;
 const state=m=>`${m.execution.field3d00.field4}/${m.execution.field3d48.field4}`;
 
-test('Family Room: a Mouse picked up and thrown falls and lands (RF-A98A51D5)',context=>observePlayerInteraction(context,async owners=>{
+test('Family Room: a Mouse picked up and thrown falls and lands',context=>observePlayerInteraction(context,async owners=>{
  const {world,heap,step,shell}=owners,manager=world.global66a810;
  const scene=()=>heap.pointerWords(manager.field4c).slice(0,manager.field50).filter(Boolean),mice=()=>scene().filter(isMouse);
  assert.equal(mice().length,5,'startup builds five MouseSprites');

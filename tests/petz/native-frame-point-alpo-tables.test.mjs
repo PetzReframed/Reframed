@@ -34,7 +34,7 @@ test('the inventory holds the 612 AlpoSprite tables',()=>{
  assert.equal(MODULES.reduce((n,m)=>n+m.rvas.length,0),496);
 });
 
-test('a pet whose script looks at the original Family Room Window pops its script (RF-7A38D582)',{skip},async()=>{
+test('a pet on a ledge whose script looks at the original Family Room Window pops its script',{skip},async()=>{
  const {heap,world:w}=world(),module=original('Area/Family Room.env');
  const window=createNativeFamilyRoomBackground(w).construct(w.allocateNativePetConstruction(0x3c74),module,'foreground');
  assert.equal(window.execution.field0,nativeFamilyRoomBackgroundTables(module,'foreground').root);

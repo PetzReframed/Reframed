@@ -17,7 +17,7 @@ function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Ui
 const f={heap,actor,target,calls,random,traits,category:3,species:0,completed:1,near:0,held:0,pointFlag:0};const world={getNativeState62StackBytes:n=>new Uint8Array(n).fill(0xa5),getShlGlobals:()=>({field30:{}}),global66a338:{execution:{field3cbc:9000}},nextRandom:()=>{const n=random.length?random.shift():99;calls.push(['rand',n]);return n*4;},newNativeState62:(a,n)=>calls.push(['state',n]),invokeNativeState62ManagerVirtual:(m,t,s,...args)=>{calls.push(['m',s,...args]);if(s===0xc)return m.field14[0];},invokeNativeState62Virtual:(a,t,s,...args)=>{calls.push([s,...args]);if(s===0x4a0){args[0].field0=f.completed;return 0;}if(s===0x618)return f.category;if(s===0x18c)return a===actor?f.species:0;if(s===0x3d4){args[4].field0=f.pointFlag;return;}if(s===0x614)return f.near;if(s===0x348)return f.held;if(s===0x374)return 0;return 0;}};f.world=world;f.run=(enter=0,exit=0)=>createNativePetState62(world).execute(actor,enter,exit);return f;}
 const balanced=f=>assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 
-test('RF-CA12B4CA: swatting checks the Cat Dancer container rectangle through the native State13/locomotion fallback',()=>{
+test('swatting checks the Cat Dancer container rectangle through the native State13/locomotion fallback',()=>{
  const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(row=>row.container==='Toyz/Yellow Cat Dancer.toy'),table=nativeFamilyRoomToyTables(module).root;
  assert.equal(table.rva,0x38a8);
  for(const [x,y]of[[9,25],[20,19],[30,25],[20,40]]){

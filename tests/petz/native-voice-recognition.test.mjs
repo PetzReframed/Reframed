@@ -89,7 +89,7 @@ test('come here: species chance, then 40 % followSprite, toward the cursor',()=>
   f.react(f.pets[0],C.comeHere);assert.deepEqual(seen,[species===0?50:80,40]);assert.deepEqual(f.goals,[['Alpha',75,'C','C',...expected,100]]);
  }
 });
-test('toy words search the named class (owner-approved fix) and fetch, look or react',()=>{
+test('toy words search the named class (bug fix) and fetch, look or react',()=>{
  const toy=linked({toy:'ball',execution:{field0:{address:0x1234}}}),f=fixture({names:['Alpha']}),predicates=[];let found=toy;
  f.world.virtuals[0x83c]=(_s,p,flag)=>{assert.equal(flag,0);const words=k=>[...new Int32Array(f.h.bytes(p[k]).slice().buffer)].slice(0,p[`field${(parseInt(k.slice(5),16)+4).toString(16)}`]);predicates.push([words('field10'),words('field1c'),words('field28')]);return found;};
  f.world.virtuals[0x410]=(_s,...a)=>{assert.deepEqual(a,[10,30,85]);return 60;};let roll=1,adjective8=50,asleep=0,holder=null;

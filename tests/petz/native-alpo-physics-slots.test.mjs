@@ -39,7 +39,7 @@ function grab(invoke,a,label){
  assert.deepEqual(out,[null,0,[-5,10,40,31],1,true,0,[0,0,7,0]],label);
 }
 
-test('every EXE Alpo class that physics accepts answers the shared grab slots (RF-A98A51D5)',()=>{
+test('every EXE Alpo class that physics accepts answers the shared grab slots a thrown Mouse asks',()=>{
  const {actor,physics}=fixture();
  for(const[label,table]of Object.entries({MouseSprite:NATIVE_MOUSE_SPRITE_TABLES.root,Sprite_Hart:NATIVE_HART_TABLES.root,Sprite_Door:NATIVE_DOOR_TABLES.root,Sprite_Util:NATIVE_UTILITY_SPRITE_VTABLES.root,
   BannerSprite:NATIVE_BANNER_SPRITE_TABLES.root,Sprite_Adpt:NATIVE_ADOPTION_SPRITE_TABLES.root,Sprite_Case:NATIVE_CASE_TABLES.root,Sprite_Foot:NATIVE_FOOTPRINT_TABLES.root}))grab(physics.invoke,actor(table),label);

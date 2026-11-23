@@ -145,7 +145,7 @@ export function createNativeArabiaLifecycle(world){
  function makeHost(area){if((area.flagc84&255)&&rand()%100<80)return;
   const pet=invoke(area,area.field0,0x134,...HOST);assign(area.fieldc6c,nil(pet)?null:pet);const host=area.fieldc6c.fieldc;if(nil(host))return;area.flagc84=1;
   world.nativeHostGiftCall?.(GEMS); //Cheat Options > Rooms > Room items (browser-cheat-room-items.js): a called host's three gift draws come next
-  // Port deviation (owner decisions 2026-11-13 and 2026-11-14; bug-fixes.md, "Arabia's host almost never brings a gem or a Scarab"):
+  // Port deviation (bug-fixes.md, "Arabia's host almost never brings a gem or a Scarab"):
   // the original compares both draws with 1 (the gates at 10001dca and 10001de0; Petz 4 the same at 10001c0a and 10001c20), so one
   // host in 100 walks up to the player (goal 0x2a) and one in 10,000 brings a gift. The gates here are 5 and 100: the walk-up
   // stays rare, one host in 20, and every host that walks up brings a gift, so a gift comes with one host in 20 (as with the

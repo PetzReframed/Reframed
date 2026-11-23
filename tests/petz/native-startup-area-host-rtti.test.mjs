@@ -29,7 +29,7 @@ function fixture(){
  return{heap,world};
 }
 
-test('a Confetti Ball admitted into the Circus Cannon keeps its draw rectangle (RF-C87EA51F)',()=>{
+test('a Confetti Ball admitted into the Circus Cannon keeps its draw rectangle',()=>{
  const {world}=fixture(),toys=createNativeFamilyRoomToyConstruction(world);
  const cannon=toys.construct(world.allocateNativePetConstruction(0x3c84),module('Circus Cannon'));
  const ball=toys.construct(world.allocateNativePetConstruction(0x3c9c),module('Confetti Ball'));

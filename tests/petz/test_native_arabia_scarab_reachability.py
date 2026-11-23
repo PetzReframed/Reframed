@@ -84,6 +84,6 @@ class ArabiaScarabEvidence(unittest.TestCase):
   for text,goal,gift,giver in [(arabia,5,100,'giveGem(host,GEMS[(rand()>>>0)%6])'),(south,50,10,'giveGift(host,GIFTS[(rand()>>>0)%7])')]:
    self.assertEqual(text.count(f'  if(rand()%100>={goal})return;let toy=null;'),1);self.assertEqual(text.count(f'  if(rand()%100<{gift})toy={giver};'),1)
   if len(seen)==7:self.assertEqual(5*100,seen[(5,'South Seas')])
-  self.assertNotIn('rand()%100>=1)',arabia);self.assertNotIn('rand()%100<1)',arabia);self.assertIn('Port deviation (owner decisions 2026-11-13 and 2026-11-14; bug-fixes.md',arabia)
+  self.assertNotIn('rand()%100>=1)',arabia);self.assertNotIn('rand()%100<1)',arabia);self.assertIn('Port deviation (bug-fixes.md',arabia)
 
 if __name__=='__main__':unittest.main()
