@@ -54,8 +54,8 @@ function pigCoat(world,receiver){
  const fur=receiver.field3214;if(fur!==null&&fur!==0){createNativeLnzFurLifecycle(world).destroy(nativeLnzFurAllocationView(fur,'fur'));op.call('freeNativePetConstruction',nativeLnzFurAllocationOwner(fur));receiver.field3214=null;}
  helpers.setValid(receiver);
 }
-// A baby bunny's coat (port switch, native-pigs-bunnies.js; bunnies cannot breed in the original; owner request
-// 2026-11-23, native-bunny-coats.js). MixTraits 4899c0 takes every ball's texture and colour from the one Coat ancestor
+// A baby bunny's coat (port switch, native-pigs-bunnies.js; bunnies cannot breed in the original;
+// native-bunny-coats.js). MixTraits 4899c0 takes every ball's texture and colour from the one Coat ancestor
 // (trait 10) and, in MixFur 488670, gives each grouped ball the colour of its fur area's base ball: BN.lnz has one
 // area, so a kit comes out as one ancestor's body colour all over and a pattern is lost. Here the coat is laid on
 // again, area by area (NATIVE_BUNNY_COAT_AREAS: ears, head with the eyes, feet, legs, tail, body), from ancestors

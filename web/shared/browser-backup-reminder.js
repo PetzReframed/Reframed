@@ -1,6 +1,5 @@
-// The backup reminder (port addition; owner, 2026-11-23: "Backup reminder change to a popup message with option to
-// checkbox "Dont show this again" where you can restore it in settings. And a dropdown menu to pick when to show it
-// again", "a download option and X (at top). This will replace the backup tip"). Both games use it
+// The backup reminder (port addition): a small window with a "Don't show this again" box (the game's settings turn the
+// reminder on again), a list to pick when it is shown next, a Download button and a closing X. Both games use it
 // (petz/native-application-page.js, oddballz/backup-page.js); it took the place of the hourly notice over the game.
 // The window is a classic one like the port's panels (browser-classic-dialog-style.js classicPortPanel), in a holder
 // over the shown game area: in its middle, moved by its caption. It is not modal. The holder takes no press, so a
@@ -21,8 +20,7 @@
 // - "Don't show this again" is applied when the window closes by the player (X, Escape, a started download): the
 //   game's Backup reminders setting goes off (setting: {enabled, set(value), subscribe(listener)}), and the game's
 //   own option turns it on again.
-// - The countdown (createBackupReminderClock) carries on across closing and opening the game (owner, 2026-11-23:
-//   "Carry on across restarts"): it is the time of day passed since a kept time stamp (storage, startedKey), so the
+// - The countdown (createBackupReminderClock) carries on across closing and opening the game: it is the time of day passed since a kept time stamp (storage, startedKey), so the
 //   time the game was closed counts. The stamp is written when the player closes the window, when a backup is made
 //   another way (restart()), when the reminders are turned on again, and at the first start ever (so that a new
 //   player is not met by the reminder). Choosing another length does not move it.

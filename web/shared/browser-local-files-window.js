@@ -1,4 +1,4 @@
-// The Local Files window both games open from File > Local Files... (owner, 2026-11-21: Oddballz uses the same window
+// The Local Files window both games open from File > Local Files... (Oddballz uses the same window
 // and system as Petz 5, shared code and no look-alike). This module is the whole window and nothing of a game: a small
 // file explorer inside the game area. Left, the folders; right, the rows of the chosen folder, one line each (a check
 // box column, Name, Type, Size and a status column), under a header. Above them Upload..., Download, Rename and

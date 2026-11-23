@@ -13,8 +13,8 @@ export function browserWheelDelta(e){const legacy=e.wheelDeltaY,mode=e.deltaMode
 // The step per notch is as briefed, not measured on Windows here.
 export function trackbarWheelLines(state,delta){const total=(state.wheel|0)+(delta|0),notches=Math.trunc(total/120);state.wheel=total-notches*120;return -notches;}
 // soundLevelRow: one sound level as a row: its name, a 0..100 trackbar that takes the wheel, and the level in words.
-// Sound Options' levels and the Music volume of the Music Box / Pop Box panel are this one row (owner, 2026-11-22:
-// "need to be the same bar and sync"). percent(value) words the level. change(value) is told of each move the player
+// Sound Options' levels and the Music volume of the Music Box / Pop Box panel are this one row, so they are
+// the same bar and stay in step. percent(value) words the level. change(value) is told of each move the player
 // makes (drag, keys, wheel); show(value) sets the bar from outside and tells nobody.
 export function soundLevelRow(doc,label,percent,change){
  const row=doc.createElement('label'),text=doc.createElement('span'),control=doc.createElement('input'),level=doc.createElement('output');

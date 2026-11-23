@@ -3,8 +3,8 @@ import {createNativeLnzAddBallSections} from './native-lnz-add-ball-sections.js'
 import {createNativeLnzLinesPaint} from './native-lnz-lines-paint.js';
 import {createNativeLnzInputStream} from './native-lnz-texture-row.js';
 import {createNativeLnzTextOutput} from './native-lnz-text-output.js';
-// Bunny's three unused profiles as extra looks (port addition, owner decision
-// 2026-11-03; only with the pigs and bunnies switch, native-pigs-bunnies.js).
+// Bunny's three unused profiles as extra looks (port addition;
+// only with the pigs and bunnies switch, native-pigs-bunnies.js).
 // Pink remains loadable for saved compatibility but is excluded from new adoption.
 // Bunny.cat ships BUNNYALBINO, BUNNYBROWN and BUNNYPINK unreferenced, without a
 // [Sounds] or [Little one] row, and their textures sit in Petz 5 Rez.dll. At load
