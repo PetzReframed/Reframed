@@ -179,7 +179,7 @@ export function drawOddballzPlaypen({tile,shelf,eggs,colours,stage,place=null,cr
 // one timer message at a time with the pointer as the page last saw it (update; pointer: input.js) and drawn on demand.
 // The random numbers go on from the span tables' (scene.randomState, bundle.js loadOddballzHatching), so two playpens
 // made from one scene and given the same pointer move alike.
-// creatures: how many may be out at once (world.js; the page allows five, port addition).
+// creatures: how many may be out at once (world.js; port addition: the page passes its server's number).
 export function createOddballzPlaypen(scene,stage,{readLocalTime,retainTrace,creatures}={}){
  const random=createOddballzRandom(scene.randomState??ODDBALLZ_FUZZ_SEED),world=createOddballzWorld({...scene,eggs:scene.eggs??[]},stage,random,{readLocalTime,retainTrace,creatures}),pointer=createOddballzPointer();
  const base=scene.shelf.named('ShlfA');let background=null,backgroundTile=null;

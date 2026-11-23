@@ -25,9 +25,14 @@ export function createOddballzCreatureView(world,index,fill){
  if(GUARDED)Object.preventExtensions(view);
  return view;
 }
-// The most creatures out at once: the original's own table of creature types (DS:476a) and its list of eggs out
-// (1150:3033) hold five. A playpen allows one unless crate.most says more (world.js, option creatures).
-export const ODDBALLZ_UNITS_MOST=5;
+// The most creatures out at once. A playpen allows one unless crate.most says more (world.js, option creatures); a
+// page is told the number by its server (ODDBALLZ_MAX_CREATURES, app.js) and takes ODDBALLZ_UNITS_DEFAULT when it is
+// not told: five, what the original's own table of creature types (DS:476a) and its list of eggs out (1150:3033)
+// hold. The port's lists are arrays and hold any number. ODDBALLZ_UNITS_LIMIT is the most a playpen accepts: twelve,
+// a tray of eggs. Each creature out is another creature to update and draw (about 0.19 ms an update in Node,
+// without drawing, of the 30 ms an update has) with two more eye sprites, and the sound device mixes seven samples
+// at once for all of them, so more creatures mostly cut each other's voices short.
+export const ODDBALLZ_UNITS_DEFAULT=5,ODDBALLZ_UNITS_LIMIT=12;
 // The selected egg (shell +210/+212, eggTray and eggSlot) is one pair in the shell. A unit after the first has its
 // own pair on a view of the shell; the three shell words a creature or its egg writes (the command for the page,
 // +4, and the two words of the egg it names) pass on to the shell, and the rest is read through.

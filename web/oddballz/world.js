@@ -48,7 +48,7 @@ import {bindOddballzPopBoxTunes} from './pop-box-tunes.js';
 import {bindOddballzToySettings} from './toy-settings.js';
 import {restoreOddballzKeptColours,restoreOddballzKeptPlaypen} from './kept-playpen.js';
 import {noticeOddballzCreatures} from './notice.js';
-import {createOddballzCreatureView,createOddballzShellView,createOddballzUnitLookup,exchangeOddballzLooseEyes,oddballzUnitBusy,oddballzUnits,tellOddballzCreatures,ODDBALLZ_UNITS_MOST} from './units.js';
+import {createOddballzCreatureView,createOddballzShellView,createOddballzUnitLookup,exchangeOddballzLooseEyes,oddballzUnitBusy,oddballzUnits,tellOddballzCreatures,ODDBALLZ_UNITS_LIMIT} from './units.js';
 const s16=v=>(v<<16)>>16;
 function resetVisitResponseIds(cat){
  // 10c0:1a22 invalidates the response word of each packet (+9265, +9273,
@@ -184,7 +184,7 @@ export function createOddballzWorld(scene,stage,random,{readLocalTime=()=>new Da
  Object.defineProperty(world,'allUnits',{value:[world],writable:true,configurable:true});
  Object.defineProperty(world,'unitEntries',{value:[],writable:true,configurable:true});
  Object.defineProperty(world,'touchedCat',{value:null,writable:true,configurable:true});
- if(creatures>1)world.crate.most=Math.min(ODDBALLZ_UNITS_MOST,Math.trunc(creatures));
+ if(creatures>1)world.crate.most=Math.min(ODDBALLZ_UNITS_LIMIT,Math.trunc(creatures));
  // The egg table reads profile row 0x81 after counting trays. Its index is
  // zero-based, while an authored TAG and the browser crate number start at one.
  // Play Sound Effects (profile row 0x2b, Shell +432) is not read: the word stays set in the port, and a kept "off"
@@ -810,8 +810,8 @@ export function drawOddballzWorld(w,background=null,surface=null){
   if(!lightsOn&&!s.field67)continue; // 1080:19f5, before the owner's +1c draw
   if(s===w.shelf){
    const layout=w.publishShelfContents?.();
-   // The retail layout publishes the tray in paint order and marks the five native out slots in home.
-   const eggs=layout?.trayEggs&&w.crate.out.length<=5?layout.trayEggs:oddballzEggsAtHome(w.crate).sort((a,b)=>a.slot-b.slot);
+   // The retail layout publishes the tray in paint order and marks the slots of the eggs that are out in home.
+   const eggs=layout?.trayEggs??oddballzEggsAtHome(w.crate).sort((a,b)=>a.slot-b.slot);
    drawOddballzShelf(surface,scene.shelf,{clear,place:w.place,funnel:!w.crate.funnel,eggs,home:layout?.home,owner:layout?w.shelf:null,
     tray:w.crate.tray,drawEggTrayNumber:scene.textPlatform?.drawEggTrayNumber,staticButtons:w.shelf.staticButtons});
   }

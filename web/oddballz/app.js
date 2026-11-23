@@ -35,7 +35,7 @@ import {createOddballzGameSpeed} from './game-speed.js';
 import {createOddballzNameTagsSetting,oddballzNameTags} from './name-tags.js';
 import {createBrowserNameTagLayer} from '../shared/browser-name-tags.js';
 import {oddballzOnCrate} from './egg.js';
-import {oddballzUnitEgg,oddballzUnitsOut,tellOddballzCreatures,ODDBALLZ_UNITS_MOST} from './units.js';
+import {oddballzUnitEgg,oddballzUnitsOut,tellOddballzCreatures,ODDBALLZ_UNITS_DEFAULT} from './units.js';
 import {ODDBALLZ_CURSOR_RESOURCE} from './cursor.js';
 import {loadOddballzShelfWaves,createOddballzPlaypenWaveOutput,createOddballzShelfSound,ODDBALLZ_SOUND_CHANNELS} from './shelf-sound.js';
 import {bindOddballzCameraNotice,bindOddballzPhotoPreview,oddballzPhotoOptions,oddballzPhotoPictures} from './photo-page.js';
@@ -916,6 +916,16 @@ export function bindOddballzStartupScreens(doc,t,loadBook,policy,urls=globalThis
  return dialog;
 }
 
+// How many creatures may be out at once: the deployment's number (the server's ODDBALLZ_MAX_CREATURES, sent with
+// its settings at /api/runtime-config). A page whose server does not say, or whose settings cannot be read, takes
+// the default.
+export async function oddballzMostCreatures(fetch=globalThis.fetch){
+ try{
+  const {loadUiConfiguration}=await import('../shared/ui-availability.js');
+  return (await loadUiConfiguration(fetch)).oddballzMaxCreatures??ODDBALLZ_UNITS_DEFAULT;
+ }catch{return ODDBALLZ_UNITS_DEFAULT;}
+}
+
 export async function prepareOddballzOrder(doc,bundle,t,fetch){
  const control=doc.getElementById('oddballz-order');
  if(!control||!hasOddballzOrder(bundle))return null;
@@ -1613,7 +1623,8 @@ export function createOddballzBackgroundTicker(win,onTick,{Worker=win?.Worker,pe
 }
 export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=globalThis.fetch,search=globalThis.location?.search??'',open=openOddballzBundle,ImageData=globalThis.ImageData,ResizeObserver=globalThis.ResizeObserver,
  requestFrame=globalThis.requestAnimationFrame?.bind(globalThis),win=globalThis.window??null,URL=globalThis.URL,openStorage=openOddballzStorage,
- onProgress=null,onFailure=null,gesture=null,now=()=>globalThis.performance.now(),createTicker=createOddballzBackgroundTicker,gameSpeed=oddballzGameSpeedOf(doc,win),nameTags=oddballzNameTagsOf(doc,win)}={}){
+ onProgress=null,onFailure=null,gesture=null,now=()=>globalThis.performance.now(),createTicker=createOddballzBackgroundTicker,gameSpeed=oddballzGameSpeedOf(doc,win),nameTags=oddballzNameTagsOf(doc,win),
+ creatures=ODDBALLZ_UNITS_DEFAULT}={}){
  const canvas=doc.getElementById('oddballz-playpen'),note=doc.getElementById('oddballz-playpen-note'),box=doc.getElementById('oddballz-stage');
  const bundleStatus=doc.getElementById('oddballz-bundle-status');
  const params=new URLSearchParams(search);
@@ -1798,8 +1809,8 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    const r=box.getBoundingClientRect(),left=Math.ceil(r.left),top=Math.ceil(r.top),width=Math.max(0,Math.floor(r.right)-left),height=Math.max(0,Math.floor(r.bottom)-top);
    const layout=oddballzStageLayout(width,height),{stage}=layout,size=`${stage.width}x${stage.height}`;
    if(!playpen){
-    // Port addition (units.js): up to five creatures may be out together.
-    playpen=createOddballzPlaypen(scene,stage,{retainTrace:false,creatures:ODDBALLZ_UNITS_MOST});
+    // Port addition (units.js): several creatures may be out together, as many as the page was started with.
+    playpen=createOddballzPlaypen(scene,stage,{retainTrace:false,creatures});
     soundWorld=playpen.world;
     const buttons=playpen.world.shelf.staticButtons?.entries;
     if(buttons?.[10]||buttons?.[11])playpen.world.scene.textPlatform=createOddballzTextCanvas(doc,scene);
@@ -2072,7 +2083,7 @@ export async function mountOddballzPage(doc,options={}){
   // The playpen reports its own failures (onFailure). One raised before it can (nothing known does) is said the same
   // way, so a start never ends on the loading line with only a console error.
   try{
-   await mountOddballzPlaypen(doc,{...options,t,win,gesture:event??null,
+   await mountOddballzPlaypen(doc,{...options,t,win,gesture:event??null,creatures:await oddballzMostCreatures(options.fetch),
     onProgress:({files,bytes})=>{if(phase==='loading')showProgress(t('oddballz.progress.load',{done:files.done,count:files.count,loaded:(bytes.loaded/1048576).toFixed(1)}));},
     onFailure});
   }catch(error){

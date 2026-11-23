@@ -406,7 +406,8 @@ export function publishOddballzShelfContents(shelf,drawRect,context){
    }
   }
   if(unsorted)trayEggs.sort((a,b)=>a.slot-b.slot);
-  for(let i=0;i<Math.min(5,out.length);i++){
+  // The original's list of eggs out has five entries (1150:3033). Here it has as many as the playpen allows out.
+  for(let i=0;i<out.length;i++){
    const egg=out[i];
    if(egg.tray===tray&&Number.isInteger(egg.slot)&&egg.slot>=0&&egg.slot<12)layout.home[13+egg.slot]=0;
   }
