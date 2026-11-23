@@ -25,7 +25,7 @@ BODIES = {
 class SledBehaviorSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Resource/Toyz/Sled.toy'
+  cls.path=Path(os.environ.get('PETZ_GAME_DIR',''))/'Resource/Toyz/Sled.toy'
   if not cls.path.is_file():raise unittest.SkipTest('Original Sled.toy required')
   cls.pe=pefile.PE(str(cls.path));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,rva,n):return [f'{i.mnemonic} {i.op_str}' for i in self.md.disasm(self.pe.get_data(rva,n),0x10000000+rva)]

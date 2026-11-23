@@ -7,7 +7,7 @@ import pefile
 
 class SnowPropRoutingSource(unittest.TestCase):
     def test_original_ground_lights_and_smoke_targets(self):
-        root = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
+        root = Path(os.environ.get('PETZ_GAME_DIR', ''))
         if not (root / 'Petz 5.exe').is_file():
             self.skipTest('Original Petz 5 required')
         exe = pefile.PE(str(root / 'Petz 5.exe'))

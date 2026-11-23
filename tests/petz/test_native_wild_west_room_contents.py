@@ -7,7 +7,7 @@ BODIES={0x58e0:(1364,'27254305395caf5522559a616dbef8d353230021fe0eb4733f04d758c7
 class WildWestRoomContentsSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Resource/Area/Wild West.env'
+  cls.path=Path(os.environ.get('PETZ_GAME_DIR',''))/'Resource/Area/Wild West.env'
   if not cls.path.is_file():raise unittest.SkipTest('Original Wild West.env required')
   cls.pe=pefile.PE(str(cls.path));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,rva):return [f'{x.mnemonic} {x.op_str}' for x in self.md.disasm(self.pe.get_data(rva,BODIES[rva][0]),0x10000000+rva)]

@@ -23,7 +23,7 @@ BODIES={
 class SnowballGoalSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  game=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'));cls.path=game/'Resource/Toyz/Snowballz.toy'
+  game=Path(os.environ.get('PETZ_GAME_DIR',''));cls.path=game/'Resource/Toyz/Snowballz.toy'
   if not cls.path.is_file():raise unittest.SkipTest('Original Snowballz.toy required')
   cls.pe=pefile.PE(str(cls.path));exe=pefile.PE(str(game/'Petz 5.exe'));exports={x.ordinal:x.name for x in exe.DIRECTORY_ENTRY_EXPORT.symbols};cls.imports={x.address:x.name or exports[x.ordinal] for lib in cls.pe.DIRECTORY_ENTRY_IMPORT for x in lib.imports};cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,a,b):return [f'{x.mnemonic} {x.op_str}' for x in self.md.disasm(self.pe.get_data(a,b-a),0x10000000+a)]

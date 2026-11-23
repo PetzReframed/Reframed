@@ -10,7 +10,7 @@ from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 class WildWestTroughDrinkingSource(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        game=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+        game=Path(os.environ.get('PETZ_GAME_DIR',''))
         if not (game/'Resource/Area/Wild West.env').is_file():
             raise unittest.SkipTest('Original game files required')
         cls.pe=pefile.PE(str(game/'Resource/Area/Wild West.env'))
