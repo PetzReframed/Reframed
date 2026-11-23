@@ -94,7 +94,7 @@ test('the window has Petz 5\'s buttons under Oddballz\'s names: Take Another Pho
  assert.equal(english['oddballz.photo.reshoot'],undefined);assert.equal(typeof english['oddballz.photo.postcards.why'],'string');
  assert.match(html,/<canvas id="odd-photo-camera" aria-hidden="true"><\/canvas>/);
  // The page gives Postcards its reason as a tooltip and binds nothing to it. It finds the next and all-together
- // buttons (several creatures can be out since 2026-11-23) and keeps them disabled while one creature is out.
+ // buttons (several creatures can be out) and keeps them disabled while one creature is out.
  const f=fixture();assert.equal(f.el('postcards').title,'oddballz.photo.postcards.why');
  assert.deepEqual(f.asked.filter(id=>/next|all/.test(id)),['odd-photo-next','odd-photo-all']);assert.equal(f.el('postcards').click(),undefined);assert.equal(f.captures,0);
  // Take Another Photo is Reshoot's button and does what Reshoot did (the tests below press it).

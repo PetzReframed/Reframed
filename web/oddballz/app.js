@@ -1798,7 +1798,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    const r=box.getBoundingClientRect(),left=Math.ceil(r.left),top=Math.ceil(r.top),width=Math.max(0,Math.floor(r.right)-left),height=Math.max(0,Math.floor(r.bottom)-top);
    const layout=oddballzStageLayout(width,height),{stage}=layout,size=`${stage.width}x${stage.height}`;
    if(!playpen){
-    // Port addition (units.js; owner, 2026-11-23): up to five creatures may be out together.
+    // Port addition (units.js): up to five creatures may be out together.
     playpen=createOddballzPlaypen(scene,stage,{retainTrace:false,creatures:ODDBALLZ_UNITS_MOST});
     soundWorld=playpen.world;
     const buttons=playpen.world.shelf.staticButtons?.entries;

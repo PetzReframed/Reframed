@@ -179,7 +179,7 @@ export function bindOddballzPhotoPreview(doc,win,world,t,refreshLibrary,{
   if(!panel.open){if(pictures)sharedPictures();else cameraPicture();panel.show();}
   reshoot.focus();
  }
- // Port addition (units.js; owner, 2026-11-23): with two or more out, Take Next Oddballz Photo takes the creature
+ // Port addition (units.js): with two or more out, Take Next Oddballz Photo takes the creature
  // after the one shown, in the order they came out and round again, and Take All Oddballz Photo takes them all in
  // one photo, as Petz 5's two buttons do for its pets. Take Another Photo repeats what is shown. The camera button
  // takes the creature the hand last took, else the first out (camera.js oddballzCameraSubject).

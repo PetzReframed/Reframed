@@ -1,4 +1,4 @@
-// Port addition (owner, 2026-11-23: egg copies; docs oddballz.md, "Egg copies"). The original has one egg of a type: an
+// Port addition: copies of an egg (docs oddballz.md, "Egg copies"). The original has one egg of a type: an
 // egg is an installed file, and its tray and slot are its own TAG's. Here a player may have up to five eggs of a
 // type: the installed one and copies of it, made and deleted in File > Local Files > Egg Profiles
 // (local-files-page.js). A copy is the egg of its type (the same creature, voice, Brain tables and pictures) in a slot

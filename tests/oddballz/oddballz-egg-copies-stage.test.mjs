@@ -101,9 +101,9 @@ test('Oddballz egg copies: a copy made while the game runs lies in the crate at 
 });
 
 test('Oddballz egg copies: the copies that are out keep their voices while the original Honker, the first creature, is in its egg, out again or home',present,async t=>{
- // The owner's play, 2026-11-23, with Sound Options' "Mute Oddballz in their eggs" ticked: the original Honker put
- // back while its copies were out, and the creatures fell silent until the original was out again. The box asked
- // the first creature alone whether "the creature" is in its egg (app.js createOddballzNoCreatureMute).
+ // The case: Sound Options' "Mute Oddballz in their eggs" ticked, and the first creature (here the original Honker)
+ // back in its egg while its copies are out. The box asked the first creature alone whether "the creature" is in
+ // its egg (app.js createOddballzNoCreatureMute), so the copies fell silent until the first was out again.
  const stage=await playpen(t,{eggs:[PAIR[1],PAIR[0]],listed:scene=>{
   const one={code:TYPE,n:1,...oddballzEggCopySlot(scene.eggs)};
   return [one,{code:TYPE,n:2,...oddballzEggCopySlot(scene.eggs,[one])}];

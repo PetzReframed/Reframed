@@ -317,8 +317,8 @@ test('Mute Oddballz in their eggs on the single Wave slot: an Oddball sound that
 });
 
 test('Mute Oddballz in their eggs with several creatures: the ones that are out are heard while another, the first one too, is back in its egg',()=>{
- // The owner's play, 2026-11-23: the original Honker (the first creature) put back in its egg while its copies were
- // out, and the creatures' voices were gone until the original was out again. The box asked the first creature alone.
+ // The case: with the box ticked, the first creature back in its egg while others are out. The box asked the first
+ // creature alone, so every creature's voice was silent until the first was out again.
  const kept=storage(),inEgg=()=>({sm:{state:ODDBALLZ_STATE.inEgg}}),first=inEgg(),second=inEgg(),third=inEgg();
  // The world as world.js makes it: the first creature is the world's own, and allUnits lists every creature made.
  const world={cat:first,allUnits:[{cat:first},{cat:second},{cat:third}]},eggVoices=createOddballzNoCreatureMute(kept,()=>world);

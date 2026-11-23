@@ -77,7 +77,7 @@ export function oddballzOfType(w,type,found){
 }
 // The unit of a creature or an egg that such a scan met.
 export const oddballzUnitOf=(w,sprite)=>oddballzUnits(w).find(unit=>unit.cat===sprite||unit.egg===sprite)??oddballzCreatureFor(w,sprite);
-// OddLove with several out (port addition; owner, 2026-11-23: "Same type can be the love"). The original plays its
+// OddLove with several out (port addition: a creature of the same type can be the love). The original plays its
 // OddLove event (171) at a hatch when the new creature's OddLove breed (its LNZ's [OddLove Breed Name]) is the breed
 // of the creature that was out before it (10d8:0626). Here a creature's love is also a creature out beside it of
 // that breed, or of its own breed. Asked by the creature that has just hatched: beside, whether its love is out;
