@@ -2270,12 +2270,12 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             return None
 
         def entry_page(self, raw: bytes) -> bytes:
-            # index.html (and the chooser's page) as it is sent: with PETZ_PUBLIC_URL its link-preview tags carry full addresses.
+            # index.html (and the chooser's page and Oddballz's) as it is sent: with PETZ_PUBLIC_URL its link-preview tags carry full addresses.
             return with_public_url(raw, public_url, urlsplit(self.path).path)
 
         def send_file(self, path: Path, content_type: str) -> None:
             body = path.read_bytes()
-            self.send_data(200, self.entry_page(body) if urlsplit(self.path).path in ("/", GAMES_PAGE) else body, content_type)
+            self.send_data(200, self.entry_page(body) if urlsplit(self.path).path in ("/", GAMES_PAGE, ODDBALLZ_PAGE) else body, content_type)
 
         def send_data(self, status: int, body: bytes, content_type: str, *, content_encoding=None, vary=None) -> None:
             cache_control, etag = self.response_cache(status, body, content_type)

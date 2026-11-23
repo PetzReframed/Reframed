@@ -211,7 +211,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             if packet:
                 return self.send_verified_file(path, content_type)
             raw = path.read_bytes()
-            if route == '/':
+            if route in ('/', ODDBALLZ_PAGE):  # Oddballz's page has its own link-preview tags
                 return self.send_entry_page(path, raw)
             return self.send_prepared_file(path, raw, content_type)
 
@@ -336,7 +336,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                     return
                 # Oddballz in the release, only with the game chooser on (as the base handler answers its source).
                 if path == ODDBALLZ_PAGE and releases.oddballz_index is not None and self.game_chooser:
-                    self.send_prepared_file(releases.oddballz_index_path, releases.oddballz_index, 'text/html; charset=utf-8')
+                    self.send_entry_page(releases.oddballz_index_path, releases.oddballz_index)
                     return
                 selected = releases.resolve(path)
                 if selected is not None and selected[1].startswith(ODDBALLZ_PREFIX) and not self.game_chooser:

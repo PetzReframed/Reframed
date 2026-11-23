@@ -269,6 +269,13 @@ class OnTests(unittest.TestCase):
                 self.assertEqual(page.count(b'<meta property="og:url" content="https://reframed.example/games/">'), 1)
                 self.assertEqual(page.count(b'content="https://reframed.example/icons/icon-512.png"'), 1)
                 self.assertEqual(off(GAMES_PAGE)[0], 404)
+                # Oddballz's page has link-preview tags of its own (its name, its sentence, its icon).
+                page = on(ODDBALLZ_PAGE)[2]
+                self.assertEqual(page.count(b'<meta property="og:title" content="Oddballz">'), 1)
+                self.assertEqual(page.count(b'<meta property="og:url" content="https://reframed.example/oddballz/">'), 1)
+                self.assertEqual(page.count(b'content="https://reframed.example/oddballz/icons/icon-192.png"'), 1)
+                self.assertNotIn(b'content="/oddballz/icons/icon-192.png"', page)
+                self.assertEqual(off(ODDBALLZ_PAGE)[0], 404)
 
     def test_a_chooser_page_typed_without_its_last_slash_goes_to_the_page_and_does_not_exist_with_the_chooser_off(self):
         for variant in VARIANTS:
