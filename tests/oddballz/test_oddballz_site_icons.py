@@ -64,6 +64,7 @@ class SiteIconTests(unittest.TestCase):
         width, height, small = png_pixels((ICONS / 'icon-32.png').read_bytes())
         self.assertEqual((width, height), (32, 32))
         self.assertEqual(png_pixels((ICONS / 'icon-192.png').read_bytes()), (192, 192, enlarged(small, 6)))
+        self.assertEqual(png_pixels((ICONS / 'icon-512.png').read_bytes()), (512, 512, enlarged(small, 16)))
         # Every pixel is one of the 16 colours, opaque, or clear; the picture has both.
         pixels = {small[i:i + 4] for i in range(0, len(small), 4)}
         self.assertTrue(bytes(4) in pixels and 2 < len(pixels) <= 17 and all(p[3] == 255 for p in pixels - {bytes(4)}))
@@ -72,14 +73,14 @@ class SiteIconTests(unittest.TestCase):
         size, offset = struct.unpack_from('<II', favicon, 14)
         self.assertEqual((favicon[6:8], offset, favicon[offset:]), (b'\x20\x20', 22, (ICONS / 'icon-32.png').read_bytes()))
         self.assertEqual(size, len(favicon) - 22)
-        self.assertEqual(sorted(path.name for path in ICONS.iterdir()), ['favicon.ico', 'icon-192.png', 'icon-32.png'])
+        self.assertEqual(sorted(path.name for path in ICONS.iterdir()), ['favicon.ico', 'icon-192.png', 'icon-32.png', 'icon-512.png'])
 
     def test_the_committed_icons_are_the_game_icon_of_the_asset_tree(self):
         if not (TREE / SOURCE).is_file():
             self.skipTest('the Oddballz asset tree (resources/oddballz/) is not in this checkout')
         made = site_icons(TREE)
-        self.assertEqual(sorted(made), ['favicon.ico', 'icon-192.png', 'icon-32.png'])
-        for name in ('icon-32.png', 'icon-192.png'):
+        self.assertEqual(sorted(made), ['favicon.ico', 'icon-192.png', 'icon-32.png', 'icon-512.png'])
+        for name in ('icon-32.png', 'icon-192.png', 'icon-512.png'):
             self.assertEqual(png_pixels(made[name]), png_pixels((ICONS / name).read_bytes()), name)
         self.assertEqual(png_pixels(made['icon-32.png'])[2], icon_pixels((TREE / SOURCE).read_bytes()))
         # The program's own two icons are the same picture as the loader's.

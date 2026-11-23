@@ -1143,7 +1143,9 @@ export function createOddballzNoCreatureMute(storage,world){
  const key='sound-no-creature-mute';let enabled=storage?.getItem(key)==='true';
  return{changed:null,get enabled(){return enabled;},
   set(value){value=value===true;if(value===enabled)return;enabled=value;keepOddballzPreference(storage,key,String(value));this.changed?.();},
-  inEgg(){const cat=world()?.cat;return Boolean(cat?.sm)&&oddballzCatInEgg(cat);}};
+  // Port addition (units.js): with several creatures the box is about a playpen where every one of them is in its
+  // egg. Asked of the first creature alone, it silenced the others for as long as the first was back in its egg.
+  inEgg(){const w=world();return(w?.allUnits??[w]).every(unit=>Boolean(unit?.cat?.sm)&&oddballzCatInEgg(unit.cat));}};
 }
 // Play Sound Effects, the original's General Options box (dialog 613 control 10064: Shell word +432, which 1018:1580
 // reads before it admits a sound; profile row 0x2b), is no longer a choice of the port: the word is always set (the

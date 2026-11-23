@@ -2069,7 +2069,8 @@ CHOOSER_STATIC = {GAMES_PAGE: ("games/index.html", "text/html; charset=utf-8"),
                   "/oddballz/content/status.json": ("oddballz/content/status.json", "application/json; charset=utf-8"),
                   "/oddballz/icons/favicon.ico": ("oddballz/icons/favicon.ico", "image/x-icon"),
                   "/oddballz/icons/icon-32.png": ("oddballz/icons/icon-32.png", "image/png"),
-                  "/oddballz/icons/icon-192.png": ("oddballz/icons/icon-192.png", "image/png")}
+                  "/oddballz/icons/icon-192.png": ("oddballz/icons/icon-192.png", "image/png"),
+                  "/oddballz/icons/icon-512.png": ("oddballz/icons/icon-512.png", "image/png")}
 STATIC.update(CHOOSER_STATIC)
 # Each game's combined changelog (its dated files, read on request): Petz 5's wherever the site runs, Oddballz's only
 # with the chooser on, as its page.

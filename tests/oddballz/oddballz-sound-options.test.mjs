@@ -316,6 +316,46 @@ test('Mute Oddballz in their eggs on the single Wave slot: an Oddball sound that
  assert.deepEqual(played,[[144,7,'effects'],[144,7,'pets'],[144,7,'music'],[null,0,undefined]]);
 });
 
+test('Mute Oddballz in their eggs with several creatures: the ones that are out are heard while another, the first one too, is back in its egg',()=>{
+ // The owner's play, 2026-11-23: the original Honker (the first creature) put back in its egg while its copies were
+ // out, and the creatures' voices were gone until the original was out again. The box asked the first creature alone.
+ const kept=storage(),inEgg=()=>({sm:{state:ODDBALLZ_STATE.inEgg}}),first=inEgg(),second=inEgg(),third=inEgg();
+ // The world as world.js makes it: the first creature is the world's own, and allUnits lists every creature made.
+ const world={cat:first,allUnits:[{cat:first},{cat:second},{cat:third}]},eggVoices=createOddballzNoCreatureMute(kept,()=>world);
+ const a=audio(),output=createOddballzPlaypenWaveOutput(a.win,{storage:kept,eggVoices});a.press();
+ const [context]=a.contexts,[,pets,effects,,quiet]=context.gains;
+ const start=category=>{assert.ok(output.startSample({bytes:wav(2244),channels:1,field10:2200,field38:22050,field3c:8,category},()=>{})>=0);return context.sources.at(-1).to;};
+ eggVoices.set(true);assert.equal(quiet.gain.value,0);
+ const heard=()=>start('pets')===pets;
+ // Everyone in an egg: the eggs' voices from the tray are the silenced ones.
+ assert.deepEqual([eggVoices.inEgg(),heard()],[true,false]);
+ // The first creature out, then the others beside it: heard.
+ first.sm.state=ODDBALLZ_STATE.exitEgg;assert.deepEqual([eggVoices.inEgg(),heard()],[false,true]);
+ first.sm.state=ODDBALLZ_STATE.passTheTime;second.sm.state=third.sm.state=ODDBALLZ_STATE.passTheTime;assert.equal(heard(),true);
+ // The first one back in its egg while the others play: they are still heard (they were silent before the fix).
+ first.sm.state=ODDBALLZ_STATE.enterEgg;assert.equal(heard(),true);
+ first.sm.state=ODDBALLZ_STATE.inEgg;assert.deepEqual([eggVoices.inEgg(),heard()],[false,true]);
+ // Its egg taken out again and wobbling (still in the egg), then hatched: heard throughout.
+ assert.equal(heard(),true);first.sm.state=ODDBALLZ_STATE.exitEgg;assert.equal(heard(),true);
+ // The mirror: another one home while the first stays out; then only one left out; then nobody.
+ first.sm.state=ODDBALLZ_STATE.passTheTime;second.sm.state=ODDBALLZ_STATE.inEgg;assert.equal(heard(),true);
+ first.sm.state=ODDBALLZ_STATE.inEgg;assert.equal(heard(),true,'the third is still out');
+ third.sm.state=ODDBALLZ_STATE.jumpInFunnel;assert.equal(heard(),true);
+ third.sm.state=ODDBALLZ_STATE.inEgg;assert.deepEqual([eggVoices.inEgg(),heard()],[true,false]);
+ // The shelf and the toys never pass that gain.
+ assert.equal(start('effects'),effects);
+ // The single Wave slot follows the same answer.
+ second.sm.state=ODDBALLZ_STATE.passTheTime;const sounded=context.sources.length;
+ assert.equal(output.playWave(wav(64),7,'pets'),1);assert.equal(context.sources.length,sounded+1,'sounded: a creature is out');
+ second.sm.state=ODDBALLZ_STATE.inEgg;
+ assert.equal(output.playWave(wav(64),7,'pets'),1);assert.equal(context.sources.length,sounded+1,'not sounded: everyone is in an egg');
+ // One creature, as the playpen starts (allUnits is the world itself): as before.
+ const alone={cat:inEgg()};alone.allUnits=[alone];
+ const single=createOddballzNoCreatureMute(kept,()=>alone);
+ assert.equal(single.inEgg(),true);alone.cat.sm.state=ODDBALLZ_STATE.dangling;assert.equal(single.inEgg(),false);
+ output.dispose();
+});
+
 test('Mute Oddballz in their eggs is the third check box of Sound Options, after the background mute: set at once, put back by Cancel, kept by Close, Escape and the caption X',async()=>{
  const f=page(),kept=storage(),a=audio(),cat={sm:{state:ODDBALLZ_STATE.inEgg}};
  const eggVoices=createOddballzNoCreatureMute(kept,()=>({cat})),output=createOddballzPlaypenWaveOutput(a.win,{storage:kept,eggVoices});a.press();

@@ -50,12 +50,14 @@ def enlarged(rgba: bytes, scale: int) -> bytes:
 
 
 def site_icons(tree: Path) -> dict[str, bytes]:
-    """File name -> bytes of the three icon files."""
+    """File name -> bytes of the four icon files."""
     rgba = icon_pixels((Path(tree) / SOURCE).read_bytes())
     small = png(SIZE, SIZE, rgba)
     # A .ico holding one PNG picture, as web/icons/favicon.ico does.
     favicon = struct.pack('<HHH', 0, 1, 1) + struct.pack('<BBBBHHII', SIZE, SIZE, 0, 0, 1, 32, len(small), 22) + small
-    return {'icon-32.png': small, 'icon-192.png': png(SIZE * 6, SIZE * 6, enlarged(rgba, 6)), 'favicon.ico': favicon}
+    # icon-512.png: the picture of a link preview (web/oddballz/index.html og:image), as Petz 5's 512-pixel one.
+    return {'icon-32.png': small, 'icon-192.png': png(SIZE * 6, SIZE * 6, enlarged(rgba, 6)),
+            'icon-512.png': png(SIZE * 16, SIZE * 16, enlarged(rgba, 16)), 'favicon.ico': favicon}
 
 
 def main() -> None:

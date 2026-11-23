@@ -273,8 +273,8 @@ class OnTests(unittest.TestCase):
                 page = on(ODDBALLZ_PAGE)[2]
                 self.assertEqual(page.count(b'<meta property="og:title" content="Oddballz">'), 1)
                 self.assertEqual(page.count(b'<meta property="og:url" content="https://reframed.example/oddballz/">'), 1)
-                self.assertEqual(page.count(b'content="https://reframed.example/oddballz/icons/icon-192.png"'), 1)
-                self.assertNotIn(b'content="/oddballz/icons/icon-192.png"', page)
+                self.assertEqual(page.count(b'content="https://reframed.example/oddballz/icons/icon-512.png"'), 1)
+                self.assertNotIn(b'content="/oddballz/icons/icon-512.png"', page)
                 self.assertEqual(off(ODDBALLZ_PAGE)[0], 404)
 
     def test_a_chooser_page_typed_without_its_last_slash_goes_to_the_page_and_does_not_exist_with_the_chooser_off(self):
