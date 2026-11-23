@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
-import argparse,hashlib,json,subprocess,threading,time,traceback
+import argparse,hashlib,json,os,subprocess,threading,time,traceback
 from functools import partial
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
@@ -68,7 +68,7 @@ def child(a):
  return 0 if result['status']=='passed'and not proof['changed']else 1
 
 if __name__=='__main__':
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True);p.add_argument('--child',action='store_true');p.add_argument('--game-dir',type=Path,default=Path(r'D:\Others\Petz 5'));a=p.parse_args();a.out=a.out.resolve()
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True);p.add_argument('--child',action='store_true');p.add_argument('--game-dir',type=Path,default=os.environ.get('PETZ_GAME_DIR'),required=not os.environ.get('PETZ_GAME_DIR'),help='the original Petz 5 folder (default: PETZ_GAME_DIR)');a=p.parse_args();a.out=a.out.resolve()
  if a.child:raise SystemExit(child(a))
  a.out.mkdir(parents=True,exist_ok=False);began=time.monotonic();timed=False
  with(a.out/'run.log').open('w',encoding='utf-8')as log:

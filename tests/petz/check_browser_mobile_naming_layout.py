@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
-import argparse,hashlib,json,subprocess,threading,time,traceback
+import argparse,hashlib,json,os,subprocess,threading,time,traceback
 from functools import partial
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 import pefile
@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 
 def child(a):
- original=Path(r'D:\Others\Petz 5\Petz 5.exe');pe=pefile.PE(str(original))
+ original=Path(os.environ.get('PETZ_GAME_DIR') or sys.exit('Set PETZ_GAME_DIR to the original Petz 5 folder.'))/'Petz 5.exe';pe=pefile.PE(str(original))
  raw={str(n.id):list(pe.get_data(n.directory.entries[0].data.struct.OffsetToData,n.directory.entries[0].data.struct.Size)) for t in pe.DIRECTORY_ENTRY_RESOURCE.entries if t.id==5 for n in t.directory.entries if n.id in (160,163)}
  paths=[*ROOT.joinpath('web').rglob('*.js'),ROOT/'tests/petz/browser-adoption-keyboard-fixture.mjs',Path(__file__),original]
  pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in paths};proof={'before':pins()};result={'status':'running','scope':__doc__,'cases':[]}

@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
-import argparse,hashlib,json,threading,time,traceback
+import argparse,hashlib,json,os,threading,time,traceback
 from functools import partial
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 import pefile
@@ -12,7 +12,7 @@ if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.
 def main():
  p=argparse.ArgumentParser();p.add_argument('--out',type=Path,required=True);a=p.parse_args();a.out.mkdir(parents=True,exist_ok=False);began=time.monotonic();result={'status':'running'}
  paths=[ROOT/'web/petz/browser-intro-dialog-platform.js',ROOT/'web/shared/browser-mobile-layout.js',Path(__file__),(ROOT/'tests/petz/browser-mobile-profile-fixture.mjs')];pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in paths};before=pins()
- pe=pefile.PE(r'D:\Others\Petz 5\Petz 5.exe');entry=next(x for t in pe.DIRECTORY_ENTRY_RESOURCE.entries if t.id==5 for n in t.directory.entries if n.id==183 for x in n.directory.entries);raw=pe.get_data(entry.data.struct.OffsetToData,entry.data.struct.Size)
+ pe=pefile.PE(os.path.join(os.environ.get('PETZ_GAME_DIR') or sys.exit('Set PETZ_GAME_DIR to the original Petz 5 folder.'),'Petz 5.exe'));entry=next(x for t in pe.DIRECTORY_ENTRY_RESOURCE.entries if t.id==5 for n in t.directory.entries if n.id==183 for x in n.directory.entries);raw=pe.get_data(entry.data.struct.OffsetToData,entry.data.struct.Size)
  class Handler(SimpleHTTPRequestHandler):
   extensions_map={**SimpleHTTPRequestHandler.extensions_map,'.mjs':'text/javascript','.js':'text/javascript'}
   def log_message(self,*args):pass

@@ -9,6 +9,7 @@ from collections import Counter
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
 import threading
 import time
@@ -65,7 +66,7 @@ def restored(s,options):
     return expected
 
 def run(browser,origin,runtime):
-    original=Path(os.environ.get('PETZ_GAME_DIR','D:/Others/Petz 5'))/'Petz 5.exe';digest=hashlib.sha256(original.read_bytes()).hexdigest()
+    original=Path(os.environ.get('PETZ_GAME_DIR') or sys.exit('Set PETZ_GAME_DIR to the original Petz 5 folder.'))/'Petz 5.exe';digest=hashlib.sha256(original.read_bytes()).hexdigest()
     context=browser.new_context(viewport={'width':1200,'height':900})
     try:
         page,errors,poll,tick=start(context,origin,runtime)

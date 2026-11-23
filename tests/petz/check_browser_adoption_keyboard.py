@@ -1,7 +1,7 @@
 """Original adoption template: keyboard-size viewport changes preserve DOM input/commands.
 This is Chromium emulation, not an OS keyboard or full adoption/save check.
 """
-import hashlib,json,threading
+import hashlib,json,os,sys,threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
@@ -11,7 +11,7 @@ if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.
 ROOT=Path(__file__).parents[2]
 def main():
  out=ROOT/'local/adoption-keyboard';out.mkdir(parents=True,exist_ok=True)
- original=Path(r'D:\Others\Petz 5\Petz 5.exe');data=original.read_bytes();assert hashlib.sha256(data).hexdigest()=='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'
+ original=Path(os.environ.get('PETZ_GAME_DIR') or sys.exit('Set PETZ_GAME_DIR to the original Petz 5 folder.'))/'Petz 5.exe';data=original.read_bytes();assert hashlib.sha256(data).hexdigest()=='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'
  pe=pefile.PE(data=data);entry=next(x for t in pe.DIRECTORY_ENTRY_RESOURCE.entries if t.id==5 for n in t.directory.entries if n.id==163 for x in n.directory.entries);raw=pe.get_data(entry.data.struct.OffsetToData,entry.data.struct.Size)
  pins={str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in [ROOT/'web/shared/browser-mobile-layout.js',ROOT/'web/petz/browser-intro-dialog-platform.js',ROOT/'web/petz/browser-adoption-name.js']}
  class Handler(SimpleHTTPRequestHandler):

@@ -10,6 +10,7 @@ import base64
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
 import threading
 import time
@@ -51,7 +52,7 @@ def run(browser,origin,runtime):
     original_path=fixture_pet_path('Pouncer')
     original=original_path.read_bytes();encoded=base64.b64encode(original).decode();digest=hashlib.sha256(original).hexdigest()
     # The breed file comes from the original installation; the pinned pet copies are not inside it.
-    breed_path=Path(os.environ.get('PETZ_GAME_DIR','D:/Others/Petz 5'))/'Resource/Catz/Calico.cat';breed=breed_path.read_bytes();breed_encoded=base64.b64encode(breed).decode()
+    breed_path=Path(os.environ.get('PETZ_GAME_DIR') or sys.exit('Set PETZ_GAME_DIR to the original Petz 5 folder.'))/'Resource/Catz/Calico.cat';breed=breed_path.read_bytes();breed_encoded=base64.b64encode(breed).decode()
     try:
         page,errors,poll,tick=start(context,origin,runtime)
         page.on('console',lambda message:print('BROWSER_ERROR '+message.text,flush=True) if message.type=='error' else None)

@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
-import argparse,hashlib,json,subprocess,threading,time,traceback
+import argparse,hashlib,json,os,subprocess,threading,time,traceback
 from functools import partial
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 import pefile
@@ -11,7 +11,7 @@ if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.
 FIXTURE=Path(__file__).with_name('browser-mobile-pledge-fixture.mjs')
 
 def child(a):
- exe=Path(r'D:\Others\Petz 5\Petz 5.exe');pe=pefile.PE(str(exe))
+ exe=Path(os.environ.get('PETZ_GAME_DIR') or sys.exit('Set PETZ_GAME_DIR to the original Petz 5 folder.'))/'Petz 5.exe';pe=pefile.PE(str(exe))
  def resource(kind,id):
   d=next(n for t in pe.DIRECTORY_ENTRY_RESOURCE.entries if t.id==kind for n in t.directory.entries if n.id==id).directory.entries[0].data.struct
   return list(pe.get_data(d.OffsetToData,d.Size))

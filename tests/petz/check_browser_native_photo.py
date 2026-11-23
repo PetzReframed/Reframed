@@ -59,7 +59,7 @@ ROOT = Path(__file__).parents[2]
 OUT = ROOT / 'local' / 'photo-capture'
 def read_postcard_frame_229():
     """Read the verified 24-bit DIB for the middle choice at strip index 1."""
-    path = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')) / 'Petz 5.exe'
+    path = Path(os.environ.get('PETZ_GAME_DIR', '')) / 'Petz 5.exe'
     with path.open('rb') as source:
         source.seek(6631688)
         frame = source.read(396618)

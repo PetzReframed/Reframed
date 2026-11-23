@@ -6,6 +6,7 @@ RNG overrides. Optional native hosts and butterflies are observed, never forced.
 import argparse
 import hashlib
 import os
+import sys
 import json
 import struct
 import threading
@@ -384,7 +385,7 @@ def main():
     proof=None
     if upgrade_out is not None:
         paths=[p for base in [ROOT/'web',ROOT/'build/resources/petz/native-application'] for p in base.rglob('*') if p.is_file()]+list((ROOT/'tests').rglob('*.py'))+list((ROOT/'server').rglob('*.py'))
-        original=Path(os.environ.get('PETZ_GAME_DIR','D:/Others/Petz 5'))
+        original=Path(os.environ.get('PETZ_GAME_DIR') or sys.exit('Set PETZ_GAME_DIR to the original Petz 5 folder.'))
         paths += list((ROOT/'tests').rglob('*.js'))+list((ROOT/'tests').rglob('*.mjs'))+[original/'Petz 5.exe',original/'Resource/Area/Back Yard.env',original/'Resource/Toyz/Watering Can.toy',original/'Resource/Toyz/Stick.toy']
         hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
         proof={'before':hashes(),'served':{name:hashlib.sha256(body.encode()).hexdigest() for name,body in upgrade_sources((ROOT/'web/petz/native-host-saved-objects.js').read_text(encoding='utf-8')).items()}}

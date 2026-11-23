@@ -1,6 +1,7 @@
 """Original More Scenes list template: isolated owner-draw platform contract."""
 import json
 import os
+import sys
 import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -13,7 +14,7 @@ if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.
 ROOT = Path(__file__).parents[2]
 
 def main():
-    with pefile.PE(str(Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')) / 'Petz 5.exe')) as pe:
+    with pefile.PE(str(Path(os.environ.get('PETZ_GAME_DIR') or sys.exit('Set PETZ_GAME_DIR to the original Petz 5 folder.')) / 'Petz 5.exe')) as pe:
         entry = next(e for k in pe.DIRECTORY_ENTRY_RESOURCE.entries if k.id == 5 for e in k.directory.entries if e.id == 215).directory.entries[0].data.struct
         raw = pe.get_data(entry.OffsetToData, entry.Size)
     assert sha256(raw).hexdigest() == '02c2c00d613fb5d53204dad88f5044ef9244d810eadb5e962f7dbc62961a84ec'
