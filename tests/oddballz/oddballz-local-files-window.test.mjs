@@ -74,8 +74,9 @@ test('File > Local Files... is Petz 5’s own window on Oddballz’s folders, in
  f.control.click();assert.equal(f.panel.isOpen,true);assert.equal(v.overlay().dataset.browserOptions,'local-files');
  f.control.click();assert.equal(f.page.doc.getElementById('area').children.filter(node=>node.dataset.browserOptions).length,1);
  await f.panel.open();
- // Oddballz has no choice of a game to make files for (Petz 5's toolbar has it at its right end): the four buttons alone.
- assert.deepEqual(v.one('[data-local-files-toolbar]').children.map(node=>node.tagName),['BUTTON','BUTTON','BUTTON','BUTTON','INPUT']);assert.equal(v.all('select').length,0);
+ // Oddballz has no choice of a game to make files for (Petz 5's toolbar has it at its right end): the four buttons,
+ // and at that end the game's own Copy Egg (egg-copies.js; tests/oddballz/oddballz-egg-copies.test.mjs).
+ assert.deepEqual(v.one('[data-local-files-toolbar]').children.map(node=>[node.tagName,node.textContent]),[['BUTTON','Upload...'],['BUTTON','Download'],['BUTTON','Rename'],['BUTTON','Delete'],['INPUT',''],['BUTTON','Copy Egg']]);assert.equal(v.all('select').length,0);
  assert.deepEqual(v.all('[data-local-files-folder]').map(node=>[node.dataset.localFilesFolder,node.textContent]),[['songs','Songz'],['profiles','Egg Profiles'],['colours','Palettes'],['shelf','Skinz'],['toys','Toyz']]);
  assert.match(v.dialog().querySelectorAll('p')[0].textContent,/Pop Box songs, your eggs/);
  assert.match(v.note(),/Your own songs for the Pop Box/);assert.match(v.note(),/What files work\?/);

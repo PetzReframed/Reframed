@@ -4,12 +4,13 @@ from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 from tools.petz.assets.source import game_file
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class BugBarnSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.bug=pefile.PE(str(Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Resource/Toyz/Bug Barn.toy'))
+  cls.bug=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Resource/Toyz/Bug Barn.toy'))
   cls.roach=pefile.PE(data=game_file('Resource/Toyz/Roach Motel.toy').read_bytes())
-  cls.exe=pefile.PE(str(Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Petz 5.exe'))
+  cls.exe=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
   cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,p,r,n):return {i.address-0x10000000:(i.mnemonic+' '+i.op_str).strip() for i in self.md.disasm(p.get_data(r,n),0x10000000+r)}
  def test_complete_property_update_and_destructor_bodies(self):

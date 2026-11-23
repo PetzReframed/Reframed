@@ -1,6 +1,7 @@
-// File > Back Up... and File > Restore... on the Oddballz page (port additions; owner, 2026-11-22: "Same Back Up /
-// Restore as Petz 5"). The window is Petz 5's own (../shared/browser-player-transfer-panel.js: its description, the
-// "Preparing backup…" line and the download link, the file box and "Restore and reload"), opened beside the running
+// File > Back Up... and File > Restore... on the Oddballz page (port additions: the same Back Up and
+// Restore as Petz 5's). The window is Petz 5's own (../shared/browser-player-transfer-panel.js: its description, the
+// Download button, which makes the backup when it is pressed, the file box and "Restore and reload"), opened in the
+// middle of the game area, moved by its caption, beside the running
 // playpen and never over it as a modal dialog: like every window here it stops nothing. Before the start (and after a
 // stop) there is no playpen and the start button stands over the game area, so the window is modal there, as Petz 5's
 // is before Run. What a backup holds and how a restore
@@ -13,14 +14,38 @@
 //   is good the running playpen makes its last save and writes nothing more (its saves would cover what is restored);
 //   the stores are written (backup.js) and the page is loaded again, with or without a failure. The page that starts
 //   next says what was restored.
+// The backup reminder (port addition) is Petz 5's too (../shared/browser-backup-reminder.js): while
+// the playpen runs, a window in the game area that stops nothing, with Download (this page's backUp), the time until
+// the next one and "Don't show this again". That box turns Options > Backup reminders off (command 61610; on by
+// default, ticked while it is on), and the row turns the reminders on again. Both choices are kept in Oddballz's
+// preferences, and so is the moment its countdown last started (storage.js ODDBALLZ_BACKUP_REMINDER_STARTED_KEY, in
+// no backup): the countdown carries on while the game is closed, and a start of the playpen begins none anew.
+// Oddballz has no debug window, so nothing here opens the reminder on demand.
 // No browser storage is touched here: every store is storage.js's or the shared modules' on the page's own.
 import {createBrowserPlayerTransferPanel} from '../shared/browser-player-transfer-panel.js';
-import {ODDBALLZ_GALLERY_DATABASE,ODDBALLZ_PHOTO_DATABASE,oddballzDatabaseExists,readOddballzBackupRows,replaceOddballzBackupRows,oddballzSettingsBackupStore,oddballzRestoreNotice} from './storage.js';
+import {createBrowserBackupReminder,createBackupReminderInterval} from '../shared/browser-backup-reminder.js';
+import {ODDBALLZ_GALLERY_DATABASE,ODDBALLZ_PHOTO_DATABASE,oddballzDatabaseExists,readOddballzBackupRows,replaceOddballzBackupRows,oddballzSettingsBackupStore,oddballzRestoreNotice,oddballzPreferenceStorage,keepOddballzPreference,ODDBALLZ_BACKUP_REMINDER_STARTED_KEY} from './storage.js';
 import {openOddballzLocalFilesStore} from './local-files-runtime.js';
 // The running playpen, by document: {checkpoint(), finish()} (its saving: app.js bindOddballzCreatureProfiles) while
-// a playpen is up, nothing before a start and after a stop.
-const playpens=new WeakMap();
-export function oddballzBackupPlaypen(doc,saving){if(saving)playpens.set(doc,saving);else playpens.delete(doc);}
+// a playpen is up, nothing before a start and after a stop. The page's reminder (bindOddballzBackup) is told of both.
+const playpens=new WeakMap(),reminders=new WeakMap();
+export function oddballzBackupPlaypen(doc,saving){if(saving)playpens.set(doc,saving);else playpens.delete(doc);reminders.get(doc)?.(Boolean(saving));}
+// Options > Backup reminders: on unless the player turned it off, kept in Oddballz's preferences (storage: storage.js's;
+// none keeps it for the visit); set() tells its listeners. The time until the next reminder is kept beside it.
+export const ODDBALLZ_BACKUP_REMINDERS_KEY='backup-reminders',ODDBALLZ_BACKUP_REMINDER_INTERVAL_KEY='backup-reminder-interval';
+export function createOddballzBackupRemindersSetting(storage){
+ let enabled=storage?.getItem(ODDBALLZ_BACKUP_REMINDERS_KEY)!=='false';
+ const listeners=new Set();
+ return Object.freeze({
+  get enabled(){return enabled;},
+  set(value){
+   value=value===true;if(value===enabled)return;enabled=value;
+   keepOddballzPreference(storage,ODDBALLZ_BACKUP_REMINDERS_KEY,String(value));
+   for(const listener of listeners)listener(value);
+  },
+  subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
+ });
+}
 // The stores of a page for backup.js. settings(create): the settings backup store, made with the shared maker.
 // prepare(): an older build's photo album moved into the gallery's store before a backup reads it.
 export function oddballzBackupStores({win,indexedDB=win?.indexedDB??null,onWarning=reason=>globalThis.console?.warn('Oddballz backup:',reason)}){
@@ -40,10 +65,11 @@ export function oddballzBackupStores({win,indexedDB=win?.indexedDB??null,onWarni
   }};
 }
 // notice(text, kind, options): the page's notice over the game. onDialog(dialog): the page's window order.
-// reload(): loads the page again. stores, load and core are the page's own unless a caller hands others in.
+// reload(): loads the page again. stores, load, core and preferences (the storage of the reminder's choices and stamp) are
+// the page's own unless a caller hands others in.
 // Answers {open(kind), backUp(), restore(file)}, or null where the page has no place or no command for it.
 export function bindOddballzBackup(doc,t,{win=doc.defaultView??null,list=names=>names.join(', '),notice=null,onDialog=null,reload=()=>win.location.reload(),
- stores=null,load=()=>import('./backup.js'),core=()=>import('../shared/browser-backup-core.js')}={}){
+ stores=null,load=()=>import('./backup.js'),core=()=>import('../shared/browser-backup-core.js'),preferences=null}={}){
  const backupControl=doc.getElementById('oddballz-backup'),restoreControl=doc.getElementById('oddballz-restore'),container=doc.getElementById('oddballz-window')?.parentElement;
  if(!backupControl||!restoreControl||!container?.ownerDocument||!win)return null;
  const i18n={t,list},say=(text,kind,options)=>{try{notice?.(text,kind,options);}catch{}};
@@ -57,6 +83,7 @@ export function bindOddballzBackup(doc,t,{win=doc.defaultView??null,list=names=>
    const result=await backup.exportOddballzBackup({game:stores.game,songs:stores.songs,photos:stores.photos,settings:await settings()});
    if(backup.oddballzBackupEmpty(result)){say(t('oddballz.backup.none'));return false;}
    say(t('oddballz.backup.complete',{items:backup.oddballzBackupItems(result,i18n),leftOut:backup.oddballzBackupLeftOut(result,i18n)}),'status',{duration:6000});
+   reminder.restart(); // a backup made by any way: the next reminder is counted from now
    return result;
   }catch(reason){say(t('backup.failed',{message:reason.message}),'alert');globalThis.console?.error(reason);throw reason;}
  }
@@ -78,10 +105,24 @@ export function bindOddballzBackup(doc,t,{win=doc.defaultView??null,list=names=>
    say(said,'alert');throw reason;
   }
  }
- const panel=createBrowserPlayerTransferPanel({container,backup:backUp,restore,i18n,modal:()=>!playpens.has(doc),onDialog,titles:{backup:'oddballz.backup.title',restore:'oddballz.restore.title',none:'oddballz.backup.none'}});
+ const panel=createBrowserPlayerTransferPanel({container,area:()=>doc.getElementById('oddballz-window'),backup:backUp,restore,i18n,modal:()=>!playpens.has(doc),onDialog,titles:{backup:'oddballz.backup.title',restore:'oddballz.restore.title',none:'oddballz.backup.none'}});
  backupControl.addEventListener('click',()=>panel.open('backup'));
  restoreControl.addEventListener('click',()=>panel.open('restore'));
  backupControl.hidden=restoreControl.hidden=false;
+ // The reminder, asked every five seconds while a playpen is up (as Petz 5 asks its own): it opens when its time has
+ // come, the page is shown and File > Backup... can be used. Its row is in the Options menu from the playpen's start,
+ // with the other rows; the row's button is pressed while the reminders are on, and a press turns them over.
+ preferences??=oddballzPreferenceStorage(win);
+ const setting=createOddballzBackupRemindersSetting(preferences),row=doc.getElementById('oddballz-backup-reminders');
+ const reminder=createBrowserBackupReminder({container,i18n,setting,interval:createBackupReminderInterval({storage:preferences,key:ODDBALLZ_BACKUP_REMINDER_INTERVAL_KEY}),backup:backUp,sentence:'oddballz.backup.reminder',none:'oddballz.backup.none',
+  allowed:()=>playpens.has(doc)&&!doc.hidden&&!backupControl.disabled,storage:preferences,startedKey:ODDBALLZ_BACKUP_REMINDER_STARTED_KEY});
+ if(row){const sync=()=>row.setAttribute('aria-pressed',String(setting.enabled));sync();setting.subscribe(sync);row.addEventListener('click',()=>setting.set(!setting.enabled));}
+ let timer=null;
+ reminders.set(doc,playing=>{
+  if(timer!==null)win.clearInterval(timer);timer=null;
+  if(!playing){reminder.close();return;}
+  if(row)row.hidden=false;reminder.begin();timer=win.setInterval(()=>reminder.sample(),5000);
+ });
  // What the restore before this start did.
  const said=oddballzRestoreNotice(win).take();
  if(said)say(said,'status',{duration:20000});

@@ -9,6 +9,7 @@ its picker cancels, shows the original's warning for a bitmap the Case refuses, 
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import struct
@@ -28,7 +29,7 @@ from tools.petz.assets.source import game_file
 
 ROOT=Path(__file__).parents[2]
 DEFAULT=game_file('Skinz/Default.bmp')
-ORIGINAL=Path('D:/Others/Petz 5/Petz 5.exe')
+ORIGINAL=Path(os.environ.get('PETZ_GAME_DIR',''))/'Petz 5.exe'
 COLOR=[131,203,17]  # Native BGR, deliberately nontransparent.
 STATE=r"""async R=>{
  const{world:w,heap:h}=R.owners,a=w.global66ab54,s=a.execution,f=s.field3c24,shared=f.field148;
@@ -206,6 +207,7 @@ def run(browser,origin,runtime,out,fallback=False):
 
 
 def main():
+    if not os.environ.get('PETZ_GAME_DIR'):raise SystemExit('Set PETZ_GAME_DIR to the original Petz 5 folder.')
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime',choices=['main','worker'],default='worker')
     parser.add_argument('--evidence-prefix',required=True)

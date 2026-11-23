@@ -105,7 +105,7 @@ test('WM_DRAWITEM StretchBlts the picture of its choice over the whole item; Can
 test('Save writes the postcard through 417b30 and 417920 (the next free PetzPix name), then shows the photo dialog again',()=>{
  const f=fixture(),h={hwnd:'card'};f.world.global659760={postcard:1};
  run(f.api.command(h,4));assert.deepEqual([...f.saves],[['C:\\Petz\\PetzPix\\petz3.bmp',f.world.global659760]]);assert.deepEqual(f.calls,[['show',f.dlg.field24,1],['destroy',h]]);
- // Port change (owner, 2026-11-22): written quietly, as a photo is, so it is kept in the Picture Gallery and not handed to the computer.
+ // Port change: written quietly, as a photo is, so it is kept in the Picture Gallery and not handed to the computer.
  assert.equal(f.saves.quiet,true);
  // A cancelled destination keeps the dialog open.
  const g=fixture(),cancelled=createNativePostcardDialog(g.world,{save:function*(){assert.fail('no save');},chooseDestination:function*(){return 0;}});run(cancelled.command(h,4));assert.deepEqual(g.calls,[]);

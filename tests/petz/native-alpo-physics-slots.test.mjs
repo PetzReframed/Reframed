@@ -1,8 +1,8 @@
 // AlpoSprite::DoDefaultPhysics 4a9ac0 asks its sprite for +28, +2c, +30, +34, +18c, +1b4, +1d4,
 // +228, +27c and +2a8 (tests/petz/test_native_alpo_physics_slots.py). +1d4 GetDropped 420740 (which asks
 // +21c), +21c GetGrabbing 420960 and +228 GetGrabRect 420970 are one body in all 612 AlpoSprite
-// classes, so physics answers them for every Alpo table identity it accepts. Owner report
-// RF-A98A51D5: a thrown Mouse (MouseSprite 5b7124) asked +1d4 and had no route.
+// classes, so physics answers them for every Alpo table identity it accepts. The case
+// covered: a thrown Mouse (MouseSprite 5b7124) asked +1d4 and had no route.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
@@ -39,7 +39,7 @@ function grab(invoke,a,label){
  assert.deepEqual(out,[null,0,[-5,10,40,31],1,true,0,[0,0,7,0]],label);
 }
 
-test('every EXE Alpo class that physics accepts answers the shared grab slots (RF-A98A51D5)',()=>{
+test('every EXE Alpo class that physics accepts answers the shared grab slots a thrown Mouse asks',()=>{
  const {actor,physics}=fixture();
  for(const[label,table]of Object.entries({MouseSprite:NATIVE_MOUSE_SPRITE_TABLES.root,Sprite_Hart:NATIVE_HART_TABLES.root,Sprite_Door:NATIVE_DOOR_TABLES.root,Sprite_Util:NATIVE_UTILITY_SPRITE_VTABLES.root,
   BannerSprite:NATIVE_BANNER_SPRITE_TABLES.root,Sprite_Adpt:NATIVE_ADOPTION_SPRITE_TABLES.root,Sprite_Case:NATIVE_CASE_TABLES.root,Sprite_Foot:NATIVE_FOOTPRINT_TABLES.root}))grab(physics.invoke,actor(table),label);

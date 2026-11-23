@@ -19,6 +19,7 @@ from tests.petz.native_application_context import native,application_worker
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.petz.check_browser_native_editor_save import EDITOR,FILE,NAME,session,find_again
 from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.backup_window_download import press_download
 
 ROOT=Path(__file__).parents[2]
 SAVED_PET=fixture_pet_path('Pouncer')
@@ -106,10 +107,9 @@ def file_panel(page,kind):
 
 
 def back_up(page):
- panel=file_panel(page,'backup')
- with page.expect_download(timeout=60000) as download:panel.get_by_role('link',name='Download',exact=True).click()
- data=Path(download.value.path()).read_bytes();panel.get_by_role('button',name='Close',exact=True).click()
- return download.value.suggested_filename,data
+ panel=file_panel(page,'backup');download,_=press_download(page,panel)
+ data=Path(download.path()).read_bytes();panel.get_by_role('button',name='Close',exact=True).click()
+ return download.suggested_filename,data
 
 
 def restore(page,data):

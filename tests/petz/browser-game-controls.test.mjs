@@ -37,10 +37,10 @@ test('cancelling a slow exit confirmation resumes car arrows and backup reminder
   assert.equal(timers.has(delay),false,'each poll owns one timer');
   timers.set(delay,callback);
  }};
- const watch=Function('view','sampleErrorContext','backupReminders','availability','reminderClock','canShowBackupReminder','gameStatus','t','mobileControls','application','BROWSER_BACKUP_REMINDERS_CONTROL',
+ // The page asks the backup reminder (shared/browser-backup-reminder.js) each five seconds while the game plays; the reminder decides.
+ const watch=Function('view','sampleErrorContext','backupReminder','mobileControls','application',
   `let phase='playing';${source.slice(start,end)} return {start(){sampleWhilePlaying();watchToyCar();},phase(value){phase=value;}};`
- )(view,()=>seen.push('context'),{enabled:true},{hidden:()=>false},{sample:canShow=>canShow()},()=>true,
-   {show:()=>seen.push('reminder')},v=>v,{visible:true,setArrows:value=>seen.push(value)},{redToyCarOut:()=>true,snapshot:()=>assert.fail('car visibility requested full gameplay diagnostics')},'reminders');
+ )(view,()=>seen.push('context'),{sample:()=>seen.push('reminder')},{visible:true,setArrows:value=>seen.push(value)},{redToyCarOut:()=>true,snapshot:()=>assert.fail('car visibility requested full gameplay diagnostics')});
  const tick=delay=>{const callback=timers.get(delay);assert.equal(typeof callback,'function');timers.delete(delay);callback();};
  watch.start();assert.deepEqual(seen,['context','reminder',true]);seen.length=0;
  watch.phase('closing');tick(500);tick(5000);assert.deepEqual(seen,[]);

@@ -27,7 +27,7 @@ import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {createNativeEnchantedBoxDrawing} from './native-enchanted-box-drawing.js';
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 const OWN_HOLD=new Set(['Toyz/Cat Night Light.toy','Toyz/Paw Night Light.toy','Toyz/Bird Feeder.toy']);
-// The Haunted Mansion props keep the Alpo hold bodies (a grabbed clock hand, RF-858CDE71).
+// The Haunted Mansion props keep the Alpo hold bodies (a grabbed clock hand).
 const MANSION=new Set(['hmclock','hmminute','hmhour','hmpendulum','hmdrawer','hmeyes','hmbat','hmbonez']);
 // Alpo hold4a8180/4a82b0 and ScriptSprite hold47f110. Verified Milk/Bone,
 // Pillow/Brush and Pet hold children dispatch here; unknown classes remain explicit.

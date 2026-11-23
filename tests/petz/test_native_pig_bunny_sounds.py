@@ -9,6 +9,7 @@ recordings (resources/petz/sounds/bunnyz, pinned in server/petz/native_bunny_sou
 for burp and hiccup, an adult row of Bunny.cat's list.
 """
 import json
+import os
 import subprocess
 import unittest
 from pathlib import Path
@@ -17,7 +18,7 @@ from server.petz.assets import PeFile
 from server.petz.native_bunny_sounds import BUNNY_SOUND_FILES, BUNNY_SOUND_MODULE_SHA256
 from tools.petz.assets.source import game_file
 
-RESOURCE = Path(r"D:\Others\Petz 5\Resource")
+RESOURCE = Path(os.environ.get("PETZ_GAME_DIR", "")) / "Resource"
 PIG, BUNNY = RESOURCE / "Dogz" / "Pig.dog", RESOURCE / "Catz" / "Bunny.cat"
 ROOT = Path(__file__).parents[2]
 NODE = r"C:\Program Files\nodejs\node.exe"

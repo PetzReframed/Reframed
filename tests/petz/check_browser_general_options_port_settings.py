@@ -129,7 +129,7 @@ def run(browser, origin, hidden_origin, runtime):
         assert not extension.get_by_label('Show FPS / TPS overlay', exact=True).is_checked()
         assert extension.get_by_label(FEEDBACK, exact=True).is_checked()
         assert extension.get_by_label('Fast weather', exact=True).is_checked()   # the Cancel button put it back
-        # Escape and the titlebar X keep a change, as OK does (owner, 2026-11-22); only the Cancel button puts it back.
+        # Escape and the titlebar X keep a change, as OK does; only the Cancel button puts it back.
         for dismissal, keep in [('escape', False), ('caption', True)]:
             box = extension.get_by_label('Fast weather', exact=True)
             if keep: box.check()

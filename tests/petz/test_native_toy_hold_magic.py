@@ -4,13 +4,13 @@ GetHoldPoint (P5 4a8180, P4 4a3ae0) is the draw point plus the toy's own
 GetHoldMagic (P5 slot +204, P4 slot +208) minus the centre of the current
 frame's rectangle. AlpoSprite's GetHoldMagic answers (128,90).
 """
-import struct,unittest
+import os,struct,unittest
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 from tools.petz.assets.source import game_file
 TOYZ=game_file('Resource/Toyz')
-EXES={'P3':Path('D:/Others/Petz 3/Petz 3.exe'),'P4':Path('D:/Others/Petz 4/Petz 4.exe'),'P5':Path('D:/Others/Petz 5/Petz 5.exe')}
+EXES={'P3':Path(os.environ.get('PETZ3_GAME_DIR',''))/'Petz 3.exe','P4':Path(os.environ.get('PETZ4_GAME_DIR',''))/'Petz 4.exe','P5':Path(os.environ.get('PETZ_GAME_DIR',''))/'Petz 5.exe'}
 MAGIC=lambda x,y:['mov eax, dword ptr [esp + 4]',f'mov ecx, 0x{x:x}',f'mov edx, 0x{y:x}' if y!=x else 'mov edx, ecx','mov dword ptr [eax], ecx','mov dword ptr [eax + 4], edx','ret 4']
 # (module, primary table RVA, GetHoldMagic slot, local body RVA or None for an import, the answer).
 OWN=[('Dogbed',0x44c0,0x208,0x11c0,(300,300)),('Easter Basket',0x3448,0x208,0x11d0,(300,300)),('Easter Egg',0x3480,0x208,0x11e0,(300,300)),

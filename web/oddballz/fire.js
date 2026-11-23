@@ -3,6 +3,7 @@ import {clearOddballzFilmstrip,queueOddballzFilmstrip,stepOddballzFilmstrip,oddb
 import {playOddballzPhysicalSound} from './physical-owner.js';
 import {triggerOddballzFireSnow} from './snow.js';
 import {launchOddballzRayBullet} from './raygun.js';
+import {tellOddballzCreatures} from './units.js';
 
 // Fire +f4, 1158:9344. Holder changes precede hand edges. The current
 // DroppedA1 launches Snow before the strip advances to the following frame.
@@ -22,18 +23,18 @@ function tickLauncher(fire,w,ray){
  if(edge.leftHolder){
   clearOddballzFilmstrip(player);queueOddballzFilmstrip(player,'GrabbedA');
   playOddballzPhysicalSound(fire,98,shell);
-  if(fire.was.field7e49||!fire.field7e49){w.cursor(cursor,1);w.event(firstEvent);}
+  if(fire.was.field7e49||!fire.field7e49){w.cursor(cursor,1);tellOddballzCreatures(w,firstEvent);}
  }else if(edge.enteredHolder){
   Object.assign(fire.clampRect,{left:0,top:0,right:0,bottom:0});
-  playOddballzPhysicalSound(fire,99,shell);w.cursor(0,0);w.event(firstEvent+1);
+  playOddballzPhysicalSound(fire,99,shell);w.cursor(0,0);tellOddballzCreatures(w,firstEvent+1);
  }else if(edge.dropped||edge.droppedRight||(!fire.was.field7e47&&fire.field7e47)){
   clearOddballzFilmstrip(player);
   if(w.resolveSprite(ray?27:29).holder!==null)queueOddballzFilmstrip(player,'DroppedA');
-  if(edge.dropped){w.cursor(0,0);w.event(firstEvent+(fire.speed>ODDBALLZ_SPRITE_PHYSICS.dropMost?4:3));}
+  if(edge.dropped){w.cursor(0,0);tellOddballzCreatures(w,firstEvent+(fire.speed>ODDBALLZ_SPRITE_PHYSICS.dropMost?4:3));}
  }else if(edge.grabbed||edge.grabbedRight){
   clearOddballzFilmstrip(player);queueOddballzFilmstrip(player,'GrabbedA');
   if(ray)playOddballzPhysicalSound(fire,103,shell);
-  if(edge.grabbed){w.cursor(cursor,1);w.resolveSprite(30).showTip(ray?0x233c:0x2341);w.event(firstEvent+2);}
+  if(edge.grabbed){w.cursor(cursor,1);w.resolveSprite(30).showTip(ray?0x233c:0x2341);tellOddballzCreatures(w,firstEvent+2);}
  }
  if(fire.holder!==null)return;
  if(ray){

@@ -13,8 +13,8 @@ function target(){
   count(){return [...listeners.values()].reduce((sum,list)=>sum+list.length,0);},
   emit(type,values={}){const event={type,clientX:30,clientY:40,button:0,detail:1,timeStamp:1000,preventDefault(){this.prevented=true;},...values};for(const fn of listeners.get(type)??[])fn(event);return event;}};
 }
-// An event over a dialog's window. No Oddballz dialog is modal (owner, 2026-11-21: "All menus should not stop the
-// game"): a dialog owns what happens over it while it is open, and the playpen beside it plays on.
+// An event over a dialog's window. No Oddballz dialog is modal (no menu or window stops the
+// game): a dialog owns what happens over it while it is open, and the playpen beside it plays on.
 const over=dialog=>({target:{closest:selector=>dialog.open&&selector.includes('dialog[open]')?dialog:null}});
 function fixture(onPhysicalMove,eggInfoDialog,eggNameDialog,dialogs={},documentState={},signal){
  assert.equal(typeof page.bindOddballzPlaypenPointer,'function','the mounted page exposes its actual pointer binding');
@@ -801,7 +801,7 @@ test('restoring the cached playpen releases the two-finger claim and accepts the
  assert.equal(f.pointer.active,true);assert.deepEqual(f.sample(),[0,0,0]);
 });
 
-// The dialogs as windows over a running game (owner, 2026-11-21: "All menus should not stop the game"): none is
+// The dialogs as windows over a running game, which none of them stops: none is
 // modal, so what a modal dialog had from the browser is the page's own.
 test('the dialog manager puts the dialog opened or pressed last on top, sends Escape as a cancel request and closes nothing at a press outside',()=>{
  const observers=[];

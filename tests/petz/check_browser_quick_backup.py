@@ -60,6 +60,7 @@ from tests.petz.check_browser_game_speed import choose
 from tests.petz.check_browser_player_backup import STORES
 from tests.petz.check_browser_touch_bar import PROBE,outside,touch
 from tests.petz.native_manual_close import GAME_FILE_MENU,request_close
+from tests.petz.backup_window_download import press_download,download_button,BACKUP_ROW,UI
 import tests.petz.check_browser_native_photo as photo
 
 SAVE_LABEL='Save Petz';LABEL='Download a backup of your Petz'
@@ -160,12 +161,11 @@ def file_rows(page):
 
 
 def file_backup(page):
- """File > Back Up... and its Download button (a link)."""
+ """File > Backup... and its Download button, which makes the backup when it is pressed."""
  page.locator(GAME_FILE_MENU).click();page.locator('[role=menubar] [data-port-command="backup"]').click()
  panel=page.locator('[data-player-transfer="backup"]');panel.wait_for(state='visible')
- link=panel.get_by_role('link',name='Download',exact=True)
- with page.expect_download(timeout=60000) as pending:link.click()
- data=Path(pending.value.path()).read_bytes();name=pending.value.suggested_filename
+ made,_=press_download(page,panel)
+ data=Path(made.path()).read_bytes();name=made.suggested_filename
  panel.get_by_role('button',name='Close',exact=True).click();panel.wait_for(state='detached');return name,data
 
 
@@ -224,7 +224,7 @@ def idle(browser,origin,result):
   page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click();page.locator('[role=menubar] [role=menu]').first.wait_for()
   row['fileRows']=page.evaluate(FILE_ROWS);result['beforePlay']=row
   # The page's own File menu omits Local Files... and Save Petz (attachBrowserIdleFileMenu, browser-application-menu-platform.js).
-  assert [(r['text'],r['disabled']) for r in row['fileRows']]==[('Picture Gallery...',False),('Back Up...',False),('Restore...',False)],row
+  assert [(r['text'],r['disabled']) for r in row['fileRows']]==[('Picture Gallery...',False),(BACKUP_ROW,False),('Restore...',False)],row
   assert not errors,errors
  finally:context.close()
 
@@ -251,7 +251,7 @@ def desktop(browser,origin,runtime,out,result):
   page.locator(GAME_FILE_MENU).click();page.locator(BAR+' [role=menu]').first.wait_for();rows=wait_for(page,lambda:page.evaluate(FILE_ROWS),'the File menu')
   page.screenshot(path=str(out/'desktop-file-menu.png'),clip={'x':bar[0],'y':bar[1],'width':420,'height':260});page.keyboard.press('Escape')
   result['fileRows']=[r['text'] for r in rows]
-  assert 'Save Petz' not in result['fileRows'] and not any(r['port']=='save' for r in rows) and result['fileRows'][-2:]==['Back Up...','Restore...'],rows
+  assert 'Save Petz' not in result['fileRows'] and not any(r['port']=='save' for r in rows) and result['fileRows'][-2:]==[BACKUP_ROW,'Restore...'],rows
   # Pointer looks: under the pointer, pressed, and a press moved off the icon.
   looks={}
   for name,selector in (('download',ICON),('save',SAVE)):
@@ -324,23 +324,32 @@ def desktop(browser,origin,runtime,out,result):
   wait_for(page,lambda:look(page)['busy']=='false','the icon to rest');page.remove_listener('download',caught)
   data=Path(downloads[0].path()).read_bytes();assert not differences(b,data),differences(b,data)
   check_notice(wait_for(page,lambda:(s:=status(page)) and s['text'].startswith('Backup downloaded') and s,'the notice'),data)
-  # The press's user activation has run out: File > Back Up...'s window offers the made file.
+  # The press's user activation has run out: File > Backup...'s window offers the made file, and a press of its
+  # Download button (a new activation: nothing is asked of the browser first) downloads it without making another.
   page.evaluate(EXPIRED);early=[];caught=lambda d:early.append(d);page.on('download',caught);page.locator(ICON).click()
-  panel=page.locator('[data-player-transfer="backup"]');panel.wait_for(state='visible');link=panel.get_by_role('link',name='Download',exact=True);link.wait_for()
-  assert not early,'no download before the link';page.remove_listener('download',caught)
+  panel=page.locator('[data-player-transfer="backup"]');panel.wait_for(state='visible');link=download_button(panel);link.wait_for()
+  assert not early,'no download before the press';page.remove_listener('download',caught)
+  assert panel.locator('[role=status]').inner_text()==UI['transfer.ready'] and link.is_enabled()
   said=status(page);assert said['text'].startswith('Backed up ') and said['text'].endswith('Keep the file outside this browser.'),said
   page.screenshot(path=str(out/'desktop-expired-activation.png'))
   with page.expect_download(timeout=60000) as pending:link.click()
   late=Path(pending.value.path()).read_bytes();assert NAME.match(pending.value.suggested_filename) and not differences(b,late),differences(b,late)
+  assert panel.locator('[role=status]').inner_text()==UI['transfer.started']
+  # The window's own Download, with the activation still said to be over: the backup is made, kept, and the next press downloads it.
+  early=[];page.on('download',caught);link.click();page.wait_for_function("ready=>document.querySelector('[data-player-transfer=backup] [role=status]').textContent===ready",arg=UI['transfer.ready'],timeout=60000)
+  assert not early and link.is_enabled(),'no download before the second press';page.remove_listener('download',caught)
+  with page.expect_download(timeout=60000) as again:link.click()
+  assert NAME.match(again.value.suggested_filename),again.value.suggested_filename
   panel.get_by_role('button',name='Close',exact=True).click();panel.wait_for(state='detached');page.evaluate('()=>{delete navigator.userActivation;}')
-  result['expiredActivation']={'notice':said['text'],'file':pending.value.suggested_filename}
+  result['expiredActivation']={'notice':said['text'],'file':pending.value.suggested_filename,'windowSecondPress':again.value.suggested_filename}
   # A failing backup says what File > Back Up... says.
   page.evaluate(FAILING);page.locator(ICON).click()
   failed=wait_for(page,lambda:(s:=status(page)) and s['role']=='alert' and s['text'].startswith('The backup could not be made') and s,'the failure')
   wait_for(page,lambda:look(page)['busy']=='false' and not look(page)['disabled'],'the icon after the failure')
   page.locator(GAME_FILE_MENU).click();page.locator('[role=menubar] [data-port-command="backup"]').click()
-  panel=page.locator('[data-player-transfer="backup"]');panel.wait_for(state='visible')
+  panel=page.locator('[data-player-transfer="backup"]');panel.wait_for(state='visible');download_button(panel).click()
   wait_for(page,lambda:panel.locator('[role=status]').inner_text()=='Test backup failure','the window\'s message')
+  assert download_button(panel).is_enabled(),'Download can be pressed again after a failure'
   by_menu=status(page);panel.get_by_role('button',name='Close',exact=True).click();panel.wait_for(state='detached');page.evaluate('restoreFile()')
   result['failure']={'icon':failed,'fileBackUp':by_menu};assert failed==by_menu=={'text':'The backup could not be made: Test backup failure','role':'alert'},result['failure']
   choose(page,'normal');assert not errors,errors
@@ -437,7 +446,7 @@ def policies(browser,server,runtime,out,result):
  page,context,row=policy(browser,server(hidden=['menu.save_now'],disabled=['menu.back_up_now']),runtime,out,'save-hidden-download-disabled',rows)
  try:
   d=row['download'];assert row['save'] is None and d['shown'] and d['disabled'] and d['last'] and abs(d['box'][2]-d['end'])<=0.5 and d['picture']=='downloadDisabled' and d['afterPress']['downloads']==0,row
-  assert row['fileRows'][-3:]==[('Save Petz',False),('Back Up...',False),('Restore...',False)],row
+  assert row['fileRows'][-3:]==[('Save Petz',False),(BACKUP_ROW,False),('Restore...',False)],row
   page.evaluate(CLEAR_STATUS);page.locator(GAME_FILE_MENU).click();page.locator('[role=menubar] [role=menu] [data-port-command="save"]').click()
   said=wait_for(page,lambda:(s:=status(page)) and s,'File > Save Petz\'s notice');row['fileSave']=said;assert said=={'text':'No pets are ready to save.','role':'status'},said
  finally:context.close()
@@ -445,18 +454,18 @@ def policies(browser,server,runtime,out,result):
  page,context,row=policy(browser,server(disabled=['menu.save_now'],hidden=['menu.back_up_now']),runtime,out,'save-disabled-download-hidden',rows)
  try:
   v=row['save'];assert row['download'] is None and v['shown'] and v['disabled'] and v['last'] and abs(v['box'][2]-v['end'])<=0.5 and v['picture']=='diskDisabled' and v['afterPress']['downloads']==0 and v['afterPress']['status'] is None,row
-  assert row['fileRows'][-3:]==[('Save Petz',False),('Back Up...',False),('Restore...',False)],row
+  assert row['fileRows'][-3:]==[('Save Petz',False),(BACKUP_ROW,False),('Restore...',False)],row
  finally:context.close()
  # Save Petz's command and Back Up's alias disabled: both icons greyed, both rows disabled.
  page,context,row=policy(browser,server(disabled=['command.61402','toolbar.back_up']),runtime,out,'save-and-back-up-disabled',rows)
  try:
   assert all(row[k]['shown'] and row[k]['disabled'] and row[k]['afterPress']['downloads']==0 and row[k]['afterPress']['status'] is None for k in ('save','download')),row
-  assert row['save']['picture']=='diskDisabled' and row['download']['picture']=='downloadDisabled' and row['fileRows'][-3:]==[('Save Petz',True),('Back Up...',True),('Restore...',False)],row
+  assert row['save']['picture']=='diskDisabled' and row['download']['picture']=='downloadDisabled' and row['fileRows'][-3:]==[('Save Petz',True),(BACKUP_ROW,True),('Restore...',False)],row
  finally:context.close()
  # Save Petz's alias and Back Up's key hidden: no icons, no rows.
  page,context,row=policy(browser,server(hidden=['toolbar.save_pets','menu.file.back_up']),runtime,out,'save-and-back-up-hidden',rows)
  try:
-  assert row['save'] is None and row['download'] is None and not any(t in ('Save Petz','Back Up...') for t,_ in row['fileRows']) and row['fileRows'][-1]==('Restore...',False),row
+  assert row['save'] is None and row['download'] is None and not any(t in ('Save Petz',BACKUP_ROW) for t,_ in row['fileRows']) and row['fileRows'][-1]==('Restore...',False),row
  finally:context.close()
 
 

@@ -1,27 +1,13 @@
 import {BROWSER_SAVE_NOW,browserSaveNowKeys,BROWSER_BACK_UP_NOW,browserBackUpNowKeys,BROWSER_FULL_SCREEN,browserFullScreenAvailable,toggleBrowserFullScreen} from './browser-application-menu-platform.js';
-// The page samples this clock while playing. Defer a due reminder while another
-// notice is visible, and show only one when a suspended tab comes back.
-export function createBackupReminderClock(now=()=>performance.now()){
- const hour=60*60*1000;
- let due=null;
- function restart(){due=now()+hour;}
- function sample(canShow){
-  const time=now();
-  if(due===null)due=time+hour;
-  if(time<due||!canShow())return false;
-  due=time+hour;
-  return true;
- }
- return {restart,sample};
-}
-// The menu bar's two file icons (port additions, owner request) are the last items of the main window's menu bar (the
+// The menu bar's two file icons (port additions) are the last items of the main window's menu bar (the
 // menu platform makes them: attachMenu's main), a pair at its right end at every width: the download icon, then 6 pixels
 // to its right the save icon, at the bar's end. In phone mode, where the bar keeps its 22 pixels and has no room for
 // 44-pixel targets, the touch bar's two 44-pixel buttons take their place, in the same order 12 pixels apart so a finger
 // meant for one does not press the other (browser-mobile-controls.js).
 // - Back up now (an arrow down into a tray) runs the page's backUpPlayer, the backup of File > Back Up... itself (the
 //   same stores, ZIP, file name and messages), and starts the download while the press's user activation lasts; once it
-//   has run out the browser may refuse a download, so File > Back Up...'s window offers the made file with its link instead.
+//   has run out the browser may refuse a download, so File > Backup...'s window offers the made file with its Download
+//   button instead (browser-player-transfer-panel.js, whose own Download starts its file the same way).
 // - Save Petz (a floppy disk) runs File > Save Petz itself (command 61402, whose File menu row it replaces: the menu
 //   platform), that is the page's savePets with the same save and messages.
 // The page keeps every icon's state (browserSaveNowState, browserBackUpNowState, applyBrowserFileIcon) and installs their look.
@@ -53,9 +39,10 @@ export function applyBrowserFileIcon(node,kind,{hidden,disabled,busy},t){
 // The size said after a download: whole kilobytes up to one megabyte, then megabytes with one decimal.
 export const browserBackupSize=(bytes,t)=>bytes<1048576?t('backup.size.kb',{size:Math.max(1,Math.round(bytes/1024))}):t('backup.size.mb',{size:(bytes/1048576).toFixed(1)});
 // Starts the file's download while the press's user activation lasts (a browser without navigator.userActivation is
-// taken to allow it), as Petz Profile Copy does; answers whether it started.
-export function startBrowserBackupDownload(view,file){
- if(view.navigator?.userActivation?.isActive===false)return false;
+// taken to allow it), as Petz Profile Copy does; answers whether it started. pressed: called in the press itself (the
+// Backup window's Download with a made file): the press is the activation, so nothing is asked.
+export function startBrowserBackupDownload(view,file,pressed=false){
+ if(!pressed&&view.navigator?.userActivation?.isActive===false)return false;
  const url=view.URL.createObjectURL(file),link=view.document.createElement('a');link.href=url;link.download=file.name;link.click();view.setTimeout(()=>view.URL.revokeObjectURL(url),60000);return true;
 }
 // The glyphs, 16 by 16 pixels in the 16-colour palette ('.' is clear): a floppy disk (label, body, shutter), a green arrow

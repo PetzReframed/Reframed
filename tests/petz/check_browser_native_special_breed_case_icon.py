@@ -5,7 +5,7 @@ send PetzIcons::GetIcon 4d70a0 through the breed icon cache 4d6950, which loads
 the breed module and asks it for bitmap 0x41a (LoadAnIcon 4d6bf0) and strings
 0x44c/0x44d. Petz 5's modules lack those resources (the original then falls
 back to the species icon and text); the port restores Petz 4's bitmap 1050 and
-life-stage string 1100 beside them (owner-approved, always on, from the tree's
+life-stage string 1100 beside them (always on, from the tree's
 breeds/<species>/restored-rows.json). An isolated profile with no
 pets, with the pigs and bunnies switch off, imports read-only
 copies of a Petz 4 Bunny cat and a Petz 4 Pig dog from local/import-from/pets
@@ -130,7 +130,7 @@ def main():
     parser.add_argument('--pigs-bunnies', action='store_true', help='with the pigs and bunnies switch on (Pig.pig and Bunny.bunny moved)')
     args = parser.parse_args()
     for name in ('Cotton.pet', 'Wilbur.pet'):
-        if not (PETS / name).is_file(): raise SystemExit(f'Copy the Petz 4 pet to {PETS / name} first (read-only source D:\\Others\\Petz 4\\Adopted Petz).')
+        if not (PETS / name).is_file(): raise SystemExit(f'Copy the Petz 4 pet to {PETS / name} first (from the Adopted Petz folder of a Petz 4 installation).')
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True, 'pigsBunnies': args.pigs_bunnies})
 
     class Handler(base):

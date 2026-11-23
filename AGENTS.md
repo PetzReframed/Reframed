@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Project documentation lives in the sibling `../Petz5Reframed-Docs` repository
-(`C:\GitHub\Petz5Reframed-Docs` in this workspace). Read its `README.md`,
+Project documentation lives in the sibling `../Petz5Reframed-Docs` repository.
+Read its `README.md`,
 `implementation-status.md` and `completion-plan.md` for project context.
 Update documentation there, including the original-game bug-fix record;
 do not recreate a `docs` directory in this code repository.
@@ -67,6 +67,59 @@ For multi-step tasks, state a brief plan:
 3. [Step] → verify: [check]
 ```
 
+## Writing for a public repository
+
+This project is public. Everything tracked here and in the documentation
+repository (comments, test names and notes, documentation, workflow files) is
+read by people who never saw the conversation that produced it.
+
+- A comment or a document says what the code does and the technical reason: the
+  game rule, the original routine's address, the case a test reproduces, a design
+  choice with its trade-off, the limits of what was verified.
+- Do not record who asked for something or when. Do not quote chat, and do not
+  mention requesters, agents, sessions or reviewers. "Port addition" is a useful
+  label; a person and a request date are not.
+- State a design choice as the project's, with its reason.
+- A date belongs only to a fact a reader needs: a verification result, a change
+  of a data format that tests refer to, a fact about the original game.
+- No private details: personal names, user names, e-mail addresses, private
+  host names.
+- Describe a test pet by its role, species and sex, not by a saved pet's name.
+- Do not cite a crash or bug report by its ID (`RF-…`): the reports are not kept
+  where a reader could look them up. Describe the failure instead: what failed,
+  where, and under which conditions.
+- Request history belongs in the pull request conversation, not in the tree.
+- Text files use LF line endings (`.gitattributes`); write new files with LF.
+
+## No machine paths
+
+- Never write a path of one machine in tracked code, tests, tools, workflows or
+  documentation: an original-game installation, a tool folder, a user folder, a
+  scratch or hand-over folder, this repository's absolute location.
+- A location outside the repository comes from an environment variable or a
+  command-line option (`PETZ_GAME_DIR` is the original Petz 5 installation).
+  Without it a tool stops with one sentence that names the variable, and a test
+  that needs it skips with that sentence.
+- A location inside the repository is derived from the file's own location.
+- Paths of the emulated game world (`C:\Petz\...`) are the game's data, not
+  machine paths.
+
+## Game and test conventions
+
+- Game logic runs at the original update rate. Smooth presentation is added on
+  top of it; nothing may delay input to buy smoothness.
+- Original file formats exist only at import and export (Local Files). Inside the
+  game every asset has a converted form; pictures are JPEG XL.
+- Menus and windows of the port do not pause the game.
+- Oddballz reuses Petz 5's systems through `web/shared`; do not build a second
+  look-alike implementation.
+- Behaviour of outside projects may be reproduced; their code is not copied.
+- Do not name folders or files after another game version; organise by this
+  project's own structure.
+- Tests build their own pets through the port's code and never depend on saved
+  pet files.
+- Do not commit, push or rewrite history unless the maintainer asks for it.
+
 ## Deployment and CI
 
 - The game runs in the browser. Docker serves game files and optional bounded
@@ -118,7 +171,7 @@ For multi-step tasks, state a brief plan:
   or an automation that rewrites notes or pushes release commits.
 - Changelogs describe visible gameplay or interface changes. Keep CI, Docker,
   server logging, tests and internal refactoring in technical documentation.
-- Oddballz has its own changelog (owner, 2026-11-21), shown on its own Welcome page:
+- Oddballz has its own changelog, shown on its own Welcome page:
   `web/oddballz/content/changelog/YYYY-MM-DD.json`, same form. A change Oddballz
   players see (`web/oddballz/`, `resources/oddballz/`) gets a line there. Petz changes
   and shared chooser/UI changes go to Petz's files; when Oddballz players see a

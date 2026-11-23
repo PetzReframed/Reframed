@@ -3,7 +3,7 @@
 // section ODDBALLZ with the sliders, the name, the last visit and the two first-time flags). The game keeps no such
 // file: the values are rows of its own database (storage.js importEggProfile), so a file that is added is read into
 // the chosen egg's rows and a download is written from them. Until 2026-11-22 this was File > Import Egg Profile...,
-// a dialog of its own with a file box and a list of eggs (owner: one place for a player's files, and no overlaps).
+// a dialog of its own with a file box and a list of eggs (now one place for a player's files, with no overlaps).
 import {readOddballzEggProfile,writeOddballzEggProfile,oddballzEggProfileLabel,ODDBALLZ_EGG_PROFILE_FIELDS} from './egg-profile-import.js';
 
 export function guardPendingEggWrite(win){
@@ -12,12 +12,13 @@ export function guardPendingEggWrite(win){
  return ()=>win?.removeEventListener?.('beforeunload',pending);
 }
 // The eggs of the crate as the folder lists them: each with its tray and slot, its breed (the egg's own name) and, where
-// the player named the creature, that name with the breed as the window title has it.
+// the player named the creature, that name with the breed as the window title has it. A copy of an egg
+// (egg-copies.js) says so, with its number among its type's copies.
 export function oddballzEggProfileRows(world,t){
  const names=world.scene.creatureProfiles?.eggNames;
  return world.crate.eggs.map(egg=>{
-  const name=names?.get(egg.tray+'/'+(egg.slot-1));
-  return{egg,key:egg.tray+'/'+egg.slot,label:name?t('oddballz.windowTitle.named',{name,breed:egg.name}):egg.name};
+  const name=names?.get(egg.tray+'/'+(egg.slot-1)),label=name?t('oddballz.windowTitle.named',{name,breed:egg.name}):egg.name;
+  return{egg,key:egg.tray+'/'+egg.slot,label:egg.key?t('oddballz.localFiles.copy.label',{egg:label,number:egg.copy}):label};
  });
 }
 // Why a profile cannot be written or read now, or null: 'out' while an egg or creature is out of the tray (the one

@@ -35,7 +35,7 @@ import { NATIVE_BUNNY_SOUND_FILES } from "./native-pig-bunny-sounds.js";
 const RESOURCE_LIMIT = 4 * 1024 * 1024;
 const TOTAL_LIMIT = 16 * 1024 * 1024;
 const MODULE_LIMIT = 512 * 1024 * 1024;
-// Owner-approved restoration (server/petz/native_restored_breed_rows.py): Petz 4's
+// Restoration (server/petz/native_restored_breed_rows.py): Petz 4's
 // Pig/Bunny rows Petz 5 left out, accepted only for the unchanged Petz 5 module
 // and these exact bytes. They join the module's own resources after them.
 const PETZ4_RESTORED = Object.freeze({

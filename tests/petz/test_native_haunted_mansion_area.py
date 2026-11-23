@@ -14,7 +14,7 @@ from server.petz.native_haunted_mansion_inventory import INVENTORY
 from server.petz.native_haunted_mansion_resources import native_haunted_mansion_resource_packet
 
 BASE = 0x10000000
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
 BODIES = {  # rva: (byte count, sha256)
     0x1240: (0x149, '0d55298e1510fb42557c13d0dda7f17b7b2da3fe13a43c71d9b59275d13f47d4'),  # eyes Init
     0x13b0: (0x7e, 'ea02389e7b011ed0061799993bfe9ad077eccc67f9c688002b82bfc8d1e7a824'),  # eyes Host RunUpdate
@@ -67,6 +67,7 @@ CLASSES = {'clock': (0x6d14, 0x6ce0, 0x6cd0, 0x6cc0, {0x0: 0x2d00, 0x188: 0x2cf0
 HOST_UPDATE = {'minute': 0x2b80, 'hour': 0x2710, 'pendulum': 0x22d0, 'drawer': 0x1fa0, 'eyes': 0x13b0, 'bat': 0x1650, 'bonez': 0x1bf0}
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class HauntedMansionAreaEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

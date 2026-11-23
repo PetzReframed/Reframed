@@ -19,18 +19,31 @@ function litter(motherTable,fatherTable,on){
  const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),w={...h.hostServices},a=w.allocateNativePetConstruction,aggregate=createNativeLnzObjectConstruction(w).view(a(0x5a764)),genome={field0:a(12),fieldc:a(12)},events=[];
  h.writePointer(genome.field0,8,{name:'first'});h.writePointer(genome.fieldc,8,{name:'second'});aggregate.field5a760={body:1};
  const mother={execution:{field0:motherTable,field3692:42,field3080:{trait:1},field4b64:{field5bb90:genome,field5bbb4:{flag30:1}}}},father={execution:{field0:fatherTable,field3692:42,field4b64:{field5bbb4:{flag30:1}}}};
- Object.assign(w,{nativePigsBunnies:on,getNativeLnzOffspringAppearanceStackBytes:n=>new Uint8Array(n),nextRandom:()=>40,buildNativeLnzAppearanceDescriptor:()=>events.push('descriptor'),doNativeLnzMate:(adult,young,selector,trait,finish)=>events.push([adult===aggregate.field1e274,young===aggregate.field3c4e8,trait===mother.execution.field3080,finish===null?'mix':typeof finish==='function'?'mix, pig coat':finish]),prepareNativeOffspringLnzLibraries:()=>events.push('prepare')});
+ Object.assign(w,{nativePigsBunnies:on,getNativeLnzOffspringAppearanceStackBytes:n=>new Uint8Array(n),nextRandom:()=>40,buildNativeLnzAppearanceDescriptor:()=>events.push('descriptor'),doNativeLnzMate:(adult,young,selector,trait,finish)=>events.push([adult===aggregate.field1e274,young===aggregate.field3c4e8,trait===mother.execution.field3080,finish===null?'mix':typeof finish==='function'?'mix, '+finish.name:finish]),prepareNativeOffspringLnzLibraries:()=>events.push('prepare')});
  createNativeLnzOffspringAppearance(w).generate(aggregate,mother,father,new Uint8Array([9]),{});
  return events;
 }
 test('a pig pair with the switch on has its DoLnzMate finished by the pig\'s coat pass',{skip:!process.env.PETZ_GAME_DIR},async()=>{
  const {pig}=await modules();
- assert.deepEqual(litter(pig,pig,true),['descriptor',[true,true,true,'mix, pig coat'],'prepare']);
+ assert.deepEqual(litter(pig,pig,true),['descriptor',[true,true,true,'mix, pigCoatFinish'],'prepare']);
+ assert.deepEqual(litter(pig,pig,{pig:true,bunny:false}),['descriptor',[true,true,true,'mix, pigCoatFinish'],'prepare']);
+});
+// A bunny litter (port switch): a bunny pair's DoLnzMate is finished by the bunny's coat
+// pass (bunnyCoat in native-lnz-offspring-appearance.js, native-bunny-coats.js);
+// tests/petz/native-bunny-litter-original.test.mjs runs it on real bunnies.
+test('a bunny pair with the switch on has its DoLnzMate finished by the bunny\'s coat pass',{skip:!process.env.PETZ_GAME_DIR},async()=>{
+ const {bunny}=await modules();
+ assert.deepEqual(litter(bunny,bunny,true),['descriptor',[true,true,true,'mix, bunnyCoatFinish'],'prepare']);
+ assert.deepEqual(litter(bunny,bunny,{pig:false,bunny:true}),['descriptor',[true,true,true,'mix, bunnyCoatFinish'],'prepare']);
 });
 test('every other pair keeps the original DoLnzMate',{skip:!process.env.PETZ_GAME_DIR},async()=>{
  const {pig,bunny,mutt}=await modules(),original=['descriptor',[true,true,true,'mix'],'prepare'];
  assert.deepEqual(litter(pig,pig,false),original);
+ assert.deepEqual(litter(bunny,bunny,false),original);
+ assert.deepEqual(litter(pig,pig,{pig:false,bunny:true}),original);
+ assert.deepEqual(litter(bunny,bunny,{pig:true,bunny:false}),original);
  assert.deepEqual(litter(mutt,mutt,true),original);
- assert.deepEqual(litter(bunny,bunny,true),original);
  assert.deepEqual(litter(pig,mutt,true),original);
+ assert.deepEqual(litter(pig,bunny,true),original);
+ assert.deepEqual(litter(bunny,pig,true),original);
 });

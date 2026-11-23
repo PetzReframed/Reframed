@@ -22,7 +22,7 @@ import {BROWSER_PHOTO_DIALOG} from '../shared/browser-photo-options.js';
 import {BROWSER_POSTCARD_DIALOG} from '../shared/browser-postcards.js';
 import {browserPhotoPhoneColumn,browserPhotoPhoneWidth} from '../shared/browser-mobile-layout.js';
 
-// The Photo dialog on a phone (owner, 2026-11-22: "Same phone layout as Petz 5"): in a browser window too narrow for
+// The Photo dialog on a phone (the same phone layout as Petz 5's): in a browser window too narrow for
 // the dialog at its own size it is one column, arranged by the code that arranges Petz 5's Petz Photo dialog there
 // (shared/browser-mobile-layout.js browserPhotoPhoneColumn): the line, the photo's frame, the four buttons two to a
 // row, Background and Toyz side by side, Transparent, Name tags and Gallery, each a 44-pixel target with 16-pixel
@@ -88,7 +88,7 @@ export const ODDBALLZ_DIALOG_PLANS=Object.freeze([
    2007:false,3007:false,2008:'#toy-follow',3008:'label[for=toy-follow]',2000:'label:has([data-option="100"])',2005:'label:has([data-option="105"])'},
   parents:{100:'#toy-transformer',101:'#toy-seismo',102:'#toy-gravitron',103:'#toy-atomic',105:'#toy-robo-pogo'},flat:['fieldset','.toy-number','.toy-actions'],
   // The Pop Box's controls (Song Length 2007 with its label 3007, Choose Tunes 10071) are not shown: they are in the
-  // box's own panel, which a click on the box opens (pop-box-jukebox.js; owner, 2026-11-22). Their group box (104)
+  // box's own panel, which a click on the box opens (pop-box-jukebox.js). Their group box (104)
   // goes with them and Robo Pogo's group moves up into its place (withoutEmptyGroups); the four buttons stay at the
   // bottom of the dialog, where a dialog has them (stay), and the dialog keeps its size.
   stay:[1,2,10024,10]},
@@ -109,11 +109,11 @@ export const ODDBALLZ_DIALOG_PLANS=Object.freeze([
  {id:616,dialog:'egg-name-dialog',heading:'#egg-name-title',client:'form',
   controls:{10014:'#egg-name-input',1:'#egg-name-ok',2:'#egg-name-cancel',10:'#egg-name-help',10003:'#egg-name-prompt',10004:'#egg-name-later',10005:'#egg-name-info'},
   extras:[{node:'#egg-name-status',x:22,y:84,width:205,height:9}]},
- // Dialog 614 in the layout of Petz 5's Petz Photo dialog (owner, 2026-11-22: "It should match"): not the transcribed
+ // Dialog 614 in the layout of Petz 5's Petz Photo dialog, which it matches: not the transcribed
  // template but one made from the layout both games share (oddballzPhotoTemplate), so every control stands where
  // Petz 5's does: the line at the top, the camera picture's frame at the left, the four buttons beside it, the photo
- // at the right, the two rows of boxes below the buttons and Gallery at the bottom right. Save, Cancel, Help (owner,
- // 2026-11-21) and Auto Save Photos are not in it (every photo is kept as it is taken: photo-page.js); the close
+ // at the right, the two rows of boxes below the buttons and Gallery at the bottom right. Save, Cancel, Help
+ // and Auto Save Photos are not in it (every photo is kept as it is taken: photo-page.js); the close
  // box closes. The Background, Toyz, Transparent and Name tags boxes and Gallery are Petz 5's controls, which
  // photo-page.js adds once the camera is bound (redressOddballzDialog then lays the dialog out again); until they
  // exist, and on a page without a camera, none is shown.

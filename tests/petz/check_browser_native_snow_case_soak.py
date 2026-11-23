@@ -1,4 +1,4 @@
-"""One bounded current-worker Snow/Case regression for RF-733E9CED.
+"""One bounded current-worker Snow/Case regression.
 
 Real imports, Case admission, Go To and player actions; no native goal, RNG,
 clock or actor setup. A read-only locomotion probe distinguishes local Case

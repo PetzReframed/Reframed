@@ -133,17 +133,19 @@ const settle=()=>new Promise(resolve=>setImmediate(resolve));
 
 test('the transfer window opens beside a running game when asked, with the game\'s own sentences, and tells the page of its element',async()=>{
  const f=page(),seen=[],keys=[],t=key=>{keys.push(key);return key;};
- let made={file:{name:'made.zip'}};
- const panel=createBrowserPlayerTransferPanel({container:f.doc.root,backup:async()=>made,restore:async()=>false,i18n:{t},modal:false,onDialog:dialog=>seen.push(dialog),titles:{backup:'game.backup.title',restore:'game.restore.title',none:'game.backup.none'}});
+ let made={file:{name:'made.zip'}},backups=0;const started=[],download=()=>f.all().find(node=>node.textContent==='transfer.download');
+ const panel=createBrowserPlayerTransferPanel({container:f.doc.root,backup:async()=>{backups++;return made;},restore:async()=>false,i18n:{t},modal:false,onDialog:dialog=>seen.push(dialog),titles:{backup:'game.backup.title',restore:'game.restore.title',none:'game.backup.none'},
+  download:(view,file)=>{started.push(file.name);return true;}});
  panel.open('backup');
  const dialog=f.dialog();
  assert.deepEqual(dialog.opened,['beside']);assert.deepEqual(seen,[dialog]);assert.equal(dialog.dataset.playerTransfer,'backup');
  assert.ok(keys.includes('game.backup.title'));assert.equal(keys.includes('backup.title'),false);
- await settle();
- assert.equal(f.all().filter(node=>node.tag==='a').map(node=>node.download).join(),'made.zip');
+ // The backup is made when Download is pressed, not when the window opens; the page then starts the download.
+ await settle();assert.deepEqual([backups,started],[0,[]]);
+ download().fire('click');await settle();assert.deepEqual([backups,started],[1,['made.zip']]);
  dialog.fire('cancel');assert.equal(f.dialog(),undefined);
  // Nothing to back up: the game's sentence, not Petz 5's.
- made=false;panel.open('backup');await settle();
+ made=false;panel.open('backup');download().fire('click');await settle();
  assert.ok(f.all().some(node=>node.textContent==='game.backup.none'));assert.equal(keys.includes('backup.none'),false);
  f.dialog().fire('cancel');
  // A restore that is refused opens the window again, beside the game as before.
@@ -159,7 +161,7 @@ test('the transfer window is modal for a caller that asks nothing else, with Pet
  const f=page(),keys=[];
  const panel=createBrowserPlayerTransferPanel({container:f.doc.root,backup:async()=>false,restore:async()=>false,i18n:{t:key=>{keys.push(key);return key;}}});
  panel.open('backup');assert.deepEqual(f.dialog().opened,['modal']);
- await settle();
+ f.all().find(node=>node.textContent==='transfer.download').fire('click');await settle();
  assert.ok(keys.includes('backup.title'));assert.ok(f.all().some(node=>node.textContent==='backup.none'));
  // A page may answer each time the window is shown (Oddballz: beside a running playpen, modal before its start).
  const g=page();let running=false;

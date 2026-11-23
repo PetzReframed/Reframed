@@ -77,6 +77,7 @@ from tests.petz.check_browser_native_photo_formats import FREE, SLOT_TAKEN
 from tests.petz.check_browser_native_pigs_bunnies import press_adoption
 from tests.petz.native_application_context import wait_native
 from tests.petz.native_application_context import native, application_worker
+from tests.petz.backup_window_download import press_download
 
 SONGZ = 'C:\\Petz\\Resource\\Songz\\'
 DEFAULT = 'C:\\Petz\\Skinz\\Default.bmp'
@@ -888,9 +889,8 @@ def run(browser, origin, runtime, out, fixtures, served):
         transfer.wait_for(state='visible')
         began = time.monotonic()
         page.evaluate(WATCH)
-        with page.expect_download(timeout=180000) as pending:
-            transfer.get_by_role('link', name='Download', exact=True).click()
-        archive_bytes = Path(pending.value.path()).read_bytes()
+        made, _ = press_download(page, transfer, timeout=180000)
+        archive_bytes = Path(made.path()).read_bytes()
         backup_stall, backup_seconds = page.evaluate(WATCHED), round(time.monotonic() - began, 2)
         said = g.notice()
         transfer.get_by_role('button', name='Close', exact=True).click()
@@ -1138,9 +1138,8 @@ def run_small_limits(browser, origin, runtime, out, fixtures):
         page.locator('[data-port-command="backup"]').click()
         transfer = page.locator('[data-player-transfer="backup"]')
         transfer.wait_for(state='visible')
-        with page.expect_download(timeout=180000) as pending:
-            transfer.get_by_role('link', name='Download', exact=True).click()
-        archive_bytes = Path(pending.value.path()).read_bytes()
+        made, _ = press_download(page, transfer, timeout=180000)
+        archive_bytes = Path(made.path()).read_bytes()
         transfer.get_by_role('button', name='Close', exact=True).click()
         with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
             assert len(archive.read('Local Files/Songz/Long Song.wav')) == size

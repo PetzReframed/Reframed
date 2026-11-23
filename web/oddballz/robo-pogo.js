@@ -1,5 +1,6 @@
 import {clearOddballzFilmstrip,oddballzFilmstripIdle,oddballzSpriteEdges,queueOddballzFilmstrip,setOddballzSpriteRect,stepOddballzFilmstrip,updateOddballzSprite} from './egg.js';
 import {playOddballzPhysicalSound} from './physical-owner.js';
+import {oddballzCreatureFor,oddballzUnits,tellOddballzCreatures} from './units.js';
 
 const word=n=>n<<16>>16;
 const pi=3.14159265358979,turn=6.28318530717959,maxTurn=.5235987755982984,maxDrift=.39269908169872375;
@@ -21,7 +22,8 @@ function steer(pogo,w){
  if(pogo.field7f73<=0)return;
  switch(w.shell.roboPogoFollow){
   case 0:follow(pogo,w.resolveSprite(5),w.stage.width);break;
-  case 1:follow(pogo,w.resolveSprite(8),w.stage.width);break;
+  // Port addition (units.js): with several creatures, the one nearest (the original looks up its one Cat).
+  case 1:follow(pogo,oddballzUnits(w).length>1?oddballzCreatureFor(w,pogo).cat:w.resolveSprite(8),w.stage.width);break;
   case 2:{
    const choice=word(w.random.next())%4;
    if(choice>=0)pogo.field7f75+=choice%2?.2:-.1;
@@ -61,7 +63,7 @@ function freeMotion(pogo,w){
    queueOddballzFilmstrip(p,angry?'PlayLoopC':slow?'PlayLoopB':'PlayLoopA');
    pogo.field7f7f=angry?15:slow?4:10;
    playOddballzPhysicalSound(pogo,angry?142:slow?147:143,w.shell);
-   if(draw(101)<10)w.event(angry?134:133);
+   if(draw(101)<10)tellOddballzCreatures(w,angry?134:133);
   }else if(charge===41){
    queueOddballzFilmstrip(p,'CalmA');playOddballzPhysicalSound(pogo,148,w.shell);pogo.field7f73--;
   }else if(charge===1){
@@ -70,9 +72,9 @@ function freeMotion(pogo,w){
   }
   if(draw(101)<25&&pogo.field7f73>0)pogo.field7f73--;
   if(pogo.field7f73>10){
-   const angry=pogo.field7f73>=42;
-   if(intersects(pogo.rect,w.cat.rect)&&w.cat.z!==-20000)w.event(angry?139:138);
-   else if(intersects(pogo.rect,w.cat.rect,50))w.event(angry?137:136);
+   const angry=pogo.field7f73>=42,u=oddballzCreatureFor(w,pogo);
+   if(intersects(pogo.rect,u.cat.rect)&&u.cat.z!==-20000)u.event(angry?139:138);
+   else if(intersects(pogo.rect,u.cat.rect,50))u.event(angry?137:136);
   }
   steer(pogo,w);
  }
@@ -97,22 +99,22 @@ function handEdges(pogo,w){
  const edge=oddballzSpriteEdges(pogo);
  if(edge.leftHolder){
   pogo.field7f75=0;launch(pogo,'TakeOutA');playOddballzPhysicalSound(pogo,98,w.shell);
-  if(pogo.was.field7e49||!pogo.field7e49){w.cursor(5,1);w.event(121);}
+  if(pogo.was.field7e49||!pogo.field7e49){w.cursor(5,1);tellOddballzCreatures(w,121);}
  }else if(edge.enteredHolder){
   Object.assign(pogo.clampRect,{left:0,top:0,right:0,bottom:0});
-  playOddballzPhysicalSound(pogo,99,w.shell);w.cursor(0,0);w.event(122);
+  playOddballzPhysicalSound(pogo,99,w.shell);w.cursor(0,0);tellOddballzCreatures(w,122);
  }else if(edge.dropped||edge.droppedRight||(!pogo.was.field7e47&&pogo.field7e47)){
   if(edge.dropped){
    w.cursor(0,0);
-   if(pogo.speed>50){launch(pogo,'PlayLoopA');w.event(125);}
-   else w.event(124);
+   if(pogo.speed>50){launch(pogo,'PlayLoopA');tellOddballzCreatures(w,125);}
+   else tellOddballzCreatures(w,124);
   }
   if(pogo.field7f73===0)playOddballzPhysicalSound(pogo,145,w.shell);
  }else if(edge.grabbed||edge.grabbedRight){
   pogo.field7f89=0;
   queueOddballzFilmstrip(pogo.player,pogo.field7f73>=41?'GrabbedC':pogo.field7f73===0?'GrabbedB':'GrabbedA');
   playOddballzPhysicalSound(pogo,144,w.shell);
-  if(edge.grabbed){w.cursor(5,1);w.resolveSprite(30).showTip(pogo.field7f73>=41?0x2394:0x2344);w.event(123);}
+  if(edge.grabbed){w.cursor(5,1);w.resolveSprite(30).showTip(pogo.field7f73>=41?0x2394:0x2344);tellOddballzCreatures(w,123);}
  }
 }
 
@@ -125,8 +127,9 @@ export function tickOddballzRoboPogo(pogo,w){
   if(shell.rightDouble[0]&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)shell.field4=2;
   if(!pogo.held&&!pogo.heldRight)freeMotion(pogo,w);
   if(pogo.held){
-   if(pogo.field7f89<=0&&pogo.field7f73>=42&&w.cat.z!==-20000&&intersects(pogo.rect,w.cat.rect)){
-    pogo.field7f89=10;w.event(139);
+   const u=oddballzCreatureFor(w,pogo);
+   if(pogo.field7f89<=0&&pogo.field7f73>=42&&u.cat.z!==-20000&&intersects(pogo.rect,u.cat.rect)){
+    pogo.field7f89=10;u.event(139);
    }
    pogo.field7f89=Math.max(0,pogo.field7f89-1);
   }

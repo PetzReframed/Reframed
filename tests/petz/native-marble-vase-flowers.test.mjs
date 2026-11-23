@@ -1,4 +1,4 @@
-// Owner request 2026-11-02: every flower goes in the Marble Vase (a deliberate
+// Port rule: every flower goes in the Marble Vase (a deliberate
 // deviation). Real module tables and the real toy dispatcher decide admission,
 // place each flower, save the Vase Host and restore it through Vase admission.
 import test from 'node:test';

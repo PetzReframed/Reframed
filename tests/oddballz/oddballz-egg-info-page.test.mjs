@@ -77,7 +77,7 @@ test('Help menu lets a player read a second original topic, dismiss its popup de
  click(node('topics'));assert.equal(node('article').textContent,'Topic: Feeding.');assert.equal(pending.length,2);
  const fromStartup=nodes.get('oddballz-startup-help');click(fromStartup);assert.equal(dialog.modal,false,'no Oddballz dialog is modal: the playpen runs on under each');assert.equal(select.selectedIndex,0);
  click(node('close'));assert.equal(doc.activeElement,fromStartup);
- assert.doesNotMatch(html,/odd-photo-help/); // the Photo dialog has no Help button (owner, 2026-11-21)
+ assert.doesNotMatch(html,/odd-photo-help/); // the Photo dialog has no Help button
  for(const [id,modal] of [['toy-help',false],['odd-general-help',false]]){
   const help=nodes.get(id);assert.ok(help,id);assert.equal(help.hidden,false,id);
   click(help);assert.equal(dialog.open,true,id);assert.equal(dialog.modal,modal,id);

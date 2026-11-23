@@ -66,7 +66,7 @@ export function createNativeApplicationInitialization(world){
    if(call('stricmp',name,ansi('Petz 5.exe'))!==0){call('getRawMemoryErrorState').parameter=text(shell().field13c);error(53,0x8f9);}
    use(0x43dee0,()=>createNativePaletteState(world,world).ensurePalette());if(screensaver().field10)shell().flag755=1;use(0x416110,()=>createNativeApplicationSplash(world).initialize());
    const keys=world.getAsyncKeyState;if(typeof keys!=='function')fail('getAsyncKeyState');const key=n=>{const r=keys.call(world,n);if(r?.then)fail('synchronous getAsyncKeyState');return r;};
-   // Port decision (owner, 2026-11-15): Control and Shift held at start-up ask the original to restart the Petz Registry
+   // Port decision: Control and Shift held at start-up ask the original to restart the Petz Registry
    // (strings 0x1591/0x1592, MessageBoxA style 0x2131: OK and Cancel, Cancel the default; CDataFile::ZapKeys 477aa0
    // on OK). The port answers Cancel without showing it, so the game starts normally; no other message box is answered.
    if((key(17)&0x8000)&&(key(16)&0x8000)){call('loadStringA',shell().field518,0x1591,at(0x174,256),256);call('loadStringA',shell().field518,0x1592,at(0x70,256),256);}

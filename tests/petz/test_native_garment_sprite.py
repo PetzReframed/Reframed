@@ -11,7 +11,7 @@ import os, re, struct, unittest
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
 WEB = os.path.join(os.path.dirname(__file__), '..', '..', 'web')
 SPRITE = open(os.path.join(WEB, 'native-garment-sprite.js'), encoding='utf-8').read()
 FACTORY = open(os.path.join(WEB, 'native-garment-factory.js'), encoding='utf-8').read()
@@ -21,6 +21,7 @@ ROWS = [(c, r['kind']) for c, r in DESCRIPTORS.items()]
 EXE_BASE, MOD_BASE = 0x400000, 0x10000000
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class GarmentSpriteEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

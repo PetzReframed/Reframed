@@ -1,26 +1,22 @@
 name: Game container
 on:
   workflow_call:
-permissions:
-  contents: read
+    inputs:
+      publish:
+        description: Push the checked image; only a trusted default-branch or version-tag run can.
+        type: boolean
+        default: false
+# No token rights are asked for here: the job has those of the calling job (game-build.yml) and never more.
 defaults:
   run:
     shell: bash
-concurrency:
-  group: approved-original-assets-runtime
-  cancel-in-progress: false
 jobs:
   prepared:
-    if: >-
-      github.event_name != 'pull_request' &&
-      (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) ||
-       startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    permissions:
-      contents: read
-      packages: write
     env:
+      # Decided again here, whatever the caller passed: a pull request or another branch builds and checks only.
+      PUBLISH: ${{ inputs.publish && github.event_name != 'pull_request' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v')) }}
       READY_CONTAINER: petz-ready-${{ github.run_id }}-${{ github.run_attempt }}
       READY_IMAGE: petz-ready-ci:${{ github.run_id }}-${{ github.run_attempt }}
       # Matches the Python package in the source checks. CI only.
@@ -49,8 +45,9 @@ jobs:
           node-version: '26'
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: '3.15'
       - name: Select the production package and channel
+        if: env.PUBLISH == 'true'
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
@@ -104,7 +101,13 @@ jobs:
           pactl info
           pulse_socket="${XDG_RUNTIME_DIR}/pulse/native"
           test -S "$pulse_socket"
-          packages=$("$READY_WORK/venv/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+          # The runner's Python packages are installed by the browser image's own Python: a compiled package
+          # (greenlet) built for the runner's Python version does not load in the image's.
+          packages="$READY_WORK/browser-packages"
+          mkdir -p "$packages"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            --mount "type=bind,src=$packages,dst=/ci-packages" "$BROWSER_IMAGE" \
+            python3 -m pip install --no-cache-dir --target /ci-packages 'playwright==1.65.2' 'pefile==2024.8.26'
           # The cursor comparison reads the committed tree, whose JPEG XL pictures Node.js decodes (tools/petz/picture_jxl.mjs).
           node_bin=$(dirname "$(readlink -f "$(command -v node)")")
           mkdir -p "$READY_WORK/browser-evidence"
@@ -198,8 +201,10 @@ jobs:
         run: |
           docker exec "$READY_CONTAINER-browsers" python3 deploy/check_browser.py --url http://127.0.0.1:18080 --runtime worker --browser firefox --out /out/browser-firefox-worker
       - name: Require a private registry destination and publish validated tags
+        # No status function: the implied success() still requires every check above to pass.
+        if: env.PUBLISH == 'true'
         env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_TOKEN: ${{ github.token }}
         run: |
           "$READY_WORK/venv/bin/python" -m tools.shared.require_private_image --image "$PRODUCTION_IMAGE" --owner "$GITHUB_REPOSITORY_OWNER" --owner-kind "$OWNER_KIND"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin

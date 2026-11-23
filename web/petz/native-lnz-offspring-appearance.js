@@ -15,6 +15,7 @@ import {createNativeLnzFurLifecycle} from './native-lnz-fur-lifecycle.js';
 import {nativeLnzFurAllocationView,nativeLnzFurAllocationOwner} from './native-lnz-fur-storage.js';
 import {randomSample} from './goal-selection.js';
 import {nativePigBunnyBreed,nativeSamePigBunnyBreed} from './native-pigs-bunnies.js';
+import {NATIVE_BUNNY_COAT_AREAS,nativeBunnyKitWhole} from './native-bunny-coats.js';
 // A piglet's coat and spots (port switch, native-pigs-bunnies.js; pigs cannot breed in the original).
 // MixTraits 4899c0 builds a piglet from its ancestors' PG.lnz rows like any puppy, but a coat reaches the offspring
 // only through [Fur Color Areas] and [Fur Markings], which PG.lnz does not have: MixFurColors 488a60 recolours every
@@ -53,6 +54,41 @@ function pigCoat(world,receiver){
  const fur=receiver.field3214;if(fur!==null&&fur!==0){createNativeLnzFurLifecycle(world).destroy(nativeLnzFurAllocationView(fur,'fur'));op.call('freeNativePetConstruction',nativeLnzFurAllocationOwner(fur));receiver.field3214=null;}
  helpers.setValid(receiver);
 }
+// A baby bunny's coat (port switch, native-pigs-bunnies.js; bunnies cannot breed in the original;
+// native-bunny-coats.js). MixTraits 4899c0 takes every ball's texture and colour from the one Coat ancestor
+// (trait 10) and, in MixFur 488670, gives each grouped ball the colour of its fur area's base ball: BN.lnz has one
+// area, so a kit comes out as one ancestor's body colour all over and a pattern is lost. Here the coat is laid on
+// again, area by area (NATIVE_BUNNY_COAT_AREAS: ears, head with the eyes, feet, legs, tail, body), from ancestors
+// the routine itself drew:
+// - half the kits (nativeBunnyKitWhole of the kit's own seed, selector +74): every area from the Coat ancestor, so
+//   the kit has that ancestor's whole coat, pattern included;
+// - the other half: each area from the ancestor of that part of the body (traits 3, 4, 6, 7, 8, 9), which
+//   recombine 4c7f30 took from the mother's or the father's line, each on its own.
+// An area's coat is its balls' colour, outline colour, colour group and texture, the same of its added balls, the
+// paint balls on them (in place of what MixTraits left there) and, with the head, the eyelid colour. An ancestor
+// is the breed file read with a gene's seed: a coat code's coat, or an old seed's white, albino, brown or pink look.
+// No value is taken from the game's random stream. receiver: as pigCoat's.
+function bunnyCoat(world,receiver){
+ const rows=createNativeLnzAppearanceSelection(world),helpers=createNativePhenotypeMixHelpers(world);
+ const h=nativeRuntimeMemoryFor(receiver),selector=receiver.field1ebfc,list=selector.field70.field10,base=receiver.field8,added=receiver.fieldc,word=(p,o)=>{const b=h.bytes(p,o,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};
+ // The bunny's own 67 balls and 27 added balls (BN.lnz), as the areas' ball numbers mean them.
+ if(base!==67||added!==27)return;
+ const coat=rows.lnz(list,selector.field28),whole=nativeBunnyKitWhole(selector.field74);
+ // Receiver added ball j is source added ball from(j) (CopyBall 486dd0); the first ten are InitFromBase's utility balls.
+ const triples=receiver.field1ec74.field0,from=j=>j<10?j:word(triples,j*12+4);
+ // The source's paint balls of one ball in place of the receiver's (144-byte rows; AddPaintBall 488e30 keeps a row's own colour and group).
+ function paint(target,source,ball){const own=receiver.field8dc[target].field8,theirs=source.field8dc[ball].field8;own.field4=0;for(let i=0;i<theirs.field4;i++){const row=h.bytes(theirs.field0,i*144,144);helpers.invoke(receiver,receiver.field0,0x60,target,row,word(row,0x48),source,0,-1);}}
+ for(const area of NATIVE_BUNNY_COAT_AREAS){
+  const source=whole?coat:rows.lnz(list,selector['field'+(area.trait*4).toString(16)]);
+  if(source.field8!==67||source.fieldc!==27)continue;
+  for(const i of area.balls){receiver.fieldd7d4[i]=source.fielddfd4[i];receiver.fielde7d4[i]=source.fielde7d4[i];receiver.fieldf7d4[i]=source.fieldf7d4[i];helpers.invoke(receiver,receiver.field0,0x4c,receiver.field8dc[i],i,source);paint(i,source,i);}
+  for(let j=10;j<added;j++){const k=from(j);if(!area.added.includes(k))continue;const own=receiver.field15110,theirs=source.field15110,out=receiver.field8dc[base+j];helpers.invoke(receiver,receiver.field0,0x4c,out,67+k,source);own[j*14+4]=theirs[k*14+4];own[j*14+7]=theirs[k*14+7];own[j*14+12]=out.field0;paint(base+j,source,67+k);}
+  if(area.eyelid){receiver.field35c0=source.field35c0;receiver.field35c4=source.field35c4;receiver.field35c8=source.field35c8;}
+ }
+ // The line edge colours as authored (MixFur 488670 recomputes them from ball colours), from the Coat ancestor: every bunny LnZ has the same lines.
+ const lines=receiver.field1ec80.field0;for(let i=0;i<receiver.field37cc;i++){const k=word(lines,i*8+4);if(k<coat.field37cc){receiver.field37d4[i*10+6]=coat.field37d4[k*10+6];receiver.field37d4[i*10+7]=coat.field37d4[k*10+7];}}
+ helpers.setValid(receiver);
+}
 // Complete4c7a30..4c7c9a with the recovered DoLnzMate coordinator.
 // The default XSexMixTraits coordinator and its recovered children are composed here.
 export function createNativeLnzOffspringAppearance(world){
@@ -64,7 +100,7 @@ export function createNativeLnzOffspringAppearance(world){
    eyeSelection=beginNativeEyePairSelection(selector);
    if(world.buildNativeLnzAppearanceDescriptor===undefined)createNativeLnzAppearanceDescriptor(world).build(body,selector,first,second,name);else call('buildNativeLnzAppearanceDescriptor',body,selector,first,second,name);
    const f=h.readPointer(raw,128);owner(m,m.execution.field0,0x494,aggregate,selector,f);owner(f,f.execution.field0,0x494,aggregate,selector,m);
-   if(!(Number(owner(m,m.execution.field0,0x498,aggregate,selector,f))&255)&&!(Number(owner(f,f.execution.field0,0x498,aggregate,selector,m))&255)){const trait=m.execution.field3080,finish=nativeSamePigBunnyBreed(world,m,f)&&nativePigBunnyBreed(world,m)==='Pig.dog'?receiver=>pigCoat(world,receiver):null; /*port switch (native-pigs-bunnies.js): a pig litter*/if(world.doNativeLnzMate===undefined)createNativeLnzMate(world).mix(aggregate.field1e274,aggregate.field3c4e8,selector,trait,finish);else call('doNativeLnzMate',aggregate.field1e274,aggregate.field3c4e8,selector,trait,finish);applyNativeEyePairInheritance(world,eyeSelection,aggregate,m,f);}
+   if(!(Number(owner(m,m.execution.field0,0x498,aggregate,selector,f))&255)&&!(Number(owner(f,f.execution.field0,0x498,aggregate,selector,m))&255)){const trait=m.execution.field3080,pair=nativeSamePigBunnyBreed(world,m,f)?nativePigBunnyBreed(world,m):null,finish=pair==='Pig.dog'?function pigCoatFinish(receiver){pigCoat(world,receiver);}:pair==='Bunny.cat'?function bunnyCoatFinish(receiver){bunnyCoat(world,receiver);}:null; /*port switches (native-pigs-bunnies.js): a pig litter, a bunny litter*/if(world.doNativeLnzMate===undefined)createNativeLnzMate(world).mix(aggregate.field1e274,aggregate.field3c4e8,selector,trait,finish);else call('doNativeLnzMate',aggregate.field1e274,aggregate.field3c4e8,selector,trait,finish);applyNativeEyePairInheritance(world,eyeSelection,aggregate,m,f);}
    let pure=0;if(m.execution.field4b64.field5bbb4.flag30!==0&&f.execution.field4b64.field5bbb4.flag30!==0){const first=owner(m,m.execution.field0,0x188)&65535;pure=Number(first===(owner(f,f.execution.field0,0x188)&65535));}const output=h.readPointer(raw,132);if(output instanceof Uint8Array)output[0]=pure;else output.flag0=pure;const descriptors=aggregate.field5a760;if(world.prepareNativeOffspringLnzLibraries===undefined)createNativePetLnzLibraries(m,world).prepare(descriptors,0);else call('prepareNativeOffspringLnzLibraries',descriptors,0);
    ref.field0=NATIVE_PHENOTYPE_REFERENCE_TABLE;slot.field0=ref;const previous=ref.fieldc;stage=3;let next;
    if(!nil(previous)){next=ref.field4;if(next!==ref){previous.fieldc=(previous.fieldc-1)|0;next=ref.field4;if(next!==ref){next.field8=ref.field8;ref.field8.field4=ref.field4;ref.field8=ref;ref.field4=ref;next=ref;}}ref.fieldc=null;if(previous.fieldc<=0){const table=previous.field0;if((table?.address??table)===0x5aaa58)ancestors.deleteList(previous,1);else call('invokeNativePhenotypeAncestorVirtual',previous,table,8,1);next=ref.field4;}}else next=ref.field4;

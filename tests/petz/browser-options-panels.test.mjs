@@ -20,7 +20,7 @@ test('Keybind Options previews changes, rejects duplicates, restores defaults, C
  f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.keybinds.snapshot().photo,null,'Escape keeps the change, as Close does');assert.equal(f.overlay(),undefined);f.api.dispose();
 });
 
-// Owner, 2026-11-22: "X and Escape keep changes". Only Cancel puts the opening values back.
+// X and Escape keep changes. Only Cancel puts the opening values back.
 test('Keybind Escape and the caption X keep the change like Close, and like Close wait for a pending preview',async()=>{
  const f=fixture(),apply=f.keybinds.apply,pending=[];f.keybinds.apply=value=>new Promise(resolve=>pending.push(()=>resolve(apply(value))));
  await f.api.open('keybind');const photo=f.input('Take a photo / open camera');photo.value='KeyP';photo.fire('change');await settle();assert.equal(pending.length,1);
@@ -364,6 +364,15 @@ test('Hosts global disable follows Sound mute placement, previews and rolls back
 
 test('Debug test-crash control exists only for supplied callback and respects its availability',async()=>{
  const f=fixture();await f.api.open('debug');assert.equal(f.button('Test crash report'),undefined);f.api.close();let enabled=false;f.debug.testCrash=async()=>f.calls.push('intentional-crash');f.debug.canTestCrash=()=>enabled;await f.api.open('debug');assert.equal(f.button('Test crash report').disabled,true);enabled=true;f.button('Refresh diagnostics').fire('click');await settle();assert.equal(f.button('Test crash report').disabled,false);f.button('Test crash report').fire('click');await settle();assert.ok(f.calls.includes('intentional-crash'));f.api.dispose();
+});
+// Show backup reminder now (shared/browser-backup-reminder.js): the page's callback closes this panel and opens the reminder.
+test('Debug shows the backup reminder button only for a supplied callback, and a press calls it once',async()=>{
+ const f=fixture();await f.api.open('debug');assert.equal(f.button('Show backup reminder now'),undefined);f.api.close();
+ f.debug.backupReminder=async()=>{f.calls.push('reminder');f.api.close();};await f.api.open('debug');
+ const button=f.button('Show backup reminder now');assert.deepEqual([button.tag,button.className,button.disabled],['button','nd-push',false]);
+ // Beside the other actions, before the diagnostics; the panel's last button is still Close.
+ assert.equal(button.parentElement,f.button('Copy diagnostics').parentElement);assert.equal(f.all().filter(e=>e.tag==='button').at(-1).textContent,'Close');
+ button.fire('click');await settle();assert.deepEqual(f.calls,['reminder']);assert.equal(f.overlay(),undefined,'the callback closed the panel');f.api.dispose();
 });
 
 test('Debug translated actions preserve service gates, literal diagnostics and paused Close',async()=>{

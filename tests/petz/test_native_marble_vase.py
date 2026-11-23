@@ -1,16 +1,17 @@
 """Original Marble Vase identity, class tables, scopes and resources."""
 from pathlib import Path
-import hashlib,json,struct,unittest
+import hashlib,json,os,struct,unittest
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 from server.petz.assets import PeFile
 from tools.petz.assets.source import game_file
 ROOT=Path(__file__).resolve().parents[2]
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class MarbleVaseSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=game_file('Resource/Toyz/Marble Vase.toy');cls.p=pefile.PE(data=cls.path.read_bytes());cls.exe=pefile.PE(r'D:\Others\Petz 5\Petz 5.exe');cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.path=game_file('Resource/Toyz/Marble Vase.toy');cls.p=pefile.PE(data=cls.path.read_bytes());cls.exe=pefile.PE(os.path.join(os.environ['PETZ_GAME_DIR'],'Petz 5.exe'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def test_identity_and_original_text(self):
   self.assertEqual(hashlib.sha256(self.path.read_bytes()).hexdigest(),'89cd5c9a53a6bfe2462c25698f14d140135340a1a3e4707eb58a1c0694024876')
   section=next(s for s in self.p.sections if s.Name.startswith(b'.text'))
@@ -60,7 +61,7 @@ class MarbleVaseSource(unittest.TestCase):
    self.assertEqual(self.exe.get_dword_at_rva(0x1b2ae8+slot),target)
    body=p.get_data(p.get_dword_at_rva(0x355c+slot)-0x10000000,6);self.assertEqual(body[:2],b'\xff\x25');self.assertEqual(exports[imports[struct.unpack('<I',body[2:])[0]]],target)
  def test_vase_flower_deviation_reuses_the_flower_placement_bodies(self):
-  # Owner request 2026-11-02: the Flowers toy's Sprite_Bowl_F1 also goes in. Its +2c/+22c/+218/+17c and the hold point +3c
+  # Port rule: the Flowers toy's Sprite_Bowl_F1 also goes in. Its +2c/+22c/+218/+17c and the hold point +3c
   # are the same exe bodies a Daisy plant uses, so the Vase places it by the original flower rules. The original
   # drop test (1390) refuses it: it is no Sprite_Seed (the module has no such RTTI name) and its adjective 2 is 5, not 31.
   exports={e.ordinal:e.address+0x400000 for e in self.exe.DIRECTORY_ENTRY_EXPORT.symbols}

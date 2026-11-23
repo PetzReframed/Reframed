@@ -60,7 +60,7 @@ class NativeCaseInventoryTests(unittest.TestCase):
 
 
  def test_a_toy_without_an_away_strip_faults_when_it_leaves_the_case(self):
-  # Report RF-B39B78D8, an original-game crash. Pressing a row adds the new toy to the
+  # An original-game crash. Pressing a row adds the new toy to the
   # Case Host (Oberon::MoveAlpoToHost 4cdf00, the cell index), then to the room (4cdec0).
   self.assertEqual(self.read(0x4e1a93,0x2a),bytes.fromhex('8b7424188d85d0cbfffff7d81bc05623c5b910a866005053e850c4feff6aff53b910a86600e803c4feff'))
   # ToySprite::Added 4ebdb0 runs +1f8, AlpoSprite 4a7f70 casts the Host to AlpoSprite

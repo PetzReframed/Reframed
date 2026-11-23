@@ -1,4 +1,4 @@
-"""The owner's saved test pets for original-resource checks.
+"""The saved test pets for original-resource checks.
 
 Python counterpart of tests/petz/native-fixture-pets.js, with the same pin: checks
 read the pinned copy in the git-ignored local/fixture-pets/<PIN>/ by default,
@@ -23,7 +23,7 @@ def _pinned():
     return here.parent / 'local' / 'fixture-pets' / PIN
 
 
-FIXTURE_PETS = Path(os.environ.get('PETZ_GAME_DIR', 'D:/Others/Petz 5')) / 'Adopted Petz' if LIVE else _pinned()
+FIXTURE_PETS = Path(os.environ['PETZ_GAME_DIR']) / 'Adopted Petz' if LIVE else _pinned()
 
 
 def fixture_pet_path(name):

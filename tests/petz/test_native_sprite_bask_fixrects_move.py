@@ -6,11 +6,11 @@ moved (+238) or the caller forced it, just before +23c(0); the SetRects (+2f0)
 loop reads that argument back. So after every move each child whose +20
 (GetIsToyz) is true is SetRects 4939c0(child, 1) and is clamped inside the band.
 """
-import unittest
+import os,unittest
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
-EXE=Path('D:/Others/Petz 5/Petz 5.exe')
+EXE=Path(os.environ.get('PETZ_GAME_DIR',''))/'Petz 5.exe'
 md=Cs(CS_ARCH_X86,CS_MODE_32)
 class SpriteBaskFixRectsMove(unittest.TestCase):
  @classmethod

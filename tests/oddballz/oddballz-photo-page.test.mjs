@@ -14,11 +14,11 @@ import {readOddballzStageContentsFixture} from './oddballz-stage-contents-fixtur
 import {openOddballzStorage} from '../../web/oddballz/storage.js';
 import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
 
-// Every photo is kept as it is taken (owner, 2026-11-21, as in Petz 5): the dialog has no Save, Cancel or Auto Save
+// Every photo is kept as it is taken (as in Petz 5): the dialog has no Save, Cancel or Auto Save
 // Photos. autoSave is a value an older version stored for that choice (toy option 0x28); it is read and ignored.
 function fixture({autoSave,retail=true,stageWorld,profile,photoOptions=null,surface=null}={}){
  const nodes=new Map(),alerts=[],writes=[],pixels=[],saves=[],asked=[],chosen=[];
- for(const id of ['dialog','preview','message','reshoot','postcards','camera']){
+ for(const id of ['dialog','preview','message','reshoot','postcards','camera','next','all']){
   const listeners=new Map();
   nodes.set(id,{addEventListener(type,fn){listeners.set(type,fn);},
    click(){return listeners.get('click')?.();},
@@ -85,7 +85,7 @@ test('the Photo dialog has no Help button: nothing asks for one and no instructi
  assert.doesNotMatch(bindOddballzPhotoPreview.toString(),/hasManual|helpText/);
 });
 
-test('the window has Petz 5\'s buttons under Oddballz\'s names: Take Another Photo, the next and all-together buttons disabled, and Postcards disabled with its reason',async()=>{
+test('the window has Petz 5\'s buttons under Oddballz\'s names: Take Another Photo, the next and all-together buttons disabled with one creature out, and Postcards disabled with its reason',async()=>{
  const read=name=>readFileSync(new URL('../../web/'+name,import.meta.url),'utf8'),html=read('oddballz/index.html'),english=JSON.parse(read('content/ui-en.json'));
  const buttons=[...html.matchAll(/<button type="button" id="odd-photo-([a-z]+)" data-i18n="([a-z.]+)" (autofocus|disabled)>([^<]+)</g)].map(match=>match.slice(1));
  assert.deepEqual(buttons,[['reshoot','oddballz.photo.another','autofocus','Take Another Photo'],['next','oddballz.photo.next','disabled','Take Next Oddballz Photo'],
@@ -93,11 +93,40 @@ test('the window has Petz 5\'s buttons under Oddballz\'s names: Take Another Pho
  for(const [,key,,text] of buttons)assert.equal(english[key],text,key);
  assert.equal(english['oddballz.photo.reshoot'],undefined);assert.equal(typeof english['oddballz.photo.postcards.why'],'string');
  assert.match(html,/<canvas id="odd-photo-camera" aria-hidden="true"><\/canvas>/);
- // The page gives Postcards its reason as a tooltip and binds nothing to the three disabled buttons.
+ // The page gives Postcards its reason as a tooltip and binds nothing to it. It finds the next and all-together
+ // buttons (several creatures can be out) and keeps them disabled while one creature is out.
  const f=fixture();assert.equal(f.el('postcards').title,'oddballz.photo.postcards.why');
- assert.deepEqual(f.asked.filter(id=>/next|all/.test(id)),[]);assert.equal(f.el('postcards').click(),undefined);assert.equal(f.captures,0);
+ assert.deepEqual(f.asked.filter(id=>/next|all/.test(id)),['odd-photo-next','odd-photo-all']);assert.equal(f.el('postcards').click(),undefined);assert.equal(f.captures,0);
  // Take Another Photo is Reshoot's button and does what Reshoot did (the tests below press it).
  await shoot(f);const again=f.el('reshoot').click();f.saves[1].resolve({name:'oddz1.jxl'});await again;assert.equal(f.captures,2);
+ assert.deepEqual([f.el('next').disabled,f.el('all').disabled],[true,true]);
+ // With one out the capture is asked for nothing new.
+ for(const options of f.chosen)assert.deepEqual(['subject','all'].filter(name=>name in options),[]);
+});
+
+test('with two creatures out, Take Next goes round them, Take All takes both, and Take Another repeats what is shown',async()=>{
+ // Two creature units as the world lists them (units.js): each with the entry it put on the crate's list.
+ const entries=[{tray:1,slot:0},{tray:1,slot:3}],crate={out:entries};
+ const units=[0,1].map(unit=>({unit,cat:{name:'cat '+unit},crate,unitEntries:entries,shell:{eggTray:1,eggSlot:entries[unit].slot}}));
+ const stageWorld={retail:true,shell:{},crate,scene:{},unitEntries:entries,allUnits:units,units,touchedCat:null};
+ const f=fixture({stageWorld}),press=async id=>{const taken=id?f.el(id).click():f.take();f.saves.at(-1).resolve({name:'oddz.jxl'});await taken;};
+ const last=()=>{const {subject,all}=f.chosen.at(-1);return all===true?'all':units.indexOf(subject);};
+ // The camera button: the first out, until the hand has taken one.
+ await press();assert.equal(last(),0);
+ assert.deepEqual([f.el('next').disabled,f.el('all').disabled],[false,false]);
+ await press('next');assert.equal(last(),1);
+ await press('next');assert.equal(last(),0);
+ await press('reshoot');assert.equal(last(),0,'Take Another Photo repeats the creature shown');
+ await press('all');assert.equal(last(),'all');
+ await press('reshoot');assert.equal(last(),'all','Take Another Photo repeats the photo of all');
+ await press('next');assert.equal(last(),0,'after the photo of all, the first');
+ // A closed window and a creature the hand took: the camera button photographs that one.
+ f.panel.close();stageWorld.touchedCat=units[1].cat;
+ await press();assert.equal(last(),1);
+ // One goes home: the two buttons are disabled again at the next photo, which is of the one left.
+ entries.pop();
+ await press('reshoot');
+ assert.deepEqual([f.el('next').disabled,f.el('all').disabled,'subject' in f.chosen.at(-1),'all' in f.chosen.at(-1)],[true,true,false,false]);
 });
 
 test('the frame at the left shows Oddballz\'s own camera, cut from the Shelf\'s picture, when the dialog opens',async()=>{

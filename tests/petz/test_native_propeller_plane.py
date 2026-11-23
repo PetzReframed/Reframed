@@ -29,10 +29,11 @@ BODIES=[
  (0x1530,1278,'146a4a4948fd32cfb60919852df2348ab27651e36c2df51cd5f759d3b32e5483'),
  (0x1a30,485,'ef2512c8731a5a72516293fa479e3778c8daaa25ea09f71befb388c2f0c8a695'),
  ]
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class PlaneSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  game=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'));raw=(game/'Resource/Toyz/Propeller Plane.toy').read_bytes()
+  game=Path(os.environ['PETZ_GAME_DIR']);raw=(game/'Resource/Toyz/Propeller Plane.toy').read_bytes()
   assert hashlib.sha256(raw).hexdigest()=='646e6f170f805b65023f2385dd177640db4b1744771a4e9761c0d653d45928d4'
   exe=(game/'Petz 5.exe').read_bytes();assert hashlib.sha256(exe).hexdigest()=='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'
   cls.pe=pefile.PE(data=raw);cls.exe=pefile.PE(data=exe);cls.md=Cs(CS_ARCH_X86,CS_MODE_32)

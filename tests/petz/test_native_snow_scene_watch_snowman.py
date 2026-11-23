@@ -9,7 +9,7 @@ from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 class WatchSnowmanSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  path=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Resource/Area/Snow Scene.env'
+  path=Path(os.environ.get('PETZ_GAME_DIR',''))/'Resource/Area/Snow Scene.env'
   if not path.is_file():raise unittest.SkipTest('Original Snow Scene.env required')
   cls.pe=pefile.PE(str(path));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,a,b):return[f'{i.mnemonic} {i.op_str}' for i in self.md.disasm(self.pe.get_data(a,b-a),0x10000000+a)]

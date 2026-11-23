@@ -2,7 +2,7 @@ import {existsSync,readFileSync,statSync} from 'node:fs';
 import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-// The owner's saved test pets for original-resource tests and gates. Playing the
+// The saved test pets for original-resource tests and gates. Playing the
 // original game re-saves <PETZ_GAME_DIR>/Adopted Petz, so tests read a pinned
 // copy in the git-ignored local/fixture-pets/<FIXTURE_PETS_PIN>/ by default:
 // its bytes, and the live files' times recorded in its stat.json when pinned.
@@ -12,7 +12,8 @@ export const FIXTURE_PETS_PIN='2026-11-01';
 const live=process.env.PETZ_FIXTURE_PETS==='live',here=dirname(fileURLToPath(import.meta.url));
 // The nearest ancestor's local/ folder, so snapshot trees under local/ find the repository's pin.
 function pinned(){for(let dir=here;;dir=dirname(dir)){const candidate=join(dir,'local','fixture-pets',FIXTURE_PETS_PIN);if(existsSync(candidate))return candidate;if(dirname(dir)===dir)return join(here,'..','local','fixture-pets',FIXTURE_PETS_PIN);}}
-export const fixturePetsDirectory=live?join(process.env.PETZ_GAME_DIR??'D:/Others/Petz 5','Adopted Petz'):pinned();
+if(live&&!process.env.PETZ_GAME_DIR)throw Error('PETZ_FIXTURE_PETS=live needs PETZ_GAME_DIR, the original Petz 5 folder.');
+export const fixturePetsDirectory=live?join(process.env.PETZ_GAME_DIR,'Adopted Petz'):pinned();
 let recorded=null;
 export const fixturePetPath=name=>join(fixturePetsDirectory,`${name}.pet`);
 export const fixturePetBytes=name=>new Uint8Array(readFileSync(fixturePetPath(name)));

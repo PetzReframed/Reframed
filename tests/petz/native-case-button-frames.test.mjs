@@ -15,7 +15,7 @@ test('retiring pet icon uses captured Alpo false species virtual while info rema
 
 test('original negative reset indices retain SizeBB offset and NULL early return ordering',()=>{const f=setup(),s=f.actor.execution,shared=s.field3c24.field148;shared.field84.push({field10:'SizeBB',field14:20});shared.field88++;s.field3d34=65530;assert.equal(f.api.frame(f.actor,-2),65550);Object.defineProperty(s,'field3d38',{configurable:true,get(){throw Error('NULL-name must return before offset read');}});assert.equal(f.api.frame(f.actor,-1),-1);shared.field88=0;Object.defineProperty(s,'field3d34',{configurable:true,get(){throw Error('missing SizeBB must return before offset read');}});assert.equal(f.api.frame(f.actor,-2),-1);assert.throws(()=>f.api.frame(f.actor,-3),/original table index/);});
 
-// Port addition (owner request): a pig's or bunny's Case name-tag icon is its own CaseIcon film
+// Port addition: a pig's or bunny's Case name-tag icon is its own CaseIcon film
 // (F/M by +5bbb0, NormA plus the pressed offset); cats, dogs and empty slots keep 4e3fd0's skin frame.
 const film=()=>({field148:{field88:2,field84:[{field10:'NormA',field14:0},{field10:'PushA',field14:1}]}});
 test('Case redraw reuses verified breed evidence when a pig replaces a dog',{skip:!process.env.PETZ_GAME_DIR},async()=>{

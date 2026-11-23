@@ -5,10 +5,11 @@ import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 BODIES=[['0x1110', 390, '4763a6d5dcb08be1f8421d01419e7fd5749d35f86bcb123c37e1e22e63ffd003'], ['0x12a0', 7, '6b411b8dfbf94095155a1fac97353a1aa0d23527829f6dc72a62e6627ce76953'], ['0x12b0', 32, '1ef89401ec95e59700558ff0b415c6892d4c2aa1a49b27ba999e114c10a0b10c'], ['0x12d0', 43, '2ed2e666d02992452fb171d8eb5a62a506f6a66e442bc357ff76f45935a20fe5'], ['0x1300', 438, 'af11fbfb455e0042633ca2e8364ef3f7e5f2aefaf098ad2d3d6ff89466568cf5'], ['0x14c0', 27, 'c075dd21cb8d9b71890a281811cb4895de1dddc9429333df70f6116f25270577'], ['0x14e0', 375, 'edfb71959b1ef2967d50a6bd71bc937339bbe2045da5b59ee41961b1126d9bbe'], ['0x1660', 233, '304f9cf34959f3952304cb895bfc8e315500d15532587000497440a7d8d097f0'], ['0x1750', 4108, '2736abf70a4295c135c21c0ba5374721c57e13583dd047b7700f5e309982952b'], ['0x2760', 66, '212c628d310287122e535122af1ad57861325891ee27015af0832d9cd675758a'], ['0x27b0', 265, '61ffdb92b42aeba1ded521fb6de2dcd8d2285d1fea8eb568814789d0154efc64'], ['0x28c0', 119, '682f7c13e6395d7621e03d233d282a142dbabe2372aee2bb786bb539c587328c'], ['0x2940', 796, '8ed1cfc445b2a2a2488a93ea8b9b2b42ba2f64b611185297d9bcb0029f5059fe'], ['0x2c60', 214, '4c06e89f1a58dca61c6cca94312c2f7829791f73cd36bc40850086601919f04b'], ['0x2d40', 29, 'edaaee116458b3ae6f8f6691ea777499a2d9f04746bc4d1d004ea797092cd619'], ['0x2d60', 1264, '6ab1ad2dd62ff1b750146d5e3d5094e0c36711d38cc963219f30d1bee201fffb'], ['0x3250', 62, '0239a27e736da166e2ef82202cd143b55476928ace1cf5af65124b95052e800a'], ['0x3290', 44, 'e96efe9d8f9cf67d97d4dee403a01c01adc39dd04d885af49bf84ad2eab0ae8d'], ['0x32c0', 180, '4b95b8f14627d367518b3fa731a7fcd27d5efc1cf33a939173f666110acff8ce'], ['0x3380', 32, '23f627682603c478297d8edfff9ed636cbcb02590ef3cca1adbfad3ee4906c09'], ['0x33a0', 33, '22c14f54681c7bfd47c773d739df883f43fc6536c6c4f9c7ae2f44b5e85104d2']]
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class RedToyCarSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  game=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+  game=Path(os.environ['PETZ_GAME_DIR'])
   raw=(game/'Resource/Toyz/Red Toy Car.toy').read_bytes()
   assert hashlib.sha256(raw).hexdigest()=='cdaca94d8bccde4f2055711ab482f49fef064986ba6498aec8a0c60fa7f5da5e'
   exe=(game/'Petz 5.exe').read_bytes()

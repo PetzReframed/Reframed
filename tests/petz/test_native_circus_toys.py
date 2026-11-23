@@ -45,7 +45,7 @@ DATA={'Circus Cannon': {'bodies': {4368: (241, '827220b826306d344b18aa37bd5f9c22
 class CircusToySource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.root=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Resource/Toyz'
+  cls.root=Path(os.environ.get('PETZ_GAME_DIR',''))/'Resource/Toyz'
   if not (cls.root/'Circus Cannon.toy').exists():raise unittest.SkipTest('Original Circus resources required')
   cls.pes={name:pefile.PE(str(cls.root/(name+'.toy'))) for name in DATA};cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,name,rva,n):return [f'{i.mnemonic} {i.op_str}' for i in self.md.disasm(self.pes[name].get_data(rva,n),0x10000000+rva)]

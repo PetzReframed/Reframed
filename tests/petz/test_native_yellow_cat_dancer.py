@@ -4,7 +4,7 @@ from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 ROOT=Path(__file__).resolve().parents[2]
-GAME=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+GAME=Path(os.environ.get('PETZ_GAME_DIR',''))
 MODULE=[ # module RVA, size through its final return, sha256
  (0x1110,186,'00b34d572a46664f0976bef035d6408c422952768f4a9f586ba345e488b58c8d'), #Pom-Pom +2e0 resources
  (0x11d0,32,'bae35baed3f0280c5fefc47a94448c42423ba38901877309c24a4c408820e12d'), #Petz5Filmstrip 34e0 deleting destructor

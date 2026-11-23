@@ -8,10 +8,11 @@ import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class DesertTortoiseEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        raw=(Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Resource/Toyz/Desert Tortoise.toy').read_bytes()
+        raw=(Path(os.environ['PETZ_GAME_DIR'])/'Resource/Toyz/Desert Tortoise.toy').read_bytes()
         assert hashlib.sha256(raw).hexdigest()=='f591b4f364b479cc772f50944e544df02862b57f5088dfd40c266ac27b9688de'
         cls.pe=pefile.PE(data=raw)
         cls.md=Cs(CS_ARCH_X86,CS_MODE_32)

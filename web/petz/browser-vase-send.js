@@ -1,4 +1,4 @@
-// Port addition (owner request, 2026-11-11): the page's room list for sending a
+// Port addition: the page's room list for sending a
 // Marble Vase with flowers to another room. The game asks for it when the
 // player right-clicks such a Vase (native-vase-send.js; on a phone, Lift and
 // then a touch) and supplies the rooms: the Go To list's scenes without the

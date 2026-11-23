@@ -1,11 +1,12 @@
 """Petz 4's Pig/Bunny rows Petz 5 left out, restored beside the unchanged modules.
 
-The owner approved restoring them always (not only with the pigs and bunnies
+They are restored always (not only with the pigs and bunnies
 switch): string block 69 (life stages), bitmap 1050 and Bunny's COTTONGREY.
 """
 import base64
 import json
 from hashlib import sha256
+import os
 from pathlib import Path
 import struct
 import tempfile
@@ -20,8 +21,8 @@ from server.petz.native_restored_breed_rows import (
 from server.petz.native_texture_resources import native_startup_resource_packet, native_texture_resource_packet
 from tools.petz.assets.source import game_file
 
-PETZ4 = Path(r"D:\Others\Petz 4")
-PETZ5 = Path(r"D:\Others\Petz 5")
+PETZ4 = Path(os.environ.get("PETZ4_GAME_DIR", ""))
+PETZ5 = Path(os.environ.get("PETZ_GAME_DIR", ""))
 
 
 def strings(block, data):

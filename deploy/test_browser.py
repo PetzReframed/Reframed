@@ -92,7 +92,9 @@ class BrowserSelectionTests(unittest.TestCase):
             self.assertIn("if: ${{ !cancelled() && steps.ready.outcome == 'success' }}",step)
             self.assertNotIn('continue-on-error',step)
         publish=next(s for s in steps if 'docker push' in s)
-        self.assertNotIn('if:',publish)  # Default success() requires every check to pass.
+        # Only a publishing run pushes, and with no status function the implied success() requires every check to pass.
+        self.assertEqual(re.findall(r'^\s*if:\s*(.*)$',publish,re.M),["env.PUBLISH == 'true'"])
+        for word in ('always()','failure()','cancelled()','continue-on-error'):self.assertNotIn(word,publish)
         self.assertLess(workflow.index('--iphone webkit --packet-cache'),workflow.index('docker buildx build'))
 
 class PortableContracts(unittest.TestCase):
@@ -179,7 +181,7 @@ class LicenceActionTests(unittest.TestCase):
         with patch.object(check_browser,'expect') as expect:
             check_browser.wait_for_licence(panel)
         expect.assert_called_once_with(panel)
-        expect.return_value.to_contain_text.assert_called_once_with('Python 3.12',timeout=10000)
+        expect.return_value.to_contain_text.assert_called_once_with('Python 3.15',timeout=10000)
         panel.inner_text.assert_not_called()
 
     def test_missing_licence_content_remains_a_failure(self):

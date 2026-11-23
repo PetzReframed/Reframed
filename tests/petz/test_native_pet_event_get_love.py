@@ -1,6 +1,6 @@
 """Original evidence for the event sprite's +268 in PetSprite::HandleEvents (4ffea0..5008f3).
 
-Owner report RF-C0C74AF8 (worker runtime, Family Room): opening the window stopped the
+The case covered (worker runtime, Family Room): opening the window stopped the
 game at invokeUnknownNativePetEventDispatchVirtual. The window's input pushes event 17
 (Family Room.env 10002f56, PushEventToAllPetz(0x11, window, Empty)). For event 17 with a
 nonzero adjective 17, HandleEvents asks the event's first sprite for +268, and the port

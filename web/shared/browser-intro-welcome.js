@@ -43,14 +43,14 @@ export async function loadIntroChangelog(fetchImpl=globalThis.fetch,warn=(...a)=
 }
 // An entry's heading: its date (a day has no summary since 2026-11-21).
 export const introDateLine=entry=>entry.date;
-// Port change (the owner's): no Intro page has a Help button. Control 9 of every Intro page is created hidden and
+// Port change: no Intro page has a Help button. Control 9 of every Intro page is created hidden and
 // disabled; the Welcome page shows its Discord button in that place (createIntroWelcomeExtension).
 export function introHelpLayout(template,id=INTRO_WELCOME_CONTROLS.help){
  const help=c=>c.id===id&&c.className?.ordinal===128;
  if(!template.controls.some(help))return null;
  return{...template,controls:template.controls.map(c=>help(c)?{...c,style:((c.style&~WS_VISIBLE)|WS_DISABLED)>>>0}:c)};
 }
-// Port change (the owner's): the Welcome page's own logo (an image line of intro-page-1.md) is drawn at
+// Port change: the Welcome page's own logo (an image line of intro-page-1.md) is drawn at
 // INTRO_WELCOME_LOGO_SCALE of its former size. Its picture control (6000) is that much smaller, its top kept and its
 // centre too, so the picture is drawn at that size and the text area below it starts higher (createIntroWelcomeExtension).
 // The phone layout keeps the same proportion (browser-mobile-layout.js reads it from the page's data-intro-logo-scale).
@@ -60,7 +60,7 @@ export function introLogoLayout(template,scale=INTRO_WELCOME_LOGO_SCALE){
  if(scale===1||!template.controls.some(logo))return null;
  return{...template,controls:template.controls.map(c=>logo(c)?{...c,x:Math.round(c.x+c.width*(1-scale)/2),width:Math.round(c.width*scale),height:Math.round(c.height*scale)}:c)};
 }
-// Port change (the owner's): the Welcome page is wider and taller than its template, by INTRO_WELCOME_EXTRA_WIDTH and
+// Port change: the Welcome page is wider and taller than its template, by INTRO_WELCOME_EXTRA_WIDTH and
 // INTRO_WELCOME_EXTRA_HEIGHT dialog units (about 200 and 180 pixels). Everything on it moves right by half the extra
 // width, so it stays centred, and its buttons move down with its bottom edge; the box above them takes the room
 // (createIntroWelcomeExtension spans it over the client and centres the row).
@@ -69,7 +69,7 @@ export function introWelcomeSizeLayout(template,width=INTRO_WELCOME_EXTRA_WIDTH,
  if(!width&&!height)return null;const shift=Math.round(width/2);
  return{...template,width:template.width+width,height:template.height+height,controls:template.controls.map(c=>({...c,x:c.x+shift,y:c.className?.ordinal===128?c.y+height:c.y}))};
 }
-// Port addition (the owner's): the Welcome page (Intro dialog 2006). Its bottom row gains, after Play, of the size of
+// Port addition: the Welcome page (Intro dialog 2006). Its bottom row gains, after Play, of the size of
 // the page's other buttons and in the dialog's own button style, a Files button (intro.files), which
 // opens File > Local Files... through the page as the menu row does (files: introFilesAccess), hidden or greyed by the
 // same keys, the window coming over the page; and a Discord push button, an ordinary link (an <a> drawn as the push

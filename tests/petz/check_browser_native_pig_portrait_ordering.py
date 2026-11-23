@@ -2,10 +2,10 @@
 Diagnostic input replays captured incoming draw order; pose, model, and native sort remain unchanged.
 Warm the same input first: original cache hits publish fewer pose outputs than misses.
 Compare actual render poses (excluding only allocation identity) before pixel equality.
-Requires one or two read-only .pet fixtures; uses a fresh profile and free server port.
+Its subjects are a sow and a boar made by the port's own adoption (tests/petz/build-test-pets.mjs); a fresh profile and free server port.
 Checks capture/persistence/canvas, not settled gameplay admission; records actor state/host.
 """
-import argparse, hashlib, json, threading
+import argparse, hashlib, json, subprocess, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
@@ -50,11 +50,14 @@ class ObservedSession(soak.Session):
    print(json.dumps({'stage':'session-progress','phase':state.get('phase'),'dialogs':dialogs}),flush=True)
   return state
 
+# A grown sow and a grown boar; the second is adopted with the first already in the home, so each has its own ID.
+PIGS=[{'name':'Sow','species':'dog','breed':'Pig','sex':'female','age':60,'lnzSeed':18,'pigsBunnies':True},
+      {'name':'Boar','species':'dog','breed':'Pig','sex':'male','age':60,'lnzSeed':68,'pigsBunnies':True}]
 def main():
- parser=argparse.ArgumentParser();parser.add_argument('--runtime',choices=['main','worker'],required=True);parser.add_argument('--pets',type=Path,required=True);parser.add_argument('--names',nargs='+',default=['Piggey','Wilbur']);parser.add_argument('--out',type=Path,default=ROOT/'local/portrait-order');args=parser.parse_args()
- if not 1<=len(args.names)<=2:parser.error('--names requires one or two names')
+ parser=argparse.ArgumentParser();parser.add_argument('--runtime',choices=['main','worker'],required=True);parser.add_argument('--out',type=Path,default=ROOT/'local/portrait-order');args=parser.parse_args()
  out=args.out/args.runtime;out.mkdir(parents=True,exist_ok=True)
- paths=[args.pets/(n+'.pet') for n in args.names]
+ built=json.loads(subprocess.run(['node',str(ROOT/'tests/petz/build-test-pets.mjs'),str(out/'pets'),*[json.dumps(pig) for pig in PIGS]],cwd=ROOT,check=True,stdout=subprocess.PIPE,text=True).stdout.strip().splitlines()[-1])
+ names=[pig['name'] for pig in PIGS];paths=[Path(pet['file']) for pet in built]
  sources=[ROOT/'web'/('shared' if (ROOT/'web'/'shared'/n).is_file() else 'petz')/n for n in ['native-pet-picture.js','native-ballz-drawing.js','native-ballz-storage.js','native-ballz-draw-order.js']]
  pin=lambda files:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
  before=pin(paths+sources);result={'runtime':args.runtime,'pinsBefore':before};session=None
@@ -67,7 +70,7 @@ def main():
   with sync_playwright() as p:
    browser=p.chromium.launch(channel='msedge',headless=True)
    try:
-    soak.ADOPTED=args.pets
+    soak.ADOPTED=out/'pets'
     print(json.dumps({'stage':'session-start','runtime':args.runtime}),flush=True)
     # Retain the partially constructed session if import/startup fails.
     session=ObservedSession.__new__(ObservedSession)
@@ -94,16 +97,16 @@ def main():
      ids=native(page,r'''(R,C,G,name)=>{const {world,heap}=R.owners,out=[];for(let i=0;i<world.global66aa04;i++){const info=heap.readPointer(world.global66aa10,i*16+12);if(!info)continue;const b=heap.bytes(info.field5bbb4.field8),text=String.fromCharCode(...b.subarray(0,b.indexOf(0)));if(text===name){const raw=heap.bytes(world.global66aa00,i*0x430,2);out.push(new DataView(raw.buffer,raw.byteOffset,2).getUint16(0,true));}}return out;}''',name)
      assert len(ids)==1,(name,ids);result.setdefault('menuCommandIds',{})[name]=ids[0]
      rows=popup.locator(f'[data-command-id="{ids[0]}"]');assert rows.count()==1,(name,ids,rows.count());return rows
-    for name in args.names:
+    for name in names:
      if not native(page,LIVE_NAME,name):named_row(popup(),name).click();wait_native(page,LIVE_NAME,name,timeout=60)
     session.wait(40)
     print(json.dumps({'stage':'admission-complete','actors':native(page,LIVE_METADATA),'scope':'Actor availability only; settled gameplay admission is not asserted.'}),flush=True)
     def debug(label):
      menu(page,'^Debug Options');panel=page.locator('[data-browser-options=debug]');panel.wait_for(state='visible');panel.get_by_role('button',name=label,exact=True).click();wait_native(page,'R=>R.debugOptions.status().'+('paused' if label=='Pause' else 'running'),timeout=45);panel.get_by_role('button',name='Close',exact=True).click()
     debug('Pause');result['beforeRetake']=native(page,LIVE_METADATA);result['originalPictures']={}
-    for name in args.names:
+    for name in names:
      original=native(page,STORED,name+'.pet');assert original and original['picture'];save_png(original['picture'],out/(name+'-before-retake.png'));result['originalPictures'][name]=hashlib.sha256(bytes(original['picture'])).hexdigest()
-    result['controlledOrder']=native(page,ORDER_CHECK,args.names)
+    result['controlledOrder']=native(page,ORDER_CHECK,names)
     for controlled in result['controlledOrder']:
      save_png(controlled['warmup']['dib'],out/(controlled['name']+'-first-seeded-warmup.png'))
      for row in controlled['rows']:save_png(row['dib'],out/(controlled['name']+'-order-'+row['mode']+'.png'))
@@ -117,19 +120,19 @@ def main():
      result['refreshStatus']=panel.locator('[role=status]').first.inner_text();panel.get_by_role('button',name='Close',exact=True).click()
      result['draws']=native(page,'R=>R.owners.world.portraitOrderCheck.rows')
     finally:native(page,'R=>{R.owners.world.portraitOrderCheck.restore();delete R.owners.world.portraitOrderCheck;}')
-    for name in args.names:
+    for name in names:
      rows=[r for r in result['draws'] if r['name']==name];assert rows and all(r['before']==1 and r['after']==0 for r in rows),(name,rows)
     live_pictures=native(page,LIVE);retaken={p['name']:p['dib'] for p in live_pictures};result['linkedPartners']={}
-    for name in args.names:
+    for name in names:
      parent=next(p for p in live_pictures if p['name']==name)
      if parent['partner']!=-1:
       child=next(p for p in live_pictures if p['id']==parent['partner']);rows=[r for r in result['draws'] if r['id']==child['id'] and r['snapshotSize']==[72,53]];assert rows and all(r['before']==1 and r['after']==0 for r in rows),(name,child['id'],rows);result['linkedPartners'][name]={'id':child['id'],'name':child['name'],'mother':child['mother'],'draws':rows}
-    for name in args.names:
+    for name in names:
      stored=native(page,STORED,name+'.pet');assert stored['picture']==retaken[name], 'Public Retake persisted the live picture'
      parent=next(p for p in live_pictures if p['name']==name);children=[p for p in live_pictures if p['mother']==parent['id'] and p['dependent']];kids=[dib for dib in stored['kids'] if dib];result.setdefault('savedChildren',{})[name]={'hashes':[hashlib.sha256(bytes(dib)).hexdigest() for dib in kids],'liveMatches':[{'id':child['id'],'name':child['name'],'matches':child['dib'] in kids} for child in children]};assert all(child['dib'] in kids for child in children),(name,result['savedChildren'][name])
     print(json.dumps({'stage':'retake-persisted','runtime':args.runtime,'status':result['refreshStatus']}),flush=True)
     debug('Resume');result['pictures']={};palette=native(page,PALETTE243)
-    for name in args.names:
+    for name in names:
      stored=native(page,STORED,name+'.pet');assert stored and stored['picture'];dib=stored['picture'];save_png(dib,out/(name+'-stored.png'))
      # Inspect the native menu without returning a pet (which retakes its picture).
      native(page,"async R=>{const {createNativeCasePetPopup}=await import('/petz/native-case-pet-popup.js');createNativeCasePetPopup(R.owners.world).show(R.owners.world.global66ab54,0);}")

@@ -88,7 +88,7 @@ test('shared Wave context admits each owner through its own table, active shell 
  grubSound.setup(encode([...Array(147).fill('MISSING.WAV'),grub]),'');
  const request={loop:0,pan:0,pitch:100,volume:100,id:147,filenameFlag:0};
  assert.equal(grubSound.admit(request,shell),4);output.running=true;shell.active=false;
- // Port rule (owner, 2026-11-21): the sound's word +214 no longer follows the pointer's focus word, so a page that
+ // Port rule: the sound's word +214 no longer follows the pointer's focus word, so a page that
  // is not in front still starts its sounds; the minimised word +216 still refuses them.
  assert.equal(shell.field214,1);shell.field216=1;
  assert.equal(grubSound.admit(request,shell),4);service.open();assert.deepEqual(events,[]);

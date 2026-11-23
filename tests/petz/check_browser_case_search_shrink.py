@@ -1,6 +1,6 @@
 """The Case search button never shows on a Case that is no longer drawn open.
 
-Owner report: when the Case's size button makes it smaller, the search icon stayed in the
+Reported case: when the Case's size button makes it smaller, the search icon stayed in the
 air for a few frames. The size buttons run after the search's input in the same update, so
 the search used to close one update late. This check opens the Case in the Family Room,
 samples every presented frame (the search root's hidden flag, and one canvas pixel of the

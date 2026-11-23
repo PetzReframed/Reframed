@@ -5,10 +5,11 @@ import os,struct,unittest
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class EditorUpdateEvidence(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  root=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'));cls.editor=pefile.PE(str(root/'Resource/Area/Editor.env'));cls.exe=pefile.PE(str(root/'Petz 5.exe'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  root=Path(os.environ['PETZ_GAME_DIR']);cls.editor=pefile.PE(str(root/'Resource/Area/Editor.env'));cls.exe=pefile.PE(str(root/'Petz 5.exe'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,r,n):return {i.address:(i.mnemonic,i.op_str) for i in self.md.disasm(self.editor.get_data(r,n),0x10000000+r)}
  def test_complete_original_update_and_vector_helper_bodies(self):
   for r,n,h in [(0xc030,1194,'e1dbf803be906560a19d4578f432af03f4a5db03dbca1956078bd73170a285fe'),(0xc4dc,48,'bb8643300239cde4b848cdc430510e7e50d7c5b01fe4ecada417f3a3402b39c7'),(0x18fb0,3,'1d10894625976bca9d8906f3ecf1e766b94e9219ec3bf1c30e02feea5e18e45a'),(0x18fc0,40,'e05fe99679e52adbed26a486997a389c82cff1ee10e45e5147f66cd78bd8cf72'),(0x18ff0,31,'55fe11a87acff5cfe89e34c06805f430aa5bf3aa74e9fbf5b62b2c3b243608d8')]:self.assertEqual(sha256(self.editor.get_data(r,n)).hexdigest(),h)

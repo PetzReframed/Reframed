@@ -1,13 +1,15 @@
 import {crushOddballzGrub} from './food.js';
 import {moveOddballzSprite,keepOddballzSpriteInside} from './egg.js';
 import {playOddballzPhysicalSound} from './physical-owner.js';
+import {oddballzOfType,oddballzUnits} from './units.js';
 
 const overlaps=(a,b)=>Math.max(a.left,b.left)<Math.min(a.right,b.right)&&Math.max(a.top,b.top)<Math.min(a.bottom,b.bottom);
 const contains=(r,p)=>r.left<=p.x&&p.x<=r.right&&r.top<=p.y&&p.y<=r.bottom;
 const word=n=>n<<16>>16;
 
-function hitCat(w){
- w.event(74);w.brain.recordEvent(74,-1);
+// u: the unit of the creature hit (units.js).
+function hitCat(u){
+ u.event(74);u.brain.recordEvent(74,-1);
 }
 
 // Physical +1bc (1130:1a3c). Even a held receiver loses its outstanding offset.
@@ -27,15 +29,18 @@ export function applyOddballzBallDrop(ball,w){
  playOddballzPhysicalSound(ball,5,w.shell);
  const strength=w.shell.ballJumpStrength;
  ball.field7f77=0;
- const cat=w.cat,r=cat.rect;
- const near=contains({...r,top:word(r.top-25),bottom:word(r.bottom-25)},point);
- if(near)hitCat(w);else jump(cat,strength);
+ // Port addition (units.js): each creature out is hit or jumps; "near" is any of them.
+ let near=false;
+ for(const u of oddballzUnits(w)){
+  const cat=u.cat,r=cat.rect;
+  if(contains({...r,top:word(r.top-25),bottom:word(r.bottom-25)},point)){hitCat(u);near=true;}else jump(cat,strength);
+ }
  for(let type=9;type<=11;type++){
   const grub=w.resolveSprite(type);
   if(contains(rect,grub.middle))crushOddballzGrub(grub,w);
   else jump(grub,strength);
  }
- for(const type of [12,13,14,16,18,19,20,21,24,25,22,23])jump(w.resolveSprite(type),strength);
+ for(const type of [12,13,14,16,18,19,20,21,24,25,22,23])for(const owner of oddballzOfType(w,type,w.resolveSprite(type)))jump(owner,strength);
  const ray=w.resolveSprite(16);
  if(ray.holder===null)ray.field7e39=1;
  const wind=w.resolveSprite(21);
@@ -55,6 +60,8 @@ export function applyOddballzFastBallContacts(ball,w){
   const grub=w.resolveSprite(type);
   if(overlaps(rect,grub.rect)&&grub.behavior.state!==4&&grub.behavior.state!==1)crushOddballzGrub(grub,w);
  }
- const cat=w.cat;
- if(ball.speed>75&&overlaps(rect,cat.rect)&&cat.transformationPacket?.[1]!==74&&cat.responsePacket[1]!==74)hitCat(w);
+ for(const u of oddballzUnits(w)){
+  const cat=u.cat;
+  if(ball.speed>75&&overlaps(rect,cat.rect)&&cat.transformationPacket?.[1]!==74&&cat.responsePacket[1]!==74)hitCat(u);
+ }
 }

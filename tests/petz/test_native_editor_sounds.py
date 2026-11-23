@@ -8,7 +8,7 @@ import unittest
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
-GAME = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
+GAME = Path(os.environ.get('PETZ_GAME_DIR', ''))
 IB = 0x10000000
 EDITOR = [
     (0x10012300, 0x114, '2d9c1ee21c2c965f3d7fc9771b8fb68aa6413c7df4ad5f08860e9bfe35a5f224'),  # AddRemoveDlgProc
@@ -34,6 +34,7 @@ EXE = [
 ]
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class EditorSoundsEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

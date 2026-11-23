@@ -19,7 +19,7 @@ from server.shared.crash_reports import CrashReportStore, ReportRejected, load_c
 from server.petz.rehoming import RehomingRejected, RehomingStore, load_breeds, load_rehoming_config
 from server.petz.mods import load_mods_config
 from server.shared.public_url import load_public_url, with_public_url
-from server.shared.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
+from server.shared.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser, load_oddballz_max_creatures
 from server.shared.changelog import GAME_ROUTES
 from server.petz.assets import MAX_FRAME_TRACE, AssetError, AssetStore
 from server.petz.audio import AUDIO_ROOT, SoundLibrary
@@ -86,6 +86,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/browser-player-transfer-panel.js": ("petz/browser-player-transfer-panel.js", "text/javascript; charset=utf-8"),
           "/shared/browser-back-up-now.js": ("shared/browser-back-up-now.js", "text/javascript; charset=utf-8"),
           "/shared/browser-player-transfer-panel.js": ("shared/browser-player-transfer-panel.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-backup-reminder.js": ("shared/browser-backup-reminder.js", "text/javascript; charset=utf-8"),
           "/shared/browser-backup-core.js": ("shared/browser-backup-core.js", "text/javascript; charset=utf-8"),
           "/petz/browser-export-target.js": ("petz/browser-export-target.js", "text/javascript; charset=utf-8"),
           "/petz/browser-cheat-rooms.js": ("petz/browser-cheat-rooms.js", "text/javascript; charset=utf-8"),
@@ -1333,6 +1334,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-pig-bunny-sounds.js": ("petz/native-pig-bunny-sounds.js", "text/javascript; charset=utf-8"),
           "/petz/native-pig-bunny-icons.js": ("petz/native-pig-bunny-icons.js", "text/javascript; charset=utf-8"),
           "/petz/native-bunny-looks.js": ("petz/native-bunny-looks.js", "text/javascript; charset=utf-8"),
+          "/petz/native-bunny-coats.js": ("petz/native-bunny-coats.js", "text/javascript; charset=utf-8"),
           "/petz/native-special-breed-behavior.js": ("petz/native-special-breed-behavior.js", "text/javascript; charset=utf-8"),
           "/petz/native-adoption-area-update.js": ("petz/native-adoption-area-update.js", "text/javascript; charset=utf-8"),
           "/petz/native-adoption-post-rebuild.js": ("petz/native-adoption-post-rebuild.js", "text/javascript; charset=utf-8"),
@@ -2060,11 +2062,15 @@ CHOOSER_STATIC = {GAMES_PAGE: ("games/index.html", "text/html; charset=utf-8"),
                   "/oddballz/texture.js": ("oddballz/texture.js", "text/javascript; charset=utf-8"),
                   "/oddballz/welcome-page.js": ("oddballz/welcome-page.js", "text/javascript; charset=utf-8"),
                   "/oddballz/world.js": ("oddballz/world.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/units.js": ("oddballz/units.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/notice.js": ("oddballz/notice.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/egg-copies.js": ("oddballz/egg-copies.js", "text/javascript; charset=utf-8"),
                   "/oddballz/style.css": ("oddballz/style.css", "text/css; charset=utf-8"),
                   "/oddballz/content/status.json": ("oddballz/content/status.json", "application/json; charset=utf-8"),
                   "/oddballz/icons/favicon.ico": ("oddballz/icons/favicon.ico", "image/x-icon"),
                   "/oddballz/icons/icon-32.png": ("oddballz/icons/icon-32.png", "image/png"),
-                  "/oddballz/icons/icon-192.png": ("oddballz/icons/icon-192.png", "image/png")}
+                  "/oddballz/icons/icon-192.png": ("oddballz/icons/icon-192.png", "image/png"),
+                  "/oddballz/icons/icon-512.png": ("oddballz/icons/icon-512.png", "image/png")}
 STATIC.update(CHOOSER_STATIC)
 # Each game's combined changelog (its dated files, read on request): Petz 5's wherever the site runs, Oddballz's only
 # with the chooser on, as its page.
@@ -2138,7 +2144,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 content_images: Path = WEB_ROOT / "content" / "images",
                 crash_report_config=None, prepared_runtime=None, rehoming_config=None, mods_config=None,
                 public_url: str | None = None, kept_voice_root: Path | None = None,
-                game_chooser: bool | None = None, oddballz_bundle_root: Path | None = None) -> type[BaseHTTPRequestHandler]:
+                game_chooser: bool | None = None, oddballz_bundle_root: Path | None = None,
+                oddballz_max_creatures: int | None = None) -> type[BaseHTTPRequestHandler]:
     # web_root serves the STATIC game modules: web/ (checked source, the default
     # here and in tests) or the release build of tools/shared/build_release.py.
     # kept_voice_root: the folder of the voice files a browser keeps (server/petz/voice_engine.py); without one it is
@@ -2196,10 +2203,15 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     public_url = load_public_url() if public_url is None else public_url
     # The game chooser (off by default): on, its pages are served and the game is told (its Welcome page's Games button).
     chooser = load_game_chooser() if game_chooser is None else game_chooser
+    # The most Oddballz creatures out at once (ODDBALLZ_MAX_CREATURES): read and checked at every start, and told
+    # to the Oddballz page with the chooser's key, since without the chooser there is no such page.
+    creatures = load_oddballz_max_creatures() if oddballz_max_creatures is None else oddballz_max_creatures
     if chooser:
         runtime_config['gameChooser'] = True
+        runtime_config['oddballzMaxCreatures'] = creatures
     else:
         runtime_config.pop('gameChooser', None)
+        runtime_config.pop('oddballzMaxCreatures', None)
     # The Oddballz bundle's folder (python -m tools.oddballz.assets bundle), sent only with the chooser on; a server
     # without it answers its addresses as files that are not there.
     if oddballz_bundle_root is None:
@@ -2265,12 +2277,12 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             return None
 
         def entry_page(self, raw: bytes) -> bytes:
-            # index.html (and the chooser's page) as it is sent: with PETZ_PUBLIC_URL its link-preview tags carry full addresses.
+            # index.html (and the chooser's page and Oddballz's) as it is sent: with PETZ_PUBLIC_URL its link-preview tags carry full addresses.
             return with_public_url(raw, public_url, urlsplit(self.path).path)
 
         def send_file(self, path: Path, content_type: str) -> None:
             body = path.read_bytes()
-            self.send_data(200, self.entry_page(body) if urlsplit(self.path).path in ("/", GAMES_PAGE) else body, content_type)
+            self.send_data(200, self.entry_page(body) if urlsplit(self.path).path in ("/", GAMES_PAGE, ODDBALLZ_PAGE) else body, content_type)
 
         def send_data(self, status: int, body: bytes, content_type: str, *, content_encoding=None, vary=None) -> None:
             cache_control, etag = self.response_cache(status, body, content_type)

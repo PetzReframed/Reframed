@@ -152,7 +152,7 @@ def run(browser, origin, runtime):
         assert out['soundHidden'] == [False, False, False], out
         # Real clicks: Mouse Holes, Weather, Always Night.
         control(page, 0x3FB).click(); control(page, 0x40B).click(); control(page, 0x4FA).click()
-        # Port addition (owner, 2026-11-22): they apply on the click, with the dialog still open; the room's
+        # Port addition: they apply on the click, with the dialog still open; the room's
         # day/night controller follows from the next Area update, without a room change.
         wait_ticks(10)
         live = native(page, OPTIONS); out['live'] = live
@@ -211,7 +211,7 @@ def run(browser, origin, runtime):
         control(page, 9).click()  # Help: DoHelpThing(0); the browser has no WinHelp viewer
         control(page, 0x473).click()  # Reset: warnings and confirmations back on
         control(page, 0x3FB).click()
-        page.locator(DIALOG).get_by_label('Close window', exact=True).click()  # WM_CLOSE: for this dialog the port sends IDOK, so X keeps the change (owner, 2026-11-22); only the Cancel button puts it back
+        page.locator(DIALOG).get_by_label('Close window', exact=True).click()  # WM_CLOSE: for this dialog the port sends IDOK, so X keeps the change; only the Cancel button puts it back
         page.locator(DIALOG).wait_for(state='detached', timeout=60000)
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 10)
         final = native(page, OPTIONS); out['afterClose'] = final

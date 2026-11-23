@@ -25,7 +25,7 @@ from tests.petz.check_browser_native_goto import SNAPSHOT, travel
 from tests.petz.check_browser_native_kitchen_interaction import POINT, STATE, centre
 from tests.petz.test_native_kitchen_cabinet_door_edges import sequences, door_edges
 
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
 CABINET = 3  # D, Kitchen +c78
 CELL = 2  # lower-left
 FILL = """async(R,C,G,[name,cell])=>{const {createNativeKitchenCabinet}=await import('/petz/native-kitchen-cabinet.js');const {world,heap}=R.owners,cabinet=world.global66a820.fieldc78,api=createNativeKitchenCabinet(world);
@@ -139,6 +139,8 @@ def run(browser, origin, runtime, out_dir, label):
 
 
 def main():
+    if not GAME:
+        raise SystemExit('Set PETZ_GAME_DIR to the original Petz 5 folder.')
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     parser.add_argument('--assets-dir', type=Path, default=ASSET_ROOT)

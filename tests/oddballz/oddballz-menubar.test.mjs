@@ -9,7 +9,7 @@ import {listeners,menuElement} from './oddballz-menubar-fixture.mjs';
 // that platform on a small document and check Oddballz's part: the menu's content, the commands' buttons, its keys.
 const t=createBrowserI18n().t,read=name=>fs.readFileSync(new URL('../../web/oddballz/'+name,import.meta.url),'utf8');
 const element=menuElement;
-const CAPTIONS={'oddballz-local-files':'Local Files...','oddballz-photos-open':'Picture Gallery...','oddballz-sound':'Sound Options...','oddballz-backup':'Back Up...','oddballz-restore':'Restore...','oddballz-name-tags':'Draw name tags on Oddballz'};
+const CAPTIONS={'oddballz-local-files':'Local Files...','oddballz-photos-open':'Picture Gallery...','oddballz-sound':'Sound Options...','oddballz-backup':t('oddballz.file.backUp'),'oddballz-restore':'Restore...','oddballz-name-tags':'Draw name tags on Oddballz','oddballz-backup-reminders':'Backup reminders'};
 const sourcesOf=rows=>rows.flatMap(row=>Array.isArray(row)?(row[2]?[row[2]]:[]):sourcesOf(row.rows));
 function fixture({fullScreen=true,hidden=[]}={}){
  const nodes=new Map(),clicked=[],state={modal:false,departures:0,fullScreen:0};
@@ -50,22 +50,23 @@ test('the Oddballz bar is the shared bar with the original menu 1000 rows the po
  f.bar.children[3].click();assert.equal(f.state.fullScreen,1);
  // Local Files... with Picture Gallery... right under it, as Petz 5's File menu has them (port additions 61601, 61600).
  // Back Up... and Restore... end the menu after a separator, as they end Petz 5's (port additions 61604, 61605).
- assert.deepEqual(f.texts(f.open('menu.file')),['Local Files...','Picture Gallery...','Exit','-','Back Up...','Restore...']);
+ assert.deepEqual(f.texts(f.open('menu.file')),['Local Files...','Picture Gallery...','Exit','-',t('oddballz.file.backUp'),'Restore...']);
  assert.deepEqual(f.panel().children.map(node=>node.dataset.uiCommand).filter(Boolean),['61601','61600','109','61604','61605']);
  // Their separator is theirs: without the two commands the menu ends with Exit.
  const bare=fixture({hidden:['oddballz-backup','oddballz-restore']});assert.deepEqual(bare.texts(bare.open('menu.file')),['Local Files...','Picture Gallery...','Exit']);
  assert.equal(f.panel().style.background,'ButtonFace');assert.equal(f.panel().style.top,'22px');
  const options=f.open('menu.options');
  // Sound Options... (a port addition, command 61603) follows General Options, as in Petz 5's Options menu.
- // Draw name tags on Oddballz (a port addition, command 61609) follows the original's rows after a separator.
+ // Draw name tags on Oddballz (a port addition, command 61609) follows the original's rows after a separator, and
+ // Backup reminders (a port addition, command 61610: backup-page.js) follows it.
  // Game Speed, Petz 5's own submenu (a port addition), ends the menu after a separator.
- assert.deepEqual(f.texts(options),['General Options...','Sound Options...','Toy Options...','-','Cleanup','Restore Original Colors','-','Draw name tags on Oddballz','-','Game Speed']);
- assert.deepEqual(options.children.map(node=>node.dataset.uiCommand).filter(Boolean),['111','61603','112','106','61609']);
+ assert.deepEqual(f.texts(options),['General Options...','Sound Options...','Toy Options...','-','Cleanup','Restore Original Colors','-','Draw name tags on Oddballz','Backup reminders','-','Game Speed']);
+ assert.deepEqual(options.children.map(node=>node.dataset.uiCommand).filter(Boolean),['111','61603','112','106','61609','61610']);
  // A submenu opens in place of its row, as Petz 5 Reframed's Import From does.
  f.row(options,'Restore Original Colors').click();
- assert.deepEqual(f.texts(options),['General Options...','Sound Options...','Toy Options...','-','Cleanup','(menu)','-','Draw name tags on Oddballz','-','Game Speed']);
- assert.deepEqual(f.texts(options.children.at(-5)),['Everything','-','Oddballz','Grubz','Liqui-Food','Locopop']);
- assert.deepEqual(options.children.at(-5).children.map(node=>node.dataset.uiCommand).filter(Boolean),['117','113','114','115','116']);
+ assert.deepEqual(f.texts(options),['General Options...','Sound Options...','Toy Options...','-','Cleanup','(menu)','-','Draw name tags on Oddballz','Backup reminders','-','Game Speed']);
+ assert.deepEqual(f.texts(options.children.at(-6)),['Everything','-','Oddballz','Grubz','Liqui-Food','Locopop']);
+ assert.deepEqual(options.children.at(-6).children.map(node=>node.dataset.uiCommand).filter(Boolean),['117','113','114','115','116']);
  // Its rows are Oddballz's speeds (game-speed.js), the original's checked until another is chosen.
  f.row(options,'Game Speed').click();
  assert.deepEqual(f.texts(options.children.at(-1)),['✓ Normal','2x','3x']);
@@ -82,7 +83,7 @@ test('a row is its command button: shown, greyed, chosen and its heading with it
  assert.deepEqual(['menu.file','menu.options','menu.help'].map(key=>f.heading(key).hidden),[false,false,true]);
  f.nodes.get('oddballz-cleanup').disabled=true;
  let options=f.open('menu.options');
- assert.deepEqual(f.texts(options),['General Options...','-','Cleanup','-','Draw name tags on Oddballz','-','Game Speed']);
+ assert.deepEqual(f.texts(options),['General Options...','-','Cleanup','-','Draw name tags on Oddballz','Backup reminders','-','Game Speed']);
  const cleanup=f.row(options,'Cleanup');assert.equal(cleanup.disabled,true);cleanup.fire('click');
  assert.deepEqual(f.clicked,[]);assert.ok(oddballzMenuOpen(f.bar));
  f.row(options,'General Options...').click();

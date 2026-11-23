@@ -3,7 +3,7 @@
 PopScript 4826c0 asks its look-at target (+3384) and hold target (+3374) for +34, the pet
 itself for +34, +54/+58 (which ask the target's +28), +c0, +c4, +c8 and +d0. In every
 AlpoSprite class of Petz 5.exe and the Resource modules those slots are one body each, so
-the port answers them for every table in the inventory. Owner report RF-7A38D582: a pet on
+the port answers them for every table in the inventory. The case covered: a pet on
 a Family Room ledge whose script looked at the Window (Family Room.env Sprite_WinF, its
 AlpoSprite table rva 6d80) asked that table's +34 (XSprite::GetDrawPoint 48d490)."""
 from collections import Counter
@@ -104,7 +104,7 @@ class NativeAlpoSpriteTablesTests(unittest.TestCase):
         self.assertEqual((len(exe), len(modules), sum(len(r) for _, r in modules.values())), (116, 392, 496))
 
     def test_only_pets_answer_is_cat_or_is_dog(self):
-        """Report RF-83FE1357: GoalCatFight::Filter 5386b0 asks the request's second target for +14.
+        """GoalCatFight::Filter 5386b0 asks the request's second target for +14.
 
         It was an Auto-Rolling Ball (AlpoSprite table rva 4530). Outside PetSprite, CatSprite,
         DogSprite and the Catz/Dogz breed classes, +14 and +18 are XSprite::GetIsCatz/GetIsDogz

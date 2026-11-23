@@ -33,7 +33,7 @@ function script(fast){
   assert.equal(here(),scene.room,'the Back Yard is entered');
   run('idle',40);
   if(dormancy){dormancy.setEnabled(false);run('off',3);dormancy.setEnabled(true);}else run('off',3);
-  // Things in the air (owner report: a toy thrown or dropped, the Case lifted and
+  // Things in the air (reported case: a toy thrown or dropped, the Case lifted and
   // dropped): Alpo physics modes 0/3 (in the air, landing). A thrown toy gets an
   // upward speed (+3bd0, angle +3bd8); a dropped toy and the Case are lifted by
   // their physical rectangle (+3c00) and let fall.

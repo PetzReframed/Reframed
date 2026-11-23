@@ -79,18 +79,19 @@ test('shelf publication keeps the moving toy and crate bounds without temporary 
  assert.deepEqual(counts,[0,0,0,0]);
 });
 
-test('publishing the open egg tray reads each registered egg once and only the first five out slots',original,()=>{
+test('publishing the open egg tray reads each registered egg once; of the out slots the first five, and all of them where more than five eggs may be out',original,()=>{
  const f=fixture(),crate=f.context.crate;
  let trayReads=0;
  crate.eggs=Array.from({length:24},(_,i)=>({
   get tray(){trayReads++;return 1+Math.floor(i/12);},slot:i%12+1
  }));
  crate.out=[{tray:1,slot:0},{tray:2,slot:1},{tray:1,slot:5},{tray:1,slot:8},{tray:2,slot:10},{tray:1,slot:11}];
- for(const tray of [1,2]){
-  crate.tray=tray;trayReads=0;
+ // most: how many eggs the crate allows out. Up to five, the original's five entries are read and a sixth is not.
+ for(const [most,sixth] of [[crate.most,[]],[1,[]],[5,[]],[6,[11]],[80,[11]]])for(const tray of [1,2]){
+  crate.most=most;crate.tray=tray;trayReads=0;
   const visible=Array.from(f.run().home.slice(13));
-  const absent=tray===1?[0,5,8]:[1,10];
-  assert.deepEqual(visible,Array.from({length:12},(_,i)=>Number(!absent.includes(i))));
+  const absent=tray===1?[0,5,8,...sixth]:[1,10];
+  assert.deepEqual(visible,Array.from({length:12},(_,i)=>Number(!absent.includes(i))),`most ${most}, tray ${tray}`);
   assert.equal(trayReads,crate.eggs.length);
  }
 });

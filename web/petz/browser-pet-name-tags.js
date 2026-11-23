@@ -1,4 +1,4 @@
-// Draw name tags on petz (General Options; port addition, owner request 2026-11-22 after PetzA's "Draw name tags on
+// Draw name tags on petz (General Options; port addition, after PetzA's "Draw name tags on
 // pets"; off by default) and the Petz Photo dialog's Name tags box: the game's side, where the Application runs (the
 // page or its worker). The tags themselves are drawn by shared/browser-name-tags.js, on the page.
 // Presentation only and read-only: nothing here writes native memory, draws on a game surface or draws a random

@@ -4,10 +4,11 @@ from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class BallzColorSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  path=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Petz 5.exe'
+  path=Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'
   raw=path.read_bytes();assert hashlib.sha256(raw).hexdigest()=='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'
   cls.exe=pefile.PE(data=raw);cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,start,end):return {i.address:f'{i.mnemonic} {i.op_str}'.strip()for i in self.md.disasm(self.exe.get_data(start-0x400000,end-start),start)}

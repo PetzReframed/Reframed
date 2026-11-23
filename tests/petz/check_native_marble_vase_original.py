@@ -18,7 +18,7 @@ def main():
     parser.set_defaults(batch='vase')
     parser.add_argument('--species', choices=('cats', 'dogs', 'both'), default='both')
     parser.add_argument('--contents', action='store_true', help='Select native flower growth and Host admission before real filled-Vase carry input')
-    parser.add_argument('--flowers', action='store_true', help='Owner request: every flower kind released into the Vase, saved and restored')
+    parser.add_argument('--flowers', action='store_true', help='Port rule: every flower kind released into the Vase, saved and restored')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     environment = dict(os.environ)

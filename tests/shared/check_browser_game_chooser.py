@@ -222,13 +222,17 @@ def chooser_on(browser, origin, runtime, size, out, folder):
         # Both games' data in one origin; each reset through the game's own code, on the browser's real storage.
         page, problems = watched(context); page.goto(origin + '/oddballz/'); page.wait_for_function(READY)
         page.evaluate(PET); before = page.evaluate(STORED)
-        assert oddballz(before['keys']) == ['oddballz.check'] and oddballz(before['cacheNames']) == ['oddballz.check.v1'] and before['record'] == RECORD, before
+        # A playpen that ran (above, with the asset tree) left one more key of Oddballz's: the time its backup reminder's
+        # countdown starts from (web/oddballz/backup-page.js), written at the first start.
+        stamp = 'oddballz.backup-reminder-started'; own = oddballz(before['keys'])
+        assert [key for key in own if key != stamp] == ['oddballz.check'] and (stamp in own or not HAS_TREE), before
+        assert oddballz(before['cacheNames']) == ['oddballz.check.v1'] and before['record'] == RECORD, before
         assert (before['pets'], before['petFiles']) == (1, 1), before
         page.evaluate("async()=>{const {resetBrowserGame}=await import('/petz/browser-game-reset.js');if(await resetBrowserGame({scope:'all',storage:localStorage,close:async()=>true,reload(){}})!==true)throw Error('Petz 5 reset did not run');}")
         after = page.evaluate(STORED)
         assert not [name for name in after['keys'] if name.startswith(('petz-native.application.v1:', 'petz-native.application.v1-files:'))], after
         assert (after['pets'], after['petFiles']) == (0, 0), after
-        assert (oddballz(after['keys']), oddballz(after['names']), oddballz(after['cacheNames']), after['record']) == (['oddballz.check'], ['oddballz.game.v1'], ['oddballz.check.v1'], RECORD), after
+        assert (oddballz(after['keys']), oddballz(after['names']), oddballz(after['cacheNames']), after['record']) == (own, ['oddballz.game.v1'], ['oddballz.check.v1'], RECORD), after
         assert page.evaluate("()=>localStorage.getItem('oddballz.check')") == 'kept'
         page.evaluate("()=>{localStorage.setItem('petz-port.frame-rate','40');localStorage.setItem('petz-native.application.v1:check','kept');}")
         page.evaluate(PET); middle = page.evaluate(STORED); assert (middle['pets'], middle['petFiles']) == (1, 1), middle

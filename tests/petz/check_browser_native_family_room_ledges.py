@@ -1,4 +1,4 @@
-"""Family Room ledges and scenery look-at targets, on the production page (RF-7A38D582).
+"""Family Room ledges and scenery look-at targets, on the production page.
 
 The saved test male cat with the saved test female dog (--pets mixed, the default) or the
 saved test cat pair (--pets cats; read-only copies, fresh browser storage) start through the
@@ -12,7 +12,7 @@ a ledge (48), and the objects their scripts looked at (+3384) and aimed at (+337
 Every 60 updates each pet's script look-at target (+3384) is pointed at the next of the
 room's scenery actors (Area +c6c Fire, +c70 Window, +c74 Snow, +c78 Rain, +c7c
 DayToCloudy), so PopScript 4826c0 asks that actor's +34 GetDrawPoint and +28
-draw rectangle as it did for the Window when the pet left a ledge (the owner's fault at
+draw rectangle as it did for the Window when the pet left a ledge (the reported fault at
 tick 416). The check fails on any native fault, and when no update was spent on a ledge.
 
 --runtime worker|main|both (default both), --pets mixed|cats, --updates N (default 3000), --report PATH."""

@@ -1225,7 +1225,7 @@ test('mounted playpen reuses one ImageData across timer frames and replaces it o
  f.observers[0]();assert.equal(f.images.length,2,'an unchanged stage size needs no replacement');
 });
 
-// Owner, 2026-11-21: "All menus should not stop the game." The frame loop once skipped its updates while any of these
+// No menu or window stops the game. The frame loop once skipped its updates while any of these
 // dialogs was open (and after a dispatcher opened one). The original's timer runs under its modal dialogs too.
 test('no open dialog holds the updates: the stage ticks on under every dialog that once paused it',async()=>{
  const f=fixture(),dialogs={},known=f.doc.getElementById;
@@ -1240,7 +1240,7 @@ test('no open dialog holds the updates: the stage ticks on under every dialog th
  assert.equal(f.callbacks.length,1,'one frame is asked for at a time');
 });
 
-// Owner, 2026-11-21: with "Mute when the game is in the background" unticked the game must keep playing in another
+// With "Mute when the game is in the background" unticked the game keeps playing in another
 // tab. A hidden page gets no animation frame: its updates come from the background ticker, counted on the same clock.
 test('a hidden page keeps its updates at the game\'s rate on the background ticker, puts nothing on the canvas and brings no burst back',async()=>{
  const f=fixture(),listeners=new Map();let time=0,ticker=null;
@@ -1273,7 +1273,7 @@ test('a hidden page keeps its updates at the game\'s rate on the background tick
  assert.equal(f.callbacks.length,1);
 });
 
-// Owner, 2026-11-22: "The game running speed is not the same as the original game". Options > Game Speed
+// The game's running speed against the original's. Options > Game Speed
 // (web/oddballz/game-speed.js) is the time between two updates; an update is the same update at every speed.
 test('the playpen counts its updates by Game Speed, the original\'s 54.925 ms by default, and a seeded run is the same run at every speed',async t=>{
  t.mock.method(performance,'now',()=>0x1234*17);

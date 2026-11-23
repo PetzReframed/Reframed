@@ -59,7 +59,7 @@ ROOT = Path(__file__).parents[2]
 OUT = ROOT / 'local' / 'photo-capture'
 def read_postcard_frame_229():
     """Read the verified 24-bit DIB for the middle choice at strip index 1."""
-    path = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')) / 'Petz 5.exe'
+    path = Path(os.environ.get('PETZ_GAME_DIR', '')) / 'Petz 5.exe'
     with path.open('rb') as source:
         source.seek(6631688)
         frame = source.read(396618)
@@ -142,7 +142,7 @@ def postcards(page, poll, out, runtime, formats, files):
     assert out['currentDirectory'][0] == out['currentDirectory'][1], out  # OFN_NOCHANGEDIR (Flags 0xe): the upload leaves it
     page.screenshot(path=str(OUT / f'postcard-browsed-{runtime}.png'))
     # Save: the postcard (659760) under the next free name of the photo format, kept as a photo is: in the photo store
-    # (the Picture Gallery), and not handed to the computer (owner, 2026-11-22; the caller's download list stays empty).
+    # (the Picture Gallery), and not handed to the computer (the caller's download list stays empty).
     dib = bytes(run(page, formats.BLOCK, 'global659760')['bytes'])
     page.locator(f'{POSTCARD} [data-native-control-id="4"]').click()
     page.locator(POSTCARD).wait_for(state='detached', timeout=60000)

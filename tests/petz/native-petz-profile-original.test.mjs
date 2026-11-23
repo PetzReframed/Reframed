@@ -127,7 +127,7 @@ test('Petz Profile shows every Petz Info value of the saved test pets and keeps 
  const run=(id,answers)=>{const task=profile.procedureTask(dialog,0x111,id,0),seen=[];let step=task.next();while(!step.done){seen.push(step.value);step=task.next(answers.shift()(step.value));}assert.equal(answers.length,0,'every scripted answer used');return {result:step.value,seen};};
  draws=[0,0,0,0];profile.procedure(dialog,0x110,0,4);
  let renamed=run(0x523,[intent=>{assert.deepEqual([intent.kind,intent.id,intent.procedure,intent.param],['dialog',0xa0,NATIVE_ADOPTION_DIALOGS.name,2]);
-  assert.deepEqual([text(world.global658e10),text(world.global659104),text(world.global659424)],['Lass','Scottie','dvir01']);assert.equal(world.global658f24,4);assert.equal(shell.field550,base+1);return 0;}]);
+  assert.deepEqual([text(world.global658e10),text(world.global659104),text(world.global659424)],['Lass','Scottie','Player']);assert.equal(world.global658f24,4);assert.equal(shell.field550,base+1);return 0;}]);
  assert.equal(renamed.result,1);assert.equal(text(heap.bytes(rows,4*0x430+2,256)),'Lass');assert.deepEqual(files,[]);assert.equal(shell.field550,base);
  renamed=run(0x523,[()=>{world.global658e10.set(ansi('Lassie'));world.global659424.set(ansi('Owner Two'));return 1;},
   intent=>{assert.equal(intent.kind,'write');assert.equal(intent.relativePath,'\\Adopted Petz\\Lassie.pet');

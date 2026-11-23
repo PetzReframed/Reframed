@@ -12,7 +12,7 @@ from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 class NativeImportSkinSource(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        path=Path(os.environ.get('PETZ_GAME_DIR','D:/Others/Petz 5'))/'Petz 5.exe'
+        path=Path(os.environ.get('PETZ_GAME_DIR',''))/'Petz 5.exe'
         if not path.exists():raise unittest.SkipTest('Original Petz 5 executable required')
         cls.pe=pefile.PE(str(path))
         cls.md=Cs(CS_ARCH_X86,CS_MODE_32)

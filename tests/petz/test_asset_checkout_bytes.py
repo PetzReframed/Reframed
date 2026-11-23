@@ -61,8 +61,8 @@ class AssetCheckoutBytesTests(unittest.TestCase):
                                 actual = (checkout / name).read_bytes()
                                 self.assertEqual(actual, data, name)
                                 self.assertEqual(hashlib.sha256(actual).hexdigest(), hashlib.sha256(data).hexdigest(), name)
-                            expected_code = code if checkout_crlf == 'true' else code.replace(b'\r\n', b'\n')
-                            self.assertEqual((checkout / 'web/fixture.js').read_bytes(), expected_code)
+                            # Code is LF in every working tree, whatever core.autocrlf says (.gitattributes: eol=lf).
+                            self.assertEqual((checkout / 'web/fixture.js').read_bytes(), code.replace(b'\r\n', b'\n'))
 
 
 if __name__ == '__main__': unittest.main()

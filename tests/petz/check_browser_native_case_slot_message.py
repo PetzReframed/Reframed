@@ -1,4 +1,4 @@
-"""A press on a Case slot whose pet is out gives the original slot message (RF-8B0500E8).
+"""A press on a Case slot whose pet is out gives the original slot message.
 
 Production page, isolated empty profile per pet, PETZ_PIGS_BUNNIES on: Pick A Pet in the
 Adoption Center (4dddc0) picks a pet of the asked kind into the free slot (the game makes

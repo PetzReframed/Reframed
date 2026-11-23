@@ -95,7 +95,7 @@ test('IDOK stores every option, writes Weather Enabled and Day-Night Mode, saves
  const g=fixture();g.api.procedure('dlg',0x110,0,0);g.api.procedure('dlg',0x111,0x4fb,0);assert.equal(g.shell.field4fc,0);g.log.length=0;g.api.procedure('dlg',0x111,2,0);assert.deepEqual(g.log,[['write','Day-Night Mode',[2,0,0,0],4,3],['close',0]]);assert.equal(g.shell.field4fc,2);
  g.api.procedure('dlg',0x111,1,0);assert.equal(g.shell.field4fc,0);
 });
-// Port addition (owner, 2026-11-22): the options the game reads every time apply on the click.
+// Port addition: the options the game reads every time apply on the click.
 const LIVE_BOXES={0x3fb:0x3ef,0x3fd:0x3f1,0x404:0x3f2,0x40b:0x4f8};
 const click=(f,id,checked)=>{f.control(id).checked=checked;f.api.procedure('dlg',0x111,id,0);}; //BS_AUTOCHECKBOX: the box is toggled before BN_CLICKED
 test('live apply: a click on Mouse Holes Closed, On-screen Tips, Petz Door Locked or Weather Effects writes its Shell byte at once',()=>{

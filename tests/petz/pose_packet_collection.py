@@ -38,7 +38,7 @@ def collect(session, native, observation, folder):
                 raise ValueError(error)
             if selected is None:
                 pets=native(session.page, observation)['pets']
-                mother=next((p for p in pets if p['name']=='Pigo' and p['inArea']),None)
+                mother=next((p for p in pets if p['name']=='Sow' and p['inArea']),None)
                 child=next((p for p in pets if mother and p['inArea'] and p['carriedById']==mother['id']),None)
                 if child:
                     selected=[mother['id'],child['id']]
@@ -50,4 +50,4 @@ def collect(session, native, observation, folder):
                         out.write(packet)
                 return selected
         session.page.wait_for_timeout(250)
-    raise AssertionError(f'No matching verified Pigo/piglet checkpoints within 60 seconds; selected={selected}')
+    raise AssertionError(f'No matching verified sow/piglet checkpoints within 60 seconds; selected={selected}')

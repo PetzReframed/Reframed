@@ -11,7 +11,7 @@ from urllib.request import urlopen
 
 from server.shared.server import PetzHTTPServer, handler_for, STATIC, WEB_ROOT
 
-PETZ5 = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
+PETZ5 = Path(os.environ.get('PETZ_GAME_DIR', ''))
 ROUTES = {'/shared/browser-picture-jxl.js': 'text/javascript; charset=utf-8',
           '/shared/browser-picture-codec-slots.js': 'text/javascript; charset=utf-8',
           '/shared/browser-picture-keep.js': 'text/javascript; charset=utf-8', '/shared/browser-picture-keep-worker.js': 'text/javascript; charset=utf-8',

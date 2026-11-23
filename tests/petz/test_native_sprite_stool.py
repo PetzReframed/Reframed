@@ -25,7 +25,7 @@ MODULE_BODIES={
 class StoolSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  root=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+  root=Path(os.environ.get('PETZ_GAME_DIR',''))
   cls.path=root/'Resource/Toyz/Short Stool.toy'
   if not cls.path.is_file():raise unittest.SkipTest('Original Short Stool required')
   cls.pe=pefile.PE(str(cls.path));cls.exe=pefile.PE(str(root/'Petz 5.exe'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)

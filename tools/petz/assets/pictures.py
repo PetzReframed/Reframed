@@ -279,7 +279,7 @@ def encoder() -> Path | None:
     where = tools()
     if where is None and os.environ.get(VENDORED) != "vendored":
         raise PictureError("storing a picture as JPEG XL needs libjxl's cjxl and djxl (version 0.12): set PETZ_JXL_TOOLS to "
-                           r"their folder, for example C:\Tools\libjxl-0.12.0\x64-windows-static\bin, or pass --jxl-tools DIR")
+                           "their folder, or pass --jxl-tools DIR")
     return where
 
 

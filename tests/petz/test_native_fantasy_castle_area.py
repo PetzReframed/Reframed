@@ -15,7 +15,7 @@ from server.petz.native_fantasy_castle_inventory import INVENTORY
 from server.petz.native_fantasy_castle_resources import native_fantasy_castle_resource_packet
 
 BASE = 0x10000000
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
 BODIES = {  # rva: (byte count, sha256)
     0x11f0: (0x5, '0f0d08009759d20417f735a3838cc26c59c4dcc4b8edf12c9e0275abeb03b6e3'),  # KnightHostHead GetClassID: mov ax,0xd1
     0x1200: (0x29, '913e45c92fe27f7c06b0cfd9a62cd4db3d2f193571fc1fbabc6e73b99ab6d2b4'),  # head deleting destructor
@@ -79,6 +79,7 @@ SPRITES = {'armor': (0x4cc0, 0x4c8c, 0x4c7c, 0x4c6c, (0x4fac, -0x130, 0x3b40), (
                     {0x0: 0x1f30, 0x188: 0x1f20, 0x2d8: 0x1fd0}, {0x8: 0x1fa0})}
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class FantasyCastleAreaEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

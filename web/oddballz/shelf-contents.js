@@ -5,8 +5,9 @@ import {pointOddballzPhysicalToy} from './grub-jar.js';
 import {dirtyOddballzPhysicalOwner,initializeJackHead,putOddballzPhysicalInShelf,setOddballzPhysicalHolder} from './physical-owner.js';
 import {remapOddballzFlavorFrames,remapOddballzFoodTube} from './food-filmstrip.js';
 import {paintOddballzBall} from './ballz.js';
+import {oddballzUnits,tellOddballzCreatures} from './units.js';
 
-const ids=[16,17,18,19,20,21,22,24,25,15,26,23,32];
+const ids=[16,17,18,19,20,21,22,24,25,15,26,23,32],NO_EGGS=Object.freeze([]);
 // 1150:3cf7. Slots 9/10 (Jar and Switch) and the picker/egg slots have no case.
 export function cleanupOddballzShelfToys(w){
  for(const slot of [0,1,2,3,4,5,6,7,8,11]){
@@ -46,8 +47,11 @@ export function refreshOddballzShelfPaint(w){
   dirtyOddballzPhysicalOwner(shelf);
  }
  const flavor=s16(selector+1);
- const id=w.cat.field9223===flavor?13:w.cat.field9225===flavor?14:0;
- if(id){w.event(id);w.brain?.recordEvent(id,flavor);}
+ // Port addition (units.js): each creature has its own favourite and poison flavor.
+ for(const u of oddballzUnits(w)){
+  const id=u.cat.field9223===flavor?13:u.cat.field9225===flavor?14:0;
+  if(id){u.event(id);u.brain?.recordEvent(id,flavor);}
+ }
 }
 // 11a8:098a reads global row 0x32. Keep the native refresh for every
 // selection. Persist a changed choice or an explicit retry of a failed one.
@@ -75,10 +79,10 @@ export function tickOddballzShelfHandEdges(w){
  const shelf=w.shelf,edge=oddballzSpriteEdges(shelf);
  if(edge.dropped||(!shelf.was.field7e47&&shelf.field7e47)){
   shelf.fielda7=1;
-  if(edge.dropped){w.cursor(0,0);w.event(shelf.speed>50?4:3);}
+  if(edge.dropped){w.cursor(0,0);tellOddballzCreatures(w,shelf.speed>50?4:3);}
  }else if(edge.grabbed||edge.grabbedRight){
   shelf.fielda7=0;
-  if(edge.grabbed){w.cursor(1,1);w.event(2);}
+  if(edge.grabbed){w.cursor(1,1);tellOddballzCreatures(w,2);}
  }
 }
 export function pointOddballzShelf(w){
@@ -103,7 +107,9 @@ function checkCratePress(w){
    const r=slots[i];
    if(x<r.left||x>r.right||y<r.top||y>r.bottom)continue;
    if(!crate.eggs.some(egg=>egg.tray===crate.tray&&egg.slot===i-12))continue;
-   if(home[i]&&crate.out.length<crate.most)return;
+   // Port addition (units.js): where several may be out, the empty slot of an egg that is out says nothing until
+   // the most are out; tip 9047 ("first drop this one in the funnel") would not be true before that.
+   if(crate.out.length<crate.most&&(home[i]||crate.most>1))return;
    tip=9047;break;
   }
  }
@@ -184,11 +190,11 @@ export function pointOddballzShelfButtons(w,staticButtons=null){
    shelf.buttonOutside=false;dirtyShelfSlot(shelf,r);
    if(i===0){
     // 1150:142b..1496. The shelf announces event 10 before opening Help.
-    if(inside&&help){w.event(10);shell.field4=6;w.shelfSound.buttonClick(w.random.next()%2===0);}
+    if(inside&&help){tellOddballzCreatures(w,10);shell.field4=6;w.shelfSound.buttonClick(w.random.next()%2===0);}
    }else if(inside&&i===1){
     // 1150:1499..152b. Shell stores both identifiers zero-based.
     const egg=w.crate.out[0];
-    w.event(11);shell.field4=15;shell.field20c=egg?egg.tray-1:-1;shell.field20e=egg?.slot??-1;
+    tellOddballzCreatures(w,11);shell.field4=15;shell.field20c=egg?egg.tray-1:-1;shell.field20e=egg?.slot??-1;
     w.shelfSound.buttonClick(w.random.next()%2===0);
    }else if(i===2){
     // 1150:152c..166c, the retail branches (DS:82e0 set). The release left the frame at 0 (back to the window:
@@ -196,8 +202,8 @@ export function pointOddballzShelfButtons(w,staticButtons=null){
     // 0x2349). Both clear the pop-up's hover count (+8259). Neither draws a random number.
     if(inside&&size){
      shelf.field8259=0;
-     if(offsets[i]===0){shell.field4=10;w.event(8);w.shelfSound?.setFullScreen(false);}
-     else{shell.field4=9;w.shelfSound?.setFullScreen(true);w.event(7);w.resolveSprite(30)?.showTip?.(0x2349);}
+     if(offsets[i]===0){shell.field4=10;tellOddballzCreatures(w,8);w.shelfSound?.setFullScreen(false);}
+     else{shell.field4=9;w.shelfSound?.setFullScreen(true);tellOddballzCreatures(w,7);w.resolveSprite(30)?.showTip?.(0x2349);}
     }
    }else if(i===4){
     if(inside&&camera)shell.field4=7;
@@ -215,7 +221,7 @@ export function pointOddballzShelfButtons(w,staticButtons=null){
      shelf.field7f77=Number(!minimized);
     }
     shelf.field7f75=1;
-    w.event(minimized?5:6);w.shelfSound.setShelfMinimized(minimized);
+    tellOddballzCreatures(w,minimized?5:6);w.shelfSound.setShelfMinimized(minimized);
    }else if(inside&&i>=10){
     const count=oddballzEggTrayCount(w.crate);
     w.crate.tray=1+(w.crate.tray-1+(i===10?-1:1)+count)%count;
@@ -341,6 +347,8 @@ export function publishOddballzShelfContents(shelf,drawRect,context){
   return owner;
  };
  const limbo=resolve(3);
+ // Port addition (units.js): the egg sprites of the creature units after the first follow the one egg (type 14).
+ const otherEggs=context.otherEggs?.()??NO_EGGS;
  const open=shelf.field7f73!==0,crateOpen=open&&shelf.field7f77!==0;
  const buttonCount=open?(crateOpen?13:10):7,slotCount=open?(crateOpen?25:13):0;
  const lights=resolve(26).field7f73;
@@ -373,6 +381,10 @@ export function publishOddballzShelfContents(shelf,drawRect,context){
   for(const id of ids)migrate(id,from,to);
   if(opening&&shelf.field7f77!==0)migrate(14,limbo,shelf);
   else migrate(14,shelf,limbo);
+  for(const egg of otherEggs){
+   const [eggFrom,eggTo]=opening&&shelf.field7f77!==0?[limbo,shelf]:[shelf,limbo];
+   if(egg.holder===eggFrom)setOddballzPhysicalHolder(egg,eggTo,context);
+  }
  }
  for(let i=0;i<ids.length;i++){
   const id=ids[i];layout.home[i]=Number(resolve(id).holder===shelf||resolve(id).holder===limbo);
@@ -394,7 +406,10 @@ export function publishOddballzShelfContents(shelf,drawRect,context){
    }
   }
   if(unsorted)trayEggs.sort((a,b)=>a.slot-b.slot);
-  for(let i=0;i<Math.min(5,out.length);i++){
+  // The original's list of eggs out has five entries (1150:3033) and this loop reads five. Port addition (units.js):
+  // where the playpen allows more than five out (crate.most), the list holds as many and all of them are read.
+  const listed=context.crate.most>5?out.length:Math.min(5,out.length);
+  for(let i=0;i<listed;i++){
    const egg=out[i];
    if(egg.tray===tray&&Number.isInteger(egg.slot)&&egg.slot>=0&&egg.slot<12)layout.home[13+egg.slot]=0;
   }
@@ -410,5 +425,9 @@ export function publishOddballzShelfContents(shelf,drawRect,context){
  }
  if(resolve(14).holder===shelf)publish(resolve(14),layout.crateBounds);
  else if(resolve(14).holder===resolve(3))publish(resolve(14),drawRect);
+ for(const egg of otherEggs){
+  if(egg.holder===shelf)publish(egg,layout.crateBounds);
+  else if(egg.holder===limbo)publish(egg,drawRect);
+ }
  return layout;
 }

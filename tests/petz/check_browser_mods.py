@@ -367,6 +367,7 @@ def run(browser, origin, runtime, out, fixtures, host, served, restore_skin_only
     page = None
     try:
         save('engine-upgrade', **engine_upgrade_controls(browser, origin, fixtures))
+        served.clear()  # that stage opened the Mods window on this server; step 1 counts what this start alone loads
         page, errors, poll, tick = start(context, origin, runtime)
         assert ('worker' if application_worker(page) else 'main') == runtime
         session = Session.__new__(Session)

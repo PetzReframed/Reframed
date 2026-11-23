@@ -50,6 +50,8 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
    if(typeof debug.testCrash==='function')actions.appendChild(button(p,i18n?.t('debug.testCrash')??'Test crash report',()=>debug.testCrash(),()=>debug.canTestCrash?.()!==false));
    actions.appendChild(button(p,t('debug.copy'),async()=>{const text=String(await debug.diagnosticsText());if(!isActive())return;diagnostics.value=text;try{const clipboard=doc.defaultView?.navigator?.clipboard;if(!clipboard?.writeText)throw Error('Clipboard unavailable');await clipboard.writeText(text);if(isActive())summary.textContent=t('debug.copied');}catch{if(!isActive())return;diagnostics.focus();diagnostics.select();summary.textContent=t('debug.selected');}}));
    // Shows or hides the page's touch bar whatever the device reports, until the page is reloaded.
+   // Opens the backup reminder at once, whatever its clock and General Options' Backup reminders say; this panel closes (shared/browser-backup-reminder.js).
+   if(typeof debug.backupReminder==='function')actions.appendChild(button(p,t('debug.backupReminder'),()=>debug.backupReminder()));
    if(debug.touchControls){const touch=input(p,i18n?.t('debug.touchControls')??'Show phone controls','checkbox');touch.checked=debug.touchControls.shown();touch.addEventListener('change',()=>{if(isActive()&&!touch.disabled)debug.touchControls.set(touch.checked);});}
    p.body.appendChild(diagnostics);
    const resetLabel=node('label',t('debug.resetLabel')),scope=node('select');scope.setAttribute('aria-label',t('debug.resetScope'));scope.className='nd-combo';scope.style.maxWidth='100%';

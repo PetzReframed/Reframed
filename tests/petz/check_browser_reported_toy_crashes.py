@@ -1,9 +1,9 @@
-"""Owner-reported Family Room game stops, replayed with real input on the production page.
+"""Reported Family Room game stops, replayed with real input on the production page.
 
 reported-bugs.md (2026-10-31, worker runtime, Family Room):
-- RF-10B37C28: the held Vacuum over a Sunflower seed reached the seed's +6c;
-- RF-860D01E3: picking up the Cuckoo Clock reached its +40;
-- RF-A9DAE0C5: dropping a Cat Night Light on the wall outlet ran its scene query.
+- the held Vacuum over a Sunflower seed reached the seed's +6c;
+- picking up the Cuckoo Clock reached its +40;
+- dropping a Cat Night Light on the wall outlet ran its scene query.
 
 Empty roster, isolated browser storage, the page's Cheat Options "Unlock
 supported toys" button for the Case rows. No actor, flag, timer or RNG result is
@@ -74,7 +74,7 @@ def run(browser,origin,runtime):
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
   assert state()['roster']==0
 
-  # RF-860D01E3: the Family Room's own Cuckoo Clock, carried by the cursor and put back on the wall.
+  # The Family Room's own Cuckoo Clock, carried by the cursor and put back on the wall.
   clocks=[c for c in state()['clocks']if c['module']=='Toyz/Cuckoo Clock.toy'and c['inArea']];assert len(clocks)==1,state()['clocks'];token=clocks[0]['token']
   clock=lambda:next(c for c in state()['clocks']if c['token']==token)
   before=clock();pickup(clock);path=[]
@@ -84,13 +84,13 @@ def run(browser,origin,runtime):
   drop(340,160);after=clock();assert not after['held'],after
   result['clock']={'before':before['rect'],'carried':path,'after':after['rect'],'group':after['group']};progress('clock-moved',**result['clock'])
 
-  # RF-A9DAE0C5: a Cat Night Light from the Case, released slowly over the wall outlet.
+  # A Cat Night Light from the Case, released slowly over the wall outlet.
   from_case('Cat Night Light.toy');lights=lambda:[c for c in state()['clocks']if c['module']=='Toyz/Cat Night Light.toy']
   assert any(c['held']for c in lights()),lights();ox,oy=centre(OUTLET);move(ox,oy,16);wait(20);page.mouse.up();wait(20)
   light=[c for c in lights()if c['inArea']];assert len(light)==1 and not light[0]['held'],lights()
   result['nightLight']=light[0];progress('night-light-dropped',light=light[0])
 
-  # RF-10B37C28: a Sunflower seed on the floor and the held Vacuum's nozzle over it.
+  # A Sunflower seed on the floor and the held Vacuum's nozzle over it.
   from_case('Sunflower Seeds.toy');drop(620,520)
   assert [x for x in state()['boxes']if x['module']==SEEDS and x['inArea']],state()['boxes']
   inside=[x for x in state()['seeds']if x['module']==SEEDS and not x['inArea']];assert inside,state()['seeds'];seed_token=inside[-1]['token']

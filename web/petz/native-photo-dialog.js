@@ -43,7 +43,7 @@ import {createNativePostcardDialog,NATIVE_POSTCARD_DIALOG} from './native-postca
 // and 0x85d (the pets changed). 417920 checks the drive (GetDriveTypeA,
 // GetDiskFreeSpaceA) before WriteDIB 43cd10. Messages 401220/4012c0/401380.
 // Globals: the photo 65975c and the camera bitmap 658fcc (loader zero).
-// Port changes (owner, 2026-11-15; the dialog's boxes are browser-photo-format-settings.js's):
+// Port changes (the dialog's boxes are browser-photo-format-settings.js's):
 // - Every photo is kept. Auto Save (Shell +3e4) is no longer read or shown: each photo taken is saved at once
 //   as the first free PetzPix\petz<n> file by the original's own Auto Save step (so it is in the Picture
 //   Gallery), and the dialog then opens with it, as it did with Auto Save off. The dialog has no Save or Cancel
@@ -59,7 +59,7 @@ const TITLE=0x158c,PREFIX=0x1589;
 // 418900 Take Other Petz (type 1): the scene's pets in roster row order (a row's +0 id against the pet's +3694), then
 // the host characters (AmIHostChar 4cfe90, +930). The original takes the first host and stops, so a second host would
 // read its uninitialized slot; every host follows here, in scene order (Most hosts at once, native-room-host-list.js).
-// Port change (owner, 2026-11-22): more than two pets can be out here, and the step after the last pet is the first
+// Port change: more than two pets can be out here, and the step after the last pet is the first
 // again, so the button reads Take Next Petz Photo (its caption is the catalog's, browser-native-resource-labels.js).
 export function nativePhotoPetOrder(count,rowIds,petId,isHost){const order=[];for(const id of rowIds)for(let i=0;i<count;i++)if(petId(i)===id){order.push(i);break;}for(let i=0;i<count;i++)if(isHost(i))order.push(i);return order;}
 export function createNativePhotoDialog(world){
@@ -371,7 +371,7 @@ export function createNativePhotoDialog(world){
     query(pets,NATIVE_PET_SCENE_PREDICATE,8);
     {const d=dlg();d.field34=(d.field34+1)|0;}
     const target=()=>heap().readPointer(shell(),0x2c8),setTarget=pet=>heap().writePointer(shell(),0x2c8,pet);
-    // Port addition (owner, 2026-11-15): with nothing to photograph the camera opens its dialog without a photo (no
+    // Port addition: with nothing to photograph the camera opens its dialog without a photo (no
     // shutter, no capture, no pet told of a photo) where the original only gave message 0x20 or 0x47, so the camera's
     // options can be changed without a pet: the size line says that no Petz are out (sizeText), the Take buttons are
     // disabled by the dialog's own rule for no pets (initialize) and Save stores the options alone (command). A Take
@@ -436,7 +436,7 @@ export function createNativePhotoDialog(world){
  // Port addition: a dialog opened without a photo (photoTask) says why instead, with the camera's own message for no
  // pets (error 0x20: string 0x15df + the code, as ErrorMessage 401000 loads it; the one for hidden pets does not fit).
  function sizeText(h){automatic(0x200,(raw,m)=>{const format=m.bytes(raw,0,0x100),out=m.bytes(raw,0x100,0x100);if(world.browserPhotoDialogEmpty){string(0x15ff,out,0x100);call('setDlgItemTextA',h,0x455,out);return;}const kept=world.browserPhotoKept?world.getBrowserPhotoKeptText?.():null;if(typeof kept==='string'&&kept.length<0x100){put(out,kept);call('setDlgItemTextA',h,0x455,out);return;}string(0x1b5e,format,0x100);const size=nil(zero('global65975c'))?0:call('globalSize',world.global65975c);let used=false;put(out,text(format).replace(/%(%|d)/g,(_m,c)=>{if(c==='%')return '%';if(used)fail('one photo size argument');used=true;return String(Math.floor((size>>>0)/1000));}));call('setDlgItemTextA',h,0x455,out);});}
- // Port change (owner, 2026-11-22): Take Both Petz Photo (0x41e, type 2) frames every pet, so with more than two pets
+ // Port change: Take Both Petz Photo (0x41e, type 2) frames every pet, so with more than two pets
  // out it reads Take All Petz Photo, and Take Both Petz Photo again when two are left (WM_SETTEXT, where the buttons
  // are enabled: WM_INITDIALOG and 0x85d).
  const allCaption=(h,count)=>automatic(0x20,(raw,m)=>{const out=m.bytes(raw,0,0x20);put(out,count>2?'Take A&ll Petz Photo':'Take &Both Petz Photo');call('setDlgItemTextA',h,0x41e,out);});

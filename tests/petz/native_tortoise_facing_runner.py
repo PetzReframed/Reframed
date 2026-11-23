@@ -4,7 +4,8 @@ identity, native viewport, rectangle, heading, film and held state are sampled.
 Optional original factory spawn is explicitly controlled setup; no facing,
 state, animation, clock or RNG overrides and no repaint/retirement operations.
 """
-import sys,pathlib,json,time,threading,hashlib,struct,zlib,argparse
+import os,sys,pathlib,json,time,threading,hashlib,struct,zlib,argparse
+if not os.environ.get('PETZ_GAME_DIR'):sys.exit('Set PETZ_GAME_DIR to the original Petz 5 folder.')
 ROOT=pathlib.Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 from playwright.sync_api import sync_playwright
 from tests.petz.native_tortoise_facing_oracle import stationary_window
@@ -23,7 +24,7 @@ parser.add_argument('--child',action='store_true')
 args=parser.parse_args();RUNTIME=args.runtime;OUT=args.out.resolve();assert args.child or not OUT.exists(),'Fresh output required';OUT.mkdir(parents=True,exist_ok=args.child)
 STATE=r'''(R,C,G)=>{const {world:w,heap:h}=R.owners,a=w.global66a820.fieldc98,sh=w.getShlGlobals();if(!a)return{tick:R.snapshot().tick,tortoise:null};if(G.tortoiseFacingOwner&&G.tortoiseFacingOwner!==a)throw Error('Original Tortoise allocation changed');const s=a.execution,b=h.bytes(a),d=new DataView(b.buffer,b.byteOffset,b.length),client=R.owners.windows.clientElement(sh.field540),r=client.getBoundingClientRect(),cs=w.global66ab54.execution;return{tick:R.snapshot().tick,viewport:[sh.field2ac.left,sh.field2ac.top,sh.field2ac.right,sh.field2ac.bottom],mouse:[sh.field2f8,sh.field2fc],caseRect:[cs.field140,cs.field144,cs.field148,cs.field14c],tortoise:{sameOriginalOwner:G.tortoiseFacingOwner===a,token:h.token(a),module:s.field0.module.container,rva:s.field0.rva,rect:[s.field140,s.field144,s.field148,s.field14c],state:s.field3c6c,held:s.field3c38===w.global66a338,heading:d.getFloat64(0x3c78,true),film:h.token(s.field3c24),left:h.token(s.field3c80),right:h.token(s.field3c84),frame:s.field3c24.field112},transform:{left:r.left,top:r.top,sx:r.width/client.clientWidth,sy:r.height/client.clientHeight}};}'''
 
-evidence={};files=sorted(set(list((ROOT/'web').rglob('*.js'))+list((ROOT/'web').rglob('*.wasm'))+list((ROOT/'web/content').rglob('*.json'))+list((ROOT/'server').rglob('*.py'))+list((ROOT/'tests').rglob('*.py'))+[pathlib.Path(__file__),pathlib.Path(__file__).with_name('check_browser_native_tortoise_facing.py'),pathlib.Path(__file__).with_name('native_tortoise_facing_oracle.py'),pathlib.Path(r'D:/Others/Petz 5/Resource/Toyz/Desert Tortoise.toy')]));pin=lambda:{str(x):hashlib.sha256(x.read_bytes()).hexdigest() for x in files};before=pin();page=None;cleanup_errors=[]
+evidence={};files=sorted(set(list((ROOT/'web').rglob('*.js'))+list((ROOT/'web').rglob('*.wasm'))+list((ROOT/'web/content').rglob('*.json'))+list((ROOT/'server').rglob('*.py'))+list((ROOT/'tests').rglob('*.py'))+[pathlib.Path(__file__),pathlib.Path(__file__).with_name('check_browser_native_tortoise_facing.py'),pathlib.Path(__file__).with_name('native_tortoise_facing_oracle.py'),pathlib.Path(os.environ['PETZ_GAME_DIR'])/'Resource/Toyz/Desert Tortoise.toy']));pin=lambda:{str(x):hashlib.sha256(x.read_bytes()).hexdigest() for x in files};before=pin();page=None;cleanup_errors=[]
 (OUT/'checker.py').write_bytes(pathlib.Path(__file__).read_bytes());(OUT/'oracle.py').write_bytes(pathlib.Path(__file__).with_name('native_tortoise_facing_oracle.py').read_bytes());(OUT/'pins-before.json').write_text(json.dumps(before,indent=2),encoding='utf8')
 
 def record_close(stage,x):

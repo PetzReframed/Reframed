@@ -33,7 +33,7 @@ async function boot(store){
  Object.assign(world,createNativeLnzSaveStreamPlatform(world).hostServices);
  const surface=createBrowserSurfacePlatform(heap),window={};surface.bindWindow(window,{canvas:{width:160,height:160},createImageData:(w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),putImageData(){throw Error('loading publishes no frame');}});surface.setDesktopWindow(window);Object.assign(world,surface.hostServices,createNativePaletteGlobals());
  installBrowserPalettePlatform(world,createBrowserPalettePlatform({surface,systemColors:Array.from({length:20},(_,i)=>i*0x0a0a0a)}));
- const palette=fs.readFileSync((process.env.PETZ_GAME_DIR??'D:/Others/Petz 5')+'/Petz 5.exe').subarray(8233768,8233768+1630);assert.equal(createHash('sha256').update(palette).digest('hex'),NATIVE_PALETTE_SOURCE.bitmapSha256);
+ const palette=fs.readFileSync(process.env.PETZ_GAME_DIR+'/Petz 5.exe').subarray(8233768,8233768+1630);assert.equal(createHash('sha256').update(palette).digest('hex'),NATIVE_PALETTE_SOURCE.bitmapSha256);
  world.getNativeApplicationPaletteSource=()=>new Uint8Array(palette);world.loadCursorA=()=>({id:32514});world.setCursor=()=>({id:32512});createNativePaletteState(world,world).ensurePalette();
  const files=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz','C:\\Petz\\Adopted Petz'],currentDirectory:'C:\\Petz'});Object.assign(world,files.hostServices);
  const persistence=await createBrowserNativePetPersistence({store,filesystem:files,now:()=>Date.UTC(2026,10,1)});
@@ -44,6 +44,7 @@ async function boot(store){
 // The stored pet is a male cat the test adopts through the port's code (native-built-pet-fixture.js); no saved pet file is read.
 test('two stored copies of one pet: startup gives one a new ID and saves it under its own file name',async context=>{
  if(!nativeBuiltPetAvailable()){context.skip('Imported originals and project Python required');return;}
+ if(!process.env.PETZ_GAME_DIR){context.skip('Set PETZ_GAME_DIR for original evidence');return;}
  const built=await buildNativePet({name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:33}),original=built.bytes.slice(),id=original[0]|original[1]<<8,stat=built.stat;
  const store=memoryStore(NAMES.map(name=>({key:name.toLowerCase()+'.pet',name:name+'.pet',path:directory+name+'.pet',stat,bytes:original})));
  // The synchronous entry cannot complete: its re-ID save must wait for a durable write.

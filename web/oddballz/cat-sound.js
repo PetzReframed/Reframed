@@ -1,6 +1,7 @@
 import {createOddballzSoundOwner} from './sound-queue.js';
 import {playOddballzPhysicalSound} from './physical-owner.js';
 import {bindOddballzScriptSound} from './script.js';
+import {oddballzUnitsOut} from './units.js';
 
 // 1068:13d3 constructs +23a9 only if absent. 10c0:1a22 then selects
 // the live model's [+230d] table on each startup or reload.
@@ -9,6 +10,10 @@ export function initializeOddballzCatSound(world){
  if(!cat.sound){
   const context=shelfSound.soundContext;
   cat.sound=createOddballzSoundOwner(context.shared,{...context,random});
+  // Port addition (units.js): while two or more creatures are out, a creature's stop (its script's, the hand's
+  // lift) silences its own sounds and not the other creatures', the toys' or the Pop Box's. One creature out stops
+  // the device, as the original's one Cat does.
+  cat.sound.ownSamplesOnly=()=>oddballzUnitsOut(world).length>1;
  }
  const path=cat.being.model.sounds.toLowerCase();
  cat.sound.setup(scene.catSoundTables.get(path)??null,'');
@@ -32,10 +37,11 @@ export function playOddballzCatSound({cat,shell},id){
 
 // 10e0:0dd6 (+230) replaces the Cat table with the selected egg's
 // *_snd.txt, then admits the request from Cat +983b on the same device.
-export function playOddballzEggVoice({cat,scene,shelfSound,shell},code,id){
+export function playOddballzEggVoice({cat,scene,shelfSound,shell,unit},code,id){
  if(cat.sound&&scene.catSoundTables){
   const lower=code.toLowerCase();
-  shelfSound.selectEgg(code);
+  // Port addition (units.js): a unit after the first selects its egg beside the others' (shelf-sound.js).
+  if(unit)shelfSound.selectEgg(code,unit);else shelfSound.selectEgg(code);
   cat.sound.setup(scene.catSoundTables.get('\\ptzfiles\\odd\\'+lower+'\\'+lower+'_snd.txt')??null,'');
   const d=cat.sound.requestDefaults,request=cat.eggVoiceRequest??={};
   Object.assign(request,{loop:d.field3a,pan:d.field3c,pitch:d.field40,volume:d.field44,id,filenameFlag:0});
@@ -57,6 +63,7 @@ export function initializeOddballzTrayVoices(w){
  const newEggSlots=[];
  if(!w.debugWord){
   for(const egg of eggs){
+   if(egg.key)continue; // Port addition (egg-copies.js): a copy the player made is no newly installed egg.
    const slot=egg.slot-1,key=egg.tray+'/'+slot+'/137';
    if((integers?.get(key)??1)===0)continue;
    newEggSlots.push({tray:egg.tray,slot});

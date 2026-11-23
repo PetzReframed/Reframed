@@ -1,4 +1,4 @@
-// Local Files in Oddballz, the game's side (port addition; owner, 2026-11-21: a player's files use the same system as
+// Local Files in Oddballz, the game's side (port addition: a player's files use the same system as
 // Petz 5's, and inside the game only converted forms). A player's own Pop Box songs are kept in the Local Files store
 // both games share (../shared/browser-local-files-store-core.js), in a database of this game's own
 // (storage.js ODDBALLZ_LOCAL_FILES_DATABASE, "oddballz.local-files.v1"), with this game's table of kinds
@@ -27,7 +27,7 @@
 //   browser's settings, which a backup carries). A starting playpen with none ticked opens no store and has the game's
 //   colours; with one it reads that file alone (loadOddballzTickedPalette). The colours are for the picture only
 //   (art.js oddballzShownPalette): the game's palette, its look-up and every index it draws stay as they are.
-//   It is read at a start only, as Petz 5's palettes are (owner, 2026-11-22): a tick changed in the window is the
+//   It is read at a start only, as Petz 5's palettes are: a tick changed in the window is the
 //   next start's, and the running playpen keeps its colours.
 // - Skinz and Toyz (the folders 'shelf' and 'toys', local-files-types.js): a player's pictures in place of the game's
 //   own filmstrips. The ticked ones' file names are a preference of the page (ODDBALLZ_PICTURES_PREFERENCE:

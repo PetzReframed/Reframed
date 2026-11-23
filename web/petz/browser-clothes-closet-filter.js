@@ -1,8 +1,8 @@
-// Port addition (owner request, 2026-11-11): a name search and a kind filter for the Salon's clothes
+// Port addition: a name search and a kind filter for the Salon's clothes
 // closet (Sprite_CClo, native-clothes-closet.js). Petz 5 has neither. While the closet runs input
 // (the Salon is the current Area) a strip in the closet's own colours fills the top of the
 // wardrobe's opening, between its two posts and under its crown, holding a search field and a list
-// of kinds; it is always shown (owner decision, 2026-11-11: no button opens it). Typing shows only the garments whose
+// of kinds; it is always shown (no button opens it). Typing shows only the garments whose
 // name (the row's LoadInfo +102, the module's STRINGTABLE 1001 name) contains the text, ignoring
 // case; a kind shows only the garments of that kind; both together apply. They are emptied and
 // hidden when the closet stops running input (another scene) and are never saved.

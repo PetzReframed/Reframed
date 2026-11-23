@@ -164,8 +164,10 @@ export function createOddballzTextTips(resources,context){
  };
  owner.tick=(world,invalidate)=>{
   if(s16(owner.field7f73)!==0){
-   if(world.cat.holder!==null)tickOddballzHeldCatTextTips(owner);
-   else tickLooseCatTextTips(owner,world);
+   // Port addition (units.js): with several creatures the tutorial follows the first one that is out, else the first.
+   const unit=world.allUnits?.length>1?world.allUnits.find(made=>made.cat.holder===null)??world.allUnits[0]:world;
+   if(unit.cat.holder!==null)tickOddballzHeldCatTextTips(owner);
+   else tickLooseCatTextTips(owner,unit);
   }
   finishOddballzTextTipsUpdate(owner,context,invalidate);
  };

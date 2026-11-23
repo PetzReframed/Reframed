@@ -74,7 +74,7 @@ class LegacyToyLoadInfoSourceTests(unittest.TestCase):
         self.assertCountEqual(source_ids[10178], [('Skateboard.toy', 0), ('Surprise.toy', 2)])
 
 
-PETZ4 = Path(os.environ.get('PETZ4_GAME_DIR', r'D:\Others\Petz 4')) / 'Petz 4.exe'
+PETZ4 = Path(os.environ.get('PETZ4_GAME_DIR', '')) / 'Petz 4.exe'
 
 
 @unittest.skipUnless(PETZ4.exists(), 'Original Petz 4 executable required')

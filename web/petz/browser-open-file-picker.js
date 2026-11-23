@@ -1,5 +1,5 @@
 import {createBrowserI18n} from '../shared/browser-i18n.js';
-import {installFilePickerStyle,browserCaptionMove} from '../shared/browser-classic-dialog-style.js';
+import {installFilePickerStyle,browserCaptionMove,browserDialogInGameArea} from '../shared/browser-classic-dialog-style.js';
 import {browserPictureFromPng,browserPictureFromJxl} from './browser-picture-picker.js';
 import {canStageBrowserFilename,nativeStorageName} from '../shared/browser-storage-filename.js';
 // The page's answer to a native GetOpenFileNameA ({kind:'open-file'}, File >
@@ -21,7 +21,8 @@ export function browserOpenFileFilter(filter){
  const accept=[...new Set(rows.flatMap(r=>r.patterns).filter(p=>/^\*\.[^*?.]+$/.test(p)).map(p=>p.slice(1).toLowerCase()))];
  return{rows,accept:accept.join(',')};
 }
-// The caption moves the dialog inside area, the game area (browserCaptionMove).
+// The dialog opens in the middle of area, the game area (browserDialogInGameArea), and its caption moves it inside it
+// (browserCaptionMove).
 export function createBrowserOpenFilePicker({container,area=container,i18n=createBrowserI18n()}){
  const doc=container.ownerDocument,{t}=i18n;let active=null;
  function open(intent){
@@ -50,7 +51,7 @@ export function createBrowserOpenFilePicker({container,area=container,i18n=creat
      selected=intent.multiple?read:read[0];use.disabled=false;
     }catch(error){if(active===dialog&&current===version)status.textContent=error.message;}});
    use.addEventListener('click',()=>{if(selected)finish(selected);});cancel.addEventListener('click',()=>finish(null));dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});
-   try{dialog.showModal();input.focus();}catch(error){active=null;dialog.remove();reject(error);}
+   try{dialog.showModal();browserDialogInGameArea(dialog,()=>area);input.focus();}catch(error){active=null;dialog.remove();reject(error);}
   });
  }
  return{open};

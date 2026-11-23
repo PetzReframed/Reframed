@@ -3,8 +3,8 @@ import {createNativeLnzAddBallSections} from './native-lnz-add-ball-sections.js'
 import {createNativeLnzLinesPaint} from './native-lnz-lines-paint.js';
 import {createNativeLnzInputStream} from './native-lnz-texture-row.js';
 import {createNativeLnzTextOutput} from './native-lnz-text-output.js';
-// Bunny's three unused profiles as extra looks (port addition, owner decision
-// 2026-11-03; only with the pigs and bunnies switch, native-pigs-bunnies.js).
+// Bunny's three unused profiles as extra looks (port addition;
+// only with the pigs and bunnies switch, native-pigs-bunnies.js).
 // Pink remains loadable for saved compatibility but is excluded from new adoption.
 // Bunny.cat ships BUNNYALBINO, BUNNYBROWN and BUNNYPINK unreferenced, without a
 // [Sounds] or [Little one] row, and their textures sit in Petz 5 Rez.dll. At load
@@ -14,8 +14,11 @@ import {createNativeLnzTextOutput} from './native-lnz-text-output.js';
 // pet's stored LnZ seed, so a look survives saving. native-lnz-sections.js supplies
 // the merged text to a BN.lnz read, but a saved pet's own LnZ text comes first, so
 // bunnies made before keep their fur. The module bytes stay untouched.
+// Since 2026-11-23 a new bunny is one of these looks (white, albino, brown) or has a coat (native-bunny-coats.js):
+// a seed that is a coat code gets BN.lnz as that coat instead of the merged text.
 import {decodeNativeBase64} from './native-base64.js';
 import {NativeRandom} from './goal-selection.js';
+import {isNativeBunnyCoatSeed,nativeBunnyAdoptionChoice,nativeBunnyCoatText} from './native-bunny-coats.js';
 
 const LOOK_SECTIONS = ['[256 Eyelid Color]', '[Texture List]', '[Ballz Info]', '[Paint Ballz]', '[Add Ball]'];
 const LOOKS = ['BN', 'BUNNYALBINO', 'BUNNYBROWN', 'BUNNYPINK'];
@@ -104,14 +107,24 @@ function matchingTail(bytes) {
   }
   return Uint8Array.from(rows.join('\n'),c=>c.charCodeAt(0));
 }
+// The letter-A value (value % 4) that picks each classic look in the merged text: "#4.A" keeps label value % 4 + 1,
+// and the labels are 4 BN (white), 3 albino, 2 brown, 1 pink. Pink is not offered.
+const CLASSIC_LOOKS=Object.freeze({white:3,albino:2,brown:1});
+// The seed of a new bunny, from the seed its adoption drew (native-lnz-loading.js: only a drawn seed comes here).
+// native-bunny-coats.js says what the bunny is: a coat (the seed becomes its coat code) or one of the three
+// classic looks, which keeps an old-style seed: the first one at or after the drawn seed whose letter picks it.
 export function nativeBunnyAdoptionSeed(seed) {
+  if(isNativeBunnyCoatSeed(seed))return seed;
+  const choice=nativeBunnyAdoptionChoice(seed);
+  if(choice.classic===undefined)return choice.seed;
+  const wanted=CLASSIC_LOOKS[choice.classic];
   // The letter A entry is the 26th draw from seed+1. Use an independent CRT
   // instance: selecting an offered look consumes no additional game RNG.
   for(let offset=0;offset<1024;offset++){
     const candidate=(seed+offset)|0;if(candidate===0)continue;
     const random=new NativeRandom((candidate+1)>>>0);let sample;
     for(let i=0;i<26;i++)sample=random.next();
-    if(((sample>>2)%4)!==0)return candidate;
+    if(((sample>>2)%4)===wanted)return candidate;
   }
   throw Error('Native Bunny adoption could not select an enabled look.');
 }
@@ -136,6 +149,7 @@ export function createNativeBunnyLooks(packets, looks, {palette: resolvePalette}
   if (!looks || !packet) return undefined;
   const rows = packet.modules[0].resources;
   let merged,adoptionDepth=0,savedProfiles=null,savedExpected=null;
+  const coats=new Map();
   return { withAdoption(callback){adoptionDepth++;try{return callback();}finally{adoptionDepth--;}},
     adoptionSeed(name,seed){return adoptionDepth&&isBnLnz(name)?nativeBunnyAdoptionSeed(seed):seed;},
     repairSaved(name,bytes){
@@ -146,8 +160,17 @@ export function createNativeBunnyLooks(packets, looks, {palette: resolvePalette}
       if(!savedExpected){const resources=looks.resources.map(row=>({name:row.name,bytes:rowBytes(row)}));savedExpected=savedProfiles.map(profile=>materializedBunnyLook(profile,resources));}
       return repairMaterializedBunnyTail(bytes,savedExpected);
     },
-    text(name) {
+    text(name,seed) {
     if (!isBnLnz(name)) return null;
+    // A coat code (native-bunny-coats.js): BN.lnz as that coat. Every other seed, and a read without one, gets the merged looks.
+    if (isNativeBunnyCoatSeed(seed)) {
+      const code = seed >>> 0;
+      if (!coats.has(code)) {
+        if (coats.size >= 16) coats.clear();
+        coats.set(code, nativeBunnyCoatText(rowBytes(rows.find(row => row.type === 'LNZ' && row.name.toUpperCase() === 'BN')), code));
+      }
+      return coats.get(code);
+    }
     if (!merged) {
       let profiles = LOOKS.map(name => rowBytes(rows.find(row => row.type === 'LNZ' && row.name.toUpperCase() === name)));
       profiles=profiles.map((profile,i)=>i>=2?matchingTail(profile):profile);

@@ -47,7 +47,7 @@ test('word ids map to concepts, names and unknown words',()=>{
 });
 test('77 concept names',()=>{assert.equal(NATIVE_VOICE_CONCEPT_NAMES.length,77);assert.equal(NATIVE_VOICE_CONCEPT_NAMES[27],'shell');assert.equal(NATIVE_VOICE_CONCEPT_NAMES[76],'future49');});
 test('original Petz 5 vocabulary resources parse into the Petz 4 dictionary',context=>{
- const root=fileURLToPath(new URL('../..',import.meta.url)),python=`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`,game=process.env.PETZ_GAME_DIR??'D:/Others/Petz 5';
+ const root=fileURLToPath(new URL('../..',import.meta.url)),python=`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`,game=process.env.PETZ_GAME_DIR??'';
  if(!existsSync(python)||!existsSync(`${game}/Resource/Petz 5 Rez.dll`)){context.skip('Petz 5 installation and project Python required');return;}
  const result=spawnSync(python,['-c','import json,sys;from pathlib import Path;from server.petz.native_voice_resources import native_voice_resources;print(json.dumps(native_voice_resources(Path(sys.argv[1])/"Resource")))',game],{cwd:root,encoding:'utf8'});assert.equal(result.status,0,result.stderr);
  const rows=JSON.parse(result.stdout);assert.deepEqual(rows.map(r=>[r.module,r.resource]),[['Petz 5 Rez.dll','VOICEREC_GLOBAL'],['Toyz/Milk Bottle.toy','VOICEREC_MILK_X1']]);

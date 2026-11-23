@@ -23,7 +23,7 @@ import importlib
 import json
 import re
 
-# One line per kind module, added by the agent that owns it once its round-trip test passes (A, B, C, D).
+# One line per kind module, added once its round-trip test passes.
 KIND_MODULES = (
     "sounds",  # C: WAV
     "strings",  # D: RT_STRING 6 -> strings.json

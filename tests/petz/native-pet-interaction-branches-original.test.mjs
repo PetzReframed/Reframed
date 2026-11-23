@@ -221,7 +221,7 @@ test('StateDropped drops a cat released over a Wicker Basket into it (State 17)'
  assert.ok(states[1].goals.includes('45/100'),'with goal 45 at priority 100');
 }));
 
-// Petting a pet in a basket (report RF-0BCED3B1): HandlePetting (51eb60) casts
+// Petting a pet in a basket: HandlePetting (51eb60) casts
 // the pet's Host +3b64 to AlpoSprite (51ed79, __RTDynamicCast Host 63bf30 ->
 // AlpoSprite 63bfb0). In the Wicker Basket that is the basket, whose +8
 // (GetIsAlpo 4cfdb0) and +240 (Sprite_Bask IsBasketLike 4cfdb0) answer true, so

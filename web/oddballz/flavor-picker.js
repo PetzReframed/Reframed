@@ -29,8 +29,12 @@ function open(picker,w){
 // 1150:7291. The first immediate scroll subtracts four extra ticks,
 // then held scrolling consumes two ticks per row.
 function scroll(picker,direction){
- const count=picker.field7f73;
  picker.field7f77=word(picker.field7f77-2);
+ turn(picker,direction);
+}
+// The rows move by one, as 1150:7291 moves them; the held-arrow tick count (+7f77) is the arrows' own.
+function turn(picker,direction){
+ const count=picker.field7f73;
  picker.field7f75=(picker.field7f75+direction+count)%count;
  const rows=picker.selectors;
  if(direction<0){rows.copyWithin(1,0,5);rows[0]=picker.field7f75;}
@@ -56,8 +60,12 @@ export function pointOddballzFlavorPicker(picker,w){
  if(picker.field7f7d||picker.field7f7f)dirtyOddballzPhysicalOwner(picker);
  picker.field7f7d=picker.field7f7f=0;
  const slot=inside(picker.slotBounds,x,y);
+ // Port addition: wheel notches the page counted since the last update turn the open list, one
+ // row each, while the pointer is over it. Nothing is counted while the list is shut, so a run without a wheel is as before.
+ const notches=w.flavorWheel|0;w.flavorWheel=0;
  if((!inside(picker.popupBounds,x,y)&&!slot)||(picker.field7f79>0&&press&&slot))close(picker,w);
  else{
+  for(let n=Math.min(Math.abs(notches),picker.field7f73);n>0;n--)turn(picker,Math.sign(notches));
   const arrow=picker.arrows.findIndex(r=>inside(r,x,y));
   if(arrow>=0){
    w.grabWait=3;

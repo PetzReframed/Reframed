@@ -1,4 +1,4 @@
-import {installClassicDialogStyle} from './browser-classic-dialog-style.js';
+import {installClassicDialogStyle,browserCaptionMove,browserDialogArea} from './browser-classic-dialog-style.js';
 // Browser-owned crash report modal. Native dialogs remain intact beneath the
 // top-layer dialog. Reload starts a fresh page; the failed game stays stopped.
 const styled=new WeakSet();
@@ -18,7 +18,7 @@ export function createBrowserCrashDialog({document:doc,t,configuration,area=null
  dialog.className='petz-crash-dialog nd-window nd-frame3';dialog.setAttribute('aria-label',t('aria.errorPanel'));dialog.setAttribute('aria-modal','true');dialog.setAttribute('closedby','none');dialog.addEventListener('cancel',event=>event.preventDefault());actions.className='petz-crash-actions';status.setAttribute('role','status');text.readOnly=true;text.rows=10;text.setAttribute('aria-label',t('aria.errorReport'));
  for(const button of [reloadGame,copy,download,send])button.type='button';
  const choices={},body=node('div');body.className='petz-crash-body';title.className='nd-caption';for(const button of [reloadGame,copy,download,send])button.className='nd-push';text.className='nd-edit nd-sunken';
- dialog.append(title,body);body.append(message);
+ dialog.append(title,body);body.append(message);browserCaptionMove(title,dialog,{area:()=>browserDialogArea(doc,()=>area)}); //moved by its caption, as the port's other windows
  for(const [key,flag,label]of [['screenshot','screenshotEnabled','error.includeScreenshot'],['savedData','savedDataEnabled','error.includeSavedData']])if(configuration?.enabled===true&&configuration[flag]===true){const row=node('label'),input=node('input');input.type='checkbox';input.checked=false;row.append(input,node('span',t(label)));body.append(row);choices[key]=input;}
  actions.append(reloadGame,copy,download,send);details.append(summary,text);
  // What this browser offers the game, for a player to open and send (diagnostics.html).

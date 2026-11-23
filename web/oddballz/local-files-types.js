@@ -1,4 +1,4 @@
-// Local Files in Oddballz (port addition; owner, 2026-11-21: a player's files use the same system as Petz 5's): this
+// Local Files in Oddballz (port addition: a player's files use the same system as Petz 5's): this
 // game's table of folders and kinds over the shared core (../shared/browser-local-files-core.js), as
 // petz/browser-local-files-types.js is Petz 5's. The store that keeps the files is the shared one
 // (../shared/browser-local-files-store-core.js), opened for this game by local-files-runtime.js.

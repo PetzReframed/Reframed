@@ -24,7 +24,7 @@ BODIES = {
 class WildWestPropsSource(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        game = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
+        game = Path(os.environ.get('PETZ_GAME_DIR', ''))
         cls.path = game / 'Resource/Area/Wild West.env'
         if not cls.path.is_file():
             raise unittest.SkipTest('Original Wild West.env required')

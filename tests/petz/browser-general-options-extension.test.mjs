@@ -1,5 +1,5 @@
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
-import {createBrowserBackupReminderSetting,BROWSER_BACKUP_REMINDERS_CONTROL} from '../../web/petz/browser-general-options-extension.js';
+import {createBrowserBackupReminderSetting,BROWSER_BACKUP_REMINDERS_CONTROL,BROWSER_BACKUP_REMINDERS_KEY,BROWSER_BACKUP_REMINDER_INTERVAL_KEY} from '../../web/petz/browser-general-options-extension.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserGeneralOptionsExtension,createBrowserVoiceFeedbackSetting,browserGeneralOptionsLayout,BROWSER_FPS_OVERLAY_CONTROL,BROWSER_VOICE_FEEDBACK_CONTROL,BROWSER_VOICE_FEEDBACK_KEY} from '../../web/petz/browser-general-options-extension.js';
@@ -63,6 +63,20 @@ test('Backup reminders preview immediately, Cancel restores the opening choice a
  assert.equal(open({hidden:[BROWSER_BACKUP_REMINDERS_CONTROL]}),null);
  const box=find(open({disabled:[BROWSER_BACKUP_REMINDERS_CONTROL]}),'Backup reminders');
  assert.equal(box.disabled,true);box.checked=true;box.fire('change');assert.equal(backupReminders.enabled,false);
+});
+// The backup reminder's "Don't show this again" (shared/browser-backup-reminder.js) turns this setting off from outside the dialog.
+test('Backup reminders turned off by the reminder shows unticked in General Options, and ticking it there turns the reminders on again',()=>{
+ const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)},backupReminders=createBrowserBackupReminderSetting({storage});
+ const open=()=>createBrowserGeneralOptionsExtension({backupReminders})(doc);
+ backupReminders.set(false);assert.equal(values.get(BROWSER_BACKUP_REMINDERS_KEY),'false');
+ const dialog=open(),box=find(dialog,'Backup reminders');assert.equal(box.checked,false);
+ box.checked=true;box.fire('change');dialog.finish(0,null,{commandId:1});
+ assert.equal(backupReminders.enabled,true);assert.equal(createBrowserBackupReminderSetting({storage}).enabled,true);
+ // Turned off while the dialog is open: the box follows, and OK keeps it.
+ const shown=open(),live=find(shown,'Backup reminders');assert.equal(live.checked,true);backupReminders.set(false);assert.equal(live.checked,false);
+ shown.finish(0,null,{commandId:1});assert.equal(backupReminders.enabled,false);
+ // The time until the next reminder has a key of its own, beside it.
+ assert.equal(BROWSER_BACKUP_REMINDERS_KEY,'petz-port.backup-reminders');assert.equal(BROWSER_BACKUP_REMINDER_INTERVAL_KEY,'petz-port.backup-reminder-interval');
 });
 function fixture(uiConfiguration={},{fps=20,overlay=false,withOverlay=true,feedback=true,withFeedback=false}={}){
  const calls=[],frameRate={fps,set:n=>{calls.push(['fps',n]);frameRate.fps=n;}},rateOverlay={enabled:overlay,set:v=>{calls.push(['overlay',v]);rateOverlay.enabled=v;}},voiceFeedback={enabled:feedback,set:v=>{calls.push(['feedback',v]);voiceFeedback.enabled=v;}};

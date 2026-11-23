@@ -5,6 +5,8 @@ import {BROWSER_CATS_EAT_MICE_CONTROL,BROWSER_NEGLECT_PUT_AWAY_CONTROL,BROWSER_N
 // browser-options-panels.js (its helpers are passed in). One tab for each kind of pet, with the tab row Cheat
 // Options has (classicTabs). A tab lists the Goals a search can choose for that kind (native-behavior-options.js):
 // a cleared box means that kind of pet no longer starts the goal by itself; a locked goal is ticked and greyed.
+// Below them in the same list, each under a heading: Toyz and Rooms (the goals toys and rooms bring, listed whether
+// or not they are loaded) and Started by the game (reactions the game starts; a cleared one is refused).
 // Enable all and Disable all above a tab's list tick or untick that tab's unlocked goals in one change.
 // A goal's Plans are information. The port's own pet rules: Goals Reframed on a tab (Cats hunt and eat mice on the
 // Catz tab) with its own Enable all and Disable all, and Extra Options, the ones for every kind, once below the
@@ -18,7 +20,7 @@ export async function buildBrowserBehaviorPanel(p,{node,behavior,close,isActive,
  const goals={},switches={},locked=new Set();
  const values=()=>({off:Object.fromEntries(NATIVE_BEHAVIOR_SPECIES.map(species=>[species,[...goals[species]].filter(([,box])=>!box.checked).map(([id])=>id)])),switches:{...initial.switches,...Object.fromEntries(Object.entries(switches).map(([name,box])=>[name,box.checked]))}});
  const changed=box=>{if(!isActive()||box.disabled||p.closing||!initial)return;void behavior.apply(values()).catch(error=>{if(isActive())p.error.textContent=String(error.message??error);});};
- // Enable all / Disable all (owner, 2026-11-22): the boxes of one group of one tab, sent as one change. The pair in
+ // Enable all / Disable all: the boxes of one group of one tab, sent as one change. The pair in
  // Goals sets that tab's unlocked goals; the pair in Goals Reframed sets that tab's port-added goals a deployment
  // lets the player change. Neither touches the other group, another tab or Extra Options. targets(): the boxes.
  const bulk=[];
@@ -33,7 +35,11 @@ export async function buildBrowserBehaviorPanel(p,{node,behavior,close,isActive,
  const {panels,select}=classicTabs(node,p.body,{name:'behavior',label:t('behavior.kinds'),keys:NATIVE_BEHAVIOR_SPECIES,text:key=>t('behavior.tab.'+key)});
  for(const species of NATIVE_BEHAVIOR_SPECIES){
   const group=section(panels[species],t('behavior.goals')),list=node('div');pair(group,()=>[...goals[species].values()].filter(box=>!locked.has(box)));list.className='nd-scroll';list.dataset.behaviorList=species;Object.assign(list.style,{maxHeight:'300px',overflowY:'auto'});group.appendChild(list);goals[species]=new Map();
+  // The list has three parts (native-behavior-options.js): the goals a pet chooses, then under a heading of their
+  // own the goals of toys and rooms, and the reactions the game starts itself, with one line saying what unticking does.
+  let part='goals';
   for(const goal of nativeBehaviorGoals(species)){
+   if(goal.group!==part){part=goal.group;const head=node('div',t('behavior.group.'+part));head.dataset.behaviorGroup=part;Object.assign(head.style,{fontWeight:'bold',margin:'10px 0 2px'});list.appendChild(head);if(part==='started')small(list,t('behavior.startedNote')).style.marginLeft='0';}
    const {row,box,text}=check(list,goal.label);box.dataset.behaviorGoal=String(goal.id);box.checked=true;goals[species].set(goal.id,box);row.title=goal.name;
    if(goal.locked){locked.add(box);row.dataset.behaviorLocked='true';text.className='nd-disabled';small(list,t('behavior.locked'));}
    if(goal.plans.length)small(list,t('behavior.plans',{list:goal.plans.join(', ')}));

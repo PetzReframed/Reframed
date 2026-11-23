@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,12 +23,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from tools.shared.build_release import MUTATIONS, build, release_passes  # noqa: E402
 
-NODE = os.environ.get("PETZ_NODE", r"C:\Users\Dvir.FITOUSSI\AppData\Roaming\Elgato\StreamDeck\NodeJS\20.20.2\node.exe")
+NODE = os.environ.get("PETZ_NODE") or shutil.which("node") or "node"  # PETZ_NODE names another Node.js program
 
 
 def run(release: Path, updates: int) -> tuple[bool, str]:
     env = {**os.environ, "PETZ_RELEASE_WEB": str(release), "PETZ_LOCKSTEP_UPDATES": str(updates)}
-    env.setdefault("PETZ_GAME_DIR", r"D:\Others\Petz 5")
     result = subprocess.run([NODE, "--max-old-space-size=8192", "--test", "--test-name-pattern=lockstep",
                              str(ROOT / "tests" / "shared" / "check-release-lockstep.mjs")],
                             cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")

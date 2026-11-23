@@ -16,7 +16,7 @@ from tests.petz.native_case_admission_browser import admit_native_case_pet
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_pig_environment import strict_close
 LOCAL=Path(__file__).resolve().parent
-PIGO_PATH=Path('C:/Temp2/petz/Pigo.pet')
+PIGO_PATH=None  # --pigo PATH
 class Incomplete(Exception):pass
 def input_pet(name):
  path=PIGO_PATH if name=='Pigo'else fixture_pet_path(name)
@@ -102,7 +102,7 @@ def setup_workload(s,runtime,record=lambda value:None):
  checkpoint('setup-complete');return result
 
 def child(a):
- out=a.out;out.mkdir(parents=True,exist_ok=True);names=['Pigo']if a.runtime=='worker'else['Pouncer','Jeep'];files=[*ROOT.glob('web/*.js'),*(ROOT/'web').rglob('*.wasm'),*ROOT.glob('web/content/**/*.json'),*ROOT.glob('tests/*.py'),*ROOT.glob('petz/*.py'),Path(__file__),ROOT/'web/content/ui-en.json',ROOT.parent/'Petz5OnlineEditor/web/pet-save.js',ROOT/'tests/petz/native-logical-residency-fixture.mjs',*[input_pet(n)for n in names]]
+ out=a.out;out.mkdir(parents=True,exist_ok=True);names=['Pigo']if a.runtime=='worker'else['Pouncer','Jeep'];files=[*(p for folder in['web/petz','web/shared','web/content','web/vendor','server/petz','server/shared','tests/petz','tests/shared']for p in(ROOT/folder).rglob('*')if p.is_file()and p.suffix in{'.js','.mjs','.json','.py','.wasm'}),Path(__file__),ROOT/'web/content/ui-en.json',ROOT.parent/'Petz5OnlineEditor/web/pet-save.js',ROOT/'tests/petz/native-logical-residency-fixture.mjs',*[input_pet(n)for n in names]]
  hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in files};proof={'before':hashes()};e={'status':'running','runtime':a.runtime,'scope':__doc__};s=None
  def save(stage):e['stage']=stage;(out/'evidence.json').write_text(json.dumps(e,indent=2,default=str),encoding='utf8');(out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf8');print(stage,flush=True)
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'pigsBunnies':True,'fps':20})
@@ -193,7 +193,7 @@ def child(a):
   save('terminal')
  return 0 if e['status']=='passed'else 2 if e['status']=='incomplete'else 1
 if __name__=='__main__':
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['main','worker'],required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--child',action='store_true');p.add_argument('--pigo',type=Path,default=PIGO_PATH,help='Read-only original Pigo PET; required pinned SHA-256 remains enforced');a=p.parse_args();a.out=a.out.resolve();PIGO_PATH=a.pigo.resolve()
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['main','worker'],required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--child',action='store_true');p.add_argument('--pigo',type=Path,required=True,help='Read-only original Pigo PET; required pinned SHA-256 remains enforced');a=p.parse_args();a.out=a.out.resolve();PIGO_PATH=a.pigo.resolve()
  if a.child:raise SystemExit(child(a))
  a.out.mkdir(parents=True,exist_ok=False);started=time.monotonic()
  with(a.out/'run.log').open('wb')as log:

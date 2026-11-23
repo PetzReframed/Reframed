@@ -20,7 +20,7 @@ BODIES = {
 class SnowGroundSource(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.path = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')) / 'Petz 5.exe'
+        cls.path = Path(os.environ.get('PETZ_GAME_DIR', '')) / 'Petz 5.exe'
         if not cls.path.is_file():
             raise unittest.SkipTest('Original Petz 5.exe required')
         cls.pe = pefile.PE(str(cls.path))

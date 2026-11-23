@@ -1,6 +1,6 @@
 """The Beach's empty shells go into the Case and show there; the Hermit Crab is refused.
 
-Owner report (2026-11-01): "Empty hermit crab shell not showing up in suitcase". The blank
+Reported case: an empty Hermit Crab shell did not show in the Case. The blank
 Case slot was a Hermit Crab row: Sprite_Crab (497730) loads no _Away strip, so its row has
 no picture, and the original faults when the crab is in the Case (bug-fixes.md). The port
 now refuses the crab as the Case refuses its other non-caseable toys; the four empty shells

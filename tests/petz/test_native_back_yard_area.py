@@ -17,7 +17,7 @@ from server.petz.native_back_yard_inventory import INVENTORY
 from server.petz.native_back_yard_resources import native_back_yard_resource_packet
 
 BASE = 0x10000000
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
 BODIES = {  # rva: (byte count, sha256)
     0x1960: (0xe7, '9106826ddc442e2b4a72dc1fc5c4bae683b6b2efcf2ce0828f3e0f2c7fe83b8b'),  # constructor
     0x1b00: (0xc0f, 'c17a05262544b06c0e39f06adc07b2633b051ed22d92628b5e7e039209bc4964'),  # RunUpdate
@@ -59,6 +59,7 @@ INHERITED = {0x0: 0x4c0b50, 0x14: 0x4c1c60, 0x20: 0x4c0a80, 0x3c: 0x4cfdb0, 0x40
              0x134: 0x4b0e20}
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class BackYardAreaEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

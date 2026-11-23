@@ -11,14 +11,14 @@ const {nativeLoadInfoStorage}=await import('../../web/petz/native-breed-load-inf
 const {createNativeBreedStartupValues}=await import('../../web/petz/native-breed-startup-values.js');
 const {createNativeToyUpdateVirtuals}=await import('../../web/petz/native-toy-update-virtuals.js');
 const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/petz/native-family-room-toy-resource-inventory.js');
-// Owner report RF-D77E6A72: the Jack's reaction +2ec, reached through the toy
+// Reproduces a game stop: the Jack's reaction +2ec, reached through the toy
 // update router (PlayFoleySound +2a8 -> +2ec), sent every live pet candidate's
 // +10 to that router, which has no pet-table route. Real Jack factory actor,
 // real breed module table identities, the real scene snapshot and the real pet
 // bodies (+10 4cfdb0, +18 4b9230/4fa790/Bunny 11f0/Pig 1f40, +47c 4cfdf0->4db1a0
 // age gate, +3a0 4b6ee0, +410 4b8b40, +414 4b8ca0). Only the Goal/Emotion
 // managers' +10/+14 inserts are recorded instead of run.
-const GAME=process.env.PETZ_GAME_DIR??'D:\\Others\\Petz 5';
+const GAME=process.env.PETZ_GAME_DIR??'';
 const BREEDS=['Catz/Russian Blue.cat','Catz/Alley Cat.cat','Catz/Siamese.cat','Catz/Bunny.cat','Dogz/Chihuahua.dog','Dogz/Bulldog.dog','Dogz/Dalmatian.dog','Dogz/Pig.dog'];
 const DOGS=new Set(['Dogz/Chihuahua.dog','Dogz/Bulldog.dog','Dogz/Dalmatian.dog']); //Pig 1f40 and Bunny 11f0 are xor al,al
 const available=BREEDS.every(x=>existsSync(`${GAME}/Resource/${x}`));

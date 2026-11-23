@@ -225,8 +225,8 @@ function closetFilter(workspace,scale,style){
   for(const select of bar.querySelectorAll('select')){style(select,{fontSize:text,borderWidth:'0.5px'});if(paired){style(select,{width:control,padding:'0',color:'transparent'});style(select.nextElementSibling,{right:'6.5px',top:'8px'});}}
   for(const hint of bar.parentElement.parentElement.querySelectorAll('[data-closet-filter-empty]'))style(hint,{transform:`translate(-50%,-50%) scale(${16/(12*scale)})`});}
 }
-// The column itself is one definition for both games' Photo windows (owner, 2026-11-22: Oddballz's has "the same phone
-// layout as Petz 5"): browserPhotoPhoneColumn arranges the parts it is given, whichever dialog they belong to. Petz 5's
+// The column itself is one definition for both games' Photo windows (Oddballz's has the same phone
+// layout as Petz 5): browserPhotoPhoneColumn arranges the parts it is given, whichever dialog they belong to. Petz 5's
 // native dialog 135 gives its controls here (photoDialog); Oddballz's page-owned dialog gives its own elements
 // (oddballz/classic-dialogs.js). width: the panel's width in pixels (browserPhotoPhoneWidth of the room). parts: client
 // (the scrolled client area), caption and close (the caption bar's), note, icon (left out), picture ({width, height,

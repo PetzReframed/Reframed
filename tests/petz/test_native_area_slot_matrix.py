@@ -10,7 +10,7 @@ import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 from capstone.x86 import X86_OP_IMM, X86_OP_MEM, X86_OP_REG
 
-GAME = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
+GAME = Path(os.environ.get('PETZ_GAME_DIR', ''))
 ROOTS = {'Adoption Center': 0x5cc0, 'Arabia': 0x45b8, 'AsianTemple': 0x4fcc, 'Back Yard': 0x6a20, 'Beach': 0x6d3c, 'Circus': 0x736c,
          'Editor': 0x202dc, 'Family Room': 0x73e0, 'Fantasy Castle': 0x5328, 'Haunted Mansion': 0x7030, 'Kitchen': 0x5d48, 'Nursery': 0x5024,
          'Salon': 0x90b4, 'Snow Scene': 0x8760, 'South Seas': 0x4994, 'Wild West': 0xb494}

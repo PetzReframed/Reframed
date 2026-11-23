@@ -13,6 +13,10 @@ function filename(request){
  return name;
 }
 
+const rowOwners=new WeakMap();
+// The owner whose sound a cache row last started, or undefined.
+export const oddballzSoundRowOwner=row=>rowOwners.get(row);
+
 export function admitOddballzSound(owner,shared,request,shell,platform,readTicks){
  const call=(name,...args)=>{
   const fn=platform?.[name];if(typeof fn!=='function')fail(`Sound admission requires ${name}.`);
@@ -127,6 +131,9 @@ export function admitOddballzSound(owner,shared,request,shell,platform,readTicks
  if(word(row,'field0')===-1)shared.field6a5c=s16(word(shared,'field6a5c')+1);
  call('incrementCallbackCount',selected);row.field2=0;
  const driver=call('hmiDriverHandle');call('startSample',row,row.sample,driver);
+ // Port addition: whose sound the row plays is remembered beside the row, for a stop that silences one owner's
+ // sounds (sound-queue.js). The row itself keeps the original's fields only.
+ rowOwners.set(row,owner);
  if(word(row,'field0')===-1){
   call('decrementCallbackCount',selected);
   //1ded incorrectly uses exhausted SI=40 on a new load. Keep the chosen row,

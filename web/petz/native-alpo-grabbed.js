@@ -16,7 +16,7 @@ import {nativeKitchenPropKind,nativeScenePropModule} from './native-kitchen-prop
 // Every Pet breed table, like the Mouse, keeps Alpo +1a0/+34/+38/+40 (4a7780/48d490/4a80a0/4a82b0);
 // so do the picture frames (Yellow Picture Frame root 249c), which a player can carry.
 const heldToy=table=>nativeStarterToyKind(table)||nativeAdoptionBallKind(table);
-// The Haunted Mansion's clock hands keep +3667, so a press grabs them (RF-858CDE71); every mansion prop
+// The Haunted Mansion's clock hands keep +3667, so a press grabs them; every mansion prop
 // keeps Alpo +34/+38/+40 (48d490/4a80a0/4a82b0), answered by its module and the light frame host.
 const MANSION=new Set(['hmclock','hmminute','hmhour','hmpendulum','hmdrawer','hmeyes','hmbat','hmbonez']);
 const offsets=new Map([[300,[-10,17]],[301,[-10,19]],[302,[-10,21]],[303,[-10,23]],[320,[-14,-3]],[321,[-17,-3]],[322,[-18,-3]],[323,[-21,-3]],[324,[-23,-3]],[325,[-24,-3]],[340,[-10,0]],[341,[-9,-2]],[342,[-8,-4]],[343,[-8,-7]],[344,[-8,-8]],[345,[-8,-10]],[360,[-14,-2]],[361,[-10,-3]],[362,[-7,-4]],[363,[-5,-5]],[364,[-3,-5]]]);

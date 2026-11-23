@@ -1,12 +1,12 @@
 """Drop the saved cat in the Snow Scene so StateDropped bumps the toys beside it (Pet +954).
 
-Owner report RF-AEB996B5 (worker runtime, Snow Scene): StateDropped's Pet +954 (BumpNearbyToys
+Reproduces a game stop (worker runtime, Snow Scene): StateDropped's Pet +954 (BumpNearbyToys
 5808c0) had no route and stopped the game. StateDropped calls it on the landing's cue 6 when
 +414(self, 5) is 0 and no pillow is under the pet; a pet with trait 5 at 0 dropped low and slowly,
 away from the screen bottom, takes the feet landing (cat 530 -> 622, cue 6).
 On the production page with real input: import the saved test male cat (a read-only copy),
 admit it from the Case, Go To the Snow Scene, carry the cat by the scruff with the right button
-and release it without moving the mouse. Synthetic: the cat's trait 5 is set to 0 (the owner's
+and release it without moving the mouse. Synthetic: the cat's trait 5 is set to 0 (the reported
 pet had it at 0). Each landing records the cue-6 update and any resting scene toy that started
 moving there. Default worker runtime; --runtime main pins the main-thread runtime.
 """

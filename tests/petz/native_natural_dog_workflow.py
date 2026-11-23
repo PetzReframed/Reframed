@@ -8,8 +8,8 @@ from tests.petz.check_browser_native_scene_soak import CASE_SLOT
 ROOT = Path(__file__).resolve().parents[2]
 FAMILY = '/__natural/family.mjs'
 INPUTS = {
- 'Chip': (3000, 'a53d3dc3ce25401611ce9082a05a3eaf1e5c9039ae991ec55fdb7519c3145874'),
- 'Lass': (3003, '8f1583e32279f04711316a406d752038dbefc5f9e739e0fd12bcb3ed274d71ec'),
+ 'Chip': (3000, 'b46c135744a5a59703fc7b518933cf1dd8a0c7e3171a0eff4b51953890cb9add'),
+ 'Lass': (3003, '95fe96f97c576f821d730064cdecce3f7018cff46596b184f87dd308c0dedd8e'),
 }
 # Only stored fields; no goal/filter, RNG, projection or clock queries.
 ACTORS = """async R=>{const{isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');const{world:w,manager:m,windows}=R.owners,s=w.getShlGlobals(),client=windows.clientElement(s.field540),b=client.getBoundingClientRect();return{tick:s.field368,doorLocked:!!s.flag3f2,pets:m.actors.slice(0,m.actorCount).filter(a=>a&&isNativeBreedVtable(a.execution.field0)&&!(a.execution.field39a8&512)).map(a=>{const x=a.execution,g=x.field3d50?.field14?.[0];return{id:x.field3694&65535,state:x.field3d04,inArea:x.field3b58?.fieldc===w.global66a820,inactive:x.flag1c8&255,goal:g?.field4??null,ownUpdates:x.field3e1c};}),slots:[w.global66ab54.execution.field3d98.fieldc?.execution?.field3694??null,w.global66ab54.execution.field3da8.fieldc?.execution?.field3694??null],transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight,width:client.clientWidth}};}"""

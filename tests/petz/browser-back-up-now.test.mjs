@@ -66,11 +66,13 @@ test('the size said after a download',()=>{
 });
 
 test('the download starts only while the press\'s user activation lasts',()=>{
- const run=activation=>{const made=[],clicked=[],timers=[],revoked=[],view={navigator:activation===undefined?{}:{userActivation:{isActive:activation}},URL:{createObjectURL:file=>{made.push(file);return 'blob:zip';},revokeObjectURL:url=>revoked.push(url)},setTimeout:(fn,ms)=>timers.push([fn,ms]),document:{createElement:tag=>({tag,click(){clicked.push({tag,href:this.href,download:this.download});}})}};
-  const file={name:'petz-player-backup-20261112T000000.000Z.zip'},started=startBrowserBackupDownload(view,file);for(const [fn]of timers)fn();return{started,made,clicked,timers:timers.map(([,ms])=>ms),revoked};};
+ const run=(activation,pressed)=>{const made=[],clicked=[],timers=[],revoked=[],view={navigator:activation===undefined?{}:{userActivation:{isActive:activation}},URL:{createObjectURL:file=>{made.push(file);return 'blob:zip';},revokeObjectURL:url=>revoked.push(url)},setTimeout:(fn,ms)=>timers.push([fn,ms]),document:{createElement:tag=>({tag,click(){clicked.push({tag,href:this.href,download:this.download});}})}};
+  const file={name:'petz-player-backup-20261112T000000.000Z.zip'},started=startBrowserBackupDownload(view,file,pressed);for(const [fn]of timers)fn();return{started,made,clicked,timers:timers.map(([,ms])=>ms),revoked};};
  assert.deepEqual(run(true),{started:true,made:[{name:'petz-player-backup-20261112T000000.000Z.zip'}],clicked:[{tag:'a',href:'blob:zip',download:'petz-player-backup-20261112T000000.000Z.zip'}],timers:[60000],revoked:['blob:zip']});
  assert.equal(run(undefined).started,true,'a browser without navigator.userActivation is taken at its word');
  assert.deepEqual(run(false),{started:false,made:[],clicked:[],timers:[],revoked:[]});
+ // In the press itself (the Backup window's Download with a made file) nothing is asked: the press is the activation.
+ assert.deepEqual(run(false,true),run(true));assert.deepEqual(run(false,false),run(false));
 });
 
 test('the pictures are 16 by 16 and use the 16-colour palette; each disabled picture is grey and white',()=>{
@@ -120,18 +122,18 @@ test('the main window\'s menu bar ends with the download icon, then the save ico
  f.binding.dispose();assert.deepEqual(f.root.children,[]);
 });
 test('the save icon takes File > Save Petz\'s place; the row is back wherever the icon cannot be used',()=>{
- const rows=f=>f.fileRows().map(n=>[n.textContent,n.disabled]);
- assert.deepEqual(rows(bar()),[['Exit',false],['Back Up...',false],['Restore...',false]],'Back Up... and Restore... stay');
+ const rows=f=>f.fileRows().map(n=>[n.textContent,n.disabled]),BACKUP=t('action.backup')+'...';assert.equal(BACKUP,'Backup...');
+ assert.deepEqual(rows(bar()),[['Exit',false],[BACKUP,false],['Restore...',false]],'Backup... and Restore... stay');
  for(const config of [{hidden:['menu.save_now']},{disabled:['menu.save_now']}]){
-  const f=bar({uiConfiguration:config});assert.deepEqual(rows(f),[['Exit',false],['Save Petz',false],['Back Up...',false],['Restore...',false]],JSON.stringify(config));
+  const f=bar({uiConfiguration:config});assert.deepEqual(rows(f),[['Exit',false],['Save Petz',false],[BACKUP,false],['Restore...',false]],JSON.stringify(config));
   const row=f.fileRows().find(n=>n.dataset.portCommand==='save');f.root.children[0].fire('click');f.panel().children.find(n=>n.dataset.portCommand==='save').fire('click');assert.deepEqual(f.calls,['save'],'the row saves: '+JSON.stringify(config));assert.equal(row.dataset.uiCommand,'61402');
  }
  for(const key of ['menu.file.save_petz','toolbar.save_pets','command.61402']){
-  const disabled=bar({uiConfiguration:{disabled:[key]}});assert.equal(disabled.save.disabled,true,key);assert.deepEqual(rows(disabled),[['Exit',false],['Save Petz',true],['Back Up...',false],['Restore...',false]],key);
-  const hidden=bar({uiConfiguration:{hidden:[key]}});assert.equal(hidden.save,undefined,key);assert.deepEqual(rows(hidden),[['Exit',false],['Back Up...',false],['Restore...',false]],'Save Petz itself hidden: '+key);
+  const disabled=bar({uiConfiguration:{disabled:[key]}});assert.equal(disabled.save.disabled,true,key);assert.deepEqual(rows(disabled),[['Exit',false],['Save Petz',true],[BACKUP,false],['Restore...',false]],key);
+  const hidden=bar({uiConfiguration:{hidden:[key]}});assert.equal(hidden.save,undefined,key);assert.deepEqual(rows(hidden),[['Exit',false],[BACKUP,false],['Restore...',false]],'Save Petz itself hidden: '+key);
  }
- for(const options of [{main:false},{main:false,nativeMenuLoop:true}])assert.deepEqual(rows(bar(options)),[['Exit',false],['Save Petz',false],['Back Up...',false],['Restore...',false]],'a bar without the icon keeps the row');
- assert.deepEqual(rows(bar({uiConfiguration:{hidden:['menu.back_up_now'],disabled:['menu.back_up_now']}})),[['Exit',false],['Back Up...',false],['Restore...',false]],'the download icon\'s key leaves Save Petz to the save icon');
+ for(const options of [{main:false},{main:false,nativeMenuLoop:true}])assert.deepEqual(rows(bar(options)),[['Exit',false],['Save Petz',false],[BACKUP,false],['Restore...',false]],'a bar without the icon keeps the row');
+ assert.deepEqual(rows(bar({uiConfiguration:{hidden:['menu.back_up_now'],disabled:['menu.back_up_now']}})),[['Exit',false],[BACKUP,false],['Restore...',false]],'the download icon\'s key leaves Save Petz to the save icon');
 });
 test('no icons on a bar other than the main window\'s or without the page; policy hides or disables each icon on its own',()=>{
  for(const options of [{main:false},{main:false,nativeMenuLoop:true},{playerFiles:null}]){const f=bar(options);assert.equal(f.save,undefined);assert.equal(f.download,undefined);}
@@ -144,12 +146,17 @@ test('no icons on a bar other than the main window\'s or without the page; polic
  for(const key of ['menu.file','menu']){const f=bar({uiConfiguration:{hidden:[key]}});assert.equal(f.save,undefined,key);assert.equal(f.download,undefined,key);}
 });
 
-test('File > Back Up...\'s window offers a backup already made by its link, without making another',async()=>{
- let made=0;const created=[],doc={activeElement:null,adoptedStyleSheets:[],defaultView:{CSSStyleSheet:class{replaceSync(){}},URL:{createObjectURL:file=>{created.push(file);return 'blob:made';},revokeObjectURL(){}}}};
- doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),append(...c){for(const x of c)this.appendChild(x);},appendChild(c){c.parentElement=this;this.children.push(c);return c;},setAttribute(k,v){this.attributes[k]=v;},addEventListener(k,fn){this.listeners.set(k,fn);},showModal(){this.open=true;},close(){this.open=false;},remove(){},focus(){doc.activeElement=this;}});
+test('File > Backup...\'s window offers a backup already made: a press of its Download button downloads it, without making another',async()=>{
+ // The icon's press could not start the download (its user activation was over); the window's press is a new one.
+ let made=0;const created=[],clicked=[],doc={activeElement:null,adoptedStyleSheets:[]};
+ doc.defaultView={document:doc,navigator:{userActivation:{isActive:false}},setTimeout(){},CSSStyleSheet:class{replaceSync(){}},URL:{createObjectURL:file=>{created.push(file);return 'blob:made';},revokeObjectURL(){}}};
+ doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),append(...c){for(const x of c)this.appendChild(x);},appendChild(c){c.parentElement=this;this.children.push(c);return c;},setAttribute(k,v){this.attributes[k]=v;},addEventListener(k,fn){this.listeners.set(k,fn);},showModal(){this.open=true;},close(){this.open=false;},remove(){},focus(){doc.activeElement=this;},click(){clicked.push([this.tag,this.href,this.download]);}});
  const container=doc.createElement('main'),panel=createBrowserPlayerTransferPanel({container,backup:async()=>{made++;return null;},restore:async()=>false,i18n:{t:k=>k}}),file={name:'petz-player-backup-made.zip'};
  panel.open('backup',{file});await new Promise(resolve=>setImmediate(resolve));
- const buttons=container.children[0].children[2],link=buttons.children.find(n=>n.tag==='a');assert.equal(made,0);assert.deepEqual(created,[file]);assert.equal(link.download,'petz-player-backup-made.zip');assert.equal(link.textContent,'transfer.download');assert.equal(doc.activeElement,link);
+ const [,body,buttons]=container.children[0].children,get=buttons.children.find(n=>n.textContent==='transfer.download'),status=body.children[1];
+ assert.deepEqual([made,created,get.tag,get.className,get.disabled,status.textContent,doc.activeElement===get],[0,[],'button','nd-push',undefined,'transfer.ready',true]);
+ get.listeners.get('click')();
+ assert.deepEqual([made,created,clicked,status.textContent],[0,[file],[['a','blob:made','petz-player-backup-made.zip']],'transfer.started']);
 });
 
 test('the touch bar\'s two buttons wait hidden on a line of their own, download then save, 44-pixel targets 12 pixels apart, and a press goes to the page',()=>{

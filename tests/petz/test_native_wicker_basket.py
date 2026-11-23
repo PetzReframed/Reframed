@@ -23,11 +23,12 @@ BODIES = [(0x1110,125,'22fe3983d30006a8cc1f6668ffed67d1c5c9b4f856adebe35475a9781
           (0x13e0,148,'d4b5a7ae9fafddebdd092701f2b10c408f28eec9b9655ddd9921724fad2330be'),
           (0x1480,33,'a9a5f45fe35555f79de10722f568af48b54a8eb9b3dadec84fd1dde9c87b6ecb')]
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class WickerBasketSource(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.pe = pefile.PE(data=SOURCE.read_bytes())
-        cls.exe = pefile.PE(str(Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))/'Petz 5.exe'))
+        cls.exe = pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
         exports = {e.ordinal:e.address+0x400000 for e in cls.exe.DIRECTORY_ENTRY_EXPORT.symbols}
         cls.imports = {i.address:exports.get(i.ordinal) for d in cls.pe.DIRECTORY_ENTRY_IMPORT for i in d.imports if i.ordinal}
 

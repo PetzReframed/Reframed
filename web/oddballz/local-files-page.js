@@ -1,5 +1,5 @@
-// File > Local Files... in Oddballz (port addition; owner, 2026-11-21: "You should use the same system", the same
-// Local Files window as Petz 5 and no look-alike). The window is Petz 5's own, ../shared/browser-local-files-window.js:
+// File > Local Files... in Oddballz (port addition: the same system and the same
+// Local Files window as Petz 5, and no look-alike). The window is Petz 5's own, ../shared/browser-local-files-window.js:
 // its frame, its two lists, Upload..., Download, Rename, Delete, the questions, the keys, the results list and the
 // layout. This module is Oddballz's part of it: the folders (local-files-types.js) and what each action does here.
 // Like every window of the page it does not stop the playpen, and a press beside it is the playpen's (style.css lets
@@ -35,7 +35,7 @@
 // Palettes: the player's colour palettes for the playpen, kept in the Local Files store (local-files-types.js: the
 // file Petz 5's Palettes folder takes). The original has one palette for all it draws, so one palette is used at a
 // time, for the whole playpen: the ticked one.
-// As Petz 5's Palettes folder (owner, 2026-11-22: "Like Petz 5"), a change is used from the next start of the game:
+// As in Petz 5's Palettes folder, a change is used from the next start of the game:
 // the running playpen keeps the colours it started with, and a row whose state is not the running game's says
 // "(after reload)", as a picture's of Skinz and Toyz does.
 // - Upload... or a drop of a 256-colour BMP stores it and ticks it. A name the folder already has is refused.
@@ -62,20 +62,22 @@
 import {createLocalFilesWindow} from '../shared/browser-local-files-window.js';
 import {LOCAL_FILE_LIMITS,LocalFileError,localFileNameWith,localWaveFile} from '../shared/browser-local-files-core.js';
 import {localFileKey} from '../shared/browser-local-files-store-core.js';
+import {classicPushButton} from '../shared/browser-classic-dialog-style.js';
 import {ODDBALLZ_LOCAL_FILE_FOLDERS,ODDBALLZ_LOCAL_FILE_KINDS,ODDBALLZ_PICTURE_STEMS,identifyOddballzLocalFile,oddballzLocalFileRefusal,oddballzSongPath,oddballzPaletteFileName,oddballzPictureTarget} from './local-files-types.js';
 import {ODDBALLZ_PALETTE_PREFERENCE,oddballzTickedPalette,addOddballzLocalPalette,ODDBALLZ_PICTURES_PREFERENCE,oddballzTickedPictures,putOddballzLocalPicture} from './local-files-runtime.js';
 import {keepOddballzPreference} from './storage.js';
 import {popBoxCapacity,popBoxImportBytes,popBoxSongPath} from './pop-box-tunes.js';
 import {oddballzPopBoxSongPlaying,oddballzPopBoxSongChanged} from './pop-box.js';
 import {readOddballzEggProfile,OddballzEggVisitDateConflict,ODDBALLZ_EGG_PROFILE_MAX_BYTES} from './egg-profile-import.js';
-import {oddballzEggProfileRows,oddballzEggProfileBlocked,oddballzEggProfileLike,describeOddballzEggProfile,importOddballzEggProfile,exportOddballzEggProfile} from './egg-profile-page.js';
+import {oddballzEggProfileRows,oddballzEggProfileBlocked,oddballzEggProfileLike,describeOddballzEggProfile,importOddballzEggProfile,exportOddballzEggProfile,guardPendingEggWrite} from './egg-profile-page.js';
+import {copyOddballzEgg,deleteOddballzEggCopy} from './egg-copies.js';
 const MiB=1024*1024,SONGS='songs',PROFILES='profiles',PALETTES='colours',ENDING=ODDBALLZ_LOCAL_FILE_KINDS.music.extension,BMP=ODDBALLZ_LOCAL_FILE_KINDS.palette.extension;
 const pictured=folder=>Object.hasOwn(ODDBALLZ_PICTURE_STEMS,folder); //Skinz and Toyz
 // The longest name the rename box takes: what the box's list holds with ".wav" (pop-box-tunes.js popBoxSongPath).
 const NAME_LENGTH=63-7-ENDING.length;
 // The refusals with a sentence of Oddballz's own (oddballz.localFiles.refused.<code>); the store's and the song
 // checks' are Petz 5's (local-files-types.js). 'song-box' carries the Pop Box's own sentence as its detail.
-export const ODDBALLZ_LOCAL_FILES_REFUSALS=new Set(['unknown','song-playing','song-last','song-unavailable','profile-out','profile-out-download','profile-unavailable','profile-large','profile-invalid','profile-target','profile-one','profile-date','profile-save','profile-empty','profile-export','picture-format','picture-size','picture-name','picture-unavailable']);
+export const ODDBALLZ_LOCAL_FILES_REFUSALS=new Set(['unknown','song-playing','song-last','song-unavailable','profile-out','profile-out-download','profile-unavailable','profile-large','profile-invalid','profile-target','profile-one','profile-date','profile-save','profile-empty','profile-export','picture-format','picture-size','picture-name','picture-unavailable','copy-full','copy-unavailable','copy-changed','copy-out','copy-stock','copy-save']);
 export function oddballzLocalFilesRefusal(error,t){
  const code=typeof error?.code==='string'?error.code:null,detail=String(error?.detail??'');
  if(code==='song-box')return detail;
@@ -246,6 +248,26 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
    result('replaced',found.name,t('oddballz.localFiles.result.profile',{name:found.name,egg:found.label}),{folder:PROFILES,ready:true});
    p.folder=PROFILES;p.chosen=found.row;
   }
+  // Copy Egg and a copy's Delete (egg-copies.js): the refusal in the window's words; a save that failed is told to
+  // the page. The page is guarded against being left while the write is on its way, as for a profile.
+  async function copies(work){
+   const release=guardPendingEggWrite(win);let done;
+   try{done=await work();}catch(error){try{onError(error);}catch{}throw new LocalFileError('copy-save');}
+   finally{release();}
+   if(done.refused)throw new LocalFileError('copy-'+done.refused);
+   return done;
+  }
+  // Copy Egg, the game's own button at the toolbar's other end: another egg of the type of the egg chosen in Egg
+  // Profiles, in the crate at once (the game runs on). With no egg chosen the window says where to choose one.
+  copyButton?.addEventListener('click',()=>{
+   const entry=p.folder===PROFILES?chosen():null;
+   if(!entry?.egg){message(t('oddballz.localFiles.copy.choose'));return;}
+   void run(async()=>{
+    const {egg}=await copies(()=>copyOddballzEgg(world,entry.egg));
+    p.chosen='egg:'+egg.tray+'/'+egg.slot;
+    return t('oddballz.localFiles.done.copied',{breed:egg.name,tray:egg.tray});
+   }).then(()=>{if(alive())focusList();});
+  });
   // What a song's rename or delete needs of the box: the song's row there, which the box must not be playing.
   function free(entry){
    const selection=tunes(),slot=selection?.slot(entry.filename)??-1;
@@ -291,6 +313,12 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
   }
   async function remove(question){
    if(p.folder===PALETTES)return removePalette(question.entry);
+   if(p.folder===PROFILES){
+    // A copy of an egg deleted with everything it saved; the game's own eggs have no Delete.
+    await copies(()=>deleteOddballzEggCopy(world,question.entry.egg));
+    p.chosen=null;
+    return t('oddballz.localFiles.done.copyDeleted',{name:question.entry.name});
+   }
    if(pictured(p.folder)){
     // A picture deleted: the game's own is back from the next start (Petz 5's sentence for a file that replaced one).
     await p.store.remove(question.entry.key);tickPicture(question.entry.name,false);
@@ -316,7 +344,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
   }
   // Delete, F2 or Enter on a row that has no such action: the window says why.
   function keyRefused(entry,key){
-   if(p.folder===PROFILES){if(key==='Enter')return false;message(t('oddballz.localFiles.readonlyProfile'));return true;}
+   if(p.folder===PROFILES){if(key==='Enter'||key==='Delete'&&entry.egg?.key)return false;message(t(entry.egg?.key?'oddballz.localFiles.readonlyCopy':'oddballz.localFiles.readonlyProfile'));return true;}
    if(pictured(p.folder)){if(key==='Enter'||key==='Delete'&&entry.status!=='original')return false;message(t('oddballz.localFiles.readonlyPicture'));return true;}
    if(!entry.key){message(t(entry.status==='old'?'oddballz.localFiles.readonlyOld':'oddballz.localFiles.readonlyStock'));return true;}
    return false;
@@ -339,10 +367,13 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
     return[...question.conflicts.filter(({found})=>!pictured(found.folder)).map(({found})=>t('oddballz.localFiles.confirm.profile',{name:found.name,egg:found.label,values:describeOddballzEggProfile(found.profile,t)})),
      theirs.length?t('localFiles.confirm.replaceOriginal',{names:list(theirs)}):'',own.length?t('localFiles.confirm.replaceOwn',{names:list(own)}):''].filter(Boolean).join('\n');
    },
-   deleteQuestion:question=>pictured(p.folder)?t('localFiles.confirm.deleteReplaced',{name:question.entry.name}):null,
-   renames:folder=>folder!==PROFILES&&!pictured(folder),deletes:folder=>folder!==PROFILES&&!(pictured(folder)&&chosen()?.status==='original')};
+   deleteQuestion:question=>p.folder===PROFILES?t('oddballz.localFiles.confirm.deleteCopy',{name:question.entry.name}):pictured(p.folder)?t('localFiles.confirm.deleteReplaced',{name:question.entry.name}):null,
+   // In Egg Profiles Delete is for a copy of an egg (egg-copies.js): the game's own eggs stay.
+   renames:folder=>folder!==PROFILES&&!pictured(folder),deletes:folder=>folder===PROFILES?Boolean(chosen()?.egg?.key):!(pictured(folder)&&chosen()?.status==='original')};
  };
- const panel=createLocalFilesWindow({container,folders:ODDBALLZ_LOCAL_FILE_FOLDERS,bounds:{fileBytes:LOCAL_FILE_LIMITS.fileBytes,nameLength:NAME_LENGTH},
+ // The window's toolbar is made before its session is asked for: the button made here is the one the session binds.
+ let copyButton=null;
+ const panel=createLocalFilesWindow({container,tool:toolbarDoc=>copyButton=classicPushButton(toolbarDoc,t('oddballz.localFiles.action.copy')),folders:ODDBALLZ_LOCAL_FILE_FOLDERS,bounds:{fileBytes:LOCAL_FILE_LIMITS.fileBytes,nameLength:NAME_LENGTH},
   openStore:async()=>oddballzLocalFilesWindowStore(open),download,reload:false,refusal:oddballzLocalFilesRefusal,session,introKey:'oddballz.localFiles.intro',i18n:{t,list},onError});
  control.addEventListener('click',()=>{if(!panel.isOpen)void panel.open();});
  signal?.addEventListener('abort',()=>panel.close());

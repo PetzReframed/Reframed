@@ -134,7 +134,7 @@ export function introPageLayout(template,policy,{id=null,page=null}={}){
  const order=introHowToOrderLayout(size,policy)??size,next=introNextLayout(order,policy)??order;
  return next===template?null:next;
 }
-// Port change (the owner's): the Intro pages' Done button (control 10002: its template says Exit and the page sets Done
+// Port change: the Intro pages' Done button (control 10002: its template says Exit and the page sets Done
 // or Exit while it starts) reads Play, from the browser catalog (intro.play). It changes what is shown only: the
 // button's own text (GetWindowTextA) stays what the game set. labels answers every other label.
 export function introPageLabels(labels,{entry,i18n=createBrowserI18n()}){

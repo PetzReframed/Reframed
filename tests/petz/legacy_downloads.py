@@ -3,7 +3,7 @@ asset tree's index (resources/petz/index.json) marks as a legacy download, as ro
 (server.petz.additional_assets): destination, sha256 and size as imported, provenance and source. An accepted edit
 (python -m tools.petz.assets accept) keeps the imported values here; the tree records them beside the edited ones.
 
-Tests that check every imported legacy file read this rather than the owner's untracked copy of the plan
+Tests that check every imported legacy file read this rather than the untracked copy of the plan
 (resources/petz/imports/legacy-petz/inventory.json), so they run in every checkout that has the tree."""
 import json
 from pathlib import Path

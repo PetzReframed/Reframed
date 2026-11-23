@@ -19,6 +19,7 @@ tests/petz/check_browser_native_editor_media.py and tests/petz/check_browser_nat
 import argparse
 import json
 import math
+import os
 import struct
 import threading
 from pathlib import Path
@@ -29,7 +30,7 @@ from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_editor_save import session
 from tests.petz.check_browser_player_backup import play, back_up, restore, archive, wait_status
 
-GAME = Path(r'D:\Others\Petz 5')
+GAME = Path(os.environ.get('PETZ_GAME_DIR', ''))
 SOUNDS = 'C:\\Petz\\Resource\\Playscene Editor'
 
 
@@ -108,6 +109,8 @@ def run(browser, origin, idle_origin, runtime):
 
 
 def main():
+    if not os.environ.get('PETZ_GAME_DIR'):
+        raise SystemExit('Set PETZ_GAME_DIR to the original Petz 5 folder.')
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     args = parser.parse_args()

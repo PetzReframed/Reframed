@@ -5,7 +5,7 @@ import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
 // The test's own cat, adopted through the port's code (native-built-pet-fixture.js); no saved pet file is read.
 const BUILT_CAT={name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:33};
 
-// Owner report RF-A98A51D5 (Family Room, worker runtime, update 1103): a Mouse
+// Reproduces a game stop (Family Room, worker runtime, update 1103): a Mouse
 // picked up and thrown reaches AlpoSprite::DoDefaultPhysics 4a9ac0 through
 // MouseSprite::DoPhysics 4cb610 (+2bc, state 7 and +438 in the air), which asks
 // MouseSprite's own table (EXE 5b7124) for +1d4 GetDropped 420740 (and that
@@ -19,7 +19,7 @@ const centre=a=>({x:(a.execution.field140+a.execution.field148)>>1,y:(a.executio
 const isMouse=a=>a?.execution?.field0===NATIVE_MOUSE_SPRITE_TABLES.root;
 const state=m=>`${m.execution.field3d00.field4}/${m.execution.field3d48.field4}`;
 
-test('Family Room: a Mouse picked up and thrown falls and lands (RF-A98A51D5)',context=>observePlayerInteraction(context,async owners=>{
+test('Family Room: a Mouse picked up and thrown falls and lands',context=>observePlayerInteraction(context,async owners=>{
  const {world,heap,step,shell}=owners,manager=world.global66a810;
  const scene=()=>heap.pointerWords(manager.field4c).slice(0,manager.field50).filter(Boolean),mice=()=>scene().filter(isMouse);
  assert.equal(mice().length,5,'startup builds five MouseSprites');

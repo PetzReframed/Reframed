@@ -12,7 +12,7 @@ class ArabiaScarabEvidence(unittest.TestCase):
    (4,0x4154,0x1c0a,0x10003008,'7b2e6f94ae311c38dbb97b4cae8a24048c922c7cc38064ea11aad9fbc9aae6ba'),
    (5,0x6158,0x1dca,0x10004008,'2fb85d035cd03e9f726e352b93f74701a840df33407f3d59a82095ea8aa31809')]:
    with self.subTest(version=version):
-    root=Path(os.environ.get('PETZ4_GAME_DIR' if version==4 else 'PETZ_GAME_DIR',f'D:/Others/Petz {version}'))
+    root=Path(os.environ.get('PETZ4_GAME_DIR' if version==4 else 'PETZ_GAME_DIR',''))
     if not (root/'Resource/Area/Arabia.env').is_file():self.skipTest(f'Original Petz {version} required')
     data=(root/'Resource/Area/Arabia.env').read_bytes();self.assertEqual(sha256(data).hexdigest(),digest)
     env=pefile.PE(data=data);md=Cs(CS_ARCH_X86,CS_MODE_32)
@@ -67,7 +67,7 @@ class ArabiaScarabEvidence(unittest.TestCase):
   for version,name,start,goal,gift in [(4,'Arabia',0x1c0a,1,1),(5,'Arabia',0x1dca,1,1),(4,'South Seas Island',0x2459,50,10),(5,'South Seas',0x2299,50,10),
     (4,'Gypsy Circus',0x401b,30,20),(5,'Circus',0x40db,30,20),(4,'Wild West',0x414a,50,20)]:
    with self.subTest(version=version,name=name):
-    root=Path(os.environ.get('PETZ4_GAME_DIR' if version==4 else 'PETZ_GAME_DIR',f'D:/Others/Petz {version}'));path=root/'Resource/Area'/(name+'.env')
+    root=Path(os.environ.get('PETZ4_GAME_DIR' if version==4 else 'PETZ_GAME_DIR',''));path=root/'Resource/Area'/(name+'.env')
     if not path.is_file():self.skipTest(f'Original Petz {version} required')
     env=pefile.PE(str(path));md=Cs(CS_ARCH_X86,CS_MODE_32)
     for at,limit in [(start,goal),(start+0x16,gift)]:
@@ -77,13 +77,13 @@ class ArabiaScarabEvidence(unittest.TestCase):
   if len(seen)==7:
    # Gifts per 10,000 host creations: Arabia 1; the others 500, 600 and 1,000. The South Seas' is the lowest of them.
    self.assertEqual(sorted(set(seen.values())),[1,500,600,1000]);self.assertEqual(seen[(5,'South Seas')],min(v for k,v in seen.items() if k[1]!='Arabia'))
-  web=Path(__file__).resolve().parents[2]/'web'
+  web=Path(__file__).resolve().parents[2]/'web'/'petz'
   arabia=(web/'native-arabia-lifecycle.js').read_text(encoding='utf-8');south=(web/'native-south-seas-lifecycle.js').read_text(encoding='utf-8')
   # The port's Arabia: the goal gate 5 and the gift gate 100 (always), so 5 * 100 = 500 gifts per 10,000 host creations,
   # the South Seas' own rate (50 * 10; its statements unchanged), with a tenth of its walk-ups.
   for text,goal,gift,giver in [(arabia,5,100,'giveGem(host,GEMS[(rand()>>>0)%6])'),(south,50,10,'giveGift(host,GIFTS[(rand()>>>0)%7])')]:
    self.assertEqual(text.count(f'  if(rand()%100>={goal})return;let toy=null;'),1);self.assertEqual(text.count(f'  if(rand()%100<{gift})toy={giver};'),1)
   if len(seen)==7:self.assertEqual(5*100,seen[(5,'South Seas')])
-  self.assertNotIn('rand()%100>=1)',arabia);self.assertNotIn('rand()%100<1)',arabia);self.assertIn('Port deviation (owner decisions 2026-11-13 and 2026-11-14; bug-fixes.md',arabia)
+  self.assertNotIn('rand()%100>=1)',arabia);self.assertNotIn('rand()%100<1)',arabia);self.assertIn('Port deviation (bug-fixes.md',arabia)
 
 if __name__=='__main__':unittest.main()

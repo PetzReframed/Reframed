@@ -1,12 +1,13 @@
-import {captureOddballzPhoto,oddballzPhotoPng,oddballzPhotoRgb} from './camera.js';
+import {captureOddballzPhoto,oddballzCameraSubject,oddballzPhotoPng,oddballzPhotoRgb} from './camera.js';
+import {oddballzUnitsOut} from './units.js';
 import {oddballzSurfaceRgba,createOddballzSurface,drawOddballzFrame} from './playpen.js';
 import {oddballzLocalPreferences} from './storage.js';
 import {tagOddballzPhoto} from './name-tags.js';
 import {createBrowserPhotoFormatSettings,createBrowserPhotoDialogControls,BROWSER_PHOTO_DIALOG} from '../shared/browser-photo-options.js';
 import {encodePhotoRgbPng} from '../shared/browser-photo-encoding.js';
 import {bindBrowserPostcardWindow,browserPostcardPicture,drawBrowserPostcardPicture} from '../shared/browser-postcards.js';
-// The Photo window's pictures, which both games show (owner, 2026-11-22: "Put the postcards assets and camera icon (in
-// the camera UI) as shared assets"): bitmaps of Petz 5's program, which the bundle carries as items read on demand
+// The Photo window's pictures, which both games show (the postcards' pictures and the camera's, kept as
+// shared assets): bitmaps of Petz 5's program, which the bundle carries as items read on demand
 // (tools/oddballz/assets/bundle.py PHOTO_PICTURES): the camera picture of the window's left box, the Postcards
 // window's picture and its four postcards. oddballzPhotoPictures(bundle): null for a bundle without them (an earlier
 // one, or one built without the Petz 5 tree), else a function that reads them once, when the window first opens, and
@@ -60,7 +61,7 @@ export function bindOddballzCameraNotice(doc,win){
  };
 }
 // Retail camera command 7 and modeless dialog 614 (11b8:55fa, 11b8:60a0).
-// Port change (owner, 2026-11-21), as in Petz 5's Petz Photo dialog (petz/native-photo-dialog.js): every photo is kept.
+// Port change, as in Petz 5's Petz Photo dialog (petz/native-photo-dialog.js): every photo is kept.
 // Auto Save Photos (toy option 0x28, shell +42c) is no longer read, shown or written: each photo taken is put in the
 // album at once (the original's Auto Save step, up to the photo limit, option 0x44) and the dialog shows it, as it did
 // with Auto Save off, with Petz 5's line saying that it is in the Picture Gallery. The dialog has no Save or Cancel
@@ -72,11 +73,10 @@ export function bindOddballzCameraNotice(doc,win){
 // settings and applies to the next photo, with Petz 5's meanings (camera.js): Background unticked (as kept at first:
 // the original Oddballz photo) leaves the photo on its plain colour and ticked puts the playpen's background behind;
 // Toyz unticked leaves the toy out; Transparent, which needs Background unticked, keeps nothing where nothing is
-// drawn. Gallery opens the Picture Gallery over this dialog, which stays. The dialog has no Help button (owner,
-// 2026-11-21).
-// Name tags (owner, 2026-11-22; both games' box, unticked at first): ticked, the photo has the creature's name tag
+// drawn. Gallery opens the Picture Gallery over this dialog, which stays. The dialog has no Help button.
+// Name tags (both games' box, unticked at first): ticked, the photo has the creature's name tag
 // (name-tags.js), whatever Options > Draw name tags on Oddballz says.
-// The window is Petz 5's (owner, 2026-11-22: "It should match"): every control stands at its place in the layout both
+// The window is Petz 5's, and matches it: every control stands at its place in the layout both
 // games share (shared/browser-photo-options.js's BROWSER_PHOTO_DIALOG; the dressed dialog gives the places:
 // classic-dialogs.js), with Petz 5's buttons under Oddballz's names (index.html):
 // - Take Another Photo is Reshoot (11b8:628b), under Petz 5's name for the same thing;
@@ -87,8 +87,8 @@ export function bindOddballzCameraNotice(doc,win){
 //   the original program's dialog 225, which Oddballz cannot run; the port's does what that procedure does). A photo
 //   over 432 by 306 pixels gives Petz 5's message instead. Save keeps the postcard in the Picture Gallery as a photo is
 //   kept (the next oddz<n>.jxl, up to the photo limit; nothing in the Starter), and then closes the window. It asks for
-//   no name, as Petz 5 Reframed's does not, and hands nothing to the computer (owner, 2026-11-22: "the user can just
-//   grab from gallery"; Petz 5 Reframed's does the same since that day). This dialog is hidden while that window is open,
+//   no name, as Petz 5 Reframed's does not, and hands nothing to the computer (the picture can be taken from the
+//   gallery; Petz 5 Reframed's does the same). This dialog is hidden while that window is open,
 //   as Petz 5's is;
 // - the frame at the left has the camera picture Petz 5's has (bitmap 234 of its program, 41a0a0).
 // pictures: oddballzPhotoPictures(bundle), which reads the camera picture and the postcards when the window first
@@ -178,12 +178,33 @@ export function bindOddballzPhotoPreview(doc,win,world,t,refreshLibrary,{
   if(!panel.open){if(pictures)sharedPictures();else cameraPicture();panel.show();}
   reshoot.focus();
  }
- async function take(){
+ // Port addition (units.js): with two or more out, Take Next Oddballz Photo takes the creature
+ // after the one shown, in the order they came out and round again, and Take All Oddballz Photo takes them all in
+ // one photo, as Petz 5's two buttons do for its pets. Take Another Photo repeats what is shown. The camera button
+ // takes the creature the hand last took, else the first out (camera.js oddballzCameraSubject).
+ const next=byId('odd-photo-next'),all=byId('odd-photo-all');
+ let shownCat=null,shownAll=false;
+ function several(){
+  const out=oddballzUnitsOut(world);
+  if(next)next.disabled=out.length<2;if(all)all.disabled=out.length<2;
+  return out.length>1?out:null;
+ }
+ function choose(which){
+  const out=several();
+  if(!out)return null;
+  if(which==='all'||(which!=='next'&&panel.open&&shownAll))return {all:true};
+  const shown=out.find(unit=>unit.cat===shownCat);
+  if(which==='next')return {subject:out[(out.indexOf(shown)+1)%out.length]};
+  return {subject:panel.open&&shown?shown:oddballzCameraSubject(world)};
+ }
+ async function take(which){
   if(!world.crate.out.length){notice('oddballz.cameraEmpty');return;}
   let photo;
+  const chosen=choose(which);
   try{
    // Reshoot (11b8:628b) replaces DS:838a, the bitmap the dialog paints.
-   photo={surface:capture(world,{toys:photoOptions?.toys!==false,background:photoOptions?.background===true,transparent:photoOptions?.transparent===true,...(photoOptions?.nameTags===true&&{nameTags:true})}),palette:(world.scene.shown??world.scene.rgb).slice()};
+   photo={surface:capture(world,{toys:photoOptions?.toys!==false,background:photoOptions?.background===true,transparent:photoOptions?.transparent===true,...(photoOptions?.nameTags===true&&{nameTags:true}),...chosen}),palette:(world.scene.shown??world.scene.rgb).slice()};
+   shownAll=chosen?.all===true;shownCat=chosen?.subject?.cat??null;
    tagOddballzPhoto(doc,photo.surface,photo.palette);
    preview(photo);
   }catch{notice('oddballz.photo.captureError');return;}
@@ -201,6 +222,7 @@ export function bindOddballzPhotoPreview(doc,win,world,t,refreshLibrary,{
   notice(failure);
  }
  reshoot.addEventListener('click',take);
+ next?.addEventListener('click',()=>take('next'));all?.addEventListener('click',()=>take('all'));
  panel.addEventListener('keydown',event=>{
   if(event.key==='Escape'){event.preventDefault();close();}
  });

@@ -25,7 +25,8 @@ from deploy.test_web_releases import make_image
 from deploy.web_releases import WebReleases
 from server.shared.browser_i18n import browser_i18n_module
 from server.shared.crash_reports import CrashReportConfig
-from server.shared.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
+from server.shared.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser, load_oddballz_max_creatures
+from server.shared.runtime_config import MAX_PETS_CAP_DEFAULT, MAX_PETS_LIMIT
 from server.shared.changelog import GAME_ROUTES, game_root
 from server.shared.public_url import with_public_url
 from server.petz.runtime_assets import RuntimeAssets
@@ -43,7 +44,7 @@ BUNDLE_ROUTES = (BUNDLE + 'manifest.json', BUNDLE + sha256(BUNDLE_FILE).hexdiges
 # Addresses that are nobody's, on or off: earlier addresses of the chooser and of Petz 5 beside it, and near misses.
 NOWHERE = ('/petz5/', '/petz5', '/petz5/?runtime=main', '/chooser.html', '/chooser.js', '/chooser.css', '/games/index.html',
            '/games/chooser.html', '/oddballz/index.html', '/oddballz/content/', '/oddballz/../index.html')
-# The chooser's pages typed without the last slash: sent on to the page with the chooser on (owner, 2026-11-22), nobody's with it off.
+# The chooser's pages typed without the last slash: sent on to the page with the chooser on, nobody's with it off.
 SLASHLESS = ('/games', '/oddballz')
 
 
@@ -124,7 +125,7 @@ class SettingTests(unittest.TestCase):
             return load_game_chooser(path, {} if env is None else env)
 
     def test_on_unless_set_to_false(self):
-        # On by default since 2026-11-21 (the owner's decision); false turns it off.
+        # On by default since 2026-11-21; false turns it off.
         with tempfile.TemporaryDirectory() as directory:
             self.assertIs(load_game_chooser(Path(directory) / 'missing', {}), True)
         for text, expected in (('', True), ('PETZ_GAME_CHOOSER=false', False), ('PETZ_GAME_CHOOSER=FALSE', False), ('PETZ_GAME_CHOOSER=true', True),
@@ -136,6 +137,50 @@ class SettingTests(unittest.TestCase):
         for value in ('', 'yes', '1', 'on', 'true false'):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'PETZ_GAME_CHOOSER must be true or false'):
                 self.load('PETZ_GAME_CHOOSER=' + value)
+
+    def test_the_most_oddballz_creatures_out_is_a_whole_number_from_1_to_12_defaulting_to_5(self):
+        def load(text, env=None):
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / '.env'
+                path.write_text(text, encoding='utf-8')
+                return load_oddballz_max_creatures(path, {} if env is None else env)
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(load_oddballz_max_creatures(Path(directory) / 'missing', {}), 10)
+        for text, expected in (('', 10), ('ODDBALLZ_MAX_CREATURES=1', 1), ('ODDBALLZ_MAX_CREATURES=7', 7), ('ODDBALLZ_MAX_CREATURES=80', 80),
+                               ('ODDBALLZ_MAX_CREATURES="2" # a pair', 2), ('OTHER=9', 10)):
+            with self.subTest(text=text):
+                self.assertEqual(load(text), expected)
+        self.assertEqual(load('ODDBALLZ_MAX_CREATURES=3', {'ODDBALLZ_MAX_CREATURES': '4'}), 4)
+        for value in ('', '0', '81', '05', '-1', '2.5', 'five', '1 2', '10000'):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'ODDBALLZ_MAX_CREATURES must be an integer from 1 to 80'):
+                load('ODDBALLZ_MAX_CREATURES=' + value)
+        # The default and the ceiling are Petz 5's for pets out (its default cap and the most a cap may be).
+        self.assertEqual((MAX_PETS_CAP_DEFAULT, MAX_PETS_LIMIT), (10, 80))
+        # The example file names the setting commented out, at its default.
+        example = (ROOT / '.env.example').read_text(encoding='utf-8').splitlines()
+        self.assertIn('# ODDBALLZ_MAX_CREATURES=10', example)
+        self.assertFalse([line for line in example if line.startswith('ODDBALLZ_MAX_CREATURES=')])
+
+    def test_a_server_tells_the_oddballz_page_the_number_with_the_chooser_on_and_refuses_an_invalid_one(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def make(**settings):
+                with patch('server.shared.server.report_build_id', return_value='test-build'):
+                    return handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), root / 'audio', root / 'textures',
+                                       font_packet_path=root / 'fonts.json', application_bundle_root=root / 'bundle', voice_root=root / 'voice',
+                                       runtime_config={}, crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'), **settings)
+            told = lambda get: json.loads(get('/api/runtime-config')[2]).get('oddballzMaxCreatures')
+            environment = {key: value for key, value in os.environ.items() if key != 'ODDBALLZ_MAX_CREATURES'}
+            with patch.dict(os.environ, environment, clear=True):
+                self.assertEqual(told(start(make(game_chooser=True))), 10)
+                self.assertIsNone(told(start(make(game_chooser=False))), 'without the chooser there is no Oddballz page to tell')
+                self.assertEqual(told(start(make(game_chooser=True, oddballz_max_creatures=2))), 2)
+            with patch.dict(os.environ, {'ODDBALLZ_MAX_CREATURES': '7'}):
+                self.assertEqual(told(start(make(game_chooser=True))), 7)
+            # A bad value stops the start, with the chooser on or off.
+            for chooser in (True, False):
+                with patch.dict(os.environ, {'ODDBALLZ_MAX_CREATURES': '0'}), self.assertRaisesRegex(ValueError, 'ODDBALLZ_MAX_CREATURES'):
+                    make(game_chooser=chooser)
 
     def test_the_example_file_leaves_it_on(self):
         lines = [line for line in (ROOT / '.env.example').read_text(encoding='utf-8').splitlines() if line.startswith('PETZ_GAME_CHOOSER=')]
@@ -227,7 +272,8 @@ class OffTests(unittest.TestCase):
                 # The configuration: the same answer with one more key.
                 (status, headers, body), (on_status, on_headers, on_body) = off('/api/runtime-config'), on('/api/runtime-config')
                 self.assertEqual((status, on_status), (200, 200))
-                self.assertEqual(json.loads(on_body), {**json.loads(body), 'gameChooser': True})
+                # The second key is Oddballz's own setting (ODDBALLZ_MAX_CREATURES), at its default.
+                self.assertEqual(json.loads(on_body), {**json.loads(body), 'gameChooser': True, 'oddballzMaxCreatures': 10})
                 self.assertEqual({**on_headers, 'Content-Length': ''}, {**headers, 'Content-Length': ''})
 
 
@@ -269,6 +315,13 @@ class OnTests(unittest.TestCase):
                 self.assertEqual(page.count(b'<meta property="og:url" content="https://reframed.example/games/">'), 1)
                 self.assertEqual(page.count(b'content="https://reframed.example/icons/icon-512.png"'), 1)
                 self.assertEqual(off(GAMES_PAGE)[0], 404)
+                # Oddballz's page has link-preview tags of its own (its name, its sentence, its icon).
+                page = on(ODDBALLZ_PAGE)[2]
+                self.assertEqual(page.count(b'<meta property="og:title" content="Oddballz">'), 1)
+                self.assertEqual(page.count(b'<meta property="og:url" content="https://reframed.example/oddballz/">'), 1)
+                self.assertEqual(page.count(b'content="https://reframed.example/oddballz/icons/icon-512.png"'), 1)
+                self.assertNotIn(b'content="/oddballz/icons/icon-512.png"', page)
+                self.assertEqual(off(ODDBALLZ_PAGE)[0], 404)
 
     def test_a_chooser_page_typed_without_its_last_slash_goes_to_the_page_and_does_not_exist_with_the_chooser_off(self):
         for variant in VARIANTS:

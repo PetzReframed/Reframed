@@ -2,7 +2,7 @@
 
 The original asks at start-up whether to restart the Petz Registry when both keys are down (402570:
 GetAsyncKeyState, MessageBoxA style 0x2131, CDataFile::ZapKeys 477aa0 on OK). The port answers Cancel without
-showing it (owner's decision, 2026-11-15), so the game starts normally. The check presses both keys before the
+showing it (port decision), so the game starts normally. The check presses both keys before the
 page's script loads and sends them again while it loads (as a held key repeats), then requires the game to play
 in the Adoption Center (PETZ_SKIP_PREGAME) with both keys still read as held by the game's own GetAsyncKeyState,
 no message box service on the world, and no page error. Before, both runtimes stopped with "Native application

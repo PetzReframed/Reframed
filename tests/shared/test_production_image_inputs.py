@@ -1,15 +1,20 @@
 """Build-input contracts and the real asset-free web/gzip pipeline; no Docker claim."""
+import contextlib
 import gzip
+import io
 import json
+import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 from deploy.compression import CompressionIndex
 from deploy.web_releases import WebReleases
+from tools.shared import pr_image_scope
 from tools.shared.prepare_http_compression import prepare
 from tools.shared.build_game_artifact import allowed
 
@@ -49,6 +54,122 @@ class ImageInputsTests(unittest.TestCase):
         self.assertRegex(publish, r'secrets:\s*inherit\b')
         self.assertNotIn('docker push', workflow)
         self.assertFalse((ROOT / '.github/workflows/game-prepared-private.yml').exists())
+
+    def test_pull_requests_check_the_image_with_a_read_only_token_and_only_a_trusted_run_publishes(self):
+        workflows = {path.name: path.read_text(encoding='utf-8') for path in sorted((ROOT / '.github/workflows').glob('*.yml'))}
+        build, container = workflows['game-build.yml'], workflows['game-container.yml']
+        job = lambda name: re.search(rf'^  {re.escape(name)}:\n((?:(?:    .*)?\n)+)', build, re.M)[1]
+        condition = lambda block: ' '.join(re.search(r'^    if: >-\n((?:      .*\n)+)', block, re.M)[1].split())
+        source, image, publish, gate, announce = (job(name) for name in ('source', 'image', 'publish', 'pr-gate', 'announce-changelog'))
+        # No workflow runs pull request content with the base repository's rights.
+        for name, text in workflows.items():
+            self.assertNotRegex(text, r'\bpull_request_target\b|^\s*workflow_run:', name)
+            if name != 'game-container.yml':
+                self.assertRegex(text, r'(?m)^permissions:\n  contents: read\n(?=\S)', name)
+        # One job in all the workflows may write packages: the trusted caller.
+        self.assertEqual([name for name, text in workflows.items() for _ in re.findall(r'packages:\s*write', text)], ['game-build.yml'])
+        self.assertRegex(publish, r'packages:\s*write\b')
+        # The called workflow asks for no rights and reads no secret: it has the calling job's token, never more.
+        for word in ('permissions:', 'packages:', 'secrets.', 'concurrency:', 'upload-artifact'):
+            self.assertNotIn(word, container)
+        self.assertRegex(container, r'workflow_call:\n    inputs:\n      publish:\n(?:        .*\n)*?        type: boolean\n        default: false\n')
+        # It decides again by itself, and every step that reaches the registry or the package API waits for that.
+        decided = next(line.strip() for line in container.splitlines() if line.strip().startswith('PUBLISH:'))
+        self.assertEqual(decided, "PUBLISH: ${{ inputs.publish && github.event_name != 'pull_request' && (github.ref == "
+                         "format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v')) }}")
+        guarded = []
+        for step in container.split('\n      - ')[1:]:
+            writes = any(word in step for word in ('docker login', 'docker push', 'docker tag', 'require_private_image', 'PRODUCTION_IMAGE=', 'GHCR_TOKEN'))
+            self.assertEqual("\n        if: env.PUBLISH == 'true'\n" in step, writes, step.splitlines()[0])
+            guarded.append(writes)
+        self.assertEqual(guarded.count(True), 2)
+        # A pull request's caller: after the source checks, when the changed paths reach the image, without rights or secrets.
+        self.assertRegex(image, r'needs:\s*source\b')
+        self.assertIn('uses: ./.github/workflows/game-container.yml\n    with:\n      publish: false\n', image)
+        self.assertIn('    permissions:\n      contents: read\n    uses:', image)
+        for word in ('secrets', 'packages', 'concurrency'):
+            self.assertNotIn(word, image)
+        self.assertEqual(condition(image), "needs.source.outputs.image == 'true' && !(" + condition(publish) + ')')
+        self.assertIn('    outputs:\n      image: ${{ steps.scope.outputs.image }}\n', source)
+        self.assertIn('        id: scope\n        run: python3 tools/shared/pr_image_scope.py --event "$GITHUB_EVENT_PATH"\n', source)
+        # The trusted caller publishes the image its own job checked, one publication at a time.
+        self.assertIn('uses: ./.github/workflows/game-container.yml\n    with:\n      publish: true\n', publish)
+        self.assertIn('    concurrency:\n      group: approved-original-assets-runtime\n      cancel-in-progress: false\n', publish)
+        self.assertIn('needs: [publish]', announce)
+        self.assertIn("needs.publish.result == 'success'", announce)
+        # The required check always reports on a pull request that is ready for review and is green only for passed
+        # checks (or an unneeded image). A draft runs no check: the source job and the gate are skipped for it, and
+        # marking it ready for review starts them.
+        self.assertIn("    needs: [source, image]\n    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft\n", gate)
+        self.assertIn("  pull_request:\n    # A draft runs nothing; marking it ready for review starts the checks.\n    types: [opened, synchronize, reopened, ready_for_review]\n", build)
+        self.assertIn("  source:\n    if: github.event_name != 'pull_request' || !github.event.pull_request.draft\n", build)
+        self.assertIn('    permissions: {}\n', gate)
+        for line in ('SOURCE: ${{ needs.source.result }}', 'IMAGE: ${{ needs.image.result }}', 'IMAGE_NEEDED: ${{ needs.source.outputs.image }}'):
+            self.assertIn('          ' + line + '\n', gate)
+        script = [line.strip() for line in gate.split('        run: |\n', 1)[1].splitlines() if line.strip()]
+        self.assertEqual(script[1:], ['[[ "$SOURCE" == success ]]', 'if [[ "$IMAGE_NEEDED" == false ]]; then', '[[ "$IMAGE" == skipped ]]',
+                                      'else', '[[ "$IMAGE" == success ]]', 'fi'])
+        self.assertTrue(script[0].startswith('echo '))
+        for word in ('continue-on-error', '|| true', 'shell:'):
+            self.assertNotIn(word, gate)
+
+    def test_pull_request_scope_skips_the_image_job_only_for_paths_that_cannot_reach_it(self):
+        needed = pr_image_scope.image_tests()
+        # What the image job runs, and what those files import (also the launch guard the tests package installs).
+        for path in ('tests/shared/build-web-release.test.mjs', 'tests/petz/test_asset_checkout_bytes.py', 'tests/petz/test_runtime_assets.py',
+                     'tests/petz/test_server_runtime_assets.py', 'tests/petz/test_private_image_destination.py',
+                     'tests/petz/check_native_cursor_browser.py', 'tests/petz/check_browser_mobile_webkit.py',
+                     'tests/petz/browser_packet_cache_probe.py', 'tests/petz/native_manual_close.py',
+                     'tests/__init__.py', 'tests/petz/__init__.py', 'tests/shared/browser_launch_guard.py'):
+            self.assertIn(path, needed)
+        self.assertTrue(all((ROOT / path).is_file() for path in needed))
+        for path in ('web/petz/app.js', 'web/content/changelog/2026-11-22.json', 'server/shared/server.py', 'deploy/smoke.py', 'tools/petz/assets/tree.py',
+                     'resources/oddballz/index.json', 'wasm/native-kernels.wat', 'Dockerfile', '.dockerignore', '.gitattributes', 'compose.yaml',
+                     'package.json', 'package-lock.json', 'LICENSE', '.github/workflows/game-build.yml', '.github/workflows/game-container.yml',
+                     '.github/workflows/a-new-workflow.yml', 'a-new-root-file.toml', 'tests/petz/check_browser_mobile_webkit.py',
+                     'tests/shared/browser_launch_guard.py'):
+            self.assertEqual(pr_image_scope.affects_image([path], needed), path)
+            self.assertEqual(pr_image_scope.affects_image(['tests/shared/test_changelog.py', path, 'AGENTS.md'], needed), path)
+        unrelated = ['tests/shared/test_changelog.py', 'tests/shared/test_production_image_inputs.py', 'tests/petz/a-new.test.mjs',
+                     'tests/oddballz/check_browser_oddballz_playpen.py', *pr_image_scope.UNRELATED, *pr_image_scope.UNRELATED_WORKFLOWS]
+        self.assertIsNone(pr_image_scope.affects_image(unrelated, needed))
+        self.assertIn('.github/dependabot.yml', pr_image_scope.UNRELATED)
+        # Every other workflow is named: a new one is not taken for unrelated.
+        self.assertEqual(sorted(['.github/workflows/game-build.yml', pr_image_scope.IMAGE_WORKFLOW, *pr_image_scope.UNRELATED_WORKFLOWS]),
+                         sorted('.github/workflows/' + path.name for path in (ROOT / '.github/workflows').iterdir()))
+
+    def test_pull_request_scope_compares_trees_from_the_merge_base_and_answers_yes_when_unsure(self):
+        base, head = 'a' * 40, 'b' * 40
+        with tempfile.TemporaryDirectory() as temp:
+            event, output = Path(temp) / 'event.json', Path(temp) / 'output'
+            def answer(payload, listing=b'', error=None):
+                event.write_text(json.dumps(payload), encoding='utf-8'); output.write_text('', encoding='utf-8')
+                with mock.patch.dict(os.environ, {'GITHUB_OUTPUT': str(output)}), contextlib.redirect_stdout(io.StringIO()), \
+                     mock.patch.object(pr_image_scope.subprocess, 'check_output', side_effect=error, return_value=listing) as git:
+                    self.assertEqual(pr_image_scope.main(['--event', str(event)]), 0)
+                return output.read_text(encoding='utf-8'), git
+            request = {'pull_request': {'base': {'sha': base}, 'head': {'sha': head}}}
+            text, git = answer(request, b'tests/shared/test_changelog.py\0.github/dependabot.yml\0')
+            self.assertEqual(text, 'image=false\n')
+            self.assertEqual(git.call_args.args[0], ['git', 'diff', '--name-only', '--no-renames', '-z', base + '...' + head, '--'])
+            self.assertEqual(answer(request, b'tests/shared/test_changelog.py\0web/petz/app.js\0')[0], 'image=true\n')
+            self.assertEqual(answer(request, b'')[0], 'image=true\n')
+            self.assertEqual(answer(request, error=subprocess.CalledProcessError(128, 'git'))[0], 'image=true\n')
+            text, git = answer({'pull_request': {'base': {'sha': 'main'}, 'head': {'sha': head}}})
+            self.assertEqual(text, 'image=true\n'); git.assert_not_called()
+            text, git = answer({'before': base, 'after': head})
+            self.assertEqual(text, 'image=true\n'); git.assert_not_called()
+
+    def test_python_version_is_the_same_in_the_image_and_in_every_workflow(self):
+        found = {'Dockerfile': re.findall(r'(?m)^FROM python:(\d+\.\d+)', (ROOT / 'Dockerfile').read_text(encoding='utf-8'))}
+        for path in sorted((ROOT / '.github/workflows').glob('*.yml')):
+            found['.github/workflows/' + path.name] = re.findall(r'''python-version:\s*['"]?(\d+\.\d+)''', path.read_text(encoding='utf-8'))
+        self.assertTrue(found['Dockerfile'], 'The Dockerfile names no Python base image')
+        self.assertEqual(sum(1 for line in (ROOT / 'Dockerfile').read_text(encoding='utf-8').splitlines() if line.startswith('FROM python:')),
+                         len(found['Dockerfile']))
+        versions = {version for listed in found.values() for version in listed}
+        self.assertEqual(len(versions), 1, 'The image and the workflows use different Python versions; change them together: '
+                         + '; '.join(f'{name}: {", ".join(listed)}' for name, listed in found.items() if listed))
 
     def test_private_image_checks_the_retail_oddballz_bundle_in_both_chooser_modes(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text()

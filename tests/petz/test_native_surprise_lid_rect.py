@@ -8,11 +8,11 @@ the caller forced it, FixRects stores 1 in its own bool argument before calling
 is SetRects(child, 1) after a move: the lid (adjective 2 = 25) takes the
 present's draw top-left and other contents are nudged inside the band.
 """
-import unittest
+import os,unittest
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
-EXE=Path('D:/Others/Petz 5/Petz 5.exe')
+EXE=Path(os.environ.get('PETZ_GAME_DIR',''))/'Petz 5.exe'
 md=Cs(CS_ARCH_X86,CS_MODE_32)
 class SurpriseLidRect(unittest.TestCase):
  @classmethod

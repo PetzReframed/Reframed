@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 
 WEB_ROOT = Path(__file__).resolve().parents[2] / 'web'
-# Each game has its own dated files (owner, 2026-11-21) and its own combined address, read by its own Welcome page:
+# Each game has its own dated files and its own combined address, read by its own Welcome page:
 # Petz 5 Reframed's are where they always were; Oddballz's are in its own content folder. Paths are below web/.
 GAME_FOLDERS = {'petz': 'content/changelog', 'oddballz': 'oddballz/content/changelog'}
 GAME_ROUTES = {'petz': '/content/changelog.json', 'oddballz': '/oddballz/content/changelog.json'}
@@ -47,7 +47,7 @@ def parse_day(name, text):
         data = json.loads(text, object_pairs_hook=unique_object)
     except (ValueError, UnicodeError) as error:
         raise ChangelogError(f'{name}: invalid JSON ({error}).') from error
-    # A day's file is its changes and nothing else: no summary (the owner dropped it on 2026-11-21), version or bump.
+    # A day's file is its changes and nothing else: no summary (dropped from the format on 2026-11-21), version or bump.
     if not isinstance(data, dict) or set(data) != {'changes'}:
         raise ChangelogError(f'{name}: needs exactly changes; no summary, version or bump.')
     if not isinstance(data['changes'], list) or not data['changes']:

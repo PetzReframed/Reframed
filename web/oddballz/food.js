@@ -10,8 +10,11 @@ import {createOddballzFoodSliderBank,initializeOddballzFoodSettings} from './foo
 import {reinforceOddballzCat} from './cat-reinforcement.js';
 import {oddballzPressed} from './input.js';
 import {x87Int,x87Double,x87Div,x87Round,x87Store} from './raster.js';
+import {oddballzCreatureFor,tellOddballzCreatures} from './units.js';
 const s16=value=>value<<16>>16,fail=message=>{throw Error(message);};
 const contexts=new WeakMap();
+// The global Cat a Food owner reads (DAT_11d8_82d8): the creature it concerns (units.js).
+const catOf=(owner,world)=>oddballzCreatureFor(world,owner).cat;
 function randomWord(context){
  const random=context?.random;
  if(typeof random?.next!=='function')fail('Food construction requires its live random source.');
@@ -23,6 +26,12 @@ function resolve(context,type){
  const owner=context.resolveSprite(type);
  if(!owner||typeof owner!=='object'||owner.type!==type)fail(`Food requires the actual type${type} owner.`);
  return owner;
+}
+// Port addition (units.js): with several creatures the Cat (type 8) a Food owner looks up is the creature it
+// concerns, and the egg (type 14) that creature's; the stage's lookup would answer the first unit's.
+function spriteOf(owner,context,world,type){
+ if((type===8||type===14)&&world?.units?.length>1){const unit=oddballzCreatureFor(world,owner);return type===8?unit.cat:unit.egg;}
+ return resolve(context,type);
 }
 function names(value,count){
  if(!Array.isArray(value)||value.length!==count||value.some(name=>typeof name!=='string'))fail(`Food requires the actual ${count} state names.`);
@@ -100,12 +109,12 @@ function foodDistance(a,b){
 // 1100:244a resolves the stage Cat for its point. Age, state and the saved
 // dimensions are read from the global Cat only on the low-slider, nearby branch.
 function catBlocksFoodTarget(owner,context,world){
- const distance=foodDistance(resolve(context,8).middle,owner.middle);
+ const distance=foodDistance(spriteOf(owner,context,world,8).middle,owner.middle);
  if(owner.type===12||owner.type===13)return false;
  const slider=owner.sliders[1];
  if(slider.value<50){
   if(distance>100)return false;
-  const cat=world.cat,age=cat.sliders?.[14]?.value??fail('Food eligibility requires Cat age slider14.');
+  const cat=catOf(owner,world),age=cat.sliders?.[14]?.value??fail('Food eligibility requires Cat age slider14.');
   if(age<30||cat.gs.state===9)return false;
   const size=cat.baseSize??fail('Food eligibility requires the captured Cat size.');
   if((size.width<100&&size.height<100)||cat.gs.state===8)return false;
@@ -117,10 +126,10 @@ function catBlocksFoodTarget(owner,context,world){
 // interpolates between 100 and 150 using food slider 1 as a percentage.
 function nearFoodTarget(owner,context,world,type){
  if(type===5){
-  const flag=world.cat.field917b??fail('Food Cursor proximity requires Cat field917b.');
+  const flag=catOf(owner,world).field917b??fail('Food Cursor proximity requires Cat field917b.');
   if(flag!==0)return false;
  }
- const distance=foodDistance(resolve(context,type).middle,owner.middle);
+ const distance=foodDistance(spriteOf(owner,context,world,type).middle,owner.middle);
  return distance<100+Math.trunc(owner.sliders[1].value/2);
 }
 // 1100:2d41 picks the hidden owner's anchor. 2be3 tests the shell and Shelf
@@ -128,7 +137,7 @@ function nearFoodTarget(owner,context,world,type){
 function foodAnchorType(owner,world){
  let type;
  if(owner.type===12||owner.type===13){
-  const state=world.cat?.sm?.state??fail('Food eye target requires the global Cat state.');
+  const state=catOf(owner,world)?.sm?.state??fail('Food eye target requires the global Cat state.');
   type=state===0x54?14:8;
  }else{
   if(world.screenSaver===undefined)fail('Food target requires the screen-saver mode.');
@@ -138,7 +147,7 @@ function foodAnchorType(owner,world){
  return type;
 }
 function moveToFoodAnchor(owner,context,world){
- const point=resolve(context,foodAnchorType(owner,world)).middle;
+ const point=spriteOf(owner,context,world,foodAnchorType(owner,world)).middle;
  moveOddballzSprite(owner,point.x,point.y,context.stage);
 }
 function foodShelfAvailable(context,world){
@@ -207,7 +216,7 @@ function presented(owner,context,enter,leave,world){
   owner.field8245=0;owner.field8247=20;owner.field8243=0;owner.z=-1000;
   moveToFoodAnchor(owner,context,world);show(owner);holder(owner,null,context);
   playOddballzAction(sprite,23,-1,body);playOddballzAction(sprite,22,-1,body);
-  owner.field8235=0;world.cat.field917f=0;
+  owner.field8235=0;catOf(owner,world).field917f=0;
  }
  if(leave){owner.z=0;resetNullLook(sprite,body);return;}
  const result=stepOddballzScript(sprite,body);
@@ -229,7 +238,7 @@ function presentedTimer(owner,context,world){
   clearOddballzScript(owner.sprite,1,owner.body);setPrimary(owner,context,12,world);return true;
  }
  if(randomWord(context)%101<80&&owner.field8243!==0){
-  if(owner.type>=9&&owner.type<=11)queueOddballzEvent(world.cat,22+(owner.type-9)*5);
+  if(owner.type>=9&&owner.type<=11)queueOddballzEvent(catOf(owner,world),22+(owner.type-9)*5);
   clearOddballzScript(owner.sprite,1,owner.body);setSecondary(owner,context,2,world);return true;
  }
  owner.field8245=0;owner.field8247=randomWord(context)%(owner.sliders[1].value+10);
@@ -249,7 +258,7 @@ const foodTargetRolls=[16,17,18,20,22,23,25,19,19,19,19,21,21,21,24,24,24,24];
 function chooseFoodTarget(owner,context,world){
  for(let attempt=0;attempt<10;attempt++){
   const type=foodTargetRolls[randomWord(context)%20]??8;
-  if(type===8){if(world.cat.sm.state!==0x54)return owner.type>11?1:8;}
+  if(type===8){if(catOf(owner,world).sm.state!==0x54)return owner.type>11?1:8;}
   else if(isStageTarget(context,type)){
    const p=resolve(context,type).middle;
    if(p.x>=0&&p.x<=s16(context.stage.width)&&p.y>=0&&p.y<=s16(context.stage.height))return type;
@@ -274,17 +283,17 @@ function walking(owner,context,enter,leave,world){
  let target=owner.field8239;
  if(target===7){
   // 1100:116a. Both eyes publish their own destination into Utility 7.
-  const p=foodAnchorType(owner,world)===14?resolve(context,14).middle:
-   oddballzCreatureBallPoint(world.cat.being,owner.type===12?14:15);
+  const p=foodAnchorType(owner,world)===14?spriteOf(owner,context,world,14).middle:
+   oddballzCreatureBallPoint(catOf(owner,world).being,owner.type===12?14:15);
   moveOddballzSprite(resolve(context,7),p.x,p.y,context.stage);
  }
  const towardAnchor=target===6||target===15;
  const attraction=target===7?100:towardAnchor?owner.sliders[1].value:target===24?100-owner.sliders[2].value:owner.sliders[3].value;
  const action=randomWord(context)%101<owner.field823b?7:towardAnchor||target===7?30:1;
  const fear=owner.sliders[1].value,vector={x:0,y:0},nearCat=nearFoodTarget(owner,context,world,8);
- if(nearCat)addFoodDirection(vector,owner,resolve(context,8).middle,2*fear,-1);
+ if(nearCat)addFoodDirection(vector,owner,spriteOf(owner,context,world,8).middle,2*fear,-1);
  if(!nearCat||randomWord(context)%101<100-owner.sliders[1].value)
-  addFoodDirection(vector,owner,resolve(context,target).middle,attraction,1);
+  addFoodDirection(vector,owner,spriteOf(owner,context,world,target).middle,attraction,1);
  if(vector.x||vector.y)facing=oddballzWrapAngle(oddballzAngleOf(vector.y,vector.x)-64);
  owner.sprite.fudgers[0].setTarget(facing);
  if(!done)return;
@@ -306,14 +315,14 @@ function walking(owner,context,enter,leave,world){
   if(target===7){
    returnOddballzEye(owner,world);
    if(foodAnchorType(owner,world)!==14){
-    const {cat}=world;
+    const u=oddballzCreatureFor(world,owner),{cat}=u;
     clearOddballzScript(cat.being.sprite,1,cat.being.body);
-    setOddballzGlobal(world,27);
+    setOddballzGlobal(u,27);
    }
    return;
   }
   if(target===6||target===15){
-   if(world.cat.sliders[14].value===0)owner.sliders[1].setValue(100);
+   if(catOf(owner,world).sliders[14].value===0)owner.sliders[1].setValue(100);
    if(foodShelfAvailable(context,world)||world.screenSaver){
     clearOddballzScript(owner.sprite,1,owner.body);setPrimary(owner,context,12,world);return;
    }
@@ -336,9 +345,9 @@ function foodTouchesTarget(owner,context,world,type){
  let r;
  if(type===5||type===foodAnchorType(owner,world)||type===7){
   const actor=type!==5&&type!==7?foodAnchorType(owner,world):type;
-  const p=resolve(context,actor).middle,radius=type===5?15:5;
+  const p=spriteOf(owner,context,world,actor).middle,radius=type===5?15:5;
   r={left:s16(p.x-radius),right:s16(p.x+radius),top:s16(p.y-radius),bottom:s16(p.y+radius)};
- }else r=resolve(context,type).rect;
+ }else r=spriteOf(owner,context,world,type).rect;
  return Math.max(s16(x-20),r.left)<Math.min(s16(x+20),r.right)&&Math.max(s16(y-20),r.top)<Math.min(s16(y+20),r.bottom);
 }
 // 1100:1a25. While beside a target, action 7 loops. At the tube the
@@ -415,7 +424,7 @@ function pulledFromJar(owner,context,world){
  owner.field8239=chooseFoodTarget(owner,context,world);owner.field8235=5;owner.z=0;
  show(owner);holder(owner,null,context);owner.sliders[1].setValue(0);
  for(const i of [2,3,0])owner.sliders[i].setValue(randomWord(context)%101);
- world.cat.field917f=0;queueOddballzEvent(world.cat,22+(owner.type-9)*5);
+ catOf(owner,world).field917f=0;queueOddballzEvent(catOf(owner,world),22+(owner.type-9)*5);
  playOddballzLayeredAction(sprite,randomWord(context)%2===1?21:10,-1,1,0,body);
  setPrimary(owner,context,6,world);
 }
@@ -447,7 +456,7 @@ function danglingFood(owner,context,enter,leave,world){
  if(leave){setFoodHeld(owner,world,0);sprite.swing=0;owner.z=0;return;}
  const shell=world.shell;
  const pointer=owner.field8235===5;
- if(pointer?!shell.left[0]&&!shell.right[0]:owner.field8235===0||world.cat.attachedType!==owner.type){
+ if(pointer?!shell.left[0]&&!shell.right[0]:owner.field8235===0||catOf(owner,world).attachedType!==owner.type){
   if(!pointer)owner.field8235=0;
   clearOddballzScript(sprite,2,body);resolve(context,1);setPrimary(owner,context,world.crate.funnel&&owner.type<=11?8:7,world);return;
  }
@@ -477,18 +486,18 @@ function releasedFood(owner,context,enter,leave,world){
  if(enter){
   if(owner.field8235===5)world.cursorGo(0);
   owner.field8235=0;sprite.fudgers[0].setDrift(0);sprite.fudgers[0].disableAim();
-  const cat=world.cat,r=cat.rect,food=owner.rect;
+  const u=oddballzCreatureFor(world,owner),cat=u.cat,r=cat.rect,food=owner.rect;
   if(owner.type===12||owner.type===13){
    if(Math.max(r.left,food.left)<Math.min(r.right,food.right)&&
       Math.max(s16(r.top-50),food.top)<Math.min(r.bottom,food.bottom)){
     returnOddballzEye(owner,world);
     const other=resolve(context,owner.type===12?13:12).sm.state;
     clearOddballzScript(cat.being.sprite,1,cat.being.body);
-    setOddballzGlobal(world,other===1?5:27);return;
+    setOddballzGlobal(u,other===1?5:27);return;
    }
   }else if(Math.max(s16(r.left-100),food.left)<Math.min(s16(r.right+200),food.right)&&
      Math.max(s16(r.top-100),food.top)<Math.min(r.bottom,food.bottom)&&cat.sm.state!==0x54&&cat.sm.state!==0x63)
-   reinforceOddballzCat(cat,1,world);
+   reinforceOddballzCat(cat,1,u);
   body.throwMotion??=createOddballzThrowMotion(sprite,world.physicalPointer);
   pushOddballzScript(sprite,[OP.throwMe],body);transitionOddballzScript(sprite,9,body);stepOddballzScript(sprite,body);
  }
@@ -556,7 +565,7 @@ function primary(owner,context,state,enter,leave,world){
   if(sprite.cues&1){scale.configure(2000,1,90,0);scale.setTarget(-200);}
   if(result&1){
    if(owner.type>11&&state===11){returnOddballzEye(owner,world);return;}
-   if(owner.type<=11)world.event(26+5*(owner.type-9));
+   if(owner.type<=11)tellOddballzCreatures(world,26+5*(owner.type-9));
    hide(owner);setSecondary(owner,context,1,world);
   }
   return;
@@ -590,7 +599,7 @@ function secondary(owner,context,state,enter,leave,world){
   const {sprite,body}=owner;
   if(owner.type===12||owner.type===13){
    resolve(context,1);
-   if(!oddballzEggOut(world.crate)||world.debugWord!==0||world.cat.sm.state===0x54){
+   if(!oddballzEggOut(world.crate)||world.debugWord!==0||catOf(owner,world).sm.state===0x54){
     clearOddballzScript(sprite,2,body);setSecondary(owner,context,5,world);return;
    }
    if(owner.field825b>0){
@@ -600,7 +609,7 @@ function secondary(owner,context,state,enter,leave,world){
   if([9,6,7,8].includes(owner.sm.state))return;
   const carried=owner.field8235===8;
   if(!carried){
-   if(owner.field8239!==8&&world.cat.baseSize.width<100&&world.cat.baseSize.height<100&&world.cat.sm.state!==84){
+   if(owner.field8239!==8&&catOf(owner,world).baseSize.width<100&&catOf(owner,world).baseSize.height<100&&catOf(owner,world).sm.state!==84){
     owner.sliders[1].setValue(0);owner.field8239=8;
     clearOddballzScript(sprite,1,body);setSecondary(owner,context,2,world);return;
    }
@@ -618,7 +627,7 @@ function secondary(owner,context,state,enter,leave,world){
   if(eye){
    // 1100:31ae checks the current Shelf egg, then the debug flag and Cat state.
    resolve(context,1);
-   if(!oddballzEggOut(world.crate)||world.debugWord!==0||world.cat.sm.state===0x54){
+   if(!oddballzEggOut(world.crate)||world.debugWord!==0||catOf(owner,world).sm.state===0x54){
     clearOddballzScript(owner.sprite,2,owner.body);setSecondary(owner,context,5,world);return;
    }
    if(owner.field825b>0){
@@ -632,14 +641,14 @@ function secondary(owner,context,state,enter,leave,world){
    clearOddballzScript(owner.sprite,2,owner.body);setSecondary(owner,context,3,world);return;
   }
   if(owner.field8239!==8){
-   const size=world.cat.baseSize;
-   if(size.width<100&&size.height<100&&!tired&&world.cat.sm.state!==0x54){
+   const size=catOf(owner,world).baseSize;
+   if(size.width<100&&size.height<100&&!tired&&catOf(owner,world).sm.state!==0x54){
     owner.sliders[1].setValue(0);owner.field8239=8;clearOddballzScript(owner.sprite,1,owner.body);return;
    }
   }
   if(tired&&foodAnchorType(owner,world)!==owner.field8239){
    owner.field8239=foodAnchorType(owner,world);setPrimary(owner,context,3,world);
-  }else if(owner.field8239===8&&world.cat.sm.state===0x54){owner.field8239=chooseFoodTarget(owner,context,world);setPrimary(owner,context,3,world);}
+  }else if(owner.field8239===8&&catOf(owner,world).sm.state===0x54){owner.field8239=chooseFoodTarget(owner,context,world);setPrimary(owner,context,3,world);}
   return;
  }
  fail(`Food secondary state${state} is not ported.`);
@@ -669,7 +678,9 @@ export function returnOddballzEatenGrub(owner,world){
 // Eye +220, 1100:2df7. The saved point and yaw come from the Cat's
 // working BallState and its stage rectangle before the eye becomes visible.
 export function ejectOddballzEye(owner,world,ball){
- const context=contexts.get(owner),cat=world.cat,{state,model}=cat.being;
+ const context=contexts.get(owner),cat=catOf(owner,world),{state,model}=cat.being;
+ // Port addition (units.js): the eye is this creature's, also once it is back, until another creature loses one.
+ owner.eyeCat=cat;
  const point=oddballzCreatureBallPoint(cat.being,ball,{...cat.rect});
  moveOddballzSprite(owner,point.x,point.y,context.stage);
  owner.field825b=2;owner.field825d=point.x;owner.field825f=point.y;
@@ -691,13 +702,19 @@ export function ejectOddballzEye(owner,world,ball){
 
 // Eye +224 (1100:30b1) selects the Cat effect by the receiver's own type.
 export function returnOddballzEye(owner,world){
- const context=contexts.get(owner),cat=world.cat,{sprite,model}=cat.being;
+ const context=contexts.get(owner),u=oddballzCreatureFor(world,owner),cat=u.cat,{sprite,model}=cat.being;
  holder(owner,resolve(context,3),context);hide(owner);
- applyOddballzBaseEffect(sprite,model,cat.sm.state,world.shapePercentages,owner.type===12?70:72,-100,-1,90,0);
+ applyOddballzBaseEffect(sprite,model,cat.sm.state,u.shapePercentages,owner.type===12?70:72,-100,-1,90,0);
  clearOddballzScript(owner.sprite,2,owner.body);
  playOddballzPhysicalSound(owner,67,world.shell);
  playOddballzLayeredAction(owner.sprite,37,-1,1,0,owner.body);
  setSecondary(owner,context,1,world);
+}
+// Port addition (units.js: the eyes): from here on the owner's routines look sprites up through resolveSprite. With
+// several creatures an eye looks them up as the creature it belongs to does, and that creature can change.
+export function rebindOddballzFoodLookup(owner,resolveSprite){
+ const context={...(contexts.get(owner)??fail('Food lookup requires a completed food owner.')),resolveSprite};
+ contexts.set(owner,context);owner.body.resolveSprite=type=>resolve(context,type);
 }
 export function startOddballzFood(owner){
  const context=contexts.get(owner)??fail('Food start requires a completed food owner.');

@@ -1,0 +1,56 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Behavior Options lists more of what petz do. Each tab now has Toyz and Rooms (what a pet does with the Plush toyz, the Music Box, the Sled, the Dogbed and Skateboard, in the Back Yard, by the Family Room fire and in the Snow Scene) and Started by the game (five reactions the game gives a pet: Act Neglected, Bring Toy In Shame, Clothed, Investigate Sprite and Painted). Untick one and that kind of pet skips it. Everything is on to begin with."
+    },
+    {
+      "type": "tweak",
+      "message": "In Behavior Options, In Basket and Be On Ledge can now be unticked: that kind of pet then no longer goes into a basket or up on a ledge by its own choice. A pet you put there still settles as before."
+    },
+    {
+      "type": "tweak",
+      "message": "Behavior Options now shows the Plans under every one of the game's own goals, not only some of them."
+    },
+    {
+      "type": "tweak",
+      "message": "Back Up is now called Backup: File > Backup..., its window and the texts that point to it."
+    },
+    {
+      "type": "tweak",
+      "message": "The Backup window makes your backup when you press Download, not when it opens or when you change Petz 5 / Petz 4. If making it takes long, the window keeps the file and asks you to press Download once more."
+    },
+    {
+      "type": "fix",
+      "message": "The Backup and Restore windows can be moved by their title bars and open in the middle of the game, like the other windows. The Download button no longer jumps under the mouse, and the Petz 5 / Petz 4 list has the classic look there and in Local Files."
+    },
+    {
+      "type": "fix",
+      "message": "The Open and Select a Picture boxes and the game's message boxes now open in the middle of the game instead of the middle of the browser window, and the Report a Bug window can be moved by its title bar."
+    },
+    {
+      "type": "tweak",
+      "message": "The blue backup tip that showed about once an hour is replaced by a Backup reminder window in the middle of the game. Its Download button makes your backup and downloads it right there. The game keeps running under it; close it with the X, or drag it by its title bar."
+    },
+    {
+      "type": "add",
+      "message": "In the Backup reminder you choose when to be reminded again: 15 or 30 minutes, or 1 to 6 hours (1 hour to begin with). Your choice is remembered for next time, and the time keeps counting while the game is closed, so a reminder that came due while you were away shows about a minute after you start playing."
+    },
+    {
+      "type": "add",
+      "message": "Tick Don't show this again in the Backup reminder to stop the reminders. To get them back, tick Backup reminders in Options > General Options."
+    },
+    {
+      "type": "add",
+      "message": "Debug Options has a new button, Show backup reminder now, which opens the Backup reminder straight away."
+    },
+    {
+      "type": "add",
+      "message": "Bunnies come in many more coats. About one bunny in two at the Adoption Center is one colour: grey, black, cream, chocolate, orange, red, sable, fawn, blue or agouti brown, or one of the three from before (white cotton, albino, dark brown). The others have a pattern: Dutch, Himalayan with ruby eyes, Broken with patches that differ from bunny to bunny, or Harlequin in two colours, some with white too."
+    },
+    {
+      "type": "add",
+      "message": "Baby bunnies now mix their parents' coats. About half of a litter take one whole coat from the mother's or the father's side, pattern included; the others take their ears, head, feet, legs, tail and body each from one side or the other. Two bunnies adopted in the same colour have kits of that colour; in later litters a grandparent's coat can come back. Bunnies you already have keep their looks, and their litters mix the same way."
+    }
+  ]
+}

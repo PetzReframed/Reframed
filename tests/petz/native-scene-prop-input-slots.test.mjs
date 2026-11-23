@@ -5,7 +5,7 @@ import {createNativeHauntedMansionProps}from'../../web/petz/native-haunted-mansi
 import {createNativeKitchenPropPhases}from'../../web/petz/native-kitchen-prop-phases.js';
 import {NATIVE_SPRITE_REFERENCE_LINK_VTABLE}from'../../web/petz/native-reference-link.js';
 import {createNativeAlpoGrabbed}from'../../web/petz/native-alpo-grabbed.js';
-// RF-858CDE71: a press on the Haunted Mansion's clock grabs a hand (Sprite_HC_MinuteHand 69d0 and
+// A press on the Haunted Mansion's clock grabs a hand (Sprite_HC_MinuteHand 69d0 and
 // Sprite_HC_HourHand 668c keep AlpoSprite's +3667). Their Host +0 is AlpoSprite::RunClicks 4a7070,
 // which after +220 SetGrabbing asks +180 GetGrabCurs (4206a0: +366c) for the cursor; on the release
 // it asks +220, +298 SetVelocity (4a89e0), +1d0/+1d4 and, in a scene, +198/+19c (4a76f0/4a7720).

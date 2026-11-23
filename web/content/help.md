@@ -6,7 +6,7 @@ Use the original game menus to adopt pets, visit rooms and play with toys. This 
 
 Active pets are saved in this browser every minute by default. To save immediately, choose **File > Save Petz**. In **Options > General Options**, the **Pet autosave** group lets you turn automatic saving on or off and choose a 30-second, 1-minute, 2-minute or 5-minute interval.
 
-To keep a copy outside this browser, choose **File > Back Up...** and keep the downloaded ZIP. Choose **File > Restore...** to load a backup. You can turn off **Backup reminders** in General Options.
+To keep a copy outside this browser, choose **File > Backup...** and keep the downloaded ZIP. Choose **File > Restore...** to load a backup. Now and then a **Backup reminder** window opens with a **Download** button that makes a backup on the spot, a choice of when to be reminded again, and **Don't show this again**; **Backup reminders** in General Options (in Oddballz, **Options > Backup reminders**) turns the reminders back on, or off.
 
 ## Sound and General Options
 

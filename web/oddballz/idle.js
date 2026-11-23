@@ -3,6 +3,7 @@ import {oddballzHungerThreshold,selectOddballzIdleFeeding} from './food-targets.
 import {playOddballzAction,stepOddballzScript,transitionOddballzScript} from './script.js';
 import {moveOddballzSprite} from './egg.js';
 import {lookAtOddballzSprite,resetOddballzCatEyelids} from './petting.js';
+import {takeOddballzNoticeAtIdle} from './notice.js';
 
 const roll=w=>(w.random.next()<<16>>16)%101;
 
@@ -102,7 +103,8 @@ export function stepOddballzIdle(w,enter,leave,local,global){
   const {cat}=w;
   cat.field9737=15;cat.field9739=15;cat.field973b=15;
   if(cat.field9273===204)local(15);
-  else chooseIdle(w,local,global);
+  // Port addition (notice.js): with others out, a creature due to walk toward or away from one does that instead.
+  else if(!takeOddballzNoticeAtIdle(w,global))chooseIdle(w,local,global);
  }else if(leave)leaveOddballzIdle(w);
 }
 

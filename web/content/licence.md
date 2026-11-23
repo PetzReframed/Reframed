@@ -38,6 +38,6 @@ Downloaded on 2026-11-07, edited into excerpts and converted to mono 22,050 Hz W
 
 - **esbuild 0.28.2** — production JavaScript bundler. MIT, Copyright (c) 2020 Evan Wallace. [Licence](https://github.com/evanw/esbuild/blob/v0.28.2/LICENSE.md).
 - **Acorn 8.19.0** — build-time JavaScript import auditing. MIT, Copyright (C) 2012–2022 contributors. [Project and licence](https://github.com/acornjs/acorn).
-- **Python 3.12** — Docker backend interpreter and standard library. [PSF licence and incorporated-software notices](https://docs.python.org/3.12/license.html).
+- **Python 3.15** — Docker backend interpreter and standard library. [PSF licence and incorporated-software notices](https://docs.python.org/3.15/license.html).
 
 AssemblyScript, Binaryen and long are Apache-2.0 build tools; Node/npm, Playwright and optional pefile conversion tooling are not browser runtime dependencies. The pixel-processing WASM kernels are built from project source. The server uses Python’s standard library and project modules; the interpreter is supplied by the deployment environment, including the Python base image in Docker. See the [dependency inventory](https://github.com/PetzReframed/Petz5Reframed-Docs/blob/main/browser-dependencies.md) for versions and build details. Research references and generated test speech are not automatically bundled game components.

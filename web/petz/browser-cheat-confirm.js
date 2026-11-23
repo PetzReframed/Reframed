@@ -1,4 +1,4 @@
-import {installClassicDialogStyle,classicMessageIcon,browserCaptionMove} from '../shared/browser-classic-dialog-style.js';
+import {installClassicDialogStyle,classicMessageIcon,browserCaptionMove,browserDialogInGameArea} from '../shared/browser-classic-dialog-style.js';
 // Cheat Options' confirmation of a cheat that cannot be undone (Neglect, Delete
 // pet): a classic Yes/No message box drawn as the game's own message boxes
 // (browser-native-error-dialog.js): caption with its close button, the
@@ -38,6 +38,6 @@ export function browserCheatConfirm(parent,{title,message,yes,no,closeLabel}){
   dialog.addEventListener('cancel',event=>{event.preventDefault();finish(false);});
   // Keys stay in the box: the panel's own Escape would close the panel under it.
   dialog.addEventListener('keydown',event=>{event.stopPropagation();if(event.key==='Enter'){event.preventDefault();finish(event.target===accept);}});
-  dialog.showModal();cancel.focus();
+  dialog.showModal();browserDialogInGameArea(dialog,()=>parent);cancel.focus();
  });
 }

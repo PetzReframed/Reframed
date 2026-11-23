@@ -1,6 +1,6 @@
 """The Salon clothes closet's mouse wheel, name search and kind filter (port additions).
 
-Owner request (2026-11-11): scroll wheel support, a search and a category filter in the clothes
+Port addition: scroll wheel support, a search and a category filter in the clothes
 closet (Sprite_CClo, native-clothes-closet.js; the controls are browser-clothes-closet-filter.js).
 Own server on a free port with PETZ_SKIP_PREGAME, real input on the production page, fresh browser
 storage. The check makes what it needs: it adopts a pet in the Adoption Center (Pick A Pet, Adopt
@@ -13,7 +13,7 @@ Now), travels with it to the Salon through the Case's Go To, and there:
   and left edges the artwork's outline, its bottom and right edges the post's lit wood, and its
   field and list are sunk in the canvas pixel of the shadow, 3 pixels in from the strip on every
   side and 3 apart, the list as wide as its longest kind needs; 1:1 pictures of the cabinet's
-  top are kept for the owner (fit-*.png);
+  top are kept for review (fit-*.png);
 - the wheel over the shelves scrolls one column a notch (down to later garments) and does nothing
   elsewhere; at either end, by the wheel and by the held arrows alike, the shelves stay full (the
   original ran three and four bare columns further: bug-fixes.md), and the arrow that can move
@@ -22,7 +22,7 @@ Now), travels with it to the Salon through the Case's Go To, and there:
   apply; nothing matching shows the empty shelves with the "no clothes match" line; the wheel
   scrolls the filtered garments in their own column; the closet's rows, their order, its own scroll
   column and the saved list never change;
-- every kind in the list is shown page by page, with a picture of each page for the owner, and one
+- every kind in the list is shown page by page, with a picture of each page for review, and one
   garment of it is taken out: its own ClothingInfo rows (the game's parse of the module, Clot +8
   and +14) carry slots that kind may hold; it goes back on the shelves (GetDropTest 2 -> Host +14);
   the Jones Knife is an accessory and no hat;
@@ -164,7 +164,7 @@ class Game:
         print(json.dumps({'stage': stage, 'label': self.label, 'runtime': self.runtime, **data}), flush=True)
 
     def fit(self, name, s):
-        """A 1:1 picture of the cabinet's top with the strip, for the owner to judge the fit."""
+        """A 1:1 picture of the cabinet's top with the strip, for judging the fit by eye."""
         a, t = s['sizeA'], s['transform']; x0, y0 = t['left'] + (a[0] - 40) * t['sx'], t['top'] + (a[1] - 150) * t['sy']
         self.page.screenshot(path=str(self.out / f'fit-{name}-{self.runtime}.png'), clip={'x': max(0, x0), 'y': max(0, y0), 'width': (a[2] - a[0] + 90) * t['sx'], 'height': 210 * t['sy']})
 
@@ -394,7 +394,7 @@ def desktop(browser, origin, runtime, out):
                 if loose: page.mouse.move(loose['point']['x'], loose['point']['y'], steps=4); g.wait(2); page.mouse.down(); g.wait(6)
             raise AssertionError(('the garment did not go back on the shelves', native(page, WORN)['garments'], native(page, HELD)))
 
-        # Each kind: every page of it is pictured for the owner; one garment (column 1's top cell when there is one)
+        # Each kind: every page of it is pictured for review; one garment (column 1's top cell when there is one)
         # comes out, the game's own parse of it carries slots that kind may hold, and it goes back on the shelves.
         taken = {}
         for kind in [k for k in ORDER if counts[k]]:

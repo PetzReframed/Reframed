@@ -13,6 +13,7 @@ from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
+from tests.petz.backup_window_download import press_download,download_button
 
 # Valid 2x2, 24-bit PetzPix BMP; generated fixture, no external photo.
 PHOTO=bytes([0x42,0x4d,70,0,0,0,0,0,0,0,54,0,0,0,40,0,0,0,2,0,0,0,2,0,0,0,1,0,24,0,0,0,0,0,16,0,0,0])+bytes(16)+bytes([9,8,7,6,5,4,0,0,3,2,1,0,1,2,0,0])
@@ -88,9 +89,8 @@ def run(browser,origin,out):
  context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=1,accept_downloads=True);page=context.new_page()
  try:
   result['beforeRun']=watch(page);page.evaluate(SEED,list(PHOTO));seed=page.evaluate(READ)
-  p=panel(page,'backup');p.get_by_role('link',name='Download',exact=True).wait_for(state='visible');result['geometry']+=orientations(page,p,out,'backup');link=p.get_by_role('link',name='Download',exact=True)
-  with page.expect_download(timeout=30000) as pending:tap(page,link)
-  download=pending.value;data=Path(download.path()).read_bytes()
+  p=panel(page,'backup');download_button(p).wait_for(state='visible');result['geometry']+=orientations(page,p,out,'backup')
+  download,result['downloadTaps']=press_download(page,p,timeout=30000,press=lambda control:tap(page,control));data=Path(download.path()).read_bytes()
   with zipfile.ZipFile(io.BytesIO(data)) as archive:assert archive.read('Photos/petz0.bmp')==PHOTO;result['members']=archive.namelist()
   result['filename']=download.suggested_filename;page.screenshot(path=str(out/'idle-backup.png'));tap(page,p.get_by_role('button',name='Close',exact=True));idle(page)
   p=panel(page,'restore');p.locator('input[type=file]').set_input_files({'name':'cancel-photo.zip','mimeType':'application/zip','buffer':data});result['geometry']+=orientations(page,p,out,'restore');tap(page,p.get_by_role('button',name='Close',exact=True));idle(page);assert page.evaluate(READ)==seed
@@ -110,7 +110,7 @@ def run(browser,origin,out):
   page.set_viewport_size({'width':390,'height':844});result['duplicateIdle']=restore(page,data);assert page.evaluate(READ)==first;result['photoSha256']=hashlib.sha256(bytes(first[0]['bytes'])).hexdigest();result['exactPhotoAndMetadata']=True
   # Reopen after the second navigation: catches stale transfer ownership/menu
   # callbacks independently of native startup prompts or active-game state.
-  p=panel(page,'backup');p.get_by_role('link',name='Download',exact=True).wait_for(state='visible');page.screenshot(path=str(out/'restored-idle-backup.png'));tap(page,p.get_by_role('button',name='Close',exact=True));idle(page)
+  p=panel(page,'backup');download_button(p).wait_for(state='visible');page.screenshot(path=str(out/'restored-idle-backup.png'));tap(page,p.get_by_role('button',name='Close',exact=True));idle(page)
   assert not errors,errors;assert not any('browser-native-application-worker.js' in url or '/native-application/' in url for url in requests),requests
   assert touches and all(row['trusted'] and row['type']=='touch' for row in touches),touches
   result.update(status='passed',engineStarted=False,workerCount=len(page.workers),pageErrors=errors,trustedTouch=touches)

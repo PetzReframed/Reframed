@@ -1,4 +1,4 @@
-// The species of the game, one row each (owner decision, 2026-11-21). Every list of the port that names the species
+// The species of the game, one row each. Every list of the port that names the species
 // is read from this table; the server's copy is server/petz/species.py and the asset tree's is SPECIES of
 // tools/petz/assets/tree.py (tests/petz/test_species_table.py keeps the three in step).
 // key: the species' name: its Local Files folder (browser-local-files-types.js) and its asset folders.

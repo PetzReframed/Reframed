@@ -121,7 +121,8 @@ def main():
     parser.add_argument('--persist', action='store_true')
     parser.add_argument('--out', type=Path, default=ROOT/'local/pig-bunny-appearance')
     parser.add_argument('--verify-palette', action='store_true', help='Verify original Bunny palette colors; no effect on Pig/default workflows')
-    parser.add_argument('--game-dir', type=Path, default=Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')))
+    parser.add_argument('--game-dir', type=Path, default=os.environ.get('PETZ_GAME_DIR'), required=not os.environ.get('PETZ_GAME_DIR'),
+                        help='the original Petz 5 folder (default: PETZ_GAME_DIR)')
     parser.add_argument('--baseline-evidence', type=Path, help='Optional retained white Bunny appearance evidence')
     parser.add_argument('--child', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args()

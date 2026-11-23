@@ -23,7 +23,7 @@ NAMES = ['Ahh1','Ahh2','Buzz1','Clap1','Clap2','Clap3','Monkey1','Monkey2',
 class MiniGameSoundCategorySource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.root=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+  cls.root=Path(os.environ.get('PETZ_GAME_DIR',''))
   if not (cls.root/'Petz 5.exe').is_file():raise unittest.SkipTest('Original Petz 5 executable/resources required')
   cls.exe=pefile.PE(str(cls.root/'Petz 5.exe'));cls.rez=pefile.PE(str(cls.root/'Resource/Petz 5 Rez.dll'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def body(self,va,size):return self.exe.get_data(va-0x400000,size)

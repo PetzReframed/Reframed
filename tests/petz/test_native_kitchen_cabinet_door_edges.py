@@ -11,7 +11,7 @@ import os, re, struct, unittest
 from pathlib import Path
 import pefile
 
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
 SOURCE = Path(__file__).parents[2] / 'web' / 'petz' / 'native-kitchen-cabinet.js'
 
 
@@ -57,6 +57,7 @@ def door_edges(art):
     return door_left, toyz[1] - top, rows
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class KitchenCabinetDoorEdges(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -32,6 +32,7 @@ INHERITED = {0x0: 0x4c0b50, 0x14: 0x4c1c60, 0x20: 0x4c0a80, 0x3c: 0x4cfdb0, 0x40
 LOCAL = {0x8: 0x2490, 0x1c: 0x2b00, 0x30: 0x2660, 0x8c: 0x2dd0, 0x90: 0x3190, 0xe4: 0x2430, 0xf4: 0x2d20}
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class KitchenAreaEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -39,7 +40,7 @@ class KitchenAreaEvidence(unittest.TestCase):
         raw = cls.assets.pe(cls.assets.resource_root / 'Area/Kitchen.env').data
         cls.raw = raw
         cls.env = pefile.PE(data=raw)
-        cls.exe = pefile.PE(os.path.join(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'), 'Petz 5.exe'))
+        cls.exe = pefile.PE(os.path.join(os.environ['PETZ_GAME_DIR'], 'Petz 5.exe'))
         exports = {e.ordinal: e.address + 0x400000 for e in cls.exe.DIRECTORY_ENTRY_EXPORT.symbols}
         cls.imports = {i.address: exports.get(i.ordinal) for m in cls.env.DIRECTORY_ENTRY_IMPORT for i in m.imports if i.ordinal}
         cls.md = Cs(CS_ARCH_X86, CS_MODE_32)

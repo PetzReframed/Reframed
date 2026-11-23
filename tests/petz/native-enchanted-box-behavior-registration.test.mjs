@@ -13,6 +13,6 @@ test('clone observes source mutations after library retention and copies only or
 
 test('actual registry clear destroys all three canonical module descriptors and their owned libraries',()=>{const f=setup(),library={},owners=[];f.world.getRawMemoryLibrary=()=>{const owned={};owners.push(owned);return owned;};for(const kind of ['plan','state','goal'])f.api.register(kind,source(f,kind),library);const freed=[];f.world.deleteRawMemoryLibrary=(p,flags)=>{assert.equal(flags,1);freed.push(p);};clearNativeBehaviorRegistries(f.world);assert.equal(freed.length,3);for(const p of owners)assert.ok(freed.includes(p));assert.equal(f.heap.diagnostics().heapAllocations,3);assert.equal(f.heap.stackDiagnostics().frames,1);});
 
-// The owner's Back Yard crash (RF-0A525600): AddGoal 51b7c0 displacing a running
+// Reproduces a Back Yard game stop: AddGoal 51b7c0 displacing a running
 // goal reads the registry entry's byte +16. The clone's readback is its raw owner.
 test('registered goal read back from the registry keeps byte names +14..+1b',()=>{const f=setup(),target=source(f,'goal');for(let n=0;n<8;n++)target['flag'+(0x14+n).toString(16)]=n+1;const id=f.api.register('goal',target,null),entry=getNativeGoalRegistry(f.world).field0[id],bytes=f.heap.bytes(entry,0x14,8);for(let n=0;n<8;n++)assert.equal(entry['flag'+(0x14+n).toString(16)],bytes[n],`flag${(0x14+n).toString(16)}`);assert.equal(entry.flag16,3);});

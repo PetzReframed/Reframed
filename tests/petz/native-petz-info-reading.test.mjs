@@ -14,8 +14,9 @@ import {createNativeLoadInfoReading} from '../../web/petz/native-load-info-readi
 import {createNativeLnzSaveStreamPlatform} from '../../web/petz/native-lnz-save-stream-platform.js';
 import {createNativePetzInfoReading} from '../../web/petz/native-petz-info-reading.js';
 function fixture(bytes){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,...nativePetSaveInputHostServices,getNativePetSaveStackBytes:n=>new Uint8Array(n).fill(0xa5),global66aa28:0xacb0003,global66a598:null,global66a59c:0};const info=constructNativePetzInfo(world.allocateNativePetConstruction(0x5bc88),world);Object.assign(world,createNativeLnzSaveStreamPlatform(world).hostServices);const stream=createNativePetSaveInput(bytes),header=world.allocateNativePetConstruction(0x430);createNativeLoadInfoReading(world).read(header,stream);return{heap,world,info,stream,header,api:createNativePetzInfoReading(world)};}
-// Pin 2026-11-01 (local/fixture-pets/2026-11-01/Pouncer.pet, re-saved by the original at 00:59:48); was 44782e2… before that re-save.
-const ORIGINAL_SHA='1b76f91feab36c52fb0dbe0e26184c20f4074c34d1f51e15acd3c2fdd6fe2b5f';
+// Pin 2026-11-01 (local/fixture-pets/2026-11-01/Pouncer.pet, re-saved by the original at 00:59:48; its owner and adopter
+// texts were then set to "Player" with the checksums recomputed, the same length, so no offset moved).
+const ORIGINAL_SHA='edd360b3f9dd7ce9c7ccc792a6e64906998c45bb5e188766b21cbc5ce45f7c65';
 const original=()=>{const bytes=new Uint8Array(fs.readFileSync(fixturePetPath('Pouncer')));assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),ORIGINAL_SHA,'identified read-only original fixture');return bytes;};
 // Independent editor inspector validates both checksums and parses appearance,
 // descriptors and association vectors. This byte cursor parses the remaining

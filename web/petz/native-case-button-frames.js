@@ -15,7 +15,7 @@ export function createNativeCaseButtonFrames(world){
   if(index===0||index===1){const adjustment=offset(),present=!nil(target(index));return(base+adjustment+(present?2:0))|0;}
   const extra=index===5&&s.field3c60===1?2:0;return(base+offset()+extra)|0;
  }
- // Port addition (owner request 2026-11-03; deliberate deviation): 4e3fd0 gives a pig or bunny
+ // Port addition (deliberate deviation): 4e3fd0 gives a pig or bunny
  // the Case skin's cat or dog ButtIconA/B frame. Draw 4e40e0 shows the pet's own CaseIcon film
  // instead (Pig +4bf4/+4bf8, Bunny +4bdc/+4be0, F/M; native-pig-bunny-icons.js): its NormA
  // frame plus the button's pressed offset +3d3c, at the skin frame's button rectangle. Null for

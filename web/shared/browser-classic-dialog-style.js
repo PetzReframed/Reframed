@@ -190,6 +190,26 @@ export function browserCaptionMove(caption,windowElement,{area,buttons=[]}){
  let x=0,y=0,from=null;
  browserCaptionDrag(caption,{area,parts:()=>[windowElement],buttons,begin:()=>{from=[x,y];},move:(dx,dy)=>{[x,y]=[from[0]+dx,from[1]+dy];windowElement.style.translate=`${x}px ${y}px`;}});
 }
+// The game area of a page-owned <dialog>: area() while it is shown, else the whole page (no game area yet, or a caller
+// without one), so that its caption can always move it.
+export const browserDialogArea=(doc,area)=>{const game=area?.();return game?.getBoundingClientRect?.().width>0?game:doc.documentElement;};
+// A page-owned <dialog> (Backup, Restore, the Open and picture boxes, the game's message boxes, a cheat's question) is
+// placed by the browser: in the middle of the browser window. This puts it in the middle of the shown game area
+// instead, as the port panels are (browser-options-panels.js). The dialog keeps its automatic margins and is given the
+// game area's edges (from the game view's top down, and no further than the browser window), so it stays centred when
+// its text grows; the caption then moves it from there (browserCaptionMove). Called each time the dialog is shown, and
+// again when the browser window changes size by a dialog that stays open (Backup, Restore).
+// Left as the browser places it: a small screen (below 1056 pixels, where the game is fitted to the screen and these
+// dialogs take its width), and a page whose game area is not shown; edges given earlier are then taken away.
+export function browserDialogInGameArea(dialog,area){
+ const view=dialog.ownerDocument?.defaultView,game=view?.innerWidth>=1056?area?.():null,g=game?.getBoundingClientRect?.();let edges=null;
+ if(g?.width>0&&g.height>0){
+  const top=Math.max(0,g.top,game.closest?.('[data-game-view]')?.getBoundingClientRect().top??g.top),left=Math.max(0,g.left),right=Math.max(0,view.innerWidth-g.right),bottom=Math.max(0,view.innerHeight-g.bottom);
+  if(left+right<view.innerWidth&&top+bottom<view.innerHeight)edges={left:left+'px',top:top+'px',right:right+'px',bottom:bottom+'px'};
+ }
+ if(edges)Object.assign(dialog.style,edges);else if(dialog.style?.right)Object.assign(dialog.style,{left:'',top:'',right:'',bottom:''});
+ return edges!==null;
+}
 // A classic push button of a port panel: at least 75 by 23 pixels.
 export function classicPushButton(doc,text){const b=doc.createElement('button');b.type='button';b.className='nd-push';b.textContent=text;Object.assign(b.style,{height:'23px',minWidth:'75px',padding:'0 8px'});return b;}
 // The tab row of a port panel (Cheat Options, Behavior Options): a role="tablist" of push buttons above one

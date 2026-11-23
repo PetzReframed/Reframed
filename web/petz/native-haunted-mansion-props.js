@@ -204,7 +204,7 @@ export function createNativeHauntedMansionProps(world){
   if(slot===0x2b8)return (rand()%100)<args[0]?1:0; //420b90
   if(slot===0x18c)return s['field'+(0x3ac4+Math.imul(args[0],4)).toString(16)]|0; //AlpoSprite::GetAdjective 4206c0
   if(slot===0x68)return s.flag1c8&255; //XSprite::GetShouldIBeDeleted 420c90
-  // A press on the clock grabs a hand (RF-858CDE71): AlpoSprite::RunClicks asks GetGrabCurs 4206a0,
+  // A press on the clock grabs a hand: AlpoSprite::RunClicks asks GetGrabCurs 4206a0,
   // RunClicksClicked 405ce0 (ret), SetVelocity 4a89e0 and RunClicksGrabbed/Dropped 4a76f0/4a7720.
   if(slot===0x180)return s.field366c;
   if(slot===0x194)return;

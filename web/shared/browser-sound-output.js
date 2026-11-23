@@ -55,7 +55,7 @@ export function createBrowserSoundOutput(audioContext,{storage,key,channels}={})
  return{context,setMaster,snapshot,destinationFor,dispose};
 }
 
-// Port addition (owner request, not an original option): Sound Options' "Mute
+// Port addition (not an original option): Sound Options' "Mute
 // when the game is in the background", off by default. While on, every game
 // sound is silent while the page is hidden (document.visibilityState) or the
 // browser window has lost focus (blur until focus). It is an extra page gain

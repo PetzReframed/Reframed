@@ -87,7 +87,7 @@ test('a tag only for a named creature the stage is drawing: not in its egg, not 
 
 test('the Options menu has the row after the original\'s rows; it is ticked while the option is on and a press turns it over',()=>{
  const options=ODDBALLZ_MENU.find(menu=>menu.text==='&Options').rows;
- assert.deepEqual(options.slice(-2),[[0,'','oddballz-name-tags'],[61609,'Draw &name tags on Oddballz','oddballz-name-tags']]);
+ assert.deepEqual(options.slice(-3,-1),[[0,'','oddballz-name-tags'],[61609,'Draw &name tags on Oddballz','oddballz-name-tags']]); // Backup reminders (61610) follows it
  const html=fs.readFileSync(new URL('../../web/oddballz/index.html',import.meta.url),'utf8');
  assert.match(html,/<button id="oddballz-name-tags" type="button" aria-pressed="false" data-i18n="oddballz\.nameTags" hidden>Draw name tags on Oddballz<\/button>/);
  const t=createBrowserI18n().t;assert.equal(t('oddballz.nameTags'),'Draw name tags on Oddballz');
@@ -125,7 +125,8 @@ test('the playpen draws tags only while the option is on, on a canvas of the pag
  const app=fs.readFileSync(new URL('../../web/oddballz/app.js',import.meta.url),'utf8');
  // A picture shown calls the tags only behind the option's test; the layer exists only once the option was on.
  assert.match(app,/hand\.draw\(image,cursors\.get\(id\),playpen\.pointer,styles\.get\(id\)\.style\);\r?\n\s*if\(nameTags\.enabled\)showNameTags\(\);\r?\n\s*\};/);
- assert.match(app,/if\(!playpen\|\|!nameTags\.enabled\)\{tagLayer\?\.draw\(\[\]\);return;\}\r?\n\s*\(tagLayer\?\?=createBrowserNameTagLayer\(\{host:box,target:canvas,view:win\}\)\)\.draw\(oddballzNameTags\(playpen\.world\)\);/);
+ // The names drawn are also noted on the canvas (data-tags) for the browser checks, and taken off with the tags.
+ assert.match(app,/if\(!playpen\|\|!nameTags\.enabled\)\{tagLayer\?\.draw\(\[\]\);delete canvas\.dataset\.tags;return;\}\r?\n\s*const tags=oddballzNameTags\(playpen\.world\);\r?\n\s*\(tagLayer\?\?=createBrowserNameTagLayer\(\{host:box,target:canvas,view:win\}\)\)\.draw\(tags\);/);
  assert.match(app,/const stopNameTags=nameTags\.subscribe\(whilePlaying\(showNameTags\)\);/,'a change of the option shows or hides the tag at once');
  assert.equal(app.match(/showNameTags\(\)/g).length,2,'at a picture shown and at a move of the playpen in its box, nowhere else');
  assert.doesNotMatch(fs.readFileSync(new URL('../../web/oddballz/name-tags.js',import.meta.url),'utf8'),/world\.[a-zA-Z.]+\s*=[^=]|\.pixels\s*\[[^\]]*\]\s*=/,'the tags write nothing of the game');

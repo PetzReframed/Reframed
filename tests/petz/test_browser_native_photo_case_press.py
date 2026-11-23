@@ -20,7 +20,7 @@ from unittest import mock
 
 import tests.petz.check_browser_native_goto as goto
 
-GAME_EXE = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')) / 'Petz 5.exe'
+GAME_EXE = Path(os.environ.get('PETZ_GAME_DIR', '')) / 'Petz 5.exe'
 FOLD, CAMERA = 0x3cd4, 0x3c94
 # The native conditions the photo check waits for, as it writes them.
 FOLDED = "R=>R.owners.world.global66ab54.execution.field3c60===2"

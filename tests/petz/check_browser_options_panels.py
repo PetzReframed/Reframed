@@ -75,8 +75,8 @@ def run(browser,origin,runtime):
         sound.get_by_role('button',name='Cancel',exact=True).click();sound.wait_for(state='detached')
         restored=sound_state(result['initial']['settings'])
         assert {k:restored[k] for k in ('settings','gain','channels','flags')}=={k:result['initial'][k] for k in ('settings','gain','channels','flags')},restored
-        # Wheel and checkbox changes are live too; Escape keeps all of them, as Close does (owner, 2026-11-22:
-        # "X and Escape keep changes"). Only Cancel puts the opening values back.
+        # Wheel and checkbox changes are live too; Escape keeps all of them, as Close does
+        # (X and Escape keep changes). Only Cancel puts the opening values back.
         sound=panel('sound');volume=sound.get_by_label('Master volume',exact=True)
         volume.hover();page.mouse.wheel(0,-100)
         poll("()=>document.querySelector('[data-browser-options=sound] input[type=range]').value==='99'");settled('sound')
@@ -109,7 +109,7 @@ def run(browser,origin,runtime):
             assert slider.input_value()==str(value);levels[key]=value
             assert slider.locator('..').locator('output').inner_text()==f'{value}%'
         sound.get_by_label('Mute',exact=True).check()
-        # The original Sound Effects options are not shown (owner decision); their bytes stay as stored.
+        # The original Sound Effects options are not shown; their bytes stay as stored.
         flags=[int(result['initial']['settings'][k]) for k in ('soundEffects','areaSounds','onlyWhenActive')]
         for label in ['Petz 5 Sounds On','Play Environment Sounds','Play Sound Effects Only if Front Window','Sound effects','Area sounds','Only sound when active']:assert sound.get_by_label(label,exact=True).count()==0,label
         settled('sound')

@@ -149,7 +149,7 @@ test('imported cat/dog, Bunny and Poodle packets preserve original entries, abse
     }
     if (dispatch.evidence.name==='Bunny.cat') {
       assert.ok(provider.textures.some(row=>row.name==='COTTONGREY'));
-      // Petz 4's COTTONGREY (owner-approved restoration) joins the unchanged module when the
+      // Petz 4's COTTONGREY (a restoration) joins the unchanged module when the
       // tree has its rows (resources/petz/breeds/bunnyz/restored-rows.json); otherwise it stays absent.
       const restored=existsSync(`${root}/resources/petz/breeds/bunnyz/restored-rows.json`);
       const grey=provider.hostServices.findResource(provider.modules[0],'COTTONGREY','BMP');

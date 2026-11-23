@@ -29,7 +29,7 @@ import {isNativeAlpoSpriteTable} from './native-alpo-sprite-tables.js';
 //requires getGazeDrawRect/getGazeBallOffset from the production geometry host.
 //These slots are the same bodies in all 612 AlpoSprite classes, so every verified
 //AlpoSprite table answers them (native-alpo-sprite-tables.js; a Family Room Window
-//Sprite_WinF a pet's script looks at asks +34, RF-7A38D582).
+//Sprite_WinF a pet's script looks at asks +34).
 //Unknown virtuals require invokeUnknownNativeFramePointVirtual(receiver,
 //capturedTable,slot,...args), synchronous; +28 returns a live named RECT.
 const knownFrameTable = table => table === NATIVE_MOUSE_SPRITE_TABLES.root || isNativeUtilitySpriteTable(table) || table === NATIVE_CURSOR_TABLES.root ||

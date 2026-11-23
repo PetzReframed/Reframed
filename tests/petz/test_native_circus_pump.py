@@ -9,7 +9,7 @@ import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
 BASE = 0x10000000
-GAME = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
+GAME = Path(os.environ.get('PETZ_GAME_DIR', ''))
 BODIES = {
     0x2400: (307, 'fa4b716c3a260f6bce7c6297abe4b28fb0dc2b8a9c20bb4461ade9730e72b191'),
     0x2540: (43, '6aa28c1d2ab87dcb4781bbb5b774ec5ef21aaac5e126cbf795bf796a1f3baeea'),

@@ -6,7 +6,7 @@ import struct
 import unittest
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
-GAME = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
+GAME = Path(os.environ.get('PETZ_GAME_DIR', ''))
 BODIES = {
 'Petz 5.exe': {
     0x493d90: (253, 'a782e287f92bfb23656bf86f8c243eed6bd561da3702b44956436bad80158337'),

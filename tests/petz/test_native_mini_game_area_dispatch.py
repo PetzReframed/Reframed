@@ -6,7 +6,7 @@ from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 class MiniGameAreaDispatchSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  root=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+  root=Path(os.environ.get('PETZ_GAME_DIR',''))
   if not (root/'Petz 5.exe').is_file():raise unittest.SkipTest('Original game required')
   cls.exe=pefile.PE(str(root/'Petz 5.exe'));cls.area=pefile.PE(str(root/'Resource/Area/Wild West.env'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def test_complete_area_update_and_exact_separate_game_gate(self):

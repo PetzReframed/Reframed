@@ -1,4 +1,4 @@
-"""Original facts behind the Jack O'Lantern's pet routing (owner report RF-D77E6A72).
+"""Original facts behind the Jack O'Lantern's pet routing.
 
 The Jack's reaction 1890..210d calls, through each live snapshot candidate's own
 table, +10 (IsPet), +47c, +414 (GetTraitValue), +410 (MapTraitToRange), +18
@@ -19,7 +19,7 @@ from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 from test_native_startup_area_host_rtti import host_classes
 from tools.petz.assets.source import game_file
 
-GAME = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
+GAME = Path(os.environ.get('PETZ_GAME_DIR', ''))
 JACK = game_file('Resource/Toyz') / "Jack O'Lantern.toy"
 SHARED = {0x10: 0x4cfdb0, 0x314: 0x4b5050, 0x3a0: 0x4b6ee0, 0x410: 0x4b8b40, 0x414: 0x4b8ca0, 0x47c: 0x4cfdf0}
 IS_DOG = {'PetSprite': 0x594306, 'CatSprite': 0x4b9230, 'DogSprite': 0x4fa790}
@@ -56,6 +56,7 @@ def pet_tables(path, label, ordinals):
     return out
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class JackOLanternPetSlots(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

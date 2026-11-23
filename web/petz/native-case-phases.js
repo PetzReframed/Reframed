@@ -203,7 +203,7 @@ export function createNativeCasePhases(world,updateScenePhase){
    heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(retained)links.destroy(retained,0);heap.releaseStackStorage(raw);}throw error;}
  }
- // Port addition (owner request): Petz 5 has no wheel input. Over the open
+ // Port addition: Petz 5 has no wheel input. Over the open
  // inventory (its cells +3de8, or the knob's row of the slider track), each
  // 120-unit WM_MOUSEWHEEL notch moves the scroll row +3de4 one step within the
  // rows a slider drag reaches: 4e4880 runs at the middle of the track span that

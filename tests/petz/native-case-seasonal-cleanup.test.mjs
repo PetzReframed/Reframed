@@ -10,7 +10,7 @@ import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-roo
 import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
 import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
-// Owner-requested deviation (reported 2026-11-06): the Easter Egg, the Xmas
+// Deliberate deviation (reported 2026-11-06): the Easter Egg, the Xmas
 // ornament and the Xmas light are not caseable (+365d stays 0 from AlpoSprite
 // 4a6700; neither the Egg nor Ornament/Light 10001110 sets it), so the Case drop
 // test 4e20f0 never answers 2 for them, and Case Host +14 4e2560 refuses them

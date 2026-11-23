@@ -1,5 +1,5 @@
 import {createNativeErrorMessage} from './native-error-message.js';
-import {installClassicDialogStyle,classicMessageIcon,browserCaptionMove} from '../shared/browser-classic-dialog-style.js';
+import {installClassicDialogStyle,classicMessageIcon,browserCaptionMove,browserDialogInGameArea} from '../shared/browser-classic-dialog-style.js';
 const responsiveDocuments=new WeakSet();
 function installErrorDialogStyle(doc){
  installClassicDialogStyle(doc);if(responsiveDocuments.has(doc))return;
@@ -23,7 +23,8 @@ function installErrorDialogStyle(doc){
 // It is drawn as a classic message box: caption with a close button (disabled
 // for MB_YESNO, else the same as Cancel or OK), the MB_ICONMASK icon, the text
 // and desktop 75x23 buttons; the default border follows the focused button.
-// The caption moves the box inside area, the game area (browserCaptionMove).
+// The box opens in the middle of area, the game area (browserDialogInGameArea), and its caption moves it inside it
+// (browserCaptionMove).
 // Windows sends WM_CANCELMODE to the active window when a message box is displayed, which ends its mouse
 // capture (https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-cancelmode). cancelMode does that
 // before the box is shown: a press that opened the box no longer routes the clicks on its buttons to the game.
@@ -38,7 +39,7 @@ export function createBrowserNativeErrorDialog({world,container=globalThis.docum
   const titleId='native-error-title',bodyId='native-error-detail';title.id=titleId;body.id=bodyId;title.textContent=decode(intent.title);body.textContent=decode(intent.message);dialog.setAttribute('aria-labelledby',titleId);dialog.setAttribute('aria-describedby',bodyId);dialog.setAttribute('role','alertdialog');
   dialog.className='nd-window nd-frame3';dialog.dataset.nativeErrorDialog='true';title.className='nd-caption nd-has-close';title.style.position='relative';close.type='button';close.className='nd-close';close.tabIndex=-1;close.disabled=yesNo;close.setAttribute('aria-hidden','true');title.appendChild(close);content.className='nd-msg-body';body.className='nd-msg-text';if(icon){const picture=doc.createElement('div');picture.className=icon;content.appendChild(picture);}content.appendChild(body);buttons.className='nd-msg-buttons';
   retry.type=cancel.type='button';retry.className='nd-push nd-default';cancel.className='nd-push';retry.textContent=yesNo?'Yes':retryCancel?'Retry':'OK';cancel.textContent=yesNo?'No':'Cancel';buttons.append(retry);if(retryCancel||yesNo||okCancel)buttons.append(cancel);buttons.addEventListener('focusin',event=>{for(const b of [retry,cancel])b.classList.toggle('nd-default',b===event.target);});installErrorDialogStyle(doc);dialog.append(title,content,buttons);browserCaptionMove(title,dialog,{area:()=>area,buttons:[close]});container.appendChild(dialog);
-  return new Promise((resolve,reject)=>{active=dialog;const finish=result=>{if(active!==dialog)return;active=null;dialog.close();dialog.remove();if(previous?.isConnected)previous.focus();resolve(result);};retry.addEventListener('click',()=>finish(accept));cancel.addEventListener('click',()=>finish(dismiss));close.addEventListener('click',()=>{if(!yesNo)finish(dismiss);});dialog.addEventListener('cancel',event=>{event.preventDefault();if(!yesNo||(intent.owner==='editor-delete'&&intent.cancelResult===7))finish(dismiss);});dialog.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();finish(event.target===cancel?dismiss:accept);}});try{cancelMode?.();dialog.showModal();((retryCancel||yesNo||okCancel)&&(intent.flags&0x300)===0x100?cancel:retry).focus();}catch(error){active=null;dialog.remove();reject(error);}});
+  return new Promise((resolve,reject)=>{active=dialog;const finish=result=>{if(active!==dialog)return;active=null;dialog.close();dialog.remove();if(previous?.isConnected)previous.focus();resolve(result);};retry.addEventListener('click',()=>finish(accept));cancel.addEventListener('click',()=>finish(dismiss));close.addEventListener('click',()=>{if(!yesNo)finish(dismiss);});dialog.addEventListener('cancel',event=>{event.preventDefault();if(!yesNo||(intent.owner==='editor-delete'&&intent.cancelResult===7))finish(dismiss);});dialog.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();finish(event.target===cancel?dismiss:accept);}});try{cancelMode?.();dialog.showModal();browserDialogInGameArea(dialog,()=>area);((retryCancel||yesNo||okCancel)&&(intent.flags&0x300)===0x100?cancel:retry).focus();}catch(error){active=null;dialog.remove();reject(error);}});
  }
  async function resolveRetry(intent){
   if(intent?.kind!=='retry-dialog'||intent.functionAddress!==0x401380||!Array.isArray(intent.args)||intent.args.length!==6)throw Error('Native save retry intent required.');

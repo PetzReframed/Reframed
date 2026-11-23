@@ -3,6 +3,7 @@ import {initializeJackHead,playOddballzPhysicalSound,putOddballzPhysicalInLimbo,
 import {drawOddballzFrame} from './playpen.js';
 import {drawOddballzJackHead} from './jack-head.js';
 import {oddballzPopBoxList,oddballzPopBoxTracks} from './pop-box-tunes.js';
+import {oddballzCreatureFor,recordOddballzCreatures,tellOddballzCreatures} from './units.js';
 
 const word=n=>n<<16>>16;
 const draw=(w,n)=>word(w.random.next())%n;
@@ -61,17 +62,17 @@ function releaseHead(box,w){
  box.field7f81=word(box.middle.x+10);box.field7f89=box.middle.y;box.field7fad=1;
  box.field7f99=20;box.field7f91=-1.570796326794895;
  const head=w.resolveSprite(37);putOddballzPhysicalInLimbo(head,0,w);
- setOddballzSpriteRect(head,box.rect,w.stage);w.event(119);w.brain.recordEvent(119,-1);
+ setOddballzSpriteRect(head,box.rect,w.stage);tellOddballzCreatures(w,119);recordOddballzCreatures(w,119,-1);
 }
 
 function stopSong(box,w){
  box.field7fc7=0;box.field7fc9=0;stopOddballzPhysicalSound(box);
- playOddballzPhysicalSound(box,96,w.shell);w.event(118);tuneEnded(box);
+ playOddballzPhysicalSound(box,96,w.shell);tellOddballzCreatures(w,118);tuneEnded(box);
 }
 
 function updateSong(box,w,edge){
  if(!box.field7fc7)return;
- if(box.holder===w.cat){
+ if(box.holder===oddballzCreatureFor(w,box).cat){
   box.field7fc9=word(box.field7fc9+1);
   if(expired(box,w))stopSong(box,w);
   return;
@@ -88,7 +89,7 @@ function updateSong(box,w,edge){
  else if(draw(w,5)!==0)openOddballzPopBoxLid(box);
  else{
   box.field7fc7=0;box.field7fc9=0;box.field7fcf=1;box.field7fd3=0;box.field7fd1=0;
-  stopOddballzPhysicalSound(box);playOddballzPhysicalSound(box,57,w.shell);w.event(118);tuneEnded(box);
+  stopOddballzPhysicalSound(box);playOddballzPhysicalSound(box,57,w.shell);tellOddballzCreatures(w,118);tuneEnded(box);
  }
 }
 
@@ -126,11 +127,11 @@ function moveHead(box,w,previous){
  const x=word(Math.trunc(box.field7f81)-box.field7fa9),y=word(Math.trunc(box.field7f89)-box.field7fab);
  box.field7f73=word(frame.left+x);box.field7f75=word(frame.top+y);
  box.field7f77=word(frame.right+x);box.field7f79=word(frame.bottom+y);
- if(box.field7f99>0&&draw(w,101)<2)w.event(120);
+ if(box.field7f99>0&&draw(w,101)<2)tellOddballzCreatures(w,120);
  return moving;
 }
 
-function songEvent(box,w){w.event(box.field7fc7?(draw(w,101)<5?116:117):112);}
+function songEvent(box,w){tellOddballzCreatures(w,box.field7fc7?(draw(w,101)<5?116:117):112);}
 
 function handEdges(box,w,edge){
  const p=box.player;
@@ -138,20 +139,20 @@ function handEdges(box,w,edge){
  if(edge.leftHolder){
   box.field7fd5=1;clearOddballzFilmstrip(p);queueOddballzFilmstrip(p,'TakeOutA');
   playOddballzPhysicalSound(box,98,w.shell);
-  if(box.was.field7e49||!box.field7e49){w.cursor(4,1);w.event(109);}
+  if(box.was.field7e49||!box.field7e49){w.cursor(4,1);tellOddballzCreatures(w,109);}
   else{queueOddballzFilmstrip(p,'DroppedB');box.field7fd5=0;startOddballzPopBoxSong(box,w);songEvent(box,w);}
  }else if(edge.enteredHolder){
   Object.assign(box.clampRect,{left:0,right:0,top:0,bottom:0});initializeJackHead(box,w.random);
   stopOddballzPhysicalSound(box);playOddballzPhysicalSound(box,99,w.shell);
-  w.cursor(0,0);w.event(110);putOddballzPhysicalInLimbo(w.resolveSprite(37),1,w);
+  w.cursor(0,0);tellOddballzCreatures(w,110);putOddballzPhysicalInLimbo(w.resolveSprite(37),1,w);
  }else if(edge.dropped||edge.droppedRight||(!box.was.field7e47&&box.field7e47)){
   if(!box.field7fd1){clearOddballzFilmstrip(p);queueOddballzFilmstrip(p,box.field7fd3?'DroppedC':box.field7fd5?'DroppedA':'DroppedB');}
   box.field7fd5=0;
-  if(edge.dropped||draw(w,101)<25){w.cursor(0,0);startOddballzPopBoxSong(box,w);if(box.speed>50)w.event(113);else songEvent(box,w);}
+  if(edge.dropped||draw(w,101)<25){w.cursor(0,0);startOddballzPopBoxSong(box,w);if(box.speed>50)tellOddballzCreatures(w,113);else songEvent(box,w);}
  }else if(edge.grabbed||edge.grabbedRight){
   if(!box.field7fd1){clearOddballzFilmstrip(p);queueOddballzFilmstrip(p,box.field7fd3?'GrabbedB':'GrabbedA');}
   stopOddballzPhysicalSound(box);
-  if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30).showTip(0x2343);if(box.field7fc7)w.event(118);w.event(111);}
+  if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30).showTip(0x2343);if(box.field7fc7)tellOddballzCreatures(w,118);tellOddballzCreatures(w,111);}
  }
 }
 
@@ -165,10 +166,10 @@ export function tickOddballzPopBox(box,w){
   updateSong(box,w,edge);
   if(box.field7fd3)moved=moveHead(box,w,previous);
   if(box.field7fcf){
-   const dx=centre(r.left,r.right)-w.cat.middle.x,dy=centre(r.top,r.bottom)-w.cat.middle.y;
+   const cat=oddballzCreatureFor(w,box).cat,dx=centre(r.left,r.right)-cat.middle.x,dy=centre(r.top,r.bottom)-cat.middle.y;
    if(edge.grabbed||Math.sqrt(Math.fround(dx*dx+dy*dy))<70)openOddballzPopBoxLid(box);
   }
- }else if(box.holder===w.cat)updateSong(box,w,edge);
+ }else if(box.holder===oddballzCreatureFor(w,box).cat)updateSong(box,w,edge);
  handEdges(box,w,edge);
  if(box.holder!==null)return;
  if(box.field7fc7&&!box.field7fd3&&!box.held&&!box.heldRight&&oddballzFilmstripIdle(box.player))queueOddballzFilmstrip(box.player,'PlayLoopA');
@@ -226,7 +227,7 @@ function watchPress(box,w,edge){
 // first told stopped (118), as a grab before a drop tells it, and the clock starts at 0. The random start of a box
 // just out of the Shelf (+7fd5) is the next drop's, not this start's.
 function startFromPanel(box,w,slot=null){
- if(box.field7fc7)w.event(118);
+ if(box.field7fc7)tellOddballzCreatures(w,118);
  const taken=box.field7fd5;
  box.field7fd5=0;box.field7fc7=0;
  if(slot!==null)box.field7fcb=slot-1;
@@ -299,7 +300,7 @@ const REPEAT=Object.freeze(['off','all','one']);
 export function createOddballzPopBoxJukeboxControl(box,w){
  const list=()=>oddballzPopBoxList(w.shell.popBoxTunes);
  const inHand=()=>Boolean(box.held||box.heldRight);
- const inShelf=()=>box.holder!==null&&box.holder!==w.cat;
+ const inShelf=()=>box.holder!==null&&box.holder!==oddballzCreatureFor(w,box).cat;
  function snapshot(){
   const rows=list();
   if(!w.retail||!w.brain||!rows.length||inShelf())return {available:false};
@@ -311,7 +312,7 @@ export function createOddballzPopBoxJukeboxControl(box,w){
  }
  function halt(){
   leavePanel(box);
-  if(box.field7fc7){box.field7fc7=0;box.field7fc9=0;stopOddballzPhysicalSound(box);w.event(118);}
+  if(box.field7fc7){box.field7fc7=0;box.field7fc9=0;stopOddballzPhysicalSound(box);tellOddballzCreatures(w,118);}
  }
  // The preview of an unticked row plays on the creature's sound owner: the next start from the panel ends it.
  function endPreview(){

@@ -8,7 +8,7 @@
 // The playpen dispatches subsequent states to the corresponding behavior below.
 import {lookAtPoint,playOddballzAction,stepOddballzScript,clearOddballzScript,transitionOddballzScript,pushOddballzScript,clearOddballzScriptLayer,playOddballzLayeredAction,playOddballzEmotionAnimation,ODDBALLZ_OPCODES as OP} from './script.js';
 import {ODDBALLZ_PASS_THE_TIME,oddballzCreaturePickupRect,oddballzCreaturePickupDiameter,alignOddballzCreaturePickup,publishOddballzCreatureRect} from './creature.js';
-import {createOddballzSprite,updateOddballzSprite,moveOddballzSprite,pushOddballzSprite,oddballzEggOut,wobbleOddballzEgg,openOddballzEgg,formOddballzEgg,putOddballzSpriteAway,keepOddballzSpriteInside,oddballzShelfRect,openOddballzFunnel,returnOddballzEgg} from './egg.js';
+import {createOddballzSprite,updateOddballzSprite,moveOddballzSprite,pushOddballzSprite,wobbleOddballzEgg,openOddballzEgg,formOddballzEgg,putOddballzSpriteAway,keepOddballzSpriteInside,oddballzShelfRect,openOddballzFunnel,returnOddballzEgg} from './egg.js';
 import {applyOddballzStartupHunger,updateOddballzCatSliderBank,maintainOddballzCatAge} from './cat-sliders.js';
 import {x87Double,x87Int,x87Mul,x87Div,x87Chop,x87Store,x87Round} from './raster.js';
 import {oddballzWrapAngle,paintOddballzBall,paintOddballzBodyArea} from './ballz.js';
@@ -51,6 +51,7 @@ import {stepOddballzAlignWalk,stepOddballzBeginLocomotion,stepOddballzJumpOnAndR
 import {stepOddballzLollipopAlignment,stepOddballzLollipopApproach} from './lollipop-approach.js';
 import {stepOddballzSucklingUser,stepOddballzSucklingSelf} from './suckling.js';
 import {applyOddballzSpecialResponse} from './cat-events.js';
+import {oddballzOddLove,oddballzOwnEggOut,oddballzUnitBusy} from './units.js';
 const fail=message=>{throw Error(message);};
 const s16=value=>(value<<16)>>16;
 export const ODDBALLZ_GLOBAL=Object.freeze({idling:5,petting:6,resting:8,lazy:9,emotional:0x1a,egg:0x1c});
@@ -307,7 +308,9 @@ export function applyOddballzBaseResponse(w,input){
  if(id===101){
   // The browser crate includes filmstrip-only eggs. Apply the same asset
   // availability check used by inEgg before either hatch entry mutates state.
-  if(cat.sm.state===ODDBALLZ_STATE.inEgg&&w.canHatch(w.egg.code)){
+  // Port addition (units.js): with several units, only a creature whose own egg is out of the crate. The original
+  // gives this answer to the egg being let go (event 0x28), when its one egg is out.
+  if(cat.sm.state===ODDBALLZ_STATE.inEgg&&w.canHatch(w.egg.code)&&(!(w.allUnits?.length>1)||oddballzUnitBusy(w))){
    cat.transformationPacket=p; // The same +9261 packet used by the transformation responses.
    clearOddballzScript(cat.being.sprite,1,cat.being.body);
    setLocalStateAndAlign(w,ODDBALLZ_STATE.exitEgg);
@@ -656,7 +659,7 @@ function setState(w,next){setLocalStateAndAlign(w,next);}
 export function enterOddballzMagnetContact(w){
  setLocalStateAndAlign(w,96);
 }
-function setLocalStateAndAlign(w,next){
+export function setLocalStateAndAlign(w,next){
  setOddballzState(w.cat.sm,next,(state,enter,leave)=>stateHandler(w,state,enter,leave));
  // 10c0:3b0e tests the requested state after it enters. These four
  // handlers retain their own swing and angle controls on return.
@@ -1561,7 +1564,7 @@ export function stepOddballzSuckedIntoFunnel(w,enter=0,leave=0){
   model.setRate(1000);model.setTarget(clampOddballzCatScale(cat,'model',-200));
  }
  if(leave){
-  openOddballzFunnel(w,0);const rotation=danglingFudger(sprite,0);rotation.setDrift(0);rotation.disableAim();cat.z=0;return;
+  openOddballzFunnel(w,0,cat);const rotation=danglingFudger(sprite,0);rotation.setDrift(0);rotation.disableAim();cat.z=0;return;
  }
  const answer=stepOddballzScript(sprite,body);w.afterScript();
  if(cat.out===0){
@@ -1723,7 +1726,7 @@ function inEgg(w,enter,leave){
  if(cat.being)stepOddballzScript(cat.being.sprite,cat.being.body);
  // Both overrides in 10d8:0386 call 1090:0f63, which reads DS:210a.
  if(1<random.next()%101&&!w.debugWord)return;
- if(!oddballzEggOut(w.crate))return;
+ if(!oddballzOwnEggOut(w))return;
  note(cat,'emotion',0xc);
  if(cat.being)playOddballzEmotionAnimation(cat,0xc,w);
  wobbleOddballzEgg(egg,random);note(cat,'fear slider +0x18',1);
@@ -1799,7 +1802,11 @@ function exitEgg(w,enter,leave){
  const answer=stepOddballzScript(sprite,body);w.afterScript();
  if(!(answer&1))return;
  // 0626 compares the new model's OddLove name to the outgoing breed name.
- if(cat.being.model.oddLoveBreedName===cat.previousBreedName&&cat.age>17){
+ // Port addition (units.js oddballzOddLove): with several out, the love may also be a creature out beside this one,
+ // and a creature whose love this one is has the same event. With one creature neither changes anything.
+ const love=oddballzOddLove(w);
+ for(const unit of love.lovers)unit.event(0xab);
+ if((cat.being.model.oddLoveBreedName===cat.previousBreedName||love.beside)&&cat.age>17){
   queueOddballzEvent(cat,0xab);
  }else if(random.next()%101<75){
   const response=w.brain?.selectHatchResponse()??-1;
@@ -1852,8 +1859,12 @@ export function updateOddballzCatBlink(w){
 }
 
 // 10c0:28a9 advances the global and local states after its prehandlers.
-export function tickOddballzCat(w){
- const {cat,shell}=w;
+// Port addition (units.js): four things this update does are the shell's and happen once a frame, at their places in
+// the first creature's update, so one creature's draws keep their order: the double click's call with the hand's
+// reset, the grab wait, the crate's tray voices and the resting hand. called is undefined for the frame's first
+// creature (or the only one), which answers whether the double click called; each next creature is handed that.
+export function tickOddballzCat(w,called){
+ const {cat,shell}=w,first=called===undefined;
  // The full 1a22 setup publishes +93e1. Component-only Cats may expose a
  // slider or a body without having initialized this timer and its model owners.
  if(cat.ageTicks!==undefined){
@@ -1870,25 +1881,28 @@ export function tickOddballzCat(w){
   updateOddballzCatSliderBank(cat.sliders);
   maintainOddballzCatAge(cat,cat.sliders,w.refreshCatAgeModel);
  }
- if(shell.leftDouble[0]!==0&&w.grabWait===0){
-  const cue=w.random.next()%2===1?0x8c:0x8b;
-  if(cat.sound)playOddballzPhysicalSound(cat,cue,shell);
-  note(cat,'sound',cue);w.cursorReset(0);w.cursorRun(0,1);w.cursorGo(0);
+ if(first)called=shell.leftDouble[0]!==0&&w.grabWait===0;
+ if(called){
+  if(first){
+   const cue=w.random.next()%2===1?0x8c:0x8b;
+   if(cat.sound)playOddballzPhysicalSound(cat,cue,shell);
+   note(cat,'sound',cue);w.cursorReset(0);w.cursorRun(0,1);w.cursorGo(0);
+  }
   // 10c0:28a9 suppresses the event only on the Fetch leg targeting the hand.
   if(cat.gs.state!==30||cat.field94b5!==5){
    queueOddballzEvent(cat,15);w.brain?.recordEvent(15,-1);
   }
  }
- if(0<w.grabWait)w.grabWait--;
+ if(first&&0<w.grabWait)w.grabWait--;
  // 10c0:28a9 restores normal depth after leaving fear once the Cat's
  // physical rectangle no longer overlaps the Shelf's +2c rectangle.
  if(cat.z===-20000&&cat.gs.state!==17){
   const r=cat.rect,s=w.resolveSprite(1).rect;
   if(Math.max(r.left,s.left)>=Math.min(r.right,s.right)||Math.max(r.top,s.top)>=Math.min(r.bottom,s.bottom))cat.z=0;
  }
- if(w.crate?.newEggCount!==undefined)tickOddballzTrayVoices(w);
+ if(first&&w.crate?.newEggCount!==undefined)tickOddballzTrayVoices(w);
  if(cat.field9467!==undefined)updateOddballzCatBlink(w);
- if(shell.left[0]===0&&shell.right[0]===0)w.cursorGo(0);
+ if(first&&shell.left[0]===0&&shell.right[0]===0)w.cursorGo(0);
  if(w.processCatEvents)w.processCatEvents();
  // 10c0:2d87. Food has already sampled the hand this tick. The Cat sees
  // the winning Brain response before polling the live Grubs and eyes.
@@ -1923,6 +1937,7 @@ export function tickOddballzCat(w){
    case 2:playOddballzLayeredAction(sprite,857,-1,1,0,body);break;
   }
  }
+ return called;
 }
 // Start-up (10c0:4a16 at a first start, then the global state set by 11a0:1bbb): hidden, held by the egg, in its egg,
 // global state egg (which enters inEgg).

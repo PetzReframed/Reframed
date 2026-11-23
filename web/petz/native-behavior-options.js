@@ -1,42 +1,84 @@
 import {NATIVE_GOAL_LABELS,NATIVE_DEFAULT_GOAL_LIBRARY_ID} from './native-goals.js';
 import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
-// Options > Behavior Options (port addition, owner request 2026-11-22): the goals a kind of pet may start by
+// Options > Behavior Options (port addition): the goals a kind of pet may start by
 // itself. The catalog below is what the window lists; the veto is one test in GoalManager::SearchGoals 51c450
 // (native-goal-manager-candidates.js), before a goal's Filter is called. With nothing cleared world.nativeBehaviorVeto
 // is null and that test is one property read: no call, no write, no random draw.
-// A goal is its descriptor's class id (word +28) in the default library (+24, 'DEF '): the 76 goals of the EXE a
-// search can choose (the other 31 have the constant Filter 53ccf0 and are started by the program itself: no row),
-// and the Pig module's four. Goals that toys and rooms register are not listed.
+// A goal is its descriptor's class id (word +28) in the default library (+24, 'DEF '). Three groups:
+// 'goals': the 76 goals of the EXE a search can choose and the Pig module's four.
+// 'toyz': the goals toys and rooms register when they load (TOYZ below), which a search chooses like any other. All
+//   use the default library, so the same test covers them; the catalog names them here, from the port's registration
+//   modules, so a tab lists them whether or not their toy or room was ever loaded.
+// 'started': goals with the constant Filter 53ccf0 that the program starts itself (STARTED below). No search reaches
+//   them, so they have a second test, in GoalManager::AddGoal 51b7c0 (native-goal-insertion.js), beside the
+//   original's own "priority 0: refused" return. Only the five whose starters were all read as add-and-carry-on are
+//   listed; the other 26 have no row (local/petz/behavior-options/GOALS2-PROGRESS.md gives each one's reason).
 // only: the species whose pets the goal's Filter does not refuse, read in the ported Filters (IsCat +14, IsDog +18,
 // species adjective +18c(1)); a goal without a row is on all four tabs. "Does not refuse" is not "is seen doing it".
-// LOCKED: always on (owner decision): the fallback goal, the needs, baby care, and the two not read to the end.
-// PLANS: the plans a goal's Execute starts, shown as information; only where the port's own Execute body and the
-// decompiled reading agree (local/petz/behavior-options/BUILD-PROGRESS.md).
+// LOCKED: always on: the fallback goal, the needs and baby care. inBasket and beOnLedge were locked
+// until their callers were read (2026-11-23): a pet the player drops in a basket or on a ledge gets the goal straight
+// from its dropped state (native-pet-dropped-states.js, AddGoal at priority 100), and event 51 adds inBasket the same
+// way; neither passes the search, so clearing the box only stops a pet from going there by its own choice.
+// PLANS: the plans a goal's Execute starts, shown as information: the plan numbers the port's own Execute body of
+// that goal stores in GoalToken +44, the shared Pet +804/+808 pair helper included (getFaceToFace, then maltoscript).
 export const NATIVE_BEHAVIOR_SPECIES=Object.freeze(['dogz','catz','pigz','bunnyz']);
 const D='dogz',C='catz',P='pigz',B='bunnyz';
 const SEARCHED=[20003,20004,20005,20006,20007,20010,20012,20013,20014,20015,20016,20017,20018,20020,20021,20023,20024,20025,20029,20030,20031,20032,20034,20035,20039,20040,20041,20042,20043,20045,20046,20047,20050,20051,20054,20055,20056,20057,20058,20060,20061,20063,20064,20065,20066,20068,20071,20072,20074,20075,20076,20079,20080,20081,20082,20083,20084,20085,20086,20087,20088,20089,20091,20092,20093,20095,20098,20099,20100,20101,20102,20103,20105,20106,20107,20108];
 // Pig.dog's own goals (native-special-breed-initialization.js): every Filter refuses a pet that is not the Pig.
 const MODULE={20110:'GoalRooting',20120:'GoalNaughtyMakeAMess',20119:'GoalPigRollOnGround',20121:'GoalPigPushWithNose'};
+// Goals of toys and rooms: [class id, the module's own goal name, where it comes from]. Read in the registration
+// modules (native-plush-behavior.js, native-back-yard-behavior.js, native-family-room-behavior-registration.js,
+// native-music-box-behavior.js, native-enchanted-box-properties.js, native-snow-scene-behavior-registration.js,
+// native-sled-behavior-registration.js, native-legacy-dogbed-registration.js, native-legacy-skateboard-tables.js).
+// The Enchanted Box and the Haunted Box register the Music Box's goal (the same key, so one registry entry). The
+// Skateboard's id is the port's (its original 20127 is the Dogbed's). Not listed: the Snowball's
+// snowball_hitBySnowball 20126 (its Filter answers 0: the toy starts it) and the Bunny module's never-chosen goal.
+const TOYZ=[[20111,'catPlushToy_behavior','Catz Plush'],[20112,'dogPlushToy_behavior','Dogz Plush'],[20117,'parrotPlushToy_behavior','Parrot Plush'],
+ [20115,'MusicBox_behavior','Music Box, Enchanted Box and Haunted Box'],[20125,'sled_rideOnSled','Sled'],[20127,'dogbed_rideOnDogbed','Dogbed'],[28673,'skateboard_rideOnSkateboard','Skateboard'],
+ [20113,'backyard_distantDogBarking','Back Yard'],[20114,'familyRoom_watchFire','Family Room'],
+ [20122,'snowscene_actCold','Snow Scene'],[20123,'snowscene_watchSnowman','Snow Scene'],[20124,'snowscene_runAndSlide','Snow Scene']];
+// Started by the game and safe to refuse: each starter builds the goal, hands it to AddGoal (which answers nothing)
+// and carries on, and nothing waits for the goal or reads that it is under way. actNeglected (the periodic update
+// 51f860), bringToyInShame (peer event 43), clothed (event 15, a garment put on: the reaction, which can be taking
+// it off again), investigateSprite (a sprite noticed), painted (the paint brush; the paint itself is on before).
+const STARTED=[20001,20009,20019,20049,20069];
 const ONLY={20012:[C],20018:[C],20034:[C],20042:[C],20056:[C],20085:[C],20087:[C],20050:[D,C],20013:[C,B],20098:[C,B],
  20010:[D,P],20023:[D,P],20024:[D,P],20066:[D,P],20092:[D,P],20099:[D,P],20102:[D,P],20103:[D,P],20105:[D,P],
- 20110:[P],20119:[P],20120:[P],20121:[P]};
-const LOCKED=new Set([20045,20025,20088,20065,20068,20100,20060,20061,20047,20006]);
+ 20110:[P],20119:[P],20120:[P],20121:[P],
+ 20113:[D,P]}; //Back Yard Filter 100011f0: adjective 1 only
+const LOCKED=new Set([20045,20025,20088,20065,20068,20100,20060,20061]);
+const PAIR=['getFaceToFace','maltoscript'];
 const PLANS={20004:['affectionToCursor','snagHangFromSprite','wantAttention'],20005:['battEyes'],20010:['dig','swatSprite'],20012:['ambushPet','metascript'],
  20013:['catNap','inBasket','metascript','pickUpSprite','swatSprite'],20014:['chaseFlirt'],20017:['circleTogether'],
  20025:['eatCapturedSprite','eatDrinkFromBowl','metascript','snagHangFromSprite','swatSprite'],20031:['bringSpriteToSprite','pushWithNose','swatSprite'],
- 20032:['givingGifts'],20034:['beOnLedge','swatSprite'],20040:['carryPet','groomCapturedSprite'],20042:['hairball'],20043:['guardSprites','hoardSprites','swatSprite'],
+ 20032:['getFaceToFace','givingGifts'],20034:['beOnLedge','swatSprite'],20040:['carryPet','groomCapturedSprite'],20042:['hairball'],20043:['guardSprites','hoardSprites','swatSprite'],
  20054:['lookAtLover'],20056:['lureMouse','swatSprite'],20058:['mate'],20063:['naughtyMetascript','naughtyMakeAMess'],20064:['sleepOnSprite','sleepTogether','swatSprite'],
  20072:['bringSpriteToSprite','playWithCapturedSprite','swatSprite'],20075:['pushWithNose'],20076:['carryPet','putToBed','swatSprite'],20082:['runAwayFlirt'],
  20083:['hideBehindSprite','jumpToCeiling','runAwayFromSprite'],20088:['goToSprite','metascript','sleepOnSprite'],20099:['stealToy'],20103:['swatSprite','tossSpriteWithPet'],
  20105:['pickUpSprite','swatSprite','tugOnSprite'],20108:['ambushPet'],
- 20110:['rooting'],20120:['naughtyMakeAMess'],20119:['pigRollOnGround'],20121:['pushWithNose']};
+ 20110:['rooting'],20120:['naughtyMakeAMess'],20119:['pigRollOnGround'],20121:['pushWithNose'],
+ // Read in the port's Execute bodies, 2026-11-23 (native-pet-goal-dispatch.js and the goal modules it routes to).
+ 20003:PAIR,20007:PAIR,20021:PAIR,20035:PAIR,20041:PAIR,20046:PAIR,20051:PAIR,20055:PAIR,20086:PAIR,20091:PAIR,
+ 20006:['beOnLedge'],20015:['chaseSprite'],20016:['chewOnSprite','pickUpSprite','snagHangFromSprite','swatSprite'],20018:['climbWall'],20020:['comfortPet'],
+ 20023:['defendToy'],20024:['dig'],20029:['fierceInfant'],20030:['followSprite'],20039:['metascript'],20045:['catMoment','metascript'],20047:['inBasket','swatSprite'],
+ 20050:['jumpThroughHoop'],20057:['markTerritory'],20060:['mothering'],20061:['mothering'],20065:['metascript','newbornCrawl'],20066:['getFaceToFace','nipAtPet'],
+ 20068:['nurse'],20071:['playFetch','swatSprite'],20074:['goToSprite'],20079:['rideOnSprite','swatSprite'],20080:['rollOnGround'],20081:['runAround'],20084:['scarePet'],
+ 20085:['sharpenClaws'],20087:['beOnLedge'],20089:['sleepTogether'],20092:['sniffSprite'],20093:['snubSprite'],20095:['pickUpSprite','snagHangFromSprite','spraySprite','swatSprite'],
+ 20098:['stalkAttackSprite'],20100:['suckleSprite'],20101:['sunYourself'],20102:['pickUpSprite','snagHangFromSprite','swatSprite','switchSprite'],20106:['watchClouds'],
+ 20107:['goToSprite','metascript'],
+ 20001:['actNeglected'],20009:['bringToyInShame','pickUpSprite'],20019:['metascript'],20049:['investigateSprite','swatSprite'],20069:['painted']};
 // The game's own name made readable: the class prefix off and a space before each inner capital ("GoalChaseSprite"
-// and "chaseSprite" both read "Chase Sprite"). The words stay the program's.
+// and "chaseSprite" both read "Chase Sprite"). The words stay the program's. A toy's or room's goal reads as where
+// it comes from, then its own word after the module prefix ("Family Room: Watch Fire"); one whose only word is
+// "behavior" reads as the toy alone.
 const readable=name=>{const text=name.replace(/^(Goal|Plan)(?=[A-Z])/,'').replace(/([a-z])([A-Z])/g,'$1 $2');return text[0].toUpperCase()+text.slice(1);};
-export const NATIVE_BEHAVIOR_GOALS=Object.freeze([...SEARCHED,...Object.keys(MODULE).map(Number)].map(id=>{
- const name=NATIVE_GOAL_LABELS[id]??MODULE[id];
- return Object.freeze({id,name,label:readable(name),species:Object.freeze(ONLY[id]??NATIVE_BEHAVIOR_SPECIES),locked:LOCKED.has(id),plans:Object.freeze((PLANS[id]??[]).map(readable))});
-}));
+const row=(id,name,label,group)=>Object.freeze({id,name,label,group,species:Object.freeze(ONLY[id]??NATIVE_BEHAVIOR_SPECIES),locked:LOCKED.has(id),plans:Object.freeze((PLANS[id]??[]).map(readable))});
+const STARTED_IDS=new Set(STARTED);
+export const NATIVE_BEHAVIOR_GOALS=Object.freeze([
+ ...[...SEARCHED,...Object.keys(MODULE).map(Number)].map(id=>{const name=NATIVE_GOAL_LABELS[id]??MODULE[id];return row(id,name,readable(name),'goals');}),
+ ...TOYZ.map(([id,name,source])=>{const word=name.slice(name.indexOf('_')+1);return row(id,name,word==='behavior'?source:source+': '+readable(word),'toyz');}),
+ ...STARTED.map(id=>row(id,NATIVE_GOAL_LABELS[id],readable(NATIVE_GOAL_LABELS[id]),'started')),
+]);
 // One tab's rows, in the catalog's order.
 export const nativeBehaviorGoals=species=>NATIVE_BEHAVIOR_GOALS.filter(goal=>goal.species.includes(species));
 // The class ids a tab may clear: on that tab and not locked.
@@ -63,4 +105,11 @@ export function nativeBehaviorSpecies(actor){
 export function nativeGoalVetoed(veto,actor,descriptor){
  const ids=veto[nativeBehaviorSpecies(actor)];
  return ids!==undefined&&ids!==null&&descriptor.field24===NATIVE_DEFAULT_GOAL_LIBRARY_ID&&ids.has(descriptor.field28&0xffff);
+}
+// The same question in GoalManager::AddGoal 51b7c0, for the goals the game starts itself: id is the GoalToken's
+// goal number (+4), a registry index. Only a 'started' goal answers true: a goal a search can choose is never
+// refused here, so a partner's half of a shared goal and a goal the game hands a pet directly still arrive.
+export function nativeGoalStartVetoed(veto,world,actor,id){
+ const descriptor=id>=0&&id<world.global66b0c4?world.global66b0c0[id]:null;
+ return descriptor!==null&&descriptor!==undefined&&STARTED_IDS.has(descriptor.field28&0xffff)&&nativeGoalVetoed(veto,actor,descriptor);
 }

@@ -72,6 +72,14 @@ function coatRows(text,ids){
  return {lid:lines[0],colours,textures};
 }
 const samePaintLayout=(a,b)=>a?.length===b.length&&b.every((id,i)=>a[i]===id);
+// The list of egg copies as 'toy/203' holds it (egg-copies.js): 'HK~1@2/2,HK~2@2/3', each copy its type's code, its
+// number among that type's copies, and its tray and slot (both from 1). A value that is not such a list is not read.
+export const ODDBALLZ_EGG_COPY=/^([A-Z0-9]{1,8})~([1-9]\d{0,2})@([1-9]\d{0,3})\/([1-9]|1[0-2])$/;
+export const oddballzEggCopiesText=value=>typeof value==='string'&&value.split(',').every(token=>ODDBALLZ_EGG_COPY.test(token));
+// Whether a row is one of an egg copy's own (egg-copies.js; writeEggCopies below): its slot's values and name, and
+// what is kept under its key ('HK~1'): what it learned, its coat and its forms' coats, its Egg Info notes.
+const eggCopyRow=(id,{tray,slot,key})=>typeof id==='string'&&(id==='slider/'+tray+'/'+slot||id==='egg-name/'+tray+'/'+slot||
+ id==='brain/'+key||id==='paint/'+key||id.startsWith('paint/'+key+'/')||id==='egg-notes/eggz/'+key);
 function mergeCoat(row,previous,next,ids){
  if(!row||row.paint===previous||row.paint===next||!ids||!samePaintLayout(row.paintBallIds,ids))return next;
  const base=coatRows(previous,ids),local=coatRows(next,ids),stored=coatRows(row.paint,ids);
@@ -186,10 +194,11 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
     }else if(id.startsWith('paint/')){
      if(text(row.paint))paint.set(id.slice(6),row.paint);else skip(row,'a coat');
     // 21 to 24 are a Food owner's four sliders (stage-contents.js). 200 to 202 are rows of the port's own
-    // (kept-playpen.js: the Switch, the toys left out, the food colours).
-    }else if(/^toy\/(?:1|2[1-4]|40|43|46|47|48|50|58|68|96|10[0-8]|129|138|20[0-2])$/.test(id)){
+    // (kept-playpen.js: the Switch, the toys left out, the food colours). 203 is the list of egg copies, a text
+    // (egg-copies.js): a player who never copied an egg has no such row.
+    }else if(/^toy\/(?:1|2[1-4]|40|43|46|47|48|50|58|68|96|10[0-8]|129|138|20[0-3])$/.test(id)){
      const key=Number(id.slice(4)),value=row.value;
-     if(Number.isFinite(value)||text(value)||typeof value==='boolean'||((key===1||key===201||key===202)&&Array.isArray(value)&&value.every(Number.isInteger)))toyOptions.set(key,value);
+     if(key===203?oddballzEggCopiesText(value):Number.isFinite(value)||text(value)||typeof value==='boolean'||((key===1||key===201||key===202)&&Array.isArray(value)&&value.every(Number.isInteger)))toyOptions.set(key,value);
      else skip(row,'an option');
     }else if(id==='pop-box/imports'){
      if(row.files instanceof Map){
@@ -371,6 +380,30 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
    remember({tray,slot,values:changes,code,brain,paintStem,paint});
    for(const egg of newEggSlots)remember({...egg,values:[[137,0]]});
   },
+  // Port addition (egg-copies.js): the list of egg copies, the text of 'toy/203', replaced in one transaction with
+  // the rows of the copies it makes or deletes taken out (clear: each {tray, slot (from 0), key}): the slot's values
+  // and name, what the copy learned, its coats and its notes. A new copy so starts with nothing saved and a deleted
+  // one leaves nothing. Nothing is written when the stored list is not the one this page read (expected: another
+  // tab changed the eggs since). An empty list leaves no row. Answers whether it was written.
+  async writeEggCopies({text,expected,clear=[]}){
+   let written=false;
+   await run('readwrite',store=>{
+    const read=store.getAll();
+    read.onsuccess=()=>{
+     if(read.result.find(row=>row?.id==='toy/203')?.value!==expected)return;
+     if(text)store.put({id:'toy/203',value:text});else store.delete('toy/203');
+     for(const row of read.result)if(clear.some(copy=>eggCopyRow(row?.id,copy)))store.delete(row.id);
+     written=true;
+    };
+   });
+   if(written)for(const {tray,slot,key} of clear){
+    const id='slider/'+tray+'/'+slot,prefix=tray+'/'+slot+'/',mine=stem=>stem===key||stem.startsWith(key+'/');
+    for(const seen of [...seenIntegers.keys()])if(seen.startsWith(prefix))seenIntegers.delete(seen);
+    slotRows.delete(id);unreadableSlots.delete(id);brains.delete(key);
+    for(const map of [coats,paintLayouts])for(const stem of [...map.keys()])if(mine(stem))map.delete(stem);
+   }
+   return written;
+  },
   close:()=>db.close()});
 }
 // Back Up and Restore (backup.js, backup-page.js). What a player would lose of ODDBALLZ_DATABASE is every row
@@ -448,7 +481,10 @@ export async function replaceOddballzBackupRows(rows,{indexedDB=globalThis.index
 // keeps no cache and nothing derived there. create(storage, accepts): the shared maker of a settings backup store
 // (shared/browser-backup-core.js createBackupSettingsStore), handed in so that this module needs none of that
 // module at a start. storage: the Storage, the window's own by default. Null where the browser denies it.
-export const oddballzSettingsKey=key=>typeof key==='string'&&key.startsWith(ODDBALLZ_STORAGE_PREFIX)&&/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/.test(key.slice(ODDBALLZ_STORAGE_PREFIX.length));
+// One key is this browser's own and no setting: when the backup reminder's countdown last started (backup-page.js). No
+// backup carries it and no restore changes it, so a backup restored in another browser brings no countdown with it.
+export const ODDBALLZ_BACKUP_REMINDER_STARTED_KEY='backup-reminder-started';
+export const oddballzSettingsKey=key=>typeof key==='string'&&key.startsWith(ODDBALLZ_STORAGE_PREFIX)&&key!==ODDBALLZ_STORAGE_PREFIX+ODDBALLZ_BACKUP_REMINDER_STARTED_KEY&&/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/.test(key.slice(ODDBALLZ_STORAGE_PREFIX.length));
 export function oddballzSettingsBackupStore(create,{win=null,storage=null}={}){
  try{return create(storage??win.localStorage,oddballzSettingsKey);}catch{return null;}
 }

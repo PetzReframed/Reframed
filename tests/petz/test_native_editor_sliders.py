@@ -7,7 +7,7 @@ import unittest
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
-GAME = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
+GAME = Path(os.environ.get('PETZ_GAME_DIR', ''))
 IB = 0x10000000
 EDITOR = [
     (0x100156d0, 0x53, '5f6d99b1a96a2b26224fe324424c8ddc89c379acec88d172e4b43804ce6bec08'),  # trackbar subclass
@@ -20,6 +20,7 @@ EDITOR = [
 ]
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class EditorSliderEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

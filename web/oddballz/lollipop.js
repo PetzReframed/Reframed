@@ -5,12 +5,13 @@ import {createOddballzMode0Owner,setOddballzWorkingScales,publishOddballzCreatur
 import {readOddballzScripts,loadOddballzScripts,clearOddballzScript,playOddballzAction,stepOddballzScript} from './script.js';
 import {aimOddballzLollipopAtHand} from './lollipop-geometry.js';
 import {reinforceOddballzCat} from './cat-reinforcement.js';
+import {oddballzCreatureFor,oddballzUnits,tellOddballzCreatures} from './units.js';
 
 const word=n=>n<<16>>16;
 // b7a3..b954. Aim at Cat ball 55 in the working pose, relative to the
 // sampled hand. Zero arguments leave the last controller targets intact.
 function aimAtCat(owner,w){
- aimOddballzLollipopAtHand(w,Math.trunc(ODDBALLZ_COS[owner.state[9]+128]/5),true);
+ aimOddballzLollipopAtHand(oddballzCreatureFor(w,owner),Math.trunc(ODDBALLZ_COS[owner.state[9]+128]/5),true);
 }
 // b975..baa3. A second script step follows the instantaneous tilt. The
 // painted pose bounds, centred at the hand, replace the old Shelf slot.
@@ -38,7 +39,7 @@ export function standOddballzLollipop(owner,w,x,y){
 }
 
 function animateLollipop(owner,w,edge){
- const {shell,cat}=w,r=owner.rect,x=shell.x[0],y=shell.y[0];
+ const u=oddballzCreatureFor(w,owner),{shell,cat}=u,r=owner.rect,x=shell.x[0],y=shell.y[0];
  if(shell.rightDouble[0]&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)shell.field4=2;
  if(edge.leftHolder)restartScript(owner);
  if(stepOddballzScript(owner.sprite,owner.body)&1){
@@ -48,8 +49,8 @@ function animateLollipop(owner,w,edge){
    const c=cat.rect;
    if(Math.max(r.left,word(c.left-50))<Math.min(r.right,word(c.right+100))&&
       Math.max(r.top,word(c.top-50))<Math.min(r.bottom,c.bottom)){
-    w.event(98);
-    if(cat.sm.state!==84&&owner.held)reinforceOddballzCat(cat,1,w);
+    u.event(98);
+    if(cat.sm.state!==84&&owner.held)reinforceOddballzCat(cat,1,u);
    }
   }
  }
@@ -66,15 +67,16 @@ export function tickOddballzLollipop(owner,w){
  if(owner.holder===null)animateLollipop(owner,w,edge);
  if(edge.leftHolder){
   centerPickup(owner,w);playOddballzPhysicalSound(owner,98,w.shell);
-  if(owner.was.field7e49||!owner.field7e49){w.cursor(5,1);w.event(88);}
+  if(owner.was.field7e49||!owner.field7e49){w.cursor(5,1);tellOddballzCreatures(w,88);}
  }else if(edge.enteredHolder){
-  playOddballzPhysicalSound(owner,99,w.shell);w.cursor(0,0);w.event(89);
+  playOddballzPhysicalSound(owner,99,w.shell);w.cursor(0,0);tellOddballzCreatures(w,89);
  }else if(edge.dropped||edge.droppedRight||(!owner.was.field7e47&&owner.field7e47)){
   if(edge.dropped){
    w.cursor(0,0);
-   if(w.cat.gs.state!==4)w.event(owner.speed>50?92:91);
+   // Port addition (units.js): each creature is told unless it is the one eating (global 4).
+   for(const unit of oddballzUnits(w))if(unit.cat.gs.state!==4)unit.event(owner.speed>50?92:91);
   }
- }else if(edge.grabbed){w.cursor(5,1);w.event(90);}
+ }else if(edge.grabbed){w.cursor(5,1);tellOddballzCreatures(w,90);}
 }
 
 // 1158:af5e/b1af. Both editions create a named physical owner. Only retail

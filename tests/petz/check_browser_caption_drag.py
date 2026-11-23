@@ -36,8 +36,9 @@ ROOT = Path(__file__).parents[2]
 OUT = ROOT / 'local' / 'draggable-dialogs'
 GAME = '[aria-label="Petz game"]'
 # The drawn box of a window (with General Options' attached group) and the game area, in page pixels.
-BOX = """s=>{const e=document.querySelector(s),r=[e,...e.querySelectorAll('[data-port-general-options]')].map(n=>n.getBoundingClientRect()),g=document.querySelector('[aria-label="Petz game"]').getBoundingClientRect();
- return{box:[Math.min(...r.map(b=>b.left)),Math.min(...r.map(b=>b.top)),Math.max(...r.map(b=>b.right)),Math.max(...r.map(b=>b.bottom))],game:[g.left,g.top,g.right,g.bottom],layout:[e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight]};}"""
+# game: the shown game area, from the game view's top down (the rows above it are cut off, and a window stays below that edge).
+BOX = """s=>{const e=document.querySelector(s),r=[e,...e.querySelectorAll('[data-port-general-options]')].map(n=>n.getBoundingClientRect()),w=document.querySelector('[aria-label="Petz game"]'),g=w.getBoundingClientRect(),top=Math.max(g.top,w.closest('[data-game-view]')?.getBoundingClientRect().top??g.top);
+ return{box:[Math.min(...r.map(b=>b.left)),Math.min(...r.map(b=>b.top)),Math.max(...r.map(b=>b.right)),Math.max(...r.map(b=>b.bottom))],game:[g.left,top,g.right,g.bottom],layout:[e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight]};}"""
 # Records the window handles the dialog platform creates from now on (the dialog's comes first).
 HOOK = """R=>{const m=R.owners.messages;if(!m.captionDragMade){const create=m.createWindow;m.captionDragMade=[];m.createWindow=(...a)=>{const h=create.apply(m,a);m.captionDragMade.push(h);return h;};}m.captionDragMade.length=0;return true;}"""
 # GetWindowRect and ClientToScreen(0,0) of that first window, read as native code reads them.
@@ -140,7 +141,7 @@ def run(browser, origin, runtime):
         help_menu(page, r'^Help\.\.\.$'); topics = '[data-help-topics=true]'
         page.locator(topics).wait_for(state='visible', timeout=60000); page.wait_for_timeout(300)
         out['helpTopics'] = check_window(page, topics, page.locator(topics + ' .nd-caption'), f'help-topics-{runtime}', close=page.locator(topics + ' .nd-close'))
-        page.locator('[data-help-viewer] .nd-close').first.click()
+        page.locator('[data-help-viewer] .nd-close:visible').first.click()  # the shown window's X (a hidden window of the viewer can come first)
 
         # Petz Profile: the saved male cat, taken out of the Case in the Family Room.
         page.locator('input[type=file]').set_input_files({'name': 'Pouncer.pet', 'mimeType': 'application/octet-stream', 'buffer': fixture_pet_path('Pouncer').read_bytes()})

@@ -35,7 +35,8 @@ NOTE="""()=>{const e=document.querySelector('[data-saved-data-note]');if(!e)retu
  const panel=e.firstElementChild,game=document.querySelector('[aria-label="Petz game"]'),bar=document.querySelector('[data-touch-bar]'),button=e.querySelector('button.nd-push');
  return{kind:e.dataset.savedDataNote,text:e.querySelector('p').textContent,title:e.querySelector('.nd-caption').textContent,note:box(panel),game:box(game),bar:bar&&!bar.hidden?box(bar):null,button:box(button),buttonText:button.textContent,screen:[innerWidth,innerHeight],scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight]};}"""
 STORED="()=>({asked:JSON.parse(localStorage.getItem('petz-port.storage-persist')??'null'),dismissed:localStorage.getItem('petz-port.saved-data-note'),calls:[...(window.__persist??[])]})"
-WEEK='On an iPhone or iPad the browser may delete your saved Petz after a week without a visit. To keep them, add the game to the Home Screen (Share, then Add to Home Screen) and play from there, and use File > Back Up to keep a copy. The Home Screen game starts with its own saves: bring yours with File > Back Up here and File > Restore there.'
+WEEK=json.loads((ROOT/'web'/'content'/'ui-en.json').read_text(encoding='utf-8'))['savedData.week'] # the note's sentence, by its key
+assert 'File > Backup to keep a copy' in WEEK and 'File > Restore there' in WEEK,WEEK
 
 def serve(hidden=()):
  base=handler_for(load_project_assets(),runtime_config={'hidden':list(hidden),'disabled':[],'skipPregame':True})

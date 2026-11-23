@@ -21,10 +21,11 @@ SLOTS={'monkey':{0x74:0x584b40,0x188:0x584210,0x2d8:0x5849e0},'button':{0x74:0x5
 # Host +0 RunClicks and +8 RunUpdate (5885a0 and 588590 jump to AlpoSprite's).
 HOSTS={'monkey':(0x5885a0,0x584b20),'button':(0x585080,0x5851c0),'selector':(0x585650,0x5856d0),'bridge':(0x5885a0,0x583230),'table':(0x5885a0,0x586290),
  'hoop':(0x5885a0,0x585b60),'slalom':(0x5885a0,0x586e90),'pole':(0x5885a0,0x588590)}
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class ObstacleCourseEvidence(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  raw=(Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Petz 5.exe').read_bytes()
+  raw=(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe').read_bytes()
   assert hashlib.sha256(raw).hexdigest()=='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'
   cls.pe=pefile.PE(data=raw);cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def data(self,a,n):return self.pe.get_data(a-0x400000,n)

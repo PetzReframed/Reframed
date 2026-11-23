@@ -7,10 +7,11 @@ import capstone
 import pefile
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class NativeBirthDialogEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        raw = (Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')) / 'Petz 5.exe').read_bytes()
+        raw = (Path(os.environ['PETZ_GAME_DIR']) / 'Petz 5.exe').read_bytes()
         assert hashlib.sha256(raw).hexdigest() == '908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'
         cls.pe = pefile.PE(data=raw)
         cls.dis = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)

@@ -20,9 +20,10 @@ from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 from tools.petz.assets.source import game_file
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
-GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
-PETZ4 = os.path.join(os.path.dirname(GAME), 'Petz 4', 'Petz 4.exe')
-PETZ3 = os.path.join(os.path.dirname(GAME), 'Petz 3', 'Petz 3.exe')
+GAME = os.environ.get('PETZ_GAME_DIR', '')
+PETZ4 = os.path.join(os.environ.get('PETZ4_GAME_DIR', ''), 'Petz 4.exe')
+PETZ3 = os.path.join(os.environ.get('PETZ3_GAME_DIR', ''), 'Petz 3.exe')
+ORIGINALS = all(os.environ.get(name) for name in ('PETZ_GAME_DIR', 'PETZ4_GAME_DIR', 'PETZ3_GAME_DIR'))
 FACTORY = open(os.path.join(ROOT, 'web', 'petz', 'native-garment-factory.js'), encoding='utf-8').read()
 START = FACTORY.index('export const NATIVE_LEGACY_GARMENT_MODULES=Object.freeze(') + len('export const NATIVE_LEGACY_GARMENT_MODULES=Object.freeze(')
 LEGACY = json.loads(FACTORY[START:FACTORY.index('.map(r=>Object.freeze(', START)])
@@ -42,6 +43,7 @@ def ops(pe, va, n, base):
     return [f'{i.mnemonic} {i.op_str}'.strip() for i in md.disasm(pe.get_data(va - base, n), va)]
 
 
+@unittest.skipUnless(ORIGINALS, 'Set PETZ_GAME_DIR, PETZ4_GAME_DIR and PETZ3_GAME_DIR for original evidence')
 class LegacyGarmentEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

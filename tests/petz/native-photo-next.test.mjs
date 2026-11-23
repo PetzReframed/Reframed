@@ -5,7 +5,7 @@ import {createNativeShellOptionsStorage} from '../../web/petz/native-shell-const
 import {createNativePhotoDialog,nativePhotoPetOrder,NATIVE_PHOTO_DIALOG} from '../../web/petz/native-photo-dialog.js';
 import {createBrowserNativeResourceLabels} from '../../web/petz/browser-native-resource-labels.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
-// Petz Photo with more than two pets out (owner, 2026-11-22): Take Other Petz Photo (0x41d, 418900 type 1) is shown as
+// Petz Photo with more than two pets out (port change): Take Other Petz Photo (0x41d, 418900 type 1) is shown as
 // Take Next Petz Photo and steps through every pet, wrapping; Take Both Petz Photo (0x41e, type 2) reads Take All Petz
 // Photo while more than two pets are out. The pets here are made by this file: scene children with a pet class table
 // (the scene query's own test, native-scene-candidate-query.js), an adopted id (+3694) and the host byte (+3e14).

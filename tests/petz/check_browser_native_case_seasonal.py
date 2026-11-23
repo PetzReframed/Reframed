@@ -1,6 +1,6 @@
 """Real-input check that loose Easter Eggs and Xmas decorations can be dropped on the Case.
 
-Owner-requested deviation (reported 2026-11-06). The original Case refuses the
+Deliberate deviation (reported 2026-11-06). The original Case refuses the
 Easter Egg, the Xmas ornament and the Xmas light: none is caseable and their
 LoadInfo flags lack bit 1. On the production page, with an empty roster and
 real mouse input, this check drops on the Case's put-away area:

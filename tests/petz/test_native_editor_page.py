@@ -4,10 +4,11 @@ from hashlib import sha256
 import os,struct,unittest
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class EditorPageEvidence(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  root=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'));cls.editor=pefile.PE(str(root/'Resource/Area/Editor.env'));cls.exe=pefile.PE(str(root/'Petz 5.exe'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  root=Path(os.environ['PETZ_GAME_DIR']);cls.editor=pefile.PE(str(root/'Resource/Area/Editor.env'));cls.exe=pefile.PE(str(root/'Petz 5.exe'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,p,r,n,base):return {i.address:(i.mnemonic,i.op_str) for i in self.md.disasm(p.get_data(r,n),base+r)}
  def test_complete_bodies(self):
   for p,r,n,h in [(self.editor,0xff00,641,'6b751cb11fc2bfc09de82e1b366104bb1389a2f1eaa1ac136e64156bfee75460'),(self.editor,0xfea0,92,'610c57d71de638e1d02591fa92edf40a365a9f2169dcea948ef72acc52741667'),(self.exe,0x90f90,271,'8b6a2ddf921718c8ce73948c4fb6975184970ac670fa60977249b52efefecaed')]:self.assertEqual(sha256(p.get_data(r,n)).hexdigest(),h)

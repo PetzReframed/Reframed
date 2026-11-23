@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from server.shared.changelog import ChangelogError, GAME_FOLDERS, game_root, read_changelog
 
-# Each game has its own dated notes (owner, 2026-11-21). A game's notes folder, in repository paths:
+# Each game has its own dated notes. A game's notes folder, in repository paths:
 NOTES = {game: 'web/' + folder + '/' for game, folder in GAME_FOLDERS.items()}
 PREFIX = NOTES['petz']
 NAMES = {'petz': 'Petz 5', 'oddballz': 'Oddballz'}
@@ -74,7 +74,7 @@ def main(argv=None):
             # Even `show -s` can run rename detection and fetch missing blobs in a
             # partial clone. The commit object already contains the full message.
             message = git('cat-file', 'commit', head).partition('\n\n')[2]
-            # A push without a note is not refused (owner, 2026-11-21): the files are still checked above, and the
+            # A push without a note is not refused: the files are still checked above, and the
             # run says that these changes carry no note, so one can be added later if they were player-visible.
             try:
                 check_changes(paths, message, note_paths)

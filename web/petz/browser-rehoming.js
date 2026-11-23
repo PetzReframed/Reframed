@@ -1,4 +1,4 @@
-// Port addition (owner request): the page's rehoming dialogs. The Adoption
+// Port addition: the page's rehoming dialogs. The Adoption
 // Center's rehoming button (native-adoption-rehome.js) is the one way in. When
 // both uses are offered it first asks what the player wants ("Rehome or Adopt a
 // Pet": return one of their own pets, or adopt a pet that is looking for a home);

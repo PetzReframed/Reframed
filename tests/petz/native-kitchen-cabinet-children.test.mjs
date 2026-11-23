@@ -11,7 +11,7 @@ import {nativeFamilyRoomToyTables,nativeFamilyRoomToyKind} from '../../web/petz/
 import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
 import {NATIVE_SURPRISE_CONTAINER,nativeSurpriseKind} from '../../web/petz/native-surprise.js';
 import {gameFile} from './game-files.mjs';
-// Owner report RF-1367A169 (worker, Kitchen): "Native Kitchen cabinet requires
+// Reproduces a game stop (worker, Kitchen): "Native Kitchen cabinet requires
 // invokeUnknownNativeKitchenCabinetChildVirtual", from MoveAlpoInside 4dfc00
 // asking the dropped toy's +1a8. Only four classes set the stacking keys
 // (AlpoSprite 4a69a2 leaves -1): the Paint Brush +3670 20 (49d472), the Paint

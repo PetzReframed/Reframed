@@ -1,4 +1,4 @@
-// Port addition on the Case's camera button (owner choices, 2026-11-11 to 2026-11-15). The camera's options live in
+// Port addition on the Case's camera button. The camera's options live in
 // its Petz Photo dialog 135, which every press of the camera opens (native-photo-dialog.js).
 // An alternate press on the camera button (button 2, rectangle +3c94) opens the Picture Gallery, as File >
 // Picture Gallery... does (gallery()): the secondary mouse button or the primary one with Alt, released on the

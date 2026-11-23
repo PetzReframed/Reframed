@@ -28,7 +28,7 @@ export function createBrowserVoiceFeedbackSetting({storage=null}={}){
   subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
  });
 }
-// Fast weather (port addition, owner-approved deviation; on by default): idle
+// Fast weather (port addition, deliberate deviation; on by default): idle
 // weather particles skip the per-sprite passes that change nothing for them
 // (native-weather-dormancy.js); off runs the original path. Kept per browser
 // under its own key; the page and the worker read it without the game modules.
@@ -46,7 +46,7 @@ export function createBrowserWeatherFastSetting({storage=null}={}){
   subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
  });
 }
-// Adoptable pigs and bunnies (port addition, owner-approved deviation; on by
+// Adoptable pigs and bunnies (port addition, deliberate deviation; on by
 // default from PETZ_PIGS_BUNNIES): one choice for the pig and one for the bunny.
 // On, Pick a Pet lists that animal, it arrives able to breed and a pair of it can
 // mate (native-pigs-bunnies.js). Read when the game loads (the breed catalog
@@ -85,7 +85,7 @@ const FPS_CONTROL='menu.options.frame_rate',rateCommand=n=>'command.'+(61000+n);
 export const BROWSER_GENERAL_OPTIONS_RAISED=Object.freeze([0x527,0x40b,0x528,0x4f8,0x4f9,0x4fa,0x4fb]);
 export const BROWSER_GENERAL_OPTIONS_LOGO=0x405;
 export const BROWSER_GENERAL_OPTIONS_SOUND=Object.freeze([0x3f8,0x401,0x403]);
-// Auto Save Photos and Include Background In Photos: the Petz Photo dialog owns them (owner choice).
+// Auto Save Photos and Include Background In Photos: the Petz Photo dialog owns them.
 export const BROWSER_GENERAL_OPTIONS_CAMERA=Object.freeze([0x3fa,0x402]);
 // The pet rules of the port (the two neglect switches, Cats hunt and eat mice, Petz grow up while game is closed):
 // their boxes are in Options > Behavior Options' Reframed sections since 2026-11-22 (browser-behavior-panel.js), not
@@ -98,6 +98,12 @@ export const BROWSER_NEGLECT_OFFLINE_KEY='petz-port.neglect-offline';
 export const BROWSER_BACKUP_REMINDERS_CONTROL='menu.options.general_options.backup_reminders';
 export const BROWSER_BACKUP_REMINDERS_KEY='petz-port.backup-reminders';
 export const createBrowserBackupReminderSetting=options=>booleanSetting(BROWSER_BACKUP_REMINDERS_KEY,{fallback:true,...options});
+// The time until the next backup reminder, chosen in the reminder itself (shared/browser-backup-reminder.js createBackupReminderInterval).
+export const BROWSER_BACKUP_REMINDER_INTERVAL_KEY='petz-port.backup-reminder-interval';
+// When the reminder's countdown last started (shared/browser-backup-reminder.js createBackupReminderClock), so that it
+// carries on while the game is closed. This browser's own, as the petz-local-files.* marks are: outside the petz-port.
+// prefix, so no backup carries it and no restore changes it (a backup restored elsewhere brings no countdown).
+export const BROWSER_BACKUP_REMINDER_STARTED_KEY='petz-backup-reminder.started';
 function booleanSetting(key,{storage=null,fallback=false}={}){
  let enabled=fallback===true;try{const stored=storage?.getItem(key);if(stored==='true'||stored==='false')enabled=stored==='true';}catch{}
  const listeners=new Set();
@@ -143,9 +149,9 @@ export function createBrowserGpuDrawingSetting({storage=null,detect=null}={}){
   subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
  });
 }
-// Draw name tags on petz (port addition, owner request 2026-11-22 after the PetzA add-on's "Draw name tags on pets";
+// Draw name tags on petz (port addition, after the PetzA add-on's "Draw name tags on pets";
 // off by default from PETZ_NAME_TAGS): on, each named pet out in the room has its name above its head
-// (browser-pet-name-tags.js; the look is shared/browser-name-tags.js's, the owner's choice). Presentation only. Kept
+// (browser-pet-name-tags.js; the look is shared/browser-name-tags.js's, the port's own). Presentation only. Kept
 // per browser under its own key; a change applies at once.
 export const BROWSER_NAME_TAGS_CONTROL='menu.options.general_options.name_tags';
 export const BROWSER_NAME_TAGS_KEY='petz-port.name-tags';

@@ -5,7 +5,7 @@ const canWriteEggInfo=scene=>typeof scene.writeEggInfo==='function'&&scene.canWr
 
 // Dialog 602 is a modal dialog of the original, opened from inside its timer handler (11b0:286e); the dialog's message
 // loop still delivers the timer, so the playpen runs on under it. Here it is a window over the running game (app.js
-// manageOddballzDialogs; owner, 2026-11-21: "All menus should not stop the game"). Its shell command is consumed
+// manageOddballzDialogs: no menu or window stops the game). Its shell command is consumed
 // before the browser starts its asynchronous resource read.
 export function bindOddballzEggInfo(doc,world,t,loadData,createBook=createOddballzEggInfo){
  const get=id=>doc.getElementById('egg-info-'+id);
@@ -179,8 +179,9 @@ export function bindOddballzEggInfo(doc,world,t,loadData,createBook=createOddbal
  }
  function show(openCode,trigger){
   if(opening)return;
-  const out=world.crate.out[0];
-  const code=out?world.crate.eggs.find(egg=>egg.tray===out.tray&&egg.slot===out.slot+1)?.code:null;
+  const out=world.crate.out[0],egg=out&&world.crate.eggs.find(egg=>egg.tray===out.tray&&egg.slot===out.slot+1);
+  const code=out?egg?.code:null;
+  openCode??=egg?.key; // Port addition (egg-copies.js): a copy that is out opens its own page, named by its key.
   const ticket=opening={};
   const stage=doc.getElementById('oddballz-playpen');
   returnFocus=trigger??(doc.activeElement&&doc.activeElement!==doc.body?doc.activeElement:stage);
@@ -242,7 +243,7 @@ export function bindOddballzEggName(doc,world,t,dispatchInfo){
  dialog.addEventListener('cancel',event=>{event.preventDefault();if(!saving)close();});
  info.addEventListener('click',()=>{
   if(saving||!egg||!world.scene.eggInfoAvailable)return;
-  const code=egg.code;close();world.shell.field4=15;dispatchInfo(code);
+  const code=egg.key??egg.code;close();world.shell.field4=15;dispatchInfo(code); //key: a copy's own page (egg-copies.js)
  });
  dialog.querySelector('form').addEventListener('submit',async event=>{
   event.preventDefault();if(saving||!egg)return;

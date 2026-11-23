@@ -1,6 +1,6 @@
 """A cat catches a South Seas doubloon a host brought, then the player goes to the Family Room, on the production page.
 
-Owner report (2026-11-14): in the South Seas, with the pirate host, the coin looked like a dark flat oval (a shadow)
+Reported case: in the South Seas, with the pirate host, the coin looked like a dark flat oval (a shadow)
 and the cat seemed to pick it up away from it. In the original a holder's SetUsed (4a88f0: no "UsedA" in the doubloon
 strips) leaves a pending holder that RunClicks (4a7070, +1d4 420740) takes for a drop, so the coin's RunClicksDropped
 (100011e0) plays a dropped group while it is still held and leaves it lying flat in the hold, below a cat's paw

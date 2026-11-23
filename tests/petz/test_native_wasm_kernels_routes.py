@@ -10,7 +10,7 @@ from urllib.request import urlopen
 
 from server.shared.server import PetzHTTPServer, handler_for, STATIC, WEB_ROOT
 
-PETZ5 = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
+PETZ5 = Path(os.environ.get('PETZ_GAME_DIR', ''))
 ROUTES = ('/petz/native-wasm-kernels.wasm', '/petz/native-wasm-kernels-scalar.wasm')
 
 

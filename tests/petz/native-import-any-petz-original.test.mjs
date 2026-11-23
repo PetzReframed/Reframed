@@ -17,7 +17,7 @@ import {createNativePetSaveOutput} from '../../web/petz/native-pet-save-output.j
 // roster, catalog, file system, ImportAnyPetz 4c4ed0 with 4da600/4da2e0, the
 // arms 404c05/404b4b and their DirSpyTask::UpdateAdoptedPets 41c510 rescan.
 // Petz 3 imports a Petz 4 cat (0xacb0002, same format as Petz 3) copied from
-// D:\Others\Petz 4 into local/import-from/pets; Petz II a synthetic 0x4d3 file.
+// a Petz 4 installation into local/import-from/pets; Petz II a synthetic 0x4d3 file.
 const name=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
 const PETS=fileURLToPath(new URL('../../local/import-from/pets/',import.meta.url));
 const ROOT='C:\\Petz5';
@@ -77,7 +77,8 @@ test('Import From > Petz 3... imports a Petz 4 cat beside its own saved copy as 
   assert.deepEqual(imported.log[0][2],cotton);assert.equal(imported.log[1][3],1);
   assert.equal(world.global66aa04,before+1);
   const rows=petRegistry.descriptorRows(),index=rows.findIndex(r=>name(r.field2)==='Cotton1'),row=rows[index],companion=rows.findIndex(r=>name(r.field2)==='Cotton');assert.ok(index>=0&&companion>=0);
-  assert.equal(row.field310,0);assert.equal(name(row.field102),'Bunny');assert.equal(row.field318,0xacb0002); //the row keeps its loaded version; SaveAll writes 0xacb0003assert.notEqual(row.field0,rows[companion].field0);assert.notDeepEqual(Array.from(row.field320),Array.from(rows[companion].field320));
+  assert.equal(row.field310,0);assert.equal(name(row.field102),'Bunny');assert.equal(row.field318,0xacb0002); //the row keeps its loaded version; SaveAll writes 0xacb0003
+  assert.notEqual(row.field0,rows[companion].field0);assert.notDeepEqual(Array.from(row.field320),Array.from(rows[companion].field320));
   const info=petRegistry.infoRows()[index].fieldc;assert.equal(name(info.field5bbb4.field8),'Cotton1');compare(world,petRegistry.infoRows()[companion].fieldc,info);
   assert.ok(writes.some(w=>w.name==='Cotton1'));assert.deepEqual(notices.at(-1).slice(1),[0x862,0x84a50000,1]); //the rescan's notice, which the arm's PeekMessageA removes
   // The saved Cotton1.pet reads back as a Petz 5 (0xacb0003) pet with the same genome and attitudes.

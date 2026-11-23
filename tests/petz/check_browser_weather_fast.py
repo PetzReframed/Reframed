@@ -162,7 +162,7 @@ def run(browser, origin, runtime):
             while tick() < t + 15: dismiss(page); page.wait_for_timeout(100)
             out['scenes'][dest] = settled(page, True)
         assert [out['scenes'][s]['all'] for s in ('Back Yard', 'Beach', 'Snow Scene', 'South Seas', 'Family Room')] == [320, 256, 320, 256, 0], out
-        # Things in the air (owner report): the Case lifted and dropped in the Beach,
+        # Things in the air (reported case): the Case lifted and dropped in the Beach,
         # a starter toy dropped and one thrown in the Adoption Center. Each falls with
         # Alpo physics (modes 0/3), which once sent scene order (4c1ce0) down its
         # live path over all 400 sprites; the update rate must stay near the idle one.

@@ -106,7 +106,7 @@ def load_runtime_config(path=ENV_PATH, environ=None):
             'skipPregame': boolean('PETZ_SKIP_PREGAME', 'false'),
             # Testing aid (port addition): the start-up Intro pages at every start, not only the first.
             'introAlways': boolean('PETZ_INTRO_ALWAYS', 'false'), 'frameInterpolation': interpolation, 'fps': int(fps),
-            # Adoptable pigs and bunnies (owner-approved deviation), on by default.
+            # Adoptable pigs and bunnies (deliberate deviation), on by default.
             'pigsBunnies': boolean('PETZ_PIGS_BUNNIES', 'true'),
             'preventOfflineNeglect': boolean('PETZ_PREVENT_OFFLINE_NEGLECT', 'false'),
             'preventPutAwayNeglect': boolean('PETZ_PREVENT_PUT_AWAY_NEGLECT', 'false'), 'maxPets': max_pets, 'maxPetsCap': cap,

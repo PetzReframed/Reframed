@@ -27,7 +27,7 @@ from tests.petz.check_browser_native_back_yard_inventory import saved_toys
 from tests.petz.check_browser_native_options import start
 
 ROOT = Path(__file__).parents[2]
-ORIGINAL = Path(os.environ.get('PETZ_GAME_DIR', 'D:/Others/Petz 5')) / 'Petz 5.exe'
+ORIGINAL = Path(os.environ.get('PETZ_GAME_DIR', '')) / 'Petz 5.exe'
 TOYS = ['Toyz/Sponge.toy', 'Toyz/Towel.toy', 'Toyz/Wood Cat Brush.toy']
 EXPECTED = Counter({'salonclosetcase': 1, 'salondoor': 2, 'salonweather': 2,
                     'saloncloudy': 1, 'salonhead': 1, 'salonsuds': 1,
@@ -382,6 +382,8 @@ def run_upgrade(browser, origin, runtime, species):
 
 
 def main():
+    if not os.environ.get('PETZ_GAME_DIR'):
+        raise SystemExit('Set PETZ_GAME_DIR to the original Petz 5 folder.')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     group = parser.add_mutually_exclusive_group()

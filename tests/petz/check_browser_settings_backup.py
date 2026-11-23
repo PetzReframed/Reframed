@@ -19,8 +19,10 @@ from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_options import start,menu
 from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.native_application_context import native
+from tests.petz.backup_window_download import press_download
 
 NS='petz-native.application.v1'
+REMINDER_STARTED='petz-backup-reminder.started'
 CHECKPOINT=json.dumps({'version':1,'entries':[[NS+':80000002:SOFTWARE\\STUDIOMYTHOS\\PETZ 5\\4.00.00','{"version":1,"values":[]}'],[NS+'-files:lkv:c:\\petz\\resource\\keys\\case.lkv','[1,2,3]']]})
 PLAYED={NS+':world-checkpoint.v1':CHECKPOINT,'petz-port.frame-rate':'60','petz-port.room-weather':'{"rooms":{}}',NS+':max-pets':'4','unrelated.key':'source'}
 OTHER={NS+':world-checkpoint.v1':'{"version":1,"entries":[]}','petz-port.frame-rate':'20','petz-port.fps-overlay':'true','unrelated.key':'target'}
@@ -44,9 +46,8 @@ def transfer(page,kind):
  panel=page.locator('[data-player-transfer="'+kind+'"]');panel.wait_for(state='visible');return panel
 
 def download(page):
- panel=transfer(page,'backup');link=panel.get_by_role('link',name='Download',exact=True)
- with page.expect_download(timeout=60000) as pending:link.click()
- data=Path(pending.value.path()).read_bytes();panel.get_by_role('button',name='Close',exact=True).click();return data
+ panel=transfer(page,'backup');made,_=press_download(page,panel)
+ data=Path(made.path()).read_bytes();panel.get_by_role('button',name='Close',exact=True).click();return data
 
 def idle_page(browser,origin,result):
  def seeded(values,**options):
@@ -63,7 +64,10 @@ def idle_page(browser,origin,result):
  assert names==['backup.json','Settings/storage.json'],names
  assert member=={'format':'petz-browser-settings','version':1,'entries':expected},member
  assert manifest['settings']['keys']==len(expected) and manifest['settings']['size']==len(zipfile.ZipFile(io.BytesIO(data)).read('Settings/storage.json')),manifest
- assert page.evaluate(STORE)==before;context.close();result.update(members=names,keys=[k for k,_ in expected],status=status)
+ # A backup changes no setting. It writes one key of this browser's own, outside the backup's prefixes: the time the
+ # backup reminder's countdown starts from (shared/browser-backup-reminder.js; petz-backup-reminder.started).
+ after=page.evaluate(STORE);stamp=after.pop(REMINDER_STARTED,None);assert after==before and stamp and stamp.isdigit(),(stamp,after)
+ context.close();result.update(members=names,keys=[k for k,_ in expected],status=status,reminderStamp=stamp)
  # Another browser profile with its own settings: OK replaces the game's keys only, Cancel keeps them.
  for keep in (False,True):
   context,page=seeded(OTHER);mine=page.evaluate(STORE);asked=[]

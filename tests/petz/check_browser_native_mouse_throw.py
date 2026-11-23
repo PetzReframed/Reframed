@@ -1,6 +1,6 @@
 """Real-input check that a Mouse picked up and thrown in the Family Room falls and lands.
 
-Owner report RF-A98A51D5 (worker runtime): a thrown Mouse reached AlpoSprite::DoDefaultPhysics
+Reproduces a game stop (worker runtime): a thrown Mouse reached AlpoSprite::DoDefaultPhysics
 4a9ac0 through MouseSprite::DoPhysics 4cb610 and its +1d4 GetDropped 420740 had no route. The
 production page travels to the Family Room, waits for a Mouse out of its hole, then the real
 pointer presses on it, lifts it, flings it sideways and lets go; the Mouse must fall (state 7)

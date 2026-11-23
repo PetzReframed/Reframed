@@ -1,9 +1,11 @@
 """Original Snow Globe owner, shake-history, art, and saved-this stack alias."""
-import hashlib,unittest
+import hashlib,os,unittest
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 from tools.petz.assets.source import game_file
+PETZ4_EXE=os.path.join(os.environ.get('PETZ4_GAME_DIR',''),'Petz 4.exe');PETZ5_EXE=os.path.join(os.environ.get('PETZ_GAME_DIR',''),'Petz 5.exe')
+ORIGINALS=os.path.exists(PETZ4_EXE) and os.path.exists(PETZ5_EXE),'Set PETZ4_GAME_DIR and PETZ_GAME_DIR for original evidence'
 BODIES=[(0x1fa0,527,'fefdb8b7e8415e0de58e6983b1bfb10453466c5299ace3364a7649922a8bdd1c'),(0x2800,260,'ea720455eae8e09256032b68f7dce45582afa5cd6dec9a60938ff74f2cde2f7e'),(0x2cf0,361,'ae3a70802f2a323ea156e5dea87685357d3f471fddef29fcc44c8193dc8e8bb5'),(6400, 392, '5b45b54019be3a6f1efb75c01abbde741b82ac03cb7d1e97c6c15d93b96fac93'), (7040, 18, 'ace28ebf1150ed0aaa9bb2338b702e59b561983f51477273e0d6cb644c35d902'), (7072, 396, '0f7f63b9547080f7329ecdefa3bd74cc8ca5ad5f26f739d609788b315643002f'), (7472, 19, 'dc64435ccbf5edf471f925f674dc6dfe3cd63274e511b540a64b7c0b3a65a435'), (8624, 741, '8caea9cd676c4fda6def85952a343e49ad27fe8e42d0f010f032d1e7cbae6c9d'), (9968, 257, '07b55b9ce37c2313552f3b8f111419cb53c2c94d9e4dc9ca1879219394601a04')]
 class LegacySnowGlobeSource(unittest.TestCase):
  @classmethod
@@ -12,14 +14,15 @@ class LegacySnowGlobeSource(unittest.TestCase):
  def test_named_rand2_import_has_identical_inclusive_crt_semantics_in_both_engines(self):
   imported=[i for d in self.pe.DIRECTORY_ENTRY_IMPORT for i in d.imports if i.address==0x10004340]
   self.assertEqual([(i.name,i.ordinal) for i in imported],[(None,6832)])
-  for path,rva,iat in [('D:/Others/Petz 4/Petz 4.exe',0x8c360,0x58b400),('D:/Others/Petz 5/Petz 5.exe',0x90bc0,0x5a73a8)]:
+  for path,rva,iat in [(PETZ4_EXE,0x8c360,0x58b400),(PETZ5_EXE,0x90bc0,0x5a73a8)]:
    if not Path(path).exists():self.skipTest('Original Petz 4/5 executable unavailable')
    p=pefile.PE(path);symbol=next(e for e in p.DIRECTORY_ENTRY_EXPORT.symbols if e.name==b'?rand2@@YAHHH@Z');self.assertEqual(symbol.address,rva)
    if rva==0x8c360:self.assertEqual(symbol.ordinal,6832)
    self.assertEqual(p.get_data(rva,41),bytes.fromhex('568b74240c578b7c240c2bf785f67f058bc75f5ec3ff15')+iat.to_bytes(4,'little')+bytes.fromhex('c1f8029946f7fe8bc203c75f5ec3'))
    self.assertEqual(next(i.name for d in p.DIRECTORY_ENTRY_IMPORT for i in d.imports if i.address==iat),b'rand')
+ @unittest.skipUnless(*ORIGINALS)
  def test_named_legacy_grabbed_geometry_slots_map_to_existing_p5_bodies(self):
-  old=pefile.PE('D:/Others/Petz 4/Petz 4.exe');new=pefile.PE('D:/Others/Petz 5/Petz 5.exe');imports={i.address:i for d in self.pe.DIRECTORY_ENTRY_IMPORT for i in d.imports};exports={e.ordinal:e for e in old.DIRECTORY_ENTRY_EXPORT.symbols};current={e.name:e for e in new.DIRECTORY_ENTRY_EXPORT.symbols}
+  old=pefile.PE(PETZ4_EXE);new=pefile.PE(PETZ5_EXE);imports={i.address:i for d in self.pe.DIRECTORY_ENTRY_IMPORT for i in d.imports};exports={e.ordinal:e for e in old.DIRECTORY_ENTRY_EXPORT.symbols};current={e.name:e for e in new.DIRECTORY_ENTRY_EXPORT.symbols}
   for slot,thunk,iat,name,target in [(0x70,0x3560,0x100042c8,b'?DrawStacked@XSprite@@UAEXPAVXDrawPort@@W4EStackDraw@@@Z',0x48d230),(0x74,0x355a,0x100042c4,b'?Draw@AlpoSprite@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z',0x4ac7e0),(0x34,0x35ba,0x10004304,b'?GetDrawPoint@XSprite@@UBE?AU?$XTPoint@H@@XZ',0x48d490),(0x38,0x35b4,0x10004300,b'?SetDrawPoint@AlpoSprite@@UAE?AU?$XTPoint@H@@U2@@Z',0x4a80a0),(0x40,0x35a8,0x100042f8,b'?SetHoldPoint@AlpoSprite@@UAE?AU?$XTPoint@H@@U2@@Z',0x4a82b0),(0x1a4,0x3398,0x10004198,b'?RunUpdateGrabbed@AlpoSprite@@UAEXXZ',0x4a7780)]:
    self.assertEqual(self.pe.get_dword_at_rva(0x4874+slot),0x10000000+thunk);self.assertEqual(self.pe.get_data(thunk,6),b'\xff\x25'+iat.to_bytes(4,'little'));self.assertEqual(exports[imports[iat].ordinal].name,name);self.assertEqual(current[name].address+0x400000,target)
  def test_original_complete_constructor_shake_and_properties(self):
@@ -56,7 +59,7 @@ class LegacySnowGlobeSource(unittest.TestCase):
   for name,groups in expected.items():self.assertEqual({k:len(v)for k,v in decode_ui_sprite(legacy_filmstrip_sprite(p.get('FLH',name),p.get('FLM',name))).items()},groups)
 
  def test_weather_tick_abi_and_sound_switch_preserve_original_variants(self):
-  p4path=Path('D:/Others/Petz 4/Petz 4.exe');p5path=Path('D:/Others/Petz 5/Petz 5.exe')
+  p4path=Path(PETZ4_EXE);p5path=Path(PETZ5_EXE)
   if not p4path.exists() or not p5path.exists():self.skipTest('Original Petz4 and Petz5 executables required')
   for path,rva,store,expected in [(p4path,0x746f0,0x7484a,'899d60030000'),(p5path,0x789e0,0x78bcc,'899d68030000')]:
    pe=pefile.PE(str(path));exports={x.name:x.address for x in pe.DIRECTORY_ENTRY_EXPORT.symbols}
@@ -67,8 +70,9 @@ class LegacySnowGlobeSource(unittest.TestCase):
   # P4 Area+3c is GetIsIndoor; P5 moves this semantic query to +cc.
   self.assertEqual(self.pe.get_data(0x2223,3),bytes.fromhex('ff523c'))
 
+ @unittest.skipUnless(*ORIGINALS)
  def test_original_named_area_indoor_and_floor_abi(self):
-  root=Path('D:/Others/Petz 4');p4path=root/'Petz 4.exe'
+  root=Path(PETZ4_EXE).parent;p4path=root/'Petz 4.exe'
   if not p4path.exists():self.skipTest('Original Petz4 executable unavailable')
   pe=pefile.PE(str(p4path),fast_load=True);pe.parse_data_directories(directories=[0]);names={x.ordinal:x.name for x in pe.DIRECTORY_ENTRY_EXPORT.symbols}
   for leaf,table,thunk,iat in [('Kitchen.env',0x4d44,0x3d54,0x100044bc),('Family Room.env',0x6070,0x4752,0x10005530)]:
@@ -79,12 +83,13 @@ class LegacySnowGlobeSource(unittest.TestCase):
    self.assertEqual(module.get_dword_at_rva(table+0x3c),0x10000000+thunk)
    self.assertEqual(module.get_data(thunk,6),b'\xff\x25'+iat.to_bytes(4,'little'))
    self.assertEqual(imports[iat],b'?GetIsIndoor@Area@@UBE_NXZ')
-  p5=pefile.PE('D:/Others/Petz 5/Petz 5.exe',fast_load=True);p5.parse_data_directories(directories=[0]);exports={x.name:0x400000+x.address for x in p5.DIRECTORY_ENTRY_EXPORT.symbols}
+  p5=pefile.PE(PETZ5_EXE,fast_load=True);p5.parse_data_directories(directories=[0]);exports={x.name:0x400000+x.address for x in p5.DIRECTORY_ENTRY_EXPORT.symbols}
   self.assertEqual(p5.get_dword_at_rva(0x1b590c+0xcc),exports[b'?GetIsIndoor@Area@@UBE_NXZ'])
   self.assertEqual(self.pe.get_data(0x1360,3),bytes.fromhex('ff526c'))
   self.assertEqual(pe.get_dword_at_rva(0x19953c+0x6c),0x4ed210)
   self.assertEqual(p5.get_dword_at_rva(0x1b590c+0xbc),0x4a5b50)
 
+ @unittest.skipUnless(*ORIGINALS)
  def test_complete_click_scene_spawn_and_retirement_bodies(self):
   for r,n,digest in [(7504, 43, 'f930e40f7eef9122e1caa0c2f83c31e09dd38925ddc94020f5000679ec49c262'), (7552, 148, 'fa61a4026453db66008bc19c37699c88c85955004146c714a0c95c7d03f32012'), (7712, 150, 'b3803ce4221ba2958d6fcf965ec7a34c8760741bb08c26d300c0dd6d278fe4ca'), (7888, 41, 'f4dde893decc5fcfb0e7b2e24a26fd642ea727249ffbe9894058fc00e519366c'), (7952, 74, 'ed8556d88ce19728b9e3bfa288f2c4c57dc72284a2eea1f7796f390e9a01591a'), (8032, 49, '824156099d3f4fd96900d2d8677ae2283e4d3eec58180f017dd6b2594767bf87'), (9376, 147, '224976f0927529e390de97c998b364be565c44423f8a2ce658f90c375440a324'), (9552, 142, 'bc0028e3f4a7dafedeaf7a9203460bc1e248cf48aa8dc851469497c63eaeca57'), (9696, 268, '941a64ec9514192c716c0315c0acb8cb04beebfb5e873b271697ea6a13258ced')]:
    with self.subTest(rva=hex(r)):
@@ -92,7 +97,7 @@ class LegacySnowGlobeSource(unittest.TestCase):
   # Added reads the imported global smart owner directly; no temporary ctor.
   self.assertEqual(self.pe.get_data(0x1f20,5),bytes.fromhex('a110440010'))
   self.assertEqual(self.pe.get_data(0x1f31,3),bytes.fromhex('8b680c'))
-  p4=pefile.PE('D:/Others/Petz 4/Petz 4.exe');names={x.ordinal:x.name for x in p4.DIRECTORY_ENTRY_EXPORT.symbols}
+  p4=pefile.PE(PETZ4_EXE);names={x.ordinal:x.name for x in p4.DIRECTORY_ENTRY_EXPORT.symbols}
   imported={x.address:(x.name or names[x.ordinal])for d in self.pe.DIRECTORY_ENTRY_IMPORT for x in d.imports}
   self.assertEqual(imported[0x10004410],b'?g_Case@@3V?$XTSmartPtr@PAVSprite_Case@@@@A')
 

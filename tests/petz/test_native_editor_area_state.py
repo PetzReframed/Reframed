@@ -4,10 +4,11 @@ from hashlib import sha256
 import os,struct,unittest
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class EditorAreaStateEvidence(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.pe=pefile.PE(str(Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Resource/Area/Editor.env'))
+  cls.pe=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Resource/Area/Editor.env'))
   cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,rva,n):return {i.address:(i.mnemonic,i.op_str) for i in self.md.disasm(self.pe.get_data(rva,n),0x10000000+rva)}
  def test_complete_body_hashes(self):

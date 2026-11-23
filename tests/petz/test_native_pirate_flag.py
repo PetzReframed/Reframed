@@ -7,10 +7,11 @@ import unittest
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class PirateFlagEvidence(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  root=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+  root=Path(os.environ['PETZ_GAME_DIR'])
   cls.module=pefile.PE(str(root/'Resource'/'Toyz'/'Pirate Flag.toy'))
   cls.exe=pefile.PE(str(root/'Petz 5.exe'))
   cls.exports={e.ordinal:e.address+0x400000 for e in cls.exe.DIRECTORY_ENTRY_EXPORT.symbols}

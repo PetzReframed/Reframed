@@ -37,7 +37,7 @@ import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js'
 // (4ebbe0 -> 435010) faults. The Case refuses it here and in its drop test, as it refuses a
 // toy whose LoadInfo flags lack bit 1; a crab row an older save holds still comes out.
 export const nativeCaseRefusesToy=s=>nativeAdoptionBallKind(s.field0)==='crab';
-// Owner-requested deviation (reported-bugs 2026-11-06): the Easter Egg and the Xmas ornament and
+// Deliberate deviation (reported-bugs 2026-11-06): the Easter Egg and the Xmas ornament and
 // light are not caseable (+365d stays 0 from 4a6700) and their LoadInfo flags lack bit 1, so the
 // original Case refuses them in 4e20f0 and here. One lying loose in the room is put away without a
 // Case row, as Cleanup's unsaveable pass removes it; the Basket and Boxes dispense new ones.

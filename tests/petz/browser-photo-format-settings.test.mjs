@@ -45,7 +45,7 @@ test('the Petz Photo dialog\'s Toyz and Transparent boxes and its Gallery button
  // Toyz beside Background (y 143), Transparent where Auto Save Photos was (y 160), Gallery where Cancel was (287, 158).
  assert.deepEqual([part('toys').style.left,part('toys').style.top],['135px','232.375px']);assert.deepEqual([part('transparent').style.left,part('transparent').style.top],['22.5px','260px']);
  assert.deepEqual([button.style.left,button.style.top,button.style.width,button.style.height,button.className,button.textContent],['430.5px','256.75px','99px','29.25px','nd-push','photo.gallery']);
- // Name tags (both games' box, owner 2026-11-22): on Transparent's row, in Toyz's column (90, 160), unticked at first.
+ // Name tags (both games' box): on Transparent's row, in Toyz's column (90, 160), unticked at first.
  const [tags,tagsText]=part('nameTags').children;assert.deepEqual([part('nameTags').style.left,part('nameTags').style.top],[part('toys').style.left,part('transparent').style.top]);
  assert.deepEqual([tags.type,tags.checked,tags.disabled,tags['aria-label'],tagsText.textContent,photoFormat.nameTags],['checkbox',false,false,'photo.nameTags','photo.nameTags',false]);
  assert.deepEqual([part('nameTags').style.left,part('nameTags').style.top,part('nameTags').style.width],['135px','260px','135px']);

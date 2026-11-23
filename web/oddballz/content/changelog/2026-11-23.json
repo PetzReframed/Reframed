@@ -1,0 +1,52 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "The mouse wheel now turns the Flavorizer's colour list while it is open, one row a notch, the same as pressing its arrows."
+    },
+    {
+      "type": "tweak",
+      "message": "File > Back Up... is now File > Backup..., and its window is titled Backup."
+    },
+    {
+      "type": "tweak",
+      "message": "Oddballz makes your backup when you press Download in the Backup window, not when the window opens. If that takes long, the window keeps the file and asks for one more press of Download."
+    },
+    {
+      "type": "fix",
+      "message": "Oddballz's Backup and Restore windows can be dragged by their title bars and open in the middle of the game window, and the Download button stays still under the mouse."
+    },
+    {
+      "type": "add",
+      "message": "Oddballz now reminds you to keep a backup. An hour after your first start, and then an hour after each backup or closed reminder, a small Backup reminder window opens over the playpen, with a Download button that saves your backup file at once. Hours spent away from the game count too; a reminder that is already due waits until the playpen has run for a minute. Nothing stops while it is open, and you can drag it aside or close it with its X."
+    },
+    {
+      "type": "add",
+      "message": "The reminder asks how long to wait before the next one, from 15 minutes up to 6 hours, and keeps your answer. Its Don't show this again box switches the reminders off; the new Backup reminders row in the Options menu switches them back on."
+    },
+    {
+      "type": "add",
+      "message": "Many Oddballz can be out of the Incubator together: ten, unless the site is set up for more or fewer. Take another egg from the crate while one is playing and it hatches beside it; each goes back to its own slot through the funnel. Once that many are out, the next egg stays in the crate until one of them is home. The window title names who is out (the first few when there are many), each has its own name tag and its own age in Egg Info, and Cleanup Playpen settles them all."
+    },
+    {
+      "type": "add",
+      "message": "With two or more Oddballz out, the Photo window's Take Next Oddballz Photo button photographs the next one in turn and Take All Oddballz Photo puts everyone who is out in one picture. The camera button photographs the Oddball you last stroked or picked up."
+    },
+    {
+      "type": "add",
+      "message": "Oddballz that are out together notice each other. Every so often one turns its head to watch another that is near, and sometimes it wanders over to that one's side of the playpen or backs off to the far corner. They still play with you and the toys most of the time, and they never grab or eat each other."
+    },
+    {
+      "type": "add",
+      "message": "An Oddball's OddLove can now be out at the same time. When an Oddball hatches beside the breed it loves (a Honker beside a Quadrapus, a Dynaroo beside a Modvark), both of them react the way an Oddball used to react only when its love had been out just before it. Both need to be grown up for it."
+    },
+    {
+      "type": "add",
+      "message": "You can keep more than one egg of a breed. In File > Local Files > Egg Profiles, choose an egg and press Copy Egg: a second egg of that breed appears in the egg tray, in the first free place after the game's own eggs. A copy starts as a fresh egg and grows up by itself, with its own name, coat, lessons and Egg Info page, and it is still there the next time you play. Make as many copies as you like: the crate gets another tray when one fills up. Delete in the same list removes a copy for good, and Backup carries your copies. Two Oddballz of one breed that are out together are each other's OddLove."
+    },
+    {
+      "type": "add",
+      "message": "Every Oddball that is out has its own pair of eyes now, so several can lose their eyes at the same time. A loose eye belongs to the nearest Oddball that is missing one on that side, even when it came from another: it heads for that one, and that one takes it. Nobody ends up with a third eye, and no eye is left without an owner."
+    }
+  ]
+}

@@ -7,7 +7,7 @@ BODIES={5200:(321,'48a7f83bf413deb312056afb6465ee3134b2cbccd1b172cc4e5b4fcb62d0a
 class WildWestPumpSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Resource/Area/Wild West.env'
+  cls.path=Path(os.environ.get('PETZ_GAME_DIR',''))/'Resource/Area/Wild West.env'
   if not cls.path.is_file():raise unittest.SkipTest('Original Wild West.env required')
   cls.pe=pefile.PE(str(cls.path));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,r):return [f'{i.mnemonic} {i.op_str}' for i in self.md.disasm(self.pe.get_data(r,BODIES[r][0]),0x10000000+r)]
@@ -63,7 +63,7 @@ if __name__=='__main__':unittest.main()
 class WildWestPumpHostSave(unittest.TestCase):
  def test_world_initialization_host_slot_0x10_is_exe_host_savetoyz(self):
   # 4f21e0 invokes each registry Host's slot 0x10; the native-application world initializer implements it as Host::SaveToyz 4c18d0.
-  root=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+  root=Path(os.environ.get('PETZ_GAME_DIR',''))
   if not (root/'Resource/Area/Wild West.env').is_file() or not (root/'Petz 5.exe').is_file():raise unittest.SkipTest('Original Petz 5 files required')
   pe=pefile.PE(str(root/'Resource/Area/Wild West.env'));exe=pefile.PE(str(root/'Petz 5.exe'),fast_load=True);exe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY['IMAGE_DIRECTORY_ENTRY_EXPORT']])
   imports={i.address:i.ordinal for e in pe.DIRECTORY_ENTRY_IMPORT for i in e.imports}

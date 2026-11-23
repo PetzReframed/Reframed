@@ -2,7 +2,7 @@ import { createNativeCartesianPoseFrame } from "./native-cartesian-pose-cache.js
 import { createNativeCartesianBuffers } from "./native-cartesian-buffers.js";
 import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE } from "./native-reference-link.js";
 
-// Original D:\Others\Petz 5\Petz 5.exe SHA256:
+// Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Read-only PeFile + Capstone verified ranges (exclusive ends), SHA256:
 // 451510..45163c BallFrameEx(unsigned):

@@ -10,7 +10,7 @@ from tests.petz.check_browser_native_salon_towel import activated_start,finish_p
 from tests.petz.native_application_context import application_worker
 from tests.petz.native_manual_close import request_close
 from tests.petz.check_browser_native_help_menu import about_rows,exe_strings
-os.environ.setdefault("PETZ_GAME_DIR",r"D:\Others\Petz 5")
+if not os.environ.get("PETZ_GAME_DIR"):sys.exit("Set PETZ_GAME_DIR to the original Petz 5 folder.")
 GEOMETRY="""o=>{const d=o.querySelector('[role=dialog]'),v=o.parentElement,w=document.querySelector('[aria-label="Petz game"]'),s=o.querySelector('[data-port-about-list]'),b=[...o.querySelectorAll('button')].find(e=>e.textContent==='OK'),r=e=>{const a=e.getBoundingClientRect();return{left:a.left,right:a.right,top:a.top,bottom:a.bottom,width:a.width,height:a.height}},br=r(b);return{rect:r(d),game:r(v),workspaceSibling:w?.parentElement===v,insideNativeWorkspace:!!w?.contains(o),scrollTop:s.scrollTop,scrollHeight:s.scrollHeight,clientHeight:s.clientHeight,fontSize:parseFloat(getComputedStyle(s).fontSize),lineHeight:parseFloat(getComputedStyle(s).lineHeight),okWidth:br.width,okHeight:br.height,okHit:b.contains(document.elementFromPoint((br.left+br.right)/2,(br.top+br.bottom)/2)),noticeCount:[...s.querySelectorAll('div')].filter(e=>e.style.whiteSpace==='pre-wrap').length};}"""
 # What the Licence window shares with About (dialog 129 with the port's box, browser-help-content.js createBrowserAboutBox):
 # places relative to the window, computed styles, the group label's visibility and every element that can scroll.

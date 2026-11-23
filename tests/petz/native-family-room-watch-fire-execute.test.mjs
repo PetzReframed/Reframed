@@ -7,7 +7,7 @@ import {NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-referen
 
 // Family Room.env GoalWatchFire::Execute 100027d0..10002941, reached through the
 // pet goal dispatcher at the registry index the room's goal gets (107, the first
-// module goal). Crash report RF-9D2652CC: this index had no Execute.
+// module goal). Without an Execute at this index the game stopped.
 function fixture(randoms=[]){
  const events=[],module={container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256};
  const goals={field0:[],field4:108};goals.field0[107]={field0:nativeFamilyRoomBehaviorTable(module)};

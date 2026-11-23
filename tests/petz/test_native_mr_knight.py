@@ -14,10 +14,11 @@ CHILDREN={ # root, Host, sound member, head, vbtable, Host vbtable
 BODIES={'arm':(0x58b6a0,0x58b780,0x58b7f0,0x58b8e0),'armhead':(0x58ba50,0x58bb30,0x58bba0,0x58bc90),'head':(0x58be20,0x58bf00,0x58bf70,0x58c060),
  'blue':(0x58c1d0,0x58c2c0,0x58c330,0x58c420),'rock':(0x58c590,0x58c670,0x58c6e0,0x58c7d0),'paper':(0x58c8d0,0x58c9b0,0x58ca20,0x58cb10),
  'scissor':(0x58cc50,0x58cd30,0x58cda0,0x58ce90),'red':(0x58d0d0,0x58d1b0,0x58d220,0x58d310),'scoreboard':(0x58d480,0x58d560,0x58d5d0,0x58d6c0)}
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class MrKnightEvidence(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  raw=(Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Petz 5.exe').read_bytes()
+  raw=(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe').read_bytes()
   assert hashlib.sha256(raw).hexdigest()=='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'
   cls.pe=pefile.PE(data=raw);cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def data(self,a,n):return self.pe.get_data(a-0x400000,n)

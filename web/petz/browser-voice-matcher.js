@@ -10,7 +10,7 @@
 // rules written for this project, which also cover words and names the
 // dictionary lacks. A name scores the better of the two, so it never matches
 // worse than with the rules alone. A rejection threshold and a margin between
-// rival concepts keep chatter out. Owner-editable aliases
+// rival concepts keep chatter out. Deployment-editable aliases
 // (web/content/voice-aliases.json) rewrite heard words before matching, as a
 // last resort. Words are taken left to right,
 // longest phrase first, and each spoken word is used once. Speech that matches
@@ -149,7 +149,7 @@ export function validateBrowserVoiceAliases(value){
  return Object.freeze({...value.aliases});
 }
 // aliases: {spoken text: replacement text}, e.g. {"seat":"sit","where is":"wheres"}:
-// owner-editable rewrites (web/content/voice-aliases.json) applied to the
+// deployment-editable rewrites (web/content/voice-aliases.json) applied to the
 // normalized transcript, longest first, before matching. dictionary: the Map
 // from parseVoiceDictionary, or null for the letter-to-sound rules alone.
 export function createBrowserVoiceMatcher({words=[],names=[],aliases={},dictionary=null}={},options={}){

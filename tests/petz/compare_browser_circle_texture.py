@@ -165,7 +165,7 @@ def main():
     parser.add_argument('--updates', type=int, default=100, choices=range(20, 101))
     parser.add_argument('--output', type=Path, default=ROOT/'local/circle-texture-browser-comparison.json')
     args = parser.parse_args()
-    # Snapshot once: ongoing agent edits cannot change modules between arms.
+    # Snapshot once: edits made meanwhile cannot change modules between arms.
     modules = {'/'+str(p.relative_to(ROOT)).replace('\\', '/'): p.read_text(encoding='utf-8')
                for folder in ['web', 'tests'] for p in (ROOT/folder).iterdir()
                if p.suffix in ('.js', '.mjs')}

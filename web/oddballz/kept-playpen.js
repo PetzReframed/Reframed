@@ -1,4 +1,4 @@
-// What the playpen keeps of itself between visits (port addition, owner 2026-11-22; docs oddballz.md "What Oddballz
+// What the playpen keeps of itself between visits (port addition; docs oddballz.md "What Oddballz
 // keeps between visits"). The original keeps none of it: its profile writes are the option rows, the Shelf's and the
 // window's rectangles (1020:04a9 rows 1 and 0), the tray (0x81), the count of starts (0x8a) and the Flavorizer's
 // colour (0x32); the Switch (Shelf/LightSwitch +7f73), a toy's place and the food colours (Shelf +8267, +8269, a

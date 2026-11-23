@@ -2,6 +2,7 @@ import {clearOddballzFilmstrip,oddballzFilmstripIdle,oddballzSpriteEdges,queueOd
 import {playOddballzPhysicalSound,stopOddballzPhysicalSound} from './physical-owner.js';
 import {affectOddballzMagnetCat} from './magnet-cat.js';
 import {enterOddballzMagnetContact} from './states.js';
+import {oddballzOfType,oddballzUnitOf,oddballzUnits,tellOddballzCreatures} from './units.js';
 
 const word=n=>n<<16>>16;
 const f=Math.fround;
@@ -29,18 +30,21 @@ function changeSound(magnet,w,id,active){
 // 1158:3925..3e74. A target counts toward critical mass even at exactly
 // the same centre or with a zero magnetic coefficient. Neither gets a push.
 function applyField(magnet,w,result){
- const {shell}=w;
- for(const type of targets){
-  if(w.resolveSprite(type).holder!==null)continue;
-  const target=w.resolveSprite(type);
+ const {shell}=w,several=oddballzUnits(w).length>1;
+ // Port addition (units.js): with several creatures the scan meets each one, and each one's egg, at types 8 and 14;
+ // the creature the last word names is kept with it (nearUnit).
+ for(const type of targets)for(const found of oddballzOfType(w,type,w.resolveSprite(type))){
+  if(found.holder!==null)continue;
+  const target=several?found:w.resolveSprite(type);
   const dx=target.middle.x-magnet.middle.x,dy=target.middle.y-magnet.middle.y;
   const distance=f(Math.sqrt(f(dx*dx+dy*dy)));
   if(magnet.field7f73===1&&distance<=22){
    result.count++;
-   if(type===8)affectOddballzMagnetCat(w,magnet);
+   if(type===8)affectOddballzMagnetCat(oddballzUnitOf(w,target),magnet);
   }
   // This WORD is assigned for every unheld target, in numeric type order.
   result.nearCat=magnet.field7f73===1&&distance<=70&&type===8;
+  if(result.nearCat)result.nearUnit=oddballzUnitOf(w,target);
   if(distance===0||distance>=shell.magnetRange)continue;
   const coefficient=f(magnet.field7f73*target.field7f45);
   if(coefficient===0)continue;
@@ -58,7 +62,7 @@ function reverseMagnet(magnet,w,result){
  if((magnet.field7f77||result.count>=w.shell.magnetCriticalMass)&&magnet.field7f73===1){
   magnet.field7f73=-1;magnet.field7f75=0;magnet.field7f77=0;
   changeSound(magnet,w,67,result.active);
-  if(result.nearCat){enterOddballzMagnetContact(w);result.nearCat=false;}
+  if(result.nearCat){enterOddballzMagnetContact(result.nearUnit);result.nearCat=false;}
  }
  magnet.field7f75=word(magnet.field7f75+1);
  if((magnet.field7f77||magnet.field7f75===75)&&magnet.field7f73===-1){
@@ -72,23 +76,23 @@ function handEdges(magnet,w,edge,result){
  const heldOnly=w.shell.magnetOnlyWhenHeld;
  if(edge.leftHolder){
   sequence(magnet,'GrabbedA');changeSound(magnet,w,73,result.active);
-  if(magnet.was.field7e49||!magnet.field7e49){w.cursor(4,1);w.event(77);}
+  if(magnet.was.field7e49||!magnet.field7e49){w.cursor(4,1);tellOddballzCreatures(w,77);}
  }else if(edge.enteredHolder){
-  changeSound(magnet,w,99,false);w.cursor(0,0);w.event(78);
+  changeSound(magnet,w,99,false);w.cursor(0,0);tellOddballzCreatures(w,78);
  }else if(edge.dropped||edge.droppedRight||(!magnet.was.field7e47&&magnet.field7e47)){
   sequence(magnet,'DroppedA');
   if(heldOnly){magnet.field7f73=-1;magnet.field7f75=0;magnet.field7f77=0;}
   changeSound(magnet,w,heldOnly?67:70,result.active);
   if(edge.dropped){
    w.cursor(0,0);
-   if(result.nearCat)enterOddballzMagnetContact(w);
-   else w.event(magnet.speed>50?81:80);
+   if(result.nearCat)enterOddballzMagnetContact(result.nearUnit);
+   else tellOddballzCreatures(w,magnet.speed>50?81:80);
   }
  }else if(edge.grabbed||edge.grabbedRight){
   sequence(magnet,'GrabbedA');
   if(heldOnly){magnet.field7f73=1;magnet.field7f77=0;}
   changeSound(magnet,w,73,result.active);
-  if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30).showTip(0x2340);w.event(79);}
+  if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30).showTip(0x2340);tellOddballzCreatures(w,79);}
  }
 }
 

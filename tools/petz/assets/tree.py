@@ -58,7 +58,7 @@ TEXT_FOLDER = "text"  # loose Resource/*.txt
 # ("storedAt") name the place, as they do for the pe/ parts stored once, and index.json in the place's folder records
 # what each file is (extract.outside_records), for a reader without this tree.
 # photo/: the program's four postcards (227-230), the Postcards window's picture (233) and the camera tile of the photo
-# window (234), which Oddballz's photo and Postcards windows show too (owner, 2026-11-22).
+# window (234), which Oddballz's photo and Postcards windows show too.
 OUTSIDE = {f"program/bitmaps/{number}.jxl": f"../shared/photo/{number}.jxl" for number in (227, 228, 229, 230, 233, 234)}
 # Converted font packets (the bundle reads native-application-fonts.json), stored in fonts/ one file per font by
 # tools/petz/assets/fonts.py and joined back by the build.

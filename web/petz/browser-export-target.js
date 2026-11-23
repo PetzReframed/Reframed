@@ -1,4 +1,4 @@
-// The game a download is made for (port addition; owner, 2026-11-22): "Petz 5" or "Petz 4", one choice shown in File >
+// The game a download is made for (port addition): "Petz 5" or "Petz 4", one choice shown in File >
 // Back Up...'s window and in File > Local Files...' toolbar, remembered in this browser (petz-port.export-target).
 // "Petz 5" changes nothing: every file is the one the game holds. "Petz 4" gives only what Petz 4 can hold, in the
 // form Petz 4 writes, and names everything else as left out with its reason: a Petz 4 download never holds a file
@@ -39,7 +39,7 @@ export const readBrowserExportTarget=storage=>{try{const value=storage?.getItem(
 export function writeBrowserExportTarget(storage,target){if(!BROWSER_EXPORT_TARGETS.includes(target))return;try{if(target==='petz5')storage?.removeItem(BROWSER_EXPORT_TARGET_KEY);else storage?.setItem(BROWSER_EXPORT_TARGET_KEY,target);}catch{}}
 // The choice as both windows show it: a label with its drop-down. onChange(target) after the choice is kept.
 export function createBrowserExportTargetSelect(doc,{t,storage,onChange=null}){
- const label=doc.createElement('label'),select=doc.createElement('select');label.dataset.exportTarget='true';label.textContent=t('exportTarget.label')+' ';select.style.font='inherit';
+ const label=doc.createElement('label'),select=doc.createElement('select');label.dataset.exportTarget='true';label.textContent=t('exportTarget.label')+' ';select.className='nd-combo'; //the classic drop-down of the window it stands in (browser-classic-dialog-style.js)
  for(const target of BROWSER_EXPORT_TARGETS){const option=doc.createElement('option');option.value=target;option.textContent=t('exportTarget.'+target);select.append(option);}
  select.value=readBrowserExportTarget(storage);select.addEventListener('change',()=>{writeBrowserExportTarget(storage,select.value);onChange?.(select.value);});label.append(select);
  return{element:label,select};

@@ -1,7 +1,7 @@
 """Byte evidence for the voice-command port (web/native-voice-*.js).
 
-Petz 4 is read from PETZ4_GAME_DIR (default D:\\Others\\Petz 4) and Petz 5 from
-PETZ_GAME_DIR (default D:\\Others\\Petz 5); each class skips when its install is
+Petz 4 is read from PETZ4_GAME_DIR and Petz 5 from
+PETZ_GAME_DIR; each class skips when its install is
 absent. Nothing is run or changed, and no resource text is written anywhere.
 """
 from hashlib import sha256
@@ -14,8 +14,8 @@ import unittest
 import capstone
 import pefile
 
-PETZ4 = Path(os.environ.get('PETZ4_GAME_DIR', r'D:\Others\Petz 4'))
-PETZ5 = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
+PETZ4 = Path(os.environ.get('PETZ4_GAME_DIR', ''))
+PETZ5 = Path(os.environ.get('PETZ_GAME_DIR', ''))
 WEB = Path(__file__).resolve().parents[2] / 'web' / 'petz'
 CONCEPTS = ['generalSound', 'myName', 'otherName', 'positiveFeedback', 'negativeFeedback',
             'getAttention', 'beQuiet', 'comeHere', 'fetchPrefix', 'sit', 'rollover', 'playDead',

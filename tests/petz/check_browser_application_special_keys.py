@@ -1,6 +1,6 @@
 """Special PC keys during play on the production page, in either runtime.
 
-Reported crash RF-1F87590F: Print Screen stopped the game ("requires
+Reproduces a game stop: Print Screen stopped the game ("requires
 implemented PC key PrintScreen"); Alt and F10 reached DefWindowProcA as
 WM_SYSKEYDOWN and stopped it too. With the game focused, real key presses of
 Print Screen, Pause, ContextMenu, ScrollLock, a media key, Alt, F10 and

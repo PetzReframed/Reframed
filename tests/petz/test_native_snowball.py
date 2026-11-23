@@ -26,7 +26,7 @@ BODIES = {
 class SnowballSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Resource/Toyz/Snowballz.toy'
+  cls.path=Path(os.environ.get('PETZ_GAME_DIR',''))/'Resource/Toyz/Snowballz.toy'
   if not cls.path.is_file(): raise unittest.SkipTest('Original Snowballz.toy required')
   cls.pe=pefile.PE(str(cls.path));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,rva,size): return [f'{i.mnemonic} {i.op_str}' for i in self.md.disasm(self.pe.get_data(rva,size),0x10000000+rva)]

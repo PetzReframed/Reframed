@@ -66,10 +66,11 @@ TABLES=[
  (0x4980,0x2ec,TOY[0],{0:0x1cc0,0x2a8:0x2140,0x2e0:0x1d90,0x2e4:0x1eb0}),(0x494c,0x30,TOY[1],{8:0x1fb0}),(0x493c,0xc,TOY[2],{0:0x2f40}),(0x492c,0xc,TOY[3],{8:0x2f50}),
  (0x4598,0x2f4,TOY[0],{0:0x1250,0x274:0x1b20,0x27c:0x1230,0x2a8:0x1bc0,0x2dc:0x1240,0x2e0:0x1350,0x2e4:0x1410,0x2ec:0x1b00,0x2f0:0x1b40}),(0x4564,0x30,TOY[1],{8:0x1740}),(0x4554,0xc,TOY[2],{0:0x2f60}),(0x4544,0xc,TOY[3],{8:0x2f70}),
 ]
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class SurpriseSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  game=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'));raw=(game/'Resource/Toyz/Surprise.toy').read_bytes();exe=(game/'Petz 5.exe').read_bytes()
+  game=Path(os.environ['PETZ_GAME_DIR']);raw=(game/'Resource/Toyz/Surprise.toy').read_bytes();exe=(game/'Petz 5.exe').read_bytes()
   assert hashlib.sha256(raw).hexdigest()==SHA and hashlib.sha256(exe).hexdigest()==EXE_SHA
   cls.pe=pefile.PE(data=raw);cls.exe=pefile.PE(data=exe);cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
   cls.exports={e.ordinal:e.address+0x400000 for e in cls.exe.DIRECTORY_ENTRY_EXPORT.symbols}

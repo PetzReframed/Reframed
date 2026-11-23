@@ -1,4 +1,4 @@
-// Pig and bunny sound rows (port addition, owner-approved 2026-11-03; only with the
+// Pig and bunny sound rows (port addition; only with the
 // pigs and bunnies switch on, native-pigs-bunnies.js). XSoundPlay 48c040 plays a row
 // of the pet's own sound list (Pig.dog PGSND, Bunny.cat BNSND).
 // - Young rows: the newborn and infant rows and the puppy (543..721) and kitten
@@ -7,7 +7,7 @@
 //   pitched up by NATIVE_PIG_BUNNY_YOUNG_PITCH.
 // - Pig adult rows that name dog voices (sharedsnd\low bd_/gd_/ad recordings) play
 //   the closest Pig.dog recording at its own pitch.
-// - Bunny.cat ships no recordings (nor does Petz 4's). Owner decision 2026-11-07: real
+// - Bunny.cat ships no recordings (nor does Petz 4's). Port addition: real
 //   CC0 rabbit recordings (resources/petz/sounds/bunnyz/LICENSE.md, server/petz/native_bunny_sounds.py)
 //   travel as pinned port WAV rows of its startup packet (native-texture-resources.js).
 //   Its cat-voice rows and its eating, drinking and sneezing rows play the closest one

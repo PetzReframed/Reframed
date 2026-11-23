@@ -18,7 +18,7 @@ BODIES={
 class SnowRunAndSlideSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  path=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Resource/Area/Snow Scene.env'
+  path=Path(os.environ.get('PETZ_GAME_DIR',''))/'Resource/Area/Snow Scene.env'
   if not path.is_file():raise unittest.SkipTest('Original Snow Scene.env required')
   cls.pe=pefile.PE(str(path));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,a,b):return[f'{i.mnemonic} {i.op_str}' for i in self.md.disasm(self.pe.get_data(a,b-a),0x10000000+a)]
@@ -42,7 +42,7 @@ class SnowRunAndSlideSource(unittest.TestCase):
   for start,slot in[(0x5000,0x8c4),(0x50f0,0x8c0)]:
    a=self.asm(start,start+226);self.assertLess(a.index(f'call dword ptr [edx + {hex(slot)}]'),a.index('mov ecx, dword ptr [edi + 0x3c64]'));self.assertIn('call dword ptr [0x10007580]',a)
  def test_original_generic460_alias_reaches_direct_helper_without_manager_remapping(self):
-  root=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'));data=(root/'Petz 5.exe').read_bytes()
+  root=Path(os.environ.get('PETZ_GAME_DIR',''));data=(root/'Petz 5.exe').read_bytes()
   self.assertEqual(hashlib.sha256(data).hexdigest(),'908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab')
   exe=pefile.PE(data=data);read=lambda va,n:exe.get_data(va-0x400000,n)
   # Goal+68 aliases embedded Plan(+40)+28. Initialization precedes Goal execution;
@@ -64,7 +64,7 @@ class SnowRunAndSlideSource(unittest.TestCase):
   self.assertEqual(struct.unpack('<I',read(0x6527fc+460*4,4))[0],1672)
   self.assertEqual(struct.unpack('<I',read(0x65335c+460*4,4))[0],1621)
  def test_original_raw460_lacks_slide_cue_but_mapped_species_actions_reference_it(self):
-  root=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'));library=ScriptLibrary(AssetStore(root))
+  root=Path(os.environ.get('PETZ_GAME_DIR',''));library=ScriptLibrary(AssetStore(root))
   sources={}
   for relative,resource,digest in [
    ('Catz 5 Rez.dll','CAT','8a130c7d8ee5c0ec530d7a27d89312dbec31adbc1803f39a4d9f846648871869'),

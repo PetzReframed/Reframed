@@ -18,6 +18,7 @@ import {createNativeBallzDrawing} from '../../web/petz/native-ballz-drawing.js';
 import {installNativeWorldFrameScratch} from './native-world-frame-fixture.js';
 import {createNativeLnzLoading} from '../../web/petz/native-lnz-loading.js';
 import {nativePigsBunniesFilePath} from '../../web/petz/native-pigs-bunnies.js';
+import {createNativeBunnyLooks} from '../../web/petz/native-bunny-looks.js';
 
 const root=fileURLToPath(new URL('../..',import.meta.url));
 export const nativeSavedPetWorldPython=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`;
@@ -29,6 +30,20 @@ export function nativeSavedPetWorldSource({companion=null,primary=null,mice=fals
  const result=spawnSync(nativeSavedPetWorldPython,['-c',"import json;from tests.petz.native_saved_pet_world_inputs import payload;print(json.dumps(payload("+args+")))"],{cwd:root,encoding:'utf8',maxBuffer:512*1024*1024});assert.equal(result.status,0,result.stderr);
  return JSON.parse(result.stdout);
 }
+
+// The Bunny look textures' packet (server/petz/native_texture_resources.py native_bunny_look_resources), which the
+// application bundle carries as `bunnyLooks`: with a bunny's own resource packet it makes the looks service
+// production installs as world.nativeBunnyLooks (web/petz/native-bunny-looks.js). Read once in a test process.
+let bunnyLooksSource=null;
+export function nativeBunnyLooksSource(){
+ if(bunnyLooksSource===null){
+  const result=spawnSync(nativeSavedPetWorldPython,['-c',"import json;from server.petz.import_assets import load_project_assets;from server.petz.native_texture_resources import native_bunny_look_resources;print(json.dumps(native_bunny_look_resources(load_project_assets())))"],{cwd:root,encoding:'utf8',maxBuffer:64*1024*1024});assert.equal(result.status,0,result.stderr);
+  bunnyLooksSource=JSON.parse(result.stdout);
+ }
+ return bunnyLooksSource;
+}
+// The looks service for a world whose resource packet `packet` is the Bunny's (source.pouncer of a bunny's world).
+export const nativeBunnyLooksFor=packet=>{const service=createNativeBunnyLooks([packet],nativeBunnyLooksSource());assert.ok(service,'the Bunny packet and its look textures');return service;};
 
 // The day the built pets were adopted. Later than the fixture world's clock, as
 // the saved pets' files are, so a live save still records a new timestamp.
@@ -45,10 +60,12 @@ const text=(owner,value)=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).con
 // Trait 8 is age; left out, age stays the 12 Adopt Now gives.
 // lnzSeed: the LnZ seed of the new pet's adult look (470390's argument), answered at that load; left out, the
 // adoption's own draw. pigsBunnies: the home has adoptable pigs and bunnies on (native-pigs-bunnies.js).
+// bunnyCoats: the home has the bunny looks service, as production has with the bunny's switch on, so an lnzSeed
+// that is a coat code gives that coat (native-bunny-coats.js) and an old-style seed its classic look.
 // housemate: a pet built earlier that already lives in this home. Its save is in the Adopted Petz folder, so
 // startup loads it into the pet registry and the new pet gets an ID of its own, as a player's second pet does;
 // two pets adopted in empty homes would both get the first ID.
-async function adopt({name,species='cat',breed,sex,age=null,traits={},lnzSeed=null,pigsBunnies=false},housemate=null){
+async function adopt({name,species='cat',breed,sex,age=null,traits={},lnzSeed=null,pigsBunnies=false,bunnyCoats=false},housemate=null){
  assert.ok(['cat','dog'].includes(species)&&['male','female'].includes(sex)&&typeof name==='string'&&typeof breed==='string','built pet spec');
  const definitionPath=species==='dog'?`\\Resource\\Dogz\\${breed}.dog`:`\\Resource\\Catz\\${breed}.cat`,source=nativeSavedPetWorldSource({primary:breed,companion:housemate?.breed??null}),now=()=>ADOPTED_SECONDS*1000;
  const buildPet=async({world,heap,shell})=>{
@@ -74,6 +91,7 @@ async function adopt({name,species='cat',breed,sex,age=null,traits={},lnzSeed=nu
   // commands take 3000..3999 only. The new pet then waits to walk in through the Door (+3e0c, pet bootstrap);
   // that entrance is not run here, so the byte Adopt Now tests is cleared as the entrance state clears it.
   shell.field274=0;shell.flag2b=0;adoption.execution.field3d04=0;
+  if(bunnyCoats)world.nativeBunnyLooks=nativeBunnyLooksFor(source.pouncer);
   if(lnzSeed!==null){let first=true;world.loadPetLnzMember=(_pet,lnz,path,reference,seed)=>{createNativeLnzLoading(world).load(lnz,path,reference,first?lnzSeed:seed);first=false;};}
   try{assert.equal(createNativeAdoptionPetInsertion(world).insert(adoption,3000+index,1,1),true);}finally{if(lnzSeed!==null)delete world.loadPetLnzMember;}
   const pet=adoption.execution.field3ce4.fieldc;pet.execution.flag3e0c=0;
@@ -97,7 +115,7 @@ async function adopt({name,species='cat',breed,sex,age=null,traits={},lnzSeed=nu
  const bytes=await runNativeSavedPetWorldFixture({source,buildPet,definitionPath,companion,audio,assert,digest:b=>createHash('sha256').update(b).digest('hex'),familyMode:2,pigsBunnies});
  return{name,breed,definitionPath,bytes,pigsBunnies,stat:{mtime:ADOPTED_SECONDS,ctime:ADOPTED_SECONDS}};
 }
-// The owner's saved test pets as built pets: each file's species, breed, sex and age in the pin
+// The saved test pets as built pets: each file's species, breed, sex and age in the pin
 // (local/fixture-pets/2026-11-01). Nothing else is copied: personality, look, ID and GUID are the new pet's own,
 // and it has no relationships or event history yet.
 export const BUILT_PETS=Object.freeze({Pouncer:{name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:33},Jeep:{name:'Jeep',species:'cat',breed:'Siamese',sex:'female',age:45},Jester:{name:'Jester',species:'cat',breed:'Calico',sex:'female',age:51},Chip:{name:'Chip',species:'dog',breed:'Scottie',sex:'male',age:51},Lass:{name:'Lass',species:'dog',breed:'Scottie',sex:'female',age:51}});
