@@ -97,8 +97,12 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn('    concurrency:\n      group: approved-original-assets-runtime\n      cancel-in-progress: false\n', publish)
         self.assertIn('needs: [publish]', announce)
         self.assertIn("needs.publish.result == 'success'", announce)
-        # The required check always reports on a pull request and is green only for passed checks (or an unneeded image).
-        self.assertIn("    needs: [source, image]\n    if: always() && github.event_name == 'pull_request'\n", gate)
+        # The required check always reports on a pull request that is ready for review and is green only for passed
+        # checks (or an unneeded image). A draft runs no check: the source job and the gate are skipped for it, and
+        # marking it ready for review starts them.
+        self.assertIn("    needs: [source, image]\n    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft\n", gate)
+        self.assertIn("  pull_request:\n    # A draft runs nothing; marking it ready for review starts the checks.\n    types: [opened, synchronize, reopened, ready_for_review]\n", build)
+        self.assertIn("  source:\n    if: github.event_name != 'pull_request' || !github.event.pull_request.draft\n", build)
         self.assertIn('    permissions: {}\n', gate)
         for line in ('SOURCE: ${{ needs.source.result }}', 'IMAGE: ${{ needs.image.result }}', 'IMAGE_NEEDED: ${{ needs.source.outputs.image }}'):
             self.assertIn('          ' + line + '\n', gate)
