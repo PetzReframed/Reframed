@@ -1,13 +1,14 @@
 """Complete original Fish Food behavior, ownership and paired interface evidence."""
-import hashlib,struct,unittest
+import hashlib,os,struct,unittest
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 from tools.petz.assets.source import game_file
 BODIES={4368: (241, '10fc886bf2ff6dfa9055585594b4ce2b7d2deccc61c664201aed52574be2f47f'), 4624: (43, '27ff495115e5c52f14d4aeaea1bbb506e2255dea28a5f165edfd1227a4fc0686'), 4672: (148, 'b6fe83496fe2179df8bf62b4fca008be1dca361cba3249ddd235f8891e085b5f'), 4832: (228, '61250ef6145753b786f8af5de395719948c343f90ec45547489ac69a8eea0b92'), 5072: (93, '27b6ef09bd0d1e8d54fb646057b10fc9b877b4578d42a2aace336c293c812103'), 5168: (416, '91c732e7958aa358c39a1ca8971a9865fc9fbe46a679f62291298d261627340d'), 5584: (97, '1eb62dd147f4c712a4814a87d5cfb88641f620bec4c0d8bf07f5cfce40ceab43'), 5696: (334, '339591db43dcba74ddfc39afd9903ef4ad0a33da16ec70458ccec3b31213ed03'), 6080: (158, '27f2a80bbc049af47fc3bc63403e79f65e0f352869b78277b645323e550e9c75'), 6432: (361, 'a42e53002d2d87590c80b1be069a30d766532b004bb9394f7ee7f790f511a714'), 6800: (31, '67c2cdeff3893349de3fbf6a103a6a5f686cca9739e503330daa861e16f069e7'), 6832: (88, '59c560522787d8a3f55905401277b8f54a67e5680dd5dc0250810ac4368bb293'), 6928: (17, '4210be50542a465e077636554709b37a123ee63ab35e682091aa0b4270354d4c'), 6960: (40, 'e05fe99679e52adbed26a486997a389c82cff1ee10e45e5147f66cd78bd8cf72'), 7008: (55, 'c12e675e11a3c53f5188939762f1554dfbf615dddfc100a96a14364ef868b2d0')}
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class FishFoodSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=game_file('Resource/Toyz/Fish Food.toy');cls.p=pefile.PE(data=cls.path.read_bytes());cls.bowl=pefile.PE(data=game_file('Resource/Toyz/Goldfish Bowl.toy').read_bytes());cls.exe=pefile.PE(r'D:\Others\Petz 5\Petz 5.exe');cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.path=game_file('Resource/Toyz/Fish Food.toy');cls.p=pefile.PE(data=cls.path.read_bytes());cls.bowl=pefile.PE(data=game_file('Resource/Toyz/Goldfish Bowl.toy').read_bytes());cls.exe=pefile.PE(os.path.join(os.environ['PETZ_GAME_DIR'],'Petz 5.exe'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def test_complete_source_identity_bodies_and_boundaries(self):
   self.assertEqual(hashlib.sha256(self.path.read_bytes()).hexdigest(),'bd2d5166de2f48f9a14548c839ae5fcd142378f2aff70700a5de52a1c0b0c29d')
   for r,(n,sha) in BODIES.items():

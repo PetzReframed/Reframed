@@ -1,16 +1,18 @@
 """Original Dogbed behavior and explicit named P4-to-P5 ABI evidence."""
 import hashlib
+import os
 import struct
 import unittest
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 from tools.petz.assets.source import game_file
+@unittest.skipUnless(os.environ.get('PETZ4_GAME_DIR') and os.environ.get('PETZ_GAME_DIR'),'Set PETZ4_GAME_DIR and PETZ_GAME_DIR for original evidence')
 class DogbedBehaviorSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
   cls.toy=pefile.PE(data=game_file('Resource/Toyz/Dogbed.toy').read_bytes())
-  cls.p4=pefile.PE(r'D:\Others\Petz 4\Petz 4.exe')
-  cls.p5=pefile.PE(r'D:\Others\Petz 5\Petz 5.exe')
+  cls.p4=pefile.PE(os.path.join(os.environ['PETZ4_GAME_DIR'],'Petz 4.exe'))
+  cls.p5=pefile.PE(os.path.join(os.environ['PETZ_GAME_DIR'],'Petz 5.exe'))
   cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,p,a,n,base=0x400000):return {i.address:f'{i.mnemonic} {i.op_str}'.strip() for i in self.md.disasm(p.get_data(a-base,n),a)}
  def test_complete_five_bodies_and_original_frames_switch_constants(self):

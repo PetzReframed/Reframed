@@ -1,16 +1,17 @@
 """Original Marble Vase identity, class tables, scopes and resources."""
 from pathlib import Path
-import hashlib,json,struct,unittest
+import hashlib,json,os,struct,unittest
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 from server.petz.assets import PeFile
 from tools.petz.assets.source import game_file
 ROOT=Path(__file__).resolve().parents[2]
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class MarbleVaseSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=game_file('Resource/Toyz/Marble Vase.toy');cls.p=pefile.PE(data=cls.path.read_bytes());cls.exe=pefile.PE(r'D:\Others\Petz 5\Petz 5.exe');cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.path=game_file('Resource/Toyz/Marble Vase.toy');cls.p=pefile.PE(data=cls.path.read_bytes());cls.exe=pefile.PE(os.path.join(os.environ['PETZ_GAME_DIR'],'Petz 5.exe'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def test_identity_and_original_text(self):
   self.assertEqual(hashlib.sha256(self.path.read_bytes()).hexdigest(),'89cd5c9a53a6bfe2462c25698f14d140135340a1a3e4707eb58a1c0694024876')
   section=next(s for s in self.p.sections if s.Name.startswith(b'.text'))

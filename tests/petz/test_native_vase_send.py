@@ -3,15 +3,16 @@
 The right press on a Marble Vase and on its flowers is the empty base body in the original, and
 Host::InitFillToyz places a toy in any Area with SetDrawPt then Oberon::MoveAlpoToHost; the port's
 web/petz/native-vase-send.js relies on both."""
-import struct,unittest
+import os,struct,unittest
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 BASE=0x400000
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class VaseSendSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.exe=pefile.PE(r'D:\Others\Petz 5\Petz 5.exe');cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.exe=pefile.PE(os.path.join(os.environ['PETZ_GAME_DIR'],'Petz 5.exe'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def dword(self,address):return self.exe.get_dword_at_rva(address-BASE)
  def calls(self,start,size):return[(i.address,i.op_str)for i in self.md.disasm(self.exe.get_data(start-BASE,size),start)if i.mnemonic=='call']
  def test_right_press_on_a_vase_or_a_flower_is_the_empty_base_body(self):

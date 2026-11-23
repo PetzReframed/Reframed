@@ -1,6 +1,6 @@
 """Complete original Medicine Bottle actor/factory, dosing and ownership evidence."""
 from pathlib import Path
-import hashlib,json,struct,unittest
+import hashlib,json,os,struct,unittest
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 from server.petz.assets import PeFile
@@ -9,10 +9,11 @@ ROOT=Path(__file__).resolve().parents[2]
 BODIES={4368: (237, '75937f8c9ec52945833c7210f9db8ae8141c26177aa59c77fed93f3ef2cd04ca'), 4608: (43, '0b076b9896f15ce2648c4a2cca9908d25551a1b918e1ba6408eba23d33f05ae6'), 4656: (148, 'effc975dee75b4638dc072728268893d7cd2a4232c0b218a2578d945487f01da'), 4816: (214, '19e006977a09ca894c73516ff2b62eeb183924c96c773f2fb00fb2e874d50ce0'), 5040: (456, '34bd78eff982d37bca0e1f52c6ad6c89c695b86411d6581e70b56fa27c4fe27f'), 5504: (78, '1306958ae3f482d07169f9c3f9ec08754219a1d8b84db9e29681f73529ec0d39'), 5584: (425, '1c6c24675bad1dc5da5baba1043681b677239e0381f70516304efecc012e2277'), 6064: (158, '76e2efdcc376c68fa83d2f41c69b98f76268dc1ca972addac24e5b0196e7aaa3'), 6288: (33, '255f3f3420c20cb0c6f16a1688efb00924f77fa818b1daab83caf582332bb4a4'), 6384: (27, '8a27b4f9d5a2e923acdd934a77aa179311ab4fb979eb4b58c3de0750e901dfa2'), 6416: (361, 'ddb23b1fde7ba91a9008abc6fae687980c000ea754690b5bad09d8a2f4db5203'), 6784: (31, '196b2f8d36db4dac5e1b27c6ccb12a3961cfc51c3fec01aaf460dd164f26bde7'), 6816: (91, '5bf01e87c342bf95d648ea2dcc4cb92a70aaae0326a77f281f0519b8ca3fb26f'), 6912: (17, '4210be50542a465e077636554709b37a123ee63ab35e682091aa0b4270354d4c'), 6944: (40, 'e05fe99679e52adbed26a486997a389c82cff1ee10e45e5147f66cd78bd8cf72'), 6992: (55, 'c12e675e11a3c53f5188939762f1554dfbf615dddfc100a96a14364ef868b2d0')}
 EH={14824: ([429065504, 1, 268450312], [[-1, 268444416]]), 14864: ([429065504, 1, 268450352], [[-1, 268444464]]), 14904: ([429065504, 3, 268450392], [[-1, 268444496], [0, 268444504], [0, 268444513]]), 14960: ([429065504, 1, 268450448], [[-1, 268444544]])}
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class MedicineBottleSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=game_file('Resource/Toyz/Medicine Bottle.toy');cls.p=pefile.PE(data=cls.path.read_bytes());cls.exe=pefile.PE(r'D:\Others\Petz 5\Petz 5.exe');cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.path=game_file('Resource/Toyz/Medicine Bottle.toy');cls.p=pefile.PE(data=cls.path.read_bytes());cls.exe=pefile.PE(os.path.join(os.environ['PETZ_GAME_DIR'],'Petz 5.exe'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def test_exact_identity_complete_bodies_and_eh(self):
   self.assertEqual(hashlib.sha256(self.path.read_bytes()).hexdigest(),'1e2c450aa14095b2990e1664b478712d04c6a1c77cf858d7dc7706fa1b6a81c7')
   for a,(n,sha)in BODIES.items():
