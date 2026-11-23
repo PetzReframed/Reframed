@@ -19,7 +19,7 @@ from tests.petz.check_browser_native_options import menu
 from tests.petz.native_manual_save import save_petz
 from tests.petz.native_application_context import native,application_worker
 CALL="async(R,C,G,method)=>(await import('/__pig/fixture.mjs'))[method](R)"
-PET=Path(os.environ.get('PETZ_TEST_PET_DIR') or sys.exit('Set PETZ_TEST_PET_DIR to the folder of the saved test pets.'))/'Piggey.pet';PET_SHA='d79df66833ec8a5145c3a8bd16d40ffd328a768032bbb0979536af245a4fec48'
+PET=None;PET_SHA='d79df66833ec8a5145c3a8bd16d40ffd328a768032bbb0979536af245a4fec48'
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def child(a):
  assert sha(PET.read_bytes())==PET_SHA
@@ -93,11 +93,11 @@ def child(a):
   save('terminal')
  return 0 if e['status']=='passed'else 2 if e['status']=='incomplete'else 1
 if __name__=='__main__':
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['main','worker'],default='worker');p.add_argument('--out',required=True,type=Path);p.add_argument('--child',action='store_true');a=p.parse_args();a.out=a.out.resolve()
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['main','worker'],default='worker');p.add_argument('--out',required=True,type=Path);p.add_argument('--child',action='store_true');p.add_argument('--pet-dir',type=Path,required=True,help='the folder that holds the pig pet file');a=p.parse_args();a.out=a.out.resolve();PET=a.pet_dir.resolve()/'Piggey.pet'
  if a.child:raise SystemExit(child(a))
  a.out.mkdir(parents=True,exist_ok=False);started=time.monotonic();timed=False;cleanup=[]
  with(a.out/'run.log').open('wb')as log:
-  proc=subprocess.Popen([sys.executable,'-X','utf8',str(Path(__file__).resolve()),'--child','--runtime',a.runtime,'--out',str(a.out)],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
+  proc=subprocess.Popen([sys.executable,'-X','utf8',str(Path(__file__).resolve()),'--child','--runtime',a.runtime,'--out',str(a.out),'--pet-dir',str(a.pet_dir)],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
   (a.out/'process.json').write_text(json.dumps({'pid':proc.pid,'watchdogSeconds':480}));print(proc.pid,flush=True)
   try:code=proc.wait(timeout=480)
   except subprocess.TimeoutExpired:

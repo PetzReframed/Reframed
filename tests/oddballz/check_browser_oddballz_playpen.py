@@ -1691,6 +1691,8 @@ def return_visible_creature(page, move, tick, funnel_point, code):
         home = page.evaluate(DATA)
         if home['states'] == '28,84' and not home['creature'] and not home['egg']:
             assert page.title() == 'Oddballz Playpen'
+            # Nothing is left in the playpen: no creature drawn and no egg out.
+            assert not home.get('creatures') and not home.get('out'), (code + ' went home but something is still out', home)
             return {'held': held['states'], 'returned': home['states']}
         tick()
     raise AssertionError((code + ' did not return through the funnel', page.evaluate(DATA)))
@@ -1731,6 +1733,8 @@ def recall_stock_egg(page, move, tick, slot, funnel_point, code, breed, name, be
         observe(lambda d: d['states'] == '28,83', 'recalled Honker starts to hatch', 500)
     seen = observe(lambda d: d['egg'] == code and bool(d['creature']) and not d['states'].startswith('28,'),
                    'recalled ' + code + ' emerges', 500)
+    # The egg taken out a second time gives one creature: one drawn, one egg out.
+    assert len(seen['creatures'].split()) == 1 and len(seen['out'].split()) == 1, ('one ' + code + ' after its second hatch', seen)
     # A second successful grab requires a pickable ball on the visible model.
     return_visible_creature(page, move, tick, funnel_point, code)
     assert not naming.is_visible(), code + ' prompted for a first-return name twice'

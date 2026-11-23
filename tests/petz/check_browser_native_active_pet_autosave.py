@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
-import argparse,hashlib,json,os,subprocess,threading,time,traceback
+import argparse,hashlib,json,subprocess,threading,time,traceback
 from playwright.sync_api import sync_playwright
 from server.shared.server import handler_for,PetzHTTPServer
 from server.petz.import_assets import load_project_assets
@@ -16,7 +16,7 @@ from tests.petz.native_case_admission_browser import admit_native_case_pet
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_pig_environment import strict_close
 LOCAL=Path(__file__).resolve().parent
-PIGO_PATH=Path(os.environ.get('PETZ_TEST_PET_DIR',''))/'Pigo.pet'
+PIGO_PATH=None  # --pigo PATH
 class Incomplete(Exception):pass
 def input_pet(name):
  path=PIGO_PATH if name=='Pigo'else fixture_pet_path(name)
@@ -193,8 +193,7 @@ def child(a):
   save('terminal')
  return 0 if e['status']=='passed'else 2 if e['status']=='incomplete'else 1
 if __name__=='__main__':
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['main','worker'],required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--child',action='store_true');p.add_argument('--pigo',type=Path,default=PIGO_PATH,help='Read-only original Pigo PET; required pinned SHA-256 remains enforced');a=p.parse_args();a.out=a.out.resolve();PIGO_PATH=a.pigo.resolve()
- if not PIGO_PATH.is_file():p.error('Set PETZ_TEST_PET_DIR to the folder of the saved test pets, or pass --pigo PATH.')
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['main','worker'],required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--child',action='store_true');p.add_argument('--pigo',type=Path,required=True,help='Read-only original Pigo PET; required pinned SHA-256 remains enforced');a=p.parse_args();a.out=a.out.resolve();PIGO_PATH=a.pigo.resolve()
  if a.child:raise SystemExit(child(a))
  a.out.mkdir(parents=True,exist_ok=False);started=time.monotonic()
  with(a.out/'run.log').open('wb')as log:
