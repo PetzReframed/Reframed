@@ -3,8 +3,11 @@ import {fixturePetPath} from './native-fixture-pets.js';
 import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
 import {createNativePetRegistry} from '../../web/petz/native-pet-registry.js';
 import {copyNativeLoadInfoBytes} from '../../web/petz/native-breed-load-info.js';
-import test from 'node:test';
+import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
+// A test that reaches the original program (installOriginalBitmapPlatform) without PETZ_GAME_DIR is skipped with this sentence.
+const NEEDS_GAME='Set PETZ_GAME_DIR for original evidence';
+const test=(name,...rest)=>{const run=rest.pop();return nodeTest(name,...rest,async context=>{try{await run(context);}catch(error){if(error?.message!==NEEDS_GAME)throw error;context.skip(NEEDS_GAME);}});};
 import fs from 'node:fs';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
@@ -58,7 +61,7 @@ function installOriginalBitmapPlatform(f){
  const h=f.heap,surface=createBrowserSurfacePlatform(h),window={},context={canvas:{width:160,height:160},createImageData:(w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),putImageData(){throw Error('save loading must not publish a frame');}};
  surface.bindWindow(window,context);surface.setDesktopWindow(window);Object.assign(f.world,surface.hostServices,createNativePaletteGlobals());
  installBrowserPalettePlatform(f.world,createBrowserPalettePlatform({surface,systemColors:Array.from({length:20},(_,i)=>i*0x0a0a0a)}));
- const executable=fs.readFileSync((process.env.PETZ_GAME_DIR??(()=>{throw Error('Set PETZ_GAME_DIR for original evidence');})())+'/Petz 5.exe'),palette=executable.subarray(8233768,8233768+1630);assert.equal(createHash('sha256').update(palette).digest('hex'),NATIVE_PALETTE_SOURCE.bitmapSha256);
+ const executable=fs.readFileSync((process.env.PETZ_GAME_DIR??(()=>{throw Error(NEEDS_GAME);})())+'/Petz 5.exe'),palette=executable.subarray(8233768,8233768+1630);assert.equal(createHash('sha256').update(palette).digest('hex'),NATIVE_PALETTE_SOURCE.bitmapSha256);
  const globals={field298:0,field38:new Uint8Array([46,0])};f.world.getShlGlobals=()=>globals;f.world.getNativeApplicationPaletteSource=(path,mode)=>{assert.equal(path,NATIVE_PALETTE_SOURCE.bitmap);assert.equal(mode,'rb');return new Uint8Array(palette);};createNativePaletteState(f.world,f.world).ensurePalette();
  const arrow={id:32512},wait={id:32514};let cursor=arrow;f.world.loadCursorA=(instance,id)=>{assert.equal(instance,null);assert.equal(id,32514);return wait;};f.world.setCursor=next=>{assert.ok(next===arrow||next===wait);const old=cursor;cursor=next;return old;};
  f.retainedPlatformAllocations=h.diagnostics().heapAllocations-platformBaseline;

@@ -13,8 +13,9 @@ from server.petz.import_assets import load_project_assets
 
 BASE = 0x10000000
 GAME = os.environ.get('PETZ_GAME_DIR', '')
-ROOT = os.path.dirname(GAME)
-EXES = {'5': os.path.join(GAME, 'Petz 5.exe'), '4': os.path.join(ROOT, 'Petz 4', 'Petz 4.exe'), '3': os.path.join(ROOT, 'Petz 3', 'Petz 3.exe')}
+EXES = {'5': os.path.join(GAME, 'Petz 5.exe'), '4': os.path.join(os.environ.get('PETZ4_GAME_DIR', ''), 'Petz 4.exe'),
+        '3': os.path.join(os.environ.get('PETZ3_GAME_DIR', ''), 'Petz 3.exe')}
+ORIGINALS = all(os.environ.get(name) for name in ('PETZ_GAME_DIR', 'PETZ4_GAME_DIR', 'PETZ3_GAME_DIR'))
 DELETE = {'5': 0x4a85e0, '4': 0x4a3f40, '3': 0x41e6f0}  # ?SetShouldIBeDeleted@AlpoSprite@@UAE_N_N@Z
 # (container, engine, root tables, slot): the P3 table slot +68 is the P5 +6c (root slots from +30 move +4).
 DELETED = [(f'Toyz/{n} Seeds.toy', '5', (0x38c0, 0x355c), 0x6c) for n in ('Daisy', 'Tulip', 'Carnation', 'Rose', 'Violet')] + [
@@ -30,7 +31,7 @@ CUCKOO = {0x3c: 0x4a8180, 0x40: 0x4a82b0, 0x170: 0x420660, 0x174: 0x420670, 0x20
 CLOCK_HOLD = {'Toyz/Art Deco Clock.toy': 0x2490, 'Toyz/School Clock.toy': 0x2490, 'Toyz/Cat Night Light.toy': 0x34d0, 'Toyz/Paw Night Light.toy': 0x34d0, 'Toyz/Bird Feeder.toy': 0x38b0}
 
 
-@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
+@unittest.skipUnless(ORIGINALS, 'Set PETZ_GAME_DIR, PETZ4_GAME_DIR and PETZ3_GAME_DIR for original evidence')
 class ReportedToyCrashEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
