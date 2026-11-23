@@ -21,11 +21,11 @@ test('constructors own raw identity fields and preserve ancestry trailing bytes'
 test('bootstrap identity composition copies GUID and independently owns ANSI ancestry strings',()=>{
   const f=fixture(),text=f.api.constructText(f.alloc(12)),info=f.api.constructAncestry(f.alloc(52),1,1);
   const guid=Uint8Array.from({length:16},(_,i)=>i);info.field1c.set(guid);
-  f.api.adoptText(text,'Dvir',-1);
+  f.api.adoptText(text,'Player',-1);
   f.api.setAncestryName(info,'Kitty');f.api.setAncestryBreed(info,'Alley Cat');
   f.api.setAncestryAdopter(info,f.api.getText(text));
   assert.deepEqual([...info.field1c],[...guid]);
-  assert.deepEqual([...info.field10],[68,118,105,114,0]);
+  assert.deepEqual([...info.field10],[80,108,97,121,101,114,0]);
   assert.notEqual(info.field10,text.field4);assert.equal(f.heap.readPointer(info,16),info.field10);
   const old=info.field8;f.api.setAncestryName(info,'Milo');
   assert.throws(()=>f.heap.bytes(old),/freed/);assert.deepEqual([...info.field8],[77,105,108,111,0]);

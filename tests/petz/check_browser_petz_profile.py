@@ -107,7 +107,7 @@ def run(browser, origin, runtime):
         assert first['name'] == 'Pouncer the B+W Shorthair', first
         assert first['buttons'] == ['OK', 'Cancel', 'Help', 'Pick A Pet', 'Family Tree', 'Rename', 'Return', 'Copy', 'Spay/Neuter', 'Restore Original Colors'], first
         info = first['info']
-        for line in ['  Owner:\t\tdvir01', '  Breed:\t\tB+W Shorthair', '  Gender:\t\tMale', '  Age:\t\tAdult', '  Neutered:    \tNo',
+        for line in ['  Owner:\t\tPlayer', '  Breed:\t\tB+W Shorthair', '  Gender:\t\tMale', '  Age:\t\tAdult', '  Neutered:    \tNo',
                      '  Happy Pet Certificate Earned: No', 'Mini Games Results:', 'Obstacle Course:\t\t0 / 0', 'Mr Bonez:\t\t0 / 0',
                      'Mr Knight:\t\t0 / 0', 'Prairie Dogs:\t\t0 / 0', 'Scarab Crunch:\t\t0 / 0']:
             assert line + '\n' in info, (line, info)
@@ -208,7 +208,7 @@ def run(browser, origin, runtime):
         out['rename'] = {'title': page.locator(f'{rename} [data-native-control-id="1108"]').inner_text(), 'name': name_box.input_value(),
                          'owner': page.locator(f'{rename} [data-native-control-id="1103"]').input_value()}
         page.screenshot(path=str(OUT / f'rename-{runtime}.png'))
-        assert out['rename'] == {'title': 'Rename Your Pet Male B+W Shorthair', 'name': 'Pouncer', 'owner': 'dvir01'}, out['rename']
+        assert out['rename'] == {'title': 'Rename Your Pet Male B+W Shorthair', 'name': 'Pouncer', 'owner': 'Player'}, out['rename']
         name_box.click(); page.keyboard.press('Control+A'); page.keyboard.type('Pouncey')
         page.locator(f'{rename} [data-native-control-id="1"]').click(); page.locator(rename).wait_for(state='detached', timeout=60000)
         assert page.locator(DIALOG).is_visible() and not errors, errors

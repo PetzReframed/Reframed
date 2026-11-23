@@ -47,7 +47,7 @@ def retain_trace(result,trace):
 
 def child(args):
     out=args.out;petfile=fixture_pet_path('Chip')
-    assert hashlib.sha256(petfile.read_bytes()).hexdigest()=='a53d3dc3ce25401611ce9082a05a3eaf1e5c9039ae991ec55fdb7519c3145874'
+    assert hashlib.sha256(petfile.read_bytes()).hexdigest()=='b46c135744a5a59703fc7b518933cf1dd8a0c7e3171a0eff4b51953890cb9add'
     paths=[*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('tests').glob('*.py'),*ROOT.joinpath('server').rglob('*.py'),*(HERE/n for n in OWNED.values()),petfile,*ROOT.joinpath('web').rglob('*.wasm'),*ROOT.joinpath('web/content').rglob('*.json')]
     pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in paths}
     proof={'before':pins()};result={'status':'running','scope':__doc__};served={n:v.encode('utf8')for n,v in sources().items()}

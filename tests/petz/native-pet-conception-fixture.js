@@ -15,7 +15,7 @@ export async function verifyNativeOriginalConception(context,{world,heap,actor,c
 
  // With the pinned pair (savedPets) the files themselves are checked. Pin 2026-11-01 (was 44782e…/27 and a08e9b…/39):
  // the original's new-day launch aged both by 6 before re-saving. A built pair has the same ages (BUILT_PETS).
- if(savedPets)for(const [name,age,digest] of [['Pouncer',33,'1b76f91feab36c52fb0dbe0e26184c20f4074c34d1f51e15acd3c2fdd6fe2b5f'],['Jeep',45,'47af32fed35cf64935202dcc3c61c89a57347d91c0d8ed23497247bfecf057b4']]){const bytes=new Uint8Array(readFileSync(fixturePetPath(name)));assert.equal(createHash('sha256').update(bytes).digest('hex'),digest);const parsed=inspectPetState(bytes);assert.equal(parsed.name,name);assert.equal(parsed.biorhythms[8].value,age);}
+ if(savedPets)for(const [name,age,digest] of [['Pouncer',33,'edd360b3f9dd7ce9c7ccc792a6e64906998c45bb5e188766b21cbc5ce45f7c65'],['Jeep',45,'20e9c72bafde6af5f3cfd25d379b573a5a3485098a571d4f7734e1af0eccef97']]){const bytes=new Uint8Array(readFileSync(fixturePetPath(name)));assert.equal(createHash('sha256').update(bytes).digest('hex'),digest);const parsed=inspectPetState(bytes);assert.equal(parsed.name,name);assert.equal(parsed.biorhythms[8].value,age);}
  const mother=companionActor,mi=mother.execution.field4b64,fi=actor.execution.field4b64;assert.deepEqual([fi.flag5bbb0,mi.flag5bbb0],[0,1]);assert.deepEqual([nativePetzInfoTraits(fi.field9b0.field0)[8].field4,nativePetzInfoTraits(mi.field9b0.field0)[8].field4],[39,51]);
  context.diagnostic('Actual restored Pouncer male39 / Jeep female51 after native next-day normalization.');
  installNativeReproductionFixturePlatform(context,{world,heap});

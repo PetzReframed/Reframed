@@ -149,8 +149,9 @@ test('a unit after the first has its own selected egg on a view of the shell',()
 test('a unit\'s egg is out while the entry it put on the crate\'s list is there',()=>{
  const mine={tray:1,slot:0},other={tray:1,slot:3},world={crate:{out:[mine]},unitEntries:[mine]};
  const first=createOddballzCreatureView(world,0),second=createOddballzCreatureView(world,1,view=>{view.cat={};});
- // One unit made: "an egg is out" is the crate's first, as the original asks it.
- assert.equal(oddballzOwnEggOut(first),mine);
+ // A unit's view is asked for its own egg, whatever the number of units; a world that is no view (one creature,
+ // no unit made) for the crate's first egg out, as the original asks it. The callers use the answer as yes or no.
+ assert.equal(oddballzOwnEggOut(first),true);assert.equal(oddballzOwnEggOut({crate:{out:[mine]}}),mine);
  assert.equal(oddballzOwnEggOut({crate:{out:[]}}),null);assert.equal(oddballzUnitBusy({crate:{out:[mine]}}),false);
  several(world,[first,second]);
  assert.deepEqual([oddballzUnitBusy(first),oddballzUnitBusy(second),oddballzOwnEggOut(first),oddballzOwnEggOut(second)],[true,false,true,false]);
