@@ -32,7 +32,8 @@ export function createOddballzCreatureView(world,index,fill){
 // a tray of eggs. Each creature out is another creature to update and draw (about 0.19 ms an update in Node,
 // without drawing, of the 30 ms an update has) with two more eye sprites, and the sound device mixes seven samples
 // at once for all of them, so more creatures mostly cut each other's voices short.
-export const ODDBALLZ_UNITS_DEFAULT=5,ODDBALLZ_UNITS_LIMIT=12;
+export const ODDBALLZ_UNITS_DEFAULT=5;
+export const ODDBALLZ_UNITS_LIMIT=12;
 // The selected egg (shell +210/+212, eggTray and eggSlot) is one pair in the shell. A unit after the first has its
 // own pair on a view of the shell; the three shell words a creature or its egg writes (the command for the page,
 // +4, and the two words of the egg it names) pass on to the shell, and the rest is read through.
