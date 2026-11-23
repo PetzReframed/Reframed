@@ -1731,6 +1731,7 @@
   "oddballz.windowTitle.unnamed": "\"{breed}\" Breed Oddballz",
   "oddballz.windowTitle.named": "\"{name}\" the {breed}",
   "oddballz.windowTitle.several": "Oddballz Playpen: {names}",
+  "oddballz.windowTitle.more": "Oddballz Playpen: {names} and {count} more",
   "oddballz.profileSaveFailed": "Some Oddballz progress could not be saved.",
   "oddballz.playpen": "The Oddballz playpen: the shelf with its egg crate on the playpen floor",
   "oddballz.playpenEggs": "The Oddballz playpen: drag an egg out of the crate on the shelf to hatch it",

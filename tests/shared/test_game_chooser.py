@@ -26,6 +26,7 @@ from deploy.web_releases import WebReleases
 from server.shared.browser_i18n import browser_i18n_module
 from server.shared.crash_reports import CrashReportConfig
 from server.shared.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser, load_oddballz_max_creatures
+from server.shared.runtime_config import MAX_PETS_CAP_DEFAULT, MAX_PETS_LIMIT
 from server.shared.changelog import GAME_ROUTES, game_root
 from server.shared.public_url import with_public_url
 from server.petz.runtime_assets import RuntimeAssets
@@ -144,18 +145,20 @@ class SettingTests(unittest.TestCase):
                 path.write_text(text, encoding='utf-8')
                 return load_oddballz_max_creatures(path, {} if env is None else env)
         with tempfile.TemporaryDirectory() as directory:
-            self.assertEqual(load_oddballz_max_creatures(Path(directory) / 'missing', {}), 5)
-        for text, expected in (('', 5), ('ODDBALLZ_MAX_CREATURES=1', 1), ('ODDBALLZ_MAX_CREATURES=7', 7), ('ODDBALLZ_MAX_CREATURES=12', 12),
-                               ('ODDBALLZ_MAX_CREATURES="2" # a pair', 2), ('OTHER=9', 5)):
+            self.assertEqual(load_oddballz_max_creatures(Path(directory) / 'missing', {}), 10)
+        for text, expected in (('', 10), ('ODDBALLZ_MAX_CREATURES=1', 1), ('ODDBALLZ_MAX_CREATURES=7', 7), ('ODDBALLZ_MAX_CREATURES=80', 80),
+                               ('ODDBALLZ_MAX_CREATURES="2" # a pair', 2), ('OTHER=9', 10)):
             with self.subTest(text=text):
                 self.assertEqual(load(text), expected)
         self.assertEqual(load('ODDBALLZ_MAX_CREATURES=3', {'ODDBALLZ_MAX_CREATURES': '4'}), 4)
-        for value in ('', '0', '13', '05', '-1', '2.5', 'five', '1 2'):
-            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'ODDBALLZ_MAX_CREATURES must be an integer from 1 to 12'):
+        for value in ('', '0', '81', '05', '-1', '2.5', 'five', '1 2', '10000'):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'ODDBALLZ_MAX_CREATURES must be an integer from 1 to 80'):
                 load('ODDBALLZ_MAX_CREATURES=' + value)
+        # The default and the ceiling are Petz 5's for pets out (its default cap and the most a cap may be).
+        self.assertEqual((MAX_PETS_CAP_DEFAULT, MAX_PETS_LIMIT), (10, 80))
         # The example file names the setting commented out, at its default.
         example = (ROOT / '.env.example').read_text(encoding='utf-8').splitlines()
-        self.assertIn('# ODDBALLZ_MAX_CREATURES=5', example)
+        self.assertIn('# ODDBALLZ_MAX_CREATURES=10', example)
         self.assertFalse([line for line in example if line.startswith('ODDBALLZ_MAX_CREATURES=')])
 
     def test_a_server_tells_the_oddballz_page_the_number_with_the_chooser_on_and_refuses_an_invalid_one(self):
@@ -169,7 +172,7 @@ class SettingTests(unittest.TestCase):
             told = lambda get: json.loads(get('/api/runtime-config')[2]).get('oddballzMaxCreatures')
             environment = {key: value for key, value in os.environ.items() if key != 'ODDBALLZ_MAX_CREATURES'}
             with patch.dict(os.environ, environment, clear=True):
-                self.assertEqual(told(start(make(game_chooser=True))), 5)
+                self.assertEqual(told(start(make(game_chooser=True))), 10)
                 self.assertIsNone(told(start(make(game_chooser=False))), 'without the chooser there is no Oddballz page to tell')
                 self.assertEqual(told(start(make(game_chooser=True, oddballz_max_creatures=2))), 2)
             with patch.dict(os.environ, {'ODDBALLZ_MAX_CREATURES': '7'}):
@@ -270,7 +273,7 @@ class OffTests(unittest.TestCase):
                 (status, headers, body), (on_status, on_headers, on_body) = off('/api/runtime-config'), on('/api/runtime-config')
                 self.assertEqual((status, on_status), (200, 200))
                 # The second key is Oddballz's own setting (ODDBALLZ_MAX_CREATURES), at its default.
-                self.assertEqual(json.loads(on_body), {**json.loads(body), 'gameChooser': True, 'oddballzMaxCreatures': 5})
+                self.assertEqual(json.loads(on_body), {**json.loads(body), 'gameChooser': True, 'oddballzMaxCreatures': 10})
                 self.assertEqual({**on_headers, 'Content-Length': ''}, {**headers, 'Content-Length': ''})
 
 

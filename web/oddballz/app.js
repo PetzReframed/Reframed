@@ -1561,7 +1561,10 @@ export function bindOddballzPlaypenTitle(doc,world,t=createBrowserI18n().t){
   if(world.crate.out.length>1){
    const names=world.crate.out.map(out=>world.scene.creatureProfiles?.eggNames?.get(out.tray+'/'+out.slot)||
     world.crate.eggs.find(row=>row.tray===out.tray&&row.slot===out.slot+1)?.name).filter(Boolean);
-   doc.title=t('oddballz.windowTitle.several',{names:names.join(', ')});return;
+   // Up to five names are all given; with more out, the first four and how many more there are.
+   doc.title=names.length>5?t('oddballz.windowTitle.more',{names:names.slice(0,4).join(', '),count:names.length-4}):
+    t('oddballz.windowTitle.several',{names:names.join(', ')});
+   return;
   }
   const out=world.crate.out[0];
   const egg=out&&world.crate.eggs.find(row=>row.tray===out.tray&&row.slot===out.slot+1);

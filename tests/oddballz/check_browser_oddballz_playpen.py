@@ -172,7 +172,8 @@ def serve(root, folder, production):
         base = handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), root / 'audio', root / 'textures', font_packet_path=root / 'fonts.json',
                            # skipPregame: the Welcome page (web/oddballz/welcome-page.js) is not opened over the stage these checks press.
                            application_bundle_root=root / 'bundle', voice_root=root / 'voice', runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True}, game_chooser=True,
-                           crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'), oddballz_bundle_root=folder)
+                           # Five creatures out at most (ODDBALLZ_MAX_CREATURES): the scope "Several creatures out" takes a sixth egg and expects it refused.
+                           crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'), oddballz_bundle_root=folder, oddballz_max_creatures=5)
 
     class Handler(production_handler(base) if production else base):
         def log_message(self, *a): pass

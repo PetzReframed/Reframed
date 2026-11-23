@@ -134,7 +134,7 @@ const several=(world,views)=>{
 
 test('a unit after the first has its own selected egg on a view of the shell',()=>{
  const shell={eggTray:3,eggSlot:7,field4:0,left:[0,0],x:[5]},view=createOddballzShellView(shell);
- assert.deepEqual([ODDBALLZ_UNITS_DEFAULT,ODDBALLZ_UNITS_LIMIT],[5,12]);assert.deepEqual(ODDBALLZ_SHELL_FORWARDS,['field4','field20c','field20e']);
+ assert.deepEqual([ODDBALLZ_UNITS_DEFAULT,ODDBALLZ_UNITS_LIMIT],[10,80]);assert.deepEqual(ODDBALLZ_SHELL_FORWARDS,['field4','field20c','field20e']);
  assert.deepEqual([view.eggTray,view.eggSlot],[-1,-1]);
  view.eggTray=1;view.eggSlot=4;
  assert.deepEqual([shell.eggTray,shell.eggSlot,view.eggTray,view.eggSlot],[3,7,1,4]);
