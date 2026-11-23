@@ -136,7 +136,7 @@ class ChangelogTests(unittest.TestCase):
             check_changelog.check_changes(['web/a.js', 'web/content/changelog/2026-11-16.json'], 'Delete a file', [])
 
     def test_oddballz_changes_need_a_note_in_oddballz_own_folder(self):
-        # Each game has its own dated notes (owner, 2026-11-21): a Petz note does not cover an Oddballz change.
+        # Each game has its own dated notes: a Petz note does not cover an Oddballz change.
         petz_note, odd_note = 'web/content/changelog/2026-11-22.json', 'web/oddballz/content/changelog/2026-11-22.json'
         paths = ['web/oddballz/app.js', 'web/oddballz/content/status.json',
                  'web/oddballz/icons/icon-32.png', 'resources/oddballz/eggs/egg.json']

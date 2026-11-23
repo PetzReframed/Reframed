@@ -1,5 +1,6 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Text files are detected and kept with LF line endings, in the repository and in every working tree
+# (whatever a machine's core.autocrlf says), so tools and editors never leave mixed endings.
+* text=auto eol=lf
 
 # The named asset files must retain their exact bytes.
 resources/petz/** -text

@@ -18,8 +18,8 @@ fresh context on this check's own server (a free port):
   while the page's thread is blocked. Long tasks during travel are reported
   with their draws and paintGapMs (how long the line had been shown when the
   task began): the scene is built by the next timer, which on the main thread
-  first lets one animation frame pass (owner choice "Add one frame",
-  browser-native-application.js afterPresentation), so the line and ring are
+  first lets one animation frame pass
+  (browser-native-application.js afterPresentation), so the line and ring are
   painted before the build. With --runtime main each travel build task of at
   least 250 ms must draw compositor frames (the turning ring) while it blocks
   the page's thread. --repeat N runs the phases scenario N times.
@@ -28,7 +28,7 @@ fresh context on this check's own server (a free port):
   the control: no compositor frames during them.
 
 --screen-capture (main runtime, opt-in only: it opens a VISIBLE Edge window at
-the screen's top left, so run it only when the owner agrees) also copies the
+the screen's top left, so run it only on a machine nobody is using) also copies the
 screen (Windows GDI) every 120 ms during the phases scenario; for every long
 main-thread task while the ring was shown, the ring's pixels must differ
 between copies inside that task and the game area beside it must not.

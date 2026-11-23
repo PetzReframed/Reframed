@@ -1,4 +1,4 @@
-"""Every flower goes in the Marble Vase (owner request 2026-11-02), with real input.
+"""Every flower goes in the Marble Vase (port rule), with real input.
 
 Production page, empty roster, isolated browser storage, the Back Yard. Hosts
 Options is set to "No hosts" for the Back Yard and General Options to Mouse

@@ -1,4 +1,4 @@
-"""The owner's saved test pets for original-resource checks.
+"""The saved test pets for original-resource checks.
 
 Python counterpart of tests/petz/native-fixture-pets.js, with the same pin: checks
 read the pinned copy in the git-ignored local/fixture-pets/<PIN>/ by default,

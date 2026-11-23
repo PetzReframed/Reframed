@@ -1,4 +1,4 @@
-"""Original slots behind the owner-reported Vacuum-on-seeds and moving-a-clock game stops.
+"""Original slots behind the reported Vacuum-on-seeds and moving-a-clock game stops.
 
 RF-10B37C28: the held Vacuum (P4 module) calls +6c SetShouldIBeDeleted(1) on each toy of an
 accepted type under its nozzle. Every seed, seed box, Cheese crumb, feather, Snowballz and dug

@@ -1,7 +1,7 @@
 """The mouse wheel over the open Case inventory scrolls its rows (port addition).
 
-Owner request (2026-11-01): "Hovering the hand over the Case storage and using the scroll
-wheel should allow scrolling the list of items." Petz 5 has no WM_MOUSEWHEEL case
+Port addition: with the hand over the open Case's storage, the scroll
+wheel scrolls the list of items. Petz 5 has no WM_MOUSEWHEEL case
 (test_native_application_messages.py). The page posts it from the game client, the window
 procedure keeps its delta, and Case input moves the scroll row one step a 120-unit notch
 through the slider's own 4e4880 (native-case-phases.js).

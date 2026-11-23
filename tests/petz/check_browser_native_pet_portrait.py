@@ -1,6 +1,6 @@
 """Pet pictures (CreateHeadShot 4d3620) of a mother cat and her litter on the production page.
 
-Owner report: the Case's Pick A Pet row of a mother cat showed a black picture
+Reported case: the Case's Pick A Pet row of a mother cat showed a black picture
 in which her head peeked out beside a kitten. CreateHeadShot renders the pet
 into a 108x80 Snapshot (45a960) filled with palette index 4; a mother raising a
 litter (+4900, the last newborn's id) gets that newborn drawn at 72x53 into the

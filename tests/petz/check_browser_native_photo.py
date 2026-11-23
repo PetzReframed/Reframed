@@ -142,7 +142,7 @@ def postcards(page, poll, out, runtime, formats, files):
     assert out['currentDirectory'][0] == out['currentDirectory'][1], out  # OFN_NOCHANGEDIR (Flags 0xe): the upload leaves it
     page.screenshot(path=str(OUT / f'postcard-browsed-{runtime}.png'))
     # Save: the postcard (659760) under the next free name of the photo format, kept as a photo is: in the photo store
-    # (the Picture Gallery), and not handed to the computer (owner, 2026-11-22; the caller's download list stays empty).
+    # (the Picture Gallery), and not handed to the computer (the caller's download list stays empty).
     dib = bytes(run(page, formats.BLOCK, 'global659760')['bytes'])
     page.locator(f'{POSTCARD} [data-native-control-id="4"]').click()
     page.locator(POSTCARD).wait_for(state='detached', timeout=60000)

@@ -60,7 +60,7 @@ class MarbleVaseSource(unittest.TestCase):
    self.assertEqual(self.exe.get_dword_at_rva(0x1b2ae8+slot),target)
    body=p.get_data(p.get_dword_at_rva(0x355c+slot)-0x10000000,6);self.assertEqual(body[:2],b'\xff\x25');self.assertEqual(exports[imports[struct.unpack('<I',body[2:])[0]]],target)
  def test_vase_flower_deviation_reuses_the_flower_placement_bodies(self):
-  # Owner request 2026-11-02: the Flowers toy's Sprite_Bowl_F1 also goes in. Its +2c/+22c/+218/+17c and the hold point +3c
+  # Port rule: the Flowers toy's Sprite_Bowl_F1 also goes in. Its +2c/+22c/+218/+17c and the hold point +3c
   # are the same exe bodies a Daisy plant uses, so the Vase places it by the original flower rules. The original
   # drop test (1390) refuses it: it is no Sprite_Seed (the module has no such RTTI name) and its adjective 2 is 5, not 31.
   exports={e.ordinal:e.address+0x400000 for e in self.exe.DIRECTORY_ENTRY_EXPORT.symbols}

@@ -43,7 +43,7 @@ BUNDLE_ROUTES = (BUNDLE + 'manifest.json', BUNDLE + sha256(BUNDLE_FILE).hexdiges
 # Addresses that are nobody's, on or off: earlier addresses of the chooser and of Petz 5 beside it, and near misses.
 NOWHERE = ('/petz5/', '/petz5', '/petz5/?runtime=main', '/chooser.html', '/chooser.js', '/chooser.css', '/games/index.html',
            '/games/chooser.html', '/oddballz/index.html', '/oddballz/content/', '/oddballz/../index.html')
-# The chooser's pages typed without the last slash: sent on to the page with the chooser on (owner, 2026-11-22), nobody's with it off.
+# The chooser's pages typed without the last slash: sent on to the page with the chooser on, nobody's with it off.
 SLASHLESS = ('/games', '/oddballz')
 
 
@@ -124,7 +124,7 @@ class SettingTests(unittest.TestCase):
             return load_game_chooser(path, {} if env is None else env)
 
     def test_on_unless_set_to_false(self):
-        # On by default since 2026-11-21 (the owner's decision); false turns it off.
+        # On by default since 2026-11-21; false turns it off.
         with tempfile.TemporaryDirectory() as directory:
             self.assertIs(load_game_chooser(Path(directory) / 'missing', {}), True)
         for text, expected in (('', True), ('PETZ_GAME_CHOOSER=false', False), ('PETZ_GAME_CHOOSER=FALSE', False), ('PETZ_GAME_CHOOSER=true', True),

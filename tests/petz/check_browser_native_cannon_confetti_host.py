@@ -1,4 +1,4 @@
-"""A Confetti Ball inside the Circus Cannon keeps the game running (owner report RF-C87EA51F).
+"""A Confetti Ball inside the Circus Cannon keeps the game running (crash report RF-C87EA51F).
 
 PETZ_SKIP_PREGAME starts the page in the Adoption Center; the check travels to
 the Circus through Go To and takes one of the Circus Wagon's stock Confetti

@@ -12,7 +12,7 @@ scroll bar; each line after its type's mark, the Discord announcement's (tools/s
 column of its own: the shipped lines with their own types, the fixture's plain-string lines as tweaks. A 40-entry
 changelog (a fixture, given through a browser route) scrolls inside the box by the wheel, the
 bar's arrow and thumb, the keyboard and, on a phone, by touch, and the dialog does not grow; the Run overlay has no
-link. With PETZ_UI_HIDDEN=intro.next (the owner's keys), Files opens Local Files, it closes, and Play starts the game.
+link. With PETZ_UI_HIDDEN=intro.next (the production deployment's keys), Files opens Local Files, it closes, and Play starts the game.
 PETZ_UI_DISABLED=intro.next / PETZ_UI_HIDDEN=intro.next: Next is disabled (or
 not shown), Play is the default button, Enter finishes the page and the game
 starts without showing the gift page.
@@ -157,7 +157,7 @@ def files_flow(page,dialog,out,name,touch=False,seeded=False):
  return seen
 
 def history(browser,runtime,out):
- # The owner's keys and a 40-entry changelog: every entry in the box, which keeps its size and scrolls by every means.
+ # The production deployment's keys and a 40-entry changelog: every entry in the box, which keeps its size and scrolls by every means.
  server=serve(['intro.next','intro.how_to_order'],[]);result={}
  try:
   for name,options in (('desktop',{}),('phone',{'viewport':{'width':390,'height':844},'is_mobile':True,'has_touch':True})):
@@ -258,7 +258,7 @@ def run(browser,runtime,out):
    assert dialog.is_visible() and page.locator(PAGE%2007).count()==0,'a disabled Next must not open the gift page'
    page.screenshot(path=str(out/f'welcome-{label}.png'))
    if label=='hidden':
-    # The owner's keys: Files opens Local Files over the page, it closes, and Play starts the game.
+    # The production deployment's keys: Files opens Local Files over the page, it closes, and Play starts the game.
     result['filesHidden']=files_flow(page,dialog,out,'hidden')
     dialog.get_by_role('button',name='Play',exact=True).click();dialog.wait_for(state='detached',timeout=60000)
     page.wait_for_function("()=>{const s=entryModule.applicationSession.snapshot();return s.error||s.phase==='playing'&&s.application.tick>=20;}",timeout=300000)

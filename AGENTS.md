@@ -167,7 +167,7 @@ read by people who never saw the conversation that produced it.
   or an automation that rewrites notes or pushes release commits.
 - Changelogs describe visible gameplay or interface changes. Keep CI, Docker,
   server logging, tests and internal refactoring in technical documentation.
-- Oddballz has its own changelog (owner, 2026-11-21), shown on its own Welcome page:
+- Oddballz has its own changelog, shown on its own Welcome page:
   `web/oddballz/content/changelog/YYYY-MM-DD.json`, same form. A change Oddballz
   players see (`web/oddballz/`, `resources/oddballz/`) gets a line there. Petz changes
   and shared chooser/UI changes go to Petz's files; when Oddballz players see a

@@ -6,7 +6,7 @@ Real pointer input except where noted. With --max 4 (default):
 - round one adopts two pets: in the Family Room they hold Case slots 0 and 1 and a third,
   ready slot exists; round two adopts two more. The Family Room Case takes its slots from the
   Adoption Center's two-row vector (4de310/4e3e20): the new pets hold slots 0 and 1, and any
-  earlier pet still out would take a free slot (owner choice, 2026-11-03; observed: the earlier
+  earlier pet still out would take a free slot (observed: the earlier
   pets are no longer out after Adopt Now, so none is re-slotted here);
 - the arrows beside the slot buttons page through the four slots and are disabled at the ends;
 - one pet is put back (Pet +6c(1), as the Case drop does; native call) and taken out again

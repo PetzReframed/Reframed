@@ -1,6 +1,6 @@
 """Petz 4's Pig/Bunny rows Petz 5 left out, restored beside the unchanged modules.
 
-The owner approved restoring them always (not only with the pigs and bunnies
+They are restored always (not only with the pigs and bunnies
 switch): string block 69 (life stages), bitmap 1050 and Bunny's COTTONGREY.
 """
 import base64

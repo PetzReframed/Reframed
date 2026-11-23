@@ -49,7 +49,7 @@ def run(browser, origin, runtime, out):
         wait_native(page,"R=>R.owners.world.nativeHostOptions.get('wildWest')==='none'")
         panel.get_by_role('button',name='Cancel',exact=True).click();panel.wait_for(state='detached')
         assert native(page,POLICY)['wildWest']=='original'
-        # Escape keeps a change, as OK does (owner, 2026-11-22: "X and Escape keep changes"); only Cancel puts it back.
+        # Escape keeps a change, as OK does (X and Escape keep changes); only Cancel puts it back.
         panel,select=opened();select.select_option('all');wait_native(page,"R=>R.owners.world.nativeHostOptions.get('wildWest')==='all'");page.keyboard.press('Escape');panel.wait_for(state='detached')
         assert native(page,POLICY)['wildWest']=='all'
         panel,select=opened();assert select.input_value()=='all';select.select_option('original');panel.get_by_role('button',name='OK',exact=True).click();panel.wait_for(state='detached')
