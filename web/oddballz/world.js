@@ -28,7 +28,7 @@ import {requestOddballzShelfPopup,tickOddballzShelfPopup,drawOddballzShelfPopup}
 import {updateOddballzCatAttachment} from './cat-attachment.js';
 import {initializeOddballzCatSound,initializeOddballzTrayVoices,playOddballzEggVoice} from './cat-sound.js';
 import {updateOddballzPeriodicCat} from './cat-periodic.js';
-import {pointOddballzFood,startOddballzFood,tickOddballzFood} from './food.js';
+import {pointOddballzFood,rebindOddballzFoodLookup,startOddballzFood,tickOddballzFood} from './food.js';
 import {createOddballzCursor,setOddballzCursor,goOddballzCursor,playOddballzCursor,resetOddballzCursor,tickOddballzCursor,ODDBALLZ_CURSOR_RESOURCE} from './cursor.js';
 import {createOddballzSprite,createOddballzEgg,createOddballzCrate,oddballzEggCrateRect,oddballzEggAtPoint,oddballzShelfRect,oddballzEggsAtHome,pointOddballzEgg,updateOddballzEgg,updateOddballzFunnel,
  putOddballzSpriteAway,setOddballzSpriteRect,spriteCenterHalf,moveOddballzSprite,pushOddballzSprite,updateOddballzSprite,stepOddballzFilmstrip,keepOddballzSpriteInside,openOddballzFunnel,oddballzFunnelX,ODDBALLZ_Z} from './egg.js';
@@ -48,7 +48,7 @@ import {bindOddballzPopBoxTunes} from './pop-box-tunes.js';
 import {bindOddballzToySettings} from './toy-settings.js';
 import {restoreOddballzKeptColours,restoreOddballzKeptPlaypen} from './kept-playpen.js';
 import {noticeOddballzCreatures} from './notice.js';
-import {createOddballzCreatureView,createOddballzShellView,createOddballzUnitLookup,oddballzUnitBusy,oddballzUnits,tellOddballzCreatures,ODDBALLZ_UNITS_MOST} from './units.js';
+import {createOddballzCreatureView,createOddballzShellView,createOddballzUnitLookup,exchangeOddballzLooseEyes,oddballzUnitBusy,oddballzUnits,tellOddballzCreatures,ODDBALLZ_UNITS_MOST} from './units.js';
 const s16=v=>(v<<16)>>16;
 function resetVisitResponseIds(cat){
  // 10c0:1a22 invalidates the response word of each packet (+9265, +9273,
@@ -305,6 +305,12 @@ export function createOddballzWorld(scene,stage,random,{readLocalTime=()=>new Da
    const {body}=world.cat.being;
    body.resolveSprite=view.resolveSprite;body.updateAttachment=()=>updateOddballzCatAttachment(view);
   }
+  // The stage's two eyes are the first creature's pair from here on (units.js: the eyes), and look sprites up as
+  // the creature they belong to does.
+  if(world.foodOwners){
+   world.cat.eyes=[world.resolveSprite(12),world.resolveSprite(13)];
+   for(const eye of world.cat.eyes){eye.eyeCat=world.cat;rebindOddballzFoodLookup(eye,type=>eyeUnit(world,eye).resolveSprite(type));}
+  }
   world.allUnits[0]=view;world.units[0]=view;
   return view;
  }});
@@ -354,7 +360,9 @@ function bindWorld(w,retainTrace){
   // Port addition (units.js): with several creatures the stage holds several sprites of types 8 and 14 in an order
   // that changes; the room's Cat and egg are then the first unit's, as the original's global Cat.
   if(w.allUnits.length>1&&(type===8||type===14))return type===8?w.cat:w.egg;
-  return w.list.find(s=>s.type===type)??w.secondarySprites.find(s=>s.type===type)??w.list.find(s=>s.type===12)??null;
+  // Likewise each creature then has its own eyes (types 12 and 13): the room's are the first unit's.
+  if(w.allUnits.length>1&&(type===12||type===13)&&w.cat.eyes)return w.cat.eyes[type-12];
+  return w.list.find(s=>s.type===type)??w.secondarySprites.find(s=>s.type===type)??(w.allUnits.length>1&&w.cat.eyes?w.cat.eyes[0]:w.list.find(s=>s.type===12))??null;
  };
  w.note=retainTrace?(...what)=>{w.trace.push(what);}:()=>{};
  // +0x1d0 (1130:21cc): with reset the pointing hand at once (1038:0cfb), then toward resting hand base (1038:08f1).
@@ -587,6 +595,8 @@ function bindCreature(w,on=w){
 // (10c0:07fa), its egg sprite (1158:0000, with the crate's rectangle while it lies in the shelf), its Brain
 // (1120:0063) and shape words, its own selected egg, then 0fcf and the egg state. The egg sprites share the first
 // one's sound owner. The stage's start-up hunger (10c0:4a4d) is the program's start, not this creature's.
+// The unit of the creature an eye belongs to (units.js: the eyes).
+const eyeUnit=(world,eye)=>world.allUnits.find(unit=>unit.cat===eye.eyeCat)??world.allUnits[0];
 function addCreatureUnit(world){
  const {scene,random}=world;
  if(world.allUnits[0]===world)world.splitFirstUnit();
@@ -601,6 +611,11 @@ function addCreatureUnit(world){
   w.point=createOddballzSprite(6);w.point.shown=0;w.point.takeable=0;
   w.catSprite=null;w.catProfile=undefined;
   w.resolveSprite=createOddballzUnitLookup(world,w);
+  // Its own pair of eyes and their meeting point (units.js: the eyes; stage-contents.js makes the two Food owners).
+  if(world.makeEyes){
+   w.eyePoint=createOddballzSprite(7);w.eyePoint.shown=0;w.eyePoint.takeable=0;
+   w.cat.eyes=world.makeEyes(w,eye=>eyeUnit(world,eye));
+  }
   if(world.processCatEvents)w.processCatEvents=()=>processOddballzCatEvents(w);
   if(world.playEggSound){
    w.playEggSound=id=>playOddballzPhysicalSound(w.egg,id,world.shell);
@@ -610,6 +625,7 @@ function addCreatureUnit(world){
   w.cat.awayOverTwoDays=0;startOddballzCat(w);
  });
  world.list.unshift(view.egg,view.cat);world.allUnits.push(view);
+ for(const eye of view.cat.eyes??[])startOddballzFood(eye);
  return view;
 }
 // The unit whose egg sprite, or whose creature, a sprite of the stage's list is (asked for every sprite each update).
@@ -711,6 +727,8 @@ export function updateOddballzWorld(w,pointer){
  w.shelf.clampRect.bottom=s16(w.shelf.clampRect.top+ODDBALLZ_SHELF_STRIP);
  keepOddballzSpriteInside(w.shelf,w.stage);
  // 11a0:4e00..4eac updates the three grubs and two eyes in fixed order before the egg.
+ // Port addition (units.js: the eyes): a loose eye is the nearest creature's that misses one of its side.
+ if(!alone)exchangeOddballzLooseEyes(w);
  if(w.foodOwners)for(const food of w.foodOwners)tickOddballzFood(food,w);
  for(const unit of every)updateOddballzEgg(unit.egg,unit);
  if(w.rayBullet&&w.processCatEvents)tickOddballzRaygun(w.resolveSprite(16),w);

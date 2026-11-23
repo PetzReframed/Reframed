@@ -1838,7 +1838,7 @@
   "oddballz.localFiles.done.copied": "Another {breed} egg is in egg tray {tray} now. It starts as a fresh egg: nothing learned, no name.",
   "oddballz.localFiles.done.copyDeleted": "{name} was deleted with everything it had saved.",
   "oddballz.localFiles.confirm.deleteCopy": "Delete {name}? This copy of the egg goes for good, with its name, its coat and all it has learned.",
-  "oddballz.localFiles.refused.copy-most": "There can be five eggs of one type at most: the game's own and four copies. Delete a copy of this type first.",
+  "oddballz.localFiles.refused.copy-full": "The egg crate cannot hold more copies: there are 400 of them. Delete a copy first.",
   "oddballz.localFiles.refused.copy-unavailable": "Eggs cannot be copied or deleted in this session, because nothing can be saved.",
   "oddballz.localFiles.refused.copy-changed": "Your eggs were changed in another tab or window. Reload the page, then try again.",
   "oddballz.localFiles.refused.copy-out": "Return this egg or its creature to the tray before deleting it.",

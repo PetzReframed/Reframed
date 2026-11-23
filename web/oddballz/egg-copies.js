@@ -1,5 +1,5 @@
 // Port addition: copies of an egg (docs oddballz.md, "Egg copies"). The original has one egg of a type: an
-// egg is an installed file, and its tray and slot are its own TAG's. Here a player may have up to five eggs of a
+// egg is an installed file, and its tray and slot are its own TAG's. Here a player may have several eggs of a
 // type: the installed one and copies of it, made and deleted in File > Local Files > Egg Profiles
 // (local-files-page.js). A copy is the egg of its type (the same creature, voice, Brain tables and pictures) in a slot
 // of its own, the first free one after the installed eggs, and it starts as a fresh egg: nothing learned, the type's
@@ -16,7 +16,12 @@
 // anything: the list is looked up once at a start and found empty.
 import {ODDBALLZ_EGG_COPY} from './storage.js';
 import {oddballzEggTrayCount} from './shelf-contents.js';
-export const ODDBALLZ_EGG_COPIES_ROW=203,ODDBALLZ_EGGS_OF_A_TYPE=5;
+export const ODDBALLZ_EGG_COPIES_ROW=203;
+// How many copies the saved list holds. A type has no limit of its own and the crate gains a tray whenever its last
+// one fills. What does end somewhere is what a backup carries: 4,096 saved rows (backup.js), and a copy that has
+// been played keeps about ten (its values, name, notes, what it learned, its coat and its forms' coats). Past this
+// many copies Copy Egg says so, rather than leave a player with eggs no backup can hold.
+export const ODDBALLZ_EGG_COPIES_MOST=400;
 export const oddballzEggCopyKey=copy=>copy.code+'~'+copy.n;
 // The saved text as its copies, each {code, n, tray, slot (from 1)}, and the copies as that text.
 export function readOddballzEggCopies(text){
@@ -28,13 +33,12 @@ export const writeOddballzEggCopies=copies=>copies.map(copy=>oddballzEggCopyKey(
 const eggOf=(type,copy)=>({...type,tray:copy.tray,slot:copy.slot,key:oddballzEggCopyKey(copy),copy:copy.n});
 // At a start, before the crate is made of the scene's eggs (app.js): the copies of the saved list are added after
 // the installed eggs. A listed copy is left out, and stays listed, when this game cannot hold it: its type is not
-// installed, its slot or key is taken, or its type has five eggs already.
+// installed, or its slot or key is taken.
 export function addOddballzEggCopies(scene){
  const {eggs}=scene;
  for(const copy of readOddballzEggCopies(scene.creatureProfiles?.toyOptions?.get(ODDBALLZ_EGG_COPIES_ROW))){
   const type=eggs.find(egg=>egg.code===copy.code&&!egg.key),key=oddballzEggCopyKey(copy);
-  if(type&&!eggs.some(egg=>egg.tray===copy.tray&&egg.slot===copy.slot||egg.key===key)&&eggs.filter(egg=>egg.code===copy.code).length<ODDBALLZ_EGGS_OF_A_TYPE)
-   eggs.push(eggOf(type,copy));
+  if(type&&!eggs.some(egg=>egg.tray===copy.tray&&egg.slot===copy.slot||egg.key===key))eggs.push(eggOf(type,copy));
  }
 }
 // The slot a new copy takes: the first free one after the last installed egg, slot by slot, then tray by tray (twelve
@@ -62,14 +66,13 @@ async function save(world,listed,{tray,slot,key}){
  return true;
 }
 // Copy: another egg of that egg's type, in the crate at once. Answers {egg}, the crate's new egg, or {refused}:
-// 'unavailable' (this session cannot save, or the type is not installed), 'most' (the type has its five eggs),
-// 'changed' (the saved list is not the one this page read: another tab changed the eggs).
+// 'unavailable' (this session cannot save, or the type is not installed), 'full' (the saved list holds as many
+// copies as it may), 'changed' (the saved list is not the one this page read: another tab changed the eggs).
 export async function copyOddballzEgg(world,egg){
  const {scene,crate}=world,type=crate.eggs.find(other=>other.code===egg.code&&!other.key),of=row=>row.code===egg.code;
  if(!usable(world)||!type)return{refused:'unavailable'};
  const listed=readOddballzEggCopies(scene.creatureProfiles.toyOptions.get(ODDBALLZ_EGG_COPIES_ROW));
- if(crate.eggs.filter(of).length+listed.filter(copy=>of(copy)&&!crate.eggs.some(other=>other.key===oddballzEggCopyKey(copy))).length>=ODDBALLZ_EGGS_OF_A_TYPE)
-  return{refused:'most'};
+ if(listed.length>=ODDBALLZ_EGG_COPIES_MOST)return{refused:'full'};
  let n=1;while(listed.some(copy=>of(copy)&&copy.n===n))n++;
  const copy={code:egg.code,n,...oddballzEggCopySlot(crate.eggs,listed)},made=eggOf(type,copy);
  if(!await save(world,[...listed,copy],{tray:copy.tray,slot:copy.slot-1,key:made.key}))return{refused:'changed'};

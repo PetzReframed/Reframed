@@ -1,4 +1,4 @@
-// Egg copies (web/oddballz/egg-copies.js, port addition; docs oddballz.md "Egg copies"): a player may have up to five
+// Egg copies (web/oddballz/egg-copies.js, port addition; docs oddballz.md "Egg copies"): a player may have several
 // eggs of a type, the installed one and copies made in File > Local Files > Egg Profiles. What is proven here needs no
 // original file: the saved list, the slot a copy takes, the rows a copy saves under its own names and their life in
 // one modelled browser origin (bound as the page binds it, app.js bindOddballzCreatureProfiles) across a reload, a
@@ -11,7 +11,7 @@ import {bindOddballzCreatureProfiles} from '../../web/oddballz/app.js';
 import {openOddballzStorage,readOddballzBackupRows,replaceOddballzBackupRows,oddballzEggCopiesText} from '../../web/oddballz/storage.js';
 import {exportOddballzBackup,restoreOddballzBackup,oddballzBackupRowValid} from '../../web/oddballz/backup.js';
 import {addOddballzEggCopies,copyOddballzEgg,deleteOddballzEggCopy,oddballzEggCopySlot,readOddballzEggCopies,writeOddballzEggCopies,
- ODDBALLZ_EGG_COPIES_ROW,ODDBALLZ_EGGS_OF_A_TYPE} from '../../web/oddballz/egg-copies.js';
+ ODDBALLZ_EGG_COPIES_ROW,ODDBALLZ_EGG_COPIES_MOST} from '../../web/oddballz/egg-copies.js';
 import {createOddballzEggInfo} from '../../web/oddballz/egg-info.js';
 import {bindOddballzLocalFiles,oddballzLocalFilesRefusal,ODDBALLZ_LOCAL_FILES_REFUSALS} from '../../web/oddballz/local-files-page.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
@@ -119,32 +119,35 @@ test('Oddballz egg copies: a copy starts fresh in the crate at once, saves under
  second.release();
 });
 
-test('Oddballz egg copies: a type has five eggs at most, and the refusal changes nothing',async()=>{
+test('Oddballz egg copies: a type has no limit of its own and the crate gains trays; a full saved list refuses and changes nothing',async()=>{
  const origin=memoryOrigin(),page=await visit(origin);
- assert.equal(ODDBALLZ_EGGS_OF_A_TYPE,5);
- for(let n=1;n<=4;n++)assert.equal((await copyOddballzEgg(page.world,page.egg('HK'))).egg.key,'HK~'+n);
- assert.deepEqual(page.places(),['HK@1/1','WA@1/7','GZ@2/1','HK~1@2/2','HK~2@2/3','HK~3@2/4','HK~4@2/5']);
- const before=rows(origin);
- // Asked of the installed egg or of one of its copies: the same answer.
- assert.deepEqual(await copyOddballzEgg(page.world,page.egg('HK')),{refused:'most'});
- assert.deepEqual(await copyOddballzEgg(page.world,page.egg('HK','HK~3')),{refused:'most'});
- assert.deepEqual(rows(origin),before);assert.equal(page.world.crate.eggs.length,7);
- assert.match(oddballzLocalFilesRefusal(new LocalFileError('copy-most'),t),/five eggs of one type at most/);
- // Another type still has its own five.
+ // Thirteen copies of one type, asked of the installed egg and of a copy alike: the eleven free slots of tray 2,
+ // then a third tray.
+ for(let n=1;n<=13;n++)assert.equal((await copyOddballzEgg(page.world,page.egg('HK',n%2?undefined:'HK~1'))).egg.key,'HK~'+n);
+ assert.deepEqual(page.places().slice(-3),['HK~11@2/12','HK~12@3/1','HK~13@3/2']);assert.equal(page.world.crate.eggs.length,16);
  assert.equal((await copyOddballzEgg(page.world,page.egg('WA'))).egg.key,'WA~1');
- assert.equal(page.list(),'HK~1@2/2,HK~2@2/3,HK~3@2/4,HK~4@2/5,WA~1@2/6');
+ assert.equal(page.list().split(',').length,14);
  page.release();
- // A list with more than the game holds (written elsewhere): the first four of a type lie in the crate, the rest stay listed.
+ // A list with a copy this game cannot place (a type it lacks, a slot an installed egg has): left out of the crate
+ // and kept in the list, its slot still taken.
  const crowded=memoryOrigin(),storage=await openOddballzStorage({indexedDB:crowded.indexedDB});
- const listed='HK~1@2/2,HK~2@2/3,HK~3@2/4,HK~4@2/5,HK~5@2/6,ZZ~1@2/7,WA~1@2/1';
+ const listed='HK~1@2/2,ZZ~1@2/3,WA~1@2/1';
  await storage.writeToyOptions(new Map([[ODDBALLZ_EGG_COPIES_ROW,listed]]));storage.close();
  const next=await visit(crowded);
- assert.deepEqual(next.places(),['HK@1/1','WA@1/7','GZ@2/1','HK~1@2/2','HK~2@2/3','HK~3@2/4','HK~4@2/5'],'no fifth copy, no unknown type, no egg on an installed egg’s slot');
- assert.deepEqual(await copyOddballzEgg(next.world,next.egg('HK')),{refused:'most'});
- // A new copy keeps clear of every listed slot, and the list keeps the copies this crate could not hold.
- assert.deepEqual({...(await copyOddballzEgg(next.world,next.egg('GZ'))).egg},{code:'GZ',name:'Grubz',tray:2,slot:8,key:'GZ~1',copy:1});
- assert.equal(next.list(),listed+',GZ~1@2/8');
+ assert.deepEqual(next.places(),['HK@1/1','WA@1/7','GZ@2/1','HK~1@2/2'],'no unknown type, no egg on an installed egg’s slot');
+ assert.deepEqual({...(await copyOddballzEgg(next.world,next.egg('GZ'))).egg},{code:'GZ',name:'Grubz',tray:2,slot:4,key:'GZ~1',copy:1});
+ assert.equal(next.list(),listed+',GZ~1@2/4');
  next.release();
+ // The saved list holds a bounded number of copies (what a backup can carry): at the bound Copy Egg says so.
+ const full=memoryOrigin(),filled=await openOddballzStorage({indexedDB:full.indexedDB});
+ const many=Array.from({length:ODDBALLZ_EGG_COPIES_MOST},(_,i)=>`ZZ~${i+1}@${10+Math.floor(i/12)}/${i%12+1}`).join(',');
+ assert.equal(oddballzBackupRowValid({id:'toy/203',value:many}),true,'a backup carries a full list');
+ await filled.writeToyOptions(new Map([[ODDBALLZ_EGG_COPIES_ROW,many]]));filled.close();
+ const last=await visit(full),before=rows(full);
+ assert.deepEqual(await copyOddballzEgg(last.world,last.egg('HK')),{refused:'full'});
+ assert.deepEqual(rows(full),before);assert.equal(last.world.crate.eggs.length,3);
+ assert.match(oddballzLocalFilesRefusal(new LocalFileError('copy-full'),t),/cannot hold more copies/);
+ last.release();
 });
 
 test('Oddballz egg copies: deleting a copy removes its rows and frees its slot; an installed egg and an egg that is out are refused',async()=>{
@@ -295,11 +298,9 @@ test('Oddballz egg copies: Local Files > Egg Profiles has Copy Egg for an egg an
  copy().click();await localFilesIdle(v);
  (game.profiles.eggNames??=new Map()).set('2/2','Bo');v.row('Honker').click();
  assert.deepEqual(v.names(),['Honker','Walret','Grubz','Honker (copy 1)','"Bo" the Honker (copy 2)']);
- // The fifth egg of the type is the last.
+ // A type has as many copies as the player makes.
  v.row('Honker').click();copy().click();await localFilesIdle(v);copy().click();await localFilesIdle(v);
  assert.equal(v.names().length,7);
- copy().click();await localFilesIdle(v);
- assert.equal(v.status().dataset.code,'copy-most');assert.match(v.status().textContent,/five eggs of one type at most/);assert.equal(v.names().length,7);
  // Delete is for a copy: one question, then the egg is gone from the crate and from the saved list.
  v.row('Honker (copy 1)').click();assert.equal(remove().disabled,false);
  world.crate.out.push({tray:2,slot:1});
@@ -323,7 +324,7 @@ test('Oddballz egg copies: Local Files > Egg Profiles has Copy Egg for an egg an
  assert.match(v.status().textContent,/A copy of an egg cannot be renamed here/);assert.equal(v.renameBox(),null);
  key(page.doc.activeElement,'Delete');assert.equal(v.question()?.kind,'delete');
  // Every refusal of a copy has its sentence.
- for(const code of ['copy-most','copy-unavailable','copy-changed','copy-out','copy-stock','copy-save']){
+ for(const code of ['copy-full','copy-unavailable','copy-changed','copy-out','copy-stock','copy-save']){
   assert.ok(ODDBALLZ_LOCAL_FILES_REFUSALS.has(code),code);assert.notEqual(oddballzLocalFilesRefusal(new LocalFileError(code),t),'oddballz.localFiles.refused.'+code);
  }
  assert.deepEqual([errors,game.errors],[[],[]]);

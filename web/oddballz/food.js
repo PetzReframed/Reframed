@@ -710,6 +710,12 @@ export function returnOddballzEye(owner,world){
  playOddballzLayeredAction(owner.sprite,37,-1,1,0,owner.body);
  setSecondary(owner,context,1,world);
 }
+// Port addition (units.js: the eyes): from here on the owner's routines look sprites up through resolveSprite. With
+// several creatures an eye looks them up as the creature it belongs to does, and that creature can change.
+export function rebindOddballzFoodLookup(owner,resolveSprite){
+ const context={...(contexts.get(owner)??fail('Food lookup requires a completed food owner.')),resolveSprite};
+ contexts.set(owner,context);owner.body.resolveSprite=type=>resolve(context,type);
+}
 export function startOddballzFood(owner){
  const context=contexts.get(owner)??fail('Food start requires a completed food owner.');
  setSecondary(owner,context,1);

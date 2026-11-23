@@ -77,7 +77,7 @@ const pictured=folder=>Object.hasOwn(ODDBALLZ_PICTURE_STEMS,folder); //Skinz and
 const NAME_LENGTH=63-7-ENDING.length;
 // The refusals with a sentence of Oddballz's own (oddballz.localFiles.refused.<code>); the store's and the song
 // checks' are Petz 5's (local-files-types.js). 'song-box' carries the Pop Box's own sentence as its detail.
-export const ODDBALLZ_LOCAL_FILES_REFUSALS=new Set(['unknown','song-playing','song-last','song-unavailable','profile-out','profile-out-download','profile-unavailable','profile-large','profile-invalid','profile-target','profile-one','profile-date','profile-save','profile-empty','profile-export','picture-format','picture-size','picture-name','picture-unavailable','copy-most','copy-unavailable','copy-changed','copy-out','copy-stock','copy-save']);
+export const ODDBALLZ_LOCAL_FILES_REFUSALS=new Set(['unknown','song-playing','song-last','song-unavailable','profile-out','profile-out-download','profile-unavailable','profile-large','profile-invalid','profile-target','profile-one','profile-date','profile-save','profile-empty','profile-export','picture-format','picture-size','picture-name','picture-unavailable','copy-full','copy-unavailable','copy-changed','copy-out','copy-stock','copy-save']);
 export function oddballzLocalFilesRefusal(error,t){
  const code=typeof error?.code==='string'?error.code:null,detail=String(error?.detail??'');
  if(code==='song-box')return detail;

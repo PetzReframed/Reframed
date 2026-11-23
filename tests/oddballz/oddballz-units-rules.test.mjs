@@ -16,6 +16,7 @@ import {setOddballzPhysicalHolder} from '../../web/oddballz/physical-owner.js';
 import {oddballzCreaturePickupReaches,setOddballzGlobal,ODDBALLZ_GLOBAL} from '../../web/oddballz/states.js';
 import {clearOddballzScript} from '../../web/oddballz/script.js';
 import {moveOddballzSprite,oddballzEggsAtHome,setOddballzSpriteRect} from '../../web/oddballz/egg.js';
+import {ejectOddballzEye} from '../../web/oddballz/food.js';
 
 const PAIR=UNITS_EGGS.slice(0,2),[FIRST,SECOND]=PAIR.map(row=>row[1]);
 const TIMING={glide:8,grubOffer:90,stroke:48,strokeRun:8,strokeStep:3};
@@ -189,6 +190,43 @@ test('Oddballz units: each creature walks to a point of its own, and the first g
  assert.equal(oddballzUnitBusy(a),false,`the first creature did not reach its egg in ${updates} updates while the second walked ${walks} times; `+unitsState(w));
  assert.deepEqual([a.cat.inEgg,a.cat.shown,b.cat.inEgg,b.cat.shown,w.crate.out.length],[1,0,0,1,1]);
  t.diagnostic(`the first creature was home after ${updates} updates; the second started ${walks} walks to a corner meanwhile`);
+});
+
+test('Oddballz units: each creature has its own eyes: two lose an eye at once and both get one back, a loose eye is the nearer creature’s that misses one, and nobody takes a third',present,async t=>{
+ const stage=await twoOut(t),{w,step,units:[a,b]}=stage;
+ const left=unit=>unit.resolveSprite(12),right=unit=>unit.resolveSprite(13),out=eye=>eye.sm.state!==1;
+ const pairs=()=>[left(a),right(a),left(b),right(b)],eyes=pairs();
+ assert.equal(new Set(eyes).size,4,'four eye sprites');
+ assert.deepEqual([eyes[0],eyes[1]],[w.resolveSprite(12),w.resolveSprite(13)],'the first creature keeps the stage’s pair');
+ assert.deepEqual(eyes.map(eye=>[eye.type,w.list.includes(eye)]),[[12,true],[13,true],[12,true],[13,true]]);
+ assert.notEqual(a.resolveSprite(7),b.resolveSprite(7),'each pair has its own meeting point');
+ assert.deepEqual(eyes.map(out),[false,false,false,false]);
+ // Both lose their left eye in the same update (the eye's own routine, 1100:2df7).
+ ejectOddballzEye(eyes[0],a,14);ejectOddballzEye(eyes[2],b,14);
+ assert.deepEqual(eyes.map(out),[true,false,true,false]);
+ assert.deepEqual([eyes[0].eyeCat,eyes[2].eyeCat],[a.cat,b.cat]);
+ // Each eye is put beside the other creature: at the next update the two creatures have exchanged them.
+ a.centreCat(400,400);b.centreCat(800,400);
+ const far=Math.hypot(a.cat.middle.x-b.cat.middle.x,a.cat.middle.y-b.cat.middle.y);
+ assert.ok(far>200,'the two creatures stand apart: '+far);
+ moveOddballzSprite(eyes[0],b.cat.middle.x,b.cat.middle.y,w.stage);moveOddballzSprite(eyes[2],a.cat.middle.x,a.cat.middle.y,w.stage);
+ step();
+ assert.deepEqual(pairs(),[eyes[2],eyes[1],eyes[0],eyes[3]],unitsState(w));
+ assert.deepEqual([eyes[2].eyeCat,eyes[0].eyeCat],[a.cat,b.cat]);
+ // Both creatures get an eye back: every eye is in a socket again, and each creature has one of each side.
+ let updates=0;
+ while(pairs().some(out)&&updates<8000){step();updates++;}
+ assert.deepEqual(pairs().map(out),[false,false,false,false],`an eye was still out after ${updates} updates; `+unitsState(w));
+ assert.equal(new Set(pairs()).size,4);
+ t.diagnostic(`both eyes were back in a socket after ${updates} updates`);
+ // One creature alone loses an eye, and it lies on the other, which has both of its own: it stays the loser's.
+ const mine=left(a);
+ ejectOddballzEye(mine,a,14);moveOddballzSprite(mine,b.cat.middle.x,b.cat.middle.y,w.stage);
+ for(let i=0;i<40;i++){
+  step();
+  assert.equal(mine.eyeCat,a.cat);assert.equal(left(a),mine);
+  assert.deepEqual([out(left(b)),out(right(b))],[false,false],'the other creature keeps its own two');
+ }
 });
 
 test('Oddballz units: a creature that is due notices another: it looks at it, backs away to the far corner or comes to its side, and never targets it',present,async t=>{

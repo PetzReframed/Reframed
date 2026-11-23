@@ -5,9 +5,9 @@
 // device). The playpens made here have one creature; several out are in oddballz-units-rules and -play.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createOddballzCreatureView,createOddballzShellView,createOddballzUnitLookup,oddballzCreatureFor,oddballzEyesCat,oddballzOfType,
+import {createOddballzCreatureView,createOddballzShellView,createOddballzUnitLookup,exchangeOddballzLooseEyes,oddballzCreatureFor,oddballzOfType,
  oddballzOwnEggOut,oddballzUnitBusy,oddballzUnitOf,oddballzUnits,recordOddballzCreatures,tellOddballzCreatures,
- ODDBALLZ_SHELL_FORWARDS,ODDBALLZ_UNITS_MOST,ODDBALLZ_VIEW_FORWARDS} from '../../web/oddballz/units.js';
+ ODDBALLZ_EYE_EXCHANGE_MARGIN,ODDBALLZ_SHELL_FORWARDS,ODDBALLZ_UNITS_MOST,ODDBALLZ_VIEW_FORWARDS} from '../../web/oddballz/units.js';
 import {createOddballzShelfSound} from '../../web/oddballz/shelf-sound.js';
 import {initializeOddballzCatSound,playOddballzCatSound} from '../../web/oddballz/cat-sound.js';
 import {createOddballzEgg,openOddballzFunnel} from '../../web/oddballz/egg.js';
@@ -184,25 +184,62 @@ test('with several out, a toy concerns the creature that has it, else the neares
  assert.equal(oddballzUnitOf(world,second.cat),second);assert.equal(oddballzUnitOf(world,{type:8}),first);
 });
 
-test('a unit looks up its own creature and egg, and another creature\'s eyes are away',()=>{
- const shelf={type:1},limbo={type:3},eye=type=>({type,sm:{state:1},behavior:{state:1}}),eyes={12:eye(12),13:eye(13)};
- const world={cat:{name:'first'},egg:{code:'A'},resolveSprite:type=>({1:shelf,3:limbo,12:eyes[12],13:eyes[13]})[type]??null};
- const first=createOddballzCreatureView(world,0),second=createOddballzCreatureView(world,1,view=>{view.cat={name:'second'};view.egg={code:'B'};});
+test('a unit looks up its own creature, egg, points and eyes; two creatures exchange loose eyes of one side when each eye is nearer the other',()=>{
+ const shelf={type:1},limbo={type:3},stagePoint={type:6},meeting={type:7};
+ // An eye in its socket: state 1, held by the limbo. Loose: another state, on the stage (no holder).
+ const eye=type=>({type,sm:{state:1},holder:limbo,middle:{x:0,y:0}});
+ const loose=(sprite,x,y)=>{sprite.sm.state=3;sprite.holder=null;sprite.middle={x,y};};
+ const home=sprite=>{sprite.sm.state=1;sprite.holder=limbo;};
+ const stage=[eye(12),eye(13)];
+ const world={cat:{name:'first',sm:{state:21},middle:{x:100,y:100}},egg:{code:'A',middle:{x:50,y:700}},
+  resolveSprite:type=>({1:shelf,3:limbo,6:stagePoint,7:meeting,12:stage[0],13:stage[1]})[type]??null};
+ const first=createOddballzCreatureView(world,0),second=createOddballzCreatureView(world,1,view=>{
+  view.cat={name:'second',sm:{state:21},middle:{x:900,y:100}};view.egg={code:'B',middle:{x:1200,y:700}};view.point={type:6};view.eyePoint={type:7};
+ });
+ world.cat.eyes=stage.slice();second.cat.eyes=[eye(12),eye(13)];
+ for(const unit of [first,second])for(const own of unit.cat.eyes)own.eyeCat=unit.cat;
+ world.allUnits=[first,second];world.units=[first,second];
  const mine=createOddballzUnitLookup(world,first),yours=createOddballzUnitLookup(world,second);
  assert.equal(mine(8),world.cat);assert.equal(yours(8),second.cat);assert.equal(mine(14),world.egg);assert.equal(yours(14),second.egg);
  assert.equal(yours(1),shelf);assert.equal(yours(0x10001),shelf,'the type is a signed word');assert.equal(yours(30),null);
- // No eye out: both see the eyes in their sockets.
- assert.equal(oddballzEyesCat(world),null);assert.equal(mine(12),eyes[12]);assert.equal(yours(13),eyes[13]);
- // The first creature loses its left eye (food.js marks it): the pair is its own.
- eyes[12].eyeCat=world.cat;eyes[12].sm.state=3;eyes[12].behavior.state=2;
- assert.equal(oddballzEyesCat(world),world.cat);assert.equal(mine(12),eyes[12]);assert.equal(mine(13),eyes[13]);
- for(const type of [12,13]){
-  const away=yours(type);
-  assert.deepEqual([away.type,away.sm.state===1,away.behavior.state,away.shown,away.holder===limbo],[type,false,1,0,true]);
- }
- // Back in its socket the pair is free again, though the eye still names its last creature.
- eyes[12].sm.state=1;eyes[12].behavior.state=1;
- assert.equal(oddballzEyesCat(world),null);assert.equal(yours(12),eyes[12]);
+ // The destination point and the eyes' meeting point: the stage's for the first unit, its own for another.
+ assert.deepEqual([mine(6),yours(6),mine(7),yours(7)],[stagePoint,second.point,meeting,second.eyePoint]);
+ // Each has its own pair.
+ const [myLeft,myRight]=stage,[yourLeft,yourRight]=second.cat.eyes;
+ const pairs=()=>[mine(12),mine(13),yours(12),yours(13)];
+ assert.deepEqual(pairs(),[myLeft,myRight,yourLeft,yourRight]);
+ assert.deepEqual(oddballzOfType(world,12,myLeft),[myLeft,yourLeft]);assert.deepEqual(oddballzOfType(world,13,myRight),[myRight,yourRight]);
+ // Nothing loose, or one creature's eye alone: nothing changes hands, however near the other creature it lies.
+ exchangeOddballzLooseEyes(world);assert.deepEqual(pairs(),[myLeft,myRight,yourLeft,yourRight]);
+ loose(myLeft,880,100);
+ exchangeOddballzLooseEyes(world);
+ assert.deepEqual(pairs(),[myLeft,myRight,yourLeft,yourRight],'a creature with both its eyes takes no third');
+ assert.equal(oddballzCreatureFor(world,myLeft),first);
+ // The second loses its left eye too, and it lies near the first: each eye is nearer the other creature.
+ loose(yourLeft,130,100);
+ exchangeOddballzLooseEyes(world);
+ assert.deepEqual(pairs(),[yourLeft,myRight,myLeft,yourRight]);
+ assert.deepEqual([yourLeft.eyeCat,myLeft.eyeCat,myRight.eyeCat,yourRight.eyeCat],[world.cat,second.cat,world.cat,second.cat]);
+ assert.equal(oddballzCreatureFor(world,myLeft),second);assert.equal(oddballzCreatureFor(world,yourLeft),first);
+ // Asked again nothing moves, and an exchange that would gain less than the margin is not made.
+ exchangeOddballzLooseEyes(world);assert.deepEqual(pairs(),[yourLeft,myRight,myLeft,yourRight]);
+ yourLeft.middle={x:500+ODDBALLZ_EYE_EXCHANGE_MARGIN/4,y:100};myLeft.middle={x:500-ODDBALLZ_EYE_EXCHANGE_MARGIN/4,y:100};
+ exchangeOddballzLooseEyes(world);assert.deepEqual(pairs(),[yourLeft,myRight,myLeft,yourRight]);
+ // A right eye never stands in for a left one.
+ home(myLeft);loose(yourRight,110,100);
+ exchangeOddballzLooseEyes(world);assert.deepEqual(pairs(),[yourLeft,myRight,myLeft,yourRight]);
+ // An eye a creature holds (in its mouth) stays that creature's.
+ loose(myLeft,120,100);yourLeft.middle={x:880,y:100};yourLeft.holder=world.cat;
+ exchangeOddballzLooseEyes(world);assert.deepEqual(pairs(),[yourLeft,myRight,myLeft,yourRight]);
+ yourLeft.holder=null;
+ // A creature in its egg is found at its egg: the first is home at (50,700), and the eye beside that egg is its own.
+ world.cat.sm.state=0x54;yourLeft.middle={x:800,y:650};myLeft.middle={x:60,y:690};
+ exchangeOddballzLooseEyes(world);assert.deepEqual(pairs(),[myLeft,myRight,yourLeft,yourRight]);
+ // Its unit out of play, the eye is still that creature's for the room.
+ world.units=[second];
+ assert.equal(oddballzCreatureFor(world,myLeft),first);assert.equal(oddballzCreatureFor(world,yourLeft),second);
+ // Every creature has one eye of each side throughout.
+ assert.equal(new Set(pairs()).size,4);
 });
 
 test('a funnel that two things fall into stays open until the last of them has landed',()=>{

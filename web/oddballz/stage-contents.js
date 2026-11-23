@@ -53,6 +53,16 @@ export function initializeOddballzStageContents(world,resources,{measureTextHeig
   const owner=createOddballzFoodOwner(type,resources.food,context);
   register(owner,list.indexOf(world.egg)+1);world.foodOwners.push(owner);
  }
+ // Port addition (units.js: the eyes): the pair of eyes of a creature unit after the first, made as the stage's
+ // two are and updated after them. unit: the unit's view; unitOf(eye): the unit of the creature the eye belongs to
+ // now, whose lookup the eye's routines use (an eye can change creature).
+ world.makeEyes=(unit,unitOf)=>[12,13].map(type=>{
+  let eye=null;
+  eye=createOddballzFoodOwner(type,resources.food,{...context,resolveSprite:wanted=>(eye?unitOf(eye):unit).resolveSprite(wanted)});
+  eye.eyeCat=unit.cat;
+  register(eye,list.indexOf(world.egg)+1);world.foodOwners.push(eye);
+  return eye;
+ });
  // 1108:0360, the Food destructor, writes its four sliders to rows 21..24 (1020:0200). The stage's destructor
  // 11a0:0cce deletes its owners in the order of their types, so what a clean exit leaves in the profile is the
  // sliders of the last one, type 13 (the second eye). A page has no such exit: the rows are written with the page's

@@ -58,6 +58,8 @@ export const oddballzOwnEggOut=w=>w.allUnits?.length>1?oddballzUnitBusy(w):w.cra
 export function oddballzCreatureFor(w,toy){
  if(w.unit!==undefined||!w.units)return w;
  const units=w.units;
+ // An eye's creature, also while that creature is home in its egg and its unit not in play.
+ if(toy?.eyeCat&&w.allUnits?.length>1){const unit=w.allUnits.find(made=>made.cat===toy.eyeCat);if(unit)return unit;}
  if(units.length===1||!toy)return units[0];
  for(const unit of units){const cat=unit.cat;if(cat.attachedType===toy.type||toy.holder===cat||toy.eyeCat===cat)return unit;}
  let best=units[0],least=Infinity;const at=toy.middle;
@@ -72,6 +74,11 @@ export function oddballzCreatureFor(w,toy){
 // sprite the toy's own lookup found, as in the original; with several, each unit's.
 export function oddballzOfType(w,type,found){
  const units=oddballzUnits(w);
+ if(units.length>1&&(type===12||type===13)){
+  // Every creature's eye of that side, whether its creature is in play or home.
+  const eyes=(w.allUnits??units).map(unit=>unit.cat.eyes?.[type-12]).filter(Boolean);
+  return eyes.length?eyes:[found];
+ }
  if(units.length<2||(type!==8&&type!==14))return [found];
  return units.map(unit=>type===8?unit.cat:unit.egg);
 }
@@ -91,17 +98,44 @@ export function oddballzOddLove(w){
  const others=w.unit===undefined?[]:oddballzUnits(w).filter(unit=>unit!==w&&unit.cat.shown&&!unit.cat.inEgg);
  return {beside:others.some(unit=>loves(w.cat,unit.cat)),lovers:others.filter(unit=>loves(unit.cat,w.cat)&&unit.cat.age>17)};
 }
-// The two eyes (types 12 and 13, with Utility 7 their meeting point) are single sprites. The pair is the creature's
-// that has an eye out (food.js marks the eye when it leaves, eyeCat); to every other creature both eyes are away:
-// out of their sockets, so it cannot lose its own, and not on the stage, so it does not go after them.
-export function oddballzEyesCat(world){
- for(const type of [12,13]){const eye=world.resolveSprite(type);if(eye?.eyeCat&&eye.sm.state!==1)return eye.eyeCat;}
- return null;
+// The eyes. The original has one pair of eye sprites (types 12 and 13: the left and the right eye, each a Food
+// owner with its own model and state machine) and one meeting point for them (Utility 7), for its one Cat. Here
+// every creature has a pair and a meeting point of its own, so each can lose its eyes whatever the others do: the
+// first creature's are the stage's, a further unit's are made with it (world.js). cat.eyes holds a creature's pair,
+// eye.eyeCat the creature an eye belongs to.
+// A loose eye belongs to whichever creature it is nearest among those that miss an eye of its side. An eye is an
+// eye: a creature takes back whichever loose left eye is its own at that moment, and its own look is restored
+// (food.js returnOddballzEye). The rule is kept by exchanging eyes: when two creatures each have their eye of one
+// side out on the stage and each eye is nearer the other creature, the two creatures exchange those two sprites.
+// So a creature always has exactly one sprite for each side, no creature can take a third eye, and no eye is ever
+// without a creature. margin: how much nearer, in stage pixels, the exchange must bring the two eyes together
+// before it is made, so that two eyes about as far from both creatures do not change hands back and forth.
+export const ODDBALLZ_EYE_EXCHANGE_MARGIN=30;
+// Where a creature's eyes go back to: the creature, or its egg while it is in it (food.js foodAnchorType).
+const eyeHome=unit=>unit.cat.sm.state===0x54?unit.egg.middle:unit.cat.middle;
+// An eye that may change creature: out of its socket (its state machine past state 1) and on the stage, in the hand
+// or not; an eye a creature holds in its mouth stays that creature's.
+const looseEye=eye=>!!eye&&eye.sm.state!==1&&eye.holder===null;
+const apart=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+// Once an update, before the eyes' own updates (world.js), with every unit made. Nothing with one unit.
+export function exchangeOddballzLooseEyes(world){
+ const units=world.allUnits;
+ if(!units||units.length<2)return;
+ for(const side of [0,1])for(let i=0;i<units.length;i++){
+  const a=units[i],mine=a.cat.eyes?.[side];
+  if(!looseEye(mine))continue;
+  for(let j=i+1;j<units.length;j++){
+   const b=units[j],yours=b.cat.eyes?.[side];
+   if(!looseEye(yours))continue;
+   const now=apart(mine.middle,eyeHome(a))+apart(yours.middle,eyeHome(b)),exchanged=apart(mine.middle,eyeHome(b))+apart(yours.middle,eyeHome(a));
+   if(exchanged+ODDBALLZ_EYE_EXCHANGE_MARGIN>=now)continue;
+   a.cat.eyes[side]=yours;b.cat.eyes[side]=mine;yours.eyeCat=a.cat;mine.eyeCat=b.cat;
+   break;
+  }
+ }
 }
-const awayEye=(world,type)=>Object.freeze({type,sm:Object.freeze({state:0}),behavior:Object.freeze({state:1}),shown:0,held:0,heldRight:0,
- field5b:0,field5f:0,z:0,holder:world.resolveSprite(3),rect:Object.freeze({left:0,top:0,right:0,bottom:0}),middle:Object.freeze({x:0,y:0})});
 // A unit's lookup of a sprite by type (1080:17dc): its own creature and egg for 8 and 14, its own destination point
-// for 6, the eyes as above, and the world's answer for the rest.
+// for 6, its own eyes and their meeting point for 12, 13 and 7, and the world's answer for the rest.
 // The point (Utility 6) is where a creature that walks to a place puts its destination: the walk then goes to that
 // sprite's stored point, read again each update (locomotion.js). The original's one Cat has the one sprite. A unit
 // after the first has a point of its own (world.js); sharing the stage's would let one creature's next walk move
@@ -112,9 +146,10 @@ export function createOddballzUnitLookup(world,unit){
   if(type===8)return unit.cat;
   if(type===14)return unit.egg;
   if(type===6&&unit.point)return unit.point;
+  if(type===7&&unit.eyePoint)return unit.eyePoint;
+  if(type===12||type===13){const eye=unit.cat.eyes?.[type-12];if(eye)return eye;}
   // No type answers with another creature: the scans over every type (the idle scan 1180:17f2 and the rest) must
   // never meet one (notice.js hands the creature it noticed to the two routines it uses directly).
-  if(type===12||type===13){const cat=oddballzEyesCat(world);if(cat&&cat!==unit.cat)return awayEye(world,type);}
   return world.resolveSprite(type);
  };
 }
