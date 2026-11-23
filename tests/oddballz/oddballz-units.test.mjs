@@ -242,6 +242,20 @@ test('a unit looks up its own creature, egg, points and eyes; two creatures exch
  assert.equal(new Set(pairs()).size,4);
 });
 
+test('a unit that is being made does not take the first unit\'s egg for its own',()=>{
+ // The second unit's creature enters its egg state while the unit is set up, before the unit is listed. Asked then
+ // whether "an egg is out", it was answered with the first unit's egg and made its own egg sprite wobble, which has
+ // no filmstrip before an egg is taken.
+ const entry={tray:1,slot:0},world={crate:{out:[entry]},unitEntries:[entry]};
+ const first=createOddballzCreatureView(world,0),second=createOddballzCreatureView(world,1);
+ world.allUnits=[first];
+ assert.equal(oddballzOwnEggOut(first),true);assert.equal(oddballzOwnEggOut(second),false);
+ world.allUnits=[first,second];
+ assert.equal(oddballzOwnEggOut(second),false);
+ // One creature, no units made: the crate's first egg out, as the original asks.
+ assert.equal(oddballzOwnEggOut({crate:{out:[entry]}}),entry);assert.equal(oddballzOwnEggOut({crate:{out:[]}}),null);
+});
+
 test('the window title names up to five creatures that are out and counts the rest',async()=>{
  const {bindOddballzPlaypenTitle}=await import('../../web/oddballz/app.js');
  const doc={title:''},eggs=Array.from({length:8},(_,i)=>({name:'Breed'+i,tray:1,slot:i+1}));
