@@ -8,12 +8,12 @@ that hides, but does not override, AlpoSprite's const one at +1c4, which
 CleanUpPlaypen calls. The Bubble Maker (Sprite_Bubl_B1) is caseable and
 saveable with the same LoadInfo flags, so it has the same gap.
 """
-import struct,unittest
+import os,struct,unittest
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 from tools.petz.assets.source import game_file
-EXE=Path('D:/Others/Petz 5/Petz 5.exe')
+EXE=Path(os.environ.get('PETZ_GAME_DIR',''))/'Petz 5.exe'
 md=Cs(CS_ARCH_X86,CS_MODE_32)
 class SurpriseLidCase(unittest.TestCase):
  @classmethod

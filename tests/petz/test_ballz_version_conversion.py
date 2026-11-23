@@ -4,6 +4,7 @@ The converter must reproduce what the Petz 4 conversion did to every shipped
 Petz 3 frame file: every Petz 3 / Petz 5 pair whose frames are unchanged is
 rebuilt byte for byte. The original installations are read, never changed.
 """
+import os
 import struct
 import unittest
 from pathlib import Path
@@ -11,9 +12,9 @@ import pefile
 from server.petz.assets import AssetError
 from server.petz.ballz_version_conversion import ballz_version15, V15_TEXT
 
-P3 = Path(r'D:\Others\Petz 3\Resource\Petz 3 Rez.dll')
-P5 = Path(r'D:\Others\Petz 5\Resource\Petz 5 Rez.dll')
-MUSIC = Path(r'D:\Others\Petz 5\Resource\Toyz\Music Box.toy')
+P3 = Path(os.environ.get('PETZ3_GAME_DIR', '')) / 'Resource' / 'Petz 3 Rez.dll'
+P5 = Path(os.environ.get('PETZ_GAME_DIR', '')) / 'Resource' / 'Petz 5 Rez.dll'
+MUSIC = Path(os.environ.get('PETZ_GAME_DIR', '')) / 'Resource' / 'Toyz' / 'Music Box.toy'
 PAIRS = ['BONE', 'CLOTHES', 'DIRT', 'GRASS', 'MILK', 'MOUSE', 'SAND', 'STIC', 'TUGS']
 
 

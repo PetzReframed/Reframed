@@ -7,6 +7,7 @@ adds goal 92 at priority 100 without +8ac or +79c, and copies banner row 14
 (+1f80 of Get_g_BannerSprite's +3650) where 501de0 copies row 15 (+21c0).
 """
 from hashlib import sha256
+import os
 from pathlib import Path
 import struct
 import unittest
@@ -14,8 +15,8 @@ import unittest
 import capstone
 import pefile
 
-PIG = Path(r"D:\Others\Petz 5\Resource\Dogz\Pig.dog")
-EXE = Path(r"D:\Others\Petz 5\Petz 5.exe")
+PIG = Path(os.environ.get("PETZ_GAME_DIR", "")) / "Resource" / "Dogz" / "Pig.dog"
+EXE = Path(os.environ.get("PETZ_GAME_DIR", "")) / "Petz 5.exe"
 
 
 @unittest.skipUnless(PIG.is_file() and EXE.is_file(), "Petz 5 install required")

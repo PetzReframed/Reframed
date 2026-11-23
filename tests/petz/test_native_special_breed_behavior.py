@@ -7,6 +7,7 @@ and native-pet-update-environment.js carry the Pig's own Pet virtuals. These
 tests pin the module bytes each branch was read from.
 """
 from hashlib import sha256
+import os
 from pathlib import Path
 import struct
 import unittest
@@ -14,7 +15,7 @@ import unittest
 import capstone
 import pefile
 
-RESOURCE = Path(r"D:\Others\Petz 5\Resource")
+RESOURCE = Path(os.environ.get("PETZ_GAME_DIR", "")) / "Resource"
 PIG, BUNNY = RESOURCE / "Dogz" / "Pig.dog", RESOURCE / "Catz" / "Bunny.cat"
 WEB = Path(__file__).parents[2] / "web"
 MD = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
