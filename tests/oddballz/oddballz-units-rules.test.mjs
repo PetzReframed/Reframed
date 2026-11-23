@@ -186,7 +186,8 @@ test('Oddballz units: a creature that is due notices another: it looks at it, ba
   assert.fail(`no notice of kind ${kind} in ${limit} updates; counted ${counted()}; ${unitsState(w)}`);
  }
  step();assert.ok(w.noticed,'the stream exists once two are in play');
- // Looking: in a calm state (idle with what idle chose, lazy, or wandering) the head follows the other's stored point.
+ // Looking: in one of the calm states (awake, on the floor, mouth and eyes not at work) the head follows the other's
+ // stored point.
  const looker=notice(0,0,3000),seen=mate(looker).cat;
  assert.equal(looker.cat.noticed,seen);assert.equal(looker.cat.being.sprite.lookSprite,seen);
  assert.ok(N.calm.includes(looker.cat.gs.state),'it looked in a calm state: global '+looker.cat.gs.state);
@@ -194,7 +195,8 @@ test('Oddballz units: a creature that is due notices another: it looks at it, ba
  assert.notEqual(looker.resolveSprite(33),seen,'no sprite type answers with the other creature');
  // Global 20 walks when its own roll against slider 1 says so: at 100 it always does.
  for(const {cat} of units)cat.sliders[1].setValue(100);
- // Backing away, at the moment idle chooses what to do next: global 20 and the corner across from the other creature.
+ // Backing away, from a state a walk may leave or at the moment idle chooses what to do next: global 20 and the
+ // corner across from the other creature.
  const shy=notice(2,2,4000),feared=mate(shy).cat;
  // The walk to the point (local 24) may already have gone on to its steps (25) within the update.
  assert.ok(shy.cat.gs.state===20&&[24,25].includes(shy.cat.sm.state),unitsState(w));
