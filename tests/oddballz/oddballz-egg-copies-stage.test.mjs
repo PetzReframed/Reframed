@@ -124,11 +124,16 @@ test('Oddballz egg copies: the copies that are out keep their voices while the o
  };
  const HONKER='HK_EGGG2.WAV HK_EGGG3.WAV';
  const voices=(...cats)=>assert.deepEqual(cats.map(voice),cats.map(()=>HONKER),unitsState(w));
- // The creature's own way home (response 99), as in oddballz-units-rules.test.mjs.
+ // The creature's own way home (response 99), as in oddballz-units-rules.test.mjs. A creature can give the way up
+ // for something else (a Grub, affection), so it is asked again every 1,500 updates while it is doing something else.
  const sendHome=cat=>{
   const unit=unitOf(cat);let updates=0;
-  clearOddballzScript(cat.being.sprite,1,cat.being.body);cat.request=1;setOddballzGlobal(unit,ODDBALLZ_GLOBAL.egg);
-  while(oddballzUnitBusy(unit)&&updates<6000){step();updates++;}
+  while(oddballzUnitBusy(unit)&&updates<6000){
+   if(updates%1500===0&&cat.gs.state!==ODDBALLZ_GLOBAL.egg&&cat.held!==1){
+    clearOddballzScript(cat.being.sprite,1,cat.being.body);cat.request=1;setOddballzGlobal(unit,ODDBALLZ_GLOBAL.egg);
+   }
+   step();updates++;
+  }
   assert.equal(oddballzUnitBusy(unit),false,'a Honker did not reach its egg in '+updates+' updates; '+unitsState(w));
   // Its egg is in the crate; the creature's own state follows within a few updates.
   for(let i=0;i<200&&!oddballzCatInEgg(cat);i++)step();
