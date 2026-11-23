@@ -19,7 +19,7 @@ from server.shared.crash_reports import CrashReportStore, ReportRejected, load_c
 from server.petz.rehoming import RehomingRejected, RehomingStore, load_breeds, load_rehoming_config
 from server.petz.mods import load_mods_config
 from server.shared.public_url import load_public_url, with_public_url
-from server.shared.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
+from server.shared.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser, load_oddballz_max_creatures
 from server.shared.changelog import GAME_ROUTES
 from server.petz.assets import MAX_FRAME_TRACE, AssetError, AssetStore
 from server.petz.audio import AUDIO_ROOT, SoundLibrary
@@ -2144,7 +2144,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 content_images: Path = WEB_ROOT / "content" / "images",
                 crash_report_config=None, prepared_runtime=None, rehoming_config=None, mods_config=None,
                 public_url: str | None = None, kept_voice_root: Path | None = None,
-                game_chooser: bool | None = None, oddballz_bundle_root: Path | None = None) -> type[BaseHTTPRequestHandler]:
+                game_chooser: bool | None = None, oddballz_bundle_root: Path | None = None,
+                oddballz_max_creatures: int | None = None) -> type[BaseHTTPRequestHandler]:
     # web_root serves the STATIC game modules: web/ (checked source, the default
     # here and in tests) or the release build of tools/shared/build_release.py.
     # kept_voice_root: the folder of the voice files a browser keeps (server/petz/voice_engine.py); without one it is
@@ -2202,10 +2203,15 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     public_url = load_public_url() if public_url is None else public_url
     # The game chooser (off by default): on, its pages are served and the game is told (its Welcome page's Games button).
     chooser = load_game_chooser() if game_chooser is None else game_chooser
+    # The most Oddballz creatures out at once (ODDBALLZ_MAX_CREATURES): read and checked at every start, and told
+    # to the Oddballz page with the chooser's key, since without the chooser there is no such page.
+    creatures = load_oddballz_max_creatures() if oddballz_max_creatures is None else oddballz_max_creatures
     if chooser:
         runtime_config['gameChooser'] = True
+        runtime_config['oddballzMaxCreatures'] = creatures
     else:
         runtime_config.pop('gameChooser', None)
+        runtime_config.pop('oddballzMaxCreatures', None)
     # The Oddballz bundle's folder (python -m tools.oddballz.assets bundle), sent only with the chooser on; a server
     # without it answers its addresses as files that are not there.
     if oddballz_bundle_root is None:
