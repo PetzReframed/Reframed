@@ -29,10 +29,11 @@ MODULES = [
 ]
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class XmasDecorationSource(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        game=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+        game=Path(os.environ['PETZ_GAME_DIR'])
         cls.modules=[(meta,pefile.PE(str(game/'Resource/Toyz'/(meta['name']+'.toy')))) for meta in MODULES]
         cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
 
@@ -43,7 +44,7 @@ class XmasDecorationSource(unittest.TestCase):
                 self.assertEqual(hashlib.sha256(pe.get_data(0x1000,meta['text_size'])).hexdigest(),meta['text_sha'])
 
     def test_shared_routes_are_original_imports_for_both_final_classes(self):
-        game=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+        game=Path(os.environ['PETZ_GAME_DIR'])
         exe=pefile.PE(str(game/'Petz 5.exe'))
         exports={e.ordinal:e.address+0x400000 for e in exe.DIRECTORY_ENTRY_EXPORT.symbols}
         for meta,pe in self.modules:
@@ -69,7 +70,7 @@ class XmasDecorationSource(unittest.TestCase):
 
     def test_all_christmas_roots_inherit_set_used_and_real_art_has_no_used_group(self):
         from server.petz.assets import PeFile
-        game=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+        game=Path(os.environ['PETZ_GAME_DIR'])
         exe=pefile.PE(str(game/'Petz 5.exe'))
         exports={e.ordinal:e.address+0x400000 for e in exe.DIRECTORY_ENTRY_EXPORT.symbols}
         for name,roots in [('Xmas Ornament Box',(0x4fd0,0x4c74)),('Xmas Light Box',(0x5fec,0x5c88)),('Xmas Tree',(0x4560,))]:

@@ -9,10 +9,11 @@ import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class XmasTreeSource(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        game = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
+        game = Path(os.environ['PETZ_GAME_DIR'])
         raw = (game / 'Resource/Toyz/Xmas Tree.toy').read_bytes()
         assert hashlib.sha256(raw).hexdigest() == '778fe3fc7c5eb6200ee9d965906d5a945f09dc501a51bb04a018c5d6df7f1151'
         cls.pe = pefile.PE(data=raw)

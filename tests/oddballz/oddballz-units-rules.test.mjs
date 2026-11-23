@@ -194,18 +194,21 @@ test('Oddballz units: each creature walks to a point of its own, and the first g
 test('Oddballz units: a creature that is due notices another: it looks at it, backs away to the far corner or comes to its side, and never targets it',present,async t=>{
  const stage=await twoOut(t),{w,step,units}=stage,half=w.stage.width/2,[a,b]=units,N=ODDBALLZ_NOTICE;
  const mate=unit=>unit===a?b:a,counted=()=>[w.noticed.looks,w.noticed.approaches,w.noticed.retreats];
- // The two are kept within each other's range, and both are made due for one kind of notice (the countdown is
- // otherwise 400 to 800 updates): the notice is then taken at the first moment the rule allows, which the test
- // waits for with a bound. Answers the creature that took it, as it stands at the end of that update.
+ // The two are kept within each other's range, and both are made due for a look (kind 0) or for a walk of one kind
+ // (1 nearer, 2 away), the other countdown held far off; the countdowns are otherwise hundreds and thousands of
+ // updates. The notice is then taken at the first moment the rule allows, which the test waits for with a bound.
+ // Answers the creature that took it, as it stands at the end of that update.
  function notice(kind,counter,limit){
-  const was=counted()[counter];
+  const was=counted()[counter],due=kind===0?'noticeWait':'walkWait';
   for(let update=0;update<limit;update++){
    const dx=a.cat.middle.x-b.cat.middle.x,dy=a.cat.middle.y-b.cat.middle.y;
    if(dx*dx+dy*dy>300*300&&a.cat.held!==1&&b.cat.held!==1){a.centreCat(560,480);b.centreCat(720,480);}
-   if(update%250===0)for(const {cat} of units){cat.noticeWait=-1;cat.noticeKind=kind;cat.noticeTried=0;}
-   const before=units.map(({cat})=>cat.noticeWait);
+   if(update%250===0)for(const {cat} of units){
+    if(kind===0){cat.noticeWait=-1;cat.walkWait=9999;}else{cat.walkWait=-1;cat.walkKind=kind;cat.noticeWait=9999;}
+   }
+   const before=units.map(({cat})=>cat[due]);
    step();
-   if(counted()[counter]>was)return units.find(({cat},i)=>cat.noticeWait>0&&before[i]<0);
+   if(counted()[counter]>was)return units.find(({cat},i)=>cat[due]>0&&before[i]<0);
   }
   assert.fail(`no notice of kind ${kind} in ${limit} updates; counted ${counted()}; ${unitsState(w)}`);
  }
@@ -215,7 +218,7 @@ test('Oddballz units: a creature that is due notices another: it looks at it, ba
  const looker=notice(0,0,3000),seen=mate(looker).cat;
  assert.equal(looker.cat.noticed,seen);assert.equal(looker.cat.being.sprite.lookSprite,seen);
  assert.ok(N.calm.includes(looker.cat.gs.state),'it looked in a calm state: global '+looker.cat.gs.state);
- assert.ok(looker.cat.noticeWait>=N.wait&&looker.cat.noticeWait<N.wait+N.spread,'the next notice is 400 to 800 updates away: '+looker.cat.noticeWait);
+ assert.ok(looker.cat.noticeWait>=N.wait&&looker.cat.noticeWait<N.wait+N.spread,'the next look is 450 to 900 updates away: '+looker.cat.noticeWait);
  assert.notEqual(looker.resolveSprite(33),seen,'no sprite type answers with the other creature');
  // Global 20 walks when its own roll against slider 1 says so: at 100 it always does.
  for(const {cat} of units)cat.sliders[1].setValue(100);

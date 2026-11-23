@@ -15,11 +15,12 @@ SHAS = {'Blue Carpet': 'ecb07b4bbadd306e7abd3aee67d991023d43b312bd9be238d326fc3a
         'Green Carpet': '954d30214c63d546fca58dc3b83cf6aef1412e107a613e7254648f6fc896dbf4'}
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class CarpetSource(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.pe = {name: pefile.PE(data=(game_file('Resource/Toyz') / (name + '.toy')).read_bytes()) for name in SHAS}
-        cls.exe = pefile.PE(str(Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')) / 'Petz 5.exe'))
+        cls.exe = pefile.PE(str(Path(os.environ['PETZ_GAME_DIR']) / 'Petz 5.exe'))
         cls.md = Cs(CS_ARCH_X86, CS_MODE_32)
 
     def asm(self, address, size):
