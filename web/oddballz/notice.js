@@ -15,14 +15,13 @@
 // point themselves draw, as when the creature goes there by itself.
 import {lookAtOddballzSprite} from './petting.js';
 import {selectOddballzStalkingPoint} from './attacking.js';
-import {setOddballzGlobal} from './states.js';
+import {setLocalStateAndAlign,setOddballzGlobal} from './states.js';
 // A creature has two countdowns of its own, one for a look and one for a walk. Each is taken at the first update
 // the creature may take it, and starts again only then.
 // wait, spread: the next look is due after wait + (0 .. spread-1) updates: 450 to 900 updates are 13.5 to 27
 // seconds at 30 ms, so with the wait for a moment it may be taken, a look about every 15 to 30 seconds while another
 // creature is in sight. walkWait, walkSpread: the same for a walk, 2,400 to 4,800 updates (72 to 144 seconds).
-// walkRetry: how soon a walk is due again when global 20 did not walk. approach: of 100 walks, how many come nearer;
-// the rest back away.
+// approach: of 100 walks, how many come nearer; the rest back away.
 // range: how far the other may be for a look, in stage pixels between their stored points: most of a playpen (a
 // stage of 1280 by 757 is 1487 from corner to corner). walkRange: how far it may be for a walk.
 // calm: the global states in which a creature looks. They are the states of a creature that is awake and on the
@@ -35,7 +34,7 @@ import {setOddballzGlobal} from './states.js';
 // and the moment idle chooses what to do next (takeOddballzNoticeAtIdle). climbing: the local states of an idle
 // exploration in the air or on an edge, which a walk waits out. lookRate: the head's rate, as the original's looks
 // at a toy (3000).
-export const ODDBALLZ_NOTICE=Object.freeze({wait:450,spread:451,walkWait:2400,walkSpread:2401,walkRetry:300,approach:50,range:900,walkRange:700,
+export const ODDBALLZ_NOTICE=Object.freeze({wait:450,spread:451,walkWait:2400,walkSpread:2401,approach:50,range:900,walkRange:700,
  calm:Object.freeze([5,7,9,10,11,12,13,14,20,29,36,37,41]),walk:Object.freeze([5,7,9,10,11,12,13,29,36,37]),
  climbing:Object.freeze([16,17,18,19,20,27]),lookRate:3000});
 const s16=value=>value<<16>>16;
@@ -62,35 +61,37 @@ function look(unit,other,stream){
  lookAtOddballzSprite(unit,0,ODDBALLZ_NOTICE.lookRate,()=>other);
  unit.cat.noticed=other;stream.looks++;armLook(unit.cat,stream);
 }
-// The walk: global 20 in place of what the creature was doing. That state's own entry decides whether it walks (its
-// roll against the Energy slider, from the stage's stream) or stays and looks around; when it walks, the point is
-// the stalking point for the creature noticed, mirrored for coming nearer. A creature that stayed is due for its
-// walk again soon. Either way it looks at the other. global(next): the unit's change of global state.
+// The walk: global 20 in place of what the creature was doing. That state's own entry (10e8:1b00) shows its emotion
+// and then either walks to a corner it picks at random or stays and looks around, by its roll against the Energy
+// slider. Here the creature is sent there in order to walk, so whatever the entry chose, the walk is started (again)
+// as the entry starts it (the point, then local state 24, whose own entry puts the destination point there), with
+// the stalking point for the creature noticed: the corner across from it, mirrored for coming nearer. The roll
+// stays the entry's own for a creature that goes to global 20 by itself. global(next): the unit's change of global
+// state.
 function walk(unit,other,stream,global){
  const {cat}=unit,nearer=cat.walkKind===1;
  global(20);
- if(cat.gs.state===20&&cat.sm.state===24){
-  // The original's routine with the other creature as the sprite it asks for; no sprite type stands for it.
-  selectOddballzStalkingPoint({cat,stage:unit.stage,random:unit.random,resolveSprite:()=>other},1);
-  if(nearer){
-   const {stage}=unit,corner=cat.field94bf-1,left=!(corner&1),top=!(corner&2);
-   cat.field93a5=s16(stage.width-cat.field93a5);cat.field93a7=s16(stage.height-cat.field93a7);
-   cat.field94bf=1+Number(left)+2*Number(top);
-   cat.field929f=draw(stream)%2?(top?128:0):(left?64:-64);
-   stream.approaches++;
-  }else stream.retreats++;
-  armWalk(cat,stream);
- }else{stream.stayed++;cat.walkWait=ODDBALLZ_NOTICE.walkRetry;}
+ // The original's routine with the other creature as the sprite it asks for; no sprite type stands for it.
+ selectOddballzStalkingPoint({cat,stage:unit.stage,random:unit.random,resolveSprite:()=>other},1);
+ if(nearer){
+  const {stage}=unit,corner=cat.field94bf-1,left=!(corner&1),top=!(corner&2);
+  cat.field93a5=s16(stage.width-cat.field93a5);cat.field93a7=s16(stage.height-cat.field93a7);
+  cat.field94bf=1+Number(left)+2*Number(top);
+  cat.field929f=draw(stream)%2?(top?128:0):(left?64:-64);
+  stream.approaches++;
+ }else stream.retreats++;
+ cat.field94b5=0;setLocalStateAndAlign(unit,24);
+ armWalk(cat,stream);
  look(unit,other,stream);
 }
 // Once an update, after the creatures' updates (world.js), with the units in play: nothing with fewer than two. The
 // stream's counters are read by the tests alone: looks (every look, those of the walks too), approaches and
-// retreats (the walks), stayed (global 20 chose not to walk), and for each update a creature had a look or a walk
+// retreats (the walks), and for each update a creature had a look or a walk
 // due without taking one, far (nobody in range, or the creature in the hand) or busy (in a state that does not take
 // it, or too far for a walk).
 export function noticeOddballzCreatures(world,units){
  if(units.length<2)return;
- if(!world.noticed)Object.defineProperty(world,'noticed',{value:{state:((world.random.state??1)^0x4f444442)>>>0,looks:0,approaches:0,retreats:0,stayed:0,far:0,busy:0}});
+ if(!world.noticed)Object.defineProperty(world,'noticed',{value:{state:((world.random.state??1)^0x4f444442)>>>0,looks:0,approaches:0,retreats:0,far:0,busy:0}});
  const stream=world.noticed,N=ODDBALLZ_NOTICE;
  for(const unit of units){
   const {cat}=unit;

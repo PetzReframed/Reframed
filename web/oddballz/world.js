@@ -355,7 +355,7 @@ function bindWorld(w,retainTrace){
   [9,10,11].every(type=>w.list.some(owner=>owner.type===type));
  // 1080:17dc searches the main stage, then the background manager. On a
  // miss it returns the first left eye in the main list, or a null pointer.
- const spritesByType=new Map();
+ const spritesByType=new Map();let spritesListed=-1;
  w.resolveSprite=type=>{
   type=s16(type);
   // Port addition (units.js): with several creatures the stage holds several sprites of types 8 and 14 in an order
@@ -364,8 +364,12 @@ function bindWorld(w,retainTrace){
   // Likewise each creature then has its own eyes (types 12 and 13): the room's are the first unit's.
   if(w.allUnits.length>1&&(type===12||type===13)&&w.cat.eyes)return w.cat.eyes[type-12];
   if(w.allUnits.length>1){
-   // Every other type has one sprite, registered when the stage was made, so the search is done once for a type:
-   // with many creatures the list is several hundred sprites long and every creature asks many times an update.
+   // Every other type has one sprite, so the search is done once for a type: with many creatures the list is
+   // several hundred sprites long and every creature asks many times an update. Only a sprite that was found is
+   // kept, and everything kept is dropped whenever a sprite joins or leaves either list (their order may change;
+   // the first sprite of a type that has only one does not).
+   const size=w.list.length+w.secondarySprites.length;
+   if(size!==spritesListed){spritesByType.clear();spritesListed=size;}
    let found=spritesByType.get(type);
    if(found===undefined){
     found=w.list.find(s=>s.type===type)??w.secondarySprites.find(s=>s.type===type);

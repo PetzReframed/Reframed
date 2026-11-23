@@ -57,7 +57,7 @@ async function play(t,count,updates,{crate=count,creatures=5}={}){
   `${(ms/updates).toFixed(3)} ms an update with ${count} out at the start`);
  t.diagnostic('fingerprint (equal on every run of this seed): '+fingerprint);
  if(w.noticed)t.diagnostic(`noticing (notice.js): ${w.noticed.looks} looks, of which ${w.noticed.approaches} came nearer and ${w.noticed.retreats} backed away`+
-  ` (${w.noticed.stayed} more went to the window-event state and stayed); updates a creature spent due: ${w.noticed.far} with nobody in range, ${w.noticed.busy} in a state that does not take it`);
+  `; updates a creature spent due: ${w.noticed.far} with nobody in range, ${w.noticed.busy} in a state that does not take it`);
  return {stage,units,fingerprint,ms};
 }
 

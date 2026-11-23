@@ -57,8 +57,10 @@ export const oddballzUnitBusy=w=>!!w.unitEntries&&w.crate.out.includes(w.unitEnt
 export const oddballzUnitsOut=world=>world.allUnits?.length>1?world.allUnits.filter(unit=>oddballzUnitBusy(unit)):world.crate?.out?.length?[world]:[];
 // The tray and slot (from 0) of the egg a unit has out: its own selected pair, or the crate's first with one unit.
 export const oddballzUnitEgg=(world,unit)=>world.allUnits?.length>1?{tray:unit.shell.eggTray,slot:unit.shell.eggSlot}:world.crate.out[0];
-// "An egg is out" as the Cat in its egg asks it (1150:2fe3): once a second unit exists, this unit's own egg.
-export const oddballzOwnEggOut=w=>w.allUnits?.length>1?oddballzUnitBusy(w):w.crate.out[0]??null;
+// "An egg is out" as the Cat in its egg asks it (1150:2fe3): for a unit's view, this unit's own egg. A view is asked
+// by its number, not by how many units are listed: the second unit's creature enters its egg state while the unit
+// is being made, before it is on the list, and the first unit's egg, which is out then, is not its own.
+export const oddballzOwnEggOut=w=>w.unit!==undefined||w.allUnits?.length>1?oddballzUnitBusy(w):w.crate.out[0]??null;
 // The creature a toy, a Food owner or the shelf means where the original reads the global Cat. Asked by a creature's
 // own routine: that creature. Asked by the room: the creature that has the toy in its mouth or carries it, or whose
 // eye it is; else the nearest creature that is shown; else the first.

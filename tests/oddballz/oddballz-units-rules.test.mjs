@@ -286,8 +286,8 @@ test('Oddballz units: a creature that is due notices another: it looks at it, ba
  assert.ok(N.calm.includes(looker.cat.gs.state),'it looked in a calm state: global '+looker.cat.gs.state);
  assert.ok(looker.cat.noticeWait>=N.wait&&looker.cat.noticeWait<N.wait+N.spread,'the next look is 450 to 900 updates away: '+looker.cat.noticeWait);
  assert.notEqual(looker.resolveSprite(33),seen,'no sprite type answers with the other creature');
- // Global 20 walks when its own roll against slider 1 says so: at 100 it always does.
- for(const {cat} of units)cat.sliders[1].setValue(100);
+ // A walk does not depend on global 20's own roll against Energy, which at 50 says stay one time in two.
+ for(const {cat} of units)cat.sliders[1].setValue(50);
  // Backing away, from a state a walk may leave or at the moment idle chooses what to do next: global 20 and the
  // corner across from the other creature.
  const shy=notice(2,2,4000),feared=mate(shy).cat;
@@ -295,6 +295,7 @@ test('Oddballz units: a creature that is due notices another: it looks at it, ba
  assert.ok(shy.cat.gs.state===20&&[24,25].includes(shy.cat.sm.state),unitsState(w));
  assert.equal(shy.cat.field93a5>half,feared.middle.x<half,'the far side from the other creature');
  assert.equal(shy.cat.noticed,feared);
+ assert.deepEqual({...shy.resolveSprite(6).middle},{x:shy.cat.field93a5,y:shy.cat.field93a7},'its own destination point stands there');
  // Coming nearer: the same walk to the corner on the other creature's side.
  const bold=notice(1,1,4000),liked=mate(bold).cat;
  assert.ok(bold.cat.gs.state===20&&[24,25].includes(bold.cat.sm.state),unitsState(w));

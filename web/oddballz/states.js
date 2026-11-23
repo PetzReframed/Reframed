@@ -657,7 +657,7 @@ function setState(w,next){setLocalStateAndAlign(w,next);}
 export function enterOddballzMagnetContact(w){
  setLocalStateAndAlign(w,96);
 }
-function setLocalStateAndAlign(w,next){
+export function setLocalStateAndAlign(w,next){
  setOddballzState(w.cat.sm,next,(state,enter,leave)=>stateHandler(w,state,enter,leave));
  // 10c0:3b0e tests the requested state after it enters. These four
  // handlers retain their own swing and angle controls on return.
