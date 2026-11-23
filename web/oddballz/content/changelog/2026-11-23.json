@@ -43,6 +43,10 @@
     {
       "type": "add",
       "message": "You can keep more than one egg of a breed. In File > Local Files > Egg Profiles, choose an egg and press Copy Egg: a second egg of that breed appears in the egg tray, in the first free place after the game's own eggs. A copy starts as a fresh egg and grows up by itself, with its own name, coat, lessons and Egg Info page, and it is still there the next time you play. Make as many copies as you like: the crate gets another tray when one fills up. Delete in the same list removes a copy for good, and Backup carries your copies. Two Oddballz of one breed that are out together are each other's OddLove."
+    },
+    {
+      "type": "add",
+      "message": "Every Oddball that is out has its own pair of eyes now, so several can lose their eyes at the same time. A loose eye belongs to the nearest Oddball that is missing one on that side, even when it came from another: it heads for that one, and that one takes it. Nobody ends up with a third eye, and no eye is left without an owner."
     }
   ]
 }
