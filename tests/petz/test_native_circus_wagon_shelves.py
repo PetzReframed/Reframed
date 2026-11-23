@@ -24,7 +24,7 @@ BODIES = {
 class CircusWagonSource(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.game=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+        cls.game=Path(os.environ.get('PETZ_GAME_DIR',''))
         cls.path=cls.game/'Resource/Area/Circus.env'
         if not cls.path.exists(): raise unittest.SkipTest('Original Circus.env required')
         cls.pe=pefile.PE(str(cls.path));cls.exe=pefile.PE(str(cls.game/'Petz 5.exe'))

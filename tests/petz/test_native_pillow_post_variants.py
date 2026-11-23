@@ -42,7 +42,7 @@ BODIES={'Burlap Scratching Post': [(4368, 257, 'cbf11993f9932a28a006f5b2954d28ee
 class PillowPostVariantsSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.root=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+  cls.root=Path(os.environ.get('PETZ_GAME_DIR',''))
   if not (cls.root/'Petz 5.exe').is_file():raise unittest.SkipTest('Original game modules required')
   cls.exe=pefile.PE(str(cls.root/'Petz 5.exe'));cls.exports={s.ordinal:s.address+0x400000 for s in cls.exe.DIRECTORY_ENTRY_EXPORT.symbols};cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def module(self,name):return pefile.PE(str(self.root/'Resource/Toyz'/(name+'.toy')))

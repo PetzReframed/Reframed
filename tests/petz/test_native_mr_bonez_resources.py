@@ -36,7 +36,7 @@ class MrBonezResources(unittest.TestCase):
             self.assertFalse({r['name'] for r in other['resources']} & {r['name'] for r in INVENTORY[0]['resources']})
 
     def test_inventory_matches_original_module_and_browser(self):
-        path = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')) / 'Resource/Petz 5 Rez.dll'
+        path = Path(os.environ.get('PETZ_GAME_DIR', '')) / 'Resource/Petz 5 Rez.dll'
         if not path.is_file():
             self.skipTest('Original resource module required')
         pe = PeFile(path)

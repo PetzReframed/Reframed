@@ -7,7 +7,7 @@ from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 class ScratchingPostEvidence(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.root=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+  cls.root=Path(os.environ.get('PETZ_GAME_DIR',''))
   if not (cls.root/'Petz 5.exe').is_file():raise unittest.SkipTest('Original game required')
   cls.exe=pefile.PE(str(cls.root/'Petz 5.exe'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,pe,rva,size):return [f'{i.mnemonic} {i.op_str}' for i in self.md.disasm(pe.get_data(rva,size),pe.OPTIONAL_HEADER.ImageBase+rva)]

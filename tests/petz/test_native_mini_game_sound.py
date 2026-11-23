@@ -9,7 +9,7 @@ from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 class NativeMiniGameSoundEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        path = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')) / 'Petz 5.exe'
+        path = Path(os.environ.get('PETZ_GAME_DIR', '')) / 'Petz 5.exe'
         if not path.is_file():
             raise unittest.SkipTest('Original executable required')
         cls.exe = pefile.PE(str(path))

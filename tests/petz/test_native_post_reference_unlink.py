@@ -9,7 +9,7 @@ import pefile
 class PostReferenceUnlink(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.root=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+  cls.root=Path(os.environ.get('PETZ_GAME_DIR',''))
   if not (cls.root/'Petz 5.exe').is_file():raise unittest.SkipTest('Original game required')
   cls.exe=pefile.PE(str(cls.root/'Petz 5.exe'))
  def test_original_post_head_imports_and_adjusted_destructor(self):

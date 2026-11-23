@@ -28,7 +28,7 @@ BODIES = {
 class NativeMiniGameInitializationEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        path=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Petz 5.exe'
+        path=Path(os.environ.get('PETZ_GAME_DIR',''))/'Petz 5.exe'
         if not path.is_file(): raise unittest.SkipTest('Original executable required')
         cls.pe=pefile.PE(str(path));cls.ops={}
         for start,(size,_) in BODIES.items():
