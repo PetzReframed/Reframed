@@ -85,7 +85,11 @@ read by people who never saw the conversation that produced it.
 - No private details: personal names, user names, e-mail addresses, private
   host names.
 - Describe a test pet by its role, species and sex, not by a saved pet's name.
+- Do not cite a crash or bug report by its ID (`RF-…`): the reports are not kept
+  where a reader could look them up. Describe the failure instead: what failed,
+  where, and under which conditions.
 - Request history belongs in the pull request conversation, not in the tree.
+- Text files use LF line endings (`.gitattributes`); write new files with LF.
 
 ## No machine paths
 
