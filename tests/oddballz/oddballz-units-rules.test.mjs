@@ -15,7 +15,7 @@ import {applyOddballzFastBallContacts} from '../../web/oddballz/metal-ball-conta
 import {setOddballzPhysicalHolder} from '../../web/oddballz/physical-owner.js';
 import {oddballzCreaturePickupReaches,setOddballzGlobal,ODDBALLZ_GLOBAL} from '../../web/oddballz/states.js';
 import {clearOddballzScript} from '../../web/oddballz/script.js';
-import {oddballzEggsAtHome,setOddballzSpriteRect} from '../../web/oddballz/egg.js';
+import {moveOddballzSprite,oddballzEggsAtHome,setOddballzSpriteRect} from '../../web/oddballz/egg.js';
 
 const PAIR=UNITS_EGGS.slice(0,2),[FIRST,SECOND]=PAIR.map(row=>row[1]);
 const TIMING={glide:8,grubOffer:90,stroke:48,strokeRun:8,strokeStep:3};
@@ -167,6 +167,30 @@ test('Oddballz units: each creature goes back through the funnel to its own slot
  for(const unit of w.allUnits)if(unit!==again)assert.equal(oddballzUnitBusy(unit),false);
 });
 
+test('Oddballz units: each creature walks to a point of its own, and the first goes home through the funnel while the second keeps walking',present,async t=>{
+ const stage=await twoOut(t),{w,step,units:[a,b]}=stage;
+ // The destination point of a walk to a place (Utility 6): the first creature's is the stage's own, the second's is
+ // its own hidden sprite, which is not on the stage's list.
+ const points=[a.resolveSprite(6),b.resolveSprite(6)];
+ assert.equal(points[0],w.resolveSprite(6));assert.notEqual(points[1],points[0]);
+ assert.deepEqual([points[1].type,points[1].shown,points[1].holder,w.list.includes(points[1])],[6,0,null,false]);
+ moveOddballzSprite(points[0],200,300,w.stage);moveOddballzSprite(points[1],900,500,w.stage);
+ assert.deepEqual([{...points[0].middle},{...points[1].middle}],[{x:200,y:300},{x:900,y:500}]);
+ // The first creature is sent home (response 99: the walk to the point above the funnel, then the jump) while the
+ // second keeps starting walks to a corner (the window event's state, which walks at Energy 100). With one point
+ // for both, each of those walks moved the place the first one was walking to.
+ b.cat.sliders[1].setValue(100);
+ clearOddballzScript(a.cat.being.sprite,1,a.cat.being.body);a.cat.request=1;setOddballzGlobal(a,ODDBALLZ_GLOBAL.egg);
+ let updates=0,walks=0;
+ while(oddballzUnitBusy(a)&&updates<6000){
+  if(updates%60===0&&b.cat.held!==1&&[5,7,9].includes(b.cat.gs.state)){setOddballzGlobal(b,20);walks+=Number(b.cat.sm.state===24);}
+  step();updates++;
+ }
+ assert.equal(oddballzUnitBusy(a),false,`the first creature did not reach its egg in ${updates} updates while the second walked ${walks} times; `+unitsState(w));
+ assert.deepEqual([a.cat.inEgg,a.cat.shown,b.cat.inEgg,b.cat.shown,w.crate.out.length],[1,0,0,1,1]);
+ t.diagnostic(`the first creature was home after ${updates} updates; the second started ${walks} walks to a corner meanwhile`);
+});
+
 test('Oddballz units: a creature that is due notices another: it looks at it, backs away to the far corner or comes to its side, and never targets it',present,async t=>{
  const stage=await twoOut(t),{w,step,units}=stage,half=w.stage.width/2,[a,b]=units,N=ODDBALLZ_NOTICE;
  const mate=unit=>unit===a?b:a,counted=()=>[w.noticed.looks,w.noticed.approaches,w.noticed.retreats];
@@ -178,7 +202,7 @@ test('Oddballz units: a creature that is due notices another: it looks at it, ba
   for(let update=0;update<limit;update++){
    const dx=a.cat.middle.x-b.cat.middle.x,dy=a.cat.middle.y-b.cat.middle.y;
    if(dx*dx+dy*dy>300*300&&a.cat.held!==1&&b.cat.held!==1){a.centreCat(560,480);b.centreCat(720,480);}
-   if(update%250===0)for(const {cat} of units){cat.noticeWait=-1;cat.noticeKind=kind;}
+   if(update%250===0)for(const {cat} of units){cat.noticeWait=-1;cat.noticeKind=kind;cat.noticeTried=0;}
    const before=units.map(({cat})=>cat.noticeWait);
    step();
    if(counted()[counter]>was)return units.find(({cat},i)=>cat.noticeWait>0&&before[i]<0);

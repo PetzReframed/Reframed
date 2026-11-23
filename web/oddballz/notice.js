@@ -18,9 +18,10 @@ import {selectOddballzStalkingPoint} from './attacking.js';
 import {setOddballzGlobal} from './states.js';
 // wait, spread: a creature's next notice is due after wait + (0 .. spread-1) updates out of its egg: 450 to 900
 // updates are 13.5 to 27 seconds at 30 ms, and with the wait for a moment it may be taken, a notice about every 15
-// to 30 seconds while another creature is near. range: how far the other may be, in stage pixels between their
-// stored points. look, approach: of 100 notices, how many only look and how many also come nearer; the rest back
-// away.
+// to 30 seconds while another creature is in sight. range: how far the other may be for a look, in stage pixels
+// between their stored points: most of a playpen (a stage of 1280 by 757 is 1487 from corner to corner).
+// walkRange: how far it may be for a walk. look, approach: of 100 notices, how many only look and how many also
+// come nearer; the rest back away.
 // calm: the global states in which a creature that is due looks at once. They are the states of a creature that is
 // awake and on the floor with its mouth and eyes not at work: idling (5), the walk to a place for an action (7, the
 // program's "moment"), lazy (9), snub (10), ignore (11), grooming (12), affectionate (13), love (14), the window
@@ -30,22 +31,25 @@ import {setOddballzGlobal} from './states.js';
 // walk: the global states a creature that is due for a walk leaves for global 20, with nothing in its mouth: idling,
 // the walk to a place, lazy; and at the moment idle chooses what to do next (takeOddballzNoticeAtIdle). climbing:
 // the local states of an idle exploration in the air or on an edge, which a walk waits out. After patience updates
-// without such a moment a walk is a look instead. lookRate: the head's rate, as the original's looks at a toy (3000).
-export const ODDBALLZ_NOTICE=Object.freeze({wait:450,spread:451,range:420,look:70,approach:15,
+// with the other in sight and no such moment, a walk is a look instead (the updates with nobody in sight do not
+// count: two creatures are often far apart for longer than that). lookRate: the head's rate, as the original's looks
+// at a toy (3000).
+export const ODDBALLZ_NOTICE=Object.freeze({wait:450,spread:451,range:900,walkRange:700,look:70,approach:15,
  calm:Object.freeze([5,7,9,10,11,12,13,14,20,29,36,37,41]),walk:Object.freeze([5,7,9]),climbing:Object.freeze([16,17,18,19,20,27]),
- patience:300,lookRate:3000});
+ patience:450,lookRate:3000});
 const s16=value=>value<<16>>16;
 function draw(stream){stream.state=(Math.imul(stream.state,1103515245)+12345)>>>0;return stream.state>>>16&0x7fff;}
-// The next notice of a creature: when (noticeWait counts down, and below zero counts how long it has been due) and
-// of which kind (noticeKind: 0 look, 1 come nearer, 2 back away).
+// The next notice of a creature: when (noticeWait counts down, and below zero counts how long it has been due), of
+// which kind (noticeKind: 0 look, 1 come nearer, 2 back away), and how many updates it has been due with another
+// creature in sight (noticeTried).
 function arm(cat,stream){
- cat.noticeWait=ODDBALLZ_NOTICE.wait+draw(stream)%ODDBALLZ_NOTICE.spread;
+ cat.noticeWait=ODDBALLZ_NOTICE.wait+draw(stream)%ODDBALLZ_NOTICE.spread;cat.noticeTried=0;
  const kind=draw(stream)%100;
  cat.noticeKind=kind<ODDBALLZ_NOTICE.look?0:kind<ODDBALLZ_NOTICE.look+ODDBALLZ_NOTICE.approach?1:2;
 }
 // The nearest other creature that is shown and out of its egg, within range.
-function nearest(units,cat){
- let other=null,least=ODDBALLZ_NOTICE.range*ODDBALLZ_NOTICE.range;
+function nearest(units,cat,range){
+ let other=null,least=range*range;
  for(const {cat:near} of units){
   if(near===cat||!near.shown||near.inEgg)continue;
   const dx=near.middle.x-cat.middle.x,dy=near.middle.y-cat.middle.y,distance=dx*dx+dy*dy;
@@ -81,7 +85,7 @@ function walk(unit,other,stream,global){
 // Once an update, after the creatures' updates (world.js), with the units in play: nothing with fewer than two. The
 // stream's counters are read by the tests alone: looks (every notice taken), approaches and retreats (the walks
 // among them), stayed (global 20 chose not to walk), and for each update a creature spent due without taking it, far
-// (nobody in range, or the creature in the hand) or busy (in a state that does not take it).
+// (nobody in range, or the creature in the hand) or busy (in a state that does not take it, or too far for a walk).
 export function noticeOddballzCreatures(world,units){
  if(units.length<2)return;
  if(!world.noticed)Object.defineProperty(world,'noticed',{value:{state:((world.random.state??1)^0x4f444442)>>>0,looks:0,approaches:0,retreats:0,stayed:0,far:0,busy:0}});
@@ -97,11 +101,13 @@ export function noticeOddballzCreatures(world,units){
   if(cat.noticeWait===undefined)arm(cat,stream);
   if(cat.noticeWait-->0)continue;
   // Due: taken at the first update the creature may take it.
-  const other=free(cat)?nearest(units,cat):null;
+  const other=free(cat)?nearest(units,cat,N.range):null;
   if(!other){stream.far++;continue;}
   const state=cat.gs.state;
-  if(cat.noticeKind!==0&&-cat.noticeWait<=N.patience){
-   if(N.walk.includes(state)&&!N.climbing.includes(cat.sm.state)&&!cat.attachedType)walk(unit,other,stream,next=>setOddballzGlobal(unit,next));
+  cat.noticeTried=(cat.noticeTried??0)+1;
+  if(cat.noticeKind!==0&&cat.noticeTried<=N.patience){
+   const near=nearest(units,cat,N.walkRange);
+   if(near&&N.walk.includes(state)&&!N.climbing.includes(cat.sm.state)&&!cat.attachedType)walk(unit,near,stream,next=>setOddballzGlobal(unit,next));
    else stream.busy++;
   }else if(N.calm.includes(state))look(unit,other,stream);
   else stream.busy++;
@@ -114,7 +120,7 @@ export function takeOddballzNoticeAtIdle(w,global){
  if(w.unit===undefined)return false;
  const {cat}=w,units=w.units;
  if(units.length<2||!(cat.noticeWait<0)||!cat.noticeKind||!free(cat))return false;
- const other=nearest(units,cat);
+ const other=nearest(units,cat,ODDBALLZ_NOTICE.walkRange);
  if(!other)return false;
  walk(w,other,w.noticed,global);
  return true;
