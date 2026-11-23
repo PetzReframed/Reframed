@@ -394,8 +394,8 @@ export function createOddballzShelfSound(resources,output,random,readTicks=()=>M
  let shell;
  function bindShell(target){
   // +214 is the original's "this program is in front" word (WM_ACTIVATEAPP, 11b0:3102): with it clear the program
-  // starts no sound. Port deviation (owner, 2026-11-21: "The game still wont play sounds when I move to other
-  // windows / tabs, fix it"): the word no longer follows the browser window's focus or the tab's visibility. It is
+  // starts no sound. Port deviation (the game goes on sounding in another window or
+  // tab): the word no longer follows the browser window's focus or the tab's visibility. It is
   // set for as long as the page has a sounding output, so the game goes on starting its sounds in the background;
   // whether they are heard there is Sound Options' "Mute when the game is in the background" (the output's last
   // gain: shared/browser-sound-output.js). The pointer's own word (target.active, input.js) still follows the focus.

@@ -6,7 +6,7 @@
 // press anywhere on the crate takes it out; it then becomes the egg of the slot under the pointer.
 import {oddballzPressed,oddballzReleased} from './input.js';
 import {x87Double,x87Round,x87Mul,x87Store} from './raster.js';
-import {oddballzUnitBusy,oddballzUnits,tellOddballzCreatures} from './units.js';
+import {oddballzUnitBusy,oddballzUnits} from './units.js';
 const s16=v=>(v<<16)>>16,half=(a,b)=>Math.trunc((a+b)/2),inside=(r,x,y)=>!(x<r.left||r.right<x||y<r.top||r.bottom<y);
 // The program's constants (DS:42xx, DS:45xx): its 15-digit pi, 2 pi and pi / 2 (as M4's turning tables), the speed
 // below which a sprite stops (0.5), the base friction (0.85; the egg's 0.95), the fastest throw (200.0f), the fastest
@@ -452,7 +452,11 @@ export function pointOddballzEgg(egg,w){
   if(taken.rect)setOddballzSpriteRect(egg,taken.rect,stage);
  }
 }
-// The egg's update (+0xf4, 1158:0608).
+// The egg's update (+0xf4, 1158:0608). Its events (0x25 taken out of the crate, 0x26 back in it, 0x27 grabbed, 0x28
+// let go, 0x29 thrown) are queued for the Cat (10e0:2a94), which in the original is always the creature of the one
+// egg. Port addition (units.js): w is the egg's own unit, and only its creature is told. The Brain's common answer
+// to 0x28 is response 101, the hatch (states.js applyOddballzBaseResponse); told of another unit's egg, a creature
+// at home in its own egg would hatch inside the crate.
 export function updateOddballzEgg(egg,w){
  const {shell,stage,random}=w,e=oddballzSpriteEdges(egg);
  if(egg.holder===null)updateOddballzSprite(egg,shell,stage,random);
@@ -461,26 +465,26 @@ export function updateOddballzEgg(egg,w){
   const voice=random.next()%2===1?0xb1:0xb0;
   w.note('creature sound list',egg.code);w.note('sound',voice);w.playEggVoice?.(egg.code,voice);
   w.note('sound',0x62);w.playEggSound?.(0x62);
-  if(egg.was.field7e49||!egg.field7e49){w.cursor(5,1);tellOddballzCreatures(w,0x25);}
+  if(egg.was.field7e49||!egg.field7e49){w.cursor(5,1);w.event(0x25);}
  }else if(e.enteredHolder){
-  returnOddballzEgg(w.crate,shell.eggTray,shell.eggSlot,w);w.note('sound',99);w.playEggSound?.(99);w.cursor(0,0);tellOddballzCreatures(w,0x26);
+  returnOddballzEgg(w.crate,shell.eggTray,shell.eggSlot,w);w.note('sound',99);w.playEggSound?.(99);w.cursor(0,0);w.event(0x26);
  }else if(e.dropped){
   w.cursor(0,0);
   if(egg.speed<=ODDBALLZ_SPRITE_PHYSICS.dropMost){
-   if(!oddballzNearFunnel(currentShelfRect(w),egg.middle.x,egg.middle.y))tellOddballzCreatures(w,0x28);
+   if(!oddballzNearFunnel(currentShelfRect(w),egg.middle.x,egg.middle.y))w.event(0x28);
    else{
     clearOddballzFilmstrip(egg.player);for(const name of ODDBALLZ_EGG_FUNNEL_FRAMES)queueOddballzFilmstrip(egg.player,name);
     w.crate.funnelBusy=1;egg.takeable=0;egg.falling=1;w.crate.tray=shell.eggTray<0?w.crate.tray:shell.eggTray;egg.fall=1;egg.z=ODDBALLZ_Z.fallingIntoFunnel;
    }
    egg.speed=0;
-  }else tellOddballzCreatures(w,0x29);
+  }else w.event(0x29);
  // 1158:0608 rechecks +158 inside the three-edge release arm. The
  // other two release edges suppress grabbing but do not drop the egg.
  }else if(!e.droppedRight&&(egg.was.field7e47||!egg.field7e47)&&(e.grabbed||e.grabbedRight)){
   clearOddballzFilmstrip(egg.player);queueOddballzFilmstrip(egg.player,'GrabbedA');
   if(e.grabbed){
    w.cursor(5,1);const voice=random.next()%2===1?0xb1:0xb0;
-   w.note('sound',voice);w.playEggSound?.(voice);tellOddballzCreatures(w,0x27);
+   w.note('sound',voice);w.playEggSound?.(voice);w.event(0x27);
   }
  }
  if(egg.holder===null){

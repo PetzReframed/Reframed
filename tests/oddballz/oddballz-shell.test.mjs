@@ -235,7 +235,7 @@ test('the Oddballz reset removes every piece of Oddballz data and nothing of Pet
  await assert.rejects(resetOddballzStorage({storage:origin.storage,indexedDB:blocked,cacheStorage:null}),/in use by another tab/);
 });
 
-// The page shows no development status (owner, 2026-11-21): the status file's milestone goes to the version record only.
+// The page shows no development status: the status file's milestone goes to the version record only.
 test('the page shows no development status and writes its version record',async()=>{
  assert.deepEqual(STATUS,{format:'oddballz-status-v1',milestone:6,milestones:12,name:'Hatching and hands'});
  const origin=memoryOrigin(),doc=page();

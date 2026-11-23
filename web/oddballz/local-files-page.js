@@ -1,5 +1,5 @@
-// File > Local Files... in Oddballz (port addition; owner, 2026-11-21: "You should use the same system", the same
-// Local Files window as Petz 5 and no look-alike). The window is Petz 5's own, ../shared/browser-local-files-window.js:
+// File > Local Files... in Oddballz (port addition: the same system and the same
+// Local Files window as Petz 5, and no look-alike). The window is Petz 5's own, ../shared/browser-local-files-window.js:
 // its frame, its two lists, Upload..., Download, Rename, Delete, the questions, the keys, the results list and the
 // layout. This module is Oddballz's part of it: the folders (local-files-types.js) and what each action does here.
 // Like every window of the page it does not stop the playpen, and a press beside it is the playpen's (style.css lets
@@ -35,7 +35,7 @@
 // Palettes: the player's colour palettes for the playpen, kept in the Local Files store (local-files-types.js: the
 // file Petz 5's Palettes folder takes). The original has one palette for all it draws, so one palette is used at a
 // time, for the whole playpen: the ticked one.
-// As Petz 5's Palettes folder (owner, 2026-11-22: "Like Petz 5"), a change is used from the next start of the game:
+// As in Petz 5's Palettes folder, a change is used from the next start of the game:
 // the running playpen keeps the colours it started with, and a row whose state is not the running game's says
 // "(after reload)", as a picture's of Skinz and Toyz does.
 // - Upload... or a drop of a 256-colour BMP stores it and ticks it. A name the folder already has is refused.

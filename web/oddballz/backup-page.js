@@ -1,5 +1,5 @@
-// File > Back Up... and File > Restore... on the Oddballz page (port additions; owner, 2026-11-22: "Same Back Up /
-// Restore as Petz 5"). The window is Petz 5's own (../shared/browser-player-transfer-panel.js: its description, the
+// File > Back Up... and File > Restore... on the Oddballz page (port additions: the same Back Up and
+// Restore as Petz 5's). The window is Petz 5's own (../shared/browser-player-transfer-panel.js: its description, the
 // Download button, which makes the backup when it is pressed, the file box and "Restore and reload"), opened in the
 // middle of the game area, moved by its caption, beside the running
 // playpen and never over it as a modal dialog: like every window here it stops nothing. Before the start (and after a
@@ -14,7 +14,7 @@
 //   is good the running playpen makes its last save and writes nothing more (its saves would cover what is restored);
 //   the stores are written (backup.js) and the page is loaded again, with or without a failure. The page that starts
 //   next says what was restored.
-// The backup reminder (port addition; owner, 2026-11-23) is Petz 5's too (../shared/browser-backup-reminder.js): while
+// The backup reminder (port addition) is Petz 5's too (../shared/browser-backup-reminder.js): while
 // the playpen runs, a window in the game area that stops nothing, with Download (this page's backUp), the time until
 // the next one and "Don't show this again". That box turns Options > Backup reminders off (command 61610; on by
 // default, ticked while it is on), and the row turns the reminders on again. Both choices are kept in Oddballz's

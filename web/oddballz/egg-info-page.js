@@ -5,7 +5,7 @@ const canWriteEggInfo=scene=>typeof scene.writeEggInfo==='function'&&scene.canWr
 
 // Dialog 602 is a modal dialog of the original, opened from inside its timer handler (11b0:286e); the dialog's message
 // loop still delivers the timer, so the playpen runs on under it. Here it is a window over the running game (app.js
-// manageOddballzDialogs; owner, 2026-11-21: "All menus should not stop the game"). Its shell command is consumed
+// manageOddballzDialogs: no menu or window stops the game). Its shell command is consumed
 // before the browser starts its asynchronous resource read.
 export function bindOddballzEggInfo(doc,world,t,loadData,createBook=createOddballzEggInfo){
  const get=id=>doc.getElementById('egg-info-'+id);

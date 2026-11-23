@@ -15,7 +15,7 @@ a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 /* The dialogs are classic Windows dialogs laid out from their original templates (classic-dialogs.js, with the look and
    layout of shared/browser-classic-dialog-style.js and browser-classic-dialog-layout.js); only what their content needs
    beside that is here. */
-/* No dialog stops the playpen (owner, 2026-11-21): each is opened as a window over the running game, not as a modal
+/* No dialog stops the playpen: each is opened as a window over the running game, not as a modal
    dialog (app.js manageOddballzDialogs). The one opened or pressed last is on top (--odd-layer is its place in that
    order; the layout's own z-index is the same for all). A dialog without a template has no place of its own: the
    middle of the browser window, where a modal dialog stood. The Picture Gallery's dialog and the layer Petz 5's panels

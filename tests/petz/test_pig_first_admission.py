@@ -5,10 +5,10 @@ from tests.petz.pig_first_admission import finish_attempt, resident_pet, steady_
 
 class FirstAdmissionTests(unittest.TestCase):
     def test_case_door_state14_in_current_area_is_still_awaiting_admission(self):
-        door = {'name': 'Pigo', 'id': 71, 'inArea': True, 'state': 14, 'flags': 0}
-        self.assertIsNone(resident_pet({'pets': [door]}, 'Pigo'))
+        door = {'name': 'Sow', 'id': 71, 'inArea': True, 'state': 14, 'flags': 0}
+        self.assertIsNone(resident_pet({'pets': [door]}, 'Sow'))
         out = dict(door, state=3)
-        self.assertIs(resident_pet({'pets': [door, out]}, 'Pigo'), out)
+        self.assertIs(resident_pet({'pets': [door, out]}, 'Sow'), out)
 
     def test_readonly_namesake_cannot_confirm_writable_pet_or_piglet(self):
         for name, newborn in [('Control', 0), ('Piglet', 1)]:
@@ -19,7 +19,7 @@ class FirstAdmissionTests(unittest.TestCase):
             self.assertIs(resident_pet({'pets': [actor, live]}, name), live)
 
     def test_residency_requires_named_active_pet_in_current_area_for_any_species(self):
-        for name in ('Pigo', 'Bunny'):
+        for name in ('Sow', 'Bunny'):
             pets = [{'name': name, 'inArea': True, 'state': state, 'flags': 0} for state in (13, 15, 16)]
             pets.extend([{'name': name, 'inArea': False, 'state': 3, 'flags': 0},
                          {'name': 'other', 'inArea': True, 'state': 3, 'flags': 0},
@@ -53,7 +53,7 @@ class FirstAdmissionTests(unittest.TestCase):
         self.assertIsNone(incomplete['firstObservedNewContentMs'])
         self.assertIsNone(incomplete['residentObservedMs'])
         next_frame = {'click': 1020, 'before': 24, 'next': {'time': 1120, 'frames': 26}}
-        resident = {'name': 'Pigo', 'inArea': True, 'state': 3}
+        resident = {'name': 'Sow', 'inArea': True, 'state': 3}
         confirmed = finish_attempt(next_frame, {'time': 1330}, resident)
         self.assertEqual((confirmed['firstObservedNewContentMs'], confirmed['residentObservedMs'],
                           confirmed['framesAtFirstObservation'], confirmed['resident']), (100, 310, 26, resident))

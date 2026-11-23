@@ -63,7 +63,7 @@ test('Back Up... and Restore... end the File menu after a separator, as Petz 5\'
  assert.match(commands,/<button type="button" id="oddballz-backup" aria-haspopup="dialog" data-i18n="oddballz\.file\.backUp" hidden>Backup\.\.\.<\/button>\s*<button type="button" id="oddballz-restore" aria-haspopup="dialog" data-i18n="oddballz\.file\.restore" hidden>Restore\.\.\.<\/button>/);
  // Worded as Petz 5 words its rows (the action's name and three full stops).
  assert.deepEqual([english['oddballz.file.backUp'],english['oddballz.file.restore']],[english['action.backup']+'...',english['action.restore']+'...']);
- assert.equal(english['action.backup'],'Backup','the feature\'s name is one word (owner, 2026-11-23)');
+ assert.equal(english['action.backup'],'Backup','the feature\'s name is one word');
  for(const key of ['oddballz.backup.title','oddballz.restore.title','oddballz.backup.none','oddballz.backup.eggs','oddballz.backup.settings','oddballz.backup.complete','oddballz.restore.complete','oddballz.restore.failed','oddballz.count.song','oddballz.backup.leftOutRows','oddballz.backup.leftOutSongs'])assert.ok(english[key],key);
  // The page binds them before its menu bar, at its first picture; the window is the one Petz 5 uses.
  const app=read('app.js'),source=read('backup-page.js');
@@ -90,9 +90,9 @@ test('the page shows the two commands and opens Petz 5\'s transfer window beside
  const dialog=f.dialog();
  assert.deepEqual([dialog.opened,dialog.dataset.playerTransfer,seen[0]===dialog],[['beside'],'backup',true]);
  assert.ok(f.all().some(node=>node.textContent===english['oddballz.backup.title']));
- // Nothing is made when the window opens (owner, 2026-11-23): nothing is read and no line says so.
+ // Nothing is made when the window opens: nothing is read and no line says so.
  await settle();assert.deepEqual(p.log,[]);assert.equal(f.all().some(node=>node.textContent===english['transfer.preparing']),false);
- // The one bottom button is "Download" (owner, 2026-11-22), a classic push button; the window has no "Close" button
+ // The one bottom button is "Download", a classic push button; the window has no "Close" button
  // (its caption's close box and Escape close it) and no choice of game to export for. Its caption moves it.
  const download=f.all().find(node=>node.textContent===english['transfer.download']);
  assert.deepEqual([download.tag,download.type,download.className,download.disabled,download.parentElement.className],['button','button','nd-push',false,'nd-msg-buttons']);
@@ -226,7 +226,7 @@ test('the page\'s stores are the game\'s own and none is made for the asking',as
  assert.deepEqual(origin.snapshot().databases.map(([name])=>name),['oddballz.game.v1']);
 });
 
-// The backup reminder (owner, 2026-11-23): Petz 5's window (web/shared/browser-backup-reminder.js, whose own tests are
+// The backup reminder: Petz 5's window (web/shared/browser-backup-reminder.js, whose own tests are
 // tests/shared/browser-backup-reminder.test.mjs) on this page, and Oddballz's row for it in the Options menu.
 test('Options > Backup reminders is a kept option, on by default, whose row follows Draw name tags on Oddballz',()=>{
  const options=ODDBALLZ_MENU.find(menu=>menu.text==='&Options').rows;

@@ -4,8 +4,8 @@ import {getNativeGoalRegistry} from '/petz/native-behavior-registry.js';
 export function begin(R){
  if(globalThis.__pigSelectedEpisode||globalThis.__pigRootProbe)throw Error('Existing Pig observer');
  const{world,heap,manager}=R.owners,text=p=>String.fromCharCode(...heap.bytes(p)).split('\0')[0];
- const actors=manager.actors.slice(0,manager.actorCount).filter(a=>a&&getNativeBreedVtableEvidence(a.execution.field0)?.name==='Pig.dog'&&text(a.execution.field4b64.field5bbb4.field8)==='Piggey');
- if(actors.length!==1)throw Error('Exactly original Piggey required');
+ const actors=manager.actors.slice(0,manager.actorCount).filter(a=>a&&getNativeBreedVtableEvidence(a.execution.field0)?.name==='Pig.dog'&&text(a.execution.field4b64.field5bbb4.field8)==='Sow');
+ if(actors.length!==1)throw Error('Exactly one built sow required');
  const actor=actors[0],allocation=heap.owner(actor),scene=world.global66a820,shell=world.getShlGlobals(),registry=getNativeGoalRegistry(world);
  const rows=Array.from({length:registry.field4},(_,i)=>registry.field0[i]).filter(d=>d?.field0?.rva===0x8e08&&d.field0.module===actor.execution.field0.module);if(rows.length!==1)throw Error('Exact Pig Rooting descriptor');
  const validResident=()=>{if(!manager.actors.slice(0,manager.actorCount).includes(actor)||heap.owner(actor)!==allocation)return false;const s=actor.execution;return world.global66a820===scene&&s.field3b58?.fieldc===scene&&!(s.flag1c8&255)&&!(s.flag3e0c&255)&&![13,14,15,16].includes(s.field3d04);};

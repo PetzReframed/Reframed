@@ -77,7 +77,7 @@ class ArabiaScarabEvidence(unittest.TestCase):
   if len(seen)==7:
    # Gifts per 10,000 host creations: Arabia 1; the others 500, 600 and 1,000. The South Seas' is the lowest of them.
    self.assertEqual(sorted(set(seen.values())),[1,500,600,1000]);self.assertEqual(seen[(5,'South Seas')],min(v for k,v in seen.items() if k[1]!='Arabia'))
-  web=Path(__file__).resolve().parents[2]/'web'
+  web=Path(__file__).resolve().parents[2]/'web'/'petz'
   arabia=(web/'native-arabia-lifecycle.js').read_text(encoding='utf-8');south=(web/'native-south-seas-lifecycle.js').read_text(encoding='utf-8')
   # The port's Arabia: the goal gate 5 and the gift gate 100 (always), so 5 * 100 = 500 gifts per 10,000 host creations,
   # the South Seas' own rate (50 * 10; its statements unchanged), with a tenth of its walk-ups.

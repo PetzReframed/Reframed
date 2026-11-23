@@ -1,9 +1,9 @@
 // The Oddballz page (port addition): the game page Petz 5 Reframed has (shared/browser-game-page.js: the game area,
 // the start button with the game's icon, the loading line), in its fill mode: the game area is the whole browser
-// window (owner, 2026-11-21: "Oddballz should always use the full browser size it has"), the menu bar its top edge
+// window (Oddballz always uses the full size its browser window has), the menu bar its top edge
 // and the playpen everything below, so the playpen follows the window's size as the original's window does. A failure
 // opens shared/browser-crash-dialog.js. The build's milestone goes to its version
-// record only (content/status.json; the page shows no development status: owner, 2026-11-21), in its own saved-data
+// record only (content/status.json; the page shows no development status), in its own saved-data
 // namespace (storage.js). Pressing the start button loads the Oddballz bundle (bundle.js, playpen.js, world.js) and
 // makes the playpen in the game window, below the menu bar: the eggs in their crate, one taken out with the pointer,
 // hatching, its creature moving as its scripts move it, the hand as the cursor.
@@ -113,7 +113,7 @@ export const ODDBALLZ_UPDATES_A_FRAME=2;
 // stays on the target supplies the right double click. Distances use the Petz phone adapter's CSS-pixel tolerances.
 export const ODDBALLZ_DOUBLE_TAP_MS=500;
 const TAP_SLOP=10,TAP_REPEAT=24;
-// Port addition (owner, 2026-11-22: a long hold on an Oddball must lift it): the original lifts a creature with the
+// Port addition (a long hold on an Oddball lifts it): the original lifts a creature with the
 // right button (10e0:5b93) and a phone has one finger. As on Petz 5's phone page (browser-application-client-input.js,
 // HOLD and TAP_SLOP), one finger held within TAP_SLOP for this long on a creature the right button would lift there
 // (pointer.js oddballzTouchHoldLifts) becomes the right button, exactly as a second finger makes it: the left button
@@ -130,7 +130,7 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
   };
   const p=playpen.pointer;let mouse=null,screenMouse=null,touchPoint=null;
   // Menus, dialogs and the Sound Options panel can cover an interactive part of the stage. None of them stops the
-  // playpen (owner, 2026-11-21: "All menus should not stop the game"; the original's timer runs under its dialogs
+  // playpen (no menu or window stops the game; the original's timer runs under its dialogs
   // too): what is pressed, moved or lifted over one of them is its own, and everything beside them is the playpen's.
   const overControl=target=>Boolean(target?.closest?.('dialog[open], #oddballz-menubar, [data-browser-options], [data-jukebox]'));
   const dialogs=[eggInfoDialog,generalDialog,eggNameDialog,doc?.getElementById?.('oddballz-about-dialog'),doc?.getElementById?.('oddballz-order-dialog'),doc?.getElementById?.('oddballz-startup-dialog'),doc?.getElementById?.('oddballz-cleanup-dialog'),doc?.getElementById?.('oddballz-photos')].filter(Boolean);
@@ -255,7 +255,7 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
    // A cancelled mouse can lose its grip without a mouseup or a window blur.
    on(win??doc,'pointercancel',e=>{if(e.pointerType==='mouse')reconcileMouseButtons({buttons:0});});
    on(canvas,'contextmenu',e=>e.preventDefault());
-   // Port addition (owner, 2026-11-23): the wheel turns the Flavorizer's open colour list, a row a notch, as its
+   // Port addition: the wheel turns the Flavorizer's open colour list, a row a notch, as its
    // arrows do. The notches wait for the next update (flavor-picker.js), like every other input of the hand.
    on(canvas,'wheel',e=>{if(e.deltaY&&world.flavorPicker?.field7f7b)world.flavorWheel=(world.flavorWheel|0)+Math.sign(e.deltaY);});
    const tapDistance=e=>Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y);
@@ -918,7 +918,7 @@ export function bindOddballzStartupScreens(doc,t,loadBook,policy,urls=globalThis
 
 // How many creatures may be out at once: the deployment's number (the server's ODDBALLZ_MAX_CREATURES, sent with
 // its settings at /api/runtime-config). A page whose server does not say, or whose settings cannot be read, takes
-// the default.
+// the default. Never rejects.
 export async function oddballzMostCreatures(fetch=globalThis.fetch){
  try{
   const {loadUiConfiguration}=await import('../shared/ui-availability.js');
@@ -1123,7 +1123,7 @@ export function bindOddballzMenubar(doc,t=createBrowserI18n().t,win=globalThis.w
 // (shared/browser-options-panels.js) over the game area, with the levels Oddballz's sounds have (shelf-sound.js):
 // Master volume, Oddballz, Toys and effects, Music, Mute, and Mute when the game is in the background. A change sounds
 // at once and is kept; Cancel puts back what the panel opened with. sound is the playpen output's soundOptions.
-// The panel has no Play Sound Effects box (owner, 2026-11-21: "Why sound effects not a slider?": the levels and Mute
+// The panel has no Play Sound Effects box (the levels and Mute
 // already say it): retireOddballzSoundEffectsChoice. The game runs on under the panel, and a press beside it is the
 // playpen's (style.css lets it through the panel's layer).
 // eggVoices (createOddballzNoCreatureMute) adds Oddballz's own box after those, "Mute Oddballz in their eggs", through
@@ -1139,9 +1139,8 @@ export function bindOddballzSoundOptions(doc,t,sound,backgroundMute=null,signal=
  control.hidden=false;
  return panels;
 }
-// Sound Options' "Mute Oddballz in their eggs" (port addition; owner, 2026-11-21: "Add a option to mute sounds that
-// play when there isnt a oddballz pet around", then: it "should just mute the random oddballz noises playing when
-// there isnt any oddballz in the room"). Off by default, kept in Oddballz's preferences (storage: storage.js's). While
+// Sound Options' "Mute Oddballz in their eggs" (port addition): it mutes the random Oddballz noises that play while
+// no Oddball is in the room. Off by default, kept in Oddballz's preferences (storage: storage.js's). While
 // it is ticked, the Oddball kind of sound (the "Oddballz" slider's: files of an egg's own table) is not heard when it
 // starts while the creature is in its egg (states.js oddballzCatInEgg: the egg in the crate, in the hand, or wobbling):
 // the eggs' voices from the tray (cat-sound.js tickOddballzTrayVoices) and anything else the creature's table sounds
@@ -1704,7 +1703,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   // Files... > Palettes (local-files-runtime.js; port addition). scene.shown is that palette's colours (null: the
   // game's), for this picture, a photo and the dialogs' pictures; scene.rgb, the look-up and every index drawn stay
   // the game's. No store is opened for a player who ticked none. It is read here only: a change made in the window
-  // is used from the next start (owner, 2026-11-22: as Petz 5's Palettes folder), and this playpen keeps its colours.
+  // is used from the next start (as Petz 5's Palettes folder), and this playpen keeps its colours.
   const palettePreferences=oddballzPreferenceStorage(win),tickedPalette=oddballzTickedPalette(palettePreferences);
   if(tickedPalette)scene.shown=await loadOddballzTickedPalette({storage:palettePreferences,open:storeOptions=>openOddballzLocalFilesStore({indexedDB:win?.indexedDB??null,...storeOptions})});
   const palette=oddballzPackedPalette(scene.shown??scene.rgb);
@@ -1812,8 +1811,9 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    const r=box.getBoundingClientRect(),left=Math.ceil(r.left),top=Math.ceil(r.top),width=Math.max(0,Math.floor(r.right)-left),height=Math.max(0,Math.floor(r.bottom)-top);
    const layout=oddballzStageLayout(width,height),{stage}=layout,size=`${stage.width}x${stage.height}`;
    if(!playpen){
-    // Port addition (units.js): several creatures may be out together, as many as the page was started with.
-    playpen=createOddballzPlaypen(scene,stage,{retainTrace:false,creatures});
+    // Port addition (units.js): several creatures may be out together, as many as the page was started with
+    // (a number, or a function asked now, when the playpen is made).
+    playpen=createOddballzPlaypen(scene,stage,{retainTrace:false,creatures:typeof creatures==='function'?creatures():creatures});
     soundWorld=playpen.world;
     const buttons=playpen.world.shelf.staticButtons?.entries;
     if(buttons?.[10]||buttons?.[11])playpen.world.scene.textPlatform=createOddballzTextCanvas(doc,scene);
@@ -1903,12 +1903,12 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   }
   if(ResizeObserver){resizeObserver=new ResizeObserver(whilePlaying(show));resizeObserver.observe(box);}
   if(scene.creatures&&requestFrame){
-   // Nothing the page opens stops the updates (owner, 2026-11-21: "All menus should not stop the game"): no menu, no
+   // Nothing the page opens stops the updates: no menu, no
    // dialog, no panel. It is the original's way too: its 30 ms timer is never stopped, a modal dialog's message loop
    // still delivers it, and the timer handler (11b0:36f1) tests no dialog word. The commands an update leaves in the
    // Shell (Egg Info, the Name prompt, the announcements) open their dialogs and the next update follows as due.
-   // A hidden page (another tab, a minimised browser) gets no animation frame. The game still runs there (owner,
-   // 2026-11-21: with "Mute when the game is in the background" unticked it must keep playing, as Petz 5 does, whose
+   // A hidden page (another tab, a minimised browser) gets no animation frame. The game still runs there (with
+   // "Mute when the game is in the background" unticked it keeps playing, as Petz 5 does, whose
    // game runs in a worker on timers): a background ticker (createOddballzBackgroundTicker) gives the due updates
    // their turns while the page is hidden. They are counted on the same clock, with the same two-a-turn limit and
    // nothing owed carried beyond one update, so a return to the page brings no burst. A hidden update draws its stage
@@ -1953,7 +1953,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   }
  }catch(error){stop(error);}
 }
-// The page's dialogs as windows over a running game (owner, 2026-11-21: "All menus should not stop the game"). Every
+// The page's dialogs as windows over a running game: no menu or window stops it. Every
 // dialog is opened with show(), never showModal(): nothing behind it is made inert, the playpen keeps its updates and a
 // press beside a dialog is the playpen's. What a modal dialog gave is kept here for all of them:
 // - the order: the dialog opened or pressed last is on top (--odd-layer; style.css gives it as the z-index), and each
@@ -2085,8 +2085,12 @@ export async function mountOddballzPage(doc,options={}){
   };
   // The playpen reports its own failures (onFailure). One raised before it can (nothing known does) is said the same
   // way, so a start never ends on the loading line with only a console error.
+  // The deployment's limit of creatures out is asked for at the press and never waited for: the playpen takes the
+  // answer that is there when it is made, after the bundle's files, and the default when none has come.
+  let most=ODDBALLZ_UNITS_DEFAULT;
+  oddballzMostCreatures(options.fetch).then(value=>{most=value;});
   try{
-   await mountOddballzPlaypen(doc,{...options,t,win,gesture:event??null,creatures:await oddballzMostCreatures(options.fetch),
+   await mountOddballzPlaypen(doc,{...options,t,win,gesture:event??null,creatures:()=>most,
     onProgress:({files,bytes})=>{if(phase==='loading')showProgress(t('oddballz.progress.load',{done:files.done,count:files.count,loaded:(bytes.loaded/1048576).toFixed(1)}));},
     onFailure});
   }catch(error){

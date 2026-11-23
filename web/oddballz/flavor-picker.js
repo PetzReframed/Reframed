@@ -60,7 +60,7 @@ export function pointOddballzFlavorPicker(picker,w){
  if(picker.field7f7d||picker.field7f7f)dirtyOddballzPhysicalOwner(picker);
  picker.field7f7d=picker.field7f7f=0;
  const slot=inside(picker.slotBounds,x,y);
- // Port addition (owner, 2026-11-23): wheel notches the page counted since the last update turn the open list, one
+ // Port addition: wheel notches the page counted since the last update turn the open list, one
  // row each, while the pointer is over it. Nothing is counted while the list is shut, so a run without a wheel is as before.
  const notches=w.flavorWheel|0;w.flavorWheel=0;
  if((!inside(picker.popupBounds,x,y)&&!slot)||(picker.field7f79>0&&press&&slot))close(picker,w);

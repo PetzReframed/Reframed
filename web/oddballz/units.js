@@ -162,8 +162,9 @@ export function createOddballzUnitLookup(world,unit){
   return world.resolveSprite(type);
  };
 }
-// A fact about the room (a toy taken, dropped or thrown, the shelf, the window, the camera, an egg): the original
-// queues it for its one Cat (10e0:2a94); every creature is told.
+// A fact about the room (a toy taken, dropped or thrown, the shelf, the window, the camera): the original queues
+// it for its one Cat (10e0:2a94); every creature in play is told. What happens to an egg is told to that egg's own
+// creature alone (egg.js updateOddballzEgg).
 export function tellOddballzCreatures(w,event){for(const unit of oddballzUnits(w))unit.event(event);}
 // What the Brain is told with it (1120's record of the last event), where the original does both.
 export function recordOddballzCreatures(w,event,detail){for(const unit of oddballzUnits(w))unit.brain.recordEvent(event,detail);}

@@ -169,8 +169,8 @@ test('Sound Options is the panel of Petz 5 in the game area with the levels of O
  assert.deepEqual([master.gain.value,music.gain.value],[0,.6]);
  f.button('Close').fire('click');await settle();
  assert.equal(f.overlay(),undefined);assert.deepEqual(JSON.parse(kept.rows.get('sound-output')),{version:2,...defaults,musicVolume:60,muted:true});
- // A write carries only the level that was moved, and Cancel puts back only what was changed in the panel (owner,
- // 2026-11-22): a level another window set meanwhile (the Pop Box panel's Music volume) is kept.
+ // A write carries only the level that was moved, and Cancel puts back only what was changed in the panel:
+ // a level another window set meanwhile (the Pop Box panel's Music volume) is kept.
  const written=[];
  f.control.fire('click');await settle();
  output.soundOptions.apply({musicVolume:45});assert.equal(f.input('Music volume').value,'45');
@@ -374,7 +374,7 @@ test('Mute Oddballz in their eggs is the third check box of Sound Options, after
  f.control.fire('click');await settle();box().checked=true;box().fire('change');f.button('Close').fire('click');await settle();
  assert.equal(f.overlay(),undefined);assert.deepEqual([eggVoices.enabled,inEgg.gain.value],[true,0]);
  f.control.fire('click');await settle();assert.equal(box().checked,true);
- // Escape and the caption's X keep a change too (owner, 2026-11-22: "X and Escape keep changes"); only Cancel puts it back.
+ // Escape and the caption's X keep a change too; only Cancel puts it back.
  box().checked=false;box().fire('change');f.overlay().fire('keydown',{key:'Escape'});await settle();
  assert.equal(f.overlay(),undefined);assert.deepEqual([eggVoices.enabled,inEgg.gain.value,kept.rows.get('sound-no-creature-mute')],[false,1,'false']);
  f.control.fire('click');await settle();assert.equal(box().checked,false);

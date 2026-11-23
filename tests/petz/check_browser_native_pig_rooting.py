@@ -19,14 +19,17 @@ from tests.petz.check_browser_native_options import menu
 from tests.petz.native_manual_save import save_petz
 from tests.petz.native_application_context import native,application_worker
 CALL="async(R,C,G,method)=>(await import('/__pig/fixture.mjs'))[method](R)"
-PET=None;PET_SHA='d79df66833ec8a5145c3a8bd16d40ffd328a768032bbb0979536af245a4fec48'
+# The subject: a grown sow made by the port's own adoption (tests/petz/build-test-pets.mjs), not a saved file.
+PIG={'name':'Sow','species':'dog','breed':'Pig','sex':'female','age':60,'lnzSeed':18,'pigsBunnies':True}
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def child(a):
- assert sha(PET.read_bytes())==PET_SHA
+ built=json.loads(subprocess.run(['node',str(HERE/'build-test-pets.mjs'),str(a.out/'pets'),json.dumps(PIG)],cwd=ROOT,check=True,stdout=subprocess.PIPE,text=True).stdout.strip().splitlines()[-1])
+ PET=Path(built[0]['file']);PET_SHA=built[0]['sha256'];assert sha(PET.read_bytes())==PET_SHA
  served=a.out/'served';subprocess.run(['node',str(HERE/'native-pig-rooting-natural-prepare.mjs'),str(served)],cwd=ROOT,check=True)
- sources={('/'+p.name if p.suffix=='.js' else '/__pig/'+p.name):p.read_bytes()for p in served.iterdir()if p.is_file()}
+ # The observed copies replace the page's own modules, which it loads from /petz/ (web/petz); the probe modules are the check's.
+ sources={('/petz/'+p.name if p.suffix=='.js' else '/__pig/'+p.name):p.read_bytes()for p in served.iterdir()if p.is_file()}
  assert len(sources)==8
- files=[p for folder in['web','petz','tests']for p in(ROOT/folder).rglob('*')if p.is_file()and p.suffix in{'.js','.mjs','.json','.py','.wasm'}]+[HERE/name for name in ['check_browser_native_pig_rooting.py', 'native-pig-rooting-natural-fixture.mjs', 'native-pig-rooting-natural-observer.mjs', 'native-pig-rooting-natural-observer.test.mjs', 'native_pig_rooting_natural_oracle.py', 'native-pig-rooting-natural-prepare.mjs', 'native-pig-rooting-natural-source.test.mjs', 'test_native_pig_rooting_natural_oracle.py', 'native-pig-rooting-source.mjs', 'native-pig-rooting-probe.mjs', 'native-pig-rooting-episode-tracker.mjs']]+[p for p in served.iterdir()if p.is_file()]+[PET]
+ files=[p for folder in['web/petz','web/shared','web/content','web/vendor','server/petz','server/shared','tests/petz','tests/shared']for p in(ROOT/folder).rglob('*')if p.is_file()and p.suffix in{'.js','.mjs','.json','.py','.wasm'}]+[HERE/name for name in ['check_browser_native_pig_rooting.py', 'native-pig-rooting-natural-fixture.mjs', 'native-pig-rooting-natural-observer.mjs', 'native-pig-rooting-natural-observer.test.mjs', 'native_pig_rooting_natural_oracle.py', 'native-pig-rooting-natural-prepare.mjs', 'native-pig-rooting-natural-source.test.mjs', 'test_native_pig_rooting_natural_oracle.py', 'native-pig-rooting-source.mjs', 'native-pig-rooting-probe.mjs', 'native-pig-rooting-episode-tracker.mjs']]+[p for p in served.iterdir()if p.is_file()]+[PET]
  pins=lambda:{str(p):sha(p.read_bytes())for p in files}
  e={'status':'running','runtime':a.runtime,'scope':__doc__,'sourceBefore':pins(),'servedHashes':{k:sha(v)for k,v in sources.items()}};s=browser=pw=None
  def save(stage):e['stage']=stage;(a.out/'evidence.json').write_text(json.dumps(e,indent=2),encoding='utf-8');print(stage,flush=True)
@@ -43,14 +46,14 @@ def child(a):
   pw=sync_playwright().start();browser=pw.chromium.launch(channel='msedge',headless=True);soak.ADOPTED=PET.parent
   def capture_imported(session):
    e['imported']=session.page.evaluate(HEADS);save('imported-before-run')
-   assert len(e['imported'])==1 and e['imported'][0]['name']=='Piggey.pet' and e['imported'][0]['id']==PET_SHA and sha(base64.b64decode(e['imported'][0]['encoded']))==PET_SHA
+   assert len(e['imported'])==1 and e['imported'][0]['name']==PET.name and e['imported'][0]['id']==PET_SHA and sha(base64.b64decode(e['imported'][0]['encoded']))==PET_SHA
   s=soak.Session(browser,f'http://127.0.0.1:{server.server_port}',a.runtime,[PET.name],print,on_imported=capture_imported)
   assert bool(application_worker(s.page))==(a.runtime=='worker')
   e['autosave']=disable_autosave_public(s.page)
   current=native(s.page,AREA)
   if current!='Family Room':travel(s.page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
-  e['admission']=ready(s,'Piggey');s.rest();s.wait(20)
-  e['postAdmission']=s.page.evaluate(HEADS);assert len(e['postAdmission'])==1 and e['postAdmission'][0]['name']=='Piggey.pet' and sha(base64.b64decode(e['postAdmission'][0]['encoded']))==e['postAdmission'][0]['id']
+  e['admission']=ready(s,PIG['name']);s.rest();s.wait(20)
+  e['postAdmission']=s.page.evaluate(HEADS);assert len(e['postAdmission'])==1 and e['postAdmission'][0]['name']==PET.name and sha(base64.b64decode(e['postAdmission'][0]['encoded']))==e['postAdmission'][0]['id']
   e['begin']=native(s.page,CALL,'begin');started=time.monotonic();save('natural-window-started')
   while True:
    s.page.wait_for_timeout(250);s.check();e['observation']=native(s.page,CALL,'status');elapsed=time.monotonic()-started
@@ -69,7 +72,7 @@ def child(a):
    else:raise AssertionError('Public pause not quiescent')
    tick=s.tick();s.page.wait_for_timeout(150);assert s.tick()==tick
    save_petz(s.page);s.poll("()=>[...document.querySelectorAll('[role=status]')].some(n=>/^Saved 1 pet in this browser\\.$/.test(n.textContent))",timeout=30)
-   e['saved']=s.page.evaluate(HEADS);assert len(e['saved'])==1 and e['saved'][0]['name']=='Piggey.pet';saved=base64.b64decode(e['saved'][0]['encoded']);assert saved and sha(saved)==e['saved'][0]['id']
+   e['saved']=s.page.evaluate(HEADS);assert len(e['saved'])==1 and e['saved'][0]['name']==PET.name;saved=base64.b64decode(e['saved'][0]['encoded']);assert saved and sha(saved)==e['saved'][0]['id']
    e['persistenceScope']='Actual public save and exact committed content hash; no native fresh readback claimed';e['status']='passed';save('public-save-committed')
  except BaseException as error:e.update(status='failed',error=repr(error),traceback=traceback.format_exc());save('failure')
  finally:
@@ -93,11 +96,11 @@ def child(a):
   save('terminal')
  return 0 if e['status']=='passed'else 2 if e['status']=='incomplete'else 1
 if __name__=='__main__':
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['main','worker'],default='worker');p.add_argument('--out',required=True,type=Path);p.add_argument('--child',action='store_true');p.add_argument('--pet-dir',type=Path,required=True,help='the folder that holds the pig pet file');a=p.parse_args();a.out=a.out.resolve();PET=a.pet_dir.resolve()/'Piggey.pet'
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['main','worker'],default='worker');p.add_argument('--out',required=True,type=Path);p.add_argument('--child',action='store_true');a=p.parse_args();a.out=a.out.resolve()
  if a.child:raise SystemExit(child(a))
  a.out.mkdir(parents=True,exist_ok=False);started=time.monotonic();timed=False;cleanup=[]
  with(a.out/'run.log').open('wb')as log:
-  proc=subprocess.Popen([sys.executable,'-X','utf8',str(Path(__file__).resolve()),'--child','--runtime',a.runtime,'--out',str(a.out),'--pet-dir',str(a.pet_dir)],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
+  proc=subprocess.Popen([sys.executable,'-X','utf8',str(Path(__file__).resolve()),'--child','--runtime',a.runtime,'--out',str(a.out)],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
   (a.out/'process.json').write_text(json.dumps({'pid':proc.pid,'watchdogSeconds':480}));print(proc.pid,flush=True)
   try:code=proc.wait(timeout=480)
   except subprocess.TimeoutExpired:

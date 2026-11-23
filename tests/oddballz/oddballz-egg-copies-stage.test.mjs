@@ -11,7 +11,7 @@ import {takeOutEgg,unitsPlaypen,unitsProblem,unitsState,waitForHatch,UNITS_DROPS
 import {addOddballzEggCopies,copyOddballzEgg,deleteOddballzEggCopy,oddballzEggCopySlot,writeOddballzEggCopies,ODDBALLZ_EGG_COPIES_ROW} from '../../web/oddballz/egg-copies.js';
 import {oddballzCrateRects,oddballzEggsAtHome} from '../../web/oddballz/egg.js';
 import {oddballzUnitBusy} from '../../web/oddballz/units.js';
-import {setOddballzGlobal,oddballzCatInEgg,oddballzCreaturePickupReaches,ODDBALLZ_GLOBAL} from '../../web/oddballz/states.js';
+import {applyOddballzBaseResponse,setOddballzGlobal,oddballzCatInEgg,oddballzCreaturePickupReaches,ODDBALLZ_GLOBAL} from '../../web/oddballz/states.js';
 import {clearOddballzScript} from '../../web/oddballz/script.js';
 import {createOddballzNoCreatureMute} from '../../web/oddballz/app.js';
 
@@ -49,6 +49,58 @@ function hatch(stage,row,drop){
  assert.ok(unit,(row.key??TYPE)+' was not taken out of the crate; '+unitsState(stage.w));
  waitForHatch(stage,unit,TYPE);
  return unit.cat;
+}
+// That stage with the units' invariant (oddballz-units-stage-fixture.mjs) asked after every update, the ones its
+// helpers make included. watch(n): n updates.
+function watched(stage){
+ const {w}=stage;
+ const step=()=>{stage.step();const wrong=unitsProblem(w);assert.equal(wrong,null,`update ${w.updates}: ${wrong}; `+unitsState(w));};
+ return{...stage,step,watch(updates=1){for(let i=0;i<updates;i++)step();}};
+}
+const shownCreatures=w=>w.allUnits.filter(unit=>unit.cat.shown).length;
+// Home by its own walk: the request the game makes of a creature (request 1 of the egg state: the walk to the
+// funnel and the jump in), asked again when something else took the creature's attention.
+function sendHome(stage,cat){
+ const {w}=stage,unit=w.allUnits.find(made=>made.cat===cat);
+ for(let updates=0;oddballzUnitBusy(unit)&&updates<6000;updates++){
+  if(updates%1500===0&&cat.gs.state!==ODDBALLZ_GLOBAL.egg&&cat.held!==1){
+   clearOddballzScript(cat.being.sprite,1,cat.being.body);cat.request=1;setOddballzGlobal(unit,ODDBALLZ_GLOBAL.egg);
+  }
+  stage.step();
+ }
+ assert.equal(oddballzUnitBusy(unit),false,'the creature did not reach its egg; '+unitsState(w));
+}
+// Home by the hand, as a player does it: the right button down on the creature where the pointer reaches its pickup
+// square (10e0:5b93), which holds it (local state 35); the pointer moved above the funnel, where the creature hangs
+// with its stored point inside the funnel's reach (1150:2752), so the funnel opens (1150:1cf4); the button let go,
+// which draws it in (local state 37, when the funnel is open at the release). row: its egg's crate row, whose slot
+// is pressed at once, while the creature still falls and the slot is empty.
+function carryHome(stage,cat,row){
+ const {w,pointer,watch}=stage,unit=w.allUnits.find(made=>made.cat===cat);
+ let lifted=false;
+ for(let attempt=0;attempt<40&&!lifted;attempt++){
+  const {x,y}=cat.middle,at=cat.active&&w.held===0&&[[0,0],[0,-40],[0,40],[-40,0],[40,0]].map(([dx,dy])=>[x+dx,y+dy]).find(([px,py])=>oddballzCreaturePickupReaches(unit,px,py));
+  if(!at){watch(10);continue;}
+  pointer.moveTo(...at);watch();pointer.rightDown();watch();
+  lifted=cat.held===1&&cat.sm.state===35;
+  if(!lifted){pointer.rightUp();watch(5);}
+ }
+ assert.ok(lifted,'the hand did not lift the creature; '+unitsState(w));
+ // 40 right of the Shelf's corner and 80 above its top, higher if the creature hangs lower than that.
+ const shelf=w.shelf.rect;
+ for(const above of [80,130,180]){
+  pointer.moveTo(shelf.left+40,shelf.top-above);watch(3);
+  if(w.crate.funnel)break;
+ }
+ assert.equal(w.crate.funnel,1,`the funnel did not open for the creature held at ${cat.being.middle.x},${cat.being.middle.y}; `+unitsState(w));
+ pointer.rightUp();
+ for(let i=0;i<5&&cat.sm.state===35;i++)watch();
+ assert.equal(cat.sm.state,37,'the creature let go over the open funnel was not drawn in; '+unitsState(w));
+ const r=oddballzCrateRects(w.crate,w.place).slots[row.slot-1];
+ pointer.moveTo(Math.trunc((r.left+r.right)/2),Math.trunc((r.top+r.bottom)/2));watch();pointer.leftDown();watch();pointer.leftUp();watch();
+ pointer.moveTo(300,600);
+ for(let i=0;i<600&&oddballzUnitBusy(unit);i++)watch();
+ assert.equal(oddballzUnitBusy(unit),false,'the creature drawn into the funnel did not get home; '+unitsState(w));
 }
 // What a checkpoint of the creatures out writes about what they learned and wear: [tray, slot, learned file, coat].
 function checkpoint({w,writes}){
@@ -242,49 +294,63 @@ test('Oddballz egg copies: an egg taken out, its creature carried into the funne
  // A player's own way: the egg out and hatched, the creature lifted with the right button, carried over the funnel
  // and let go, then the same egg again; here with a press on the egg's slot while the creature still falls. For a
  // copy, for the installed egg, and for the copy once more.
- const stage=await playpen(t,{listed:scene=>{
+ const stage=watched(await playpen(t,{listed:scene=>{
   const one={code:TYPE,n:1,...oddballzEggCopySlot(scene.eggs)};
   return [one,{code:TYPE,n:2,...oddballzEggCopySlot(scene.eggs,[one])}];
- }}),{w,pointer,step}=stage;
- const shownCreatures=()=>w.allUnits.filter(unit=>unit.cat.shown).length;
- const watch=(updates=1)=>{
-  for(let i=0;i<updates;i++){
-   step();
-   const wrong=unitsProblem(w);
-   assert.equal(wrong,null,`update ${w.updates}: ${wrong}; `+unitsState(w));
-   assert.ok(shownCreatures()<=w.crate.out.length,`update ${w.updates}: ${shownCreatures()} creatures shown, ${w.crate.out.length} eggs out; `+unitsState(w));
-  }
- };
- const slotPoint=slot=>{const r=oddballzCrateRects(w.crate,w.place).slots[slot-1];return [Math.trunc((r.left+r.right)/2),Math.trunc((r.top+r.bottom)/2)];};
- function carryHome(cat,row){
-  const unit=w.allUnits.find(made=>made.cat===cat);
-  // Lifted where the pointer reaches its pickup square (10e0:5b93), once it takes input.
-  let lifted=false;
-  for(let attempt=0;attempt<40&&!lifted;attempt++){
-   const {x,y}=cat.middle,at=cat.active&&w.held===0&&[[0,0],[0,-40],[0,40],[-40,0],[40,0]].map(([dx,dy])=>[x+dx,y+dy]).find(([px,py])=>oddballzCreaturePickupReaches(unit,px,py));
-   if(!at){watch(10);continue;}
-   pointer.moveTo(...at);watch();pointer.rightDown();watch();
-   lifted=cat.held===1;
-   if(!lifted){pointer.rightUp();watch(5);}
-  }
-  assert.ok(lifted,'the hand did not lift the creature; '+unitsState(w));
-  // Over the funnel: 60 right of the Shelf's corner and 5 below its top, then let go.
-  const shelf=w.shelf.rect;
-  pointer.moveTo(shelf.left+60,shelf.top+5);watch(3);pointer.rightUp();watch(2);
-  // A press on the egg's own slot at once, before the egg is back in it.
-  pointer.moveTo(...slotPoint(row.slot));watch();pointer.leftDown();watch();pointer.leftUp();watch();
-  pointer.moveTo(300,600);
-  for(let i=0;i<600&&oddballzUnitBusy(unit);i++)watch();
-  assert.equal(oddballzUnitBusy(unit),false,'the creature let go over the funnel did not get home; '+unitsState(w));
- }
+ }})),{w,watch}=stage;
  watch(4);
  const copy=stage.row('HK~1'),stock=stage.row(undefined);
  for(const [turn,row] of [copy,stock,copy].entries()){
   const cat=hatch(stage,row,UNITS_DROPS[0]);
-  assert.deepEqual([w.allUnits.length,w.crate.out.length,shownCreatures(),w.shell.eggTray,w.shell.eggSlot],[1,1,1,row.tray,row.slot-1],`turn ${turn+1}, out; `+unitsState(w));
+  assert.deepEqual([w.allUnits.length,w.crate.out.length,shownCreatures(w),w.shell.eggTray,w.shell.eggSlot],[1,1,1,row.tray,row.slot-1],`turn ${turn+1}, out; `+unitsState(w));
   watch(150);
-  carryHome(cat,row);
+  carryHome(stage,cat,row);
   watch(150);
-  assert.deepEqual([w.allUnits.length,w.crate.out.length,shownCreatures(),oddballzEggsAtHome(w.crate).length],[1,0,0,4],`turn ${turn+1}, home; `+unitsState(w));
+  assert.deepEqual([w.allUnits.length,w.crate.out.length,shownCreatures(w),oddballzEggsAtHome(w.crate).length],[1,0,0,4],`turn ${turn+1}, home; `+unitsState(w));
  }
+});
+
+for(const copyFirst of [false,true])test('Oddballz egg copies: with the first creature home in its egg, an egg taken out beside it hatches its own creature and no other ('+
+ (copyFirst?'a copy':'the installed egg')+' taken first)',present,async t=>{
+ // The case: several Honkers out, the one of the first egg taken put back through the funnel, then another put
+ // back and its egg taken out again. An egg let go in the playpen is event 0x28, and the Brain's common answer to
+ // it is the hatch (response 101). Every creature in play was told of it, and the first one is in play also while
+ // it is home: it hatched inside the crate, a creature with no egg out, and went on from there.
+ const stage=watched(await playpen(t,{listed:scene=>{
+  const listed=[];
+  for(let n=1;n<=4;n++)listed.push({code:TYPE,n,...oddballzEggCopySlot(scene.eggs,listed)});
+  return listed;
+ }})),{w,watch,pointer}=stage;
+ const rows=[stage.row(undefined),stage.row('HK~1'),stage.row('HK~2'),stage.row('HK~3')];
+ if(copyFirst)rows.unshift(...rows.splice(1,1));
+ const eggEvents=cat=>heardEvents(cat).filter(event=>event>=0x25&&event<=0x29).length;
+ // The invariant asked after every update says the rest: nobody shown without its egg out, nobody shown in its egg.
+ watch(4);
+ const first=hatch(stage,rows[0],UNITS_DROPS[0]),second=hatch(stage,rows[1],UNITS_DROPS[1]),third=hatch(stage,rows[2],UNITS_DROPS[2]);
+ const home=w.allUnits[0];
+ assert.ok(home.cat===first,'the first egg taken is the first unit\'s; '+unitsState(w));
+ assert.deepEqual([w.allUnits.length,w.crate.out.length],[3,3],unitsState(w));
+ watch(300);
+ // The first creature home; the two others stay out.
+ pointer.moveTo(300,600);
+ sendHome(stage,first);
+ watch(3000);
+ assert.deepEqual([w.crate.out.length,first.sm.state,first.shown],[2,84,0],unitsState(w));
+ // The hatch as a Brain answer (response 101), given to the creature at home: it stays in its egg.
+ applyOddballzBaseResponse(home,[14,0x28,101,100,-1,100,0]);
+ watch(20);
+ assert.deepEqual([w.crate.out.length,first.sm.state,first.shown],[2,84,0],unitsState(w));
+ // Another one home, and its egg out again: two units are free, and whichever takes the egg, its creature alone
+ // hears of the egg and hatches.
+ sendHome(stage,second);
+ watch(200);
+ assert.equal(w.crate.out.length,1,unitsState(w));
+ const heard=eggEvents(first),again=hatch(stage,rows[1],UNITS_DROPS[1]);
+ if(again!==first)assert.deepEqual([eggEvents(first),first.sm.state,first.shown],[heard,84,0],'the creature at home was told of another egg; '+unitsState(w));
+ watch(2000);
+ assert.equal(w.crate.out.length,2,unitsState(w));
+ // A different egg, taken while one unit is still free.
+ const fourth=hatch(stage,rows[3],UNITS_DROPS[3]);
+ watch(2000);
+ assert.deepEqual([w.allUnits.length,w.crate.out.length,new Set([third,again,fourth]).size],[3,3,3],unitsState(w));
 });

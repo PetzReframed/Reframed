@@ -51,7 +51,7 @@ import {stepOddballzAlignWalk,stepOddballzBeginLocomotion,stepOddballzJumpOnAndR
 import {stepOddballzLollipopAlignment,stepOddballzLollipopApproach} from './lollipop-approach.js';
 import {stepOddballzSucklingUser,stepOddballzSucklingSelf} from './suckling.js';
 import {applyOddballzSpecialResponse} from './cat-events.js';
-import {oddballzOddLove,oddballzOwnEggOut} from './units.js';
+import {oddballzOddLove,oddballzOwnEggOut,oddballzUnitBusy} from './units.js';
 const fail=message=>{throw Error(message);};
 const s16=value=>(value<<16)>>16;
 export const ODDBALLZ_GLOBAL=Object.freeze({idling:5,petting:6,resting:8,lazy:9,emotional:0x1a,egg:0x1c});
@@ -308,7 +308,9 @@ export function applyOddballzBaseResponse(w,input){
  if(id===101){
   // The browser crate includes filmstrip-only eggs. Apply the same asset
   // availability check used by inEgg before either hatch entry mutates state.
-  if(cat.sm.state===ODDBALLZ_STATE.inEgg&&w.canHatch(w.egg.code)){
+  // Port addition (units.js): with several units, only a creature whose own egg is out of the crate. The original
+  // gives this answer to the egg being let go (event 0x28), when its one egg is out.
+  if(cat.sm.state===ODDBALLZ_STATE.inEgg&&w.canHatch(w.egg.code)&&(!(w.allUnits?.length>1)||oddballzUnitBusy(w))){
    cat.transformationPacket=p; // The same +9261 packet used by the transformation responses.
    clearOddballzScript(cat.being.sprite,1,cat.being.body);
    setLocalStateAndAlign(w,ODDBALLZ_STATE.exitEgg);

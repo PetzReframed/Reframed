@@ -431,7 +431,7 @@ test('the window is Petz 5\'s Music Box window moved to the shared folder; each 
  assert.deepEqual([english['jukebox.title'],english['oddballz.toys.popBox']],['Music Box','Pop Box']);
  assert.equal(Object.entries(english).some(([key,text])=>/^(jukebox|oddballz)\./.test(key)&&/jukebox/i.test(text)),false);
  for(const id of ['toy-popbox','toy-song-length','toy-choose-tunes','toy-jukebox'])assert.equal(html.includes('id="'+id+'"'),false,id+' left the page');
- // Select Tunes (program dialog 10065) is no window of the page: its ticks and Add Song are in the panel (owner, 2026-11-22).
+ // Select Tunes (program dialog 10065) is no window of the page: its ticks and Add Song are in the panel.
  assert.doesNotMatch(html,/toy-tunes|tune-actions/);
  assert.doesNotMatch(read('oddballz/app.js'),/bindOddballzSelectTunes|toy-tunes/);assert.doesNotMatch(read('oddballz/classic-dialogs.js'),/10065|toy-tunes/);
  for(const key of ['chooseTunes','selectTunes','highlightSongs','previewTune','allTunes','clearTunes','noTunes'])assert.equal(english['oddballz.toys.'+key],undefined,key);

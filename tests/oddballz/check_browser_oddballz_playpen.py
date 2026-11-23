@@ -248,10 +248,10 @@ def enter(page):
 
 def shown(look, name):
     """The canvas is the stage the box gives (the browser window below the menu bar: the page's game area fills the
-    window, owner 2026-11-21), shown at the layout's size in the middle of the box's whole pixels, starting on a whole
+    window), shown at the layout's size in the middle of the box's whole pixels, starting on a whole
     pixel of the window; nothing scrolls."""
     stage, zoom, css_width, css_height = layout(*look['box'])
-    # The page has no title area and shows no development status (owner, 2026-11-21).
+    # The page has no title area and shows no development status.
     assert not look['hidden'] and look['note'] == '' and look['status'] == '', (name, look)
     assert look['size'] == list(stage) and look['stage'] == f'{stage[0]}x{stage[1]}' and look['zoom'] == str(zoom), (name, look, stage, zoom)
     bx, by, bw, bh = look['boxRect']; x, y, w, h = look['rect']; unit = 1 / 64 + 1e-6  # the browser lays out in 1/64 CSS pixel
@@ -597,7 +597,7 @@ def open_playpen_startup_screens(page):
     image = dialog.get_by_role('img', name='Oddballz Characters', exact=True)
     dimensions = image.evaluate('async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]}')
     assert dimensions == [462, 300], ('original RT_BITMAP 2100', dimensions)
-    # No dialog stops the playpen (owner, 2026-11-21). The caller has let the page's clock run (as for About and the
+    # No dialog stops the playpen. The caller has let the page's clock run (as for About and the
     # manual), so updates come on the browser's own time: with the walkthrough open and not modal, the count goes on.
     # (Counting exactly one update from a count read before Next was wrong: every update of the page turn ran between.)
     assert dialog.evaluate("d=>d.open&&!d.matches(':modal')"), ('the walkthrough is not a window over the game', page_state(page))
@@ -1830,7 +1830,7 @@ def dynaroo_album_photo(page, folder, out):
         }""")
     first = preview()
     # Every photo is kept as it is taken, as in Petz 5: the dialog has no Save, Cancel, Help or Auto Save Photos,
-    # General Options has no Auto Save Photos row. The window is Petz 5's Petz Photo window (owner, 2026-11-22): its
+    # General Options has no Auto Save Photos row. The window is Petz 5's Petz Photo window: its
     # four buttons under Oddballz's names (the next and all-together ones and Postcards disabled, Postcards with its
     # reason), and Petz 5's boxes in its two rows, Background and Toyz above Transparent and Name tags, as kept at
     # first (the original photo: toys, the plain colour, nothing clear, no name tag), and Gallery.

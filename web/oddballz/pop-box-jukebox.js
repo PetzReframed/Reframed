@@ -1,12 +1,12 @@
-// Port addition (owner, 2026-11-21: "Give the pop box the same music box controls"; 2026-11-22: "Clicking on the
-// popbox need to open the 'jukebox' menu", "Show name Pop Box"): the Pop Box's panel is Petz 5's Music Box window
+// Port addition (the Pop Box has the Music Box's controls, opened by a click on the box and named for it): the
+// Pop Box's panel is Petz 5's Music Box window
 // itself (web/shared/browser-music-box-jukebox.js behind its session facade,
 // web/shared/browser-music-box-controller.js), titled "Pop Box": the track list, Previous, Play/Pause, Next, Repeat,
 // the Music level of Sound Options and the state line. Petz 5 opens it from the Music Box's own button; the Pop Box
 // has none, so a click on the box opens it (pop-box.js watches the press and calls world.openPopBoxPanel). What each
 // control does to the box is pop-box.js's (createOddballzPopBoxJukeboxControl).
-// The panel is the one place for the box's tunes (owner, 2026-11-22, of the panel's Choose Tunes... button and the
-// Select Tunes window it opened: "Remove, this an overlap."). What the original's Select Tunes (program dialog 10065,
+// The panel is the one place for the box's tunes (it has no Choose Tunes... button and no Select Tunes window,
+// which held the same list twice). What the original's Select Tunes (program dialog 10065,
 // from Toy Options' Choose Tunes) did is here:
 // - The list shows every tune the box has, each with a tick box. A ticked tune is one the box plays by itself; the
 //   ticks are the selection Select Tunes kept (pop-box-tunes.js openPopBoxTuneSelection: the same saved row), so what
@@ -22,8 +22,7 @@
 //   as Select Tunes locked its controls. The window can be closed meanwhile; the song is still kept.
 // The window's own part also holds what Toy Options' Pop Box group held: Song Length (the same option, 107, kept as
 // before: toy-settings.js writeToyOption).
-// The panel closes by itself when the box is back in the Shelf (owner, 2026-11-22: "Close the menu when the device is
-// back in storage."): pop-box.js answers "not available" there, by the hand or by Cleanup. A box that is out but
+// The panel closes by itself when the box is back in the Shelf: pop-box.js answers "not available" there, by the hand or by Cleanup. A box that is out but
 // carried keeps the panel.
 // Like every window of the page the panel does not stop the playpen, and a press beside it is the playpen's
 // (style.css).

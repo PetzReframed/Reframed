@@ -84,8 +84,8 @@ ANIMATION_LIBRARIES = ("common/base", "common/retail")
 # go to its packet, everything else to the shared start packet.
 WHOLE = ("creature/header", "creature/animations", "creature/lnz", "creature/scripts", "food/scripts", "brain/defaults", "cursors")
 ON_DEMAND = re.compile(r"(?:help|about|startup|egg-info|playpens|program|photo)/|filmstrips/PLAY\.")
-# The Photo window's pictures, which both games show (owner, 2026-11-22: "Put the postcards assets and camera icon (in
-# the camera UI) as shared assets"; "Move to shared folder"). They are bitmap resources of Petz 5's program, kept once in
+# The Photo window's pictures, which both games show (the postcards' pictures and the camera's, kept as shared assets
+# in a shared folder). They are bitmap resources of Petz 5's program, kept once in
 # the tracked trees, in PHOTO_TREE (resources/shared/photo/<number>.jxl): the Petz asset tool writes them there with
 # index.json, the record of what each is and the recipe that rebuilds its bitmap, and rebuilds the original program
 # from the same files (tools/petz/assets/tree.py OUTSIDE), so this tool needs no Petz 5 tree. The bundle carries

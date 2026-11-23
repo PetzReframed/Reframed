@@ -406,8 +406,10 @@ export function publishOddballzShelfContents(shelf,drawRect,context){
    }
   }
   if(unsorted)trayEggs.sort((a,b)=>a.slot-b.slot);
-  // The original's list of eggs out has five entries (1150:3033). Here it has as many as the playpen allows out.
-  for(let i=0;i<out.length;i++){
+  // The original's list of eggs out has five entries (1150:3033) and this loop reads five. Port addition (units.js):
+  // where the playpen allows more than five out (crate.most), the list holds as many and all of them are read.
+  const listed=context.crate.most>5?out.length:Math.min(5,out.length);
+  for(let i=0;i<listed;i++){
    const egg=out[i];
    if(egg.tray===tray&&Number.isInteger(egg.slot)&&egg.slot>=0&&egg.slot<12)layout.home[13+egg.slot]=0;
   }

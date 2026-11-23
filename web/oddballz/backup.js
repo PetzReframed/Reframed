@@ -1,4 +1,4 @@
-// File > Back Up... and Restore... in Oddballz (port additions; owner, 2026-11-22: "Same Back Up / Restore as Petz 5").
+// File > Back Up... and Restore... in Oddballz (port additions: the same Back Up and Restore as Petz 5's).
 // One ZIP of everything a player would lose with this browser's data, in the container Petz 5's backup uses
 // (../shared/browser-file-backup.js), opened and checked with the parts both games share
 // (../shared/browser-backup-core.js). The page loads this module when one of the two rows is first used

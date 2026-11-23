@@ -1,7 +1,7 @@
-"""Unprofiled Pig cadence observation with explicit read-only sample pets.
+"""Unprofiled Pig cadence observation. Its subjects are made by the port's own adoption (tests/petz/build-test-pets.mjs):
+a grown sow, a grown boar and a grown male dog as the control.
 
-Example: python -m tests.petz.check_browser_native_pig_performance --pet-dir FOLDER (the folder of the saved test pets)
-  --subjects Piggey Pigo --fps 20 60 --out local/pig-performance
+Example: python -m tests.petz.check_browser_native_pig_performance --subjects Sow Boar --fps 20 60 --out local/pig-performance
 
 PASS means runtime/Close/pins stayed healthy, not a performance threshold.
 Natural behavior and newborns remain unchanged; inspect residency and room counts.
@@ -116,9 +116,16 @@ def ready(s,name,seconds=90,first_admission=None):
  raise AssertionError({'admissionTimeout':name,'last':last,'attempts':attempts})
 
 def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()
-def source_pins(root):return{p.relative_to(root).as_posix():digest(p)for p in root.rglob('*')if p.is_file()}
+# The page's own sources (the other game's folder is not served to it and may change meanwhile).
+def source_pins(root):return{p.relative_to(root).as_posix():digest(p)for folder in('petz','shared','content','vendor')for p in(root/folder).rglob('*')if p.is_file()}
+# The subjects by name, as buildNativePet specs: a grown sow, a grown boar, and a grown male dog as the control.
+PETS={'Sow':{'name':'Sow','species':'dog','breed':'Pig','sex':'female','age':60,'lnzSeed':18,'pigsBunnies':True},
+      'Boar':{'name':'Boar','species':'dog','breed':'Pig','sex':'male','age':60,'lnzSeed':68,'pigsBunnies':True},
+      'Terrier':{'name':'Terrier','species':'dog','breed':'Scottie','sex':'male','age':51}}
 def child(a):
  out=a.out;out.mkdir(parents=True,exist_ok=True);web=a.web_root;before=source_pins(web)
+ a.pet_dir=out/'pets'
+ for name in a.subjects:subprocess.run(['node',str(ROOT/'tests/petz/build-test-pets.mjs'),str(a.pet_dir),json.dumps(PETS[name])],cwd=ROOT,check=True,stdout=subprocess.PIPE,text=True)
  inputs={str(a.pet_dir/(name+'.pet')):digest(a.pet_dir/(name+'.pet'))for name in a.subjects}
  files=[Path(__file__),Path(admission.__file__),ROOT/'tests/petz/native-application-persistence-fixture.js',ROOT/'server/shared/server.py',ROOT/'server/shared/crash_reports.py'];fixture_pins={str(p):digest(p)for p in files}
  result={'status':'running','label':a.label,'webRoot':str(web),'scope':'Unprofiled wall-clock cadence under natural behavior; no CPU profiler or image/mask scan during timing. Matched source/input/viewport, not fixed animation or RNG.','subjects':[],'sourceBefore':before,'inputBefore':inputs,'fixtureBefore':fixture_pins}
@@ -183,13 +190,13 @@ def child(a):
   save('terminal')
  return 0 if result['status']=='passed'else 1
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--out',type=Path,required=True);p.add_argument('--web-root',type=Path,default=ROOT/'web');p.add_argument('--label',default='pig-performance');p.add_argument('--seconds',type=int,default=60);p.add_argument('--pet-dir',type=Path,required=True);p.add_argument('--subjects',nargs='+',required=True,help='Pet filename stems, one fresh context each');p.add_argument('--fps',nargs='+',type=int,choices=[20,60],default=[20,60]);p.add_argument('--pose-packets',type=Path,help='Capture verified Pigo and carried piglet for private offline replay in a new directory outside the checkout');p.add_argument('--child',action='store_true');a=p.parse_args();a.out=a.out.resolve();a.web_root=a.web_root.resolve();a.pet_dir=a.pet_dir.resolve();assert 20<=a.seconds<=120;assert all(Path(name).name==name and (a.pet_dir/(name+'.pet')).is_file() for name in a.subjects)
+ p=argparse.ArgumentParser();p.add_argument('--out',type=Path,required=True);p.add_argument('--web-root',type=Path,default=ROOT/'web');p.add_argument('--label',default='pig-performance');p.add_argument('--seconds',type=int,default=60);p.add_argument('--subjects',nargs='+',choices=list(PETS),default=['Sow'],help='Built subjects, one fresh context each');p.add_argument('--fps',nargs='+',type=int,choices=[20,60],default=[20,60]);p.add_argument('--pose-packets',type=Path,help='Capture the verified sow and the piglet she carries for private offline replay in a new directory outside the checkout');p.add_argument('--child',action='store_true');a=p.parse_args();a.out=a.out.resolve();a.web_root=a.web_root.resolve();a.pet_dir=a.pet_dir.resolve();assert 20<=a.seconds<=120;assert all(Path(name).name==name and (a.pet_dir/(name+'.pet')).is_file() for name in a.subjects)
  if a.pose_packets is not None:
   a.pose_packets=a.pose_packets.resolve()
-  if a.pose_packets.is_relative_to(ROOT) or a.subjects!=['Pigo'] or a.fps!=[60]:p.error('--pose-packets requires an external directory, --subjects Pigo and --fps 60')
+  if a.pose_packets.is_relative_to(ROOT) or a.subjects!=['Sow'] or a.fps!=[60]:p.error('--pose-packets requires an external directory, --subjects Sow and --fps 60')
   if not a.child:a.pose_packets.mkdir(parents=True,exist_ok=False)
  if a.child:raise SystemExit(child(a))
- watchdog=max(600,len(a.subjects)*(180+len(a.fps)*(a.seconds+30)));a.out.mkdir(parents=True,exist_ok=False);started=time.monotonic();env=dict(os.environ,PYTHONUTF8='1',PYTHONIOENCODING='utf-8');command=[sys.executable,str(Path(__file__)),'--child','--out',str(a.out),'--web-root',str(a.web_root),'--label',a.label,'--seconds',str(a.seconds),'--subjects',*a.subjects,'--pet-dir',str(a.pet_dir),'--fps',*[str(fps) for fps in a.fps]]
+ watchdog=max(600,len(a.subjects)*(180+len(a.fps)*(a.seconds+30)));a.out.mkdir(parents=True,exist_ok=False);started=time.monotonic();env=dict(os.environ,PYTHONUTF8='1',PYTHONIOENCODING='utf-8');command=[sys.executable,str(Path(__file__)),'--child','--out',str(a.out),'--web-root',str(a.web_root),'--label',a.label,'--seconds',str(a.seconds),'--subjects',*a.subjects,'--fps',*[str(fps) for fps in a.fps]]
  if a.pose_packets is not None:command.extend(['--pose-packets',str(a.pose_packets)])
  with(a.out/'run.log').open('wb')as log:
   process=subprocess.Popen(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW);(a.out/'process.json').write_text(json.dumps({'pid':process.pid,'watchdogSeconds':watchdog}));timed=False

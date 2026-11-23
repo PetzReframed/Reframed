@@ -7,7 +7,7 @@
 //   (1193182 Hz / 65536: 18.2 a second), so a 30 ms timer gave one message a tick: 54.925 ms. The default, and the
 //   menu's Normal row (Petz 5's word for its own).
 // - double, triple: two and three times the original, as Petz 5's 2x and 3x.
-// - timer: the 30 ms asked for. A stored value with no menu row (owner, 2026-11-22), kept solely so the browser checks'
+// - timer: the 30 ms asked for. A stored value with no menu row, kept solely so the browser checks'
 //   paused-clock contexts and the image check count in the program's nominal 30 ms steps.
 // The choice is kept in Oddballz's preferences (storage: storage.js's; none keeps it for the visit); a browser with
 // none kept, or with a value this list does not have, plays at the original speed.

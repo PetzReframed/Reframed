@@ -14,7 +14,7 @@ import {readOddballzStageContentsFixture} from './oddballz-stage-contents-fixtur
 import {openOddballzStorage} from '../../web/oddballz/storage.js';
 import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
 
-// Every photo is kept as it is taken (owner, 2026-11-21, as in Petz 5): the dialog has no Save, Cancel or Auto Save
+// Every photo is kept as it is taken (as in Petz 5): the dialog has no Save, Cancel or Auto Save
 // Photos. autoSave is a value an older version stored for that choice (toy option 0x28); it is read and ignored.
 function fixture({autoSave,retail=true,stageWorld,profile,photoOptions=null,surface=null}={}){
  const nodes=new Map(),alerts=[],writes=[],pixels=[],saves=[],asked=[],chosen=[];
