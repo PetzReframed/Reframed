@@ -1,11 +1,11 @@
-// Port addition (owner request, 2026-11-01): a name search for the open Case
+// Port addition: a name search for the open Case
 // (suitcase) inventory. Petz 5 has none. While the inventory is open (Case
 // +3c60 = 1) a magnifier button in the Case's button style follows the Case;
 // it opens a search field just above the Case, and typing shows only
 // the rows whose toy name (the row's LoadInfo +102, the catalog's STRINGTABLE
 // 1001 name) contains the text, ignoring case. The field is cleared and hidden
 // each time the inventory closes and is never saved. It exists only while an open
-// Case runs input (owner report, 2026-11-01): a scene change (the world update's
+// Case runs input: a scene change (the world update's
 // scene switch, native-world-update.js) and the end of any world update in which no
 // open Case ran input (the Case was destroyed, or the scene has none) close it too.
 // The filter is a view over the Case's row indices: the rows (+3dc8 LoadInfo,
@@ -22,7 +22,7 @@
 // (4e40e0, native-case-drawing.js) that shows a moved Case gives place() its grid
 // and bounds, and the page shows them with the frame that has that drawing.
 // Deployment key case.search: PETZ_UI_HIDDEN or PETZ_UI_DISABLED
-// (owner choice, 2026-11-01: a disabled search is not shown either) leaves no button.
+// (a disabled search is not shown either) leaves no button.
 import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
@@ -85,7 +85,7 @@ export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>
 // 0d2f3f shadow, sampled from the drawn Go To and Pick a Pet buttons) and in
 // line with the Go To row. The left column has no room under Pick a Pet (the
 // door picture starts 4 pixels below it), so the button sits in the Case's
-// yellow right margin, beside the shelves. The field (owner choice, 2026-11-01)
+// yellow right margin, beside the shelves. The field
 // covers none of the Case: it is as wide as the shelves and in line with them,
 // just above the Case's bounds (its handle included), or just below them when the
 // Case is too near the top of the game area. Both are inside the game client at
@@ -96,10 +96,10 @@ export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>
 // through; the button, the edit and its clear button take it, and the client
 // input leaves their mouse and keys alone (browser-application-client-input.js),
 // so typing never reaches the game. Escape, the clear button and the magnifier
-// button while the field shows (owner request: it toggles) empty and hide the
+// button while the field shows (it toggles) empty and hide the
 // field and give the keyboard back to the game; an empty field hides when it
-// loses the keyboard. They are part of the game picture (owner report, 2026-11-01:
-// the search must not glow over a window that covers the game): their container is
+// loses the keyboard. They are part of the game picture (the search must not
+// glow over a window that covers the game): their container is
 // at stack level 0 in the game client, over its canvas only, so every window, menu
 // and panel over the game (dialog layers, message boxes, popup and menu bar menus,
 // the help viewer, port panels) is drawn over them and a modal one takes the pointer.

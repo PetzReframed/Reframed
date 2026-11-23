@@ -1,4 +1,4 @@
-// Port addition (owner request): rehoming at the Adoption Center. Petz 5 has
+// Port addition: rehoming at the Adoption Center. Petz 5 has
 // none. A small "Rehome or adopt a pet" button takes the left end of the Adoption
 // Center's Go To row (Sprite_Adpt button 3, rect +3c90): Go To is narrowed by
 // the button's width and keeps its own hit test, press and label; the new

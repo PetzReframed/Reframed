@@ -85,7 +85,7 @@ const FPS_CONTROL='menu.options.frame_rate',rateCommand=n=>'command.'+(61000+n);
 export const BROWSER_GENERAL_OPTIONS_RAISED=Object.freeze([0x527,0x40b,0x528,0x4f8,0x4f9,0x4fa,0x4fb]);
 export const BROWSER_GENERAL_OPTIONS_LOGO=0x405;
 export const BROWSER_GENERAL_OPTIONS_SOUND=Object.freeze([0x3f8,0x401,0x403]);
-// Auto Save Photos and Include Background In Photos: the Petz Photo dialog owns them (owner choice).
+// Auto Save Photos and Include Background In Photos: the Petz Photo dialog owns them.
 export const BROWSER_GENERAL_OPTIONS_CAMERA=Object.freeze([0x3fa,0x402]);
 // The pet rules of the port (the two neglect switches, Cats hunt and eat mice, Petz grow up while game is closed):
 // their boxes are in Options > Behavior Options' Reframed sections since 2026-11-22 (browser-behavior-panel.js), not
@@ -149,9 +149,9 @@ export function createBrowserGpuDrawingSetting({storage=null,detect=null}={}){
   subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
  });
 }
-// Draw name tags on petz (port addition, owner request 2026-11-22 after the PetzA add-on's "Draw name tags on pets";
+// Draw name tags on petz (port addition, after the PetzA add-on's "Draw name tags on pets";
 // off by default from PETZ_NAME_TAGS): on, each named pet out in the room has its name above its head
-// (browser-pet-name-tags.js; the look is shared/browser-name-tags.js's, the owner's choice). Presentation only. Kept
+// (browser-pet-name-tags.js; the look is shared/browser-name-tags.js's, the port's own). Presentation only. Kept
 // per browser under its own key; a change applies at once.
 export const BROWSER_NAME_TAGS_CONTROL='menu.options.general_options.name_tags';
 export const BROWSER_NAME_TAGS_KEY='petz-port.name-tags';

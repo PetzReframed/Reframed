@@ -1,6 +1,6 @@
 import {NATIVE_GOAL_LABELS,NATIVE_DEFAULT_GOAL_LIBRARY_ID} from './native-goals.js';
 import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
-// Options > Behavior Options (port addition, owner request 2026-11-22): the goals a kind of pet may start by
+// Options > Behavior Options (port addition): the goals a kind of pet may start by
 // itself. The catalog below is what the window lists; the veto is one test in GoalManager::SearchGoals 51c450
 // (native-goal-manager-candidates.js), before a goal's Filter is called. With nothing cleared world.nativeBehaviorVeto
 // is null and that test is one property read: no call, no write, no random draw.
@@ -15,7 +15,7 @@ import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 //   listed; the other 26 have no row (local/petz/behavior-options/GOALS2-PROGRESS.md gives each one's reason).
 // only: the species whose pets the goal's Filter does not refuse, read in the ported Filters (IsCat +14, IsDog +18,
 // species adjective +18c(1)); a goal without a row is on all four tabs. "Does not refuse" is not "is seen doing it".
-// LOCKED: always on (owner decision): the fallback goal, the needs and baby care. inBasket and beOnLedge were locked
+// LOCKED: always on: the fallback goal, the needs and baby care. inBasket and beOnLedge were locked
 // until their callers were read (2026-11-23): a pet the player drops in a basket or on a ledge gets the goal straight
 // from its dropped state (native-pet-dropped-states.js, AddGoal at priority 100), and event 51 adds inBasket the same
 // way; neither passes the search, so clearing the box only stops a pet from going there by its own choice.

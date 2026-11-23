@@ -20,7 +20,7 @@ export async function buildBrowserBehaviorPanel(p,{node,behavior,close,isActive,
  const goals={},switches={},locked=new Set();
  const values=()=>({off:Object.fromEntries(NATIVE_BEHAVIOR_SPECIES.map(species=>[species,[...goals[species]].filter(([,box])=>!box.checked).map(([id])=>id)])),switches:{...initial.switches,...Object.fromEntries(Object.entries(switches).map(([name,box])=>[name,box.checked]))}});
  const changed=box=>{if(!isActive()||box.disabled||p.closing||!initial)return;void behavior.apply(values()).catch(error=>{if(isActive())p.error.textContent=String(error.message??error);});};
- // Enable all / Disable all (owner, 2026-11-22): the boxes of one group of one tab, sent as one change. The pair in
+ // Enable all / Disable all: the boxes of one group of one tab, sent as one change. The pair in
  // Goals sets that tab's unlocked goals; the pair in Goals Reframed sets that tab's port-added goals a deployment
  // lets the player change. Neither touches the other group, another tab or Extra Options. targets(): the boxes.
  const bulk=[];

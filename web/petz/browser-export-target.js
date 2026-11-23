@@ -1,4 +1,4 @@
-// The game a download is made for (port addition; owner, 2026-11-22): "Petz 5" or "Petz 4", one choice shown in File >
+// The game a download is made for (port addition): "Petz 5" or "Petz 4", one choice shown in File >
 // Back Up...'s window and in File > Local Files...' toolbar, remembered in this browser (petz-port.export-target).
 // "Petz 5" changes nothing: every file is the one the game holds. "Petz 4" gives only what Petz 4 can hold, in the
 // form Petz 4 writes, and names everything else as left out with its reason: a Petz 4 download never holds a file

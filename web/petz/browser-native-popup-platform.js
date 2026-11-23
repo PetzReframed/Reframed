@@ -73,7 +73,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   if(entry.exitLoop)send(entry.hwnd,0x212,1,0);
   if(row){if(typeof world.postMessageA!=='function')throw Error('Browser native popup requires postMessageA.');world.postMessageA(entry.hwnd,0x111,row.id,0);}
  }
- // Port presentation override (owner request): Fantasy Castle and Haunted Mansion
+ // Port presentation override: Fantasy Castle and Haunted Mansion
  // have LoadInfo flags 0x1 (RCDATA 1003 +0x48, no travel bit 0x40), so 408db0
  // inserts them with the home scenes after Adoption Center. The browser shows them
  // in the travel group after the first separator, before the first row there whose
@@ -177,7 +177,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   const entry={track:true,panel,hwnd,outside,key,exitLoop,meta,handles,windows:[]};active=entry;let shown=0;
   function fill(parent,items,path){
    let separators=0,emptied=0,groupHidden=false,groupShown=false;
-   // Port presentation override (owner request): the Go To popup shows each run of
+   // Port presentation override: the Go To popup shows each run of
    // consecutive separators (two after the travel group in 408db0's menu) as one line.
    const separate=()=>{for(let n=path==='goto'?Math.min(1,separators-emptied):separators-emptied;n>0;n--)parent.appendChild(look.separator());separators=emptied=0;};
    (path==='goto'?gotoOrder(items):items.map((row,index)=>({row,index}))).forEach(({row,index})=>{

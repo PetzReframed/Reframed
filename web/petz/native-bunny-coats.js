@@ -1,4 +1,4 @@
-// Bunny coats (port addition, owner request 2026-11-23; only with the bunny's switch, native-pigs-bunnies.js).
+// Bunny coats (port addition; only with the bunny's switch, native-pigs-bunnies.js).
 // The original bunny is white: its colour is in its texture, so no colour gene shows and a litter cannot mix
 // (docs: quirks "Bunnies are always white"). Here a new bunny gets a coat: one colour, or one of four patterns.
 //

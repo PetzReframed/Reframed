@@ -34,7 +34,7 @@ import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 // and that visit's MakeHostCharacter makes its three gift draws with the two chances accepted and the asked gift taken
 // (armBrowserCheatHostGift); the host arrives holding it, with the room's goal toward the player. It needs what Call
 // needs.
-// Bring replaces (owner decision 2026-11-13). The rooms' entry steps never meet an earlier toy of theirs (the leaving
+// Bring replaces. The rooms' entry steps never meet an earlier toy of theirs (the leaving
 // steps come first), so they do not say what becomes of one; the leaving steps do, and a Bring asks for them before it
 // makes the new toy: the earlier toy of the same entry branch (made on entering, or by an earlier Bring) is deleted
 // while it lies in the room, and left alone when a pet carries it or it is in the Case.
