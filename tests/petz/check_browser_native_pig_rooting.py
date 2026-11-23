@@ -19,7 +19,7 @@ from tests.petz.check_browser_native_options import menu
 from tests.petz.native_manual_save import save_petz
 from tests.petz.native_application_context import native,application_worker
 CALL="async(R,C,G,method)=>(await import('/__pig/fixture.mjs'))[method](R)"
-PET=Path('C:/Temp2/petz/Piggey.pet');PET_SHA='d79df66833ec8a5145c3a8bd16d40ffd328a768032bbb0979536af245a4fec48'
+PET=Path(os.environ.get('PETZ_TEST_PET_DIR') or sys.exit('Set PETZ_TEST_PET_DIR to the folder of the saved test pets.'))/'Piggey.pet';PET_SHA='d79df66833ec8a5145c3a8bd16d40ffd328a768032bbb0979536af245a4fec48'
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def child(a):
  assert sha(PET.read_bytes())==PET_SHA

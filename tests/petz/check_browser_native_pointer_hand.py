@@ -24,7 +24,7 @@ clean close.
 Screenshots with the computed cursor image drawn at the pointer (headless
 screenshots have no OS pointer) are saved in --out. --runtime main pins the
 main-thread runtime; the default is the page's worker runtime."""
-import argparse, json, threading, time
+import argparse, json, os, sys, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
@@ -33,7 +33,7 @@ from tests.petz.native_application_context import native
 from server.petz.assets import AssetStore
 from server.petz.cursor import CursorAssets
 
-GAME_DIR = Path('D:/Others/Petz 5')
+GAME_DIR = Path(os.environ.get('PETZ_GAME_DIR') or sys.exit('Set PETZ_GAME_DIR to the original Petz 5 folder.'))
 # Frame 0 (resource group 1000), the pointing hand, decoded from the installed executable.
 ORIGINAL_HAND = [c for v in CursorAssets(AssetStore(GAME_DIR))._frame(0)["indices"]
                  for c in ((0, 0, 0, 0) if v is None else (255, 255, 255, 255) if v else (0, 0, 0, 255))]

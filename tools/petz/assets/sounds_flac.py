@@ -108,7 +108,7 @@ def encoder() -> str | None:
     where = tools()
     if where is None and os.environ.get(OWN) != "own":
         raise SoundError("storing a sound as FLAC needs the reference flac program (version 1.5.0): set PETZ_FLAC_TOOLS to "
-                         r"its folder, for example C:\Tools\flac\flac-1.5.0-win\Win64, or pass --flac-tools DIR")
+                         "its folder, or pass --flac-tools DIR")
     return shutil.which("flac", path=str(where)) if where is not None else None
 
 

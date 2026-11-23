@@ -31,7 +31,7 @@ from tests.petz.check_browser_native_goto import SNAPSHOT, travel
 from tests.petz.check_browser_native_kitchen_interaction import POINT, HANDLE_FRAMES, centre, inside
 
 ROOT = Path(__file__).parents[2]
-GAME = Path(os.environ.get('PETZ_GAME_DIR', 'D:/Others/Petz 5'))
+GAME = Path(os.environ.get('PETZ_GAME_DIR', ''))
 BOWLS = ['Toyz/Green Cat Food Bowl.toy', 'Toyz/Brown Water Bowl.toy',
          'Toyz/Gray Dog Food Bowl.toy', 'Toyz/White Water Bowl.toy']
 LEDGES = [[755,85,858,89], [641,175,923,178], [274,175,426,178], [937,71,1024,76]]
@@ -352,6 +352,7 @@ def run(browser,origin,runtime,relaunch=False):
 
 
 def main():
+    if not os.environ.get('PETZ_GAME_DIR'):raise SystemExit('Set PETZ_GAME_DIR to the original Petz 5 folder.')
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--relaunch',action='store_true',help='Close normally and restore room options in a fresh page');args=parser.parse_args()
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
     class Handler(base):

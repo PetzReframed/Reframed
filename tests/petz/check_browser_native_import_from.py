@@ -146,7 +146,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime', choices=['main', 'worker'], default='worker')
     args = parser.parse_args()
-    if not PETZ4_CAT.is_file(): raise SystemExit(f'Copy the Petz 4 cat to {PETZ4_CAT} first (read-only source D:\\Others\\Petz 4\\Adopted Petz).')
+    if not PETZ4_CAT.is_file(): raise SystemExit(f'Copy the Petz 4 cat to {PETZ4_CAT} first (from the Adopted Petz folder of a Petz 4 installation).')
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
 
     class Handler(base):

@@ -9,6 +9,7 @@ Elapsed coverage is reported separately from naturally observed carrying.
 import argparse
 import hashlib
 import json
+import os
 import threading
 import time
 from pathlib import Path
@@ -20,7 +21,7 @@ from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
 
 ROOT=Path(__file__).parents[2]
-ORIGINAL=Path('D:/Others/Petz 5/Petz 5.exe')
+ORIGINAL=Path(os.environ.get('PETZ_GAME_DIR',''))/'Petz 5.exe'
 OBSERVE="""async(R,C,G)=>{
  const {NATIVE_MOUSE_SPRITE_TABLES}=await import('/petz/native-mouse-sprite-construction.js');
  const {world,heap}=R.owners,original=world.dispatchWorldSpriteUpdateTask;
@@ -82,6 +83,7 @@ def run(browser,origin,runtime,ticks):
  finally:context.close()
 
 def main():
+ if not os.environ.get('PETZ_GAME_DIR'):raise SystemExit('Set PETZ_GAME_DIR to the original Petz 5 folder.')
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['worker','main'],default='worker');parser.add_argument('--ticks',type=int,default=1800);args=parser.parse_args()
  if args.ticks<1800:parser.error('at least1800 ordinary updates required')
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})

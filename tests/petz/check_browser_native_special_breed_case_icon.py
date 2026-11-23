@@ -130,7 +130,7 @@ def main():
     parser.add_argument('--pigs-bunnies', action='store_true', help='with the pigs and bunnies switch on (Pig.pig and Bunny.bunny moved)')
     args = parser.parse_args()
     for name in ('Cotton.pet', 'Wilbur.pet'):
-        if not (PETS / name).is_file(): raise SystemExit(f'Copy the Petz 4 pet to {PETS / name} first (read-only source D:\\Others\\Petz 4\\Adopted Petz).')
+        if not (PETS / name).is_file(): raise SystemExit(f'Copy the Petz 4 pet to {PETS / name} first (from the Adopted Petz folder of a Petz 4 installation).')
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True, 'pigsBunnies': args.pigs_bunnies})
 
     class Handler(base):

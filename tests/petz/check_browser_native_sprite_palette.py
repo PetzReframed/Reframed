@@ -22,7 +22,7 @@ from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_room_inventory import run as run_salon
 
 ROOT = Path(__file__).parents[2]
-GAME = Path(os.environ.get('PETZ_GAME_DIR', 'D:/Others/Petz 5'))
+GAME = Path(os.environ.get('PETZ_GAME_DIR', ''))
 CAPTURE = """async R=>{
  const {createNativeTextureSpritePixels}=await import('/petz/native-texture-sprite-pixels.js');
  const w=R.owners.world,m=R.owners.manager;
@@ -80,6 +80,8 @@ def inspect_palette(page, _state, runtime):
 
 
 def main():
+    if not os.environ.get('PETZ_GAME_DIR'):
+        raise SystemExit('Set PETZ_GAME_DIR to the original Petz 5 folder.')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime', choices=['worker','main'], default='worker'); args = parser.parse_args()
     base = handler_for(load_project_assets(), runtime_config={'hidden':[],'disabled':[],'skipPregame':True})

@@ -36,7 +36,7 @@ from tests.petz.check_browser_native_sprite_palette import source_frame
 from tests.petz.check_browser_native_kitchen_cabinet_door import decode_png
 
 ROOT = Path(__file__).parents[2]
-GAME = Path(os.environ.get('PETZ_GAME_DIR', 'D:/Others/Petz 5'))
+GAME = Path(os.environ.get('PETZ_GAME_DIR', ''))
 OUT = ROOT / 'local/white-pixels'
 BALLOONS = {'Red Balloon.toy': 'BLLN_R1', 'Green Balloon.toy': 'BLLN_G1', 'Blue Balloon.toy': 'BLLN_B1'}
 DROPS = {'Red Balloon.toy': (330, 560), 'Green Balloon.toy': (470, 560), 'Blue Balloon.toy': (610, 560)}
@@ -158,6 +158,8 @@ def check(captured, shot, transform, runtime, label):
 
 
 def main():
+    if not os.environ.get('PETZ_GAME_DIR'):
+        raise SystemExit('Set PETZ_GAME_DIR to the original Petz 5 folder.')
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['main', 'worker'], default='worker'); parser.add_argument('--label', default='after')
     args = parser.parse_args()

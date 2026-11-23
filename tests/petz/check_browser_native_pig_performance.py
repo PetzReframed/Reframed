@@ -1,6 +1,6 @@
 """Unprofiled Pig cadence observation with explicit read-only sample pets.
 
-Example: python -m tests.petz.check_browser_native_pig_performance --pet-dir C:/Temp2/petz
+Example: python -m tests.petz.check_browser_native_pig_performance --pet-dir FOLDER (the folder of the saved test pets)
   --subjects Piggey Pigo --fps 20 60 --out local/pig-performance
 
 PASS means runtime/Close/pins stayed healthy, not a performance threshold.

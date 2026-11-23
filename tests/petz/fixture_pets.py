@@ -23,7 +23,7 @@ def _pinned():
     return here.parent / 'local' / 'fixture-pets' / PIN
 
 
-FIXTURE_PETS = Path(os.environ.get('PETZ_GAME_DIR', 'D:/Others/Petz 5')) / 'Adopted Petz' if LIVE else _pinned()
+FIXTURE_PETS = Path(os.environ['PETZ_GAME_DIR']) / 'Adopted Petz' if LIVE else _pinned()
 
 
 def fixture_pet_path(name):
