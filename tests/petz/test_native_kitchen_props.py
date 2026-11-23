@@ -35,6 +35,7 @@ WINDOW_LOCAL = {0: 0x1240, 0x74: 0x19f0, 0x188: 0x1200, 0x1e4: 0x1210, 0x2d8: 0x
 SINK_LOCAL = {0: 0x1b70, 0x74: 0x22a0, 0x188: 0x1b50, 0x1ac: 0x2270, 0x1e4: 0x1b60, 0x2d8: 0x1ca0}
 
 
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class KitchenPropEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -43,7 +44,7 @@ class KitchenPropEvidence(unittest.TestCase):
         assert hashlib.sha256(raw).hexdigest() == '809e31bd1088d43b273eb05dd6be84c4f171544735530b17c5867d728ba0b6e2'
         cls.env = pefile.PE(data=raw)
         cls.nursery = pefile.PE(data=a.pe(a.resource_root / 'Area/Nursery.env').data)
-        cls.exe = pefile.PE(os.path.join(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'), 'Petz 5.exe'))
+        cls.exe = pefile.PE(os.path.join(os.environ['PETZ_GAME_DIR'], 'Petz 5.exe'))
         exports = {e.ordinal: e.address + 0x400000 for e in cls.exe.DIRECTORY_ENTRY_EXPORT.symbols}
         cls.imports = {}
         for pe in (cls.env, cls.nursery):

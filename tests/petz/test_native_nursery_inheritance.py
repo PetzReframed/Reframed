@@ -1,10 +1,11 @@
 import hashlib,struct,unittest,os
 import pefile
 from server.petz.import_assets import load_project_assets
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
 class NurseryInheritanceEvidence(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  a=load_project_assets();raw=a.pe(a.resource_root/'Area/Nursery.env').data;cls.env=pefile.PE(data=raw);cls.exe=pefile.PE(os.path.join(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'),'Petz 5.exe'));exports={e.ordinal:e.address+0x400000 for e in cls.exe.DIRECTORY_ENTRY_EXPORT.symbols};cls.imports={i.address:exports[i.ordinal]for m in cls.env.DIRECTORY_ENTRY_IMPORT if m.dll==b'*invalid*'for i in m.imports};assert hashlib.sha256(raw).hexdigest()=='20619f5e170eed6e904ce025948c3c3c7dc4dab5e6a7f4afceb98751e90f0bcd'
+  a=load_project_assets();raw=a.pe(a.resource_root/'Area/Nursery.env').data;cls.env=pefile.PE(data=raw);cls.exe=pefile.PE(os.path.join(os.environ['PETZ_GAME_DIR'],'Petz 5.exe'));exports={e.ordinal:e.address+0x400000 for e in cls.exe.DIRECTORY_ENTRY_EXPORT.symbols};cls.imports={i.address:exports[i.ordinal]for m in cls.env.DIRECTORY_ENTRY_IMPORT if m.dll==b'*invalid*'for i in m.imports};assert hashlib.sha256(raw).hexdigest()=='20619f5e170eed6e904ce025948c3c3c7dc4dab5e6a7f4afceb98751e90f0bcd'
  def resolve(self,slot):
   target=struct.unpack('<I',self.env.get_data(0x5024+slot,4))[0];code=self.env.get_data(target-0x10000000,6)
   return self.imports[struct.unpack('<I',code[2:])[0]]if code[:2]==b'\xff\x25'else target
