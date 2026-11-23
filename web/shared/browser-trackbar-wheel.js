@@ -1,4 +1,4 @@
-// Port addition: the mouse wheel over a trackbar (owner request, 2026-11-07).
+// Port addition: the mouse wheel over a trackbar.
 // Petz 5's trackbars are the common-controls msctls_trackbar32, which takes
 // WM_MOUSEWHEEL; the browser's range input ignores the wheel.
 // browserWheelDelta: the WM_MOUSEWHEEL delta of a DOM wheel event, as the game

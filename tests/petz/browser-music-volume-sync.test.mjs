@@ -1,4 +1,4 @@
-// Owner, 2026-11-22: "Sound options music bar and pop box sound bar need to be the same bar and sync". The Music
+// Sound Options' Music bar and the Music Box / Pop Box panel's volume bar are the same bar and stay in step. The Music
 // volume of the Music Box / Pop Box panel and Sound Options' levels are one row (soundLevelRow), and the page's levels
 // (createBrowserSoundLevels) tell every open bar of each write. The page is a recording stand-in.
 import test from 'node:test';import assert from 'node:assert/strict';
@@ -88,7 +88,7 @@ test('a bar being dragged is not moved by the answers to its own earlier writes'
  f.panel.close();f.options.dispose();
 });
 
-// Owner, 2026-11-22 ("Fix, yes"): Sound Options writes only the level that was moved, so it cannot write over one it
+// Sound Options writes only the level that was moved, so it cannot write over one it
 // did not touch, whatever the order of the answers.
 test('Sound Options never writes over a Music volume the panel wrote while its own writes wait',async()=>{
  const f=setup('deferred');await f.options.open('sound');const master=f.optionsBar('Master volume'),music=f.optionsBar(),answer=async()=>{f.replies.shift()();await settle();};

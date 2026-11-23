@@ -9,7 +9,7 @@ import {createNativeLightFrameHost} from '../../web/petz/native-light-frame-host
 
 // A pet carrying a toy retains it in a ball; the Ballz loop (459140) calls the toy's +70. Every AlpoSprite
 // class in Petz 5.exe and the Resource modules holds XSprite::DrawStacked 48d230 there, which calls
-// this->+74(this+140, this+140, port, flags) (tests/petz/test_native_held_sprite_drawing.py). Owner report
+// this->+74(this+140, this+140, port, flags) (tests/petz/test_native_held_sprite_drawing.py). Crash report
 // RF-7B753E9C: carrying the Haunted Box stopped with "requires invokeNativeBallzDrawingVirtual for
 // Toyz/Haunted Box.toy table 696c slot 70".
 const row=container=>boxes.find(r=>r.container===container);
@@ -200,7 +200,7 @@ test('every holdable class the port constructs answers a pickup plan\'s GetIsChr
 // A pet that ran off screen with a toy switches it for a Stick or a Bone (PlanSwitchSprite 56c210, phase 48): it asks
 // the toy it held +18c(4) and, unless that is 100, deletes it through the toy's own +6c(1) (56c51d..56c538). +6c is
 // AlpoSprite 4a85e0 in every class but the pets (4d3cd0) and Sprite_Spra/Sprite_Danc (499cc0)
-// (tests/petz/test_native_held_sprite_drawing.py). Owner report RF-FECCA378: the plan's router had no +6c for a toy and
+// (tests/petz/test_native_held_sprite_drawing.py). Crash report RF-FECCA378: the plan's router had no +6c for a toy and
 // the game stopped with "Native ssBringProp plan requires invokeUnknownNativeSSBringPropOwnerVirtual".
 test('every holdable toy the port constructs is deleted through its own +6c when a pet switches it for a Stick or a Bone',async()=>{
  const {w,held}=await holdable();

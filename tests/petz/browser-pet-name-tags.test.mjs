@@ -149,7 +149,7 @@ test('which pets: named ones of the roster whose head was drawn into the room, o
  assert.ok(f.records.length>sent);
 });
 
-// Owner's report, 2026-11-22: tags stayed on the floor of a room with no pet out, after leaving the Nursery. The pet
+// Reported case: tags stayed on the floor of a room with no pet out, after leaving the Nursery. The pet
 // roster holds every pet sprite, the ones in the Case too, so being in it does not mean being out.
 test('a tag lives only while its pet is out in the room: put away or left in another room it is gone with the next frame, and a still pet keeps its tag',()=>{
  const f=fixture();f.adopt(3000,'Milo');f.adopt(3001,'Bella');

@@ -1,5 +1,5 @@
 import {BROWSER_SAVE_NOW,browserSaveNowKeys,BROWSER_BACK_UP_NOW,browserBackUpNowKeys,BROWSER_FULL_SCREEN,browserFullScreenAvailable,toggleBrowserFullScreen} from './browser-application-menu-platform.js';
-// The menu bar's two file icons (port additions, owner request) are the last items of the main window's menu bar (the
+// The menu bar's two file icons (port additions) are the last items of the main window's menu bar (the
 // menu platform makes them: attachMenu's main), a pair at its right end at every width: the download icon, then 6 pixels
 // to its right the save icon, at the bar's end. In phone mode, where the bar keeps its 22 pixels and has no room for
 // 44-pixel targets, the touch bar's two 44-pixel buttons take their place, in the same order 12 pixels apart so a finger

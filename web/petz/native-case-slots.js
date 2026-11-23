@@ -1,4 +1,4 @@
-// Port addition (owner request, 2026-11-02): more pets out than the Case's two
+// Port addition: more pets out than the Case's two
 // slots. Petz 5's Case (Sprite_Case) has exactly two pet slots: SpriteReferences
 // +3d98/+3da8 (targets +3da4/+3db4), roster indices +3db8/+3dbc, the selected
 // slot +3dc0 and the slot pets' leaving flags +3d6e/+3d6f. Deployment key

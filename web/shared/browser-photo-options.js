@@ -50,7 +50,7 @@ export const BROWSER_PHOTO_FORMAT_CONTROL='photo.format',BROWSER_PHOTO_TOYS_CONT
 //   (shared/browser-name-tags.js), whatever the game's own name tag option says; unticked, as it is at first, a
 //   photo is what it was before the tags existed.
 // shortcutEvent(event): the game's test for its camera key (with keybinds), which then takes a photo inside the dialog.
-// The Photo dialog's layout, one definition for both games (owner, 2026-11-22: Oddballz's window matches Petz 5's): the
+// The Photo dialog's layout, one definition for both games (Oddballz's window matches Petz 5's): the
 // client area and each control's place in dialog units of the dialog font, MS Sans Serif 8.
 // - note, camera, take, next, all, postcards and photo are Petz 5's dialog 135 as its resource has it (the size line
 //   0x455, the camera picture's frame 0x51e, Take Another Photo 0x41c, Take Other Petz Photo 0x41d, Take Both Petz Photo

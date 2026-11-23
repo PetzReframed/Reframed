@@ -38,7 +38,7 @@ test('the original pages written as files parse to their shown captions and text
   'Dogz 5 and Catz 5 are available for Windows\u00ae 98/ME/2000/XP.\n\nThese and other great games are available for purchase online at the Ubi shop, www.ubi.com.',
   'VISA, Mastercard, American Express and Discover cards accepted.',
   '\u00a92002 Ubi Soft Entertainment. Ubi Soft and the Ubi Soft Entertainment logo are registered trademarks.  Petz is a trademark, and Catz and Dogz are registered trademarks of Ubi Soft Entertainment, Inc.  Developed by Studio Mythos. All rights reserved.'],images:[]});
- // The working files (pages 1 and 2 may be edited by the owner) must parse.
+ // The working files (pages 1 and 2 are edited by hand) must parse.
  for(const n of [1,2]){const page=parseIntroPage(content(introPageFile(n)));assert.ok(page.title===null||typeof page.title==='string');assert.ok(page.texts===null||page.texts.every(x=>typeof x==='string'));}
 });
 test('pages and images load uncached; a missing page is left out; a bad image keeps the original picture with a warning',async()=>{
@@ -234,7 +234,7 @@ test('the Welcome page: Files and then Discord in the button row after Play, the
  const entries=n=>Array.from({length:n},(_,i)=>({date:new Date(Date.UTC(2026,10,16-i)).toISOString().slice(0,10),summary:'Summary '+(n-i),changes:[{type:'add',message:'Change a of '+(n-i)},{type:'fix',message:'Change b of '+(n-i)}]}));
  const opened=[],files=allowed=>({open:()=>opened.push('open'),hidden:false,allowed:()=>allowed}),mount=(panel,set,client=708)=>{panel.parentElement={querySelector:s=>s==='canvas'?{style:{width:`${client}px`}}:null};panel.mount({control:id=>set[id]??null});return panel;};
  const shown=row=>row.dataset.introChange?row.children.map(c=>c.textContent).join(''):row.textContent;
- // The owner's live keys (Next and How to Order hidden): Previous, Play, Files, Discord side by side, centred in the
+ // The production deployment's keys (Next and How to Order hidden): Previous, Play, Files, Discord side by side, centred in the
  // (grown) client, 708 pixels wide here, as far apart as the template's Help and How to Order (15 pixels).
  const page={paragraphs:['Hello'],pictures:[null],changelog:entries(2)},live=controls(),panel=createIntroWelcomeExtension(doc,{page,files:files(true)});
  assert.equal(panel.dataset.nativeDialogClient,'true','shares the dialog client');assert.equal(panel.style.pointerEvents,'none');assert.deepEqual(panel.focusable(),[]);assert.equal(panel.dataset.introLogoScale,String(INTRO_WELCOME_LOGO_SCALE));
@@ -290,7 +290,7 @@ test('the Welcome page: a Games button after Discord only in a deployment with t
  const plainSet=controls(),offSet=controls(),plain=mount(createIntroWelcomeExtension(doc,{page,files}),plainSet),off=mount(createIntroWelcomeExtension(doc,{page,files,games:introGamesAddress({})}),offSet);
  assert.deepEqual(shape(off),shape(plain));assert.deepEqual(offSet,plainSet);assert.deepEqual(off.children.map(c=>c.tag),['button','a','div']);
  assert.equal(off.children.filter(c=>c.dataset.introGames).length,0);assert.equal(off.focusable().length,3);
- // On, with the owner's keys: Previous, Play, Files, Discord, Games in one centred row, 15 pixels apart.
+ // On, with the same keys: Previous, Play, Files, Discord, Games in one centred row, 15 pixels apart.
  const set=controls(),on=mount(createIntroWelcomeExtension(doc,{page,files,games:introGamesAddress({gameChooser:true})}),set),[button,link,games,notes]=on.children;
  assert.equal(games.tag,'a');assert.equal(games.href,'/games/');assert.equal(games.target,undefined,'opens in this tab');assert.equal(games.className,'nd-push');assert.equal(games.dataset.introGames,'true');
  assert.equal(games.textContent,'Games');assert.equal(JSON.parse(content('ui-en.json'))['intro.games'],'Games');

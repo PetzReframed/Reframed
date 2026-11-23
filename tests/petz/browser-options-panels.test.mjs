@@ -20,7 +20,7 @@ test('Keybind Options previews changes, rejects duplicates, restores defaults, C
  f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.keybinds.snapshot().photo,null,'Escape keeps the change, as Close does');assert.equal(f.overlay(),undefined);f.api.dispose();
 });
 
-// Owner, 2026-11-22: "X and Escape keep changes". Only Cancel puts the opening values back.
+// X and Escape keep changes. Only Cancel puts the opening values back.
 test('Keybind Escape and the caption X keep the change like Close, and like Close wait for a pending preview',async()=>{
  const f=fixture(),apply=f.keybinds.apply,pending=[];f.keybinds.apply=value=>new Promise(resolve=>pending.push(()=>resolve(apply(value))));
  await f.api.open('keybind');const photo=f.input('Take a photo / open camera');photo.value='KeyP';photo.fire('change');await settle();assert.equal(pending.length,1);

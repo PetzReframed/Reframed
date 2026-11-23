@@ -1,5 +1,5 @@
-// Name tags (port addition; owner request 2026-11-22, after the "Draw name tags on pets" option of the PetzA add-on,
-// whose own look could not be read: this look is the owner's choice). An animal's name floats above its head: white
+// Name tags (port addition, after the "Draw name tags on pets" option of the PetzA add-on,
+// whose own look could not be read: this look is the port's own). An animal's name floats above its head: white
 // letters with a dark outline, no box. Both games draw their tags with this module (Petz 5: browser-pet-name-tags.js
 // and browser-name-tag-frames.js; Oddballz: oddballz/name-tags.js); a game gives only the list of its tags,
 // {name, x, y, visible}: (x, y) is the top of the head in the game's own pixels, and a tag without a name or with

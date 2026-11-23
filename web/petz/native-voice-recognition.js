@@ -33,7 +33,7 @@ import {nativeVoiceWordConcept,nativeVoiceDictionaryHasConcept,NATIVE_VOICE_NAME
 //   (GetSecondsSinceFrame, Petz 5 4b5fa0) and not among the 3 newest is
 //   deleted, otherwise an unhandled one reacts (4b6750 concept) and is marked.
 //   With none handled, the noise flag reacts as -2.
-//   Bug fix (owner decision): Petz 4 never clears +4917 after InitPetSprite
+//   Bug fix: Petz 4 never clears +4917 after InitPetSprite
 //   (4ccce3), so one sound made every later update retry the reaction. The
 //   port clears the flag when its reaction runs.
 // - reactTask, ReactToVoiceInterpretation 4ea790 (jump table 4eba2c), with
@@ -44,7 +44,7 @@ import {nativeVoiceWordConcept,nativeVoiceDictionaryHasConcept,NATIVE_VOICE_NAME
 //   +2b8, MapTraitToRange +410, GetRandomNewTrickForThisGesture +898,
 //   GenericFindToyMatch +83c, GetAdjValue +18c, AreWeAsleep +260,
 //   GetSpriteHoldingSprite1 +33c (Petz 4 +2bc/+414/+894/+838/+18c/+264/+340).
-//   Bug fix (owner decision): every toy word searched for adjective 2 == 26
+//   Bug fix: every toy word searched for adjective 2 == 26
 //   (shells). The port searches the named toy's class instead; see TOY_CLASSES.
 // PORT EXTENSION (holdCommandsAfterName, off unless the caller asks): Petz 4
 // drops a command spoken in the same breath as a pet's name, because the name's

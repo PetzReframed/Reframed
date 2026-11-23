@@ -58,7 +58,7 @@ test('four tabs with the shared tab row, Dogz first; one list of Goals a tab wit
  assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorGoal).length,84+83+87+75);assert.equal(f.every().filter(e=>e.tag==='input').length,84+83+87+75+4,'the goal boxes and the four Reframed switches are the only boxes: Plans have none');
  f.api.dispose();
 });
-// Owner, 2026-11-23: the goals of toys and rooms and the reactions the game starts are listed too.
+// The goals of toys and rooms and the reactions the game starts are listed too.
 test('each list goes on, under a heading of their own, with the goals of toys and rooms and with the reactions the game starts; they are boxes like the rest',async()=>{
  const f=fixture();await f.api.open('behavior');
  for(const species of NATIVE_BEHAVIOR_SPECIES){
@@ -114,7 +114,7 @@ test('Cancel puts back what the window opened with; the caption X and Escape kee
  // Another panel opened over it is no OK: the opening values come back.
  await f.api.open('behavior');f.flip(f.goal('dogz',20015),false);await settle();await f.api.open('behavior');assert.deepEqual(f.settings.snapshot().off.dogz,[20081]);f.api.dispose();
 });
-// Owner decision, 2026-11-22: Enable all and Disable all, for the tab they are on.
+// Enable all and Disable all, for the tab they are on.
 test('Enable all and Disable all are on every tab; Disable all unticks that tab\'s unlocked goals in one change and leaves locked rows, other tabs and Reframed alone; Enable all restores; Cancel puts back',async()=>{
  const f=fixture();f.settings.apply({off:{dogz:[20081]}});f.services.neglectOffline.set(true);await f.api.open('behavior');
  const inside=(key,name)=>{const out=[];const visit=n=>{for(const c of n.children){out.push(c);visit(c);}};visit(f.panel(key));return out.find(e=>e.tag==='button'&&e.textContent===name);};
@@ -151,7 +151,7 @@ test('Enable all and Disable all are on every tab; Disable all unticks that tab\
  void pending.open('behavior');await settle();const all=[];const visit=n=>{for(const c of n.children){all.push(c);visit(c);}};visit(g.container);
  const early=all.filter(e=>e.dataset.behaviorAll);assert.equal(early.length,8);assert.ok(early.every(b=>b.disabled===true));early[1].fire('click');await settle();assert.ok(all.filter(e=>e.dataset.behaviorGoal).every(box=>box.checked===true));
 });
-// Owner, 2026-11-22: the per-tab group of port-added goals is "Goals Reframed" with an Enable all / Disable all pair
+// The per-tab group of port-added goals is "Goals Reframed" with an Enable all / Disable all pair
 // of its own; the group below the tabs is "Extra Options" and has no buttons.
 test('Goals Reframed has its own Enable all and Disable all, independent of the Goals pair; Extra Options has none; a tab without a port-added goal has no Goals Reframed',async()=>{
  const f=fixture();f.services.neglectPutAway.set(true);await f.api.open('behavior');

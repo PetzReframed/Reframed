@@ -204,7 +204,7 @@ export function createNativeClothesCloset(world,updateScenePhase){
    if(over&&s[k.out]){s[k.out]=0;s[k.frame]=(s[k.frame]+1)|0;dirtyRect(actor,k.rect);}else if(!over&&!s[k.out]){s[k.out]=1;s[k.frame]=(s[k.frame]-1)|0;dirtyRect(actor,k.rect);}}
   // The scroll buttons repeat every fourth update while held: left down to 2-columns, right up to rows/3-1.
   for(let b=0;b<2;b++){const k=button(s,b);if(s[k.state]===1){if(s.field3c94%4===0)step(actor,b===0?-1:1);s.field3c94=(s.field3c94+1)|0;}if(s[k.state]===2)s[k.state]=0;}}
- // Reframed correction (owner request, 2026-11-11; bug-fixes.md "The clothes closet scrolls into empty shelves"): the
+ // Reframed correction (bug-fixes.md "The clothes closet scrolls into empty shelves"): the
  // original ends are 2-columns on the left and rows/3-1 on the right, so its last steps show three and four bare columns
  // (4e5bf0). Corrected, the column runs 0 to the one that puts the last garment in the last shown column: no bare column
  // at either end, and a closet smaller than one view does not scroll. An arrow that can move nothing is not drawn (the
@@ -221,10 +221,10 @@ export function createNativeClothesCloset(world,updateScenePhase){
    else if(world.nativeClothesClosetOriginalScroll)s.field3ccc=direction<0?Math.max((s.field3ccc-1)|0,(2-s.field3cf0)|0):Math.min((s.field3ccc+1)|0,(div(s.field3ca4.field4,s.field3cf4)-1)|0);
    else s.field3ccc=Math.max(0,Math.min(lastColumn(s,s.field3ca4.field4),(s.field3ccc+direction)|0));}
   const moved=old!==(narrowed?narrowed.column:s.field3ccc);if(moved){if(!silent)sound(actor,0);dirtyRect(actor,s.field3ce0);for(let b=0;b<2;b++)dirtyRect(actor,button(s,b).rect);}for(let i=0;i<s.field3d0c.field4;i++)cooldown(h,s,i,0);return moved;}
- // Port addition (owner request, 2026-11-11): Petz 5 has no wheel input. Over the shelves (SizeA +3ce0, the two
+ // Port addition: Petz 5 has no wheel input. Over the shelves (SizeA +3ce0, the two
  // arrows included) each whole 120-unit WM_MOUSEWHEEL notch is one arrow step: toward the user the right arrow's
  // (later garments), away from the user the left arrow's, stopping where the arrows stop, without the arrows'
- // sound (owner decision, 2026-11-11: a turned wheel repeated it too fast). It also works while
+ // sound (a turned wheel repeated it too fast). It also works while
  // something is on the cursor, as the Case's wheel does (native-case-phases.js wheel). A same-room Case under the
  // pointer keeps the wheel (it is drawn over the shelves). Partial notches carry over while the pointer stays on
  // the shelves (+Kept); a delta nothing takes is dropped at the end of the update (native-world-update.js).

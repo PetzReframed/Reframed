@@ -84,8 +84,8 @@ export function browserBackupDownloadFlow({view,t,status,backup,download=startBr
 
 // Page-owned controls preserve a direct user gesture for phone file selection
 // and download, including when the File menu runs in the worker.
-// Backup's one bottom button is "Download" (owner, 2026-11-22), an ordinary push button. Nothing is made when the
-// window opens or when the game's choice changes (owner, 2026-11-23): a press of Download makes the backup (the button
+// Backup's one bottom button is "Download", an ordinary push button. Nothing is made when the
+// window opens or when the game's choice changes: a press of Download makes the backup (the button
 // and the choice are disabled and the status line says so meanwhile) and then starts its download (download(view,
 // file, pressed): browser-back-up-now.js startBrowserBackupDownload, a link the page presses itself). A browser lets a
 // page start a download only for some seconds after a press (user activation); when making the backup took longer

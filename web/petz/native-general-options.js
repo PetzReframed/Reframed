@@ -23,7 +23,7 @@ const SHELL_LINK=[1,0x14,2,0,0,0,0,0,0xc0,0,0,0,0,0,0,0x46],SHELL_LINK_A=[0xee,0
 const BOXES=Object.freeze([[0x3fb,0x3ef],[0x3f9,0x3f0],[0x3fd,0x3f1],[0x3f8,0x3ec],[0x401,0x3ed],[0x403,0x3ee],[0x3fa,0x3e4],[0x402,0x3e5],[0x404,0x3f2],[0x400,0x3f3]]);
 // Day-Night radio buttons and the ShlGlobals +4fc mode each one stands for.
 const RADIOS=Object.freeze([[0x4f8,1],[0x4f9,2],[0x4fa,3],[0x4fb,0]]);
-// Port addition (owner, 2026-11-22): the options the running game reads every time take effect on the click, while
+// Port addition: the options the running game reads every time take effect on the click, while
 // the dialog is open: Mouse Holes Closed, Show On-screen Tips, Petz Door Locked, Weather Effects (check box -> Shell
 // byte) and the Day-Night radio buttons (Shell +4fc). The original writes them at IDOK only; its IDOK body is
 // unchanged and writes the same values again. The first click on one remembers the value it replaces in

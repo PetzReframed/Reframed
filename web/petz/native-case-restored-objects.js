@@ -29,7 +29,7 @@ export function createNativeCaseRestoredObjects(world){
    }
    if(i>=2)slots.setIndex(s,i,index);else s[i===0?'field3db8':'field3dbc']=index;
   }
-  // Port addition (owner choice, 2026-11-03; PETZ_MAX_PETS): a pet that held a slot before this
+  // Port addition (PETZ_MAX_PETS): a pet that held a slot before this
   // restore and lost it (the Adoption Center's two-row vector after Adopt Now, or its empty rows)
   // is still out, so it takes the first free slot, in its old order. At 2 slots nothing changes.
   if(slots)for(const pet of before){

@@ -10,7 +10,7 @@
 // (Oddballz: "Mute Oddballz in their eggs"; Petz 5 has none).
 // panels: {kind: {title(), closeLabel?(), build(panel, tools)}}; tools are this module's node, button, input, run,
 // enabled, footer, close and isActive.
-// Leaving a panel (owner, 2026-11-22: "X and Escape keep changes"): the caption's X and Escape do what the panel's
+// Leaving a panel (X and Escape keep changes): the caption's X and Escape do what the panel's
 // Close (or OK) button does, the panel's keep; only its Cancel button puts back what was changed (the panel's dismiss).
 // A panel without a keep (Debug, Cheat: nothing to put back) just closes.
 import {createBrowserI18n} from './browser-i18n.js';
@@ -46,7 +46,7 @@ export function createBrowserOptionsPanels({container,sound,soundChannels=[],pan
   if(disposed)return;if(kind!=='sound'&&!Object.hasOwn(panels,kind))throw TypeError('Unknown browser options panel.');const closing=close();if((closing?.then?await closing:closing)===false||disposed)return;const p=make(kind);
   if(kind==='sound'){
    let initial=null,initialBackground=false,pending=null,flushing=null,backgroundChanged=false,writeError=null;
-   // touched: the levels (and Mute) the player changed in this panel. A write carries only those (owner, 2026-11-22),
+   // touched: the levels (and Mute) the player changed in this panel. A write carries only those,
    // so the panel never writes over a level set elsewhere (the Music Box / Pop Box panel's Music volume), and Cancel
    // puts back only those, each to the value the panel opened with.
    const touched=new Set(),only=from=>Object.fromEntries([...touched].map(key=>[key,from[key]]));

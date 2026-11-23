@@ -1,4 +1,4 @@
-// Port addition (owner request, 2026-11-11): send a Marble Vase that holds
+// Port addition: send a Marble Vase that holds
 // flowers to another room. Petz 5 has no such action. A right press on a toy
 // reaches RunClicksClicked (+194) from AlpoSprite::RunClicks 4a7070; for the
 // Vase and for flowers that is the empty base body 405ce0, so the press was
