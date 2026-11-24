@@ -4,7 +4,7 @@ Project documentation lives in the sibling `../Petz5Reframed-Docs` repository.
 Read its `README.md`, `project/implementation-status.md` and
 `project/completion-plan.md` for project context; its `AGENTS.md` says where
 each kind of page goes. A comment names a docs page by its path in that
-repository (`oddballz/several-creatures-out.md`, `pets/bugs/port/<bug>.md`).
+repository (`oddballz/several-creatures-out.md`, `petz/pets/bugs/port/<bug>.md`).
 Update documentation there. A bug gets its own page in its category's
 `bugs/original/` (a defect of the original game) or `bugs/port/` (a defect of
 this port), linked from the `## Bugs` section of the page about that subject;

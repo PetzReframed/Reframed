@@ -176,7 +176,7 @@ jobs:
     needs: [publish]
     if: >-
       needs.publish.result == 'success' &&
-      github.repository == 'PetzReframed/Petz5Reframed'
+      github.repository == 'PetzReframed/Reframed'
     concurrency:
       group: game-changelog-discord
       cancel-in-progress: false
