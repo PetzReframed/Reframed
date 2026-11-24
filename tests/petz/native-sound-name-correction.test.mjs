@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {nativeCorrectedSoundName} from '../../web/petz/native-sound-playback.js';
+import {nativeCorrectedSoundName} from '../../web/petz/native-sound-names.js';
 
-// Reframed correction (engine/bugs/original/sound-list-rows-name-sounds-that-cannot-be-found.md): XSoundPlay reads a
+// Reframed correction (engine/bugs/original/sound-list-rows-name-sounds-that-cannot-be-found.md): GetSoundName gives a
 // forward slash in a sound's name as a backslash, and the Jack Russell's bark row with a time typed into its file name
 // as the bark it means, so the raw memory loader asks for the recording's own name (DH_STRUGGLE01, PS_BARKHAPPY05).
 test('a sound row with forward slashes names its file, and the bark with a typed time names its recording',()=>{
