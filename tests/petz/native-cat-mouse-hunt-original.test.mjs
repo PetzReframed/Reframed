@@ -36,8 +36,9 @@ import {createNativePetBiorhythmUpdate} from '../../web/petz/native-pet-biorhyth
 // State 36), and EventIngested 501f50 reaches the port's rule, which sends the
 // Mouse home instead of deleting it. The chase can also cost the catch: the eat
 // goal toward the other Mouse takes over and the walk after it drops the held
-// one uneaten. A cat that holds no Mouse before a meal is given the constructed
-// catch again, at most three catches.
+// one uneaten (StateLocomote 524b80 keeps only what is on ball 2 or 3). As in
+// check_browser_cats_eat_mice.py, the catch is then made again, at most four
+// catches, all within the same 1,500 updates of the game by itself.
 // Every assert here compares numbers, strings or booleans. An actor or record
 // handed to assert as an operand is inspected with its getters, 1000 levels
 // deep, when the assert fails: that walks the whole world and never ends.
@@ -73,11 +74,11 @@ test('a hungry cat at Liveliness 95 hunts the Mouse for food; from the catch on 
  // The game by itself, to the meal; a run stops early when the cat holds no Mouse, and the next round constructs
  // the catch again. Fullness rises in State 36's eat cue, one update before EventIngested: the lowest of the last
  // four updates is the value before it.
- const seen=[],recent=[];
- for(let round=0;round<3&&counts.meals.length===0;round++){
+ const seen=[],recent=[];let left=1500;
+ for(let round=0;round<4&&counts.meals.length===0&&left>0;round++){
   if(!isMouse(cat.held())){const before=constructed;run(600,attempt);context.diagnostic(`constructed catch at update ${update}: ${constructed>before}, AttachSprite asked ${tries} times`);
    assert.ok(constructed>before&&isMouse(cat.held()),"the catch: the Mouse is on the cat's ball 20");}
-  run(1500,()=>{if(counts.meals.length>0||!isMouse(cat.held()))return true;const top=cat.goals()[0],key=top?`${top.goal}/${top.plan}:${top.phase}/${actor.stateMachine.field4}`:'none';if(seen.at(-1)!==key)seen.push(key);recent.push(cat.fullness());if(recent.length>4)recent.shift();return false;});
+  const from=update;run(left,()=>{if(counts.meals.length>0||!isMouse(cat.held()))return true;const top=cat.goals()[0],key=top?`${top.goal}/${top.plan}:${top.phase}/${actor.stateMachine.field4}`:'none';if(seen.at(-1)!==key)seen.push(key);recent.push(cat.fullness());if(recent.length>4)recent.shift();return false;});left-=update-from;
  }
  context.diagnostic(`meal at update ${update} after ${constructed} constructed catches; goal/plan:phase/state before it: `+seen.slice(-12).join(' '));
  assert.equal(counts.meals.length,1,'the Mouse is eaten');
