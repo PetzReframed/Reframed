@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {observePlayerInteraction,relationsOf,relationshipBytesOf,PETTING} from './native-player-interaction-fixture.js';
+import {observePlayerInteraction,relationsOf,relationshipBytesOf,PETTING,putOtherPetsAway} from './native-player-interaction-fixture.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {createNativePettingContact} from '../../web/petz/native-petting-contact.js';
 import {createNativePetState9} from '../../web/petz/native-pet-state9.js';
@@ -281,23 +281,31 @@ test('a sprayed dog that rolls fearful gets emotion 6 instead of emotion 4',cont
 // The punishment's goal-61 branch (57aa70, 57ac9c..57b05f): when the punished
 // goal is 61 (Naughty), a dog (+18c(1) = 1) gets emotion 10 at 100 toward that
 // goal's plan targets instead of emotion 4 or 6 (a cat gets none and the
-// punishment stops there). The saved test male dog picks goal 61 on his own
+// punishment stops there). The test male dog picks goal 61 on his own
 // after being sprayed; he is sprayed again while it runs. EmotionShame (Pet
 // +78c, 536170) then gives him goal 24 at 98 on the fresh emotion.
+// Goal 61 comes only from his own automatic goal request (Pet +2d8, 51f860,
+// request modes 2 and 3), so he needs time free of other pursuits: a bottle
+// carried beside him for the whole wait kept him fetching it (goal 69), and the
+// startup fixture's young cat drew him to goals toward her. She is put out
+// through the Door first, the player waits with an empty hand away from him,
+// and once he runs goal 61 a bottle is carried to him and let go.
 test('a dog sprayed while running goal 61 gets emotion 10 and then goal 24',context=>observePlayerInteraction(context,async owners=>{
  const {world,actor,s,step}=owners,watch=watchEmotions(world),rig=await sprayRig(owners,'Water Spray Bottle',{inCase:true});
  const current=()=>s.field3d50.field14[0]?.field4;
  try{
+  const away=putOtherPetsAway(owners);
   rig.spray('first',()=>rig.hits().length>0,2);
-  // Carry a fresh bottle beside the dog and release it as soon as he runs goal 61.
   let hit=null;const tries=[];
   for(let attempt=0;attempt<4&&!hit;attempt++){
+   let waited=0;for(;waited<2000&&current()!==61;waited++)step(`naughty${attempt}wait${waited}`,{x:20,y:20},{});
+   if(current()!==61){tries.push({attempt,waited});continue;}
    const before=rig.hits().length,seen=watch.seen.length;
-   rig.spray(`naughty${attempt}`,()=>rig.hits().length>before,1,{carry:2000,pace:40,hold:0,release:()=>current()===61});
-   const h=rig.hits().slice(before)[0];tries.push({attempt,goal:h?.goal,emotions:watch.seen.slice(seen).filter(e=>e.actor===actor).map(e=>`${e.id}/${e.strength}`)});
+   rig.spray(`naughty${attempt}`,()=>rig.hits().length>before,1,{carry:12,pace:40,hold:0});
+   const h=rig.hits().slice(before)[0];tries.push({attempt,waited,goal:h?.goal,emotions:watch.seen.slice(seen).filter(e=>e.actor===actor).map(e=>`${e.id}/${e.strength}`)});
    if(h?.goal===61)hit={...h,emotions:tries.at(-1).emotions};
   }
-  context.diagnostic(JSON.stringify({tries}));
+  context.diagnostic(JSON.stringify({away,tries}));
   assert.ok(hit,'a spray lands while goal 61 runs');
   assert.deepEqual(hit.emotions,['10/100'],'the punished goal 61 gives the dog emotion 10 at 100 only');
   assert.notEqual(hit.log,s.field3e4c,'the punishment goes on to the punishment log');
