@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {observePlayerInteraction,relationsOf,relationshipBytesOf} from './native-player-interaction-fixture.js';
+import {observePlayerInteraction,relationsOf,relationshipBytesOf,putOtherPetsAway} from './native-player-interaction-fixture.js';
 import {verifyNativeLivePetSave} from './native-live-pet-save-fixture.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {createNativePettingContact} from '../../web/petz/native-petting-contact.js';
@@ -144,7 +144,11 @@ test('original writable male cat comes to the cursor when called with a real dou
 // the treat sticking out of a real Beef Treat Box, drags it to the pet with the
 // button held, holds it there, and releases it beside the pet. The box is
 // placed through Host::InitFillToyz as in the treat box observation; the test
-// male cat is made hungry through his fullness trait only.
+// male cat is made hungry through his fullness trait only. The startup
+// fixture's young cat is put out through the Door first: with her in the room,
+// a goal toward her that the partner rule allows (wrestlePet, goal 106) can
+// take over from the eat goal while he stalks the dropped treat, and he did not
+// come back to the treat.
 test('original writable male cat takes a treat offered by hand from a real treat box',context=>observePlayerInteraction(context,async owners=>{
  const {world,heap,actor,descriptor,original,info,s,rect,step,settle,shell,provider,libraries,source}=owners;
  installNativeReproductionFixturePlatform(context,owners);
@@ -156,7 +160,7 @@ test('original writable male cat takes a treat offered by hand from a real treat
  {const prior=world.castNativeHostToyDownload;world.castNativeHostToyDownload=(value,...rest)=>factory.castDownload(value,...rest)??(prior?prior.call(world,value,...rest):null);}
  if(world.global66a348===null||world.global66a348===undefined){world.global66a348=world.allocateNativePetConstruction(1);world.global66a34c=0;world.global66a350=0;}
  for(const module of toys.modules.filter(m=>m.container==='Toyz/Beef Treat Box.toy')){const path='\\Resource\\'+module.container.replaceAll('/','\\');factory.invokeExport(module,factory.getProcAddress(module,'GetLoadInfo'),registry.toyVector,2,path,libraries.clone(createBorrowedNativeResourceLibrary([module])));}
- settle(300);
+ settle(300);const away=putOtherPetsAway(owners);settle(300);
  // The box stands right of the open Case, which would take a press on the treat, and inside the view.
  const r0=rect(),box=createNativeHostToyInitialization(world).initialize(world.global66a820,Uint8Array.from([...'Beef Treat Box'].map(c=>c.charCodeAt(0)).concat(0)),0,{field0:Math.max(world.global66ab54.execution.field148+40,Math.min(r0.right+200,600)),field4:Math.min(r0.bottom,shell.field2ac.bottom-60)});
  assert.ok(box,'treat box constructed in the Family Room');
@@ -192,7 +196,7 @@ test('original writable male cat takes a treat offered by hand from a real treat
   if(s.field330c===treat)mouth=true;if(traits[1].field4>fullBefore)ate=tick;
  }
  const relationsAfter=relationsOf(heap,info);
- context.diagnostic(JSON.stringify({offered,ate,mouth,goals:[...goals],states:[...states],fullness:[fullBefore,traits[1].field4],interaction:info.field30!==interactionBefore,changed:Object.keys(relationsAfter).filter(k=>relationsAfter[k]!==relationsBefore[k]).map(k=>`${k}:${relationsBefore[k]}->${relationsAfter[k]}`)}));
+ context.diagnostic(JSON.stringify({away,offered,ate,mouth,goals:[...goals],states:[...states],fullness:[fullBefore,traits[1].field4],interaction:info.field30!==interactionBefore,changed:Object.keys(relationsAfter).filter(k=>relationsAfter[k]!==relationsBefore[k]).map(k=>`${k}:${relationsBefore[k]}->${relationsAfter[k]}`)}));
  // Event 2 (treat, cursor) reaches the pet's event dispatch, which records the interaction (+7ec);
  // the pet then picks the held treat as the target of its eat goal (23).
  assert.ok(offered.goals.includes(23),'the offered treat becomes the target of the eat goal');
