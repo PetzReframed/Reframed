@@ -9,7 +9,7 @@ class Checks(unittest.TestCase):
  def config(self):return {'services':{'app':{'environment':dict(c.ENV),'volumes':[{'target':'/data','type':'volume','source':'reports_ci'}]}},'volumes':{'reports_ci':{'name':'petz-ci-12-3_reports_ci'}}}
  def test_refuses_production_or_foreign_mount_before_upload(self):
   c.guard(self.config(),'petz-ci-12-3')
-  for project in ['petz5reframed','petz-ci-12-3/other','']:
+  for project in ['reframed','petz5reframed','petz-ci-12-3/other','']:
    with self.assertRaises(ValueError):c.guard(self.config(),project)
   for change in [lambda x:x['volumes']['reports_ci'].update(name='production'),lambda x:x['services']['app']['volumes'][0].update(type='bind'),lambda x:x['services']['app']['environment'].update(PETZ_CRASH_REPORTS_DIR='/assets')]:
    row=self.config();change(row)

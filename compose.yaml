@@ -1,7 +1,7 @@
-name: petz5reframed
+name: reframed
 services:
   app:
-    container_name: petz5reframed
+    container_name: reframed
     image: ${PETZ_IMAGE:-ghcr.io/petzreframed/reframed:main}
     restart: unless-stopped
     init: true

@@ -272,7 +272,7 @@ class ProductionServerTests(Served):
     def check_set(self, get, html):
         page = with_public_url(html, PUBLIC)
         self.assertNotEqual(page, html)
-        status, plain, body = get(**{'Host': 'petz5reframed:8081'})
+        status, plain, body = get(**{'Host': 'reframed:8081'})
         self.assertEqual((status, body), (200, page))
         self.assertNotIn('Content-Encoding', plain)
         self.assertEqual((plain['Vary'], plain['Cache-Control'], plain['Content-Type']), ('Accept-Encoding', 'no-cache', 'text/html; charset=utf-8'))
