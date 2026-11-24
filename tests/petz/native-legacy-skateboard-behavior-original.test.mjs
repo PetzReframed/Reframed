@@ -6,6 +6,7 @@ import {register} from 'node:module';
 register('./fixtures/legacy-skateboard-candidate/loader.mjs',import.meta.url);
 register('./native-legacy-skateboard-move-observer-loader.mjs',import.meta.url);
 const {runSavedPetWorldOriginal}=await import('./native-saved-pet-world-runner.js');
+const {BUILT_PETS}=await import('./native-built-pet-fixture.js');
 const {createNativeFamilyRoomToyResourcesFromPayload}=await import('../../web/petz/native-family-room-toy-resources.js');
 const {createNativeFamilyRoomToyFactory}=await import('../../web/petz/native-family-room-toy-factory.js');
 const {createNativeFamilyRoomToyModulePlatform}=await import('../../web/petz/native-starter-toy-module-platform.js');
@@ -32,14 +33,12 @@ assert.ok(appSource.includes('automaticBytes=allocateNativeAutomaticBytes'));
 const stacks=[...appSource.matchAll(/world\.(getNative\w+StackBytes)=((?:\([^)]*\)|\w+)=>automaticBytes\(\w+\))/g)].map(m=>({name:m[1],expression:m[2],callback:Function('automaticBytes','return ('+m[2]+');')(allocateNativeAutomaticBytes)}));
 for(const name of ['getNativeSkateboardStackBytes','getNativeLegacySkateboardBehaviorStackBytes'])assert.ok(stacks.some(row=>row.name===name),'exact production '+name);
 assert.equal(stacks.find(row=>row.name==='getNativeSkateboardStackBytes').callback.length,2);assert.equal(stacks.find(row=>row.name==='getNativeLegacySkateboardBehaviorStackBytes').callback.length,1);
-// Explicitly selected custom goal, plan and riding state on authentic saved
+// Explicitly selected custom goal, plan and riding state on the built test
 // pets; the board's own update then rolls it. No natural goal-selection claim.
 for(const species of['cats','dogs'])test('selected original Skateboard behavior '+species,{skip:process.env.PETZ_GAME_DIR?false:'Set PETZ_GAME_DIR for original evidence'},async context=>{
  const requiredContext={skip:reason=>assert.fail('Original resource fixture must not skip: '+reason)};
- const primary=species==='cats'?{primaryName:'Pouncer'}:{primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`};
- // The saved test pets (savedPets): with built pets the board rolls but its Move never reaches the viewport
- // test this inventory records; the saved cat and dog reach it.
- await runSavedPetWorldOriginal(false,requiredContext,{savedPets:true,...primary,familyMode:2,tickCount:55,afterLiveTicks:async({world,heap,actor:pet,provider,libraries,source,area,shell})=>{
+ const primary=species==='cats'?{primaryPet:BUILT_PETS.maleCat}:{primaryPet:BUILT_PETS.maleDog};
+ await runSavedPetWorldOriginal(false,requiredContext,{...primary,familyMode:2,tickCount:55,afterLiveTicks:async({world,heap,actor:pet,provider,libraries,source,area,shell})=>{
   const before=heap.stackDiagnostics();for(const binding of stacks)world[binding.name]??=binding.callback;
   world.getNativeSkateboardStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);world.getNativeLegacySkateboardBehaviorStackBytes=n=>new Uint8Array(n).fill(0xa5);
   world.getNativeHostToyInitializationScratch=(_a,n)=>new Uint8Array(n);world.getNativeStarterToyAssetsScratch=(_a,n)=>new Uint8Array(n);world.getNativeHostToyLimit??=()=>-1;world.sprintf??=createNativeApplicationSplashCrt().hostServices.sprintf;
@@ -52,22 +51,32 @@ for(const species of['cats','dogs'])test('selected original Skateboard behavior 
   const board=createNativeHostToyInitialization(world).initialize(area,ansi('Skateboard'),0,{field0:320,field4:400});assert.ok(board);const s=pet.execution,bs=board.execution,state=getNativeActionRegistry(world).field0[bs.field3c6c],plan=getNativePlanRegistry(world).field0[bs.field3c68],goal=getNativeGoalRegistry(world).field0.find(d=>d?.field0?.module===module);assert.ok(goal&&plan);assert.equal(state.field10,0x7001);assert.equal(goal.field28,0x7001);
   const film=bs.field3c24;assert.ok(film.field114);assert.equal(text(bs.field3c24.field10??new Uint8Array(1)).length>=0,true);
   const calls=[],nativeWorld=new Proxy(world,{get(target,name){if(name==='invokeNativeLegacySkateboardBehaviorVirtual'||name==='isNativeLegacySkateboardCued')return undefined;return Reflect.get(target,name,target);}}),native=createNativeLegacySkateboardBehavior(nativeWorld);
-  world.invokeNativeLegacySkateboardBehaviorVirtual=(a,t,slot,...args)=>{calls.push([a===pet?'pet':a===board?'board':'other',slot]);return native.invoke(a,t,slot,...args);};
-  const oldState=pet.stateMachine.field4,oldTarget=s.field4b1c,oldApproach=s.field4ba0.fieldc,token={field34:0,field134:0,field14:board};createNativeLegacySkateboardBehavior(world).executeGoal(goal,pet,token);assert.equal(token.field44,bs.field3c68);
-  const selectedPlan={field4:bs.field3c68,field34:1,field38:4,field14:board,field4c:0};createNativePetGoalDispatch(world).dispatchPlan(pet,selectedPlan);
-  assert.equal(s.field4b1c,board);assert.equal(s.field4ba0.fieldc,board);for(const slot of[0x84,0x90,0x8b8])assert.ok(calls.some(([who,x])=>who==='pet'&&x===slot),slot.toString(16));
-  // Selected riding cue: the actual registered state kicks the actual board.
-  const point={field0:0,field4:0};world.invokeNativeLegacySkateboardBehaviorVirtual=(a,t,slot,...args)=>{calls.push([a===pet?'pet':a===board?'board':'other',slot]);if(a===pet&&slot===0x318)return Object.assign(args[0],{field0:s.field3cc4,field4:s.field3cc8});if(a===pet&&slot===0x4a0){args[0].field0=0;return 0;}return native.invoke(a,t,slot,...args);};world.isNativeLegacySkateboardCued=(_a,n)=>n===0?1:0;void point;
-  calls.length=0;createNativePetStateDispatch(world).dispatch(pet,{field4:bs.field3c6c},0,0);delete world.isNativeLegacySkateboardCued;
-  const bytes=heap.bytes(board),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),speed=data.getFloat64(0x3bd0,true);assert.ok(speed>=10&&speed<30,String(speed));assert.equal(data.getFloat64(0x3bd8,true),Math.PI*(bs.flag3c8c?0.95:0.05));assert.equal(bs.flag3669,0);assert.ok(calls.some(([who,x])=>who==='board'&&x===0x2a4));assert.equal(s.flag4b6c,1);
-  createNativePetState(pet,world).newState(oldState);const links=createNativeReferenceLink(world);links.assign(s.field4b10,oldTarget);links.assign(s.field4ba0,oldApproach);delete world.invokeNativeLegacySkateboardBehaviorVirtual;
-  // The board's own Host update rolls it with its original deceleration.
-  const moveRows=[],boardOwner=heap.owner(board);globalThis.__skateMoveProbe={
-   before(a,w,r,viewport,velocity){assert.equal(a,board);assert.equal(heap.owner(a),boardOwner);assert.equal(viewport,shell.field2ac);const row={rect:[r.field0,r.field4,r.field8,r.fieldc],viewport:[viewport.left,viewport.top,viewport.right,viewport.bottom],speed:velocity,returned:false,completed:false};moveRows.push(row);return row;},
-   returned(row){assert.ok(row);row.returned=true;},completed(row){assert.ok(row);row.completed=true;}
-  };
-  const update=createNativeWorldUpdate(shell,world);let rolled=0,last=speed;for(let i=0;i<40&&data.getFloat64(0x3bd0,true)>=10;i++){update.update();const now=data.getFloat64(0x3bd0,true);if(now<last)rolled++;last=now;}
-  assert.ok(rolled>0,'board rolled');delete globalThis.__skateMoveProbe;
+  // The kick's speed is the game's own draw: 10 to 19, or 20 to 29 when the rider faces the board's way. Move takes 2
+  // off before its viewport test and stops the board below 10, so a kick of 10 or 11 stops the board at its first
+  // Move, before that test. The pet rides again through the same selected goal, plan and cue until a kick reaches
+  // the test, at most five rides.
+  const update=createNativeWorldUpdate(shell,world),boardOwner=heap.owner(board),rides=[];let token,speed,rolled,moveRows=[];
+  for(let ride=0;ride<5&&!moveRows.length;ride++){
+   world.invokeNativeLegacySkateboardBehaviorVirtual=(a,t,slot,...args)=>{calls.push([a===pet?'pet':a===board?'board':'other',slot]);return native.invoke(a,t,slot,...args);};
+   const oldState=pet.stateMachine.field4,oldTarget=s.field4b1c,oldApproach=s.field4ba0.fieldc;token={field34:0,field134:0,field14:board};createNativeLegacySkateboardBehavior(world).executeGoal(goal,pet,token);assert.equal(token.field44,bs.field3c68);
+   const selectedPlan={field4:bs.field3c68,field34:1,field38:4,field14:board,field4c:0};createNativePetGoalDispatch(world).dispatchPlan(pet,selectedPlan);
+   assert.equal(s.field4b1c,board);assert.equal(s.field4ba0.fieldc,board);for(const slot of[0x84,0x90,0x8b8])assert.ok(calls.some(([who,x])=>who==='pet'&&x===slot),slot.toString(16));
+   // Selected riding cue: the actual registered state kicks the actual board.
+   const point={field0:0,field4:0};world.invokeNativeLegacySkateboardBehaviorVirtual=(a,t,slot,...args)=>{calls.push([a===pet?'pet':a===board?'board':'other',slot]);if(a===pet&&slot===0x318)return Object.assign(args[0],{field0:s.field3cc4,field4:s.field3cc8});if(a===pet&&slot===0x4a0){args[0].field0=0;return 0;}return native.invoke(a,t,slot,...args);};world.isNativeLegacySkateboardCued=(_a,n)=>n===0?1:0;void point;
+   calls.length=0;createNativePetStateDispatch(world).dispatch(pet,{field4:bs.field3c6c},0,0);delete world.isNativeLegacySkateboardCued;
+   const bytes=heap.bytes(board),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);speed=data.getFloat64(0x3bd0,true);assert.ok(speed>=10&&speed<30,String(speed));assert.equal(data.getFloat64(0x3bd8,true),Math.PI*(bs.flag3c8c?0.95:0.05));assert.equal(bs.flag3669,0);assert.ok(calls.some(([who,x])=>who==='board'&&x===0x2a4));assert.equal(s.flag4b6c,1);
+   createNativePetState(pet,world).newState(oldState);const links=createNativeReferenceLink(world);links.assign(s.field4b10,oldTarget);links.assign(s.field4ba0,oldApproach);delete world.invokeNativeLegacySkateboardBehaviorVirtual;
+   // The board's own Host update rolls it with its original deceleration.
+   moveRows=[];globalThis.__skateMoveProbe={
+    before(a,w,r,viewport,velocity){assert.equal(a,board);assert.equal(heap.owner(a),boardOwner);assert.equal(viewport,shell.field2ac);const row={rect:[r.field0,r.field4,r.field8,r.fieldc],viewport:[viewport.left,viewport.top,viewport.right,viewport.bottom],speed:velocity,returned:false,completed:false};moveRows.push(row);return row;},
+    returned(row){assert.ok(row);row.returned=true;},completed(row){assert.ok(row);row.completed=true;}
+   };
+   rolled=0;let last=speed;for(let i=0;i<40&&data.getFloat64(0x3bd0,true)>=10;i++){update.update();const now=data.getFloat64(0x3bd0,true);if(now<last)rolled++;last=now;}
+   assert.ok(rolled>0,'board rolled');delete globalThis.__skateMoveProbe;
+   rides.push({kickSpeed:speed,rolledUpdates:rolled,moves:moveRows.length});
+   if(!moveRows.length)assert.ok(speed<12,'only a kick below 12 stops the board before the viewport test');
+  }
+  context.diagnostic(JSON.stringify({species,rides}));
   assert.ok(moveRows.length,'actual original Move reached its viewport test');
   let inside=0;for(const row of moveRows){assert.ok(row.completed,'original Move completed');const[l,t,r,b]=row.rect,[vl,vt,vr,vb]=row.viewport;assert.ok([l,t,r,b,vl,vt,vr,vb,row.speed].every(Number.isFinite));const outside=r<vl||l>vr;assert.equal(row.returned,outside,'original strict outside-return branch');if(!outside)inside++;}
   assert.ok(inside,'at least one original inside Move without outside return');

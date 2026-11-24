@@ -32,7 +32,7 @@ test('the snapshot lists the breeds and the roster\'s pets with their file names
 test('a template request is checked before it queues, and the tool gets a copy',async()=>{
  const asked=[],f=service({make:async request=>{asked.push(request);return{name:TEST_PETS.newScottie.breed,bytes:BYTES};}});
  for(const bad of [null,[],{breed:0,sex:'male'},{breed:-1,sex:'male',age:12},{breed:1.5,sex:'male',age:12},{breed:0,sex:'other',age:12},
-  {breed:0,sex:'male',age:BROWSER_PET_EDITOR_AGES[0]-1},{breed:0,sex:'male',age:BROWSER_PET_EDITOR_AGES[1]+1},{breed:0,sex:'male',age:12,name:'x'}])
+  {breed:0,sex:'male',age:BROWSER_PET_EDITOR_AGES[0]-1},{breed:0,sex:'male',age:BROWSER_PET_EDITOR_AGES[1]+1},{breed:0,sex:'male',age:12,name:ADOPTION_NAMES.adopted}])
   assert.throws(()=>f.options.template(bad),TypeError,JSON.stringify(bad));
  assert.deepEqual(f.runs,[],'nothing queued');
  const request={breed:5,sex:'female',age:BROWSER_PET_EDITOR_AGES[1]},answer=f.options.template(request);request.age=1;

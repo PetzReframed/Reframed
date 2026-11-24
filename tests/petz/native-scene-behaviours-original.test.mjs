@@ -229,19 +229,25 @@ const overlap=(a,b)=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bot
 // own sends it into its shell (300..2299 ticks, HideA). Setup: Go To the Beach, and back to the
 // Family Room and the Beach again until a visit draws the crab; then ordinary updates with the
 // cursor off the screen. Synthetic: none beyond the travel fixture.
+// The overlap is read as the crab reads it, in its own update: the pets' rectangles and its walking
+// one just before that update runs (it compares them before it moves). After the update a hiding crab
+// has its HideA frame and a pet may have walked on, so a pet that touched only its edge no longer overlaps.
 test('Beach: a walking Hermit Crab goes into its shell when a pet walks into it',context=>observePlayerInteraction(context,async owners=>{
- const {heap,step}=owners,beach=await toBeach(owners);
+ const {world,heap,step}=owners,beach=await toBeach(owners);
  let crab=null,visits=0;
  for(;visits<12&&!crab;visits++){if(visits)beach.leave();beach.visit();crab=beach.contents().find(a=>container(a)==='Toyz/Hermit Crab.toy');}
  assert.ok(crab,'a visit draws the Hermit Crab');
  const walking=()=>heap.bytes(crab)[0x3c6c],start=i32(heap,crab,0x3c68);
- let walked=null,hid=null;const path=new Set();
- for(let tick=0;tick<start+1300&&!hid;tick++){
-  const was=walking();step(`crab${tick}`,{x:900,y:100},false);
-  if(!was&&walking()&&!walked)walked={tick,wait:i32(heap,crab,0x3c68)};
-  if(walked&&walking())path.add(JSON.stringify(centre(crab)));
-  if(walked&&was&&!walking())hid={tick,wait:i32(heap,crab,0x3c68),pets:pets(beach.contents()).filter(p=>overlap(box(p),box(crab))).length};
- }
+ let walked=null,hid=null,touching=0;const path=new Set(),dispatch=world.dispatchWorldSpriteUpdateTask;
+ world.dispatchWorldSpriteUpdateTask=function*(a,receiver,phase,...rest){if(a===crab&&phase===8)touching=pets(beach.contents()).filter(p=>overlap(box(p),box(crab))).length;return yield* dispatch.call(this,a,receiver,phase,...rest);};
+ try{
+  for(let tick=0;tick<start+1300&&!hid;tick++){
+   const was=walking();touching=0;step(`crab${tick}`,{x:900,y:100},false);
+   if(!was&&walking()&&!walked)walked={tick,wait:i32(heap,crab,0x3c68)};
+   if(walked&&walking())path.add(JSON.stringify(centre(crab)));
+   if(walked&&was&&!walking())hid={tick,wait:i32(heap,crab,0x3c68),pets:touching,afterUpdate:pets(beach.contents()).filter(p=>overlap(box(p),box(crab))).length};
+  }
+ }finally{world.dispatchWorldSpriteUpdateTask=dispatch;}
  context.diagnostic(JSON.stringify({visits,start,walked,steps:path.size,hid}));
  assert.ok(walked,'the crab walks out');assert.ok(walked.tick>=start-1&&walked.tick<=start+1,'when its wait runs out');
  assert.ok(walked.wait>=1000&&walked.wait<=1199,'for 1000..1199 ticks');

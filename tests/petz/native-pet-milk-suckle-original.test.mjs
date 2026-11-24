@@ -68,7 +68,13 @@ test('original writable male cat suckles from a Milk Bottle taken from the Case 
  // then keep it at the pet's mouth while she suckles.
  const cursor=world.global66a338,traits=nativePetzInfoTraits(s.field4b64.field9b0.field0),fullBefore=traits[1].field4;
  const goals=new Set(),states=new Set(),visits=[];let targeted=-1,suckled=-1,drinking=-1,sucking=0,tick=0,visit=null;
- const head=()=>{const r=rect(),facing=createNativePetStateLocomotion(world).invoke(actor,s.field0,0x374,actor)>0;return{x:facing?r.right-10:r.left+10,y:r.top+30};};
+ // The bottle is held, and let go, clear of the Case: State 67 puts a let-go bottle in her mouth through
+ // AttachSprite (4b6c90), which refuses a sprite in the Case's Host (+358) or on the other side of the Case than
+ // the pet (+354, the Case as a shelf), and a toy let go over the open Case goes back into it. The hand leads her
+ // right of the Case by her own width (as the spray rig keeps its bottle right of it), stays still only while she
+ // suckles there, and lets go only there.
+ const view=typeof shell.field2ac==='object'?shell.field2ac.right:shell.field2b4,clearOfCase=()=>rect().left>c.field148;
+ const head=()=>{const r=rect(),facing=createNativePetStateLocomotion(world).invoke(actor,s.field0,0x374,actor)>0,clear=Math.min(c.field148+45+(r.right-r.left),view-40);return{x:Math.max(facing?r.right-10:r.left+10,clear),y:r.top+30};};
  const observe=label=>{
   const state=actor.stateMachine.field4;states.add(state);
   for(const g of s.field3d50.field14)if(g.field4>0){goals.add(g.field4);if(g.field40.field4===94&&g.field14===bottle&&g.field24===cursor&&targeted<0)targeted=tick;}
@@ -78,12 +84,12 @@ test('original writable male cat suckles from a Milk Bottle taken from the Case 
  };
  const limit=Number(process.env.PETZ_SUCKLE_UPDATES??1500),hold=Number(process.env.PETZ_SUCKLE_HOLD??150);
  for(;tick<limit;tick++){
-  const want=actor.stateMachine.field4===67&&edible.handDistance(bottle,actor)<=40?point:head();
+  const want=actor.stateMachine.field4===67&&edible.handDistance(bottle,actor)<=40&&clearOfCase()?point:head();
   point={x:point.x+Math.max(-12,Math.min(12,want.x-point.x)),y:point.y+Math.max(-12,Math.min(12,want.y-point.y))};
   step(`offer${tick}`,point,{left:true});
   observe(`offer${tick}`);
   if(world.global66a088.fieldc!==bottle)break;
-  if(sucking>=hold&&actor.stateMachine.field4===67)break;
+  if(sucking>=hold&&actor.stateMachine.field4===67&&clearOfCase())break;
  }
  const offered={targeted,suckled,drinking,sucking,fullness:traits[1].field4};
  // The suckle filter accepts only event 20 with the cursor as second target, which
@@ -96,7 +102,7 @@ test('original writable male cat suckles from a Milk Bottle taken from the Case 
  step('release',point,{});observe('release');let mouth=-1,kept=-1;
  for(let n=0;n<200&&mouth<0;n++){step(`alone${n}`,point,{});observe(`alone${n}`);if(actor.stateMachine.field4===68&&b.field3c38===actor)mouth=n;}
  for(let n=0;n<Number(process.env.PETZ_SUCKLE_ALONE??100)&&actor.stateMachine.field4===68;n++){step(`drink${n}`,point,{});observe(`drink${n}`);kept=n;}
- const alone={mouth,kept,state:actor.stateMachine.field4,holder:b.field3c38===actor?'pet':b.field3c38===cursor?'cursor':b.field3c38===null||b.field3c38===0?'none':'other'};
+ const alone={mouth,kept,state:actor.stateMachine.field4,holder:b.field3c38===actor?'pet':b.field3c38===cursor?'cursor':b.field3c38===null||b.field3c38===0?'none':'other',release:point,caseRight:c.field148};
  // Take the bottle back from her: State 68 sees the cursor holding it (+330) and ends with 4.
  let back=-1;if(actor.stateMachine.field4===68){const c=centre(bottle);step('retake',c,{left:true});observe('retake');for(let n=0;n<10&&back<0;n++){step(`back${n}`,c,{left:true});observe(`back${n}`);if(actor.stateMachine.field4!==68)back=n;}step('drop',c,{});observe('drop');}
  for(let n=0;n<30;n++){step(`after${n}`,point,{});observe(`after${n}`);}
