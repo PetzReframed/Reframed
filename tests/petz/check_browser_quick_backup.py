@@ -243,7 +243,7 @@ def desktop(browser,origin,runtime,out,result):
   assert abs(s[2]-saving['end'])<=0.5 and (saving['full'] is None or abs(saving['full'][2]-bar[2])<=0.5) and abs(b[1]-bar[1])<=0.5 and abs(s[1]-bar[1])<=0.5 and rest['barHeight']==22,(rest,saving)
   for box in (b,s):assert abs((box[3]-box[1])-22)<=0.5 and abs((box[2]-box[0])-24)<=0.5,(box,rest)
   result['gap']=s[0]-b[2];assert abs(result['gap']-6)<=0.5,result['gap']
-  assert [m['text'] for m in rest['menus']]==['File','Options','Web','Help'] and all(abs(m['box'][1]-b[1])<=0.5 and m['box'][2]<=b[0] for m in rest['menus']),rest
+  assert [m['text'] for m in rest['menus']]==['File','Options','Tools','Web','Help'] and all(abs(m['box'][1]-b[1])<=0.5 and m['box'][2]<=b[0] for m in rest['menus']),rest
   for icon in (rest,saving):
    g,box=icon['glyph'],icon['box'];assert (g[2]-g[0],g[3]-g[1])==(16,16) and abs((g[0]+g[2])/2-(box[0]+box[2])/2)<=1 and abs((g[1]+g[3])/2-(box[1]+box[3])/2)<=1,icon
   assert page.get_by_role('menuitem',name=LABEL,exact=True).count()==1 and page.get_by_role('menuitem',name=SAVE_LABEL,exact=True).count()==1

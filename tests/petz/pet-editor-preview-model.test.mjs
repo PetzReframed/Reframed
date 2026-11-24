@@ -82,7 +82,7 @@ const row=(...values)=>values.join(' ');
 // A pet's definition: every section the preview reads, with Windows line endings as the game writes them.
 function definition({scales=[120,110],extra=[]}={}){
  return ['[Species]','1','[Default Scales]',...scales.map(String),
-  '[Ballz Info]',...SIZES.map((_,ball)=>row(15+ball%3,-1,0,0,1,ball%4,-1,ball===0?0:-1)),
+  '[Ballz Info]',...SIZES.map((_,ball)=>row(15+ball%3,-1,0,0,-1,ball%4,-1,ball===0?0:-1)),
   '[Add Ball]',row(3,0,-10,5,20,-1,-1,0,0,-1,8,0,0,-1,-1),
   '[Linez]',row(0,1,0,-1,-1,-1,100,100),row(3,67,0,15,-1,-1,50,50),
   '[Move]',row(2,1,2,3),'[Project Ball]',row(1,4,50),'[Omissions]','66','[Thin/Fat]',row(5,-3,4),'[Ball Size Override]',row(7,30),
@@ -151,7 +151,7 @@ test('the model is the server\'s: balls, attachments, lines, whiskers, Move, pro
  assert.equal(model.baseBallCount,BALLS);assert.equal(model.balls.length,BALLS);assert.equal(model.species,'cat');assert.equal(model.breed,'Testcat');
  assert.deepEqual(model.source,{breed:'Testcat.cat',lnz:'saved-adult',skeleton:'Catz 5 Rez.dll',appearance:'individual-saved-lnz'});
  assert.deepEqual([model.animation,model.animationCount,model.frameIds,model.resourceFrameIds,model.frameHeadings],[0,2,null,[0,1],[null,null]]);
- assert.deepEqual(model.balls[0],{radius:10,color:PALETTE[15],colorIndex:15,outlineColor:null,fuzz:0,outline:1,texture:0,visible:true,omitted:false,parent:null});
+ assert.deepEqual(model.balls[0],{radius:10,color:PALETTE[15],colorIndex:15,outlineColor:null,fuzz:0,outline:-1,texture:0,visible:true,omitted:false,parent:null});
  assert.equal(model.balls[1].radius,11);assert.equal(model.balls[7].radius,25,'Ball Size Override replaces the breed offset');
  assert.equal(model.balls[66].visible,false);assert.equal(model.balls[66].omitted,true);assert.equal(model.balls[25].whiskerTip,true);
  assert.deepEqual(model.attachments.balls,[{radius:4,sizeValue:8,color:PALETTE[20],colorIndex:20,outlineColor:null,fuzz:0,outline:-1,texture:-1,
@@ -179,7 +179,7 @@ test('the model is the server\'s: balls, attachments, lines, whiskers, Move, pro
  const grouped=assembled(definition({extra:['[LNZ Version]','2','[Head Balls]','3','[Right Foot Balls]','26']}));
  assert.ok(grouped.head.balls.includes(3)&&grouped.head.bodyAreas[3]===8);assert.ok(grouped.feet.balls.includes(26)&&!grouped.head.balls.includes(26));
  assert.deepEqual(assembled(ADULT,JUVENILE,1).resourceFrameIds,[2]);
- assert.throws(()=>assembled(ADULT,JUVENILE.replace(/\r\n15 -1 0 0 1 0 -1 -1\r\n/,'\r\n')),/Ballz Info count/,'the juvenile is checked too');
+ assert.throws(()=>assembled(ADULT,JUVENILE.replace(/\r\n15 -1 0 0 -1 0 -1 -1\r\n/,'\r\n')),/Ballz Info count/,'the juvenile is checked too');
  assert.throws(()=>assemblePreviewModel({species:'cat',file:'Testcat.cat',adult:previewDefinition(ADULT,'adult','cat'),juvenile:previewDefinition(JUVENILE,'juvenile','cat'),
   master:new Map(),directory:decodeRawFrameDirectory(bhd()),group:bdt(CLIPS[0]),animation:2,palette:PALETTE}),/Animation must be between 0 and 1/);
 });
