@@ -51,6 +51,10 @@ export async function sprayRig(owners,name,{inCase=false}={}){
  world.getNativePetSocialPairStackBytes=function(pet,...rest){if(inMist)inMist.learned.push(pet);return pairFrame.call(this,pet,...rest);};
  world.nextRandom=function(...rest){const value=rand.apply(this,rest);if(inMist){draws.push((value>>2)%100);inMist.draws.push((value>>2)%100);}return value;};
  const pets=()=>scene().filter(a=>isNativeBreedVtable(a?.execution?.field0));
+ // The goal HandleDisciplined (57aa70) punishes for a hit, read as it reads it: GoalManager +c's goal, or the goal
+ // that one displaced (+24) when its first target is the punishing sprite and it began at most five seconds ago
+ // (+164). Read before the pet's update, whose first step (HandleEvents) makes the punishment.
+ const punished=(pet,first)=>{const m=pet.execution.field3d50,goal=m.field14[0];if(goal?.field8?.fieldc===first&&Math.trunc(world.nextUnixTime(null)-m.field164)<=5)return m.field24?.field4;return goal?.field4;};
  world.dispatchWorldSpriteUpdateTask=function*(a,receiver,phase,...rest){
   if(ours(a)&&nativeFamilyRoomToyKind(a.execution.field0)==='mist'){
    const outer=inMist;inMist={updates:[],learned:[],draws:[],before:new Map(pets().map(p=>[p,brains(p)]))};
@@ -58,7 +62,7 @@ export async function sprayRig(owners,name,{inCase=false}={}){
    finally{if(inMist.updates.length||inMist.learned.length)romance.push({...inMist,after:new Map(pets().map(p=>[p,brains(p)]))});inMist=outer;}
   }
   let seen=null;
-  if(phase===8&&isNativeBreedVtable(a?.execution?.field0)){const q=a.execution.field4b48;for(let i=0;i<q.field4;i++){const row=nativePetEventRow(q.field0,i);if((row.field4===14||row.field4===13)&&ours(row.field8.fieldc))seen={pet:a,id:row.field4,first:row.field8.fieldc,second:row.field18.fieldc,before:brains(a),goal:a.execution.field3d50.field14[0]?.field4,log:a.execution.field3e4c};}}
+  if(phase===8&&isNativeBreedVtable(a?.execution?.field0)){const q=a.execution.field4b48;for(let i=0;i<q.field4;i++){const row=nativePetEventRow(q.field0,i);if((row.field4===14||row.field4===13)&&ours(row.field8.fieldc))seen={pet:a,id:row.field4,first:row.field8.fieldc,second:row.field18.fieldc,before:brains(a),goal:a.execution.field3d50.field14[0]?.field4,punished:punished(a,row.field8.fieldc),log:a.execution.field3e4c};}}
   const result=yield* dispatch.call(this,a,receiver,phase,...rest);
   if(seen){seen.after=brains(a);seen.goals=a.execution.field3d50.field14.filter(g=>g.field4>0).map(g=>[g.field4,g.field38]);events.push(seen);}
   return result;};

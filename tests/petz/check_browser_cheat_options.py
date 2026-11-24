@@ -345,8 +345,8 @@ def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=N
         cheat=panel();choose(cheat,'Pet',ids['Pouncer']);act(cheat,'Reverse spay / neuter (cheat)');assert live('Pouncer')['spayed']==0;dismiss(cheat)
         save_petz(page);poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 2 pets in this browser\\.$/.test(e.textContent))")
         assert nat('(R,C)=>C.durableCheats(R)')['Pouncer.pet']['spayed']==0
-        # Birth with both cats already out in the Family Room (original-game/bug-fixes.md "A litter that
-        # becomes due in the room goes to an empty Nursery"): they play for 100 ticks, Finish
+        # Birth with both cats already out in the Family Room
+        # (petz/pets/bugs/original/litter-due-in-a-room-goes-to-an-empty-nursery.md): they play for 100 ticks, Finish
         # makes the litter due, and the resumed game takes the mother into the Nursery, where
         # her first update delivers the litter.
         debug('Resume');resumed=tick();poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',resumed+100,timeout=300);debug('Pause')

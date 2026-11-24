@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
-import {observePlayerInteraction} from './native-player-interaction-fixture.js';
+import {observePlayerInteraction,putOtherPetsAway} from './native-player-interaction-fixture.js';
 import {verifyNativeLivePetSave} from './native-live-pet-save-fixture.js';
 import {createNativeToyResourcesFromPayload} from '../../web/petz/native-toy-resources.js';
 import {createNativeStarterToyModulePlatform} from '../../web/petz/native-starter-toy-module-platform.js';
@@ -25,6 +25,10 @@ const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 // fifth update as event 20 (bottle, cursor); the suckle filter (54ebc0) accepts
 // it, Plan 94 brings the pet to the bottle, and State 67 suckles from the hand.
 // Only the Shell's mouse fields change; production world updates do the rest.
+// The startup fixture's young cat is put out through the Door first: with her in
+// the room, idleWithPet toward her (goal 44, Plan 30, allowed once the two know
+// each other) took over from the suckle goal and kept the cat walking after her
+// for the rest of the offer.
 test('original writable male cat suckles from a Milk Bottle taken from the Case and held by hand',context=>observePlayerInteraction(context,async owners=>{
  const {world,heap,actor,descriptor,original,s,rect,step,settle,shell,provider,libraries}=owners;
  world.getNativeStarterToyAssetsScratch??=(_actor,size)=>heap.registerStackStorage(new Uint8Array(size).fill(0xa5));world.getNativeEdibleInitializationScratch??=world.getNativeStarterToyAssetsScratch;
@@ -43,7 +47,7 @@ test('original writable male cat suckles from a Milk Bottle taken from the Case 
  const rows=()=>Array.from({length:c.field3dcc},(_,i)=>text(nativeLoadInfoRows(c.field3dc8)[i].backing.subarray(0x202,0x202+260)));
  const cell=index=>{const b=heap.bytes(c.field3e0c,index*16,16),d=new DataView(b.buffer,b.byteOffset,16);return{x:(d.getInt32(0,true)+d.getInt32(8,true))>>1,y:(d.getInt32(4,true)+d.getInt32(12,true))>>1};};
  const centre=t=>({x:(t.execution.field140+t.execution.field148)>>1,y:(t.execution.field144+t.execution.field14c)>>1});
- settle(300);
+ settle(300);const away=putOtherPetsAway(owners);settle(300);
  // The Milk Bottle is not a Case default. A bottle in the room (Host::InitFillToyz,
  // as a starter toy brought home) is picked up and put into the Case with real
  // input, which remembers it as a new row (Case Host +14); that row then gives
@@ -106,7 +110,7 @@ test('original writable male cat suckles from a Milk Bottle taken from the Case 
  // Take the bottle back from her: State 68 sees the cursor holding it (+330) and ends with 4.
  let back=-1;if(actor.stateMachine.field4===68){const c=centre(bottle);step('retake',c,{left:true});observe('retake');for(let n=0;n<10&&back<0;n++){step(`back${n}`,c,{left:true});observe(`back${n}`);if(actor.stateMachine.field4!==68)back=n;}step('drop',c,{});observe('drop');}
  for(let n=0;n<30;n++){step(`after${n}`,point,{});observe(`after${n}`);}
- context.diagnostic(JSON.stringify({offered,alone,back,visits,goals:[...goals],states:[...states],fullness:[fullBefore,traits[1].field4]}));
+ context.diagnostic(JSON.stringify({away,offered,alone,back,visits,goals:[...goals],states:[...states],fullness:[fullBefore,traits[1].field4]}));
  assert.ok(mouth>=0,'released mid-suckle, the cat holds the bottle in her mouth in State 68');
  assert.ok(back>=0,'taking the bottle back with the cursor ends State 68');
  assert.ok(traits[1].field4>fullBefore,'the milk raises the fullness trait (Pet +4d8 on every tenth suckle)');

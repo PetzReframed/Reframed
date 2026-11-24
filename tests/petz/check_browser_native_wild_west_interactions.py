@@ -65,7 +65,7 @@ def run(browser,origin,args):
   for number in range(1,4):
    ready=wait(lambda s:idle(s['rows']['handle']) and not s['rows']['trough']['drinking'],'idle handle and available trough')
    # The handle does not claim the pointer, so the Case behind its lower part takes the same press, as in the original
-   # (original-game/quirks.md, "A press on the Wild West pump handle also presses the Case behind it"): at the handle's centre three
+   # (petz/world/bugs/original/pump-handle-press-also-presses-the-case.md): at the handle's centre three
    # strokes fold the Case, open it and press its camera button. The handle is pressed above the Case's top edge.
    handle=ready['rows']['handle']['rect'];before_sounds=len(ready['sounds']);click((centre(handle)[0],handle[1]+20))
    expected=number%3

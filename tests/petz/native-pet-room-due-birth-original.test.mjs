@@ -11,8 +11,8 @@ import {createNativePetDestruction} from '../../web/petz/native-pet-destruction.
 import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
 import {castNativeStartupArea} from '../../web/petz/native-pet-startup-world-references.js';
 
-// Original-bug fix (original-game/bug-fixes.md "A litter that becomes due in the room goes to
-// an empty Nursery"). 4d1270 (4d12e6..4d1333) asks for the Nursery, sets +4bd0=1
+// Original-bug fix (petz/pets/bugs/original/litter-due-in-a-room-goes-to-an-empty-nursery.md).
+// 4d1270 (4d12e6..4d1333) asks for the Nursery, sets +4bd0=1
 // and returns; DoDrawFrame 4f3550 runs RunTransitions before the next update, so
 // the Nursery restore 100023c0 sees the mother before 4d1390 delivers. The test
 // female cat mother and test male cat father (pinned fixture pets) are restored

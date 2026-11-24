@@ -12,7 +12,7 @@ import {createNativePetSaveFraming} from '../../web/petz/native-pet-save-framing
 // asked for and the world then runs LIVED_IN_UPDATES updates here with both cats in the room. Nothing is set in
 // either pet: the updates are the game's, and the male cat's live state is then synchronised and framed as a save
 // (4d9d20), whose bytes are the pet. After 2,000 updates that save held one history record of type PLAY, association
-// counts 4, 1, 4, 4 and 1, and no key without an identity.
+// counts 7, 1, 7, 7 and 1, and no key without an identity.
 export const LIVED_IN_UPDATES=2000;
 export const LIVED_IN_PET_REQUIRED='Imported originals and project Python required';
 const ansi=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));

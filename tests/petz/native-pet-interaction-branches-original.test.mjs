@@ -285,11 +285,19 @@ test('a sprayed dog that rolls fearful gets emotion 6 instead of emotion 4',cont
 // after being sprayed; he is sprayed again while it runs. EmotionShame (Pet
 // +78c, 536170) then gives him goal 24 at 98 on the fresh emotion.
 // Goal 61 comes only from his own automatic goal request (Pet +2d8, 51f860,
-// request modes 2 and 3), so he needs time free of other pursuits: a bottle
-// carried beside him for the whole wait kept him fetching it (goal 69), and the
-// startup fixture's young cat drew him to goals toward her. She is put out
-// through the Door first, the player waits with an empty hand away from him,
-// and once he runs goal 61 a bottle is carried to him and let go.
+// request modes 2 and 3). He took it soon after a spray had sent him running
+// away (goal 81), and not while busy with a bottle: one carried beside him for
+// 2,000 updates kept him fetching it (goal 69), and one lying in the room kept
+// him fetching and chewing it. The startup fixture's young cat, who drew him to
+// goals toward her, is put out through the Door first. Each round the player
+// waits with an empty hand away from him, up to 1,000 updates, for goal 61, and
+// then sprays him: the hit of a round in which goal 61 runs is the one tested,
+// and the other rounds' sprays are the sprays he picks goal 61 after. The
+// bottle is held still before it is let go: let go in motion it is thrown, and
+// its mist can miss him. A hit is identified by the goal HandleDisciplined
+// punishes (the rig's `punished`): a dog that has just turned to the released
+// bottle (chewing it, goal 15) is punished for goal 61 when that goal was the
+// one his new goal displaced within five seconds.
 test('a dog sprayed while running goal 61 gets emotion 10 and then goal 24',context=>observePlayerInteraction(context,async owners=>{
  const {world,actor,s,step}=owners,watch=watchEmotions(world),rig=await sprayRig(owners,'Water Spray Bottle',{inCase:true});
  const current=()=>s.field3d50.field14[0]?.field4;
@@ -297,13 +305,12 @@ test('a dog sprayed while running goal 61 gets emotion 10 and then goal 24',cont
   const away=putOtherPetsAway(owners);
   rig.spray('first',()=>rig.hits().length>0,2);
   let hit=null;const tries=[];
-  for(let attempt=0;attempt<4&&!hit;attempt++){
-   let waited=0;for(;waited<2000&&current()!==61;waited++)step(`naughty${attempt}wait${waited}`,{x:20,y:20},{});
-   if(current()!==61){tries.push({attempt,waited});continue;}
-   const before=rig.hits().length,seen=watch.seen.length;
-   rig.spray(`naughty${attempt}`,()=>rig.hits().length>before,1,{carry:12,pace:40,hold:0});
-   const h=rig.hits().slice(before)[0];tries.push({attempt,waited,goal:h?.goal,emotions:watch.seen.slice(seen).filter(e=>e.actor===actor).map(e=>`${e.id}/${e.strength}`)});
-   if(h?.goal===61)hit={...h,emotions:tries.at(-1).emotions};
+  for(let round=0;round<8&&!hit;round++){
+   let waited=0;for(;waited<1000&&current()!==61;waited++)step(`naughty${round}wait${waited}`,{x:20,y:20},{});
+   const naughty=current()===61,before=rig.hits().length,seen=watch.seen.length;
+   rig.spray(`naughty${round}`,()=>rig.hits().length>before,1,{carry:20,hold:4});
+   const h=rig.hits().slice(before)[0];tries.push({round,waited,naughty,goal:h?.goal,punished:h?.punished,emotions:watch.seen.slice(seen).filter(e=>e.actor===actor).map(e=>`${e.id}/${e.strength}`)});
+   if(h?.punished===61)hit={...h,emotions:tries.at(-1).emotions};
   }
   context.diagnostic(JSON.stringify({away,tries}));
   assert.ok(hit,'a spray lands while goal 61 runs');

@@ -131,7 +131,7 @@ class NativeHelpMenuTests(unittest.TestCase):
         self.assertEqual(self.text(0x63B2B8), b"Trn")
         self.assertEqual(self.strings[0x1EB5], " Transition")
         # WM_PAINT: the icon bitmap from 4ce6c0 goes straight to 41a0a0 and is never deleted. The browser deliberately
-        # repairs this omission once 41a0a0 returns (original-game/bug-fixes.md, "About Area leaks its icon bitmap on every paint").
+        # repairs this omission once 41a0a0 returns (petz/interface/bugs/original/about-area-leaks-its-icon.md).
         calls = [(row.address, row.op_str) for row in Cs(CS_ARCH_X86, CS_MODE_32).disasm(self.read(0x40C170, 0x40C1C8), 0x40C170)
                  if row.mnemonic == "call"]
         self.assertEqual(calls, [(0x40C17D, "dword ptr [0x5a752c]"), (0x40C1A2, "0x4ce6c0"), (0x40C1A8, "0x41a0a0"),

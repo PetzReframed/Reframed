@@ -1,6 +1,6 @@
 """The player's files kept in converted forms (songs, Editor sounds, playscenes, mod tracks, breed files), in Edge with
 real IndexedDB, Web Locks and the codec worker, on a page served by the project's own handler, through the page's own
-modules. Docs: formats/converted-formats.md, interface/file-storage.md ("Sounds kept as sound packages", "Containers kept as forms").
+modules. Docs: formats/converted-formats.md, petz/interface/file-storage.md ("Sounds kept as sound packages", "Containers kept as forms").
 
 It needs no game and, but for the breed step, no assets: every other file is made in the page. Stages, one JSON line each:
 - upgrade: rows written straight into IndexedDB in the shapes the previous build stored (no packed / plain marks) are

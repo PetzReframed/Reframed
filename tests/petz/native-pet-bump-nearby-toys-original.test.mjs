@@ -30,7 +30,7 @@ const f64=(heap,a,o)=>{const b=heap.bytes(a);return new DataView(b.buffer,b.byte
 // the screen bottom, which the feet landing needs. Everything else is real mouse input and ordinary
 // world updates: the player lays the scene's toys along the landing row (left button), then carries
 // the cat by the scruff (right button) and lets go without moving the mouse.
-// Since the grounded-release correction (original-game/bug-fixes.md, State10 landing selection) a release with the
+// Since the grounded-release correction (petz/pets/bugs/original/grounded-release-selects-an-airborne-landing.md, State10 landing selection) a release with the
 // pet's centre at or below the room's floor line is on the ground and takes no feet landing, so the
 // player holds the cat with its centre a little above that line (Area +bc) before letting go.
 test('Snow Scene: a dropped cat lands on its feet and bumps the toys beside it (Pet +954 BumpNearbyToys)',context=>observePlayerInteraction(context,async owners=>{

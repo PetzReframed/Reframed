@@ -16,7 +16,7 @@ Now), travels with it to the Salon through the Case's Go To, and there:
   top are kept for review (fit-*.png);
 - the wheel over the shelves scrolls one column a notch (down to later garments) and does nothing
   elsewhere; at either end, by the wheel and by the held arrows alike, the shelves stay full (the
-  original ran three and four bare columns further: original-game/bug-fixes.md), and the arrow that can move
+  original ran three and four bare columns further: petz/world/bugs/original/clothes-closet-scrolls-into-empty-shelves.md), and the arrow that can move
   nothing is not drawn;
 - typing a name shows only the matching garments; a kind shows only that kind; both together
   apply; nothing matching shows the empty shelves with the "no clothes match" line; the wheel

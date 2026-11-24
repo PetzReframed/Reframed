@@ -1,7 +1,7 @@
 """The built test male dog dances to a Music Box on the production page (a port fix).
 
 In the original, dogs never dance: the Music Box's dog dance frames are version
-14 and the game refuses them (see world/toys-in-the-port.md, "The Music Box in the port"). The
+14 and the game refuses them (see petz/world/toys-in-the-port.md, "The Music Box in the port"). The
 port converts them to version 15 at import (server/petz/ballz_version_conversion.py).
 
 Fresh browser storage, the dog built for the run (tests/petz/built_pets.py), the original Intro,

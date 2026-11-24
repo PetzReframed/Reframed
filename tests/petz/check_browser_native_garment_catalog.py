@@ -108,7 +108,7 @@ def run(browser, origin, runtime):
             raise AssertionError({'scroll': native(page, CLOSET)['scroll'], 'target': target})
 
         # Views five columns apart, the last at the closet's last column: the closet stops where the last garment shows
-        # (Reframed correction of 2026-11-11, original-game/bug-fixes.md "The clothes closet scrolls into empty shelves"), so that view
+        # (a Reframed correction, petz/world/bugs/original/clothes-closet-scrolls-into-empty-shelves.md), so that view
         # repeats columns already seen and only its new garments are taken.
         last = max(0, (len(listed) + 2) // 3 - 5)
         for target in sorted({min(column, last) for column in range(0, (len(listed) + 2) // 3, 5)}):

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-// Arabia's host gifts (port deviation; Petz5Reframed-Docs original-game/bug-fixes.md, "Arabia's host almost never brings a gem or a
-// Scarab"): MakeHostCharacter's goal gate passes below 5 of 100 and its gift gate below 100 of 100 (always), where the
+// Arabia's host gifts (port deviation; Petz5Reframed-Docs petz/world/bugs/original/arabia-host-almost-never-brings-a-gift.md):
+// MakeHostCharacter's goal gate passes below 5 of 100 and its gift gate below 100 of 100 (always), where the
 // original compares both draws with 1: the host rarely walks up to the player, and always with a gift. The three draws
 // and their order are the original's.
 // MakeHostCharacter after its host is in, cut from the room's source as the rooms' goal tests cut it.

@@ -66,7 +66,7 @@ test('every raw CRT rand value picks (rand>>2)%n: each original and legacy row k
   for(let r=0;r<=32767;r++){const name=f.give(r);counts.set(name,(counts.get(name)??0)+1);}
   assert.equal(f.picked.length,32768);
   // 8192 quotients over n rows: the first 8192%n rows get one more quotient (four rand values each).
-  // Bug fix (original-game/bug-fixes.md): the Dogz and Petz tables' "Yellow Flying Disc" row is delivered as the installed Yellow Flying Disk; the row keeps its draw.
+  // Bug fix (petz/world/bugs/original/yellow-flying-disk-lost-to-a-misspelled-name.md): the Dogz and Petz tables' "Yellow Flying Disc" row is delivered as the installed Yellow Flying Disk; the row keeps its draw.
   names.forEach((name,i)=>assert.equal(counts.get(name==='Yellow Flying Disc'?'Yellow Flying Disk':name),4*(Math.floor(8192/n)+(i<8192%n?1:0)),name));
   for(const name of NATIVE_MINI_GAME_LEGACY_PRIZE_NAMES)assert.ok(counts.get(name)>=4*Math.floor(8192/n),name);
  }

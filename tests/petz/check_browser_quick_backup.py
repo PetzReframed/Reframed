@@ -5,7 +5,7 @@ Own servers on free ports, one per deployment setting; Edge headless; --runtime 
 in --out. Every pet, photo and file is made by the check in a fresh browser profile.
 - Before play (the idle page, no game): no icon, in the idle File menu bar or the touch bar; the idle File menu has
   Picture Gallery..., Back Up... and Restore..., and neither Local Files... nor Save Petz (the page's own File menu
-  omits both since 2026-11-20: interface/menus.md, Download and save icons).
+  omits both: petz/interface/menus.md, Download and save icons).
 - Desktop (1200x900, mouse), in play: the menu bar ends with the download icon, then 6 pixels further the save icon, its
   right edge on the bar's, or, where the browser lets a page fill the screen, 6 pixels left of the Full screen icon
   that then ends the bar; on the row of File, Options, Web and Help; each 24 by 22 with a 16 by 16 picture (the arrow

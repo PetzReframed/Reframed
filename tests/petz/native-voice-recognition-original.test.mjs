@@ -35,8 +35,9 @@ const goals=actor=>actor.execution.field3d50.field14.filter(g=>g&&g.field4>=0).m
 function untilInterruptible(update,pets,limit=400){for(let n=0;n<limit;n++){if(pets.every(p=>active(p)?.flag139))return n;update.update();}assert.fail('pets never became interruptible: '+JSON.stringify(pets.map(p=>({goal:active(p)?.field4,plan:active(p)?.field44,state:p.stateMachine.field4}))));}
 // The player points at the floor beside a pet: only the Shell's mouse position changes (as the player-interaction
 // fixture's step sets it); the cursor's own update moves the cursor there. "Come" sends the cat to the cursor
-// (followSprite 29 or affectionToCursor 2, a draw), and at the Shell's starting position, above the floor, the
-// cursor is out of her reach, so either plan could only end through its own time limits.
+// (followSprite 29 or affectionToCursor 2, a draw); at the Shell's starting position, above the floor, the cursor
+// is out of her reach, and either plan then ends only through its own give-up test, which the next command's
+// 400-update wait does not always cover.
 function pointBeside(world,shell,pet){
  const p=createNativePetRelativePoint(world).relativePoint(pet,{},pet),view=shell.field2ac,area=world.global66a820;
  const x=p.field0+(p.field0<((view.left+view.right)>>1)?120:-120),floor=createNativePetRestoredAdmission(world).floor(area,area.field0,{field0:x,field4:p.field4});

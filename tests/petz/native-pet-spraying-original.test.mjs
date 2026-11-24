@@ -14,7 +14,7 @@ import {createNativePetPeerRelationshipUpdate} from '../../web/petz/native-pet-p
 // row takes a fresh bottle out; it is carried to the pet's right, held still
 // and released, so its mist (Sprite_Mist 4a31f0, or the Love Potion's own
 // update 100012f0) pushes Event 14 (bottle, cursor) on the pet. Biorhythms
-// follow formats/save-formats.md: 3 sickness, 5 fleas, 6 breeding drive, 8 age.
+// follow petz/formats/save-formats.md: 3 sickness, 5 fleas, 6 breeding drive, 8 age.
 const tag=t=>[...t].reduce((v,c)=>(v<<8)|c.charCodeAt(0),0);
 // The session launches one day after the saved one, so native launch-day aging
 // matures the saved test male cat (age 27 -> 33); Pet+48c requires 30.

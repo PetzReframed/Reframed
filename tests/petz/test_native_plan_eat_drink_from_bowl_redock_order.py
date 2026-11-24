@@ -16,7 +16,7 @@ import pefile
 # Alpo::DoPhysics shoves the bowl. Phase 4 also sets the order before the dock
 # walk, while the pet may still stand in front of the bowl. This pins that
 # original defect; the port applies the order once docked (phase 8) and clears
-# its own order on re-approach (original-game/bug-fixes.md, tests/petz/native-plan-batch-h.test.mjs).
+# its own order on re-approach (petz/pets/bugs/original/plan-24-sorts-the-pet-behind-the-bowl.md, tests/petz/native-plan-batch-h.test.mjs).
 # With no order at all, the scene sort still keeps a pet that walks across its
 # bowl in the place it had while they overlap; the port marks the walking pet.
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'original executable required')
@@ -90,7 +90,7 @@ class EatDrinkFromBowlRedockOrderEvidence(unittest.TestCase):
         # rectangles do not overlap (4c1d82..4c1dd3); an overlapping pair keeps its
         # order. Neither Plan 24 nor the walk it starts ever sets +3b78, so a pet
         # crossing its bowl from behind stays drawn behind it. The port marks the
-        # pet on every update of phase 1 (original-game/bug-fixes.md).
+        # pet on every update of phase 1 (petz/pets/bugs/original/plan-24-sorts-the-pet-behind-the-bowl.md).
         rule = [(m, o) for _, m, o in self.code(0x4c1d82, 0x53)]
         self.assertEqual(rule[:9], [('mov', 'al, byte ptr [esp + 0x4c]'), ('test', 'al, al'), ('jne', '0x4c1dd5'),
                                     ('mov', 'al, byte ptr [esi + 0x3b78]'), ('test', 'al, al'), ('jne', '0x4c1dd5'),

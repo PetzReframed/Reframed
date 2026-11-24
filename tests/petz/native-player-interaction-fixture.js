@@ -88,7 +88,7 @@ export function putOtherPetsAway({world,heap,actor,companionActor=null,step,rect
   const scruffPoint=()=>{const r=rect(),hits=[];for(let y=r.top;y<r.bottom;y++)for(let x=r.left;x<r.right;x++)if(contact.pickCartesianBall(other.execution.field3080,{x:r.left,y:r.top},{x,y})===scruff)hits.push({x,y});return hits.length?hits[hits.length>>1]:null;};
   // A press where the test pet stands over the other pet's scruff would take the test pet; the hand waits instead.
   let point=null;
-  for(let tick=0;tick<40&&other.stateMachine.field4!==9;tick++){point=scruffPoint();if(point===null||inside(actorRect(),point)){step(`awayWait${tick}`,rect(),{});continue;}step(`away${tick}`,point,{right:true});if(other.stateMachine.field4!==9)step(`awayUp${tick}`,point,{});}
+  for(let tick=0;tick<40&&other.stateMachine.field4!==9;tick++){point=scruffPoint();if(point===null||inside(actorRect(),point)){step(`awayWait${tick}`,{x:20,y:20},{});continue;}step(`away${tick}`,point,{right:true});if(other.stateMachine.field4!==9)step(`awayUp${tick}`,point,{});}
   assert.equal(other.stateMachine.field4,9,'a right press on its scruff picks the other pet up (State 9)');
   for(let tick=0;tick<150;tick++){const p=createNativePetRelativePoint(world).relativePoint(other,{},other),dx=door.x-p.field0,dy=door.y-p.field4;if(Math.hypot(dx,dy)<20)break;point={x:point.x+Math.max(-12,Math.min(12,dx)),y:point.y+Math.max(-12,Math.min(12,dy))};step(`toDoor${tick}`,point,{right:true});}
   for(let tick=0;tick<6;tick++)step(`doorHold${tick}`,point,{right:true});

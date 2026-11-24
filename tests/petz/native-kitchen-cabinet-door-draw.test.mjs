@@ -12,7 +12,7 @@ import {nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-c
 import {createNativeFamilyRoomPictureFrame} from '../../web/petz/native-family-room-picture-frame.js';
 import {createNativePictureFrameBitmap} from '../../web/petz/native-picture-frame-bitmap.js';
 import {gameFile} from './game-files.mjs';
-// Original-game fix (original-game/bug-fixes.md): Sprite_Cabn::Draw 4e05b0 paints the open
+// Original-game fix (petz/world/bugs/original/cabinet-item-drawn-over-the-open-door.md): Sprite_Cabn::Draw 4e05b0 paints the open
 // cabinet's DoorA frame (interior and open door in one picture), then each
 // stored toy's AwayA frame (ToySprite::DrawAwayFrameTo 4ebd50) over it, and the
 // sprite blit 43a970 does not clip. Cabinet D's and E's ToyzA rectangles, and

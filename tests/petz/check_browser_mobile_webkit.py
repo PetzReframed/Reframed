@@ -4,7 +4,7 @@ Skipped unless --launch-webkit is given (or the launch guard's switches PETZ_CHE
 tests/shared/browser_launch_guard.py refuses a WebKit launch without one). Playwright's Windows WebKit draws WebGL through ANGLE on Direct3D 11, on the
 machine's real graphics card: the launcher passes --disable-accelerated-compositing and has no switch that turns WebGL
 off or selects a software renderer, and the game asks for a WebGL2 context at every start. On a machine whose GPU must
-not be used the browser is therefore not started at all (testing/startup-and-loading.md, "Mobile WebKit check"). What an iPhone's browser
+not be used the browser is therefore not started at all (petz/testing/startup-and-loading.md, "Mobile WebKit check"). What an iPhone's browser
 lacks or does differently is covered instead by tests/petz/browser-capabilities.test.mjs and
 tests/petz/check_browser_capabilities.py (Chromium with capabilities removed).
 

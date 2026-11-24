@@ -93,7 +93,7 @@ class SpriteShelEvidence(unittest.TestCase):
         self.assertEqual(imports[0x1000448c], 0x4cdec0)  # Oberon::MoveAlpoToHere
 
     def test_no_host_on_a_gifts_path_steps_a_jewels_strip(self):
-        # original-game/quirks.md "Jewels skip their Host update": a jewel's own update never calls +1f8 (UpdateFilmstripAndRect), the
+        # petz/world/bugs/original/entry-doubloons-and-gifted-jewels-are-invisible.md: a jewel's own update never calls +1f8 (UpdateFilmstripAndRect), the
         # step that gives a toy its rectangle. ToySprite's other callers do not come on a gift's path: AddInHostExtraCode
         # steps only for a Host whose type (+10c) is not 3, and the Crib, rooms and pets are all type 3; RunClicksGrabbed
         # needs a grab made inside the toy's own RunClicks (the cursor's), which a toy without a rectangle cannot get.

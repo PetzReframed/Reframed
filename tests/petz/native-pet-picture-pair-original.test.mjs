@@ -30,7 +30,7 @@ test('original paired portrait: palette-4 background, mother shifted to column 1
    for(const [name,b] of [['alone',alone],['pair',pair]])writeFileSync(`${process.env.PETZ_PET_PORTRAIT_OUT}/node-${name}.dib`,b);
    for(const [name,b] of [['alone',alone],['pair',pair]])writeFileSync(`${process.env.PETZ_PET_PORTRAIT_OUT}/node-${name}.png`,Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',deflateSync(Buffer.from(png(b)))),chunk('IEND',Buffer.alloc(0))]));}
   for(const [x,y] of [[0,0],[W-1,0],[0,H-1],[W-1,H-1]])assert.deepEqual(px(alone,x,y),navy,'Snapshot background is palette index 4');
-  // 4d3a8b..4d3b22 (corrected scan, original-game/bug-fixes.md): first column with a non-background pixel.
+  // 4d3a8b..4d3b22 (corrected scan, petz/interface/bugs/original/paired-portraits-skip-a-column-and-leave-stale-pixels.md): first column with a non-background pixel.
   let padding=0;while(padding<W&&Array.from({length:H},(_,y)=>y).every(y=>same(px(alone,padding,y),navy)))padding++;
   assert.ok(padding>1&&padding<W/2,`mother picture has a background margin (${padding})`);
   const expected=(x,y)=>x===0?px(alone,0,y):x<=W-padding?px(alone,x-1+padding,y):x===W-padding+1?px(alone,x,y):navy;

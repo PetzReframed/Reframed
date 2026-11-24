@@ -2,12 +2,12 @@
 
 Reported case: an empty Hermit Crab shell did not show in the Case. The blank
 Case slot was a Hermit Crab row: Sprite_Crab (497730) loads no _Away strip, so its row has
-no picture, and the original faults when the crab is in the Case (original-game/bug-fixes.md). The port
+no picture, and the original faults when the crab is in the Case (petz/world/bugs/original/case-takes-a-hermit-crab-and-crashes.md). The port
 now refuses the crab as the Case refuses its other non-caseable toys; the four empty shells
 (Sprite_Shel: Green, Purple, Red and White Shell) still go in and draw their AwayA frame.
 
 Real input on the production page, empty roster, isolated storage. Two documented Beach
-test hooks (testing/rooms-general.md, "Scene module travel") make InitTempAlpo's draws deterministic:
+test hooks (petz/testing/rooms-general.md, "Scene module travel") make InitTempAlpo's draws deterministic:
 acceptNativeBeachCrabDraw (the 30% crab draw is still made) and forceNativeBeachThemedToy
 (its third toy is a White Shell). Cheat Options "Unlock supported toys" gives the other
 shells' rows. One native write, standing in for a save made before the fix: the Hermit

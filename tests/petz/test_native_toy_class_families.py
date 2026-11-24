@@ -201,7 +201,7 @@ class NativeToyClassFamilyEvidenceTests(unittest.TestCase):
         self.assertEqual(self.references(uni, 0x1710, 0x175C), ["rand", 0x4A8CE0])
 
     def test_plush_modules_recorded_layout(self):
-        # Not ported: the plush toys stay at spawnUnknownNativeToy. These pin the facts world/toys-in-the-port.md records.
+        # Not ported: the plush toys stay at spawnUnknownNativeToy. These pin the facts petz/world/toys-in-the-port.md records.
         root = Path(os.environ["PETZ_GAME_DIR"]) / "Resource" / "Toyz"
         import pefile
         for name, size, table, classes in (("Catz Plush", 0x3CB4, 0x5568, ["GoalCatPlushToy", "PlanCatPlushToy", "StateCatPlushToyDropSprite"]),

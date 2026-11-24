@@ -45,7 +45,7 @@ test('all three original doubloon strips lack RestingA; room entry queues their 
  }
 });
 
-// Port fix (original-game/bug-fixes.md): a host's gift and a pet's catch end with the holder's SetUsed (4a88f0), which leaves a
+// Port fix (petz/world/bugs/original/held-doubloon-drawn-lying-flat.md): a host's gift and a pet's catch end with the holder's SetUsed (4a88f0), which leaves a
 // pending holder; the next RunClicks takes it for a drop and calls the coin's RunClicksDropped (100011e0). While a
 // holder still holds the coin (+3320) it keeps "GrabbedA": its two draws and the event stay, the strip is not
 // changed. Let go (no +3320), it plays its dropped group as in the original.
