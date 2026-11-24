@@ -113,6 +113,20 @@ class ImageInputsTests(unittest.TestCase):
         for word in ('continue-on-error', '|| true', 'shell:'):
             self.assertNotIn(word, gate)
 
+    def test_a_missing_package_is_created_with_a_placeholder_before_the_game_image(self):
+        workflow = (ROOT / '.github/workflows/game-container.yml').read_text(encoding='utf-8')
+        start = workflow.index('      - name: Require a private registry destination and publish validated tags\n')
+        step = workflow[start:workflow.index('\n      - name: ', start + 1)]
+        # The first answer is kept in an assignment, so any answer but a private package or "missing" stops the step;
+        # a placeholder is pushed only for a missing package, and the game image only after a private answer.
+        order = [step.index(text) for text in ('state="$(check --missing-ok)"', 'if [[ "$state" == missing ]]; then',
+                                               'docker push "$PRODUCTION_IMAGE:package-created"', 'if check; then break; fi',
+                                               'docker push "$PRODUCTION_IMAGE:$tag"')]
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(step.count('docker push'), 3)
+        # The placeholder holds no game file: an empty base and one text file.
+        self.assertIn("printf 'FROM scratch\\nCOPY README /README\\n' > \"$placeholder/Dockerfile\"", step)
+
     def test_pull_request_scope_skips_the_image_job_only_for_paths_that_cannot_reach_it(self):
         needed = pr_image_scope.image_tests()
         # What the image job runs, and what those files import (also the launch guard the tests package installs).

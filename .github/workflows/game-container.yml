@@ -208,8 +208,28 @@ jobs:
         env:
           GHCR_TOKEN: ${{ github.token }}
         run: |
-          "$READY_WORK/venv/bin/python" -m tools.shared.require_private_image --image "$PRODUCTION_IMAGE" --owner "$GITHUB_REPOSITORY_OWNER" --owner-kind "$OWNER_KIND"
+          check() { "$READY_WORK/venv/bin/python" -m tools.shared.require_private_image --image "$PRODUCTION_IMAGE" --owner "$GITHUB_REPOSITORY_OWNER" --owner-kind "$OWNER_KIND" "$@"; }
+          # An assignment, so that under the runner's bash -e any answer but a private package or "missing" stops here.
+          state="$(check --missing-ok)"
+          echo "$state"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          # A package name that does not exist yet (the first publication, or a new name: GitHub does not rename a
+          # package with its repository) is created with a placeholder that holds no game file. Pushed with this job's
+          # token and labelled with this repository, the package belongs to it. The game image follows only once the
+          # new package reads as a private container package.
+          if [[ "$state" == missing ]]; then
+            placeholder="$RUNNER_TEMP/package-placeholder"
+            mkdir -p "$placeholder"
+            printf 'Placeholder that created the Reframed game image package; it holds no game file.\n' > "$placeholder/README"
+            printf 'FROM scratch\nCOPY README /README\n' > "$placeholder/Dockerfile"
+            docker buildx build --load --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$PRODUCTION_IMAGE:package-created" "$placeholder"
+            docker push "$PRODUCTION_IMAGE:package-created"
+            for attempt in 1 2 3 4 5 6; do
+              if check; then break; fi
+              if [[ $attempt == 6 ]]; then echo 'The new package does not read as a private container package: check its visibility, then run the job again.' >&2; exit 1; fi
+              sleep 10
+            done
+          fi
           tag="sha-$GITHUB_SHA-assets-${READY_ASSET_SHA:0:12}"
           docker tag "$READY_IMAGE" "$PRODUCTION_IMAGE:$tag"
           docker tag "$READY_IMAGE" "$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL"
