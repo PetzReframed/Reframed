@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserCheatOptions,runBrowserCheatOperation,BROWSER_CHEAT_CONTROLS,browserCheatControlKey} from '../../web/petz/browser-cheat-options.js';
+import {ADOPTION_NAMES} from './test-pets.js';
 function fixture(){
- const calls=[],state={state:'initialized',phase:2},rows=[{id:'pet-1',name:'Mittens'}],gates={allowed:true,busy:false};
+ const calls=[],state={state:'initialized',phase:2},rows=[{id:'pet-1',name:ADOPTION_NAMES.adopted}],gates={allowed:true,busy:false};
  const inventory={snapshot:()=>({toys:{available:8,total:110}}),apply:r=>{calls.push(['inventory',r]);return 'Toys unlocked.';}},pets={snapshot:()=>rows,apply:r=>{calls.push(['pet',r]);return 'Pet updated.';}};
  const boundary={run:async operation=>{calls.push('enter');try{return await operation();}finally{calls.push('leave');}}};
  const api=createBrowserCheatOptions({runtimeSnapshot:()=>state,isBusy:()=>gates.busy,allowed:()=>gates.allowed,run:op=>boundary.run(op),inventory,pets,commit:()=>calls.push('commit')});
  return{api,state,rows,calls,gates,boundary,pets,inventory};
 }
 test('cheat snapshots are detached and do not mutate; inventory commits inside the exclusive boundary',async()=>{
- const f=fixture(),snapshot=await f.api.snapshot();snapshot.pets[0].name='Changed';assert.equal(f.rows[0].name,'Mittens');assert.deepEqual(f.calls,['enter','leave']);
+ const f=fixture(),snapshot=await f.api.snapshot();snapshot.pets[0].name=ADOPTION_NAMES.secondAdopted;assert.equal(f.rows[0].name,ADOPTION_NAMES.adopted);assert.deepEqual(f.calls,['enter','leave']);
  f.calls.length=0;const result=await f.api.apply({action:'unlock-toys'});assert.equal(result.message,'Toys unlocked.');assert.deepEqual(f.calls,['enter',['inventory',{action:'unlock-toys'}],'commit','leave']);
  f.calls.length=0;await f.api.apply({action:'heal',petId:'pet-1'});assert.deepEqual(f.calls,['enter',['pet',{action:'heal',petId:'pet-1'}],'leave']);
 });

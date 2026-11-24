@@ -20,7 +20,10 @@ def ready(s,name,seconds=90):
    lastAttempt=time.monotonic()
    slot=native(s.page,soak.CASE_SLOT)
    if slot:
-    s.page.mouse.move(slot['x'],slot['y']);s.page.mouse.down();s.wait(2);s.page.mouse.up();s.poll("()=>document.querySelector('[data-native-popup=true]')!==null",timeout=15)
+    s.page.mouse.move(slot['x'],slot['y']);s.page.mouse.down();s.wait(2);s.page.mouse.up()
+    # A pet on its way in is not ready yet, and with every pet out the empty name tag opens no popup: the loop then waits on.
+    try:s.poll("()=>document.querySelector('[data-native-popup=true]')!==null",timeout=15)
+    except AssertionError:s.rest();continue
     rows=s.page.locator('[data-native-popup=true] [data-command-id]').filter(has_text=name)
     if rows.count()==1 and rows.is_enabled():rows.click();attempts+=1
     else:s.page.keyboard.press('Escape')

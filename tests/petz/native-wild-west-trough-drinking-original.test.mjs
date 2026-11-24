@@ -6,10 +6,10 @@ import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-pla
 import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
 import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 const module={container:'Area/Wild West.env',sha256:'8b32f3148700a9857a1351760fe33fa1d34d44b1f9f3ec67a3bfc225bac2018c'};
-// Selected State37 sip with original Pouncer and original trough artwork.
+// Selected State37 sip with the built male cat and original trough artwork.
 // The target/state and sip-event bit after the real PopScript are selected.
 // Every native virtual result is retained; no natural goal or script-event claim.
-test('selected original Pouncer sip reaches actual Trough Drinkable and original lowering animation',{skip:!process.env.PETZ_GAME_DIR&&'Set PETZ_GAME_DIR for original evidence'},async context=>{
+test('selected original male cat sip reaches actual Trough Drinkable and original lowering animation',{skip:!process.env.PETZ_GAME_DIR&&'Set PETZ_GAME_DIR for original evidence'},async context=>{
  await runSavedPetWorldOriginal(false,context,{tickCount:55,afterLiveTicks:async({world,heap,actor:pet})=>{
   const stackBefore=heap.stackDiagnostics();for(const name of['WildWestProps','WildWestPump'])world['getNative'+name+'StackBytes']=(_a,n)=>new Uint8Array(n).fill(0xa5);
   const r=spawnSync('.venv/Scripts/python.exe',['-c',"import json,base64,os;from pathlib import Path;from server.petz.assets import PeFile;p=PeFile(Path(os.environ['PETZ_GAME_DIR'])/'Resource/Area/Wild West.env');print(json.dumps(base64.b64encode(p.get('SPR','TRGH_X1')).decode()))"],{encoding:'utf8',maxBuffer:8*1024*1024});assert.equal(r.status,0,r.stderr);const resource=new Uint8Array(Buffer.from(JSON.parse(r.stdout),'base64'));

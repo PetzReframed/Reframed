@@ -12,6 +12,8 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
+from tests.petz.built_pets import names
+
 ROOT = Path(__file__).resolve().parents[2]
 NOTICE = 'notices/ORIGINAL.txt'
 
@@ -21,7 +23,12 @@ class Breed(NamedTuple):
     name: str
     folder: str
     number: int
-    pet: str
+    pet_role: str
+
+    @property
+    def pet(self):
+        """The name of the pet adopted from the breed: its role's (tests/petz/test-pets.js ADOPTION_NAMES)."""
+        return names()[self.pet_role]
 
     @property
     def file(self):
@@ -36,8 +43,8 @@ class Breed(NamedTuple):
         return 'fixture.' + self.name.lower()
 
 
-CAT = Breed('Calico.cat', 'c7f1e52fb3a67a7388667b59614c87ebb804228fddd84609f7f8f4f09a763d30', 'Hexcat', 'Catz', 21001, 'Hexa')
-DOG = Breed('Poodle.dog', '64e12d29f447ba25ee199153a0070f09e15d91bb1616cb83aaf66253583e5727', 'Dexdog', 'Dogz', 21002, 'Dexter')
+CAT = Breed('Calico.cat', 'c7f1e52fb3a67a7388667b59614c87ebb804228fddd84609f7f8f4f09a763d30', 'Hexcat', 'Catz', 21001, 'adopted')
+DOG = Breed('Poodle.dog', '64e12d29f447ba25ee199153a0070f09e15d91bb1616cb83aaf66253583e5727', 'Dexdog', 'Dogz', 21002, 'adopted')
 
 
 def package(breed, spec=CAT):

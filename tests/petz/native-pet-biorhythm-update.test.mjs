@@ -81,10 +81,11 @@ test('verified installed breed table uses real trait mapping instead of unknown 
  createNativePetBiorhythmUpdate({nextUnixTime:()=>101,getPetStartupPersonality:values.getPetStartupPersonality,getRawFrameNode:(owner,node)=>{assert.equal(owner,actor);assert.equal(node,ballz);return node;}}).handleBiorhythms(actor);
  assert.equal(actor.execution.field3e48,51);assert.equal(actor.execution.field3e40,1);assert.equal(ballz.field9214,50);
 });
-// Port deviation: a fatness outside 0..100 (a pet file can hold any 32-bit value) sizes the body as the nearest end of
-// the range; the trait and its cached copy keep the value. Thresholds 75 and 20 stand for the breed's +410(15,..) answers.
-test('a fatness value outside 0..100 sizes the body as its nearest end and is left as it is',()=>{
- for(const [value,fat] of [[-1,0],[101,100],[255,100],[100000,100],[0x7fffffff,100],[-0x80000000,0],[0,0],[100,100],[50,50]]){
+// Port deviation: a fatness up to 200 sizes the body as the original does (101 gives 102, 200 gives 300 with these
+// thresholds); one above 200 or below 0 (a pet file can hold any 32-bit value) as the nearest end. The trait and its
+// cached copy keep the value. Thresholds 75 and 20 stand for the breed's +410(15,..) answers.
+test('a fatness value up to 200 sizes the body as the original, one outside 0..200 as its nearest end, and is left as it is',()=>{
+ for(const [value,fat] of [[-1,0],[101,102],[120,140],[200,300],[201,300],[255,300],[100000,300],[0x7fffffff,300],[-0x80000000,0],[0,0],[100,100],[50,50]]){
   const {actor,traits}=fixture();traits[2].field4=value;
   const ballz={field9214:50,fieldc:{field184:{fieldc:0,field8:0}},field184:{field1d270:[]},field9218:[]};actor.execution.field3080=ballz;
   createNativePetBiorhythmUpdate({nextUnixTime:()=>101,invokeNativeBiorhythmVirtual:(owner,table,slot,index,first)=>{assert.equal(slot,0x410);return first===70?75:20;},getRawFrameNode:(owner,node)=>node}).handleBiorhythms(actor);

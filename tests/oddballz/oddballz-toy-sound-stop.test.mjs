@@ -8,7 +8,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createOddballzFilmstripPlayer,createOddballzSprite,moveOddballzSprite} from '../../web/oddballz/egg.js';
 import {createOddballzPopBoxJukeboxControl,startOddballzPopBoxSong,tickOddballzPopBox} from '../../web/oddballz/pop-box.js';
-import {initializeJackHead,stopOddballzPhysicalSound} from '../../web/oddballz/physical-owner.js';
+import {initializeJackHead,playOddballzPhysicalSound,stopOddballzPhysicalSound} from '../../web/oddballz/physical-owner.js';
+import {oddballzLinkSprite} from '../../web/oddballz/toy-copies.js';
 import {createOddballzShelfSound} from '../../web/oddballz/shelf-sound.js';
 import {createOddballzSoundOwner} from '../../web/oddballz/sound-queue.js';
 
@@ -33,6 +34,8 @@ function mixer(now){
    return handle;
   },
   stopAllSamples(){for(const handle of [...playing.keys()])finish(handle);},
+  // One sample, while that handle still plays it (sound-wave.js stopSample): an owner that stops only its own.
+  stopSample(handle,sample){if(playing.get(handle)?.sample===sample)finish(handle);},
   advance(){for(const handle of [...playing.keys()])if(playing.get(handle).end<=now())finish(handle);}};
 }
 
@@ -63,7 +66,20 @@ function stage(){
   tickOddballzPopBox(box,w);
   box.was={...box.was,held:box.held,heldRight:box.heldRight,holder:box.holder};
  }
- return {box,w,cat,shelf,events,random,output,sounding,tick,clock};
+ // Another Pop Box of the same playpen with its own sound owner and head (toy-copies.js), and any other owner of
+ // the device (a creature's voice).
+ const owner=()=>{const made=createOddballzSoundOwner(playback.soundContext.shared,{...playback.soundContext,random});made.setup(table,'');return made;};
+ function twin(){
+  const other=createOddballzSprite(20),otherHead=createOddballzSprite(37);
+  other.player=createOddballzFilmstripPlayer({frames,named:name=>frames.find(frame=>frame.name===name)});
+  initializeJackHead(other,{next:()=>0});
+  other.sound=owner();
+  otherHead.holder=limbo;otherHead.updateFrame=()=>{};
+  oddballzLinkSprite(other,otherHead);
+  moveOddballzSprite(other,320,200,size);
+  return other;
+ }
+ return {box,w,cat,shelf,events,random,output,sounding,tick,clock,twin,owner};
 }
 // The box plays on the floor: the tune sounds once, however often 5ce6 queues it again.
 function playing(){
@@ -147,4 +163,37 @@ test('Repeat all is heard as pop, a pause for the cue, then the next tune with t
  assert.equal(box.field7fc7,1);assert.ok(updates>=20,'the cue had its time: '+updates);
  assert.deepEqual(s.sounding(),['tune'],'one tune, the cue over');
  assert.deepEqual(s.events.filter(event=>[117,119].includes(event)),[117,119,117]);
+});
+
+// Several Pop Boxes (web/oddballz/toy-copies.js). The original's stop of a sound owner silences the whole device,
+// which the one box keeps. A box that has copies stops only the samples it started (stage-contents.js gives every
+// sprite of a copied type sound.ownSamplesOnly), as each of Petz 5's Music Boxes stops its own song.
+test('two Pop Boxes sound their tunes together, also the same tune, and a start or a stop of one cuts neither the other nor another owner\'s sound',()=>{
+ // What the original's stop does with two boxes: the second box's start silences the first box's tune.
+ const plain=stage(),second=plain.twin();
+ startOddballzPopBoxSong(plain.box,plain.w);startOddballzPopBoxSong(second,plain.w);
+ assert.deepEqual(plain.sounding(),['tune'],'with the device-wide stop one tune is left of two starts');
+
+ const s=stage(),{box,w,output,clock}=s,other=s.twin(),voice={sound:s.owner()};
+ for(const each of [box,other])each.sound.ownSamplesOnly=()=>true;
+ const tick=()=>{
+  clock.ms+=30;output.advance();
+  for(const each of [box,other]){tickOddballzPopBox(each,w);each.was={...each.was,held:each.held,heldRight:each.heldRight,holder:each.holder};}
+ };
+ startOddballzPopBoxSong(box,w);startOddballzPopBoxSong(other,w);
+ assert.deepEqual(s.sounding(),['tune','tune'],'each box started its own sample of the one tune file');
+ for(let i=0;i<20;i++)tick();
+ assert.deepEqual(s.sounding(),['tune','tune'],'both play on, each queued again by its own box every update');
+ // Another owner's sound (a creature's voice is one) while both play.
+ playOddballzPhysicalSound(voice,98,w.shell);
+ assert.deepEqual(s.sounding().sort(),['cue','tune','tune']);
+ // The hand takes the second box: its tune stops, and nothing else does.
+ other.held=1;tick();
+ assert.deepEqual(s.sounding().sort(),['cue','tune'],'the first box\'s tune and the other owner\'s sound go on');
+ assert.deepEqual([box.field7fc7,s.events.slice(-2)],[1,[118,111]]);
+ for(let i=0;i<20;i++)tick();
+ assert.deepEqual(s.sounding(),['tune'],'the first box still plays after the cue has ended');
+ // The first box taken too: silence.
+ box.held=1;tick();
+ assert.deepEqual(s.sounding(),[]);
 });

@@ -14,7 +14,7 @@ import {createNativeScriptSpriteScreensaver} from '../../web/petz/native-script-
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 // Explicit component entry uses original handlers and real world frames;
 // no held-reference field, script event, or production result is fabricated.
-test('original Pouncer State25 drops an eligible original room toy through native animation',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,descriptor})=>{
+test('original male cat State25 drops an eligible original room toy through native animation',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,descriptor})=>{
  world.getNativeDropSpriteStateStackBytes=n=>new Uint8Array(n).fill(0xa5);
  const registry=world.global66a810,gift=heap.pointerWords(registry.field4c).slice(0,registry.field50).find(a=>a?.execution&&nativeFamilyRoomToyKind(a.execution.field0)==='pillow');assert.ok(gift,'original room pillow');const baseline=heap.stackDiagnostics(),attachment=createNativePetPickupAttachment(world),ball=attachment.invoke(actor,actor.execution.field0,0xe8,20);
  assert.equal(attachment.invoke(gift,gift.execution.field0,0x18c,8),100,'original pillow is unpickable');const heldBefore=actor.execution.field32fc,hostBefore=gift.execution.field3b64;

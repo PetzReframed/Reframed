@@ -5,6 +5,9 @@ import assert from 'node:assert/strict';
 import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
 import {BROWSER_SOUND_CHANNELS} from '../../web/petz/browser-sound-options.js';
 import {createBrowserKeybindSettings,BROWSER_KEYBIND_DEFAULTS} from '../../web/petz/browser-keybind-settings.js';
+import {TEST_PETS} from './test-pets.js';
+// The cheat rows name the test male cat and the test female dog.
+const CAT=TEST_PETS.maleCat.name,DOG=TEST_PETS.femaleDog.name;
 const categoryDefaults=Object.fromEntries(BROWSER_SOUND_CHANNELS.map(({key})=>[key,100]));
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 test('Keybind Options previews changes, rejects duplicates, restores defaults, Cancel restores its opening snapshot and Escape keeps the change',async()=>{
@@ -169,15 +172,15 @@ test('Escape restores focus and Tab is contained without sending gameplay events
 test('Cheat Options reads availability and uses explicit stable pet selection',async()=>{
  const f=fixture();f.cheats.snapshot=async()=>({ready:false,reason:'Wait for the current action to finish.',pets:[],inventory:{}});await f.api.open('cheat');
  assert.equal(f.overlay().dataset.browserOptions,'cheat');assert.equal(f.overlay().children[0].getAttribute('aria-label'),'Cheat Options');assert.equal(f.input('Pet').disabled,true);assert.equal(f.input('Pet').children[0].textContent,'No pets available');
- f.cheats.snapshot=async()=>({ready:true,pets:[{id:'one',name:'Pouncer'},{id:'two',name:'Lass'}],inventory:{}});f.button('Refresh').fire('click');await settle();assert.equal(f.input('Pet').value,'');assert.equal(f.input('Pet').disabled,false);
+ f.cheats.snapshot=async()=>({ready:true,pets:[{id:'one',name:CAT},{id:'two',name:DOG}],inventory:{}});f.button('Refresh').fire('click');await settle();assert.equal(f.input('Pet').value,'');assert.equal(f.input('Pet').disabled,false);
  f.input('Pet').value='two';f.input('Pet').fire('change');f.button('Refresh').fire('click');await settle();assert.equal(f.input('Pet').value,'two');
- f.cheats.snapshot=async()=>({ready:true,pets:[{id:'one',name:'Pouncer'}],inventory:{}});f.button('Refresh').fire('click');await settle();assert.equal(f.input('Pet').value,'');assert.deepEqual(f.calls,[]);f.api.dispose();
+ f.cheats.snapshot=async()=>({ready:true,pets:[{id:'one',name:CAT}],inventory:{}});f.button('Refresh').fire('click');await settle();assert.equal(f.input('Pet').value,'');assert.deepEqual(f.calls,[]);f.api.dispose();
 });
 
 test('Cheat snapshot failures stay visible and late completion cannot replace a closed panel',async()=>{
  const f=fixture();f.cheats.snapshot=async()=>{throw Error('Cheat service unavailable');};await f.api.open('cheat');assert.equal(f.input('Pet').disabled,true);
  const body=f.overlay().children[0].children[1];assert.equal(body.children.find(e=>e.getAttribute('role')==='alert').textContent,'Cheat service unavailable');
- let finish;f.cheats.snapshot=()=>new Promise(resolve=>{finish=resolve;});f.button('Refresh').fire('click');assert.equal(f.button('Refresh').disabled,true);f.overlay().fire('keydown',{key:'Escape'});assert.equal(f.doc.activeElement,f.prior);await f.api.open('sound');const current=f.overlay();finish({ready:true,pets:[{id:'one',name:'Pouncer'}],inventory:{}});await settle();assert.equal(f.overlay(),current);f.api.dispose();
+ let finish;f.cheats.snapshot=()=>new Promise(resolve=>{finish=resolve;});f.button('Refresh').fire('click');assert.equal(f.button('Refresh').disabled,true);f.overlay().fire('keydown',{key:'Escape'});assert.equal(f.doc.activeElement,f.prior);await f.api.open('sound');const current=f.overlay();finish({ready:true,pets:[{id:'one',name:CAT}],inventory:{}});await settle();assert.equal(f.overlay(),current);f.api.dispose();
 });
 
 
@@ -191,7 +194,7 @@ test('Cheat unlock actions use exact requests, disable during apply and show ret
 
 
 test('Pet cheats require selection, send exact IDs and values, and respect age and pregnancy eligibility',async()=>{
- const f=fixture(),rows=[{id:'a',name:'Pouncer',age:12,dependent:false,pregnant:false,canSetAge:true,canFinishPregnancy:false},{id:'b',name:'Lass',age:3,dependent:true,pregnant:true,canSetAge:false,canFinishPregnancy:true}];
+ const f=fixture(),rows=[{id:'a',name:CAT,age:12,dependent:false,pregnant:false,canSetAge:true,canFinishPregnancy:false},{id:'b',name:DOG,age:3,dependent:true,pregnant:true,canSetAge:false,canFinishPregnancy:true}];
  f.cheats.snapshot=async()=>({ready:true,pets:rows,inventory:{}});await f.api.open('cheat');for(const label of ['Satisfy needs','Heal pet','Set age','Finish current pregnancy'])assert.equal(f.button(label).disabled,true);
  f.input('Pet').value='a';f.input('Pet').fire('change');assert.equal(f.input('Age / growth (0\u2013100)').value,'12');assert.equal(f.button('Finish current pregnancy').disabled,true);
  f.button('Satisfy needs').fire('click');await settle();f.button('Heal pet').fire('click');await settle();assert.deepEqual(f.calls,[['cheat',{action:'satisfy-needs',petId:'a'}],['cheat',{action:'heal',petId:'a'}]]);
@@ -201,7 +204,7 @@ test('Pet cheats require selection, send exact IDs and values, and respect age a
 });
 
 test('Pending pet changes retain their requested identity and closed panels ignore their completion',async()=>{
- const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[{id:'a',name:'Pouncer',age:12,canSetAge:true}],inventory:{}});let finish;f.cheats.apply=request=>{f.calls.push(request);return new Promise(resolve=>{finish=resolve;});};await f.api.open('cheat');f.input('Pet').value='a';f.input('Pet').fire('change');f.button('Heal pet').fire('click');
+ const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[{id:'a',name:CAT,age:12,canSetAge:true}],inventory:{}});let finish;f.cheats.apply=request=>{f.calls.push(request);return new Promise(resolve=>{finish=resolve;});};await f.api.open('cheat');f.input('Pet').value='a';f.input('Pet').fire('change');f.button('Heal pet').fire('click');
  assert.equal(f.input('Pet').disabled,true);assert.equal(f.input('Age / growth (0\u2013100)').disabled,true);assert.equal(f.button('Satisfy needs').disabled,true);assert.deepEqual(f.calls,[{action:'heal',petId:'a'}]);f.button('Close').fire('click');await f.api.open('debug');const panel=f.overlay();finish({ready:true,pets:[],inventory:{}});await settle();assert.equal(f.overlay(),panel);f.api.dispose();
 });
 

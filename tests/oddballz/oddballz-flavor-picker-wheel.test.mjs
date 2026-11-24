@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {pointOddballzFlavorPicker} from '../../web/oddballz/flavor-picker.js';
+import {bindOddballzPlaypenPointer} from '../../web/oddballz/app.js';
+import {createOddballzPointer} from '../../web/oddballz/input.js';
 
 // The Flavorizer's open colour list (1150:69b1): six rows of a ring of `count` colours, row 0 holding +7f75.
 function openPicker(count=16,first=3){
@@ -28,4 +30,16 @@ test('without a wheel notch the list stays, and a wild count of notches turns at
  const f=openPicker(16,3),before=f.rows();
  pointOddballzFlavorPicker(f.picker,f.w);assert.deepEqual(f.rows(),before);
  f.w.flavorWheel=1000;pointOddballzFlavorPicker(f.picker,f.w);assert.deepEqual(f.rows(),before,'sixteen rows of sixteen come back to the start');
+});
+
+// The page's own listener (app.js): a wheel event over the playpen counts a notch for the next update while the list
+// is open, and nothing while it is shut.
+test('a wheel turn over the playpen counts notches only while the colour list is open',()=>{
+ const f=openPicker(),world=Object.assign(f.w,{flavorPicker:f.picker,stage:{width:640,height:480}});
+ const canvas=Object.assign(new EventTarget(),{dataset:{},getBoundingClientRect:()=>({left:0,top:0,width:640,height:480})});
+ bindOddballzPlaypenPointer({canvas,doc:new EventTarget(),playpen:{pointer:createOddballzPointer(),world}});
+ const wheel=deltaY=>canvas.dispatchEvent(Object.assign(new Event('wheel',{cancelable:true}),{deltaY}));
+ wheel(120);wheel(3);wheel(-100);assert.equal(world.flavorWheel,1);
+ pointOddballzFlavorPicker(f.picker,world);assert.deepEqual(f.rows(),[4,5,6,7,8,9]);
+ f.picker.field7f7b=0;wheel(120);assert.equal(world.flavorWheel,0,'a shut list counts nothing');
 });

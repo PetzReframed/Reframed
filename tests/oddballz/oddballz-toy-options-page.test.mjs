@@ -612,3 +612,24 @@ test('the box has no panel without sound, without a Pop Box and where the plaype
  world.openPopBoxPanel();await settled();assert.ok(f.panel());
  lifetime.abort();assert.equal(f.panel(),undefined);assert.equal(f.timers.size,0);assert.equal(world.openPopBoxPanel,undefined);
 });
+
+// Several Pop Boxes (web/oddballz/toy-copies.js) have the one window, as Petz 5's Music Boxes have.
+test('with several Pop Boxes the window is for the box that was clicked, and a click on another box moves it there',async()=>{
+ const f=panelPage(),{world,jack}=panelWorld(),{sound}=levelSound();
+ const other={...jack,sound:{...jack.sound},field7fcb:2};
+ world.toys=new Map([[20,[jack,other]]]);world.copiedToys=1;world.toyTurn=null;
+ const bound=bindOddballzPopBoxJukebox(f.doc,world,named,{sound});
+ assert.equal(bound.box(),null);
+ world.openPopBoxPanel(jack);await settled();
+ const first=f.panel();
+ assert.ok(first);assert.equal(bound.box()===jack,true);
+ world.openPopBoxPanel(jack);await settled();
+ assert.equal(f.panel(),first,'a click on the window\'s own box leaves it as it is');
+ world.openPopBoxPanel(other);await settled();
+ assert.ok(f.panel());assert.equal(bound.box()===other,true,'the window is the other box\'s');
+ assert.equal(f.panel()===first,false,'it was opened anew for that box');
+ // A box in the Shelf has no window: asked for, it leaves the open one where it is.
+ jack.holder={};world.openPopBoxPanel(jack);await settled();
+ assert.equal(bound.box()===other,true);
+ bound.close();assert.equal(bound.box(),null);
+});

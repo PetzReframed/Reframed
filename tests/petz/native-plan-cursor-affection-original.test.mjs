@@ -16,7 +16,7 @@ import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web
 import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing.js';
 import {createNativePetSaveOutput} from '../../web/petz/native-pet-save-output.js';
 
-test('original writable Pouncer cursor-affection plan executes actual native children',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor,descriptor,info})=>{
+test('original writable male cat cursor-affection plan executes actual native children',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor,descriptor,info})=>{
  world.getNativeCursorAffectionPlanStackBytes=n=>new Uint8Array(n).fill(0xa5);
  assert.equal(world.invokeNativeCursorAffectionPlanOwnerVirtual,undefined);assert.equal(world.invokeNativeCursorAffectionPlanManagerVirtual,undefined);
  const raw=world.allocateNativePetConstruction(320),notifications=createNativePetGoalNotification(world),goal=notifications.projectGoal(createNativeHeapRecordViews(heap,raw),0),links=createNativeReferenceLink(world);

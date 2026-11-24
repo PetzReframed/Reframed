@@ -8,22 +8,23 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
-from tests.petz.check_browser_native_scene_soak import Session
+from tests.petz.check_browser_native_scene_soak import Session,build_session_pets
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_pig_environment import strict_close
 from tests.petz.check_browser_native_photo import PHOTO,FLAGS,DIALOG,control
 from tests.petz.native_application_context import native
-from tests.petz.fixture_pets import fixture_pet_path
 ROOT=Path(__file__).resolve().parents[2]
 STATE="""R=>{const{world,heap}=R.owners,a=world.global66ab54,s=a.execution;return{pointer:[world.getShlGlobals().field2f8,world.getShlGlobals().field2fc],picked:world.global66a0a4?heap.token(world.global66a0a4):null,heldActor:world.global66a094?heap.token(world.global66a094):null,size:s.field3c60,door:(e=>[e.field140,e.field144,e.field148,e.field14c])(s.field3dc4.execution),paging:world.nativeCaseSlots?{max:world.nativeCaseSlots.max,page:world.nativeCaseSlots.page(s),arrows:[-1,1].map(step=>{const r=world.nativeCaseSlots.arrow(s,step);return{enabled:world.nativeCaseSlots.enabled(s,step),rect:[r.field0,r.field4,r.field8,r.fieldc]};}),occupied:[0,1].map(i=>!!world.nativeCaseSlots.target(s,world.nativeCaseSlots.visible(s,i)))}:null,rect:[s.field140,s.field144,s.field148,s.field14c],handle:[s.field3bb0,s.field3bb4,s.field3bb8,s.field3bbc],held:s.field3c38===world.global66a338,buttons:Array.from({length:10},(_,i)=>{const b=heap.bytes(a,0x3c74+i*16,16),d=new DataView(b.buffer,b.byteOffset,16);return{index:i,enabled:heap.bytes(a,0x3e30+i,1)[0],rect:[0,4,8,12].map(o=>d.getInt32(o,true)),state:s['field'+(0x3d14+i*4).toString(16)]};})};}"""
 PHOTO_OWNER="""R=>{const{world,heap}=R.owners,d=world.getNativeApplicationGlobals(),token=x=>{if(x===null||x===0||typeof x==='number')return x;return heap.token(x);};return{hwnd:token(d.field24),dib:token(world.global65975c),icon:token(world.global658fcc),open:d.flag28};}"""
 def centre(r):return((r[0]+r[2])/2,(r[1]+r[3])/2)
 def overlap(a,b):return a[0]<b[2] and b[0]<a[2] and a[1]<b[3] and b[1]<a[3]
-def hashes():
-    paths=[p for base in [ROOT/'web',ROOT/'build/resources/petz/native-application'] for p in base.rglob('*') if p.is_file()]+list((ROOT/'server').rglob('*.py'))+list((ROOT/'tests').rglob('*.py'))+[fixture_pet_path('Pouncer')]
+def hashes(pet=None):
+    # pet: the pet file a check built and imports, guarded with the sources.
+    paths=[p for base in [ROOT/'web',ROOT/'build/resources/petz/native-application'] for p in base.rglob('*') if p.is_file()]+list((ROOT/'server').rglob('*.py'))+list((ROOT/'tests').rglob('*.py'))+([pet] if pet else [])
     return{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 def child(args,out):
-    out.mkdir(parents=True,exist_ok=False);result={'status':'running','runtime':args.runtime,'scope':__doc__,'stages':[]};proof={'before':hashes()};s=None;closed=False
+    out.mkdir(parents=True,exist_ok=True);pet=build_session_pets(['maleCat'],out/'pets',reuse=True)[0]['file'] # the male cat the parent process built for the run
+    result={'status':'running','runtime':args.runtime,'scope':__doc__,'stages':[]};proof={'before':hashes(pet)};s=None;closed=False
     def save(): (out/'evidence.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'maxPets':10})
     class Handler(base):
@@ -33,7 +34,7 @@ def child(args,out):
         with sync_playwright() as p:
             browser=p.chromium.launch(channel='msedge',headless=True)
             try:
-                s=Session(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,['Pouncer.pet'],lambda *a:None);assert s.runtime==args.runtime
+                s=Session(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,[pet.name],lambda *a:None);assert s.runtime==args.runtime
                 s.page.set_viewport_size({'width':2552,'height':1274})
                 state=lambda:native(s.page,STATE)
                 def screenshot(label,r):
@@ -137,7 +138,7 @@ def child(args,out):
                     for i in range(choices.count()):
                         candidate=choices.nth(i);cid=int(candidate.get_attribute('data-command-id') or 0)
                         if 3000<=cid<4000 and candidate.is_enabled():choice=candidate;break
-                    assert choice is not None,'Imported Pouncer must be selectable'
+                    assert choice is not None,'The imported cat must be selectable'
                     choice.click();s.wait(20)
                 s.admit_all(1);s.rest();s.wait(15)
                 if state()['size']==2:press(6);expect_size(0)
@@ -175,7 +176,7 @@ def child(args,out):
                 if s:s.close()
                 browser.close()
     finally:
-        server.shutdown();server.server_close();proof['after']=hashes();proof['changedSource']=[k for k,v in proof['before'].items() if proof['after'].get(k)!=v]
+        server.shutdown();server.server_close();proof['after']=hashes(pet);proof['changedSource']=[k for k,v in proof['before'].items() if proof['after'].get(k)!=v]
         if proof['changedSource']:result['status']='failed'
         save();(out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
     assert not proof['changedSource'],proof['changedSource']
@@ -184,6 +185,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],required=True);parser.add_argument('--evidence-prefix',required=True);parser.add_argument('--child',action='store_true');args=parser.parse_args();out=ROOT/args.evidence_prefix
     if args.child:return child(args,out)
     assert not out.exists(),out
+    build_session_pets(['maleCat'],out/'pets') # built here, before the watched child starts, so the build does not use the child's time
     run=out.parent;run.mkdir(parents=True,exist_ok=True);log=run/(out.name+'-stdout.log');err=run/(out.name+'-stderr.log');terminal=run/(out.name+'-terminal.json')
     assert not any(p.exists() for p in [log,err,terminal]);start=time.monotonic();timed=False
     with log.open('w',encoding='utf-8') as stdout,err.open('w',encoding='utf-8') as stderr:

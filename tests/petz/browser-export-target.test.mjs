@@ -4,9 +4,10 @@
 // Petz 4 installation are read as data when PETZ4_GAME_DIR names one, and those tests are
 // skipped otherwise.
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';
-import {BROWSER_EXPORT_TARGETS,BROWSER_EXPORT_TARGET_KEY,readBrowserExportTarget,writeBrowserExportTarget,createBrowserExportTargetSelect,ExportTargetError,PETZ4_GARMENTS,readSavedPetSections,savedPetForPetz4,exportTargetFile,exportBrowserFilesForPetz4,exportTargetLines} from '../../web/petz/browser-export-target.js';
+import {BROWSER_EXPORT_TARGETS,BROWSER_EXPORT_TARGET_KEY,readBrowserExportTarget,writeBrowserExportTarget,createBrowserExportTargetSelect,createBrowserExportForceCheck,ExportTargetError,PETZ4_GARMENTS,readSavedPetSections,savedPetForPetz4,exportTargetFile,exportBrowserFilesForPetz4,exportTargetLines} from '../../web/petz/browser-export-target.js';
 import {identifyLocalPetFile} from '../../web/petz/browser-local-pet-files.js';
 import {readRehomingPet} from '../../web/petz/browser-rehoming-pet-file.js';
+import {TEST_PETS} from './test-pets.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 const enc=text=>Uint8Array.from(text,c=>c.charCodeAt(0)),STATE=enc('p.f.magicpetzIII\0'),FAMILY=enc('PfMaGiCpEtZIII\0'),PICTURE=enc('PFMAGICPETZIII\0'),LNZ_END=Uint8Array.of(0xaa,0xcc,0xbb,3);
 const i32=v=>{const b=new Uint8Array(4);new DataView(b.buffer).setInt32(0,v,true);return b;};
@@ -26,7 +27,7 @@ function buildPet({version=0x0acb0003,name='Biscuit',breed='Calico',folder='Catz
  const slots=()=>{const s=zeros(old?0xd04:0xdc8);for(const [slot,...names] of wear)s.set(garment(slot,...names),slot*196);if(worn!==null)s[worn]=1;return s;};
  const aggregate=()=>cat(enc('[Species]\n1\n'),zeros(1),LNZ_END,enc('[Species]\n2\n'),zeros(1),LNZ_END,fill(4,6),slots(),i32(1),Uint8Array.of(4,0),text('record'));
  const info=({dependent=0,carried=0,kids=[]})=>cat(STATE,fill(1+32+1+32+0x960,1),...Array.from({length:9},()=>i32(50)),fill(10,2),i32(512),fill(512,3),i32(15),fill(60,4),i32(512),fill(2048,5),fill(4,6),STATE,aggregate(),STATE,Uint8Array.of(1,0,dependent,carried?1:0),
-  i32(1),fill(8,7),i32(1),i32(11),i32(0),i32(1),fill(40,8),genome(),...(old?[]:[i32(carried)]),...(carried?[genome(),...Array.from({length:carried},aggregate),ancestry('Sire',sire),fill(5,1)]:[]),
+  i32(1),fill(8,7),i32(1),i32(11),i32(0),i32(1),fill(40,8),genome(),...(old?[]:[i32(carried)]),...(carried?[genome(),...Array.from({length:carried},aggregate),ancestry(TEST_PETS.maleCat.name,sire),fill(5,1)]:[]),
   STATE,i32(41),fill(41*23,2),i32(22),fill(22*23,3),i32(1),i32(1),i32(9),fill(18,4),i32(0),i32(1),i32(12),i32(0),i32(1),fill(33,5),FAMILY,fill(4,6),ancestry(name,breed),text('Owner Alpha'),text('Likes yarn'),fill(4,7),i32(1),text('a row'),fill(4,8),
   Uint8Array.of(kids.length?1:0),...kids,...(old?[]:[fill(64,scores)]),fill(13,9),i32(1),fill(24,1),i32(0),i32(0));
  const payload=info({carried:child?1:unborn,kids:child?[info({dependent:1})]:[]});
@@ -163,6 +164,50 @@ test('Local Files\' Download follows the choice: Petz 5 gives the file as it is,
  refused(()=>exportTargetFile('petz4','petz',{name:'Pug.pet',bytes:buildPet({breed:'Pug',folder:'Dogz',ending:'dog',species:1})}),'breed','Pug');
  assert.deepEqual(Buffer.from(exportTargetFile('petz4','petz',{name:'Hat.pet',bytes:buildPet({wear:[HAT]})}).bytes),Buffer.from(buildPet({version:0x0acb0002,wear:[HAT]})));
  refused(()=>exportTargetFile('petz4','petz',{name:'Ski.pet',bytes:buildPet({wear:[HAT,[1,'Ski Sweater','Clot_SweaterSki']]})}),'dressed','Ski Sweater');
+});
+
+// "Ignore errors" (force): a pet Petz 4 could not hold as it is is written in Petz 4's layout all the same. Each
+// result is compared with the same pet built in Petz 4's layout, and what was passed over is listed.
+test('with errors ignored a pet Petz 4 could not hold is still written in its layout, and what was passed over is listed',()=>{
+ const old=0x0acb0002,pug={breed:'Pug',folder:'Dogz',ending:'dog',species:1},SKI=[1,'Ski Sweater','Clot_SweaterSki'];
+ for(const [made,ignored,same] of [
+  [{},[],{}],
+  [pug,[{code:'breed',detail:'Pug'}],pug], //the file names its breed as it did
+  [{unborn:1,sire:'Honey Bear'},[{code:'breed',detail:'Honey Bear'}],{unborn:1,sire:'Honey Bear'}],
+  [{wear:[HAT,SKI]},[{code:'dressed',detail:'Ski Sweater'}],{wear:[HAT]}], //the garment Petz 4 lacks is left off, the other stays
+  [{wear:[[17,'Zebra Pants','Clot_PantsZebra']]},[{code:'dressed',detail:'Zebra Pants'}],{}], //the slot Petz 4 lacks
+  [{unborn:3},[{code:'litter',detail:''}],{unborn:1}], //the first unborn is kept
+  [{child:true},[{code:'newborn',detail:''}],{unborn:1}], //the newborn and its picture are not in the file
+  [{...pug,unborn:2,wear:[SKI],scores:3},[{code:'breed',detail:'Pug'},{code:'litter',detail:''},{code:'dressed',detail:'Ski Sweater'}],{...pug,unborn:1}],
+ ]){
+  const pet=buildPet(made),before=pet.slice(),result=savedPetForPetz4(pet,{force:true}),label=JSON.stringify(made);
+  assert.deepEqual(result.ignored,ignored,label);assert.deepEqual(Buffer.from(result.bytes),Buffer.from(buildPet({...same,version:old})),label);
+  assert.deepEqual(Buffer.from(pet),Buffer.from(before),'the pet given is not changed: '+label);
+  assert.equal(readSavedPetSections(result.bytes).version,old,label);assert.equal(identifyLocalPetFile('given.pet',result.bytes).version,'petz3',label);
+  assert.deepEqual(result.lost,made.scores?['scores']:[],label);
+  if(ignored.length)assert.throws(()=>savedPetForPetz4(pet),ExportTargetError,'refused without it: '+label);
+ }
+ // An unborn's garments are judged with the first unborn only: the others are not in the file.
+ assert.deepEqual(savedPetForPetz4(buildPet({unborn:2,wear:[SKI]}),{force:true}).ignored.map(row=>row.code),['litter','dressed']);
+ // A file that does not read as a pet is refused even so.
+ const pet=buildPet();refused(()=>savedPetForPetz4(pet.subarray(0,pet.length-1),{force:true}),'unreadable');refused(()=>savedPetForPetz4('pet',{force:true}),'unreadable');
+ for(const worn of [0,195])refused(()=>savedPetForPetz4(buildPet({worn}),{force:true}),'unreadable','clothing slot');
+});
+
+test('Local Files\' Download with errors ignored gives a pet in Petz 4\'s layout and any other file as it is, each with what was passed over',()=>{
+ const file={name:'Pug.pet',bytes:buildPet({breed:'Pug',folder:'Dogz',ending:'dog',species:1})},skin={name:'skin.bmp',bytes:enc('BM')},force={force:true};
+ const made=exportTargetFile('petz4','petz',file,force);assert.deepEqual([made.name,made.ignored],['Pug.pet',[{code:'breed',detail:'Pug'}]]);
+ assert.deepEqual(Buffer.from(made.bytes),Buffer.from(buildPet({version:0x0acb0002,breed:'Pug',folder:'Dogz',ending:'dog',species:1})));
+ assert.equal('ignored' in exportTargetFile('petz4','petz',{name:'Biscuit.pet',bytes:buildPet()},force),false,'a pet Petz 4 can hold has nothing passed over');
+ for(const folder of ['skinz','catz','dogz','palettes','area']){
+  assert.deepEqual(exportTargetFile('petz4',folder,skin,force),{...skin,ignored:[{code:'kind',detail:folder}]});
+  assert.equal(exportTargetFile('petz4',folder,null,force),null,'asked before the file is read');
+ }
+ assert.equal(exportTargetFile('petz4','songz',skin,force),skin);assert.equal(exportTargetFile('petz5','skinz',skin,force),skin);
+ // The check box: a label with its box and text, clear when made.
+ const doc={createElement:tag=>({tag,style:{},dataset:{},children:[],textContent:'',append(...c){this.children.push(...c);}})};
+ const made2=createBrowserExportForceCheck(doc,{t:key=>key}),[box,text]=made2.element.children;
+ assert.deepEqual([made2.element.tag,made2.element.dataset.exportForce,made2.element.title,box===made2.box,box.type,Boolean(box.checked),text.textContent],['label','true','exportTarget.force.title',true,'checkbox',false,'exportTarget.force']);
 });
 
 // The members of a ZIP of stored files, by its local headers.

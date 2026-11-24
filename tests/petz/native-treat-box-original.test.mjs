@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
@@ -65,7 +66,7 @@ test('a real Beef Treat Box in the Family Room dispenses a treat, refills when e
   context.diagnostic(JSON.stringify(outcome));context.diagnostic('goal/state '+JSON.stringify([...seen].sort((a,b)=>b[1]-a[1]).slice(0,20)));
   if(failure)context.diagnostic(failure.stack.split('\n').slice(0,25).join(' | '));
   const live=a=>{try{heap.bytes(a);return true;}catch{return false;}};
-  return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.match(intent.relativePath,/^\\Adopted Petz\\Pouncer\.pet$/);},primaryRetired:!live(pet)};
+  return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.equal(intent.relativePath,`\\Adopted Petz\\${BUILT_PETS.maleCat.name}.pet`);},primaryRetired:!live(pet)};
  }});
  if(outcome===null)return;
  assert.equal(outcome.failure,null,'no native boundary during the treat box observation');

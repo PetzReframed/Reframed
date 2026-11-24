@@ -33,7 +33,7 @@ const KEYS=['FantasyCastle DogHostInfo Key','FantasyCastle CatHostInfo Key']; //
 const CAT_NIGHT_LIGHT='\\Resource\\Toyz\\Cat Night Light.toy'; //10007154 -> 100071b0
 const cstring=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
 export const NATIVE_FANTASY_CASTLE_MINI_GAME_RECT=Object.freeze(MINI_GAME_RECT);
-// Test hook (documented in testing/rooms-general.md, "Scene module travel"): world.forceNativeFantasyCastleThemedToy
+// Test hook (documented in petz/testing/rooms-general.md, "Scene module travel"): world.forceNativeFantasyCastleThemedToy
 // ('Unicorn' or 'Cat Night Light') makes InitTempAlpo take that branch; its draws are still made. Cheat Options >
 // Rooms > Room items (browser-cheat-room-items.js) sets it around one InitTempAlpo to make the chosen toy now.
 // InitTempAlpo's toys by Shell +278 (Catz, Dogz, both), by the names the hook takes.

@@ -23,11 +23,12 @@ from tests.petz.check_browser_native_carrying import ACTOR,SCRUFF
 from tests.petz.check_browser_native_goto import AREA,travel
 from tests.petz.check_browser_native_snow_decoration import close_observed
 from tests.petz.native_application_context import native,wait_native
+from tests.petz.built_pets import build_pets
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--runtime',choices=['main','worker'],required=True)
 parser.add_argument('--room',choices=['Family Room','Back Yard','Kitchen'],default='Family Room')
 parser.add_argument('--fps',type=int,choices=[20,40,60],default=60)
-parser.add_argument('--pets',type=Path,nargs='+',default=[ROOT/'local/pig-bunny/browser/pets/Boar.pet',ROOT/'local/pig-bunny/browser/pets/Buck.pet'])
+parser.add_argument('--pets',type=Path,nargs='+',help='pet files to drop, one session each; without it the test boar and buck are built for the run')
 parser.add_argument('--force-feet-eligible',action='store_true',help='Fixture-only State10 trait5=0; normal dispatch and action selection remain native')
 parser.add_argument('--upper-fraction',type=float,default=.25)
 parser.add_argument('--state10-variant',choices=['production','pre-ground-guard'],default='production')
@@ -35,6 +36,8 @@ parser.add_argument('--out',type=Path,default=ROOT/'local/pet-drop-position')
 args=parser.parse_args()
 assert 0<args.upper_fraction<.5
 OUT=args.out/args.runtime/args.room.lower().replace(' ','-');OUT.mkdir(parents=True,exist_ok=True)
+# Each built alone (tests/petz/test-pets.js); a pet's name is its file's.
+if not args.pets:args.pets=[build_pets(OUT/'pets',role)[0]['file'] for role in ('boar','buck')]
 FIND="const {world,manager,heap}=R.owners,a=manager.actors.slice(0,manager.actorCount).find(a=>{try{const b=heap.bytes(a.execution.field4b64.field5bbb4.field8);return String.fromCharCode(...b.subarray(0,b.indexOf(0)))===name;}catch{return false;}});"
 SCRUFF=SCRUFF.replace('async R=>','async (R,C,G,name)=>').replace(ACTOR,FIND)
 SCRUFF=SCRUFF.replace("const {createNativePettingContact}=", "const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');const {createNativePettingContact}=").replace('if(!a)return null;', 'if(!a||!isNativeBreedVtable(a.execution.field0))return null;')

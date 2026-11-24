@@ -16,7 +16,7 @@ class TowelObserver(unittest.TestCase):
         self.assertEqual(towel.parser().parse_args(['--evidence-prefix','unused']).pet,'Pouncer')
         self.assertEqual(towel.parser().parse_args(['--pet','Chip','--out','unused']).pet,'Chip')
         for modules in [('towel','sponge'),('sponge','towel')]:
-            code=';'.join('import tests.check_browser_native_salon_'+m for m in modules)
+            code=';'.join('import tests.petz.check_browser_native_salon_'+m for m in modules)
             result=subprocess.run([sys.executable,'-c',code],cwd=towel.ROOT,capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr)
 

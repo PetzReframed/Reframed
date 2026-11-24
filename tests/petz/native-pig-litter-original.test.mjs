@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {signatureForInfo} from './native-pig-bunny-appearance-fixture.mjs';
 import {createNativePetMating} from '../../web/petz/native-pet-mating.js';
@@ -19,7 +20,8 @@ import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web
 
 // PG.lnz by seed: 18 is the white pig (scales 140, eyelid 19) with a curled tail, 68 a large pink one (scales 190,
 // eyelid 79) with a straight tail; their spots differ.
-const sow={name:'Sow',species:'dog',breed:'Pig',sex:'female',age:60,lnzSeed:18,pigsBunnies:true},boar={name:'Boar',species:'dog',breed:'Pig',sex:'male',age:60,lnzSeed:68,pigsBunnies:true};
+// The test sow (seed 18) and boar (seed 68).
+const sow=BUILT_PETS.sow,boar=BUILT_PETS.boar;
 // A look's rows (native-pig-bunny-appearance-fixture.mjs): balls [colour, outline, fuzz, outline type, size, group,
 // texture]; added balls [parent ball, x, y, z, colour, ..., group at 7]; paint [ball, direction x y z, size, ...,
 // colour at 9, group at 10]; linez [..., left and right edge colour at 6 and 7].
@@ -50,7 +52,7 @@ test('piglets take their coat, size, tail and spots from the sow or the boar; li
   const dam=look(info.field1414),sire=look(father.execution.field4b64.field1414);
   assert.notEqual(coat(dam.adult),coat(sire.adult));assert.notEqual(tail(dam.adult),tail(sire.adult));assert.deepEqual([dam.adult.scales[0],sire.adult.scales[0]],[140,190]);assert.notDeepEqual(spots(dam.adult),spots(sire.adult));
   const task=createNativePetMating(world).mate(father,mother,{litterSize:4});let step=task.next(),saved=null;
-  while(!step.done){assert.equal(step.value.kind,'write');assert.equal(step.value.relativePath,'\\Adopted Petz\\Sow.pet');saved=step.value.bytes.slice();step=task.next(true);}
+  while(!step.done){assert.equal(step.value.kind,'write');assert.equal(step.value.relativePath,`\\Adopted Petz\\${sow.name}.pet`);saved=step.value.bytes.slice();step=task.next(true);}
   assert.equal(Number(step.value)&255,1);assert.equal(info.field5bb8c,4);assert.ok(saved);
   const unborn=[0,1,2,3].map(i=>info['field'+(0x5bba0+i*4).toString(16)]),litter=unborn.map(look);
   // More draws from the same conception: 4c7a30 once more for each, as Mate calls it for every piglet of the litter.
@@ -84,7 +86,7 @@ test('piglets take their coat, size, tail and spots from the sow or the boar; li
    createNativePetLnzLoading(mother,world).loadMembers(loaded,'\\PtzFiles\\dog\\pg\\pg.lnz',view(unborn[i]).field5a75c,mother.execution.field4,()=>null);
    assert.deepEqual(look(loaded),litter[i],'a saved piglet loads with the look it was given');}
   createNativePetzInfoDestruction(world).invoke(copy,copy.field0,0,1);world.freeNativePetConstruction(header);assert.deepEqual(heap.diagnostics(),before);
-  ran=true;return{async commitNativeWrite(intent){assert.equal(intent.kind,'write');assert.match(intent.relativePath,/^\\Adopted Petz\\(?:Sow|Boar)\.pet$/);}};
+  ran=true;return{async commitNativeWrite(intent){assert.equal(intent.kind,'write');assert.ok([sow,boar].map(pet=>`\\Adopted Petz\\${pet.name}.pet`).includes(intent.relativePath),intent.relativePath);}};
  }});
- if(ran)context.diagnostic('Sow and boar adopted through port code with LnZ seeds 18 and 68; 4 piglets by Mate and 8 more appearance draws from the same conception.');
+ if(ran)context.diagnostic('The sow and the boar adopted through port code with LnZ seeds 18 and 68; 4 piglets by Mate and 8 more appearance draws from the same conception.');
 });

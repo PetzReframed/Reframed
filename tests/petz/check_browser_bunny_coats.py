@@ -98,6 +98,7 @@ def run(args, out):
     from tests.petz.check_browser_native_pigs_bunnies import press_adoption
     from tests.petz.check_browser_native_goto import AREA
     from tests.petz.check_browser_native_pet_portrait import save_png
+    from tests.petz.built_pets import names
     from tests.petz.check_browser_native_snow_decoration import close_observed
     from tests.petz.check_browser_native_scene_soak import CASE_SLOT
     from tests.petz.native_application_context import native
@@ -273,7 +274,7 @@ def run(args, out):
                         record('kits released', memoryAfterRelease=fixture(page, '(R,C)=>C.releaseLitter(R)'))
                     assert made['probe']['before'] == made['probe']['after'], ('a kit made and given up left native memory in use', made['probe'])
                 else:
-                    code = native(page, CODES, [SAVED])[0]; name = 'CoatKept'
+                    code = native(page, CODES, [SAVED])[0]; name = names()['adopted']
                     slot = free_slot(page, poll, tick)
                     pick(page, poll, tick, slot, {'seed': code})
                     preview = described(page, slot, keep_signature=True)

@@ -7,7 +7,7 @@ import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
 import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
 import {createNativePlanMaltoScript} from '../../web/petz/native-plan-malto-script.js';
-test('original Pouncer groom-other selects own and peer actions then enters native paired action state',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor})=>{
+test('original male cat groom-other selects own and peer actions then enters native paired action state',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor})=>{
  world.getNativeGroomOtherStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);
  world.getNativePetSocialPairStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);world.getNativePersonalityPairWriteStackBytes=n=>new Uint8Array(n).fill(0xa5);
  world.getNativeMaltoScriptStateStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);

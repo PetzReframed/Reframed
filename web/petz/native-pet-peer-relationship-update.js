@@ -43,7 +43,7 @@ export function createNativePetPeerRelationshipUpdate(world){
     if(kind===3)p.field4=2;else if(kind===2||related)p.field4=1;else if(kind===1)p.field4=0;else{write(8,true);return;}write(8,false);return;
    }
    peer=heap.readPointer(raw,104);const first=record(40,16);v(actor,0x760,peer,first,0);if(!low(first.flag4))return;const second=record(88,16);v(peer,0x760,actor,second,0);if(!low(second.flag4))return;
-   ensure(32);const peerSpecies=v(peer,0x18c,1),ownSpecies=v(actor,0x18c,1),otherInfo=peer.execution.field4b64,ownInfo=actor.execution.field4b64,otherSex=otherInfo.flag5bbb0,ownSex=ownInfo.flag5bbb0,same=ownSpecies===peerSpecies,matureTable=actor.execution.field0;raw[2]=Number(low(ownSex)!==low(otherSex)); //Port deviation (original-game/bug-fixes.md): the original compares the two bytes, so a sex byte other than 0 or 1 courted both sexes
+   ensure(32);const peerSpecies=v(peer,0x18c,1),ownSpecies=v(actor,0x18c,1),otherInfo=peer.execution.field4b64,ownInfo=actor.execution.field4b64,otherSex=otherInfo.flag5bbb0,ownSex=ownInfo.flag5bbb0,same=ownSpecies===peerSpecies,matureTable=actor.execution.field0;raw[2]=Number(low(ownSex)!==low(otherSex)); //Port deviation (petz/pets/bugs/original/sex-byte-other-than-0-or-1-pairs-with-both-sexes.md): the original compares the two bytes, so a sex byte other than 0 or 1 courted both sexes
    let mature=low(child(actor,matureTable,0x48c));if(mature)mature=low(v(peer,0x48c));raw[108]=Number(mature);
    let recent=low(v(actor,0x574,peer));if(!recent)recent=low(v(peer,0x574,actor));raw[104]=Number(recent);
    let fertile=low(v(actor,0x578));if(fertile)fertile=low(v(peer,0x578));raw[1]=Number(fertile);

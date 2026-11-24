@@ -39,6 +39,7 @@ from tests.petz.check_browser_native_options import start, open_general, control
 from tests.petz.native_application_context import application_worker, native, wait_native
 from tests.petz.check_browser_native_goto import AREA
 from tests.petz.check_browser_rehoming import adopt, to_adoption_center
+from tests.petz.built_pets import names
 
 ROOT = Path(__file__).parents[2]
 KEY = 'petz-port.cats-eat-mice'
@@ -258,7 +259,9 @@ def hunt(browser, origin, runtime, out_dir, updates, require_meal, meal_updates,
     try:
         page, errors, poll, tick = start(context, origin, runtime)
         assert ('worker' if application_worker(page) else 'main') == runtime and native(page, AREA) == 'Adoption Center'
-        for breed, name, liveliness, budget in (('Persian', 'Dozer', 85, min(updates, 3000)), ('Maine Coon', 'Mouser', 95, updates)):
+        # The lazy cat, then the lively one, named by role (tests/petz/test-pets.js ADOPTION_NAMES).
+        for breed, role, liveliness, budget in (('Persian', 'adopted', 85, min(updates, 3000)), ('Maine Coon', 'secondAdopted', 95, updates)):
+            name = names()[role]
             if native(page, AREA) != 'Adoption Center': to_adoption_center(page, poll, tick)
             adopt(page, poll, tick, breed, name, 'Tester'); assert native(page, AREA) == 'Family Room'
             if not native(page, FLAG): set_option(page, True)
@@ -267,9 +270,9 @@ def hunt(browser, origin, runtime, out_dir, updates, require_meal, meal_updates,
             # Enough: the cat below the threshold refused a Mouse five times; the one above it took the eat goal toward one
             # (with --require-meal it is watched until it has eaten a Mouse by itself, or for --updates updates).
             enough = (lambda s, r: r['asked'] >= 5) if liveliness < 90 else None if require_meal else (lambda s, r: s['eatMouse'] > 0 and r['yes'] > 0)
-            seen = watch_cat(page, poll, tick, name, budget, liveliness >= 90, enough=enough); out[name] = seen
+            seen = watch_cat(page, poll, tick, name, budget, liveliness >= 90, enough=enough); out[role] = seen
             native(page, 'R=>R.gameSpeed.choose(1)')
-            page.screenshot(path=str(out_dir / f'hunt-{runtime}-{name}.png'))
+            page.screenshot(path=str(out_dir / f'hunt-{runtime}-{role}.png'))
             assert not errors, errors
             assert seen['asked'] > 0, ('the eat goal was never asked about a Mouse', seen)
             if liveliness < 90:
@@ -281,7 +284,7 @@ def hunt(browser, origin, runtime, out_dir, updates, require_meal, meal_updates,
                 if not seen['meals']:
                     native(page, PREPARE, [name, liveliness, 5]); native(page, 'R=>R.gameSpeed.choose(3)')
                     out['constructed'] = eat_constructed(page, tick, meal_updates, return_updates); native(page, 'R=>R.gameSpeed.choose(1)')
-                    page.screenshot(path=str(out_dir / f'hunt-{runtime}-{name}-after-meal.png')); assert not errors, errors
+                    page.screenshot(path=str(out_dir / f'hunt-{runtime}-{role}-after-meal.png')); assert not errors, errors
                 # The option off: the same hungry cat takes no eat goal toward a Mouse. An eat goal it took while the
                 # option was on is not ended by the switch (it ends by itself); the check waits for such goals to end,
                 # then watches.

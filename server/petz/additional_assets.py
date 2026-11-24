@@ -63,7 +63,7 @@ def import_additional_assets(plan_path: Path, root: Path = ASSET_ROOT, tree: Pat
 
     Each files row supplies source, destination, sha256 and provenance. Existing
     filenames and byte-identical assets are rejected, checked against the game's files
-    as the tree makes them today. Internal identity variants require exact reviewed
+    as the tree makes them. Internal identity variants require exact reviewed
     conflicts, a reason and a separate effective ID. The server must be stopped.
 
     The files go into resources/petz/ where a person looks for them (toys/<toy>/,
@@ -81,7 +81,7 @@ def import_additional_assets(plan_path: Path, root: Path = ASSET_ROOT, tree: Pat
     from tools.petz.assets.tree import GAME_ROOT
     tree = (tree or GAME_ROOT).resolve()
     ensure_built(root, tree)
-    held = store(tree).root  # the checks below compare with the game's files as the tree makes them today
+    held = store(tree).root  # the checks below compare with the game's files as the tree makes them
     manifest = json.loads((held / "manifest.json").read_bytes())
     files = manifest["files"]
     names = {key.casefold() for key in files}

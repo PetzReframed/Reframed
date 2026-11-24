@@ -16,7 +16,7 @@ import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 // only: the species whose pets the goal's Filter does not refuse, read in the ported Filters (IsCat +14, IsDog +18,
 // species adjective +18c(1)); a goal without a row is on all four tabs. "Does not refuse" is not "is seen doing it".
 // LOCKED: always on: the fallback goal, the needs and baby care. inBasket and beOnLedge were locked
-// until their callers were read (2026-11-23): a pet the player drops in a basket or on a ledge gets the goal straight
+// until their callers were read: a pet the player drops in a basket or on a ledge gets the goal straight
 // from its dropped state (native-pet-dropped-states.js, AddGoal at priority 100), and event 51 adds inBasket the same
 // way; neither passes the search, so clearing the box only stops a pet from going there by its own choice.
 // PLANS: the plans a goal's Execute starts, shown as information: the plan numbers the port's own Execute body of
@@ -57,7 +57,7 @@ const PLANS={20004:['affectionToCursor','snagHangFromSprite','wantAttention'],20
  20083:['hideBehindSprite','jumpToCeiling','runAwayFromSprite'],20088:['goToSprite','metascript','sleepOnSprite'],20099:['stealToy'],20103:['swatSprite','tossSpriteWithPet'],
  20105:['pickUpSprite','swatSprite','tugOnSprite'],20108:['ambushPet'],
  20110:['rooting'],20120:['naughtyMakeAMess'],20119:['pigRollOnGround'],20121:['pushWithNose'],
- // Read in the port's Execute bodies, 2026-11-23 (native-pet-goal-dispatch.js and the goal modules it routes to).
+ // Read in the port's Execute bodies (native-pet-goal-dispatch.js and the goal modules it routes to).
  20003:PAIR,20007:PAIR,20021:PAIR,20035:PAIR,20041:PAIR,20046:PAIR,20051:PAIR,20055:PAIR,20086:PAIR,20091:PAIR,
  20006:['beOnLedge'],20015:['chaseSprite'],20016:['chewOnSprite','pickUpSprite','snagHangFromSprite','swatSprite'],20018:['climbWall'],20020:['comfortPet'],
  20023:['defendToy'],20024:['dig'],20029:['fierceInfant'],20030:['followSprite'],20039:['metascript'],20045:['catMoment','metascript'],20047:['inBasket','swatSprite'],

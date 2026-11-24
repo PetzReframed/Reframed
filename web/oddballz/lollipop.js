@@ -6,6 +6,7 @@ import {readOddballzScripts,loadOddballzScripts,clearOddballzScript,playOddballz
 import {aimOddballzLollipopAtHand} from './lollipop-geometry.js';
 import {reinforceOddballzCat} from './cat-reinforcement.js';
 import {oddballzCreatureFor,oddballzUnits,tellOddballzCreatures} from './units.js';
+import {oddballzCopiesOf} from './toy-copies.js';
 
 const word=n=>n<<16>>16;
 // b7a3..b954. Aim at Cat ball 55 in the working pose, relative to the
@@ -44,7 +45,10 @@ function animateLollipop(owner,w,edge){
  if(edge.leftHolder)restartScript(owner);
  if(stepOddballzScript(owner.sprite,owner.body)&1){
   playOddballzAction(owner.sprite,1,-1,owner.body);
-  if(w.resolveSprite(25).field5b&&w.resolveSprite(25).held&&cat.gs.state!==4){
+  // Port addition (toy-copies.js): among copies of the Locopop the routine reads its own sprite; the original looks
+  // its one Locopop up by its type.
+  const self=oddballzCopiesOf(w,25)?owner:w.resolveSprite(25);
+  if(self.field5b&&self.held&&cat.gs.state!==4){
    // b626..b632 expands the right edge twice and leaves the bottom alone.
    const c=cat.rect;
    if(Math.max(r.left,word(c.left-50))<Math.min(r.right,word(c.right+100))&&

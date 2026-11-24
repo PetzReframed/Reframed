@@ -22,6 +22,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_pigs_bunnies import press_adoption
+from tests.petz.built_pets import names
 from tests.petz.check_browser_native_goto import AREA
 from tests.petz.check_browser_native_pet_portrait import save_png
 from tests.petz.check_browser_native_snow_decoration import close_observed
@@ -212,7 +213,7 @@ def main():
                 page.screenshot(path=str(out/'preview.png'))
                 record('appearance-captured', portraitHash=hashlib.sha256(bytes(picture)).hexdigest(), observedRuntime=args.runtime)
                 if args.persist:
-                    name = args.breed+'Look'
+                    name = names()['adopted']
                     adopt(page, poll, tick, args.breed, name)
                     initial = native(page, ROSTER, name)
                     assert initial == sample['signature'], {'preview':sample['signature'], 'adopted':initial}

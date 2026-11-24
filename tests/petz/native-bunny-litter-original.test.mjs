@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {signatureForInfo} from './native-pig-bunny-appearance-fixture.mjs';
-import {nativeBunnyLooksFor} from './native-built-pet-fixture.js';
+import {BUILT_PETS,nativeBunnyLooksFor} from './native-built-pet-fixture.js';
 import {bunnyAreaSources,bunnyAreaNames} from './bunny-coat-areas.mjs';
 import {createNativePetMating} from '../../web/petz/native-pet-mating.js';
 import {createNativeLnzOffspringAppearance} from '../../web/petz/native-lnz-offspring-appearance.js';
@@ -22,9 +22,10 @@ import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save
 import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
 import {NATIVE_BUNNY_COAT_AREAS,NATIVE_BUNNY_COAT_COLORS,NATIVE_BUNNY_COAT_FUR,nativeBunnyCoatSeed,nativeBunnyKitWhole} from '../../web/petz/native-bunny-coats.js';
 
-const C=NATIVE_BUNNY_COAT_COLORS,bunny=(name,sex,lnzSeed)=>({name,species:'cat',breed:'Bunny',sex,age:60,lnzSeed,pigsBunnies:true,bunnyCoats:true});
+// The test doe or buck (by role) with the coat of that seed, in a home with the bunny looks service.
+const C=NATIVE_BUNNY_COAT_COLORS,bunny=(role,lnzSeed)=>({...BUILT_PETS[role],lnzSeed,bunnyCoats:true});
 // One doe for every litter here (a pet is built once in a test process): black all over.
-const doe=bunny('Doe','female',nativeBunnyCoatSeed({pattern:'solid',a:C.black,variant:5}));
+const doe=bunny('doe',nativeBunnyCoatSeed({pattern:'solid',a:C.black,variant:5}));
 // A look's rows (native-pig-bunny-appearance-fixture.mjs): balls [colour, outline colour, fuzz, outline type, size,
 // group, texture]; added balls [parent ball, x, y, z, colour, ..., group at 7, ..., texture at 12]; paint [ball,
 // direction x y z, size, ..., texture at 8, colour at 9, group at 10, flag].
@@ -50,13 +51,13 @@ async function litter(context,buck,check,{more=8}={}){
   const {world,heap,actor:father,companionActor:mother,source}=owners,info=mother.execution.field4b64,objects=createNativeLnzObjectConstruction(world);
   installNativeReproductionFixturePlatform(context,owners);
   // The looks service production installs with the bunny's switch on: the ancestors of a litter are read through it.
-  world.nativeBunnyLooks=nativeBunnyLooksFor(source.pouncer);
+  world.nativeBunnyLooks=nativeBunnyLooksFor(source.primary);
   // DoMixSpot 488f50 reseeds the shared random source from the timer; this fixture's stands still.
   let clock=0;world.timeGetTime=()=>(clock+=7919)>>>0;
   const view=a=>a instanceof Uint8Array?objects.view(a):a,look=aggregate=>written(signatureForInfo({field1414:view(aggregate)},heap));
   const dam=look(info.field1414),sire=look(father.execution.field4b64.field1414);
   const task=createNativePetMating(world).mate(father,mother,{litterSize:4});let step=task.next(),saved=null;
-  while(!step.done){assert.equal(step.value.kind,'write');assert.equal(step.value.relativePath,'\\Adopted Petz\\Doe.pet');saved=step.value.bytes.slice();step=task.next(true);}
+  while(!step.done){assert.equal(step.value.kind,'write');assert.equal(step.value.relativePath,`\\Adopted Petz\\${doe.name}.pet`);saved=step.value.bytes.slice();step=task.next(true);}
   assert.equal(Number(step.value)&255,1,'the doe conceives');assert.equal(info.field5bb8c,4);assert.ok(saved);
   const unborn=[0,1,2,3].map(i=>info['field'+(0x5bba0+i*4).toString(16)]),kits=unborn.map(aggregate=>({seed:view(aggregate).field5a75c,look:look(aggregate)}));
   // More draws from the same conception: 4c7a30 once more for each, as Mate calls it for every kit of the litter.
@@ -85,14 +86,14 @@ async function litter(context,buck,check,{more=8}={}){
    assert.deepEqual(look(loaded),kits[i].look,'a saved kit loads with the look it was given');}
   createNativePetzInfoDestruction(world).invoke(copy,copy.field0,0,1);world.freeNativePetConstruction(header);assert.deepEqual(heap.diagnostics(),before);
   context.diagnostic(JSON.stringify({kits:rows.map(row=>({seed:row.seed,whole:row.whole,areas:Object.fromEntries(NATIVE_BUNNY_COAT_AREAS.map((area,i)=>[area.name,row.adult[i]]))}))}));
-  ran=true;return{async commitNativeWrite(intent){assert.equal(intent.kind,'write');assert.match(intent.relativePath,/^\\Adopted Petz\\(?:Doe|Buck)\.pet$/);}};
+  ran=true;return{async commitNativeWrite(intent){assert.equal(intent.kind,'write');assert.ok([BUILT_PETS.doe,BUILT_PETS.buck].map(pet=>`\\Adopted Petz\\${pet.name}.pet`).includes(intent.relativePath),intent.relativePath);}};
  }});
  return ran;
 }
 const fur=NATIVE_BUNNY_COAT_FUR.path.split('\\').at(-1);
 
 test('a black doe and a blue Dutch buck: whole coats and coats mixed by body area; the saved litter reads back the same',async context=>{
- const buck=bunny('Buck','male',nativeBunnyCoatSeed({pattern:'dutch',a:C.blue}));
+ const buck=bunny('buck',nativeBunnyCoatSeed({pattern:'dutch',a:C.blue}));
  const ran=await litter(context,buck,({dam,sire,rows})=>{
   // The parents as adopted: the doe black all over, the buck blue with the Dutch white.
   assert.ok([2,6,24,8,38,22,43].every(ball=>dam.adult.balls[ball][0]===C.black));
@@ -105,11 +106,11 @@ test('a black doe and a blue Dutch buck: whole coats and coats mixed by body are
   assert.ok(rows.some(row=>row.adult.includes('dam'))&&rows.some(row=>row.adult.includes('sire')),'both parents show in the litter');
   assert.ok(new Set(rows.map(row=>row.adult.join())).size>=3,'kits differ');
  });
- if(ran)context.diagnostic('Doe (black) and buck (blue Dutch) adopted through port code with coat codes; 4 kits by Mate and 8 more appearance draws from the same conception.');
+ if(ran)context.diagnostic('The doe (black) and the buck (blue Dutch) adopted through port code with coat codes; 4 kits by Mate and 8 more appearance draws from the same conception.');
 });
 
 test('two black bunnies have black kits only',async context=>{
- const buck=bunny('Buck','male',nativeBunnyCoatSeed({pattern:'solid',a:C.black,variant:4000}));
+ const buck=bunny('buck',nativeBunnyCoatSeed({pattern:'solid',a:C.black,variant:4000}));
  await litter(context,buck,({dam,sire,kits,rows})=>{
   for(const row of rows)assert.ok(row.adult.every(from=>from==='either'),'the parents have the same coat in every area');
   for(const {look} of kits)for(const age of['adult','young']){
@@ -122,7 +123,7 @@ test('two black bunnies have black kits only',async context=>{
 
 test('a classic white bunny takes part as what it looks like: white cotton and black fur in one litter',async context=>{
  // LnZ seed 5 is the white BN look of the merged classic looks (an old-style seed, as every bunny had before).
- const buck=bunny('Buck','male',5);
+ const buck=bunny('buck',5);
  await litter(context,buck,({dam,sire,kits,rows})=>{
   assert.ok(sire.adult.textures.every(path=>/cotton(white|grey)\.bmp$/.test(path)),'the classic white bunny as it was');assert.equal(sire.adult.balls[2][0],15);
   for(const row of rows)assert.ok(row.adult.every(from=>from!=='either'));

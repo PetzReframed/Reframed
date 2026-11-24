@@ -4,9 +4,10 @@ Project documentation lives in the sibling `../Petz5Reframed-Docs` repository.
 Read its `README.md`, `project/implementation-status.md` and
 `project/completion-plan.md` for project context; its `AGENTS.md` says where
 each kind of page goes. A comment names a docs page by its path in that
-repository (`original-game/bug-fixes.md`, `oddballz/several-creatures-out.md`).
-Update documentation there, including the original-game bug-fix record
-(`original-game/bug-fixes.md`);
+repository (`oddballz/several-creatures-out.md`, `pets/bugs/port/<bug>.md`).
+Update documentation there. A bug gets its own page in its category's
+`bugs/original/` (a defect of the original game) or `bugs/port/` (a defect of
+this port), linked from the `## Bugs` section of the page about that subject;
 do not recreate a `docs` directory in this code repository.
 Keep external research as attributed written findings with verification limits.
 Do not store imported spreadsheets, their cell exports, or outside reference
@@ -83,8 +84,9 @@ read by people who never saw the conversation that produced it.
   mention requesters, agents, sessions or reviewers. "Port addition" is a useful
   label; a person and a request date are not.
 - State a design choice as the project's, with its reason.
-- A date belongs only to a fact a reader needs: a verification result, a change
-  of a data format that tests refer to, a fact about the original game.
+- No dates: not on a result ("as of ...", "measured on ..."), not on a fix, not on
+  a request. A date belongs only to a fact about the original game or to a change
+  of a data format that tests refer to. The word "owner" never names a person.
 - No private details: personal names, user names, e-mail addresses, private
   host names.
 - Describe a test pet by its role, species and sex, not by a saved pet's name.
@@ -121,6 +123,9 @@ read by people who never saw the conversation that produced it.
   project's own structure.
 - Tests build their own pets through the port's code and never depend on saved
   pet files.
+- A test never writes a pet's name. It refers to its pets by role; the one
+  fixture that builds them gives each its name, and every name, file name and
+  path a test expects is taken from the pet it built, never typed again.
 - Do not commit, push or rewrite history unless the maintainer asks for it.
 
 ## Deployment and CI

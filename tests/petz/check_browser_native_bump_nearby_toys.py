@@ -1,10 +1,10 @@
-"""Drop the saved cat in the Snow Scene so StateDropped bumps the toys beside it (Pet +954).
+"""Drop a cat built for the run in the Snow Scene so StateDropped bumps the toys beside it (Pet +954).
 
 Reproduces a game stop (worker runtime, Snow Scene): StateDropped's Pet +954 (BumpNearbyToys
 5808c0) had no route and stopped the game. StateDropped calls it on the landing's cue 6 when
 +414(self, 5) is 0 and no pillow is under the pet; a pet with trait 5 at 0 dropped low and slowly,
 away from the screen bottom, takes the feet landing (cat 530 -> 622, cue 6).
-On the production page with real input: import the saved test male cat (a read-only copy),
+On the production page with real input: import a male cat built for the run,
 admit it from the Case, Go To the Snow Scene, carry the cat by the scruff with the right button
 and release it without moving the mouse. Synthetic: the cat's trait 5 is set to 0 (the reported
 pet had it at 0). Each landing records the cue-6 update and any resting scene toy that started
@@ -22,7 +22,9 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.native_case_admission_browser import admit_native_case_pet
-from tests.petz.check_browser_native_goto import SAVED_PET, PET, AREA, SNAPSHOT, travel
+from tests.petz.check_browser_native_goto import built_cat, PET, AREA, SNAPSHOT, travel
+# The file of the cat built for the run; main() builds it under --out.
+CAT_FILE = None
 from tests.petz.check_browser_native_carrying import ACTOR, PAGE, STATE, SCRUFF
 
 TRAIT5 = "async R=>{const {createNativeTraitMapping}=await import('/petz/native-trait-mapping.js');" + ACTOR + """
@@ -36,7 +38,7 @@ OBSERVE = """(R,C,G)=>{""" + ACTOR + """
  const heap=R.owners.heap,f64=(x,o)=>{const b=heap.bytes(x,o,8);return new DataView(b.buffer,b.byteOffset,8).getFloat64(0,true);};
  const toys=()=>manager.actors.slice(0,manager.actorCount).filter(x=>x&&x!==a&&x.execution.field3b64===world.global66a820&&x.execution.field0?.module?.container?.startsWith('Toyz/')).map(x=>({toy:x.execution.field0.module.container,speed:f64(x,0x3bd0),rect:[x.execution.field140,x.execution.field144,x.execution.field148,x.execution.field14c]}));
  if(G.bumpHooked)return true;G.bumpHooked=true;const original=world.dispatchWorldSpriteUpdateTask;G.bumpObservation=[];
- world.dispatchWorldSpriteUpdateTask=function*(actor,receiver,phase,...args){const mine=phase===8&&(actor.execution?.field3694&65535)===3004,before=mine?toys():null;const result=yield*original.call(this,actor,receiver,phase,...args);
+ world.dispatchWorldSpriteUpdateTask=function*(actor,receiver,phase,...args){const mine=phase===8&&isCat(actor),before=mine?toys():null;const result=yield*original.call(this,actor,receiver,phase,...args);
   if(mine){const s=actor.execution,row={state:actor.stateMachine.field4,action:s.field4b30,cue6:(s.field3068&64)!==0};
    if(row.state===10&&row.cue6){const after=toys();row.bumped=after.filter((t,i)=>before[i]&&before[i].toy===t.toy&&before[i].speed===0&&t.speed>0).map(t=>t.toy);row.toys=after.length;}
    const last=G.bumpObservation.at(-1);if(!last||JSON.stringify(last)!==JSON.stringify(row))G.bumpObservation.push(row);}
@@ -44,7 +46,7 @@ OBSERVE = """(R,C,G)=>{""" + ACTOR + """
 
 
 def run(browser, origin, runtime):
-    original_hash = hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest()
+    original_hash = hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest()
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     try:
         page = context.new_page()
@@ -72,7 +74,7 @@ def run(browser, origin, runtime):
 
         tick = lambda: page.evaluate(SNAPSHOT)['tick']
         ticks = lambda count: poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', tick() + count)
-        page.locator('input[type=file]').set_input_files(SAVED_PET)
+        page.locator('input[type=file]').set_input_files(CAT_FILE)
         page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
         page.get_by_role('button', name='Run', exact=True).click()
         intro, until = [], time.monotonic() + 240
@@ -165,7 +167,7 @@ def run(browser, origin, runtime):
         assert cue, out
         out['cue6'] = cue
         assert not errors, errors
-        assert hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest() == original_hash
+        assert hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest() == original_hash
         out['originalUnchanged'] = True
         return out
     finally:
@@ -173,9 +175,12 @@ def run(browser, origin, runtime):
 
 
 def main():
+    global CAT_FILE
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
+    parser.add_argument('--out', type=Path, default=Path(__file__).resolve().parents[2] / 'local' / 'bump-nearby-toys', help='folder for the cat built for the run')
     args = parser.parse_args()
+    CAT_FILE = built_cat(args.out)
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
 
     class Handler(base):

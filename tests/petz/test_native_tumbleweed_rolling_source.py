@@ -5,7 +5,7 @@ class Generated(unittest.TestCase):
  def test_actual_transformed_module_and_original_contracts(self):
   here=Path(__file__).parent
   module=here/'native_tumbleweed_served_test.mjs';suite=here/'native_tumbleweed_served_contracts.test.mjs'
-  module.write_text(observed_source().replace("from './","from '../../web/"))
+  module.write_text(observed_source().replace("from './","from '../../web/petz/").replace("from '../shared/","from '../../web/shared/"))
   source=(ROOT/'tests/petz/native-tumbleweed.test.mjs').read_text().replace("from '../../web/petz/native-tumbleweed.js'","from './native_tumbleweed_served_test.mjs'")
   source+='''\ntest('passive decision preserves returned chance and completed original continuation',()=>{const events=[];globalThis.__tumbleProbe={sample(){events.push('sample');},decision(a,w,r,s,p,n){events.push([p,n]);return 0;},continued(){events.push('continued');},completed(){events.push('completed');}};try{const f=fixture();f.s.flag3669=0;f.chances.push(1);f.run();assert.deepEqual(events,['sample',[50,1],'continued','completed']);assert.equal(f.groups.length,1);assert.equal(f.heap.stackDiagnostics().frames,0);}finally{delete globalThis.__tumbleProbe;}});\n'''
   source+="""
@@ -13,7 +13,8 @@ test('later native failure cannot report completed update',()=>{let continued=0,
 """
   suite.write_text(source)
   try:
-   result=subprocess.run(['node','--test',str(suite)],cwd=ROOT,capture_output=True,text=True)
+   # Node writes UTF-8 (its report marks); the default text decoding of the machine may not read it.
+   result=subprocess.run(['node','--test',str(suite)],cwd=ROOT,capture_output=True,encoding='utf-8',errors='replace')
    self.assertEqual(result.returncode,0,result.stdout+result.stderr)
   finally:module.unlink();suite.unlink()
 if __name__=='__main__':unittest.main()

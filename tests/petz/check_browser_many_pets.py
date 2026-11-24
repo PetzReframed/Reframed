@@ -36,6 +36,7 @@ from server.petz.import_assets import load_project_assets
 from server.shared.runtime_config import load_runtime_config
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
+from tests.petz.built_pets import names as test_pet_names
 from tests.petz.check_browser_native_goto import AREA, BUTTON, PETS_AT, SNAPSHOT, travel
 from tests.petz.check_browser_native_max_pets import STATE
 from tests.petz.check_browser_native_options import menu
@@ -247,7 +248,7 @@ class Game:
                 identity = dialog.last.get_attribute('data-native-dialog-id') if dialog.count() else None
                 begun = begun or identity in ('163', '164', '177')
                 if identity == '163':
-                    name = f'Many{named + len(names):03d}'
+                    name = f"{test_pet_names()['adopted']}{named + len(names):03d}"  # the role's name, numbered
                     field = self.page.locator('[role=dialog] [data-native-control-id="1102"]').last
                     field.click(); self.page.keyboard.press('Control+A'); self.page.keyboard.press('Delete'); self.page.keyboard.type(name)
                     self.page.locator('[role=dialog] [data-native-control-id="1"]').last.click()
@@ -402,7 +403,7 @@ def check(browser, origin, runtime, pets, cap, log):
             if name == 'Kitchen': assert trips[-1]['out'] == pets, trips
         out['trips'] = trips
         # Save, close and reload: the same roster, and every pet comes out again.
-        files = g.page.evaluate(FILES); assert len([f for f in files if f.startswith('Many')]) == pets, files
+        files = g.page.evaluate(FILES); assert len([f for f in files if f.startswith(test_pet_names()['adopted'])]) == pets, files
         out['secondReload'] = g.save_close_reload(); s = g.state()
         assert sorted(s['roster']) == roster and g.page.evaluate(FILES) == files, (s, files)
         if g.area() != 'Family Room': g.go('Family Room')

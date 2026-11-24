@@ -21,7 +21,7 @@ import {createNativePlanPeerCombat} from '../../web/petz/native-plan-peer-combat
 import {createNativePetState} from '../../web/petz/native-pet-state.js';
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 import {castNativeStartupArea} from '../../web/petz/native-pet-startup-world-references.js';
-test('original Pouncer combat selected phases retain real peer events and wrestling state references',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,descriptor})=>{
+test('original male cat combat selected phases retain real peer events and wrestling state references',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,descriptor})=>{
  world.getNativeWrestlingStateStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);
  world.getNativeCursorAffectionPlanStackBytes=n=>new Uint8Array(n).fill(0xa5);
  world.getNativeWrestleTransitionStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);

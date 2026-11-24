@@ -1,4 +1,4 @@
-// Mods (port addition, interface/mods.md): the content adapters of a starting game. The active selection is read from the
+// Mods (port addition, petz/interface/mods.md): the content adapters of a starting game. The active selection is read from the
 // store once, each pack verified in full, and its files are added to the game's virtual filesystem before
 // native startup, under names of their own that no shipped, saved or other pack's file has:
 // - music: <root>\Resource\Songz\mod_<digest>.wav, where the Music Box lists *.wav (native-music-box.js). The

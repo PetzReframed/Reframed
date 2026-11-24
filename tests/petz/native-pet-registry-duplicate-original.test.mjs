@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {createHash} from 'node:crypto';
-import {buildNativePet,nativeBuiltPetAvailable} from './native-built-pet-fixture.js';
+import {BUILT_PETS,buildNativePet,nativeBuiltPetAvailable} from './native-built-pet-fixture.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
 import {nativePetSaveOutputHostServices} from '../../web/petz/native-pet-save-output.js';
@@ -17,7 +17,8 @@ import {createNativePaletteGlobals,createNativePaletteState,NATIVE_PALETTE_SOURC
 // Two stored copies of one saved test pet (same pet ID, different file names).
 // Startup loading 4d93d0 gives the later copy a new ID (4d985a) and saves it with
 // SaveAnAdoptedPet 4d9d20 (call4d98b3) through the production pet persistence.
-const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),NAMES=['Pouncer','PouncerCopy'],directory='C:\\Petz\\Adopted Petz\\';
+// The pet is the test male cat; its copy is the same file under the cat's name and "Copy".
+const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),NAMES=[BUILT_PETS.maleCat.name,BUILT_PETS.maleCat.name+'Copy'],directory='C:\\Petz\\Adopted Petz\\';
 function memoryStore(files){
  const heads=new Map(files.map((f,i)=>[f.name.toLowerCase(),{...f,id:'import'+i}])),commits=[];let next=0;
  return{commits,heads,
@@ -45,7 +46,7 @@ async function boot(store){
 test('two stored copies of one pet: startup gives one a new ID and saves it under its own file name',async context=>{
  if(!nativeBuiltPetAvailable()){context.skip('Imported originals and project Python required');return;}
  if(!process.env.PETZ_GAME_DIR){context.skip('Set PETZ_GAME_DIR for original evidence');return;}
- const built=await buildNativePet({name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:33}),original=built.bytes.slice(),id=original[0]|original[1]<<8,stat=built.stat;
+ const built=await buildNativePet(BUILT_PETS.maleCat),original=built.bytes.slice(),id=original[0]|original[1]<<8,stat=built.stat;
  const store=memoryStore(NAMES.map(name=>({key:name.toLowerCase()+'.pet',name:name+'.pet',path:directory+name+'.pet',stat,bytes:original})));
  // The synchronous entry cannot complete: its re-ID save must wait for a durable write.
  const blocked=await boot(store);assert.throws(()=>createNativePetRegistryLoading(blocked.world,blocked.registry).load(),/asynchronous platform intent/);assert.equal(store.commits.length,0);

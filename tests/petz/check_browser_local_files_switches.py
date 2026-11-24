@@ -52,6 +52,7 @@ from tests.petz.check_browser_local_files_playscenes import MOVE
 from tests.petz.check_browser_native_goto import AREA, ROWS, travel, press
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_photo_formats import adopt, FREE, SLOT_TAKEN
+from tests.petz.built_pets import names as test_pet_names
 from tests.petz.check_browser_native_pigs_bunnies import press_adoption
 from tests.petz.check_browser_native_dressing import WORN, HELD
 from tests.petz.check_browser_clothes_cabinet_filter import Game as Closet, PETS
@@ -259,7 +260,7 @@ def run(browser, origin, runtime, out, fixtures):
         # 3. Clothes. A pet is adopted and dressed first.
         go('Adoption Center')
         g.wait(20)
-        assert adopt(page, poll, tick, 'Switch') >= 1 and native(page, AREA) == 'Family Room'
+        assert adopt(page, poll, tick, test_pet_names()['adopted']) >= 1 and native(page, AREA) == 'Family Room'
         go('Salon')
         g.wait(40)
         closet = Closet.__new__(Closet)
@@ -408,7 +409,7 @@ def run(browser, origin, runtime, out, fixtures):
         press(page, poll, tick, 'global66ab54', 0x3c74)
         poll("()=>{const p=document.querySelector('[data-native-popup]');return !!p&&getComputedStyle(p).visibility==='visible';}")
         stored_pets = page.evaluate("()=>[...document.querySelectorAll('[data-native-popup] [data-command-id]')].map(e=>[Number(e.dataset.commandId),e.textContent.trim(),e.disabled])")
-        mine_row = next(r for r in stored_pets if 'Switch' in r[1] and not r[2])
+        mine_row = next(r for r in stored_pets if test_pet_names()['adopted'] in r[1] and not r[2])
         page.locator(f'[data-native-popup] [data-command-id="{mine_row[0]}"]').click()
         for _ in range(120):
             if native(page, PETS)['pets']:

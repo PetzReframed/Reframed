@@ -8,7 +8,7 @@ import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save
 import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
 import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
 
-test('original Pouncer cheats use real growth geometry and native compatible save/readback',async context=>{
+test('original male cat cheats use real growth geometry and native compatible save/readback',async context=>{
  await runSavedPetWorldOriginal(true,context,{tickCount:55,afterLiveTicks:async({world,heap,actor,info,petRegistry,descriptor,filesystem})=>{
   const api=createBrowserCheatPets(world,{pets:petRegistry,manager:{actors:[actor],actorCount:1}}),row=api.snapshot()[0];assert.ok(row);assert.equal(row.canSetAge,true);
   api.apply({action:'satisfy-needs',petId:row.id});api.apply({action:'heal',petId:row.id});api.apply({action:'set-age',petId:row.id,value:100});

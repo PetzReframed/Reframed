@@ -1,10 +1,10 @@
-"""The saved test male dog dances to a Music Box on the production page (bug fix, 2026-11-03).
+"""The built test male dog dances to a Music Box on the production page (a port fix).
 
 In the original, dogs never dance: the Music Box's dog dance frames are version
 14 and the game refuses them (see world/toys-in-the-port.md, "The Music Box in the port"). The
 port converts them to version 15 at import (server/petz/ballz_version_conversion.py).
 
-Fresh browser storage, a read-only copy of the saved dog, the original Intro,
+Fresh browser storage, the dog built for the run (tests/petz/built_pets.py), the original Intro,
 and the dog admitted from the Case into the Family Room. Then the player only
 uses the mouse: takes the Music Box from its Case row, sets it down beside the
 dog, clicks the lid open, and opens it again or presses its button whenever a
@@ -24,7 +24,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets, ASSET_ROOT
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
-from tests.petz.check_browser_native_scene_soak import Session
+from tests.petz.check_browser_native_scene_soak import Session, build_session_pets, built_pets_folder
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
 from tests.petz.check_browser_native_flower_seeds import NAV
 from tests.petz.check_browser_native_kitchen_cabinet_door import decode_png
@@ -46,7 +46,7 @@ MUSIC = """async R=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-f
 
 
 def run(browser, origin, runtime, updates, log):
-    session = Session(browser, origin, runtime, ['Chip.pet'], log)
+    session = Session(browser, origin, runtime, [row['file'].name for row in build_session_pets(['maleDog'])], log)
     page = session.page
     try:
         if session.state()['area'] != 'Family Room': session.go('Family Room')
@@ -86,7 +86,13 @@ def run(browser, origin, runtime, updates, log):
             if not b['playing'] and not b['toggle'] and not b['held']:
                 session.move(*centre(b['button'] if b['open'] else b['lid']), ticks=0); page.mouse.down()
                 if b['open']:
-                    menu=page.locator('[data-native-popup=true]');menu.wait_for(state='visible');page.mouse.up();menu.locator('[data-command-id]').first.click();menu.wait_for(state='detached')
+                    # The button opens the Music Box window (web/shared/browser-music-box-jukebox.js); its Play starts the shown track.
+                    session.wait(2);page.mouse.up();panel=page.locator('[data-jukebox]');panel.wait_for(state='visible',timeout=10000)
+                    panel.locator('[data-jukebox-control=play]').click()
+                    for _ in range(50):
+                        if music()['box']['playing']:break
+                        page.wait_for_timeout(100)
+                    page.keyboard.press('Escape');panel.wait_for(state='detached')
                 else:session.wait(2);page.mouse.up()
                 session.wait(2);session.rest();presses+=1
                 continue
@@ -130,12 +136,14 @@ def run(browser, origin, runtime, updates, log):
 
 
 def main():
+    global OUT
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     parser.add_argument('--updates', type=int, default=12000)
     parser.add_argument('--assets-dir', type=Path, default=ASSET_ROOT)
+    parser.add_argument('--out', type=Path, default=OUT, help='folder for the built dog and the screenshots (default local/dog-dance)')
     args = parser.parse_args()
-    OUT.mkdir(parents=True, exist_ok=True)
+    OUT = args.out; OUT.mkdir(parents=True, exist_ok=True); built_pets_folder(OUT / 'pets')
     base = handler_for(load_project_assets(args.assets_dir), application_bundle_root=args.assets_dir / 'native-application', runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
 
     class Handler(base):

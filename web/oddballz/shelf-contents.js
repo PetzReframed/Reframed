@@ -6,18 +6,31 @@ import {dirtyOddballzPhysicalOwner,initializeJackHead,putOddballzPhysicalInShelf
 import {remapOddballzFlavorFrames,remapOddballzFoodTube} from './food-filmstrip.js';
 import {paintOddballzBall} from './ballz.js';
 import {oddballzUnits,tellOddballzCreatures} from './units.js';
+import {oddballzCopiesOf} from './toy-copies.js';
 
 const ids=[16,17,18,19,20,21,22,24,25,15,26,23,32],NO_EGGS=Object.freeze([]);
+// Port addition (toy-copies.js): every sprite of a slot's toy, which is the one the stage finds until it has copies.
+const spritesOf=(w,type)=>oddballzCopiesOf(w,type)??[w.resolveSprite(type)];
 // 1150:3cf7. Slots 9/10 (Jar and Switch) and the picker/egg slots have no case.
 export function cleanupOddballzShelfToys(w){
  for(const slot of [0,1,2,3,4,5,6,7,8,11]){
   if(!w.retail&&slot!==0&&slot!==3)continue;
-  const toy=w.resolveSprite(ids[slot]);
-  if(slot===4)initializeJackHead(toy,w.random);
-  toy.sound.stop();toy.sound.clear();
-  const clamp=toy.clampRect;clamp.left=clamp.right=clamp.top=clamp.bottom=0;
-  putOddballzPhysicalInShelf(toy,1,w);
+  for(const toy of spritesOf(w,ids[slot])){
+   if(slot===4)initializeJackHead(toy,w.random);
+   toy.sound.stop();toy.sound.clear();
+   const clamp=toy.clampRect;clamp.left=clamp.right=clamp.top=clamp.bottom=0;
+   putOddballzPhysicalInShelf(toy,1,w);
+  }
  }
+}
+// Port addition (toy-copies.js): a copy just made takes the colour its type has now, as the three refreshes below
+// give it to every sprite of the type: the Flavorizer the chosen paint, the Liqui-Food the Shelf's flavor, the
+// Locopop the Shelf's Locopop colour.
+export function colourOddballzToyCopy(w,toy){
+ if(toy.type===25){toy.field7f71=s16(w.shelf.field8269+1);paintOddballzBall(toy,6,w.shelf.field8269,w);return;}
+ const selector=toy.type===23?w.shell.field404:toy.type===24?w.shelf.field8267:null;
+ if(selector===null)return;
+ toy.field7f71=s16(selector+1);remapOddballzFoodTube(toy,selector,w.scene.colours);
 }
 const toys=['RGunA','BallA','MagnA','MoleA','JackA','WindA','FireA','BarsA','LPopA','GJarA','SwchA','DropA','ViewA'];
 export const ODDBALLZ_SHELF_BUTTONS=['Shlf_Button0A','Shlf_Button1A','Shlf_Button2A','Shlf_Button3A','Shlf_Button4A','Shlf_Button5A','Shlf_TabA',
@@ -41,8 +54,7 @@ export function refreshOddballzShelfPaint(w){
   const strip=shelf.player.strip;
   remapOddballzFlavorFrames(shelf.player,[strip.named('DropA').index,strip.named('ViewA').index],selector,w.scene.colours,true);
   if(w.retail){
-   const dropper=w.resolveSprite(23);
-   if(dropper){dropper.field7f71=s16(selector+1);remapOddballzFoodTube(dropper,selector,w.scene.colours);}
+   for(const dropper of spritesOf(w,23))if(dropper){dropper.field7f71=s16(selector+1);remapOddballzFoodTube(dropper,selector,w.scene.colours);}
   }
   dirtyOddballzPhysicalOwner(shelf);
  }
@@ -124,7 +136,7 @@ function explainShelfSlot(w){
   const r=oddballzShelfSlotRect(shelf.contents.slots[i],i);
   if(x<r.left||x>r.right||y<r.top||y>r.bottom)continue;
   const needsToy=w.retail?i<9:i===0||i===3;
-  if(needsToy&&w.resolveSprite(ids[i])?.holder!==shelf)return;
+  if(needsToy&&!spritesOf(w,ids[i]).some(toy=>toy?.holder===shelf))return;
   if(!w.retail&&i===10)shell.field4=0x12;
   w.textTips.showTip(tips[i]);
   return;
@@ -254,8 +266,7 @@ export function refreshOddballzShelfLollipop(w){
  if(!w.retail||!shelf.player)return;
  const selector=shelf.field8269;
  remapOddballzFlavorFrames(shelf.player,[shelf.player.strip.named('LPopA').index],selector,w.scene.colours);
- const lollipop=w.resolveSprite(25);
- if(lollipop){
+ for(const lollipop of spritesOf(w,25))if(lollipop){
   lollipop.field7f71=s16(selector+1);
   paintOddballzBall(lollipop,6,selector,w);
  }
@@ -267,8 +278,7 @@ export function refreshOddballzShelfFlavor(w){
  if(!w.retail||!shelf.player)return;
  const flavor=shelf.field8267,start=shelf.player.strip.named('BarsA').index;
  remapOddballzFlavorFrames(shelf.player,Array.from({length:7},(_,i)=>start+i),flavor,w.scene.colours);
- const tube=w.resolveSprite(24);
- if(tube){
+ for(const tube of spritesOf(w,24))if(tube){
   tube.field7f71=flavor+1;
   remapOddballzFoodTube(tube,flavor,w.scene.colours);
  }
@@ -373,7 +383,12 @@ export function publishOddballzShelfContents(shelf,drawRect,context){
  else Object.assign(layout.crateBounds,zero());
 
  // 5777..5a1e. Lookup repeats before +24 because the stage owns the receiver.
+ // Port addition (toy-copies.js): the sprites of a toy that has copies (nothing for a toy of one sprite, which is
+ // looked up as before). Each of them moves with the Shelf, lies in the slot and takes the slot's rectangle.
+ const copies=id=>context.copiesOf?.(id);
  const migrate=(id,from,to)=>{
+  const made=copies(id);
+  if(made){for(const toy of made)if(toy.holder===from)setOddballzPhysicalHolder(toy,to,context);return;}
   if(resolve(id).holder===from)setOddballzPhysicalHolder(resolve(id),to,context);
  };
  if(shelf.field7f75!==0){
@@ -386,8 +401,14 @@ export function publishOddballzShelfContents(shelf,drawRect,context){
    if(egg.holder===eggFrom)setOddballzPhysicalHolder(egg,eggTo,context);
   }
  }
+ // Port addition (toy-copies.js): offer says which toy slots the Shelf's picture shows a toy in. It is home's word
+ // for each slot (a toy at home is shown) unless the Shelf hands out copies: then a slot shows a toy to take while
+ // its own toy is out, and nothing while it waits. It is kept apart from home, which the Food's cover reads.
+ const offer=layout.offer??=new Int16Array(ids.length);
  for(let i=0;i<ids.length;i++){
-  const id=ids[i];layout.home[i]=Number(resolve(id).holder===shelf||resolve(id).holder===limbo);
+  const id=ids[i],made=copies(id);
+  layout.home[i]=made?Number(made.some(toy=>toy.holder===shelf||toy.holder===limbo)):Number(resolve(id).holder===shelf||resolve(id).holder===limbo);
+  offer[i]=context.toyOffer?context.toyOffer(i,id,layout.home[i]):layout.home[i];
  }
  const trayEggs=layout.trayEggs??=[];
  trayEggs.length=0;
@@ -421,7 +442,9 @@ export function publishOddballzShelfContents(shelf,drawRect,context){
  };
  for(let i=0;i<ids.length;i++)if(layout.home[i]){
   const rect=shelf.field7f73!==0?oddballzShelfSlotRect(layout.slots[i],i):oddballzShelfSlotRect(drawRect,-1);
-  publish(resolve(ids[i]),rect);
+  const made=copies(ids[i]);
+  if(made){for(const toy of made)if(toy.holder===shelf||toy.holder===limbo)publish(toy,rect);}
+  else publish(resolve(ids[i]),rect);
  }
  if(resolve(14).holder===shelf)publish(resolve(14),layout.crateBounds);
  else if(resolve(14).holder===resolve(3))publish(resolve(14),drawRect);

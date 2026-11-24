@@ -17,9 +17,9 @@ if(!assetsDir)throw Error('Pass the Kokoro/G2P asset directory.');
 export const VOICE_FIXTURES=[
  ['sit-down.wav','kokoro_af_heart','Sit down.'],['good-boy.wav','kokoro_am_michael','Good boy!'],['no.wav','kokoro_am_michael','No!'],
  ['come-here.wav','kokoro_af_heart','Come here.'],['roll-over.wav','kokoro_af_heart','Roll over.'],['get-the-ball.wav','kokoro_am_michael','Get the ball.'],
- ['name.wav','kokoro_af_heart','Pouncer!'],['name-sit-down.wav','kokoro_am_michael','Pouncer, sit down.'],['chatter.wav','kokoro_af_heart','The weather is nice today.'],
+ ['name.wav','kokoro_af_heart','Nibbler!'],['name-sit-down.wav','kokoro_am_michael','Nibbler, sit down.'],['chatter.wav','kokoro_af_heart','The weather is nice today.'],
  ['sit.wav','kokoro_af_heart','Sit.'],['hold.wav','kokoro_am_michael','Hold.'],['speak.wav','kokoro_af_heart','Speak!'],['beg.wav','kokoro_am_michael','Beg.'],['stay.wav','kokoro_af_heart','Stay.'],
- ['name-jeep.wav','kokoro_am_michael','Jeep!'],['name-jeep-sit.wav','kokoro_af_heart','Jeep, sit.']];
+ ['name-two.wav','kokoro_am_michael','Biscuit!'],['name-two-sit.wav','kokoro_af_heart','Biscuit, sit.']];
 const {TextToSpeech}=await import(pathToFileURL(join(resolve(engineDir),'index.js')).href);
 const walk=d=>readdirSync(d).flatMap(n=>{const p=join(d,n);return statSync(p).isDirectory()?walk(p):[p];});
 const assets=new Map(walk(assetsDir).map(p=>[relative(assetsDir,p).split(sep).join('/'),new Uint8Array(readFileSync(p))]));

@@ -8,7 +8,7 @@ import {createNativeGoalInsertion} from '../../web/petz/native-goal-insertion.js
 import {createNativePetState} from '../../web/petz/native-pet-state.js';
 import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 
-for(const accepted of [false,true])test(`original writable Pouncer Basket ${accepted?'accepts original Case':'rejects original Lair'} through native target gates`,context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,area})=>{
+for(const accepted of [false,true])test(`original writable male cat Basket ${accepted?'accepts original Case':'rejects original Lair'} through native target gates`,context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,area})=>{
  for(const name of ['EnterBasketState','InBasketState','PetBasketHelpers'])world['getNative'+name+'StackBytes']=(_a,n)=>new Uint8Array(n).fill(0xa5);world.getNativeBasketPlanStackBytes=n=>new Uint8Array(n).fill(0xa5);
  const registry=world.global66a810,lair=heap.pointerWords(registry.field4c).slice(0,registry.field50).find(a=>a?.execution&&isNativeLairTable(a.execution.field0)&&a.execution.field3b64===area),target=world.global66ab54;assert.ok(lair);assert.ok(target);
  assert.equal(world.callNativePetGoalOwnerVirtual,undefined);assert.equal(world.callNativePetManagerVirtual,undefined);

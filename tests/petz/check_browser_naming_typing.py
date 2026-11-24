@@ -6,20 +6,21 @@ Each case clears the pet name edit (1102), keeps the thread that runs the game b
 (the worker in the worker runtime, the page in the main runtime; longer than the page's 250 ms
 bound on waiting for a worker event listener) and then types. Each keystroke must insert exactly
 once, through the original WM_CHAR filter:
-- key-by-key typing ("Clover"), and text inserted in one piece (fill-style insertText);
+- key-by-key typing (the name of the role 'adopted', tests/petz/test-pets.js ADOPTION_NAMES), and text inserted in
+  one piece (fill-style insertText);
 - the filter still drops \\ / : * ? < > | " and & ("Ta/b:c&d" gives "Tabcd");
 - typing over a selection replaces it; Backspace deletes one character each;
 - phone-keyboard style input: keydown "Unidentified" (keyCode 229) and the text only through
   beforeinput insertText (the page inserts when not cancelled, as the browser would) and input;
 - IME composition committed with Input.insertText: no doubling, and the finished composition
-  goes through the same filter ("Ta/b:c&d" composed gives "Tabcd"; "x/y" composed inside
-  "Clover" gives "Cloxyver" with the caret after the y; a second composition right after a
+  goes through the same filter ("Ta/b:c&d" composed gives "Tabcd"; "x/y" composed after the
+  name's third letter gives "xy" there, with the caret after the y; a second composition right after a
   filtered one is not disturbed);
 - a 4 s stall (longer than the typing): what the browser itself does to the field after typed letters
   (Backspace, a paste, a caret key, Select All) follows those letters, in the order made. In the worker
   runtime the page holds such an event until the worker has inserted the letters before it.
-Then the pet is named "Clover" by key presses under the same load, with owner "Owner Alpha",
-and adopted: the roster holds exactly "Clover".
+Then the pet is given that name by key presses under the same load, with owner "Owner Alpha",
+and adopted: the roster holds exactly that name.
 --runtime main|worker (default: both)."""
 import argparse, json, threading, time
 from playwright.sync_api import sync_playwright
@@ -28,6 +29,7 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_rehoming import start, pick_a_pet, hold, ROSTER
 from tests.petz.check_browser_native_goto import BUTTON
+from tests.petz.built_pets import names
 
 BUSY_MS = 1500
 LONG_MS = 4000
@@ -72,6 +74,7 @@ def compose(page, field, text):
 def run(browser, origin, runtime):
     context = browser.new_context(viewport={'width': 1200, 'height': 900}); context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=origin)
     result = {'runtime': runtime, 'cases': []}
+    NAME = names()['adopted']  # the pet's name, by role (tests/petz/test-pets.js ADOPTION_NAMES)
     try:
         page, errors, poll, tick = start(context, origin, runtime)
         assert ('worker' if application_worker(page) else 'main') == runtime
@@ -95,27 +98,27 @@ def run(browser, origin, runtime):
             if caret is not None: assert state['start'] == state['end'] == caret, (runtime, label, state)
 
         def typed(text): return lambda: page.keyboard.type(text)
-        case('keys', None, typed('Clover'), 'Clover', 6)
+        case('keys', None, typed(NAME), NAME, len(NAME))
         case('filtered keys', None, typed('Ta/b:c&d'), 'Tabcd', 5)
-        case('insertText', None, lambda: page.keyboard.insert_text('Clover'), 'Clover', 6)
-        case('selection replaced', lambda: (page.keyboard.type('Clover'), field.evaluate('e=>e.setSelectionRange(1,3)')), typed('xy'), 'Cxyver', 3)
-        case('backspace', lambda: page.keyboard.type('Clover'), lambda: (page.keyboard.press('Backspace'), page.keyboard.press('Backspace')), 'Clov', 4)
-        case('phone keyboard', None, lambda: field.evaluate(PHONE, 'Clover'), 'Clover', 6)
-        case('composition', None, lambda: compose(page, field, 'Clover'), 'Clover', 6)
+        case('insertText', None, lambda: page.keyboard.insert_text(NAME), NAME, len(NAME))
+        case('selection replaced', lambda: (page.keyboard.type(NAME), field.evaluate('e=>e.setSelectionRange(1,3)')), typed('xy'), NAME[0] + 'xy' + NAME[3:], 3)
+        case('backspace', lambda: page.keyboard.type(NAME), lambda: (page.keyboard.press('Backspace'), page.keyboard.press('Backspace')), NAME[:-2], len(NAME) - 2)
+        case('phone keyboard', None, lambda: field.evaluate(PHONE, NAME), NAME, len(NAME))
+        case('composition', None, lambda: compose(page, field, NAME), NAME, len(NAME))
         case('filtered composition', None, lambda: compose(page, field, 'Ta/b:c&d'), 'Tabcd', 5)
-        case('filtered composition inside text', lambda: (page.keyboard.type('Clover'), field.evaluate('e=>e.setSelectionRange(3,3)')), lambda: compose(page, field, 'x/y'), 'Cloxyver', 5)
-        case('composition after a filtered one', None, lambda: (compose(page, field, 'a?b'), compose(page, field, 'Clover')), 'abClover', 8)
+        case('filtered composition inside text', lambda: (page.keyboard.type(NAME), field.evaluate('e=>e.setSelectionRange(3,3)')), lambda: compose(page, field, 'x/y'), NAME[:3] + 'xy' + NAME[3:], 5)
+        case('composition after a filtered one', None, lambda: (compose(page, field, 'a?b'), compose(page, field, NAME)), 'ab' + NAME, len(NAME) + 2)
         page.evaluate("()=>navigator.clipboard.writeText('XY')")
         case('Backspace after a letter, long stall', lambda: page.keyboard.type('ab'), lambda: (page.keyboard.type('c'), page.keyboard.press('Backspace')), 'ab', 2, stall=LONG_MS)
         case('paste after a letter, long stall', None, lambda: (page.keyboard.type('a'), page.keyboard.press('Control+V')), 'aXY', 3, stall=LONG_MS)
         case('caret key between letters, long stall', None, lambda: (page.keyboard.type('ab'), page.keyboard.press('ArrowLeft'), page.keyboard.type('c')), 'acb', 2, stall=LONG_MS)
         case('Select All between letters, long stall', lambda: page.keyboard.type('ab'), lambda: (page.keyboard.type('c'), page.keyboard.press('Control+A'), page.keyboard.type('z')), 'z', 1, stall=LONG_MS)
 
-        field.click(); page.keyboard.press('Control+A'); page.keyboard.press('Delete'); busy(); page.keyboard.type('Clover')
+        field.click(); page.keyboard.press('Control+A'); page.keyboard.press('Delete'); busy(); page.keyboard.type(NAME)
         owner = page.locator('[role=dialog][data-native-dialog-id="163"] [data-native-control-id="1103"]')
         owner.click(); page.keyboard.press('Control+A'); page.keyboard.press('Delete'); page.keyboard.type('Owner Alpha')
         page.wait_for_timeout(BUSY_MS)
-        assert (field.input_value(), owner.input_value()) == ('Clover', 'Owner Alpha'), (field.input_value(), owner.input_value())
+        assert (field.input_value(), owner.input_value()) == (NAME, 'Owner Alpha'), (field.input_value(), owner.input_value())
         page.locator('[role=dialog][data-native-dialog-id="163"] [data-native-control-id="1"]').click()
         page.locator('[role=dialog][data-native-dialog-id="164"]').wait_for(timeout=30000)
         page.locator('[role=dialog][data-native-dialog-id="164"] [data-native-control-id="1"]').click()
@@ -124,7 +127,7 @@ def run(browser, origin, runtime):
             poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 2)
             roster = native(page, ROSTER)
             if roster: break
-        assert roster == ['Clover'], roster
+        assert roster == [NAME], roster
         assert not errors, errors
         result['roster'] = roster
         return result

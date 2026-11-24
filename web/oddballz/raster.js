@@ -15,8 +15,17 @@ export const ODDBALLZ_RAMPS=Object.freeze({first:10,length:10,count:16,textureLa
 // nearest (ties to even); fstp to a double or a float rounds again; __ftol (1000:147f) cuts toward zero. Worked out in
 // whole numbers: a value is N / 2^200 (BigInt); a double's or an integer's value is exact at that scale.
 const K=200n,UNIT=1n<<K;
+// The number of bits of a positive whole number (what a.toString(2).length counts) without making that string: the
+// exponent of the nearest double, one less when the double rounded up to the next power of two. Beyond the doubles'
+// range the string is made. The double's words are read through typed arrays in the platform's byte order.
+const lengthDouble=new Float64Array(1),lengthWords=new Uint32Array(lengthDouble.buffer),highWord=new Uint8Array(Uint32Array.of(1).buffer)[0]===1?1:0;
+function bitLength(a){
+ const x=Number(a);if(x===Infinity)return a.toString(2).length;
+ lengthDouble[0]=x;const hi=lengthWords[highWord],length=((hi>>>20)&0x7ff)-1022;
+ return(hi&0xfffff)===0&&lengthWords[1-highWord]===0&&a<1n<<BigInt(length-1)?length-1:length;
+}
 export function x87Round(n,bits=64,inexact=false){
- const negative=n<0n,a=negative?-n:n;if(!a)return 0n;const shift=BigInt(a.toString(2).length-bits);if(shift<=0n)return n;
+ const negative=n<0n,a=negative?-n:n;if(!a)return 0n;const shift=BigInt(bitLength(a)-bits);if(shift<=0n)return n;
  let q=a>>shift;const rest=a-(q<<shift),half=1n<<(shift-1n);if(rest>half||rest===half&&(inexact||q&1n))q++;return negative?-(q<<shift):q<<shift;
 }
 const doubleBits=new DataView(new ArrayBuffer(8));
@@ -27,8 +36,12 @@ export function x87Double(x){
 export const x87Int=n=>BigInt(n)<<K;
 export const x87Mul=(a,b)=>x87Round(a*b)/UNIT;
 export const x87Div=(a,b)=>{const n=a*UNIT,q=n/b;return x87Round(q,64,q*b!==n);};
+// The steps fall to floor(sqrt(n)) from any start at or above it. The start is the double's root raised by more than its
+// error (so a few steps are left), or beyond the doubles' range a power of two above the root.
 export function x87Sqrt(a){
- const n=a*UNIT;if(n<2n)return n;let x=1n<<BigInt((n.toString(2).length>>1)+1);for(;;){const y=(x+n/x)>>1n;if(y>=x)break;x=y;}
+ const n=a*UNIT;if(n<2n)return n;const d=Number(n);
+ let x=d===Infinity?1n<<BigInt((bitLength(n)>>1)+1):BigInt(Math.floor(Math.sqrt(d)*(1+2**-40)))+1n;
+ for(;;){const y=(x+n/x)>>1n;if(y>=x)break;x=y;}
  return x87Round(x,64,x*x!==n);
 }
 export const x87Chop=v=>Number(v/UNIT);
@@ -67,12 +80,26 @@ export function createOddballzSpanTables(random=createOddballzRandom(ODDBALLZ_FU
  }
  return{widths,starts};
 }
-// 1040:0000: count bytes copied from the texture, each plus add; after an odd first byte the rest go two at a time as
-// 16-bit sums, so a byte that passes 255 carries one into the next.
-function copyAdding(put,read,count,add){
- let k=0;
- if(count&1){put(k,(read(k)+add)&255);k++;}
- for(;k<count;k+=2){const sum=(read(k)|read(k+1)<<8)+(add|add<<8);put(k,sum&255);put(k+1,sum>>8&255);}
+// The drawing puts a pixel only where it falls on the surface. A run of one colour in a row is filled at once and a
+// texture's bytes are written straight into their row (port speed-up): the pixels written and their values are those of
+// one clipped put a pixel.
+function putPixel(surface,x,y,c){if(x>=0&&y>=0&&x<surface.width&&y<surface.height)surface.pixels[y*surface.width+x]=c;}
+function fillRow(surface,x,y,count,c){
+ const {width,height,pixels}=surface;if(count<=0||y<0||y>=height)return;
+ const from=Math.max(0,x),to=Math.min(width,x+count);if(from<to)pixels.fill(c,y*width+from,y*width+to);
+}
+// 1040:0000: count bytes copied from the texture (source from `from`; a byte past its ends reads 0) to row y from x,
+// each plus add; after an odd first byte the rest go two at a time as 16-bit sums, so a byte that passes 255 carries
+// one into the next.
+function copyAddingRow(surface,x,y,source,from,count,add){
+ const {width,height,pixels}=surface;if(y<0||y>=height)return;
+ const at=y*width,both=add|add<<8;let k=0;
+ if(count&1){const c=((source[from]??0)+add)&255;if(x>=0&&x<width)pixels[at+x]=c;k=1;}
+ for(;k<count;k+=2){
+  const sum=((source[from+k]??0)|(source[from+k+1]??0)<<8)+both,p=x+k;
+  if(p>=0&&p<width)pixels[at+p]=sum&255;
+  if(p+1>=0&&p+1<width)pixels[at+p+1]=sum>>8&255;
+ }
 }
 // One circle (1040:1d27 kind -1: no edge; 1040:2175 kind 0: an edge pixel left of each span; 1040:2607 kind above 0:
 // an edge pixel on each side), for the ball's rectangle and its fuzz level, untextured or with a texture's pixels.
@@ -83,8 +110,7 @@ function copyAdding(put,read,count,add){
 function circle(surface,tables,b,kind,colour,edge,texture){
  const D=b.right-b.left-1;
  if(kind!==-1){if(D<0)return;if(D<b.diameter)b.diameter=D;}
- const base=Math.trunc(s16(Math.imul(D-1,D))/2),starts=tables.starts[b.fuzz],{width,height,pixels}=surface;
- const put=(x,y,c)=>{if(x>=0&&y>=0&&x<width&&y<height)pixels[y*width+x]=c;};
+ const base=Math.trunc(s16(Math.imul(D-1,D))/2),starts=tables.starts[b.fuzz];
  const rows=b.diameter-1;
  let tex=null;
  if(texture){
@@ -94,15 +120,15 @@ function circle(surface,tables,b,kind,colour,edge,texture){
  for(let k=0;k<rows;k++){
   const w=tables.widths[base+k],x=b.left+starts[base+k],y=b.top+k;
   if(!tex){
-   if(kind===-1){for(let n=0;n<w;n++)put(x+n,y,colour);continue;}
-   put(x-1,y,edge);for(let n=0;n<w-1;n++)put(x+n,y,colour);
-   if(kind>0)put(x+w-1,y,edge);
+   if(kind===-1){fillRow(surface,x,y,w,colour);continue;}
+   putPixel(surface,x-1,y,edge);fillRow(surface,x,y,w-1,colour);
+   if(kind>0)putPixel(surface,x+w-1,y,edge);
    continue;
   }
   if(tex.left--===0){tex.left=tex.H;tex.row-=tex.H;}
-  const from=tex.row*texture.stride+tex.column+starts[base+k],read=n=>texture.pixels[from+n]??0;
-  if(kind===-1)copyAdding((n,c)=>put(x+n,y,c),read,w,texture.add);
-  else{put(x,y,edge);copyAdding((n,c)=>put(x+1+n,y,c),read,w-1,texture.add);if(kind>0)put(x+w,y,edge);}
+  const from=tex.row*texture.stride+tex.column+starts[base+k];
+  if(kind===-1)copyAddingRow(surface,x,y,texture.pixels,from,w,texture.add);
+  else{putPixel(surface,x,y,edge);copyAddingRow(surface,x+1,y,texture.pixels,from,w-1,texture.add);if(kind>0)putPixel(surface,x+w,y,edge);}
   tex.row++;
  }
 }
@@ -153,7 +179,7 @@ export function drawOddballzBall(surface,tables,ball,index){
 function eyelid(surface,tables,b,colour){
  const D=b.right-b.left-1,height=b.diameter,diameter=Math.min(b.bottom-b.top,D),base=Math.trunc(s16((D-1)*D)/2),starts=tables.starts[b.fuzz];
  const wrap=a=>{while(a<-128)a+=256;while(a>128)a-=256;return a;},angle=wrap(s16(b.angle??0));
- const put=(row,start,count)=>{const y=b.top+row;if(y<0||y>=surface.height)return;for(let n=0;n<count;n++){const x=b.left+start+n;if(x>=0&&x<surface.width)surface.pixels[y*surface.width+x]=colour;}};
+ const put=(row,start,count)=>fillRow(surface,b.left+start,b.top+row,count,colour);
  if(angle>=-2&&angle<=2){for(let row=0;row<height-1;row++)put(row,starts[base+row],tables.widths[base+row]);return;}
  if(angle>=126||angle<=-126){for(let row=Math.max(0,diameter-height+1);row<diameter;row++)put(row,starts[base+row],tables.widths[base+row]);return;}
  const radians=x87Store(x87Div(x87Mul(x87Int(wrap(s16(angle+64))),x87Double(6.28318530717959)),x87Int(256))),slope=-Math.tan(radians),width=b.right-b.left,offset=height-Math.trunc(diameter/2);
@@ -192,20 +218,20 @@ export function drawOddballzLine(surface,line,index){
  for(let pass=0;pass<4;pass++)for(let k=0;k<3;k++)if(Y(idx[k+1])<Y(idx[k])){const t=idx[k];idx[k]=idx[k+1];idx[k+1]=t;}
  let last=3;
  for(let i=0;i<2;i++)if(X(idx[i])===X(idx[i+1])&&Y(idx[i])===Y(idx[i+1])){last=2;for(let k=i+1;k<3;k++)idx[k]=idx[k+1];break;}
- const minX=Math.min(X(0),X(1),X(2),X(3)),{width,height,pixels}=surface,put=(x,y,c)=>{if(x>=0&&y>=0&&x<width&&y<height)pixels[y*width+x]=c;};
+ const minX=Math.min(X(0),X(1),X(2),X(3));
  const tex=line.texture,colour=index(line.colour)&255;
  let leftColour=index(line.left<0?line.colour:line.left)&255,rightColour=index(line.right<0?line.colour:line.right)&255;
  let texRow=0,texLeft=0;
  if(tex){texLeft=tex.bottom-tex.top;if(line.left===-1)leftColour=0;if(line.right===-1)rightColour=0;}
  const row=(y,xl,xr)=>{
-  if(!tex){const w=s16(xr-xl-1);if(w>0){put(xl,y,leftColour);for(let n=0;n<w;n++)put(xl+1+n,y,colour);put(xl+1+w,y,rightColour);}return;}
+  if(!tex){const w=s16(xr-xl-1);if(w>0){putPixel(surface,xl,y,leftColour);fillRow(surface,xl+1,y,w,colour);putPixel(surface,xl+1+w,y,rightColour);}return;}
   if(--texLeft===0){texRow=0;texLeft=tex.bottom-tex.top;}
   const from=texRow*tex.stride+xl-minX;texRow++;
   const w=s16(xr-xl-1);
   if(w>0){
-   if(leftColour!==0)put(xl,y,leftColour);
-   copyAdding((n,c)=>put(xl+1+n,y,c),n=>tex.pixels[from+n]??0,w,tex.add);
-   if(rightColour!==0)put(xl+1+w,y,rightColour);
+   if(leftColour!==0)putPixel(surface,xl,y,leftColour);
+   copyAddingRow(surface,xl+1,y,tex.pixels,from,w,tex.add);
+   if(rightColour!==0)putPixel(surface,xl+1+w,y,rightColour);
   }
  };
  const slope=(to,from)=>{const run=s16(X(to)-X(from)),rise=s16(Y(to)-Y(from));return rise===0?run*1024:Math.trunc(run*1024/rise);};

@@ -47,7 +47,7 @@ def parse_day(name, text):
         data = json.loads(text, object_pairs_hook=unique_object)
     except (ValueError, UnicodeError) as error:
         raise ChangelogError(f'{name}: invalid JSON ({error}).') from error
-    # A day's file is its changes and nothing else: no summary (dropped from the format on 2026-11-21), version or bump.
+    # A day's file is its changes and nothing else: no summary (dropped from the format), version or bump.
     if not isinstance(data, dict) or set(data) != {'changes'}:
         raise ChangelogError(f'{name}: needs exactly changes; no summary, version or bump.')
     if not isinstance(data['changes'], list) or not data['changes']:

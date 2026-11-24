@@ -1,0 +1,44 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "The mouse wheel now turns the Flavorizer's open colour list. It was announced earlier but did nothing."
+    },
+    {
+      "type": "add",
+      "message": "The Shelf now gives a toy again while that toy is out: a moment after you take one, its place shows it once more and a press there hands you another. It works for every toy that leaves the Shelf, a toy put back can be taken again, and toys left out are still there at your next visit."
+    },
+    {
+      "type": "add",
+      "message": "Several Pop Boxes can be out together. Each plays and stops its own tune, a click on a box opens the Pop Box window for that box, a click on another box moves the window there, and Repeat is the same for all of them."
+    },
+    {
+      "type": "add",
+      "message": "With several Transformers, Sno-Blasters or Atomic Balls out, each one fires its own ray, throws its own snowball or makes its own flash: none waits for another's shot."
+    },
+    {
+      "type": "fix",
+      "message": "With several Oddballz out, one that lost an eye can pick it up while another is carrying its own, and an eye in an Oddball's mouth is drawn as that Oddball's eye, in the playpen and in photos."
+    },
+    {
+      "type": "tweak",
+      "message": "The playpen draws much faster. With several Oddballz out it no longer slows down: five or more stay smooth where five used to make the picture stutter."
+    },
+    {
+      "type": "fix",
+      "message": "Everything in play is now saved in one step. With many Oddballz out, a browser that closes in the middle of a save no longer keeps some of them as they were now and others as they were before."
+    },
+    {
+      "type": "fix",
+      "message": "With different kinds of Oddballz out, each one sounds its own recordings. One could play another kind's voice before."
+    },
+    {
+      "type": "fix",
+      "message": "Take All Oddballz Photo is never larger than the playpen, also when an Oddball is partly past its edge."
+    },
+    {
+      "type": "fix",
+      "message": "With several Oddballz out, the Sno-Blaster's snow and the Transformer's ray hit a loose eye of any of them, not only one Oddball's."
+    }
+  ]
+}

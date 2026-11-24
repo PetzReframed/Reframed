@@ -19,6 +19,7 @@ import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
@@ -119,9 +120,10 @@ export const NATIVE_TOY_SOAK_BATCHES={
  // Haunted Mansion hourly names with no other original-resource session (family variants of tested modules).
  hourlyvariants:['Bone Treat Box','Candy Hearts','Cotton Candy Treat Box','Healthy Treat Box','Popcorn Treat Box','Stars Mug','Striped Mug','Red Boomerang'],
 };
+// The test cat pair and the test dog pair.
 const PAIRS={
- cats:{primaryName:'Pouncer',companionName:'Jeep'},
- dogs:{primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`,companionName:'Lass',companionBreed:'Scottie',companionDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`},
+ cats:{primaryPet:BUILT_PETS.maleCat,companionPet:BUILT_PETS.femaleCat},
+ dogs:{primaryPet:BUILT_PETS.maleDog,companionPet:BUILT_PETS.femaleDog},
 };
 
 // Robustness soak: the saved test pair enters the shared Family Room, each toy of
@@ -136,7 +138,7 @@ const PAIRS={
 // records which goals and plans the pets ran with which targets.
 async function soak(context,species,batch,updates,{singleCat=false}={}){
  const names=NATIVE_TOY_SOAK_BATCHES[batch],holdLast=batch==='hoops'&&process.env.PETZ_TOY_SOAK_HOLD==='1';let outcome=null;
- await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,...PAIRS[species],...(singleCat?{companionName:null}:{}),...(process.env.PETZ_POST_FULL_VIEWPORT==='1'?{displaySize:[1024,768]}:{}),afterLiveTicks:async owners=>{
+ await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,...PAIRS[species],...(singleCat?{companionPet:null}:{}),...(process.env.PETZ_POST_FULL_VIEWPORT==='1'?{displaySize:[1024,768]}:{}),afterLiveTicks:async owners=>{
   const {world,heap,shell,actor:first,companionActor:second,provider,libraries,source,filesystem}=owners;
   world.sprintf??=createNativeApplicationSplashCrt().hostServices.sprintf;
   world.getNativeRuntimeMemory??=()=>heap; // Production exposes the same shared heap to color restoration.

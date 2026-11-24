@@ -5,7 +5,7 @@ Compare actual render poses (excluding only allocation identity) before pixel eq
 Its subjects are a sow and a boar made by the port's own adoption (tests/petz/build-test-pets.mjs); a fresh profile and free server port.
 Checks capture/persistence/canvas, not settled gameplay admission; records actor state/host.
 """
-import argparse, hashlib, json, subprocess, threading
+import argparse, hashlib, json, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
@@ -16,6 +16,7 @@ from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_options import menu
 from tests.petz.check_browser_native_snow_decoration import close_observed
 from tests.petz.native_application_context import native, wait_native
+from tests.petz.built_pets import build_pets
 ROOT = Path(__file__).resolve().parents[2]
 MENU_PICTURE = MENU_PICTURE.replace('canvas[data-menu-picture]', '[data-menu-highlight=true] canvas[data-menu-picture]')
 LIVE_METADATA = r'''(R,C,G)=>{const {heap,world,manager}=R.owners;return manager.actors.slice(0,manager.actorCount).flatMap(a=>{try{const s=a.execution,info=s.field4b64,b=heap.bytes(info.field5bbb4.field8);return[{name:String.fromCharCode(...b.subarray(0,b.indexOf(0))),id:s.field3694&65535,partner:(s.field4900<<16)>>16,mother:(s.field4902<<16)>>16,state:s.field3d04,inCurrentArea:s.field3b58?.fieldc===world.global66a820,hostToken:heap.token(s.field3b64),rect:[s.field140,s.field144,s.field148,s.field14c]}];}catch{return [];}});}'''
@@ -50,14 +51,13 @@ class ObservedSession(soak.Session):
    print(json.dumps({'stage':'session-progress','phase':state.get('phase'),'dialogs':dialogs}),flush=True)
   return state
 
-# A grown sow and a grown boar; the second is adopted with the first already in the home, so each has its own ID.
-PIGS=[{'name':'Sow','species':'dog','breed':'Pig','sex':'female','age':60,'lnzSeed':18,'pigsBunnies':True},
-      {'name':'Boar','species':'dog','breed':'Pig','sex':'male','age':60,'lnzSeed':68,'pigsBunnies':True}]
+# The test sow and boar (grown pigs); the second is adopted with the first already in the home, so each has its own ID.
+PIGS=['sow','boar']
 def main():
  parser=argparse.ArgumentParser();parser.add_argument('--runtime',choices=['main','worker'],required=True);parser.add_argument('--out',type=Path,default=ROOT/'local/portrait-order');args=parser.parse_args()
  out=args.out/args.runtime;out.mkdir(parents=True,exist_ok=True)
- built=json.loads(subprocess.run(['node',str(ROOT/'tests/petz/build-test-pets.mjs'),str(out/'pets'),*[json.dumps(pig) for pig in PIGS]],cwd=ROOT,check=True,stdout=subprocess.PIPE,text=True).stdout.strip().splitlines()[-1])
- names=[pig['name'] for pig in PIGS];paths=[Path(pet['file']) for pet in built]
+ built=build_pets(out/'pets',*PIGS)
+ names=[pet['name'] for pet in built];paths=[pet['file'] for pet in built]
  sources=[ROOT/'web'/('shared' if (ROOT/'web'/'shared'/n).is_file() else 'petz')/n for n in ['native-pet-picture.js','native-ballz-drawing.js','native-ballz-storage.js','native-ballz-draw-order.js']]
  pin=lambda files:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
  before=pin(paths+sources);result={'runtime':args.runtime,'pinsBefore':before};session=None

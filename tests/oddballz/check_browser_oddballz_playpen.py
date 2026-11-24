@@ -1147,7 +1147,7 @@ def phone_info_tap(browser, origin, middle, cursor_file, label, out=None, ball_m
           const name=e=>e?e.tagName+(e.id?'#'+e.id:'')+(typeof e.className==='string'&&e.className?'.'+e.className.trim().replace(/\\s+/g,'.'):''):'nothing';
           const open=document.querySelector('dialog[open]'),at=document.elementFromPoint(x,y);
           // A touch context: Chromium reports its touch points; Playwright's WebKit has touch events with maxTouchPoints 0
-          // (hosted run of 2026-11-23), so either sign counts. The tap below must then arrive as pointer type "touch".
+          // (seen in a hosted run), so either sign counts. The tap below must then arrive as pointer type "touch".
           if(!(navigator.maxTouchPoints || 'ontouchstart' in window) || open || at!==c)
             throw Error('The full-crate Info button must be exposed in a fresh touch playpen: touch points '+navigator.maxTouchPoints
               +', open dialog '+name(open)+', at ('+x+','+y+') '+name(at)+', its ancestors '+[...function*(e){for(e=e?.parentElement;e;e=e.parentElement)yield name(e);}(at)].join(' < ')
@@ -3323,6 +3323,148 @@ def several_creatures(browser, origin, folder, manifest, out):
         context.close()
 
 
+def toy_copies(browser, origin, folder, out):
+    """Copies of the Shelf's toys (web/oddballz/toy-copies.js): a toy taken leaves its slot empty for the wait and the
+    slot then offers it again; a press there gives a second one; one put back is taken again; two Pop Boxes have
+    the one window, which goes to the box clicked; after a reload every toy left out stands in the playpen."""
+    context = browser.new_context(**SIZES['desktop'], timezone_id='UTC')
+    context.add_init_script(TIMER_SPEED)
+    page = None
+    problems = []
+    try:
+        page = context.new_page()
+        page.on('pageerror', lambda error: problems.append(str(error)))
+        page.clock.install(time='2026-11-18T12:05:00Z')
+        geometry = {}
+
+        def start():
+            page.wait_for_function(DRAWN, timeout=120000)
+            paused(page)
+            look = page.evaluate(LOOK)
+            geometry['size'] = shown(look, 'toy copies')
+            geometry['rect'] = look['rect']
+            geometry['shelf'] = tuple(map(int, look['shelf'].split(',')))
+            return look
+
+        def move(x, y):
+            left, top, css_w, css_h = geometry['rect']
+            width, height = geometry['size']
+            page.mouse.move(left + (x + .5) * css_w / width, top + (y + .5) * css_h / height)
+            assert page.evaluate(DATA)['pointer'] == f'{x},{y}'
+
+        def advance(times=1):
+            for _ in range(times):
+                before = page.evaluate(UPDATES)
+                for _ in range(12):
+                    page.clock.run_for(8)
+                    if page.evaluate(UPDATES) > before:
+                        break
+                else:
+                    raise AssertionError(('toy copies', 'stage stopped', before, problems))
+
+        def toys(kind):
+            """The middles of the toys of one type that stand in the playpen or are in the hand, the first made first."""
+            found = []
+            for part in page.evaluate(DATA).get('toys', '').split():
+                name, place = part.split(':')
+                if int(name) == kind:
+                    found.append(tuple(map(int, place.split(','))))
+            return found
+
+        def offered(slot):
+            return page.evaluate(DATA).get('toySlots', '')[slot:slot + 1] == '1'
+
+        def slot_point(name):
+            sx, sy = geometry['shelf']
+            dx, dy = shelf_frame_middle(folder, name)
+            return sx + dx, sy + dy
+
+        def carry(start_point, end_point):
+            move(*start_point); advance()
+            page.mouse.down(); advance()
+            move(*end_point); advance(2)
+            page.mouse.up(); advance()
+
+        def click(x, y):
+            move(x, y); advance()
+            page.mouse.down(); advance()
+            page.mouse.up(); advance(2)
+
+        kept_toys = """async()=>{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('oddballz.game.v1');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+          try{return await new Promise((resolve,reject)=>{const row=db.transaction('records').objectStore('records').get('toy/201');
+            row.onsuccess=()=>resolve(row.result?.value??null);row.onerror=()=>reject(row.error);});}finally{db.close();}}"""
+
+        page.goto(origin + '/oddballz/'); enter(page)
+        start()
+        sx, sy = geometry['shelf']
+        ball, box = 17, 20
+        ball_slot, box_slot = 1, 4
+        assert offered(ball_slot) and offered(box_slot) and toys(ball) == [] and toys(box) == [], page.evaluate(DATA)
+        # A Seismo-Ball out: its slot is empty while it waits, then shows the toy again with the ball still out.
+        carry(slot_point('BallA'), (300, 330))
+        assert len(toys(ball)) == 1 and not offered(ball_slot), page.evaluate(DATA)
+        advance(30)
+        assert len(toys(ball)) == 1 and offered(ball_slot), page.evaluate(DATA)
+        if out:
+            page.screenshot(path=str(out / 'toy-copies-offered.png'))
+        # A press on the offering slot gives a second ball.
+        carry(slot_point('BallA'), (480, 330))
+        assert len(toys(ball)) == 2, page.evaluate(DATA)
+        advance(30)
+        # The second ball put back in the Shelf, and taken out again.
+        carry(toys(ball)[1], slot_point('BallA'))
+        assert len(toys(ball)) == 1, page.evaluate(DATA)
+        advance(30)
+        assert offered(ball_slot), page.evaluate(DATA)
+        carry(slot_point('BallA'), (480, 330))
+        assert len(toys(ball)) == 2, page.evaluate(DATA)
+        # Two Pop Boxes, left of where the window opens.
+        carry(slot_point('JackA'), (140, 620))
+        assert len(toys(box)) == 1, page.evaluate(DATA)
+        advance(30)
+        assert offered(box_slot), page.evaluate(DATA)
+        carry(slot_point('JackA'), (330, 620))
+        advance(10)
+        boxes = toys(box)
+        assert len(boxes) == 2, page.evaluate(DATA)
+        if out:
+            page.screenshot(path=str(out / 'toy-copies-two-boxes.png'))
+        # A click on a box opens the window for it; a click on the other moves it there; on its own box it stays.
+        window = page.locator('[data-jukebox]')
+        click(boxes[0][0], boxes[0][1] + 8)
+        window.wait_for(state='visible', timeout=10000); advance()
+        first = page.evaluate(DATA).get('popBox')
+        click(toys(box)[1][0], toys(box)[1][1] + 8)
+        window.wait_for(state='visible', timeout=10000); advance()
+        second = page.evaluate(DATA).get('popBox')
+        assert (first, second) == ('0', '1'), (first, second, page.evaluate(DATA))
+        click(toys(box)[1][0], toys(box)[1][1] + 8)
+        advance()
+        assert page.evaluate(DATA).get('popBox') == '1' and window.count() == 1, page.evaluate(DATA)
+        if out:
+            page.screenshot(path=str(out / 'toy-copies-window.png'))
+        assert not problems, problems
+        # The page keeps the toys left out with its checkpoint every 60 seconds; then a reload stands all four again.
+        page.clock.run_for(61000)
+        row = page.evaluate(kept_toys)
+        assert row is not None and row[0::4] == [ball, ball, box, box], row
+        page.clock.resume()
+        page.reload(); enter(page)
+        start()
+        after = page.evaluate(DATA)
+        assert len(toys(ball)) == 2 and len(toys(box)) == 2, after
+        assert offered(ball_slot) and offered(box_slot), after
+        if out:
+            page.screenshot(path=str(out / 'toy-copies-reloaded.png'))
+        assert not problems, problems
+        return {'balls': toys(ball), 'boxes': toys(box), 'window': [first, second], 'kept': row}
+    except Exception as error:
+        capture_failure(page, out, 'toy-copies', error)
+        raise
+    finally:
+        context.close()
+
+
 def run_browser_scopes(scopes):
     failures = []
     for label, check in scopes:
@@ -3394,6 +3536,7 @@ def check_modern_browsers(p, args, origin, folder, manifest, result):
         scopes.append(('Local Files and backup',lambda: result.setdefault('localFilesBackup', local_files_backup(desktop_browser(), origin, args.out))))
         scopes.append(('Retail hatching and return',retail))
         scopes.append(('Several creatures out',lambda: result.setdefault('severalCreatures', several_creatures(desktop_browser(), origin, folder, manifest, args.out))))
+        scopes.append(('Toy copies',lambda: result.setdefault('toyCopies', toy_copies(desktop_browser(), origin, folder, args.out))))
         try:
             run_browser_scopes(scopes)
         except Exception:

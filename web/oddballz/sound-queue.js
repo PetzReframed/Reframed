@@ -79,6 +79,9 @@ export function createOddballzSoundOwner(shared,{readTicks,play,onOverflow,rando
  // which every other owner and a lone creature keep, stops every sample of the device (1018:1f55) and tells every
  // owner's queue through the shared word that its sounds are over; an owner that stops only its own clears its own.
  owner.ownSamplesOnly=null;
+ // Port addition: true for a creature's owner (cat-sound.js). The cache rows it loads are then found by the file
+ // they hold as well as by the sound's number (sound-admission.js rowFiles).
+ owner.rowsByFile=false;
  owner.stopBackend=stopBackend??(platform?()=>stopSoundDevice(shared,platform,owner.ownSamplesOnly?.()?owner:null):undefined);
  owner.writeEpoch=value=>{
   if(owner.ownSamplesOnly?.()){owner.primaryId=-1;owner.secondaryId=-1;}

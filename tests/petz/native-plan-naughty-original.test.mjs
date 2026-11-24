@@ -8,7 +8,7 @@ import {createNativePlanNaughtyMetascript} from '../../web/petz/native-plan-naug
 import {createNativePlanNaughtyMakeAMess} from '../../web/petz/native-plan-naughty-make-a-mess.js';
 import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 
-for(const selected of [57,58])test(`original writable Pouncer naughty Plan${selected} executes actual native children`,context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor})=>{
+for(const selected of [57,58])test(`original writable male cat naughty Plan${selected} executes actual native children`,context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor})=>{
  world.getNativeNaughtyMessPlanStackBytes=n=>new Uint8Array(n).fill(0xa5);
  for(const n of ['invokeNativeNaughtyMetascriptPlanOwnerVirtual','invokeNativeNaughtyMetascriptPlanManagerVirtual','invokeNativeNaughtyMessPlanOwnerVirtual','invokeNativeNaughtyMessPlanManagerVirtual'])assert.equal(world[n],undefined);
  const raw=world.allocateNativePetConstruction(320),notifications=createNativePetGoalNotification(world),goal=notifications.projectGoal(createNativeHeapRecordViews(heap,raw),0),links=createNativeReferenceLink(world);

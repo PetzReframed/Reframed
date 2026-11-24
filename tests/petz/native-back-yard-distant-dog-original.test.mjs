@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 import {createNativeBackYardBehavior} from '../../web/petz/native-back-yard-behavior.js';
@@ -7,8 +8,8 @@ import {createNativeTraitMapping} from '../../web/petz/native-trait-mapping.js';
 // Back Yard.env GoalDistantDogBarking Filter 100011f0, past the DistantDog name test:
 // 100013c8 calls Pet +414(pet, 3) (GetTraitValue2 530350) and, above 0x4b,
 // 100013d6 calls Pet +410(3, 0, 100) (MapTraitToRange 4b8b40), then rand() % 100.
-// The scene soak (2026-11-02) stopped here with a dog in the Back Yard: +410 was unrouted.
-test('original saved dog in the Back Yard: the distant-dog bark filter maps trait 3 through +410',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`,afterLiveTicks:async({world,heap,actor})=>{
+// The scene soak stopped here with a dog in the Back Yard: +410 was unrouted.
+test('original male dog in the Back Yard: the distant-dog bark filter maps trait 3 through +410',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,primaryPet:BUILT_PETS.maleDog,afterLiveTicks:async({world,heap,actor})=>{
  const mapping=createNativeTraitMapping(actor,world);
  // Trait 3 above 75 reaches the +410 call; the saved dog's own value is used when it already is.
  let trait=mapping.value(3,actor);if(trait<=75){const attitudes=actor.execution.field4b64.field5bb84,values=heap.readPointer(attitudes,4),d=new DataView(heap.bytes(values).buffer,heap.bytes(values).byteOffset);d.setInt32(3*32+4,90,true);trait=mapping.value(3,actor);}

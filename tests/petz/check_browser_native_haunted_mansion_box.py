@@ -1,8 +1,8 @@
 """The Haunted Box the Haunted Mansion places, pressed and dragged with real page input.
 
 RealFillOnce 100039c0 puts an ordinary Haunted Box (Host +20 InitFillToyz 4c0a80, 'Haunted Box')
-at a random point of the floor. Fresh browser storage, the saved test male cat imported read
-only, the original Intro, then the Case's Go To to the Haunted Mansion. The check reads the box
+at a random point of the floor. Fresh browser storage, a male cat built for the run imported,
+the original Intro, then the Case's Go To to the Haunted Mansion. The check reads the box
 the scene placed (its draw rect, grab byte +3667, grab rect +3bb0, holder +3c38, lid rect
 +3c94..+3ca0), presses it below the lid with real page input, drags it 120 pixels in eight
 steps and requires it to be on the cursor (+3c38 the CursorSprite), then releases it; again from its
@@ -18,7 +18,9 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
-from tests.petz.check_browser_native_goto import SAVED_PET, AREA, SNAPSHOT, travel
+from tests.petz.check_browser_native_goto import built_cat, AREA, SNAPSHOT, travel
+# The file of the cat built for the run; main() builds it under --out.
+CAT_FILE = None
 
 VIEW = "const {world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),t={left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight};"
 BOX = """async(R)=>{const {isNativeEnchantedBoxTable}=await import('/petz/native-enchanted-box-construction.js');""" + VIEW + """
@@ -29,7 +31,7 @@ BOX = """async(R)=>{const {isNativeEnchantedBoxTable}=await import('/petz/native
 
 
 def run(browser, origin, runtime):
-    original_hash = hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest()
+    original_hash = hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest()
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     try:
         page = context.new_page(); errors = []
@@ -58,7 +60,7 @@ def run(browser, origin, runtime):
         def move(x, y, steps=1):
             t = box()['transform']; page.mouse.move(t['left'] + x * t['sx'], t['top'] + y * t['sy'], steps=steps)
 
-        page.locator('input[type=file]').set_input_files(SAVED_PET)
+        page.locator('input[type=file]').set_input_files(CAT_FILE)
         page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=60000)
         page.get_by_role('button', name='Run', exact=True).click()
         seen, until = [], time.monotonic() + 600
@@ -95,7 +97,7 @@ def run(browser, origin, runtime):
             print(json.dumps({'stage': 'drag', **row}), flush=True)
         snap = page.evaluate(SNAPSHOT)
         assert not snap['error'] and not errors, errors
-        assert hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest() == original_hash
+        assert hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest() == original_hash
         print(json.dumps({'stage': 'haunted-mansion-box', 'result': result}), flush=True)
         # Below the lid band (the grab rect +3bb0) the box lifts; a press in the band toggles the lid instead.
         assert [a['held'] for a in result['attempts']] == [True, True, False], result
@@ -106,9 +108,12 @@ def run(browser, origin, runtime):
 
 
 def main():
+    global CAT_FILE
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
+    parser.add_argument('--out', type=Path, default=Path(__file__).resolve().parents[2] / 'local' / 'haunted-mansion-box', help='folder for the cat built for the run')
     args = parser.parse_args()
+    CAT_FILE = built_cat(args.out)
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
 
     class Handler(base):

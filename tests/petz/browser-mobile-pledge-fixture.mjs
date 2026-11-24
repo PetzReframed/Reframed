@@ -6,6 +6,8 @@ import {createBrowserIntroDialogPlatform} from '../../web/petz/browser-intro-dia
 import {createBrowserMobileLayout} from '../../web/shared/browser-mobile-layout.js';
 import {createBrowserAdoptionDialogGdi} from '../../web/petz/browser-adoption-dialog-gdi.js';
 import {createNativeAdoptionDialogs,initializeNativeAdoptionDialogGlobals,NATIVE_ADOPTION_DIALOGS} from '../../web/petz/native-adoption-dialogs.js';
+// The pledge's pet name: a role's (tests/petz/test-pets.js).
+import {ADOPTION_NAMES} from './test-pets.js';
 export function createPledgeCase(raw,dib){
  const page=document.createElement('main'),viewport=document.createElement('div'),container=document.createElement('div');
  Object.assign(page.style,{padding:'16px',maxWidth:'1056px',boxSizing:'border-box',margin:'0 auto'});Object.assign(viewport.style,{position:'relative',width:'100%'});Object.assign(container.style,{position:'relative',width:'1024px',height:'768px'});viewport.append(container);page.append(viewport);document.body.replaceChildren(page);document.body.style.margin='0';
@@ -29,7 +31,7 @@ export function createPledgeCase(raw,dib){
  drawText(...a){draws.push({kind:'text',id:a[4],text:a[1],font:a[0]?.css??'400 11px MS Sans Serif',rect:rect(a[2],a[4])});return gdi.drawText(...a);}};
  function rect(h,id){const r=new Uint8Array(16);world.getWindowRect(world.getDlgItem(h,id),r);const v=new DataView(r.buffer);return[0,4,8,12].map(o=>v.getInt32(o,true));}
  const native=createNativeAdoptionDialogs(world);world.global659534=native.createFonts();
- for(const [key,value]of[['global658e10','Whiskers'],['global659104','Alley Cat'],['global659424','Tester']]){world[key].set(Uint8Array.from(value+'\0',c=>c.charCodeAt(0)));}
+ for(const [key,value]of[['global658e10',ADOPTION_NAMES.adopted],['global659104','Alley Cat'],['global659424','Tester']]){world[key].set(Uint8Array.from(value+'\0',c=>c.charCodeAt(0)));}
  api=createBrowserIntroDialogPlatform(heap,{container,resourceServices:resources,messagePlatform:messages,surface,windowPlatform:windows,viewport:()=>({left:0,top:0,right:1024,bottom:768}),resolveProcedure:entry=>{const real=native.resolve(entry).procedure;return(h,m,w,l)=>{hwnd=h;if(m===0x111||m===0x10)commands.push({message:m,command:w&65535});return real(h,m,w,l);};},fallback:{...surface.hostServices,...windows.hostServices}});
  Object.assign(world,api.hostServices);world.deleteObject=handle=>{deletes.push(handle===pet?'borrowed-pet':handle===background?'original-511':'other');return surface.hostServices.deleteObject(handle);};
  const layout=createBrowserMobileLayout({page,viewport,workspace:container});

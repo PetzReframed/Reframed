@@ -47,7 +47,7 @@ function expected(info,header,heap,status){
  return fill(FORMAT,[text(heap.bytes(info.field5bbb8.field4)),text(h.subarray(0x330)),female?'Female':'Male',nilAncestor(anc)?'Adopted:':'Born:\t',`${MONTHS[when.getMonth()]} ${when.getDate()}, ${when.getFullYear()}`,words[category],female?'Spayed':'Neutered',info.flag5bbb1?'Yes':'No',status,pregnant?'Pregnant:':' ',pregnant?(info.field5bb90?'Yes':'No'):' ',info.flag5bc80?'Yes':'No',...Array.from({length:10},(_,i)=>g.getInt32(i*4,true))]);
 }
 const nilAncestor=a=>a.field0===null||a.field0===0;
-test('Petz Profile shows every Petz Info value of the saved test pets and keeps OK comments in PetzInfo +5bbbc',context=>runSavedPetWorldOriginal(false,context,{savedPets:true,afterLiveTicks:async({world:live,heap,actor:livePet})=>{
+test('Petz Profile shows every Petz Info value of the saved test pets and keeps OK comments in PetzInfo +5bbbc',context=>runSavedPetWorldOriginal(false,context,{savedPets:true,primaryName:'Pouncer',afterLiveTicks:async({world:live,heap,actor:livePet})=>{
  if(PETS.some(([name])=>!existsSync(fixturePetPath(name)))){context.skip('five saved test pets required');return;}
  const world=Object.create(live),{texts,events,dialog}=host(world,heap),count=PETS.length,rows=world.allocateNativePetConstruction(count*0x430),refs=world.allocateNativePetConstruction(count*16),infos=[],headers=[];
  for(const [i,[name]] of PETS.entries()){

@@ -72,7 +72,7 @@ import {nativeUnixTime} from '../shared/browser-system-time.js';
 import {createLocalFilesWindow,LOCAL_FILES_RESULTS_KEPT} from '../shared/browser-local-files-window.js';
 import {LOCAL_FILE_FOLDERS,LOCAL_FILE_KINDS,LOCAL_FILE_LIMITS,localFileLimits,LocalFileError,identifyLocalFile,localFileName,localFileFolder,localFileOffKey,localFileKept,loadLocalBreedTools,localFileNeedsBreedTools} from './browser-local-files-types.js';
 import {openBrowserLocalFilesStore,setBrowserLocalFilesActive,setBrowserLocalBreedsActive,localFileKey,readBrowserLocalFilesOff,writeBrowserLocalFilesOff} from './browser-local-files-store.js';
-import {readBrowserExportTarget,createBrowserExportTargetSelect,exportTargetFile,ExportTargetError} from './browser-export-target.js';
+import {readBrowserExportTarget,createBrowserExportTargetSelect,createBrowserExportForceCheck,exportTargetFile,ExportTargetError} from './browser-export-target.js';
 const MiB=1024*1024,RESULTS_KEPT=LOCAL_FILES_RESULTS_KEPT,VOICE='voice';
 // Where the game keeps the pig and the bunny while each is off (native-pigs-bunnies.js): the window lists them in
 // Breeds: Pigz and Breeds: Bunnyz all the same, and not in these folders; and the animal whose choice the box is.
@@ -116,6 +116,9 @@ export function browserLocalFileRefusal(error,t){
 export function createBrowserLocalFilesPanel({container,game=()=>null,running=()=>true,storage=null,configuration=null,openStore=()=>openBrowserLocalFilesStore({configuration}),restart=null,download=null,pets=null,skinUse=null,switches=null,pigsBunnies=null,voiceEngine=null,i18n=createBrowserI18n(),onError=()=>{}}={}){
  if(!container?.ownerDocument)throw TypeError('Local Files requires a DOM container.');
  const {t}=i18n,limits=localFileLimits(configuration);
+ // "Ignore errors" stands under the game a download is made for, at the toolbar's right end; it is greyed while
+ // that game is Petz 5, whose downloads are never refused for their form.
+ const ignore={box:null},greyed=()=>{if(ignore.box)ignore.box.disabled=readBrowserExportTarget(storage)!=='petz4';};
  // The rows of the folder list: the game's folders, then the Voice Commands Engine.
  const listed=[...LOCAL_FILE_FOLDERS,...(voiceEngine?[Object.freeze({id:VOICE,unsupported:VOICE})]:[])];
  const session=({p,size,megabytes,alive,chosen,run,refuse,message,result,refusedLine,render,focusList,ask,status,progress})=>{
@@ -320,13 +323,16 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   function tick(entry){if(entry.current){message(t('localFiles.skinKeep'));return Promise.resolve();}p.chosen=entry.id;return useSkin();}
   // A pet's download is its saved file as the game's folder holds it (game().pets read).
   async function petFile(entry){const owner=game();if(typeof owner?.pets!=='function')throw new LocalFileError('game-unavailable');const made=await owner.pets('read',{file:entry.file});if(made?.ok!==true||!(made.bytes instanceof Uint8Array))throw new LocalFileError('missing');return made;}
-  // Download gives the file for the game chosen at the toolbar's right end (browser-export-target.js): with Petz 4 a
-  // pet in Petz 4's form and a song as it is; a file Petz 4 has no form of is refused with the reason, before it is read.
+  // Download gives the file for the game chosen at the first line's right end (browser-export-target.js): with Petz 4
+  // a pet in Petz 4's form and a song as it is; a file Petz 4 has no form of is refused with the reason, before it is
+  // read. With "Ignore errors" ticked such a file is downloaded all the same, and the status line says what was
+  // passed over.
   const read=async entry=>{
-   const target=readBrowserExportTarget(storage),folder=petsFolder(p.folder)?'petz':p.folder;
-   try{if(target==='petz4'&&folder!=='petz')exportTargetFile(target,folder,null);
+   const target=readBrowserExportTarget(storage),folder=petsFolder(p.folder)?'petz':p.folder,force=ignore.box?.checked===true;
+   try{if(target==='petz4'&&folder!=='petz')exportTargetFile(target,folder,null,{force});
     const file=petsFolder(p.folder)?await petFile(entry):external(p.folder)?await scene('read',{name:entry.name}):await p.store.read(entry.key);
-    return file&&exportTargetFile(target,folder,file);
+    const made=file&&exportTargetFile(target,folder,file,{force});
+    return made?.ignored?{...made,done:t('localFiles.done.forced',{name:made.name,items:made.ignored.map(row=>t('localFiles.forced.'+row.code,{detail:row.detail})).join('; ')})}:made;
    }catch(error){if(error instanceof ExportTargetError)throw new LocalFileError('petz4-'+error.code,error.detail);throw error;}
   };
   // Whose a file is, and what the box cannot show: a change waiting for a reload, a file left out, a breed's state. On or
@@ -364,5 +370,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    decorate:(row,entry)=>{if(entry.breed)row.dataset.breed=entry.breed.failed?'failed:'+entry.breed.failed.code:'mounted';},
    downloads:folder=>folder!==VOICE,renames:folder=>!petsFolder(folder)&&folder!==VOICE,deletes:folder=>!petsFolder(folder)||petDeletion()};
  };
- return createLocalFilesWindow({container,folders:listed,bounds:LOCAL_FILE_LIMITS,openStore,download,tool:panelDocument=>createBrowserExportTargetSelect(panelDocument,{t:i18n.t,storage}).element,restart,running,place:reopenedPlace,refusal:browserLocalFileRefusal,session,i18n,onError});
+ return createLocalFilesWindow({container,folders:listed,bounds:LOCAL_FILE_LIMITS,openStore,download,
+  topTool:panelDocument=>createBrowserExportTargetSelect(panelDocument,{t,storage,onChange:greyed}).element,
+  tool:panelDocument=>{const made=createBrowserExportForceCheck(panelDocument,{t});ignore.box=made.box;greyed();return made.element;},restart,running,place:reopenedPlace,refusal:browserLocalFileRefusal,session,i18n,onError});
 }

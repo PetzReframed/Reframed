@@ -7,6 +7,7 @@ import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js'
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
 import {createNativePersonalityStartup} from '../../web/petz/native-personality-startup.js';
+import {TEST_PETS} from './test-pets.js';
 
 // Shared by the cats-eat-mice world tests (native-cat-mouse-*-original.test.mjs).
 // The cats are adopted by the tests through the port's own adoption path
@@ -17,8 +18,8 @@ import {createNativePersonalityStartup} from '../../web/petz/native-personality-
 // through LearnAboutSprite 530170, the call a finished investigation makes
 // (Plan 42 phase 20), because GoalManager's request 51c260 offers a goal about
 // a sprite only to a pet that knows it.
-export const HUNTER={name:'Mouser',species:'cat',breed:'Maine Coon',sex:'male'}; // set to Liveliness 95: at or above the threshold
-export const LAZY={name:'Dozer',species:'cat',breed:'Persian',sex:'female'}; // set to Liveliness 85: below it
+export const HUNTER=TEST_PETS.hunterCat; // a male Maine Coon, set to Liveliness 95: at or above the threshold
+export const LAZY=TEST_PETS.lazyCat; // a female Persian, set to Liveliness 85: below it
 // The game's own window size (the fixture's default 640 by 480 puts part of the floor, and the Mouse on it, below
 // the screen, where a cat's stalking state refuses to pounce), and a pointer resting on the floor: the Mouse's last
 // curiosity target is the cursor (52d350), and a pointer up on the wall keeps the Mouse along the floor line.

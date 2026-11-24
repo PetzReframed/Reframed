@@ -1,7 +1,7 @@
 // Egg profiles on the page (web/oddballz/egg-profile-page.js) and the file's writer (egg-profile-import.js
 // writeOddballzEggProfile): what File > Local Files' Egg Profiles folder is made of. The folder itself, in the
-// window, is tests/oddballz/oddballz-local-files-window.test.mjs. Until 2026-11-22 this file tested the Import Egg
-// Profile dialog, which that folder replaced.
+// window, is tests/oddballz/oddballz-local-files-window.test.mjs. An earlier version of this file tested the Import
+// Egg Profile dialog, which that folder replaced.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {oddballzEggProfileRows,oddballzEggProfileBlocked,oddballzEggProfileLike,describeOddballzEggProfile,importOddballzEggProfile,exportOddballzEggProfile,guardPendingEggWrite} from '../../web/oddballz/egg-profile-page.js';

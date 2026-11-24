@@ -1,8 +1,8 @@
 """The Hart announcement in the Family Room, on the production page (Sprite_Hart Host 5bb3a4).
 
-The saved test cat pair (male and female; read-only copies, fresh browser storage) start
-through the original Intro and are admitted from the Case into the Family Room. The Cheat
-Options' Love action makes them a couple (their last courtship stage), and the world then
+The built test cat pair (male and female; made for the run, fresh browser storage) start
+through the original Intro and are admitted from the Case into the Family Room. The cheat
+service's Love action makes them a couple (their last courtship stage), and the world then
 runs with the pets on their own until they conceive through StateMate and the Hart
 (global 66ac48) stands in the Family Room. The Hart's world update then runs every update:
 RunClicks 4e8740, RunAlways 4a7500 and RunUpdate 4e8a80, whose counter (+3c7c) counts down
@@ -19,9 +19,8 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets, ASSET_ROOT
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.native_application_context import native
-from tests.petz.check_browser_native_scene_soak import Session, PAIRS, Fault
-from tests.petz.check_browser_native_options import menu
+from tests.petz.native_application_context import native, pair_cheat
+from tests.petz.check_browser_native_scene_soak import Session, PAIRS, Fault, build_session_pets, built_pets_folder
 
 # The Hart: in the current Area, its counter, button rectangle and press state; the pets' states.
 HART = """async R=>{const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js'),{castNativeStartupArea}=await import('/petz/native-pet-startup-world-references.js');
@@ -31,26 +30,22 @@ HART = """async R=>{const {isNativeBreedVtable}=await import('/petz/native-breed
  return{inArea:!!host&&scene===area,host:name,counter:new DataView(b.buffer,b.byteOffset,4).getInt32(0,true),button:[s.field3c60,s.field3c64,s.field3c68,s.field3c6c],press:s.field3c70,pets};}"""
 
 
-def love(session):
+def love(session, names):
+    """Love for the female and the male cat (names: their names by role). The Cheat Options window has no button for
+    it; the cheat service takes it."""
     page = session.page
-    menu(page, '^Cheat Options')
-    node = page.locator('[data-browser-options="cheat"]'); node.wait_for(state='visible', timeout=60000)
-    busy = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
-    session.poll(busy)
-    node.get_by_label('Pet', exact=True).select_option(label='Jeep'); node.get_by_label('Partner', exact=True).select_option(label='Pouncer')
-    node.get_by_role('button', name='Love', exact=True).click(); session.poll(busy)
-    alert = node.locator('[role=alert]').inner_text(); assert alert == '', alert
-    status = node.locator('[role=status]').first.inner_text(); assert 'in love' in status, status
-    node.get_by_role('button', name='Close', exact=True).click(); node.wait_for(state='detached')
+    ids = {row['name']: row['id'] for row in native(page, 'R=>R.cheatOptions.snapshot()')['pets']}
+    message = pair_cheat(page, 'love', ids[names['femaleCat']], ids[names['maleCat']]); assert 'in love' in message, message
 
 
 def run(browser, origin, runtime, updates, after, dismiss, log):
     out = {'runtime': runtime, 'fault': None, 'shown': None, 'cleared': None, 'retired': None, 'dismissed': None, 'host': None}
-    session = Session(browser, origin, runtime, PAIRS['cats'], log)
+    rows = build_session_pets(PAIRS['cats']); names = {row['role']: row['name'] for row in rows}
+    session = Session(browser, origin, runtime, [row['file'].name for row in rows], log)
     try:
         if session.state()['area'] != 'Family Room': session.go('Family Room')
         session.admit_all(2); session.rest(); out['runtime'] = session.runtime
-        love(session); session.rest()
+        love(session, names); session.rest()
         start = session.tick(); last = time.monotonic(); counters = []
         while True:
             session.wait(5); done = session.tick() - start; hart = native(session.page, HART)
@@ -95,7 +90,9 @@ def main():
     parser.add_argument('--dismiss', choices=['click', 'enter', 'auto'], default='auto')
     parser.add_argument('--assets-dir', type=Path, default=ASSET_ROOT)
     parser.add_argument('--report', type=Path)
+    parser.add_argument('--out', type=Path, help='folder for the pets built for the run (default local/built-pets)')
     args = parser.parse_args()
+    if args.out: built_pets_folder(args.out / 'pets')
     base = handler_for(load_project_assets(args.assets_dir), application_bundle_root=args.assets_dir / 'native-application', runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
 
     class Handler(base):

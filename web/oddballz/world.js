@@ -12,16 +12,16 @@ import {tickOddballzDropper} from './dropper.js';
 import {tickOddballzRoboPogo} from './robo-pogo.js';
 import {tickOddballzBigMetalBall} from './big-metal-ball.js';
 import {tickOddballzAtomicBall} from './atomic-ball.js';
-import {tickOddballzPopBox,drawOddballzPopBox,pushOddballzPopBoxHead} from './pop-box.js';
+import {tickOddballzPopBox,drawOddballzPopBox,oddballzPopBoxTells,pushOddballzPopBoxHead} from './pop-box.js';
 import {tickOddballzMagnet} from './magnet.js';
 import {tickOddballzFire,tickOddballzRaygun} from './fire.js';
 import {tickOddballzSlimeFood} from './slime-food.js';
 import {processOddballzCatEvents} from './cat-events.js';
 import {tickOddballzRayBullet} from './raygun.js';
 import {tickOddballzQuark} from './quark.js';
-import {playOddballzPhysicalSound,setOddballzPhysicalHolder,showOddballzPhysicalOwner,tickOddballzLightSwitch} from './physical-owner.js';
+import {dirtyOddballzPhysicalOwner,playOddballzPhysicalSound,setOddballzPhysicalHolder,showOddballzPhysicalOwner,tickOddballzLightSwitch} from './physical-owner.js';
 import {initializeOddballzStageContents} from './stage-contents.js';
-import {cleanupOddballzShelfToys,enableLegacyShelfButton,oddballzEggTrayCount,pointOddballzShelf,pointOddballzShelfButtons,refreshOddballzShelfPaint,refreshOddballzShelfFlavor,refreshOddballzShelfLollipop,tickOddballzShelfCovers,tickOddballzShelfHandEdges} from './shelf-contents.js';
+import {cleanupOddballzShelfToys,colourOddballzToyCopy,enableLegacyShelfButton,oddballzEggTrayCount,oddballzShelfSlotRect,pointOddballzShelf,pointOddballzShelfButtons,refreshOddballzShelfPaint,refreshOddballzShelfFlavor,refreshOddballzShelfLollipop,tickOddballzShelfCovers,tickOddballzShelfHandEdges} from './shelf-contents.js';
 import {tickOddballzSnow} from './snow.js';
 import {drawOddballzTextTips} from './text-tips.js';
 import {requestOddballzShelfPopup,tickOddballzShelfPopup,drawOddballzShelfPopup} from './shelf-popup.js';
@@ -49,6 +49,8 @@ import {bindOddballzToySettings} from './toy-settings.js';
 import {restoreOddballzKeptColours,restoreOddballzKeptPlaypen} from './kept-playpen.js';
 import {noticeOddballzCreatures} from './notice.js';
 import {createOddballzCreatureView,createOddballzShellView,createOddballzUnitLookup,exchangeOddballzLooseEyes,oddballzUnitBusy,oddballzUnits,tellOddballzCreatures,ODDBALLZ_UNITS_LIMIT} from './units.js';
+import {oddballzAttachedSprite,oddballzCopiesOf,oddballzMindToy,oddballzToyAtHome,oddballzToyOf,oddballzToySprites,oddballzToysLike,
+ ODDBALLZ_COPY_SLOTS,ODDBALLZ_TOY_WAIT,ODDBALLZ_TOYS_MOST} from './toy-copies.js';
 const s16=v=>(v<<16)>>16;
 function resetVisitResponseIds(cat){
  // 10c0:1a22 invalidates the response word of each packet (+9265, +9273,
@@ -156,7 +158,9 @@ function prepareCreature(w){
 // scene: what bundle.js loads (palette, shelf, eggs with their filmstrips, the background's tile, the funnel's
 // filmstrip, the creatures that can hatch); random: the C library's stream (after the drawing surface's span tables).
 // creatures: how many may be out at once (port addition, units.js): 1 as the original, at most 5.
-export function createOddballzWorld(scene,stage,random,{readLocalTime=()=>new Date(),retainTrace=true,creatures=1}={}){
+// toyCopies: whether the Shelf hands out a toy again while that toy is out (port addition, toy-copies.js); without
+// it each toy is the one sprite the original has.
+export function createOddballzWorld(scene,stage,random,{readLocalTime=()=>new Date(),retainTrace=true,creatures=1,toyCopies=false}={}){
  const size={width:stage.width,height:stage.height},base=scene.shelf.named('ShlfA');
  const shell=createOddballzShell(size),hand=createOddballzCursor();
  // 11a8:098a captures three local date words in the shell. Every 10c0:1a22
@@ -184,6 +188,26 @@ export function createOddballzWorld(scene,stage,random,{readLocalTime=()=>new Da
  Object.defineProperty(world,'allUnits',{value:[world],writable:true,configurable:true});
  Object.defineProperty(world,'unitEntries',{value:[],writable:true,configurable:true});
  Object.defineProperty(world,'touchedCat',{value:null,writable:true,configurable:true});
+ // Port addition (toy-copies.js): the option, and how many copies of toys were made (none without the option). The
+ // sprites of each toy type are world.toys, listed where the stage makes them (stage-contents.js). toyWaits: for
+ // each slot of the Shelf, the updates left before it gives a toy again. toyTurn: the copy whose update is running.
+ Object.defineProperty(world,'toyCopies',{value:toyCopies===true,writable:true,configurable:true});
+ Object.defineProperty(world,'copiedToys',{value:0,writable:true,configurable:true});
+ Object.defineProperty(world,'toyWaits',{value:new Int16Array(13),writable:true,configurable:true});
+ Object.defineProperty(world,'toyTurn',{value:null,writable:true,configurable:true});
+ // One more sprite of a toy type, lying in its slot (rect: the slot's rectangle, for a copy the pointer is about to
+ // take; a copy stood in the playpen by a start is given its place there). It has the colour its type has now. The
+ // first copy gives the first creature its own view, as the making of a second creature does (splitFirstUnit below):
+ // from then on "the room's toy of a type" and "this creature's" are two lookups. Nothing at the ceiling, for a type
+ // that is not handed out, or without the option.
+ Object.defineProperty(world,'copyToy',{value(type,rect=null){
+  if(!world.toyCopies||!ODDBALLZ_COPY_SLOTS.has(type)||!world.makeToy||oddballzToySprites(world)>=ODDBALLZ_TOYS_MOST)return null;
+  const toy=world.makeToy(type);
+  colourOddballzToyCopy(world,toy);
+  if(rect){setOddballzSpriteRect(toy,rect,world.stage);dirtyOddballzPhysicalOwner(toy);}
+  if(world.allUnits[0]===world)world.splitFirstUnit();
+  return toy;
+ }});
  if(creatures>1)world.crate.most=Math.min(ODDBALLZ_UNITS_LIMIT,Math.trunc(creatures));
  // The egg table reads profile row 0x81 after counting trays. Its index is
  // zero-based, while an authored TAG and the browser crate number start at one.
@@ -358,6 +382,14 @@ function bindWorld(w,retainTrace){
  const spritesByType=new Map();let spritesListed=-1;
  w.resolveSprite=type=>{
   type=s16(type);
+  // Port addition (toy-copies.js): once a toy has copies the stage holds several sprites of a toy type in an order
+  // that changes; the room's toy of a type is then the first one made.
+  // Likewise the ray, the Quark, the Snow and the Pop Box's head, of which the copies have their own: the stage's.
+  if(w.copiedToys){
+   const made=w.toys.get(type);if(made!==undefined)return made[0];
+   const own=type===27?w.rayBullet:type===28?w.quark:type===29?w.snow:type===37?w.jackHead:undefined;
+   if(own)return own;
+  }
   // Port addition (units.js): with several creatures the stage holds several sprites of types 8 and 14 in an order
   // that changes; the room's Cat and egg are then the first unit's, as the original's global Cat.
   if(w.allUnits.length>1&&(type===8||type===14))return type===8?w.cat:w.egg;
@@ -390,7 +422,17 @@ function bindWorld(w,retainTrace){
 // rows. w is the unit's view and on is where the functions are kept, as in createCreatureBody: the first unit's are
 // the world's (world.event, world.loadCreature ...), and each reads through its view.
 function bindCreature(w,on=w){
- on.event=n=>queueOddballzEvent(w.cat,n);
+ // Port addition (toy-copies.js): an event that reaches the creature while a copy's update runs comes from that copy,
+ // which is then the toy of its type the creature has in mind.
+ // One of several Pop Boxes does not tell every creature that a tune stopped (pop-box.js oddballzPopBoxTells).
+ on.event=n=>{
+  const toy=w.toyTurn;
+  if(toy){
+   if(toy.type===20&&!oddballzPopBoxTells(w.cat,toy,n))return;
+   oddballzMindToy(w.cat,toy);
+  }
+  queueOddballzEvent(w.cat,n);
+ };
  on.moveEgg=(x,y)=>moveOddballzSprite(w.egg,x,y,w.stage);
  const activeModel=w.cat.being?.model;
  // The current catalog has one installed egg per code. 1120:02ab saves the
@@ -594,13 +636,15 @@ function bindCreature(w,on=w){
  on.releaseCatContents=()=>{
   for(let type=1;type<0x26;type++){
    if(type===7||(type>=9&&type<=13))continue;
-   const s=w.list.find(sprite=>sprite.type===type);
-   if(!s||(s.holder!==w.cat&&s.holder!=='cat'))continue;
-   // 1150:27b0 reads Shelf +2c for each release, including the closed Incubator frame.
-   const shelf=w.resolveSprite(1).rect;
-   setOddballzPhysicalHolder(s,null,w);
-   moveOddballzSprite(s,oddballzFunnelX(shelf),shelf.top,w.stage);
-   pushOddballzSprite(s,0,-40);showOddballzPhysicalOwner(s);
+   // Port addition (toy-copies.js): among copies of a toy, every one this creature holds.
+   for(const s of oddballzCopiesOf(w,type)??[w.list.find(sprite=>sprite.type===type)]){
+    if(!s||(s.holder!==w.cat&&s.holder!=='cat'))continue;
+    // 1150:27b0 reads Shelf +2c for each release, including the closed Incubator frame.
+    const shelf=w.resolveSprite(1).rect;
+    setOddballzPhysicalHolder(s,null,w);
+    moveOddballzSprite(s,oddballzFunnelX(shelf),shelf.top,w.stage);
+    pushOddballzSprite(s,0,-40);showOddballzPhysicalOwner(s);
+   }
   }
  };
  // The view these routines read through can be given later: the first unit's is the world until it gets its own.
@@ -615,6 +659,11 @@ const eyeUnit=(world,eye)=>world.allUnits.find(unit=>unit.cat===eye.eyeCat)??wor
 function addCreatureUnit(world){
  const {scene,random}=world;
  if(world.allUnits[0]===world)world.splitFirstUnit();
+ // 1018:00b0 clears the device's count of cache rows in use (DS:6a5c) for every sound owner it constructs. The
+ // original constructs them all at its start, with nothing sounding; this unit's owners (its creature's, its eyes')
+ // are made during play, so the count is kept: cleared while rows are in use, it ran below zero as they were retired
+ // and the limit of rows in use (1018:1580, more than 25) no longer held.
+ const device=world.shelfSound?.soundContext.shared,rowsInUse=device?.field6a5c;
  const view=createOddballzCreatureView(world,world.allUnits.length,w=>{
   w.cat=createOddballzCat({retainTrace:world.cat.heard!==null});w.cat.field67=1;
   w.egg=createOddballzEgg(world.shelf);w.egg.sound=world.egg.sound;
@@ -639,6 +688,7 @@ function addCreatureUnit(world){
   createCreatureBody(w);bindCreature(w);prepareCreature(w);
   w.cat.awayOverTwoDays=0;startOddballzCat(w);
  });
+ if(device)device.field6a5c=rowsInUse;
  world.list.unshift(view.egg,view.cat);world.allUnits.push(view);
  for(const eye of view.cat.eyes??[])startOddballzFood(eye);
  return view;
@@ -653,6 +703,49 @@ function wantCreatureUnit(w){
  const {crate,shell,allUnits}=w;
  return allUnits.length<crate.most&&!w.held&&oddballzPressed(shell,'left')&&allUnits.every(unit=>oddballzUnitBusy(unit))&&
   oddballzEggAtPoint(crate,w.place,shell.x[0],shell.y[0],w.shelf)!==null;
+}
+// Port addition (toy-copies.js), where the Shelf hands out copies. A left press that no sprite took (the pointer's
+// handling goes front to back, so a creature standing before the Shelf keeps its press) on the slot of a toy that
+// has no sprite lying there, whose wait is over, makes a copy lying in the slot: the copy the caller then gives to
+// the hand as the first one is given. A toy this playpen does not run (a bundle without its ray, Quark or Snow) and
+// a playpen at the ceiling get none. Answers the copy, or nothing.
+const RUNS_TOY={16:w=>w.rayBullet,19:w=>w.quark,21:w=>w.roboPogo,22:w=>w.snow,23:w=>w.dropper,25:w=>w.lollipop};
+function offerToyCopy(w){
+ const waits=w.toyWaits,{shelf,shell}=w;
+ if(w.held||!oddballzPressed(shell,'left')||!shelf.contents||!shelf.field7f73||!w.retail||!w.brain||!w.processCatEvents||!w.toys)return null;
+ const x=s16(shell.x[0]),y=s16(shell.y[0]);
+ for(const [type,slot] of ODDBALLZ_COPY_SLOTS){
+  const r=oddballzShelfSlotRect(shelf.contents.slots[slot],slot);
+  if(x<r.left||x>r.right||y<r.top||y>r.bottom)continue;
+  const runs=RUNS_TOY[type];
+  return waits[slot]===0&&(!runs||runs(w))&&!w.toys.get(type).some(oddballzToyAtHome)?w.copyToy(type,r):null;
+ }
+ return null;
+}
+// A toy's pointer handling (1130:0ed6). Where copies are handed out, a sprite lying in its slot gives nothing while
+// the slot waits (its flags are still sampled, so a creature's knock takes it out), and a sprite that leaves its
+// slot starts the wait: Petz 5's cell gives no toy for 14 updates after one was taken (4e17a0).
+function pointToy(owner,w){
+ const slot=w.toyCopies?ODDBALLZ_COPY_SLOTS.get(owner.type):undefined;
+ if(slot===undefined){pointOddballzPhysicalToy(owner,w);return;}
+ const home=oddballzToyAtHome(owner);
+ if(home&&w.toyWaits[slot]>0)sampleOddballzPhysicalFlags(owner,w);
+ else pointOddballzPhysicalToy(owner,w);
+ if(home&&owner.holder===null)w.toyWaits[slot]=ODDBALLZ_TOY_WAIT;
+}
+// A toy's update for every sprite of its type (first: the type's handle). Among copies the frame says whose turn it
+// is, so that what a copy tells a creature is known to come from it (bindCreature, the event).
+function eachToy(w,first,tick){
+ const made=oddballzToysLike(w,first);
+ if(made.length===1){tick(made[0],w);return;}
+ for(const toy of made){w.toyTurn=toy;tick(toy,w);}
+ w.toyTurn=null;
+}
+// The update of the ray, Quark or Snow of each copy of its toy (world.companions, stage-contents.js), after the
+// stage's own. Nothing until such a copy is made.
+function eachCompanionCopy(w,kind,tick){
+ const all=w.companions?.get(kind);
+ if(all)for(let i=1;i<all.length;i++)tick(all[i],w);
 }
 // 1080:18ac: for i = 1 .. n-1, for j = i .. n-1: sprite j goes before sprite j-1 when its bottom plus z is above
 // sprite j-1's top plus z (so this is not a full sort; it runs every update).
@@ -683,6 +776,8 @@ export function updateOddballzWorld(w,pointer){
  // Port addition (units.js): each creature and its egg are handled through their unit's view. every: each unit made,
  // whose egg sprite lies in the crate or is out; units: those in play, whose creatures are updated.
  if(w.crate.most>1&&w.allUnits&&wantCreatureUnit(w))addCreatureUnit(w);
+ // Port addition (toy-copies.js): each slot's wait runs down once an update.
+ if(w.toyCopies)for(let i=0;i<w.toyWaits.length;i++)if(w.toyWaits[i]>0)w.toyWaits[i]--;
  const every=w.allUnits??oddballzUnits(w);let units=oddballzUnits(w);
  // One unit (always, unless several are allowed): its egg and creature are compared as the one egg and Cat were.
  const alone=every.length===1?every[0]:null,aloneEgg=alone?.egg,aloneCat=alone?.cat;
@@ -711,10 +806,11 @@ export function updateOddballzWorld(w,pointer){
   else if(owner===w.flavorPicker)pointOddballzFlavorPicker(owner,w);
   else if(owner.type>=9&&owner.type<=13&&w.foodOwners)pointOddballzFood(owner,w);
   else if(owner.type===15)pointOddballzGrubJar(owner,w);
-  else if(owner.type===16&&w.rayBullet&&w.processCatEvents)pointOddballzPhysicalToy(owner,w);
-  else if((owner===w.bigMetalBall||owner===w.magnet||owner===w.roboPogo||owner===w.lollipop||owner===w.dropper||owner===w.jack||(owner===w.atomicBall&&w.quark))&&w.retail&&w.brain)pointOddballzPhysicalToy(owner,w);
-  else if(owner.type===22&&w.retail&&w.snow&&w.brain)pointOddballzPhysicalToy(owner,w);
-  else if(owner===w.slimeFood&&w.retail)pointOddballzPhysicalToy(owner,w);
+  else if(owner.type===16&&w.rayBullet&&w.processCatEvents)pointToy(owner,w);
+  // Port addition (toy-copies.js): oddballzToyOf is the toy's first sprite, which the handle names, or a copy of it.
+  else if((oddballzToyOf(owner,w.bigMetalBall)||oddballzToyOf(owner,w.magnet)||oddballzToyOf(owner,w.roboPogo)||oddballzToyOf(owner,w.lollipop)||oddballzToyOf(owner,w.dropper)||oddballzToyOf(owner,w.jack)||(oddballzToyOf(owner,w.atomicBall)&&w.quark))&&w.retail&&w.brain)pointToy(owner,w);
+  else if(owner.type===22&&w.retail&&w.snow&&w.brain)pointToy(owner,w);
+  else if(oddballzToyOf(owner,w.slimeFood)&&w.retail)pointToy(owner,w);
   else if(owner===w.lightSwitch&&(!w.retail||(w.brain&&w.cat.sliders)))pointOddballzPhysicalToy(owner,w);
   else if(alone){if(owner===aloneCat&&owner.being)pointOddballzCreature(alone,owner);}
   else if(owner.being){
@@ -723,6 +819,8 @@ export function updateOddballzWorld(w,pointer){
    if(unit){pointOddballzCreature(unit,owner);if(owner.field7e53||owner.held===1)w.touchedCat=owner;}
   }
  }
+ // Port addition (toy-copies.js): a press left over on the slot of a toy that is out takes a copy of it.
+ if(w.toyCopies){const copy=offerToyCopy(w);if(copy)pointToy(copy,w);}
  // In play: the first unit always, another while its egg is out of the crate (from the press that took it).
  if(!alone)units=w.units=every.filter((unit,i)=>i===0||oddballzUnitBusy(unit));
  // Shelf +f4 (1150:1cf4) slides before the cover and funnel checks.
@@ -746,25 +844,27 @@ export function updateOddballzWorld(w,pointer){
  if(!alone)exchangeOddballzLooseEyes(w);
  if(w.foodOwners)for(const food of w.foodOwners)tickOddballzFood(food,w);
  for(const unit of every)updateOddballzEgg(unit.egg,unit);
- if(w.rayBullet&&w.processCatEvents)tickOddballzRaygun(w.resolveSprite(16),w);
- if(w.rayBullet&&w.brain)tickOddballzRayBullet(w.rayBullet,w);
- if(w.atomicBall&&w.quark&&w.retail&&w.brain)tickOddballzAtomicBall(w.atomicBall,w);
- if(w.quark)tickOddballzQuark(w.quark,w);
+ // Port addition (toy-copies.js): each toy's update runs for every sprite of its type (eachToy above), the first as
+ // before and then its copies.
+ if(w.rayBullet&&w.processCatEvents)eachToy(w,w.resolveSprite(16),tickOddballzRaygun);
+ if(w.rayBullet&&w.brain){tickOddballzRayBullet(w.rayBullet,w);eachCompanionCopy(w,27,tickOddballzRayBullet);}
+ if(w.atomicBall&&w.quark&&w.retail&&w.brain)eachToy(w,w.atomicBall,tickOddballzAtomicBall);
+ if(w.quark){tickOddballzQuark(w.quark,w);eachCompanionCopy(w,28,tickOddballzQuark);}
  // 11a0:407e ticks Text (+b2) before the Shelf popup (+b6) and retail toys.
  if(w.textTips&&(w.scene.eggTipTables||w.scene.stageContents?.tipStrings?.size))w.textTips.tick(w);
  if(w.shelfPopup)tickOddballzShelfPopup(w);
  // 11a0:4fd8 dispatches the retail shell's +7e BigMetalBall before Fire.
- if(w.bigMetalBall&&w.retail&&w.brain)tickOddballzBigMetalBall(w.bigMetalBall,w);
- if(w.magnet&&w.retail&&w.brain)tickOddballzMagnet(w.magnet,w);
- if(w.jack&&w.retail&&w.brain)tickOddballzPopBox(w.jack,w);
- if(w.roboPogo)tickOddballzRoboPogo(w.roboPogo,w);
- if(w.retail&&w.snow&&w.brain)tickOddballzFire(w.resolveSprite(22),w);
+ if(w.bigMetalBall&&w.retail&&w.brain)eachToy(w,w.bigMetalBall,tickOddballzBigMetalBall);
+ if(w.magnet&&w.retail&&w.brain)eachToy(w,w.magnet,tickOddballzMagnet);
+ if(w.jack&&w.retail&&w.brain)eachToy(w,w.jack,tickOddballzPopBox);
+ if(w.roboPogo)eachToy(w,w.roboPogo,tickOddballzRoboPogo);
+ if(w.retail&&w.snow&&w.brain)eachToy(w,w.resolveSprite(22),tickOddballzFire);
  // 11a0:5096..512e dispatches Snow, LightSwitch, SlimeFood, Lollipop and Dropper in order.
- if(w.retail&&w.snow)tickOddballzSnow(w.snow,w);
+ if(w.retail&&w.snow){tickOddballzSnow(w.snow,w);eachCompanionCopy(w,29,tickOddballzSnow);}
  if(w.lightSwitch)tickOddballzLightSwitch(w.lightSwitch,w);
- if(w.retail&&w.slimeFood)tickOddballzSlimeFood(w.slimeFood,w);
- if(w.lollipop)tickOddballzLollipop(w.lollipop,w);
- if(w.dropper)tickOddballzDropper(w.dropper,w);
+ if(w.retail&&w.slimeFood)eachToy(w,w.slimeFood,tickOddballzSlimeFood);
+ if(w.lollipop)eachToy(w,w.lollipop,tickOddballzLollipop);
+ if(w.dropper)eachToy(w,w.dropper,tickOddballzDropper);
  // The shell's duties inside the Cat's update (states.js tickOddballzCat) are the first creature's; the next
  // creatures are handed its answer.
  let called;for(const unit of units)called=tickOddballzCat(unit,called);
@@ -777,8 +877,8 @@ export function updateOddballzWorld(w,pointer){
   tellOddballzCreatures(w,0);
   if(w.retail&&w.jack){
    const dx=w.shell.x[1]-w.shell.x[0],dy=w.shell.y[1]-w.shell.y[0];
-   const x=s16(dx),y=s16(dy);
-   pushOddballzPopBoxHead(w.jack,Math.sqrt(Math.fround(dx*dx+dy*dy)),x||y?Math.atan2(y,x):0);
+   const x=s16(dx),y=s16(dy),speed=Math.sqrt(Math.fround(dx*dx+dy*dy)),angle=x||y?Math.atan2(y,x):0;
+   for(const box of oddballzToysLike(w,w.jack))pushOddballzPopBoxHead(box,speed,angle);
   }
   pointer.windowMoved=false;
  }
@@ -815,7 +915,7 @@ export function drawOddballzWorld(w,background=null,surface=null){
   if(!owner.shown||(!lightsOn&&!owner.field67))continue;
   const cat=isCat(owner);
   const body=cat?owner.being:owner;
-  if(!body?.model?.whiskers?.length||(!cat&&!(owner.type>=9&&owner.type<=13)&&!((owner===w.lollipop||owner.type===29)&&owner.holder===null)))continue;
+  if(!body?.model?.whiskers?.length||(!cat&&!(owner.type>=9&&owner.type<=13)&&!((oddballzToyOf(owner,w.lollipop)||owner.type===29)&&owner.holder===null)))continue;
   const frame=oddballzCreatureDrawing(body);
   if(!cat)frame.pose=body.poseOf(body.state);
   (whiskered??=new Map()).set(owner,{frame,rect:body.publishedRect??body.rect});
@@ -833,25 +933,29 @@ export function drawOddballzWorld(w,background=null,surface=null){
   else if(s===w.shelfPopup)drawOddballzShelfPopup(s,surface,scene.textPlatform);
   else if(s===w.funnel){if(s.shown)drawOddballzFrame(surface,scene.funnel.named('FunlA'),s.rect.left,s.rect.top,clear);}
   else if(isEgg(s)){if(s.shown&&s.player)drawOddballzFrame(surface,s.player.strip.frames[s.player.current],s.rect.left,s.rect.top,clear);}
-  else if(s===w.jack&&s.shown&&s.holder===null&&s.player?.current!==undefined)
+  else if(oddballzToyOf(s,w.jack)&&s.shown&&s.holder===null&&s.player?.current!==undefined)
    drawOddballzPopBox(s,w,surface,clear);
   else if(s===w.flavorPicker&&s.shown&&s.field7f7b)drawOddballzFlavorPicker(s,w,surface,clear);
-  else if((s.type===22||s.type===16||(s===w.atomicBall&&w.quark)||s===w.magnet||s===w.roboPogo||s===w.dropper||s===w.bigMetalBall||s===w.rayBullet||s===w.slimeFood||
-           (s===w.quark&&s.player.current!==undefined))&&s.shown&&s.holder===null&&s.player)
+  else if((s.type===22||s.type===16||(oddballzToyOf(s,w.atomicBall)&&w.quark)||oddballzToyOf(s,w.magnet)||oddballzToyOf(s,w.roboPogo)||oddballzToyOf(s,w.dropper)||oddballzToyOf(s,w.bigMetalBall)||oddballzToyOf(s,w.rayBullet)||oddballzToyOf(s,w.slimeFood)||
+           (oddballzToyOf(s,w.quark)&&s.player.current!==undefined))&&s.shown&&s.holder===null&&s.player)
    drawOddballzFrame(surface,s.player.strip.frames[s.player.current],s.rect.left,s.rect.top,clear);
   else if(s.shown&&s.being&&isCat(s)){
    const frame=whiskered?.get(s)?.frame??oddballzCreatureDrawing(s.being);
    if(lightsOn&&s.attachedType===20){
     frame.attachedBall=s.attachedBall;
     // Jack +20 calls its multipart +1c, including the spring head.
-    frame.drawAttachment=()=>drawOddballzPopBox(w.resolveSprite(20),w,surface,clear);
+    // Port addition (units.js, toy-copies.js): what a creature holds is looked up as that creature does, here and
+    // below (holder: its unit): its own eye, where every creature has a pair, and its own copy of a toy. Looked up
+    // through the room, an eye in a later creature's mouth was drawn as the first creature's.
+    const holder=one??unitOfCat(units,s);
+    frame.drawAttachment=()=>drawOddballzPopBox(oddballzAttachedSprite(holder,s),w,surface,clear);
    }else if(lightsOn&&((s.attachedType>=16&&s.attachedType<=24)||s.attachedType===26)){
     frame.attachedBall=s.attachedBall;
     frame.drawAttachment=()=>{
      // 1080:0a53 -> +20 -> physical Filmstrip +1c (1130:2d0e).
      // The attachment draws even when its stage owner is hidden. LightSwitch
      // (26) has this receiver too, but its constructor supplies no player.
-     const toy=w.resolveSprite(s.attachedType);
+     const toy=oddballzAttachedSprite(one??unitOfCat(units,s),s);
      if(toy.player&&toy.holder===null)
       drawOddballzFrame(surface,toy.player.strip.frames[toy.player.current],toy.rect.left,toy.rect.top,clear);
     };
@@ -860,7 +964,7 @@ export function drawOddballzWorld(w,background=null,surface=null){
     frame.drawAttachment=()=>{
      // 1080:0a82 passes the attached owner's +6d rectangle to its +1c.
      // Its position already follows the anchor through the physical update.
-     const owner=w.resolveSprite(s.attachedType);
+     const owner=oddballzAttachedSprite(one??unitOfCat(units,s),s);
      if(owner.type===25&&owner.holder!==null)return;
      const attached=oddballzCreatureDrawing(owner);
      attached.pose=owner.poseOf(owner.state);
@@ -869,7 +973,7 @@ export function drawOddballzWorld(w,background=null,surface=null){
    }
    drawOddballzBallzFrame(surface,s.being.scene,frame,lightsOn,w);
   }
-  else if(s.shown&&((s.type>=9&&s.type<=13)||((s===w.lollipop||s.type===29)&&s.holder===null))){
+  else if(s.shown&&((s.type>=9&&s.type<=13)||((oddballzToyOf(s,w.lollipop)||s.type===29)&&s.holder===null))){
    const r=s.rect;
    if(r.right<=0||r.bottom<=0||r.left>=stage.width||r.top>=stage.height||r.left>=r.right||r.top>=r.bottom)continue;
    // Food +1c (1108:12bc), released Snow (1140:299e) and Lollipop (1158:bce2)

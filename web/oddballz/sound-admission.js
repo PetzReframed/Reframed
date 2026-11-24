@@ -16,6 +16,14 @@ function filename(request){
 const rowOwners=new WeakMap();
 // The owner whose sound a cache row last started, or undefined.
 export const oddballzSoundRowOwner=row=>rowOwners.get(row);
+// Port addition (units.js): the file a cache row holds, kept beside the row for the rows a creature's owner loaded
+// (owner.rowsByFile, cat-sound.js). The original finds a loaded row by the sound's number alone and empties every
+// row's number whenever an owner takes another table (1018:07b1), so with its one Cat a number names one file among
+// the creature's sounds. Several creatures out have a table each, and one number names another file in each (176 is
+// HK_EGGG2 for a Honker and WA_EGGG1 for a Walret): such a row serves a creature's owner only when it holds the
+// file that owner asks for. With one creature that is always so, the row's number being from its table as it is
+// now; the rows of the shelf's, the toys' and the Food owners' tables are found by number as before.
+const rowFiles=new WeakMap();
 
 export function admitOddballzSound(owner,shared,request,shell,platform,readTicks){
  const call=(name,...args)=>{
@@ -102,7 +110,7 @@ export function admitOddballzSound(owner,shared,request,shell,platform,readTicks
  for(let i=0;i<40;i++){
   const row=shared.cache[i];
   if(row.sample!==null&&word(row,'field0')===-1){
-   if(flag(request)===0?word(request,'id')===word(row,'id'):(key===undefined?fail('Sound filename key was not initialized.'):key===(row.field18===0?'':text(row.filename,'cached filename')))){selected=i;break;}
+   if(flag(request)===0?word(request,'id')===word(row,'id')&&(!owner.rowsByFile||!rowFiles.has(row)||rowFiles.get(row)===path):(key===undefined?fail('Sound filename key was not initialized.'):key===(row.field18===0?'':text(row.filename,'cached filename')))){selected=i;break;}
   }
  }
  if(selected<0){
@@ -119,6 +127,7 @@ export function admitOddballzSound(owner,shared,request,shell,platform,readTicks
   row.field12=integer(call('sampleMemorySize',word(row.sample,'fieldfc')),'sampleMemorySize')>>>0;
   if(flag(request)!==0){if(key===undefined)fail('Sound filename key was not initialized.');row.filename=key;row.field18=key.length?key.charCodeAt(0):0;}
   else row.id=word(request,'id');
+  if(owner.rowsByFile)rowFiles.set(row,path);else rowFiles.delete(row);
  }
  const row=shared.cache[selected];row.fieldc=dword(shared,'field6a5e');shared.field6a5e=(dword(shared,'field6a5e')+1)>>>0;
  const playing=row.sample;

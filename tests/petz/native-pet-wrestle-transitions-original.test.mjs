@@ -14,7 +14,7 @@ import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construct
 import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
 // Explicit component phases exercise real decisions/handlers. This is not a
 // natural interaction or numeric relationship-change acceptance test.
-test('original Pouncer selected wrestling transitions75 and78 preserve native defaults and compatible saves',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,descriptor})=>{
+test('original male cat selected wrestling transitions75 and78 preserve native defaults and compatible saves',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,descriptor})=>{
  const registry=world.global66a810,peer=heap.pointerWords(registry.field4c).slice(0,registry.field50).find(a=>a&&a!==actor&&isNativeBreedVtable(a.execution?.field0));assert.ok(peer,'original second pet owner');
  const baseline=heap.stackDiagnostics(),combat=createNativePlanPeerCombat(world),snapshot=()=>({state:actor.execution.field3d04,action:actor.execution.field4b30,frame:actor.execution.field302c,flag4986:actor.execution.flag4986,flag4b89:actor.execution.flag4b89});
  const calls={4:0,20:0};world.getNativeWrestlingStateStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);world.getNativeWrestleTransitionStackBytes=(_a,n)=>{assert.ok(n===4||n===20);calls[n]++;return new Uint8Array(n).fill(0xa5);};

@@ -13,9 +13,10 @@ export function createOddballzQuark(resources,context){
  setupOddballzFilmstripOwner(particle.player,quarkPath,0,resources);
  particle.fieldaf=1;
  putOddballzPhysicalInLimbo(particle,1,context);
- particle.activate=function(w,variant){
+ // ball (port addition, toy-copies.js): among copies of the Atomic Ball, the one that bursts; the one ball otherwise.
+ particle.activate=function(w,variant,ball=w.resolveSprite(19)){
   // 1140:15cf reads the Molecule's stored +69 POINT even on a retrigger.
-  const {x,y}=w.resolveSprite(19).middle;
+  const {x,y}=ball.middle;
   if(particle.field7f73)return;
   playOddballzPhysicalSound(particle,79,w.shell);
   particle.field7f73=1;

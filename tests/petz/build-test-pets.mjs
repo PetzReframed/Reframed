@@ -1,17 +1,23 @@
 // Pets for browser checks that import a pet file, made here by the port's own adoption path instead of read from a
 // saved file: tests/petz/native-built-pet-fixture.js buildNativePet (Sprite_Adpt insertion, Adopt Now, the save it
 // writes). Each pet after the first is adopted with the one before it already living in the home (the fixture's
-// housemate), so two pets built together have IDs of their own, as a player's second pet does.
+// housemate), so two pets built together have IDs of their own, as a player's second pet does. The home holds that
+// one earlier pet only: a third pet's ID repeats the first's (the game gives it a new one when it loads the file).
 //
-//   node tests/petz/build-test-pets.mjs OUT_DIR '<spec JSON>' ['<spec JSON>' ...]
+//   node tests/petz/build-test-pets.mjs OUT_DIR PET [PET ...]
+//   node tests/petz/build-test-pets.mjs --names
 //
-// A spec is buildNativePet's: {name, species, breed, sex, age, lnzSeed, pigsBunnies, ...}. OUT_DIR/<name>.pet is
-// written for each, and one JSON line is printed: [{name, file, sha256, bytes}, ...]. The same specs give the same
-// choices (sex, age, look seed). The one thing an adoption draws from the machine is the new pet's GUID
-// (UuidCreate, browser-uuid-platform.js, 16 bytes at three places of the file): here it is drawn from a fixed
-// stream, so the same specs give the same bytes on every run.
+// A PET is a role of tests/petz/test-pets.js (maleCat) or a JSON object {"role": ROLE, ...} whose other keys change
+// that role's spec (buildNativePet's: species, breed, sex, age, lnzSeed, pigsBunnies, ...); the name is always the
+// role's, never given here. OUT_DIR/<name>.pet is written for each, and one JSON line is printed:
+// [{role, name, file, sha256, bytes, stat}, ...] (stat: the file times a world gives the save, whole seconds
+// {mtime, ctime}). The same pets give the same choices (sex, age, look seed). The one thing an adoption draws from
+// the machine is the new pet's GUID (UuidCreate, browser-uuid-platform.js, 16 bytes at three places of the file):
+// here it is drawn from a fixed stream, so the same pets give the same bytes on every run.
+// --names builds nothing and prints {role: name} of every role, those of ADOPTION_NAMES too, for a check that types a
+// pet's name into the game.
 //
-// A female's spec may also carry litter: {sire: SPEC, size: 1..4}. Her file is then the one the game writes for a
+// A female's object may also carry litter: {sire: PET, size: 1..4}. Her file is then the one the game writes for a
 // mother who has delivered that litter: the newborns have no files of their own, they are inside hers (PetzInfo
 // +5bc10) until they grow up. Her row of the printed line also has litter: [the newborns' names], which the birth
 // gives (the breed's name and a number; the naming dialog of the birth notice is not run). See motherWithLitter.
@@ -21,10 +27,19 @@ import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
-import {buildNativePet,nativeBuiltPetAvailable,nativeSavedPetWorldPython} from './native-built-pet-fixture.js';
+import {TEST_PETS,ADOPTION_NAMES} from './test-pets.js';
 
-const [directory,...specs]=process.argv.slice(2);
-if(!directory||!specs.length){console.error('usage: node tests/petz/build-test-pets.mjs OUT_DIR SPEC_JSON [SPEC_JSON ...]');process.exit(2);}
+const [directory,...pets]=process.argv.slice(2);
+if(directory==='--names'&&!pets.length){console.log(JSON.stringify({...Object.fromEntries(Object.entries(TEST_PETS).map(([role,pet])=>[role,pet.name])),...ADOPTION_NAMES}));process.exit(0);}
+if(!directory||!pets.length){console.error('usage: node tests/petz/build-test-pets.mjs OUT_DIR PET [PET ...] | --names');process.exit(2);}
+// A role, or {role, ...changes}: the role's spec with those changes; the name stays the role's.
+function specOf(pet){
+ const {role,litter,...changes}=typeof pet==='string'?{role:pet}:pet;
+ assert.ok(Object.hasOwn(TEST_PETS,role),'a role of tests/petz/test-pets.js: '+JSON.stringify(role));assert.ok(!('name' in changes),'a test pet takes its role\'s name');
+ return{...TEST_PETS[role],...changes,...(litter?{litter:{...litter,sire:specOf(litter.sire)}}:{})};
+}
+const specs=pets.map(text=>({role:text.startsWith('{')?JSON.parse(text).role:text,spec:specOf(text.startsWith('{')?JSON.parse(text):text)}));
+const {buildNativePet,nativeBuiltPetAvailable,nativeSavedPetWorldPython}=await import('./native-built-pet-fixture.js');
 if(!nativeBuiltPetAvailable()){console.error('Building a pet needs the asset tree (resources/petz) and the project Python (PETZ_TEST_PYTHON or .venv).');process.exit(1);}
 const out=resolve(directory),made=[];mkdirSync(out,{recursive:true});
 // The fixed stream: SHA-256 of a counter, handed out through the crypto object the UUID platform reads by default.
@@ -45,7 +60,7 @@ const CONCEIVED_SECONDS=Date.UTC(2026,10,2)/1000;
 // checkout, which a pet without a litter does not.
 async function motherWithLitter({litter,...spec}){
  const {runSavedPetWorldOriginal}=await import('./native-saved-pet-world-runner.js'),{installNativeReproductionFixturePlatform}=await import('./native-pet-conception-fixture.js'),{installOriginalNurseryFixture}=await import('./native-nursery-fixture.js');
- const {createNativePetMating}=await import('../../web/petz/native-pet-mating.js'),{createNativeWorldUpdate}=await import('../../web/petz/native-world-update.js'),{createNativePetDestruction}=await import('../../web/petz/native-pet-destruction.js'),{isNativeBreedVtable}=await import('../../web/petz/native-breed-startup-values.js');
+ const {createNativePetMating}=await import('../../web/petz/native-pet-mating.js'),{createNativeWorldUpdate}=await import('../../web/petz/native-world-update.js'),{createNativeActorDeletion}=await import('../../web/petz/native-actor-deletion.js'),{isNativeBreedVtable}=await import('../../web/petz/native-breed-startup-values.js');
  const {createBrowserMessagePlatform}=await import('../../web/petz/browser-message-platform.js'),{createBrowserSystemTime,createBrowserCrtTime}=await import('../../web/shared/browser-system-time.js');
  assert.ok(litter.sire&&Number.isInteger(litter.size)&&litter.size>=1&&litter.size<=4,'litter: {sire: SPEC, size: 1..4}');
  const sire=await buildNativePet(litter.sire),dam=await buildNativePet(spec,sire),file=`\\Adopted Petz\\${dam.name}.pet`;
@@ -92,16 +107,19 @@ a=load_project_assets();print(json.dumps(dict(nursery=native_nursery_resource_pa
   for(let updates=0;(info.field5bb90!==null&&info.field5bb90!==0)||world.global66a810.field4.fieldc!==nursery.room;updates++){assert.ok(updates<20,'the litter is delivered within twenty world updates');finish(update.updateTask());}
   const pets=heap.pointerWords(world.global66a810.field4c).slice(0,world.global66a810.field50).filter(actor=>actor&&isNativeBreedVtable(actor.execution?.field0));
   const newborns=Array.from({length:litter.size},(_,index)=>{const child=info['field'+(0x5bc10+index*16).toString(16)];assert.ok(child,'the mother keeps each newborn');const actor=pets.find(pet=>heap.token(pet.execution.field4b64)===heap.token(child));assert.ok(actor,'each newborn is in the Nursery');return{actor,name:ansi(heap,child.field5bbb4.field8)};});
-  family=null;finish(createNativePetDestruction(world).deletePetTask(newborns[0].actor,1));assert.ok(family,'putting a newborn away saves its mother with her litter');
+  // The newborn is deleted through its own class's deleting destructor (virtual +0, flags 1), as the game deletes a
+  // pet: a breed with a class of its own (the Pig) keeps its reference head elsewhere than PetSprite's +4bd8, so the
+  // base destructor alone would take a scalar field for it.
+  family=null;finish(createNativeActorDeletion(world).invokeTask(newborns[0].actor,newborns[0].actor.execution.field0,0,1));assert.ok(family,'putting a newborn away saves its mother with her litter');
   return{...dam,bytes:family,litter:newborns.map(newborn=>newborn.name)};
  });
 }
 
 let housemate=null;
-for(const text of specs){
- const spec=JSON.parse(text),pet=spec.litter?await motherWithLitter(spec):await buildNativePet(spec,housemate),file=join(out,pet.name+'.pet');
+for(const {role,spec} of specs){
+ const pet=spec.litter?await motherWithLitter(spec):await buildNativePet(spec,housemate),file=join(out,pet.name+'.pet');
  writeFileSync(file,pet.bytes);
- made.push({name:pet.name,file,sha256:createHash('sha256').update(pet.bytes).digest('hex'),bytes:pet.bytes.length,...(pet.litter?{litter:pet.litter}:{})});
+ made.push({role,name:pet.name,file,sha256:createHash('sha256').update(pet.bytes).digest('hex'),bytes:pet.bytes.length,stat:pet.stat,...(pet.litter?{litter:pet.litter}:{})});
  housemate=pet;
 }
 console.log(JSON.stringify(made));

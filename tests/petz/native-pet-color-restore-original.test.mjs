@@ -9,7 +9,7 @@ import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-d
 
 // Invokes the real Towel dependency on an unmodified admitted original pet.
 // This proves its default portrait/registry path, not a natural Towel contact.
-test('original Pouncer restores color through real portrait and registry defaults plus native framed readback',async context=>{
+test('original male cat restores color through real portrait and registry defaults plus native framed readback',async context=>{
  await runSavedPetWorldOriginal(true,context,{tickCount:55,afterLiveTicks:async({world,heap,actor,info,petRegistry,area,descriptor,filesystem})=>{
   world.getNativeRuntimeMemory=()=>heap;
   for(const name of['PetColorRestore','PetPicture','SurfaceDibExport'])world['getNative'+name+'StackBytes']=n=>new Uint8Array(n).fill(0xa5);

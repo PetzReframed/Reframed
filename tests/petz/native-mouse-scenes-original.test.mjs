@@ -7,11 +7,12 @@ import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-con
 import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
 import {isNativeLairTable} from '../../web/petz/native-family-room-lair.js';
 import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 
 // The Family Room Mice in the saved-pet fixture (opt-in `mice`: production's
 // startup banner, then world initialization 4f21e0's five MouseSprites).
-// The test's own cat, adopted through the port's code (native-built-pet-fixture.js); no saved pet file is read.
-const BUILT_CAT={name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:33};
+// The test male cat, adopted through the port's code (native-built-pet-fixture.js); no saved pet file is read.
+const BUILT_CAT=BUILT_PETS.maleCat;
 const box=a=>({left:a.execution.field140,top:a.execution.field144,right:a.execution.field148,bottom:a.execution.field14c});
 const centre=a=>({x:(a.execution.field140+a.execution.field148)>>1,y:(a.execution.field144+a.execution.field14c)>>1});
 const isMouse=a=>a?.execution?.field0===NATIVE_MOUSE_SPRITE_TABLES.root;

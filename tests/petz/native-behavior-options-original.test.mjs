@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
 import {traceWorld} from './native-cat-mouse-fixture.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {nativeBehaviorVeto,nativeBehaviorSpecies,nativeBehaviorGoals,NATIVE_BEHAVIOR_SPECIES} from '../../web/petz/native-behavior-options.js';
 
 // Behavior Options with every box ticked is the original game. One pet of each kind is adopted by the test through
@@ -30,11 +31,12 @@ const UPDATES=Number(process.env.PETZ_BEHAVIOR_OPTIONS_UPDATES??240);
 // (PETZ_BEHAVIOR_OPTIONS_PRESENT_UPDATES): the cat's first cleared goal came at update 143 of the first run of this file.
 const PRESENT_UPDATES=Number(process.env.PETZ_BEHAVIOR_OPTIONS_PRESENT_UPDATES??180);
 const KINDS=process.env.PETZ_BEHAVIOR_OPTIONS_KINDS?process.env.PETZ_BEHAVIOR_OPTIONS_KINDS.split(',').map(kind=>kind.trim()):NATIVE_BEHAVIOR_SPECIES;
+// One test pet of each kind as Adopt Now leaves it (tests/petz/test-pets.js).
 const PETS={
- catz:{name:'Calla',species:'cat',breed:'Calico',sex:'female'},
- dogz:{name:'Scout',species:'dog',breed:'Scottie',sex:'male'},
- pigz:{name:'Truffle',species:'dog',breed:'Pig',sex:'female',pigsBunnies:true},
- bunnyz:{name:'Clover',species:'cat',breed:'Bunny',sex:'male',pigsBunnies:true},
+ catz:BUILT_PETS.newCalico,
+ dogz:BUILT_PETS.newScottie,
+ pigz:BUILT_PETS.newPig,
+ bunnyz:BUILT_PETS.newBunny,
 };
 const POINTER=Object.freeze({x:512,y:650}),runs={};
 // Bunny.cat's sound list names recordings that never shipped (none.wav): the game plays nothing and reports it, and

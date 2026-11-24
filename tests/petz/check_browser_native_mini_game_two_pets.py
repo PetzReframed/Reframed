@@ -2,8 +2,8 @@
 
   .venv\\Scripts\\python.exe -m tests.petz.check_browser_native_mini_game_two_pets --game scarab|bonez --runtime worker|main
 
-Imports the saved test cat pair (male and female; read-only copies of the pinned
-files, fresh browser storage), starts through the original Intro, admits both
+Imports the built test cat pair (male and female, made for the run; fresh
+browser storage), starts through the original Intro, admits both
 pets from the Case, travels to the scene through the Case's Go To button and,
 with both pets in the scene, presses the game's trigger with the real mouse.
 The original posts the "too many pets" notice instead (4adb70); the port starts
@@ -17,11 +17,13 @@ game's decisions and the statistics are never assigned. Serves the published
 bundle read-only on a free port, headless.
 """
 import argparse, json, threading, time
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets, ASSET_ROOT
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
-from tests.petz.check_browser_native_scene_soak import Session
+from tests.petz.check_browser_native_scene_soak import Session, PAIRS, build_session_pets, built_pets_folder
+from tests.petz.built_pets import pet_id
 from tests.petz.check_browser_native_kitchen_interaction import POINT, centre
 from tests.petz.check_browser_native_scarab_crunch import CASE_STATE, VASES, overlaps
 from tests.petz.check_browser_native_mr_bonez import BONEZ, TILES, COLUMNS, CORRIDOR
@@ -48,7 +50,8 @@ READ = '(R,C,G)=>G.twoPetObservation.read()'
 def run(browser, origin, game, runtime, log):
     spec = GAMES[game]
     log(json.dumps({'stage': 'two-pets-session', 'game': game, 'runtime': runtime}))
-    session = Session(browser, origin, runtime, ['Pouncer.pet', 'Jeep.pet'], log)
+    rows = build_session_pets(PAIRS['cats']); male = pet_id(rows[0]['file'])  # the page keeps a built pair's IDs at import
+    session = Session(browser, origin, runtime, [row['file'].name for row in rows], log)
     page = session.page
     try:
         assert session.runtime == runtime, session.runtime
@@ -87,7 +90,7 @@ def run(browser, origin, game, runtime, log):
         assert len(session.notices) == notices, session.notices[notices:]
         log(json.dumps({'stage': 'two-pets-started', 'state': started}))
         if game == 'scarab': play_scarab(page, session, read)
-        else: play_bonez(page, session, read, wait)
+        else: play_bonez(page, session, read, wait, male)
         complete = wait(lambda s: s['game'] is None, 'the game ends', updates=2000)
         states = native(page, '(R,C,G)=>G.twoPetObservation.states'); native(page, '(R,C,G)=>G.twoPetObservation.restore()')
         won, lost = 6 in states, 7 in states
@@ -121,10 +124,10 @@ def play_scarab(page, session, read):
     raise AssertionError({'scarab': read()})
 
 
-def play_bonez(page, session, read, wait):
-    """Carries the male cat (3004) onto each shown colour; the female cat walks where she likes."""
+def play_bonez(page, session, read, wait, male):
+    """Carries the male cat (ID `male`) onto each shown colour; the female cat walks where she likes."""
     grab = {'pointer': None}
-    cat = lambda s: next(p for p in s['pets'] if p['id'] == 3004)
+    cat = lambda s: next(p for p in s['pets'] if p['id'] == male)
     def pick_up():
         for _ in range(60):
             point = native(page, SCRUFF)
@@ -160,7 +163,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--game', choices=sorted(GAMES), required=True)
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
+    parser.add_argument('--out', type=Path, help='folder for the pets built for the run (default local/built-pets)')
     args = parser.parse_args()
+    if args.out: built_pets_folder(args.out / 'pets')
     base = handler_for(load_project_assets(ASSET_ROOT), application_bundle_root=ASSET_ROOT / 'native-application', runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
 
     class Handler(base):

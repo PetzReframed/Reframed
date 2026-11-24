@@ -16,10 +16,11 @@ function fixture(age=56) {
   return {actor,info,root,world,events,api:createNativePetLnzGeometry(actor,world)};
 }
 
-// Port deviation: an age outside 0..100 (a pet file can hold any 32-bit value) blends as the nearest end of the range
-// and is left as it is; the original blends with it unclamped (120 gave the weight -22).
-test("native age thresholds use12 and100, an age outside 0..100 blends as its nearest end, and both actual Fudger stores",()=>{
-  for(const [age,weight,offset] of [[0,100,-24],[11,100,-2],[12,100,0],[56,50,0],[100,0,0],[101,0,0],[120,0,0],[255,0,0],[100000,0,0],[0x7fffffff,0,0],[-1,100,-24],[-2147483648,100,-24]]) {
+// Port deviation: an age up to 200 blends as the original blends it, past the adult shape (120 gives the weight -22,
+// 200 gives -113); an age above 200 or below 0 (a pet file can hold any 32-bit value) blends as the nearest end.
+// The stored age is left as it is.
+test("native age thresholds use12 and100, an age up to 200 blends as the original, one outside 0..200 as its nearest end, and both actual Fudger stores",()=>{
+  for(const [age,weight,offset] of [[0,100,-24],[11,100,-2],[12,100,0],[56,50,0],[100,0,0],[101,-1,0],[120,-22,0],[200,-113,0],[201,-113,0],[255,-113,0],[100000,-113,0],[0x7fffffff,-113,0],[-1,100,-24],[-2147483648,100,-24]]) {
     const f=fixture(age);f.api.reload();
     assert.equal(f.info.field9b0.field0[8].field4,age);
     assert.deepEqual(f.events[0],["average",f.root,f.root.field1e274,f.root.field3c4e8,weight]);

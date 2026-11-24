@@ -1,6 +1,10 @@
 import {oddballzCreatureBallPoint} from './creature.js';
 import {moveOddballzSprite} from './egg.js';
 import {oddballzUnits} from './units.js';
+import {oddballzCopiesOf,oddballzHolds,oddballzLinkedOf,oddballzMindToy} from './toy-copies.js';
+// The sprite linked to a held one (its type at +61: the Pop Box's head). Port addition (toy-copies.js): among
+// several Pop Boxes, the head of this box.
+const linkedOf=(w,target)=>oddballzLinkedOf(target)??w.resolveSprite(target.field61);
 
 // The local 6 wrestling receiver supports the three Grubs, both eyes and
 // physical toys 16–25. Its exit releases the saved target through +358.
@@ -12,7 +16,7 @@ function publishBounds(w,target){
  const bounds=w.cat.attachmentBounds,r=target.rect;
  Object.assign(bounds,r);
  if(!target.field61)return;
- const linked=w.resolveSprite(target.field61),s=linked.rect;
+ const linked=linkedOf(w,target),s=linked.rect;
  if(!linked.shown||!(s.left||s.top||s.right||s.bottom))return;
  if(!(r.left||r.top||r.right||r.bottom)){Object.assign(bounds,s);return;}
  bounds.left=Math.min(r.left,s.left);bounds.top=Math.min(r.top,s.top);
@@ -28,11 +32,13 @@ export function attachOddballzCatTarget(w,type,ball){
  const {cat}=w;
  // Port addition (units.js): a toy another creature has in its mouth or carries stays that creature's. The original
  // has one Cat and no such test; the request is spent as it is for a shelved toy.
- if(oddballzUnits(w).some(unit=>unit.cat!==cat&&(unit.cat.attachedType===type||target.holder===unit.cat)))return;
+ if(oddballzUnits(w).some(unit=>unit.cat!==cat&&(oddballzHolds(unit.cat,target,type)||target.holder===unit.cat)))return;
  if(cat.attachedType)detachOddballzCatTarget(w);
- cat.attachedType=type;target.field5f=1;
+ // Port addition (toy-copies.js): the sprite itself beside its type, which among copies of a toy does not say which.
+ cat.attachedType=type;cat.attachedSprite=target;target.field5f=1;
+ if(oddballzCopiesOf(w,type))oddballzMindToy(cat,target);
  cat.attachedBall=ball;cat.trackAttachment=0;
- if(target.field61)w.resolveSprite(target.field61).field5f=1;
+ if(target.field61)linkedOf(w,target).field5f=1;
  publishBounds(w,target);
  if(type===25&&cat.sm.state===43)return;
  if(target.held)w.held=0;
@@ -82,6 +88,6 @@ export function detachOddballzCatTarget(w){
  const target=w.resolveSprite(type);
  if(type<9||type>13)target.field7e37=1;
  target.field5f=0;
- if(target.field61)w.resolveSprite(target.field61).field5f=0;
- cat.attachedType=0;cat.attachedBall=-1;cat.trackAttachment=0;
+ if(target.field61)linkedOf(w,target).field5f=0;
+ cat.attachedType=0;cat.attachedSprite=null;cat.attachedBall=-1;cat.trackAttachment=0;
 }

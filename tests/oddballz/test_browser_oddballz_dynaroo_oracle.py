@@ -183,9 +183,9 @@ class HostedBrowserScopeTests(unittest.TestCase):
                 added = mock('hatch_installed_egg',return_value={})
                 # The Welcome page is a scope of its own between the taps and the hatching (stood in for here).
                 welcome = mock('welcome_page',return_value={})
-                # So is Local Files and backup (check_modern_browsers' scope since 2026-11-22), stood in for too.
+                # So is Local Files and backup (a scope of check_modern_browsers), stood in for too.
                 local_files = mock('local_files_backup',return_value={})
-                # And several creatures out (a scope since 2026-11-23), stood in for too.
+                # And several creatures out (another scope), stood in for too.
                 mock('several_creatures',return_value={})
                 mock('phone_walret_return',return_value={})
                 mock('durable_walret',return_value={})

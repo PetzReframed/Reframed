@@ -10,7 +10,7 @@ Petz 5 and its original artwork, sounds and game content belong to their respect
 
 ## Project information
 
-- [Source code](https://github.com/PetzReframed/Petz5Reframed)
-- [Documentation and current limitations](https://github.com/PetzReframed/Petz5Reframed-Docs)
+- [Source code](https://github.com/PetzReframed/Reframed)
+- [Documentation and current limitations](https://github.com/PetzReframed/Reframed-Docs)
 
 Your browser stores local game settings and pets. Keep copies of your original and imported pet files outside the browser. See **Help** for the browser controls and reset choices.

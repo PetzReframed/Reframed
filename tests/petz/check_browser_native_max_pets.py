@@ -25,8 +25,9 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_goto import AREA, BUTTON, travel, SNAPSHOT
+from tests.petz.built_pets import names
 
-NAMES = ['Alpha', 'Bravo', 'Charlie', 'Delta']
+ROLES = ('adopted', 'secondAdopted', 'thirdAdopted', 'fourthAdopted')  # the pets adopted here (tests/petz/test-pets.js ADOPTION_NAMES)
 STATE = r"""R=>{const {world:w,heap:h,windows,manager}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),c=w.global66ab54,s=c?.execution,slots=w.nativeCaseSlots;
  const rect=o=>{const d=new DataView(h.bytes(c).buffer,h.bytes(c).byteOffset);return[0,4,8,12].map(k=>d.getInt32(o+k,true));};
  const id=p=>p?p.execution.field3694&65535:null,count=slots?slots.max:2,area=x=>{if(!x)return null;const t=x.field32a;return String.fromCharCode(...t.slice(0,t.indexOf(0)));};
@@ -40,6 +41,7 @@ PUT_BACK = r"""async (R,C,G,id)=>{const {createNativeActorRemoval}=await import(
 
 
 def run(browser, origin, runtime, most, shots):
+    NAMES = [names()[role] for role in ROLES]
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     out = {'runtime': runtime, 'max': most}
     try:

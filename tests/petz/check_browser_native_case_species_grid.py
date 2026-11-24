@@ -10,12 +10,15 @@ from tests.petz.check_browser_native_options import open_general,DIALOG,menu
 from tests.petz.check_browser_native_goto import AREA
 from tests.petz.check_browser_native_snow_decoration import close_observed
 from tests.petz.native_application_context import native
+from tests.petz.built_pets import build_pets
 ROOT=Path(__file__).resolve().parents[2]
 GEOMETRY=r'''R=>{const {world,heap,windows}=R.owners,a=world.global66ab54,s=a.execution,client=windows.clientElement(world.getShlGlobals().field540),c=client.getBoundingClientRect(),rect=o=>{const b=heap.bytes(a,o,16),d=new DataView(b.buffer,b.byteOffset,16);return[0,4,8,12].map(i=>d.getInt32(i,true));};return{case:rect(0x140),transform:[c.left,c.top,c.width/client.clientWidth,c.height/client.clientHeight],rows:[0,1].map(i=>{const pet=s[i?'field3da8':'field3d98'].fieldc;return{row:rect(0x3c74+i*16),icon:rect(0x3c74+(i+8)*16),id:pet?.execution.field3694??null};})};}'''
 def main():
  p=argparse.ArgumentParser();p.add_argument('--runtime',choices=['main','worker'],default='worker');p.add_argument('--group',choices=['all','special','stock'],default='all');p.add_argument('--out',type=Path,required=True);args=p.parse_args();args.out.mkdir(parents=True,exist_ok=True)
- groups=[('special',ROOT/'local/pig-bunny/browser/pets',['Boar.pet','Buck.pet']),('stock',ROOT/'local/fixture-pets/2026-11-01',['Pouncer.pet','Chip.pet'])]
- groups=[g for g in groups if args.group=='all' or g[0]==args.group]
+ # Each group's two pets are built for the run under --out (tests/petz/test-pets.js): the boar and the buck, and the male
+ # cat and the male dog. Each is built alone, so the page gives the second of a group its own ID when it loads them.
+ groups=[(group,roles) for group,roles in [('special',['boar','buck']),('stock',['maleCat','maleDog'])] if args.group=='all' or group==args.group]
+ groups=[(group,args.out/group,[build_pets(args.out/group,role)[0]['file'].name for role in roles]) for group,roles in groups]
  files=[ROOT/'web/petz/native-case-drawing.js',ROOT/'web/petz/native-pig-bunny-icons.js']+[folder/name for _,folder,names in groups for name in names]
  pins=lambda:{str(f):hashlib.sha256(f.read_bytes()).hexdigest() for f in files};before=pins();result={'pinsBefore':before,'groups':[]}
  def save(): (args.out/'evidence.json').write_text(json.dumps(result,indent=2))

@@ -29,7 +29,9 @@ def main():
     sys.path.insert(0, str(ROOT))
     from server.petz.import_assets import load_project_assets
     from server.petz.native_state_name_resources import native_state_name_sources
+    from tests.petz.built_pets import names
     payload = native_state_name_sources(load_project_assets())
+    cat = names()['maleCat']  # the pet whose save fails: the test male cat's name (tests/petz/test-pets.js)
     title, prefix, detail = (original_string(payload, identifier)
                              for identifier in (0x15a0, 0x1589, 0x1612))
     assert title and prefix and detail.count('%s') == 1
@@ -43,7 +45,7 @@ def main():
             status = 200
             if path == '/':
                 kind, body = 'text/html', b'<!doctype html><meta charset="utf-8"><title>Native save error dialog</title>'
-            elif re.fullmatch(r'/(web|tests)/[a-z0-9-]+\.(js|mjs)', path) and (ROOT / path[1:]).is_file():
+            elif re.fullmatch(r'/(web|tests)/(petz|shared)/[a-z0-9-]+\.(js|mjs)', path) and (ROOT / path[1:]).is_file():
                 kind, body = 'text/javascript', (ROOT / path[1:]).read_bytes()
             else:
                 status, kind, body = 404, 'text/plain', b'Unknown test resource'
@@ -75,7 +77,7 @@ def main():
                 outcomes = []
                 malicious = 'Caf\u00e9 <img src=x onerror="window.__petNameExecuted=1"> & "%s"'
                 for index, (action, expected) in enumerate([('Retry', 4), ('Cancel', 2), ('Escape', 2), ('Enter', 4)]):
-                    name = malicious if action == 'Retry' else 'Pouncer'
+                    name = malicious if action == 'Retry' else cat
                     page.evaluate('name=>errorCase.start(name)', name)
                     page.wait_for_function('errorCase.status().active || errorCase.status().error')
                     state = page.evaluate('errorCase.status()')
@@ -116,11 +118,11 @@ def main():
                     outcomes.append({'input': action, 'result': final['result'], 'focusRestored': final['restoredFocus']})
                 shutdown_title, shutdown_prefix = (original_string(payload, identifier) for identifier in (0x157c, 0x157d))
                 for index, action in enumerate(('OK', 'Enter', 'Escape')):
-                    page.evaluate('errorCase.startShutdown()')
+                    page.evaluate('name=>errorCase.startShutdown(name)', cat)
                     page.wait_for_function('errorCase.status().active || errorCase.status().error')
                     state = page.evaluate('errorCase.status()')
                     assert not state['error'] and state['modal'] and state['focus'] == 'OK', state
-                    assert state['title'] == shutdown_title and state['body'] == shutdown_prefix + detail.replace('%s', 'Pouncer'), state
+                    assert state['title'] == shutdown_title and state['body'] == shutdown_prefix + detail.replace('%s', cat), state
                     assert state['shellCount'] == 4 and state['applicationCount'] == 14 + index, state
                     modal = page.get_by_role('alertdialog', name=shutdown_title)
                     assert modal.get_by_role('button').count() == 1

@@ -29,12 +29,17 @@ export function createNativePetMating(world){
   return createNativePetPeerRelationshipUpdate(world).child(a,t,slot,...args);
  }
  // Explicit player choice applies only to this new conception; never edits existing unborn owners.
- function mate(first,second,{litterSize=null}={}){
+ // Port tool (Tools > Breed, browser-breed-tool.js): mother names which of the two carries the litter. The routine
+ // then skips what belongs to a courtship and a pregnancy that lasts: the gates on the pair's sexes, spaying and
+ // maturity, the MATE history records, the durable save and the conception count. The kind of the pair, the
+ // mother's free state and the whole litter (gametes, genome, LnZ mixing, ancestry) are the original's.
+ function mate(first,second,{litterSize=null,mother=null}={}){
   if(litterSize!==null&&(!Number.isInteger(litterSize)||litterSize<1||litterSize>4))throw TypeError('Choose a litter size from 1 to 4, or natural.');
-  return mateTask(first,second,litterSize);
+  if(mother!==null&&mother!==first&&mother!==second)throw TypeError('The chosen mother is one of the pair.');
+  return mateTask(first,second,litterSize,mother);
  }
- function* mateTask(first,second,litterSize){
-  const h=nativeRuntimeMemoryFor(first),bytes=call('getNativePetMatingStackBytes',first,72);if(!h||nativeRuntimeMemoryFor(second)!==h||!(bytes instanceof Uint8Array)||bytes.length!==72)fail('shared actors and72 automatic/argument bytes');
+ function* mateTask(first,second,litterSize,chosen){
+  const chosenFirst=chosen===first,h=nativeRuntimeMemoryFor(first),bytes=call('getNativePetMatingStackBytes',first,72);if(!h||nativeRuntimeMemoryFor(second)!==h||!(bytes instanceof Uint8Array)||bytes.length!==72)fail('shared actors and72 automatic/argument bytes');
   const raw=h.registerStackStorage(bytes),views=createNativeHeapRecordViews(h,raw),dv=new DataView(raw.buffer,raw.byteOffset,raw.length);for(const o of[16,28,40,52,64,68])views.pointers.add(o);const p=at=>h.readPointer(raw,at),put=(at,x)=>h.writePointer(raw,at,x),word=(at,x)=>dv.setInt32(at,x|0,true),read=at=>dv.getInt32(at,true),at=(o,n)=>views.record(o,n);
   put(64,first);put(68,second);let stage=-1,mother,release=true;
   const reproduction=createNativeGenomeReproduction(world),lnz=createNativeLnzObjectConstruction(world),identity=createNativePetIdentityInfo(world),adoption=createNativeAncestryParentAdoption(world);
@@ -51,8 +56,8 @@ export function createNativePetMating(world){
    const initialTable=first.execution.field0;raw[59]=0;const species=child(first,initialTable,0x18c,1);second=p(68);if(species!==v(second,0x18c,1))return raw[59];
    //Port switch (native-pigs-bunnies.js): a pig with a pig or a bunny with a bunny; never pig x dog or bunny x cat.
    if(!nativeSamePigBunnyBreed(world,first,second)){if(!low(v(first,0x18))&&!low(v(first,0x14)))return raw[59];if(!low(v(second,0x18))&&!low(v(second,0x14)))return raw[59];}
-   const a=info(first),b=info(second),sex=low(a.flag5bbb0),otherSex=low(b.flag5bbb0); /*Port deviation (original-game/bug-fixes.md): the original compares the two sex bytes; here a pair is two females, whatever value says female*/if(sex===otherSex||low(a.flag5bbb1)||low(b.flag5bbb1))return raw[59];if(!low(v(first,0x48c))||!low(v(second,0x48c)))return raw[59];
-   if(low(info(first).flag5bbb0)){mother=first;put(64,second);}else{mother=second;put(64,first);}put(52,mother);if(!nil(info(mother).field5bb90)||((Number(mother.execution.field4900)<<16)>>16)!==-1)return raw[59];
+   const a=info(first),b=info(second),sex=low(a.flag5bbb0),otherSex=low(b.flag5bbb0); /*Port deviation (petz/pets/bugs/original/sex-byte-other-than-0-or-1-pairs-with-both-sexes.md): the original compares the two sex bytes; here a pair is two females, whatever value says female*/if(chosen===null){if(sex===otherSex||low(a.flag5bbb1)||low(b.flag5bbb1))return raw[59];if(!low(v(first,0x48c))||!low(v(second,0x48c)))return raw[59];}
+   if(chosen===null?low(info(first).flag5bbb0):chosenFirst){mother=first;put(64,second);}else{mother=second;put(64,first);}put(52,mother);if(!nil(info(mother).field5bb90)||((Number(mother.execution.field4900)<<16)>>16)!==-1)return raw[59];
    //Port switch: a pig or bunny saved without LnZ genes (Petz 4 import, switch-off save) gets them as 4bed10 builds them.
    if(nativeSamePigBunnyBreed(world,first,second))for(const x of[first,second])createNativeGenomeStartup(x,world).ensureLnzGenes(info(x).field5bb88);
    stage=0;const paternal=at(16,12),maternal=at(28,12);paternal.field0=null;paternal.field4=0;paternal.field8=0;paternal.field0=alloc(0);const father=p(64);stage=1;invoke('createNativeMatingGamete',reproduction.createGamete,info(father).field5bb88,paternal);
@@ -64,11 +69,11 @@ export function createNativePetMating(world){
    for(let i=0;i<count;i++){const owner=info(mother),father=p(64),value=owner['field'+(0x5bba0+i*4).toString(16)];invoke('createNativePregnancyOffspringAppearance',createNativeLnzOffspringAppearance(world).generate,value,mother,father,at(48,4),at(68,4));}
    const pending=alloc(52);put(40,pending);stage=6;let ancestry=null;if(!nil(pending)){const owner=info(mother),kind=read(48),sex=owner.flag5bb9c;ancestry=identity.constructAncestry(pending,sex,kind);}stage=5;h.bytes(raw,0,16).fill(0);invoke('initializeNativeMatingGuid',createNativeSavedGuid(world).initialize,h.bytes(raw,0,16));const ancestryBytes=h.bytes(ancestry,28,16),ancestryGuid=new DataView(ancestryBytes.buffer,ancestryBytes.byteOffset,16);for(let offset=0;offset<16;offset+=4)ancestryGuid.setInt32(offset,read(offset),true);
    identity.setAncestryBreed(ancestry,p(68));adoption.adoptMother(ancestry,createNativeAncestryCopy(world).clone(info(mother).field5bbb4));const savedFather=p(64);adoption.adoptFather(ancestry,createNativeAncestryCopy(world).clone(info(savedFather).field5bbb4));info(mother).field5bb94=ancestry;
-   const history=createNativePetInteractionHistory(world);invoke('recordNativeMatingHistory',history.record,info(savedFather).field5bb78,0x4d415445,1,60);invoke('recordNativeMatingHistory',history.record,info(mother).field5bb78,0x4d415445,1,60);
-   const saveTable=mother.execution.field0;if(world.saveNativeMatingPet===undefined&&!getNativeBreedVtableEvidence(saveTable)&&![0x5b7e28,0x5b88c0,0x5b92d8].includes(saveTable?.address))fail('known Pet914 table');const operation=world.saveNativeMatingPet===undefined?createNativeLivePetSave(world).save(mother):world.saveNativeMatingPet(mother,saveTable);if(!operation||typeof operation.next!=='function')fail('save generator');const saved=yield* operation;if(typeof saved!=='boolean'&&!Number.isInteger(saved))fail('save result byte');raw[59]=Number(saved)&255;
+   if(chosen===null){const history=createNativePetInteractionHistory(world);invoke('recordNativeMatingHistory',history.record,info(savedFather).field5bb78,0x4d415445,1,60);invoke('recordNativeMatingHistory',history.record,info(mother).field5bb78,0x4d415445,1,60);}
+   if(chosen!==null)raw[59]=1;else{const saveTable=mother.execution.field0;if(world.saveNativeMatingPet===undefined&&!getNativeBreedVtableEvidence(saveTable)&&![0x5b7e28,0x5b88c0,0x5b92d8].includes(saveTable?.address))fail('known Pet914 table');const operation=world.saveNativeMatingPet===undefined?createNativeLivePetSave(world).save(mother):world.saveNativeMatingPet(mother,saveTable);if(!operation||typeof operation.next!=='function')fail('save generator');const saved=yield* operation;if(typeof saved!=='boolean'&&!Number.isInteger(saved))fail('save result byte');raw[59]=Number(saved)&255;}
    if(!low(raw[59])){const owner=info(mother),value=owner.field5bb90;if(!nil(value)){destroyGenome(value);free(value);owner.field5bb90=null;}views.pointers.delete(64);word(64,0);while(read(64)<4){const owner=info(mother),value=owner['field'+(0x5bba0+read(64)*4).toString(16)];if(!nil(value)){destroyLnz(value);free(value);owner['field'+(0x5bba0+read(64)*4).toString(16)]=null;}word(64,read(64)+1);}}
    const name=p(68);stage=2;if(!nil(name)){free(name);put(68,null);}const maternalBase=p(28);void read(32);stage=1;if(!nil(maternalBase)){free(maternalBase);put(28,null);}const paternalBase=p(16);void read(20);stage=0;if(!nil(paternalBase))free(paternalBase);const result=raw[59];stage=-1;
-   if(low(result)){const shell=call('getShlGlobals'),before=shell.field20;shell.field20=(before+1)|0;const live=call('getShlGlobals'),value=h.bytes(live,0x20,4);invoke('writeNativeMatingConceptionOption',createNativeOptionWriting(world).write,world.global6658d0,'Number Conceptions',value,4,3);}return raw[59];
+   if(low(result)&&chosen===null){const shell=call('getShlGlobals'),before=shell.field20;shell.field20=(before+1)|0;const live=call('getShlGlobals'),value=h.bytes(live,0x20,4);invoke('writeNativeMatingConceptionOption',createNativeOptionWriting(world).write,world.global6658d0,'Number Conceptions',value,4,3);}return raw[59];
   }catch(error){if(Number.isInteger(error?.nativeCode)&&stage>=0&&stage<7){unwind();catchBody();}release=Number.isInteger(error?.nativeCode);throw error;}finally{if(release)h.releaseStackStorage(raw);}
  }
  return{mate,child};

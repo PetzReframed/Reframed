@@ -88,7 +88,7 @@ export const BROWSER_GENERAL_OPTIONS_SOUND=Object.freeze([0x3f8,0x401,0x403]);
 // Auto Save Photos and Include Background In Photos: the Petz Photo dialog owns them.
 export const BROWSER_GENERAL_OPTIONS_CAMERA=Object.freeze([0x3fa,0x402]);
 // The pet rules of the port (the two neglect switches, Cats hunt and eat mice, Petz grow up while game is closed):
-// their boxes are in Options > Behavior Options' Reframed sections since 2026-11-22 (browser-behavior-panel.js), not
+// their boxes are in Options > Behavior Options' Reframed sections (browser-behavior-panel.js), not
 // in this dialog. Their services and storage keys stay here unchanged; their control keys are Behavior Options'
 // (the server still accepts the earlier menu.options.general_options.* names, runtime_config.py RENAMED_CONTROLS).
 export const BROWSER_NEGLECT_PUT_AWAY_CONTROL='menu.options.behavior_options.neglect_put_away';

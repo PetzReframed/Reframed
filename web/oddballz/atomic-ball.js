@@ -2,6 +2,7 @@ import {clearOddballzFilmstrip,oddballzFilmstripIdle,oddballzSpriteEdges,queueOd
 import {playOddballzPhysicalSound,prepareOddballzPhysicalSound,stopOddballzPhysicalSound} from './physical-owner.js';
 import {clampOddballzCatScale} from './states.js';
 import {oddballzCreatureFor,oddballzOfType,oddballzUnits,tellOddballzCreatures} from './units.js';
+import {oddballzLinkedOf} from './toy-copies.js';
 
 const word=n=>n<<16>>16;
 const targets=[8,9,10,11,12,13,16,17,18,20,21,22,24,25,27,29];
@@ -85,14 +86,18 @@ export function tickOddballzAtomicBall(ball,w){
  if(ball.holder===null){
   if(shell.rightDouble[0]&&contains(ball.rect,shell.x[0],shell.y[0]))shell.field4=2;
   const after=rightward(ball.angle);
-  if(before!==after)w.resolveSprite(28).activate(w,Number(before));
+  // Port addition (toy-copies.js): among copies the Quark flashes at this ball; own is nothing for the one ball.
+  const own=w.copiedToys?ball:undefined;
+  // This ball's own Quark where each copy has one; the stage's Quark otherwise, looked up when it is wanted.
+  const quark=()=>oddballzLinkedOf(ball)??w.resolveSprite(28);
+  if(before!==after)quark().activate(w,Number(before),own);
   const valence=shell.atomicValence,limit=4*(valence===1?.5:valence-1);
   if(ball.speed>limit)ball.friction=.95;
   else if(ball.speed>.5){ball.speed+=.5;ball.friction=1;}
   if(!ball.held&&!ball.heldRight)steer(ball,w);
   if(ball.held)growCat(ball,w);
   if(ball.field7f73>200){
-   ball.field7f73=0;w.resolveSprite(28).activate(w,Number(after));stopOddballzPhysicalSound(ball);
+   ball.field7f73=0;quark().activate(w,Number(after),own);stopOddballzPhysicalSound(ball);
    for(const id of [77,79]){
     const request=prepareOddballzPhysicalSound(ball,id);request.loop=3;ball.sound.admit(request,shell);
    }

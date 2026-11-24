@@ -64,6 +64,12 @@ class RuntimeConfigTests(unittest.TestCase):
   self.assertEqual(config['disabled'],['menu.options.behavior_options.cats_eat_mice','menu.options.behavior_options','command.61207'])
   # A General Options control that did not move keeps its name.
   self.assertEqual(self.load('PETZ_UI_HIDDEN=menu.options.general_options.weather_fast')['hidden'],['menu.options.general_options.weather_fast'])
+ def test_tools_breed_keys_and_the_pair_cheat_keys_are_kept_as_written(self):
+  # Tools > Breed took the place of Cheat Options' Love and Make pregnant. Their keys are not renamed: the menu reads
+  # the two exact keys beside its own (browserBreedState, web/shared/browser-application-menu-platform.js).
+  keys=['menu.tools','menu.tools.breed','command.61208','menu.options.cheat_options.love','menu.options.cheat_options.make_pregnant']
+  config=self.load('PETZ_UI_HIDDEN='+','.join(keys[:3])+'\nPETZ_UI_DISABLED='+','.join(keys[3:]))
+  self.assertEqual((config['hidden'],config['disabled']),(keys[:3],keys[3:]))
  def test_loading_indicator_control(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=toolbar.loading_indicator')['hidden'],['toolbar.loading_indicator'])
   with self.assertRaises(ValueError):self.load('PETZ_UI_HIDDEN=toolbar.loading_spinner')

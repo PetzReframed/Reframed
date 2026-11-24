@@ -21,7 +21,7 @@ from tests.petz.check_browser_native_options import start, menu, unlock_supporte
 from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.petz.fixture_pets import fixture_pet_path
-from tests.petz.native_application_context import native, application_worker
+from tests.petz.native_application_context import native, application_worker, pair_cheat
 from tests.petz.native_case_admission_browser import admit_native_case_pet
 from tests.petz.check_browser_native_pet_portrait import LIVE, STORED, PALETTE4, check_picture
 
@@ -144,7 +144,8 @@ PAIR_FIXTURE='/tests/petz/native-browser-cheat-fixture.js'
 
 def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=None):
     """Both saved test cats: needs, personality, mini-game, certificate, spay,
-    Love and Make pregnant through the panel; Save pets and a fresh page keep
+    through the panel, Love and Make pregnant through the cheat service (the
+    window has no button for them); Save pets and a fresh page keep
     every value; Speed up and Finish, then the ordinary birth. With grow,
     Retake all pictures gives the mother the combined picture and saves it with
     the newborn pictures; Grow up takes every newborn to the Juvenile age, and
@@ -222,6 +223,9 @@ def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=N
         def live(name):return next(p for p in nat('(R,C)=>C.inspectCheats(R)')['pets'] if p['name']==name)
         def act(node,label):node.get_by_role('button',name=label,exact=True).click();settled()
         def choose(node,label,value):node.get_by_label(label,exact=True).select_option(str(value))
+        # Love ('love') or Make pregnant ('make-pregnant') for the female and the male cat, through the cheat service,
+        # then Refresh, so the open window shows what changed. Returns the service's message.
+        def pair(node,action):message=pair_cheat(page,action,ids['Jeep'],ids['Pouncer'],fixtures=PAIR_FIXTURE);act(node,'Refresh');return message
 
         for name,data in originals.items():
             page.locator('input[type=file]').set_input_files({'name':name+'.pet','mimeType':'application/octet-stream','buffer':data})
@@ -258,9 +262,9 @@ def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=N
                     for key in ('female','ancestryFemale','spayed','guid','pregnant','offspringCount','conceptionTime','pregnancySeed','unbornOwners','children'):
                         assert saved[key]==p[key],(name,key,saved,p)
             initial=record('reproductive-initial')
-            choose(cheat,'Pet',ids['Jeep']);choose(cheat,'Partner',ids['Pouncer'])
+            choose(cheat,'Pet',ids['Jeep'])
             assert cheat.get_by_role('button',name='Stop pregnancy',exact=True).is_disabled()
-            act(cheat,'Make pregnant');pregnant=record('reproductive-before-stop')
+            pair(cheat,'make-pregnant');pregnant=record('reproductive-before-stop')
             assert pregnant['Jeep']['pregnant'],pregnant
             owned=remember();assert len(owned)==pregnant['Jeep']['offspringCount']+2,owned
             act(cheat,'Stop pregnancy');freed=retired();stopped=record('reproductive-stopped',retired=freed)
@@ -272,8 +276,8 @@ def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=N
             dismiss(cheat);saved=save(stopped);record('reproductive-stop-saved',saved=saved);verify_fields(stopped,saved)
             # Re-create only the pregnancy required to exercise Swap's native
             # cleanup route. No delivery, birth, trait or RNG manipulation.
-            cheat=panel();choose(cheat,'Pet',ids['Jeep']);choose(cheat,'Partner',ids['Pouncer'])
-            act(cheat,'Make pregnant');pregnant=record('reproductive-before-swap')
+            cheat=panel();choose(cheat,'Pet',ids['Jeep'])
+            pair(cheat,'make-pregnant');pregnant=record('reproductive-before-swap')
             assert pregnant['Jeep']['pregnant'],pregnant
             owned=remember();assert len(owned)==pregnant['Jeep']['offspringCount']+2,owned
             act(cheat,'Swap sex');freed=retired();swapped=record('reproductive-mother-swapped',retired=freed)
@@ -307,17 +311,17 @@ def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=N
             for name,data in originals.items():assert fixture_pet_path(name).read_bytes()==data,'Original installation file changed'
             print(json.dumps({'stage':'cheat-reproductive-accepted','runtime':runtime,'closed':closed}),flush=True)
             return {'runtime':runtime,'evidence':evidence,'closed':closed}
-        choose(cheat,'Pet',ids['Jeep']);choose(cheat,'Partner',ids['Pouncer'])
+        choose(cheat,'Pet',ids['Jeep'])
         choose(cheat,'Need',3);cheat.get_by_label('Need value (0–100)',exact=True).fill('25');act(cheat,'Set need')
         trait=77 if before['Jeep']['personality'][0]!=77 else 78
         choose(cheat,'Personality trait',0);cheat.get_by_label('Trait value (0–100)',exact=True).fill(str(trait));act(cheat,'Set trait')
         choose(cheat,'Mini-game',1);cheat.get_by_label('Wins',exact=True).fill('2');cheat.get_by_label('Games played',exact=True).fill('5');act(cheat,'Set results')
         if not before['Jeep']['certificate']:act(cheat,'Award certificate')
-        act(cheat,'Love');loved={n:live(n) for n in ('Pouncer','Jeep')}
+        pair(cheat,'love');loved={n:live(n) for n in ('Pouncer','Jeep')}
         for a,b in (('Jeep','Pouncer'),('Pouncer','Jeep')):
             row=next(r for r in loved[a]['affinities'] if r['guid']==loved[b]['guid'])
             assert row['temporary']==[2,4] and row['selected']==1,(a,row);assert loved[a]['needs'][:2]==[80,80],loved[a]
-        act(cheat,'Make pregnant');assert 'now pregnant' in cheat.locator('[role=status]').first.inner_text()
+        assert 'now pregnant' in pair(cheat,'make-pregnant')
         pregnant=live('Jeep');assert pregnant['pregnant'] and 1<=pregnant['offspringCount']<=4,pregnant
         durable=nat('(R,C)=>C.durableCheats(R)');assert durable['Jeep.pet']['pregnant'] and durable['Jeep.pet']['conceptionTime']==pregnant['conceptionTime'],'Mate saves the mother itself'
         choose(cheat,'Advance by',86400);act(cheat,'Speed up pregnancy');sped=live('Jeep');assert sped['conceptionTime']==pregnant['conceptionTime']-86400,sped

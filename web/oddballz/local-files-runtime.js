@@ -11,7 +11,7 @@
 //   (oddballz.popBoxFilesUnavailable) and never deleted; the box never gets bytes that are not the stored song's.
 // - Add Song (pop-box-tunes.js addSong, through scene.addPopBoxSong) stores a new song here and answers the file the
 //   store keeps, which the box plays at once.
-// - The songs a player added before 2026-11-22 are in a row of the game's own database (storage.js takePopBoxImport).
+// - The songs a player added with an earlier build are in a row of the game's own database (storage.js takePopBoxImport).
 //   A start still reads that row, after the store, for every name the store did not give: nothing depends on the move.
 //   The move itself (migrateOddballzPopBoxSongs) runs in the background a while after a start, one song at a time: the
 //   song is put in the store byte for byte under its own name, read back from there (which rebuilds a package and

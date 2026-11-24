@@ -8,13 +8,12 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
-from tests.petz.check_browser_native_scene_soak import Session
+from tests.petz.check_browser_native_scene_soak import Session,build_session_pets
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_back_yard_butterfly import checkpoint_observer as base_checkpoint_observer
 from tests.petz.check_browser_native_options import menu
 from tests.petz.check_browser_native_back_yard_hole_checkpoint import start_reloaded_session,accept_capture
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.fixture_pets import FIXTURE_PETS
 ROOT=Path(__file__).resolve().parents[2]
 TRACE="(R,C,G)=>G.__yardCheckpoint??null"
 LOAD_TRACE="(R,C,G)=>G.__yardHoleLoads??[]"
@@ -107,12 +106,13 @@ def load_observer(source):
     new='const restored='+old+"if(text(heap.bytes(area,0x32a,260))==='Back Yard'){const s=restored?.execution;(globalThis.__yardHoleLoads??=[]).push({point:[x,y],canonical:!!s&&yardIsNativeHoleTable(s.field0),id:s?s.field3694&65535:null,properties:s?Array.from({length:37},(_,i)=>s['field'+(0x3ac4+i*4).toString(16)]):[],rect:s?[s.field140,s.field144,s.field148,s.field14c]:null,filmPath:s?text(s.field3c24.field148.name):null,frame:s?s.field3c24.field112:null,depthFrames:s?s.field3c78:null});}"
     return "import {isNativeHoleTable as yardIsNativeHoleTable} from './native-sprite-hole.js';\n"+source.replace(old,new)
 
-def run(browser,origin,out,proof,runtime,controlled_target=False):
+def run(browser,origin,out,proof,runtime,controlled_target=False,pet=None):
+    # pet: the file name of the built male dog, which the session imports.
     result={'status':'running','limitations':['Pet-held stock may leave Area-owned stock rows; this strict scenario then fails acceptance with raw evidence, not a game-bug diagnosis.'],'setup':('Explicit canonical MakeHoleHere at [150,400], then selected GoalDigUpSprite target; not natural target creation' if controlled_target else 'Explicit selected GoalDigUpSprite; not an unforced/public natural dig'),'budget':{**BUDGET,'speed':'default'},'samples':[]};s=None;closed=False
     def save(): (out/'evidence.json').write_text(json.dumps(result,indent=2,default=str))
     try:
         print(json.dumps({'stage':'session-start','runtime':runtime}),flush=True)
-        s=Session(browser,origin,runtime,['Chip.pet'],lambda line:print(line,flush=True))
+        s=Session(browser,origin,runtime,[pet],lambda line:print(line,flush=True))
         assert s.runtime==runtime;s.admit_all(1);s.rest();s.go('Back Yard');s.rest()
         print(json.dumps({'stage':'back-yard-ready','runtime':runtime}),flush=True)
         result['entry']=s.state();assert any(p['inCurrentArea'] and p['adopted'] for p in result['entry']['pets']),result['entry']
@@ -251,8 +251,9 @@ def run(browser,origin,out,proof,runtime,controlled_target=False):
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--controlled-target',action='store_true');parser.add_argument('--runtime',choices=('main','worker'),default='worker');parser.add_argument('--evidence-prefix',default='local/back-yard-selected-hole-worker-attempt1');args=parser.parse_args()
     out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
+    pet=build_session_pets(['maleDog'],out/'pets')[0]['file'] # the male dog is built for the run and imported from here
     def hashes():
-        files=[p for base in (ROOT/'web',ROOT/'build/resources/petz/native-application') for p in base.rglob('*') if p.is_file()]+list((ROOT/'build/resources/petz').glob('*fonts*.json'))+list((ROOT/'tests').rglob('*.py'))+[ROOT/'tests/petz/native-back-yard-selected-dig-fixture.js']+list((ROOT/'server').rglob('*.py'))+[FIXTURE_PETS/'Chip.pet']
+        files=[p for base in (ROOT/'web',ROOT/'build/resources/petz/native-application') for p in base.rglob('*') if p.is_file()]+list((ROOT/'build/resources/petz').glob('*fonts*.json'))+list((ROOT/'tests').rglob('*.py'))+[ROOT/'tests/petz/native-back-yard-selected-dig-fixture.js']+list((ROOT/'server').rglob('*.py'))+[pet]
         return{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
     app=checkpoint_observer((ROOT/'web/petz/browser-native-application.js').read_text(encoding='utf-8')).encode();host=load_observer((ROOT/'web/petz/native-host-saved-objects.js').read_text(encoding='utf-8')).encode()
     fixture=(ROOT/'tests/petz/native-back-yard-selected-dig-fixture.js').read_text(encoding='utf-8').replace("from '../../web/","from '/").encode()
@@ -271,7 +272,7 @@ def main():
     try:
         with sync_playwright() as p:
             browser=p.chromium.launch(channel='msedge',headless=True)
-            try:status=run(browser,f'http://127.0.0.1:{server.server_port}',out,proof,args.runtime,args.controlled_target)
+            try:status=run(browser,f'http://127.0.0.1:{server.server_port}',out,proof,args.runtime,args.controlled_target,pet.name)
             finally:browser.close()
     finally:
         server.shutdown();server.server_close();proof['after']=hashes();proof['changedSource']=[p for p,h in proof['before'].items() if proof['after'].get(p)!=h];(out/'provenance.json').write_text(json.dumps(proof,indent=2))

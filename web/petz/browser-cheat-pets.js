@@ -19,7 +19,7 @@ import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 import {nativePigsBunniesOn} from './native-pigs-bunnies.js';
 import {createBrowserCheatNeglect,BROWSER_CHEAT_NEGLECT_ACTIONS,browserCheatLeave} from './browser-cheat-neglect.js';
 
-// Biorhythms in the saved channel order (formats/save-formats.md); age (8) is Set age.
+// Biorhythms in the saved channel order (petz/formats/save-formats.md); age (8) is Set age.
 export const BROWSER_CHEAT_NEEDS=Object.freeze(['Energy','Fullness','Fatness','Sickness','Catnip effect','Fleas','Breeding drive','Neglect']);
 // PetzInfo +5bc44: a wins / played pair per game, in the Petz Profile's order
 // (string 0x1bdd); Mr Bonez 58e4b0 adds a win to +5bc4c and a game to +5bc50.
@@ -35,6 +35,21 @@ export const BROWSER_CHEAT_PREGNANCY_STEPS=Object.freeze([3600,21600,43200,86400
 export const BROWSER_CHEAT_GROWTH_STAGES=Object.freeze([0,6,12,30]);
 // Pig and Bunny use their Petz 4 life-stage words (string 1100: Piglet, Baby-Bunny).
 const stageName=(i,species)=>['Newborn','Infant',species==='dog'?'Puppy':species==='cat'?'Kitten':species==='pig'?'Piglet':species==='bunny'?'Baby-Bunny':'Juvenile','Adult'][i];
+const nil=x=>x===null||x===0,heapOf=x=>nativeRuntimeMemoryFor(x),same=(a,b)=>!nil(a)&&!nil(b)&&heapOf(a)===heapOf(b)&&heapOf(a).token(a)===heapOf(b).token(b);
+// A later sibling's own GUID, as the next launch gives it. Siblings born together keep the GUID that child creation
+// (57eb70) gave the litter until the next launch registers them (4d96ac): there the duplicate repair (4d9190) finds
+// the earlier sibling's row first, the file times are equal (one mother file), so the later sibling gets a new GUID
+// (46cfa0) in its row and ancestry +1c, and +9bc takes the QueryPerformanceCounter low DWORD. child: its PetzInfo.
+// Also used by Tools > Breed (browser-breed-tool.js), whose kids are saved on their own at once.
+export function renewNativeSiblingGuid(world,child){
+ const rows=world.global66aa04,heap=heapOf(child),guid=heap.bytes(child.field5bbb4,0x1c,16);
+ let row=0;for(;row<rows;row++)if(same(heapOf(world.global66aa10).readPointer(world.global66aa10,row*16+12),child))break;
+ if(row===rows)throw Error('A newborn has no registry row.');
+ const counter=heap.registerStackStorage(new Uint8Array(8));
+ try{world.queryPerformanceCounter(heap.bytes(counter,0,8));const identity=heapOf(world.global66aa00).bytes(world.global66aa00,row*0x430+0x320,16);(world.initializeNativeSavedGuid46cfa0??createNativeSavedGuid(world).initialize).call(world,identity);
+  const a=new DataView(identity.buffer,identity.byteOffset,16),b=new DataView(guid.buffer,guid.byteOffset,16);for(let k=0;k<16;k+=4)b.setUint32(k,a.getUint32(k,true),true);heap.bytes(child,0x9bc,4).set(heap.bytes(counter,0,4));}
+ finally{heap.releaseStackStorage(counter);}
+}
 
 // Deliberate player cheats. Preserve native owners and save format: Trait+10
 // (45b590) changes needs/growth, 57da00 rebuilds growth geometry, and 57eb30
@@ -43,7 +58,7 @@ const stageName=(i,species)=>['Newborn','Infant',species==='dog'?'Puppy':species
 // its own durable save, through drive) and the writes of the courtship stage
 // in ModifyCourtshipStage 52a630.
 export function createBrowserCheatPets(world,{pets,manager,drive=null}){
- const nil=x=>x===null||x===0,traits=createNativePetBiorhythmUpdate(world),mating=createNativePetMating(world);
+ const traits=createNativePetBiorhythmUpdate(world),mating=createNativePetMating(world);
  const text=bytes=>new TextDecoder('windows-1252').decode(bytes.subarray(0,bytes.indexOf(0)<0?bytes.length:bytes.indexOf(0)));
  const clock=actor=>world.getPettingGoalTime===undefined?world.nextUnixTime(null):world.getPettingGoalTime(actor);
  // GoalDescriptor +5bb84 (genome 532a90): +4 the 22 32-byte DataValues, +8 their count.
@@ -150,25 +165,13 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   if(!(Number(saved)&255))throw Error(nil(mother.info.field5bb90)?`${mother.row.name} could not be made pregnant; her pregnancy could not be saved.`:'The pregnancy was not created.');
   return `${mother.row.name} is now pregnant by ${father.row.name} with ${mother.info.field5bb8c} unborn. The pregnancy has been saved.`;
  }
- const heapOf=x=>nativeRuntimeMemoryFor(x),same=(a,b)=>!nil(a)&&!nil(b)&&heapOf(a)===heapOf(b)&&heapOf(a).token(a)===heapOf(b).token(b);
- // Siblings born together keep the GUID that child creation (57eb70) gave the
- // litter until the next launch registers them (4d96ac): there the duplicate
- // repair (4d9190) finds the earlier sibling's row first, the file times are
- // equal (one mother file), so the later sibling gets a new GUID (46cfa0) in its
- // row and ancestry +1c, and +9bc takes the QueryPerformanceCounter low DWORD.
+ // Every later sibling of a litter born together gets its own GUID (renewNativeSiblingGuid).
  function repairSiblingGuids(mother){
-  const rows=world.global66aa04,seen=[];let repaired=0;
+  const seen=[];let repaired=0;
   for(let i=0;i<4;i++){
    const child=mother['field'+(0x5bc10+i*16).toString(16)];if(nil(child))continue;
-   const heap=heapOf(child),guid=heap.bytes(child.field5bbb4,0x1c,16),earlier=seen.some(g=>g.every((b,k)=>b===guid[k]));
-   if(earlier){
-    let row=0;for(;row<rows;row++)if(same(heapOf(world.global66aa10).readPointer(world.global66aa10,row*16+12),child))break;
-    if(row===rows)throw Error('A newborn has no registry row.');
-    const counter=heap.registerStackStorage(new Uint8Array(8));
-    try{world.queryPerformanceCounter(heap.bytes(counter,0,8));const identity=heapOf(world.global66aa00).bytes(world.global66aa00,row*0x430+0x320,16);(world.initializeNativeSavedGuid46cfa0??createNativeSavedGuid(world).initialize).call(world,identity);
-     const a=new DataView(identity.buffer,identity.byteOffset,16),b=new DataView(guid.buffer,guid.byteOffset,16);for(let k=0;k<16;k+=4)b.setUint32(k,a.getUint32(k,true),true);heap.bytes(child,0x9bc,4).set(heap.bytes(counter,0,4));}
-    finally{heap.releaseStackStorage(counter);}repaired++;
-   }
+   const guid=heapOf(child).bytes(child.field5bbb4,0x1c,16);
+   if(seen.some(g=>g.every((b,k)=>b===guid[k]))){renewNativeSiblingGuid(world,child);repaired++;}
    seen.push(guid.slice());
   }
   return repaired;
@@ -317,5 +320,5 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   }
   throw Error('Unknown pet cheat action.');
  }
- return{snapshot,apply,stored:neglect.stored,owned:neglect.owned,remove:neglect.remove}; //owned, remove: File > Local Files' Petz folder (browser-local-files-pets.js)
+ return{snapshot,apply,live,stored:neglect.stored,owned:neglect.owned,remove:neglect.remove}; //owned, remove: File > Local Files' Petz folder (browser-local-files-pets.js); live: the pets out, for Tools > Breed (browser-breed-tool.js)
 }

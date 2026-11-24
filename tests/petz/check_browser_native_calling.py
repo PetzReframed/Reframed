@@ -1,4 +1,4 @@
-"""Call the saved cat with a real double-click on the production page.
+"""Call a cat built for the run with a real double-click on the production page.
 
 Uses isolated browser storage, original Intro and Case admission. Passive reads
 wait for a listening native goal and observe Event47 (Empty,cursor), Goal28,
@@ -18,7 +18,9 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.native_case_admission_browser import admit_native_case_pet
-from tests.petz.check_browser_native_goto import SAVED_PET, PET, AREA, SNAPSHOT, travel
+from tests.petz.check_browser_native_goto import built_cat, PET, AREA, SNAPSHOT, travel
+# The file of the cat built for the run; main() builds it under --out.
+CAT_FILE = None
 
 from tests.petz.check_browser_native_carrying import ACTOR, PAGE
 
@@ -32,7 +34,7 @@ OBSERVE = """async(R,C,G)=>{const {nativePetEventRow}=await import('/petz/native
  G.Error.stackTraceLimit=Infinity;G.callObservation=null;
  const original=world.dispatchWorldSpriteUpdateTask;
  world.dispatchWorldSpriteUpdateTask=function*(actor,receiver,phase,...args){
-  const observe=phase===8&&(actor.execution.field3694&65535)===3004&&G.callObservation;
+  const observe=phase===8&&isCat(actor)&&G.callObservation;
   if(observe){const q=actor.execution.field4b48;for(let i=0;i<q.field4;i++){const row=nativePetEventRow(q.field0,i);if(row.field4===0x2f)observe.events.push({empty:row.field8.fieldc===world.global66acf8,cursor:row.field18.fieldc===world.global66a338});}}
   const result=yield* original.call(this,actor,receiver,phase,...args);
   if(observe&&manager.actors.slice(0,manager.actorCount).includes(actor)){
@@ -48,7 +50,7 @@ BEGIN = """(R,C,G,spot)=>{""" + ACTOR + """const s=a.execution;G.callObservation
 
 
 def run(browser, origin, runtime):
-    original_hash = hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest()
+    original_hash = hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest()
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     try:
         page = context.new_page()
@@ -76,7 +78,7 @@ def run(browser, origin, runtime):
 
         tick = lambda: page.evaluate(SNAPSHOT)['tick']
         ticks = lambda count: poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', tick() + count)
-        page.locator('input[type=file]').set_input_files(SAVED_PET)
+        page.locator('input[type=file]').set_input_files(CAT_FILE)
         page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
         page.get_by_role('button', name='Run', exact=True).click()
         intro = []
@@ -173,7 +175,7 @@ def run(browser, origin, runtime):
         assert 28 in out['result']['goals'], out
         assert out['result']['closest'] < 60 and out['result']['startDistance'] > 200, out
         assert not errors, errors
-        assert hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest() == original_hash
+        assert hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest() == original_hash
         out['originalUnchanged'] = True
         out['endTick'] = tick()
         return out
@@ -182,9 +184,12 @@ def run(browser, origin, runtime):
 
 
 def main():
+    global CAT_FILE
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
+    parser.add_argument('--out', type=Path, default=Path(__file__).resolve().parents[2] / 'local' / 'calling', help='folder for the cat built for the run')
     args = parser.parse_args()
+    CAT_FILE = built_cat(args.out)
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
 
     class Handler(base):

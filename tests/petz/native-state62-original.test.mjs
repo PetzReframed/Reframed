@@ -4,7 +4,7 @@ import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-con
 import {createNativePlanSwatSprite} from '../../web/petz/native-plan-swat-sprite.js';
 import {createNativePetState62} from '../../web/petz/native-pet-state62.js';
 
-test('original writable Pouncer enters StateSwatting against an original room pillow using native children',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor})=>{
+test('original writable male cat enters StateSwatting against an original room pillow using native children',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor})=>{
  world.getNativeState62StackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativePetSwattingSelectionStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);world.getNativeCursorMoveStackBytes=n=>new Uint8Array(n).fill(0xa5);
  assert.equal(world.invokeNativeState62Virtual,undefined);assert.equal(world.invokeNativeState62ManagerVirtual,undefined);assert.equal(world.invokeNativePetSwattingSelectionVirtual,undefined);
  const registry=world.global66a810,pillow=heap.pointerWords(registry.field4c).slice(0,registry.field50).find(a=>a?.execution&&nativeFamilyRoomToyKind(a.execution.field0)==='pillow');assert.ok(pillow);

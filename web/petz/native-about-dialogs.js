@@ -151,7 +151,7 @@ export function createNativeAboutDialogs(world){
    const paint=m.bytes(raw,0x34,64),dc=call('beginPaint',h,paint),area=world.global66a820;
    const bitmap=use('getNativeOberonMenuBitmap4ce6c0',(manager,input)=>createNativeOberonMenuBitmap(world).lookup(manager,input),world.global66a810,area.field32a);
    if(!nil(bitmap)){world.nativeAdoptionDialogGdi.drawBitmap(bitmap,h,dc,0x4be,0,0); //41a0a0 returns at once for a null bitmap
-    // Original leak repair (original-game/bug-fixes.md, "About Area leaks its icon bitmap on every paint"): 4ce6c0 returns a fresh
+    // Original leak repair (petz/interface/bugs/original/about-area-leaks-its-icon.md, "About Area leaks its icon bitmap on every paint"): 4ce6c0 returns a fresh
     // CreateDIBitmap owner, which 40c140 never deletes; 41a0a0 only borrows it. Retire it once 41a0a0 returns.
     call('deleteObject',bitmap);}
    call('endPaint',h,paint);return 0;

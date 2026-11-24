@@ -16,7 +16,7 @@ def child(a):
   d=next(n for t in pe.DIRECTORY_ENTRY_RESOURCE.entries if t.id==kind for n in t.directory.entries if n.id==id).directory.entries[0].data.struct
   return list(pe.get_data(d.OffsetToData,d.Size))
  raw,dib=resource(5,164),resource(2,511)
- paths=[*ROOT.joinpath('web').rglob('*.js'),FIXTURE,Path(__file__),exe];pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in paths};proof={'before':pins()};result={'status':'running','scope':__doc__,'cases':[]}
+ paths=[*ROOT.joinpath('web').rglob('*.js'),FIXTURE,FIXTURE.with_name('test-pets.js'),Path(__file__),exe];pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in paths};proof={'before':pins()};result={'status':'running','scope':__doc__,'cases':[]}
  (a.out/'checker.py').write_bytes(Path(__file__).read_bytes());(a.out/'fixture.mjs').write_bytes(FIXTURE.read_bytes())
  def save(): (a.out/'evidence.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
  class Handler(SimpleHTTPRequestHandler):

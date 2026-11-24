@@ -12,6 +12,9 @@ import {createBrowserNativeSaveBoundary} from '../../web/petz/browser-native-sav
 import {createBrowserNativeTaskDriver} from '../../web/petz/browser-native-task-driver.js';
 import {createBrowserNativePetPersistence} from '../../web/petz/browser-native-pet-persistence.js';
 import {runNativeTask} from '../../web/petz/native-runtime-continuation.js';
+import {TEST_PETS} from './test-pets.js';
+// The pet whose save the debug step writes: the test male cat, by its file name and its storage key.
+const CAT=TEST_PETS.maleCat.name,CAT_FILE=`\\Adopted Petz\\${CAT}.pet`;
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell=createNativeShellStorage(heap.hostServices.allocateNativePetConstruction(0x764)),views=createNativeHeapRecordViews(heap,heap.hostServices.allocateNativePetConstruction(0x64));views.pointers.add(0);views.pointers.add(0x1c);const application=views.record(0,0x64);application.field1c=heap.hostServices.allocateNativePetConstruction(4);shell.field544=null;
@@ -56,11 +59,11 @@ test('nested save boundaries, cancellation and successful close preserve exclusi
 
 test('real scheduled native task commit cannot deliver the paused queued timer as an extra step',async()=>{
  const f=fixture();f.loop.dispose();let now=0,running=false,inputHeld=false,commit,notify;const committed=new Promise(resolve=>notify=resolve),messages=createBrowserMessagePlatform(f.heap,{now:()=>now,schedule:setTimeout,cancel:clearTimeout,getCursorPosition:()=>({x:0,y:0})}),input={suspend(){assert.equal(inputHeld,false);inputHeld=true;return()=>{inputHeld=false;};}};
- Object.assign(f.world,messages.hostServices);f.lifecycle.field34=0;f.world.updateNativeApplication402f30Task=function*(){f.shell.field368++;assert.equal(yield {kind:'write',name:'Pouncer',relativePath:'\\Adopted Petz\\Pouncer.pet',bytes:new Uint8Array([1,2])},true);};const timer=createNativeShellTimer(f.world),hwnd=messages.createWindow(()=>timer.dispatch(f.application));f.shell.field544=hwnd;
+ Object.assign(f.world,messages.hostServices);f.lifecycle.field34=0;f.world.updateNativeApplication402f30Task=function*(){f.shell.field368++;assert.equal(yield {kind:'write',name:CAT,relativePath:CAT_FILE,bytes:new Uint8Array([1,2])},true);};const timer=createNativeShellTimer(f.world),hwnd=messages.createWindow(()=>timer.dispatch(f.application));f.shell.field544=hwnd;
  const start=()=>{running=true;timer.start();},stop=()=>{timer.stop();running=false;},pause=createBrowserDebugPauseBoundary({messages,input,start,stop}),boundary=createBrowserNativeSaveBoundary({container:{inert:false},messages,input,isRunning:()=>running,start,stop}),persistence=await createBrowserNativePetPersistence({store:{loadFiles:async()=>[],commit:()=>new Promise(resolve=>{commit=resolve;notify();})},filesystem:{mountFile:()=>{}},now:()=>1000}),driver=createBrowserNativeTaskDriver({messages,boundary,persistence,onFailure:error=>assert.fail(error)});
  start();now=50;messages.hostServices.peekMessageA(new Uint8Array(28),null,0,0,0);pause.pause();assert.equal(messages.diagnostics().queued,1);
  const operation=pause.run(async()=>{const request=runNativeTask(timer.dispatchTask(f.application));driver.queue(request);await driver.completion(request);});await committed;assert.equal(f.shell.field368,1);await new Promise(resolve=>setTimeout(resolve,15));assert.equal(f.shell.field368,1);assert.equal(messages.diagnostics().queued,1);
- commit({id:1,key:'pouncer.pet',path:'\\Adopted Petz\\Pouncer.pet',stat:{ctime:1,mtime:1}});await operation;await new Promise(resolve=>setTimeout(resolve,15));assert.equal(f.shell.field368,1);assert.equal(messages.diagnostics().queued,1);assert.equal(messages.diagnostics().scheduled,false);assert.equal(inputHeld,true);pause.resume();messages.dispose();
+ commit({id:1,key:CAT.toLowerCase()+'.pet',path:CAT_FILE,stat:{ctime:1,mtime:1}});await operation;await new Promise(resolve=>setTimeout(resolve,15));assert.equal(f.shell.field368,1);assert.equal(messages.diagnostics().queued,1);assert.equal(messages.diagnostics().scheduled,false);assert.equal(inputHeld,true);pause.resume();messages.dispose();
 });
 
 test('synchronous native timer faults use original WndProc recovery; host faults reach application failure once',()=>{

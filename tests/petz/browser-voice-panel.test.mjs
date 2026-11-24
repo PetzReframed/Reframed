@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserVoicePanel} from '../../web/petz/browser-voice-panel.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {TEST_PETS} from './test-pets.js';
 
 function fixture(messages){
  const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{CSSStyleSheet:class{replaceSync(){}}}};
@@ -72,8 +73,8 @@ test('Voice partial catalog retains English defaults and subscription/keyboard b
 
 test('Voice standalone English output keeps original words and optional suffixes',()=>{
  const f=fixture();assert.equal(f.status(),'Voice commands are off.');assert.ok(f.button('Close'));
- f.update({enabled:true,engine:'ready',mic:'on',focus:'Pouncer',transcript:'sit',matches:[{text:'sit'}],milliseconds:500,practice:{target:{text:'come'},message:'Again'}});
- assert.equal(f.status(),'Listening. Voice focus: Pouncer.');assert.ok(f.find('p','Heard “sit” → sit (0.50 s)'));assert.ok(f.find('p','Try speaking the word: come\nAgain'));f.api.dispose();
+ f.update({enabled:true,engine:'ready',mic:'on',focus:TEST_PETS.maleCat.name,transcript:'sit',matches:[{text:'sit'}],milliseconds:500,practice:{target:{text:'come'},message:'Again'}});
+ assert.equal(f.status(),`Listening. Voice focus: ${TEST_PETS.maleCat.name}.`);assert.ok(f.find('p','Heard “sit” → sit (0.50 s)'));assert.ok(f.find('p','Try speaking the word: come\nAgain'));f.api.dispose();
 });
 
 test('Voice caption uses catalog text and preserves Close subscription and focus',()=>{

@@ -19,7 +19,7 @@ import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-d
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 import {castNativeStartupArea} from '../../web/petz/native-pet-startup-world-references.js';
 import {createNativeGoalInsertion} from '../../web/petz/native-goal-insertion.js';
-test('original Chip owned Goal88 progresses through ordinary world updates',context=>runSavedDogWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,descriptor})=>{
+test('original male dog owned Goal88 progresses through ordinary world updates',context=>runSavedDogWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,descriptor})=>{
  world.getNativeSleepGoalStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeSleepOnSpritePlanStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeSleepwalkGoalStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeDropZonePlanStackBytes=n=>new Uint8Array(n).fill(0xa5);
  world.getNativeTurningToAngleStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);
  world.getNativeSleepTogetherPlanStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativePetSleepTogetherGeometryStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);world.getNativeLookAtLoverPlanStackBytes=n=>new Uint8Array(n).fill(0xa5);

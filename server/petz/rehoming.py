@@ -79,7 +79,7 @@ class RehomingConfig:
     adoptions_per_ip: int = 5
     visit_seconds: int = 60
     visits_per_ip: int = 20
-    # The name check of shared pets (server/petz/name_filter.py) and the owner's two optional word files.
+    # The name check of shared pets (server/petz/name_filter.py) and the deployment's two optional word files.
     name_filter: bool = True
     blocked_words: Path | None = None
     allowed_words: Path | None = None

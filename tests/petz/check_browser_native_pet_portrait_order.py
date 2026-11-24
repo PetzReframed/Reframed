@@ -13,6 +13,7 @@ from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_options import menu
 from tests.petz.check_browser_native_snow_decoration import close_observed
 from tests.petz.native_application_context import native, wait_native
+from tests.petz.built_pets import build_pets
 ROOT = Path(__file__).resolve().parents[2]
 MENU_PICTURE = MENU_PICTURE.replace('canvas[data-menu-picture]', '[data-menu-highlight=true] canvas[data-menu-picture]')
 LIVE_METADATA = r'''(R,C,G)=>{const {heap,world,manager}=R.owners;return manager.actors.slice(0,manager.actorCount).flatMap(a=>{try{const s=a.execution,info=s.field4b64,b=heap.bytes(info.field5bbb4.field8);return[{name:String.fromCharCode(...b.subarray(0,b.indexOf(0))),id:s.field3694&65535,partner:(s.field4900<<16)>>16,mother:(s.field4902<<16)>>16,state:s.field3d04,inCurrentArea:s.field3b58?.fieldc===world.global66a820,hostToken:heap.token(s.field3b64),rect:[s.field140,s.field144,s.field148,s.field14c]}];}catch{return [];}});}'''
@@ -35,9 +36,11 @@ class ObservedSession(soak.Session):
   return state
 
 def main():
- parser=argparse.ArgumentParser();parser.add_argument('--runtime',choices=['main','worker'],required=True);parser.add_argument('--pets',type=Path,default=ROOT/'local/pig-bunny/browser/pets');parser.add_argument('--names',nargs='+',default=['Boar','Buck']);parser.add_argument('--out',type=Path,default=ROOT/'local/portrait-order');args=parser.parse_args()
- if not 1<=len(args.names)<=2:parser.error('--names requires one or two names')
+ parser=argparse.ArgumentParser();parser.add_argument('--runtime',choices=['main','worker'],required=True);parser.add_argument('--roles',nargs='+',default=['boar','buck'],help='the test pets (tests/petz/test-pets.js) built for the run, one or two');parser.add_argument('--out',type=Path,default=ROOT/'local/portrait-order');args=parser.parse_args()
+ if not 1<=len(args.roles)<=2:parser.error('--roles requires one or two roles')
  out=args.out/args.runtime;out.mkdir(parents=True,exist_ok=True)
+ # Each pet is built alone; its name and file come from the build.
+ built=[build_pets(out/'pets',role)[0] for role in args.roles];args.pets=out/'pets';args.names=[row['name'] for row in built]
  paths=[args.pets/(n+'.pet') for n in args.names]
  sources=[ROOT/'web'/('shared' if (ROOT/'web'/'shared'/n).is_file() else 'petz')/n for n in ['native-pet-picture.js','native-ballz-drawing.js','native-ballz-storage.js','native-ballz-draw-order.js']]
  pin=lambda files:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}

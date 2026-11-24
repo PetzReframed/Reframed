@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {ODDBALLZ_UPDATE_MS} from '../../web/oddballz/creature.js';
 import {sweepEggPresent,sweepTreePresent} from './oddballz-response-sweep-fixture.mjs';
 import {buildSoakSchedule,createSoakPlayer,readSoakStateNames,soakCreatureProblem} from './oddballz-soak-fixture.mjs';
-import {hatchAll,takeOutEgg,unitsFingerprint,unitsPlaypen,unitsProblem,unitsState,UNITS_DROPS,UNITS_EGGS} from './oddballz-units-stage-fixture.mjs';
+import {hatchAll,takeOutEgg,toysProblem,unitsFingerprint,unitsPlaypen,unitsProblem,unitsState,UNITS_DROPS,UNITS_EGGS} from './oddballz-units-stage-fixture.mjs';
 import {addOddballzEggCopies,oddballzEggCopySlot,writeOddballzEggCopies,ODDBALLZ_EGG_COPIES_ROW} from '../../web/oddballz/egg-copies.js';
 
 const SEED=1;
@@ -51,6 +51,9 @@ async function play(t,count,updates,{crate=count,creatures=5}={}){
   // A creature shown without its egg out, a unit whose selection is not its egg, or an egg two units have.
   const wrong=unitsProblem(w);
   if(wrong)stop(update,'validity check of the units',Error(wrong));
+  // A toy that is not listed once for its type, is in no known place, or is held without being its holder's sprite.
+  const toy=toysProblem(w);
+  if(toy)stop(update,'validity check of the toys',Error(toy));
   if(w.crate.out.length>w.crate.most||w.units.length>w.allUnits.length||w.units[0]!==w.allUnits[0])
    stop(update,'validity check of the units',Error(`${w.crate.out.length} eggs out, ${w.units.length} of ${w.allUnits.length} units in play`));
   if(update%256===0&&Date.now()-started>WALL_LIMIT_MS)stop(update,'run (too slow)',Error(`${Date.now()-started} ms of real time`));
@@ -143,6 +146,8 @@ test('Oddballz units play: many creatures out at once hatch and play without a t
    try{stage.step();}catch(error){fail(w.updates,'play',error);}
    const wrong=unitsProblem(w);
    if(wrong)fail(w.updates,'play (validity of the units)',Error(wrong));
+   const toy=toysProblem(w);
+   if(toy)fail(w.updates,'play (validity of the toys)',Error(toy));
   }
   const ms=Date.now()-started;
   // Nobody was lost: every unit has its creature either out or in its egg, and each creature has one eye of each side.

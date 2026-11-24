@@ -51,6 +51,7 @@ class SpongeObserver(unittest.TestCase):
                                      evaluate=lambda js:[] if 'querySelectorAll' in js else {} if 'snapshot()' in js and not '.tick' in js else 1)
                 def native(_page,source,arg=None):
                     calls.append((source,arg))
+                    if 'descriptorRows' in source:return 3004 # the roster's answer to "which cat" when no ID is given
                     if 'No empty native Case slot' in source:return {'x':1,'y':2}
                     if 'return{pets:' in source:return {'pets':[{'id':ident,'flags':0,'info':True}],'slots':[ident,None]}
                     if 'present:' in source:return {'present':True,'out':True,'state':4}
@@ -74,6 +75,7 @@ class SpongeObserver(unittest.TestCase):
                                  keyboard=SimpleNamespace(press=lambda key:clicked.append(key)),
                                  evaluate=lambda js:[] if 'querySelectorAll' in js else {} if 'snapshot()' in js and not '.tick' in js else 1)
             def native(_page,source,arg=None):
+                if 'descriptorRows' in source:return 3004
                 if 'No empty native Case slot' in source:return {'x':1,'y':2}
                 if 'return{pets:' in source:return {'pets':[{'id':3004,'flags':0,'info':True}],'slots':[3004,None]}
                 if 'present:' in source:return next(door)
@@ -90,7 +92,7 @@ class SpongeObserver(unittest.TestCase):
             door=iter([{'present':True,'out':False,'state':13}]+([{'present':True,'out':True,'state':4}] if ending=='out' else [{'present':False,'out':False},{'present':True,'out':True,'state':4}]))
             admissions=[];waited=[]
             page=SimpleNamespace(wait_for_timeout=waited.append)
-            with patch('tests.petz.native_case_admission_browser.native',lambda _page,source,arg=None:next(door)),patch('tests.petz.native_case_admission_browser.admit_native_case_pet',lambda page,poll,pet_id:admissions.append(pet_id) or ('slot','native Case menu command',{})):
+            with patch('tests.petz.native_case_admission_browser.native',lambda _page,source,arg=None:3004 if 'descriptorRows' in source else next(door)),patch('tests.petz.native_case_admission_browser.admit_native_case_pet',lambda page,poll,pet_id:admissions.append(pet_id) or ('slot','native Case menu command',{})):
                 result=admit_native_case_pet_out(page,lambda *a:None)
             self.assertEqual(result[1],'native Case menu command')
             self.assertEqual((admissions,len(waited)),([3004] if ending=='out' else [3004,3004],1))

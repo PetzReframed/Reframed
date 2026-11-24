@@ -5,6 +5,7 @@ const {spawnSync}=await import('node:child_process');
 const {fileURLToPath}=await import('node:url');
 const {observePlayerInteraction}=await import('./native-player-interaction-fixture.js');
 const {verifyNativeLivePetSave}=await import('./native-live-pet-save-fixture.js');
+const {BUILT_PETS}=await import('./native-built-pet-fixture.js');
 const {createBrowserNativeReadFilePlatform}=await import('../../web/petz/browser-native-read-file-platform.js');
 const {createNativeFamilyRoomToyResourcesFromPayload}=await import('../../web/petz/native-family-room-toy-resources.js');
 const {createNativeFamilyRoomToyFactory}=await import('../../web/petz/native-family-room-toy-factory.js');
@@ -26,8 +27,8 @@ const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 // through XSoundPlay (48c680), pushing event 17 and then event 13 every 60
 // updates. The registered MusicBox_behavior goal (filter 26e0) brings the pet to
 // the box. Only the Shell's mouse fields change; production world updates do the rest.
-assert.ok(process.env.PETZ_GAME_DIR,'explicit original installation required');
-const DOG={primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`};
+const NEEDS_GAME={skip:process.env.PETZ_GAME_DIR?false:'Set PETZ_GAME_DIR for original evidence'};
+const DOG={primaryPet:BUILT_PETS.maleDog};
 const observeMusicBox=(context,pet={})=>observePlayerInteraction({skip:reason=>assert.fail(reason),diagnostic:message=>context.diagnostic(message)},async owners=>{
  const {world,heap,actor,descriptor,original,s,rect,step,settle,shell,filesystem,provider,source,start,now}=owners,dog=pet===DOG;
  // Production's module platform list puts the Family Room toy platform (which now
@@ -133,9 +134,9 @@ const observeMusicBox=(context,pet={})=>observePlayerInteraction({skip:reason=>a
  assert.ok(trace.some(row=>row[4]===b.field3c68),'MusicBox_plan runs');
  assert.ok(acted>=0,'the plan plays a downloaded action in the Music Box state');
  assert.equal(verifyNativeLivePetSave({world,heap,actor,descriptor,original,assert}).reloaded,true);
- return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.equal(intent.relativePath,`\\Adopted Petz\\${pet.primaryName??'Pouncer'}.pet`);}};
+ return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.equal(intent.relativePath,`\\Adopted Petz\\${pet.primaryName??(pet.primaryPet??BUILT_PETS.maleCat).name}.pet`);}};
 },{familyMode:2,...pet});
 // The saved test male cat (savedPets): the built test cat did not dance in this test within 3,000 updates, and
 // after about 2,500 more it reaches a pet-emotion path whose name lookup (getPetEmotionName) this fixture lacks.
-test('original writable Pouncer reacts to a Music Box the player takes from the Case and plays',context=>observeMusicBox(context,{savedPets:true}));
-test('original writable Chip reacts to a Music Box the player takes from the Case and plays',context=>observeMusicBox(context,DOG));
+test('original writable Pouncer reacts to a Music Box the player takes from the Case and plays',NEEDS_GAME,context=>observeMusicBox(context,{savedPets:true,primaryName:'Pouncer'}));
+test('original writable male dog reacts to a Music Box the player takes from the Case and plays',NEEDS_GAME,context=>observeMusicBox(context,DOG));

@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {createNativePetPicture} from '../../web/petz/native-pet-picture.js';
 // CreateHeadShot 4d3620 on two live original cats. theirIdealBitmap 662cb0 is a
 // 40-byte header followed by the game palette 662cd8 (one memory, as on the page).
@@ -14,7 +15,7 @@ const pictureOf=(world,heap,info)=>{const dib=heap.readPointer(heap.readPointer(
 const at=(x,row)=>40+(row*W+x)*3,px=(b,x,row)=>[b[at(x,row)],b[at(x,row)+1],b[at(x,row)+2]];
 function png(b){ // test diagnostic only: DIB rows are bottom-up BGR
  const rows=[];for(let y=H-1;y>=0;y--){const r=[0];for(let x=0;x<W;x++){const [bl,g,re]=px(b,x,y);for(let s=0;s<3;s++)r.push(re,g,bl);}for(let s=0;s<3;s++)rows.push(...r);}return rows;}
-test('original paired portrait: palette-4 background, mother shifted to column 1 and only partner foreground drawn over her',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,companionName:'Jeep',afterLiveTicks:async({world,heap,actor:partner,companionActor:mother})=>{
+test('original paired portrait: palette-4 background, mother shifted to column 1 and only partner foreground drawn over her',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,companionPet:BUILT_PETS.femaleCat,afterLiveTicks:async({world,heap,actor:partner,companionActor:mother})=>{
  for(const name of ['PetPicture','SurfaceDibExport'])world['getNative'+name+'StackBytes']??=n=>new Uint8Array(n).fill(0xa5);world.getNativeBallzBitmapStackBytes??=(_actor,n)=>new Uint8Array(n).fill(0xa5);
  const table=heap.bytes(world.global662cb0,40,1024);assert.ok(table.buffer===world.global662cd8.buffer&&table.byteOffset===world.global662cd8.byteOffset&&table.length===1024,'662cd8 is 662cb0+0x28 (one memory)');
  const navy=[...world.global662cd8.subarray(16,19)];assert.deepEqual(navy,[0x80,0,0],'palette index 4 (BGR)');

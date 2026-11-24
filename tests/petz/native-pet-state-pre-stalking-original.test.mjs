@@ -19,7 +19,7 @@ import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-d
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 import {castNativeStartupArea} from '../../web/petz/native-pet-startup-world-references.js';
 import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
-test('original Pouncer selected Plan92 phase4 enters State30 then receives200 ordinary updates',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,descriptor})=>{
+test('original male cat selected Plan92 phase4 enters State30 then receives200 ordinary updates',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,descriptor})=>{
  world.getNativePreStalkingStateStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);world.getNativeStalkAttackPlanStackBytes=n=>new Uint8Array(n).fill(0xa5);
  world.getNativeCircleTogetherPlanStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeSleepGoalStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeSleepOnSpritePlanStackBytes=n=>new Uint8Array(n).fill(0xa5);
  world.getNativeTurningToAngleStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);

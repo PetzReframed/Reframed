@@ -11,7 +11,6 @@ from tests.petz.check_browser_native_goto import AREA,travel
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_pig_environment import strict_close
-from tests.petz.fixture_pets import fixture_pet_path
 from server.shared.server import handler_for,PetzHTTPServer
 from server.petz.import_assets import load_project_assets
 from playwright.sync_api import sync_playwright
@@ -19,10 +18,10 @@ from playwright.sync_api import sync_playwright
 class Incomplete(Exception):pass
 
 def served_fixture():
- return Path(__file__).with_name('native-circus-pet-stool-fixture.mjs').read_text(encoding='utf-8').replace("from '../../web/","from '/").replace("from './","from '/tests/").encode()
+ return Path(__file__).with_name('native-circus-pet-stool-fixture.mjs').read_text(encoding='utf-8').replace("from '../../web/","from '/").replace("from './","from '/tests/petz/").encode()
 
 def child(args):
- pet=fixture_pet_path('Pouncer');out=args.out;out.mkdir(parents=True,exist_ok=True)
+ out=args.out;out.mkdir(parents=True,exist_ok=True);row=soak.build_session_pets(['maleCat'],out/'pets',reuse=True)[0];pet,name=row['file'],row['name'] # the male cat, built by the parent process before this watched child started
  files=list((ROOT/'web').rglob('*.js'))+list((ROOT/'tests').rglob('*.py'))+list((ROOT/'server').rglob('*.py'))+[Path(__file__),Path(__file__).with_name('native-circus-pet-stool-fixture.mjs'),ROOT/'tests/petz/native-back-yard-selected-dig-fixture.js',pet]
  hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in files}
  proof={'before':hashes()}
@@ -45,7 +44,7 @@ def child(args):
     soak.ADOPTED=pet.parent;save('startup');s=soak.Session(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,[pet.name],print);assert s.runtime==args.runtime
     current=native(s.page,AREA)
     if current!='Circus':travel(s.page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Circus')
-    e['admission']=ready(s,'Pouncer');pet_id=next(p['id']for p in e['admission']['pets']if p['name']=='Pouncer')
+    e['admission']=ready(s,name);pet_id=next(p['id']for p in e['admission']['pets']if p['name']==name)
     e['case']=close_case(s)
     native(s.page,"async(R,C,G,id)=>(await import('/__circus-pet-stool.mjs')).install(R,id)",pet_id)
     def probe():
@@ -115,7 +114,7 @@ def child(args):
 if __name__=='__main__':
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True);p.add_argument('--runtime',choices=['main','worker'],default='worker');p.add_argument('--child',action='store_true');a=p.parse_args();a.out=a.out.resolve()
  if a.child:raise SystemExit(child(a))
- a.out.mkdir(parents=True,exist_ok=False);began=time.monotonic()
+ a.out.mkdir(parents=True,exist_ok=False);soak.build_session_pets(['maleCat'],a.out/'pets');began=time.monotonic()
  with(a.out/'run.log').open('wb')as log:
   proc=subprocess.Popen([sys.executable,'-X','utf8',str(Path(__file__).resolve()),'--child','--out',str(a.out),'--runtime',a.runtime],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW);timed=False
   (a.out/'process.json').write_text(json.dumps({'pid':proc.pid,'watchdogSeconds':300}))

@@ -67,7 +67,7 @@ const fixed=address=>Object.freeze({address});
 export const NATIVE_KITCHEN_CABINET_TABLES=Object.freeze({root:fixed(0x5ba224),host:fixed(0x5ba1f0),member:fixed(0x5ba1e0),head:fixed(0x5ba1d0),
  vb:Object.freeze({address:0x5ba50c,field0:-0x130,field4:0x3b98}),hostVb:Object.freeze({address:0x5ba504,field0:-4,field4:0x894})});
 const LINK_HEAD=fixed(0x5a76d0),TOYZ_MATCH=fixed(0x5b696c);
-// Original-game fix (original-game/bug-fixes.md): Draw 4e05b0 paints the whole open-cabinet
+// Original-game fix (petz/world/bugs/original/cabinet-item-drawn-over-the-open-door.md): Draw 4e05b0 paints the whole open-cabinet
 // frame (DoorA: interior and open door in one picture), then each stored toy's
 // away frame over it, and the sprite blit 43a970 does not clip. The cells come
 // from the rectangular ToyzA, which in cabinets C, D and E reaches under the

@@ -10,6 +10,9 @@ import {createNativePetDestruction} from '../../web/petz/native-pet-destruction.
 import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
 import {readFileSync} from 'node:fs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
+// The parents are the test cat pair; the family lives in the mother's file.
+const FATHER_FILE=`\\Adopted Petz\\${BUILT_PETS.maleCat.name}.pet`,MOTHER_FILE=`\\Adopted Petz\\${BUILT_PETS.femaleCat.name}.pet`;
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {inspectPetAppearance,inspectPetHeader,inspectPetState} from '../../../Petz5OnlineEditor/web/pet-save.js';
 import {verifyNativeLivePetSave} from './native-live-pet-save-fixture.js';
@@ -48,7 +51,7 @@ a=load_project_assets();print(json.dumps(dict(nursery=native_nursery_resource_pa
  Object.assign(world,createBrowserSystemTime({now:()=>nowMs}).hostServices,createBrowserCrtTime(heap,{now:()=>nowMs}).hostServices);
  world.getPettingGoalTime=()=>world.nextUnixTime();
  const written=[];
- async function finish(task){let step=task.next(),count=0;while(!step.done){assert.ok(++count<=12,'bounded native writes per operation');written.push(step.value.relativePath);if(/Jeep\.pet$/.test(step.value.relativePath))family={bytes:step.value.bytes.slice(),savedAt:Math.floor(nowMs/1000)};await parentCompletion.commitNativeWrite(step.value);const t=Math.floor(nowMs/1000);filesystem.mountFile({path:'C:\\Petz5'+step.value.relativePath,bytes:step.value.bytes,stat:{mtime:t,ctime:t}});step=task.next(true);}return step.value;}
+ async function finish(task){let step=task.next(),count=0;while(!step.done){assert.ok(++count<=12,'bounded native writes per operation');written.push(step.value.relativePath);if(step.value.relativePath===MOTHER_FILE)family={bytes:step.value.bytes.slice(),savedAt:Math.floor(nowMs/1000)};await parentCompletion.commitNativeWrite(step.value);const t=Math.floor(nowMs/1000);filesystem.mountFile({path:'C:\\Petz5'+step.value.relativePath,bytes:step.value.bytes,stat:{mtime:t,ctime:t}});step=task.next(true);}return step.value;}
  const update=createNativeWorldUpdate(shell,world),baseline=heap.stackDiagnostics();let ticks=0,failure=null;
  // Birth exactly as the birth observation: ordinary updates until delivery and Nursery entry.
  while(ticks<20&&((info.field5bb90!==null&&info.field5bb90!==0)||world.global66a810.field4.fieldc!==nursery.room)){await finish(update.updateTask());ticks++;}
@@ -91,7 +94,7 @@ a=load_project_assets();print(json.dumps(dict(nursery=native_nursery_resource_pa
 
 async function relaunchFamily(context,family,resources,day){let messages=null,summary=null,next=null;const jobs=new Map(),written=[],savedChildren=new Map();try{
  const current=(family.savedAt+86400)*1000;
- await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,companionName:'Jeep',companionSavedBytes:family.bytes,companionSavedStat:{mtime:family.savedAt,ctime:family.savedAt},launchDay:{currentMilliseconds:current,previousMilliseconds:family.savedAt*1000},
+ await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,companionName:BUILT_PETS.femaleCat.name,companionSavedBytes:family.bytes,companionSavedStat:{mtime:family.savedAt,ctime:family.savedAt},launchDay:{currentMilliseconds:current,previousMilliseconds:family.savedAt*1000},
   createWindowHandle:({world,heap})=>{messages=createBrowserMessagePlatform(heap,{now:()=>123,getCursorPosition:()=>({x:0,y:0}),schedule:(fn,ms)=>{const id={};jobs.set(id,{fn,ms});return id;},cancel:id=>jobs.delete(id)});Object.assign(world,messages.hostServices);return messages.createWindow(()=>{});},
   afterLiveTicks:async owners=>{
    const{world,heap,shell,area,filesystem,companionActor:mother}=owners,info=mother.execution.field4b64,n=info.field5bb8c;
@@ -102,7 +105,7 @@ async function relaunchFamily(context,family,resources,day){let messages=null,su
    for(const name of productionStackNames)world['getNative'+name+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);
    world.reportSoundPlaybackError=()=>{};
    let saved=null;
-   async function finish(task){let step=task.next(),count=0;while(!step.done){assert.ok(++count<=12,'bounded native writes per operation');written.push(step.value.relativePath);const now=world.nextUnixTime();assert.equal(inspectPetAppearance(step.value.bytes).payloadChecksumVerified,true);if(!/\\(?:Jeep|Pouncer)\.pet$/.test(step.value.relativePath))savedChildren.set(step.value.relativePath,{bytes:step.value.bytes.slice(),savedAt:now});if(/Jeep\.pet$/.test(step.value.relativePath))saved={bytes:step.value.bytes.slice(),savedAt:now};filesystem.mountFile({path:'C:\\Petz5'+step.value.relativePath,bytes:step.value.bytes,stat:{mtime:now,ctime:now}});step=task.next(true);}return step.value;}
+   async function finish(task){let step=task.next(),count=0;while(!step.done){assert.ok(++count<=12,'bounded native writes per operation');written.push(step.value.relativePath);const now=world.nextUnixTime();assert.equal(inspectPetAppearance(step.value.bytes).payloadChecksumVerified,true);if(![MOTHER_FILE,FATHER_FILE].includes(step.value.relativePath))savedChildren.set(step.value.relativePath,{bytes:step.value.bytes.slice(),savedAt:now});if(step.value.relativePath===MOTHER_FILE)saved={bytes:step.value.bytes.slice(),savedAt:now};filesystem.mountFile({path:'C:\\Petz5'+step.value.relativePath,bytes:step.value.bytes,stat:{mtime:now,ctime:now}});step=task.next(true);}return step.value;}
    const update=createNativeWorldUpdate(shell,world);let ticks=0;
    const live=a=>{try{heap.bytes(a);return true;}catch{return false;}},destruction=createNativePetDestruction(world);
    while(ticks<8&&live(mother)&&(mother.execution.field4bd0!==-1||world.global66a810.field4.fieldc!==nursery.room)){await finish(update.updateTask());ticks++;}

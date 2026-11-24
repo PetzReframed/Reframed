@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {runNativeOriginalPregnancyReload} from './native-pet-pregnancy-fixture.js';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {installOriginalNurseryFixture} from './native-nursery-fixture.js';
 import {evolveNaturalFamily} from './native-pet-natural-family-evolution-fixture.js';
@@ -31,7 +32,9 @@ import {inspectPetAppearance,inspectPetHeader} from '../../../Petz5OnlineEditor/
 // notice 0x864 and their own files, as natural growth does. This is the reload
 // path (the cheat here has no pet storage to bring the family out at once; the
 // instant path is browser-cheat-grow-up-instant-original.test.mjs).
-const pair={primaryName:'Pouncer',companionName:'Jeep'};
+// The parents are the test cat pair; the mother's file is the female cat's.
+const MALE=BUILT_PETS.maleCat,FEMALE=BUILT_PETS.femaleCat,motherFile=`\\Adopted Petz\\${FEMALE.name}.pet`;
+const pair={primaryPet:MALE,companionName:FEMALE.name};
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const age=info=>nativePetzInfoTraits(info.field9b0.field0)[8].field4;
 const serialized=(world,method,owner)=>{const out=createNativePetSaveOutput();createNativePetSaveWriting(world)[method](owner,out);return out.copyBytes();};
@@ -69,7 +72,7 @@ function readBack(world,heap,filesystem,relativePath,bytes){
 // One later world of the family on the same calendar day (no 4d93d0 age step).
 async function sameDay(context,family,resources,body){
  const jobs=new Map(),box={};let result=null;
- try{await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,companionName:'Jeep',companionSavedBytes:family.bytes,companionSavedStat:{mtime:family.savedAt,ctime:family.savedAt},createWindowHandle:windowFixture(jobs,box),afterLiveTicks:async owners=>{result=await body(owners,box.messages);let primaryLive=true;try{owners.heap.bytes(owners.actor);}catch{primaryLive=false;}return{commitNativeWrite:async()=>{},companionRetired:true,primaryRetired:!primaryLive};}});}
+ try{await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,companionName:FEMALE.name,companionSavedBytes:family.bytes,companionSavedStat:{mtime:family.savedAt,ctime:family.savedAt},createWindowHandle:windowFixture(jobs,box),afterLiveTicks:async owners=>{result=await body(owners,box.messages);let primaryLive=true;try{owners.heap.bytes(owners.actor);}catch{primaryLive=false;}return{commitNativeWrite:async()=>{},companionRetired:true,primaryRetired:!primaryLive};}});}
  finally{box.messages?.dispose();assert.equal(jobs.size,0);}
  return result;
 }
@@ -81,11 +84,11 @@ test('Grow up takes a cheat-born litter to independence through the game, with t
   let family=null,descendants=null;const jobs=new Map(),box={};
   try{await runNativeOriginalPregnancyReload(context,async(owners,pregnancy,completion)=>{
    const{world,companionActor:mother}=owners,info=mother.execution.field4b64;
-   const s=await session(context,owners,resources,pregnancy.conceptionTime+3600,async(intent,now)=>{await completion.commitNativeWrite(intent);if(/\\Jeep\.pet$/.test(intent.relativePath)&&descendants)family={bytes:intent.bytes.slice(),savedAt:now};});
+   const s=await session(context,owners,resources,pregnancy.conceptionTime+3600,async(intent,now)=>{await completion.commitNativeWrite(intent);if(intent.relativePath===motherFile&&descendants)family={bytes:intent.bytes.slice(),savedAt:now};});
    const her=s.api.snapshot().find(r=>r.female);assert.match(s.api.apply({action:'finish-pregnancy',petId:her.id}),/now due/);
    let ticks=0;while(ticks<20&&(info.field5bb90||world.global66a810.field4.fieldc!==s.nursery.room)){await s.finish(s.update.updateTask());s.advance(100);ticks++;}assert.ok(ticks<20,'the due litter is born in the Nursery');
    const kittens=s.api.snapshot().filter(r=>r.dependent);assert.equal(kittens.length,info.field5bb8c);
-   for(const k of kittens){assert.deepEqual([k.age,k.stage,k.mother,k.growUp.map(t=>t.value)],[0,'Newborn','Jeep',[6,12]]);assert.throws(()=>s.api.apply({action:'set-age',petId:k.id,value:12}),/Use Grow up/);}
+   for(const k of kittens){assert.deepEqual([k.age,k.stage,k.mother,k.growUp.map(t=>t.value)],[0,'Newborn',FEMALE.name,[6,12]]);assert.throws(()=>s.api.apply({action:'set-age',petId:k.id,value:12}),/Use Grow up/);}
    const children=s.pets().filter(a=>a.execution.field4b64.flag5bbb2);descendants=children.map(a=>({name:text(a.execution.field4b64.field5bbb4.field8)}));
    for(const child of children)if(s.live(child))await s.finish(createNativePetDestruction(world).deletePetTask(child,1));assert.equal(s.live(mother),false);assert.ok(family,'retiring a newborn saves its mother with the litter');
    await leave(owners,s);context.diagnostic(JSON.stringify({birthUpdates:ticks,litter:descendants.map(d=>d.name),familyBytes:family.bytes.length}));
@@ -99,12 +102,12 @@ test('Grow up takes a cheat-born litter to independence through the game, with t
   let grown=null;
   await sameDay(context,born,resources,async(owners,messages)=>{
    const{world,heap,companionActor:mother}=owners;let saved=null;
-   const s=await session(context,owners,resources,born.savedAt,async(intent,now)=>{assert.match(intent.relativePath,/^\\Adopted Petz\\(?:Jeep|Pouncer)\.pet$/,'a dependent has no file of its own');if(/Jeep\.pet$/.test(intent.relativePath))saved={bytes:intent.bytes.slice(),savedAt:now};});
+   const s=await session(context,owners,resources,born.savedAt,async(intent,now)=>{assert.ok([motherFile,`\\Adopted Petz\\${MALE.name}.pet`].includes(intent.relativePath),'a dependent has no file of its own');if(intent.relativePath===motherFile)saved={bytes:intent.bytes.slice(),savedAt:now};});
    let ticks=0;while(ticks<8&&(mother.execution.field4bd0!==-1||world.global66a810.field4.fieldc!==s.nursery.room)){await s.finish(s.update.updateTask());ticks++;}assert.ok(ticks<8);
    const children=s.pets().filter(a=>a.execution.field4b64.flag5bbb2);assert.equal(children.length,born.children.length);assert.ok(!notices(messages).includes(0x864));
    for(const child of children){
     const info=child.execution.field4b64,before=Uint8Array.from(heap.bytes(info)),row=s.api.snapshot().find(r=>r.name===text(info.field5bbb4.field8));assert.equal(row.age,0);
-    assert.match(s.api.apply({action:'grow-up',petId:row.id,value:12}),/old enough to be independent \(growth 12\).*Jeep's family.*Save Petz/);
+    assert.match(s.api.apply({action:'grow-up',petId:row.id,value:12}),new RegExp(`old enough to be independent \\(growth 12\\).*${FEMALE.name}'s family.*Save Petz`));
     const after=Uint8Array.from(heap.bytes(info));assert.equal(age(info),12);assert.equal(info.flag5bbb2,1);
     const changed=[];for(let i=0;i<after.length;i++)if(after[i]!==before[i])changed.push(i);assert.deepEqual(changed,[],'growth lives in the trait allocation; PetzInfo itself is unchanged');
     assert.notEqual(child.execution.field3e44,12,'the size waits for the game');
@@ -114,7 +117,7 @@ test('Grow up takes a cheat-born litter to independence through the game, with t
    for(const child of children){assert.equal(child.execution.field3e44,12,'HandleBiorhythms 51e410 noticed the growth and rebuilt the size');assert.equal(child.execution.field4b64.flag5bbb2,1,'still dependent until restoration');}
    assert.ok(!notices(messages).includes(0x864),'growth alone posts no independence notice');
    for(const child of children)if(s.live(child))await s.finish(createNativePetDestruction(world).deletePetTask(child,1));assert.ok(saved);
-   assert.deepEqual(readBack(world,heap,owners.filesystem,'\\Adopted Petz\\Jeep.pet',saved.bytes).children,born.children.length);
+   assert.deepEqual(readBack(world,heap,owners.filesystem,motherFile,saved.bytes).children,born.children.length);
    grown={...saved,children:born.children};await leave(owners,s);
   });
 

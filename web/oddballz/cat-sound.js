@@ -14,6 +14,9 @@ export function initializeOddballzCatSound(world){
   // lift) silences its own sounds and not the other creatures', the toys' or the Pop Box's. One creature out stops
   // the device, as the original's one Cat does.
   cat.sound.ownSamplesOnly=()=>oddballzUnitsOut(world).length>1;
+  // Port addition (units.js): each creature has its own sound table, where one number names another file for
+  // another kind of creature, so a cache row loaded for a creature is found by its file too (sound-admission.js).
+  cat.sound.rowsByFile=true;
  }
  const path=cat.being.model.sounds.toLowerCase();
  cat.sound.setup(scene.catSoundTables.get(path)??null,'');

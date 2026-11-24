@@ -5,16 +5,19 @@ import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 import {createBrowserCheatPets} from '../../web/petz/browser-cheat-pets.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {TEST_PETS} from './test-pets.js';
+// The fixture's pet is named after the test male cat; the mother added below after the test female cat.
+const CAT=TEST_PETS.maleCat.name,MOTHER=TEST_PETS.femaleCat.name;
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction;
  const actor=alloc(0x4b68),info=prepareNativePetzInfoStorage(heap,alloc(0x5bc88)),raw=alloc(396),values=nativePetzInfoTraits(raw);
  info.field9b0.field0=raw;info.field12d10=100;info.field12d14=100;for(const t of values){t.field0={address:0x5a95bc};t.field4=60;t.field1c=1;}
  actor.execution={field0:{address:0x5b88c0},field3694:3000,field39a8:0,field4b64:info,field4bd0:0,field4900:-1,field3080:{},field3e44:60};actor.fudgers={'0xed0':{},'0xe18':{}};
- const descriptors=[{field0:3000,field2:new TextEncoder().encode('Pouncer\0')}],manager={actors:[actor],actorCount:1},events=[],world={nextUnixTime:()=>200000,averagePetLnz:()=>events.push('blend'),reloadPetBallzGeometry:()=>events.push('geometry'),adjustPetLnzGeometry:()=>events.push('appearance')},api=createBrowserCheatPets(world,{pets:{descriptorRows:()=>descriptors},manager});
+ const descriptors=[{field0:3000,field2:new TextEncoder().encode(CAT+'\0')}],manager={actors:[actor],actorCount:1},events=[],world={nextUnixTime:()=>200000,averagePetLnz:()=>events.push('blend'),reloadPetBallzGeometry:()=>events.push('geometry'),adjustPetLnzGeometry:()=>events.push('appearance')},api=createBrowserCheatPets(world,{pets:{descriptorRows:()=>descriptors},manager});
  return{heap,alloc,actor,info,values,manager,descriptors,world,events,api,id:()=>api.snapshot()[0].id};
 }
 test('live adopted selection excludes hosts/read-only/absent descriptors and rejects stale identity',()=>{
- const f=fixture(),id=f.id();f.manager.actors.push({execution:{field3694:10,get field4b64(){throw Error('not a pet');}}});f.manager.actorCount=2;assert.equal(f.api.snapshot()[0].name,'Pouncer');
+ const f=fixture(),id=f.id();f.manager.actors.push({execution:{field3694:10,get field4b64(){throw Error('not a pet');}}});f.manager.actorCount=2;assert.equal(f.api.snapshot()[0].name,CAT);
  for(const change of[()=>f.actor.execution.field3694=1024,()=>{f.actor.execution.field3694=3000;f.actor.execution.field39a8=512;},()=>{f.actor.execution.field39a8=0;f.descriptors.length=0;}]){change();assert.deepEqual(f.api.snapshot(),[]);assert.throws(()=>f.api.apply({action:'heal',petId:id}),/currently out/);}
  const g=fixture(),old=g.id();g.actor.execution.field4b64=prepareNativePetzInfoStorage(g.heap,g.alloc(0x5bc88));g.actor.execution.field4b64.field9b0.field0=g.info.field9b0.field0;assert.notEqual(g.id(),old);assert.throws(()=>g.api.apply({action:'heal',petId:old}),/currently out/);
 });
@@ -46,15 +49,15 @@ test('nonpregnant or incomplete pregnancy cannot manufacture unborn owners',()=>
 test('actual small Alpo and Sprite allocations never access pet-only projections',()=>{const f=fixture();for(const[kind,size]of[['alpo',0x3c6c],['sprite',0x1d8]]){const actor=createNativeActorStorage(f.heap,f.alloc(size),kind);if(kind==='alpo')actor.execution.field3694=100;f.manager.actors.unshift(actor);f.manager.actorCount++;}assert.equal(f.api.snapshot().length,1);f.api.apply({action:'heal',petId:f.id()});assert.equal(f.values[3].field4,0);});
 test('grow up writes growth through the native setter, leaves geometry to the next update and stops a dependent at independence',()=>{
  const f=fixture();assert.deepEqual([f.api.snapshot()[0].stage,f.api.snapshot()[0].growUp],['Adult',[]]);assert.throws(()=>f.api.apply({action:'grow-up',petId:f.id(),value:30}),/already an adult/);
- f.descriptors.push({field0:3001,field2:new TextEncoder().encode('Jeep\0')});f.values[8].field4=0;f.info.flag5bbb2=1;f.actor.execution.field4902=3001;
- const row=f.api.snapshot()[0];assert.deepEqual([row.stage,row.mother,row.canSetAge],['Newborn','Jeep',false]);assert.deepEqual(row.growUp.map(t=>t.value),[6,12],'a dependent grows only to the Juvenile age of 4db210');
+ f.descriptors.push({field0:3001,field2:new TextEncoder().encode(MOTHER+'\0')});f.values[8].field4=0;f.info.flag5bbb2=1;f.actor.execution.field4902=3001;
+ const row=f.api.snapshot()[0];assert.deepEqual([row.stage,row.mother,row.canSetAge],['Newborn',MOTHER,false]);assert.deepEqual(row.growUp.map(t=>t.value),[6,12],'a dependent grows only to the Juvenile age of 4db210');
  assert.throws(()=>f.api.apply({action:'set-age',petId:f.id(),value:12}),/cannot be changed for a dependent youngster.*Use Grow up/);
  for(const value of[0,30,7])assert.throws(()=>f.api.apply({action:'grow-up',petId:f.id(),value}),/later age stage/);assert.equal(f.values[8].field4,0);
  assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:6}),/now an infant \(growth 6\)/);assert.equal(f.values[8].field4,6);
- assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:12}),/independent \(growth 12\).*Jeep's family next comes out.*Save Petz/);
+ assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:12}),new RegExp(`independent \\(growth 12\\).*${MOTHER}'s family next comes out.*Save Petz`));
  assert.deepEqual([f.values[8].field4,f.info.flag5bbb2,f.actor.execution.field3e44,f.events],[12,1,60,[]],'growth only: dependency, cached growth and geometry stay for the game');
  assert.deepEqual(f.api.snapshot()[0].growUp.map(t=>t.value),[12],'at 12 a dependent can still be made independent');
- assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:12}),/Jeep's family next comes out/,'without the game\'s pet storage the family comes out later');assert.equal(f.values[8].field4,12);
+ assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:12}),new RegExp(`${MOTHER}'s family next comes out`),'without the game\'s pet storage the family comes out later');assert.equal(f.values[8].field4,12);
  assert.throws(()=>f.api.apply({action:'grow-up',petId:f.id(),value:30}),/later age stage/);
  f.info.flag5bbb2=0;assert.deepEqual(f.api.snapshot()[0].growUp.map(t=>t.value),[30]);assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:30}),/now an adult \(growth 30\)/);assert.equal(f.values[8].field4,30);
 });
@@ -92,6 +95,6 @@ test('idle selected pet refuses a peer-only queued Plan52 targeting it',()=>{
  const f=fixture();f.info.field5bbb4={flag31:0};const other=prepareNativePetzInfoStorage(f.heap,f.alloc(0x5bc88));other.field9b0.field0=f.info.field9b0.field0;
  const peer=f.alloc(0x4b68);peer.execution={...f.actor.execution,field3694:3001,field4b64:other,field3d50:{field14:[{field4:0,field40:{field4:52,field24:f.actor}}]}};
  f.manager.actors.push(peer);f.manager.actorCount++;f.descriptors.push({field0:3001,field2:new TextEncoder().encode('Peer\0')});
- const row=f.api.snapshot().find(r=>r.name==='Pouncer');assert.equal(row.canSwapSex,false);assert.throws(()=>f.api.apply({action:'swap-sex',petId:row.id}),/active mating/);assert.equal(other.field5bb90,null);assert.equal(f.info.flag5bbb0,0);
- peer.execution.field3d50.field14[0].field40.field24=null;assert.equal(f.api.snapshot().find(r=>r.name==='Pouncer').canSwapSex,true);
+ const row=f.api.snapshot().find(r=>r.name===CAT);assert.equal(row.canSwapSex,false);assert.throws(()=>f.api.apply({action:'swap-sex',petId:row.id}),/active mating/);assert.equal(other.field5bb90,null);assert.equal(f.info.flag5bbb0,0);
+ peer.execution.field3d50.field14[0].field40.field24=null;assert.equal(f.api.snapshot().find(r=>r.name===CAT).canSwapSex,true);
 });

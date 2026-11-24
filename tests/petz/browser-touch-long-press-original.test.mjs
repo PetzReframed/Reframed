@@ -11,10 +11,11 @@ import {createBrowserCursorFrameHost} from '../../web/petz/native-cursor-frame.j
 import {createBrowserApplicationInputPlatform} from '../../web/petz/browser-application-input-platform.js';
 import {createBrowserTouchLongPress} from '../../web/petz/browser-touch-long-press.js';
 import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 // The tests' own pets, adopted through the port's code (native-built-pet-fixture.js); no saved pet file is read. A
-// tug needs a dog (HandleUserTugging 51e910 asks the pet's +18c(1), its species); the rest uses a cat, whose sounds
-// the fixture's audio carries for long runs.
-const CAT={name:'Lifter',species:'cat',breed:'B+W Shorthair',sex:'female',age:33},DOG={name:'Tugger',species:'dog',breed:'Scottie',sex:'male',age:51};
+// tug needs a dog (HandleUserTugging 51e910 asks the pet's +18c(1), its species): the test male dog; the rest uses a
+// cat, the female Shorthair, whose sounds the fixture's audio carries for long runs.
+const CAT=BUILT_PETS.femaleShorthair,DOG=BUILT_PETS.maleDog;
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 // Points over the topmost projected ball among `balls` (native picker 457d00).
 function pointsOver(world,actor,rect,balls){

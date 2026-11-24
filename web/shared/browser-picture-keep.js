@@ -21,7 +21,7 @@ import {BROWSER_PICTURE_PNG_FORMAT,loadBrowserPictureJxl,browserPictureJxlPack,b
 //   (packing what a start finds in an old form, a thumbnail for a package without one) takes the last slot only while
 //   nobody holds it. Where a worker cannot be started, every job runs on the calling thread, the event loop turning
 //   between codestreams.
-// - A worker that cannot be used is never waited for (2026-11-22). A worker says {ready: true} once its modules have
+// - A worker that cannot be used is never waited for. A worker says {ready: true} once its modules have
 //   run; one that cannot be made, fails to load, says nothing at all within BROWSER_PICTURE_KEEP_START_MS (and a short
 //   grace, for a thread that was busy), or reports that its codec did not start ({error: {start: true}}) ends the use
 //   of workers for the visit: that job and every later one run on the calling thread, and one console warning names

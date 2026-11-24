@@ -8,7 +8,9 @@ import {buildNativeVoiceDictionary,nativeVoiceVocabularySummary} from '../../web
 // pinned Moonshine engine and model (python -m tools.petz.fetch_voice_engine) and
 // the matcher over the original vocabulary. Skips when the engine, the Petz 5
 // installation or the fixtures are absent.
-const root=fileURLToPath(new URL('../..',import.meta.url)),engine=`${root}/assets/voice/engine`,model=`${root}/assets/voice/model/base-en`,fixtures=`${root}/tests/petz/fixtures/voice`;
+const root=fileURLToPath(new URL('../..',import.meta.url)),engine=`${root}/resources/petz/voice/engine`,model=`${root}/resources/petz/voice/model/base-en`,fixtures=`${root}/tests/petz/fixtures/voice`;
+// A name the fixtures speak, as their generator (tools/petz/generate_voice_fixtures.mjs) recorded it in provenance.json.
+const spokenName=file=>JSON.parse(readFileSync(`${fixtures}/provenance.json`,'utf8')).clips.find(clip=>clip.file===file).text.replace(/\W+$/,'');
 function wav(name){const b=readFileSync(`${fixtures}/${name}`);assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.readUInt32LE(24),16000);const n=b.readUInt32LE(40)/2,out=new Float32Array(n);for(let i=0;i<n;i++)out[i]=b.readInt16LE(44+i*2)/32768;return out;}
 async function worklet(){
  let Processor=null;globalThis.sampleRate=16000;globalThis.AudioWorkletProcessor=class{constructor(){this.port={postMessage:m=>this.sent.push(m),onmessage:null};this.sent=[];}};globalThis.registerProcessor=(_name,cls)=>{Processor=cls;};
@@ -27,16 +29,16 @@ test('fixtures: segmentation, Moonshine transcription and matching to Petz 4 con
  globalThis.navigator??={hardwareConcurrency:4,userAgent:'node'};
  const {Transcriber}=await import(pathToFileURL(`${engine}/transcriber.js`).href),{ModelArch}=await import(pathToFileURL(`${engine}/enums.js`).href);
  const transcriber=await Transcriber.load({files:{'encoder_model.ort':readFileSync(`${model}/encoder_model.ort`),'decoder_model_merged.ort':readFileSync(`${model}/decoder_model_merged.ort`),'tokenizer.bin':readFileSync(`${model}/tokenizer.bin`)},modelArch:ModelArch.Base});
- const capture=await worklet(),dictionaryPath=`${root}/assets/voice/dictionary/cmudict-sounds.txt.gz`;
+ const capture=await worklet(),dictionaryPath=`${root}/resources/petz/voice/dictionary/cmudict-sounds.txt.gz`;
  // The installed CMU dictionary table, as the recognizer worker loads it.
  const dictionary=existsSync(dictionaryPath)?parseVoiceDictionary(gunzipSync(readFileSync(dictionaryPath)).toString()):null;
- const matcher=createBrowserVoiceMatcher({words:words.words,names:[{id:1000,text:'Pouncer'},{id:1001,text:'Jeep'}],dictionary});
+ const matcher=createBrowserVoiceMatcher({words:words.words,names:[{id:1000,text:spokenName('name.wav')},{id:1001,text:spokenName('name-two.wav')}],dictionary});
  const concept=id=>id===-2?'generalSound':id>=1000?(id===1000?'name':'name2'):words.words[id].concept,results={};
  // Single words are the hard case for a small model; "Sit." spoken alone is a
  // known miss with these voices (reported, and it must not become another command).
  const misses=new Set(['sit.wav']);
  for(const [file,expected] of [['sit-down.wav',['sit']],['good-boy.wav',['positiveFeedback']],['no.wav',['negativeFeedback']],['come-here.wav',['comeHere','comeHere']],['roll-over.wav',['rollover']],['get-the-ball.wav',['ball']],['name.wav',['name']],['name-sit-down.wav',['name','sit']],['chatter.wav',['generalSound']],
-  ['sit.wav',['sit']],['hold.wav',['hold']],['speak.wav',['speak']],['beg.wav',['beg']],['stay.wav',['hold']],['name-jeep.wav',['name2']],['name-jeep-sit.wav',['name2','sit']]]){
+  ['sit.wav',['sit']],['hold.wav',['hold']],['speak.wav',['speak']],['beg.wav',['beg']],['stay.wav',['hold']],['name-two.wav',['name2']],['name-two-sit.wav',['name2','sit']]]){
   const {segments,levels}=capture(wav(file));assert.equal(segments.length,1,`${file}: one speech segment`);assert.ok(Math.max(...levels)>=3,`${file}: loud while speaking`);
   const started=performance.now(),text=transcriber.transcribe(segments[0],{sampleRate:16000}).lines.map(l=>l.text).join(' '),milliseconds=Math.round(performance.now()-started),{ids}=matcher.match(text);
   results[file]={text,concepts:ids.map(concept),milliseconds};

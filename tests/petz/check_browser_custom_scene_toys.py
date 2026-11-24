@@ -37,6 +37,7 @@ from tests.petz.check_browser_native_marble_vase_flowers import CASE_STATE,CASE_
 from tests.petz.check_browser_native_surprise_lid_case import CASE_DROP
 from tests.petz.check_browser_vase_send import close_game
 from tests.petz.check_browser_rehoming import adopt
+from tests.petz.built_pets import names
 ROOT=Path(__file__).parents[2]
 SCENE='Toy Meadow'
 TOYS=['Bone','Red Pillow','Brown Water Bowl','Wicker Basket']
@@ -191,7 +192,7 @@ def run(browser,origin,runtime,out,watch):
   page.screenshot(path=str(out/f'custom-scene-toys-{runtime}-toys.png'))
 
   # A pet comes along.
-  g.go('Adoption Center');wait(20);adopt(page,g.poll,tick,'Calico','Meadow','Tester');wait(30)
+  g.go('Adoption Center');wait(20);adopt(page,g.poll,tick,'Calico',names()['adopted'],'Tester');wait(30)
   g.go_custom(SCENE);wait(20);pets=[p for p in state()['pets']if p['inArea']];assert len(pets)==1,state()['pets'];pet=pets[0]['token']
   assert {x['module']for x in here()}=={'Toyz/Tennis Ball.toy','Toyz/Sunflower Seeds.toy',*['Toyz/'+n+'.toy'for n in TOYS]},here()
   seen=[];states=[];goals=[];until=tick()+watch;throws=0

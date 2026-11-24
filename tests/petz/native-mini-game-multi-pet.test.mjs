@@ -17,7 +17,7 @@ import {createBrowserSystemTime} from '../../web/shared/browser-system-time.js';
 // with room pets carrying the starting mini-game results stated in native-mini-game-fixture-pet-results.mjs:
 // a male cat, a female cat, a male dog, and a female calico cat whose starting results are
 // not zero. A pet's position, ledge, action and pickup stand for what the pet does.
-const CAT='Pouncer',QUEEN='Jeep',DOG='Chip',CALICO='Jester';
+const CAT='maleCat',QUEEN='femaleCat',DOG='maleDog',CALICO='secondFemaleCat';
 const skip=!process.env.PETZ_GAME_DIR;
 const saved=name=>{const r=new Int32Array(fixturePetMiniGameResults(name).buffer);return{obstacle:[r[0],r[1]],bonez:[r[2],r[3]],knight:[r[4],r[5]],prairie:[r[6],r[7]],scarab:[r[8],r[9]]};};
 // The expected results: the saved ones with `game` raised by [wins, played].
@@ -26,9 +26,9 @@ const field=(s,o)=>s['field'+o.toString(16)];
 const rect=a=>{const s=a.execution;return{left:s.field140,top:s.field144,right:s.field148,bottom:s.field14c};};
 const OFFSCREEN=[3000,3000];
 // The fixture's own pet becomes the male cat; the other pets are added to the room.
-function room(f,names){setResults(f.heap,f.info,CAT);const extra=names.map(n=>addRoomPet(f,n,OFFSCREEN));return{extra,all:[{pet:f.pet,info:f.info,name:CAT},...extra],single:f.world.global66a820.field110};}
+function room(f,roles){setResults(f.heap,f.info,CAT);const extra=roles.map(n=>addRoomPet(f,n,OFFSCREEN));return{extra,all:[{pet:f.pet,info:f.info,role:CAT},...extra],single:f.world.global66a820.field110};}
 function done(f,r){restoreRoom(f,r.single);for(const p of r.extra)freeRoomPet(f,p);f.cleanup();}
-const credited=(f,r,game,[w,p],who=r.all)=>{for(const x of r.all)assert.deepEqual(results(f.heap,x.info),who.includes(x)?raised(x.name,game,[w,p]):saved(x.name),x.name);};
+const credited=(f,r,game,[w,p],who=r.all)=>{for(const x of r.all)assert.deepEqual(results(f.heap,x.info),who.includes(x)?raised(x.role,game,[w,p]):saved(x.role),x.role);};
 
 test('one-pet sessions of every mini-game are identical to the port before the multi-pet addition',{skip},()=>{
  // Digests of each session's update-by-update state, raw CRT draws, game record bytes, allocation

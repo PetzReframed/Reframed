@@ -1,4 +1,4 @@
-// Options > Mods... (port addition, command 61205, interface/mods.md): a classic window inside the game area with three
+// Options > Mods... (port addition, command 61205, petz/interface/mods.md): a classic window inside the game area with three
 // views. Browse lists the deployment's catalog with a search box and a category list; Installed lists what this
 // browser holds, with Enable, Disable, Remove and the import of a package file; Updates asks the catalog, when the
 // player presses the button, whether a newer version of an installed catalog mod exists. Details of the chosen
@@ -117,7 +117,7 @@ export function createBrowserModsPanel({container,service,boot,references=()=>[]
    }
   }
   async function checkUpdates(){clearUpdateReview();await run('updates',null,()=>mods.checkUpdates({signal:p.abort.signal}),result=>{p.updates=result;});}
-  // The state words of the Installed view (interface/mods.md, "Menu behavior").
+  // The state words of the Installed view (petz/interface/mods.md, "Menu behavior").
   function stateOf(pack){
    const started=boot.report,mounted=started?.mounted?.some(m=>m.key===pack.key)===true,failed=started?.failed?.some(f=>f.key===pack.key)===true;
    if(pack.enabled)return failed?'failed':mounted?'enabled':'pending';

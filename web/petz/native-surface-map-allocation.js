@@ -3,7 +3,7 @@ import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {NATIVE_AREA_SURFACE_MAP_TABLE} from './native-area-surface-map.js';
 // Full4eaee0..4eafed constructor and4eb230..4eb325 setter. The original
 // constructor loses its zero-filled temporary buffers after the setter copies
-// them. Release those private inputs after a successful copy; see original-game/bug-fixes.md.
+// them. Release those private inputs after a successful copy; see petz/engine/bugs/original/empty-surfacemap-leaks-its-temporary-buffers.md.
 export function createNativeSurfaceMapAllocation(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native SurfaceMap allocation requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native SurfaceMap allocation requires synchronous ${name}.`);return r;},nil=x=>x===null||x===0;
  const bytes=p=>{const heap=nativeRuntimeMemoryFor(p);if(!heap)throw Error('Native SurfaceMap allocation requires actual shared bytes.');return heap.bytes(p);};

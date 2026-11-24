@@ -42,6 +42,7 @@ from tests.petz.check_browser_native_options import start
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_goto import SNAPSHOT
 from tests.petz.check_browser_rehoming import adopt
+from tests.petz.built_pets import names
 
 # The adopted cat (the one breed actor in the Area), the bowl placed by InitFillToyz, fullness trait 1 lowered.
 SETUP = r"""async(R,C,G,arg)=>{const{world,heap,manager}=R.owners,{createNativeHostToyInitialization}=await import('/petz/native-host-toy-initialization.js'),{createNativeHeapRecordViews}=await import('/petz/native-actor-storage.js'),
@@ -85,7 +86,7 @@ def run(browser, origin, runtime, out, updates, after):
             if state['error']: raise RuntimeError(state['error'])
             return state['tick']
         e['actualRuntime'] = 'worker' if application_worker(page) else 'main'; assert e['actualRuntime'] == runtime, e
-        e['adopted'] = adopt(page, poll, tick, 'Orange Shorthair', 'Eater', 'Tester')
+        e['adopted'] = adopt(page, poll, tick, 'Orange Shorthair', names()['adopted'], 'Tester')
         page.mouse.move(1150, 60)
         native(page, 'R=>R.gameSpeed.choose(1)'); native(page, HOOK)
         e['setup'] = native(page, SETUP, {'name': 'Red Cat Food Bowl', 'x': 540, 'y': 400, 'fullness': 5})

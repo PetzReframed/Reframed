@@ -97,7 +97,7 @@ export function createNativeWorldAdmissionRealization(world){
  function load(index,automatic){
   const row=descriptor(index),raw=createNativeDownloadLoading(world,automatic.h).load(0,row.field202,row.field308);
   const actor=nil(raw)?null:knownPet(raw.execution?.field0)?raw:call('castNativeWorldAdmissionPet',raw);
-  if(nil(actor))return;
+  if(nil(actor))return null;
   try{
    const old=actor.execution.field4b64;if(!nil(old))(world.invokeNativeWorldAdmissionInfoVirtual===undefined?createNativePetzInfoDestruction(world).invoke:(...args)=>call('invokeNativeWorldAdmissionInfoVirtual',...args))(old,old.field0,0,1);
    const r=automatic.reference;r.field8=r;r.field4=r;r.fieldc=null;r.field0=infoReferenceTable;
@@ -105,11 +105,20 @@ export function createNativeWorldAdmissionRealization(world){
    r.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;links.detach(r);
    const table=actor.execution.field0;virtual(actor,table,0x468,descriptor(index),1);
    actor.execution.field39a8|=0x200;
+   return actor;
   }catch(error){
    if(!Number.isInteger(error?.nativeCode))throw error;
    virtual(actor,actor.execution.field0,0,1);
    const value=global('global6696c0');world.global6696c0=0;world.global6696c4=value;
+   return null;
   }
+ }
+ // Port tool (Tools > Breed, browser-breed-tool.js): the load above by itself, for a roster pet that stays in the Case.
+ // The loaded pet (marked +39a8 0x200, so the game never saves it), or null.
+ function loadUnsaved(index){
+  const automatic=scratch(global('global66aa00'));
+  try{const actor=load(index,automatic);automatic.h.releaseStackStorage(automatic.raw);return actor;}
+  catch(error){if(Number.isInteger(error?.nativeCode))automatic.h.releaseStackStorage(automatic.raw);throw error;}
  }
  function admit(index,startup){
   if(shell().field274!==0&&unavailableLoaded(index))return;
@@ -134,5 +143,5 @@ export function createNativeWorldAdmissionRealization(world){
   try{const actor=r.fieldc;virtual(actor,actor.execution.field0,0x2dc,(descriptor(index).field0<<16)>>16,startup.field0!==-1,0,0);r.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;links.detach(r);automatic.h.releaseStackStorage(automatic.raw);}
   catch(error){if(Number.isInteger(error?.nativeCode)){links.destroy(r,0);automatic.h.releaseStackStorage(automatic.raw);}throw error;}
  }
- return{admit,unavailableLoaded,snapshot,restore};
+ return{admit,unavailableLoaded,snapshot,restore,loadUnsaved};
 }

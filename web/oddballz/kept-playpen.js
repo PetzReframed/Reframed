@@ -21,6 +21,7 @@
 import {clearOddballzFilmstrip,keepOddballzSpriteInside,oddballzFilmstripSequenceLength,setOddballzSpriteRect,spriteCenterHalf} from './egg.js';
 import {putOddballzPhysicalInShelf} from './physical-owner.js';
 import {standOddballzLollipop} from './lollipop.js';
+import {oddballzCopiesOf} from './toy-copies.js';
 export const ODDBALLZ_KEPT_LIGHTS=200,ODDBALLZ_KEPT_TOYS=201,ODDBALLZ_KEPT_COLOURS=202;
 const TOYS=[16,17,18,19,20,21,22,23,24,25],GRUBZ=[9,10,11];
 const s16=v=>(v<<16)>>16;
@@ -73,8 +74,8 @@ function standToy(w,toy,x,y,amount,away){
 
 function snapshot(w){
  const toys=[];
- for(const type of TOYS){
-  const toy=toyOf(w,type);
+ // Every sprite of a type that has copies (toy-copies.js), the first made first; the one sprite otherwise.
+ for(const type of TOYS)for(const toy of oddballzCopiesOf(w,type)??[toyOf(w,type)]){
   if(toy&&toy.holder===null&&!toy.field5f)toys.push(type,toy.middle.x,toy.middle.y,type===24?toy.field7f73:0);
  }
  return new Map([[ODDBALLZ_KEPT_LIGHTS,w.lightSwitch.field7f73?1:0],[ODDBALLZ_KEPT_TOYS,toys],
@@ -96,7 +97,10 @@ export function restoreOddballzKeptPlaypen(w){
  if(Array.isArray(toys)&&toys.length&&toys.length%4===0&&toys.every(Number.isInteger)){
   const away=w.publishShelfContents().toyBounds,stood=new Set();
   for(let i=0;i<toys.length;i+=4){
-   const type=toys[i],toy=TOYS.includes(type)&&!stood.has(type)?toyOf(w,type):null;
+   // The first entry of a type is the stage's own sprite. A further one is a copy (toy-copies.js), made where this
+   // playpen hands out copies of that toy and is below its ceiling; elsewhere it is passed over, as it always was.
+   const type=toys[i],first=TOYS.includes(type)?toyOf(w,type):null;
+   const toy=first&&stood.has(type)?w.copyToy?.(type)??null:first;
    if(!toy)continue;
    stood.add(type);
    // One toy never fails a start: a toy that cannot be stood is in the Shelf.

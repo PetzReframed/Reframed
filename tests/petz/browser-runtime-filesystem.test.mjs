@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../../web/petz/browser-runtime-filesystem.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../../web/petz/browser-runtime-filesystem.js';import {TEST_PETS} from './test-pets.js';
 const str=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 
 test('authenticated filesystem ifstreams do not copy whole files on each open',()=>{
@@ -30,7 +30,7 @@ test('FILE and ifstream read the same immutable bytes and retain real close/dest
 test('new/replaced/removed virtual files stay consistent across CRT, istream, enumeration and notification observers',()=>{const fs=createBrowserRuntimeFilesystem({files:[{path:'C:\\Game\\A.env',bytes:Uint8Array.of(1)}],currentDirectory:'C:\\Game'}),h=fs.hostServices,events=[],unsubscribe=fs.subscribeDirectoryChanges(e=>events.push(e)),old=h.fopen('C:\\Game\\A.env','rb');fs.mountFile({path:'C:\\Game\\A.env',bytes:Uint8Array.of(2,3)});const current=h.constructNativePetSaveFileInput('C:\\Game\\A.env',0xa1,0x1a4,1),out=new Uint8Array(2);assert.equal(h.fread(out,1,2,old),1);assert.equal(out[0],1);h.readNativePetSaveStream(current,out,2);assert.deepEqual([...out],[2,3]);fs.mountFile({path:'C:\\Game\\B.env',bytes:Uint8Array.of(4)});assert.equal(fs.removeFile('C:\\Game\\A.env'),1);assert.equal(h.fopen('C:\\Game\\A.env','rb'),null);const found=new Uint8Array(320),search=h.findFirstFileA('*.env',found);assert.equal(str(found.subarray(44)),'B.env');assert.equal(h.findNextFileA(search,found),0);h.findClose(search);h.fclose(old);h.destroyNativePetSaveFileInput(current);assert.deepEqual(events.map(e=>[e.kind,e.action]),[['file','modify'],['file','add'],['file','remove']]);unsubscribe();fs.removeFile('C:\\Game\\B.env');assert.equal(events.length,3);});
 
 test('saved fstat uses immutable original timestamps for live descriptors and preserves other bytes',()=>{
- const path='C:\\Game\\Pouncer.pet',fs=createBrowserRuntimeFilesystem({files:[{path,bytes:Uint8Array.of(1),stat:{mtime:123,ctime:456}}],currentDirectory:'C:\\Game'}),h=fs.hostServices;
+ const path=`C:\\Game\\${TEST_PETS.maleCat.name}.pet`,fs=createBrowserRuntimeFilesystem({files:[{path,bytes:Uint8Array.of(1),stat:{mtime:123,ctime:456}}],currentDirectory:'C:\\Game'}),h=fs.hostServices;
  const input=h.constructNativePetSaveFileInput(path,0xa1,0x1a4,1),out=new Uint8Array(40).fill(165);
  fs.mountFile({path,bytes:Uint8Array.of(2),stat:{mtime:789,ctime:999}});
  assert.equal(h.nativePetSaveFstat(input.fileDescriptor,out),0);const d=new DataView(out.buffer);assert.equal(d.getInt32(28,true),123);assert.equal(d.getInt32(32,true),456);assert.ok(out.subarray(0,28).every(v=>v===165));assert.ok(out.subarray(36).every(v=>v===165));

@@ -27,8 +27,9 @@ from tests.petz.native_case_admission_browser import admit_native_case_pet_out
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, BUTTON
 from tests.petz.check_browser_native_cleanup import POINT
 from tests.petz.browser_touch_device import TOUCH_DEVICE_ARGS
+from tests.petz.built_pets import names
 
-BREED, NAME = 'Scottie', 'Lifter'
+BREED = 'Scottie'  # the dog adopted here takes the name of the role 'adopted' (tests/petz/test-pets.js)
 ACTOR = "const {world,manager,windows}=R.owners,a=manager.actors.slice(0,manager.actorCount).find(a=>a&&(a.execution.field3694&65535)===id&&!(a.execution.field39a8&0x200));"
 PET = "(R,C,G,id)=>{" + ACTOR + """if(!a)return null;const s=a.execution,sh=world.getShlGlobals(),hand=world.global66a088.fieldc;
  return{state:a.stateMachine.field4,held:s.field3c38===world.global66a338,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:s.field3b64===world.global66a820,
@@ -105,7 +106,7 @@ def run(browser, origin, runtime, out, record):
                 heading = page.locator('[role=dialog] [data-native-control-id="1108"]').last.text_content() if identity == '163' else ''
                 if identity == '163' and heading.endswith(' ' + BREED):
                     field = page.locator('[role=dialog] [data-native-control-id="1102"]').last
-                    field.click(); page.keyboard.press('Control+A'); page.keyboard.press('Delete'); page.keyboard.type(NAME)
+                    field.click(); page.keyboard.press('Control+A'); page.keyboard.press('Delete'); page.keyboard.type(names()['adopted'])
                     page.locator('[role=dialog] [data-native-control-id="1"]').last.click()
                     page.locator('[role=dialog][data-native-dialog-id="164"]').wait_for(timeout=30000)
                     page.locator('[role=dialog][data-native-dialog-id="164"] [data-native-control-id="1"]').click()

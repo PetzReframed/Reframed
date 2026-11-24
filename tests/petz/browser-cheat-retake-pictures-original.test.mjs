@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {createBrowserCheatPets} from '../../web/petz/browser-cheat-pets.js';
 import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js';
@@ -20,31 +21,33 @@ function stored(bytes){let at=-1;for(let i=bytes.length-MARK.length;i>=0&&at<0;i
 const pixel=(dib,x,row)=>Array.from(dib.subarray(40+(row*W+x)*3,43+(row*W+x)*3));
 const corners=dib=>[[0,0],[W-1,0],[0,H-1],[W-1,H-1]].map(([x,y])=>pixel(dib,x,y));
 const navy=world=>[16,17,18].map(i=>world.global662cd8[i]);
+// The test cat pair's files.
+const MALE_FILE=`\\Adopted Petz\\${BUILT_PETS.maleCat.name}.pet`,FEMALE_FILE=`\\Adopted Petz\\${BUILT_PETS.femaleCat.name}.pet`;
 
 test('Retake pictures takes the picture the game takes when a pet is put away, saves it, and replaces a black background',async context=>{
  let natural=null;
- await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,companionName:'Jeep',launchDay,afterLiveTicks:async owners=>{
+ await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,companionPet:BUILT_PETS.femaleCat,launchDay,afterLiveTicks:async owners=>{
   prepare(context,owners);const{world,heap,actor:male}=owners,writes=[];
   await drive(createNativePetDestruction(world).deletePetTask(male,1),writes);
-  const file=writes.find(w=>/Pouncer\.pet$/.test(w.path));assert.ok(file,'putting a pet away saves it');natural=stored(file.bytes);
+  const file=writes.find(w=>w.path===MALE_FILE);assert.ok(file,'putting a pet away saves it');natural=stored(file.bytes);
   return{async commitNativeWrite(){},primaryRetired:true};
  }});
  if(!natural)return;
- await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,companionName:'Jeep',launchDay,afterLiveTicks:async owners=>{
+ await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,companionPet:BUILT_PETS.femaleCat,launchDay,afterLiveTicks:async owners=>{
   prepare(context,owners);const{world,heap,actor:male,companionActor:female,petRegistry}=owners,writes=[];
   assert.deepEqual(navy(world),[0x80,0,0]);
   const api=createBrowserCheatPets(world,{pets:petRegistry,manager:{actors:[male,female],actorCount:2},drive:iterator=>drive(iterator,writes)});
-  // The black background of a picture the port saved before 2026-11-01 (XFillRect read zeros).
+  // The black background of a picture the port saved while its XFillRect read zeros.
   for(const actor of [male,female]){const x=heap.readPointer(actor.execution.field4b64,0x1404),h=heap.readPointer(x,4),b=world.globalLock(h);assert.ok(b.length>=40+W*H*3);for(let i=40;i<40+W*H*3;i+=3)if(b[i]===0x80&&b[i+1]===0&&b[i+2]===0)b[i]=0;world.globalUnlock(h);}
   assert.deepEqual(corners(live(world,heap,male.execution.field4b64)),corners(live(world,heap,male.execution.field4b64)).map(()=>[0,0,0]));
   const him=api.snapshot().find(r=>!r.female);
   assert.match(await api.apply({action:'retake-picture',petId:him.id}),/Retook 1 picture and saved 1 pet/);
-  assert.deepEqual(writes.map(w=>w.path),['\\Adopted Petz\\Pouncer.pet']);
+  assert.deepEqual(writes.map(w=>w.path),[MALE_FILE]);
   const retaken=live(world,heap,male.execution.field4b64);for(const c of corners(retaken))assert.deepEqual(c,[0x80,0,0],'palette index 4 background');
   assert.deepEqual(stored(writes[0].bytes),retaken,'the saved file holds the new picture');
   assert.deepEqual(retaken,natural,'the same picture the game takes when the pet is put away (4d0220)');
   assert.match(await api.apply({action:'retake-pictures'}),/Retook 2 pictures and saved 2 pets/);
-  assert.deepEqual(writes.slice(1).map(w=>w.path).sort(),['\\Adopted Petz\\Jeep.pet','\\Adopted Petz\\Pouncer.pet']);
+  assert.deepEqual(writes.slice(1).map(w=>w.path).sort(),[FEMALE_FILE,MALE_FILE].sort());
   for(const c of corners(live(world,heap,female.execution.field4b64)))assert.deepEqual(c,[0x80,0,0]);
   context.diagnostic(JSON.stringify({writes:writes.map(w=>({path:w.path,bytes:w.bytes.length}))}));
   return{async commitNativeWrite(intent){assert.equal(intent.kind,'write');}};

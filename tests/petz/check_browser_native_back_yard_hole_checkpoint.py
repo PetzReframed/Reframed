@@ -1,19 +1,18 @@
-"""Single bounded public Chip natural-Hole checkpoint observation; no spawn retries.
+"""Single bounded public natural-Hole checkpoint observation of the built male dog; no spawn retries.
 
 Default speed, <=3,000 updates /180 seconds after Back Yard arrival. No Hole
 means incomplete, not a game failure. Run under an external600s watchdog.
 """
 import argparse,hashlib,json,threading,time
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright,TimeoutError as PlaywrightTimeout
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
-from tests.petz.check_browser_native_scene_soak import Session
+from tests.petz.check_browser_native_scene_soak import Session,build_session_pets
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_back_yard_butterfly import checkpoint_observer
 from tests.petz.native_back_yard_checkpoint import decode_alpo_info,assert_saved_bijection
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.fixture_pets import FIXTURE_PETS
 ROOT=Path(__file__).resolve().parents[2]
 TRACE="(R,C,G)=>G.__yardCheckpoint??null"
 LOAD_TRACE="(R,C,G)=>G.__yardHoleLoads??[]"
@@ -34,12 +33,15 @@ def start_reloaded_session(session):
         if state['phase']=='playing' and state['tick']>=20:return intro
         dialog=page.locator('[role=dialog]')
         if dialog.count():
-            identity=dialog.last.get_attribute('data-native-dialog-id')
-            if identity is not None and identity not in intro:
-                intro.append(identity)
-                for control in ('10001','10002'):
-                    button=dialog.last.locator(f'[data-native-control-id="{control}"]')
-                    if button.count() and button.is_enabled():button.click();break
+            # A dialog can close between the count and these reads; the next round of the loop then sees the page as it is.
+            try:
+                identity=dialog.last.get_attribute('data-native-dialog-id',timeout=1000)
+                if identity is not None and identity not in intro:
+                    for control in ('10001','10002'):
+                        button=dialog.last.locator(f'[data-native-control-id="{control}"]')
+                        if button.count() and button.is_enabled(timeout=1000):button.click(timeout=1000);break
+                    intro.append(identity)
+            except PlaywrightTimeout:pass
         page.wait_for_timeout(100)
     raise AssertionError('Public reload startup did not reach playing')
 
@@ -52,11 +54,12 @@ def accept_capture(capture,out,label):
     assert_saved_bijection(saved,capture['stock'],capture['holes'])
     return saved
 
-def run(browser,origin,out,proof):
+def run(browser,origin,out,proof,pet):
+    # pet: the file name of the built male dog, which the session imports.
     result={'status':'running','limitations':['Pet-held stock may leave Area-owned stock rows; this strict scenario then fails acceptance with raw evidence, not a game-bug diagnosis.'],'budget':{'updates':3000,'wallSeconds':180,'speed':'default'},'samples':[]};s=None;closed=False
     def save(): (out/'evidence.json').write_text(json.dumps(result,indent=2,default=str))
     try:
-        s=Session(browser,origin,'worker',['Chip.pet'],lambda line:print(line,flush=True))
+        s=Session(browser,origin,'worker',[pet],lambda line:print(line,flush=True))
         assert s.runtime=='worker';s.admit_all(1);s.rest();s.go('Back Yard');s.rest()
         result['entry']=s.state();assert any(p['inCurrentArea'] and p['adopted'] for p in result['entry']['pets']),result['entry']
         result['speed']=native(s.page,'R=>R.gameSpeed.rate')
@@ -117,8 +120,9 @@ def run(browser,origin,out,proof):
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--evidence-prefix',default='local/back-yard-hole-checkpoint-worker-attempt1');args=parser.parse_args()
     out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
+    pet=build_session_pets(['maleDog'],out/'pets')[0]['file'] # the male dog is built for the run and imported from here
     def hashes():
-        files=[p for base in (ROOT/'web',ROOT/'build/resources/petz/native-application') for p in base.rglob('*') if p.is_file()]+list((ROOT/'build/resources/petz').glob('*fonts*.json'))+list((ROOT/'tests').rglob('*.py'))+list((ROOT/'server').rglob('*.py'))+[FIXTURE_PETS/'Chip.pet']
+        files=[p for base in (ROOT/'web',ROOT/'build/resources/petz/native-application') for p in base.rglob('*') if p.is_file()]+list((ROOT/'build/resources/petz').glob('*fonts*.json'))+list((ROOT/'tests').rglob('*.py'))+list((ROOT/'server').rglob('*.py'))+[pet]
         return{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
     app=checkpoint_observer((ROOT/'web/petz/browser-native-application.js').read_text()).encode();host=load_observer((ROOT/'web/petz/native-host-saved-objects.js').read_text()).encode()
     proof={'before':hashes(),'checkpointRequests':0,'loadRequests':0,'servedCheckpointSha256':hashlib.sha256(app).hexdigest(),'servedLoadSha256':hashlib.sha256(host).hexdigest()}
@@ -135,7 +139,7 @@ def main():
     try:
         with sync_playwright() as p:
             browser=p.chromium.launch(channel='msedge',headless=True)
-            try:status=run(browser,f'http://127.0.0.1:{server.server_port}',out,proof)
+            try:status=run(browser,f'http://127.0.0.1:{server.server_port}',out,proof,pet.name)
             finally:browser.close()
     finally:
         server.shutdown();server.server_close();proof['after']=hashes();proof['changedSource']=[p for p,h in proof['before'].items() if proof['after'].get(p)!=h];(out/'provenance.json').write_text(json.dumps(proof,indent=2))

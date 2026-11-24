@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from playwright.sync_api import sync_playwright
 from tests.petz.native_application_context import application_worker
+from tests.petz.built_pets import names
 
 
 def native(page, source, arg=None):
@@ -46,7 +47,7 @@ AREA = "R=>{const b=R.owners.world.global66a820.field32a;return String.fromCharC
 WORLD = 'R.owners.world'
 MODULES = ('/petz/native-custom-breeds.js', '/petz/custom-breed-file.js', '/petz/native-breed-code-evidence.js', '/petz/native-pet-palettes.js')
 FIRST_STORE = '/petz/browser-custom-breed-store.js'  # where the files were kept before Local Files kept them: never fetched now
-PET, OWNER = 'Hexa', 'Tester'
+OWNER = 'Tester'  # the pet adopted from the breed takes the name of the role 'adopted' (tests/petz/test-pets.js)
 BOXES = '[role=dialog],[role=alertdialog]'  # the original's dialogs and its message boxes
 # The files are the Local Files store's (folders catz, dogz and palettes): put() checks a file exactly as the window's
 # upload does once the file has its breed's own name. The answer keeps the breed loader's own codes and descriptions.
@@ -223,7 +224,8 @@ class Game:
             if (best['ramp'] + best['magenta'] if coloured else best['warm']) > (1000 if coloured else 300): break
         return slot, rows, best
 
-    def adopt(self, breed, pet_name=PET):
+    def adopt(self, breed, pet_name=None):
+        pet_name = pet_name or names()['adopted']
         self.press(2)
         adopted, deadline = None, time.monotonic() + 120
         while time.monotonic() < deadline:
@@ -254,6 +256,7 @@ class Game:
 
 
 def run(browser, origin, runtime, out, last):
+    PET = names()['adopted']
     hexed = build(out, 'Hexcat', 21001)
     encoded = base64.b64encode(hexed).decode()
     context = browser.new_context(viewport={'width': 1200, 'height': 900})

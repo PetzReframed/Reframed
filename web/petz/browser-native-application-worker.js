@@ -65,7 +65,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  const pigsBunnies=createBrowserPigsBunniesSetting({initial:pigs});pigsBunnies.subscribe(value=>post({k:'pigsBunnies',v:value})); // {pig, bunny} (a boolean is both), as the page holds it
  const neglectOffline=createBrowserNeglectOfflineSetting({storage:{getItem:()=>String(protect===true),setItem(){}}});neglectOffline.subscribe(value=>post({k:'neglectOffline',v:value}));
  const neglectPutAway=createBrowserNeglectPutAwaySetting({storage:{getItem:()=>String(protectPutAway===true),setItem(){}}});neglectPutAway.subscribe(value=>post({k:'neglectPutAway',v:value}));
- // Behavior Options' switches (port settings, off by default; they and the two neglect ones above were General Options' until 2026-11-22):
+ // Behavior Options' switches (port settings, off by default; they and the two neglect ones above were General Options' in earlier builds):
  // Cats hunt and eat mice: the page persists it; the game here applies it.
  const catsEatMice=createBrowserCatsEatMiceSetting({storage:{getItem:()=>String(mice===true),setItem(){}}});catsEatMice.subscribe(value=>post({k:'catsEatMice',v:value}));
  // Petz grow up while game is closed: the page persists it; the game here read it when it started.
@@ -130,6 +130,8 @@ const commands={
  cheatSnapshot:()=>application.cheatOptions.snapshot(),
  cheatApply:value=>application.cheatOptions.apply(value),
  cheatHostStatus:()=>application.cheatOptions.hostStatus(),
+ breedSnapshot:()=>application.breedOptions.snapshot(),
+ breedApply:value=>application.breedOptions.apply(value),
  // Rehoming (port addition, native-adoption-rehome.js): pet files cross as base64 text.
  rehomeSnapshot:()=>application.rehoming.snapshot(),
  rehomeFile:id=>application.rehoming.file(id),

@@ -1,7 +1,7 @@
 """A pet carrying toys in its mouth, and the Enchanted and Haunted Boxes through the Case, on the production page.
 
 Reproduces a game stop: a pet carrying the Haunted Box stopped the game in the Ballz loop (459140).
-Fresh browser storage, the saved test male cat imported read only, the original Intro and Case
+Fresh browser storage, a male cat built for the run imported, the original Intro and Case
 admission, Cheat Options "Unlock supported toys". In the Family Room real page input takes the
 Enchanted Box and the Haunted Box out of the Case, drops each in the room, then drags it back over its
 row and releases it (it must leave the room). Then each toy (both boxes, the Tennis Ball, the Bone; in
@@ -21,7 +21,9 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.native_case_admission_browser import admit_native_case_pet
-from tests.petz.check_browser_native_goto import SAVED_PET, PET, AREA, SNAPSHOT, BUTTON, travel
+from tests.petz.check_browser_native_goto import built_cat, CAT_NAME, PET, AREA, SNAPSHOT, BUTTON, travel
+# The file of the cat built for the run; main() builds it under --out.
+CAT_FILE = None
 from tests.petz.check_browser_native_options import menu,unlock_supported_toys
 from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
@@ -34,7 +36,8 @@ SCENES = {'Family Room': ['Enchanted Box', 'Haunted Box', 'Tennis Ball', 'Bone']
 # Each box is first taken out of the Case, dropped in the room, then dragged back over its row and released.
 ROUND_TRIP = ['Enchanted Box', 'Haunted Box']
 SCENE_TOYS = {('Haunted Mansion', 'Haunted Box')}
-CAT = "const {world:w,heap:h,manager:m,windows}=R.owners,cat=m.actors.slice(0,m.actorCount).find(a=>a&&(a.execution.field3694&65535)===3004);"
+# The cat is found by the name of the built test male cat (Pet +3696; CAT_NAME, from tests/petz/test-pets.js).
+CAT = "const isCat=a=>{try{const t=a.execution.field3696;return String.fromCharCode(...t.slice(0,t.indexOf(0)))===" + CAT_NAME + ";}catch{return false;}};const {world:w,heap:h,manager:m,windows}=R.owners,cat=m.actors.slice(0,m.actorCount).find(isCat);"
 VIEW = "const sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),t={left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight};"
 # The cat, the live toys of one module, and the client transform.
 STATE = """(R,C,G,name)=>{""" + CAT + VIEW + """
@@ -45,7 +48,7 @@ STATE = """(R,C,G,name)=>{""" + CAT + VIEW + """
 OBSERVE = """(R,C,G)=>{""" + CAT + """
  const original=w.dispatchWorldSpriteUpdateTask;if(G.heldDrawingObservation)return true;const o=G.heldDrawingObservation={updates:0,carried:{}};
  w.dispatchWorldSpriteUpdateTask=function*(actor,receiver,phase,...args){const result=yield*original.call(this,actor,receiver,phase,...args);
-  if(phase===8&&(actor?.execution?.field3694&65535)===3004){o.updates++;const c=actor.execution.field330c;if(c&&c.execution){const k=c.execution.field0?.module?.container??'EXE';const row=o.carried[k]??={updates:0,rects:[]};row.updates++;if(row.rects.length<4)row.rects.push([c.execution.field140,c.execution.field144,c.execution.field148,c.execution.field14c]);}}
+  if(phase===8&&isCat(actor)){o.updates++;const c=actor.execution.field330c;if(c&&c.execution){const k=c.execution.field0?.module?.container??'EXE';const row=o.carried[k]??={updates:0,rects:[]};row.updates++;if(row.rects.length<4)row.rects.push([c.execution.field140,c.execution.field144,c.execution.field148,c.execution.field14c]);}}
   return result;};return true;}"""
 READ = "(R,C,G)=>G.heldDrawingObservation"
 # native-pet-state-pickup.js 4fb9xx: Pet +394(target, mouth ball +3cb0, 0, -1, 0, 1, 0), then the toy's +274(pet).
@@ -56,7 +59,7 @@ ATTACH = """async(R,C,G,token)=>{const {createNativePetPickupAttachment}=await i
 
 
 def run(browser, origin, runtime, natural, carry):
-    original_hash = hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest()
+    original_hash = hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest()
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     try:
         page = context.new_page(); errors = []
@@ -85,7 +88,7 @@ def run(browser, origin, runtime, natural, carry):
         def move(x, y, steps=8):
             t = state()['transform']; page.mouse.move(t['left'] + x * t['sx'], t['top'] + y * t['sy'], steps=steps); ticks(2)
 
-        page.locator('input[type=file]').set_input_files(SAVED_PET)
+        page.locator('input[type=file]').set_input_files(CAT_FILE)
         page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=60000)
         page.get_by_role('button', name='Run', exact=True).click()
         seen, until = [], time.monotonic() + 600
@@ -185,7 +188,7 @@ def run(browser, origin, runtime, natural, carry):
             shot = ROOT / f'local/held-toy-drawing/{scene.replace(" ", "-").lower()}-{runtime}.png'; page.screenshot(path=str(shot)); result['scenes'][scene]['screenshot'] = str(shot)
         snap = page.evaluate(SNAPSHOT)
         assert not snap['error'] and not errors, errors
-        assert hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest() == original_hash
+        assert hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest() == original_hash
         print(json.dumps({'stage': 'held-toy-drawing-accepted', 'result': result}), flush=True)
         return result
     finally:
@@ -193,11 +196,14 @@ def run(browser, origin, runtime, natural, carry):
 
 
 def main():
+    global CAT_FILE
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     parser.add_argument('--natural', type=int, default=60, help='updates to wait for the cat to take the toy himself')
     parser.add_argument('--carry', type=int, default=40, help='updates the cat must carry each toy')
+    parser.add_argument('--out', type=Path, default=Path(__file__).resolve().parents[2] / 'local' / 'held-toy-drawing', help='folder for the cat built for the run')
     args = parser.parse_args()
+    CAT_FILE = built_cat(args.out)
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
 
     class Handler(base):

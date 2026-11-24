@@ -77,7 +77,7 @@ export const NATIVE_BUNNY_COAT_LAYOUTS=Object.freeze({
   paint:[[24,26,0,0.3,-1,'A']]},
  // Coloured head, ears and rear half; white blaze, muzzle, collar, chest, front legs and hind toes.
  // The blaze is a wedge up the middle of the face: six patches on the head, wide above the muzzle, narrower
- // between the eyes, ending on the forehead (seen 2026-11-23: four patches that stopped at the eyes did not show
+ // between the eyes, ending on the forehead (seen in the game: four patches that stopped at the eyes did not show
  // above them). The last patch moves the white of the chest onto the front of the belly.
  dutch:{base:'A',
   parts:{snout:'W',jowlL:'W',jowlR:'W',chin:'W',neck:'W',chest:'W',frontLegL:'W',frontLegR:'W',frontFootL:'W',frontFootR:'W',hindFootL:'W',hindFootR:'W'},

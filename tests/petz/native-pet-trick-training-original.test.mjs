@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {verifyNativeLivePetSave} from './native-live-pet-save-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
@@ -19,7 +20,7 @@ import {createNativePetRestoredAdmission} from '../../web/petz/native-pet-restor
 import {createNativePlanTrickPreWait} from '../../web/petz/native-plan-trick-pre-wait.js';
 import {NATIVE_STARTUP_TRICK_TABLES} from '../../web/petz/native-pet-trick-selection.js';
 
-const DOG={primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`};
+const DOG={primaryPet:BUILT_PETS.maleDog};
 const TRICK_PLANS=[99,100,101,102,104,105];
 // +898 (57a2f0) tables by session: dogs (Pet +3ac8 = 1) use the normal or advanced set, cats the other set.
 const SPECIES_TABLES={dog:[[0x652000,0x652028],[0x652050,0x652090],[0x652170,0x6521c0],[0x6521e8,0x652228],[0x652268,0x6522a8]],cat:[[0x6522e8],[0x652300],[0x652368],[0x6523a8],[0x6523e8]]};
@@ -189,13 +190,13 @@ function lesson({species,penalty=false,reward,boxName='Beef Treat Box'}){return 
  // Persistent state: PetzInfo+50..+9b0 survives native synchronization, framing and a fresh reload.
  assert.equal(verifyNativeLivePetSave({world,heap,actor,descriptor,original,assert}).reloaded,true);
  // The loaded toy modules make teardown save the pet once more; the write is checked, not committed.
- return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.match(intent.relativePath,species==='dog'?/^\\Adopted Petz\\Chip\.pet$/:/^\\Adopted Petz\\Pouncer\.pet$/);}};
+ return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.equal(intent.relativePath,`\\Adopted Petz\\${(species==='dog'?BUILT_PETS.maleDog:BUILT_PETS.maleCat).name}.pet`);}};
 };}
 
-test('original writable Chip learns a trick from a real treat, a shaken cursor and a dropped reward, and keeps it across save and reload',context=>observePlayerInteraction(context,lesson({species:'dog',penalty:true,reward:'drop'}),DOG));
+test('original writable male dog learns a trick from a real treat, a shaken cursor and a dropped reward, and keeps it across save and reload',context=>observePlayerInteraction(context,lesson({species:'dog',penalty:true,reward:'drop'}),DOG));
 
-test('original writable Chip is rewarded for a trick by eating the treat from the hand',context=>observePlayerInteraction(context,lesson({species:'dog',reward:'hand'}),DOG));
+test('original writable male dog is rewarded for a trick by eating the treat from the hand',context=>observePlayerInteraction(context,lesson({species:'dog',reward:'hand'}),DOG));
 
-test('original writable Pouncer learns a cat trick from a real treat and a dropped reward',context=>observePlayerInteraction(context,lesson({species:'cat',reward:'drop'})));
+test('original writable male cat learns a cat trick from a real treat and a dropped reward',context=>observePlayerInteraction(context,lesson({species:'cat',reward:'drop'})));
 
-test('original writable Chip learns from Healthy Treats and saves the rewarded trick',context=>observePlayerInteraction(context,lesson({species:'dog',reward:'drop',boxName:'Healthy Treat Box'}),DOG));
+test('original writable male dog learns from Healthy Treats and saves the rewarded trick',context=>observePlayerInteraction(context,lesson({species:'dog',reward:'drop',boxName:'Healthy Treat Box'}),DOG));

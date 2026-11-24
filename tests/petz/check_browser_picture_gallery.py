@@ -58,6 +58,7 @@ from tests.petz.check_browser_native_picture_selection import picture
 from tests.petz.check_browser_native_picture_frames import STATE
 from tests.petz.check_browser_native_garden import centre
 from tests.petz.check_browser_native_photo_formats import adopt, take, keep, bare_camera, ZONE, jxl_header
+from tests.petz.built_pets import names
 from tests.petz.check_browser_mobile_file_transfer import tap, TOUCH, idle
 import tests.petz.check_browser_native_photo as petz_photo
 
@@ -255,7 +256,7 @@ def run(browser, origin, runtime, out):
     game = Game(browser, origin, runtime); page = game.page
     try:
         # 1. A pet, a frame picture, the game's own JPEG XL photo, a BMP photo, and the window with its thumbnails.
-        result['named'] = adopt(page, game.poll, game.tick, 'Gallery')
+        result['named'] = adopt(page, game.poll, game.tick, names()['adopted'])
         chosen = game.choose('gallery-test.bmp', data, 'image/bmp'); frame_id = chosen['file'][len('C:\\Petz\\Pictures\\'):-4]
         assert frame_id in page.evaluate(ROWS)['frames']
         dib = take(page, game.poll); jxl = keep(page, 'petz0.jxl'); stored(page, 'petz0.jxl', jxl); assert jxl[:2] == bytes([0xff, 0x0a]), jxl[:12]

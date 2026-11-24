@@ -8,7 +8,7 @@
 // - the photo must be at most 432 by 306 (the Photo dialog's Postcards button, 417d50, gives string 0x20a3 otherwise);
 // - Up, Right, Left and Down move the photo by 4 pixels, kept within 212 less half its width each way across and 149
 //   less half its height each way up and down (417010's 0x522..0x525); a part that would leave the postcard is not drawn
-//   (Petz 5's bug fix of 2026-11-02);
+//   (a fix of a Petz 5 bug);
 // - the row of three choices shows the pictures strip-1, strip and strip+1, strip being 1 or 2: "<" and ">" (0x517,
 //   0x4f4); a choice makes its picture the background; Browse For Picture makes the chosen file the background;
 // - the background chosen stays for the next postcard (the original keeps 659764, 659768 and 65976c across dialogs;

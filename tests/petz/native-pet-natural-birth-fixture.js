@@ -20,8 +20,9 @@ import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js
 import {inspectPetAppearance} from '../../../Petz5OnlineEditor/web/pet-save.js';
 import {evolveNaturalFamily} from './native-pet-natural-family-evolution-fixture.js';
 
-// pair names the saved parents (primary male, companion female) and their breed files, as runSavedPetWorldOriginal takes them.
-const parentFiles=pair=>new RegExp(String.raw`^\\Adopted Petz\\(?:${pair.primaryName}|${pair.companionName})\.pet$`);
+// pair: the parents as runSavedPetWorldOriginal takes them, the male a built test pet (primaryPet) and the female by her
+// name, breed and breed file (companionName, companionBreed, companionDefinitionPath), whose bytes each step gives.
+const parentFiles=pair=>new RegExp(String.raw`^\\Adopted Petz\\(?:${pair.primaryPet.name}|${pair.companionName})\.pet$`);
 const sameSpeciesDefinition=(pair,definitionPath)=>{assert.equal(path.win32.dirname(definitionPath),path.win32.dirname(pair.companionDefinitionPath));assert.equal(path.win32.extname(definitionPath),path.win32.extname(pair.companionDefinitionPath));};
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
@@ -74,7 +75,7 @@ a=load_project_assets();print(json.dumps(dict(nursery=native_nursery_resource_pa
     try{while(ticks<20&&(info.field5bb90||world.global66a810.field4.fieldc!==nursery.room)){await finish(update.updateTask());ticks++;assert.deepEqual(heap.stackDiagnostics(),baseline);}}
     catch(error){context.diagnostic('Natural birth boundary after '+ticks+' updates, phase '+mother.execution.field4bd0);throw error;}
     assert.ok(ticks<20);assert.equal(info.field5bb90,null);assert.equal(info.field5bb94,null);for(let i=0;i<4;i++)assert.equal(info['field'+(0x5bba0+i*4).toString(16)],null);for(const owner of pending)assert.throws(()=>heap.bytes(owner),/freed/);
-    assert.equal(world.global66a810.field4.fieldc,nursery.room);assert.throws(()=>heap.bytes(owners.actor),/freed/);assert.deepEqual(written,['\\Adopted Petz\\'+pair.primaryName+'.pet']);
+    assert.equal(world.global66a810.field4.fieldc,nursery.room);assert.throws(()=>heap.bytes(owners.actor),/freed/);assert.deepEqual(written,['\\Adopted Petz\\'+pair.primaryPet.name+'.pet']);
     const notice=new Uint8Array(28),notices=[];while(messages.hostServices.peekMessageA(notice,null,0,0,1))notices.push(new DataView(notice.buffer).getUint32(4,true));assert.ok(notices.includes(0x863));
     const children=[];for(let i=0;i<pregnancy.offspringCount;i++){
      const childInfo=info['field'+(0x5bc10+i*16).toString(16)],child=heap.pointerWords(world.global66a810.field4c).slice(0,world.global66a810.field50).find(a=>a&&isNativeBreedVtable(a.execution?.field0)&&heap.token(a.execution.field4b64)===heap.token(childInfo));assert.ok(child);assert.equal(child.execution.field4902,mother.execution.field3694);assert.equal(childInfo.flag5bbb2,1);assert.equal(nativePetzInfoTraits(childInfo.field9b0.field0)[8].field4,0);children.push(child);

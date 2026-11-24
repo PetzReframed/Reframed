@@ -1,17 +1,24 @@
 import unittest
 
+from tests.petz.built_pets import names
 from tests.petz.pig_first_admission import finish_attempt, resident_pet, steady_residency, window_summary
+
+# The pets carry the names of test pets (tests/petz/test-pets.js): the sow, a bunny (the doe), the control subject of
+# the pig cadence check (the male dog) and another pet (the boar). A newborn is named as the game names one: its
+# breed and a number.
+SOW, BUNNY, CONTROL, OTHER = (names()[role] for role in ('sow', 'doe', 'maleDog', 'boar'))
+PIGLET = 'Pig' + '1'
 
 
 class FirstAdmissionTests(unittest.TestCase):
     def test_case_door_state14_in_current_area_is_still_awaiting_admission(self):
-        door = {'name': 'Sow', 'id': 71, 'inArea': True, 'state': 14, 'flags': 0}
-        self.assertIsNone(resident_pet({'pets': [door]}, 'Sow'))
+        door = {'name': SOW, 'id': 71, 'inArea': True, 'state': 14, 'flags': 0}
+        self.assertIsNone(resident_pet({'pets': [door]}, SOW))
         out = dict(door, state=3)
-        self.assertIs(resident_pet({'pets': [door, out]}, 'Sow'), out)
+        self.assertIs(resident_pet({'pets': [door, out]}, SOW), out)
 
     def test_readonly_namesake_cannot_confirm_writable_pet_or_piglet(self):
-        for name, newborn in [('Control', 0), ('Piglet', 1)]:
+        for name, newborn in [(CONTROL, 0), (PIGLET, 1)]:
             actor = {'name': name, 'inArea': True, 'state': 3, 'newbornState': newborn,
                      'flags': 0x200}
             live = dict(actor, flags=0)
@@ -19,22 +26,22 @@ class FirstAdmissionTests(unittest.TestCase):
             self.assertIs(resident_pet({'pets': [actor, live]}, name), live)
 
     def test_residency_requires_named_active_pet_in_current_area_for_any_species(self):
-        for name in ('Sow', 'Bunny'):
+        for name in (SOW, BUNNY):
             pets = [{'name': name, 'inArea': True, 'state': state, 'flags': 0} for state in (13, 15, 16)]
             pets.extend([{'name': name, 'inArea': False, 'state': 3, 'flags': 0},
-                         {'name': 'other', 'inArea': True, 'state': 3, 'flags': 0},
+                         {'name': OTHER, 'inArea': True, 'state': 3, 'flags': 0},
                          {'name': name, 'inArea': True, 'state': 3}])
             self.assertIsNone(resident_pet({'pets': pets}, name))
             live = {'name': name, 'inArea': True, 'state': 3, 'flags': 0}
             self.assertIs(resident_pet({'pets': pets + [live]}, name), live)
 
     def test_steady_cadence_requires_admitted_actor_and_scene_at_both_boundaries(self):
-        actor = {'name': 'Control', 'id': 17, 'inArea': True, 'state': 3, 'flags': 0}
+        actor = {'name': CONTROL, 'id': 17, 'inArea': True, 'state': 3, 'flags': 0}
         namesake = dict(actor, id=23)
         admission = {'resident': actor, 'scene': 'Family Room'}
         room = {'pets': [namesake, actor], 'scene': 'Family Room'}
         sample = {'native': room}
-        check = lambda first, samples, last: steady_residency(first, samples, last, admission, 'Control')
+        check = lambda first, samples, last: steady_residency(first, samples, last, admission, CONTROL)
         self.assertTrue(check(room, [sample], room)['confirmed'])
         self.assertFalse(check(room, [], room)['confirmed'])
         result = check(dict(room, pets=[namesake]), [sample], dict(room, pets=[dict(actor, state=14)]))
@@ -53,7 +60,7 @@ class FirstAdmissionTests(unittest.TestCase):
         self.assertIsNone(incomplete['firstObservedNewContentMs'])
         self.assertIsNone(incomplete['residentObservedMs'])
         next_frame = {'click': 1020, 'before': 24, 'next': {'time': 1120, 'frames': 26}}
-        resident = {'name': 'Sow', 'inArea': True, 'state': 3}
+        resident = {'name': SOW, 'inArea': True, 'state': 3}
         confirmed = finish_attempt(next_frame, {'time': 1330}, resident)
         self.assertEqual((confirmed['firstObservedNewContentMs'], confirmed['residentObservedMs'],
                           confirmed['framesAtFirstObservation'], confirmed['resident']), (100, 310, 26, resident))

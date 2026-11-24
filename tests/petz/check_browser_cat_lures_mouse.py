@@ -33,8 +33,8 @@ from tests.petz.check_browser_native_goto import AREA,SNAPSHOT
 from tests.petz.check_browser_custom_scene_toys import Player,serve
 from tests.petz.check_browser_vase_send import close_game
 from tests.petz.check_browser_rehoming import adopt
+from tests.petz.built_pets import names
 ROOT=Path(__file__).parents[2]
-NAME='Mouser'
 # The cat in the room, its goals with their plan and phase, its bait, the room's Lairs and mice, the two settings the goal needs.
 LURE=r"""async R=>{const{getNativeGoalRegistry}=await import('/petz/native-behavior-registry.js'),{isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js'),{NATIVE_MOUSE_SPRITE_TABLES}=await import('/petz/native-mouse-sprite-construction.js'),{createNativeTraitMapping}=await import('/petz/native-trait-mapping.js');
  const{world:w,heap:h,manager:m}=R.owners,registry=getNativeGoalRegistry(w),area=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean),rect=a=>[a.execution.field140,a.execution.field144,a.execution.field148,a.execution.field14c];
@@ -63,6 +63,7 @@ centre=lambda r:((r[0]+r[2])//2,(r[1]+r[3])//2)
 
 def run(browser,origin,runtime,out,rooms,limit):
  context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime,'rooms':{}};page=None
+ NAME=names()['adopted']  # the cat the check adopts, by role (tests/petz/test-pets.js ADOPTION_NAMES)
  def progress(label,**data):print(json.dumps({'stage':label,'runtime':runtime,**data}),flush=True)
  try:
   g=Player(context,origin,runtime);page=g.page;g.unlock_toys()

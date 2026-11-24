@@ -51,14 +51,6 @@
     {
       "type": "add",
       "message": "Baby bunnies now mix their parents' coats. About half of a litter take one whole coat from the mother's or the father's side, pattern included; the others take their ears, head, feet, legs, tail and body each from one side or the other. Two bunnies adopted in the same colour have kits of that colour; in later litters a grandparent's coat can come back. Bunnies you already have keep their looks, and their litters mix the same way."
-    },
-    {
-      "type": "fix",
-      "message": "A pet file whose sex is set to something other than male or female can now be brought in through File > Local Files. The game treats such a pet as a female in every way, so it no longer falls in love or has a litter with another female. A pet whose spayed or neutered mark holds an unusual value comes in too, as spayed or neutered. The file keeps its values."
-    },
-    {
-      "type": "fix",
-      "message": "More pet files that were edited by hand can now be brought in through File > Local Files: a pet whose energy, fullness, fatness, age or another saved need is below 0 or above 100, and a pet whose looks are described with accented letters or other unusual characters. The file keeps what it holds. The game draws such a pet with an age or fatness below 0 as 0 and above 100 as 100. These pets, and those with an unusual sex or spayed mark, can also be given to other players at the Adoption Center."
     }
   ]
 }

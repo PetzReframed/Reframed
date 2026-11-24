@@ -1,4 +1,4 @@
-// Mods (port addition, interface/mods.md): the installer behind Options > Mods... It plans (dependencies, conflicts, full
+// Mods (port addition, petz/interface/mods.md): the installer behind Options > Mods... It plans (dependencies, conflicts, full
 // download size), downloads within the deployment's ceilings, checks each package hash, decodes and validates
 // it, stages every needed version in the store and only then publishes the new active selection in one
 // transaction. Anything that fails before that leaves the active selection as it was. The running game is never

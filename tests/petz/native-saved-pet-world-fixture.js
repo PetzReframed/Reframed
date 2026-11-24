@@ -39,12 +39,12 @@ import {createNativeBannerGlobals} from '../../web/petz/native-banner-globals.js
 
 import {createBrowserPerformanceCounter} from '../../web/shared/browser-system-time.js';
 import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js';
-import {readFileSync} from 'node:fs';
 import {createNativeMouseResourcesFromPayload} from '../../web/petz/native-mouse-resources.js';
 import {createNativeWorldControllerConstruction} from '../../web/petz/native-world-controller-construction.js';
 import {createNativeApplicationWorldInitialization} from '../../web/petz/native-application-world-initialization.js';
 import {createNativeBannerSpriteConstruction} from '../../web/petz/native-banner-sprite-construction.js';
 import {createNativeAlpoIdAllocation} from '../../web/petz/native-alpo-id-allocation.js';
+import {TEST_PETS} from './test-pets.js';
 
 // Opt-in (mice): the end of production startup before any pet is admitted.
 // Oberon (4ccac0) builds the global banner (4b3d10/4b3f10); then world
@@ -56,7 +56,9 @@ import {createNativeAlpoIdAllocation} from '../../web/petz/native-alpo-id-alloca
 async function installStartupMice({world,heap,provider,source}){
  await createNativeMouseResourcesFromPayload({payload:source.mouse,moduleRegistry:provider.moduleRegistry});
  // Production's automatic-stack providers (each takes its size last).
- const application=readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8');
+ // Its source text: read from disk in Node and fetched in a page, so the fixture loads in both (native-wasm-kernels.js).
+ const page=new URL('../../web/petz/browser-native-application.js',import.meta.url);
+ const application=page.protocol==='file:'?await (await import('node:fs/promises')).readFile(page,'utf8'):await (await fetch(page)).text();
  for(const name of new Set([...[...application.matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1))),...[...application.matchAll(/getNative(\w+)StackBytes[=:]/g)].map(m=>m[1])]))world[`getNative${name}StackBytes`]??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);
  world.getNativeApplicationWorldStackBytes??=n=>new Uint8Array(n).fill(0xa5);
  if(world.global66a240===null||world.global66a240===undefined){const raw=world.allocateNativePetConstruction(0x3ec4);heap.bytes(raw).fill(0);const banners=createNativeBannerSpriteConstruction(world);world.global66a240=banners.construct(raw,1);banners.initialize(world.global66a240,createNativeAlpoIdAllocation(null,world).getUniqueId(1000));}
@@ -70,7 +72,7 @@ async function installStartupMice({world,heap,provider,source}){
  // to ResetMouse (+468), and Area entry's mouse distribution (4af9b0) to Lair Host +14.
  delete world.invokeNativeAreaActivationVirtual;
 }
-export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat,assert,digest,audio,tickCount=55,createDisplayContext=null,displaySize=null,createWindowHandle=null,writable=false,inspectSavedBytes=null,afterLiveTicks=null,beforeCompanionAdmission=null,missingTextures=null,familyMode=1,launchDay=null,companion=null,observeAllocation=null,mice=false,initialOptionValues=[],exportOptionValues=null,expectedCasePaths=null,pigsBunnies=false,petName='Pouncer',definitionPath='\\Resource\\Catz\\B+W Shorthair.cat',buildPet=null}){
+export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat,assert,digest,audio,tickCount=55,createDisplayContext=null,displaySize=null,createWindowHandle=null,writable=false,inspectSavedBytes=null,afterLiveTicks=null,beforeCompanionAdmission=null,missingTextures=null,familyMode=1,launchDay=null,companion=null,observeAllocation=null,mice=false,initialOptionValues=[],exportOptionValues=null,expectedCasePaths=null,pigsBunnies=false,petName=TEST_PETS.maleCat.name,definitionPath='\\Resource\\Catz\\B+W Shorthair.cat',buildPet=null}){
  // buildPet (native-built-pet-fixture.js): no saved pet is read. The hook runs once the breed catalog and the
  // empty pet registry stand, makes its pet through the port's adoption path, and its return value is this
  // fixture's result. That world is not torn down: it ends with the test process.
@@ -80,16 +82,20 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
   assert.equal(world.nativePigsBunnies,pigsBunnies);assert.equal(fixtureRoot,pigsBunnies?'C:\\Petz':'C:\\Petz5');
   // Caller-owned getNative*Scratch frames (for example Nursery installation) end with the outer fixture.
   const stackFrames=heap.stackDiagnostics().frames,scratchBaseline=scratchFrames(),stackBaseline=()=>stackFrames+scratchFrames()-scratchBaseline;
-  const bw=await createNativeStartupResourcesFromPayload({payload:source.pouncer,breedId:source.pouncer.breedId,moduleRegistry:provider.moduleRegistry});
-  // Download-owned Small libraries contain the breed only; shared texture
-  // lookup must also see the actual species/common resource modules.
-  world.freeNativePetConstruction(shell.field51c);shell.field51c=heap.pointerWords(world.allocateNativePetConstruction(8));shell.field51c[0]=bw.modules[1];shell.field51c[1]=bw.modules[2];shell.field520=2;shell.field524=2;
+  const bw=await createNativeStartupResourcesFromPayload({payload:source.primary,breedId:source.primary.breedId,moduleRegistry:provider.moduleRegistry});
+  // Download-owned Small libraries contain the breed only; shared texture and body lookup must also see the actual
+  // species/common resource modules: the loader (native-memory-loading.js) searches a pet's own library, then the
+  // shell's general libraries, which the game loads as Petz 5 Rez, Dogz 5 Rez, Catz 5 Rez (479b90). Here they are
+  // the common library and the species library of each pet of this world, in the game's order; a companion of the
+  // other species adds its own once its provider is made below.
+  const generalModules=providers=>{const bySpecies=new Map(providers.map(p=>[p.species,p.modules[1]])),modules=[bw.modules[2],...['dog','cat'].filter(s=>bySpecies.has(s)).map(s=>bySpecies.get(s))];world.freeNativePetConstruction(shell.field51c);shell.field51c=heap.pointerWords(world.allocateNativePetConstruction(4*modules.length));modules.forEach((module,i)=>{shell.field51c[i]=module;});shell.field520=modules.length;shell.field524=modules.length;};
+  generalModules([bw]);
   const routing=createNativeSharedWorldRouting(world,heap,{moduleRegistry:provider.moduleRegistry});await routing.registerStartupProvider(provider);const {factory}=await routing.registerStartupProvider(bw);routing.registerExistingActor(alley);routing.registerResourceProvider(names);routing.install();
   let companionProvider,companionFactory;
   // A same-breed companion shares the primary's breed module and catalog row, as in the original.
-  const sameBreed=companion&&source.companion.breedId===source.pouncer.breedId;
+  const sameBreed=companion&&source.companion.breedId===source.primary.breedId;
   if(companion&&sameBreed){companionProvider=bw;companionFactory=factory;}
-  else if(companion){companionProvider=await createNativeStartupResourcesFromPayload({payload:source.companion,breedId:source.companion.breedId,moduleRegistry:provider.moduleRegistry});companionFactory=(await routing.registerStartupProvider(companionProvider)).factory;}
+  else if(companion){companionProvider=await createNativeStartupResourcesFromPayload({payload:source.companion,breedId:source.companion.breedId,moduleRegistry:provider.moduleRegistry});companionFactory=(await routing.registerStartupProvider(companionProvider)).factory;if(companionProvider.species!==bw.species)generalModules([bw,companionProvider]);}
   const platform=createNativeBreedModulePlatform({moduleRegistry:provider.moduleRegistry,resourceRoot:fixtureRoot+'\\Resource',breeds:[{provider:bw,factory},...(companion&&!sameBreed?[{provider:companionProvider,factory:companionFactory}]:[])],world});Object.assign(world,platform.hostServices);
   const moduleQueue={shutdownFlags:0},exitHandlers=[];world.getNativeResourceLibraryModuleQueue=()=>moduleQueue;world.registerNativeExitHandler=f=>exitHandlers.push(f);const unloading=createNativeModuleUnloading(world);unloading.initialize();
   if(world.global647d28===undefined)createNativeBannerGlobals(world,heap).initialize();

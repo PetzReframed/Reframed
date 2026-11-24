@@ -5,7 +5,8 @@ import {initializeOddballzNamedPhysicalOwner,playOddballzPhysicalSound,putOddbal
 import {addPolarVelocity} from './snow-collision.js';
 import {hitOddballzFoodWithRay} from './food.js';
 import {openOddballzPopBoxLid,startOddballzPopBoxSong} from './pop-box.js';
-import {oddballzCreatureFor,oddballzUnits,recordOddballzCreatures,tellOddballzCreatures} from './units.js';
+import {oddballzCreatureFor,oddballzEyesOf,oddballzUnits,recordOddballzCreatures,tellOddballzCreatures} from './units.js';
+import {oddballzCopiesOf,oddballzLinkedOf} from './toy-copies.js';
 
 export const rayBulletPath='\\art\\flmstrps\\RBul.flm';
 const word=n=>n<<16>>16;
@@ -42,8 +43,9 @@ export function createOddballzRayBullet(resources,context){
 
 // 1140:1118. A second attempt during flight plays the empty gun cue on
 // the bullet's own channel. The firing point is the gun's stored middle.
-export function launchOddballzRayBullet(bullet,w){
- const {x,y}=w.resolveSprite(16).middle;
+// gun (port addition, toy-copies.js): among copies of the Transformer, the one that fires; the one gun otherwise.
+export function launchOddballzRayBullet(bullet,w,gun=w.resolveSprite(16)){
+ const {x,y}=gun.middle;
  if(bullet.field7f75){playOddballzPhysicalSound(bullet,103,w.shell);return;}
  playOddballzPhysicalSound(bullet,104,w.shell);bullet.field7f75=1;
  putOddballzPhysicalInLimbo(bullet,0,w);
@@ -73,6 +75,27 @@ function markContacts(bullet,w){
    if(bullet.hitEgg)bullet.contacts[id]=1;
    continue;
   }
+  // And the first eye of a side it overlaps that the ray can move, whichever creature's (units.js: the eyes;
+  // hitEyes keeps it for the response). The lookup below finds one sprite of the type, so every other creature's
+  // eye let the ray through.
+  const eyes=id===12||id===13?oddballzEyesOf(w,id):null;
+  if(eyes){
+   const hit=eyes.find(eye=>eye.holder===null&&eye.behavior.state!==5&&eye.sm.state!==1&&
+    Math.max(left,eye.rect.left)<Math.min(right,eye.rect.right)&&Math.max(top,eye.rect.top)<Math.min(bottom,eye.rect.bottom));
+   (bullet.hitEyes??=[])[id-12]=hit;
+   if(hit)bullet.contacts[id]=1;
+   continue;
+  }
+  // Port addition (toy-copies.js): among copies of a toy, the first one out of the Shelf that the ray overlaps
+  // (hitToys keeps it for the response); the gun's own type is passed over, as below.
+  const made=oddballzCopiesOf(w,id);
+  if(made){
+   const hit=id===16?undefined:made.find(toy=>toy.holder===null&&
+    Math.max(left,toy.rect.left)<Math.min(right,toy.rect.right)&&Math.max(top,toy.rect.top)<Math.min(bottom,toy.rect.bottom));
+   (bullet.hitToys??=new Map()).set(id,hit);
+   if(hit)bullet.contacts[id]=1;
+   continue;
+  }
   if(lookup(w,id).holder!==null||id<8||id>25||id===15||id===16)continue;
   const target=lookup(w,id),r=target.rect;
   if(Math.max(left,r.left)>=Math.min(right,r.right)||Math.max(top,r.top)>=Math.min(bottom,r.bottom))continue;
@@ -86,7 +109,10 @@ function applyContact(w,id,bullet){
  if(id===8)return w.rayOption()===0?64:65;
  if(id>=9&&id<=11){hitOddballzFoodWithRay(lookup(w,id),w);return 66;}
  if(id<0)return 66;
- const target=id===14&&oddballzUnits(w).length>1?bullet.hitEgg:lookup(w,id),roll=()=>word(w.random.next());
+ const copy=oddballzCopiesOf(w,id)?bullet.hitToys?.get(id):undefined;
+ // Port addition (units.js): the eye the ray met, among several creatures' (markContacts).
+ const eye=(id===12||id===13)&&oddballzEyesOf(w,id)?bullet.hitEyes?.[id-12]:undefined;
+ const target=id===14&&oddballzUnits(w).length>1?bullet.hitEgg:eye??copy??lookup(w,id),roll=()=>word(w.random.next());
  if(id===21){target.field7f73=60;return 66;}
  if(id===20){
   if(target.field7fd3)startOddballzPopBoxSong(target,w);
@@ -99,7 +125,8 @@ function applyContact(w,id,bullet){
  addPolarVelocity(target,id===19?100:id===12||id===13?50:roll()%20+10,angle);
  if(id===19){
   const variant=roll()%2;
-  w.resolveSprite(28).activate(w,variant);
+  // The Quark of the ball that was hit, where each Atomic Ball has its own (toy-copies.js).
+  (oddballzLinkedOf(target)??w.resolveSprite(28)).activate(w,variant,copy);
  }
  return 66;
 }

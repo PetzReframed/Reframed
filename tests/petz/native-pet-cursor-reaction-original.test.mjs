@@ -6,7 +6,7 @@ import {createNativePetEventDispatch} from '../../web/petz/native-pet-event-disp
 import {nativePetEventRow,createNativePetEventInsertion} from '../../web/petz/native-pet-event-insertion.js';
 import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 
-test('original writable Pouncer cursor reactions execute connected native children and goal insertion',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor})=>{
+test('original writable male cat cursor reactions execute connected native children and goal insertion',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor})=>{
  world.getNativePetCursorReactionStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeEmotionalGoalStackBytes=n=>new Uint8Array(n).fill(0xa5);
  assert.equal(world.executeNativePetCursorReaction501460,undefined);
  assert.equal(world.invokeNativePetEventDispatchVirtual,undefined);

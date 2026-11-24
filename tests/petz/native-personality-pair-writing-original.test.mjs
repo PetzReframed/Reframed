@@ -10,7 +10,7 @@ import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web
 import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing.js';
 import {createNativePetSaveOutput} from '../../web/petz/native-pet-save-output.js';
 
-test('original writable Pouncer personality pair setter preserves live relationships through save reload',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor,descriptor,info})=>{
+test('original writable male cat personality pair setter preserves live relationships through save reload',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor,descriptor,info})=>{
  world.getNativePersonalityPairWriteStackBytes=n=>new Uint8Array(n).fill(0xa5);
  const manager=info.field5bb7c,read=o=>new DataView(heap.bytes(manager).buffer,heap.bytes(manager).byteOffset).getInt32(o,true),oldCount=read(64),oldRows=heap.readPointer(manager,60),old=heap.bytes(oldRows,0,oldCount*36).slice(),identity=heap.bytes(actor,0x39b4,16).slice(),personality=actor.execution.field3d54;
  const before=heap.stackDiagnostics();createNativePersonalityPairWriting(world).set(personality,identity,{field0:17,field4:-9});assert.deepEqual(heap.stackDiagnostics(),before);

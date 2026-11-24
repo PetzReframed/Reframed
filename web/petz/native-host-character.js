@@ -21,7 +21,7 @@ import {createNativeRoomHostList,markNativeRoomHostKind,nativeRoomHostKind,nativ
 // folder, then for the dog and the cat a breed class id, LnZ, banner-event
 // file, data-file key (unused here) and the +464 mix flag.
 //
-// Test hook (documented in world/hosts.md, "Scene host characters"): when
+// Test hook (documented in petz/world/hosts.md, "Scene host characters"): when
 // world.acceptNativeHostCharacterRolls is true, the two CRT draws are still
 // made but each is accepted as if it were at least 85. Nothing else changes.
 // Cheat Options' Call (browser-cheat-hosts.js) sets world.nativeHostCharacterCall to {species: 'dog'|'cat'}

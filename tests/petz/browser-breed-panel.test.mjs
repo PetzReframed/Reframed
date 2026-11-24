@@ -1,0 +1,156 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
+import {createBrowserApplicationMenuPlatform,BROWSER_BREED_COMMAND,browserBreedKeys,browserBreedState} from '../../web/shared/browser-application-menu-platform.js';
+import {createUiAvailability} from '../../web/shared/ui-availability.js';
+// Tools > Breed: the window's controls, enabling, requests and sentences (browser-breed-panel.js), the Tools menu
+// and its deployment keys (browser-application-menu-platform.js), and the wiring between them. The DOM double is
+// the one of browser-cheat-panel.test.mjs.
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+const source=name=>readFileSync(new URL('../../web/'+name,import.meta.url),'utf8');
+function dom(){
+ const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{navigator:{},CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};
+ doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,checked:false,tabIndex:0,value:'',textContent:'',parentElement:null,
+  setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},appendChild(child){child.parentElement=this;this.children.push(child);return child;},remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(c=>c!==this);this.parentElement=null;},
+  get isConnected(){return this===doc.root||Boolean(this.parentElement?.isConnected);},addEventListener(type,fn){if(!this.listeners.has(type))this.listeners.set(type,[]);this.listeners.get(type).push(fn);},
+  fire(type,event={}){event.preventDefault??=()=>{event.prevented=true;};event.stopPropagation??=()=>{event.stopped=true;};for(const fn of this.listeners.get(type)??[])fn(event);return event;},
+  focus(){doc.activeElement=this;},select(){this.selected=true;},querySelectorAll(selector){const tags=selector.split(','),out=[];const visit=n=>{for(const c of n.children){if(tags.includes(c.tag))out.push(c);visit(c);}};visit(this);return out;}});
+ doc.root=doc.createElement('main');const prior=doc.createElement('button');doc.root.appendChild(prior);prior.focus();return{doc,container:doc.root,prior};
+}
+const pet=(id,name,female,extra={})=>({id,name,species:'cat',female,age:40,pregnant:false,raisingLitter:false,...extra});
+const kid=(name,extra={})=>({name,female:true,age:12,saved:true,out:false,...extra});
+// answer(request, state): what the service returns for a Breed request; the state alone otherwise.
+function fixture(pets,{room={most:2,free:0},ready=true,answer=null,i18n}={}){
+ const f=dom(),calls=[];let state={ready,pets,room};
+ const breed={snapshot:async()=>state,apply:async request=>{calls.push(request);return answer?answer(request,state):{...state,result:{made:[kid('Calico2')],mother:'Mia',father:'Tom',stopped:null}};}};
+ const api=createBrowserOptionsPanels({container:f.container,debug:{},sound:{},breed,i18n,reset:async()=>{}});
+ const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),all=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog').querySelectorAll('button,input,select,textarea')??[];
+ const button=name=>all().find(e=>e.tag==='button'&&e.textContent===name),input=name=>all().find(e=>e.getAttribute('aria-label')===name);
+ const choose=(name,value)=>{input(name).value=value;input(name).fire('change');},type=(name,value)=>{input(name).value=String(value);input(name).fire('input');},tick=(name,on=true)=>{input(name).checked=on;input(name).fire('change');};
+ const part=name=>{let found=null;const visit=n=>{for(const c of n.children){if(c.dataset.breed===name)found=c;visit(c);}};visit(overlay());return found;};
+ const press=async()=>{button('Breed').fire('click');await settle();return part('status').textContent;};
+ return{...f,api,calls,overlay,button,input,choose,type,tick,part,press,set:next=>{state={...state,...next};}};
+}
+const cats=[pet('a','Tom',false),pet('b','Mia',true),pet('c','Rex',false,{species:'dog'}),pet('d','Zoe',true,{age:3}),pet('e','Hog',false,{species:null})];
+
+test('the window is a port panel that lists the pets out; the second list holds the first parent\'s kind; the mother is named',async()=>{
+ const f=fixture(cats);await f.api.open('breed');
+ assert.equal(f.overlay().dataset.browserOptions,'breed');assert.equal(f.container.querySelectorAll('section').find(e=>e.getAttribute('role')==='dialog').getAttribute('aria-label'),'Breed');
+ assert.deepEqual(f.input('First parent').children.map(o=>[o.value,o.textContent]),[['','Choose a pet'],['a','Tom (cat, male, age 40)'],['b','Mia (cat, female, age 40)'],['c','Rex (dog, male, age 40)'],['d','Zoe (cat, female, age 3)']],'a pet that is no breeding kind is not offered');
+ assert.deepEqual(f.input('Second parent').children.map(o=>o.textContent),['Choose the first parent']);assert.equal(f.input('Second parent').disabled,true);assert.equal(f.button('Breed').disabled,true);
+ assert.equal(f.part('mother').textContent,'Choose two parents.');assert.equal(f.part('status').textContent,'Choose two parents and press Breed.');
+ f.choose('First parent','a');assert.deepEqual(f.input('Second parent').children.map(o=>o.value),['','b','d']);assert.equal(f.input('Second parent').disabled,false);assert.equal(f.button('Breed').disabled,true);
+ f.choose('Second parent','b');assert.match(f.part('mother').textContent,/^Mother: Mia\. The mother is the female when exactly one of the two is female; otherwise it is the first parent\.$/);assert.equal(f.button('Breed').disabled,false);
+ // Two females: the first chosen; chosen the other way round, the other one.
+ f.choose('First parent','b');f.choose('Second parent','d');assert.match(f.part('mother').textContent,/^Mother: Mia\./);f.choose('First parent','d');f.choose('Second parent','b');assert.match(f.part('mother').textContent,/^Mother: Zoe\./);
+ // Another kind: the second parent is asked again, and a lone dog has no partner.
+ f.choose('First parent','c');assert.deepEqual(f.input('Second parent').children.map(o=>o.textContent),['You have no other pet of this kind']);assert.equal(f.input('Second parent').value,'');assert.equal(f.button('Breed').disabled,true);assert.equal(f.part('mother').textContent,'Choose two parents.');
+ assert.deepEqual(f.calls,[]);f.button('Close').fire('click');assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
+});
+test('a pet that is put away is offered like one that is out, marked in the list, and can be either parent',async()=>{
+ const f=fixture([pet('a','Tom',false),pet('case:3001','Mia',true,{away:true}),pet('case:3002','Zed',false,{away:true,age:12})]);await f.api.open('breed');
+ assert.deepEqual(f.input('First parent').children.map(o=>o.textContent),['Choose a pet','Tom (cat, male, age 40)','Mia (cat, female, age 40, put away)','Zed (cat, male, age 12, put away)']);
+ f.choose('First parent','case:3002');assert.deepEqual(f.input('Second parent').children.map(o=>o.value),['','a','case:3001']);f.choose('Second parent','case:3001');assert.match(f.part('mother').textContent,/^Mother: Mia\./);
+ await f.press();assert.deepEqual(f.calls,[{firstId:'case:3002',secondId:'case:3001',count:1,age:null,sex:null,tree:null,destination:'case'}]);
+ // With no pet at all, and with none out: the lists say so and what there is can be chosen.
+ f.set({pets:[]});f.button('Refresh').fire('click');await settle();assert.deepEqual(f.input('First parent').children.map(o=>o.textContent),['You have no petz that can breed']);assert.equal(f.input('First parent').disabled,true);f.api.dispose();
+});
+test('each option is off until its box is ticked; the request carries exactly what is set',async()=>{
+ const f=fixture(cats,{room:{most:4,free:2}});await f.api.open('breed');f.choose('First parent','a');f.choose('Second parent','b');
+ for(const name of ['Age (12–100)','Sex','Family tree','Generations above the parents (0–20)'])assert.equal(f.input(name).disabled,true,name);
+ assert.deepEqual([f.input('Amount of kids (1–10)').value,f.input('Age (12–100)').value,f.input('Generations above the parents (0–20)').value,f.input('Where the kids go').value],['1','12','1','case']);
+ assert.deepEqual(f.input('Sex').children.map(o=>[o.value,o.textContent]),[['male','Male'],['female','Female'],['half','Half and half']]);assert.deepEqual(f.input('Family tree').children.map(o=>[o.value,o.textContent]),[['keep','Keep generations'],['none','Keep none']]);
+ assert.deepEqual(f.input('Where the kids go').children.map(o=>[o.value,o.textContent]),[['case','Put away (waiting in Pick A Pet)'],['room','Out in the room']]);
+ await f.press();assert.deepEqual(f.calls.at(-1),{firstId:'a',secondId:'b',count:1,age:null,sex:null,tree:null,destination:'case'});
+ f.type('Amount of kids (1–10)',10);f.tick('Set age to');assert.equal(f.input('Age (12–100)').disabled,false);f.type('Age (12–100)',40);
+ f.tick('Sex of all kids');f.choose('Sex','half');f.tick('Trim family tree');assert.equal(f.input('Generations above the parents (0–20)').disabled,false);f.type('Generations above the parents (0–20)',3);f.choose('Where the kids go','room');
+ await f.press();assert.deepEqual(f.calls.at(-1),{firstId:'a',secondId:'b',count:10,age:40,sex:'half',tree:3,destination:'room'});
+ f.choose('Family tree','none');assert.equal(f.input('Generations above the parents (0–20)').disabled,true);f.choose('Sex','female');
+ await f.press();assert.deepEqual(f.calls.at(-1),{firstId:'a',secondId:'b',count:10,age:40,sex:'female',tree:'none',destination:'room'});
+ f.tick('Set age to',false);f.tick('Sex of all kids',false);f.tick('Trim family tree',false);
+ await f.press();assert.deepEqual(f.calls.at(-1),{firstId:'a',secondId:'b',count:10,age:null,sex:null,tree:null,destination:'room'});
+ // A value outside its range keeps Breed off, only while its option is on.
+ const sent=f.calls.length;
+ for(const value of [0,11,'','2.5'])  {f.type('Amount of kids (1–10)',value);assert.equal(f.button('Breed').disabled,true,'count '+value);}
+ f.type('Amount of kids (1–10)',4);assert.equal(f.button('Breed').disabled,false);
+ f.type('Age (12–100)',11);assert.equal(f.button('Breed').disabled,false,'the age box is not ticked');f.tick('Set age to');assert.equal(f.button('Breed').disabled,true);f.type('Age (12–100)',100);assert.equal(f.button('Breed').disabled,false);
+ f.tick('Trim family tree');f.choose('Family tree','keep');f.type('Generations above the parents (0–20)',21);assert.equal(f.button('Breed').disabled,true);f.choose('Family tree','none');assert.equal(f.button('Breed').disabled,false);
+ f.type('Amount of kids (1–10)',0);f.button('Breed').fire('click');await settle();assert.equal(f.calls.length,sent,'a disabled Breed sends nothing');f.api.dispose();
+});
+test('the line under Breed says what was made and where it went, or why not; the room line says how many can come out',async()=>{
+ const made=(rows,stopped=null)=>(_request,state)=>({...state,result:{made:rows,mother:'Mia',father:'Tom',stopped}});
+ const say=async(answer,destination='case')=>{const f=fixture(cats,{answer});await f.api.open('breed');f.choose('First parent','a');f.choose('Second parent','b');f.choose('Where the kids go',destination);const text=await f.press();f.api.dispose();return text;};
+ assert.equal(await say(made([kid('Calico2')])),'1 kid of Mia and Tom was made: Calico2. It is put away and waits in Pick A Pet.');
+ assert.equal(await say(made([kid('Calico2'),kid('Calico3'),kid('Calico4')])),'3 kids of Mia and Tom were made: Calico2, Calico3 and Calico4. They are put away and wait in Pick A Pet.');
+ assert.equal(await say(made([kid('Calico2',{out:true}),kid('Calico3'),kid('Calico4')]),'room'),'3 kids of Mia and Tom were made: Calico2, Calico3 and Calico4. Out in the room: 1. Put away, waiting in Pick A Pet: 2.');
+ assert.equal(await say(made([kid('Calico2'),kid('Calico3',{saved:false})],'save')),'2 kids of Mia and Tom were made: Calico2 and Calico3. They are put away and wait in Pick A Pet. A kid could not be saved, so the tool stopped there. Free some storage in the browser and use File > Save Petz to try again.');
+ for(const [stopped,start]of [['conceive','The game could not start another litter'],['child','The game could not make another kid'],['away','A kid could not be put away']])assert.ok((await say(made([kid('Calico2')],stopped))).includes(start),stopped);
+ const refused=(code,args={})=>(_request,state)=>({...state,refused:{code,args}});
+ for(const [code,args,text]of [['pregnant',{name:'Mia'},'Mia would be the mother, but is pregnant. Wait for the litter, or finish or stop the pregnancy in Cheat Options first.'],['litter',{name:'Mia'},'Mia would be the mother, but is caring for a newborn litter. Wait until the litter has grown up.'],['gone',{},'A chosen parent is no longer where it was. Choose the parents again.'],['parent',{name:'Mia'},'Mia could not be read from the Case, so no kid was made.'],['awayFamily',{name:'Mia'},'Mia is put away and is pregnant or keeps a newborn litter. Take the pet out to choose it here.'],['same',{},'Choose two different petz.'],['kind',{},'Both parents must be cats or both dogs.'],['kindAll',{},'Both parents must be of the same kind: two cats, two dogs, two pigs or two bunnies.'],['storage',{},'The game’s pet storage is not available, so kids cannot be saved.'],['conceive',{},'The game refused this pair, so no kid was made.'],['start',{},'Start the game first.']])assert.equal(await say(refused(code,args)),text,code);
+ assert.equal(await say(()=>({ready:false,busy:true,pets:[],room:{most:0,free:0}})),'The game is busy. Press Refresh in a moment.');
+ // A game that is not running: nothing to choose, and the line says so.
+ const idle=fixture([],{ready:false});await idle.api.open('breed');assert.equal(idle.part('status').textContent,'Start the game first.');assert.equal(idle.input('First parent').disabled,true);assert.equal(idle.input('Set age to').disabled,true);idle.api.dispose();
+ // The room line follows the choice and the Case's free slots; Refresh reads them again.
+ const f=fixture(cats,{room:{most:4,free:2}});await f.api.open('breed');assert.equal(f.part('room').textContent,'');
+ f.choose('Where the kids go','room');assert.equal(f.part('room').textContent,'Room for 2 more now (at most 4 petz out). Kids that do not fit are put away.');
+ f.set({room:{most:4,free:0},pets:[cats[0]]});f.button('Refresh').fire('click');await settle();assert.equal(f.part('room').textContent,'No more petz can come out right now: every kid will be put away.');assert.deepEqual(f.input('First parent').children.map(o=>o.value),['','a']);
+ f.choose('Where the kids go','case');assert.equal(f.part('room').textContent,'');f.api.dispose();
+});
+test('the window keeps its choices over a result, and its sentences come from the catalog',async()=>{
+ const messages={'breed.title':'Pair up','breed.first':'One','breed.second':'Other','breed.make':'Go','breed.petRow':'{name} / {kind} / {sex} / {age}','breed.kind.cat':'feline','breed.male':'he','breed.mother':'Dam is {name}'};
+ const f=fixture([pet('id:{a}','Tom <b>',false),pet('b','Mia',true)],{i18n:createBrowserI18n({messages})});await f.api.open('breed');
+ assert.equal(f.container.querySelectorAll('section').find(e=>e.getAttribute('role')==='dialog').getAttribute('aria-label'),'Pair up');
+ assert.deepEqual(f.input('One').children[1].textContent,'Tom <b> / feline / he / 40');f.choose('One','id:{a}');f.choose('Other','b');assert.equal(f.part('mother').textContent,'Dam is Mia');
+ f.button('Go').fire('click');await settle();assert.deepEqual(f.calls,[{firstId:'id:{a}',secondId:'b',count:1,age:null,sex:null,tree:null,destination:'case'}]);
+ assert.deepEqual([f.input('One').value,f.input('Other').value],['id:{a}','b'],'the parents stay chosen for another press');assert.equal(f.button('Go').disabled,false);f.api.dispose();
+});
+
+function target(){const listeners=new Map();return{listeners,addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},fire(type,event={}){for(const fn of [...listeners.get(type)??[]])fn(event);}};}
+// The menu bar of a window whose resource has the given menus; breed: the page's callback for the Breed window.
+function bar(uiConfiguration={},{headers=['File','Options','Web','Help'],main=true,breed=true}={}){
+ const doc={...target(),defaultView:target()};
+ doc.createElement=tag=>({...target(),tag,ownerDocument:doc,style:{},dataset:{},children:[],disabled:false,offsetLeft:0,setAttribute(){},appendChild(child){child.parentElement=this;this.children.push(child);return child;},remove(){this.parentElement.children=this.parentElement.children.filter(c=>c!==this);},replaceWith(other){const p=this.parentElement;other.parentElement=p;p.children[p.children.indexOf(this)]=other;},contains(node){return node===this||this.children.some(c=>c.contains(node));},querySelector(){return null;},focus(){doc.fire('focusin',{target:this});}});
+ const root=doc.createElement('div');root.parentElement={clientHeight:500};
+ const menu={},handles=headers.map(()=>({})),sent=[],rows=new Map([[menu,headers.map((text,i)=>({text,children:handles[i],flags:0}))],...handles.map((handle,i)=>[handle,[{text:'Row '+i,id:100+i,flags:0}]])]);let opened=0;
+ const platform=createBrowserApplicationMenuPlatform({menuItems:h=>rows.get(h)},{uiConfiguration,optionsPanels:breed?{breed:()=>opened++}:{},sendMessage:(...args)=>sent.push(args)});platform.attachMenu(menu,root,{},{main});
+ const header=text=>root.children.find(e=>e.tag==='button'&&e.textContent===text),panel=()=>root.children.find(e=>e.tag==='div');
+ return{root,sent,header,panel,names:()=>root.children.filter(e=>e.tag==='button').map(e=>e.textContent),opened:()=>opened};
+}
+test('the main menu bar has Tools after Options, with Breed... as its row; the row asks the page for the window and sends the game nothing',()=>{
+ const f=bar();assert.deepEqual(f.names(),['File','Options','Tools','Web','Help']);
+ const tools=f.header('Tools');assert.equal(tools.dataset.uiControl,'menu.tools');assert.equal(tools.dataset.uiCommand,undefined);assert.equal(tools.disabled,false);
+ tools.fire('click');const rows=f.panel().children;assert.deepEqual(rows.map(row=>[row.textContent,row.dataset.uiControl,row.dataset.uiCommand,row.dataset.portCommand,row.disabled]),[['Breed...','menu.tools.breed','61208','breed',false]]);
+ rows[0].fire('click');assert.equal(f.opened(),1);assert.equal(f.panel(),undefined,'the menu closes');assert.deepEqual(f.sent,[],'no window message: the game\'s window procedure does not know this menu');
+ // The other menus still open as before.
+ f.header('Options').fire('click');assert.deepEqual(f.panel().children.map(row=>row.textContent),['Row 1']);assert.ok(f.sent.some(([,message])=>message===0x117));
+ // Where Tools goes when the resource's menus differ, and where it is not: another window's bar, a game without the window.
+ assert.deepEqual(bar({hidden:['menu.options']}).names(),['File','Tools','Web','Help']);assert.deepEqual(bar({},{headers:['File','Options']}).names(),['File','Options','Tools']);assert.deepEqual(bar({},{headers:['File']}).names(),['File','Tools']);
+ assert.deepEqual(bar({},{main:false}).names(),['File','Options','Web','Help']);assert.deepEqual(bar({},{breed:false}).names(),['File','Options','Web','Help']);
+});
+test('PETZ_UI_HIDDEN and PETZ_UI_DISABLED restrict Tools > Breed by its own keys and by the two pair cheats\' earlier keys, not by Cheat Options as a whole',()=>{
+ assert.deepEqual(BROWSER_BREED_COMMAND,{id:61208,text:'Breed...',parent:'menu.tools',earlier:['menu.options.cheat_options.love','menu.options.cheat_options.make_pregnant']});assert.deepEqual(browserBreedKeys(),['menu.tools','menu.tools.breed','command.61208']);
+ const own=browserBreedKeys(),earlier=BROWSER_BREED_COMMAND.earlier,state=config=>browserBreedState(createUiAvailability(config),config);
+ assert.deepEqual(state({}),{hidden:false,allowed:true});
+ for(const key of [...own,...earlier,'menu']){
+  assert.deepEqual(state({hidden:[key]}),{hidden:true,allowed:false},key);assert.deepEqual(state({disabled:[key]}),{hidden:false,allowed:false},key);
+  assert.deepEqual(bar({hidden:[key]}).names().includes('Tools'),false,key+' hidden: no Tools menu');
+  const f=bar({disabled:[key]}),tools=f.header('Tools');
+  if(key==='menu.tools'||key==='menu'){assert.equal(tools.disabled,true,key);tools.fire('click');assert.equal(f.panel(),undefined);}
+  else{assert.equal(tools.disabled,false,key);tools.fire('click');const row=f.panel().children[0];assert.equal(row.disabled,true,key);row.fire('click');}
+  assert.equal(f.opened(),0,key);
+ }
+ for(const key of ['menu.options','menu.options.cheat_options','command.61202','menu.options.cheat_options.finish_pregnancy'])for(const list of ['hidden','disabled']){assert.deepEqual(state({[list]:[key]}),{hidden:false,allowed:true},key);const f=bar({[list]:[key]});f.header('Tools').fire('click');f.panel().children[0].fire('click');assert.equal(f.opened(),1,key);}
+});
+test('the window is wired: the page\'s gate and panel service, the worker commands, the route entries; the pair cheats are out of the Cheat Options window and Oddballz has no Tools menu',()=>{
+ const page=source('petz/native-application-page.js'),app=source('petz/browser-native-application.js'),worker=source('petz/browser-native-application-worker.js'),host=source('petz/browser-native-application-host.js'),server=readFileSync(new URL('../../server/shared/server.py',import.meta.url),'utf8'),cheat=source('petz/browser-cheat-panel.js');
+ assert.match(page,/kind==='breed'\?!browserBreedState\(availability,uiConfiguration\)\.allowed:/);assert.match(page,/breed:\{snapshot:\(\)=>application\.breedOptions\.snapshot\(\),apply:value=>application\.breedOptions\.apply\(value\)\}/);
+ assert.match(app,/breed:\(\)=>onOptionsRequest\('breed'\)/);assert.match(app,/allowed:\(\)=>browserBreedState\(cheatPolicy,uiConfiguration\)\.allowed/);assert.match(app,/tool:createBrowserBreedTool\(world,\{live:cheatPets\.live,drive:cheatDrive\}\)/);assert.match(app,/cheatOptions,breedOptions,/);
+ assert.match(worker,/breedSnapshot:\(\)=>application\.breedOptions\.snapshot\(\)/);assert.match(worker,/breedApply:value=>application\.breedOptions\.apply\(value\)/);assert.match(host,/breedOptions:\{snapshot:\(\)=>command\('breedSnapshot'\),apply:value=>command\('breedApply',value\)\}/);
+ for(const name of ['browser-breed-options.js','browser-breed-tool.js','browser-breed-panel.js'])assert.ok(server.includes(`"/petz/${name}": ("petz/${name}", "text/javascript; charset=utf-8")`),name);
+ assert.doesNotMatch(cheat,/'love'|'make-pregnant'|cheats\.pair|litterSize/);assert.match(cheat,/'finish-pregnancy'/);assert.match(cheat,/'stop-pregnancy'/);assert.match(cheat,/'speed-up-pregnancy'/);
+ // The page side loads the light modules only: the tool and its native modules stay in the game's worker.
+ assert.doesNotMatch(source('petz/browser-breed-panel.js'),/browser-breed-tool\.js'|native-/);assert.doesNotMatch(source('petz/browser-breed-options.js'),/^import /m);
+ assert.doesNotMatch(source('oddballz/app.js'),/breed:\s*\(/);
+});

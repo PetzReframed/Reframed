@@ -92,7 +92,7 @@ export function readSavedPetBreedPaths(data){
 // stores: server/petz/pet_file.py sanitize) may hold what the game's loader reads without a check but its writer does
 // not produce, and the file keeps it: any sex byte and any spayed byte (each a flag: female, spayed or neutered, when
 // it is not 0), any 32-bit value in the nine saved traits (the game's setter keeps them in 0..100; its uses of a value
-// from a file are in original-game/bug-fixes.md) and any byte but NUL in the two LnZ texts (the game's parser reads
+// from a file are in petz/original-game/README.md) and any byte but NUL in the two LnZ texts (the game's parser reads
 // bytes). A pet from another player has 0 or 1 in both flags, traits in 0..100 and LnZ text of printable ASCII, tab,
 // CR and LF, as the game writes them and the server stores them.
 export function readRehomingPet(data,{breeds=null,ownPet=false}={}){

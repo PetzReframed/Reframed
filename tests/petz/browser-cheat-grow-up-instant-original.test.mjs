@@ -5,6 +5,7 @@ import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {runNativeOriginalPregnancyReload} from './native-pet-pregnancy-fixture.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {installOriginalNurseryFixture} from './native-nursery-fixture.js';
 import {evolveNaturalFamily} from './native-pet-natural-family-evolution-fixture.js';
@@ -31,7 +32,9 @@ import {inspectPetAppearance,inspectPetHeader} from '../../../Petz5OnlineEditor/
 // kittens): notice 0x864 and every kitten saved on its own. The same born family grown
 // naturally (four next-day launches) gives the same records; the in-session
 // sibling GUIDs get the new GUIDs the first launch's repair (4d9190) gives.
-const pair={primaryName:'Pouncer',companionName:'Jeep'};
+// The parents are the test cat pair; the mother's file is the female cat's.
+const MALE=BUILT_PETS.maleCat,FEMALE=BUILT_PETS.femaleCat,motherFile=`\\Adopted Petz\\${FEMALE.name}.pet`;
+const pair={primaryPet:MALE,companionName:FEMALE.name};
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const age=info=>nativePetzInfoTraits(info.field9b0.field0)[8].field4;
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
@@ -65,7 +68,7 @@ test('instant Grow up makes a litter born in this session independent through th
    installNativeReproductionFixturePlatform(context,owners);stacks(world);
    const nursery=await installOriginalNurseryFixture({...owners,source:resources,assert});world.fopen=filesystem.hostServices.fopen;world.fclose=filesystem.hostServices.fclose;world.reportSoundPlaybackError=()=>{};
    let nowMs=(pregnancy.conceptionTime+3600)*1000;Object.assign(world,createBrowserSystemTime({now:()=>nowMs}).hostServices,createBrowserCrtTime(heap,{now:()=>nowMs}).hostServices);world.getPettingGoalTime=()=>world.nextUnixTime();
-   let finish=async function(task){let step=task.next(),count=0;while(!step.done){assert.ok(++count<=12);if(step.value.kind==='dialog'){step=task.next(world.dialogBoxParamA(step.value.module,step.value.id,step.value.parent,step.value.procedure,step.value.param));continue;}assert.equal(step.value.kind,'write');assert.equal(inspectPetAppearance(step.value.bytes).payloadChecksumVerified,true);if(/\\(?:Pouncer|Jeep)\.pet$/.test(step.value.relativePath))await completion.commitNativeWrite(step.value);const now=world.nextUnixTime();files.set(step.value.relativePath,{bytes:step.value.bytes.slice(),savedAt:now});filesystem.mountFile({path:'C:\\Petz5'+step.value.relativePath,bytes:step.value.bytes,stat:{mtime:now,ctime:now}});step=task.next(true);}return step.value;}
+   let finish=async function(task){let step=task.next(),count=0;while(!step.done){assert.ok(++count<=12);if(step.value.kind==='dialog'){step=task.next(world.dialogBoxParamA(step.value.module,step.value.id,step.value.parent,step.value.procedure,step.value.param));continue;}assert.equal(step.value.kind,'write');assert.equal(inspectPetAppearance(step.value.bytes).payloadChecksumVerified,true);if([`\\Adopted Petz\\${MALE.name}.pet`,motherFile].includes(step.value.relativePath))await completion.commitNativeWrite(step.value);const now=world.nextUnixTime();files.set(step.value.relativePath,{bytes:step.value.bytes.slice(),savedAt:now});filesystem.mountFile({path:'C:\\Petz5'+step.value.relativePath,bytes:step.value.bytes,stat:{mtime:now,ctime:now}});step=task.next(true);}return step.value;}
    const registry=world.global66a810,manager={get actors(){return heap.pointerWords(registry.field4c);},get actorCount(){return registry.field50;}};
    const pets=()=>heap.pointerWords(registry.field4c).slice(0,registry.field50).filter(a=>a&&isNativeBreedVtable(a.execution?.field0)),live=a=>{try{heap.bytes(a);return true;}catch{return false;}};
    const update=createNativeWorldUpdate(shell,world),api=createBrowserCheatPets(world,{pets:owners.petRegistry,manager,drive:task=>finish(task)}),motherId=mother.execution.field3694&65535;
@@ -75,7 +78,7 @@ test('instant Grow up makes a litter born in this session independent through th
    const slots=[0,1,2,3].map(i=>info['field'+(0x5bc10+i*16).toString(16)]).filter(Boolean),names=slots.map(c=>text(c.field5bbb4.field8));assert.equal(slots.length,info.field5bb8c);assert.ok(slots.length>=2,'a litter of siblings');
    const guids=slots.map(c=>hex(heap.bytes(c.field5bbb4,0x1c,16)));assert.equal(new Set(guids).size,1,'child creation (57eb70) gives the litter one GUID until the next launch');
    // The born family as Save pets writes it (4d9d20): the start of natural growth.
-   const header=owners.petRegistry.descriptorRows().find(r=>(r.field0&65535)===motherId);assert.equal(await finish(createNativePetSaveCoordinator(world).save(header,info,1)),true);born={...files.get('\\Adopted Petz\\Jeep.pet'),children:names.map(name=>({name}))};
+   const header=owners.petRegistry.descriptorRows().find(r=>(r.field0&65535)===motherId);assert.equal(await finish(createNativePetSaveCoordinator(world).save(header,info,1)),true);born={...files.get(motherFile),children:names.map(name=>({name}))};
    drain(box.messages);
    // 2. Grow up every kitten to 12: the family comes out again only once the whole litter is of age.
    const kittens=api.snapshot().filter(r=>r.dependent);assert.deepEqual(kittens.map(k=>k.name).sort(),[...names].sort());
@@ -83,9 +86,9 @@ test('instant Grow up makes a litter born in this session independent through th
    assert.equal(pets().filter(a=>a===mother||(a.execution.field4902&65535)===motherId).length,slots.length+1,'growth alone changes nobody\'s sprite');
    const writes=[],tracked=finish;finish=async task=>{const seen=[];const result=await tracked({next:v=>{const step=task.next(v);if(!step.done)seen.push(step.value.relativePath);return step;}});writes.push(...seen);return result;};
    const last=kittens.at(-1),message=await api.apply({action:'grow-up',petId:last.id,value:12});
-   assert.match(message,new RegExp(`Jeep's family went back into the Case and Jeep came out again.*${names.join('.*')}.* grew up, went into the Case and were saved.*${slots.length-1} newborn${slots.length===2?'':'s'} of the litter got ${slots.length===2?'its':'their'} own GUID`,'s'));
+   assert.match(message,new RegExp(`${FEMALE.name}'s family went back into the Case and ${FEMALE.name} came out again.*${names.join('.*')}.* grew up, went into the Case and were saved.*${slots.length-1} newborn${slots.length===2?'':'s'} of the litter got ${slots.length===2?'its':'their'} own GUID`,'s'));
    // 1. Put away with her litter (4ce070, 4d0220); 2.-3. out of the Case, restored (4d1590); 4. the grown kittens put away and saved.
-   assert.equal(writes[0],'\\Adopted Petz\\Jeep.pet');assert.deepEqual(writes.slice(1).sort(),['\\Adopted Petz\\Jeep.pet',...names.map(n=>'\\Adopted Petz\\'+n+'.pet')].sort());
+   assert.equal(writes[0],motherFile);assert.deepEqual(writes.slice(1).sort(),[motherFile,...names.map(n=>'\\Adopted Petz\\'+n+'.pet')].sort());
    assert.equal(live(mother),false);assert.ok(pets().every(a=>a===owners.actor),'the family is in the Case, as after the Nursery entry');
    const notices=drain(box.messages).map(m=>m[0]);assert.ok(notices.includes(0x864),'independence notice 0x864 (command 411770, the Growing Up dialog)');assert.ok(!notices.includes(0x111),'the Case command was dispatched, not left queued');
    assert.deepEqual(slots.map(age),slots.map(()=>12));assert.deepEqual(slots.map(c=>c.flag5bbb2),slots.map(()=>0),'independent');assert.deepEqual([0,1,2,3].map(i=>info['field'+(0x5bc10+i*16).toString(16)]).filter(Boolean),[],'her child slots are clear');
@@ -93,7 +96,7 @@ test('instant Grow up makes a litter born in this session independent through th
    const rows=nativeLoadInfoRows(world.global66aa00),rowOf=c=>Array.from({length:world.global66aa04},(_,i)=>i).find(i=>heap.token(heap.readPointer(world.global66aa10,i*16+12))===heap.token(c));
    for(const c of slots)assert.equal(hex(rows[rowOf(c)].field320),hex(heap.bytes(c.field5bbb4,0x1c,16)),'registry row and ancestry carry the same GUID');
    const kids=slots.map(c=>({record:record(world,c),id:rows[rowOf(c)].field0&65535,guid:heap.bytes(c.field5bbb4,0x1c,16).slice()}));
-   assert.equal(readBack(world,heap,'\\Adopted Petz\\Jeep.pet',files.get('\\Adopted Petz\\Jeep.pet').bytes).children,0);
+   assert.equal(readBack(world,heap,motherFile,files.get(motherFile).bytes).children,0);
    for(const kid of kids){const name='\\Adopted Petz\\'+kid.record.name+'.pet',file=files.get(name);assert.ok(file,'each independent kitten has its own file');assert.equal(inspectPetHeader(file.bytes).characterId,kid.id);assert.deepEqual(file.bytes.subarray(0x320,0x330),kid.guid);assert.deepEqual(readBack(world,heap,name,file.bytes),{...kid.record,children:0});}
    world.assignWorldSceneReference(registry.field14,owners.area);await finish(update.transitionOrPauseTask());
    instant={writes,kids,files:[...files.keys()]};

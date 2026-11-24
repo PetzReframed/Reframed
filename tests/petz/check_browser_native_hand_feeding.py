@@ -1,4 +1,4 @@
-"""Feed the saved cat a treat by hand on the production page with real input.
+"""Feed a cat built for the run a treat by hand on the production page with real input.
 
 Uses isolated browser storage, original Intro and Case admission, as the
 calling and carrying checks do. The default Case has no treat box,
@@ -31,7 +31,9 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.native_case_admission_browser import admit_native_case_pet
-from tests.petz.check_browser_native_goto import SAVED_PET, PET, AREA, SNAPSHOT, travel
+from tests.petz.check_browser_native_goto import built_cat, PET, AREA, SNAPSHOT, travel
+# The file of the cat built for the run; main() builds it under --out.
+CAT_FILE = None
 from tests.petz.check_browser_native_carrying import ACTOR, PAGE
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
 from tests.petz.check_browser_native_flower_seeds import NAV
@@ -78,7 +80,7 @@ OBSERVE = """async(R,C,G)=>{const {nativePetzInfoTraits}=await import('/petz/nat
 
 
 def run(browser, origin, runtime):
-    original_hash = hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest()
+    original_hash = hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest()
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     try:
         page = context.new_page()
@@ -113,7 +115,7 @@ def run(browser, origin, runtime):
             p = native(page, POINT, [x, y]); page.mouse.move(p['x'], p['y'], steps=steps)
 
         # Saved cat, original Intro, Family Room, Case admission (as in check_browser_native_calling).
-        page.locator('input[type=file]').set_input_files(SAVED_PET)
+        page.locator('input[type=file]').set_input_files(CAT_FILE)
         page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
         page.get_by_role('button', name='Run', exact=True).click()
         intro, until = [], time.monotonic() + 240
@@ -257,7 +259,7 @@ def run(browser, origin, runtime):
         assert o['mouth'], out
         assert o['ateAt'], out
         assert not errors, errors
-        assert hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest() == original_hash
+        assert hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest() == original_hash
         out['originalUnchanged'] = True
         out['endTick'] = tick()
         return out
@@ -266,9 +268,12 @@ def run(browser, origin, runtime):
 
 
 def main():
+    global CAT_FILE
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
+    parser.add_argument('--out', type=Path, default=Path(__file__).resolve().parents[2] / 'local' / 'hand-feeding', help='folder for the cat built for the run')
     args = parser.parse_args()
+    CAT_FILE = built_cat(args.out)
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
 
     class Handler(base):

@@ -1,4 +1,4 @@
-"""The game chooser (PETZ_GAME_CHOOSER), on by default since 2026-11-21.
+"""The game chooser (PETZ_GAME_CHOOSER), on by default.
 
 Petz 5's page is "/" whatever the setting. Off, the site is Petz 5 alone: nothing of the chooser or of Oddballz, the
 second game, is served. On, the chooser (web/games/) is at GAMES_PAGE and the Oddballz page at ODDBALLZ_PAGE

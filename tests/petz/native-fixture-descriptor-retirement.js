@@ -1,4 +1,5 @@
-import assert from 'node:assert/strict';
+// The browser-safe assertions (native-fixture-assert.js): the saved-pet world fixture loads this module in a page too.
+import {fixtureAssert as assert} from './native-fixture-assert.js';
 import {getNativeGoalRegistry,getNativePlanRegistry,getNativeActionRegistry,clearNativeBehaviorRegistries} from '../../web/petz/native-behavior-registry.js';
 export function captureFixtureDescriptorOwnership({world,heap,libraries,modules,platform,unloading}) {
  const entries=()=>[getNativeGoalRegistry(world),getNativePlanRegistry(world),getNativeActionRegistry(world)].flatMap(v=>v.field4?v.field0.slice(0,v.field4):[]).filter(row=>modules.includes(row.field0?.module));

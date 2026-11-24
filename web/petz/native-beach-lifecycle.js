@@ -33,7 +33,7 @@ const cstring=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
 export const NATIVE_BEACH_THEMED_TOYS=Object.freeze(TOYS);
 export const NATIVE_BEACH_SHELLS=Object.freeze(SHELLS);
 export const NATIVE_BEACH_CRAB=CRAB;
-// Test hook (documented in testing/rooms-general.md, "Scene module travel"): world.forceNativeBeachThemedToy (a
+// Test hook (documented in petz/testing/rooms-general.md, "Scene module travel"): world.forceNativeBeachThemedToy (a
 // toy name) makes InitTempAlpo's always-made third toy that one; its draw is still made.
 // world.acceptNativeBeachCrabDraw (true) accepts the 30% Hermit Crab draw, which is still made.
 export function createNativeBeachLifecycle(world){

@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction,relationsOf,relationshipBytesOf,PETTING} from './native-player-interaction-fixture.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {createNativePettingContact} from '../../web/petz/native-petting-contact.js';
 import {createNativePetState9} from '../../web/petz/native-pet-state9.js';
 import {createNativePetState10} from '../../web/petz/native-pet-state10.js';
@@ -245,7 +246,7 @@ test('petting a cat lying in a Wicker Basket defers to the basket state (+4a7c)'
  assert.ok(!PETTING.includes(actor.stateMachine.field4)&&!states.has(0x34),'StatePetting is not entered from the basket');
 }));
 
-const DOG={primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`};
+const DOG={primaryPet:BUILT_PETS.maleDog};
 // The punishment's emotion step (+8ac 57aa70, 57ac56..57af84): a pet that fails
 // percentChance(MapTraitToRange(1, 70, 10)) and is not never-afraid (+75c,
 // trait 3 = 100), or whose trait 13 is above 20, is fearful and gets emotion 6
@@ -329,7 +330,7 @@ test('the Love Potion romance step runs Pet +59c after its two rolls pass',conte
   const changed=[...reached.after].filter(([p,v])=>v[0]!==reached.before.get(p)[0]||v[1]!==reached.before.get(p)[1]);
   context.diagnostic(JSON.stringify({mated:changed.map(([p,v])=>[name(p),v.slice(0,2)])}));
  }finally{rig.restore();}
-},{launchDay:LAUNCH_DAY,familyMode:2,companionName:'Jeep'}));
+},{launchDay:LAUNCH_DAY,familyMode:2,companionPet:BUILT_PETS.femaleCat}));
 
 // Which +59c gate the run above stops at: Pet +420 (GetOtherPetSprites 4b8d30)
 // lists the current Area's pets, and the startup fixture's young female Alley
@@ -391,4 +392,4 @@ test('the Love Potion romance passes every Pet +59c gate when the cats are alone
   assert.ok(passed,'one +59c call passes every gate');
   for(const slot of['760','48c','574','578','58c','594','590','598'])assert.ok(passed.steps.some(x=>x.includes(`+${slot}`)),`+${slot} is read`);
  }finally{world.getNativePetPeerRelationshipUpdateStackBytes=frame;rig.restore();delete world.invokeNativePeerRelationshipUpdateVirtual;}
-},{launchDay:LAUNCH_DAY,familyMode:2,companionName:'Jeep'}));
+},{launchDay:LAUNCH_DAY,familyMode:2,companionPet:BUILT_PETS.femaleCat}));

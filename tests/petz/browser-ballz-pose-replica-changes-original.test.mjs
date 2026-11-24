@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 import {createBrowserBallzPoseFrames} from '../../web/petz/browser-ballz-pose-frames.js';
 import {createBrowserBallzPoseSource} from '../../web/petz/browser-ballz-pose-source.js';
@@ -30,7 +31,7 @@ import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 // - a texture block written in place (nothing in the game does it): the replica's published pose then differs from
 //   the native pixels, which is what the worker's self-check compares, and a replica learned again is right.
 // PETZ_POSE_CHANGES_UPDATES (30) updates run before and after each change.
-const PETS=[{name:'Tom',species:'cat',breed:'B+W Shorthair',sex:'male',age:33},{name:'Tib',species:'cat',breed:'Siamese',sex:'female',age:45}];
+const PETS=[BUILT_PETS.maleCat,BUILT_PETS.femaleCat];
 const updates=Number(process.env.PETZ_POSE_CHANGES_UPDATES??30);
 
 // stages(owners) returns [{name, change?, stale?}]: change() runs before the stage's updates; stale: the changed
