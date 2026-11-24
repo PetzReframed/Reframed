@@ -1,9 +1,8 @@
 // Shared resource checks for a player's breed file and the game's resource packets.
 const fail = message => { throw new Error(`Native texture resources: ${message}.`); };
+const validName = value => typeof value === "string" && /^[\x20-\x7e]{1,123}$/.test(value) && !/[\\/]/.test(value);
 const nameKey = value => {
-  if (typeof value !== "string" || !/^[\x20-\x7e]{1,123}$/.test(value) || /[\\/]/.test(value)) {
-    fail("invalid bounded ANSI resource name");
-  }
+  if (!validName(value)) fail("invalid bounded ANSI resource name");
   return value.toUpperCase();
 };
 
@@ -76,4 +75,4 @@ function lnzInventory(bytes) {
   }
   return { adult, references };
 }
-export { fail as nativeResourceFailure, nameKey as nativeResourceName, lnzResourceName, lnzInventory as nativeLnzInventory };
+export { fail as nativeResourceFailure, nameKey as nativeResourceName, validName as isNativeResourceName, lnzResourceName, lnzInventory as nativeLnzInventory };

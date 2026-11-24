@@ -31,6 +31,10 @@
     {
       "type": "add",
       "message": "The Tools menu has a new Editor...: open one of your petz, or a new pet made from a template (choose its kind, breed, sex and age), in a pet editor that fills the browser window. The game is saved and paused while the editor is open, and Back to the game goes on where it stopped. The editor shows the pet's two looks (adult and young) as text and bytes, with undo, and can download an edited copy of the pet's file; the edited pet is not put back into the game yet, and a template pet is not adopted."
+    },
+    {
+      "type": "fix",
+      "message": "A Dachshund or a Jack Russell no longer stops the game when it makes one of a few sounds that its breed's files name wrongly (seen beside the Wild West's tic-tac-toe). Those sounds now play: the Dachshund's six struggling sounds, which the original game never played, and one of the Jack Russell's happy barks."
     }
   ]
 }

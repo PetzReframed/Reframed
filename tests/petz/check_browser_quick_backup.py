@@ -279,8 +279,8 @@ def desktop(browser,origin,runtime,out,result):
   result['content']={'pets':sorted(pets),'photo':len(shot)}
   # Keyboard: Tab order, keys that open nothing, Escape; Enter and Space on each icon.
   page.locator(BAR+' [data-ui-control="menu.file"]').focus();order=[]
-  for _ in range(5):page.keyboard.press('Tab');order.append(page.evaluate(FOCUS))
-  assert [o['control'] for o in order]==['menu.options','menu.web','menu.help','menu.back_up_now','menu.save_now'],order
+  for _ in range(6):page.keyboard.press('Tab');order.append(page.evaluate(FOCUS))
+  assert [o['control'] for o in order]==['menu.options','menu.tools','menu.web','menu.help','menu.back_up_now','menu.save_now'],order
   for selector,port in ((ICON,'back-up-now'),(SAVE,'save-now')):
    page.locator(selector).focus()
    for key in ('ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Alt'):

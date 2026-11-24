@@ -1,4 +1,4 @@
-import {nativeResourceFailure as fail,nativeResourceName as nameKey,lnzResourceName,nativeLnzInventory as lnzInventory,validateNativeResourceBitmap} from './native-resource-inspection.js';
+import {nativeResourceFailure as fail,nativeResourceName as nameKey,isNativeResourceName,lnzResourceName,nativeLnzInventory as lnzInventory,validateNativeResourceBitmap} from './native-resource-inspection.js';
 export {nativeLnzInventory,validateNativeResourceBitmap} from './native-resource-inspection.js';
 import {NATIVE_CASE_TOY_RESOURCE_INVENTORY} from './native-case-toy-resource-inventory.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from './native-family-room-toy-resource-inventory.js';
@@ -124,6 +124,10 @@ export function createNativeResourceModuleRegistry() {
       const acceptsWord = wordResourceNames[kind];
       if (acceptsWord === undefined) return null;
       if (acceptsWord && typeof name === "number") name = String(integer(name, 0, 65535));
+      // FindResourceA answers NULL for a name its module does not hold, and no row here holds a name outside the
+      // checked form. Two dog breeds' sound lists have such rows (forward slashes, a time typed into a file name):
+      // the raw memory loader asks for them as they are, and the original plays nothing for them.
+      if (typeof name === "string" && !isNativeResourceName(name)) return null;
       return row.resources.get(`${kind}:${nameKey(name)}`)?.resource ?? null;
     },
     sizeofResource(module, resource) { return loaded(resourceRecord(module, resource)).length; },

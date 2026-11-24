@@ -352,6 +352,7 @@ tests/petz/native-snow-selected-slide-selected.test.mjs
 tests/petz/native-snow-selected-slide-tracking.test.mjs
 tests/petz/native-sound-cache-storage.test.mjs
 tests/petz/native-sound-mixer.test.mjs
+tests/petz/native-sound-name-correction.test.mjs
 tests/petz/native-sound-named-playback.test.mjs
 tests/petz/native-sound-pause.test.mjs
 tests/petz/native-sound-pool-lifetime.test.mjs

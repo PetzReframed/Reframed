@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createNativeMemoryLoading } from "../../web/petz/native-memory-loading.js";
 import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "../../web/petz/native-raw-memory.js";
 import { createNativeBallzHeader } from "../../web/petz/native-ballz-header.js";
+import { createNativeResourceModuleRegistry, registerNativeResourceModules } from "../../web/petz/native-texture-resources.js";
 
 function fixture(input = [65, 13, 10, 66, 13, 67]) {
   const bytes = Uint8Array.from(input), events = [], base = {}, own = {}, sound = {}, extra = {};
@@ -61,6 +62,23 @@ function fixture(input = [65, 13, 10, 66, 13, 67]) {
 const loaded = f => [...f.memory.field18.bytes];
 const labels = f => f.events.map(e => e[0]);
 const nativeError = code => Object.assign(new Error("native"), { nativeCode: code });
+
+// A Dachshund's struggle sound (its sound list's rows 400-405, dh/sounds/dh_struggle01.wav and on) asked of the game's
+// resource modules as the original asks: the name after the last backslash is the whole path. No module holds such a
+// name, so the library search misses, the file is not found either, and the load answers 14 for the sound player to
+// report, as the original does, instead of stopping the game.
+test("a sound path with forward slashes is a miss in every module and on disk, not a failure", () => {
+  const f = fixture(), registry = createNativeResourceModuleRegistry(), host = registry.hostServices;
+  const module = { container: "Dogz 5 Snd.dll", size: 1, sha256: "sounds" };
+  registerNativeResourceModules(registry, [{ module, resources: [{ metadata: { container: module.container, type: "WAV",
+    name: "DH_STRUGGLE01", size: 1, offset: 0, language: "1033", sha256: "0" }, bytes: Uint8Array.of(1) }] }]);
+  Object.assign(f.globals, { field518: module, field528: [module], field52c: 1, field51c: [], field520: 0 });
+  f.world.findResource = (...args) => { f.events.push(["find", ...args.slice(1)]); return host.findResource(...args); };
+  assert.equal(f.api.load(f.memory, "dh/sounds/dh_struggle01.wav", "rb", 4, 0), 14);
+  assert.deepEqual(f.events.filter(e => e[0] === "find").map(e => e[1]), ["dh/sounds/dh_struggle01", "dh/sounds/dh_struggle01"]);
+  assert.ok(f.events.some(e => e[0] === "open" && e[1] === "Game\\dh/sounds/dh_struggle01.wav"));
+  assert.throws(() => f.api.load(f.memory, "dh/sounds/dh_struggle01.wav", "rb", 4, 1), error => error.nativeCode === 14);
+});
 
 test("binary library load copies exact bytes, strips zero-init flag, ignores append-NUL flag", () => {
   const f = fixture();

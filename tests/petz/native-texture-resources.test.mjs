@@ -73,6 +73,21 @@ test("room resource lookup preserves deferred handles without rebuilding type li
  assert.equal(scans,0);
 });
 
+// The Dachshund's and the Jack Russell's sound lists have rows whose file name keeps forward slashes
+// (dh/sounds/dh_struggle01.wav) or has a time typed into it; the raw memory loader asks each module for that name as it
+// is (native-memory-loading.js). FindResourceA answers NULL for a name its module does not hold, so such a lookup is
+// not found instead of stopping the game; a WORD name for a type that takes only strings is still the caller's error.
+test("a name no resource can have is not found, as FindResourceA answers",()=>{
+ const registry=createNativeResourceModuleRegistry(),h=registry.hostServices;
+ const module={container:"Dogz 5 Snd.dll",size:1,sha256:"sounds"};
+ registerNativeResourceModules(registry,[{module,resources:[{metadata:{container:module.container,type:"WAV",name:"DH_STRUGGLE01",
+  size:1,offset:0,language:"1033",sha256:"0"},bytes:Uint8Array.of(1)}]}]);
+ assert.ok(h.findResource(module,"dh_struggle01","wav"));
+ for(const name of ["dh/sounds/dh_struggle01","ps_b5:53 PM 7/23/2002arkhappy05","sounds\\dh_struggle01","","x".repeat(124),"caf\xe9"])
+  assert.equal(h.findResource(module,name,"WAV"),null,JSON.stringify(name));
+ assert.throws(()=>h.findResource(module,63,"WAV"),/invalid bounded ANSI resource name/);
+});
+
 test("explicit shared module registry preserves common module identities and cross-provider leases", async () => {
   const moduleRegistry = createNativeResourceModuleRegistry(), a = fixture(), b = fixture();
   const first = await createNativeTextureResourcesFromPayload({ payload: a.payload, breedId, moduleRegistry });

@@ -40,6 +40,20 @@ import { nativePigBunnySoundRow } from "./native-pig-bunny-sounds.js";
 // sound-name-error ({message}) for NativeSoundNameError only.
 // Its normal return permits the native catch continuation; missing callback
 // throws explicitly. Unexpected backend/validation exceptions are not Exceptf.
+
+// Reframed correction (engine/bugs/original/sound-list-rows-name-sounds-that-cannot-be-found.md). The Dachshund's
+// sound list writes its six struggle rows with forward slashes (dh/sounds/dh_struggle01.wav); the Jack Russell's list
+// copies them and has a time typed into the file name of one bark. The original cuts a name at its last backslash only
+// (GetFilenameWOExtension 490320), asks for the whole path and plays nothing. Here a forward slash separates as a
+// backslash does, and that bark is named as its recording (PS_BARKHAPPY05 in Dogz 5 Snd.dll), so the Dachshund plays
+// the struggle recordings its breed file holds. Only the part before an explicit NUL is read and changed.
+const TYPED_TIME_BARK = "ps_b5:53 PM 7/23/2002arkhappy05";
+export function nativeCorrectedSoundName(value) {
+  if (typeof value !== "string") return value;
+  const end = value.indexOf("\0"), head = end < 0 ? value : value.slice(0, end);
+  const corrected = head.replace(TYPED_TIME_BARK, "ps_barkhappy05").replaceAll("/", "\\");
+  return corrected === head ? value : corrected + (end < 0 ? "" : value.slice(end));
+}
 class NativeSoundPlaybackError extends Error {
   constructor(code, detail) {
     super(code);
@@ -136,6 +150,8 @@ export function createNativeSoundPlayback(actor, world) {
       const name = record(call("getSoundName", unsigned(soundId, "soundId")), "sound name buffer");
       // A bunny row with its own rabbit recording keeps the row's path, with that file stem.
       if (pigBunny?.file) name.value = name.value.slice(0, name.value.lastIndexOf("\\") + 1) + pigBunny.file + ".wav";
+      const corrected = nativeCorrectedSoundName(name.value);
+      if (corrected !== name.value) name.value = corrected;
       const sourceFX = record(fx, "FX pointer");
       // The diagnostic is RET, but its pitch/volume arguments are still read.
       signed(sourceFX.fieldc, "FX.fieldc");
