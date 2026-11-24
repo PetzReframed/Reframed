@@ -256,10 +256,11 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // window over this page, which stays in memory, inert and unscrolled until Back to the game.
  let pageOverflow=null;
  const petEditor=createBrowserPetEditorSession({application:()=>application,save:()=>savePets(),
-  mount:async({name,bytes,onBack})=>(await import('./editor/pet-editor.js')).mountPetEditor({document:doc,name,bytes,t,download:downloadFile,onBack}),
+  mount:async({name,bytes,onBack})=>(await import('./editor/pet-editor.js')).mountPetEditor({document:doc,name,bytes,t,download:downloadFile,onBack,preview:request=>application.petEditor.preview(request)}),
   cover:on=>{const style=doc.documentElement.style;page.inert=on;if(on){pageOverflow=style.overflow;style.overflow='hidden';}else{style.overflow=pageOverflow??'';pageOverflow=null;}},
   confirm:text=>view.confirm(text),notify:text=>gameStatus.show(text,'status',{duration:9000}),t});
- function canShowBackupReminder(){return !doc.hidden&&!saving&&!importing&&!availability.hidden(BROWSER_BACKUP_REMINDERS_CONTROL)&&browserPlayerFileKeys('backup').every(availability.allowed);}
+ // Not while the pet editor covers the page: the reminder waits until the player is back in the game.
+ function canShowBackupReminder(){return !doc.hidden&&!saving&&!importing&&!petEditor.editing&&!availability.hidden(BROWSER_BACKUP_REMINDERS_CONTROL)&&browserPlayerFileKeys('backup').every(availability.allowed);}
  function sampleWhilePlaying(){
   if(phase==='playing'){
    sampleErrorContext();

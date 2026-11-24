@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserPetEditorOptions,BROWSER_PET_EDITOR_AGES,BROWSER_PET_EDITOR_SEXES} from '../../web/petz/browser-pet-editor-options.js';
 import {ADOPTION_NAMES,TEST_PETS} from './test-pets.js';
-// Tools > Editor: the game's side of the chooser (browser-pet-editor-options.js) with a double of the template maker
-// and of Local Files' pet list. Requests are checked before they queue; refusals and a busy game travel as data.
+// Tools > Editor: the game's side of the chooser (browser-pet-editor-options.js) with a double of the template maker,
+// of Local Files' pet list and of the preview's resource reader. Requests are checked before they queue; refusals and
+// a busy game travel as data.
 const BYTES=Uint8Array.of(7,8,9);
 const BREEDS=Object.freeze([{index:0,name:TEST_PETS.newCalico.breed,kind:'cat'},{index:5,name:TEST_PETS.newScottie.breed,kind:'dog'}]);
+const PREVIEW_BREEDS=Object.freeze([{id:'cat-0123456789abcdef',name:TEST_PETS.newCalico.breed,species:'cat',container:`Catz/${TEST_PETS.newCalico.breed}.cat`}]);
 const ROWS=Object.freeze([
  {file:ADOPTION_NAMES.adopted+'.pet',size:100,name:ADOPTION_NAMES.adopted,breed:TEST_PETS.newCalico.breed,kind:'cat',place:'out',id:3001,leave:true},
  {file:ADOPTION_NAMES.secondAdopted+'.pet',size:100,name:ADOPTION_NAMES.secondAdopted,breed:TEST_PETS.newScottie.breed,kind:'dog',place:'case',id:3002,leave:true},
@@ -13,10 +15,13 @@ const ROWS=Object.freeze([
  {file:ADOPTION_NAMES.thirdAdopted+'.pet',size:100,name:ADOPTION_NAMES.thirdAdopted,breed:'',kind:'cat',place:null,id:null,leave:false},
 ]);
 function service({ready=true,busy=false,allowed=true,make=async()=>({name:TEST_PETS.newCalico.breed,bytes:BYTES})}={}){
- const runs=[],listed=[];
+ const runs=[],listed=[],reads=[];
+ const preview={breeds:()=>PREVIEW_BREEDS.map(row=>({...row})),read:(id,request)=>{reads.push([id,request]);
+  return id!==PREVIEW_BREEDS[0].id?null:{breed:{...PREVIEW_BREEDS[0]},module:request.module?BYTES.slice():null,
+   resources:request.resources.map(({type,name})=>({type,name,bytes:[null,BYTES.slice(),null]}))};}};
  const options=createBrowserPetEditorOptions({runtimeSnapshot:()=>({state:ready?'initialized':'starting',phase:2}),isBusy:()=>busy,allowed:()=>allowed,
-  run:async operation=>{runs.push('run');return operation();},tool:{breeds:()=>BREEDS.map(row=>({...row})),make},pets:async()=>{listed.push('list');return ROWS;}});
- return{options,runs,listed};
+  run:async operation=>{runs.push('run');return operation();},tool:{breeds:()=>BREEDS.map(row=>({...row})),make},pets:async()=>{listed.push('list');return ROWS;},preview});
+ return{options,runs,listed,reads};
 }
 
 test('the snapshot lists the breeds and the roster\'s pets with their file names; a game that is not running lists nothing',async()=>{
@@ -49,4 +54,20 @@ test('the tool\'s refusals arrive as codes; a game that is not running or busy i
  await assert.rejects(service({make:async()=>{throw Error('native failure');}}).options.template({breed:0,sex:'male',age:12}),/native failure/);
  await assert.rejects(service({allowed:false}).options.snapshot(),/disabled/);
  assert.throws(()=>createBrowserPetEditorOptions({}),TypeError);
+});
+
+test('the preview lists the game\'s breeds and reads its resources at once, without the exclusive boundary; requests are checked and copied',()=>{
+ const f=service(),id=PREVIEW_BREEDS[0].id;
+ assert.deepEqual(f.options.preview(),{ready:true,breeds:PREVIEW_BREEDS});
+ const request={breed:id,module:true,resources:[{type:'BHD',name:'CAT'},{type:'BMP',name:'HAIR4'}]},answer=f.options.preview(request);
+ assert.equal(answer.ready,true);assert.deepEqual(answer.breed,PREVIEW_BREEDS[0]);assert.deepEqual([...answer.module],[...BYTES]);
+ assert.deepEqual(answer.resources.map(({type,name,bytes})=>[type,name,bytes.map(value=>value&&[...value])]),[['BHD','CAT',[null,[7,8,9],null]],['BMP','HAIR4',[null,[7,8,9],null]]]);
+ assert.deepEqual(f.reads,[[id,{breed:id,module:true,resources:[{type:'BHD',name:'CAT'},{type:'BMP',name:'HAIR4'}]}]]);
+ assert.notEqual(f.reads[0][1].resources[0],request.resources[0],'the reader gets a copy of the request');
+ assert.deepEqual(f.runs,[],'a read copies bytes and does not queue');
+ assert.deepEqual(f.options.preview({breed:'dog-0000000000000000'}),{ready:true,refused:{code:'breed',args:{}}},'a breed the game does not hold');
+ for(const bad of [null,[],{},{breed:''},{breed:id,module:'yes'},{breed:id,resources:{}},{breed:id,resources:[{type:'WAV',name:'X'}]},
+  {breed:id,resources:[{type:'BMP',name:'a\\b'}]},{breed:id,resources:[{type:'BMP',name:''}]},{breed:id,path:'x'}])
+  assert.throws(()=>f.options.preview(bad),TypeError,JSON.stringify(bad));
+ assert.throws(()=>service({allowed:false}).options.preview(),/disabled/);
 });

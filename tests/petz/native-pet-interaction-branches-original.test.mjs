@@ -251,10 +251,10 @@ const DOG={primaryPet:BUILT_PETS.maleDog};
 // percentChance(MapTraitToRange(1, 70, 10)) and is not never-afraid (+75c,
 // trait 3 = 100), or whose trait 13 is above 20, is fearful and gets emotion 6
 // toward the bottle and the thrower (97, or 95..100 on a 75% roll), then
-// emotion 6 at 99 toward its control sprite or the goal's plan target. The saved
-// test male cat has trait 3 = 100 and trait 13 = 0, so he can never be fearful;
-// the saved test male dog (trait 1 = 100: a 10% calm chance, trait 3 = 80) is
-// sprayed with the Water Spray Bottle until a spray rolls fearful.
+// emotion 6 at 99 toward its control sprite or the goal's plan target. The built
+// test male dog (trait 1 = 100: a 10% calm chance; trait 3 = 86, so not
+// never-afraid; trait 13 = 0) is sprayed with the Water Spray Bottle until a
+// spray rolls fearful.
 test('a sprayed dog that rolls fearful gets emotion 6 instead of emotion 4',context=>observePlayerInteraction(context,async owners=>{
  const {world,actor,s}=owners,watch=watchEmotions(world),rig=await sprayRig(owners,'Water Spray Bottle',{inCase:true});
  const trait=i=>createNativePetLocomotionVirtuals(world).invoke(actor,s.field0,0x414,actor,i);

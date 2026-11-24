@@ -30,7 +30,7 @@
     },
     {
       "type": "add",
-      "message": "The Tools menu has a new Editor...: open one of your petz, or a new pet made from a template (choose its kind, breed, sex and age), in a pet editor that fills the browser window. The game is saved and paused while the editor is open, and Back to the game goes on where it stopped. The editor shows the pet's two looks (adult and young) as text and bytes, with undo, and can download an edited copy of the pet's file; the edited pet is not put back into the game yet, and a template pet is not adopted. The editor's picture of the pet, with its tools for colours, sizes, balls and lines, needs a server that draws previews and is not available on every site."
+      "message": "The Tools menu has a new Editor...: open one of your petz, or a new pet made from a template (choose its kind, breed, sex and age), in a pet editor that fills the browser window. The game is saved and paused while the editor is open, and Back to the game goes on where it stopped. The editor shows the pet's two looks (adult and young) as text and bytes, with undo, and can download an edited copy of the pet's file; the edited pet is not put back into the game yet, and a template pet is not adopted."
     }
   ]
 }

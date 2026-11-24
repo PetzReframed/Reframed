@@ -13,8 +13,10 @@ import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/bro
 import {createBrowserPetEditorTool} from '../../web/petz/browser-pet-editor-tool.js';
 import {inspectPetAppearance,inspectPetHeader,inspectPetState} from '../../web/petz/pet-save.js';
 
-// The home's own pet: the male cat; the template is made beside it.
-const resident=BUILT_PETS.maleCat;
+// The home's own pet: the male cat; the template is made beside it. Its home has adoptable pigs and bunnies on, the
+// deployment default: the world's catalog holds only its own pets' breeds, and with the switch off the game leaves out
+// the catalog's last two rows (Petz 5's hidden Pig and Bunny), which this catalog does not have.
+const resident={...BUILT_PETS.maleCat,pigsBunnies:true};
 // The day after the built pets' adoption (native-built-pet-fixture.js); the clock stands still.
 const NOW=Date.UTC(2026,10,2)/1000;
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
@@ -39,7 +41,7 @@ function prepare(context,owners){
 }
 
 test('a template pet of the home\'s breed: a pet file with the chosen age, and no roster row, sprite or file left behind',async context=>{
- await runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async owners=>{
+ await runSavedPetWorldOriginal(true,context,{tickCount:10,primaryPet:resident,afterLiveTicks:async owners=>{
   const {world,home,filesystem,writes,scene,tool}=prepare(context,owners);
   const breeds=tool.breeds(),breed=breeds.find(row=>row.name===resident.breed)??breeds.find(row=>row.kind===resident.species);
   assert.ok(breed,'the catalog offers a breed of the home\'s kind');assert.ok(breeds.every(row=>['cat','dog','pig','bunny'].includes(row.kind)&&typeof row.name==='string'));
@@ -55,5 +57,8 @@ test('a template pet of the home\'s breed: a pet file with the chosen age, and n
    assert.deepEqual(writes,[],'nothing was written');assert.equal(filesystem.fileBytes(home+'\\Adopted Petz\\'+made.name+'.pet')??null,null,'no file');
   }
   await assert.rejects(tool.make({breed:-1,sex:'male',age:12}),error=>error.petEditorCode==='breed');
+  // After this callback the fixture retires the home's pet, whose save is a write it asks the callback to complete
+  // (as Tools > Breed's check answers it).
+  return{async commitNativeWrite(intent){assert.equal(intent.kind,'write');}};
  }});
 });

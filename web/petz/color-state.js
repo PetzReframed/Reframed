@@ -6,6 +6,9 @@ const paletteIndex = value => Number.isInteger(value) && value >= 0 && value <= 
 const circleColor = value => ({ 255: 244, 0: 245, 8: 7, 9: 248 })[value] ?? value;
 const rgb = value => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
 
+// The palette entry a circle is drawn with for a colour index (the draw-time aliases of 255, 0, 8 and 9).
+export const nativeCircleColor = circleColor;
+
 export function nativeDefinitionColor(value) {
   if (!signed32(value)) throw new Error("Native definition colors require a signed DWORD.");
   return ({ 0: 244, 255: 245, 8: 248, 9: 7 })[value] ?? value;

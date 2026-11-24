@@ -275,9 +275,10 @@ test('opening it at once (Debug Options) ignores the clock, the setting and what
 test('both games show this one window, the hourly notice is gone, and the module is served',()=>{
  const strip=text=>text.replace(/^\s*\/\/.*$/gm,''),page=strip(source('web/petz/native-application-page.js')),oddballz=strip(source('web/oddballz/backup-page.js'));
  // Petz 5: the full Petz 5 backup (not the window's Petz 4 choice), asked while the game plays, its countdown kept, restarted by a backup (not by a start), closed with the game.
+ // It waits while Tools > Editor covers the page (the session's editing), so it never opens under the editor's window.
  assert.match(page,/import \{createBrowserBackupReminder,createBackupReminderInterval\} from '\.\.\/shared\/browser-backup-reminder\.js';/);
  assert.match(page,/createBrowserBackupReminder\(\{container:workspace,i18n,setting:backupReminders,interval:createBackupReminderInterval\(\{storage:optionStorage,key:BROWSER_BACKUP_REMINDER_INTERVAL_KEY\}\),backup:\(\)=>backUpPlayer\(\),allowed:canShowBackupReminder,storage:optionStorage,startedKey:BROWSER_BACKUP_REMINDER_STARTED_KEY\}\)/);
- assert.match(page,/function canShowBackupReminder\(\)\{return !doc\.hidden&&!saving&&!importing&&!availability\.hidden\(BROWSER_BACKUP_REMINDERS_CONTROL\)&&browserPlayerFileKeys\('backup'\)\.every\(availability\.allowed\);\}/);
+ assert.match(page,/function canShowBackupReminder\(\)\{return !doc\.hidden&&!saving&&!importing&&!petEditor\.editing&&!availability\.hidden\(BROWSER_BACKUP_REMINDERS_CONTROL\)&&browserPlayerFileKeys\('backup'\)\.every\(availability\.allowed\);\}/);
  assert.match(page,/phase='playing';backupReminder\.begin\(\);/);assert.equal(page.split('backupReminder.begin()').length,2,'the game comes to play');assert.equal(page.split('backupReminder.restart()').length,2,'a made backup alone starts the countdown anew');assert.equal(page.split('backupReminder.close()').length,3,'the game closed, and a failure');
  assert.match(page,/async function showBackupReminder\(\)\{await optionsPanels\?\.close\(\);if\(phase==='playing'\)backupReminder\.open\(\);\}/);
  // Oddballz: its own backup, sentence and keys.

@@ -10,8 +10,8 @@ and comes out into the room. The check opens Tools > Editor... twice:
 2. A new pet from a template: a female of the first cat breed the window offers, age 30. The same requirements, with
    the breed's name in the title, and the game's pets unchanged: no new pet out or in the Case, no new stored file.
 
-Whether the visual editor drew its preview (the development server answers the preview requests) is recorded, not
-required. Screenshots and evidence.json go to --out.
+What the visual editor's preview line says is recorded, not required: tests/petz/check_browser_pet_editor_visual.py
+checks the visual editor. Screenshots and evidence.json go to --out.
 
   python -m tests.petz.check_browser_pet_editor --out DIRECTORY [--runtime worker|main]"""
 import sys

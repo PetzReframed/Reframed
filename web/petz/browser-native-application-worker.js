@@ -132,9 +132,11 @@ const commands={
  cheatHostStatus:()=>application.cheatOptions.hostStatus(),
  breedSnapshot:()=>application.breedOptions.snapshot(),
  breedApply:value=>application.breedOptions.apply(value),
- // Tools > Editor (port addition, browser-pet-editor-options.js): a template pet's file crosses as transferred bytes.
+ // Tools > Editor (port addition, browser-pet-editor-options.js): a template pet's file and the preview's resources
+ // cross as transferred bytes.
  petEditorSnapshot:()=>application.petEditor.snapshot(),
  petEditorTemplate:value=>application.petEditor.template(value),
+ petEditorPreview:value=>application.petEditor.preview(value),
  // Rehoming (port addition, native-adoption-rehome.js): pet files cross as base64 text.
  rehomeSnapshot:()=>application.rehoming.snapshot(),
  rehomeFile:id=>application.rehoming.file(id),
@@ -185,6 +187,15 @@ self.onmessage=async({data})=>{
   }else if(data.name==='petEditorTemplate'&&value?.made?.bytes instanceof Uint8Array){
    const {made:{bytes,...made},...rest}=value,file=new Uint8Array(bytes);
    post({k:'result',i:data.i,v:{...JSON.parse(JSON.stringify(rest)),made:{...JSON.parse(JSON.stringify(made)),bytes:file}}},[file.buffer]);
+  }else if(data.name==='petEditorPreview'&&Array.isArray(value?.resources)){
+   // Each array is a copy made for this answer (browser-pet-editor-tool.js), so its buffer can move; a view of a
+   // larger buffer is copied first, as the file readers' answers are above.
+   const own=bytes=>!(bytes instanceof Uint8Array)?null:bytes.buffer instanceof ArrayBuffer&&!bytes.buffer.resizable&&
+    bytes.byteOffset===0&&bytes.byteLength===bytes.buffer.byteLength?bytes:new Uint8Array(bytes),buffers=new Set();
+   const answer={...JSON.parse(JSON.stringify({...value,module:null,resources:[]})),module:own(value.module),
+    resources:value.resources.map(({type,name,bytes})=>({type,name,bytes:bytes.map(own)}))};
+   for(const bytes of [answer.module,...answer.resources.flatMap(row=>row.bytes)])if(bytes)buffers.add(bytes.buffer);
+   post({k:'result',i:data.i,v:answer},[...buffers]);
   }else post({k:'result',i:data.i,v:value===undefined?null:JSON.parse(JSON.stringify(value))});
  }
  catch(error){bridge?.flush();publishSnapshot();post({k:'result',i:data.i,e:failure(error)});}

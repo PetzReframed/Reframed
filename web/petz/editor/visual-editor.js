@@ -1,17 +1,18 @@
 import { inspectLnzFields, changeLnzNumbers, overrideColorIndex, lnzRecordAt } from "./lnz-fields.js";
-import { loadIndividualModel, individualRenderer } from "../individual-model.js";
+import { individualRenderer } from "../individual-model.js";
 import { projectModel, lineVertices, ballVisibleAtFrame } from "../renderer.js";
 import { eyelidExpressionTargets } from "../eyelids.js";
 import { cameraBasis, viewPoint } from "./view-basis.js";
+import { createPreviewModels } from "./preview-model.js";
 import { appendBall, positionBall, omitBalls, ballManipulation, screenMovement,
   connectBalls, editLine, removeLine, groupManipulation, groupMovement, groupLayout, groupPivot } from "./ball-editor.js";
 
 // Tools > Editor (port addition): the visual editor of one LNZ definition of the pet that is open (pet-editor.js).
-// The preview is the repository's individual preview (individual-model.js over texture-body.js and renderer.js, as
-// pet-preview.js uses it): the server builds the pet's model from its two definitions (/api/catalog,
-// /api/individual-preview), which only the development server answers. Without it the window says so and sends
-// nothing; the source, bytes, undo and export of pet-editor.js still work. Every edit is drawn from the server's model
-// before it is committed, so a failed check changes no byte.
+// The preview is the repository's individual preview (individual-model.js individualRenderer over texture-body.js and
+// renderer.js), made in this browser from the game's own resources (preview-model.js): the game lists the breeds it
+// holds and gives copies of the skeleton, animation, master definition, breed module and coat textures it loads its
+// pets from (application.petEditor.preview). Nothing is sent to a server, so the editor works on every server. Every
+// edit is drawn from its own model before it is committed, so a failed check changes no byte.
 // What the repository renderer decides here: the view turns about the vertical axis only (yaw), native eyes are drawn
 // only at the front view (a turned view is built without the eye pass), and every frame is centred on its own bounds,
 // so the editor moves the draw origin to keep one framing for the whole clip. A ball hidden in the view only is drawn
@@ -62,14 +63,16 @@ function frameBounds(model, frame, angle) {
 }
 
 export class VisualPetEditor {
-  constructor(commit, { root, t }) {
+  // preview(request): the game's preview resources (browser-pet-editor-options.js preview).
+  constructor(commit, { root, t, preview }) {
     scope = root; tr = t;
     this.commit = commit;
+    this.source = preview;
+    this.models = createPreviewModels(preview);
     this.selection = null;
     this.preview = null;
     this.fields = null;
     this.catalog = null;
-    this.unavailable = null;
     this.generation = 0;
     this.part = 0;
     this.parts = new Set([0]);
@@ -407,9 +410,9 @@ export class VisualPetEditor {
     this.closeContextMenu();
     const ready = Boolean(this.enabled && this.fields && this.preview && !this.pending && !this.gesture && $("consent").checked);
     editorElement("show-viewport").disabled = !ready;
-    $("load").disabled = !this.enabled || !this.fields || !$("consent").checked || this.pending || Boolean(this.unavailable);
+    $("load").disabled = !this.enabled || !this.fields || !$("consent").checked || this.pending;
     $("consent").disabled = !this.selection || this.pending;
-    $("breed").disabled = this.pending || !this.selection || Boolean(this.unavailable);
+    $("breed").disabled = this.pending || !this.selection;
     $("age-mode").disabled = !this.enabled || !this.fields || this.pending || !$("consent").checked;
     for (const id of ["parts", "color", "size", "texture", "angle", "view", "zoom", "frame", "textures",
       "add-selection", "select-head", "select-paws", "select-visible", "select-clear", "size-delta", "resize-selection",
@@ -510,21 +513,13 @@ export class VisualPetEditor {
     $("status").textContent = tr(this.preview ? "petEditor.fail.withPreview" : "petEditor.fail.noPreview");
   }
 
-  // The preview breeds of this server. The production server has none: the preview is then unavailable and the pet's
-  // definitions are never sent.
+  // The breeds whose resources the game holds: the shipped breeds, the pig and the bunny, and the player's breed files.
   async getCatalog(signal) {
     if (this.catalog) return;
-    if (this.unavailable) throw this.unavailable;
-    const response = await fetch("/api/catalog", { signal });
-    if (response.status === 404) {
-      this.unavailable = new Error(tr("petEditor.view.unavailable"));
-      this.controls();
-      throw this.unavailable;
-    }
-    const catalog = await response.json();
-    if (!response.ok || !Array.isArray(catalog.breeds)) throw new Error(catalog.error || "Could not load installed preview breeds.");
+    const answer = await this.source();
     signal.throwIfAborted();
-    this.catalog = catalog.breeds;
+    if (!answer?.ready || !Array.isArray(answer.breeds)) throw new Error("The game did not list its breeds for the preview.");
+    this.catalog = answer.breeds;
     for (const breed of this.catalog) {
       const option = document.createElement("option");
       option.value = breed.id; option.textContent = tr("petEditor.breedOption", { name: breed.name, species: breed.species });
@@ -549,9 +544,9 @@ export class VisualPetEditor {
     const fields = inspectLnzFields(bytes);
     const savedAge = $("age-mode").value === "saved";
     const appearance = savedAge ? { ...this.selection.petAppearance, [this.selection.key]: fields.text } : null;
-    const breedId = $("breed").value;
-    const result = await loadIndividualModel(breedId, appearance?.adult ?? fields.text,
-      appearance?.juvenile ?? fields.text, this.animation, signal);
+    const breed = this.catalog.find(row => row.id === $("breed").value);
+    const result = await this.models.load({ breed, adult: appearance?.adult ?? fields.text,
+      juvenile: appearance?.juvenile ?? fields.text, animation: this.animation, signal });
     signal.throwIfAborted();
     result.warnings = [];
     result.previewState = {
@@ -590,10 +585,7 @@ export class VisualPetEditor {
       if (ticket !== this.generation) { result.renderer.dispose(); return; }
       this.accept(result);
     } catch (cause) {
-      if (ticket === this.generation) {
-        if (cause === this.unavailable) { $("status").textContent = cause.message; this.draw(); }
-        else this.fail(cause);
-      }
+      if (ticket === this.generation) this.fail(cause);
     } finally {
       if (ticket === this.generation) { this.pending = false; this.controls(); }
     }
@@ -1025,10 +1017,10 @@ export class VisualPetEditor {
     context.clearRect(0, 0, canvas.width, canvas.height);
     if (!this.preview) {
       context.fillStyle = "#5b6a61"; context.textAlign = "center"; context.font = "22px Georgia";
-      context.fillText(tr(!this.selection ? "petEditor.canvas.none" : this.unavailable ? "petEditor.canvas.unavailable"
-        : "petEditor.canvas.preparing"), canvas.width / 2, canvas.height / 2);
+      context.fillText(tr(!this.selection ? "petEditor.canvas.none" : "petEditor.canvas.preparing"),
+        canvas.width / 2, canvas.height / 2);
       context.font = "15px sans-serif";
-      context.fillText(tr(this.unavailable ? "petEditor.canvas.tools" : "petEditor.canvas.errors"), canvas.width / 2, canvas.height / 2 + 30);
+      context.fillText(tr("petEditor.canvas.errors"), canvas.width / 2, canvas.height / 2 + 30);
       this.points = [];
       return;
     }

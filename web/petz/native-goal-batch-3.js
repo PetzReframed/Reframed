@@ -307,8 +307,9 @@ export function createNativeGoalBatch3(world,{call,cast,ownerVirtual,managerVirt
   if(low(v(0x330,token.field14)))return;
   insertGoal(actor,15,token.field38,token.field14,call('getNativeCurrentPet'));
  }
- //GoalClothed53b290..53b541: Metascript (Plan53) action380 to undress, or
- //381/382 by +414 value7; goal and plan targets both become Empty.
+ //GoalClothed53b290..53b541: Metascript (Plan53) action380 (the pet likes the
+ //garment), or 381/382 (it does not) by +414 value7; goal and plan targets
+ //both become Empty.
  function clothed(input,token){
   const {actor,v,status}=context(input,token);token.flag139=1;
   if(status===0){

@@ -126,7 +126,8 @@ function checkedResource(resource){
  return resource;
 }
 // Python lnz_sections without a variation seed: the rows of each section's first appearance, variation branches left out.
-function lnzSections(bytes){
+// The pet editor's preview reads a pet's definitions with it too (editor/preview-model.js).
+export function lnzSections(bytes){
  const sections=new Map();let current=null,variation=false,text='';for(const byte of bytes)text+=String.fromCharCode(byte);
  for(const raw of text.split(/\r\n|\r|\n/)){
   if(!/[^ \t]/.test(raw)){current=null;continue;}

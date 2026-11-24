@@ -10,14 +10,16 @@ import { installPetEditorStyle } from "./pet-editor-style.js";
 // with exact undo history (pet-document.js): the resources of the file, the Windows-1252 text of its two LNZ
 // definitions, a read-only hex view, the visual editor of the chosen definition (visual-editor.js) and a download of
 // the edited copy. Nothing is written into the game. Back to the game asks the page to close the window (onBack).
+// preview(request) reads the game's resources for the visual editor's preview (application.petEditor.preview).
 // mountPetEditor returns {root, edited(), focus(), dispose()}: edited() is true while the copy differs from the bytes it
 // was opened with or a text draft is not applied.
-export function mountPetEditor({ document: doc, name, bytes, t, download, onBack }) {
+export function mountPetEditor({ document: doc, name, bytes, t, download, onBack, preview }) {
   if (!(bytes instanceof Uint8Array) || bytes.length > PET_INSPECTION_MAX_BYTES) {
     throw new Error("The editor opens a pet file of at most 16 MiB.");
   }
-  if (typeof t !== "function" || typeof download !== "function" || typeof onBack !== "function") {
-    throw new TypeError("The pet editor requires the catalog, a download and the way back.");
+  if (typeof t !== "function" || typeof download !== "function" || typeof onBack !== "function" ||
+      typeof preview !== "function") {
+    throw new TypeError("The pet editor requires the catalog, a download, the way back and the game's preview resources.");
   }
   const view = doc.defaultView, lifetime = new AbortController();
   installPetEditorStyle(doc);
@@ -41,7 +43,7 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
         throw new Error("The document changed while checking this visual edit. Select the part again.");
       }
       commitDefinition(changed, label);
-    }, { root, t });
+    }, { root, t, preview });
   } catch (cause) {
     root.remove(); lifetime.abort();
     throw cause;

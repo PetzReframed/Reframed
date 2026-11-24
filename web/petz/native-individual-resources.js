@@ -5,14 +5,7 @@ const object = value => value !== null && typeof value === "object" && !Array.is
 const same = (a, b) => Array.isArray(a) && a.length === b.length &&
   Array.from(a).every((value, index) => value === b[index]);
 
-// Restore only original species data. Breed/age modifications belong to
-// prepareBodyModel, after this independently owned model has been materialized.
-export async function materializeNativeIndividualResources(model, packet, { signal } = {}) {
-  signal?.throwIfAborted();
-  if (!object(model) || !object(packet) || !object(packet.directory) ||
-      !Array.isArray(packet.groups) || !packet.groups.length || packet.groups.length > 500) {
-    fail("requires a compact model and a bounded directory/groups packet");
-  }
+function validateModel(model) {
   const count = model.baseBallCount, ids = model.resourceFrameIds;
   const frameLimit = model.frameIds === null ? 32767 : 256;
   if (!Number.isInteger(count) || count < 1 || count > 256 ||
@@ -33,13 +26,12 @@ export async function materializeNativeIndividualResources(model, packet, { sign
   }
   if (!object(model.sizing) || !Array.isArray(model.sizing.baseSizes) ||
       model.sizing.baseSizes.length !== count) fail("requires base sizing metadata");
+}
 
-  const restored = structuredClone(model);
-  const resources = await createNativeLiveRawResourcesFromPayload({
-    actor: restored, rootKey: `${restored.species}-individual-original`, species: restored.species,
-    directoryPayload: packet.directory, groupPayloads: packet.groups, signal,
-  });
-  signal?.throwIfAborted();
+// The selected frames of restored (a copy of the compact model) read through the native raw-frame cache of resources.
+// supplied: the directory groups the resources were given.
+function restoreFrames(restored, resources, supplied, signal) {
+  const count = restored.baseBallCount;
   const directory = resources.directory(), selection = restored.resourceFrameIds;
   if (directory.ballCount !== count || !same(restored.sizing.baseSizes, directory.sizes) ||
       selection.some(id => id >= directory.frameCount)) {
@@ -55,7 +47,6 @@ export async function materializeNativeIndividualResources(model, packet, { sign
       fail("animation selection must match its complete directory group");
     }
   }
-  const supplied = new Set(packet.groups.map(group => group.animation));
   if (selection.some(id => !supplied.has(directory.groupEnds.findIndex(end => id < end)))) {
     fail("selected frame group was not supplied");
   }
@@ -81,4 +72,34 @@ export async function materializeNativeIndividualResources(model, packet, { sign
   signal?.throwIfAborted();
   resources.assertBalanced();
   return { model: restored, resources, nativeAddedPoseMetadata };
+}
+
+// Restore only original species data. Breed/age modifications belong to
+// prepareBodyModel, after this independently owned model has been materialized.
+export async function materializeNativeIndividualResources(model, packet, { signal } = {}) {
+  signal?.throwIfAborted();
+  if (!object(model) || !object(packet) || !object(packet.directory) ||
+      !Array.isArray(packet.groups) || !packet.groups.length || packet.groups.length > 500) {
+    fail("requires a compact model and a bounded directory/groups packet");
+  }
+  validateModel(model);
+  const restored = structuredClone(model);
+  const resources = await createNativeLiveRawResourcesFromPayload({
+    actor: restored, rootKey: `${restored.species}-individual-original`, species: restored.species,
+    directoryPayload: packet.directory, groupPayloads: packet.groups, signal,
+  });
+  signal?.throwIfAborted();
+  return restoreFrames(restored, resources, new Set(packet.groups.map(group => group.animation)), signal);
+}
+
+// The same restoration from raw resources the caller made of original bytes it already holds
+// (native-live-raw-resources.js createNativeLiveRawResources with groups), as the pet editor's preview makes them from
+// the game's own resources (editor/preview-model.js). The model is copied; the caller's is not changed.
+export function materializeNativeIndividualFrames(model, resources, groups, { signal } = {}) {
+  signal?.throwIfAborted();
+  if (!object(model) || typeof resources?.acquire !== "function" || !(groups instanceof Map)) {
+    fail("requires a compact model, its raw resources and their groups");
+  }
+  validateModel(model);
+  return restoreFrames(structuredClone(model), resources, new Set(groups.keys()), signal);
 }

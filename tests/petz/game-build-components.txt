@@ -98,6 +98,7 @@ tests/petz/browser-pet-editor-menu.test.mjs
 tests/petz/pet-editor-lnz-fields.test.mjs
 tests/petz/pet-editor-ball-editor.test.mjs
 tests/petz/pet-editor-document.test.mjs
+tests/petz/pet-editor-preview-model.test.mjs
 tests/petz/browser-cheat-room-items.test.mjs
 tests/petz/browser-cheat-room-items-panel.test.mjs
 tests/petz/native-arabia-host-gift-chance.test.mjs

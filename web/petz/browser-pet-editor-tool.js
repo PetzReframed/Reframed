@@ -112,3 +112,30 @@ export function createBrowserPetEditorTool(world,{drive=null}={}){
  }
  return Object.freeze({breeds,make});
 }
+
+// Tools > Editor: what the editor's preview reads of a breed (editor/preview-model.js), from the resource packets the
+// game loads its pets from (payload.breeds, native-texture-resources.js createNativeStartupResourcesFromPayload): the
+// species skeleton, animation and master definition, the breed module's bytes and the coat textures by name. Each
+// answer is a copy made by LoadResource, never the game's own bytes; nothing is loaded, run or written.
+// breeds: the game's breed providers ({provider}), registry: the module registry they are registered in.
+// - breeds(): [{id, name, species, container}], one row per provider (shipped breeds, the pig and the bunny, a
+//   player's breed files), name the file name without its ending.
+// - read(id, {module, resources}): {breed, module, resources: [{type, name, bytes}]}, module the breed module's bytes
+//   when asked, bytes one entry per module of the provider (the breed module, the species library, Petz 5 Rez.dll),
+//   null where that module has no such resource; null for an id the game does not hold.
+export function createBrowserPetEditorPreview({breeds,registry}){
+ if(!Array.isArray(breeds)||typeof registry?.hostServices?.findResource!=='function')throw TypeError('The Editor preview requires the game\'s breeds and its resources.');
+ const host=registry.hostServices,stem=container=>container.slice(container.lastIndexOf('/')+1).replace(/\.[^.]*$/,'');
+ const row=provider=>({id:provider.breedId,name:stem(provider.modules[0].container),species:provider.species,container:provider.modules[0].container});
+ function copy(module,type,name){
+  const resource=host.findResource(module,name,type);if(!resource)return null;
+  const handle=host.loadResource(module,resource);
+  try{return host.lockResource(handle);}finally{host.freeResource(handle);}
+ }
+ function read(id,{module=false,resources=[]}={}){
+  const provider=breeds.find(entry=>entry.provider.breedId===id)?.provider;if(!provider)return null;
+  return{breed:row(provider),module:module?provider.breedModuleBytes.slice():null,
+   resources:resources.map(({type,name})=>({type,name,bytes:provider.modules.map(handle=>copy(handle,type,name))}))};
+ }
+ return Object.freeze({breeds:()=>breeds.map(entry=>row(entry.provider)),read});
+}

@@ -19,6 +19,8 @@ const dog = Object.freeze([
   2, 17, 17, 17, 11, 11, 11, 9, 8, 4, 4, 4, 6, 4, 8, 15, 2, 15, 9, 2, 6, 6, 6, 9,
   1, 1, 1, 15, 8, 15, 8, 15, 15, 13, 13, 13, 13, 13, 13, 16, 16, 0, 0,
 ]);
+// The same tables by species, for readers outside a live LnZ (the pet editor's preview, editor/preview-model.js).
+export const NATIVE_BASE_BODY_AREAS = Object.freeze({ cat, dog });
 const fail = name => { throw new Error(`Native LnZ ball groups require ${name}.`); };
 const record = value => {
   if (!value || typeof value !== "object" || Array.isArray(value) || ArrayBuffer.isView(value)) fail("live LnZ record");

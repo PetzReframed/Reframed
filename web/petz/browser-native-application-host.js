@@ -152,7 +152,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   behaviorOptions:{snapshot:()=>command('behaviorSnapshot'),apply:value=>command('behaviorApply',value)},
   cheatOptions:{snapshot:()=>command('cheatSnapshot'),apply:value=>command('cheatApply',value),hostStatus:()=>command('cheatHostStatus')},
   breedOptions:{snapshot:()=>command('breedSnapshot'),apply:value=>command('breedApply',value)},
-  petEditor:{snapshot:()=>command('petEditorSnapshot'),template:value=>command('petEditorTemplate',value)},
+  petEditor:{snapshot:()=>command('petEditorSnapshot'),template:value=>command('petEditorTemplate',value),preview:value=>command('petEditorPreview',value)},
   rehoming:{snapshot:()=>command('rehomeSnapshot'),file:id=>command('rehomeFile',id),describe:pet=>command('rehomeDescribe',pet),surrender:id=>command('rehomeSurrender',id),visit:text=>command('rehomeVisit',text),visitor:()=>command('rehomeVisitor'),sendHome:()=>command('rehomeSendHome'),forget:()=>command('rehomeForget')},
   vaseSend:{move:(token,name)=>command('vaseSendMove',token,name)},
   pictureGallery:{frames:()=>command('pictureGalleryFrames'),references:()=>command('pictureGalleryReferences'),put:request=>command('pictureGalleryPut',request),removePicture:request=>command('pictureGalleryRemovePicture',request),removePhoto:request=>command('pictureGalleryRemovePhoto',request)},
