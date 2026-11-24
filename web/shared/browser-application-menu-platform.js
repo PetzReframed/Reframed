@@ -37,8 +37,9 @@ export const BROWSER_LOCAL_FILES_COMMAND=Object.freeze({id:61403,text:'Local Fil
 export const BROWSER_PICTURE_GALLERY_COMMAND=Object.freeze({id:61404,text:'Picture Gallery...',parent:'menu.file'});
 export const browserPictureGalleryKeys=()=>[BROWSER_PICTURE_GALLERY_COMMAND.parent,menuControlKey(BROWSER_PICTURE_GALLERY_COMMAND.parent,BROWSER_PICTURE_GALLERY_COMMAND.text),'command.'+BROWSER_PICTURE_GALLERY_COMMAND.id];
 // Port addition: a Tools menu after Options on the main window's bar, with Breed... (command 61208,
-// petz/browser-breed-panel.js). The menu is the port's own: it has no native menu behind it, and its row asks the page
-// for the window through optionsPanels.breed, so a game that gives none (Oddballz) has no Tools menu. The window took
+// petz/browser-breed-panel.js) and Editor... (BROWSER_PET_EDITOR_COMMAND below). The menu is the port's own: it has no
+// native menu behind it, and its rows ask the page for their windows through optionsPanels.breed and .editor, so a game
+// that gives neither (Oddballz) has no Tools menu. The Breed window took
 // the place of Cheat Options' Love and Make pregnant buttons: a deployment that names either of their keys (earlier)
 // in a list restricts Breed... the same way, as before. Only those two exact keys count: Cheat Options as a whole
 // does not restrict the Tools menu.
@@ -48,6 +49,15 @@ export const browserBreedKeys=()=>[BROWSER_BREED_COMMAND.parent,menuControlKey(B
 export function browserBreedState(policy,configuration={}){
  const named=list=>BROWSER_BREED_COMMAND.earlier.some(key=>(configuration[list]??[]).includes(key)),keys=browserBreedKeys(),hidden=keys.some(policy.hidden)||named('hidden');
  return{hidden,allowed:!hidden&&keys.every(policy.allowed)&&!named('disabled')};
+}
+// Port addition: Tools > Editor... (command 61209, petz/browser-pet-editor-panel.js), under Breed...: the pet editor's
+// chooser, which the row asks the page for through optionsPanels.editor. The editor opens on the game's save (File >
+// Save Petz, petz/browser-pet-editor-session.js), so a deployment that disables that save disables the row too.
+export const BROWSER_PET_EDITOR_COMMAND=Object.freeze({id:61209,text:'Editor...',parent:'menu.tools'});
+export const browserPetEditorKeys=()=>[BROWSER_PET_EDITOR_COMMAND.parent,menuControlKey(BROWSER_PET_EDITOR_COMMAND.parent,BROWSER_PET_EDITOR_COMMAND.text),'command.'+BROWSER_PET_EDITOR_COMMAND.id];
+export function browserPetEditorState(policy){
+ const keys=browserPetEditorKeys(),hidden=keys.some(policy.hidden);
+ return{hidden,allowed:!hidden&&[...keys,...browserPlayerFileKeys('save')].every(policy.allowed)};
 }
 export const browserSelectSkinzKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,BROWSER_LOCAL_FILES_COMMAND.parent+'.select_skinz','command.'+BROWSER_LOCAL_FILES_COMMAND.after];
 export const browserLocalFilesKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,menuControlKey(BROWSER_LOCAL_FILES_COMMAND.parent,BROWSER_LOCAL_FILES_COMMAND.text),'command.'+BROWSER_LOCAL_FILES_COMMAND.id];
@@ -108,8 +118,11 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    const editorFile=editorFileMenu&&index===2&&original.children&&label(original.text)==='Save',item=editorFile?{...original,text:'File'}:original,row=state(item,'menu');
    if(!row.hidden)headers.push({index,item,row,text:editorFile?i18n.t('editor.file'):item.displayText??label(nativeLabel(item,{menu:handle,index,parentPath:'menu'}))});
   }
-  // The Tools menu (BROWSER_BREED_COMMAND): on the main bar, where the page gives the Breed window and a deployment does not hide its row.
-  const toolsText=main&&typeof optionsPanels?.breed==='function'&&!browserBreedState(policy,uiConfiguration).hidden?i18n.t('menu.tools.title'):null;
+  // The Tools menu (BROWSER_BREED_COMMAND, BROWSER_PET_EDITOR_COMMAND): on the main bar, where the page gives the Breed or
+  // the Editor window and a deployment does not hide its row.
+  const breedRow=typeof optionsPanels?.breed==='function'&&!browserBreedState(policy,uiConfiguration).hidden;
+  const editorRow=typeof optionsPanels?.editor==='function'&&!browserPetEditorState(policy).hidden;
+  const toolsText=main&&(breedRow||editorRow)?i18n.t('menu.tools.title'):null;
   owners.set(hwnd,handle);
   presentBrowserMenubar(container);container.style.position||='relative';
   let inMenuLoop=false,disposed=false;
@@ -154,9 +167,12 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    }
   }
   function toolsRows(parent,anchor){
-   const {id,parent:toolsMenu,text}=BROWSER_BREED_COMMAND,state=()=>browserBreedState(policy,uiConfiguration);if(state().hidden)return;
-   const item=button({displayText:i18n.t('menu.tools.breed'),id,flags:0},{key:menuControlKey(toolsMenu,text),allowed:state().allowed});item.dataset.portCommand='breed';
-   item.addEventListener('click',()=>{if(item.disabled||!state().allowed)return;close();anchor.focus();optionsPanels.breed();});parent.appendChild(item);
+   for(const [shown,{id,parent:toolsMenu,text},state,kind,caption]of [[breedRow,BROWSER_BREED_COMMAND,()=>browserBreedState(policy,uiConfiguration),'breed','menu.tools.breed'],
+    [editorRow,BROWSER_PET_EDITOR_COMMAND,()=>browserPetEditorState(policy),'editor','menu.tools.editor']]){
+    if(!shown||state().hidden)continue;
+    const item=button({displayText:i18n.t(caption),id,flags:0},{key:menuControlKey(toolsMenu,text),allowed:state().allowed});item.dataset.portCommand=kind;
+    item.addEventListener('click',()=>{if(item.disabled||!state().allowed)return;close();anchor.focus();optionsPanels[kind]();});parent.appendChild(item);
+   }
   }
   function playerFileRows(parent,path,anchor){
    if(editorFileMenu||path!=='menu.file'||typeof playerFiles!=='function')return;

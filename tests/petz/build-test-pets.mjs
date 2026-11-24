@@ -56,8 +56,7 @@ const CONCEIVED_SECONDS=Date.UTC(2026,10,2)/1000;
 // world reads that save, its clock is moved past the due time, and the world's own updates take the family to the
 // Nursery and deliver: 4d1390). Putting a newborn away then saves the mother with her litter (4d0220), and those
 // bytes are the pet. The sire is adopted first, into an empty home, and the mother into his.
-// The modules of this path are loaded here, not above: the conception fixture needs the sibling Petz5OnlineEditor
-// checkout, which a pet without a litter does not.
+// The modules of this path are loaded here, not above: a pet without a litter needs none of them.
 async function motherWithLitter({litter,...spec}){
  const {runSavedPetWorldOriginal}=await import('./native-saved-pet-world-runner.js'),{installNativeReproductionFixturePlatform}=await import('./native-pet-conception-fixture.js'),{installOriginalNurseryFixture}=await import('./native-nursery-fixture.js');
  const {createNativePetMating}=await import('../../web/petz/native-pet-mating.js'),{createNativeWorldUpdate}=await import('../../web/petz/native-world-update.js'),{createNativeActorDeletion}=await import('../../web/petz/native-actor-deletion.js'),{isNativeBreedVtable}=await import('../../web/petz/native-breed-startup-values.js');

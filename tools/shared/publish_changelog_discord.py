@@ -42,7 +42,7 @@ NO_WEBHOOK = 'CHANGELOG_DISCORD_WEBHOOK is not set'
 # What differs by game. Petz 5's names are the ones its receipts have always had; page is the game's address below
 # GAME_PUBLIC_URL (the site's address, Petz 5's page).
 GAMES = {'petz': {'title': TITLE, 'prefix': RECEIPT_PREFIX, 'file': RECEIPT_FILE, 'step': RECEIPT_STEP, 'page': ''},
-         'oddballz': {'title': 'Oddballz {}', 'prefix': 'oddballz-changelog-delivery-receipt-',
+         'oddballz': {'title': 'Oddballz Reframed {}', 'prefix': 'oddballz-changelog-delivery-receipt-',
                       'file': 'oddballz-changelog-delivery-receipt.json',
                       'step': 'Preserve confirmed Oddballz delivery receipts', 'page': 'oddballz/'}}
 

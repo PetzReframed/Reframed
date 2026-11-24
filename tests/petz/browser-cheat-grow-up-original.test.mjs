@@ -22,7 +22,7 @@ import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save
 import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
 import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
 import {createBrowserCheatPets} from '../../web/petz/browser-cheat-pets.js';
-import {inspectPetAppearance,inspectPetHeader} from '../../../Petz5OnlineEditor/web/pet-save.js';
+import {inspectPetAppearance,inspectPetHeader} from '../../web/petz/pet-save.js';
 
 // A litter born through the Finish current pregnancy cheat is grown up with
 // the Grow up cheat and compared with the same litter grown naturally (four

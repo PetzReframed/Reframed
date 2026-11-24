@@ -287,9 +287,9 @@ class PublishChangelogDiscordTests(unittest.TestCase):
         fake.runs=[fake.run];fake.jobs=[{'name':'announce-changelog','steps':[{'name':tool.RECEIPT_STEP,'conclusion':'success'}]}]
         run=lambda:tool.main(['--game','oddballz','--directory',str(self.notes),'--receipt',str(receipt_path)],env,fake,lambda s:None,lambda s:None)
         self.assertEqual(run(),0)
-        self.assertEqual(fake.posts(),[batch['payload'] for batch in tool.message_batches([day],'https://game.example/oddballz/','Oddballz {}')])
+        self.assertEqual(fake.posts(),[batch['payload'] for batch in tool.message_batches([day],'https://game.example/oddballz/','Oddballz Reframed {}')])
         card=fake.posts()[0]['embeds'][0]
-        self.assertEqual((card['title'],card['url']),('Oddballz 2026-11-22','https://game.example/oddballz/'))
+        self.assertEqual((card['title'],card['url']),('Oddballz Reframed 2026-11-22','https://game.example/oddballz/'))
         kept=json.loads(receipt_path.read_text(encoding='utf-8'))
         self.assertEqual([r['entries'] for r in kept['deliveries']],[[{'date':day['date'],**day['changes'][0]}]])
         self.assertFalse(self.receipt.exists(),"Petz 5's receipt file is not written by the Oddballz run")

@@ -198,11 +198,12 @@ test('the page has the window\'s elements and opens it when the playpen is up',(
  const html=read('web/oddballz/index.html'),app=read('web/oddballz/app.js');
  const window_=/<dialog id="oddballz-welcome-dialog" aria-labelledby="oddballz-welcome-title">([\s\S]*?)<\/dialog>/.exec(html)?.[1];
  assert.ok(window_,'the Welcome window');
- assert.match(window_,/<h2 id="oddballz-welcome-title" data-i18n="oddballz\.welcome\.title">Welcome to Oddballz<\/h2>/);
+ assert.match(window_,/<h2 id="oddballz-welcome-title" data-i18n="oddballz\.welcome\.title">Welcome to Oddballz Reframed<\/h2>/);
  assert.match(window_,/<img id="oddballz-welcome-logo" src="\/oddballz\/icons\/icon-192\.png" alt="">/);
  assert.match(window_,/<button id="oddballz-welcome-play" type="button" data-i18n="intro\.play">Play<\/button>/);
- assert.deepEqual([english['oddballz.welcome.title'],english['intro.play'],english['intro.games'],english['action.discord']],['Welcome to Oddballz','Play','Games','Discord']);
- assert.equal(oddballzDialogTemplate(2001).title,english['oddballz.welcome.title'],'the original page\'s caption');
+ assert.deepEqual([english['oddballz.welcome.title'],english['intro.play'],english['intro.games'],english['action.discord']],['Welcome to Oddballz Reframed','Play','Games','Discord']);
+ assert.equal(oddballzDialogTemplate(2001).title,'Welcome to Oddballz','the original page\'s caption, kept in the template');
+ assert.equal(english['oddballz.welcome.title'],oddballzDialogTemplate(2001).title+' Reframed','the heading: the original caption with the project\'s name');
  for(const selector of [ODDBALLZ_WELCOME_PLAN.heading,...Object.values(ODDBALLZ_WELCOME_PLAN.controls)])assert.ok(html.includes(`id="${selector.slice(1)}"`),selector);
  // Bound when the page is mounted; opened once the loading line is hidden, not awaited, never modal.
  assert.match(app,/const welcome=bindOddballzWelcome\(doc,\{t,win,fetch:options\.fetch\}\);/);

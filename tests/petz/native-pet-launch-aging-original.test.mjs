@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {inspectPetState} from '../../../Petz5OnlineEditor/web/pet-save.js';
+import {inspectPetState} from '../../web/petz/pet-save.js';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';

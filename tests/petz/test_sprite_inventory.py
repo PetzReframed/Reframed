@@ -14,7 +14,7 @@ from server.petz.assets import AssetError, PeFile
 from server.petz.scp import command_table
 from tests.petz.test_assets import synthetic_pe
 from tools.petz.export_sprite_inventory import (
-    OUTPUT, build_inventory, class_metadata, deleting_destructor, engine_sprite_bases, export_inventory,
+    build_inventory, class_metadata, deleting_destructor, engine_sprite_bases, export_inventory,
     named_exports, primary_sprite_metadata, vtable_slots,
 )
 
@@ -434,9 +434,10 @@ class InstalledSpriteInventoryTests(unittest.TestCase):
         self.assertEqual(pe.data[offset:offset + len(name) + 1], name.encode("ascii") + b"\0")
 
     def test_complete_inventory_matches_the_persistent_export(self):
-        expected = json.loads((OUTPUT / "inventory.json").read_text(encoding="utf-8"))
+        # The SHA-256 of the published export (the documentation's data/sprites/inventory.json) in canonical JSON form,
+        # kept here so the test needs no other checkout; re-exporting the inventory changes it deliberately.
         canonical = lambda value: sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
-        self.assertEqual(canonical(self.inventory), canonical(expected))
+        self.assertEqual(canonical(self.inventory), "9c696768cdec905d05a45f360fa1f05e9edbfbd00775c0c450c6cb1f99c15dfc")
         self.assertEqual(len(self.classes), 553)
         self.assertEqual(len(self.inventory["modules"]), 400)
         self.assertEqual(sum(len(c["occurrences"]) for c in self.classes.values()), 912)

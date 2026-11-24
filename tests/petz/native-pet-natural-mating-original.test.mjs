@@ -6,7 +6,7 @@ import {installNativeReproductionFixturePlatform} from './native-pet-conception-
 import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 import {createNativeApplicationUpdate} from '../../web/petz/native-application-update.js';
-import {inspectPetAppearance} from '../../../Petz5OnlineEditor/web/pet-save.js';
+import {inspectPetAppearance} from '../../web/petz/pet-save.js';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createNativeBannerSpriteConstruction} from '../../web/petz/native-banner-sprite-construction.js';
 import {createNativeAlpoIdAllocation} from '../../web/petz/native-alpo-id-allocation.js';

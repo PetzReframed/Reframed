@@ -131,7 +131,7 @@ def chooser_on(browser, origin, runtime, size, out, folder):
         assert (headers['cross-origin-opener-policy'], headers['cross-origin-embedder-policy']) == ('same-origin', 'require-corp'), headers
         assert "script-src 'self' 'wasm-unsafe-eval'; style-src 'self'" in headers['content-security-policy'], headers
         look = page.evaluate(CHOOSER); width, height = look['view']
-        assert look['title'] == 'Petz 5 Reframed | Games' and look['heading'] == 'Choose a game' and look['lang'] == 'en' and look['isolated'] is True, look
+        assert look['title'] == 'Reframed' and look['heading'] == 'Choose a game' and look['lang'] == 'en' and look['isolated'] is True, look
         assert look['background'] == 'rgb(12, 74, 77)', look
         assert [(t['game'], t['href'], t['name']) for t in look['tiles']] == [('petz5', '/', 'Petz 5'), ('oddballz', '/oddballz/', 'Oddballz')], look
         assert look['scroll'][0] <= width and look['scroll'][1] <= height, look  # nothing to scroll to, either way

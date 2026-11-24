@@ -2,7 +2,7 @@
 // Presentation FPS is in General Options (browser-general-options-extension.js).
 // The panel window and Sound Options are web/shared/browser-options-panels.js's, which Oddballz uses too; this
 // module gives it Petz 5's sound categories and its own panels: Keybind, Hosts, Behavior, Cheat and Debug Options,
-// and the Tools menu's Breed window.
+// and the Tools menu's Breed and Editor windows.
 import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {createBrowserOptionsPanels as createOptionsPanels} from '../shared/browser-options-panels.js';
 import {buildBrowserHostPanel} from './browser-host-options.js';
@@ -10,8 +10,9 @@ import {BROWSER_SOUND_CHANNELS} from './browser-sound-options.js';
 import {buildBrowserCheatPanel} from './browser-cheat-panel.js';
 import {buildBrowserBehaviorPanel} from './browser-behavior-panel.js';
 import {buildBrowserBreedPanel} from './browser-breed-panel.js';
+import {buildBrowserPetEditorPanel} from './browser-pet-editor-panel.js';
 import {BROWSER_KEYBIND_ACTIONS,BROWSER_KEYBIND_CODES,BROWSER_KEYBIND_DEFAULTS} from './browser-keybind-settings.js';
-export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,behavior,breed,keybinds,i18n=createBrowserI18n(),reset,onError}={}){
+export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,behavior,breed,editor,keybinds,i18n=createBrowserI18n(),reset,onError}={}){
  const {t}=i18n;let hostWrites=Promise.resolve(),keybindWrites=Promise.resolve(),behaviorWrites=Promise.resolve();
  const panels={
   keybind:{title:()=>t('keybinds.title'),async build(p,{node,button,run,enabled,footer,close,isActive}){
@@ -75,6 +76,10 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
   // Tools > Breed (browser-breed-panel.js): nothing to put back, so the window just closes.
   breed:{title:()=>t('breed.title'),async build(p,{node,button,input,run,enabled,footer,isActive}){
    await buildBrowserBreedPanel(p,{node,button,input,run,enabled,footer,isActive,breed,i18n});
+  }},
+  // Tools > Editor (browser-pet-editor-panel.js): the chooser; the editor itself replaces the page (browser-pet-editor-session.js).
+  editor:{title:()=>t('petEditor.choose.title'),async build(p,{node,button,run,enabled,footer,isActive}){
+   await buildBrowserPetEditorPanel(p,{node,button,run,enabled,footer,isActive,editor,i18n});
   }},
  };
  return createOptionsPanels({container,sound,soundChannels:BROWSER_SOUND_CHANNELS,panels,i18n,onError});

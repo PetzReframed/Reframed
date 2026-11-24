@@ -2,7 +2,7 @@
 title: About Petz 5 Reframed
 ---
 
-Petz 5 Reframed is a browser port of Petz 5. It runs the game in your browser using imported resources from your original installation. Development is ongoing, and some original features are not yet complete.
+Petz 5 Reframed is a browser port of Petz 5. The whole game runs in your browser, and this site sends it the game's files, so no installation is needed. Development is ongoing, and some original features are not yet complete.
 
 ## Original game
 

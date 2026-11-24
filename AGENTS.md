@@ -115,7 +115,9 @@ read by people who never saw the conversation that produced it.
   top of it; nothing may delay input to buy smoothness.
 - Original file formats exist only at import and export (Local Files). Inside the
   game every asset has a converted form; pictures are JPEG XL.
-- Menus and windows of the port do not pause the game.
+- Menus and windows of the port do not pause the game. The one exception is the
+  pet editor (Tools > Editor...): it works on the saved pet, so it saves and
+  pauses the game while it is open and resumes it on Back to the game.
 - Oddballz reuses Petz 5's systems through `web/shared`; do not build a second
   look-alike implementation.
 - Behaviour of outside projects may be reproduced; their code is not copied.

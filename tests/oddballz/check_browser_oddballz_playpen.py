@@ -2867,7 +2867,7 @@ def welcome_page(browser, origin, out):
             enter(page)
             page.wait_for_function("()=>document.getElementById('oddballz-window').dataset.welcome", timeout=120000)
             look = page.evaluate(WELCOME); width, height = look['view']; left, top, w, h = look['window']
-            assert (look['state'], look['open'], look['modal'], look['title']) == ('open', True, False, 'Welcome to Oddballz'), look
+            assert (look['state'], look['open'], look['modal'], look['title']) == ('open', True, False, 'Welcome to Oddballz Reframed'), look
             assert look['dates'] == [entry['date'] for entry in own], look['dates']
             assert look['lines'] == [[change['type'], change['message']] for entry in own for change in entry['changes']], look['lines']
             assert not {words for _, words in look['lines']} & {change['message'] for entry in petz for change in entry['changes']}, "Petz 5's changelog is not Oddballz's"

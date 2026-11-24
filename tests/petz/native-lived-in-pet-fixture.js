@@ -14,10 +14,10 @@ import {createNativePetSaveFraming} from '../../web/petz/native-pet-save-framing
 // (4d9d20), whose bytes are the pet. After 2,000 updates that save held one history record of type PLAY, association
 // counts 4, 1, 4, 4 and 1, and no key without an identity.
 export const LIVED_IN_UPDATES=2000;
-export const LIVED_IN_PET_REQUIRED='Imported originals, project Python and the sibling Petz5OnlineEditor checkout required';
+export const LIVED_IN_PET_REQUIRED='Imported originals and project Python required';
 const ansi=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
-// The reproduction platform of the pair tests (native-pet-conception-fixture.js) needs the sibling editor checkout.
-const editor=new URL('../../../Petz5OnlineEditor/web/pet-save.js',import.meta.url);
+// The reproduction platform of the pair tests (native-pet-conception-fixture.js) reads pet files with the port's reader.
+const editor=new URL('../../web/petz/pet-save.js',import.meta.url);
 export const livedInPetAvailable=()=>nativeBuiltPetAvailable()&&existsSync(editor);
 
 // Production's automatic-stack providers (each takes its size last), installed where the fixture world has none:

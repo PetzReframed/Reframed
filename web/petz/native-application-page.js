@@ -17,7 +17,8 @@ import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {createBrowserRateOverlaySetting,createBrowserRateOverlay} from './browser-rate-overlay.js';
 import {BROWSER_FPS_OVERLAY_CONTROL,BROWSER_GPU_DRAWING_CONTROL,createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,BROWSER_BACKUP_REMINDERS_CONTROL,BROWSER_BACKUP_REMINDER_INTERVAL_KEY,BROWSER_BACKUP_REMINDER_STARTED_KEY,browserVoiceFeedbackHidden,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting,BROWSER_PIGS_BUNNIES_CONTROL,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting} from './browser-general-options-extension.js';
 import {detectBrowserGpu} from './browser-gpu-detection.js';
-import {browserImportPetKeys,browserImportFromKeys,BROWSER_LOCAL_PET_DELETE_KEY,browserPlayerFileKeys,browserPlayerFileCaption,browserLocalFilesKeys,browserPictureGalleryKeys,browserSelectSkinzKeys,attachBrowserIdleFileMenu,browserBreedState} from '../shared/browser-application-menu-platform.js';
+import {browserImportPetKeys,browserImportFromKeys,BROWSER_LOCAL_PET_DELETE_KEY,browserPlayerFileKeys,browserPlayerFileCaption,browserLocalFilesKeys,browserPictureGalleryKeys,browserSelectSkinzKeys,attachBrowserIdleFileMenu,browserBreedState,browserPetEditorState} from '../shared/browser-application-menu-platform.js';
+import {createBrowserPetEditorSession} from './browser-pet-editor-session.js';
 import {createBrowserPlayerTransferPanel} from './browser-player-transfer-panel.js';
 import {readBrowserExportTarget,createBrowserExportTargetSelect,exportBrowserFilesForPetz4,exportTargetLines} from './browser-export-target.js';
 import {BROWSER_SAVE_NOW,BROWSER_BACK_UP_NOW,browserSaveNowState,browserBackUpNowState,applyBrowserFileIcon,browserBackupSize,startBrowserBackupDownload,installBrowserBackUpNowStyle} from '../shared/browser-back-up-now.js';
@@ -250,6 +251,14 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  function breadcrumb(action,fields={}){breadcrumbs.push({action,ms:Date.now()-mountedAt,...fields});if(breadcrumbs.length>24)breadcrumbs.shift();sampleErrorContext();}
  workspace.addEventListener('pointerdown',event=>{const rect=workspace.getBoundingClientRect?.();if(rect&&Number.isFinite(event.clientX)&&Number.isFinite(event.clientY))breadcrumb('pointer',{x:Math.round(event.clientX-rect.left),y:Math.round(event.clientY-rect.top)});},{capture:true});
  workspace.addEventListener('click',event=>{const value=event.target?.closest?.('[data-command-id]')?.dataset?.commandId;if(value!==undefined&&/^\d+$/.test(value))breadcrumb('command',{command:Number(value)});},{capture:true});
+ // Tools > Editor (port addition, browser-pet-editor-session.js): the one window of the port that pauses the game. The
+ // game is paused and saved, and the editor (editor/pet-editor.js, loaded at the first opening) covers the whole browser
+ // window over this page, which stays in memory, inert and unscrolled until Back to the game.
+ let pageOverflow=null;
+ const petEditor=createBrowserPetEditorSession({application:()=>application,save:()=>savePets(),
+  mount:async({name,bytes,onBack})=>(await import('./editor/pet-editor.js')).mountPetEditor({document:doc,name,bytes,t,download:downloadFile,onBack}),
+  cover:on=>{const style=doc.documentElement.style;page.inert=on;if(on){pageOverflow=style.overflow;style.overflow='hidden';}else{style.overflow=pageOverflow??'';pageOverflow=null;}},
+  confirm:text=>view.confirm(text),notify:text=>gameStatus.show(text,'status',{duration:9000}),t});
  function canShowBackupReminder(){return !doc.hidden&&!saving&&!importing&&!availability.hidden(BROWSER_BACKUP_REMINDERS_CONTROL)&&browserPlayerFileKeys('backup').every(availability.allowed);}
  function sampleWhilePlaying(){
   if(phase==='playing'){
@@ -343,16 +352,24 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(!voiceAllowed())return;let stored=false;try{stored=JSON.parse(optionStorage.getItem('petz-port.voice')??'null')?.enabled===true;}catch{}
   if(stored)await (await voiceController()).enable();
  }
+ // Tools > Editor: the chooser's Open in the editor (petEditor above).
+ async function openPetEditor(request){
+  if(phase!=='playing'||saving||importing||!browserPetEditorState(availability).allowed)return{refused:{code:'busy',args:{}}};
+  breadcrumb('pet-editor');
+  const answer=await petEditor.open(request);
+  if(answer?.opened)await optionsPanels?.close();
+  return answer;
+ }
  function requestOptions(kind){
   breadcrumb('options');
   if(kind==='mods'){openMods();return;}
   if(kind==='local-files'){openLocalFiles();return;}
   if(kind==='picture-gallery'){void openPictureGallery();return;}
   if(kind==='voice'){if(phase==='playing'&&!saving&&!importing&&voiceAllowed())void voiceController().then(()=>voicePanel.open()).catch(reason=>view.console.error(reason));return;}
-  // Tools > Breed (kind 'breed') is not an Options row: its own keys decide (browserBreedState).
-  if(phase!=='playing'||saving||importing||(kind==='breed'?!browserBreedState(availability,uiConfiguration).allowed:!['debug','sound','cheat','hosts','behavior','keybind'].includes(kind)||!availability.allowed('menu.options')||!availability.allowed('menu.options.'+kind+'_options')||!availability.allowed('command.'+({sound:61200,debug:61201,cheat:61202,hosts:61204,keybind:61206,behavior:61207}[kind]))))return;
+  // Tools > Breed and Tools > Editor (kinds 'breed', 'editor') are not Options rows: their own keys decide.
+  if(phase!=='playing'||saving||importing||(kind==='editor'?!browserPetEditorState(availability).allowed:kind==='breed'?!browserBreedState(availability,uiConfiguration).allowed:!['debug','sound','cheat','hosts','behavior','keybind'].includes(kind)||!availability.allowed('menu.options')||!availability.allowed('menu.options.'+kind+'_options')||!availability.allowed('command.'+({sound:61200,debug:61201,cheat:61202,hosts:61204,keybind:61206,behavior:61207}[kind]))))return;
   // Options panels open centred in the game area (workspace), as DS_CENTER does for General Options.
-  optionsPanels??=createBrowserOptionsPanels({container:workspace,keybinds:{snapshot:()=>application.keybindOptions.snapshot(),apply:value=>application.keybindOptions.apply(value)},hosts:{rooms:BROWSER_HOST_ROOMS,snapshot:()=>application.hostOptions.snapshot(),apply:value=>application.hostOptions.apply(value),control:key=>({hidden:availability.hidden(key),allowed:availability.allowed(key)})},behavior:{snapshot:()=>application.behaviorOptions.snapshot(),apply:value=>application.behaviorOptions.apply(value),control:key=>({hidden:availability.hidden(key),allowed:availability.allowed(key)})},breed:{snapshot:()=>application.breedOptions.snapshot(),apply:value=>application.breedOptions.apply(value)},i18n,
+  optionsPanels??=createBrowserOptionsPanels({container:workspace,keybinds:{snapshot:()=>application.keybindOptions.snapshot(),apply:value=>application.keybindOptions.apply(value)},hosts:{rooms:BROWSER_HOST_ROOMS,snapshot:()=>application.hostOptions.snapshot(),apply:value=>application.hostOptions.apply(value),control:key=>({hidden:availability.hidden(key),allowed:availability.allowed(key)})},behavior:{snapshot:()=>application.behaviorOptions.snapshot(),apply:value=>application.behaviorOptions.apply(value),control:key=>({hidden:availability.hidden(key),allowed:availability.allowed(key)})},breed:{snapshot:()=>application.breedOptions.snapshot(),apply:value=>application.breedOptions.apply(value)},editor:{snapshot:()=>application.petEditor.snapshot(),open:request=>openPetEditor(request)},i18n,
    sound:{snapshot:()=>soundLevels.snapshot(),apply:value=>soundLevels.apply(value),subscribe:listener=>soundLevels.subscribe(listener),backgroundMute:availability.hidden(BROWSER_BACKGROUND_MUTE_CONTROL)?null:{enabled:()=>backgroundMute.enabled,set:value=>backgroundMute.set(value),allowed:()=>availability.allowed(BROWSER_BACKGROUND_MUTE_CONTROL)}},
    cheats:{snapshot:()=>application.cheatOptions.snapshot(),apply:value=>application.cheatOptions.apply(value),hostStatus:()=>application.cheatOptions.hostStatus(),control:key=>({hidden:availability.hidden(key),allowed:availability.allowed(key)}),i18n,petLimit:{cap:petLimit.cap,snapshot:petLimit.snapshot,set:value=>{if(!availability.allowed(BROWSER_PET_LIMIT_CONTROL))throw Error(t('petLimit.disabled'));try{return petLimit.set(value);}catch(error){throw Error(t('petLimit.saveFailed',{message:error.message}));}}}},
    debug:{...Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>application.debugOptions[name]()])),testCrash:uiConfiguration.testCrash!==true||availability.hidden('menu.options.debug_options.test_crash')?undefined:requestTestCrash,canTestCrash:()=>availability.allowed('menu.options.debug_options.test_crash'),touchControls:{shown:()=>mobileControls.visible,set:value=>mobileControls.setVisible(value)},backupReminder:browserPlayerFileKeys('backup').some(availability.hidden)?undefined:showBackupReminder},

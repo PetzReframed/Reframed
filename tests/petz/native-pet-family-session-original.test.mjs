@@ -14,7 +14,7 @@ import {BUILT_PETS} from './native-built-pet-fixture.js';
 // The parents are the test cat pair; the family lives in the mother's file.
 const FATHER_FILE=`\\Adopted Petz\\${BUILT_PETS.maleCat.name}.pet`,MOTHER_FILE=`\\Adopted Petz\\${BUILT_PETS.femaleCat.name}.pet`;
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
-import {inspectPetAppearance,inspectPetHeader,inspectPetState} from '../../../Petz5OnlineEditor/web/pet-save.js';
+import {inspectPetAppearance,inspectPetHeader,inspectPetState} from '../../web/petz/pet-save.js';
 import {verifyNativeLivePetSave} from './native-live-pet-save-fixture.js';
 import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
 import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';

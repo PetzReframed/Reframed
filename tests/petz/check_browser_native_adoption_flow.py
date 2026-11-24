@@ -7,7 +7,7 @@ the original breed menu (WM_COMMAND 3000+row -> 4ddfe0), presses Adopt Now
 naming dialog 163 (40ea70/40ea10), accepts the pledge dialog 164 (40f4c0) and
 declines any second pet. It then requires the Family Room, one registry row,
 the adopted pet in a Case slot, and one durable Adopted Petz head that the
-independent Petz5OnlineEditor reads as the named breed with a verified
+port's pet-file reader (web/petz/pet-save.js) reads as the named breed with a verified
 appearance checksum.
 
 --breed NAME picks another breed. --stray NAME instead steers the first
@@ -51,7 +51,7 @@ CLOTHING = """async(R,C,G,slot)=>{
 
 
 def inspect_with_editor(encoded):
-    script = ("import * as p from '../Petz5OnlineEditor/web/pet-save.js';import fs from 'node:fs';"
+    script = ("import * as p from './web/petz/pet-save.js';import fs from 'node:fs';"
               "const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),h=p.inspectPetHeader(b),a=p.inspectPetAppearance(b);"
               # Saved clothing descriptors (4577a0 -> 4c7870): after the juvenile LnZ, its
               # terminator, sentinel and one DWORD, slots 1..17 of 0xc4 bytes each hold a
