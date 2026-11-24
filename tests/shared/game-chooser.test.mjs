@@ -42,10 +42,12 @@ test('the page needs nothing from outside the site and nothing inline',()=>{
  assert.match(css,/a:focus-visible\{outline:3px solid/);assert.match(css,/ul\{[^}]*flex-wrap:wrap/);assert.match(css,/\.tile\{width:clamp\(112px,36vw,160px\)/);assert.match(css,/image-rendering:pixelated/);
 });
 
-test('a link preview of the chooser is the site\'s',()=>{
+test('a link preview of the chooser is the site\'s: its own title and description, the picture, card and colour of Petz 5\'s',()=>{
  const preview=source=>source.split(/\r?\n/).filter(line=>/<meta (?:name="(?:description|twitter:card|theme-color)"|property="og:)/.test(line)).map(line=>line.trim());
- assert.equal(preview(html).length,12);
- assert.deepEqual(preview(html),preview(read('petz/index.html')));
+ const own=preview(html),petz=preview(read('petz/index.html')),description='Classic virtual pet games, rebuilt to play in your browser: Petz 5 and Oddballz.';
+ assert.equal(own.length,12);
+ assert.deepEqual(own.filter(line=>!petz.includes(line)),[`<meta name="description" content="${description}">`,'<meta property="og:title" content="Reframed">',`<meta property="og:description" content="${description}">`]);
+ assert.ok(own.includes('<meta property="og:site_name" content="Reframed">'));
 });
 
 test('the texts come from the catalogue, and the page already carries the same English',()=>{

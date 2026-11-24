@@ -211,7 +211,9 @@ class ImageInputsTests(unittest.TestCase):
         # The Petz 5 tree keeps a few module files in resources/shared/ (tools/petz/assets/tree.py OUTSIDE); the build reads them.
         self.assertTrue({'resources/petz', 'resources/shared'} <= set(checkout.group(1).split()))
         self.assertNotIn('PETZ_PREPARED_IMAGE', workflow)
-        self.assertIn('ghcr.io/${GITHUB_REPOSITORY,,}', workflow)
+        # The workflow publishes the package compose.yaml pulls; its name does not follow the repository's.
+        self.assertIn('image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/reframed"', workflow)
+        self.assertIn('image: ${PETZ_IMAGE:-ghcr.io/petzreframed/reframed:main}', (ROOT / 'compose.yaml').read_text())
         # The committed named asset tree is built into the files the export reads (Petz5Reframed-Docs formats/asset-layout.md).
         self.assertIn("(root/'index.json').is_file()", workflow)
         tree = workflow.index('-m tools.petz.assets build --out "$READY_WORK/built-assets"')

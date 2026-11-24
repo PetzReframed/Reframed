@@ -57,7 +57,7 @@ export async function checkSavePets(context,save){
     assert.equal(createNativePetSaveDeserialization(reader).read(input,header,fresh,false,new Uint8Array(1),new Uint8Array(1)),true);assert.equal(input.position,bytes.length);
     assert.equal(fresh.field48,dam.info.field48);assert.deepEqual(heap.bytes(fresh,0x5bc44,64),heap.bytes(dam.info,0x5bc44,64));assert.deepEqual(heap.bytes(fresh.field5bbb4,0x1c,16),heap.bytes(dam.info.field5bbb4,0x1c,16));
     createNativePetzInfoDestruction(world).invoke(fresh,fresh.field0,0,1);world.freeNativePetConstruction(header);assert.deepEqual(heap.diagnostics(),before);
-    const editor=await import('../../../Petz5OnlineEditor/web/pet-save.js'),original=(await buildNativePet(BUILT_QUEEN,await buildNativePet(BUILT_CAT))).bytes;
+    const editor=await import('../../web/petz/pet-save.js'),original=(await buildNativePet(BUILT_QUEEN,await buildNativePet(BUILT_CAT))).bytes;
     for(const key of['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(editor.inspectPetHeader(bytes)[key],editor.inspectPetHeader(original)[key]);assert.equal(editor.inspectPetAppearance(bytes).payloadChecksumVerified,true);
     // 4. Retry dialog 401380: a declined retry continues to the next pet (4da0f0 ignores 4d9d20's result).
     commits.length=0;failNext=true;const retried=await save(owners);

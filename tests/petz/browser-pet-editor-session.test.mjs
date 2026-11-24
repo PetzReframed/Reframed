@@ -1,0 +1,99 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {createBrowserPetEditorSession} from '../../web/petz/browser-pet-editor-session.js';
+import {ADOPTION_NAMES,TEST_PETS} from './test-pets.js';
+// Tools > Editor: the page's sequence (browser-pet-editor-session.js) against a recording double of the game's
+// services. Pause, save, the pet's bytes, then the window; Back to the game resumes only a pause the editor made, and
+// every refusal on the way resumes it too. No pet is built: the bytes are opaque to the sequence.
+const {t}=createBrowserI18n();
+const FILE=Uint8Array.of(1,2,3),PET=ADOPTION_NAMES.adopted+'.pet',GONE=ADOPTION_NAMES.secondAdopted+'.pet',BREED=TEST_PETS.newCalico.breed;
+function fixture({running=true,canPause=true,saved={saved:2,cancelled:0},template=null,read=null,mountFails=null,edited=false,confirmed=true,resumeFails=null}={}){
+ const calls=[];let paused=!running,editedNow=edited;
+ const status=()=>({ready:true,running:!paused,paused,canPause:!paused&&canPause,canResume:paused});
+ const application={
+  debugOptions:{status:async()=>{calls.push('status');return status();},pause:async()=>{calls.push('pause');paused=true;return status();},resume:async()=>{calls.push('resume');if(resumeFails)throw Error(resumeFails);paused=false;return status();}},
+  petEditor:{template:async request=>{calls.push(['template',request]);return template??{ready:true,made:{name:BREED,bytes:FILE}};}},
+  localFiles:{pets:async(action,request)=>{calls.push(['read',action,request]);return read??{ok:true,name:PET,bytes:FILE};}},
+ };
+ let shown=null;
+ const session=createBrowserPetEditorSession({application:()=>application,
+  save:async()=>{calls.push('save');return saved;},
+  mount:async({name,bytes,onBack})=>{calls.push(['mount',name,bytes]);if(mountFails)throw Error(mountFails);shown={onBack,disposed:false};return{edited:()=>editedNow,focus:()=>calls.push('focus'),dispose:()=>{calls.push('dispose');shown.disposed=true;}};},
+  cover:on=>calls.push(['cover',on]),confirm:text=>{calls.push(['confirm',text]);return confirmed;},notify:text=>calls.push(['notify',text]),t});
+ return{session,calls,paused:()=>paused,shown:()=>shown,edit:value=>{editedNow=value;}};
+}
+
+test('a template pet: the game pauses, saves and makes the pet, then the window covers the page; Back to the game resumes',async()=>{
+ const f=fixture();
+ assert.deepEqual(await f.session.open({source:'template',breed:4,sex:'female',age:30}),{opened:true});
+ assert.deepEqual(f.calls,['status','pause','save',['template',{breed:4,sex:'female',age:30}],['mount',BREED+'.pet',FILE],['cover',true],'focus']);
+ assert.equal(f.paused(),true,'the game stays paused while the window is open');assert.equal(f.session.editing,true);
+ f.calls.length=0;
+ assert.equal(await f.shown().onBack(),true);
+ assert.deepEqual(f.calls,['dispose',['cover',false],'resume'],'no question without edits');
+ assert.equal(f.paused(),false);assert.equal(f.session.editing,false);
+});
+
+test('one of the player\'s pets: its file is read after the save, under its own name',async()=>{
+ const f=fixture();
+ assert.deepEqual(await f.session.open({source:'pet',file:PET}),{opened:true});
+ assert.deepEqual(f.calls.slice(0,4),['status','pause','save',['read','read',{file:PET}]]);
+ assert.deepEqual(f.calls[4],['mount',PET,FILE]);
+});
+
+test('a game the player paused stays paused: the editor neither pauses it again nor resumes it',async()=>{
+ const f=fixture({running:false});
+ assert.deepEqual(await f.session.open({source:'pet',file:PET}),{opened:true});
+ assert.ok(!f.calls.includes('pause'));
+ await f.shown().onBack();
+ assert.ok(!f.calls.includes('resume'));assert.equal(f.paused(),true);
+});
+
+test('a refusal on the way resumes the pause the editor made and says why; the window does not open',async()=>{
+ const cases=[
+  [{saved:null},{code:'save',args:{}}],
+  [{saved:{saved:1,cancelled:1}},{code:'saveCancelled',args:{}}],
+  [{template:{ready:true,refused:{code:'breed',args:{}}}},{code:'template.breed',args:{}}],
+  [{template:{ready:false,busy:true}},{code:'busy',args:{}}],
+  [{mountFails:'no module'},{code:'window',args:{message:'no module'}}],
+ ];
+ for(const [options,refused]of cases){
+  const f=fixture(options);
+  assert.deepEqual(await f.session.open({source:'template',breed:0,sex:'male',age:12}),{refused},JSON.stringify(options));
+  assert.equal(f.calls.at(-1),'resume',JSON.stringify(options));assert.equal(f.paused(),false);
+  assert.ok(!f.calls.some(call=>Array.isArray(call)&&call[0]==='cover'));assert.equal(f.session.editing,false);
+ }
+ const unread=fixture({read:{ok:false,code:'missing'}});
+ assert.deepEqual(await unread.session.open({source:'pet',file:GONE}),{refused:{code:'read',args:{}}});
+ assert.equal(unread.paused(),false);
+ // A game that cannot be paused now (busy) is left running.
+ const busy=fixture({canPause:false});
+ assert.deepEqual(await busy.session.open({source:'pet',file:PET}),{refused:{code:'busy',args:{}}});
+ assert.deepEqual(busy.calls,['status']);
+});
+
+test('Back to the game asks first when the copy has edits; declined, the window stays and the game stays paused',async()=>{
+ const f=fixture({edited:true,confirmed:false});
+ await f.session.open({source:'pet',file:PET});f.calls.length=0;
+ assert.equal(await f.shown().onBack(),false);
+ assert.deepEqual(f.calls,[['confirm',t('petEditor.backConfirm')]]);assert.equal(f.paused(),true);assert.equal(f.session.editing,true);
+ f.edit(false);
+ assert.equal(await f.shown().onBack(),true);assert.equal(f.paused(),false);
+});
+
+test('one window at a time, and the request names a source',async()=>{
+ const f=fixture();
+ await f.session.open({source:'pet',file:PET});
+ assert.deepEqual(await f.session.open({source:'pet',file:PET}),{refused:{code:'busy',args:{}}});
+ await assert.rejects(fixture().session.open({source:'breed'}),TypeError);
+ assert.throws(()=>createBrowserPetEditorSession({}),TypeError);
+});
+
+test('a resume that fails is said in the game\'s status line; the window is closed all the same',async()=>{
+ const f=fixture({resumeFails:'The game is busy.'});
+ await f.session.open({source:'pet',file:PET});f.calls.length=0;
+ assert.equal(await f.shown().onBack(),true);
+ assert.deepEqual(f.calls,['dispose',['cover',false],'resume',['notify',t('petEditor.session.resumeFailed',{message:'The game is busy.'})]]);
+ assert.equal(f.session.editing,false);
+});

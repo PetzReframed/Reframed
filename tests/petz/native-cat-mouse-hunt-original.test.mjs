@@ -21,7 +21,7 @@ import {createNativePetBiorhythmUpdate} from '../../web/petz/native-pet-biorhyth
 //    a cat, Plan 92: State 31 (stalk) and State 32 (pounce).
 //  - The cat below it (a female Persian set to Liveliness 85) must be asked
 //    about a Mouse and never take the eat goal toward one.
-// In these Node worlds a natural catch is rare and was lost again (docs pets/cats-eat-mice.md, Cats
+// In these Node worlds a natural catch is rare and was lost again (docs petz/pets/cats-eat-mice.md, Cats
 // eat mice: a pounce is mostly replaced before its catch cue, and a catch whose
 // pounce is replaced is dropped at the cat's next walk), so the catch is
 // CONSTRUCTED and says so: with the eat goal on a Mouse that is out, the test makes the
@@ -34,7 +34,11 @@ import {createNativePetBiorhythmUpdate} from '../../web/petz/native-pet-biorhyth
 // the cat may first chase the other Mouse with the caught one in its mouth;
 // GoalEat::Execute then finds the Mouse held and eats it (Plan 23, State 24,
 // State 36), and EventIngested 501f50 reaches the port's rule, which sends the
-// Mouse home instead of deleting it.
+// Mouse home instead of deleting it. The chase can also cost the catch: the eat
+// goal toward the other Mouse takes over and the walk after it drops the held
+// one uneaten (StateLocomote 524b80 keeps only what is on ball 2 or 3). As in
+// check_browser_cats_eat_mice.py, the catch is then made again, at most four
+// catches, all within the same 1,500 updates of the game by itself.
 // Every assert here compares numbers, strings or booleans. An actor or record
 // handed to assert as an operand is inspected with its getters, 1000 levels
 // deep, when the assert fails: that walks the whole world and never ends.
@@ -58,24 +62,25 @@ test('a hungry cat at Liveliness 95 hunts the Mouse for food; from the catch on 
  assert.ok(counts.asked>0&&counts.yes===counts.asked,'the food gates accept the Mouse for this cat every time they are asked');
  assert.ok(counts.eatMouse>0,'the eat goal holds a Mouse');assert.ok(counts.eatPlan92>0,'under Plan 92, the eat goal\'s plan for a cat');
  assert.ok(counts.states.includes(31),'State 31, stalking');assert.ok(counts.states.includes(32)&&counts.pounces>0,'State 32, the pounce');
- let constructed=false;
- if(counts.meals.length===0&&!isMouse(cat.held())){
-  // CONSTRUCTED CATCH. The eat goal on top with Plan 92 toward a Mouse that IsSafeToAttachSprite accepts at any distance; AttachSprite decides.
-  const pouncing=createNativePetStatePouncing(world),ball=()=>createNativePettingContact(actor,world).getModelBall(20);
-  const ready=()=>{const top=cat.goals()[0];return top?.goal===23&&top.plan===92&&top.mouse&&top.phase<16&&!cat.held()&&Number(pouncing.invoke(actor,s.field0,0x38c,top.target,ball(),100000))!==0;};
-  let tries=0;const attempt=()=>{
-   if(!ready())return false;const top=s.field3d50.field14.find(g=>g.field4>0),mouse=top.field8.fieldc,plan=top.field40,table=s.field0;tries++;
-   pouncing.invoke(actor,table,0x394,mouse,ball(),0,-1,0,1,0);if(cat.held()!==mouse)return false; // 4f729e; refused: try again at a later update
-   pouncing.invoke(mouse,mouse.execution.field0,0x274,actor); // 4f72ad
-   const manager=s.field3d50;createNativePlanStalkAttackSprite(world).managerVirtual(actor,manager,manager.field0,0x68,plan,24); // 56ae86: +68(plan, 0x18)
-   return constructed=true;};
-  run(600,attempt);context.diagnostic(`constructed catch at update ${update}: ${constructed}, AttachSprite asked ${tries} times`);
-  assert.ok(constructed&&isMouse(cat.held()),"the catch: the Mouse is on the cat's ball 20");
+ // CONSTRUCTED CATCH. The eat goal on top with Plan 92 toward a Mouse that IsSafeToAttachSprite accepts at any distance; AttachSprite decides.
+ const pouncing=createNativePetStatePouncing(world),ball=()=>createNativePettingContact(actor,world).getModelBall(20);
+ const ready=()=>{const top=cat.goals()[0];return top?.goal===23&&top.plan===92&&top.mouse&&top.phase<16&&!cat.held()&&Number(pouncing.invoke(actor,s.field0,0x38c,top.target,ball(),100000))!==0;};
+ let constructed=0,tries=0;const attempt=()=>{
+  if(!ready())return false;const top=s.field3d50.field14.find(g=>g.field4>0),mouse=top.field8.fieldc,plan=top.field40,table=s.field0;tries++;
+  pouncing.invoke(actor,table,0x394,mouse,ball(),0,-1,0,1,0);if(cat.held()!==mouse)return false; // 4f729e; refused: try again at a later update
+  pouncing.invoke(mouse,mouse.execution.field0,0x274,actor); // 4f72ad
+  const manager=s.field3d50;createNativePlanStalkAttackSprite(world).managerVirtual(actor,manager,manager.field0,0x68,plan,24); // 56ae86: +68(plan, 0x18)
+  constructed++;return true;};
+ // The game by itself, to the meal; a run stops early when the cat holds no Mouse, and the next round constructs
+ // the catch again. Fullness rises in State 36's eat cue, one update before EventIngested: the lowest of the last
+ // four updates is the value before it.
+ const seen=[],recent=[];let left=1500;
+ for(let round=0;round<4&&counts.meals.length===0&&left>0;round++){
+  if(!isMouse(cat.held())){const before=constructed;run(600,attempt);context.diagnostic(`constructed catch at update ${update}: ${constructed>before}, AttachSprite asked ${tries} times`);
+   assert.ok(constructed>before&&isMouse(cat.held()),"the catch: the Mouse is on the cat's ball 20");}
+  const from=update;run(left,()=>{if(counts.meals.length>0||!isMouse(cat.held()))return true;const top=cat.goals()[0],key=top?`${top.goal}/${top.plan}:${top.phase}/${actor.stateMachine.field4}`:'none';if(seen.at(-1)!==key)seen.push(key);recent.push(cat.fullness());if(recent.length>4)recent.shift();return false;});left-=update-from;
  }
- // The game by itself, to the meal. Fullness rises in State 36's eat cue, one update before EventIngested: the lowest of the last four updates is the value before it.
- const seen=[],recent=[];
- run(1500,()=>{if(counts.meals.length>0)return true;const top=cat.goals()[0],key=top?`${top.goal}/${top.plan}:${top.phase}/${actor.stateMachine.field4}`:'none';if(seen.at(-1)!==key)seen.push(key);recent.push(cat.fullness());if(recent.length>4)recent.shift();return false;});
- context.diagnostic(`meal at update ${update}; goal/plan:phase/state before it: `+seen.slice(-12).join(' '));
+ context.diagnostic(`meal at update ${update} after ${constructed} constructed catches; goal/plan:phase/state before it: `+seen.slice(-12).join(' '));
  assert.equal(counts.meals.length,1,'the Mouse is eaten');
  const mouse=counts.meals[0],m=mouse.execution,fullness=Math.min(...recent);
  assert.ok(seen.some(k=>k.startsWith('23/23:')&&k.endsWith('/24')),'Plan 23 takes what is held to the mouth (State 24)');assert.ok(seen.some(k=>k.startsWith('23/23:')&&k.endsWith('/36')),'State 36, eating');

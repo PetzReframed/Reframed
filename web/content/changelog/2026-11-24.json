@@ -23,6 +23,14 @@
     {
       "type": "fix",
       "message": "Petz no longer flirt with almost any other pet. Chasing to flirt, batting eyes, love eyes, licking noses, grooming each other, showing off and starting to mate again need the relationship the original game asks of both pets, so a cat no longer flirts with a pig, and young petz and strangers no longer act as if they were courting. Petz also again choose only pets they know and like to follow, to idle beside and to play toss or tug with."
+    },
+    {
+      "type": "tweak",
+      "message": "The game chooser page and the Licence page now carry the project's name, Reframed, which holds Petz 5 Reframed and Oddballz Reframed. The About page no longer says the game needs your own installation: everything the game needs comes from the site."
+    },
+    {
+      "type": "add",
+      "message": "The Tools menu has a new Editor...: open one of your petz, or a new pet made from a template (choose its kind, breed, sex and age), in a pet editor that fills the browser window. The game is saved and paused while the editor is open, and Back to the game goes on where it stopped. The editor shows the pet's two looks (adult and young) as text and bytes, with undo, and can download an edited copy of the pet's file; the edited pet is not put back into the game yet, and a template pet is not adopted. The editor's picture of the pet, with its tools for colours, sizes, balls and lines, needs a server that draws previews and is not available on every site."
     }
   ]
 }

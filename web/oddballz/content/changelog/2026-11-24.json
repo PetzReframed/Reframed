@@ -39,6 +39,10 @@
     {
       "type": "fix",
       "message": "With several Oddballz out, the Sno-Blaster's snow and the Transformer's ray hit a loose eye of any of them, not only one Oddball's."
+    },
+    {
+      "type": "tweak",
+      "message": "The game is now called Oddballz Reframed in the browser tab, in shared links, on the Welcome page and in these update notes."
     }
   ]
 }

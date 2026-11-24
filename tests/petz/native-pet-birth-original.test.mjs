@@ -14,7 +14,7 @@ import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/bro
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 import {createNativePetDestruction} from '../../web/petz/native-pet-destruction.js';
 import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
-import {inspectPetAppearance} from '../../../Petz5OnlineEditor/web/pet-save.js';
+import {inspectPetAppearance} from '../../web/petz/pet-save.js';
 
 // Advance only platform time after restoring a real generated pregnancy.
 // World traversal, Nursery selection, child construction and saves use defaults.

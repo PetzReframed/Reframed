@@ -15,7 +15,7 @@ from tests.petz.fixture_pets import FIXTURE_PETS
 TWO_PET='/tests/petz/native-two-pet-persistence-fixture.js'
 SAVE='/tests/petz/native-save-pets-case-fixture.js'
 PETS=[{'id':3004,'filename':'Pouncer.pet'},{'id':3001,'filename':'Jester.pet'}]
-EDITOR="import fs from 'node:fs';import * as p from '../Petz5OnlineEditor/web/pet-save.js';import assert from 'node:assert/strict';const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),old=new Uint8Array(fs.readFileSync(process.argv[1])),a=p.inspectPetHeader(b),o=p.inspectPetHeader(old);for(const k of ['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(a[k],o[k]);assert.equal(p.inspectPetAppearance(b).payloadChecksumVerified,true);p.inspectPetBehavior(b);p.inspectPetAssociations(b);"
+EDITOR="import fs from 'node:fs';import * as p from './web/petz/pet-save.js';import assert from 'node:assert/strict';const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),old=new Uint8Array(fs.readFileSync(process.argv[1])),a=p.inspectPetHeader(b),o=p.inspectPetHeader(old);for(const k of ['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(a[k],o[k]);assert.equal(p.inspectPetAppearance(b).payloadChecksumVerified,true);p.inspectPetBehavior(b);p.inspectPetAssociations(b);"
 def main():
  worker='--worker' in sys.argv[1:]
  originals={p['filename']:(FIXTURE_PETS/p['filename']).read_bytes() for p in PETS}

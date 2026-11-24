@@ -3,6 +3,8 @@ import {spawnSync} from 'node:child_process';import {existsSync,readFileSync} fr
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
+import {createNativePetRelativePoint} from '../../web/petz/native-pet-relative-point.js';
+import {createNativePetRestoredAdmission} from '../../web/petz/native-pet-restored-admission.js';
 import {createNativeVoiceRecognition} from '../../web/petz/native-voice-recognition.js';
 import {buildNativeVoiceDictionary,nativeVoiceBaseWords,NATIVE_VOICE_CONCEPTS} from '../../web/petz/native-voice-vocabulary.js';
 // Concept injection with the saved test pets (a male cat and a female cat) in
@@ -30,7 +32,16 @@ function install(world,petRegistry,resources,options={}){
 }
 const active=actor=>actor.execution.field3d50.field14[0];
 const goals=actor=>actor.execution.field3d50.field14.filter(g=>g&&g.field4>=0).map(g=>[g.field4,g.field28,g.field2c,g.field30]);
-function untilInterruptible(update,pets,limit=400){for(let n=0;n<limit;n++){if(pets.every(p=>active(p)?.flag139))return n;update.update();}assert.fail('pets never became interruptible');}
+function untilInterruptible(update,pets,limit=400){for(let n=0;n<limit;n++){if(pets.every(p=>active(p)?.flag139))return n;update.update();}assert.fail('pets never became interruptible: '+JSON.stringify(pets.map(p=>({goal:active(p)?.field4,plan:active(p)?.field44,state:p.stateMachine.field4}))));}
+// The player points at the floor beside a pet: only the Shell's mouse position changes (as the player-interaction
+// fixture's step sets it); the cursor's own update moves the cursor there. "Come" sends the cat to the cursor
+// (followSprite 29 or affectionToCursor 2, a draw), and at the Shell's starting position, above the floor, the
+// cursor is out of her reach, so either plan could only end through its own time limits.
+function pointBeside(world,shell,pet){
+ const p=createNativePetRelativePoint(world).relativePoint(pet,{},pet),view=shell.field2ac,area=world.global66a820;
+ const x=p.field0+(p.field0<((view.left+view.right)>>1)?120:-120),floor=createNativePetRestoredAdmission(world).floor(area,area.field0,{field0:x,field4:p.field4});
+ shell.field300=shell.field2f8;shell.field304=shell.field2fc;shell.field2f8=x;shell.field2fc=Math.max(p.field4,floor+20);
+}
 
 test('voice: saved cats hear a name, take focus, and only the focused cat obeys sit',async context=>{
  const resources=originalResources(context);if(!resources)return;
@@ -57,7 +68,7 @@ test('voice: saved cats hear a name, take focus, and only the focused cat obeys 
   // A goal the cat takes up again in the same update (the built test cat takes cursor affection, goal 3, at once)
   // is not one left over: none of the goals queued before "no" remains.
   assert.deepEqual(goals(companionActor).filter(g=>g[0]!==76&&queued.includes(String(g))),[],'the queue was cleared first');
-  untilInterruptible(update,[companionActor]);voice.queueWords([first('comeHere')]);update.update();
+  untilInterruptible(update,[companionActor]);pointBeside(world,shell,companionActor);voice.queueWords([first('comeHere')]);update.update();
   const come=companionActor.execution.field3d50.field14.find(g=>g?.field4===75);assert.ok(come,'come adds reactToSound');
   assert.ok([2,29].includes(come.field28));assert.equal(come.field8.fieldc,world.global66a338??world.getNativeCursorSprite4ba5a0());assert.equal(come.field2c,Math.trunc(companionActor.execution.field3e04/2));assert.ok([1,27].includes(come.field30));
   // Toy words: the shell search finds nothing in the Family Room (case c).

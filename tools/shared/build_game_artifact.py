@@ -9,7 +9,7 @@ import re
 import subprocess
 import zipfile
 
-REPOSITORY = 'PetzReframed/Petz5Reframed'
+REPOSITORY = 'PetzReframed/Reframed'
 WEB_SUFFIXES = {'.js', '.css', '.html', '.json', '.wasm', '.md', '.LICENSE'}
 MOD_VALIDATOR = 'tools/petz/validate_mod_package.mjs'
 MOD_VALIDATOR_FILES = {MOD_VALIDATOR, 'web/petz/browser-mod-pack.js', 'web/petz/browser-mod-manifest-schema.js',

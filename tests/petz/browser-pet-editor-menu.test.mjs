@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createBrowserApplicationMenuPlatform,BROWSER_PET_EDITOR_COMMAND,browserPetEditorKeys,browserPetEditorState} from '../../web/shared/browser-application-menu-platform.js';
+import {createUiAvailability} from '../../web/shared/ui-availability.js';
+// Tools > Editor: the Tools menu's second row and its keys (browser-application-menu-platform.js), and the wiring from
+// the row to the page, the game's service, the worker and the server's routes. The menu double is the one of
+// browser-breed-panel.test.mjs.
+const source=name=>readFileSync(new URL('../../web/'+name,import.meta.url),'utf8');
+function target(){const listeners=new Map();return{listeners,addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},fire(type,event={}){for(const fn of [...listeners.get(type)??[]])fn(event);}};}
+// The main menu bar; tools: the windows the page gives ('breed', 'editor').
+function bar(uiConfiguration={},{tools=['breed','editor']}={}){
+ const doc={...target(),defaultView:target()};
+ doc.createElement=tag=>({...target(),tag,ownerDocument:doc,style:{},dataset:{},children:[],disabled:false,offsetLeft:0,setAttribute(){},appendChild(child){child.parentElement=this;this.children.push(child);return child;},remove(){this.parentElement.children=this.parentElement.children.filter(c=>c!==this);},replaceWith(other){const p=this.parentElement;other.parentElement=p;p.children[p.children.indexOf(this)]=other;},contains(node){return node===this||this.children.some(c=>c.contains(node));},querySelector(){return null;},focus(){doc.fire('focusin',{target:this});}});
+ const root=doc.createElement('div');root.parentElement={clientHeight:500};
+ const menu={},handles=['File','Options','Help'].map(()=>({})),sent=[],opened=[],rows=new Map([[menu,['File','Options','Help'].map((text,i)=>({text,children:handles[i],flags:0}))],...handles.map((handle,i)=>[handle,[{text:'Row '+i,id:100+i,flags:0}]])]);
+ const platform=createBrowserApplicationMenuPlatform({menuItems:h=>rows.get(h)},{uiConfiguration,optionsPanels:Object.fromEntries(tools.map(kind=>[kind,()=>opened.push(kind)])),sendMessage:(...args)=>sent.push(args)});platform.attachMenu(menu,root,{},{main:true});
+ const header=text=>root.children.find(e=>e.tag==='button'&&e.textContent===text),panel=()=>root.children.find(e=>e.tag==='div');
+ const toolRows=()=>{header('Tools').fire('click');return panel().children;};
+ return{sent,opened,header,toolRows,names:()=>root.children.filter(e=>e.tag==='button').map(e=>e.textContent)};
+}
+
+test('Tools has Editor... under Breed...; the row asks the page for the chooser and sends the game nothing',()=>{
+ assert.deepEqual(BROWSER_PET_EDITOR_COMMAND,{id:61209,text:'Editor...',parent:'menu.tools'});
+ assert.deepEqual(browserPetEditorKeys(),['menu.tools','menu.tools.editor','command.61209']);
+ const f=bar();assert.deepEqual(f.names(),['File','Options','Tools','Help']);
+ const rows=f.toolRows();
+ assert.deepEqual(rows.map(row=>[row.textContent,row.dataset.uiControl,row.dataset.uiCommand,row.dataset.portCommand,row.disabled]),
+  [['Breed...','menu.tools.breed','61208','breed',false],['Editor...','menu.tools.editor','61209','editor',false]]);
+ rows[1].fire('click');assert.deepEqual(f.opened,['editor']);assert.deepEqual(f.sent,[]);
+ // A page that gives only one of the two windows shows only its row; one that gives neither has no Tools menu.
+ assert.deepEqual(bar({},{tools:['editor']}).toolRows().map(row=>row.textContent),['Editor...']);
+ assert.deepEqual(bar({},{tools:['breed']}).toolRows().map(row=>row.textContent),['Breed...']);
+ assert.deepEqual(bar({},{tools:[]}).names(),['File','Options','Help']);
+});
+
+test('the Editor\'s own keys hide or disable it; the Save keys it depends on disable it; menu.tools covers both rows',()=>{
+ const state=config=>browserPetEditorState(createUiAvailability(config));
+ assert.deepEqual(state({}),{hidden:false,allowed:true});
+ for(const key of browserPetEditorKeys()){
+  assert.deepEqual(state({hidden:[key]}),{hidden:true,allowed:false},key);assert.deepEqual(state({disabled:[key]}),{hidden:false,allowed:false},key);
+ }
+ for(const key of ['menu.file','menu.file.save_petz','toolbar.save_pets','command.61402'])for(const list of ['hidden','disabled']){
+  assert.deepEqual(state({[list]:[key]}),{hidden:false,allowed:false},list+' '+key);
+  const f=bar({[list]:[key]}),editor=f.toolRows().find(row=>row.dataset.portCommand==='editor');
+  assert.equal(editor.disabled,true,key);editor.fire('click');assert.deepEqual(f.opened,[],key);
+ }
+ assert.deepEqual(bar({hidden:['menu.tools.editor']}).toolRows().map(row=>row.textContent),['Breed...']);
+ assert.deepEqual(bar({hidden:['menu.tools.editor']},{tools:['editor']}).names(),['File','Options','Help'],'its only row hidden: no Tools menu');
+ assert.deepEqual(bar({hidden:['menu.tools']}).names(),['File','Options','Help']);
+ // Breed's earlier Cheat Options keys do not restrict the Editor.
+ assert.deepEqual(state({hidden:['menu.options.cheat_options.love'],disabled:['menu.options.cheat_options.make_pregnant']}),{hidden:false,allowed:true});
+});
+
+test('the Editor is wired: the page\'s gate and services, the game\'s service, the worker commands and the routes; the page loads no game code for it',()=>{
+ const page=source('petz/native-application-page.js'),app=source('petz/browser-native-application.js'),worker=source('petz/browser-native-application-worker.js'),host=source('petz/browser-native-application-host.js'),server=readFileSync(new URL('../../server/shared/server.py',import.meta.url),'utf8');
+ assert.match(page,/kind==='editor'\?!browserPetEditorState\(availability\)\.allowed:/);
+ assert.match(page,/editor:\{snapshot:\(\)=>application\.petEditor\.snapshot\(\),open:request=>openPetEditor\(request\)\}/);
+ assert.match(page,/createBrowserPetEditorSession\(\{application:\(\)=>application,save:\(\)=>savePets\(\),/);
+ assert.match(page,/import\('\.\/editor\/pet-editor\.js'\)/,'the editor window loads at its first opening');
+ assert.match(app,/editor:\(\)=>onOptionsRequest\('editor'\)/);assert.match(app,/allowed:\(\)=>browserPetEditorState\(cheatPolicy\)\.allowed/);
+ assert.match(app,/tool:createBrowserPetEditorTool\(world,\{drive:cheatDrive\}\),pets:\(\)=>localFilePets\('list'\)/);assert.match(app,/petEditor:petEditorOptions,/);
+ assert.match(worker,/petEditorSnapshot:\(\)=>application\.petEditor\.snapshot\(\)/);assert.match(worker,/petEditorTemplate:value=>application\.petEditor\.template\(value\)/);
+ assert.match(worker,/data\.name==='petEditorTemplate'&&value\?\.made\?\.bytes instanceof Uint8Array/,'the template pet\'s bytes are transferred, not turned into JSON');
+ assert.match(host,/petEditor:\{snapshot:\(\)=>command\('petEditorSnapshot'\),template:value=>command\('petEditorTemplate',value\)\}/);
+ for(const name of ['browser-pet-editor-options.js','browser-pet-editor-tool.js','browser-pet-editor-panel.js','browser-pet-editor-session.js','editor/pet-editor.js','editor/pet-editor-markup.js','editor/pet-editor-style.js','editor/visual-editor.js','editor/ball-editor.js','editor/lnz-fields.js','editor/lnz-text.js','editor/view-basis.js'])
+  assert.ok(server.includes(`"/petz/${name}": ("petz/${name}", "text/javascript; charset=utf-8")`),name);
+ for(const name of ['browser-pet-editor-panel.js','browser-pet-editor-options.js','browser-pet-editor-session.js'])assert.doesNotMatch(source('petz/'+name),/browser-pet-editor-tool\.js'|native-/,name);
+ assert.doesNotMatch(source('oddballz/app.js'),/editor:\s*\(\)\s*=>/);
+});

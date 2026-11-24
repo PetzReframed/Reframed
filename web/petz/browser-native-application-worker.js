@@ -132,6 +132,9 @@ const commands={
  cheatHostStatus:()=>application.cheatOptions.hostStatus(),
  breedSnapshot:()=>application.breedOptions.snapshot(),
  breedApply:value=>application.breedOptions.apply(value),
+ // Tools > Editor (port addition, browser-pet-editor-options.js): a template pet's file crosses as transferred bytes.
+ petEditorSnapshot:()=>application.petEditor.snapshot(),
+ petEditorTemplate:value=>application.petEditor.template(value),
  // Rehoming (port addition, native-adoption-rehome.js): pet files cross as base64 text.
  rehomeSnapshot:()=>application.rehoming.snapshot(),
  rehomeFile:id=>application.rehoming.file(id),
@@ -179,6 +182,9 @@ self.onmessage=async({data})=>{
    const {bytes,...metadata}=value,buffer=bytes.buffer;
    const file=buffer instanceof ArrayBuffer&&!buffer.resizable&&bytes.byteOffset===0&&bytes.byteLength===buffer.byteLength?bytes:new Uint8Array(bytes);
    post({k:'result',i:data.i,v:{...JSON.parse(JSON.stringify(metadata)),bytes:file}},[file.buffer]);
+  }else if(data.name==='petEditorTemplate'&&value?.made?.bytes instanceof Uint8Array){
+   const {made:{bytes,...made},...rest}=value,file=new Uint8Array(bytes);
+   post({k:'result',i:data.i,v:{...JSON.parse(JSON.stringify(rest)),made:{...JSON.parse(JSON.stringify(made)),bytes:file}}},[file.buffer]);
   }else post({k:'result',i:data.i,v:value===undefined?null:JSON.parse(JSON.stringify(value))});
  }
  catch(error){bridge?.flush();publishSnapshot();post({k:'result',i:data.i,e:failure(error)});}

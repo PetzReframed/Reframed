@@ -10,6 +10,10 @@ import {createNativePetSaveOutput} from '../../web/petz/native-pet-save-output.j
 import {nativePetEventRow} from '../../web/petz/native-pet-event-insertion.js';
 import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
 import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
+import {createNativePettingContact} from '../../web/petz/native-petting-contact.js';
+import {createNativePetRelativePoint} from '../../web/petz/native-pet-relative-point.js';
+import {NATIVE_DOOR_TABLES} from '../../web/petz/native-adoption-door.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
 
 // Production's automatic-stack name lists; each provider takes its size as the last argument.
 const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
@@ -65,6 +69,36 @@ export function observePlayerInteraction(context,body,pet={}){return runSavedPet
  try{return await body({...owners,context,s,manager,actions,rect,fuzz,step,settle,log,start,now,peerEvents});}
  finally{context.diagnostic(log.join(' | '));world.pushStoredAction=push;world.dispatchWorldSpriteUpdateTask=dispatch;}
 }});}
+
+// The player puts the room's other pets out through the Case's Door: each is pressed by the scruff with the right
+// button (model ball 2, the square the pet input phase 4d2860 tests), carried to the Door's centre with the button
+// held, held still there and released; StateDropped answers a pet released by the Door with State 13, the way out.
+// The startup fixture's young cat shares the Family Room of these tests; a test of one pet with the player puts her
+// away first, so that the partner rules between the two pets do not decide what the test pet does.
+export function putOtherPetsAway({world,heap,actor,companionActor=null,step,rect:actorRect}){
+ const m=world.global66a810,area=world.global66a820,scene=()=>heap.pointerWords(m.field4c).slice(0,m.field50);
+ const pets=()=>scene().filter(a=>isNativeBreedVtable(a?.execution?.field0)&&a.execution.field3b64===area);
+ // The Case's Door (Sprite_Door root 5bad18), found by its table so that no door-selection draw is spent.
+ const door=scene().filter(a=>a?.execution?.field0===NATIVE_DOOR_TABLES.root&&a.execution.field3b64?.field0===NATIVE_CASE_TABLES.host).map(a=>{const d=a.execution;return{x:(d.field3c68+d.field3c70)>>1,y:(d.field3c6c+d.field3c74)>>1};})[0];
+ const inside=(r,p)=>p.x>=r.left&&p.x<r.right&&p.y>=r.top&&p.y<r.bottom,away=[];
+ for(const other of pets().filter(p=>p!==actor&&p!==companionActor)){
+  assert.ok(door,'the Case has its Door');
+  const contact=createNativePettingContact(other,world),scruff=contact.getModelBall(2);
+  const rect=()=>{const r=createNativePetSocialAwareness(world).invoke(other,other.execution.field0,0x328,{},other);return{left:r.field0,top:r.field4,right:r.field8,bottom:r.fieldc};};
+  const scruffPoint=()=>{const r=rect(),hits=[];for(let y=r.top;y<r.bottom;y++)for(let x=r.left;x<r.right;x++)if(contact.pickCartesianBall(other.execution.field3080,{x:r.left,y:r.top},{x,y})===scruff)hits.push({x,y});return hits.length?hits[hits.length>>1]:null;};
+  // A press where the test pet stands over the other pet's scruff would take the test pet; the hand waits instead.
+  let point=null;
+  for(let tick=0;tick<40&&other.stateMachine.field4!==9;tick++){point=scruffPoint();if(point===null||inside(actorRect(),point)){step(`awayWait${tick}`,rect(),{});continue;}step(`away${tick}`,point,{right:true});if(other.stateMachine.field4!==9)step(`awayUp${tick}`,point,{});}
+  assert.equal(other.stateMachine.field4,9,'a right press on its scruff picks the other pet up (State 9)');
+  for(let tick=0;tick<150;tick++){const p=createNativePetRelativePoint(world).relativePoint(other,{},other),dx=door.x-p.field0,dy=door.y-p.field4;if(Math.hypot(dx,dy)<20)break;point={x:point.x+Math.max(-12,Math.min(12,dx)),y:point.y+Math.max(-12,Math.min(12,dy))};step(`toDoor${tick}`,point,{right:true});}
+  for(let tick=0;tick<6;tick++)step(`doorHold${tick}`,point,{right:true});
+  step('putAway',point,{});
+  assert.equal(other.stateMachine.field4,13,'released by the Door, the other pet goes out through it (State 13)');
+  let left=0;for(;left<400&&pets().includes(other);left++)step(`leaving${left}`,{x:20,y:20},{});
+  assert.ok(!pets().includes(other),'the other pet has left the room');away.push(left);
+ }
+ return away;
+}
 
 const dv=b=>new DataView(b.buffer,b.byteOffset,b.length);
 // RelationshipManager (5310f0) at PetzInfo+5bb7c: "identity id/category" -> value.

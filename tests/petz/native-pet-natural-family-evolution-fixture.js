@@ -15,7 +15,7 @@ import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-d
 import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
 import {createNativePetSaveOutput} from '../../web/petz/native-pet-save-output.js';
 import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing.js';
-import {inspectPetAppearance,inspectPetHeader} from '../../../Petz5OnlineEditor/web/pet-save.js';
+import {inspectPetAppearance,inspectPetHeader} from '../../web/petz/pet-save.js';
 
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const age=info=>nativePetzInfoTraits(info.field9b0.field0)[8].field4;

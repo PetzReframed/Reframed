@@ -16,14 +16,18 @@ from tests.shared.test_game_build_artifact import GameBuildArtifactTests
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--mods', type=Path, default=ROOT.parent/'Petz5Reframed-Mods')
+    mods = os.environ.get('PETZ_MODS_REPOSITORY')
+    parser.add_argument('--mods', type=Path, default=Path(mods) if mods else None,
+                        help='the Mods checkout (default: PETZ_MODS_REPOSITORY)')
     parser.add_argument('--node', default='node')
     parser.add_argument('--engine-commit', help='stamp the test engine with the verified game checkout HEAD')
     args = parser.parse_args()
+    if args.mods is None:
+        parser.error('Set PETZ_MODS_REPOSITORY to the Mods checkout, or pass --mods.')
     tools = args.mods.resolve()/'tooling'
     node = shutil.which(args.node)
     if node is None or not (tools/'reviewed_feed.py').is_file():
-        parser.error('Node 24 and a sibling Mods checkout containing reviewed_feed.py are required')
+        parser.error('Node 24 and a Mods checkout containing tooling/reviewed_feed.py are required')
     node = Path(node).resolve()
     env = {**os.environ, 'PATH': str(Path(node).parent)+os.pathsep+os.environ['PATH']}
     def run(*command, cwd=ROOT):

@@ -24,7 +24,7 @@ def require_private(image, owner, owner_kind, token, opener=urlopen):
     if not token:
         raise ValueError('A GitHub package token is required')
     request = Request(endpoint, headers={'Accept':'application/vnd.github+json', 'Authorization':'Bearer '+token,
-        'X-GitHub-Api-Version':'2026-03-10', 'User-Agent':'Petz5Reframed-container-build'})
+        'X-GitHub-Api-Version':'2026-03-10', 'User-Agent':'Reframed-container-build'})
     with opener(request, timeout=20) as response:
         metadata = json.load(response)
     if not isinstance(metadata, dict) or metadata.get('package_type') != 'container' or metadata.get('visibility') != 'private':

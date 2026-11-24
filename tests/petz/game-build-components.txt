@@ -92,6 +92,12 @@ tests/petz/native-behavior-options-started.test.mjs
 tests/petz/browser-behavior-panel.test.mjs
 tests/petz/browser-breed-options.test.mjs
 tests/petz/browser-breed-panel.test.mjs
+tests/petz/browser-pet-editor-session.test.mjs
+tests/petz/browser-pet-editor-options.test.mjs
+tests/petz/browser-pet-editor-menu.test.mjs
+tests/petz/pet-editor-lnz-fields.test.mjs
+tests/petz/pet-editor-ball-editor.test.mjs
+tests/petz/pet-editor-document.test.mjs
 tests/petz/browser-cheat-room-items.test.mjs
 tests/petz/browser-cheat-room-items-panel.test.mjs
 tests/petz/native-arabia-host-gift-chance.test.mjs

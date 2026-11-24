@@ -3,7 +3,7 @@ import {observePlayerInteraction as observe} from './native-player-interaction-f
 import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {verifyNativeLivePetSave} from './native-live-pet-save-fixture.js';
 import {sprayRig} from './native-spray-fixture.js';
-import {inspectPetState} from '../../../Petz5OnlineEditor/web/pet-save.js';
+import {inspectPetState} from '../../web/petz/pet-save.js';
 import {createNativePetPeerRelationshipUpdate} from '../../web/petz/native-pet-peer-relationship-update.js';
 
 // The Flea Spray, Perfume Spray and Love Potion bottles, observed through real
