@@ -16,7 +16,7 @@ import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construct
 import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
 // Explicit component phases exercise real decisions/handlers. This is not a
 // natural interaction or numeric relationship-change acceptance test.
-test('original Pouncer Hairball goal and plan selected phases preserve references and compatible saves',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,descriptor})=>{
+test('original male cat Hairball goal and plan selected phases preserve references and compatible saves',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,descriptor})=>{
  const registry=world.global66a810,peer=heap.pointerWords(registry.field4c).slice(0,registry.field50).find(a=>a&&a!==actor&&isNativeBreedVtable(a.execution?.field0));assert.ok(peer,'original second pet owner');
  const notifications=createNativePetGoalNotification(world),links=createNativeReferenceLink(world),raw=world.allocateNativePetConstruction(320),goal=notifications.projectGoal(createNativeHeapRecordViews(heap,raw),0),baseline=heap.stackDiagnostics(),dispatch=createNativePetGoalDispatch(world);createNativeGoalTokens(actor,world).constructGoal(goal);
  goal.field4=40;goal.field34=0;goal.flag139=1;links.assign(goal.field8,peer);links.assign(goal.field18,peer);

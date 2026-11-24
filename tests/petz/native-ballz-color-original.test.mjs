@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {runSavedDogWorldOriginal} from './native-saved-dog-world-original-fixture.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {createNativeBallzColor} from '../../web/petz/native-ballz-color.js';
 import {createNativeBallzAppearance} from '../../web/petz/native-ballz-appearance.js';
 import {createNativeCartesianPoseCache,createNativeCartesianPoseState} from '../../web/petz/native-cartesian-pose-cache.js';
@@ -17,8 +18,9 @@ import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-d
 
 // Real original resources, live Cartesian picking, texture ownership, portrait,
 // and framed PET readback. Direct helper calls do not establish Brush gameplay.
-for(const [name,run]of [['Pouncer',runSavedPetWorldOriginal],['Chip',runSavedDogWorldOriginal]]){
- test(`original ${name} paint color hit, portrait, PET readback and restoration`,context=>run(true,context,{tickCount:55,afterLiveTicks:async({world,heap,actor,info,petRegistry,area,descriptor,filesystem})=>{
+// Each world's pet is the test pet of that role (the runner's and the dog world's own), whose name the painted copy's file takes.
+for(const [label,{name},run]of [['male cat',BUILT_PETS.maleCat,runSavedPetWorldOriginal],['male dog',BUILT_PETS.maleDog,runSavedDogWorldOriginal]]){
+ test(`original ${label} paint color hit, portrait, PET readback and restoration`,context=>run(true,context,{tickCount:55,afterLiveTicks:async({world,heap,actor,info,petRegistry,area,descriptor,filesystem})=>{
   world.getNativeRuntimeMemory=()=>heap;
   for(const key of ['PetColorRestore','PetPicture','SurfaceDibExport'])world['getNative'+key+'StackBytes']=n=>new Uint8Array(n).fill(0xa5);
   for(const key of ['BallzColor','BallzBitmap'])world['getNative'+key+'StackBytes']=(_actor,n)=>new Uint8Array(n).fill(0xa5);
@@ -69,6 +71,6 @@ for(const [name,run]of [['Pouncer',runSavedPetWorldOriginal],['Chip',runSavedDog
   // the exact saved colors, flags and groups, not render determinism.
   assert.deepEqual(redrawn.subarray(0,40),pixels.subarray(0,40));assert.ok(new Set(redrawn.subarray(40)).size>16);world.globalUnlock(restoredDib);
   assert.deepEqual(heap.stackDiagnostics(),stack);
-  context.diagnostic(`${name}: original group ${selected}, ${changed.length} changed balls; actual hit/portrait/PET readback/appearance reload pass`);
+  context.diagnostic(`${label}: original group ${selected}, ${changed.length} changed balls; actual hit/portrait/PET readback/appearance reload pass`);
  }}));
 }

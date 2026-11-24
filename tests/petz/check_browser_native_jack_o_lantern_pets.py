@@ -2,8 +2,8 @@
 
 Reproduces a game stop: with pets in the room, the Jack's reaction +2ec
 reached through the toy router (a gentle drop's PlayFoleySound +2a8 event 1)
-failed on the first pet candidate's +10. This check imports the saved test
-male cat and female dog (read-only pinned copies, fresh browser storage),
+failed on the first pet candidate's +10. This check imports the built test
+male cat and female dog (made for the run, fresh browser storage),
 admits both from the Case, unlocks the toys through Cheat Options, takes the
 Jack O'Lantern out of the Case and drops it gently beside the pets again and
 again, with the page mouse only. Nothing native is injected. It passes when
@@ -14,11 +14,12 @@ top goals and the Jack's scare flag (+3c6c) seen.
 --runtime worker|main (default worker), --reactions N (default 3),
 --minutes M (time budget, default 8)."""
 import argparse, json, threading, time
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets, ASSET_ROOT
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
-from tests.petz.check_browser_native_scene_soak import Session, PAIRS, centre
+from tests.petz.check_browser_native_scene_soak import Session, PAIRS, centre, build_session_pets, built_pets_folder
 from tests.petz.check_browser_native_options import menu,unlock_supported_toys
 from tests.petz.check_browser_native_garden import CASE_ROW
 from tests.petz.check_browser_native_flower_seeds import NAV
@@ -31,7 +32,7 @@ JACK = r"""async R=>{const {nativeFamilyRoomToyKind}=await import('/petz/native-
 
 
 def run(browser, origin, runtime, reactions, minutes, log):
-    session = Session(browser, origin, runtime, PAIRS['mixed'], log)
+    session = Session(browser, origin, runtime, [row['file'].name for row in build_session_pets(PAIRS['mixed'])], log)
     page = session.page; result = {'runtime': session.runtime, 'pets': PAIRS['mixed']}
     try:
         assert session.runtime == runtime
@@ -94,7 +95,9 @@ def main():
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     parser.add_argument('--reactions', type=int, default=3)
     parser.add_argument('--minutes', type=float, default=8)
+    parser.add_argument('--out', type=Path, help='folder for the pets built for the run (default local/built-pets)')
     args = parser.parse_args()
+    if args.out: built_pets_folder(args.out / 'pets')
     base = handler_for(load_project_assets(ASSET_ROOT), application_bundle_root=ASSET_ROOT / 'native-application', runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
 
     class Handler(base):

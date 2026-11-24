@@ -70,6 +70,14 @@ test('a game’s own control stands at the toolbar’s right end, opposite the f
  assert.deepEqual(toolbar.children.slice(0,4).map(node=>node.textContent),['localFiles.action.upload','localFiles.action.download','localFiles.action.rename','localFiles.action.delete']);
 });
 
+test('a game’s own control for the first line stands at that line’s right end, beside its text; without one the line is the text alone',async()=>{
+ const plain=game({rows:ROWS()});await plain.panel.open();assert.equal(plain.view.one('[data-local-files-top]'),null);
+ let made=null;const g=game({rows:ROWS(),options:{topTool:doc=>{made=doc.createElement('label');made.append(doc.createElement('select'));return made;}}});await g.panel.open();
+ const line=g.view.one('[data-local-files-top]'),toolbar=g.view.one('[data-local-files-toolbar]');
+ assert.deepEqual([line.children.length,line.children.at(-1)===made,made.style.marginLeft],[2,true,'auto']);assert.ok(shownText(line.children[0]).includes('localFiles.intro'));
+ assert.deepEqual(toolbar.children.map(node=>node.tagName),['BUTTON','BUTTON','BUTTON','BUTTON','INPUT'],'the toolbar keeps only its own');
+});
+
 test('a folder’s actions are the game’s to withhold, and no download is offered without a way to give one',async()=>{
  const g=game({rows:ROWS(),hooks:()=>({downloads:folder=>folder!=='other',renames:()=>false,deletes:folder=>folder==='other'})}),v=g.view;
  await g.panel.open();
@@ -197,6 +205,12 @@ test('Download gives the file the game reads; a file that is gone is said so',as
  assert.deepEqual(g.downloads,[{name:'b.txt',bytes:Uint8Array.of(1,2)}]);assert.equal(v.status().textContent,'localFiles.done.downloaded {"name":"b.txt"}');
  v.folder('other').click();v.row('c.txt').click();v.row('c.txt').focus();key(g.doc.activeElement,'Enter');await localFilesIdle(v);
  assert.equal(g.downloads.length,1);assert.deepEqual([v.status().textContent,v.status().dataset.code],['refused:missing','missing']);
+});
+
+test('a download the game has its own sentence for is reported with that sentence',async()=>{
+ const g=game({rows:ROWS(),hooks:()=>({read:async()=>({name:'b.txt',bytes:Uint8Array.of(1),done:'given as it is'})})}),v=g.view;
+ await g.panel.open();v.row('b.txt').click();v.button('localFiles.action.download').click();await localFilesIdle(v);
+ assert.deepEqual(g.downloads,[{name:'b.txt',bytes:Uint8Array.of(1)}]);assert.equal(v.status().textContent,'given as it is');
 });
 
 test('the check box column is the game’s: a press on a box, Space, and two presses on a row',async()=>{

@@ -1,6 +1,6 @@
-// Load on demand (port addition, deployment setting PETZ_ASSET_DELIVERY; docs assets-and-running.md).
+// Load on demand (port addition, deployment setting PETZ_ASSET_DELIVERY; docs setup/assets-and-running.md).
 // 'all' (the default) is the unchanged start: every byte file of the bundle before the game is made. A byte file that
-// travels only as its JPEG XL form (docs jpeg-xl-pictures.md, "Shipped pictures") and that a room owns is downloaded
+// travels only as its JPEG XL form (docs formats/jpeg-xl-pictures.md, "Shipped pictures") and that a room owns is downloaded
 // then but rebuilt only when its room is first entered, through the same gate as 'rooms' (store mode 'all', without
 // the background queue: nothing is left to download).
 // The plan: a room's byte files (its Area/<room>.env and the Petz 5 Rez.dll segments of its host and mini-game)

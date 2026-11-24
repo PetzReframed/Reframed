@@ -1,4 +1,4 @@
-// Mods (port addition, mods.md): the installed-pack store. Its own IndexedDB database, apart from pets, photos,
+// Mods (port addition, petz/interface/mods.md): the installed-pack store. Its own IndexedDB database, apart from pets, photos,
 // playscenes and uploads, on the music storage component's backend (browser-mod-music-storage.js): immutable
 // pack versions, a revision counter every write compares and swaps, the active selection with its generation
 // and lockfile published in one transaction with the previous selection and the retention list, and

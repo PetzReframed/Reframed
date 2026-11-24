@@ -79,7 +79,7 @@ class RehomingConfig:
     adoptions_per_ip: int = 5
     visit_seconds: int = 60
     visits_per_ip: int = 20
-    # The name check of shared pets (server/petz/name_filter.py) and the owner's two optional word files.
+    # The name check of shared pets (server/petz/name_filter.py) and the deployment's two optional word files.
     name_filter: bool = True
     blocked_words: Path | None = None
     allowed_words: Path | None = None
@@ -335,7 +335,8 @@ class RehomingStore:
         if len(data) > self.config.max_pet_bytes:
             raise RehomingRejected(413, 'too-large')
         try:
-            pet = read_pet(data, self.breeds)
+            # Read as sanitize() reads it: what it repairs in the stored copy is not a reason to refuse the offer.
+            pet = read_pet(data, self.breeds, [])
             # The pet's own name is shown to strangers: refused when it fails the name check (the name is not logged).
             blocked = self._name_check() if self.names is not None else None
             if blocked is not None and any(map(blocked, shared_texts(data, pet)[:2])):

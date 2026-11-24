@@ -58,8 +58,8 @@ export function observePickup(world,__pickupOriginal,actor,table,slot,args,branc
   if(slot!==0x274)return __pickupOriginal(actor,table,slot,...args);
   let row=null;try{const h=nativeRuntimeMemoryFor(actor),s=actor.execution,caller=args[0],cs=caller?.execution;
    row={branch:branch,tick:world.getShlGlobals().field368,slot,module:table?.module?.container??'EXE',rva:table?.rva??null,address:table?.address??null,box:isNativeEnchantedBoxTable(table),targetId:s.field3694&65535,targetToken:h.token(actor),callerId:cs?cs.field3694&65535:null,callerToken:cs?h.token(caller):null,callerState:cs?.field3d04??null,callerAction:cs?.field302c??null,completed:false};
-   const trace=traceGlobal.__pigoPickupTrace??=[];if(trace.length<256)trace.push(row);else traceGlobal.__pigoPickupOverflow=true;
-  }catch(error){traceGlobal.__pigoPickupTraceError=error.stack??String(error);}
+   const trace=traceGlobal.__boxPickupTrace??=[];if(trace.length<256)trace.push(row);else traceGlobal.__boxPickupOverflow=true;
+  }catch(error){traceGlobal.__boxPickupTraceError=error.stack??String(error);}
   try{const result=__pickupOriginal(actor,table,slot,...args);if(row)row.completed=true;return result;}
   catch(error){if(row)row.error={message:error.message,stack:error.stack};throw error;}
  }

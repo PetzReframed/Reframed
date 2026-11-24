@@ -26,16 +26,17 @@ const {createNativeApplicationSplashCrt}=await import('../../web/petz/native-app
 const ansi=s=>new TextEncoder().encode(s+'\0'),text=b=>new TextDecoder().decode(b).split('\0')[0];
 const appSource=readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8');
 // Inherited resource fixture keeps its established 0xa5 scratch bindings.
-// Only a genuinely absent callback receives its exact production expression.
-assert.ok(appSource.includes('automaticBytes=n=>new Uint8Array(n)'));
-const stacks=[...appSource.matchAll(/world\.(getNative\w+StackBytes)=((?:\([^)]*\)|\w+)=>automaticBytes\(\w+\))/g)].map(m=>({name:m[1],expression:m[2],callback:Function('automaticBytes','return ('+m[2]+');')(n=>new Uint8Array(n))}));
+// Only a genuinely absent callback receives its exact production expression, over production's own allocator.
+const {allocateNativeAutomaticBytes}=await import('../../web/shared/native-runtime-memory.js');
+assert.ok(appSource.includes('automaticBytes=allocateNativeAutomaticBytes'));
+const stacks=[...appSource.matchAll(/world\.(getNative\w+StackBytes)=((?:\([^)]*\)|\w+)=>automaticBytes\(\w+\))/g)].map(m=>({name:m[1],expression:m[2],callback:Function('automaticBytes','return ('+m[2]+');')(allocateNativeAutomaticBytes)}));
 for(const name of ['getNativeSkateboardStackBytes','getNativeLegacySkateboardBehaviorStackBytes'])assert.ok(stacks.some(row=>row.name===name),'exact production '+name);
 assert.equal(stacks.find(row=>row.name==='getNativeSkateboardStackBytes').callback.length,2);assert.equal(stacks.find(row=>row.name==='getNativeLegacySkateboardBehaviorStackBytes').callback.length,1);
 // Explicitly selected custom goal, plan and riding state on authentic saved
 // pets; the board's own update then rolls it. No natural goal-selection claim.
-for(const species of['cats','dogs'])test('selected original Skateboard behavior '+species,async context=>{
- assert.ok(process.env.PETZ_GAME_DIR,'explicit original installation required');const requiredContext={skip:reason=>assert.fail('Original resource fixture must not skip: '+reason)};
- const primary=species==='cats'?{}:{primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`};
+for(const species of['cats','dogs'])test('selected original Skateboard behavior '+species,{skip:process.env.PETZ_GAME_DIR?false:'Set PETZ_GAME_DIR for original evidence'},async context=>{
+ const requiredContext={skip:reason=>assert.fail('Original resource fixture must not skip: '+reason)};
+ const primary=species==='cats'?{primaryName:'Pouncer'}:{primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`};
  // The saved test pets (savedPets): with built pets the board rolls but its Move never reaches the viewport
  // test this inventory records; the saved cat and dog reach it.
  await runSavedPetWorldOriginal(false,requiredContext,{savedPets:true,...primary,familyMode:2,tickCount:55,afterLiveTicks:async({world,heap,actor:pet,provider,libraries,source,area,shell})=>{

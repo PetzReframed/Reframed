@@ -35,7 +35,8 @@ function applyField(magnet,w,result){
  // the creature the last word names is kept with it (nearUnit).
  for(const type of targets)for(const found of oddballzOfType(w,type,w.resolveSprite(type))){
   if(found.holder!==null)continue;
-  const target=several?found:w.resolveSprite(type);
+  // Port addition (toy-copies.js): likewise each copy of a toy the scan met.
+  const target=several||w.copiedToys?found:w.resolveSprite(type);
   const dx=target.middle.x-magnet.middle.x,dy=target.middle.y-magnet.middle.y;
   const distance=f(Math.sqrt(f(dx*dx+dy*dy)));
   if(magnet.field7f73===1&&distance<=22){

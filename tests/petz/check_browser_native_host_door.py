@@ -10,7 +10,7 @@ scene's SetHostCharacterInfo (+f8), Pet +6c(1) and message 0x85d. The check
 requires the drop outcome and reports whether that departure follows within 600
 ticks.
 
-The saved test male cat is imported (read only), admitted through the Case and
+A male cat built for the run is imported, admitted through the Case and
 taken to Arabia with the Case's Go To. The check waits for Arabia's own
 MakeHostCharacter to make a host (no roll is accepted for it), finds visible
 scruff pixels with the native ball picker, and drives only the page mouse.
@@ -28,7 +28,9 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.native_case_admission_browser import admit_native_case_pet
-from tests.petz.check_browser_native_goto import SAVED_PET, PET, AREA, SNAPSHOT, travel
+from tests.petz.check_browser_native_goto import built_cat, PET, AREA, SNAPSHOT, travel
+# The file of the cat built for the run; main() builds it under --out.
+CAT_FILE = None
 from tests.petz.check_browser_native_scene_travel import leave
 
 # The host is Arabia's Area +c6c smart pointer.
@@ -61,7 +63,7 @@ GONE = """(R,C,G)=>{const {world}=R.owners,h=G.hostDoor.host;let live=true;try{h
 
 
 def run(browser, origin, runtime, wait_seconds):
-    original_hash = hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest()
+    original_hash = hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest()
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     try:
         page = context.new_page()
@@ -91,7 +93,7 @@ def run(browser, origin, runtime, wait_seconds):
 
         tick = lambda: page.evaluate(SNAPSHOT)['tick']
         ticks = lambda count: poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', tick() + count)
-        page.locator('input[type=file]').set_input_files(SAVED_PET)
+        page.locator('input[type=file]').set_input_files(CAT_FILE)
         page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
         page.get_by_role('button', name='Run', exact=True).click()
         intro, until = [], time.monotonic() + 240
@@ -208,7 +210,7 @@ def run(browser, origin, runtime, wait_seconds):
         out['notices'] = notices
         out['endTick'] = tick()
         assert not errors, errors
-        assert hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest() == original_hash
+        assert hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest() == original_hash
         out['originalUnchanged'] = True
         return out
     finally:
@@ -216,10 +218,13 @@ def run(browser, origin, runtime, wait_seconds):
 
 
 def main():
+    global CAT_FILE
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     parser.add_argument('--wait', type=int, default=600, help='seconds to wait for a host to arrive')
+    parser.add_argument('--out', type=Path, default=Path(__file__).resolve().parents[2] / 'local' / 'host-door', help='folder for the cat built for the run')
     args = parser.parse_args()
+    CAT_FILE = built_cat(args.out)
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
 
     class Handler(base):

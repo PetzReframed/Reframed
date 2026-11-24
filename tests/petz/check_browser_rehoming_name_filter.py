@@ -34,8 +34,11 @@ from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_goto import BUTTON, press as press_native
 from tests.petz.check_browser_rehoming import (CASE_SLOT, FILES, PROFILE, ROSTER, adopt, adopt_visitor, hold, meet, open_rehome, return_pet, server_pets, start,
                                           to_adoption_center, wait_listed)
+from tests.petz.built_pets import names
 
-BLOCKED_ONE, BLOCKED_TWO, RENAMED, THIRD, OWNER = 'Sh1thead', 'Fluffy Ass', 'Sherbet', 'Biscuit', 'Owner Alpha'
+# The names this check puts to the name check: two it blocks and the allowed name the first pet is renamed to (the
+# other pets take names of tests/petz/test-pets.js ADOPTION_NAMES); and the owner's name.
+BLOCKED_ONE, BLOCKED_TWO, RENAMED, OWNER = 'Sh1thead', 'Fluffy Ass', 'Sherbet', 'Owner Alpha'
 WHY = 'Another player cannot adopt {name}: the name contains a word that is not allowed in the name of a shared pet. Rename the pet first (Petz Profile > Rename), or clear the check box to return {name} without sharing.'
 REFUSED = "This pet's name contains a word that is not allowed in the name of a shared pet, so it was not offered to other players. Nothing was changed. Rename the pet first (Petz Profile > Rename), or return it without sharing."
 FOREIGN = b'Previous Owner'
@@ -183,7 +186,7 @@ def run(browser, runtime, out):
         assert sum(1 for method, path in requests if path == '/api/rehoming/name-rules') == 2, requests  # the failed one, then one that is kept
 
         # 3. A third pet (the second is put away), and the first renamed in its Petz Profile.
-        adopt(a, a_poll, a_tick, 'Calico', THIRD, OWNER)
+        adopt(a, a_poll, a_tick, 'Calico', names()['adopted'], OWNER)
         rename(a, a_poll, a_tick, BLOCKED_ONE, RENAMED, out / 'rename.png')
         to_adoption_center(a, a_poll, a_tick)
         open_rehome(a, a_poll, a_tick)
@@ -241,7 +244,7 @@ def run(browser, runtime, out):
         # 7. A player with a remembered name: the dialog offers that name, and adopting records it as an adoption does.
         b, b_errors, b_poll, b_tick = start(b_context, origin, runtime)
         b_files = hand_over_with_owner(b)
-        adopt(b, b_poll, b_tick, 'Calico', 'Mittens', 'Owner Beta'); to_adoption_center(b, b_poll, b_tick)
+        adopt(b, b_poll, b_tick, 'Calico', names()['secondAdopted'], 'Owner Beta'); to_adoption_center(b, b_poll, b_tick)
         assert native(b, REMEMBERED) == 'Owner Beta', native(b, REMEMBERED)
         meet(b, b_poll, b_tick, RENAMED); assert len(b_files) == 1 and b_files[0].count(FOREIGN) == 2, len(b_files)
         shown = adopt_visitor(b, b_poll, b_tick, RENAMED)

@@ -53,7 +53,7 @@ export const NATIVE_SOUTH_SEAS_THEMED_TOYS=Object.freeze(TOYS);
 export const NATIVE_SOUTH_SEAS_HOLE_TOYS=Object.freeze(HOLE_TOYS);
 export const NATIVE_SOUTH_SEAS_HOST_GIFTS=Object.freeze(GIFTS);
 export const NATIVE_SOUTH_SEAS_HOST_ARGUMENTS=Object.freeze(HOST);
-// Test hook (documented in testing.md, "Scene module travel"): world.forceNativeSouthSeasThemedToy
+// Test hook (documented in petz/testing/rooms-general.md, "Scene module travel"): world.forceNativeSouthSeasThemedToy
 // (a toy name) makes InitTempAlpo load that toy; its CRT draw is still made.
 export function createNativeSouthSeasLifecycle(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native South Seas lifecycle requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native South Seas lifecycle requires synchronous ${n}.`);return r;},nil=x=>x===null||x===0;
@@ -102,7 +102,7 @@ export function createNativeSouthSeasLifecycle(world){
  // predicate +4, or the bounds +1c..+28 and one of its rectangles) gets a hole (Area +100
  // MakeHoleHere 4b0740) and one of five toys ((rand>>2)%5 unsigned) buried in it: InitToy(1, 0),
  // the hole's Host +14 MoveAlpoInside(toy, 0), SetDrawPoint(x, y). South Seas never appends
- // region 0, so no hole is ever made (quirks.md, "South Seas never buries its treasure").
+ // region 0, so no hole is ever made (petz/world/bugs/original/south-seas-never-buries-its-treasure.md, "South Seas never buries its treasure").
  function maybeMakeHole(area){return frame(area,0x40,(h,raw,v)=>{
   const predicates=createNativeAdjectivePredicate(world),match=predicates.construct(h.bytes(raw,0,0x34),0);let count;
   try{predicates.append(match,2,0,0x10);v.pointers.add(0x34);const vector=v.record(0x34,12);vector.field0=call('allocateNativePetConstruction',0);vector.field4=0;vector.field8=0;

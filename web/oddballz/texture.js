@@ -44,14 +44,25 @@ export const ODDBALLZ_TEXTURE_SHADES=Object.freeze({
 //  mode 0: table single[shade][(p - 10) % 10] + 10, and the drawing adds (colour - 10) / 10 * 10 (the ball's ramp);
 //  mode 1: (p - 10) / 10 * 10 + 10 + table multi[shade][(p - 10) % 10], and the drawing adds 0.
 // Pixels are bytes; p - 10 below 0 reads before a table's row (not taken here). Answers what raster.js draws from.
+const READY=new WeakMap();
 export function oddballzTextureFor(pixels,mode,colour){
  const {first,length,textureLast}=ODDBALLZ_RAMPS;
  if(colour<first||colour>textureLast)fail(`The colour ${colour} takes no texture.`);
  if(mode!==0&&mode!==1)fail(`Texture mode ${mode}.`);
- const shade=(colour-first)%length,table=mode===0?ODDBALLZ_TEXTURE_SHADES.single:ODDBALLZ_TEXTURE_SHADES.multi,out=new Uint8Array(pixels.length);
- for(let i=0;i<pixels.length;i++){
-  const p=pixels[i]-first;if(p<0)fail('A texture pixel below the first ramp is not ported.');
-  out[i]=(mode===0?0:Math.trunc(p/length)*length)+first+table[shade*10+p%length];
+ const shade=(colour-first)%length,table=mode===0?ODDBALLZ_TEXTURE_SHADES.single:ODDBALLZ_TEXTURE_SHADES.multi;
+ // The ready pixels depend only on the texture's bytes, the mode and the shade, and every textured ball and line asks
+ // for them at every drawing: they are made once for each of the twenty (mode, shade) pairs of a texture and kept
+ // with it. A texture's bytes are never written after it is read (a new texture is a new array), and what is kept is
+ // only read by the drawing.
+ let ready=READY.get(pixels);if(!ready)READY.set(pixels,ready=new Array(2*length));
+ let out=ready[mode*length+shade];
+ if(!out){
+  out=new Uint8Array(pixels.length);
+  for(let i=0;i<pixels.length;i++){
+   const p=pixels[i]-first;if(p<0)fail('A texture pixel below the first ramp is not ported.');
+   out[i]=(mode===0?0:Math.trunc(p/length)*length)+first+table[shade*10+p%length];
+  }
+  ready[mode*length+shade]=out;
  }
  const {width,height}=ODDBALLZ_TEXTURE;
  return{pixels:out,stride:width,left:0,top:0,right:width,bottom:height,add:mode===0?Math.trunc((colour-first)/length)*length:0};

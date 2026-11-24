@@ -130,7 +130,11 @@ export function createNativePetBiorhythmUpdate(world) {
     if(value!==integer(s.field3e48)){
       const table=s.field0;s.field3e48=value;
       const high=invoke(actor,table,0x410,15,70,80),low=v(0x410,15,10,30);
-      const fat=value>high?50-Math.trunc((value-high)/(100-high)*-50):value<low?50-Math.trunc((low-value)/low*50):50;
+      // Port deviation (petz/engine/bugs/original/age-or-fatness-outside-0-to-100-shapes-the-pet.md): the body takes the fatness within 0..200. A pet file can hold
+      // any 32-bit value and the original scales every ball by it unclamped: up to 200 the body is the original's;
+      // beyond, and below 0, it is that of the nearest end.
+      const within=Math.max(0,Math.min(200,value));
+      const fat=within>high?50-Math.trunc((within-high)/(100-high)*-50):within<low?50-Math.trunc((low-within)/low*50):50;
       createNativeFatnessOffsets(actor,world).setFatness(s.field3080,fat,0);
     }
     if(integer(s.field3e40)>0){s.field3e40--;return;}

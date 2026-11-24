@@ -1,7 +1,7 @@
-"""Scene soak: a saved pet pair plays in every built scene for many updates, on the production page.
+"""Scene soak: a pet pair plays in every built scene for many updates, on the production page.
 
-Opt-in long-run robustness check. It imports the saved test cat pair (male and
-female) or the saved test dog pair (read-only copies of the installed files,
+Opt-in long-run robustness check. It imports the built test cat pair (male and
+female) or the built test dog pair (tests/petz/built_pets.py, made for the run;
 fresh browser storage), starts through the original Intro and admits both pets
 from the Case into the Family Room. Then, for each scene in turn, it travels
 there through the Case's Go To button (Sprite_Case 4e17a0 button 3), lets the
@@ -37,10 +37,15 @@ from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, ROWS, press, arrive
 from tests.petz.check_browser_native_scene_travel import MINI_GAME
 from tests.petz.check_browser_native_dressing import CLOSET
-from tests.petz.fixture_pets import FIXTURE_PETS
+from tests.petz.built_pets import build_pets
 
-ADOPTED = FIXTURE_PETS
-PAIRS = {'cats': ['Pouncer.pet', 'Jeep.pet'], 'dogs': ['Chip.pet', 'Lass.pet'], 'mixed': ['Pouncer.pet', 'Lass.pet']}
+ROOT = Path(__file__).resolve().parents[2]
+# The folder a Session imports its pet files from. A check builds its pets first (build_session_pets) or names the
+# folder of pets it built itself; no saved pet file is read.
+ADOPTED = None
+# The test pets by pair, by role (tests/petz/test-pets.js): the cat pair, the dog pair, and the male cat with the
+# female dog.
+PAIRS = {'cats': ['maleCat', 'femaleCat'], 'dogs': ['maleDog', 'femaleDog'], 'mixed': ['maleCat', 'femaleDog']}
 SCENES = ['Family Room', 'Kitchen', 'Back Yard', 'Arabia', 'AsianTemple', 'Fantasy Castle', 'Beach', 'Haunted Mansion', 'Salon']
 # Scene props pressed by the soak (Area link offsets; each press takes the middle of the prop's
 # draw rectangle +140..+14c). Kitchen: the five cabinets, both windows, both tap handles.
@@ -101,6 +106,27 @@ STACK_LIMIT = "(R,C,G)=>{G.Error.stackTraceLimit=Infinity;G.addEventListener('er
 
 class Fault(Exception):
     pass
+
+
+# Where build_session_pets writes when its caller names no folder; a check's --out option moves it (built_pets_folder).
+BUILT = ROOT / 'local' / 'built-pets'
+
+
+def built_pets_folder(folder):
+    """Make folder the place where build_session_pets writes the pets of this run."""
+    global BUILT
+    BUILT = Path(folder)
+
+
+def build_session_pets(roles, out=None, reuse=False):
+    """Build the test pets of these roles (tests/petz/test-pets.js) and make their folder ADOPTED.
+
+    The pets are built together, in the order given (see built_pets.build_pets for their IDs and for reuse). out
+    defaults to a folder of BUILT named after the roles. Returns build_pets' rows (role, name, file, sha256, bytes,
+    stat); a Session imports the files by name: [row['file'].name for row in rows]."""
+    global ADOPTED
+    ADOPTED = Path(out) if out else BUILT / '-'.join(roles)
+    return build_pets(ADOPTED, *roles, reuse=reuse)
 
 
 def centre(r):
@@ -367,12 +393,12 @@ def soak_scene(session, scene, updates, log):
 
 
 def run_species(browser, origin, runtime, species, scenes, updates, report, log):
-    results = []; remaining = list(scenes)
+    results = []; remaining = list(scenes); files = [row['file'].name for row in build_session_pets(PAIRS[species])]
     while remaining:
         session = None; scene = remaining[0]; started = False
         try:
             log(f'{species} ({runtime}): new session for {remaining}')
-            session = Session(browser, origin, runtime, PAIRS[species], log)
+            session = Session(browser, origin, runtime, files, log)
             if session.state()['area'] != 'Family Room': session.go('Family Room')
             session.admit_all(len(PAIRS[species])); started = True
             while remaining:
@@ -410,7 +436,9 @@ def main():
     parser.add_argument('--updates', type=int, default=2000)
     parser.add_argument('--assets-dir', type=Path, default=ASSET_ROOT)
     parser.add_argument('--report', type=Path, help='JSON report, rewritten after every scene')
+    parser.add_argument('--out', type=Path, help='folder for the pets built for the run (default local/built-pets)')
     args = parser.parse_args()
+    if args.out: built_pets_folder(args.out / 'pets')
     scenes = [s.strip() for s in args.scenes.split(',') if s.strip()]
     base = handler_for(load_project_assets(args.assets_dir), application_bundle_root=args.assets_dir / 'native-application', runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
 

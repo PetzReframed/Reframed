@@ -4,8 +4,8 @@ Reported case: in the South Seas, with the pirate host, the coin looked like a d
 and the cat seemed to pick it up away from it. In the original a holder's SetUsed (4a88f0: no "UsedA" in the doubloon
 strips) leaves a pending holder that RunClicks (4a7070, +1d4 420740) takes for a drop, so the coin's RunClicksDropped
 (100011e0) plays a dropped group while it is still held and leaves it lying flat in the hold, below a cat's paw
-(quirks.md, "A pet holding a doubloon shows it lying on the ground below it"). The port keeps a held doubloon on
-"GrabbedA" (bug-fixes.md, "A doubloon a host or a pet holds keeps its coin image"); this check pins that and that the
+(original-game/quirks.md, "A pet holding a doubloon shows it lying on the ground below it"). The port keeps a held doubloon on
+"GrabbedA" (original-game/bug-fixes.md, "A doubloon a host or a pet holds keeps its coin image"); this check pins that and that the
 visit goes on without a stop.
 
 Its own server on a free port with skipPregame; every browser is headless with --disable-gpu. The check adopts an
@@ -43,6 +43,7 @@ from tests.petz.check_browser_native_options import start
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_goto import SNAPSHOT, travel
 from tests.petz.check_browser_rehoming import adopt
+from tests.petz.built_pets import names as test_pet_names
 
 GROUPS = r"""async(R,C,G)=>{const {createNativeFilmstripPlayback}=await import('/petz/native-filmstrip-playback.js');const {world,heap}=R.owners,log=G.coinGroups=[];
  for(const key of ['selectNativeToyPickupFilmstrip','selectNativeToyFilmstrip4351a0'])world[key]=(film,name)=>{if(log.length<2000)log.push({tick:world.getShlGlobals().field368,film:heap.token(film),name});return createNativeFilmstripPlayback(world).selectNamed(film,name);};return true;}"""
@@ -95,7 +96,7 @@ def run(browser, origin, runtime, out, attempts, after, gifts=10):
             if state['error']: raise RuntimeError(state['error'])
             return state['tick']
         e['actualRuntime'] = 'worker' if application_worker(page) else 'main'; assert e['actualRuntime'] == runtime, e
-        e['adopted'] = adopt(page, poll, tick, 'Orange Shorthair', 'Catcher', 'Tester')
+        e['adopted'] = adopt(page, poll, tick, 'Orange Shorthair', test_pet_names()['adopted'], 'Tester')
         travel(page, poll, tick, 'global66ab54', 0x3ca4, 'South Seas')
         native(page, GROUPS); before = native(page, PROBE); e['entryCoins'] = before['coins']
         page.mouse.move(1150, 60); known = {c['token'] for c in before['coins']}; e['gifts'] = []; coin = None

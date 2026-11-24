@@ -29,8 +29,7 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_rehoming import start, pick_a_pet, hold
 from tests.petz.check_browser_native_goto import AREA, BUTTON, SNAPSHOT, travel
-
-CAT = 'Sprinkle'  # the cat this check adopts
+from tests.petz.built_pets import names
 
 # Everything the check follows, in native client coordinates, plus the client->page transform.
 STATE = """async(R,C,G,name)=>{const {nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');
@@ -89,6 +88,7 @@ def adopt_cat(page, poll, tick, breed, name, owner):
 
 
 def run(browser, origin, screenshot=None, runtime='worker'):
+    CAT = names()['adopted']  # the cat this check adopts, by role (tests/petz/test-pets.js ADOPTION_NAMES)
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     try:
         page, errors, _, _ = start(context, origin, runtime)

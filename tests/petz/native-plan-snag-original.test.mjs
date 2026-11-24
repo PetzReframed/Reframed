@@ -20,7 +20,7 @@ import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construct
 import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
 // Explicit component phases exercise real decisions/handlers. This is not a
 // natural interaction or numeric relationship-change acceptance test.
-test('original Pouncer snag Plan83 and States33/34 preserve native scripts geometry and compatible saves',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,descriptor})=>{
+test('original male cat snag Plan83 and States33/34 preserve native scripts geometry and compatible saves',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,descriptor})=>{
  const registry=world.global66a810,toy=heap.pointerWords(registry.field4c).slice(0,registry.field50).find(a=>a?.execution&&nativeFamilyRoomToyKind(a.execution.field0)==='pillow');assert.ok(toy,'original pillow target');
  const notifications=createNativePetGoalNotification(world),links=createNativeReferenceLink(world),raw=world.allocateNativePetConstruction(320),goal=notifications.projectGoal(createNativeHeapRecordViews(heap,raw),0),baseline=heap.stackDiagnostics(),dispatch=createNativePetGoalDispatch(world);createNativeGoalTokens(actor,world).constructGoal(goal);
  world.getNativeSnagPouncingStackBytes=(a,n)=>new Uint8Array(n).fill(0xa5);

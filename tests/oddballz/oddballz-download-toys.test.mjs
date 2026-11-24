@@ -349,7 +349,7 @@ for(const creature of downloads){
   assert.notEqual(form,-1,`${name}: no form after ${shots} releases (${misfires} misfires); ${describeStage(stage)}`);
   assert.ok(forms.includes(form),`${name}: form ${form} is one of its own switches ${JSON.stringify(switches)} + 9199`);
   const stem=formStem(form),source=w.scene.resolveTransformation(code,form);
-  // oddballz.md, "Response sweep: Transformer forms and camouflage".
+  // oddballz/milestones-and-limits.md, "Response sweep: Transformer forms and camouflage".
   assert.ok(code==='GZ'?['PIG','FROG','KANGAROO'].includes(stem):/^FUTURE(9|1[0-4])$/.test(stem),`${name}: form ${form} is ${stem}`);
   assert.ok(source?.model?.valid,`${name}: ${stem} resolves in its own egg`);
   assert.equal(source.stem,stem);

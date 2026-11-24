@@ -43,7 +43,7 @@ export function createNativeRegionAdd(world) {
     }
     if (!nil(old)) call('freeNativePetConstruction', old);
   }
-  // Rain pass (2026-11-03): a region add reads the region's fields only where
+  // Rain pass: a region add reads the region's fields only where
   // a value can have changed. index is the count +4 the caller has just read
   // or kept, rows and areas the vectors' DataViews it holds (null when it has
   // none); no code runs between those reads and these, so a reload would

@@ -118,7 +118,8 @@ def run(browser, origin, runtime, start=None, destination=None, with_pet=False):
         if with_pet:
             # Imported here: that check reads the original executable when it is imported.
             from tests.petz.check_browser_native_photo_formats import adopt, take
-            out['adopted'] = adopt(page, poll, tick, 'Camera'); take(page, poll)
+            from tests.petz.built_pets import names
+            out['adopted'] = adopt(page, poll, tick, names()['adopted']); take(page, poll)
             assert native(page, HAS_PHOTO), out
         else:
             if start: go(start)

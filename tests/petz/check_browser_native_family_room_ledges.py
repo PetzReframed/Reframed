@@ -1,7 +1,7 @@
 """Family Room ledges and scenery look-at targets, on the production page.
 
-The saved test male cat with the saved test female dog (--pets mixed, the default) or the
-saved test cat pair (--pets cats; read-only copies, fresh browser storage) start through the
+The built test male cat with the built test female dog (--pets mixed, the default) or the
+built test cat pair (--pets cats; made for the run, fresh browser storage) start through the
 original Intro and are admitted from the Case into the Family Room. (A cat pair can
 conceive, and its Hart announcement, Sprite_Hart, then updates in the room; a cat and a dog
 do not mate.) The world
@@ -23,7 +23,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets, ASSET_ROOT
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
-from tests.petz.check_browser_native_scene_soak import Session, PAIRS, Fault
+from tests.petz.check_browser_native_scene_soak import Session, PAIRS, Fault, build_session_pets, built_pets_folder
 
 SCENERY = (0xc6c, 0xc70, 0xc74, 0xc78, 0xc7c)
 LEDGE_STATES = (19, 47, 48)
@@ -39,7 +39,7 @@ LOOK = """async(R,C,G,offset)=>{const {isNativeBreedVtable}=await import('/petz/
 
 def soak(browser, origin, runtime, pets, updates, log):
     out = {'runtime': runtime, 'states': Counter(), 'looks': Counter(), 'aims': Counter(), 'pointed': Counter(), 'fault': None}
-    session = Session(browser, origin, runtime, pets, log)
+    session = Session(browser, origin, runtime, [row['file'].name for row in build_session_pets(pets)], log)
     try:
         if session.state()['area'] != 'Family Room': session.go('Family Room')
         session.admit_all(len(pets)); session.rest(); out['runtime'] = session.runtime
@@ -73,7 +73,9 @@ def main():
     parser.add_argument('--updates', type=int, default=3000)
     parser.add_argument('--assets-dir', type=Path, default=ASSET_ROOT)
     parser.add_argument('--report', type=Path)
+    parser.add_argument('--out', type=Path, help='folder for the pets built for the run (default local/built-pets)')
     args = parser.parse_args()
+    if args.out: built_pets_folder(args.out / 'pets')
     base = handler_for(load_project_assets(args.assets_dir), application_bundle_root=args.assets_dir / 'native-application', runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
 
     class Handler(base):

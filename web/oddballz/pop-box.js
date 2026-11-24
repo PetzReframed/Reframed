@@ -4,8 +4,11 @@ import {drawOddballzFrame} from './playpen.js';
 import {drawOddballzJackHead} from './jack-head.js';
 import {oddballzPopBoxList,oddballzPopBoxTracks} from './pop-box-tunes.js';
 import {oddballzCreatureFor,recordOddballzCreatures,tellOddballzCreatures} from './units.js';
+import {oddballzCopiesOf,oddballzLinkedOf,oddballzToyInMind} from './toy-copies.js';
 
 const word=n=>n<<16>>16;
+// Port addition (toy-copies.js): the box's Head. The original has one (type 37); among copies each box has its own.
+const headOf=(box,w)=>oddballzLinkedOf(box)??w.resolveSprite(37);
 const draw=(w,n)=>word(w.random.next())%n;
 const songLimits=[100,300,600];
 
@@ -53,7 +56,7 @@ export function resetOddballzPopBoxHead(box,w){
  leavePanel(box);
  box.field7fc7=0;box.field7fc9=0;box.field7fcf=1;box.field7fd3=0;box.field7fd1=0;
  stopOddballzPhysicalSound(box);playOddballzPhysicalSound(box,57,w.shell);
- putOddballzPhysicalInLimbo(w.resolveSprite(37),1,w);
+ putOddballzPhysicalInLimbo(headOf(box,w),1,w);
  queueOddballzFilmstrip(box.player,'GrabbedA');
 }
 
@@ -61,7 +64,7 @@ function releaseHead(box,w){
  box.field7fd1=0;box.field7fd3=1;stopOddballzPhysicalSound(box);playOddballzPhysicalSound(box,56,w.shell);
  box.field7f81=word(box.middle.x+10);box.field7f89=box.middle.y;box.field7fad=1;
  box.field7f99=20;box.field7f91=-1.570796326794895;
- const head=w.resolveSprite(37);putOddballzPhysicalInLimbo(head,0,w);
+ const head=headOf(box,w);putOddballzPhysicalInLimbo(head,0,w);
  setOddballzSpriteRect(head,box.rect,w.stage);tellOddballzCreatures(w,119);recordOddballzCreatures(w,119,-1);
 }
 
@@ -144,7 +147,7 @@ function handEdges(box,w,edge){
  }else if(edge.enteredHolder){
   Object.assign(box.clampRect,{left:0,right:0,top:0,bottom:0});initializeJackHead(box,w.random);
   stopOddballzPhysicalSound(box);playOddballzPhysicalSound(box,99,w.shell);
-  w.cursor(0,0);tellOddballzCreatures(w,110);putOddballzPhysicalInLimbo(w.resolveSprite(37),1,w);
+  w.cursor(0,0);tellOddballzCreatures(w,110);putOddballzPhysicalInLimbo(headOf(box,w),1,w);
  }else if(edge.dropped||edge.droppedRight||(!box.was.field7e47&&box.field7e47)){
   if(!box.field7fd1){clearOddballzFilmstrip(p);queueOddballzFilmstrip(p,box.field7fd3?'DroppedC':box.field7fd5?'DroppedA':'DroppedB');}
   box.field7fd5=0;
@@ -176,7 +179,7 @@ export function tickOddballzPopBox(box,w){
  const rect=stepOddballzFilmstrip(box.player,box.rect);
  if(rect||moved){
   setOddballzSpriteRect(box,rect??box.rect,w.stage);
-  w.resolveSprite(37).updateFrame(box.rect,{left:box.field7f73,top:box.field7f75,right:box.field7f77,bottom:box.field7f79},box.field7f7d+box.field7f7b);
+  headOf(box,w).updateFrame(box.rect,{left:box.field7f73,top:box.field7f75,right:box.field7f77,bottom:box.field7f79},box.field7f7d+box.field7f7b);
  }
  if(box.field7fd1&&box.player.current===box.player.strip.named('PopA1').index)releaseHead(box,w);
  continueList(box,w);
@@ -187,7 +190,7 @@ export function tickOddballzPopBox(box,w){
 export function drawOddballzPopBox(box,w,surface,clear,originX=0,originY=0){
  drawOddballzFrame(surface,box.player.strip.frames[box.player.current],box.rect.left-originX,box.rect.top-originY,clear);
  if(box.field7fd3){
-  if(!box.field7fad)drawOddballzJackHead(w.resolveSprite(37),surface,w.scene.colours,originX,originY);
+  if(!box.field7fad)drawOddballzJackHead(headOf(box,w),surface,w.scene.colours,originX,originY);
   box.field7fad=0;
  }
 }
@@ -197,8 +200,11 @@ export function drawOddballzPopBox(box,w,surface,clear,originX=0,originY=0){
 // One record for a box: the Repeat mode the panel gave (none until a panel has opened: the original), whether the
 // playing tune was started from the panel (driven), the count to the list's next start, the press being watched, and
 // the row of an unticked tune the panel is letting the player hear (cursor: the list's selected row meanwhile).
-const panels=new WeakMap();
-const panelOf=box=>{let s=panels.get(box);if(!s)panels.set(box,s={mode:'off',driven:false,wait:0,press:null,cursor:null});return s;};
+// Repeat is one setting for every Pop Box of a playpen, as it is for every Music Box of Petz 5: the mode the panel
+// gave last is kept for the playpen (repeats), each box's record holds it, and a box whose record is made later
+// starts with it.
+const panels=new WeakMap(),repeats=new WeakMap();
+const panelOf=(box,w)=>{let s=panels.get(box);if(!s)panels.set(box,s={mode:repeats.get(w)??'off',driven:false,wait:0,press:null,cursor:null});return s;};
 // The hand, Snow and the Shelf take the box back from the panel's list: what plays next is the original's.
 function leavePanel(box){const s=panels.get(box);if(s){s.driven=false;s.wait=0;s.cursor=null;}}
 
@@ -210,7 +216,7 @@ function leavePanel(box){const s=panels.get(box);if(s){s.driven=false;s.wait=0;s
 // from the Shelf open nothing.
 export const POP_BOX_CLICK_UPDATES=15,POP_BOX_CLICK_PIXELS=4;
 function watchPress(box,w,edge){
- const s=panelOf(box);
+ const s=panelOf(box,w);
  if(edge.leftHolder||edge.enteredHolder||edge.dropped||edge.droppedRight||edge.grabbed||edge.grabbedRight)leavePanel(box);
  if(edge.grabbed&&!edge.leftHolder&&!edge.enteredHolder)s.press={x:w.shell.x[0],y:w.shell.y[0],updates:0};
  const press=s.press;
@@ -218,7 +224,7 @@ function watchPress(box,w,edge){
  const near=Math.abs(w.shell.x[0]-press.x)<=POP_BOX_CLICK_PIXELS&&Math.abs(w.shell.y[0]-press.y)<=POP_BOX_CLICK_PIXELS;
  if(edge.dropped){
   s.press=null;
-  if(near&&box.holder===null)w.openPopBoxPanel?.();
+  if(near&&box.holder===null)w.openPopBoxPanel?.(box);
  }else if(!box.held||!near||++press.updates>POP_BOX_CLICK_UPDATES)s.press=null;
 }
 
@@ -233,7 +239,7 @@ function startFromPanel(box,w,slot=null){
  if(slot!==null)box.field7fcb=slot-1;
  startOddballzPopBoxSong(box,w);
  box.field7fd5=taken;songEvent(box,w);
- panelOf(box).driven=true;
+ panelOf(box,w).driven=true;
 }
 // Repeat. A tune always ends by the box's own routine above (Song Length: the lid and the head with event 119, the
 // armed box or the stop with 118; also the lid a creature opens by coming near an armed box). tuneEnded is told by
@@ -304,7 +310,7 @@ export function createOddballzPopBoxJukeboxControl(box,w){
  function snapshot(){
   const rows=list();
   if(!w.retail||!w.brain||!rows.length||inShelf())return {available:false};
-  const s=panelOf(box),at=s.cursor??box.field7fcb;
+  const s=panelOf(box,w),at=s.cursor??box.field7fcb;
   return {available:true,tracks:rows.map(row=>row.label),ticked:rows.map(row=>row.ticked),
    // A slot that is no row (a box not yet played holds 58 to 61 there: physical-owner.js) shows the first row.
    index:Number.isInteger(at)&&at>=0&&at<rows.length?at:0,
@@ -316,23 +322,33 @@ export function createOddballzPopBoxJukeboxControl(box,w){
  }
  // The preview of an unticked row plays on the creature's sound owner: the next start from the panel ends it.
  function endPreview(){
-  const s=panelOf(box);
+  const s=panelOf(box,w);
   if(s.cursor===null)return;
   s.cursor=null;w.cat?.sound?.stop?.();
  }
+ // Among several Pop Boxes a command is this box's turn, as its update is (world.js toyTurn): what it tells the
+ // creatures is then known to come from this box.
  function command(action,index){
+  if(!oddballzCopiesOf(w,20))return run(action,index);
+  const turn=w.toyTurn;
+  w.toyTurn=box;
+  try{return run(action,index);}finally{w.toyTurn=turn;}
+ }
+ function run(action,index){
   const now=snapshot();
   if(!now.available)return now;
   if(action==='repeat'){
    if(!REPEAT[index])throw RangeError('Invalid Pop Box repeat.');
-   panelOf(box).mode=REPEAT[index];return snapshot();
+   repeats.set(w,REPEAT[index]);
+   for(const each of oddballzCopiesOf(w,20)??[box])panelOf(each,w).mode=REPEAT[index];
+   return snapshot();
   }
   const rows=list(),count=rows.length;
   if(action==='select'){
    if(!Number.isInteger(index)||index<0||index>=count)throw RangeError('Invalid Pop Box tune.');
    if(!rows[index].ticked){
     if(box.holder===null&&!inHand())halt();
-    panelOf(box).cursor=index;
+    panelOf(box,w).cursor=index;
     w.shelfSound?.previewPopBoxTune(rows[index].filename,w.cat?.sound);
     return snapshot();
    }
@@ -355,5 +371,16 @@ export function createOddballzPopBoxJukeboxControl(box,w){
   }else throw TypeError('Unknown Pop Box control.');
   return snapshot();
  }
- return Object.freeze({snapshot,command});
+ // leave: the window goes to another box; a row of this box that was being heard is heard no longer.
+ return Object.freeze({snapshot,command,leave:endPreview});
+}
+// Port addition (toy-copies.js), for several Pop Boxes. The box's tune events carry no box (116 to 120 name the
+// type), and a creature's singing ends on 118, "a tune stopped". With one box that is its tune. With several, a
+// creature is told 118 by the box it has in mind (the one that last told it something), or by any box once that one
+// plays no tune: another box's stop does not end the singing to a box that still plays. Answers whether the creature
+// is told. world.js asks only while a box of several has its turn, never for the one box.
+export function oddballzPopBoxTells(cat,box,event){
+ if(event!==118)return true;
+ const mine=oddballzToyInMind(cat,20);
+ return mine===undefined||mine===box||!mine.field7fc7;
 }

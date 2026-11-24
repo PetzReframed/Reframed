@@ -27,8 +27,9 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
 from tests.petz.native_dialog_geometry import check_dialog_geometry
+from tests.petz.built_pets import names
 
-NAME, OWNER, TYPED = 'Whiskers', 'Tester', 'Whis/kers'
+OWNER = 'Tester'
 # Breeds whose LnZ carries clothing rows: four [Flat Clothing] sweaters and the
 # Chinchilla Persian's [Add Clothing] bow.
 CLOTHED = ('Bulldog', 'Chihuahua', 'Poodle', 'Scottie', 'Chinchilla Persian')
@@ -72,6 +73,8 @@ class StrayRace(Exception):
 def adopt(browser, origin, breed, stray, worker=False, after=None, random_name=False, screenshot=None):
     """after(page, poll, tick, clothing), if given, runs in the Family Room once the adoption is
     saved, before the context closes; its result is reported as 'after'."""
+    # The pet's name is the role 'adopted' (tests/petz/test-pets.js); it is typed with a '/' the edit filter drops.
+    NAME = names()['adopted']; TYPED = NAME[:3] + '/' + NAME[3:]
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     try:
         page = context.new_page()

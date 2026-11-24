@@ -5,7 +5,7 @@
 //
 // DIR is the folder holding the reference flac program (default: PETZ_FLAC_TOOLS), as PETZ_JXL_TOOLS names cjxl's.
 // For every different PCM sound under resources/petz (with --oddballz, resources/oddballz too) that the project packs,
-// a .wav file or the .wav that one of the tree's .flac files rebuilds with its record (asset-layout.md, Sounds):
+// a .wav file or the .wav that one of the tree's .flac files rebuilds with its record (formats/asset-layout.md, Sounds):
 //   1. `flac -8 --no-padding --no-seektable` encodes the sound's samples (a plain WAV of them in a temporary folder);
 //      the project's unpacker must rebuild the .wav byte for byte from that stream and the project's recipe;
 //   2. `flac -t` must accept the stream the project's own encoder wrote.

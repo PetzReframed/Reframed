@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {createBrowserCheatPets} from '../../web/petz/browser-cheat-pets.js';
 import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js';
@@ -20,7 +21,7 @@ import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web
 // GUIDs come from a fixed random source in both, so the durable pregnancy
 // saves must be byte for byte the same.
 const launchDay={currentMilliseconds:new Date(2026,9,26,12).getTime(),previousMilliseconds:new Date(2026,9,25,12).getTime()};
-const retirement={async commitNativeWrite(intent){assert.equal(intent.kind,'write');assert.match(intent.relativePath,/^\\Adopted Petz\\(?:Pouncer|Jeep)\.pet$/);}};
+const retirement={async commitNativeWrite(intent){assert.equal(intent.kind,'write');assert.ok([BUILT_PETS.maleCat,BUILT_PETS.femaleCat].map(pet=>`\\Adopted Petz\\${pet.name}.pet`).includes(intent.relativePath),intent.relativePath);}};
 function prepare(context,owners){
  installNativeReproductionFixturePlatform(context,owners);Object.assign(owners.world,createBrowserUuidPlatform({crypto:{getRandomValues:bytes=>bytes.fill(0x5a)}}).hostServices);
  const {world}=owners,next=world.nextRandom;
@@ -42,13 +43,13 @@ function affinity(heap,info,guid){
 }
 test('Make pregnant equals natural conception for the same saved parents and random sequence; Love, Speed up and Finish then follow the native data',async context=>{
  let natural=null;
- await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,companionName:'Jeep',launchDay,afterLiveTicks:async owners=>{
+ await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,companionPet:BUILT_PETS.femaleCat,launchDay,afterLiveTicks:async owners=>{
   const draws=prepare(context,owners),{world,actor,companionActor:mother}=owners,writes=[],start=draws();
   assert.equal(Number(await drive(createNativePetMating(world).mate(actor,mother),writes))&255,1);
   natural={writes,draws:draws()-start,...fields(mother.execution.field4b64)};context.diagnostic(JSON.stringify({natural:{...natural,writes:writes.map(w=>({path:w.path,bytes:w.bytes.length}))}}));return retirement;
  }});
  if(!natural)return;
- await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,companionName:'Jeep',launchDay,afterLiveTicks:async owners=>{
+ await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,companionPet:BUILT_PETS.femaleCat,launchDay,afterLiveTicks:async owners=>{
   const draws=prepare(context,owners),{world,heap,actor:male,companionActor:female,petRegistry,descriptor}=owners,writes=[],start=draws();
   const api=createBrowserCheatPets(world,{pets:petRegistry,manager:{actors:[male,female],actorCount:2},drive:iterator=>drive(iterator,writes)});
   const rows=api.snapshot(),him=rows.find(r=>!r.female),her=rows.find(r=>r.female);
@@ -83,7 +84,7 @@ test('Make pregnant equals natural conception for the same saved parents and ran
 
 
 test('Stop pregnancy and Swap sex retire real conception owners and persist both sex fields through native save/readback',async context=>{
- await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,companionName:'Jeep',launchDay,afterLiveTicks:async owners=>{
+ await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,companionPet:BUILT_PETS.femaleCat,launchDay,afterLiveTicks:async owners=>{
   const draws=prepare(context,owners),{world,heap,actor:male,companionActor:female,petRegistry}=owners,writes=[];
   const api=createBrowserCheatPets(world,{pets:petRegistry,manager:{actors:[male,female],actorCount:2},drive:iterator=>drive(iterator,writes)}),rows=api.snapshot(),him=rows.find(r=>!r.female),her=rows.find(r=>r.female),info=female.execution.field4b64;
   const own=info.field5bbb4,ancestry=heap.bytes(own).slice(),genome=heap.bytes(info.field5bb88).slice(),spay=info.flag5bbb1;
@@ -99,7 +100,7 @@ test('Stop pregnancy and Swap sex retire real conception owners and persist both
 });
 
 test('chosen litter sizes save and deserialize precisely the constructed unborn owners',async context=>{
- for(const litterSize of[1,2,3,4])await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,companionName:'Jeep',launchDay,afterLiveTicks:async owners=>{
+ for(const litterSize of[1,2,3,4])await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,companionPet:BUILT_PETS.femaleCat,launchDay,afterLiveTicks:async owners=>{
   prepare(context,owners);const {world,heap,actor:male,companionActor:female,petRegistry}=owners,writes=[];
   const api=createBrowserCheatPets(world,{pets:petRegistry,manager:{actors:[male,female],actorCount:2},drive:iterator=>drive(iterator,writes)}),rows=api.snapshot(),him=rows.find(r=>!r.female),her=rows.find(r=>r.female);
   await api.apply({action:'make-pregnant',petId:him.id,partnerId:her.id,litterSize});const info=female.execution.field4b64;

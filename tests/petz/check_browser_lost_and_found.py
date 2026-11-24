@@ -33,6 +33,7 @@ from tests.petz.native_manual_save import save_petz
 from tests.petz.check_browser_native_options import menu, start as start_anywhere
 from tests.petz.check_browser_native_goto import AREA
 from tests.petz.check_browser_rehoming import start, adopt, hold, to_adoption_center, ROSTER
+from tests.petz.built_pets import names
 
 OUT = Path('local/lost-and-found')
 PANEL = '[data-browser-options="cheat"]'
@@ -71,47 +72,49 @@ def run(browser, origin, runtime):
     OUT.mkdir(parents=True, exist_ok=True)
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     result = {'runtime': runtime}
+    # The names of the two cats the check adopts, by role (tests/petz/test-pets.js ADOPTION_NAMES).
+    first, second = names()['adopted'], names()['secondAdopted']
     shot = lambda name: page.screenshot(path=str(OUT / f'{runtime}-{name}.png'))
     try:
         page, errors, poll, tick = start(context, origin, runtime)
         assert ('worker' if application_worker(page) else 'main') == runtime
         wait = lambda n=20: poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + n)
-        adopt(page, poll, tick, 'Calico', 'Biscuit', 'Owner Alpha')
-        biscuit = native(page, PET, 'Biscuit')
+        adopt(page, poll, tick, 'Calico', first, 'Owner Alpha')
+        first_state = native(page, PET, first)
 
         # Set need: neglect (biorhythm 7) to the cat's own runaway limit while it is out.
         panel = page.locator(PANEL)
         settled = lambda: poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
         menu(page, '^Cheat Options'); panel.wait_for(state='visible', timeout=60000); settled()
         select = panel.get_by_label('Pet', exact=True)
-        select.select_option(next(o['value'] for o in select.evaluate("e=>[...e.options].map(o=>({value:o.value,text:o.textContent}))") if o['text'] == 'Biscuit'))
-        panel.get_by_label('Need', exact=True).select_option('7'); panel.get_by_label('Need value (0–100)', exact=True).fill(str(biscuit['limit']))
+        select.select_option(next(o['value'] for o in select.evaluate("e=>[...e.options].map(o=>({value:o.value,text:o.textContent}))") if o['text'] == first))
+        panel.get_by_label('Need', exact=True).select_option('7'); panel.get_by_label('Need value (0–100)', exact=True).fill(str(first_state['limit']))
         # The button follows the panel's last snapshot (the game ready, the chosen pet out in the room) and the typed
         # value (enabled in browser-options-panels.js, run on a change, an input and around an action). Nothing
         # enables it later, so a click that times out reports what the panel holds instead of waiting longer.
         try: panel.get_by_role('button', name='Set need', exact=True).click()
-        except Exception as error: raise AssertionError({'setNeed': panel.evaluate(CONTROLS), 'pet': biscuit}) from error
+        except Exception as error: raise AssertionError({'setNeed': panel.evaluate(CONTROLS), 'pet': first_state}) from error
         settled()
         assert panel.locator('[role=alert]').inner_text() == ''
         panel.get_by_role('button', name='Close', exact=True).last.click(); panel.wait_for(state='detached')
         wait()
 
         to_adoption_center(page, poll, tick)
-        adopt(page, poll, tick, 'Siamese', 'Pepper', 'Owner Alpha')  # puts Biscuit away
-        away = native(page, PET, 'Biscuit')
-        assert away['id'] not in native(page, WHERE) and away['neglect'] == biscuit['limit'] and away['history'] == 0, away
+        adopt(page, poll, tick, 'Siamese', second, 'Owner Alpha')  # puts the first cat away
+        away = native(page, PET, first)
+        assert away['id'] not in native(page, WHERE) and away['neglect'] == first_state['limit'] and away['history'] == 0, away
         to_adoption_center(page, poll, tick)
         wait(30)
-        recorded = native(page, PET, 'Biscuit')
+        recorded = native(page, PET, first)
         assert recorded['stamp'] != [0] * 16, 'the board refresh ran the runaway test and recorded the date (already while the cat was out)'
         assert native(page, BOARD)['names'] == [], 'not on the board the same day'
         result['recorded'] = recorded['stamp']
-        result['yesterday'] = native(page, YESTERDAY, 'Biscuit')
+        result['yesterday'] = native(page, YESTERDAY, first)
         for _ in range(200):
             wait(5)
             if native(page, BOARD)['names']: break
         board = native(page, BOARD)
-        assert board['names'] == ['Biscuit'] and not board['open'], board
+        assert board['names'] == [first] and not board['open'], board
         shot('board-before')
 
         hold(page, poll, tick, board['small'][0], False); wait(5)
@@ -146,15 +149,15 @@ def run(browser, origin, runtime):
         shot('question')
         answer('No', mouse=True)
         assert native(page, BOARD)['open'], 'the large board stays open after No'
-        assert native(page, PET, 'Biscuit') == recorded | {'stamp': result['yesterday']}, 'No changes nothing'
+        assert native(page, PET, first) == recorded | {'stamp': result['yesterday']}, 'No changes nothing'
         ask(); answer('No')
-        assert native(page, BOARD)['open'] and native(page, PET, 'Biscuit') == recorded | {'stamp': result['yesterday']}, 'No from the keyboard changes nothing'
+        assert native(page, BOARD)['open'] and native(page, PET, first) == recorded | {'stamp': result['yesterday']}, 'No from the keyboard changes nothing'
         ask(held=True); answer('Yes', mouse=True)
-        back = native(page, PET, 'Biscuit')
-        assert back['neglect'] == biscuit['limit'] // 2 and back['history'] == 1 and back['stamp'] == [0] * 16 and back['limit'] == biscuit['limit'], back
+        back = native(page, PET, first)
+        assert back['neglect'] == first_state['limit'] // 2 and back['history'] == 1 and back['stamp'] == [0] * 16 and back['limit'] == first_state['limit'], back
         result['readopted'] = back
         board = native(page, BOARD)
-        assert board['open'] and board['names'] == ['Biscuit'], 'the open large board keeps the picture'
+        assert board['open'] and board['names'] == [first], 'the open large board keeps the picture'
         shot('after-yes')
 
         # Close the large board (a press on it away from the pictures): the refresh drops the cat.
@@ -168,14 +171,14 @@ def run(browser, origin, runtime):
         page.close(); errors.clear()
         page, errors, poll, tick = start_anywhere(context, origin, runtime)
         wait = lambda n=20: poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + n)
-        assert sorted(native(page, ROSTER)) == ['Biscuit', 'Pepper'], native(page, ROSTER)
+        assert sorted(native(page, ROSTER)) == [first, second], native(page, ROSTER)
         result['reloadArea'] = native(page, AREA)
         wait(30)
-        reloaded = native(page, PET, 'Biscuit')
+        reloaded = native(page, PET, first)
         assert reloaded['neglect'] == back['neglect'] and reloaded['history'] == 1 and reloaded['stamp'] == [0] * 16, reloaded
         admit_native_case_pet(page, poll, reloaded['id'])
         assert page.locator('[role=dialog][data-native-dialog-id="180"]').count() == 0 and reloaded['id'] in native(page, WHERE)
-        assert sorted(native(page, ROSTER)) == ['Biscuit', 'Pepper']
+        assert sorted(native(page, ROSTER)) == [first, second]
         if result['reloadArea'] != 'Adoption Center': to_adoption_center(page, poll, tick)
         wait(30)
         assert native(page, BOARD)['names'] == []

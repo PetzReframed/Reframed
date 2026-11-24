@@ -1,4 +1,4 @@
-// The Oddballz bundle's packets (docs oddballz.md "The packets of a start"): the many small items every start reads
+// The Oddballz bundle's packets (docs oddballz/formats-and-bundle.md "The packets of a start"): the many small items every start reads
 // travel in a few files in Petz 5's packet form (web/shared/browser-packet-form.js 'PZJF'; written by
 // tools/oddballz/assets/bundle.py _pack with tools/petz/bundle_jxl.py form), and the page's reader
 // (web/oddballz/bundle.js) asks for a packet once, rebuilds it and cuts each item out, checked against its own row.

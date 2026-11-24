@@ -1,5 +1,5 @@
 """Real roster smoke for the browser-only neglect interval ledger.
-Imports a read-only fixture, admits it through the Case, then travels to the
+Imports a male cat built for the run, admits it through the Case, then travels to the
 Adoption Center to put it away. Uses real elapsed seconds, never a clock jump.
 """
 import argparse, hashlib, json, threading, time
@@ -8,7 +8,6 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz import check_browser_native_scene_soak as soak
-from tests.petz.fixture_pets import fixture_pet_path
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_snow_decoration import close_observed
 from tests.petz.native_application_context import native
@@ -21,12 +20,12 @@ LEDGER = "()=>{const key=Object.keys(localStorage).find(k=>k.endsWith(':neglect-
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime',choices=['main','worker'],default='worker')
-    parser.add_argument('--pet',type=Path,default=fixture_pet_path('Pouncer'))
     parser.add_argument('--out',type=Path,default=ROOT/'local/general-options-integrated')
     args=parser.parse_args();out=args.out/('neglect-'+args.runtime);out.mkdir(parents=True,exist_ok=True)
-    sources=sorted((ROOT/'web').rglob('*.js'))+[args.pet,Path(__file__)]
+    pet=soak.build_session_pets(['maleCat'],out/'pets')[0]['file'] # the male cat is built for the run and imported from here
+    sources=sorted((ROOT/'web').rglob('*.js'))+[pet,Path(__file__)]
     pin=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
-    before=pin();evidence={'runtime':args.runtime,'pet':str(args.pet)}
+    before=pin();evidence={'runtime':args.runtime,'pet':pet.name}
     def record(stage,**values):
         evidence.update(values);(out/'evidence.json').write_text(json.dumps(evidence,indent=2));print(json.dumps({'stage':stage,**values}),flush=True)
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False})
@@ -38,9 +37,8 @@ def main():
         with sync_playwright() as p:
             browser=p.chromium.launch(channel='msedge',headless=True)
             try:
-                soak.ADOPTED=args.pet.parent
-                session=soak.Session(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,[args.pet.name],lambda x:print(x,flush=True))
-                page=session.page;name=args.pet.stem
+                session=soak.Session(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,[pet.name],lambda x:print(x,flush=True))
+                page=session.page;name=pet.stem
                 if native(page,AREA)!='Family Room':travel(page,session.poll,session.tick,'global66ab54',0x3ca4,'Family Room')
                 deadline=time.monotonic()+90
                 while time.monotonic()<deadline:

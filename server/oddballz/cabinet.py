@@ -1,6 +1,6 @@
 """Microsoft cabinet files (signature "MSCF", format version 1.3), as the downloadable Oddballz eggs (.esp) come.
 
-Written from the format's public description (Microsoft's cabinet file format specification; the docs' oddballz.md
+Written from the format's public description (Microsoft's cabinet file format specification; the docs' oddballz/scope-and-assets.md
 names it): a header (CFHEADER), one entry per folder (CFFOLDER), one per file (CFFILE), then each folder's data blocks
 (CFDATA). A folder is one compressed stream cut into blocks; its files lie in it one after another. With MSZIP each
 block holds "CK" and a deflate stream of at most 32,768 bytes of output whose copies may reach back into the earlier

@@ -3,7 +3,7 @@ Library "explode" decoder their files are packed with.
 
 A volume is a 255-byte header, the packed files one after another, a directory table and a file table. Every volume
 of a split archive carries the whole table of contents; a file that spans volumes continues right after the next
-volume's header. Layout facts were established on the Oddballz disk (the docs' oddballz.md gives the fields and
+volume's header. Layout facts were established on the Oddballz disk (the docs' oddballz/scope-and-assets.md gives the fields and
 what was checked); the reader refuses anything it does not recognise instead of guessing.
 
 The bytes are untrusted: counts and sizes are bounded, every offset is checked, the decoder stops at the size the
@@ -33,7 +33,7 @@ class ArchiveError(ValueError):
 # A stream is two bytes (0 = literals as plain bytes, 1 = literals in a fixed prefix code; 4, 5 or 6 = the low bits of
 # a distance) and then bits, least significant first: 0 + a literal, or 1 + a length code + a distance code. The three
 # prefix codes are fixed; their code lengths per symbol are below, as the published description of the format gives
-# them (the docs' oddballz.md names it). Codes are canonical, sent most significant bit first and inverted.
+# them (the docs' oddballz/scope-and-assets.md names it). Codes are canonical, sent most significant bit first and inverted.
 
 LENGTH_BITS = (2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 7, 7)
 LENGTH_BASE = (3, 2, 4, 5, 6, 7, 8, 9, 10, 12, 16, 24, 40, 72, 136, 264)

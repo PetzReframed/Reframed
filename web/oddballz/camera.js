@@ -64,9 +64,11 @@ function fillOddballzPhoto(world,surface,left,top,background,fill){
 // nameTags (port addition, the Name tags box of the Photo dialog, shared/browser-photo-options.js): the photo of a named
 // creature is made taller at its top until its name tag has room above the head, and says where the tag goes
 // (surface.tag, name-tags.js; the page lays it over the photo's colours). The egg's photo has none.
-// subject (port addition, units.js): the creature unit photographed when several are out; the world itself with one.
+// subject (port addition, units.js): the creature unit photographed when several are out; with one, the first unit,
+// which is the world itself until it has a view of its own (a second creature, or a copy of a toy: the toy the
+// creature holds is then found by the creature's lookup, toy-copies.js).
 export function renderOddballzPhoto(world,options={}){
- const unit=options.subject??world,{scene}=world,{cat}=unit;
+ const unit=options.subject??world.allUnits?.[0]??world,{scene}=world,{cat}=unit;
  const clear=scene.colours.index(253),{background=false,fill=scene.colours.index(245),clock=world}=options;
  if(cat.sm.state===0x54){
   const egg=unit===world?world.resolveSprite(14):unit.egg,player=egg.player,frame=player.strip.frames[player.current];
@@ -104,7 +106,9 @@ function drawOddballzPhotoSubject(world,surface,bounds,{cat,catRect,behind,inFro
  frame.point={x:catRect.left-bounds.left,y:catRect.top-bounds.top};
  if(cat.attachedType){
   frame.attachedBall=cat.attachedBall;
-  frame.drawAttachment=()=>drawPhysical(world.resolveSprite(cat.attachedType));
+  // Port addition (units.js, toy-copies.js): the sprite the creature's attach took, where it is known: its own eye
+  // or its own copy of a toy, which the room's lookup by type does not tell from another creature's.
+  frame.drawAttachment=()=>drawPhysical(cat.attachedSprite?.type===cat.attachedType?cat.attachedSprite:world.resolveSprite(cat.attachedType));
  }
  drawOddballzBallzFrame(surface,cat.being.scene,frame,lightsOn,clock);
  if(inFront)drawPhysical(inFront);
@@ -120,7 +124,12 @@ export function renderOddballzGroupPhoto(world,units,options={}){
   const frame=egg.player.strip.frames[egg.player.current],{left,top}=egg.rect;
   return {unit,sprite:egg,frame,bounds:{left,top,right:left+frame.width,bottom:top+frame.height}};
  });
- const bounds=parts.map(part=>part.bounds).reduce(union);
+ // The photo is of the playpen: the common rectangle is held to the stage, so a creature or an egg that is partly
+ // or wholly past an edge (thrown, carried there, on its way into the funnel) does not make the photo larger than
+ // the playpen; what lies outside is not in the picture. With nothing inside the stage the rectangle stays as it is.
+ const all=parts.map(part=>part.bounds).reduce(union),{width,height}=world.stage;
+ const inside={left:Math.max(0,all.left),top:Math.max(0,all.top),right:Math.min(width,all.right),bottom:Math.min(height,all.bottom)};
+ const bounds=inside.left<inside.right&&inside.top<inside.bottom?inside:all;
  // The first pass gives every tag its room above the heads; the second places them in the photo as it then is.
  const tagged=options.nameTags===true?parts.filter(part=>!part.frame):[];
  for(const part of tagged)oddballzPhotoTag(world,part.catRect,bounds,part.unit);

@@ -1,4 +1,4 @@
-// Port addition (docs oddballz.md, "Several creatures out"). The original was written with a count of creatures (shell
+// Port addition (docs oddballz/several-creatures-out.md, "Several creatures out"). The original was written with a count of creatures (shell
 // +40c) and never run with more than one: outside the Cat's own code everything speaks to the one global Cat
 // (DAT_11d8_82d8). Here a creature with what is its own (its egg sprite, its Brain tables, its shape percentages) is a
 // unit, and the Cat's routines, which all take the world, are given a view of the world instead: an object whose
@@ -11,6 +11,7 @@
 // creature's routines hold that creature's view, and w.cat, w.egg, w.event(n) there are its own.
 // The tests load this module from a file; a browser never does.
 const GUARDED=import.meta.url.startsWith('file:');
+import {oddballzHolds,oddballzToyFor} from './toy-copies.js';
 // The world's own words that a creature's routines write (the hand's claim in pointer.js, states.js, cat-attachment.js
 // and the egg; the grab wait; the Light Switch pressed by a creature). An assignment through a view would make a
 // field on the view and leave the world's as it was, so on a view these three pass on to the world.
@@ -70,7 +71,7 @@ export function oddballzCreatureFor(w,toy){
  // An eye's creature, also while that creature is home in its egg and its unit not in play.
  if(toy?.eyeCat&&w.allUnits?.length>1){const unit=w.allUnits.find(made=>made.cat===toy.eyeCat);if(unit)return unit;}
  if(units.length===1||!toy)return units[0];
- for(const unit of units){const cat=unit.cat;if(cat.attachedType===toy.type||toy.holder===cat||toy.eyeCat===cat)return unit;}
+ for(const unit of units){const cat=unit.cat;if(oddballzHolds(cat,toy)||toy.holder===cat||toy.eyeCat===cat)return unit;}
  let best=units[0],least=Infinity;const at=toy.middle;
  if(at)for(const unit of units){
   const cat=unit.cat;if(!cat.shown)continue;
@@ -88,8 +89,23 @@ export function oddballzOfType(w,type,found){
   const eyes=(w.allUnits??units).map(unit=>unit.cat.eyes?.[type-12]).filter(Boolean);
   return eyes.length?eyes:[found];
  }
- if(units.length<2||(type!==8&&type!==14))return [found];
+ if(type!==8&&type!==14){
+  // Port addition (toy-copies.js): every sprite of a toy type that has copies, and every ray, Quark or Snow where
+  // the copies of their toy have one each (world.companions); the one sprite of a type otherwise.
+  const made=w.toys?.get(type)??w.companions?.get(type);
+  return made!==undefined&&made.length>1?made:[found];
+ }
+ if(units.length<2)return [found];
  return units.map(unit=>type===8?unit.cat:unit.egg);
+}
+// Every creature's eye of one side (type 12 or 13), whether its creature is in play or home, once a second unit is
+// made: what the Snow and the ray look through for the eye they meet (snow-collision.js, raygun.js), where the
+// original looks up its one eye of that type. Nothing with one unit, or in a playpen without eyes: the caller's own
+// lookup then finds the eye as before.
+export function oddballzEyesOf(w,type){
+ if(!(w.allUnits?.length>1))return null;
+ const eyes=w.allUnits.map(unit=>unit.cat.eyes?.[type-12]).filter(Boolean);
+ return eyes.length?eyes:null;
 }
 // The unit of a creature or an egg that such a scan met.
 export const oddballzUnitOf=(w,sprite)=>oddballzUnits(w).find(unit=>unit.cat===sprite||unit.egg===sprite)??oddballzCreatureFor(w,sprite);
@@ -157,6 +173,9 @@ export function createOddballzUnitLookup(world,unit){
   if(type===6&&unit.point)return unit.point;
   if(type===7&&unit.eyePoint)return unit.eyePoint;
   if(type===12||type===13){const eye=unit.cat.eyes?.[type-12];if(eye)return eye;}
+  // Port addition (toy-copies.js): among copies of a toy, the one this creature holds, has in mind or is nearest to.
+  // A type of one sprite, which every type is until a copy is made, is the world's answer as before.
+  if(world.copiedToys){const made=world.toys.get(type);if(made!==undefined&&made.length>1)return oddballzToyFor(unit.cat,made,oddballzUnits(world));}
   // No type answers with another creature: the scans over every type (the idle scan 1180:17f2 and the rest) must
   // never meet one (notice.js hands the creature it noticed to the two routines it uses directly).
   return world.resolveSprite(type);

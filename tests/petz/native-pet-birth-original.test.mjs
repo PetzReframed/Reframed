@@ -4,7 +4,10 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {runNativeOriginalPregnancyReload} from './native-pet-pregnancy-fixture.js';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
+// The parents are the test cat pair: their files are the only ones written while the newborns are in the mother's.
+const FATHER_FILE=`\\Adopted Petz\\${BUILT_PETS.maleCat.name}.pet`,MOTHER_FILE=`\\Adopted Petz\\${BUILT_PETS.femaleCat.name}.pet`;
 import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 import {installOriginalNurseryFixture} from './native-nursery-fixture.js';
 import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
@@ -37,8 +40,8 @@ a=load_project_assets();print(json.dumps(dict(nursery=native_nursery_resource_pa
  // separate file. The mother's PetzInfo writer embeds them (5bc10 children).
  const descendants=[],written=[];
  async function commitNativeWrite(intent){
-  assert.equal(intent.kind,'write');assert.match(intent.relativePath,/^\\Adopted Petz\\(?:Pouncer|Jeep)\.pet$/,'only parents are written while newborns remain in maternal care');written.push(intent.relativePath);
-  if(intent.relativePath==='\\Adopted Petz\\Jeep.pet'&&descendants.length){assert.equal(inspectPetAppearance(intent.bytes).payloadChecksumVerified,true);family={bytes:intent.bytes.slice(),savedAt:nowSeconds,children:descendants.map(row=>({...row,guid:row.guid.slice()}))};}
+  assert.equal(intent.kind,'write');assert.ok([FATHER_FILE,MOTHER_FILE].includes(intent.relativePath),'only parents are written while newborns remain in maternal care');written.push(intent.relativePath);
+  if(intent.relativePath===MOTHER_FILE&&descendants.length){assert.equal(inspectPetAppearance(intent.bytes).payloadChecksumVerified,true);family={bytes:intent.bytes.slice(),savedAt:nowSeconds,children:descendants.map(row=>({...row,guid:row.guid.slice()}))};}
   return parentCompletion.commitNativeWrite(intent);
  }
  async function finish(task){let step=task.next(),count=0;while(!step.done){assert.ok(++count<=12,'bounded native writes per operation');await commitNativeWrite(step.value);filesystem.mountFile({path:'C:\\Petz5'+step.value.relativePath,bytes:step.value.bytes,stat:{mtime:nowSeconds,ctime:nowSeconds}});step=task.next(true);}return step.value;}
@@ -50,7 +53,7 @@ a=load_project_assets();print(json.dumps(dict(nursery=native_nursery_resource_pa
  // Leak correction after 4d1270: copied pregnancy owners are retired, not abandoned.
  assert.deepEqual(unborn,[null,null,null,null]);assert.equal(info.field5bb94,null);assert.ok(info.field5bb90===null||info.field5bb90===0);assert.equal(world.global66a810.field4.fieldc,nursery.room);
  // Nursery pet transfer departs (virtual 0x6c) pets without children or newborn status.
- assert.throws(()=>heap.bytes(owners.actor),/freed/);assert.deepEqual(written,['\\Adopted Petz\\Pouncer.pet']);
+ assert.throws(()=>heap.bytes(owners.actor),/freed/);assert.deepEqual(written,[FATHER_FILE]);
  const noticeBytes=new Uint8Array(28),notices=[];while(messages.hostServices.peekMessageA(noticeBytes,null,0,0,1))notices.push(new DataView(noticeBytes.buffer).getUint32(4,true));assert.ok(notices.includes(0x863),'birth notification is posted to the actual owned message window');
  const children=[];for(let i=0;i<pregnancy.offspringCount;i++){
   const childInfo=info['field'+(0x5bc10+i*16).toString(16)];assert.ok(childInfo);
@@ -79,7 +82,7 @@ a=load_project_assets();print(json.dumps(dict(nursery=native_nursery_resource_pa
 // 4d96ac registers their rows, and the mother's first update restores them
 // in the Nursery through 4d1590. Only resources and stack providers are installed.
 async function restoreOriginalFamily(context,family,resources){let messages=null;const jobs=new Map(),written=[];try{
- await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,companionName:'Jeep',companionSavedBytes:family.bytes,companionSavedStat:{mtime:family.savedAt,ctime:family.savedAt},
+ await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,companionName:BUILT_PETS.femaleCat.name,companionSavedBytes:family.bytes,companionSavedStat:{mtime:family.savedAt,ctime:family.savedAt},
   createWindowHandle:({world,heap})=>{messages=createBrowserMessagePlatform(heap,{now:()=>123,getCursorPosition:()=>({x:0,y:0}),schedule:(fn,ms)=>{const id={};jobs.set(id,{fn,ms});return id;},cancel:id=>jobs.delete(id)});Object.assign(world,messages.hostServices);return messages.createWindow(()=>assert.fail('No dialog is expected during family restoration.'));},
   afterLiveTicks:async owners=>{
    const{world,heap,shell,area,filesystem,petRegistry,companionActor:mother,companionHeader}=owners,info=mother.execution.field4b64,n=family.children.length;
@@ -95,17 +98,17 @@ async function restoreOriginalFamily(context,family,resources){let messages=null
    installNativeReproductionFixturePlatform(context,owners);const nursery=await installOriginalNurseryFixture({...owners,source:resources,assert});
    for(const name of['PetChildFactory','PetChildRestoration','PetDelivery','PetUpdate'])world['getNative'+name+'StackBytes']??=(_actor,size)=>new Uint8Array(size).fill(0xa5);
    for(const name of['PetSavePreparation','PetRegistryIdentity','PetHistorySnapshot'])world['getNative'+name+'StackBytes']??=size=>new Uint8Array(size).fill(0xa5);
-   async function commitNativeWrite(intent){assert.equal(intent.kind,'write');assert.match(intent.relativePath,/^\\Adopted Petz\\(?:Pouncer|Jeep)\.pet$/,'restored newborns write no separate file');assert.equal(inspectPetAppearance(intent.bytes).payloadChecksumVerified,true);written.push(intent.relativePath);}
+   async function commitNativeWrite(intent){assert.equal(intent.kind,'write');assert.ok([FATHER_FILE,MOTHER_FILE].includes(intent.relativePath),'restored newborns write no separate file');assert.equal(inspectPetAppearance(intent.bytes).payloadChecksumVerified,true);written.push(intent.relativePath);}
    async function finish(task){let step=task.next(),count=0;while(!step.done){assert.ok(++count<=12,'bounded native writes per operation');await commitNativeWrite(step.value);const now=world.nextUnixTime();filesystem.mountFile({path:'C:\\Petz5'+step.value.relativePath,bytes:step.value.bytes,stat:{mtime:now,ctime:now}});step=task.next(true);}return step.value;}
    const update=createNativeWorldUpdate(shell,world),baseline=heap.stackDiagnostics();let ticks=0;
    try{while(ticks<8&&(mother.execution.field4bd0!==-1||world.global66a810.field4.fieldc!==nursery.room)){await finish(update.updateTask());ticks++;assert.deepEqual(heap.stackDiagnostics(),baseline);}}
    catch(error){context.diagnostic('Family restoration boundary after '+ticks+' updates; maternal phase '+mother.execution.field4bd0);throw error;}
-   assert.ok(ticks<8,'saved children restore within the bounded update window');assert.equal(world.global66a810.field4.fieldc,nursery.room);assert.throws(()=>heap.bytes(owners.actor),/freed/);assert.deepEqual(written,['\\Adopted Petz\\Pouncer.pet']);
+   assert.ok(ticks<8,'saved children restore within the bounded update window');assert.equal(world.global66a810.field4.fieldc,nursery.room);assert.throws(()=>heap.bytes(owners.actor),/freed/);assert.deepEqual(written,[FATHER_FILE]);
    const children=childInfos.map(childInfo=>{const child=pets().find(a=>heap.token(a.execution.field4b64)===heap.token(childInfo));assert.ok(child,'child actor is restored from the family file');
     assert.equal(child.execution.field4902&65535,mother.execution.field3694&65535);assert.equal(childInfo.flag5bbb2,1);assert.equal(child.execution.flag4917,1);assert.ok(nativePetzInfoTraits(childInfo.field9b0.field0)[8].field4<12,'dependent newborn branch');return child;});
    const noticeBytes=new Uint8Array(28),notices=[];while(messages.hostServices.peekMessageA(noticeBytes,null,0,0,1))notices.push(new DataView(noticeBytes.buffer).getUint32(4,true));assert.ok(!notices.includes(0x864),'no independence notice for dependent newborns');
    const freed=p=>{try{heap.bytes(p);return false;}catch{return true;}},destruction=createNativePetDestruction(world);
-   await finish(destruction.deletePetTask(children[0],1));assert.ok(freed(children[0]));if(!freed(mother))await finish(destruction.deletePetTask(mother,1));assert.ok(freed(mother));assert.ok(written.includes('\\Adopted Petz\\Jeep.pet'));
+   await finish(destruction.deletePetTask(children[0],1));assert.ok(freed(children[0]));if(!freed(mother))await finish(destruction.deletePetTask(mother,1));assert.ok(freed(mother));assert.ok(written.includes(MOTHER_FILE));
    for(const child of children.slice(1)){await finish(destruction.deletePetTask(child,1));assert.ok(freed(child));}
    world.assignWorldSceneReference(world.global66a810.field14,area);await finish(update.transitionOrPauseTask());assert.equal(world.global66a810.field4.fieldc,area);assert.equal(nursery.nursery.diagnostics().outstandingLoads,0);assert.equal(nursery.box.diagnostics().outstandingLoads,0);
    context.diagnostic(JSON.stringify({restorationUpdates:ticks,restored:family.children.map(row=>row.name),writes:written,scope:'fresh catalog from native family save; no field overrides'}));

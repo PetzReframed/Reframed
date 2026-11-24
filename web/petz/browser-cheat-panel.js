@@ -102,15 +102,7 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  pregnancy.appendChild(node('p',t('cheats.stopPregnancyNote')));
  const step=combo(pregnancyLine,t('cheats.advanceBy'),has(row=>row.canFinishPregnancy));options(step,STEPS.map(([value,id])=>[value,t('cheats.step.'+id)]));
  act(pregnancyLine,t('cheats.speedPregnancy'),'speed-up-pregnancy',()=>applyPet('speed-up-pregnancy',{seconds:Number(step.value)}),()=>has(row=>row.canFinishPregnancy&&row.pregnancy&&row.pregnancy.elapsedSeconds+Number(step.value)<row.pregnancy.dueSeconds)());
- const pair=section(t('cheats.pair'));pair.appendChild(node('p',t('cheats.pairNote')));
- const partner=combo(pair,t('cheats.partner'),canAct),partnerRow=()=>p.status?.pets?.find(row=>String(row.id)===partner.value),pairLine=line(pair);
- const couple=()=>{const a=selected(),b=partnerRow();return Boolean(canAct()&&a&&b&&a.adult&&b.adult&&!a.spayed&&!b.spayed);};
- const mother=()=>[selected(),partnerRow()].find(row=>row?.female);
- act(pairLine,t('cheats.love'),'love',()=>applyPet('love',{partnerId:partnerRow().id}),couple);
- const pregnancyGate=control('make-pregnant'),canConceive=()=>couple()&&!mother().pregnant&&!mother().raisingLitter;
- let litter=null;
- if(!pregnancyGate.hidden){litter=combo(pair,t('litterSize.label'),()=>pregnancyGate.allowed&&canConceive());options(litter,[['',t('litterSize.natural')],...[1,2,3,4].map(n=>[n,String(n)])],false);pair.appendChild(node('p',t('litterSize.note')));}
- act(pairLine,t('cheats.makePregnant'),'make-pregnant',()=>applyPet('make-pregnant',{partnerId:partnerRow().id,...(litter?.value?{litterSize:Number(litter.value)}:{})}),()=>canConceive()&&Boolean(litter&&['','1','2','3','4'].includes(litter.value)));
+ pregnancy.appendChild(node('p',t('cheats.pregnancyNote'))); //kids of two pets are made in Tools > Breed (browser-breed-panel.js), which took the place of the pair cheats here
 
  function refill(){
   const row=selected();
@@ -119,7 +111,6 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
   needValue.value=row?String(row.needs?.[Number(need.value)]??''):'';
   options(trait,(row?.personality??[]).map((choice,i)=>[i,choice.categorical?t('cheats.traitCategory',{trait:choice.name}):choice.name]));traitValue.value=currentTrait()&&!currentTrait().categorical?String(currentTrait().value):'';
   options(game,(row?.miniGames??[]).map((g,i)=>[i,g.name]));const score=row?.miniGames?.[Number(game.value)];wins.value=score?String(score.wins):'';played.value=score?String(score.played):'';
-  options(partner,[['',row?t('cheats.choosePartner'):t('cheats.choosePetFirst')],...(p.status?.pets??[]).filter(other=>row&&other.id!==row.id&&other.species===row.species&&other.female!==row.female).map(other=>[other.id,other.name])]);
   details.textContent=row?[row.name,[row.species,row.female?t('cheats.female'):row.female===false?t('cheats.male'):null].filter(Boolean).join(' '),Number.isFinite(row.age)?t(row.stage?'cheats.ageWithStage':'cheats.age',{age:row.age,stage:row.stage}):null,row.away?t('cheats.inCase'):null,row.dependent?t('cheats.dependent'):null,row.spayed?(row.female?t('cheats.spayed'):t('cheats.neutered')):null,row.certificate?t('cheats.certificate'):null,row.reason].filter(Boolean).join(t('cheats.detailSeparator')):t('cheats.choosePetNote');
   if(row?.needs)details.textContent=t('cheats.detailsWithNeeds',{details:details.textContent,needs:NEEDS.map((name,i)=>t('cheats.needValue',{need:t('cheats.need.'+name),value:row.needs[i]})).join(t('list.separator'))});
   const time=row?.pregnancy;pregnancyDetails.textContent=!row?'':typeof row.pregnant==='boolean'&&!row.pregnant?t('cheats.notPregnant'):time?t('cheats.pregnancyProgress',{elapsed:Math.floor(time.elapsedSeconds/3600),due:time.dueSeconds/3600}):row.pregnant?t('cheats.incompletePregnancy'):'';

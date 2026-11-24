@@ -66,7 +66,7 @@ export function createNativeAlpoDestruction(world){
   if(!manager)throw new Error('Native Alpo destruction requires global66a810.');
   if(!nil(s.field3b64))createNativeSceneMembership(world).remove(s.field3b64,actor);
   for(let i=0;i<manager.field50;i++){
-   // Footprint pass (2026-11-03): for a live base allocation of a heap whose byte and pointer methods are its own,
+   // Footprint pass: for a live base allocation of a heap whose byte and pointer methods are its own,
    // pointerWords(raw)[i] is readPointer(raw, i * 4) below its count and undefined past it, which the slots read.
    const raw=manager.field4c,slots=nativeRuntimePointerSlots(raw);let row;
    if(slots)row=i<slots.count?slots.read(i*4):undefined;

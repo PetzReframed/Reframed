@@ -6,6 +6,7 @@ import {createBrowserNativeSaveBoundary} from '../../web/petz/browser-native-sav
 import {createBrowserNativePetPersistence} from '../../web/petz/browser-native-pet-persistence.js';
 import {createBrowserNativeTaskDriver} from '../../web/petz/browser-native-task-driver.js';
 import {runNativeTask} from '../../web/petz/native-runtime-continuation.js';
+import {TEST_PETS} from './test-pets.js';
 async function fixture(){
  const jobs=new Map(),events=[],commits=[];let serial=0,running=true;
  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
@@ -16,8 +17,9 @@ async function fixture(){
  const pump=()=>{const [id,fn]=jobs.entries().next().value; jobs.delete(id);fn();};
  return{messages,boundary,container,driver,events,commits,jobs,pump,errors};
 }
-const write={kind:'write',name:'Pouncer',relativePath:'\\Adopted Petz\\Pouncer.pet',bytes:new Uint8Array([1,2])};
-const commit=c=>c.resolve({id:1,key:'pouncer.pet',path:write.relativePath,stat:{ctime:1,mtime:1}});
+// The save of the test male cat.
+const write={kind:'write',name:TEST_PETS.maleCat.name,relativePath:`\\Adopted Petz\\${TEST_PETS.maleCat.name}.pet`,bytes:new Uint8Array([1,2])};
+const commit=c=>c.resolve({id:1,key:'sire.pet',path:write.relativePath,stat:{ctime:1,mtime:1}});
 test('WndProc returns before durable save; native tail and Exit resume once after commit',async()=>{
  const f=await fixture();let request,inside=false;const close={};
  const hwnd=f.messages.createWindow(()=>{inside=true;request=runNativeTask((function*(){f.events.push('native begin');assert.equal(yield write,true);f.events.push('native tail');f.messages.deferCloseContinuation(close,()=>f.events.push('close'));return 9;})());f.driver.queue(request);inside=false;});

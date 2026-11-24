@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
@@ -62,4 +63,5 @@ test('a cat in Goal 46 bounces off the Case shelf: the Case is knocked, plays it
   context.diagnostic(JSON.stringify({later:sounds.map(x=>[x.id,x.played])}));
   assert.ok(sounds.every(x=>x.id>=5&&x.id<=11&&x.played));assert.deepEqual(frames(),resting);
  }finally{world.getSoundName=getSoundName;world.invokeNativeSoundBuffer=invokeBuffer;}
-},{primaryPet:{name:'Shelfcat',species:'cat',breed:'B+W Shorthair',sex:'male',age:40}}));
+// The older male Shorthair (age 40) of the test pets.
+},{primaryPet:BUILT_PETS.olderMaleCat}));

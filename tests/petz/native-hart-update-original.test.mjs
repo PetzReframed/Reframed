@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
@@ -26,7 +27,7 @@ const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 
 async function observe(context,{natural,limit}){
  let outcome=null;
- await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,companionName:'Jeep',launchDay:{currentMilliseconds:new Date(2026,9,26,12).getTime(),previousMilliseconds:new Date(2026,9,25,12).getTime()},afterLiveTicks:async owners=>{
+ await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,companionPet:BUILT_PETS.femaleCat,launchDay:{currentMilliseconds:new Date(2026,9,26,12).getTime(),previousMilliseconds:new Date(2026,9,25,12).getTime()},afterLiveTicks:async owners=>{
   const{world,heap,shell,filesystem,actor:father,companionActor:mother,petRegistry}=owners,info=mother.execution.field4b64;
   installNativeReproductionFixturePlatform(context,owners);
   for(const name of productionStackNames)world['getNative'+name+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);

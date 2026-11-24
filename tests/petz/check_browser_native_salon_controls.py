@@ -1,6 +1,6 @@
 """Public Salon outer-column clothing and settled overlapping Case controls.
 
-Fresh profile; original Chip copy imported, no native state/clock/RNG writes.
+Fresh profile; the built test male dog imported, no native state/clock/RNG writes.
 Run separately for main and worker. A moving handle is a setup failure, never
 evidence that a different object incorrectly captured the pointer.
 """
@@ -15,7 +15,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import PetzHTTPServer, handler_for
-from tests.petz.check_browser_native_scene_soak import Session, ADOPTED
+from tests.petz.check_browser_native_scene_soak import Session, build_session_pets
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_goto import AREA
@@ -58,7 +58,8 @@ def module_path(path):
     return path.replace('\\', '/').lstrip('/').removeprefix('Resource/')
 
 
-def run(browser, origin, runtime, out, result):
+def run(browser, origin, runtime, out, result, pet):
+    # pet: the file name of the built male dog, which the session imports.
     session = None
 
     def save(stage, **values):
@@ -137,7 +138,7 @@ def run(browser, origin, runtime, out, result):
 
     try:
         session = Session.__new__(Session)
-        session.__init__(browser, origin, runtime, ['Chip.pet'], print)
+        session.__init__(browser, origin, runtime, [pet], print)
         controls('initial')
         try:
             result['closedInitial'] = close_game(session.page, session.poll)
@@ -191,7 +192,7 @@ def main():
     out = ROOT / args.evidence_prefix; out.mkdir(parents=True, exist_ok=False)
     # Include shared Python helpers, served JS/WASM, published bundle and fonts.
     paths = sorted(set(p for directory in ('web', 'server', 'tests', 'resources/petz') for p in (ROOT / directory).rglob('*') if p.is_file() and '__pycache__' not in p.parts and (directory == 'assets' or p.suffix in ('.py', '.js', '.wasm'))))
-    paths += [ADOPTED / 'Chip.pet']
+    dog = build_session_pets(['maleDog'], out / 'pets')[0]['file']; paths += [dog]  # the male dog is built for the run and imported from here
     def hashes():
         values = {}
         for path in paths:
@@ -210,7 +211,7 @@ def main():
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel='msedge', headless=True)
             try:
-                run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, out, result)
+                run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, out, result, dog.name)
             finally:
                 browser.close()
     finally:

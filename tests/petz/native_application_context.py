@@ -20,6 +20,15 @@ def native(page,source,arg=None,fixtures=FIXTURES):
         return worker.evaluate(f"async(arg)=>{{const C=(self.nativeFixtures??={{}})['{fixtures}']??=await import('{fixtures}');return await ({source})(self.nativeApplicationRuntime,C,self,arg);}}",arg)
     return page.evaluate(f"async(arg)=>{{const C=(window.nativeFixtures??={{}})['{fixtures}']??=await import('{fixtures}');return await ({source})(entryModule.applicationSession.runtime,C,window,arg);}}",arg)
 
+PAIR_CHEAT="async(R,C,G,a)=>(await R.cheatOptions.apply({action:a[0],petId:a[1],partnerId:a[2],...(a[3]?{litterSize:a[3]}:{})})).message"
+
+def pair_cheat(page,action,pet,partner,litter=None,fixtures=FIXTURES):
+    """Love ('love') or Make pregnant ('make-pregnant') for a pair, by the pets' cheat IDs; litter is Make
+    pregnant's litter size. The Cheat Options window has no button for them (Tools > Breed took their place);
+    the cheat service still takes the actions, which is how a check gets a real pregnancy. Returns the
+    service's message; a refusal raises."""
+    return native(page,PAIR_CHEAT,[action,pet,partner,litter],fixtures=fixtures)
+
 def stop_application(page):
     """Stops the timer; a worker Application publishes its stopped snapshot shortly after."""
     page.evaluate("()=>entryModule.applicationSession.stop()")

@@ -7,7 +7,7 @@ node_modules/
 .claude/
 .vscode/
 # resources/petz/ holds the game's assets as named files (see the docs'
-# asset-layout.md) and, in resources/petz/voice, the Vosk engine and model and the
+# formats/asset-layout.md) and, in resources/petz/voice, the Vosk engine and model and the
 # pronouncing dictionary; all of it is tracked. Everything else the runtime
 # reads is built from it into build/resources/petz, kept out by build/ above
 # (python -m tools.petz.assets build; the server does it at startup when resources/petz/

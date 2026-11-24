@@ -1,4 +1,4 @@
-// Several creatures out, what the page asks of the world (web/oddballz/units.js; docs oddballz.md, "Several creatures
+// Several creatures out, what the page asks of the world (web/oddballz/units.js; docs oddballz/several-creatures-out.md, "Several creatures
 // out"): Cleanup, the checkpoint of every unit and what a later playpen reads back, the window title, the name tags,
 // the camera's subject, the touch hold. Stock playpens with two eggs taken out by the pointer. Needs the imported
 // asset tree (resources/oddballz); without it every test here is skipped. The photo of several creatures is drawn

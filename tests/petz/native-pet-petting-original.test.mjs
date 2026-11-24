@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction as observePetting,PETTING,relationsOf,relationshipBytesOf} from './native-player-interaction-fixture.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {verifyNativeLivePetSave} from './native-live-pet-save-fixture.js';
 import {createNativeGoalTargetTypes} from '../../web/petz/native-goal-target-types.js';
 import {createNativePettingContact} from '../../web/petz/native-petting-contact.js';
@@ -73,13 +74,13 @@ const strokeObservation=({strokeCues,releaseCue,species})=>async({context,world,
  assert.equal(verifyNativeLivePetSave({world,heap,actor,descriptor,original,assert}).reloaded,true);
 };
 
-test('original writable Pouncer is petted by real held-cursor strokes, reacts natively and keeps the learned cursor association',context=>observePetting(context,strokeObservation({strokeCues:[268,267,207,206],releaseCue:210,species:'cat'})));
+test('original writable male cat is petted by real held-cursor strokes, reacts natively and keeps the learned cursor association',context=>observePetting(context,strokeObservation({strokeCues:[268,267,207,206],releaseCue:210,species:'cat'})));
 
-// The saved test male dog: dog stroke cues are 31/36 (region 1) and 54 (region 2), no-contact 305.
-const DOG={primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`};
-test('original writable Chip is petted by real held-cursor strokes, reacts natively and keeps the learned cursor association',context=>observePetting(context,strokeObservation({strokeCues:[31,36,54],releaseCue:305,species:'dog'}),DOG));
+// The built test male dog: dog stroke cues are 31/36 (region 1) and 54 (region 2), no-contact 305.
+const DOG={primaryPet:BUILT_PETS.maleDog};
+test('original writable male dog is petted by real held-cursor strokes, reacts natively and keeps the learned cursor association',context=>observePetting(context,strokeObservation({strokeCues:[31,36,54],releaseCue:305,species:'dog'}),DOG));
 
-test('original writable Pouncer reacts to touches by contact region, including the tail, and cleans up',context=>observePetting(context,async({world,actor,s,manager,actions,rect,fuzz,step,settle})=>{
+test('original writable male cat reacts to touches by contact region, including the tail, and cleans up',context=>observePetting(context,async({world,actor,s,manager,actions,rect,fuzz,step,settle})=>{
  const contact=createNativePettingContact(actor,world);
  // A point whose topmost projected ball (native picker) is one of the wanted balls; null when hidden.
  const target=balls=>{const r=rect(),hits=[];for(let y=r.top;y<r.bottom;y++)for(let x=r.left;x<r.right;x++){const ball=contact.pickCartesianBall(s.field3080,{x:r.left,y:r.top},{x,y});if(balls.includes(ball))hits.push({x,y,ball});}return hits.length?hits[hits.length>>1]:null;};
@@ -110,7 +111,7 @@ test('original writable Pouncer reacts to touches by contact region, including t
 // Brushing is petting with a held type-6 sprite. The player takes the Family
 // Room's Blue Dog Brush (Sprite_Brus_D1) with a real click and strokes the cat
 // with it held; only the Shell's mouse fields change.
-test('original writable Pouncer is brushed with the Family Room brush through real held-cursor input and keeps the learned brush association',context=>observePetting(context,async({world,heap,actor,descriptor,original,area,info,s,manager,actions,rect,fuzz,step})=>{
+test('original writable male cat is brushed with the Family Room brush through real held-cursor input and keeps the learned brush association',context=>observePetting(context,async({world,heap,actor,descriptor,original,area,info,s,manager,actions,rect,fuzz,step})=>{
  const toys=Array.from({length:area.field114},(_,i)=>heap.readPointer(area.field110,i*4)),brush=toys.find(a=>nativeFamilyRoomToyKind(a.execution.field0)==='brush'),b=brush.execution;
  const brushId=createNativeGoalTargetTypes(world).invoke(brush,b.field0,0x188),queue=()=>b.field3c24.field114;
  const centre=()=>({x:(b.field140+b.field148)>>1,y:(b.field144+b.field14c)>>1});
@@ -162,7 +163,7 @@ test('original writable Pouncer is brushed with the Family Room brush through re
 // (4d5491..4d54d7) until it runs CleanUpAfterPetting (4d6040). Goals below
 // priority 100 keep running and may take the cat away first; that attempt is
 // then repeated with a new short stroke once the cat is free.
-test('original writable Pouncer released after a short stroke decays through StateMayEndPetting to cleanup',context=>observePetting(context,async({actor,manager,actions,rect,fuzz,step,settle})=>{
+test('original writable male cat released after a short stroke decays through StateMayEndPetting to cleanup',context=>observePetting(context,async({actor,manager,actions,rect,fuzz,step,settle})=>{
  const centre=()=>{const r=rect();return {x:(r.left+r.right)>>1,y:(r.top+r.bottom)>>1};};
  const limit=Number(process.env.PETZ_PETTING_DECAY_UPDATES??2000),attempts=[];let total=0,decayed=null;
  while(decayed===null&&total<limit){
@@ -190,7 +191,7 @@ test('original writable Pouncer released after a short stroke decays through Sta
 // 100, so the cat's dispatch runs Pet+7b4 (501de0): DetachSprites, the +8ac
 // punishment (57aa70) and goal 92 (sprayed) at priority 100, whose Plan 88
 // enters State 64.
-test('original writable Pouncer is sprayed with the Water Spray Bottle through real Case and cursor input and keeps the weakened associations',context=>observePetting(context,async({world,heap,actor,descriptor,original,info,s,provider,libraries,source,shell,rect,step})=>{
+test('original writable male cat is sprayed with the Water Spray Bottle through real Case and cursor input and keeps the weakened associations',context=>observePetting(context,async({world,heap,actor,descriptor,original,info,s,provider,libraries,source,shell,rect,step})=>{
  const family=await createNativeFamilyRoomToyResourcesFromPayload({payload:source.toys,moduleRegistry:provider.moduleRegistry}),factory=createNativeFamilyRoomToyFactory(world,heap);
  const platform=createNativeFamilyRoomToyModulePlatform({provider:family,factory,resourceRoot:Buffer.from(shell.field38.subarray(0,shell.field38.indexOf(0))).toString('latin1')+'\\Resource'});
  for(const name of['loadLibraryA','loadLibraryExA']){const prior=world[name];world[name]=(path,...rest)=>platform.handlesPath(path)?platform.hostServices[name](path,...rest):prior.call(world,path,...rest);}

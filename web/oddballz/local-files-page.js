@@ -68,6 +68,7 @@ import {ODDBALLZ_PALETTE_PREFERENCE,oddballzTickedPalette,addOddballzLocalPalett
 import {keepOddballzPreference} from './storage.js';
 import {popBoxCapacity,popBoxImportBytes,popBoxSongPath} from './pop-box-tunes.js';
 import {oddballzPopBoxSongPlaying,oddballzPopBoxSongChanged} from './pop-box.js';
+import {oddballzCopiesOf} from './toy-copies.js';
 import {readOddballzEggProfile,OddballzEggVisitDateConflict,ODDBALLZ_EGG_PROFILE_MAX_BYTES} from './egg-profile-import.js';
 import {oddballzEggProfileRows,oddballzEggProfileBlocked,oddballzEggProfileLike,describeOddballzEggProfile,importOddballzEggProfile,exportOddballzEggProfile,guardPendingEggWrite} from './egg-profile-page.js';
 import {copyOddballzEgg,deleteOddballzEggCopy} from './egg-copies.js';
@@ -109,7 +110,8 @@ export function oddballzLocalFilesWindowStore(open){
 export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.defaultView??null,storage=null,palette:started=null,pictures=null,signal=null,list=names=>names.join(', '),onError=reason=>globalThis.console?.warn('Oddballz Local Files:',reason)}={}){
  const control=doc.getElementById('oddballz-local-files'),container=doc.getElementById('oddballz-window')?.parentElement;
  if(!control||!container?.ownerDocument||typeof open!=='function')return null;
- const tunes=()=>world.openPopBoxTuneSelection?.()??null,box=world.jack??null;
+ // Every Pop Box of the playpen (toy-copies.js): the stage's one, and its copies where it has any.
+ const tunes=()=>world.openPopBoxTuneSelection?.()??null,boxes=()=>oddballzCopiesOf(world,20)??(world.jack?[world.jack]:[]);
  const same=(a,b)=>a.toUpperCase()===b.toUpperCase();
  const boxed=error=>error?.name==='LocalFileError'?error:new LocalFileError('song-box',String(error?.message??error));
  // The ticked palette, by its file name (null: none, the game's own colours), kept as it changes: the next start of
@@ -271,7 +273,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
   // What a song's rename or delete needs of the box: the song's row there, which the box must not be playing.
   function free(entry){
    const selection=tunes(),slot=selection?.slot(entry.filename)??-1;
-   if(box&&slot>=0&&oddballzPopBoxSongPlaying(box,slot))throw new LocalFileError('song-playing');
+   if(slot>=0&&boxes().some(box=>oddballzPopBoxSongPlaying(box,slot)))throw new LocalFileError('song-playing');
    return selection;
   }
   // The saved ticks follow a song: names leaves the list or joins it for each name of changes (storage.js
@@ -306,7 +308,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
    if(!same(to,entry.filename)&&selection&&selection.slot(to)>=0)throw new LocalFileError('exists');
    await p.store.rename({key:entry.key,name});
    const row=selection?.renameSong(entry.filename,to)??null;
-   if(row&&box)oddballzPopBoxSongChanged(box,world,row.slot,false);
+   if(row)for(const box of boxes())oddballzPopBoxSongChanged(box,world,row.slot,false);
    if(!same(to,entry.filename))await ticks(row&&!row.selected?[to.toUpperCase()]:[],[entry.filename.toUpperCase(),to.toUpperCase()]);
    p.chosen='own:'+localFileKey(SONGS,name);
    return t('localFiles.done.renamed',{old:entry.name,name});
@@ -329,7 +331,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
    if(selection?.songs.some(song=>song.selected&&same(song.filename,entry.filename))&&!selection.songs.some(song=>song.selected&&!same(song.filename,entry.filename)))throw new LocalFileError('song-last');
    await p.store.remove(entry.key);
    const row=selection?.removeSong(entry.filename)??null;
-   if(row&&box)oddballzPopBoxSongChanged(box,world,row.slot,true);
+   if(row)for(const box of boxes())oddballzPopBoxSongChanged(box,world,row.slot,true);
    await ticks([],[entry.filename.toUpperCase()]);
    p.chosen=null;
    return t('localFiles.done.deleted',{name:entry.name});

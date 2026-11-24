@@ -1,4 +1,4 @@
-// The Food owners' four sliders between visits, and Restore Original Colors > Grubz (docs oddballz.md "What Oddballz
+// The Food owners' four sliders between visits, and Restore Original Colors > Grubz (docs oddballz/page-and-storage.md "What Oddballz
 // keeps between visits" and "The Grubz' sliders and flavours"). The original reads profile rows 21..24 into the four
 // sliders of every Food owner at its set-up (1108:0d47) and writes them from each owner's destructor (1108:0360); its
 // stage deletes the owners in the order of their types (11a0:0cce), so the rows hold the sliders of type 13. Each

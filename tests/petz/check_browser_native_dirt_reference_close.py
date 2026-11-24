@@ -4,11 +4,10 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
 import argparse,hashlib,json,threading,subprocess
-from tests.petz.check_browser_native_scene_soak import Session
+from tests.petz.check_browser_native_scene_soak import Session,build_session_pets
 from tests.petz.check_browser_native_back_yard_selected_hole import debug
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.native_application_context import native
-from tests.petz.fixture_pets import FIXTURE_PETS
 from server.shared.server import handler_for,PetzHTTPServer
 from server.petz.import_assets import load_project_assets
 from playwright.sync_api import sync_playwright
@@ -38,13 +37,16 @@ CREATE=r'''async(R,C,G,id)=>{
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['main','worker'],default='worker');p.add_argument('--out',required=True);p.add_argument('--child',action='store_true');args=p.parse_args()
  if not args.child:
+  # The dog is built here, before the watched child starts, so the build does not use the child's time.
+  (ROOT/args.out).mkdir(parents=True,exist_ok=False);build_session_pets(['maleDog'],ROOT/args.out/'pets')
   child=subprocess.Popen([sys.executable,'-X','utf8',str(Path(__file__).resolve()),'--child','--runtime',args.runtime,'--out',args.out])
   try:code=child.wait(timeout=300)
   except subprocess.TimeoutExpired:
    subprocess.run(['taskkill','/PID',str(child.pid),'/T','/F'],check=False);raise
   raise SystemExit(code)
- out=ROOT/args.out;out.mkdir(parents=True,exist_ok=False)
- files=list((ROOT/'web').rglob('*.js'))+list((ROOT/'tests').rglob('*.py'))+list((ROOT/'server').rglob('*.py'))+[Path(__file__),FIXTURE_PETS/'Chip.pet']
+ out=ROOT/args.out;out.mkdir(parents=True,exist_ok=True)
+ pet=build_session_pets(['maleDog'],out/'pets',reuse=True)[0]['file'] # the male dog the parent process built for the run
+ files=list((ROOT/'web').rglob('*.js'))+list((ROOT/'tests').rglob('*.py'))+list((ROOT/'server').rglob('*.py'))+[Path(__file__),pet]
  hashes=lambda:{str(x):hashlib.sha256(x.read_bytes()).hexdigest() for x in files}
  proof={'before':hashes()};e={'status':'running','runtime':args.runtime,'scope':__doc__};session=None;closed=False
  def save():
@@ -59,7 +61,7 @@ def main():
   with sync_playwright() as pw:
    browser=pw.chromium.launch(channel='msedge',headless=True)
    try:
-    stage('startup');session=Session(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,['Chip.pet'],lambda x:print(x,flush=True))
+    stage('startup');session=Session(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,[pet.name],lambda x:print(x,flush=True))
     e['observedRuntime']=session.runtime;assert session.runtime==args.runtime,e
     session.admit_all(1);session.rest();session.go('Back Yard');session.rest();debug(session,'Pause')
     selected=[x for x in session.state()['pets'] if x['adopted'] and x['inCurrentArea']];assert len(selected)==1,selected

@@ -1,4 +1,4 @@
-// Several creatures out (web/oddballz/units.js; docs oddballz.md, "Several creatures out"): a stock food-enabled
+// Several creatures out (web/oddballz/units.js; docs oddballz/several-creatures-out.md, "Several creatures out"): a stock food-enabled
 // playpen whose crate holds several of the imported eggs. It is the response sweep's one-egg scene with the eggs,
 // creatures, Brain tables and sound tables of the others added; every egg here is on tray 1. Eggs are taken out and
 // dropped by the pointer, as oddballz-response-sweep-fixture.mjs hatches its one. The Shelf layout the draw pass
@@ -10,6 +10,7 @@ import {createOddballzWorld,updateOddballzWorld} from '../../web/oddballz/world.
 import {createOddballzPointer} from '../../web/oddballz/input.js';
 import {oddballzCrateRects,oddballzNearFunnel} from '../../web/oddballz/egg.js';
 import {oddballzUnitBusy} from '../../web/oddballz/units.js';
+import {ODDBALLZ_COPY_SLOTS,ODDBALLZ_TOY_TYPES,ODDBALLZ_TOYS_MOST,oddballzLinkedOf,oddballzToySprites} from '../../web/oddballz/toy-copies.js';
 
 // Directory, code, name: eggs of the disk and of the downloads that share tray 1 and the common animation header.
 export const UNITS_EGGS=[['WALRET','WA','Walret'],['HONKER','HK','Honker'],['QUADRPUS','QP','Quadrapus'],['ZOTT','AN','Zott'],
@@ -21,7 +22,8 @@ export const UNITS_DROPS=[[500,360],[760,360],[300,300],[640,300],[420,500]];
 
 // creatures: the world option (1 = the original's one creature out). beforeStep: the caller's clock.
 // change(scene): what the caller puts on the scene before the world is made of it (saved rows, writers).
-export async function unitsPlaypen({eggs,seed=1,creatures=5,beforeStep=()=>{},change}){
+// toyCopies: the world option (toy-copies.js): whether the Shelf hands out a toy again while that toy is out.
+export async function unitsPlaypen({eggs,seed=1,creatures=5,toyCopies=false,beforeStep=()=>{},change}){
  const scenes=[];
  for(const [directory,code] of eggs)scenes.push(await sweepPlaypenScene({directory,code,edition:'RDB',seed}));
  const {scene,random}=scenes[0],resolvers=new Map(scenes.map((made,i)=>[eggs[i][1],made.scene.resolveTransformation]));
@@ -34,7 +36,7 @@ export async function unitsPlaypen({eggs,seed=1,creatures=5,beforeStep=()=>{},ch
  assert.deepEqual(scene.eggs.map(egg=>egg.tray),scene.eggs.map(()=>1),'every egg of this fixture is on tray 1');
  scene.resolveTransformation=(code,form)=>resolvers.get(code)(code,form);
  change?.(scene);
- const w=createOddballzWorld(scene,{width:1280,height:757},random,{readLocalTime:stockPlaypenClock,creatures}),pointer=createOddballzPointer();
+ const w=createOddballzWorld(scene,{width:1280,height:757},random,{readLocalTime:stockPlaypenClock,creatures,toyCopies}),pointer=createOddballzPointer();
  const step=()=>{beforeStep();updateOddballzWorld(w,pointer);w.publishShelfContents();};
  return {w,pointer,step,scene};
 }
@@ -83,6 +85,79 @@ export function unitsProblem(w){
  const shown=w.allUnits.filter(unit=>unit.cat.shown).length;
  if(shown>w.crate.out.length)return `${shown} creatures shown with ${w.crate.out.length} eggs out`;
  return null;
+}
+// What must hold of the Shelf's toys after every update, with any number of creatures out (web/oddballz/toy-copies.js):
+// each toy type that leaves the Shelf lists its sprites, the first made first and a copy under its number; every
+// sprite of such a type on the stage is listed, and every listed sprite is on the stage once; a playpen that hands out
+// no copies has one sprite a type; a toy is in one place: out (no holder), at home in the Shelf or in the Shelf's
+// Limbo, in Limbo, or inside a creature; a toy a creature holds at a paw or in its mouth is that creature's
+// attachedSprite, is marked as held (+5f) and is no other creature's; a creature that holds nothing names no sprite.
+// Answers what is wrong, or null.
+const TOY_TYPES=new Set(ODDBALLZ_TOY_TYPES);
+export function toysProblem(w){
+ const toys=w.toys,cats=w.allUnits.map(unit=>unit.cat),onStage=new Map(),name=toy=>`type ${toy.type}, sprite ${toy.copy??0}`;
+ if(!toys)return 'the stage lists no toys';
+ let copies=0;
+ for(const type of ODDBALLZ_TOY_TYPES){
+  const made=toys.get(type);
+  if(!made?.length)return `type ${type}: no sprite is listed`;
+  if(made.length>1&&!ODDBALLZ_COPY_SLOTS.has(type))return `type ${type}: ${made.length} sprites of a toy the Shelf hands out no copies of`;
+  // A toy that has copies stops only its own sounds; several Pop Boxes each have a head on their own filmstrip.
+  if(made.length>1&&made.some(toy=>toy.sound.ownSamplesOnly?.()!==true))return `type ${type}: a sprite of several still stops every sound of the device`;
+  // Each of several Transformers, Atomic Balls and Sno-Blasters has a ray, a Quark or a Snow of its own.
+  const shot={16:27,19:28,22:29}[type];
+  if(shot&&made.length>1){
+   const own=made.map(oddballzLinkedOf);
+   if(own.some(sprite=>sprite?.type!==shot)||new Set(own).size!==own.length)return `type ${type}: a sprite of several has no sprite of type ${shot} of its own`;
+  }
+  if(type===20&&made.length>1){
+   const heads=made.map(oddballzLinkedOf);
+   if(heads.some((head,i)=>head?.type!==37||head.player!==made[i].player))return 'a Pop Box of several has no head of its own on its own filmstrip';
+   if(new Set(heads).size!==heads.length)return 'two Pop Boxes have one head';
+  }
+  copies+=made.length-1;
+  for(const [i,toy] of made.entries()){
+   if(toy.type!==type)return `type ${type}: sprite ${i} of its list is of type ${toy.type}`;
+   if((toy.copy??0)!==i)return `type ${type}: sprite ${i} of its list carries the number ${toy.copy}`;
+   if(onStage.has(toy))return `${name(toy)}: listed twice`;
+   onStage.set(toy,0);
+   const {holder}=toy;
+   if(holder!==null&&holder!==w.shelf&&holder?.type!==3&&holder?.type!==4&&!cats.includes(holder))
+    return `${name(toy)}: its holder is ${holder?.type===undefined?String(holder):'a sprite of type '+holder.type}, which is no place for a toy`;
+  }
+ }
+ if(copies!==w.copiedToys)return `${copies} copies are listed and the playpen counts ${w.copiedToys}`;
+ if(copies&&!w.toyCopies)return `${copies} copies were made in a playpen that hands out none`;
+ if(copies&&w.allUnits[0]===w)return 'a toy has copies and the first creature has no view of its own';
+ if(oddballzToySprites(w)>ODDBALLZ_TOYS_MOST)return `${oddballzToySprites(w)} toy sprites, above the ceiling of ${ODDBALLZ_TOYS_MOST}`;
+ for(const sprite of w.list){
+  if(!TOY_TYPES.has(sprite.type))continue;
+  if(!onStage.has(sprite))return `a sprite of type ${sprite.type} is on the stage and is not listed for its type`;
+  onStage.set(sprite,onStage.get(sprite)+1);
+ }
+ for(const [toy,times] of onStage)if(times!==1)return `${name(toy)}: on the stage's list ${times} times`;
+ const holders=new Map();
+ for(const [i,cat] of cats.entries()){
+  const type=cat.attachedType,toy=cat.attachedSprite;
+  if(!type){
+   if(toy)return `unit ${i}: holds nothing and still names a sprite of type ${toy.type} as held`;
+   continue;
+  }
+  if(!TOY_TYPES.has(type))continue;
+  if(!toy||toy.type!==type||!onStage.has(toy))return `unit ${i}: holds a toy of type ${type} and its attached sprite is ${toy?'of type '+toy.type:'none'}`;
+  if(holders.has(toy))return `units ${holders.get(toy)} and ${i} hold the same ${name(toy)}`;
+  if(!toy.field5f)return `unit ${i}: holds ${name(toy)}, which is not marked as held`;
+  holders.set(toy,i);
+ }
+ for(const toy of onStage.keys())if(toy.field5f&&!holders.has(toy))return `${name(toy)}: marked as held and no creature holds it`;
+ return null;
+}
+// Where each of the Shelf's toys is, for the comparison of two runs of one seed.
+export function toysFingerprint(w){
+ return ODDBALLZ_TOY_TYPES.map(type=>type+': '+w.toys.get(type).map(toy=>{
+  const {holder}=toy,place=holder===null?'out':holder.type===8?'in a creature':'in type '+holder.type;
+  return `${place} at ${toy.middle.x},${toy.middle.y} held ${toy.held} speed ${toy.speed}`;
+ }).join(' | ')).join('; ');
 }
 // Updates until that unit's creature is out of its egg and past its first state: how many it took.
 export function waitForHatch({w,step},unit,code){

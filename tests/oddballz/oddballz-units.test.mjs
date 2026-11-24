@@ -1,4 +1,4 @@
-// Creature units (web/oddballz/units.js; docs oddballz.md, "Several creatures out"), without the original assets:
+// Creature units (web/oddballz/units.js; docs oddballz/several-creatures-out.md, "Several creatures out"), without the original assets:
 // the view a creature's routines are given, the guard on that view, the functions the toys, Food and the frame reach
 // "the creature" through, the shell's duties inside the Cat's update, and the parts several units need (the shell
 // view, whose egg is out, the creature a toy concerns, a unit's sprite lookup with the shared eyes, the one sound

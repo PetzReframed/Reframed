@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/petz/native-family-room-toy-resources.js';
 import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
 import {createNativeFamilyRoomToyModulePlatform} from '../../web/petz/native-starter-toy-module-platform.js';
@@ -23,7 +24,7 @@ const stacks=[...readFileSync(new URL('../../web/petz/browser-native-application
 // Explicitly selected custom goal/plan on an authentic saved pet. Native virtual
 // callbacks and transitions run unchanged; no natural goal-selection claim.
 for(const species of['cats','dogs'])test('selected original Dogbed behavior '+species,async context=>{
- const primary=species==='cats'?{}:{primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`};
+ const primary=species==='cats'?{}:{primaryPet:BUILT_PETS.maleDog};
  await runSavedPetWorldOriginal(false,context,{...primary,familyMode:2,tickCount:55,afterLiveTicks:async({world,heap,actor:pet,provider,libraries,source,area,shell})=>{
   const before=heap.stackDiagnostics();for(const name of stacks)world['getNative'+name+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);
   world.getNativeDogbedStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);world.getNativeLegacyDogbedBehaviorStackBytes=n=>new Uint8Array(n).fill(0xa5);// Match production scratch providers: each native callee owns and retires these bytes.

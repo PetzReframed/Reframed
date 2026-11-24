@@ -4,6 +4,7 @@ import {initializeOddballzMode0Model} from './lollipop.js';
 import {clearOddballzScript,playOddballzAction,stepOddballzScript} from './script.js';
 import {recordOddballzSnowContacts,applyOddballzSnowContact} from './snow-collision.js';
 import {recordOddballzCreatures,tellOddballzCreatures} from './units.js';
+import {oddballzLinkedOf} from './toy-copies.js';
 
 // 1140:1a85,1cfe. 10e0:0fb9 consults the WORD +7fc5 of this registered owner.
 export function createOddballzSnow(resources,context){
@@ -22,15 +23,16 @@ export function createOddballzSnow(resources,context){
 
 // 1140:279e. The Fire position and sound service each use a fresh type22
 // lookup. A failed sound or script request precedes both release and event 147.
-function launchSnow(snow,w){
+// own (port addition, toy-copies.js): among copies of the Sno-Blaster, the one that fires; nothing for the one.
+function launchSnow(snow,w,own){
  if(snow.field7f73!==0)return;
- const p=w.resolveSprite(22).middle;
+ const p=(own??w.resolveSprite(22)).middle;
  moveOddballzSprite(snow,p.x,(p.y-12)<<16>>16,w.stage);
  snow.state[9]=64;
  const banks=snow.sprite.fudgers;
  banks[17].setNow(-100);banks[18].setNow(60);
  snow.field7fc1=0;snow.model.field7881=0;
- playOddballzPhysicalSound(w.resolveSprite(22),49,w.shell);
+ playOddballzPhysicalSound(own??w.resolveSprite(22),49,w.shell);
  clearOddballzScript(snow.sprite,2,snow.body);
  playOddballzAction(snow.sprite,1,-1,snow.body);
  snow.field7f73=1;
@@ -42,7 +44,7 @@ function launchSnow(snow,w){
 export function triggerOddballzFireSnow(fire,w){
  if(fire.holder!==null)return;
  const player=fire.player,frame=player.current;
- if(frame===player.strip.named('DroppedA1').index)launchSnow(w.resolveSprite(29),w);
+ if(frame===player.strip.named('DroppedA1').index)launchSnow(oddballzLinkedOf(fire)??w.resolveSprite(29),w,w.copiedToys?fire:undefined);
 }
 
 // 1140:1f1b..273e: all eligible overlaps are recorded before the first

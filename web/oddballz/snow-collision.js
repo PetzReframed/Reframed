@@ -1,7 +1,8 @@
 import {applyOddballzBaseResponse} from './states.js';
 import {resetOddballzPopBoxHead} from './pop-box.js';
 import {x87Double,x87Mul,x87Round,x87Store} from './raster.js';
-import {oddballzCreatureFor,oddballzUnits,recordOddballzCreatures,tellOddballzCreatures} from './units.js';
+import {oddballzCreatureFor,oddballzEyesOf,oddballzUnits,recordOddballzCreatures,tellOddballzCreatures} from './units.js';
+import {oddballzCopiesOf,oddballzLinkedOf} from './toy-copies.js';
 
 const word=n=>n<<16>>16;
 const roll=w=>word(w.random.next());
@@ -24,6 +25,24 @@ export function recordOddballzSnowContacts(snow,w){
    snow.hitEgg=units.map(unit=>unit.egg).find(egg=>egg.holder===null&&
     Math.max(left,egg.rect.left)<Math.min(right,egg.rect.right)&&Math.max(top,egg.rect.top)<Math.min(bottom,egg.rect.bottom));
    flags[type]=Number(snow.hitEgg!==undefined);continue;
+  }
+  // And the first eye of a side it overlaps, whichever creature's (units.js: the eyes; hitEyes keeps it for the
+  // response). The lookup below finds one sprite of the type, so every other creature's eye went through the Snow.
+  const eyes=type===12||type===13?oddballzEyesOf(w,type):null;
+  if(eyes){
+   const hit=eyes.find(eye=>eye.holder===null&&
+    Math.max(left,eye.rect.left)<Math.min(right,eye.rect.right)&&Math.max(top,eye.rect.top)<Math.min(bottom,eye.rect.bottom));
+   (snow.hitEyes??=[])[type-12]=hit;
+   flags[type]=Number(hit!==undefined);continue;
+  }
+  // Port addition (toy-copies.js): among copies of a toy, the first one out of the Shelf that the Snow overlaps
+  // (hitToys keeps it for the response); the blaster's own type is passed over, as below.
+  const made=oddballzCopiesOf(w,type);
+  if(made){
+   const hit=type===22?undefined:made.find(toy=>toy.holder===null&&
+    Math.max(left,toy.rect.left)<Math.min(right,toy.rect.right)&&Math.max(top,toy.rect.top)<Math.min(bottom,toy.rect.bottom));
+   (snow.hitToys??=new Map()).set(type,hit);
+   flags[type]=Number(hit!==undefined);continue;
   }
   const owner=lookup(w,type);
   if(owner.holder!==null||type<8||type>25||type===15||type===22||(type===8&&oddballzCreatureFor(w,snow).cat.z===-20000)){
@@ -62,7 +81,10 @@ function scatter(w,type,fixedSpeed,owner=lookup(w,type)){
 // Cat skips the generic event150 tail and enters the same impact animation.
 export function applyOddballzSnowContact(snow,w,type){
  if(type===8){
-  snow.field7fc5=word(snow.field7fc5+1);
+  // The count of hits (+7fc5) is read on the stage's Snow (10e0:0fb9). Port addition (toy-copies.js): where each
+  // Sno-Blaster has its own Snow, every hit is counted there.
+  const counter=w.copiedToys?w.resolveSprite(29):snow;
+  counter.field7fc5=word(counter.field7fc5+1);
   const several=oddballzUnits(w).length>1,u=several?snow.hitUnit:oddballzCreatureFor(w,snow);
   u.event(148);u.brain.recordEvent(148,-1);
   const banks=u.cat.being.sprite.fudgers;
@@ -71,19 +93,23 @@ export function applyOddballzSnowContact(snow,w,type){
   }
   if(several)scatter(w,type,undefined,u.cat);else scatter(w,type);
  }else{
+  // Port addition (toy-copies.js): the copy the Snow met, where the type has copies (copy; nothing otherwise).
+  const copy=oddballzCopiesOf(w,type)?snow.hitToys?.get(type):undefined,found=()=>copy??lookup(w,type);
+  // Port addition (units.js): the eye the Snow met, among several creatures' (recordOddballzSnowContacts).
+  const eye=(type===12||type===13)&&oddballzEyesOf(w,type)?snow.hitEyes?.[type-12]:undefined;
   if(type>=9&&type<=13){
-   const food=lookup(w,type);food.field823b=Math.min(100,word(food.field823b+30));
-  }else if(type===16)lookup(w,type).field7e39=1;
-  else if(type===18)lookup(w,type).field7f77=1;
-  else if(type===21)lookup(w,type).field7f73=1;
-  else if(type===25)lookup(w,type).sprite.fudgers[1].setNow(roll(w)%80-40);
+   const food=eye??lookup(w,type);food.field823b=Math.min(100,word(food.field823b+30));
+  }else if(type===16)found().field7e39=1;
+  else if(type===18)found().field7f77=1;
+  else if(type===21)found().field7f73=1;
+  else if(type===25)found().sprite.fudgers[1].setNow(roll(w)%80-40);
   else if(type===19){
-   lookup(w,type).speed=0.1;
+   found().speed=0.1;
    const variant=roll(w)%2;
-   w.resolveSprite(28).activate(w,variant);
-  }else if(type===20)resetOddballzPopBoxHead(lookup(w,type),w);
+   (oddballzLinkedOf(found())??w.resolveSprite(28)).activate(w,variant,copy);
+  }else if(type===20)resetOddballzPopBoxHead(found(),w);
   else if(type!==14&&type!==17&&type!==23&&type!==24)throw Error('Unexpected Snow contact type '+type+'.');
-  if(type!==19&&type!==21)scatter(w,type,type===12||type===13?50:undefined,type===14&&oddballzUnits(w).length>1?snow.hitEgg:undefined);
+  if(type!==19&&type!==21)scatter(w,type,type===12||type===13?50:undefined,type===14&&oddballzUnits(w).length>1?snow.hitEgg:eye??copy);
   tellOddballzCreatures(w,150);recordOddballzCreatures(w,150,-1);
  }
  snow.field7f73=0;

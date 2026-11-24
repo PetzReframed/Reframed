@@ -8,7 +8,14 @@ import time
 from tests.petz.native_application_context import native,wait_native
 WAITING="""(R,C,G,petId)=>{const {world,manager}=R.owners,a=manager.actors.slice(0,manager.actorCount).find(a=>{try{return a&&a.execution.field0&&(a.execution.field3694&65535)===petId&&!(a.execution.field39a8&0x200);}catch{return false;}});
  if(!a)return{present:false,out:false};const s=a.execution;return{present:true,out:s.field3b58?.fieldc===world.global66a820&&![13,14,15,16].includes(s.field3d04),state:s.field3d04};}"""
-def admit_native_case_pet(page,poll,pet_id=3004):
+# The check's cat when no ID is given: the built test male cat, found in the roster by its name (the parameter, the
+# name tests/petz/test-pets.js gives the role), whose ID is whatever its adoption gave it; 3004 is the cat of the
+# checks not yet moved to built pets.
+CAT_ID="(R,C,G,name)=>{const w=R.owners.world,text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),row=w.getNativePetRegistry().descriptorRows().slice(0,w.global66aa04).find(r=>text(r.field2)===name);return row?row.field0&65535:3004;}"
+def admit_native_case_pet(page,poll,pet_id=None):
+ if pet_id is None:
+  from tests.petz.built_pets import names
+  pet_id=native(page,CAT_ID,names()['maleCat'])
  assert isinstance(pet_id,int) and not isinstance(pet_id,bool) and 3000<=pet_id<=3999,pet_id
  slot=native(page,"""R=>{const {world,heap,windows}=R.owners,actor=world.global66ab54,s=actor.execution,shell=world.getShlGlobals(),index=[0,1].find(i=>s[i?'field3da8':'field3d98'].fieldc===null);if(index===undefined)throw Error('No empty native Case slot');const b=heap.bytes(actor,0x3c74+index*16,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();return{index,x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/client.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/client.clientHeight,tick:shell.field368};}""")
  page.mouse.move(slot['x'],slot['y']);page.mouse.down()
@@ -36,10 +43,11 @@ def admit_native_case_pet(page,poll,pet_id=3004):
  admitted=page.evaluate("()=>entryModule.applicationSession.snapshot()");assert not admitted.get('error'),admitted
  assert native(page,"(R,C,G,petId)=>{const {world,manager}=R.owners,p=manager.actors.slice(0,manager.actorCount).filter(a=>a&&(a.execution.field3694&65535)===petId&&!(a.execution.field39a8&0x200)),c=world.global66ab54.execution;return p.length===1&&p[0].execution.field4b64&&[c.field3d98.fieldc,c.field3da8.fieldc].includes(p[0]);}",pet_id),'Exactly one selected writable pet must own a real Case slot'
  return slot,admission_path,admitted
-def admit_native_case_pet_out(page,poll,pet_id=3004):
+def admit_native_case_pet_out(page,poll,pet_id=None):
  """admit_native_case_pet, then follow the pet until it has come out through the Door into the scene. For a check
  that travels next: travel puts a pet that is still at the Door (states 13 to 16) back into the Case. A pet that
  went back by itself meanwhile is admitted again (three admissions at most)."""
+ if pet_id is None:pet_id=native(page,CAT_ID)
  for _ in range(3):
   result=admit_native_case_pet(page,poll,pet_id);until=time.monotonic()+240
   while True:

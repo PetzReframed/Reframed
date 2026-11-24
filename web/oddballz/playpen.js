@@ -149,8 +149,10 @@ function drawRetailShelf(surface,owner,clear,place,funnel,eggs,tray,drawEggTrayN
  if(crateOpen)for(const egg of eggs){
   if(layout.home[12+egg.slot])draw(strip.named('Egg'+ODDBALLZ_EGG_SLOTS[egg.slot-1]+'_Shadow'),layout.shadows[egg.slot-1]);
  }
+ // Port addition (toy-copies.js): the toy slots are drawn by the layout's offer where it has one (shelf-contents.js).
+ const shown=layout.offer??layout.home;
  if(open)for(let i=0;i<13;i++){
-  if(!layout.home[i]&&i!==12)continue;
+  if(!shown[i]&&i!==12)continue;
   const offset=i===9?owner.field825f:i===7?owner.field8265:0;
   draw(sequence(ODDBALLZ_SHELF_TOYS[i],offset),layout.slots[i]);
  }
@@ -180,8 +182,9 @@ export function drawOddballzPlaypen({tile,shelf,eggs,colours,stage,place=null,cr
 // The random numbers go on from the span tables' (scene.randomState, bundle.js loadOddballzHatching), so two playpens
 // made from one scene and given the same pointer move alike.
 // creatures: how many may be out at once (world.js; port addition: the page passes its server's number).
-export function createOddballzPlaypen(scene,stage,{readLocalTime,retainTrace,creatures}={}){
- const random=createOddballzRandom(scene.randomState??ODDBALLZ_FUZZ_SEED),world=createOddballzWorld({...scene,eggs:scene.eggs??[]},stage,random,{readLocalTime,retainTrace,creatures}),pointer=createOddballzPointer();
+// toyCopies: whether the Shelf hands a toy out again while that toy is out (toy-copies.js; the page asks for it).
+export function createOddballzPlaypen(scene,stage,{readLocalTime,retainTrace,creatures,toyCopies}={}){
+ const random=createOddballzRandom(scene.randomState??ODDBALLZ_FUZZ_SEED),world=createOddballzWorld({...scene,eggs:scene.eggs??[]},stage,random,{readLocalTime,retainTrace,creatures,toyCopies}),pointer=createOddballzPointer();
  const base=scene.shelf.named('ShlfA');let background=null,backgroundTile=null;
  return{world,pointer,
   get stage(){return{...world.stage};},
@@ -208,6 +211,52 @@ export function oddballzPackedPalette(rgb){
   bytes[i*4]=rgb[i*3];bytes[i*4+1]=rgb[i*3+1];bytes[i*4+2]=rgb[i*3+2];bytes[i*4+3]=255;
  }
  return new Uint32Array(bytes.buffer);
+}
+// What a new picture changes in the one shown (port speed-up of the page's paint): shown, the indices last shown, and
+// words, their colours (palette[shown[i]] at every pixel); pixels, the new indices. Each row's first and last pixel whose
+// colour changed are found, the words between them take their new colours, and shown takes the new indices. Pixels are
+// passed over four at a time while their indices are the same, over the picture and inside a row; a pixel whose index
+// changed is compared by colour, since two indices can share one. Answers the box of what changed, [left, top, right,
+// bottom], or null: the same words and box as comparing every pixel's colour.
+const nextDifferentWord=(now,before,w,end)=>{while(w<end&&now[w]===before[w])w++;return w;};
+const lastDifferentWord=(now,before,w,start)=>{while(w>=start&&now[w]===before[w])w--;return w;};
+export function updateOddballzShownPicture(pixels,shown,words,palette,width,height){
+ const aligned=!(pixels.byteOffset&3)&&!(shown.byteOffset&3);
+ const now=aligned?new Uint32Array(pixels.buffer,pixels.byteOffset,pixels.length>>2):null,before=aligned?new Uint32Array(shown.buffer,shown.byteOffset,shown.length>>2):null;
+ let left=width,right=0,top=height,bottom=0;
+ const row=y=>{
+  const start=y*width,end=start+width;let first=start,last=end;
+  if(aligned){
+   // The row's whole words: the pixels before the first whose indices differ, and after the last, are the same.
+   const from=(start+3)>>2,to=end>>2;
+   if(from<to){
+    let same=true;for(let i=start;i<from<<2;i++)if(shown[i]!==pixels[i]){same=false;break;}
+    if(same)first=nextDifferentWord(now,before,from,to)<<2;
+    same=true;for(let i=to<<2;i<end;i++)if(shown[i]!==pixels[i]){same=false;break;}
+    if(same)last=(lastDifferentWord(now,before,to-1,from)+1)<<2;
+   }
+  }
+  while(first<end&&(shown[first]===pixels[first]||words[first]===palette[pixels[first]]))first++;
+  if(first===end)return;
+  if(last<first+1)last=first+1;
+  while(last>first+1&&(shown[last-1]===pixels[last-1]||words[last-1]===palette[pixels[last-1]]))last--;
+  for(let i=first;i<last;i++)words[i]=palette[pixels[i]];
+  if(first-start<left)left=first-start;if(last-start>right)right=last-start;if(y<top)top=y;bottom=y+1;
+ };
+ if(!aligned)for(let y=0;y<height;y++)row(y);
+ else{
+  let next=0; // the first row not yet looked at
+  // Each word whose pixels changed index: the rows that hold its four pixels, then on from the word that holds the next
+  // row's start.
+  for(let w=nextDifferentWord(now,before,0,now.length);w<now.length&&next<height;w=nextDifferentWord(now,before,w+1,now.length)){
+   const last=Math.min(height-1,Math.floor(((w<<2)+3)/width));
+   for(let y=Math.max(next,Math.floor((w<<2)/width));y<=last;y++)row(y);
+   next=last+1;w=Math.max(w,((next*width)>>2)-1);
+  }
+  for(let y=Math.max(next,Math.floor((now.length<<2)/width));y<height;y++)row(y); // the pixels after the last whole word
+ }
+ shown.set(pixels);
+ return top<height?[left,top,right,bottom]:null;
 }
 // The stage's colours: 4 bytes a pixel for a canvas, each index's palette colour (the 256-colour display's palette).
 // A canvas owner may reuse its RGBA destination; callers without one still receive an independent picture.

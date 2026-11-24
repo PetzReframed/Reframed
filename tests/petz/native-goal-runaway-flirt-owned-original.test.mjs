@@ -19,7 +19,7 @@ import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-d
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 import {castNativeStartupArea} from '../../web/petz/native-pet-startup-world-references.js';
 import {createNativeGoalInsertion} from '../../web/petz/native-goal-insertion.js';
-test('original Pouncer owned Goal80 progresses through ordinary world updates',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,descriptor})=>{
+test('original male cat owned Goal80 progresses through ordinary world updates',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,descriptor})=>{
  world.getNativeRunawayFlirtPlanStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeChaseFlirtPlanStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativePetOppositeCornerStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);world.getNativePetViewportReturnStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);
  world.getNativeWrestlingStateStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);world.getNativeWrestleTransitionStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);world.getNativeCursorAffectionPlanStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeAmbushPlanStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeState21StackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);
  world.getNativePetTargetReactionStackBytes=n=>new Uint8Array(n).fill(0xa5);

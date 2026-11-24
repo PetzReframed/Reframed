@@ -70,7 +70,7 @@ class GrowUpEvidence(unittest.TestCase):
         self.assertEqual(self.read(0x4d191a, 9), bytes.fromhex("8b176a018bcfff526c"))
         # Nursery.env restore (100023ff..1000241c): a restored pet with no first child (+5bc10) and no
         # dependent flag (+5bbb2) gets Pet +6c(1) instead of joining the room. A litter grown up as a
-        # whole therefore leaves nobody in the Nursery (quirks.md).
+        # whole therefore leaves nobody in the Nursery (original-game/quirks.md).
         nursery = PeFile(Path(os.environ["PETZ_GAME_DIR"]) / "Resource/Area/Nursery.env")
         self.assertEqual(sha256(nursery.data).hexdigest(), "20619f5e170eed6e904ce025948c3c3c7dc4dab5e6a7f4afceb98751e90f0bcd")
         o = nursery.rva_offset(0x23ff, 0x1d)

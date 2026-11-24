@@ -54,7 +54,7 @@ test('pet names: fuzzy, non-dictionary and sounds-like spellings',()=>{
  assert.deepEqual(ids('Scrappy, sit'),[1000,id('sit')]);
  assert.deepEqual(ids('scrappie sit down'),[1000,id('sit down')]);
  assert.deepEqual(ids('Zorbics'),[1001]);
- assert.deepEqual(createBrowserVoiceMatcher({names:[{id:1000,text:'Jeep'}]}).match('Jeeb').ids,[1000],'voiced and voiceless stops fold');
+ assert.deepEqual(createBrowserVoiceMatcher({names:[{id:1000,text:'Pip'}]}).match('Pib').ids,[1000],'voiced and voiceless stops fold');
  assert.deepEqual(ids('shivon come'),[1002,id('come')]);
  assert.deepEqual(ids('Siobhan'),[1002]);
 });
@@ -106,9 +106,12 @@ test('installed CMU dictionary: sound-alikes of game words and test names',async
  const path=fileURLToPath(new URL('../../resources/petz/voice/dictionary/cmudict-sounds.txt.gz',import.meta.url));
  if(!existsSync(path)){context.skip('dictionary not installed (python -m tools.petz.fetch_voice_engine)');return;}
  const dictionary=parseVoiceDictionary(gunzipSync(readFileSync(path)).toString());assert.ok(dictionary.size>100000);
- const cmu=createBrowserVoiceMatcher({words,names:[{id:1000,text:'Pouncer'},{id:1001,text:'Jeep'}],dictionary}),heard=t=>cmu.match(t).ids;
+ // The names the voice fixtures speak, as their generator (tools/petz/generate_voice_fixtures.mjs) recorded them.
+ const clips=JSON.parse(readFileSync(new URL('./fixtures/voice/provenance.json',import.meta.url),'utf8')).clips,spoken=file=>clips.find(clip=>clip.file===file).text.replace(/\W+$/,'');
+ const [one,two]=[spoken('name.wav'),spoken('name-two.wav')];
+ const cmu=createBrowserVoiceMatcher({words,names:[{id:1000,text:one},{id:1001,text:two}],dictionary}),heard=t=>cmu.match(t).ids;
  for(const said of ['seat','set','sat','sit'])assert.deepEqual(heard(said),[id('sit')],said);
- assert.deepEqual(heard('Jeep, sit down'),[1001,id('sit down')]);assert.deepEqual(heard('pouncer come here'),[1000,id('come'),id('here')]);
+ assert.deepEqual(heard(`${two}, sit down`),[1001,id('sit down')]);assert.deepEqual(heard(`${one.toLowerCase()} come here`),[1000,id('come'),id('here')]);
  for(const chatter of ['what time is it','the kids are at school','turn the television off please'])assert.deepEqual(heard(chatter),[-2],chatter);
  for(const said of ['Dead','dad','dab'])assert.ok(cmu.practice(said,'dad'),`practice: ${said} for dad`);assert.equal(cmu.practice('sit','dad'),null);
 });

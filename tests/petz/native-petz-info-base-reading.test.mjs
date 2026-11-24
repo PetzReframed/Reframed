@@ -1,7 +1,6 @@
 import test from 'node:test';
-import {fixturePetPath} from './native-fixture-pets.js';
+import {builtPetBytes,BUILT_PET_REQUIRED} from './native-built-pet-fixture.js';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import crypto from 'node:crypto';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
@@ -17,8 +16,10 @@ function fixture(bytes){
  world.readNativePetSaveStream=(s,out,n)=>{calls.push(n);if(s.failed)return;const available=Math.min(n,s.bytes.length-s.position);out.set(s.bytes.subarray(s.position,s.position+available));s.position+=available;if(available<n)s.failed=true;};
  return{heap,world,info,raw,stream,calls,api:createNativePetzInfoBaseReading(world)};
 }
-test('actual Pouncer base reader restores native state/traits/appearance without changing save bytes or untouched padding',()=>{
- const path=fixturePetPath('Pouncer'),bytes=new Uint8Array(fs.readFileSync(path)),digest=crypto.createHash('sha256').update(bytes).digest('hex');
+// The save of the built male cat.
+const saved=await builtPetBytes('maleCat');
+test('base reader restores the native state/traits/appearance of a built male cat without changing save bytes or untouched padding',{skip:saved?false:BUILT_PET_REQUIRED},()=>{
+ const bytes=saved.slice(),digest=crypto.createHash('sha256').update(bytes).digest('hex');
  assert.ok(bytes.length>0x330);
  const f=fixture(bytes);f.stream=createNativePetSaveInput(bytes);Object.assign(f.world,nativePetSaveInputHostServices);const header=f.world.allocateNativePetConstruction(0x430);Object.assign(f.world,{global66a598:null,global66a59c:0});createNativeLoadInfoReading(f.world).read(header,f.stream);assert.equal(f.stream.position,0x330);assert.deepEqual(header.subarray(0,0x330),bytes.subarray(0,0x330));f.api.readBase(f.info,f.stream);
  assert.equal(f.stream.failed,false);assert.equal(f.heap.bytes(f.info)[5],0xa5);assert.equal(f.heap.bytes(f.info)[0x20],0xa5);

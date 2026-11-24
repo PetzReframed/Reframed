@@ -19,6 +19,7 @@ import {installNativeWorldFrameScratch} from './native-world-frame-fixture.js';
 import {createNativeLnzLoading} from '../../web/petz/native-lnz-loading.js';
 import {nativePigsBunniesFilePath} from '../../web/petz/native-pigs-bunnies.js';
 import {createNativeBunnyLooks} from '../../web/petz/native-bunny-looks.js';
+import {TEST_PETS} from './test-pets.js';
 
 const root=fileURLToPath(new URL('../..',import.meta.url));
 export const nativeSavedPetWorldPython=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`;
@@ -42,7 +43,7 @@ export function nativeBunnyLooksSource(){
  }
  return bunnyLooksSource;
 }
-// The looks service for a world whose resource packet `packet` is the Bunny's (source.pouncer of a bunny's world).
+// The looks service for a world whose resource packet `packet` is the Bunny's (source.primary of a bunny's world).
 export const nativeBunnyLooksFor=packet=>{const service=createNativeBunnyLooks([packet],nativeBunnyLooksSource());assert.ok(service,'the Bunny packet and its look textures');return service;};
 
 // The day the built pets were adopted. Later than the fixture world's clock, as
@@ -91,7 +92,7 @@ async function adopt({name,species='cat',breed,sex,age=null,traits={},lnzSeed=nu
   // commands take 3000..3999 only. The new pet then waits to walk in through the Door (+3e0c, pet bootstrap);
   // that entrance is not run here, so the byte Adopt Now tests is cleared as the entrance state clears it.
   shell.field274=0;shell.flag2b=0;adoption.execution.field3d04=0;
-  if(bunnyCoats)world.nativeBunnyLooks=nativeBunnyLooksFor(source.pouncer);
+  if(bunnyCoats)world.nativeBunnyLooks=nativeBunnyLooksFor(source.primary);
   if(lnzSeed!==null){let first=true;world.loadPetLnzMember=(_pet,lnz,path,reference,seed)=>{createNativeLnzLoading(world).load(lnz,path,reference,first?lnzSeed:seed);first=false;};}
   try{assert.equal(createNativeAdoptionPetInsertion(world).insert(adoption,3000+index,1,1),true);}finally{if(lnzSeed!==null)delete world.loadPetLnzMember;}
   const pet=adoption.execution.field3ce4.fieldc;pet.execution.flag3e0c=0;
@@ -115,10 +116,14 @@ async function adopt({name,species='cat',breed,sex,age=null,traits={},lnzSeed=nu
  const bytes=await runNativeSavedPetWorldFixture({source,buildPet,definitionPath,companion,audio,assert,digest:b=>createHash('sha256').update(b).digest('hex'),familyMode:2,pigsBunnies});
  return{name,breed,definitionPath,bytes,pigsBunnies,stat:{mtime:ADOPTED_SECONDS,ctime:ADOPTED_SECONDS}};
 }
-// The saved test pets as built pets: each file's species, breed, sex and age in the pin
-// (local/fixture-pets/2026-11-01). Nothing else is copied: personality, look, ID and GUID are the new pet's own,
-// and it has no relationships or event history yet.
-export const BUILT_PETS=Object.freeze({Pouncer:{name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:33},Jeep:{name:'Jeep',species:'cat',breed:'Siamese',sex:'female',age:45},Jester:{name:'Jester',species:'cat',breed:'Calico',sex:'female',age:51},Chip:{name:'Chip',species:'dog',breed:'Scottie',sex:'male',age:51},Lass:{name:'Lass',species:'dog',breed:'Scottie',sex:'female',age:51}});
+// The test pets by role (tests/petz/test-pets.js, where they are named). Every test that needs a pet builds one of
+// these (or a role's spec with other choices) through the adoption above; personality, look, ID and GUID are the new
+// pet's own, and it has no relationships or event history yet.
+export const BUILT_PETS=TEST_PETS;
+// For a test that only parses a save: the bytes of the test pet of that role (a copy), or null where no pet can be
+// built (nativeBuiltPetAvailable); the test then skips with BUILT_PET_REQUIRED.
+export const BUILT_PET_REQUIRED='Imported originals and project Python required';
+export const builtPetBytes=async role=>{assert.ok(BUILT_PETS[role],'a test pet role: '+role);return nativeBuiltPetAvailable()?(await buildNativePet(BUILT_PETS[role])).bytes.slice():null;};
 const built=new Map();
 // One adoption per spec (and housemate) in a test process; callers receive the same pet.
 export function buildNativePet(spec,housemate=null){const key=JSON.stringify([spec,housemate?.name??null]);if(!built.has(key))built.set(key,adopt(spec,housemate));return built.get(key);}

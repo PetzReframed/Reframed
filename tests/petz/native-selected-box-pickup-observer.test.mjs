@@ -11,6 +11,6 @@ for(const branch of [18,24])for(const name of ['Enchanted Box','Haunted Box'])te
  const box=createNativeEnchantedBoxConstruction(world).construct(world.allocateNativePetConstruction(name==='Haunted Box'?0x3cec:0x3cfc),inventory.find(x=>x.container===`Toyz/${name}.toy`));
  const caller=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');caller.execution.field3d04=branch;
  let calls=0;const trace={};const run=(actor,table,slot,...args)=>observePickup(world,()=>{calls++;return 17;},actor,table,slot,args,branch,trace);
- assert.equal(run(box,box.execution.field0,0x274,caller),17);assert.equal(calls,1);assert.equal(trace.__pigoPickupTraceError,undefined);
- assert.equal(trace.__pigoPickupTrace[0].completed,true);assert.equal(trace.__pigoPickupTrace[0].branch,branch);assert.equal(trace.__pigoPickupTrace[0].callerState,branch);assert.equal(trace.__pigoPickupTrace[0].box,true);
+ assert.equal(run(box,box.execution.field0,0x274,caller),17);assert.equal(calls,1);assert.equal(trace.__boxPickupTraceError,undefined);
+ assert.equal(trace.__boxPickupTrace[0].completed,true);assert.equal(trace.__boxPickupTrace[0].branch,branch);assert.equal(trace.__boxPickupTrace[0].callerState,branch);assert.equal(trace.__boxPickupTrace[0].box,true);
 });

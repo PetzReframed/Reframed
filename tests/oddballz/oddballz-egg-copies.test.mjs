@@ -1,4 +1,4 @@
-// Egg copies (web/oddballz/egg-copies.js, port addition; docs oddballz.md "Egg copies"): a player may have several
+// Egg copies (web/oddballz/egg-copies.js, port addition; docs oddballz/several-creatures-out.md "Egg copies"): a player may have several
 // eggs of a type, the installed one and copies made in File > Local Files > Egg Profiles. What is proven here needs no
 // original file: the saved list, the slot a copy takes, the rows a copy saves under its own names and their life in
 // one modelled browser origin (bound as the page binds it, app.js bindOddballzCreatureProfiles) across a reload, a

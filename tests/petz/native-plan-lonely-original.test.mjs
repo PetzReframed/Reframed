@@ -8,7 +8,7 @@ import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispat
 import {createNativePlanLonely} from '../../web/petz/native-plan-lonely.js';
 import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 
-test('original writable Pouncer lonely plan executes actual native children',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor})=>{
+test('original writable male cat lonely plan executes actual native children',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor})=>{
  world.getNativeLonelyPlanStackBytes=n=>new Uint8Array(n).fill(0xa5);
  assert.equal(world.invokeNativeLonelyPlanOwnerVirtual,undefined);assert.equal(world.invokeNativeLonelyPlanManagerVirtual,undefined);
  const raw=world.allocateNativePetConstruction(320),notifications=createNativePetGoalNotification(world),goal=notifications.projectGoal(createNativeHeapRecordViews(heap,raw),0),links=createNativeReferenceLink(world);

@@ -17,6 +17,7 @@ from tests.petz.check_browser_native_pigs_bunnies import press_adoption
 from tests.petz.native_application_context import native,application_worker,wait_native
 from tests.petz.check_browser_native_options import open_general
 from tests.petz.check_browser_native_goto import AREA
+from tests.petz.built_pets import names
 import tests.petz.check_browser_native_photo as photo
 
 KEY='petz-port.photo-format'
@@ -336,7 +337,7 @@ def child(a):
     context=browser.new_context(viewport={'width':1200,'height':900},accept_downloads=True);contexts.append(context)
     page,errors,poll,tick=start(context);assert page.evaluate(STORED)is None and native(page,FORMAT)=='jxl' and native(page,OPTIONS)=={'toys':True,'transparent':False,'nameTags':False}
     given=[];page.on('download',lambda d:given.append(d.suggested_filename))
-    record('adopted',named=adopt(page,poll,tick,'Shutter'))
+    record('adopted',named=adopt(page,poll,tick,names()['adopted']))
     dib=take(page,poll);assert select(page).count()==0;assert kept(page)=='petz0.jxl'
     files=stored_photos(page,['petz0.jxl']);jxl=files['petz0.jxl'];assert given==[],'a photo taken is not handed to the computer by itself'
     e['jxl']={'size':len(jxl),'sha256':hashlib.sha256(jxl).hexdigest(),**check_jxl(page,jxl,dib)};(out/'petz0.jxl').write_bytes(jxl);in_folder(page,'petz0.jxl',jxl)
@@ -411,7 +412,7 @@ def child(a):
     context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,accept_downloads=True);contexts.append(context)
     seeded=photo.picture_bytes(6,4,(10,20,200));seed=context.new_page();seed.goto(origin+'/api/runtime-config');seed.evaluate(SEED,{'bytes':list(seeded),'key':KEY});seed.evaluate(f"()=>localStorage.setItem('{TOYS_KEY}','false')");seed.close()
     page,errors,poll,tick=start(context);assert page.evaluate(STORED)=='bmp' and native(page,FORMAT)=='jxl' and bytes(native(page,photo.FILE,'petz0.bmp'))==seeded and native(page,OPTIONS)=={'toys':False,'transparent':False,'nameTags':False}
-    record('phone-adopted',named=adopt(page,poll,tick,'Flash'))
+    record('phone-adopted',named=adopt(page,poll,tick,names()['secondAdopted']))
     dib=take(page,poll);assert select(page).count()==0 and kept(page)=='petz0.jxl'
     page.wait_for_timeout(500);page.screenshot(path=str(out/'dialog-phone.png'))
     targets={str(id):photo.control(page,id).bounding_box()for id in(0x41c,0x41f)};targets.update({n:port(page,n).bounding_box()for n in('toys','transparent','nameTags','gallery')});e['phoneTargets']=targets

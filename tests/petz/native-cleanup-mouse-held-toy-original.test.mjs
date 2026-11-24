@@ -7,8 +7,9 @@ import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
 import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
 import {createNativePetPickupAttachment} from '../../web/petz/native-pet-pickup-attachment.js';
 import {createNativeCaseCleanup} from '../../web/petz/native-case-cleanup.js';
-// The test's own cat, adopted through the port's code (native-built-pet-fixture.js); no saved pet file is read.
-const BUILT_CAT={name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:33};
+import {BUILT_PETS} from './native-built-pet-fixture.js';
+// The test male cat, adopted through the port's code (native-built-pet-fixture.js); no saved pet file is read.
+const BUILT_CAT=BUILT_PETS.maleCat;
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 
 // Browser report (tests/petz/check_browser_native_cleanup_many_toys.py, worker, 2026-11-15): Options > Cleanup

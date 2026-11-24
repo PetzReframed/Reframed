@@ -2,6 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {runNativeOriginalPregnancyReload} from './native-pet-pregnancy-fixture.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installOriginalNurseryFixture} from './native-nursery-fixture.js';
 import {relationsOf} from './native-player-interaction-fixture.js';
 import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
@@ -105,7 +106,7 @@ test('Go To from the Nursery puts the mother and her newborns away',async contex
  if(outcome===null)return;
  assert.ok(outcome.current,'Go To enters the Family Room');
  assert.deepEqual(outcome.family.filter(([,alive])=>alive),[],'the mother and her newborns are put away on leaving the Nursery');
- assert.ok(outcome.written.includes('\\Adopted Petz\\Jeep.pet'),"the mother's family file is written");
+ assert.ok(outcome.written.includes(`\\Adopted Petz\\${BUILT_PETS.femaleCat.name}.pet`),"the mother's family file is written");
 });
 
 // StateDropped's mother outcomes (509108..5095cb) need a mother whose newborn

@@ -41,14 +41,14 @@ export function createNativePlanEatDrinkFromBowl(world){
   const phase=plan.field38;
   switch(phase>>>0<=72?phase:-1){
    case 0:{
-    // Bug fix (bug-fixes.md): original 558dfc re-approaches (after a failed
+    // Bug fix (petz/pets/bugs/original/plan-24-sorts-the-pet-behind-the-bowl.md): original 558dfc re-approaches (after a failed
     // dock, or after eating) with this plan's bowl order still set, so the pet
     // walking up in front of the bowl shoves it. Clear only that order and
     // mark the pet for re-sorting, as SetHolder 4a87c6..4a87f7 releases one.
     if(!nil(plan.field14)&&s.field3b7c.fieldc===plan.field14){s.flag3b78=1;createNativeReferenceLink(world).assign(s.field3b7c,null);s.field3b8c=-1;}
     if(low(v(0x36c,plan.field14)))v(0x3a0,-1,666);v(0x740);const roll=draw()%100;s.field3da4=1;s.field3d68=64;s.flag3d70=Number(roll<10);s.flag3d74=plan.flag6c;yield* vt(0x6b8,plan.field14);break;}
    case 1:
-    // Bug fix (bug-fixes.md): the walk up to the bowl that phase 0 starts. The
+    // Bug fix (petz/pets/bugs/original/plan-24-sorts-the-pet-behind-the-bowl.md): the walk up to the bowl that phase 0 starts. The
     // scene sort (4c1ce0) keeps an overlapping pair in its old order unless one
     // of them has the one-shot re-sort byte +3b78, so a pet walking across its
     // bowl from behind stays drawn behind it and, once its bottom is more than
@@ -58,7 +58,7 @@ export function createNativePlanEatDrinkFromBowl(world){
    case 4:{
     v(0x3a0,-1,666);plan.field4c=0;v(0x744);s.field3c6c=0x49;s.field3cb0=v(0xe8,10);v(0x3ac);v(0x68c,plan.field14);
     const heading=v(0x374,actor),target=plan.field14;
-    // Bug fix (bug-fixes.md): original 558f59..559035 orders the pet against the
+    // Bug fix (petz/pets/bugs/original/plan-24-sorts-the-pet-behind-the-bowl.md): original 558f59..559035 orders the pet against the
     // bowl here (+3b7c bowl, +3b8c 3 or 1) before the dock walk. A pet still in
     // front of the bowl is then sorted behind it, and Alpo::DoPhysics shoves the
     // bowl as it walks to the dock point. The order is applied in phase 8 once
@@ -72,7 +72,7 @@ export function createNativePlanEatDrinkFromBowl(world){
    case 5:if(plan.field3c>30){yield* m(0x58);return;}break;
    case 7:plan.flag6c=1;yield* m(0x68,plan,0);return;
    case 8:{
-    // Bug fix (bug-fixes.md): phase 4's original order, applied once docked.
+    // Bug fix (petz/pets/bugs/original/plan-24-sorts-the-pet-behind-the-bowl.md): phase 4's original order, applied once docked.
     {const bowl=plan.field14;createNativeReferenceLink(world).assign(s.field3b7c,nil(bowl)?null:bowl);s.field3b8c=nil(bowl)?-1:sprite(bowl,0x18c,7)===6?3:1;}
     plan.field4c=0;v(0x680,plan.field14);const info=s.field4b64,value=v(0x72c,actor,2);if(world.recordNativePetInteractionHistory4ee5a0===undefined)createNativePetInteractionHistory(world).record(info.field5bb78,0x42464544,value,60);else call('recordNativePetInteractionHistory4ee5a0',info.field5bb78,0x42464544,value,60);break;}
    case 10:{const chance=v(0x410,0,25,90);if(draw()%100<chance){yield* m(0x68,plan,72);return;}break;}

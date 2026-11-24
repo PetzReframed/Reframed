@@ -29,13 +29,14 @@ import {bindOddballzBackgroundOptions,restoreOddballzBackground} from './backgro
 import {dressOddballzDialogs,redressOddballzDialog} from './classic-dialogs.js';
 import {enableLegacyShelfButton,refreshOddballzShelfFlavor,refreshOddballzShelfLollipop} from './shelf-contents.js';
 import {resetOddballzPaint} from './ballz.js';
-import {createOddballzPlaypen,createOddballzSurface,oddballzStageLayout,oddballzPackedPalette} from './playpen.js';
+import {createOddballzPlaypen,createOddballzSurface,oddballzStageLayout,oddballzPackedPalette,updateOddballzShownPicture} from './playpen.js';
 import {oddballzStartupSeed} from './raster.js';
 import {createOddballzGameSpeed} from './game-speed.js';
 import {createOddballzNameTagsSetting,oddballzNameTags} from './name-tags.js';
 import {createBrowserNameTagLayer} from '../shared/browser-name-tags.js';
 import {oddballzOnCrate} from './egg.js';
 import {oddballzUnitEgg,oddballzUnitsOut,tellOddballzCreatures,ODDBALLZ_UNITS_DEFAULT} from './units.js';
+import {oddballzToysOutText} from './toy-copies.js';
 import {ODDBALLZ_CURSOR_RESOURCE} from './cursor.js';
 import {loadOddballzShelfWaves,createOddballzPlaypenWaveOutput,createOddballzShelfSound,ODDBALLZ_SOUND_CHANNELS} from './shelf-sound.js';
 import {bindOddballzCameraNotice,bindOddballzPhotoPreview,oddballzPhotoOptions,oddballzPhotoPictures} from './photo-page.js';
@@ -257,7 +258,7 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
    on(canvas,'contextmenu',e=>e.preventDefault());
    // Port addition: the wheel turns the Flavorizer's open colour list, a row a notch, as its
    // arrows do. The notches wait for the next update (flavor-picker.js), like every other input of the hand.
-   on(canvas,'wheel',e=>{if(e.deltaY&&world.flavorPicker?.field7f7b)world.flavorWheel=(world.flavorWheel|0)+Math.sign(e.deltaY);});
+   on(canvas,'wheel',e=>{const world=playpen.world;if(e.deltaY&&world.flavorPicker?.field7f7b)world.flavorWheel=(world.flavorWheel|0)+Math.sign(e.deltaY);});
    const tapDistance=e=>Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y);
    // Pointer capture keeps e.target on the canvas even over a visible control.
    // Keep ownership so the button still releases at its last playpen point.
@@ -443,6 +444,31 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
  // ticker asks for the leave-time checkpoint again now and then (checkpointHidden), never at every update.
  let leaving=false;
  const unfinished=new Set();
+ // One checkpoint is one IndexedDB transaction (storage.js together), so a browser that closes or a write that fails
+ // part way leaves the stored visit whole: every creature's rows and the option rows of the checkpoint, or none of
+ // them. While work runs (the page's checkpoint, and the unfinished saves tried again with it) each creature's save
+ // is held (batch) and the option rows are issued as they are asked for; when it returns the held saves are issued
+ // together, in the same task. A storage without together (a stand-in) gets a transaction a write, as before.
+ let batch=null;
+ function together(work){
+  const mine=batch=[];
+  mine.done=new Promise(resolve=>{mine.settle=resolve;});
+  const collect=()=>{
+   try{work();}
+   finally{
+    batch=null;
+    // A held save that a later one of the same checkpoint replaced whole is no longer among the unfinished.
+    const held=mine.filter(entry=>unfinished.has(entry));
+    mine.settle(held.length?submit(held,mine):undefined);
+   }
+  };
+  if(storage.together)storage.together(collect,{immediate:leaving||suspended});else collect();
+ }
+ // A save that failed is said to the player; the writes of one checkpoint (group) that fail say it once.
+ function saveFailed(error,group){
+  if(group){if(group.said)return;group.said=true;}
+  onFailure('oddballz.profileSaveFailed',error);
+ }
  function retire(){
   retired=true;unfinished.clear();storage?.close();storage=null;
   win?.removeEventListener?.('pagehide',hide);
@@ -453,8 +479,10 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
   if(retired||!scene.writeCreatureProfile||!storage)return;
   leaving=true;
   try{
-   if(!suspended){checkpoint({continuing:true});suspended=true;}
-   retryFailed();
+   together(()=>{
+    if(!suspended){checkpoint({continuing:true});suspended=true;}
+    retryFailed();
+   });
   }
   catch(error){onFailure('oddballz.profileSaveFailed',error);}
   finally{leaving=false;}
@@ -462,7 +490,7 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
  function checkpointHidden(){
   if(!suspended||retired||!scene.writeCreatureProfile||!storage)return;
   leaving=true;
-  try{checkpoint({continuing:true});}
+  try{together(()=>checkpoint({continuing:true}));}
   catch(error){onFailure('oddballz.profileSaveFailed',error);}
   finally{leaving=false;}
  }
@@ -472,7 +500,7 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
  // it; after it this playpen writes nothing more (a restore replaces the saved rows, then the page is loaded again).
  retire.checkpointNow=()=>{
   if(retired||!scene.writeCreatureProfile||!storage)return;
-  try{checkpoint({continuing:true});}
+  try{together(()=>checkpoint({continuing:true}));}
   catch(error){onFailure('oddballz.profileSaveFailed',error);}
  };
  retire.finish=()=>hide({persisted:false});
@@ -488,30 +516,49 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
   if(event.persisted===true){suspend();return;}
   if(event.persisted!==false||retired)return;
   leaving=true;
-  try{if(storage&&scene.writeCreatureProfile){checkpoint();retryFailed();}}
+  try{if(storage&&scene.writeCreatureProfile)together(()=>{checkpoint();retryFailed();});}
   catch(error){onFailure('oddballz.profileSaveFailed',error);}
   finally{leaving=false;retire();}
  }
  win?.addEventListener?.('pagehide',hide);
  win?.addEventListener?.('pageshow',resume);
  doc?.addEventListener?.('visibilitychange',visibilityChanged);
- async function submit(entry){
-  entry.startedAtResume=resumes;
-  entry.failed=false;
-  try{await storage.writeCreatureProfile(entry.delta,{immediate:leaving||suspended});unfinished.delete(entry);}
-  catch(error){
-   entry.failed=true;onFailure('oddballz.profileSaveFailed',error);
-   // The failed transaction may be delivered after pageshow. Give that
-   // resume its retry, using only fields still owned by this write.
-   return retryAfterResume(entry);
+ // entries: the saves written together. Several are issued in one task, so that storage.js together carries them in
+ // one transaction: they are stored or fail as one, and the failure is said once. A save refused before the
+ // transaction (a slot row that cannot be read) fails alone, and each save is marked by its own end. group: the
+ // checkpoint they belong to (together), when they do.
+ async function submit(entries,group){
+  for(const entry of entries){entry.startedAtResume=resumes;entry.failed=false;}
+  const immediate=leaving||suspended;
+  let failed=false,failure;
+  if(entries.length===1){
+   const [entry]=entries;
+   try{await storage.writeCreatureProfile(entry.delta,{immediate});unfinished.delete(entry);return;}
+   catch(error){entry.failed=failed=true;failure=error;}
+  }else{
+   const save=()=>Promise.allSettled(entries.map(async entry=>storage.writeCreatureProfile(entry.delta,{immediate})));
+   const ends=await(storage.together?storage.together(save,{immediate}):save());
+   ends.forEach((end,i)=>{
+    if(end.status==='fulfilled')unfinished.delete(entries[i]);
+    else{entries[i].failed=true;if(!failed){failed=true;failure=end.reason;}}
+   });
   }
+  if(!failed)return;
+  saveFailed(failure,group);
+  // The failed transaction may be delivered after pageshow. Give that
+  // resume its retry, using only fields still owned by these writes.
+  return retryAfterResume(entries);
  }
- function retryAfterResume(entry){
-  if(entry.startedAtResume!==resumes&&!suspended&&entry.failed&&!entry.imports&&unfinished.has(entry))return submit(entry);
+ function retryAfterResume(entries){
+  if(suspended)return;
+  const due=entries.filter(entry=>entry.startedAtResume!==resumes&&entry.failed&&!entry.imports&&unfinished.has(entry));
+  if(due.length)return submit(due);
  }
  function retryFailed(){
   // Begin transactions before pagehide closes the IndexedDB connection.
-  for(const entry of unfinished)if(entry.failed&&!entry.imports)submit(entry);
+  const failed=[...unfinished].filter(entry=>entry.failed&&!entry.imports);
+  if(!failed.length)return;
+  if(batch)batch.push(...failed);else submit(failed);
  }
  try{
   const connection=await openStorage({onVersionChange(){
@@ -547,6 +594,7 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
   let savedBackground=profiles.toyOptions?.get(46);
   scene.writeToyOptions=async(changes,retryOrGuard=false)=>{
    if(retired)return false;
+   const group=batch;
    try{
     const guard=retryOrGuard===true?{key:46,expected:savedBackground}:retryOrGuard||undefined;
     const previous=await storage.writeToyOptions(changes,guard,{immediate:leaving||suspended});
@@ -555,7 +603,7 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
     }
     return true;
    }
-   catch(error){onFailure('oddballz.profileSaveFailed',error);return false;}
+   catch(error){saveFailed(error,group);return false;}
   };
   scene.canWriteEggInfo=()=>!retired;
   scene.writeEggInfo=async delta=>{
@@ -585,12 +633,10 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
     }
     if(name!==undefined)(profiles.eggNames??=new Map()).set(prefix,name);
    }finally{
-    for(const entry of older){
-     entry.imports--;
-     // A pageshow during import may have been unable to retry this write.
-     // A successful import has already removed its rows from the pending delta.
-     retryAfterResume(entry);
-    }
+    for(const entry of older)entry.imports--;
+    // A pageshow during import may have been unable to retry these writes.
+    // A successful import has already removed its rows from the pending deltas.
+    retryAfterResume(older);
    }
   };
   scene.writeCreatureProfile=async delta=>{
@@ -601,7 +647,9 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
    }
    const entry={delta,failed:false};
    unfinished.add(entry);
-   return submit(entry);
+   // During a checkpoint the save is held for the checkpoint's one transaction (together).
+   if(batch){batch.push(entry);return batch.done;}
+   return submit([entry]);
   };
   // Port addition (egg-copies.js): the list of egg copies written with the rows of the copy it makes or deletes
   // taken out (change.clear). A save of such a copy that has not finished is given up, so that no retry writes a
@@ -1626,7 +1674,7 @@ export function createOddballzBackgroundTicker(win,onTick,{Worker=win?.Worker,pe
 export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=globalThis.fetch,search=globalThis.location?.search??'',open=openOddballzBundle,ImageData=globalThis.ImageData,ResizeObserver=globalThis.ResizeObserver,
  requestFrame=globalThis.requestAnimationFrame?.bind(globalThis),win=globalThis.window??null,URL=globalThis.URL,openStorage=openOddballzStorage,
  onProgress=null,onFailure=null,gesture=null,now=()=>globalThis.performance.now(),createTicker=createOddballzBackgroundTicker,gameSpeed=oddballzGameSpeedOf(doc,win),nameTags=oddballzNameTagsOf(doc,win),
- creatures=ODDBALLZ_UNITS_DEFAULT}={}){
+ creatures=ODDBALLZ_UNITS_DEFAULT,toyCopies=false}={}){
  const canvas=doc.getElementById('oddballz-playpen'),note=doc.getElementById('oddballz-playpen-note'),box=doc.getElementById('oddballz-stage');
  const bundleStatus=doc.getElementById('oddballz-bundle-status');
  const params=new URLSearchParams(search);
@@ -1707,7 +1755,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   const palettePreferences=oddballzPreferenceStorage(win),tickedPalette=oddballzTickedPalette(palettePreferences);
   if(tickedPalette)scene.shown=await loadOddballzTickedPalette({storage:palettePreferences,open:storeOptions=>openOddballzLocalFilesStore({indexedDB:win?.indexedDB??null,...storeOptions})});
   const palette=oddballzPackedPalette(scene.shown??scene.rgb);
-  let playpen=null,drawn='',image=null,imageWords=null,indexedSurface=null,mouseDisplaced;
+  let playpen=null,drawn='',image=null,imageWords=null,shownIndices=null,indexedSurface=null,mouseDisplaced;
   const hand=createOddballzDisplacedHand(canvas,ImageData);
   // Options > Draw name tags on Oddballz (name-tags.js): the creature's tag on a canvas of the page over the playpen's
   // (shared/browser-name-tags.js), drawn again with each picture shown and when the option changes. While it is off
@@ -1750,6 +1798,8 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    globalThis.console?.warn('Oddballz could not load the saved background.',error);
   });
   const stageData=canvas.dataset;
+  // The Pop Box's window (pop-box-jukebox.js), once the playpen is made: which box it is for is a stage value.
+  let popBoxPanel=null;
   function publishStageValue(key,value){
    if(stageData[key]!==value)stageData[key]=value;
   }
@@ -1773,20 +1823,12 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
     image=new ImageData(new Uint8ClampedArray(pixels.length*4),width,height);
     imageWords=new Uint32Array(image.data.buffer,image.data.byteOffset,pixels.length);
     for(let i=0;i<pixels.length;i++)imageWords[i]=palette[pixels[i]];
+    shownIndices=pixels.slice();
     canvas.getContext('2d').putImageData(image,0,0);
    }else{
-    let left=width,right=0,top=height,bottom=0;
-    for(let y=0;y<height;y++){
-     const row=y*width,end=row+width;
-     let first=row,last=end;
-     while(first<end&&imageWords[first]===palette[pixels[first]])first++;
-     if(first===end)continue;
-     while(last>first+1&&imageWords[last-1]===palette[pixels[last-1]])last--;
-     for(let i=first;i<last;i++)imageWords[i]=palette[pixels[i]];
-     left=Math.min(left,first-row);right=Math.max(right,last-row);
-     top=Math.min(top,y);bottom=y+1;
-    }
-    if(top<height)canvas.getContext('2d').putImageData(image,0,0,left,top,right-left,bottom-top);
+    // Only the box of the rows that changed is put on the canvas (playpen.js updateOddballzShownPicture).
+    const box=updateOddballzShownPicture(pixels,shownIndices,imageWords,palette,width,height);
+    if(box){const [left,top,right,bottom]=box;canvas.getContext('2d').putImageData(image,0,0,left,top,right-left,bottom-top);}
    }
    const c=playpen.creature,w=playpen.world;
    publishStageValue('stage',`${width}x${height}`);
@@ -1799,6 +1841,12 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    // Port addition (units.js): the eggs out as tray/slot:code, and the creatures drawn with their rectangles.
    publishStageValue('out',oddballzUnitsOut(w).map(unit=>{const egg=oddballzUnitEgg(w,unit);return `${egg.tray}/${egg.slot}:${unit.egg.code??''}`;}).join(' '));
    publishStageValue('creatures',(w.allUnits??[w]).filter(unit=>unit.cat.shown&&unit.cat.being).map(({cat})=>{const r=cat.being.rect;return `${cat.code}:${r.left},${r.top},${r.right},${r.bottom}`;}).join(' '));
+   // Port addition (toy-copies.js): the toys standing in the playpen or in the hand as type:x,y of each one's middle
+   // (a type's first sprite first), the Shelf's thirteen toy slots as 1 where the picture shows a toy, and the
+   // number of the Pop Box its window is for (0 the stage's own, from 1 its copies; nothing while it is shut).
+   publishStageValue('toys',oddballzToysOutText(w));
+   publishStageValue('toySlots',w.shelf.contents?.offer?Array.from(w.shelf.contents.offer).join(''):'');
+   publishStageValue('popBox',popBoxPanel?.box()?String(popBoxPanel.box().copy??0):'');
    const id=playpen.cursor,displaced=mouseDisplaced?.()&&cursors.has(id);
    if(id!==null&&canvas.dataset.cursor!==String(id))displayCursor(id);
    if(displaced&&styles.has(id))hand.draw(image,cursors.get(id),playpen.pointer,styles.get(id).style);
@@ -1813,7 +1861,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    if(!playpen){
     // Port addition (units.js): several creatures may be out together, as many as the page was started with
     // (a number, or a function asked now, when the playpen is made).
-    playpen=createOddballzPlaypen(scene,stage,{retainTrace:false,creatures:typeof creatures==='function'?creatures():creatures});
+    playpen=createOddballzPlaypen(scene,stage,{retainTrace:false,creatures:typeof creatures==='function'?creatures():creatures,toyCopies});
     soundWorld=playpen.world;
     const buttons=playpen.world.shelf.staticButtons?.entries;
     if(buttons?.[10]||buttons?.[11])playpen.world.scene.textPlatform=createOddballzTextCanvas(doc,scene);
@@ -1864,7 +1912,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   bindOddballzSoundOptions(doc,t,waveOutput?.soundOptions,soundLevels.backgroundMute,lifetime.signal,soundLevels.eggVoices);
   const dispatchFullScreen=bindOddballzFullScreenCommand(playpen.world,doc,lifetime.signal);
   bindOddballzNameTags(doc,nameTags);
-  bindOddballzPopBoxJukebox(doc,playpen.world,t,{sound:waveOutput?.soundOptions,storage:soundLevels.storage,signal:lifetime.signal});
+  popBoxPanel=bindOddballzPopBoxJukebox(doc,playpen.world,t,{sound:waveOutput?.soundOptions,storage:soundLevels.storage,signal:lifetime.signal});
   const generalDialog=bindOddballzGeneralOptions(doc,playpen.world,()=>{
    canvas.dataset.background=playpen.world.scene.background;
    paint(playpen.draw(indexedSurface));
@@ -2090,7 +2138,8 @@ export async function mountOddballzPage(doc,options={}){
   let most=ODDBALLZ_UNITS_DEFAULT;
   oddballzMostCreatures(options.fetch).then(value=>{most=value;});
   try{
-   await mountOddballzPlaypen(doc,{...options,t,win,gesture:event??null,creatures:()=>most,
+   // toyCopies (toy-copies.js): the page's Shelf hands a toy out again while that toy is out.
+   await mountOddballzPlaypen(doc,{...options,t,win,gesture:event??null,creatures:()=>most,toyCopies:true,
     onProgress:({files,bytes})=>{if(phase==='loading')showProgress(t('oddballz.progress.load',{done:files.done,count:files.count,loaded:(bytes.loaded/1048576).toFixed(1)}));},
     onFailure});
   }catch(error){

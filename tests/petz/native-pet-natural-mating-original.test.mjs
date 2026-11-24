@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
@@ -15,13 +16,13 @@ import {snapshotNaturalPregnancy,readBackNaturalPregnancyWrite,restoreNaturalPre
 // Production's automatic-stack name lists; each provider takes its size as the last argument.
 const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 
-// Observation of naturally selected mating: the original Pouncer/Jeep pair runs
+// Observation of naturally selected mating: the built test cat pair runs
 // ordinary world updates while only platform time advances. No goal, plan,
 // relationship or trait is assigned. Each run then restores its actual
 // pregnancy write in a fresh world, advances platform time through birth, then
 // launches on four successive days through native offspring independence/readback.
 // The session launches one day after the saved one, so native launch-day aging
-// matures Pouncer (age 27 -> 33); Pet+48c requires age >= 30 to conceive.
+// matures the male cat (age 27 -> 33); Pet+48c requires age >= 30 to conceive.
 // Opt-in long original-resource simulation. Set PETZ_NATURAL_MATING=1 to run it.
 const enabled=process.env.PETZ_NATURAL_MATING==='1';
 // PETZ_NATURAL_MATING_PAIR_ONLY=1 deletes the startup fixture's cat (PetSprite deletion with its own save)
@@ -32,10 +33,12 @@ const pairOnly=process.env.PETZ_NATURAL_MATING_PAIR_ONLY==='1';
 // with no button down, so the CursorSprite update (4bae10) resets its idle counter (+3cbc) as a moving mouse does.
 const cursorEvery=Number(process.env.PETZ_NATURAL_MATING_CURSOR_EVERY??0);
 const updates=Number(process.env.PETZ_NATURAL_MATING_UPDATES??12000),stepMs=Number(process.env.PETZ_NATURAL_MATING_STEP_MS??100);
-// pair names the saved files; the primary is the male and the companion the female.
-async function observe(context,{primaryName,companionName,primaryBreed=null,primaryDefinitionPath=null,constructBanner=false,allowMissingSounds=false,companionBreed='Siamese',companionDefinitionPath=String.raw`\Resource\Catz\Siamese.cat`,continueThroughBirth=false}){let outcome=null,pregnancy=null;
+// primary: the male, companion: the female, test pets of one species by role (BUILT_PETS); companionDefinitionPath: her
+// breed file, which the birth's restored world names.
+async function observe(context,{primary,companion,constructBanner=false,allowMissingSounds=false,companionDefinitionPath=String.raw`\Resource\Catz\Siamese.cat`,continueThroughBirth=false}){let outcome=null,pregnancy=null;
+ const primaryName=primary.name,companionName=companion.name;
  const filePattern=new RegExp(String.raw`^\\Adopted Petz\\(?:${primaryName}|${companionName})\.pet$`);
- await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,primaryName,primaryBreed,primaryDefinitionPath,companionName,companionBreed,...(companionDefinitionPath?{companionDefinitionPath}:{}),launchDay:{currentMilliseconds:new Date(2026,9,26,12).getTime(),previousMilliseconds:new Date(2026,9,25,12).getTime()},afterLiveTicks:async owners=>{
+ await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,primaryPet:primary,companionPet:companion,launchDay:{currentMilliseconds:new Date(2026,9,26,12).getTime(),previousMilliseconds:new Date(2026,9,25,12).getTime()},afterLiveTicks:async owners=>{
   const{world,heap,shell,filesystem,actor:father,companionActor:mother}=owners,info=mother.execution.field4b64;
   installNativeReproductionFixturePlatform(context,owners);
   // Unhandled-virtual boundaries report their slot; nothing tests these hooks for presence.
@@ -85,8 +88,8 @@ async function observe(context,{primaryName,companionName,primaryBreed=null,prim
  }});
  assert.equal(outcome?.failure,null,'no native boundary is reached during the observation');
  assert.ok(outcome.pregnant,'natural mating produced a pregnancy within the observation window');
- if(continueThroughBirth)await restoreNaturalPregnancyAndDeliver(context,pregnancy,{primaryName,primaryBreed,primaryDefinitionPath,companionName,companionBreed,companionDefinitionPath});
+ if(continueThroughBirth)await restoreNaturalPregnancyAndDeliver(context,pregnancy,{primaryPet:primary,companionName,companionBreed:companion.breed,companionDefinitionPath});
 }
-test('original Pouncer and Jeep reach natural conception, saved pregnancy, birth and kitten independence',{skip:!enabled&&'set PETZ_NATURAL_MATING=1 (30+ minute observation)'},context=>observe(context,{continueThroughBirth:true,primaryName:'Pouncer',companionName:'Jeep'}));
-// Dog pair: the saved male dog and a female dog test save derived from it (same breed).
-test('original male and female dogs reach natural conception, saved pregnancy, birth and puppy independence',{skip:!enabled&&'set PETZ_NATURAL_MATING=1 (long native simulation)'},context=>observe(context,{continueThroughBirth:true,constructBanner:true,allowMissingSounds:true,primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`,companionName:'Lass',companionBreed:'Scottie',companionDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`}));
+test('original male and female cats reach natural conception, saved pregnancy, birth and kitten independence',{skip:!enabled&&'set PETZ_NATURAL_MATING=1 (30+ minute observation)'},context=>observe(context,{continueThroughBirth:true,primary:BUILT_PETS.maleCat,companion:BUILT_PETS.femaleCat}));
+// Dog pair: the built male and female dogs (same breed).
+test('original male and female dogs reach natural conception, saved pregnancy, birth and puppy independence',{skip:!enabled&&'set PETZ_NATURAL_MATING=1 (long native simulation)'},context=>observe(context,{continueThroughBirth:true,constructBanner:true,allowMissingSounds:true,primary:BUILT_PETS.maleDog,companion:BUILT_PETS.femaleDog,companionDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`}));

@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {createBrowserCheatPets} from '../../web/petz/browser-cheat-pets.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {TEST_PETS} from './test-pets.js';
+// The fixture's pets are named after the test pets of their roles: the male cat and, where a dog is added, the male dog.
+const CAT=TEST_PETS.maleCat.name,DOG=TEST_PETS.maleDog.name;
 // Needs, personality, spay, certificate, mini-game, pregnancy-speed and pair
 // cheats on native PetzInfo storage (the original-resource checks of Love and
 // Make pregnant are in browser-cheat-pairs-original.test.mjs).
@@ -10,7 +13,7 @@ function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction;
  const descriptors=[],manager={actors:[],actorCount:0},world={nextUnixTime:()=>200000};
  const f={heap,alloc,descriptors,manager,world};f.api=createBrowserCheatPets(world,{pets:{descriptorRows:()=>descriptors},manager});
- Object.assign(f,addPet(f,{id:3000,name:'Pouncer',female:false}));return f;
+ Object.assign(f,addPet(f,{id:3000,name:CAT,female:false}));return f;
 }
 function addPet(f,{id,name,female,age=60,table=0x5b88c0}){
  const actor=f.alloc(0x4b68),info=prepareNativePetzInfoStorage(f.heap,f.alloc(0x5bc88)),raw=f.alloc(396),values=nativePetzInfoTraits(raw);
@@ -70,8 +73,8 @@ test('pair cheats refuse pairs the original courtship and Mate never accept, bef
  assert.equal(drives,0);assert.deepEqual(Uint8Array.from(f.heap.bytes(female.info)),before);
 });
 test('grow up names the species stage: kitten for a cat, puppy for a dog',()=>{
- const f=fixture(),dog=addPet(f,{id:3001,name:'Rex',female:false,age:12,table:0x5b92d8});f.values[8].field4=7;
- const rows=f.api.snapshot(),cat=rows.find(r=>r.name==='Pouncer'),pup=rows.find(r=>r.name==='Rex');
+ const f=fixture(),dog=addPet(f,{id:3001,name:DOG,female:false,age:12,table:0x5b92d8});f.values[8].field4=7;
+ const rows=f.api.snapshot(),cat=rows.find(r=>r.name===CAT),pup=rows.find(r=>r.name===DOG);
  assert.deepEqual([cat.species,cat.stage,cat.growUp.map(t=>t.stage)],['cat','Infant',['Kitten','Adult']]);assert.deepEqual([pup.species,pup.stage,pup.growUp.map(t=>t.stage)],['dog','Puppy',['Adult']]);
  assert.match(f.api.apply({action:'grow-up',petId:cat.id,value:12}),/now a kitten \(growth 12\)/);assert.equal(f.values[8].field4,12);assert.equal(dog.values[8].field4,12);
 });

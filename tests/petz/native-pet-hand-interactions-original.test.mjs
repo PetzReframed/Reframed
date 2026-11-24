@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction,relationsOf,relationshipBytesOf} from './native-player-interaction-fixture.js';
 import {verifyNativeLivePetSave} from './native-live-pet-save-fixture.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {createNativePettingContact} from '../../web/petz/native-petting-contact.js';
 import {createNativePetState9} from '../../web/petz/native-pet-state9.js';
 import {createNativeDoorSelection} from '../../web/petz/native-door-selection.js';
@@ -32,7 +33,7 @@ function pointOver(world,actor,rect,balls){
 // drop is in the open room: StateDropped (State 10) falls (0x84), lands (0x85)
 // and hands the pet back to its goals. The second drop is by the Door, which
 // StateDropped answers with State 13, the way out through the Door.
-test('original writable Pouncer is picked up by the scruff, carried and dropped through real right-button input',context=>observePlayerInteraction(context,async({world,heap,actor,descriptor,original,info,s,rect,step,settle})=>{
+test('original writable male cat is picked up by the scruff, carried and dropped through real right-button input',context=>observePlayerInteraction(context,async({world,heap,actor,descriptor,original,info,s,rect,step,settle})=>{
  const cursor=world.global66a338,before=relationsOf(heap,info),beforeBytes=relationshipBytesOf(world,info);
  const scruff=createNativePettingContact(actor,world).getModelBall(2),nearDoor=()=>createNativePetState9(world).nearDoor(actor)!==0;
  function grab(label){
@@ -100,7 +101,7 @@ test('original writable Pouncer is picked up by the scruff, carried and dropped 
 // reactions while its current goal's descriptor has +17 set (Pet +908), so the
 // test calls once the running goal allows it. The cursor reaction (501460)
 // records the interaction (+7ec) and adds goal 28 toward the cursor.
-test('original writable Pouncer comes to the cursor when called with a real double-click',context=>observePlayerInteraction(context,async({world,heap,actor,descriptor,original,info,s,rect,step,settle,shell})=>{
+test('original writable male cat comes to the cursor when called with a real double-click',context=>observePlayerInteraction(context,async({world,heap,actor,descriptor,original,info,s,rect,step,settle,shell})=>{
  const cursor=world.global66a338,relative=()=>createNativePetRelativePoint(world).relativePoint(actor,{},actor);
  const listening=()=>{const d=createNativePetStateLocomotion(world).invoke(actor,s.field0,0x908);return d===null||d===0||d.flag17===0;};
  const calls=[],dispatch=world.dispatchWorldSpriteUpdateTask;world.dispatchWorldSpriteUpdateTask=function*(a,receiver,phase,...rest){
@@ -144,7 +145,7 @@ test('original writable Pouncer comes to the cursor when called with a real doub
 // button held, holds it there, and releases it beside the pet. The box is
 // placed through Host::InitFillToyz as in the treat box observation; the test
 // male cat is made hungry through his fullness trait only.
-test('original writable Pouncer takes a treat offered by hand from a real treat box',context=>observePlayerInteraction(context,async owners=>{
+test('original writable male cat takes a treat offered by hand from a real treat box',context=>observePlayerInteraction(context,async owners=>{
  const {world,heap,actor,descriptor,original,info,s,rect,step,settle,shell,provider,libraries,source}=owners;
  installNativeReproductionFixturePlatform(context,owners);
  world.getNativeHostToyInitializationScratch??=(_host,n)=>new Uint8Array(n);world.getNativeHostToyLimit??=()=>-1;
@@ -200,5 +201,5 @@ test('original writable Pouncer takes a treat offered by hand from a real treat 
  assert.ok(ate>=0,'eating the treat raises the fullness trait');
  assert.equal(verifyNativeLivePetSave({world,heap,actor,descriptor,original,assert}).reloaded,true);
  // The loaded toy modules make teardown save the pet once more; the write is checked, not committed.
- return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.match(intent.relativePath,/^\\Adopted Petz\\Pouncer\.pet$/);}};
+ return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.equal(intent.relativePath,`\\Adopted Petz\\${BUILT_PETS.maleCat.name}.pet`);}};
 }));

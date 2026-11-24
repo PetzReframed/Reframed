@@ -2,7 +2,7 @@
 // saved values. An egg profile is the original program's INI text of a slot's values (egg-profile-import.js: the
 // section ODDBALLZ with the sliders, the name, the last visit and the two first-time flags). The game keeps no such
 // file: the values are rows of its own database (storage.js importEggProfile), so a file that is added is read into
-// the chosen egg's rows and a download is written from them. Until 2026-11-22 this was File > Import Egg Profile...,
+// the chosen egg's rows and a download is written from them. In an earlier build this was File > Import Egg Profile...,
 // a dialog of its own with a file box and a list of eggs (now one place for a player's files, with no overlaps).
 import {readOddballzEggProfile,writeOddballzEggProfile,oddballzEggProfileLabel,ODDBALLZ_EGG_PROFILE_FIELDS} from './egg-profile-import.js';
 

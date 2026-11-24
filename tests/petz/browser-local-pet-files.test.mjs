@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
+import {readRehomingPet,readSavedPetBreedPaths,RehomingPetFileError} from '../../web/petz/browser-rehoming-pet-file.js';
 import {identifyLocalPetFile,localPetKind,LOCAL_PET_VERSIONS} from '../../web/petz/browser-local-pet-files.js';
 import {createBrowserLocalFilesPets} from '../../web/petz/browser-local-files-pets.js';
 import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
@@ -28,11 +29,12 @@ const genome=()=>{const half=cat(...[41,22,25].map(n=>cat(i32(n),zeros(15*n))));
 const picture=()=>{const d=new Uint8Array(40+25920),v=new DataView(d.buffer);v.setUint32(0,40,true);v.setInt32(4,108,true);v.setInt32(8,80,true);v.setUint16(12,1,true);v.setUint16(14,24,true);return d;};
 // A saved pet in the game's layout. version 0xacb0003 (Petz 5) or 0xacb0002 (Petz 3 and Petz 4: 0xd04 appearance bytes,
 // no litter count, no game results). unborn: one unborn kitten (Petz 3/4); child: a dependent newborn kept in her file.
-function buildPet({version=0x0acb0003,name='Biscuit',breed='Calico',path=null,species=0,unborn=false,child=false,guid=1}={}){
+// traits: the nine saved trait values; lnz: the bytes of each LnZ text (the adult's and the juvenile's, without the NUL).
+function buildPet({version=0x0acb0003,name='Biscuit',breed='Calico',path=null,species=0,unborn=false,child=false,guid=1,sex=1,spayed=0,traits=Array(9).fill(50),lnz=enc('[Species]\n1\n')}={}){
  const old=version===0x0acb0002,header=new Uint8Array(0x330),view=new DataView(header.buffer);view.setInt16(0,3000,true);header.set(enc(name),2);header.set(enc(breed),0x102);header.set(enc(path??`\\Resource\\Catz\\${breed}.cat`),0x202);
  view.setInt32(0x310,species,true);view.setUint32(0x318,version,true);header[0x320]=guid;
- const aggregate=()=>cat(enc('[Species]\n1\n'),zeros(1),LNZ_END,enc('[Species]\n1\n'),zeros(1),LNZ_END,zeros(4+(old?0xd04:0xdc8)),i32(0));
- const info=({dependent=0,unbornFlag=0,offspring=0,kids=[]})=>cat(STATE,zeros(1+32+1+32+0x960),...Array.from({length:9},()=>i32(50)),zeros(10),i32(512),zeros(512),i32(15),zeros(60),i32(512),zeros(2048),zeros(4),STATE,aggregate(),STATE,Uint8Array.of(1,0,dependent,unbornFlag),
+ const aggregate=()=>cat(lnz,zeros(1),LNZ_END,lnz,zeros(1),LNZ_END,zeros(4+(old?0xd04:0xdc8)),i32(0));
+ const info=({dependent=0,unbornFlag=0,offspring=0,kids=[]})=>cat(STATE,zeros(1+32+1+32+0x960),...traits.map(i32),zeros(10),i32(512),zeros(512),i32(15),zeros(60),i32(512),zeros(2048),zeros(4),STATE,aggregate(),STATE,Uint8Array.of(sex,spayed,dependent,unbornFlag),
   i32(0),i32(0),genome(),...(old?[]:[i32(unbornFlag)]),...(unbornFlag?[genome(),aggregate(),ancestry('Kit','Owner Alpha'),zeros(5)]:[]),STATE,i32(41),zeros(41*23),i32(22),zeros(22*23),zeros(20),FAMILY,zeros(4),ancestry(name,'Owner Alpha'),text('Owner Alpha'),text('Likes yarn'),zeros(4),i32(0),Uint8Array.of(offspring),...kids,zeros(old?13:77),zeros(12));
  const payload=info({unbornFlag:unborn||child?1:0,offspring:child?1:0,kids:child?[info({dependent:1})]:[]});
  view.setUint16(0x31e,sum(payload),true);view.setUint16(0x31c,sum(header),true);
@@ -97,6 +99,37 @@ test('a pet file says by its bytes which game wrote it, and each is read whole f
  // A file named like a pet that none of these games wrote is refused, its game never guessed.
  const unknown=buildPet();new DataView(unknown.buffer).setUint32(0x318,0x0acb0001,true);
  for(const [name,bytes,detail]of [['tiny.pet',zeros(100),''],['Old.PET',unknown,'0xacb0001']])assert.throws(()=>identifyLocalPetFile(name,bytes),error=>error instanceof LocalFileError&&error.code==='pet-unknown'&&error.detail===detail,name);
+});
+// The game reads the sex byte and the spayed byte as flags (female, spayed or neutered, when not 0) and keeps their
+// values, so the player's own file with other values than 0 and 1 is a pet like any other. A pet from another player
+// (the rehoming reader as it is called for one) still has 0 or 1 in both.
+test('a pet whose sex or spayed byte is neither 0 nor 1 is read as it is; a pet from another player is not',()=>{
+ for(const version of [0x0acb0002,0x0acb0003])for(const [sex,spayed] of [[0,0],[1,1],[2,0],[7,0],[255,0],[1,255],[0,2],[7,255]]){
+  const bytes=buildPet({version,sex,spayed}),found=identifyLocalPetFile('x.pet',bytes);
+  assert.equal(found.pet.name,'Biscuit',`version ${version.toString(16)}, sex ${sex}, spayed ${spayed}`);
+ }
+ assert.equal(readRehomingPet(buildPet()).name,'Biscuit');
+ assert.throws(()=>readRehomingPet(buildPet({sex:7})),/Unexpected sex value 7/);
+ assert.throws(()=>readRehomingPet(buildPet({spayed:255})),/Unexpected spayed flag value 255/);
+});
+// The game's loader reads each of the nine saved trait values as four bytes and the two LnZ texts as bytes up to the
+// NUL, with no check, so the player's own file keeps any of them (Local Files, the stored-pet reader, and the check
+// before a pet is offered to other players, whose stored copy the server repairs). A pet from another player holds
+// what the game writes: traits in 0..100 and LnZ text of printable ASCII, tab, CR and LF.
+test('a pet whose saved traits are outside 0..100 or whose LnZ text has other bytes is read as it is; a pet from another player is not',()=>{
+ const odd=[-1,101,255,100000,0x7fffffff,-0x80000000,0,100,50],raw=Uint8Array.of(...enc('[Species]\n1\n;'),0xe9,0x80,0xff,1,0x0b,0x0c,0x1a,0x7f,10);
+ for(const version of [0x0acb0002,0x0acb0003])for(const options of [{traits:odd},{lnz:raw},{traits:odd,lnz:raw,unborn:true}]){
+  const bytes=buildPet({version,...options}),original=bytes.slice(),found=identifyLocalPetFile('x.pet',bytes),label=`version ${version.toString(16)}, ${Object.keys(options)}`;
+  assert.equal(found.pet.name,'Biscuit',label);assert.deepEqual(bytes,original,label+': the file is not changed');
+ }
+ const own=buildPet({traits:odd,lnz:raw,sex:7,spayed:255,unborn:true});
+ assert.equal(readRehomingPet(own,{ownPet:true}).name,'Biscuit','the check before a pet is offered');
+ assert.deepEqual([...readSavedPetBreedPaths(own)],['c:\\petz\\resource\\catz\\calico.cat'],'the stored pet');
+ assert.throws(()=>readRehomingPet(own,{breeds:new Set(['Calico'])}),RehomingPetFileError,'a pet met from another player');
+ for(let i=0;i<9;i++)for(const value of [-1,101,-0x80000000,0x7fffffff]){const traits=Array(9).fill(50);traits[i]=value;assert.throws(()=>readRehomingPet(buildPet({traits})),new RegExp(`Saved brain value ${i} is out of range`),`trait ${i} = ${value}`);}
+ for(const byte of [1,0x0b,0x0c,0x1a,0x7f,0x80,0xe9,0xff])for(const unborn of [false,true])assert.throws(()=>readRehomingPet(buildPet({lnz:Uint8Array.of(...enc('[Species]\n1\n'),byte),unborn})),/LnZ has characters the game does not write/,`byte ${byte}`);
+ // The bounds every reader keeps: the text ends within 65536 bytes and its end marker follows.
+ for(const version of [0x0acb0002,0x0acb0003])refusedAs(()=>identifyLocalPetFile('x.pet',buildPet({version,lnz:new Uint8Array(70000).fill(0xe9)})),/LnZ is unterminated or too long/);
 });
 test('a file that claims a game but fails its reader is refused, with the reader\'s reason, never thrown otherwise',()=>{
  const v3=buildPet({version:0x0acb0002}),v5=buildPet(),v2=buildPetzII();

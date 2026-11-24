@@ -1,17 +1,20 @@
 import test from 'node:test';
-import {fixturePetPath} from './native-fixture-pets.js';
+import {builtPetBytes,BUILT_PET_REQUIRED} from './native-built-pet-fixture.js';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {prepareNativePetzInfoStorage,prepareNativePetzInfoDescriptors} from '../../web/petz/native-petz-info-storage.js';
 import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
 import {createNativeLnzSaveStreamPlatform} from '../../web/petz/native-lnz-save-stream-platform.js';
 import {createNativeLnzAggregateReading} from '../../web/petz/native-lnz-aggregate-reading.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,...nativePetSaveInputHostServices,getNativePetSaveStackBytes:n=>new Uint8Array(n).fill(0xa5),global66aa28:0xacb0003},info=prepareNativePetzInfoStorage(heap,world.allocateNativePetConstruction(0x5bc88)),descriptor=prepareNativePetzInfoDescriptors(world.allocateNativePetConstruction(0xdd8));info.field1414.field5a760=descriptor;descriptor.fielddcc.field0=world.allocateNativePetConstruction(16);descriptor.fielddcc.field4=0;descriptor.fielddcc.field8=2;Object.assign(world,createNativeLnzSaveStreamPlatform(world).hostServices);return{heap,world,info,descriptor,api:createNativeLnzAggregateReading(world)};}
-test('original Pouncer aggregate restores both saved LnZ texts and complete raw descriptor bytes/owned sections',()=>{
- const f=fixture(),bytes=new Uint8Array(fs.readFileSync(fixturePetPath('Pouncer'))),s=createNativePetSaveInput(bytes);s.read(new Uint8Array(0x176e),0x176e);let cursor=0x176e;for(let i=0;i<2;i++)cursor=bytes.indexOf(0,cursor)+5;const descriptorOffset=cursor+4;
+// The save of the built male cat.
+const saved=await builtPetBytes('maleCat');
+test('built male cat aggregate restores both saved LnZ texts and complete raw descriptor bytes/owned sections',{skip:saved?false:BUILT_PET_REQUIRED},()=>{
+ const f=fixture(),bytes=saved.slice(),s=createNativePetSaveInput(bytes);s.read(new Uint8Array(0x176e),0x176e);let cursor=0x176e;for(let i=0;i<2;i++)cursor=bytes.indexOf(0,cursor)+5;const descriptorOffset=cursor+4;
  f.api.read(f.info.field1414,s);assert.equal(s.failed,false);assert.deepEqual(f.heap.bytes(f.descriptor,0,0xdc8),bytes.subarray(descriptorOffset,descriptorOffset+0xdc8));
- const expected=new DataView(bytes.buffer).getInt32(descriptorOffset+0xdc8,true);assert.equal(f.descriptor.fielddcc.field4,expected);assert.ok(f.descriptor.fielddcc.field8>=expected);assert.equal(f.heap.stackDiagnostics().frames,0);assert.ok(s.position<bytes.length);assert.equal(s.position,22823);
+ const expected=new DataView(bytes.buffer).getInt32(descriptorOffset+0xdc8,true);assert.equal(f.descriptor.fielddcc.field4,expected);assert.ok(f.descriptor.fielddcc.field8>=expected);assert.equal(f.heap.stackDiagnostics().frames,0);assert.ok(s.position<bytes.length);
+ // The aggregate ends after its descriptor rows: the count, then for each row a WORD id, a length and that many bytes.
+ const view=new DataView(bytes.buffer);let end=descriptorOffset+0xdc8+4;for(let i=0;i<expected;i++)end+=6+view.getInt32(end+2,true);assert.equal(s.position,end);
 });
 test('descriptor resize deep copies owned strings, retires old rows and preserves native WORD/padding construction',()=>{
  const f=fixture(),v=f.descriptor.fielddcc,old=v.field0;v.field4=1;f.heap.bytes(old,0,2).set([3,0]);const text=f.world.allocateNativePetConstruction(3);text.set([65,66,0]);f.heap.writePointer(old,4,text);const before=f.heap.diagnostics().heapAllocations;

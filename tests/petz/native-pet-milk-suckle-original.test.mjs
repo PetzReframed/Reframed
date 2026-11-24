@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
 import {verifyNativeLivePetSave} from './native-live-pet-save-fixture.js';
 import {createNativeToyResourcesFromPayload} from '../../web/petz/native-toy-resources.js';
@@ -24,7 +25,7 @@ const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 // fifth update as event 20 (bottle, cursor); the suckle filter (54ebc0) accepts
 // it, Plan 94 brings the pet to the bottle, and State 67 suckles from the hand.
 // Only the Shell's mouse fields change; production world updates do the rest.
-test('original writable Pouncer suckles from a Milk Bottle taken from the Case and held by hand',context=>observePlayerInteraction(context,async owners=>{
+test('original writable male cat suckles from a Milk Bottle taken from the Case and held by hand',context=>observePlayerInteraction(context,async owners=>{
  const {world,heap,actor,descriptor,original,s,rect,step,settle,shell,provider,libraries}=owners;
  world.getNativeStarterToyAssetsScratch??=(_actor,size)=>heap.registerStackStorage(new Uint8Array(size).fill(0xa5));world.getNativeEdibleInitializationScratch??=world.getNativeStarterToyAssetsScratch;
  world.getNativeHostToyInitializationScratch??=(_host,n)=>new Uint8Array(n);world.getNativeHostToyLimit??=()=>-1;
@@ -105,5 +106,6 @@ test('original writable Pouncer suckles from a Milk Bottle taken from the Case a
  assert.ok(traits[1].field4>fullBefore,'the milk raises the fullness trait (Pet +4d8 on every tenth suckle)');
  assert.ok(b.field3ca0===0||b.field3ca0===null,'the bottle has no drinking pet afterwards');
  assert.equal(verifyNativeLivePetSave({world,heap,actor,descriptor,original,assert}).reloaded,true);
- return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.match(intent.relativePath,/^\\Adopted Petz\\Pouncer\.pet$/);}};
-},{familyMode:2,primaryPet:{name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:20}}));
+ return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.equal(intent.relativePath,`\\Adopted Petz\\${BUILT_PETS.maleCat.name}.pet`);}};
+// The test male cat at age 20.
+},{familyMode:2,primaryPet:{...BUILT_PETS.maleCat,age:20}}));

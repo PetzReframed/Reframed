@@ -11,7 +11,9 @@ export async function verifyBrowserNativePetPersistence({world,heap,actor,descri
  const unique=crypto.randomUUID(),name='native-live-heads-'+unique,library=await openBrowserFileLibrary({name:'native-live-blobs-'+unique});let store=await openBrowserNativePetStorage({library,name});
  const before=heap.diagnostics(),frames=heap.stackDiagnostics().frames,priorScratch=world.getNativePetSaveCoordinatorStackBytes,priorFlag=world.global6587d0;
  try{
-  const initial=await store.commit({name:'Pouncer.pet',bytes:original,stat:{ctime:10,mtime:20},expectedId:null}),fs=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz','C:\\Petz\\Adopted Petz'],currentDirectory:'C:\\Petz'}),persistence=await createBrowserNativePetPersistence({store,filesystem:fs,now:()=>30000});
+  // The stored file is the pet's own (its descriptor's name), which the save below replaces.
+  const file=String.fromCharCode(...descriptor.field2.subarray(0,descriptor.field2.indexOf(0)))+'.pet';
+  const initial=await store.commit({name:file,bytes:original,stat:{ctime:10,mtime:20},expectedId:null}),fs=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz','C:\\Petz\\Adopted Petz'],currentDirectory:'C:\\Petz'}),persistence=await createBrowserNativePetPersistence({store,filesystem:fs,now:()=>30000});
   world.getNativePetSaveCoordinatorStackBytes=n=>new Uint8Array(n).fill(0xa5);world.global6587d0=0;
   const put=IDBObjectStore.prototype.put;let injected=false,retried=false;
   IDBObjectStore.prototype.put=function(...args){if(this.transaction.db.name===name&&!injected){injected=true;throw new DOMException('Injected quota failure','QuotaExceededError');}return put.apply(this,args);};

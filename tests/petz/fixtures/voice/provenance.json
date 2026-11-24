@@ -57,14 +57,14 @@
   {
    "file": "name.wav",
    "voice": "kokoro_af_heart",
-   "text": "Pouncer!",
-   "sha256": "7e73fa542915814c11aadad9222c51859377486d5aa63607a6a976c6c24d208f"
+   "text": "Nibbler!",
+   "sha256": "806437deeb3da2c617a44d9327e59a0f3e4e2debcc93862e2348bf3b183a4559"
   },
   {
    "file": "name-sit-down.wav",
    "voice": "kokoro_am_michael",
-   "text": "Pouncer, sit down.",
-   "sha256": "5b33cd70b92084e9ffe7a02a88309e7eb0029e4d103c97e976e0b8dacd0b57cf"
+   "text": "Nibbler, sit down.",
+   "sha256": "cac121c514b932d67d6fe4f30c57277ec29e750567d831db48144b997f76b7d0"
   },
   {
    "file": "chatter.wav",
@@ -103,16 +103,16 @@
    "sha256": "bae4f907a1bac570fe95a0cb0a8715965b93d5b6aa4a25be809908d503ca18fc"
   },
   {
-   "file": "name-jeep.wav",
+   "file": "name-two.wav",
    "voice": "kokoro_am_michael",
-   "text": "Jeep!",
-   "sha256": "8fd3a7ec5445473932f446cec457669d0dabf4df7614a77252a8061786dab4a9"
+   "text": "Biscuit!",
+   "sha256": "c41d82d347bcf4519a78272a05914979e1c7c547774a567cf101f2558a0d5912"
   },
   {
-   "file": "name-jeep-sit.wav",
+   "file": "name-two-sit.wav",
    "voice": "kokoro_af_heart",
-   "text": "Jeep, sit.",
-   "sha256": "2171d013e9695a11fdec6f605de4b44788835746039011da375a24f02c11a2a3"
+   "text": "Biscuit, sit.",
+   "sha256": "e35f01cd55b451d96a8f54ccbdfa3ddf8d6295bd833566af28fa91d4b9a9c5e7"
   },
   {
    "file": "silence.wav",

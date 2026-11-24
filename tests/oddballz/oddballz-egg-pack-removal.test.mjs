@@ -1,4 +1,4 @@
-// The database of eggs installed from prepared packs (a build before 2026-11-22: File > Install Egg). Every egg ships in
+// The database of eggs installed from prepared packs (File > Install Egg of an earlier build). Every egg ships in
 // the bundle now and no start reads it; web/oddballz/storage.js removeOddballzInstalledEggPacks deletes it once every egg
 // it names is shipped. What a player owns is not in it: names, notes and creature profiles are in the profile database.
 import test from 'node:test';

@@ -16,7 +16,7 @@ Now), travels with it to the Salon through the Case's Go To, and there:
   top are kept for review (fit-*.png);
 - the wheel over the shelves scrolls one column a notch (down to later garments) and does nothing
   elsewhere; at either end, by the wheel and by the held arrows alike, the shelves stay full (the
-  original ran three and four bare columns further: bug-fixes.md), and the arrow that can move
+  original ran three and four bare columns further: original-game/bug-fixes.md), and the arrow that can move
   nothing is not drawn;
 - typing a name shows only the matching garments; a kind shows only that kind; both together
   apply; nothing matching shows the empty shelves with the "no clothes match" line; the wheel
@@ -56,6 +56,7 @@ from server.petz.import_assets import load_project_assets
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_salon_towel import activated_start
 from tests.petz.check_browser_native_photo_formats import adopt
+from tests.petz.built_pets import names as test_pet_names
 from tests.petz.check_browser_native_options import menu
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_dressing import WORN, HELD, PAGE
@@ -304,7 +305,7 @@ def inside(rect, viewport):
 def desktop(browser, origin, runtime, out):
     context = browser.new_context(viewport={'width': 1200, 'height': 900}); result = {}
     try:
-        g = Game(context, origin, runtime, out, 'desktop', pet='Closet'); page = g.page
+        g = Game(context, origin, runtime, out, 'desktop', pet=test_pet_names()['adopted']); page = g.page
         s = g.state(); total = len(s['names']); stored = native(page, LIST); result['rows'] = total; result['adopted'] = g.adopted
         assert total >= 15 and s['columns'] == 5 and s['perColumn'] == 3 and len(s['cells']) == 15, s
         assert s['filter']['view'] is None and (s['filter']['text'], s['filter']['category']) == ('', ''), s['filter']

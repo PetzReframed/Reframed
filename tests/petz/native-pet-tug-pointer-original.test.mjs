@@ -8,8 +8,9 @@ import {createNativePetPickupAttachment} from '../../web/petz/native-pet-pickup-
 import {createNativePetRelativePoint} from '../../web/petz/native-pet-relative-point.js';
 import {createBrowserCursorFrameHost} from '../../web/petz/native-cursor-frame.js';
 import {createBrowserApplicationInputPlatform} from '../../web/petz/browser-application-input-platform.js';
-// The test's own dog, adopted through the port's code (native-built-pet-fixture.js); no saved pet file is read.
-const DOG={name:'Tugger',species:'dog',breed:'Scottie',sex:'male',age:51};
+import {BUILT_PETS} from './native-built-pet-fixture.js';
+// The test male dog, adopted through the port's code (native-built-pet-fixture.js); no saved pet file is read.
+const DOG=BUILT_PETS.maleDog;
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 
 // A tug-of-war with the player's hand. A dog holds the Tennis Ball in its mouth and the player presses on it:

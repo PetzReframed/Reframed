@@ -53,7 +53,7 @@ export function createNativeNurseryPetTransfer(world){
   const destroy=(raw,count)=>{for(let i=0;i<count;i++){const r=row(raw,i),t=r.field0;if([NATIVE_SPRITE_REFERENCE_LINK_VTABLE,NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE,NATIVE_CHARACTER_REFERENCE_LINK_VTABLE].includes(t))links.destroy(r,0);else call('invokeNativeAreaRestoredReferenceVirtual',r,t,8,0);}};
   try{
    let count=world.global66a0ec;const move=count>0?world.addNativeRestoredPetToCurrent:undefined;
-   // Original-bug fix (bug-fixes.md): 10002405..10002419 put away every pet without a child (+5bc10) or
+   // Original-bug fix (petz/pets/bugs/original/litter-due-in-a-room-goes-to-an-empty-nursery.md): 10002405..10002419 put away every pet without a child (+5bc10) or
    // dependent flag (+5bbb2). A mother whose litter fell due in the room (4d12e6..4d1333 set +4bd0=1 and
    // asked for the Nursery) reaches here before her delivery, so she is also kept; 4d1390 delivers next update.
    for(let i=0;i<count;i++,count=world.global66a0ec){const actor=row(world.global66a0e8,i).fieldc;if(!nil(actor)){const info=actor.execution.field4b64;if(nil(info.field5bc10)&&!(info.flag5bbb2&255)&&actor.execution.field4bd0!==1)virtual(actor,0x6c,1);else{if(move===undefined)createNativeSceneMembership(world).addToCurrent(world.global66a810,actor,-1);else{const r=move.call(world,world.global66a810,actor,-1);if(r?.then)fail('synchronous captured move');}const live=row(world.global66a0e8,i).fieldc;if(!(live.execution.flag3e0c&255))virtual(live,0x91c);}}}

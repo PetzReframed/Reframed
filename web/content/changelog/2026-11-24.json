@@ -1,0 +1,28 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "A pet file whose sex is set to something other than male or female can now be brought in through File > Local Files. The game treats such a pet as a female in every way, so it no longer falls in love or has a litter with another female. A pet whose spayed or neutered mark holds an unusual value comes in too, as spayed or neutered. The file keeps its values."
+    },
+    {
+      "type": "fix",
+      "message": "More pet files that were edited by hand can now be brought in through File > Local Files: a pet whose energy, fullness, fatness, age or another saved need is below 0 or above 100, and a pet whose looks are described with accented letters or other unusual characters. The file keeps what it holds. A pet with an age or fatness a little above 100 looks as it does in the original game; far above (over 200) or below 0 it is drawn at the nearest of those ends. These pets, and those with an unusual sex or spayed mark, can also be given to other players at the Adoption Center."
+    },
+    {
+      "type": "add",
+      "message": "File > Local Files has a new check box, Ignore errors, under Make files for (which moved up to the first line). With Petz 4 chosen and the box ticked, Download makes the Petz 4 file even when the game would refuse: a pet of a breed Petz 4 does not have keeps its breed, clothes Petz 4 does not have are left off, a litter is written with one baby, a mother is written without her newborns, and any other file is given as it is. The line under the list says what was passed over. Petz 4 may not read such a file as this game does."
+    },
+    {
+      "type": "add",
+      "message": "The menu bar has a new Tools menu with Breed...: choose two of your petz and the game makes their kids at once, with its own breeding and without a pregnancy or a wait. Any two petz of the same kind can be the parents, out in the room or put away, whatever their sex, age or spaying; a pet that is put away stays put away and is not changed. You choose how many kids (1 to 10), and you can set their age, make them all male, all female or half and half, trim their family tree, and have them put away or brought out into the room. Each kid gets the name the game suggests and is saved as a pet of its own; the mother stays as she is."
+    },
+    {
+      "type": "tweak",
+      "message": "Cheat Options no longer has Love and Make pregnant: Tools > Breed makes the kids of two petz. Finish, Speed up and Stop pregnancy stay there, for a pregnancy that came about in the game."
+    },
+    {
+      "type": "fix",
+      "message": "Petz no longer flirt with almost any other pet. Chasing to flirt, batting eyes, love eyes, licking noses, grooming each other, showing off and starting to mate again need the relationship the original game asks of both pets, so a cat no longer flirts with a pig, and young petz and strangers no longer act as if they were courting. Petz also again choose only pets they know and like to follow, to idle beside and to play toss or tug with."
+    }
+  ]
+}

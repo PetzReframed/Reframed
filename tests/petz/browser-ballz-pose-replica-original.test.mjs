@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 import {createBrowserBallzPoseFrames} from '../../web/petz/browser-ballz-pose-frames.js';
 import {createBrowserBallzPoseSource} from '../../web/petz/browser-ballz-pose-source.js';
@@ -15,10 +16,10 @@ import {createBrowserBallzPoseReplica,BallzPoseMissing,ballzPoseMatchesNative} f
 // worker gives no pose for it either). The only draw the replica may refuse is the clip effect's temporary
 // surface. PETZ_POSE_REPLICA_SPECIES=pig,bunny,cat,dog (all four), PETZ_POSE_REPLICA_UPDATES (80).
 const SETS={
- pig:[{name:'Sow',species:'dog',breed:'Pig',sex:'female',age:60,lnzSeed:18,pigsBunnies:true},{name:'Boar',species:'dog',breed:'Pig',sex:'male',age:60,lnzSeed:68,pigsBunnies:true}],
- bunny:[{name:'Doe',species:'cat',breed:'Bunny',sex:'female',age:60,lnzSeed:18,pigsBunnies:true},{name:'Buck',species:'cat',breed:'Bunny',sex:'male',age:60,lnzSeed:68,pigsBunnies:true}],
- cat:[{name:'Tom',species:'cat',breed:'B+W Shorthair',sex:'male',age:33},{name:'Tib',species:'cat',breed:'Siamese',sex:'female',age:45}],
- dog:[{name:'Rex',species:'dog',breed:'Scottie',sex:'male',age:51},{name:'Bess',species:'dog',breed:'Scottie',sex:'female',age:51}],
+ pig:[BUILT_PETS.sow,BUILT_PETS.boar],
+ bunny:[BUILT_PETS.doe,BUILT_PETS.buck],
+ cat:[BUILT_PETS.maleCat,BUILT_PETS.femaleCat],
+ dog:[BUILT_PETS.maleDog,BUILT_PETS.femaleDog],
 };
 const species=(process.env.PETZ_POSE_REPLICA_SPECIES??'pig,bunny,cat,dog').split(','),updates=Number(process.env.PETZ_POSE_REPLICA_UPDATES??80);
 

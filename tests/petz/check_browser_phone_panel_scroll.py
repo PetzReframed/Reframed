@@ -13,7 +13,7 @@ touch bar's column beside the game) and 390x844 (the bar below it):
   gesture (no pointercancel); two fingers pinch the picture larger (Zoom then returns it); the wheel over the
   picture is the game's WM_MOUSEWHEEL (the window procedure's wheel delta) and is cancelled for the page.
 A phone layout fitted again on every frame, each fit rebuilding the page's layout, makes the browser's compositor drop
-every scroll over such a box (docs game-ui.md "Phone mode", "Scrolling a port window").
+every scroll over such a box (docs interface/touch-and-phone.md "Phone mode", "Scrolling a port window").
 --runtime main|worker (default worker); evidence and screenshots in --out (default local/phone-panel-scroll/<runtime>).
 """
 import sys

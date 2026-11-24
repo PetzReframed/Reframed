@@ -1,5 +1,5 @@
 """The name check of shared pets (server/petz/name_filter.py): the rules file, the disguises it sees through, the
-innocent names it lets pass, the owner's word files and its bounded cost.
+innocent names it lets pass, a deployment's own word files and its bounded cost.
 
 tests/petz/fixtures/rehoming-name-samples.json holds the names; tests/petz/browser-rehoming-name-filter.test.mjs runs the
 browser's copy of the check over the same names and compares the two."""

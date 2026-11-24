@@ -212,7 +212,7 @@ class ImageInputsTests(unittest.TestCase):
         self.assertTrue({'resources/petz', 'resources/shared'} <= set(checkout.group(1).split()))
         self.assertNotIn('PETZ_PREPARED_IMAGE', workflow)
         self.assertIn('ghcr.io/${GITHUB_REPOSITORY,,}', workflow)
-        # The committed named asset tree is built into the files the export reads (Petz5Reframed-Docs asset-layout.md).
+        # The committed named asset tree is built into the files the export reads (Petz5Reframed-Docs formats/asset-layout.md).
         self.assertIn("(root/'index.json').is_file()", workflow)
         tree = workflow.index('-m tools.petz.assets build --out "$READY_WORK/built-assets"')
         self.assertIn('-m server.petz.runtime_assets --assets-dir "$READY_WORK/built-assets"', workflow)

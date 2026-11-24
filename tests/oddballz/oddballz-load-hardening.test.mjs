@@ -1,4 +1,4 @@
-// What the Oddballz start does when something on its load path fails (the hardening of 2026-11-22, docs oddballz.md
+// What the Oddballz start does when something on its load path fails (the load hardening, docs oddballz/page-and-storage.md
 // "Browsers"): a transfer that fails in passing is asked again, a saved row this build cannot read is left alone and
 // passed over, text metrics a browser does not give are approximated, and a failure names its reason. Each failure is
 // simulated with stand-ins: no browser, no server, no original file.

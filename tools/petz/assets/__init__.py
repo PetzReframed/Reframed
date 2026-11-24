@@ -13,5 +13,5 @@ python -m tools.petz.assets pictures                  store bitmaps the tree sti
 python -m tools.petz.assets sounds [--dry-run]        store PCM sounds the tree still holds as .wav files as FLAC (.flac + recipe)
 python -m server.petz.additional_assets --plan PLAN     add reviewed legacy downloads to resources/petz/ (tools/petz/assets/add.py) and build
 
-Layout and formats: Petz5Reframed-Docs/asset-layout.md.
+Layout and formats: Petz5Reframed-Docs/formats/asset-layout.md.
 """

@@ -8,7 +8,7 @@ import {createNativeFilmstripLoading,initializeNativeFilmstripCache} from '../..
 import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
 import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
 import {createNativeSouthSeasProps} from '../../web/petz/native-south-seas-props.js';
-// The South Seas ship while it waits (bug-fixes.md, "The South Seas ship jumps back while it waits"). The original
+// The South Seas ship while it waits (original-game/bug-fixes.md, "The South Seas ship jumps back while it waits"). The original
 // Host RunUpdate 10001350 pushes "WaitA" again on a failed 15% draw (1000142d..10001454), so the group's last frame is
 // followed by its first; the port queues the same number of frames as a turn back and out again. Each run below
 // plays the routine as the game does: the play-out test first, then on every even tick the strip's step (+1f8).

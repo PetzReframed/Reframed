@@ -5,7 +5,7 @@ Own servers on free ports, one per deployment setting; Edge headless; --runtime 
 in --out. Every pet, photo and file is made by the check in a fresh browser profile.
 - Before play (the idle page, no game): no icon, in the idle File menu bar or the touch bar; the idle File menu has
   Picture Gallery..., Back Up... and Restore..., and neither Local Files... nor Save Petz (the page's own File menu
-  omits both since 2026-11-20: game-ui.md, Download and save icons).
+  omits both since 2026-11-20: interface/menus.md, Download and save icons).
 - Desktop (1200x900, mouse), in play: the menu bar ends with the download icon, then 6 pixels further the save icon, its
   right edge on the bar's, or, where the browser lets a page fill the screen, 6 pixels left of the Full screen icon
   that then ends the bar; on the row of File, Options, Web and Help; each 24 by 22 with a 16 by 16 picture (the arrow
@@ -56,6 +56,7 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_options import start
 from tests.petz.check_browser_native_photo_formats import adopt,take,keep as save
+from tests.petz.built_pets import names as test_pet_names
 from tests.petz.check_browser_game_speed import choose
 from tests.petz.check_browser_player_backup import STORES
 from tests.petz.check_browser_touch_bar import PROBE,outside,touch
@@ -265,7 +266,7 @@ def desktop(browser,origin,runtime,out,result):
    assert page.evaluate(OPEN_MENUS)==0 and look(page,selector)['busy']=='false','a press moved off the icon does nothing'
   result['pointer']=looks;page.evaluate(CLEAR_STATUS);page.wait_for_timeout(500);assert status(page) is None,'no save came from a press moved off'
   # The save icon: an adopted pet, saved with one press; nothing downloads.
-  result['adopted']=adopt(page,poll,tick,'Floppy')
+  result['adopted']=adopt(page,poll,tick,test_pet_names()['adopted'])
   said,log,downloads=press_save(page);check_saved(said,log,downloads);result['save']={'notice':said['text'],'log':log,'downloads':downloads}
   page.screenshot(path=str(out/'desktop-saved.png'),clip={'x':0,'y':0,'width':1200,'height':200})
   stored=page.evaluate(STORES);pets={f['name']:bytes(f['bytes']) for f in stored['pets'] if f['path'].startswith('C:\\Petz\\Adopted Petz\\')};assert len(pets)>=1,list(pets)

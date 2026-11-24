@@ -41,14 +41,12 @@ export function applyOddballzBallDrop(ball,w){
   else jump(grub,strength);
  }
  for(const type of [12,13,14,16,18,19,20,21,24,25,22,23])for(const owner of oddballzOfType(w,type,w.resolveSprite(type)))jump(owner,strength);
- const ray=w.resolveSprite(16);
- if(ray.holder===null)ray.field7e39=1;
- const wind=w.resolveSprite(21);
- if(wind.holder===null){wind.field7f73=60;w.resolveSprite(30).showTip(0x2394);}
- const magnet=w.resolveSprite(18);
- if(magnet.holder===null)magnet.field7f77=1;
- const fire=w.resolveSprite(22);
- if(fire.holder===null)fire.field7e39=1;
+ // Port addition (toy-copies.js): the four toys the drop sets off are each every sprite of their type (the one
+ // sprite the lookup finds until the toy has copies).
+ for(const ray of oddballzOfType(w,16,w.resolveSprite(16)))if(ray.holder===null)ray.field7e39=1;
+ for(const wind of oddballzOfType(w,21,w.resolveSprite(21)))if(wind.holder===null){wind.field7f73=60;w.resolveSprite(30).showTip(0x2394);}
+ for(const magnet of oddballzOfType(w,18,w.resolveSprite(18)))if(magnet.holder===null)magnet.field7f77=1;
+ for(const fire of oddballzOfType(w,22,w.resolveSprite(22)))if(fire.holder===null)fire.field7e39=1;
  return near;
 }
 

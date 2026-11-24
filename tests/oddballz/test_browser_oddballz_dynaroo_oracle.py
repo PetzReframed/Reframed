@@ -157,21 +157,24 @@ class HostedBrowserScopeTests(unittest.TestCase):
             with self.subTest(rows=len(changed)), self.assertRaises(AssertionError):
                 checker.verify_about_credits('\n'.join(changed), strings)
 
-    def test_webkit_and_retail_get_independent_outcomes_from_one_preparation(self):
+    def test_webkit_retail_and_toy_copies_get_independent_outcomes_from_one_preparation(self):
         args = SimpleNamespace(touch_info=True,browser='chromium',out=None)
         retail_slots = [('DI',8),('HK',1),('LP',10),('AE',9),('QP',2),('WA',7),('AN',4)]
         manifest = {'stageContents':1,'files':{'cursors':{'file':'cursor-fixture.bin'}},
                     'eggs':[{'code':code,'tray':1,'slot':slot} for code,slot in retail_slots]}
-        for fail_webkit, fail_retail in [(True,False),(False,True),(True,True)]:
-            with self.subTest(webkit=fail_webkit,retail=fail_retail), ExitStack() as stack:
+        for fail_webkit, fail_retail, fail_toys in [(True,False,False),(False,True,False),(False,False,True),(True,True,True)]:
+            with self.subTest(webkit=fail_webkit,retail=fail_retail,toys=fail_toys), ExitStack() as stack:
                 output = stack.enter_context(redirect_stdout(io.StringIO()))
                 stack.enter_context(redirect_stderr(io.StringIO()))
                 engines = Mock()
                 webkit_error, retail_error = AssertionError('webkit failure'), RuntimeError('retail failure')
+                toys_error = ValueError('toy copies failure')
                 def fail_launch(**kwargs):
                     raise webkit_error
                 def fail_grub(*args):
                     raise retail_error
+                def fail_copies(*args):
+                    raise toys_error
                 if fail_webkit:
                     engines.webkit.launch.side_effect = fail_launch
                 def mock(name, **kwargs):
@@ -183,13 +186,15 @@ class HostedBrowserScopeTests(unittest.TestCase):
                 added = mock('hatch_installed_egg',return_value={})
                 # The Welcome page is a scope of its own between the taps and the hatching (stood in for here).
                 welcome = mock('welcome_page',return_value={})
-                # So is Local Files and backup (check_modern_browsers' scope since 2026-11-22), stood in for too.
+                # So is Local Files and backup (a scope of check_modern_browsers), stood in for too.
                 local_files = mock('local_files_backup',return_value={})
-                # And several creatures out (a scope since 2026-11-23), stood in for too.
-                mock('several_creatures',return_value={})
+                # And several creatures out (another scope), stood in for too.
+                several = mock('several_creatures',return_value={})
+                # Toy copies, the last scope, is stood in for too, and fails on its own or with the others.
+                copies = mock('toy_copies',side_effect=fail_copies if fail_toys else None,return_value={})
                 mock('phone_walret_return',return_value={})
                 mock('durable_walret',return_value={})
-                expected = [e for failed,e in [(fail_webkit,webkit_error),(fail_retail,retail_error)] if failed]
+                expected = [e for failed,e in [(fail_webkit,webkit_error),(fail_retail,retail_error),(fail_toys,toys_error)] if failed]
                 try:
                     checker.check_modern_browsers(engines,args,'same-origin',Path('same-export'),manifest,{})
                 except Exception as raised:
@@ -201,9 +206,12 @@ class HostedBrowserScopeTests(unittest.TestCase):
                         if error is webkit_error:
                             self.assertEqual((origin.name,origin.line),('fail_launch','raise webkit_error'))
                             self.assertIn('WebKit single tap',error.__notes__)
-                        else:
+                        elif error is retail_error:
                             self.assertEqual((origin.name,origin.line),('fail_grub','raise retail_error'))
                             self.assertIn('Retail hatching and return',error.__notes__)
+                        else:
+                            self.assertEqual((origin.name,origin.line),('fail_copies','raise toys_error'))
+                            self.assertIn('Toy copies',error.__notes__)
                 else:
                     self.fail('A failed browser scope must propagate its original error')
                 engines.chromium.launch.assert_called_once()
@@ -214,6 +222,8 @@ class HostedBrowserScopeTests(unittest.TestCase):
                 welcome.assert_called_once_with(engines.chromium.launch.return_value,'same-origin',None)
                 local_files.assert_called_once_with(engines.chromium.launch.return_value,'same-origin',None)
                 retail.assert_called_once_with(engines.chromium.launch.return_value,'same-origin',Path('same-export'),manifest,None)
+                several.assert_called_once_with(engines.chromium.launch.return_value,'same-origin',Path('same-export'),manifest,None)
+                copies.assert_called_once_with(engines.chromium.launch.return_value,'same-origin',Path('same-export'),None)
                 if not fail_retail:
                     middle.assert_any_call(Path('same-export'),'EggD')
                     # Grinnz is hatched with the Honker; the other five added eggs always follow, each once.
@@ -222,6 +232,7 @@ class HostedBrowserScopeTests(unittest.TestCase):
                 self.assertIn('Chromium single tap',output.getvalue())
                 self.assertEqual('WebKit single tap' in output.getvalue(),not fail_webkit)
                 self.assertEqual('walretProfile' in output.getvalue(),not fail_retail)
+                self.assertEqual('Toy copies' in output.getvalue(),not fail_toys)
 
     def test_cancellation_skips_remaining_scopes(self):
         cancelled = KeyboardInterrupt()

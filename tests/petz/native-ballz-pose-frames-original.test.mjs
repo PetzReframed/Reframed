@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
@@ -23,7 +24,7 @@ const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 
 async function run(context,renderPoses){
  let surface=null,result=null;
- await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,primaryName:'Pouncer',companionName:'Jeep',createWindowHandle:owners=>{surface=owners.surface;return {};},
+ await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,primaryPet:BUILT_PETS.maleCat,companionPet:BUILT_PETS.femaleCat,createWindowHandle:owners=>{surface=owners.surface;return {};},
   launchDay:{currentMilliseconds:new Date(2026,9,26,12).getTime(),previousMilliseconds:new Date(2026,9,25,12).getTime()},afterLiveTicks:async owners=>{
   const {world,heap,shell,filesystem,actor:father,companionActor:mother}=owners;
   installNativeReproductionFixturePlatform(context,owners);
@@ -87,7 +88,7 @@ test('in-between pose renders leave the simulation, frames, random stream and sa
 // to interpolate or a job: the two are one picture while one is drawn inside the other.
 test('a pet drawn inside its carrier\'s draw is not captured and leaves the shared random function as it was',async context=>{
  let surface=null,result=null;
- await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,primaryPet:{name:'Tom',species:'cat',breed:'B+W Shorthair',sex:'male',age:33},createWindowHandle:owners=>{surface=owners.surface;return {};},afterLiveTicks:async({world,heap,shell,actor})=>{
+ await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,primaryPet:BUILT_PETS.maleCat,createWindowHandle:owners=>{surface=owners.surface;return {};},afterLiveTicks:async({world,heap,shell,actor})=>{
   const update=createNativeWorldUpdate(shell,world),attachment=createNativePetPickupAttachment(world),ball=attachment.invoke(actor,actor.execution.field0,0xe8,20);
   // The other sprites drawn through the Ballz draw: the stray that walks in.
   const others=new Set();world.nativeBallzPoseFrames={observe(a){if(a!==actor)others.add(a);},drawn(){}};

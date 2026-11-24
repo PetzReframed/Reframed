@@ -1,6 +1,6 @@
 """Verify Wild West pump passage, foreground order, and real right-button drops.
 
-Uses a read-only Pouncer fixture in a fresh profile. Controlled native Goal34
+Uses a male cat built for the run in a fresh profile. Controlled native Goal34
 sets a target beyond the pump after a real drop on valid floor; original walking executes.
 Case movement and pet drops use real mouse input. No user profile is touched.
 """
@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 from server.shared.server import handler_for,PetzHTTPServer
 from server.petz.import_assets import load_project_assets
 from tests.petz import check_browser_native_scene_soak as soak
-from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.built_pets import pet_id
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_goto import AREA,travel
 from tests.petz.native_case_admission_browser import admit_native_case_pet
@@ -25,7 +25,9 @@ const read=()=>{const a=pet(),pump=w.global66a820.fieldc88,props={pump:ref(pump)
 const constrain=w.constrainFrameUpdateRect;w.pumpProbe={read,trace:[],constraints:[],constraintHook:typeof constrain==='function',restore(){w.dispatchWorldSpriteUpdateTask=original;if(constrain)w.constrainFrameUpdateRect=constrain;}};if(constrain)w.constrainFrameUpdateRect=function(a,context,...args){const selected=a===pet(),before=selected?{...context.drawRect}:null,result=constrain.call(this,a,context,...args);if(selected&&w.pumpProbe.constraints.length<1000)w.pumpProbe.constraints.push({tick:R.snapshot().tick,before,after:{...context.drawRect},sample:read()});return result;};w.dispatchWorldSpriteUpdateTask=function*(actor,receiver,phase,...args){const selected=actor===pet();if(selected&&w.pumpProbe.trace.length<3000)w.pumpProbe.trace.push({phase,edge:'before',...read()});const value=yield* original.call(this,actor,receiver,phase,...args);if(selected&&w.pumpProbe.trace.length<3000)w.pumpProbe.trace.push({phase,edge:'after',...read()});return value;};return read();}'''
 READ='R=>R.owners.world.pumpProbe.read()'
 POINT="(R,C,G,p)=>{const c=R.owners.windows.clientElement(R.owners.world.getShlGlobals().field540),r=c.getBoundingClientRect();return{x:r.left+p[0]*r.width/c.clientWidth,y:r.top+p[1]*r.height/c.clientHeight};}"
-petpath=fixture_pet_path('Pouncer');files=sorted((ROOT/'web').rglob('*.js'))+[petpath,pathlib.Path(__file__)];pin=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files};pins=pin();evidence={};session=None
+# The cat is built for the run; the observers find it by the ID its file holds, which the page keeps at import.
+petpath=soak.build_session_pets(['maleCat'],OUT/'pets')[0]['file'];PET_ID=pet_id(petpath);INSTALL=INSTALL.replace('===3004','==='+str(PET_ID));assert str(PET_ID) in INSTALL
+files=sorted((ROOT/'web').rglob('*.js'))+[petpath,pathlib.Path(__file__)];pin=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files};pins=pin();evidence={};session=None
 def save(stage,**kw):
  evidence.update(kw);(OUT/'evidence.json').write_text(json.dumps(evidence,indent=2));print(json.dumps({'stage':stage,**kw}),flush=True)
 def capture_paused(name):
@@ -63,9 +65,9 @@ try:
  with sync_playwright() as p:
   browser=p.chromium.launch(channel='msedge',headless=True)
   try:
-   soak.ADOPTED=petpath.parent;session=soak.Session(browser,f'http://127.0.0.1:{server.server_port}',RUNTIME,[petpath.name],lambda x:print(x,flush=True));page=session.page
+   session=soak.Session(browser,f'http://127.0.0.1:{server.server_port}',RUNTIME,[petpath.name],lambda x:print(x,flush=True));page=session.page
    if native(page,AREA)!='Family Room':travel(page,session.poll,session.tick,'global66ab54',0x3ca4,'Family Room')
-   admit_native_case_pet(page,session.poll)
+   admit_native_case_pet(page,session.poll,PET_ID)
    travel(page,session.poll,session.tick,'global66ab54',0x3ca4,'Wild West')
    from tests.petz.check_browser_native_options import open_general,control,DIALOG
    open_general(page);page.locator(DIALOG).get_by_label('Presentation FPS',exact=True).select_option('60');assert page.locator(DIALOG).get_by_label('Presentation FPS',exact=True).input_value()=='60';control(page,1).click();page.locator(DIALOG).wait_for(state='detached')
@@ -81,7 +83,7 @@ try:
      if row['pet'] and row['pet']['inArea'] and row['pet']['state'] not in [13,15,16]:
       point=native(page,SCRUFF)
       if point and not point.get('missing'):break
-     if row['pet'] is None:admit_native_case_pet(page,session.poll)
+     if row['pet'] is None:admit_native_case_pet(page,session.poll,PET_ID)
      session.rest();page.wait_for_timeout(100)
     assert row['pet'] and row['pet']['inArea'],row
     for setup_attempt in range(3):
@@ -100,7 +102,7 @@ try:
     assert q['rect'][3]+q['groundOffset']+q['depth']<=pump['rect'][3]+pump['depth']-100, {'walkSetupDepthMarginMissing':setup_settled}
     native(page,'R=>R.debugOptions.pause()')
     walk_y=450
-    setup=native(page,"""async (R,C,G,y)=>{const {world:w,heap:h,manager:m}=R.owners,{createNativePetGoalNotification}=await import('/petz/native-pet-goal-notification.js'),{createNativeGoalTokens}=await import('/petz/native-petting-cleanup.js'),{createNativeGoalInsertion}=await import('/petz/native-goal-insertion.js'),{createNativeReferenceLink}=await import('/petz/native-reference-link.js'),{createNativeHeapRecordViews}=await import('/petz/native-actor-storage.js'),{createNativeAlpoDrawPoint}=await import('/petz/native-alpo-draw-point.js');const a=m.actors.slice(0,m.actorCount).find(a=>a&&(a.execution.field3694&65535)===3004),prior=w.pumpProbe.read();createNativeAlpoDrawPoint(a.execution.field4aec,w).setDrawPoint({},60,y);const raw=h.registerStackStorage(new Uint8Array(320)),notify=createNativePetGoalNotification(w),goal=notify.projectGoal(createNativeHeapRecordViews(h,raw),0),links=createNativeReferenceLink(w);createNativeGoalTokens(a,w).constructGoal(goal);try{goal.field4=34;goal.field38=99;goal.field28=a.execution.field3e04;links.assign(goal.field8,a.execution.field4aec);links.assign(goal.field18,w.global66acf8);createNativeGoalInsertion(a,w).addGoal(a.execution.field3d50,goal);}finally{notify.destroyGoal(goal);h.releaseStackStorage(raw);}w.pumpProbe.trace=[];w.pumpProbe.constraints=[];return{prior,positioned:w.pumpProbe.read(),goal:a.execution.field3d50.field14[0].field4,priority:a.execution.field3d50.field14[0].field38,target:[60,y]};}""",walk_y)
+    setup=native(page,"""async (R,C,G,y)=>{const {world:w,heap:h,manager:m}=R.owners,{createNativePetGoalNotification}=await import('/petz/native-pet-goal-notification.js'),{createNativeGoalTokens}=await import('/petz/native-petting-cleanup.js'),{createNativeGoalInsertion}=await import('/petz/native-goal-insertion.js'),{createNativeReferenceLink}=await import('/petz/native-reference-link.js'),{createNativeHeapRecordViews}=await import('/petz/native-actor-storage.js'),{createNativeAlpoDrawPoint}=await import('/petz/native-alpo-draw-point.js');const a=m.actors.slice(0,m.actorCount).find(a=>a&&(a.execution.field3694&65535)===3004),prior=w.pumpProbe.read();createNativeAlpoDrawPoint(a.execution.field4aec,w).setDrawPoint({},60,y);const raw=h.registerStackStorage(new Uint8Array(320)),notify=createNativePetGoalNotification(w),goal=notify.projectGoal(createNativeHeapRecordViews(h,raw),0),links=createNativeReferenceLink(w);createNativeGoalTokens(a,w).constructGoal(goal);try{goal.field4=34;goal.field38=99;goal.field28=a.execution.field3e04;links.assign(goal.field8,a.execution.field4aec);links.assign(goal.field18,w.global66acf8);createNativeGoalInsertion(a,w).addGoal(a.execution.field3d50,goal);}finally{notify.destroyGoal(goal);h.releaseStackStorage(raw);}w.pumpProbe.trace=[];w.pumpProbe.constraints=[];return{prior,positioned:w.pumpProbe.read(),goal:a.execution.field3d50.field14[0].field4,priority:a.execution.field3d50.field14[0].field38,target:[60,y]};}""".replace('===3004','==='+str(PET_ID)),walk_y)
     assert setup['goal']==34,setup
     save('controlled-native-walk',setup=setup);page.screenshot(path=str(OUT/(target_name+'-before.png')))
     start=native(page,READ)['tick'];middle=None
@@ -128,7 +130,7 @@ try:
      if row['pet'] and row['pet']['inArea'] and row['pet']['state'] not in [13,15,16]:
       point=native(page,SCRUFF)
       if point and not point.get('missing'):break
-     if row['pet'] is None:admit_native_case_pet(page,session.poll)
+     if row['pet'] is None:admit_native_case_pet(page,session.poll,PET_ID)
      session.rest();page.wait_for_timeout(100)
     assert row['pet'] and row['pet']['inArea'],row
     assert point and not point.get('missing'),{'point':point,'state':row}

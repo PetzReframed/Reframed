@@ -36,7 +36,7 @@ export function createVoskLexicon(symbols,dictionary=null){
 }
 // Spellings of a name the model can decode: each name word itself when the
 // model knows it, otherwise the one or two model words whose sounds are
-// nearest ("Pouncer" -> "pounce er"). Returns [] when nothing is near enough.
+// nearest ("Nibbler" -> "nibble er"). Returns [] when nothing is near enough.
 export function voskNameSpellings(name,lexicon,{limit=0.7}={}){
  const words=normalizeVoiceText(name).split(' ').filter(Boolean),cache=new Map();
  const nearest=part=>{

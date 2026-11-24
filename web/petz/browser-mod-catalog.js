@@ -1,4 +1,4 @@
-// Mods (port addition, mods.md): the catalog client. It reads one generated index and, on demand, a project's
+// Mods (port addition, petz/interface/mods.md): the catalog client. It reads one generated index and, on demand, a project's
 // record; it never crawls a repository or calls a hosting API. The source is the deployment's
 // (PETZ_MODS_CATALOG_URL): this module accepts no address from the player or from catalog data other than
 // relative paths below the catalog directory and https package addresses on an approved origin.

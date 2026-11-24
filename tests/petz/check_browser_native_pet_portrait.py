@@ -11,7 +11,7 @@ palette 662cd8 itself), so every picture had a black background and the
 newborn's whole black box covered the mother.
 
 The saved test pair (female and male cat) is imported and admitted through the
-page; Cheat Options make the female pregnant and finish the pregnancy, and the
+page; the cheat service makes the female pregnant, Cheat Options finish the pregnancy, and the
 resumed game delivers the litter in the Nursery. The check requires every live
 picture (each newborn's from the child factory, the parents') to have the
 palette index-4 background, goes to the Family Room (4d0220 retakes the mother's
@@ -29,7 +29,7 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import menu
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel, press
 from tests.petz.fixture_pets import fixture_pet_path
-from tests.petz.native_application_context import native, application_worker
+from tests.petz.native_application_context import native, application_worker, pair_cheat
 
 ROOT = Path(__file__).parents[2]
 OUT = ROOT / 'local' / 'pet-portrait'
@@ -188,8 +188,10 @@ def run(browser, origin, runtime):
         adults = {p['name']: p for p in native(page, LIVE)}
         for name in (female, male):
             result[f'live-{name}'] = check_picture(adults[name]['dib'], navy, f'live {name}'); save_png(adults[name]['dib'], OUT / f'{runtime}-live-{name}.png')
-        cheat = panel(); choose(cheat, 'Pet', ids[female]); choose(cheat, 'Partner', ids[male])
-        act(cheat, 'Make pregnant'); assert 'now pregnant' in cheat.locator('[role=status]').first.inner_text()
+        # Make pregnant has no button in the window; the cheat service takes it (pair_cheat) while the window is open,
+        # as its button did, and Refresh shows the window the pregnancy.
+        cheat = panel(); choose(cheat, 'Pet', ids[female])
+        assert 'now pregnant' in pair_cheat(page, 'make-pregnant', ids[female], ids[male]); act(cheat, 'Refresh')
         count = next(p for p in nat('(R,C)=>C.inspectCheats(R)')['pets'] if p['name'] == female)['offspringCount']
         act(cheat, 'Finish current pregnancy'); dismiss(cheat); debug('Resume')
         wait("(R,C,G,[name,n])=>{const s=C.inspectCheats(R),m=s.rows.find(p=>p.name===name);return m&&!m.pregnant&&m.children===n&&s.scene==='Nursery';}", [female, count])

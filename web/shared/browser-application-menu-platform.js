@@ -36,6 +36,19 @@ export const BROWSER_LOCAL_FILES_COMMAND=Object.freeze({id:61403,text:'Local Fil
 // it asks the page for its window through optionsPanels.pictureGallery and never reaches the window procedure.
 export const BROWSER_PICTURE_GALLERY_COMMAND=Object.freeze({id:61404,text:'Picture Gallery...',parent:'menu.file'});
 export const browserPictureGalleryKeys=()=>[BROWSER_PICTURE_GALLERY_COMMAND.parent,menuControlKey(BROWSER_PICTURE_GALLERY_COMMAND.parent,BROWSER_PICTURE_GALLERY_COMMAND.text),'command.'+BROWSER_PICTURE_GALLERY_COMMAND.id];
+// Port addition: a Tools menu after Options on the main window's bar, with Breed... (command 61208,
+// petz/browser-breed-panel.js). The menu is the port's own: it has no native menu behind it, and its row asks the page
+// for the window through optionsPanels.breed, so a game that gives none (Oddballz) has no Tools menu. The window took
+// the place of Cheat Options' Love and Make pregnant buttons: a deployment that names either of their keys (earlier)
+// in a list restricts Breed... the same way, as before. Only those two exact keys count: Cheat Options as a whole
+// does not restrict the Tools menu.
+export const BROWSER_BREED_COMMAND=Object.freeze({id:61208,text:'Breed...',parent:'menu.tools',earlier:Object.freeze(['menu.options.cheat_options.love','menu.options.cheat_options.make_pregnant'])});
+export const browserBreedKeys=()=>[BROWSER_BREED_COMMAND.parent,menuControlKey(BROWSER_BREED_COMMAND.parent,BROWSER_BREED_COMMAND.text),'command.'+BROWSER_BREED_COMMAND.id];
+// policy: createUiAvailability(configuration). {hidden, allowed} of Breed... for that deployment.
+export function browserBreedState(policy,configuration={}){
+ const named=list=>BROWSER_BREED_COMMAND.earlier.some(key=>(configuration[list]??[]).includes(key)),keys=browserBreedKeys(),hidden=keys.some(policy.hidden)||named('hidden');
+ return{hidden,allowed:!hidden&&keys.every(policy.allowed)&&!named('disabled')};
+}
 export const browserSelectSkinzKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,BROWSER_LOCAL_FILES_COMMAND.parent+'.select_skinz','command.'+BROWSER_LOCAL_FILES_COMMAND.after];
 export const browserLocalFilesKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,menuControlKey(BROWSER_LOCAL_FILES_COMMAND.parent,BROWSER_LOCAL_FILES_COMMAND.text),'command.'+BROWSER_LOCAL_FILES_COMMAND.id];
 export const browserPlayerFileCaption=(kind,t)=>t('action.'+kind)+(kind==='save'?'':'...');
@@ -95,6 +108,8 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    const editorFile=editorFileMenu&&index===2&&original.children&&label(original.text)==='Save',item=editorFile?{...original,text:'File'}:original,row=state(item,'menu');
    if(!row.hidden)headers.push({index,item,row,text:editorFile?i18n.t('editor.file'):item.displayText??label(nativeLabel(item,{menu:handle,index,parentPath:'menu'}))});
   }
+  // The Tools menu (BROWSER_BREED_COMMAND): on the main bar, where the page gives the Breed window and a deployment does not hide its row.
+  const toolsText=main&&typeof optionsPanels?.breed==='function'&&!browserBreedState(policy,uiConfiguration).hidden?i18n.t('menu.tools.title'):null;
   owners.set(hwnd,handle);
   presentBrowserMenubar(container);container.style.position||='relative';
   let inMenuLoop=false,disposed=false;
@@ -137,6 +152,11 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     const item=button({displayText:i18n.t(kind==='keybind'?'keybinds.menu':'menu.options.'+kind),id,flags:0},{key,allowed:allowed()});item.dataset.portCommand=kind+'-options';
     item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();optionsPanels[kind]();});parent.appendChild(item);
    }
+  }
+  function toolsRows(parent,anchor){
+   const {id,parent:toolsMenu,text}=BROWSER_BREED_COMMAND,state=()=>browserBreedState(policy,uiConfiguration);if(state().hidden)return;
+   const item=button({displayText:i18n.t('menu.tools.breed'),id,flags:0},{key:menuControlKey(toolsMenu,text),allowed:state().allowed});item.dataset.portCommand='breed';
+   item.addEventListener('click',()=>{if(item.disabled||!state().allowed)return;close();anchor.focus();optionsPanels.breed();});parent.appendChild(item);
   }
   function playerFileRows(parent,path,anchor){
    if(editorFileMenu||path!=='menu.file'||typeof playerFiles!=='function')return;
@@ -214,7 +234,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   }
   function open(menu,anchor,index,path){
    if(anchor.disabled||!policy.allowed(path))return;
-   close(false);if(nativeMenuLoop&&!inMenuLoop){inMenuLoop=true;send(hwnd,0x211,0,0);send(hwnd,0x116,handle,0);}send(hwnd,0x117,menu,index);const panel=doc.createElement('div');presentBrowserMenuPanel(panel);Object.assign(panel.style,{position:'absolute',top:'22px',left:`${anchor.offsetLeft}px`,minWidth:'180px',maxWidth:'100%',maxHeight:`${Math.max(0,container.parentElement.clientHeight-48)}px`,zIndex:'10'});
+   close(false);if(nativeMenuLoop&&!inMenuLoop){inMenuLoop=true;send(hwnd,0x211,0,0);send(hwnd,0x116,handle,0);}if(menu!==null)send(hwnd,0x117,menu,index); /*menu null: the port's Tools menu, which the window procedure does not know*/const panel=doc.createElement('div');presentBrowserMenuPanel(panel);Object.assign(panel.style,{position:'absolute',top:'22px',left:`${anchor.offsetLeft}px`,minWidth:'180px',maxWidth:'100%',maxHeight:`${Math.max(0,container.parentElement.clientHeight-48)}px`,zIndex:'10'});
    function rows(parent,items,parentPath,sourceMenu){
     let pendingSeparator=false,hasRow=false;
     for(const [index,item]of(parentPath===BROWSER_IMPORT_PETZ_4_COMMAND.parent?[...items,BROWSER_IMPORT_PETZ_4_COMMAND]:items).entries()){
@@ -234,12 +254,20 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     if(!items.some(item=>item.id===BROWSER_LOCAL_FILES_COMMAND.after))localFilesRow(parent,parentPath,anchor,false);
     importRow(parent,parentPath,anchor);
    }
-   if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path,menu);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);organizeOptions(panel,path);container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
+   if(menu===null)toolsRows(panel,anchor);else if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path,menu);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);organizeOptions(panel,path);container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
+  }
+  // Tools comes after Options (the resource's menu 1): before the first later menu, or last when there is none.
+  let toolsPlaced=toolsText===null;
+  function toolsHeader(){
+   toolsPlaced=true;const key=BROWSER_BREED_COMMAND.parent,b=button({displayText:toolsText,children:true,flags:0,id:0},{key,allowed:policy.allowed(key)});b.setAttribute('aria-haspopup','menu');
+   b.addEventListener('click',()=>{if(!b.disabled)open(null,b,-1,key);});container.appendChild(b);bindings.push(b);
   }
   for(const {index,item,row,text}of headers){
+   if(index>1&&!toolsPlaced)toolsHeader();
    const b=button(item,row);b.textContent=text;b.setAttribute('aria-haspopup','menu');
    b.addEventListener('click',()=>{if(b.disabled)return;if(item.children)open(item.children,b,index,row.key);else if(allowsCommand(hwnd,item.id))send(hwnd,0x111,item.id,0);});container.appendChild(b);bindings.push(b);
   }
+  if(!toolsPlaced)toolsHeader();
   // The download and save icons (BROWSER_BACK_UP_NOW, BROWSER_SAVE_NOW) on the main window's bar, after its menus and in
   // that order: each made whole, then added.
   if(main&&typeof playerFiles==='function')for(const [icon,keys,text]of [[BROWSER_BACK_UP_NOW,browserBackUpNowKeys(),i18n.t('backup.now')],[BROWSER_SAVE_NOW,browserSaveNowKeys(),i18n.t('action.save')]]){

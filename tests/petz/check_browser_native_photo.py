@@ -54,6 +54,7 @@ from tests.petz.check_browser_native_options import start
 from tests.petz.check_browser_native_goto import AREA, travel, press_until
 from tests.petz.native_application_context import native, application_worker, wait_native
 from tests.petz.native_case_admission_browser import WAITING
+from tests.petz.built_pets import names
 
 ROOT = Path(__file__).parents[2]
 OUT = ROOT / 'local' / 'photo-capture'
@@ -252,7 +253,7 @@ def adopt_two(page, poll, tick, formats):
                 wait_ticks(page, poll, 20)
         page.locator('[data-native-popup="true"] [data-command-id="3015"]').click()
         wait_native(page, formats.SLOT_TAKEN, 0); wait_ticks(page, poll, 40)
-    return formats.adopt(page, poll, tick, 'Shutter')
+    return formats.adopt(page, poll, tick, names()['adopted'])
 
 
 def take_again(page, formats, id):

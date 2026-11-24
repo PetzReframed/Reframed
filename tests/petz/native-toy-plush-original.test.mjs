@@ -4,6 +4,7 @@ import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
@@ -30,7 +31,7 @@ const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 const ansi=value=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).concat(0));
 const toyPath=container=>'\\Resource\\'+container.replaceAll('/','\\');
 const key=offset=>'field'+offset.toString(16);
-const DOG={primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`};
+const DOG={primaryPet:BUILT_PETS.maleDog};
 
 // Plush observation in the shared Family Room world. A plush goes into the Case through
 // Case Host +14 and comes back out of its new row on the cursor (the Suitcase path); the

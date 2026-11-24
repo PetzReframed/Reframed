@@ -251,7 +251,7 @@ test('Auto-Rolling Ball comes out of the Case and rolls by itself in the Family 
 // its row adds the crab to the Case Host first; ToySprite::Added (4ebdb0) refreshes
 // (4a7f70) and the Case FixRects (4e26c0) asks every Case child for +2cc
 // (4ebbe0), whose GetCommentIndex (435010) reads the missing strip's +148: the
-// original's access violation. The port refuses the crab at the Case (bug-fixes.md):
+// original's access violation. The port refuses the crab at the Case (original-game/bug-fixes.md):
 // dropped on it or handed to Case Host +14 it stays in the room, as a balloon does.
 // A crab row from an older save still comes out onto the cursor.
 test('a Hermit Crab is refused by the Case and an old crab row still comes out onto the cursor',context=>runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,afterLiveTicks:async live=>{

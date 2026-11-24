@@ -18,13 +18,15 @@ from tests.petz.check_browser_native_active_pet_autosave import HEADS
 from tests.petz.check_browser_native_options import menu
 from tests.petz.native_manual_save import save_petz
 from tests.petz.native_application_context import native,application_worker
+from tests.petz.built_pets import build_pets
 CALL="async(R,C,G,method)=>(await import('/__pig/fixture.mjs'))[method](R)"
-# The subject: a grown sow made by the port's own adoption (tests/petz/build-test-pets.mjs), not a saved file.
-PIG={'name':'Sow','species':'dog','breed':'Pig','sex':'female','age':60,'lnzSeed':18,'pigsBunnies':True}
+# The observation begins on the sow of that name (the build gives it).
+BEGIN="async(R,C,G,name)=>(await import('/__pig/fixture.mjs')).begin(R,name)"
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def child(a):
- built=json.loads(subprocess.run(['node',str(HERE/'build-test-pets.mjs'),str(a.out/'pets'),json.dumps(PIG)],cwd=ROOT,check=True,stdout=subprocess.PIPE,text=True).stdout.strip().splitlines()[-1])
- PET=Path(built[0]['file']);PET_SHA=built[0]['sha256'];assert sha(PET.read_bytes())==PET_SHA
+ # The subject: the test sow (a grown pig) made by the port's own adoption (tests/petz/build-test-pets.mjs), not a saved file.
+ built=build_pets(a.out/'pets','sow')
+ PET=built[0]['file'];PET_SHA=built[0]['sha256'];NAME=built[0]['name'];assert sha(PET.read_bytes())==PET_SHA
  served=a.out/'served';subprocess.run(['node',str(HERE/'native-pig-rooting-natural-prepare.mjs'),str(served)],cwd=ROOT,check=True)
  # The observed copies replace the page's own modules, which it loads from /petz/ (web/petz); the probe modules are the check's.
  sources={('/petz/'+p.name if p.suffix=='.js' else '/__pig/'+p.name):p.read_bytes()for p in served.iterdir()if p.is_file()}
@@ -52,9 +54,9 @@ def child(a):
   e['autosave']=disable_autosave_public(s.page)
   current=native(s.page,AREA)
   if current!='Family Room':travel(s.page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
-  e['admission']=ready(s,PIG['name']);s.rest();s.wait(20)
+  e['admission']=ready(s,NAME);s.rest();s.wait(20)
   e['postAdmission']=s.page.evaluate(HEADS);assert len(e['postAdmission'])==1 and e['postAdmission'][0]['name']==PET.name and sha(base64.b64decode(e['postAdmission'][0]['encoded']))==e['postAdmission'][0]['id']
-  e['begin']=native(s.page,CALL,'begin');started=time.monotonic();save('natural-window-started')
+  e['begin']=native(s.page,BEGIN,NAME);started=time.monotonic();save('natural-window-started')
   while True:
    s.page.wait_for_timeout(250);s.check();e['observation']=native(s.page,CALL,'status');elapsed=time.monotonic()-started
    obs=e['observation'];state=classify(obs);assert state!='failed',obs

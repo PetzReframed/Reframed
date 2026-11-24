@@ -7,8 +7,9 @@ import { nativePetzInfoTraits } from "./native-petz-info-storage.js";
 // PetSprite virtual8f0 UpdateLinezFileStuff57da00..57db06. Reads the age
 // biorhythm at PetzInfo.field9b0.field0[8], blends the owned root LnZ, changes
 // both live Fudgers, reloads actual Ballz geometry, applies457870, then reads
-// fresh PetzInfo scale fields. No clamp on age or weight; native32-bit wrapping
-// and the53-bit x87 multiplier/divider followed by _ftol are preserved.
+// fresh PetzInfo scale fields. The original has no clamp on age or weight; here
+// the age is taken within 0..200 (see reload), so the weight is -113..100. The
+// 53-bit x87 multiplier/divider followed by _ftol is preserved.
 //
 // Synchronous actor-first world services when reached:
 // getPetLnzAgeTrait(actor,trait) optional known5a95bc+c45b580 override;
@@ -43,7 +44,10 @@ export function createNativePetLnzGeometry(actor,world) {
       if(trait.field0?.address!==0x5a95bc)fail("getPetLnzAgeTrait for unknown virtual+c");
       age=trait.field4;
     }
-    age=signed(age);
+    // Port deviation (petz/engine/bugs/original/age-or-fatness-outside-0-to-100-shapes-the-pet.md): the blend takes the age within 0..200. A pet file can hold any
+    // 32-bit value and the original blends with it unclamped: up to 200 the pet is drawn as the original draws it
+    // (past the adult shape, as far again as a newborn is from it); beyond, and below 0, as the nearest end.
+    age=Math.max(0,Math.min(200,signed(age)));
     let early=0, mature=0;
     if(age<12)early=Math.trunc(((12-age)|0)*2)|0;
     else mature=Math.trunc((((age-12)|0)*100)/88)|0;

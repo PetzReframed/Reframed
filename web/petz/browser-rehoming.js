@@ -193,7 +193,9 @@ export function createBrowserRehoming({container,runtime,uiConfiguration={},i18n
   lines(p,[t('rehome.confirmText',{name:pet.name,breed:pet.breed}),t('rehome.confirmFinal',{name:pet.name}),shared?t('rehome.confirmShare',{name:pet.name}):t('rehome.confirmPrivate',{name:pet.name})],portrait(bytes&&browserRehomingPicture(bytes),t('rehome.pet',{name:pet.name,breed:pet.breed})));
   const [, no]=footer(p,[[t('rehome.yes',{name:pet.name}),()=>busy(p,async()=>{
    const live=runtime();if(!live)throw failure('away');let offer=null;
-   if(shared){if(!bytes)throw failure('file');try{readRehomingPet(bytes);}catch{throw failure('invalid');}offer=await api('/api/rehoming/pets',{pet:file.data});}
+   // The player's own file is checked as Local Files checks it (ownPet): what the game reads but does not write (a sex or spayed
+   // byte above 1, a saved trait outside 0..100, other bytes in the LnZ text) goes to the server, which repairs it in the copy it stores.
+   if(shared){if(!bytes)throw failure('file');try{readRehomingPet(bytes,{ownPet:true});}catch{throw failure('invalid');}offer=await api('/api/rehoming/pets',{pet:file.data});}
    let returned=false;try{returned=await live.surrender(pet.id);}finally{if(offer&&!returned)await api(`/api/rehoming/pets/${offer.id}/withdraw`,{withdraw:offer.withdraw}).catch(()=>{});}
    if(!returned)throw failure('busy');
    // The choice is remembered when a surrender is confirmed with the check box shown and enabled (as the port's OK/Cancel panels save on OK).

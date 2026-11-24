@@ -7,6 +7,7 @@ import argparse,hashlib,json,subprocess,threading,time,traceback
 from tests.petz.native_selected_box_helpers import ready,ready_group,capture_failure
 from tests.petz.check_browser_native_back_yard_selected_hole import debug
 from tests.petz import check_browser_native_scene_soak as soak
+from tests.petz.built_pets import build_pets
 from tests.petz.check_browser_native_goto import AREA,travel
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
@@ -16,6 +17,7 @@ from server.petz.import_assets import load_project_assets
 from playwright.sync_api import sync_playwright
 
 class Incomplete(Exception):pass
+SOW='sow' # the test sow's role (tests/petz/test-pets.js); her name and file come from the build
 
 def observed_source(kind):
  name='native-south-seas-lifecycle.js' if kind=='kill' else 'native-script-sprite-attachment.js'
@@ -32,7 +34,10 @@ def observed_source(kind):
 
 
 def child(args):
- PET=args.pet_file;out=args.out;out.mkdir(parents=True,exist_ok=True)
+ # The fixture selects its instruction for a pig (Dogz/Pig.dog): a grown sow is built for the run, as the rooting check
+ # builds her. She has no family, so she is her whole logical group.
+ # The parent process builds her before it starts this watched child, which takes the built file (reuse).
+ out=args.out;out.mkdir(parents=True,exist_ok=True);PET=build_pets(out/'pets',SOW,reuse=True)[0]['file'];NAME=PET.stem;FAMILY=[NAME]
  files=list((ROOT/'web').rglob('*.js'))+list((ROOT/'tests').rglob('*.py'))+list((ROOT/'server').rglob('*.py'))+[ROOT/'tests/petz/native-logical-residency-fixture.mjs',Path(__file__).with_name('native-south-seas-held-exit-fixture.mjs'),Path(__file__),PET]
  hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in files}
  served=observed_source('kill');served18=observed_source('drop');proof={'before':hashes(),'servedKillSha256':hashlib.sha256(served).hexdigest(),'servedDropSha256':hashlib.sha256(served18).hexdigest()};e={'status':'running','scope':__doc__,'budget':{'seconds':60,'updates':1200},'runtime':args.runtime}
@@ -58,8 +63,8 @@ def child(args):
     e['themeRequest']=native(s.page,"async(R)=>(await import('/__south-seas-held-fixture.mjs')).installTheme(R)")
     if current!='South Seas':travel(s.page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'South Seas')
     e['themeEntry']=native(s.page,"async(R)=>(await import('/__south-seas-held-fixture.mjs')).themeState(R)");assert e['themeEntry']['first']['completed'] and e['themeEntry']['first']['actual']=='Toyz/Coconut.toy' and not e['themeEntry']['hookPresent'],e['themeEntry']
-    e['admission']=ready(s,args.pet_name);s.rest();s.wait(20);e['initial']=ready_group(s,args.family_members);assert e['initial']['scene']=='South Seas'
-    selected_pet=[x for x in e['initial']['logical']['pets']if x['name']==args.pet_name];assert len(selected_pet)==1;pet_id=selected_pet[0]['id'];e['fixtureContract']={'petFile':str(PET),'petName':args.pet_name,'familyMembers':args.family_members,'petId':pet_id}
+    e['admission']=ready(s,NAME);s.rest();s.wait(20);e['initial']=ready_group(s,FAMILY);assert e['initial']['scene']=='South Seas'
+    selected_pet=[x for x in e['initial']['logical']['pets']if x['name']==NAME];assert len(selected_pet)==1;pet_id=selected_pet[0]['id'];e['fixtureContract']={'petFile':str(PET),'petName':NAME,'familyMembers':FAMILY,'petId':pet_id}
     debug(s,'Pause');e['selected']=native(s.page,"async(R,C,G,id)=>(await import('/__south-seas-held-fixture.mjs')).selectOnce(R,id)",pet_id);save('selected-paused')
     if not e['selected'].get('accepted',True):raise Incomplete(e['selected']['reason'])
     start=s.tick();began=time.monotonic();debug(s,'Resume')
@@ -111,11 +116,11 @@ def child(args):
  return 0 if e['status']=='passed' else 2 if e['status']=='incomplete' else 1
 
 if __name__=='__main__':
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True);p.add_argument('--child',action='store_true');p.add_argument('--runtime',choices=['main','worker'],default='worker');p.add_argument('--pet-file',type=Path,required=True);p.add_argument('--pet-name',required=True);p.add_argument('--family-members',nargs='+',required=True);a=p.parse_args();a.out=a.out.resolve();a.pet_file=a.pet_file.resolve();assert a.pet_file.is_file();assert a.pet_name in a.family_members and len(set(a.family_members))==len(a.family_members)
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True);p.add_argument('--child',action='store_true');p.add_argument('--runtime',choices=['main','worker'],default='worker');a=p.parse_args();a.out=a.out.resolve()
  if a.child:raise SystemExit(child(a))
- a.out.mkdir(parents=True,exist_ok=False);began=time.monotonic()
+ a.out.mkdir(parents=True,exist_ok=False);build_pets(a.out/'pets',SOW);began=time.monotonic()
  with(a.out/'run.log').open('wb')as log:
-  proc=subprocess.Popen([sys.executable,'-X','utf8',str(Path(__file__).resolve()),'--child','--out',str(a.out),'--runtime',a.runtime,'--pet-file',str(a.pet_file),'--pet-name',a.pet_name,'--family-members',*a.family_members],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW);timed=False
+  proc=subprocess.Popen([sys.executable,'-X','utf8',str(Path(__file__).resolve()),'--child','--out',str(a.out),'--runtime',a.runtime],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW);timed=False
   (a.out/'process.json').write_text(json.dumps({'pid':proc.pid,'watchdogSeconds':300}))
   try:code=proc.wait(timeout=300)
   except subprocess.TimeoutExpired:timed=True;subprocess.run(['taskkill','/PID',str(proc.pid),'/T','/F'],capture_output=True);code=proc.wait(timeout=30)

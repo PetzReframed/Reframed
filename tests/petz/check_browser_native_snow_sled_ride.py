@@ -11,7 +11,6 @@ from tests.petz.check_browser_native_goto import AREA,travel
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_pig_environment import strict_close
-from tests.petz.fixture_pets import fixture_pet_path
 from server.shared.server import handler_for,PetzHTTPServer
 from server.petz.import_assets import load_project_assets
 from playwright.sync_api import sync_playwright
@@ -50,7 +49,7 @@ def accepted_ride(trace):
  return None
 
 def child(args):
- pet=fixture_pet_path('Pouncer');out=args.out;out.mkdir(parents=True,exist_ok=True)
+ out=args.out;out.mkdir(parents=True,exist_ok=True);row=soak.build_session_pets(['maleCat'],out/'pets',reuse=True)[0];pet,name=row['file'],row['name'] # the male cat, built by the parent process before this watched child started
  files=list((ROOT/'web').rglob('*.js'))+list((ROOT/'tests').rglob('*.py'))+list((ROOT/'server').rglob('*.py'))+[Path(__file__),Path(__file__).with_name('native-snow-sled-ride-fixture.mjs'),Path(__file__).with_name('native-snow-sled-ride-observer.test.mjs'),Path(__file__).with_name('test_native_snow_sled_ride_generated_source.py'),pet]
  hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in files}
  served=observed_source();proof={'before':hashes(),'servedSha256':hashlib.sha256(served).hexdigest()}
@@ -73,7 +72,7 @@ def child(args):
     soak.ADOPTED=pet.parent;save('startup');s=soak.Session(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,[pet.name],print);assert s.runtime==args.runtime
     current=native(s.page,AREA)
     if current!='Snow Scene':travel(s.page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Snow Scene')
-    e['admission']=ready(s,'Pouncer');p=next(p for p in e['admission']['pets']if p['name']=='Pouncer');pet_id=p['id']
+    e['admission']=ready(s,name);p=next(p for p in e['admission']['pets']if p['name']==name);pet_id=p['id']
     read=lambda:native(s.page,"async(R,C,G,id)=>(await import('/__sled-ride-fixture.mjs')).setup(R,id)",pet_id)
     e['case']=close_case(s);before=read();case=before['case']
     park=case_parking_x(case['rect'],before['sled']['rect']);e['caseParking']={'before':before,'targetX':park}
@@ -133,7 +132,7 @@ def child(args):
 if __name__=='__main__':
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True);p.add_argument('--runtime',choices=['main','worker'],default='worker');p.add_argument('--child',action='store_true');a=p.parse_args();a.out=a.out.resolve()
  if a.child:raise SystemExit(child(a))
- a.out.mkdir(parents=True,exist_ok=False);began=time.monotonic()
+ a.out.mkdir(parents=True,exist_ok=False);soak.build_session_pets(['maleCat'],a.out/'pets');began=time.monotonic()
  with(a.out/'run.log').open('wb')as log:
   proc=subprocess.Popen([sys.executable,'-X','utf8',str(Path(__file__).resolve()),'--child','--out',str(a.out),'--runtime',a.runtime],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW);timed=False
   (a.out/'process.json').write_text(json.dumps({'pid':proc.pid,'watchdogSeconds':300}))

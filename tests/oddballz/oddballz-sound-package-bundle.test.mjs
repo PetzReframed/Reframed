@@ -1,4 +1,4 @@
-// Sounds of the Oddballz bundle as sound packages (docs oddballz.md "The bundle", converted-formats.md "Oddballz"):
+// Sounds of the Oddballz bundle as sound packages (docs oddballz/formats-and-bundle.md "The bundle", formats/converted-formats.md "Oddballz"):
 // small sounds made here go through the bundle writer's bridge (tools/petz/bundle_formats.mjs, as
 // tools/oddballz/assets/bundle.py sound_packages starts it) and the page's reader (web/oddballz/bundle.js). No asset.
 import test from 'node:test';

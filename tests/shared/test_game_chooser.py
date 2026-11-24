@@ -125,7 +125,7 @@ class SettingTests(unittest.TestCase):
             return load_game_chooser(path, {} if env is None else env)
 
     def test_on_unless_set_to_false(self):
-        # On by default since 2026-11-21; false turns it off.
+        # On by default; false turns it off.
         with tempfile.TemporaryDirectory() as directory:
             self.assertIs(load_game_chooser(Path(directory) / 'missing', {}), True)
         for text, expected in (('', True), ('PETZ_GAME_CHOOSER=false', False), ('PETZ_GAME_CHOOSER=FALSE', False), ('PETZ_GAME_CHOOSER=true', True),

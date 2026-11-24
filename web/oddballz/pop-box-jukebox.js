@@ -38,11 +38,21 @@ const SONG_LENGTHS=Object.freeze([[0,'oddballz.toys.jingle'],[1,'oddballz.toys.s
 export function bindOddballzPopBoxJukebox(doc,world,t,{sound=null,storage=null,signal=null}={}){
  const container=doc.getElementById('oddballz-window')?.parentElement;
  if(!sound||!container?.ownerDocument||!world.jack||!world.shell?.popBoxTunes||!world.retail||!world.brain)return null;
- const control=createOddballzPopBoxJukeboxControl(world.jack,world);
- let panel=null;
+ // Several Pop Boxes (toy-copies.js) have the one window, as Petz 5's Music Boxes have: it is for the box that was
+ // clicked. A click on another box moves it there (the session of the box it leaves answers nothing more, and a row
+ // of that box that was being heard is heard no longer); the box it leaves plays on. controls: one control a box,
+ // made when the box is first asked for; boxShown: the box the window was last opened for.
+ const controls=new WeakMap();
+ const controlOf=box=>{let made=controls.get(box);if(!made)controls.set(box,made=createOddballzPopBoxJukeboxControl(box,world));return made;};
+ const control=controlOf(world.jack);
+ let panel=null,boxShown=null;
  // The page and the playpen share one thread: a command runs between two updates of the playpen, never inside one.
  const controller=createMusicBoxJukeboxController({run:operation=>Promise.resolve().then(operation),onOpen:state=>panel.open(state)});
- const open=()=>controller.open(control);
+ const open=(box=world.jack)=>{
+  if(!controlOf(box).snapshot().available)return;
+  if(panel.isOpen()&&boxShown!==null&&boxShown!==box)controlOf(boxShown).leave();
+  boxShown=box;controller.open(controlOf(box));
+ };
  // The box's songs as Select Tunes edited them; none in a playpen that keeps no selection (the ticks are then fixed).
  const selection=()=>world.openPopBoxTuneSelection?.()??null;
  // shown: the game's own controls of the window that is open (Add Song..., the message line, the tick box of each
@@ -130,7 +140,9 @@ export function bindOddballzPopBoxJukebox(doc,world,t,{sound=null,storage=null,s
  }
  panel=createBrowserMusicBoxJukebox({container,runtime:()=>controller,sound:()=>sound,i18n:{t},storage,titleKey:'oddballz.toys.popBox',extras,rows});
  // The box was clicked (pop-box.js, inside an update): the panel opens once the update is over.
- world.openPopBoxPanel=()=>{if(!panel.isOpen())void Promise.resolve().then(open);};
+ // box: the Pop Box that was clicked; the stage's own where none is named.
+ world.openPopBoxPanel=(box=world.jack)=>{if(!panel.isOpen()||boxShown!==box)void Promise.resolve().then(()=>open(box));};
  signal?.addEventListener('abort',()=>{delete world.openPopBoxPanel;controller.dispose();panel.dispose();});
- return Object.freeze({control,open,close:()=>panel.close()});
+ // box(): the Pop Box the open window is for.
+ return Object.freeze({control,open,close:()=>panel.close(),box:()=>panel.isOpen()?boxShown:null});
 }

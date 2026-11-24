@@ -49,6 +49,7 @@ from server.petz.import_assets import load_project_assets
 from server.petz.rehoming import RehomingConfig
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
+from tests.petz.built_pets import names
 from tests.petz.check_browser_native_goto import AREA, BUTTON, PETS_AT, travel, press as press_native
 from tests.petz.check_browser_native_kitchen_cabinet_door import decode_png
 
@@ -503,6 +504,8 @@ def run(browser, runtime):
     OUT.mkdir(parents=True, exist_ok=True)
     directory = Path(tempfile.mkdtemp(prefix='petz-rehoming-'))
     result = {'runtime': runtime}
+    # The names player A types for the three pets it adopts, by role (tests/petz/test-pets.js ADOPTION_NAMES).
+    first, second, third = (names()[role] for role in ('adopted', 'secondAdopted', 'thirdAdopted'))
 
     def serve(enabled):
         base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True, 'fps': 20},
@@ -523,12 +526,12 @@ def run(browser, runtime):
         assert geometry['rect'][2] == geometry['goTo'][0] and geometry['rect'][0] + 30 == geometry['goTo'][0], geometry
         # A pet out in a room cannot be returned (the Petz Profile's Return rule); Adopt Now puts
         # the pets that were out away, so the first pet is put away when the second is adopted.
-        adopt(a, a_poll, a_tick, 'Calico', 'Biscuit', 'Owner Alpha')
+        adopt(a, a_poll, a_tick, 'Calico', first, 'Owner Alpha')
         to_adoption_center(a, a_poll, a_tick)
-        adopt(a, a_poll, a_tick, 'Siamese', 'Pepper', 'Owner Alpha')
+        adopt(a, a_poll, a_tick, 'Siamese', second, 'Owner Alpha')
         # The game's own Petz Profile of the first pet, for its picture and its words.
-        profile = profile_of(a, a_poll, a_tick, 'Biscuit', f'desktop-{runtime}')
-        assert profile['title'] == 'Biscuit the Calico' and [r[0] for r in profile['rows'][:5]] == ['Breed:', 'Gender:', 'Adopted:', 'Age:', profile['rows'][4][0]] and profile['rows'][4][0] in ('Spayed:', 'Neutered:'), profile['rows']
+        profile = profile_of(a, a_poll, a_tick, first, f'desktop-{runtime}')
+        assert profile['title'] == f'{first} the Calico' and [r[0] for r in profile['rows'][:5]] == ['Breed:', 'Gender:', 'Adopted:', 'Age:', profile['rows'][4][0]] and profile['rows'][4][0] in ('Spayed:', 'Neutered:'), profile['rows']
         to_adoption_center(a, a_poll, a_tick)
         # The one way in: the button asks what the player wants.
         _, kind = press_rehome(a, a_poll, a_tick); assert kind == 'choose', kind
@@ -541,22 +544,22 @@ def run(browser, runtime):
         a.locator('[data-rehoming=rehome] [role=option]').nth(1).wait_for()
         rows = a.locator('[data-rehoming=rehome] [role=option]').all_text_contents()
         # adopt() names only the pet it picked (a walk-in stray in the other slot is declined), so the breeds are fixed.
-        assert rows == ['Biscuit the Calico', 'Pepper the Siamese (out: put Pepper away in the Case first)'], rows
+        assert rows == [f'{first} the Calico', f'{second} the Siamese (out: put {second} away in the Case first)'], rows
         # The side panel: a hint, then the pet of the row shown, in a dialog that keeps its size.
         empty = a.evaluate(PANEL, 'rehome'); assert (empty['text'], empty['picture'], empty['name'], empty['rows']) == ('Choose a pet to see it here.', 'none', '', []), empty
-        biscuit = show(a, 'rehome', 'Biscuit'); a.screenshot(path=str(OUT / f'desktop-{runtime}-rehome-panel.png'))
-        assert biscuit['name'] == 'Biscuit the Calico' and biscuit['rows'] == profile['rows'] and biscuit['reason'] == '' and biscuit['chosen'] == ['Biscuit the Calico'] and not biscuit['buttons']['Return Pet...']['disabled'], (biscuit, profile['rows'])
-        assert biscuit['picture'] == 'pet' and biscuit['colours'] > 8 and same_picture(profile['picture'], pixels(a, biscuit['canvas'])), ('the picture the Petz Profile shows', biscuit['colours'])
-        pepper = show(a, 'rehome', 'Pepper'); a.screenshot(path=str(OUT / f'desktop-{runtime}-rehome-panel-out.png'))
-        assert pepper['name'] == 'Pepper the Siamese' and 'out: put Pepper away' in pepper['reason'] and pepper['chosen'] == [] and pepper['buttons']['Return Pet...']['disabled'], pepper
-        assert pepper['picture'] == 'pet' and pepper['colours'] > 8 and pepper['hash'] != biscuit['hash'] and [r[0] for r in pepper['rows'][:4]] == ['Breed:', 'Gender:', 'Adopted:', 'Age:'] and pepper['rows'][0][1] == 'Siamese', pepper
-        assert empty['dialog'] == biscuit['dialog'] == pepper['dialog'] and empty['side'] == biscuit['side'] == pepper['side'], ('one fixed size', empty['dialog'], biscuit['dialog'], pepper['dialog'])
-        result['panel'] = {'profile': profile['rows'], 'dialog': biscuit['dialog'], 'colours': [biscuit['colours'], pepper['colours']]}
+        first_shown = show(a, 'rehome', first); a.screenshot(path=str(OUT / f'desktop-{runtime}-rehome-panel.png'))
+        assert first_shown['name'] == f'{first} the Calico' and first_shown['rows'] == profile['rows'] and first_shown['reason'] == '' and first_shown['chosen'] == [f'{first} the Calico'] and not first_shown['buttons']['Return Pet...']['disabled'], (first_shown, profile['rows'])
+        assert first_shown['picture'] == 'pet' and first_shown['colours'] > 8 and same_picture(profile['picture'], pixels(a, first_shown['canvas'])), ('the picture the Petz Profile shows', first_shown['colours'])
+        second_shown = show(a, 'rehome', second); a.screenshot(path=str(OUT / f'desktop-{runtime}-rehome-panel-out.png'))
+        assert second_shown['name'] == f'{second} the Siamese' and f'out: put {second} away' in second_shown['reason'] and second_shown['chosen'] == [] and second_shown['buttons']['Return Pet...']['disabled'], second_shown
+        assert second_shown['picture'] == 'pet' and second_shown['colours'] > 8 and second_shown['hash'] != first_shown['hash'] and [r[0] for r in second_shown['rows'][:4]] == ['Breed:', 'Gender:', 'Adopted:', 'Age:'] and second_shown['rows'][0][1] == 'Siamese', second_shown
+        assert empty['dialog'] == first_shown['dialog'] == second_shown['dialog'] and empty['side'] == first_shown['side'] == second_shown['side'], ('one fixed size', empty['dialog'], first_shown['dialog'], second_shown['dialog'])
+        result['panel'] = {'profile': profile['rows'], 'dialog': first_shown['dialog'], 'colours': [first_shown['colours'], second_shown['colours']]}
         a.get_by_role('button', name='Cancel').click()
-        done = return_pet(a, a_poll, a_tick, 'Biscuit', True, shot=f'desktop-{runtime}')
+        done = return_pet(a, a_poll, a_tick, first, True, shot=f'desktop-{runtime}')
         listed = server_pets(origin)
-        assert native(a, ROSTER) == ['Pepper'] and len(listed) == 1 and listed[0]['name'] == 'Biscuit' and set(listed[0]) == {'id', 'name', 'breed', 'species'}, (listed, done)
-        assert [f for f in a.evaluate(FILES) if f['name'].lower().startswith('biscuit')] == [], 'no file left with player A'
+        assert native(a, ROSTER) == [second] and len(listed) == 1 and listed[0]['name'] == first and set(listed[0]) == {'id', 'name', 'breed', 'species'}, (listed, done)
+        assert [f for f in a.evaluate(FILES) if f['name'].lower().startswith(first.lower())] == [], 'no file left with player A'
         stored = list((directory / 'on' / 'available').glob('*.pet'))
         assert len(stored) == 1 and b'Owner Alpha' not in stored[0].read_bytes() and b'Adoption Center' not in stored[0].read_bytes()
         # The box remembers the last confirmed choice: across openings and a page reload.
@@ -564,12 +567,12 @@ def run(browser, runtime):
         reload_page(a, a_poll, a_tick)
         assert share_box(a, a_poll, a_tick) is True and a.evaluate("()=>localStorage.getItem('petz-port.rehome-share')") == 'true'
         result['shared'] = {'done': done, 'listed': listed}
-        adopt(a, a_poll, a_tick, 'Calico', 'Clover', 'Owner Alpha')
+        adopt(a, a_poll, a_tick, 'Calico', third, 'Owner Alpha')
         to_adoption_center(a, a_poll, a_tick)
-        done = return_pet(a, a_poll, a_tick, 'Pepper', False, remembered=True)
+        done = return_pet(a, a_poll, a_tick, second, False, remembered=True)
         assert share_box(a, a_poll, a_tick) is False
-        assert native(a, ROSTER) == ['Clover'] and [p['name'] for p in server_pets(origin)] == ['Biscuit'], done
-        assert [f for f in a.evaluate(FILES) if f['name'].lower().startswith('pepper')] == []
+        assert native(a, ROSTER) == [third] and [p['name'] for p in server_pets(origin)] == [first], done
+        assert [f for f in a.evaluate(FILES) if f['name'].lower().startswith(second.lower())] == []
         result['private'] = {'done': done, 'folderFlags': refocus(a, a_poll, a_tick)}
 
         # B meets the pet: it comes out of the Door as a visitor and is claimed (off the list).
@@ -584,12 +587,12 @@ def run(browser, runtime):
         # The list's side panel: the listed pet as the server previews it, worded by this game.
         open_looking(b, b_poll, b_tick)
         empty = b.evaluate(PANEL, 'looking'); assert (empty['text'], empty['picture']) == ('Choose a pet to see it here.', 'none'), empty
-        listed = show(b, 'looking', 'Biscuit'); b.screenshot(path=str(OUT / f'desktop-{runtime}-looking-panel.png'))
-        assert listed['name'] == 'Biscuit the Calico' and listed['rows'][:-1] == profile['rows'] and listed['rows'][-1][0] == 'Waiting since:' and listed['rows'][-1][1], (listed['rows'], profile['rows'])
-        assert listed['picture'] == 'pet' and listed['hash'] == biscuit['hash'] and listed['hash'] != pepper['hash'] and empty['dialog'] == listed['dialog'] and not listed['buttons']['Meet This Pet']['disabled'], (listed, biscuit['hash'])
+        listed = show(b, 'looking', first); b.screenshot(path=str(OUT / f'desktop-{runtime}-looking-panel.png'))
+        assert listed['name'] == f'{first} the Calico' and listed['rows'][:-1] == profile['rows'] and listed['rows'][-1][0] == 'Waiting since:' and listed['rows'][-1][1], (listed['rows'], profile['rows'])
+        assert listed['picture'] == 'pet' and listed['hash'] == first_shown['hash'] and listed['hash'] != second_shown['hash'] and empty['dialog'] == listed['dialog'] and not listed['buttons']['Meet This Pet']['disabled'], (listed, first_shown['hash'])
         result['lookingPanel'] = {'rows': listed['rows'], 'dialog': listed['dialog']}
         b.get_by_role('button', name='Cancel').click()
-        visitor = meet(b, b_poll, b_tick, 'Biscuit', shot=f'desktop-{runtime}')
+        visitor = meet(b, b_poll, b_tick, first, shot=f'desktop-{runtime}')
         assert server_pets(origin) == [] and len(list((directory / 'on' / 'claimed').glob('*.pet'))) == 1
         result['visit'] = visitor
         # While it visits, B cannot meet another: the chooser shows that choice disabled, with the reason, and focuses the other.
@@ -610,7 +613,7 @@ def run(browser, runtime):
         # B sends it back through the Door: it goes in and is listed again.
         drop_at_door(b, b_poll, b_tick)
         result['door'] = wait_home(b)
-        wait_listed(origin, 'Biscuit', True)
+        wait_listed(origin, first, True)
 
         # C (phone) meets it: the naming dialog is prefilled; cancelled, the visit goes on, its clock held
         # while the dialog was open; at the limit (30 seconds here) it goes back in by itself.
@@ -618,7 +621,7 @@ def run(browser, runtime):
         open_looking(c, c_poll, c_tick, phone=True)
         c.wait_for_function("()=>[...document.querySelectorAll('[data-rehoming=looking] button.nd-push')].every(b=>b.getBoundingClientRect().height>=43.5)")  # the phone layout has reached the new buttons
         bare = c.evaluate(PANEL, 'looking')
-        small = show(c, 'looking', 'Biscuit', phone=True); assert small['picture'] == 'pet' and small['hash'] == biscuit['hash'] and small['rows'][:-1] == profile['rows'], small
+        small = show(c, 'looking', first, phone=True); assert small['picture'] == 'pet' and small['hash'] == first_shown['hash'] and small['rows'][:-1] == profile['rows'], small
         assert bare['dialog'] == small['dialog'] and bare['side'] == small['side'], ('one size on the phone too', bare['dialog'], small['dialog'], bare['side'], small['side'])
         result['phone'] = {}
         for width, height in ((390, 844), (844, 390)):
@@ -631,12 +634,12 @@ def run(browser, runtime):
             response = route.fetch(); body = response.json(); body['picture'] = body['picture'][:4000]; route.fulfill(response=response, json=body)
         c.route('**/api/rehoming/pets/*/preview', damaged)
         open_looking(c, c_poll, c_tick, phone=True)
-        broken = show(c, 'looking', 'Biscuit', phone=True); c.screenshot(path=str(OUT / f'phone-{runtime}-looking-no-picture.png'))
+        broken = show(c, 'looking', first, phone=True); c.screenshot(path=str(OUT / f'phone-{runtime}-looking-no-picture.png'))
         assert broken['picture'] == 'none' and broken['colours'] == 1 and broken['rows'][:-1] == profile['rows'] and not broken['buttons']['Meet This Pet']['disabled'], broken
         assert broken['dialog'] == small['dialog'] and broken['side'] == small['side'], ('the same size with the empty frame', broken['dialog'], small['dialog'])
         c.unroute('**/api/rehoming/pets/*/preview')
         c.locator('[data-rehoming=looking]').get_by_role('button', name='Cancel').scroll_into_view_if_needed(); tap(c, c.locator('[data-rehoming=looking]').get_by_role('button', name='Cancel'), True); c.locator('[data-rehoming]').wait_for(state='detached')
-        visitor = meet(c, c_poll, c_tick, 'Biscuit', phone=True, shot=f'phone-{runtime}')
+        visitor = meet(c, c_poll, c_tick, first, phone=True, shot=f'phone-{runtime}')
         assert server_pets(origin) == []
         visitor_out(c)
         adopt_now = native(c, BUTTON, ['global66aacc', 0x3c80, None]); adopt_at = [(adopt_now['rect'][0] + adopt_now['rect'][2]) // 2, (adopt_now['rect'][1] + adopt_now['rect'][3]) // 2]
@@ -649,7 +652,7 @@ def run(browser, runtime):
                 raise AssertionError({'naming dialog': 'none in 60 s', 'adoptNow': adopt_now, 'petsOverItAtThePress': over, 'petsOverItNow': native(c, PETS_AT, adopt_at), 'visitor': native(c, VISITOR)})
             if c.locator('[role=dialog][data-native-dialog-id="163"]').count():
                 value = c.locator('[role=dialog] [data-native-control-id="1102"]').last.input_value()
-                if value == 'Biscuit':
+                if value == first:
                     prefilled = value; held = native(c, VISITOR)['status']['seconds']
                     c.screenshot(path=str(OUT / f'phone-{runtime}-naming.png'))
                     c.wait_for_timeout(3000)
@@ -657,15 +660,15 @@ def run(browser, runtime):
                 tap(c, c.locator('[role=dialog] [data-native-control-id="2"]').last, True)
             c.wait_for_timeout(100)
         result['timeout'] = wait_home(c, 240)
-        wait_listed(origin, 'Biscuit', True)
+        wait_listed(origin, first, True)
         # The notice comes only when the pet went home by itself (Goal 25), not when it was removed.
         c.locator('[data-game-status]:has-text("went back into the Adoption Center")').wait_for(timeout=10000)
         assert native(c, LOCK)['shell'] == 1 and native(b, LOCK)['shell'] == 1, 'the lock is the players\' own and stays'
 
         # A opens the list; B meets the pet first; A is told it was already taken.
         open_looking(a, a_poll, a_tick)
-        a.locator('[data-rehoming=looking] [role=option]:has-text("Biscuit")').click()
-        meet(b, b_poll, b_tick, 'Biscuit')
+        a.locator(f'[data-rehoming=looking] [role=option]:has-text("{first}")').click()
+        meet(b, b_poll, b_tick, first)
         a.get_by_role('button', name='Meet This Pet').click()
         try:
             a.locator('[data-rehoming=looking] [role=alert]:has-text("already adopted")').wait_for(timeout=30000)
@@ -675,21 +678,21 @@ def run(browser, runtime):
         result['third'] = a.locator('[data-rehoming=looking] [role=alert]').text_content()
         a.get_by_role('button', name='Cancel').click()
         # B adopts it with Adopt Now: the naming dialog shows its own name, which cannot be changed.
-        shown = adopt_visitor(b, b_poll, b_tick, 'Biscuit', shot=f'desktop-{runtime}')
-        assert shown and shown['name'] == 'Biscuit' and shown['disabled'], shown
+        shown = adopt_visitor(b, b_poll, b_tick, first, shot=f'desktop-{runtime}')
+        assert shown and shown['name'] == first and shown['disabled'], shown
         until = time.monotonic() + 60
-        while 'Biscuit' not in native(b, ROSTER):
+        while first not in native(b, ROSTER):
             assert time.monotonic() < until, native(b, ROSTER)
             b.wait_for_timeout(200)
-        assert [n for n in native(b, ROSTER) if n.lower() == 'biscuit'] == ['Biscuit'], native(b, ROSTER)
-        b_files = [f for f in b.evaluate(FILES) if f['name'] == 'Biscuit.pet']
+        assert [n for n in native(b, ROSTER) if n.lower() == first.lower()] == [first], native(b, ROSTER)
+        b_files = [f for f in b.evaluate(FILES) if f['name'] == f'{first}.pet']
         assert len(b_files) == 1 and server_pets(origin) == [] and list((directory / 'on').rglob('*.pet')) == [], server_pets(origin)
         kept = base64.b64decode(b_files[0]['data'])
-        assert b'Owner Alpha' not in kept and kept[2:2 + len(b'Biscuit\0')] == b'Biscuit\0'
+        assert b'Owner Alpha' not in kept and kept[2:3 + len(first)] == first.encode() + b'\0'
         result['adoptedFlags'] = refocus(b, b_poll, b_tick)
         b.reload(); b.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         b_poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
-        assert 'Biscuit' in native(b, ROSTER), native(b, ROSTER)
+        assert first in native(b, ROSTER), native(b, ROSTER)
         result['adopted'] = {'shown': shown, 'roster': native(b, ROSTER), 'bytes': len(kept)}
         open_looking(c, c_poll, c_tick, phone=True)
         assert 'No petz are looking for a home right now.' in c.locator('[data-rehoming=looking]').text_content()
@@ -704,14 +707,14 @@ def run(browser, runtime):
         config = page.evaluate("async()=>(await fetch('/api/runtime-config')).json()")
         status = page.evaluate("async()=>(await fetch('/api/rehoming/pets')).status")
         assert 'rehoming' not in config and status == 404, (config, status)
-        adopt(page, poll, tick, 'Calico', 'Clover', 'Owner Delta')
+        adopt(page, poll, tick, 'Calico', first, 'Owner Delta')
         to_adoption_center(page, poll, tick)
         _, menu = pick_a_pet(page, poll, tick)
         assert 0xef02 not in [m[0] for m in menu] and menu[0][:2] == [0xef01, 'Random'], menu[:3]
         page.mouse.click(5, 5)
         poll("()=>document.querySelector('[data-native-popup=true]')===null")
         _, kind = press_rehome(page, poll, tick); assert kind == 'rehome', ('no chooser when only returning is offered', kind)
-        page.locator('[data-rehoming=rehome] [role=option]:has-text("Clover")').wait_for()
+        page.locator(f'[data-rehoming=rehome] [role=option]:has-text("{first}")').wait_for()
         assert page.locator('[data-rehoming-share]').count() == 0
         page.screenshot(path=str(OUT / f'desktop-{runtime}-off-dialog.png'))
         page.get_by_role('button', name='Cancel').click()

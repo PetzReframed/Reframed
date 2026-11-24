@@ -6,15 +6,16 @@ import {runNativeSavedPetWorldFixture} from './native-saved-pet-world-fixture.js
 import {BUILT_PETS,buildNativePet,nativeSavedPetWorldSource,nativeSavedPetWorldPython} from './native-built-pet-fixture.js';
 
 // Shared by the saved-pet behaviour tests. Each pet is adopted through port code first and enters this world from
-// its own saved bytes, so no saved .pet file is read: primaryPet and companionPet are buildNativePet specs (primaryPet
-// may also be a pet buildNativePet has made, such as a home's second pet, whose ID is not the first), and
-// without them primaryName and companionName pick the matching BUILT_PETS spec. A built companion is adopted into
-// the built primary's home, so the two have different IDs. A companion given as bytes (companionSavedBytes) is
-// used as given. savedPets: the named pets are read from the pinned fixture folder instead, for tests of saves
-// the original game wrote.
-export async function runSavedPetWorldOriginal(writable,context,{tickCount=Number(process.env.PETZ_SAVED_PET_TICKS??55),afterLiveTicks=null,beforeCompanionAdmission=null,familyMode=1,launchDay=null,companionName=null,companionSavedBytes=null,companionSavedStat=null,createWindowHandle=null,displaySize=null,primaryName='Pouncer',primaryBreed=null,primaryDefinitionPath=null,companionBreed='Siamese',companionDefinitionPath='\\Resource\\Catz\\Siamese.cat',mice=false,missingTextures=null,primaryPet=null,companionPet=null,savedPets=false}={}){
+// its own saved bytes, so no saved .pet file is read: primaryPet and companionPet are buildNativePet specs, the test
+// pets by role (BUILT_PETS.maleDog) or a role's spec with other choices; primaryPet may also be a pet buildNativePet
+// has made, such as a home's second pet, whose ID is not the first. Without primaryPet the pet is the male cat
+// (BUILT_PETS.maleCat). A built companion is adopted into the built primary's home, so the two have different IDs.
+// A companion given as bytes (companionSavedBytes) is used as given, under the name companionName (its file's).
+// savedPets: primaryName and companionName are read from the pinned fixture folder instead (the few tests not yet
+// converted to built pets; they name the saved files themselves).
+export async function runSavedPetWorldOriginal(writable,context,{tickCount=Number(process.env.PETZ_SAVED_PET_TICKS??55),afterLiveTicks=null,beforeCompanionAdmission=null,familyMode=1,launchDay=null,companionName=null,companionSavedBytes=null,companionSavedStat=null,createWindowHandle=null,displaySize=null,primaryName=null,primaryBreed=null,primaryDefinitionPath=null,companionBreed='Siamese',companionDefinitionPath='\\Resource\\Catz\\Siamese.cat',mice=false,missingTextures=null,primaryPet=null,companionPet=null,savedPets=false}={}){
  const root=fileURLToPath(new URL('../..',import.meta.url));
- if(!savedPets){primaryPet??=BUILT_PETS[primaryName];if(companionName&&!companionSavedBytes)companionPet??=BUILT_PETS[companionName];assert.ok(primaryPet&&(!companionName||companionSavedBytes||companionPet),'each named pet has a built spec, or the test passes savedPets');}
+ if(!savedPets){primaryPet??=BUILT_PETS.maleCat;assert.ok(primaryName===null&&(companionName===null||companionSavedBytes),'a built pet is primaryPet or companionPet; a companion given by name comes with its bytes');}
  if(!existsSync(nativeSavedPetWorldPython)||!existsSync(`${root}/resources/petz/index.json`)||(savedPets&&!existsSync(fixturePetPath(primaryName)))){context.skip(`Imported originals, ${savedPets?primaryName+', ':''}project Python required`);return;}
  const primary=primaryPet?.bytes?primaryPet:primaryPet?await buildNativePet(primaryPet):null,built=companionPet?await buildNativePet(companionPet,primary):null;
  if(primary){primaryName=primary.name;primaryBreed=primary.breed;primaryDefinitionPath=primary.definitionPath;}

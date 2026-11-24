@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {createOddballzRandom,createOddballzSpanTables,drawOddballzBall,drawOddballzLine,ODDBALLZ_NOSE_COLOURS,ODDBALLZ_FUZZ_SEED} from '../../web/oddballz/raster.js';
+import {createOddballzRandom,createOddballzSpanTables,drawOddballzBall,drawOddballzLine,ODDBALLZ_NOSE_COLOURS,ODDBALLZ_FUZZ_SEED,x87Round,x87Sqrt} from '../../web/oddballz/raster.js';
 import {ODDBALLZ_TEXTURE_SHADES,createOddballzPaintPreview,oddballzTextureFor,readOddballzTexture} from '../../web/oddballz/texture.js';
 import {remapOddballzFlavorFrames} from '../../web/oddballz/food-filmstrip.js';
 import {readOddballzPalette,oddballzColourLookup} from '../../web/oddballz/art.js';
@@ -31,6 +31,70 @@ function sqrtBits(n,p){if(n===0n)return frac(0n);const e=200n,N=n<<(2n*e);let x=
  const exact=x*x===N;return roundBits(frac(exact?x*2n:x*2n+1n,1n<<(e+1n)),p);}
 const toNumber=f=>{const r=roundBits(f,53);return Number(r.n)/Number(r.d);};
 const chop=f=>Number(f.n/f.d);
+
+// ---- raster.js's rounding and root as first written: the bits of a number counted in its binary string, the root's
+// steps started at a power of two above it. The module counts the bits from the nearest double and starts the root
+// from the double's root; the answers must be these. ----
+function x87RoundBefore(n,bits=64,inexact=false){
+ const negative=n<0n,a=negative?-n:n;if(!a)return 0n;const shift=BigInt(a.toString(2).length-bits);if(shift<=0n)return n;
+ let q=a>>shift;const rest=a-(q<<shift),half=1n<<(shift-1n);if(rest>half||rest===half&&(inexact||q&1n))q++;return negative?-(q<<shift):q<<shift;
+}
+function x87SqrtBefore(a){
+ const n=a*(1n<<200n);if(n<2n)return n;let x=1n<<BigInt((n.toString(2).length>>1)+1);for(;;){const y=(x+n/x)>>1n;if(y>=x)break;x=y;}
+ return x87RoundBefore(x,64,x*x!==n);
+}
+// Lengths 1 to 1,100 bits (the doubles end at 1,024), each power of two with its neighbours, the numbers just below one
+// where the nearest double turns from below it to it, and random numbers of every length; roots of squares and of
+// their neighbours, of negative numbers, and beyond the doubles' range.
+test('the x87 rounding and root count bits without strings and answer as the first writing did',()=>{
+ const random=rng(77);
+ const big=bits=>{let v=1n;for(let left=bits-1;left>0;){const take=Math.min(30,left);v=v<<BigInt(take)|BigInt(Math.floor(random()*2**take));left-=take;}return v;};
+ const values=[0n,1n,2n,3n];
+ for(let k=1;k<=1100;k++){
+  const p=1n<<BigInt(k);values.push(p-1n,p,p+1n);
+  if(k>54){const ulp=1n<<BigInt(k-54);values.push(p-ulp,p-ulp-1n,p-ulp+1n);}
+ }
+ for(let i=0;i<4000;i++)values.push(big(1+Math.floor(random()*1100)));
+ for(const v of values)for(const n of [v,-v])for(const bits of [64,53,24])for(const inexact of [false,true]){
+  const now=x87Round(n,bits,inexact),before=x87RoundBefore(n,bits,inexact);
+  if(now!==before)assert.fail(`${n} to ${bits} bits${inexact?', inexact':''}: ${now} against ${before}`);
+ }
+ const roots=[0n,1n,2n,3n,-1n,-5n];
+ for(let k=0;k<=900;k+=7){const p=1n<<BigInt(k);roots.push(p-1n,p,p+1n);}
+ for(let i=0;i<1500;i++){const m=big(1+Math.floor(random()*450));roots.push(m*m,m*m-1n,m*m+1n,big(1+Math.floor(random()*900)));}
+ for(const a of roots){const now=x87Sqrt(a),before=x87SqrtBefore(a);if(now!==before)assert.fail(`the root of ${a}: ${now} against ${before}`);}
+});
+
+// The drawing puts a pixel only where it falls on the surface: a ball (every outline type, plain and textured) or a
+// line drawn on a small surface is the window of the same drawing on a surface large enough to hold all of it, however
+// much of it lies off the small one. Sizes stay below the 126 at which a ball is redrawn about its middle, the one step
+// that rounds a position.
+test('a ball or a line cut by the surface edges is the window of the same drawing uncut',()=>{
+ const random=rng(31),tables=createOddballzSpanTables(createOddballzRandom(ODDBALLZ_FUZZ_SEED),S),P=300,W=37,H=29;
+ const tex={pixels:Uint8Array.from({length:128*64},()=>10+Math.floor(random()*246)),stride:128,left:0,top:0,right:128,bottom:64,add:30};
+ const surface=(width,height)=>({width,height,pixels:new Uint8Array(width*height).fill(3)});
+ const windowOf=s=>{const out=new Uint8Array(W*H);for(let y=0;y<H;y++)out.set(s.pixels.subarray((y+P)*s.width+P,(y+P)*s.width+P+W),y*W);return out;};
+ const place=span=>Math.floor(random()*(span+80))-40-Math.floor(span/2);
+ let drawn=0;
+ for(let i=0;i<900;i++){
+  const size=2+Math.floor(random()*90),x=place(W),y=place(H),type=[-3,-2,-1,0,1][i%5];
+  const ball={left:x,top:y,right:x+size,bottom:y+size,diameter:type===-2?1+Math.floor(random()*size):size,angle:Math.floor(random()*512)-256,
+   colour:20+Math.floor(random()*140),edge:244,outlineType:type,fuzz:i%8,texture:i%3&&type!==-2&&type!==-3?tex:null,mode:0};
+  const small=surface(W,H),big=surface(W+2*P,H+2*P);
+  drawOddballzBall(small,tables,ball,index);drawOddballzBall(big,tables,{...ball,left:x+P,top:y+P,right:x+P+size,bottom:y+P+size},index);
+  assert.deepEqual(small.pixels,windowOf(big),`ball ${i}: ${JSON.stringify({...ball,texture:!!ball.texture})}`);
+  if(small.pixels.some(p=>p!==3))drawn++;
+ }
+ for(let i=0;i<900;i++){
+  const line={x1:place(W),y1:place(H),x2:place(W),y2:place(H),r1:Math.floor(random()*12),r2:Math.floor(random()*12),colour:20+Math.floor(random()*140),
+   left:[-1,244,0][i%3],right:[-1,245,0][(i>>1)%3],texture:i%2?tex:null,mode:0};
+  const small=surface(W,H),big=surface(W+2*P,H+2*P);
+  drawOddballzLine(small,line,index);drawOddballzLine(big,{...line,x1:line.x1+P,y1:line.y1+P,x2:line.x2+P,y2:line.y2+P},index);
+  assert.deepEqual(small.pixels,windowOf(big),`line ${i}: ${JSON.stringify({...line,texture:!!line.texture})}`);
+  if(small.pixels.some(p=>p!==3))drawn++;
+ }
+ assert.ok(drawn>=600,`only ${drawn} of 1,800 drawings reached the small surface (a third should)`);
+});
 
 // ---- 1040:0e76 written out again: widths (bytes) and row steps (words) as the program keeps them. ----
 function tablesByHand(seed){
@@ -231,6 +295,23 @@ test('a texture made ready for a colour: the tables of DS:234e and DS:23b2, the 
  assert.deepEqual([ODDBALLZ_TEXTURE_SHADES.single.reduce((a,b)=>a+b),ODDBALLZ_TEXTURE_SHADES.multi.reduce((a,b)=>a+b)],[477,530]);
  assert.equal(sha(new Uint8Array([...ODDBALLZ_TEXTURE_SHADES.single,...ODDBALLZ_TEXTURE_SHADES.multi])),'37ab0de17a3dd5da84ece9e380d987fdf93e804c310f91db2919851cc610619d');
  assert.throws(()=>oddballzTextureFor(raw,0,171),/takes no texture/);assert.throws(()=>oddballzTextureFor(Uint8Array.of(5),0,45),/below the first ramp/);
+});
+
+// The ready pixels are kept with their texture for each mode and shade: every one of the 2 x 161 requests, asked again
+// in another order, answers what a texture of the same bytes that was never asked before answers; two colours of one
+// shade share their pixels and differ in the add; another texture has its own; a texture that cannot be made ready
+// is refused every time.
+test('the ready pixels of a texture are kept for each mode and shade and equal what is made afresh',()=>{
+ const random=rng(9),raw=Uint8Array.from({length:128*64},()=>10+Math.floor(random()*246)),other=raw.map(p=>10+(p+7)%246);
+ const asked=[];for(let colour=10;colour<=170;colour++)for(const mode of [0,1])asked.push([mode,colour]);
+ for(const [mode,colour] of asked)oddballzTextureFor(raw,mode,colour);
+ for(const [mode,colour] of asked.reverse()){
+  const kept=oddballzTextureFor(raw,mode,colour),fresh=oddballzTextureFor(raw.slice(),mode,colour);
+  assert.deepEqual(kept.pixels,fresh.pixels,`${mode} ${colour}`);assert.deepEqual({...kept,pixels:null},{...fresh,pixels:null});
+ }
+ const a=oddballzTextureFor(raw,0,45),b=oddballzTextureFor(raw,0,125);assert.equal(a.pixels,b.pixels);assert.deepEqual([a.add,b.add],[30,110]);
+ assert.notEqual(oddballzTextureFor(raw,1,45).pixels,a.pixels);assert.notDeepEqual(oddballzTextureFor(other,0,45).pixels,a.pixels);
+ const low=Uint8Array.of(5);for(let i=0;i<2;i++)assert.throws(()=>oddballzTextureFor(low,0,45),/below the first ramp/);
 });
 
 // ---- With the asset tree: HAIR10, the texture Walret's balls use, and the program's own shade tables. ----

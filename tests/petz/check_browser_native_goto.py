@@ -13,23 +13,31 @@ Family Room (WM_COMMAND 0x2b5c+n -> 4046b0 -> SetAreaByMenuText 409900 ->
 runtime; native state is read where the Application runs (native(page, ...)).
 --runtime main pins the main-thread runtime instead.
 
---with-pet imports the saved test male cat (a read-only copy of the installed
-file), starts through the original Intro, admits the cat from the Case into the
+--with-pet imports a male cat built for the run (tests/petz/built_pets.py, under
+--out), starts through the original Intro, admits the cat from the Case into the
 Family Room with real input, then travels to the Adoption Center and back,
 reporting where the cat is hosted after each move."""
 import argparse, json, struct, threading, time
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import ASSET_ROOT, load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, wait_native
 from tests.petz.native_case_admission_browser import admit_native_case_pet
 from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.built_pets import build_pets, names, pet_id
 from tests.petz.native_case_door_travel_evidence import require_waiting_pet, verify_travel_save
 
-SAVED_PET = str(fixture_pet_path('Pouncer'))
-# The saved test male cat (registry id 3004): its scene reference (+3b58) names its host.
-PET = """R=>{const {world,manager}=R.owners,area=world.global66a820,name=b=>String.fromCharCode(...b.slice(0,b.indexOf(0)));
- return manager.actors.slice(0,manager.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004).map(a=>{const h=a.execution.field3b58.fieldc;let host=null;
+SAVED_PET = str(fixture_pet_path('Pouncer'))  # the cat of the checks not yet moved to built pets
+def built_cat(out):
+    """The male cat built for a run (tests/petz/built_pets.py) under out/pets; returns its file's path as text."""
+    return str(build_pets(out / 'pets', 'maleCat')[0]['file'])
+# The built test male cat's name as a JavaScript string (tests/petz/test-pets.js names the role).
+CAT_NAME = json.dumps(names()['maleCat'])
+# The check's cat: the built test male cat, found by its name (Pet +3696), since a built pet's ID is the adoption's
+# own; ID 3004 is the cat of the checks not yet moved to built pets. Its scene reference (+3b58) names its host.
+PET = """R=>{const {world,manager}=R.owners,area=world.global66a820,name=b=>String.fromCharCode(...b.slice(0,b.indexOf(0))),cat=a=>{try{return (a.execution.field3694&65535)===3004||name(a.execution.field3696)===""" + CAT_NAME + """;}catch{return false;}};
+ return manager.actors.slice(0,manager.actorCount).filter(cat).map(a=>{const h=a.execution.field3b58.fieldc;let host=null;
   if(h){try{host=name(h.field32a);}catch{host=h.execution?.field0?.address??'actor';}}
   return{flags:a.execution.field39a8,state:a.execution.field3d04,host,inCurrentArea:h===area};});}"""
 
@@ -196,11 +204,11 @@ def press_until(page, poll, tick, global_name, offset, done, avoid=None):
     raise AssertionError({'button': hex(offset), 'sprite': global_name, 'reason': 'a pet was over the button at each of eight presses', 'pets': before or after})
 
 
-def check_waiting_case_travel(page, poll, tick):
+def check_waiting_case_travel(page, poll, tick, cat_id=3004):
     """Follow the fixture pet through a real scene change while the Case still owns it."""
     state = """R=>{
       const {world,manager,heap}=R.owners,c=world.global66ab54.execution;
-      const pets=manager.actors.slice(0,manager.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004);
+      const text=b=>String.fromCharCode(...b.slice(0,b.indexOf(0))),pets=manager.actors.slice(0,manager.actorCount).filter(a=>{try{return (a.execution.field3694&65535)===3004||text(a.execution.field3696)===""" + CAT_NAME + """;}catch{return false;}});
       const slots=[c.field3d98.fieldc,c.field3da8.fieldc];
       const doors=manager.actors.slice(0,manager.actorCount).filter(a=>a?.execution?.field0?.address===0x5bad18&&
         heap.token(a.execution.field3b64)===heap.token(c.field3430));
@@ -220,7 +228,7 @@ def check_waiting_case_travel(page, poll, tick):
         # command time, so an unsolicited Door departure cannot satisfy the test.
         assert native(page, "R=>R.owners.world.getShlGlobals().flag554")
         before = native(page, state)
-        slot = require_waiting_pet(before)
+        slot = require_waiting_pet(before, cat_id)
         baseline['head'] = native(page, 'async(R,C)=>(await C.readApplicationDurablePet()).id')
         baseline['autosaves'] = page.evaluate('()=>entryModule.applicationSession.snapshot().application.autosave.completed')
         native(page, """(R,C,G,slot)=>{
@@ -256,11 +264,13 @@ def check_waiting_case_travel(page, poll, tick):
     saved = native(page, "async(R,C)=>{const f=await C.inspectApplicationDepartedPet(R);return {verified:f.nativeReloadVerified,id:await (" + verify + ")(f)};}")
     page.reload()
     reopened = page.evaluate("async()=>{const f=await import('/tests/petz/native-application-persistence-fixture.js');return (" + verify + ")(await f.readApplicationDurablePet());}")
-    verify_travel_save(after, saves, baseline, autosaves, saved, reopened)
+    verify_travel_save(after, saves, baseline, autosaves, saved, reopened, cat_id)
     return {'area': trip['area'], 'saveCount': len(saves), 'slotCleared': True, 'reloaded': True}
 
 
-def run(browser, origin, runtime, with_pet=False, case_door_travel=False):
+def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=None):
+    """pet: the file of the cat to travel with (built_cat); without it --with-pet takes SAVED_PET."""
+    pet = pet or SAVED_PET
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     try:
         page = context.new_page(); errors = []
@@ -279,7 +289,7 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False):
 
         tick = lambda: page.evaluate(SNAPSHOT)['tick']
         if with_pet:
-            page.locator('input[type=file]').set_input_files(SAVED_PET)
+            page.locator('input[type=file]').set_input_files(pet)
             page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
             page.get_by_role('button', name='Run', exact=True).click()
             intro = []
@@ -305,7 +315,7 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False):
             if out['startArea'] != 'Family Room':
                 out['toStartFamilyRoom'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
             if case_door_travel:
-                out['closedDoorTravel'] = check_waiting_case_travel(page, poll, tick)
+                out['closedDoorTravel'] = check_waiting_case_travel(page, poll, tick, pet_id(pet))
                 assert not errors, errors
                 return out
             # A pet may walk out through the Door on its own (State 13/15) and
@@ -373,7 +383,8 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
-    parser.add_argument('--with-pet', action='store_true', help='travel with the saved test male cat in the Family Room')
+    parser.add_argument('--with-pet', action='store_true', help='travel with a male cat built for the run in the Family Room')
+    parser.add_argument('--out', type=Path, default=Path(__file__).resolve().parents[2] / 'local' / 'goto', help='folder for the cat built for the run')
     parser.add_argument('--case-door-travel', action='store_true', help='check the closed Case Door save across travel and page reload in an isolated context')
     args = parser.parse_args()
     if args.case_door_travel:
@@ -389,7 +400,7 @@ def main():
         with sync_playwright() as p:
             browser = p.chromium.launch(channel='msedge', headless=True)
             try:
-                print(json.dumps(run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, args.with_pet, args.case_door_travel)), flush=True)
+                print(json.dumps(run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, args.with_pet, args.case_door_travel, built_cat(args.out) if args.with_pet else None)), flush=True)
             finally:
                 browser.close()
     finally:

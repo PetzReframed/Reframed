@@ -25,7 +25,7 @@ How a name is read (one pass per reading of the look-alike characters, at most t
 Cost: a name has at most 64 characters, so at most 128 letters and 2080 pairs of word edges per
 reading; every step is a dictionary lookup or a comparison of letter runs. No regular expression.
 
-The owner's two files (PETZ_REHOMING_BLOCKED_WORDS_FILE, PETZ_REHOMING_ALLOWED_WORDS_FILE): UTF-8, one
+The deployment's two files (PETZ_REHOMING_BLOCKED_WORDS_FILE, PETZ_REHOMING_ALLOWED_WORDS_FILE): UTF-8, one
 word per line, "#" starts a comment. A blocked word is a whole word; written *word* it is blocked
 anywhere. `python -m server.petz.name_filter` lists the stored pets the check hides.
 """
@@ -79,7 +79,7 @@ class NameFilter:
         return self._rules
 
     def letters(self, text):
-        """An owner's word as letters, or None when it has anything but letters."""
+        """A word of the deployment's files as letters, or None when it has anything but letters."""
         out = []
         for character in text:
             letters, _, mapped, _ = self._read(character, 0)
@@ -175,7 +175,7 @@ class NameFilter:
 
 
 def _file_words(path, label, reader, marks=False):
-    """The words of an owner's file as (letters, anywhere) rows. Errors name the line, never the word."""
+    """The words of one of the deployment's files as (letters, anywhere) rows. Errors name the line, never the word."""
     path = Path(path)
     if not path.is_file():
         raise ValueError(f'{label}: {path} is not a file')
@@ -202,7 +202,7 @@ def _file_words(path, label, reader, marks=False):
 
 
 def load_name_filter(blocked_words=None, allowed_words=None):
-    """The built-in rules with the owner's extra blocked and allowed words (paths or None)."""
+    """The built-in rules with the deployment's extra blocked and allowed words (paths or None)."""
     rules = {key: list(value) if isinstance(value, list) else value for key, value in RULES.items()}
     reader = NameFilter(rules)
     def extend(key, words):
@@ -217,7 +217,7 @@ def load_name_filter(blocked_words=None, allowed_words=None):
 
 
 def main():
-    """List the stored pets the name check hides (their files stay until the owner deletes them)."""
+    """List the stored pets the name check hides (their files stay until they are deleted on the server)."""
     from server.petz.pet_file import PetFileError, read_pet, shared_texts
     from server.petz.rehoming import load_rehoming_config
     config = load_rehoming_config()

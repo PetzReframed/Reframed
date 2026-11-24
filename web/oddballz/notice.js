@@ -1,4 +1,4 @@
-// Port addition: creatures that are out together notice each other (docs oddballz.md, "Noticing each other"). The
+// Port addition: creatures that are out together notice each other (docs oddballz/several-creatures-out.md, "Noticing each other"). The
 // original has no creature that knows of another: no event has a second creature as its source, so no Brain row can
 // answer one, and every trigger here is this port's. What a creature then does is the original's own, with nothing new:
 // - it looks at the other creature: the head tracking every look uses (1160: lookAtOddballzSprite, a sprite's stored

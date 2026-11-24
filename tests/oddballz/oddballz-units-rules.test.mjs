@@ -1,4 +1,4 @@
-// Several creatures out, the rules (web/oddballz/units.js; docs oddballz.md, "Several creatures out"). Stock playpens
+// Several creatures out, the rules (web/oddballz/units.js; docs oddballz/several-creatures-out.md, "Several creatures out"). Stock playpens
 // with two eggs taken out by the pointer; the world option that allows it is on in these tests and off everywhere
 // else. One test compares one creature out with the option on and off. Needs the imported asset tree
 // (resources/oddballz); without it every test here is skipped. Each test hatches one or two creatures first.

@@ -58,7 +58,7 @@ test('Import From > Petz 3... imports a Petz 4 cat beside its own saved copy as 
  if(!nativeBuiltPetAvailable()){context.skip('Imported originals and project Python required');return;}
  // Cotton keeps the ID it was saved with, 3000, the first ID, which a cat adopted into an empty home also gets. The
  // room's cat is a home's second pet (adopted beside a first built cat), so the two IDs differ as in a player's home.
- const cat=await buildNativePet(BUILT_PETS.Pouncer,await buildNativePet(BUILT_PETS.Jeep));
+ const cat=await buildNativePet(BUILT_PETS.maleCat,await buildNativePet(BUILT_PETS.femaleCat));
  const cotton=new Uint8Array(readFileSync(PETS+'Cotton.pet')),wilbur=new Uint8Array(readFileSync(PETS+'Wilbur.pet')),writes=[],notices=[],textures=[];let checked=false;
  try{await runSavedPetWorldOriginal(true,context,{primaryPet:cat,tickCount:10,companionName:'Cotton',companionBreed:'Bunny',companionDefinitionPath:'\\Resource\\Catz\\Bunny.cat',companionSavedBytes:cotton,companionSavedStat:{mtime:1000,ctime:1000},missingTextures:textures,createWindowHandle:({world})=>{world.loadNativeShellMenuBitmap4d6bf0=()=>null;return{};} /*the fixture's menu-bitmap GDI platform serves only its startup icons; the Case icons (here the Bunny companion's) are not under test*/,beforeCompanionAdmission:async({world,heap,shell,petRegistry,filesystem})=>{
   prepare(world,heap,shell,filesystem,notices);

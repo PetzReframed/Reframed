@@ -12,7 +12,10 @@ import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web
 import {createNativeLnzInputStream} from '../../web/petz/native-lnz-texture-row.js';
 const nil=x=>x===null||x===undefined||x===0;
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
-const expected=Object.freeze({Pouncer:{adult:[20,120],juvenile:[21,121]},Jeep:{adult:[110,130],juvenile:[111,131]}});
+// The iris outline colours the setup gives each parent, by role: the adult and the juvenile pair.
+const COLORS=Object.freeze({male:{adult:[20,120],juvenile:[21,121]},female:{adult:[110,130],juvenile:[111,131]}});
+// names: {male, female}, the names of the imported test cat pair, which the check passes. Returns colours by name.
+function expectedFor(names){if(!names?.male||!names?.female||names.male===names.female)throw Error('The names of the imported male and female parents required');return{[names.male]:COLORS.male,[names.female]:COLORS.female};}
 function pair(lnz){const indices=[lnz.field8a8,lnz.field8ac],count=(lnz.field8+lnz.fieldc)|0;if(indices[0]===indices[1]||indices.some(i=>!Number.isInteger(i)||i<0||i>=count||i>=512))throw Error('Actual distinct iris indices required');return{indices,colors:indices.map(i=>lnz.fielde7d4[i])};}
 function aggregate(world,value){return value instanceof Uint8Array?createNativeLnzObjectConstruction(world).view(value):value;}
 function materialized(world,value){const a=aggregate(world,value);return{adult:pair(a.field1e274),juvenile:pair(a.field3c4e8)};}
@@ -20,11 +23,11 @@ function actors(R){const {manager}=R.owners;return manager.actors.slice(0,manage
 function name(heap,info){return text(heap.bytes(info.field5bbb4.field8));}
 function genome(world,info){const parts=[],writer=Object.assign(Object.create(world),{writeNativePetSaveStream:(_out,b,n)=>parts.push(b.slice(0,n))});createNativePetSaveWriting(writer).writeGenome(info.field5bb88,{});return Uint8Array.from(parts.flatMap(b=>[...b]));}
 function equal(a,b){return a.length===b.length&&a.every((x,i)=>x===b[i]);}
-export function editParentEyePairs(R,G){
+export function editParentEyePairs(R,G,names){
  if(G.__eyePairEdit)throw Error('Manual parent eye setup may run only once');
  if(!R.debugOptions.status().paused)throw Error('Public Debug pause required before manual eye editing');
- const {world,heap}=R.owners,parents=actors(R).filter(a=>Object.hasOwn(expected,name(heap,a.execution.field4b64)));
- if(parents.length!==2||new Set(parents.map(a=>name(heap,a.execution.field4b64))).size!==2)throw Error('Exactly imported Pouncer and Jeep required');
+ const expected=expectedFor(names),{world,heap}=R.owners,parents=actors(R).filter(a=>Object.hasOwn(expected,name(heap,a.execution.field4b64)));
+ if(parents.length!==2||new Set(parents.map(a=>name(heap,a.execution.field4b64))).size!==2)throw Error('Exactly the imported male and female parents required');
  G.__eyePairEdit={started:true,done:false,disclosure:'Manual imported-parent iris-outline editing; no offspring, genotype, position or RNG edits',parents:[]};
  for(const actor of parents){
   const info=actor.execution.field4b64,n=name(heap,info),a=aggregate(world,info.field1414);
@@ -43,7 +46,7 @@ export function editParentEyePairs(R,G){
  G.__eyePairEdit.done=true;return JSON.parse(JSON.stringify(G.__eyePairEdit));
 }
 function liveState(world,heap,info){return{name:name(heap,info),pregnant:!nil(info.field5bb90),offspringCount:info.field5bb8c,appearance:materialized(world,info.field1414),unborn:Array.from({length:4},(_,i)=>info['field'+(0x5bba0+4*i).toString(16)]).map((a,i)=>nil(a)?null:{index:i,...materialized(world,a)})};}
-export function inspectEyePairs(R){const {world,heap}=R.owners;return actors(R).filter(a=>Object.hasOwn(expected,name(heap,a.execution.field4b64))).map(a=>({id:a.execution.field3694&65535,...liveState(world,heap,a.execution.field4b64)}));}
+export function inspectEyePairs(R,names){const expected=expectedFor(names),{world,heap}=R.owners;return actors(R).filter(a=>Object.hasOwn(expected,name(heap,a.execution.field4b64))).map(a=>({id:a.execution.field3694&65535,...liveState(world,heap,a.execution.field4b64)}));}
 
 // Saved test parents/offspring have ordinary materialized text after setup and
 // native mixing. Parse their exact saved Eyes and Ballz Info columns; reject
@@ -57,8 +60,8 @@ export function savedTextPair(bytes){
  return{indices,colors:indices.map(i=>numbers(balls[i])[1])};
 }
 function savedAggregate(world,value){const a=aggregate(world,value),read=lnz=>{if(!lnz.field8b4)throw Error('Actual saved LnZ stream required');return savedTextPair(world.getNativeLnzLoadingText(lnz.field8b4));};return{adult:read(a.field1e274),juvenile:read(a.field3c4e8)};}
-export async function durableEyePairs(R){
- const {world,heap}=R.owners,store=await openBrowserNativePetStorage(),files=await store.loadFiles();store.close();const result={};
+export async function durableEyePairs(R,names){
+ const expected=expectedFor(names),{world,heap}=R.owners,store=await openBrowserNativePetStorage(),files=await store.loadFiles();store.close();const result={};
  for(const file of files){const before=JSON.stringify(heap.diagnostics()),info=constructNativePetzInfo(world.allocateNativePetConstruction(0x5bc88),world),header=world.allocateNativePetConstruction(0x430),input=createNativePetSaveInput(file.bytes),reader=Object.assign(Object.create(world),nativePetSaveInputHostServices);
   try{if(!createNativePetSaveDeserialization(reader).read(input,header,info,false,new Uint8Array(1),new Uint8Array(1))||input.position!==file.bytes.length)throw Error('Complete fresh native deserialization required');if(Object.hasOwn(expected,name(heap,info)))result[file.name]={name:name(heap,info),bytes:file.bytes.length,pregnant:!nil(info.field5bb90),offspringCount:info.field5bb8c,appearance:savedAggregate(world,info.field1414),unborn:Array.from({length:4},(_,i)=>info['field'+(0x5bba0+i*4).toString(16)]).map((a,i)=>nil(a)?null:{index:i,...savedAggregate(world,a)})};}
   finally{createNativePetzInfoDestruction(world).invoke(info,info.field0,0,1);world.freeNativePetConstruction(header);}

@@ -13,7 +13,7 @@ import {createNativeLnzAppearanceSelection} from '../../web/petz/native-lnz-appe
 // Selected single-original-ancestor appearance composition. This is not a
 // pregnancy, crossbreed, or natural-birth acceptance test. Automatic-byte and
 // shared-CRT reseeding/timer host services are supplied; every virtual is real.
-test('original Pouncer single-ancestor DoLnzMate composes independent adult and kitten appearance',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor})=>{
+test('original male cat single-ancestor DoLnzMate composes independent adult and kitten appearance',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor})=>{
  const providers=['LnzMate','LnzAppearanceSelection','LnzAppearanceRawLoad','PhenotypeBallAppearance','PhenotypeBaseOffset','PhenotypeClothingAdjustment','PhenotypeColorArea','PhenotypeCopyBall','PhenotypeFurMark','PhenotypeCopyLinez','PhenotypeExtraOffset','PhenotypeKitten','PhenotypeMixFur','PhenotypeMixGeometry','PhenotypeMixPaint','PhenotypeMixReset','PhenotypeMixSpot','PhenotypeMixTongue','PhenotypeMixTraits','PhenotypeMixWhiskers','PhenotypeTextureLookup'];
  for(const name of providers){const key=`getNative${name}StackBytes`;if(world[key]===undefined)world[key]=n=>new Uint8Array(n).fill(0xa5);}
  if(world.srand===undefined)world.srand=seed=>world.seedNativeLnzSectionRandom(seed);

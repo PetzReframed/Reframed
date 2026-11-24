@@ -41,6 +41,7 @@ from server.shared.server import handler_for, PetzHTTPServer
 from server.petz.import_assets import load_project_assets
 from tests.petz.check_browser_native_salon_towel import activated_start
 from tests.petz.check_browser_native_photo_formats import adopt
+from tests.petz.built_pets import names
 from tests.petz.check_browser_native_options import open_general, control, DIALOG
 from tests.petz.native_application_context import native, application_worker
 
@@ -322,7 +323,7 @@ def game(context, origin, runtime, out, cycles, detected=True):
             box.click(force=True); page.wait_for_timeout(500); expect(box).not_to_be_checked(); finish()
             s = state(); record(label + '-after-ok', **s); assert s['drawing'] is None and s['contexts'] == 0 and s['stored'] == stored and len(s['probes']) == 1, s
             at_rest(label + '-at-rest')
-        record('adopted', named=adopt(page, poll, tick, 'Pixel')); without('no-gpu', None)
+        record('adopted', named=adopt(page, poll, tick, names()['adopted'])); without('no-gpu', None)
         # A stored "on" (from a backup, or from when this machine had a GPU): the same, and it stays stored.
         page.evaluate("key=>localStorage.setItem(key,'true')", KEY); assert not errors, errors
         page.close(); page, errors, poll, tick = activated_start(context, origin, runtime)
@@ -330,7 +331,7 @@ def game(context, origin, runtime, out, cycles, detected=True):
         assert not errors, errors
         page.close(); return result
     # A GPU is detected (FAKE_GPU) and nothing is stored: on from the first start, nothing written.
-    record('adopted', named=adopt(page, poll, tick, 'Pixel')); stir(3)
+    record('adopted', named=adopt(page, poll, tick, names()['adopted'])); stir(3)
     s = until('GPU backend by default', lambda s: s['drawing'] and s['drawing']['backend'] == 'gpu'); record('default-on', **s)
     assert s['contexts'] == 1 and s['stored'] is None and s['overlay'] is None and s['probes'] == [{'fake': True, 'size': [1, 1], 'created': None, 'released': True}], s
     at_rest('default-at-rest')

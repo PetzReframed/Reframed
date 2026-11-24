@@ -5,18 +5,19 @@ the breed catalog (4bbb70) holds Pig.pig from \\Resource\\Pigz and Bunny.bunny
 from \\Resource\\Bunnyz and no Dogz\\Pig.dog or Catz\\Bunny.cat; Pick A Pet
 (4dddc0) lists all 32 breeds; a female and a male of the breed are picked into
 the two slots and adopted with Adopt Now (4de7a0), arriving able to breed. The
-Cheat Options then grow both to adults, Love them and Make pregnant runs the
+Cheat Options then grow both to adults; the cheat service's Love and Make
+pregnant (the window has no button for them) run the courtship writes and the
 original PetSprite::Mate (57f1b0, with the same-breed rule); Finish current
 pregnancy and the ordinary birth deliver the litter in the Nursery. Every
 newborn is of the parents' breed (its descriptor from 4c8260), the Cheat
 Options name its stage with the Petz 4 word, and Save pets keeps the litter in
 the mother's file. --breed Pig (default) or Bunny; --natural also tries the
 natural Mate first (a pig with a dog never qualifies: the unit tests pin that).
-Make pregnant asks for a litter of --litter kits (the Cheat Options' Litter
+Make pregnant asks for a litter of --litter kits (the action's litter
 size, default 3). The last step grows the first kit up. While others of the
 litter are younger it stays in the Nursery at its young stage; when it is the
 whole litter (a litter of one, as natural mating gives one time in four), the
-family's restoration empties the Nursery as the original does (quirks.md, "When
+family's restoration empties the Nursery as the original does (original-game/quirks.md, "When
 a litter comes of age the family leaves the Nursery"): the check then expects
 the Growing Up notice and neither the kit nor its mother left out.
 """
@@ -33,14 +34,18 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import start, menu
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
-from tests.petz.native_application_context import native
+from tests.petz.native_application_context import native, pair_cheat
+from tests.petz.built_pets import names
 
 ROOT = Path(__file__).parents[2]
 OUT = ROOT / 'local' / 'pig-bunny' / 'browser'
 FIXTURE = '/tests/petz/native-browser-cheat-fixture.js'
 RUNTIME = ['worker']
 WORLD = 'R.owners.world'
-NAMES = {'Pig': ('Sow', 'Boar'), 'Bunny': ('Doe', 'Buck')}
+def pair_names(breed):
+    """The names the adopted pair is given, female then male: the test pig pair's or bunny pair's (tests/petz/test-pets.js)."""
+    roles = {'Pig': ('sow', 'boar'), 'Bunny': ('doe', 'buck')}[breed]
+    return tuple(names()[role] for role in roles)
 STAGE = {'Pig': 'Piglet', 'Bunny': 'Baby-Bunny'}
 CATALOG = f"""R=>{{const w={WORLD},h=R.owners.heap,t=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),word=o=>new DataView(h.bytes(w.global66a598,o,4).buffer,h.bytes(w.global66a598,o,4).byteOffset,4).getUint32(0,true);
  return Array.from({{length:w.global66a59c}},(_,i)=>({{name:t(h.bytes(w.global66a598,i*0x430+0x330,256)),path:t(h.bytes(w.global66a598,i*0x430+0x202,260)),type:word(i*0x430+0x310),flags:word(i*0x430+0x314)}}));}}"""
@@ -84,7 +89,7 @@ def adopt_one(browser, origin, breed, taken):
         while time.monotonic() < until and not native(page, SLOTS)[free]: page.wait_for_timeout(200)
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 30)
         slot = native(page, SLOTS)[free]; assert slot and slot['breed'] == breed, slot
-        name = NAMES[breed][0 if slot['female'] else 1]
+        name = pair_names(breed)[0 if slot['female'] else 1]
         if name in taken: return None
         press_adoption(page, poll, tick, 2)
         deadline = time.monotonic() + 180; adopted = False
@@ -134,7 +139,7 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
     pets = {}
     cache = OUT / 'pets'; cache.mkdir(parents=True, exist_ok=True)
     attempt = 0
-    for name in NAMES[breed]:
+    for name in pair_names(breed):
         if reuse and (cache / f'{name}.pet').is_file(): pets[name] = {'name': name, 'bytes': (cache / f'{name}.pet').read_bytes()}
     for attempt in range(10):
         if len(pets) == 2: break
@@ -202,7 +207,9 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
         cheat = panel()
         for n in named:
             choose(cheat, 'Pet', ids[n]); choose(cheat, 'Grow up to', 30); act(cheat, 'Grow up')
-        choose(cheat, 'Pet', ids[mother]); choose(cheat, 'Partner', ids[father]); act(cheat, 'Love')
+        # Love and Make pregnant have no button in the window; the cheat service takes them (pair_cheat) while the
+        # window is open, and Refresh shows the window what changed.
+        choose(cheat, 'Pet', ids[mother]); assert 'in love' in pair_cheat(page, 'love', ids[mother], ids[father]); act(cheat, 'Refresh')
         conceived = None
         if natural: dismiss(cheat)
         if natural:
@@ -228,8 +235,8 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
         # leaves the debug pause holding the message adapter.
         if natural: cheat = panel()
         if not next(p for p in cheats()['pets'] if p['name'] == mother).get('pregnant'):
-            choose(cheat, 'Pet', ids[mother]); choose(cheat, 'Partner', ids[father]); choose(cheat, 'Litter size', litter); act(cheat, 'Make pregnant')
-            assert 'now pregnant' in cheat.locator('[role=status]').first.inner_text()
+            choose(cheat, 'Pet', ids[mother]); message = pair_cheat(page, 'make-pregnant', ids[mother], ids[father], litter); act(cheat, 'Refresh')
+            assert 'now pregnant' in message, message
         count = next(p for p in nat('(R,C)=>C.inspectCheats(R)')['pets'] if p['name'] == mother)['offspringCount']
         choose(cheat, 'Pet', ids[mother]); act(cheat, 'Finish current pregnancy'); dismiss(cheat)
         answered = []

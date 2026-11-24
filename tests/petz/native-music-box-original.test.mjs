@@ -2,6 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {verifyNativeLivePetSave} from './native-live-pet-save-fixture.js';
 import {createBrowserNativeReadFilePlatform} from '../../web/petz/browser-native-read-file-platform.js';
 import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/petz/native-family-room-toy-resources.js';
@@ -24,7 +25,7 @@ const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 // through XSoundPlay (48c680), pushing event 17 and then event 13 every 60
 // updates. The registered MusicBox_behavior goal (filter 26e0) brings the pet to
 // the box. Only the Shell's mouse fields change; production world updates do the rest.
-const DOG={primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`};
+const DOG={primaryPet:BUILT_PETS.maleDog};
 const observeMusicBox=(context,pet={})=>observePlayerInteraction(context,async owners=>{
  const {world,heap,actor,descriptor,original,s,rect,step,settle,shell,filesystem,provider,source,start,now}=owners,dog=pet===DOG;
  // Production's module platform list puts the Family Room toy platform (which now
@@ -124,7 +125,7 @@ const observeMusicBox=(context,pet={})=>observePlayerInteraction(context,async o
  assert.ok(trace.some(row=>row[4]===b.field3c68),'MusicBox_plan runs');
  assert.ok(acted>=0,'the plan plays a downloaded action in the Music Box state');
  assert.equal(verifyNativeLivePetSave({world,heap,actor,descriptor,original,assert}).reloaded,true);
- return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.equal(intent.relativePath,`\\Adopted Petz\\${pet.primaryName??'Pouncer'}.pet`);}};
+ return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.equal(intent.relativePath,`\\Adopted Petz\\${(pet.primaryPet??BUILT_PETS.maleCat).name}.pet`);}};
 },{familyMode:2,...pet});
-test('original writable Pouncer reacts to a Music Box the player takes from the Case and plays',context=>observeMusicBox(context));
-test('original writable Chip reacts to a Music Box the player takes from the Case and plays',context=>observeMusicBox(context,DOG));
+test('original writable male cat reacts to a Music Box the player takes from the Case and plays',context=>observeMusicBox(context));
+test('original writable male dog reacts to a Music Box the player takes from the Case and plays',context=>observeMusicBox(context,DOG));

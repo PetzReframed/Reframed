@@ -6,7 +6,7 @@ brightness (+b8) and each frame publication (48e350) applies it to the whole gam
 through 43e770 (one of nine levels, a byte shift transform). The search (browser-case-search.js,
 a port addition) gets the same level with that frame and the same byte transform as an SVG
 table filter. Real input on the production page, isolated storage, both saved test cats:
-Cheat Options Love, Make pregnant and Finish current pregnancy; the game takes the mother to
+the cheat service's Love and Make pregnant, then Cheat Options' Finish current pregnancy; the game takes the mother to
 the Nursery and shows the Certificate of Birth (dialog 188); the fade runs on behind it, as in
 the original (its modal loop still dispatches WM_TIMER). At the first dark level in the Nursery the check stops
 the game timer and samples the still picture (the certificate, if up, hidden for the samples only):
@@ -26,7 +26,7 @@ from tests.petz.check_browser_native_options import start, menu
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_kitchen_cabinet_door import decode_png
 from tests.petz.fixture_pets import fixture_pet_path
-from tests.petz.native_application_context import native, application_worker
+from tests.petz.native_application_context import native, application_worker, pair_cheat
 
 ROOT = Path(__file__).parents[2]
 OUT = ROOT / 'local' / 'search-dim'
@@ -87,8 +87,11 @@ def run(browser, origin, runtime):
         before = page.evaluate(BUTTON); assert before['filter'] == 'none', before
         bright = pixels(before['rect'])
         debug('Pause'); ids = {r['name']: r['id'] for r in native(page, CHEATS)['pets']}
-        cheat = panel(); choose(cheat, 'Pet', ids['Jeep']); choose(cheat, 'Partner', ids['Pouncer'])
-        act(cheat, 'Love'); act(cheat, 'Make pregnant'); act(cheat, 'Finish current pregnancy'); dismiss(cheat); debug('Resume')
+        # Love and Make pregnant have no button in the window; the cheat service takes them (pair_cheat) while the
+        # window is open, as their buttons did, and Refresh shows the window the pregnancy.
+        cheat = panel(); choose(cheat, 'Pet', ids['Jeep'])
+        for action in ('love', 'make-pregnant'): pair_cheat(page, action, ids['Jeep'], ids['Pouncer'])
+        act(cheat, 'Refresh'); act(cheat, 'Finish current pregnancy'); dismiss(cheat); debug('Resume')
         certificate = page.locator('[role=dialog][data-native-dialog-id="188"]')
         # The Nursery fade keeps running while the certificate is up, as in the original (its DialogBox
         # modal loop still dispatches WM_TIMER and 4129f0 runs outside 402f30), so the check stops the

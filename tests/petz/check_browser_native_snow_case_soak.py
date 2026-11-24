@@ -14,15 +14,14 @@ from types import SimpleNamespace
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.fixture_pets import FIXTURE_PETS
 from tests.petz.native_application_context import native
-from tests.petz.check_browser_native_scene_soak import Session, CASE_SLOT, centre
+from tests.petz.check_browser_native_scene_soak import Session, CASE_SLOT, centre, build_session_pets
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.petz.check_browser_native_options import menu,unlock_supported_toys
 from tests.petz.check_browser_case_search import STATE as CASE
 
 ROOT=Path(__file__).parents[2]
-PETS=['Pouncer.pet','Jeep.pet','Chip.pet','Lass.pet']
+PETS=['maleCat','femaleCat','maleDog','femaleDog'] # the built test cat pair and dog pair, by role (tests/petz/test-pets.js)
 PROBE_SITE='const r=references.caseReference(reference);owned=true;rect=virtual(r.fieldc,0x28);'
 PROBE_CODE='const r=references.caseReference(reference);owned=true;world.observeSnowCaseRead?.(actor,r);rect=virtual(r.fieldc,0x28);'
 SETUP=r"""async(R,C,G)=>{
@@ -50,7 +49,8 @@ OBSERVE=r"""async(R,C,G)=>{
 from tests.petz.native_manual_close import request_close
 
 class SnowSession(Session):
-    def __init__(self,browser,origin,log):
+    def __init__(self,browser,origin,log,files):
+        # files: the file names of the built pets, which the session imports.
         source=(ROOT/'web/petz/native-pet-state-locomotion.js').read_text()
         assert source.count(PROBE_SITE)==1
         def context(**kwargs):
@@ -58,7 +58,7 @@ class SnowSession(Session):
             c.route('**/native-pet-state-locomotion.js',lambda r:r.fulfill(status=200,content_type='text/javascript',body=source.replace(PROBE_SITE,PROBE_CODE)))
             return c
         self.deadline=time.monotonic()+1800
-        super().__init__(SimpleNamespace(new_context=context),origin,'worker',PETS,log)
+        super().__init__(SimpleNamespace(new_context=context),origin,'worker',files,log)
 
     def check(self):
         if time.monotonic()>self.deadline: raise AssertionError('Snow workload exceeded its 1800-second wall bound')
@@ -129,16 +129,18 @@ class SnowSession(Session):
         self.page.mouse.up();self.wait(40);self.rest();actions.append({'action':'call and cheese drop'})
 
 
-def run(browser,origin,updates):
-    digest={n:hashlib.sha256((FIXTURE_PETS/n).read_bytes()).hexdigest() for n in PETS}
+def run(browser,origin,updates,out):
+    rows=build_session_pets(PETS,out/'pets') # the four pets are built for the run
+    files={row['file'].name:row['file'] for row in rows};names={row['role']:row['name'] for row in rows}
+    digest={n:hashlib.sha256(p.read_bytes()).hexdigest() for n,p in files.items()}
     log=lambda stage,**kw:print(json.dumps({'stage':stage,**kw}),flush=True)
     s=None;result={'requestedUpdates':updates,'originalHashes':digest,'actions':[],'samples':[]}
     try:
-        s=SnowSession(browser,origin,lambda message:log('session',message=message))
+        s=SnowSession(browser,origin,lambda message:log('session',message=message),list(files))
         assert s.runtime=='worker'
         if native(s.page,AREA)!='Family Room':travel(s.page,s.poll,s.tick,'global66aacc',0x3c90,'Family Room')
         native(s.page,SETUP)
-        for name in ('Pouncer','Chip'):s.admit_named(name)
+        for name in (names['maleCat'],names['maleDog']):s.admit_named(name)
         s.open_case()
         menu(s.page,'^Cheat Options');panel=s.page.locator('[data-browser-options=cheat]');panel.wait_for(state='visible')
         busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
@@ -188,19 +190,19 @@ def run(browser,origin,updates):
                 try:result[key]=fn()
                 except Exception as read_error:result[key]={'readError':repr(read_error)}
             result['consoleErrors']=s.errors
-            try:s.page.screenshot(path=str(ROOT/'local/snow-case-current-worker-failure.png'),timeout=15000)
+            try:s.page.screenshot(path=str(out/'snow-case-current-worker-failure.png'),timeout=15000)
             except Exception as screenshot_error:result['screenshotError']=repr(screenshot_error)
         log('snow-failed',result=result);raise
     finally:
-        result['originalUnchanged']={n:hashlib.sha256((FIXTURE_PETS/n).read_bytes()).hexdigest()==v for n,v in digest.items()}
-        (ROOT/'local/snow-case-current-worker.json').write_text(json.dumps(result,indent=2))
+        result['originalUnchanged']={n:hashlib.sha256(files[n].read_bytes()).hexdigest()==v for n,v in digest.items()}
+        (out/'snow-case-current-worker.json').write_text(json.dumps(result,indent=2))
         if s:s.close()
         assert all(result['originalUnchanged'].values())
 
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--updates',type=int,default=8000);args=parser.parse_args()
-    assert args.updates>6800
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--updates',type=int,default=8000);parser.add_argument('--out',type=Path,default=ROOT/'local',help='folder for the built pets and the result files');args=parser.parse_args()
+    assert args.updates>6800;args.out.mkdir(parents=True,exist_ok=True)
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False})
     class Handler(base):
         def log_message(self,*args):pass
@@ -208,7 +210,7 @@ def main():
     try:
         with sync_playwright() as p:
             browser=p.chromium.launch(channel='msedge',headless=True)
-            try:run(browser,f'http://127.0.0.1:{server.server_port}',args.updates)
+            try:run(browser,f'http://127.0.0.1:{server.server_port}',args.updates,args.out)
             finally:browser.close()
     finally:server.shutdown();server.server_close()
 

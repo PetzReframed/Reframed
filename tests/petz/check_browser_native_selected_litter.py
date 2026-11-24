@@ -1,5 +1,5 @@
 """Public pet-limit and chosen four-offspring conception, with selected parent-eye setup.
-Fresh original copies only; eye fixture is disclosed, not natural heterochromia emergence.
+The built test cat pair and male dog, made for the run; eye fixture is disclosed, not natural heterochromia emergence.
 One requested runtime per invocation; no browser retries.
 """
 from tests.petz.native_manual_save import save_petz
@@ -8,22 +8,23 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
-from tests.petz.check_browser_native_scene_soak import Session
+from tests.petz.check_browser_native_scene_soak import Session,build_session_pets
 from tests.petz.check_browser_native_options import menu
 from tests.petz.check_browser_native_back_yard_selected_hole import debug
 from tests.petz.check_browser_native_back_yard_hole_checkpoint import start_reloaded_session
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_max_pets import STATE as SLOTS
-from tests.petz.native_application_context import native,application_worker
-from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.native_application_context import native,application_worker,pair_cheat
 ROOT=Path(__file__).resolve().parents[2]
 EYES='/tests/petz/native-browser-eye-pair-fixture.js'
 CHEATS='/tests/petz/native-browser-cheat-fixture.js'
-EXPECTED={'Pouncer':(20,120,21,121),'Jeep':(110,130,111,131)}
+# The iris outline colours the eye setup gives each parent, by role (native-browser-eye-pair-fixture.js): adult, juvenile.
+EXPECTED={'male':(20,120,21,121),'female':(110,130,111,131)}
 def eye_tuple(value):return tuple(value['adult']['colors']+value['juvenile']['colors'])
-def accept_eyes(saved,pregnant=False):
-    for name,expected in EXPECTED.items():
-        row=saved[name+'.pet'];assert eye_tuple(row['appearance'])==expected,(name,row)
+def accept_eyes(saved,names,pregnant=False):
+    """saved: durableEyePairs' rows by file name; names: the parents' names by role ({'male', 'female'})."""
+    for role,expected in EXPECTED.items():
+        row=saved[names[role]+'.pet'];assert eye_tuple(row['appearance'])==expected,(role,row)
     mothers=[row for row in saved.values() if row['pregnant']]
     if pregnant:
         assert len(mothers)==1,mothers
@@ -33,11 +34,14 @@ def accept_eyes(saved,pregnant=False):
     else:assert not mothers,mothers
     return saved
 
-def run(browser,origin,runtime,out):
+def run(browser,origin,runtime,out,pets):
+    # pets: the build's rows of the male cat, the female cat and the male dog; every name and file comes from them.
     result={'status':'running','runtime':runtime,'scope':__doc__,'closes':[],'runtimeObservations':[]};s=None;is_closed=False
+    MALE,FEMALE,DOG=(row['name'] for row in pets);names={'male':MALE,'female':FEMALE}
     def record(): (out/'evidence.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
+    def eyes():return native(s.page,'(R,C,G,names)=>C.durableEyePairs(R,names)',names,fixtures=EYES)
     try:
-        s=Session(browser,origin,runtime,['Pouncer.pet','Jeep.pet'],lambda x:print(x,flush=True))
+        s=Session(browser,origin,runtime,[pets[0]['file'].name,pets[1]['file'].name],lambda x:print(x,flush=True))
         actual='worker' if application_worker(s.page) else 'main';result['runtimeObservations'].append({'phase':'initial','requested':runtime,'actual':actual});assert actual==runtime
         def slots():return native(s.page,SLOTS)
         def inspect():return native(s.page,'R=>R.cheatOptions.snapshot()')
@@ -48,6 +52,12 @@ def run(browser,origin,runtime,out):
             menu(s.page,'^Cheat Options');p=s.page.locator('[data-browser-options=cheat]');p.wait_for(state='visible');settled();return p
         def dismiss(p):p.get_by_role('button',name='Close',exact=True).click();p.wait_for(state='detached')
         def apply(p,name):p.get_by_role('button',name=name,exact=True).click();settled()
+        # Make pregnant has no button in the window; the cheat service takes it with its litter size (pair_cheat).
+        # A mother who is pregnant is refused, which the window's disabled button and litter list used to show.
+        def refused(pet,partner):
+            try:pair_cheat(s.page,'make-pregnant',pet,partner,1)
+            except Exception as error:assert 'already pregnant' in str(error),error
+            else:raise AssertionError('Make pregnant was accepted for a pregnant mother')
         def capacity(value):assert len(slots()['slots'])==value,slots()
         def save_pets():
             # Observe the new status mutation: the File command row closes on click.
@@ -84,49 +94,47 @@ def run(browser,origin,runtime,out):
                 s.page.wait_for_timeout(100)
             raise AssertionError(('admission timeout',name,slots()))
         s.admit_all(2);s.rest();capacity(2);debug(s,'Pause')
-        result['eyeSetup']=native(s.page,'(R,C,G)=>C.editParentEyePairs(R,G)',fixtures=EYES)
+        result['eyeSetup']=native(s.page,'(R,C,G,names)=>C.editParentEyePairs(R,G,names)',names,fixtures=EYES)
         assert result['eyeSetup']['done'] and all(p['genomeUnchanged'] for p in result['eyeSetup']['parents'])
         p=panel();p.get_by_label('Maximum pets out (2–10)',exact=True).select_option('4');apply(p,'Save pet limit');capacity(2)
         result['pendingFour']=p.inner_text();dismiss(p)
-        save_pets();result['parentSavedEyes']=accept_eyes(native(s.page,'(R,C)=>C.durableEyePairs(R)',fixtures=EYES))
-        # Add the third original pet through ordinary import; the next application scans it.
-        chip=fixture_pet_path('Chip');s.page.locator('input[type=file]').set_input_files({'name':'Chip.pet','mimeType':'application/octet-stream','buffer':chip.read_bytes()})
+        save_pets();result['parentSavedEyes']=accept_eyes(eyes(),names)
+        # Add the third pet through ordinary import; the next application scans it.
+        dog=pets[2]['file'];s.page.locator('input[type=file]').set_input_files({'name':dog.name,'mimeType':'application/octet-stream','buffer':dog.read_bytes()})
         s.page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
         close();reload();capacity(4)
-        result['parentsReloaded']=accept_eyes(native(s.page,'(R,C)=>C.durableEyePairs(R)',fixtures=EYES))
-        for name in ('Pouncer','Jeep','Chip'):admit_named(name)
+        result['parentsReloaded']=accept_eyes(eyes(),names)
+        for name in (MALE,FEMALE,DOG):admit_named(name)
         result['threeOut']=slots();assert len([x for x in result['threeOut']['slots'] if x is not None])>=3
-        debug(s,'Pause');p=panel();status=inspect();parents={r['name']:r for r in status['pets'] if r['name'] in ('Pouncer','Jeep')};assert len(parents)==2
+        debug(s,'Pause');p=panel();status=inspect();parents={r['name']:r for r in status['pets'] if r['name'] in (MALE,FEMALE)};assert len(parents)==2
         for name,row in parents.items():
             if not row['adult']:
                 p.get_by_label('Pet',exact=True).select_option(row['id']);p.get_by_label('Age / growth (0–100)',exact=True).fill('100');apply(p,'Set age')
-        status=inspect();parents={r['name']:r for r in status['pets'] if r['name'] in ('Pouncer','Jeep')};assert all(r['adult'] for r in parents.values())
-        p.get_by_label('Pet',exact=True).select_option(parents['Pouncer']['id']);p.get_by_label('Partner',exact=True).select_option(parents['Jeep']['id'])
-        p.get_by_label('Litter size',exact=True).select_option('4');apply(p,'Make pregnant')
-        assert p.get_by_role('button',name='Make pregnant',exact=True).is_disabled()
-        assert p.get_by_label('Litter size',exact=True).is_disabled();dismiss(p)
+        status=inspect();parents={r['name']:r for r in status['pets'] if r['name'] in (MALE,FEMALE)};assert all(r['adult'] for r in parents.values())
+        p.get_by_label('Pet',exact=True).select_option(parents[MALE]['id'])
+        assert 'now pregnant' in pair_cheat(s.page,'make-pregnant',parents[MALE]['id'],parents[FEMALE]['id'],4)
+        refused(parents[MALE]['id'],parents[FEMALE]['id']);dismiss(p)
         result['conceived']=native(s.page,'(R,C)=>C.inspectCheats(R)',fixtures=CHEATS)
         mother=next(r for r in result['conceived']['pets'] if r['pregnant']);assert mother['offspringCount']==4 and all(mother['unbornOwners'])
         result['pregnancyReadback']=native(s.page,'(R,C)=>C.durableCheats(R)',fixtures=CHEATS)
         saved=result['pregnancyReadback'][mother['name']+'.pet'];assert saved['offspringCount']==4 and all(saved['unbornOwners'])
-        result['offspringEyes']=accept_eyes(native(s.page,'(R,C)=>C.durableEyePairs(R)',fixtures=EYES),True)
+        result['offspringEyes']=accept_eyes(eyes(),names,True)
         save_pets();close();reload();capacity(4)
         result['pregnancyReloaded']=native(s.page,'(R,C)=>C.durableCheats(R)',fixtures=CHEATS)
         restored=result['pregnancyReloaded'][mother['name']+'.pet'];assert restored['offspringCount']==4 and all(restored['unbornOwners'])
-        result['eyesReloaded']=accept_eyes(native(s.page,'(R,C)=>C.durableEyePairs(R)',fixtures=EYES),True)
-        for name in ('Pouncer','Jeep','Chip'):admit_named(name)
+        result['eyesReloaded']=accept_eyes(eyes(),names,True)
+        for name in (MALE,FEMALE,DOG):admit_named(name)
         result['liveReloaded']=native(s.page,'(R,C)=>C.inspectCheats(R)',fixtures=CHEATS)
         loaded_mother=next(r for r in result['liveReloaded']['pets'] if r['name']==mother['name']);assert loaded_mother['offspringCount']==4 and all(loaded_mother['unbornOwners'])
         before=slots();assert len([x for x in before['slots'] if x is not None])>=3
         debug(s,'Pause');p=panel();current={r['name']:r for r in inspect()['pets']}
-        p.get_by_label('Pet',exact=True).select_option(current['Pouncer']['id']);p.get_by_label('Partner',exact=True).select_option(current['Jeep']['id'])
-        assert p.get_by_role('button',name='Make pregnant',exact=True).is_disabled() and p.get_by_label('Litter size',exact=True).is_disabled()
+        p.get_by_label('Pet',exact=True).select_option(current[MALE]['id']);refused(current[MALE]['id'],current[FEMALE]['id'])
         p.get_by_label('Maximum pets out (2–10)',exact=True).select_option('2');apply(p,'Save pet limit');capacity(4)
         assert slots()['slots']==before['slots'];dismiss(p);save_pets();close();reload();capacity(2)
         result['lowered']=slots();assert sorted(result['lowered']['roster'])==sorted(before['roster'])
         result['finalDurable']=native(s.page,'(R,C)=>C.durableCheats(R)',fixtures=CHEATS)
         assert result['finalDurable'][mother['name']+'.pet']['offspringCount']==4
-        result['finalEyes']=accept_eyes(native(s.page,'(R,C)=>C.durableEyePairs(R)',fixtures=EYES),True)
+        result['finalEyes']=accept_eyes(eyes(),names,True)
         close();assert not s.errors,s.errors;result['status']='passed'
     except BaseException as error:result.update(status='failed',error=repr(error),traceback=traceback.format_exc())
     finally:
@@ -141,8 +149,10 @@ def run(browser,origin,runtime,out):
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['main','worker'],required=True);p.add_argument('--evidence-prefix',required=True);a=p.parse_args()
     out=ROOT/a.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
+    # The three pets are built for the run: the session imports the cat pair, and the dog is imported later from the same folder.
+    pets=build_session_pets(['maleCat','femaleCat','maleDog'],out/'pets')
     def hashes():
-        files=[p for directory in ('web','tests','server','build/resources/petz/native-application') for p in (ROOT/directory).rglob('*') if p.is_file() and '__pycache__' not in p.parts]+[fixture_pet_path(n) for n in ('Pouncer','Jeep','Chip')]
+        files=[p for directory in ('web','tests','server','build/resources/petz/native-application') for p in (ROOT/directory).rglob('*') if p.is_file() and '__pycache__' not in p.parts]+[row['file'] for row in pets]
         return {str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
     before=hashes();served={url:(ROOT/url.lstrip('/')).read_text(encoding='utf-8').replace("from '../../web/","from '/").encode() for url in (EYES,CHEATS)};counts={k:0 for k in served}
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'maxPets':2})
@@ -156,7 +166,7 @@ def main():
     try:
         with sync_playwright() as p:
             browser=p.chromium.launch(channel='msedge',headless=True)
-            try:status=run(browser,f'http://127.0.0.1:{server.server_port}',a.runtime,out)
+            try:status=run(browser,f'http://127.0.0.1:{server.server_port}',a.runtime,out,pets)
             finally:browser.close()
     finally:
         server.shutdown();server.server_close();after=hashes();changed=[k for k,v in before.items() if after.get(k)!=v]

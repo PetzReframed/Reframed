@@ -9,13 +9,12 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
-from tests.petz.check_browser_native_scene_soak import Session
+from tests.petz.check_browser_native_scene_soak import Session,build_session_pets
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_back_yard_selected_hole import debug,close_case
 from tests.petz.check_browser_native_back_yard_hole_checkpoint import start_reloaded_session
 from tests.petz.native_application_context import native,application_worker
 from tests.petz.native_back_yard_checkpoint import decode_alpo_info,FIELDS
-from tests.petz.fixture_pets import FIXTURE_PETS
 ROOT=Path(__file__).resolve().parents[2]
 FIXTURE='/tests/petz/native-south-seas-host-gift-fixture.js'
 BUDGET={'creationUpdates':200,'creationSeconds':30,'ordinaryUpdates':100}
@@ -118,25 +117,26 @@ def pressed(v,index,expected,original):
 CASE_ROSTER="""async R=>{const{nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js');const{world,heap}=R.owners,s=world.global66ab54.execution,slots=world.nativeCaseSlots,text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),rows=nativeLoadInfoRows(world.global66aa00);
 return{descriptors:Array.from({length:world.global66aa04},(_,i)=>({id:rows[i].field0&65535,name:text(rows[i].field2),path:text(rows[i].field202)})),slots:Array.from({length:slots?slots.max:2},(_,i)=>{const p=slots?slots.target(s,i):s[i?'field3da8':'field3d98'].fieldc;if(!p)return null;const x=p.execution;return{slot:i,token:heap.token(p),id:x.field3694&65535,name:text(x.field3696),path:text(x.field3896),state:x.field3d04,flags:x.field39a8,parentArea:x.field3b58?.fieldc?{token:heap.token(x.field3b58.fieldc)}:null,registered:world.global66a810.actors.slice(0,world.global66a810.actorCount).includes(p),inCurrentArea:x.field3b58?.fieldc===world.global66a820};}).filter(Boolean)};}"""
 
-def chip_roster(identity,selected=None):
+def dog_roster(identity,name,selected=None):
+    # name: the imported male dog's (the build gave it).
     normalized=lambda p:p.replace('\\','/').lower()
-    candidates=[p for p in identity['descriptors'] if p['name']=='Chip' and normalized(p['path'])=='/resource/dogz/scottie.dog']
+    candidates=[p for p in identity['descriptors'] if p['name']==name and normalized(p['path'])=='/resource/dogz/scottie.dog']
     assert len(candidates)==1,identity
     expected=candidates[0]['id']
     assert selected is None or selected==expected,(selected,identity)
     slots=[p for p in identity['slots'] if p['id']==expected]
     assert len(slots)<=1,identity
     for p in slots:
-        assert p['registered'] and p['name']=='Chip' and normalized(p['path'])==normalized(candidates[0]['path']),p
+        assert p['registered'] and p['name']==name and normalized(p['path'])==normalized(candidates[0]['path']),p
     return expected,slots
 
-def admit_chip(s,record):
-    # Admit the imported Chip through its exact native descriptor/menu ID.
+def admit_dog(s,record,name):
+    # Admit the imported male dog (name: its name) through its exact native descriptor/menu ID.
     until=time.monotonic()+400
     clicked=False;previous_pets=None;selected=None
     while True:
         s.check();all_pets=[p for p in s.state()['pets'] if p['adopted']]
-        identity=native(s.page,CASE_ROSTER);expected_id,roster=chip_roster(identity,selected)
+        identity=native(s.page,CASE_ROSTER);expected_id,roster=dog_roster(identity,name,selected)
         pets=[p for p in all_pets if p['id']==expected_id and any(q['id']==p['id'] and q['inCurrentArea']==p['inCurrentArea'] for q in roster)]
         membership=[{k:p.get(k) for k in ('id','state','host','inCurrentArea','adopted')} for p in pets]
         observed_membership={'pets':membership,'allPets':[{k:p.get(k) for k in ('id','state','host','inCurrentArea','adopted')} for p in all_pets],'identity':identity}
@@ -178,11 +178,12 @@ def admit_chip(s,record):
                 c=commands.nth(i);cid=int(c.get_attribute('data-command-id') or 0)
                 if cid==expected_id and c.is_enabled():choice=c;break
             assert choice is not None,'No eligible imported pet in the one admission popup'
-            selected=cid;record('admission-menu-choice',{'command':cid,'text':choice.inner_text(),'expectedChipId':expected_id});choice.click();s.wait(20)
+            selected=cid;record('admission-menu-choice',{'command':cid,'text':choice.inner_text(),'expectedDogId':expected_id});choice.click();s.wait(20)
         s.page.wait_for_timeout(200)
 
 
-def run(browser,origin,out,proof,runtime='worker',gift_index=None):
+def run(browser,origin,out,proof,runtime='worker',gift_index=None,pet=None):
+    # pet: the build's row of the male dog, whose file the session imports and whose name the admission finds.
     result={'status':'running','runtime':runtime,'requestedGiftIndex':gift_index,'setup':__doc__,'budget':BUDGET};s=None;closed=False
     def save(): (out/'evidence.json').write_text(json.dumps(result,indent=2,default=str),encoding='utf-8')
     def stage(name):
@@ -203,13 +204,13 @@ def run(browser,origin,out,proof,runtime='worker',gift_index=None):
 
     try:
         stage('before-session')
-        s=Session(browser,origin,runtime,['Chip.pet'],lambda x:print(x,flush=True))
+        s=Session(browser,origin,runtime,[pet['file'].name],lambda x:print(x,flush=True))
         stage('after-session');stage('before-runtime')
         result['actualRuntime']=require_runtime(s.page,runtime)
         stage('after-runtime');stage('before-admit')
         def admission_record(name,values):
             result.setdefault('admission',[]).append({'stage':name,**values});save()
-        admit_chip(s,admission_record);stage('after-admit')
+        admit_dog(s,admission_record,pet['name']);stage('after-admit')
         stage('before-rest');s.rest();stage('after-rest')
         stage('before-close-case');close_case(s);stage('after-close-case')
         stage('before-pause');debug(s,'Pause');stage('after-pause')
@@ -279,8 +280,9 @@ def run(browser,origin,out,proof,runtime='worker',gift_index=None):
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--evidence-prefix',required=True);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--gift-index',type=int,choices=range(7),default=None);args=parser.parse_args()
     out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
+    dog=build_session_pets(['maleDog'],out/'pets')[0];pet=dog['file'] # the male dog is built for the run and imported from here
     def hashes():
-        files=[p for base in (ROOT/'web',ROOT/'build/resources/petz/native-application') for p in base.rglob('*') if p.is_file()]+list((ROOT/'build/resources/petz').glob('*fonts*.json'))+list((ROOT/'tests').rglob('*.py'))+[ROOT/FIXTURE.lstrip('/')]+list((ROOT/'server').rglob('*.py'))+[FIXTURE_PETS/'Chip.pet']
+        files=[p for base in (ROOT/'web',ROOT/'build/resources/petz/native-application') for p in base.rglob('*') if p.is_file()]+list((ROOT/'build/resources/petz').glob('*fonts*.json'))+list((ROOT/'tests').rglob('*.py'))+[ROOT/FIXTURE.lstrip('/')]+list((ROOT/'server').rglob('*.py'))+[pet]
         return {str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
     served={'/petz/native-south-seas-lifecycle.js':lifecycle_observer((ROOT/'web/petz/native-south-seas-lifecycle.js').read_text(),args.gift_index).encode(),'/petz/browser-native-application.js':checkpoint_observer((ROOT/'web/petz/browser-native-application.js').read_text()).encode(),FIXTURE:(ROOT/FIXTURE.lstrip('/')).read_text().replace("from '../../web/","from '/").encode()}
     proof={'harnessPath':str(Path(__file__).resolve()),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'evidencePrefix':args.evidence_prefix,'requestedGiftIndex':args.gift_index,'before':hashes(),'served':{p:hashlib.sha256(b).hexdigest() for p,b in served.items()},'requests':{p:0 for p in served}}
@@ -295,7 +297,7 @@ def main():
     try:
         with sync_playwright() as p:
             browser=p.chromium.launch(channel='msedge',headless=True)
-            try:status=run(browser,f'http://127.0.0.1:{server.server_port}',out,proof,args.runtime,args.gift_index)
+            try:status=run(browser,f'http://127.0.0.1:{server.server_port}',out,proof,args.runtime,args.gift_index,dog)
             finally:browser.close()
     finally:
         server.shutdown();server.server_close();proof['after']=hashes();proof['changedSource']=[p for p,h in proof['before'].items() if proof['after'].get(p)!=h]

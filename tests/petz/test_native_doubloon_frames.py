@@ -63,7 +63,7 @@ class DoubloonFrameEvidence(unittest.TestCase):
   # Every other toy of the South Seas' tables that was looked at, and the other Sprite_Shel toys, rest on "RestingA".
   for name in ['Coconut','Pirate Skull','Purple Feather','Parrot Plush','Green Shell','Ruby','Diamond','Emerald','Sapphire','ScarabA','ScarabB']:self.assertIn('RestingA',groups(name)[1],name)
  def test_a_held_doubloon_plays_a_dropped_group_after_its_holders_set_used(self):
-  # Why the port keeps a held doubloon on "GrabbedA" (bug-fixes.md): a holder calls the toy's SetUsed after taking it
+  # Why the port keeps a held doubloon on "GrabbedA" (original-game/bug-fixes.md): a holder calls the toy's SetUsed after taking it
   # (State 32's catch, 4f729e..4f72ad; the South Seas gift likewise). SetUsed 4a88f0 finds no "UsedA" comment in the
   # doubloon strips and calls SetGrabbing(0, user) (+220): no holder, the user pending. RunClicks then takes it for a
   # drop (+1d4 420740: no holder, one remembered) and calls +19c(0, 0) while the toy's Host is type 3 (a pet's).
@@ -85,7 +85,7 @@ class DoubloonFrameEvidence(unittest.TestCase):
     for entry in kind.directory.entries:
      d=entry.directory.entries[0].data.struct;self.assertNotIn(b'UsedA',p.get_data(d.OffsetToData,d.Size),name)
  def test_a_pet_walking_into_an_entry_doubloon_uses_it(self):
-  # quirks.md "South Seas entry doubloons cannot be seen": a walking pet bumps the room's toys under it (StatePerformLocomote
+  # original-game/quirks.md "South Seas entry doubloons cannot be seen": a walking pet bumps the room's toys under it (StatePerformLocomote
   # 52707a, +54c = PetSprite::BumpAnyToys 528c30). A toy lighter than 100 (adjective 8) whose Host casts to an Area is
   # pushed and, behind percentChance(80), gets SetUsed(pet): for a doubloon a pending drop (above), so a dropped group.
   from capstone import Cs,CS_ARCH_X86,CS_MODE_32

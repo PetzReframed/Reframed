@@ -52,6 +52,7 @@ import {stepOddballzLollipopAlignment,stepOddballzLollipopApproach} from './loll
 import {stepOddballzSucklingUser,stepOddballzSucklingSelf} from './suckling.js';
 import {applyOddballzSpecialResponse} from './cat-events.js';
 import {oddballzOddLove,oddballzOwnEggOut,oddballzUnitBusy} from './units.js';
+import {oddballzCopiesOf} from './toy-copies.js';
 const fail=message=>{throw Error(message);};
 const s16=value=>(value<<16)>>16;
 export const ODDBALLZ_GLOBAL=Object.freeze({idling:5,petting:6,resting:8,lazy:9,emotional:0x1a,egg:0x1c});
@@ -489,7 +490,8 @@ export function isOddballzActionOnlyResponse(id){return actionOnlyResponses.has(
 const restoredActions=new Map([...actionOnlyResponses,[91,0x2cc],[92,0x3fb],[93,0x3f8],[95,0x3ff],[97,0x3f6],[98,0x2de],[182,0x2c0],[183,0x3fd],[184,0x2c1],[185,0x2c2],[186,0x2c3],[191,0x2c6],[192,0x2c7],[193,0x3ef],[188,0x35e],[189,0x2c4],[203,0x22a],[205,0x3a3],[207,0x3a5],[230,0x3fe],[231,0x3ab],[239,0x3ed],[241,0x3f9],[250,0x3c2]]);
 // 1180:17f2/189b chooses one Cat-held item in type order, then ejects it
 // from ball 7. Missing type numbers resolve to the original type-12 fallback.
-const resolveHeldItem=(w,type)=>w.list.find(s=>s.type===type)??w.secondarySprites.find(s=>s.type===type)??w.resolveSprite(12);
+// Port addition (toy-copies.js): among copies of a toy, the creature's own lookup, which answers the one it holds.
+const resolveHeldItem=(w,type)=>oddballzCopiesOf(w,type)?w.resolveSprite(type):w.list.find(s=>s.type===type)??w.secondarySprites.find(s=>s.type===type)??w.resolveSprite(12);
 function selectCatHeldItem(w){
  const {cat}=w;
  let held=0;
@@ -504,7 +506,8 @@ function selectCatHeldItem(w){
  return held;
 }
 function throwCatHeldItem(w){
- const {cat}=w,held=selectCatHeldItem(w),resolve=type=>resolveHeldItem(w,type);
+ // Among copies the item is looked up once: let go, it would no longer be the one the creature's lookup answers.
+ const {cat}=w,held=selectCatHeldItem(w),copy=oddballzCopiesOf(w,held)?resolveHeldItem(w,held):null,resolve=type=>copy??resolveHeldItem(w,type);
  if(!held)return;
  const {body}=cat.being,point=body.predictionPoint(7);
  setOddballzPhysicalHolder(resolve(held),null,w);
@@ -600,7 +603,7 @@ function stepRestoredEmotion(w,enter,leave){
    // A first transformation can expire before any special response writes
    // +926f. With no recorded source, use 1080:17dc's missing-sprite fallback.
    const type=cat.responsePacket[0];
-   lookAtOddballzSprite(w,type,2500,n=>w.list.find(owner=>owner.type===n)??
+   lookAtOddballzSprite(w,type,2500,n=>oddballzCopiesOf(w,n)?w.resolveSprite(n):w.list.find(owner=>owner.type===n)??
     w.secondarySprites.find(owner=>owner.type===n)??w.resolveSprite(12));
    if(id===231)cat.sliders[1].setValue(10); // 1110:2b10 case e7, after +c0 and before +94.
   }
@@ -962,7 +965,7 @@ function stateHandler(w,state,enter,leave){
  }
  if(state===100){
   // 1198:1389, shootGrubs. The Starter Kit idles on entry; the retail handler only advances the script and never
-  // changes state. No instruction in the program asks for local 100 (see oddballz.md, "The state table").
+  // changes state. No instruction in the program asks for local 100 (see oddballz/milestones-and-limits.md, "The state table").
   if(enter&&!w.retail){setOddballzGlobal(w,5);return;}
   if(leave)return;
   const {sprite,body}=w.cat.being;

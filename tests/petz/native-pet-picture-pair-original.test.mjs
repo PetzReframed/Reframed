@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {createNativePetPicture} from '../../web/petz/native-pet-picture.js';
 // CreateHeadShot 4d3620 on two live original cats. theirIdealBitmap 662cb0 is a
 // 40-byte header followed by the game palette 662cd8 (one memory, as on the page).
@@ -14,7 +15,7 @@ const pictureOf=(world,heap,info)=>{const dib=heap.readPointer(heap.readPointer(
 const at=(x,row)=>40+(row*W+x)*3,px=(b,x,row)=>[b[at(x,row)],b[at(x,row)+1],b[at(x,row)+2]];
 function png(b){ // test diagnostic only: DIB rows are bottom-up BGR
  const rows=[];for(let y=H-1;y>=0;y--){const r=[0];for(let x=0;x<W;x++){const [bl,g,re]=px(b,x,y);for(let s=0;s<3;s++)r.push(re,g,bl);}for(let s=0;s<3;s++)rows.push(...r);}return rows;}
-test('original paired portrait: palette-4 background, mother shifted to column 1 and only partner foreground drawn over her',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,companionName:'Jeep',afterLiveTicks:async({world,heap,actor:partner,companionActor:mother})=>{
+test('original paired portrait: palette-4 background, mother shifted to column 1 and only partner foreground drawn over her',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,companionPet:BUILT_PETS.femaleCat,afterLiveTicks:async({world,heap,actor:partner,companionActor:mother})=>{
  for(const name of ['PetPicture','SurfaceDibExport'])world['getNative'+name+'StackBytes']??=n=>new Uint8Array(n).fill(0xa5);world.getNativeBallzBitmapStackBytes??=(_actor,n)=>new Uint8Array(n).fill(0xa5);
  const table=heap.bytes(world.global662cb0,40,1024);assert.ok(table.buffer===world.global662cd8.buffer&&table.byteOffset===world.global662cd8.byteOffset&&table.length===1024,'662cd8 is 662cb0+0x28 (one memory)');
  const navy=[...world.global662cd8.subarray(16,19)];assert.deepEqual(navy,[0x80,0,0],'palette index 4 (BGR)');
@@ -29,7 +30,7 @@ test('original paired portrait: palette-4 background, mother shifted to column 1
    for(const [name,b] of [['alone',alone],['pair',pair]])writeFileSync(`${process.env.PETZ_PET_PORTRAIT_OUT}/node-${name}.dib`,b);
    for(const [name,b] of [['alone',alone],['pair',pair]])writeFileSync(`${process.env.PETZ_PET_PORTRAIT_OUT}/node-${name}.png`,Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',deflateSync(Buffer.from(png(b)))),chunk('IEND',Buffer.alloc(0))]));}
   for(const [x,y] of [[0,0],[W-1,0],[0,H-1],[W-1,H-1]])assert.deepEqual(px(alone,x,y),navy,'Snapshot background is palette index 4');
-  // 4d3a8b..4d3b22 (corrected scan, bug-fixes.md): first column with a non-background pixel.
+  // 4d3a8b..4d3b22 (corrected scan, original-game/bug-fixes.md): first column with a non-background pixel.
   let padding=0;while(padding<W&&Array.from({length:H},(_,y)=>y).every(y=>same(px(alone,padding,y),navy)))padding++;
   assert.ok(padding>1&&padding<W/2,`mother picture has a background margin (${padding})`);
   const expected=(x,y)=>x===0?px(alone,0,y):x<=W-padding?px(alone,x-1+padding,y):x===W-padding+1?px(alone,x,y):navy;

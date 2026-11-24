@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
 import {createBrowserFrameProducer} from '../../web/petz/browser-frame-producer.js';
@@ -15,10 +16,10 @@ import {createBrowserBallzPoseDrawer} from '../../web/petz/browser-ballz-pose-dr
 // game. The drawer must deliver poses, and every published pose it draws to check itself must equal the native
 // pixels. PETZ_POSE_WORKER_SPECIES=pig|bunny|cat|dog (pig), PETZ_POSE_WORKER_UPDATES (60).
 const SETS={
- pig:[{name:'Sow',species:'dog',breed:'Pig',sex:'female',age:60,lnzSeed:18,pigsBunnies:true},{name:'Boar',species:'dog',breed:'Pig',sex:'male',age:60,lnzSeed:68,pigsBunnies:true}],
- bunny:[{name:'Doe',species:'cat',breed:'Bunny',sex:'female',age:60,lnzSeed:18,pigsBunnies:true},{name:'Buck',species:'cat',breed:'Bunny',sex:'male',age:60,lnzSeed:68,pigsBunnies:true}],
- cat:[{name:'Tom',species:'cat',breed:'B+W Shorthair',sex:'male',age:33},{name:'Tib',species:'cat',breed:'Siamese',sex:'female',age:45}],
- dog:[{name:'Rex',species:'dog',breed:'Scottie',sex:'male',age:51},{name:'Bess',species:'dog',breed:'Scottie',sex:'female',age:51}],
+ pig:[BUILT_PETS.sow,BUILT_PETS.boar],
+ bunny:[BUILT_PETS.doe,BUILT_PETS.buck],
+ cat:[BUILT_PETS.maleCat,BUILT_PETS.femaleCat],
+ dog:[BUILT_PETS.maleDog,BUILT_PETS.femaleDog],
 };
 const pets=SETS[process.env.PETZ_POSE_WORKER_SPECIES??'pig'],updates=Number(process.env.PETZ_POSE_WORKER_UPDATES??60);
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');

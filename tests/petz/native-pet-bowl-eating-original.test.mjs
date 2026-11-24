@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
@@ -79,12 +80,12 @@ export async function observeBowlEating(context,{fullness=5,bowlName='Red Cat Fo
   context.diagnostic('goal/plan/state '+JSON.stringify([...seen].sort((a,b)=>b[1]-a[1]).slice(0,30)));
   context.diagnostic('bowl moves '+JSON.stringify(events.slice(0,80)));
   if(failure)context.diagnostic(failure.stack.split('\n').slice(0,25).join(' | '));
-  return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.match(intent.relativePath,/^\\Adopted Petz\\Pouncer\.pet$/);},primaryRetired:!live(pet)};
+  return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.equal(intent.relativePath,`\\Adopted Petz\\${BUILT_PETS.maleCat.name}.pet`);},primaryRetired:!live(pet)};
  }});
  return outcome;
 }
 // The built test male cat. During its eating goal the bowl is still released (Alpo state 3) by the original's rule
-// for a resting toy, which Plan 24's fix leaves as it is (bug-fixes.md): by the room's other cat, standing over the
+// for a resting toy, which Plan 24's fix leaves as it is (original-game/bug-fixes.md): by the room's other cat, standing over the
 // bowl when it comes back from the eating cat's mouth (CharacterSprite::DetachSprites 4b6ee0 appends it to the Area's
 // list and orders it against the eating cat alone) or crossing it. The eating cat walking up across it with no order
 // set (Host::FixZOrder 4c1ce0 keeps the order of a pair that overlaps) is covered by the fix: Plan 24 marks him for
@@ -95,7 +96,7 @@ test('a hungry built test male cat with a real food bowl in the Family Room',asy
  if(process.env.PETZ_BOWL_X===undefined&&process.env.PETZ_BOWL_Y===undefined&&updates>=700){
   assert.ok(outcome.eatEntries>=1,'the docked cat enters State 37');
   assert.ok(outcome.bites>=1,'the cat takes bites from the bowl');
-  // Bug fix (bug-fixes.md): the original keeps Plan 24's behind-the-bowl order
+  // Bug fix (original-game/bug-fixes.md): the original keeps Plan 24's behind-the-bowl order
   // while the cat walks up in front of the bowl, so it shoves the bowl (136
   // moves in this run before the fix). The walk up is goal 23 until the first
   // State 37. Before he is hungry the cat may run across the bowl, and a moving
@@ -120,7 +121,7 @@ test('a hungry saved test male cat drinks from a real water bowl',async context=
  const outcome=await observeBowlEating(context,{fullness:0,bowlName:'White Water Bowl',updates:Number(process.env.PETZ_BOWL_DRINK_UPDATES??3000)});if(outcome===null)return;
  assert.equal(outcome.failure,null,'no native boundary during the drinking observation');
  assert.ok(outcome.drinkEntries>=1,'the docked cat drinks from the water bowl');
- // Bug fix (bug-fixes.md): no shove while he holds Plan 24's bowl order. Other
+ // Bug fix (original-game/bug-fixes.md): no shove while he holds Plan 24's bowl order. Other
  // shoves in this long run come from the Case after he carries the bowl into its
  // area, and from the scene sort keeping an overlapping pair in its old order.
  assert.equal(outcome.orderShoves,0,'no obstruction shove (Alpo state 3) while the bowl order is set');

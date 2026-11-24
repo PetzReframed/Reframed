@@ -112,7 +112,7 @@ test('About Area paints the current Area icon into static 0x4be and closes on OK
 
 // 40c170..40c1c8 calls BeginPaint, 4ce6c0, 41a0a0 and EndPaint; neither it nor 41a0a0 calls DeleteObject, so in the
 // original every paint leaves its fresh icon to the end of the process (the Adoption Center's 25 by 25 icon at 24
-// bits: 76-byte rows, 1,900 bytes). Original-bug fix (bug-fixes.md, "About Area leaks its icon bitmap on every paint"):
+// bits: 76-byte rows, 1,900 bytes). Original-bug fix (original-game/bug-fixes.md, "About Area leaks its icon bitmap on every paint"):
 // the port deletes the icon once 41a0a0 has drawn it, whatever 41a0a0 returns.
 test('each About Area paint deletes its fresh icon bitmap once it is drawn',()=>{
  const f=fixture(),surface=createBrowserSurfacePlatform(f.heap),icons=[],order=[];

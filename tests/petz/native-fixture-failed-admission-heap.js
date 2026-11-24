@@ -1,4 +1,5 @@
-import assert from 'node:assert/strict';
+// The browser-safe assertions (native-fixture-assert.js): the saved-pet world fixture loads this module in a page too.
+import {fixtureAssert as assert} from './native-fixture-assert.js';
 
 // Original deferred HMODULE queue reserve46d20d grows malloc0 to one DWORD;
 // flush46d170 clears count, retaining its backing/capacity. This fixture injects

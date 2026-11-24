@@ -1,4 +1,4 @@
-// Mods (port addition, mods.md): validation of one resource pack, and bounded decoding of its .petzmod archive.
+// Mods (port addition, petz/interface/mods.md): validation of one resource pack, and bounded decoding of its .petzmod archive.
 // A pack is hostile input. Order of work: byte budgets, exact JSON (no duplicate members), the pinned v1 schema,
 // compatibility, then every listed file's path, type, size and header before any bulk copy; the caller's bytes
 // are then copied once (later changes by the caller cannot reach the result), hashed and checked again.

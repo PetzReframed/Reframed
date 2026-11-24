@@ -1,7 +1,7 @@
 """The Oddballz installer disk as a folder of files: its archives found by their signature, split volumes joined,
 and every file it would install read into memory.
 
-The folder is the owner's copy of the disk. It is only read (never written, nothing in it is run), its files are
+The folder is a copy of the installer disk. It is only read (never written, nothing in it is run), its files are
 untrusted bytes, and only regular files directly inside it are looked at.
 """
 

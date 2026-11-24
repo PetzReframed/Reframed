@@ -22,7 +22,7 @@ import {browserPictureBackupEntries,browserPictureBackupPath,browserPictureBacku
 // below C:\Petz (Uploads\<name> for C:\Uploads), with the exact size, SHA-256 content ID and signed 32-bit
 // file times.
 // Game options, room contents, the Case's toys (unlocks) and the port's own settings are not files: they are
-// this browser's localStorage keys (file-storage.md). With a settings store the backup carries all of them as
+// this browser's localStorage keys (petz/interface/file-storage.md). With a settings store the backup carries all of them as
 // Settings/storage.json, [key, value] pairs in key order, and backup.json names that member by SHA-256, size
 // and key count; a backup without the section (made before it existed) still restores. Files are only added
 // by Restore, but these keys are replaced as one set: a room checkpoint cannot be merged key by key.

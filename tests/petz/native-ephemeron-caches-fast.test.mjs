@@ -194,7 +194,7 @@ function rectangleCase(P, A, seed) {
   }
   return out;
 }
-// The outdoor-scenes pass (game-runtime.md, "Update cost, outdoor scenes") keeps
+// The outdoor-scenes pass (performance/update-cost-scenes-and-weather.md, "Per-sprite passes in the outdoor scenes") keeps
 // Alpo physics rectangle entries across physics instances. The original +28
 // (420c10) returns this+0x140, the same pointer on every call, and every caller
 // reads or copies the four fields, so only JS object identity across instances

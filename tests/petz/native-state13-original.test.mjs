@@ -9,7 +9,7 @@ import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispat
 import {createNativePlanEnterPetDoor} from '../../web/petz/native-plan-enter-pet-door.js';
 import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 
-test('original writable Pouncer state13 executes actual native children',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor})=>{
+test('original writable male cat state13 executes actual native children',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor})=>{
  world.getNativeEnterPetDoorPlanStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeDoorSelectionStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeState13StackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);
  assert.equal(world.invokeNativeEnterPetDoorPlanVirtual,undefined);assert.equal(world.invokeNativeEnterPetDoorPlanManagerVirtual,undefined);
  const raw=world.allocateNativePetConstruction(320),notifications=createNativePetGoalNotification(world),goal=notifications.projectGoal(createNativeHeapRecordViews(heap,raw),0),links=createNativeReferenceLink(world);

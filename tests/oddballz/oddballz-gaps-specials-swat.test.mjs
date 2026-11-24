@@ -1,4 +1,4 @@
-// Stops closed after the gap analysis of 2026-11-21, each read in decompiled.c:
+// Stops closed after a gap analysis, each read in decompiled.c:
 //  - the special receiver +588 (1110:1af4, switch 1110:1e34): responses 199, 205, 218, 245, 246 and 301;
 //  - the emotional state: global 26 (1110:29c4) and the table of local 79 (1110:2b10) with its default;
 //  - the swat contact (1170:06cc to 0f73) for every sprite type.

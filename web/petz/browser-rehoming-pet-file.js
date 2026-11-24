@@ -31,12 +31,12 @@ function reader(data,start){
   text(label,high=MAX_TEXT){const length=r.count(label+' length',high),at=r.take(length,label);printable(data.subarray(at,at+length),label,true);return[at-4,length];}};
  return r;
 }
-function lnz(r,data,label){
+function lnz(r,data,label,state){
  const start=r.position,end=data.subarray(start,start+MAX_LNZ+1).indexOf(0);if(end<0)fail(`${label} LnZ is unterminated or too long`);
- for(let i=start;i<start+end;i++){const c=data[i];if(!(c>=0x20&&c<0x7f||c===9||c===10||c===13))fail(`${label} LnZ has characters the game does not write`);}
+ if(!state.ownPet)for(let i=start;i<start+end;i++){const c=data[i];if(!(c>=0x20&&c<0x7f||c===9||c===10||c===13))fail(`${label} LnZ has characters the game does not write`);}
  r.position=start+end+1;r.marker(LNZ_END,label+' LnZ end');
 }
-function aggregate(r,data){lnz(r,data,'adult');lnz(r,data,'juvenile');r.take(4+0xdc8,'appearance fields');for(let i=r.count('appearance record',MAX_RECORDS);i>0;i--){r.take(2,'appearance record id');r.text('appearance record',1024);}}
+function aggregate(r,data,state){lnz(r,data,'adult',state);lnz(r,data,'juvenile',state);r.take(4+0xdc8,'appearance fields');for(let i=r.count('appearance record',MAX_RECORDS);i>0;i--){r.take(2,'appearance record id');r.text('appearance record',1024);}}
 function genome(r){for(let half=0;half<2;half++)for(const n of [41,22,25]){r.count('chromosome',n,{exact:n});r.take(n*15,'alleles');}}
 function ancestry(r,state,depth){
  if(depth>MAX_DEPTH)fail('Family tree is too deep');if(++state.nodes>MAX_ANCESTRY)fail('Family tree is too large');
@@ -47,15 +47,15 @@ function ancestry(r,state,depth){
 function petzInfo(r,data,state,depth=0){
  if(depth>MAX_DEPTH)fail('Saved litter is too deep');
  r.marker(STATE,'state');r.take(1+4*8+1+4*8+0x960,'saved state');
- for(let i=0;i<9;i++){const v=r.int32('brain value');if(v<0||v>100)fail(`Saved brain value ${i} is out of range`);}
+ for(let i=0;i<9;i++){const v=r.int32('brain value');if(!state.ownPet&&(v<0||v>100))fail(`Saved brain value ${i} is out of range`);}
  r.take(4,'post-brain field');r.take(6,'saved-color fields');
  for(const [n,stride] of [[512,1],[15,4],[512,4]]){r.count('saved-color',n,{exact:n});r.take(n*stride,'saved colors');}
- r.take(4,'post-color field');r.marker(STATE,'appearance');aggregate(r,data);r.marker(STATE,'post-appearance');
- r.byte('sex',[0,1]);r.byte('spayed flag',[0,1]);if(r.byte('dependent flag',[0,1])&&!state.breedPaths)fail('A dependent newborn is kept with its mother');
+ r.take(4,'post-color field');r.marker(STATE,'appearance');aggregate(r,data,state);r.marker(STATE,'post-appearance');
+ r.byte('sex',state.ownPet?undefined:[0,1]);r.byte('spayed flag',state.ownPet?undefined:[0,1]);if(r.byte('dependent flag',[0,1])&&!state.breedPaths)fail('A dependent newborn is kept with its mother');
  const unborn=r.byte('pregnancy flag',[0,1]);
  for(let i=r.count('history',MAX_ROWS);i>0;i--){r.take(8,'history row');for(let k=0;k<2;k++)r.take(4*r.count('history value',MAX_ROWS),'history values');}
  r.take(40*r.count('history event',MAX_ROWS),'history events');genome(r);
- const litter=r.count('litter',4);if(unborn){genome(r);for(let i=0;i<litter;i++)aggregate(r,data);const sire=ancestry(r,state,0);if(state.breedPaths)recordFamilyBreed(data,sire,state);r.take(5,'pregnancy fields');}
+ const litter=r.count('litter',4);if(unborn){genome(r);for(let i=0;i<litter;i++)aggregate(r,data,state);const sire=ancestry(r,state,0);if(state.breedPaths)recordFamilyBreed(data,sire,state);r.take(5,'pregnancy fields');}
  r.marker(STATE,'attitude');for(const n of [41,22]){r.count('attitude',n,{exact:n});r.take(n*23,'attitudes');}
  for(let i=r.count('sprite association',MAX_ROWS);i>0;i--){r.take(4*r.count('relationship index',MAX_ROWS),'relationship indexes');r.take(18,'sprite association');}
  for(let i=r.count('goal association',MAX_ROWS);i>0;i--){r.take(4*r.count('relationship index',MAX_ROWS),'relationship indexes');r.take(2,'goal association');}
@@ -83,12 +83,19 @@ export function readSavedPetBreedPaths(data){
  const header=inspectPetHeader(data),path=header.definitionPath;
  if(!BREED_PATH.test(path))fail('Unexpected saved breed path');
  const breedPaths=new Set([('C:\\Petz'+path).toLowerCase()]),r=reader(data,HEADER);
- petzInfo(r,data,{nodes:0,adopters:[],breedPaths,species:header.species});
+ petzInfo(r,data,{nodes:0,adopters:[],breedPaths,species:header.species,ownPet:true});
  if(sum16(data.subarray(HEADER,r.position))!==header.payloadChecksum)fail('Pet payload checksum mismatch');
  return breedPaths;
 }
 // Whole-file check. breeds, when given, is the set of breed names this game has installed.
-export function readRehomingPet(data,{breeds=null}={}){
+// ownPet: the player's own file (Local Files, and a pet about to be offered, which the server repairs in the copy it
+// stores: server/petz/pet_file.py sanitize) may hold what the game's loader reads without a check but its writer does
+// not produce, and the file keeps it: any sex byte and any spayed byte (each a flag: female, spayed or neutered, when
+// it is not 0), any 32-bit value in the nine saved traits (the game's setter keeps them in 0..100; its uses of a value
+// from a file are in petz/original-game/README.md) and any byte but NUL in the two LnZ texts (the game's parser reads
+// bytes). A pet from another player has 0 or 1 in both flags, traits in 0..100 and LnZ text of printable ASCII, tab,
+// CR and LF, as the game writes them and the server stores them.
+export function readRehomingPet(data,{breeds=null,ownPet=false}={}){
  if(!(data instanceof Uint8Array))fail('Expected pet file bytes');
  if(data.length<HEADER)fail('Truncated pet header');
  const view=new DataView(data.buffer,data.byteOffset,data.byteLength);
@@ -101,7 +108,7 @@ export function readRehomingPet(data,{breeds=null}={}){
  const match=/^\\Resource\\([^\\]+)\\([^\\]+)\.([^.\\]+)$/.exec(path),kind=match&&Object.hasOwn(FOLDERS,match[1])?FOLDERS[match[1]]:null;
  if(!kind||kind[0]!==match[3]||match[2]!==latin(breed)||(kind[1]!==null&&kind[1]!==species))fail('Unexpected breed path');
  if(breeds&&!breeds.has(latin(breed)))fail('Unknown breed');
- const r=reader(data,HEADER),state={nodes:0,adopters:[]};petzInfo(r,data,state);
+ const r=reader(data,HEADER),state={nodes:0,adopters:[],ownPet};petzInfo(r,data,state);
  const end=r.position;if(sum16(data.subarray(HEADER,end))!==view.getUint16(0x31e,true))fail('Pet payload checksum mismatch');
  r.marker(PICTURE_MARKER,'picture');const size=r.count('picture',PICTURE[1],{low:PICTURE[0]}),at=r.take(size,'picture');
  const dib=[0,4,8].map(o=>view.getInt32(at+o,true)).concat([12,14].map(o=>view.getUint16(at+o,true)),[16,20,32,36].map(o=>view.getUint32(at+o,true)));

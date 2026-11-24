@@ -1,6 +1,6 @@
-"""Carry the saved cat by its scruff on the production page using real right-button input.
+"""Carry a cat built for the run by its scruff on the production page using real right-button input.
 
-The imported original is read only. Native reads locate visible scruff pixels and observe
+The built file is read only. Native reads locate visible scruff pixels and observe
 State 9, release through StateDropped and resumed activity, and the Door's State 13. No native
 state/goal/input fields are forced. Default worker and --runtime main use the same flow.
 """
@@ -16,9 +16,15 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.native_case_admission_browser import admit_native_case_pet
-from tests.petz.check_browser_native_goto import SAVED_PET, PET, AREA, SNAPSHOT, travel
+from tests.petz.check_browser_native_goto import built_cat, CAT_NAME, PET, AREA, SNAPSHOT, travel
 
-ACTOR = "const {world,manager}=R.owners,a=manager.actors.slice(0,manager.actorCount).find(a=>a&&(a.execution.field3694&65535)===3004);"
+# The check's cat. A built pet's ID is whatever its adoption gave it, so the built test male cat is found by its name
+# (Pet +3696; CAT_NAME, the name tests/petz/test-pets.js gives the role); ID 3004 is the cat of the checks not yet
+# moved to built pets. The predicate's parameter is called `a`: the dog checks rewrite the text `===3004` into an
+# expression over a.execution.
+ACTOR = "const isCat=a=>{try{const s=a.execution,t=s.field3696;return (s.field3694&65535)===3004||String.fromCharCode(...t.slice(0,t.indexOf(0)))===" + CAT_NAME + ";}catch{return false;}};const {world,manager}=R.owners,a=manager.actors.slice(0,manager.actorCount).find(isCat);"
+# The file of the cat built for the run; main() builds it under --out.
+CAT_FILE = None
 PAGE = "const client=R.owners.windows.clientElement(world.getShlGlobals().field540),box=client.getBoundingClientRect(),page=(x,y)=>({x:box.left+x*box.width/client.clientWidth,y:box.top+y*box.height/client.clientHeight});"
 STATE = "R=>{" + ACTOR + "if(!a)return null;const s=a.execution;return{state:a.stateMachine.field4,liveState:s.field3d04,flags:s.field39a8,inArea:s.field3b64===world.global66a820,action:s.field4b30,held:s.field3c38===world.global66a338,holder:s.field3c38!==null,rect:[s.field140,s.field144,s.field148,s.field14c]};}"
 # Use the actual topmost-ball picker (457d00), exactly as the native fixture does.
@@ -34,13 +40,13 @@ OBSERVE = """(R,C,G)=>{""" + ACTOR + """
  G.Error.stackTraceLimit=Infinity;
  const original=world.dispatchWorldSpriteUpdateTask;G.carryObservation=[];
  world.dispatchWorldSpriteUpdateTask=function*(actor,receiver,phase,...args){const result=yield*original.call(this,actor,receiver,phase,...args);
-  if(phase===8&&manager.actors.slice(0,manager.actorCount).includes(actor)&&(actor.execution.field3694&65535)===3004){const s=actor.execution,row={state:actor.stateMachine.field4,action:s.field4b30,held:s.field3c38===world.global66a338};
+  if(phase===8&&manager.actors.slice(0,manager.actorCount).includes(actor)&&isCat(actor)){const s=actor.execution,row={state:actor.stateMachine.field4,action:s.field4b30,held:s.field3c38===world.global66a338};
    const last=G.carryObservation.at(-1);if(!last||JSON.stringify(last)!==JSON.stringify(row))G.carryObservation.push(row);}
   return result;};return true;}"""
 
 
 def run(browser, origin, runtime):
-    original_hash = hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest()
+    original_hash = hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest()
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     try:
         page = context.new_page()
@@ -68,7 +74,7 @@ def run(browser, origin, runtime):
 
         tick = lambda: page.evaluate(SNAPSHOT)['tick']
         ticks = lambda count: poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', tick() + count)
-        page.locator('input[type=file]').set_input_files(SAVED_PET)
+        page.locator('input[type=file]').set_input_files(CAT_FILE)
         page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
         page.get_by_role('button', name='Run', exact=True).click()
         intro = []
@@ -179,7 +185,7 @@ def run(browser, origin, runtime):
         assert any(s['state'] == 13 and not s['held'] for s in out['doorDrop']), out
         out['endTick'] = tick()
         assert not errors, errors
-        assert hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest() == original_hash
+        assert hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest() == original_hash
         out['originalUnchanged'] = True
         return out
     finally:
@@ -187,9 +193,12 @@ def run(browser, origin, runtime):
 
 
 def main():
+    global CAT_FILE
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
+    parser.add_argument('--out', type=Path, default=Path(__file__).resolve().parents[2] / 'local' / 'carrying', help='folder for the cat built for the run')
     args = parser.parse_args()
+    CAT_FILE = built_cat(args.out)
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
 
     class Handler(base):

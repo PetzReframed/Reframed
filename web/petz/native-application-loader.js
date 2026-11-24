@@ -27,7 +27,7 @@ const byteParts=bytes=>bytes===undefined?[]:validFile(bytes,'.bin')?[bytes]:Arra
 // {$nativeBytes:[name,offset,size]}, with a fourth element 1 when the builder checked that the SHA-256 of those
 // bytes is the `sha256` beside the reference. null if invalid.
 // A byte file that holds pictures of the game travels only as its JPEG XL form (../shared/browser-packet-form.js; docs
-// jpeg-xl-pictures.md, "Shipped pictures"): its row is {name,size,sha256,jxl:{file,size,sha256}}, the size and SHA-256
+// formats/jpeg-xl-pictures.md, "Shipped pictures"): its row is {name,size,sha256,jxl:{file,size,sha256}}, the size and SHA-256
 // of the byte file the form rebuilds, and names no plain file (tools/petz/bundle_jxl.py).
 const formOf=row=>row?.jxl??null;
 const validRow=row=>(row?.jxl===undefined?validFile(row,'.bin'):row.file===undefined&&validFile(row.jxl,'.bin')&&Number.isSafeInteger(row.size)&&row.size>0&&(/^[a-f0-9]{64}$/).test(row.sha256))&&typeof row.name==='string'&&row.name.length>0;
@@ -241,7 +241,7 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
   }
   await cacheCall(()=>cache.delete(url));
  }
- // A byte file that travels only as its JPEG XL form (docs jpeg-xl-pictures.md, "Shipped pictures"): the form is taken
+ // A byte file that travels only as its JPEG XL form (docs formats/jpeg-xl-pictures.md, "Shipped pictures"): the form is taken
  // from this cache, or fetched and checked against its size and SHA-256 and kept there as it is (marked with its own
  // SHA-256), like any other file; the byte file is then rebuilt from it by the picture keeper (browser-picture-keep.js,
  // the pictures in its codec worker) and admitted only when its size and SHA-256 are the manifest's. A rebuilt file is

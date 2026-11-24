@@ -1,4 +1,4 @@
-// Keeping the player's saved data (port addition, 2026-11-12; browser-dependencies.md "Saved data on phones").
+// Keeping the player's saved data (port addition; setup/browser-dependencies.md "Saved data on phones").
 // Two things, both after the game has begun and neither in the way of its start:
 // - The browser is asked to keep the site's data (navigator.storage.persist()), in every browser that has the call.
 //   Chromium and Safari decide by themselves and show nothing; Firefox asks the player. So the request is made in the

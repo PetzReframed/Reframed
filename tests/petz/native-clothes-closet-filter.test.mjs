@@ -185,7 +185,7 @@ test('the wheel is one arrow step a notch, stops where the arrows stop and leave
  assert.deepEqual(f.sounds,[],'no wheel step made a sound');
 });
 
-// Original defect (bug-fixes.md "The clothes closet scrolls into empty shelves"): Sprite_CClo::RunClicks 4e5bf0 bounds
+// Original defect (original-game/bug-fixes.md "The clothes closet scrolls into empty shelves"): Sprite_CClo::RunClicks 4e5bf0 bounds
 // the scroll column at 2 - columns on the left and rows / 3 - 1 on the right, so the last steps at either end show
 // bare shelves; LoadClotData 4e6670 starts at (rows / 3) / 2 - columns / 2. The closet's 189 stock rows give -3 and 62.
 test('the original closet scrolls three and four bare columns past its garments; corrected, none',()=>{

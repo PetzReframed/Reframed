@@ -4,6 +4,7 @@ import {playOddballzPhysicalSound} from './physical-owner.js';
 import {triggerOddballzFireSnow} from './snow.js';
 import {launchOddballzRayBullet} from './raygun.js';
 import {tellOddballzCreatures} from './units.js';
+import {oddballzLinkedOf} from './toy-copies.js';
 
 // Fire +f4, 1158:9344. Holder changes precede hand edges. The current
 // DroppedA1 launches Snow before the strip advances to the following frame.
@@ -29,7 +30,8 @@ function tickLauncher(fire,w,ray){
   playOddballzPhysicalSound(fire,99,shell);w.cursor(0,0);tellOddballzCreatures(w,firstEvent+1);
  }else if(edge.dropped||edge.droppedRight||(!fire.was.field7e47&&fire.field7e47)){
   clearOddballzFilmstrip(player);
-  if(w.resolveSprite(ray?27:29).holder!==null)queueOddballzFilmstrip(player,'DroppedA');
+  // Port addition (toy-copies.js): the ray or Snow of this launcher, where each copy has its own.
+  if((oddballzLinkedOf(fire)??w.resolveSprite(ray?27:29)).holder!==null)queueOddballzFilmstrip(player,'DroppedA');
   if(edge.dropped){w.cursor(0,0);tellOddballzCreatures(w,firstEvent+(fire.speed>ODDBALLZ_SPRITE_PHYSICS.dropMost?4:3));}
  }else if(edge.grabbed||edge.grabbedRight){
   clearOddballzFilmstrip(player);queueOddballzFilmstrip(player,'GrabbedA');
@@ -39,7 +41,8 @@ function tickLauncher(fire,w,ray){
  if(fire.holder!==null)return;
  if(ray){
   if((fire.held||fire.heldRight)&&oddballzFilmstripIdle(player))queueOddballzFilmstrip(player,'GrabLoopA');
-  if(player.current===player.strip.named('DroppedA1').index)launchOddballzRayBullet(w.resolveSprite(27),w);
+  // Port addition (toy-copies.js): among copies the ray leaves this gun; nothing is passed for the one gun.
+  if(player.current===player.strip.named('DroppedA1').index)launchOddballzRayBullet(oddballzLinkedOf(fire)??w.resolveSprite(27),w,w.copiedToys?fire:undefined);
  }else triggerOddballzFireSnow(fire,w);
  const rect=stepOddballzFilmstrip(player,fire.rect);
  if(rect)setOddballzSpriteRect(fire,rect,stage);

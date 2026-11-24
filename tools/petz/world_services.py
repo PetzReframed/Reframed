@@ -21,7 +21,7 @@ A name counts as provided when a module reachable from app.js defines it in any 
 key, `host.name = ...`), because hosts reach the world through platform objects, routing tables and the host objects
 an importer passes as `world`, which a reading of the text cannot follow. So the check finds names nothing in the game
 defines; a name defined only on an object that never reaches the requester is a blind spot (the browser probe in
-Petz5Reframed-Docs testing.md, "Host services no host provides", compares the running world).
+Petz5Reframed-Docs petz/testing/petz-photo.md, "Host services no host provides", compares the running world).
 """
 import argparse, json, re, sys
 from collections import defaultdict

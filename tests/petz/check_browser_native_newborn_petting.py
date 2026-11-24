@@ -5,8 +5,8 @@ game with "Native petting requires mapAndPlayPetSound". HandlePetting calls
 Pet +988 (PetSprite::ILoveYouMom 581840) with goal 0x22 for a newborn (+47c).
 
 The saved test pair (female and male cat, or female and male dog) is imported
-and admitted through the page; the Cheat Options panel makes the female
-pregnant and finishes the pregnancy, and the resumed game delivers the litter
+and admitted through the page; the cheat service makes the female pregnant
+and the Cheat Options panel finishes the pregnancy, and the resumed game delivers the litter
 in the Nursery. The check then strokes one newborn with the left button held,
 one move per game tick, over balls of each petting region class (4d5bfc cat /
 4d5c60 dog tables), and requires no fault, a petting state (0x34..0x37) and
@@ -19,7 +19,7 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import menu
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.petz.fixture_pets import fixture_pet_path
-from tests.petz.native_application_context import native, application_worker
+from tests.petz.native_application_context import native, application_worker, pair_cheat
 
 FIXTURE = '/tests/petz/native-browser-cheat-fixture.js'
 PAIRS = {'cat': ('Jeep', 'Pouncer'), 'dog': ('Lass', 'Chip')}
@@ -125,8 +125,10 @@ def run(browser, origin, runtime, species):
         if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
         admit(male); admit(female); debug('Pause')
         ids = {r['name']: r['id'] for r in native(page, 'R=>R.cheatOptions.snapshot()')['pets']}
-        cheat = panel(); choose(cheat, 'Pet', ids[female]); choose(cheat, 'Partner', ids[male])
-        act(cheat, 'Make pregnant'); assert 'now pregnant' in cheat.locator('[role=status]').first.inner_text()
+        # Make pregnant has no button in the window; the cheat service takes it (pair_cheat) while the window is open,
+        # as its button did, and Refresh shows the window the pregnancy.
+        cheat = panel(); choose(cheat, 'Pet', ids[female])
+        assert 'now pregnant' in pair_cheat(page, 'make-pregnant', ids[female], ids[male]); act(cheat, 'Refresh')
         count = next(p for p in nat('(R,C)=>C.inspectCheats(R)')['pets'] if p['name'] == female)['offspringCount']
         act(cheat, 'Finish current pregnancy'); dismiss(cheat); debug('Resume')
         wait("(R,C,G,[name,n])=>{const s=C.inspectCheats(R),m=s.rows.find(p=>p.name===name);return m&&!m.pregnant&&m.children===n&&s.scene==='Nursery';}", [female, count])

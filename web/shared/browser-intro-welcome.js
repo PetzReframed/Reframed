@@ -41,7 +41,7 @@ export async function loadIntroChangelog(fetchImpl=globalThis.fetch,warn=(...a)=
  try{const response=await fetchImpl(address,{cache:'no-store'});if(!response.ok)throw Error(`HTTP ${response.status}`);return parseIntroChangelog(await response.text(),warn,name);}
  catch(error){warn(`${name}: cannot read it, so the Welcome page shows no changelog.`,error);return null;}
 }
-// An entry's heading: its date (a day has no summary since 2026-11-21).
+// An entry's heading: its date (a day has no summary).
 export const introDateLine=entry=>entry.date;
 // Port change: no Intro page has a Help button. Control 9 of every Intro page is created hidden and
 // disabled; the Welcome page shows its Discord button in that place (createIntroWelcomeExtension).

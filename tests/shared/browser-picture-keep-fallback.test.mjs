@@ -1,5 +1,5 @@
-// The picture keeper when its worker or the browser's locks cannot be used (web/shared/browser-picture-keep.js, the
-// hardening of 2026-11-22). Stand-in workers and locks: no browser, no wall-clock wait. The pictures are real packages,
+// The picture keeper when its worker or the browser's locks cannot be used (web/shared/browser-picture-keep.js, its
+// hardening). Stand-in workers and locks: no browser, no wall-clock wait. The pictures are real packages,
 // so a job that falls back is seen to be decoded on the calling thread.
 import test from 'node:test';import assert from 'node:assert/strict';
 import {loadBrowserPictureJxl} from '../../web/shared/browser-picture-jxl.js';

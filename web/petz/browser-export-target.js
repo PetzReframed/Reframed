@@ -1,9 +1,9 @@
 // The game a download is made for (port addition): "Petz 5" or "Petz 4", one choice shown in File >
-// Back Up...'s window and in File > Local Files...' toolbar, remembered in this browser (petz-port.export-target).
+// Back Up...'s window and on File > Local Files...' first line, remembered in this browser (petz-port.export-target).
 // "Petz 5" changes nothing: every file is the one the game holds. "Petz 4" gives only what Petz 4 can hold, in the
 // form Petz 4 writes, and names everything else as left out with its reason: a Petz 4 download never holds a file
-// Petz 4 would read wrongly. The study with the evidence is local/petz/export-choice/STUDY.md; the docs say the same
-// (file-storage.md, "Files for Petz 4").
+// Petz 4 would read wrongly, unless the player ticks "Ignore errors" in Local Files (savedPetForPetz4, force). The study with the evidence is local/petz/export-choice/STUDY.md; the docs say the same
+// (petz/interface/file-storage.md, "Files for Petz 4").
 // - A pet. Petz 4 writes LoadInfo version 0xacb0002, Petz 5 0xacb0003. The payload differs in the three places Petz 5's
 //   own reader branches on (native-lnz-aggregate-reading.js, native-petz-info-reading.js,
 //   native-petz-info-tail-reading.js), which Petz 4's writer (PetzInfo::StreamOut 4d65d0, LnzInfo::StreamOut 4c3860 of
@@ -37,6 +37,13 @@
 export const BROWSER_EXPORT_TARGETS=Object.freeze(['petz5','petz4']),BROWSER_EXPORT_TARGET_KEY='petz-port.export-target';
 export const readBrowserExportTarget=storage=>{try{const value=storage?.getItem(BROWSER_EXPORT_TARGET_KEY);return BROWSER_EXPORT_TARGETS.includes(value)?value:'petz5';}catch{return'petz5';}};
 export function writeBrowserExportTarget(storage,target){if(!BROWSER_EXPORT_TARGETS.includes(target))return;try{if(target==='petz5')storage?.removeItem(BROWSER_EXPORT_TARGET_KEY);else storage?.setItem(BROWSER_EXPORT_TARGET_KEY,target);}catch{}}
+// "Ignore errors", the check box under the choice in File > Local Files: a label with its box. It is not kept; every
+// opened window starts with it clear.
+export function createBrowserExportForceCheck(doc,{t}){
+ const label=doc.createElement('label'),box=doc.createElement('input'),text=doc.createElement('span');label.dataset.exportForce='true';label.title=t('exportTarget.force.title');
+ box.type='checkbox';text.textContent=t('exportTarget.force');Object.assign(label.style,{display:'flex',alignItems:'center',gap:'4px'});label.append(box,text);
+ return{element:label,box};
+}
 // The choice as both windows show it: a label with its drop-down. onChange(target) after the choice is kept.
 export function createBrowserExportTargetSelect(doc,{t,storage,onChange=null}){
  const label=doc.createElement('label'),select=doc.createElement('select');label.dataset.exportTarget='true';label.textContent=t('exportTarget.label')+' ';select.className='nd-combo'; //the classic drop-down of the window it stands in (browser-classic-dialog-style.js)
@@ -53,7 +60,7 @@ const PETZ4_BREEDS=Object.freeze({catz:['alley cat','b+w shorthair','bunny','cal
  dogz:['bulldog','chihuahua','dachshund','dalmatian','great dane','labrador','mutt','pig','poodle','scottie','sheepdog']});
 // The garments of Petz 4 (its Resource\Clothes, 168 files): [file name without ".clo", the module's string 1002 (the
 // name of its CLZ resource), the slot numbers of that text's clothing rows]. Made from a Petz 4 installation read as
-// data (file-storage.md, "Files for Petz 4", says how); the test compares it with one when one is there.
+// data (petz/interface/file-storage.md, "Files for Petz 4", says how); the test compares it with one when one is there.
 export const PETZ4_GARMENTS=Object.freeze([
  ["Admiral Hat SouthHost","Clot_HatAdmiralSouthHost",[8]],["Admiral Shirt SouthHost","Clot_ShirtAdmSouthHost",[1]],
  ["Ameoba Pants","Clot_PantsAmeoba",[2]],["Antennae","Clot_HatAntennae",[8]],["Antlers","Clot_HatAntlers",[8]],
@@ -140,13 +147,16 @@ const cstring=(data,at,size)=>{const field=data.subarray(at,at+size),end=field.i
 // browser-local-pet-files.js), in the layout of its version, every count bounded. Answers where the parts are that the
 // two versions differ in: slots (each appearance's clothing slots), litters ([place of Petz 5's count, count, unborn
 // byte]), results (the place of Petz 5's 64 bytes), sires (the breed of each unborn's father), whether it is a dependent
-// newborn or holds newborns, end (the payload's end) and the file's end after its pictures.
+// newborn (own: the pet itself is one) or holds newborns, end (the payload's end) and the file's end after its
+// pictures. For a download made with errors ignored it also answers what such a file leaves out: extra (the span of
+// each litter's unborn after the first), kids ({flag, from, to}: the byte that says the pet holds newborns and the
+// span they take) and picture (where the pet's own picture ends; the newborns' pictures follow it).
 export function readSavedPetSections(data){
  if(!(data instanceof Uint8Array)||data.length<HEADER)refuse('unreadable','header');
  const view=new DataView(data.buffer,data.byteOffset,data.byteLength),version=view.getUint32(0x318,true),old=version===PETZ4;
  if(!old&&version!==PETZ5)refuse('unreadable','version');
  if(((sum16(data.subarray(0,HEADER))-data[0x31c]-data[0x31d])&0xffff)!==view.getUint16(0x31c,true))refuse('unreadable','header checksum');
- let at=HEADER,nodes=0;const found={version,slots:[],litters:[],results:[],sires:[],dependent:false,offspring:false};
+ let at=HEADER,nodes=0;const found={version,slots:[],litters:[],results:[],sires:[],extra:[],dependent:false,own:false,offspring:false,kids:null,picture:0};
  const take=n=>{if(!(n>=0)||at+n>data.length)refuse('unreadable','truncated');const from=at;at+=n;return from;},int=()=>view.getInt32(take(4),true),flag=()=>{const v=data[take(1)];if(v>1)refuse('unreadable','flag');return v;};
  const count=(high=MAX_ROWS,exact=null)=>{const v=int();if(v<0||v>high||exact!==null&&v!==exact)refuse('unreadable','count');return v;};
  const marker=expected=>{const from=take(expected.length);if(expected.some((b,i)=>data[from+i]!==b))refuse('unreadable','marker');},text=()=>{const n=count(MAX_LNZ),from=take(n);return latin(data.subarray(from,from+n));};
@@ -157,65 +167,85 @@ export function readSavedPetSections(data){
  function petzInfo(depth){
   if(depth>1)refuse('unreadable','newborn');
   marker(STATE);take(1+4*8+1+4*8+0x960);take(9*4);take(4);take(6);for(const [n,stride] of [[512,1],[15,4],[512,4]]){count(n,n);take(n*stride);}
-  take(4);marker(STATE);aggregate();marker(STATE);flag();flag();if(flag())found.dependent=true;const unborn=flag();
+  take(4);marker(STATE);aggregate();marker(STATE);flag();flag();if(flag()){found.dependent=true;if(!depth)found.own=true;}const unborn=flag();
   for(let i=count();i>0;i--){take(8);for(let k=0;k<2;k++)take(4*count());}
   take(40*count());genome();
   const place=at,litter=old?unborn:count(4);found.litters.push([place,litter,unborn]);
-  if(unborn){genome();for(let i=0;i<litter;i++)aggregate();found.sires.push(ancestry(0));take(5);}
+  if(unborn){genome();let one=at;for(let i=0;i<litter;i++){aggregate();if(!i)one=at;}if(litter>1)found.extra.push([one,at]);found.sires.push(ancestry(0));take(5);}
   marker(STATE);for(const n of [41,22]){count(n,n);take(n*23);}
   for(let i=count();i>0;i--){take(4*count());take(18);}
   for(let i=count();i>0;i--){take(4*count());take(2);}
   for(let i=0;i<2;i++)take(4*count());
   take(33*count());marker(FAMILY);take(4);ancestry(0);text();text();take(4);for(let i=count();i>0;i--){text();take(4);}
-  let kids=0;if(flag()){found.offspring=true;kids=litter;for(let i=0;i<kids;i++)petzInfo(depth+1);}
+  let kids=0;const mark=at;if(flag()){found.offspring=true;kids=litter;const from=at;for(let i=0;i<kids;i++)petzInfo(depth+1);if(!depth)found.kids={flag:mark,from,to:at};}
   found.results.push(at);if(!old)take(RESULTS);take(13);for(let i=0;i<3;i++)take(24*count());
   return kids;
  }
  const kids=petzInfo(0);found.end=at;
  if(sum16(data.subarray(HEADER,at))!==view.getUint16(0x31e,true))refuse('unreadable','payload checksum');
- marker(PICTURE);for(let i=0;i<=kids;i++)take(count(MAX_PICTURE));
+ marker(PICTURE);for(let i=0;i<=kids;i++){take(count(MAX_PICTURE));if(!i)found.picture=at;}
  if(at!==data.length)refuse('unreadable','bytes after the picture');
  return found;
 }
-// The garments a Petz 5 pet wears that Petz 4 could not put on, by file name. A filled slot is the record the game
-// writes (its own number, the two paths, zeros after each); anything else is not a pet the game wrote.
+// The garments a Petz 5 pet wears that Petz 4 could not put on: [the slot's place, the file name]. A filled slot is the
+// record the game writes (its own number, the two paths, zeros after each); anything else is not a pet the game wrote.
 function garmentsNotInPetz4(data,slots){
- const names=new Set(),view=new DataView(data.buffer,data.byteOffset,data.byteLength);
+ const worn=[],view=new DataView(data.buffer,data.byteOffset,data.byteLength);
  const field=(at,size)=>{const part=data.subarray(at,at+size),end=part.indexOf(0);return end<1||part.subarray(end).some(b=>b!==0)?null:latin(part.subarray(0,end));};
  for(const start of slots)for(let i=0;i<SLOTS5/SLOT;i++){
   const at=start+i*SLOT;if(data.subarray(at,at+SLOT).every(b=>b===0))continue;
   const file=/^\\Resource\\Clothes\\([^\\]+)\.clo$/i.exec(field(at+4,64)??'')?.[1],text=field(at+0x44,128);
   if(!file||!text||view.getInt32(at,true)!==i)refuse('unreadable','clothing slot');
   const garment=GARMENTS.get(file.toLowerCase());
-  if(!garment||garment[0]!==text.toLowerCase()||!garment[1].includes(i))names.add(file);
+  if(!garment||garment[0]!==text.toLowerCase()||!garment[1].includes(i))worn.push([at,file]);
  }
- return[...names];
+ return worn;
 }
-// A saved pet as Petz 4 writes it: {bytes, lost}. lost: 'scores' when the pet had mini-game scores or a runaway
-// record, which a Petz 4 file does not hold. A pet Petz 4 could not hold as it is throws ExportTargetError.
-export function savedPetForPetz4(data){
+// A saved pet as Petz 4 writes it: {bytes, lost, ignored}. lost: 'scores' when the pet had mini-game scores or a
+// runaway record, which a Petz 4 file does not hold. A pet Petz 4 could not hold as it is throws ExportTargetError.
+// force (Local Files' "Ignore errors"): such a pet is written all the same, in Petz 4's layout, and ignored lists what
+// was passed over, [{code, detail}]:
+// - breed: the file names its breed file, or an unborn's father's, as it did. Petz 4 needs that file to load the pet.
+// - dressed: the garments Petz 4 could not put on are left off (their slots are empty); the others stay.
+// - litter: the first unborn is kept, the form Petz 4 writes; the others are not in the file.
+// - newborn: the pet is written as one that holds no newborns; they and their pictures are not in the file.
+// - dependent: the pet is itself a newborn that depends on its mother; it is written as it is.
+// A file that does not read as a pet, and a pet marked as carrying with a litter of none, are refused even so.
+// Not established: what Petz 4 does with a file made this way.
+export function savedPetForPetz4(data,{force=false}={}){
  const found=readSavedPetSections(data);
- if(found.version===PETZ4)return{bytes:data,lost:[]};
+ if(found.version===PETZ4)return{bytes:data,lost:[],ignored:[]};
+ const ignored=[],fault=(code,detail='')=>{if(!force)refuse(code,detail);ignored.push({code,detail:String(detail)});};
  const path=/^\\Resource\\(Catz|Dogz)\\([^\\]+)\.(cat|dog)$/i.exec(cstring(data,0x202,260)),folder=path?.[1].toLowerCase();
- if(!path||(folder==='catz')!==(path[3].toLowerCase()==='cat')||!PETZ4_BREEDS[folder].includes(path[2].toLowerCase()))refuse('breed',cstring(data,0x102,256));
- for(const sire of found.sires)if(!PETZ4_BREEDS[folder].includes(sire.toLowerCase()))refuse('breed',sire);
- if(found.dependent||found.offspring)refuse('newborn');
- if(found.litters.some(([,litter,unborn])=>litter!==unborn))refuse('litter');
- const worn=garmentsNotInPetz4(data,found.slots);if(worn.length)refuse('dressed',worn.join(', '));
- const cuts=[...found.slots.map(at=>[at+SLOTS4,at+SLOTS5]),...found.litters.map(([at])=>[at,at+4]),...found.results.map(at=>[at,at+RESULTS])].sort((a,b)=>a[0]-b[0]);
- const lost=found.results.some(at=>data.subarray(at,at+RESULTS).some(b=>b!==0))?['scores']:[];
+ if(!path||(folder==='catz')!==(path[3].toLowerCase()==='cat')||!PETZ4_BREEDS[folder].includes(path[2].toLowerCase()))fault('breed',cstring(data,0x102,256));
+ else for(const sire of found.sires)if(!PETZ4_BREEDS[folder].includes(sire.toLowerCase())){fault('breed',sire);break;}
+ if(found.dependent||found.offspring){if(!force)refuse('newborn');if(found.own)fault('dependent');if(found.offspring)fault('newborn');}
+ // The newborns a forced file leaves out and the unborn after a litter's first: nothing inside those spans is judged.
+ const kids=found.kids?[found.kids.from,found.kids.to]:[0,0],kept=at=>(at<kids[0]||at>=kids[1])&&!found.extra.some(([from,to])=>at>=from&&at<to);
+ const carried=found.litters.filter(([at])=>kept(at));
+ if(carried.some(([,litter,unborn])=>litter!==unborn)){if(!force||carried.some(([,litter,unborn])=>unborn&&!litter))refuse('litter');if(found.extra.some(([at])=>at<kids[0]||at>=kids[1]))fault('litter');}
+ const worn=garmentsNotInPetz4(data,found.slots).filter(([at])=>kept(at));if(worn.length)fault('dressed',[...new Set(worn.map(([,file])=>file))].join(', '));
+ // What a forced file changes is changed in a copy: the garments left off are empty slots (zeros), and the byte that
+ // says the pet holds newborns is 0.
+ const source=ignored.length?data.slice():data;if(ignored.length){for(const [at] of worn)source.fill(0,at,at+SLOT);if(found.kids)source[found.kids.flag]=0;}
+ const spans=[...found.slots.map(at=>[at+SLOTS4,at+SLOTS5]),...found.litters.map(([at])=>[at,at+4]),...found.results.map(at=>[at,at+RESULTS]),...found.extra,...(found.kids?[kids,[found.picture,data.length]]:[])].sort((a,b)=>a[0]-b[0]||b[1]-a[1]),cuts=[];
+ for(const span of spans)if(!cuts.length||span[0]>=cuts.at(-1)[1])cuts.push(span); //a span inside one already taken out goes with it
+ const lost=found.results.some(at=>kept(at)&&data.subarray(at,at+RESULTS).some(b=>b!==0))?['scores']:[];
  const out=new Uint8Array(data.length-cuts.reduce((n,[from,to])=>n+to-from,0)),view=new DataView(out.buffer);let to=0,from=0;
- for(const [start,end] of [...cuts,[data.length,data.length]]){out.set(data.subarray(from,start),to);to+=start-from;from=end;}
- view.setUint32(0x318,PETZ4,true);view.setUint16(0x31e,sum16(out.subarray(HEADER,found.end-(data.length-out.length))),true);
+ for(const [start,end] of [...cuts,[data.length,data.length]]){out.set(source.subarray(from,start),to);to+=start-from;from=end;}
+ view.setUint32(0x318,PETZ4,true);view.setUint16(0x31e,sum16(out.subarray(HEADER,found.end-cuts.reduce((n,[from,to])=>from<found.end?n+to-from:n,0))),true);
  view.setUint16(0x31c,0,true);view.setUint16(0x31c,sum16(out.subarray(0,HEADER)),true);
- return{bytes:out,lost};
+ return{bytes:out,lost,ignored};
 }
-// File > Local Files...' Download for the chosen game. folder: the window's folder ('petz', 'songz', ...).
-export function exportTargetFile(target,folder,file){
+// File > Local Files...' Download for the chosen game. folder: the window's folder ('petz', 'songz', ...). force: the
+// window's "Ignore errors". A pet is then written although Petz 4 could not hold it as it is (savedPetForPetz4), and a
+// file of a kind Petz 4 has no form of is given as this game holds it; ignored on the answer lists what was passed over.
+export function exportTargetFile(target,folder,file,{force=false}={}){
  if(target!=='petz4')return file;
- if(folder==='petz')return{...file,bytes:savedPetForPetz4(file.bytes).bytes};
+ if(folder==='petz'){const made=savedPetForPetz4(file.bytes,{force});return made.ignored.length?{...file,bytes:made.bytes,ignored:made.ignored}:{...file,bytes:made.bytes};}
  if(folder==='songz')return file;
- return refuse('kind',folder);
+ if(!force)return refuse('kind',folder);
+ return file&&{...file,ignored:[{code:'kind',detail:folder}]};
 }
 // File > Back Up... for Petz 4: one ZIP in the folders of a Petz 4 installation (Adopted Petz, PetzPix,
 // Resource\Songz), for the player to copy there. It has no backup.json: this game does not restore it. The stores are

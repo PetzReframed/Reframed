@@ -13,5 +13,5 @@ export const fixtureAssert={
  notEqual(a,b,message){if(Object.is(a,b))fail(message||'Expected different values');},
  deepEqual(a,b,message){if(!same(a,b))fail(message||'Expected deeply equal values');},
  notDeepEqual(a,b,message){if(same(a,b))fail(message||'Expected deeply different values');},
- throws(work,pattern){let caught;try{work();}catch(error){caught=error;}if(!caught||!pattern.test(String(caught.message)))fail(`Expected exception matching ${pattern}; got ${caught}`);},
+ throws(work,pattern,message){let caught;try{work();}catch(error){caught=error;}if(!caught||!pattern.test(String(caught.message)))fail(message||`Expected exception matching ${pattern}; got ${caught}`);},
 };

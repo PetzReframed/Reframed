@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createOddballzPlaypen,createOddballzSurface,oddballzSurfaceRgba,oddballzPackedPalette} from '../../web/oddballz/playpen.js';
+import {createOddballzPlaypen,createOddballzSurface,oddballzSurfaceRgba,oddballzPackedPalette,updateOddballzShownPicture} from '../../web/oddballz/playpen.js';
 import {loadOddballzPlaypen} from '../../web/oddballz/bundle.js';
 import {bindOddballzCreatureProfiles,bindOddballzGeneralOptions,mountOddballzPage,mountOddballzPlaypen,oddballzBundleNotice} from '../../web/oddballz/app.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
@@ -23,6 +23,39 @@ test('RGBA conversion can fill an existing offset view without allocating a repl
  assert.deepEqual([...storage.subarray(0,4),...storage.subarray(20)],Array(8).fill(71));
  surface.pixels.set([255,128,1,0]);out.fill(0);
  assert.equal(oddballzSurfaceRgba(surface,rgb,out),out);assert.deepEqual(out,expected(surface.pixels));
+});
+
+// The page's paint (app.js) puts on the canvas only what a new picture changed, found by updateOddballzShownPicture four
+// pixels at a time. Against the comparison of every pixel's colour it replaced: the same words and the same box, over
+// odd and even widths, a palette whose colours are all different and one where many indices share a colour, changes
+// anywhere in a row or none, a run to the picture's end, and pictures that do not start on a four-byte boundary.
+test('the part of a new picture that changed is found as comparing every pixel would find it',()=>{
+ let seed=11;const random=()=>{seed=(Math.imul(seed,1103515245)+12345)>>>0;return seed/2**32;};
+ const everyPixel=(pixels,words,palette,width,height)=>{
+  let left=width,right=0,top=height,bottom=0;
+  for(let y=0;y<height;y++){
+   const row=y*width,end=row+width;let first=row,last=end;
+   while(first<end&&words[first]===palette[pixels[first]])first++;
+   if(first===end)continue;
+   while(last>first+1&&words[last-1]===palette[pixels[last-1]])last--;
+   for(let i=first;i<last;i++)words[i]=palette[pixels[i]];
+   left=Math.min(left,first-row);right=Math.max(right,last-row);top=Math.min(top,y);bottom=y+1;
+  }
+  return top<height?[left,top,right,bottom]:null;
+ };
+ for(const [width,height] of [[1,1],[3,2],[4,4],[5,3],[37,11],[64,9],[375,7],[1280,3]])for(const shared of [false,true]){
+  const palette=Uint32Array.from({length:256},(_,i)=>(shared?(i%7)*0x10101:i*0x10307)+0xff000000);
+  const shown=Uint8Array.from({length:width*height},()=>Math.floor(random()*256)),words=Uint32Array.from(shown,p=>palette[p]),wordsBefore=words.slice();
+  for(let round=0;round<40;round++){
+   let pixels=shown.slice();
+   for(let n=[0,1,3,width*height][round%4];n>0;n--)pixels[Math.floor(random()*pixels.length)]=Math.floor(random()*256);
+   if(round%5===4)pixels.fill(Math.floor(random()*256),Math.floor(random()*pixels.length));
+   if(round%3===2){const backing=new Uint8Array(pixels.length+1);backing.set(pixels,1);pixels=backing.subarray(1);}
+   const expected=everyPixel(pixels,wordsBefore,palette,width,height),box=updateOddballzShownPicture(pixels,shown,words,palette,width,height);
+   assert.deepEqual(box,expected,`${width} by ${height}, ${shared?'shared colours':'one colour an index'}, round ${round}`);
+   assert.deepEqual(words,wordsBefore);assert.deepEqual(shown,Uint8Array.from(pixels));
+  }
+ }
 });
 
 test('RGBA conversion retains independent default outputs and all palette entries',()=>{
@@ -1305,7 +1338,7 @@ test('the playpen counts its updates by Game Speed, the original\'s 54.925 ms by
  gameSpeed.choose('timer');f.callbacks.shift()(85);assert.equal(f.canvas.dataset.updates,'2');
 });
 
-// The hardening of 2026-11-22: a start that throws before the playpen's own failure path (nothing known does) is said
+// The load hardening: a start that throws before the playpen's own failure path (nothing known does) is said
 // in the failure window like any other, and the page does not stay on its loading line.
 test('an Oddballz start that throws before the playpen can report it still opens the failure window with the reason',async()=>{
  const status=async()=>({ok:true,json:async()=>({format:'oddballz-status-v1',milestone:6,milestones:12,name:'Hatching and hands'})});

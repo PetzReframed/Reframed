@@ -17,7 +17,7 @@ import {skinBmp,wav} from './local-files-fixture.mjs';
 import {buildEditorPlayscene,playsceneImaWave} from './playscene-fixture.mjs';
 import {gameFile,gameFilesAvailable} from './game-files.mjs';
 // A player's container file (a breed module, an Editor playscene) kept as a form (web/petz/browser-container-form.js;
-// docs converted-formats.md, "Containers"): the browser's form writer, the forms of containers made here, and Local
+// docs formats/converted-formats.md, "Containers"): the browser's form writer, the forms of containers made here, and Local
 // Files' breed files over a small in-memory model of IndexedDB, with a keeper that packs on the calling thread. Every
 // container is made here; the breed files of the store's tests are made from the shipped Calico by the fixture.
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');

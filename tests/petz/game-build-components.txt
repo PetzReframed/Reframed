@@ -90,6 +90,8 @@ tests/petz/browser-grow-while-away.test.mjs
 tests/petz/native-behavior-options.test.mjs
 tests/petz/native-behavior-options-started.test.mjs
 tests/petz/browser-behavior-panel.test.mjs
+tests/petz/browser-breed-options.test.mjs
+tests/petz/browser-breed-panel.test.mjs
 tests/petz/browser-cheat-room-items.test.mjs
 tests/petz/browser-cheat-room-items-panel.test.mjs
 tests/petz/native-arabia-host-gift-chance.test.mjs
@@ -616,7 +618,16 @@ tests/oddballz/oddballz-units-play.test.mjs
 tests/oddballz/oddballz-units-page.test.mjs
 tests/oddballz/oddballz-egg-copies.test.mjs
 tests/oddballz/oddballz-egg-copies-stage.test.mjs
+tests/oddballz/oddballz-toy-copies.test.mjs
+tests/oddballz/oddballz-toy-copies-stage.test.mjs
+tests/oddballz/oddballz-units-view-identity.test.mjs
+tests/oddballz/oddballz-pop-box-copies.test.mjs
+tests/oddballz/oddballz-checkpoint-one-transaction.test.mjs
+tests/oddballz/oddballz-units-shared-parts.test.mjs
+tests/oddballz/oddballz-units-shared-parts-stage.test.mjs
 tests/petz/browser-name-tags-option.test.mjs
 tests/petz/browser-pet-name-tags.test.mjs
 tests/petz/browser-name-tag-frames.test.mjs
 tests/petz/native-family-room-watch-fire-execute.test.mjs
+tests/petz/native-update-session-fingerprint.test.mjs
+tests/petz/test-pet-names.test.mjs

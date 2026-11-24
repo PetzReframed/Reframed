@@ -14,7 +14,7 @@ import {createNativeLnzTextOutput} from './native-lnz-text-output.js';
 // pet's stored LnZ seed, so a look survives saving. native-lnz-sections.js supplies
 // the merged text to a BN.lnz read, but a saved pet's own LnZ text comes first, so
 // bunnies made before keep their fur. The module bytes stay untouched.
-// Since 2026-11-23 a new bunny is one of these looks (white, albino, brown) or has a coat (native-bunny-coats.js):
+// A new bunny is one of these looks (white, albino, brown) or has a coat (native-bunny-coats.js):
 // a seed that is a coat code gets BN.lnz as that coat instead of the merged text.
 import {decodeNativeBase64} from './native-base64.js';
 import {NativeRandom} from './goal-selection.js';

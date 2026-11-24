@@ -1,4 +1,4 @@
-// What the game needs from a browser, checked before the heavy load (port addition; browser-dependencies.md has the
+// What the game needs from a browser, checked before the heavy load (port addition; setup/browser-dependencies.md has the
 // table). One file serves three callers, so it is a plain script in old syntax (no modules, no optional chaining):
 // index.html loads it before the game's modules, so that a browser which cannot even read those modules still gets a
 // message instead of an endless "Loading"; the game page imports it for the check at Run; diagnostics.html lists it.

@@ -17,8 +17,9 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
 from tests.petz.native_dialog_geometry import check_dialog_geometry
 from tests.petz.check_browser_native_goto import AREA, BUTTON
+from tests.petz.built_pets import names
 
-NAMES = ['Alpha', 'Bravo', 'Charlie', 'Delta']
+ROLES = ('adopted', 'secondAdopted', 'thirdAdopted', 'fourthAdopted')  # the pets adopted here (tests/petz/test-pets.js ADOPTION_NAMES)
 
 
 def main():
@@ -45,6 +46,7 @@ def main():
 
 
 def run(browser, origin, runtime):
+    NAMES = [names()[role] for role in ROLES]
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     page = context.new_page()
     errors = []
@@ -165,7 +167,7 @@ def run(browser, origin, runtime):
     adoption_center()
     fill(1)
     second, _ = adopt(NAMES[2:3])
-    assert native(page, "R=>R.owners.world.global66aa04") == 3 and second == ['Charlie'], second
+    assert native(page, "R=>R.owners.world.global66aa04") == 3 and second == NAMES[2:3], second
     adoption_center()
     fill(1)
     decisions = []
@@ -185,7 +187,7 @@ def run(browser, origin, runtime):
     assert details['names'] == NAMES[:3], details
     assert details['shownCells'] == [1150, 1151, 1152] and details['shownTexts'] == [1161, 1166], details
     assert all(colors > 8 for colors in details['portraitColors']), details
-    assert decisions[0] == '2' and '1' in decisions and third == ['Delta'], (decisions, third)
+    assert decisions[0] == '2' and '1' in decisions and third == NAMES[3:4], (decisions, third)
     assert native(page, "R=>R.owners.world.global66aa04") == 4
     wait(20)
     heads = page.evaluate("async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>f.name).sort();}finally{store.close();}}")

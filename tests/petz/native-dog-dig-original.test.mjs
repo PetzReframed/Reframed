@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installOriginalScene} from './native-scene-travel-fixture.js';
 import {createNativeOberonInitialization} from '../../web/petz/native-oberon-initialization.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
@@ -41,7 +42,7 @@ import {createNativePetContainerSelection} from '../../web/petz/native-pet-conta
 // (5285b0) still asks the dog to face the hole within 32; with Plan 21's
 // mode-4 aim rate 100 (526010) a dog that starts beside that edge point
 // circles it.
-const DOG={primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`};
+const DOG={primaryPet:BUILT_PETS.maleDog};
 const ansiName=value=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).concat(0));
 const BEACH_TOYS=['Beach Ball','Fish Bone','Stick','Hermit Crab','Green Shell','Purple Shell','Red Shell','White Shell','Green Flying Disk','Red Boomerang','Driftwood','Plate of Leftovers','Catz Plush','Dogz Plush'];
 function closeCase(owners,kase){

@@ -26,6 +26,7 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_rehoming import start,adopt
 from tests.petz.native_application_context import native
+from tests.petz.built_pets import names
 
 FOLD=6
 CASE="""R=>{const{world,heap,windows}=R.owners,a=world.global66ab54,s=a.execution,b=heap.bytes(a,0x3c74+6*16,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(world.getShlGlobals().field540),r=client.getBoundingClientRect();
@@ -47,7 +48,7 @@ def serve():
 
 def run(browser,origin,runtime,out,result):
  context=browser.new_context(viewport={'width':1200,'height':900});page,errors,poll,tick=start(context,origin,runtime)
- adopt(page,poll,tick,'Calico','Biscuit','Owner Alpha');page.mouse.move(600,60);page.wait_for_timeout(1000)
+ adopt(page,poll,tick,'Calico',names()['adopted'],'Owner Alpha');page.mouse.move(600,60);page.wait_for_timeout(1000)
  wait=lambda n:poll("t=>entryModule.applicationSession.snapshot().application.tick>=t",tick()+n)
  case=lambda:native(page,CASE)
  def settled():

@@ -73,6 +73,7 @@ from tests.petz.check_browser_native_import_skin import STATE as SKIN
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_mods import SONGS, SKINS, JUKEBOX
 from tests.petz.check_browser_custom_breeds import build as build_breed, build_palette, STORED_PETS
+from tests.petz.built_pets import names
 from tests.petz.check_browser_native_photo_formats import FREE, SLOT_TAKEN
 from tests.petz.check_browser_native_pigs_bunnies import press_adoption
 from tests.petz.native_application_context import wait_native
@@ -687,14 +688,29 @@ def run(browser, origin, runtime, out, fixtures, served):
             g.button('Download').click()
         assert Path(pending.value.path()).read_bytes() == data['Sunset.bmp']
         g.settle()
-        # The game a download is made for, at the toolbar's right end: Petz 5 unless chosen. With Petz 4 a skin, which
-        # Petz 4 has no form of, is refused with the reason; the choice is then put back.
-        choice = panel.locator('[data-local-files-toolbar] label[data-export-target] select')
-        assert choice.evaluate('s=>[s.value,[...s.options].map(o=>o.textContent),s.closest("label")===s.closest("[data-local-files-toolbar]").lastElementChild]') == ['petz5', ['Petz 5', 'Petz 4'], True]
-        choice.select_option('petz4'); g.button('Download').click(); g.settle()
+        # The game a download is made for, at the first line's right end: Petz 5 unless chosen. Under it, at the
+        # toolbar's right end, "Ignore errors", greyed while the game is Petz 5. With Petz 4 a skin, which Petz 4 has
+        # no form of, is refused with the reason; with the box ticked it is downloaded as it is, and the status line
+        # says so. The choice is then put back.
+        choice = panel.locator('[data-local-files-top] label[data-export-target] select')
+        assert choice.evaluate('s=>[s.value,[...s.options].map(o=>o.textContent),s.closest("label")===s.closest("[data-local-files-top]").lastElementChild]') == ['petz5', ['Petz 5', 'Petz 4'], True]
+        ignore = panel.locator('[data-local-files-toolbar] label[data-export-force] input')
+        placed = ignore.evaluate('''b=>{const l=b.closest("label"),s=document.querySelector("[data-local-files-top] label[data-export-target]").getBoundingClientRect(),r=l.getBoundingClientRect();
+          return [l===l.closest("[data-local-files-toolbar]").lastElementChild,l.textContent,b.checked,b.disabled,r.top>=s.bottom-1,Math.abs(r.right-s.right)<=2]}''')
+        assert placed == [True, 'Ignore errors', False, True, True, True], placed
+        choice.select_option('petz4'); assert ignore.is_enabled()
+        g.button('Download').click(); g.settle()
         refusal = panel.locator('[data-local-files-status]')
         assert refusal.get_attribute('data-code') == 'petz4-kind' and 'Petz 4 has no file of this kind' in refusal.inner_text(), (refusal.get_attribute('data-code'), refusal.inner_text())
-        choice.select_option('petz5'); assert page.evaluate("()=>localStorage.getItem('petz-port.export-target')") is None
+        ignore.check()
+        with page.expect_download(timeout=30000) as pending:
+            g.button('Download').click()
+        assert Path(pending.value.path()).read_bytes() == data['Sunset.bmp']
+        g.settle()
+        said = panel.locator('[data-local-files-status]')
+        assert said.get_attribute('data-code') is None and 'errors ignored' in said.inner_text() and 'Petz 4 has no file of this kind' in said.inner_text(), said.inner_text()
+        ignore.uncheck()
+        choice.select_option('petz5'); assert ignore.is_disabled() and page.evaluate("()=>localStorage.getItem('petz-port.export-target')") is None
         g.settle()
         # A file dropped on the window is added like an uploaded one.
         assert page.evaluate(DROP, {'name': 'Dropped Skin.bmp', 'bytes': list(data['Sunset.bmp'][:54]), 'fill': len(data['Sunset.bmp']) - 54}) is False, 'the drop is taken by the window'
@@ -978,7 +994,7 @@ def run(browser, origin, runtime, out, fixtures, served):
         assert [(d['fileName'], d['paletteFound']) for d in held['mounted']] == [('Hexcat.cat', True)] and held['failed'] == [], held
         travel(page, other.poll, other.tick, 'global66ab54', 0x3ca4, 'Adoption Center')
         other.wait(30)
-        adopt_breed(other, 'Hexcat', 'Hexa')
+        adopt_breed(other, 'Hexcat', names()['adopted'])
         assert native(page, AREA) == 'Family Room' and len(page.evaluate(STORED_PETS)) == 1
         other.open()
         other.folder('catz')

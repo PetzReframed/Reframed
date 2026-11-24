@@ -107,12 +107,37 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
   };
   request.onerror=()=>reject(request.error);
  });
+ // Slot rows put by a transaction that was aborted: what slotRows (below) holds of them may not be what is stored.
+ const doubted=new Set();
+ // A transaction with its own notes: the slot rows it merged (rows: a second merge of a row in one transaction starts
+ // from the first) and those it put (puts). settled is called once it ends, with the error of an abort.
+ function begin(mode,settled){
+  const tx=db.transaction(STORE,mode),own={tx,store:tx.objectStore(STORE),rows:new Map(),puts:new Set()};
+  tx.oncomplete=()=>{for(const id of own.puts)doubted.delete(id);settled();};
+  tx.onabort=()=>{for(const id of own.puts)doubted.add(id);settled(tx.error??Error('Oddballz storage transaction aborted.'));};
+  tx.onerror=()=>{};
+  return own;
+ }
+ // The transaction of together() while its work runs: made at the first write that joins it, or before that when a
+ // hidden or leaving page makes another transaction first (run).
+ let group=null;
  // commitNow: every request was issued by work itself, so the transaction is asked to commit at once instead of
  // after its requests' callbacks (a page that is leaving runs no later task).
- const run=(mode,work,commitNow=false)=>new Promise((resolve,reject)=>{
-  const tx=db.transaction(STORE,mode);let request;
-  tx.oncomplete=()=>resolve(request?.result);tx.onabort=()=>reject(tx.error??Error('Oddballz storage transaction aborted.'));tx.onerror=()=>{};
-  try{request=work(tx.objectStore(STORE));if(commitNow)tx.commit?.();}catch(error){tx.abort();reject(error);}
+ // joins: a write that shares the transaction of together() while that call's work runs, when both commit alike. A
+ // write that throws while it issues its requests aborts the transaction it is in, shared or not.
+ const run=(mode,work,commitNow=false,joins=false)=>new Promise((resolve,reject)=>{
+  let request;
+  const settle=error=>error?reject(error):resolve(request?.result);
+  const open=group&&!group.dead?group:null,shared=joins&&open?.commitNow===commitNow?open:null;
+  // The shared transaction is made before any transaction of its own that is made while a hidden or leaving page's
+  // together() runs (a guarded option row, which waits for its read). A store's transactions run in the order they
+  // were made, and one that waits for a handler never ends on a page that is torn down: made behind it, the shared
+  // transaction would be lost with it although its commit was asked for.
+  if(shared||open?.commitNow)open.own??=begin('readwrite',error=>{for(const waiting of open.waiting)waiting(error);});
+  if(shared)shared.waiting.push(settle);
+  const own=shared?shared.own:begin(mode,settle);
+  try{request=work(own.store,own);if(commitNow&&!shared)own.tx.commit?.();}
+  catch(error){if(shared)shared.dead=true;own.tx.abort();reject(error);}
  });
  // What this playpen last saw or successfully submitted, independently of
  // what other connections may have committed since. Never alias the live Cat.
@@ -141,12 +166,15 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
    else if(known&&!samePaintLayout(known,paintBallIds))paintLayouts.set(paintStem,null);
   }
  }
+ const refuseUnreadable=id=>{if(unreadableSlots.has(id))throw Error('The saved row '+id+' cannot be read, so it is left as it is.');};
  // immediate (a write made while the page leaves): the row is put by this call, merged into the row this connection
  // last read or wrote. A request's success handler is a later task, which a page being torn down never runs: a put
  // issued there is lost, and with it the visit's age. Rows another tab wrote to the same slot since are not seen.
- function mergeSlotRows(store,tray,slot,rows,checkpoint=false,acceptMerged,immediate=false){
-  const id='slider/'+tray+'/'+slot;
-  if(unreadableSlots.has(id))throw Error('The saved row '+id+' cannot be read, so it is left as it is.');
+ // own: the transaction (begin). A row an aborted transaction put is put again by the next immediate merge, changed
+ // or not: slotRows took that transaction's values when it merged, so they no longer count as a change.
+ function mergeSlotRows(own,tray,slot,rows,checkpoint=false,acceptMerged,immediate=false){
+  const id='slider/'+tray+'/'+slot,{store}=own;
+  refuseUnreadable(id);
   const merge=stored=>{
    const merged=new Map(stored),changes=new Map(rows),prefix=tray+'/'+slot+'/';
    const changed=key=>!merged.has(key)||seenIntegers.get(prefix+key)!==changes.get(key);
@@ -158,12 +186,12 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
     if(!merged.has(key)||merged.get(key)!==value){merged.set(key,value);dirty=true;}
    }
    if(acceptMerged&&!acceptMerged(merged))return;
-   slotRows.set(id,merged);
-   if(dirty)store.put({id,values:[...merged]});
+   slotRows.set(id,merged);own.rows.set(id,merged);
+   if(dirty||immediate&&doubted.has(id)){store.put({id,values:[...merged]});own.puts.add(id);}
   };
   if(immediate){merge(slotRows.get(id));return;}
   const read=store.get(id);
-  read.onsuccess=()=>merge(read.result?.values);
+  read.onsuccess=()=>merge(own.rows.get(id)??read.result?.values);
  }
  return Object.freeze({
   // The version record says what wrote this database: the storage format and the milestone of the page.
@@ -266,7 +294,7 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
      }else put();
     }
     return read;
-   },commitNow);
+   },commitNow,true);
    // Publish our Shelf and tray baselines only after IndexedDB commits the write.
    // A rejected transaction or a comparison that observed a peer owns none.
    if(shelfWrite)committedShelf=shelfWrite;
@@ -287,7 +315,7 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
     store.put({id,names:[...merged]});
    };
   }),
-  // A build before 2026-11-22 kept the songs a player added to the Pop Box in one row here, 'pop-box/imports': a Map
+  // An earlier build kept the songs a player added to the Pop Box in one row here, 'pop-box/imports': a Map
   // of '\songs\<name>' to the WAV file as a Blob. They are kept in the Local Files store now (local-files-runtime.js),
   // which moves each song there and, once its copy is verified, takes it out of this row with this call: one
   // transaction, which removes the name only while the row still holds a file of that size under it, and deletes the
@@ -315,16 +343,16 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
    if(!changes.size&&name===undefined)return;
    const editsDate=changes.has(55)||changes.has(56)||changes.has(57);
    let invalidDate=false,visitDate;
-   await run('readwrite',store=>{
+   await run('readwrite',(store,own)=>{
     const saveName=()=>{if(name!==undefined)store.put({id:'egg-name/'+tray+'/'+slot,text:name});};
     if(!editsDate){
-     if(changes.size)mergeSlotRows(store,tray,slot,changes);
+     if(changes.size)mergeSlotRows(own,tray,slot,changes);
      saveName();
      return;
     }
     // Check the latest committed slot inside the write transaction before
     // queuing either record. A peer can have changed the omitted date words.
-    mergeSlotRows(store,tray,slot,changes,false,merged=>{
+    mergeSlotRows(own,tray,slot,changes,false,merged=>{
      invalidDate=!possibleOddballzVisitDate(merged);
      if(!invalidDate){
       visitDate=[55,56,57].filter(id=>merged.has(id)).map(id=>[id,merged.get(id)]);
@@ -347,7 +375,16 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
    const changes=new Map(values);
    if(!changes.size&&brain==null&&paint==null&&!newEggSlots.length)return;
    if(brain)brain=structuredClone(brain); // Owned while the transaction waits for an earlier writer.
-   await run('readwrite',store=>{
+   // The slot rows this save merges into, each [tray, slot, rows, checkpoint]. One that cannot be read refuses the
+   // save before any request is issued, so a save in a shared transaction (together) fails by itself.
+   const slots=[];
+   for(const egg of newEggSlots){
+    if(egg.tray===tray&&egg.slot===slot)changes.set(137,0);
+    else slots.push([egg.tray,egg.slot,[[137,0]],false]);
+   }
+   if(changes.size)slots.push([tray,slot,changes,true]);
+   for(const [eggTray,eggSlot] of slots)refuseUnreadable('slider/'+eggTray+'/'+eggSlot);
+   await run('readwrite',(store,own)=>{
     if(brain!=null){
      const id='brain/'+code;
      const merge=stored=>{
@@ -371,14 +408,24 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
       };
      }
     }
-    for(const egg of newEggSlots){
-     if(egg.tray===tray&&egg.slot===slot)changes.set(137,0);
-     else mergeSlotRows(store,egg.tray,egg.slot,[[137,0]],false,undefined,immediate);
-    }
-    if(changes.size)mergeSlotRows(store,tray,slot,changes,true,undefined,immediate);
-   },immediate);
+    for(const [eggTray,eggSlot,rows,checkpoint] of slots)mergeSlotRows(own,eggTray,eggSlot,rows,checkpoint,undefined,immediate);
+   },immediate,true);
    remember({tray,slot,values:changes,code,brain,paintStem,paint});
    for(const egg of newEggSlots)remember({...egg,values:[[137,0]]});
+  },
+  // One transaction for every creature save and option write issued while work runs (app.js: the page's checkpoint
+  // with the unfinished saves it tries again): each write merges and guards as it does alone, and they are stored
+  // together or not at all. An abort rejects every one of them and leaves the stored rows as they were. immediate
+  // says how those writes commit (a leaving or hidden page). A write that commits otherwise takes a transaction of
+  // its own, as before: on a leaving page that is a guarded option row, which must wait for its read, and whose
+  // transaction is made after the shared one (run), so that the shared one never waits behind it. Each brain
+  // and each coat is expected once among the writes (app.js keeps the unfinished saves apart); two saves of one
+  // slot's rows are merged one into the other. Nothing is opened when no write is issued. Answers what work answers.
+  together(work,{immediate=false}={}){
+   if(group)return work();
+   const mine=group={own:null,waiting:[],commitNow:immediate,dead:false};
+   try{return work();}
+   finally{group=null;if(immediate&&mine.own&&!mine.dead)mine.own.tx.commit?.();}
   },
   // Port addition (egg-copies.js): the list of egg copies, the text of 'toy/203', replaced in one transaction with
   // the rows of the copies it makes or deletes taken out (clear: each {tray, slot (from 0), key}): the slot's values
@@ -588,7 +635,7 @@ export async function cachedOddballzPortrait(stem,generate,signal,indexedDB){
   }catch{return signal?.aborted?null:display;}
  }finally{db?.close();}
 }
-// A build before 2026-11-22 kept the eggs a player installed from prepared packs in this database, one 'base/<SHA-256>'
+// An earlier build kept the eggs a player installed from prepared packs in this database, one 'base/<SHA-256>'
 // row per served manifest listing the packs and one Blob per file. Every egg ships now and no start reads it, so it is
 // deleted once every egg it names is shipped (shipped: the codes the served bundle hatches); a pack of another egg is
 // left alone. Creature profiles were never in it (they are in ODDBALLZ_DATABASE, by tray slot and code). A browser

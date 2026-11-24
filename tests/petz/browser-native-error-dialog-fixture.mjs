@@ -20,8 +20,9 @@ export async function createNativeErrorDialogBrowserCase(payload){
   pending=dialog.resolveRetry({kind:'retry-dialog',functionAddress:0x401380,args:[0x33,bytes,0x15a0,0x1589,0x15,1]});
   pending.then(value=>{result=value;},failure=>{error=failure.stack??String(failure);});
  }
- function startShutdown(){
-  result=null;error=null;world.global6696c0=0x33;world.global6444a8.set(Uint8Array.from('Pouncer\0',c=>c.charCodeAt(0)));previous.focus();
+ // name: the pet whose save failed (the check gives a test pet's name).
+ function startShutdown(name){
+  result=null;error=null;world.global6696c0=0x33;world.global6444a8.set(Uint8Array.from(name+'\0',c=>c.charCodeAt(0)));previous.focus();
   pending=(async()=>{const g=createNativeErrorMessage(world).shutdown();let step=g.next();while(!step.done)step=g.next(await dialog.messageBox(step.value));return step.value;})();pending.then(value=>{result=value;},failure=>{error=failure.stack??String(failure);});
  }
  function startMessage(flags){

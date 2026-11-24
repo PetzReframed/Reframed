@@ -33,6 +33,7 @@ from tests.petz.check_browser_native_options import start
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_goto import SNAPSHOT, AREA
 from tests.petz.check_browser_rehoming import adopt
+from tests.petz.built_pets import names
 
 # The adopted dog (species +3ac8 = 1) in the current Area, and a Tennis Ball made beside it.
 SETUP = r"""async(R,C,G)=>{const {createNativeToySpawn}=await import('/petz/native-toy-spawn.js'),{createNativeSceneMembership}=await import('/petz/native-scene-membership.js'),{createNativeAlpoDrawPoint}=await import('/petz/native-alpo-draw-point.js'),{isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');
@@ -71,7 +72,7 @@ def run(browser, origin, runtime, out, attempts, after):
             if state['error']: raise RuntimeError(state['error'])
             return state['tick']
         e['actualRuntime'] = 'worker' if application_worker(page) else 'main'; assert e['actualRuntime'] == runtime, e
-        e['adopted'] = adopt(page, poll, tick, 'Labrador', 'Switcher', 'Tester'); assert native(page, AREA) == 'Family Room'
+        e['adopted'] = adopt(page, poll, tick, 'Labrador', names()['adopted'], 'Tester'); assert native(page, AREA) == 'Family Room'
         e['setup'] = native(page, SETUP); assert e['setup']['dog'], e
         native(page, 'R=>R.gameSpeed.choose(3)'); page.mouse.move(1150, 60)
         switched = None; shots = 0

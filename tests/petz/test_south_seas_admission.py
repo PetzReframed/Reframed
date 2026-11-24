@@ -1,6 +1,8 @@
 import copy,unittest,json,subprocess
 from unittest.mock import Mock,patch
 from tests.petz import check_browser_native_south_seas_host_gift as m
+from tests.petz.built_pets import names
+DOG=names()['maleDog']  # the admitted dog carries the test male dog's name, as the check's built dog does
 class Gates(unittest.TestCase):
  def setUp(self):
   self.v={'rect':[20,400,327,632],'held':False,'pointer':[84,502],'buttons':[{}, {'rect':[30,491,138,513],'enabled':1,'state':1}]};self.g=[self.v['rect'],self.v['buttons'][1]['rect'],1,{'x':174,'y':566}]
@@ -30,11 +32,11 @@ class AdmissionFlow(unittest.TestCase):
   arrived={'id':3000,'adopted':True,'inCurrentArea':True,'state':0,'host':'Family Room'}
   transform={'left':90,'top':64,'sx':1,'sy':1}
   session.state.side_effect=[{'pets':[transient]},{'transform':transform},{'pets':[arrived]}]
-  choice=Mock();choice.get_attribute.return_value='3000';choice.is_enabled.return_value=True;choice.inner_text.return_value='Chip the Scottie'
+  choice=Mock();choice.get_attribute.return_value='3000';choice.is_enabled.return_value=True;choice.inner_text.return_value=DOG+' the Scottie'
   commands=session.page.locator.return_value;commands.count.return_value=1;commands.nth.return_value=choice
   if popup_failure:session.poll.side_effect=AssertionError('popup failed')
   def observed(page,expression):
-   if expression==m.CASE_ROSTER:return {'descriptors':[{'id':3000,'name':'Chip','path':'/Resource/Dogz/Scottie.dog'}],'slots':([{'id':3000,'name':'Chip','path':'/Resource/Dogz/Scottie.dog','registered':True,'inCurrentArea':True}] if choice.click.called else [{'id':9,'name':'Transient','path':'Transient.dog','registered':True,'inCurrentArea':True}])}
+   if expression==m.CASE_ROSTER:return {'descriptors':[{'id':3000,'name':DOG,'path':'/Resource/Dogz/Scottie.dog'}],'slots':([{'id':3000,'name':DOG,'path':'/Resource/Dogz/Scottie.dog','registered':True,'inCurrentArea':True}] if choice.click.called else [{'id':9,'name':'Transient','path':'Transient.dog','registered':True,'inCurrentArea':True}])}
    if expression==m.CASE_SLOT:return {'x':174,'y':566}
    if expression==m.SLOT_INDEX:return 1
    self.assertEqual(expression,m.STATE)
@@ -42,8 +44,8 @@ class AdmissionFlow(unittest.TestCase):
   records=[]
   with patch.object(m,'native',side_effect=observed):
    if popup_failure:
-    with self.assertRaisesRegex(AssertionError,'popup failed'):m.admit_chip(session,lambda name,data:records.append((name,data)))
-   else:self.assertEqual(m.admit_chip(session,lambda name,data:records.append((name,data))),[arrived])
+    with self.assertRaisesRegex(AssertionError,'popup failed'):m.admit_dog(session,lambda name,data:records.append((name,data)),DOG)
+   else:self.assertEqual(m.admit_dog(session,lambda name,data:records.append((name,data)),DOG),[arrived])
   session.page.mouse.down.assert_called_once();session.page.mouse.up.assert_called_once();session.poll.assert_called_once()
   self.assertEqual([x[1]['pets'] for x in records if x[0]=='admission-pet-state'][:2],([[]] if popup_failure else [[],[arrived]]))
   if popup_failure:choice.click.assert_not_called()
@@ -53,16 +55,16 @@ class AdmissionFlow(unittest.TestCase):
 
 class Identity(unittest.TestCase):
  def test_exact_attempt3_native_breed_path_is_valid(self):
-  identity={'descriptors':[{'id':3000,'name':'Chip','path':r'\Resource\Dogz\Scottie.dog'}],'slots':[{'slot':0,'token':2147515191,'id':3000,'name':'Chip','path':r'\Resource\Dogz\Scottie.dog','registered':True,'inCurrentArea':False}]}
-  self.assertEqual(m.chip_roster(identity),(3000,identity['slots']))
+  identity={'descriptors':[{'id':3000,'name':DOG,'path':r'\Resource\Dogz\Scottie.dog'}],'slots':[{'slot':0,'token':2147515191,'id':3000,'name':DOG,'path':r'\Resource\Dogz\Scottie.dog','registered':True,'inCurrentArea':False}]}
+  self.assertEqual(m.dog_roster(identity,DOG),(3000,identity['slots']))
   identity['slots'][0]['path']='/RESOURCE/DOGZ/SCOTTIE.DOG'
-  self.assertEqual(m.chip_roster(identity,3000)[0],3000)
- def test_wrong_id_or_path_cannot_confirm_chip(self):
-  base={'descriptors':[{'id':3000,'name':'Chip','path':'/Resource/Dogz/Scottie.dog'}],'slots':[{'id':9,'name':'Chip','path':'/Resource/Dogz/Scottie.dog','registered':True,'inCurrentArea':True}]}
-  self.assertEqual(m.chip_roster(base),(3000,[]))
-  with self.assertRaises(AssertionError):m.chip_roster(base,3001)
+  self.assertEqual(m.dog_roster(identity,DOG,3000)[0],3000)
+ def test_wrong_id_or_path_cannot_confirm_the_dog(self):
+  base={'descriptors':[{'id':3000,'name':DOG,'path':'/Resource/Dogz/Scottie.dog'}],'slots':[{'id':9,'name':DOG,'path':'/Resource/Dogz/Scottie.dog','registered':True,'inCurrentArea':True}]}
+  self.assertEqual(m.dog_roster(base,DOG),(3000,[]))
+  with self.assertRaises(AssertionError):m.dog_roster(base,DOG,3001)
   base['slots'][0]['id']=3000;base['slots'][0]['path']='Other.pet'
-  with self.assertRaises(AssertionError):m.chip_roster(base)
+  with self.assertRaises(AssertionError):m.dog_roster(base,DOG)
 
 class ActualObserver(unittest.TestCase):
  def test_non_area_parent_has_no_name_read(self):
@@ -70,12 +72,12 @@ class ActualObserver(unittest.TestCase):
   self.assertEqual(m.CASE_ROSTER.count(anchor),1)
   observer=m.CASE_ROSTER.replace(anchor,"const nativeLoadInfoRows=value=>value;")
   script=r"""
-const text=s=>Uint8Array.from([...s].map(c=>c.charCodeAt(0)).concat(0));
+const text=s=>Uint8Array.from([...s].map(c=>c.charCodeAt(0)).concat(0)),NAME=process.argv[2];
 const parent={get field32a(){throw Error('non-Area parent name read');}};
 const area={};
-const actor={execution:{field3694:3000,field3696:text('Chip'),field3896:text('\\Resource\\Dogz\\Scottie.dog'),field3d04:13,field39a8:0,field3b58:{fieldc:parent}}};
+const actor={execution:{field3694:3000,field3696:text(NAME),field3896:text('\\Resource\\Dogz\\Scottie.dog'),field3d04:13,field39a8:0,field3b58:{fieldc:parent}}};
 const state={field3d98:{fieldc:actor},field3da8:{fieldc:null}};
-const world={global66ab54:{execution:state},global66aa00:[{field0:3000,field2:text('Chip'),field202:text('\\Resource\\Dogz\\Scottie.dog')}],global66aa04:1,global66a810:{actors:[actor],actorCount:1},global66a820:area};
+const world={global66ab54:{execution:state},global66aa00:[{field0:3000,field2:text(NAME),field202:text('\\Resource\\Dogz\\Scottie.dog')}],global66aa04:1,global66a810:{actors:[actor],actorCount:1},global66a820:area};
 const heap={token:p=>p===actor?101:p===parent?202:(()=>{throw Error('unknown token');})()};
 const observe=eval('('+process.argv[1]+')');
 const first=await observe({owners:{world,heap}});
@@ -83,10 +85,10 @@ world.nativeCaseSlots={max:3,target:(_,i)=>i===2?actor:null};
 const extended=await observe({owners:{world,heap}});
 console.log(JSON.stringify({first,extended}));
 """
-  result=subprocess.run(['node','--input-type=module','-e',script,observer],capture_output=True,text=True,check=True,timeout=15)
-  rows=json.loads(result.stdout);expected={'slot':0,'token':101,'id':3000,'name':'Chip','path':r'\Resource\Dogz\Scottie.dog','state':13,'flags':0,'parentArea':{'token':202},'registered':True,'inCurrentArea':False}
+  result=subprocess.run(['node','--input-type=module','-e',script,observer,DOG],capture_output=True,text=True,check=True,timeout=15)
+  rows=json.loads(result.stdout);expected={'slot':0,'token':101,'id':3000,'name':DOG,'path':r'\Resource\Dogz\Scottie.dog','state':13,'flags':0,'parentArea':{'token':202},'registered':True,'inCurrentArea':False}
   self.assertEqual(rows['first']['slots'],[expected])
   self.assertEqual(rows['extended']['slots'],[{**expected,'slot':2}])
-  self.assertEqual(rows['first']['descriptors'],[{'id':3000,'name':'Chip','path':expected['path']}])
+  self.assertEqual(rows['first']['descriptors'],[{'id':3000,'name':DOG,'path':expected['path']}])
 
 if __name__=='__main__':unittest.main()

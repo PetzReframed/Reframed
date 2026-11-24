@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installOriginalScene} from './native-scene-travel-fixture.js';
 import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
 import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
@@ -97,7 +98,7 @@ function pourOn(owners,can,target,done,limit=300,cover=[]){
  }
  return point;
 }
-const DOG={primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`};
+const DOG={primaryPet:BUILT_PETS.maleDog};
 // EventWateringCan (Pet +7dc 503b40): a dog that is not timid (trait 3 below 50
 // and a MapTraitToRange(3, 20, 0) roll) is woken if asleep and, unless busy,
 // gets goal 24 at 99 with one of fifteen startled actions; a timid one is
@@ -381,4 +382,4 @@ test('South Seas: a cat plays with the Treasure Chest after the player drops it 
  assert.ok(Math.abs(kick.speed-50)<=1,'of 100 - adjective 8 / 2 = 50');
  assert.ok(Math.abs(kick.turn)<=51,'along the rotation of the pet, turned by less than 50 angle units');
  assert.ok(kick.moved>40,'and the Chest slides away with the cursor off it');
-},{primaryPet:{name:'Chestcat',species:'cat',breed:'B+W Shorthair',sex:'male',age:33}}));
+},{primaryPet:BUILT_PETS.maleCat}));

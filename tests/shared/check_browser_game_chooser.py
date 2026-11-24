@@ -15,7 +15,7 @@ tile opens "/", where the game starts and plays as it does without the chooser
 saved data and Oddballz's in the same origin: Petz 5's reset ("all") removes Petz 5's data and leaves Oddballz's; the
 Oddballz reset removes Oddballz's and leaves Petz 5's.
 
-Chooser off (the default): "/" is Petz 5, which starts and plays; there is no chooser, and /games/, /oddballz/ and
+Chooser off (PETZ_GAME_CHOOSER=false): "/" is Petz 5, which starts and plays; there is no chooser, and /games/, /oddballz/ and
 the chooser's files are not served. /petz5/ is not an address in either state.
 
 --runtime main pins Petz 5's main-thread runtime; --server production puts the production handler (deploy/server.py:

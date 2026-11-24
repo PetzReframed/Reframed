@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';import {existsSync,readFileSync} from 'node:fs';import {createHash} from 'node:crypto';import {fileURLToPath} from 'node:url';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 import {createNativeVoiceRecognition} from '../../web/petz/native-voice-recognition.js';
 import {buildNativeVoiceDictionary,nativeVoiceBaseWords,NATIVE_VOICE_CONCEPTS} from '../../web/petz/native-voice-vocabulary.js';
@@ -33,7 +34,7 @@ function untilInterruptible(update,pets,limit=400){for(let n=0;n<limit;n++){if(p
 
 test('voice: saved cats hear a name, take focus, and only the focused cat obeys sit',async context=>{
  const resources=originalResources(context);if(!resources)return;
- await runSavedPetWorldOriginal(true,context,{tickCount:10,companionName:'Jeep',afterLiveTicks:async({world,heap,actor,companionActor,shell,petRegistry})=>{
+ await runSavedPetWorldOriginal(true,context,{tickCount:10,companionPet:BUILT_PETS.femaleCat,afterLiveTicks:async({world,heap,actor,companionActor,shell,petRegistry})=>{
   const {voice,first,nameId}=install(world,petRegistry,resources),update=createNativeWorldUpdate(shell,world),pets=[actor,companionActor],baseline=heap.stackDiagnostics();
   const waited=untilInterruptible(update,pets);context.diagnostic(`both cats interruptible after ${waited} updates`);
   // "<companion>, sit" as one utterance: the name, then sit on the next update.
@@ -70,7 +71,7 @@ test('voice: saved cats hear a name, take focus, and only the focused cat obeys 
 
 test('voice PORT EXTENSION: "<name>, sit" in one breath reaches the focused cat once it can be interrupted',async context=>{
  const resources=originalResources(context);if(!resources)return;
- await runSavedPetWorldOriginal(true,context,{tickCount:10,companionName:'Jeep',afterLiveTicks:async({world,heap,actor,companionActor,shell,petRegistry})=>{
+ await runSavedPetWorldOriginal(true,context,{tickCount:10,companionPet:BUILT_PETS.femaleCat,afterLiveTicks:async({world,heap,actor,companionActor,shell,petRegistry})=>{
   const {voice,first,nameId}=install(world,petRegistry,resources,{holdCommandsAfterName:true}),update=createNativeWorldUpdate(shell,world),pets=[actor,companionActor],baseline=heap.stackDiagnostics();
   untilInterruptible(update,pets);voice.queueWords([nameId(companionActor),first('sit')]);update.update();update.update();
   assert.equal(voice.focus,companionActor);assert.deepEqual(voice.inspect(companionActor).tokens.map(t=>t.handled),[false,true],'sit is held while the cat reacts to its name');
@@ -88,7 +89,7 @@ test('voice PORT EXTENSION: "<name>, sit" in one breath reaches the focused cat 
 // idle (no words, level 0) the shared RNG and pet state stay byte-identical.
 async function observe(context,mode,resources){
  let observation=null;
- await runSavedPetWorldOriginal(true,context,{tickCount:10,companionName:'Jeep',afterLiveTicks:async({world,heap,actor,companionActor,shell,petRegistry})=>{
+ await runSavedPetWorldOriginal(true,context,{tickCount:10,companionPet:BUILT_PETS.femaleCat,afterLiveTicks:async({world,heap,actor,companionActor,shell,petRegistry})=>{
   installStacks(world);let installed=null;if(mode!=='off')installed=install(world,petRegistry,resources);
   if(mode==='word')installed.voice.queueWords([installed.first('sit'),installed.first('comeHere')],5);
   const draws=[],shared=world.nextRandom;world.nextRandom=()=>{const value=shared.call(world);draws.push(value);return value;};

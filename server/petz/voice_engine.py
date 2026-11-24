@@ -4,9 +4,8 @@ Two engines, chosen in Options > Voice Commands: Vosk (closed vocabulary,
 the default when installed; see the second half of this file) and Moonshine
 (transcription). Moonshine is Moonshine Voice for the Web
 (@moonshine-ai/moonshine-wasm 0.1.5, MIT code) with the Moonshine Base English
-model (MIT weights per the pinned LICENSE),
-checked 2026-10-30. Base replaced Tiny after a fixture comparison
-(2026-10-30). The files are
+model (MIT weights per the pinned LICENSE).
+Base replaced Tiny after a fixture comparison. The files are
 large, so they are downloaded at image build by tools/fetch-voice-engine.py and
 verified by SHA-256; they are never committed. The server serves only the files
 listed here, from resources/petz/voice/, and only when the download completed.
@@ -127,8 +126,8 @@ def fetch_voice_engine(root: Path = VOICE_ROOT, download=_download, log=print) -
         log(f"model {name} ({size} bytes)")
 
 
-# Vosk (checked 2026-11-02): vosk-browser 0.0.8 (Apache-2.0; npm, published
-# 2022-12-25, gitHead below), a single-threaded WebAssembly build of the Vosk
+# Vosk: vosk-browser 0.0.8 (Apache-2.0; npm, gitHead below), a
+# single-threaded WebAssembly build of the Vosk
 # API with Kaldi, OpenFst, CLAPACK, zlib and libarchive (all permissive; see
 # its NOTICE), and vosk-model-small-en-us-0.15 (Apache 2.0 per
 # https://alphacephei.com/vosk/models). The package hides the Emscripten module
@@ -265,7 +264,7 @@ def voice_engines(root: Path = VOICE_ROOT, kept_root: Path | None = VOICE_ROOT) 
         "moonshine": moonshine}}
 
 
-# The CMU Pronouncing Dictionary (checked 2026-11-03): cmudict.dict and its
+# The CMU Pronouncing Dictionary: cmudict.dict and its
 # LICENSE (BSD-2-Clause style, Copyright (C) 1993-2015 Carnegie Mellon
 # University) from github.com/cmusphinx/cmudict at the commit below. The fetch
 # turns it into the matcher's compact table (browser-voice-matcher.js,

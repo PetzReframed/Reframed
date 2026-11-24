@@ -26,7 +26,8 @@ function observe(work){if(!self.posePacketError)try{work();}catch(e){self.posePa
         replace("counts.verified++;","counts.verified++;observe(()=>capture.verified(job));")
     return text.encode('utf-8')
 
-def collect(session, native, observation, folder):
+def collect(session, native, observation, folder, name):
+    # name: the sow's (the check's built sow); the packets are of her and the piglet she carries.
     deadline=time.monotonic()+60
     selected=None
     while time.monotonic()<deadline:
@@ -38,7 +39,7 @@ def collect(session, native, observation, folder):
                 raise ValueError(error)
             if selected is None:
                 pets=native(session.page, observation)['pets']
-                mother=next((p for p in pets if p['name']=='Sow' and p['inArea']),None)
+                mother=next((p for p in pets if p['name']==name and p['inArea']),None)
                 child=next((p for p in pets if mother and p['inArea'] and p['carriedById']==mother['id']),None)
                 if child:
                     selected=[mother['id'],child['id']]

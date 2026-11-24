@@ -38,7 +38,7 @@ const rowsOf=origin=>structuredClone([...origin.local().files].sort(([a],[b])=>a
 
 test('every old song moves: copied byte for byte under its own name, verified, then taken out; order and ticks stay',async()=>{
  const origin=localFilesOrigin(),keeper=testKeeper();
- // The first is a file today's rule for new songs refuses (4,000 Hz) and would rewrite (a chunk before fmt, a byte after).
+ // The first is a file the current rule for new songs refuses (4,000 Hz) and would rewrite (a chunk before fmt, a byte after).
  const legacy=pcmWave({rate:4000,bits:8,frames:300,level:9,list:true,pad:true}),quiet=pcmWave({frames:4000,level:3});
  assert.throws(()=>identifyOddballzLocalFile('Zed.wav',legacy),localFileCode('wave-rate','4000'));
  await seedOldPopBoxSongs(origin.indexedDB,new Map([[path('Zed.wav'),new Blob([legacy])],[path('Alpha.WAV'),new Blob([quiet])]]),['\\SONGS\\ZED.WAV']);
@@ -142,7 +142,7 @@ test('two pages may move the songs at once: each song is stored once and taken o
  here.retire();there.retire();keeper.close();
 });
 
-test('the songs a player already has are moved whatever today\'s bounds say, and a page that was left moves nothing',async()=>{
+test('the songs a player already has are moved whatever the current bounds say, and a page that was left moves nothing',async()=>{
  const origin=localFilesOrigin(),keeper=testKeeper(),stock=Array.from({length:popBoxCapacity},(_,i)=>'\\songs\\STOCK'+i+'.WAV');
  const songs=[1,2,3].map(level=>pcmWave({bits:8,frames:level,level}));
  await seedOldPopBoxSongs(origin.indexedDB,new Map(songs.map((bytes,i)=>[path('Old'+i+'.wav'),new Blob([bytes])])));

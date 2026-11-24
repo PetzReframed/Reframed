@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction as observe} from './native-player-interaction-fixture.js';
+import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {verifyNativeLivePetSave} from './native-live-pet-save-fixture.js';
 import {sprayRig} from './native-spray-fixture.js';
 import {inspectPetState} from '../../../Petz5OnlineEditor/web/pet-save.js';
@@ -13,7 +14,7 @@ import {createNativePetPeerRelationshipUpdate} from '../../web/petz/native-pet-p
 // row takes a fresh bottle out; it is carried to the pet's right, held still
 // and released, so its mist (Sprite_Mist 4a31f0, or the Love Potion's own
 // update 100012f0) pushes Event 14 (bottle, cursor) on the pet. Biorhythms
-// follow save-formats.md: 3 sickness, 5 fleas, 6 breeding drive, 8 age.
+// follow formats/save-formats.md: 3 sickness, 5 fleas, 6 breeding drive, 8 age.
 const tag=t=>[...t].reduce((v,c)=>(v<<8)|c.charCodeAt(0),0);
 // The session launches one day after the saved one, so native launch-day aging
 // matures the saved test male cat (age 27 -> 33); Pet+48c requires 30.
@@ -38,7 +39,7 @@ const report=(rig,actor,extra)=>JSON.stringify({...extra,events:rig.events.map(e
 // records MFLE with the fleas value, clears fleas, raises sickness by 20 and adds goal
 // 24 (Emotional) at priority 99. The cat is first given fleas through Pet+730, as a
 // saved pet with fleas would have them.
-test('original writable Pouncer is sprayed with the Flea Spray Bottle from the Case and keeps its cleared fleas',context=>observe(context,async owners=>{
+test('original writable male cat is sprayed with the Flea Spray Bottle from the Case and keeps its cleared fleas',context=>observe(context,async owners=>{
  const {world,heap,actor,info}=owners,rig=await sprayRig(owners,'Flea Spray Bottle');
  try{
   assert.equal(rig.adjective(rig.bottle,16),100,'the bottle publishes adjective 16 = 100');assert.equal(rig.adjective(rig.bottle,7),26);assert.equal(rig.adjective(rig.bottle,18),40);
@@ -60,7 +61,7 @@ test('original writable Pouncer is sprayed with the Flea Spray Bottle from the C
 
 // Perfume Spray: adjective 17 = 50 sends Event 14 to Pet+7a0 (500a50). For a mature pet
 // whose +4900 is -1, breeding drive becomes at least 50, then +84(2,5) and goal 24 at 99.
-test('original writable Pouncer, matured by launch-day aging, is sprayed with the Perfume Spray Bottle and keeps the raised breeding drive',context=>observe(context,async owners=>{
+test('original writable male cat, matured by launch-day aging, is sprayed with the Perfume Spray Bottle and keeps the raised breeding drive',context=>observe(context,async owners=>{
  const {actor}=owners,rig=await sprayRig(owners,'Perfume Spray Bottle');
  try{
   assert.equal(rig.adjective(rig.bottle,17),50,'the bottle publishes adjective 17 = 50');assert.equal(rig.adjective(rig.bottle,16),-1);assert.equal(rig.adjective(rig.bottle,18),-1);
@@ -80,7 +81,7 @@ test('original writable Pouncer, matured by launch-day aging, is sprayed with th
 // the cat and on the mature companion beside it. The mist's own update (100012f0) adds the
 // romance step after each hit: a 40% roll on the mist, then learning the first other pet
 // (+764) and a 35% roll for Pet+59c(peer, 1). Two sprays are observed.
-test('original writable Pouncer is sprayed with the Love Potion beside Jeep and keeps the raised breeding drive',context=>observe(context,async owners=>{
+test('original writable male cat is sprayed with the Love Potion beside the female cat and keeps the raised breeding drive',context=>observe(context,async owners=>{
  const {actor,companionActor}=owners,rig=await sprayRig(owners,'Love Potion Bottle');
  try{
   const bias=rig.adjective(rig.bottle,17);assert.ok(bias>=65&&bias<100,'the bottle publishes adjective 17 in 65..99');assert.equal(rig.adjective(rig.bottle,18),-1);
@@ -99,4 +100,4 @@ test('original writable Pouncer is sprayed with the Love Potion beside Jeep and 
   assert.ok(rig.draws.length>=pushed,'each hit rolls the romance chance');
   const state=saved(owners,rig);assert.ok(state[6]>=bias,'the saved breeding drive keeps the raise');
  }finally{rig.restore();}
-},{launchDay:LAUNCH_DAY,familyMode:2,companionName:'Jeep'}));
+},{launchDay:LAUNCH_DAY,familyMode:2,companionPet:BUILT_PETS.femaleCat}));

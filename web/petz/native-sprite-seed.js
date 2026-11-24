@@ -24,7 +24,7 @@ const pick=list=>Object.freeze(list); //18 rows each: stage + variety * 6
 const USED=pick('ABC'.split('').flatMap(v=>'ABCDEF'.split('').map(s=>`Used${v}${s}`))); //646a4c
 const BLOOM=pick(USED.map(n=>n.endsWith('A')?n.replace('Used','Bloom'):n)); //646a94: stage 0 is BloomxA
 // Correct original646adc's two missing variety-A names: PlantedDE/DF -> PlantedAE/AF.
-// Original asset evidence and compatibility impact are recorded in bug-fixes.md.
+// Original asset evidence and compatibility impact are recorded in petz/world/bugs/original/seed-plants-request-missing-animation-groups.md.
 const PLANTED=pick(USED.map(n=>n.replace('Used','Planted')));
 export const NATIVE_SPRITE_SEED_GROUPS=Object.freeze({used:USED,bloom:BLOOM,planted:PLANTED});
 // P5 constants: row stage+variety*6, timers 160+rand%1280 (constructor),
