@@ -284,7 +284,7 @@ test('the retail Restore Original Colors commands keep the authored order and ar
 
 test('the page is a plain frame without a title area: its own files, the way back, texts from the catalogue',()=>{
  const {html,elements}=page();
- assert.match(html,/^<!doctype html>\r?\n<html lang="en">/);assert.match(html,/<title>Oddballz<\/title>/);
+ assert.match(html,/^<!doctype html>\r?\n<html lang="en">/);assert.match(html,/<title>Oddballz Reframed<\/title>/);
  assert.match(html,/<meta name="viewport" content="width=device-width, initial-scale=1">/);
  // Every address is the site's own and absolute: the chooser, or a file under /oddballz/. Nothing inline (the page's Content-Security-Policy allows none).
  const addresses=elements.flatMap(e=>[e.attributes.href,e.attributes.src]).filter(Boolean);
