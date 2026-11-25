@@ -145,7 +145,8 @@ class ImageInputsTests(unittest.TestCase):
             self.assertEqual(pr_image_scope.affects_image([path], needed), path)
             self.assertEqual(pr_image_scope.affects_image(['tests/shared/test_changelog.py', path, 'AGENTS.md'], needed), path)
         unrelated = ['tests/shared/test_changelog.py', 'tests/shared/test_production_image_inputs.py', 'tests/petz/a-new.test.mjs',
-                     'tests/oddballz/check_browser_oddballz_playpen.py', *pr_image_scope.UNRELATED, *pr_image_scope.UNRELATED_WORKFLOWS]
+                     'tests/oddballz/check_browser_oddballz_playpen.py', 'docs/README.md', 'docs/petz/pets/README.md',
+                     '.github/wiki/build_wiki.py', *pr_image_scope.UNRELATED, *pr_image_scope.UNRELATED_WORKFLOWS]
         self.assertIsNone(pr_image_scope.affects_image(unrelated, needed))
         self.assertIn('.github/dependabot.yml', pr_image_scope.UNRELATED)
         # Every other workflow is named: a new one is not taken for unrelated.
@@ -228,7 +229,7 @@ class ImageInputsTests(unittest.TestCase):
         # The workflow publishes the package compose.yaml pulls; its name does not follow the repository's.
         self.assertIn('image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/reframed"', workflow)
         self.assertIn('image: ${PETZ_IMAGE:-ghcr.io/petzreframed/reframed:main}', (ROOT / 'compose.yaml').read_text())
-        # The committed named asset tree is built into the files the export reads (Petz5Reframed-Docs formats/asset-layout.md).
+        # The committed named asset tree is built into the files the export reads (docs formats/asset-layout.md).
         self.assertIn("(root/'index.json').is_file()", workflow)
         tree = workflow.index('-m tools.petz.assets build --out "$READY_WORK/built-assets"')
         self.assertIn('-m server.petz.runtime_assets --assets-dir "$READY_WORK/built-assets"', workflow)

@@ -1,0 +1,705 @@
+# File > Local Files
+
+[Documentation](../README.md) | [Interface](README.md)
+
+File > Local Files is the window in which a player adds, switches, downloads and deletes the content files and pets
+kept in this browser; both games use it. This page describes the window, then how the files are stored and reach
+the game. Petz 5's File > Import From, which the port runs from that window, has
+[a page of its own](../petz/interface/import-from.md).
+
+## File > Local Files
+
+**Local Files...** (a port addition, command 61403, control key
+`menu.file.local_files`) has the place of the original's Select Skinz... row in the
+File menu ([what became of that row](../petz/interface/menus.md#file--select-skinz)). It opens a
+classic window inside the game area that works like a small file explorer for
+content files the player owns. The files stay in this browser
+([storage](#how-local-files-are-stored)); nothing is uploaded. It is separate from
+[Options > Mods](../petz/interface/mods.md#options--mods), which installs packs from a catalog.
+
+The Welcome page's **Files** button opens the same window while the Intro pages
+are up, also at startup, before the game runs: the window comes above the page
+and lists what it lists in the game (the player's pets and files and the game's
+own, since the game is already there); what would change the game while the page
+is up is refused with its reason (the game is busy). Its Reload game starts the
+page again at once (nothing has started that would need saving), and closing it
+brings the Welcome page back. A deployment that hides or disables File > Local Files...
+hides or greys the button.
+
+Before Run and after Close, the page's File menu offers **Picture Gallery...**,
+**Backup...** and **Restore...**. Local Files and Save Petz are omitted from this
+preload menu. Local Files remains available from the game's File menu and the
+Welcome page's Files button described above.
+
+### The window
+
+**Layout.** On the left are the folders: Petz (the player's pets, first, and the
+folder the window opens on), then the content folders Skinz, Music, Breeds: Catz,
+Breeds: Dogz, Breeds: Pigz, Breeds: Bunnyz, Palettes, Toyz, Clothes, Playscenes and
+Hosts, and last Voice Commands Engine, which is no folder of the game's; a folder
+that holds files of the player's shows their number. Above the lists are **Upload...**,
+**Download**, **Rename** and **Delete**. On the right are the files of
+the chosen folder: a check box column, then name, type, size and whose they are:
+**Yours**, **Game file**, **Yours (replaces the game's)** or, in Skinz, **From a
+mod**. Every row is one line: the name column is wide enough for the longest of the
+game's own file names ("RingMaster Sweater CircHost.clo"), and a longer name of the
+player's is cut with an ellipsis and shown whole as the row's tooltip. Below the
+lists a note says in plain words what the folder is for and what to do ("Songs for
+the Music Box. Add .wav files; tick or untick a song to choose which ones play."),
+with at most a sentence or two of what matters to a player and, in a folder that
+takes files, a "What files work?" line; the exact rules are in the sentence that
+refuses a file. Two lines report the last action, a dashed box takes dropped files,
+a list says what happened to each added file, and a line gives the number and total
+size of the player's files against the most the deployment lets a player keep here,
+1024 MB unless `PETZ_LOCAL_FILES_MAX_MB` says otherwise (playscenes are kept with the
+ones the Editor saves and are not counted there; the most files is 1,000 unless
+`PETZ_LOCAL_FILES_MAX_FILES` says otherwise). At the bottom is **Reload game**, on
+the left (Petz 5 only). The window has no Close button: the title-bar X and Escape
+close it.
+
+**One size.** The window is 760 pixels wide and keeps one size whatever folder is
+chosen and whatever it shows: both lists have a fixed height, the note's place is
+as tall as the longest note of any folder, the status lines and the list of added
+files have fixed heights and scroll inside, the notice of changes waiting for a
+reload shares the first line's place, and a question or the rename box lies over
+the top of the lists instead of pushing them down. Reload game therefore never
+moves.
+
+**Download, Rename, Delete.** These apply to the player's own files. With a file
+chosen, **Enter** downloads it, **F2** renames it (a box with the name, Enter or OK
+to confirm) and **Delete** deletes it after a question; in Skinz, **Space** ticks
+the chosen skin. Up, Down, Home and End move
+through a list, Left and Right move between the folders and the files, Tab stays
+inside the window, and Escape leaves a question or the rename box first and then
+closes the window. The game's own files cannot be renamed, deleted or downloaded;
+trying says so. For a playscene these are done by the running game, which may
+refuse one that is in use ([the folders](#the-folders)); Download gives the stored file's exact bytes.
+
+**Phone mode.** On a small screen the window is reflowed like the other port
+panels: the folder list above the file list, 44-pixel buttons, rows and rename box,
+a 44-pixel Reload game and close box, inside the screen at 390 × 844 and 844 × 390. Its size there differs from the
+desktop's but is again one size for every folder, and every row is one 44-pixel
+line, cut with an ellipsis where the screen is too narrow. A skin is ticked by
+tapping its box.
+
+### Adding files
+
+**Adding files.** **Upload...** opens the browser's file chooser for any number of
+files, and files can be dropped anywhere on the window. The player does not choose
+a folder: each file is identified by its contents, not its name, checked, and put in
+the folder of its kind. The window then lists what happened to each file, for
+example "Rain Song.wav → Music: added. It was saved in a form the game can play. It
+is used when you reload the game." At most 32 files are taken at a time. A file that
+would take the player's files past either limit is refused ("There is no room left:
+your files may take up to 1024 MB together. Delete one first.", "You already have
+1000 files. Delete one first."). A deployment may lower a limit below what a player
+already keeps: nothing is deleted and every file still works, the line shows the real
+total against the new limit ("Yours: 1 file, 20.0 MB of the 16 MB you can keep
+here."), and each new file is refused with "Your files take more than the 16 MB you
+can keep here. They all still work, but nothing more can be added until you delete
+some." (or the same about the number of files) until they fit again. Where the limit
+is below 32 MB, a file larger than all of it is refused as too large.
+
+| A file that is | Goes to | Used |
+| --- | --- | --- |
+| A Case skin: an uncompressed 800 × 600, 24-bit BMP in the Skinz layout, or an 800 × 600 PNG (converted to that BMP) | Skinz | At once: tick it there to put it on the Case |
+| A song: a WAV file of plain PCM, 8 or 16 bit, mono or stereo, 8,000 to 48,000 Hz, at most 10 minutes and 64 MB once unpacked for playing (about 3 minutes of 44.1 kHz stereo, 6 minutes of 44.1 kHz mono, 10 minutes at 22 kHz) | Music (the Music Box's `Resource\Songz`) | After a reload of the game: the Music Box lists its songs when it is built |
+| A playscene made in the Playscene Editor: an `.env` file with the Editor's header that passes the [playscene check](../petz/interface/file-storage.md#the-playscene-check) | Playscenes (`Resource\Area`) | At once: Go To > Custom Scenes lists it |
+| A Petz 5 pet (`.pet`) that passes the strict pet reader | Petz (the game's pet storage) | After a reload of the game: imported as File > Import From > Petz 5... did |
+| A Petz 4 or Petz 3 pet, a Petz II pet, a Catz 1.0 cat (`.cat`), a Dogz 1.0 dog (`dogz.ini`, with its `saved.lnz`) | Petz | At once: the game's own import for that game, with its own questions |
+
+A song is stored as a cleaned WAV: the same samples under the plain 44-byte header
+the game's own songs have, without the extra chunks editors add. **Download** gives
+that cleaned file, not the uploaded one. A song's name is its file name; as in the
+original, a song whose name begins with "love" is one of the Music Box's romance
+songs.
+
+**What is refused.** A file the game cannot use is not stored, and its line says
+why in a sentence: a picture of another size or depth (with its size), a compressed
+or damaged WAV, sound with more than two channels, another bit depth or sample
+rate, a song longer than 10 minutes or larger than 64 MB unpacked, a file over
+32 MB, a name with characters the
+game's file names cannot hold or longer than 100 characters, a name beginning with
+`mod_` (kept for mods), a playscene file that is damaged or that the Editor did
+not write that way, one whose pictures or sounds the game cannot use (each with
+the part the check stopped at), a playscene name the game cannot use or one of the
+game's own, a program, a ZIP archive, a mod pack (those belong to
+Options > Mods), and any file of an unknown kind. A pet file is not stored here:
+it goes to the Petz folder ([the folders](#the-folders)), whose refusals have sentences of their own.
+
+**Replacing one of the game's files.** A file may have the name of one of the
+game's own files (for example a song called `Blinky.wav`). The window then asks
+first: "Same name as one of the game's own files... Yours will be used in its place
+after the game restarts. The game's file is not lost: delete yours to bring it
+back." **Replace** stores it, **Skip** does not. The game's file is never changed:
+the player's file is used in its place from the next start, and deleting it brings
+the original back at the start after that. Uploading a file with the name of one of
+the player's own files asks the same way. Renaming a file to the name of a game
+file is refused; upload a file with that name instead. Playscenes differ in one
+point: one of the game's own cannot be replaced at all, by an upload or by a
+rename; a playscene of the player's is replaced after the same question, unless it
+is in use.
+
+**When a change takes effect.** A skin with a name of its own enters, changes its
+name in, and leaves the running game at once, and so does a playscene (Go To >
+Custom Scenes follows every change). Every song, and anything that
+replaces a game file, is used from the next start. While the stored files differ
+from what the running game took, the first line says "Some changes take effect
+when you reload the game", and a file's row says "(after reload)" until then.
+
+The reasons are the running game's: the Skinz folder is read only by the Select Skinz picker, so a skin with a
+name of its own can be added, renamed and removed at once; the Music Box lists its songs when it is built and may
+hold a song open, so songs, and any file that replaces a game file, wait for the next start. The Case keeps the
+path of its skin in the game options when the game closes; if that skin is deleted later, the original's behaviour
+applies and the Case uses its default skin. The game's own files arrive from the server at every start and are
+never written to, and nothing of the game's is stored or changed in the browser.
+
+**A file that no longer passes its checks.** Each stored file is checked again when
+a game starts. One that fails (its bytes no longer match what was stored) is left
+out, the game starts, a notice over the game area says so, and the window marks the
+row "left out" with a code so that it can be deleted.
+
+### Reload game
+
+The button at the bottom left is always
+there. It runs the game's own quit question, save and close, then the page starts
+again (as the Mods window's Restart Now does), and once the game is ready the
+window opens again as it was: the same folder, the same chosen row, both lists
+scrolled as they were, the focus on that row, and the lines about the files added
+last. A start's first update builds the first scene. Where it fetches the room's
+files first (the Adoption Center, where a game without a pet out starts) that
+update is a task of the game's own, some seconds long, and the game area, with
+every window in it, takes no input until it has ended
+([the game's dialogs above the port's windows](page-and-windows.md#port-windows-under-the-games-dialogs)
+describes the other case of a window that waits); a game that starts in the room
+it was left in, with a pet out, has no such task. The reopened window is
+therefore not shown during that time: the page opens it on the first animation
+frame that finds that an update has run since the start (the moment the
+"Building…" progress line goes) and that the game area is not inert, both of
+which the page reads the same way on the main-thread and the worker runtime. It
+then has the keyboard at once, on that row, so that the arrow keys go on from
+the chosen file and Escape closes the window. A start that does not get ready
+within 30 seconds still gets its window, which then takes the keyboard as soon
+as the game area answers; a start that fails, or a game closed before it was
+ready, gets none. The window opened from the File menu or from the Welcome
+page's Files button opens at once, as before.
+Only this button reopens the window: an ordinary reload of the page does not,
+and a start that fails shows its failure page as usual. It is greyed, with the
+reason beside it, while a reload is not possible: while files are being added
+("Wait until your files are added."), while another change is being made, while a
+question is open ("Answer the question above first.") or while a file is being
+renamed ("Finish renaming first.").
+
+The place the window reopens at (its folder, chosen row, the two lists' scroll and the lines about the files
+added last) is left in this tab's session storage under `petz-local-files.reopen`, written only once the game has
+saved and closed. The next start reads it once and removes it at once.
+
+### The folders
+
+**The Case's skin.** In the Skinz folder the check box column is the Case's skin, a
+single choice: exactly one skin is ticked, the one the Case wears. The folder lists the player's skins, the game's own `Default.bmp` and
+the skins of enabled [mod packs](../petz/interface/mods.md#options--mods) (read-only rows, "From a mod").
+Ticking another skin puts it on the Case at once: click its box, press Space on the
+row, or double-click the row (on a touch screen, tap its box).
+The ticked skin cannot be unticked, since the Case always wears one: tick another,
+or `Default.bmp` to go back to the original look. The choice is the original's
+Select Skinz command ([what became of it](../petz/interface/menus.md#file--select-skinz)) and is saved the same way. A
+skin that was chosen with the former picker, or whose file was deleted since, is
+not in the folder: while the Case wears it, it is listed, ticked, as "Not in this
+folder".
+
+**Playscenes.** A playscene made in the Playscene Editor is one `.env` file: its
+backdrop, menu icon, sprite pictures and sounds are inside it, so nothing else is
+added with it and no part can be missing. The whole file is read by a strict
+reader before it is kept ([what it checks](../petz/interface/file-storage.md#the-playscene-check)).
+The file's name is the playscene's name in the game: at most 49 characters,
+English letters, digits, spaces and punctuation, without a dot. An added playscene
+is in **Go To > Custom Scenes** at once, without a restart ("Flower Corner.env →
+Playscenes: added. It is in Go To > Custom Scenes now."), and a rename or a
+deletion shows there at once too. The playscenes saved in this browser's Editor
+are in the same folder as the player's own and can be downloaded, renamed and
+deleted there: an added playscene and a saved one are the same kind of stored
+file, and the Editor can open either
+([limits when editing one from elsewhere](../petz/interface/file-storage.md#playscenes)). The game's
+own playscenes are listed as game files; they are program modules, and a file with
+the name of one is refused instead of replacing it.
+
+A playscene that is in use cannot be renamed, replaced or deleted, and the window
+says which case applies: the player is in it or on the way to it ("Go to another
+room first"); it is open in the Playscene Editor while the player is in the Editor
+("Leave the Editor first"); or toys are in it ("they would be lost. Go there and
+take them out first": the toys of a room are kept under the room's name).
+
+**Breeds and palettes.** Breeds: Catz and Breeds: Dogz take breed files: a `.cat` or
+`.dog` made from one of the game's breeds, for Petz 5 or Petz 4, by changing its
+looks, sounds and name ([what is accepted](../petz/interface/file-storage.md#players-breed-files)).
+The breed loader's own inspection decides, and a file it refuses is refused with its
+sentence ("This breed's program is not that of a Petz 4 or Petz 5 breed...", "Breeds
+made from Pig.dog are not supported yet."). The game lists a breed file only under
+the breed's own name, so a file given under another name is kept under the breed's
+and the line says so; Rename refuses a name that is not the breed's ("This breed
+calls itself ..."). A file named like one of the game's breeds, with that breed's
+number, takes its place after the usual warning, and deleting it brings the game's
+breed back. Two added breeds cannot share a breed number or a listed name: the
+second is refused and names the first. Palettes takes the colour palettes such
+breeds name: an uncompressed 8-bit Windows bitmap with 256 colours, `name.bmp`. An
+8-bit bitmap is never taken for a Case skin, which is 24-bit.
+
+Breed and palette files are used after a reload of the game, like songs: the row
+says "(after reload)" until then. After the start a breed's row
+says what became of it: "Yours, palette NAME" or "Yours, palette NAME missing" for a
+breed that names a palette, and "Yours, not loaded" for one the game left out;
+choosing that row says why in the status line, in the breed loader's words, and
+choosing a breed whose palette is missing says which file to add. Deleting a breed
+that one of the player's pets is of asks first with a different question: the pet
+is not lost, the game says that its breed file is missing when the pet is taken
+out, and the pet comes back when the file is added again.
+
+**Not supported yet.** Toys (`.toy`), clothes (`.clo`) and the pig and bunny breeds
+(`.pig`, `.bunny`, and breeds made from the pig or the bunny) are listed in their
+folders as the game's own files, the folder's note ends by saying that such files
+cannot be added yet, and such a file is refused with a line that names the folder it
+belongs in ("It is a toy file (Toyz). Toy files are not supported yet..."), as is a
+playscene that is a program module (the game's own scenes are; the Playscenes folder
+lists them). This version of the game cannot load a toy, clothes or playscene module
+other than the ones it was built with ([why](#what-cannot-be-added-and-why)). Their
+boxes work: the game's own toys and clothes can be switched off, the pig's box
+chooses whether pigs are adoptable and the bunny's whether bunnies are (below).
+
+**Pigz and Bunnyz.** Breeds: Pigz always lists the pig (`Pig.pig`) and Breeds:
+Bunnyz the bunny (`Bunny.bunny`), and each row's box says whether that animal is
+adoptable ([the port's deviation](../petz/pets/pigs-and-bunnies.md#adoptable-pigs-and-bunnies-port-addition-deliberate-deviation)):
+ticked, Pick A Pet lists it, it arrives able to breed and a pair of it can have
+litters; unticked, the game is the original for that animal. The two are
+independent: either can be on without the other. A change says so ("Pigs are
+adoptable from the next reload.") and applies when the game next starts, so the row
+says "Game file (after reload)" until then. While the player keeps a pig (or a
+bunny), its box cannot be unticked ("One of your pets is a pig, so pigs stay
+adoptable."): without the animal's breed file in its folder the game would have
+nowhere to load that pet from. Each choice is kept per browser
+(`petz-port.pigs`, `petz-port.bunnies`); the single choice the former General
+Options box kept (`petz-port.pigs-bunnies`) sets both the same, once; without one the
+deployment's default applies to each. With an animal off the game keeps the pig as
+`Dogz\Pig.dog` or the bunny as `Catz\Bunny.cat`; the window lists them in Pigz
+and Bunnyz all the same, and not in Breeds: Dogz or Breeds: Catz. A deployment that
+hides the key `menu.options.general_options.pigs_bunnies` shows both rows without a
+box; one that disables it refuses a change ("Pigs and bunnies cannot be turned on or
+off in this game.").
+
+**Petz.** The first folder lists the player's pets: their saved files in the
+game's Adopted Petz folder ([pet storage](../petz/interface/file-storage.md#where-the-game-keeps-pets)), one
+one-line row each, "<name> the <breed>", the breed as the Case's Pick A Pet list
+shows it, with the file name as the row's tooltip. Type is the animal (Cat, Dog,
+Pig, Bunny: pigs and bunnies are listed too), Size the file's, and the column
+headed **Where** (Whose in the other folders) says where the pet is: **Out in the
+game** (in a room or at the Petz door), **In the Case**, or, for a file the game
+did not load as one of the player's pets, **Not in the game**. A newborn that
+still depends on its mother is kept in her file and has no row of its own. Petz
+has no check boxes: a pet cannot be switched off and kept, because the game keeps
+its pets by file name, so a pet left out at a start would let another of that name
+be saved over its file.
+
+*Adding a pet.* **Upload...** and files dropped on the window are the one way to
+import a pet. The game a file came from is recognised by its bytes (never by its
+name), and the file is read whole by a strict reader before any of it reaches the
+game, then imported by the import of that game: File > Import From's own code, with
+the file already chosen, so the game's dialog 168 (Auto Search, Manual Search) and
+its file picker are skipped and every dialog after the file choice is the
+original's and lies over the window, which waits under it ("Importing <file>.
+Answer the game's questions…"):
+
+| A file that is | Imported by | Then |
+| --- | --- | --- |
+| A Petz 5 pet | the page, as File > Import From > Petz 5... did | Listed as "Imported (after reload)": it joins the game at the next start, and cannot be deleted or downloaded before |
+| A Petz 3 or Petz 4 pet (one format: the bytes cannot say which) | the Petz 3 importer, which takes either: "Put Petz Away" while a pet is out, the owner's name if the game has none, the confirmation (dialog 192) | In the Case at once |
+| A Petz II pet | the Petz II importer: the same, with the sex question (dialog 171) | In the Case at once |
+| A Catz 1.0 cat (its INI, the `.cat` Catz 1.0 kept) | the Catz 1.0 importer: the sex question and "Petz Imported" | In the Case at once |
+| A Dogz 1.0 dog: its `dogz.ini` and `saved.lnz` (its colours), chosen or dropped together, with its `Dogz.exe` if it comes | the Dogz 1.0 importer, which reads the two by those names | In the Case at once |
+
+Each line says which game a file was recognised as and whether it was imported
+("…imported from Catz 1.0. It is in the Case.", "…was not imported from Petz II.
+The game said why, or the import was cancelled."). A Catz 1.0 cat is its one file
+(its colours are in it). A Dogz 1.0 dog is two files, read by those names from one
+folder, which here is shared by every uploaded file: one of them without the other
+is refused with one sentence ("It is part of a Dogz 1.0 dog, which is two files:
+add its dogz.ini and saved.lnz together"), so that the importer never reads another
+dog's colours, and a second dog in the same upload is refused. Nothing is guessed:
+a file that claims a game but fails its reader is refused naming that game ("It is
+a Catz 1.0 pet file that is damaged…", with the reader's reason), and a file named
+like a pet (`.pet`) that none of these games wrote is refused too. A Petz 5 file
+with the name of a pet file the player has is refused; give it another name. A
+deployment's restriction of an Import From row
+([deployment settings](../setup/deployment-settings.md#native-game-menus)) holds here too:
+that game's files are refused ("Importing Petz II pets is turned off in this game.").
+Where Local Files cannot be opened, File > Import From keeps its rows with their
+own flows ([below](../petz/interface/import-from.md)), Auto Search included.
+
+A Petz 5, Petz 4 or Petz 3 pet that was edited by hand is taken as it is where the
+game's own loader reads a value without a check: any sex byte and any spayed byte, any
+32-bit value in the nine saved traits (energy to age), and any bytes in the two LnZ
+texts. The file keeps them. How the game treats such values is recorded with the
+[original-game fixes](../petz/engine/bugs/original/age-or-fatness-outside-0-to-100-shapes-the-pet.md).
+Everything else in the file is checked as for any pet file.
+
+*Download and Delete.* **Download** (or Enter) gives the pet's saved file, as the
+game last saved it. **Delete** (or the Delete key) removes the pet for good, after
+a question in the window: "Delete <name> for good? <name> leaves the game and its
+saved file is deleted from this browser: it does not go to RunAway Petz or Returned
+Petz, so it cannot come back. A pet that is out is put away first. This cannot be
+undone." A pet that is out is put away as the game puts pets away (Pet `+6c(1)`,
+then the scene changes save it); the pet is then removed as the Petz Profile's
+**Return** removes a pet (`40def0`): its roster rows are erased and the Case is
+re-indexed (`4e4ff0`), but its file is deleted instead of moved to Returned Petz.
+It is gone from the room, the Case's slots, the roster and the saved pets, and
+Cheat Options' Pets that left does not offer it. This was Cheat Options' Delete
+pet... button. The game refuses, with a sentence and before the question where it
+can: a mother caring for a newborn, while a window of the game is open, a pet it
+could not put away, and a file it did not load as one of the player's pets.
+Delete follows the key of that former button,
+`menu.options.cheat_options.delete_pet`: hidden or disabled, the button is greyed
+on a pet and the Delete key says that pets cannot be deleted in this game.
+There is no Rename for a pet: its name is inside its file (F2 says to use the
+Petz Profile's Rename).
+
+**Voice Commands Engine.** The last row of the folder list is the speech engine
+that [Voice Commands](../petz/interface/menus.md#native-page-menus-go-to-and-options) downloaded and this browser keeps
+([storage](../petz/interface/file-storage.md#voice-commands-engine)). Its one row says
+**Downloaded**, **Partly downloaded** (a download that did not finish) or **Not
+downloaded**, with its size (72.3 MB), and the usage line adds "Voice Commands
+Engine: 72.3 MB." after the player's own total, which it is not part of.
+**Delete** (the button or the Delete key, on the row the folder opens on) asks in
+the window's question strip: "Delete the Voice Commands Engine (72.3 MB)? It is
+removed from this browser and downloaded again the next time you turn Voice
+Commands on." It then removes every file of the engine and answers "The Voice
+Commands Engine was deleted: 72.3 MB freed." **Voice Commands is turned off
+first**, in the running game and as the stored option, and the question says so
+when it is on: left on, the next start would download the engine again at once.
+Nothing can be added, renamed or downloaded there. It works the same from the
+Welcome page's Files button and from the game's File menu.
+The row is left out where a deployment hides Voice Commands. The window's
+two lists are one row taller than its twelve folders needed, so that all
+thirteen rows show without scrolling.
+
+### Switching content off
+
+Outside Skinz the check box says whether the game offers
+the content. Everything starts ticked, the game's own and the player's, and so does
+whatever is added later. Unticking (click the box, or press Space on the row) greys
+the row and deletes nothing; ticking brings the content back the same way. The
+choice is kept in this browser, travels in a backup with the game settings, and
+Options > Debug Options > Reset turns everything on again. A deployment can hide or
+lock the boxes with the control key `local_files.switch`
+([deployment settings](../setup/deployment-settings.md)).
+
+Two folders are switched at the file: a game that starts afterwards does not find
+the file, as if it were not there, so the row's box shows the new choice at once and
+its Whose column adds "(after reload)" until **Reload game** (or any later start)
+applies it. The column never repeats what the box shows: an unticked game file is
+"Game file", greyed, not "Game file, off".
+
+- **Music**: the Music Box and the Jukebox list the songs without it. Three tunes
+  cannot be unticked, because the Enchanted Box toys open them by name
+  (`TYenchbx_jingle.wav`, `TYenchbx_jingle2.wav`, `TYhbox_tune.wav`): the box stays
+  ticked and a line says "stays on: one of the game's toys plays this tune".
+- **Palettes**: a breed that names the palette is drawn with the game's colours.
+
+In the other folders a box switches off only the *offer*, at once and with no
+restart. The file stays in its folder and everything that already exists keeps
+working: a saved game, a pet of that breed, the clothes a pet wears, a toy lying in
+a room all load and behave as before, whatever is unticked. What changes is where
+the game lets the player choose that content anew:
+
+- **Playscenes**: the room is not in Go To (the menu, its overflow list and the
+  Custom Scenes submenu) and not in the Vase sender's room list.
+- **Toyz**: the toy is not on the Case's shelves. The Case keeps it in its saved
+  list, so it is back on the shelves when it is ticked again. A room's own first
+  toys, what a toy turns into and what a pet makes are not offers and are unchanged.
+- **Clothes**: the garment is not in the Salon's closet.
+- **Breeds**: the Adoption Center does not offer the breed: Pick A Pet has no row for
+  it, Random and a stray that walks in are of another breed, and pets other players
+  share are listed only for breeds that are on. Breeding is unchanged: a litter takes
+  after its parents.
+- **Hosts**: the host does not visit its room. The folder lists the twelve hosts
+  that visit the game's rooms, in the game's order of rooms, each by its room and
+  breed ("Arabia: Mutt", "Back Yard: Bunny"), with type **Host**, no size and
+  **Game host** in the Whose column; the row's tooltip is the name of the host's
+  look inside its room's playscene file (`mt-arabhost.lnz`). A host is not a file,
+  so nothing can be added, downloaded, renamed or deleted ("A host is part of its
+  room..."). While one of a room's two hosts is unticked, every visit to that room
+  is by the other, as often as the room was visited before; with both unticked no
+  host visits the room. A box is never refused: a host that is in the room when
+  its box is unticked stays until it leaves by itself. Hosts Options applies
+  first (a room set to No hosts has no visitor whatever is ticked here), and
+  Cheat Options > Rooms > Hosts offers only ticked hosts to call: when none is
+  left to call for that reason alone, its drop-down reads "Switched off in File >
+  Local Files" and the line beside Call "This room's other hosts are switched
+  off in File > Local Files (the Hosts folder)." Help > About Host still
+  describes every host of the room and adds "Switched off in File > Local Files
+  (the Hosts folder): it does not visit." to an unticked one. Hosts of the
+  player's own cannot be added yet (see [Mods](../petz/interface/mods.md)).
+
+The game refuses to untick content it is using, with a sentence that says why, and
+the box stays ticked:
+
+| Content | Refused while | Line |
+| --- | --- | --- |
+| A room of the game | the player is in it or on the way to it | "You are in that playscene, or on the way to it, so it stays on." |
+| A playscene of the player's | the same; it is open in the Editor; toys are in it | "...open in the Playscene Editor...", "There are toys in that playscene, so it stays on..." |
+| A toy | one of them is out in the game: in a room, held, or inside another toy | "One of these is out in the game..., so it stays on. Put it into the Case first." |
+| A garment | a pet that is out wears it, or it is out of the closet | "A pet that is out is wearing it, or it is out of the closet, so it stays on." |
+| A breed | one of the player's pets is of it (out, put away, run away or returned) | "One of your pets is of this breed, so it stays on." |
+| The last breed that is on | always | "This is the last breed that is on, and the Adoption Center needs one." |
+
+The Adoption Center, the Family Room and the Nursery cannot be unticked at all ("stays
+on: the game cannot do without it"). What the running game does not know is not
+asked: the clothes of a pet that is put away, or a toy inside a container that is
+not loaded, do not keep a box ticked, and nothing is lost by that, because only the
+offer goes. A stored list that names content the game keeps on (a backup made by
+other means) is shown and used as ticked.
+
+**How the switch is kept and applied.** The boxes are one settings key,
+`petz-port.local-files-off`: `{"version":1,"off":["songz\\pop.wav", ...]}`, each entry a folder and a lower-case
+file name. Only folders that have boxes and plain names are read, at most 2,048. The key has the prefix of the
+port's settings, which is why it is in the player backup's settings section and why Options > Debug Options > Reset
+removes it. A start passes the list to the game only when it is not empty; with nothing switched off a start is as
+it was and nothing more is read or loaded. A name that is no longer there is ignored, a name that must stay on is
+used as ticked whatever the list says, and nothing is ever deleted or changed. With the deployment key
+`local_files.switch` hidden, the list is not passed at all.
+
+The folders are switched in two ways (`browser-local-files-types.js`):
+
+- **At the file** (`switch`: Music, Palettes). The Local Files runtime does not add
+  a stored song that is off and takes a game song that is off out of its folder in
+  the virtual file system before the original's own startup, so the game meets its
+  own "file not in the folder" case; a palette that is off is not handed to the
+  breed loader. The Music Box lists the files it finds, has the original's own
+  handling of fewer or no songs, and no save names a song, so this is safe; it
+  applies at the next start. The Enchanted Box's three tunes stay on.
+- **At the offer** (`offer`: Breeds: Catz and Dogz, Toyz, Clothes, Playscenes, Hosts). No file
+  leaves any folder, no module is left unadmitted and no catalog row is removed, so
+  whatever a saved game names loads exactly as before: this is why no combination
+  of unticked boxes can keep a saved game from loading or the game from starting.
+  The running game's side (`native-content-switch.js`, `world.nativeContentSwitch`,
+  fetched only when something is off or the window first asks) holds the list, and
+  each place that offers content to choose anew reads it the next time it offers,
+  so a box applies at once:
+
+| Content | Where it is no longer offered | How |
+| --- | --- | --- |
+| Playscene | Go To's menu, its overflow list (dialog 215), Custom Scenes, the Vase sender's rooms | the deployment's rule for a hidden Go To row, asked live (`ui-availability.js` `hiddenNow`: `goto.<label>`, `goto.custom_scenes.<label>`) |
+| Toy | the Case's shelves | the row-index view the Case's name search draws, presses and scrolls by (`browser-case-search.js` `view()`); the Case's rows and saved list are untouched |
+| Clothes | the Salon's closet | the closet filter's view (`browser-clothes-closet-filter.js` `view()`); with no query the shelves start at the middle column as the original's do |
+| Breed | Pick A Pet's rows, Random, a stray that walks in, pets other players share | the row is not inserted (the others keep command IDs 3000 + catalog row); a drawn breed is mapped onto the rows that are on, none when none is (`native-adoption-pet-menu.js`, `native-application-case-messages.js`, `native-world-admission.js` 4f2a30, `native-adoption-rehome.js`) |
+| Host | a room's own visits, Cheat Options' Call | DownloadArea::CreateHostCharacter 4b0e20 (`native-host-character.js`) makes every draw as before and then does not make a host that is off: the room's other host comes in its place when that one is on, is not here already and is an animal this game has, and none comes otherwise; a called host that is off does not come, and Call lists only hosts that are on (`browser-cheat-hosts.js`) |
+
+  A host is not a file. Its look is an LnZ resource of its room's playscene file
+  (`MT-ARABHOST` in `Arabia.env`), which CreateHostCharacter receives by name, so
+  the Hosts folder (`hosts`, sharing the playscenes' path) lists the hosts of
+  `native-room-hosts.js` instead of files and a box is kept as
+  `hostz\<LnZ name>` in the same list. No path of the game maps to that folder
+  (`nativeContentSwitchKey`). The original has no such choice: its one switch is
+  General Options' "No Host Characters in Scene" for every room, and Hosts Options
+  (per room) is checked before this one.
+
+  A breed, toy or garment is known by the file of its catalog row (LoadInfo +202),
+  so a breed file a player added is covered like a shipped one. Not offers, and
+  unchanged: a room's first toys (Host::InitFillToyz 4c0a80 places them once and
+  saves that it did, so leaving one out would lose it for good), what a toy turns
+  into, what a pet makes, and breeding (a litter takes after its parents, whose
+  breeds exist).
+
+The refusals above are decided from what the running game knows and never from reading saved files: a room the
+player is in, is travelling to or has open in the Editor (the rule the Playscenes folder has for Delete,
+`native-playscene-files.js`), and for a playscene of the player's also one that holds toys (every room of the game
+has toys from its first fill, so that reason would keep each of them ticked for good); a toy or garment of which a
+sprite is in the game (every Area is a live Host from start-up; the sprite carries its file's LoadInfo, path at
++3896) or that a pet in the game wears (its Clothing rows name their file, +8); a breed that a pet of the roster is
+(the breed name the Case's Pick A Pet list shows, 4db140; out, put away, run away or returned), and the last breed
+the Adoption Center may offer.
+
+### Backups and reset
+
+**Backups.** [File > Backup...](backup-and-restore.md#backing-up-and-restoring) includes
+the player's local files and reports their number and size; the Voice Commands
+Engine is not in it (it is downloaded again); File > Restore... brings
+them back in another browser. Playscenes travel in the backup's own `Playscenes/`
+folder, as the ones saved in the Editor always have; Restore reads each with the
+same strict reader, leaves out one it refuses, restores everything else, and
+names each playscene it left out with the reason, in the settings question before
+the game closes and in a notice after the reload
+([restoring](backup-and-restore.md#backing-up-and-restoring)).
+
+Options > Debug Options > Reset does not remove local files; delete them in the window. It does turn
+switched-off content on again.
+
+## How local files are stored
+
+How the files of the window are stored and how the game takes them.
+
+The files a player adds with [File > Local Files...](#file--local-files)
+are kept in this browser in a database of their own, IndexedDB
+`petz-local-files.v1`
+([`browser-local-files-store.js`](../../web/petz/browser-local-files-store.js)).
+Nothing is uploaded. One store holds a small record per file (folder, name,
+SHA-256, size, file times), keyed by folder and lower-case name as Windows compares
+names; a second holds the bytes under the same key, so the window lists a folder
+without reading any file. The store is apart from the uploads store because a crash
+report's saved-game attachment exports that store under a small byte budget, which a
+few songs would exceed; local files are never part of a crash or bug report.
+
+| Kind | Folder in the game | Stored as |
+| --- | --- | --- |
+| Case skin | `C:\Petz\Skinz\<name>.bmp` | The BMP as given (800 × 600, 24-bit, uncompressed, at most 16 MiB), or the BMP made from an 800 × 600 PNG; kept as its JPEG XL package once packed ([Pictures kept as JPEG XL](../petz/interface/file-storage.md#pictures-kept-as-jpeg-xl)), with the BMP's size and SHA-256 in its record |
+| Song | `C:\Petz\Resource\Songz\<name>.wav` | A rewritten WAV: the file's PCM samples under a 44-byte header (`fmt `, then `data`) |
+| Playscene made in the Editor | `C:\Petz\Resource\Area\<name>.env` | The file as given, in the playscene store (not in this database): see [Playscenes](../petz/interface/file-storage.md#playscenes) |
+
+**Checks.** A file is identified by its bytes
+([`browser-local-files-types.js`](../../web/petz/browser-local-files-types.js)).
+A skin must pass the guard of the Case's own loader (the 54-byte header of an
+uncompressed 800 × 600, 24-bit BMP, rows either way up, and at least its pixels), so
+that every file the Case would take can be added; a mod pack's skin passes a
+stricter check. A song is read by a
+bounded reader (the file's own length and at most 64 chunks bound the walk; a chunk
+size is never trusted) and must be plain PCM, 8 or 16 bit, mono or stereo, 8,000 to
+48,000 Hz, with at least one whole sample frame, at most 10 minutes and at most
+64 MiB as the 32-bit samples the mixer plays from; it is then rewritten, so the
+game's own WAV reader, which trusts chunk sizes, never sees the player's file. In
+the worker runtime a sound's samples cross to the page's audio output through a
+shared slot of 16 MiB; a channel longer than 1,048,576 samples (longer than any
+sound of the game) crosses in pieces of that size
+([`browser-remote-audio.js`](../../web/petz/browser-remote-audio.js)),
+so a long song, or a long mod track, never outgrows the slot. Names are the given name without any path, with the kind's ending;
+printable ASCII and Latin-1 only, none of `\ / : * ? " < > |`, at most 100
+characters, and not beginning with `mod_`. Bounds: 32 MiB a file, and the
+deployment's number of files and total, 1,000 files and 1,024 MiB unless
+`PETZ_LOCAL_FILES_MAX_FILES` (16 to 10,000) and `PETZ_LOCAL_FILES_MAX_MB` (16 to
+4,096) say otherwise; the page has them from the public runtime configuration. Every
+write repeats these checks and the bounds inside its transaction, so a failed write
+changes nothing. A write that adds nothing (a rename, a delete, a restore of files
+already stored) is never refused. A deployment that lowers a bound below what a
+browser already holds deletes nothing: every stored file is still read and used at
+a start, and each addition is refused (`store-over`, `store-count-over`) until the
+files fit again. Where the total is below 32 MiB, a file larger than all of it is
+refused as too large.
+
+**At a start.** One settings key, `petz-local-files.active` (outside the prefixes
+that Backup, Restore and the resets carry), says whether the store holds anything.
+Without it a start loads no Local Files module and opens no store. With it the start
+reads the store's records, not its files, before the original's own startup
+([`browser-local-files-runtime.js`](../../web/petz/browser-local-files-runtime.js)):
+each skin and song that is on is added to its folder under its own name, and a file
+that is off is never read. In the worker runtime (the default) a file is only listed,
+by its name and size, which is all a folder listing shows, and its bytes are read from
+the store when the game first opens it: the game opens files synchronously (the Music
+Box a song when its lid opens, when its countdown runs out or when a pet uses it; the
+Case its skin), and a worker can read a stored Blob synchronously (`FileReaderSync`).
+The start checks each such file by its record, the size of its Blob and its first 64
+bytes. For a skin (a 54-byte header and its pixels) or a song (a 44-byte header and
+its samples) that decides what checking the whole file decides, because pixels and
+samples may be any bytes; it does not check the content ID, which needs every byte, so
+a change inside the pixels or samples is found by Backup, Download or a rename, not
+by a start. A skin kept as a JPEG XL package is checked there by its record and by the
+bitmap header and size its package states, and is unpacked when the game opens it. On the main thread (`?runtime=main`) nothing can read the store
+synchronously: each file that is on is read at the start, verified against its
+SHA-256 and checked, one after the other, and the game's filesystem keeps those bytes
+without a second copy. Breed and palette files are read whole by the breed loader,
+which needs them at the start. Bytes stored as an array, before the store kept Blobs,
+become a Blob at the first start. A file that fails is left out and reported; the
+game starts whatever happens.
+
+**Memory.** Measured in the worker runtime, Edge at a phone's size (390 × 844, touch,
+scale 3), the game's renderer process, private bytes, with songs of 10 MiB and four
+skins ([method](../testing/local-files.md#local-files-a-large-store)). "Before" is the earlier start,
+which read every stored file and copied it into the game's filesystem, and the
+earlier Backup, which built the ZIP in one piece:
+
+| Stored local files | Running game | Peak during the start | Backup | Restore's check |
+| --- | --- | --- | --- | --- |
+| none | 1,017 to 1,215 MiB | 1,424 to 1,520 MiB | | |
+| 23 files, 195.5 MiB | 1,080 MiB | 1,410 MiB | 8 s, peak 1,122 MiB | 3 s, peak 1,125 MiB |
+| 105 files, 1,015.5 MiB | 1,093 MiB | 1,374 MiB | 48 s, peak 1,215 MiB | 20 s, peak 1,081 MiB |
+| before: 23 files, 195.5 MiB | 1,210 MiB | 1,506 MiB | 8 s, peak 1,806 MiB | |
+| before: 105 files, 1,015.5 MiB | 2,071 MiB | 3,241 MiB | refused, peak 3,246 MiB | |
+
+A start holds what a start with no local files holds, whatever is stored (the
+game alone varied by about 200 MiB between runs); each song or skin the game opens
+adds its own size, and a song the Music Box plays its decoded samples. Backup and
+Restore hold about one file at a time. An iPhone ends a page's process above about
+1.5 GB when it is short of memory
+([supported browsers](../setup/browser-dependencies.md#supported-browsers)); these are
+Chromium's numbers, not measured on a phone or in WebKit, and on the main thread a
+start still holds every file that is on. What the code relies on is standard (Blobs
+kept in IndexedDB, `FileReaderSync` in a worker, a download made of Blob parts, a
+File read by slices) and was run in Chromium only; a browser whose Blob stream cannot
+fill a given buffer has each file read as 1 MiB slices instead, and how WebKit holds
+such Blobs in memory is not known.
+
+### Shared modules
+
+**One store for both games.** The store itself and the rules no
+game owns are shared modules, which [Oddballz's Local Files](../oddballz/page-and-storage.md#oddballzs-local-files)
+uses too:
+
+| Module | Holds |
+| --- | --- |
+| [`web/shared/browser-local-files-core.js`](../../web/shared/browser-local-files-core.js) | The refusal (`LocalFileError`, stable codes), the bounds (`LOCAL_FILE_LIMITS`, `localFileLimits`), the name rule (`localFileNameWith`: the kind's ending and a reserved pattern are the game's), a song's rewriting (`cleanLocalWave`) and its head check, the reading of the off list |
+| [`web/shared/browser-local-files-store-core.js`](../../web/shared/browser-local-files-store-core.js) | `openLocalFilesStoreCore({name, indexedDB, limits, keeper, kinds, create})`: the two object stores, the transactions, `list`, `records`, `read`, `loadFiles`, `inspect`, `handles`, `backupEntry`, `put`, `rename`, `remove`, `fits`, `restoreFiles`, `convert`, the packed and plain rows, damage reporting |
+| [`web/shared/browser-local-files-window.js`](../../web/shared/browser-local-files-window.js) | The window: `createLocalFilesWindow`, all of its elements, lists, buttons, questions, keys and lines ([the window](#file--local-files)). A game hands it its folders and a session of hooks. `web/petz/browser-local-files-panel.js` is Petz 5's (same exports as before), `web/oddballz/local-files-page.js` Oddballz's |
+| `web/petz/browser-local-files-types.js`, `browser-local-files-store.js` | Petz 5's part, under the same exports as before: the folder table, the skin, PNG, playscene, breed and palette checks; the database's name, the start-up keys, the off list's key, a backup's paths and its check of a backup's files, the breed ownership kept with Mods, the breed inventory, the move from the breed files' first store |
+
+The core is given a game's kinds as a small table of functions (`kinds`: which
+folders it holds, the check of a write and of a stored file, the head check, which
+folders are pictures and which are sounds, an optional form of the game's own such as
+Petz 5's breed form, optional bounds of one folder) and the `indexedDB` to work on;
+it asks no browser for storage by itself. Petz 5's database, its rows and its
+behaviour did not change: its tests run through the two Petz modules as before. A
+backup entry of a stored file (`backupEntry`) is made by the core for either game.
+`create: false` opens a database only where the browser already has one and makes
+none, which Oddballz uses at a start.
+
+The window's own part of that split: `web/shared/browser-local-files-window.js` holds the frame and its layer,
+the folder list with its counts, the file list with the check box column, the header and the four columns,
+Upload..., Download, Rename and Delete and when each can be pressed, files dropped on the window, the read of each
+added file with its size bound and the limit of 32 files in one go, the Replace / Skip and Delete questions and the
+rename box, the one-operation-at-a-time rule with its progress line, the status line and its refusal code, the
+results list, the notes' place, the usage line's place, Reload game with its reason and the place it carries, the
+keys, the Tab order, the fixed layout and the return of the keyboard. `web/petz/browser-local-files-panel.js` keeps
+its three exports and is Petz 5's part, handed to the window as a session of hooks: which rows a folder has (the
+player's files with the game's, pets, the pig and the bunny, hosts, mod skins, the worn skin, the Voice Commands
+Engine), the texts of a row, what a box is and does (the Case's skin, the off list, the pig and bunny choices, the
+offers of the running game), what an added file is (content files, pets of five games, a Dogz 1.0 dog's two files),
+how a file is stored, renamed, deleted and read (the store, the running game's playscenes and pets, the engine), the
+breed questions, the reading of the game's snapshot, the wording of every refusal and the check of a reopened
+place. The window is tested without either game in `tests/shared/browser-local-files-window.test.mjs`;
+no run of Petz 5's browser checks against the shared window is recorded.
+
+The window of File > Backup... and File > Restore... is shared the same way
+(`web/shared/browser-player-transfer-panel.js`, archive checks in `web/shared/browser-backup-core.js`); see
+[backing up and restoring](backup-and-restore.md#backing-up-and-restoring).
+
+### What cannot be added, and why
+
+Toys (`.toy`), clothes (`.clo`) and the game's
+own playscenes (`.env`) are Windows program modules in the original. The port does
+not run or generically read such a module when the game runs: each shipped module
+is admitted by the SHA-256 of its whole file, its behaviour is reconstructed code
+bound to that file, and its pictures, models and sounds arrive as data the server
+prepared from it. A module with other bytes has no loader, so it is refused rather
+than stored and ignored. Breeds are the exception: a breed file whose program
+equals a shipped breed's is read in the browser and admitted as that breed's child
+([Players' breed files](../petz/interface/file-storage.md#players-breed-files)); breeds made from the pig or the
+bunny, and breeds with changed program code, are refused. Playscenes made in the
+Editor are data files and can be added ([Playscenes](../petz/interface/file-storage.md#playscenes)). Wallpapers (the
+original hides the choice), picture-frame pictures (kept by content, one per frame)
+and the Editor's sounds and `C:\Uploads` (tracked by the running game) are not in
+the window.
+
+### Tests
+
+`tests/petz/browser-local-files.test.mjs`, `tests/petz/browser-local-files-menu.test.mjs`,
+`tests/shared/browser-local-files-window.test.mjs` and `tests/petz/check_browser_local_files.py --runtime main|worker`;
+what they cover is in [Local Files checks](../testing/local-files.md#local-files).
+
+## Bugs
+
+- [Import From > Petz II crashes when a file cannot be opened](../petz/interface/bugs/original/import-from-petz-ii-crashes-on-a-file-it-cannot-open.md) (original game): The Petz II importer reads through a null file when a file cannot be opened.

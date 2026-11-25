@@ -157,24 +157,27 @@ class HostedBrowserScopeTests(unittest.TestCase):
             with self.subTest(rows=len(changed)), self.assertRaises(AssertionError):
                 checker.verify_about_credits('\n'.join(changed), strings)
 
-    def test_webkit_retail_and_toy_copies_get_independent_outcomes_from_one_preparation(self):
+    def test_webkit_window_grips_retail_and_toy_copies_get_independent_outcomes_from_one_preparation(self):
         args = SimpleNamespace(touch_info=True,browser='chromium',out=None)
         retail_slots = [('DI',8),('HK',1),('LP',10),('AE',9),('QP',2),('WA',7),('AN',4)]
         manifest = {'stageContents':1,'files':{'cursors':{'file':'cursor-fixture.bin'}},
                     'eggs':[{'code':code,'tray':1,'slot':slot} for code,slot in retail_slots]}
-        for fail_webkit, fail_retail, fail_toys in [(True,False,False),(False,True,False),(False,False,True),(True,True,True)]:
-            with self.subTest(webkit=fail_webkit,retail=fail_retail,toys=fail_toys), ExitStack() as stack:
+        for fail_webkit, fail_grips, fail_retail, fail_toys in [(True,False,False,False),(False,True,False,False),(False,False,True,False),
+                                                                (False,False,False,True),(True,True,True,True)]:
+            with self.subTest(webkit=fail_webkit,grips=fail_grips,retail=fail_retail,toys=fail_toys), ExitStack() as stack:
                 output = stack.enter_context(redirect_stdout(io.StringIO()))
                 stack.enter_context(redirect_stderr(io.StringIO()))
                 engines = Mock()
                 webkit_error, retail_error = AssertionError('webkit failure'), RuntimeError('retail failure')
-                toys_error = ValueError('toy copies failure')
+                toys_error, grips_error = ValueError('toy copies failure'), LookupError('window grips failure')
                 def fail_launch(**kwargs):
                     raise webkit_error
                 def fail_grub(*args):
                     raise retail_error
                 def fail_copies(*args):
                     raise toys_error
+                def fail_resize(*args):
+                    raise grips_error
                 if fail_webkit:
                     engines.webkit.launch.side_effect = fail_launch
                 def mock(name, **kwargs):
@@ -188,13 +191,17 @@ class HostedBrowserScopeTests(unittest.TestCase):
                 welcome = mock('welcome_page',return_value={})
                 # So is Local Files and backup (a scope of check_modern_browsers), stood in for too.
                 local_files = mock('local_files_backup',return_value={})
+                # Window grips, the scope after it, is stood in for too, and fails on its own or with the others.
+                grips = mock('window_grips',side_effect=fail_resize if fail_grips else None,return_value={})
                 # And several creatures out (another scope), stood in for too.
                 several = mock('several_creatures',return_value={})
                 # Toy copies, the last scope, is stood in for too, and fails on its own or with the others.
                 copies = mock('toy_copies',side_effect=fail_copies if fail_toys else None,return_value={})
                 mock('phone_walret_return',return_value={})
                 mock('durable_walret',return_value={})
-                expected = [e for failed,e in [(fail_webkit,webkit_error),(fail_retail,retail_error),(fail_toys,toys_error)] if failed]
+                # In the order the scopes run: the taps, Window grips, the retail hatching, Toy copies.
+                expected = [e for failed,e in [(fail_webkit,webkit_error),(fail_grips,grips_error),
+                                               (fail_retail,retail_error),(fail_toys,toys_error)] if failed]
                 try:
                     checker.check_modern_browsers(engines,args,'same-origin',Path('same-export'),manifest,{})
                 except Exception as raised:
@@ -206,6 +213,9 @@ class HostedBrowserScopeTests(unittest.TestCase):
                         if error is webkit_error:
                             self.assertEqual((origin.name,origin.line),('fail_launch','raise webkit_error'))
                             self.assertIn('WebKit single tap',error.__notes__)
+                        elif error is grips_error:
+                            self.assertEqual((origin.name,origin.line),('fail_resize','raise grips_error'))
+                            self.assertIn('Window grips',error.__notes__)
                         elif error is retail_error:
                             self.assertEqual((origin.name,origin.line),('fail_grub','raise retail_error'))
                             self.assertIn('Retail hatching and return',error.__notes__)
@@ -221,6 +231,7 @@ class HostedBrowserScopeTests(unittest.TestCase):
                 self.assertTrue(all(call.kwargs['camera_middle']==(15,8) for call in phone.call_args_list))
                 welcome.assert_called_once_with(engines.chromium.launch.return_value,'same-origin',None)
                 local_files.assert_called_once_with(engines.chromium.launch.return_value,'same-origin',None)
+                grips.assert_called_once_with(engines.chromium.launch.return_value,'same-origin',None)
                 retail.assert_called_once_with(engines.chromium.launch.return_value,'same-origin',Path('same-export'),manifest,None)
                 several.assert_called_once_with(engines.chromium.launch.return_value,'same-origin',Path('same-export'),manifest,None)
                 copies.assert_called_once_with(engines.chromium.launch.return_value,'same-origin',Path('same-export'),None)
@@ -231,6 +242,7 @@ class HostedBrowserScopeTests(unittest.TestCase):
                     self.assertEqual([call.args[4] for call in added.call_args_list], ['NV', 'SM', 'DA', 'PF', 'JE'])
                 self.assertIn('Chromium single tap',output.getvalue())
                 self.assertEqual('WebKit single tap' in output.getvalue(),not fail_webkit)
+                self.assertEqual('Window grips' in output.getvalue(),not fail_grips)
                 self.assertEqual('walretProfile' in output.getvalue(),not fail_retail)
                 self.assertEqual('Toy copies' in output.getvalue(),not fail_toys)
 

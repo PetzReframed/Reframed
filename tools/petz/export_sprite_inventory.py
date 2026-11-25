@@ -7,7 +7,6 @@ import csv
 from hashlib import sha256
 from io import StringIO
 import json
-import os
 from pathlib import Path, PureWindowsPath
 import re
 import struct
@@ -16,8 +15,8 @@ from server.petz.assets import AssetError, PeFile, unpack
 
 EXE_SHA256 = "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab"
 ROOT = Path(__file__).resolve().parents[2]
-# The documentation checkout's data/sprites folder is the default output; the checkout is named by PETZ_DOCS_DIR.
-OUTPUT = Path(os.environ["PETZ_DOCS_DIR"]) / "data" / "sprites" if os.environ.get("PETZ_DOCS_DIR") else None
+# The default output is the documentation's data/sprites folder.
+OUTPUT = ROOT / "docs" / "data" / "sprites"
 TYPE_NAME = re.compile(rb"\.\?AV([A-Za-z0-9_]+)@@\x00")
 
 
@@ -384,8 +383,6 @@ def main() -> None:
     parser.add_argument("--game-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args()
-    if args.output is None:
-        parser.error("Set PETZ_DOCS_DIR to the documentation checkout, or pass --output.")
     try:
         result = export_inventory(args.game_dir, args.output)
     except (AssetError, OSError, UnicodeError, csv.Error) as exc:

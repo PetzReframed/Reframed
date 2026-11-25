@@ -10,7 +10,7 @@
 //   Resource\Catz\Bunny.cat; the port makes them adoptable, native-pigs-bunnies.js): that breed's name. Its run-time
 //   file is <folder>\<breed><extension> while its animal is on, and the original file otherwise.
 // The order is the order of the Local Files folders. A species added later is a row here and in the two other
-// tables, with its asset folders, its engine-side code and its text (Petz5Reframed-Docs formats/asset-layout.md, Species folders).
+// tables, with its asset folders, its engine-side code and its text (docs formats/asset-layout.md, Species folders).
 export const PETZ_SPECIES=Object.freeze([
  {key:'catz',folder:'Catz',extension:'.cat',animal:'cat',engine:'cat'},
  {key:'dogz',folder:'Dogz',extension:'.dog',animal:'dog',engine:'dog'},

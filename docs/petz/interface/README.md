@@ -1,0 +1,61 @@
+# Interface
+
+[Documentation](../../README.md) | [Petz 5](../README.md)
+
+Petz 5's own menus and windows: the menus and the pointer, the options windows, the Help menu and Petz Profile, Petz Photo and pet pictures, the Intro pages, File > Import From, pet storage in the browser, rehoming, the Tools menu and the pet editor, Mods, and touch and the phone layout. What both games share is in [the shared interface](../../interface/README.md).
+
+| Page | Contents |
+| --- | --- |
+| [Browser pet storage](file-storage.md) | Where the game keeps pets, pictures, sounds, playscenes and breed files in the browser, and how saving works. |
+| [The Help menu and Petz Profile](help-and-profile.md) | The Help menu's topics and windows, and the Petz Profile window and command. |
+| [Menus and the pointer](menus.md) | The game's menus as the port shows them: the menu bar, popup menus and their keyboard, the native Go To and Options page menus, Select Skinz and the pointer. |
+| [Mods catalog and resource packs](mods.md) | The Mods window, the browser installer, skin, music and room packs, and the catalog. |
+| [Options windows](options-windows.md) | General Options, Screen Saver Options, Behavior Options, Keybind Options, the keyboard and Options > Cleanup. |
+| [The pet editor (Tools > Editor)](pet-editor.md) | The editor that opens one of the player's pets or a template pet over the whole window while the game is saved and paused: the chooser, the swap and the way back, where the pet's bytes come from, and the editor's tools and limits. |
+| [Petz Photo, postcards and pictures](petz-photo.md) | The Case camera and the Petz Photo dialog, postcards, and how pet pictures are rendered and stored. |
+| [Rehoming and sharing between players](rehoming-and-sharing.md) | Rehoming a pet to another player, the suitcase of toys that travels with it, and sending a Vase of flowers to another room. |
+| [The Tools menu and the Breed window](tools-menu.md) | The port's Tools menu and its Breed window, which makes kids of two pets at once through the game's own breeding routines. |
+| [Touch input and phone layout](touch-and-phone.md) | How touch input is turned into the game's mouse input, and the layout used on a phone. |
+| [File > Import From](import-from.md) | The original's import of pets from earlier Petz games and the port of ImportAnyPetz. |
+| [Intro pages](intro-pages.md) | Petz 5's startup screens: the Welcome page, the gift page and How To Order, and how the port fills them. |
+
+## Bugs
+
+Defects of the original game and of this port in this area, one page each: `bugs/original/` and `bugs/port/`. The [index of original-game bugs](../original-game/README.md#bugs-of-the-original-game) lists the Petz 5 ones of every area.
+
+### Original
+
+| Bug | Summary |
+| --- | --- |
+| [Closing Petz Photo leaks its camera icon bitmap](bugs/original/petz-photo-leaks-its-camera-icon.md) | Every Petz Photo dialog leaks its camera icon bitmap. |
+| [Go To menus and More Scenes lists leak icon bitmaps](bugs/original/go-to-menus-leak-icon-bitmaps.md) | The Go To menus and the More Scenes list lose their scene icon bitmaps in four paths. |
+| [Paired pet portraits skip the first image column and leave stale pixels](bugs/original/paired-portraits-skip-a-column-and-leave-stale-pixels.md) | Combining two portraits skips the first image column and leaves stale pixels. |
+| [Every toy word made a pet fetch a shell (Petz 4 voice commands)](bugs/original/every-toy-word-fetches-a-shell.md) | Petz 4 answers every toy word with a search for a shell. |
+| [One loud sound made Petz 4 pets react to "a sound" forever](bugs/original/one-loud-sound-is-heard-forever.md) | After one unrecognized sound, Petz 4 pets react to "a sound" on every update. |
+| [Import From > Petz II crashes when a file cannot be opened](bugs/original/import-from-petz-ii-crashes-on-a-file-it-cannot-open.md) | The Petz II importer reads through a null file when a file cannot be opened. |
+| [The next Postcards dialog uses a deleted picture](bugs/original/postcards-dialog-uses-a-deleted-picture.md) | The next Postcards dialog converts the deleted picture of the last one. |
+| [A wide photo is drawn outside the postcard](bugs/original/wide-photo-drawn-outside-the-postcard.md) | A wide photo can be moved outside the postcard, and the original writes outside the bitmap. |
+| [Weather Effects preference is restored at startup](bugs/original/weather-effects-resets-at-startup.md) | The saved Weather Effects option is never read back at start-up. |
+| [Compressed Time resumes after switching late in the hour](bugs/original/compressed-time-stops-when-switched-late-in-the-hour.md) | A switch to Compressed Time late in the hour sets a deadline the minute never reaches. |
+| [About Area leaks its icon bitmap on every paint](bugs/original/about-area-leaks-its-icon.md) | Every paint of About Area leaks its icon bitmap. |
+| [A right-click menu leaves the right button "down"](bugs/original/right-click-menu-leaves-the-button-down.md) | The right button stays recorded as held after a right-click menu. |
+
+### Port
+
+| Bug | Summary |
+| --- | --- |
+| [A press over the game was dropped during a save](bugs/port/a-press-during-a-save-was-dropped.md) | A press over the game during a durable write was dropped. |
+| [A click on a message box also reached the game](bugs/port/a-click-on-a-message-box-reached-the-game.md) | The message box did not end the game's capture, so the click reached the game too. |
+| [RemoveMenu by command did not search submenus](bugs/port/remove-menu-did-not-search-submenus.md) | RemoveMenu by command did not search submenus. |
+| [A minimized game stayed hidden until the page was reloaded](bugs/port/minimized-game-stayed-hidden.md) | A minimized window had no way back. |
+| [Go To after deleting a playscene stopped the game](bugs/port/go-to-after-deleting-a-playscene-stopped-the-game.md) | The window place that the deleted room empties was not kept. |
+| [Entering the Adoption Center with the tips Banner stopped the game](bugs/port/entering-the-adoption-center-with-the-tips-banner-stopped-the-game.md) | The tips Banner's +208 had no answer. |
+| [Turning off on-screen tips stopped the game](bugs/port/turning-off-on-screen-tips-stopped-the-game.md) | The Banner's move to the Crib asked the host for missing services. |
+| [A Bunny cat or Pig dog stopped the game where its icon is shown](bugs/port/bunny-cat-or-pig-dog-icon-stopped-the-game.md) | LoadBitmapA served only the executable's bitmaps. |
+| [Page menu clicks were lost while the game held the mouse capture](bugs/port/page-menu-clicks-lost-while-the-game-held-the-capture.md) | Clicks on the page's menus went to the window holding the capture. |
+| [A scene change with the Petz Photo dialog open stopped the game](bugs/port/scene-change-with-the-photo-dialog-open-stopped-the-game.md) | IsWindow was asked for under a name no host provides. |
+| [Resizing the Case with the Petz Photo dialog open stopped the game](bugs/port/resizing-the-case-with-the-photo-dialog-open-stopped-the-game.md) | The Case's message to the dialog used a name no host provides. |
+| [The Case search button and field stayed over the Adoption Center](bugs/port/case-search-controls-stayed-over-the-adoption-center.md) | The search controls were not closed with the Case. |
+| [The Case search button trailed the dragged Case](bugs/port/case-search-button-trailed-the-dragged-case.md) | The search button was not placed with the Case's frame. |
+| [Pet pictures and photos had a black background](bugs/port/pet-pictures-had-a-black-background.md) | XFillRect read a palette copy that stayed zero. |
+| [Portraits were drawn without the native full depth sort](bugs/port/portraits-drawn-without-the-full-depth-sort.md) | The renderer read +78e8 as zero during portrait capture. |

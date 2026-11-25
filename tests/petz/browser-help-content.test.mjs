@@ -141,7 +141,7 @@ test('the shipped help pages: each listed page is written for players, and each 
  for(const name of names){
   const source=await text(`content/help/${name}.md`),topic=browserHelpPortTopic(source,helpFile(),name);
   assert.ok(source.startsWith('# ')&&topic.title!==name,name);
-  // No file names, addresses or words of the code: those belong in the documentation repository.
+  // No file names, addresses or words of the code: those belong in the documentation.
   assert.doesNotMatch(source,/\.(?:md|js|json)\b|0x[0-9a-f]|\b[0-9a-f]{6}\b|\bport\b|`/i,name);
  }
  // Each Help button is a footer(p,{help:'<page>'}) of a panel (shared/browser-options-panels.js).

@@ -92,7 +92,7 @@ test('the shipped pages of Oddballz\'s book are written for players',()=>{
  for(const name of names){
   const source=read(name+'.md'),topic=browserHelpPortTopic(source,oddballzHelp(),name,styles);
   assert.ok(source.startsWith('# ')&&topic.title!==name,name);
-  // No file names, addresses or words of the code: those belong in the documentation repository.
+  // No file names, addresses or words of the code: those belong in the documentation.
   assert.doesNotMatch(source,/\.(?:md|js|json)\b|0x[0-9a-f]|\b[0-9a-f]{6}\b|\bport\b|`/i,name);
  }
  assert.equal(ODDBALLZ_HELP.file,'oddzhelp.hlp');

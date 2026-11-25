@@ -1,5 +1,5 @@
 """tools/petz/world_services.py: every name a game module requires and no host provides has a reviewed entry in
-tools/petz/world_services_baseline.json (Petz5Reframed-Docs petz/testing/petz-photo.md, "Host services no host provides").
+tools/petz/world_services_baseline.json (docs petz/testing/petz-photo.md, "Host services no host provides").
 
 A name nothing defines stops the game the first time its line runs ("Native ... requires <name>."), while the
 module's own unit test passes with a function of that name it supplies itself. A new such name, or a new module

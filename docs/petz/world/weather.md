@@ -1,0 +1,127 @@
+# Fast weather
+
+[Documentation](../../README.md) | [World](README.md)
+
+A port addition and deliberate deviation that shortens the original weather waits. The page gives the original timing and what the option changes.
+
+## Fast weather (port addition, deliberate deviation)
+
+**Why.** The weather controller's particles are 80–90% of an outdoor update
+with no pets (see the
+[twentieth pass](../performance/update-cost-scenes-and-weather.md#why-the-outdoor-scenes-are-slow-the-weather-particles)):
+the Back Yard, Snow Scene and Adoption Center hold 320 (256 rain `5bcc40`, 64
+snow `5bcf94`), the Beach and South Seas 256 rain. Almost all of a visit they
+are idle (`+3c74` and `+3c75` clear) and change nothing, yet every per-sprite
+pass of every update runs them. A port deviation
+removes that cost, with a switch back to the exact original path: General
+Options > Weather > **Fast weather**, on by default, kept under
+`petz-port.weather-fast`, UI key `menu.options.general_options.weather_fast`.
+
+**What reads a particle (original).**
+
+| Reader | Address | What it does with an idle particle |
+|---|---|---|
+| Construction | `4f0140`/`4f03c0`/`4f0690`, makers' Init `4f0e70`/`4f13f0` (from `4f1980`, Area entry `4aefd0`) | LoadInfo "RainDrop"/"SnowFlake", one `GetNewSessionID(1000)`, `GetUniqueID` (`4ac930`), library clone, Filmstrip `MedRain.spr`/`Snow.spr`, actor registry, `+2e8` (`4f0390`, one `rand`), `AddToCurrentArea` (`4cdec0`). Weather Effects (`+4f8`) is not read. |
+| Host input `+0` | `4a7070` | a temporary vector allocation; `+3667` is clear, so no click, grab or drop test. |
+| Host history `+4` | `4a7500` | shifts its eight-entry rectangle history. |
+| Host update `+8` | `4f02b0` | `AlpoSprite::RunUpdate` (`4a7670`: no holder, not physical); nothing else while `+3c75` is clear. Falling: `+2b8` percentChance(5) (one `rand`), on success one more `rand` (x ±1), SetDrawPoint `4a80a0`, at the bottom `+2e8` (`4f0390`, one `rand`), `+1f8` (`4a7f70`). |
+| Makers | update `4f0bc0`, spawn `+2e0` (rain `4f1060`, snow `4f15e0`, one `rand` for six animations), start `+2d8`, stop `+2dc` | read `+3c74`/`+3c75` to find an idle particle; the controller (`4f1a70` choose, `4f1b80` update) reads `+4f8`. |
+| Scene order | `4c1ce0` | a row (rectangle `+140`, offset `+3b6c`, dirty `+3b78`) in the overlap-limited bubble sort; an idle particle's rectangle is empty (0,0,0,0) or below the screen; stores `+3b74`, sorts its empty Host. |
+| Ordinals | `4cda10` | stores its snapshot index `+3b94` (read by IsInFront `4a7940`). |
+| Publication | `48e350`, `48f780`, Draw `4ac7e0`, AfterDraw `47e770` (`48d000`, `47e700`) | in a publish with a pending region: nothing drawn (empty or off-screen rectangle), regions retired (empty), ball state copied (only the counter `+4` changes, by one per publish). |
+| Candidate queries | `4c0c90`, `4c13d0`, predicates `5a76e0`/`5a799c`/`5b1538`/`5b63e4` | never a pet, kind, character or basket; the all-sprites predicate `5a79b8` and adjective predicates do return it, so random candidate picks (for example `4b61e0`, `rand % count`) count it. |
+| Physics collision collection | `4a9ac0` | reads its ordinal (`+1b4`), speed (`+27c`) and adjective 0 (always 4 or 5), links and unlinks a Case reference that never selects it, and goes on. |
+| Mouse, cursor, sound, saves | — | none: no input flag, no sound, not a toy (not saved). |
+| Exit | `4af3c0` → `4f1950` → makers `4f0d60`/`4f12e0` → `4f04f0`/`4f07c0` | destroyed with its maker; every entry builds new ones. |
+
+AsianTemple and the Salon draw their weather with their own props
+(`Sprite_AT_Weather`, `Sprite_Salon_Weather`) from the controller's `+c`/`+d`;
+they hold no particles. Day and night do not touch particles.
+
+**What the port does (`native-weather-dormancy.js`).** An idle particle whose
+state no longer changes is *parked*. It stays a full member of everything: its
+Area's vector, its maker's vector, the actor registry, its IDs and resources.
+So construction (heap, session IDs, `GetUniqueID`, the 320 `rand` draws of
+`+2e8`), every scene query, candidate count and random pick, and every random
+draw are unchanged. Only the passes that change nothing for it skip it:
+
+- the three Host phases (`native-world-update.js`);
+- frame collection (`native-world-frame-output.js` collect leaves it out of the
+  drawn list, so no Draw or AfterDraw);
+- scene order uses its fixed row and stores its index `+3b74` only when it
+  changes; its empty Host is not sorted (`native-world-scene-order.js`);
+- the ordinal snapshot is walked into a plain list and its `+3b94` stored only
+  when it changes (`native-scene-membership.js`);
+- physics collision collection leaves it out (`native-alpo-physics.js`, through
+  an optional `skip` of `native-scene-candidate-query.js`);
+- the four fixed predicates and the all-sprites predicate answer it from its
+  byte `+1c8` without reading its record.
+
+A particle parks after ten idle updates once it is at the fixed point of those
+passes: no holder or held reference (`+3c38`, `+3c48`, `+3c58`), no input or
+physics (`+3667`, `+3669`), history flags set and the ring full of its current
+rectangle, available and clean (`+1c8`, `+3b78`, `+3b90`, `+3b88`), no child
+Host, adjective 0 of 4 or 5, scene mode not 0 or 3, equal current and previous
+rectangles, empty regions, ball states equal but for the counter with empty
+reference lists, and a rectangle that is empty or off the screen. The maker
+wakes a particle before it spawns it (`native-weather-spawning.js`), destruction
+forgets it, and switching the option off wakes every parked particle. Waking
+adds the AfterDraw counter steps it missed (one per publish with a pending
+region), so its bytes are those of the original path.
+
+**What differs.** Only the skipped temporary allocations (one in the input
+phase, one in the nested Host sort, the snapshot vectors): later pointer tokens
+are numbered differently. Frames, random draws (count and order), session IDs
+and every other byte are the same.
+
+**Verification.** `tests/petz/native-weather-dormancy-original.test.mjs`: the saved
+test male cat in the Back Yard, 40 idle updates, the switch off and on again, a
+toy thrown, a toy dropped and the Case lifted and dropped (70 updates), rain and
+snow started through the controller bytes and makers (140 updates), stopped by
+Weather Effects off (`+4f8`, 150 updates), Go To the Family Room and back (40
+updates); off and on, every update's published-frame hash, random draw count and
+hash of every random value match, and every live actor's bytes match at the end
+with pointer tokens masked. Parked counts: 320 idle and with things in the air
+(none wakes), falling ones awake (238 parked while it rained), fallen rain
+parked again (308, the snow still falling), 0 in the Family Room, 320 after
+re-entry. `tests/petz/native-outdoor-scenes-fast.test.mjs` ("airborne sprites in a
+known Area"): 160 seeded twin runs against the reference copy with modes 0/3 (a
+mutation that drops the ground offset fails it). Node scene bench, off against
+on: Back Yard (143 frames, `8d164397`, 592 draws), Snow Scene (242,
+`4c410035`, 792), Beach and Family Room identical per update, masked state
+equal; with a toy thrown every 40 updates, identical per update to the code
+before the fix, off and on. `tests/petz/check_browser_weather_fast.py` (both
+runtimes): the switch (default on, stored false/true, kept across a reload);
+every idle particle parked in the Adoption Center, Back Yard, Beach, Snow Scene
+and South Seas; and, with real mouse input, the Case lifted and dropped in the
+Beach and a starter toy dropped and one thrown in the Adoption Center, with the
+update rate after each release at least half the idle one. See
+[the checks](../testing/performance-update-passes.md#fast-weather-checks).
+
+**Results (browser, no pets).** These are the real served page, both runtimes,
+two interleaved sessions per setting, with the machine at 100% load:
+
+| Median update, ms | main, off | main, on | worker, off | worker, on |
+|---|---|---|---|---|
+| Family Room | 27 | 24 | 75 | 53 |
+| Back Yard | 121 | 28 | 193 | 48 |
+| Beach | 99 | 17 | 174 | 50 |
+| Snow Scene | 164 | 30 | 241 | 108 |
+| South Seas | 105 | 23 | 176 | 80 |
+| Adoption Center | 83 | 15 | 141 | 63 |
+
+With the switch on, the main runtime keeps 20 updates a second in every
+outdoor room (5–11 with it off). The worker runtime's two sessions differ by up
+to 4x under load (Snow Scene 174 and 41 ms with the switch on), its usual
+scheduling noise.
+
+**Remaining.** While it rains or snows, the falling particles (about 100 at a
+time in heavy rain) are not parked. Since the
+[falling rain and snow pass](../performance/update-cost-scenes-and-weather.md#falling-rain-and-snow)
+their Host phases, AfterDraw and scene order take shorter exact paths, and the
+outdoor rooms run at 7.7–15.7 updates a second during heavy forced rain and
+snow (both runtimes, no pets; 4.2–7.0 before). That is still below 20.
+
+## Bugs
+
+- [A toy in the air slowed the weather rooms nearly to a stop](../performance/bugs/port/things-in-the-air-slowed-the-weather-rooms.md) (port): Scene order took its slow path while a toy was in the air.

@@ -32,7 +32,7 @@ README = """# Oddballz assets
 Every file of the original Oddballz (PF.Magic, 1996) that the port uses, as files you can open: pictures, sounds,
 text and data, in folders named for what they are. `python -m tools.oddballz.assets build` makes the original files
 from them again, byte for byte, in `build/resources/oddballz/` (which Git ignores); `python -m tools.oddballz.assets
-verify` proves it. Full description: Petz5Reframed-Docs `oddballz.md`.
+verify` proves it. Full description: `docs/oddballz/README.md`.
 
 | Folder | What it holds |
 | --- | --- |

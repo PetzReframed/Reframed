@@ -1,0 +1,251 @@
+# The Tools menu and the Breed window
+
+[Documentation](../../README.md) | [Interface](README.md)
+
+The port adds a Tools menu to the game's menu bar. Its first row, Breed..., opens a window that makes kids of two
+pets at once through the game's own breeding routines, without a pregnancy. This page describes the menu, the
+window, which original routines make a kid, how a parent that is put away takes part without coming out, what the
+tool writes that the original never does, and the deployment keys. What is verified is in [Breeding and family checks](../testing/breeding-and-family.md#the-breed-tool).
+
+## The menu
+
+Tools is a port addition: it has no menu behind it in the game's resources and its row sends the game's window
+procedure nothing. It is on the main window's menu bar after Options (File, Options, Tools, Web, Help); when a
+deployment hides Options it follows File, and without later menus it is last. Other windows' menu bars (the Editor,
+the Intro) do not have it, and Oddballz has no Tools menu: the bar shows it only where the page gives it the Breed
+window or the pet editor's chooser.
+
+| Row | Command | Opens |
+| --- | --- | --- |
+| Breed... | 61208 | The Breed window |
+| Editor... | 61209 | The chooser of [the pet editor](pet-editor.md) |
+
+The menu is made in `web/shared/browser-application-menu-platform.js` (`BROWSER_BREED_COMMAND`,
+`BROWSER_PET_EDITOR_COMMAND`); the page opens each window through the same request the Options windows use.
+
+## The Breed window
+
+The window is a port panel like the Options windows ([how they look and behave](../../interface/page-and-windows.md)): centred in
+the game area, movable by its title bar, drawn as a classic dialog, usable on a phone. It does not pause the game.
+Only while Breed works does the game wait: the tool runs at the application's exclusive boundary, as a save and a
+cheat do, because it calls native routines and writes pet files.
+
+| Control | What it does |
+| --- | --- |
+| First parent, Second parent | Two lists of the player's pets, out in the room or put away (a put-away pet is marked). The second list holds the pets of the first one's kind. |
+| Mother line | Names the mother of the chosen pair. |
+| Amount of kids | 1 to 10. |
+| Set age to | Ticked: every kid gets this age (12 to 100). Unticked: 12. |
+| Sex of all kids | Ticked: Male, Female, or Half and half. Unticked: the game draws each kid's sex. |
+| Trim family tree | Ticked: Keep generations (0 to 20) or Keep none. Unticked: the whole tree. |
+| Where the kids go | Put away (waiting in Pick A Pet), or Out in the room. |
+| Breed | Makes the kids. The line below says what was made and where it went, or why nothing was. |
+| Refresh | Reads the pets out and the Case's free slots again. |
+| Help | At the right end of the Refresh row: opens the window's Help page, The Breed Tool ([Help buttons of the port's windows](help-and-profile.md#help-buttons-of-the-ports-windows)). |
+
+The window has no Close button: the title-bar X and Escape close it. It keeps one line of explanation ("Makes kids of
+two of your petz at once, with the game's own breeding."); what each choice does (the parents, the mother rule, the
+amount, the age, the sex, the family tree and where the kids go) is in its Help page, `web/content/help/breed-tool.md`,
+which the Help button opens beside the window.
+
+The window's sentences are in `web/content/ui-en.json` (`breed.*`). The game runs in a worker, where an error keeps
+only its message, so a refusal reaches the window as a code and the window says it in the player's language.
+
+## Parents
+
+The parents are chosen from all of the player's pets: the ones out in the room and the ones put away in the Case.
+A put-away parent stays put away and is not changed ([below](#a-parent-that-is-put-away)).
+
+Any two pets of one kind can be chosen: two cats or two dogs, and two pigs or two bunnies while their animal is
+switched on ([Pigs and bunnies](../pets/pigs-and-bunnies.md)). These are the kinds the game's own mating accepts,
+checked by the same test (the species virtual +18c and the cat and dog predicates). Sex, age and spaying are not
+looked at: two males, a twelve-year-old and a neutered pet are all accepted.
+
+Three kinds of roster pet are not offered or are refused. A dependent newborn that is put away is in its mother's
+file, not in the Case. A pet still marked for its Petz II sex (the question the Case asks when it first comes out)
+is not listed. A put-away pet that is pregnant or keeps a newborn litter in its file is refused: the game's own
+load for a pet that stays in the Case leaves those in the Case too; taken out, it can be a parent.
+
+**The mother** is the female when exactly one of the two is female; otherwise it is the first parent chosen. The
+mother matters because the game keeps a pending litter in the mother's record and builds each child through her.
+Two states of the would-be mother are refused, because the game keeps her litter in the very places the tool
+needs: she is pregnant, or she is caring for a newborn litter.
+
+## How a kid is made
+
+A kid is made by the routines a natural litter passes through over two days and a growing up, called one after the
+other (`web/petz/browser-breed-tool.js`):
+
+| Step | Original routine | What it gives |
+| --- | --- | --- |
+| Conception | `PetSprite::Mate` 57f1b0 | The two gametes and the litter's genome, one `DoLnzMate` look for each child, the litter's ancestry record with both parents' trees. Kept as a pending litter in the mother's record. |
+| Child | The child factory 57eb70, once for each child, as the delivery 4d1390 calls it | A new pet of the child's breed with a copy of the genome, its look, a free ID, a name, its row in the roster, its picture. |
+| Independence | Two writes of 4d1590's branch for a child of the Juvenile age | The mother's child slot is cleared; the child's dependent byte (+5bbb2) is 0. |
+| Put away | Pet +6c(1), the scene changes 4ce070, the pet's retirement 4d0220 | The picture is taken again and the kid is saved as its own pet file. |
+| Out in the room | The Case's pet command through 4ce4b0, the runaway check 415900 and Case +2dc | The kid is taken out of the Case as the player takes a pet out. |
+
+The mating routine is called with the tool's mother named (an option of `web/petz/native-pet-mating.js`). With it
+the routine skips what belongs to a courtship and a lasting pregnancy: the tests of the pair's sexes, spaying and
+maturity, the MATE entries in the two pets' interaction histories, the save of the pregnant mother and the count of
+conceptions. Everything that makes the litter is unchanged.
+
+One effect of the skipped save is needed and is kept. A newly mixed LnZ has no text. The save of the pregnant
+mother gives each unborn child's two LnZ (adult and young) their text: the PetzInfo writer (4db450) writes every
+unborn child through the LnZ aggregate writer 4c7580, whose LnZ writer 46f4d0 writes an LnZ without text with
+46f580 into a stream the LnZ keeps (+8b4). The child factory's LnZ assignment 4c7450 copies that text into the
+child. So the tool runs the aggregate writer for each unborn child, into an output that is thrown away; nothing of
+the mother is written.
+
+**Litters.** A litter of the original is 1 to 4. More kids are more litters of the same pair in one press: fours,
+then the rest (10 is 4, 4 and 2). As in the original, the kids of one litter share one copy of the litter's genome
+and differ in looks and sex; kids of different litters come from different gametes.
+
+**Names.** The factory names each child as it names a newborn: the breed's name and a number from 2, the first one
+free among the pet files and the roster's names. The naming dialog of the birth notice is not shown.
+
+**Random numbers.** The tool draws none. Every draw is made by the game's routines from the game's shared random
+stream, as in a natural mating and birth. A put-away parent adds the draws of a pet's initialization, described
+with its stand-in below.
+
+### What the tool writes itself
+
+None of this is produced by the original in this order; a pet made here is a port tool's result.
+
+- **The pair.** Any two pets of one kind, with a mother that need not be female.
+- **Age.** The age trait is written through its own setter with the geometry reload, as Cheat Options' Set age
+  does. Unticked, the age is 12: the Juvenile age (`GetJuvenileAge` 4db210) at which 4d1590 makes a child
+  independent and which Adopt Now gives a new pet. The original has no pet of its own younger than that; a younger
+  one is a newborn kept in its mother's file.
+- **Sex.** The sex byte (+5bbb0), mirrored in the pet's ancestry record (+31) as 4d1590 does for every restored
+  child. Half and half writes female and male in turn; with an odd number the last kid keeps the game's draw.
+- **A GUID for each kid.** Children of one litter share the litter's GUID until the next launch, where the
+  duplicate repair (4d9190) gives each later sibling a new one. The tool gives it at once, by the same writes,
+  because its kids are saved as separate pets immediately.
+- **The trimmed family tree**, described below.
+
+The delivery 4d1390 is not run: it writes two values of the mother's brain, ties her to the newborn and posts the
+birth notice, after the lifecycle has taken the family to the Nursery. Nor is the rest of 4d1590, in which the
+mother leaves and the Growing Up window opens.
+
+### The mother afterwards
+
+The pending litter is retired from the mother as after a delivery (4d12a3), and her litter count, conception time
+and LnZ seed are put back. She is not pregnant, keeps no child, and her own traits, history and relationships are
+untouched; her file is not written. One exception follows the port's pig and bunny rule: a pig or a bunny saved
+without LnZ genes gets them when it mates, here as in a natural mating.
+
+## A parent that is put away
+
+The mating routine, `DoLnzMate` and the child factory run on pet sprites: they call the breed's own virtual
+functions, mix the looks from the mother's ball data and look up the child's breed through the mother's sprite.
+The roster keeps a put-away pet's record in memory, but the pet has no sprite. So a put-away parent takes part
+through a **stand-in**: a sprite the game's own routines make and remove inside the one press, before the game
+updates or draws again. Nothing of it is shown or heard, no other pet meets it, and it needs no Case slot, so a
+full room does not stop it.
+
+| Step | Routine | What it does |
+| --- | --- | --- |
+| A copy of the pet | The save framing 4d8aa0 writes the roster's record to bytes; the loader 4d8150 reads them into a new record | The stand-in gets a record of its own, equal to what Save Petz would write for the pet now. The copy takes the record's place in the pet's roster row while the stand-in lives. |
+| The sprite | The screen saver's load of 4f2f93: the breed's sprite (463600), the roster row's record bound to it, Init (+468), the mark +39a8 0x200 | The load the game uses for a pet that is shown without leaving the Case. A pet with that mark is never pictured, synchronized or saved (57f840, 57f770, 4d0220). |
+| Leaving | Pet +6c(1) and the scene changes 4ce070 | As an Adoption Center pet that was not adopted leaves. Its retirement 4d0220 saves nothing because of the mark. |
+| Putting back | | The roster row gets the pet's own record back and the copy is destroyed. |
+
+The pet's own record is not read again after the copy is made and is never written, and its file is not written.
+Everything Init writes into a pet that comes out lands in the copy: the needs `LoadBiorhythms` 57db10 refreshes
+for a pet that was away for more than half an hour, the courtship timers (+5bbd0, +5bbd4), the matchmaker ID, the
+sprites the pet learns, and the day's history sample that the save preparation 4d9f00 takes for every pet of the
+scene when the child factory runs it.
+
+Of what taking a pet out of the Case does, the stand-in skips this, and each for a reason:
+
+| Skipped | Why it is safe |
+| --- | --- |
+| The Case command and the runaway check 415900 | The check decides whether a pet that comes out has run away. The pet is not coming out, so its neglect decides nothing and no Runaway Petz window can open. |
+| The Case slot, its roster index and the Case's redraw (4e37b0) | The pet does not take a place in the room. The Case shows nothing new. |
+| The draw and the tick stamp of Shell +370 / +36c in 4e37b0 | They belong to a pet arriving through the Case. |
+| The Petz II sex question (dialog 167) | A pet that still needs it is not offered. |
+| The entrance through the Door and its sound | They are played by updates. The stand-in is removed before the next update. |
+| The put-away picture, synchronization and save of 4d0220 | The mark 0x200 turns them off, as for every screen-saver and Adoption Center pet. |
+
+**Random numbers of a stand-in.** The tool still draws none, but Init draws for a stand-in as for any pet that
+comes out: one draw in InitInternals, the draws of `LoadBiorhythms` (for a pet away for more than half an hour:
+its sickness and flea chances and, when one hits, their amounts), and the Door choice of State 14. The Case's own
+draw for Shell +370 is not made. The game's random stream therefore moves on by a few draws for each put-away
+parent, as if that pet had been taken out; nothing in the pets reads those values afterwards, since they went
+into the copy.
+
+## The family tree
+
+A pet's ancestry record (52 bytes) holds its name, breed, adopter, dates, GUID, a generation count and two pointers:
+to its mother's record and its father's, each with the whole tree above it. A birth clones both parents' trees into
+the litter's record and again into each child, so a file grows with every generation.
+
+The game reads the tree in three places:
+
+- The Petz Profile says Adopted when the mother's record is missing (`IsAdopted` 4da2c0) and Born otherwise.
+- The Family Tree window (413dc0) draws the records.
+- Courtship. Virtual +590 (52a110) is true when one of two pets is the other's father or mother: +5a4 and +5a8
+  compare a pet's GUID with the GUID in the father's or mother's record of the other pet. It closes two of the three
+  ways into a courtship stage. Its sibling test (+5ac) compares the two pets' parent records themselves, and each pet
+  has its own copies, so it never holds. Nothing in play reads a record above the parents. (The byte that
+  `ModifyCourtshipStage` 52a630 tests beside it, virtual +594, is not kinship: it is true while either pet is
+  pregnant or caring for a litter.)
+
+Trimming therefore changes this:
+
+| Choice | The kid's file keeps | In play |
+| --- | --- | --- |
+| Unticked | The whole tree, as the original. | |
+| Keep generations: N | Its two parents and N generations above them (0: the parents only). Older records are destroyed and every kept record's generation count is set again by the rule of `AdoptMother` and `AdoptFather` (4ef0b0, 4ef140). | Nothing changes: the kid is still its parents' child. The Family Tree is shorter and the file smaller. |
+| Keep none | No parent record. The birth time (+14) becomes the adoption time (+18) and the generation count is 1. | The Profile says Adopted. The kid and its parents are no longer family to the game: +590 no longer holds between them. |
+
+A shorter tree also keeps a file inside the limits of the strict reader for pets given to other players (1024
+records, 64 deep: [Rehoming](rehoming-and-sharing.md)).
+
+## Where the kids go
+
+Every kid is first put away and saved. **Put away** leaves it there: it waits in Pick A Pet like any pet in the
+Case. **Out in the room** then takes kids out through the Case, one for each empty Case slot, and the rest stay put
+away; the status line says how many went where. The Case has two slots, or more with `PETZ_MAX_PETS` and the
+player's own limit ([More pets out](../pets/more-pets-out.md)); with both parents out and two slots no kid can come
+out, and with a parent put away its slot is free for one. No kid comes out in the Adoption Center, where the Case's
+pet command adopts instead.
+
+## What the status line says
+
+| Case | Sentence |
+| --- | --- |
+| Kids were made | How many, of which mother and father, their names, and where they went. |
+| Fewer than asked | Why the tool stopped: the game would not start another litter, could not make another kid (the child's breed file is not installed), a kid could not be put away, or a kid could not be saved. A kid that could not be saved stays in the roster for the session; File > Save Petz tries again. |
+| Nothing was made | A parent is no longer where it was (taken out, put away or gone since the lists were read), the same pet twice, two kinds, the mother is pregnant or caring for a litter, a put-away parent is pregnant or keeps a litter or could not be read, the game refused the pair, the game is not running or busy, or pet storage is not available. |
+
+A failed write first shows the game's own save-failed question, as any pet save does.
+
+## Deployment keys
+
+| Key | Restricts |
+| --- | --- |
+| `menu.tools` | The Tools menu. |
+| `menu.tools.breed`, `command.61208` | Breed.... With both rows hidden the Tools menu is not shown. |
+| `menu.tools.editor`, `command.61209` | Editor... ([its other keys](pet-editor.md#deployment-keys)). |
+| `menu.options.cheat_options.love`, `menu.options.cheat_options.make_pregnant` | Breed... as well. The window took the place of these two Cheat Options buttons, so a deployment that named either key keeps the same restriction. Only the two exact keys count. |
+
+`menu.options.cheat_options` alone does not restrict the Tools menu: Breed is a tool of the menu bar, not a cheat of
+that window. The keys are listed in `.env.example`.
+
+## Cheat Options
+
+The Cheat Options window no longer has Love and Make pregnant. Finish current pregnancy, Speed up pregnancy and
+Stop pregnancy stay, for a pregnancy that came about in the game. The cheat service still accepts the two actions
+under their keys, without a button: the checks of pregnancy, birth and newborns use Make pregnant to get a real
+pregnancy. Love, which sets a pair's last courtship stage, has no counterpart in the Breed window.
+
+## Limits
+
+- A put-away pet that is pregnant or keeps a newborn litter must be taken out to be a parent.
+- A kid is never a newborn or an infant: the tool's youngest kid is 12.
+- The tool has no undo. A kid is a saved pet; File > Local Files' Petz folder deletes one.
+- Each kid is a pet the game loads, pictures and saves, and each put-away parent is loaded once more for its
+  stand-in, so ten kids take a noticeable moment.
+- A stand-in's copy is the pet as the game holds it now. A change made to a put-away pet that is not saved yet is in
+  the copy too; the pet's file is not written by the tool either way.

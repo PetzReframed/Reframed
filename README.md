@@ -7,7 +7,7 @@ player does runs in the browser: the server serves the games' files and, where a
 crash reports and the pets Petz 5 players offer each other for adoption.
 
 Development is ongoing; what works and what does not yet is in the
-[implementation status](https://github.com/PetzReframed/Reframed-Docs/blob/main/project/implementation-status.md).
+[implementation status](docs/project/implementation-status.md).
 
 ## What is in it
 
@@ -41,12 +41,11 @@ Then open <http://127.0.0.1:8000/games/>, the game chooser, or a game's own addr
 at `/oddballz/`. Petz 5's Welcome page has a Games button and the Oddballz page a Games link, both leading to the
 chooser. Oddballz needs its bundle built once: `python -m tools.oddballz.assets bundle --include-food`. The
 chooser and Oddballz are served while the deployment setting `PETZ_GAME_CHOOSER` is on, as it is by default; with it
-off, the site is Petz 5 alone ([game chooser](https://github.com/PetzReframed/Reframed-Docs/blob/main/setup/deployment-settings.md#game-chooser)).
+off, the site is Petz 5 alone ([game chooser](docs/setup/deployment-settings.md#game-chooser)).
 
 The repository's workflow builds a container image with the games' files and publishes it as a private package;
 `compose.yaml` runs the app alone (HTTPS and the reverse proxy are the deployment's). See
-[Docker deployment](https://github.com/PetzReframed/Reframed-Docs/blob/main/setup/docker.md) and
-[deployment settings](https://github.com/PetzReframed/Reframed-Docs/blob/main/setup/deployment-settings.md).
+[Docker deployment](docs/setup/docker.md) and [deployment settings](docs/setup/deployment-settings.md).
 
 ## Repository layout
 
@@ -66,11 +65,13 @@ Oddballz and `shared/` for what both use.
 | `tests/petz/`, `tests/oddballz/`, `tests/shared/` | Node and Python tests and browser checks of each game and of what they share |
 | `deploy/`, `.github/workflows/` | The production server, the container image's checks, and the build and publish workflows |
 | `wasm/` | The source of Petz 5's WebAssembly pixel kernels |
+| `docs/`, `.github/wiki/` | The documentation, and the converter that builds this repository's wiki from it |
 
 ### Adding a game
 
 A new game gets folders of its own beside the others (`web/<game>/`, `server/<game>/`, `tools/<game>/`,
-`resources/<game>/`, `tests/<game>/`) and a folder of its own in the documentation, beside `petz/` and `oddballz/`.
+`resources/<game>/`, `tests/<game>/`) and a folder of its own in the documentation, beside `docs/petz/` and
+`docs/oddballz/`.
 Nothing finds a game by itself: the places that serve or list the games name each one, and a new game is entered
 there beside Oddballz. The main ones are:
 
@@ -84,18 +85,15 @@ there beside Oddballz. The main ones are:
 
 ## Documentation
 
-Documentation is in [Reframed-Docs](https://github.com/PetzReframed/Reframed-Docs). For local development, keep
-its checkout beside this repository as `../Petz5Reframed-Docs`.
+Documentation is in [`docs/`](docs/README.md).
 
-- [Project overview](https://github.com/PetzReframed/Reframed-Docs/blob/main/project/project-overview.md): the
-  games and the compatibility target of each
-- [Petz 5](https://github.com/PetzReframed/Reframed-Docs/blob/main/petz/README.md) and
-  [Oddballz](https://github.com/PetzReframed/Reframed-Docs/blob/main/oddballz/README.md): each game's own pages
-- [The interface both games share](https://github.com/PetzReframed/Reframed-Docs/blob/main/interface/README.md)
-- [Setup and asset management](https://github.com/PetzReframed/Reframed-Docs/blob/main/setup/assets-and-running.md)
-- [Game builds and Mods validation](https://github.com/PetzReframed/Reframed-Docs/blob/main/setup/ci.md)
-- [Completion plan](https://github.com/PetzReframed/Reframed-Docs/blob/main/project/completion-plan.md)
-- [Testing](https://github.com/PetzReframed/Reframed-Docs/blob/main/testing/README.md)
+- [Project overview](docs/project/project-overview.md): the games and the compatibility target of each
+- [Petz 5](docs/petz/README.md) and [Oddballz](docs/oddballz/README.md): each game's own pages
+- [The interface both games share](docs/interface/README.md)
+- [Setup and asset management](docs/setup/assets-and-running.md)
+- [Game builds and Mods validation](docs/setup/ci.md)
+- [Completion plan](docs/project/completion-plan.md)
+- [Testing](docs/testing/README.md)
 
 ## Related repositories
 

@@ -1,4 +1,4 @@
-"""The tree's pictures as JPEG XL (Petz5Reframed-Docs/formats/jpeg-xl-pictures.md, formats/asset-layout.md).
+"""The tree's pictures as JPEG XL (docs/formats/jpeg-xl-pictures.md, formats/asset-layout.md).
 
 resources/petz/ holds a Windows bitmap as <stem>.jxl, a lossless picture any JPEG XL viewer opens (a palette bitmap as its
 palette colours), and a recipe that puts the bitmap's exact bytes back together: the value "picture" in the record

@@ -1,0 +1,750 @@
+# Simulation rate and smooth presentation
+
+[Documentation](../../README.md) | [Performance](README.md)
+
+Game logic runs at the original update rate of one update per 50 ms; presentation is made smoother on top of it and
+never delays input. This page describes the timer and its pacing, why frame publication stays inside the update,
+the frame presenter, the two levels of in-between frames (translation and pose), game speed, and the smaller
+savings in the presenters, the pose worker and the motion capture. The pose drawing worker is described in
+[worker runtime](../engine/worker-runtime.md#pose-drawing-worker); what is verified is in
+[presentation checks](../testing/presentation.md).
+
+## Simulation cadence and 60 FPS presentation
+
+The original drives the world with `SetTimer(hwnd, 1003, 50, NULL)` from startup `40229d` and the alternate loop
+`402e70`. Each `WM_TIMER` 1003 dispatch (`404310..404443`) runs exactly one world update, including frame
+publication. That is 20 updates per second, with no elapsed-time catch-up; fast mode posts one additional message
+only to an empty queue. The port keeps one update per 50 ms timer message: `native-shell-timer.js` requests the
+same timer, and the native blit calls `putImageData` on the game-owned backing canvas inside the update; the
+[frame presenter](#frame-presenter) shows it at the next animation frame.
+
+The port's 50 ms timer is periodic like a USER timer (`periodic` in `browser-message-platform.js`). Its expiries
+follow a fixed schedule from SetTimer. win32k reloads the countdown when the timer expires, not when `WM_TIMER` is
+retrieved, and keeps at most one timer message ready. A late delivery therefore does not delay later expiries.
+Expiries missed during a stall, such as a dialog, a hidden tab or a long update, collapse into one message, so the
+world never fast-forwards. `Petz 5.exe` imports SetTimer but not timeBeginPeriod or timeSetEvent. On the main
+thread an update does not start while the previous update's frame is still unshown. It waits for the presenter's
+next animation frame, except on a hidden page, so every published frame is presented. Zero-delay wakes use a
+`MessageChannel` task, which avoids the 4 ms clamp on nested `setTimeout`.
+
+The 60 FPS requirement is a presentation target, not a simulation rate. Game logic stays at one update per 50 ms.
+The screen should be presented at display rate (about 16.7 ms per frame) without stalls, and any intermediate
+frames must be presentation-only. Two conditions follow:
+
+1. **No stalls.** Either update plus drawing fits well inside 16.7 ms on the main thread (about five times faster
+   than the 81 ms browser median of the
+   [bounded start-up profile](profiling.md#the-bounded-start-up-profile-and-what-it-changed)), or the world and
+   its native drawing run off the main thread and the main thread only presents. With a worker a tick needs only
+   50 ms to hold 20 Hz. When an update takes longer than that, the world advances below 20 Hz in wall-clock time;
+   outcomes are unchanged because the simulation is tick-driven, but the game runs slow.
+2. **Smooth intermediate frames.** Interpolation between published frames, as described in
+   [in-between frames](#in-between-frames).
+
+### The steps toward the target
+
+Behaviour-preserving local changes can remove perhaps 10 to 30% of an update; they cannot close a fivefold gap.
+The structural steps, in order of effect, with what each gave:
+
+1. **Worker simulation.** The default runtime ([worker runtime](../engine/worker-runtime.md#worker-runtime)).
+   Main-thread presentation does not stall, and the tick budget for holding 20 Hz is 50 ms.
+2. **Per-layout record accessors.** The generic Proxy records are replaced by accessor objects generated once per
+   layout. They keep the live lifetime check, pointer slots and width rules, and are verified by differential tests
+   against the Proxy path ([native record accessors](native-records.md#native-record-accessors)). The update cost
+   fell by about 10 to 15% in Node.
+3. **Ballz rasterization.** Typed-array inner loops for line pens and circles, preserving native pixel-write order,
+   verified by pixel hashes ([measurements](#ballz-rasterization-measurements)). Ballz drawing fell about 23%
+   relative to the rest of the update in Node, with no measurable browser frame-time change. The span writers in
+   `native-palette-spans.js` are also the places where owner tags per pixel would be written.
+4. **Presentation interpolation** ([in-between frames](#in-between-frames)).
+5. **Accessor chain, shared Fudger aliases, direct scene slots and cheaper ID passes.** About 6 to 13% per update
+   and the first update from 10.3 to 4.6 s, with identical frames
+   ([details](update-cost-records-and-memory.md#accessor-chain-shared-aliases-scene-slots-and-id-passes)). Browser
+   updates with two pets were then still three to four times over budget.
+6. **Ballz drawing spans.** Circles, circle textures, surface lines and Ballz line pens validate their storage once
+   per call and then work on its bytes, falling back to the checked code. The Node update is 11% cheaper with
+   identical frames, and the native pet draw is 22% cheaper ([details](ballz-drawing.md#ballz-drawing-spans)).
+7. **Raw pose paths.** Validated raw-byte paths in pose geometry (frame sizing, bounds, frame pose, raw difference
+   and blend frames), one reused BallState projection per actor, and cheaper Fudger construction and Alpo ID
+   snapshots: about 18% less CPU per update in Node, 8 to 10% in the browser bench and 15 to 20% off the first
+   update, with identical frames
+   ([details](update-cost-records-and-memory.md#raw-pose-paths-ballstate-reuse-fudger-stores-and-id-snapshots)). Pose
+   geometry was then no longer a major cost; Ballz drawing (frame publication) was about 60% of a Node update.
+8. **Draw order, projection byte access and stack words.** A validated raw path for the Ballz draw order,
+   projection byte access that keeps a fixed owner, and span reads for stack words and rectangle history: about 6
+   to 8% off real-page updates under load, with identical frames
+   ([details](update-cost-records-and-memory.md#draw-order-projection-byte-access-and-stack-words)).
+9. **Record state lookup and lifetime flag.** Record field accessors find their state with one symbol lookup, and
+   record fields and draw spans over heap base allocations check a lifetime flag instead of calling the pure access
+   closure. Real-page updates took about 6% less, with identical frames
+   ([details](update-cost-records-and-memory.md#record-state-lookup-lifetime-flag-and-xmemory-scalars)). The
+   pointer-slot lookup is about 3 ns in the page's engine and was left alone.
+10. **Automatic-frame registration.** Registration keeps each buffer's allocation list in a private field on the
+    buffer: about 0.2 to 0.7 ms less registration time per update, with identical frames
+    ([details](update-cost-records-and-memory.md#automatic-frame-registration-on-the-buffer)). A string-named record
+    state property halved field reads over many shapes in a microbenchmark but did not move the page's field
+    getter, and was not kept.
+11. **Ballz drawing kernel.** The ball loop of the Ballz drawing coordinator and its pen, paint, line, circle,
+    raster and texture-lock routines run over storage views made once per pet draw, falling back to the checked
+    modules; frames are identical. The native pet draw *d* fell from about 11 to about 6 ms on the page and updates
+    are about 10 to 20% shorter ([details](ballz-drawing.md#ballz-drawing-kernel)).
+12. **Frame publication kernels.** Texture sprite runs over typed arrays (frames of 256 encoded bytes or more),
+    word-wide display copies and kept filmstrip frame names; frames are identical. Sprite blits fell by about a
+    third and Case drawing by about a quarter of their page share, about 1.5 to 2% of an update. A region-add
+    kernel gave no page gain and was removed. Footprints, pose geometry, Alpo physics and script pops are not bound
+    by record reads, so the pattern was not applied there
+    ([details](ballz-drawing.md#frame-publication-kernels)).
+
+Through step 12 updates with two pets still took more than 50 ms, and pose frames did not activate. The later
+update-cost pages of this folder describe what brought the update under the interval.
+
+### Natural world update profile
+
+A Node CPU sample of the natural-mating observation (test male and female cats, 600 ordinary updates), restricted
+to world-update stacks and taken before steps 2 and 3 above, attributes:
+
+- 52% to frame publication, of which Ballz pet drawing is 44% (line pens 17%, circles 14%);
+- 35% to the simulation (scene dispatch, pet update and state machines);
+- 10.6% to garbage collection.
+
+By file, `native-runtime-memory.js` has 21.7% self time (`bytes`, `resolvePointer`, `register`, `word`, `locate`)
+and `native-actor-storage.js` 18.3%; the Proxy record `get`/`set` traps are 18.4% inclusive. Per-call record
+projection (`createNativeHeapRecordViews`, `register`, `bindView`) costs about 5.4%, mostly on fresh automatic
+stack storage supplied by the host for each call. Other `createNativeX(world)` factory construction costs about 1%.
+No single function exceeds 7% self time, so the cost is spread across the Proxy record and heap-token abstraction
+rather than one loop.
+
+**One DataView per byte view.** Draw-path scalar helpers built a new `DataView` for every read.
+`nativeByteDataView(bytes)` returns one view per fixed-length byte view for the Ballz drawing, pen, line, paint,
+surface-line, scanline and filled, thin and thick circle helpers. Each read still obtains its bytes through the
+checked access, so ownership and freed-allocation failures are unchanged; no field value is cached. Goal and plan
+frequencies of the observation are identical with and without it. In alternating 300-update runs, median process
+CPU time per update was 437 and 406 ms without it and 390 and 406 ms with it (means 471 against 451 ms). The
+change is about 4% and within the noise of the loaded machine: a small gain.
+
+### Ballz rasterization measurements
+
+Step 3 above is described in [typed-array Ballz rasterization](../engine/rendering.md#typed-array-ballz-rasterization).
+The comparison used two copies of one tree that differed only in the changed drawing files. The machine ran other
+work throughout, so all timings are noisy.
+
+**Node observation**: test male and female cats, 600 updates, CPU profiler on, samples under the world update.
+
+| | before | after |
+|---|---|---|
+| Ballz drawing, share of update | 50.2% | 43.7% |
+| Line pens, share of update | 18.3% | 15.2% |
+| Surface line, share of update | 14.2% | 10.8% |
+| Circles, share of update | 16.8% | 17.2% |
+| Pixel span writers, share of update | (inline) | 0.1% |
+| Median CPU per update | 625 ms | 626 ms |
+| p95 CPU per update | 1,093 ms | 1,094 ms |
+
+The rest of the update did not change. Measured against it, Ballz drawing became about 23% cheaper (its sampled
+time fell from 1.01 to 0.78 times the rest of the update), line pens about 27% and circles about 9%. Whole-update
+medians and p95 were unchanged. The unchanged code also ran about 14% slower in the later run, which hides the
+gain. All 600 per-update frame hashes and the goal and plan frequency line are identical.
+
+**Browser comparison**: four-arm runs with a copy of `tests/petz/compare_browser_circle_texture.py` that serves
+the former drawing files in the "before" arms (the copy is not tracked). Each arm has 100 warm updates after 20
+warm-up updates. In both runs every frame's pixels, random trace and owner invariants match across arms.
+
+| | before arms | after arms |
+|---|---|---|
+| Run 1, median | 93.0 / 88.3 ms | 94.1 / 80.1 ms |
+| Run 1, p95 | 140 / 123 ms | 136 / 111 ms |
+| Run 2, median | 86.7 / 87.6 ms | 92.6 / 95.2 ms |
+| Run 2, p95 | 113 / 124 ms | 132 / 138 ms |
+| Surface line, share of update | 7.8 to 8.2% | 5.9 to 6.8% |
+
+In this one-pet workload, Ballz drawing is only about 30% of the update. The whole-update difference is within
+run-to-run noise, so no browser frame-time gain is claimed. The virtual-time start-up gate gives final display hash
+1837185183 in an after/before/after sequence on one tree.
+
+After this change the rasterizer loops themselves were no longer a measurable cost. What remained in Ballz drawing
+was per-primitive overhead in the record and memory layer:
+
+- checked `bytes` access for each scalar read (pen, coordinator and line setup), pointer reads and writes, and
+  Proxy `get`/`set`;
+- stack-frame registration and fresh record projections on each primitive's automatic storage;
+- texture lock and unlock through `native-texture-images.js`, about 13% of Ballz drawing in Node.
+
+The per-layout record accessors (step 2) address the first two, and the later
+[Ballz drawing](ballz-drawing.md) changes the rest. Outside Ballz, frame publication was small in the Family Room
+observation: Case drawing about 4% of the update, texture-sprite blits 2% and surface blits under 1%. Weather is
+not active in this observation.
+
+## Between updates: the refresh checkpoint and the wake-up
+
+Between updates, the refresh checkpoint took about 25 ms after every message. It was the largest cost outside the
+update. An option-record cache cut it to about 6 to 13 ms, and it runs only when the next message is not due
+within its last measured cost, or after 1 s without one (the later changes are in
+[the refresh checkpoint](update-cost-case.md#the-refresh-checkpoint)). A probe on the page with the saved test
+cats confirmed that capture writes no game state: 98 captures between real updates left every actor allocation,
+both PetzInfo blocks and the Shell unchanged, and drew no random numbers.
+
+With the periodic timer and the uncapped zero-delay wakes, the time between the end of one update and the start of
+the next fell from about 28 ms to 1 to 3.5 ms. A bounded catch-up was tried first and replaced by the periodic
+schedule, which is the original's. When an update fits in 50 ms the game holds 20 updates per second; one lightly
+loaded run reached 19.6.
+
+## Why frame publication stays inside the update
+
+Frame publication cannot be skipped when an update is late, or moved to another thread:
+
+- **BallState advance:** XStage::Draw (`48f780`) calls each sprite's `+0x50`, ScriptSprite::SetClean (`47e770`).
+  That advances the BallState through AdvanceToNextBallState (`47e700`: `+3084`/`+31b8`, `+2d48`, `+31bc`).
+- **Dirty regions:** XSprite::SetClean (`48d000`) retires the dirty regions that the next update's dirty test
+  reads.
+- **Random draws:** DisplayBallzFrame (`459140`) draws CRT random numbers through XDrawWhiskerLine (`467e50`, every
+  sixth `+31bc`) and Vertex4List::CalcOffsetTable (`4681b0`).
+- **Texture state:** it also advances texture state that later frames show.
+- **One thread:** another thread would need a consistent copy of a heap that is a single-threaded object graph.
+
+Only the display copy (`43e970`, about 1.5 ms) is free of side effects. In worker mode the page thread presents
+frames (4 to 8.5 ms of page-thread time per update). When this was measured pixel loops were about
+10% of drawing and the update was about 21 to 29 ms of drawing plus 26 to 37 ms of the rest; the pixel loops that
+later went to WebAssembly are in [WebAssembly pixel kernels](wasm-kernels.md).
+
+## Frame publication: where its time went and the draw-path changes
+
+A worker CPU profile of the saved test male and female cats in the Family Room ranked frame
+publication, as inclusive shares of its samples:
+
+| Block | Share |
+|---|---|
+| Ballz kernel loop (circles 16.8, lines 15.0, pen 6.7, paint 5.3) | 48.0% |
+| Case drawing | 12.1% |
+| Display `stretchBlt` (2.25% remote canvas-size reads) | 6.7% |
+| Banner and Case text (`drawTextA` 4.2% self) | 5.7% |
+| Alpo toy drawing | 5.6% |
+| Region add | 5.4% |
+| AdvanceToNextBallState (SetClean) | 4.7% |
+| `afterDrawRegions` | 2.5% |
+
+Changes, each with a differential or accounting test
+([draw path checks](../testing/performance-update-passes.md#draw-path-eighth-pass-checks)):
+
+- **Worker canvas proxy target:** the proxy's target is a local object. V8's proxy invariant check had read the
+  remote mirror's property descriptor, a synchronous page call on every blit and every `getDeviceCaps`.
+- **Owned-pixel text drawing:** when the target exposes its owned pixel bytes (`raw`), `drawTextA` reads and writes
+  them directly through per-glyph rows of transfer-table offsets. Lookups and stored values are unchanged; other
+  targets keep the checked path.
+- **Sprite run kernel:** an in-bounds palette pixel is three direct stores. Partial or out-of-range cases fall back
+  to the checked path, so a failure leaves the same store prefix.
+- **BallState comparison:** `tryEqualNativeHeapRecordDwords` shares the eligibility check of
+  `tryCopyNativeHeapRecordDwords`; the comparison went from about 41 to 13 µs per call.
+- **Texture table:** the texture's `+0` table pointer is read through its span instead of a new record projection
+  per texture virtual call.
+
+Two A/B runs per runtime (200 updates; the last column counts updates over 50 ms out of 200; load 11 to 57%):
+
+| Runtime | Publication median / p95 | Update median / p95 / max | Updates/s | Over 50 ms |
+|---|---|---|---|---|
+| Main before | 21.1 / 32.6, 21.5 / 31.5 ms | 49.8 / 83.5 / 268, 51.5 / 77.7 / 340 ms | 18.0, 18.1 | 98, 103 |
+| Main after | 18.3 / 24.3, 18.5 / 24.9 ms | 43.2 / 66.8 / 200, 46.7 / 64.4 / 179 ms | 19.3, 19.5 | 62, 68 |
+| Worker before | 29.0 / 51.1, 21.6 / 26.3 ms | 61.9 / 120 / 153, 47.3 / 69.4 / 146 ms | 13.8, 19.0 | 161, 79 |
+| Worker after | 19.0 / 27.0, 20.7 / 28.5 ms | 45.3 / 77.9 / 114, 50.5 / 79.6 / 105 ms | 18.5, 17.9 | 78, 107 |
+
+Updates over 80 ms are dominated by the rest of the update, not by frame publication (21 to 36 ms in those
+updates). The virtual-time start-up gate (60,574 draws, display hash 4100639181), the cat-pair hashes and goal and
+plan lines at 300 and 600 updates, the in-between pose test and the petting test are identical with and without
+these changes.
+
+## Frame presenter
+
+Each native window display is a game-owned backing canvas that is not inserted in the page. Native blits, text
+readback and the regression hashes use that backing. `web/petz/browser-frame-presenter.js` copies written backings
+to the visible client canvas at the next `requestAnimationFrame`, using a `copy` composite, so the visible pixels
+equal the backing exactly. The surface platform reports display writes through `onDisplayWrite`, and the window
+platform keeps the backing/visible pair. On the main thread this moves only the moment a frame is shown.
+
+The presenter counts frames: `presentation()` on the runtime returns `{published, presented, skipped, intervals}`.
+A frame is what one task wrote to one canvas; it is skipped when a newer frame replaces it before an animation
+frame draws it. `intervals` keeps the last 4,096 present-to-present times: the history overwrites its oldest slot
+after 4,096 samples, and diagnostics still return a chronological snapshot, also after several wraps.
+
+Measured without and with the periodic timer and the draw-path changes above: without them,
+main-thread runs skipped 2 of 186 frames, and 1 of 185 with a 600 ms stall injected; with them, no run skipped a
+frame (four main runs, two main runs with the stall, three worker runs and two worker runs with the stall). The
+stall's present interval is the stall itself (667 to 675 ms).
+
+## In-between frames
+
+Interpolation is presentation-only and is available in both main and worker runtimes through the shared
+`browser-frame-producer.js` capture (`web/petz/browser-frame-motion.js`). The capture reads the native back surface
+and actor bounds after native code has written them. It never calls native drawing between updates, because that
+drawing writes native state such as texture recolor fields `+13c`/`+140`. The simulation still advances once per
+timer message.
+
+- **Capture.** `native-world-frame-actor-drawing.js` notifies an optional observer before and after each actor's
+  paints. The capture compares the clip rectangle's pixels before and after. Changed pixels are the actor's layer
+  and their previous values its underlay, and a per-pixel owner map records the topmost painter in draw order. No
+  pixel writer needs owner tags. Direct unscaled mode-1 sprite painting supplies the drawing origin (destination
+  bounds minus the current sprite frame rectangle) as its motion anchor. This keeps animation crop changes from
+  moving a stationary object. Other painting retains the bottom-centre bounds anchor (`+140`). Custom painters,
+  incompatible dimensions or types and conflicting origins use that fallback; switching anchor kinds snaps once.
+  Blits report the surface-to-display offset.
+- **Delivery.** The shared producer publishes each frame and its motion patch to the presenter, directly in main
+  mode or through worker messaging. When something moved, the patch covers the moving actors' old and new
+  positions: frame-N pixels, the owner map and the layers.
+- **Composition.** The page shows each frame one update late. On every animation frame until the next expected
+  update it removes moving actors where they are topmost and draws them at their interpolated offset. Static
+  foreground pixels stay in front. The interval ends on exactly frame N. New actors, scene changes and jumps over
+  48 pixels snap.
+
+This is the translation level: movement slides smoothly, while pet poses still change at 20 Hz; pose-level frames
+follow in the next section. With saved pets in the Family Room, the capture produced a motion patch for each frame
+in which a pet's anchor moved. Walking steps are a few pixels per update, so each yields one or two intermediate
+positions. The capture only observes native output; it does not advance animation, simulation, ownership or the
+random generator. The Menorah keeps its original flame animation while its stationary body does not slide with the
+changing flame crop.
+
+## Pose-level in-between frames
+
+`web/petz/browser-ballz-pose-frames.js` draws a pet at a pose interpolated between two published updates, using the
+same native Ballz drawing code. With enough processors the renders run in the
+[pose drawing worker](../engine/worker-runtime.md#pose-drawing-worker); otherwise they run in the update's thread
+as described here.
+
+**Capture.** Two read-only hooks in `native-ballz-drawing.js` bracket each native draw. `observe` copies the
+projected frame (bounds, radii `+144`, the ten-byte points at `+544`), the BallState, the current action (`+302c`)
+and the pixels under the pet. `drawn` records the drawn pixels. The random values the draw consumed are recorded by
+value; the shared generator still produces them.
+
+**A render** runs between updates. It supplies an interpolated frame through `getNativeBallzDrawingCartesian`, and
+screen position (bounds - frame origin + point) interpolates linearly. Native drawing writes persistent state, so
+the render first replays the bytes the native draw started from:
+
+- the Ballz allocation, including the draw order, drawn flags, shading, and the texture-rotation accumulators and
+  matrices at `+10e8`/`+10f8`;
+- the destination surface struct, whose `+c`/`+10` fields are the bitmap origin (world `(x,y)` is bitmap
+  `(x+c, y+10)`);
+- the Ballz textures;
+- the small allocations the shared breed model points to, which drawing advances and which pets of one breed
+  share;
+- the arrays the Ballz object exposes as separate storage;
+- the line scanline table.
+
+It replays the recorded random values and then uses a private generator. It then restores every live byte and the
+drawn area plus 48 pixels, because whiskers and the clip effect reach beyond the bounds. Presentation frame storage
+is static: no pointer tokens and no heap diagnostics.
+
+**Continuity.** Interpolation is used only within one continuous step: the same Ballz, destination, ball count and
+action, an animation-frame selector (BallState `+a0`) step of at most one, unchanged ball visibility, and per-ball
+movement of at most 24 pixels. Otherwise the pose snaps. Poses from different capture runs are never interpolated.
+
+**A held pet.** A pet that another pet holds (a parent carrying its baby) is drawn inside its carrier's Ballz draw,
+by the carrier's `DrawStacked`, so its `observe` comes before the carrier's `drawn`. Neither is captured for that
+update: the carrier's recording ends there, with the shared random function and the lock recorder as the game had
+them, and neither pose is joined to a later one. The two are one picture and snap while one is drawn inside the
+other. A held sprite that is not drawn through the Ballz draw (a brush, a ball) does not come to `observe` and its
+holder is captured as any pet.
+
+**Gate** (`tests/petz/native-ballz-pose-frames-original.test.mjs`). The original cat pair, which shares one breed
+model, runs 60 updates with and without renders between them. The run with renders made 148 intermediate renders,
+with 92 non-continuous steps skipped. The goal and plan frequencies, the back surface after every update, all 473
+shared random draws and both `.pet` saves are identical, and all 120 current-pose renders reproduce the native pet
+pixels exactly. The gate also checks that the entire back surface is unchanged after the renders of each update.
+Three faults this gate caught show what a render has to replay: restoring only the bounds region left drawing
+outside it; without the model-level state and the Ballz arrays the texture phase of the first-drawn pet shifted
+and later frames changed. A test-only heap diff of all live allocations found these. The same file holds the
+held-pet check: a cat built by port code takes the Family Room's stray into its hold through the port's own
+attachment (PetSprite `+394`) for twelve updates with capture on and a pose worker's side attached; the held pet's
+draw runs inside the carrier's in each, and after each the shared random function and `GlobalLock` are the game's
+own, neither pet has a pose to interpolate and no job was made.
+
+**Cost.** Capture can be switched off, and then `observe` returns at once. The model's pointer slots and the Ballz
+array keys are found once and re-resolved. Measured in the Node fixture on a loaded machine, capture costs about
+3.7 ms per pet per update (median). One run split one pose render into replay setup (0.45 ms), the
+native Ballz draw (25.6 ms) and restore (0.27 ms), while the pets' own in-update draws took 28.6 ms: a render costs
+about one native pet draw.
+
+**Scheduling.** The presenter estimates each update's cost from an idle probe. It estimates the render cost from
+the pets' own native Ballz draws (`drawCost()`), which are timed on every update even while capture is off, so
+renders resume as soon as draws get faster; an estimate taken from earlier renders could stay stale once renders
+stop. When the 50 ms interval leaves room for two renders per pet, it switches capture on for the next update and,
+after presenting, renders the t=1/3 and 2/3 poses of continuously animating pets drawn into the presented surface.
+The page shows the three animation frames of an update as pose 1/3, pose 2/3 and the published frame
+(`composeBrowserFramePoses`). It replaces a pet's frame-N pixels with the underlay only where they are still
+visible and draws the pose only over the pet or background, so later actors stay in front. Translation skips
+layers near a posed pet. `PETZ_FRAME_INTERPOLATION` selects `pose` (default), `translation` or `off`; see
+[deployment settings](../../setup/deployment-settings.md).
+
+**Frame rate.** `PETZ_FPS` and General Options' Presentation FPS select 20, 40 or 60 presented frames per second
+(`browserFramePhases`: none, `1/2`, or `1/3` and `2/3`). The page shows the phase for the elapsed fraction of the
+update interval (`browserFramePhase`), so the cadence does not depend on the display refresh rate. The presenter
+renders poses for the same phases, and at 20 it switches capture off entirely.
+
+**The budget.** The update cost plus the renders plus 6 ms must fit within 50 ms. The update includes each pet's
+own draw (cost *d*), so with one pet:
+
+| Frame rate | Renders per update | Condition | Needs *d* below | Rest of update must be |
+| --- | --- | --- | --- | --- |
+| 60 | 2 | 3*d* + rest ≤ 44 ms | about 14 ms | under 44 − 3*d* |
+| 40 | 1 | 2*d* + rest ≤ 44 ms | about 22 ms | under 44 − 2*d* |
+
+In the Node fixture on a loaded machine *d* was 26 to 29 ms. In the browser on a quiet machine it was about 11 ms
+before the drawing kernel and about 6 ms after it. While updates took longer than 50 ms the scheduler found no idle
+time: a worker Family Room session with two saved pets rendered no poses (44 updates in 5 s, about 114 ms each)
+while translation in-between frames continued, and the
+[measurements on a quiet machine](profiling.md#measurements-on-a-quiet-machine) showed the same with a rest of
+about 40 to 45 ms. Pose capture then stays off and costs nothing. With the later update costs poses are rendered
+in both runtimes; the counts are in [presentation at 60 FPS](profiling.md#presentation-at-60-fps). A pig family is
+the case that still gets none ([why](ballz-drawing.md#why-a-pig-family-gets-no-in-between-poses)).
+
+## Game speed
+
+Options > Game Speed (`web/shared/browser-game-speed.js`) is a port addition. The original sets one USER timer,
+`SetTimer(hwnd, 1003, 50, NULL)` (`40229d` and `402e70`), and each WM_TIMER 1003 runs `404310`, which calls the
+update `402f30`. 2x and 3x deliver that message two or three times as often; no update code changes.
+
+**The tick clock.** The Application reads one game tick clock for every machine-timer source the native code reads:
+GetTickCount (also the `nextMilliseconds` and LnZ section tick providers), timeGetTime, QueryPerformanceCounter,
+the MSG time field and USER timer deadlines in the message platform. At 2x it runs twice as fast as real time, as
+if the computer's timer ran fast. So the 50 ms timer fires every 25 ms of real time, and, with on-time deliveries,
+code that measures tick differences sees the same differences per update as at Normal: the `timeGetTime / 17`
+cooldowns of the Toy Plush, Sled, Snowball, Skateboard, Dog Bed, Back Yard and Snow Scene loaders, the Nursery's
+elapsed time, the Editor's path pause and elapsed-time checks (`native-editor-objects.js`,
+`native-editor-update.js`) and the 250 ms close wait in cleanup. `timeGetTime`-seeded `srand` calls get the same
+seeds for those matching tick readings. A speed change keeps the clock continuous and re-arms the pending timer
+wake at the new rate. `reach(target)` corrects only floating-point arithmetic error (within four machine epsilons
+at the clock's magnitude), and never changes Normal's clock. A genuinely early host timer, such as an
+integer-truncated 16.67 ms wait at 3x, must wait again. Advancing the clock to each early deadline would accumulate
+extra game time. Ideal on-time schedules retain the same tick values at Normal, 2x and 3x; host lateness and
+skipped expiries can change the actual delivered tick sequence.
+
+**The calendar clock stays real.** `time`/`_time32`, `localtime`, GetLocalTime and GetSystemTime are not scaled.
+Their values are written into `.pet` files and playscenes and compared with the clock of later sessions (pet ages,
+last-visit times, goal and interaction histories). A scaled calendar would write times in the future and run
+backwards on the next load. Real Time day-night and weather minutes, Mr. Bonez's tile lighting (one tile per
+GetLocalTime second), the Obstacle Course and Haunted Mansion clocks, and pet biorhythms, emotions and goal
+histories that the original counts in `time()` seconds therefore keep the real-time pace while animation and
+motion run faster. Audio plays at its own rate: pitch and length do not change, so sounds overlap more.
+
+**Determinism.** With the same updates and the same input, including matching game-tick and calendar-clock
+readings, 2x and 3x give the same game as Normal. Before the first change the tick clock is the host clock itself,
+so Normal is unchanged.
+
+**Pacing.** Missed expiries still collapse into one WM_TIMER (the periodic timer of
+[simulation cadence](#simulation-cadence-and-60-fps-presentation)), so a host that cannot keep up runs as fast as
+it can without a backlog or a fast-forward. TPS in the overlay is the native update counter (Shell `+368`), so it
+shows the rate reached. On the main thread an update still waits for the previous frame's presentation, so 3x is
+limited to the display's frame rate.
+
+**The clock under early host timers.** A deterministic host model with integer-truncated delays and 0.2 ms
+dispatch cost shows the fault a clock that advanced to each early deadline has: the second 2x update arrives at
+49.2 real ms, before its 50 ms deadline. The clock described above passes 600 deliveries at each of Normal, 2x and
+3x, with every delivery respecting the original 50 ms game-time timeline. The real-timer
+smoke starts measuring before arming the timer, requires progress and bounds updates by elapsed game time. It does
+not compare rates across separately loaded wall-clock windows. The tests are in
+`tests/petz/browser-game-speed.test.mjs` and `tests/petz/browser-message-platform.test.mjs`, including ideal tick
+parity and missed-expiry collapse. These are scheduler component checks, not a gameplay or hosted publication
+result.
+
+**Presentation.** In-between phases per update follow the speed: the presented rate (20, 40 or 60) divided among
+the updates, at least the update itself. At 60 FPS that is two phases (1/3, 2/3) at Normal, one (1/2) at 2x and
+none at 3x, where every display frame already shows a new update. The worker sends the speed to the page
+presenter, and the worker's pose budget uses the shorter update interval (50 ms / speed). No frame is buffered
+ahead and input is not delayed.
+
+**Pause** is the Debug Options pause (`browser-debug-options.js`): the menu calls the same
+`debugOptions.pause()`/`resume()`, and its checkmark reads the same status. The speed is not stored and resets to
+Normal on every load.
+
+## Smaller savings in presentation and pose production
+
+Single savings in the presenters, the pose worker and the motion capture. Each item states what the code does, the
+condition under which it does it, and the count its regression measures. The counts are bytes, calls and
+allocations in component tests (`tests/petz/browser-frame-*.test.mjs`, the pose and presenter tests listed in
+[presentation checks](../testing/presentation.md)); unless an item gives a timing, its effect on the frame rate of
+play has not been measured. The savings in native pet drawing are in
+[smaller savings in pet drawing and bitmap copies](../engine/rendering.md#smaller-savings-in-pet-drawing-and-bitmap-copies).
+
+### Pose jobs sent to the pose worker
+
+- **Layout sent once.** A worker that supports layout reuse receives a pose layout's 48 bytes of metadata once:
+  three consecutive draws of one layout on a real message port send 48, 0 and 0 bytes. Every job still carries its
+  current heap bytes. Verification, a changed layout, an exposed mutable snapshot or a missing worker reference
+  forces a full layout.
+- **Globals read without entry arrays.** The worker reads the globals of each cloned drawing message without an
+  entry array for every key: with ten globals and three draws, 33 fewer JavaScript arrays, with the painted pixels
+  and mask compared after each change. A worker-port test checks job recycling, and another that a learning reply
+  can replace an existing global and supply a missing one before the next draw.
+- **Texture ranges of a snapshot.** When the worker needs a snapshot, the game records the byte ranges occupied by
+  live textures and after drawing refreshes only those ranges. Successive jobs reuse the same views until the
+  layout changes, and looking up texture pointers seen before reuses their registrations. A test introduces two
+  new variants together and checks that both are registered before their linked allocations; others compare the
+  packed bytes after changing two complete textures and one interior region, and settle two overlapping jobs in
+  reverse order after the interior region grows. A batch of new pointers resolves its destination bitmap once
+  (tested with bitmap replacement, failed lookups and overlapping jobs).
+- **Buffers and transfer lists.** Reusing three returned pose buffers creates no temporary array (three before), in
+  the same first-fit sequence. The producer appends the required buffers directly to the transfer list: zero
+  intermediate arrays per job in a two-pet regression (two before), on initial snapshots and on later jobs, with
+  the identities and order of the transferred buffers checked.
+- **The worker's drawing queue.** Verification and intermediate poses enter the drawing queue directly: two 40/60
+  FPS jobs traverse intermediate task arrays zero times (five before), with phase order and pixels, verification
+  priority and recycling of empty jobs checked. Removing six queued drawing phases for three pets allocates no
+  discarded single-element arrays (six before). Explicit scheduling priority and submission order still decide
+  which phase runs next, also for jobs submitted during buffer recycling.
+- **Views of a packed packet.** For a worker-owned pose packet rendered in several phases, the worker reuses the
+  views into its packed bytes and still restores live bytes before each draw: four ranges over two phases need four
+  temporary views (eight before). Borrowed packets with changed buffers or layouts still restore the correct
+  pixels.
+- **Whole rows in one buffer.** The game worker packs visible whole rows from the native pet image and its underlay
+  into one transferable buffer when vertical clipping hides at least half of each plane and saves at least 1 KiB
+  per plane. Native capture retains both original buffers for redraw and verification. Shared, aliased,
+  partial-buffer and horizontally clipped inputs keep the ordinary transport.
+- **Remote publications.** A pose publication for the worker allocates no discarded local-render record; mixed
+  publications keep independent local snapshots and cancellation guards. Completed pose jobs release the job
+  references they own.
+- **Continuity check made once.** When a rendering worker receives its own copy of two poses, frame publication
+  reuses the continuity check made during capture: the three-ball regression removes 12 repeated coordinate reads
+  and compares the published pixel and sequence data. Retaining a mutable snapshot or invalidating a pose during a
+  nested draw still triggers the original checks.
+- **When local drawing takes over for a while,** the frame header reads just the bounds it needs. The same saving
+  holds on the first frame after the worker resumes, and two intermediate rectangles are not made.
+
+### Pose renders in the update's thread
+
+- **No planner list without a qualifying pet.** When a native window redraws and none of the drawn pets qualifies
+  for interpolation on its bitmap, the local and worker pose planners share one empty list. Each window still
+  checks the pets in drawing order and makes its own list when a pet qualifies.
+- **Point buffer tail.** At 40 or 60 FPS, local and worker pose interpolation clear only the unused tail of an
+  owned point buffer before copying the current pose. A 512-ball pose avoids clearing 5,120 bytes that the copy
+  overwrites at once; a following seven-ball pose clears the tail from byte 70. The tests cover alias and
+  shared-buffer handling, replacement of an exposed diagnostic snapshot, short inputs, reuse and rendering.
+  Interpolation also makes no temporary coordinate array for each ball.
+- **Model restore buffer.** The local renderer reuses a private 45,600-byte buffer to restore the live pet model
+  after drawing an intermediate frame: two consecutive phases allocate one buffer, not two. Tests compare all
+  restored actor bytes and cover nested and failing draws.
+- **Continuity check kept for a pair.** At 60 FPS the local presenter reuses the continuity check for a captured
+  pair of pet poses: the 64-ball test counts 1,024 coordinate reads across the header and two intermediate frames
+  (1,536 before), compares both pixel buffers and masks and verifies that externally exposed coordinates are
+  checked again after mutation.
+- **Changed span of a row.** For local pose smoothing the renderer compares a private bitmap row with its baseline
+  and copies the span between the first and last changed pixels: in a six-pixel-wide fixture two rows take 12
+  bytes instead of 36. A second test compares the published pixels, masks and restored surface with full-row
+  replay on a padded, bottom-up browser bitmap at both intermediate 60 FPS phases.
+- **Changed rows only.** Rendering a moving pet pose compares each BGR row with the pixels already in the output
+  image; for ordinary private pixel buffers the renderer copies only rows containing a changed pixel. In a 4 × 3
+  test image the post-draw copy is 12 bytes with one changed row (36 before) and zero with no change; a fully
+  changed image still copies 36 bytes. The pose-underlay checks cover output pixels, opacity mask, surface
+  restoration and custom pixel writers.
+- **Rollback buffer.** When a private pet pose qualifies for interpolation, its underlay and padded rectangle reuse
+  one pixel rollback buffer on successive draws. Each draw still copies the live pixels before painting. Reuse is
+  limited to matching sizes up to 1 MiB, and turning capture off releases the buffer: the two-draw regression
+  allocates one buffer, not two. Fractional dimensions and bitmap adapters that decline reflection get fresh
+  storage. Geometry recognition uses weak references. The count covers eligible poses only.
+- **Set of drawn pets.** At 20 FPS the presenter clears the set of drawn pets without copying it into an array, as
+  it does when the local frame budget rules out every extra pose: a four-pet regression enumerates none of the
+  four actors on those publications. Returning to 60 FPS still uses the next frame's actors in draw order, and a
+  completed worker pose can still be presented when the local renderer has no time left.
+- **Storage owners.** Capturing a local pet pose uses one temporary Set for its storage owners (a populated fixture
+  allocated four). Two test files cover the order and independence of the snapshots and the resulting drawing.
+- **Pose sources.** Pose sources release forgotten actor registrations and keep no strong index of bitmap pixels;
+  publication and texture settling leave no temporary allocations of their own. Replica pixel extraction copies
+  and makes the mask in one pass, without temporary row views. Padded replica rows and moving underlays have
+  exact component coverage.
+- **Capture reads.** Each pose capture uses its owned array of new nodes directly (the allocation regression checks
+  array identity and independent byte snapshots). For two pets the capture keeps the offsets it used to draw and
+  does not read the four bitmap-origin words a second time.
+- **Readback bounds.** The frame producer measures readback bounds directly from the erase rectangle and each
+  retained pose, one temporary array fewer per completed actor; a clipped 6 × 7 readback keeps the same phase
+  buffers. When the clipped pose bounds match the captured underlay, the local renderer reuses that underlay and
+  skips one `3 × width × height` byte copy; larger rectangles still use the full bitmap.
+- **An update that draws no actors.** The frame producer skips four temporary arrays in the local interpolation
+  path, or seven when the pose worker has enough render budget. A regression checks that the empty frame is still
+  published and that the next actor receives its intermediate poses.
+- **Planning under a budget.** In a four-actor test with time to draw one pet, where the first actor lacks a
+  drawable pose, the planner checks two actors instead of four and renders both intermediate poses for the second.
+  With one worker pet and two local pets, a controlled 44 ms budget admits one intermediate pose for each local pet
+  at 40 Hz, or two poses for the first local pet at 60 Hz; both settings publish one native snapshot. A mixed
+  five-actor case fills its local draw budget on the first pet: planning reads three poses instead of five and
+  includes both later worker jobs. The header keeps the pets in native draw order regardless of where their poses
+  are calculated.
+
+### Motion capture
+
+- **A static actor outside every redraw rectangle** keeps its motion anchor and depth without copying untouched
+  bitmap rows. A 20×20 BGR test takes that actor's capture from 1,200 bytes to zero and compares the next painted
+  frame's motion and pixels. An intersecting draw or a callback that can write pixels still captures its
+  background. Not timed on a live pig family.
+- **Underlay buffer reuse.** When presentation at 40 or 60 FPS captures the pixels under an actor, it can reuse one
+  exact-size buffer from a stationary or unchanged draw; a moving layer owns its buffer until transfer. In a
+  ten-draw test, full BGR snapshot allocations go from ten to five with the transferred pixels preserved. Switching
+  interpolation off or retiring a bitmap releases the spare. Motion capture releases consumed or discarded pixel
+  buffers and keeps the published patches and actor movement offsets.
+- **Depth rows.** When an actor moves vertically, its motion patch can extend beyond the rows painted in the new
+  frame; the strided copy of foreground depth skips rows known to contain zeros. In a 16-by-24 patch it copies 224
+  of 384 depth values moving down and 176 moving up. Tests compare the complete intermediate frame, including a
+  stationary foreground object, after reuse and resize. A motion patch covering complete bitmap rows or a single
+  partial row copies its depth map directly: the two-row fixture creates no temporary row view (two before), and
+  tests check the stride of narrower multi-row patches and that later draws leave published depth maps intact.
+- **Room-wide sweeps.** Room-wide sprite sweeps skip reading clean leading or trailing rows when publishing depth.
+  Both directions keep a full independently owned output map; the downward fixture copies 2,431 of 4,608 words.
+- **Layer lists.** Moving patches reuse their selected layer array when publishing in paint order, and motion
+  drawing reuses its private moving-layer list for the second sort (one list copy fewer, with the ordering and
+  failure behaviour of actual producer arrays kept). Static captures keep their empty queue while clearing pixel
+  depth and expiring old slides.
+- **Depth buffer clear.** Motion capture clears only the part of its depth buffer touched by painting: a 4 by 2
+  actor clip on a 64 by 48 surface clears at most 68 words (3,072 before), and a frame with no painted actors
+  skips the clear. Switching interpolation off between paint and publication also clears the unfinished frame's
+  depth data, so that on a return to 40 or 60 FPS a foreground actor from that frame cannot hide an object sliding
+  into its old position. Regression checks cover depth ordering with JavaScript, scalar WebAssembly and SIMD
+  WebAssembly.
+- **Bitmap descriptions.** Each live bitmap reuses its immutable description: two actor paints followed by a motion
+  publication share one description across five reads. Deleting the bitmap still invalidates the handle.
+- **Planned pet rectangles** are read only when capture has to decide whether a moving layer overlaps a pet: a
+  two-pet stationary frame makes one array fewer. An edge-touching toy can still slide, while a one-pixel
+  intersection suppresses that motion.
+
+### The software compositor
+
+- **Clipping at the screen edge.** At 40 and 60 FPS the CPU compositor clips each pet's original and intermediate
+  rectangles separately. When a pet enters or leaves view, it skips row calculations for the rectangle wholly
+  outside while drawing or restoring the visible pixels in the original paint order. Pose composition clips the
+  pose and erase rectangles to the visible patch before reading masks: a partially visible 4-by-4 mask takes four
+  reads in the regression fixture, a fully clipped one none.
+- **Moving-owner lookup.** During sprite interpolation, adjacent pixels behind the same foreground depth reuse its
+  moving-owner lookup: the two-frame pixel comparison counts 16 lookups (64 before). Alternating foreground depths
+  still take one lookup per change. Up to two moving depths are kept in scalar variables when sprites cross; a
+  third makes a Set, which keeps constant-time lookup for larger groups. Depth membership is built without an
+  intermediate depth array.
+- **Pets drawn above.** A pet scans the pets drawn above it only after an opaque pixel enters its original
+  silhouette rectangle. A four-pet fixture with overlapping bounds and displaced ink takes rectangle reads from 18
+  to 8 with the exact RGBA output. Room FPS with a live pig is not measured.
+- **Unchanged background pixels.** The pose compositor skips restoring opaque pixels inside the native capture
+  rectangle when their colour already matches the saved background: two 8 × 8 phases keep identical RGBA output
+  with 24 channel writes (512 before). Shared and delegated underlays keep their original write order.
+- **Paint order.** For ordinary motion patches the compositor traverses the captured paint order directly in both
+  directions, without two sorted copies per intermediate frame. Unordered and equal-depth inputs keep stable
+  drawing order.
+- **A slowly moving actor.** The presenter skips erasing a slowly moving actor when its next interpolated position
+  rounds to the same pixel: in an overlapping scene channel writes go from 20 to 16 with identical RGBA output.
+- **Mask samples and row offsets.** A 12-by-8 actor sliding across a display corner needs 144 mask samples for its
+  first phase (192 before), with matching rendered pixels. Pose drawing computes each row's starting offsets once:
+  in the four-pixel overlap regression, painting three masked pixels takes the same number of destination-width
+  reads as leaving the mask empty, and the resulting pixels still distinguish the front object, the pet and the
+  exposed background.
+
+### Overlapping pets
+
+The software and the WebGL path restore the native rectangles before drawing any intermediate pose, and the
+compositor peels the native draws in reverse order, so the last pet to leave a pixel reveals the room. A missing
+intermediate pose and static foreground pixels remain visible. Regressions cover two pets moving onto the same
+pixel, a rear pet showing through the front pose's transparent mask, and two overlapping silhouettes moving apart;
+the GPU start-up check also exercises the overlapping pixels. A phase with more than eight intersecting pets in
+front of one pet uses software compositing, and the next eligible phase can use the GPU again.
+
+- In software, five overlapping pets take five pose timestamp reads for the first intermediate frame (twenty
+  before). Pixel comparisons cover a missing phase, a transparent front pose and the exposed rear pet.
+- On the GPU, four overlapping pets, one of them without a pose for the current frame, take four pose timestamp
+  reads in place of nine, with the same ordered rectangles for the three moving pets.
+
+### The presenter while a pose is awaited
+
+- **Base frame before its pose.** When software presentation receives the base frame before the matching pet
+  pose, it presents the ordinary clamped pixel buffer directly, also when GPU presentation falls back to software.
+  A later pose still triggers a repaint.
+- **A toy beside a waiting pet.** While the CPU presenter waits for a pet pose, it can move a toy beside the pet
+  without uploading the same pet pixels again: across three 60 Hz phases one pet upload (three before). A
+  one-pixel overlap still repaints the pet, and a matching late pose replaces the waiting image. At 60 FPS three
+  consecutive display phases share one upload of the native pet image while its worker pose is awaited; a matching
+  worker reply still updates the picture at once, and the test checks restoration after an intervening draw and
+  replacement by the next native frame.
+- **A pose after the toy layer.** When an interpolated pose arrives after the toy layer for the same phase was
+  drawn, the presenter checks where the previous pose was painted. A disjoint toy needs no second draw; a
+  one-pixel overlap still triggers the redraw that restores the layering.
+- **WebGL selected and unavailable.** The CPU presenter keeps the preceding pet image on the canvas while it waits
+  for the requested pose: a two-phase test processes 3,072 pixels instead of 6,144. Tests compare the late pose
+  with the reference image, check repair of a pixel overlapped by a toy and repaint both layers when WebGL returns
+  during the same phase.
+- **20 FPS, no poses to follow.** When the worker sends a bitmap and confirms that no pet poses follow, the browser
+  finishes presenting it on the first paint: a 50 ms display check takes one animation callback (four before),
+  with one draw and one bitmap release in both cases. Motion, Case controls and late poses have separate
+  regression checks.
+- **Frames without motion data.** At the native presentation rate, a frame without motion data transfers its single
+  bitmap or pixel buffer directly: four consecutive frames allocate zero temporary sets, and transferring each
+  buffer detaches it. Three overlapping native-rate snapshots without overlay changes make no temporary overlay
+  records (three before). Coverage delivers the latest bitmap, closes a stale one, and checks that rebinding a
+  canvas isolates overlays from its previous binding. Frames with several motion planes still deduplicate shared
+  buffers. The producer skips the canvas lookup on frames without a motion patch and shares the binding check
+  across consecutive snapshots: a four-frame regression records zero producer canvas lookups (four before) and
+  verifies that rebinding the same visible canvas invalidates older snapshots.
+- **Callbacks.** Presenter callbacks make no empty queue-drain arrays.
+- **Pose replies that arrive before their frame.** When two worker poses for one pet arrive before the frame
+  header, the presenter collects both in one new list and maps the frame's pets once; the ordinary header-first
+  path skips that scan. A live pose reply resolves its key once and visits each earlier pet key once. Duplicate
+  matching entries still place the same pose at their individual coordinates. When replies for two different pets
+  arrive before their frame, the presenter copies the pet list once; the regression checks repeated placements,
+  pixel output and delivery of a third pet's reply to its later frame.
+- **A sliding toy with an interpolated pet.** At 40 and 60 FPS the presenter displays a sliding toy and an
+  interpolated pet together. Pixel tests check both actors throughout the intermediate phases and at the native
+  endpoint.
+
+### The GPU presenter
+
+- **Depth lookup.** GPU motion smoothing starts its moving-sprite depth lookup with a single 256-byte row, which
+  holds depths 0 through 255. The lookup grows when deeper draw orders require it and can address all 65,536
+  native depths. Consecutive frames with the same depths reuse one private comparison array of up to 256 bytes,
+  released on context loss or disposal.
+- **Image kept while poses are prepared.** At 60 FPS the WebGL presenter keeps the already drawn image on screen
+  while the worker prepares pet poses. In a two-pixel fixture two later presentation phases make no GPU draw and
+  copy no pixel to the visible canvas (two draws and four pixels before). A late pose, toy overlap, resized
+  destination, new publication or restored context repaints when needed.
+- **Past the last phase.** When an animation callback arrives past the last interpolation phase, the GPU presenter
+  uploads the native frame directly: one texture upload in a two-pet fixture (nine before). Returning to an
+  intermediate phase still uploads the required pet textures. If a 60 FPS presentation arrives after its frame's
+  native deadline, the endpoint needs only the base texture: the delayed-frame fixture uploads one texture
+  (fifteen before). If the same frame is later interpolated, the renderer uploads its own missing layers and
+  masks. Frame changes and context loss have separate checks.
+- **Draw mode.** When four room objects move, the GPU sets the shader's erase or ink mode twice per intermediate
+  frame (eight writes before). The command test verifies each object's rectangle, depth and draw mode in native
+  and in shuffled input order.
+- **Native paint order.** The GPU compositor uses native paint order for interpolated motion: in the reference
+  scene at one-third and two-thirds of a tick this avoids four sorts, with pixel comparisons of both intermediate
+  phases and the final published frame. Packets with equal or out-of-order depths keep stable drawing order.
+- **Texture coordinates on upload.** WebGL checks whether pet textures fit before displaying a native frame. For a
+  worker-delivered header with private, fixed-length byte planes it defers creating texture coordinates until the
+  textures need uploading; borrowed headers, including same-thread captures, upload their original planes at
+  once. Three consecutive two-pet frames avoid all 12 unused coordinate pairs. Uploads reuse canonical byte views
+  without changing their ranges.
+- **Fallback.** Permanent GPU fallback and disposal release cached frame inputs.
+- **A late reply for one pet.** With WebGL enabled, a late reply for one of two pets uploads just the new pose's
+  colour and mask when both occupy new atlas slots, where it uploaded seven planes, the published room pixels
+  among them. A reply that moves an existing slot uploads the affected pixels again, and a new native publication
+  refreshes every plane even when it reuses the same buffers. The tests verify both intermediate images, the final
+  image and the original input arrays. Growing a GPU atlas restores the unchanged planes that shared its retired
+  texture.
+
+### Overlays, controls and the rate display
+
+- **Overlay transfers.** Matching direct overlays are transferred to their backing in a single pass that preserves
+  the order of transferred and retained overlays; tests cover unbinding and final presentation order. Direct
+  overlay invalidation allocates a transfer list only when a record matches the invalidated backing, checked
+  across two backings.
+- **Case search placement.** When the Case moves with its search open, the drawing worker sends position changes
+  without an empty list of style changes. The page shares one frozen empty list for these placements and for
+  packets of an older worker. Resizing or shading the controls still sends the affected styles in order.
+- **A Case overlay through replaced captures.** In the main-thread presenter, a Case overlay carried through
+  several replaced bitmap captures keeps a private copy of its settled position and style: with two controls and
+  three replacements the presenter copies two records (six before). A newly appended control stays independent
+  and is copied on its own first replacement. The tests check final placement and cleanup of stale bitmaps.
+- **Queued controls at 20 FPS.** Repeatedly invalidating the canvas keeps queued controls in place when they
+  already come last in the correct order: three invalidations in a two-control test replace none of the six
+  control records (all six before). The presenter still draws the canvas and applies control positions in order.
+  Separate checks cover interleaved canvases and a bitmap whose close callback queues another control.
+- **FPS / TPS overlay.** The overlay samples every half-second and updates its text node only when the displayed
+  rates or the drawing backend change: a six-sample regression records three text writes and shows the updated
+  backend on the same sample.
+- **Frames that move only a DOM overlay.** For a bitmap update followed by four presentation frames that move only
+  a DOM overlay, the presenter looks up the canvas context once instead of five times. A regression checks the
+  painted bitmap and the overlay position at each frame.
+
+### Release at Close
+
+Confirmed Close releases the world's pose and motion capture hooks, while cancellation and a failed Close keep
+them. The checks are in
+[confirmed-close capture ownership](../testing/resource-lifetime.md#confirmed-close-capture-ownership) and
+[presentation buffer retention](../testing/presentation.md#presentation-buffer-retention); they are allocation,
+ownership and pixel checks, not a measured gameplay speed-up.

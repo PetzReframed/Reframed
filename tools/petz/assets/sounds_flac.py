@@ -1,4 +1,4 @@
-"""The tree's PCM sounds as FLAC (Petz5Reframed-Docs/formats/asset-layout.md "Sounds", formats/converted-formats.md).
+"""The tree's PCM sounds as FLAC (docs/formats/asset-layout.md "Sounds", formats/converted-formats.md).
 
 resources/petz/ holds an uncompressed sound as <stem>.flac, a standard FLAC file any player opens, and a recipe that puts
 the .wav file's exact bytes back together: the value "sound" in the record that describes the file, the resource's
