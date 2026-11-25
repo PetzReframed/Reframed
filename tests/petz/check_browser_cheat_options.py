@@ -59,7 +59,7 @@ def run(browser,origin,runtime):
             menu(page,'^'+kind.title()+' Options')
             node=page.locator(f'[data-browser-options="{kind}"]');node.wait_for(state='visible',timeout=60000);settled(kind);return node
         def dismiss(node):
-            node.get_by_role('button',name='Close',exact=True).click();node.wait_for(state='detached')
+            node.get_by_role('button',name='Close window',exact=True).click();node.wait_for(state='detached')
         def close_game():
             request_close(page);alert=page.get_by_role('alertdialog');alert.wait_for(state='visible',timeout=60000);alert.get_by_role('button',name='Yes',exact=True).click();poll("()=>entryModule.applicationSession.snapshot().phase==='closed'",timeout=180)
             closed=page.evaluate('entryModule.applicationSession.snapshot().application');assert all(v==0 for v in closed['heap'].values()),closed
@@ -84,7 +84,7 @@ def run(browser,origin,runtime):
         unlock_supported_toys(cheat);settled();assert native(page,CASE)['rows']==after_case['rows'],'Repeated unlock duplicated Case rows'
         unlocked_details=native(page,CASE_DETAILS)
         screenshot=ROOT/f'local/cheat-options-{runtime}-inventory.png';page.screenshot(path=str(screenshot))
-        last=cheat.get_by_role('button',name='Close',exact=True);last.focus();last.press('Tab');assert cheat.evaluate('(e)=>e.contains(document.activeElement)')
+        last=cheat.get_by_role('button',name='Help',exact=True);last.focus();last.press('Tab');assert cheat.evaluate('(e)=>e.contains(document.activeElement)')
         page.keyboard.press('Escape');cheat.wait_for(state='detached');assert page.evaluate('()=>document.activeElement?.isConnected===true')
         result.update(initial=initial,unlocked=unlocked,initialCaseRows=len(before_case['rows']),unlockedCaseRows=len(after_case['rows']),inventoryScreenshot=str(screenshot))
         # Import a read-only original copy through the ordinary page control;
@@ -202,7 +202,7 @@ def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=N
             alert=page.locator(f'[data-browser-options="{kind}"] [role=alert]').inner_text();assert alert=='',alert
         def panel(kind='cheat'):
             menu(page,'^'+kind.title()+' Options');node=page.locator(f'[data-browser-options="{kind}"]');node.wait_for(state='visible',timeout=60000);settled(kind);return node
-        def dismiss(node):node.get_by_role('button',name='Close',exact=True).click();node.wait_for(state='detached')
+        def dismiss(node):node.get_by_role('button',name='Close window',exact=True).click();node.wait_for(state='detached')
         def debug(label):
             node=panel('debug');node.get_by_role('button',name=label,exact=True).click();settled('debug');dismiss(node)
         def close_game():

@@ -68,7 +68,7 @@ def run(browser, origin, runtime):
         def close_files():
             """The window is closed once its import has ended, before the game area or the menus are used."""
             if files.count():
-                idle_files(); files.get_by_role('button', name='Close', exact=True).last.click(); files.wait_for(state='detached', timeout=30000)
+                idle_files(); files.get_by_role('button', name='Close window', exact=True).last.click(); files.wait_for(state='detached', timeout=30000)
 
         def upload(paths):
             """Upload... in File > Local Files: each pet file goes to its game's import with the file already chosen."""

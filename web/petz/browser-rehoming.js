@@ -101,7 +101,8 @@ export function createBrowserRehoming({container,runtime,uiConfiguration={},i18n
   overlay.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();if(!p.busy)close();return;}if(e.key==='Tab'){const items=[...dialog.querySelectorAll('button,input,[role=option][tabindex="0"]')].filter(x=>!x.disabled&&x.tabIndex!==-1);if(!items.length){e.preventDefault();return;}const first=items[0],last=items.at(-1);if(e.shiftKey&&(d.activeElement===first||d.activeElement===dialog)){e.preventDefault();last.focus();}else if(!e.shiftKey&&(d.activeElement===last||d.activeElement===dialog)){e.preventDefault();first.focus();}}});
   overlay.appendChild(dialog);container.appendChild(overlay);active=p;dialog.focus({preventScroll:true});return p;
  }
- function footer(p,rows){p.body.appendChild(p.status);const row=node('div');Object.assign(row.style,{display:'flex',justifyContent:'flex-end',flexWrap:'wrap',gap:'6px',marginTop:'10px'});
+ // The row of buttons stays at the window's bottom when its size grip makes it taller (browser-window-resize.js).
+ function footer(p,rows){p.body.appendChild(p.status);const row=node('div');row.dataset.windowFooter='true';Object.assign(row.style,{display:'flex',justifyContent:'flex-end',flexWrap:'wrap',gap:'6px',marginTop:'10px'});
   for(const [label,action,{primary=false}={}]of rows){const b=classicPushButton(doc(),label);if(primary)b.classList.add('nd-default');b.addEventListener('click',()=>{if(!b.disabled)action();});row.appendChild(b);p.buttons.push(b);}p.body.appendChild(row);return p.buttons;}
  async function busy(p,work){if(p.busy)return;p.busy=true;p.status.textContent='';p.status.style.color='#000';p.status.textContent=t('rehome.working');const states=p.buttons.map(b=>b.disabled);for(const b of p.buttons)b.disabled=true;p.dialog.setAttribute('aria-busy','true');
   try{await work();}catch(error){if(active===p){p.status.style.color='#a00000';p.status.textContent=message(error);}}
@@ -109,7 +110,7 @@ export function createBrowserRehoming({container,runtime,uiConfiguration={},i18n
  // A classic list box of pets. A click or an arrow key shows a row (onShow(index)); a row that can be chosen is then the
  // chosen one (onPick(index)), one that cannot (its reason is in its text) leaves nothing chosen (onPick(-1)).
  function list(parent,rows,label,onPick,onShow=()=>{}){
-  const box=node('div');box.className='nd-list nd-sunken nd-scroll';box.setAttribute('role','listbox');box.setAttribute('aria-label',label);Object.assign(box.style,{height:'150px',overflowY:'auto',margin:'6px 0'});
+  const box=node('div');box.className='nd-list nd-sunken nd-scroll';box.setAttribute('role','listbox');box.setAttribute('aria-label',label);box.dataset.windowGrow='true';Object.assign(box.style,{height:'150px',overflowY:'auto',margin:'6px 0'});
   const options=rows.map((row,i)=>{const o=node('div',row.text);o.setAttribute('role','option');o.setAttribute('aria-selected','false');o.tabIndex=i===0?0:-1;o.dataset.rehomingPet=row.id;if(row.disabled){o.setAttribute('aria-disabled','true');o.className='nd-disabled';}
    o.addEventListener('click',()=>select(i));o.addEventListener('keydown',e=>{const step=e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0;if(step){e.preventDefault();const next=Math.max(0,Math.min(rows.length-1,i+step));select(next);options[next].focus();}});box.appendChild(o);return o;});
   let at=0; // the row shown last (the first row holds the tab stop until one is shown); only it and the new row change

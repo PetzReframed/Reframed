@@ -1,4 +1,5 @@
 import {BROWSER_BREED_LIMITS} from './browser-breed-options.js';
+import {PET_INSPECTION_MAX_BYTES} from './pet-save.js';
 // Tools > Editor (port addition): the game's side of the chooser window (browser-pet-editor-panel.js), as Tools >
 // Breed's service is (browser-breed-options.js): each call runs at the Application's exclusive boundary, and what the
 // window must say in the player's language travels as data ({busy}, {refused: {code, args}}), because a game running
@@ -10,6 +11,10 @@ import {BROWSER_BREED_LIMITS} from './browser-breed-options.js';
 //   read; preview({breed, module, resources}): {ready, breed, module, resources} (browser-pet-editor-tool.js
 //   createBrowserPetEditorPreview), or {ready, refused: {code: 'breed'}} for a breed the game does not hold. A read
 //   copies bytes and runs no game code, so it does not wait for the exclusive boundary.
+// - Put back into the game: adopt({name, bytes}): {ready, adopted: {name}}, an edited template adopted under that name;
+//   replace({bytes}): {ready, replaced: {bytes}}, the bytes the page writes over one of the player's pet files after
+//   the game's own save and close (browser-pet-editor-tool.js adopt, replace). A copy the game cannot load, a name it
+//   refuses and the like arrive as {ready, refused: {code, args}}.
 // An existing pet's bytes are read by the page after its save, through Local Files' read of the same folder.
 // The age of a template is Tools > Breed's: from the Juvenile age Adopt Now gives up to 100. The window (page) and
 // the game share these; this module loads no game code.
@@ -18,7 +23,7 @@ export const BROWSER_PET_EDITOR_SEXES=Object.freeze(['male','female']);
 const PREVIEW_TYPES=Object.freeze(['BHD','BDT','LNZ','BMP']);
 export function createBrowserPetEditorOptions({runtimeSnapshot,isBusy=()=>false,allowed=()=>true,run,tool,pets,preview}={}){
  for(const [name,value]of Object.entries({runtimeSnapshot,isBusy,allowed,run,pets}))if(typeof value!=='function')throw TypeError(`The Editor tool requires ${name}.`);
- if(typeof tool?.breeds!=='function'||typeof tool?.make!=='function')throw TypeError('The Editor tool requires its template maker.');
+ if(['breeds','make','adopt','replace'].some(name=>typeof tool?.[name]!=='function'))throw TypeError('The Editor tool requires its template maker and its write-back.');
  if(typeof preview?.breeds!=='function'||typeof preview?.read!=='function')throw TypeError('The Editor tool requires its preview resources.');
  let pending=false;
  const ready=()=>{const s=runtimeSnapshot();return s?.state==='initialized'&&s.phase===2;};
@@ -51,6 +56,22 @@ export function createBrowserPetEditorOptions({runtimeSnapshot,isBusy=()=>false,
    return{type:row.type,name:row.name};
   })};
  }
+ // A write-back request: the copy's bytes (a pet file of at most 16 MiB) and, for a template, the name it is given.
+ // Checked and copied before it queues; the game checks the bytes and the name itself.
+ function putBackRequest(request,named){
+  const keys=named?['name','bytes']:['bytes'];
+  if(!request||typeof request!=='object'||Array.isArray(request)||Object.keys(request).some(key=>!keys.includes(key)))throw TypeError('Unsupported Editor put-back argument.');
+  const {name,bytes}=request;
+  if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>PET_INSPECTION_MAX_BYTES)throw TypeError('Put back requires the pet file\'s bytes.');
+  if(named&&(typeof name!=='string'||name.length>1024))throw TypeError('Put back requires a name.');
+  return named?{name,bytes:bytes.slice()}:{bytes:bytes.slice()};
+ }
+ // The tool's refusal travels as data under the request's own key; any other error is thrown.
+ async function refusable(key,work){
+  if(!ready())return{ready:false,refused:{code:'start',args:{}}};
+  try{return{ready:true,[key]:await work()};}
+  catch(error){if(typeof error?.petEditorCode!=='string')throw error;return{ready:true,refused:{code:error.petEditorCode,args:error.petEditorArgs}};}
+ }
  return Object.freeze({
   preview(request){
    if(!allowed())throw Error('The Editor tool is disabled for this game.');
@@ -63,10 +84,8 @@ export function createBrowserPetEditorOptions({runtimeSnapshot,isBusy=()=>false,
    if(state.busy||!state.ready)return{...state,breeds:[],pets:[]};
    return{...state,pets:listed(await pets())};
   },
-  template(request){const command=validate(request);return perform(async()=>{
-   if(!ready())return{ready:false,refused:{code:'start',args:{}}};
-   try{return{ready:true,made:await tool.make(command)};}
-   catch(error){if(typeof error?.petEditorCode!=='string')throw error;return{ready:true,refused:{code:error.petEditorCode,args:error.petEditorArgs}};}
-  });},
+  template(request){const command=validate(request);return perform(()=>refusable('made',()=>tool.make(command)));},
+  adopt(request){const command=putBackRequest(request,true);return perform(()=>refusable('adopted',()=>tool.adopt(command)));},
+  replace(request){const command=putBackRequest(request,false);return perform(()=>refusable('replaced',()=>tool.replace(command)));},
  });
 }

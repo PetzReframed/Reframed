@@ -29,8 +29,8 @@ function fixture(messages){
  return{api,doc,prior,calls,state,find,elements,get unsubscribed(){return unsubscribed;},update(value){Object.assign(state,value);listener(state);},button(text){return find('button',text);},status(){return elements().find(e=>e.attributes.role==='status').textContent;}};
 }
 
-test('Voice translated controls preserve engine IDs, exact actions, gates and Close lifecycle',()=>{
- const f=fixture({'voice.title':'Speech controls','voice.enable':'Enable speech','voice.engine.vosk':'Restricted speech','voice.engine.moonshine':'Free speech','voice.micOn':'Listen','voice.micOff':'Stop listening','voice.practice':'Rehearse','voice.stopPractice':'Stop rehearsal','voice.close':'Done','voice.levelLabel':'Input level'});
+test('Voice translated controls preserve engine IDs, exact actions and gates',()=>{
+ const f=fixture({'voice.title':'Speech controls','voice.enable':'Enable speech','voice.engine.vosk':'Restricted speech','voice.engine.moonshine':'Free speech','voice.micOn':'Listen','voice.micOff':'Stop listening','voice.practice':'Rehearse','voice.stopPractice':'Stop rehearsal','voice.levelLabel':'Input level'});
  assert.equal(f.elements().find(e=>e.attributes.role==='dialog').attributes['aria-label'],'Speech controls');
  const enable=f.elements().find(e=>e.attributes['aria-label']==='Enable speech');assert.ok(enable);enable.checked=true;enable.fire('change');enable.checked=false;enable.fire('change');
  assert.equal(f.button('Listen').disabled,true);f.button('Listen').fire('click');assert.deepEqual(f.calls,[['enable'],['disable']]);
@@ -39,7 +39,7 @@ test('Voice translated controls preserve engine IDs, exact actions, gates and Cl
  for(const [id,label]of [['vosk','Restricted speech'],['moonshine','Free speech']]){const radio=f.find('label',label).children[0];assert.equal(radio.value,id);radio.checked=true;radio.fire('change');}
  assert.deepEqual(f.calls,[['enable'],['disable'],['micOn'],['practice',true],['micOff'],['practice',false],['useEngine','vosk'],['useEngine','moonshine']]);
  assert.equal(f.elements().find(e=>e.attributes['aria-label']==='Input level').value,0);
- f.button('Done').fire('click');assert.equal(f.unsubscribed,1);assert.equal(f.doc.activeElement,f.prior);assert.equal(f.elements().filter(e=>e.attributes.role==='dialog').length,0);f.api.dispose();assert.equal(f.unsubscribed,1);
+ f.elements().find(e=>e.attributes['aria-label']==='Close window').fire('click');assert.equal(f.unsubscribed,1);assert.equal(f.doc.activeElement,f.prior);assert.equal(f.elements().filter(e=>e.attributes.role==='dialog').length,0);f.api.dispose();assert.equal(f.unsubscribed,1);
 });
 
 test('Voice status catalog covers startup, progress, unavailable and microphone states',()=>{
@@ -63,16 +63,17 @@ test('Voice translated transcript and practice preserve literal data, timing and
 });
 
 test('Voice partial catalog retains English defaults and subscription/keyboard behavior',()=>{
- const f=fixture({'voice.close':'Finish'});assert.ok(f.button('Mic On'));assert.equal(f.status(),'Voice commands are off.');
+ const f=fixture({'voice.micOn':'Listen'});assert.ok(f.button('Listen'));assert.ok(f.button('Mic Off'),'missing translations fall back to English');assert.equal(f.status(),'Voice commands are off.');
  f.update({enabled:true,engine:'loading'});for(const e of f.elements().filter(e=>e.type==='radio'))assert.equal(e.disabled,true);
  f.update({engine:'ready',engines:[{id:'vosk',available:true},{id:'moonshine',available:false}],level:7});
  assert.equal(f.elements().find(e=>e.value==='moonshine').disabled,true);assert.equal(f.elements().find(e=>e.tag==='meter').value,7);
  assert.ok(f.find('span','=======---'));const overlay=f.elements().find(e=>e.dataset.browserOptions==='voice');overlay.fire('keydown',{key:'Escape'});assert.equal(f.unsubscribed,1);assert.equal(f.doc.activeElement,f.prior);
- f.api.open();f.button('Finish').fire('click');assert.equal(f.unsubscribed,2);
+ f.api.open();f.elements().find(e=>e.className==='nd-close').fire('click');assert.equal(f.unsubscribed,2);
 });
 
 test('Voice standalone English output keeps original words and optional suffixes',()=>{
- const f=fixture();assert.equal(f.status(),'Voice commands are off.');assert.ok(f.button('Close'));
+ // No Close button: the caption's X (and Escape) close the panel.
+ const f=fixture();assert.equal(f.status(),'Voice commands are off.');assert.equal(f.button('Close'),undefined);
  f.update({enabled:true,engine:'ready',mic:'on',focus:TEST_PETS.maleCat.name,transcript:'sit',matches:[{text:'sit'}],milliseconds:500,practice:{target:{text:'come'},message:'Again'}});
  assert.equal(f.status(),`Listening. Voice focus: ${TEST_PETS.maleCat.name}.`);assert.ok(f.find('p','Heard “sit” → sit (0.50 s)'));assert.ok(f.find('p','Try speaking the word: come\nAgain'));f.api.dispose();
 });

@@ -96,9 +96,9 @@ def panels(page):
         page.wait_for_function("()=>!document.querySelector('[data-licence]')?.textContent.includes('Loading')", timeout=60000); return {'loaded': True}
     def close_key(node): page.keyboard.press('Escape')
     def close_button(label): return lambda node: node.get_by_role('button', name=label, exact=True).click()
-    return [Panel('Debug Options', '[data-browser-options="debug"]', open_debug, lambda: busy('debug'), act_debug, close_button('Close')),
-            Panel('Cheat Options', '[data-browser-options="cheat"]', open_cheat, lambda: busy('cheat'), act_cheat, close_button('Close')),
-            Panel('Local Files', '[data-browser-options="local-files"]', open_local, settle_local, act_local, close_button('Close')),
+    return [Panel('Debug Options', '[data-browser-options="debug"]', open_debug, lambda: busy('debug'), act_debug, close_button('Close window')),
+            Panel('Cheat Options', '[data-browser-options="cheat"]', open_cheat, lambda: busy('cheat'), act_cheat, close_button('Close window')),
+            Panel('Local Files', '[data-browser-options="local-files"]', open_local, settle_local, act_local, close_button('Close window')),
             Panel('Licence', '[data-licence]', open_licence, lambda: page.wait_for_timeout(200), act_licence, close_key, game_area=False)]
 
 

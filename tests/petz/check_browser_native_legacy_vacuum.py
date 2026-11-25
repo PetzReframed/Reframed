@@ -76,7 +76,7 @@ def run(browser,origin,runtime):
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-  assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
+  assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
   family_room();assert state()['roster']==0 # Family Room Case stays at left; every drop below is clear of it.
   # A published treat box from the Case; the player takes its first treat out onto the floor.
   row=case_row('Beef Treat Box.toy');move(row['x'],row['y']);page.mouse.down();wait(3);drop(620,520)

@@ -254,7 +254,7 @@ class OffTests(unittest.TestCase):
         # Every kind of route that is not JavaScript, the root with its queries, and the first JavaScript modules.
         scripts = [route for route in STATIC if route.endswith('.js') and route not in CHOOSER_STATIC][:40]
         routes = [route for route in STATIC if not route.endswith('.js') and route not in CHOOSER_STATIC]
-        routes += [*scripts, '/shared/browser-i18n.js', '/api/health', '/content/help.md', ABSENT, '/petz/index.html', *NOWHERE,
+        routes += [*scripts, '/shared/browser-i18n.js', '/api/health', '/content/help/welcome.md', ABSENT, '/petz/index.html', *NOWHERE,
                    '/?runtime=main', '/?assets=all', '/?runtime=prototype', '/?view=workbench']
         self.assertIn('/', routes)
         for variant in VARIANTS:

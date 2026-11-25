@@ -156,6 +156,13 @@ export function createBrowserGpuDrawingSetting({storage=null,detect=null}={}){
 export const BROWSER_NAME_TAGS_CONTROL='menu.options.general_options.name_tags';
 export const BROWSER_NAME_TAGS_KEY='petz-port.name-tags';
 export const createBrowserNameTagsSetting=options=>booleanSetting(BROWSER_NAME_TAGS_KEY,options);
+// Skip the intro (port addition; off by default): on, a start shows none of the opening Intro pages, which the
+// original shows on its First Time Run and a deployment's PETZ_INTRO_ALWAYS at every start
+// (native-application-initialization.js, world.nativeIntroSkipped). Help > Startup Screens still shows them. Kept per
+// browser under its own key; the game reads it when it starts, so a change applies at the next start.
+export const BROWSER_SKIP_INTRO_CONTROL='menu.options.general_options.skip_intro';
+export const BROWSER_SKIP_INTRO_KEY='petz-port.skip-intro';
+export const createBrowserSkipIntroSetting=options=>booleanSetting(BROWSER_SKIP_INTRO_KEY,options);
 const roomBackgroundKey='menu.options.general_options.room_background_downloads';
 const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
 export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfiguration={}}={}){
@@ -175,16 +182,16 @@ export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfi
   return at?{...c,x:at[0],y:at[1],width:at[2],height:at[3]}:c;
  })};
 }
-export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,gpuDrawing=null,nameTags=null,voiceFeedback=null,backupReminders=null,weatherFast=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
+export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,gpuDrawing=null,nameTags=null,skipIntro=null,voiceFeedback=null,backupReminders=null,weatherFast=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
  const policy=createUiAvailability(uiConfiguration);
  return function extension(doc,{units={x:n=>n,y:n=>n}}={}){
   const rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
   const fps=frameRate&&!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay=rateOverlay&&!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),gpu=gpuDrawing&&!policy.hidden(BROWSER_GPU_DRAWING_CONTROL),feedback=voiceFeedback&&!browserVoiceFeedbackHidden(policy),weather=weatherFast&&!policy.hidden(BROWSER_WEATHER_FAST_CONTROL);
   const autosave=petAutosave&&!policy.hidden(BROWSER_PET_AUTOSAVE_CONTROL),autosaveInterval=petAutosave&&!policy.hidden(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL);
   const showLanguage=language&&!policy.hidden(BROWSER_LANGUAGE_CONTROL);
-  const reminders=backupReminders&&!policy.hidden(BROWSER_BACKUP_REMINDERS_CONTROL),tags=nameTags&&!policy.hidden(BROWSER_NAME_TAGS_CONTROL);
+  const reminders=backupReminders&&!policy.hidden(BROWSER_BACKUP_REMINDERS_CONTROL),tags=nameTags&&!policy.hidden(BROWSER_NAME_TAGS_CONTROL),intro=skipIntro&&!policy.hidden(BROWSER_SKIP_INTRO_CONTROL);
   const roomBox=roomDownloads&&!policy.hidden(roomBackgroundKey),roomButton=roomDownloads&&!policy.hidden(roomDownloadKey);
-  if(!roomBox&&!roomButton&&!reminders&&!tags&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!weather&&!autosave&&!autosaveInterval)return null;
+  if(!roomBox&&!roomButton&&!reminders&&!tags&&!intro&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!weather&&!autosave&&!autosaveInterval)return null;
   const node=doc.createElement('div'),controls=[],snapshots=[],unsubscribers=[];
   node.dataset.portGeneralOptions='true';node.dataset.nativeDialogClient='true';
   Object.assign(node.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'1'});
@@ -219,6 +226,11 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRa
   if(tags){
    group('nameTags',i18n.t('general.nameTags.title'),182,264,170,26);
    check(nameTags,BROWSER_NAME_TAGS_CONTROL,i18n.t('general.nameTags'),'nameTags',190,274,154);
+  }
+  // Above Name Tags, under Pet autosave: the right column's one free row.
+  if(intro){
+   group('intro',i18n.t('general.intro.title'),182,237,170,25);
+   check(skipIntro,BROWSER_SKIP_INTRO_CONTROL,i18n.t('general.skipIntro'),'intro',190,247,154);
   }
   if(weather)check(weatherFast,BROWSER_WEATHER_FAST_CONTROL,i18n.t('general.fastWeather'),'weather',190,94);
   if(showLanguage){

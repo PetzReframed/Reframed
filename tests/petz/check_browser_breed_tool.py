@@ -8,7 +8,9 @@ room, where the Case has room for three. It requires the window's own sentences,
 pet storage, the put-away kids in the Case's list of pets, the kids out in the room with the chosen age and sex, a
 parent out that is not pregnant, and a game that still runs. For the put-away parent it requires that the pet is
 still in the Case's list, that no sprite of it is in the room and that its stored file is the same file as before.
-Screenshots of the window go to --out.
+The window has no Close button: its Help button, at the right end of its Refresh row (no row of its own, so it adds
+no height and the window does not scroll), opens the window's own Help page from its top, in its title band, above
+the window; its caption's X closes it. Screenshots of the window go to --out.
 
   python -m tests.petz.check_browser_breed_tool --out DIRECTORY [--runtime worker|main]
 
@@ -25,10 +27,18 @@ from tests.petz import check_browser_native_scene_soak as soak
 from tests.petz.check_browser_native_goto import AREA,travel
 from tests.petz.native_application_context import native,application_worker
 from tests.petz.built_pets import build_pets
+from tests.petz.check_browser_classic_panels import help_row
 
 # The stored pet files by name, each with the identity the storage keeps for its bytes.
 STORED="async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return Object.fromEntries((await store.loadFiles()).map(file=>[file.name,file.id]));}finally{store.close();}}"
 PANEL='[data-browser-options="breed"]'
+# The help the window's Help button opened: the title in its title band, the start of its text and how far that is
+# scrolled, its layer against the window's, and whether a press on its caption reaches it (it lies above the window).
+HELP_SHOWN=r"""()=>{const v=document.querySelector('[data-help-viewer=true]'),b=v.querySelector('[data-help-region=body]'),o=document.querySelector('[data-browser-options="breed"]');
+ const caption=v.querySelector('.nd-caption').getBoundingClientRect(),hit=document.elementFromPoint(caption.x+30,caption.y+caption.height/2);
+ return{open:v.dataset.helpOpen,title:v.querySelector('[data-help-region=nonScroll]').textContent,text:b.innerText.trim().slice(0,60),scrolled:b.scrollTop,helpZ:Number(v.style.zIndex),windowZ:Number(getComputedStyle(o).zIndex),onTop:v.contains(hit)};}"""
+# The window's Help page: its title, then its first paragraph.
+HELP_PAGE=(ROOT/'web'/'content'/'help'/'breed-tool.md').read_text(encoding='utf-8').split('\n\n')[:2]
 
 def run(a):
  # The parents: the test cat pair, built for the run; their names come from the build.
@@ -110,7 +120,19 @@ def run(a):
   untouched();named()
   room=panel.locator('[data-breed="room"]').inner_text();assert room=='No more petz can come out right now: every kid will be put away.',room
   panel.screenshot(path=str(a.out/'breed-window-out-in-room.png'));page.screenshot(path=str(a.out/'page-with-window.png'))
-  panel.get_by_role('button',name='Close',exact=True).click();panel.wait_for(state='detached')
+  # The window keeps one line and has no Close button; its Help button, at the right end of the Refresh row, opens the
+  # window's own Help page (web/content/help/breed-tool.md) from its top, above the window, which stays open.
+  assert panel.get_by_role('button',name='Close',exact=True).count()==0
+  assert panel.get_by_text('Makes kids of two of your petz at once, with the game’s own breeding.',exact=True).count()==1
+  e['helpRow']=help_row(page,'breed','Refresh')
+  panel.get_by_role('button',name='Help',exact=True).click();viewer=page.locator('[data-help-viewer=true]')
+  page.wait_for_function("()=>document.querySelector('[data-help-viewer=true]')?.dataset.helpOpen==='true'&&document.querySelector('[data-help-region=body] p')!==null",timeout=60000)
+  e['help']=shown=page.evaluate(HELP_SHOWN);page.screenshot(path=str(a.out/'breed-help.png'))
+  assert shown['title']==HELP_PAGE[0].removeprefix('# ') and HELP_PAGE[1].startswith(shown['text']) and shown['text'] and shown['scrolled']==0,(shown,HELP_PAGE)
+  assert shown['helpZ']>shown['windowZ'] and shown['onTop'],shown
+  viewer.get_by_label('Close',exact=True).click();page.wait_for_function("()=>document.querySelector('[data-help-viewer=true]')?.dataset.helpOpen==='false'",timeout=15000)
+  assert panel.is_visible(),'closing the help leaves the window open';save('help-page')
+  panel.get_by_role('button',name='Close window',exact=True).click();panel.wait_for(state='detached')
   # The kids out are pets of the room like any other: four adopted pets in the current area, and the game goes on.
   # A pet taken out comes in through the Door, which takes a while.
   s.rest()

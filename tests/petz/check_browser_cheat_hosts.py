@@ -61,7 +61,7 @@ def run(browser, origin, runtime, out):
             settled(); tab = panel.get_by_role('tab', name='Rooms', exact=True); tab.click(); assert tab.get_attribute('aria-selected') == 'true'
             group.wait_for(state='visible')
         def close_panel():
-            panel.get_by_role('button', name='Close', exact=True).last.click(); panel.wait_for(state='detached')
+            panel.get_by_role('button', name='Close window', exact=True).last.click(); panel.wait_for(state='detached')
         def reasons(): return {'call': page.locator('#cheat-host-call-reason').inner_text(), 'send': page.locator('#cheat-host-send-reason').inner_text()}
         def button(name): return group.get_by_role('button', name=name, exact=True)
         def wait_line(text, seconds=120):
@@ -229,7 +229,7 @@ def run_policy(browser, origin, runtime, out):
         result['refusals'] = {'call': native(page, refuse, {'action': 'call-host', 'roomId': 'adoptionCenter', 'hostId': 'arabia-cat'}), 'send': native(page, refuse, {'action': 'send-host', 'roomId': 'adoptionCenter'})}
         assert result['panel'] == {'call': 0, 'host': 0, 'sendDisabled': True, 'sendReason': 'Disabled for this game.'}, result
         assert result['refusals'] == {'call': 'This cheat is disabled for this game.', 'send': 'This cheat is disabled for this game.'}, result
-        panel.get_by_role('button', name='Close', exact=True).last.click(); panel.wait_for(state='detached')
+        panel.get_by_role('button', name='Close window', exact=True).last.click(); panel.wait_for(state='detached')
         menu(page, r'^Hosts Options'); hosts = page.locator('[data-browser-options="hosts"]'); hosts.wait_for()
         page.wait_for_function("()=>{const s=document.querySelector('[data-browser-options=hosts] [data-host-room=arabia]');return s&&!s.disabled}")
         result['hostsOptions'] = {'most': hosts.get_by_label('Most hosts at once', exact=True).count(), 'manyPets': hosts.get_by_label('Hosts visit even with many pets out', exact=True).count(),

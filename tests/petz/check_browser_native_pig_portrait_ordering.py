@@ -102,7 +102,7 @@ def main():
     session.wait(40)
     print(json.dumps({'stage':'admission-complete','actors':native(page,LIVE_METADATA),'scope':'Actor availability only; settled gameplay admission is not asserted.'}),flush=True)
     def debug(label):
-     menu(page,'^Debug Options');panel=page.locator('[data-browser-options=debug]');panel.wait_for(state='visible');panel.get_by_role('button',name=label,exact=True).click();wait_native(page,'R=>R.debugOptions.status().'+('paused' if label=='Pause' else 'running'),timeout=45);panel.get_by_role('button',name='Close',exact=True).click()
+     menu(page,'^Debug Options');panel=page.locator('[data-browser-options=debug]');panel.wait_for(state='visible');panel.get_by_role('button',name=label,exact=True).click();wait_native(page,'R=>R.debugOptions.status().'+('paused' if label=='Pause' else 'running'),timeout=45);panel.get_by_role('button',name='Close window',exact=True).click()
     debug('Pause');result['beforeRetake']=native(page,LIVE_METADATA);result['originalPictures']={}
     for name in names:
      original=native(page,STORED,name+'.pet');assert original and original['picture'];save_png(original['picture'],out/(name+'-before-retake.png'));result['originalPictures'][name]=hashlib.sha256(bytes(original['picture'])).hexdigest()
@@ -117,7 +117,7 @@ def main():
      menu(page,'^Cheat Options');panel=page.locator('[data-browser-options=cheat]');panel.wait_for(state='visible');panel.get_by_role('button',name='Retake all pictures',exact=True).click()
      session.poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'",timeout=60)
      assert panel.locator('[role=alert]').inner_text()==''
-     result['refreshStatus']=panel.locator('[role=status]').first.inner_text();panel.get_by_role('button',name='Close',exact=True).click()
+     result['refreshStatus']=panel.locator('[role=status]').first.inner_text();panel.get_by_role('button',name='Close window',exact=True).click()
      result['draws']=native(page,'R=>R.owners.world.portraitOrderCheck.rows')
     finally:native(page,'R=>{R.owners.world.portraitOrderCheck.restore();delete R.owners.world.portraitOrderCheck;}')
     for name in names:

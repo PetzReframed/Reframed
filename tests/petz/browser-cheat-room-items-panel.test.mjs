@@ -44,7 +44,8 @@ test('the Rooms tab lists the room\'s items and Bring sends the chosen one of th
  assert.deepEqual(f.calls.at(-1),{action:'bring-room-item',roomId:'wildWest',itemId:'Desert Tortoise'});assert.equal(f.why(),'The room has one Desert Tortoise at a time, and it is here.');assert.equal(f.said('alert'),'The room has one Desert Tortoise at a time, and it is here.');
  f.choose('Longhorn Skull');assert.equal(f.why(),'');f.choose('Desert Tortoise');assert.equal(f.why(),'','a new choice asks again');
  await f.button('Bring').fire('click');await settle();assert.equal(f.why(),'The room has one Desert Tortoise at a time, and it is here.');await f.refresh({ready:true,pets:[],inventory:{},room:west()});assert.equal(f.why(),'','a refreshed panel asks again');
- assert.ok(f.group().querySelectorAll('p').some(e=>e.textContent.startsWith('Bring makes the chosen item come now the way this room brings it by itself')));
+ // What Bring does is in the Help page of Cheat Options (web/content/help/cheat-options.md), not in the window.
+ assert.ok(!f.group().querySelectorAll('p').some(e=>e.textContent.startsWith('Bring makes the chosen item come now')));
  f.api.dispose();
 });
 

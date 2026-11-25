@@ -131,7 +131,7 @@ def run(browser, origin, runtime):
         page.locator(sound).wait_for(state='visible', timeout=60000)
         poll("()=>document.querySelector('[data-browser-options=sound] [role=dialog]')?.getAttribute('aria-busy')==='false'")
         out['soundOptions'] = check_window(page, sound, page.locator(sound + ' .nd-caption'), f'sound-options-{runtime}', close=page.locator(sound + ' .nd-close'))
-        page.locator(sound).get_by_role('button', name='Close', exact=True).click(); page.locator(sound).wait_for(state='detached')
+        page.locator(sound).get_by_role('button', name='Close window', exact=True).click(); page.locator(sound).wait_for(state='detached')
 
         about = '[data-native-dialog-id="129"]'
         native(page, HOOK); help_menu(page, r'^About\.\.\.$'); page.locator(about).wait_for(state='visible', timeout=60000); page.wait_for_timeout(300)

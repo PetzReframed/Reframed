@@ -162,7 +162,9 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
  function paint(canvas,picture){canvas.width=picture.width;canvas.height=picture.height;canvas.getContext('2d').putImageData(new view.ImageData(new Uint8ClampedArray(picture.rgba.buffer,picture.rgba.byteOffset,picture.rgba.length),picture.width,picture.height),0,0);}
  // choose: the window as Select a Picture's picker (answers the picture's BMP, or null).
  async function open({choose=false}={}){
-  close();const previous=doc.activeElement,overlay=node('div'),{dialog,body}=classicPortPanel(doc,t('pictureGallery.title'),()=>close(),t('dialog.closeWindow'));style(doc);
+  // It opens as large as the game area lets it; its size grip makes it smaller down to 640 by 480 pixels, or larger
+  // where the area has room (the grid and the viewer lay themselves out again: the ResizeObserver below).
+  close();const previous=doc.activeElement,overlay=node('div'),{dialog,body}=classicPortPanel(doc,t('pictureGallery.title'),()=>close(),t('dialog.closeWindow'),{minimum:()=>({width:Math.min(640,dialog.offsetWidth),height:Math.min(480,dialog.offsetHeight)})});style(doc);
   overlay.dataset.browserOptions='picture-gallery';if(choose)overlay.dataset.portOwned='true'; /*Select a Picture's own window: above that box and taking the input (browser-port-window-stacking.js)*/
   Object.assign(dialog.style,{width:'1000px',height:'720px'});dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',t('pictureGallery.title'));dialog.tabIndex=-1;
   Object.assign(body.style,{display:'flex',flexDirection:'column'});
@@ -411,7 +413,7 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
    say([made.skipped.length?t('pictureGallery.leftOut',{count:made.skipped.length}):'',made.instead?t('pictureGallery.insteadMany',{count:made.instead}):''].filter(Boolean).join(' '),1);if(!made.count)return;offer(made.file);
   }
   // A file made after the press's activation is gone: a Save button for a second press.
-  function offer(file){for(const old of bottom.querySelectorAll('[data-gallery-save]'))old.remove();const save=classicPushButton(doc,t('pictureGallery.save',{name:file.name}));save.dataset.gallerySave='';save.addEventListener('click',()=>{if(download(file)){save.remove();say(t('pictureGallery.downloaded',{name:file.name,size:size(file.size)}));}});bottom.insertBefore(save,closer);save.focus();}
+  function offer(file){for(const old of bottom.querySelectorAll('[data-gallery-save]'))old.remove();const save=classicPushButton(doc,t('pictureGallery.save',{name:file.name}));save.dataset.gallerySave='';save.addEventListener('click',()=>{if(download(file)){save.remove();say(t('pictureGallery.downloaded',{name:file.name,size:size(file.size)}));}});bottom.append(save);save.focus();}
   async function use(item){const bytes=await gallery.bmp(item);close(item.kind==='photo'&&normalize?await normalize(bytes):bytes);}
   async function put(item){
    const owner=game();if(!owner||!running()){say(t('pictureGallery.notRunning'));return;}
@@ -485,7 +487,7 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
   // under Add pictures... and Download (the picker has no such column and keeps the panel's own width).
   function alignSide(){if(choose||phone()){side.style.width='';return;}const a=downloadButton.getBoundingClientRect(),b=deleteButton.getBoundingClientRect();if(a.width&&b.width)side.style.width=Math.round(b.right-a.left)+'px';}
   if(view.ResizeObserver){p.resize=new view.ResizeObserver(()=>{if(p.resizeQueued)return;p.resizeQueued=true;view.requestAnimationFrame(()=>{p.resizeQueued=false;if(!alive())return;alignSide();if(p.viewing)scale();else{const before=layout.columns+':'+layout.width;measure();draw(before!==layout.columns+':'+layout.width);}});});p.resize.observe(grid);p.resize.observe(big);}
-  main.append(grid,viewer,side);const closer=classicPushButton(doc,t('pictureGallery.close'));closer.addEventListener('click',()=>close());bottom.append(texts,closer);
+  main.append(grid,viewer,side);bottom.append(texts); //the caption's X and Escape close the window
   body.append(top,main,bottom);placeBar();overlay.append(dialog);container.append(overlay);alignSide();sortBox.fill();drawFormats();showBox.fill();detailsButton.setAttribute('aria-pressed',String(p.details));
   say(t('pictureGallery.reading'));
   try{await reload();say(photoAlbum||running()?'':t('pictureGallery.notRunningLine'));}catch(error){onError(error);say(t('pictureGallery.failed',{message:String(error?.message??error)}));}

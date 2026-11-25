@@ -139,6 +139,9 @@ const CSS = `
 .pet-editor .editor-validation .editor-ack{display:flex;gap:6px;align-items:center;font-size:11px;margin:0}
 .pet-editor .editor-validation button{padding:6px 12px}
 .pet-editor .editor-ack input{width:auto;flex-shrink:0;margin-top:4px}
+.pet-editor .editor-put-back{margin:0;padding:6px 12px;flex-shrink:0}.pet-editor .editor-put-back>summary{cursor:pointer;font-weight:600}
+.pet-editor .editor-put-back[open]{max-height:45vh;overflow:auto}.pet-editor .editor-put-back .editor-ack{display:flex;gap:6px;align-items:center;font-size:11px}
+.pet-editor[hidden],.pet-editor .editor-put-back [hidden]{display:none}
 @media(max-width:1250px){.pet-editor .editor-workspace{grid-template-columns:210px minmax(0,1fr)}.pet-editor .editor-hex-panel{grid-column:2}}
 @media(max-width:1000px){.pet-editor .visual-workspace{grid-template-columns:minmax(0,1fr) 260px}}
 @media(max-width:760px){.pet-editor .editor-workspace{grid-template-columns:minmax(0,1fr)}.pet-editor .editor-hex-panel{grid-column:1}

@@ -21,13 +21,13 @@ function dom(){
  doc.root=doc.createElement('main');return{doc,container:doc.root};
 }
 // The game's side as browser-native-application.js gives it: the stored choice and the four switch services.
-function fixture({uiConfiguration={},without=[]}={}){
+function fixture({uiConfiguration={},without=[],help=null}={}){
  const f=dom(),values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value))},policy=createUiAvailability(uiConfiguration);
  const settings=createBrowserBehaviorSettings({storage}),services={catsEatMice:createBrowserCatsEatMiceSetting({storage}),neglectPutAway:createBrowserNeglectPutAwaySetting({storage}),neglectOffline:createBrowserNeglectOfflineSetting({storage}),growWhileAway:createBrowserGrowWhileAwaySetting({storage})};
  for(const name of without)services[name]=null;
  const snapshot=()=>({...settings.snapshot(),switches:Object.fromEntries(Object.entries(services).map(([name,service])=>[name,service?service.enabled===true:null]))}),applied=[];
  const behavior={snapshot:async()=>snapshot(),apply:async value=>{applied.push(JSON.parse(JSON.stringify(value)));settings.apply(value);for(const [name,service] of Object.entries(services))if(service&&typeof value.switches?.[name]==='boolean')service.set(value.switches[name]);return snapshot();},control:key=>({hidden:policy.hidden(key),allowed:policy.allowed(key)})};
- const api=createBrowserOptionsPanels({container:f.container,behavior,onError:()=>{}});
+ const api=createBrowserOptionsPanels({container:f.container,behavior,help,onError:()=>{}});
  const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),dialog=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog');
  const every=()=>{const out=[];const visit=n=>{for(const c of n.children){out.push(c);visit(c);}};if(dialog())visit(dialog());return out;};
  const button=name=>every().find(e=>e.tag==='button'&&e.textContent===name),goal=(species,id)=>every().find(e=>e.dataset.behaviorList===species).children.map(row=>row.children[0]).find(box=>box?.dataset?.behaviorGoal===String(id));
@@ -66,8 +66,8 @@ test('each list goes on, under a heading of their own, with the goals of toys an
   assert.deepEqual(heads.map(e=>[e.dataset.behaviorGroup,e.tag,e.textContent,e.style.fontWeight]),[['toyz','div','Toyz and Rooms','bold'],['started','div','Started by the game','bold']],species);
   // Each heading stands right before its first row; the rows before the first heading are the goals a pet chooses.
   const labels=list.children.filter(e=>e.tag==='label'),at=e=>list.children.indexOf(e),first=group=>labels.find(row=>row.children[0].dataset.behaviorGoal===String(rows.find(goal=>goal.group===group).id));
-  assert.equal(at(first('toyz')),at(heads[0])+1);assert.equal(at(first('started')),at(heads[1])+2,'one line of explanation between the heading and its rows');
-  assert.equal(list.children[at(heads[1])+1].textContent,'The game starts these when something happens to a pet. Unticked, that kind of pet skips the reaction and carries on.');
+  // What unticking a reaction does is in the window's Help page (web/content/help/behavior-options.md).
+  assert.equal(at(first('toyz')),at(heads[0])+1);assert.equal(at(first('started')),at(heads[1])+1);
   assert.ok(at(heads[0])>at(f.goal(species,rows.filter(goal=>goal.group==='goals').at(-1).id).parentElement));
   for(const goal of rows.filter(goal=>goal.group!=='goals')){const box=f.goal(species,goal.id);assert.equal(box.checked,true);assert.equal(box.disabled,false,goal.name);assert.equal(box.parentElement.children[1].textContent,goal.label);assert.equal(box.parentElement.title,goal.name);}
  }
@@ -239,4 +239,15 @@ test('the window is wired: menu row 61207 with the options rows, the page panel,
  for(const text of [cheat,panel]){assert.match(text,/classicTabs\(node,p\.body,\{name:'(cheat|behavior)'/);assert.doesNotMatch(text,/setAttribute\('role','tab(list|panel)?'\)/);}
  assert.match(source('shared/browser-classic-dialog-style.js'),/export function classicTabs\(node,parent,\{name,label,keys,text\}\)/);
  const messages=JSON.parse(source('content/ui-en.json'));assert.equal(messages['menu.options.behavior'],'Behavior Options...');assert.equal(messages['behavior.title'],'Behavior Options');assert.match(messages['behavior.note'],/no longer starts it by itself/);
+});
+
+test('Behavior Options keeps one line, and its Help button, after OK and Cancel on their row, opens the window\'s Help page',async()=>{
+ const asked=[],f=fixture({help:(page,dialog)=>asked.push([page,dialog])});await f.api.open('behavior');
+ const texts=f.every().map(e=>e.textContent);
+ assert.ok(texts.includes('Untick a goal and that kind of pet no longer starts it by itself.'));
+ // The rest of the explanation is in the window's Help page (web/content/help/behavior-options.md).
+ for(const moved of ['A goal is something','The game starts these when'])assert.ok(!texts.some(text=>text.startsWith(moved)),moved);
+ // Help joins the row OK and Cancel already have, with their size: no row of its own.
+ const row=f.button('Help').parentElement;assert.deepEqual(row.children.map(e=>[e.textContent,e.style.height,e.style.minWidth]),[['Cancel','23px','75px'],['OK','23px','75px'],['Help','23px','75px']]);
+ f.button('Help').fire('click');assert.deepEqual(asked,[['behavior-options',f.dialog()]]);assert.ok(f.overlay(),'Help leaves the window open');f.api.dispose();
 });

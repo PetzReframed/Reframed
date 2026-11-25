@@ -1273,7 +1273,7 @@ def phone_menu_geometry(page):
         assert page.locator('#oddballz-cleanup-dialog').evaluate("d=>d.open && !d.matches(':modal')")
         tap_control(page.locator('#oddballz-cleanup-cancel'))
         assert reader.evaluate("d=>d.open && !d.matches(':modal')")
-        tap_control(page.locator('#oddballz-help-close'))
+        tap_control(reader.locator('.nd-caption .nd-close'))  # the reader's only Close is its caption's X
         assert not reader.evaluate('d=>d.open')
         results.append(result)
     return results
@@ -1794,7 +1794,7 @@ def sound_options(page):
         while (saved := page.evaluate(kept)) != {'version': 2, 'volume': 100, 'muted': False, 'petsVolume': 100, 'effectsVolume': 100, 'musicVolume': int(value)}:
             assert time.monotonic() < deadline, ('the sound level was not kept', value, saved, panel.locator('[role=alert]').all_inner_texts())
             time.sleep(.05)
-    panel.get_by_role('button', name='Close', exact=True).click()
+    panel.get_by_role('button', name='Close window', exact=True).click()  # the caption's X: Sound Options has no Close button
     panel.wait_for(state='detached', timeout=10000)
     assert not menu_open(page)
 
@@ -1985,7 +1985,7 @@ def dynaroo_album_photo(page, folder, out):
     jxl_digest = verify_photo_download(jxl, stored_digest, decoded, viewed)
     if out:
         (out / 'dynaroo-reshoot.jxl').write_bytes(jxl)
-    album.locator('[data-gallery-foot]').get_by_role('button', name='Close', exact=True).press('Enter')
+    album.get_by_role('button', name='Close window', exact=True).press('Enter')  # the caption's X: the gallery has no Close button
     assert not album.is_visible(), ('the Picture Gallery did not close', page_state(page))
     verify_replaced_thumbnail(page)
     # A failed album write is told by the camera notice; the dialog stays with the photo and the next Reshoot
@@ -2058,7 +2058,7 @@ def dynaroo_album_photo(page, folder, out):
     choose_menu_command(page, 'file', 61600)
     album.get_by_role('searchbox').fill('oddz2')
     album.locator('[data-gallery-cell="photo:oddz2.jxl"]').wait_for(state='visible', timeout=10000)
-    album.locator('[data-gallery-foot]').get_by_role('button', name='Close', exact=True).press('Enter')
+    album.get_by_role('button', name='Close window', exact=True).press('Enter')  # the caption's X: the gallery has no Close button
     one_update(page)
     return dict(filename=name, firstPreview=first, poseChanged=(shot != first), width=width,
                 height=height, rgbaSha256=viewed['rgbaSha256'], previewRgbaSha256=shot['rgbaSha256'],
@@ -2981,7 +2981,7 @@ def local_files_backup(browser, origin, out):
         page.remove_listener('download', profile_download)
         profile = profiles[0] if profiles else status.text_content().strip()
         assert (profiles and profile.lower().endswith('.ini')) or profile == 'This egg has no saved values yet.', profile
-        button('Close').click(); window.wait_for(state='hidden', timeout=10000)
+        window.get_by_role('button', name='Close window', exact=True).click(); window.wait_for(state='hidden', timeout=10000)  # the caption's X
         # A saved row and a preference of the check's own, which no egg and no option uses.
         page.evaluate("""async()=>{
           const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('oddballz.game.v1');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
@@ -3220,8 +3220,7 @@ def several_creatures(browser, origin, folder, manifest, out):
         assert page.evaluate(saved_keys)['copies'] == f'HK~1@{copy_tray}/{copy_slot}', page.evaluate(saved_keys)
         if out:
             page.screenshot(path=str(out / 'several-copy-egg.png'))
-        tool_close = window.locator('button').filter(has_text=re.compile('^Close$'))
-        tool_close.click(); window.wait_for(state='hidden', timeout=10000)
+        window.get_by_role('button', name='Close window', exact=True).click(); window.wait_for(state='hidden', timeout=10000)  # the caption's X
         assert not problems, problems
         # A reload: the copy is in the crate. Both Honker eggs come out, the copy from its own tray and slot.
         page.reload(); enter(page)
@@ -3311,7 +3310,7 @@ def several_creatures(browser, origin, folder, manifest, out):
         gone = copy_rows + ['brain/HK~1', 'paint/HK~1', 'egg-notes/eggz/HK~1', 'toy/203']
         assert after['copies'] is None and not [key for key in after['keys'] if key in gone or key.startswith('paint/HK~1/')], after
         assert f"egg-name/{eggs['HK']['tray']}/{eggs['HK']['slot'] - 1}" in after['keys'], after
-        window.locator('button').filter(has_text=re.compile('^Close$')).click(); window.wait_for(state='hidden', timeout=10000)
+        window.get_by_role('button', name='Close window', exact=True).click(); window.wait_for(state='hidden', timeout=10000)  # the caption's X
         assert not problems, problems
         return {'two': {'title': both_title, 'creatures': seen}, 'photo': {'one': single, 'all': together, 'next': other},
                 'reload': {'title': empty_title}, 'five': five, 'again': sorted(again),

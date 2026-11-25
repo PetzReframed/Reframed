@@ -62,12 +62,12 @@ for(const mode of ['async','sync'])test(`with both windows open each Music volum
 test('a level moved in one window alone is written once and heard by nobody',async()=>{
  const f=setup();f.panel.open(f.track);await settle();assert.equal(f.live.size,1);f.move(f.panelBar(),12);await settle();assert.deepEqual(f.writes,[{musicVolume:12}]);assert.equal(f.panelBar().value,'12');f.panel.close();assert.equal(f.live.size,0);
  await f.options.open('sound');assert.equal(f.live.size,1);assert.equal(f.optionsBar().value,'12');f.move(f.optionsBar(),34);await settle();assert.deepEqual(f.writes.slice(1),[{musicVolume:34}]);
- f.button('Close').fire('click');await settle();assert.equal(f.live.size,0);assert.equal(f.writes.length,2);
+ f.layer('browserOptions').querySelectorAll('button,input').find(node=>node.className==='nd-close').fire('click');await settle();assert.equal(f.live.size,0);assert.equal(f.writes.length,2);
 });
 
 test('no way out of either window leaves a listener behind',async()=>{
  const f=setup();
- for(const leave of [()=>f.button('Close').fire('click'),()=>f.button('Cancel').fire('click'),()=>f.layer('browserOptions').fire('keydown',{key:'Escape'}),()=>f.layer('browserOptions').querySelectorAll('button,input').find(node=>node.className==='nd-close').fire('click'),()=>f.options.close()]){
+ for(const leave of [()=>f.button('Cancel').fire('click'),()=>f.layer('browserOptions').fire('keydown',{key:'Escape'}),()=>f.layer('browserOptions').querySelectorAll('button,input').find(node=>node.className==='nd-close').fire('click'),()=>f.options.close()]){
   await f.options.open('sound');assert.equal(f.live.size,1);f.move(f.optionsBar(),50);await settle();leave();await settle();assert.equal(f.layer('browserOptions'),undefined);assert.equal(f.live.size,0);
  }
  await f.options.open('sound');await f.options.open('sound');assert.equal(f.live.size,1,'a panel opened again replaces its listener');f.options.dispose();assert.equal(f.live.size,0);
@@ -118,6 +118,6 @@ for(const mode of ['async','sync'])test(`Cancel puts back only what was changed 
  // The same level changed here and then in the panel: it was changed here, so Cancel puts it back and the panel follows.
  await f.options.open('sound');f.move(f.optionsBar(),55);await settle();f.move(inPanel,31);await settle();assert.equal(f.optionsBar().value,'31');f.button('Cancel').fire('click');await settle();
  assert.deepEqual(f.writes.slice(-1),[{musicVolume:9}]);assert.deepEqual([inPanel.value,f.text(inPanel)],['9','9%']);assert.equal(f.writes.length,8);
- // Close keeps.
- await f.options.open('sound');f.move(f.optionsBar(),64);await settle();f.button('Close').fire('click');await settle();assert.equal(f.writes.length,9);assert.deepEqual(await f.levels.snapshot(),{volume:72,musicVolume:64,muted:false});assert.equal(inPanel.value,'64');f.panel.close();assert.equal(f.live.size,0);
+ // The caption's X keeps (Sound Options has no Close button).
+ await f.options.open('sound');f.move(f.optionsBar(),64);await settle();f.layer('browserOptions').querySelectorAll('button,input').find(node=>node.className==='nd-close').fire('click');await settle();assert.equal(f.writes.length,9);assert.deepEqual(await f.levels.snapshot(),{volume:72,musicVolume:64,muted:false});assert.equal(inPanel.value,'64');f.panel.close();assert.equal(f.live.size,0);
 });

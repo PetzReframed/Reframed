@@ -22,6 +22,9 @@ const DAY_SUFFIX=[0,1,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,1,2,3,3,3,3,3,3,3,0]
 const PLEDGE_LINES=[1118,1119,1120,1121,1122],PLEDGE_TAIL=[1123,1204,1124]; //5a7754..5a7773
 const PLEDGE_MOVES=[[1118,11,80,539,16],[1119,11,107,539,16],[1120,11,133,539,16],[1121,11,159,539,16],[1122,11,185,539,16],[1123,17,320,528,20],[1204,17,346,530,20],[1124,17,372,530,20],[1,150,401,105,23],[2,304,401,105,23],[1205,0,0,561,444],[1125,224,226,116,89]]; //5a7774..5a7850
 const INVALID=new Set([...'\\/:*?<>|"'].map(c=>c.charCodeAt(0)).concat(0)); //strchr(5a8b98) also matches its terminator
+// The naming edit filter's rule (40ea10) for one ANSI character: a name never holds \ / : * ? < > | " or &. Port use:
+// Tools > Editor's Put back into the game checks a template's name with it (browser-pet-editor-tool.js).
+export const nativeAdoptionNameAllows=code=>!INVALID.has(code)&&code!==0x26;
 const initialized=new WeakSet();
 export function initializeNativeAdoptionDialogGlobals(world,heap){
  if(initialized.has(world))return;

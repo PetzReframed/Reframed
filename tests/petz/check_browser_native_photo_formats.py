@@ -207,7 +207,7 @@ def hold(page,cdp,locator,milliseconds=800):
  cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y,'id':1}]});page.wait_for_timeout(milliseconds);cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
 def close_gallery(page,tap=False):
  """The Picture Gallery window is open: Close."""
- window=page.locator(GALLERY);window.wait_for(state='visible',timeout=30000);close=window.get_by_role('button',name='Close',exact=True)
+ window=page.locator(GALLERY);window.wait_for(state='visible',timeout=30000);close=window.get_by_role('button',name='Close window',exact=True)
  if tap:close.tap()
  else:close.click()
  window.wait_for(state='detached',timeout=30000)

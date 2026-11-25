@@ -254,6 +254,8 @@ export function createNativePetzProfile(world){
  }
  // 40def0's erase of roster row i: a raw LoadInfo memmove, then the PetzInfo
  // reference vector shortened (last row) or rebuilt at its capacity (66aa18).
+ // Port use: Tools > Editor's trial load erases the row it appended for the
+ // copy it loads (browser-pet-editor-tool.js).
  function erase(i){
   const memory=heap(),registry=call('getNativePetRegistry'),base=global('global66aa00'),count=(global('global66aa04')-1)|0;world.global66aa04=count;
   if(i<count){const n=(Math.imul(count,0x430)-Math.imul(i,0x430))|0;memory.bytes(base,Math.imul(i,0x430),n).set(memory.bytes(base,Math.imul(i+1,0x430),n));}
@@ -527,5 +529,5 @@ export function createNativePetzProfile(world){
   for(const [pet,index] of [[s.field3da4,s.field3db8],[s.field3db4,s.field3dbc]])if(!nil(pet))strcpy(memory.bytes(pet,0x3696,0x100),row(index).subarray(2));
   const slots=world.nativeCaseSlots;if(slots)for(let k=2;k<slots.max;k++){const pet=slots.target(s,k);if(!nil(pet))strcpy(memory.bytes(pet,0x3696,0x100),row(slots.index(s,k)).subarray(2));} //port addition: the extra slot pets (native-case-slots.js)
  }
- return{runTask,procedureTask,procedure:(...args)=>runNativeSynchronousTask(procedureTask(...args)),procedureAsync,spayProcedure,confirmProcedure,returnProcedure,importProcedure:(...args)=>runNativeSynchronousTask(importTask(...args)),importProcedureAsync:(...args)=>drive(importTask(...args)),importTask,matchStatus,refreshCaseNames,reindexCase,rename,returnPet};
+ return{runTask,procedureTask,procedure:(...args)=>runNativeSynchronousTask(procedureTask(...args)),procedureAsync,spayProcedure,confirmProcedure,returnProcedure,importProcedure:(...args)=>runNativeSynchronousTask(importTask(...args)),importProcedureAsync:(...args)=>drive(importTask(...args)),importTask,matchStatus,refreshCaseNames,reindexCase,rename,returnPet,erase};
 }

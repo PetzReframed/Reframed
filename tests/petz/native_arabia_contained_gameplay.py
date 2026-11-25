@@ -87,7 +87,7 @@ def run(browser,origin,runtime,out,theme_name):
         select_toys(panel)
         unlock_supported_toys(panel,timeout=5000)
         poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-        assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click();owned_panels.discard('cheat')
+        assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click();owned_panels.discard('cheat')
         if native(page,CASE)['size']!=1:
             p=native(page,BUTTON,['global66ab54',0x3cc4]);page.mouse.move(p['x'],p['y']);page.mouse.down();wait(2);page.mouse.up();wait(10)
         assert native(page,CASE)['size']==1
@@ -146,7 +146,7 @@ def run(browser,origin,runtime,out,theme_name):
             assert time.monotonic()<deadline,'Committed nested checkpoint deadline'
             if proof['commit'] and proof['commit']['stored']:break
             page.wait_for_timeout(100)
-        menu(page,'^Debug Options');panel=page.locator('[data-browser-options=debug]');owned_panels.add('debug');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close',exact=True).click();owned_panels.discard('debug')
+        menu(page,'^Debug Options');panel=page.locator('[data-browser-options=debug]');owned_panels.add('debug');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close window',exact=True).click();owned_panels.discard('debug')
         pause_deadline=time.monotonic()+10
         while True:
             status=native(page,'R=>R.debugOptions.status()')

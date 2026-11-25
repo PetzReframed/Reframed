@@ -70,9 +70,10 @@ test('host_call and host_send hide or disable their controls; both hidden leave 
  const disabled=fixture(arabia({id:'arabia-dog',state:'present',held:false},buttons('present',null)),{disabled:all});await disabled.api.open('cheat');disabled.rooms();
  for(const name of ['Call','Send back']){assert.equal(disabled.button(name).disabled,true);disabled.button(name).fire('click');}await settle();
  assert.equal(disabled.texts().filter(text=>text==='Disabled for this game.').length,2);assert.deepEqual(disabled.calls,[]);
- // Most hosts at once and Hosts visit even with many pets out are in Hosts Options; the explanation says so.
+ // Most hosts at once and Hosts visit even with many pets out are in Hosts Options; the explanation says so in the
+ // Help page of Cheat Options (web/content/help/cheat-options.md), not in the window.
  for(const name of ['Most hosts at once','Hosts visit even with many pets out'])assert.equal(disabled.field(name),undefined,name);
- assert.ok(disabled.texts().includes('Call brings the chosen host now, as if it had decided to visit; Send back makes a host leave the way hosts leave. The room’s own visits go on as before. Which hosts visit, and how many at once, is chosen in Hosts Options.'));disabled.api.dispose();
+ assert.ok(!disabled.texts().some(text=>text.startsWith('Call brings the chosen host now')));disabled.api.dispose();
 });
 
 test('at Most hosts at once 2 (Hosts Options) Visiting host shows; with two hosts here Send back sends the chosen one',async()=>{

@@ -10,14 +10,23 @@
 // (Oddballz: "Mute Oddballz in their eggs"; Petz 5 has none).
 // panels: {kind: {title(), closeLabel?(), build(panel, tools)}}; tools are this module's node, button, input, run,
 // enabled, footer, close and isActive.
-// Leaving a panel (X and Escape keep changes): the caption's X and Escape do what the panel's
-// Close (or OK) button does, the panel's keep; only its Cancel button puts back what was changed (the panel's dismiss).
-// A panel without a keep (Debug, Cheat: nothing to put back) just closes.
+// Leaving a panel (X and Escape keep changes): the caption's X and Escape run the panel's keep (what its OK does,
+// where it has one); only its Cancel button puts back what was changed (the panel's dismiss).
+// A panel without a keep (Debug, Cheat: nothing to put back) just closes. The caption's X is a window's only Close:
+// no panel has a Close button. footer(p, {keepLabel}) adds an OK button only when it is given its label (Hosts and
+// Behavior); Sound and Keybind have Cancel alone. A footer without a button adds no row.
+// help(page, dialog): a game's Help, given by its page (Petz 5: the help viewer's page of that name,
+// browser-help-viewer.js page); footer(p, {help: page}) adds a Help button that opens that page above the panel, last
+// in the footer's row. No window gets a row for Help alone: a panel whose footer has no other button gives its own
+// last row of buttons (footer(p, {help, row}), a flex row such as Refresh's), which footer puts after the error
+// line, with Help at its right end. A game that gives no help (Oddballz) gets no Help button.
+// The footer's row (or the panel's own last row) is the body's last element and is marked as the window's footer:
+// when the size grip makes the window taller, it stays at the window's bottom (browser-window-resize.js).
 import {createBrowserI18n} from './browser-i18n.js';
 import {soundLevelRow} from './browser-trackbar-wheel.js';
 import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
 import {BROWSER_GAME_TOP} from './browser-game-area.js';
-export function createBrowserOptionsPanels({container,sound,soundChannels=[],panels={},i18n=createBrowserI18n(),onError}={}){
+export function createBrowserOptionsPanels({container,sound,soundChannels=[],panels={},i18n=createBrowserI18n(),onError,help=null}={}){
  if(!container?.ownerDocument)throw TypeError('Options panels require a DOM container.');
  const {t}=i18n,doc=container.ownerDocument;let active=null,disposed=false,soundWrites=Promise.resolve();
  const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
@@ -41,7 +50,9 @@ export function createBrowserOptionsPanels({container,sound,soundChannels=[],pan
   overlay.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();if(p.keep)p.keep();else close();return;}if(e.key==='Tab'){const elements=[...dialog.querySelectorAll('button,input,select,textarea')].filter(x=>!x.disabled&&x.tabIndex!==-1);if(!elements.length){e.preventDefault();dialog.focus();return;}const first=elements[0],last=elements.at(-1);if(e.shiftKey&&(doc.activeElement===first||doc.activeElement===dialog)){e.preventDefault();last.focus();}else if(!e.shiftKey&&(doc.activeElement===last||doc.activeElement===dialog)){e.preventDefault();first.focus();}}});
   overlay.appendChild(dialog);container.appendChild(overlay);active=p;dialog.focus();return p;
  }
- function footer(p,{cancel=false,keepLabel='Close',cancelLabel='Cancel'}={}){p.body.appendChild(p.error);const row=node('div');Object.assign(row.style,{display:'flex',justifyContent:'flex-end',gap:'6px',marginTop:'10px'});if(cancel){const b=classicPushButton(doc,cancelLabel);b.addEventListener('click',()=>p.dismiss?p.dismiss():close());row.appendChild(b);}const b=classicPushButton(doc,keepLabel);b.addEventListener('click',()=>p.keep?p.keep():close());row.appendChild(b);p.body.appendChild(row);}
+ function footer(p,{cancel=false,keepLabel=null,cancelLabel='Cancel',help:page=null,row:last=null}={}){p.body.appendChild(p.error);const row=node('div');Object.assign(row.style,{display:'flex',justifyContent:'flex-end',gap:'6px',marginTop:'10px'});if(cancel){const b=classicPushButton(doc,cancelLabel);b.addEventListener('click',()=>p.dismiss?p.dismiss():close());row.appendChild(b);}if(keepLabel!==null){const b=classicPushButton(doc,keepLabel);b.addEventListener('click',()=>p.keep?p.keep():close());row.appendChild(b);}
+  if(page&&typeof help==='function'){const b=classicPushButton(doc,t('dialog.help'));b.dataset.windowHelp=page;b.addEventListener('click',()=>help(page,p.dialog));if(last){b.style.marginLeft='auto';last.appendChild(b);}else row.appendChild(b);}
+  for(const bottom of [row.children.length?row:null,last])if(bottom){bottom.dataset.windowFooter='true';p.body.appendChild(bottom);}}
  async function open(kind){
   if(disposed)return;if(kind!=='sound'&&!Object.hasOwn(panels,kind))throw TypeError('Unknown browser options panel.');const closing=close();if((closing?.then?await closing:closing)===false||disposed)return;const p=make(kind);
   if(kind==='sound'){
@@ -89,7 +100,7 @@ export function createBrowserOptionsPanels({container,sound,soundChannels=[],pan
    }
    for(const {control}of Object.values(sliders))p.controls.find(c=>c.element===control).allowed=()=>Boolean(p.loaded);
    p.controls.find(c=>c.element===fields.muted).allowed=()=>Boolean(p.loaded);
-   footer(p,{cancel:true,keepLabel:t('soundOptions.close'),cancelLabel:t('soundOptions.cancel')});
+   footer(p,{cancel:true,cancelLabel:t('soundOptions.cancel')}); //the caption's X and Escape keep (p.keep)
    await run(p,async()=>{await soundWrites;const value=await sound.snapshot();if(active!==p)return;
     for(const[key,{show}]of Object.entries(sliders))show(value[key]);fields.muted.checked=Boolean(value.muted);
     initial=values();if(background){initialBackground=sound.backgroundMute.enabled();background.checked=initialBackground;}

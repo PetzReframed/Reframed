@@ -70,7 +70,17 @@ export function inspectPetHeader(bytes) {
   };
 }
 
-export function inspectPetState(bytes) {
+// options.needs: "refuse" (the default) refuses a saved need outside 0 to 100; "report" keeps such a file and lists
+// those needs in needsOutOfRange ({index, name, value}, the values as saved). The pet editor opens files with
+// "report" (Tools > Editor, docs petz/interface/pet-editor.md); the readers of imports stay strict.
+function needsMode(options) {
+  const needs = options?.needs ?? "refuse";
+  if (!["refuse", "report"].includes(needs)) throw new Error("Pet inspection needs must be refuse or report.");
+  return needs;
+}
+
+export function inspectPetState(bytes, options = {}) {
+  const needs = needsMode(options);
   const header = inspectPetHeader(bytes);
   if (bytes.length < PET_STATE_BYTES) {
     throw new Error(`Truncated pet state prefix: need ${PET_STATE_BYTES} bytes, received ${bytes.length}.`);
@@ -78,11 +88,14 @@ export function inspectPetState(bytes) {
   if (STATE_MARKER.some((value, index) => bytes[PET_HEADER_BYTES + index] !== value)) {
     throw new Error("Pet state prefix does not begin with the expected native marker.");
   }
-  const view = new DataView(bytes.buffer, bytes.byteOffset, PET_STATE_BYTES);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, PET_STATE_BYTES), outOfRange = [];
   const biorhythms = BRAIN_NAMES.map((name, index) => {
     const value = view.getInt32(BRAIN_OFFSET + index * 4, true);
     if (value < 0 || value > 100) {
-      throw new Error(`Unsupported saved ${name} value ${value}; this inspector supports native values 0 through 100.`);
+      if (needs === "refuse") {
+        throw new Error(`Unsupported saved ${name} value ${value}; this inspector supports native values 0 through 100.`);
+      }
+      outOfRange.push({ index, name, value });
     }
     return { index, name, value };
   });
@@ -90,15 +103,16 @@ export function inspectPetState(bytes) {
   return { ...header, scope: "pet-state-prefix", biorhythms,
     lnzVariationSeed: view.getUint32(LNZ_VARIATION_SEED_OFFSET, true),
     ageBand: age < 6 ? "newborn" : age < 12 ? "infant" : age < 30 ? "juvenile" : "adult",
-    rawStateHex: hex(bytes.subarray(PET_HEADER_BYTES, PET_STATE_BYTES)) };
+    rawStateHex: hex(bytes.subarray(PET_HEADER_BYTES, PET_STATE_BYTES)),
+    ...(needs === "report" ? { needsOutOfRange: outOfRange } : {}) };
 }
 
-export function inspectPetAppearance(bytes) {
+export function inspectPetAppearance(bytes, options = {}) {
   if (!(bytes instanceof Uint8Array)) throw new Error("Pet appearance inspection requires a byte array.");
   if (bytes.length > PET_INSPECTION_MAX_BYTES) {
     throw new Error("Whole-file inspection is limited to 16 MiB in this browser inspector.");
   }
-  const state = inspectPetState(bytes);
+  const state = inspectPetState(bytes, options);
   // The picture marker is outside the native checksum. Reject ambiguous framing,
   // including marker-like bytes in opaque data, rather than choosing a match.
   let payloadEnd = -1;
@@ -173,23 +187,24 @@ export function inspectPetAppearance(bytes) {
     undecodedPayloadBytes: payloadEnd - position };
 }
 
-function sealPetCopy(result, payloadEnd) {
+function sealPetCopy(result, payloadEnd, options) {
   const view = new DataView(result.buffer);
   view.setUint16(0x31e, sum16(result.subarray(PET_HEADER_BYTES, payloadEnd)), true);
   view.setUint16(CHECKSUM_OFFSET, headerChecksum(result), true);
-  inspectPetAppearance(result);
+  inspectPetAppearance(result, options);
   return result;
 }
 
-export function patchPetLnz(bytes, patches) {
-  const inspection = inspectPetAppearance(bytes);
+// options: as inspectPetAppearance's, for the copy read and the copy written.
+export function patchPetLnz(bytes, patches, options = {}) {
+  const inspection = inspectPetAppearance(bytes, options);
   const definitions = [inspection.appearance.adult, inspection.appearance.juvenile];
   const result = patchLnzRegions(bytes, patches, definitions, "Pet");
-  return sealPetCopy(result, inspection.payloadOffset + inspection.payloadBytes);
+  return sealPetCopy(result, inspection.payloadOffset + inspection.payloadBytes, options);
 }
 
-export function replacePetLnz(bytes, replacements) {
-  const inspection = inspectPetAppearance(bytes);
+export function replacePetLnz(bytes, replacements, options = {}) {
+  const inspection = inspectPetAppearance(bytes, options);
   if (!Array.isArray(replacements) || replacements.length > 2) {
     throw new Error("Pet LNZ replacements require an array of at most two definitions.");
   }
@@ -226,7 +241,7 @@ export function replacePetLnz(bytes, replacements) {
     sourceOffset = replacement.offset + replacement.byteLength;
   }
   result.set(bytes.subarray(sourceOffset), targetOffset);
-  return sealPetCopy(result, inspection.payloadOffset + inspection.payloadBytes + delta);
+  return sealPetCopy(result, inspection.payloadOffset + inspection.payloadBytes + delta, options);
 }
 
 export function inspectPetBehavior(bytes) {

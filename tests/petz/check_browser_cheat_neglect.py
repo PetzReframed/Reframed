@@ -84,7 +84,7 @@ def run(browser, origin, runtime):
             menu(page, '^Cheat Options'); panel.wait_for(state='visible', timeout=60000); settled()
 
         def close_panel():
-            panel.get_by_role('button', name='Close', exact=True).last.click(); panel.wait_for(state='detached')
+            panel.get_by_role('button', name='Close window', exact=True).last.click(); panel.wait_for(state='detached')
 
         def texts(label):
             return panel.get_by_label(label, exact=True).evaluate("e=>[...e.options].map(o=>o.textContent)")
@@ -162,7 +162,7 @@ def run(browser, origin, runtime):
         assert f'Delete {third} for good?' in question.inner_text(), question.inner_text()
         question.get_by_role('button', name='Delete', exact=True).click()
         page.wait_for_function("file=>document.querySelector('[data-browser-options=local-files] [role=dialog]')?.getAttribute('aria-busy')==='false'&&!document.querySelector('[data-browser-options=local-files] [data-local-files-row=\"'+file+'\"]')", arg=f'{third}.pet', timeout=120000)
-        deleted = local.locator('[data-local-files-status]').inner_text(); local.get_by_role('button', name='Close', exact=True).last.click(); local.wait_for(state='detached')
+        deleted = local.locator('[data-local-files-status]').inner_text(); local.get_by_role('button', name='Close window', exact=True).last.click(); local.wait_for(state='detached')
         where = native(page, WHERE)
         assert native(page, ROSTER) == [] and third_state['id'] not in where['scene'] and third_state['id'] not in where['slots'], where
         assert files(page) == [f'C:\\Petz\\Returned Petz\\{first}.pet'], files(page)

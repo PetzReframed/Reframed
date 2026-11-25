@@ -4,6 +4,8 @@ import {BROWSER_PET_EDITOR_AGES,BROWSER_PET_EDITOR_SEXES} from './browser-pet-ed
 // sex and age; the game makes it) or one of the game's petz, out or put away. Open in the editor asks the page
 // (browser-pet-editor-session.js), which pauses and saves the game and swaps to the editor; the line under the button
 // says why the editor did not open. Opening the window does not pause the game.
+// One line says what the window does; the rest is in its Help page (web/content/help/pet-editor.md), which the Help
+// button opens. The caption's X and Escape close the window.
 // editor: {snapshot(), open(request)}; snapshot() is browser-pet-editor-options.js's, open answers {opened} or
 // {refused: {code, args}}.
 export const BROWSER_PET_EDITOR_KINDS=Object.freeze(['cat','dog','pig','bunny']);
@@ -30,7 +32,6 @@ export async function buildBrowserPetEditorPanel(p,{node,button,run,enabled,foot
  age.type='number';age.className='nd-edit nd-sunken';Object.assign(age.style,{font:'inherit',height:'21px',width:'60px'});age.min=String(LOW);age.max=String(HIGH);age.step='1';age.value=String(LOW);
  age.setAttribute('aria-label',t('petEditor.choose.age',{low:LOW,high:HIGH}));age.dataset.petEditor='age';ageLabel.appendChild(age);ageLine.appendChild(ageLabel);
  p.controls.push({element:age,allowed:()=>ready()&&source.value==='template'});age.addEventListener('input',changed);
- add(template,node('p',t('petEditor.choose.templateNote'))).style.margin='2px 0 8px';
  const owned=section(t('petEditor.choose.petTitle'));
  const pet=combo(line(owned),t('petEditor.choose.petRow'),'pet',()=>ready()&&source.value==='pet'&&pets().length>0);
  const breedRow=()=>breeds().find(row=>String(row.index)===breed.value&&row.kind===kind.value),petRow=()=>pets().find(row=>row.file===pet.value);
@@ -55,5 +56,6 @@ export async function buildBrowserPetEditorPanel(p,{node,button,run,enabled,foot
  add(p.body,status);
  const show=state=>{if(!isActive())return;p.status=state;refill();status.textContent=t(state.busy?'petEditor.choose.busy':state.ready?'petEditor.choose.ready':'petEditor.refused.start');};
  const refresh=async()=>show(await editor.snapshot());
- refill();p.body.appendChild(button(p,t('petEditor.choose.refresh'),refresh));footer(p,{keepLabel:t('petEditor.choose.close')});await run(p,refresh);
+ // Refresh is on the window's last row of buttons, and Help at that row's right end (footer's row).
+ refill();const last=node('div');Object.assign(last.style,{display:'flex',gap:'6px'});last.appendChild(button(p,t('petEditor.choose.refresh'),refresh));footer(p,{help:'pet-editor',row:last});await run(p,refresh);
 }

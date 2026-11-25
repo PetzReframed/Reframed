@@ -44,7 +44,7 @@ export function browserStoragePersistenceRecord(storage){
 // The panel: the stage's lower edge, inside it and never wider or taller than it (upright phone: below the fitted game;
 // sideways: over the game's lower part). area: the game view. Returns the function that removes it.
 function presentNote({document:doc,area,title,text,ok,closeLabel,kind,dismiss}){
- const view=doc.defaultView,holder=doc.createElement('div'),{dialog,body}=classicPortPanel(doc,title,dismiss,closeLabel),message=doc.createElement('p'),actions=doc.createElement('div'),button=classicPushButton(doc,ok);
+ const view=doc.defaultView,holder=doc.createElement('div'),{dialog,body}=classicPortPanel(doc,title,dismiss,closeLabel,{resizable:false}),message=doc.createElement('p'),actions=doc.createElement('div'),button=classicPushButton(doc,ok);
  holder.dataset.savedDataNote=kind;Object.assign(holder.style,{position:'fixed',zIndex:'40',boxSizing:'border-box',display:'flex'});
  dialog.setAttribute('role','region');dialog.setAttribute('aria-label',title);
  Object.assign(message.style,{margin:'0 0 10px',font:'16px/22px Tahoma, sans-serif',letterSpacing:'normal',overflowWrap:'anywhere',whiteSpace:'normal'});message.textContent=text;

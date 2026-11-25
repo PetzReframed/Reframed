@@ -72,7 +72,7 @@ def run(browser,origin,runtime):
   menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
   busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
   poll(busy);unlock_supported_toys(panel);poll(busy)
-  assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
+  assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
   assert state()['roster']==0
 
   placed={};skipped=[n for n in TOYS if native(page,NAV,n+'.toy')['index']<0]

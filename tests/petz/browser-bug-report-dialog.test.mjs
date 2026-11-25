@@ -78,10 +78,12 @@ test('with uploads on, the picture and the measured saved game ZIP are offered u
  assert.equal(posts.length,1);assert.equal(posts[0].url,'/api/crash-reports');assert.equal(posts[0].options.credentials,'omit');assert.match(posts[0].body.code,/^BUG-[0-9A-F]{8}$/);assert.deepEqual(posts[0].body.attachments,{screenshot:PNG,savedData:ZIP});assert.equal(posts[0].body.report,s.text.value);assert.ok(posts[0].body.report.includes('\nWhat happened:\n  It froze\n'));
  assert.deepEqual(attachments.calls.filter(c=>c[0]==='prepare').map(c=>c[1]),[{savedData:true},{screenshot:true}],'the measured ZIP is the one sent: no second export');
  assert.equal(s.status.textContent,t('bugReport.sent',{id:receipt(posts[0].options.body)}));assert.equal(s.send.disabled,true);
- for(const input of [s.happened,s.expected,s.steps])assert.equal(input.readOnly,true);assert.equal(picture.disabled,true);assert.equal(saved.disabled,true);assert.equal(s.cancel.textContent,'bugReport.close');assert.equal(s.cancel.disabled,false);
+ for(const input of [s.happened,s.expected,s.steps])assert.equal(input.readOnly,true);assert.equal(picture.disabled,true);assert.equal(saved.disabled,true);
+ // Sent: nothing is left to cancel, so Cancel goes; the caption's close box closes the dialog.
+ assert.equal(s.cancel.hidden,true);assert.equal(s.cancel.textContent,'bugReport.cancel');assert.equal(s.closer.disabled,false);
  await click(s.send);assert.equal(posts.length,1,'a sent report is not sent again');await click(s.copy);assert.deepEqual(doc.defaultView.navigator.clipboard.written,[posts[0].body.report]);
- await click(s.cancel);assert.equal(api.active,null);assert.deepEqual(attachments.calls.at(-1),['dispose']);
- const again=api.open(context());assert.equal(again.happened.value,'');assert.equal(again.send.disabled,false);assert.equal(again.choices.screenshot.checked,false);
+ await click(s.closer);assert.equal(api.active,null);assert.deepEqual(attachments.calls.at(-1),['dispose']);
+ const again=api.open(context());assert.equal(again.happened.value,'');assert.equal(again.send.disabled,false);assert.equal(again.choices.screenshot.checked,false);assert.ok(!again.cancel.hidden,'a new report has its Cancel');
 });
 
 test('unticked attachments send the report alone; a saved game ZIP that cannot be made stays unavailable',async()=>{

@@ -107,7 +107,7 @@ def run(browser,origin,runtime,out):
    page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}");family()
    s=state();assert canonical_rows([{k:r[k] for k in FIELDS} for r in s['toys']])==canonical_rows(expected),(label,s,expected);save('reloaded',label=label,state=s);return s
   family();day(False)
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options=cheat]');panel.wait_for(state='visible');poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");unlock_supported_toys(panel);poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");assert not panel.locator('[role=alert]').inner_text();panel.get_by_role('button',name='Close',exact=True).click()
+  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options=cheat]');panel.wait_for(state='visible');poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");unlock_supported_toys(panel);poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");assert not panel.locator('[role=alert]').inner_text();panel.get_by_role('button',name='Close window',exact=True).click()
   for name,point in [('Cat Night Light',(450,500)),('Paw Night Light',(650,500))]:
    prefix='cat' if name.startswith('Cat') else 'paw';acquire(name);off(name,point);checkpoint(prefix+'-initial-off')
    def protected():

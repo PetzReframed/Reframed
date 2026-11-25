@@ -61,7 +61,7 @@ def child(a):
     e['initial']=call('setup');assert e['initial']['scene']=='South Seas'and e['initial']['roster']==0
     menu(page,'^Cheat Options');panel=page.locator('[data-browser-options=cheat]');idle="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
     poll(idle);panel.get_by_role('tab',name='Toys',exact=True).click();panel.get_by_role('button',name='Unlock supported toys',exact=True).click();poll(idle)
-    assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click();wait(8)
+    assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click();wait(8)
     if call('setup')['case']['size']!=1:press(page,poll,tick,'global66ab54',0x3cc4);wait(8)
     centre=lambda r:((r[0]+r[2])/2,(r[1]+r[3])/2)
     def search(name):
@@ -120,7 +120,7 @@ def child(a):
      if time.monotonic()>deadline:raise Incomplete('No committed filled-Chest checkpoint within15s')
      page.wait_for_timeout(100)
     menu(page,'^Debug Options');panel=page.locator('[data-browser-options="debug"]');panel.wait_for(state='visible')
-    panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close',exact=True).click()
+    panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close window',exact=True).click()
     stable=tick();page.wait_for_timeout(250);assert tick()==stable
     capture=call('readCommitted');capture['stableStored']=page.evaluate("()=>localStorage.getItem('petz-native.application.v1:world-checkpoint.v1')")
     def saved_rows(stored,name):

@@ -42,7 +42,7 @@ def main():
       session.admit_all(2);row['doorLockedForVisualSampling']=True
       for fps in [20,40,60]:
        open_general(page);page.locator('[data-port-general-options]').get_by_label('Presentation FPS',exact=True).select_option(str(fps));page.locator(DIALOG+' [data-native-control-id="1"]').click();page.locator(DIALOG).wait_for(state='detached');session.wait(3)
-       menu(page,r'^Debug Options');debug=page.locator('[data-browser-options=debug]');debug.get_by_role('button',name='Pause',exact=True).click();debug.get_by_role('button',name='Close',exact=True).click();debug.wait_for(state='detached');page.wait_for_timeout(200)
+       menu(page,r'^Debug Options');debug=page.locator('[data-browser-options=debug]');debug.get_by_role('button',name='Pause',exact=True).click();debug.get_by_role('button',name='Close window',exact=True).click();debug.wait_for(state='detached');page.wait_for_timeout(200)
        g=native(page,GEOMETRY);assert all(r['id'] for r in g['rows']),g
        name=f'{group}-{fps}';path=args.out/(name+'.png');png=page.screenshot(path=str(path));l,t,sx,sy=g['transform'];assert sx==sy==1,g
        points=[]
@@ -57,7 +57,7 @@ def main():
         checks.append({'id':r['id'],'divider':edge,'height':bottom-y})
        box=g['case'];page.screenshot(path=str(args.out/(name+'-case.png')),clip={'x':l+box[0],'y':t+box[1],'width':box[2]-box[0],'height':box[3]-box[1]})
        row['captures'].append({'fps':fps,'geometry':g,'checks':checks});save();print(json.dumps({'stage':'captured','group':group,'fps':fps}),flush=True)
-       menu(page,r'^Debug Options');debug=page.locator('[data-browser-options=debug]');debug.get_by_role('button',name='Resume',exact=True).click();debug.get_by_role('button',name='Close',exact=True).click();debug.wait_for(state='detached')
+       menu(page,r'^Debug Options');debug=page.locator('[data-browser-options=debug]');debug.get_by_role('button',name='Resume',exact=True).click();debug.get_by_role('button',name='Close window',exact=True).click();debug.wait_for(state='detached')
       icon=g['rows'][0]['icon'];page.mouse.move(l+(icon[0]+icon[2])/2,t+(icon[1]+icon[3])/2);page.mouse.down();session.wait(2)
       page.screenshot(path=str(args.out/(group+'-pressed-case.png')),clip={'x':l+box[0],'y':t+box[1],'width':box[2]-box[0],'height':box[3]-box[1]})
       page.mouse.move(l+box[2]+20,t+box[1]);page.mouse.up();session.wait(2)

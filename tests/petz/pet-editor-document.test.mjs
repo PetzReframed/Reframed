@@ -8,6 +8,7 @@ import {decodeLnzText,encodeLnzText} from '../../web/petz/editor/lnz-text.js';
 import {inspectLnzFields,changeLnzNumbers} from '../../web/petz/editor/lnz-fields.js';
 import {petEditorMarkup} from '../../web/petz/editor/pet-editor-markup.js';
 import {BUILT_PET_REQUIRED,builtPetBytes} from './native-built-pet-fixture.js';
+import {ADOPTION_NAMES,TEST_PETS} from './test-pets.js';
 // Tools > Editor: loading a pet into the editor. A pet built by role (the female cat, adopted through the port's
 // own code) is opened as the editor window opens it (editor/pet-editor.js): its two definitions as text, a guided
 // number edit and a text edit that changes the definition's length written back with both checksums, and the exact
@@ -60,4 +61,40 @@ test('the window\'s markup holds every element its code looks up, with every lab
  // Every label is the catalog's, escaped: a label with markup characters stays text.
  const escaped=petEditorMarkup((key,values)=>key==='petEditor.back'?'<b>&"\'</b>':t(key,values));
  assert.ok(escaped.includes('&lt;b&gt;&amp;&quot;&#39;&lt;/b&gt;'));assert.ok(!/style=|<script/i.test(markup),'no inline style or script');
+});
+
+// A pet file written field by field as the strict reader reads it (pet-save.js inspectPetAppearance): the header of a
+// pet named by role, the state prefix with its nine saved needs, two definitions, the appearance's fixed fields and a
+// picture. No original file is needed.
+function writtenPet(needs){
+ const ascii=text=>Uint8Array.from(text,c=>c.charCodeAt(0)),int=value=>{const b=new Uint8Array(4);new DataView(b.buffer).setInt32(0,value,true);return b;};
+ const join=chunks=>{const out=new Uint8Array(chunks.reduce((n,c)=>n+c.length,0));let at=0;for(const c of chunks){out.set(c,at);at+=c.length;}return out;};
+ const sum=bytes=>bytes.reduce((n,b)=>(n+b)&0xffff,0),marker=ascii('p.f.magicpetzIII\0'),sentinel=Uint8Array.of(0xaa,0xcc,0xbb,3);
+ const prefix=new Uint8Array(3335-0x330);prefix.set(marker);needs.forEach((value,i)=>new DataView(prefix.buffer).setInt32(83+0x960+i*4,value,true));
+ const payload=join([prefix,int(0),new Uint8Array(6),int(512),new Uint8Array(512),int(15),new Uint8Array(60),int(512),new Uint8Array(2048),int(0),marker,
+  ascii('[Ballz Info]\r\n\0'),sentinel,ascii('[Move]\r\n\0'),sentinel,new Uint8Array(4+0xdc8),int(0),marker]);
+ const header=new Uint8Array(0x330),view=new DataView(header.buffer);header.set(ascii(ADOPTION_NAMES.adopted),2);header.set(ascii(TEST_PETS.newCalico.breed),0x102);
+ view.setUint32(0x318,0x0acb0003,true);view.setUint16(0x31e,sum(payload),true);view.setUint16(0x31c,sum(header),true);
+ return join([header,payload,ascii('PFMAGICPETZIII\0'),Uint8Array.of(1,2,3,4)]);
+}
+
+// Saved needs outside 0 to 100 (a file edited by hand, which the game loads): the readers of imports keep refusing the
+// file, the editor's reading reports the needs and keeps them, through an edit of the copy.
+test('a pet whose saved needs lie outside 0 to 100: refused by the strict reading, opened and kept by the editor\'s',()=>{
+ const needs=[120,50,50,0,0,0,0,-3,30],bytes=writtenPet(needs);
+ assert.equal(inspectPetAppearance(writtenPet([50,50,50,0,0,0,0,0,30])).payloadChecksumVerified,true,'the written file is one the strict reader takes');
+ assert.throws(()=>inspectPetAppearance(bytes),/Unsupported saved Energy value 120/);
+ const info=inspectPetAppearance(bytes,{needs:'report'});
+ assert.deepEqual(info.needsOutOfRange.map(({name,value})=>[name,value]),[['Energy',120],['Neglect',-3]]);
+ assert.deepEqual(info.biorhythms.map(need=>need.value),needs,'the values as saved');
+ assert.equal(Object.hasOwn(inspectPetAppearance(writtenPet([50,50,50,0,0,0,0,0,30])),'needsOutOfRange'),false,'the strict reading is unchanged');
+ assert.throws(()=>inspectPetAppearance(bytes,{needs:'clamp'}),/refuse or report/);
+ // The copy opened as the editor opens it, and a definition edited as Apply draft writes it.
+ const copy=new PetDocument('pet',bytes,{inspection:{needs:'report'}}),{adult}=info.appearance,before=bytes.subarray(adult.offset,adult.offset+adult.byteLength);
+ const edited=replacePetLnz(bytes,[{stage:'adult',before,after:encodeLnzText(decodeLnzText(before)+'; edited\r\n')}],{needs:'report'});
+ copy.commit(copy.snapshot().revision,edited,'Edit Adult definition');
+ assert.deepEqual(inspectPetAppearance(copy.snapshot().bytes,{needs:'report'}).biorhythms.map(need=>need.value),needs,'the edit keeps the saved needs');
+ assert.throws(()=>replacePetLnz(bytes,[{stage:'adult',before,after:before}]),/Unsupported saved Energy value 120/,'the strict writer still refuses');
+ assert.throws(()=>new PetDocument('pet',bytes),/Unsupported saved Energy value 120/,'a document opened strictly refuses it');
+ assert.throws(()=>new PetDocument('breed',bytes,{inspection:{needs:'report'}}),/pet file only/);
 });

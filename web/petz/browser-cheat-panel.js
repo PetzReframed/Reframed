@@ -9,6 +9,8 @@ import {buildBrowserCheatRoomItemSection} from './browser-cheat-room-items-panel
 // browser-options-panels.js (its helpers are passed in). Every action has its
 // own control key (browserCheatControlKey); a hidden action is left out and a
 // disabled one stays disabled. Tabs separate pet, toy and room actions.
+// What each action does is in its Help page (web/content/help/cheat-options.md), which the Help button opens; the
+// window keeps one line, Save Petz's. The caption's X and Escape close it.
 const NEEDS=['energy','fullness','fatness','sickness','catnip','fleas','breeding','neglect'];
 const STEPS=[[3600,'hour1'],[21600,'hour6'],[43200,'hour12'],[86400,'day1']];
 export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,footer,isActive,cheats,i18n=cheats.i18n??createBrowserI18n()}){
@@ -49,7 +51,6 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
   p.controls.push({element:select,allowed:()=>Boolean(gate.allowed&&p.status?.ready&&p.status.room?.[kind]?.supported)});
   select.addEventListener('change',()=>{if(select.disabled||!isActive())return;const roomId=p.status?.room?.id,mode=select.value;if(!roomId||![...select.children].some(option=>option.value===mode&&!option.disabled)){showRoom();return;}void run(p,async()=>{try{show(await cheats.apply({action,roomId,mode}));}catch(error){showRoom();throw error;}});});
  }
- add(panels.rooms,node('p',t('cheats.room.note')));
  const hostSection=buildBrowserCheatHostSection(p,{node,button,run,enabled,isActive,visible:()=>!panels.rooms.hidden,cheats,t,control,section:label=>section(label,panels.rooms),summary,show:state=>show(state),refresh:()=>refresh()});
  const itemSection=buildBrowserCheatRoomItemSection(p,{node,button,enabled,isActive,cheats,t,control,section:label=>section(label,panels.rooms),summary,show:state=>show(state)});
  function showRoom(){const room=p.status?.room;roomSummary.textContent=room?.name?t('cheats.room.current',{room:room.name}):t('cheats.room.unavailable');
@@ -89,20 +90,19 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  // Neglect cannot be undone: it asks first (browser-cheat-confirm.js).
  // The panel steps aside while Neglect runs, for the game's Runaway Petz dialog.
  const leaving=[['neglect','neglect-pet',row=>row.canNeglect]].filter(([,action])=>!control(action).hidden);
- if(leaving.length){const danger=section(t('cheats.danger'));danger.children[0].style.color='#a00000';danger.appendChild(node('p',t('cheats.dangerNote')));const dangerLine=line(danger);
+ if(leaving.length){const danger=section(t('cheats.danger'));danger.children[0].style.color='#a00000';const dangerLine=line(danger);
   for(const [kind,action,allowed]of leaving)act(dangerLine,t('cheats.'+kind+'Pet'),action,async()=>{const row=selected();if(!row||!await browserCheatConfirm(p.overlay,{title:t('cheats.confirm.'+kind+'Title',{name:row.name}),message:t('cheats.confirm.'+kind,{name:row.name}),yes:t('cheats.confirm.yes'),no:t('cheats.confirm.no'),closeLabel:t('dialog.closeWindow')}))return;
    if(kind==='neglect')p.overlay.style.visibility='hidden';try{show(await cheats.apply({action,petId:row.id}));}finally{p.overlay.style.visibility='';}},()=>canOwn()&&Boolean(allowed(selected())));
  }
  let gone=null;
  if(!control('restore-pet').hidden){const leftPets=section(t('cheats.leftPets')),leftLine=line(leftPets),any=()=>Boolean(p.status?.ready&&p.status.leftPets?.length);gone=combo(leftLine,t('cheats.leftPet'),()=>control('restore-pet').allowed&&any());
-  act(leftLine,t('cheats.restore'),'restore-pet',async()=>show(await cheats.apply({action:'restore-pet',petId:gone.value})),()=>any()&&Boolean(gone.value));leftPets.appendChild(node('p',t('cheats.leftNote')));}
+  act(leftLine,t('cheats.restore'),'restore-pet',async()=>show(await cheats.apply({action:'restore-pet',petId:gone.value})),()=>any()&&Boolean(gone.value));}
  const pregnancy=section(t('cheats.pregnancy')),pregnancyDetails=add(pregnancy,node('p')),pregnancyLine=line(pregnancy);
  act(pregnancyLine,t('cheats.finishPregnancy'),'finish-pregnancy',()=>applyPet('finish-pregnancy'),has(row=>row.canFinishPregnancy));
  act(pregnancyLine,t('cheats.stopPregnancy'),'stop-pregnancy',()=>applyPet('stop-pregnancy'),has(row=>row.canStopPregnancy));
- pregnancy.appendChild(node('p',t('cheats.stopPregnancyNote')));
  const step=combo(pregnancyLine,t('cheats.advanceBy'),has(row=>row.canFinishPregnancy));options(step,STEPS.map(([value,id])=>[value,t('cheats.step.'+id)]));
  act(pregnancyLine,t('cheats.speedPregnancy'),'speed-up-pregnancy',()=>applyPet('speed-up-pregnancy',{seconds:Number(step.value)}),()=>has(row=>row.canFinishPregnancy&&row.pregnancy&&row.pregnancy.elapsedSeconds+Number(step.value)<row.pregnancy.dueSeconds)());
- pregnancy.appendChild(node('p',t('cheats.pregnancyNote'))); //kids of two pets are made in Tools > Breed (browser-breed-panel.js), which took the place of the pair cheats here
+ // Kids of two pets are made in Tools > Breed (browser-breed-panel.js), which took the place of the pair cheats here.
 
  function refill(){
   const row=selected();
@@ -120,5 +120,6 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
   if(gone)options(gone,state.leftPets?.length?state.leftPets.map(row=>[row.id,t(row.kind==='returned'?'cheats.leftReturned':'cheats.leftRunaway',{name:row.name})]):[['',t('cheats.noLeftPets')]]);refill();
  };
  const refresh=async()=>show(await cheats.snapshot());
- p.body.appendChild(button(p,t('cheats.refresh'),refresh));footer(p,{keepLabel:t('cheats.close')});await run(p,refresh);
+ // Refresh is on the window's last row of buttons, and Help at that row's right end (footer's row).
+ const last=node('div');Object.assign(last.style,{display:'flex',gap:'6px'});last.appendChild(button(p,t('cheats.refresh'),refresh));footer(p,{help:'cheat-options',row:last});await run(p,refresh);
 }

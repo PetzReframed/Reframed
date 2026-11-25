@@ -143,7 +143,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/browser-help-content.js": ("petz/browser-help-content.js", "text/javascript; charset=utf-8"),
           "/petz/browser-help-find.js": ("petz/browser-help-find.js", "text/javascript; charset=utf-8"),
           "/content/help-menu.json": ("content/help-menu.json", "application/json; charset=utf-8"),
-          "/content/help.md": ("content/help.md", "text/markdown; charset=utf-8"),
+          "/content/help/contents.json": ("content/help/contents.json", "application/json; charset=utf-8"),
           "/content/about.md": ("content/about.md", "text/markdown; charset=utf-8"),
           "/content/voice-aliases.json": ("content/voice-aliases.json", "application/json; charset=utf-8"),
           "/petz/browser-sound-routing.js": ("petz/browser-sound-routing.js", "text/javascript; charset=utf-8"),
@@ -1535,6 +1535,8 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-editor-update.js": ("petz/native-editor-update.js", "text/javascript; charset=utf-8"),
           "/petz/browser-error-report.js": ("petz/browser-error-report.js", "text/javascript; charset=utf-8"),
           "/shared/browser-crash-dialog.js": ("shared/browser-crash-dialog.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-recovered-errors.js": ("shared/browser-recovered-errors.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-recovered-error-report.js": ("petz/browser-recovered-error-report.js", "text/javascript; charset=utf-8"),
           "/petz/browser-crash-attachments.js": ("petz/browser-crash-attachments.js", "text/javascript; charset=utf-8"),
           "/petz/browser-bug-report-dialog.js": ("petz/browser-bug-report-dialog.js", "text/javascript; charset=utf-8"),
           "/petz/native-case-null-watch.js":("petz/native-case-null-watch.js", "text/javascript; charset=utf-8"),
@@ -1559,6 +1561,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/shared/browser-classic-dialog-style.js": ("shared/browser-classic-dialog-style.js", "text/javascript; charset=utf-8"),
           "/shared/browser-classic-dialog-layout.js": ("shared/browser-classic-dialog-layout.js", "text/javascript; charset=utf-8"),
           "/shared/browser-caption-drag.js": ("shared/browser-caption-drag.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-window-resize.js": ("shared/browser-window-resize.js", "text/javascript; charset=utf-8"),
           "/shared/browser-game-area.js": ("shared/browser-game-area.js", "text/javascript; charset=utf-8"),
           "/shared/browser-game-page.js": ("shared/browser-game-page.js", "text/javascript; charset=utf-8"),
           "/shared/browser-intro-welcome.js": ("shared/browser-intro-welcome.js", "text/javascript; charset=utf-8"),
@@ -2587,9 +2590,10 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                         self.send_json(404, {"error": "Image not found"})
                         return
                     self.send_data(200, path.read_bytes(), {"png": "image/png", "gif": "image/gif", "jxl": "image/jxl"}.get(image.group(2).lower(), "image/jpeg"))
-                elif re.fullmatch(r"/content/[a-z0-9]+(?:-[a-z0-9]+)*\.md", parsed.path):
+                elif page := re.fullmatch(r"/content/((?:help/)?[a-z0-9]+(?:-[a-z0-9]+)*\.md)", parsed.path):
+                    # A page of web/content, or one of the Help window's own pages (web/content/help).
                     content_root = (WEB_ROOT / "content").resolve()
-                    path = (content_root / parsed.path.rsplit("/", 1)[-1]).resolve()
+                    path = (content_root / page.group(1)).resolve()
                     if not path.is_relative_to(content_root) or not path.is_file():
                         self.send_json(404, {"error": "Help page not found"})
                         return

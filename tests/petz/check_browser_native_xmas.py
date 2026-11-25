@@ -58,7 +58,7 @@ def run(browser,origin,runtime):
     assert time.monotonic()<until,'Close timeout';page.wait_for_timeout(100)
    closed=page.evaluate('entryModule.applicationSession.snapshot().application');assert all(v==0 for v in closed['heap'].values()),closed;assert closed['stack']=={'frames':0,'bytes':0}and closed['audio']=={'interfaces':0,'comInitializations':0},closed;return closed
   menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible');poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-  unlock_supported_toys(panel);poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
+  unlock_supported_toys(panel);poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
   family();assert state()['roster']==0
   for name,x in zip(NAMES,[420,550,800]):
    acquire(name);move(x,430);wait(15);page.mouse.up();wait(30);assert not toy(name)['held'];print(json.dumps({'stage':'xmas-acquired','runtime':runtime,'toy':toy(name)}),flush=True)

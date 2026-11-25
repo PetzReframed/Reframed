@@ -56,7 +56,7 @@ def child(a):
     e['initial']=call('setup');assert e['initial']['scene']=='Back Yard'and e['initial']['roster']==0
     menu(page,'^Cheat Options');panel=page.locator('[data-browser-options=cheat]');idle="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
     poll(idle);panel.get_by_role('tab',name='Toys',exact=True).click();panel.get_by_role('button',name='Unlock supported toys',exact=True).click();poll(idle)
-    assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click();wait(8)
+    assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click();wait(8)
     if call('setup')['case']['size']!=1:press(page,poll,tick,'global66ab54',0x3cc4);wait(8)
     centre=lambda r:((r[0]+r[2])/2,(r[1]+r[3])/2)
     def search(name):

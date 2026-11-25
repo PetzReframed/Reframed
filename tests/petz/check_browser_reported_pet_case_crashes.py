@@ -173,7 +173,7 @@ def run(browser, origin, runtime):
         unlock_supported_toys(panel)
         poll(busy)
         assert panel.locator('[role=alert]').inner_text() == ''
-        panel.get_by_role('button', name='Close', exact=True).click()
+        panel.get_by_role('button', name='Close window', exact=True).click()
 
         # An older save's Hermit Crab row puts a crab on the cursor; it is dropped on the floor.
         assert native(page, OLD_ROW)

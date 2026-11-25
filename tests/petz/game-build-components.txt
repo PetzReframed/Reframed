@@ -120,6 +120,9 @@ tests/petz/browser-mobile-arrows.test.mjs
 tests/petz/browser-music-box-integration.test.mjs
 tests/petz/browser-runtime-failure-entry.test.mjs
 tests/petz/browser-crash-dialog.test.mjs
+tests/shared/browser-recovered-errors.test.mjs
+tests/petz/browser-recovered-error-report.test.mjs
+tests/petz/browser-skip-intro-setting.test.mjs
 tests/petz/browser-picture-gallery-two-tabs.test.mjs
 tests/petz/native-script-sprite-attachment.test.mjs
 tests/petz/browser-adoption-dialog-gdi.test.mjs
@@ -606,6 +609,7 @@ tests/shared/browser-local-files-store-core.test.mjs
 tests/oddballz/oddballz-local-files.test.mjs
 tests/oddballz/oddballz-local-files-migration.test.mjs
 tests/shared/browser-local-files-window.test.mjs
+tests/shared/browser-window-resize.test.mjs
 tests/oddballz/oddballz-local-files-window.test.mjs
 tests/oddballz/oddballz-palettes.test.mjs
 tests/oddballz/oddballz-shelf-toy-pictures.test.mjs

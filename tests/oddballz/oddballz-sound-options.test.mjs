@@ -48,7 +48,7 @@ test('Oddballz uses the sound levels, panel and trackbar wheel of Petz 5: one mo
  assert.equal(petzWheel.trackbarWheelLines,sharedWheel.trackbarWheelLines);assert.equal(petzWheel.browserWheelDelta,sharedWheel.browserWheelDelta);
  // Petz 5's modules are the shared ones with its own categories, key and panels.
  assert.match(source('petz/browser-sound-options.js'),/return createSoundOutput\(audioContext,\{storage,key,channels:BROWSER_SOUND_CHANNELS\}\);/);
- assert.match(source('petz/browser-options-panels.js'),/return createOptionsPanels\(\{container,sound,soundChannels:BROWSER_SOUND_CHANNELS,panels,i18n,onError\}\);/);
+ assert.match(source('petz/browser-options-panels.js'),/return createOptionsPanels\(\{container,sound,soundChannels:BROWSER_SOUND_CHANNELS,panels,i18n,onError,help\}\);/);
  assert.equal(typeof sharedPanels.createBrowserOptionsPanels,'function');
  // The Oddballz page builds no slider, check box or panel of its own, and keeps its levels through storage.js.
  const app=source('oddballz/app.js'),binder=app.slice(app.indexOf('export function bindOddballzSoundOptions'),app.indexOf('export function bindOddballzCleanup'));
@@ -167,7 +167,8 @@ test('Sound Options is the panel of Petz 5 in the game area with the levels of O
  assert.equal(output.soundOptions.apply({musicVolume:35}).musicVolume,35);assert.equal(f.input('Music volume').value,'35');assert.equal(music.gain.value,.35);
  f.input('Music volume').value='60';f.input('Music volume').fire('input');f.input('Mute').checked=true;f.input('Mute').fire('change');await settle();
  assert.deepEqual([master.gain.value,music.gain.value],[0,.6]);
- f.button('Close').fire('click');await settle();
+ // No Close button: the caption's X keeps the levels and closes.
+ assert.equal(f.button('Close'),undefined);f.all().find(node=>node.className==='nd-close').fire('click');await settle();
  assert.equal(f.overlay(),undefined);assert.deepEqual(JSON.parse(kept.rows.get('sound-output')),{version:2,...defaults,musicVolume:60,muted:true});
  // A write carries only the level that was moved, and Cancel puts back only what was changed in the panel:
  // a level another window set meanwhile (the Pop Box panel's Music volume) is kept.
@@ -370,8 +371,8 @@ test('Mute Oddballz in their eggs is the third check box of Sound Options, after
  box().checked=true;box().fire('change');assert.deepEqual([eggVoices.enabled,inEgg.gain.value,master.gain.value,kept.rows.get('sound-no-creature-mute')],[true,0,1,'true']);
  f.button('Cancel').fire('click');await settle();
  assert.equal(f.overlay(),undefined);assert.deepEqual([eggVoices.enabled,inEgg.gain.value,kept.rows.get('sound-no-creature-mute')],[false,1,'false']);
- // Close keeps it, and the panel opens with it the next time.
- f.control.fire('click');await settle();box().checked=true;box().fire('change');f.button('Close').fire('click');await settle();
+ // The caption's X keeps it, and the panel opens with it the next time.
+ f.control.fire('click');await settle();box().checked=true;box().fire('change');f.all().find(node=>node.className==='nd-close').fire('click');await settle();
  assert.equal(f.overlay(),undefined);assert.deepEqual([eggVoices.enabled,inEgg.gain.value],[true,0]);
  f.control.fire('click');await settle();assert.equal(box().checked,true);
  // Escape and the caption's X keep a change too; only Cancel puts it back.
@@ -383,7 +384,7 @@ test('Mute Oddballz in their eggs is the third check box of Sound Options, after
  f.control.fire('click');await settle();assert.equal(box().checked,true);
  // The other controls are as they were: the box changes no level and no other choice.
  assert.deepEqual(output.soundOptions.snapshot(),defaults);assert.equal(background.enabled,false);
- f.button('Close').fire('click');await settle();assert.equal(eggVoices.enabled,true);
+ f.all().find(node=>node.className==='nd-close').fire('click');await settle();assert.equal(eggVoices.enabled,true);
  output.dispose();
  // Without it (a caller that gives none) the panel has Petz 5's two boxes alone.
  const plain=page(),c=audio(),other=createOddballzPlaypenWaveOutput(c.win,{storage:storage()});c.press();

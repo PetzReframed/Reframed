@@ -50,7 +50,7 @@ def run(browser,origin,runtime,out,pets):
             assert s.page.locator('[data-browser-options=cheat] [role=alert]').inner_text()==''
         def panel():
             menu(s.page,'^Cheat Options');p=s.page.locator('[data-browser-options=cheat]');p.wait_for(state='visible');settled();return p
-        def dismiss(p):p.get_by_role('button',name='Close',exact=True).click();p.wait_for(state='detached')
+        def dismiss(p):p.get_by_role('button',name='Close window',exact=True).click();p.wait_for(state='detached')
         def apply(p,name):p.get_by_role('button',name=name,exact=True).click();settled()
         # Make pregnant has no button in the window; the cheat service takes it with its litter size (pair_cheat).
         # A mother who is pregnant is refused, which the window's disabled button and litter list used to show.

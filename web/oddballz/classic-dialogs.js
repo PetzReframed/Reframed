@@ -136,7 +136,8 @@ export const ODDBALLZ_DIALOG_PLANS=Object.freeze([
   extras:[{node:'#oddballz-startup-status',x:8,y:3,width:300,height:9},{node:'.startup-order-note',x:6,y:21,width:209,height:9}]},
 ]);
 export const ODDBALLZ_FLOW_DIALOGS=Object.freeze([
- {dialog:'oddballz-help-dialog',heading:'#oddballz-help-title',buttons:['#oddballz-help-close','#oddballz-help-popup-close'],combos:['#oddballz-help-topic'],panes:['#oddballz-help-article'],width:608},
+ // The Help reader has the port windows' size grip; a taller window gives its article the room (grow).
+ {dialog:'oddballz-help-dialog',heading:'#oddballz-help-title',buttons:['#oddballz-help-popup-close'],combos:['#oddballz-help-topic'],panes:['#oddballz-help-article'],width:608,resizable:true,grow:['#oddballz-help-article']},
  {dialog:'oddballz-cleanup-dialog',heading:'#oddballz-cleanup-title',buttons:['#oddballz-cleanup-cancel','#oddballz-cleanup-yes']},
  {dialog:'odd-camera-notice',heading:'#odd-camera-notice-title',buttons:['#odd-camera-notice-ok']},
 ]);
@@ -249,7 +250,8 @@ export function dressOddballzDialogs(doc,t=key=>key){
  for(const plan of ODDBALLZ_FLOW_DIALOGS)attempt(plan.dialog,()=>{
   const dialog=doc.getElementById(plan.dialog);if(!dialog)return null;
   const all=list=>(list??[]).map(selector=>dialog.querySelector(selector)).filter(Boolean),heading=dialog.querySelector(plan.heading);
-  const flow=classicFlowDialog(dialog,{heading,closeLabel,buttons:all(plan.buttons),combos:all(plan.combos),panes:all(plan.panes),width:plan.width});
+  for(const node of all(plan.grow))node.dataset.windowGrow='true';
+  const flow=classicFlowDialog(dialog,{heading,closeLabel,buttons:all(plan.buttons),combos:all(plan.combos),panes:all(plan.panes),width:plan.width,resizable:plan.resizable===true});
   Object.assign(dialog.style,CLASSIC,{overflow:'hidden'});return flow;
  });
  return done;

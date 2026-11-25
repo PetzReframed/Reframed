@@ -1,14 +1,17 @@
 """Editable Help and About on the production page in an isolated browser.
 
 The server serves help-menu.json edited by the fixture (a renamed Help row and
-added link rows) and help.md/about.md from a temporary folder that the check
-edits on disk between openings; nothing else differs from the production
-defaults. The deployment restrictions use the same runtime-config fields as
-.env policy, with this deployment's hidden How To Order and Startup Screens.
+added link rows), and the Help window's own pages (web/content/help) and
+about.md from a temporary folder that the check edits on disk between openings;
+nothing else differs from the production defaults. The deployment restrictions
+use the same runtime-config fields as .env policy, with this deployment's
+hidden How To Order and Startup Screens.
 - The Help menu shows the original rows minus the hidden ones.
-- Help... opens the original help window; the Help page is its first Contents
-  entry. An edited help.md shows on the next opening, safely (HTML is text,
-  unsafe links are text, an http link is a JumpHtml link).
+- Help... opens the original help window; the port's pages are its first
+  Contents book. An edited page shows on the next opening, safely (HTML is
+  text, unsafe links are text, an http link is a JumpHtml link), and so does an
+  edited contents.json: the book follows its order, and a page it names that
+  does not exist is a row whose topic says it could not be loaded.
 - About... opens the original About Petz 5 dialog with the About page in a box
   above the original contents, captioned with its front-matter title (blank:
   "About Petz 5 Reframed"); an edited about.md shows on the next opening,
@@ -26,7 +29,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_salon_towel import activated_start as start
-from tests.petz.check_browser_native_help_menu import help_viewer, converted_help, about_area, exe_strings, menu_rows, original_help_menu, port_topic, about_box, open_link, MODAL
+from tests.petz.check_browser_native_help_menu import help_viewer, converted_help, about_area, exe_strings, menu_rows, original_help_menu, port_topic, viewer_topic, about_box, open_link, MODAL
 from tests.petz.native_application_context import native, application_worker
 
 ROOT = Path(__file__).parents[2]
@@ -87,10 +90,11 @@ def run(browser, origin, runtime, pages):
         assert bar.locator('[data-ui-command="61322"]').count() == 0 and bar.locator('[data-ui-command="20021"]').count() == 0, out
         page.keyboard.press('Escape')
 
-        # Help...: the shipped help.md, then the edited file on the next opening.
+        # Help...: the shipped pages, then an edited first page on the next opening.
         help = converted_help()
         out['help'] = help_viewer(page, tick, help, r'^Browser guide')
-        (pages / 'help.md').write_text(MARKDOWN, encoding='utf-8')
+        first = json.loads((pages / 'help/contents.json').read_text(encoding='utf-8'))['pages'][0]
+        (pages / 'help' / f'{first}.md').write_text(MARKDOWN, encoding='utf-8')
         choose(20020)
         viewer = page.locator('[data-help-viewer=true]'); viewer.wait_for(state='visible', timeout=60000)
         viewer.locator('[data-help-topics=true]').wait_for(state='visible', timeout=15000)
@@ -103,6 +107,17 @@ def run(browser, origin, runtime, pages):
         links = body.locator('a').evaluate_all('a=>a.map(e=>[e.textContent,e.dataset.helpLink])')
         assert links == [['External', 'macro']] and 'Next page' in edited['text'] and edited['bullets'] == 2, (links, edited)
         out['editedHelp'] = edited
+        viewer.get_by_label('Close', exact=True).click(); viewer.wait_for(state='hidden', timeout=15000)
+        # An edited list: the book follows its order on the next opening; a page it names that does not exist is a row
+        # under its name, whose topic says why.
+        last = json.loads((ROOT / 'web/content/help/contents.json').read_text(encoding='utf-8'))['pages'][-1]
+        (pages / 'help/contents.json').write_text(json.dumps({'version': 1, 'pages': [last, first, 'missing-page']}), encoding='utf-8')
+        choose(20020); viewer.wait_for(state='visible', timeout=60000); viewer.locator('[data-help-topics=true]').wait_for(state='visible', timeout=15000)
+        book = viewer.locator('[data-help-topics=true] [role=treeitem][data-help-row="Petz 5 Reframed"] + [role=group] > [role=treeitem]')
+        out['editedList'] = book.evaluate_all('rows=>rows.map(r=>r.dataset.helpRow)')
+        assert out['editedList'] == [(ROOT / f'web/content/help/{last}.md').read_text(encoding='utf-8').splitlines()[0].removeprefix('# '), 'Edited browser guide', 'missing-page'], out
+        book.last.dblclick(); viewer_topic(viewer, help, 'missing-page'); out['missingPage'] = viewer.locator('[data-help-region=body]').inner_text()
+        assert 'could not be loaded (HTTP 404)' in out['missingPage'], out
         viewer.get_by_label('Close', exact=True).click(); viewer.wait_for(state='hidden', timeout=15000)
 
         # About...: the shipped about.md box, the edited one, then a missing page.
@@ -150,7 +165,7 @@ def main():
     parser.add_argument('--runtime', choices=['main', 'worker'], default='worker')
     args = parser.parse_args()
     pages = Path(tempfile.mkdtemp())
-    for name in ('help.md', 'about.md'): shutil.copy(ROOT / 'web/content' / name, pages / name)
+    shutil.copytree(ROOT / 'web/content/help', pages / 'help'); shutil.copy(ROOT / 'web/content/about.md', pages / 'about.md')
     base = handler_for(load_project_assets(), runtime_config={
         'hidden': ['menu.help.hidden_guide', *HIDDEN],
         'disabled': ['menu.help.locked_guide', 'command.61321'], 'skipPregame': True})
@@ -159,10 +174,11 @@ def main():
         def log_message(self, *args): pass
 
         def do_GET(self):
-            name = self.path.split('?')[0].removeprefix('/content/')
-            if name in ('help.md', 'about.md'):  # read at each request, as the server reads web/content
-                path = pages / name
-                if path.is_file(): self.send_data(200, path.read_bytes(), 'text/markdown; charset=utf-8')
+            path = self.path.split('?')[0]
+            name = path.removeprefix('/content/') if path.startswith('/content/') else None
+            if name and re.fullmatch(r'about\.md|help/(?:[a-z0-9]+(?:-[a-z0-9]+)*\.md|contents\.json)', name):  # read at each request, as the server reads web/content
+                file = pages / name
+                if file.is_file(): self.send_data(200, file.read_bytes(), 'application/json; charset=utf-8' if name.endswith('.json') else 'text/markdown; charset=utf-8')
                 else: self.send_json(404, {'error': 'Help page not found'})
                 return
             super().do_GET()

@@ -181,7 +181,7 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
             alert = page.locator('[data-browser-options="cheat"] [role=alert]').inner_text(); assert alert == '', alert
         def panel():
             menu(page, '^Cheat Options'); node = page.locator('[data-browser-options="cheat"]'); node.wait_for(state='visible', timeout=60000); settled(); return node
-        def dismiss(node): node.get_by_role('button', name='Close', exact=True).click(); node.wait_for(state='detached')
+        def dismiss(node): node.get_by_role('button', name='Close window', exact=True).click(); node.wait_for(state='detached')
         def act(node, label): node.get_by_role('button', name=label, exact=True).click(); settled()
         def choose(node, label, value): node.get_by_label(label, exact=True).select_option(str(value))
         def debug(label, answer=None):
@@ -196,7 +196,7 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
                 assert time.monotonic() < until, ('Debug Options did not close', label)
                 if answer and page.locator('[role=dialog][data-native-dialog-id]').count():
                     answer(); page.wait_for_timeout(200); continue
-                try: node.get_by_role('button', name='Close', exact=True).click(timeout=5000); node.wait_for(state='detached', timeout=5000)
+                try: node.get_by_role('button', name='Close window', exact=True).click(timeout=5000); node.wait_for(state='detached', timeout=5000)
                 except PlaywrightTimeout: pass
         def cheats(): return native(page, 'R=>R.cheatOptions.snapshot()')
         debug('Pause')

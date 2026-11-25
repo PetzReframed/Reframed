@@ -22,10 +22,10 @@ function dom(){
 const pet=(id,name,female,extra={})=>({id,name,species:'cat',female,age:40,pregnant:false,raisingLitter:false,...extra});
 const kid=(name,extra={})=>({name,female:true,age:12,saved:true,out:false,...extra});
 // answer(request, state): what the service returns for a Breed request; the state alone otherwise.
-function fixture(pets,{room={most:2,free:0},ready=true,answer=null,i18n}={}){
+function fixture(pets,{room={most:2,free:0},ready=true,answer=null,i18n,help}={}){
  const f=dom(),calls=[];let state={ready,pets,room};
  const breed={snapshot:async()=>state,apply:async request=>{calls.push(request);return answer?answer(request,state):{...state,result:{made:[kid('Calico2')],mother:'Mia',father:'Tom',stopped:null}};}};
- const api=createBrowserOptionsPanels({container:f.container,debug:{},sound:{},breed,i18n,reset:async()=>{}});
+ const api=createBrowserOptionsPanels({container:f.container,debug:{},sound:{},breed,i18n,help,reset:async()=>{}});
  const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),all=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog').querySelectorAll('button,input,select,textarea')??[];
  const button=name=>all().find(e=>e.tag==='button'&&e.textContent===name),input=name=>all().find(e=>e.getAttribute('aria-label')===name);
  const choose=(name,value)=>{input(name).value=value;input(name).fire('change');},type=(name,value)=>{input(name).value=String(value);input(name).fire('input');},tick=(name,on=true)=>{input(name).checked=on;input(name).fire('change');};
@@ -42,12 +42,13 @@ test('the window is a port panel that lists the pets out; the second list holds 
  assert.deepEqual(f.input('Second parent').children.map(o=>o.textContent),['Choose the first parent']);assert.equal(f.input('Second parent').disabled,true);assert.equal(f.button('Breed').disabled,true);
  assert.equal(f.part('mother').textContent,'Choose two parents.');assert.equal(f.part('status').textContent,'Choose two parents and press Breed.');
  f.choose('First parent','a');assert.deepEqual(f.input('Second parent').children.map(o=>o.value),['','b','d']);assert.equal(f.input('Second parent').disabled,false);assert.equal(f.button('Breed').disabled,true);
- f.choose('Second parent','b');assert.match(f.part('mother').textContent,/^Mother: Mia\. The mother is the female when exactly one of the two is female; otherwise it is the first parent\.$/);assert.equal(f.button('Breed').disabled,false);
+ f.choose('Second parent','b');assert.equal(f.part('mother').textContent,'Mother: Mia.');assert.equal(f.button('Breed').disabled,false);
  // Two females: the first chosen; chosen the other way round, the other one.
  f.choose('First parent','b');f.choose('Second parent','d');assert.match(f.part('mother').textContent,/^Mother: Mia\./);f.choose('First parent','d');f.choose('Second parent','b');assert.match(f.part('mother').textContent,/^Mother: Zoe\./);
  // Another kind: the second parent is asked again, and a lone dog has no partner.
  f.choose('First parent','c');assert.deepEqual(f.input('Second parent').children.map(o=>o.textContent),['You have no other pet of this kind']);assert.equal(f.input('Second parent').value,'');assert.equal(f.button('Breed').disabled,true);assert.equal(f.part('mother').textContent,'Choose two parents.');
- assert.deepEqual(f.calls,[]);f.button('Close').fire('click');assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
+ // No Close button: the caption's X closes the window.
+ assert.deepEqual(f.calls,[]);assert.equal(f.button('Close'),undefined);f.input('Close window').fire('click');assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
 });
 test('a pet that is put away is offered like one that is out, marked in the list, and can be either parent',async()=>{
  const f=fixture([pet('a','Tom',false),pet('case:3001','Mia',true,{away:true}),pet('case:3002','Zed',false,{away:true,age:12})]);await f.api.open('breed');
@@ -105,6 +106,23 @@ test('the window keeps its choices over a result, and its sentences come from th
  assert.deepEqual(f.input('One').children[1].textContent,'Tom <b> / feline / he / 40');f.choose('One','id:{a}');f.choose('Other','b');assert.equal(f.part('mother').textContent,'Dam is Mia');
  f.button('Go').fire('click');await settle();assert.deepEqual(f.calls,[{firstId:'id:{a}',secondId:'b',count:1,age:null,sex:null,tree:null,destination:'case'}]);
  assert.deepEqual([f.input('One').value,f.input('Other').value],['id:{a}','b'],'the parents stay chosen for another press');assert.equal(f.button('Go').disabled,false);f.api.dispose();
+});
+
+test('the window keeps one line; its Help button, at the right end of the Refresh row, opens the window\'s Help page, and a page without Help gives none',async()=>{
+ const asked=[],f=fixture(cats,{help:(page,dialog)=>asked.push([page,dialog])});await f.api.open('breed');
+ const dialog=f.container.querySelectorAll('section').find(e=>e.getAttribute('role')==='dialog'),texts=[];const visit=n=>{texts.push(n.textContent);for(const c of n.children)visit(c);};visit(dialog);
+ assert.ok(texts.includes('Makes kids of two of your petz at once, with the game’s own breeding.'));
+ // What each choice does is in the window's Help page (web/content/help/breed-tool.md).
+ for(const moved of ['Any two of your petz','A litter has up to 4 kids','Unticked, every kid is','Unticked, the game draws','Unticked, each kid keeps'])assert.ok(!texts.some(text=>text.startsWith(moved)),moved);
+ // No row for Help alone: it shares the window's last row of buttons with Refresh, at its right end, both of the
+ // classic size; that row comes last, after the error line, as the window's footer (it stays at the bottom of a
+ // window made taller by its size grip).
+ const help=f.button('Help'),row=help.parentElement,rows=row.parentElement.children;assert.equal(help.dataset.windowHelp,'breed-tool');
+ assert.deepEqual(row.children.map(e=>[e.textContent,e.style.height,e.style.minWidth]),[['Refresh','23px','75px'],['Help','23px','75px']]);
+ assert.deepEqual([row.style.display,row.style.gap,help.style.marginLeft,row.dataset.windowFooter],['flex','6px','auto','true']);
+ assert.deepEqual([rows.at(-1),rows.at(-2).getAttribute('role')],[row,'alert']);
+ help.fire('click');assert.deepEqual(asked,[['breed-tool',dialog]]);assert.ok(f.overlay(),'Help leaves the window open');f.api.dispose();
+ const plain=fixture(cats);await plain.api.open('breed');assert.equal(plain.button('Help'),undefined);assert.deepEqual(plain.button('Refresh').parentElement.children.map(e=>e.textContent),['Refresh']);plain.api.dispose();
 });
 
 function target(){const listeners=new Map();return{listeners,addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},fire(type,event={}){for(const fn of [...listeners.get(type)??[]])fn(event);}};}

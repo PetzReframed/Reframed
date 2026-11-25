@@ -38,7 +38,6 @@ export function buildBrowserCheatHostSection(p,{node,button,run,enabled,isActive
   p.controls.push({element:target,allowed:()=>sendGate.allowed&&here().length>1});target.addEventListener('change',()=>{render();enabled(p);});}
  const sendWhy=action(sendGate,'cheat-host-send-reason',t('cheats.hosts.send'),()=>{const host=chosen(),several=here().length>1;return act({action:'send-host',roomId:live?.room?.id,...(several&&host?.id?{hostId:host.id}:{})},t('cheats.hosts.sent',{host:name(host?.id)}));},
   ()=>Boolean(chosen()?.send?.allowed));
- group.appendChild(node('p',t('cheats.hosts.note')));
  function render(){
   const h=hosts(),room=live?.room??null,list=here(),v=visits();
   set(line,!ready()?'':!room?t('cheats.hosts.reason.room'):!list.length?t('cheats.hosts.none'):list.map(host=>t('cheats.hosts.'+host.state,{host:name(host.id)})).join(' '));

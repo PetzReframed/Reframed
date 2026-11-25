@@ -100,7 +100,7 @@ def child(a):
       try:saved=committed_rows(capture);break
       except AssertionError:pass
      page.wait_for_timeout(100)
-    menu(page,'^Debug Options');panel=page.locator('[data-browser-options="debug"]');panel.wait_for(state='visible');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close',exact=True).click()
+    menu(page,'^Debug Options');panel=page.locator('[data-browser-options="debug"]');panel.wait_for(state='visible');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close window',exact=True).click()
     stable=tick();page.wait_for_timeout(250);assert tick()==stable
     capture=call('readCommitted');saved=committed_rows(capture)
     assert capture['stored']==page.evaluate("()=>localStorage.getItem('petz-native.application.v1:world-checkpoint.v1')")

@@ -87,7 +87,7 @@ def engine(browser,origin,runtime,out,result):
  initial=native(page,CHEATS);menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible',timeout=60000)
  settled=lambda:poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");settled()
  panel.get_by_role('tab',name='Toys',exact=True).click();panel.get_by_role('button',name='Unlock supported toys',exact=True).click();settled();assert panel.locator('[role=alert]').inner_text()==''
- panel.get_by_role('button',name='Close',exact=True).click();panel.wait_for(state='detached')
+ panel.get_by_role('button',name='Close window',exact=True).click();panel.wait_for(state='detached')
  unlocked=native(page,CHEATS);case=native(page,CASE);result['toys']={'initial':initial['inventory']['toys'],'unlocked':unlocked['inventory']['toys']}
  assert unlocked['inventory']['toys']['available']==unlocked['inventory']['toys']['total']>initial['inventory']['toys']['available'],result['toys']
  # A port setting beside the native ones; then let a room checkpoint commit.

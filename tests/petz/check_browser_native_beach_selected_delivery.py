@@ -92,7 +92,7 @@ def pause_public(page,poll):
     poll("()=>document.querySelector('[data-browser-options=debug] [role=dialog]')?.getAttribute('aria-busy')==='false'")
     panel.get_by_role('button',name='Pause',exact=True).click()
     poll("()=>document.querySelector('[data-browser-options=debug] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-    panel.get_by_role('button',name='Close',exact=True).click();panel.wait_for(state='detached')
+    panel.get_by_role('button',name='Close window',exact=True).click();panel.wait_for(state='detached')
     assert native(page,'R=>R.debugOptions.status().paused')
 
 def basket_acceptance(page,poll,tick,toy,out,save):
@@ -113,7 +113,7 @@ def basket_acceptance(page,poll,tick,toy,out,save):
     panel.get_by_role('tab',name='Toys',exact=True).click()
     panel.get_by_role('button',name='Unlock supported toys',exact=True).click()
     poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-    assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
+    assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
     if native(page,CASE)['size']!=1:
         p=native(page,BUTTON,['global66ab54',0x3cc4]);page.mouse.move(p['x'],p['y']);page.mouse.down();wait(2);page.mouse.up();wait(10)
     assert native(page,CASE)['size']==1

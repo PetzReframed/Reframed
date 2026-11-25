@@ -16,7 +16,8 @@ import {ballManipulation,groupManipulation,groupMovement,groupLayout,screenMovem
 // Tools > Editor: the visual editor's preview made in the browser (editor/preview-model.js) from the game's own breed
 // resource packets, against the server's assembly of the same pets (server/petz/assets.py individual_model and
 // server/petz/textures.py TextureLibrary.individual, which the development page /pets draws). Pets are built by role:
-// the male cat and the male dog. Every field the client makes must equal the server's (the script-motion
+// the male cat, the male dog, the male pig and the male bunny (the pig and the bunny of a home with adoptable pigs and
+// bunnies on). Every field the client makes must equal the server's (the script-motion
 // fields and optional native passes the client leaves out are not compared), the raw frames the native cache restores
 // must equal the server's decoded ones, and the coat tiles must come from the same indexed sources and remaps.
 // The second test runs the visual editor's drags on a real model, as visual-editor.js measures them: a ball moved and
@@ -46,7 +47,7 @@ async function gameFor(packet){
  const registry=createNativeResourceModuleRegistry();
  const provider=await createNativeStartupResourcesFromPayload({payload:packet,breedId:packet.breedId,moduleRegistry:registry});
  const options=createBrowserPetEditorOptions({runtimeSnapshot:()=>({state:'initialized',phase:2}),run:async operation=>operation(),
-  tool:{breeds:()=>[],make:async()=>null},pets:async()=>[],preview:createBrowserPetEditorPreview({breeds:[{provider}],registry})});
+  tool:{breeds:()=>[],make:async()=>null,adopt:async()=>null,replace:async()=>null},pets:async()=>[],preview:createBrowserPetEditorPreview({breeds:[{provider}],registry})});
  return{registry,breed:options.preview().breeds[0],models:createPreviewModels(request=>options.preview(request))};
 }
 async function petDefinitions(role){
@@ -62,9 +63,11 @@ const comparable=model=>canonical(JSON.parse(JSON.stringify(Object.fromEntries(O
 const decoded=text=>Uint8Array.from(Buffer.from(text,'base64'));
 
 test('the client preview equals the server\'s for pets built by role: model, raw frames and coat sources',{skip:!available&&BUILT_PET_REQUIRED},async()=>{
- const pets={maleCat:await petDefinitions('maleCat'),maleDog:await petDefinitions('maleDog')};
+ const pets={maleCat:await petDefinitions('maleCat'),maleDog:await petDefinitions('maleDog'),boar:await petDefinitions('boar')};
  // Saved appearance (both definitions), and the selected definition alone as the editor previews it for table edits.
- const jobs=[['maleCat',0,'saved'],['maleCat',1,'definition'],['maleDog',0,'saved'],['maleDog',2,'definition']].map(([role,animation,mode])=>{
+ // The bunny is not compared: its look textures come in their own packet, and the server's assembly (textures.py)
+ // finds no BMP resource for them, so the server cannot build its preview.
+ const jobs=[['maleCat',0,'saved'],['maleCat',1,'definition'],['maleDog',0,'saved'],['maleDog',2,'definition'],['boar',0,'saved']].map(([role,animation,mode])=>{
   const pet=pets[role];
   return{role,file:`${pet.breedName}.${pet.species}`,adult:pet.adult,juvenile:mode==='saved'?pet.juvenile:pet.adult,animation};
  });

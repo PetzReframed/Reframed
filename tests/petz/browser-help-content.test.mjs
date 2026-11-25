@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {validateBrowserHelpMenu,loadBrowserHelpMenu,loadBrowserHelpPage,browserHelpPortTopic,createBrowserAboutBox,browserAboutTitle,BROWSER_ABOUT_TITLE} from '../../web/petz/browser-help-content.js';
+import {validateBrowserHelpMenu,loadBrowserHelpMenu,loadBrowserHelpPage,validateBrowserHelpPages,loadBrowserHelpPages,browserHelpPortTopic,createBrowserAboutBox,browserAboutTitle,BROWSER_ABOUT_TITLE} from '../../web/petz/browser-help-content.js';
 const item={key:'help',label:'Help...',command:20020,nativeCommand:20020,page:'help.md'};
 const config=items=>({version:1,items});
 // The shipped version 1 menu before the pages joined the original windows.
@@ -19,9 +19,10 @@ test('shipped Help menu includes Report a Bug after Help and room host informati
  const menu=validateBrowserHelpMenu(JSON.parse(await readFile(new URL('../../web/content/help-menu.json',import.meta.url),'utf8')));
  // Petz 5.exe MENU 120: &Help... (20020), -, How To &Order... (20021), &Startup Screens... (20022), -, About A&rea... (20025), &About... (20024).
  assert.deepEqual(menu.items.map(x=>x.separator?'-':[x.label,x.command,x.nativeCommand]),[['Help...',20020,20020],['Report a Bug...',61312,undefined],'-',['How To Order...',20021,20021],['Startup Screens...',20022,20022],'-',['About Area...',20025,20025],['About Host...',61310,undefined],['About...',20024,20024],['Licence...',61311,undefined]]);
- assert.equal(menu.helpPage,'help.md');assert.equal(menu.aboutPage,'about.md');
+ // The Help window's own pages are web/content/help's (contents.json), so the Help row names none.
+ assert.equal(menu.helpPage,null);assert.equal(menu.aboutPage,'about.md');
  const read=async page=>(await readFile(new URL(`../../web/content/${page}`,import.meta.url),'utf8')).replace(/\r\n/g,'\n');
- assert.ok((await read(menu.helpPage)).startsWith('# '));assert.equal(browserAboutTitle(await read(menu.aboutPage)),'About Petz 5 Reframed');assert.ok((await read(menu.aboutPage)).startsWith('---\ntitle: About Petz 5 Reframed\n---\n'));
+ assert.equal(browserAboutTitle(await read(menu.aboutPage)),'About Petz 5 Reframed');assert.ok((await read(menu.aboutPage)).startsWith('---\ntitle: About Petz 5 Reframed\n---\n'));
  assert.equal(Object.isFrozen(menu.items[0]),true);
 });
 
@@ -67,33 +68,86 @@ test('menu and page loaders read current files without cache and report invalid 
  await assert.rejects(loadBrowserHelpMenu(async()=>({ok:true,json:async()=>({version:2,items:[]})})),/version 1/);
 });
 
-// A converted help file in the shape of server/petz/native_help_resources.py output.
+// The Help window's own pages: web/content/help/contents.json names them in Contents order, each help/<name>.md.
+test('the list of help pages names each page once, by a lowercase name',()=>{
+ assert.deepEqual(validateBrowserHelpPages({version:1,pages:['welcome','breed-tool']}),['welcome','breed-tool']);
+ for(const value of [null,{version:2,pages:[]},{version:1},{version:1,pages:'welcome'},{version:1,pages:['Welcome']},{version:1,pages:['../x']},{version:1,pages:['x.md']},{version:1,pages:['a--b']},{version:1,pages:['a','a']},{version:1,pages:[1]}])
+  assert.throws(()=>validateBrowserHelpPages(value),TypeError,JSON.stringify(value));
+});
+
+test('the help pages are read from their folder without cache; a page or a list that cannot be read says why',async()=>{
+ const calls=[],files={'/content/help/contents.json':'{"version":1,"pages":["welcome","missing"]}','/content/help/welcome.md':'# Welcome'};
+ const fetch=async(...args)=>{calls.push(args);const body=files[args[0]];return body===undefined?{ok:false,status:404}:{ok:true,text:async()=>body};};
+ const pages=await loadBrowserHelpPages(fetch);
+ assert.deepEqual(calls,[['/content/help/contents.json',{cache:'no-store'}],['/content/help/welcome.md',{cache:'no-store'}],['/content/help/missing.md',{cache:'no-store'}]]);
+ assert.deepEqual(pages.map(p=>[p.name,typeof p.source==='string'?p.source:p.source.message]),[['welcome','# Welcome'],['missing','HTTP 404']]);
+ // A missing, malformed or invalid list is one page, named contents, that carries the error.
+ for(const list of [undefined,'not json','{"version":1,"pages":["Bad"]}']){
+  files['/content/help/contents.json']=list;const read=await loadBrowserHelpPages(fetch);
+  assert.equal(read.length,1,list);assert.equal(read[0].name,'contents');assert.ok(read[0].source instanceof Error,list);
+ }
+});
+
+// A converted help file in the shape of server/petz/native_help_resources.py output. Its second topic is laid out as
+// Petz Door is: a heading in the title band's font, numbered steps, a note in the note colour and a bullet row, each
+// with metrics of its own here, so that a port page is seen to take them over.
 function helpFile(){
  const font=(size,extra={})=>({face:'Comic Sans MS',size,bold:false,italic:false,underline:false,strike:false,color:'#010100',...extra});
  const p=(extra,runs)=>({align:'left',spaceAbove:8,spaceBelow:0,leftIndent:12,rightIndent:13,firstIndent:0,tabs:[12],...extra,runs});
- return{title:'Petz 5 Help System',defaultTopic:0,fonts:[font(14,{bold:true}),font(12),font(12,{color:'#0000ff',underline:true})],bitmaps:[{name:'bm0'},{name:'bm1'}],
+ const hanging={leftIndent:72,firstIndent:-34,tabs:[72]};
+ return{title:'Petz 5 Help System',defaultTopic:0,fonts:[font(14,{bold:true}),font(12),font(12,{color:'#0000ff',underline:true}),font(12,{color:'#ff00ff'})],bitmaps:[{name:'bm0'},{name:'bm1'}],
   topics:[{title:'Welcome',prev:null,next:1,nonScroll:[p({spaceAbove:12,spaceBelow:4},[{t:'text',text:'Welcome',font:0}])],body:[p({},[]),p({},[{t:'text',text:'Hello',font:1}])]},
-   {title:'Steps',prev:0,next:null,nonScroll:[],body:[p({leftIndent:72,firstIndent:-34,tabs:[72]},[{t:'image',bitmap:1,align:'inline'},{t:'tab'},{t:'text',text:'Step',font:1}])]}],
+   {title:'Door',prev:0,next:null,nonScroll:[p({spaceAbove:12,spaceBelow:4},[{t:'text',text:'Door',font:0}])],body:[p({},[]),p({spaceBelow:1},[{t:'text',text:'Putting Petz Away',font:0}]),p({},[]),
+    p(hanging,[{t:'text',text:'1.',font:1},{t:'tab'},{t:'text',text:'Pick it up.',font:1}]),p({},[]),p({rightIndent:14},[{t:'text',text:'Note: The door must be open.',font:3}]),p({},[]),
+    p({...hanging,spaceBelow:2},[{t:'image',bitmap:1,align:'inline'},{t:'tab'},{t:'text',text:'A bullet',font:1}])]}],
   contents:[],keywords:[]};
 }
+const metrics=({runs,...rest})=>rest;
 
-test('the Help page is a topic drawn with the help file\'s own fonts, paragraph metrics, bullets and links',()=>{
- const help=helpFile(),topic=browserHelpPortTopic('# Port guide\n\nHello **bold** *it* `code`.\n\n## Saving\n\n- One [site](https://example.test/a)\n1. First\n2. Second\n\n<img src=x onerror=alert(1)> [bad](javascript:alert) [About](about.md)',help,'help.md');
- assert.equal(topic.title,'Port guide');assert.equal(topic.prev,null);assert.equal(topic.next,null);
- assert.deepEqual(topic.nonScroll,[{align:'left',spaceAbove:12,spaceBelow:4,leftIndent:12,rightIndent:13,firstIndent:0,tabs:[12],runs:[{t:'text',text:'Port guide',font:0}]}]);
- const [text,heading,bullet,first,second,literal]=topic.body;
- // Bold and italic body text join the fonts once (3 and 4); the file's blue underlined link font (2) is reused.
- const bold=3,italic=4;assert.equal(help.fonts.length,5);assert.deepEqual([help.fonts[bold],help.fonts[italic]],[{...help.fonts[1],bold:true},{...help.fonts[1],italic:true}]);
- assert.deepEqual(text.runs.map(r=>[r.text,r.font]),[['Hello ',1],['bold',bold],[' ',1],['it',italic],[' ',1],['code',1],['.',1]]);
- assert.equal(text.spaceAbove,8);assert.equal(text.leftIndent,12);
- browserHelpPortTopic('**again**',help,'help.md');assert.equal(help.fonts.length,5);
- assert.deepEqual(heading.runs,[{t:'text',text:'Saving',font:bold}]);assert.equal(heading.spaceAbove,12);
- assert.deepEqual(bullet.runs.slice(0,2),[{t:'image',bitmap:1,align:'inline'},{t:'tab'}]);assert.equal(bullet.leftIndent,72);assert.equal(bullet.firstIndent,-34);
- assert.deepEqual(bullet.runs[3],{t:'link',kind:'macro',topic:null,macro:'JumpHtml(`https://example.test/a\')',runs:[{t:'text',text:'site',font:2}],anchor:null});
- assert.deepEqual([first.runs[0].text,second.runs[0].text],['1.','2.']);
- assert.equal(literal.runs.map(r=>r.text).join(''),'<img src=x onerror=alert(1)> [bad](javascript:alert) About');assert.ok(literal.runs.every(r=>r.t==='text'));
- assert.equal(browserHelpPortTopic('No heading',helpFile(),'extra-guide.md').title,'extra-guide');
- const failed=browserHelpPortTopic(Error('HTTP 404'),helpFile(),'help.md');assert.equal(failed.title,'help');assert.match(failed.body[0].runs[0].text,/could not be loaded \(HTTP 404\)/);
+test('a port page is a topic in the help file\'s own styles: title band, headings, steps, bullets, notes and fonts',()=>{
+ const help=helpFile(),[,heading,,step,,note,,bullet]=help.topics[1].body.map(metrics),text=metrics(help.topics[0].body[1]);
+ const topic=browserHelpPortTopic('# Port guide\n\nHello **bold** *it* `code`.\n\n## Saving\n\n1. First\n2. Second\n\n- One [site](https://example.test/a)\n- Two\n\nNote: Keep a copy.\n\n<img src=x onerror=alert(1)> [bad](javascript:alert) [About](about.md)',help,'port-guide');
+ assert.deepEqual([topic.name,topic.title,topic.prev,topic.next],['port-guide','Port guide',null,null]);
+ // The title band: the default topic's non-scrolling paragraph, with its metrics and font.
+ assert.deepEqual(topic.nonScroll,[{...metrics(help.topics[0].nonScroll[0]),runs:[{t:'text',text:'Port guide',font:0}]}]);
+ // As in the file's topics, an empty paragraph comes first and after each block, but not between the rows of a list.
+ assert.deepEqual(topic.body.map(p=>p.runs.length?'x':''),['','x','','x','','x','x','','x','x','','x','','x','']);
+ for(const blank of topic.body.filter(p=>!p.runs.length))assert.deepEqual(blank,{...text,runs:[]});
+ // Bold and italic body text join the fonts once (4 and 5); the file's blue underlined link font (2) is reused.
+ const bold=4,italic=5;assert.equal(help.fonts.length,6);assert.deepEqual([help.fonts[bold],help.fonts[italic]],[{...help.fonts[1],bold:true},{...help.fonts[1],italic:true}]);
+ assert.deepEqual(topic.body[1],{...text,runs:[['Hello ',1],['bold',bold],[' ',1],['it',italic],[' ',1],['code',1],['.',1]].map(([text,font])=>({t:'text',text,font}))});
+ browserHelpPortTopic('**again**',help,'again');assert.equal(help.fonts.length,6);
+ assert.deepEqual(topic.body[3],{...heading,runs:[{t:'text',text:'Saving',font:0}]});
+ assert.deepEqual(topic.body.slice(5,7),[['1.','First'],['2.','Second']].map(([n,text])=>({...step,runs:[{t:'text',text:n,font:1},{t:'tab'},{t:'text',text,font:1}]})));
+ assert.deepEqual(topic.body[8],{...bullet,runs:[{t:'image',bitmap:1,align:'inline'},{t:'tab'},{t:'text',text:'One ',font:1},{t:'link',kind:'macro',topic:null,macro:'JumpHtml(`https://example.test/a\')',runs:[{t:'text',text:'site',font:2}],anchor:null}]});
+ assert.deepEqual(topic.body[9].runs.slice(2),[{t:'text',text:'Two',font:1}]);
+ assert.deepEqual(topic.body[11],{...note,runs:[{t:'text',text:'Note: Keep a copy.',font:3}]});
+ assert.equal(topic.body[13].runs.map(r=>r.text).join(''),'<img src=x onerror=alert(1)> [bad](javascript:alert) About');assert.ok(topic.body[13].runs.every(r=>r.t==='text'));
+ assert.equal(browserHelpPortTopic('No heading',helpFile(),'extra-guide').title,'extra-guide');
+ const failed=browserHelpPortTopic(Error('HTTP 404'),helpFile(),'breed-tool');assert.equal(failed.title,'breed-tool');assert.match(failed.body[1].runs[0].text,/could not be loaded \(HTTP 404\)/);
+});
+
+test('a kind of paragraph the help file does not have is drawn as its body text',()=>{
+ const help=helpFile();help.topics.pop();const text=metrics(help.topics[0].body[1]);
+ const topic=browserHelpPortTopic('# Page\n\n## Part\n\n1. Step\n\n- Bullet\n\nNote: A note.',help,'page');
+ assert.deepEqual(topic.body.filter(p=>p.runs.length),[[{t:'text',text:'Part',font:1}],[{t:'text',text:'1.',font:1},{t:'tab'},{t:'text',text:'Step',font:1}],[{t:'text',text:'•',font:1},{t:'tab'},{t:'text',text:'Bullet',font:1}],[{t:'text',text:'Note: A note.',font:1}]].map(runs=>({...text,runs})));
+});
+
+test('the shipped help pages: each listed page is written for players, and each window\'s Help button names one of them',async()=>{
+ const text=async name=>(await readFile(new URL('../../web/'+name,import.meta.url),'utf8')).replace(/\r\n/g,'\n');
+ const names=validateBrowserHelpPages(JSON.parse(await text('content/help/contents.json')));
+ assert.deepEqual(names,['welcome','saving-your-petz','sound-and-general-options','keybind-options','behavior-options','cheat-options','breed-tool','pet-editor','debug-options','resetting-the-game','problems']);
+ for(const name of names){
+  const source=await text(`content/help/${name}.md`),topic=browserHelpPortTopic(source,helpFile(),name);
+  assert.ok(source.startsWith('# ')&&topic.title!==name,name);
+  // No file names, addresses or words of the code: those belong in the documentation repository.
+  assert.doesNotMatch(source,/\.(?:md|js|json)\b|0x[0-9a-f]|\b[0-9a-f]{6}\b|\bport\b|`/i,name);
+ }
+ // Each Help button is a footer(p,{help:'<page>'}) of a panel (shared/browser-options-panels.js).
+ const panels=(await Promise.all(['petz/browser-options-panels.js','petz/browser-breed-panel.js','petz/browser-pet-editor-panel.js','petz/browser-cheat-panel.js','shared/browser-options-panels.js'].map(text))).join('\n');
+ const named=[...panels.matchAll(/footer\(p,\{[^}]*help:'([a-z-]+)'/g)].map(m=>m[1]).sort();
+ assert.deepEqual(named,['behavior-options','breed-tool','cheat-options','keybind-options','pet-editor']);
+ for(const name of named)assert.ok(names.includes(name),name);
 });
 
 function dom(){

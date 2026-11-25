@@ -116,7 +116,7 @@ def run(browser, origin, runtime, evidence_dir, toy):
         busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         poll(busy);unlock_supported_toys(panel);poll(busy)
         assert panel.locator('[role=alert]').inner_text()==''
-        panel.get_by_role('button',name='Close',exact=True).click();wait(10)
+        panel.get_by_role('button',name='Close window',exact=True).click();wait(10)
         case=native(page,CASE)
         save('inventory-unlocked',initial=initial,case=case)
         assert case['open']==1 and any(p.replace('\\','/').lower().endswith('/'+name.lower()+'.toy') for p in case['paths']), case

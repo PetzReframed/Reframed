@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "pages": [
+    "welcome",
+    "saving-your-petz",
+    "sound-and-general-options",
+    "keybind-options",
+    "behavior-options",
+    "cheat-options",
+    "breed-tool",
+    "pet-editor",
+    "debug-options",
+    "resetting-the-game",
+    "problems"
+  ]
+}

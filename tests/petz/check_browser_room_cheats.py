@@ -34,7 +34,7 @@ def run(browser,origin,runtime,out):
    assert p.locator('[role=alert]').inner_text()==''
    value=observe();assert value['cheats']['room'][kind]['mode']==mode,value
    page.screenshot(path=str(out/(value['cheats']['room']['id']+'-'+kind+'-'+mode+'-panel.png')))
-   p.get_by_role('button',name='Close',exact=True).click();p.wait_for(state='detached')
+   p.get_by_role('button',name='Close window',exact=True).click();p.wait_for(state='detached')
   def go(label):
    current=native(page,AREA)
    if current!=label:travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,label)

@@ -12,6 +12,8 @@ import {BROWSER_CATS_EAT_MICE_CONTROL,BROWSER_NEGLECT_PUT_AWAY_CONTROL,BROWSER_N
 // Catz tab) with its own Enable all and Disable all, and Extra Options, the ones for every kind, once below the
 // tabs; a deployment hides or disables each by its key (behavior.control).
 // A change applies at once (behavior.apply); Cancel puts back what the window opened with; OK, X and Escape keep.
+// The window keeps one line on what unticking a goal does; the rest is in its Help page
+// (web/content/help/behavior-options.md), which the Help button opens.
 // behavior: {snapshot(), apply(value), flush(), control(key)}; a value is {off:{dogz:[ids],...}, switches:{name:
 // boolean, or null for a switch this game does not have}}.
 const SWITCHES=Object.freeze([['catsEatMice',BROWSER_CATS_EAT_MICE_CONTROL,'general.catsEatMice','catz'],['neglectPutAway',BROWSER_NEGLECT_PUT_AWAY_CONTROL,'general.neglectPutAway',null],['neglectOffline',BROWSER_NEGLECT_OFFLINE_CONTROL,'general.neglectOffline',null],['growWhileAway',BROWSER_GROW_WHILE_AWAY_CONTROL,'general.growWhileAway',null]].map(Object.freeze));
@@ -34,12 +36,13 @@ export async function buildBrowserBehaviorPanel(p,{node,behavior,close,isActive,
  p.body.appendChild(node('p',t('behavior.note')));
  const {panels,select}=classicTabs(node,p.body,{name:'behavior',label:t('behavior.kinds'),keys:NATIVE_BEHAVIOR_SPECIES,text:key=>t('behavior.tab.'+key)});
  for(const species of NATIVE_BEHAVIOR_SPECIES){
-  const group=section(panels[species],t('behavior.goals')),list=node('div');pair(group,()=>[...goals[species].values()].filter(box=>!locked.has(box)));list.className='nd-scroll';list.dataset.behaviorList=species;Object.assign(list.style,{maxHeight:'300px',overflowY:'auto'});group.appendChild(list);goals[species]=new Map();
+  const group=section(panels[species],t('behavior.goals')),list=node('div');pair(group,()=>[...goals[species].values()].filter(box=>!locked.has(box)));list.className='nd-scroll';list.dataset.behaviorList=species;list.dataset.windowGrow='true';Object.assign(list.style,{maxHeight:'300px',overflowY:'auto'});group.appendChild(list);goals[species]=new Map(); //a taller window gives the list its room (browser-window-resize.js)
   // The list has three parts (native-behavior-options.js): the goals a pet chooses, then under a heading of their
-  // own the goals of toys and rooms, and the reactions the game starts itself, with one line saying what unticking does.
+  // own the goals of toys and rooms, and the reactions the game starts itself (what unticking one does is in the
+  // window's Help page, behavior-options.md, which its Help button opens).
   let part='goals';
   for(const goal of nativeBehaviorGoals(species)){
-   if(goal.group!==part){part=goal.group;const head=node('div',t('behavior.group.'+part));head.dataset.behaviorGroup=part;Object.assign(head.style,{fontWeight:'bold',margin:'10px 0 2px'});list.appendChild(head);if(part==='started')small(list,t('behavior.startedNote')).style.marginLeft='0';}
+   if(goal.group!==part){part=goal.group;const head=node('div',t('behavior.group.'+part));head.dataset.behaviorGroup=part;Object.assign(head.style,{fontWeight:'bold',margin:'10px 0 2px'});list.appendChild(head);}
    const {row,box,text}=check(list,goal.label);box.dataset.behaviorGoal=String(goal.id);box.checked=true;goals[species].set(goal.id,box);row.title=goal.name;
    if(goal.locked){locked.add(box);row.dataset.behaviorLocked='true';text.className='nd-disabled';small(list,t('behavior.locked'));}
    if(goal.plans.length)small(list,t('behavior.plans',{list:goal.plans.join(', ')}));

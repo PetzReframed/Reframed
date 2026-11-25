@@ -93,7 +93,7 @@ export function createBrowserBackupReminder({container,i18n,setting,interval,bac
  }
  function open(){
   if(active)return false;installStyle(doc);
-  const title=t('backup.reminder.title'),holder=node('div'),{dialog,body}=classicPortPanel(doc,title,()=>shut(true),t('transfer.close'));
+  const title=t('backup.reminder.title'),holder=node('div'),{dialog,body}=classicPortPanel(doc,title,()=>shut(true),t('transfer.close'),{resizable:false}); //a message: it does not resize
   const again=node('label'),select=node('select'),line=node('label'),never=node('input'),status=node('p'),row=node('div'),get=classicPushButton(doc,t('transfer.download')),own={holder,dialog,never,previous:doc.activeElement};
   holder.dataset.browserOptions='backup-reminder';
   Object.assign(holder.style,{position:'absolute',inset:`${BROWSER_GAME_TOP}px 0 0`,zIndex:'9999',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',pointerEvents:'none'});

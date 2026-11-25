@@ -20,15 +20,16 @@ const games=[{name:'Obstacle Course',wins:1,played:2},{name:'Mr Bonez',wins:0,pl
 // The rows name the test pets of these roles; a newborn is named as the game names one, after the breed with a number.
 const {maleCat,femaleCat,secondFemaleCat,femaleShorthair,maleDog}=TEST_PETS;
 const row=(id,name,female,extra={})=>({id,name,female,species:'cat',adult:true,spayed:false,pregnant:false,raisingLitter:false,certificate:false,age:40,canSetAge:true,canFinishPregnancy:false,needs:[1,2,3,4,5,6,7,8],personality,miniGames:games,...extra});
-function fixture(rows,{hidden=[],disabled=[],i18n}={}){
+function fixture(rows,{hidden=[],disabled=[],i18n,help}={}){
  const f=dom(),calls=[];
  const cheats={snapshot:async()=>({ready:true,pets:rows,inventory:{}}),apply:async value=>{calls.push(value);return cheats.snapshot();},control:key=>({hidden:hidden.includes(key),allowed:!hidden.includes(key)&&!disabled.includes(key)})};
- const api=createBrowserOptionsPanels({container:f.container,debug:{},sound:{},cheats,i18n,reset:async()=>{}});
+ const api=createBrowserOptionsPanels({container:f.container,debug:{},sound:{},cheats,i18n,help,reset:async()=>{}});
  const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),all=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog').querySelectorAll('button,input,select,textarea')??[];
  const button=name=>all().find(e=>e.tag==='button'&&e.textContent===name),input=name=>all().find(e=>e.getAttribute('aria-label')===name);
  const choose=(name,value)=>{input(name).value=value;input(name).fire('change');},type=(name,value)=>{input(name).value=String(value);input(name).fire('input');};
  const legends=()=>{const out=[];const visit=n=>{for(const c of n.children){if(c.tag==='legend')out.push(c.textContent);visit(c);}};visit(overlay());return out;};
- return{...f,api,calls,cheats,button,input,choose,type,legends};
+// input(name) also finds the caption's X by its name (aria-label).
+ return{...f,api,calls,cheats,overlay,button,input,choose,type,legends};
 }
 const key=name=>'menu.options.cheat_options.'+name;
 
@@ -154,20 +155,20 @@ test('failed pet-limit persistence reports error without claiming a saved next l
 });
 
 test('translated Cheat controls preserve need indices, trait/game IDs, time steps and literal pet data',async()=>{
- const messages={'cheats.title':'Player tools','cheats.pet':'Selected animal','cheats.need':'Condition','cheats.needInput':'Condition amount','cheats.setNeed':'Change condition','cheats.need.fleas':'Parasites','cheats.trait':'Attribute','cheats.traitInput':'Attribute amount','cheats.setTrait':'Change attribute','cheats.miniGame':'Activity','cheats.wins':'Victories','cheats.gamesPlayed':'Attempts','cheats.setResults':'Change results','cheats.advanceBy':'Elapsed step','cheats.step.hour6':'Six hours','cheats.speedPregnancy':'Advance pregnancy','cheats.close':'Leave tools'};
+ const messages={'cheats.title':'Player tools','cheats.pet':'Selected animal','cheats.need':'Condition','cheats.needInput':'Condition amount','cheats.setNeed':'Change condition','cheats.need.fleas':'Parasites','cheats.trait':'Attribute','cheats.traitInput':'Attribute amount','cheats.setTrait':'Change attribute','cheats.miniGame':'Activity','cheats.wins':'Victories','cheats.gamesPlayed':'Attempts','cheats.setResults':'Change results','cheats.advanceBy':'Elapsed step','cheats.step.hour6':'Six hours','cheats.speedPregnancy':'Advance pregnancy','dialog.closeWindow':'Leave tools'};
  const f=fixture([row('id:{a}','Pet <name> {value}',false),row('id:{b}','Mother',true,{pregnant:true,canFinishPregnancy:true,pregnancy:{elapsedSeconds:3600,dueSeconds:172800}})],{i18n:createBrowserI18n({messages})});await f.api.open('cheat');
  assert.equal(f.container.querySelectorAll('section').find(e=>e.getAttribute('role')==='dialog').getAttribute('aria-label'),'Player tools');
  assert.deepEqual(f.input('Selected animal').children.map(e=>[e.value,e.textContent]),[['','Choose a pet'],['id:{a}','Pet <name> {value}'],['id:{b}','Mother']]);f.choose('Selected animal','id:{a}');
  assert.deepEqual(f.input('Condition').children.map(e=>e.value),['0','1','2','3','4','5','6','7']);assert.equal(f.input('Condition').children[5].textContent,'Parasites');f.choose('Condition','5');f.type('Condition amount',12);f.button('Change condition').fire('click');await settle();
  assert.equal(f.input('Attribute').children[0].textContent,'Liveliness');f.type('Attribute amount',51);f.button('Change attribute').fire('click');await settle();
  f.choose('Activity','1');f.type('Victories',2);f.type('Attempts',5);f.button('Change results').fire('click');await settle();f.choose('Selected animal','id:{b}');assert.equal(f.input('Elapsed step').children[1].textContent,'Six hours');f.choose('Elapsed step','21600');f.button('Advance pregnancy').fire('click');await settle();
- assert.deepEqual(f.calls,[{action:'set-need',petId:'id:{a}',need:5,value:12},{action:'set-trait',petId:'id:{a}',trait:0,value:51},{action:'set-mini-game',petId:'id:{a}',game:1,wins:2,played:5},{action:'speed-up-pregnancy',petId:'id:{b}',seconds:21600}]);f.button('Leave tools').fire('click');assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
+ assert.deepEqual(f.calls,[{action:'set-need',petId:'id:{a}',need:5,value:12},{action:'set-trait',petId:'id:{a}',trait:0,value:51},{action:'set-mini-game',petId:'id:{a}',game:1,wins:2,played:5},{action:'speed-up-pregnancy',petId:'id:{b}',seconds:21600}]);f.input('Leave tools').fire('click');assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
 });
 
 test('translated Cheat standalone service catalog remains authoritative for title and panel',async()=>{
  const f=fixture([],{i18n:createBrowserI18n({messages:{'cheats.title':'Page title','cheats.refresh':'Page refresh'}})});
- f.cheats.i18n=createBrowserI18n({messages:{'cheats.title':'Service title','cheats.refresh':'Service refresh','cheats.close':'Service close'}});await f.api.open('cheat');
- assert.equal(f.container.querySelectorAll('section').find(e=>e.getAttribute('role')==='dialog').getAttribute('aria-label'),'Service title');assert.ok(f.button('Service refresh'));assert.equal(f.button('Page refresh'),undefined);assert.ok(f.input('Pet'),'English fallback remains available');f.button('Service close').fire('click');assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
+ f.cheats.i18n=createBrowserI18n({messages:{'cheats.title':'Service title','cheats.refresh':'Service refresh','dialog.closeWindow':'Service close'}});await f.api.open('cheat');
+ assert.equal(f.container.querySelectorAll('section').find(e=>e.getAttribute('role')==='dialog').getAttribute('aria-label'),'Service title');assert.ok(f.button('Service refresh'));assert.equal(f.button('Page refresh'),undefined);assert.ok(f.input('Pet'),'English fallback remains available');f.input('Service close').fire('click');assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
 });
 
 test('translated Cheat choices retain growth eligibility and exact payloads under policy',async()=>{
@@ -185,4 +186,19 @@ test('translated Cheat status formats preserve service messages and escaped-look
  const texts=()=>{const out=[];function visit(n){out.push(n.textContent);for(const c of n.children)visit(c);}visit(f.container);return out;};
  assert.ok(texts().includes('2/8 Toys'));assert.ok(texts().includes('3/3 Destinations (complete)'));assert.ok(texts().some(s=>s.includes('<script>{age}</script>')&&s.includes('Age 40: Adult {age}')&&s.includes('Energy=1')));assert.ok(texts().includes('2/48 hours'));
  state.message='native <message> {elapsed}';f.button('Read tools').fire('click');await settle();assert.ok(texts().includes(state.message));state.message='';state.ready=false;state.reason='';f.button('Read tools').fire('click');await settle();assert.ok(texts().includes('Tools unavailable'));state.reason='native reason {age}';f.button('Read tools').fire('click');await settle();assert.ok(texts().includes(state.reason));f.api.dispose();
+});
+
+test('Cheat Options has no Close button and keeps one line: the caption\'s X closes it, and Help, on the Refresh row, opens its Help page',async()=>{
+ const asked=[],f=fixture([row('a',maleCat.name,false)],{help:(page,dialog)=>asked.push([page,dialog])});await f.api.open('cheat');
+ const dialog=f.overlay().children.find(e=>e.getAttribute('role')==='dialog'),texts=[];const visit=n=>{texts.push(n.textContent);for(const c of n.children)visit(c);};visit(dialog);
+ assert.equal(f.button('Close'),undefined);assert.ok(texts.includes('Use File > Save Petz to keep pet changes.'),'the one line the window keeps');
+ // The explanations are in the window's Help page (web/content/help/cheat-options.md).
+ for(const moved of ['Neglect makes the pet','Restore brings back','Stop pregnancy removes','These work on a pregnancy','Changes apply immediately'])assert.ok(!texts.some(text=>text.startsWith(moved)),moved);
+ // No row for Help alone: Refresh at the left of the window's last row of buttons, Help at its right end, both of
+ // the classic size; that row comes last, after the error line, as the window's footer.
+ const help=f.button('Help'),last=help.parentElement,rows=last.parentElement.children;
+ assert.deepEqual(last.children.map(e=>[e.textContent,e.style.height,e.style.minWidth]),[['Refresh','23px','75px'],['Help','23px','75px']]);
+ assert.deepEqual([last.style.display,last.style.gap,help.style.marginLeft,last.dataset.windowFooter],['flex','6px','auto','true']);assert.deepEqual([rows.at(-1),rows.at(-2).getAttribute('role')],[last,'alert']);
+ help.fire('click');assert.deepEqual(asked,[['cheat-options',dialog]]);assert.ok(f.overlay(),'Help leaves the window open');
+ f.input('Close window').fire('click');assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
 });

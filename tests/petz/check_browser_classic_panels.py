@@ -3,11 +3,16 @@ General Options groups and browser controls stay inside one window, with a
 shared horizontal footer below the content, at a desktop viewport; at a small
 one (phone mode) they are one tidy scrollable column with the footer below.
 Sound, Debug, Cheat and Voice panels retain their classic frame and controls.
+Every window with a Help button (Keybind, Behavior and Cheat Options, Tools > Breed... and Tools > Editor...) has it
+on a row of buttons the window already has, never on a row of its own: Help adds no height and the window does not
+scroll; the row's buttons keep the classic size, a footer its spacing, and a Refresh row has Refresh at its left and
+Help at its right end. Cheat Options is measured on each of its tabs.
 --runtime main pins the main thread; default uses the worker runtime.
 """
 import argparse
 import json
 from pathlib import Path
+import re
 import threading
 
 from playwright.sync_api import sync_playwright
@@ -39,6 +44,30 @@ GAME = '[aria-label="Petz game"]'
 CENTRE = """([s,view])=>{const d=document.querySelector(s).getBoundingClientRect(),w=document.querySelector('[aria-label="Petz game"]'),g=(view?w.parentElement:w).getBoundingClientRect();
  return[(d.left+d.right)/2-(g.left+g.right)/2,(d.top+d.bottom)/2-(g.top+g.bottom)/2,d.top>=g.top-0.5&&d.bottom<=g.bottom+0.5&&d.left>=g.left-0.5&&d.right<=g.right+0.5];}"""
 
+
+
+# A window's Help button and the row it is on: each button of the row (text, width, height), the gaps between
+# neighbours, how far their tops differ, Help's distance from the row's right end and the first button's from its
+# left; the height Help adds to the window's text (its scroll height less the one with Help hidden: none when Help
+# shares a row the window has anyway), and the text's scroll and client heights.
+HELP_ROW = """s=>{const d=document.querySelector(s),body=d.querySelector(':scope>.nd-scroll'),help=[...d.querySelectorAll('button')].find(e=>e.textContent==='Help'),row=help.parentElement;
+ const r=row.getBoundingClientRect(),boxes=[...row.children].map(e=>e.getBoundingClientRect()),tall=body.scrollHeight;help.style.display='none';const without=body.scrollHeight;help.style.display='';
+ return{buttons:[...row.children].map((e,i)=>[e.textContent,boxes[i].width,boxes[i].height]),gaps:boxes.slice(1).map((b,i)=>b.left-boxes[i].right),line:Math.max(...boxes.map(b=>b.top))-Math.min(...boxes.map(b=>b.top)),
+  right:r.right-boxes.at(-1).right,left:boxes[0].left-r.left,added:tall-without,scroll:[body.scrollHeight,body.clientHeight]};}"""
+
+
+def help_row(page, kind, first, fits=True):
+    """The window's Help button shares a row of buttons it already has (first: that row's first button): it adds no
+    height, and with fits the window's text does not scroll. The row's buttons keep the classic size (23 pixels high,
+    at least 75 wide) and one line; a footer keeps its 6-pixel gaps, and a Refresh row has Refresh at its left and
+    Help at its right end."""
+    out = page.evaluate(HELP_ROW, f'[data-browser-options="{kind}"] [role=dialog]')
+    names = [b[0] for b in out['buttons']]
+    assert names[0] == first and names[-1] == 'Help' and abs(out['right']) <= .5 and out['line'] <= .5, (kind, out)
+    assert all(abs(h - 23) <= .5 and w >= 74.5 for _, w, h in out['buttons']), (kind, out)
+    assert abs(out['left']) <= .5 if first == 'Refresh' else all(abs(g - 6) <= .5 for g in out['gaps']), (kind, out)
+    assert abs(out['added']) <= .5 and (not fits or out['scroll'][0] <= out['scroll'][1] + .5), (kind, out)
+    return out
 
 
 def centred(page, selector, what, view=True):
@@ -188,7 +217,30 @@ def run(browser, origin, runtime):
             out[kind] = {'rect': look['rect'], 'box': look['box'] is not None, 'group': look['group'] is not None}
             out[kind]['centre'] = centred(page, f'[data-browser-options="{kind}"] [role=dialog]', kind)
             game_shot(page, f'{kind}-options-{runtime}.png')
-            node.get_by_role('button', name='Close', exact=True).click(); node.wait_for(state='detached')
+            node.get_by_role('button', name='Close window', exact=True).click(); node.wait_for(state='detached')
+        # The windows with a Help button, as each opens (Behavior Options is loaded once its Enable all is enabled);
+        # Cheat Options on each tab: the Help button adds no height to any of them.
+        def tools(item):
+            page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click()
+            page.get_by_role('menuitem', name=re.compile(item)).click()
+        out['helpRows'] = rows = {}
+        for kind, open_window, first in (('keybind', lambda: menu(page, '^Keybind Options'), 'Cancel'), ('behavior', lambda: menu(page, '^Behavior Options'), 'Cancel'),
+                                         ('cheat', lambda: menu(page, '^Cheat Options'), 'Refresh'), ('breed', lambda: tools('^Breed'), 'Refresh'), ('editor', lambda: tools('^Editor'), 'Refresh')):
+            open_window(); node = page.locator(f'[data-browser-options="{kind}"]'); node.wait_for(state='visible', timeout=60000)
+            if kind == 'behavior':
+                node.locator('[data-behavior-all="on"]:not([disabled])').first.wait_for(state='visible', timeout=60000)
+            else:
+                poll("kind=>document.querySelector(`[data-browser-options=${kind}] [role=dialog]`)?.getAttribute('aria-busy')==='false'", kind)
+            page.wait_for_timeout(300)
+            # Cheat Options' sections are taller than the window with or without Help, so it scrolls on its own; Help
+            # must still add no height there.
+            rows[kind] = help_row(page, kind, first, fits=kind != 'cheat')
+            if kind == 'cheat':
+                for tab in ('Toys', 'Rooms'):
+                    node.get_by_role('tab', name=tab, exact=True).click(); page.wait_for_timeout(300)
+                    rows['cheat ' + tab] = help_row(page, kind, first, fits=False)
+            game_shot(page, f'{kind}-help-row-{runtime}.png')
+            node.get_by_role('button', name='Close window', exact=True).click(); node.wait_for(state='detached')
         # The caption close button closes a panel as Close does; before that, a
         # shorter browser window with the page scrolled keeps the panel centred on the game
         # (a desktop window: below 1056 pixels the page is in phone mode and fits the game instead).
