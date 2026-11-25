@@ -116,8 +116,13 @@ def run(browser, origin, runtime, out, attempts, after, gifts=10):
                 if coin is None or coin['inArea'] and coin['frame'] in LAST.values(): break
             seen = groups(page, gift['film'], 0); names = [g['name'] for g in seen]
             e['gifts'].append({'offered': row, 'groups': names, 'held': held_rows[-6:]})
-            assert names[:2] == ['RestingA', 'GrabbedA'], names
-            settled = [h for h in held_rows if h['tick'] > seen[1]['tick'] + 2]
+            # The host takes the coin with "GrabbedA". Its move into the room asks for "RestingA", which the doubloon
+            # strips lack: the port queues DroppedA's last frame for it straight on the filmstrip, past these hooks
+            # (petz/world/bugs/original/entry-doubloons-and-gifted-jewels-are-invisible.md), so at most a strip's own
+            # "RestingA" comes first.
+            assert 'GrabbedA' in names and set(names[:names.index('GrabbedA')]) <= {'RestingA'}, names
+            grabbed = seen[names.index('GrabbedA')]
+            settled = [h for h in held_rows if h['tick'] > grabbed['tick'] + 2]
             assert all(h['frame'] == 0 and h['rect'][2] > h['rect'][0] and h['rect'][3] > h['rect'][1] for h in settled), ("not GrabbedA in the host's hold", held_rows)
             if held_rows: assert not [g for g in seen if g['name'] in LAST and g['tick'] <= held_rows[-1]['tick']], ('a dropped group while the host held it', seen, held_rows[-1])
             if coin and coin['inArea']: break

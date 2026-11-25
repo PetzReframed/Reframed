@@ -38,7 +38,8 @@
 // The pose drawing worker (browser-ballz-pose-link.js): with it a frame's poses come as a header first (submitPoses
 // with every pet's key and no poses) and then one by one (submitPose, from the worker or the producer), in any
 // order with the frame itself; each is shown from the animation frame after it arrived, and a pose whose frame has
-// been replaced is dropped. On the main-thread runtime this presenter starts the worker where the page allows it.
+// been replaced is dropped. On the main-thread runtime this presenter starts the worker where the page allows it, and
+// onRecoveredError(error, where) receives the worker's own report of an exception while drawing (the link's).
 // Once one has come, stats() has poses: {joined (to a frame while it showed), dropped (their frame was over),
 // phases (in-between phases shown with at least one pose)}.
 // An overlay record with tags (Draw name tags on petz, browser-pet-name-tags.js) is placed as any record and then
@@ -49,7 +50,7 @@ import {createBrowserFrameProducer,carryBrowserFrameOverlays} from './browser-fr
 import {createBrowserFrameGpu} from './browser-frame-gpu.js';
 import {browserFramePhaseRate} from '../shared/browser-game-speed.js';
 import {browserBallzPoseWorkerAllowed,createBrowserBallzPoseWorker,createBrowserBallzPoseLink} from './browser-ballz-pose-link.js';
-export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawing=null}={}){
+export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawing=null,onRecoveredError=null}={}){
  if(typeof view?.requestAnimationFrame!=='function'||typeof view.cancelAnimationFrame!=='function')throw TypeError('Frame presenter requires requestAnimationFrame.');
  const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map();let frame=0,fps=60,frames=0,selected=60,speed=1;
  let producer=null;const snapshots=new Map(),snapshotRecords=new Map();
@@ -94,7 +95,7 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
  }
  function poseLink(){
   if(interpolation!=='pose'||!browserBallzPoseWorkerAllowed(view))return null;
-  return ownedPoseLink=createBrowserBallzPoseLink({request(link){
+  return ownedPoseLink=createBrowserBallzPoseLink({onRecoveredError,request(link){
    if(disposed){link.fail();return;}
    const worker=createBrowserBallzPoseWorker(view);if(!worker){link.fail();return;}
    ownedPoseWorker=worker;link.attach(worker);worker.addEventListener('message',event=>{if(!disposed&&event.data?.k==='pose')api.submitPose(event.data);});

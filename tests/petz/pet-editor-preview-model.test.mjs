@@ -12,6 +12,8 @@ import {createNativeResourceModuleRegistry,registerNativeResourceModules} from '
 import {createBrowserPetEditorPreview} from '../../web/petz/browser-pet-editor-tool.js';
 import {createBrowserPetEditorOptions} from '../../web/petz/browser-pet-editor-options.js';
 import {individualRenderer} from '../../web/petz/individual-model.js';
+import {rotateNativeActorPoint} from '../../web/petz/texture-orientation.js';
+import {eyelidExpressionTargets,eyelidPose} from '../../web/petz/eyelids.js';
 
 // Tools > Editor: the visual editor's preview made in the browser (editor/preview-model.js) from resources the game
 // would hold, all written here: a cat skeleton of 67 balls with two clips (BHD and two BDT groups), a master definition,
@@ -236,4 +238,21 @@ test('the whole preview from the game\'s resources: the breeds it lists, copies 
   assert.equal(renderer.model.balls.length,BALLS+1,'the added ball is drawn');assert.equal(renderer.model.frames.length,2);
   assert.ok(renderer.model.frameRadii.every(radii=>radii.length===BALLS+1));
  }finally{renderer.dispose();}
+ // The editor's view turns the preview as the game turns an actor (individualRenderer actorRotation): every frame is
+ // the unturned frame turned by rotateNativeActorPoint before its signed-short store (no point here is outside the
+ // signed shorts, and every ball is active), no radius changes, and the eye pass draws with the turn.
+ const eyelids=eyelidExpressionTargets({leftClosure:20,rightClosure:20,leftSlant:10,rightSlant:10},'normal');
+ const rotation={yaw:21,pitch:-37,roll:50,tilt:0};
+ const flat=individualRenderer({...loaded.base},loaded.pixels,100,50,null,{eyelids});
+ const turned=individualRenderer({...loaded.base},loaded.pixels,100,50,null,{eyelids,actorRotation:rotation});
+ try{
+  turned.model.frames.forEach((points,frame)=>points.forEach((point,ball)=>assert.deepEqual(point,
+   rotateNativeActorPoint(flat.model.frames[frame][ball],rotation).map(value=>(value<<16)>>16),`frame ${frame}, ball ${ball}`)));
+  assert.deepEqual(turned.model.frameRadii,flat.model.frameRadii,'the turn changes no radius');
+  assert.deepEqual(turned.model.actorRotationFrames,turned.model.frames.map(()=>rotation),'every frame carries the view');
+  const {left,right}=turned.model.eyes;
+  assert.deepEqual(turned.eyelids.poses,turned.model.frameRotations.map(rotations=>
+   eyelidPose(eyelids,rotations[left.ball],rotations[right.ball],null,null,rotation)),'the eye pass takes the turn');
+  assert.notDeepEqual(turned.eyelids.poses,flat.eyelids.poses,'the eyelids turn with the pet');
+ }finally{flat.dispose();turned.dispose();}
 });

@@ -7,12 +7,12 @@ from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 ROOT=Path(__file__).parents[2]
 SETUP=r"""async()=>{
- const {createBrowserHelpViewer}=await import('/petz/browser-help-viewer.js');
+ const {createBrowserHelpViewer}=await import('/shared/browser-help-viewer.js'),{PETZ_HELP}=await import('/petz/browser-help-content.js');
  const workspace=document.createElement('div');Object.assign(workspace.style,{position:'relative',width:'1024px',height:'768px'});document.body.replaceChildren(workspace);
  window.commands=[];
  const overlay=z=>{const o=document.createElement('div');Object.assign(o.style,{position:'absolute',inset:'0',zIndex:String(z),pointerEvents:'auto'});const d=document.createElement('div');d.dataset.nativeDialogId=String(z===100?128:129);const b=document.createElement('button');b.textContent=z===100?'General command':'Nested command';b.onclick=()=>commands.push(z);d.append(b);o.append(d);workspace.append(o);return o;};
  window.general=overlay(100);window.addNested=()=>window.nested=overlay(101);
- window.viewer=createBrowserHelpViewer({container:workspace,load:async()=>({title:'Petz 5 Help',defaultTopic:0,fonts:[],topics:[{title:'General Options',nonScroll:[],body:[],prev:null,next:null}],contents:[],keywords:[]})});
+ window.viewer=createBrowserHelpViewer({container:workspace,game:PETZ_HELP,load:async()=>({title:'Petz 5 Help',defaultTopic:0,fonts:[],topics:[{title:'General Options',nonScroll:[],body:[],prev:null,next:null}],contents:[],keywords:[]})});
  window.requestHelp=()=>viewer.request({file:'Petz5.hlp',command:3});await requestHelp();
 }"""
 def main():

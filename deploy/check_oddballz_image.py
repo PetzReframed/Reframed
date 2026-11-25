@@ -13,8 +13,10 @@ BUNDLE = '/api/oddballz/bundle/'
 # The original common/base ODD.bhd entry, independent of the served manifest.
 HEADER_SHA = 'f70e22a0c66da7c13daa6c3519957c79d84269313872525928b91acf1c94696b'
 HEADER_SIZE = 48462
+# The original ODDZHELP.HLP, which the bundle's Help (the file converted for the Help viewer) names as its source.
 HELP_SHA = '39a2aa23b7b84832613c93751664c23560dc79bfc9a13a3efb1d3470565694e8'
 HELP_SIZE = 225146
+HELP_ITEM = 'help/oddballz-help.json'
 GRUB_SHA = 'ad85b81c55710250861f47aab5b891f6e9f04b607f07af7e355c9079bd5f957e'
 GRUB_SIZE = 1734
 BRAIN_SHA = 'c478ea3cc1a91116fc3a98960bad52bf4e08b4302b9e643f48ac0592e9f0d4ec'
@@ -29,7 +31,6 @@ PHOTO_PICTURES = (('photo/camera', 234), ('photo/postcard-window', 233), ('photo
 
 def original_resources():
     return (('creature/header', 'ODD.bhd', HEADER_SIZE, HEADER_SHA),
-            ('help/ODDZHELP.HLP', 'ODDZHELP.HLP', HELP_SIZE, HELP_SHA),
             ('food/scripts', 'GRUB.scp', GRUB_SIZE, GRUB_SHA),
             ('brain/defaults', 'brain-defaults.bin', BRAIN_SIZE, BRAIN_SHA))
 
@@ -67,8 +68,10 @@ def verify_manifest(manifest):
             raise ValueError(f'Manifest does not identify the original {name}')
     if manifest.get('brain') != {'file': 'brain/defaults'}:
         raise ValueError('The playpen does not select its original brain defaults')
-    if manifest['files']['help/ODDZHELP.HLP'].get('source') != {'disk':'ODDZHELP.HLP'}:
-        raise ValueError('Incorrect disk source for ODDZHELP.HLP')
+    # The Help (tools/oddballz/assets/bundle.py): an item of its own, read when the Help opens (check reads it).
+    help_row = manifest['files'].get(HELP_ITEM, {})
+    if help_row.get('source') != {'disk': 'ODDZHELP.HLP'} or 'packet' in help_row or help_row.get('file') != f"{help_row.get('sha256')}.bin":
+        raise ValueError('Missing the Help converted from ODDZHELP.HLP')
     script = manifest['files']['food/scripts']
     if (script.get('source') != {'module': 'common/base', 'type': 'SCP', 'name': 'GRUB', 'path': 'scripts/GRUB.scp'}
             or script.get('resource') != {'size': GRUB_SIZE, 'sha256': GRUB_SHA}):
@@ -88,6 +91,15 @@ def verify_manifest(manifest):
         if ('packet' in row or not isinstance(picture, dict) or type(picture.get('size')) is not int
                 or row.get('source') != {'game': 'petz', 'module': 'program', 'type': 2, 'name': number, 'path': f'bitmaps/{number}.jxl'}):
             raise ValueError(f'Missing Photo window picture {key}')
+
+
+def verify_help(data):
+    """The served Help: ODDZHELP.HLP of the disk converted for the Help viewer, every picture a JPEG XL package."""
+    value = json.loads(data)
+    pictures = value.get('bitmaps')
+    if (value.get('format') != 'petz-help-v1' or value.get('source') != {'hlp': {'name': 'ODDZHELP.HLP', 'size': HELP_SIZE, 'sha256': HELP_SHA}}
+            or not value.get('topics') or not isinstance(pictures, list) or any('data' in item or 'jxl' not in item for item in pictures)):
+        raise ValueError('The served Help is not ODDZHELP.HLP converted with its pictures as JPEG XL')
 
 
 def verify_transfer(request, path, raw_size, encoding):
@@ -138,7 +150,8 @@ def check(mode, get, transfer=None):
     if transfer:
         verify_release_page(page, transfer)
     raw_manifest = read(manifest, 'application/json', 4 * 1024 * 1024)
-    verify_manifest(json.loads(raw_manifest))
+    listed = json.loads(raw_manifest)
+    verify_manifest(listed)
     if transfer:
         verify_transfer(transfer, manifest, len(raw_manifest), 'br')
         verify_transfer(transfer, BUNDLE + HEADER_SHA + '.bin', HEADER_SIZE, 'gzip')
@@ -146,6 +159,11 @@ def check(mode, get, transfer=None):
         data = read(BUNDLE + digest + '.bin', 'application/octet-stream', size)
         if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
             raise ValueError(f'Served {name} has incorrect size or SHA-256')
+    help_row = listed['files'][HELP_ITEM]
+    data = read(BUNDLE + help_row['file'], 'application/octet-stream', help_row['size'])
+    if len(data) != help_row['size'] or hashlib.sha256(data).hexdigest() != help_row['sha256']:
+        raise ValueError('Served Help has incorrect size or SHA-256')
+    verify_help(data)
 
 
 _STAGE_SAMPLE = """canvas => {

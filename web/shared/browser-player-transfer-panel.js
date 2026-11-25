@@ -1,4 +1,5 @@
 import {installClassicDialogStyle,browserCaptionMove,browserDialogArea,browserDialogInGameArea} from './browser-classic-dialog-style.js';
+import {browserWindowGrip} from './browser-window-resize.js';
 import {startBrowserBackupDownload} from './browser-back-up-now.js';
 const responsiveDocuments=new WeakSet();
 function installTransferStyle(doc){
@@ -98,7 +99,9 @@ export function browserBackupDownloadFlow({view,t,status,backup,download=startBr
 // The window stays open after a download and closes by its caption's close box (named "Close") or Escape. Restore is
 // as it was: "Restore and reload" and "Close", no close box.
 // Each window is moved by its caption and opens in the middle of the game area (area(): the game area's element;
-// browser-classic-dialog-style.js browserDialogInGameArea), not of the browser window.
+// browser-classic-dialog-style.js browserDialogInGameArea), not of the browser window. Both have the port windows'
+// size grip (browser-window-resize.js), down to their opening size; the row of buttons stays at the bottom edge.
+// The question for a mod pack's files during a restore keeps its size, as a picker does.
 // Both games use this window (petz/native-application-page.js, oddballz/backup-page.js). modal: false opens it beside
 // the game instead of over a stopped page (Oddballz: nothing the page opens stops the playpen); a function is asked
 // each time the window is shown. titles: the i18n keys
@@ -115,7 +118,8 @@ export function createBrowserPlayerTransferPanel({container,backup,restore,i18n,
   dialog.className='nd-window nd-frame3';dialog.dataset.playerTransfer=kind;Object.assign(dialog.style,{width:'420px',maxWidth:'calc(100vw - 24px)',maxHeight:'calc(100dvh - 24px)',overflow:'auto',boxSizing:'border-box'});caption.className='nd-caption';caption.id='player-transfer-title';caption.textContent=t('action.'+kind);dialog.setAttribute('aria-label',caption.textContent);body.className='nd-msg-body';body.style.display='block';description.textContent=t(titles?.[kind]??kind+'.title');status.setAttribute('role','status');buttons.className='nd-msg-buttons';cancel.type='button';
   if(kind==='backup'){caption.className='nd-caption nd-has-close';caption.style.position='relative';cancel.className='nd-close';cancel.tabIndex=-1;cancel.setAttribute('aria-label',t('transfer.close'));caption.append(cancel);}
   else{cancel.className='nd-push';cancel.textContent=t('transfer.close');buttons.append(cancel);}
-  body.append(description,status);dialog.append(caption,body,buttons);browserCaptionMove(caption,dialog,{area:()=>browserDialogArea(doc,area),buttons:[cancel]});container.append(dialog);onDialog?.(dialog);
+  body.append(description,status);dialog.append(caption,body,buttons);browserCaptionMove(caption,dialog,{area:()=>browserDialogArea(doc,area),buttons:[cancel]});
+  buttons.dataset.windowFooter='true';browserWindowGrip(dialog,{area:()=>browserDialogArea(doc,area)});container.append(dialog);onDialog?.(dialog);
   const own={dialog,busy:false},place=()=>{browserDialogInGameArea(dialog,area);};active=own;view.addEventListener?.('resize',place);
   const finish=()=>{if(active!==own||own.busy)return;active=null;view.removeEventListener?.('resize',place);dialog.close();dialog.remove();if(previous?.isConnected)previous.focus();};
   const show=()=>{if(typeof modal==='function'?modal():modal)dialog.showModal();else dialog.show();place();};

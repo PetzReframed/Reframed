@@ -33,15 +33,19 @@ export function browserRemoteCopy(array){if(!Array.isArray(array))throw TypeErro
 // ---------------------------------------------------------------- worker side
 // call(request) performs one synchronous page call and returns its decoded value;
 // post(request), when given, delivers queued operations without an answer.
-export function createBrowserRemoteWorkerObjects({call,post=null,canvasFactory=null}){
- const proxies=new Map(),handleOf=new WeakMap(),functions=new Map(),functionIds=new WeakMap(),functionsSent=new Map(),pending=[],methodMarker={};
+// release(operations), when given, delivers the proxy releases instead, after the
+// queued operations: on the path of the worker's other messages to the page, so a
+// release reaches the page after every message that named its handle (a frame
+// naming its canvas, browser-worker-bridge.js).
+export function createBrowserRemoteWorkerObjects({call,post=null,release=null,canvasFactory=null}){
+ const proxies=new Map(),handleOf=new WeakMap(),functions=new Map(),functionIds=new WeakMap(),functionsSent=new Map(),pending=[],releases=release?[]:pending,methodMarker={};
  let nextFunction=1,nextLater=-1,flushScheduled=false;
  // A release carries how many copies of the handle this side received, so the page keeps an object
  // it sent again meanwhile (the new copy then builds a fresh proxy here).
  const received=new Map();
- const released=typeof FinalizationRegistry==='function'?new FinalizationRegistry(id=>{const ref=proxies.get(id);if(ref&&!ref.deref()){proxies.delete(id);pending.push({d:id,n:received.get(id)??0});received.delete(id);schedule();}}):null;
+ const released=typeof FinalizationRegistry==='function'?new FinalizationRegistry(id=>{const ref=proxies.get(id);if(ref&&!ref.deref()){proxies.delete(id);releases.push({d:id,n:received.get(id)??0});received.delete(id);schedule();}}):null;
  function schedule(){if(!flushScheduled){flushScheduled=true;queueMicrotask(flush);}}
- function flush(){flushScheduled=false;if(pending.length)(post??call)({o:pending.splice(0)});}
+ function flush(){flushScheduled=false;if(pending.length)(post??call)({o:pending.splice(0)});if(releases!==pending&&releases.length)release(releases.splice(0));}
  function request(q){const message={q};if(pending.length)message.o=pending.splice(0);return decode(call(message));}
  function encode(value){
   if(value===undefined)return {[MARK]:'u'};

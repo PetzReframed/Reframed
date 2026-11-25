@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {helpFindWords,buildHelpWordList,helpWordListCurrent,findHelpTopics} from '../../web/petz/browser-help-find.js';
+import {helpFindWords,buildHelpWordList,helpWordListCurrent,findHelpTopics} from '../../web/shared/browser-help-find.js';
 const para=(...runs)=>({align:'left',spaceAbove:0,spaceBelow:0,leftIndent:0,rightIndent:0,firstIndent:0,tabs:[],runs});
 const text=t=>({t:'text',text:t,font:0});
 const topic=(title,...body)=>({title,offset:0,prev:null,next:null,nonScroll:[para(text(title))],body:body.map(b=>para(...(Array.isArray(b)?b:[text(b)])))});

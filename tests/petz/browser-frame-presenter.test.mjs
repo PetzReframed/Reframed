@@ -251,3 +251,18 @@ test('dispose unbinds the lazy producer and stops only its own requested pose wo
   options.snapshot(backing,visible,null,1,null,()=>true);assert.equal(presenter.pending(),0);
  }
 });
+
+test('on the main-thread runtime the pose drawing worker\'s own report of an exception while drawing reaches onRecoveredError',()=>{
+ const source=readFileSync(new URL('../../web/petz/browser-frame-presenter.js',import.meta.url),'utf8');
+ const body=source.slice(source.indexOf('export function createBrowserFramePresenter')).replace('export function','function');
+ const {view,canvas}=fixture();view.performance={now:()=>0};let options;const listeners=new Map(),reported=[];
+ const worker={addEventListener(name,fn){const list=listeners.get(name)??[];list.push(fn);listeners.set(name,list);},terminate(){}};
+ const create=new Function('createBrowserFrameProducer','browserBallzPoseWorkerAllowed','createBrowserBallzPoseLink','createBrowserBallzPoseWorker','browserFramePhases','browserFramePhaseRate',body+';return createBrowserFramePresenter;')(
+  value=>{options=value;return{setPaused(){},setFrameRate(){},setGameSpeed(){},bind(){},unbind(){},motion(){return{};}};},
+  ()=>true,createBrowserBallzPoseLink,()=>worker,()=>[],value=>value);
+ const presenter=create(view,{onRecoveredError:(error,where)=>reported.push([error.name,error.message,where])});presenter.bind(canvas(4,4),canvas(4,4));presenter.motion({});
+ options.poseWorker.want();for(const fn of listeners.get('message'))fn({data:{k:'ready'}});assert.equal(options.poseWorker.live(),true);
+ for(const fn of listeners.get('message'))fn({data:{k:'failed',e:{m:'no such pose',n:'RangeError',s:''}}});
+ assert.equal(options.poseWorker.live(),false,'the game draws the in-between poses itself');assert.deepEqual(reported,[['RangeError','no such pose','pose drawing worker']]);
+ presenter.dispose();
+});

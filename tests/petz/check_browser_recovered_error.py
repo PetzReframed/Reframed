@@ -6,8 +6,14 @@ reads the game's files (a rejection the panel catches and passes to its onError:
 goes on). The check then opens File > Local Files... during play and finds: the calm window (not modal, no Reload, a
 recovered error report ERR- that names the Local Files window), the game still playing with its updates going on and
 no crash window; Send stores the report under its ERR- code with its own first line; the caption's X closes the window
-and the game still goes on; the same failure again opens no second window. The original file is unchanged; only the
-served copy differs. Usage: python tests/petz/check_browser_recovered_error.py --runtime worker|main --out <new folder>
+and the game still goes on; the same failure again opens no second window.
+
+The served copy of the game (web/petz/browser-native-application.js) refuses Options > Game Speed's Pause once, when
+armed where the game runs (the game worker in the worker runtime, the page in the main one): the refusal is caught
+there while the game goes on, and in the worker runtime the game worker's own message brings it to the page. Pause
+from the menu then opens the calm window with a report whose Caught line names Options > Game Speed, and the game keeps
+playing. The original files are unchanged; only the served copies differ.
+Usage: python tests/petz/check_browser_recovered_error.py --runtime worker|main --out <new folder>
 """
 import sys
 from pathlib import Path
@@ -19,10 +25,14 @@ from server.shared.crash_reports import CrashReportConfig
 from server.petz.import_assets import load_project_assets
 from server.shared.server import PetzHTTPServer,handler_for
 from tests.petz.check_browser_native_pig_bunny_appearance import start
+from tests.petz.native_application_context import application_worker
 
 PANEL_PATH='/petz/browser-local-files-panel.js'
 ANCHOR=b'p.game=await owner.snapshot();'
 MESSAGE='Controlled recovered error'
+APPLICATION_PATH='/petz/browser-native-application.js'
+SPEED_ANCHOR=b'if(speed===0)return s.canPause?debugOptions.pause().catch(failed):undefined;'
+SPEED_MESSAGE='Controlled refused pause'
 CALM='dialog.petz-crash-dialog.petz-crash-calm'
 CRASH='dialog.petz-crash-dialog:not(.petz-crash-calm)'
 
@@ -33,22 +43,30 @@ def failing_panel_source(original):
  return original.replace(ANCHOR,armed)
 
 
+def refusing_application_source(original):
+ assert original.count(SPEED_ANCHOR)==1,'exactly one pause in Options > Game Speed'
+ armed=b"if(speed===0)return s.canPause?(globalThis.__petzGameSpeedRefused===true?(delete globalThis.__petzGameSpeedRefused,Promise.reject(Error('"+SPEED_MESSAGE.encode()+b"'))):debugOptions.pause()).catch(failed):undefined;"
+ return original.replace(SPEED_ANCHOR,armed)
+
+
 def pins():
  paths=list((ROOT/'web').rglob('*.js'))+[Path(__file__)]
  return {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(paths)}
 
 
 def check(browser,out,runtime):
- e={'runtime':runtime,'scope':'real page, a controlled rejection caught by the Local Files window during play'}
+ e={'runtime':runtime,'scope':'real page, a controlled rejection caught by the Local Files window during play, then a controlled refusal of Options > Game Speed\'s Pause where the game runs'}
  def record():(out/'evidence.json').write_text(json.dumps(e,indent=2,default=str),encoding='utf8')
  with tempfile.TemporaryDirectory(prefix='petz-recovered-error-') as temp:
   directory=Path(temp)/'reports';config=replace(CrashReportConfig(),enabled=True,directory=directory,screenshot_enabled=False,saved_data_enabled=False)
   base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},crash_report_config=config)
-  served=failing_panel_source((ROOT/'web/petz/browser-local-files-panel.js').read_bytes())
+  served={PANEL_PATH:failing_panel_source((ROOT/'web/petz/browser-local-files-panel.js').read_bytes()),
+   APPLICATION_PATH:refusing_application_source((ROOT/'web/petz/browser-native-application.js').read_bytes())}
   class Handler(base):
    def log_message(self,*args):pass
    def do_GET(self):
-    if self.path.split('?',1)[0]==PANEL_PATH:self.send_data(200,served,'text/javascript');return
+    body=served.get(self.path.split('?',1)[0])
+    if body is not None:self.send_data(200,body,'text/javascript');return
     super().do_GET()
   server=PetzHTTPServer(('127.0.0.1',0),Handler);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
   context=browser.new_context(viewport={'width':1200,'height':900});page=None
@@ -95,6 +113,24 @@ def check(browser,out,runtime):
    page.wait_for_function('()=>globalThis.__petzRecoveredErrorArmed===undefined',timeout=30000);page.wait_for_timeout(500)
    assert page.locator(CALM).count()==0,'one window per kind of error'
    goes_on('same error again')
+   # Options > Game Speed's Pause refused where the game runs: the calm window names where it was caught and the game
+   # keeps playing (it was not paused).
+   if files.count():files.get_by_role('button',name='Close window',exact=True).first.click();page.wait_for_function("()=>!document.querySelector('[data-browser-options=\"local-files\"]')",timeout=10000)
+   worker=application_worker(page);assert (worker is not None)==(runtime=='worker'),runtime
+   (page if worker is None else worker).evaluate('()=>{globalThis.__petzGameSpeedRefused=true;}')
+   page.get_by_role('menubar').get_by_role('menuitem',name='Options',exact=True).click()
+   page.locator('[role=menubar] [data-ui-control="menu.options.game_speed"]').click()
+   page.locator('[role=menubar] [data-ui-control="menu.options.game_speed.pause"]').click()
+   calm.wait_for(state='visible',timeout=30000)
+   calm.get_by_text('Error details',exact=True).click()
+   report=calm.get_by_role('textbox',name='Error report').input_value()
+   assert report.startswith('Petz 5 Reframed recovered error report\nCode: ERR-'),report[:200]
+   assert 'Caught: Options > Game Speed' in report and SPEED_MESSAGE in report,report[:600]
+   e['gameSpeed']={'code':report.split('\n')[1].split(': ',1)[1]}
+   goes_on('pause refused')
+   calm.get_by_role('button',name='Close window',exact=True).click()
+   page.wait_for_function('s=>!document.querySelector(s)',arg=CALM,timeout=10000)
+   goes_on('pause refused, window closed')
    e['pageErrors']=list(errors);assert not errors,errors
    e.update(status='passed');record()
   except BaseException as error:

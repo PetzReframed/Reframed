@@ -19,9 +19,14 @@ const closeRequests=new Map();let nextCloseRequest=1;
 const pictureRequests=new Map();let nextPictureRequest=1;
 const post=(message,transfer=[])=>self.postMessage(message,transfer);
 // The pose drawing worker: the page starts it when asked and sends the port of the channel to it
-// (browser-native-application-host.js).
-const poseLink=createBrowserBallzPoseLink({request:()=>post({k:'poseWorker'})});
+// (browser-native-application-host.js). Its own report of an exception while drawing goes to the page (recovered).
+const poseLink=createBrowserBallzPoseLink({request:()=>post({k:'poseWorker'}),onRecoveredError:recovered});
 const failure=error=>({m:String(error?.message??error),n:error?.name??'Error',s:String(error?.stack??''),...(Number.isInteger(error?.nativeCode)?{nativeCode:error.nativeCode}:{})});
+// An error the game recovered from (port addition), caught here while the game goes on: Options > Game Speed's pause
+// or resume refused, the pose drawing worker's own report, an asset deferral plan that failed. The page shows it in its
+// calm report window (browser-native-application-host.js, onRecoveredError); the message carries the error's message,
+// name and stack and where it was caught, no game state.
+function recovered(error,where){post({k:'recovered',e:failure(error),w:String(where)});}
 function publishSnapshot(){
  if(!application)return;
  const value=application.snapshot();
@@ -78,12 +83,13 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  const photoFormat=createBrowserPhotoFormatSettings({storage:{getItem:key=>photoStored?.[key]??photoPreference,setItem:(key,value)=>post({k:'photoFormat',v:value,key})}}); // the Toyz and Transparent boxes by their keys (photoStored), else the format
  const language=createBrowserLanguageSettings({storage:{getItem:()=>locale,setItem:(_key,value)=>post({k:'language',v:value})}});
  const petAutosave=createBrowserPetAutosaveSettings();if(autosavePreferences)petAutosave.update(autosavePreferences);petAutosave.subscribe(value=>post({k:'petAutosave',v:value}));
- application=await withNativeApplicationAssets({delivery:uiConfiguration?.assetDelivery,onProgress:progress=>post({k:'progress',v:progress}),onStatus:status=>post({k:'assetStatus',v:{state:status.state,room:status.room,percent:status.percent}})},async loading=>{
+ application=await withNativeApplicationAssets({delivery:uiConfiguration?.assetDelivery,onProgress:progress=>post({k:'progress',v:progress}),onStatus:status=>post({k:'assetStatus',v:{state:status.state,room:status.room,percent:status.percent}}),onRecoveredError:recovered},async loading=>{
  const [{createBrowserNativeApplication},{payload,assets},petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([import('./browser-native-application.js'),loading,openBrowserNativePetStorage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),import('../shared/browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())]);
  post({k:'progress',v:{stage:'prepare'}});
  return createBrowserNativeApplication({saveData,language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,weatherFast,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,catsEatMice,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
   viewport:()=>viewport(),
   onFailure:reportRuntimeFailure,
+  onRecoveredError:recovered,
   onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});},
   // File > Import From > Petz 5... (port): the page owns the file picker.
   onImportRequest:()=>post({k:'importPet'}),

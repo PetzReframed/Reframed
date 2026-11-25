@@ -385,14 +385,16 @@ def check(browser, origin, runtime, pets, cap, log):
         s = g.state(); assert sorted(x for x in s['slots'] if x) == roster and s['length'] == pets, s
         log('all out', len(g.out()))
         g.wait(40); out['running'] = {'tick': g.tick(), 'out': len(g.out())}
-        # Page through every slot and back: one slot a press, disabled at the ends.
-        while s['page'] > 0: s = g.arrow(-1)
+        # Page through every slot and back: one slot a press, disabled at the ends. Pick A Pet left the Case at the last
+        # page (the ready slot was the last), so the sweep runs back to the first page and then on to the last.
+        while s['arrows'][1]['enabled']: s = g.arrow(1)
+        back = [s['page']]
+        while s['arrows'][0]['enabled']: s = g.arrow(-1); back.append(s['page'])
+        assert back == list(range(pets - 2, -1, -1)) and not s['arrows'][0]['enabled'] and s['arrows'][1]['enabled'], (back, s)
         pages = [s['page']]
         while s['arrows'][1]['enabled']: s = g.arrow(1); pages.append(s['page'])
         assert pages == list(range(pets - 1)) and not s['arrows'][1]['enabled'] and s['arrows'][0]['enabled'], (pages, s)
         assert [s['slots'][s['page']], s['slots'][s['page'] + 1]] == s['slots'][-2:], s
-        while s['arrows'][0]['enabled']: s = g.arrow(-1)
-        assert s['page'] == 0 and not s['arrows'][0]['enabled'], s
         out['pages'] = len(pages); out['pressesRepeated'] = g.taken; out['caseMoves'] = g.moved; log('paged', len(pages), 'repeated', len(g.taken), 'case moves', len(g.moved))
         # Go To with every pet: the Kitchen and back; the Adoption Center (the pets stay out of it) and back.
         trips = []

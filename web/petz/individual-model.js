@@ -129,8 +129,13 @@ async function loadDefinition(breedId, adult, juvenile, selection, signal) {
   return { base, pixels, textureSources, rawResources: resources, nativeAddedPoseMetadata };
 }
 
+// actorRotation ({yaw, pitch, roll, tilt} in 1/256 of a turn, the tilt numeric) turns every frame as the game turns an
+// actor (texture-body.js prepareBodyModel actorRotations, one per frame): the scaled coordinates are turned before
+// their signed-short store, and coats, eye bases and paintballs turn with them, so the eye pass draws at any turn.
+// The frames carry the turn; such a renderer is drawn at camera angle 0.
 export function individualRenderer(base, pixels, age, fatness, trace = null,
-  { eyelids = null, gaze = null, eyeBallStates = null, depthOrder = false, shading = false, textureSources = null } = {}) {
+  { eyelids = null, gaze = null, eyeBallStates = null, depthOrder = false, shading = false, textureSources = null,
+    actorRotation = null } = {}) {
   if (typeof depthOrder !== "boolean") {
     throw new Error("Individual native depth order requires an explicit boolean option.");
   }
@@ -140,6 +145,7 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
     attachments: true, projections: true, moves: true, head: true, extensions: true,
     legs: true, ears: true, feet: true, sizes: true, scales: true, ageAnatomy: true, age, fatness,
     nativeAddedPoseMetadata: source?.nativeAddedPoseMetadata ?? null,
+    actorRotations: actorRotation === null ? null : base.frames.map(() => actorRotation),
   });
   const geometry = trace ? prepareTraceModel(model, trace) : model;
   const ordered = depthOrder ? prepareNativeDepthOrder(geometry) : geometry;

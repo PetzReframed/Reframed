@@ -1,4 +1,5 @@
-"""The size grip of the port's popup windows on the production page, with real mouse input, in headless Edge.
+"""The size grip of the port's popup windows and of the original dialogs a menu opens, on the production page, with
+real mouse input, in headless Edge.
 
 At 1200 by 900 pixels each window below is opened and its grip (the bottom-right corner, browser-window-resize.js) is
 dragged three times: 120 pixels right and 90 down, far up and left, then far right and down. The window must
@@ -7,8 +8,15 @@ dragged three times: 120 pixels right and 90 down, far up and left, then far rig
 - shrink back to its opening size and no further (the Help viewer to its own minimum, 320 by 240);
 - stop at the game area's right and bottom edges.
 Windows: Options > Keybind Options (a footer), Behavior Options (its goal list), Debug Options (its diagnostics),
-Tools > Breed... (its Refresh and Help row), File > Local Files... (its two lists) and the Help viewer's topic window.
-General Options, the original game's own dialog, has no grip; below 1056 pixels (phone mode) the grip is not shown.
+Tools > Breed... (its Refresh and Help row), File > Local Files... (its two lists), the Help viewer's topic window and
+Help > Report a Bug... ("What happened?" takes the added height; the dialog is not centred again while it is resized).
+The original game's dialogs that a menu opens resize by the rule of their templates (browser-classic-dialog-layout.js
+classicTemplateReflow), dragged by 120 and 90 and back: Options > General Options keeps OK, Cancel and Help at the
+same distance from its bottom edge and in their columns, and every other control, the port's groups included, in its
+place; Help > About... gives the added height to its credits list and to the "Petz 5 Original" frame around it, and
+keeps the Version line and OK below it at the bottom edge. A move by the caption after the resize keeps the new size
+(the dialog's window rectangle has it), and the drag back puts every control at its template place.
+Below 1056 pixels (phone mode) the grip is not shown.
 --runtime main pins the main thread; the default is the worker runtime.
 """
 import argparse
@@ -21,10 +29,12 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import start, menu, open_general, control, DIALOG
+from tests.petz.check_browser_native_help_menu import help_menu
 from tests.petz.native_application_context import application_worker
 
 ROOT = Path(__file__).parents[2]
 OUT = ROOT / 'local' / 'window-resize'
+GAME = '[aria-label="Petz game"]'
 # A window: its box, its grip's centre and display, its area's box (the element it stays inside), the heights of its
 # shown growing lists, and its footer: whether it is wholly inside its scroll area, and the room between its bottom and
 # the bottom of that area's content box.
@@ -33,10 +43,23 @@ MEASURE = """([s,a])=>{const d=document.querySelector(s),r=d.getBoundingClientRe
  return{rect:[r.left,r.top,r.width,r.height],grip:g?[g.left+g.width/2,g.top+g.height/2,getComputedStyle(grip).display]:null,area:[ar.left,ar.top,ar.right,ar.bottom],
   grow:[...d.querySelectorAll('[data-window-grow]')].filter(e=>e.offsetHeight).map(e=>e.getBoundingClientRect().height),
   footer:f?{inView:f.top>=b.top-0.5&&f.bottom<=b.bottom+0.5,room:b.bottom-parseFloat(getComputedStyle(box).paddingBottom)-f.bottom}:null};}"""
+# A window laid out from a dialog template: its box, its grip, its area's right and bottom edges, and the boxes of the
+# named controls (data-native-control-id) and of the first element each selector names, all in page pixels.
+TEMPLATE = """([s,a,ids,more])=>{const d=document.querySelector(s),box=e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.width,r.height];},grip=d.querySelector(':scope>[data-window-grip]'),g=grip?.getBoundingClientRect(),ar=document.querySelector(a).getBoundingClientRect();
+ return{rect:box(d),grip:g?[g.left+g.width/2,g.top+g.height/2,getComputedStyle(grip).display]:null,area:[ar.right,ar.bottom],controls:ids.map(id=>box(d.querySelector(`[data-native-control-id="${id}"]`))),more:more.map(m=>box(d.querySelector(m)))};}"""
 
 
 def drag(page, at, dx, dy):
     page.mouse.move(at[0], at[1]); page.mouse.down(); page.mouse.move(at[0] + dx, at[1] + dy, steps=8); page.mouse.up(); page.wait_for_timeout(150)
+
+
+def settle(page, look, done, what):
+    """Measures until done(measured): a worker runtime's DOM writes reach the page asynchronously."""
+    for _ in range(80):
+        measured = look()
+        if done(measured): return measured
+        page.wait_for_timeout(100)
+    raise AssertionError((what, look()))
 
 
 def resize(page, selector, name, area=None, minimum=None):
@@ -67,6 +90,54 @@ def resize(page, selector, name, area=None, minimum=None):
     drag(page, small['grip'], 2000, 2000); most = out['most'] = look()
     r = most['rect']; assert r[0] + r[2] <= right + 1 and r[1] + r[3] <= bottom + 1, (name, 'inside the area', out)
     assert r[2] >= grown['rect'][2] - 1 and r[3] >= grown['rect'][3] - 1, (name, 'grew', out)
+    page.screenshot(path=str(OUT / f'{name}.png'))
+    return out
+
+
+def template_resize(page, selector, name, bottom=(), panes=(), kept=(), grow=(), still=()):
+    """Drags the grip of a window laid out from a template by (120, 90): the controls in bottom keep their distance from
+    the bottom edge and their place across, the panes take the added height from the same top, the controls in kept
+    and the elements still names stay, the elements grow names take the added height. Then the caption moves the window
+    and its size stays; then the grip takes it back to its opening size, every control at its template place."""
+    ids = [*bottom, *panes, *kept]
+    look = lambda: page.evaluate(TEMPLATE, [selector, GAME, ids, [*grow, *still]])
+    at = lambda measured, id: measured['controls'][ids.index(id)]
+    near = lambda a, b, limit=1: all(abs(p - q) <= limit for p, q in zip(a, b))
+    first = look(); out = {'opened': first}
+    assert first['grip'] and first['grip'][2] != 'none', (name, first)
+    left, top, width, height = first['rect']; right, low = first['area']
+    want = [min(width + 120, right - left), min(height + 90, low - top)]
+    drag(page, first['grip'], 120, 90)
+    grown = out['grown'] = settle(page, look, lambda m: near(m['rect'][2:], want, 1.5), (name, 'size', want))
+    assert near(grown['rect'][:2], [left, top]), (name, 'corner', out)
+    added = grown['rect'][3] - height
+    edge = lambda measured, box: measured['rect'][1] + measured['rect'][3] - box[1]
+    for id in bottom:
+        a, b = at(first, id), at(grown, id)
+        assert abs(edge(first, a) - edge(grown, b)) <= 1 and abs(a[0] - b[0]) <= 1 and near(a[2:], b[2:]), (name, id, 'bottom', out)
+    for id in panes:
+        a, b = at(first, id), at(grown, id)
+        assert near(a[:3], b[:3]) and abs(b[3] - a[3] - added) <= 1.5, (name, id, 'pane', out)
+    for id in kept:
+        assert near(at(first, id), at(grown, id)), (name, id, 'kept', out)
+    for i, element in enumerate(grow):
+        a, b = first['more'][i], grown['more'][i]
+        assert near(a[:3], b[:3]) and abs(b[3] - a[3] - added) <= 1.5, (name, element, 'grows', out)
+    for i, element in enumerate(still, start=len(grow)):
+        assert near(first['more'][i], grown['more'][i]), (name, element, 'still', out)
+    # The caption moves the larger window and its size stays: the dialog's window rectangle has the new size.
+    caption = page.locator(selector + ' > .nd-caption').bounding_box()
+    sx, sy = caption['x'] + 24, caption['y'] + caption['height'] / 2
+    page.mouse.move(sx, sy); page.mouse.down(); page.mouse.move(sx - 40, sy - 30, steps=5); page.mouse.up()
+    settle(page, look, lambda m: not near(m['rect'][:2], grown['rect'][:2]), (name, 'moved'))
+    page.wait_for_timeout(300); moved = out['moved'] = look()
+    assert near(moved['rect'][2:], grown['rect'][2:]), (name, 'a move keeps the size', out)
+    # Back to the opening size and no further: every control at its template place in the window again.
+    drag(page, moved['grip'], -2000, -2000)
+    small = out['shrunk'] = settle(page, look, lambda m: near(m['rect'][2:], [width, height], 1.5), (name, 'opening size'))
+    inside = lambda measured, box: [box[0] - measured['rect'][0], box[1] - measured['rect'][1], *box[2:]]
+    for id in ids:
+        assert near(inside(first, at(first, id)), inside(small, at(small, id))), (name, id, 'back', out)
     page.screenshot(path=str(OUT / f'{name}.png'))
     return out
 
@@ -104,10 +175,22 @@ def run(browser, origin, runtime):
         topic = '[data-help-viewer=true] > .nd-window:not([data-help-topics])'
         out['help'] = resize(page, topic, 'help', area='[data-help-viewer=true]', minimum=[320, 240])
         viewer.get_by_label('Close', exact=True).click(); viewer.wait_for(state='hidden', timeout=15000)
-        # The original game's own dialog keeps its size: no grip.
-        open_general(page); page.locator(DIALOG).wait_for(state='visible', timeout=60000)
-        out['generalGrip'] = page.evaluate("s=>document.querySelector(s).querySelector('[data-window-grip]')!==null", DIALOG); assert out['generalGrip'] is False, out
+        # Help > Report a Bug...: "What happened?" takes the added height, inside the game area.
+        page.get_by_role('menubar').get_by_role('menuitem', name='Help', exact=True).click(); page.get_by_role('menuitem', name='Report a Bug...', exact=True).click()
+        bug = 'dialog[data-bug-report]'; page.locator(bug).wait_for(state='visible', timeout=60000); page.wait_for_timeout(300)
+        out['bugReport'] = resize(page, bug, 'bug-report', area=GAME); assert len(out['bugReport']['opened']['grow']) == 1, out['bugReport']
+        page.keyboard.press('Escape'); page.locator(bug).wait_for(state='detached', timeout=15000)
+        # The original game's General Options: OK, Cancel and Help stay at its bottom edge; the template's Play Scenes
+        # group and Reset (inside its group box), and the port's groups, stay where they are.
+        open_general(page); page.locator(DIALOG).wait_for(state='visible', timeout=60000); page.wait_for_timeout(500)
+        out['generalOptions'] = template_resize(page, DIALOG, 'general-options', bottom=[1, 2, 9], kept=[1030, 1139], still=['[data-port-general-options] [data-options-group]'])
         control(page, 2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        # About: the credits list takes the added height and so does the "Petz 5 Original" frame around it; the Version
+        # line and OK below it keep their distance from the bottom edge; the port's own box above stays.
+        about = '[data-native-dialog-id="129"]'
+        help_menu(page, r'^About\.\.\.$'); page.locator(about).wait_for(state='visible', timeout=60000); page.wait_for_timeout(500)
+        out['about'] = template_resize(page, about, 'about', bottom=[1, 165], panes=[1079], grow=['[data-port-about] [data-window-grow]'], still=['[data-port-about-list]'])
+        page.locator(f'{about} [data-native-control-id="1"]').click(); page.locator(about).wait_for(state='detached', timeout=60000)
         # Phone mode keeps its own layout: with the page narrower than 1056 pixels the grip is not shown.
         menu(page, '^Keybind Options'); page.locator('[data-browser-options="keybind"]').wait_for(state='visible', timeout=60000); busy('keybind')
         page.set_viewport_size({'width': 700, 'height': 600}); page.wait_for_timeout(500)

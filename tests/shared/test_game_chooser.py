@@ -30,9 +30,12 @@ from server.shared.runtime_config import MAX_PETS_CAP_DEFAULT, MAX_PETS_LIMIT
 from server.shared.changelog import GAME_ROUTES, game_root
 from server.shared.public_url import with_public_url
 from server.petz.runtime_assets import RuntimeAssets
-from server.shared.server import CHOOSER_STATIC, STATIC, WEB_ROOT, PetzHTTPServer, handler_for
+from server.shared.server import CHOOSER_STATIC, ODDBALLZ_HELP_PAGE, STATIC, WEB_ROOT, PetzHTTPServer, handler_for
 
 ROOT = Path(__file__).resolve().parents[2]
+# The pages of Oddballz's book of the Help (web/oddballz/content/help/<name>.md, named by its listed contents.json): one
+# pattern answers them all (ODDBALLZ_HELP_PAGE), only with the chooser on, as Petz 5's /content/help/<name>.md are read.
+HELP_PAGES = tuple(sorted('/' + path.relative_to(WEB_ROOT).as_posix() for path in (WEB_ROOT / 'oddballz' / 'content' / 'help').glob('*.md')))
 PUBLIC = 'https://reframed.example'
 VARIANTS = ('development', 'prepared', 'production', 'production-prepared', 'production-release')
 ABSENT = '/no-such-address/'
@@ -215,7 +218,17 @@ class RouteTableTests(unittest.TestCase):
         # (server/shared/changelog.py), which is answered only with the chooser on, as the page is.
         notes = {path.relative_to(WEB_ROOT).as_posix() for path in game_root('oddballz').iterdir()}
         self.assertTrue(notes and notes < files)
-        self.assertEqual({str(name) for name, _ in CHOOSER_STATIC.values()}, files - notes)
+        # Nor are the pages of Oddballz's book of the Help (HELP_PAGES): the pattern answers every Markdown file of their
+        # folder, and no other file of the two folders; the deployment lets exactly those addresses through.
+        pages = {name for name in files if ODDBALLZ_HELP_PAGE.fullmatch('/' + name)}
+        self.assertTrue(HELP_PAGES)
+        self.assertEqual({'/' + name for name in pages}, set(HELP_PAGES))
+        for route in HELP_PAGES:
+            self.assertTrue(allowed_get(route), route)
+        for route in ('/oddballz/content/help/../index.html', '/oddballz/content/help/sub/page.md', '/oddballz/content/help/Page.md',
+                      '/oddballz/content/help/page.json', '/oddballz/content/page.md'):
+            self.assertFalse(ODDBALLZ_HELP_PAGE.fullmatch(route) or allowed_get(route), route)
+        self.assertEqual({str(name) for name, _ in CHOOSER_STATIC.values()}, files - notes - pages)
         self.assertNotIn(GAME_ROUTES['oddballz'], STATIC)
         self.assertTrue(allowed_get(GAME_ROUTES['oddballz']))
         self.assertEqual((CHOOSER_STATIC[GAMES_PAGE][0], CHOOSER_STATIC[ODDBALLZ_PAGE][0]), ('games/index.html', 'oddballz/index.html'))
@@ -237,7 +250,7 @@ class OffTests(unittest.TestCase):
                 get, _ = served(variant, False)
                 absent = get(ABSENT)
                 self.assertEqual((absent[0], absent[2]), (404, b'{"error": "Not found"}'))
-                for route in [*CHOOSER_STATIC, *NOWHERE, *SLASHLESS, GAMES_PAGE + '?runtime=main', *BUNDLE_ROUTES, BUNDLE_ROUTES[1] + '?nostore', GAME_ROUTES['oddballz']]:
+                for route in [*CHOOSER_STATIC, *HELP_PAGES, *NOWHERE, *SLASHLESS, GAMES_PAGE + '?runtime=main', *BUNDLE_ROUTES, BUNDLE_ROUTES[1] + '?nostore', GAME_ROUTES['oddballz']]:
                     self.assertEqual(get(route), absent, route)
                     self.assertEqual(get(route, Accept_Encoding='gzip', If_None_Match='*'), absent, route)
 
@@ -352,6 +365,11 @@ class OnTests(unittest.TestCase):
                         # Pages, modules, style sheets and icons are kept by the browser and revalidated by their hash.
                         self.assertEqual((headers['Cache-Control'], headers['ETag']), ('no-cache', '"' + sha256(body).hexdigest() + '"'), route)
                         self.assertEqual(get(route, If_None_Match=headers['ETag'])[::2], (304, b''))
+                for route in HELP_PAGES:
+                    status, headers, body = get(route)
+                    self.assertEqual((status, body, headers['Content-Type']), (200, (WEB_ROOT / route[1:]).read_bytes(), 'text/markdown; charset=utf-8'), route)
+                    self.assert_isolated(headers)
+                self.assertEqual(get('/oddballz/content/help/no-such-page.md')[0], 404)
                 absent = get(ABSENT)
                 for route in NOWHERE:
                     self.assertEqual(get(route), absent, route)

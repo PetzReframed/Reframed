@@ -8,7 +8,9 @@ may be made: the preview is drawn from the game's own resources (web/petz/editor
 1. The preview drawn: the parts listed, the canvas painted, no preview error.
 2. Selection: a click on a ball selects it, a Ctrl-drag box selects several, Visible head selects the head and Clear
    empties the selection.
-3. The views: back, left, right and 3/4 turn the view and Reset view brings it back, none of them in the history.
+3. The views: back, left, right and 3/4 turn the view, Pitch and Roll turn it further (a view no preset names), each
+   drawn without a preview error with the eyes in every view, and Reset view brings it back; none of them in the
+   history.
 4. Hiding and locking in the view only (the canvas keys H and K): the state line counts them, the file and its history
    stay as they were.
 5. The context menu: by a right-click on a ball (its title names the ball), moved through with the arrow keys and closed
@@ -39,6 +41,8 @@ SCAN="()=>{const c=document.getElementById('visual-canvas'),r=c.getBoundingClien
  "const m=/^Ball (\\d+)( \\|)?/.exec(hover.textContent);if(m)hits.push({x,y,id:Number(m[1]),overlap:Boolean(m[2])});}return hits;}"
 PAINTED="()=>{const c=document.getElementById('visual-canvas'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i])n++;return n;}"
 TEXT="id=>document.getElementById(id).textContent"
+# A view slider moved as a drag moves it: its value set and its input event sent.
+SLIDE="([id,value])=>{const e=document.getElementById(id);e.value=value;e.dispatchEvent(new Event('input',{bubbles:true}));}"
 
 def run(a):
  built=build_pets(a.out/'pets','maleCat');files=[row['file'] for row in built];name=built[0]['name']
@@ -89,12 +93,19 @@ def run(a):
   page.locator('#visual-select-head').click();head=page.evaluate(TEXT,'visual-selection-info');assert ',' in head.split('.')[0],head
   page.locator('#visual-select-clear').click();assert page.evaluate(TEXT,'visual-selection-info').startswith('No parts selected'),'cleared'
   assert history()==start;save('selection')
-  # 3. The views turn the pet and never enter the history.
+  # 3. The views turn the pet and never enter the history; each is a renderer of its own, drawn with the eyes.
+  def view_drawn(label):
+   assert page.evaluate(PAINTED)>2000,label
+   assert page.locator('#visual-error').is_hidden(),(label,page.locator('#visual-error').text_content())
   for view,angle in (('back','180'),('left','-90'),('right','90'),('three-quarter','45')):
    page.locator('#visual-view').select_option(view);assert page.locator('#visual-angle').input_value()==angle,(view,page.locator('#visual-angle').input_value())
-   assert page.evaluate(PAINTED)>2000,view
+   view_drawn(view)
   page.screenshot(path=str(a.out/'three-quarter.png'))
-  page.locator('#visual-fit').click();assert page.locator('#visual-angle').input_value()=='0';assert history()==start;save('views')
+  page.evaluate(SLIDE,['visual-pitch','30']);view_drawn('pitch');page.evaluate(SLIDE,['visual-roll','-40']);view_drawn('roll')
+  assert page.locator('#visual-view').input_value()=='custom',page.locator('#visual-view').input_value()
+  page.screenshot(path=str(a.out/'pitch-roll.png'))
+  page.locator('#visual-fit').click()
+  assert [page.locator(f'#visual-{id}').input_value() for id in ('angle','pitch','roll')]==['0','0','0'];view_drawn('reset');assert history()==start;save('views')
   # 4. Hide and lock in the view only, with the canvas's own keys (H, K).
   page.mouse.click(hit['x'],hit['y']);page.keyboard.press('h')
   assert page.evaluate(TEXT,'visual-view-state').startswith('1 hidden in view | 0 locked'),page.evaluate(TEXT,'visual-view-state')

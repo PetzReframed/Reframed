@@ -199,9 +199,11 @@ class OddballzImageTests(unittest.TestCase):
     def test_enabled_checks_resource_bytes_and_egg_ownership(self):
         payload = b'fixture header'
         digest = hashlib.sha256(payload).hexdigest()
-        help_bytes = b'fixture manual'
+        converted = {'format': 'petz-help-v1', 'source': {'hlp': {'name': 'ODDZHELP.HLP', 'size': probe.HELP_SIZE, 'sha256': probe.HELP_SHA}},
+                     'topics': [{'title': 'Oddballz Online Help'}], 'bitmaps': [{'name': 'bm0', 'jxl': 'UFpKWA=='}]}
+        help_bytes = json.dumps(converted).encode()
         help_sha = hashlib.sha256(help_bytes).hexdigest()
-        help_key = 'help/ODDZHELP.HLP'
+        help_key = probe.HELP_ITEM
         help_row = dict(file=help_sha+'.bin', size=len(help_bytes), sha256=help_sha, source={'disk':'ODDZHELP.HLP'})
         installed = [{'code': code, 'tray': tray, 'slot': slot} for code, (tray, slot) in probe.EGGS.items()]
         self.assertEqual(len(installed), 13)
@@ -232,8 +234,7 @@ class OddballzImageTests(unittest.TestCase):
         routes[probe.BUNDLE+brain_sha+'.bin'] = ('application/octet-stream', brain_bytes)
         grub_bytes = b'fixture food script'
         grub_sha = hashlib.sha256(grub_bytes).hexdigest()
-        with patch.multiple(probe, HEADER_SHA=digest, HEADER_SIZE=len(payload), HELP_SHA=help_sha,
-                            HELP_SIZE=len(help_bytes), GRUB_SHA=grub_sha, GRUB_SIZE=len(grub_bytes),
+        with patch.multiple(probe, HEADER_SHA=digest, HEADER_SIZE=len(payload), GRUB_SHA=grub_sha, GRUB_SIZE=len(grub_bytes),
                             BRAIN_SHA=brain_sha, BRAIN_SIZE=len(brain_bytes)):
             with self.assertRaisesRegex(ValueError, 'food catalog'):
                 probe.check('enabled', get)
@@ -284,10 +285,22 @@ class OddballzImageTests(unittest.TestCase):
             manifest['files'][help_key] = {**help_row, 'source': {'disk':'another.hlp'}}
             with self.assertRaisesRegex(ValueError, 'ODDZHELP.HLP'):
                 probe.check('enabled', get)
-            manifest['files'][help_key] = help_row
-            routes[probe.BUNDLE+help_sha+'.bin'] = ('application/octet-stream', help_bytes[::-1])
+            manifest['files'][help_key] = {**help_row, 'packet': 'start'}
             with self.assertRaisesRegex(ValueError, 'ODDZHELP.HLP'):
                 probe.check('enabled', get)
+            manifest['files'][help_key] = help_row
+            routes[probe.BUNDLE+help_sha+'.bin'] = ('application/octet-stream', help_bytes[::-1])
+            with self.assertRaisesRegex(ValueError, 'Served Help'):
+                probe.check('enabled', get)
+            # The served Help names the disk's file and carries no bitmap, only JPEG XL packages.
+            for change in [{'source': {'hlp': {**converted['source']['hlp'], 'size': 1}}}, {'bitmaps': [{'name': 'bm0', 'data': 'Qk0='}]}, {'topics': []}]:
+                changed = json.dumps({**converted, **change}).encode()
+                changed_sha = hashlib.sha256(changed).hexdigest()
+                manifest['files'][help_key] = {**help_row, 'file': changed_sha+'.bin', 'size': len(changed), 'sha256': changed_sha}
+                routes[probe.BUNDLE+changed_sha+'.bin'] = ('application/octet-stream', changed)
+                with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'converted with its pictures'):
+                    probe.check('enabled', get)
+            manifest['files'][help_key] = help_row
             routes[probe.BUNDLE+help_sha+'.bin'] = ('application/octet-stream', help_bytes)
             for replacement in [('application/octet-stream', payload[::-1]), ('text/html', payload)]:
                 routes[probe.BUNDLE+digest+'.bin'] = replacement
@@ -346,7 +359,7 @@ class OddballzImageTests(unittest.TestCase):
 
         probe.check('disabled', absent)
         self.assertEqual(paths, ['/games/', '/oddballz/', probe.BUNDLE+'manifest.json',
-                                 probe.BUNDLE+probe.HEADER_SHA+'.bin', probe.BUNDLE+probe.HELP_SHA+'.bin',
+                                 probe.BUNDLE+probe.HEADER_SHA+'.bin',
                                  probe.BUNDLE+probe.GRUB_SHA+'.bin', probe.BUNDLE+probe.BRAIN_SHA+'.bin'])
         for status in (200, 302, 403, 500):
             with self.subTest(status=status), self.assertRaisesRegex(ValueError, 'expected 404'):

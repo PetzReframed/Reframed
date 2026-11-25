@@ -6,6 +6,10 @@
     },
     {
       "type": "tweak",
+      "message": "Help Topics, the Help's Contents, Index and Find window, can now be resized by the grip in its bottom-right corner, as the Help window can. Esc now closes the Help too: in Help Topics it does what Cancel does, and in the Help window what its X does."
+    },
+    {
+      "type": "tweak",
       "message": "The browser version's own windows no longer have a Close button beside the X in their title bar: the X and Esc close Sound Options, Keybind Options, Voice Commands, Cheat Options, Debug Options, About Host, Breed, the Editor's window, Mods, Local Files, the Picture Gallery and the Music Box window. In Sound Options and Keybind Options the X and Esc keep your changes, as Close did, and Cancel still puts them back. Restore keeps its Close. Once a bug report is sent, its Cancel button goes and the X closes the window."
     },
     {
@@ -22,7 +26,23 @@
     },
     {
       "type": "add",
-      "message": "The browser version's own windows can be resized: drag the grip in their bottom-right corner, as in the Help window. Lists take the extra room and the buttons stay at the bottom; a window never gets smaller than it opened. This covers Sound, Keybind, Hosts, Behavior, Cheat and Debug Options, Tools > Breed... and the Editor's window, Voice Commands, Mods, About Host, Local Files, the Picture Gallery and the Music Box window. The game's own dialogs keep their size."
+      "message": "Every window the menus open can now be resized, and so can Petz Photo and Postcards: drag the grip in the bottom-right corner, as in the Help window. Lists and text boxes take the extra room and the buttons stay at the bottom; a window never gets smaller than it opened. This covers the game's own General Options, About, About Area, Petz Photo, Postcards and startup pages (the Welcome page too), and the browser version's Sound, Keybind, Hosts, Behavior, Cheat and Debug Options, Tools > Breed... and the Editor's window, Voice Commands, Mods, About Host, Licence, Report a Bug, Backup, Restore, Local Files, the Picture Gallery and the Music Box window. Messages and questions keep their size."
+    },
+    {
+      "type": "tweak",
+      "message": "The calm window for errors the game recovers from also opens when Options > Game Speed cannot pause or resume the game, when the drawing worker that draws a pet's extra in-between pictures stops with an error (the game then draws them itself), and when the start cannot leave the other rooms for later and loads them all straight away."
+    },
+    {
+      "type": "fix",
+      "message": "Two dogz can play catch with each other again: the game stopped as soon as one sat down to wait for the other's throw, and again when a dog caught a ball, a chew toy, a flying disk or a bone. Two petz nipping at each other in play could stop the game the same way; that is fixed too."
+    },
+    {
+      "type": "fix",
+      "message": "The game could now and then stop, or show an error report, with \"Released or unknown page object handle.\" just after one of its windows closed, such as the loading picture when the game starts; a slow phone or a busy computer made it more likely. This is fixed."
+    },
+    {
+      "type": "add",
+      "message": "The pet editor (Tools > Editor...) has Pitch and Roll sliders beside Turn, so you can look at your Petz from above, from below and from every side. The pet is turned the way the game turns it, and its eyes are now drawn in every view, not only from the front."
     }
   ]
 }

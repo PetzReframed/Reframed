@@ -7,10 +7,10 @@ from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 ROOT=Path(__file__).parents[2]
 SETUP=r"""async()=>{
- const {createBrowserHelpViewer}=await import('/petz/browser-help-viewer.js'),{createBrowserOpenFilePicker}=await import('/petz/browser-open-file-picker.js'),{createBrowserI18n}=await import('/shared/browser-i18n.js');
+ const {createBrowserHelpViewer}=await import('/shared/browser-help-viewer.js'),{PETZ_HELP}=await import('/petz/browser-help-content.js'),{createBrowserOpenFilePicker}=await import('/petz/browser-open-file-picker.js'),{createBrowserI18n}=await import('/shared/browser-i18n.js');
  const workspace=document.createElement('main');Object.assign(workspace.style,{position:'relative',width:'1024px',height:'768px'});document.body.append(workspace);
  const topic=title=>({title,nonScroll:[],body:[],prev:null,next:null});
- window.viewer=createBrowserHelpViewer({container:workspace,load:async()=>({title:'Authored {title}',defaultTopic:0,fonts:[],topics:[topic('Alpha'),topic('Beta')],contents:[{level:1,text:'Alpha',topic:0}],keywords:[{text:'Shared keyword',topics:[0,1]}]})});
+ window.viewer=createBrowserHelpViewer({container:workspace,game:PETZ_HELP,load:async()=>({title:'Authored {title}',defaultTopic:0,fonts:[],topics:[topic('Alpha'),topic('Beta')],contents:[{level:1,text:'Alpha',topic:0}],keywords:[{text:'Shared keyword',topics:[0,1]}]})});
  window.prints=[];window.print=()=>prints.push([...document.querySelectorAll('[data-help-print-topic]')].map(e=>Number(e.dataset.helpPrintTopic)));
  await viewer.request({file:'Petz5.hlp',command:9});
  window.picker=createBrowserOpenFilePicker({container:document.body,i18n:createBrowserI18n({messages:{'filePicker.open':'Choose test','filePicker.cancel':'Abort test'}})});

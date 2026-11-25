@@ -162,7 +162,7 @@ def main():
     out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
     sources={'native-host-saved-objects.js':loader_source(),'browser-native-application.js':observe_checkpoint_source((ROOT/'web/petz/browser-native-application.js').read_text(encoding='utf-8')).encode('utf-8')}
     helpers=['check_browser_native_south_seas_contained_theme.py','check_browser_native_family_mode_upgrade.py','check_browser_native_room_daynight.py','check_browser_native_options.py','check_browser_native_goto.py','check_browser_native_cleanup.py','check_browser_native_held_toy_position.py','check_browser_native_garden.py','check_browser_native_flower_seeds.py','native_application_context.py','native_checkpoint_options.py']
-    paths=list((ROOT/'web').rglob('*.js'))+[Path(__file__)]+[ROOT/'tests'/n for n in helpers]
+    paths=list((ROOT/'web').rglob('*.js'))+[Path(__file__)]+[ROOT/'tests'/'petz'/n for n in helpers]
     original=Path(os.environ.get('PETZ_GAME_DIR',''));paths += [original/'Petz 5.exe'] if (original/'Petz 5.exe').exists() else []
     paths += [original/'Resource'/n for n in ['Area/Salon.env','Toyz/Sponge.toy','Toyz/Blue Dog Brush.toy','Toyz/Wicker Basket.toy']]
     hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}

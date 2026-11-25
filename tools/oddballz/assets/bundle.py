@@ -13,6 +13,8 @@ manifest.json (FORMAT) lists every item by name; an item is one content-addresse
 - a voice (cat-waves/<CODE>/voice, cat-waves/common; _voice_item) is the rest of what a creature's sound list names,
   many sounds joined in one item that the page reads when that egg is taken out: its row has "voice" (how many
   sounds, their WAV bytes in all), and the item starts with its own list of them.
+- the help (help/oddballz-help.json) is the help file converted for the Help viewer both games share, each picture
+  the package of the tree's JPEG XL picture of it (_help_packet); the help file itself does not travel.
 - everything else (frame tables, the palette's text) travels as it is.
 "eggs" lists the eggs of the crate, each with its TAG (name, tray and slot, counted from 1 as the TAG does) and its
 filmstrip: the seven of the retail disk and then, in the playpen that is served (include_food), the six downloadable
@@ -41,6 +43,7 @@ page gets (the bitmap, the WAV file, the resource), which the page checks when i
 
 from __future__ import annotations
 
+import base64
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -50,7 +53,9 @@ import struct
 import subprocess
 import tempfile
 
+from server.oddballz.help import HELP_FILE, HELP_ITEM, HELP_TREE, convert_oddballz_help
 from server.oddballz.win16 import dialog_bytes, strings_bytes
+from server.petz.assets import AssetError
 
 from tools.petz.assets.pictures import expand, palettes
 from tools.petz.assets.kinds import state_names
@@ -338,6 +343,26 @@ def _program_bitmap(tree, entries, picture, key, number):
     entry = found[0]
     picture(key, tree / 'program' / path, entry['picture'],
             source={'module':'program','type':2,'name':number,'path':path,'size':entry['size'],'sha256':entry['sha256']})
+
+
+def _help_packet(tree: Path, row: dict, data: bytes, table: dict) -> bytes:
+    """The help as the page reads it (web/oddballz/bundle.js loadOddballzHelp): the help file converted
+    (server/oddballz/help.py), each picture's BMP ("data") given way to the package of the tree's picture recorded for
+    it in the help file's row ("jxl", base64; extract.py help_pictures), as in Petz 5's help packet
+    (tools/petz/bundle_jxl.py help_pictures). The page rebuilds each BMP and checks its SHA-256."""
+    try:
+        value = convert_oddballz_help(data)
+    except AssetError as error:
+        raise TreeError(f'The Oddballz Help file does not convert ({error})') from error
+    held = {item['sha256']: item for item in row.get('pictures', ())}
+    for picture in value['bitmaps']:
+        bitmap = base64.b64decode(picture.pop('data'), validate=True)
+        item = held.get(sha256(bitmap).hexdigest())
+        if item is None or not (tree / item['file']).is_file():
+            raise TreeError(f"The tree holds no picture of the help's {picture['name']}: python -m tools.oddballz.assets "
+                            "pictures --jxl-tools DIR stores them")
+        picture['jxl'] = base64.b64encode(package(expand(item['picture'], table), (tree / item['file']).read_bytes())).decode('ascii')
+    return json.dumps(value, separators=(',', ':')).encode('utf-8')
 
 
 def _photo_pictures(tree: Path) -> list:
@@ -743,16 +768,15 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
                         raise TreeError(f'{code} has no transformation texture {stem}')
         filmstrip("filmstrips/RBUL", "common/base", "RBUL")
         filmstrip("filmstrips/QURK", "common/base", "QURK")
-        help_path = 'help/ODDZHELP.HLP'
-        help_rows = [row for row in index['files'] if row.get('tree') == help_path]
+        help_rows = [row for row in index['files'] if row.get('tree') == HELP_TREE]
         if help_rows:
             row, = help_rows
-            if row.get('install') != 'ODDZHELP.HLP' or row.get('source') != {'disk': 'ODDZHELP.HLP'}:
+            if row.get('install') != HELP_FILE or row.get('source') != {'disk': HELP_FILE}:
                 raise TreeError('Invalid original Oddballz Help file source')
-            data = (tree / help_path).read_bytes()
+            data = (tree / HELP_TREE).read_bytes()
             if len(data) != row['size'] or sha256(data).hexdigest() != row['sha256']:
                 raise TreeError('Invalid original Oddballz Help file bytes')
-            put(help_path, data, source=row['source'])
+            put(HELP_ITEM, _help_packet(tree, row, data, table), source=row['source'])
         # 11b0:05d4 enumerates the installed Songs directory. The fourth
         # loose WAV has one more byte than the identically named DLL entry.
         for number in range(1, 5):

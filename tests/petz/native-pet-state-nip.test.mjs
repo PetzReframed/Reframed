@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativePetStateNip} from '../../web/petz/native-pet-state-nip.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 
 // Nip States 76/77 (52e940/52edc0) with Pet+5b0/+5b4/+5b8 hooked or direct.
 function fixture({own=0x30,peer=0x4d,returns={},draws=[]}={}){
@@ -24,6 +26,15 @@ test('state76 entry looks at the peer, chooses through +5b0 and leans 0x61 when 
 test('state76 update: a standing peer in 0x4c moves the initiator to 0x4d; any other peer state ends the nip',()=>{
  const f=fixture({peer:0x4c});f.api.execute(f.actor,0,0,76);assert.deepEqual(slots(f),[0x84,0xbc]);assert.deepEqual(f.states,[0x4d]);
  const g=fixture({peer:0x30});g.api.execute(g.actor,0,0,76);assert.deepEqual(g.events,[['own',0x5b4,1]]);
+});
+test('state76 reads a peer built in the runtime\'s memory through its embedded state machine',()=>{
+ // Such a pet owns its state machine at +3d00 as actor.stateMachine; the execution record's +3d00 is the pointer
+ // slot of the machine's first word (its table). Read there, the nip found no table and stopped the game.
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),built=state=>{
+  const pet=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');
+  pet.execution.field0={address:0x5b92d8};pet.stateMachine.field0={address:0x5b9270};pet.stateMachine.field4=state;return pet;};
+ const f=fixture();f.s.field4b1c=built(0x4c);f.api.execute(f.actor,0,0,76);assert.deepEqual(f.states,[0x4d]);
+ const g=fixture();g.s.field4b1c=built(0x30);g.api.execute(g.actor,0,0,76);assert.deepEqual(g.events,[['own',0x5b4,1]]);
 });
 test('state76 marks completion by action and switches to 0x4e on an unpaired 25% roll',()=>{
  const f=fixture({peer:0x4d,returns:{0x5b0:0x102},draws:[200,200,40]});f.s.field4b30=0xfe;f.s.field4b8c=1;f.s.field4b68=2;f.api.execute(f.actor,0,0,76);
@@ -67,7 +78,9 @@ test('Pet+5b4 52f4e0 runs once per nip and ends the goal with3 only when asked',
 test('facing away moves the peer off its +3b7c link and links the nipping pet with code2',async()=>{
  const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js'),{createNativeActorStorage}=await import('../../web/petz/native-actor-storage.js'),{constructNativeSpriteReference}=await import('../../web/petz/native-reference-link.js');
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),heads=new Map(),make=address=>{const a=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');a.execution.field0={address};a.field130={field4:0};const head={};head.field4=head;head.field8=head;heads.set(a,head);constructNativeSpriteReference(a.execution.field3b7c);return a;};
- const actor=make(0x5b88c0),peer=make(0x5b92d8),s=actor.execution;s.field4b1c=peer;s.field3d00={field0:{address:0x5b87d4},field4:0x30,field8:0x30};peer.execution.field3d00={field0:{address:0x5b87d4},field4:0x4d,field8:0};
+ // Each pet's state is in its embedded state machine (+3d00, actor.stateMachine), as a built pet has it.
+ const actor=make(0x5b88c0),peer=make(0x5b92d8),s=actor.execution;s.field4b1c=peer;
+ Object.assign(actor.stateMachine,{field0:{address:0x5b8858},field4:0x30,field8:0x30});Object.assign(peer.stateMachine,{field0:{address:0x5b9270},field4:0x4d,field8:0});
  const world={...heap.hostServices,nextRandom:()=>0,resolveReferenceLinkHead:a=>heads.get(a),invokeNativeNipStateVirtual:(a,t,slot,...args)=>{if(slot===0x374)return 100;if(slot===0x4a0)return 1;return 0;}};
  createNativePetStateNip(world).execute(actor,1,0,76);
  assert.equal(s.field3b7c.fieldc,peer);assert.equal(s.field3b8c,2);assert.equal(s.flag3b78,1);assert.equal(peer.execution.field3b8c,-1);assert.equal(peer.execution.field3b7c.fieldc,null);

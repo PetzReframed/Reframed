@@ -328,7 +328,7 @@ def main():
              'check_browser_native_goto.py','check_browser_native_kitchen_interaction.py',
              'check_browser_native_family_mode_upgrade.py','check_browser_native_options.py',
              'native_application_context.py','native_checkpoint_options.py','native_species_installation.py','check_browser_native_south_seas_contained_theme.py','check_browser_native_cleanup.py','check_browser_native_held_toy_position.py','check_browser_native_garden.py','check_browser_native_flower_seeds.py']
-    paths=list((ROOT/'web').rglob('*.js'))+[ROOT/'tests'/name for name in helpers]+[Path(__file__),ORIGINAL,ORIGINAL.parent/'Resource/Area/Beach.env']
+    paths=list((ROOT/'web').rglob('*.js'))+[ROOT/'tests'/'petz'/name for name in helpers]+[Path(__file__),ORIGINAL,ORIGINAL.parent/'Resource/Area/Beach.env']
     hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     proof={'before':hashes(),'servedObserverSha256':hashlib.sha256(source).hexdigest(),'servedCheckpointSha256':hashlib.sha256(checkpoint_source()).hexdigest(),'servedRestoreSha256':hashlib.sha256(restore_source()).hexdigest()}
     (out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')

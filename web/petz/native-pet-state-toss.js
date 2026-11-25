@@ -19,6 +19,8 @@ import {randomSample} from './goal-selection.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeToyUse} from './native-toy-use.js';
 import {setNativeAlpoHolder} from './native-toy-update-virtuals.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 
 // Toss states entered through Pet+714 (Plan98 tossSpriteWithPet):
 // State79 toss 5bdeec (4fb250..4fb388), State80 wait 5bdefc (4fb430..4fb52d)
@@ -44,13 +46,20 @@ export function createNativePetStateToss(world){
    if(slot===0x84)return createNativeStackReset(actor,world).resetStack(...args);
    if(slot===0xbc)return createNativeStoredActions(actor,world).suppressNextAutoTransition();
   }
-  if(slot===0x274&&(nativeFamilyRoomToyKind(table)||isNativeEnchantedBoxTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  // State81 (4fb5d0) hands the caught toy its +274. The toss filter (54f2e0) takes any light toy, so the toy router
+  // answers it for every toy class: Family Room toys, both Boxes (ret 4), the ball modules (the balls, Flying Disks
+  // and Snowballz import AlpoSprite::SetUsed 4a88f0, ordinal 6290; the chews and dolls Sprite_Chew 495aa0, 6294; the
+  // Feathers Sprite_Fthr 49b790, 1550; the Hermit Crab Sprite_Crab 4975b0, 6295; the message bottles, Plush and Red
+  // Boomerang their own bodies) and the starter toys (Bone, Stick, Milk Bottle, Tug Toy, Auto-Rolling Ball: 4a88f0).
+  if(slot===0x274&&(nativeFamilyRoomToyKind(table)||isNativeEnchantedBoxTable(table)||nativeAdoptionBallKind(table)||nativeStarterToyKind(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   if(table===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x274,0x220,0x2a8].includes(slot))return slot===0x274?createNativeToyUse(world,invoke).use(actor,...args):slot===0x220?setNativeAlpoHolder(actor,world,...args):undefined; //State81 on a Mouse: MouseSprite 5b7124 keeps AlpoSprite::SetUsed 4a88f0, SetGrabbing 4a86e0 and the pets' RET 8 PlayFoleySound 519180
   return call('invokeUnknownNativeTossStateVirtual',actor,table,slot,...args);
  }
  const child=(actor,slot,...args)=>invoke(actor,actor.execution.field0,slot,...args);
+ // A pet built in the runtime's memory owns its embedded state machine (+3d00) as stateMachine; its execution
+ // record's +3d00 is the pointer slot of that machine's first word, the table, not the machine.
  function stateId(pet){
-  const machine=pet.execution.field3d00,table=machine.field0;
+  const machine=pet.stateMachine??pet.execution.field3d00,table=machine.field0;
   if(world.invokeNativeTossStateMachineVirtual!==undefined)return call('invokeNativeTossStateMachineVirtual',pet,machine,table,8);
   if(isNativeBreedStateVtable(table)||[0x5b87d4,0x5b7dc0,0x5b8858,0x5b9270].includes(table?.address))return machine.field4;
   return call('invokeUnknownNativeTossStateMachineVirtual',pet,machine,table,8);

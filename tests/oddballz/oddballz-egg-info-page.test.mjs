@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {existsSync,readFileSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import {bindOddballzCreatureProfiles,bindOddballzMenubar,oddballzMenuOpen} from '../../web/oddballz/app.js';
 import {menuElement,menuDocument} from './oddballz-menubar-fixture.mjs';
 import {openOddballzStorage} from '../../web/oddballz/storage.js';
 import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
 import {bindOddballzEggInfo,bindOddballzEggName} from '../../web/oddballz/egg-info-page.js';
 import {createOddballzEggInfo} from '../../web/oddballz/egg-info.js';
+import {bindOddballzHelp} from '../../web/oddballz/help.js';
+import {helpViewerDom,helpViewerText} from '../shared/help-viewer-dom.mjs';
 
 const html=readFileSync(new URL('../../web/oddballz/index.html',import.meta.url),'utf8');
 // The page's menu bar is Petz 5 Reframed's shared one (app.js bindOddballzMenubar), no longer <details> menus of the
@@ -31,125 +33,81 @@ function wireHelpMenu(doc,nodes){
  }};
 }
 
-test('Help menu lets a player read a second original topic, dismiss its popup definition, and reopen the index',async()=>{
- const nodes=new Map(),doc=Object.assign(new EventTarget(),{getElementById:id=>nodes.get(id),
-  createElement:()=>Object.assign(new EventTarget(),{setAttribute(key,value){this[key]=value;},focus(){doc.activeElement=this;}})});
- for(const [,id] of html.matchAll(/ id="([^"]+)"/g))
-  nodes.set(id,Object.assign(new EventTarget(),{hidden:true,focus(){doc.activeElement=this;}}));
- const node=id=>nodes.get('oddballz-help-'+id),dialog=node('dialog'),select=node('topic');
- const article=node('article');
- article.replaceChildren=(...children)=>{article.children=children;article.textContent=children.map(n=>n.textContent??n).join('');};
- dialog.show=()=>{dialog.open=true;dialog.modal=false;};dialog.showModal=()=>{throw Error('No Oddballz dialog is modal.');};
- dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new Event('close'));};
- select.replaceChildren=(...options)=>{select.options=options;};
- const {bindOddballzHelp}=await import('../../web/oddballz/app.js');
- const book=[{title:'Contents',paragraphs:['Topic: Feeding.'],links:[{target:'Feeding',paragraph:0,start:7,end:14}]},
-  {title:'Feeding',paragraphs:['Try Grubz.','Then play.'],links:[{kind:'popup',target:'Grubz',paragraph:0,start:4,end:9}]},
-  {title:'Grubz',paragraphs:['First paragraph.','Second paragraph.']}];
- const pending=[],click=n=>n.dispatchEvent(new Event('click'));
- bindOddballzHelp(doc,key=>key,()=>new Promise(resolve=>pending.push(resolve)));
- const {menu,summary,key}=wireHelpMenu(doc,nodes);
- assert.equal(node('topics').hidden,false);assert.equal(pending.length,0);
- assert.ok(key('H',{altKey:true}));assert.equal(key('A'),false);assert.ok(key('H',{repeat:true}));
- assert.equal(pending.length,0);assert.ok(key('h'));assert.equal(menu.open,false);
- summary.focus();assert.ok(key('h',{altKey:true}));doc.dispatchEvent(new Event('pointerdown'));
- assert.equal(menu.open,false);assert.ok(dialog.open);
- dialog.dispatchEvent(new Event('cancel',{cancelable:true}));node('topics').click();
- pending[0]([]);await Promise.resolve();assert.equal(select.options,undefined);
- pending[1](book);await Promise.resolve();assert.equal(doc.activeElement,select);
- assert.deepEqual(select.options.map(o=>o.textContent),book.map(p=>p.title));
- assert.equal(article.textContent,'Topic: Feeding.');
- const anchor=article.children.find(n=>n.href);
- assert.equal(anchor.href,'#oddballz-help-article');assert.equal(anchor.textContent,'Feeding');
- click(anchor);assert.equal(select.selectedIndex,1);assert.equal(doc.activeElement,article);
- assert.equal(article.textContent,'Try Grubz.\n\nThen play.');
- const trigger=article.children.find(n=>n.type==='button'),popup=node('popup');article.scrollTop=28;
- click(trigger);assert.equal(popup.hidden,false);assert.equal(doc.activeElement,node('popup-title'));
- assert.equal(trigger['aria-expanded'],'true');assert.equal(node('popup-title').textContent,'Grubz');
- assert.equal(node('popup-text').textContent,'First paragraph.\n\nSecond paragraph.');
- assert.equal(select.selectedIndex,1);assert.equal(article.scrollTop,28);
- const escape=Object.assign(new Event('keydown',{cancelable:true}),{key:'Escape'});
- dialog.dispatchEvent(escape);assert.ok(escape.defaultPrevented);assert.ok(dialog.open);assert.ok(popup.hidden);
- assert.equal(doc.activeElement,trigger);assert.equal(trigger['aria-expanded'],'false');
- click(trigger);click(node('popup-close'));assert.ok(popup.hidden);assert.equal(doc.activeElement,trigger);
- select.selectedIndex=0;select.dispatchEvent(new Event('change'));assert.equal(article.textContent,'Topic: Feeding.');
- // The reader has no Close button: its caption's X asks the dialog to cancel (classic-dialogs.js), as Escape does.
- assert.equal(node('close'),undefined);
- const closeReader=()=>dialog.dispatchEvent(new Event('cancel',{cancelable:true}));
- closeReader();assert.equal(doc.activeElement,summary);
- click(node('topics'));assert.equal(node('article').textContent,'Topic: Feeding.');assert.equal(pending.length,2);
- const fromStartup=nodes.get('oddballz-startup-help');click(fromStartup);assert.equal(dialog.modal,false,'no Oddballz dialog is modal: the playpen runs on under each');assert.equal(select.selectedIndex,0);
- closeReader();assert.equal(doc.activeElement,fromStartup);
- assert.doesNotMatch(html,/odd-photo-help/); // the Photo dialog has no Help button
- for(const [id,modal] of [['toy-help',false],['odd-general-help',false]]){
-  const help=nodes.get(id);assert.ok(help,id);assert.equal(help.hidden,false,id);
-  click(help);assert.equal(dialog.open,true,id);assert.equal(dialog.modal,modal,id);
-  assert.equal(select.selectedIndex,0);closeReader();assert.equal(doc.activeElement,help);
- }
-});
-
-function manualPictureFixture(){
- const nodes=new Map(),paints=[];
- function element(tag){
-  return Object.assign(new EventTarget(),{tag,style:{},dataset:{},children:[],hidden:true,attrs:{},
-   setAttribute(k,v){this.attrs[k]=v;},focus(){doc.activeElement=this;},
-   append(...children){this.children.push(...children);},replaceChildren(...children){this.children=children;},
-   contains(n){return this===n||this.children.some(child=>child?.contains?.(n));},
-   getContext:()=>({putImageData:(data,x,y)=>paints.push({data,x,y})})});
- }
- const doc=Object.assign(new EventTarget(),{getElementById:id=>nodes.get(id),createElement:element,
-  defaultView:{ImageData:class{constructor(data,width,height){Object.assign(this,{data,width,height});}}}});
- for(const [,id] of html.matchAll(/ id="([^"]+)"/g))nodes.set(id,Object.assign(element('div'),{id}));
- const node=id=>nodes.get('oddballz-help-'+id),dialog=node('dialog');
- dialog.show=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new Event('close'));};
- node('popup').append(node('popup-text'));
- return {doc,nodes,node,paints,click:n=>n.dispatchEvent(new Event('click',{cancelable:true}))};
+// Oddballz's Help (help.js) is the Help viewer both games share, in a game area of its own here (the dialogs are the
+// test's document), on a small help whose first topic is its contents topic and which has the keyword of Egg Info's
+// own topic, and Feeding, whose title and text are the looks the pages of Oddballz's book take (help.js
+// oddballzHelpStyles; the book's folder answers nothing here, so its one page says why). Closing it gives the focus
+// back to what opened it (here the control itself; app.js gives the menu's row to its heading).
+const HELP_TOPICS=['Oddballz Online Help','Get Oddballz Info','Feeding'];
+const settled=()=>new Promise(resolve=>setImmediate(resolve));
+function helpData(){
+ const p=text=>({align:'left',spaceAbove:0,spaceBelow:0,leftIndent:0,rightIndent:0,firstIndent:0,tabs:[],runs:[{t:'text',text,font:0}]});
+ return{title:'Oddballz Help',defaultTopic:0,fonts:[{face:'Helv',size:10,bold:false,italic:false,underline:false,strike:false,color:'#010100'}],bitmaps:[],contents:[],
+  topics:HELP_TOPICS.map(title=>({title,prev:null,next:null,nonScroll:[],body:title==='Feeding'?[p(title),p('Feeding your Oddballz')]:[p(title)]})),
+  keywords:[{text:'Get Oddballz Info',topics:[1]}]};
+}
+function bindHelp(doc,load=async()=>helpData()){
+ const viewer=bindOddballzHelp(doc,{t:k=>k,container:helpViewerDom().container,load,fetch:async()=>({ok:false,status:404})});
+ return{viewer,topic:()=>HELP_TOPICS[viewer.diagnostics().topic]??null,
+  escape:()=>viewer.element.fire('keydown',{key:'Escape'}),x:()=>viewer.element.children[0].children[0].children[1].click()};
+}
+function menuNodes(){
+ const nodes=new Map(),doc=Object.assign(new EventTarget(),{getElementById:id=>nodes.get(id)});
+ for(const [,id] of html.matchAll(/ id="([^"]+)"/g))nodes.set(id,Object.assign(new EventTarget(),{hidden:true,isConnected:true,focus(){doc.activeElement=this;}}));
+ return{doc,nodes};
 }
 
-test('Help menu Alt+H then H retries a failed manual read in the open reader',async()=>{
- const {bindOddballzHelp}=await import('../../web/oddballz/app.js');
- const {doc,nodes,node}=manualPictureFixture(),pending=[];
- doc.defaultView=Object.assign(new EventTarget(),doc.defaultView);
- let shows=0;
- node('dialog').show=()=>{assert.ok(!node('dialog').open);node('dialog').open=true;shows++;};
- bindOddballzHelp(doc,key=>key,()=>new Promise((resolve,reject)=>pending.push({resolve,reject})));
+test('Help menu Alt+H then H opens the original help on its contents topic, beside the playpen and never modal',async()=>{
+ const {doc,nodes}=menuNodes(),help=bindHelp(doc);
+ // app.js shows the row once the help is bound (and syncs the bar); the bar here is made after that.
+ nodes.get('oddballz-help-topics').hidden=false;
+ const {menu,key}=wireHelpMenu(doc,nodes);
+ assert.ok(key('H',{altKey:true}));assert.equal(key('A'),false);assert.ok(key('H',{repeat:true}));
+ assert.ok(key('h'));assert.equal(menu.open,false);await settled();
+ assert.deepEqual(help.viewer.diagnostics(),{open:true,topic:0,history:0});assert.equal(help.topic(),'Oddballz Online Help');
+ help.x();assert.equal(help.viewer.diagnostics().open,false);assert.equal(doc.activeElement,nodes.get('oddballz-help-topics'));
+ // Startup Screens' Help asks for the contents too; the retail dialogs' Help buttons are shown.
+ nodes.get('oddballz-startup-help').dispatchEvent(new Event('click'));await settled();assert.equal(help.topic(),'Oddballz Online Help');
+ help.escape();assert.equal(doc.activeElement,nodes.get('oddballz-startup-help'));
+ assert.doesNotMatch(html,/odd-photo-help/); // the Photo dialog has no Help button
+ for(const id of ['toy-help','odd-general-help','egg-name-help','egg-info-help','demo-egg-help','new-egg-help'])assert.equal(nodes.get(id).hidden,false,id);
+});
+
+test('Help menu Alt+H then H asks again after a failed read, and a read still pending is shared',async()=>{
+ const {doc,nodes}=menuNodes(),pending=[];let loads=0;
+ const help=bindHelp(doc,()=>{loads++;return new Promise((resolve,reject)=>pending.push({resolve,reject}));});
+ nodes.get('oddballz-help-topics').hidden=false;
  const {key}=wireHelpMenu(doc,nodes);
- function command(){
+ async function command(){
   nodes.get('oddballz-playpen').focus();
-  assert.ok(key('h',{altKey:true}));assert.ok(key('h'));
+  assert.ok(key('h',{altKey:true}));assert.ok(key('h'));await settled();
  }
- command();assert.equal(pending.length,1);
- pending[0].reject(Error('temporary read failure'));await new Promise(resolve=>setImmediate(resolve));
- assert.equal(node('status').textContent,'oddballz.help.failed');
- command();assert.equal(pending.length,2);
- command();assert.equal(pending.length,2);
- assert.equal(shows,1);
- node('dialog').dispatchEvent(new Event('cancel',{cancelable:true})); //the caption's X
- pending[1].resolve([{title:'Closed request',paragraphs:[]}]);await new Promise(resolve=>setImmediate(resolve));
- assert.equal(node('dialog').open,false);assert.equal(node('topic').children.length,0);
- command();assert.equal(pending.length,3);
- nodes.get('oddballz-playpen').focus();
- pending[2].resolve([{title:'Contents',paragraphs:['Welcome']}]);await new Promise(resolve=>setImmediate(resolve));
- assert.equal(doc.activeElement,nodes.get('oddballz-playpen'));
- assert.equal(shows,2);assert.equal(node('status').textContent,'');assert.equal(node('topic').selectedIndex,0);
- assert.equal(node('topic').children[0].textContent,'Contents');
+ await command();assert.equal(loads,1);
+ pending[0].reject(Error('temporary read failure'));await settled();
+ assert.match(helpViewerText(help.viewer.element),/oddballz\.help\.loadError/,'the window says the help could not be read');
+ await command();assert.equal(loads,2);
+ await command();assert.equal(loads,2,'a read still pending is shared');
+ pending[1].resolve(helpData());await settled();
+ assert.deepEqual(help.viewer.diagnostics(),{open:true,topic:0,history:0});
 });
 
-test('modeless Help finishing its load preserves focus on the playpen',async()=>{
- const {bindOddballzHelp}=await import('../../web/oddballz/app.js'),{doc,node,click}=manualPictureFixture();
- const request=Promise.withResolvers(),stage=doc.getElementById('oddballz-playpen');
- bindOddballzHelp(doc,k=>k,()=>request.promise);
- click(node('topics'));stage.focus();
- request.resolve([{title:'Contents',paragraphs:['Welcome']}]);await Promise.resolve();
- assert.ok(node('dialog').open);assert.equal(node('topic').selectedIndex,0);assert.equal(doc.activeElement,stage);
-});
+function dialogFixture(){
+ const nodes=new Map();
+ function element(tag){
+  return Object.assign(new EventTarget(),{tag,style:{},dataset:{},children:[],hidden:true,attrs:{},isConnected:true,
+   setAttribute(k,v){this.attrs[k]=v;},focus(){doc.activeElement=this;},
+   append(...children){this.children.push(...children);},replaceChildren(...children){this.children=children;},
+   contains(n){return this===n||this.children.some(child=>child?.contains?.(n));}});
+ }
+ const doc=Object.assign(new EventTarget(),{getElementById:id=>nodes.get(id),createElement:element});
+ for(const [,id] of html.matchAll(/ id="([^"]+)"/g))nodes.set(id,Object.assign(element('div'),{id}));
+ return {doc,nodes,click:n=>n.dispatchEvent(new Event('click',{cancelable:true}))};
+}
 
-test('Demo Egg Only stays open, not modal, while Help is open over it and closes on OK',async()=>{
- const {bindOddballzDemoEgg,bindOddballzHelp}=await import('../../web/oddballz/app.js');
- const {doc,node,click}=manualPictureFixture(),egg=id=>doc.getElementById('demo-egg-'+id);
- const prompt=egg('dialog'),manual=node('dialog');
+test('Demo Egg Only stays open, not modal, while Help is open beside it and closes on OK',async()=>{
+ const {bindOddballzDemoEgg}=await import('../../web/oddballz/app.js');
+ const {doc,click}=dialogFixture(),egg=id=>doc.getElementById('demo-egg-'+id),prompt=egg('dialog');
  prompt.show=()=>{prompt.open=true;};prompt.close=()=>{prompt.open=false;};
- manual.show=()=>{assert.ok(prompt.open);manual.open=true;};
  const world={retail:1,crate:{eggs:[{}]},shell:{field4:19}};
  assert.equal(await bindOddballzDemoEgg(doc,world,{}),undefined);
  world.crate.eggs[0].demoEggOnly=true;world.retail=0;
@@ -159,32 +117,30 @@ test('Demo Egg Only stays open, not modal, while Help is open over it and closes
  const description={caption:'Demo Egg Only',controls:[{id:1,text:'OK'},{id:10,text:'Help'},{id:65535,text:'First paragraph.\n\nSecond paragraph.'}]};
  const dispatch=await bindOddballzDemoEgg(doc,world,{manifest:{files:{'program/dialogs/618':{source}}},
   file:async()=>new TextEncoder().encode(JSON.stringify(description))});
- bindOddballzHelp(doc,k=>k,async()=>[{title:'Contents',paragraphs:['Welcome']}]);
+ const help=bindHelp(doc);
  assert.equal(dispatch(),true);assert.equal(doc.activeElement,egg('ok'));assert.equal(world.shell.field4,0);
- click(egg('help'));await Promise.resolve();
- assert.equal(manual.open,true);assert.equal(dispatch(),true);
- manual.dispatchEvent(new Event('cancel',{cancelable:true}));assert.equal(manual.open,false);assert.equal(doc.activeElement,egg('help'));assert.equal(dispatch(),true); //the caption's X
+ click(egg('help'));await settled();
+ assert.equal(help.topic(),'Oddballz Online Help','the original asks for the contents');assert.ok(prompt.open);assert.equal(dispatch(),true);
+ help.x();assert.equal(help.viewer.diagnostics().open,false);assert.equal(doc.activeElement,egg('help'));assert.equal(dispatch(),true); //the caption's X
  click(egg('ok'));assert.equal(dispatch(),false);
 });
 
-test('first-return Name Help opens above the open prompt, not modal, and preserves the draft through Escape and the caption\'s X',async()=>{
- const {bindOddballzHelp}=await import('../../web/oddballz/app.js'),{doc,node,click}=manualPictureFixture();
- const name=id=>doc.getElementById('egg-name-'+id),prompt=name('dialog'),manual=node('dialog'),form=new EventTarget();
+test('first-return Name Help opens beside the open prompt, not modal, and the draft stays through Escape and the caption\'s X',async()=>{
+ const {doc,click}=dialogFixture();
+ const name=id=>doc.getElementById('egg-name-'+id),prompt=name('dialog'),form=new EventTarget();
  prompt.querySelector=()=>form;prompt.show=()=>{prompt.open=true;};prompt.close=()=>{prompt.open=false;};
- manual.show=()=>{assert.ok(prompt.open);manual.open=true;};manual.showModal=()=>assert.fail('Help is never modal');
  const stage=doc.getElementById('oddballz-playpen'),writes=[];
  const world={shell:{field4:16,field20c:0,field20e:0},crate:{eggs:[{code:'HK',name:'Honker',tray:1,slot:1}]},
   scene:{eggInfoAvailable:true,creatureProfiles:{},writeEggInfo:async edit=>writes.push(edit)}};
  const dispatch=bindOddballzEggName(doc,world,k=>k,assert.fail);
- bindOddballzHelp(doc,k=>k,async()=>[{title:'Contents',paragraphs:['Welcome']}]);
+ const help=bindHelp(doc);
  stage.focus();assert.equal(dispatch(),true);assert.equal(doc.activeElement,name('input'));name('input').value='Holly';
  assert.equal(name('help').hidden,false);
  for(const dismissal of ['Escape','X']){
-  click(name('help'));await Promise.resolve();
-  assert.ok(manual.open);assert.equal(doc.activeElement,node('topic'));assert.equal(dispatch(),true);
-  if(dismissal==='Escape')manual.dispatchEvent(Object.assign(new Event('keydown',{cancelable:true}),{key:'Escape'}));
-  else manual.dispatchEvent(new Event('cancel',{cancelable:true})); //the caption's X
-  assert.equal(manual.open,false);assert.equal(doc.activeElement,name('help'));assert.equal(dispatch(),true);
+  click(name('help'));await settled();
+  assert.equal(help.topic(),'Oddballz Online Help');assert.ok(prompt.open);assert.equal(dispatch(),true);
+  if(dismissal==='Escape')help.escape();else help.x();
+  assert.equal(help.viewer.diagnostics().open,false);assert.equal(doc.activeElement,name('help'));assert.equal(dispatch(),true);
   assert.equal(name('input').value,'Holly');assert.deepEqual(writes,[]);
  }
  form.dispatchEvent(new Event('submit',{cancelable:true}));assert.equal(name('help').disabled,true);
@@ -192,82 +148,25 @@ test('first-return Name Help opens above the open prompt, not modal, and preserv
  assert.deepEqual(writes,[{tray:1,slot:0,name:'Holly'}]);assert.equal(dispatch(),false);assert.equal(doc.activeElement,stage);
 });
 
-test('Egg Info Help opens Contents above the book and leaves the current egg and unsaved notes intact',async()=>{
- const {bindOddballzHelp}=await import('../../web/oddballz/app.js'),{doc,node,click}=manualPictureFixture();
- const get=id=>doc.getElementById('egg-info-'+id),book=get('dialog'),manual=node('dialog'),form=new EventTarget();
+test('Egg Info Help opens its own topic beside the book and leaves the current egg and unsaved notes intact',async()=>{
+ const {doc,click}=dialogFixture();
+ const get=id=>doc.getElementById('egg-info-'+id),book=get('dialog'),form=new EventTarget();
  book.querySelector=()=>form;book.show=()=>{book.open=true;};book.close=()=>{book.open=false;book.dispatchEvent(new Event('close'));};
- manual.show=()=>{assert.ok(book.open);manual.open=true;};
  const writes=[],save=Promise.withResolvers(),world={shell:{field4:15},cat:{},crate:{out:[{tray:1,slot:0}],eggs:info.entries},
   scene:{eggInfoAvailable:true,creatureProfiles:{},writeEggInfo(edit){writes.push(edit);return save.promise;}}};
  const dispatch=bindOddballzEggInfo(doc,world,k=>k,async()=>info);
- bindOddballzHelp(doc,k=>k,async()=>[{title:'Contents',paragraphs:['Welcome']}]);
+ const help=bindHelp(doc);
  assert.match(html,/<button id="egg-info-help" type="button"/);
  const stage=doc.getElementById('oddballz-playpen');stage.focus();assert.ok(dispatch());
  assert.equal(get('help').disabled,true);await Promise.resolve();
  assert.equal(get('description').textContent,'HK info');assert.equal(get('help').hidden,false);assert.equal(get('help').disabled,false);
- get('name').value='Holly';get('notes').value='Likes music';click(get('help'));await Promise.resolve();
- assert.ok(manual.open);assert.ok(dispatch());assert.equal(node('topic').selectedIndex,0);
- manual.dispatchEvent(new Event('cancel',{cancelable:true}));assert.equal(doc.activeElement,get('help'));assert.ok(book.open); //the caption's X
+ get('name').value='Holly';get('notes').value='Likes music';click(get('help'));await settled();
+ assert.equal(help.topic(),'Get Oddballz Info','the window\'s own topic, by its keyword');assert.ok(dispatch());
+ help.x();assert.equal(doc.activeElement,get('help'));assert.ok(book.open); //the caption's X
  assert.deepEqual([get('description').textContent,get('name').value,get('notes').value],['HK info','Holly','Likes music']);
  assert.deepEqual(writes,[]);form.dispatchEvent(new Event('submit',{cancelable:true}));
  assert.equal(get('help').disabled,true);assert.deepEqual(writes,[{tray:1,slot:0,notesKey:'eggz/HK',name:'Holly',notes:'Likes music'}]);
  save.resolve();await save.promise;await Promise.resolve();assert.equal(dispatch(),false);assert.equal(doc.activeElement,stage);
-});
-
-test('manual pictures retain inline offsets, original RGBA and focusable jump and definition hotspots',async()=>{
- const {bindOddballzHelp}=await import('../../web/oddballz/app.js'),{doc,node,paints,click}=manualPictureFixture();
- const pixels=Uint8ClampedArray.from({length:32},(_,i)=>i),bitmap={width:4,height:2,rgba:()=>pixels.slice(),
-  hotspots:[{x:1,y:0,width:2,height:1,kind:'jump',target:'Destination'},
-   {x:0,y:1,width:1,height:1,kind:'popup',target:'Definition'},{x:0,y:0,width:2,height:1,kind:'jump',target:'Unavailable'}]};
- const book=[{title:'Contents',paragraphs:['One Two',''],links:[{paragraph:0,start:4,end:7,target:'Destination'}],
-  pictures:[{paragraph:0,offset:3,align:'inline',bitmap},{paragraph:1,offset:0,align:'right',bitmap}]},
-  {title:'Destination',paragraphs:['Arrived']},{title:'Definition',paragraphs:[''],pictures:[{paragraph:0,offset:0,align:'left',
-   bitmap:{...bitmap,hotspots:[{x:0,y:0,width:4,height:2,kind:'popup',target:'Destination'}]}}]}];
- bindOddballzHelp(doc,k=>k,async()=>book);click(node('topics'));await new Promise(resolve=>setImmediate(resolve));
- const article=node('article'),[before,holder,space,textLink,newline,endPicture]=article.children;
- assert.deepEqual([before,space,textLink.textContent,newline],['One',' ','Two','\n\n']);
- assert.deepEqual([holder.dataset.align,endPicture.dataset.align],['inline','right']);
- const [canvas,jump,definition]=holder.children;assert.equal(holder.children.length,3);
- assert.deepEqual([canvas.width,canvas.height,paints[0].data.data],[4,2,pixels]);assert.equal(paints.length,2);
- assert.deepEqual([jump.tag,jump.attrs['aria-label'],jump.href,jump.style.left,jump.style.width,jump.style.height],
-  ['a','Destination','#oddballz-help-article','25%','50%','50%']);
- assert.deepEqual([definition.tag,definition.type,definition.attrs['aria-label'],definition.style.top],['button','button','Definition','50%']);
- click(definition);assert.equal(node('popup').hidden,false);assert.equal(node('popup-text').children[0].dataset.align,'left');
- assert.equal(node('topic').selectedIndex,0);
- click(node('popup-text').children[0].children[1]);assert.equal(node('popup-title').textContent,'Destination');
- click(node('popup-close'));assert.equal(doc.activeElement,definition);assert.equal(definition.attrs['aria-expanded'],'false');
- click(jump);assert.equal(node('topic').selectedIndex,1);assert.deepEqual(article.children,['Arrived']);assert.equal(doc.activeElement,article);
-});
-
-const helpDisk=new URL('../../resources/oddballz/help/ODDZHELP.HLP',import.meta.url);
-test('retail manual displays the original 447 by 391 image and follows its authored hotspot controls',
- {skip:!existsSync(helpDisk)},async()=>{
- const {bindOddballzHelp}=await import('../../web/oddballz/app.js'),{loadOddballzHelp}=await import('../../web/oddballz/bundle.js');
- const file='help/ODDZHELP.HLP',bundle={manifest:{stageContents:1,files:{[file]:{source:{disk:'ODDZHELP.HLP'}}}},
-  file:async key=>{assert.equal(key,file);return readFileSync(helpDisk);}};
- const book=await loadOddballzHelp(bundle),{doc,node,paints,click}=manualPictureFixture();
- bindOddballzHelp(doc,k=>k,async()=>book);click(node('topics'));await new Promise(resolve=>setImmediate(resolve));
- const index=book.findIndex(topic=>topic.pictures?.some(p=>p.bitmap.width===447&&p.bitmap.height===391));
- assert.ok(index>=0,'|bm4 is used by a visible retail Help topic');
- const select=node('topic'),article=node('article');
- select.selectedIndex=index;select.dispatchEvent(new Event('change'));
- const source=book[index].pictures.find(p=>p.bitmap.width===447).bitmap;
- const picture=article.children.find(n=>n.children?.[0]?.width===447);
- assert.equal(picture.children[0].height,391);
- const paint=paints.find(p=>p.data.width===447&&p.data.height===391);assert.deepEqual(paint.data.data,source.rgba());
- const controls=picture.children.slice(1);assert.equal(controls.length,24);
- assert.deepEqual(controls.map(c=>c.attrs['aria-label']),source.hotspots.map(s=>s.target));
- assert.ok(source.hotspots.every(s=>s.kind==='popup'));
- // Its heading is the first display record after a |TOPIC block boundary. The
- // context points to that record (0xc0000), while the title entry is at 0xb89bd.
- const boundary=source.hotspots.findIndex(s=>s.x===102&&s.y===183&&s.width===9&&s.height===44);
- assert.ok(boundary>=0);click(controls[boundary]);assert.equal(node('popup-title').textContent,'Minimize/Maximize Incubator Only');
- assert.match(node('popup-text').textContent,/Click on this tab button to hide your Oddballz Incubator/);
- click(node('popup-close'));assert.equal(doc.activeElement,controls[boundary]);assert.equal(select.selectedIndex,index);
- const jumpIndex=book.findIndex(topic=>topic.pictures?.some(p=>p.bitmap.hotspots?.some(s=>s.kind==='jump')));
- assert.ok(jumpIndex>=0);select.selectedIndex=jumpIndex;select.dispatchEvent(new Event('change'));
- const jump=article.children.flatMap(n=>n.children??[]).find(n=>n.className==='odd-help-hotspot'&&n.tag==='a');
- assert.ok(jump);click(jump);assert.equal(book[select.selectedIndex].title,jump.attrs['aria-label']);assert.equal(doc.activeElement,article);
 });
 
 test('retail walkthrough navigates real startup templates, returns from nested order, and ignores superseded pages',async()=>{
@@ -832,7 +731,7 @@ test('Name Your Oddballz retries a failed write to the original slot and resumes
  pending[1].reject(new Error('still unavailable'));await Promise.resolve();
  assert.equal(doc.activeElement,el('ok'));
  form.dispatchEvent(new Event('submit'));
- const otherControl=nodes.get('oddballz-help-topic');otherControl.focus();
+ const otherControl=nodes.get('oddballz-help-topics');otherControl.focus();
  pending[2].reject(new Error('still unavailable'));await Promise.resolve();
  assert.equal(doc.activeElement,otherControl,'retain focus moved elsewhere while the write was pending');
  form.dispatchEvent(new Event('submit'));pending[3].resolve();await Promise.resolve();

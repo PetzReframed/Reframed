@@ -2,7 +2,11 @@
   "changes": [
     {
       "type": "tweak",
-      "message": "Help, Sound Options, Local Files, the Picture Gallery and the Pop Box window no longer have a Close button beside the X in their title bar: the X and Esc close them. In Sound Options they keep your changes, as Close did, and Cancel still puts them back. A definition opened in Help keeps its Close."
+      "message": "Help, Sound Options, Local Files, the Picture Gallery and the Pop Box window no longer have a Close button beside the X in their title bar: the X and Esc close them. In Sound Options they keep your changes, as Close did, and Cancel still puts them back."
+    },
+    {
+      "type": "tweak",
+      "message": "Help... opens the original Oddballz help in a new Help window: its topics in their own fonts, with their pictures and tables, definitions that open in a small window of their own, Help Topics with Contents, Index and Find, and << and >> to page through the topics. A new Oddballz Reframed book tells you what is new in the browser: saving and backups, several Oddballz at once, photos and postcards, the Pop Box window, Local Files, Sound Options and what to do when something goes wrong. The Help buttons of Toy Options, General Options and Get Oddballz Info open their own topic. Help Topics can be resized by its grip, as the Help window can."
     },
     {
       "type": "add",
@@ -10,7 +14,7 @@
     },
     {
       "type": "add",
-      "message": "Sound Options, Local Files, the Picture Gallery, the Pop Box window and the Help reader can be resized: drag the grip in their bottom-right corner. Lists take the extra room and the buttons stay at the bottom; a window never gets smaller than it opened."
+      "message": "Oddballz's windows can now be resized: drag the grip in their bottom-right corner. Lists and text boxes take the extra room and the buttons stay at the bottom; a window never gets smaller than it opened. This covers General Options, Toy Options, Sound Options, About, Get Oddballz Info, How To Order, Startup Screens, the Welcome page, New Egg, Name Your Oddballz, the Photo window, Postcards, Back Up, Restore, Local Files, the Picture Gallery, the Pop Box window, and the Help window and Help Topics. Messages and questions keep their size."
     }
   ]
 }

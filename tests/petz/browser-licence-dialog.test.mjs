@@ -83,6 +83,8 @@ test('Licence reloads editable text, preserves safe renderer, traps focus and re
  // About's look: About's window size and box (createBrowserAboutBox), its list the one scrolling element, the dialog font, and OK as About's default button.
  const dialog=all.find(n=>n.attributes.role==='dialog'),list=all.find(n=>n.dataset.portAboutList==='true'),scrolls=all.filter(n=>[n.style.overflow,n.style.overflowY].some(v=>v==='auto'||v==='scroll'));
  assert.deepEqual([dialog.style.width,dialog.style.height,dialog.className],['438px','429px','nd-window nd-frame3']);assert.deepEqual(scrolls,[list]);
+ // About's size to open with, and the port windows' size grip, as About has: the list fills what the grip adds.
+ assert.deepEqual([dialog.children.at(-1).className,dialog.children.at(-1).dataset.windowGrip],['nd-grip','true']);
  assert.deepEqual([list.className,list.style.overflowY,list.style.flex,list.style.minHeight],['nd-list nd-sunken nd-scroll','scroll','1 1 0','0']);assert.ok(!all.some(n=>n.style.fontSize||n.style.lineHeight&&n!==dialog));
  assert.equal(all.filter(n=>n.className==='nd-group').length,1);assert.ok(!all.some(n=>n.tag==='script'));assert.ok(!all.some(n=>n.textContent==='Loading licence…'));
  const link=all.find(n=>n.tag==='a'),done=all.find(n=>n.tag==='button'&&n.textContent==='OK');assert.equal(f.doc.activeElement,done);assert.equal(done.className,'nd-push nd-default');

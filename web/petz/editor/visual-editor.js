@@ -2,7 +2,7 @@ import { inspectLnzFields, changeLnzNumbers, overrideColorIndex, lnzRecordAt } f
 import { individualRenderer } from "../individual-model.js";
 import { projectModel, lineVertices, ballVisibleAtFrame } from "../renderer.js";
 import { eyelidExpressionTargets } from "../eyelids.js";
-import { cameraBasis, viewPoint } from "./view-basis.js";
+import { actorBasis, viewRounding } from "./view-basis.js";
 import { createPreviewModels } from "./preview-model.js";
 import { appendBall, positionBall, omitBalls, ballManipulation, screenMovement,
   connectBalls, editLine, removeLine, groupManipulation, groupMovement, groupLayout, groupPivot } from "./ball-editor.js";
@@ -13,10 +13,13 @@ import { appendBall, positionBall, omitBalls, ballManipulation, screenMovement,
 // holds and gives copies of the skeleton, animation, master definition, breed module and coat textures it loads its
 // pets from (application.petEditor.preview). Nothing is sent to a server, so the editor works on every server. Every
 // edit is drawn from its own model before it is committed, so a failed check changes no byte.
-// What the repository renderer decides here: the view turns about the vertical axis only (yaw), native eyes are drawn
-// only at the front view (a turned view is built without the eye pass), and every frame is centred on its own bounds,
-// so the editor moves the draw origin to keep one framing for the whole clip. A ball hidden in the view only is drawn
-// from a copy of the model in which it is not visible; the model the editing logic reads is never changed.
+// The view turns the pet as the game turns an actor: its turn (yaw), pitch and roll, rounded to 1/256 of a turn, are
+// the actor rotation the renderer is built with (individualRenderer actorRotation, tilt 0), so every view is a renderer
+// of its own, built as a drag step's is, whose frames are already turned: the editor draws, frames and hit tests them
+// at camera angle 0, and native eyes are drawn at every view. What the repository renderer decides here: every frame is
+// centred on its own bounds, so the editor moves the draw origin to keep one framing for the whole clip. A ball hidden
+// in the view only is drawn from a copy of the model in which it is not visible; the model the editing logic reads is
+// never changed.
 // Every renderer is built from a copy of the loaded model, so none gets the native added-pose metadata and live geometry
 // cache that individualRenderer attaches to the model it loaded: a gesture's step has a new model and can only be built
 // that way, and one path for all keeps the drawing, the hit test and the gesture measurements in agreement. Added balls
@@ -36,9 +39,14 @@ const shapes = [
 ];
 const lineFields = ["start", "end", "fuzz", "color", "left", "right", "start-width", "end-width"];
 const toolKeys = { v: "select", g: "move", s: "resize", c: "line", r: "group-rotate", l: "group-scale", o: "rotate" };
-const viewPresets = { front: 0, back: 180, left: -90, right: 90, "three-quarter": 45 };
+// The view's sliders (degrees, -180 to 180) and the actor rotation's fields they set, in 1/256 of a turn.
+const viewSliders = [["angle", "yaw"], ["pitch", "pitch"], ["roll", "roll"]];
+const turn = (yaw, pitch = 0, roll = 0) => ({ yaw, pitch, roll, tilt: 0 });
+const viewPresets = { front: turn(0), back: turn(128), left: turn(-64), right: turn(64), "three-quarter": turn(32) };
+const sameView = (a, b) => a?.yaw === b?.yaw && a?.pitch === b?.pitch && a?.roll === b?.roll && a?.tilt === b?.tilt;
 const NEUTRAL_EYES = { leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10 };
-const withEyes = new WeakSet();
+// The actor rotation each renderer was built with.
+const views = new WeakMap();
 
 // The model with the view-only hidden balls marked as not visible: the copy the drawing renderer is built from.
 function withHiddenBalls(base, hidden) {
@@ -50,10 +58,10 @@ function withHiddenBalls(base, hidden) {
 }
 
 // The visible bounds of one frame at scale 1, as renderer.js drawModel measures them before it centres the frame.
-function frameBounds(model, frame, angle) {
+function frameBounds(model, frame) {
   const radii = model.frameRadii?.[frame];
   let left = Infinity, right = -Infinity, bottom = -Infinity;
-  for (const point of projectModel(model, 0, angle, 1, frame)) {
+  for (const point of projectModel(model, 0, 0, 1, frame)) {
     if (!ballVisibleAtFrame(model, point.index, frame)) continue;
     const radius = radii?.[point.index] ?? model.balls[point.index].radius;
     left = Math.min(left, point.x - radius); right = Math.max(right, point.x + radius);
@@ -206,10 +214,11 @@ export class VisualPetEditor {
         void this.editBatch(changes, tr("petEditor.edit.resize", { count: this.parts.size, delta }));
       } catch (cause) { this.fail(cause); }
     });
-    for (const id of ["angle", "zoom", "textures"]) $(id).addEventListener("input", () => this.draw());
+    for (const id of ["angle", "pitch", "roll", "zoom", "textures"]) $(id).addEventListener("input", () => this.draw());
     $("view").addEventListener("change", () => {
       this.cancelGesture();
-      $("angle").value = String(viewPresets[$("view").value]);
+      const preset = viewPresets[$("view").value];
+      for (const [id, field] of viewSliders) $(id).value = String(preset[field] * 360 / 256);
       this.pan = { x: 0, y: 0 }; this.fit = null; this.draw();
     });
     $("frame").addEventListener("input", () => { this.stopPlayback(); this.draw(); });
@@ -248,7 +257,7 @@ export class VisualPetEditor {
     }, { passive: false });
     $("fit").addEventListener("click", () => {
       this.pan = { x: 0, y: 0 }; this.fit = null;
-      $("angle").value = "0";
+      for (const [id] of viewSliders) $(id).value = "0";
       $("zoom").value = "1"; this.draw();
     });
     $("color").addEventListener("change", () => this.editPart("color", Number($("color").value || NaN)));
@@ -311,7 +320,7 @@ export class VisualPetEditor {
     const key = [...hidden].sort((a, b) => a - b).join(",");
     if (this.hiddenDrawer?.source !== this.preview || this.hiddenDrawer.key !== key) {
       this.dropHiddenDrawer();
-      this.hiddenDrawer = { source: this.preview, key, renderer: this.makeRenderer(this.result, hidden) };
+      this.hiddenDrawer = { source: this.preview, key, renderer: this.makeRenderer(this.result, hidden, views.get(this.preview)) };
     }
     return this.hiddenDrawer.renderer;
   }
@@ -414,7 +423,7 @@ export class VisualPetEditor {
     $("consent").disabled = !this.selection || this.pending;
     $("breed").disabled = this.pending || !this.selection;
     $("age-mode").disabled = !this.enabled || !this.fields || this.pending || !$("consent").checked;
-    for (const id of ["parts", "color", "size", "texture", "angle", "view", "zoom", "frame", "textures",
+    for (const id of ["parts", "color", "size", "texture", "angle", "pitch", "roll", "view", "zoom", "frame", "textures",
       "add-selection", "select-head", "select-paws", "select-visible", "select-clear", "size-delta", "resize-selection",
       "animation", "play", "speed", "expression", "tool", "axis", "fit"]) {
       $(id).disabled = !ready;
@@ -562,13 +571,13 @@ export class VisualPetEditor {
     return result;
   }
 
-  // The repository renderer draws native eyes only at the front view; a turned view is built without the eye pass.
-  makeRenderer(result, hidden = null) {
-    const eyelids = this.camera().angle === 0 ? eyelidExpressionTargets(NEUTRAL_EYES, $("expression").value) : null;
+  // A renderer turned to the view (by default the sliders' view), with the eye pass: its frames carry the turn.
+  makeRenderer(result, hidden = null, rotation = this.view()) {
+    const eyelids = eyelidExpressionTargets(NEUTRAL_EYES, $("expression").value);
     const base = hidden?.size ? withHiddenBalls(result.base, hidden) : { ...result.base };
     const renderer = individualRenderer(base, result.pixels, result.previewState.age, result.previewState.fatness, null,
-      { eyelids });
-    if (eyelids) withEyes.add(renderer);
+      { eyelids, actorRotation: rotation });
+    views.set(renderer, rotation);
     return renderer;
   }
 
@@ -655,7 +664,7 @@ export class VisualPetEditor {
     if (this.lineIndex === null || !lineRows[this.lineIndex]) this.lineIndex = null;
     this.showLine();
     this.showShapes();
-    $("limitations").textContent = [...this.preview.model.limitations, tr("petEditor.view.eyeLimit")].join("\n");
+    $("limitations").textContent = [...this.preview.model.limitations, tr("petEditor.view.turnLimit")].join("\n");
     this.showPart(); this.draw();
     $("status").textContent = result.warnings.length ? result.warnings.join(" ")
       : tr("petEditor.status.parts", { count: this.preview.model.balls.length });
@@ -1008,8 +1017,11 @@ export class VisualPetEditor {
     }
   }
 
-  camera() {
-    return { angle: Number($("angle").value) };
+  // The sliders' view: degrees rounded to the game's 1/256 of a turn.
+  view() {
+    const rotation = turn(0);
+    for (const [id, field] of viewSliders) rotation[field] = Math.round(Number($(id).value) * 256 / 360);
+    return rotation;
   }
 
   draw() {
@@ -1024,26 +1036,27 @@ export class VisualPetEditor {
       this.points = [];
       return;
     }
-    const { angle } = this.camera();
-    if (!this.gesture && withEyes.has(this.preview) !== (angle === 0)) {
+    // A view change builds a renderer turned to the new view, as a drag step builds one; its new model is framed anew.
+    const rotation = this.view();
+    if (!this.gesture && !sameView(views.get(this.preview), rotation)) {
       try { this.setPreview(this.makeRenderer(this.result)); } catch (cause) { this.fail(cause); }
     }
     const geometry = (this.gesture?.renderer ?? this.preview).model;
     const shown = this.gesture?.renderer ?? this.drawer(), frame = Number($("frame").value);
-    $("view").value = Object.keys(viewPresets).find(key => viewPresets[key] === angle) ?? "custom";
-    $("angle").title = tr("petEditor.view.degrees", { angle });
+    $("view").value = Object.keys(viewPresets).find(key => sameView(viewPresets[key], rotation)) ?? "custom";
+    for (const [id] of viewSliders) $(id).title = tr("petEditor.view.degrees", { angle: Number($(id).value) });
     const radius = index => geometry.frameRadii?.[frame][index] ?? geometry.balls[index].radius;
-    if (!this.gesture && (this.fit?.model !== geometry || this.fit.angle !== angle)) {
+    if (!this.gesture && this.fit?.model !== geometry) {
       let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
       geometry.frames.forEach((_, index) => {
-        for (const point of projectModel(geometry, 0, angle, 1, index)) {
+        for (const point of projectModel(geometry, 0, 0, 1, index)) {
           if (!geometry.balls[point.index].visible) continue;
           const radius = geometry.frameRadii?.[index][point.index] ?? geometry.balls[point.index].radius;
           left = Math.min(left, point.x - radius); right = Math.max(right, point.x + radius);
           top = Math.min(top, point.y - radius); bottom = Math.max(bottom, point.y + radius);
         }
       });
-      this.fit = { model: geometry, angle, left, right, top, bottom };
+      this.fit = { model: geometry, left, right, top, bottom };
     }
     const { left, right, top, bottom } = this.fit;
     const scale = Math.min(4, Math.min(Math.max(1, canvas.width - 70) / Math.max(1, right - left),
@@ -1052,12 +1065,12 @@ export class VisualPetEditor {
     const x = canvas.width / 2 + this.pan.x, y = canvas.height - 28 + this.pan.y;
     // drawModel centres the frame on its own visible bounds; moving the origin by the difference keeps the clip's
     // framing, so a ball is drawn where this.points places it.
-    const drawn = frameBounds(shown.model, frame, angle);
+    const drawn = frameBounds(shown.model, frame);
     const origin = Number.isFinite(drawn.left + drawn.right + drawn.bottom)
       ? { x: x + ((drawn.left + drawn.right) / 2 - (left + right) / 2) * scale, y: y + (drawn.bottom - bottom) * scale }
       : { x, y };
-    shown.draw(context, frame, $("textures").checked, { x: origin.x, y: origin.y, angle, viewScale: scale });
-    const basis = cameraBasis(angle);
+    shown.draw(context, frame, $("textures").checked, { x: origin.x, y: origin.y, angle: 0, viewScale: scale });
+    const basis = actorBasis(views.get(shown));
     context.save(); context.lineWidth = 2; context.font = "11px sans-serif"; context.textAlign = "center";
     ["#b5453d", "#33764d", "#416eb6"].forEach((color, axis) => {
       const x = canvas.width - 40, y = 38, dx = basis[0][axis] * 22, dy = basis[1][axis] * 22;
@@ -1067,7 +1080,7 @@ export class VisualPetEditor {
     });
     context.restore();
     $("frame-label").textContent = `${frame + 1} / ${geometry.frames.length}`;
-    this.points = projectModel(geometry, 0, angle, 1, frame).map(point => ({
+    this.points = projectModel(geometry, 0, 0, 1, frame).map(point => ({
       id: point.index, depth: point.depth, x: x + (point.x - (left + right) / 2) * scale,
       y: y + (point.y - bottom) * scale, radius: radius(point.index) * scale,
       visible: geometry.balls[point.index].visible && !geometry.balls[point.index].whiskerTip && !this.viewState.hidden.has(point.index),
@@ -1459,7 +1472,7 @@ export class VisualPetEditor {
     const mode = event.button === 1 ? "pan" : event.ctrlKey || event.metaKey ? "select"
       : event.shiftKey ? (event.altKey ? "resize" : "move") : $("tool").value;
     this.pointer = { ...this.canvasPoint(event), id: event.pointerId, mode, hit: this.hit(event),
-      pan: { ...this.pan }, ...this.camera(), moved: false,
+      pan: { ...this.pan }, angle: Number($("angle").value), moved: false,
       parts: new Set(this.parts), part: this.part, additive: event.ctrlKey || event.metaKey || $("add-selection").checked,
       subtract: event.altKey };
     $("canvas").focus({ preventScroll: true });
@@ -1468,29 +1481,30 @@ export class VisualPetEditor {
     event.preventDefault();
   }
 
-  // A renderer of a gesture's step, drawn without the balls hidden in the view; the measurements read only frames and
-  // radii, which hiding does not change.
+  // A renderer of a gesture's step, turned to the drawn preview's view and drawn without the balls hidden in the view;
+  // the measurements read only frames and radii, which hiding does not change.
   gestureRenderer(model) {
-    return this.makeRenderer({ ...this.result, base: model }, this.viewState.hidden);
+    return this.makeRenderer({ ...this.result, base: model }, this.viewState.hidden, views.get(this.preview));
   }
 
   groupGesture(ids, active, mode) {
     const edit = groupManipulation(this.selection.bytes, this.base, ids, mode);
     const render = values => this.gestureRenderer(edit.model(values));
-    const frame = Number($("frame").value), { angle } = this.camera(), scale = this.viewScale;
+    const frame = Number($("frame").value), rotation = views.get(this.preview), scale = this.viewScale;
     const label = tr(mode === "move" ? "petEditor.edit.moveBalls" : "petEditor.edit.resizeBalls", { count: ids.length });
     const gesture = { edit, render, values: edit.values, renderer: this.preview, label };
     if (mode === "move") {
-      const movement = groupMovement(this.base, ids, frame, angle,
+      const movement = groupMovement(this.base, ids, frame, rotation,
         scale * this.preview.model.scaleStats.points / 256, active);
-      const origin = projectModel(this.preview.model, 0, angle, scale, frame);
+      const origin = projectModel(this.preview.model, 0, 0, scale, frame);
+      const tolerance = Math.max(3, scale * 3) + viewRounding(rotation) * scale;
       gesture.advance = (dx, dy, axis) => {
         const delta = movement(dx, dy, axis);
         const values = edit.values.map((row, index) => row.map((value, axis) =>
           Math.round(value + delta.offsets[index][axis])));
-        const renderer = render(values), projected = projectModel(renderer.model, 0, angle, scale, frame);
+        const renderer = render(values), projected = projectModel(renderer.model, 0, 0, scale, frame);
         if (ids.some(id => Math.hypot(projected[id].x - origin[id].x - delta.screen[0],
-          projected[id].y - origin[id].y - delta.screen[1]) > Math.max(3, scale * 3))) {
+          projected[id].y - origin[id].y - delta.screen[1]) > tolerance)) {
           renderer.dispose();
           throw new Error("Native rounding or coordinate wrapping prevents this group translation. Use a smaller move or adjust its projections.");
         }
@@ -1515,9 +1529,9 @@ export class VisualPetEditor {
     return gesture;
   }
 
-  pivotScreen(pivot) {
-    const { angle } = this.camera(), canvas = $("canvas");
-    const [x, y] = viewPoint(pivot, cameraBasis(angle));
+  // The pivot is a point of the drawn frames, which carry the view's turn.
+  pivotScreen([x, y]) {
+    const canvas = $("canvas");
     const { left, right, bottom } = this.fit;
     return { x: canvas.width / 2 + this.pan.x +
       (x - (left + right) / 2) * this.viewScale,
@@ -1527,16 +1541,16 @@ export class VisualPetEditor {
   layoutEdit() {
     this.topologyAllowed();
     const ids = [...this.parts].sort((a, b) => a - b), frame = Number($("frame").value);
-    const { angle } = this.camera();
+    const rotation = views.get(this.preview);
     const edit = groupManipulation(this.selection.bytes, this.base, ids, "move");
-    const layout = groupLayout(this.base, this.preview.model, ids, frame, this.part, $("pivot").value, angle);
+    const layout = groupLayout(this.base, this.preview.model, ids, frame, this.part, $("pivot").value, rotation);
     return {
       edit, pivotScreen: this.pivotScreen(layout.pivot),
       evaluate: (kind, amount, axis) => {
         const result = layout.transform(kind, amount, axis);
         const values = edit.values.map((row, index) => row.map((value, axis) => Math.round(value + result.offsets[index][axis])));
         const renderer = this.gestureRenderer(edit.model(values));
-        const tolerance = Math.max(3, renderer.model.scaleStats.points / 256 * 3);
+        const tolerance = Math.max(3, renderer.model.scaleStats.points / 256 * 3) + viewRounding(rotation);
         if (ids.some((id, index) => Math.hypot(...renderer.model.frames[frame][id]
           .map((value, axis) => value - result.targets[index][axis])) > tolerance)) {
           renderer.dispose();
@@ -1581,8 +1595,7 @@ export class VisualPetEditor {
     const render = values => this.gestureRenderer(edit.model(values));
     const measure = renderer => {
       const model = renderer.model, frame = Number($("frame").value);
-      const { angle } = this.camera();
-      const point = projectModel(model, 0, angle, this.viewScale, frame)[id];
+      const point = projectModel(model, 0, 0, this.viewScale, frame)[id];
       return { x: point.x, y: point.y, radius: model.frameRadii[frame][id] * this.viewScale };
     };
     const origin = measure(this.preview), basis = edit.values.map((value, axis) => {

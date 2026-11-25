@@ -21,7 +21,7 @@ function fixture({importPending=false,assetPending=false,paintError=null,introEr
  };
  const scope=new Function('importModule','loading','pet','withNativeApplicationAssets','painted','introReady','loaderProgress',`
   let application=null,petStorage=pet,playsceneStorage=null,photoStorage=null,uploadStorage=null,storagePromise=Promise.resolve(pet);
-  const storage=()=>storagePromise,runtimeConfiguration={},owners={},assetStatus=()=>{};
+  const storage=()=>storagePromise,runtimeConfiguration={},owners={},assetStatus=()=>{},recovered=()=>{};
   return{async launch(){${startup};return application;},snapshot:()=>({petStorage,playsceneStorage,photoStorage,uploadStorage,storagePromise}),replace(name,value){if(name==='playscene')playsceneStorage=value;else if(name==='photo')photoStorage=value;else uploadStorage=value;}};
  `)(importModule,assets.promise,pet,async(_options,construct)=>construct(assets.promise),async()=>{if(paintError)throw paintError;},async()=>{if(introError)throw introError;},()=>{});
  return{...scope,opens,stores,pet,calls,runtime,applicationImport,assets,finish(){for(const[name,opening]of Object.entries(opens))opening.resolve(stores[name]);}};

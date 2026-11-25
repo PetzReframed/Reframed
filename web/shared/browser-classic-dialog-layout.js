@@ -50,6 +50,34 @@ export function classicDialogCaption(title,caption,close,frame,closeLabel){
  title.className=close?'nd-caption nd-has-close':'nd-caption';Object.assign(title.style,{position:'absolute',left:`${frame.border}px`,top:`${frame.border}px`,right:`${frame.border}px`});title.appendChild(caption);
  if(close){close.type='button';close.className='nd-close';close.tabIndex=-1;close.setAttribute('aria-label',closeLabel);title.appendChild(close);}
 }
+// A template window resized by its size grip (port addition, browser-window-resize.js: the dialogs of both games that
+// a menu or a window's button opens). The window is larger than its template by what the grip adds; its controls keep
+// their template places, as in the original, except:
+// - its bottom buttons: a row of push buttons (BS_PUSHBUTTON, BS_DEFPUSHBUTTON) under which nothing stands but buttons
+//   that move too (OK, Cancel, Help and the like, in a row or in a column; the lowest row first) keeps its distance
+//   from the bottom edge and its horizontal place. A push button inside a group box belongs to that group and stays;
+// - its panes, the list boxes and multiline edits (and a control the page makes a scrolling text, grow), take the
+//   added height, and whatever stands below a pane moves down with the bottom edge, so that nothing is covered;
+// - whatever stands below a control that moves moves with it.
+// Below means lower and overlapping across. The rule reads the template's places only, hidden controls included, so a
+// control the game or the page shows later stands where its row has gone (Oddballz's Help button in General Options'
+// column). A control placed below the template's client area decides nothing, but it moves when it stands below a
+// pane or a moving control. controls: {item, local, grow}, local being the control's rectangle in the client area, in
+// pixels; height: the client area's height in the template. Answers {bottom, grow}: the controls that move, the panes
+// that grow.
+export function classicTemplateReflow(controls,height){
+ const kind=c=>c.item.className?.ordinal,type=c=>c.item.style&15,end=c=>c.local.y+c.local.height;
+ const below=(a,c)=>c!==a&&c.local.y>=end(a)&&c.local.x<a.local.x+a.local.width&&a.local.x<c.local.x+c.local.width;
+ const inside=(c,g)=>{const x=c.local.x+c.local.width/2,y=c.local.y+c.local.height/2;return x>=g.local.x&&x<g.local.x+g.local.width&&y>=g.local.y&&y<end(g);};
+ const placed=controls.filter(c=>c.local.y<height),groups=placed.filter(c=>kind(c)===128&&type(c)===7),moving=new Set(),rows=[];
+ for(const c of placed.filter(c=>kind(c)===128&&type(c)<2&&!groups.some(g=>inside(c,g)))){const row=rows.find(r=>r.some(o=>o.local.y<end(c)&&c.local.y<end(o)));if(row)row.push(c);else rows.push([c]);}
+ rows.sort((a,b)=>Math.max(...b.map(end))-Math.max(...a.map(end)));
+ for(const row of rows)if(row.every(c=>placed.every(o=>!below(c,o)||moving.has(o))))for(const c of row)moving.add(c);
+ const panes=placed.filter(c=>c.grow===true||kind(c)===131||kind(c)===129&&Boolean(c.item.style&4));
+ for(const pane of panes)for(const c of controls)if(below(pane,c))moving.add(c);
+ for(let more=true;more;){more=false;for(const m of [...moving])for(const c of controls)if(!moving.has(c)&&below(m,c)){moving.add(c);more=true;}}
+ return{bottom:controls.filter(c=>moving.has(c)),grow:panes.filter(pane=>!moving.has(pane))};
+}
 
 // Page-owned dialogs. Their extra rules: a wrapper of the page (a form row, a
 // field set) marked nd-flat makes no box of its own, so the controls inside it
@@ -118,7 +146,8 @@ const shown=node=>!node.disabled&&!node.closest?.('[hidden]')&&node.style.displa
 // show it; {node}, the page's own element is that control (it stays where it is
 // in the document, with its listeners; focus names the element or a function
 // giving the element that takes the keyboard when it differs; rect replaces the
-// rectangle, in dialog units; size:false keeps the element's own size); or
+// rectangle, in dialog units; size:false keeps the element's own size; grow:true
+// makes it one of the window's panes, a scrolling text the template only frames); or
 // null/{parent}, the control is created as the dialog platform creates it, inside
 // parent or the client area: a Static or group box shows the template text, any
 // other control is created disabled (the page has no action for it).
@@ -138,7 +167,9 @@ const shown=node=>!node.disabled&&!node.closest?.('[hidden]')&&node.style.displa
 // client area; a dialog that
 // has another arrangement for that window (the Photo dialog's one column on a phone) makes it and answers true, and
 // the fit above is left out; false, and whatever it changed must be as the layout left it.
-export function layoutClassicDialog(dialog,template,{id=null,heading=null,client=null,adopt=()=>null,extras=[],flat=[],closeLabel='Close window',anchor=null,phone=null}={}){
+// resizable (port addition): the size grip of the port's windows (browser-window-resize.js), made anew with each
+// layout, so that the window is never smaller than this template; its controls follow classicTemplateReflow.
+export function layoutClassicDialog(dialog,template,{id=null,heading=null,client=null,adopt=()=>null,extras=[],flat=[],closeLabel='Close window',anchor=null,phone=null,resizable=false}={}){
  const doc=dialog.ownerDocument,view=doc.defaultView;installClassicDialogStyle(doc);installPageDialogStyle(doc);
  const u=classicDialogUnits(doc,template.font),frame=classicDialogFrame(template.style,template.exStyle??0),outer={width:u.x(template.width)+frame.left+frame.right,height:u.y(template.height)+frame.top+frame.bottom};
  let state=states.get(dialog);
@@ -192,7 +223,7 @@ export function layoutClassicDialog(dialog,template,{id=null,heading=null,client
   if(item.style&0x200000&&(kind===131||multiline))node.style.overflowY='scroll';
   if(kind===128&&b===1)defaultId=item.id;
   node.dataset.nativeControlId=String(item.id);
-  controls.push({id:item.id,index,item,kind,node,local,adopted,focus:given?.focus??node});
+  controls.push({id:item.id,index,item,kind,node,local,adopted,focus:given?.focus??node,grow:given?.grow===true});
  });
  for(const extra of extras){extra.node.classList.add('nd-static');Object.assign(extra.node.style,{position:'absolute',boxSizing:'border-box',left:`${u.x(extra.x)}px`,top:`${u.y(extra.y)}px`,width:`${u.x(extra.width)}px`,height:`${u.y(extra.height)}px`,margin:'0',overflow:'hidden'});}
  const fit=()=>{
@@ -202,6 +233,14 @@ export function layoutClassicDialog(dialog,template,{id=null,heading=null,client
   Object.assign(dialog.style,{position:'fixed',margin:'0',left:`${left}px`,top:`${top}px`,right:'auto',bottom:'auto',zIndex:'2',transformOrigin:'0 0',scale:scale<1?String(scale):''});
  };
  Object.assign(state,{created,controls,defaultId,fit});fit();
+ if(resizable){
+  const reflow=classicTemplateReflow(controls,u.y(template.height));state.grip?.remove();
+  state.grip=browserWindowGrip(dialog,{area:()=>doc.documentElement,resize:(width,height)=>{
+   const extra=Math.max(0,height-outer.height);Object.assign(dialog.style,{width:`${width}px`,height:`${height}px`});
+   for(const c of reflow.bottom)c.node.style.top=`${c.local.y+extra}px`;
+   for(const c of reflow.grow)c.node.style.height=`${c.local.height+extra}px`;
+  }});
+ }
  return{dialog,client:state.client,title:state.title,caption:state.caption,close:state.close,units:u,frame,outer,controls,defaultId,fit};
 }
 

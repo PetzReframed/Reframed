@@ -128,7 +128,7 @@ def main():
     for name,(needle,replacement) in replacements.items():
         source=(ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).read_text(encoding='utf-8');assert source.count(needle)==1,(name,source.count(needle))
         served['/'+name]=source.replace(needle,replacement).encode('utf-8')
-    proof={'platformFixture':{'physical':[1024,768],'workArea':[0,0,1024,600],'pageWorkspaceUnchanged':True,'servedHashes':{k:hashlib.sha256(v).hexdigest() for k,v in served.items()}},'before':hashes(),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'helpers':{n:hashlib.sha256((ROOT/'tests'/n).read_bytes()).hexdigest() for n in ['check_browser_native_options.py','check_browser_native_goto.py','check_browser_native_family_mode_upgrade.py','native_application_context.py']}}
+    proof={'platformFixture':{'physical':[1024,768],'workArea':[0,0,1024,600],'pageWorkspaceUnchanged':True,'servedHashes':{k:hashlib.sha256(v).hexdigest() for k,v in served.items()}},'before':hashes(),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'helpers':{n:hashlib.sha256((ROOT/'tests'/'petz'/n).read_bytes()).hexdigest() for n in ['check_browser_native_options.py','check_browser_native_goto.py','check_browser_native_family_mode_upgrade.py','native_application_context.py']}}
     (out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
     class Handler(base):

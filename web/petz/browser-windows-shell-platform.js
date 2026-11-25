@@ -4,7 +4,7 @@
 // Options Help button (DoHelpThing 40a080). COM stays with the audio platform,
 // which has no ShellLink class, so 40aa60's CoCreateInstance fails there.
 // WinHelpA is the exception: onHelp hands the request to the page's help viewer
-// (browser-help-viewer.js), a separate window like WinHelp's own process, so the
+// (shared/browser-help-viewer.js), a separate window like WinHelp's own process, so the
 // call succeeds once it is delivered. DoHelpThing uses HELP_QUIT (2),
 // HELP_CONTENTS (3) and HELP_FORCEFILE (9).
 const SE_ERR_FNF=2,SPI_SETSCREENSAVEACTIVE=0x11,HELP_COMMANDS=new Set([2,3,9]);

@@ -107,8 +107,9 @@ export function createNativePetPickupAttachment(world){
    free();heap.releaseStackStorage(raw);return Number(found);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(filter)frames.destroyPredicate(filter);if(allocated)free();heap.releaseStackStorage(raw);}throw error;}
  }
- // State machine +8 at +3d00: 45b580 (mov eax,[ecx+4]) in the Pet, breed and Mouse state tables.
- function currentState(target){const state=target.execution.field3d00,table=state.field0;if(world.invokeNativePickupAttachmentStateVirtual===undefined&&(table===NATIVE_MOUSE_SPRITE_TABLES.state||isNativeBreedStateVtable(table)||[0x5b7dc0,0x5b8858,0x5b9270].includes(table?.address)))return state.field4;return call('invokeNativePickupAttachmentStateVirtual',state,table,8);}
+ // State machine +8 at +3d00: 45b580 (mov eax,[ecx+4]) in the Pet, breed and Mouse state tables. A pet built in the
+ // runtime's memory owns that embedded machine as stateMachine; its execution record's +3d00 is the table's pointer slot.
+ function currentState(target){const state=target.stateMachine??target.execution.field3d00,table=state.field0;if(world.invokeNativePickupAttachmentStateVirtual===undefined&&(table===NATIVE_MOUSE_SPRITE_TABLES.state||isNativeBreedStateVtable(table)||[0x5b7dc0,0x5b8858,0x5b9270].includes(table?.address)))return state.field4;return call('invokeNativePickupAttachmentStateVirtual',state,table,8);}
  function safe(actor,target,ball,radius){
   if(low(child(actor,0x32c,target))||child(target,0x18c,8)===100)return 0;
   if(low(child(actor,0x270,target))){

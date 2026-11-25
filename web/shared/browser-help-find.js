@@ -7,14 +7,17 @@
 // matching the words that begin with it, searched as the text changes. Words
 // are runs of letters and digits (with inner apostrophes), case-folded; the
 // tokenizing of WinHelp's own word list is not compared. Untitled topics (the
-// RoboHelp embedded windows) are left out.
+// RoboHelp embedded windows) are left out. A table row's cells are read in their place.
 const WORD=/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu;
 export const helpFindWords=text=>String(text).toLowerCase().match(WORD)??[];
+// The paragraphs of a topic's region, a table row's cells' paragraphs in their place (a converted help's {row}:
+// server/shared/help_resources.py).
+export const helpParagraphs=list=>list.flatMap(p=>p.row?p.row.cells.flat():[p]);
 const cached=new WeakMap();
 function topicWords(topic){
  if(cached.has(topic))return cached.get(topic);
  const parts=[topic.title],add=runs=>{for(const r of runs){if(r.t==='text')parts.push(r.text);else if(r.t==='link')add(r.runs);else if(r.t==='break'||r.t==='tab')parts.push(' ');}};
- for(const p of [...topic.nonScroll,...topic.body]){add(p.runs);parts.push(' ');}
+ for(const p of helpParagraphs([...topic.nonScroll,...topic.body])){add(p.runs);parts.push(' ');}
  const words=new Set(helpFindWords(parts.join('')));cached.set(topic,words);return words;
 }
 // The word list: every word (sorted) with the titled topics that contain it.

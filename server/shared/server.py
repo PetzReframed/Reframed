@@ -139,9 +139,10 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/content/pet-names/en/pug.json": ("content/pet-names/en/pug.json", "application/json; charset=utf-8"),
           "/content/pet-names/en/scottie.json": ("content/pet-names/en/scottie.json", "application/json; charset=utf-8"),
           "/content/pet-names/en/sheepdog.json": ("content/pet-names/en/sheepdog.json", "application/json; charset=utf-8"),
-          "/petz/browser-help-viewer.js": ("petz/browser-help-viewer.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-help-viewer.js": ("shared/browser-help-viewer.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-help-pages.js": ("shared/browser-help-pages.js", "text/javascript; charset=utf-8"),
           "/petz/browser-help-content.js": ("petz/browser-help-content.js", "text/javascript; charset=utf-8"),
-          "/petz/browser-help-find.js": ("petz/browser-help-find.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-help-find.js": ("shared/browser-help-find.js", "text/javascript; charset=utf-8"),
           "/content/help-menu.json": ("content/help-menu.json", "application/json; charset=utf-8"),
           "/content/help/contents.json": ("content/help/contents.json", "application/json; charset=utf-8"),
           "/content/about.md": ("content/about.md", "text/markdown; charset=utf-8"),
@@ -1968,7 +1969,7 @@ CHOOSER_STATIC = {GAMES_PAGE: ("games/index.html", "text/html; charset=utf-8"),
                   "/oddballz/background-ticker-worker.js": ("oddballz/background-ticker-worker.js", "text/javascript; charset=utf-8"),
                   "/oddballz/ballz.js": ("oddballz/ballz.js", "text/javascript; charset=utf-8"),
                   "/oddballz/bundle.js": ("oddballz/bundle.js", "text/javascript; charset=utf-8"),
-                  "/oddballz/help-pictures.js": ("oddballz/help-pictures.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/help.js": ("oddballz/help.js", "text/javascript; charset=utf-8"),
                   "/oddballz/creature.js": ("oddballz/creature.js", "text/javascript; charset=utf-8"),
                   "/oddballz/cursor.js": ("oddballz/cursor.js", "text/javascript; charset=utf-8"),
                   "/oddballz/draw.js": ("oddballz/draw.js", "text/javascript; charset=utf-8"),
@@ -2088,6 +2089,7 @@ CHOOSER_STATIC = {GAMES_PAGE: ("games/index.html", "text/html; charset=utf-8"),
                   "/oddballz/toy-copies.js": ("oddballz/toy-copies.js", "text/javascript; charset=utf-8"),
                   "/oddballz/style.css": ("oddballz/style.css", "text/css; charset=utf-8"),
                   "/oddballz/content/status.json": ("oddballz/content/status.json", "application/json; charset=utf-8"),
+                  "/oddballz/content/help/contents.json": ("oddballz/content/help/contents.json", "application/json; charset=utf-8"),
                   "/oddballz/icons/favicon.ico": ("oddballz/icons/favicon.ico", "image/x-icon"),
                   "/oddballz/icons/icon-32.png": ("oddballz/icons/icon-32.png", "image/png"),
                   "/oddballz/icons/icon-192.png": ("oddballz/icons/icon-192.png", "image/png"),
@@ -2097,6 +2099,9 @@ STATIC.update(CHOOSER_STATIC)
 # with the chooser on, as its page.
 CHANGELOG_GAMES = {route: game for game, route in GAME_ROUTES.items()}
 ODDBALLZ_CHANGELOG = GAME_ROUTES['oddballz']
+# A page of Oddballz's own book of the Help (web/oddballz/content/help, listed by its contents.json above), read from the
+# source as Petz 5's pages are (/content/help/<name>.md), only with the chooser on.
+ODDBALLZ_HELP_PAGE = re.compile(r"/oddballz/content/help/([a-z0-9]+(?:-[a-z0-9]+)*\.md)")
 LOG = logging.getLogger("petz")
 
 
@@ -2544,7 +2549,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
 
         def do_GET(self) -> None:
             parsed = urlsplit(self.path)
-            oddballz_file = ODDBALLZ_BUNDLE.fullmatch(parsed.path)
+            oddballz_file, oddballz_help = ODDBALLZ_BUNDLE.fullmatch(parsed.path), ODDBALLZ_HELP_PAGE.fullmatch(parsed.path)
             if chooser and parsed.path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE):
                 # A page's address typed without its last slash: its files are named relative to the folder, so go there.
                 self.send_response(308)
@@ -2552,7 +2557,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 self.send_header('Content-Length', '0')
                 self.end_headers()
                 return
-            if (parsed.path in CHOOSER_STATIC or oddballz_file or parsed.path == ODDBALLZ_CHANGELOG) and not chooser:
+            if (parsed.path in CHOOSER_STATIC or oddballz_file or oddballz_help or parsed.path == ODDBALLZ_CHANGELOG) and not chooser:
                 # The game chooser is off: its pages and Oddballz are answered as an address that does not exist.
                 self.send_json(404, {"error": "Not found"})
                 return
@@ -2583,6 +2588,14 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                         self.send_json(404, {"error": "Not found"})
                         return
                     self.send_file(path, "application/json" if path.suffix == ".json" else "application/octet-stream")
+                elif oddballz_help:
+                    # Oddballz's own help pages, as Petz 5's below (web/oddballz/content/help).
+                    pages = (WEB_ROOT / "oddballz" / "content" / "help").resolve()
+                    path = (pages / oddballz_help.group(1)).resolve()
+                    if not path.is_relative_to(pages) or not path.is_file():
+                        self.send_json(404, {"error": "Help page not found"})
+                        return
+                    self.send_data(200, path.read_bytes(), "text/markdown; charset=utf-8")
                 elif image := re.fullmatch(r"/content/images/([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(png|jpe?g|gif|jxl))", parsed.path, re.I):
                     # Port addition: pictures of the editable Intro pages (web/content/intro-page-<n>.md).
                     images = Path(content_images).resolve(); path = (images / image.group(1)).resolve()

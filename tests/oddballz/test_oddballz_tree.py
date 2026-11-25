@@ -75,6 +75,8 @@ class TreeTests(unittest.TestCase):
         listed |= {row["path"]: row for row in self.index["assets"]}
         listed |= {row["tree"] + "/module.json": None for row in self.index["modules"]}
         listed |= {row["tree"]: None for row in self.index["files"]}
+        # The help file's pictures (help/pictures/, extract.py help_pictures): each record is of the bitmap it rebuilds.
+        listed |= {item["file"]: None for row in self.index["files"] for item in row.get("pictures", ())}
         found = {path.relative_to(TREE_ROOT).as_posix() for path in TREE_ROOT.rglob("*") if path.is_file()}
         self.assertEqual(found, set(listed))
         self.assertEqual(len({name.lower() for name in found}), len(found))
@@ -82,10 +84,10 @@ class TreeTests(unittest.TestCase):
             if row is not None:
                 data = (TREE_ROOT / path).read_bytes()
                 self.assertEqual((len(data), digest(data)), (row["size"], row["sha256"]), path)
-        self.assertEqual(len(found), 2825)
+        self.assertEqual(len(found), 2830)
         # Old picture formats exist only at import and export: the tree keeps none.
         self.assertEqual(sorted(name for name in found if name.lower().endswith((".bmp", ".dib", ".png", ".gif"))), [])
-        self.assertEqual(sum(1 for name in found if name.endswith(".jxl")), 129)
+        self.assertEqual(sum(1 for name in found if name.endswith(".jxl")), 134)
         self.assertLess(max((TREE_ROOT / name).stat().st_size for name in found), 1 << 20)  # far below any Git host's limit
 
     def test_the_disk_is_accounted_for(self):
@@ -350,7 +352,7 @@ class TreeTests(unittest.TestCase):
         self.assertEqual(report["problems"], [])
         compared = report["compared"]
         self.assertEqual((compared["modules"], compared["files"], compared["programs"], compared["resources"], compared["pictures"],
-                          compared["bytes"]), (34, 60, 2, 2767, 129, 43041593))
+                          compared["bytes"]), (34, 60, 2, 2767, 134, 43041593))
         if disk:
             self.assertEqual((compared["disk"], compared["notImported"]), (76, 21))
         if cabinets:

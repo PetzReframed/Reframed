@@ -49,6 +49,8 @@ export function petEditorMarkup(t) {
       <div id="visual-context-menu" class="visual-context-menu" role="menu" aria-label="${h("petEditor.view.contextMenu")}" hidden></div>
       <div class="visual-camera">
         <label>${h("petEditor.view.yaw")} <input id="visual-angle" type="range" min="-180" max="180" value="0" disabled></label>
+        <label>${h("petEditor.view.pitch")} <input id="visual-pitch" type="range" min="-180" max="180" value="0" disabled></label>
+        <label>${h("petEditor.view.roll")} <input id="visual-roll" type="range" min="-180" max="180" value="0" disabled></label>
         <label>${h("petEditor.view.zoom")} <input id="visual-zoom" type="range" min=".5" max="1.5" step=".05" value="1" disabled></label>
         <label class="visual-check"><input id="visual-textures" type="checkbox" checked disabled>${h("petEditor.view.textures")}</label>
       </div>

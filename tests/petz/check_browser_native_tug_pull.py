@@ -1,9 +1,11 @@
 """A tug-of-war with the player's hand on the production page, with real mouse input: the pulled pointer.
 
 PETZ_SKIP_PREGAME starts in the Adoption Center. The check adopts its own Scottie through Pick A Pet and Adopt Now
-(the original dialogs), lets it out of the Case, opens the Case inventory, takes the Tennis Ball out with a real press
-and releases it beside the dog. Synthetic: the dog's mouth pickup of the ball (+394 with its mouth ball, as State 4
-pickup does at 4fba..) is called where the game runs, because waiting for the dog to pick the ball up is long.
+(the original dialogs), drags the Case by its handle to the right, away from the Door at the left edge where pets come
+in, lets the dog out of the Case, opens the Case inventory, takes the Tennis Ball out with a real press once the dog
+has walked in, and releases it beside the dog. Synthetic: the dog's mouth pickup of the ball (+394 with its mouth
+ball, as State 4 pickup does at 4fba..) is called where the game runs, because waiting for the dog to pick the ball up
+is long.
 The check then presses on the ball with the real mouse and holds it still. HandleUserTugging (51e910) enters State
 59 against the hand, and each update TuggeeDraw (57d030) moves the pointer onto the ball (XCursor::SetCursorPosition
 45f250: ClipCursor(NULL), SetCursorPos). A page cannot move the real pointer, so the game's view of it is pulled
@@ -22,9 +24,13 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker, wait_native
 from tests.petz.native_case_admission_browser import admit_native_case_pet_out
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, BUTTON
+from tests.petz.check_browser_native_salon_towel import park_case, CASE
 from tests.petz.built_pets import names
 
 BREED = 'Scottie'  # the dog adopted here takes the name of the role 'adopted' (tests/petz/test-pets.js)
+# The floor by the Door at the room's left edge, where a pet comes in (from about x -200 to 30 as it walks in) and
+# where the Case stands at first.
+DOOR = [-200, 380, 200, 718]
 ACTORS = "const {world,manager}=R.owners,actors=manager.actors.slice(0,manager.actorCount).filter(Boolean),dog=actors.find(a=>(a.execution.field3694&65535)===id&&!(a.execution.field39a8&0x200)),ball=actors.find(a=>a.execution.field0?.module?.container==='Toyz/Tennis Ball.toy');"
 # Page point of a native client point.
 POINT = """(R,C,G,[x,y])=>{const {world,windows}=R.owners,client=windows.clientElement(world.getShlGlobals().field540),r=client.getBoundingClientRect();
@@ -109,6 +115,15 @@ def run(browser, origin, runtime, out):
         ticks(20)
         dog_id = native(page, "R=>{const c=R.owners.world.global66ab54.execution,p=c.field3d98.fieldc??c.field3da8.fieldc;return p?p.execution.field3694&65535:null;}")
         assert dog_id, 'the adopted dog is in a Case slot'
+        # The Case is first parked on the right, away from the Door, with a real drag of its handle: a dog that comes in
+        # by the Door is not behind it.
+        def move(x, y, steps=8):
+            p = native(page, POINT, [x, y]); page.mouse.move(p['x'], p['y'], steps=steps); ticks(2)
+        park_case(page, move, ticks, lambda: {'rect': DOOR}, lambda stage, **values: result.update(values))
+        # The Case eases toward where it was let go; its buttons are pressed once it is at rest.
+        for _ in range(60):
+            before = native(page, CASE)['rect']; ticks(3)
+            if native(page, CASE)['rect'] == before: break
         admit_native_case_pet_out(page, poll, dog_id)
         # The Case inventory (Case button 5 opens it), then the Tennis Ball's row with a real press.
         case = "R=>{const {world,heap}=R.owners,s=world.global66ab54.execution,text=b=>String.fromCharCode(...b.slice(0,b.indexOf(0)));return{size:s.field3c60,rows:Array.from({length:s.field3dcc},(_,i)=>text(heap.bytes(s.field3dc8,i*0x430+0x202,260))),first:Math.imul(s.field3dfc,s.field3de4),visible:s.field3e10};}"
@@ -119,16 +134,21 @@ def run(browser, origin, runtime, out):
         index = rows['rows'].index('\\Resource\\Toyz\\Tennis Ball.toy') - rows['first']
         assert 0 <= index < rows['visible'], rows
         cell = native(page, "(R,C,G,i)=>{const {world,heap}=R.owners,s=world.global66ab54.execution,b=heap.bytes(s.field3e0c,i*16,16),d=new DataView(b.buffer,b.byteOffset,16);return[(d.getInt32(0,true)+d.getInt32(8,true))>>1,(d.getInt32(4,true)+d.getInt32(12,true))>>1];}", index)
+        # Beside the dog, off the open Case (a toy released over it goes back in) and inside the room. The dog comes in
+        # by the Door at the left edge, partly or wholly outside the view: the spot is chosen once it has walked in.
+        room = native(page, "R=>{const {world,windows}=R.owners,c=world.global66ab54.execution,client=windows.clientElement(world.getShlGlobals().field540);return{case:[c.field140,c.field144,c.field148,c.field14c],width:client.clientWidth,height:client.clientHeight};}")
+        c = room['case']
+        for _ in range(120):
+            dog = native(page, STATE, dog_id)['dog']; middle = (dog[1] + dog[3]) // 2
+            spots = [(dog[2] + 40, middle), (dog[0] - 40, middle), ((dog[0] + dog[2]) // 2, dog[1] - 40), ((dog[0] + dog[2]) // 2, dog[3] + 30)]
+            spot = next(((x, y) for x, y in spots if 40 <= x < room['width'] - 40 and 40 <= y < room['height'] - 40 and not (c[0] - 20 <= x < c[2] + 20 and c[1] - 20 <= y < c[3] + 20)), None)
+            if spot: break
+            ticks(5)
+        assert spot, (dog, room)
         point = native(page, POINT, cell)
         page.mouse.move(point['x'], point['y']); page.mouse.down(); ticks(3)
         state = native(page, STATE, dog_id)
         assert state['hand'], ('the press takes the Tennis Ball out of the Case', state)
-        # Beside the dog, off the open Case (a toy released over it goes back in) and inside the room.
-        room = native(page, "R=>{const {world,windows}=R.owners,c=world.global66ab54.execution,client=windows.clientElement(world.getShlGlobals().field540);return{case:[c.field140,c.field144,c.field148,c.field14c],width:client.clientWidth,height:client.clientHeight};}")
-        dog = state['dog']; middle = (dog[1] + dog[3]) // 2
-        spots = [(dog[2] + 40, middle), (dog[0] - 40, middle), ((dog[0] + dog[2]) // 2, dog[1] - 40), ((dog[0] + dog[2]) // 2, dog[3] + 30)]
-        c = room['case']; spot = next(((x, y) for x, y in spots if 40 <= x < room['width'] - 40 and 40 <= y < room['height'] - 40 and not (c[0] - 20 <= x < c[2] + 20 and c[1] - 20 <= y < c[3] + 20)), None)
-        assert spot, (dog, room)
         drop = native(page, POINT, list(spot))
         page.mouse.move(drop['x'], drop['y'], steps=10); ticks(3); page.mouse.up(); ticks(5)
         state = native(page, STATE, dog_id); result['room'] = {**room, 'dog': dog, 'drop': spot}
@@ -136,10 +156,12 @@ def run(browser, origin, runtime, out):
         native(page, COUNT_WARPS)
         # Press on the ball in the dog's mouth and hold it still.
         c = room['case']; under = lambda p: c[0] - 20 <= p[0] < c[2] + 20 and c[1] - 20 <= p[1] < c[3] + 20
+        outside = lambda p: not (20 <= p[0] < room['width'] - 20 and 20 <= p[1] < room['height'] - 20)
         for attempt in range(30):
             picked = native(page, PICKUP, dog_id); ticks(1)
             state = native(page, STATE, dog_id)
-            if not state['held'] or under(state['ball']):  # the ball is pressed where the player can see it, not behind the Case
+            # The ball is pressed where the player can see it: not behind the Case, not outside the view.
+            if not state['held'] or under(state['ball']) or outside(state['ball']):
                 ticks(10); continue
             real = native(page, POINT, state['ball']); page.mouse.move(real['x'], real['y']); page.evaluate(RING, [real['x'], real['y']])
             shot('before-press', (real['x'], real['y']), again=True)

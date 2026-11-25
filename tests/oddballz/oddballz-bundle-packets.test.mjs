@@ -174,7 +174,7 @@ test('every packed item of a real bundle is rebuilt exactly from its packet, one
   // One packet for each egg and one for the shared start set; what the image's check and the page ask for by
   // themselves stays a file of its own.
   assert.deepEqual(Object.keys(packets).sort(),[...eggs.map(egg=>'eggs/'+egg.code),'start'].sort());
-  for(const key of ['creature/header','creature/animations','food/scripts','brain/defaults','cursors','help/ODDZHELP.HLP'])if(files[key])assert.equal(files[key].file,files[key].sha256+'.bin',key);
+  for(const key of ['creature/header','creature/animations','food/scripts','brain/defaults','cursors','help/oddballz-help.json'])if(files[key])assert.equal(files[key].file,files[key].sha256+'.bin',key);
   for(const [key,row] of Object.entries(files))if(/^(?:cat-waves\/(?:[A-Z0-9]+\/voice|common)$|help\/|about\/|startup\/|egg-info\/|playpens\/)/.test(key))assert.equal(row.packet,undefined,key+' stays on demand');
   const packed=Object.entries(files).filter(([,row])=>row.packet!==undefined);
   assert.ok(packed.length*2>Object.keys(files).length,'most items, the start\'s small ones, are packed: '+packed.length);

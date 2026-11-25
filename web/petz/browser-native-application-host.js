@@ -38,8 +38,9 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
   poseWorker.postMessage({k:'port',port:pair.port2},[pair.port2]);worker.postMessage({k:'posePort',port:pair.port1},[pair.port1]);
  }
  const objects=createBrowserRemotePageObjects({nested:message=>channel.nested(message),isServing:()=>channel.serving,post:message=>worker.postMessage(message),awaitEvent:(sequence,timeout)=>channel.awaitEvent(sequence,timeout)});
- // Retire events share the frame FIFO, but draining remote calls may already have released their handles.
- // Keep only the received publication owner; normal publications still require a live remote handle.
+ // The worker's releases of page objects share the frame FIFO (k:'release', browser-worker-bridge.js), after every
+ // frame, poses and retire event that named the handle. A retire resolves only the received publication owner;
+ // normal publications require a live remote handle.
  function publication(id){const visible=objects.object(id);publications.set(id,visible);return visible;}
  const emptyStyles=Object.freeze([]);
  function overlay(record){
@@ -59,6 +60,7 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
   else if(data.k==='frameRetired'){const visible=publications.get(data.i);publications.delete(data.i);if(visible)presenter.retire(visible);}
   else if(data.k==='pose')presenter.submitPose(data.p);
   else if(data.k==='poseWorker')startPoseWorker();
+  else if(data.k==='release')objects.handle({o:data.o},true);
   else onMessage(data);
  };
  const ids={};for(const [name,value] of Object.entries(roots))if(value!==undefined)ids[name]=objects.register(value);
@@ -69,7 +71,7 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
  }catch(error){try{dispose();}catch{}throw error;}
 }
 
-export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,language=null,photoFormat=null,petAutosave=null,onAutosaveStatus=()=>{},onProgress=()=>{},onAssetStatus=()=>{},onSceneLoad=()=>{},onImportRequest=null,onPlayerFilesRequest=null,onPictureRequest=null,onOpenFileRequest=null,onFileDownload=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,onJukeboxRequest=null,onRehomeRequest=null,onRehomeConfirm=null,onVaseSendRequest=null,helpMenu=null,viewport,frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,backupReminders=null,weatherFast=null,pigsBunnies=null,neglectOffline=null,neglectPutAway=null,catsEatMice=null,growWhileAway=null,nameTags=null,skipIntro=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
+export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,onRecoveredError=null,language=null,photoFormat=null,petAutosave=null,onAutosaveStatus=()=>{},onProgress=()=>{},onAssetStatus=()=>{},onSceneLoad=()=>{},onImportRequest=null,onPlayerFilesRequest=null,onPictureRequest=null,onOpenFileRequest=null,onFileDownload=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,onJukeboxRequest=null,onRehomeRequest=null,onRehomeConfirm=null,onVaseSendRequest=null,helpMenu=null,viewport,frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,backupReminders=null,weatherFast=null,pigsBunnies=null,neglectOffline=null,neglectPutAway=null,catsEatMice=null,growWhileAway=null,nameTags=null,skipIntro=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
  const view=container?.ownerDocument?.defaultView;
  if(!view||!browserNativeApplicationWorkerAvailable(view))throw Error('Worker Application requires a cross-origin isolated page with module workers and OffscreenCanvas.');
  if(!optionStorage?.getItem||!audioContext||typeof viewport!=='function')throw Error('Worker Application requires option storage, a caller-owned AudioContext and a viewport.');
@@ -90,6 +92,8 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
    case 'snapshot':latest=data.v;break;
    case 'result':{const pending=results.get(data.i);results.delete(data.i);if(!pending)break;if(data.e)pending.reject(error(data.e));else pending.resolve(data.v);break;}
    case 'failure':fail(error(data.e));break;
+   // An error the game worker caught while the game goes on (its recovered()): the page's calm report window.
+   case 'recovered':onRecoveredError?.(error(data.e),data.w);break;
    case 'frameRate':frameRate?.set(data.v);break;
    case 'gameSpeed':bridge.presenter.setGameSpeed(data.v);break;
    case 'rateOverlay':rateOverlay?.set(data.v);break;

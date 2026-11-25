@@ -43,7 +43,9 @@ export function createNativePetStateNip(world){
  }
  const v=(a,slot,...args)=>invoke(a,a.execution.field0,slot,...args);
  function* vTask(a,slot,...args){const t=a.execution.field0;if(world.invokeNativeNipStateVirtual===undefined&&known(t)&&slot===0x5b4)return yield* endTask(a,args[0]);return yield* resolveNativeTaskResultTask(invoke(a,t,slot,...args));}
- function stateQuery(a,slot){const machine=a.execution.field3d00,table=machine.field0;if(world.invokeNativeNipStateMachineVirtual!==undefined)return call('invokeNativeNipStateMachineVirtual',a,machine,table,slot);if(isNativeBreedStateVtable(table)||[0x5b87d4,0x5b7dc0,0x5b8858,0x5b9270].includes(table?.address))return slot===8?machine.field4:machine.field8;return call('invokeUnknownNativeNipStateMachineVirtual',a,machine,table,slot);}
+ // A pet built in the runtime's memory owns its embedded state machine (+3d00) as stateMachine; its execution
+ // record's +3d00 is the pointer slot of that machine's first word, the table, not the machine.
+ function stateQuery(a,slot){const machine=a.stateMachine??a.execution.field3d00,table=machine.field0;if(world.invokeNativeNipStateMachineVirtual!==undefined)return call('invokeNativeNipStateMachineVirtual',a,machine,table,slot);if(isNativeBreedStateVtable(table)||[0x5b87d4,0x5b7dc0,0x5b8858,0x5b9270].includes(table?.address))return slot===8?machine.field4:machine.field8;return call('invokeUnknownNativeNipStateMachineVirtual',a,machine,table,slot);}
  //52f540: facing away within 30 rolls a nip action; otherwise queue a mate-point
  //approach (+3e0 forward 25) through +90 and return action 71.
  function choice(actor){

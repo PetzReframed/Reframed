@@ -161,7 +161,7 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
  assert.ok(modules.includes('storage.js'));
  for(const name of modules.filter(name=>name!=='storage.js'))assert.doesNotMatch(read(name).replace(/^\s*\/\/.*$/gm,''),/indexedDB\.|localStorage|sessionStorage|caches\b|deleteDatabase|\.setItem|\.removeItem/,name);
  assert.doesNotMatch(read('storage.js').replace(/^\/\/.*$/gm,''),/petz/i);
- // The two games share menu, gallery, codec, clock and palette modules. The
+ // The two games share menu, gallery, codec, clock, palette and Help modules. The
  // Oddballz gallery passes its own database name and preference namespace.
  const imports=modules.flatMap(name=>[...read(name).matchAll(/from '([^']+)'/g)].map(match=>({name,path:match[1]})));
  for(const {name,path} of imports.filter(row=>row.path.startsWith('./'))){
@@ -175,6 +175,7 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
    'backup.js ../shared/browser-file-backup.js','backup.js ../shared/browser-backup-core.js','backup.js ../shared/browser-local-files-core.js','backup.js ../shared/browser-local-files-store-core.js','backup.js ../shared/browser-native-photo-storage.js',
    'bundle.js ../shared/browser-picture-keep.js','bundle.js ../shared/browser-packet-form.js','bundle.js ../shared/browser-sound-flac.js',
    'camera.js ../shared/browser-photo-encoding.js','classic-dialogs.js ../shared/browser-classic-dialog-layout.js','classic-dialogs.js ../shared/browser-photo-options.js','classic-dialogs.js ../shared/browser-postcards.js','classic-dialogs.js ../shared/browser-mobile-layout.js',
+   'help.js ../shared/browser-help-viewer.js','help.js ../shared/browser-help-pages.js','help.js ../shared/browser-help-find.js',
    'local-files-page.js ../shared/browser-local-files-window.js','local-files-page.js ../shared/browser-local-files-core.js','local-files-page.js ../shared/browser-local-files-store-core.js','local-files-page.js ../shared/browser-classic-dialog-style.js',
    'local-files-runtime.js ../shared/browser-local-files-store-core.js','local-files-runtime.js ../shared/browser-local-files-core.js','local-files-runtime.js ../shared/browser-picture-keep.js',
    'local-files-types.js ../shared/browser-local-files-core.js','local-files-types.js ../shared/browser-palette-file.js',

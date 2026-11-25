@@ -27,8 +27,9 @@ import {createBrowserBackupReminder,createBackupReminderInterval} from '../share
 import {createBrowserMobileControls} from './browser-mobile-controls.js';
 import {createBrowserMobileLayout} from '../shared/browser-mobile-layout.js';
 import {createBrowserAudioUnlock} from './browser-audio-unlock.js';
-import {createBrowserHelpViewer} from './browser-help-viewer.js';
-import {browserHelpPortTopic,loadBrowserHelpPage,loadBrowserHelpPages,createBrowserLicenceDialog} from './browser-help-content.js';
+import {createBrowserHelpViewer} from '../shared/browser-help-viewer.js';
+import {browserHelpPortTopic,loadBrowserHelpPages} from '../shared/browser-help-pages.js';
+import {loadBrowserHelpPage,createBrowserLicenceDialog,PETZ_HELP,PETZ_HELP_PAGES} from './browser-help-content.js';
 import {createBrowserOptionsPanels} from './browser-options-panels.js';
 import {createBrowserPortWindowStacking} from './browser-port-window-stacking.js';
 import {followBrowserCursorPull} from './browser-cursor-pull.js';
@@ -98,7 +99,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  copyError.addEventListener('click',async()=>{try{if(typeof view.navigator.clipboard?.writeText!=='function')throw Error('Clipboard unavailable');await view.navigator.clipboard.writeText(errorText.value);copyStatus.textContent=t('error.copied');}catch{errorDetails.open=true;errorText.focus();errorText.select();copyStatus.textContent=t('error.copyManual');}});
  // An error the game recovered from (port addition; browser-recovered-error-report.js): the crash window's calm form,
  // once for each kind of error, one at a time and never over the crash window. recovered(reason, where): a port error
- // caught while the game goes on; outside play the page's error handlers below send theirs too.
+ // caught while the game goes on; outside play the page's error handlers below send theirs too, and the game and its
+ // asset loading send theirs (onRecoveredError; from the game worker in a message of its own, recovered).
  const recoveredErrors=createBrowserRecoveredErrorReporter({document:doc,t,configuration:uiConfiguration.crashReports,area:workspace,context:()=>reportContext(phase),crashed:()=>phase==='failed',download:file=>downloadFile(file),fetch:(...args)=>view.fetch(...args),setTimeout:(...args)=>view.setTimeout(...args),clearTimeout:id=>view.clearTimeout(id),AbortController:view.AbortController??globalThis.AbortController});
  const recovered=(reason,where)=>{view.console.error(reason);recoveredErrors.report(reason,where);};
  const touchControls=doc.createElement('div'),idleMenu=doc.createElement('nav'),gameControls=doc.createElement('div');
@@ -237,8 +239,9 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  installBrowserBackUpNowStyle(doc);mobileControls.save.dataset.portCommand=BROWSER_SAVE_NOW.kind;mobileControls.backUp.dataset.portCommand=BROWSER_BACK_UP_NOW.kind;
  // The port's help pages (web/content/help, listed by its contents.json) are topics of the help window, reread at each
  // opening, after the page help-menu.json's Help row may name; the windows' Help buttons open one by name (helpViewer.page).
- const helpPage=helpMenu?.helpPage??null,helpFetch=(...args)=>view.fetch(...args),helpViewer=createBrowserHelpViewer({container:workspace,i18n,load:async()=>{const r=await view.fetch('/api/native-help');if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();},
-  portPages:async help=>{const [own,listed]=await Promise.all([helpPage&&loadBrowserHelpPage(helpPage,helpFetch).catch(error=>error),loadBrowserHelpPages(helpFetch)]);
+ // A help picture that does not rebuild is a port error the game goes on after (the calm window, recoveredErrors).
+ const helpPage=helpMenu?.helpPage??null,helpFetch=(...args)=>view.fetch(...args),helpViewer=createBrowserHelpViewer({container:workspace,i18n,game:PETZ_HELP,onError:reason=>recoveredErrors.report(reason,'Help viewer'),load:async()=>{const r=await view.fetch('/api/native-help');if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();},
+  portPages:async help=>{const [own,listed]=await Promise.all([helpPage&&loadBrowserHelpPage(helpPage,helpFetch).catch(error=>error),loadBrowserHelpPages(helpFetch,PETZ_HELP_PAGES)]);
    return [...(helpPage?[{name:helpPage.replace(/\.md$/,''),source:own}]:[]),...listed].map(({name,source})=>browserHelpPortTopic(source,help,name));}});
  // Options > General Options > Presentation FPS (port setting): the player's choice, else PETZ_FPS.
  const frameRate=createBrowserFrameRateSetting({storage:optionStorage,defaultFps:uiConfiguration.fps??20});
@@ -520,11 +523,11 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
     phase='loading';runFace();spinner.style.display='';showProgress(t('progress.files'));
    }
    Object.assign(runtimeConfiguration,modBoot.begin());await moveCustomBreeds();runtimeConfiguration.customBreedsActive=customBreedsStored();runtimeConfiguration.localFilesOff=localFilesOff();runtimeConfiguration.localFilesActive=localFilesStored()||runtimeConfiguration.localFilesOff!==null;
-   const owners={container:workspace,language,photoFormat,petAutosave,onAutosaveStatus,helpMenu,onHelpMenuRequest:requestHelpContent,onJukeboxRequest:value=>jukeboxPanel.open(value),onRehomeRequest:kind=>void rehomingPanel.open(kind),onRehomeConfirm:()=>rehomingPanel.confirmVisit(),onVaseSendRequest:value=>vaseSendPanel.open(value),optionStorage:optionStorage,audioContext:backgroundMute.attach(audio),frameRate,rateOverlay:rateOverlaySetting,gpuDrawing:gpuDrawingSetting,voiceFeedback:voiceFeedbackSetting,backupReminders,weatherFast:weatherFastSetting,pigsBunnies:pigsBunniesSetting,neglectOffline:neglectOfflineSetting,neglectPutAway:neglectPutAwaySetting,catsEatMice:catsEatMiceSetting,growWhileAway:growWhileAwaySetting,nameTags:nameTagsSetting,skipIntro:skipIntroSetting,onCloseRequest:request=>closeGame(request,{nativeExit:true}),onFailure:failed,onImportRequest:requestImport,onPlayerFilesRequest:requestPlayerFiles,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,onSceneLoad:sceneLoad,onAssetStatus:assetStatus,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
+   const owners={container:workspace,language,photoFormat,petAutosave,onAutosaveStatus,helpMenu,onHelpMenuRequest:requestHelpContent,onJukeboxRequest:value=>jukeboxPanel.open(value),onRehomeRequest:kind=>void rehomingPanel.open(kind),onRehomeConfirm:()=>rehomingPanel.confirmVisit(),onVaseSendRequest:value=>vaseSendPanel.open(value),optionStorage:optionStorage,audioContext:backgroundMute.attach(audio),frameRate,rateOverlay:rateOverlaySetting,gpuDrawing:gpuDrawingSetting,voiceFeedback:voiceFeedbackSetting,backupReminders,weatherFast:weatherFastSetting,pigsBunnies:pigsBunniesSetting,neglectOffline:neglectOfflineSetting,neglectPutAway:neglectPutAwaySetting,catsEatMice:catsEatMiceSetting,growWhileAway:growWhileAwaySetting,nameTags:nameTagsSetting,skipIntro:skipIntroSetting,onCloseRequest:request=>closeGame(request,{nativeExit:true}),onFailure:failed,onRecoveredError:recovered,onImportRequest:requestImport,onPlayerFilesRequest:requestPlayerFiles,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,onSceneLoad:sceneLoad,onAssetStatus:assetStatus,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
    const host=view.crossOriginIsolated===true&&new URLSearchParams(view.location?.search??'').get('runtime')!=='main'?await import('./browser-native-application-host.js'):null;
    const introReady=()=>introPictures&&uiConfiguration.skipPregame!==true?Promise.race([introPictures,new Promise(resolve=>view.setTimeout(resolve,INTRO_PICTURES_WAIT_MS))]):null;
    if(host?.browserNativeApplicationWorkerAvailable(view)&&!capabilities?.missing.worker.length){await storage();await introReady();application=await host.createBrowserNativeApplicationWorker({uiConfiguration:runtimeConfiguration,...owners});}
-   else application=await withNativeApplicationAssets({delivery:runtimeConfiguration.assetDelivery,onProgress:loaderProgress,onStatus:assetStatus},async loading=>{
+   else application=await withNativeApplicationAssets({delivery:runtimeConfiguration.assetDelivery,onProgress:loaderProgress,onStatus:assetStatus,onRecoveredError:recovered},async loading=>{
     // These three connections belong to this launch until the application is returned.
     // The cached pet store also serves the page's pre-Run imports and is borrowed here.
     const startupStores=new Set();let storageFailed=false,storageFailure;

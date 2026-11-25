@@ -1,6 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativePetStateToss} from '../../web/petz/native-pet-state-toss.js';
 import {createNativePetState37,NATIVE_STATE37_CAST_TYPES} from '../../web/petz/native-pet-state37.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 
 // Toss states 79/80/81 (4fb250/4fb430/4fb5d0) and eat state 37 (4fe020) with
 // hooked owner, manager and state-machine services.
@@ -33,6 +35,20 @@ test('State80 catches only when the latched partner is in State79 with four fram
   f.api.execute(f.actor,0,0,80);assert.equal(f.events.some(e=>e[0]==='state'&&e[2]===81),caught,`${partnerState}/${latched}/${remaining}`);
  }
  const enter=fixture();enter.api.execute(enter.actor,1,1,80);assert.deepEqual(enter.events,[['A',0xdc,1,'T',1,2500,0],['A',0x8b8,0x1b]]);
+});
+test('State80 reads a partner built in the runtime\'s memory through its embedded state machine, as two dogs playing catch have it',()=>{
+ // A pet built in the runtime's memory owns its state machine at +3d00 as actor.stateMachine; the execution record's
+ // +3d00 is the pointer slot of that machine's first word, its table. Read through that slot, the waiting dog found
+ // no table and the game stopped ("Native toss states require invokeUnknownNativeTossStateMachineVirtual.").
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),f=fixture();
+ const partner=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');
+ partner.execution.field0={address:0x5b92d8};partner.stateMachine.field0={address:0x5b9270};partner.execution.flag4b6c=1;
+ partner.stackReset={activeStack:'main',stackSlots:['main'],stacks:{main:{field90:10,field98:6,field84:-1,savedPositions:[]}}};
+ f.s.field4b2c=partner;f.s.flag4b6c=1;
+ for(const [state,caught] of [[0x4f,true],[0x50,false]]){
+  partner.stateMachine.field4=state;f.events.length=0;f.api.execute(f.actor,0,0,80);
+  assert.equal(f.events.some(e=>e[0]==='state'&&e[2]===81),caught,`partner state ${state}`);
+ }
 });
 test('State81 takes the sprite on its second update and ends with3 on a 15% roll, else throws again',()=>{
  const enter=fixture();enter.api.execute(enter.actor,1,1,81);assert.deepEqual(enter.events,[['A',0x84,2,5],['A',0xbc],['A',0x8b8,0x207],['A',0x8b8,0x205]]);

@@ -1,7 +1,8 @@
 """A finger held still on a pet lifts it, on a phone, with real touches: the touch long press (port addition).
 
 Phone profile (390 by 844, touch, coarse pointer). PETZ_SKIP_PREGAME starts in the Adoption Center: the check adopts
-its own Scottie through Pick A Pet and Adopt Now (the original dialogs) and lets it out of the Case. Touches are real
+its own Scottie through Pick A Pet and Adopt Now (the original dialogs), drags the Case by its handle to the right, away
+from the Door at the left edge where pets come in, and lets the dog out of the Case. Touches are real
 (CDP Input.dispatchTouchEvent). Where the game runs, the check records the button messages the touch adapter posts to
 the game (WM_xBUTTONDOWN/UP, browser-application-client-input.js) and reads the dog's state.
 Required, in order:
@@ -26,6 +27,7 @@ from tests.petz.native_application_context import native, application_worker, wa
 from tests.petz.native_case_admission_browser import admit_native_case_pet_out
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, BUTTON
 from tests.petz.check_browser_native_cleanup import POINT
+from tests.petz.check_browser_native_salon_towel import park_case
 from tests.petz.browser_touch_device import TOUCH_DEVICE_ARGS
 from tests.petz.built_pets import names
 
@@ -48,6 +50,9 @@ TAKE = "(R,C,G)=>{const l=G.touchLog??[];G.touchLog=[];return l;}"
 CASE = "R=>{const {world,heap}=R.owners,s=world.global66ab54.execution,text=b=>String.fromCharCode(...b.slice(0,b.indexOf(0)));return{size:s.field3c60,rows:Array.from({length:s.field3dcc},(_,i)=>text(heap.bytes(s.field3dc8,i*0x430+0x202,260))),first:Math.imul(s.field3dfc,s.field3de4),visible:s.field3e10,rect:[s.field140,s.field144,s.field148,s.field14c]};}"
 CELL = "(R,C,G,i)=>{const {world,heap}=R.owners,s=world.global66ab54.execution,b=heap.bytes(s.field3e0c,i*16,16),d=new DataView(b.buffer,b.byteOffset,16);return[(d.getInt32(0,true)+d.getInt32(8,true))>>1,(d.getInt32(4,true)+d.getInt32(12,true))>>1];}"
 LIFT = "()=>{const b=[...document.querySelectorAll('[data-mobile-controls] button')].find(e=>e.textContent==='Lift / right-click');if(!b)return null;const r=b.getBoundingClientRect();return{pressed:b.getAttribute('aria-pressed'),x:r.left+r.width/2,y:r.top+r.height/2,visible:r.width>0&&r.height>0};}"
+# The floor by the Door at the room's left edge, where a pet comes in (from about x -200 to 30 as it walks in) and
+# where the Case stands at first: a dog that stays by the Door is behind the Case, and every point there is the Case's.
+DOOR = [-200, 380, 200, 718]
 DOWN, UP, RDOWN, RUP, MOVE = 0x201, 0x202, 0x204, 0x205, 0x200
 
 
@@ -116,6 +121,15 @@ def run(browser, origin, runtime, out, record):
         ticks(20)
         dog = native(page, "R=>{const c=R.owners.world.global66ab54.execution,p=c.field3d98.fieldc??c.field3da8.fieldc;return p?p.execution.field3694&65535:null;}")
         assert dog, 'the adopted dog is in a Case slot'
+        # The Case is first parked on the right, away from the Door, with a real drag of its handle, so the dog comes
+        # into the open.
+        def move(x, y, steps=8):
+            p = native(page, POINT, [x, y]); page.mouse.move(p['x'], p['y'], steps=steps); ticks(2)
+        park_case(page, move, ticks, lambda: {'rect': DOOR}, record)
+        # The Case eases toward where it was let go; its buttons are pressed once it is at rest.
+        for _ in range(60):
+            before = native(page, CASE)['rect']; ticks(3)
+            if native(page, CASE)['rect'] == before: break
         admit_native_case_pet_out(page, poll, dog); ticks(40)
         result['dog'] = dog; record('out', **result)
         native(page, RECORD)

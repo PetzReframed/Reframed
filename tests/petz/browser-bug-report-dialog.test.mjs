@@ -7,9 +7,10 @@ const events=()=>{const map=new Map();return{map,addEventListener(type,fn,option
 function dom({width=1200,height=900,visual=null}={}){
  const view={...events(),innerWidth:width,innerHeight:height,visualViewport:visual,CSSStyleSheet:class{replaceSync(text){this.text=text;}},navigator:{clipboard:{written:[],async writeText(text){this.written.push(text);}}},AbortController,fetch:()=>assert.fail('nothing is sent without Send')};
  const doc={adoptedStyleSheets:[],defaultView:view,activeElement:null};
- doc.createElement=tag=>({...events(),tag,style:{},dataset:{},attributes:{},children:[],parent:null,className:'',textContent:'',value:'',checked:false,disabled:false,hidden:false,readOnly:false,open:false,scrollTop:0,isConnected:true,rect:{left:0,top:0,right:0,bottom:0,width:0,height:0},
-  setAttribute(k,v){this.attributes[k]=String(v);},getAttribute(k){return this.attributes[k]??null;},removeAttribute(k){delete this.attributes[k];},append(...nodes){for(const n of nodes){n.parent=this;this.children.push(n);}},
+ doc.createElement=tag=>({...events(),tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],parent:null,className:'',textContent:'',value:'',checked:false,disabled:false,hidden:false,readOnly:false,open:false,scrollTop:0,isConnected:true,rect:{left:0,top:0,right:0,bottom:0,width:0,height:0},
+  setAttribute(k,v){this.attributes[k]=String(v);},getAttribute(k){return this.attributes[k]??null;},removeAttribute(k){delete this.attributes[k];},append(...nodes){for(const n of nodes){n.parent=this;this.children.push(n);}},appendChild(n){this.append(n);return n;},
   remove(){if(this.parent)this.parent.children=this.parent.children.filter(c=>c!==this);this.parent=null;this.removed=true;},contains(n){return n===this||this.children.some(c=>c.contains(n));},matches(selector){return selector.split(',').includes(this.tag);},
+  querySelectorAll(){return [];},querySelector(){return null;},setPointerCapture(id){this.captured=id;},get offsetWidth(){return this.rect.width;},get offsetHeight(){return this.rect.height;},
   focus(){doc.activeElement=this;},select(){this.selected=true;},showModal(){this.open=true;},close(){this.open=false;},getBoundingClientRect(){return this.rect;},getContext(){return{drawImage(){}};}});
  doc.body=doc.createElement('body');return doc;
 }
@@ -119,6 +120,20 @@ test('the dialog stays inside the visible page above an on-screen keyboard and s
  visual.fire('resize');assert.equal(s.dialog.style.maxHeight,'376px');assert.equal(s.dialog.style.maxWidth,'366px');assert.equal(s.dialog.style.top,'312px');assert.equal(s.dialog.style.left,'12px');assert.equal(s.dialog.style.position,'fixed');assert.equal(s.dialog.scrollTop,64);
  s.happened.rect={left:20,top:290,right:370,bottom:380,width:350,height:90};s.dialog.fire('focusin',{target:s.happened});assert.equal(s.dialog.scrollTop,30);
  Object.assign(visual,{height:844,offsetTop:0});visual.fire('resize');assert.equal(s.dialog.style.maxHeight,'820px');
+});
+
+test('the size grip: "What happened?" takes the added height, and once the grip is pressed a new size no longer centres the dialog again',()=>{
+ const visual={...events(),width:1200,height:900,offsetLeft:0,offsetTop:0},doc=dom({visual}),area={offsetWidth:1024,getBoundingClientRect:()=>({left:0,top:0,right:1024,bottom:742,width:1024,height:742})};
+ const s=createBrowserBugReportDialog({document:doc,i18n,area}).open(context()),grip=s.dialog.children.at(-1);
+ assert.deepEqual([grip.className,grip.dataset.windowGrip,grip.attributes['aria-hidden']],['nd-grip','true','true']);assert.equal(s.happened.dataset.windowGrow,'true');
+ // Centred on the game area: a wider dialog is placed again, further left.
+ s.dialog.rect={left:222,top:183,right:802,bottom:559,width:580,height:376};visual.fire('resize');assert.deepEqual([s.dialog.style.left,s.dialog.style.top],['222px','183px']);
+ grip.fire('pointerdown',{button:2,isPrimary:true,pointerId:1,clientX:800,clientY:556});
+ s.dialog.rect={...s.dialog.rect,width:680,right:902};visual.fire('resize');assert.deepEqual([s.dialog.style.left,s.dialog.style.top],['172px','183px'],'a right press resizes nothing');
+ // A press of the grip with the primary button: the dialog keeps its top-left corner from then on.
+ grip.fire('pointerdown',{button:0,isPrimary:true,pointerId:1,clientX:900,clientY:556});assert.equal(grip.captured,1);
+ s.dialog.rect={...s.dialog.rect,width:780,right:1002};visual.fire('resize');assert.deepEqual([s.dialog.style.left,s.dialog.style.top],['172px','183px']);
+ assert.equal(s.dialog.style.maxWidth,'1176px','it still never grows past the visible page');
 });
 
 test('the saved game ZIP size reads in whole kilobytes below a megabyte and megabytes above',()=>{

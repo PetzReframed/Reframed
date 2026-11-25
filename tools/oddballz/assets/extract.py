@@ -9,6 +9,7 @@ longer has are removed.
 
 from __future__ import annotations
 
+import base64
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -17,6 +18,7 @@ import struct
 from server.oddballz import tables
 from server.oddballz.disk import Disk, Installed
 from server.oddballz.downloads import ENVIRONMENT as DOWNLOADS, INFO, Downloads, info
+from server.oddballz.help import HELP_PICTURES, HELP_SHA256, HELP_TREE, convert_oddballz_help
 from tools.petz.assets import pictures
 from tools.petz.assets.extract import asset_row, convert, module_json, put
 from tools.oddballz.assets import module as ne_module
@@ -41,7 +43,7 @@ verify` proves it. Full description: Petz5Reframed-Docs `oddballz.md`.
 | `sounds/base/`, `sounds/retail/` | The sound libraries (`ODDZSND.DLL`, `ODDZSNDX.DLL`) |
 | `eggs/<NAME>/odd/`, `eggs/<NAME>/odx/` | One creature: its egg (`.ODD`) and the egg's extension (`.ODX`); seven from the disk, six from downloadable eggs |
 | `eggs/<NAME>/espinfo.inf` | A downloadable egg's package line, byte for byte |
-| `playpens/`, `textures/`, `songs/`, `help/`, `text/` | Plain files: playpen backgrounds, textures, songs, the help file, the README |
+| `playpens/`, `textures/`, `songs/`, `help/`, `text/` | Plain files: playpen backgrounds, textures, songs, the help file (its pictures in `help/pictures/`), the README |
 
 A folder with a `module.json` is one original module: its resources are in one folder per kind, `ne/` holds the
 parts that are not resources (headers, the small code and data segments of a resource library) and `module.json`
@@ -106,6 +108,7 @@ def indexed_files(out: Path) -> tuple[set, list]:
     names = {"README.md", "index.json", "index.md"}
     names |= {f"{row['tree']}/module.json" for row in index["modules"]}
     names |= {row["path"] for row in index["assets"]} | {row["tree"] for row in index["files"]}
+    names |= {item["file"] for row in index["files"] for item in row.get("pictures", ())}
     return {out / name for name in names if name.split("/", 1)[0] in TOP}, [row["name"] for row in index.get("downloads", [])]
 
 
@@ -156,6 +159,41 @@ def write_index(index: dict) -> dict:
     kinds = [f"- `{kind.KIND}`: {' '.join(kind.README.split())}" for kind in (*KINDS, RAW) if getattr(kind, "README", None)]
     result["README.md"] = (README + "\n## File formats\n\n" + "\n".join(kinds) + "\n").encode("utf-8")
     return result
+
+
+def help_pictures(data: bytes, table: dict) -> tuple[list, dict]:
+    """The retail help file's pictures as the tree keeps them, as Petz 5's tree keeps Petz5.hlp's: each picture of the
+    converted help (server/oddballz/help.py) as help/pictures/<name>.jxl, recorded in the help file's row of index.json
+    under "pictures" ({name, file, size, sha256, picture}); the bundle sends the Help viewer these
+    (tools/oddballz/assets/bundle.py), never the bitmaps. Returns (those records, {tree path: .jxl bytes}); new colour
+    tables are added to table."""
+    bitmaps = [(item["name"], base64.b64decode(item["data"], validate=True)) for item in convert_oddballz_help(data)["bitmaps"]]
+    files = {f"{HELP_PICTURES}/{name}{pictures.SUFFIX}": bitmap for name, bitmap in bitmaps}
+    records = pictures.store(files, set(files), table)
+    return [{"name": name, "file": path, "size": len(bitmap), "sha256": digest(bitmap), "picture": records[path]}
+            for (name, bitmap), path in zip(bitmaps, files)], files
+
+
+def store_help_pictures(out: Path = TREE_ROOT, log=print) -> int:
+    """python -m tools.oddballz.assets pictures: the pictures of the retail help file (help_pictures) for a tree that
+    was extracted before they were kept, without reading the disk again. Returns how many it stored: none when the
+    tree has them already or holds no retail help file."""
+    out = Path(out).resolve()
+    index = json.loads((out / "index.json").read_text(encoding="utf-8"))
+    row = next((row for row in index["files"] if row["tree"] == HELP_TREE and row["sha256"] == HELP_SHA256), None)
+    if row is None or row.get("pictures"):
+        log("Nothing to store: the tree holds no retail help file, or its pictures already")
+        return 0
+    pictures.encoder()  # bitmaps are stored with libjxl's tools: refused before anything is written without them
+    table, written = dict(index.get("pictures", {}).get("palettes", {})), set()
+    row["pictures"], files = help_pictures((out / HELP_TREE).read_bytes(), table)
+    for path, jxl in files.items():
+        put(out / path, jxl, written)
+    index["pictures"] = {"format": pictures.FORMAT, "palettes": dict(sorted(table.items()))}
+    for name, payload in write_index(index).items():
+        put(out / name, payload, written)
+    log(f"Stored {len(files)} pictures of the help file in {out / HELP_PICTURES}")
+    return len(files)
 
 
 def creatures(modules: list, read: list) -> list:
@@ -286,6 +324,10 @@ def extract(disk_dir: Path, out: Path = TREE_ROOT, log=print, esp_dir: Path | No
             payload = files[tree]
         if quirk(item.data):
             row["quirk"] = quirk(item.data)
+        if tree == HELP_TREE and row["sha256"] == HELP_SHA256:
+            row["pictures"], files = help_pictures(item.data, palettes)
+            for path, jxl in files.items():
+                put(out / path, jxl, written)
         first = same(tree, payload)
         if first:
             row["sameAs"] = first
