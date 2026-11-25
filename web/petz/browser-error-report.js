@@ -1,9 +1,11 @@
 // Diagnostics collect selected runtime counters, never storage or pet contents.
 export const BROWSER_ERROR_REPORT_MAX_BYTES=30000;
-// Two kinds of report share this builder, the page's Send and the server's store: a crash report, made when the game
-// fails, and a bug report (port addition), written by the player in Help > Report a Bug... while the game runs. Each
-// has its own first line and code prefix, which the server checks and names the stored file by (server/shared/crash_reports.py).
-export const BROWSER_REPORT_KINDS=Object.freeze({crash:Object.freeze({prefix:'RF',title:'Petz 5 Reframed error report'}),bug:Object.freeze({prefix:'BUG',title:'Petz 5 Reframed bug report'})});
+// Three kinds of report share this builder, the page's Send and the server's store: a crash report, made when the game
+// fails, a bug report (port addition), written by the player in Help > Report a Bug... while the game runs, and a
+// recovered error report (port addition), made for an error the port caught while the game went on (the crash window's
+// calm form, browser-recovered-error-report.js). Each has its own first line and code prefix, which the server checks
+// and names the stored file by (server/shared/crash_reports.py) and the bug tracker bot reads.
+export const BROWSER_REPORT_KINDS=Object.freeze({crash:Object.freeze({prefix:'RF',title:'Petz 5 Reframed error report'}),bug:Object.freeze({prefix:'BUG',title:'Petz 5 Reframed bug report'}),recovered:Object.freeze({prefix:'ERR',title:'Petz 5 Reframed recovered error report'})});
 // The most characters of each of the player's answers in a bug report.
 export const BROWSER_BUG_REPORT_LIMITS=Object.freeze({happened:2000,expected:1000,steps:2000});
 const read=(object,key)=>{try{return object?.[key];}catch{return undefined;}};
@@ -46,7 +48,9 @@ export function sampleBrowserErrorContext(application,last=null){
 }
 // kind 'bug' (bug {happened, expected, steps}, the player's answers) makes a bug report: no error, the player's words
 // (indented) after the room and the player's clock, then the same content and cleaning as a crash report.
-export function createBrowserErrorReport(reason,{kind='crash',bug=null,phase='unknown',runtime='unknown',snapshot=null,viewport=null,now=new Date(),buildId=null,environment=null,elapsedMs=null,fps=null,frameInterpolation=null,loadingStage=null,breadcrumbs=[]}={}){
+// kind 'recovered' makes a crash report's content for an error the game went on after: a Kind line that says so and,
+// with caught (where the port caught it), a Caught line, before the Error line; its code is made as a crash's is.
+export function createBrowserErrorReport(reason,{kind='crash',bug=null,caught=null,phase='unknown',runtime='unknown',snapshot=null,viewport=null,now=new Date(),buildId=null,environment=null,elapsedMs=null,fps=null,frameInterpolation=null,loadingStage=null,breadcrumbs=[]}={}){
  if(!Object.hasOwn(BROWSER_REPORT_KINDS,kind))throw TypeError('Unknown report kind.');
  const own=BROWSER_REPORT_KINDS[kind],player=kind==='bug'?Object.fromEntries(Object.entries(BROWSER_BUG_REPORT_LIMITS).map(([key,limit])=>[key,cleanBrowserBugText(read(bug,key),limit)])):null;
  const clean=value=>bounded(sanitizeBrowserErrorText(value),6000),message=clean(read(reason,'message')??reason)||'Unknown error',stack=clean(read(reason,'stack')),name=clean(read(reason,'name'))||'Error';
@@ -60,7 +64,10 @@ export function createBrowserErrorReport(reason,{kind='crash',bug=null,phase='un
   const room=scene(read(snapshot,'scene')),local=localTime(now);if(typeof room==='string'&&room)rows.push(`Room: ${clean(room)}`);if(local)rows.push(`Local time: ${local}`);
   for(const [key,heading]of [['happened','What happened'],['expected','What the player expected'],['steps','Steps to make it happen again']])if(player[key])rows.push('',heading+':',...player[key].split('\n').map(line=>'  '+line));
   rows.push('');
- }else rows.push(`Error: ${name}: ${message}`);
+ }else{
+  if(kind==='recovered'){rows.push('Kind: error the game recovered from; the game did not stop');const where=clean(caught);if(where)rows.push(`Caught: ${where}`);}
+  rows.push(`Error: ${name}: ${message}`);
+ }
  rows.push(`Phase: ${clean(phase)}`,`Runtime: ${clean(runtime)}`);
  const add=(label,value)=>{if(value!==undefined&&value!==null&&scalar(value)!=='')rows.push(`${label}: ${clean(value)}`);};
  if(Number.isInteger(native))add('Native code','0x'+(native>>>0).toString(16).padStart(8,'0').toUpperCase());

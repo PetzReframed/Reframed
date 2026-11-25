@@ -26,7 +26,6 @@ export function buildBrowserCheatRoomItemSection(p,{node,button,enabled,isActive
   show(state);if(isActive())summary.textContent=t(item.gift?'cheats.items.coming':'cheats.items.brought',{item:item.name});
  },()=>gate.allowed&&Boolean(chosen()?.allowed));
  why.id='cheat-room-item-reason';bring.setAttribute('aria-describedby',why.id);line.appendChild(bring);line.appendChild(why);group.appendChild(line);
- group.appendChild(node('p',t('cheats.items.note')));
  let shown='';
  // The list is rebuilt only when it changes, so the choice is kept across refreshes.
  function render(){

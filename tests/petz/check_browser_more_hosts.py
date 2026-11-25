@@ -141,7 +141,7 @@ def run(browser, origin, runtime, out):
         settled(); tab = panel().get_by_role('tab', name='Rooms', exact=True); tab.click(); assert tab.get_attribute('aria-selected') == 'true'
         group().wait_for(state='visible')
     def close_panel():
-        if panel().count(): panel().get_by_role('button', name='Close', exact=True).last.click(); panel().wait_for(state='detached')
+        if panel().count(): panel().get_by_role('button', name='Close window', exact=True).last.click(); panel().wait_for(state='detached')
     def panel_state():
         visiting = field('Visiting host')
         return {'line': line().inner_text(), 'reasons': reasons(), 'call': button('Call').is_enabled(), 'send': button('Send back').is_enabled(), 'choices': options('Host'),
@@ -433,7 +433,7 @@ def run_deployment(browser, origin, runtime, out):
         group = panel.locator('fieldset').filter(has=page.locator('legend', has_text='Hosts')); group.wait_for(state='visible')
         result['cheat'] = {'visiting': group.get_by_label('Visiting host', exact=True).is_visible(), 'settings': group.get_by_label('Most hosts at once', exact=True).count() + group.get_by_label('Hosts visit even with many pets out', exact=True).count()}
         page.screenshot(path=str(out / 'deployment-panel.png'))
-        panel.get_by_role('button', name='Close', exact=True).last.click(); panel.wait_for(state='detached')
+        panel.get_by_role('button', name='Close window', exact=True).last.click(); panel.wait_for(state='detached')
         hosts, result['hostsOptions'] = hosts_options_values(page); page.screenshot(path=str(out / 'deployment-hosts-options.png'))
         hosts.get_by_role('button', name='OK', exact=True).click(); hosts.wait_for(state='detached'); page.wait_for_timeout(1000)
         result['stored'] = page.evaluate(STORED)

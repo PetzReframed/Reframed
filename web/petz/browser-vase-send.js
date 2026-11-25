@@ -34,7 +34,7 @@ export function createBrowserVaseSend({container,runtime,i18n,notify=()=>{}}){
   overlay.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();if(!p.busy)close();return;}if(e.key==='Enter'&&e.target?.getAttribute?.('role')==='option'){e.preventDefault();confirm();return;}
    if(e.key==='Tab'){const items=[...dialog.querySelectorAll('button,[role=option][tabindex="0"]')].filter(x=>!x.disabled);if(!items.length){e.preventDefault();return;}const first=items[0],last=items.at(-1);if(e.shiftKey&&(d.activeElement===first||d.activeElement===dialog)){e.preventDefault();last.focus();}else if(!e.shiftKey&&(d.activeElement===last||d.activeElement===dialog)){e.preventDefault();first.focus();}}});
   const intro=node('p',t('vaseSend.intro'));intro.style.margin='0 0 6px';body.appendChild(intro);
-  const box=node('div');box.className='nd-list nd-sunken nd-scroll';box.setAttribute('role','listbox');box.setAttribute('aria-label',title);Object.assign(box.style,{maxHeight:'260px',overflowY:'auto',margin:'6px 0'});
+  const box=node('div');box.className='nd-list nd-sunken nd-scroll';box.setAttribute('role','listbox');box.setAttribute('aria-label',title);box.dataset.windowGrow='true';Object.assign(box.style,{maxHeight:'260px',overflowY:'auto',margin:'6px 0'}); //a taller window (its size grip) gives the list its room
   const options=[];
   function select(option){chosen=option.room;for(const o of options){o.element.setAttribute('aria-selected',String(o===option));o.element.tabIndex=o===option?0:-1;}send.disabled=p.busy;}
   for(const row of browserVaseSendRows(request.rooms)){
@@ -46,7 +46,7 @@ export function createBrowserVaseSend({container,runtime,i18n,notify=()=>{}}){
   }
   body.appendChild(box);
   const status=node('p');status.setAttribute('role','alert');Object.assign(status.style,{margin:'8px 0 0',color:'#a00000',whiteSpace:'pre-wrap'});body.appendChild(status);
-  const footer=node('div');Object.assign(footer.style,{display:'flex',justifyContent:'flex-end',flexWrap:'wrap',gap:'6px',marginTop:'10px'});
+  const footer=node('div');footer.dataset.windowFooter='true';Object.assign(footer.style,{display:'flex',justifyContent:'flex-end',flexWrap:'wrap',gap:'6px',marginTop:'10px'});
   const send=classicPushButton(d,t('vaseSend.send')),cancel=classicPushButton(d,t('vaseSend.cancel'));send.classList.add('nd-default');send.disabled=true;send.dataset.vaseSendAction='send';cancel.dataset.vaseSendAction='cancel';
   send.addEventListener('click',()=>confirm());cancel.addEventListener('click',()=>{if(!p.busy)close();});footer.append(send,cancel);body.appendChild(footer);
   // The game answers {sent:true,room} or {sent:false,reason:'vase'|'room'|'busy'}; a failure keeps the list open.

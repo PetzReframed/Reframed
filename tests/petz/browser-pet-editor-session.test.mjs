@@ -8,20 +8,32 @@ import {ADOPTION_NAMES,TEST_PETS} from './test-pets.js';
 // every refusal on the way resumes it too. No pet is built: the bytes are opaque to the sequence.
 const {t}=createBrowserI18n();
 const FILE=Uint8Array.of(1,2,3),PET=ADOPTION_NAMES.adopted+'.pet',GONE=ADOPTION_NAMES.secondAdopted+'.pet',BREED=TEST_PETS.newCalico.breed;
-function fixture({running=true,canPause=true,saved={saved:2,cancelled:0},template=null,read=null,mountFails=null,edited=false,confirmed=true,resumeFails=null}={}){
+// A pet file as Put back compares files in the pet storage: its pet ID (+0), name (+2) and saved GUID (+320); the rest
+// is opaque to the sequence.
+function petFile(id,file=PET){const bytes=new Uint8Array(0x400);new DataView(bytes.buffer).setUint16(0,id,true);bytes.set(Buffer.from(file.replace(/\.pet$/,'')),2);bytes.fill(id&255,0x320,0x330);return bytes;}
+const PET_ID=3001,GONE_ID=3002,WRITTEN=petFile(PET_ID);WRITTEN[0x3f0]=9; //the copy with the picture the game took
+function fixture({running=true,canPause=true,saved={saved:2,cancelled:0},template=null,read=null,mountFails=null,edited=false,confirmed=true,resumeFails=null,
+ adopt=null,replace=null,closes=true,heads=null,commitFails=null}={}){
  const calls=[];let paused=!running,editedNow=edited;
  const status=()=>({ready:true,running:!paused,paused,canPause:!paused&&canPause,canResume:paused});
  const application={
   debugOptions:{status:async()=>{calls.push('status');return status();},pause:async()=>{calls.push('pause');paused=true;return status();},resume:async()=>{calls.push('resume');if(resumeFails)throw Error(resumeFails);paused=false;return status();}},
-  petEditor:{template:async request=>{calls.push(['template',request]);return template??{ready:true,made:{name:BREED,bytes:FILE}};}},
+  petEditor:{template:async request=>{calls.push(['template',request]);return template??{ready:true,made:{name:BREED,bytes:FILE}};},
+   adopt:async request=>{calls.push(['adopt',request]);return adopt??{ready:true,adopted:{name:request.name}};},
+   replace:async request=>{calls.push(['replace',request]);return replace??{ready:true,replaced:{bytes:WRITTEN}};}},
   localFiles:{pets:async(action,request)=>{calls.push(['read',action,request]);return read??{ok:true,name:PET,bytes:FILE};}},
  };
  let shown=null;
+ // The pet storage: the heads loadFiles reads, and the commits made.
+ const commits=[],stored=heads??[{directory:'Adopted Petz',name:PET,id:'a'.repeat(64),stat:{ctime:5,mtime:6},bytes:petFile(PET_ID)},{directory:'Adopted Petz',name:GONE,id:'b'.repeat(64),stat:{ctime:7,mtime:8},bytes:petFile(GONE_ID,GONE)}];
  const session=createBrowserPetEditorSession({application:()=>application,
   save:async()=>{calls.push('save');return saved;},
-  mount:async({name,bytes,onBack})=>{calls.push(['mount',name,bytes]);if(mountFails)throw Error(mountFails);shown={onBack,disposed:false};return{edited:()=>editedNow,focus:()=>calls.push('focus'),dispose:()=>{calls.push('dispose');shown.disposed=true;}};},
-  cover:on=>calls.push(['cover',on]),confirm:text=>{calls.push(['confirm',text]);return confirmed;},notify:text=>calls.push(['notify',text]),t});
- return{session,calls,paused:()=>paused,shown:()=>shown,edit:value=>{editedNow=value;}};
+  mount:async({name,bytes,source,onBack,onPutBack})=>{calls.push(['mount',name,bytes]);if(mountFails)throw Error(mountFails);shown={onBack,onPutBack,source,disposed:false,root:{hidden:false}};return{root:shown.root,edited:()=>editedNow,focus:()=>calls.push('focus'),dispose:()=>{calls.push('dispose');shown.disposed=true;}};},
+  cover:on=>calls.push(['cover',on]),confirm:text=>{calls.push(['confirm',text]);return confirmed;},notify:text=>calls.push(['notify',text]),t,
+  close:async()=>{calls.push(['close',shown.root.hidden]);return closes;},
+  storage:async()=>({loadFiles:async()=>{calls.push('loadFiles');return stored;},commit:async request=>{calls.push('commit');if(commitFails)throw Error(commitFails);commits.push(request);return request;},close:()=>calls.push('storage-closed')}),
+  download:file=>calls.push(['download',file.name,file.bytes]),reload:notice=>calls.push(['reload',notice])});
+ return{session,calls,commits,paused:()=>paused,shown:()=>shown,edit:value=>{editedNow=value;}};
 }
 
 test('a template pet: the game pauses, saves and makes the pet, then the window covers the page; Back to the game resumes',async()=>{
@@ -96,4 +108,56 @@ test('a resume that fails is said in the game\'s status line; the window is clos
  assert.equal(await f.shown().onBack(),true);
  assert.deepEqual(f.calls,['dispose',['cover',false],'resume',['notify',t('petEditor.session.resumeFailed',{message:'The game is busy.'})]]);
  assert.equal(f.session.editing,false);
+});
+
+const TEMPLATE={source:'template',breed:4,sex:'female',age:30};
+test('Put back for a template: the window steps aside while the game adopts the copy, then closes as Back does and names the pet',async()=>{
+ const f=fixture(),copy=Uint8Array.of(4,5,6);
+ await f.session.open(TEMPLATE);f.calls.length=0;
+ assert.deepEqual(await f.shown().onPutBack({name:ADOPTION_NAMES.adopted,bytes:copy,keep:true}),{done:true});
+ assert.deepEqual(f.calls,[['cover',false],['adopt',{name:ADOPTION_NAMES.adopted,bytes:copy}],'dispose',['cover',false],'resume',['notify',t('petEditor.putBack.adopted',{name:ADOPTION_NAMES.adopted})]]);
+ assert.equal(f.session.editing,false);assert.equal(f.paused(),false,'the pause the editor made is resumed');
+});
+
+test('Put back for a template that the game refuses: the window comes back with the copy and says why',async()=>{
+ for(const [adopt,refused]of [[{ready:true,refused:{code:'nameTaken',args:{name:ADOPTION_NAMES.secondAdopted}}},{code:'nameTaken',args:{name:ADOPTION_NAMES.secondAdopted}}],[{ready:false,busy:true},{code:'busy',args:{}}]]){
+  const f=fixture({adopt}),copy=Uint8Array.of(4,5,6);
+  await f.session.open(TEMPLATE);f.calls.length=0;
+  assert.deepEqual(await f.shown().onPutBack({name:ADOPTION_NAMES.secondAdopted,bytes:copy}),{refused});
+  assert.deepEqual(f.calls,[['cover',false],['adopt',{name:ADOPTION_NAMES.secondAdopted,bytes:copy}],['cover',true],'focus']);
+  assert.equal(f.shown().root.hidden,false);assert.equal(f.session.editing,true);assert.equal(f.paused(),true);
+ }
+});
+
+test('Put back for one of the player\'s pets: the previous file kept, the game\'s own close, the file replaced, the page started again',async()=>{
+ const f=fixture(),copy=petFile(PET_ID);
+ await f.session.open({source:'pet',file:PET});f.calls.length=0;
+ assert.deepEqual(await f.shown().onPutBack({bytes:copy,keep:true}),{done:true});
+ assert.deepEqual(f.calls,[['replace',{bytes:copy}],['download',PET,FILE],['cover',false],['close',true],'dispose','loadFiles','commit','storage-closed',
+  ['reload',t('petEditor.putBack.replaced',{name:ADOPTION_NAMES.adopted})]],'the previous file is the one the window opened; the window is out of the way when the game asks');
+ assert.equal(f.commits.length,1);const [commit]=f.commits;
+ assert.equal(commit.name,PET,'the file with the copy\'s pet ID, name and GUID');assert.equal(commit.bytes,WRITTEN,'the game\'s answer, with its picture');
+ assert.equal(commit.expectedId,'a'.repeat(64));assert.equal(commit.stat.ctime,5);assert.ok(Number.isInteger(commit.stat.mtime));
+ assert.equal(f.session.editing,false);assert.ok(!f.calls.includes('resume'),'the game has closed: nothing to resume');
+ // Without the box ticked, nothing is downloaded.
+ const unkept=fixture();await unkept.session.open({source:'pet',file:PET});
+ await unkept.shown().onPutBack({bytes:copy,keep:false});assert.ok(!unkept.calls.some(call=>call[0]==='download'));
+});
+
+test('Put back for a pet: a refusal or a declined close changes nothing; a replacement that fails downloads the edited copy',async()=>{
+ const copy=petFile(PET_ID);
+ const gone=fixture({replace:{ready:true,refused:{code:'gone',args:{}}}});await gone.session.open({source:'pet',file:PET});gone.calls.length=0;
+ assert.deepEqual(await gone.shown().onPutBack({bytes:copy,keep:true}),{refused:{code:'gone',args:{}}});
+ assert.deepEqual(gone.calls,[['replace',{bytes:copy}]],'no download, no close');
+ const declined=fixture({closes:false});await declined.session.open({source:'pet',file:PET});declined.calls.length=0;
+ assert.deepEqual(await declined.shown().onPutBack({bytes:copy,keep:false}),{refused:{code:'closed',args:{}}});
+ assert.deepEqual(declined.calls,[['replace',{bytes:copy}],['cover',false],['close',true],['cover',true],'focus']);
+ assert.equal(declined.session.editing,true);assert.equal(declined.commits.length,0);
+ for(const [options,message]of [[{commitFails:'The pet storage changed meanwhile.'},'The pet storage changed meanwhile.'],[{heads:[]},t('petEditor.putBack.missing')]]){
+  const f=fixture(options);await f.session.open({source:'pet',file:PET});f.calls.length=0;
+  assert.deepEqual(await f.shown().onPutBack({bytes:copy,keep:false}),{done:false});
+  assert.deepEqual(f.calls.slice(-2),[['download',ADOPTION_NAMES.adopted+'.edited.pet',WRITTEN],['notify',t('petEditor.putBack.failed',{name:ADOPTION_NAMES.adopted,message})]]);
+  assert.ok(!f.calls.some(call=>call[0]==='reload'));assert.equal(f.session.editing,false);
+ }
+ assert.deepEqual(await fixture().session.putBack({bytes:copy}),{refused:{code:'busy',args:{}}},'no window, nothing to put back');
 });

@@ -213,7 +213,7 @@ test('the whole preview from the game\'s resources: the breeds it lists, copies 
  const provider={breedId:'cat-0123456789abcdef',species:'cat',modules,breedModuleBytes:BREED};
  const reader=createBrowserPetEditorPreview({breeds:[{provider}],registry}),asked=[];
  const options=createBrowserPetEditorOptions({runtimeSnapshot:()=>({state:'initialized',phase:2}),run:async operation=>operation(),
-  tool:{breeds:()=>[],make:async()=>null},pets:async()=>[],preview:{breeds:reader.breeds,read:(id,request)=>{asked.push(request.module);return reader.read(id,request);}}});
+  tool:{breeds:()=>[],make:async()=>null,adopt:async()=>null,replace:async()=>null},pets:async()=>[],preview:{breeds:reader.breeds,read:(id,request)=>{asked.push(request.module);return reader.read(id,request);}}});
  const breed=options.preview().breeds[0];
  assert.deepEqual(breed,{id:'cat-0123456789abcdef',name:'Testcat',species:'cat',container:'Catz/Testcat.cat'});
  // The game's answer is a copy: changing it changes nothing the game holds.

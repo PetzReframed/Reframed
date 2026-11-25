@@ -42,7 +42,7 @@ def child(a):
     browser=pw.chromium.launch(channel='msedge',headless=True);s=Session(browser,f'http://127.0.0.1:{server.server_port}',a.runtime,[],print);assert bool(application_worker(s.page))==(a.runtime=='worker')
     def sampling():return native(s.page,'R=>R.owners.world.nativeBallzPoseFrames.stats().idleSampling')
     before=sampling();assert before is True,'running game has no pose budget sampler';e['rows']['samplingBeforePause']=before
-    menu(s.page,'^Debug Options');panel=s.page.locator('[data-browser-options=debug]');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close',exact=True).click()
+    menu(s.page,'^Debug Options');panel=s.page.locator('[data-browser-options=debug]');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close window',exact=True).click()
     wait(lambda:native(s.page,'R=>{const s=R.debugOptions.status();return s.paused&&!s.busy;}'),'public pause')
     paused=sampling();assert paused is False,'pose budget sampler still runs after public Pause';e['rows']['samplingAfterPause']=paused
     first=native(s.page,IDENTITY,True);s.page.wait_for_timeout(300);stable=native(s.page,IDENTITY,False);assert stable['tick']==first['tick'] and stable['paused']['paused'] and stable['sameRuntime'] and stable['sameArea'];e['rows']['paused']=[first,stable];save('paused-stable')

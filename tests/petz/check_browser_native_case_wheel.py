@@ -61,7 +61,7 @@ def run(browser, origin, runtime):
         menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options="cheat"]'); panel.wait_for(state='visible')
         busy = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         poll(busy); unlock_supported_toys(panel); poll(busy)
-        assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close', exact=True).click()
+        assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close window', exact=True).click()
         wait(10)
         s = state(); result['case'] = {k: s[k] for k in ('open', 'rows', 'row', 'max', 'start', 'end', 'knob', 'grid', 'rect')}
         progress('case', **result['case'])

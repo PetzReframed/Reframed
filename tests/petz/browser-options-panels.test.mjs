@@ -10,24 +10,25 @@ import {TEST_PETS} from './test-pets.js';
 const CAT=TEST_PETS.maleCat.name,DOG=TEST_PETS.femaleDog.name;
 const categoryDefaults=Object.fromEntries(BROWSER_SOUND_CHANNELS.map(({key})=>[key,100]));
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
-test('Keybind Options previews changes, rejects duplicates, restores defaults, Cancel restores its opening snapshot and Escape keeps the change',async()=>{
+test('Keybind Options previews changes, rejects duplicates, restores defaults, Cancel restores its opening snapshot, and the caption X and Escape keep the change',async()=>{
  const f=fixture();await f.api.open('keybind');const photo=()=>f.input('Take a photo / open camera');
  assert.equal(photo().value,'Space');assert.equal(f.button('Apply'),undefined);
  photo().value='KeyP';photo().fire('change');await settle();assert.equal(f.keybinds.snapshot().photo,'KeyP');
  const up=f.input('Drive toy forward');up.value='KeyP';up.fire('change');assert.equal(up.value,'ArrowUp');assert.equal(f.keybinds.snapshot().up,'ArrowUp');
  const alerts=[];const visit=n=>{if(n.getAttribute('role')==='alert')alerts.push(n);for(const child of n.children)visit(child);};visit(f.overlay());assert.match(alerts[0].textContent,/P is already assigned/);
- f.button('Close').fire('click');await settle();assert.equal(f.overlay(),undefined);
+ // No Close button: the caption's X keeps the chosen keys and closes, as Escape does.
+ assert.equal(f.button('Close'),undefined);f.x().fire('click');await settle();assert.equal(f.overlay(),undefined);
  await f.api.open('keybind');assert.equal(photo().value,'KeyP');f.button('Reset Defaults').fire('click');await settle();assert.deepEqual(f.keybinds.snapshot(),BROWSER_KEYBIND_DEFAULTS);
  f.button('Cancel').fire('click');await settle();assert.equal(f.keybinds.snapshot().photo,'KeyP');assert.equal(f.overlay(),undefined);
  await f.api.open('keybind');photo().value='';photo().fire('change');await settle();assert.equal(f.keybinds.snapshot().photo,null);
- f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.keybinds.snapshot().photo,null,'Escape keeps the change, as Close does');assert.equal(f.overlay(),undefined);f.api.dispose();
+ f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.keybinds.snapshot().photo,null,'Escape keeps the change, as the caption X does');assert.equal(f.overlay(),undefined);f.api.dispose();
 });
 
 // X and Escape keep changes. Only Cancel puts the opening values back.
-test('Keybind Escape and the caption X keep the change like Close, and like Close wait for a pending preview',async()=>{
+test('Keybind Escape and the caption X keep the change, and wait for a pending preview',async()=>{
  const f=fixture(),apply=f.keybinds.apply,pending=[];f.keybinds.apply=value=>new Promise(resolve=>pending.push(()=>resolve(apply(value))));
  await f.api.open('keybind');const photo=f.input('Take a photo / open camera');photo.value='KeyP';photo.fire('change');await settle();assert.equal(pending.length,1);
- f.overlay().fire('keydown',{key:'Escape'});await settle();assert.ok(f.overlay(),'as Close: not while the write is under way');assert.equal(pending.length,1,'no rollback is queued');
+ f.overlay().fire('keydown',{key:'Escape'});await settle();assert.ok(f.overlay(),'not while the write is under way');assert.equal(pending.length,1,'no rollback is queued');
  pending.shift()();await settle();assert.equal(f.keybinds.snapshot().photo,'KeyP');
  f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.equal(f.keybinds.snapshot().photo,'KeyP');
  await f.api.open('keybind');const again=f.input('Take a photo / open camera');again.value='KeyZ';again.fire('change');await settle();pending.shift()();await settle();
@@ -65,11 +66,11 @@ test('Sound translated chrome preserves all stable numeric channel keys and Canc
  f.button('Undo changes').fire('click');await settle();assert.deepEqual(await f.sound.snapshot(),initial);assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
 });
 
-test('Sound partial catalog fallback, wheel format and translated Close keep exact edits',async()=>{
- const f=fixture({i18n:createBrowserI18n({messages:{'soundOptions.close':'Keep audio','soundOptions.percent':'Level {value}'}})});await f.api.open('sound');
+test('Sound partial catalog fallback, wheel format and the translated caption X keep exact edits',async()=>{
+ const f=fixture({i18n:createBrowserI18n({messages:{'dialog.closeWindow':'Keep audio','soundOptions.percent':'Level {value}'}})});await f.api.open('sound');
  const control=f.input('Master volume'),output=control.parentElement.children.find(e=>e.tag==='output');assert.equal(output.textContent,'Level 72');assert.ok(f.input('Pets volume'));assert.ok(f.button('Cancel'));
  control.fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});await settle();assert.equal(output.textContent,`Level ${control.value}`);const edited=Number(control.value);assert.notEqual(edited,72);
- f.button('Keep audio').fire('click');await settle();await f.api.open('sound');assert.equal(f.input('Master volume').value,String(edited));f.api.dispose();await settle();
+ assert.equal(f.button('Close'),undefined);f.input('Keep audio').fire('click');await settle();await f.api.open('sound');assert.equal(f.input('Master volume').value,String(edited));f.api.dispose();await settle();
 });
 
 test('Sound translated background mute rolls back and backend errors remain literal',async()=>{
@@ -88,7 +89,7 @@ function dom(){
   focus(){doc.activeElement=this;},select(){this.selected=true;},querySelectorAll(selector){const tags=selector.split(','),out=[];const visit=n=>{for(const c of n.children){if(tags.includes(c.tag))out.push(c);visit(c);}};visit(this);return out;}});
  doc.root=doc.createElement('main');const prior=doc.createElement('button');doc.root.appendChild(prior);prior.focus();return{doc,container:doc.root,prior};
 }
-function fixture({i18n}={}){
+function fixture({i18n,help=null,editor}={}){
  // The levels as both games keep them: a write may name any part, the rest stays.
  const f=dom(),calls=[];let running=true,tick=5,settings={volume:72,...categoryDefaults,muted:false};
  const status=()=>({ready:true,running,paused:!running,canPause:running,canResume:!running,canStep:!running,runtime:{tick}});
@@ -96,26 +97,27 @@ function fixture({i18n}={}){
  const cheats={snapshot:async()=>({ready:true,pets:[],inventory:{}}),apply:async value=>{calls.push(['cheat',value]);return cheats.snapshot();}};
  const sound={snapshot:async()=>({...settings}),apply:async value=>{calls.push(['apply',value]);settings={...settings,...value};return{...settings};}};
  const hosts={...createBrowserHostSettings()},keybinds={...createBrowserKeybindSettings()};
- const api=createBrowserOptionsPanels({container:f.container,i18n,debug,sound,cheats,hosts,keybinds,reset:async scope=>calls.push(['reset',scope]),onError:error=>calls.push(['error',error.message])});
+ const api=createBrowserOptionsPanels({container:f.container,i18n,debug,sound,cheats,hosts,keybinds,editor,help,reset:async scope=>calls.push(['reset',scope]),onError:error=>calls.push(['error',error.message])});
  const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),all=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog').querySelectorAll('button,input,select,textarea')??[],button=name=>all().find(e=>e.tag==='button'&&e.textContent===name),input=name=>all().find(e=>e.getAttribute('aria-label')===name);
- return{...f,api,calls,debug,sound,cheats,hosts,keybinds,overlay,all,button,input};
+ // x(): the caption's close box, a panel's only Close.
+ return{...f,api,calls,debug,sound,cheats,hosts,keybinds,overlay,all,button,input,x:()=>all().find(e=>e.className==='nd-close')};
 }
 
-test('Sound changes take effect immediately; Cancel restores the opening values, and Close and Escape keep edits',async()=>{
+test('Sound changes take effect immediately; Cancel restores the opening values, and the caption X and Escape keep edits',async()=>{
  const f=fixture();await f.api.open('sound');assert.equal(f.button('Apply'),undefined);
  const initial={volume:72,...categoryDefaults,muted:false};
  f.input('Master volume').value='33';f.input('Master volume').fire('input');await settle();assert.deepEqual(f.calls.at(-1),['apply',{volume:33}]);
  f.input('Mute').checked=true;f.input('Mute').fire('change');await settle();assert.deepEqual(f.calls.at(-1),['apply',{muted:true}],'Mute alone');assert.equal((await f.sound.snapshot()).muted,true);
  f.button('Cancel').fire('click');await settle();assert.deepEqual(f.calls.at(-1),['apply',{volume:72,muted:false}],'Cancel puts back what was changed here, nothing else');assert.deepEqual(await f.sound.snapshot(),initial);assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);
- await f.api.open('sound');f.input('Master volume').value='48';f.input('Master volume').fire('input');f.button('Close').fire('click');await settle();
+ await f.api.open('sound');f.input('Master volume').value='48';f.input('Master volume').fire('input');assert.equal(f.button('Close'),undefined);f.x().fire('click');await settle();
  await f.api.open('sound');assert.equal(f.input('Master volume').value,'48');f.input('Master volume').value='12';f.input('Master volume').fire('input');await settle();
- f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal((await f.sound.snapshot()).volume,12,'Escape keeps the edit, as Close does');assert.equal(f.overlay(),undefined);f.api.dispose();
+ f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal((await f.sound.snapshot()).volume,12,'Escape keeps the edit, as the caption X does');assert.equal(f.overlay(),undefined);f.api.dispose();
 });
 
 
 test('every category has immediate independent feedback and a matching sound gain request',async()=>{
  const f=fixture();await f.api.open('sound');const values={};for(const [index,{key,label}]of BROWSER_SOUND_CHANNELS.entries()){const e=f.input(label),value=index*17;assert.deepEqual([e.type,e.min,e.max,e.step],['range','0','100','1']);e.value=String(value);e.fire('input');await settle();assert.equal(e.parentElement.children.at(-1).textContent,`${value}%`);values[key]=value;assert.equal((await f.sound.snapshot())[key],value);}
- const last=BROWSER_SOUND_CHANNELS.at(-1).key;assert.deepEqual(f.calls.at(-1),['apply',{[last]:values[last]}]);assert.equal(f.calls.length,BROWSER_SOUND_CHANNELS.length,'one write a move');assert.deepEqual(await f.sound.snapshot(),{volume:72,...values,muted:false});f.button('Close').fire('click');await settle();await f.api.open('sound');for(const {key,label}of BROWSER_SOUND_CHANNELS)assert.equal(f.input(label).value,String(values[key]));f.api.dispose();
+ const last=BROWSER_SOUND_CHANNELS.at(-1).key;assert.deepEqual(f.calls.at(-1),['apply',{[last]:values[last]}]);assert.equal(f.calls.length,BROWSER_SOUND_CHANNELS.length,'one write a move');assert.deepEqual(await f.sound.snapshot(),{volume:72,...values,muted:false});f.x().fire('click');await settle();await f.api.open('sound');for(const {key,label}of BROWSER_SOUND_CHANNELS)assert.equal(f.input(label).value,String(values[key]));f.api.dispose();
 });
 
 
@@ -153,7 +155,7 @@ test('Reset requires an explicit impact choice and forwards exactly that scope',
 test('Pending reads disable actions; closed and replaced panels ignore stale completion',async()=>{
  const f=fixture();let finish;f.sound.snapshot=()=>new Promise(resolve=>{finish=resolve;});const opening=f.api.open('sound');assert.equal(f.button('Apply'),undefined);assert.equal(f.input('Master volume').disabled,true);await settle();
  for(const {label}of BROWSER_SOUND_CHANNELS)assert.equal(f.input(label).disabled,true);
- f.button('Close').fire('click');await f.api.open('debug');const current=f.overlay();finish({volume:9,muted:true,soundEffects:false,areaSounds:false,onlyWhenActive:true});await opening;assert.equal(f.overlay(),current);assert.equal(current.dataset.browserOptions,'debug');
+ f.x().fire('click');await f.api.open('debug');const current=f.overlay();finish({volume:9,muted:true,soundEffects:false,areaSounds:false,onlyWhenActive:true});await opening;assert.equal(f.overlay(),current);assert.equal(current.dataset.browserOptions,'debug');
  let complete;f.debug.pause=()=>new Promise(resolve=>{complete=resolve;});f.button('Pause').fire('click');assert.equal(f.button('Pause').disabled,true);f.button('Pause').fire('click');f.api.dispose();complete();await settle();assert.equal(f.overlay(),undefined);await f.api.open('sound');assert.equal(f.overlay(),undefined);
 });
 
@@ -205,7 +207,7 @@ test('Pet cheats require selection, send exact IDs and values, and respect age a
 
 test('Pending pet changes retain their requested identity and closed panels ignore their completion',async()=>{
  const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[{id:'a',name:CAT,age:12,canSetAge:true}],inventory:{}});let finish;f.cheats.apply=request=>{f.calls.push(request);return new Promise(resolve=>{finish=resolve;});};await f.api.open('cheat');f.input('Pet').value='a';f.input('Pet').fire('change');f.button('Heal pet').fire('click');
- assert.equal(f.input('Pet').disabled,true);assert.equal(f.input('Age / growth (0\u2013100)').disabled,true);assert.equal(f.button('Satisfy needs').disabled,true);assert.deepEqual(f.calls,[{action:'heal',petId:'a'}]);f.button('Close').fire('click');await f.api.open('debug');const panel=f.overlay();finish({ready:true,pets:[],inventory:{}});await settle();assert.equal(f.overlay(),panel);f.api.dispose();
+ assert.equal(f.input('Pet').disabled,true);assert.equal(f.input('Age / growth (0\u2013100)').disabled,true);assert.equal(f.button('Satisfy needs').disabled,true);assert.deepEqual(f.calls,[{action:'heal',petId:'a'}]);f.input('Close window').fire('click');await f.api.open('debug');const panel=f.overlay();finish({ready:true,pets:[],inventory:{}});await settle();assert.equal(f.overlay(),panel);f.api.dispose();
 });
 
 
@@ -235,10 +237,10 @@ test('every panel is a classic dialog like General Options: frame, caption with 
 });
 
 
-test('background mute previews immediately; Cancel restores its opening state, Close, Escape and the caption X keep it; policy is retained',async()=>{
+test('background mute previews immediately; Cancel restores its opening state, Escape and the caption X keep it; policy is retained',async()=>{
  const f=fixture();let enabled=false,allowed=true;const sets=[];f.sound.backgroundMute={enabled:()=>enabled,set:v=>{sets.push(v);enabled=v;},allowed:()=>allowed};
  await f.api.open('sound');const box=f.input('Mute when the game is in the background');assert.equal(box.checked,false);box.checked=true;box.fire('change');assert.equal(enabled,true);f.button('Cancel').fire('click');await settle();assert.deepEqual(sets,[true,false]);
- await f.api.open('sound');f.input('Mute when the game is in the background').checked=true;f.input('Mute when the game is in the background').fire('change');f.button('Close').fire('click');await settle();assert.equal(enabled,true);
+ await f.api.open('sound');f.input('Mute when the game is in the background').checked=true;f.input('Mute when the game is in the background').fire('change');f.x().fire('click');await settle();assert.equal(enabled,true);
  await f.api.open('sound');f.input('Mute when the game is in the background').checked=false;f.input('Mute when the game is in the background').fire('change');f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.equal(enabled,false,'Escape keeps');
  await f.api.open('sound');f.input('Mute when the game is in the background').checked=true;f.input('Mute when the game is in the background').fire('change');f.all().find(e=>e.className==='nd-close').fire('click');await settle();assert.equal(f.overlay(),undefined);assert.equal(enabled,true,'the caption X keeps');
  assert.deepEqual(sets,[true,false,true,false,true],'nothing was put back after the Cancel');
@@ -263,21 +265,21 @@ test('reopening waits for a previous live write before taking its cancellation b
  f.api.close();const opening=f.api.open('sound');assert.equal(f.input('Master volume').disabled,true);finish();await opening;assert.equal(f.input('Master volume').value,'60');f.api.dispose();
 });
 
-test('Close retries a failed preview and keeps the displayed settings only after a successful write',async()=>{
+test('the caption X retries a failed preview and keeps the displayed settings only after a successful write',async()=>{
  const f=fixture(),apply=f.sound.apply;await f.api.open('sound');
  f.sound.apply=async()=>{throw Error('Write failed');};f.input('Master volume').value='9';f.input('Master volume').fire('input');await settle();
- f.button('Close').fire('click');await settle();assert.ok(f.overlay(),'a failed retry keeps the panel open');assert.equal((await f.sound.snapshot()).volume,72);
- f.sound.apply=apply;f.button('Close').fire('click');await settle();assert.equal(f.overlay(),undefined);assert.equal((await f.sound.snapshot()).volume,9);
+ f.x().fire('click');await settle();assert.ok(f.overlay(),'a failed retry keeps the panel open');assert.equal((await f.sound.snapshot()).volume,72);
+ f.sound.apply=apply;f.x().fire('click');await settle();assert.equal(f.overlay(),undefined);assert.equal((await f.sound.snapshot()).volume,9);
  await f.api.open('sound');assert.equal(f.input('Master volume').value,'9');f.api.dispose();
 });
 
-test('Close recovers the latest coalesced values after an earlier preview rejects',async()=>{
+test('the caption X recovers the latest coalesced values after an earlier preview rejects',async()=>{
  const f=fixture(),apply=f.sound.apply,writes=[];let reject;
  f.sound.apply=value=>{writes.push({...value});return new Promise((_resolve,fail)=>{reject=fail;});};await f.api.open('sound');
  const master=f.input('Master volume');master.value='20';master.fire('input');await settle();
  master.value='30';master.fire('input');master.value='40';master.fire('input');f.input('Mute').checked=true;f.input('Mute').fire('change');
  assert.equal(writes.length,1);reject(Error('First preview failed'));await settle();
- f.sound.apply=async value=>{writes.push({...value});return apply(value);};f.button('Close').fire('click');await settle();
+ f.sound.apply=async value=>{writes.push({...value});return apply(value);};f.x().fire('click');await settle();
  assert.deepEqual(writes,[{volume:20},{volume:40,muted:true}]);assert.equal(f.overlay(),undefined);
  assert.deepEqual(await f.sound.snapshot(),{volume:40,...categoryDefaults,muted:true});f.api.dispose();
 });
@@ -373,17 +375,18 @@ test('Debug shows the backup reminder button only for a supplied callback, and a
  const f=fixture();await f.api.open('debug');assert.equal(f.button('Show backup reminder now'),undefined);f.api.close();
  f.debug.backupReminder=async()=>{f.calls.push('reminder');f.api.close();};await f.api.open('debug');
  const button=f.button('Show backup reminder now');assert.deepEqual([button.tag,button.className,button.disabled],['button','nd-push',false]);
- // Beside the other actions, before the diagnostics; the panel's last button is still Close.
- assert.equal(button.parentElement,f.button('Copy diagnostics').parentElement);assert.equal(f.all().filter(e=>e.tag==='button').at(-1).textContent,'Close');
+ // Beside the other actions, before the diagnostics. The panel has no Close button (its caption's X closes it): its
+ // last button is Reset game.
+ assert.equal(button.parentElement,f.button('Copy diagnostics').parentElement);assert.equal(f.all().filter(e=>e.tag==='button').at(-1).textContent,'Reset game');assert.equal(f.button('Close'),undefined);
  button.fire('click');await settle();assert.deepEqual(f.calls,['reminder']);assert.equal(f.overlay(),undefined,'the callback closed the panel');f.api.dispose();
 });
 
-test('Debug translated actions preserve service gates, literal diagnostics and paused Close',async()=>{
- const messages={'debug.title':'Test controls','debug.diagnostics':'Raw report','debug.running':'Active','debug.paused':'Stopped','debug.stateTick':'{tick}: {state}','debug.pause':'Hold','debug.resume':'Continue','debug.step':'Advance','debug.refresh':'Read status','debug.copy':'Copy report','debug.close':'Leave controls'};
+test('Debug translated actions preserve service gates, literal diagnostics and a paused game closed by the caption\'s X',async()=>{
+ const messages={'debug.title':'Test controls','debug.diagnostics':'Raw report','debug.running':'Active','debug.paused':'Stopped','debug.stateTick':'{tick}: {state}','debug.pause':'Hold','debug.resume':'Continue','debug.step':'Advance','debug.refresh':'Read status','debug.copy':'Copy report','dialog.closeWindow':'Leave controls'};
  const f=fixture({i18n:createBrowserI18n({messages})});const report='{"pet":"<Pigo> {tick}","state":"running","path":"Saved Petz/Pigo.pet"}';f.debug.diagnosticsText=async()=>report;await f.api.open('debug');
  const dialog=f.overlay().children.find(e=>e.getAttribute('role')==='dialog'),summary=dialog.children[1].children[0];assert.equal(dialog.getAttribute('aria-label'),'Test controls');assert.equal(summary.textContent,'5: Active');assert.equal(f.input('Raw report').value,report);
  assert.equal(f.button('Continue').disabled,true);assert.equal(f.button('Advance').disabled,true);f.button('Hold').fire('click');await settle();assert.equal(summary.textContent,'5: Stopped');assert.equal(f.button('Hold').disabled,true);assert.equal(f.button('Advance').disabled,false);
- f.button('Advance').fire('click');await settle();assert.equal(summary.textContent,'6: Stopped');assert.equal(f.input('Raw report').value,report);f.button('Leave controls').fire('click');assert.deepEqual(f.calls,['pause','step']);assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
+ f.button('Advance').fire('click');await settle();assert.equal(summary.textContent,'6: Stopped');assert.equal(f.input('Raw report').value,report);f.all().find(e=>e.className==='nd-close'&&e.getAttribute('aria-label')==='Leave controls').fire('click');assert.deepEqual(f.calls,['pause','step']);assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
 });
 
 test('Debug translated reset choices preserve exact scopes and explicit selection',async()=>{
@@ -446,4 +449,23 @@ test('Hosts: a deployment hides or disables Most hosts at once and Hosts visit e
  f.button('OK').fire('click');await settle();assert.deepEqual(f.hosts.snapshot().chosen,{mostAtOnce:null,withManyPets:null});f.api.dispose();await settle();
  const g=fixture();g.hosts.control=()=>({hidden:true,allowed:true});await g.api.open('hosts');assert.equal(g.input('Most hosts at once'),undefined);assert.equal(g.input('Hosts visit even with many pets out'),undefined);
  const body=g.input('Disable all hosts').parentElement.parentElement;assert.equal(body.children.some(e=>String(e.textContent).includes('more than two pets')),false,'no explanation without them');g.api.dispose();await settle();
+});
+
+test('Keybind Options and the Editor chooser keep one line and have a Help button, on a row they have, that opens their Help page; Debug has neither Close nor Help',async()=>{
+ const asked=[],editor={snapshot:async()=>({ready:true,busy:false,breeds:[],pets:[]}),open:async()=>({opened:false})};
+ const f=fixture({help:(page,dialog)=>asked.push([page,dialog===f.overlay().children.find(e=>e.getAttribute('role')==='dialog')]),editor});
+ const words=()=>{const out=[];const visit=n=>{out.push(n.textContent);for(const c of n.children)visit(c);};visit(f.overlay());return out;};
+ await f.api.open('keybind');assert.ok(words().includes('Choose a single key for each control.'));
+ // No Close button: the caption's X keeps the chosen keys, Cancel puts them back. Help comes last, in the footer
+ // beside Cancel, both of the classic size.
+ assert.deepEqual(f.button('Help').parentElement.children.map(e=>[e.textContent,e.style.height,e.style.minWidth]),[['Cancel','23px','75px'],['Help','23px','75px']]);
+ f.button('Help').fire('click');assert.deepEqual(asked,[['keybind-options',true]]);assert.ok(f.overlay(),'Help leaves the window open');await f.api.close();
+ // The rest of each explanation is in the windows' Help pages (web/content/help/keybind-options.md and pet-editor.md).
+ await f.api.open('editor');assert.ok(words().includes('Opens a copy of a pet in the editor, which pauses the game.'));assert.ok(!words().some(text=>text.startsWith('The game makes the pet as')));
+ // The chooser's Help is at the right end of its Refresh row, the window's last row of buttons (its footer, after the
+ // error line): no row of its own.
+ const help=f.button('Help'),last=help.parentElement,rows=last.parentElement.children;
+ assert.deepEqual(last.children.map(e=>e.textContent),['Refresh','Help']);assert.deepEqual([last.style.display,help.style.marginLeft,last.dataset.windowFooter],['flex','auto','true']);assert.deepEqual([rows.at(-1),rows.at(-2).getAttribute('role')],[last,'alert']);
+ assert.equal(f.button('Close'),undefined);help.fire('click');assert.deepEqual(asked.at(-1),['pet-editor',true]);await f.api.close();
+ await f.api.open('debug');assert.equal(f.button('Close'),undefined);assert.equal(f.button('Help'),undefined);f.api.dispose();
 });

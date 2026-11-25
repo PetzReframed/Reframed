@@ -109,7 +109,7 @@ def run(browser,origin,runtime,out,pet_name='Pouncer'):
   save('toys-tab-selected')
   panel.get_by_role('button',name='Unlock supported toys',exact=True).click()
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-  assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
+  assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
   save('acquiring-paint-can')
   acquire('Paint Can.toy',650,440)
   save('paint-can-acquired')

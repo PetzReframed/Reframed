@@ -1,0 +1,28 @@
+{
+  "changes": [
+    {
+      "type": "tweak",
+      "message": "The browser version's help is now a set of short pages written like the original Petz 5 help, with its yellow title band, numbered steps and magenta notes: Saving Your Petz, Sound and General Options, Keybind Options, Behavior Options, Cheat Options, The Breed Tool, The Pet Editor, Debug Options, Resetting the Game and Reporting Problems. They are in Help > Help..., in the Petz 5 Reframed book, in the Index and in Find, and << and >> page through them. Tools > Breed..., Tools > Editor..., Cheat Options, Behavior Options and Keybind Options are shorter: each keeps one line about what it does and has a Help button, on one of its rows of buttons, that opens its own page above the window, which stays open."
+    },
+    {
+      "type": "tweak",
+      "message": "The browser version's own windows no longer have a Close button beside the X in their title bar: the X and Esc close Sound Options, Keybind Options, Voice Commands, Cheat Options, Debug Options, About Host, Breed, the Editor's window, Mods, Local Files, the Picture Gallery and the Music Box window. In Sound Options and Keybind Options the X and Esc keep your changes, as Close did, and Cancel still puts them back. Restore keeps its Close. Once a bug report is sent, its Cancel button goes and the X closes the window."
+    },
+    {
+      "type": "add",
+      "message": "The pet editor (Tools > Editor...) can now put an edited pet back into the game. A template pet is adopted under the name you give it and waits in the Case. One of your petz has its file replaced: the game saves and closes, the file is replaced and the game starts again; the pet's previous file is downloaded first unless you untick the box, and Open a saved copy... in the editor puts such a file back. Before anything is written the game loads the edited pet once and refuses one it cannot load, and the pet's picture is taken again."
+    },
+    {
+      "type": "add",
+      "message": "When the browser version runs into an error it can recover from, it now says so in a calm window instead of keeping quiet: the game goes on behind it, and you can copy, download or send the report from it as from the crash window. Its X closes it, and so does Esc while you use it; the same error does not open it again."
+    },
+    {
+      "type": "add",
+      "message": "General Options has a new Skip the intro box. Ticked, the game starts straight away without its opening intro pages; Help > Startup Screens still shows them."
+    },
+    {
+      "type": "add",
+      "message": "The browser version's own windows can be resized: drag the grip in their bottom-right corner, as in the Help window. Lists take the extra room and the buttons stay at the bottom; a window never gets smaller than it opened. This covers Sound, Keybind, Hosts, Behavior, Cheat and Debug Options, Tools > Breed... and the Editor's window, Voice Commands, Mods, About Host, Local Files, the Picture Gallery and the Music Box window. The game's own dialogs keep their size."
+    }
+  ]
+}

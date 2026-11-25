@@ -19,7 +19,7 @@ def close_owned_panels(page,owned,record):
         count=panel.count()
         if not count:owned.discard(kind);continue
         assert count==1,'Ambiguous owned panel'
-        button=panel.get_by_role('button',name='Close',exact=True)
+        button=panel.get_by_role('button',name='Close window',exact=True)
         assert button.count()==1,'Expected owned panel public Close'
         button.click(timeout=5000);panel.wait_for(state='hidden',timeout=5000)
         owned.discard(kind);record({'panel':kind,'input':'public Close'})

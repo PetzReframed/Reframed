@@ -86,7 +86,7 @@ def run(browser, origin, hidden_origin, runtime):
         # Debug Options no longer holds the FPS select.
         menu(page, '^Debug Options'); debug = page.locator('[data-browser-options="debug"]'); debug.wait_for(state='visible', timeout=60000)
         assert debug.get_by_label('Presentation FPS', exact=True).count() == 0
-        debug.get_by_role('button', name='Close', exact=True).click(); debug.wait_for(state='detached')
+        debug.get_by_role('button', name='Close window', exact=True).click(); debug.wait_for(state='detached')
 
         open_general(page)
         extension = page.locator(EXTENSION); extension.wait_for(state='visible', timeout=60000)

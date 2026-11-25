@@ -73,15 +73,18 @@ test('Help menu lets a player read a second original topic, dismiss its popup de
  assert.equal(doc.activeElement,trigger);assert.equal(trigger['aria-expanded'],'false');
  click(trigger);click(node('popup-close'));assert.ok(popup.hidden);assert.equal(doc.activeElement,trigger);
  select.selectedIndex=0;select.dispatchEvent(new Event('change'));assert.equal(article.textContent,'Topic: Feeding.');
- click(node('close'));assert.equal(doc.activeElement,summary);
+ // The reader has no Close button: its caption's X asks the dialog to cancel (classic-dialogs.js), as Escape does.
+ assert.equal(node('close'),undefined);
+ const closeReader=()=>dialog.dispatchEvent(new Event('cancel',{cancelable:true}));
+ closeReader();assert.equal(doc.activeElement,summary);
  click(node('topics'));assert.equal(node('article').textContent,'Topic: Feeding.');assert.equal(pending.length,2);
  const fromStartup=nodes.get('oddballz-startup-help');click(fromStartup);assert.equal(dialog.modal,false,'no Oddballz dialog is modal: the playpen runs on under each');assert.equal(select.selectedIndex,0);
- click(node('close'));assert.equal(doc.activeElement,fromStartup);
+ closeReader();assert.equal(doc.activeElement,fromStartup);
  assert.doesNotMatch(html,/odd-photo-help/); // the Photo dialog has no Help button
  for(const [id,modal] of [['toy-help',false],['odd-general-help',false]]){
   const help=nodes.get(id);assert.ok(help,id);assert.equal(help.hidden,false,id);
   click(help);assert.equal(dialog.open,true,id);assert.equal(dialog.modal,modal,id);
-  assert.equal(select.selectedIndex,0);click(node('close'));assert.equal(doc.activeElement,help);
+  assert.equal(select.selectedIndex,0);closeReader();assert.equal(doc.activeElement,help);
  }
 });
 
@@ -121,7 +124,7 @@ test('Help menu Alt+H then H retries a failed manual read in the open reader',as
  command();assert.equal(pending.length,2);
  command();assert.equal(pending.length,2);
  assert.equal(shows,1);
- node('close').dispatchEvent(new Event('click'));
+ node('dialog').dispatchEvent(new Event('cancel',{cancelable:true})); //the caption's X
  pending[1].resolve([{title:'Closed request',paragraphs:[]}]);await new Promise(resolve=>setImmediate(resolve));
  assert.equal(node('dialog').open,false);assert.equal(node('topic').children.length,0);
  command();assert.equal(pending.length,3);
@@ -160,11 +163,11 @@ test('Demo Egg Only stays open, not modal, while Help is open over it and closes
  assert.equal(dispatch(),true);assert.equal(doc.activeElement,egg('ok'));assert.equal(world.shell.field4,0);
  click(egg('help'));await Promise.resolve();
  assert.equal(manual.open,true);assert.equal(dispatch(),true);
- click(node('close'));assert.equal(manual.open,false);assert.equal(doc.activeElement,egg('help'));assert.equal(dispatch(),true);
+ manual.dispatchEvent(new Event('cancel',{cancelable:true}));assert.equal(manual.open,false);assert.equal(doc.activeElement,egg('help'));assert.equal(dispatch(),true); //the caption's X
  click(egg('ok'));assert.equal(dispatch(),false);
 });
 
-test('first-return Name Help opens above the open prompt, not modal, and preserves the draft through Escape and Close',async()=>{
+test('first-return Name Help opens above the open prompt, not modal, and preserves the draft through Escape and the caption\'s X',async()=>{
  const {bindOddballzHelp}=await import('../../web/oddballz/app.js'),{doc,node,click}=manualPictureFixture();
  const name=id=>doc.getElementById('egg-name-'+id),prompt=name('dialog'),manual=node('dialog'),form=new EventTarget();
  prompt.querySelector=()=>form;prompt.show=()=>{prompt.open=true;};prompt.close=()=>{prompt.open=false;};
@@ -176,11 +179,11 @@ test('first-return Name Help opens above the open prompt, not modal, and preserv
  bindOddballzHelp(doc,k=>k,async()=>[{title:'Contents',paragraphs:['Welcome']}]);
  stage.focus();assert.equal(dispatch(),true);assert.equal(doc.activeElement,name('input'));name('input').value='Holly';
  assert.equal(name('help').hidden,false);
- for(const dismissal of ['Escape','Close']){
+ for(const dismissal of ['Escape','X']){
   click(name('help'));await Promise.resolve();
   assert.ok(manual.open);assert.equal(doc.activeElement,node('topic'));assert.equal(dispatch(),true);
   if(dismissal==='Escape')manual.dispatchEvent(Object.assign(new Event('keydown',{cancelable:true}),{key:'Escape'}));
-  else click(node('close'));
+  else manual.dispatchEvent(new Event('cancel',{cancelable:true})); //the caption's X
   assert.equal(manual.open,false);assert.equal(doc.activeElement,name('help'));assert.equal(dispatch(),true);
   assert.equal(name('input').value,'Holly');assert.deepEqual(writes,[]);
  }
@@ -204,7 +207,7 @@ test('Egg Info Help opens Contents above the book and leaves the current egg and
  assert.equal(get('description').textContent,'HK info');assert.equal(get('help').hidden,false);assert.equal(get('help').disabled,false);
  get('name').value='Holly';get('notes').value='Likes music';click(get('help'));await Promise.resolve();
  assert.ok(manual.open);assert.ok(dispatch());assert.equal(node('topic').selectedIndex,0);
- click(node('close'));assert.equal(doc.activeElement,get('help'));assert.ok(book.open);
+ manual.dispatchEvent(new Event('cancel',{cancelable:true}));assert.equal(doc.activeElement,get('help'));assert.ok(book.open); //the caption's X
  assert.deepEqual([get('description').textContent,get('name').value,get('notes').value],['HK info','Holly','Likes music']);
  assert.deepEqual(writes,[]);form.dispatchEvent(new Event('submit',{cancelable:true}));
  assert.equal(get('help').disabled,true);assert.deepEqual(writes,[{tray:1,slot:0,notesKey:'eggz/HK',name:'Holly',notes:'Likes music'}]);
@@ -829,7 +832,7 @@ test('Name Your Oddballz retries a failed write to the original slot and resumes
  pending[1].reject(new Error('still unavailable'));await Promise.resolve();
  assert.equal(doc.activeElement,el('ok'));
  form.dispatchEvent(new Event('submit'));
- const otherControl=nodes.get('oddballz-help-close');otherControl.focus();
+ const otherControl=nodes.get('oddballz-help-topic');otherControl.focus();
  pending[2].reject(new Error('still unavailable'));await Promise.resolve();
  assert.equal(doc.activeElement,otherControl,'retain focus moved elsewhere while the write was pending');
  form.dispatchEvent(new Event('submit'));pending[3].resolve();await Promise.resolve();

@@ -140,7 +140,7 @@ class Player:
   page,poll=self.page,self.poll;menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
   busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
   poll(busy);panel.get_by_role('tab',name='Toys',exact=True).click();panel.get_by_role('button',name='Unlock supported toys',exact=True).click();poll(busy)
-  assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
+  assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
  def save_playscene(self,name,pages=()):
   """In the Editor: Advanced on, each (Goto row, dialog, control) ticked, a description, the name, Save."""
   page=self.page;self.go('Editor');d=self.dialog(252);self.editor_menu(d,'Advanced','Advanced Options On');self.poll("()=>document.querySelector('[data-native-dialog-id=\"252\"] [role=menu]')===null")

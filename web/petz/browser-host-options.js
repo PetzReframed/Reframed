@@ -41,7 +41,7 @@ export async function buildBrowserHostPanel(p,{node,hosts,close,isActive,i18n}){
  const t=(key,fallback)=>i18n?.t(key)??fallback;let initial=null,accepted=false;
  const fields=new Map();let disable=null,most=null,many=null;const values=()=>({...initial,...Object.fromEntries([...fields].map(([key,select])=>[key,select.value])),disableAll:disable.checked,...(most?{mostAtOnce:Number(most.value)}:{}),...(many?{withManyPets:many.checked}:{})});
  const note=node('p',t('hosts.description','Choose which hosts may visit each room.'));p.body.appendChild(note);
- const rows=node('div');rows.className='nd-scroll';Object.assign(rows.style,{display:'grid',gridTemplateColumns:'minmax(130px,1fr) minmax(160px,1fr)',gap:'6px 12px',maxHeight:'420px',overflowY:'auto'});p.body.appendChild(rows);
+ const rows=node('div');rows.className='nd-scroll';rows.dataset.windowGrow='true';Object.assign(rows.style,{display:'grid',gridTemplateColumns:'minmax(130px,1fr) minmax(160px,1fr)',gap:'6px 12px',maxHeight:'420px',overflowY:'auto'});p.body.appendChild(rows); //a taller window gives the rooms their room (browser-window-resize.js)
  for(const {key,label,hasHosts}of hosts.rooms){
   const title=node('label'),caption=node('span',t('hosts.room.'+key,label)),select=node('select');title.appendChild(caption);
   select.className='nd-combo';select.setAttribute('aria-label',t('hosts.room.'+key,label));select.dataset.hostRoom=key;

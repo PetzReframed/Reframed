@@ -59,7 +59,7 @@ def run(browser, origin, runtime):
             poll("kind=>document.querySelector(`[data-browser-options=${kind}] [role=dialog]`)?.getAttribute('aria-busy')==='false'", kind, timeout=300)
         def panel(kind='cheat'):
             menu(page, '^' + kind.title() + ' Options'); node = page.locator(f'[data-browser-options="{kind}"]'); node.wait_for(state='visible', timeout=60000); settled(kind); return node
-        def dismiss(node): node.get_by_role('button', name='Close', exact=True).click(); node.wait_for(state='detached')
+        def dismiss(node): node.get_by_role('button', name='Close window', exact=True).click(); node.wait_for(state='detached')
         def debug(label): node = panel('debug'); node.get_by_role('button', name=label, exact=True).click(); settled('debug'); dismiss(node)
         def act(node, label): node.get_by_role('button', name=label, exact=True).click(); settled()
         def choose(node, label, value): node.get_by_label(label, exact=True).select_option(str(value))

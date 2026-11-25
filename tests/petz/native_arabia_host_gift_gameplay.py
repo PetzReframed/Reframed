@@ -56,7 +56,7 @@ def run(browser,origin,runtime,out,gift):
             p=native(page,PERSIST,['read']);assert not p['fault'] and not p['overflow'],p
             c=p['commit'];return p if c and c['stored'] and c['gift']['host']==exitrow['currentArea'] else None
         wait_until(captured,30,'Committed gift deadline')
-        menu(page,'^Debug Options');panel=page.locator('[data-browser-options=debug]');owned.add('debug');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close',exact=True).click();owned.discard('debug')
+        menu(page,'^Debug Options');panel=page.locator('[data-browser-options=debug]');owned.add('debug');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close window',exact=True).click();owned.discard('debug')
         wait_until(lambda:(lambda s:s if s['paused'] and not s['busy'] else None)(native(page,'R=>R.debugOptions.status()')),10,'Pause deadline')
         t=tick();page.wait_for_timeout(150);assert tick()==t
         proof=native(page,PERSIST,['read']);raw,namespace=committed(proof,g['giftToken'],exitrow['currentArea']);stored=proof['commit']['stored']

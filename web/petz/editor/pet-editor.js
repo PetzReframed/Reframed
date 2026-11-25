@@ -1,25 +1,35 @@
 import { PetDocument } from "../pet-document.js";
-import { inspectPetAppearance, patchPetLnz, replacePetLnz, PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
+import { inspectPetAppearance, inspectPetHeader, patchPetLnz, replacePetLnz, PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
 import { decodeLnzText, encodeLnzText, findBytes } from "./lnz-text.js";
 import { VisualPetEditor } from "./visual-editor.js";
 import { petEditorMarkup } from "./pet-editor-markup.js";
 import { installPetEditorStyle } from "./pet-editor-style.js";
 
+// The editor opens a pet file whose saved needs lie outside 0 to 100 (a file edited by hand; the game loads it): the
+// inspection reports those needs instead of refusing the file, the window names them, and the preview draws the saved
+// age and fatness at the nearest of 0 and 100. The file keeps the values.
+const INSPECTION = Object.freeze({ needs: "report" });
+const inRange = value => Math.min(100, Math.max(0, value));
+
 // Tools > Editor (port addition): the editor window, which covers the whole browser window, with one pet's file open.
 // The game hands over the bytes of the pet's saved file (browser-pet-editor-session.js); the window works on a copy
 // with exact undo history (pet-document.js): the resources of the file, the Windows-1252 text of its two LNZ
-// definitions, a read-only hex view, the visual editor of the chosen definition (visual-editor.js) and a download of
-// the edited copy. Nothing is written into the game. Back to the game asks the page to close the window (onBack).
+// definitions, a read-only hex view, the visual editor of the chosen definition (visual-editor.js), a download of
+// the edited copy and Put back into the game. Back to the game asks the page to close the window (onBack).
 // preview(request) reads the game's resources for the visual editor's preview (application.petEditor.preview).
+// kind: 'template' (a pet the game made for the editor) or 'pet' (one of the player's pets). putBack({name, bytes, keep})
+// puts the copy back into the game (browser-pet-editor-session.js): a template adopted under the name given here, a
+// pet's file replaced after a download of its previous file when the box is ticked. It answers {refused: {code, args}}
+// when the game refused, else the page has closed the window.
 // mountPetEditor returns {root, edited(), focus(), dispose()}: edited() is true while the copy differs from the bytes it
 // was opened with or a text draft is not applied.
-export function mountPetEditor({ document: doc, name, bytes, t, download, onBack, preview }) {
+export function mountPetEditor({ document: doc, name, bytes, t, download, onBack, preview, kind = "pet", putBack }) {
   if (!(bytes instanceof Uint8Array) || bytes.length > PET_INSPECTION_MAX_BYTES) {
     throw new Error("The editor opens a pet file of at most 16 MiB.");
   }
   if (typeof t !== "function" || typeof download !== "function" || typeof onBack !== "function" ||
-      typeof preview !== "function") {
-    throw new TypeError("The pet editor requires the catalog, a download, the way back and the game's preview resources.");
+      typeof preview !== "function" || typeof putBack !== "function" || !["template", "pet"].includes(kind)) {
+    throw new TypeError("The pet editor requires the catalog, a download, the way back, the game's preview resources and its write-back.");
   }
   const view = doc.defaultView, lifetime = new AbortController();
   installPetEditorStyle(doc);
@@ -34,7 +44,7 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
   const hex = value => `0x${value.toString(16).toUpperCase().padStart(8, "0")}`;
   const normalized = value => value.replace(/\r\n|\r/g, "\n");
   let model = null, selected = null, sourceText = "", baseline = "", endings = [];
-  let busy = false, pageOffset = 0, highlight = { start: 0, end: 1 };
+  let busy = false, disposed = false, pageOffset = 0, highlight = { start: 0, end: 1 };
   let visual;
   try {
     visual = new VisualPetEditor((selection, changed, label) => {
@@ -81,6 +91,8 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
     $("redo").disabled = !state?.redoCount || busy;
     $("reset").disabled = !state || busy || !(state.dirty || draft() || state.undoCount || state.redoCount);
     $("export").disabled = !model || busy || draft() || !$("export-ack").checked;
+    $("put-back").disabled = !model || busy || draft() || !state?.dirty;
+    for (const id of ["put-back-name", "put-back-keep", "put-back-open"]) $(id).disabled = !model || busy;
     $("previous").disabled = !model || busy || pageOffset === 0;
     $("next").disabled = !model || busy || pageOffset + 256 >= viewBytes().length;
     $("tree").querySelectorAll("button").forEach(button => { button.disabled = busy; });
@@ -193,8 +205,8 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
       breedName: model.inspection.breedName, species: model.inspection.species,
       petAppearance: {
         adult: petDefinition("adult"), juvenile: petDefinition("juvenile"),
-        age: model.inspection.biorhythms.find(item => item.name === "Age").value,
-        fatness: model.inspection.biorhythms.find(item => item.name === "Fatness").value,
+        age: inRange(model.inspection.biorhythms.find(item => item.name === "Age").value),
+        fatness: inRange(model.inspection.biorhythms.find(item => item.name === "Fatness").value),
       },
     } : null);
     drawTree();
@@ -206,7 +218,7 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
     model.bytes = snapshot.bytes;
     model.revision = snapshot.revision;
     const whole = { key: "whole", label: t("petEditor.region.whole"), offset: 0, byteLength: model.bytes.length, editable: false };
-    const info = inspectPetAppearance(model.bytes);
+    const info = inspectPetAppearance(model.bytes, INSPECTION);
     model.inspection = info;
     model.regions = [whole, ...["adult", "juvenile"].map(stage => ({
       ...info.appearance[stage], key: stage, stage, label: t(`petEditor.region.${stage}`), editable: true,
@@ -220,12 +232,17 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
     }));
     $("validation").textContent = [t("petEditor.doc.validationPet", { bytes: info.pictureBytes }),
       t("petEditor.doc.validationState", { current: state.fileBytes.toLocaleString(), original: state.originalBytes.toLocaleString(),
-        revision: state.revision, state: t(state.dirty ? "petEditor.doc.changed" : "petEditor.doc.identical") })].join("\n");
+        revision: state.revision, state: t(state.dirty ? "petEditor.doc.changed" : "petEditor.doc.identical") }),
+      outsideNeeds()].filter(Boolean).join("\n");
     loadRegion(model.regions.find(region => region.key === preferredKey) ?? model.regions.find(region => region.editable) ?? whole);
     drawHex();
   }
   function confirmDraft() {
     return !draft() || view.confirm(t("petEditor.doc.confirmDiscard"));
+  }
+  function outsideNeeds() {
+    const needs = model?.inspection?.needsOutOfRange ?? [];
+    return needs.length ? t("petEditor.doc.needsOutside", { needs: needs.map(({ name, value }) => `${name} ${value}`).join(", ") }) : "";
   }
   function run(action) {
     clearError();
@@ -265,8 +282,8 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
   function commitDefinition(after, label) {
     const before = model.bytes.subarray(selected.offset, selected.offset + selected.byteLength);
     const changed = before.length === after.length && after.length
-      ? patchPetLnz(model.bytes, [{ offset: selected.offset, before, after }])
-      : replacePetLnz(model.bytes, [{ stage: selected.stage, before, after }]);
+      ? patchPetLnz(model.bytes, [{ offset: selected.offset, before, after }], INSPECTION)
+      : replacePetLnz(model.bytes, [{ stage: selected.stage, before, after }], INSPECTION);
     const result = model.doc.commit(model.revision, changed, label.slice(0, 200));
     $("notice").textContent = [
       result.discardedUndoCount ? t("petEditor.doc.historyLimit", { count: result.discardedUndoCount }) : "",
@@ -373,6 +390,54 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
       $("status").textContent = t("petEditor.doc.downloaded", { name: file });
     });
   });
+  // Put back into the game. A template is adopted under the name given (the template's own to start with); one of the
+  // player's pets gets the box that keeps its previous file, ticked to start with: the replacement cannot be undone in
+  // the game. Open a saved copy... takes a file of this same pet (name, pet ID and saved GUID) as the copy, as one
+  // undo step: the way a kept previous file is put back.
+  const petName = name.replace(/\.pet$/i, "");
+  $("put-back-help").textContent = t(kind === "template" ? "petEditor.putBack.helpTemplate" : "petEditor.putBack.helpPet", { name: petName });
+  $("put-back-naming").hidden = kind !== "template";
+  $("put-back-name").value = petName;
+  $("put-back-keeping").hidden = kind === "template";
+  $("put-back-keep-label").textContent = t("petEditor.putBack.keep", { name: petName });
+  $("put-back").addEventListener("click", async () => {
+    if (!model || busy || draft() || !model.doc.state.dirty) return;
+    clearError();
+    busy = true; updateControls();
+    $("status").textContent = t("petEditor.putBack.working");
+    let answer = null;
+    try {
+      answer = await putBack({ name: kind === "template" ? $("put-back-name").value : null, bytes: model.doc.snapshot().bytes,
+        keep: kind === "pet" && $("put-back-keep").checked });
+    } catch (cause) { if (!disposed) showError(cause); }
+    if (disposed) return;
+    busy = false;
+    $("status").textContent = "";
+    if (answer?.refused) showError(t(`petEditor.putBack.refused.${answer.refused.code}`, answer.refused.args ?? {}));
+    updateControls();
+  });
+  $("put-back-open").addEventListener("click", () => {
+    if (model && !busy && confirmDraft()) $("put-back-file").click();
+  });
+  $("put-back-file").addEventListener("change", async () => {
+    const file = $("put-back-file").files?.[0];
+    $("put-back-file").value = "";
+    if (!file || !model || busy) return;
+    clearError();
+    if (file.size > PET_INSPECTION_MAX_BYTES) { showError(t("petEditor.putBack.tooLarge", { name: file.name })); return; }
+    let copy;
+    try { copy = new Uint8Array(await file.arrayBuffer()); } catch (cause) { showError(cause); return; }
+    if (disposed || !model || busy) return;
+    run(() => {
+      const mine = inspectPetHeader(model.bytes), theirs = inspectPetHeader(copy);
+      if (theirs.name !== mine.name || theirs.characterId !== mine.characterId || theirs.extensionHex !== mine.extensionHex) {
+        throw new Error(t("petEditor.putBack.notSame", { name: file.name }));
+      }
+      const result = model.doc.commit(model.revision, copy, t("petEditor.putBack.openLabel", { name: file.name }).slice(0, 200));
+      refresh(selected?.key);
+      $("status").textContent = t(result.changed ? "petEditor.putBack.opened" : "petEditor.doc.noBytes", { name: file.name });
+    });
+  });
   $("back").addEventListener("click", () => onBack());
   view.addEventListener("beforeunload", event => {
     if (model?.doc.state.dirty || draft()) { event.preventDefault(); event.returnValue = ""; }
@@ -380,10 +445,10 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
 
   // Opens the copy. A file the inspection refuses leaves the window with its error and no document.
   run(() => {
-    model = { doc: new PetDocument("pet", bytes), name, format: "pet" };
+    model = { doc: new PetDocument("pet", bytes, { inspection: INSPECTION }), name, format: "pet" };
     $("frame-title").textContent = t("petEditor.frameTitle", { name: name.replace(/\.pet$/i, "") });
     refresh();
-    $("status").textContent = t("petEditor.doc.opened", { name });
+    $("status").textContent = [t("petEditor.doc.opened", { name }), outsideNeeds()].filter(Boolean).join(" ");
   });
   if (!model?.regions) {
     model = null; selected = null;
@@ -395,6 +460,7 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
     edited: () => Boolean(model?.doc.state.dirty || draft()),
     focus: () => $("back").focus({ preventScroll: true }),
     dispose() {
+      disposed = true;
       visual.dispose();
       lifetime.abort();
       root.remove();

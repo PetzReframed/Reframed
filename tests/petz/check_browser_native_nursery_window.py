@@ -186,7 +186,7 @@ def run(browser, origin, runtime, metadata, persistence_mode='teardown'):
                 assert time.monotonic()<=deadline and not committed['error'];break
             page.wait_for_timeout(100)
         else:raise AssertionError('No actual committed Nursery Box checkpoint')
-        menu(page,'^Debug Options');panel=page.locator('[data-browser-options=debug]');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close',exact=True).click()
+        menu(page,'^Debug Options');panel=page.locator('[data-browser-options=debug]');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close window',exact=True).click()
         poll("()=>entryModule.applicationSession.snapshot().application.loop.running===false",timeout=10)
         deadline=time.monotonic()+10
         while time.monotonic()<deadline:

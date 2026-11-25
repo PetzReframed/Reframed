@@ -87,7 +87,7 @@ def child(a):
      if capture and capture['row']['rect']==before['rect']:break
      if time.monotonic()>deadline:raise Incomplete('No mounted idle checkpoint within30seconds')
      page.wait_for_timeout(100)
-    menu(page,'^Debug Options');panel=page.locator('[data-browser-options="debug"]');panel.wait_for(state='visible');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close',exact=True).click()
+    menu(page,'^Debug Options');panel=page.locator('[data-browser-options="debug"]');panel.wait_for(state='visible');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close window',exact=True).click()
     stable=tick();page.wait_for_timeout(250);assert tick()==stable
     capture=call('readCommitted');assert capture and capture['complete']and not capture['error']and not capture['overflow']
     capture['stableStored']=page.evaluate("()=>localStorage.getItem('petz-native.application.v1:world-checkpoint.v1')")

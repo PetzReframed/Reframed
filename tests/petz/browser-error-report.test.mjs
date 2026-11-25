@@ -146,8 +146,21 @@ test('crash and bug reports begin with their own first line and code prefix',()=
  const crash=createBrowserErrorReport(reason());assert.equal(crash.kind,'crash');assert.ok(crash.text.startsWith('Petz 5 Reframed error report\nCode: '+crash.code+'\n'));assert.match(crash.code,/^RF-[0-9A-F]{8}$/);
  const bug=createBrowserErrorReport(null,{kind:'bug',bug:{happened:'x'},now:new Date('2026-11-12T10:00:00Z')});assert.equal(bug.kind,'bug');assert.match(bug.code,/^BUG-[0-9A-F]{8}$/);
  assert.ok(bug.text.startsWith('Petz 5 Reframed bug report\nCode: '+bug.code+'\nTime: 2026-11-12T10:00:00.000Z\nKind: bug report written by the player; the game did not stop\n'),bug.text);
- assert.deepEqual(JSON.parse(JSON.stringify(BROWSER_REPORT_KINDS)),{crash:{prefix:'RF',title:'Petz 5 Reframed error report'},bug:{prefix:'BUG',title:'Petz 5 Reframed bug report'}});
+ assert.deepEqual(JSON.parse(JSON.stringify(BROWSER_REPORT_KINDS)),{crash:{prefix:'RF',title:'Petz 5 Reframed error report'},bug:{prefix:'BUG',title:'Petz 5 Reframed bug report'},recovered:{prefix:'ERR',title:'Petz 5 Reframed recovered error report'}});
  for(const kind of ['toString','unknown',''])assert.throws(()=>createBrowserErrorReport(null,{kind}),/Unknown report kind/);
+});
+test('a recovered error report has its own first line, says the game went on and where the error was caught',async()=>{
+ const failure=reason(),r=createBrowserErrorReport(failure,{kind:'recovered',caught:'Local Files window',phase:'playing',runtime:'worker',now:new Date('2000-01-01T00:00:00Z')});
+ assert.equal(r.kind,'recovered');assert.match(r.code,/^ERR-[0-9A-F]{8}$/);
+ assert.ok(r.text.startsWith(`Petz 5 Reframed recovered error report\nCode: ${r.code}\nTime: 2000-01-01T00:00:00.000Z\nKind: error the game recovered from; the game did not stop\nCaught: Local Files window\nError: `),r.text);
+ assert.ok(r.text.includes('\nPhase: playing\nRuntime: worker\n'));assert.ok(r.text.includes('\nStack:\n'));
+ // The code names the failure as a crash's does: the same error has the same digits whatever the kind.
+ assert.equal(r.code.slice(4),createBrowserErrorReport(failure).code.slice(3));
+ assert.ok(!createBrowserErrorReport(failure,{kind:'recovered'}).text.includes('\nCaught:'),'no Caught line without a place');
+ // Send takes it: its prefix and first line agree, as the server checks.
+ let body=null;const button={hidden:false,disabled:false,addEventListener(type,fn){this[type]=fn;}},status={};
+ bindBrowserErrorReportUpload({button,status,t:key=>key,configuration:{enabled:true,maxBytes:65536},getReport:()=>r,fetch:async(_url,options)=>{body=JSON.parse(options.body);return{status:201,json:async()=>({id:'receipt-1'})};},setTimeout:()=>1,clearTimeout(){}});
+ await button.click();assert.deepEqual(body,{code:r.code,report:r.text});assert.equal(status.textContent,'error.sent');
 });
 test('a bug report carries the crash content, the room, the player clock and the indented answers, without an error',()=>{
  const now=new Date('2026-11-12T21:05:00Z'),snapshot={scene:'Family Room',tick:900,state:'running',heap:{heapBytes:4}},environment={userAgent:'Mozilla/5.0 (Windows NT 10.0) Chrome/142.0.0.0',capabilities:'runtime=worker webAudio=1',deviceMemory:8,previousStart:'prepare'};

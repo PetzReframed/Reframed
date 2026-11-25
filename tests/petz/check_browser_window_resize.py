@@ -1,0 +1,147 @@
+"""The size grip of the port's popup windows on the production page, with real mouse input, in headless Edge.
+
+At 1200 by 900 pixels each window below is opened and its grip (the bottom-right corner, browser-window-resize.js) is
+dragged three times: 120 pixels right and 90 down, far up and left, then far right and down. The window must
+- grow by what was dragged (as far as its game area lets it), its top-left corner in place;
+- give the added height to its growing lists, and keep its footer at the bottom of its scroll area and in view;
+- shrink back to its opening size and no further (the Help viewer to its own minimum, 320 by 240);
+- stop at the game area's right and bottom edges.
+Windows: Options > Keybind Options (a footer), Behavior Options (its goal list), Debug Options (its diagnostics),
+Tools > Breed... (its Refresh and Help row), File > Local Files... (its two lists) and the Help viewer's topic window.
+General Options, the original game's own dialog, has no grip; below 1056 pixels (phone mode) the grip is not shown.
+--runtime main pins the main thread; the default is the worker runtime.
+"""
+import argparse
+import json
+from pathlib import Path
+import re
+import threading
+
+from playwright.sync_api import sync_playwright
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
+from tests.petz.check_browser_native_options import start, menu, open_general, control, DIALOG
+from tests.petz.native_application_context import application_worker
+
+ROOT = Path(__file__).parents[2]
+OUT = ROOT / 'local' / 'window-resize'
+# A window: its box, its grip's centre and display, its area's box (the element it stays inside), the heights of its
+# shown growing lists, and its footer: whether it is wholly inside its scroll area, and the room between its bottom and
+# the bottom of that area's content box.
+MEASURE = """([s,a])=>{const d=document.querySelector(s),r=d.getBoundingClientRect(),grip=d.querySelector(':scope>[data-window-grip]'),g=grip?.getBoundingClientRect();
+ const area=a?document.querySelector(a):d.parentElement,ar=area.getBoundingClientRect(),footer=d.querySelector('[data-window-footer]'),f=footer?.getBoundingClientRect(),box=footer?.parentElement,b=box?.getBoundingClientRect();
+ return{rect:[r.left,r.top,r.width,r.height],grip:g?[g.left+g.width/2,g.top+g.height/2,getComputedStyle(grip).display]:null,area:[ar.left,ar.top,ar.right,ar.bottom],
+  grow:[...d.querySelectorAll('[data-window-grow]')].filter(e=>e.offsetHeight).map(e=>e.getBoundingClientRect().height),
+  footer:f?{inView:f.top>=b.top-0.5&&f.bottom<=b.bottom+0.5,room:b.bottom-parseFloat(getComputedStyle(box).paddingBottom)-f.bottom}:null};}"""
+
+
+def drag(page, at, dx, dy):
+    page.mouse.move(at[0], at[1]); page.mouse.down(); page.mouse.move(at[0] + dx, at[1] + dy, steps=8); page.mouse.up(); page.wait_for_timeout(150)
+
+
+def resize(page, selector, name, area=None, minimum=None):
+    """Drags the window's grip and checks what it must do; returns the measurements."""
+    look = lambda: page.evaluate(MEASURE, [selector, area])
+    first = look(); out = {'opened': first}
+    assert first['grip'] and first['grip'][2] != 'none', (name, first)
+    left, top, width, height = first['rect']; right, bottom = first['area'][2], first['area'][3]
+    full = first['footer'] is None or (first['footer']['inView'] and abs(first['footer']['room']) <= 1)
+    # Larger: by the drag, as far as the area lets it, the top-left corner in place.
+    drag(page, first['grip'], 120, 90); grown = out['grown'] = look()
+    want = [min(width + 120, right - left), min(height + 90, bottom - top)]
+    assert abs(grown['rect'][0] - left) <= 1 and abs(grown['rect'][1] - top) <= 1, (name, 'corner', out)
+    assert all(abs(a - b) <= 1.5 for a, b in zip(grown['rect'][2:], want)), (name, 'size', want, out)
+    added = grown['rect'][3] - height
+    assert all(abs(after - before - added) <= 1.5 for before, after in zip(first['grow'], grown['grow'])), (name, 'lists', out)
+    if full:  # a window that opened with its footer at the bottom keeps it there, in view
+        assert grown['footer'] is None or (grown['footer']['inView'] and abs(grown['footer']['room']) <= 1.5), (name, 'footer', out)
+    # Smaller: back to the opening size (or the window's own minimum) and no further.
+    drag(page, grown['grip'], -2000, -2000); small = out['shrunk'] = look()
+    least = minimum or [width, height]
+    assert all(abs(a - b) <= 1.5 for a, b in zip(small['rect'][2:], least)), (name, 'minimum', least, out)
+    assert abs(small['rect'][0] - left) <= 1 and abs(small['rect'][1] - top) <= 1, (name, 'corner after shrinking', out)
+    if minimum is None:
+        assert all(abs(a - b) <= 1.5 for a, b in zip(small['grow'], first['grow'])), (name, 'lists back', out)
+        if full: assert small['footer'] is None or (small['footer']['inView'] and abs(small['footer']['room']) <= 1.5), (name, 'footer back', out)
+    # Far right and down: inside the area.
+    drag(page, small['grip'], 2000, 2000); most = out['most'] = look()
+    r = most['rect']; assert r[0] + r[2] <= right + 1 and r[1] + r[3] <= bottom + 1, (name, 'inside the area', out)
+    assert r[2] >= grown['rect'][2] - 1 and r[3] >= grown['rect'][3] - 1, (name, 'grew', out)
+    page.screenshot(path=str(OUT / f'{name}.png'))
+    return out
+
+
+def run(browser, origin, runtime):
+    OUT.mkdir(parents=True, exist_ok=True)
+    context = browser.new_context(viewport={'width': 1200, 'height': 900}); out = {'runtime': runtime}
+    try:
+        page, errors, poll, tick = start(context, origin, runtime)
+        assert ('worker' if application_worker(page) else 'main') == runtime
+        busy = lambda kind: poll("kind=>document.querySelector(`[data-browser-options=${kind}] [role=dialog]`)?.getAttribute('aria-busy')==='false'", kind)
+        def close(kind):
+            node = page.locator(f'[data-browser-options="{kind}"]'); node.get_by_role('button', name='Close window', exact=True).click(); node.wait_for(state='detached')
+        def options(kind, item, ready):
+            menu(page, item); page.locator(f'[data-browser-options="{kind}"]').wait_for(state='visible', timeout=60000); ready(); page.wait_for_timeout(300)
+            out[kind] = resize(page, f'[data-browser-options="{kind}"] [role=dialog]', kind); close(kind)
+        options('keybind', '^Keybind Options', lambda: busy('keybind'))
+        options('behavior', '^Behavior Options', lambda: page.locator('[data-browser-options="behavior"] [data-behavior-all="on"]:not([disabled])').first.wait_for(state='visible', timeout=60000))
+        options('debug', '^Debug Options', lambda: busy('debug'))
+        assert out['behavior']['opened']['grow'] and out['debug']['opened']['grow'], out
+        # Tools > Breed...: the Refresh and Help row is its footer.
+        page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click(); page.get_by_role('menuitem', name=re.compile('^Breed')).click()
+        page.locator('[data-browser-options="breed"]').wait_for(state='visible', timeout=60000); busy('breed'); page.wait_for_timeout(300)
+        out['breed'] = resize(page, '[data-browser-options="breed"] [role=dialog]', 'breed'); assert out['breed']['opened']['footer'], out['breed']; close('breed')
+        # File > Local Files...: its two lists take the added height.
+        page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click(); page.get_by_role('menuitem', name='Local Files...', exact=True).click()
+        page.locator('[data-browser-options="local-files"]').wait_for(state='visible', timeout=60000)
+        page.wait_for_function("()=>!document.querySelector('[data-browser-options=local-files] [data-local-files-list]').textContent.includes('Reading')", timeout=30000); page.wait_for_timeout(300)
+        out['localFiles'] = resize(page, '[data-browser-options="local-files"] [role=dialog]', 'local-files'); assert len(out['localFiles']['opened']['grow']) == 2, out['localFiles']; close('local-files')
+        # The Help viewer's topic window, with its own minimum, inside the viewer's layer.
+        page.get_by_role('menubar').get_by_role('menuitem', name='Help', exact=True).click(); page.get_by_role('menuitem', name=re.compile(r'^Help\.\.\.$')).click()
+        viewer = page.locator('[data-help-viewer=true]'); viewer.locator('[data-help-topics=true]').wait_for(state='visible', timeout=60000)
+        viewer.locator('[data-help-topics=true] [role=treeitem][data-help-row="Petz 5 Reframed"] + [role=group] > [role=treeitem]').first.dblclick()
+        viewer.locator('[data-help-region=body]').wait_for(state='visible', timeout=15000)
+        topic = '[data-help-viewer=true] > .nd-window:not([data-help-topics])'
+        out['help'] = resize(page, topic, 'help', area='[data-help-viewer=true]', minimum=[320, 240])
+        viewer.get_by_label('Close', exact=True).click(); viewer.wait_for(state='hidden', timeout=15000)
+        # The original game's own dialog keeps its size: no grip.
+        open_general(page); page.locator(DIALOG).wait_for(state='visible', timeout=60000)
+        out['generalGrip'] = page.evaluate("s=>document.querySelector(s).querySelector('[data-window-grip]')!==null", DIALOG); assert out['generalGrip'] is False, out
+        control(page, 2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        # Phone mode keeps its own layout: with the page narrower than 1056 pixels the grip is not shown.
+        menu(page, '^Keybind Options'); page.locator('[data-browser-options="keybind"]').wait_for(state='visible', timeout=60000); busy('keybind')
+        page.set_viewport_size({'width': 700, 'height': 600}); page.wait_for_timeout(500)
+        out['phoneGrip'] = page.evaluate("()=>getComputedStyle(document.querySelector('[data-browser-options=keybind] [data-window-grip]')).display")
+        page.set_viewport_size({'width': 1200, 'height': 900}); page.wait_for_timeout(500)
+        assert out['phoneGrip'] == 'none', out
+        close('keybind')
+        assert not errors, errors
+        return out
+    finally:
+        context.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
+    args = parser.parse_args()
+    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
+
+    class Handler(base):
+        def log_message(self, *a): pass
+
+    server = PetzHTTPServer(('127.0.0.1', 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(channel='msedge', headless=True)
+            try:
+                print(json.dumps(run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime)), flush=True)
+            finally:
+                browser.close()
+    finally:
+        server.shutdown(); server.server_close()
+
+
+if __name__ == '__main__':
+    main()

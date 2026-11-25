@@ -37,7 +37,8 @@ DIALOG = 'dialog[data-bug-report]'
 CLIENT = '[data-native-window-class] > [role=menubar] + div'
 KEY_STATE = "R=>[0x51,0x20,0x25,0x27,0x0d].map(k=>R.owners.input.hostServices.getAsyncKeyState(k))"  # Q, Space, Left, Right, Enter
 TICK = '()=>entryModule.applicationSession.snapshot().application.tick'
-OFF_NOTE = "This server does not take reports. You can copy or download the report instead, and paste it where the game's owner asks for bug reports."
+# The note a server without reports shows, as the catalog words it.
+OFF_NOTE = json.loads((ROOT / 'web' / 'content' / 'ui-en.json').read_text(encoding='utf-8'))['bugReport.uploadsOff']
 HAPPENED = 'Quietly the dog ran through the wall\nand the game kept going'
 LAYOUT = """d=>{const v={w:innerWidth,h:innerHeight},r=d.getBoundingClientRect(),shown=e=>!e.hidden&&getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().height>0;
  const box=e=>{const b=e.getBoundingClientRect();return{text:(e.textContent||e.getAttribute('aria-label')||'').trim().slice(0,40),w:Math.round(b.width*10)/10,h:Math.round(b.height*10)/10};};
@@ -201,7 +202,8 @@ def reports_on(browser, store, runtime, out, e):
         assert re.fullmatch(r'\d{8}T\d{6}\.\d{6}Z-' + code + r'-[0-9a-f]{24}', receipt), receipt
         dialog.get_by_text('Thank you. Your bug report was received. Reference: ' + receipt, exact=True).wait_for()
         assert dialog.get_by_role('button', name='Send report', exact=True).is_disabled()
-        assert dialog.get_by_role('button', name='Copy report', exact=True).is_enabled() and dialog.get_by_role('button', name='Close', exact=True).is_enabled()
+        # Sent: Cancel goes (nothing is left to cancel) and the caption's close box closes the dialog.
+        assert dialog.get_by_role('button', name='Copy report', exact=True).is_enabled() and dialog.get_by_role('button', name='Cancel', exact=True).count() == 0
         assert len(posts) == 1
         payload = json.loads(posts[0]); assert set(payload) == {'code', 'report', 'attachments'} and payload['code'] == code and payload['report'] == text
         png, archive = (base64.b64decode(payload['attachments'][k]) for k in ('screenshot', 'savedData'))
@@ -215,7 +217,7 @@ def reports_on(browser, store, runtime, out, e):
         assert shown.group(1) == expected, (e['savedDataLabel'], len(archive))
         (out / 'server-report.log').write_text((stored / (receipt + '.log')).read_text('utf-8'), encoding='utf-8')
         e['sent'] = {'receipt': receipt, 'code': code, 'reportBytes': len(text.encode('utf-8')), 'pngBytes': len(png), 'zipBytes': len(archive), 'zipNames': names}
-        dialog.get_by_role('button', name='Close', exact=True).click(); dialog.wait_for(state='detached', timeout=10000)
+        dialog.get_by_role('button', name='Close window', exact=True).click(); dialog.wait_for(state='detached', timeout=10000)
         assert page.evaluate("()=>document.activeElement?.closest('[role=menubar]')!==null"), 'the keyboard goes back to the menu bar'
         wait_tick(page, e['ticks']['afterTyping'])
         phone(page, out, e, 'phone-on')

@@ -59,7 +59,7 @@ def child(a):
     menu(s.page,'^Cheat Options');panel=s.page.locator('[data-browser-options=cheat]')
     idle="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
     s.page.wait_for_function(idle);panel.get_by_role('tab',name='Toys',exact=True).click();panel.get_by_role('button',name='Unlock supported toys',exact=True).click();s.page.wait_for_function(idle)
-    assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click();s.wait(8)
+    assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click();s.wait(8)
     case=native(s.page,CASE)
     if case['size']!=1:press(s.page,s.poll,s.tick,'global66ab54',0x3cc4);s.wait(8)
     # One public Case drag away from the controlled central drop region.

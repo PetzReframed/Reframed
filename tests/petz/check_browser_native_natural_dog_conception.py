@@ -90,7 +90,7 @@ def child(args):
      if state.get('error')or state['phase']=='failed'or errors:raise RuntimeError({'session':state,'errors':errors})
     e['conception']=observe(page,check,family,record);assert_pregnancy(e['conception']['family']['rows'],initial['rows'])
     # Pause through the public Debug button to freeze the ordinary save/readback checkpoint.
-    menu(page,'^Debug Options');panel=page.locator('[data-browser-options=debug]');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close',exact=True).click()
+    menu(page,'^Debug Options');panel=page.locator('[data-browser-options=debug]');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close window',exact=True).click()
     poll("()=>entryModule.applicationSession.snapshot().application.loop.running===false",timeout=10)
     pause_end=time.monotonic()+10
     while time.monotonic()<pause_end:

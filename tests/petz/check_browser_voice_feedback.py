@@ -93,7 +93,7 @@ def run(browser, origin, runtime, out):
         poll("()=>[...document.querySelectorAll('[data-browser-options=voice] button')].find(b=>b.textContent==='Mic On')?.disabled===false", timeout=180)
         assert page.evaluate(FEEDBACK) is None, 'no overlay before anything is heard'
         panel.get_by_role('button', name='Mic On', exact=True).click()
-        panel.get_by_role('button', name='Close', exact=True).click()
+        panel.get_by_role('button', name='Close window', exact=True).click()
         seen = []
         for _ in range(1800):
             state = page.evaluate(FEEDBACK)
@@ -149,7 +149,7 @@ def run(browser, origin, runtime, out):
         panel = page.locator('[data-browser-options="voice"]'); panel.wait_for(state='visible', timeout=60000)
         poll("()=>[...document.querySelectorAll('[data-browser-options=voice] button')].find(b=>b.textContent==='Mic On')?.disabled===false", timeout=180)
         panel.get_by_role('button', name='Mic On', exact=True).click()
-        panel.get_by_role('button', name='Close', exact=True).click()
+        panel.get_by_role('button', name='Close window', exact=True).click()
         result['reloadedOffWords'] = off_window(page)
         open_general(page)
         extension = page.locator(EXTENSION); extension.wait_for(state='visible', timeout=60000)

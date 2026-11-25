@@ -326,7 +326,7 @@ class Game:
         self.poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
         text = next((line for line in p.inner_text().splitlines() if line.startswith('Current game:')), None)
         assert text and f'Next game: {value}.' in text, p.inner_text()
-        p.get_by_role('button', name='Close', exact=True).click(); p.wait_for(state='detached'); return text
+        p.get_by_role('button', name='Close window', exact=True).click(); p.wait_for(state='detached'); return text
 
     def save_close_reload(self):
         save_petz(self.page); self.page.get_by_role('status').filter(has_text='saved').first.wait_for(timeout=600000)

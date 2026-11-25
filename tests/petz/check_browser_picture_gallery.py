@@ -305,7 +305,7 @@ def run(browser, origin, runtime, out):
         question = window.locator('[data-gallery-question]'); question.wait_for(); question.get_by_role('button', name='Delete', exact=True).click()
         said(window, 'Deleted petz0.')
         assert page.evaluate(ROWS)['photos'] == ['petz90.bmp'], page.evaluate(ROWS)
-        window.get_by_role('button', name='Close', exact=True).click(); window.wait_for(state='detached')
+        window.get_by_role('button', name='Close window', exact=True).click(); window.wait_for(state='detached')
         # 5. The next JPEG XL photo takes the deleted photo's number and is stored with no conflict.
         take(page, game.poll); shot = keep(page, 'petz0.jxl'); stored(page, 'petz0.jxl', shot); folder(page, 'petz0.jxl', shot)
         assert shot != jxl; result['reused'] = 'petz0.jxl'
@@ -320,7 +320,7 @@ def run(browser, origin, runtime, out):
         page.locator(ZONE).click(button='right')
         window = page.locator('[data-browser-options="picture-gallery"]'); window.wait_for(state='visible')
         game.wait(10); assert page.locator(petz_photo.DIALOG).count() == 0 and page.evaluate(ROWS)['photos'] == before, 'the secondary button took a photo'
-        window.get_by_role('button', name='Close', exact=True).click(); window.wait_for(state='detached')
+        window.get_by_role('button', name='Close window', exact=True).click(); window.wait_for(state='detached')
         def from_gallery(key):
             state = native(page, STATE); t = state['transform']
             x, y = centre(game.frame()['rect']); page.mouse.move(t['left'] + x * t['sx'], t['top'] + y * t['sy'], steps=8); game.wait(2); page.mouse.down(button='right')
@@ -341,7 +341,7 @@ def run(browser, origin, runtime, out):
         result['reload'] = {'frame': kept['file'], 'photos': rows['photos']}
         # 8. No pet out: the secondary button opens the window; the camera itself opens its dialog without a photo.
         bare_camera(page); zone = page.locator(ZONE); zone.click(button='right')
-        window = page.locator('[data-browser-options="picture-gallery"]'); window.wait_for(state='visible'); window.get_by_role('button', name='Close', exact=True).click(); window.wait_for(state='detached')
+        window = page.locator('[data-browser-options="picture-gallery"]'); window.wait_for(state='visible'); window.get_by_role('button', name='Close window', exact=True).click(); window.wait_for(state='detached')
         zone.click(); page.locator(petz_photo.DIALOG).wait_for(state='visible', timeout=60000); page.wait_for_timeout(500)
         empty = {'photo': native(page, "R=>R.owners.world.global65975c?1:0"), 'line': petz_photo.control(page, 0x455).inner_text(), 'messages': page.locator('[role=alertdialog]').count(),
                  'enabled': {str(i): petz_photo.control(page, i).is_enabled() for i in (0x41f, 0x41c, 0x41d, 0x41e, 0x4f3)}}
@@ -401,7 +401,7 @@ def run_idle(browser, origin, out):
         question = window.locator('[data-gallery-question]'); question.wait_for(); question.get_by_role('button', name='Delete', exact=True).click()
         said(window, 'Deleted petz0.'); assert page.evaluate(ROWS)['photos'] == ['petz90.bmp'], page.evaluate(ROWS)
         page.screenshot(path=str(out / 'idle-desktop.png'))
-        window.get_by_role('button', name='Close', exact=True).click(); window.wait_for(state='detached')
+        window.get_by_role('button', name='Close window', exact=True).click(); window.wait_for(state='detached')
         assert page.evaluate("entryModule.applicationSession.snapshot().phase") == 'idle'; idle(page)
         result['desktop'] = 'passed'; assert not errors, errors
     finally:
@@ -424,7 +424,7 @@ def run_idle(browser, origin, out):
         tap(page, cell(window, 'photo', 'petz90.bmp')); assert page.evaluate(ACTIVE)['selected'] == ['photo:petz90.bmp'], 'a tap selects'
         page.wait_for_timeout(700); tap(page, cell(window, 'photo', 'petz90.bmp')); tap(page, cell(window, 'photo', 'petz90.bmp')); window.get_by_role('button', name='Back', exact=True).wait_for()  # two taps open
         # Select a Picture with its Picture Gallery... button, at both sizes: inside the screen, 44-pixel buttons.
-        tap(page, window.get_by_role('button', name='Close', exact=True)); window.wait_for(state='detached')
+        tap(page, window.get_by_role('button', name='Close window', exact=True)); window.wait_for(state='detached')
         page.evaluate(PICKER); boxes = []
         for width, height in [(390, 844), (844, 390)]:
             page.set_viewport_size({'width': width, 'height': height}); page.wait_for_timeout(300)

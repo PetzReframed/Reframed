@@ -5,6 +5,8 @@ import {BROWSER_BREED_LIMITS,BROWSER_BREED_SEXES,browserBreedMother} from './bro
 // their box is ticked: an age for every kid, one sex for all (or half and half) and a trimmed family tree. Then where the kids go, and Breed. The line under the button says
 // what was made and where it went, or why nothing was (browser-breed-tool.js makes the kids; a refusal arrives as
 // a code, so its sentence is this language's). The window does not pause the game.
+// One line says what the window does; what each choice does is in its Help page (web/content/help/breed-tool.md),
+// which the Help button opens. The caption's X and Escape close the window.
 // breed: {snapshot(), apply(request)} (browser-breed-options.js).
 export async function buildBrowserBreedPanel(p,{node,button,input,run,enabled,footer,isActive,breed,i18n}){
  const {t}=i18n,{count:COUNT,age:AGE,generations:GENERATIONS}=BROWSER_BREED_LIMITS;
@@ -23,12 +25,12 @@ export async function buildBrowserBreedPanel(p,{node,button,input,run,enabled,fo
  const parents=section(t('breed.parents')),pets=()=>(p.status?.pets??[]).filter(row=>row.species);
  const first=combo(line(parents),t('breed.first'),'first',()=>ready()&&pets().length>0),second=combo(line(parents),t('breed.second'),'second',()=>ready()&&Boolean(firstRow()));
  const firstRow=()=>pets().find(row=>String(row.id)===first.value),secondRow=()=>pets().find(row=>String(row.id)===second.value&&row.id!==firstRow()?.id&&row.species===firstRow()?.species);
- const mother=add(parents,node('p'));mother.dataset.breed='mother';note(parents,t('breed.parentsNote'));
- const kids=section(t('breed.kids')),amount=number(line(kids),t('breed.count',{low:COUNT[0],high:COUNT[1]}),'count',COUNT,1,ready);note(kids,t('breed.countNote'));
- const ageLine=line(kids),ageBox=box(ageLine,t('breed.age'),'age-on'),age=number(ageLine,t('breed.ageValue',{low:AGE[0],high:AGE[1]}),'age',AGE,AGE[0],()=>ready()&&ageBox.checked,false);note(kids,t('breed.ageNote',{age:AGE[0]}));
- const sexLine=line(kids),sexBox=box(sexLine,t('breed.sex'),'sex-on'),sex=combo(sexLine,t('breed.sexChoice'),'sex',()=>ready()&&sexBox.checked,false);options(sex,BROWSER_BREED_SEXES.map(value=>[value,t('breed.sex.'+value)]));note(kids,t('breed.sexNote'));
+ const mother=add(parents,node('p'));mother.dataset.breed='mother';
+ const kids=section(t('breed.kids')),amount=number(line(kids),t('breed.count',{low:COUNT[0],high:COUNT[1]}),'count',COUNT,1,ready);
+ const ageLine=line(kids),ageBox=box(ageLine,t('breed.age'),'age-on'),age=number(ageLine,t('breed.ageValue',{low:AGE[0],high:AGE[1]}),'age',AGE,AGE[0],()=>ready()&&ageBox.checked,false);
+ const sexLine=line(kids),sexBox=box(sexLine,t('breed.sex'),'sex-on'),sex=combo(sexLine,t('breed.sexChoice'),'sex',()=>ready()&&sexBox.checked,false);options(sex,BROWSER_BREED_SEXES.map(value=>[value,t('breed.sex.'+value)]));
  const treeLine=line(kids),treeBox=box(treeLine,t('breed.tree'),'tree-on'),tree=combo(treeLine,t('breed.treeChoice'),'tree',()=>ready()&&treeBox.checked,false),generations=number(treeLine,t('breed.generations',{low:GENERATIONS[0],high:GENERATIONS[1]}),'generations',GENERATIONS,1,()=>ready()&&treeBox.checked&&tree.value==='keep',false);
- options(tree,[['keep',t('breed.tree.keep')],['none',t('breed.tree.none')]]);note(kids,t('breed.treeNote'));
+ options(tree,[['keep',t('breed.tree.keep')],['none',t('breed.tree.none')]]);
  const destination=combo(line(kids),t('breed.destination'),'destination',ready),room=add(kids,node('p'));options(destination,[['case',t('breed.destination.case')],['room',t('breed.destination.room')]]);room.dataset.breed='room';
  const request=()=>({firstId:firstRow().id,secondId:secondRow().id,count:Number(amount.value),age:ageBox.checked?Number(age.value):null,sex:sexBox.checked?sex.value:null,tree:!treeBox.checked?null:tree.value==='none'?'none':Number(generations.value),destination:destination.value});
  const complete=()=>ready()&&Boolean(firstRow()&&secondRow())&&whole(amount,COUNT)&&(!ageBox.checked||whole(age,AGE))&&(!treeBox.checked||tree.value==='none'||whole(generations,GENERATIONS));
@@ -53,5 +55,6 @@ export async function buildBrowserBreedPanel(p,{node,button,input,run,enabled,fo
  }
  const show=(state,asked=null)=>{if(!isActive())return;p.status=state;refill();status.textContent=report(state,asked);};
  const refresh=async()=>show(await breed.snapshot());
- p.body.appendChild(button(p,t('breed.refresh'),refresh));footer(p,{keepLabel:t('breed.close')});await run(p,refresh);
+ // Refresh is on the window's last row of buttons, and Help at that row's right end (footer's row).
+ const last=node('div');Object.assign(last.style,{display:'flex',gap:'6px'});last.appendChild(button(p,t('breed.refresh'),refresh));footer(p,{help:'breed-tool',row:last});await run(p,refresh);
 }

@@ -124,7 +124,7 @@ def child():
     l=open_panel();classic(l);assert l['selected']['text']==names[-1],l['selected'];check('reopening scrolls the selected last track into view',l)
     page.keyboard.press('Home');engine(lambda s:s['index']==0,'Home');l=settled(lambda l:l['selected']['text']==names[0],'Home mark');classic(l);check('click and keys select, focus stays in the list',l)
     page.keyboard.press('Escape');panel.wait_for(state='detached')
-    l=open_panel();icons=[k for k in l['buttons'] if k!='Close'];assert icons in (['previous','play','next','repeat'],['previous','pause','next','repeat']),icons
+    l=open_panel();icons=list(l['buttons']);assert icons in (['previous','play','next','repeat'],['previous','pause','next','repeat']),icons
     assert panel.get_by_role('button',name='Stop',exact=True).count()==0
     for k in icons:assert l['buttons'][k]['svg'] and l['buttons'][k]['text']=='' and l['buttons'][k]['label'] and l['buttons'][k]['title']==l['buttons'][k]['label'],l['buttons'][k]
     repeat=lambda:layout()['buttons']['repeat']
@@ -192,7 +192,7 @@ def child():
      page.set_viewport_size({'width':width,'height':height});page.wait_for_timeout(800);l=open_panel();shot(f'phone-{width}x{height}')
      row,rows=classic(l);assert row==40,row;d=l['dialog'];assert d['left']>=0 and d['top']>=0 and d['right']<=width and d['bottom']<=height,('dialog on screen',d)
      assert l['close']['width']>=44 and l['close']['height']>=44,l['close'];assert all(b['height']>=44 for b in l['buttons'].values()),l['buttons']
-     media=[b for k,b in l['buttons'].items() if k!='Close'];assert len(media)==4 and all(b['width']>=44 and b['height']>=44 for b in media) and len({b['top'] for b in media})==1 and media[-1]['right']<=d['right'],('media row: 44-pixel icons on one row',media)
+     media=list(l['buttons'].values());assert len(media)==4 and all(b['width']>=44 and b['height']>=44 for b in media) and len({b['top'] for b in media})==1 and media[-1]['right']<=d['right'],('media row: 44-pixel icons on one row',media)
      for control in [listbox,*panel.locator('.nd-push').all(),panel.get_by_role('slider')]:
       control.scroll_into_view_if_needed();box=control.bounding_box();x,y=box['x']+box['width']/2,box['y']+box['height']/2;assert 0<=x<=width and 0<=y<=height,('reachable',box)
      listbox.scroll_into_view_if_needed();state=native(page,STATE);lb=listbox.bounding_box();inside=lambda r:r and lb['y']<=r['y'] and r['y']+r['height']<=lb['y']+lb['height'] and r['y']+r['height']<=height

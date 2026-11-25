@@ -98,11 +98,13 @@ def run(browser,origin,runtime):
         for _ in range(37):volume.press('ArrowRight')
         sound.get_by_label('Mute',exact=True).check();sound.get_by_label('Mute when the game is in the background',exact=True).check()
         # Sound Options has no Apply button: every change is live at once (in the worker the write follows a moment
-        # later) and Close keeps them, where Cancel, Escape and the title-bar X would restore the opening values.
+        # later) and the title-bar X keeps them, as Escape does, where Cancel would restore the opening values. The window
+        # has no Close button.
         assert sound.get_by_role('button',name='Apply',exact=True).count()==0;settled('sound')
         wait_native(page,'R=>{const s=R.soundOptions.snapshot();return s.volume===37&&s.muted===true;}');changed=native(page,SOUND)
         assert changed['volume']==37 and changed['muted'] and page.evaluate('()=>localStorage.getItem("petz-port.background-mute")')=='true'
-        sound.get_by_role('button',name='Close',exact=True).click();sound.wait_for(state='detached');assert native(page,SOUND)==changed,'Close keeps the changes'
+        assert sound.get_by_role('button',name='Close',exact=True).count()==0
+        sound.get_by_role('button',name='Close window',exact=True).click();sound.wait_for(state='detached');assert native(page,SOUND)==changed,'the title-bar X keeps the changes'
         # General Options previews a Presentation FPS choice at once; OK keeps it, Cancel would restore the opening value.
         open_general(page);fps=page.locator(PORT).get_by_label('Presentation FPS',exact=True);default_fps=fps.input_value();chosen_fps='20' if default_fps!='20' else '40';fps.select_option(chosen_fps)
         poll('f=>localStorage.getItem("petz-port.frame-rate")===f',chosen_fps);control(page,1).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)

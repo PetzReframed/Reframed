@@ -1,6 +1,7 @@
 """Use the production Options menu and real controls in an isolated browser.
 
-Checks immediate Sound Options changes, Cancel rollback and Escape keeping them (as Close) against live native
+Checks immediate Sound Options changes, Cancel rollback and Escape keeping them (as the title-bar X does; the panels
+have no Close button) against live native
 preferences and actual master/category gains,
 General Options synchronization, unsupported Windows startup checkbox, and
 Debug pause/one native tick/resume. Clipboard permission is deliberately absent
@@ -52,7 +53,7 @@ def run(browser,origin,runtime):
             assert page.locator(f'[data-browser-options="{kind}"] [role=alert]').inner_text()==''
 
         def close(node):
-            node.get_by_role('button',name='Close',exact=True).click();node.wait_for(state='detached')
+            node.get_by_role('button',name='Close window',exact=True).click();node.wait_for(state='detached')
 
         def sound_state(expected):
             # Preview writes are asynchronous in WORKER; aria-busy intentionally stays false.
@@ -75,7 +76,7 @@ def run(browser,origin,runtime):
         sound.get_by_role('button',name='Cancel',exact=True).click();sound.wait_for(state='detached')
         restored=sound_state(result['initial']['settings'])
         assert {k:restored[k] for k in ('settings','gain','channels','flags')}=={k:result['initial'][k] for k in ('settings','gain','channels','flags')},restored
-        # Wheel and checkbox changes are live too; Escape keeps all of them, as Close does
+        # Wheel and checkbox changes are live too; Escape keeps all of them, as the title-bar X does
         # (X and Escape keep changes). Only Cancel puts the opening values back.
         sound=panel('sound');volume=sound.get_by_label('Master volume',exact=True)
         volume.hover();page.mouse.wheel(0,-100)

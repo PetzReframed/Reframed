@@ -197,7 +197,7 @@ def run(browser, origin, runtime):
         unlock_supported_toys(panel)
         poll(busy)
         assert panel.locator('[role=alert]').inner_text() == ''
-        panel.get_by_role('button', name='Close', exact=True).click()
+        panel.get_by_role('button', name='Close window', exact=True).click()
         def case_row(name):
             # The Case's toy row, scrolling it with its knob as the vacuum check does.
             row = native(page, CASE_ROW, name)

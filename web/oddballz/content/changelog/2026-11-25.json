@@ -1,0 +1,16 @@
+{
+  "changes": [
+    {
+      "type": "tweak",
+      "message": "Help, Sound Options, Local Files, the Picture Gallery and the Pop Box window no longer have a Close button beside the X in their title bar: the X and Esc close them. In Sound Options they keep your changes, as Close did, and Cancel still puts them back. A definition opened in Help keeps its Close."
+    },
+    {
+      "type": "add",
+      "message": "When the page runs into an error it can recover from, it now says so in a calm window with the error's details instead of keeping quiet: the playpen goes on behind it. Its X closes it, and so does Esc while you use it; the same error does not open it again."
+    },
+    {
+      "type": "add",
+      "message": "Sound Options, Local Files, the Picture Gallery, the Pop Box window and the Help reader can be resized: drag the grip in their bottom-right corner. Lists take the extra room and the buttons stay at the bottom; a window never gets smaller than it opened."
+    }
+  ]
+}

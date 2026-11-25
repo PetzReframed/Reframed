@@ -12,7 +12,7 @@ import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {createBrowserLanguageSettings} from './browser-language-settings.js';
 import {createBrowserPetAutosaveSettings} from './browser-pet-autosave-settings.js';
 import {createBrowserRateOverlaySetting} from './browser-rate-overlay.js';
-import {createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting} from './browser-general-options-extension.js';
+import {createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting,createBrowserSkipIntroSetting} from './browser-general-options-extension.js';
 
 let bridge=null,application=null,snapshotTimer=0,frameRate=null,backupReminders=null;
 const closeRequests=new Map();let nextCloseRequest=1;
@@ -45,7 +45,7 @@ function fatalRuntimeFailure(error){
 }
 
 
-async function create({pictureSlots,buffer,roots,locale='en',saveData,photoFormat:photoPreference='png',photoOptions:photoStored=null,petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,gpuDrawing:gpu=null,voiceFeedback:feedback=true,backupReminders:reminders=true,weatherFast:fast=true,pigsBunnies:pigs=false,neglectOffline:protect=false,neglectPutAway:protectPutAway=false,catsEatMice:mice=false,growWhileAway:growAway=false,nameTags:tagsOn=false}){
+async function create({pictureSlots,buffer,roots,locale='en',saveData,photoFormat:photoPreference='png',photoOptions:photoStored=null,petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,gpuDrawing:gpu=null,voiceFeedback:feedback=true,backupReminders:reminders=true,weatherFast:fast=true,pigsBunnies:pigs=false,neglectOffline:protect=false,neglectPutAway:protectPutAway=false,catsEatMice:mice=false,growWhileAway:growAway=false,nameTags:tagsOn=false,skipIntro:skip=false}){
  if(pictureSlots!==undefined)limitBrowserPictureCodecSlots(pictureSlots);
  bridge=connectBrowserWorkerPage({buffer,roots,post});
  const {container,optionStorage,audioContext,viewport}=bridge;
@@ -72,6 +72,8 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  const growWhileAway=createBrowserGrowWhileAwaySetting({storage:{getItem:()=>String(growAway===true),setItem(){}}});growWhileAway.subscribe(value=>post({k:'growWhileAway',v:value}));
  // General Options' Draw name tags on petz (port setting, off by default): the page persists it; the game here gives each frame its tags.
  const nameTags=createBrowserNameTagsSetting({storage:{getItem:()=>String(tagsOn===true),setItem(){}}});nameTags.subscribe(value=>post({k:'nameTags',v:value}));
+ // General Options' Skip the intro (port setting, off by default): the page persists it; the game here reads it when it starts.
+ const skipIntro=createBrowserSkipIntroSetting({storage:{getItem:()=>String(skip===true),setItem(){}}});skipIntro.subscribe(value=>post({k:'skipIntro',v:value}));
  // Cached local preference; only explicit writes cross to the page's persistent owner.
  const photoFormat=createBrowserPhotoFormatSettings({storage:{getItem:key=>photoStored?.[key]??photoPreference,setItem:(key,value)=>post({k:'photoFormat',v:value,key})}}); // the Toyz and Transparent boxes by their keys (photoStored), else the format
  const language=createBrowserLanguageSettings({storage:{getItem:()=>locale,setItem:(_key,value)=>post({k:'language',v:value})}});
@@ -79,7 +81,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  application=await withNativeApplicationAssets({delivery:uiConfiguration?.assetDelivery,onProgress:progress=>post({k:'progress',v:progress}),onStatus:status=>post({k:'assetStatus',v:{state:status.state,room:status.room,percent:status.percent}})},async loading=>{
  const [{createBrowserNativeApplication},{payload,assets},petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([import('./browser-native-application.js'),loading,openBrowserNativePetStorage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),import('../shared/browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())]);
  post({k:'progress',v:{stage:'prepare'}});
- return createBrowserNativeApplication({saveData,language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,weatherFast,pigsBunnies,neglectOffline,neglectPutAway,catsEatMice,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
+ return createBrowserNativeApplication({saveData,language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,weatherFast,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,catsEatMice,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
   viewport:()=>viewport(),
   onFailure:reportRuntimeFailure,
   onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});},
@@ -132,11 +134,13 @@ const commands={
  cheatHostStatus:()=>application.cheatOptions.hostStatus(),
  breedSnapshot:()=>application.breedOptions.snapshot(),
  breedApply:value=>application.breedOptions.apply(value),
- // Tools > Editor (port addition, browser-pet-editor-options.js): a template pet's file and the preview's resources
- // cross as transferred bytes.
+ // Tools > Editor (port addition, browser-pet-editor-options.js): a template pet's file, the preview's resources and the
+ // bytes Put back into the game answers cross as transferred bytes.
  petEditorSnapshot:()=>application.petEditor.snapshot(),
  petEditorTemplate:value=>application.petEditor.template(value),
  petEditorPreview:value=>application.petEditor.preview(value),
+ petEditorAdopt:value=>application.petEditor.adopt(value),
+ petEditorReplace:value=>application.petEditor.replace(value),
  // Rehoming (port addition, native-adoption-rehome.js): pet files cross as base64 text.
  rehomeSnapshot:()=>application.rehoming.snapshot(),
  rehomeFile:id=>application.rehoming.file(id),
@@ -187,6 +191,9 @@ self.onmessage=async({data})=>{
   }else if(data.name==='petEditorTemplate'&&value?.made?.bytes instanceof Uint8Array){
    const {made:{bytes,...made},...rest}=value,file=new Uint8Array(bytes);
    post({k:'result',i:data.i,v:{...JSON.parse(JSON.stringify(rest)),made:{...JSON.parse(JSON.stringify(made)),bytes:file}}},[file.buffer]);
+  }else if(data.name==='petEditorReplace'&&value?.replaced?.bytes instanceof Uint8Array){
+   const {replaced:{bytes},...rest}=value,file=new Uint8Array(bytes);
+   post({k:'result',i:data.i,v:{...JSON.parse(JSON.stringify(rest)),replaced:{bytes:file}}},[file.buffer]);
   }else if(data.name==='petEditorPreview'&&Array.isArray(value?.resources)){
    // Each array is a copy made for this answer (browser-pet-editor-tool.js), so its buffer can move; a view of a
    // larger buffer is copied first, as the file readers' answers are above.

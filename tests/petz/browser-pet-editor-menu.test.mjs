@@ -62,11 +62,15 @@ test('the Editor is wired: the page\'s gate and services, the game\'s service, t
  assert.match(app,/tool:createBrowserPetEditorTool\(world,\{drive:cheatDrive\}\),pets:\(\)=>localFilePets\('list'\),preview:createBrowserPetEditorPreview\(\{breeds,registry\}\)/);assert.match(app,/petEditor:petEditorOptions,/);
  assert.match(worker,/petEditorSnapshot:\(\)=>application\.petEditor\.snapshot\(\)/);assert.match(worker,/petEditorTemplate:value=>application\.petEditor\.template\(value\)/);
  assert.match(worker,/petEditorPreview:value=>application\.petEditor\.preview\(value\)/);
+ assert.match(worker,/petEditorAdopt:value=>application\.petEditor\.adopt\(value\)/);assert.match(worker,/petEditorReplace:value=>application\.petEditor\.replace\(value\)/);
  assert.match(worker,/data\.name==='petEditorTemplate'&&value\?\.made\?\.bytes instanceof Uint8Array/,'the template pet\'s bytes are transferred, not turned into JSON');
+ assert.match(worker,/data\.name==='petEditorReplace'&&value\?\.replaced\?\.bytes instanceof Uint8Array/,'the bytes Put back answers are transferred, not turned into JSON');
  assert.match(worker,/data\.name==='petEditorPreview'&&Array\.isArray\(value\?\.resources\)/,'the preview\'s resources are transferred, not turned into JSON');
- assert.match(host,/petEditor:\{snapshot:\(\)=>command\('petEditorSnapshot'\),template:value=>command\('petEditorTemplate',value\),preview:value=>command\('petEditorPreview',value\)\}/);
- // The editor window reads the game's resources for its preview through the same service, never from the server.
- assert.match(page,/mountPetEditor\(\{document:doc,name,bytes,t,download:downloadFile,onBack,preview:request=>application\.petEditor\.preview\(request\)\}\)/);
+ assert.match(host,/petEditor:\{snapshot:\(\)=>command\('petEditorSnapshot'\),template:value=>command\('petEditorTemplate',value\),preview:value=>command\('petEditorPreview',value\),adopt:value=>command\('petEditorAdopt',value\),replace:value=>command\('petEditorReplace',value\)\}/);
+ // The editor window reads the game's resources for its preview through the same service, never from the server, and
+ // puts the copy back through the session (Put back into the game).
+ assert.match(page,/mountPetEditor\(\{document:doc,name,bytes,t,download:downloadFile,onBack,preview:request=>application\.petEditor\.preview\(request\),kind:source,putBack:onPutBack\}\)/);
+ assert.match(page,/close:\(\)=>closeGame\(null,\{reset:true\}\),storage:\(\)=>openBrowserNativePetStorage\(\),download:downloadFile,/);
  for(const name of ['browser-pet-editor-options.js','browser-pet-editor-tool.js','browser-pet-editor-panel.js','browser-pet-editor-session.js','editor/pet-editor.js','editor/pet-editor-markup.js','editor/pet-editor-style.js','editor/visual-editor.js','editor/ball-editor.js','editor/lnz-fields.js','editor/lnz-text.js','editor/view-basis.js','editor/preview-model.js'])
   assert.ok(server.includes(`"/petz/${name}": ("petz/${name}", "text/javascript; charset=utf-8")`),name);
  for(const name of ['browser-pet-editor-panel.js','browser-pet-editor-options.js','browser-pet-editor-session.js'])assert.doesNotMatch(source('petz/'+name),/browser-pet-editor-tool\.js'|native-/,name);

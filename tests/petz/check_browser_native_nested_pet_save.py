@@ -54,7 +54,7 @@ def child(a):
      if any(p['name']=='Jeep'and p['inArea']and p['state']not in(13,14,15,16)for p in state['pets']):break
      s.page.wait_for_timeout(100)
     else:raise Incomplete('Jeep did not become a stable resident')
-    menu(s.page,'^Cheat Options');panel=s.page.locator('[data-browser-options=cheat]');panel.wait_for(state='visible');ready="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'";s.poll(ready);panel.locator('[data-cheat-tab=toys]').click();assert panel.locator('[data-cheat-tab=toys]').get_attribute('aria-selected')=='true';panel.get_by_role('button',name='Unlock supported toys',exact=True).click();s.poll(ready);assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
+    menu(s.page,'^Cheat Options');panel=s.page.locator('[data-browser-options=cheat]');panel.wait_for(state='visible');ready="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'";s.poll(ready);panel.locator('[data-cheat-tab=toys]').click();assert panel.locator('[data-cheat-tab=toys]').get_attribute('aria-selected')=='true';panel.get_by_role('button',name='Unlock supported toys',exact=True).click();s.poll(ready);assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
     if native(s.page,CASE)['size']!=1:
      b=native(s.page,BUTTON,['global66ab54',0x3cc4]);s.page.mouse.move(b['x'],b['y']);s.page.mouse.down();s.wait(2);s.page.mouse.up();s.wait(10)
     row=native(s.page,CASE_ROW,'Nest Bed.toy')
@@ -109,7 +109,7 @@ def child(a):
      s.page.wait_for_timeout(50)
     else:raise Incomplete('Public drop did not reach supported resting state within200updates/15seconds')
     if time.monotonic()>end or row['tick']-start>200:raise Incomplete('Resting state arrived outside bound')
-    menu(s.page,'^Debug Options');panel=s.page.locator('[data-browser-options=debug]');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close',exact=True).click()
+    menu(s.page,'^Debug Options');panel=s.page.locator('[data-browser-options=debug]');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close window',exact=True).click()
     e['beforeSave']=native(s.page,"async R=>(await import('/__nested/probe.mjs')).inspectNestedPet(R.owners.world,R.owners.heap,3002)");e['beforeHeads']=s.page.evaluate(HEADS);s.page.screenshot(path=str(out/'resting-before-save.png'));save('paused-real-resting-state')
     e['save']=native(s.page,'R=>R.saveNestedForTest(3002)');assert e['save']['result']=={'saved':1,'failed':0,'error':None},e['save'];e['committed']=s.page.evaluate(HEADS);assert len(e['committed'])==1 and e['committed'][0]['id']!=e['beforeHeads'][0]['id']
     tree=ast.parse((ROOT/'tests/petz/check_browser_native_active_pet_autosave.py').read_text(encoding='utf8'));editor=next(n.value.value for n in ast.walk(tree)if isinstance(n,ast.Assign)and any(isinstance(t,ast.Name)and t.id=='editor'for t in n.targets));decoded=subprocess.run(['node','--input-type=module','-e',editor],input=json.dumps({'original':e['imported'][0]['encoded'],'saved':e['committed'][0]['encoded'],'name':'Jeep','runtime':'main'}),capture_output=True,text=True,cwd=ROOT,timeout=20);e['decode']={'code':decoded.returncode,'stdout':decoded.stdout,'stderr':decoded.stderr};assert decoded.returncode==0,decoded.stderr;save('controlled-active-commit')

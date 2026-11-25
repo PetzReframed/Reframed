@@ -76,7 +76,7 @@ def run(browser,origin,runtime,out,rooms,limit):
   cheat.get_by_role('button',name='Satisfy needs',exact=True).click();g.poll(busy)
   cheat.get_by_label('Personality trait',exact=True).select_option(label='Intelligence');cheat.get_by_label('Trait value (0–100)',exact=True).fill('100')
   cheat.get_by_role('button',name='Set trait',exact=True).click();g.poll(busy);assert cheat.locator('[role=alert]').inner_text()=='',cheat.locator('[role=alert]').inner_text()
-  cheat.get_by_role('button',name='Close',exact=True).click();g.wait(5)
+  cheat.get_by_role('button',name='Close window',exact=True).click();g.wait(5)
   for room in rooms:
    g.go(room);g.wait(30);g.clear_case();first=native(page,LURE);l,t,r,b=g.state()['client']
    assert native(page,AREA)==room and first['pet']and first['lure']>=0 and first['holesClosed']==0 and first['intelligence']==100 and len(first['lairs'])>=2,first

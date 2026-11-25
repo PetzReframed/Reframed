@@ -92,7 +92,7 @@ def run(browser,origin,runtime):
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-  assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
+  assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
   family();assert xmas()['roster']==0;open_case();rows=native(page,CASE)['rows']
   for filename,x in(('Xmas Ornament Box.toy',420),('Xmas Light Box.toy',550),('Xmas Tree.toy',800),('Easter Basket.toy',430)):acquire(filename,x,540 if filename.startswith('Easter')else 430)
   assert native(page,CASE)['rows']==rows

@@ -24,14 +24,15 @@ class DeploymentTests(unittest.TestCase):
     def test_game_routes_and_research_routes_are_separate(self):
         for path in ('/', '/api/health', '/api/runtime-config', '/api/native-help',
                      '/petz/browser-native-application-host.js', '/petz/native-wasm-kernels.wasm',
-                     '/petz/browser-voice-recognizer-worker.js', '/content/help.md',
+                     '/petz/browser-voice-recognizer-worker.js', '/content/about.md', '/content/help/welcome.md', '/content/help/contents.json',
                      '/content/images/intro.png', '/content/images/petz5-reframed-logo.jxl', '/content/images/Logo.2.JXL', '/voice/vosk/model.tar.gz',
                      '/api/native-application/manifest.json', '/api/rehoming/pets', '/api/rehoming/pets/' + 'a1' * 12 + '/preview',
                      '/api/rehoming/name-rules'):
             self.assertTrue(allowed_get(path), path)
         for path in ('/.env', '/LICENSE', '/api/pet-samples', '/api/catalog', '/api/frames/cat-test',
                      '/api/individual-preview/cat-test', '/api/scenes/test', '/tests/petz/native-application-persistence-fixture.js',
-                     '/api/native-application/../../.env', '/voice/../.env', '/content/images/../x.jxl', '/content/images/sub/x.jxl', '/content/images/.jxl', '/content/x.jxl', '/api/rehoming/pets/' + 'a1' * 12, '/api/rehoming/pets/' + 'a1' * 12 + '/claim',
+                     '/api/native-application/../../.env', '/voice/../.env', '/content/images/../x.jxl', '/content/images/sub/x.jxl', '/content/images/.jxl', '/content/x.jxl',
+                     '/content/help/../x.md', '/content/help/sub/x.md', '/content/other/x.md', '/content/help/x.json', '/api/rehoming/pets/' + 'a1' * 12, '/api/rehoming/pets/' + 'a1' * 12 + '/claim',
                      '/api/rehoming/pets/x/preview', '/api/rehoming/pets/' + 'a1' * 12 + '/preview/..'):
             self.assertFalse(allowed_get(path), path)
 

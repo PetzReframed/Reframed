@@ -24,14 +24,20 @@ export class PetDocument {
   #stepLimit;
   #discardedUndoCount = 0;
   #dirty = false;
+  #inspection;
 
+  // options.inspection: a pet file's inspection options (pet-save.js inspectPetAppearance), used for every version.
   constructor(format, bytes, options = {}) {
     if (!["pet", "breed"].includes(format)) throw new Error("Document format must be pet or breed.");
     if (!options || typeof options !== "object" || Array.isArray(options) ||
-        Object.keys(options).some(key => !["historyByteLimit", "historyStepLimit"].includes(key))) {
-      throw new Error("Document history options must specify only historyByteLimit and historyStepLimit.");
+        Object.keys(options).some(key => !["historyByteLimit", "historyStepLimit", "inspection"].includes(key))) {
+      throw new Error("Document options must specify only historyByteLimit, historyStepLimit and inspection.");
     }
-    const { historyByteLimit = DOCUMENT_HISTORY_MAX_BYTES, historyStepLimit = DOCUMENT_HISTORY_MAX_STEPS } = options;
+    const { historyByteLimit = DOCUMENT_HISTORY_MAX_BYTES, historyStepLimit = DOCUMENT_HISTORY_MAX_STEPS, inspection = {} } = options;
+    if (!inspection || typeof inspection !== "object" || Array.isArray(inspection) || (format !== "pet" && Object.keys(inspection).length)) {
+      throw new Error("Document inspection options are an object, for a pet file only.");
+    }
+    this.#inspection = Object.freeze({ ...inspection });
     if (!Number.isSafeInteger(historyByteLimit) || historyByteLimit < 0 || historyByteLimit > DOCUMENT_HISTORY_MAX_BYTES ||
         !Number.isSafeInteger(historyStepLimit) || historyStepLimit < 0 || historyStepLimit > DOCUMENT_HISTORY_MAX_STEPS) {
       throw new Error("Document history limits must be nonnegative integers within the supported budgets.");
@@ -54,7 +60,7 @@ export class PetDocument {
   }
 
   #validate(bytes) {
-    if (this.#format === "pet") inspectPetAppearance(bytes);
+    if (this.#format === "pet") inspectPetAppearance(bytes, this.#inspection);
     else inspectBreedFile(bytes);
   }
 

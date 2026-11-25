@@ -65,14 +65,14 @@ def main():
                 # A fixed real interval only checks the ledger's active classification.
                 # Pause native actions so this pet cannot autonomously exit meanwhile.
                 from tests.petz.check_browser_native_options import menu
-                menu(page,'^Debug Options');debug=page.locator('[data-browser-options=debug]');debug.get_by_role('button',name='Pause',exact=True).click();debug.get_by_role('button',name='Close',exact=True).click()
+                menu(page,'^Debug Options');debug=page.locator('[data-browser-options=debug]');debug.get_by_role('button',name='Pause',exact=True).click();debug.get_by_role('button',name='Close window',exact=True).click()
                 page.wait_for_timeout(1200)
                 native(page,'R=>R.owners.world.nativeNeglectProtection.checkpoint()')
                 active_after=page.evaluate(LEDGER)
                 assert native(page,PET,name)['active']
                 assert active_after['pets'][state['key']]['spans']==active_before['pets'][state['key']]['spans'],(active_before,active_after)
                 record('active-no-credit',activeBefore=active_before,activeAfter=active_after)
-                menu(page,'^Debug Options');debug=page.locator('[data-browser-options=debug]');debug.get_by_role('button',name='Resume',exact=True).click();debug.get_by_role('button',name='Close',exact=True).click()
+                menu(page,'^Debug Options');debug=page.locator('[data-browser-options=debug]');debug.get_by_role('button',name='Resume',exact=True).click();debug.get_by_role('button',name='Close window',exact=True).click()
                 travel(page,session.poll,session.tick,'global66ab54',0x3ca4,'Adoption Center')
                 assert not native(page,PET,name)['active']
                 native(page,'R=>R.owners.world.nativeNeglectProtection.checkpoint()')

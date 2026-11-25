@@ -149,7 +149,7 @@ def run(browser, origin, runtime):
             alert = page.locator(f'[data-browser-options="{kind}"] [role=alert]').inner_text(); assert alert == '', alert
         def panel(kind='cheat'):
             menu(page, '^' + kind.title() + ' Options'); node = page.locator(f'[data-browser-options="{kind}"]'); node.wait_for(state='visible', timeout=60000); settled(kind); return node
-        def dismiss(node): node.get_by_role('button', name='Close', exact=True).click(); node.wait_for(state='detached')
+        def dismiss(node): node.get_by_role('button', name='Close window', exact=True).click(); node.wait_for(state='detached')
         def debug(label):
             node = panel('debug'); node.get_by_role('button', name=label, exact=True).click(); settled('debug'); dismiss(node)
         def close_game():

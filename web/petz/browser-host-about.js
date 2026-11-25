@@ -1,4 +1,4 @@
-import {classicPortPanel,classicPushButton} from '../shared/browser-classic-dialog-style.js';
+import {classicPortPanel} from '../shared/browser-classic-dialog-style.js';
 import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {BROWSER_GAME_TOP} from '../shared/browser-game-area.js';
 // Informational only: opening this panel never creates or summons a host.
@@ -20,11 +20,10 @@ export function createBrowserHostAbout({container,info,i18n=createBrowserI18n()}
    line('p',host.description??host.details,group);line('p',t(host.origin==='original'?'hostAbout.original':'hostAbout.modded'),group);
    if(room.off?.includes(host.lnz))line('p',t('hostAbout.off'),group); //Local Files' Hosts folder (native-content-switch.js)
   }
-  const footer=line('div','');Object.assign(footer.style,{display:'flex',justifyContent:'flex-end',marginTop:'10px'});
-  const done=classicPushButton(doc,t('hostAbout.close'));done.addEventListener('click',close);footer.appendChild(done);
+  // The caption's X and Escape close it; the window has no other control, so it keeps the focus.
   for(const type of ['pointerdown','pointerup','pointermove','click','dblclick','contextmenu','wheel','keyup'])overlay.addEventListener(type,event=>event.stopPropagation());
-  overlay.addEventListener('keydown',event=>{event.stopPropagation();if(event.key==='Escape'){event.preventDefault();close();}else if(event.key==='Tab'){event.preventDefault();done.focus();}});
-  overlay.appendChild(dialog);container.appendChild(overlay);active={overlay,previous};done.focus();return true;
+  overlay.addEventListener('keydown',event=>{event.stopPropagation();if(event.key==='Escape'){event.preventDefault();close();}else if(event.key==='Tab'){event.preventDefault();dialog.focus();}});
+  overlay.appendChild(dialog);container.appendChild(overlay);active={overlay,previous};dialog.focus();return true;
  }
  return Object.freeze({available,open,close,dispose:close});
 }

@@ -262,6 +262,21 @@ export function petEditorMarkup(t) {
       </section>
     </div>
   </details>
+  <details id="editor-put-back-panel" class="card editor-put-back">
+    <summary>${h("petEditor.putBack.title")}</summary>
+    <p id="editor-put-back-help" class="editor-help"></p>
+    <div id="editor-put-back-naming" class="editor-inline" hidden>
+      <label for="editor-put-back-name">${h("petEditor.putBack.name")}</label>
+      <input id="editor-put-back-name" maxlength="236" autocomplete="off" spellcheck="false" disabled>
+    </div>
+    <label id="editor-put-back-keeping" class="editor-ack" hidden><input id="editor-put-back-keep" type="checkbox" checked disabled><span id="editor-put-back-keep-label"></span></label>
+    <div class="editor-actions">
+      <button type="button" id="editor-put-back" disabled>${h("petEditor.putBack.go")}</button>
+      <button type="button" id="editor-put-back-open" disabled>${h("petEditor.putBack.open")}</button>
+      <input id="editor-put-back-file" type="file" accept=".pet" hidden>
+    </div>
+    <p class="editor-help">${h("petEditor.putBack.openHelp")}</p>
+  </details>
   <section class="card editor-validation" aria-label="${h("petEditor.doc.exportPanel")}">
     <details><summary>${h("petEditor.doc.validation")}</summary>
       <pre id="editor-validation"></pre>

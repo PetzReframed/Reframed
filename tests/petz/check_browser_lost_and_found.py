@@ -96,7 +96,7 @@ def run(browser, origin, runtime):
         except Exception as error: raise AssertionError({'setNeed': panel.evaluate(CONTROLS), 'pet': first_state}) from error
         settled()
         assert panel.locator('[role=alert]').inner_text() == ''
-        panel.get_by_role('button', name='Close', exact=True).last.click(); panel.wait_for(state='detached')
+        panel.get_by_role('button', name='Close window', exact=True).last.click(); panel.wait_for(state='detached')
         wait()
 
         to_adoption_center(page, poll, tick)

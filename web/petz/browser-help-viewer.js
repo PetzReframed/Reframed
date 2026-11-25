@@ -1,6 +1,7 @@
 import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {installClassicDialogStyle,classicDialogFont,CLASSIC_MESSAGE_FONT} from '../shared/browser-classic-dialog-style.js';
 import {browserCaptionDrag} from '../shared/browser-caption-drag.js';
+import {browserWindowGrip} from '../shared/browser-window-resize.js';
 import {buildHelpWordList,helpWordListCurrent,findHelpTopics} from './browser-help-find.js';
 // Help > Help... and every other DoHelpThing (40a080) call reach WinHelpA,
 // which the browser cannot run. This read-only viewer stands in for WinHelp:
@@ -25,17 +26,22 @@ import {buildHelpWordList,helpWordListCurrent,findHelpTopics} from './browser-he
 //   shows it (non-scrolling region, then the text) without the window.
 // - Both are classic Windows 2000 windows (browser-classic-dialog-style.js):
 //   caption with its close button, 3D frame, push buttons, tab control, sunken
-//   white lists in the dialog font; the topic window is resizable from its
-//   corner, and both move by their captions.
+//   white lists in the dialog font; the topic window is resized by its size
+//   grip, the port windows' shared one (browser-window-resize.js), down to
+//   320 by 240 pixels (its button bar and a few lines), and both move by
+//   their captions.
 // Paragraph spacing, indents and tab stops are in the file's units (taken as
 // 10 twips: 96/144 px); a tab after a leading bullet picture reaches the first
 // stop, and other tabs are a fixed gap. Bitmaps are blob: URLs (the page's
 // Content-Security-Policy allows no data: images).
-// Port addition: portTopic(help), when given, returns one more topic (the
-// deployment's own help page, browser-help-content.js). Each time the window
-// opens it is reread; Contents then has two open books, "Petz 5 Reframed" with
-// that topic and "Petz 5 Original" with the file's own books and topics, and the
-// Index lists it under its title. It has no browse sequence.
+// Port addition: portPages(help), when given, returns the port's own help pages
+// as topics drawn in the file's styles (browser-help-content.js), in the order
+// of their book; a page's name is what a port window's Help button opens (page).
+// They are reread each time the window opens. Contents then has two open books,
+// "Petz 5 Reframed" with a row for each page and "Petz 5 Original" with the
+// file's own books and topics; the Index lists each page under its title, Find
+// searches them, and << and >> browse them in their book's order, as the file's
+// browse sequence does its topics.
 const UNIT=96/144,HELP_FILE='petz5.hlp',FACE='#d4d0c8',SELECTED='#0a246a';
 const RAISED_TAB='inset 1px 1px #fff,inset -1px 0 #404040,inset -2px 0 #808080',TAB_PANEL='inset 1px 1px #fff,inset -1px -1px #404040,inset -2px -2px #808080';
 const MENU_EDGE='inset -1px -1px #404040,inset 1px 1px #d4d0c8,inset -2px -2px #808080,inset 2px 2px #fff',STATUS_EDGE='inset 1px 1px #808080,inset -1px -1px #fff';
@@ -56,7 +62,7 @@ const ICONS={
  open:'<path d="M1 3l7 2 7-2v10l-7 2-7-2z" fill="#000080"/><path d="M2 3.5l6 1.5v9l-6-1.5z" fill="#fff" stroke="#000" stroke-width=".5"/><path d="M14 3.5l-6 1.5v9l6-1.5z" fill="#fff" stroke="#000" stroke-width=".5"/><path d="M3 6.5l3.5 1M3 8.5l3.5 1M9.5 7.5l3.5-1M9.5 9.5l3.5-1" stroke="#808080"/>',
  topic:'<path d="M3 1h7l3 3v11H3z" fill="#fff" stroke="#000"/><path d="M10 1v3h3" fill="#c0c0c0" stroke="#000"/><text x="8" y="13" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="10" fill="#0000ff">?</text>',
 };
-export function createBrowserHelpViewer({container,load,portTopic=null,i18n=createBrowserI18n()}){
+export function createBrowserHelpViewer({container,load,portPages=null,i18n=createBrowserI18n()}){
  const {t}=i18n;
  const doc=container?.ownerDocument;if(!doc||typeof load!=='function')throw Error('Browser help viewer requires a game container and a help loader.');
  const el=(tag,style={},text)=>{const e=doc.createElement(tag);Object.assign(e.style,style);if(text!==undefined)e.textContent=text;return e;};
@@ -66,6 +72,8 @@ export function createBrowserHelpViewer({container,load,portTopic=null,i18n=crea
  const push=(label,style={})=>{const b=el('button',{height:'23px',...style},label);b.type='button';b.className='nd-push';return b;};
  let help=null,loading=null,root=null,topicWindow=null,topicsDialog=null,history=[],current=null,body=null,header=null,topicsPanel=null,buttons={},titleText=null,topicsTitle=null,original=null,portIndex=null;
  let lastTab='contents',wordList=null,findText='',optionsMenu=null,requestId=0,failed=false;
+ // The port window whose Help button asked last (page): while it is open, the help is shown above it.
+ let above=null;
  // A classic window: frame, caption with close button, then the given parts.
  function classicWindow(style,label,onClose){
   const w=el('div',{position:'absolute',display:'none',flexDirection:'column',boxSizing:'border-box',padding:'3px',pointerEvents:'auto',font:dialogFont.css,letterSpacing:dialogFont.spacing,lineHeight:'13px',...style});
@@ -77,7 +85,7 @@ export function createBrowserHelpViewer({container,load,portTopic=null,i18n=crea
  function build(){
   installClassicDialogStyle(doc);
   root=el('section',{position:'absolute',inset:'0',zIndex:'90',display:'none',pointerEvents:'none'});root.dataset.helpViewer='true';
-  ({window:topicWindow,text:titleText}=classicWindow({top:'40px',right:'24px',width:'560px',height:'600px',maxWidth:'calc(100% - 48px)',maxHeight:'calc(100% - 60px)',resize:'both',overflow:'hidden'},t('helpViewer.close'),quit));
+  ({window:topicWindow,text:titleText}=classicWindow({top:'40px',right:'24px',width:'560px',height:'600px',maxWidth:'calc(100% - 48px)',maxHeight:'calc(100% - 60px)',overflow:'hidden'},t('helpViewer.close'),quit));
   titleText.textContent=t('helpViewer.title');
   const tools=el('div',{display:'flex',gap:'1px',padding:'2px 0 3px',flex:'none'});
   for(const [key,label,action] of [['topics',t('helpViewer.topics'),()=>showTopics(lastTab)],['back',t('helpViewer.back'),back],['options',t('helpViewer.options'),options],['previous',t('helpViewer.previous'),()=>browse('prev')],['next',t('helpViewer.next'),()=>browse('next')]]){
@@ -100,6 +108,7 @@ export function createBrowserHelpViewer({container,load,portTopic=null,i18n=crea
   body=el('div',{flex:'1',overflow:'auto',background:'#fff',color:'#000',padding:'4px 8px',minHeight:'0'});body.dataset.helpRegion='body';body.className='nd-scroll';
   const page=el('div',{flex:'1',display:'flex',flexDirection:'column',minHeight:'0',padding:'2px',background:'#fff',letterSpacing:'normal',lineHeight:'normal'});page.className='nd-sunken';
   page.append(header,body);topicWindow.append(tools,page,optionsMenu);
+  browserWindowGrip(topicWindow,{area:()=>root,minimum:()=>({width:Math.min(320,topicWindow.offsetWidth),height:Math.min(240,topicWindow.offsetHeight)})});
   ({window:topicsDialog,text:topicsTitle}=classicWindow({top:'100px',right:'99px',width:'410px',height:'446px',maxWidth:'calc(100% - 24px)',maxHeight:'calc(100% - 24px)',zIndex:'1'},t('helpViewer.closeTopics'),cancelTopics));
   topicsDialog.dataset.helpTopics='true';
   topicsPanel=el('div',{flex:'1',display:'flex',flexDirection:'column',minHeight:'0',padding:'7px 7px 6px'});topicsDialog.appendChild(topicsPanel);
@@ -162,9 +171,10 @@ export function createBrowserHelpViewer({container,load,portTopic=null,i18n=crea
   if(remember&&current)history.push(current);current={topic,anchor};
   const t=help.topics[topic];root.setAttribute('aria-label',`${help.title}: ${t.title}`);root.dataset.helpTopic=String(topic);topicWindow.setAttribute('aria-label',help.title);
   paragraphs(t.nonScroll,header);header.style.display=t.nonScroll.length?'':'none';paragraphs(t.body,body);
-  body.scrollTop=0;if(anchor!==null)body.children[anchor]?.scrollIntoView({block:'start'});
   buttons.back.disabled=!history.length;buttons.previous.disabled=t.prev===null;buttons.next.disabled=t.next===null;
   topicWindow.style.display='flex';topicsDialog.style.display='none';optionsMenu.style.display='none';
+  // After the window is shown: a hidden window has nothing to scroll.
+  body.scrollTop=0;if(anchor!==null)body.children[anchor]?.scrollIntoView({block:'start'});
  }
  function follow(link){
   if(link.kind==='macro'){const url=/^JumpHtml\(`([^']*)'\)$/.exec(link.macro)?.[1];if(url)doc.defaultView.open(url,'_blank','noopener');return;}
@@ -297,33 +307,57 @@ export function createBrowserHelpViewer({container,load,portTopic=null,i18n=crea
   topicsPanel.append(el('div',{flex:'none',paddingBottom:'6px'},t('helpViewer.foundHint')),list,row);
  }
  function failure(message){failed=true;if(!root)build();root.dataset.helpOpen='true';titleText.textContent=t('helpViewer.title');root.setAttribute('aria-label',t('helpViewer.title'));header.style.display='none';topicsDialog.style.display='none';topicWindow.style.display='flex';body.replaceChildren(el('p',{},message));for(const b of Object.values(buttons))b.disabled=true;}
- async function open(command,id){
+ // The help loaded, the port's pages reread and the windows built; false when a later request or quit took over.
+ async function ready(id){
   help??=await (loading??=Promise.resolve(load()).then(rebuildPictures).catch(error=>{loading=null;throw error;}));
-  if(id!==requestId)return;
-  if(portTopic){await port(id);if(id!==requestId)return;}
+  if(id!==requestId)return false;
+  if(portPages){await port(id);if(id!==requestId)return false;}
   if(!root)build();
   for(const b of Object.values(buttons))b.disabled=false;
-  titleText.textContent=help.title;
+  titleText.textContent=help.title;return true;
+ }
+ async function open(command,id){
+  if(!await ready(id))return;
   if(command===9&&(failed||root.dataset.helpOpen!=='true')){
    history=[];current=null;topicWindow.style.display='none';optionsMenu.style.display='none';root.setAttribute('aria-label',help.title);delete root.dataset.helpTopic;showTopics(lastTab);
   }else if(command===3||!current){history=[];current=null;show(help.defaultTopic,null,false);}
   failed=false;root.dataset.helpOpen='true';showRoot();
  }
+ // The port's pages after the file's own topics, each reread page a new topic. Each one's << and >> go to the pages
+ // before and after it in the book. A topic shown, or in Back's history, that a shorter list no longer has is let go.
  async function port(id){
   original??={contents:help.contents,keywords:help.keywords};portIndex??=help.topics.length;
-  const topic=await portTopic(help);
+  const pages=await portPages(help);
   if(id!==requestId)return;
-  const keywords=[...original.keywords],at=keywords.findIndex(k=>k.text.localeCompare(topic.title,'en',{sensitivity:'base'})>0);
-  help.topics[portIndex]=topic;
-  help.contents=[{level:1,text:t('helpViewer.reframedBook'),topic:null,anchor:null,context:null,open:true},{level:2,text:topic.title,topic:portIndex,anchor:null,context:null},
+  const keywords=[...original.keywords];help.topics.length=portIndex;
+  pages.forEach((page,i)=>{
+   const index=portIndex+i,at=keywords.findIndex(k=>k.text.localeCompare(page.title,'en',{sensitivity:'base'})>0);
+   help.topics[index]={...page,prev:i?index-1:null,next:i<pages.length-1?index+1:null};keywords.splice(at<0?keywords.length:at,0,{text:page.title,topics:[index]});
+  });
+  history=history.filter(entry=>entry.topic<help.topics.length);if(current&&current.topic>=help.topics.length)current=null;
+  help.contents=[{level:1,text:t('helpViewer.reframedBook'),topic:null,anchor:null,context:null,open:true},...pages.map((page,i)=>({level:2,text:page.title,topic:portIndex+i,anchor:null,context:null})),
    {level:1,text:t('helpViewer.originalBook'),topic:null,anchor:null,context:null,open:true},...original.contents.map(row=>({...row,level:row.level+1}))];
-  keywords.splice(at<0?keywords.length:at,0,{text:topic.title,topics:[portIndex]});help.keywords=keywords;
+  help.keywords=keywords;
+ }
+ // A port window's Help button (browser-options-panels.js): the port's page of this name (the book's first page for a
+ // name it does not have), above that window (over: its dialog). Opened while the help is open, the topic shown
+ // before goes into Back's history.
+ async function page(name,{over=null}={}){
+  if(!portPages)return;
+  const id=++requestId;above=over;
+  try{
+   if(!await ready(id))return;
+   const found=help.topics.findIndex((topic,index)=>index>=portIndex&&topic.name===name),shown=root.dataset.helpOpen==='true'&&!failed;
+   if(!shown){history=[];current=null;}
+   failed=false;root.dataset.helpOpen='true';showRoot();show(found<0?(help.topics.length>portIndex?portIndex:help.defaultTopic):found,null,shown);
+  }catch(error){if(id!==requestId)return;failure(t('helpViewer.loadError',{error:error.message}));showRoot();}
  }
  // Help is a separate window, including when requested from a native modal.
  // Re-evaluate on every show: a nested dialog may have opened since last time.
+ // The port window whose Help button opened it counts too while it is open.
  function showRoot(){
   let z=90;
-  for(const dialog of container.querySelectorAll('[data-native-dialog-id]')){
+  for(const dialog of [...container.querySelectorAll('[data-native-dialog-id]'),...(above?.isConnected?[above]:[])]){
    let overlay=dialog;while(overlay.parentElement&&overlay.parentElement!==container)overlay=overlay.parentElement;
    const value=Number(doc.defaultView.getComputedStyle(overlay).zIndex);
    if(Number.isFinite(value))z=Math.max(z,value+1);
@@ -340,5 +374,5 @@ export function createBrowserHelpViewer({container,load,portTopic=null,i18n=crea
   const id=++requestId;
   try{await open(command,id);}catch(error){if(id!==requestId)return;failure(t('helpViewer.loadError',{error:error.message}));showRoot();}
  }
- return{request,quit,diagnostics:()=>({open:root?.dataset.helpOpen==='true',topic:current?.topic??null,history:history.length})};
+ return{request,page,quit,diagnostics:()=>({open:root?.dataset.helpOpen==='true',topic:current?.topic??null,history:history.length})};
 }

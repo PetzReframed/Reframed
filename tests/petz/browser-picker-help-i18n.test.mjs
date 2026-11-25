@@ -81,20 +81,20 @@ test('closing Help during a pending load keeps the window closed after success o
  }
 });
 
-test('a superseded Help topic read cannot replace the latest editable topic',async()=>{
+test('a superseded read of the port\'s help pages cannot replace the latest pages',async()=>{
  const f=dom(),data=helpData(),reads=[];
  let firstRead;
  const started=new Promise(resolve=>{firstRead=resolve;});
- const viewer=createBrowserHelpViewer({...f,load:async()=>data,portTopic:()=>new Promise(resolve=>{
+ const viewer=createBrowserHelpViewer({...f,load:async()=>data,portPages:()=>new Promise(resolve=>{
   reads.push(resolve);firstRead();
  })});
  const menu={file:'Petz5.hlp',command:9},old=viewer.request(menu);
  await started;viewer.quit();
  const latest=viewer.request(menu);
  await settle();assert.equal(reads.length,2);
- const topic=title=>({title,nonScroll:[],body:[],prev:null,next:null});
- reads[1](topic('Latest help'));await latest;
- reads[0](topic('Closed help'));await old;
+ const topic=title=>({name:'page',title,nonScroll:[],body:[],prev:null,next:null});
+ reads[1]([topic('Latest help')]);await latest;
+ reads[0]([topic('Closed help')]);await old;
  assert.equal(data.topics.at(-1).title,'Latest help');
  assert.ok(find(f,'span','Latest help'));
 });
@@ -196,4 +196,42 @@ test('a Help picture sent as a JPEG XL package is rebuilt into its exact BMP whe
  const g=dom(),said=[],error=console.error;console.error=(...a)=>said.push(a.map(String).join(' '));
  try{await createBrowserHelpViewer({...g,load:async()=>damaged}).request({file:'Petz5.hlp',command:3});}finally{console.error=error;}
  assert.match(find(g,'p').textContent,/the help picture bm0 cannot be shown/);assert.equal(said.length,1);assert.match(said[0],/Help picture bm0/);assert.equal(find(g,'img'),undefined);
+});
+
+// Port addition: the port's own help pages (web/content/help, portPages) are the Petz 5 Reframed book, each a topic
+// with its title in the title band; << and >> browse them in the book's order. A port window's Help button
+// (browser-options-panels.js) opens its page above that window.
+test('a port window\'s Help opens its own page above that window; the pages are a book, Index entries and a browse sequence',async()=>{
+ const f=dom(),data=helpData();
+ data.fonts=[{face:'Arial',size:10,bold:false,italic:false,underline:false,strike:false,color:'#000000'}];
+ const para=text=>({align:'left',spaceAbove:0,spaceBelow:0,leftIndent:0,rightIndent:0,firstIndent:0,tabs:[],runs:[{t:'text',text,font:0}]});
+ let listed=['breed','editor','zebra'];
+ const pages=()=>listed.map(name=>({name,title:name[0].toUpperCase()+name.slice(1)+' page',prev:null,next:null,nonScroll:[para(name+' title')],body:[para('About '+name)]}));
+ const viewer=createBrowserHelpViewer({...f,load:async()=>data,portPages:async()=>pages()});
+ // The asking window: a dialog in its layer over the game area, as an options panel is.
+ const layer=f.doc.createElement('div'),panel=f.doc.createElement('section');layer.style.zIndex='10000';f.container.appendChild(layer);layer.appendChild(panel);
+ const seek=(node,test)=>{for(const c of node.children){if(test(c))return c;const deeper=seek(c,test);if(deeper)return deeper;}return null;};
+ const root=()=>seek(f.container,n=>n.dataset.helpViewer==='true'),region=name=>seek(root(),n=>n.dataset.helpRegion===name),words=n=>n.textContent+n.children.map(words).join('');
+ await viewer.page('editor',{over:panel});
+ assert.deepEqual(viewer.diagnostics(),{open:true,topic:2,history:0});assert.equal(root().style.zIndex,'10001','above the asking window');
+ assert.deepEqual([region('nonScroll').style.display,words(region('nonScroll')),words(region('body'))],['','editor title','About editor'],'the title band, then the text');
+ // The topic window is resized by the port windows' size grip (browser-window-resize.js), not by CSS resize.
+ const grip=seek(root(),n=>n.dataset.windowGrip==='true');assert.ok(grip);assert.equal(grip.parentElement,region('body').parentElement.parentElement);assert.equal(grip.parentElement.style.resize,undefined);
+ assert.deepEqual(data.contents.map(r=>[r.level,r.text,r.topic]),[[1,'Petz 5 Reframed',null],[2,'Breed page',1],[2,'Editor page',2],[2,'Zebra page',3],[1,'Petz 5 Original',null],[2,'Original topic',0]]);
+ assert.deepEqual(data.keywords.map(k=>[k.text,k.topics]),[['Authored keyword',[0]],['Breed page',[1]],['Editor page',[2]],['Zebra page',[3]]]);
+ assert.deepEqual(data.topics.slice(1).map(t=>[t.name,t.prev,t.next]),[['breed',null,2],['editor',1,3],['zebra',2,null]],'the book is their browse sequence');
+ // << and >> browse the book, and Back returns.
+ const button=text=>f.container.querySelectorAll('button').find(e=>e.textContent===text);
+ button('>>').fire('click');assert.equal(viewer.diagnostics().topic,3);assert.equal(button('>>').disabled,true);
+ button('<<').fire('click');button('<<').fire('click');assert.equal(viewer.diagnostics().topic,1);assert.equal(button('<<').disabled,true);
+ button('Back').fire('click');assert.equal(viewer.diagnostics().topic,2);
+ // Asked again while the help is open: the topic shown goes into Back's history. A name no page has shows the first.
+ await viewer.page('breed');assert.equal(viewer.diagnostics().topic,1);const before=viewer.diagnostics().history;
+ await viewer.page('missing');assert.deepEqual(viewer.diagnostics(),{open:true,topic:1,history:before+1});
+ viewer.quit();await viewer.page('zebra');assert.deepEqual(viewer.diagnostics(),{open:true,topic:3,history:0},'a closed help starts a new history');
+ // A shorter list on the next opening: the pages it no longer has leave the help, Back's history and the topic shown.
+ listed=['breed'];await viewer.page('breed');assert.deepEqual(viewer.diagnostics(),{open:true,topic:1,history:0});
+ assert.equal(data.topics.length,2);assert.deepEqual(data.contents.filter(r=>r.topic!==null).map(r=>r.text),['Breed page','Original topic']);
+ // A viewer without port pages opens nothing.
+ const g=dom();await createBrowserHelpViewer({...g,load:async()=>helpData()}).page('breed');assert.equal(seek(g.container,n=>n.dataset.helpViewer==='true'),null);
 });

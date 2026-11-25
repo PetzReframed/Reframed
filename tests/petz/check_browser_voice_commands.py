@@ -159,7 +159,7 @@ def run(browser, origin, runtime, expect='sit down', engine='vosk', out=None, pr
             assert not row['canDelete'] and not row['canRename'] and not row['canDownload'] and 'downloaded the first time' in row['note'], row
             assert 'Voice Commands Engine' not in row['usage'] and voice_requests() == [], (row, REQUESTS)
             shot(page, 'local-files-empty')
-            window.get_by_role('button', name='Close', exact=True).click()
+            window.get_by_role('button', name='Close window', exact=True).click()
             window.wait_for(state='hidden', timeout=30000)
         panel = open_voice(page)
         assert page.evaluate('window.__voiceMic') == 0, 'opening the panel must not open the microphone'
@@ -210,7 +210,7 @@ def run(browser, origin, runtime, expect='sit down', engine='vosk', out=None, pr
         assert not any(s.startswith('Downloading') for s in page.evaluate('window.__voiceStatus')), page.evaluate('window.__voiceStatus')
         assert hear(page, panel, poll, state, expect) == result['lastWord']
         mic_off(panel, poll)
-        panel.get_by_role('button', name='Close', exact=True).click()
+        panel.get_by_role('button', name='Close window', exact=True).click()
         result['secondSession'] = {'fetched': 0, 'lastWord': result['lastWord']}
         # Local Files shows the engine with its size, in the usage line too; only Delete applies to it.
         window, row = engine_row(page, lambda: file_menu(page))
@@ -239,7 +239,7 @@ def run(browser, origin, runtime, expect='sit down', engine='vosk', out=None, pr
         question, text = delete_engine(page, window, on=True)
         shot(page, 'welcome-deleted')
         assert voice_requests(before) == [], voice_requests(before)
-        window.get_by_role('button', name='Close', exact=True).click()
+        window.get_by_role('button', name='Close window', exact=True).click()
         window.wait_for(state='hidden', timeout=30000)
         assert dialog.is_visible() and dialog.get_by_role('button', name='Play', exact=True).is_enabled(), 'the Welcome page is back'
         result['welcomeDelete'] = {'question': text, 'store': None, 'voice': 'off'}
@@ -258,12 +258,12 @@ def run(browser, origin, runtime, expect='sit down', engine='vosk', out=None, pr
         panel.get_by_label('Enable voice commands').check()
         ready(poll)
         assert voice_requests(before) == LISTED and native(page, VOICE)['installed'] is True, voice_requests(before)
-        panel.get_by_role('button', name='Close', exact=True).click()
+        panel.get_by_role('button', name='Close window', exact=True).click()
         window, row = engine_row(page, lambda: file_menu(page))
         assert row['row'][1:] == ['Voice Commands Engine', 'Engine', SIZE, 'Downloaded'], row
         delete_engine(page, window, on=True)
         assert native(page, VOICE)['installed'] is False, 'the game no longer listens'
-        window.get_by_role('button', name='Close', exact=True).click()
+        window.get_by_role('button', name='Close window', exact=True).click()
         window.wait_for(state='hidden', timeout=30000)
         panel = open_voice(page)
         poll("()=>/Voice commands are off/.test(document.querySelector('[data-browser-options=voice]').textContent)")

@@ -496,8 +496,9 @@ test('a click on the Pop Box opens the panel named Pop Box: every tune with its 
  assert.deepEqual([length.value,length.children.map(option=>[option.value,option.textContent])],['1',[['0','Jingle'],['1','Single'],['2','Extended Remix'],['3','Random']]]);
  assert.equal(length.parentElement.children[0].textContent,'Song Length:');
  length.value='3';length.fire('change');await settled();assert.deepEqual(written,[[107,3]]);
- // There is no Choose Tunes button and no second window: Add Song... is the panel's own.
- assert.deepEqual(f.walk(n=>n.tag==='button'&&!n.dataset.jukeboxControl).map(button=>button.textContent).filter(Boolean).sort(),['Add Song...','Close']);
+ // There is no Choose Tunes button and no second window: Add Song... is the panel's own. No Close button: the
+ // caption's X closes the panel.
+ assert.deepEqual(f.walk(n=>n.tag==='button'&&!n.dataset.jukeboxControl).map(button=>button.textContent).filter(Boolean).sort(),['Add Song...']);
 });
 
 test('the panel stays while a creature carries the box and closes by itself when the box is back in the Shelf',async()=>{
@@ -585,7 +586,7 @@ test('Add Song... in the panel takes the player\'s own WAV with Select Tunes\' c
  pick('Other.wav');f.ticks()[1].checked=true;f.ticks()[1].fire('change');await settled();
  assert.deepEqual(asked,['Mine.wav'],'one copy at a time');assert.equal(f.ticks()[1].checked,false,'and no tick meanwhile');
  // The window can be closed meanwhile: the song is still kept, and a reopened panel is locked until it is.
- f.walk(n=>n.tag==='button'&&n.textContent==='Close')[0].fire('click');assert.equal(f.panel(),undefined);
+ f.walk(n=>n.tag==='button'&&n.className==='nd-close')[0].fire('click');assert.equal(f.panel(),undefined); //the caption's X
  world.openPopBoxPanel();await settled();assert.deepEqual(locked(),[true,true,true,true]);
  finish();await settled();assert.deepEqual(locked(),[false,false,false,false]);assert.equal(f.note(),'');
  await f.poll();

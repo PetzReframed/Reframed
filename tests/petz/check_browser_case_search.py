@@ -130,7 +130,7 @@ def run(browser, origin, runtime, config):
         menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options="cheat"]'); panel.wait_for(state='visible')
         busy = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         poll(busy); panel.get_by_role('tab', name='Toys', exact=True).click(); panel.get_by_role('button', name='Unlock supported toys', exact=True).click(); poll(busy)
-        assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close', exact=True).click()
+        assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close window', exact=True).click()
         wait(10)
         s = state(); assert s['open'] == 1 and len(s['paths']) > 40, s['open']
         paths, stored = s['paths'], native(page, LIST_SIZE)

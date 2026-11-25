@@ -146,7 +146,7 @@ def run(browser,origin,updates,out):
         busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         s.poll(busy);unlock_supported_toys(panel);s.poll(busy)
         assert panel.locator('[role=alert]').inner_text()==''
-        panel.get_by_role('button',name='Close',exact=True).click();s.wait(10)
+        panel.get_by_role('button',name='Close window',exact=True).click();s.wait(10)
         s.go('Snow Scene');s.open_case();start=s.tick();s.rest()
         initial=native(s.page,OBSERVE);result['initial']=initial
         log('snow-start',state=initial)

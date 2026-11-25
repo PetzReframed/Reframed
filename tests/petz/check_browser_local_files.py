@@ -12,7 +12,7 @@ second, fresh profile receives the first one's backup:
  3. a song named like one of the game's asks first (Skip, then Replace); rename by F2, refusals of a taken or
     unusable name, a renamed skin in the running game, Download of the stored bytes, a file dropped on the
     window, Delete with its question (while it is open Reload game is greyed, with the reason beside it);
- 4. Reload game (bottom left, the row of Close), pressed in Music with a row chosen: once the game is ready (the
+ 4. Reload game (bottom left), pressed in Music with a row chosen: once the game is ready (the
     task of this start has ended: the window is never attached while the game area is inert) the window opens again
     by itself on that folder and row with the keyboard on that row, the list scrolled as it was and the lines about
     the files added last kept (an ordinary reload never opens it); the songs are in Songz, the game's own song is
@@ -33,8 +33,8 @@ second, fresh profile receives the first one's backup:
  6. a 21 MB song is added and File > Back Up... carries the local files (time and longest page stall recorded);
  7. a fresh profile restores that backup: files, the replaced song, the skin, a song played from the Music Box;
  8. deleting the replacement brings the game's own song back after a restart;
- 9. the window at 390x844 and 844x390 with touch: inside the screen, 44-pixel controls, Reload game and Close on
-    one row; Reload game by touch opens the window again on the same folder and row.
+ 9. the window at 390x844 and 844x390 with touch: inside the screen, 44-pixel controls and close box, a 44-pixel
+    Reload game; Reload game by touch opens the window again on the same folder and row.
 
 With --small-limits the server keeps 16 MB and 16 files (PETZ_LOCAL_FILES_MAX_MB, PETZ_LOCAL_FILES_MAX_FILES) and
 only this runs instead: a 20 MB song stored under an earlier, larger total still enters the game and the usage line
@@ -116,9 +116,9 @@ addEventListener('focusin',e=>{take(watch.takeRecords());const t=e.target;if(!ho
 # whether it answers now, and whether the keyboard is on the chosen row (on the chosen folder when no row is chosen).
 SHOWN = r"""()=>{const w=document.querySelector('[data-browser-options=local-files]'),row=w.querySelector('[data-local-files-row][aria-selected=true]'),folder=w.querySelector('[data-local-files-folder][aria-selected=true]'),a=document.activeElement;
 return{...window.__localFilesShown.first,answering:w.closest('[inert]')===null,focused:a===(row??folder),on:a?.dataset?.localFilesRow??a?.dataset?.localFilesFolder??a?.tagName??null,tick:entryModule.applicationSession.snapshot().application.tick};}"""
-# The bottom row: Reload game (left) and Close (right), and the reason shown between them while Reload game is greyed.
-FOOTER = r"""()=>{const d=document.querySelector('[data-browser-options=local-files] [role=dialog]'),b=d.querySelector('[data-local-files-reload]'),c=[...d.querySelectorAll('button')].filter(x=>x.textContent==='Close').at(-1),r=e=>{const x=e.getBoundingClientRect();return{left:x.left,top:x.top,right:x.right,bottom:x.bottom,width:x.width,height:x.height};};
-return{reload:r(b),close:r(c),text:b.textContent,disabled:b.disabled,reason:d.querySelector('[data-local-files-reload-reason]').textContent,title:b.title};}"""
+# The bottom row: Reload game (left; the caption's X is the window's Close) and the reason shown beside it while Reload game is greyed.
+FOOTER = r"""()=>{const d=document.querySelector('[data-browser-options=local-files] [role=dialog]'),b=d.querySelector('[data-local-files-reload]'),r=e=>{const x=e.getBoundingClientRect();return{left:x.left,top:x.top,right:x.right,bottom:x.bottom,width:x.width,height:x.height};};
+return{dialog:r(d),reload:r(b),text:b.textContent,disabled:b.disabled,reason:d.querySelector('[data-local-files-reload-reason]').textContent,title:b.title};}"""
 # Whether the pig and whether the bunny are adoptable, as kept (the boxes of Breeds: Pigz and Bunnyz; read at a start).
 PIGS_KEYS = "()=>[localStorage.getItem('petz-port.pigs'),localStorage.getItem('petz-port.bunnies')]"
 # The longest gap between two 50 ms timer turns of the page while something runs: how long the page did not answer.
@@ -198,8 +198,8 @@ class Game:
         return self.page.evaluate("()=>[...document.querySelectorAll('[data-browser-options=local-files] [data-local-files-row]')].map(r=>({name:r.dataset.localFilesRow,status:r.dataset.status,waiting:r.dataset.waiting,failed:r.dataset.failed??null,current:r.dataset.current,off:r.dataset.off,grey:getComputedStyle(r).color==='rgb(128, 128, 128)',ticked:r.querySelector('[data-local-files-check]')?.dataset.localFilesCheck??null,title:r.title,cells:[...r.children].filter(c=>c.dataset.column!=='check').map(c=>c.textContent)}))")
 
     def geometry(self):
-        """The window's rectangle and its Close button's, whole pixels: they must not depend on what is shown."""
-        return self.page.evaluate("()=>{const d=document.querySelector('[data-browser-options=local-files] [role=dialog]'),c=[...d.querySelectorAll('button')].filter(b=>b.textContent==='Close').at(-1),r=e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.width,b.height].map(v=>Math.round(v*2)/2);};return{window:r(d),close:r(c)};}")
+        """The window's rectangle and its Reload game button's, whole pixels: they must not depend on what is shown."""
+        return self.page.evaluate("()=>{const d=document.querySelector('[data-browser-options=local-files] [role=dialog]'),c=d.querySelector('[data-local-files-reload]'),r=e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.width,b.height].map(v=>Math.round(v*2)/2);};return{window:r(d),reload:r(c)};}")
 
     def lines(self):
         """Row heights of the shown folder and whether a game file's name is cut: every row is one line."""
@@ -747,7 +747,7 @@ def run(browser, origin, runtime, out, fixtures, served):
         g.row('Rainy Day.wav').click()
         page.wait_for_timeout(300)
         footer, before_reload = page.evaluate(FOOTER), page.evaluate(REOPENED)
-        assert footer['text'] == 'Reload game' and not footer['disabled'] and footer['reason'] == '' and abs(footer['reload']['top'] - footer['close']['top']) <= 1 and abs(footer['reload']['height'] - footer['close']['height']) <= 1 and footer['reload']['right'] < footer['close']['left'], footer
+        assert footer['text'] == 'Reload game' and not footer['disabled'] and footer['reason'] == '' and footer['reload']['left'] - footer['dialog']['left'] < 30, footer
         assert before_reload['folder'] == 'songz' and before_reload['row'] == 'Rainy Day.wav' and before_reload['list'] > 0 and before_reload['results'] and before_reload['focused'] == 'Rainy Day.wav', before_reload
         g.restart()
         assert g.reopened == before_reload, (g.reopened, before_reload)
@@ -1035,7 +1035,7 @@ def run(browser, origin, runtime, out, fixtures, served):
             small = [b for b in layout['buttons'] if b['height'] < 43.5 or b['width'] < 43.5]
             assert not small, small
             footer = page.evaluate(FOOTER)
-            assert not footer['disabled'] and abs(footer['reload']['top'] - footer['close']['top']) <= 1 and footer['reload']['right'] <= footer['close']['left'] and all(footer[k]['height'] >= 43.5 and footer[k]['width'] >= 43.5 for k in ('reload', 'close')), ('Reload game and Close on one row, 44 pixels', footer)
+            assert not footer['disabled'] and footer['reload']['height'] >= 43.5 and footer['reload']['width'] >= 43.5, ('Reload game, 44 pixels', footer)
             # Reload game by touch: the window opens again on Music with the same row chosen.
             before_reload = page.evaluate(REOPENED)
             other.restart(tap=True, scroll=before_reload['list'])

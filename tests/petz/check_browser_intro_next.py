@@ -149,7 +149,7 @@ def files_flow(page,dialog,out,name,touch=False,seeded=False):
   else:second.click()
   seen['folderChosen']=second.get_attribute('aria-selected')
  page.screenshot(path=str(out/f'files-{name}.png'))
- close=page.locator(LOCAL).get_by_role('button',name='Close',exact=True)
+ close=page.locator(LOCAL).get_by_role('button',name='Close window',exact=True)
  if touch:close.tap()
  else:close.click()
  window.wait_for(state='hidden',timeout=30000);assert dialog.is_visible() and dialog.get_by_role('button',name='Play',exact=True).is_enabled(),'the Welcome page is back'

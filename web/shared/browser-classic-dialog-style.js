@@ -5,6 +5,7 @@
 // presentation only; colours are fixed because the browser's CSS system colours
 // no longer report the Win32 3D colours.
 import {browserCaptionDrag} from './browser-caption-drag.js';
+import {browserWindowGrip,browserWindowOffset} from './browser-window-resize.js';
 const FACE='#d4d0c8',HILIGHT='#fff',SHADOW='#808080',DARK='#404040',TEXT='#000',GRAY='#808080',SELECTED='#0a246a';
 const CAPTION_FONT='700 11px Tahoma,"Microsoft Sans Serif",Arial,sans-serif';
 export const CLASSIC_MESSAGE_FONT='400 11px Tahoma,"Microsoft Sans Serif",Arial,sans-serif';
@@ -19,6 +20,8 @@ const CHECK=['......X','.....XX','X...XXX','XX.XXX.','XXXXX..','.XXX...','..X...
 const RADIO=['....GGGG....','..GGDDDDGG..','.GDDWWWWLLH.','.GDWWWWWWLH.','GDWWWWWWWWLH','GDWWWWWWWWLH','GDWWWWWWWWLH','GDWWWWWWWWLH','.GDWWWWWWLH.','.GLLWWWWLLH.','..HHLLLLHH..','....HHHH....'];
 const DOT=['............','............','............','............','.....XX.....','....XXXX....','....XXXX....','.....XX.....'];
 const UP=['...X...','..XXX..','.XXXXX.','XXXXXXX'],DOWN=[...UP].reverse();
+// The size grip (DFCS_SCROLLSIZEGRIP): three diagonal lines, each a highlight and two shadow pixels wide.
+const GRIP=['...........H','..........HS','.........HSS','........HSS.','.......HSS.H','......HSS.HS','.....HSS.HSS','....HSS.HSS.','...HSS.HSS.H','..HSS.HSS.HS','.HSS.HSS.HSS','HSS.HSS.HSS.'];
 const mark=(rows,colour)=>pixels(rows,{X:colour});
 // The 16x17 drop-down button of a classic combo box (raised edge, down arrow).
 const comboButton=colour=>`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="17" shape-rendering="crispEdges"><rect width="16" height="17" fill="${DARK}"/><rect width="15" height="16" fill="${FACE}"/><rect x="1" y="1" width="14" height="15" fill="${SHADOW}"/><rect x="1" y="1" width="13" height="14" fill="${HILIGHT}"/><rect x="2" y="2" width="12" height="13" fill="${FACE}"/>${DOWN.map((row,y)=>[...row].map((c,x)=>c==='X'?`<rect x="${4+x}" y="${7+y}" width="1" height="1" fill="${colour}"/>`:'').join('')).join('')}</svg>`;
@@ -115,6 +118,8 @@ ${Object.entries(ICONS).map(([n,icon])=>`${W} .nd-msg-icon.nd-icon${n}{backgroun
 ${W} .nd-msg-text{margin:0;padding-top:1px;line-height:13px;white-space:pre-wrap;align-self:center}
 ${W} .nd-msg-buttons{display:flex;justify-content:center;gap:6px;padding:15px 11px 9px}
 ${W} .nd-msg-buttons .nd-push{width:75px;height:23px}
+${W} .nd-grip{position:absolute;right:3px;bottom:3px;z-index:3;width:12px;height:12px;background:${image(pixels(GRIP,{H:HILIGHT,S:SHADOW}))} no-repeat;cursor:nwse-resize;touch-action:none;user-select:none}
+@media(max-width:1055.98px){${W} .nd-grip{display:none}}
 `;
 // The page's Content-Security-Policy (style-src 'self', img-src 'self' blob:)
 // blocks <style> elements and data: images, so the rules are a constructed
@@ -175,20 +180,24 @@ export function classicDialogFont(font){
 // caption moves the window inside its overlay, the game area
 // (browserCaptionMove); where the overlay placed it is the starting place.
 // The window is marked data-port-panel: while the game has a modal dialog open it lies under it, unavailable (browser-port-window-stacking.js).
-export function classicPortPanel(doc,title,close,closeLabel='Close window'){
+// resizable: the size grip in its bottom-right corner resizes it inside its overlay (browser-window-resize.js), down to
+// its opening size or minimum() when given; a message-like window passes false, as Windows message boxes do not resize.
+export function classicPortPanel(doc,title,close,closeLabel='Close window',{resizable=true,minimum=null}={}){
  installClassicDialogStyle(doc);const f=classicDialogFont(),dialog=doc.createElement('section'),caption=doc.createElement('div'),button=doc.createElement('button'),body=doc.createElement('div');
  dialog.className='nd-window nd-frame3';dialog.dataset.portPanel='true';Object.assign(dialog.style,{position:'relative',display:'flex',flexDirection:'column',width:'480px',maxWidth:'100%',maxHeight:'100%',padding:'3px',font:f.css,letterSpacing:f.spacing,lineHeight:'13px'});
  caption.className='nd-caption nd-has-close';caption.textContent=title;Object.assign(caption.style,{position:'relative',flex:'none',marginBottom:'1px'});
  button.type='button';button.className='nd-close';button.tabIndex=-1;button.setAttribute('aria-label',closeLabel);button.addEventListener('click',close);caption.appendChild(button);
  body.className='nd-scroll';Object.assign(body.style,{flex:'1 1 auto',minHeight:'0',overflow:'auto',padding:'7px 10px 10px'});
- dialog.appendChild(caption);dialog.appendChild(body);browserCaptionMove(caption,dialog,{area:()=>dialog.parentElement,buttons:[button]});return{dialog,body};
+ dialog.appendChild(caption);dialog.appendChild(body);browserCaptionMove(caption,dialog,{area:()=>dialog.parentElement,buttons:[button]});
+ if(resizable)browserWindowGrip(dialog,{area:()=>dialog.parentElement,minimum});return{dialog,body};
 }
 // A browser-owned classic window (port panel, message box, picker) moved by its
 // caption (browser-caption-drag.js): the window is drawn offset from the place
-// its layout gives it, so a centred window keeps its centring as the start.
+// its layout gives it, so a centred window keeps its centring as the start. Each
+// move starts from the offset the window has (a resize by its grip changes it too).
 export function browserCaptionMove(caption,windowElement,{area,buttons=[]}){
- let x=0,y=0,from=null;
- browserCaptionDrag(caption,{area,parts:()=>[windowElement],buttons,begin:()=>{from=[x,y];},move:(dx,dy)=>{[x,y]=[from[0]+dx,from[1]+dy];windowElement.style.translate=`${x}px ${y}px`;}});
+ let from=null;
+ browserCaptionDrag(caption,{area,parts:()=>[windowElement],buttons,begin:()=>{from=browserWindowOffset(windowElement);},move:(dx,dy)=>{windowElement.style.translate=`${from[0]+dx}px ${from[1]+dy}px`;}});
 }
 // The game area of a page-owned <dialog>: area() while it is shown, else the whole page (no game area yet, or a caller
 // without one), so that its caption can always move it.

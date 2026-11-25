@@ -102,14 +102,14 @@ def engine(browser,origin,runtime,out,result):
  touch(context,page,g[0]+700,g[1]+120,move=(g[0]+720,g[1]+130));row=page.evaluate(PROBE,False);result['afterLiftGesture']=row['mode'];assert row['mode']=='interact' and row['buttons'][0]['pressed']=='false',row
  page.screenshot(path=str(out/'playing.png'))
  # Debug Options: the check box follows the bar, hides it even from a later touch, and shows it again.
- box=debug_box(page);assert box.is_checked();box.uncheck();page.locator('[data-browser-options=debug] button.nd-push',has_text='Close').click()
+ box=debug_box(page);assert box.is_checked();box.uncheck();page.locator('[data-browser-options=debug]').get_by_role('button',name='Close window',exact=True).click()
  row=page.evaluate(PROBE,False);assert not row['shown'] and row['mode']=='interact',row;touch(context,page,g[0]+500,g[1]+300);row=page.evaluate(PROBE,False);result['debugHidden']=row;assert not row['shown'],row
- box=debug_box(page);assert not box.is_checked();box.check();page.locator('[data-browser-options=debug] button.nd-push',has_text='Close').click();outside(page.evaluate(PROBE,False))
+ box=debug_box(page);assert not box.is_checked();box.check();page.locator('[data-browser-options=debug]').get_by_role('button',name='Close window',exact=True).click();outside(page.evaluate(PROBE,False))
  assert not errors,errors;context.close()
  # A mouse-only desktop: no bar until Debug Options asks for it.
  context=browser.new_context(viewport={'width':1200,'height':900});page,errors,poll,tick=start(context,origin,runtime)
  row=page.evaluate(PROBE,False);assert not row['shown'] and row['maxTouchPoints']==0 and not row['coarse'],row
- box=debug_box(page);assert not box.is_checked();box.check();page.locator('[data-browser-options=debug] button.nd-push',has_text='Close').click()
+ box=debug_box(page);assert not box.is_checked();box.check();page.locator('[data-browser-options=debug]').get_by_role('button',name='Close window',exact=True).click()
  row=page.evaluate(PROBE,False);result['debugShownOnMouseDesktop']=row;outside(row);assert row['game'][2]-row['game'][0]==1024 and row['group'][1]>=row['game'][3],row
  page.get_by_role('button',name='Lift / right-click',exact=True).click();assert page.evaluate(PROBE,False)['mode']=='lift'
  page.wait_for_timeout(300);page.screenshot(path=str(out/'debug-mouse-desktop.png'));assert not errors,errors;context.close()

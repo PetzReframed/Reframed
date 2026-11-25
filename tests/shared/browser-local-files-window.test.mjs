@@ -56,9 +56,9 @@ test('the window lists the folders and the chosen folder’s rows, and offers on
  assert.deepEqual(pressable(),[true,false,false,false]);
  v.row('b.txt').click();assert.equal(v.row('b.txt').getAttribute('aria-selected'),'true');assert.deepEqual(pressable(),[true,true,true,true]);
  v.row('A.txt').click();assert.deepEqual(pressable(),[true,false,false,false]);
- // A game without Reload game has Close alone.
- assert.equal(v.one('[data-local-files-reload]'),null);assert.ok(v.button('localFiles.action.close'));
- v.button('localFiles.action.close').click();assert.equal(g.panel.isOpen,false);assert.equal(v.overlay(),null);assert.ok(g.calls.includes('close'));
+ // A game without Reload game has no footer; no window has a Close button: the caption's X closes it.
+ assert.equal(v.one('[data-local-files-reload]'),null);assert.equal(v.button('localFiles.action.close'),null);
+ v.one('[aria-label="dialog.closeWindow"]').click();assert.equal(g.panel.isOpen,false);assert.equal(v.overlay(),null);assert.ok(g.calls.includes('close'));
 });
 
 test('a game’s own control stands at the toolbar’s right end, opposite the four buttons; without one the toolbar has only them',async()=>{
@@ -242,8 +242,9 @@ test('the keys move through both lists, a row without a file says why nothing ca
  key(g.doc.activeElement,'Home');assert.equal(chosen(),'a.txt');key(g.doc.activeElement,'ArrowUp');assert.equal(chosen(),'a.txt');
  key(g.doc.activeElement,'ArrowLeft');assert.equal(g.doc.activeElement,v.folder('notes'));
  key(g.doc.activeElement,'ArrowDown');assert.equal(v.folder('other').getAttribute('aria-selected'),'true');assert.deepEqual(v.names(),['d.txt']);assert.equal(g.doc.activeElement,v.folder('other'));
- // Tab from the last control goes to the first, and back.
- const first=v.button('localFiles.action.upload'),last=v.button('localFiles.action.close');
+ // Tab from the last control goes to the first, and back (the caption's X is not a Tab stop, as in Windows).
+ const tabbable=v.all('button,input,select,textarea,[tabindex="0"]').filter(x=>!x.disabled&&!x.hidden&&x.tabIndex!==-1&&x.offsetParent!==null&&x.style.visibility!=='hidden');
+ const first=v.button('localFiles.action.upload'),last=tabbable.at(-1);assert.equal(tabbable[0],first);
  last.focus();assert.equal(key(last,'Tab').defaultPrevented,true);assert.equal(g.doc.activeElement,first);
  assert.equal(key(first,'Tab',{shiftKey:true}).defaultPrevented,true);assert.equal(g.doc.activeElement,last);
 });
@@ -267,7 +268,7 @@ test('a store that cannot be opened is said in the window, which then offers not
  await g.panel.open();
  assert.equal(v.status().textContent,'localFiles.error.open {"message":"refused:store"}');assert.equal(v.status().dataset.code,'store');
  assert.deepEqual(['upload','download','rename','delete'].map(name=>v.button('localFiles.action.'+name).disabled),[true,true,true,true]);
- assert.equal(v.button('localFiles.action.close').disabled,false);
+ assert.equal(v.one('[aria-label="dialog.closeWindow"]').disabled,false,'the caption’s X still closes it');
 });
 
 test('a window opened again after a reload shows the place it left, checked by the game',async()=>{

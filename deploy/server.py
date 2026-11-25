@@ -47,7 +47,7 @@ def allowed_get(path):
     return bool(re.fullmatch(r'/api/native-application/(?:manifest|sizes|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin', path)
                 or ODDBALLZ_BUNDLE.fullmatch(path)  # the Oddballz bundle, which the base handler answers only with the game chooser on
                 or re.fullmatch(r'/api/rehoming/pets/[0-9a-f]{24}/preview', path)  # one listed pet, beside the list (server/petz/rehoming.py preview)
-                or re.fullmatch(r'/content/[a-z0-9]+(?:-[a-z0-9]+)*\.md', path)
+                or re.fullmatch(r'/content/(?:help/)?[a-z0-9]+(?:-[a-z0-9]+)*\.md', path)
                 or re.fullmatch(r'/content/images/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:png|jpe?g|gif|jxl)', path, re.I)
                 or (path.startswith('/voice/') and '..' not in path and '\\' not in path))
 

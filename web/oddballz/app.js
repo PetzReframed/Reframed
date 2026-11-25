@@ -12,6 +12,7 @@ import {createBrowserApplicationMenuPlatform,browserFullScreenAvailable,toggleBr
 import {installBrowserBackUpNowStyle,startBrowserBackupDownload} from '../shared/browser-back-up-now.js';
 import {createBrowserGameFrame,createBrowserGameStatus} from '../shared/browser-game-page.js';
 import {createBrowserCrashDialog} from '../shared/browser-crash-dialog.js';
+import {createBrowserRecoveredErrors} from '../shared/browser-recovered-errors.js';
 import {menuControlKey} from '../shared/ui-availability.js';
 import {createBrowserOptionsPanels} from '../shared/browser-options-panels.js';
 import {createBrowserBackgroundMute} from '../shared/browser-sound-output.js';
@@ -727,11 +728,13 @@ function submitOptionOnEnter(event,form){
  if(!event.repeat)form.requestSubmit();
 }
 
+// The reader has no Close button: its caption's X (classic-dialogs.js) closes an open popup, then the reader, as
+// Escape does. The popup, which has no caption, keeps its Close.
 export function bindOddballzHelp(doc,t,loadBook,retail=true){
   const get=id=>doc.getElementById('oddballz-help-'+id);
-  const menu=get('topics'),dialog=get('dialog'),status=get('status'),select=get('topic'),article=get('article'),close=get('close');
+  const menu=get('topics'),dialog=get('dialog'),status=get('status'),select=get('topic'),article=get('article');
   const popup=get('popup'),popupTitle=get('popup-title'),popupText=get('popup-text'),popupClose=get('popup-close');
-  if(!menu||!dialog||!select||!article||!close||!status||!popup||!popupTitle||!popupText||!popupClose)return null;
+  if(!menu||!dialog||!select||!article||!status||!popup||!popupTitle||!popupText||!popupClose)return null;
   let book=null,opening=0,popupTrigger=null,popupOrigin=null;
   function dismissPopup(restoreFocus){
     if(!popupTrigger)return;
@@ -828,8 +831,9 @@ export function bindOddballzHelp(doc,t,loadBook,retail=true){
     helpTrigger=trigger;
     const ticket=++opening;
     // USER.WINHELP opens a separate window. The underlying playpen keeps ticking.
+    // The article holds the focus while the topic list (disabled until the book is read) cannot.
     if(!dialog.open)dialog.show();
-    close.focus();
+    article.focus();
     if(!book){
       loadingTicket=ticket;
       status.textContent=t('oddballz.help.loading');
@@ -847,7 +851,7 @@ export function bindOddballzHelp(doc,t,loadBook,retail=true){
     }
     select.selectedIndex=0;render();
     // The modeless reader can finish loading after the player focuses the stage or a different window.
-    if(doc.activeElement===close)select.focus();
+    if(doc.activeElement===article)select.focus();
   }
   menu.addEventListener('click',()=>show(menu));
   const startupHelp=doc.getElementById('oddballz-startup-help');
@@ -858,7 +862,6 @@ export function bindOddballzHelp(doc,t,loadBook,retail=true){
     const trigger=doc.getElementById(id);
     if(trigger){trigger.hidden=false;trigger.addEventListener('click',()=>show(trigger));}
   }
-  close.addEventListener('click',()=>dialog.close());
   dialog.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&!event.defaultPrevented){
       event.preventDefault();if(popupTrigger)dismissPopup(true);else dialog.close();
@@ -2062,13 +2065,21 @@ export function manageOddballzDialogs(doc){
 // The game page's own parts for a document: the frame (shared/browser-game-page.js, filling the browser window) with
 // the game window in its game area, the notices over the game, and the failure window (shared/browser-crash-dialog.js, with the
 // report as text to copy by hand: Oddballz sends no report, so the window's Copy, Download and Send buttons are left out).
+// recovered(error, where): an error the page went on after (port addition) opens that window's calm form, with its X
+// and the same report to copy by hand, under the shared rules (shared/browser-recovered-errors.js: once for each kind
+// of error, one at a time, never over the failure window, which closes it).
 function createOddballzPageFrame(doc,t,win){
  const frame=createBrowserGameFrame(doc,{t,gameLabel:t('oddballz.windowTitle.empty'),icon:'/oddballz/icons/icon-192.png',fill:true}),game=doc.getElementById('oddballz-window');
  frame.workspace.append(game);game.hidden=false;frame.page.append(frame.viewport);doc.body.prepend(frame.page);
  const notices=createBrowserGameStatus({status:doc.createElement('p'),viewport:frame.viewport});notices.hide();
  let crash=null;
- return{...frame,notice:notices.show,
+ const recovered=createBrowserRecoveredErrors({document:doc,open:error=>{
+  const calm=createBrowserCrashDialog({document:doc,t,area:frame.workspace,calm:true});
+  for(const button of [calm.copy,calm.download,calm.send])button.hidden=true;
+  calm.show({text:oddballzFailureReport(win,error)},t('oddballz.recovered',{reason:String(error?.message??error)}));return calm;}});
+ return{...frame,notice:notices.show,recovered:recovered.report,
   fail(error,text){
+   recovered.close();
    crash??=createBrowserCrashDialog({document:doc,t,area:frame.workspace,reload:()=>win.location.reload()});
    for(const button of [crash.copy,crash.download,crash.send])button.hidden=true;
    crash.show({text:oddballzFailureReport(win,error)},text);
@@ -2119,6 +2130,13 @@ export async function mountOddballzPage(doc,options={}){
  const frame=options.frame??createOddballzPageFrame(doc,t,win),{start,progress,label,overlay}=frame;
  oddballzNotices.set(doc,frame.notice);
  let phase='idle';
+ // An uncaught error outside the playpen's own updates (those stop it: onFailure below) leaves the page running: the
+ // failure window's calm form says it (frame.recovered). An error event without an error (the browser's ResizeObserver
+ // loop notice, a script of another origin) has nothing to report.
+ if(typeof win?.addEventListener==='function'){
+  win.addEventListener('error',event=>{if(event.error!=null&&phase!=='failed')frame.recovered?.(event.error,'page error');});
+  win.addEventListener('unhandledrejection',event=>{if(phase!=='failed')frame.recovered?.(event.reason,'unhandled rejection');});
+ }
  const controls=()=>{start.hidden=start.disabled=phase!=='idle';overlay.style.display=start.hidden&&progress.hidden?'none':'flex';};
  const showProgress=text=>{label.textContent=text;progress.hidden=false;controls();};
  async function launch(event){

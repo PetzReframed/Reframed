@@ -213,6 +213,16 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(response.status, 200)
             self.assertEqual(json.load(response)["version"], 1)
             self.assertEqual(response.headers["Cache-Control"], "no-store")
+        # The Help window's own pages: their list, and each page it names.
+        with self.fetch("/content/help/contents.json") as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            pages = json.load(response)["pages"]
+        for name in pages:
+            with self.fetch(f"/content/help/{name}.md") as response:
+                self.assertEqual(response.status, 200, name)
+                self.assertIn("text/markdown", response.headers["Content-Type"])
+                self.assertTrue(response.read().decode().startswith("# "), name)
         # The Welcome page combines dated notes live; edits show after a reload.
         with self.fetch("/content/changelog.json") as response:
             self.assertEqual(response.status, 200)
@@ -223,13 +233,16 @@ class ServerTests(unittest.TestCase):
             content = Path(directory) / "content"
             content.mkdir()
             page = content / "extra-guide.md"
+            (content / "help").mkdir()
             for text in ("# First revision", "# Edited without a server restart"):
-                page.write_text(text, encoding="utf-8")
-                with self.fetch("/content/extra-guide.md") as response:
-                    self.assertEqual(response.status, 200)
-                    self.assertEqual(response.read().decode(), text)
-                    self.assertIn("text/markdown", response.headers["Content-Type"])
-            for path in ("/content/missing.md", "/content/../outside.md", "/content/%2e%2e/outside.md", "/content/private.json"):
+                page.write_text(text, encoding="utf-8"); (content / "help" / "extra-guide.md").write_text(text, encoding="utf-8")
+                for path in ("/content/extra-guide.md", "/content/help/extra-guide.md"):
+                    with self.fetch(path) as response:
+                        self.assertEqual(response.status, 200, path)
+                        self.assertEqual(response.read().decode(), text)
+                        self.assertIn("text/markdown", response.headers["Content-Type"])
+            for path in ("/content/missing.md", "/content/../outside.md", "/content/%2e%2e/outside.md", "/content/private.json",
+                         "/content/help/missing.md", "/content/help/../outside.md", "/content/help/%2e%2e/outside.md", "/content/help/sub/x.md", "/content/other/x.md"):
                 with self.fetch(path) as response:
                     self.assertEqual(response.status, 404, path)
 

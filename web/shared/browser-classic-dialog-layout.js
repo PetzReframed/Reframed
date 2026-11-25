@@ -9,6 +9,7 @@
 // elements, placed where the original template puts them; the page keeps their
 // listeners, so what each control does is unchanged.
 import {installClassicDialogStyle,classicDialogFrame,classicDialogFont,classicLabel,browserCaptionMove} from './browser-classic-dialog-style.js';
+import {browserWindowGrip} from './browser-window-resize.js';
 
 // Dialog units to pixels: a horizontal unit is a quarter of the font's base
 // width and a vertical unit an eighth of its base height (MapDialogRect). A face
@@ -210,7 +211,9 @@ export function layoutClassicDialog(dialog,template,{id=null,heading=null,client
 // element; buttons, combos, edits and panes (white sunken reading areas) are
 // the page's elements that take the classic look. On a phone (below 1056
 // pixels) it has 16-pixel text and 44-pixel buttons, as the port's pickers have.
-export function classicFlowDialog(dialog,{heading=null,title='',closeLabel='Close window',buttons=[],combos=[],edits=[],panes=[],width=null}={}){
+// resizable: a reading window (Oddballz's Help) has the port windows' size grip (browser-window-resize.js); a
+// question or a notice keeps its size, as a message box does.
+export function classicFlowDialog(dialog,{heading=null,title='',closeLabel='Close window',buttons=[],combos=[],edits=[],panes=[],width=null,resizable=false}={}){
  const doc=dialog.ownerDocument;if(states.has(dialog))return states.get(dialog);
  installClassicDialogStyle(doc);installPageDialogStyle(doc);
  const bar=doc.createElement('div'),close=doc.createElement('button'),caption=heading??doc.createElement('span'),body=doc.createElement('div');
@@ -221,5 +224,6 @@ export function classicFlowDialog(dialog,{heading=null,title='',closeLabel='Clos
  for(const node of buttons)node.classList.add('nd-push');for(const node of combos)node.classList.add('nd-combo');
  for(const node of edits)node.classList.add('nd-edit','nd-sunken');for(const node of panes)node.classList.add('nd-sunken','nd-scroll','nd-pane');
  close.addEventListener('click',()=>requestCancel(dialog));browserCaptionMove(bar,dialog,{area:()=>doc.documentElement,buttons:[close]});
+ if(resizable)browserWindowGrip(dialog,{area:()=>doc.documentElement});
  const state={dialog,title:bar,caption,close,body};states.set(dialog,state);return state;
 }

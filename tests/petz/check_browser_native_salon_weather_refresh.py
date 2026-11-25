@@ -113,7 +113,7 @@ def child(a):
      s.page.wait_for_timeout(100)
     assert capture,'No committed active-weather checkpoint observed'
     menu(s.page,'^Debug Options');panel=s.page.locator('[data-browser-options="debug"]');panel.wait_for(state='visible')
-    panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close',exact=True).click()
+    panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close window',exact=True).click()
     stable=s.tick();s.page.wait_for_timeout(250);assert s.tick()==stable,'Public Pause did not hold tick'
     capture=native(s.page,"(R,C,G)=>G.__salonRefreshCommitted??null")
     assert_checkpoint(capture);e['committed']=capture

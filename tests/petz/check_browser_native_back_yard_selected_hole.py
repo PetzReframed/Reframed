@@ -35,7 +35,7 @@ def debug(session,label):
     session.poll("()=>document.querySelector('[data-browser-options=debug] [role=dialog]')?.getAttribute('aria-busy')==='false'")
     panel.get_by_role('button',name=label,exact=True).click()
     session.poll("()=>document.querySelector('[data-browser-options=debug] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-    panel.get_by_role('button',name='Close',exact=True).click();panel.wait_for(state='detached')
+    panel.get_by_role('button',name='Close window',exact=True).click();panel.wait_for(state='detached')
     assert native(page,'R=>R.debugOptions.status().paused')==(label=='Pause')
 
 def close_case(session):

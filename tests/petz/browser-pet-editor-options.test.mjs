@@ -14,13 +14,13 @@ const ROWS=Object.freeze([
  // A file of the folder that is not this game's pet (no roster row): not offered.
  {file:ADOPTION_NAMES.thirdAdopted+'.pet',size:100,name:ADOPTION_NAMES.thirdAdopted,breed:'',kind:'cat',place:null,id:null,leave:false},
 ]);
-function service({ready=true,busy=false,allowed=true,make=async()=>({name:TEST_PETS.newCalico.breed,bytes:BYTES})}={}){
+function service({ready=true,busy=false,allowed=true,make=async()=>({name:TEST_PETS.newCalico.breed,bytes:BYTES}),adopt=async request=>({name:request.name}),replace=async request=>({bytes:request.bytes})}={}){
  const runs=[],listed=[],reads=[];
  const preview={breeds:()=>PREVIEW_BREEDS.map(row=>({...row})),read:(id,request)=>{reads.push([id,request]);
   return id!==PREVIEW_BREEDS[0].id?null:{breed:{...PREVIEW_BREEDS[0]},module:request.module?BYTES.slice():null,
    resources:request.resources.map(({type,name})=>({type,name,bytes:[null,BYTES.slice(),null]}))};}};
  const options=createBrowserPetEditorOptions({runtimeSnapshot:()=>({state:ready?'initialized':'starting',phase:2}),isBusy:()=>busy,allowed:()=>allowed,
-  run:async operation=>{runs.push('run');return operation();},tool:{breeds:()=>BREEDS.map(row=>({...row})),make},pets:async()=>{listed.push('list');return ROWS;},preview});
+  run:async operation=>{runs.push('run');return operation();},tool:{breeds:()=>BREEDS.map(row=>({...row})),make,adopt,replace},pets:async()=>{listed.push('list');return ROWS;},preview});
  return{options,runs,listed,reads};
 }
 
@@ -70,4 +70,27 @@ test('the preview lists the game\'s breeds and reads its resources at once, with
   {breed:id,resources:[{type:'BMP',name:'a\\b'}]},{breed:id,resources:[{type:'BMP',name:''}]},{breed:id,path:'x'}])
   assert.throws(()=>f.options.preview(bad),TypeError,JSON.stringify(bad));
  assert.throws(()=>service({allowed:false}).options.preview(),/disabled/);
+});
+
+// Put back into the game: the copy's bytes (and a template's name) are checked and copied before the request queues;
+// the tool's answer travels under its own key, a refusal as data, any other error thrown.
+test('Put back requests are checked and copied before they queue, and answer adopted, replaced or refused',async()=>{
+ const asked=[],f=service({adopt:async request=>{asked.push(['adopt',request]);return{name:request.name};},replace:async request=>{asked.push(['replace',request]);return{bytes:request.bytes};}});
+ for(const bad of [null,[],{},{bytes:[1,2]},{bytes:new Uint8Array(0)},{name:ADOPTION_NAMES.adopted},{name:7,bytes:BYTES},{name:'x'.repeat(1025),bytes:BYTES},{name:ADOPTION_NAMES.adopted,bytes:BYTES,file:'x'}])
+  assert.throws(()=>f.options.adopt(bad),TypeError,JSON.stringify(bad));
+ for(const bad of [null,{},{bytes:'x'},{bytes:BYTES,name:ADOPTION_NAMES.adopted}])assert.throws(()=>f.options.replace(bad),TypeError,JSON.stringify(bad));
+ assert.deepEqual(f.runs,[],'nothing queued');
+ const bytes=BYTES.slice(),adopted=f.options.adopt({name:ADOPTION_NAMES.adopted,bytes});bytes[0]=0;
+ assert.deepEqual(await adopted,{ready:true,adopted:{name:ADOPTION_NAMES.adopted}});
+ assert.deepEqual([...asked[0][1].bytes],[...BYTES],'the tool gets a copy made before the request queued');
+ const replaced=await f.options.replace({bytes:BYTES});
+ assert.deepEqual(replaced.ready,true);assert.deepEqual([...replaced.replaced.bytes],[...BYTES]);assert.notEqual(replaced.replaced.bytes,BYTES);
+ assert.deepEqual(f.runs,['run','run'],'each runs at the exclusive boundary');
+ const refusing=service({adopt:async()=>{throw Object.assign(Error('Editor: nameTaken'),{petEditorCode:'nameTaken',petEditorArgs:{name:ADOPTION_NAMES.adopted}});},replace:async()=>{throw Object.assign(Error('Editor: load'),{petEditorCode:'load',petEditorArgs:{}});}});
+ assert.deepEqual(await refusing.options.adopt({name:ADOPTION_NAMES.adopted,bytes:BYTES}),{ready:true,refused:{code:'nameTaken',args:{name:ADOPTION_NAMES.adopted}}});
+ assert.deepEqual(await refusing.options.replace({bytes:BYTES}),{ready:true,refused:{code:'load',args:{}}});
+ assert.deepEqual(await service({ready:false}).options.replace({bytes:BYTES}),{ready:false,refused:{code:'start',args:{}}});
+ assert.deepEqual(await service({busy:true}).options.adopt({name:ADOPTION_NAMES.adopted,bytes:BYTES}),{ready:false,busy:true});
+ await assert.rejects(service({replace:async()=>{throw Error('native failure');}}).options.replace({bytes:BYTES}),/native failure/);
+ assert.throws(()=>createBrowserPetEditorOptions({runtimeSnapshot:()=>null,run:async()=>{},pets:async()=>[],tool:{breeds:()=>[],make:async()=>null},preview:{breeds:()=>[],read:()=>null}}),TypeError,'the tool must bring its write-back');
 });

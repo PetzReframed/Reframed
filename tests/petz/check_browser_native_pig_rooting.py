@@ -65,7 +65,7 @@ def child(a):
     e['status']=state;break
   e['observation']=native(s.page,CALL,'snapshot');e['status']=final_status(e['status'],e['observation']);save('natural-window-ended')
   if e['status']=='behavior-observed':
-   menu(s.page,'^Debug Options');panel=s.page.locator('[data-browser-options=debug]');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close',exact=True).click()
+   menu(s.page,'^Debug Options');panel=s.page.locator('[data-browser-options=debug]');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close window',exact=True).click()
    end=time.monotonic()+10
    while time.monotonic()<end:
     status=native(s.page,'R=>R.debugOptions.status()')

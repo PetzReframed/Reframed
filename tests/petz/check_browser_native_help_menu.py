@@ -25,10 +25,13 @@ PETZ_SKIP_PREGAME starts the page in the Adoption Center.
   topic's middle (Web Menu), Back, >>, the Index, Find (a typed word's
   matching words and topics, Display), Print (Options > Print Topic... and a
   book's Print..., checked under the print medium) and Close. HELP_FORCEFILE
-  shows the Help Topics dialog alone, on the tab last used. The port's Help
-  page (web/content/help.md) is the first Contents entry and an Index keyword,
-  drawn with the fonts of the original topics. The game keeps running while
-  it is open, as beside WinHelp.
+  shows the Help Topics dialog alone, on the tab last used. The port's own
+  pages (web/content/help, in the order of its contents.json) are the first
+  Contents book, each an Index keyword and found by Find, and << and >> browse
+  them in that order. A port page is drawn with the original topics' styles:
+  its title band (the non-scrolling region) and its note ("Note: ...") have the
+  background, fonts, colour and indent of Petz Door's. The game keeps running
+  while it is open, as beside WinHelp.
 - Help > How To Order... (0x4e35 -> DoIntroExitDialogs(3, true, false) 419980)
   must show the Intro module's order page; OK ends it. Help > Startup
   Screens... (0x4e36 -> DoIntroExitDialogs(2, true, false)) must walk the
@@ -136,8 +139,16 @@ def menu_rows(page, top='Help'):
     return rows
 
 
+HELP_PAGES = Path(__file__).parents[2] / 'web' / 'content' / 'help'
+
+
+def port_pages():
+    """The port's own help pages, in the order of their Contents book."""
+    return json.loads((HELP_PAGES / 'contents.json').read_text(encoding='utf-8'))['pages']
+
+
 def port_title(name):
-    return (Path(__file__).parents[2] / 'web' / 'content' / name).read_text(encoding='utf-8').splitlines()[0].removeprefix('# ')
+    return (HELP_PAGES / f'{name}.md').read_text(encoding='utf-8').splitlines()[0].removeprefix('# ')
 
 
 def about_rows(strings):
@@ -169,6 +180,13 @@ def viewer_topic(viewer, help, title):
 
 # The computed font of a topic region's first text: family, size, weight and colour.
 FONT = "e=>{const s=getComputedStyle(e.querySelector('span'));return [s.fontFamily,s.fontSize,s.fontWeight,s.color];}"
+# The topic shown: its title band (the non-scrolling region: shown, its background, its text and the font of its
+# title) and its first note (the body's first text that starts with "Note:": font and colour, and its paragraph's
+# indent and spacing).
+BAND = """v=>{const h=v.querySelector('[data-help-region=nonScroll]'),f=e=>{const s=getComputedStyle(e);return[s.fontFamily,s.fontSize,s.fontWeight,s.color];};
+ const note=[...v.querySelectorAll('[data-help-region=body] span')].find(s=>s.textContent.startsWith('Note:')),p=note?.closest('p'),m=p?getComputedStyle(p):null;
+ return{shown:getComputedStyle(h).display!=='none',background:getComputedStyle(h).backgroundColor,title:h.textContent,titleFont:f(h.querySelector('span')),
+  note:note?f(note):null,noteParagraph:m?[m.marginLeft,m.marginRight,m.marginTop,m.textIndent]:null};}"""
 
 
 # The classic WinHelp look: two classic windows (topic and Help Topics) with classic close buttons, the
@@ -181,7 +199,7 @@ LOOK = """v=>{const t=v.querySelector('[data-help-topics=true]'),w=[...v.childre
 
 
 def port_topic(viewer, help, title, text=None):
-    """Open the port's Help page, the first topic of the open "Petz 5 Reframed" book in Help Topics Contents."""
+    """Open the port's first help page, the first topic of the open "Petz 5 Reframed" book in Help Topics Contents."""
     row = viewer.locator('[data-help-topics=true] [role=treeitem][data-help-row="Petz 5 Reframed"] + [role=group] > [role=treeitem]').first
     assert row.get_attribute('data-help-row') == title, row.get_attribute('data-help-row')
     row.dblclick()
@@ -195,8 +213,9 @@ def help_viewer(page, tick, help, label=r'^Help\.\.\.$'):
     help_menu(page, label)
     viewer = page.locator('[data-help-viewer=true]'); viewer.wait_for(state='visible', timeout=60000)
     panel = viewer.locator('[data-help-topics=true]'); panel.wait_for(state='visible', timeout=15000)
-    title = port_title('help.md')
-    books = ['Petz 5 Reframed', title, 'Petz 5 Original'] + [row['text'] for row in help['contents'] if row['topic'] is None]
+    titles = [port_title(name) for name in port_pages()]; title = titles[0]
+    # The port's pages are the open "Petz 5 Reframed" book, in its list's order, before the original's books.
+    books = ['Petz 5 Reframed', *titles, 'Petz 5 Original'] + [row['text'] for row in help['contents'] if row['topic'] is None]
     # HELP_FORCEFILE on a closed help file: the Help Topics dialog alone, on its Contents tab the first time.
     out = {'books': panel.locator('[role=treeitem]:visible').evaluate_all('rows=>rows.map(r=>r.dataset.helpRow)'), 'default': viewer.get_attribute('aria-label'),
            'topicWindow': topic_window(viewer), 'tab': selected_tab(panel), 'ticksWhileOpen': running(page, tick), 'modal': native(page, MODAL)}
@@ -206,12 +225,24 @@ def help_viewer(page, tick, help, label=r'^Help\.\.\.$'):
     assert out['look'] == {'topics': f"Help Topics: {help['title']}", 'windows': ['nd-window nd-frame3'] * 2, 'closes': ['nd-close'] * 2, 'tabs': ['Contents', 'Index', 'Find'],
                            'buttons': ['Display', 'Print...', 'Cancel'], 'printDisabled': True, 'icons': True, 'topic': help['title']}, out
     out['port'] = port_topic(viewer, help, title)
+    out['portBand'] = viewer.evaluate(BAND)
+    # >> goes on to the book's next page, << back to the first.
+    viewer.get_by_role('button', name='>>').click(); out['portNext'] = viewer_topic(viewer, help, titles[1])
+    viewer.get_by_role('button', name='<<').click(); out['portPrevious'] = viewer_topic(viewer, help, title)
+    # A port page is drawn in the original topics' styles: Petz Door's title band, note colour and note paragraph.
+    viewer.get_by_role('button', name='Help Topics').click()
+    contents_topic(panel, 'Navigating Petz 5 Using the Carrying Case', 'Petz Door')
+    viewer_topic(viewer, help, 'Petz Door')
+    out['originalBand'] = viewer.evaluate(BAND)
+    same = ('shown', 'background', 'titleFont', 'note', 'noteParagraph')
+    assert out['portBand']['title'] == title and out['portBand']['note'] and out['originalBand']['note'], out
+    assert {k: out['portBand'][k] for k in same} == {k: out['originalBand'][k] for k in same} and out['portBand']['shown'], out
     # The default topic (Welcome) gives the original heading and text fonts.
     viewer.get_by_role('button', name='Help Topics').click()
     contents_topic(panel, 'Getting Started', help['topics'][help['defaultTopic']]['title'])
     viewer_topic(viewer, help, help['topics'][help['defaultTopic']]['title'])
     welcome = {'header': viewer.locator('[data-help-region=nonScroll]').evaluate(FONT), 'body': viewer.locator('[data-help-region=body]').evaluate(FONT)}
-    assert [out['port']['header'], out['port']['body']] == [welcome['header'], welcome['body']] and 'Debug' in out['port']['text'], (out, welcome)
+    assert [out['port']['header'], out['port']['body']] == [welcome['header'], welcome['body']] and 'Note:' in out['port']['text'], (out, welcome)
     assert out['port']['bullets'] > 0 and out['port']['bulletsShown'] and out['port']['previous'], out
     viewer.get_by_role('button', name='Help Topics').click()
     panel.get_by_role('tab', name='Index').click()
@@ -284,7 +315,7 @@ def help_find(page, viewer, panel, help, port):
     panel.get_by_role('tab', name='Find').click()
     words, found = panel.get_by_label('Matching words'), panel.get_by_label('Topics found')
     found.wait_for(state='visible', timeout=15000)
-    titled = sum(1 for t in help['topics'] if t['title']) + 1  # the original titled topics and the port's page
+    titled = sum(1 for t in help['topics'] if t['title']) + len(port_pages())  # the original titled topics and the port's pages
     count = panel.locator('[data-help-find-count]')
     out['all'] = count.inner_text()
     out['status'] = panel.get_by_text('All words, Begin, Auto, Pause').count()
@@ -297,7 +328,7 @@ def help_find(page, viewer, panel, help, port):
     assert out['lastTab'] == 'Index' and out['all'] == f'{titled} Topics Found' and out['status'] == 1, out
     assert out['catnip']['topics'] == expected and expected and all(w.startswith('catnip') for w in out['catnip']['words']), (out, expected)
     assert out['catnip']['selected'] == len(out['catnip']['words']), out
-    entry.fill('debug')
+    entry.fill('reframed')  # a word of the port's first page (its title) that no original topic has
     page.wait_for_function("t=>[...document.querySelectorAll('[aria-label=\"Topics found\"] [role=option]')].some(r=>r.textContent===t)", arg=port, timeout=15000)
     out['port'] = found.locator('[role=option]').all_inner_texts()
     entry.fill('catnip')

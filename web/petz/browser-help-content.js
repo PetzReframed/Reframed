@@ -1,12 +1,15 @@
 import {classicPortPanel} from '../shared/browser-classic-dialog-style.js';
 import {createBrowserI18n} from '../shared/browser-i18n.js';
 // Editable Help and About (port addition). web/content/help-menu.json lists the
-// Help menu rows. The page of the Help action (20020, help.md) becomes one
-// extra topic of the original help window (browser-help-viewer.js), drawn like
-// the converted Petz5.hlp topics; the page of the About action (20024,
-// about.md) is a box above the original About Petz 5 dialog (dialog 129).
-// Both pages are reread each time their window opens.
-const PAGE=/^[a-z0-9]+(?:-[a-z0-9]+)*\.md$/,KEY=/^[a-z][a-z0-9_]*$/;
+// Help menu rows; the page of the About action (20024, about.md) is a box above
+// the original About Petz 5 dialog (dialog 129). The port's own help pages are
+// web/content/help/<name>.md, listed in Contents order by
+// web/content/help/contents.json (loadBrowserHelpPages): each becomes one more
+// topic of the original help window (browser-help-viewer.js), drawn with the
+// styles of the converted Petz5.hlp topics (browserHelpPortTopic). A page the
+// Help action's row names (20020, as earlier menus name help.md) is one more,
+// before them. Every page is reread each time its window opens.
+const PAGE=/^[a-z0-9]+(?:-[a-z0-9]+)*\.md$/,NAME=/^[a-z0-9]+(?:-[a-z0-9]+)*$/,KEY=/^[a-z][a-z0-9_]*$/;
 const NATIVE=new Set([20020,20021,20022,20024,20025]),HELP=20020,ABOUT=20024;
 function external(value){if(typeof value!=='string'||!/^https?:\/\//i.test(value))return false;try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password;}catch{return false;}}
 // A row is a separator, a url, or a nativeCommand; a page goes with the Help or
@@ -57,11 +60,30 @@ export async function loadBrowserHelpMenu(fetchImpl=globalThis.fetch){
  if(!response.ok)throw Error(`Help menu could not be loaded (HTTP ${response.status}).`);
  return validateBrowserHelpMenu(await response.json());
 }
-export async function loadBrowserHelpPage(page,fetchImpl=globalThis.fetch){
- if(!PAGE.test(page))throw TypeError('Help page must be a lowercase Markdown basename.');
- const response=await fetchImpl(`/content/${page}`,{cache:'no-store'});
+async function readText(path,fetchImpl){
+ const response=await fetchImpl(path,{cache:'no-store'});
  if(!response.ok)throw Error(`HTTP ${response.status}`);
  return response.text();
+}
+export async function loadBrowserHelpPage(page,fetchImpl=globalThis.fetch){
+ if(!PAGE.test(page))throw TypeError('Help page must be a lowercase Markdown basename.');
+ return readText(`/content/${page}`,fetchImpl);
+}
+// The port's help pages: contents.json is {"version": 1, "pages": [...]}, the names of the pages in the order of their
+// Contents book; a name is lowercase letters and digits in words joined by single hyphens, its page help/<name>.md.
+export function validateBrowserHelpPages(value){
+ if(!value||value.version!==1||!Array.isArray(value.pages))throw TypeError('Help pages require version 1 and a pages array.');
+ const names=new Set();
+ for(const name of value.pages){if(typeof name!=='string'||!NAME.test(name)||names.has(name))throw TypeError('Help pages must have unique lowercase names such as breed-tool.');names.add(name);}
+ return Object.freeze([...names]);
+}
+// [{name, source}]: each page's text, or the error that kept it from loading. A list that cannot be read is one page,
+// named contents, whose topic says why.
+export async function loadBrowserHelpPages(fetchImpl=globalThis.fetch){
+ let names;
+ try{names=validateBrowserHelpPages(JSON.parse(await readText('/content/help/contents.json',fetchImpl)));}
+ catch(error){return [{name:'contents',source:error}];}
+ return Promise.all(names.map(async name=>({name,source:await readText(`/content/help/${name}.md`,fetchImpl).catch(error=>error)})));
 }
 
 // Deliberately small Markdown subset: headings, paragraphs, flat lists, fenced
@@ -107,33 +129,53 @@ const plain=list=>list.map(x=>x.text).join('');
 // The page's first top-level heading is its title.
 function titled(source){const all=blocks(source),at=all.findIndex(b=>b.type==='heading'&&b.level===1);return at<0?{title:null,rest:all}:{title:plain(all[at].inlines),rest:all.filter((_,i)=>i!==at)};}
 
-// Help: the page as one more topic of the converted help file, with the fonts
-// and paragraph metrics of its own topics: the title as the default topic's
-// non-scrolling heading, paragraphs as its body text, subheadings as its bold
-// subheadings, list entries as its bulleted steps (bullet picture, then a tab
-// to the first stop), and links as its www.petz.com link (JumpHtml macro).
-export function browserHelpPortTopic(source,help,page){
- const fonts=help.fonts,model=help.topics[help.defaultTopic],text=list=>list.flatMap(p=>p.runs).find(r=>r.t==='text');
- const titleParagraph=model.nonScroll.find(p=>text([p]))??model.body[0],bodyParagraph=model.body.find(p=>text([p]))??titleParagraph;
- const bulleted=help.topics.flatMap(t=>t.body).find(p=>p.runs[0]?.t==='image'&&p.runs.some(r=>r.t==='tab'));
+// The styles of the converted topics, each taken from the first paragraph of its kind in the file: the title band
+// (the default topic's non-scrolling region), body text and the empty paragraphs between blocks (the default topic's
+// first text paragraph), a heading (a body paragraph that starts in the title band's font, as "Putting Your Petz
+// Away" in Petz Door), a numbered step ("1.", then a tab), a bullet row (the bullet picture, then a tab) and a note
+// (a paragraph that starts with "Note:", in the note colour). A kind the file does not have (null) is drawn as text.
+function originalStyles(help){
+ const lead=runs=>runs.find(r=>r.t==='text'),model=help.topics[help.defaultTopic];
+ const title=model.nonScroll.find(p=>lead(p.runs))??model.body.find(p=>lead(p.runs)),text=model.body.find(p=>lead(p.runs))??title;
+ const all=help.topics.flatMap(t=>t.body),first=test=>all.find(p=>p.runs.length&&test(p.runs))??null;
+ return{title,text,
+  heading:first(runs=>lead(runs)?.font===lead(title.runs).font),
+  step:first(([number,tab])=>number.t==='text'&&/^\d+\.$/.test(number.text)&&tab?.t==='tab'),
+  bullet:first(([picture,...more])=>picture.t==='image'&&more.some(r=>r.t==='tab')),
+  note:first(runs=>/^Note:/.test(lead(runs)?.text??''))};
+}
+// Help: a page as one more topic of the converted help file, drawn with the styles of the file's own topics
+// (originalStyles) and laid out as those topics are: the title in the title band, then an empty paragraph before the
+// text and after each paragraph, heading, list and note, none between the rows of a list. A heading ("## Keeping a
+// Copy of Your Petz") is drawn as the topics' headings, a numbered list as their numbered steps, a bulleted list as
+// their bullet rows and a paragraph that starts with "Note:" as their notes. Bold and italic text take the body
+// font's bold and italic forms, and a link to a web address is a JumpHtml link, as the default topic's www.petz.com
+// link is. name: the page's name, by which a window's Help button opens it, and the title of a page without one.
+export function browserHelpPortTopic(source,help,name){
+ const fonts=help.fonts,style=originalStyles(help),font=p=>p.runs.find(r=>r.t==='text')?.font??0,body=font(style.text);
  const metrics=p=>({align:p.align,spaceAbove:p.spaceAbove,spaceBelow:p.spaceBelow,leftIndent:p.leftIndent,rightIndent:p.rightIndent,firstIndent:p.firstIndent,tabs:[...p.tabs]});
- const heading=text(model.nonScroll)?.font??0,body=text(model.body)?.font??0;
  const variant=change=>{const want={...fonts[body],...change};let i=fonts.findIndex(f=>Object.keys(want).every(k=>f[k]===want[k]));if(i<0){i=fonts.length;fonts.push(want);}return i;};
  const fontOf={text:body,code:body,strong:variant({bold:true}),em:variant({italic:true})},link=variant({underline:true,color:'#0000ff'});
- const runs=(list,base=body)=>list.map(x=>x.t==='link'?{t:'link',kind:'macro',topic:null,macro:`JumpHtml(\`${x.url}')`,runs:[{t:'text',text:x.text,font:link}],anchor:null}:{t:'text',text:x.text,font:x.t==='text'&&base!==body?base:fontOf[x.t]});
- const paragraph=(p,list)=>({...metrics(p),runs:list});
+ // base: the one font of a heading's or a note's text.
+ const runs=(list,base=null)=>list.map(x=>x.t==='link'?{t:'link',kind:'macro',topic:null,macro:`JumpHtml(\`${x.url}')`,runs:[{t:'text',text:x.text,font:link}],anchor:null}:{t:'text',text:x.text,font:base??fontOf[x.t]});
+ const paragraph=(p,list)=>({...metrics(p),runs:list}),blank=()=>paragraph(style.text,[]);
  let {title,rest}=typeof source==='string'?titled(source):{title:null,rest:[{type:'paragraph',inlines:[{t:'text',text:`This page could not be loaded (${source?.message??source}).`}]}]};
- title??=page.replace(/\.md$/,'');
- const out=rest.map(b=>{
-  if(b.type==='heading')return paragraph(titleParagraph,runs(b.inlines,fontOf.strong));
-  if(b.type==='code')return paragraph(bodyParagraph,[{t:'text',text:b.text,font:body}]);
-  if(b.type==='item'){
-   const mark=b.ordered?{t:'text',text:`${b.number}.`,font:body}:bulleted?{...bulleted.runs[0]}:{t:'text',text:'•',font:body};
-   return paragraph(bulleted??bodyParagraph,[mark,{t:'tab'},...runs(b.inlines)]);
+ title??=name;
+ const out=[blank()];
+ rest.forEach((b,at)=>{
+  if(b.type==='heading')out.push(style.heading?paragraph(style.heading,runs(b.inlines,font(style.heading))):paragraph(style.text,runs(b.inlines)));
+  else if(b.type==='code')out.push(paragraph(style.text,[{t:'text',text:b.text,font:body}]));
+  else if(b.type==='item'){
+   // A step: its number in the steps' font, then a tab. A bullet row: the topics' own bullet picture and tab.
+   const model=b.ordered?style.step:style.bullet;
+   const mark=!model?[{t:'text',text:b.ordered?`${b.number}.`:'•',font:body},{t:'tab'}]:b.ordered?[{t:'text',text:`${b.number}.`,font:font(model)},{t:'tab'}]:model.runs.slice(0,model.runs.findIndex(r=>r.t==='tab')+1).map(r=>({...r}));
+   out.push(paragraph(model??style.text,[...mark,...runs(b.inlines)]));
   }
-  return paragraph(bodyParagraph,runs(b.inlines));
+  else if(style.note&&/^Note:/.test(plain(b.inlines)))out.push(paragraph(style.note,runs(b.inlines,font(style.note))));
+  else out.push(paragraph(style.text,runs(b.inlines)));
+  const next=rest[at+1];if(!(b.type==='item'&&next?.type==='item'&&next.ordered===b.ordered))out.push(blank());
  });
- return {title,offset:null,prev:null,next:null,nonScroll:[paragraph(titleParagraph,[{t:'text',text:title,font:heading}])],body:out};
+ return {name,title,offset:null,prev:null,next:null,nonScroll:[paragraph(style.title,[{t:'text',text:title,font:font(style.title)}])],body:out};
 }
 
 // About: the About Petz 5 window (dialog 129) becomes two classic group boxes,
@@ -232,7 +274,7 @@ export function createBrowserLicenceDialog({container,installedMods=null,i18n=cr
  function close(){revision++;if(!active)return;const {overlay,previous,pendingCredits}=active;active=null;pendingCredits?.abort();overlay.remove();if(previous?.isConnected)previous.focus();}
  async function open(page='licence.md'){
   if(!PAGE.test(page))throw TypeError('Licence page must be a lowercase Markdown basename.');
-  close();const current=revision,previous=doc.activeElement,overlay=doc.createElement('div'),{dialog,body}=classicPortPanel(doc,t('licence.title'),close,t('dialog.closeWindow'));installLicenceStyle(doc);
+  close();const current=revision,previous=doc.activeElement,overlay=doc.createElement('div'),{dialog,body}=classicPortPanel(doc,t('licence.title'),close,t('dialog.closeWindow'),{resizable:false});installLicenceStyle(doc); //About's size, as About
   overlay.dataset.licence='true';Object.assign(overlay.style,{position:'absolute',inset:'0',zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'8px',boxSizing:'border-box'});
   dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',t('licence.title'));dialog.tabIndex=-1;Object.assign(dialog.style,{width:'438px',height:'429px'});
   Object.assign(body.style,{display:'flex',flexDirection:'column',overflow:'hidden',padding:'0'});

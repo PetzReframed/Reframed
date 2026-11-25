@@ -2,7 +2,9 @@
 // Presentation FPS is in General Options (browser-general-options-extension.js).
 // The panel window and Sound Options are web/shared/browser-options-panels.js's, which Oddballz uses too; this
 // module gives it Petz 5's sound categories and its own panels: Keybind, Hosts, Behavior, Cheat and Debug Options,
-// and the Tools menu's Breed and Editor windows.
+// and the Tools menu's Breed and Editor windows. help(page, dialog): the page's Help; Keybind, Behavior, Cheat, Breed
+// and Editor have a Help button that opens their own page of it (web/content/help/keybind-options.md,
+// behavior-options.md, cheat-options.md, breed-tool.md and pet-editor.md), where their explanations are.
 import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {createBrowserOptionsPanels as createOptionsPanels} from '../shared/browser-options-panels.js';
 import {buildBrowserHostPanel} from './browser-host-options.js';
@@ -12,7 +14,7 @@ import {buildBrowserBehaviorPanel} from './browser-behavior-panel.js';
 import {buildBrowserBreedPanel} from './browser-breed-panel.js';
 import {buildBrowserPetEditorPanel} from './browser-pet-editor-panel.js';
 import {BROWSER_KEYBIND_ACTIONS,BROWSER_KEYBIND_CODES,BROWSER_KEYBIND_DEFAULTS} from './browser-keybind-settings.js';
-export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,behavior,breed,editor,keybinds,i18n=createBrowserI18n(),reset,onError}={}){
+export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,behavior,breed,editor,keybinds,i18n=createBrowserI18n(),reset,onError,help=null}={}){
  const {t}=i18n;let hostWrites=Promise.resolve(),keybindWrites=Promise.resolve(),behaviorWrites=Promise.resolve();
  const panels={
   keybind:{title:()=>t('keybinds.title'),async build(p,{node,button,run,enabled,footer,close,isActive}){
@@ -41,12 +43,12 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
     return restoring.then(()=>close(),error=>{restoring=null;if(isActive()){p.busy=false;p.error.textContent=String(error?.message??error);enabled(p);try{onError?.(error);}catch{}}});
    };
    p.keep=()=>{if(!p.busy&&!restoring)void close();};
-   footer(p,{cancel:true,keepLabel:t('keybinds.close'),cancelLabel:t('keybinds.cancel')});
+   footer(p,{cancel:true,cancelLabel:t('keybinds.cancel'),help:'keybind-options'}); //the caption's X and Escape keep (p.keep)
    await run(p,async()=>{await keybindWrites;const value=await keybinds.snapshot();if(!isActive())return;initial={...value};values={...value};show();});
   }},
   debug:{title:()=>t('debug.title'),async build(p,{node,button,input,run,enabled,footer,isActive}){
    const doc=container.ownerDocument;
-   const summary=node('p'),actions=node('div'),diagnostics=node('textarea');Object.assign(actions.style,{display:'flex',flexWrap:'wrap',gap:'6px'});diagnostics.readOnly=true;diagnostics.className='nd-edit nd-sunken nd-scroll';diagnostics.setAttribute('aria-label',t('debug.diagnostics'));Object.assign(diagnostics.style,{boxSizing:'border-box',width:'100%',height:'170px',marginTop:'10px',font:'12px monospace'});p.body.appendChild(summary);p.body.appendChild(actions);
+   const summary=node('p'),actions=node('div'),diagnostics=node('textarea');Object.assign(actions.style,{display:'flex',flexWrap:'wrap',gap:'6px'});diagnostics.readOnly=true;diagnostics.dataset.windowGrow='true';diagnostics.className='nd-edit nd-sunken nd-scroll';diagnostics.setAttribute('aria-label',t('debug.diagnostics'));Object.assign(diagnostics.style,{boxSizing:'border-box',width:'100%',height:'170px',marginTop:'10px',font:'12px monospace'});p.body.appendChild(summary);p.body.appendChild(actions);
    const refresh=async()=>{const state=await debug.status(),text=await debug.diagnosticsText();if(!isActive())return;p.status=state;const label=t(state.ready?(state.running?'debug.running':'debug.paused'):'debug.notReady');summary.textContent=state.runtime?.tick===undefined?label:t('debug.stateTick',{state:label,tick:state.runtime.tick});diagnostics.value=String(text);};
    for(const [label,method,gate]of [['debug.pause','pause','canPause'],['debug.resume','resume','canResume'],['debug.step','step','canStep']])actions.appendChild(button(p,t(label),async()=>{await debug[method]();if(isActive())await refresh();},()=>Boolean(p.status?.[gate])));
    actions.appendChild(button(p,t('debug.refresh'),refresh));
@@ -59,7 +61,7 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
    p.body.appendChild(diagnostics);
    const resetLabel=node('label',t('debug.resetLabel')),scope=node('select');scope.setAttribute('aria-label',t('debug.resetScope'));scope.className='nd-combo';scope.style.maxWidth='100%';
    for(const [value,text]of [['',t('debug.resetChoose')],['rooms',t('debug.resetRooms')],['all',t('debug.resetAll')]]){const option=node('option',text);option.value=value;scope.appendChild(option);}scope.value='';resetLabel.appendChild(scope);p.body.appendChild(resetLabel);p.controls.push({element:scope,allowed:()=>true});scope.addEventListener('change',()=>enabled(p));
-   p.body.appendChild(button(p,t('debug.reset'),async()=>{await reset(scope.value);if(isActive())await refresh();},()=>['rooms','all'].includes(scope.value)));footer(p,{keepLabel:t('debug.close')});await run(p,refresh);
+   p.body.appendChild(button(p,t('debug.reset'),async()=>{await reset(scope.value);if(isActive())await refresh();},()=>['rooms','all'].includes(scope.value)));footer(p);await run(p,refresh);
   }},
   cheat:{title:()=>(cheats?.i18n??i18n).t('cheats.title'),closeLabel:()=>(cheats?.i18n??i18n).t('dialog.closeWindow'),async build(p,{node,button,input,run,enabled,footer,isActive}){
    await buildBrowserCheatPanel(p,{node,button,input,run,enabled,footer,isActive,cheats,i18n:cheats.i18n??i18n});
@@ -71,7 +73,7 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
   // Behavior Options (browser-behavior-panel.js): writes are queued one at a time, as Hosts Options' are.
   behavior:{title:()=>t('behavior.title'),async build(p,{node,footer,close,isActive}){
    const service={control:behavior.control,flush:()=>behaviorWrites,snapshot:async()=>{await behaviorWrites;return behavior.snapshot();},apply:value=>{const task=behaviorWrites.then(()=>behavior.apply(value));behaviorWrites=task.catch(()=>{});return task;}};
-   const loading=buildBrowserBehaviorPanel(p,{node,behavior:service,close,isActive,i18n});footer(p,{cancel:true,keepLabel:t('behavior.ok'),cancelLabel:t('behavior.cancel')});await loading;
+   const loading=buildBrowserBehaviorPanel(p,{node,behavior:service,close,isActive,i18n});footer(p,{cancel:true,keepLabel:t('behavior.ok'),cancelLabel:t('behavior.cancel'),help:'behavior-options'});await loading;
   }},
   // Tools > Breed (browser-breed-panel.js): nothing to put back, so the window just closes.
   breed:{title:()=>t('breed.title'),async build(p,{node,button,input,run,enabled,footer,isActive}){
@@ -82,5 +84,5 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
    await buildBrowserPetEditorPanel(p,{node,button,run,enabled,footer,isActive,editor,i18n});
   }},
  };
- return createOptionsPanels({container,sound,soundChannels:BROWSER_SOUND_CHANNELS,panels,i18n,onError});
+ return createOptionsPanels({container,sound,soundChannels:BROWSER_SOUND_CHANNELS,panels,i18n,onError,help});
 }

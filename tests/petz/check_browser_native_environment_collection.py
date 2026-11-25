@@ -57,7 +57,7 @@ try:
     page,errors,poll,tick=start(context,f'http://127.0.0.1:{server.server_port}',mode)
     menu(page,r'^Debug Options');page.get_by_role('button',name='Pause',exact=True).click()
     page.wait_for_function("entryModule.applicationSession.snapshot().application.loop.running===false")
-    page.get_by_role('dialog',name='Debug Options',exact=True).get_by_role('button',name='Close',exact=True).click()
+    page.get_by_role('dialog',name='Debug Options',exact=True).get_by_role('button',name='Close window',exact=True).click()
     if mode=='worker':
      cdp=browser.new_browser_cdp_session();messages={};seq=0
      cdp.on('Target.receivedMessageFromTarget',lambda e:messages.__setitem__(json.loads(e['message']).get('id'),json.loads(e['message'])))

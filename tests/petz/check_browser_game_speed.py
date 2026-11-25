@@ -93,7 +93,7 @@ def run(browser, origin, runtime):
         assert 'Paused' in debug.inner_text(), debug.inner_text()
         debug.get_by_role('button', name='Resume', exact=True).click()
         poll("()=>document.querySelector('[data-browser-options=debug] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-        debug.get_by_role('button', name='Close', exact=True).click(); debug.wait_for(state='detached')
+        debug.get_by_role('button', name='Close window', exact=True).click(); debug.wait_for(state='detached')
         out['resumedRows'] = rows(page); assert [r[1] for r in out['resumedRows']] == ['false', 'false', 'false', 'true'], out   # still 3x
         out['tps']['resumed3x'] = rate(); assert out['tps']['resumed3x'] >= (double * 0.95 if out['headroom'] else normal * 0.5), out
 
@@ -102,7 +102,7 @@ def run(browser, origin, runtime):
         poll("()=>document.querySelector('[data-browser-options=debug] [role=dialog]')?.getAttribute('aria-busy')==='false'")
         debug.get_by_role('button', name='Pause', exact=True).click()
         poll("()=>document.querySelector('[data-browser-options=debug] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-        debug.get_by_role('button', name='Close', exact=True).click(); debug.wait_for(state='detached')
+        debug.get_by_role('button', name='Close window', exact=True).click(); debug.wait_for(state='detached')
         out['debugPausedRows'] = rows(page); assert [r[1] for r in out['debugPausedRows']] == ['true', 'false', 'false', 'false'], out
         choose(page, 'normal'); until(lambda: native(page, DEBUG)['running'], page); page.wait_for_timeout(1500)
         out['tps']['normalAgain'] = rate(); assert out['tps']['normalAgain'] <= 22 and (not out['headroom'] or out['tps']['normalAgain'] >= 18), out

@@ -115,7 +115,7 @@ class Panel:
         self.settled(); tab = self.panel.get_by_role('tab', name='Rooms', exact=True); tab.click(); assert tab.get_attribute('aria-selected') == 'true'
         if group: self.group.wait_for(state='visible')
     def close(self):
-        if self.panel.count(): self.panel.get_by_role('button', name='Close', exact=True).last.click(); self.panel.wait_for(state='detached')
+        if self.panel.count(): self.panel.get_by_role('button', name='Close window', exact=True).last.click(); self.panel.wait_for(state='detached')
     def options(self): return self.select.evaluate("e=>[...e.options].map(o=>[o.value,o.textContent])")
     def why(self): return self.page.locator('#cheat-room-item-reason').inner_text()
     def alert(self): return self.panel.locator('[role=alert]').inner_text()
