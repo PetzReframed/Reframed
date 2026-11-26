@@ -64,8 +64,8 @@ and the pet stays. If the game
 cannot return the pet after the server stored it, the offer is withdrawn.
 
 **What travels with a shared pet.** The pet itself: its looks, genes, age,
-personality, history, family tree and saved picture, and **its name**, which it keeps
-(the adopting player can rename it afterwards). What the previous owner typed about
+personality, history, family tree and saved picture. The pet visits under its current
+name, and the adopting player can keep it or choose another name. What the previous owner typed about
 themselves does not travel. The copy the server stores has no owner name, an empty
 Petz Profile comment and no saved comment rows, and as the adopter of the pet and of
 every relative in its Family Tree the word "unknown", which is what the game itself
@@ -139,12 +139,10 @@ does. A short notice says how long it visits (`PETZ_REHOMING_VISIT_SECONDS`, one
 default). While it is out it behaves as any adoption pet: pet it, play with it, give it
 toys.
 
-- **Adopt:** Adopt Now runs the normal steps for it: the naming dialog, which shows the
-  pet's own name greyed (a rehomed pet keeps its name; rename it later with the Petz
-  Profile's Rename) and asks for the owner as for a new pet (the player's own name is
-  offered), then the pledge. A player who already has a pet of the same name (compared as
-  the naming dialog compares names, ignoring case) cannot meet it: the file is named after
-  the pet, so the list dialog asks them to rename their own pet first. Before the game registers and saves the pet,
+- **Adopt:** Adopt Now opens the naming dialog with the visitor's current name and the
+  player's remembered owner name. The player can keep or edit either field before the
+  pledge. Two pets can meet under the same name. When adopting, choose a name that
+  differs from every pet already in the roster, ignoring case. Before the game registers and saves the pet,
   the server must accept the adoption of the claim; if it does not (someone else has it
   now, the page lost the claim), the pet is treated as declined, walks back in, and the
   player is told "Someone has already adopted this pet." The adopted pet keeps its age,
@@ -577,6 +575,7 @@ with no second mother; the source check pins the call and its arguments.
 
 ## Bugs
 
+- [A rehomed pet could arrive with a different sex](bugs/port/rehomed-pet-sex-changed.md)
 - [The Case search button and field stayed over the Adoption Center](bugs/port/case-search-controls-stayed-over-the-adoption-center.md) (port): The search controls were not closed with the Case.
 - [The Case search button trailed the dragged Case](bugs/port/case-search-button-trailed-the-dragged-case.md) (port): The search button was not placed with the Case's frame.
 - [Part of the Case panel was drawn outside its sliding layer](../performance/bugs/port/case-panel-drawn-outside-its-sliding-layer.md) (port): Motion capture clipped without the native surface origin.

@@ -1096,7 +1096,6 @@
   "rehome.error.upload-limit": "You have offered as many petz as you can for today. Nothing was changed.",
   "rehome.error.adoption-limit": "You have adopted as many petz from other players as you can for today.",
   "rehome.error.visit-limit": "You have met as many petz from other players as you can for today.",
-  "rehome.error.name": "You already have a pet named {name}. A rehomed pet keeps its name, so rename your pet first (Petz Profile > Rename) to meet this one.",
   "rehome.error.name-blocked": "This pet's name contains a word that is not allowed in the name of a shared pet, so it was not offered to other players. Nothing was changed. Rename the pet first (Petz Profile > Rename), or return it without sharing.",
   "rehome.nameBlocked": "Another player cannot adopt {name}: the name contains a word that is not allowed in the name of a shared pet. Rename the pet first (Petz Profile > Rename), or clear the check box to return {name} without sharing.",
   "rehome.error.visitor": "Another pet is already visiting. Adopt it or send it back through the door first.",

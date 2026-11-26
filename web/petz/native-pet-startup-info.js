@@ -35,10 +35,12 @@ export function createNativePetStartupInfo(actor, world) {
     }
     if (!Number.isInteger(index) || index < -0x80000000 || index > 0x7fffffff) fail("signed breed index");
     if (index === -1) {
-      if (world?.initializePetStartupPetzInfo !== undefined) call("initializePetStartupPetzInfo", mode);
-      else createNativePetNewInfo(actor, world).initialize(mode);
-      const target = info();
-      target.field4c = loading.getSeed(record(target.field1414, "LnZ"));
+      if (!world.nativeAdoptionRehome?.startupDescriptor?.(actor)) {
+        if (world?.initializePetStartupPetzInfo !== undefined) call("initializePetStartupPetzInfo", mode);
+        else createNativePetNewInfo(actor, world).initialize(mode);
+        const target = info();
+        target.field4c = loading.getSeed(record(target.field1414, "LnZ"));
+      }
     } else {
       const rows = call("getPetLnzBreedRecords");
       const reference = record(state().field4b58, "PetzInfo reference");

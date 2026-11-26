@@ -20,11 +20,11 @@
 // as the Case binds a roster pet (4e37b0), and it takes a fresh adoption id
 // (getUniqueId(3000)) as 4ddfe0 gives every adoption pet. It walks in through the
 // Door, can be petted and played with, and is adopted with Adopt Now (naming
-// dialog showing its own name, which cannot be changed there, and asking for the
+// dialog offering its current name and asking for the
 // owner as usual, then the pledge); before Adopt Now completes it, the page must
 // have the server accept the adoption (adoptTask), or the pet is treated as
-// declined. A player who already has a pet of that name (the naming dialog's own
-// comparison; the file is named after the pet) cannot bring it out. A locked
+// declined. A visitor can share a roster pet's name until adoption, when the
+// naming dialog requires a unique name for the new pet file. A locked
 // Door (Shell +3f2, the lock on the Door) does not hold the visitor in State 13,
 // so it can always go back in; it already comes out through a locked Door.
 // Its age is kept: Adopt Now's Age 12 is for new pets. Like any adoption pet it is gone when it walks out through the Door
@@ -107,7 +107,7 @@ export const nativeVisitorGoingHome=pet=>pet.stateMachine?.field4===13||pet.exec
 export function createNativeAdoptionRehome(world,{policy,shared=false,visitSeconds=60,open=()=>{}}={}){
  const returns=!!policy&&!policy.hidden(NATIVE_ADOPTION_REHOME_CONTROL),adopts=!!policy&&shared&&!policy.hidden(NATIVE_ADOPTION_LOOKING_CONTROL);
  if(!returns&&!adopts)return null;
- const states=new WeakMap(),frames=createNativeFilmstripFrames(world);let textures=null,visitor=null;
+ const states=new WeakMap(),frames=createNativeFilmstripFrames(world);let textures=null,visitor=null,startingVisitor=null;
  const state=s=>{let st=states.get(s);if(!st){st={full:null,pressed:false};states.set(s,st);}return st;};
  const rect=(l,t,r,b)=>({field0:l,field4:t,field8:r,fieldc:b});
  // Geometry (4ddbb0), after the four button rectangles: the Go To row's art rectangle is kept, Go To is narrowed.
@@ -185,8 +185,6 @@ export function createNativeAdoptionRehome(world,{policy,shared=false,visitSecon
   return accepted;
  }
  const isVisitor=pet=>!!visitor&&visitor.pet===pet;
- // Adopt Now names this slot pet next (native-adoption-dialogs.js disables the name field for a visitor).
- let namingVisitor=false;const naming=pet=>{namingVisitor=isVisitor(pet);};
  // The visitor comes out (operations below): the slot pet of 4ddfe0, made from the loaded LoadInfo and PetzInfo.
  function bringOut(descriptor,info,name){
   const a=world.global66aacc,s=a?.execution,h=nativeRuntimeMemoryFor(a);if(nil(s)||!h||live())return false;
@@ -203,14 +201,20 @@ export function createNativeAdoptionRehome(world,{policy,shared=false,visitSecon
   // 4e37b0: the new actor's own PetzInfo goes, the loaded one is bound.
   const ps=pet.execution,old=ps.field4b64;if(!nil(old))createNativePetzInfoDestruction(world).invoke(old,old.field0,0,1);
   const ref=ps.field4b58;if(ref.fieldc!==info){if(ref.field4!==ref)links.detach(ref);ref.fieldc=info;links.link(ref,info.field1408);}
-  if(world.nativeBunnyLooks?.withAdoption)world.nativeBunnyLooks.withAdoption(()=>call('initializeNativeBreedNormal',pet,descriptor,0));else call('initializeNativeBreedNormal',pet,descriptor,0);
+  // This saved pet has no Case row until adoption. Its startup still needs the
+  // saved appearance seed, clothing and PetzInfo, just as a pet from the Case does.
+  startingVisitor={pet,descriptor};
+  try{
+   call('initializeNativeBreedNormal',pet,descriptor,0);
+  }finally{startingVisitor=null;}
   ps.field39a8|=0x200;createNativePetActionMapping(world).invoke(pet,ps.field0,0x8c8,0x265,1,2);
   visitor={pet,name,ticks:0,leaving:false,waited:0,outcome:null};return true;
  }
  // A free adoption slot for a visitor to come out into.
  function room(){const s=world.global66aacc?.execution;return!nil(s)&&[0,1].some(i=>nil(slotRef(s,i).fieldc));}
  function status(){if(!visitor)return null;live();return{name:visitor.name,outcome:visitor.outcome,leaving:visitor.leaving,seconds:Math.floor(visitor.ticks/20)};}
- return{layout,bounds,input,drawGoTo,draw,room,pressed:s=>state(s).pressed,width:WIDTH,adoptTask,isVisitor,naming,namingVisitor:()=>namingVisitor,bringOut,sendHome,status,forget:()=>{if(visitor?.outcome)visitor=null;}};
+ const startupDescriptor=pet=>startingVisitor?.pet===pet?startingVisitor.descriptor:null;
+ return{layout,bounds,input,drawGoTo,draw,room,pressed:s=>state(s).pressed,width:WIDTH,adoptTask,isVisitor,bringOut,startupDescriptor,sendHome,status,forget:()=>{if(visitor?.outcome)visitor=null;}};
 }
 
 // A visitor arrives as the adoption pets of 4ddfe0 do, with no owner. Adopt Now's naming coordinator (40fef0) offers as
@@ -253,8 +257,6 @@ export function createNativeRehomingOperations(world,{manager,filesystem,run}){
   const rehome=world.nativeAdoptionRehome;if(!rehome)return{out:false,reason:'busy'};
   if(!inAdoptionCenter())return{out:false,reason:'away'};
   const petName=readRehomingPet(data,{breeds:new Set(breeds())}).name,h=heap();
-  // The pet keeps its name, and its file is named after it: a pet of the same name (as the naming dialog compares them) cannot be adopted beside it.
-  for(let i=0;i<count();i++)if(name(i).toLowerCase()===petName.toLowerCase())return{out:false,reason:'name'};
   const folder=`${root()}\\Rehoming`,target=`${folder}\\visitor.pet`;if(!filesystem.directoryExists(folder))filesystem.createDirectory(folder);
   const now=Math.floor(Date.now()/1000);filesystem.mountFile({path:target,bytes:data.slice(),stat:{ctime:now,mtime:now}});
   const headerRaw=call('allocateNativePetConstruction',0x430),infoRaw=call('allocateNativePetConstruction',0x5bc88);

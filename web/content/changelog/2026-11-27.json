@@ -2,6 +2,10 @@
   "changes": [
     {
       "type": "fix",
+      "message": "Rehomed pets keep their saved sex when they visit and are adopted. You can meet a pet with the same name as one of yours and choose a different name in Adopt Now."
+    },
+    {
+      "type": "fix",
       "message": "Pets can approach the Tug Toy to play tug without stopping the game."
     }
   ]
