@@ -264,14 +264,14 @@ def bootstrap_scripts(browser,origin,out):
   page.add_init_script("window.bootstrapAlerts=[];new MutationObserver(()=>{const e=document.getElementById('bootstrap-status');if(e?.getAttribute('role')==='alert')bootstrapAlerts.push(e.textContent);}).observe(document,{subtree:true,childList:true,characterData:true,attributes:true});")
   page.route('**/app.js',lambda route:route.fulfill(content_type='text/javascript',body="await new Promise(resolve=>window.finishBootstrap=resolve);document.getElementById('bootstrap-status').textContent='Ready';"))
   page.route('**/analytics-probe.js',lambda route:route.abort())
-  page.goto(origin+'/petz/',wait_until='commit');page.wait_for_function("typeof finishBootstrap==='function'",timeout=10000)
+  page.goto(origin+'/petz/',wait_until='commit');wait(page,"()=>typeof finishBootstrap==='function'",timeout=10)
   page.evaluate("""async()=>{
    await new Promise(resolve=>{const s=document.createElement('script');s.src='/cdn-cgi/scripts/analytics-probe.js';s.onerror=()=>setTimeout(resolve,0);document.head.append(s);});
    for(const filename of ['https://analytics.invalid/module.js','moz-extension://addon/page.js','chrome-extension://addon/page.js'])window.dispatchEvent(new ErrorEvent('error',{message:'SyntaxError: Unexpected token in module',filename}));
   }""")
   line=page.locator('#bootstrap-status');assert line.get_attribute('role')=='status' and line.inner_text()=='Loading Petz 5 Reframed…'
   assert page.evaluate('bootstrapAlerts')==[]
-  page.evaluate('finishBootstrap()');page.wait_for_function("document.getElementById('bootstrap-status').textContent==='Ready'")
+  page.evaluate('finishBootstrap()');wait(page,"()=>document.getElementById('bootstrap-status').textContent==='Ready'",timeout=30)
   assert line.get_attribute('role')=='status' and page.evaluate('bootstrapAlerts')==[]
   return {'status':'passed','scope':'bootstrap only; unrelated script and extension errors never display a compatibility alert'}
  finally:context.close()

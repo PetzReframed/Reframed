@@ -62,6 +62,8 @@ class ImageInputsTests(unittest.TestCase):
         condition = lambda block: ' '.join(re.search(r'^    if: >-\n((?:      .*\n)+)', block, re.M)[1].split())
         source, image, publish, gate, announce = (job(name) for name in ('source', 'image', 'publish', 'pr-gate', 'announce-changelog'))
         desktop = job('desktop-release')
+        self.assertIn('permissions:\n      contents: write\n', desktop)
+        self.assertEqual(build.count('contents: write'), 1)
         self.assertIn("needs: publish\n    if: needs.publish.result == 'success'", desktop)
         self.assertIn('image: ${{ needs.publish.outputs.published_image }}', desktop)
         self.assertIn('uses: ./.github/workflows/desktop-release.yml', desktop)
