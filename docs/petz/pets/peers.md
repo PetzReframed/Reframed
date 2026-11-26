@@ -653,5 +653,6 @@ Pet unfamiliar-target reaction `+7d8` (`5037f0..503b3d`) uses its original shell
 
 ## Bugs
 
+- [A fighting pet disappeared](bugs/port/a-fighting-pet-disappeared.md) (port). A combat attachment left the responder out of the draw.
 - [Forgetting a sprite corrupts association indexes](bugs/original/forgetting-a-sprite-corrupts-association-indexes.md) (original game): Moving a departed peer's associations to the anonymous key corrupts the index list.
 - [Social goals ignored the partner relationship requirement](bugs/port/social-goals-ignored-the-partner-relationship.md) (port): The minimum relationship type was read from the wrong word, so nearly any pair could flirt; fixed.

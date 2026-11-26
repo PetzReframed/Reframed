@@ -61,10 +61,19 @@ export function stampBrowserPhotoNameTags(dib,tags,createCanvas=typeof Offscreen
 // (descriptorRows); client(): the main window's client element; canvas(): its picture's canvas (null before the
 // window is made); overlay(record): the frame presenter's overlay for that canvas.
 export function createBrowserPetNameTags(world,{surface,pets,client,canvas,overlay}){
- const heads=new WeakMap(),ids=new WeakMap(),names=new WeakMap();
+ let heads=new WeakMap(),ids=new WeakMap(),area=world.global66a820;
+ const names=new WeakMap();
+ function syncArea(){
+  if(area===world.global66a820)return;
+  area=world.global66a820;
+  heads=new WeakMap();
+  ids=new WeakMap();
+  blit=null;
+ }
  let nextId=1,seq=0,element=null,shown=false,published=[],blit=null,updates=0;
  const inRoom=destination=>{try{return surface.bitmapForSurface(destination)===blit.source;}catch{return false;}};
  function head(actor,ballz,frame,bounds,destination){
+  syncArea();
   if(world.nativeBallzPoseFrames?.rendering||(blit&&!inRoom(destination)))return;
   const top=nativePetHeadTop(ballz,frame,bounds);
   if(top)heads.set(actor,{destination,left:bounds.field0,top:bounds.field4,x:top.x,y:top.y});else heads.delete(actor);
@@ -109,6 +118,7 @@ export function createBrowserPetNameTags(world,{surface,pets,client,canvas,overl
  }
  // The pet's head point in the room now: where it was drawn, moved as its draw rectangle (+140) moved since.
  function headOf(actor){
+  syncArea();
   const drawn=heads.get(actor);
   if(!drawn||!blit||!inRoom(drawn.destination))return null;
   const s=actor.execution;
@@ -124,6 +134,7 @@ export function createBrowserPetNameTags(world,{surface,pets,client,canvas,overl
  }
  function display(target,write){
   if(nil(target)||target!==canvas())return;
+  syncArea();
   if(write)blit={source:write.source,dx:write.x-write.sourceX,dy:write.y-write.sourceY};
   if(!shown||!blit)return;
   updates++;

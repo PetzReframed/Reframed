@@ -37,7 +37,14 @@ test('original male cat combat selected phases retain real peer events and wrest
  const plan=goal.field40;plan.field4=109;plan.field34=0;plan.field38=40;plan.field28=1;links.assign(plan.field18,peer);dispatch.dispatchPlan(actor,plan);
  assert.equal(actor.execution.field3d04,74);assert.equal(actor.execution.field4b1c,peer);assert.equal(plan.field4c,40);assert.deepEqual(heap.stackDiagnostics(),baseline);
  createNativePlanPeerCombat(world).ownerVirtual(peer,peer.execution.field0,0x724,actor,1);
- assert.equal(peer.execution.field3d04,73);createNativePetState(peer,world).updateState();createNativePetState(actor,world).updateState();
+ assert.equal(peer.execution.field3d04,73);createNativePetState(peer,world).updateState();
+ const carrier=peer.execution,attached=actor.execution,retained=carrier.field329c,ball=carrier.field3310;
+ assert.equal(attached.field3b64,carrier.field3430,'the responder moves into the initiator Host');
+ assert.equal(carrier.field330c,actor,'the initiator positions the responder at its attachment ball');
+ assert.equal(attached.field3320,peer,'the responder points back to the initiator');
+ assert.ok(ball>=0&&ball<retained.field4,'the attachment ball has a retained draw row');
+ assert.equal(heap.readPointer(heap.owner(retained.field0),ball*16+12),actor,'the retained draw row contains the responder');
+ createNativePetState(actor,world).updateState();
  assert.equal(peer.execution.field4b30,228);assert.equal(actor.execution.field4b30,229);assert.equal(peer.execution.flag4b6c,1);assert.equal(actor.execution.flag4b6c,1);assert.deepEqual(heap.stackDiagnostics(),baseline);
  notifications.destroyGoal(goal);world.freeNativePetConstruction(raw);assert.equal(actor.execution.field4b1c,peer,'state reference outlives component goal');
  const update=createNativeWorldUpdate(world.getShlGlobals(),world),startTicks=[actor.execution.field3e1c,peer.execution.field3e1c],journal=[],snapshot=a=>({state:a.execution.field3d04,action:a.execution.field4b30,frame:a.execution.field302c,event:a.execution.field3068,tick:a.execution.field3e1c});

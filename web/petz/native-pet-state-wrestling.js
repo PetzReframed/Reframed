@@ -24,7 +24,7 @@ export function createNativePetStateWrestling(world){
    if(low(enter)){
     s.flag3ea0=0;if(id===74)s.field4b68=0;links.assign(s.field3b7c,null);const table=s.field0;s.field3b8c=-1;s.field3b6c=50;if(id===73)s.flag4b88=0;invoke(actor,table,0x3ac);
     if(id===73){
-     if(!low(s.flag4b6c)){v(0x84,2,5);v(0xbc);const peer=s.field4b1c,root=s.field0;out.field0=heap.token(root);const peerBall=invoke(peer,peer.execution.field0,0xe8,16,0),selfBall=v(0xe8,20,0);invoke(actor,root,0x394,peer,selfBall,peerBall,1,0);s.field4b30=228;}else s.field4b30=v(0x638);
+     if(!low(s.flag4b6c)){v(0x84,2,5);v(0xbc);const peer=s.field4b1c,root=s.field0;out.field0=heap.token(root);const peerBall=invoke(peer,peer.execution.field0,0xe8,16),selfBall=v(0xe8,20);invoke(actor,root,0x394,peer,selfBall,0,peerBall,0,1,0);s.field4b30=228;}else s.field4b30=v(0x638);
      s.flag4b6c=1;s.field4b90=0;s.field4b68=0;s.field4988=0;s.field4b8c=sample()%3-1;const peer=s.field4b1c,root=s.field0;invoke(actor,root,0x760,peer,rect,0);v(0x8b8,rect.field8===0?97:93);const action=s.field4b30,table=s.field0;invoke(actor,table,0x8b8,action);
     }else{
      const flag=s.flag4b6c,peer=s.field4b1c,root=s.field0;if(!low(flag)){invoke(actor,root,0x84,2,5);v(0xbc);s.field4b30=229;angle((peer.execution.field31f8-64)|0);}else s.field4b30=invoke(actor,root,0x630,peer);

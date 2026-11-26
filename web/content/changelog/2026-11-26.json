@@ -1,6 +1,18 @@
 {
   "changes": [
     {
+      "type": "fix",
+      "message": "Cat fights no longer stop the game when a cat tries to pick up a loose object in the room."
+    },
+    {
+      "type": "fix",
+      "message": "Both pets remain visible when they grapple during fights and wrestling."
+    },
+    {
+      "type": "fix",
+      "message": "Pet name tags stay hidden during room travel and reappear when each pet is drawn in the new room."
+    },
+    {
       "type": "tweak",
       "message": "Automatic pet portraits have a transparent background in Petz Profile and Pick A Pet, including pictures already in your saves."
     },

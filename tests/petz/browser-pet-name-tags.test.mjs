@@ -71,6 +71,19 @@ function fixture(){
  return{heap,alloc,world,registry,rows,adopt,pet,room,other,client,made,canvas,records,tags,draw,show,area,caseHost:caseSprite.execution.field3430,hostOf,put,take,body:options=>ballzOf(heap,alloc,options)};
 }
 
+test('a pet traveling between rooms gets a tag only after its first draw in the new room',()=>{
+ const f=fixture(),actor=f.pet(1),body=f.body();
+ f.adopt(1,FIRST);f.tags.use({on:true});f.draw(actor,body);f.show();
+ const old=f.records.at(-1).tags[0];
+ const next=f.hostOf(3);f.put(next,actor);f.world.global66a820=next;
+ f.show();
+ assert.deepEqual(f.records.at(-1).tags,[]);
+ f.draw(actor,body);f.show();
+ const fresh=f.records.at(-1).tags[0];
+ assert.equal(fresh.name,FIRST);
+ assert.notEqual(fresh.id,old.id,'the presenter cannot interpolate from the old room');
+});
+
 test('the head point is the top of the largest ball of the head area, placed as the draw places every ball',()=>{
  const {heap,alloc}=fixture(),body=ballzOf(heap,alloc);
  // Bounds corner (200, 300) - frame origin (10, 20) + the head's point (40, -30), up by its radius 20.

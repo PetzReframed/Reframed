@@ -446,8 +446,12 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  }
  // Startup phases sit at the bottom of the game area so the original splash
  // and Intro pages stay visible; resource loading is shown centred.
- function showProgress(text,bottom=false){loadingStage=phase==='loading'?(loadingStage??'files'):phase==='playing'?'scene-build':phase;label.textContent=text;progress.hidden=false;overlay.style.justifyContent=bottom?'flex-end':'center';controls();syncProgress();}
- function hideProgress(){loadingStage=null;progress.hidden=true;controls();}
+ function showProgress(text,bottom=false){
+  loadingStage=phase==='loading'?(loadingStage??'files'):phase==='playing'?'scene-build':phase;
+  if(loadingStage==='scene-build')workspace.dataset.sceneLoading='true';else delete workspace.dataset.sceneLoading;
+  label.textContent=text;progress.hidden=false;overlay.style.justifyContent=bottom?'flex-end':'center';controls();syncProgress();
+ }
+ function hideProgress(){loadingStage=null;delete workspace.dataset.sceneLoading;progress.hidden=true;controls();}
  const prepared=new Map(),megabytes=n=>(n/1048576).toFixed(1),fileLabel=name=>({strings:t('progress.strings'),bytes:t('progress.bytes')})[name]??name.replace(/[A-Z]/g,c=>' '+c.toLowerCase());
  function loaderProgress(event){
   if(phase!=='loading')return;loadingStage=event.stage;if(event.stage==='prepare'){noteStartStep('prepare');showProgress(t('progress.prepare'));return;}
