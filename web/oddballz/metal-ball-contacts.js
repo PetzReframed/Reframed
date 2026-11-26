@@ -1,11 +1,38 @@
 import {crushOddballzGrub} from './food.js';
-import {moveOddballzSprite,keepOddballzSpriteInside} from './egg.js';
+import {moveOddballzSprite,keepOddballzSpriteInside,pushOddballzSprite} from './egg.js';
 import {playOddballzPhysicalSound} from './physical-owner.js';
 import {oddballzOfType,oddballzUnits} from './units.js';
 
 const overlaps=(a,b)=>Math.max(a.left,b.left)<Math.min(a.right,b.right)&&Math.max(a.top,b.top)<Math.min(a.bottom,b.bottom);
 const contains=(r,p)=>r.left<=p.x&&p.x<=r.right&&r.top<=p.y&&p.y<=r.bottom;
 const word=n=>n<<16>>16;
+
+// Port addition. Sweep the rolling ball to its first contact so a fast throw cannot skip a ball.
+const radius=({rect})=>Math.min(rect.right-rect.left,rect.bottom-rect.top)/2;
+export function collideRollingOddballzBall(ball,w,x,y){
+ const dx=ball.middle.x-x,dy=ball.middle.y-y,length=Math.hypot(dx,dy);
+ if(!length||!w.toys)return;
+ const ux=dx/length,uy=dy/length;
+ let hit=null,distance=Infinity;
+ for(const type of [17,19])for(const other of w.toys.get(type)??[]){
+  if(other===ball||other.holder!==null||other.held||other.heldRight)continue;
+  const ox=other.middle.x-x,oy=other.middle.y-y,along=ox*ux+oy*uy,across=ox*uy-oy*ux;
+  const reach=radius(ball)+radius(other);
+  if(along<=0||Math.abs(across)>=reach)continue;
+  const contact=Math.max(0,along-Math.sqrt(reach*reach-across*across));
+  if(contact>length||contact>=distance)continue;
+  const nx=ox-contact*ux,ny=oy-contact*uy,norm=Math.hypot(nx,ny);
+  const vx=other.speed*Math.cos(other.angle),vy=other.speed*Math.sin(other.angle);
+  const impulse=((ball.speed*ux-vx)*nx+(ball.speed*uy-vy)*ny)/norm;
+  if(impulse<=0)continue;
+  hit={other,vx,vy,ix:impulse*nx/norm,iy:impulse*ny/norm};
+  distance=contact;
+ }
+ if(!hit)return;
+ moveOddballzSprite(ball,Math.round(x+distance*ux),Math.round(y+distance*uy),w.stage);
+ pushOddballzSprite(hit.other,hit.vx+hit.ix,hit.vy+hit.iy);
+ pushOddballzSprite(ball,ball.speed*ux-hit.ix,ball.speed*uy-hit.iy);
+}
 
 // u: the unit of the creature hit (units.js).
 function hitCat(u){

@@ -68,14 +68,18 @@ function independentBallzEndpoint(pose,frameBytes,points,state){
  const stored=key=>Object.getOwnPropertyDescriptor(pose,key)?.value;
  const frame=stored('frame'),sourcePoints=stored('points'),sourceState=stored('state'),count=stored('count');
  if(!Number.isInteger(count)||count<0||count>512)return false;
- const buffers=new Set();
- for(const view of [frame,sourcePoints,sourceState,frameBytes,points,state]){
+ // Six views bound the alias check to fifteen comparisons. Reuse the
+ // inspected slots to hold their buffers as each view passes validation.
+ const storage=[frame,sourcePoints,sourceState,frameBytes,points,state];
+ for(let i=0;i<storage.length;i++){
+  const view=storage[i];
   if(!ArrayBuffer.isView(view)||Object.getPrototypeOf(view)!==Uint8Array.prototype||
      Object.hasOwn(view,'buffer')||Object.hasOwn(view,'byteOffset')||Object.hasOwn(view,'byteLength')||
      Object.hasOwn(view,'length')||Object.hasOwn(view,'set')||Object.hasOwn(view,'fill'))return false;
   const buffer=view.buffer;
-  if(!(buffer instanceof ArrayBuffer)||buffer.resizable||buffers.has(buffer))return false;
-  buffers.add(buffer);
+  if(!(buffer instanceof ArrayBuffer)||buffer.resizable)return false;
+  for(let j=0;j<i;j++)if(storage[j]===buffer)return false;
+  storage[i]=buffer;
  }
  return frame.length>=FRAME_BYTES&&frameBytes.length>=frame.length&&points.length>=sourcePoints.length&&
   sourcePoints.length>=count*10&&state.length>=sourceState.length;
@@ -125,7 +129,7 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
  let storage=null,rendering=false,recording=null,capturing=true,epoch=0,observed=new Set();
  // A render is one native Ballz draw, so the cost of the pets' own draws (timed
  // whether or not capturing) is the scheduler's render-cost estimate.
- let timing=null,drawCost=null;
+ let timedActor=null,drawStarted=null,drawCost=null;
  let localDrawing,spareBallz,sparePixels;
  // The pose drawing worker's side of the capture (browser-frame-producer.js sets it, or null): wants(actor, ballz)
  // is whether the worker draws this pet (a pet it does not draw is captured for render() as without a worker);
@@ -249,11 +253,11 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   // that draw, whose drawn() has not come yet. Neither is captured for this update: the carrier's recording ends
   // here with the shared random function and the lock recorder as they were, and neither pose is joined to a
   // later one, so the two stay one picture.
-  if(timing){
+  if(drawStarted!==null){
    if(recording){world.nextRandom=recording.shared;recording.unlock?.();recording=null;}
-   poses.delete(timing.actor);poses.delete(actor);return;
+   poses.delete(timedActor);poses.delete(actor);return;
   }
-  timing={actor,at:performance.now()};
+  drawStarted=performance.now();timedActor=actor;
   if(!capturing)return;
   const count=(ballz.field150+ballz.field10c0)|0,points=frame.field544;
   if(count<=0||count>MAX_BALLS||!points)return;
@@ -279,11 +283,15 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   poses.set(actor,{previous:entry?.current??null,current:snapshot});observed.add(actor);
   if(away&&continuous(entry?.current,snapshot))snapshot.replica=remote.capture(actor,ballz,destination);
   const shared=world.nextRandom;recording={actor,shared,snapshot,m,unlock:away?remote.recordLocks():null};
-  spent+=performance.now()-timing.at;
+  spent+=performance.now()-drawStarted;
   world.nextRandom=()=>{const value=shared();snapshot.draws.push(value);return value;};
  }
  function drawn(actor){
-  if(timing?.actor===actor){const spent=performance.now()-timing.at;drawCost=drawCost===null?spent:drawCost*0.8+spent*0.2;timing=null;}
+  if(drawStarted!==null&&timedActor===actor){
+   const elapsed=performance.now()-drawStarted;
+   drawCost=drawCost===null?elapsed:drawCost*0.8+elapsed*0.2;
+   timedActor=null;drawStarted=null;
+  }
   if(recording?.actor!==actor)return;
   const {shared,snapshot,m,unlock}=recording,after=performance.now();world.nextRandom=shared;recording=null;unlock?.();
   if(snapshot.area)snapshot.native=read(m,snapshot.area);

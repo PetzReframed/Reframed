@@ -79,6 +79,18 @@ the pet files of Adopted Petz and deletes or downloads them; pet files are never
 kept in the Local Files store and are not counted in its total (1024 MB by default,
 `PETZ_LOCAL_FILES_MAX_MB`).
 
+Local Files preserves Profile comments in imported saves, including line
+breaks, tabs and Windows-1252 characters. Petz Profile reads up to 32,766 bytes
+of comment text before its terminating NUL. The breed dependency scan also
+accepts these comments when checking which custom breed files a save needs.
+Local Files matches a saved pet's breed path without regard to letter case,
+as the game does when matching a breed file to its name.
+A new adopted pet's name can occupy up to 234 Windows-1252 bytes in the
+260-byte native save path, including the directory, extension and terminator.
+The browser's pet file reader also reopens older saves with 239- or 240-byte
+filenames, which earlier versions could store. These files still work in
+backups and can be renamed to a name within the current limit.
+
 ## Saving
 
 **Save Petz**, the save icon at the right end of the menu bar
@@ -180,11 +192,16 @@ bytes and the filename head are in two databases. Covered by
 tests; how long each mobile browser lets a hidden page run has not been
 measured on a device).
 
-After successful mutations, the owned immutable blob library removes contents
-no longer referenced by any stored filename. Version-2 storage coordinates
-reads, writes, backup snapshots and Reset across tabs and workers through Web
-Locks. Failed writes or failed cleanup may leave temporary unused blobs until
-a later successful operation; cleanup failure does not undo a committed save.
+Saving or renaming a pet in browser storage creates one immutable Blob from the serialized bytes. The library verifies those bytes and stores the same Blob. A rename publishes the new name and content ID together. Directory watchers see the updated name and bytes on their first notification. A case-only rename updates the displayed spelling and preserves the pet's position in the directory.
+
+If a save in another tab is still staging the old pet when the rename commits, the save checks the old filename and content ID before publishing. The missing filename causes a conflict. Reopening the store yields the renamed pet once, with the bytes written by the rename.
+
+The owned immutable blob library removes contents that no stored filename
+references after successful mutations and after a failed save or restore.
+Version-2 storage coordinates reads, writes, backup snapshots and Reset across
+tabs and workers through Web Locks. A failed cleanup can leave temporary unused
+blobs until a later operation retries collection. A committed save remains valid
+when cleanup fails.
 Externally supplied libraries retain their prior history contract. Without
 Web Locks, an unmigrated version-1 store stays append-only; version 2 refuses
 uncoordinated access. Close older application tabs before deploying the upgrade:
@@ -196,8 +213,8 @@ hashes, all pet folders, failed writes, maintenance recovery, Window/Worker
 coordination and Reset ordering. The current public storage and reset regressions
 also pass exact-byte reopening, failed head-write rollback and selective reset
 against the production modules; see the [retained test evidence](../../testing/README.md).
-Collection is not a fixed disk quota: current referenced files remain, and failed
-maintenance can retain obsolete contents until a later successful mutation.
+Collection keeps all referenced files, so the disk space it uses depends on the
+size and count of current saves.
 Ordinary File backups keep their existing limits; optional crash exports use
 separate bounded reads. Full-game automatic recovery remains a separate
 acceptance requirement.
@@ -1088,9 +1105,12 @@ window takes a file whose only fault is its name under the breed's own name; the
 store and a rename accept only that name. Two added breeds with the same breed
 number or listed name are refused at the window (`customBreedClash`) and, should
 they reach a start together, by the loader, which names the one left out. A restore
-re-validates each breed and palette file and leaves a bad one out by name (the
-notice lists them); a damaged song or skin still refuses the backup whole. One
-settings key, `petz-custom-breeds.active`, holds the number of breed and palette
+verifies the ZIP checksum, content ID and signed file times of each breed and
+palette before checking whether the game can use it. Failed archive checks refuse
+the whole backup. Incompatible breed and palette files that pass the archive checks
+are skipped and listed by name in the restore notice. A damaged song or skin
+also refuses the whole backup. One settings key, `petz-custom-breeds.active`,
+holds the number of breed and palette
 files and is kept in step by the window and by a restore; it is not a player
 setting, so its name is outside the prefixes Backup, Restore and the resets carry.
 

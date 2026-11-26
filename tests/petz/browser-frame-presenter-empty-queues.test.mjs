@@ -9,14 +9,14 @@ import {browserBallzPoseWorkerAllowed,createBrowserBallzPoseWorker,createBrowser
 
 // Run the complete factory with its real dependencies and observe its private
 // queues and transfer result without replacing presentation or scheduling.
-const source=readFileSync(new URL('../../web/petz/browser-frame-presenter.js',import.meta.url),'utf8');
-const start=source.indexOf('export function createBrowserFramePresenter');
+const source=readFileSync(new URL('../../web/petz/browser-frame-display.js',import.meta.url),'utf8');
+const start=source.indexOf('export function createBrowserFrameDisplay');
 assert.ok(start>=0);
 const marker='return api;';
 assert.equal(source.split(marker).length,2);
 const body=source.slice(start).replace('export function','function').replace(marker,'observeQueues(waiters,()=>overlays,takeDirectRecords);'+marker);
 const dependencies={composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases,createBrowserFrameProducer,carryBrowserFrameOverlays,createBrowserFrameGpu,browserFramePhaseRate,browserBallzPoseWorkerAllowed,createBrowserBallzPoseWorker,createBrowserBallzPoseLink};
-const factory=new Function(...Object.keys(dependencies),'queueMicrotask','observeQueues',body+';return createBrowserFramePresenter;');
+const factory=new Function(...Object.keys(dependencies),'queueMicrotask','observeQueues',body+';return (view,options)=>createBrowserFrameDisplay(view,options,createBrowserFrameProducer);');
 
 function fixture(scheduleMicrotask=queueMicrotask){
  const drains={waiters:[],overlays:[]},frames=new Map();let id=0,now=0,takeDirectRecords,directQueue;
@@ -205,6 +205,49 @@ test('a throwing overlay setter releases its batch and keeps reentrant control p
  }finally{f.presenter.dispose();}
 });
 
+test('direct overlay ownership: a rebind during presentation discards the retired window placements',()=>{
+ const f=fixture(),backing=f.canvas(),oldVisible=f.canvas(),newVisible=f.canvas(),other=f.canvas();
+ const element={style:{},hidden:true},independent={style:{},hidden:true},events=[];
+ const label={style:{set color(value){events.push(value);}}};
+ const setter={style:{set color(value){
+  events.push(value);
+  f.presenter.unbind(backing);
+  f.presenter.bind(backing,newVisible);
+  f.presenter.overlay(backing,record(element,2,[[label,'color','replacement']]));
+ }}};
+ try{
+  f.presenter.bind(backing,oldVisible);f.presenter.bind(other,f.canvas());f.run(0);
+  f.presenter.overlay(backing,record({style:{}},1,[[setter,'color','rebind']]));
+  // A higher stale sequence would also mask the replacement on this element.
+  f.presenter.overlay(backing,record(element,9,[[label,'color','retired']]));
+  f.presenter.overlay(other,record(independent,3,[[label,'color','independent']]));
+  f.run(16);
+  assert.deepEqual(events,['rebind','independent']);
+  assert.deepEqual(element,{style:{},hidden:true});
+  assert.equal(independent.style.left,'3px');
+  assert.equal(newVisible.draws.length,0);
+  f.run(32);
+  assert.deepEqual(events,['rebind','independent','replacement']);
+  assert.deepEqual(element,{style:{left:'2px',top:'2px'},hidden:false});
+  assert.deepEqual(newVisible.draws,[[backing,0,0,'copy']]);
+  assert.equal(f.frames.size,0);
+ }finally{f.presenter.dispose();}
+});
+
+test('direct overlay ownership: a placement queued before its canvas first binds still applies',()=>{
+ const f=fixture(),backing=f.canvas(),visible=f.canvas(),element={style:{},hidden:true};
+ const setter={style:{set color(_value){f.presenter.bind(backing,visible);}}};
+ try{
+  f.presenter.overlay(f.canvas(),record({style:{}},1,[[setter,'color','bind']]));
+  f.presenter.overlay(backing,record(element,4));
+  f.run(0);
+  assert.deepEqual(element,{style:{left:'4px',top:'2px'},hidden:false});
+  assert.equal(visible.draws.length,0);
+  f.run(16);
+  assert.deepEqual(visible.draws,[[backing,0,0,'copy']]);
+ }finally{f.presenter.dispose();}
+});
+
 test('single presentation callbacks follow each visible paint without allocating removal arrays',()=>{
  const f=fixture(),backing=f.canvas(),visible=f.canvas(),observed=[];
  try{
@@ -275,4 +318,18 @@ test('disposal during a drained callback suppresses remaining snapshot callbacks
   assert.equal(f.run(0),1);assert.deepEqual(events,['first']);assert.deepEqual(f.drains.waiters,[2]);
   assert.equal(f.frames.size,0);assert.equal(f.run(16),0);
  }finally{f.presenter.dispose();}
+});
+
+test('two distinct overlay placements reuse the incoming batch and retain older styles or newer positions',()=>{
+ const first={},second={};
+ const placement=(element,seq)=>({element,seq,styles:[],dx:4,dy:0});
+ const previous=[placement(first,2),placement(second,3)];
+ const next=[placement(first,4),placement(second,5)];
+ assert.equal(carryBrowserFrameOverlays(null,next),next);
+ assert.equal(carryBrowserFrameOverlays(previous,next),next);
+ const stale=[placement(first,1),next[1]];
+ assert.deepEqual(carryBrowserFrameOverlays(previous,stale),[{...previous[0],dx:0},next[1]]);
+ previous[1].styles=[[second,'color','red']];
+ assert.deepEqual(carryBrowserFrameOverlays(previous,next),[{...previous[1],dx:0},...next]);
+ assert.deepEqual(carryBrowserFrameOverlays(null,[next[0],next[0]]),[next[0]]);
 });

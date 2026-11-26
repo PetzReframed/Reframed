@@ -3,17 +3,22 @@ from dataclasses import replace
 from hashlib import sha256
 import os
 from pathlib import Path
+import struct
 import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from server.petz import native_state_name_resources as state_names
 from server.petz.assets import AssetError, AssetStore
 from server.petz.native_state_name_resources import (
     STATE_NAME_BUNDLE_FILE, decode_state_name_resources, extract_state_name_resources,
     native_state_name_sources, MOUSE_STATE_NAME_SOURCES,
 )
 from server.petz.native_application_string_inventory import APPLICATION_STRING_SOURCES
+from tests.petz.fixtures.resource_pe import resource_pe
+from tools.petz.assets.kinds import Entry
+from tools.petz.assets.pe import read_pe, resource_section
 
 
 def fixture_store(root: Path) -> AssetStore:
@@ -41,6 +46,69 @@ class StateNameBundleValidationTests(unittest.TestCase):
             with patch.object(AssetStore, "pe", return_value=SimpleNamespace(data=b"MZ")):
                 with self.assertRaisesRegex(AssetError, "verified original executable"):
                     extract_state_name_resources(store)
+
+    def test_authored_state_and_string_rows_survive_each_bundle_version(self):
+        def string_block(*strings):
+            return b"".join(struct.pack("<H", len(text)) + text.encode("utf-16le")
+                            for text in (*strings, *([""] * (16 - len(strings)))))
+
+        rows = (
+            ("STBL", "1000", b"FixtureIdle\0FixturePlay\0\0\r\n"),
+            ("STBL", "3000", b"++FixtureGlobal\0\0"),
+            (6, 9, string_block("Fixture menu", "")),
+            (6, 13, string_block("", "Fixture café")),
+            ("STBL", "2000", b"FixtureMouseMove\0\0"),
+            ("STBL", "4000", b"++FixtureMousePause\0\0"),
+        )
+        template, _ = resource_pe({(10, 1): bytes(2048)})
+        module = read_pe(template)
+        section = module.sections[module.resource_section]
+        entries = [Entry(kind, name, 1033, data=data, rva=section.rva + 512 + index * 256)
+                   for index, (kind, name, data) in enumerate(rows)]
+        image = template[:section.offset] + resource_section(
+            entries, section, module.resource_rva, [], {entry: entry.data for entry in entries}
+        )
+        digest = sha256(image).hexdigest()
+        headers = tuple(b"P5STATENAMES" + bytes([version]) + bytes.fromhex(digest) for version in (1, 2, 3))
+        sources = tuple((str(entry.type), str(entry.name), section.offset + entry.rva - section.rva,
+                         len(entry.data), sha256(entry.data).hexdigest()) for entry in entries)
+        payloads = tuple(row[2] for row in rows)
+        with tempfile.TemporaryDirectory() as directory, patch.multiple(
+            state_names, ORIGINAL_SHA256=digest, _HEADER=headers[0], _HEADER_V2=headers[1], _HEADER_V3=headers[2],
+            _SOURCES=sources[:2], APPLICATION_STRING_SOURCES=sources[2:4], MOUSE_STATE_NAME_SOURCES=sources[4:],
+        ):
+            root = Path(directory)
+            store = fixture_store(root)
+            executable = root / "Petz 5.exe"
+            executable.write_bytes(image)
+            bundle = extract_state_name_resources(store)
+            self.assertEqual(bundle, headers[2] + b"".join(payloads))
+            extracted = native_state_name_sources(store)
+
+            executable.unlink()
+            portable = root / STATE_NAME_BUNDLE_FILE
+            with patch.object(AssetStore, "pe", side_effect=AssertionError("Unexpected executable access")):
+                for version, count in ((1, 2), (2, 4), (3, 6)):
+                    packet_bytes = headers[version - 1] + b"".join(payloads[:count])
+                    portable.write_bytes(packet_bytes)
+                    packet = native_state_name_sources(store)
+                    with self.subTest(version=version):
+                        self.assertEqual((packet["format"], packet["source"], packet["sourceSha256"]),
+                                         (f"petz-native-state-names-v{version}", "Petz 5.exe", digest))
+                        self.assertEqual(decode_state_name_resources(packet_bytes), payloads[:2])
+                        self.assertEqual([
+                            (row["kind"], row["name"], row["language"], row["offset"], row["size"], row["sha256"],
+                             base64.b64decode(row["encoded"], validate=True)) for row in packet["resources"]
+                        ], [(*source[:2], "1033", *source[2:], payload)
+                            for source, payload in zip(sources[:count], payloads[:count])])
+                self.assertEqual(packet, extracted)
+
+                for index in (0, 2, 4):
+                    offset = len(headers[2]) + sum(map(len, payloads[:index]))
+                    portable.write_bytes(bundle[:offset] + bytes([bundle[offset] ^ 1]) + bundle[offset + 1:])
+                    kind, name = sources[index][:2]
+                    with self.subTest(resource=name), self.assertRaisesRegex(AssetError, f"checksum mismatch: {kind}/{name}"):
+                        native_state_name_sources(store)
 
 
 @unittest.skipUnless(os.environ.get("PETZ_GAME_DIR"), "Set PETZ_GAME_DIR for original state-name evidence")

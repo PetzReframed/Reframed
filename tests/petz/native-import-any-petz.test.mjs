@@ -9,6 +9,22 @@ import {createUiAvailability} from '../../web/shared/ui-availability.js';
 import {NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/petz/native-petz-profile.js';
 import {NATIVE_ADOPTION_DIALOGS} from '../../web/petz/native-adoption-dialogs.js';
 import {browserOpenFileFilter} from '../../web/petz/browser-open-file-picker.js';
+import {prepareLocalPetImportFiles} from '../../web/petz/browser-local-pet-upload.js';
+import {createBrowserLocalFilesPets} from '../../web/petz/browser-local-files-pets.js';
+import {createBrowserNativePetPersistence} from '../../web/petz/browser-native-pet-persistence.js';
+import {ExportTargetError,exportTargetFile,savedPetForPetz4} from '../../web/petz/browser-export-target.js';
+import {inspectPetAppearance,replacePetLnz} from '../../web/petz/pet-save.js';
+import {createNativePetSaveFraming} from '../../web/petz/native-pet-save-framing.js';
+import {createNativePetEatFood} from '../../web/petz/native-pet-eat-food.js';
+import {NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/petz/native-pet-construction.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeFamilyRoomToyInitialization} from '../../web/petz/native-family-room-toy-initialization.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {nativePetSaveOutputHostServices} from '../../web/petz/native-pet-save-output.js';
+import {createNativeLnzSaveStreamPlatform} from '../../web/petz/native-lnz-save-stream-platform.js';
+import {authoredCurrentSave,setupAuthoredSave} from './native-authored-save-fixture.mjs';
 import {TEST_PETS,LEGACY_NAMES} from './test-pets.js';
 // ImportAnyPetz 4c4ed0, its importers 4c46e0/4c4b70, the dialog procedures
 // 4c3590/4c3770/4c5bb0/4c5d80/410f80 and the 0x4e46/0x4e47 arms (404b4b/404c05)
@@ -18,8 +34,8 @@ const STRINGS={0x1c0b:"The file:  '%s' is not a valid Petz 3 file.",0x1bc6:'Noth
 // A Petz II cat, named by the role petzII (or the name given); a Petz 3 or Petz 4 pet's record names the test doe.
 const PETZ2=LEGACY_NAMES.petzII,PETZ4=TEST_PETS.doe.name;
 function legacy(name=PETZ2){const b=new Uint8Array(0x84e4),d=new DataView(b.buffer);b.set(ansi(name),2);b.set(ansi('Calico'),0x102);d.setInt16(0,3010,true);d.setInt32(0x314,0x19,true);d.setInt32(0x318,0x4d3,true);for(let i=0x320;i<b.length;i++)b[i]=(i*13+5)&255;d.setUint16(0x31c,b.subarray(0,800).reduce((a,v)=>a+v,0)&65535,true);return b;}
-function fixture({owner='Owner',species=2,files=[],scene={field114:0}}={}){
- const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),root='C:\\Petz5';
+function fixture({owner='Owner',species=2,files=[],scene={field114:0},root='C:\\Petz5',allocateBytes=n=>new Uint8Array(n).fill(0xa5)}={}){
+ const heap=createNativeRuntimeMemory({allocateBytes});
  const fs=createBrowserRuntimeFilesystem({files,directories:[root,root+'\\Adopted Petz','C:\\Uploads'],currentDirectory:root});
  const shell={field38:ansi(root),field518:{exe:true},field540:{main:true},field550:0,field278:species,flag2b:0},dlg={field34:0,flag168:1},events=[];
  shell.field240=new Uint8Array(0x100);shell.field240.set(ansi(owner));
@@ -33,6 +49,17 @@ function fixture({owner='Owner',species=2,files=[],scene={field114:0}}={}){
   global6587d0:0,global6587ec:0,global6587ed:0,global6597e4:null,global66a820:scene,global663238:{cursor:true},global659424:heap.registerStaticStorage(new Uint8Array(0x100))};
  initializeNativeImportAnyPetzGlobals(world);
  return{heap,fs,shell,dlg,events,world,api:createNativeImportAnyPetz(world)};
+}
+async function authoredImportFixture(root,files,breed){
+ const f=fixture({root,allocateBytes:n=>new Uint8Array(n),files});
+ const persistence=await createBrowserNativePetPersistence({store:{loadFiles:async()=>[],commit:async()=>assert.fail('copy must wait for a native rescan before committing')},filesystem:f.fs,now:()=>1700000000000});
+ const catalog=f.heap.registerStaticStorage(new Uint8Array(0x430));
+ catalog.set(ansi(breed),0x102);
+ Object.assign(f.world,nativePetSaveOutputHostServices,createNativeLnzSaveStreamPlatform(f.world).hostServices,persistence.hostServices,{
+  getNativeModulePathBuffer:()=>new Uint8Array(260),global66aa28:0xacb0003,global66a598:catalog,global66a59c:1,
+  nextUnixTime:()=>1700000000,nextMilliseconds:()=>0,
+ });
+ return {...f,persistence};
 }
 // Drives a task: each intent goes to answer(intent) which returns the resumed value.
 function drive(task,answer){let result=runNativeTask(task);if(!isNativeTaskContinuation(result))return result;const it=claimNativeTaskContinuation(result);let step=it.next();while(!step.done)step=it.next(answer(step.value));return step.value;}
@@ -96,6 +123,141 @@ test('a file the Petz 4 row cannot read says "not a valid Petz 4 file"; the Petz
   assert.equal(drive(f.api.command(id),i=>{kinds.push(i.kind);if(i.kind==='dialog')return 2;if(i.kind==='open-file')return 'C:\\Uploads\\X.pet';return box(i,['Import Error',`The file:  'C:\\Uploads\\X.pet' is not a valid ${product} file.`,0x10],1);}),1);
   assert.deepEqual(kinds,[...prior,'open-file','message-box']);assert.equal(f.shell.field550,0);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
+});
+test('authored edited Petz 4 download imports beside the original and reloads in the current format',async()=>{
+ const pet=TEST_PETS.maleCat,breed='Calico',name=pet.name+'.pet',source=`C:\\Uploads\\${name}`,root='C:\\Petz';
+ const adopted=root+'\\Adopted Petz\\',original=adopted+name,copy=adopted+pet.name+'1.pet';
+ const current=authoredCurrentSave(pet,{breed}),before=current.slice(),initial=inspectPetAppearance(current);
+ const definitions={adult:'[Default Scales]\r\n161\r\n183\r\n; adult café\r\n',juvenile:'[Default Scales]\r\n5\r\n7\r\n'};
+ const edited=replacePetLnz(current,Object.entries(definitions).map(([stage,replacement])=>{
+  const {offset,byteLength}=initial.appearance[stage];
+  return {stage,before:current.slice(offset,offset+byteLength),after:Uint8Array.from(replacement,c=>c.charCodeAt(0))};
+ }));
+ assert.deepEqual(current,before);
+ const {bytes,lost}=savedPetForPetz4(edited);
+ assert.deepEqual(lost,['scores']);
+ const f=await authoredImportFixture(root,[{path:source,bytes},{path:original,bytes:current}],breed);
+ const decisions=[];
+ const result=await f.persistence.save(f.api.petz3(ansi(source),ansi(name),0,1,1),{resolveDialog(intent){
+  decisions.push(intent.id);
+  assert.equal(intent.procedure,NATIVE_IMPORT_PETZ_DIALOGS.petz3);
+  assert.equal(text(f.heap.readPointer(intent.param,0)),pet.name);
+  return 1;
+ }});
+ assert.equal(result,1);
+ assert.deepEqual(decisions,[0xc0]);
+ assert.equal(f.world.global66aa28,0xacb0002);
+ assert.equal(f.world.global66a6a8,1);
+ assert.deepEqual(f.fs.fileBytes(original),current);
+ assert.deepEqual(f.fs.fileBytes(copy),bytes);
+ assert.equal(f.fs.diagnostics().openInputs,0);
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+ const restored=setupAuthoredSave(f.fs.fileBytes(copy));
+ assert.equal(restored.read(false),true);
+ assert.equal(restored.input.position,bytes.length);
+ assert.equal(text(restored.info.field5bbb4.field8),pet.name);
+ assert.equal(text(restored.info.field5bbb4.fieldc),breed);
+ assert.deepEqual(restored.info.field5bbb4.field1c,current.subarray(0x320,0x330));
+ assert.deepEqual(restored.heap.bytes(restored.info,0x5bc44,64),new Uint8Array(64));
+
+ // Use the native treat adjectives and feeding effect on the imported PetzInfo.
+ const fedAt=1700000120,{world}=restored;
+ const feeding=info=>{
+  const traits=nativePetzInfoTraits(info.field9b0.field0);
+  return [traits[1].field4,traits[2].field4,info.field38];
+ };
+ assert.deepEqual(feeding(restored.info),[50,50,0]);
+ Object.assign(world,{
+  getShlGlobals:()=>({flag2c:0,flag2d:1,field30:1}),getNativeShellGlobalStorage:()=>({global668a84:{flag10:0}}),
+  global66a094:null,global66a810:{field4c:null,field50:0},global66a338:{cursor:true},
+  nextRandom:()=>0,nextUnixTime:()=>fedAt,
+ });
+ const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(row=>row.container==='Toyz/Beef Treat Box.toy');
+ const treat=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3c74),module,true);
+ createNativeFamilyRoomToyInitialization(world).invoke(treat,treat.execution.field0,0x2e4,1,null);
+ const actor={execution:{field0:NATIVE_PET_CONSTRUCTION_VTABLES.root,field4b64:restored.info}};
+ actor.execution.field3d44={field14:actor};
+ createNativePetEatFood(world).feed(actor,treat);
+ // Default appetite maps to +3 in trait 1 and a divisor of 50. The 90-unit treat adds 1 to trait 2.
+ const afterFeeding=[53,51,fedAt];
+ assert.deepEqual(feeding(restored.info),afterFeeding);
+ createNativeActorDeletion(world).invoke(treat,treat.execution.field0,0,1);
+ const frame=createNativePetSaveFraming(restored.world).frame(restored.header,restored.info);
+ assert.equal(frame.success,true);
+ restored.retire();
+
+ const reloaded=setupAuthoredSave(frame.bytes),final=inspectPetAppearance(frame.bytes);
+ assert.equal(reloaded.read(false),true);
+ assert.equal(reloaded.input.position,frame.bytes.length);
+ assert.equal(final.formatVersion,initial.formatVersion);
+ assert.equal(final.extensionHex,initial.extensionHex);
+ assert.deepEqual(frame.bytes.subarray(final.pictureOffset),current.subarray(initial.pictureOffset));
+ assert.deepEqual(feeding(reloaded.info),afterFeeding);
+ const appearance=reloaded.info.field1414;
+ for(const [stage,owner] of [['adult',appearance.field1e274],['juvenile',appearance.field3c4e8]]){
+  assert.equal(final.appearance[stage].text,definitions[stage]);
+  assert.equal(text(reloaded.world.getNativeLnzLoadingText(owner.field8b4)),definitions[stage]);
+ }
+ reloaded.retire();
+
+ const savedBeforeExport=frame.bytes.slice(),download=exportTargetFile('petz4','petz',{name:pet.name+'1.pet',bytes:frame.bytes});
+ assert.equal(download.name,pet.name+'1.pet');
+ assert.equal('ignored' in download,false);
+ assert.deepEqual(frame.bytes,savedBeforeExport);
+ assert.deepEqual(f.fs.fileBytes(source),bytes);
+ const compatible=setupAuthoredSave(download.bytes);
+ assert.equal(compatible.read(false),true);
+ assert.equal(compatible.world.global66aa28,0xacb0002);
+ assert.equal(compatible.input.position,download.bytes.length);
+ assert.deepEqual(feeding(compatible.info),afterFeeding);
+ assert.deepEqual(compatible.info.field5bbb4.field1c,current.subarray(0x320,0x330));
+ assert.equal(text(compatible.world.getNativeLnzLoadingText(compatible.info.field1414.field1e274.field8b4)),definitions.adult);
+ compatible.retire();
+});
+test('authored forced Petz 4 download imports under its Windows-1252 filename once its breed is installed',async()=>{
+ const pet=TEST_PETS.maleCat,breed='Fixture Shorthair',root='C:\\Petz';
+ const name='D’Art€.pet',current=authoredCurrentSave(pet,{breed}),before=current.slice(),file={name,bytes:current};
+ assert.throws(()=>exportTargetFile('petz4','petz',file),error=>error instanceof ExportTargetError&&error.code==='breed'&&error.detail===breed);
+ const made=exportTargetFile('petz4','petz',file,{force:true});
+ assert.deepEqual(made.ignored,[{code:'breed',detail:breed}]);
+ assert.equal(made.name,name);
+ assert.deepEqual(current,before);
+ const [staged]=prepareLocalPetImportFiles([made]);
+ assert.equal(staged.name,'D\x92Art\x80.pet');
+ const source='C:\\Uploads\\'+staged.name,adopted=root+'\\Adopted Petz',target=adopted+'\\'+staged.name;
+ const f=await authoredImportFixture(root,[{path:source,bytes:staged.bytes}],breed);
+ const run=handlers=>f.persistence.save(f.api.petz3(ansi(source),ansi(staged.name),0,1,1),handlers);
+ f.world.global66a59c=0;
+ const warnings=[];
+ assert.equal(await run({resolveMessageBox(intent){
+  warnings.push(text(intent.message));
+  return box(intent,['Import Error',STRINGS[0x1c06].replace('%s',source),0x30],1);
+ }}),0);
+ assert.equal(warnings.length,1);
+ assert.deepEqual(f.fs.listFileNames(adopted),[]);
+ assert.equal(f.world.global66a6a8,0);
+ assert.deepEqual(f.fs.fileBytes(source),made.bytes);
+
+ f.world.global66a59c=1;
+ assert.equal(await run({resolveDialog(intent){
+  assert.equal(intent.id,0xc0);
+  assert.equal(text(f.heap.readPointer(intent.param,0)),staged.name.slice(0,-4));
+  return 1;
+ }}),1);
+ assert.deepEqual(f.fs.listFileNames(adopted),[staged.name]);
+ assert.equal(f.world.global66a6a8,1);
+ assert.deepEqual(f.fs.fileBytes(target),made.bytes);
+ const local=createBrowserLocalFilesPets({world:f.world,filesystem:f.fs,cheatPets:{owned:()=>[],remove:()=>assert.fail('read does not remove pets')}});
+ assert.deepEqual(local.read({file:name}),{ok:true,name,bytes:made.bytes});
+ assert.equal(f.fs.diagnostics().openInputs,0);
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+
+ const restored=setupAuthoredSave(f.fs.fileBytes(target));
+ assert.equal(restored.read(false),true);
+ assert.equal(restored.input.position,made.bytes.length);
+ assert.equal(text(restored.info.field5bbb4.field8),pet.name);
+ assert.equal(text(restored.info.field5bbb4.fieldc),breed);
+ restored.retire();
 });
 test('menu.file.import_from.auto_search takes Auto Search and its network box off dialog 168 for every type; Manual Search and Cancel stay',()=>{
  assert.equal(NATIVE_IMPORT_AUTO_SEARCH_CONTROL,'menu.file.import_from.auto_search');

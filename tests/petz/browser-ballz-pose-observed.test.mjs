@@ -77,3 +77,14 @@ test('disabling capture preserves queued observations once and adds none from la
  assert.deepEqual(f.poses.drawnActors(),[a.actor]);assert.deepEqual(f.poses.drawnActors(),[]);
  f.poses.setCapturing(true);f.draw(b);assert.deepEqual(f.poses.drawnActors(),[b.actor]);assert.equal(f.world.nextRandom,f.shared);
 });
+
+test('an uncaptured nested draw leaves the outer draw in charge of the timing sample',()=>{
+ const f=fixture(),outer=f.pet(),inner=f.pet();
+ f.poses.setCapturing(false);
+ f.begin(outer);f.begin(inner);f.poses.drawn(inner.actor);
+ assert.equal(f.poses.drawCost(),null);
+ f.poses.drawn(outer.actor);assert.ok(Number.isFinite(f.poses.drawCost()));
+ assert.deepEqual(f.poses.drawnActors(),[]);
+ f.poses.setCapturing(true);f.draw(inner);
+ assert.deepEqual(f.poses.drawnActors(),[inner.actor]);
+});

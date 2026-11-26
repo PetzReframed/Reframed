@@ -34,4 +34,24 @@ Defects of the original game and of this port in this area, one page each: `bugs
 | Bug | Summary |
 | --- | --- |
 | [A returning Honker's calendar response stopped the game](bugs/port/returning-honkers-calendar-response-stopped-the-game.md) | Response 238 to calendar event 169 stopped the game. |
+| [Two first returns could lose a naming prompt](bugs/port/simultaneous-first-returns-lost-a-naming-prompt.md) | Two eggs returning during one update could consume both first-visit flags and show only the last naming prompt. |
 | [Idle's scan stopped the game when sprite type 33 answered nothing](bugs/port/idle-scan-stopped-when-type-33-answered-nothing.md) | The scan read the holder of an empty answer. |
+| [Window reactions ignored coat strokes](bugs/port/window-reactions-ignored-coat-strokes.md) | The petting receiver skipped creatures in global state 20. |
+| [A shared funnel could take a creature released on the floor](bugs/port/shared-funnel-took-a-creature-from-the-floor.md) | Another unit's return could carry a distant creature into the funnel. |
+| [A swallowed Gravitron did not pull loose toys](bugs/port/swallowed-gravitron-did-not-pull-toys.md) | While the creature owned the Gravitron, the toy's field could not move loose playpen objects. |
+| [Spitting out a Gravitron could move the player’s toy](bugs/port/spitting-out-gravitron-moved-the-player-toy.md) | The spit cue could move another Gravitron and leave the swallowed toy hidden. |
+| [Swallowed Gravitron play blocked coat strokes](bugs/port/swallowed-gravitron-blocked-coat-strokes.md) | The creature ignored a free hand touching exposed coat during swallowed Gravitron play. |
+| [A bare-hand snag blocked coat strokes](bugs/port/bare-hand-snags-blocked-coat-strokes.md) | Pressing exposed coat while the creature held the bare hand could leave it hanging. |
+| [Recovering a detached eye blocked coat strokes](bugs/port/eye-recovery-blocked-coat-strokes.md) | A free hand could not interrupt the creature while it held or restored a captured eye. |
+| [Handling a released Slime Tube blocked coat strokes](bugs/port/released-slime-tube-blocked-coat-strokes.md) | The creature ignored a free hand while it took the released tube. |
+| [Some attacking phases blocked coat strokes](bugs/port/attack-phase-gates-blocked-coat-strokes.md) | A per-phase filter skipped the shared attacking coat-contact rule. |
+| [A presented Jar Grub could fail to delay coat input](bugs/port/presented-grub-missed-coat-gate.md) | The Cat used the wrong Food state to decide whether the Grub was hidden. |
+| [A favorite Grub could miss its greeting](bugs/port/presented-favorite-grub-missed-greeting.md) | The creature could skip action 925 while its favorite Grub was visible at the Jar. |
+| [The Cat could miss its favorite Grub at the Jar](bugs/port/presented-grub-missed-food-poll.md) | The food poll could skip a Grub while it was visible and presenting. |
+| [Lining up with a dropped Locopop blocked coat strokes](bugs/port/dropped-locopop-alignment-blocked-coat-strokes.md) | An Oddball could ignore a stroke while it lined up for the first floor lick. |
+| [Active Oddballz missed their periodic overlays](bugs/port/periodic-cat-animation-layer-missing.md) | The third animation layer skipped the original timer and its shared random draws. |
+| [Hatching could retain reversed head tracking](bugs/port/egg-hatch-inherited-reversed-gaze.md) | The new creature could look away from its next target. |
+| [Hatching could retain the previous walking target](bugs/port/egg-hatch-retained-walking-target.md) | The walking target and waypoint were carried into the next visit. |
+| [A replacement touch could cancel a creature’s funnel release](bugs/port/quick-touch-regrab-cancelled-funnel-release.md) | A new second-finger press could arrive before the original two-sample release completed. |
+| [A stationary touch could lift a creature through Help](bugs/port/stationary-touch-lift-through-help.md) | The hold timer could generate a playpen press after an article covered the finger. |
+| [The hand could return to rest before the hatch response](bugs/port/cat-input-update-order.md) | The Cat’s hand, Brain, Gravitron and food updates ran in a different order. |

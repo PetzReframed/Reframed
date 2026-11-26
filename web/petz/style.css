@@ -109,6 +109,7 @@ body[data-wide-layout=true] #world,.workspace:fullscreen #world{width:min(100%,c
 #pet-file { max-width: 100%; }
 @media(max-width:760px){.pet-fields{grid-template-columns:minmax(0,1fr);gap:6px}.pet-fields dd{margin-bottom:12px}}
 .game-window-only{display:none}
+[data-scene-loading] [data-pet-name-tags]{visibility:hidden}
 body.game-window{background:#202020;color:#222}
 .game-window>.topbar,.game-window .intro,.game-window main>footer{display:none}
 .game-window main{max-width:none;padding:0;margin:0}

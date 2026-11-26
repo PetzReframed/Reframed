@@ -6,6 +6,8 @@ Hatching, the hand, and how creatures respond: the individual responses that wer
 
 ## Hatching and hands (milestone 6)
 
+A returning Oddball can be stroked after the emergence cue, while the hatch animation still plays. The cue at `10d8:09e1` sets the Cat’s out flag and puts away the shell. The Cat-out test at `10d8:1108` admits local 83 to the pointer update as soon as that flag is set. A free hand on exposed coat can then enter petting through `10c0:2edb`. The hatch leave handler at `10d8:07be` records the current body dimensions and restores egg takeability. The authored replay hatches Alder, returns it through the funnel and recalls the same egg. The first press reaches its body position before the cue and leaves the hatch running. The second press hits exposed coat after the cue and starts petting, restoring egg takeability. [Authored hatch input checks](../../tests/oddballz/oddballz-authored-hatching.test.mjs)
+
 A short tap with the second finger contributes one right-button press even if both contacts lift between 30 ms updates. The first finger selects the target. When that finger already holds something with the left button, the release happens first. A stock playpen check shows the Atomic Ball’s shelf help and leaves it parked. Cancellation and a replacement primary press discard a pending tap.
 
 Holding an egg near the open funnel can request the busy sound once per native update. The mounted playpen sends those sound requests without retaining each one in its diagnostic history. A regression holds an egg there for 33 updates, checks the open, busy and closing requests, and verifies that the diagnostic list stays empty. Test worlds can still record those events.
@@ -78,6 +80,12 @@ captured diameter below the hand (10e0:6712). Away from the funnel, release
 waits for two consecutive right-up samples. The stock run records local 35
 (dangling) followed immediately by 36 (post-dangling) in the state history;
 the release script can finish in the same update.
+
+The throw continuation at `1068:7d03` uses three physical pointer samples.
+A stock Walret regression waits for the held pose, then moves the hand 200
+pixels right and 80 pixels up on the first right-up sample. The final sample is stationary. The release
+passes horizontal velocity 50 and vertical velocity −20 to the body and
+checks that Walret keeps moving after the hand stops. [Stock stage regression](../../tests/oddballz/oddballz-world-native-startup.test.mjs)
 
 Pickup and release both call 10c0:3b0e after clearing the interrupted script.
 The new local publishes its pose first. For every local except four, each
@@ -321,13 +329,25 @@ When Cleanup changes a hatched creature’s activity, the original global-state 
 
 Cleanup Playpen returns eligible toys to their Shelf slots and ends the current activity of a hatched Oddballz. Original menu command 106 calls the Shelf routine at `1150:3cf7`. Reframed asks for confirmation first, in a dialog over the running playpen; Yes cleans up the scene as it is when the player answers. Cancel or Escape preserves the scene. Stock tests check the loose Transformer, a hatched Walret, the tray and Grub Jar, and verify that cleanup writes no player files.
 
-When the player picks a dropped Locopop back up, Skorch’s retail event 90 can choose response 200. A stock stage test selects that authored alternative, then lets Skorch approach the held toy at the center of the playpen, greet it and play action 925. Moving the toy directly to Skorch’s nose can interrupt the greeting with feeding event 98. The same non-hand greeting branch handles Dynaroo and the Atomic Ball. A stage test picks the ball up, waits for Dynaroo to approach and brings it within reach of its snout. The retail pickup response 200 then reaches greeting action 925.
+When the player picks a dropped Locopop back up, Skorch’s retail event 90 can choose response 200. A stock stage test selects that option, then holds the toy at a fixed point in the playpen. The player briefly moves it aside on the update after Locopop action 1 displays frame 30, when feeding event 98 could interrupt the approach. Skorch finishes its walking approach, enters local state 53 and plays greeting action 925 while the player still holds the toy. The same non-hand greeting branch handles Dynaroo and the Atomic Ball. A stage test picks the ball up, waits for Dynaroo to approach and brings it within reach of its snout. The retail pickup response 200 then reaches greeting action 925.
 
 When Jester hatches and the player picks up the Seismo-Ball, its retail table can choose response 197. The held ball becomes the walking target in state 16. The stock test selects this authored alternative and follows the player’s pickup, movement and release. A separate animation-cue test checks capture in the paw.
 
-A grown stock Lips can become frightened when the player double-clicks to whistle at the empty hand. A stage test uses the retail decision table and checks the change in fear and action. Separately, a creature that has already snagged the bare hand follows the moving cursor with its mouth. The original stalk routine treats object type 5 as held, and `10b0:1480` excludes it from the transfer to the paw. The component test starts at the snag and checks two cursor positions. A natural transition from free play into that snag still needs verification.
+A grown stock Lips can become frightened when the player double-clicks to whistle at the empty hand. A stage test uses the retail decision table and checks the change in fear and action.
+
+A left pickup starts the original three-update grab timer (`1130:11fb`). The whistle checks the timer before its update decrements it (`10c0:2abe`, `10c0:2b96`). The install-free input check takes and releases a floor egg through mouse events, then delivers a double-click while one update remains. The click stays silent. A new double-click after expiry requests one whistle and queues event 15.
+
+In a local stock replay driven by stage pointer input, grown Dynaroo selected response 196 when the player whistled. It stalked the stationary bare hand, pounced with action 340 and hung from the cursor. When the player moved the hand, mouth ball 22 followed with the original half-diameter vertical offset. The stalk routine treats object type 5 as held, and `10b0:1480` excludes it from the transfer to the paw. [Stock stage regression](../../tests/oddballz/oddballz-world-native-startup.test.mjs)
+
+Pressing exposed coat during a bare-hand snag starts petting and releases the swing. The stock Dynaroo replay checks this press after moving the hand. [Original coat gate and regressions](bugs/port/bare-hand-snags-blocked-coat-strokes.md)
+
+A frightened Lips that has folded back into its egg can be thrown with the right mouse button. In the stock playpen check, an 80-pixel release gives a speed of 76 after friction and posts throw event 41. Lips stays inside the moving egg, its tray slot remains occupied, and the player can catch it and return it to that slot.
 
 If the player drags the Shelf sideways while Walret is falling into its funnel, the funnel closes. A stock playpen check releases Walret over the open funnel, moves the Shelf before Walret reaches the return threshold and observes recovery action 44. Walret remains in the playpen and can be picked up again. Its first-return name prompt remains available for a later successful return.
+
+A fresh right press at the creature's current pickup point can also catch it while it is still falling into the open funnel. The original pickup handler accepts the falling local and enters dangling (`10e0:5d93–5e55`). Leaving the fall closes the funnel and clears its busy flag (`10e0:7109`). In the install-free stage check, Alder starts falling, the player catches it and carries it clear, and its tray slot remains out. A later release through the funnel returns the same egg and restores its visible tray shell.
+
+An unopened shell loses its takeability as soon as it starts falling (`1158:09a7`). Both the common left handler (`1130:105f`) and the egg's right handler (`1158:0269`) read that flag. In an install-free stage with the optional funnel artwork omitted, both fresh presses reach the moving shell's sampled position. The hand stays empty, the shell continues down, and its visible tray slot is restored.
 
 The first-return Name prompt includes the retail Help button from dialog 616. It opens the original help's contents topic beside the prompt. Closing Help or pressing Escape returns to the pending name. The playpen runs on under both (the prompt holds nothing of the game: see [No menu or dialog stops the playpen](page-and-storage.md#no-menu-or-dialog-stops-the-playpen)). A component test checks both dismissal paths and the eventual save.
 
@@ -447,6 +467,8 @@ Skorch’s six tail balls (43–48) map to touch region 7 when one is frontmost.
 
 After a gentle floor drop, Walret can finish its first search action and respond to a whistle by chasing the empty hand. The stock playpen test observes event 15 selecting response 197. After the player moves the empty hand 120 pixels from Walret, Walret closes the distance during the same chase. The bare-hand mouth snag has separate component coverage.
 
+A stock stage check directs Walret into play, follows its walk toward the cursor, and then offers the hand between its striking paws. When the authored swat connects, the input point moves about 50 pixels (`1170:0a41`, `1038:0f27`). The Cursor sprite keeps the old point for that update and publishes the displaced point on the next sample. The test verifies contact and the sampled movement after directed entry into play.
+
 Walret’s whistle table can select chase response 197. The stage test directs that one authored choice after the player whistles and checks that Walret approaches the empty hand. At the catch cue, the hand detaches and the controller selects hand action 147 and approach activity 7. The catch itself has directed component coverage. In a separate stock playpen test, putting Walret down starts a search. A whistle then prompts Walret to choose response 197 and follow the cursor. Stroking the exposed coat interrupts that chase and enters petting with the hand empty.
 
 After Skorch hatches, the player can whistle by double-clicking in the playpen. In the seed-1 playpen test, the first whistle produces response 213 and the next whistle after the 112-tick cooldown produces response 200. Response 200 increases slider 11 by 30 and reduces fear by 25, with both values limited to 0–100. Skorch interrupts its current action, faces the hand and walks closer. The test tracks the distance on screen as it approaches. A left press on exposed coat interrupts the walk and starts petting. This uses the original follow-state exit to restore gaze and body controls. The stock stage also receives a double tap through the scaled touch-input handler, follows the hand, accepts a one-finger coat stroke and releases both mouse-button latches when the player lifts the finger. Physical touchscreen verification is still open.
@@ -459,7 +481,7 @@ Lifting Fire from the shelf where Skorch can see it can trigger response 185. Th
 
 ## Showing Grinnz the Fire toy
 
-When the player lifts Fire, Grinnz can choose either of the two reactions in its original event table. Response 186 sets mood to 30 and plays action 707. Response 300 plays action 1002 and leaves mood unchanged. Stock playpen tests check the consecutive frames Grinnz displays for each choice. With seed 1, its first pickup reaction shows frames 526 and 527. With seed 2, its third pickup reaction shows frames 1877 and 1878.
+When the player lifts Fire, Grinnz can choose either reaction from event 140 in its original table. Response 186 sets mood to 30 and plays action 707. Response 300 plays action 1002 and leaves mood unchanged. The stock playpen tests return Fire to the shelf between lifts until Grinnz chooses the response and script variant being checked. Variant 0 of action 707 shows consecutive frames 526 and 527. Variant 1 of action 1002 shows consecutive frames 1877 and 1878. [Stock playpen tests](../../tests/oddballz/oddballz-world-native-startup.test.mjs)
 
 ## Stroking Modvark while it swats a toy
 
@@ -532,7 +554,13 @@ Read in the decompiled listing after the gap analysis; the code changes are not 
 | `snow-collision.js` unexpected contact type | Contact flags are set only for types 8 to 25 without 15 and 22, and each of those has its branch | A guard |
 | `states.js` response or emotion outside the base graph | Every response from 0 to 178 has a branch, and timed rows only hold responses that pass the expiry test | Guards |
 
+## Delayed reactions
+
+While action 861 plays, the player can touch an exposed part of Walret’s coat and the touch can claim the creature. The original pointer update at `10c0:2676` marks global state 25 inactive for coat input. The delayed response still runs on cue zero in local 78 at `1110:2963`. Stock playpen checks verify this touch and the ordinary learned-event and pending-group routes to the cue, followed by hand navigation.
+
 ## Stalking a released Transformer
+
+Attacking uses the same exposed-coat and free-hand checks across its local animation phases. When a stroke starts petting, the current phase runs its own exit handler. Grub targets also pass through the Cat update's live-Grub check before the stroke is considered. [Attacking coat contact](bugs/port/attack-phase-gates-blocked-coat-strokes.md)
 
 Stroking Lips can also interrupt its throw after catching the Flavorizer. In the stock playpen, Lips moves the Dropper to ball 23 for the throw. A left press on exposed coat enters petting and releases the Dropper through the throw state’s exit routine at `10c8:1822`. The regression checks that the creature and toy both clear the attachment. A second stock test waits for the release cue before stroking Lips. The loose Dropper keeps moving, Lips enters petting, and the throw routine does not launch it a second time.
 
@@ -552,9 +580,17 @@ When a creature accepts a Grub, action 719 plays its bite and swallow in sequenc
 
 A player can stroke Dynaroo as soon as it swallows a Jar Grub, even while the chewing animation continues. The playpen test offers a Grub, waits until the three Grub actors are hidden and strokes the coat with a free hand. A second test lets the feeding animation finish uninterrupted.
 
-## Taking back Walret’s Lollipop or stroking its coat
+The Cat checks whether all three Grubs are hidden before sampling hand motion or accepting coat contact while targeting a Grub. A different Grub presenting at the Jar can delay both inputs until it hides. Local 99 bypasses this check. A creature already in the favorite-Grub greeting also uses the target's physical presence to decide whether to play action 925. [Coat input while a Grub is present](bugs/port/presented-grub-missed-coat-gate.md) · [Favorite Grub greeting](bugs/port/presented-favorite-grub-missed-greeting.md)
+
+The food poll can notice a favorite Grub as soon as it presents at the Jar. It considers both detached eyes first. With both eyes home, it considers the three Grubs and admits the visible favorite to the approach. [Favorite Grub at the Jar](bugs/port/presented-grub-missed-food-poll.md)
+
+## Quadrapus’s paw grip on Fire
 
 Quadrapus can attack a Fire that the player takes off the Shelf or picks up from the floor. When the snag succeeds on the held Fire, the creature hangs from it and requests the Fire contact sound. Releasing Fire transfers it to paw ball 66. Directed Cat updates cover the next holding tick, transfer to mouth ball 7, walking to a waypoint, selecting a subsequent destination and detaching Fire when carrying ends. In a separate stock visit, a returning age-97 Quadrapus chose response 183 and hid behind the Shelf while the player held Fire. The stock stage test also passed the recovery sequence. The player released Fire, waited for Quadrapus to leave fear, then dragged the Shelf clear. Quadrapus kept its behind-Shelf depth until the two physical rectangles separated. The next Cat update restored its depth from −20000 to 0. A component test covers the retail check at `10c0:28a9`, including one pixel of overlap, edges that only touch, and the exemption while fear is still active. An unforced visit covering the complete carry sequence remains unverified. The retail response table gives both pickup events a weight of 40 for attack response 196.
+
+In a stock replay, Quadrapus pounces on Fire after the player releases it on the floor. Fire launches Snow from the paw grip, and the shot hits Quadrapus before it carries the toy away. Impact event 148 selects the original response 214. Quadrapus throws Fire clear of the paw, plays the spray reaction, and loses the extra coat fuzz as it enters fear. The replay follows the shipped Brain choices.
+
+## Taking back Walret’s Lollipop or stroking its coat
 
 Once Walret takes an offered Lollipop into its mouth, the next press depends on what the player touches. Clicking the Lollipop takes it back into the hand and resumes hand-feeding. Stroking exposed coat away from the toy interrupts self-feeding. Walret releases the Lollipop, restores its coat and the toy’s visible parts, and enters the petting state. The stock stage tests use shelf pickup and a feeding response from Walret’s retail Brain table to reach both cases. Two stock-stage tests also interrupt feeding before the first lick. Picking up the shelf Locopop selects response 201 from the retail Brain. After the player drops it nearby, Walret can be stroked during its approach (local 45). A distant floor drop lets the player stroke Walret during its walk (local 25). Both strokes enter petting, leave the toy loose at its normal depth with all seven feeding-related balls visible, and produce no first-lick event 95.
 
@@ -564,7 +600,7 @@ Jester can start a trick when the player holds out a Grub from the jar. In the s
 
 ## Photographing Quadrapus while it hangs from a Slime Tube
 
-The Space shortcut can take a picture while the player holds the mouse button. If a photograph triggers Quadrapus’s authored response 290 while it is hanging from the tube, the creature changes target before the hanging animation exits. The exit releases the swing controls and the tube stays in the player’s hand. A stock stage test uses the original tube artwork for the photo, checks the JPEG XL save and follows the change of state. A separate release test follows the tube from the player’s hand to ball 66, then through detachment and the next approach to the food. A floor whistle can interrupt the release animation after the tube reaches ball 66. The original leave branch keeps the attachment. A stock test follows the interruption through a funnel return and checks that returning Quadrapus releases the tube.
+The Space shortcut can take a picture while the player holds the mouse button. If a photograph triggers Quadrapus’s authored response 290 while it is hanging from the tube, the creature changes target before the hanging animation exits. The exit releases the swing controls and the tube stays in the player’s hand. A stock stage test uses the original tube artwork for the photo, checks the JPEG XL save and follows the change of state. A separate release test follows the tube from the player’s hand to ball 66, then through detachment and the next approach to the food. A floor whistle can interrupt the release animation after the tube reaches ball 66. The original leave branch keeps the attachment. A stock test follows the interruption through a funnel return and checks that returning Quadrapus releases the tube. A free-hand stroke also starts petting during this release animation and leaves the tube attached. [Released Slime Tube coat contact](bugs/port/released-slime-tube-blocked-coat-strokes.md)
 
 ## Offering Slime Food to Walret
 
@@ -580,7 +616,13 @@ A playpen bundle can contain the original Jack and Head artwork without the opti
 
 ## Catching a moving egg
 
+Loading a different egg clears the first three animation layers after the sound setup. The original Cat setup at `10c0:1a22` calls the layer reset at `1068:6c52` for indices 0, 1 and 2. It resets reverse head tracking before emptying the ten-slot event queue (`10e0:2a2b`). A reload test admits two outstanding events, switches eggs and verifies that the first new event occupies slot one. The authored reload test queues animations in all five layers and checks that the two higher layers keep their state and all five retain their owners. [Hatch tracking reset](bugs/port/egg-hatch-inherited-reversed-gaze.md)
+
+The same setup clears the Brain and walking targets and seeds the movement waypoint at the stage centre. During emergence, the Cat takes its physical position from the egg on the floor. [Hatch movement targets](bugs/port/egg-hatch-retained-walking-target.md)
+
 A stock Walret test throws the unopened egg with the left mouse button, lets it travel another update and catches it with the right button at its new position. It stays in hand through the original wobble. A gentle release clears the earlier throw velocity, and Walret hatches from the same Incubator slot. The check uses playpen input with the authored egg animation. Live browser input remains unverified for this sequence.
+
+The source-only Chromium replay throws Birch against the wall using the mouse, checks the reflected shell pixels, and uses the right button to catch it at the new position. It then carries the shell and returns it to its slot. Birch's fixture has shell artwork only. A separate Alder replay checks the visible hatch after a gentle floor release. The hosted result is pending.
 
 ## Incubator feedback when an egg cannot come out
 
@@ -839,3 +881,9 @@ Original behaviour a player may find surprising (legitimate, kept):
   (`[Sleeping Times]`: Modvark at :00, Zott at :05, Dynaroo at :10, Honker at :30, Lips and Walret at :45,
   Quadrapus at :55). None of the six downloaded eggs has such a slot in its own form; Norvil's list is in one of its other forms (`FUTURE9.lnz`).
 - A creature three visits old is 13 on the age slider (1, 7, 13): six more on each new day.
+
+In the stock Quadrapus replay, a pointer click switches off the light. The sustained-darkness timer raises event 164 once at update 2,520. The replay observes a response selected by QP.RDB; the original check is at 1150:799e.
+
+The stock Flavorizer replay releases the toy after pointer moves of 58 and 59 pixels. After friction, the first produces drop event 154 and the second produces throw event 155. Quadrapus then selects a response from the priority-99 throw row in QP.RDB.
+
+A free-hand coat stroke can interrupt the window reaction (global 20). A stock Quadrapus replay enters that reaction through its Brain and strokes an exposed coat ball through the normal pointer path. The original Cat update calls the free-hand contact check during this reaction.

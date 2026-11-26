@@ -57,14 +57,32 @@ function fixture({live=true,drawCost=1}={}){
  const canvas={width:8,height:8,getContext:()=>({getImageData:(_x,_y,w,h)=>({data:new Uint8ClampedArray(w*h*4)})})};
  const link={live:()=>live,listen:fn=>listeners.push(fn),post:message=>posted.push(message),want(){wanted++;},fail(){}};
  const producer=createBrowserFrameProducer({canvasFor:()=>canvas,now:()=>0,snapshot:(...args)=>sent.push(args),sendPoses:(...args)=>headers.push(args),sendPose:(...args)=>single.push(args),poseWorker:link});
- producer.motion({});const poses=producer.poses({world:{},heap:{},surface:{}});
+ const capture=producer.motion({}),poses=producer.poses({world:{},heap:{},surface:{}});
  Object.assign(poses,{drawCost:()=>drawCost,drawnActors:()=>[actor],continuous:()=>true,sameBitmap:()=>true,captureSpent:()=>0,
   stepArea:()=>({left:0,top:0,width:3,height:3}),
   current:()=>({native:new Uint8Array(3),under:new Uint8Array(3),left:1,top:1,width:1,height:1,ox:0,oy:0,destination:source,local:true}),
   render:(a,t)=>{calls.push([a,t]);return{left:1,top:1,width:1,height:1,pixels:new Uint8Array(3),mask:new Uint8Array([1])};}});
  const backing={},visible={},publish=()=>producer.invalidate(backing,{source,x:0,y:0,sourceX:0,sourceY:0});producer.bind(backing,visible);publish();
- return{producer,poses,backing,visible,publish,sent,headers,single,calls,posted,listeners,actor,wanted:()=>wanted};
+ return{canvas,producer,capture,poses,backing,visible,publish,sent,headers,single,calls,posted,listeners,actor,wanted:()=>wanted};
 }
+test('retiring a window during pose readback suppresses its header on both drawing paths',async()=>{
+ for(const live of [true,false]){
+  const f=fixture({live});
+  let reads=0;
+  f.canvas.getContext=()=>({getImageData(_x,_y,width,height){
+   reads++;
+   f.producer.unbind(f.backing);
+   return {data:new Uint8ClampedArray(width*height*4)};
+  }});
+  try{
+   await turn();
+   assert.equal(reads,1);
+   assert.equal(f.headers.length,0);
+   assert.equal(f.single.length,0);
+  }finally{if(!reads)f.producer.unbind(f.backing);}
+ }
+});
+
 test('a pet the live worker does not draw gets its header with the frame and its poses from this thread, one by one',async()=>{
  const f=fixture();
  try{
@@ -79,18 +97,20 @@ test('a pet the live worker does not draw gets its header with the frame and its
 });
 test('empty actor publications skip pose planning arrays with and without the pose worker and resume with the next drawn actor',async()=>{
  for(const live of [false,true]){
-  const f=fixture({live});let allocations=0,drains=0;
+  const f=fixture({live});let allocations=0,drains=0,offsetReads=0;
+  const offset=f.capture.offset;
+  f.capture.offset=canvas=>{offsetReads++;return offset(canvas);};
   class Actors extends Array{
    static get [Symbol.species](){allocations++;return Actors;}
   }
   f.poses.drawnActors=()=>++drains===1?new Actors():[f.actor];
   try{
    await turn();
-   assert.equal(drains,1);assert.equal(allocations,0);
+   assert.equal(drains,1);assert.equal(allocations,0);assert.equal(offsetReads,0);
    assert.equal(f.poses.capturing,true);assert.equal(f.sent.length,1);
    assert.deepEqual(f.headers,[]);assert.deepEqual(f.calls,[]);
    f.publish();await turn();
-   assert.equal(drains,2);assert.equal(f.sent.length,2);assert.equal(f.headers.length,1);
+   assert.equal(drains,2);assert.equal(offsetReads,1);assert.equal(f.sent.length,2);assert.equal(f.headers.length,1);
    assert.deepEqual(f.calls,[[f.actor,1/3],[f.actor,2/3]]);
   }finally{f.producer.unbind(f.backing);}
  }
@@ -125,8 +145,8 @@ test('a link that is not live is asked for after twenty publications with room, 
 // The capture itself (browser-ballz-pose-frames.js observe and drawn, browser-ballz-pose-source.js) over a heap of
 // plain byte arrays: draw(pet) is one native draw of a pet and returns whether the pet was captured for this thread
 // (true) or for the worker (false); from a pet's second draw in a row, a draw for the worker posts its job.
-function capture(copyJobs=false,onJob,endpointReuse=false,externalLink){
- const posted=[],headers=[],listeners=[],bytes=n=>new Uint8Array(n),bitmap={},bits=bytes(8*8*3),shell={raw:bytes(8)};let clock=1000;
+function capture(copyJobs=false,onJob,endpointReuse=false,externalLink,clock=1000){
+ const posted=[],headers=[],listeners=[],bytes=n=>new Uint8Array(n),bitmap={},bits=bytes(8*8*3),shell={raw:bytes(8)};
  const link={live:()=>true,reportsCopies:copyJobs,endpointReuse,listen:fn=>listeners.push(fn),post(message,transfer){
   if(message.k==='job')onJob?.(message,transfer);
   if(copyJobs&&message.k==='job'){posted.push(structuredClone(message,{transfer}));return true;}
@@ -146,6 +166,28 @@ function capture(copyJobs=false,onJob,endpointReuse=false,externalLink){
  const draw=(p,paint)=>{observe(p);paint?.(bits);poses.drawn(p.actor);for(const job of jobs())if(job.buffer){listeners[0]({k:'recycle',buffer:job.buffer});job.buffer=null;}return poses.current(p.actor).local;};
  return{producer,link,poses,world,heap,bitmap,headers,pet,observe,draw,jobs,posted,hear:message=>listeners[0](message),wait:ms=>{clock+=ms;}};
 }
+
+test('the first unanswered pose job can time out when sent at clock zero',()=>{
+ const f=capture(false,undefined,false,undefined,0),pet=f.pet();
+ let failures=0;
+ f.link.fail=()=>{failures++;};
+ function draw(){f.observe(pet);f.poses.drawn(pet.actor);}
+ draw();draw();
+ assert.ok(f.jobs().length>0);
+ f.wait(2000);draw();
+ assert.equal(failures,0);
+ f.wait(1);draw();
+ assert.equal(failures,1);
+});
+
+test('a returned first pose buffer clears the silence deadline even when the clock is zero',()=>{
+ const f=capture(false,undefined,false,undefined,0),pet=f.pet();
+ f.link.fail=()=>assert.fail('a worker with no outstanding job cannot time out');
+ f.draw(pet);f.draw(pet);
+ assert.ok(f.jobs().length>0);
+ f.wait(2500);
+ f.draw(pet);
+});
 
 test('worker pose jobs build only the outgoing transfer list and retain their borrowed coordinates',()=>{
  const observed=[],filtered=new WeakMap(),mapped=new WeakSet();

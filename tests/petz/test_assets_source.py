@@ -1,6 +1,6 @@
 """tools/petz/assets/source.py: the installation's tree read from resources/petz/ in memory.
 
-Needs the asset tree (resources/petz/index.json) and, for a picture, Node.js; skipped without them."""
+Authored checks use a temporary tree. Retail comparisons need resources/petz/index.json and, for pictures, Node.js."""
 
 import json
 from hashlib import sha256
@@ -16,6 +16,66 @@ TREE = ROOT / "resources/petz"
 
 def digest(data: bytes) -> str:
     return sha256(data).hexdigest()
+
+
+class AuthoredSourceTests(unittest.TestCase):
+    def setUp(self):
+        from tools.petz.assets.source import Source, SourcePath
+
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.tree = Path(temp.name)
+        self.data = b"authored scene notes"
+        self.name = "Resource/Notes/Scene.txt"
+        self.payload = self.tree / "scene.txt"
+        self.payload.write_bytes(self.data)
+        self.metadata = {"size": len(self.data), "sha256": digest(self.data)}
+        row = {"target": "source/" + self.name, "tree": self.payload.name,
+               "manifest": {"kind": "notes"}, **self.metadata}
+        index = {"modules": [], "files": [row], "sourceManifest": {"version": 2}, "packets": {}}
+        (self.tree / "index.json").write_text(json.dumps(index), encoding="utf-8")
+        # This tree has no program packet recipes or extracted program resources.
+        with patch("tools.petz.assets.source.packets.load", return_value={}):
+            self.source = Source(self.tree)
+        self.root = SourcePath(self.source)
+
+    def test_missing_tree_exposes_no_game_files(self):
+        from tools.petz.assets import source as module
+
+        with tempfile.TemporaryDirectory() as temp, patch.object(module, "_SHARED", []), \
+                patch.object(module, "GAME_ROOT", Path(temp)):
+            nothing = module.game_file("Resource/Toyz/Menorah.toy")
+            self.assertFalse(nothing.is_file() or nothing.exists() or module.game_file("manifest.json").is_file())
+            self.assertEqual(module.game_file("Resource").rglob("*"), [])
+            with self.assertRaises(FileNotFoundError):
+                nothing.read_bytes()
+
+    def test_source_paths_and_manifest_expose_the_authored_tree(self):
+        resource = self.root / "Resource"
+        scene = self.root / self.name
+        self.assertEqual(self.source.names(), [self.name, "manifest.json"])
+        self.assertTrue(resource.is_dir())
+        self.assertEqual(resource.rglob("Notes/*.txt"), [scene])
+        self.assertEqual(scene.parent.iterdir(), [scene])
+        self.assertEqual(scene.relative_to(resource), PurePosixPath("Notes/Scene.txt"))
+        self.assertEqual(scene.stat().st_size, len(self.data))
+        manifest = json.loads((self.root / "manifest.json").read_bytes())
+        self.assertEqual(manifest, {"version": 2, "files": {self.name: {**self.metadata, "kind": "notes"}}})
+        with self.assertRaises(FileNotFoundError):
+            (resource / "missing.txt").read_bytes()
+
+    def test_failed_integrity_check_can_retry_and_only_verified_bytes_are_cached(self):
+        from tools.petz.assets.build import BuildError
+
+        scene = self.root / self.name
+        self.payload.write_bytes(bytes(len(self.data)))
+        with self.assertRaises(BuildError):
+            scene.read_bytes()
+        self.payload.write_bytes(self.data)
+        verified = scene.read_bytes()
+        self.assertEqual(verified, self.data)
+        self.payload.unlink()
+        self.assertIs(scene.read_bytes(), verified)
 
 
 @unittest.skipUnless((TREE / "index.json").is_file(), "the asset tree (resources/petz/) is not in this checkout")
@@ -123,18 +183,11 @@ class SourceTest(unittest.TestCase):
         for name, data in made.items():
             self.assertEqual(data, self.source.read(name), name)
 
-    def test_game_file_names_a_file_of_one_shared_source_and_nothing_without_the_tree(self):
+    def test_game_file_names_a_file_of_one_shared_source(self):
         from tools.petz.assets import source as module
         self.assertIs(module.game_file("Resource/Petz 5 Snd.dll").source, module.game_file().source)
         self.assertEqual(module.game_file("Resource/Toyz/Menorah.toy"), module.game_file("Resource") / "Toyz/Menorah.toy")
         self.assertTrue(module.game_file("Resource/Toyz/Menorah.toy").is_file())
-        with tempfile.TemporaryDirectory() as temp, patch.object(module, "_SHARED", []), \
-                patch.object(module, "GAME_ROOT", Path(temp)):
-            nothing = module.game_file("Resource/Toyz/Menorah.toy")
-            self.assertFalse(nothing.is_file() or nothing.exists() or module.game_file("manifest.json").is_file())
-            self.assertEqual(module.game_file("Resource").rglob("*"), [])
-            with self.assertRaises(FileNotFoundError):
-                nothing.read_bytes()
 
 
 if __name__ == "__main__":

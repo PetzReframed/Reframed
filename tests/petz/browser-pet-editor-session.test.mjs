@@ -2,11 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createBrowserPetEditorSession} from '../../web/petz/browser-pet-editor-session.js';
+import {createBrowserPetEditorTool} from '../../web/petz/browser-pet-editor-tool.js';
+import {petEditorMarkup} from '../../web/petz/editor/pet-editor-markup.js';
 import {ADOPTION_NAMES,TEST_PETS} from './test-pets.js';
 // Tools > Editor: the page's sequence (browser-pet-editor-session.js) against a recording double of the game's
 // services. Pause, save, the pet's bytes, then the window; Back to the game resumes only a pause the editor made, and
 // every refusal on the way resumes it too. No pet is built: the bytes are opaque to the sequence.
 const {t}=createBrowserI18n();
+test('Editor put-back rejects the first name outside the native adopted path before trying the pet',async()=>{
+ const tool=createBrowserPetEditorTool({}, {drive:()=>assert.fail('overlong name cannot reach storage')});
+ await assert.rejects(tool.adopt({name:'é'.repeat(235),bytes:Uint8Array.of(1)}),error=>{
+  assert.deepEqual([error.petEditorCode,error.petEditorArgs],['nameLong',{max:234}]);
+  assert.match(t('petEditor.putBack.refused.nameLong',error.petEditorArgs),/at most 234 characters/);
+  return true;
+ });
+ assert.match(petEditorMarkup(t),/id="editor-put-back-name" maxlength="234"/);
+});
 const FILE=Uint8Array.of(1,2,3),PET=ADOPTION_NAMES.adopted+'.pet',GONE=ADOPTION_NAMES.secondAdopted+'.pet',BREED=TEST_PETS.newCalico.breed;
 // A pet file as Put back compares files in the pet storage: its pet ID (+0), name (+2) and saved GUID (+320); the rest
 // is opaque to the sequence.

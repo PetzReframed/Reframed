@@ -113,7 +113,8 @@ one-creature code did, which is what keeps a playpen with the option off, or on 
   hand. The double click calls every creature; its sound and the hand's reset happen once. A creature in the hand
   is not "this creature shaken" to the others.
 - **The funnel.** It opens for any creature dangling near it and any egg held or let go near it. Each creature and
-  egg goes back to its own tray and slot, since each unit returns with its own pair.
+  egg goes back to its own tray and slot, since each unit returns with its own pair. While one unit keeps the
+  funnel open, a creature released elsewhere goes onto the floor. [Shared funnel release](bugs/port/shared-funnel-took-a-creature-from-the-floor.md)
 - **The eyes.** The original has one pair of eye sprites (types 12 and 13: the left and the right eye, each a Food
   owner with its own model, sliders and state machine) and one meeting point for them (Utility 7), for its one
   Cat. Every creature has a pair and a meeting point of its own, so each can lose its eyes whatever the others
@@ -255,7 +256,7 @@ With many out:
   **Take All Oddballz Photo** are live with two or more out (see the Photo window's table). The shutter's event 9
   goes to every creature out, whichever is in the picture: it is a sound and a flash in the room, and the original
   tells its one Cat on either branch (egg or creature).
-- **Hand tips and touch.** The tutorial tips follow the first creature that is out, else the first unit. The touch
+- **Hand tips and touch.** The tutorial tips follow the first creature that is out, else the first unit. Hatching another creature preserves the current tip and its timer. A unit still inside its shell yields the tutorial to the creature that has hatched. The touch
   long hold lifts whichever creature took the press.
 - **Stage values** for the checks: `data-out` (each egg out as tray/slot:code) and `data-creatures` (each creature
   drawn as code:left,top,right,bottom) beside the first unit's `data-egg`, `data-creature` and `data-states`.
@@ -499,6 +500,9 @@ toy, per room or in all: its only bound is the 65,536 sprite numbers of `GetUniq
   (`1068:10d0`) when the copy is made, and so does the Snow made with a copy of the Sno-Blaster; a Pop Box's draws
   two or three (`1158:5a42`); the other toys' draw none. A
   seeded playpen therefore runs on a different stream from the making of such a copy on, and never before it.
+- A Locopop held by the player turns toward the Cat using its own rotation and tilt controllers, as the receiver at
+  `1158:b925` and `1158:b942` does. A second Locopop carried by the Cat keeps its own orientation while the player
+  moves the toy in their hand.
 - Toys left out are kept as before in row `toy/201`, which lists every sprite out; a start makes a copy for a
   second entry of a type. A build without copies stands the first of each type, as it always read the row.
 
@@ -603,6 +607,45 @@ their cost on a phone, and two tunes through speakers have not been seen or hear
 Gravitron's field over copies and the Seismo-Ball's drop on several Transformers, Robo Pogos and Sno-Blasters have
 no test of their own. The checks are listed under
 [long play with several out](testing/several-creatures.md#long-play-with-several-out).
+
+### Robo Pogo riders
+
+Each Robo Pogo accepts one rider. A creature claims that copy when it begins the jump and follows it through the ride. Other creatures can still approach it. Separate copies can carry riders at the same time. Picking up a Pogo ends its ride. A coat stroke, putting the toy away or returning the rider to its egg also frees that copy. Cleanup Playpen shelves it and clears the ride, so the same copy can be taken out and ridden again.
+
+### Seismo-Ball riders and holders
+
+Each Seismo-Ball supports one rider or one creature holding it. Other creatures can still chase it and react to its quake. A rider follows and rolls the same physical ball through the ride. The player can pick it up to end the ride, and after release it is available again. Two creatures can ride separate copies at the same time.
+
+### Locopop feeding
+
+Several creatures can approach a Locopop. One can start licking it, and that creature keeps the same copy when the player releases it onto the floor or picks it up again. A second creature can lick its own copy or wait for the first creature to finish. A snag releases its swing if the hand lets go of a pop the other creature is licking. When an approaching creature gives up, the active licker keeps the pop's depth and concealed balls until its own feeding ends.
+
+### Liqui-Food feeding
+
+Several creatures can approach one tube. The first to begin eating takes five units per bite from that copy until its feeding ends. Another creature can feed from its own tube or use the shared tube after the first creature stops. A creature cannot swallow a tube while another is feeding from it. The player can still move, drop and return the tube.
+
+### Atomic Ball carrying and swallowing
+
+Several creatures can chase the same Atomic Ball and react to its burst. One creature at a time can carry or swallow that copy, and two creatures can carry their own copies. A creature approaching an occupied ball can keep following it until release. In Fetch, the creature flings or returns the ball it picked up. After returning it to the hand, it watches that same copy for movement even if another copy became its preferred target.
+
+### TODO — Toy use with several creatures
+
+Apply limits to each physical copy. Two creatures can use separate copies of the same toy at once.
+
+| Toy | Simultaneous use to support |
+| --- | --- |
+| Gravitron | Its field can affect several targets at once. Carrying the device takes one holder. |
+| Pop Box | Several can listen and dance to the same box. |
+| Transformer | Keep the beam's contact and reaction rules. A creature reacting to the device does not reserve it. |
+| Sno-Blaster | Keep the snowball's contact and reaction rules. Firing does not reserve the launcher for the target. |
+| Flavorizer | Apply each contact to the creature touched. Being painted does not reserve the dropper. |
+
+The fixed Shelf controls keep their own behavior. The Grub Jar can supply different Grubz, with one eater per
+individual Grub. The Light Switch changes the whole room. The colour picker and camera are player controls.
+
+Test with two creatures competing for one copy and then using two copies. Check that dropping a toy, interrupting
+an interaction, returning a creature to its egg, shelving the toy and using Cleanup Playpen all release it for the
+next creature. A creature approaching a toy should never prevent another that reaches it first from using it.
 
 ## Bugs
 

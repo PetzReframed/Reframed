@@ -4,11 +4,12 @@ import {createOddballzCat} from '../../web/oddballz/states.js';
 import {createOddballzSprite} from '../../web/oddballz/egg.js';
 import {createOddballzScriptSprite,ODDBALLZ_OPCODES as OP,pushOddballzScript} from '../../web/oddballz/script.js';
 import {stepOddballzFetch,stepOddballzFetchReturn} from '../../web/oddballz/fetch.js';
+import {stepOddballzGatheringReturn} from '../../web/oddballz/gathering-return.js';
 
 function fixture(draws=[]){
  const owners=Array.from({length:27},(_,id)=>createOddballzSprite(id)),cat=createOddballzCat();
  const sprite=createOddballzScriptSprite({next:()=>0});
- const body={state:new Int16Array(0x5cc),ballCount:67,defaultGlue:0,frameFlags:()=>0,endOfUpdate(){}};
+ const body={state:new Int16Array(0x5cc),ballCount:67,defaultGlue:0,frameFlags:()=>0,endOfUpdate(){},alignedFrame(){}};
  const row={count:1,offset:0,start:sprite.any,end:sprite.any,glue:0};
  sprite.library={actions:Array(940).fill(row),pool:[5,OP.startPos,20,21,OP.endPos]};
  sprite.trace=[];cat.being={sprite,body,model:{extraSounds:0}};cat.sliders=Array.from({length:16},()=>({value:50}));
@@ -43,6 +44,35 @@ test('Fetch local 72 rolls for movement only when the retrieved toy leaves its s
  owners[23].middle.x--;
  stepOddballzFetchReturn(w,72,false,false,local,global);
  assert.deepEqual([cat.field93a3,draws,calls],[0,[],[['global',30]]]);
+});
+
+test('Fetch records and watches the returned Atomic Ball after the copy lookup changes',()=>{
+ const draws=[10],{cat,owners,sprite,body,w,local,global,calls}=fixture(draws);
+ const returned=owners[19],other=createOddballzSprite(19);
+ returned.middle={x:65,y:40};other.middle={x:200,y:100};returned.field5f=1;
+ cat.gs.state=30;cat.sm.state=71;cat.field9503=cat.attachedType=19;cat.attachedSprite=returned;
+ w.resolveSprite=type=>type===19?(cat.attachedSprite??other):owners[type];
+ sprite.library.actions[703]={...sprite.library.actions[703],offset:sprite.library.pool.length};
+ sprite.library.pool.push(6,OP.startPos,OP.cueCode,2,110,OP.endPos);
+ stepOddballzGatheringReturn(w,true,false,local,global);
+ assert.deepEqual([cat.attachedType,returned.field5f,cat.returnedAtomicBall===returned],[0,0,true]);
+ for(let tick=0;tick<4&&!calls.length;tick++)stepOddballzGatheringReturn(w,false,false,local,global);
+ assert.deepEqual(calls.splice(0),[['local',72]]);
+ assert.deepEqual([cat.field93a5,cat.field93a7],[65,40]);
+
+ cat.sm.next=72;stepOddballzGatheringReturn(w,false,true,local,global);
+ cat.sm.state=72;cat.field93a3=0;
+ // Keep the wait animation running through both movement polls. Its first frame may be consumed by alignment.
+ pushOddballzScript(sprite,[17,18,19,20,21],body);
+ other.middle.x++;
+ stepOddballzFetchReturn(w,72,false,false,local,global);
+ assert.deepEqual(draws,[10],'movement of the other copy does not trigger the native roll');
+ returned.middle.x++;
+ stepOddballzFetchReturn(w,72,false,false,local,global);
+ assert.deepEqual(draws,[],'movement of the returned copy triggers the native roll');
+ assert.deepEqual(calls,[]);
+ stepOddballzFetchReturn(w,72,false,true,local,global);
+ assert.equal(cat.returnedAtomicBall,null);
 });
 
 test('Fetch local 73 checks the physical Cat rectangle inclusively before choosing the fling',()=>{

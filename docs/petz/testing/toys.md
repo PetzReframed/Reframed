@@ -48,6 +48,18 @@ use at a wall outlet (next section).
 
 ## Night Light outlet placement and persistence
 
+The PR component runs both Night Lights with authored filmstrips. Native press, drag and release place each light in
+the Family Room's outlet. The General Options radio handler and room transition select the normal, bright and normal
+lighting groups in order. The checkpoint writes the explicit `Physical` byte as 1 on the floor and 0 when mounted.
+Native HostLoad restores the mounted layer, ID, selector, rectangle and reciprocal room ownership in a fresh heap.
+Ordinary updates light the restored toy. Unplugging and dropping it outside the outlet restores the off group and
+checkpoints `Physical` 1 again. The installed browser probe also covers Case acquisition, original frame bounds and
+page reloads with both lights in the same room.
+
+```powershell
+node --test tests/petz/native-family-room-night-light-outlet.test.mjs
+```
+
 ```powershell
 python -m tests.petz.check_browser_native_night_light_outlet --runtime worker|main --evidence-prefix <new folder>
 ```
@@ -72,6 +84,23 @@ animation queues are not claimed. Both lights end physical 1, layer 0 and off.
 Passed on both runtimes. Not covered: other placements, rooms and containers, and pets.
 
 ## Saved toy ID collision restoration
+
+The authored Kitchen checkpoint test saves a Paint Can and Brush in a cabinet,
+moves the live pair to the room, and changes its colours and identifying
+adjectives. Loading the cabinet again assigns unique IDs and reads the saved
+colours under the old IDs. The restored Brush first reads colour 11. Its normal
+Added behavior then applies the Can's colour 3. The original pair keeps colour
+9 and its live properties. Checkpointing both pairs writes the nested rows and
+paint colours under their current IDs. HostLoad in a fresh heap restores all 37
+properties, distinct IDs and reciprocal room, cabinet and Can ownership.
+
+```powershell
+node --test tests/petz/native-kitchen-paint-stack-persistence.test.mjs
+```
+
+Both authored Kitchen cases passed. They use generated filmstrips and an
+in-memory options store. The installed probe below also covers the complete
+room stock, original artwork and a page refresh in both browser runtimes.
 
 `python -m tests.petz.check_browser_native_host_save_id_collision --runtime main|worker --evidence-prefix <new folder>`
 (with `tests/petz/native-host-save-id-collision-fixture.js`) sets up a selected collision with saved Paint Can and
@@ -643,6 +672,15 @@ and [`native-toy-ragdoll.js`](../../../web/petz/native-toy-ragdoll.js):
 
 ## The garden toys
 
+- `node --test tests/petz/native-back-yard-garden-input.test.mjs` runs two authored Back Yard interactions in PRs.
+  A pointer press removes the seed from an authored Daisy Seeds box already in the room. The test checks that a new
+  seed immediately takes the old one’s place, and that releasing the held seed on the lawn starts its rooting timer.
+  Native input drops a loose Daisy seed in region 2. The held Watering Can stays dry when the seed overlaps its body
+  outside the pour band. Aimed over the seed, the can plays `PourA` and shortens the rooting timer through the native
+  rush path. Moving away plays `PourC`. Native history updates root the seed, then a second watering advances it from
+  stage 5 to 4. The test checks the `UsedAF` and `UsedAE` frames and their increasing draw bounds. The installed browser probe
+  also covers retrieving the box from the Case, watering a cat and the resulting goal, full physics, and
+  original artwork.
 - `tests/petz/test_native_garden_toys.py` (needs `PETZ_GAME_DIR`) pins the inventory
   rows to the installed Daisy Seeds, Tulip Seeds, Watering Can and Flowers
   modules, and by digest every EXE and module body the port follows:

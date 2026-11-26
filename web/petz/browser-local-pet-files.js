@@ -18,7 +18,7 @@
 // identifyLocalPetFile answers null for a file that is not a pet of these games, and refuses a file that claims to be
 // one but fails its reader (LocalFileError 'pet-damaged', the reader's reason as detail, the game as error.version)
 // and a file named like a pet that none of them wrote ('pet-unknown').
-import {readRehomingPet,RehomingPetFileError} from './browser-rehoming-pet-file.js';
+import {LOCAL_PROFILE_COMMENT_MAX,readLocalSavedPet,RehomingPetFileError} from './browser-rehoming-pet-file.js';
 import {LocalFileError} from './browser-local-files-types.js';
 import {nativeAnsiDisplay,nativeAnsiText} from './native-ansi-text.js';
 import {PETZ_SPECIES,PETZ_HOSTED_SPECIES} from './species.js';
@@ -84,7 +84,7 @@ function petzInfo(r,data,state,depth){
  for(const label of ['association value','association time'])r.take(4*r.count(label,MAX_ROWS),label+'s');
  r.take(33*r.count('affinity',MAX_ROWS),'affinities');
  r.marker(FAMILY,'family');r.take(4,'family field');ancestry(r,state,0);
- r.text('owner');r.text('comment',4096);r.take(4,'comment field');
+ r.text('owner');r.text('comment',LOCAL_PROFILE_COMMENT_MAX);r.take(4,'comment field');
  for(let i=r.count('comment row',MAX_ROWS);i>0;i--){r.text('comment row',4096);r.take(4,'comment row field');}
  const children=r.byte('offspring flag',[0,1])?litter:0;for(let i=0;i<children;i++)petzInfo(r,data,state,depth+1);
  r.take(13,'care fields');for(let i=0;i<3;i++)r.take(24*r.count('timed record',MAX_ROWS),'timed records');
@@ -132,7 +132,7 @@ export function identifyLocalPetFile(name,data){
  const view=new DataView(data.buffer,data.byteOffset,data.byteLength),version=data.length>=0x31c?view.getUint32(0x318,true):null;
  if(version===0x0acb0003)return as('petz5',()=>{
   let pet;
-  try{pet=readRehomingPet(data,{ownPet:true});}catch(error){if(error instanceof RehomingPetFileError)damaged(error.message);throw error;}
+  try{pet=readLocalSavedPet(data);}catch(error){if(error instanceof RehomingPetFileError)damaged(error.message);throw error;}
   return{version:'petz5',name,pet:{name:nativeAnsiDisplay(pet.name),breed:nativeAnsiDisplay(pet.breed),kind:localPetKind(path(data),pet.species==='dog'?1:0)}};
  });
  if(version===0x0acb0002)return as('petz3',()=>({version:'petz3',name,pet:readPetz3(data)}));

@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "A creature that swallows the Gravitron now pulls nearby loose toys toward its body and plays the original Gravitron sound."
+    },
+    {
+      "type": "fix",
+      "message": "When a creature spits out a Gravitron while you hold another, your toy stays in your hand and the swallowed one comes back into view."
+    }
+  ]
+}

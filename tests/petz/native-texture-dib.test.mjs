@@ -93,6 +93,42 @@ test("24bit native palette key and black are transparent, palette read is once",
   assert.deepEqual([...f.dib.fieldc], [12, 13, 14, 0, 0, 0, 0, 0, 12, 13, 15, 255, 1, 2, 3, 255]);
   assert.equal(calls, 1);
 });
+for(const bits of [24,32])test(`RGB555 converts to ${bits}-bit pixels without per-pixel views`,()=>{
+ const width=9,height=5,input=new Uint8Array(width*height*2+2).subarray(1,-1);
+ const words=new DataView(input.buffer,input.byteOffset,input.byteLength),expected=[];
+ for(let i=0;i<width*height;i++){
+  const value=(i*0x42f9)&65535;words.setUint16(2*i,value,true);
+  expected.push((value&31)*8,(value>>>5&31)*8,(value>>>10&31)*8);
+  if(bits===32)expected.push(255);
+ }
+ const store=new Uint8Array(expected.length+4).fill(197),out=store.subarray(2,-2),f=fixture();
+ f.world.allocateNativePetConstruction=size=>{assert.equal(size,out.length);return out;};
+ Object.assign(f.dib,{field0:height,field4:width,field8:16,fieldc:input});
+ const View=globalThis.DataView;let reads=0;
+ try{
+  globalThis.DataView=new Proxy(View,{construct(type,args,ctor){
+   if(args[0]===input.buffer)reads++;return Reflect.construct(type,args,ctor);
+  }});
+  assert.equal(f.api['convert'+bits](f.dib,null),true);
+ }finally{globalThis.DataView=View;}
+ assert.deepEqual([...store],[197,197,...expected,197,197]);assert.equal(f.dib.fieldc,out);
+ assert.deepEqual(f.events,[['free',input]]);assert.equal(reads,0);
+});
+test('short RGB555 input preserves the completed pixel and original owner',()=>{
+ const f=fixture(),input=Uint8Array.of(31,0,16);
+ Object.assign(f.dib,{field0:1,field4:2,field8:16,fieldc:input});
+ assert.throws(()=>f.api.convert32(f.dib,null),/in-bounds/);
+ assert.deepEqual([...f.events[0][2]],[248,0,0,255,204,204,204,204]);
+ assert.equal(f.events.length,1);assert.equal(f.dib.fieldc,input);assert.equal(f.dib.field8,16);
+});
+test('overlapping RGB555 input reads each word after the previous output pixel',()=>{
+ const f=fixture(),bytes=Uint8Array.of(31,0,255,127,99,99,99,99);
+ const input=bytes.subarray(0,4),out=bytes.subarray(2);
+ f.world.allocateNativePetConstruction=()=>out;
+ Object.assign(f.dib,{field0:1,field4:2,field8:16,fieldc:input});
+ assert.equal(f.api.convert24(f.dib,null),true);
+ assert.deepEqual([...out],[248,0,0,192,56,0]);assert.deepEqual(f.events,[['free',input]]);
+});
 test("24bit requested24 preserves BGR with copy/free ownership and no palette service", () => {
   const f = fixture(); f.api.load(f.dib, bmp(24, 1, -1, [[9, 8, 7]]), 0, 1);
   assert.deepEqual([...f.dib.fieldc], [9, 8, 7]);
@@ -110,6 +146,47 @@ test("32bit requested24 removes alpha rather than copying extra bytes", () => {
   assert.deepEqual([...f.dib.fieldc], [1, 2, 3, 4, 5, 6]);
   assert.equal(f.dib.field21, 0);
 });
+test("32-bit texture conversion strips alpha without per-pixel views",()=>{
+ const width=11,height=7,raw=new Uint8Array(width*height*4+2).fill(222),input=raw.subarray(1,-1);
+ const expected=[];for(let i=0;i<input.length;i++){input[i]=(13*i+5)&255;if(i%4!==3)expected.push(input[i]);}
+ const backing=new Uint8Array(expected.length+8).fill(199),output=backing.subarray(3,-5),released=[];
+ const api=createNativeTextureDib({allocateNativePetConstruction:size=>{assert.equal(size,output.length);return output;},
+  freeNativePetConstruction:p=>released.push(p)});
+ const record={field0:height,field4:width,field8:32,fieldc:input};
+ const View=globalThis.DataView;let pixelReads=0;
+ try{
+  globalThis.DataView=new Proxy(View,{construct(type,args,ctor){
+   if(args[0]===raw.buffer)pixelReads++;return Reflect.construct(type,args,ctor);
+  }});
+  assert.equal(api.convert24(record,null),true);
+ }finally{globalThis.DataView=View;}
+ assert.deepEqual([...backing],[199,199,199,...expected,199,199,199,199,199]);
+ assert.deepEqual(released,[input]);assert.equal(record.fieldc,output);assert.equal(record.field8,24);
+ assert.equal(pixelReads,0);
+});
+test("32-bit texture conversion keeps overlapping channel writes and delegated source reads",()=>{
+ const bytes=Uint8Array.of(1,2,3,4,5,6,7,8,9),input=bytes.subarray(0,8),output=bytes.subarray(2,8);
+ const api=createNativeTextureDib({allocateNativePetConstruction:()=>output,freeNativePetConstruction(){}});
+ api.convert24({field0:1,field4:2,field8:32,fieldc:input},null);
+ assert.deepEqual([...output],[1,2,1,1,1,1]); // Each subsequent read sees preceding writes.
+ const source=Uint8Array.of(1,2,3,99),reads=[];
+ source.subarray=function(start,end){reads.push([start,end]);return Uint8Array.of(30+start);};
+ api.convert24({field0:1,field4:1,field8:32,fieldc:source},null);
+ assert.deepEqual(reads,[[0,1],[1,2],[2,3]]);assert.deepEqual([...output.subarray(0,3)],[30,31,32]);
+});
+test("short 32-bit texture conversion keeps completed channels and the source owner",()=>{
+ const f=fixture(),input=Uint8Array.of(1,2,3,245,4);
+ Object.assign(f.dib,{field0:1,field4:2,field8:32,fieldc:input});
+ assert.throws(()=>f.api.convert24(f.dib,null),/in-bounds/);
+ assert.equal(f.dib.fieldc,input);assert.equal(f.dib.field8,32);
+ assert.equal(f.events.length,1);assert.deepEqual([...f.events[0][2]],[1,2,3,4,204,204]);
+});
+test("32-bit texture conversion does not call a backing object's resizable getter",()=>{
+ const f=fixture(),input=Uint8Array.of(2,3,4,77);
+ Object.defineProperty(input.buffer,'resizable',{get(){throw Error('unrelated backing property');}});
+ Object.assign(f.dib,{field0:1,field4:1,field8:32,fieldc:input});
+ assert.equal(f.api.convert24(f.dib,null),true);assert.deepEqual([...f.dib.fieldc],[2,3,4]);
+});
 test("one-row positive image still allocates and frees flip scratch", () => {
   const f = fixture(); f.api.load(f.dib, bmp(32, 1, 1, [[1, 2, 3, 4]]), 0, 0);
   assert.deepEqual(f.events.filter(e => e[0] === "allocate").map(e => e[1]), [4, 4]);
@@ -120,6 +197,55 @@ test("vertical reversal uses packed bytes and retains pointer including odd midd
   Object.assign(f.dib, { field0: 3, field4: 1, field8: 24, fieldc: pixels });
   f.api.flip(f.dib);
   assert.equal(f.dib.fieldc, pixels); assert.deepEqual([...pixels], [7, 8, 9, 4, 5, 6, 1, 2, 3]);
+});
+test("DIB row flip retains offset-backed pixels and the final saved scratch row", () => {
+  const f = fixture(), backing = new Uint8Array(22).fill(0xcc);
+  const pixels = backing.subarray(2, 17), scratch = backing.subarray(18, 22);
+  pixels.set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+  f.world.allocateNativePetConstruction = size => { assert.equal(size, 3); return scratch; };
+  Object.assign(f.dib, { field0: 5, field4: 1, field8: 24, fieldc: pixels });
+
+  f.api.flip(f.dib);
+
+  assert.equal(f.dib.fieldc, pixels);
+  assert.deepEqual([...backing], [204, 204, 13, 14, 15, 10, 11, 12, 7, 8, 9, 4, 5, 6, 1, 2, 3, 204, 4, 5, 6, 204]);
+  assert.equal(f.events.length, 1);
+  assert.equal(f.events[0][0], "free");
+  assert.equal(f.events[0][1], scratch);
+});
+test("DIB row flip retains forward copy order with overlapping scratch", () => {
+  const f = fixture(), pixels = Uint8Array.of(1, 2, 3, 4, 5, 6), scratch = pixels.subarray(1, 4);
+  f.world.allocateNativePetConstruction = () => scratch;
+  Object.assign(f.dib, { field0: 2, field4: 1, field8: 24, fieldc: pixels });
+
+  f.api.flip(f.dib);
+
+  assert.deepEqual([...pixels], [1, 5, 6, 5, 6, 5]);
+  assert.equal(f.dib.fieldc, pixels);
+  assert.deepEqual(f.events, [["free", scratch]]);
+});
+test("DIB row flip leaves the copied scratch prefix on a truncated bottom row", () => {
+  const f = fixture(), pixels = Uint8Array.of(1, 2, 3, 4, 5);
+  Object.assign(f.dib, { field0: 2, field4: 1, field8: 24, fieldc: pixels });
+
+  assert.throws(() => f.api.flip(f.dib), /in-bounds/);
+
+  assert.deepEqual([...pixels], [1, 2, 3, 4, 5]);
+  assert.equal(f.dib.fieldc, pixels);
+  assert.deepEqual(f.events, [["allocate", 3, Uint8Array.of(1, 2, 3)]]);
+});
+test("DIB row flip preserves delegated row spans", () => {
+  const f = fixture(), pixels = Uint8Array.of(1, 2, 3, 4, 5, 6), spans = [];
+  pixels.subarray = function (start, end) {
+    spans.push([start, end]);
+    return Uint8Array.prototype.subarray.call(this, start, end);
+  };
+  Object.assign(f.dib, { field0: 2, field4: 1, field8: 24, fieldc: pixels });
+
+  f.api.flip(f.dib);
+
+  assert.deepEqual([...pixels], [4, 5, 6, 1, 2, 3]);
+  assert.deepEqual(spans, [[0, 3], [0, 3], [3, 6], [3, 6]]);
 });
 test("nonzero input view offset remains relative to the pointer", () => {
   const f = fixture(), input = bmp(32, 1, -1, [[1, 2, 3, 4]]), backing = new Uint8Array(input.length + 30);

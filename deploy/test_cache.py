@@ -26,7 +26,7 @@ def fixture(production=True):
         web = root / 'web'
         web.mkdir()
         for route, body in {
-            '/': b'<!doctype html><title>Cache fixture</title>',
+            '/petz/': b'<!doctype html><title>Cache fixture</title>',
             '/petz/app.js': b'export const revision=1;',
             '/petz/browser-native-application-worker.js': b'export const worker=true;',
             '/petz/native-wasm-kernels.wasm': b'\x00asm\x01\x00\x00\x00',
@@ -146,7 +146,7 @@ class CacheTests(unittest.TestCase):
 
     def test_static_responses_revalidate_with_security_headers(self):
         with fixture() as (_, _, request):
-            for path in ('/', '/petz/app.js', '/petz/browser-native-application-worker.js', '/petz/native-wasm-kernels.wasm'):
+            for path in ('/petz/', '/petz/app.js', '/petz/browser-native-application-worker.js', '/petz/native-wasm-kernels.wasm'):
                 with self.subTest(path=path):
                     status, headers, body = request(path)
                     self.assertEqual(status, 200)
@@ -214,7 +214,7 @@ class CacheTests(unittest.TestCase):
 
     def test_development_handler_retains_no_store(self):
         with fixture(production=False) as (_, packets, request):
-            for path in ('/', '/petz/app.js', '/shared/browser-i18n.js', '/api/native-application/manifest.json', *packets):
+            for path in ('/petz/', '/petz/app.js', '/shared/browser-i18n.js', '/api/native-application/manifest.json', *packets):
                 with self.subTest(path=path):
                     status, headers, body = request(path, {'If-None-Match': '*'})
                     self.assertEqual(status, 200)

@@ -32,9 +32,49 @@ function fixture(path){
  return {strip,shelf,context,resources,lookups,flm};
 }
 
+function magnetStage(strip,width,height){
+ const path='\\art\\flmstrps\\Magn.flm',f=fixture(path);
+ f.resources.filmstrips.set(path,strip);
+ const magnet=physical.createOddballzMagnet(f.resources,f.context),stage={width,height};
+ const background={...stage,pixels:new Uint8Array(width*height).fill(7)};
+ const w={magnet,stage,list:[magnet],shelf:f.shelf,shelfWidth:1,place:{x:0,y:0},
+  scene:{colours:{index:id=>id},shelf:{named:()=>({height:1})}}};
+ return {f,magnet,stage,background,w};
+}
+
+test('authored Magnet frames move and resize on the stage and disappear when shelved',()=>{
+ // Two bottom-up, four-byte-stride images, with 253 transparent and 99 padding.
+ const flm=Uint8Array.from([13,253,14,99, 11,12,253,99,
+  23,24,99,99, 253,22,99,99, 21,253,99,99]);
+ const flh=new Uint8Array(12+2*40),view=new DataView(flh.buffer);
+ view.setUint32(0,101,true);view.setUint16(4,2,true);
+ view.setUint16(6,3,true);view.setUint16(8,3,true);
+ for(const [i,bounds] of [[6,8,9,10],[4,9,6,12]].entries()){
+  const at=12+i*40;
+  for(const [j,word] of bounds.entries())view.setInt16(at+2*j,word,true);
+ }
+ flh.set(new TextEncoder().encode('PlayLoopB'),28);
+ view.setUint32(84,4,true);view.setUint32(88,8,true);
+ const {f,magnet,w,background}=magnetStage(readOddballzFilmstrip(flh,flm),6,5);
+ const pixels=()=>Array.from(drawOddballzWorld(w,background).surface.pixels);
+ physical.putOddballzPhysicalInShelf(magnet,0,f.context);
+ magnet.rect={left:2,top:1,right:5,bottom:3};
+ clearOddballzFilmstrip(magnet.player);queueOddballzFilmstrip(magnet.player,'PlayLoopB');
+ const expected=[
+  [[2,1,5,3],[7,7,7,7,7,7, 7,7,11,12,7,7, 7,7,13,7,14,7, 7,7,7,7,7,7, 7,7,7,7,7,7]],
+  [[0,2,2,5],[7,7,7,7,7,7, 7,7,7,7,7,7, 21,7,7,7,7,7, 7,22,7,7,7,7, 23,24,7,7,7,7]]
+ ];
+ for(const [i,[[left,top,right,bottom],image]] of expected.entries()){
+  magnet.rect=stepOddballzFilmstrip(magnet.player,magnet.rect);
+  assert.equal(magnet.player.current,i);
+  assert.deepEqual(magnet.rect,{left,top,right,bottom});assert.deepEqual(pixels(),image);
+ }
+ physical.putOddballzPhysicalInShelf(magnet,1,f.context);
+ assert.deepEqual(pixels(),Array(30).fill(7));
+});
+
 const magnetHeader=new URL('../../resources/oddballz/common/retail/filmstrips/MAGN.flh',import.meta.url);
 test('the retail Magnet draws its owned MAGN frames at their changing physical bounds',{skip:!existsSync(magnetHeader)},async()=>{
- const path='\\art\\flmstrps\\Magn.flm',f=fixture(path);
  const flh=await readFile(magnetHeader);
  const frames=readOddballzFrameTable(flh);
  assert.equal(frames.length,21);
@@ -45,11 +85,7 @@ test('the retail Magnet draws its owned MAGN frames at their changing physical b
   frame.pixels=new Uint8Array(frame.stride*frame.height).fill(253);
   frame.pixels[(frame.height-1)*frame.stride]=frame.index;
  }
- f.resources.filmstrips.set(path,{frames});
- const magnet=physical.createOddballzMagnet(f.resources,f.context),stage={width:80,height:60};
- const background={...stage,pixels:new Uint8Array(stage.width*stage.height).fill(7)};
- const w={magnet,stage,list:[magnet],shelf:f.shelf,shelfWidth:1,place:{x:0,y:0},
-  scene:{colours:{index:id=>id},shelf:{named:()=>({height:1})}}};
+ const {f,magnet,stage,background,w}=magnetStage({frames},80,60);
  assert.equal(magnet.player.current,undefined);
  physical.putOddballzPhysicalInShelf(magnet,0,f.context);
  magnet.rect={left:10,top:12,right:67,bottom:54};

@@ -9,7 +9,8 @@ import {openBrowserNativeUploadStorage,createBrowserNativeUploadPersistence} fro
 import {openBrowserLocalFilesStore,localFileKey} from '../../web/petz/browser-local-files-store.js';
 import {createBrowserLocalFilesRuntime} from '../../web/petz/browser-local-files-runtime.js';
 import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
-import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,BROWSER_PLAYER_BACKUP_FORMAT,BROWSER_PLAYER_BACKUP_VERSION} from '../../web/petz/browser-player-backup.js';
+import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,browserRestoreNotice,BROWSER_PLAYER_BACKUP_FORMAT,BROWSER_PLAYER_BACKUP_VERSION} from '../../web/petz/browser-player-backup.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {encodePhotoPng,encodePhotoGif} from '../../web/shared/browser-photo-encoding.js';
 import {skinBmp,wav} from './local-files-fixture.mjs';
 // The player's pictures are kept in the browser only as JPEG XL packages (browser-picture-keep.js), packed before they
@@ -424,6 +425,24 @@ test('photos: BMP, PNG and GIF photos are packed before they are written, with t
  await assert.rejects(store.commit({name:'petz9.bmp',bytes:rle8(),stat,expectedId:null}),/cannot keep petz9\.bmp as JPEG XL \(compression\)/);assert.equal(model.rows('files').length,4);
  // A damaged package is a damaged photo.
  model.rows('files')[0].jxl[40]^=1;await assert.rejects(store.loadFiles(),/Stored photo checksum mismatch\./);await assert.rejects(store.mountFiles(),/Stored photo checksum mismatch\./);
+});
+
+test('player restore notice names photos the codec could not store',async t=>{
+ const keeper=inline(),model=memoryIndexedDB(),stat={ctime:3,mtime:4};
+ const photos=await openBrowserNativePhotoStorage({name:'restore',indexedDB:model.indexedDB,keeper});
+ t.after(()=>{photos.close();keeper.close();});
+ t.mock.method(console,'warn',()=>{});
+ const photo=bmp24(8,8,5),legacy=rle8();
+ const rows=[{name:'Snapshot.bmp',id:await sha(photo),bytes:photo,stat},
+  {name:'Old Album.bmp',id:await sha(legacy),bytes:legacy,stat}];
+ const {file}=await exportBrowserPlayerBackup({...others(),photos:{async loadFiles(){return rows;}}});
+ const result=await restoreBrowserPlayerBackup({...others(),photos,file});
+ assert.deepEqual(result.photos,{imported:1,duplicates:0,kept:0,total:2,skipped:['Old Album.bmp']});
+ const files=await photos.loadFiles();
+ assert.equal(files[0].name,'Snapshot.bmp');
+ assert.deepEqual(files[0].bytes,photo);
+ assert.equal(browserRestoreNotice(result,createBrowserI18n()),
+  'Restored 0 pets, 0 playscenes and 1 photo. 1 photo could not be stored and was left out: Old Album.bmp.');
 });
 
 for(const kind of ['photo','upload','frame'])test('startup converts mounted legacy '+kind+' pictures without rereading the entire library',async t=>{

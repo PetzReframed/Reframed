@@ -1,8 +1,52 @@
 import os,struct,tempfile,unittest
+from base64 import b64decode
+from hashlib import sha256
+from unittest.mock import patch
+from tests.petz.fixtures.resource_pe import resource_pe
+from server.petz import native_application_icon_resources as icon_resources
 from types import SimpleNamespace
 from pathlib import Path
-from server.petz.assets import AssetStore,AssetError
+from server.petz.assets import AssetStore,AssetError,PeFile
 from server.petz.native_application_icon_resources import APPLICATION_ICON_BUNDLE_FILE,extract_application_icon_resources,decode_application_icon_resources,native_application_icon_sources
+
+
+class AuthoredApplicationIconTests(unittest.TestCase):
+    def test_icon_group_and_members_survive_portable_export(self):
+        # Each one-colour 32-bit icon has a bottom-up XOR bitmap and a padded AND mask.
+        icons = {}
+        entries = []
+        for width, res_id in [(16, 99), (32, 100)]:
+            pixels = bytes([21, width, 97, 255]) * width ** 2
+            mask = bytes(4 * width)
+            dib = struct.pack('<IiiHH6I', 40, width, 2 * width, 1, 32, 0, len(pixels), 0, 0, 0, 0)
+            icons[3, res_id] = dib + pixels + mask
+            entries.append(struct.pack('<4B2HIH', width, width, 0, 0, 1, 32, len(icons[3, res_id]), res_id))
+        group = struct.pack('<3H', 0, 1, 2) + b''.join(entries)
+        resources = {(14, 100): group, **icons}
+        image, manifest = resource_pe(resources)
+        digest = sha256(image).hexdigest()
+        header = b'P5APPICON\x01' + bytes.fromhex(digest)
+        with tempfile.TemporaryDirectory() as directory, patch.multiple(
+            icon_resources, _HEADER=header, _SOURCES=manifest, ORIGINAL_SHA256=digest
+        ):
+            root = Path(directory)
+            executable = root / 'Petz 5.exe'
+            executable.write_bytes(image)
+            store = SimpleNamespace(root=root, pe=PeFile)
+            packet = native_application_icon_sources(store)
+            bundle = extract_application_icon_resources(store)
+            self.assertEqual(decode_application_icon_resources(bundle), tuple(resources.values()))
+            executable.unlink()
+            portable = root / APPLICATION_ICON_BUNDLE_FILE
+            portable.write_bytes(bundle)
+            self.assertEqual(native_application_icon_sources(store), packet)
+            self.assertEqual([b64decode(row['encoded']) for row in packet['resources']], list(resources.values()))
+            for damaged in (bundle[:-1], bundle + b'x', bundle[:-1] + bytes([bundle[-1] ^ 1])):
+                portable.write_bytes(damaged)
+                with self.assertRaises(AssetError):
+                    native_application_icon_sources(store)
+
+
 class ApplicationIconTests(unittest.TestCase):
  def test_original_group_and_complete_members(self):
   root=os.environ.get('PETZ_GAME_DIR')

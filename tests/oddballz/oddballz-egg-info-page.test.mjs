@@ -7,6 +7,8 @@ import {openOddballzStorage} from '../../web/oddballz/storage.js';
 import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
 import {bindOddballzEggInfo,bindOddballzEggName} from '../../web/oddballz/egg-info-page.js';
 import {createOddballzEggInfo} from '../../web/oddballz/egg-info.js';
+import {returnOddballzEgg} from '../../web/oddballz/egg.js';
+import {createOddballzShellView} from '../../web/oddballz/units.js';
 import {bindOddballzHelp} from '../../web/oddballz/help.js';
 import {helpViewerDom,helpViewerText} from '../shared/help-viewer-dom.mjs';
 
@@ -742,6 +744,47 @@ test('Name Your Oddballz retries a failed write to the original slot and resumes
  el('cancel').click();assert.equal(dispatch(),false);
  assert.deepEqual(writes,Array.from({length:4},()=>({tray:1,slot:0,name:'Holly'})));
  assert.deepEqual([...world.scene.creatureProfiles.eggNames],[['1/0','Holly']]);
+});
+
+for(const demoAt of [-1,0,1])test('three first returns before the page samples the shared shell keep their order '+(['without a demo','after a demo hatch','across a demo hatch'][demoAt+1]),async()=>{
+ const {world,doc,nodes}=fixture(),flags=new Map(),writes=[];
+ const eggs=[{code:'HK',name:'Honker',tray:1,slot:1},{code:'GZ',name:'Grinnz',tray:2,slot:1},{code:'WA',name:'Walret',tray:1,slot:7}];
+ world.crate.eggs=[...eggs,{demoEggOnly:true}];world.crate.out=eggs.map(({tray,slot})=>({tray,slot:slot-1}));world.shell.field4=0;
+ const demo=dialogFixture(),panel=demo.doc.getElementById('demo-egg-dialog');
+ panel.show=()=>{panel.open=true;};world.retail=1;
+ const source={module:'program',type:5,name:618,size:503,sha256:'9180d572bd252beef15f046a7f4cd2e96f51ff68e6c91147bf5ab35a2c4bd412'};
+ const {bindOddballzDemoEgg}=await import('../../web/oddballz/app.js');
+ const demoDispatch=await bindOddballzDemoEgg(demo.doc,world,{manifest:{files:{'program/dialogs/618':{source}}},
+  file:async()=>new TextEncoder().encode(JSON.stringify({caption:'Demo',controls:[{id:65535,text:'Demo'},{id:1,text:'OK'},{id:10,text:'Help'}]}))});
+ world.catProfile={readProfileInt:(id,fallback,tray,slot)=>flags.get(tray+'/'+slot+'/'+id)??fallback,
+  writeProfileInt:(id,value,tray,slot)=>flags.set(tray+'/'+slot+'/'+id,value)};
+ world.scene.writeCreatureProfile=delta=>writes.push(delta);
+ const el=id=>nodes.get('egg-name-'+id),dialog=el('dialog');
+ dialog.show=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;};dialog.querySelector=()=>new EventTarget();
+ const dispatch=bindOddballzEggName(doc,world,(_key,{breed})=>breed,()=>{});
+ const units=world.allUnits=[];for(const row of eggs)units.push({...world,cat:{justHatched:1},shell:createOddballzShellView(world.shell)});
+ for(const [index,unit] of units.entries()){
+  const {tray,slot}=eggs[index];
+  // 10d8:0626 writes command 19 through its unit's shell view.
+  if(index===demoAt)unit.shell.field4=19;
+  returnOddballzEgg(world.crate,tray,slot-1,unit);assert.equal(unit.cat.justHatched,0);
+ }
+ assert.deepEqual(writes,eggs.map(({tray,slot})=>({tray,slot:slot-1,values:[[99,0]]})));
+ assert.deepEqual(world.crate.out,[]);assert.ok(!dialog.open);
+ assert.equal(!!demoDispatch(),demoAt>=0);
+ assert.equal(dispatch(),true);assert.equal(el('prompt').textContent,'Honker');
+ el('cancel').click();assert.equal(dialog.open,true);assert.equal(el('prompt').textContent,'Grinnz');
+ el('cancel').click();assert.equal(dialog.open,true);assert.equal(el('prompt').textContent,'Walret');
+ el('cancel').click();assert.equal(dispatch(),false);
+});
+
+test('a single original egg return still uses the one native shell command word',()=>{
+ const {world}=fixture();world.allUnits=[world];world.scene.eggNameAvailable=true;
+ world.cat.justHatched=1;world.catProfile={readProfileInt:()=>1,writeProfileInt(){}};
+ world.shell.field4=19;returnOddballzEgg(world.crate,1,0,world);
+ assert.deepEqual([world.shell.field4,world.shell.field20c,world.shell.field20e],[16,0,0]);
+ assert.equal(world.crate.pendingEggNames,undefined);
+ world.shell.field4=19;assert.equal(world.crate.pendingEggNames,undefined);
 });
 
 test('first-return naming saves the returned egg when its hatch bundle predates the Info book',async()=>{

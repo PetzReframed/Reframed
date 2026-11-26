@@ -12,6 +12,7 @@ import {x87Chop,x87Double,x87Int,x87Mul,x87Round} from './raster.js';
 import {lookAtOddballzSprite,lookOddballzForward,resetOddballzCatEyelids} from './petting.js';
 import {clearOddballzScript,clearOddballzScriptLayer,lookAtPoint,oddballzLayerHasFrame,ODDBALLZ_OPCODES as OP,playOddballzAction,playOddballzEmotionAnimation,playOddballzLayeredAction,pushOddballzScript,stepOddballzScript,transitionOddballzScript} from './script.js';
 import {groupedCatPredicate,queueOddballzEvent,resetNullLook,setupOddballzTargetAction,showNavigationEmotion,targetPositionClass} from './states.js';
+import {oddballzUnits} from './units.js';
 
 const word=n=>n<<16>>16;
 const roll=w=>word(w.random.next())%101;
@@ -26,26 +27,37 @@ export function stepOddballzJumpOnAndRide(w,enter,leave,local,global){
  local(68);
 }
 
-function rideTargetShelved(w){
- const type=w.cat.targetType,holder=()=>w.resolveSprite(type).holder;
+const exclusiveRideType=type=>type===17||type===21;
+
+function looseRideToy(toy){
+ return toy.holder==null&&toy.shown!==0&&!toy.held&&!toy.heldRight&&!toy.field5f;
+}
+
+// A follower can keep this target. Only the jump claims its physical copy.
+function canRideToy(w,toy){
+ return looseRideToy(toy)&&!oddballzUnits(w).some(unit=>unit.cat!==w.cat&&unit.cat.ridingToy===toy);
+}
+
+function rideTargetShelved(w,target){
+ const type=w.cat.targetType,holder=()=>(target??w.resolveSprite(type)).holder;
  return type===1||(holder()!=null&&(holder()===w.resolveSprite(1)||holder()===w.resolveSprite(3)));
 }
 
 // 1170:2040..2102. Ball and Pogo can keep a rider at rest. An ordinary
 // target must still be in motion, and gets a separate five-percent exit.
-function keepRiding(w){
- if(rideTargetShelved(w))return false;
+function keepRiding(w,target){
+ if(rideTargetShelved(w,target))return false;
  const type=w.cat.targetType;
  if(roll(w)<5&&type!==17&&type!==21)return false;
- const speed=w.resolveSprite(type).speed;
+ const speed=(target??w.resolveSprite(type)).speed;
  if(speed<0||speed>0)return true;
  if(type===21)return roll(w)<98;
  return type===17&&roll(w)<95&&targetPositionClass(w,8)===1;
 }
 
 // 1170:1daa..1f28, including BigMetalBall +1f4 at 1158:34e3.
-function rollBigMetalBall(w){
- const {cat}=w,ball=w.resolveSprite(17);
+function rollBigMetalBall(w,ball){
+ const {cat}=w;
  if(ball.speed<0||ball.speed>0)return;
  if(!cat.field94df){
   cat.field94df=1;
@@ -61,14 +73,21 @@ function rollBigMetalBall(w){
 // entry tick. Once cue zero lands, ball 66 follows the target every tick.
 export function stepOddballzJumpOnSprite(w,enter,leave,global){
  const {cat}=w,{sprite,body}=cat.being,rotation=sprite.fudgers[0];
+ if(leave){cat.ridingToy=null;cat.z=0;rotation.setDrift(0);rotation.disableAim();return;}
  if(enter){
   if(rideTargetShelved(w)){global(5);return;}
+  if(exclusiveRideType(cat.targetType)){
+   const toy=w.resolveSprite(cat.targetType);
+   if(!canRideToy(w,toy)){global(5);return;}
+   cat.ridingToy=toy;
+  }
   pushOddballzScript(sprite,[OP.alignBallToPtSetup,66,cat.field94a3,cat.field94a5],body);
   playOddballzAction(sprite,0x2be,-1,body);
   cat.field93a3=0;cat.field94df=0;cat.z=5000;cat.field94e1=0;
   rotation.enableAim();rotation.setDrift(0);
  }
- if(leave){cat.z=0;rotation.setDrift(0);rotation.disableAim();return;}
+ const ridden=cat.ridingToy;
+ if(ridden&&(cat.targetType!==ridden.type||!looseRideToy(ridden))){global(5);return;}
  if(roll(w)<Math.trunc(cat.sliders[10].value/5)){
   if(roll(w)<40)playOddballzEmotionAnimation(cat,word(w.random.next())%2===1?18:22,w);
   else showNavigationEmotion(w);
@@ -76,13 +95,13 @@ export function stepOddballzJumpOnSprite(w,enter,leave,global){
  const result=stepOddballzScript(sprite,body);w.afterScript();
  if(sprite.cues&1){cat.field93a3=1;lookAtOddballzSprite(w,5,3000);}
  if(cat.field93a3){
-  const target=w.resolveSprite(cat.targetType).middle,anchor=oddballzCreatureBallPoint(cat.being,66);
+  const target=(ridden??w.resolveSprite(cat.targetType)).middle,anchor=oddballzCreatureBallPoint(cat.being,66);
   w.centreCat(word(target.x+cat.middle.x-anchor.x),word(target.y+cat.middle.y-anchor.y));
  }
- if(cat.targetType===17&&sprite.current===0x54)rollBigMetalBall(w);
+ if(cat.targetType===17&&sprite.current===0x54)rollBigMetalBall(w,ridden??w.resolveSprite(17));
  if(!(result&1))return;
  if(cat.field94df)cat.field94df=Number(roll(w)<80);
- if(!keepRiding(w)){global(roll(w)<50?15:5);return;}
+ if(!keepRiding(w,ridden)){global(roll(w)<50?15:5);return;}
  if(roll(w)<10){
   // +450 first calls +c0(0,0,2500), which clears the gaze owner +26d1.
   // The walking target lives in a different field and survives this call.
@@ -187,6 +206,7 @@ function checkTargetMovement(w,type){
  const {cat,stage}=w,target=w.resolveSprite(type);
  if(target.holder!=null&&target.holder===w.resolveSprite(4))return;
  if(target.field5b!==0&&target.held!==0)return;
+ if(exclusiveRideType(type)&&!canRideToy(w,target))return;
  cat.field94a1=0;
  const {x,y}=target.middle,moved=target.field7e67;target.field7e67=0;
  if(!moved&&type!==17&&type!==21)return;

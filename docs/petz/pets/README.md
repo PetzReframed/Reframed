@@ -57,6 +57,7 @@ Defects of the original game and of this port in this area, one page each: `bugs
 
 | Bug | Summary |
 | --- | --- |
+| [A fighting pet disappeared](bugs/port/a-fighting-pet-disappeared.md) | Combat moved one pet into its partner without setting its drawing attachment. |
 | [Social goals ignored the partner relationship requirement](bugs/port/social-goals-ignored-the-partner-relationship.md) | The minimum relationship type was read from the wrong word, so nearly any pair could flirt; fixed. |
 | [Earning the Happy Pet Certificate stopped the game](bugs/port/earning-the-certificate-stopped-the-game.md) | Before the dialog was ported, earning the certificate stopped the game. |
 | [Releasing a pet into a basket stopped the game](bugs/port/releasing-a-pet-into-a-basket-stopped-the-game.md) | The dropped states did not route SetDrawPoint, which basket types 2 and 3 call. |

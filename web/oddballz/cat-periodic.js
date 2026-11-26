@@ -1,7 +1,7 @@
 import {scanOddballzPeriodicCoat} from './cat-periodic-coat.js';
 import {applyOddballzPeriodicCalendar} from './cat-calendar.js';
 import {applyOddballzPeriodicReinforcement} from './cat-reinforcement.js';
-import {clearOddballzScript} from './script.js';
+import {clearOddballzScript,oddballzLayerHasFrame,playOddballzLayeredAction} from './script.js';
 import {setOddballzGlobal} from './states.js';
 
 // 10b8:0000, selectors 24 through 26. The original reads the sliders
@@ -33,4 +33,21 @@ export function updateOddballzPeriodicCat(w){
   applyOddballzPeriodicReinforcement(cat);
  }
  applyOddballzPeriodicCalendar(w,w.readLocalTime);
+}
+
+// Cat +220 (10e0:3c31). The countdown is independent of +214's
+// calendar. A due check rearms it even when layer two is occupied.
+export function updateOddballzPeriodicLayer(w){
+ const {cat}=w;
+ if(cat.field946b>0){cat.field946b--;return;}
+ const {sprite,body}=cat.being,global=cat.gs.state,local=cat.sm.state;
+ const roll=modulus=>(w.random.next()<<16>>16)%modulus;
+ if(!oddballzLayerHasFrame(sprite,2)){
+  let action;
+  if(local!==30&&roll(101)<25&&w.retail)action=667+Math.max(0,roll(4));
+  else if(cat.sliders[4].value>98&&roll(101)<10&&w.retail)action=701;
+  else if(body.state[0x18]===0&&(global===7||global===9||global===13||local===14||local===35))action=415;
+  if(action!==undefined)playOddballzLayeredAction(sprite,action,-1,1,2,body);
+ }
+ cat.field946b=60+roll(200);
 }

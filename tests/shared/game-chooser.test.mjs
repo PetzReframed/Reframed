@@ -1,5 +1,5 @@
 // The game chooser (web/games/index.html, chooser.css, chooser.js): the page a deployment with PETZ_GAME_CHOOSER=true
-// serves at /games/. One tile per game; plain links, so it works without its script. Petz 5's tile is the site's root.
+// serves at /games/. Each tile is a plain link to its game's page and works without the script.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -18,11 +18,11 @@ function page(){
 
 test('the chooser has one tile per game: a link with the game\'s icon and its name',()=>{
  const elements=tags(html),links=elements.filter(e=>e.tag==='a');
- assert.deepEqual(links.map(e=>[e.attributes['data-game'],e.attributes.href]),[['petz5','/'],['oddballz','/oddballz/']]);
+ assert.deepEqual(links.map(e=>[e.attributes['data-game'],e.attributes.href]),[['petz5','/petz/'],['oddballz','/oddballz/']]);
  // Each link holds its tile (the icon, which the name beside it describes) and its name; nothing else is a control.
  const body=html.slice(html.indexOf('<body>'));
  assert.deepEqual([...body.matchAll(/<a href="([^"]+)" data-game="\w+"><span class="tile"><img src="([^"]+)" alt="" width="96" height="96"><\/span><span class="name" data-i18n="([\w.]+)">([^<]+)<\/span><\/a>/g)].map(match=>match.slice(1)),
-  [['/','/icons/icon-192.png','chooser.game.petz5','Petz 5'],['/oddballz/','/oddballz/icons/icon-192.png','chooser.game.oddballz','Oddballz']]);
+  [['/petz/','/icons/icon-192.png','chooser.game.petz5','Petz 5'],['/oddballz/','/oddballz/icons/icon-192.png','chooser.game.oddballz','Oddballz']]);
  assert.equal(elements.filter(e=>['button','input','select','form','iframe'].includes(e.tag)).length,0);
  // The tiles are a named list of links: reachable by keyboard and announced as navigation.
  assert.match(body,/<h1 id="chooser-title" data-i18n="chooser.title">Choose a game<\/h1>\s*<nav aria-labelledby="chooser-title">\s*<ul>\s*<li><a /);
@@ -33,7 +33,7 @@ test('the page needs nothing from outside the site and nothing inline',()=>{
  const elements=tags(html);
  assert.match(html,/^<!doctype html>\r?\n<html lang="en">/);assert.match(html,/<meta name="viewport" content="width=device-width, initial-scale=1">/);
  assert.deepEqual(elements.flatMap(e=>[e.attributes.href,e.attributes.src]).filter(Boolean),
-  ['/favicon.ico','/icons/favicon-32.png','/icons/favicon-16.png','/icons/icon-192.png','/games/chooser.css','/games/chooser.js','/','/icons/icon-192.png','/oddballz/','/oddballz/icons/icon-192.png']);
+  ['/favicon.ico','/icons/favicon-32.png','/icons/favicon-16.png','/icons/icon-192.png','/games/chooser.css','/games/chooser.js','/petz/','/icons/icon-192.png','/oddballz/','/oddballz/icons/icon-192.png']);
  assert.doesNotMatch(html,/<style|style=|\son\w+=|https?:|\/\//);
  assert.deepEqual(elements.filter(e=>e.tag==='script').map(e=>e.attributes),[{type:'module',src:'/games/chooser.js'}]);
  const css=read('games/chooser.css');
@@ -62,7 +62,7 @@ test('the texts come from the catalogue, and the page already carries the same E
 
 test('a query given to the chooser goes on to Petz 5 and to nothing else',()=>{
  const hrefs=doc=>doc.elements.filter(e=>e.tag==='a').map(e=>e.attributes.href);
- const plain=page();mountGameChooser(plain,{t:key=>key});assert.deepEqual(hrefs(plain),['/','/oddballz/']);
- const empty=page();mountGameChooser(empty,{t:key=>key,search:''});assert.deepEqual(hrefs(empty),['/','/oddballz/']);
- const main=page();mountGameChooser(main,{t:key=>key,search:'?runtime=main&assets=all'});assert.deepEqual(hrefs(main),['/?runtime=main&assets=all','/oddballz/']);
+ const plain=page();mountGameChooser(plain,{t:key=>key});assert.deepEqual(hrefs(plain),['/petz/','/oddballz/']);
+ const empty=page();mountGameChooser(empty,{t:key=>key,search:''});assert.deepEqual(hrefs(empty),['/petz/','/oddballz/']);
+ const main=page();mountGameChooser(main,{t:key=>key,search:'?runtime=main&assets=all'});assert.deepEqual(hrefs(main),['/petz/?runtime=main&assets=all','/oddballz/']);
 });

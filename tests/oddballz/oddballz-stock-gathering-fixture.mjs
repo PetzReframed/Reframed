@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import {setOddballzGlobal} from '../../web/oddballz/states.js';
 
+// Only running can trip (10f0:3998). A trip ends the Gathering walk in navigation.
+export function keepGatheringAtWalkingPace(cat){
+ if(cat.sliders[1].value>=50)cat.sliders[1].setValue(40);
+}
+
 // GS24 is selected explicitly after the public hatch and pointer release.
 // The activity then chooses a target and meeting point with the room's RNG.
 export function exerciseStockGathering(makeStage,strokeWhileCarrying=null){
@@ -16,11 +21,7 @@ export function exerciseStockGathering(makeStage,strokeWhileCarrying=null){
  pointer.moveTo(8,8);step();
 
  const floor={...dropper.middle};
- // Directed: Energy is kept under 50. Walking picks a run only at Energy 50 or more (10f0:05e6), and only a run
- // can trip (10f0:3998, local 27: Clumsiness / 20, or 5% for a newly hatched creature, at each stride). A trip
- // ends in navigation and abandons the Gathering walk under test, as it did on one clock's visit.
- const walkOnly=()=>{if(cat.sliders[1].value>=50)cat.sliders[1].setValue(40);};
- walkOnly();
+ keepGatheringAtWalkingPace(cat);
  setOddballzGlobal(w,24);
  const meeting={x:cat.field94ff,y:cat.field9501};
  const distance=p=>Math.hypot(p.x-meeting.x,p.y-meeting.y);
@@ -54,7 +55,7 @@ export function exerciseStockGathering(makeStage,strokeWhileCarrying=null){
    return {w,pointer,step};
   }
   if(cat.gs.state!==24)break;
-  walkOnly();step();
+  keepGatheringAtWalkingPace(cat);step();
  }
  assert.fail('Gathering did not record the released Dropper: '+JSON.stringify({visits:[...visits],
   target:cat.field9503,meeting,floor,toy:dropper.middle,cat:cat.middle,attached:cat.attachedType,closest}));

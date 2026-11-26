@@ -110,13 +110,13 @@ def games_button(row,play):
  return [games['box']]
 
 def games_opens(browser,origin,runtime,**options):
- # Games leaves the game for the chooser's page, in the same tab; its Petz 5 tile leads back to "/".
+ # Games opens the chooser in the same tab, whose Petz 5 tile leads back to /petz/.
  context,page,dialog,errors=welcome(browser,origin,runtime,**options);games=dialog.locator('a[data-intro-games]')
  with page.expect_navigation():
   if options.get('has_touch'):games.tap()
   else:games.click()
  page.wait_for_function("()=>document.querySelectorAll('a[data-game]').length===2");assert page.url==origin+'/games/' and len(context.pages)==1,(page.url,len(context.pages))
- tiles=[a.get_attribute('href') for a in page.locator('a[data-game]').all()];assert tiles==['/','/oddballz/'],tiles
+ tiles=[a.get_attribute('href') for a in page.locator('a[data-game]').all()];assert tiles==['/petz/','/oddballz/'],tiles
  assert not errors,errors;context.close();return page.url
 
 def files_flow(page,dialog,out,name,touch=False,seeded=False):

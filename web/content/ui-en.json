@@ -507,6 +507,10 @@
   },
   "restore.skipped.item": "{name} ({reason})",
   "restore.skipped.more": "{count} more",
+  "restore.skippedPhotos": {
+    "one": "{count} photo could not be stored and was left out: {names}.",
+    "other": "{count} photos could not be stored and were left out: {names}."
+  },
   "restore.skippedBreeds": {
     "one": "{count} breed or palette file was left out: {names}.",
     "other": "{count} breed or palette files were left out: {names}."
@@ -759,6 +763,7 @@
   "filePicker.choose": "Choose a file from this computer.",
   "filePicker.ansiName": "Choose a file whose name uses only Western (ANSI) letters.",
   "filePicker.shorterName": "Choose a file with a shorter name.",
+  "petName.tooLong": "Choose a pet name with at most {max} characters.",
   "filePicker.sizeLimit": "Choose a file smaller than {size} MB.",
   "filePicker.fewerFiles": "Choose fewer files.",
   "filePicker.reading": "Reading file…",
@@ -2136,7 +2141,7 @@
   "petEditor.putBack.refused.picture": "The game could not take the pet's picture, so nothing was put back.",
   "petEditor.putBack.refused.nameEmpty": "Give the pet a name.",
   "petEditor.putBack.refused.nameCharacters": "A pet's name cannot hold \\ / : * ? < > | \" or &, nor a character the game cannot write.",
-  "petEditor.putBack.refused.nameLong": "That name is too long: a pet's name has at most 236 characters.",
+  "petEditor.putBack.refused.nameLong": "Choose a pet name with at most {max} characters.",
   "petEditor.putBack.refused.nameReserved": "A pet's file cannot have that name (CON, PRN, AUX, NUL, COM1 to COM9 and LPT1 to LPT9 are device names). Choose another.",
   "petEditor.putBack.refused.nameTaken": "There is already a pet named {name}. Choose another name.",
   "petEditor.putBack.refused.import": "The game did not take the pet in, so it was not adopted.",

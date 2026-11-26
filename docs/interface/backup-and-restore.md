@@ -214,9 +214,10 @@ and still restores the files. A failed write (storage quota) puts the previous
 keys back and reports the error. Validation covers the member's size and
 SHA-256, its format, that every key is one of the game's and appears once,
 and that the room checkpoint is readable by the game's own checkpoint reader.
-The pets of the same backup are restored before its settings. Replacing
-settings in a browser that keeps a same-named but different pet (which Restore
-does not overwrite) has not been tested.
+The pets of the same backup are restored before its settings. The authored
+browser storage check covers this order when Restore keeps a different pet with
+the same filename. It reopens the destination pet files and reads the archived
+option bytes through the restored world checkpoint.
 
 An invalid or damaged archive is rejected before the game closes or any file
 is written, including renamed, added, removed or replaced ZIP members that no
@@ -256,10 +257,12 @@ hold"; at most five playscenes are named, then "and N more", and a long name is
 shortened to 40 characters. A backup in which every playscene fails restores the
 rest and says "0 playscenes" with the list. The notice crosses the reload in this
 tab's session storage (`petz-restore.notice`, read once and removed), is shown
-when the page loads and again for 20 seconds once the game has begun; in a
-browser without session storage a notice that names a left-out playscene is shown
-as an alert before the reload instead. A backup without settings has no question
-before the game closes, so its left-out playscenes are named in the notice only.
+when the page loads and again for 20 seconds once the game has begun. The notice
+also gives the count and names of photos that the picture codec could not store.
+It lists up to five photo names and shortens long names the same way. A browser
+without session storage shows an alert before reloading if the restore skipped
+playscenes or photos. A backup without settings has no question before the game
+closes, so its left-out playscenes are named in the notice only.
 
 Deployment keys are `menu.file.back_up` / `command.61400` and
 `menu.file.restore` / `command.61401`. The existing `toolbar.back_up` and

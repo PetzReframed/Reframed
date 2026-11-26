@@ -12,6 +12,7 @@
 // was added still loads, without that scene in the Area catalog.
 const SCENE_KEYS=['kitchen','arabia','backYard','asianTemple','fantasyCastle','beach','salon','hauntedMansion','southSeas','snowScene','circus','wildWest','miniGames','scarabCrunch','mrBonez','mrKnight','obstacleCourse','garments','bunnyLooks'];
 const KEYS=['breeds','case','family','adoption','nursery','enchantedBox','commands','familyToys','adoptionToys','sounds','application','media','files','gotoIcons','intro','editor','suitcase','mouse','icon','ui','splash','palette','fonts','cursor','clothes'];
+const HEX_DIGITS='0123456789abcdef';
 const stringDigest=/^[a-f0-9]{64}$/;
 function validStringTable(table){
  if(!table||Array.isArray(table)||typeof table!=='object')return false;
@@ -31,7 +32,18 @@ const byteParts=bytes=>bytes===undefined?[]:validFile(bytes,'.bin')?[bytes]:Arra
 // of the byte file the form rebuilds, and names no plain file (tools/petz/bundle_jxl.py).
 const formOf=row=>row?.jxl??null;
 const validRow=row=>(row?.jxl===undefined?validFile(row,'.bin'):row.file===undefined&&validFile(row.jxl,'.bin')&&Number.isSafeInteger(row.size)&&row.size>0&&(/^[a-f0-9]{64}$/).test(row.sha256))&&typeof row.name==='string'&&row.name.length>0;
-const byteFiles=bytes=>bytes===undefined?[]:Array.isArray(bytes?.files)&&bytes.files.length>0&&bytes.files.every(validRow)&&new Set(bytes.files.map(row=>row.name)).size===bytes.files.length&&bytes.files.reduce((sum,row)=>sum+row.size,0)===bytes.size?bytes.files:null;
+function indexByteFiles(bytes,named){
+ if(bytes===undefined)return [];
+ const files=bytes?.files;
+ if(!Array.isArray(files)||!files.length)return null;
+ let size=0;
+ for(const part of files){
+  if(!validRow(part)||named.has(part.name))return null;
+  named.set(part.name,{part,cuts:null});
+  size+=part.size;
+ }
+ return size===bytes.size?files:null;
+}
 // Byte files load side by side on this many connections (a browser gives one HTTP/1.1 host six; an HTTP/2 host
 // multiplexes them), with at most this many bytes in flight so a phone never holds many large files at once.
 const BYTE_FILE_CONNECTIONS=4,BYTES_IN_FLIGHT=48*1024*1024;
@@ -225,7 +237,15 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
   }),Promise.resolve().then(()=>{checkAbort();return work(controller.signal,alive);})]);}
   finally{clock.clearTimeout(timer);signal?.removeEventListener('abort',onAbort);}
  }
- const digest=async(bytes,entry,name)=>Array.from(new Uint8Array(await verify(entry,name,'checksum',()=>cryptoImpl.subtle.digest('SHA-256',bytes))),n=>n.toString(16).padStart(2,'0')).join('');
+ async function matchesDigest(bytes,entry,name,expected){
+  const actual=new Uint8Array(await verify(entry,name,'checksum',()=>cryptoImpl.subtle.digest('SHA-256',bytes)));
+  if(actual.length!==32||expected.length!==64)return false;
+  for(let i=0;i<actual.length;i++){
+   const byte=actual[i];
+   if(expected[i*2]!==HEX_DIGITS[byte>>>4]||expected[i*2+1]!==HEX_DIGITS[byte&15])return false;
+  }
+  return true;
+ }
  async function readVerifiedPacket(cache,url,file,entry,name){
   const bytes=await cacheCall(async guard=>{
    const response=await cache.match(url);guard();
@@ -236,7 +256,7 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
   });
   checkAbort();
   if(bytes===undefined)return;
-  if(bytes!==null&&bytes.byteLength===file.size&&(!verifyStored||await digest(bytes,entry,name)===file.sha256)){
+  if(bytes!==null&&bytes.byteLength===file.size&&(!verifyStored||await matchesDigest(bytes,entry,name,file.sha256))){
    checkAbort();return bytes;
   }
   await cacheCall(()=>cache.delete(url));
@@ -265,8 +285,8 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
    const nostore=cache&&!cacheDisabled&&!unkept;
    bytes=await receive(base+form.file+(nostore?'?nostore':''),entry,name,scale).catch(error=>{if(!nostore||error?.status!==400)throw error;unkept=true;return receive(base+form.file,entry,name,scale);});checkAbort();
    if(bytes.byteLength!==form.size)throw Error(`Native application resource size mismatch: ${name}.`);
-   report('verify',name,{resource:entry.name??name});const hash=await digest(bytes,entry,name);checkAbort();
-   if(hash!==form.sha256)throw Error(`Native application resource checksum mismatch: ${name}.`);
+   report('verify',name,{resource:entry.name??name});const verified=await matchesDigest(bytes,entry,name,form.sha256);checkAbort();
+   if(!verified)throw Error(`Native application resource checksum mismatch: ${name}.`);
    kept=await storeVerified(cache,url,bytes,form.sha256);
    if(cache&&!kept)unkept=true;checkAbort();
   }
@@ -275,7 +295,7 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
   report('verify',name,{resource:entry.name??name});let made;
   try{made=await verify(entry,name,'image preparation',(stop,alive)=>rebuild(new Uint8Array(bytes),entry.size,{signal:stop,onProgress:images=>{alive();report('rebuild',name,{resource:entry.name??name,images});}}));}
   catch(error){checkAbort();if(error?.name==='AbortError'||error?.verification)throw error;throw unusable(entry,name,error?.name==='TimeoutError'?'picture decoding timed out':error?.reason==='form'?'it is not a form':error?.reason?`a picture does not unpack: ${error.reason}`:'the picture decoder did not load',error);}
-  checkAbort();if(made.length!==entry.size||await digest(made,entry,name)!==entry.sha256)throw unusable(entry,name,'the rebuilt file is not the one the manifest names');
+  checkAbort();if(made.length!==entry.size||!await matchesDigest(made,entry,name,entry.sha256))throw unusable(entry,name,'the rebuilt file is not the one the manifest names');
   checkAbort();finish(entry,name);return made.buffer;
  }
  async function fetchChecked(entry,name,wanted=()=>true,receipt=null){
@@ -290,8 +310,8 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
   // A server from before ?nostore refuses the query (400): its files are asked for by their plain names.
   const nostore=cache&&!cacheDisabled&&!unkept,bytes=await receive(base+entry.file+(nostore?'?nostore':''),entry,name).catch(error=>{if(!nostore||error?.status!==400)throw error;unkept=true;return receive(base+entry.file,entry,name);});checkAbort();
   if(bytes.byteLength!==entry.size)throw Error(`Native application resource size mismatch: ${name}.`);
-  report('verify',name,{resource:entry.name??name});const hash=await digest(bytes,entry,name);checkAbort();
-  if(hash!==entry.sha256)throw Error(`Native application resource checksum mismatch: ${name}.`);
+  report('verify',name,{resource:entry.name??name});const verified=await matchesDigest(bytes,entry,name,entry.sha256);checkAbort();
+  if(!verified)throw Error(`Native application resource checksum mismatch: ${name}.`);
   // A file this cache could not keep (no room) is lost to the next visit; later files go to the HTTP cache instead.
   const kept=cache?await storeVerified(cache,url,bytes,entry.sha256):false;
   if(cache&&!kept)unkept=true;
@@ -333,22 +353,33 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
  }
  return{request,fetchChecked,read,readGroup,observe,checkAbort,settle:()=>{patient=false;},canCache:()=>!cacheFull&&!cacheDisabled,warm:()=>{codec().catch(()=>{});}};
 }
+// Freshly parsed JSON fields are enumerable. Check only own fields so an
+// inherited property cannot invalidate or become part of a resource.
+function extraReferenceField(value,marker){
+ for(const key in value)if(key!==marker&&Object.hasOwn(value,key))return true;
+ return false;
+}
 // Restores shared strings and transported bytes inside one packet tree.
 function createRestore(strings,table){
  const blobs=new Map();
  return function restore(value){
   if(!value||typeof value!=='object')return value;
-  if(Object.hasOwn(value,'$nativeString')){const key=value.$nativeString;if(Object.keys(value).length!==1||!strings||!Object.hasOwn(strings,key))throw Error('Missing native application resource string.');return strings[key];}
+  if(Object.hasOwn(value,'$nativeString')){const key=value.$nativeString;if(extraReferenceField(value,'$nativeString')||!strings||!Object.hasOwn(strings,key))throw Error('Missing native application resource string.');return strings[key];}
   // Each transported resource owns its buffer; repeated references share it.
   if(Object.hasOwn(value,'$nativeBytes')){
    const [offset,size]=Array.isArray(value.$nativeBytes)&&value.$nativeBytes.length===2?value.$nativeBytes:[];
-   if(Object.keys(value).length!==1||!table||!Number.isSafeInteger(offset)||!Number.isSafeInteger(size)||offset<0||size<1||offset+size>table.byteLength)throw Error('Missing native application resource bytes.');
-   const key=offset+':'+size;if(!blobs.has(key))blobs.set(key,new Uint8Array(table.slice(offset,offset+size)));return blobs.get(key);
+   if(extraReferenceField(value,'$nativeBytes')||!table||!Number.isSafeInteger(offset)||!Number.isSafeInteger(size)||offset<0||size<1||offset+size>table.byteLength)throw Error('Missing native application resource bytes.');
+   const key=offset+':'+size;
+   if(!blobs.has(key)){
+    const whole=offset===0&&size===table.byteLength;
+    blobs.set(key,new Uint8Array(whole?table:table.slice(offset,offset+size)));
+   }
+   return blobs.get(key);
   }
   if(Array.isArray(value)){
    for(let index=0;index<value.length;index++)value[index]=restore(value[index]);
   }else{
-   for(const key of Object.keys(value))value[key]=restore(value[key]);
+   for(const key in value)if(Object.hasOwn(value,key))value[key]=restore(value[key]);
   }
   return value;
  };
@@ -394,7 +425,8 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
  const seen=new Set();
  if(!validFile(manifest.strings))throw Error('Invalid native application string table.');
  // Bundles without a byte table (older preparations) carry all resources as base64 text.
- const parts=v2?byteFiles(manifest.bytes):byteParts(manifest.bytes);if(!parts)throw Error('Invalid native application byte table.');
+ const named=new Map();
+ const parts=v2?indexByteFiles(manifest.bytes,named):byteParts(manifest.bytes);if(!parts)throw Error('Invalid native application byte table.');
  for(const entry of manifest.entries){
   if(!(KEYS.includes(entry?.key)||SCENE_KEYS.includes(entry?.key))||seen.has(entry.key)||!validFile(entry))throw Error('Invalid native application resource entry.');
   seen.add(entry.key);
@@ -413,29 +445,24 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
  // The packets (small) load before the byte table (large), and every $nativeBytes they hold is recorded. Each
  // table part is then cut into those arrays as it arrives and let go: the table is never held whole beside its
  // copies (it was, which doubled what a start holds; a phone's browser ends a page that holds too much).
- const tableSize=parts.reduce((sum,part)=>sum+part.size,0),wanted=new Map(),named=new Map(v2?parts.map(part=>[part.name,{size:part.size,cuts:new Map()}]):[]);
+ const tableSize=parts.reduce((sum,part)=>sum+part.size,0),wanted=new Map();
  // v2: a reference the builder marked is known by its content (the SHA-256 beside it and its size), so equal
  // resources of different byte files are one array, as they were one range of the v1 table (readers keep what
  // they decode per array); any other reference is known by its range of its file.
  const identity=(ref,parent)=>parent!==undefined&&ref.length===4&&typeof parent.sha256==='string'?'#'+parent.sha256+':'+ref[2]:ref[1]+':'+ref[2]+':'+ref[0];
- // Freshly parsed JSON has enumerable own fields. Ignore inherited keys,
- // including during validation of single-property byte references.
- function extraByteKey(value){
-  for(const key in value)if(key!=='$nativeBytes'&&Object.hasOwn(value,key))return true;
-  return false;
- }
  function collect(value,parent){
   if(!value||typeof value!=='object')return;
   if(v2&&Object.hasOwn(value,'$nativeBytes')){
    const ref=Array.isArray(value.$nativeBytes)?value.$nativeBytes:[],[name,offset,size]=ref,file=typeof name==='string'?named.get(name):undefined;
-   if(extraByteKey(value)||!(ref.length===3||(ref.length===4&&ref[3]===1))||!file||!Number.isSafeInteger(offset)||!Number.isSafeInteger(size)||offset<0||size<1||offset+size>file.size)throw Error('Missing native application resource bytes.');
+   if(extraReferenceField(value,'$nativeBytes')||!(ref.length===3||(ref.length===4&&ref[3]===1))||!file||!Number.isSafeInteger(offset)||!Number.isSafeInteger(size)||offset<0||size<1||offset+size>file.part.size)throw Error('Missing native application resource bytes.');
    const key=identity(ref,parent);let blob=wanted.get(key);if(blob)blob.count++;else wanted.set(key,blob={size,count:1,restored:0,bytes:null});
    // The array is cut from whichever of its files arrives first.
-   if(!file.cuts.has(blob))file.cuts.set(blob,offset);return;
+   const cuts=file.cuts??=new Map();
+   if(!cuts.has(blob))cuts.set(blob,offset);return;
   }
   if(Object.hasOwn(value,'$nativeBytes')){
    const [offset,size]=Array.isArray(value.$nativeBytes)&&value.$nativeBytes.length===2?value.$nativeBytes:[];
-   if(extraByteKey(value)||!parts.length||!Number.isSafeInteger(offset)||!Number.isSafeInteger(size)||offset<0||size<1||offset+size>tableSize)throw Error('Missing native application resource bytes.');
+   if(extraReferenceField(value,'$nativeBytes')||!parts.length||!Number.isSafeInteger(offset)||!Number.isSafeInteger(size)||offset<0||size<1||offset+size>tableSize)throw Error('Missing native application resource bytes.');
    const key=offset+':'+size,blob=wanted.get(key);if(blob)blob.count++;else wanted.set(key,{offset,size,count:1,restored:0,bytes:null});return;
   }
   if(Object.hasOwn(value,'$nativeString'))return;
@@ -457,7 +484,7 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
  // v2: byte files are fetched by name, each once, and cut into their arrays as they arrive; the first array that
  // is a whole file is the file itself. Large and small files take turns, so connections waiting for the answers
  // of small files do not leave the line idle.
- const byName=new Map(v2?parts.map(part=>[part.name,part]):[]),loading=new Map(),resident=new Map(),uncut=new Set(),queue=[];let active=0,flying=0,turn=false,table=null,tableReady=false;
+ const loading=new Map(),resident=new Map(),uncut=new Set(),queue=[];let active=0,flying=0,turn=false,table=null,tableReady=false;
  const pump=()=>{
   while(queue.length&&active<BYTE_FILE_CONNECTIONS){
    const large=(turn=!turn)&&(active===0||flying+queue[0].size<=BYTES_IN_FLIGHT),part=large?queue[0]:queue.at(-1);
@@ -469,11 +496,12 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
     buffer??=await transport.fetchChecked(part,'bytes',undefined,waiting); //kept as its JPEG XL form by a prefetch, and asked for since
     transport.checkAbort();
     let taken=false;
-    for(const [blob,offset] of named.get(part.name).cuts){
+    const file=named.get(part.name);
+    if(file.cuts)for(const [blob,offset] of file.cuts){
      if(blob.bytes||blob.restored===blob.count)continue;const whole=!taken&&offset===0&&blob.size===buffer.byteLength;if(whole)taken=true;
      blob.bytes=whole?new Uint8Array(buffer):new Uint8Array(buffer.slice(offset,offset+blob.size));
     }
-    named.delete(part.name); // Only successful cuts retire the file's index. Prefetch and retries keep it.
+    file.cuts=null; // The descriptor remains available for later lookups. Only successful cuts retire the ranges.
     const stored=waiting.stored===true;
     resident.set(part.name,stored);loading.delete(part.name);waiting.resolve(stored);
    }).catch(error=>{loading.delete(part.name);uncut.delete(part.name);waiting.reject(error);}).finally(()=>{active--;flying-=part.size;pump();});
@@ -507,8 +535,8 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
   // Validate the whole request before it can queue a transfer or change an existing prefetch.
   // Reuse this array for the promises once all names have resolved.
   const batch=[],weights=typeof own==='function'?new Map():null;
-  for(const name of names??byName.keys()){
-   const part=byName.get(name);
+  for(const name of names??named.keys()){
+   const part=named.get(name)?.part;
    if(!part)throw Error(`Unknown native application byte file: ${name}.`);
    batch.push(part);
    if(weights)weights.set(part,(weights.get(part)??0)+1);
@@ -604,10 +632,12 @@ export function stageNativeApplicationByteRows(onReady){
   snapshot(row,raw){
    if(uniqueNativeApplicationBytes(row,'encoded')!==raw||!(raw.buffer instanceof ArrayBuffer)||raw.buffer.resizable||
       raw.byteOffset!==0||raw.byteLength!==raw.buffer.byteLength)return raw.slice();
-   pending.push([row,raw]);return raw;
+   pending.push(row,raw);return raw;
   },
   validated(){onReady(()=>{
-   for(const [row,bytes] of pending)if(row.encoded===bytes)takeNativeApplicationBytes(row,'encoded');
+   for(let i=0;i<pending.length;i+=2){
+    const row=pending[i];if(row.encoded===pending[i+1])takeNativeApplicationBytes(row,'encoded');
+   }
    pending.length=0;
   });}
  };

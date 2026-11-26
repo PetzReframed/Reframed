@@ -96,6 +96,30 @@ test('motion atlas keeps adjacent colour/underlay positions, exact upload bytes 
  }finally{f.gpu.dispose();}
 });
 
+test('a motion endpoint with custom plane storage eagerly uploads the same atlas slots and bytes',()=>{
+ const endpoint=fixture(),reference=fixture(),data=motion();
+ data.patch.layers[1].color=new Uint8ClampedArray(data.patch.layers[1].color);
+ try{
+  assert.equal(reference.gpu.motion(reference.context,data,1/3),true);
+  assert.equal(endpoint.gpu.motion(endpoint.context,data,1),true);
+  assert.deepEqual(endpoint.cache().at,reference.cache().at);
+  const uploads=f=>f.state.uploads.map(({x,y,width,height,bytes})=>({x,y,width,height,bytes}));
+  assert.deepEqual(uploads(endpoint),uploads(reference));
+ }finally{endpoint.gpu.dispose();reference.gpu.dispose();}
+});
+
+test('an endpoint rejects an oversized atlas before uploading even its base',()=>{
+ const f=fixture(),data=motion(),layer=data.patch.layers[0];
+ layer.width=4097;layer.height=1;
+ layer.mask=new Uint8Array(layer.width);
+ layer.color=new Uint8Array(layer.width*3);layer.under=layer.color.slice();
+ try{
+  assert.equal(f.gpu.motion(f.context,data,1),false);
+  assert.equal(f.state.uploads.length,0);
+  assert.notEqual(f.cache().motion,data);
+ }finally{f.gpu.dispose();}
+});
+
 test('all public size reads still precede atlas duplication and a throwing getter prevents upload',()=>{
  const events=[],f=fixture(sizes=>events.push(['sizes',sizes.map(size=>[...size])])),data=motion();events.length=0;
  for(const [i,l]of data.patch.layers.entries())for(const key of ['width','height']){

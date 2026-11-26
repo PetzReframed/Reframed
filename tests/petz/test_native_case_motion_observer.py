@@ -1,7 +1,34 @@
 """Reject incomplete visual coverage, not merely successful drag input."""
-import subprocess,unittest
+from base64 import b64encode
+import json
 from pathlib import Path
+import re
+import subprocess
+import unittest
+
 from tests.petz.native_case_motion_observer import accept,accept_native20,instrument,PANEL
+
+DISPLAY = Path(__file__).resolve().parents[2] / 'web/petz/browser-frame-display.js'
+DISPLAY_FIXTURE = r"""
+const callbacks=new Map();let next=1,now=0;
+const view={performance:{now:()=>now},
+ requestAnimationFrame(callback){const id=next++;callbacks.set(id,callback);return id;},
+ cancelAnimationFrame(id){callbacks.delete(id);},
+ ImageData:class{constructor(data,width,height){Object.assign(this,{data,width,height});}},
+};
+const display=createBrowserFrameDisplay(view);
+function flush(time){
+ const [id,callback]=callbacks.entries().next().value;
+ callbacks.delete(id);callback(time);
+}
+function canvas(events){
+ const context={
+  drawImage(source){events.push(['draw',source]);},
+  putImageData(image){events.push(['compose',[...image.data]]);},
+ };
+ return {width:0,height:0,getContext(kind){assert.equal(kind,'2d');return context;}};
+}
+"""
 
 class CaseMotionObserver(unittest.TestCase):
     def rows(self):
@@ -54,29 +81,91 @@ class CaseMotionObserver(unittest.TestCase):
         for bad in ([],rows[:1],[dict(r,bytes=399) for r in rows],[dict(r,mismatch=1) for r in rows]):
             with self.assertRaises(AssertionError):accept_native20(bad)
 
+    def run_display(self, scenario):
+        source = instrument(DISPLAY.read_text(encoding='utf-8'))
+        # The test serves a modified module without writing into the production web tree.
+        source = re.sub(r"(?m)^(import .+ from )'(\.[^']+)';$",
+                        lambda m: m[1] + json.dumps((DISPLAY.parent / m[2]).resolve().as_uri()) + ';', source)
+        module = 'data:text/javascript;base64,' + b64encode(source.encode()).decode('ascii')
+        script = ("import assert from 'node:assert/strict';\n"
+                  f"import {{createBrowserFrameDisplay}} from {json.dumps(module)};\n"
+                  + DISPLAY_FIXTURE + scenario)
+        result = subprocess.run(['node', '--input-type=module'], input=script, capture_output=True,
+                                encoding='utf-8', timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr[-3000:])
+
     def test_direct_frame_observation_follows_latest_overlay_placement(self):
-        source=(Path(__file__).resolve().parents[2]/'web/petz/browser-frame-presenter.js').read_text()
-        source=instrument(source)
-        body=source[source.index(' let __caseLastOverlay='):source.index(' function draw(visible,source){')]
-        script=r"""
-import assert from 'node:assert/strict';
-const backing={},visible={},element={dataset:{caseSearch:'true'},style:{},hidden:true};
-const newer={seq:2,element,x:100,y:80,dx:-3,dy:1,hidden:false,styles:[]},stale={...newer,seq:1,x:999};
-const visibles=new Map([[backing,visible]]),pending=new Set([backing]),submitted=new Map(),motions=new Map(),overlaid=new WeakMap(),overlays=[{record:newer},{record:stale}],waiters=[];
-let disposed=false,frame=1,frames=0,draws=0;const draw=(v,b)=>{assert.equal(v,visible);assert.equal(b,backing);draws++;},shown=()=>{},schedule=()=>{};
-const seen=[];globalThis.__caseMotionObserve=(v,m,phase)=>{assert.equal(draws,1);assert.equal(element.style.left,'100px');assert.equal(element.style.top,'80px');assert.equal(element.hidden,false);assert.equal(v,visible);assert.equal(m.overlays[0],newer);assert.equal(phase,1);seen.push(m.frame);};
-BODY
-present(0);assert.deepEqual(seen,[1]);assert.equal(pending.size,0);
-present(50);assert.deepEqual(seen,[1],'no observation when nothing directly presented');
-disposed=true;pending.add(backing);present(100);assert.deepEqual(seen,[1]);assert.equal(draws,1,'a retired presenter cannot produce a camera or search observation');
-""".replace('BODY',body)
-        result=subprocess.run(['node','--input-type=module','-e',script],capture_output=True,text=True)
-        self.assertEqual(result.returncode,0,result.stderr)
+        self.run_display(r"""
+const events=[],otherEvents=[],visible=canvas(events),other=canvas(otherEvents);
+const backing={width:12,height:8},otherBacking={width:4,height:4};
+const element={dataset:{caseSearch:'true'},style:{},hidden:true},camera={style:{},hidden:true};
+const newer={seq:2,element,x:100,y:80,dx:-3,dy:1,hidden:false,styles:[]};
+const stale={...newer,seq:1,x:999};
+const cameraRecord={seq:1,element:camera,x:123,y:81,hidden:false,styles:[]};
+const seen=[];
+globalThis.__caseMotionObserve=(current,m,phase)=>{
+ assert.equal(current,visible);assert.equal(phase,1);assert.equal(element.hidden,false);
+ assert.equal(camera.hidden,false);assert.equal(camera.style.left,'123px');
+ assert.equal(element.style.left,`${m.overlays[0].x}px`);
+ assert.equal(element.style.top,'80px');
+ seen.push([m.frame,m.overlays[0]]);
+};
+display.bind(backing,visible);display.bind(otherBacking,other);
+display.overlay(backing,newer);display.overlay(backing,stale);display.overlay(backing,cameraRecord);
+display.afterPresent(()=>assert.deepEqual(seen,[[1,newer]]));
+flush(0);
+assert.deepEqual(events,[['draw',backing]]);
+assert.deepEqual(otherEvents,[['draw',otherBacking]]);
+assert.equal(display.pending(),0);
+
+const latest={...newer,seq:3,x:105};
+display.overlay(backing,latest);flush(50);
+assert.deepEqual(seen,[[1,newer]],'placing an overlay alone did not present a bitmap');
+display.invalidate(backing);flush(100);
+assert.deepEqual(seen,[[1,newer],[2,latest]]);
+
+display.invalidate(backing);
+const staleCallback=callbacks.values().next().value;
+display.dispose();staleCallback(150);
+assert.equal(callbacks.size,0);assert.equal(events.length,2);assert.equal(seen.length,2);
+""")
+
+    def test_worker_observation_follows_composition_and_skips_unchanged_phases(self):
+        self.run_display(r"""
+const events=[],visible=canvas(events),element={dataset:{caseSearch:'true'},style:{},hidden:true};
+const camera={style:{},hidden:true};
+const search={seq:2,element,x:100,y:80,dx:-4,dy:2,hidden:false,styles:[]};
+const stale={...search,seq:1,x:999};
+const cameraRecord={seq:1,element:camera,x:123,y:81,dx:-4,dy:2,hidden:false,styles:[]};
+const source={width:2,height:1,closed:false,close(){this.closed=true;events.push(['close']);}};
+const base=new Uint8ClampedArray([1,2,3,255,4,5,6,255]);
+const patch={x:0,y:0,width:2,height:1,owner:new Uint16Array(2),layers:[]};
+globalThis.__caseNativeFrameObserve=(current,bitmap)=>{
+ assert.equal(current,visible);assert.equal(bitmap,source);assert.equal(source.closed,false);
+ assert.deepEqual(events,[['draw',source]]);events.push(['native']);
+};
+const seen=[];
+globalThis.__caseMotionObserve=(current,m,phase)=>{
+ assert.equal(current,visible);assert.equal(m.frame,42);assert.deepEqual(m.overlays,[search]);
+ assert.equal(source.closed,true);assert.deepEqual(events.at(-1),['compose',[...base]]);
+ assert.equal(element.style.left,phase===0.5?'98px':'100px');
+ assert.equal(camera.style.left,phase===0.5?'121px':'123px');
+ seen.push(phase);
+};
+display.setFrameRate(40);
+display.submit(visible,source,{patch,base},42,[search,stale,cameraRecord],false);
+flush(10);assert.deepEqual(events.slice(0,3),[['draw',source],['native'],['close']]);
+flush(19);assert.deepEqual(seen,[0.5]);
+flush(30);assert.deepEqual(seen,[0.5,1]);
+flush(51);assert.deepEqual(seen,[0.5,1]);assert.equal(display.pending(),0);
+""")
 
     def test_served_observer_rejects_changed_or_duplicate_anchors(self):
-        source=(Path(__file__).resolve().parents[2]/'web/petz/browser-frame-presenter.js').read_text()
+        source=DISPLAY.read_text(encoding='utf-8')
         observed=instrument(source)
         with self.assertRaises(AssertionError):instrument(observed)
-        with self.assertRaises(AssertionError):instrument(source.replace('if(t>=1)motions.delete(visible);','if(t>1)motions.delete(visible);'))
+        anchor='  if(shownNew)frames++;'
+        with self.assertRaises(AssertionError):instrument(source.replace(anchor,'  if(shownNew)++frames;'))
+        with self.assertRaises(AssertionError):instrument(source.replace(anchor,anchor+'\n'+anchor))
 
 if __name__=='__main__':unittest.main()

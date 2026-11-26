@@ -17,7 +17,7 @@ export function createNativePetStateCatFightInitiator(world){
   function* bodyTask(){
    if(low(enter)){
     const table=s.field0;s.flag3ea0=0;s.flag4b88=0;invoke(actor,table,0x3ac);
-    if(!low(s.flag4b6c)){v(0x84,2,5);v(0xbc);const peer=s.field4b1c,root=s.field0;out.field0=heap.token(root);const peerBall=invoke(peer,peer.execution.field0,0xe8,16,0),selfBall=v(0xe8,20,0);invoke(actor,root,0x394,peer,selfBall,peerBall,1,0);v(0xb4,0);const soundRoot=s.field0,choice=sample()%2===1?24:32;invoke(actor,soundRoot,0x820,choice);}
+    if(!low(s.flag4b6c)){v(0x84,2,5);v(0xbc);const peer=s.field4b1c,root=s.field0;out.field0=heap.token(root);const peerBall=invoke(peer,peer.execution.field0,0xe8,16),selfBall=v(0xe8,20);invoke(actor,root,0x394,peer,selfBall,0,peerBall,0,1,0);v(0xb4,0);const soundRoot=s.field0,choice=sample()%2===1?24:32;invoke(actor,soundRoot,0x820,choice);}
     const root=s.field0;s.flag4b6c=1;s.field4b30=invoke(actor,root,0x4c8);s.field4b90=0;s.field4b68=0;s.field499c=0;const side=sample()%3-1,actionRoot=s.field0;s.field4b8c=side;invoke(actor,actionRoot,0x8b8,97);const action=s.field4b30,table2=s.field0;invoke(actor,table2,0x8b8,action);
    }
    if(low(exit)){const next=query(actor,12);if(next!==83&&next!==84)(yield* helpers.invokeTask(actor,s.field0,0x4c0,0));return;}

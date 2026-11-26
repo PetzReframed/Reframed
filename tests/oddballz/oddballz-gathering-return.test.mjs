@@ -16,7 +16,7 @@ function fixture(state,cues){
  const cat={...createOddballzGatheringMemory(),gs:{state},being:{sprite,body},field9503:17,attachedType:17,attachedBall:7};
  const w={cat,resolveSprite:id=>{assert.equal(id,17);return toy;},afterScript(){},retail:true,random:{next:assert.fail}};
  const changes=[],local=id=>changes.push(['local',id]),global=id=>changes.push(['global',id]);
- return {cat,sprite,toy,changes,step:(handler,enter=0)=>handler(w,enter,0,local,global)};
+ return {w,cat,sprite,toy,changes,step:(handler,enter=0)=>handler(w,enter,0,local,global)};
 }
 
 test('Gathering return releases on cue 2, stores its published point, and queues action 362 before deciding again',()=>{
@@ -40,4 +40,13 @@ test('MakeAMess flings its attachment once on cues 4 through 6 and records the v
  }
  const f=fixture(31,[]);f.cat.attachedType=0;f.step(stepOddballzGatheringFling,1);
  assert.deepEqual(f.changes,[['global',5]]);assert.equal(f.sprite.updates,0);
+});
+
+test('the Atomic Ball fling pushes the carried copy after detaching it',()=>{
+ const f=fixture(31,[4]),carried=createOddballzSprite(19),other=createOddballzSprite(19);
+ f.cat.attachedType=19;f.cat.attachedSprite=carried;carried.field5f=1;
+ f.w.resolveSprite=type=>{assert.equal(type,19);return f.cat.attachedSprite??other;};
+ f.step(stepOddballzGatheringFling,1);
+ assert.deepEqual([f.cat.attachedType,carried.field5f,other.speed],[0,0,0]);
+ assert.ok(carried.speed>=99&&carried.speed<=100);
 });

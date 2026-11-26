@@ -2,7 +2,91 @@
   "changes": [
     {
       "type": "fix",
+      "message": "Cat fights no longer stop the game when a cat tries to pick up a loose object in the room."
+    },
+    {
+      "type": "fix",
+      "message": "Both pets remain visible when they grapple during fights and wrestling."
+    },
+    {
+      "type": "fix",
+      "message": "Pet name tags stay hidden during room travel and reappear when each pet is drawn in the new room."
+    },
+    {
+      "type": "tweak",
+      "message": "Automatic pet portraits have a transparent background in Petz Profile and Pick A Pet, including pictures already in your saves."
+    },
+    {
+      "type": "fix",
+      "message": "Delayed drawing errors from closed windows or replaced frames no longer interrupt the game."
+    },
+    {
+      "type": "fix",
+      "message": "The backup reminder now shows the Download button beside the reminder checkbox."
+    },
+    {
+      "type": "fix",
       "message": "The game could stop with an error when a newborn that its mother was carrying was taken out of the game. This is fixed."
+    },
+    {
+      "type": "fix",
+      "message": "Restoring a backup now catches damaged breed and palette entries before changing your saved game."
+    },
+    {
+      "type": "fix",
+      "message": "Failed pet saves and restores now release unused file data on browsers with storage locking, leaving room for a retry."
+    },
+    {
+      "type": "fix",
+      "message": "Renaming a pet in Petz Profile keeps its original save if the new name cannot be saved."
+    },
+    {
+      "type": "fix",
+      "message": "Local Files now accepts pets with multiline Profile comments. These comments also no longer interfere with checking which breeds your saved pets need."
+    },
+    {
+      "type": "fix",
+      "message": "Local Files now accepts saves whose custom breed filename uses different capitalisation from its breed name."
+    },
+    {
+      "type": "fix",
+      "message": "Local Files now accepts pets with longer names that fit the game's save path."
+    },
+    {
+      "type": "fix",
+      "message": "Adoption, Rename and the Editor now check that new pet names fit the game's save path. Older saves with longer names can reopen and be renamed."
+    },
+    {
+      "type": "fix",
+      "message": "The Case and Petz Profile now handle long pet and breed names in pet lists and Profile details."
+    },
+    {
+      "type": "fix",
+      "message": "After restoring a backup, the game lists any photos it could not restore."
+    },
+    {
+      "type": "fix",
+      "message": "The Picture Gallery keeps the transparency warning visible when your browser asks you to click Save to finish a download."
+    },
+    {
+      "type": "fix",
+      "message": "Starting Petz in worker mode now skips loading a second copy of the drawing and simulation modules on the page."
+    },
+    {
+      "type": "fix",
+      "message": "Restoring a backup no longer needs extra browser storage for a different pet skipped because its name is already taken."
+    },
+    {
+      "type": "fix",
+      "message": "At 40 or 60 FPS, a delayed frame can no longer discard the next pet pose before it appears."
+    },
+    {
+      "type": "tweak",
+      "message": "The home page opens the game chooser. Petz 5 opens at /petz/ with your existing saved petz, photos and settings. Petz-only sites open the game directly."
+    },
+    {
+      "type": "fix",
+      "message": "The FPS and TPS display shows a dash until enough time has elapsed to measure a rate."
     }
   ]
 }

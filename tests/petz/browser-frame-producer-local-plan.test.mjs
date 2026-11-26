@@ -39,7 +39,7 @@ function fixture(kinds,readbackContext,withWorker=true,fps=60,transferLocalPoses
  const headerPlanes=[],singlePlanes=[];
  const producer=createBrowserFrameProducer({canvasFor:()=>canvas,now:()=>1000,snapshot:(...a)=>snapshots.push(a),sendPoses:(_v,h,owner,planes)=>{headers.push(h);markers.push(owner);headerPlanes.push(planes);publishHeader?.(h,planes);},sendPose:(_v,p,planes)=>{single.push(p);singlePlanes.push(planes);},transferLocalPoses,poseWorker:withWorker?link:null,publishOnBind:false});
  producer.setFrameRate(fps);
- producer.motion({});const poses=producer.poses({world:{getShell:()=>shell},heap,surface});poses.setCapturing(true);
+ const capture=producer.motion({});const poses=producer.poses({world:{getShell:()=>shell},heap,surface});poses.setCapturing(true);
  const animals=kinds.map((kind,i)=>({kind,actor:{execution:{field302c:1}},ballz:{raw:bytes(64),field150:1,field10c0:0,field184:{raw:bytes(16)}},frame:{bytes:bytes(0x550),field544:bytes(10)},state:{raw:bytes(0x134)},destination:{raw:bytes(32)},i}));
  // Populate the real private remote.posted map by sending genuine source jobs.
  for(const p of animals)if(p.kind==='remote')for(let i=0;i<2;i++){poses.observe(p.actor,p.ballz,p.frame,{field0:1,field4:1,field8:3,fieldc:3},p.state,p.destination);poses.drawn(p.actor);}
@@ -49,7 +49,7 @@ function fixture(kinds,readbackContext,withWorker=true,fps=60,transferLocalPoses
   stepArea:()=>({left:1,top:1,width:2,height:2}),
   render:(a,t)=>{calls.push([a,t]);return{left:1,top:1,width:1,height:1,pixels:Uint8Array.of(6,5,4),mask:Uint8Array.of(1)};}});
  const backing={},visible={};producer.bind(backing,visible);producer.invalidate(backing,{source:bitmap,x:0,y:0,sourceX:0,sourceY:0});
- return{producer,backing,visible,canvas,bitmap,animals,headers,single,calls,snapshots,posts,markers,poses,currents,headerPlanes,singlePlanes,capturedActors};
+ return{producer,capture,backing,visible,canvas,bitmap,animals,headers,single,calls,snapshots,posts,markers,poses,currents,headerPlanes,singlePlanes,capturedActors};
 }
 
 test('a display with no matching pet reuses the empty pose plan after checking its drawn actors',{concurrency:false},()=>controlled(clock=>{
@@ -579,7 +579,7 @@ function observePlan(clock){
  const map=Array.prototype.map;let discarded=0,plan;
  Array.prototype.map=function(...args){
   const result=Reflect.apply(map,this,args);
-  if(this.length&&this.every(p=>p&&Object.hasOwn(p,'actor')&&Object.hasOwn(p,'job')&&Object.hasOwn(p,'area'))){
+  if(this.length&&this.every(p=>p&&Object.hasOwn(p,'actor')&&Object.hasOwn(p,'job')&&Object.hasOwn(p,'width'))){
    plan=this;
    for(const p of result)if(p&&Object.hasOwn(p,'actor')&&Object.hasOwn(p,'key')&&p.job)discarded++;
   }
@@ -589,21 +589,26 @@ function observePlan(clock){
  return{discarded,plan};
 }
 
-test('stationary pose publication skips the motion exclusion array for two retained actors',{concurrency:false},()=>controlled(clock=>{
+test('pose plans directly provide the padded motion exclusion for every pet',{concurrency:false},()=>controlled(clock=>{
  for(const withWorker of [false,true]){
   const f=fixture(withWorker?['remote','local']:['local','local'],undefined,withWorker);
-  const map=Array.prototype.map;let projections=0;
+  const capture=f.capture,take=capture.take;
+  let exclusions=0;
+  capture.take=(backing,plans,project)=>{
+   for(const plan of plans){
+    const {current,dx,dy,x,y,width,height}=plan;
+    assert.equal(project,undefined);
+    assert.equal(Object.hasOwn(plan,'area'),false);
+    assert.deepEqual([x,y,width,height],[current.left+dx-24,current.top+dy-24,current.width+48,current.height+48]);
+    exclusions++;
+   }
+   return take(backing,plans,project);
+  };
   try{
-   Array.prototype.map=function(...args){
-    const result=Reflect.apply(map,this,args);
-    if(this.length===2&&this[0]?.area&&this[1]?.area&&result[0]===this[0].area&&result[1]===this[1].area)projections++;
-    return result;
-   };
-   try{clock.publish();clock.local();}finally{Array.prototype.map=map;}
+   clock.publish();clock.local();assert.equal(exclusions,2);
    assert.equal(f.snapshots[0][2],null);
    const {pets}=f.headers[0];assert.equal(pets.length,2);
    for(let i=0;i<pets.length;i++)assert.equal(pets[i].erase.native,f.currents.get(f.animals[i].actor).native);
-   assert.equal(projections,0);
   }finally{f.producer.unbind(f.backing);}
  }
 }));
@@ -625,6 +630,50 @@ test('mixed headers copy only local plans and retain their order, actor and key 
   clock.local();assert.deepEqual(f.calls,actors.flatMap(a=>[[a,1/3],[a,2/3]]));
   assert.deepEqual(f.single.map(p=>p.key),[keys[0],keys[0],keys[1],keys[1]]);assert.deepEqual(f.single.map(p=>[...p.pixels]),Array(4).fill([6,5,4]));
   assert.equal(observed.discarded,0,'only the remote entry is omitted from local copies');
+ }finally{f.producer.unbind(f.backing);}
+}));
+
+for(const change of ['unbind','phase'])test(`a header callback changing ${change} retires local poses before scheduling`,{concurrency:false},()=>controlled(clock=>{
+ const f=fixture(['remote','local'],undefined,true,60,false,()=>{
+  if(change==='phase')f.producer.setFrameRate(40);
+  else f.producer.unbind(f.backing);
+ });
+ try{
+  clock.publish();
+  assert.equal(f.headers.length,1);
+  assert.equal(clock.localCount(),0);
+  clock.local();
+  assert.deepEqual(f.calls,[]);
+  assert.deepEqual(f.single,[]);
+ }finally{f.producer.unbind(f.backing);}
+}));
+
+test('a rate change during main-thread interpolation discards the unfinished pose',{concurrency:false},()=>controlled(clock=>{
+ const f=fixture(['local'],undefined,false),render=f.poses.render;
+ f.poses.render=(...args)=>{
+  const pixels=render(...args);
+  f.producer.setFrameRate(40);
+  return pixels;
+ };
+ try{
+  clock.publish();clock.local();
+  assert.deepEqual(f.calls,[[f.animals[0].actor,1/3]]);
+  assert.equal(f.headers.length,0);
+ }finally{f.producer.unbind(f.backing);}
+}));
+
+test('changing presentation rate inside a deferred pose draw suppresses the old reply',{concurrency:false},()=>controlled(clock=>{
+ const f=fixture(['remote','local']);
+ const render=f.poses.render;
+ f.poses.render=(...args)=>{
+  const pixels=render(...args);
+  f.producer.setFrameRate(40);
+  return pixels;
+ };
+ try{
+  clock.publish();clock.local();
+  assert.deepEqual(f.calls,[[f.animals[1].actor,1/3]]);
+  assert.deepEqual(f.single,[]);
  }finally{f.producer.unbind(f.backing);}
 }));
 

@@ -7,6 +7,8 @@ import {reinforceOddballzCat} from './cat-reinforcement.js';
 import {detachOddballzCatTarget} from './cat-attachment.js';
 import {oddballzHungerThreshold,oddballzLollipopPredicate} from './food-targets.js';
 import {oddballzLollipopDistance,oddballzLollipopInReach} from './lollipop-geometry.js';
+import {presentOddballzLocopop} from './suckling.js';
+import {oddballzToyInUseByAnotherCat} from './toy-copies.js';
 import {x87Chop,x87Div,x87Double,x87Int,x87Mul,x87Round,x87Store} from './raster.js';
 
 const eatingRoll=w=>(w.random.next()<<16>>16)%101;
@@ -67,11 +69,11 @@ export function stepOddballzHideToEat(w,enter,leave,changeGlobal){
 }
 
 // Cat +49c, 10d0:1be3. This bite runs for the captured Grub and the tube.
-export function applyOddballzBite(w){
+export function applyOddballzBite(w,food=null){
  const {cat}=w,sliders=cat.sliders;
  if(sliders[9].value<10)reinforceOddballzCat(cat,5,w);
  sliders[4].add(5);
- if(w.resolveSprite(cat.targetType).field7f71===cat.field9223)sliders[11].add(5);
+ if((food??w.resolveSprite(cat.targetType)).field7f71===cat.field9223)sliders[11].add(5);
  const before=sliders[9].value;
  if(sliders[9].value<50||(cat.targetType>=9&&cat.targetType<=11))sliders[9].add(7);
  else if(eatingRoll(w)<20)sliders[9].add(2);
@@ -108,53 +110,57 @@ export function stepOddballzAlignToEat(w,enter,leave,changeLocal,changeGlobal){
  }
 }
 
-function tubeOnShelf(w){
- const holder=()=>w.resolveSprite(24).holder;
- return holder()!=null&&(holder()===w.resolveSprite(1)||holder()===w.resolveSprite(3));
+function tubeOnShelf(w,tube){
+ const {holder}=tube;
+ return holder!=null&&(holder===w.resolveSprite(1)||holder===w.resolveSprite(3));
 }
 
 // Local 41, cue 5. Keep the first post-decrement read for the zero check,
 // even if the stored amount is subsequently clamped or the shelf is closed.
-function consumeSlime(w){
- const {cat}=w,{sprite,body}=cat.being,tube=()=>w.resolveSprite(24);
- applyOddballzBite(w);
- const previous=tube().field7f73,setAmount=n=>{const food=tube();food.field7f73=n;food.field7f75=1;};
+function consumeSlime(w,tube){
+ const {cat}=w,{sprite,body}=cat.being;
+ applyOddballzBite(w,tube);
+ const previous=tube.field7f73,setAmount=n=>{tube.field7f73=n;tube.field7f75=1;};
  setAmount((previous-5)<<16>>16);
- let amount=tube().field7f73;
+ let amount=tube.field7f73;
  if(amount<0)setAmount(0);
- if(tubeOnShelf(w)){amount=0;clearOddballzScript(sprite,0,body);}
+ if(tubeOnShelf(w,tube)){amount=0;clearOddballzScript(sprite,0,body);}
  let event=-1;
  if(previous>0&&amount===0)event=55;
  else if(cat.field94e1===0){event=53;w.resolveSprite(30).showTip(0x2396);}
  else if(cat.field94e1%10===0)event=54;
  cat.field94e1=(cat.field94e1+1)<<16>>16;
- if(event!==-1){const flavor=tube().field7f71;queueOddballzEvent(cat,event);w.brain.recordEvent(event,flavor);}
+ if(event!==-1){queueOddballzEvent(cat,event);w.brain.recordEvent(event,tube.field7f71);}
 }
 
 // 10d0:1234. An eating action is stepped again on the tick that queued it.
 export function stepOddballzEatFromBowl(w,enter,leave,changeGlobal,ageResistance){
  const {cat}=w,{sprite,body}=cat.being,play=(id,variation=-1)=>playOddballzAction(sprite,id,variation,body);
+ if(leave){
+  cat.feedingTube=null;cat.z=0;
+  if(cat.sliders[4].value>=96&&eatingRoll(w)<25)playOddballzLayeredAction(sprite,701,-1,1,0,body);
+  return;
+ }
+ if(enter&&!w.retail){changeGlobal(5);return;}
+ const tube=cat.feedingTube??w.resolveSprite(24);
  if(enter){
-  if(!w.retail){changeGlobal(5);return;}
+  if(oddballzToyInUseByAnotherCat(w,tube)){changeGlobal(3);return;}
   cat.field93a3=0;cat.z=5000;cat.field94e1=0;
   const owner=w.resolveSprite(cat.field94b5),moved=owner.field7e67;owner.field7e67=0;
   if(moved||(w.resolveSprite(cat.field94b5).field5b&&w.resolveSprite(cat.field94b5).held)){changeGlobal(3);return;}
-  if(w.resolveSprite(24).field7f71===cat.field9225){
+  if(tube.field7f71===cat.field9225){
    play(224);for(let i=0;i<(w.random.next()<<16>>16)%3;i++)play(401);
    const roll=eatingRoll(w);play(1017,roll<ageResistance(cat)?0:-1);changeGlobal(5);return;
   }
-  if(w.resolveSprite(24).field7f71===cat.field9223&&eatingRoll(w)<50)play(928);
- }
- if(leave){
-  cat.z=0;if(cat.sliders[4].value>=96&&eatingRoll(w)<25)playOddballzLayeredAction(sprite,701,-1,1,0,body);
-  return;
+  cat.feedingTube=tube;
+  if(tube.field7f71===cat.field9223&&eatingRoll(w)<50)play(928);
  }
  const result=stepOddballzScript(sprite,body);w.afterScript();
- if(sprite.cues&32)consumeSlime(w);
+ if(sprite.cues&32)consumeSlime(w,tube);
  if(!(result&1))return;
  cat.field94f1=0;
- const action=w.resolveSprite(24).field7f71===cat.field9223?934:400;
- if((cat.field93a3&&(eatingRoll(w)<1||cat.sliders[4].value>=100))||tubeOnShelf(w)){
+ const action=tube.field7f71===cat.field9223?934:400;
+ if((cat.field93a3&&(eatingRoll(w)<1||cat.sliders[4].value>=100))||tubeOnShelf(w,tube)){
   setupOddballzTargetAction(w,5,147,0);play(587);changeGlobal(7);return;
  }
  play(action);cat.field93a3=1;stepOddballzScript(sprite,body);w.afterScript();
@@ -209,12 +215,10 @@ export function stepOddballzLollipopEating(w,enter,leave,changeLocal,changeGloba
   cat.field9737=15;cat.field9739=15;cat.field973b=15;
   cat.field94b5=25;cat.targetType=25;
   if(!w.retail){changeGlobal(5);return;}
-  w.resolveSprite(25).z=5000;cat.field94e1=0;changeLocal(45);
+  presentOddballzLocopop(w,w.resolveSprite(25));cat.field94e1=0;changeLocal(45);
  }else if(leave&&w.retail){
-  const lollipop=w.resolveSprite(25);
   cat.being.ballz.field14ea=1;
-  lollipop.model.drawOmitted.fill(0,2,9);
-  lollipop.z=0;
+  presentOddballzLocopop(w,null);
  }
 }
 
@@ -266,13 +270,13 @@ export function stepOddballzStartSnubbing(w,enter,leave,changeLocal,changeGlobal
  changeLocal(24);
 }
 
-// Cat +3c0, 1178:1314. A Grub which has gone back into the jar skips
-// the greeting action, then finishes the script already on the Cat's stack.
+// Cat +3c0, 1178:1314. Primary state 1 (+7f73) skips the greeting
+// action and finishes the script already on the Cat's stack.
 export function stepOddballzFavoriteGrub(w,enter,leave,changeLocal,changeGlobal,ageResistance){
  const {cat}=w,{sprite,body}=cat.being;
  if(enter){
   const type=cat.targetType;
-  if(type<9||type>11||w.resolveSprite(type).behavior.state!==1){
+  if(type<9||type>11||w.resolveSprite(type).sm.state!==1){
    if(type===5&&!cat.field94df)lookOddballzForward(cat);
    else lookAtOddballzSprite(w,type,2500);
    const roll=(w.random.next()<<16>>16)%101;

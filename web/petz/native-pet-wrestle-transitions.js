@@ -23,7 +23,7 @@ export function createNativePetWrestleTransitions(world){
   const actor=known(input.execution.field0)?input:call('castNativeGoalCandidateOwnerToPet',input,0,0x649510,0x6477a0,1),heap=nativeRuntimeMemoryFor(actor),size=id===75?4:20,bytes=call('getNativeWrestleTransitionStackBytes',actor,size);if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==size)throw Error('Native wrestling transitions requires shared actor and exact scratch.');
   const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw),status=views.record(size-4,4),point=id===78?views.record(0,8):null,other=id===78?views.record(8,8):null,s=actor.execution;heap.writePointer(raw,size-4,input);
   const v=(slot,...args)=>invoke(actor,s.field0,slot,...args),query=(a,slot)=>createNativePetStateWrestling(world).stateQuery(a,slot),next=function*(n){return world.newNativeWrestleTransitionState===undefined?yield* createNativePetState(actor,world).newStateTask(n):yield* resolveNativeTaskResultTask(call('newNativeWrestleTransitionState',actor,n));},draw=()=>randomSample(()=>call('nextRandom'))>>2;
-  function attach(){const peer=s.field4b1c,table=s.field0,peerBall=invoke(peer,peer.execution.field0,0xe8,16,0),selfBall=v(0xe8,20,0);invoke(actor,table,0x394,peer,selfBall,peerBall,1,0);}
+  function attach(){const peer=s.field4b1c,table=s.field0,peerBall=invoke(peer,peer.execution.field0,0xe8,16),selfBall=v(0xe8,20);invoke(actor,table,0x394,peer,selfBall,0,peerBall,0,1,0);}
   function* switchBody(){
    if(low(enter)){
     v(0x84,2,5);v(0xbc);const table=s.field0,frame=s.field302c;

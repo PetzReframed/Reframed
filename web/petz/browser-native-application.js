@@ -95,6 +95,7 @@ import {createNativeOberonPickArea} from './native-oberon-pick-area.js';
 import {initializeNativeErrorMessageGlobals} from './native-error-message.js';
 import {createBrowserNativeErrorDialog} from './browser-native-error-dialog.js';
 import {createBrowserNativePetPersistence} from './browser-native-pet-persistence.js';
+import {BROWSER_PET_REOPEN_PATH_BYTES} from './native-pet-save-path.js';
 import {createBrowserNativePlayscenePersistence} from './browser-native-playscene-storage.js';
 import {createBrowserNativePhotoPersistence,createBrowserPhotoOutputClose} from '../shared/browser-native-photo-storage.js';
 import {createBrowserNativeUploadPersistence} from './browser-native-upload-storage.js';
@@ -308,6 +309,10 @@ if(automaticBytes===allocateNativeAutomaticBytes){
  world.getNativeRegionAddStackBytes=automaticBytes;
 }
 const gameI18n=createBrowserI18n({locale:language.locale});
+world.getNativePetNameTooLongMessage=max=>gameI18n.t('petName.tooLong',{max});
+world.browserFullPetLabels=true;
+const petReopenPathBuffer=heap.registerStaticStorage(new Uint8Array(BROWSER_PET_REOPEN_PATH_BYTES));
+world.getBrowserPetReopenPathBuffer=()=>petReopenPathBuffer;
 let windows;const touchLift=createBrowserTouchLongPress(world),clientInput=createBrowserApplicationClientInput({container,keybinds,messagePlatform:messages,inputPlatform:input,sendMessage:(...args)=>windows.sendMessage(...args),longPress:hwnd=>hwnd===world.getShlGlobals().field540&&touchLift() /*port addition: a finger held still on a pet is the right button there*/});Object.assign(world,clientInput.hostServices);const menus=createBrowserApplicationMenuPlatform(ui,{i18n:gameI18n,uiConfiguration,exitPaused:requestPausedExit,editorFiles:{canDelete:()=>world.canDeleteNativeEditorPlayscene?.(world.global66a800)===true},helpMenu,onHelpMenuRequest,aboutHost:hostAbout,importPet:onImportRequest,playerFiles:onPlayerFilesRequest,gameSpeed:{state:()=>gameSpeedState(),choose:speed=>chooseGameSpeed(speed)},...(typeof onOptionsRequest==='function'?{optionsPanels:{debug:()=>onOptionsRequest('debug'),sound:()=>onOptionsRequest('sound'),keybind:()=>onOptionsRequest('keybind'),cheat:()=>onOptionsRequest('cheat'),voice:()=>onOptionsRequest('voice'),hosts:()=>onOptionsRequest('hosts'),behavior:()=>onOptionsRequest('behavior'),breed:()=>onOptionsRequest('breed'),editor:()=>onOptionsRequest('editor'),localFiles:()=>onOptionsRequest('local-files'),pictureGallery:()=>onOptionsRequest('picture-gallery'),...(uiConfiguration?.mods?.enabled===true?{mods:()=>onOptionsRequest('mods')}:{})}}:{}),sendMessage:(hwnd,...args)=>windows.windowElement(hwnd)?windows.sendMessage(hwnd,...args):args[0]===0x111?introDialogs.sendFinalMessageA(hwnd,...args):world.sendMessageA(hwnd,...args)}),wndproc=createNativeApplicationWindowProcedure(world);
 windows=createBrowserApplicationWindowPlatform(heap,{uiConfiguration,container,presenter,messagePlatform:messages,windowPlatform:placement,viewport,menuPlatform:menus,surface,clientInput,getSystemColor:index=>world.getSysColor(index),resolveProcedure:p=>{if(p===NATIVE_FAMILY_TREE_WINDOW)return createNativeFamilyTree(world).procedure; /*the Petz Profile's Family Tree window (4137b0)*/if(p.address!==0x402390)throw Error('Wrong original WndProc');return guardUiCommands(wndproc.dispatch,menus,uiConfiguration);}});
 Object.assign(world,icons.hostServices,ui.hostServices,cursor.hostServices,placement.hostServices,windows.hostServices,messages.hostServices,createNativeApplicationMessages(world).hostServices,createNativeApplicationCaseMessages(world).hostServices,createNativeSoundPause(world).hostServices);

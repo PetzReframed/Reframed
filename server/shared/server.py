@@ -19,7 +19,7 @@ from server.shared.crash_reports import CrashReportStore, ReportRejected, load_c
 from server.petz.rehoming import RehomingRejected, RehomingStore, load_breeds, load_rehoming_config
 from server.petz.mods import load_mods_config
 from server.shared.public_url import load_public_url, with_public_url
-from server.shared.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser, load_oddballz_max_creatures
+from server.shared.game_chooser import PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser, load_oddballz_max_creatures
 from server.shared.changelog import GAME_ROUTES
 from server.petz.assets import MAX_FRAME_TRACE, AssetError, AssetStore
 from server.petz.audio import AUDIO_ROOT, SoundLibrary
@@ -62,7 +62,7 @@ PET_SAMPLE_ROOT = WEB_ROOT.parent / "local" / "pet-samples"
 # sample_pets() builds them through the port's adoption.
 PET_SAMPLES = {"dog": "Dog.pet", "cat": "Cat.pet"}
 STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/javascript; charset=utf-8"),
-          "/": ("petz/index.html", "text/html; charset=utf-8"),
+          PETZ_PAGE: ("petz/index.html", "text/html; charset=utf-8"),
           # The site icon: the paw in a frame, drawn by tools/petz/make_site_icons.py. The other files in web/icons
           # (larger sizes and the logo on a background) are kept for the project and are not served.
           "/favicon.ico": ("icons/favicon.ico", "image/x-icon"),
@@ -907,6 +907,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-adoption-dialogs.js": ("petz/native-adoption-dialogs.js", "text/javascript; charset=utf-8"),
           "/petz/native-warning-message.js": ("petz/native-warning-message.js", "text/javascript; charset=utf-8"),
           "/petz/browser-adoption-dialog-gdi.js": ("petz/browser-adoption-dialog-gdi.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-pet-portrait.js": ("petz/browser-pet-portrait.js", "text/javascript; charset=utf-8"),
           "/petz/native-adopted-pets-directory-update.js": ("petz/native-adopted-pets-directory-update.js", "text/javascript; charset=utf-8"),
           "/petz/native-adoption-saved-pets.js": ("petz/native-adoption-saved-pets.js", "text/javascript; charset=utf-8"),
           "/petz/native-clothing-module-platform.js": ("petz/native-clothing-module-platform.js", "text/javascript; charset=utf-8"),
@@ -1206,6 +1207,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-pet-save-framing.js": ("petz/native-pet-save-framing.js", "text/javascript; charset=utf-8"),
           "/petz/native-pet-save-coordinator.js": ("petz/native-pet-save-coordinator.js", "text/javascript; charset=utf-8"),
           "/petz/native-pet-save-bitmap.js": ("petz/native-pet-save-bitmap.js", "text/javascript; charset=utf-8"),
+          "/petz/native-pet-save-path.js": ("petz/native-pet-save-path.js", "text/javascript; charset=utf-8"),
           "/petz/native-saved-dib-bitmap.js": ("petz/native-saved-dib-bitmap.js", "text/javascript; charset=utf-8"),
           "/petz/native-goal-watch-filter.js": ("petz/native-goal-watch-filter.js", "text/javascript; charset=utf-8"),
           "/petz/native-pet-toss-tug-targets.js": ("petz/native-pet-toss-tug-targets.js", "text/javascript; charset=utf-8"),
@@ -1397,6 +1399,8 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-adoption-geometry.js": ("petz/native-adoption-geometry.js", "text/javascript; charset=utf-8"),
           "/petz/browser-surface-platform.js": ("petz/browser-surface-platform.js", "text/javascript; charset=utf-8"),
           "/petz/browser-frame-presenter.js": ("petz/browser-frame-presenter.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-frame-display.js": ("petz/browser-frame-display.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-frame-overlays.js": ("petz/browser-frame-overlays.js", "text/javascript; charset=utf-8"),
           "/petz/browser-frame-gpu.js": ("petz/browser-frame-gpu.js", "text/javascript; charset=utf-8"),
           "/petz/browser-gpu-detection.js": ("petz/browser-gpu-detection.js", "text/javascript; charset=utf-8"),
           "/petz/browser-frame-producer.js": ("petz/browser-frame-producer.js", "text/javascript; charset=utf-8"),
@@ -1745,6 +1749,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-texture-images.js": ("petz/native-texture-images.js", "text/javascript; charset=utf-8"),
           "/petz/native-texture-sources.js": ("petz/native-texture-sources.js", "text/javascript; charset=utf-8"),
           "/petz/native-texture-bitmap.js": ("petz/native-texture-bitmap.js", "text/javascript; charset=utf-8"),
+          "/petz/native-texture-bitmap-storage.js": ("petz/native-texture-bitmap-storage.js", "text/javascript; charset=utf-8"),
           "/petz/native-texture-dib.js": ("petz/native-texture-dib.js", "text/javascript; charset=utf-8"),
           "/petz/native-texture-loading.js": ("petz/native-texture-loading.js", "text/javascript; charset=utf-8"),
           "/petz/native-texture-drawing.js": ("petz/native-texture-drawing.js", "text/javascript; charset=utf-8"),
@@ -1961,7 +1966,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/tests/petz/renderer.test.js": (WEB_ROOT.parent / "tests" / "petz" / "renderer.test.js", "text/javascript; charset=utf-8"),
           "/petz/style.css": ("petz/style.css", "text/css; charset=utf-8")}
 # The game chooser (PETZ_GAME_CHOOSER, server/shared/game_chooser.py; on by default): its page (web/games/) and the page of
-# Oddballz, the second game (web/oddballz/). These routes are answered only when the chooser is on (do_GET); "/" is
+# Oddballz, the second game (web/oddballz/). These routes are answered only when the chooser is on (do_GET); "/petz/" is
 # Petz 5's page either way.
 CHOOSER_STATIC = {GAMES_PAGE: ("games/index.html", "text/html; charset=utf-8"),
                   "/games/chooser.css": ("games/chooser.css", "text/css; charset=utf-8"),
@@ -2311,7 +2316,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
 
         def send_file(self, path: Path, content_type: str) -> None:
             body = path.read_bytes()
-            self.send_data(200, self.entry_page(body) if urlsplit(self.path).path in ("/", GAMES_PAGE, ODDBALLZ_PAGE) else body, content_type)
+            self.send_data(200, self.entry_page(body) if urlsplit(self.path).path in (PETZ_PAGE, GAMES_PAGE, ODDBALLZ_PAGE) else body, content_type)
 
         def send_data(self, status: int, body: bytes, content_type: str, *, content_encoding=None, vary=None) -> None:
             cache_control, etag = self.response_cache(status, body, content_type)
@@ -2553,10 +2558,16 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
         def do_GET(self) -> None:
             parsed = urlsplit(self.path)
             oddballz_file, oddballz_help = ODDBALLZ_BUNDLE.fullmatch(parsed.path), ODDBALLZ_HELP_PAGE.fullmatch(parsed.path)
-            if chooser and parsed.path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE):
+            if parsed.path == '/' or parsed.path in PETZ_REDIRECTS or (chooser and parsed.path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE)):
                 # A page's address typed without its last slash: its files are named relative to the folder, so go there.
-                self.send_response(308)
-                self.send_header('Location', parsed.path + '/' + ('?' + parsed.query if parsed.query else ''))
+                if parsed.path == '/':
+                    target = GAMES_PAGE if chooser else PETZ_PAGE
+                    self.send_response(307)
+                    self.send_header('Cache-Control', 'no-store')
+                else:
+                    target = PETZ_PAGE if parsed.path in PETZ_REDIRECTS else parsed.path + '/'
+                    self.send_response(308)
+                self.send_header('Location', target + ('?' + parsed.query if parsed.query else ''))
                 self.send_header('Content-Length', '0')
                 self.end_headers()
                 return
@@ -2575,14 +2586,13 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 static = STATIC.get(parsed.path)
                 filename = str(static[0]).replace('\\', '/') if static else ''
                 if (parsed.path.startswith('/api/') and not (public_api or oddballz_file) or parsed.path.startswith('/tests/')
-                        or filename.startswith('../') or filename.endswith('.html') and parsed.path not in ('/', '/petz/diagnostics.html', GAMES_PAGE, ODDBALLZ_PAGE)):
+                        or filename.startswith('../') or filename.endswith('.html') and parsed.path not in (PETZ_PAGE, '/petz/diagnostics.html', GAMES_PAGE, ODDBALLZ_PAGE)):
                     self.send_json(404, {'error': 'Not found'})
                     return
             try:
                 if parsed.path == "/api/runtime-config":
                     self.send_json(200, runtime_config)
-                elif parsed.path == "/" and {("runtime", "prototype"), ("view", "workbench")} & {
-                        (key, value) for key, values in parse_qs(parsed.query).items() for value in values}:
+                elif parsed.path == PETZ_PAGE and retired_petz_mode(parsed.query):
                     # The game page has no prototype or workbench mode.
                     self.send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
                 elif oddballz_file:

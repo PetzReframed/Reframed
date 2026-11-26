@@ -81,7 +81,7 @@ const words=record=>Array.from(record); //Preserve unknown native stack padding.
 
 function foodPoll(){
  const owners=new Map(),reads=[],actions=[];
- for(let type=8;type<=13;type++)owners.set(type,{field5b:1,held:0,middle:{x:80,y:50},behavior:{state:1}});
+ for(let type=8;type<=13;type++)owners.set(type,{field5b:1,held:0,middle:{x:80,y:50},sm:{state:1},behavior:{state:1}});
  const cat={gs:{state:5},sm:{state:99},field917f:1,field921d:0,targetType:10,baseSize:{width:20,height:20}};
  const w={cat,retail:true,stage:{width:160,height:100},resolveSprite(id){reads.push(id);return owners.get(id);}};
  return {cat,w,reads,owners,actions,poll:()=>selectOddballzFoodTarget(w,next=>actions.push([next,cat.targetType,cat.field917f]))};
@@ -370,19 +370,20 @@ test('Shelf exploration follows a moved panel only after attachment and abandons
 
 test('food target poll reads both eyes before resetting the latch and never examines a Grub on that branch',()=>{
  const {cat,owners,actions,reads,poll}=foodPoll();
- owners.get(12).behavior.state=2;owners.get(13).behavior.state=3;cat.field9273=92;
+ owners.get(12).sm.state=6;owners.get(12).behavior.state=2;
+ owners.get(13).sm.state=3;owners.get(13).behavior.state=3;cat.field9273=92;
  assert.equal(poll(),0);assert.deepEqual(reads,[12,13]);assert.equal(cat.field917f,0);
  cat.field9273=-1;assert.equal(poll(),0);assert.deepEqual(actions,[[27,10,0]]);
 });
 test('food target poll snapshots all three Grubs and gives the active preferred Grub precedence over held targets',()=>{
  const {cat,owners,actions,reads,poll}=foodPoll();
- for(const id of [9,10,11])owners.get(id).behavior.state=2;
- owners.get(9).held=1;cat.field921d=3;
+ for(const id of [9,10]){owners.get(id).sm.state=6;owners.get(id).behavior.state=2;}
+ owners.get(11).sm.state=2;owners.get(9).held=1;cat.field921d=3;
  assert.equal(poll(),0);assert.deepEqual(reads,[12,13,9,10,11]);assert.deepEqual(actions,[[14,11,1]]);
 });
 test('food target poll checks the first candidate bounds before finding the first held Grub, and preserves the local 99 exception',()=>{
  const {cat,w,owners,actions,reads,poll}=foodPoll();
- owners.get(9).behavior.state=2;owners.get(9).middle.x=161;
+ owners.get(9).sm.state=2;owners.get(9).middle.x=161;
  owners.get(10).held=1;cat.field921d=2;cat.field917f=0;
  assert.equal(poll(),0);assert.deepEqual(reads,[12,13,9,10,11,9]);
  owners.get(9).middle.x=160;reads.length=0;

@@ -38,6 +38,8 @@ The integration tests need locally supplied game files. No original binary fixtu
 
 ## GitHub component checks
 
+See the [install-free fixture migration plan](fixture-migration.md) for PR coverage and local retail comparisons.
+
 The asset-free game build reads its Node test paths from `tests/petz/game-build-components.txt`. The Oddballz workflow
 sources `tests/oddballz/oddballz-playpen-ci.sh`. Keeping the lists in the checkout keeps the Actions commands within
 GitHub's step length limit; both files are required for CI. The workflows are described in [CI](../setup/ci.md).

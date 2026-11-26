@@ -56,3 +56,16 @@ test('an unknown counter shows a dash',()=>{
  assert.equal(f.container.children[0].children[0].nodeValue,'FPS 0  TPS –');overlay.stop();
  assert.throws(()=>createBrowserRateOverlay({container:f.container}),/counters/);
 });
+
+test('coincident samples report unknown rates until the clock advances',()=>{
+ const f=dom();let frames=0;
+ const overlay=createBrowserRateOverlay({container:f.container,counters:()=>({frames,ticks:0})});
+ overlay.start();const text=f.container.children[0].children[0];
+ frames=5;f.advance(0);
+ assert.equal(text.nodeValue,'FPS –  TPS –');
+ frames=10;f.advance(500);
+ assert.equal(text.nodeValue,'FPS 20  TPS 0');
+ frames=15;f.advance(500);
+ assert.equal(text.nodeValue,'FPS 10  TPS 0');
+ overlay.stop();
+});

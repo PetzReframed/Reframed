@@ -44,7 +44,8 @@ Then start from this project directory. No original installation path is needed:
 python -m server.shared.server --port 8000
 ```
 
-Open **http://127.0.0.1:8000** in Microsoft Edge. Keep the terminal running.
+Open <http://127.0.0.1:8000/petz/> in Microsoft Edge, or open the game chooser at <http://127.0.0.1:8000/games/>.
+Keep the terminal running.
 Ctrl+C stops the server. It listens on loopback only.
 
 Copy the whole project, **including the complete `assets` folder**, to

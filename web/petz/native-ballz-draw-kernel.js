@@ -61,8 +61,8 @@ const DRAWING=checked('Native Ballz drawing'),LINES=checked('Native Ballz line d
 const SURFACE_LINE=checked('Native surface line',p=>{const m=nativeRuntimeMemoryFor(p);if(m)return m.bytes(p);if(p instanceof Uint8Array)return p;SURFACE_LINE.fail('explicit byte storage');});
 const SURFACE_CIRCLE=checked('Native surface circle'),TEXTURE=checked('Native circle texture');
 const FILLED=checked('Native filled circle',p=>{const m=nativeRuntimeMemoryFor(p);if(m)return m.bytes(p);if(p instanceof Uint8Array)return p;FILLED.fail('explicit byte storage');});
-const bodyBytes=C=>p=>nativeRuntimeMemoryFor(p)?.bytes(p)??(p instanceof Uint8Array?p:C.fail('byte storage'));
-const THIN=checked('Native thin circle',p=>bodyBytes(THIN)(p),true),THICK=checked('Native thick circle',p=>bodyBytes(THICK)(p));
+const bodyBytes=(C,p)=>nativeRuntimeMemoryFor(p)?.bytes(p)??(p instanceof Uint8Array?p:C.fail('byte storage'));
+const THIN=checked('Native thin circle',p=>bodyBytes(THIN,p),true),THICK=checked('Native thick circle',p=>bodyBytes(THICK,p));
 // The line modules' world calls: a function, called on world, not a promise.
 const callIn=(C,world,n,...a)=>{if(typeof world[n]!=='function')C.fail(n);const r=world[n](...a);if(r?.then)C.fail(`synchronous ${n}`);return r;};
 // callIn with no argument or one, without the argument array.

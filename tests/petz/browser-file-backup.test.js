@@ -1,9 +1,6 @@
-import { openBrowserFileLibrary } from "/petz/browser-file-library.js";
 import { encodeFileBackup, decodeFileBackup, FILE_BACKUP_FORMAT, FILE_BACKUP_VERSION,
   FILE_BACKUP_LIMITS } from "/shared/browser-file-backup.js";
 import { zipSync } from "/vendor/fflate.js";
-import { petFixture, breedFixture, requestResult, rawDatabase, rawWrite } from "./browser-file-library.test.js";
-import { ADOPTION_NAMES } from "./test-pets.js";
 
 const utf8 = text => new TextEncoder().encode(text);
 const manifestFor = files => ({ format: FILE_BACKUP_FORMAT, version: FILE_BACKUP_VERSION, files });
@@ -48,7 +45,12 @@ function zipFixture(entries, { level = 0, descriptor = false } = {}) {
   return concat([...locals, ...directory, end]);
 }
 
-export default async function runBrowserFileBackupTests(test, equal, assert) {
+const repack = (manifest, files, options) => zipFile(zipFixture([
+  ["manifest.json", utf8(JSON.stringify(manifest))],
+  ...Array.from(files, ([id, bytes]) => [`files/${id}`, bytes]),
+], options));
+
+function backupAssertions(assert) {
   const rejects = async (work, text = "") => {
     let error;
     try { await work(); } catch (cause) { error = cause; }
@@ -60,31 +62,11 @@ export default async function runBrowserFileBackupTests(test, equal, assert) {
     const actual = new Uint8Array(await file.arrayBuffer());
     assert(actual.length === bytes.length && actual.every((byte, index) => byte === bytes[index]), "Bytes changed.");
   };
-  const isolated = (label, work) => test(`browser file backup: ${label}`, async () => {
-    const names = [], libraries = [];
-    const open = async (name = `petz-online.backup.test.${crypto.randomUUID()}`) => {
-      if (!names.includes(name)) names.push(name);
-      const library = await openBrowserFileLibrary({ name });
-      libraries.push(library);
-      return { name, library };
-    };
-    try { await work(open); }
-    finally {
-      libraries.forEach(library => library.close());
-      for (const name of names) await requestResult(indexedDB.deleteDatabase(name));
-    }
-  });
-  const seed = async library => {
-    for (const [name, bytes] of [[ADOPTION_NAMES.adopted + ".PET", petFixture()], ["same.cat", breedFixture()],
-      ["same.cat", breedFixture(1)], ["Scottie.dog", breedFixture(2)]]) {
-      await library.importFile(new File([bytes], name));
-    }
-    return library.listFiles();
-  };
-  const repack = (manifest, files, options) => zipFile(zipFixture([
-    ["manifest.json", utf8(JSON.stringify(manifest))],
-    ...Array.from(files, ([id, bytes]) => [`files/${id}`, bytes]),
-  ], options));
+  return { rejects, sameBytes };
+}
+
+export async function runBrowserFileBackupCodecTests(test, equal, assert) {
+  const { rejects, sameBytes } = backupAssertions(assert);
 
   await test("browser file backup codec: deterministic standard empty ZIP and fixed resource bounds", async () => {
     equal(FILE_BACKUP_LIMITS, { archiveBytes: 268435456, fileBytes: 268435456,
@@ -210,6 +192,37 @@ export default async function runBrowserFileBackupTests(test, equal, assert) {
     updated.setUint32(padded.length - 6, central, true);
     await rejects(() => decodeFileBackup(zipFile(padded)), "no-progress resource limit");
   });
+}
+
+export async function runBrowserFileBackupTransactionTests(test, equal, assert) {
+  const [{ openBrowserFileLibrary }, { petFixture, breedFixture, requestResult, rawDatabase, rawWrite },
+    { ADOPTION_NAMES }] = await Promise.all([
+    import("/petz/browser-file-library.js"),
+    import("./browser-file-library.test.js"),
+    import("./test-pets.js"),
+  ]);
+  const { rejects, sameBytes } = backupAssertions(assert);
+  const isolated = (label, work) => test(`browser file backup: ${label}`, async () => {
+    const names = [], libraries = [];
+    const open = async (name = `petz-online.backup.test.${crypto.randomUUID()}`) => {
+      if (!names.includes(name)) names.push(name);
+      const library = await openBrowserFileLibrary({ name });
+      libraries.push(library);
+      return { name, library };
+    };
+    try { await work(open); }
+    finally {
+      libraries.forEach(library => library.close());
+      for (const name of names) await requestResult(indexedDB.deleteDatabase(name));
+    }
+  });
+  const seed = async library => {
+    for (const [name, bytes] of [[ADOPTION_NAMES.adopted + ".PET", petFixture()], ["same.cat", breedFixture()],
+      ["same.cat", breedFixture(1)], ["Scottie.dog", breedFixture(2)]]) {
+      await library.importFile(new File([bytes], name));
+    }
+    return library.listFiles();
+  };
 
   await isolated("empty archive commits zero entries and remains deterministic", async open => {
     const { library } = await open();
@@ -490,4 +503,9 @@ export default async function runBrowserFileBackupTests(test, equal, assert) {
       });
     } finally { release(); Blob.prototype.arrayBuffer = original; }
   });
+}
+
+export default async function runBrowserFileBackupTests(test, equal, assert) {
+  await runBrowserFileBackupCodecTests(test, equal, assert);
+  await runBrowserFileBackupTransactionTests(test, equal, assert);
 }

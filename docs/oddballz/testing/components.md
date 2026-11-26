@@ -25,6 +25,14 @@ Conventions of this page:
   the public playpen reaches the state; that is said once here and only repeated where a section has a narrower
   limit.
 
+## Two eggs entering the funnel together
+
+A stage test lifts Walret and Honker from their stock slots and drops them above the funnel with ordinary pointer input. It checks overlapping falls, Walret back in its slot while the funnel remains open for Honker, and both eggs home before it closes. Several creatures sharing a funnel is a Reframed feature. The bounded check uses a deterministic clock.
+
+## Returning an egg over an occupied slot
+
+In the stage-input check, the player lifts downloaded 102 from tray slot 12, holds the second mouse button, and releases the first over Skorch in slot 11. Both home markers reappear. Releasing the second button leaves both eggs in place. A fresh press on slot 11 selects Skorch and hatches it, while 102 retains its first-visit flag. The check uses the installed egg slot records and original state updates. Browser delivery of this exact button sequence remains unverified.
+
 ## Oddballz input, return and presentation components
 
 **Stage tests with Fire and Snow.** On the seven-egg retail stage, Quadrapus passes the Fire grip and the free-hand
@@ -52,6 +60,30 @@ event 149 to the stage and the Brain.
 **Pointer binding.** `tests/oddballz/oddballz-page-input.test.mjs` exercises the page's pointer binding with the real
 input sampler and synthetic event targets: scaled mouse coordinates, ordinary double-tap pairing, cancellation,
 lost capture, clean-up of a secondary contact, and blur.
+
+**Authored first hatch.** `oddballz-authored-hatching.test.mjs` passed with Alder's LNZ, version 11 BHD/BDT,
+SCP and indexed filmstrip opened through the bundle loader. A pointer drag and release left the egg at (80, 100).
+The test observed `DroppedA`, an emergence pose while both owners were visible, and painted pixels in the
+creature rectangle after the shell returned to the Shelf. The newborn was out and age 1. The original handler
+at `10d8:0626` opens the shell, selects action 1020 for a first retail hatch, shows the creature on its third
+update and consumes cue 0 to retire the shell. Frames 1 and 2 and the coat colours belong to Alder's authored
+script and model. With the initial small model, the stronger packed-RGBA check found just two opaque gray
+102 coat pixels in the first post-cue rectangle. With larger authored diameters and wider ear spacing, the same
+native scale and projection produced 334 opaque coat pixels. Gray 102 occupied 182 pixels, gray 136 and 153
+occupied 76 each, and gray 119 was absent. The component requires at least 16 such pixels across at least
+two shades. Retail species frames and exact
+colour comparisons require their separate stock checks.
+
+The component advances the slider clock 30 ms per world update, matching the timer requested at `11b0:18a3`.
+It waits for the hatch conditions within 1,500 updates. It sets no fixed emergence time or 20 ms update
+requirement. The browser's Normal speed models the Windows timer tick (about 54.9 ms); elapsed hatch time at
+that speed and on physical devices is outside this component check.
+
+**Authored coat contact on recall.** The fixture hatches Alder, returns it through the funnel and recalls the same
+tray egg. The first button press reaches the body point before cue zero, when that pose supplies no coat hit at
+the point and the Cat is inactive. A fresh press after the emergence cue hits exposed coat during local 83,
+enters petting and restores egg takeability. The paired replay verifies the active animation timer on a recall
+without a coat press. Both checks run in the install-free fixture stage.
 
 **Presentation.** `tests/oddballz/oddballz-frame-buffer.test.mjs` mounts the real page against a tiny synthetic
 bundle, an empty hatchable map and a one-frame header, delivers four timer updates and a resize, and compares each
@@ -439,6 +471,12 @@ action.
   supply a synchronous response callback at eviction.
 - **Brain selector and pattern cases** (`oddballz-brain-selection.test.mjs`): response strength and secondary
   response ID are labelled as such; numeric packet expectations follow the original data.
+- The required authored Brain-bank check passed with six generated SDB and RDB packets across three eggs.
+  The loader opens at most four resources at once and overlays event, response and group rows while preserving the
+  common defaults. The Brain selects response 101 from SDB and 96 from RDB for the same gentle-drop event.
+  Each selection consumes two random draws. This check ends at the selected packet. The optional thirteen-egg
+  comparison checks the installed table values, malformed-table fallback and source validation.
+  [Brain bundle tests](../../../tests/oddballz/oddballz-brain-defaults-bundle.test.mjs)
 
 ## Oddballz oscillator and generic body prerequisites
 
@@ -641,6 +679,11 @@ later checks. The added Promise slot leaves the model, food sound and texture in
   a private prefix use a scoped source-module fixture, not a change to a global prototype or a test hook in the
   game. This establishes construction, not LightSwitch input, lighting, registration or playable Shelf tools; the
   original was read, not run, for it.
+- The required authored LightSwitch swat check passed with a generated sound table and two distinct PCM clips.
+  Cue 5 goes through the Cat's swat handler, turns out the lights, clears the darkness counter and resets the
+  Cat's form timer. The Shelf sound adapter resolves slot 65 and delivers the generated off clip to the output.
+  The check uses authored sound bytes and a test output callback.
+  [Swat tests](../../../tests/oddballz/oddballz-playing.test.mjs)
 
 ## Oddballz global-state transition prefix
 
@@ -668,15 +711,37 @@ output behaviour, toy input in the playpen or complete Shelf publication.
 
 ## Walret choosing a floor Lollipop
 
-Three stage tests take Walret from its numbered tray slot, put the Lollipop on the floor before the egg hatches
-and then run ordinary updates. All seven retail eggs are registered before their sound resources load, so the
-tray counts seven new eggs and introduces Walret before pickup; the clock advances at each playpen update. The
-tests replay fixed inputs and contain no search for a passing seed or response.
+The stock stage replay starts at 102 ms with seed 6, takes Walret from its numbered tray slot, and puts the
+Lollipop on the floor before the egg hatches. All seven retail eggs are registered before their sound resources
+load, so the tray introduces Walret before pickup. The clock advances at each playpen update. A same-day stock
+profile makes Gathering eligible through slider 5. The high-mood and floor-feeding visits include a Grub offered
+through the real Jar input.
 
-- Floor feeding (start at 340 ms, seed 20): a direct transition from looking at the Lollipop to eating it, with
-  its flavour in the Brain's event history. After the third floor lick the player picks the toy up and holds it to
-  the mouth, and the lick count must advance during a later hand-feeding tick. Taking it on the first lick
-  instead verifies event 90, response 192, the change to global 26 and the detached mouth.
-- A second start-up (102 ms, seed 6) covers walking to gather the loose toy and offering it then.
+- In the required high-mood check, Walret notices the loose Lollipop through local state 14, chooses feeding,
+  and walks to within one body width of the stationary toy. The calendar queues event 169 when mood exceeds 90.
+  Walret's retail Brain selects response 213, which ends the walk and enters affection before the first lick.
+- The required Gathering selection check leaves the Pop Box loose. Walret enters Gathering through the normal
+  idle chooser. The live draw of 30126 selects the Pop Box from the ordered list of two eligible toys, with the
+  Lollipop second. The check stops when the target is selected.
+- In the required Make a Mess interruption check, event 169 first selects response 221. Walret walks to the
+  loose Lollipop, takes it at mouth ball 7, and begins action 779. The next calendar event selects response 213
+  before any fling cue. Leaving the activity releases the toy without a throw.
+- In the required full feeding check, a lively, moderate-mood Walret chooses the loose Lollipop and licks it three
+  times on the floor. The player picks it up, brings it toward the mouth, and the lick counter advances while
+  the toy is still held. The Brain's event 95 records the toy's actual flavour.
+- The two required first-lick checks use different pickup timing within the same floor lick. An immediate
+  pickup emits event 90 and selects response 201, which restarts feeding and resets its lick counter. The
+  player offers the held toy and observes a new hand-fed lick. A pickup nine updates later still takes place
+  during the first lick and selects response 192 from the same retail row. Walret then enters global state 26
+  and releases the mouth attachment.
+- The required Gathering-to-Lollipop replay starts with only the Lollipop loose and the lights off. Walret's
+  original fasting schedule keeps the Liqui-Food tube out of the idle decision. The real Egg Info button
+  advances the sound draw just before the idle choice, and Walret enters Gathering. It walks to the loose
+  Lollipop and starts the pickup. The player takes the toy before mouth attachment and observes a hand-fed
+  lick and its flavour in event 95.
+- The required directed Make a Mess test lets the same Gathering visit return the Lollipop to the floor.
+  It then selects Make a Mess explicitly and checks the live mouth pickup, authored action 779, release
+  cue and resulting floor impulse. A successful fling after an autonomous Make a Mess entry remains open.
 
-They exercise native actor geometry and simulated pointer input; play in a hosted browser is not covered.
+These checks use native actor geometry and simulated pointer input. The [stock tests](../../../tests/oddballz/oddballz-world-native-startup.test.mjs)
+run headlessly through the playpen update loop.

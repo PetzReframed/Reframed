@@ -1,6 +1,6 @@
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
-import {createNativeHeapRecordViews,createNativeActorStorage} from './native-actor-storage.js';
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativePetCatFightHelpers} from './native-pet-cat-fight-helpers.js';
 import {createNativePetState62} from './native-pet-state62.js';
@@ -8,7 +8,7 @@ import {createNativePetStateWrestling} from './native-pet-state-wrestling.js';
 import {createNativePetState} from './native-pet-state.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeSocialCandidateQuery} from './native-social-candidate-query.js';
-import {createNativePetStartupWorldReferences,castNativeStartupArea} from './native-pet-startup-world-references.js';
+import {createNativePetStartupWorldReferences,castNativeStartupArea,castNativeStartupAlpoSprite} from './native-pet-startup-world-references.js';
 import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeFudgerControls} from './native-fudger-controls.js';
@@ -27,7 +27,12 @@ export function createNativePetStateCatFightResponse(world){
   const ref=at=>{for(const n of[0,4,8,12])views.pointers.add(at+n);return refs.caseReference(views.record(at,16));};
   function retire(r,inline=false){const following=r.field4;active=null;r.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;if(following!==r){if(inline){following.field8=r.field8;r.field8.field4=r.field4;r.field8=r;r.field4=r;}else links.detach(r);}}
   function retireVector(){const count=vector.field4,storage=vector.field0;vectorActive=false;vectors.destroyRows(storage,count);const allocation=vector.field0;if(!nil(allocation)){call('freeNativePetConstruction',allocation);vector.field0=null;}}
-  function cast(host,area){if(nil(host))return null;if(world.castNativeCatFightResponseHost!==undefined)return call('castNativeCatFightResponseHost',host,area?'Area':'AlpoSprite');if(area)return castNativeStartupArea(host,world);const memory=nativeRuntimeMemoryFor(host),owner=memory?createNativeActorStorage(memory,memory.owner(host)):actor;return call('castNativeHost',owner,host,'AlpoSprite');}
+  function cast(host,area){
+   if(nil(host))return null;
+   if(world.castNativeCatFightResponseHost!==undefined)return call('castNativeCatFightResponseHost',host,area?'Area':'AlpoSprite');
+   if(area)return castNativeStartupArea(host,world);
+   return castNativeStartupAlpoSprite(host,unknown=>call('castNativeHost',actor,unknown,'AlpoSprite'));
+  }
   function objects(){
    const table=s.field0,target=s.field4b1c,r=invoke(actor,table,0x328,rect,target),own=v(0x28);
    let left=own.field0;const peerLeft=r.field0;if(left>=peerLeft)left=peerLeft;let top=own.field4;const peerTop=r.field4;if(top>=peerTop)top=peerTop;let right=own.field8;const peerRight=r.field8;if(right<=peerRight)right=peerRight;let bottom=own.fieldc;const peerBottom=r.fieldc;if(bottom<=peerBottom)bottom=peerBottom;
@@ -45,7 +50,7 @@ export function createNativePetStateCatFightResponse(world){
      }
     }
     const host=vectors.refAt(vector.field0,index).fieldc.execution.field3b64;if(!nil(cast(host,true))){
-     const table=s.field0,target=vectors.refAt(vector.field0,index).fieldc,ball=invoke(actor,table,0xe8,3,0);invoke(actor,table,0x394,target,ball,-1,0,1,0);found=true;
+     const table=s.field0,target=vectors.refAt(vector.field0,index).fieldc,ball=invoke(actor,table,0xe8,3);invoke(actor,table,0x394,target,ball,0,-1,0,1,0);found=true;
      const attached=vectors.refAt(vector.field0,index).fieldc;invoke(attached,attached.execution.field0,0x274,actor);
     }
    }
@@ -66,7 +71,7 @@ export function createNativePetStateCatFightResponse(world){
    if(!(status.flag0&1))return;
    if(nil(v(0x100)))objects();
    const action=v(0x4c4,s.field4b1c);s.field4b30=action;
-   if(sample()%100<25&&s.field4b30!==0){v(0x84,2,5);v(0xbc);const target=s.field4b1c;invoke(target,target.execution.field0,0x3a0,-1,666);const peer=s.field4b1c,table=s.field0,peerBall=invoke(peer,peer.execution.field0,0xe8,16,0),ball=v(0xe8,20,0);invoke(actor,table,0x394,peer,ball,peerBall,1,0);(yield* resolveNativeTaskResultTask(next(82)));return;}
+   if(sample()%100<25&&s.field4b30!==0){v(0x84,2,5);v(0xbc);const target=s.field4b1c;invoke(target,target.execution.field0,0x3a0,-1,666);const peer=s.field4b1c,table=s.field0,peerBall=invoke(peer,peer.execution.field0,0xe8,16),ball=v(0xe8,20);invoke(actor,table,0x394,peer,ball,0,peerBall,0,1,0);(yield* resolveNativeTaskResultTask(next(82)));return;}
    const selected=s.field4b30;if(selected!==0){v(0x8b8,selected);if(low(v(0x4a0,status)))return;}s.field4b68=(s.field4b68+1)|0;
   }
   try{(yield* resolveNativeTaskResultTask(bodyTask()));}catch(error){if(Number.isInteger(error?.nativeCode)){if(active)links.destroy(active,0);if(vectorActive)retireVector();heap.releaseStackStorage(raw);}throw error;}heap.releaseStackStorage(raw);

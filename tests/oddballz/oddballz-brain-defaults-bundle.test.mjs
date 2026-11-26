@@ -1,9 +1,9 @@
-//Raw original-shaped brain defaults, without native execution or assets.
+// Authored Brain tables and an optional installed-table comparison.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {existsSync,readFileSync} from 'node:fs';
-import {readOddballzSpeciesBrain} from '../../web/oddballz/brain.js';
+import {createOddballzBrain,readOddballzSpeciesBrain} from '../../web/oddballz/brain.js';
 import * as api from '../../web/oddballz/bundle.js';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const domain=pattern=>error=>error?.name==='Error'&&pattern.test(error.message);
@@ -93,8 +93,54 @@ test('concurrent egg editions share one verified common Brain when their own tab
  assert.equal(banks.get('WA').SDB,banks.get('WA').RDB);
 });
 
+test('authored egg Brain banks overlay SDB and RDB rows independently and select their own response',async()=>{
+ const f=fixture(),common=await api.loadOddballzBrainDefaults(f.bundle),commonHash=hash(f.raw);
+ const {manifest}=f,codes=['AA','BB','CC'],editions=[['SDB','odd',101,20],['RDB','odx',96,50]],bytes=new Map();
+ manifest.hatchable=[];
+ for(const [index,code] of codes.entries()){
+  const folder='FIXTURE_'+code,brainTables={};
+  manifest.eggs.push({code,sourceModule:'EGGZ/'+folder+'/'+folder+'.ODD'});
+  manifest.hatchable.push({code,brainTables});
+  for(const [type,owner,response,priority] of editions){
+   const ext=type.toLowerCase(),key=brainTables[type]='brain/eggs/'+code+'/'+ext;
+   const data=new TextEncoder().encode([
+    'Fixture events','',`40 ${priority} ${response} 100 7 -1 0 0 -1 0 0`,'-1','',
+    'Fixture responses','',`${response} 30 ${18+index}`,'-1','',
+    'Fixture groups','',`${response} 75 40 7 -1 -1 -1 -1 -1 -1 -1 -1`,'-1','',
+   ].join('\r\n'));
+   manifest.files[key]={size:data.length,resource:{size:data.length,sha256:hash(data)},
+    source:{module:'eggs/'+folder+'/'+owner,type,name:code,path:'text/'+code+'.'+ext}};
+   bytes.set(key,data);
+  }
+ }
+ let inFlight=0,peak=0;
+ const requested=[],bundle={manifest,async file(key){
+  requested.push(key);peak=Math.max(peak,++inFlight);
+  await new Promise(resolve=>setImmediate(resolve));
+  inFlight--;return bytes.get(key);
+ }};
+ const banks=await api.loadOddballzEggBrainTables(bundle,common);
+ assert.deepEqual([...banks.keys()],codes);assert.deepEqual(requested,[...bytes.keys()]);assert.equal(peak,4);
+ for(const [index,code] of codes.entries()){
+  const bank=banks.get(code);
+  assert.notEqual(bank.SDB.events,bank.RDB.events);
+  for(const [type,,response,priority] of editions){
+   const parsed=bank[type],groups=new DataView(parsed.groups.buffer);
+   assert.deepEqual([0,2,4,6,8].map(offset=>groups.getInt16(offset,true)),[response,75,40,7,-1]);
+   assert.deepEqual(parsed.groups.subarray(24),common.groups.subarray(24));
+   assert.deepEqual(parsed.events.subarray(0,20),common.events.subarray(0,20));
+   let draws=0;
+   const brain=createOddballzBrain(parsed,{next(){draws++;return 0;}});
+   assert.deepEqual(brain.chooseEvent(40).slice(0,6),[0,40,response,7,18+index,priority]);
+   assert.equal(draws,2);
+  }
+ }
+ assert.equal(hash(Buffer.concat([common.events,common.responses,common.groups])),commonHash);
+});
+
 const stock=new URL('../../resources/oddballz/',import.meta.url);
-test('authored egg Brain banks overlay indexed event/response rows and sequential groups before learning',{skip:!existsSync(new URL('index.json',stock))},async()=>{
+test('the thirteen installed egg Brain banks overlay indexed event/response rows and sequential groups before learning',async t=>{
+ if(!existsSync(new URL('index.json',stock))){t.skip('Installed Oddballz Brain tables unavailable');return;}
  const read=path=>readFileSync(new URL(path,stock));
  const seed=read('program/native/brain-defaults.bin');
  const defaults={events:seed.subarray(0,3960),responses:seed.subarray(3960,4676),groups:seed.subarray(4676)},seedHash=hash(seed);

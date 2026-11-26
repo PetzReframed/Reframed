@@ -189,12 +189,25 @@ Passed on both runtimes in both modes.
   that the stored generation is unchanged before the refresh. After the reload the completed HostLoad must
   reproduce every saved field in the new runtime before play can move the Box, and the live Box must be that owner.
 
+`node --test tests/petz/native-nursery-prop-lifecycle.test.mjs` covers the
+teardown round trip with authored Window and Mobile filmstrips. A sequence of
+three native clicks changes the Window's Open byte, frame bounds and event.
+Leaving saves byte `1` under `Window 1000's Open` through the browser option
+adapter. Reentry constructs a fresh Window and restores its open frame and
+bounds. The installed probes cover browser input, original art and audio,
+page refresh and the live checkpoint.
+
 `tests/petz/native-nursery-window-observer.test.mjs` and `tests/petz/native-nursery-window-persistence.test.mjs`
 cover the observers and the checkpoint: wrong option keys, late results, stale epochs, changed identities, wrong
 saved positions, failed or abandoned calls, exclusion of the Mobile and of forged tables, and rollback with a
 successful retry after a failed publication or a malformed key.
 
 ### Nursery Mobile playback and running-owner retirement
+
+The authored Nursery lifecycle test also clicks the Mobile through `StartA`, two `TurnA` cycles and `EndA`.
+It checks every reached frame and its draw bounds. A second start leaves the Mobile turning when room teardown
+frees its actor and filmstrip. Reentry builds a fresh idle Mobile. The installed probe verifies the mixer handles
+and original playback samples.
 
 ```powershell
 python -m tests.petz.check_browser_native_nursery_mobile --runtime worker --out <new folder>

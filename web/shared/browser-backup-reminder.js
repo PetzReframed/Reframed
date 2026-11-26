@@ -104,8 +104,8 @@ export function createBrowserBackupReminder({container,i18n,setting,interval,bac
   select.value=String(interval.minutes);select.addEventListener('change',()=>interval.set(select.value));again.appendChild(select);
   never.type='checkbox';never.setAttribute('aria-label',t('backup.reminder.never'));line.appendChild(never);line.appendChild(node('span',t('backup.reminder.never')));
   for(const label of [again,line])Object.assign(label.style,{display:'flex',alignItems:'center',gap:'6px',margin:'6px 0'});
-  status.setAttribute('role','status');status.style.margin='8px 0 0';Object.assign(row.style,{display:'flex',justifyContent:'flex-end',gap:'6px',marginTop:'10px'});row.appendChild(get);
-  for(const part of [said,again,line,status,row])body.appendChild(part);
+  status.setAttribute('role','status');status.style.margin='0';Object.assign(row.style,{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'6px'});row.appendChild(line);row.appendChild(get);
+  for(const part of [said,again,row,status])body.appendChild(part);
   // A disabled button loses the keyboard: Download has it back when it was pressed with it.
   let held=false;
   const flow=browserBackupDownloadFlow({view,t,status,backup,download,none,live:()=>active===own,started:()=>shut(true),

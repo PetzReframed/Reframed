@@ -37,7 +37,7 @@ import {createOddballzGameSpeed} from './game-speed.js';
 import {createOddballzNameTagsSetting,oddballzNameTags} from './name-tags.js';
 import {createBrowserNameTagLayer} from '../shared/browser-name-tags.js';
 import {oddballzOnCrate} from './egg.js';
-import {oddballzUnitEgg,oddballzUnitsOut,tellOddballzCreatures,ODDBALLZ_UNITS_DEFAULT} from './units.js';
+import {oddballzUnitEgg,oddballzUnits,oddballzUnitsOut,tellOddballzCreatures,ODDBALLZ_UNITS_DEFAULT} from './units.js';
 import {oddballzToysOutText} from './toy-copies.js';
 import {ODDBALLZ_CURSOR_RESOURCE} from './cursor.js';
 import {loadOddballzShelfWaves,createOddballzPlaypenWaveOutput,createOddballzShelfSound,ODDBALLZ_SOUND_CHANNELS} from './shelf-sound.js';
@@ -205,7 +205,7 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
      {clientX:e.clientX,clientY:e.clientY,sx:win.screenX,sy:win.screenY}:null;
     onPhysicalMove?.();};
    const buttonPoint=e=>{p.shift=!!e.shiftKey;if(!mouse||e.clientX!==mouse.clientX||e.clientY!==mouse.clientY)move(e);else sampleLayout();};
-   let mouseButtons=0,suspendedButtons=0;
+   let mouseButtons=0,suspendedButtons=0,penGrip=null;
    const reconcileMouseButtons=e=>{
     if(!mouseButtons||!Number.isInteger(e.buttons))return;
     // Any hardware mouse report can be the first evidence of a release
@@ -213,6 +213,7 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
     if((mouseButtons&1)&&!(e.buttons&1))p.leftUp();
     if((mouseButtons&2)&&!(e.buttons&2))p.rightUp();
     mouseButtons&=e.buttons;suspendedButtons&=e.buttons;
+    if(!mouseButtons)penGrip=null;
     if(!suspendedButtons||!p.active||overControl(e.target))return;
     if(suspendedButtons&1)p.leftDown();
     if(suspendedButtons&2)p.rightDown();
@@ -247,6 +248,7 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
     if(overControl(e.target)){if(!(mouseButtons&bit))return;}
     else buttonPoint(e);
     mouseButtons&=~bit;suspendedButtons&=~bit;
+    if(!mouseButtons)penGrip=null;
     if(e.button===0)p.leftUp();else if(e.button===2)p.rightUp();
    });
    on(win??doc,'mousemove',e=>{
@@ -254,8 +256,12 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
     reconcileMouseButtons(e);
     if(!overControl(e.target))move(e);
    });
-   // A cancelled mouse can lose its grip without a mouseup or a window blur.
-   on(win??doc,'pointercancel',e=>{if(e.pointerType==='mouse')reconcileMouseButtons({buttons:0});});
+   // A mouse or primary pen can lose its compatibility-mouse grip without mouseup.
+   on(win??doc,'pointercancel',e=>{
+    if(penGrip===null?e.pointerType==='mouse':e.pointerType==='pen'&&e.pointerId===penGrip){
+     reconcileMouseButtons({buttons:0});penGrip=null;
+    }
+   });
    on(canvas,'contextmenu',e=>e.preventDefault());
    // Port addition: the wheel turns the Flavorizer's open colour list, a row a notch, as its
    // arrows do. The notches wait for the next update (flavor-picker.js), like every other input of the hand.
@@ -287,11 +293,16 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
     return crate&&shelf&&!held&&oddballzOnCrate(crate,place,p.x,p.y,shelf)?touchPoint:null;
    };
    on(canvas,'pointerdown',e=>{
+    if(e.pointerType==='pen'||e.pointerType==='mouse'){
+     if(!touches.size&&!(mouseButtons&~suspendedButtons)&&e.isPrimary!==false)
+      penGrip=e.pointerType==='pen'?e.pointerId:null;
+     return;
+    }
     if(e.pointerType!=='touch')return;
     e.preventDefault();
     // Mouse and fingers share the game's single hand. Keep its first live drag.
     if(mouseButtons&~suspendedButtons)return;
-    mouseButtons=0;suspendedButtons=0;
+    mouseButtons=0;suspendedButtons=0;penGrip=null;
     // The first finger positions the hand and the second holds its right button.
     if(touches.size>=2){rightTap=null;return;}
     if(touches.size===1){
@@ -315,8 +326,10 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
       p.leftDown(true,trayPress());const tap=lastTap={time:e.timeStamp,x:e.clientX,y:e.clientY},id=e.pointerId;
       // The same tap record still standing means: this finger, not moved past TAP_SLOP, not over a control, not
       // cancelled, no second finger and no mouse press since. The game must have sampled the press (the claim is its).
+      // Check again at the deadline in case a control opened over the still finger.
       win?.setTimeout?.(()=>{
        if(lastTap!==tap||touches.size!==1||!touches.has(id)||!p.active||!p.left||p.right||p.unsampledTouchPress||
+          !touchPoint||overTouchControl(touchPoint)||
           !oddballzTouchHoldLifts(playpen.world,p.x,p.y))return;
        lastTap=null;p.leftUp();p.rightDown(true);
       },ODDBALLZ_TOUCH_HOLD_MS);
@@ -338,16 +351,22 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
     if(touches.keys().next().value===e.pointerId)moveTouch(e);
    });
    const release=id=>{if(canvas.hasPointerCapture?.(id))canvas.releasePointerCapture?.(id);};
+   const rememberRightLift=point=>{
+    if(p.right&&playpen.world.held&&!p.touchRightLift&&point){
+     const creature=oddballzUnits(playpen.world).some(({cat})=>cat?.held===1);
+     p.touchRightLift={x:point.x,y:point.y,creature};
+    }
+   };
    // Forget ownership before release: releasing a capture can dispatch lostpointercapture immediately.
    const clearTouches=(completeTap=false,completedRight=null)=>{const ids=[...touches.keys()];touches.clear();touchPoint=null;p.leftUp(completeTap);p.rightUp(completedRight);for(const id of ids)release(id);};
    const lift=e=>{if(e.pointerType!=='touch'||!touches.has(e.pointerId))return;const first=touches.keys().next().value===e.pointerId,cancelled=e.type!=='pointerup';
-    if(cancelled){p.cancelTouch();lastTap=null;rightTap=null;p.leftDouble=0;p.rightDouble=0;}
+    if(cancelled){rememberRightLift(p);p.cancelTouch();lastTap=null;rightTap=null;p.leftDouble=0;p.rightDouble=0;}
     else checkRightTapMovement(e);
     if(first){
      rightTap=null;
      if(!cancelled){
       moveTouch(e);
-      if(p.right&&playpen.world.held)p.touchRightLift??=touchPoint;
+      rememberRightLift(touchPoint);
       if(touches.size===1&&p.left)p.touchReleasePoint??=touchPoint;
      }
      clearTouches(!cancelled&&lastTap!==null&&e.timeStamp-lastTap.time<ODDBALLZ_DOUBLE_TAP_MS,!cancelled&&touches.size===1?p.touchRightTap:null);
@@ -357,7 +376,7 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
      if(touches.size===1){
       if(!cancelled){
        sampleLayout();
-       if(p.right&&playpen.world.held)p.touchRightLift??=touchPoint;
+       rememberRightLift(touchPoint);
       }
       const quickTap=!cancelled&&rightTap?.finger===e.pointerId&&e.timeStamp-rightTap.time<ODDBALLZ_DOUBLE_TAP_MS;
       p.rightUp(quickTap?touchPoint:null);
@@ -368,6 +387,7 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
    const forgetMouse=()=>{mouse=null;onPhysicalMove?.();};
    if(onPhysicalMove)on(canvas,'mouseleave',e=>{if(touches.size)return;if(!overControl(e.relatedTarget))move(e);forgetMouse();});
    const cancelTouchGesture=()=>{
+    if(touches.size)rememberRightLift(p);
     if(touches.size||p.touchReleasePoint)p.cancelTouch();
     lastTap=null;rightTap=null;p.unsampledTouchPress=false;p.touchRightTap=null;
     if(touches.size||touchDouble){p.leftDouble=0;p.rightDouble=0;}
@@ -393,7 +413,7 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
    // decides whether the game sounds or runs: the sound's word +214 is shelf-sound.js's (set while the page is open)
    // and a hidden page's updates are the background ticker's (mountOddballzPlaypen). A dialog of the page having the
    // keyboard leaves the pointer active: the document still has the focus.
-   on(win,'pagehide',()=>{p.active=false;cancelPageGesture();mouseButtons=0;suspendedButtons=0;});
+   on(win,'pagehide',()=>{p.active=false;cancelPageGesture();mouseButtons=0;suspendedButtons=0;penGrip=null;});
    const syncActive=()=>{p.active=doc?.visibilityState!=='hidden'&&(doc?.hasFocus?.()??true);};
    on(doc,'visibilitychange',()=>{
     syncActive();

@@ -1,11 +1,8 @@
-"""The game chooser (PETZ_GAME_CHOOSER, server/shared/game_chooser.py).
+"""Petz, Oddballz, and chooser routes across source and prepared servers.
 
-Petz 5's page is "/" whatever the setting, answered the same on and off. Off (the default), both servers answer as
-they did before the chooser existed: the chooser's routes and the Oddballz page are answered exactly as an address that
-does not exist. On, the chooser is at /games/, the Oddballz page and its files are served with the same headers, and
-/api/runtime-config carries "gameChooser": true (the Welcome page's Games button); nothing else differs. /petz5/ is
-not an address in either state. The Oddballz bundle (a folder the server is given; here two files made by the test)
-is sent at /api/oddballz/bundle/ only with the chooser on. Reads web/ only: no assets, no installation.
+Petz 5 is served at /petz/ with or without the chooser. Its legacy addresses preserve queries on redirect.
+PETZ_GAME_CHOOSER enables /games/, the Oddballz page and bundle, and the Games button setting in runtime config.
+The servers use web/ and a generated Oddballz bundle fixture.
 """
 from contextlib import ExitStack
 import json
@@ -39,13 +36,15 @@ HELP_PAGES = tuple(sorted('/' + path.relative_to(WEB_ROOT).as_posix() for path i
 PUBLIC = 'https://reframed.example'
 VARIANTS = ('development', 'prepared', 'production', 'production-prepared', 'production-release')
 ABSENT = '/no-such-address/'
+PETZ_PAGE = '/petz/'
+PETZ_ALIASES = ('/index.html', '/petz')
 # The Oddballz bundle every test server is given: a manifest and one content-addressed file.
 BUNDLE_MANIFEST = b'{"format": "oddballz-bundle-v1", "files": {}, "eggs": [], "playpens": []}'
 BUNDLE_FILE = b'PZJX\x01\x00\x00\x00 not a real package'
 BUNDLE = '/api/oddballz/bundle/'
 BUNDLE_ROUTES = (BUNDLE + 'manifest.json', BUNDLE + sha256(BUNDLE_FILE).hexdigest() + '.bin')
 # Addresses that are nobody's, on or off: earlier addresses of the chooser and of Petz 5 beside it, and near misses.
-NOWHERE = ('/petz5/', '/petz5', '/petz5/?runtime=main', '/chooser.html', '/chooser.js', '/chooser.css', '/games/index.html',
+NOWHERE = ('/petz5/', '/petz5', '/petz5/?runtime=main', '/petz/index.html', '/chooser.html', '/chooser.js', '/chooser.css', '/games/index.html',
            '/games/chooser.html', '/oddballz/index.html', '/oddballz/content/', '/oddballz/../index.html')
 # The chooser's pages typed without the last slash: sent on to the page with the chooser on, nobody's with it off.
 SLASHLESS = ('/games', '/oddballz')
@@ -238,9 +237,31 @@ class RouteTableTests(unittest.TestCase):
                 # A file's address is its place under web/; a page's is its folder.
                 self.assertEqual(route, '/' + (name.removesuffix('index.html') if name.endswith('/index.html') else name))
                 self.assertTrue(allowed_get(route))
-        # Petz 5's page has one address, the root, and no file of web/ outside the two folders belongs to the chooser.
-        self.assertEqual([route for route, (name, _) in STATIC.items() if str(name) == 'petz/index.html'], ['/'])
+        self.assertEqual([route for route, (name, _) in STATIC.items() if str(name) == 'petz/index.html'], [PETZ_PAGE])
+        self.assertTrue(allowed_get(PETZ_PAGE))
         self.assertEqual(list(WEB_ROOT.glob('chooser.*')), [])
+
+    def test_petz_aliases_permanently_redirect_to_the_canonical_page_with_the_exact_query(self):
+        for variant in VARIANTS:
+            for chooser in (False, True):
+                get, _ = served(variant, chooser)
+                query = '?runtime=main&return=%2Foddballz%2F&return='
+                status, headers, body = get('/' + query)
+                self.assertEqual((status, headers.get('Location'), headers.get('Cache-Control'), body),
+                                 (307, (GAMES_PAGE if chooser else PETZ_PAGE) + query, 'no-store', b''))
+                for alias in PETZ_ALIASES:
+                    for query in ('', '?runtime=main&return=%2Foddballz%2F&return='):
+                        with self.subTest(variant=variant, chooser=chooser, alias=alias, query=query):
+                            status, headers, body = get(alias + query)
+                            self.assertEqual((status, headers.get('Location'), body), (308, PETZ_PAGE + query, b''))
+
+    def test_retired_modes_are_rejected_at_the_canonical_petz_page(self):
+        for variant in VARIANTS:
+            for chooser in (False, True):
+                get, _ = served(variant, chooser)
+                for query in ('?runtime=prototype', '?view=workbench'):
+                    with self.subTest(variant=variant, chooser=chooser, query=query):
+                        self.assertEqual(get(PETZ_PAGE + query)[0], 404)
 
 
 class OffTests(unittest.TestCase):
@@ -254,22 +275,22 @@ class OffTests(unittest.TestCase):
                     self.assertEqual(get(route), absent, route)
                     self.assertEqual(get(route, Accept_Encoding='gzip', If_None_Match='*'), absent, route)
 
-    def test_the_root_is_petz_5_and_the_configuration_does_not_name_the_chooser(self):
+    def test_the_petz_page_is_served_and_the_configuration_does_not_name_the_chooser(self):
         index = (WEB_ROOT / 'petz' / 'index.html').read_bytes()
         for variant in VARIANTS:
             with self.subTest(variant=variant):
                 get, root = served(variant, False)
-                status, _, body = get('/')
+                status, _, body = get(PETZ_PAGE)
                 self.assertEqual((status, body), (200, (root / 'image/index.html').read_bytes() if variant == 'production-release' else index))
                 self.assertNotRegex(get('/api/runtime-config')[2].decode().lower(), 'chooser|oddballz|games')
 
     def test_the_setting_changes_only_the_new_addresses_and_one_key_of_the_configuration(self):
-        # Every kind of route that is not JavaScript, the root with its queries, and the first JavaScript modules.
+        # Every kind of non-JavaScript route, Petz with its queries, and the first JavaScript modules.
         scripts = [route for route in STATIC if route.endswith('.js') and route not in CHOOSER_STATIC][:40]
         routes = [route for route in STATIC if not route.endswith('.js') and route not in CHOOSER_STATIC]
-        routes += [*scripts, '/shared/browser-i18n.js', '/api/health', '/content/help/welcome.md', ABSENT, '/petz/index.html', *NOWHERE,
-                   '/?runtime=main', '/?assets=all', '/?runtime=prototype', '/?view=workbench']
-        self.assertIn('/', routes)
+        routes += [*scripts, '/shared/browser-i18n.js', '/api/health', '/content/help/welcome.md', ABSENT, *NOWHERE, *PETZ_ALIASES,
+                   *(PETZ_PAGE + query for query in ('?runtime=main', '?assets=all', '?runtime=prototype', '?view=workbench'))]
+        self.assertIn(PETZ_PAGE, routes)
         for variant in VARIANTS:
             with self.subTest(variant=variant):
                 off, on = served(variant, False)[0], served(variant, True)[0]
@@ -280,7 +301,7 @@ class OffTests(unittest.TestCase):
                     found += answer[0] == 200
                 self.assertGreater(found, 80)
                 for headers in ({'Accept_Encoding': 'gzip'}, {'If_None_Match': '*'}):
-                    self.assertEqual(on('/', **headers), off('/', **headers), headers)
+                    self.assertEqual(on(PETZ_PAGE, **headers), off(PETZ_PAGE, **headers), headers)
                 self.assertEqual(off('/shared/browser-i18n.js')[2], browser_i18n_module(WEB_ROOT))
                 # The configuration: the same answer with one more key.
                 (status, headers, body), (on_status, on_headers, on_body) = off('/api/runtime-config'), on('/api/runtime-config')
@@ -299,30 +320,30 @@ class OnTests(unittest.TestCase):
                 for route in (GAMES_PAGE, GAMES_PAGE + '?runtime=main'):
                     status, headers, body = get(route)
                     self.assertEqual((status, body, headers['Content-Type']), (200, chooser, 'text/html; charset=utf-8'), route)
+                    self.assertIn(b'href="/petz/" data-game="petz5"', body)
                     self.assert_isolated(headers)
 
-    def test_the_root_stays_petz_5(self):
+    def test_the_petz_page_is_served_with_isolation_and_revalidation(self):
         index = (WEB_ROOT / 'petz' / 'index.html').read_bytes()
         for variant in VARIANTS:
             with self.subTest(variant=variant):
                 get, root = served(variant, True)
-                status, headers, body = get('/')
+                status, headers, body = get(PETZ_PAGE)
                 self.assertEqual((status, body), (200, (root / 'image/index.html').read_bytes() if variant == 'production-release' else index))
                 self.assert_isolated(headers)
-                # A versioned release sends its index whatever the query; the checked page refuses the modes it has not.
-                self.assertEqual(get('/?runtime=prototype')[0], 200 if variant == 'production-release' else 404)
+                self.assertEqual(get(PETZ_PAGE + '?runtime=main')[::2], (200, body))
                 if variant.startswith('production'):
                     self.assertEqual(headers['Cache-Control'], 'no-cache')
-                    self.assertEqual(get('/', If_None_Match=headers['ETag'])[0], 304)
+                    self.assertEqual(get(PETZ_PAGE, If_None_Match=headers['ETag'])[0], 304)
 
     def test_the_public_address_names_each_page_by_its_own_address(self):
         index, chooser = (WEB_ROOT / 'petz' / 'index.html').read_bytes(), (WEB_ROOT / 'games/index.html').read_bytes()
         for variant in ('development', 'production', 'production-prepared'):
             with self.subTest(variant=variant):
                 off, on = served(variant, False, PUBLIC)[0], served(variant, True, PUBLIC)[0]
-                self.assertEqual(off('/')[2], with_public_url(index, PUBLIC))
-                self.assertEqual(on('/'), off('/'))
-                self.assertEqual(on('/')[2].count(b'<meta property="og:url" content="https://reframed.example/">'), 1)
+                self.assertEqual(off(PETZ_PAGE)[2], with_public_url(index, PUBLIC, PETZ_PAGE))
+                self.assertEqual(on(PETZ_PAGE), off(PETZ_PAGE))
+                self.assertEqual(on(PETZ_PAGE)[2].count(b'<meta property="og:url" content="https://reframed.example/petz/">'), 1)
                 page = on(GAMES_PAGE)[2]
                 self.assertEqual(page, with_public_url(chooser, PUBLIC, GAMES_PAGE))
                 self.assertEqual(page.count(b'<meta property="og:url" content="https://reframed.example/games/">'), 1)

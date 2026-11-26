@@ -18,12 +18,17 @@ from tests.petz.native_application_context import native
 ROOT=Path(__file__).resolve().parents[2]
 
 def source_hashes():
-    result=hashes();p=ROOT/'tests/petz/browser-case-motion-observer.js';result[str(p)]=hashlib.sha256(p.read_bytes()).hexdigest();return result
+    result = hashes()
+    for name in ('web/petz/browser-frame-display.js', 'tests/petz/native_case_motion_observer.py',
+                 'tests/petz/browser-case-motion-observer.js'):
+        path = ROOT / name
+        result[str(path)] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return result
 
 def child(a):
     out=ROOT/a.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
     proof={'before':source_hashes()};result={'status':'running','runtime':a.runtime,'rates':[]};s=None
-    source=instrument((ROOT/'web/petz/browser-frame-presenter.js').read_text()).encode();served={'/petz/browser-frame-presenter.js':source};base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'maxPets':10})
+    source=instrument((ROOT/'web/petz/browser-frame-display.js').read_text(encoding='utf-8')).encode('utf-8');served={'/petz/browser-frame-display.js':source};base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'maxPets':10})
     class Handler(base):
      def log_message(self,*x):pass
      def do_GET(self):

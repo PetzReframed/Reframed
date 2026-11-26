@@ -21,7 +21,7 @@
 //   photo's rectangle, and their stamp on the photo's own bytes.
 import {nativeRuntimeMemoryFor,nativeByteDataView,nativeRuntimeByteDataView} from '../shared/native-runtime-memory.js';
 import {nativeAnsiDisplay} from './native-ansi-text.js';
-import {stampBrowserNameTags,BROWSER_NAME_TAG_ROOM} from '../shared/browser-name-tags.js';
+import {renderBrowserPhotoNameTags,BROWSER_NAME_TAG_ROOM} from '../shared/browser-name-tags.js';
 const HEAD_AREA=8,NAME_UPDATES=20;
 const nil=x=>x===null||x===0||x===undefined;
 const data=p=>nativeRuntimeByteDataView(p)??nativeByteDataView(nativeRuntimeMemoryFor(p).bytes(p));
@@ -46,13 +46,14 @@ export function stampBrowserPhotoNameTags(dib,tags,createCanvas=typeof Offscreen
  if(!tags.length||!createCanvas||dib.length<40)return null;
  const header=new DataView(dib.buffer,dib.byteOffset,40),width=header.getInt32(4,true),height=header.getInt32(8,true),stride=(width*3+3)&-4;
  if(header.getUint32(0,true)!==40||header.getUint16(14,true)!==24||width<=0||height<=0||dib.length<40+stride*height)return null;
- const rgba=new Uint8ClampedArray(width*height*4);
- for(let y=0;y<height;y++)for(let x=0,s=40+(height-1-y)*stride,at=y*width*4;x<width;x++,s+=3,at+=4){rgba[at]=dib[s+2];rgba[at+1]=dib[s+1];rgba[at+2]=dib[s];rgba[at+3]=255;}
- const taken=stampBrowserNameTags(rgba,width,height,tags,{createCanvas});
- if(!taken)return null;
+ const drawn=renderBrowserPhotoNameTags(width,height,tags,{createCanvas});
+ if(!drawn)return null;
+ const taken=new Uint8Array(width*height);
  for(let y=0;y<height;y++)for(let x=0,s=40+(height-1-y)*stride,i=y*width;x<width;x++,s+=3,i++){
-  if(!taken[i])continue;
-  dib[s]=rgba[i*4+2];dib[s+1]=rgba[i*4+1];dib[s+2]=rgba[i*4];
+  const at=i*4;
+  if(drawn[at+3]<128)continue;
+  dib[s]=drawn[at+2];dib[s+1]=drawn[at+1];dib[s+2]=drawn[at];
+  taken[i]=1;
  }
  return taken;
 }
@@ -60,10 +61,19 @@ export function stampBrowserPhotoNameTags(dib,tags,createCanvas=typeof Offscreen
 // (descriptorRows); client(): the main window's client element; canvas(): its picture's canvas (null before the
 // window is made); overlay(record): the frame presenter's overlay for that canvas.
 export function createBrowserPetNameTags(world,{surface,pets,client,canvas,overlay}){
- const heads=new WeakMap(),ids=new WeakMap(),names=new WeakMap();
- let nextId=1,seq=0,element=null,shown=false,published='',blit=null,updates=0;
+ let heads=new WeakMap(),ids=new WeakMap(),area=world.global66a820;
+ const names=new WeakMap();
+ function syncArea(){
+  if(area===world.global66a820)return;
+  area=world.global66a820;
+  heads=new WeakMap();
+  ids=new WeakMap();
+  blit=null;
+ }
+ let nextId=1,seq=0,element=null,shown=false,published=[],blit=null,updates=0;
  const inRoom=destination=>{try{return surface.bitmapForSurface(destination)===blit.source;}catch{return false;}};
  function head(actor,ballz,frame,bounds,destination){
+  syncArea();
   if(world.nativeBallzPoseFrames?.rendering||(blit&&!inRoom(destination)))return;
   const top=nativePetHeadTop(ballz,frame,bounds);
   if(top)heads.set(actor,{destination,left:bounds.field0,top:bounds.field4,x:top.x,y:top.y});else heads.delete(actor);
@@ -88,7 +98,7 @@ export function createBrowserPetNameTags(world,{surface,pets,client,canvas,overl
  // it has no tag until the game draws it in the room again.
  function roster(){
   const list=world.global66a85c,count=world.global66a860|0,heap=nativeRuntimeMemoryFor(list),out=[];
-  if(!heap)return out;
+  if(!heap||count<=0)return out;
   const here=inRoomNow();
   for(let i=0;i<count;i++){
    const actor=heap.readPointer(list,i*4);if(nil(actor))continue;
@@ -108,6 +118,7 @@ export function createBrowserPetNameTags(world,{surface,pets,client,canvas,overl
  }
  // The pet's head point in the room now: where it was drawn, moved as its draw rectangle (+140) moved since.
  function headOf(actor){
+  syncArea();
   const drawn=heads.get(actor);
   if(!drawn||!blit||!inRoom(drawn.destination))return null;
   const s=actor.execution;
@@ -123,20 +134,31 @@ export function createBrowserPetNameTags(world,{surface,pets,client,canvas,overl
  }
  function display(target,write){
   if(nil(target)||target!==canvas())return;
+  syncArea();
   if(write)blit={source:write.source,dx:write.x-write.sourceX,dy:write.y-write.sourceY};
   if(!shown||!blit)return;
   updates++;
-  const tags=[];let key='';
+  let tags=null,count=0;
   for(const actor of roster()){
    const at=headOf(actor);if(!at)continue;
    const name=nameOf(actor);if(!name)continue;
    const origin=surface.bitmapOriginForSurface(at.destination),x=at.x+origin.x+blit.dx,y=at.y+origin.y+blit.dy;
    if(x<0||x>=target.width||y>=target.height)continue;
    let id=ids.get(actor);if(id===undefined)ids.set(actor,id=nextId++);
-   tags.push({id,name,x,y});key+=`${id}\n${name}\n${x},${y}|`;
+   const prior=published[count];
+   if(prior&&prior.id===id&&prior.name===name&&prior.x===x&&prior.y===y){
+    if(tags)tags.push(prior);
+   }else{
+    if(!tags)tags=published.slice(0,count);
+    tags.push({id,name,x,y});
+   }
+   count++;
   }
-  if(key===published)return;
-  published=key;
+  if(!tags){
+   if(count===published.length)return;
+   tags=published.slice(0,count);
+  }
+  published=tags;
   overlay({seq:++seq,element:host(),x:0,y:0,hidden:false,actor:null,styles:[],tags});
  }
  // The camera: area is the photo's rectangle in the room (a RECT view). pets(): the named pets whose draw rectangle
@@ -162,7 +184,7 @@ export function createBrowserPetNameTags(world,{surface,pets,client,canvas,overl
  function use({on=false,photos=false}={}){
   if(on||photos)world.nativePetNameTags=api;else if(world.nativePetNameTags===api)delete world.nativePetNameTags;
   const was=shown;shown=on;
-  if(was&&!on&&published!==''){published='';overlay({seq:++seq,element:host(),x:0,y:0,hidden:true,actor:null,styles:[],tags:[]});}
+  if(was&&!on&&published.length){published=[];overlay({seq:++seq,element:host(),x:0,y:0,hidden:true,actor:null,styles:[],tags:[]});}
   else if(on&&!was&&blit)display(canvas(),null);
  }
  return Object.freeze({use,head,display,photo});

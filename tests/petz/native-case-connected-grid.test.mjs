@@ -32,3 +32,51 @@ test('grid colors come from the normal skin frame through actual SPR decoding',(
  f.grid.draw(film,{},rect(0,0,140,100),cells);
  assert.deepEqual(f.read(10,10),[4,5,6]);assert.deepEqual(f.read(11,11),[1,2,3]);assert.deepEqual(f.read(30,20),[99,99,99]);
 });
+
+test('Case grid scratch releases oversized frames and reuses regular storage after a failed decode',()=>{
+ const f=fixture(),NativeBytes=globalThis.Uint8Array,allocations=[];
+ const descriptors=new NativeBytes(24),descriptor=new DataView(descriptors.buffer),sprite={field10:'ButtD',field14:0,field1c:1,field18:descriptors};
+ const film={fieldc:1,field148:{field88:1,field84:[sprite]}};
+ const clip=rect(0,0,140,100);
+ const draw=()=>f.grid.draw(film,{},clip,cells);
+ const setFrame=(width,height)=>{
+  const encoded=new NativeBytes(4+Math.ceil(width/127)*height);
+  new DataView(encoded.buffer).setUint32(0,encoded.length,true);
+  let offset=4;
+  for(let row=0;row<height;row++)for(let left=width;left>0;){
+   const count=Math.min(left,127);
+   encoded[offset++]=0x80|count;
+   left-=count;
+  }
+  sprite.field8=encoded;
+  descriptor.setUint16(8,height,true);descriptor.setUint16(10,width,true);descriptor.setUint32(20,2,true);
+  return (width+1)*(height+1)*3;
+ };
+ const regular=setFrame(45,23),oversized=(512+1)*(64+1)*3;
+ f.world.global6626a8=null;
+ f.world.getPaletteEntries=()=>{};
+ try{
+  globalThis.Uint8Array=new Proxy(NativeBytes,{construct(target,args){
+   if(args[0]===regular||args[0]===oversized)allocations.push(args[0]);
+   return Reflect.construct(target,args);
+  }});
+  draw();
+  assert.deepEqual(allocations,[regular]);
+  setFrame(512,64);
+  draw();draw();
+  assert.deepEqual(allocations,[regular,oversized,oversized]);
+
+  setFrame(45,23);
+  const failure=Error('palette read failed');
+  f.world.getPaletteEntries=()=>{throw failure;};
+  assert.throws(draw,error=>error===failure);
+  f.world.getPaletteEntries=()=>{};
+  f.pixels.fill(99);
+  draw();
+  assert.deepEqual(allocations,[regular,oversized,oversized]);
+  assert.deepEqual(f.read(10,10),[0,0,0]);
+  assert.deepEqual(f.read(30,20),[99,99,99]);
+ }finally{
+  globalThis.Uint8Array=NativeBytes;
+ }
+});

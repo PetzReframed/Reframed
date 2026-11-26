@@ -338,6 +338,7 @@ Later each bug got a page of its own, and the pages were split by game:
 | [Architecture and deployment](project/architecture.md) | Code responsibilities, original resource formats and deployment boundaries. |
 | [Implementation status](project/implementation-status.md) | What runs in each game and its limits, distinct from the compatibility target. |
 | [Game completion plan](project/completion-plan.md) | Petz 5's full-game scope, remaining systems, integration order, permitted quality-of-life changes and completion criteria. |
+| [Babyz integration plan](project/babyz.md) | Third-game milestones, reference assets, save compatibility and deployment gates. |
 | [Reported bugs to fix](project/reported-bugs.md) | Open port failures and original-game reports, with evidence and remaining checks. |
 | [Browser-owned pets and breed packages](project/browser-storage-plan.md) | Plan for browser-owned pets and breed packages: storage, migration and client-side parsing. |
 

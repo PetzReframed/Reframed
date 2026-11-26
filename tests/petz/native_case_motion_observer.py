@@ -10,17 +10,25 @@ def instrument(source):
         nonlocal source
         assert source.count(old)==1,old
         source=source.replace(old,new)
-    change(' function place(o,phase){',' let __caseLastOverlay=null,__caseDirectFrame=0;\n function place(o,phase){')
+    old=' function place(o,phase,visible,frame){'
+    change(old,' const __casePlaced=new WeakMap();\n let __caseDirectFrame=0,__caseBlits=null;\n'+old)
     old='overlaid.set(o.element,o.seq);'
-    change(old,old+"if(o.element?.dataset?.caseSearch==='true')__caseLastOverlay=o;")
+    change(old,old+"\n  if(visible&&o.element?.dataset?.caseSearch==='true')__casePlaced.set(visible,{record:o,phase});")
     old='  frame=0;let shownNew=pending.size+submitted.size>0;'
-    change(old,old+'const __caseDirect=[...pending].map(backing=>visibles.get(backing));')
-    old='   if(t>=1)motions.delete(visible);'
-    change(old,'   globalThis.__caseMotionObserve?.(visible,m,phase);\n'+old)
-    old='  if(overlays.length)for(const {record} of overlays.splice(0))place(record,1);'
-    change(old,old+"\n  if(__caseLastOverlay)for(const visible of __caseDirect)globalThis.__caseMotionObserve?.(visible,{frame:++__caseDirectFrame,overlays:[__caseLastOverlay]},1);")
+    change(old,old+'\n  const __casePresented=__caseBlits=new Map();')
+    old='   if(phaseChanged||m.posesShown!==m.poses){'
+    change(old,old+'\n    __casePresented.set(visible,m.frame);')
+    # Read the actual accepted Case placement after composition and both overlay queues drain.
+    old='  if(shownNew)frames++;'
+    change(old,old+'''
+  __caseBlits=null;
+  if(!disposed)for(const [visible,frame] of __casePresented){
+   const placed=__casePlaced.get(visible);
+   if(placed)globalThis.__caseMotionObserve?.(visible,{frame:frame??++__caseDirectFrame,overlays:[placed.record]},placed.phase);
+  }''')
+    # Both draw queues share this blit. A submitted worker bitmap is still live here.
     old="context.drawImage(source,0,0);context.globalCompositeOperation='source-over';"
-    change(old,old+'globalThis.__caseNativeFrameObserve?.(visible,source);')
+    change(old,old+'__caseBlits?.set(visible,null);globalThis.__caseNativeFrameObserve?.(visible,source);')
     return source
 
 def accept(rows,fps):

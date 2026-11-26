@@ -35,7 +35,7 @@ jobs:
             .github
       - name: Validate dated player changelog and missing entries
         run: python3 tools/shared/check_changelog.py --event "$GITHUB_EVENT_PATH"
-      # Runner minutes are counted: a pull request that cannot reach the image job skips it (tools/shared/pr_image_scope.py).
+      # Use the same path decision for Docker smoke checks, image verification and publication.
       - name: Decide whether the production image checks are needed
         id: scope
         run: python3 tools/shared/pr_image_scope.py --event "$GITHUB_EVENT_PATH"
@@ -51,6 +51,14 @@ jobs:
           npm run verify:wasm
           npm run vendor:fflate
           git diff --exit-code -- web/vendor/fflate.js web/vendor/fflate.LICENSE
+      - name: Summarize install-free test migration
+        run: |
+          {
+            echo '### Test selection inventory'
+            echo '```text'
+            python -m tools.shared.test_migration_inventory
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Install Python test dependencies
         # Diagnostics tests exercise Playwright's real Error type; no browser download is needed.
         run: python -m pip install 'playwright==1.65.2' 'pefile==2024.8.26'
@@ -58,14 +66,14 @@ jobs:
         env:
           PETZ_CRASH_REPORTS_ENABLED: 'false'
         run: |
-          python -m unittest tests.petz.test_asset_checkout_bytes tests.shared.test_asset_free_imports tests.petz.test_editor_invalid_media_watchdog tests.petz.test_browser_i18n_materialization tests.petz.test_browser_mobile_webkit_cursor tests.shared.test_build_release tests.shared.test_game_build_artifact tests.petz.test_runtime_config tests.petz.test_public_url tests.petz.test_crash_reports tests.petz.test_crash_report_attachments tests.petz.test_recovered_error_reports deploy.test_server deploy.test_container_readiness deploy.test_cache deploy.test_web_releases deploy.test_release_activation deploy.test_compression deploy.test_http_compression tests.shared.test_prepare_http_compression tests.petz.test_runtime_assets tests.petz.test_server_runtime_assets tests.shared.test_production_image_inputs tests.petz.test_private_image_destination deploy.test_admission deploy.test_logging deploy.test_browser deploy.test_report_persistence tests.petz.test_mod_music_storage_watchdog tests.petz.test_browser_import_checkpoint tests.petz.test_native_case_door_travel_evidence tests.petz.test_native_back_yard_leaf_source tests.petz.test_native_back_yard_leaf_oracle tests.petz.test_native_pig_rooting_natural_oracle tests.petz.test_native_arabia_contained_candidate tests.petz.test_native_arabia_contained_persistence tests.petz.test_native_arabia_contained_public_setup tests.petz.test_native_arabia_contained_case_parking tests.petz.test_native_arabia_contained_control_source tests.petz.test_native_arabia_contained_target_pickup tests.petz.test_native_arabia_host_gift_observer_source tests.petz.test_native_arabia_host_gift_oracle tests.petz.test_native_arabia_host_gift_diagnostics tests.petz.test_native_arabia_gift_delivery_source tests.petz.test_native_arabia_gift_delivery_oracle tests.petz.test_native_south_seas_gift_completion_source tests.petz.test_native_wild_west_host_gift_candidate tests.petz.test_native_wild_west_host_gift_status tests.petz.test_native_circus_host_gift_candidate tests.petz.test_native_circus_host_gift_status tests.petz.test_assets_pipeline tests.petz.test_assets_pictures tests.petz.test_browser_picture_jxl_routes tests.petz.test_bundle_jxl tests.petz.test_container_form_writer tests.shared.test_changelog tests.petz.test_native_application_bundle tests.petz.test_native_application_bundle_equivalence tests.petz.test_native_application_bundle_ranges tests.petz.test_native_application_nursery_resources tests.oddballz.test_oddballz_checkout_bytes tests.oddballz.test_oddballz_installshield tests.oddballz.test_oddballz_ne tests.oddballz.test_oddballz_formats tests.oddballz.test_oddballz_assets_pipeline tests.shared.test_game_chooser tests.oddballz.test_oddballz_bundle tests.oddballz.test_oddballz_egg_sources tests.oddballz.test_oddballz_food_bundle tests.oddballz.test_oddballz_text_tips tests.oddballz.test_oddballz_brain_bundle tests.oddballz.test_oddballz_site_icons tests.oddballz.test_oddballz_cabinet tests.shared.test_publish_changelog_discord tests.petz.test_world_services_baseline
-          python -m unittest tests.petz.test_server.ServerTests.test_native_startup_import_dependencies_are_served tests.petz.test_server.ServerTests.test_keybind_settings_module_is_served tests.petz.test_species_table
+          python -m tools.shared.ci_unittest tests.petz.test_asset_checkout_bytes tests.shared.test_asset_free_imports tests.petz.test_editor_invalid_media_watchdog tests.petz.test_browser_i18n_materialization tests.petz.test_browser_mobile_webkit_cursor tests.shared.test_build_release tests.shared.test_game_build_artifact tests.petz.test_runtime_config tests.petz.test_public_url tests.petz.test_crash_reports tests.petz.test_crash_report_attachments tests.petz.test_recovered_error_reports deploy.test_server deploy.test_container_readiness deploy.test_cache deploy.test_web_releases deploy.test_release_activation deploy.test_compression deploy.test_http_compression tests.shared.test_prepare_http_compression tests.petz.test_runtime_assets tests.petz.test_server_runtime_assets tests.shared.test_production_image_inputs tests.petz.test_private_image_destination deploy.test_admission deploy.test_logging deploy.test_browser deploy.test_report_persistence tests.petz.test_mod_music_storage_watchdog tests.petz.test_browser_import_checkpoint tests.petz.test_native_case_door_travel_evidence tests.petz.test_native_back_yard_leaf_source tests.petz.test_native_back_yard_leaf_oracle tests.petz.test_native_pig_rooting_natural_oracle tests.petz.test_native_arabia_contained_candidate tests.petz.test_native_arabia_contained_persistence tests.petz.test_native_arabia_contained_public_setup tests.petz.test_native_arabia_contained_case_parking tests.petz.test_native_arabia_contained_control_source tests.petz.test_native_arabia_contained_target_pickup tests.petz.test_native_arabia_host_gift_observer_source tests.petz.test_native_arabia_host_gift_oracle tests.petz.test_native_arabia_host_gift_diagnostics tests.petz.test_native_arabia_gift_delivery_source tests.petz.test_native_arabia_gift_delivery_oracle tests.petz.test_native_south_seas_gift_completion_source tests.petz.test_native_wild_west_host_gift_candidate tests.petz.test_native_wild_west_host_gift_status tests.petz.test_native_circus_host_gift_candidate tests.petz.test_native_circus_host_gift_status tests.petz.test_assets_pipeline tests.petz.test_assets_pictures tests.petz.test_browser_picture_jxl_routes tests.petz.test_bundle_jxl tests.petz.test_container_form_writer tests.shared.test_changelog tests.petz.test_native_application_bundle tests.petz.test_native_application_bundle_equivalence tests.petz.test_native_application_bundle_ranges tests.petz.test_native_application_nursery_resources tests.oddballz.test_oddballz_checkout_bytes tests.oddballz.test_oddballz_installshield tests.oddballz.test_oddballz_ne tests.oddballz.test_oddballz_formats tests.oddballz.test_oddballz_assets_pipeline tests.shared.test_game_chooser tests.oddballz.test_oddballz_bundle tests.oddballz.test_oddballz_egg_sources tests.oddballz.test_oddballz_food_bundle tests.oddballz.test_oddballz_text_tips tests.oddballz.test_oddballz_brain_bundle tests.oddballz.test_oddballz_site_icons tests.oddballz.test_oddballz_cabinet tests.shared.test_publish_changelog_discord tests.petz.test_world_services_baseline
+          python -m tools.shared.ci_unittest tests.petz.test_server.ServerTests.test_native_startup_import_dependencies_are_served tests.petz.test_server.ServerTests.test_keybind_settings_module_is_served tests.petz.test_species_table
+          python -m tools.shared.ci_unittest tests.oddballz.test_authored_playpen_routes tests.shared.test_migration_inventory tests.shared.test_ci_unittest
+          python -m tests.petz.authored_fixtures
+          bash tests/oddballz/authored-fixtures-ci.sh
           node tests/petz/native-pig-rooting-natural-prepare.mjs
           mapfile -t component_tests < tests/petz/game-build-components.txt
-          node --test --test-concurrency=2 "${component_tests[@]}"
-          node --test --test-name-pattern="AfterDraw|completion performs actual BallState" tests/petz/native-pet-drawing.test.mjs
-          node --test --test-name-pattern="breed startup inventories CRLF definitions|startup resources share canonical LnZ|startup acquisition rejects altered|fetch route, cancellation" tests/petz/native-startup-resources.test.mjs
-          node --test --test-name-pattern="with background the photo is the screen rectangle" tests/petz/native-photo-dialog.test.mjs
+          node --test --test-concurrency=2 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/shared/node-component-skips.mjs --test-reporter-destination="$RUNNER_TEMP/component-skips.jsonl" "${component_tests[@]}"
           node --test tests/oddballz/oddballz-snow-collision.test.mjs
           node --test tests/oddballz/oddballz-shelf-camera.test.mjs tests/oddballz/oddballz-photo-page.test.mjs tests/oddballz/oddballz-photo-library.test.mjs tests/oddballz/oddballz-photo-storage.test.mjs tests/oddballz/oddballz-photo-shared-options.test.mjs tests/oddballz/oddballz-postcards.test.mjs
           node --test tests/oddballz/oddballz-menubar.test.mjs tests/oddballz/oddballz-classic-dialogs.test.mjs
@@ -73,6 +81,115 @@ jobs:
           node --test tests/oddballz/oddballz-food-reaction-globals.test.mjs
           node --test tests/oddballz/oddballz-slime-food.test.mjs tests/oddballz/oddballz-food-filmstrip.test.mjs
           node --test tests/oddballz/oddballz-attacking.test.mjs
+      - name: Keep Node component skip records
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: component-skips
+          path: ${{ runner.temp }}/component-skips.jsonl
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Verify Ballz circle rendering and frame ownership
+        env:
+          REQUIRED_NODE_TEST: '^(base circles reuse clean private frames|nested, failed, escaped and replaced circle providers)'
+          REQUIRED_NODE_TEST_COUNT: '2'
+        run: >-
+          node --test --test-name-pattern="$REQUIRED_NODE_TEST" --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/native-ballz-draw-kernel.test.mjs
+      - name: Verify Petz motion layer and pose worker ownership
+        env:
+          REQUIRED_NODE_TEST: '.+'
+          REQUIRED_NODE_TEST_NO_SKIPS: '1'
+        run: |
+          node --test --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/browser-frame-motion-layer-retention.test.mjs
+          node --test --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/browser-frame-producer-pose-worker.test.mjs
+      - name: Verify authored breed startup resources
+        env:
+          REQUIRED_NODE_TEST: '^(breed startup inventories CRLF definitions|startup resources share canonical LnZ|startup acquisition rejects altered|fetch route, cancellation|startup accepts full original BDT inventories|breed descriptor numeric IDs retain|breed WAV leases retain)'
+          REQUIRED_NODE_TEST_COUNT: '7'
+        run: |
+          node --test --test-name-pattern="^(breed startup inventories CRLF definitions|startup resources share canonical LnZ|startup acquisition rejects altered|fetch route, cancellation|startup accepts full original BDT inventories|breed descriptor numeric IDs retain|breed WAV leases retain)" --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/native-startup-resources.test.mjs
+      - name: Verify actor deletion and borrowed references
+        env:
+          REQUIRED_NODE_TEST: '^(constructed pet deletion preserves|canonical Utility Empty scalar wrapper|Hart and canonical EXE/Family/Editor Lairs)'
+          REQUIRED_NODE_TEST_COUNT: '3'
+        run: >-
+          node --test --test-name-pattern="^(constructed pet deletion preserves|canonical Utility Empty scalar wrapper|Hart and canonical EXE/Family/Editor Lairs)" --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/native-actor-deletion.test.mjs
+      - name: Verify Wild West pump collision physics
+        env:
+          REQUIRED_NODE_TEST: '^Wild West pump collision: '
+          REQUIRED_NODE_TEST_COUNT: '11'
+        run: >-
+          node --test --test-name-pattern="^Wild West pump collision: " --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/native-wild-west-pump-collision.test.mjs
+      - name: Verify clothing definitions for cats and dogs
+        env:
+          REQUIRED_NODE_TEST: '^authored clothing: '
+          REQUIRED_NODE_TEST_COUNT: '4'
+        run: >-
+          node --test --test-name-pattern="^authored clothing: " --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/clothing-definition.test.mjs
+      - name: Verify authored font measurement and handle lifetime
+        env:
+          REQUIRED_NODE_TEST: '^authored font: '
+          REQUIRED_NODE_TEST_COUNT: '4'
+        run: |
+          node --test --test-name-pattern="^authored font: " --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/browser-font-platform.test.mjs
+      - name: Verify animated sprite motion with authored frames
+        env:
+          REQUIRED_NODE_TEST: '^authored sprite motion: '
+          REQUIRED_NODE_TEST_COUNT: '2'
+        run: |
+          node --test --test-name-pattern="^authored sprite motion: " --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/browser-frame-motion-menorah.test.mjs
+      - name: Verify indexed shell bitmaps with authored palettes
+        env:
+          REQUIRED_NODE_TEST: '^authored shell bitmap: '
+          REQUIRED_NODE_TEST_COUNT: '2'
+        run: |
+          node --test --test-name-pattern="^authored shell bitmap: " --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/browser-shell-bitmap-modules.test.mjs
+      - name: Verify native RGB555 decoding from an authored bitmap
+        env:
+          REQUIRED_NODE_TEST: '^authored texture bitmap: '
+          REQUIRED_NODE_TEST_COUNT: '1'
+        run: |
+          node --test --test-name-pattern="^authored texture bitmap: " --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/native-texture-bitmap-integration.test.mjs
+      - name: Verify Case buttons with authored frames and breed identities
+        env:
+          REQUIRED_NODE_TEST: '^authored Case button frames: '
+          REQUIRED_NODE_TEST_COUNT: '7'
+        run: |
+          node --test --test-name-pattern="^authored Case button frames: " --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/native-case-button-frames.test.mjs
+      - name: Verify authored legacy save imports
+        env:
+          REQUIRED_NODE_TEST: '^authored Petz (II|save version 2) '
+          REQUIRED_NODE_TEST_COUNT: '14'
+        run: |
+          node --test --test-name-pattern="^authored Petz (II|save version 2) " --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/native-pet-save-deserialization.test.mjs
+      - name: Verify the authored Sapphire drop and sparkle
+        env:
+          REQUIRED_NODE_TEST: '^authored Sapphire gains bounds on the first host drop update and plays both sparkle frames$'
+        run: >-
+          node --test --test-name-pattern="^authored Sapphire gains bounds on the first host drop update and plays both sparkle frames$" --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/native-jewel-visibility-original.test.mjs
+      - name: Verify authored South Seas entry doubloon visibility
+        env:
+          REQUIRED_NODE_TEST: '^authored South Seas doubloons publish the last drop frame on their first room update$'
+        run: >-
+          node --test --test-name-pattern="^authored South Seas doubloons publish the last drop frame on their first room update$" --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/native-doubloon-frames.test.mjs
+      - name: Verify duplicate pet identity repair across roster reload
+        env:
+          REQUIRED_NODE_TEST: '^authored duplicate pet saves'
+          REQUIRED_NODE_TEST_COUNT: '1'
+        run: |
+          node --test --test-name-pattern="^authored duplicate pet saves" --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/native-pet-registry-duplicate-original.test.mjs
+      - name: Verify authored Petz 4 exports
+        env:
+          REQUIRED_NODE_TEST: '^authored Petz 4 export:'
+          REQUIRED_NODE_TEST_COUNT: '9'
+        run: |
+          node --test --test-name-pattern="^authored Petz 4 export:" --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/browser-export-target.test.mjs
+      - name: Verify backup ZIP format and resource limits
+        env:
+          REQUIRED_NODE_TEST: '^browser file backup codec:'
+          REQUIRED_NODE_TEST_COUNT: '8'
+        run: |
+          node --test --test-name-pattern="^browser file backup codec:" --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/browser-file-backup-codec.test.mjs
       - name: Compile optional release copy
         run: |
           python -m tools.shared.build_release
@@ -98,6 +215,7 @@ jobs:
               summary.write('The legacy contract remains structure-only. The validator runs on extracted engine code without original assets.\n')
           PY
       - name: Validate container configuration and build the asset-free image
+        if: steps.scope.outputs.image == 'true'
         run: |
           docker compose config --quiet
           docker build --target runtime -t petz5reframed:local .
@@ -133,6 +251,7 @@ jobs:
   publish:
     needs: source
     if: >-
+      needs.source.outputs.image == 'true' &&
       github.event_name != 'pull_request' &&
       (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) ||
        startsWith(github.ref, 'refs/tags/v'))

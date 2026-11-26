@@ -1,3 +1,4 @@
+import {registerHooks} from 'node:module';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -38,4 +39,21 @@ for(const index of [0,1,2,3])test(`bootstrap dependency ${index} failure shows a
 test('mount failure replaces partial controls with the localized error',async()=>{
  const f=fixture();f.ready();await settle();const error=Error('mount failed');f.gates[3].resolve({mountNativeApplicationPage:root=>{root.replaceChildren({tag:'button'});throw error;}});
  assert.equal(await f.result,null);assert.deepEqual(f.root.children,[f.status]);assert.equal(f.status.role,'alert');assert.equal(f.status.textContent,'Bootstrap failed mount failed');assert.equal(f.root.hidden,false);assert.deepEqual(f.errors,[error]);
+});
+
+test('the pregame page loads before either runtime asset loader is available', async () => {
+  const guard = registerHooks({
+    resolve(name, context, next) {
+      if (/\/(native-asset-store|native-application-loader)\.js$/.test(name)) {
+        throw Error('Runtime assets requested while loading the pregame page');
+      }
+      return next(name, context);
+    },
+  });
+  try {
+    const page = await import('../../web/petz/native-application-page.js?preload');
+    assert.equal(typeof page.mountNativeApplicationPage, 'function');
+  } finally {
+    guard.deregister();
+  }
 });

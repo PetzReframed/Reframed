@@ -436,11 +436,11 @@ test("actual imported Python packet feeds synchronous native XLoad unchanged", a
   if (!existsSync(path.join(root, "resources", "petz", "index.json")) || !existsSync(python)) {
     context.skip("Imported resources or project Python interpreter unavailable"); return;
   }
-  const result = spawnSync(python, ["-c",
-    "import json; from server.petz.import_assets import load_project_assets; from server.petz.native_texture_resources import native_texture_resource_packet; s=load_project_assets(); print(json.dumps(native_texture_resource_packet(s,next(iter(s.breeds)))))"],
-  { cwd: root, encoding: "utf8", maxBuffer: 24 * 1024 * 1024 });
+  const result = spawnSync(python, ["-m", "tests.petz.native_texture_packet"],
+    { cwd: root, encoding: "utf8", maxBuffer: 24 * 1024 * 1024 });
   assert.equal(result.status, 0, result.stderr);
   const payload = JSON.parse(result.stdout);
+  assert.ok(payload.textures.length > 0, "the first installed breed supplies texture evidence");
   const provider = await createNativeTextureResourcesFromPayload({ payload, breedId: payload.breedId });
   const f = loadingWorld(provider);
   for (const texture of payload.textures) {

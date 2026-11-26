@@ -34,6 +34,65 @@ test('CPU pose overlap reuses row offsets for visible ink and static occlusion',
  assert.equal(reads,setupReads,'three painted pixels use the same row geometry as an empty mask');
 });
 
+test('all pets in a software pose phase share its phase comparison',()=>{
+ const comparisons=[],pets=[];
+ for(let i=0;i<4;i++){
+  const poses=[];
+  poses.find=function(predicate){
+   comparisons.push(predicate);
+   return Array.prototype.find.call(this,predicate);
+  };
+  pets.push({poses});
+ }
+ const base=Uint8ClampedArray.of(1,2,3,255),data={x:0,y:0,width:1,height:1,base,pets};
+ for(const phase of [1/3,2/3]){
+  comparisons.length=0;
+  assert.deepEqual(composeBrowserFramePoses(data,phase),base);
+  assert.equal(comparisons.length,pets.length);
+  assert.equal(new Set(comparisons).size,1);
+  assert.equal(comparisons[0]({t:phase}),true);
+  assert.equal(comparisons[0]({t:1-phase}),false);
+ }
+});
+
+test('partial pose publications size their phase lookup through the foremost available pose',()=>{
+ const erase={x:0,y:0,width:1,height:1,native:Uint8Array.of(4,4,4),under:Uint8Array.of(4,4,4)};
+ const pet=ink=>({erase,poses:[{t:0.5,x:0,y:0,width:1,height:1,pixels:Uint8Array.of(ink,ink,ink),mask:Uint8Array.of(1)}]});
+ const pets=[pet(31),{erase,poses:[]},pet(73)];
+ for(let i=0;i<12;i++)pets.push({erase,poses:[]});
+ const data={x:0,y:0,width:1,height:1,base:Uint8ClampedArray.of(4,4,4,255),pets};
+ const NativeArray=globalThis.Array,sizes=[];
+ let result;
+ try{
+  globalThis.Array=new Proxy(NativeArray,{construct(target,args){sizes.push(args[0]);return Reflect.construct(target,args);}});
+  result=composeBrowserFramePoses(data,0.5);
+ }finally{globalThis.Array=NativeArray;}
+ assert.deepEqual(result,Uint8ClampedArray.of(73,73,73,255));
+ assert.deepEqual(sizes,[3]);
+});
+
+test('late poses leave the lower unanswered lookup slots untouched',()=>{
+ const erase={x:0,y:0,width:1,height:1,native:Uint8Array.of(4,4,4),under:Uint8Array.of(4,4,4)};
+ const pets=Array.from({length:14},()=>({erase,poses:[]}));
+ for(const i of [10,12]){
+  pets[i].poses.push({t:0.5,x:0,y:0,width:1,height:1,pixels:Uint8Array.of(i,i,i),mask:Uint8Array.of(1)});
+ }
+ const data={x:0,y:0,width:1,height:1,base:Uint8ClampedArray.of(4,4,4,255),pets};
+ let reads=0,writes=0,result;
+ const NativeArray=globalThis.Array;
+ try{
+  globalThis.Array=new Proxy(NativeArray,{construct(target,args){
+   return new Proxy(Reflect.construct(target,args),{
+    get(array,key){if(typeof key==='string'&&/^[0-9]$/.test(key))reads++;return Reflect.get(array,key);},
+    set(array,key,value){if(typeof key==='string'&&/^[0-9]$/.test(key))writes++;return Reflect.set(array,key,value);},
+   });
+  }});
+  result=composeBrowserFramePoses(data,0.5);
+ }finally{globalThis.Array=NativeArray;}
+ assert.deepEqual(result,Uint8ClampedArray.of(12,12,12,255));
+ assert.deepEqual({reads,writes},{reads:0,writes:0});
+});
+
 test('CPU overlapping pet ink visits the higher pets without opening an iterator per pixel',()=>{
  const width=8,height=3,area=width*height;
  const pet=(native,under,ink,mask)=>({
@@ -288,6 +347,48 @@ test('a single ready software pose skips the other pets’ native rectangles',()
  const output=composeBrowserFramePoses(data,1/3);
  assert.deepEqual([...output],[80,80,80,255]);assert.notEqual(output.buffer,data.base.buffer);
  assert.equal(inactiveReads,0);
+});
+
+test('software pose frames allocate a phase table only when two pets have matching ink',()=>{
+ const rgb=n=>Uint8Array.of(n,n,n),rgba=n=>Uint8ClampedArray.of(n,n,n,255);
+ const pet=(native,under,ink,t)=>({erase:{x:0,y:0,width:1,height:1,native:rgb(native),under:rgb(under)},
+  poses:[{t,x:0,y:0,width:1,height:1,pixels:rgb(ink),mask:Uint8Array.of(1)}]});
+ const rear=pet(30,10,35,1/3),front=pet(50,30,55,2/3);
+ const data={x:0,y:0,width:1,height:1,base:rgba(50),pets:[rear,front]};
+ function check(t,visible,tables){
+  const Original=globalThis.Array;let allocations=0,output;
+  try{
+   globalThis.Array=new Proxy(Original,{construct(type,args,ctor){
+    if(args.length===1&&args[0]===data.pets.length)allocations++;
+    return Reflect.construct(type,args,ctor);
+   }});
+   output=composeBrowserFramePoses(data,t);
+  }finally{globalThis.Array=Original;}
+  assert.deepEqual(output,rgba(visible));assert.notEqual(output.buffer,data.base.buffer);
+  assert.equal(allocations,tables);
+ }
+ check(0.5,50,0);
+ check(1/3,50,0); // The pet awaiting its pose still hides the rear pet.
+ check(2/3,55,0);
+ front.poses[0].t=1/3;
+ check(1/3,55,1);
+ assert.deepEqual(data.base,rgba(50));
+});
+
+test('software pose painting revisits only the available pet on a partial frame',()=>{
+ const base=Uint8ClampedArray.of(20,20,20,255),ink=Uint8Array.of(20,20,20);
+ const one={erase:{x:0,y:0,width:1,height:1,native:ink,under:ink},
+  poses:[{t:0.5,x:0,y:0,width:1,height:1,pixels:Uint8Array.of(30,30,30),mask:Uint8Array.of(1)}]};
+ const entries=Array.from({length:8},(_,i)=>i===3?one:{poses:[]});
+ const reads=Array(entries.length).fill(0);
+ const pets=entries.map((_,i)=>i);
+ for(let i=0;i<pets.length;i++)Object.defineProperty(pets,i,{get(){reads[i]++;return entries[i];}});
+ const frame={x:0,y:0,width:1,height:1,base,pets};
+ assert.deepEqual([...composeBrowserFramePoses(frame,0.5)],[30,30,30,255]);
+ assert.deepEqual(reads,[1,1,1,2,1,1,1,1]);
+ reads.fill(0);
+ assert.deepEqual(composeBrowserFramePoses(frame,1/3),base);
+ assert.deepEqual(reads,Array(8).fill(1));
 });
 
 test('overlapping software poses look up each pet’s phase once per presentation',()=>{

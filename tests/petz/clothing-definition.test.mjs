@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { decodeClothingDefinition } from '../../web/petz/clothing-definition.js';
 const bytes=s=>new TextEncoder().encode(s);
 const source='[Add Clothing]\r\nHat2\r\n\\art\\textures\\missing.bmp 0\r\nend\r\n180 180 65\r\n#2.A\r\n-52 0 0 0 30 35 0 0 -1 24 -1\r\n#1\r\n-24 0 0 0 30 35 0 0 -1 24 -1\r\n##\r\nend\r\nend\r\n';
-test('native parser retains missing unused material and selects both species',()=>{
+test('authored clothing: native parser retains missing unused material and selects both species',()=>{
  for(const species of ['cat','dog']){
   const original=bytes(source),before=original.slice();
   const result=decodeClothingDefinition({bytes:original,species,resolveTexture:()=>null});
@@ -13,17 +13,17 @@ test('native parser retains missing unused material and selects both species',()
   assert.equal(result.warnings.length,1); assert.deepEqual(original,before);
  }
 });
-test('missing used material remains unresolved rather than becoming replacement pixels',()=>{
+test('authored clothing: missing used material remains unresolved rather than becoming replacement pixels',()=>{
  const result=decodeClothingDefinition({bytes:bytes(source.replaceAll('24 -1','24 0')),species:'cat',resolveTexture:()=>null});
  assert.equal(result.materials[0].used,true); assert.equal(result.renderable,false);
 });
-test('actual bitmap and texture index survive geometry decoding',()=>{
+test('authored clothing: actual bitmap and texture index survive geometry decoding',()=>{
  const bitmap={width:1,height:1,pixels:Uint8Array.of(30),palette:['#000000']};
  const result=decodeClothingDefinition({bytes:bytes(source.replaceAll('24 -1','24 0')),species:'dog',resolveTexture:()=>bitmap});
  assert.equal(result.materials[0].bitmap,bitmap); assert.equal(result.renderable,true);
  assert.equal(result.addedBalls[0].texture,0);
 });
-test('unsupported variation directives fail explicitly',()=>{
+test('authored clothing: unsupported variation directives fail explicitly',()=>{
  assert.throws(()=>decodeClothingDefinition({bytes:bytes(source.replace('#2.A','#2.B')),species:'cat',resolveTexture:()=>null}),/runtime variation/);
 });
 

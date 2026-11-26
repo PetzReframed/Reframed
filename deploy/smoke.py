@@ -3,7 +3,12 @@ import argparse
 import hashlib
 import json
 from urllib.error import HTTPError
-from urllib.request import urlopen
+from urllib.request import HTTPRedirectHandler, build_opener, urlopen
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 def check(url):
@@ -18,7 +23,19 @@ def check(url):
             return body,response.headers
     body,_=get('/api/health')
     assert json.loads(body)=={'status':'ok','mode':'native-browser'}
-    body,headers=get('/')
+    config=json.loads(get('/api/runtime-config')[0]);assert config.get('buildId')
+    opener=build_opener(NoRedirect())
+    query='?runtime=main&from=%2Fgames%2F&from=a+b'
+    root_target='/games/' if config.get('gameChooser') else '/petz/'
+    for alias,status,target in (('/',307,root_target),('/index.html',308,'/petz/'),('/petz',308,'/petz/')):
+        try:
+            with opener.open(url+alias+query,timeout=30) as response:
+                raise AssertionError((alias,response.status,'expected a redirect'))
+        except HTTPError as error:
+            with error:
+                assert (error.code,error.headers.get('Location'),error.read(1))==(status,target+query,b''),alias
+                if alias=='/':assert error.headers.get('Cache-Control')=='no-store'
+    body,headers=get('/petz/')
     assert b'<html' in body.lower() and "'wasm-unsafe-eval'" in headers['Content-Security-Policy']
     assert "'unsafe-eval'" not in headers['Content-Security-Policy']
     get('/petz/browser-native-application-worker.js')
@@ -30,13 +47,12 @@ def check(url):
     row=min(manifest['entries'],key=lambda entry:entry['size'])
     body,_=get('/api/native-application/'+row['file'],row['size'])
     assert len(body)==row['size'] and hashlib.sha256(body).hexdigest()==row['sha256']
-    config=json.loads(get('/api/runtime-config')[0]);assert config.get('buildId')
     for path in ('/.env','/api/pet-samples','/api/catalog','/tests/petz/native-application-persistence-fixture.js'):
         try:urlopen(url+path,timeout=5)
         except HTTPError as error:
             assert error.code==404,(path,error.code);error.close()
         else:raise AssertionError((path,'private or research route exposed'))
-    print(json.dumps({'status':'passed','scope':'HTTP readiness, isolation headers, WASM, resource integrity, route isolation','buildId':config['buildId']}))
+    print(json.dumps({'status':'passed','scope':'HTTP readiness, canonical Petz redirects, isolation headers, WASM, resource integrity, route isolation','buildId':config['buildId']}))
 
 
 if __name__=='__main__':

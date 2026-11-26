@@ -23,10 +23,15 @@ export function createBrowserAdoptionDialogGdi(world,{surface,document}){
  // 41a0a0 without fill, modes 0/1: the control's rectangle inflated by -2 takes the
  // bitmap centred, and a larger bitmap is cropped about its centre. Its BitBlt
  // keeps the rectangle's full width or height; the copy is clipped to the bitmap.
- function drawBitmap(bitmap,hwnd,dc,id,fill=0,mode=0){
+ function drawBitmap(bitmap,hwnd,dc,id,fill=0,mode=0,petPortrait=false){
   if(bitmap===null||bitmap===0)return 0;
   if(fill||(mode!==0&&mode!==1))fail('41a0a0 fill or unsupported stretch mode');
-  const r=controlRect(hwnd,id),heap=call('getNativeRuntimeMemory'),info=heap.registerStackStorage(new Uint8Array(24)),source=call('createCompatibleDC',dc);
+  const r=controlRect(hwnd,id);
+  if(petPortrait){
+   surface.drawPetPortrait(dc,bitmap,r.left+2,r.top+2,r.width-4,r.height-4);
+   return 1;
+  }
+  const heap=call('getNativeRuntimeMemory'),info=heap.registerStackStorage(new Uint8Array(24)),source=call('createCompatibleDC',dc);
   try{
    call('getObjectA',bitmap,24,info);const d=new DataView(info.buffer,info.byteOffset,24),w=d.getInt16(4,true),h=d.getInt16(8,true);
    let left=r.left+2,right=r.right-2,top=r.top+2,bottom=r.bottom-2,sx=0,sy=0;

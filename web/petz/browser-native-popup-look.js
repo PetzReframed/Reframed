@@ -26,6 +26,7 @@
 // at 96 DPI, the classic look of the game's Windows 98-XP target.
 // One CSS pixel is one original screen pixel; text and frames stay crisp and
 // bitmaps scale with image-rendering: pixelated, like the game display.
+import {transparentPetPortrait} from './browser-pet-portrait.js';
 export const CLASSIC_MENU_COLORS=Object.freeze({menu:'#d4d0c8',menuText:'#000000',highlight:'#0a246a',highlightText:'#ffffff',shadow:'#808080',hilight:'#ffffff',darkShadow:'#404040',light:'#d4d0c8',border:'#d4d0c8',male:'#82caff',female:'#f09eb7',runaway:'#ff0000'});
 // SM_CYMENU, SM_CX/CYMENUCHECK, the average menu character width Windows adds
 // twice to an owner-drawn item, the separator (SM_CYMENUSIZE/2) and string row
@@ -184,7 +185,7 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=
    if(source.itemData&4){const sex=part(r,'sex',()=>css(box(doc.createElement('span'),0,top-1,M.cxMenuCheck+1,M.cyMenuCheck+2),{pointerEvents:'none'}));sex.dataset.menuSex=source.itemData&2?'female':'male';sex.style.background=source.itemData&2?C.female:C.male;}
    const icon=image(source.uncheckedBitmap);
    if(icon){const variant=disabled&&!selected?'emboss':selected?'and-highlight':'and-menu';bitmapPart(r,'icon','menuIcon',variant,()=>variant==='emboss'?embossed(icon):{width:icon.width,height:icon.height,data:andWith(icon,selected?C.highlight:C.menu)},0,top);}
-   const picture=image(source.checkedBitmap),left=picture?pictureLeft(W,picture.width):0;if(selected&&picture)bitmapPart(r,'picture','menuPicture',`copy:${left}`,()=>picture,left,M.cyMenu);else hidePart(r,'picture');
+   const picture=image(source.checkedBitmap),left=picture?pictureLeft(W,picture.width):0;if(selected&&picture)bitmapPart(r,'picture','menuPicture',`copy:${left}`,()=>source.itemData&4?transparentPetPortrait(picture):picture,left,M.cyMenu);else hidePart(r,'picture');
    labelAt(r,M.cxMenuCheck+3,disabled&&!selected?0:((M.cyMenu-M.textHeight)/2)|0,selected,disabled,CLASSIC_MENU_FONTS.gui);
    if(selected&&disabled)dither(r,'dither',0,W,H);else hidePart(r,'dither');
    const stamp=selected&&(source.itemData&1)?image(runawayBitmap()):null;

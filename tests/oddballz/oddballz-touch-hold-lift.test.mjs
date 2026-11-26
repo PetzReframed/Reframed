@@ -26,7 +26,7 @@ function timers(){
 }
 // A hatched creature out on the floor: its rectangle is (100,100)-(140,140), ball 36 (the pickup square's middle) is
 // at (107,103) and ball 0 at (130,130), each five pixels in radius; every other ball is at the corner (100,100).
-function fixture({withTimers=true}={}){
+function fixture({withTimers=true,documentHooks}={}){
  const random={next:()=>100},stage={width:640,height:480};
  const cat=states.createOddballzCat(),sprite=createOddballzScriptSprite(random),state=new Int16Array(0x5cc);
  state[7]=100;state[21]=256;
@@ -56,7 +56,8 @@ function fixture({withTimers=true}={}){
  const canvas=Object.assign(target(),{dataset:{},getBoundingClientRect:()=>({left:0,top:0,width:stage.width,height:stage.height})});
  canvas.setPointerCapture=id=>captures.add(id);canvas.hasPointerCapture=id=>captures.has(id);
  canvas.releasePointerCapture=id=>{assert.ok(captures.delete(id),'only a held capture is released');canvas.emit('lostpointercapture',{pointerType:'touch',pointerId:id});};
- const win=withTimers?Object.assign(target(),{setTimeout:clock.setTimeout}):target(),doc=Object.assign(target(),{getElementById:()=>null});
+ const win=withTimers?Object.assign(target(),{setTimeout:clock.setTimeout}):target();
+ const doc=Object.assign(target(),{getElementById:()=>null},documentHooks);
  page.bindOddballzPlaypenPointer({canvas,playpen:{pointer,world:w},doc,win});
  const touch=(type,values={})=>canvas.emit(type,{pointerType:'touch',pointerId:1,...values});
  // One update of the game's input: the buttons are sampled, then the Cat's pointer dispatcher runs.
@@ -90,6 +91,26 @@ test('a finger held still on a creature lifts it after the hold time, with no po
  f.update();assert.deepEqual([f.shell.left[0],f.shell.right[0],f.shell.x[0],f.shell.y[0]],[0,0,60,50],'the right button is released where the finger lifted');
  f.touch('pointerdown',{pointerId:2,clientX:400,clientY:200,timeStamp:1900});
  assert.deepEqual(f.buttons(),[1,0],'the next touch is an ordinary left press');
+});
+
+test('a stationary hold cannot lift the creature through modeless Help',()=>{
+ let helpOpen=false,covered=true;
+ const article={closest:selector=>selector.includes('[data-help-viewer]')?article:null};
+ const f=pressed({documentHooks:{
+  querySelector:selector=>helpOpen&&selector.includes('[data-help-viewer]')?article:null,
+  elementFromPoint:(x,y)=>helpOpen&&covered&&x===107&&y===103?article:null
+ }});
+ f.clock.run(HOLD-1);
+ helpOpen=true;
+ f.clock.run(1);f.update(2);
+ assert.deepEqual([f.shell.left[0],f.shell.right[0],f.cat.field7e53,f.cat.held],[1,0,1,0]);
+ f.touch('pointerup',{timeStamp:1600});f.update();
+ assert.deepEqual([f.w.held,f.cat.field7e53],[0,0]);
+
+ covered=false;
+ f.touch('pointerdown',{pointerId:2,timeStamp:1800});f.update();
+ f.clock.run(HOLD);f.update(2);
+ assert.equal(f.lifted(),true,'modeless Help leaves an exposed part of the playpen interactive');
 });
 
 test('a few pixels of finger jitter and a contextmenu event during the hold still lift the creature',()=>{

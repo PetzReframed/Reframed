@@ -1,7 +1,11 @@
 import {oddballzCreatureBallPoint,oddballzCreaturePickupDiameter} from './creature.js';
+import {playOddballzPhysicalSound,prepareOddballzPhysicalSound,stopOddballzPhysicalSound} from './physical-owner.js';
+import {oddballzOfType} from './units.js';
 
 export const ODDBALLZ_MAGNETIC_TARGETS=Object.freeze([16,17,20,21,25]);
-const roll=w=>(w.random.next()<<16>>16)%101;
+const fieldTargets=[14,16,17,19,20,21,22,23,24,25,27,29];
+const word=value=>value<<16>>16;
+const roll=w=>word(w.random.next())%101;
 
 export function oddballzMagneticToyAvailable(w,type){
  const holder=()=>w.resolveSprite(type).holder;
@@ -10,6 +14,46 @@ export function oddballzMagneticToyAvailable(w,type){
 export function oddballzMagneticCatReach(w){
  const {cat}=w;
  return {point:oddballzCreatureBallPoint(cat.being,2,{...cat.rect}),radius:oddballzCreaturePickupDiameter(cat.being,2)/2+10};
+}
+
+// 10e0:7434, called from 10c0:28a9 before the Cat's hand and state handlers.
+// Its owner's body supplies the centre even after the Gravitron is hidden.
+export function tickOddballzSwallowedMagnetField(w){
+ if(!w.magnet)return;
+ const {cat}=w,magnet=w.copiedToys?w.resolveSprite(18):w.magnet;
+ if(magnet?.holder!==cat)return;
+ const point=oddballzCreatureBallPoint(cat.being,2,{...cat.rect});
+ const radius=oddballzCreaturePickupDiameter(cat.being,2)/2;
+ let active=false;
+ for(const type of fieldTargets)for(const target of oddballzOfType(w,type,w.resolveSprite(type))){
+  if(target?.holder!==null)continue;
+  const dx=target.middle.x-point.x,dy=target.middle.y-point.y;
+  const distance=Math.sqrt(Math.fround(dx*dx+dy*dy));
+  if(distance===0||distance>=400)continue;
+  const coefficient=target.field7f45;
+  let speed=Math.min(100,100/(distance/16))*coefficient;
+  if(coefficient>=0)speed=Math.min(speed,distance-radius);
+  const angle=Math.atan2(word(dy),word(dx))-3.14159265358979;
+  const quiet=speed>-1&&speed<1;
+  Object.assign(target.push,{active:1,speed:quiet?0:speed,angle:quiet?0:angle});
+  active=true;
+ }
+ if(active){
+  if(!cat.field9729){
+   cat.field9729=1;cat.field972b=30;
+   playOddballzPhysicalSound(magnet,70,w.shell);
+  }
+ }else{
+  if(!cat.field9729)return;
+  cat.field972b=word(cat.field972b-1);
+  if(cat.field972b<1){
+   cat.field9729=0;
+   stopOddballzPhysicalSound(magnet);
+   return;
+  }
+ }
+ magnet.sound.clear();
+ magnet.sound.enqueueIndexed(prepareOddballzPhysicalSound(magnet,71));
 }
 
 // 1138:0052. +963f is a fixed array. A new scan replaces only the used

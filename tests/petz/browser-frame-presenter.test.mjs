@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createBrowserFramePresenter} from '../../web/petz/browser-frame-presenter.js';
+import {createBrowserFrameDisplay} from '../../web/petz/browser-frame-display.js';
+import {createBrowserFrameProducer} from '../../web/petz/browser-frame-producer.js';
 import {createBrowserBallzPoseLink} from '../../web/petz/browser-ballz-pose-link.js';
 
 function fixture(){
@@ -29,6 +31,113 @@ test('unbound and unknown backings are never presented',()=>{
  presenter.invalidate(backing);assert.equal(run(),0);assert.equal(visible.draws.length,0);
  assert.throws(()=>{presenter.bind(backing,visible);presenter.bind(backing,visible);},/already bound/);
  assert.throws(()=>createBrowserFramePresenter({}),/requestAnimationFrame/);
+});
+
+test('a backing dirtied during the visible draw is presented on the following animation frame',()=>{
+ const {view,canvas,run}=fixture(),presenter=createBrowserFramePresenter(view),source=canvas(3,2),visible=canvas(3,2);
+ let draws=0;
+ visible.getContext('2d').drawImage=()=>{if(++draws===1)presenter.invalidate(source);};
+ presenter.bind(source,visible);
+ try{
+  run();assert.equal(draws,1);assert.equal(presenter.unshown(),true);
+  run();assert.equal(draws,2);assert.equal(presenter.unshown(),false);
+ }finally{presenter.dispose();}
+});
+
+test('submitting a replacement while drawing a bitmap preserves it and closes each source once',()=>{
+ const {view,canvas,run}=fixture();view.performance={now:()=>0};
+ const presenter=createBrowserFramePresenter(view),visible=canvas(3,2),draws=[],closed=[];
+ const first={width:3,height:2,close:()=>closed.push(1)},second={width:3,height:2,close:()=>closed.push(2)};
+ visible.getContext('2d').drawImage=source=>{draws.push(source);if(source===first)presenter.submit(visible,second);};
+ try{
+  presenter.submit(visible,first);run();assert.deepEqual(draws,[first]);assert.deepEqual(closed,[1]);
+  run();assert.deepEqual(draws,[first,second]);assert.deepEqual(closed,[1,2]);
+ }finally{presenter.dispose();}
+});
+
+test('retiring another queued canvas during a draw closes its bitmap and defers a new canvas',()=>{
+ const {view,canvas,run}=fixture();view.performance={now:()=>0};
+ const presenter=createBrowserFramePresenter(view),first=canvas(2,2),retired=canvas(2,2),added=canvas(2,2);
+ const drawn=[],closed=[],source=id=>({width:2,height:2,close:()=>closed.push(id)});
+ first.getContext('2d').drawImage=()=>{
+  drawn.push(1);
+  presenter.retire(retired);presenter.submit(added,source(3));
+ };
+ retired.getContext('2d').drawImage=()=>drawn.push(2);
+ added.getContext('2d').drawImage=()=>drawn.push(3);
+ try{
+  presenter.submit(first,source(1));presenter.submit(retired,source(2));
+  run();assert.deepEqual(drawn,[1]);assert.deepEqual(closed,[2,1]);
+  run();assert.deepEqual(drawn,[1,3]);assert.deepEqual(closed,[2,1,3]);
+ }finally{presenter.dispose();}
+});
+
+test('two visible canvases reuse and empty the draw-key array after each presentation',()=>{
+ const {view,canvas,run}=fixture(),presenter=createBrowserFramePresenter(view);
+ const first=canvas(2,2),second=canvas(2,2),buffers=new Set();
+ presenter.bind(first,canvas(2,2));presenter.bind(second,canvas(2,2));
+ const push=Array.prototype.push;
+ try{
+  Array.prototype.push=function(...items){
+   if(items.length===1&&(items[0]===first||items[0]===second))buffers.add(this);
+   return Reflect.apply(push,this,items);
+  };
+  run();presenter.invalidate(first);presenter.invalidate(second);run();
+ }finally{Array.prototype.push=push;presenter.dispose();}
+ assert.equal(buffers.size,1);
+ assert.equal([...buffers][0].length,0);
+});
+test('a direct redraw preserves a replacement bitmap submitted while releasing the previous bitmap',()=>{
+ const {view,canvas,run}=fixture();view.performance={now:()=>0};
+ const presenter=createBrowserFramePresenter(view),visible=canvas(2,2),backing=canvas(2,2),closed=[];
+ const next={width:2,height:2,close:()=>closed.push('next')};
+ const prior={width:2,height:2,close(){
+  closed.push('prior');
+  if(closed.length===1)presenter.submit(visible,next,null,2);
+ }};
+ try{
+  presenter.bind(backing,visible);run();visible.draws.length=0;
+  presenter.submit(visible,prior,null,1);presenter.invalidate(backing);run();
+  assert.deepEqual(visible.draws.map(draw=>draw.source),[backing,next]);
+  assert.deepEqual(closed,['prior','next']);
+ }finally{presenter.dispose();}
+});
+
+test('queued motion is applied only after its matching bitmap reaches the screen',()=>{
+ const {view,canvas,run}=fixture();view.performance={now:()=>0};
+ view.ImageData=class{constructor(data){this.data=data;}};
+ const presenter=createBrowserFramePresenter(view),visible=canvas(2,2),context=visible.getContext('2d'),seen=[];
+ presenter.setFrameRate(20);
+ const first=canvas(2,2),second=canvas(2,2);
+ const motion={patch:{x:0,y:0,width:1,height:1},base:Uint8ClampedArray.of(33,44,55,255)};
+ context.drawImage=source=>{
+  if(source===first){seen.push('first');presenter.submit(visible,second,motion,2);}
+  else seen.push('second');
+ };
+ context.putImageData=image=>{assert.equal(image.data,motion.base);seen.push('patch');};
+ try{
+  presenter.submit(visible,first,null,1);run();assert.deepEqual(seen,['first']);
+  run();assert.deepEqual(seen,['first','second','patch']);
+ }finally{presenter.dispose();}
+});
+
+for(const action of ['replace','retire'])test(`a bitmap submitted by a close callback survives ${action}`,()=>{
+ const {view,canvas,run}=fixture();view.performance={now:()=>0};
+ const presenter=createBrowserFramePresenter(view),visible=canvas(2,2),closed=[];
+ const source=id=>({width:2,height:2,id,close(){closed.push(id);}});
+ const first=source(1),second=source(2),last=source(3);
+ first.close=()=>{
+  closed.push(1);
+  if(closed.length===1)presenter.submit(visible,last,null,3);
+ };
+ try{
+  presenter.submit(visible,first,null,1);
+  if(action==='replace')presenter.submit(visible,second,null,2);
+  else presenter.retire(visible);
+  run();
+  assert.deepEqual(visible.draws.map(draw=>draw.source.id),[3]);
+  assert.deepEqual(closed,action==='replace'?[1,2,3]:[1,3]);
+ }finally{presenter.dispose();}
 });
 
 test('frame accounting counts one frame per task, presented or skipped, and present intervals',async()=>{
@@ -171,6 +280,24 @@ test('a submitted frame moves its overlays with its in-between phases and passes
  now=3010;presenter.submit(visible,{close(){}},null,5,null);run(3010);assert.equal(element.style.left,'60px','the next frame shows the end of the slide');
 });
 
+test('a Case control submitted during the last phase keeps its replacement placement',()=>{
+ const {view,canvas,frames}=fixture();
+ let now=0;view.performance={now:()=>now};
+ const presenter=createBrowserFramePresenter(view),visible=canvas(4,4);
+ const element={style:{},hidden:true},trigger={style:{}};
+ const next={seq:2,element,styles:[],x:30,y:20,hidden:false};
+ Object.defineProperty(trigger.style,'width',{set(){
+  presenter.submit(visible,canvas(4,4),null,2,[next]);
+ }});
+ try{
+  presenter.submit(visible,canvas(4,4),null,1,[{seq:1,element,x:5,y:8,hidden:false,styles:[[trigger,'width','1px']]}]);
+  now=100;frames.shift().callback(now);
+  frames.shift().callback(now+16);
+  assert.equal(element.style.left,'30px');
+  assert.equal(element.style.top,'20px');
+ }finally{presenter.dispose();}
+});
+
 for(const fps of [40,60])test(`two moving Case controls stay aligned and remain visible across replacement at ${fps} FPS`,()=>{
  const {view,canvas,frames}=fixture();let now=1000;view.performance={now:()=>now};
  const presenter=createBrowserFramePresenter(view),visible=canvas(40,40);
@@ -221,6 +348,26 @@ test('dispose releases queued presentation and GPU ownership once, without closi
  assert.equal(lateClosed,1);assert.equal(run(),0);assert.equal(gpuCanvases,1);assert.equal(visible.draws.length,draws);assert.equal(after,0);assert.deepEqual(element,{style:{},hidden:true});
 });
 
+test('main-thread bitmap failures follow the current window and publication',async()=>{
+ const {view,canvas}=fixture(),rejects=[],snapshots=[];
+ view.performance={now:()=>0};
+ view.createImageBitmap=()=>new Promise((_resolve,reject)=>rejects.push(reject));
+ const presenter=createBrowserFrameDisplay(view,{},options=>createBrowserFrameProducer({...options,
+  snapshot(...args){const task=options.snapshot(...args);snapshots.push(task);return task;},
+ }));
+ const backing=canvas(4,4),visible=canvas(4,4),failure=new Error('could not read bitmap');
+ try{
+  presenter.bind(backing,visible);presenter.motion({});presenter.invalidate(backing);await Promise.resolve();
+  presenter.invalidate(backing);await Promise.resolve();
+  rejects[0](failure);await snapshots[0];
+  rejects[1](failure);await assert.rejects(snapshots[1],error=>error===failure);
+  assert.equal(presenter.unshown(),false,'the failed publication has released its slot');
+  presenter.invalidate(backing);await Promise.resolve();
+  presenter.dispose();rejects[2](failure);await snapshots[2];
+  assert.equal(presenter.pending(),0);
+ }finally{presenter.dispose();}
+});
+
 test('dispose invalidates a real producer snapshot and closes its bitmap when it eventually resolves',async()=>{
  const {view,canvas,frames}=fixture();view.performance={now:()=>0};
  let resolveBitmap,closed=0;view.createImageBitmap=()=>new Promise(resolve=>{resolveBitmap=resolve;});
@@ -235,12 +382,12 @@ test('dispose invalidates a real producer snapshot and closes its bitmap when it
 test('dispose unbinds the lazy producer and stops only its own requested pose worker',()=>{
  // Exercise the actual presenter and pose-link lifecycle with a tiny producer:
  // native pose capture and worker scheduling thresholds are tested separately.
- const source=readFileSync(new URL('../../web/petz/browser-frame-presenter.js',import.meta.url),'utf8');
- const body=source.slice(source.indexOf('export function createBrowserFramePresenter')).replace('export function','function');
+ const source=readFileSync(new URL('../../web/petz/browser-frame-display.js',import.meta.url),'utf8');
+ const body=source.slice(source.indexOf('export function createBrowserFrameDisplay')).replace('export function','function');
  for(const request of [false,true]){
   const {view,canvas}=fixture();view.performance={now:()=>0};let options,starts=0,stops=0;const bound=new Map(),unbound=[],listeners=new Map();
   const worker={addEventListener(name,fn){const list=listeners.get(name)??[];list.push(fn);listeners.set(name,list);},terminate(){stops++;}};
-  const create=new Function('createBrowserFrameProducer','browserBallzPoseWorkerAllowed','createBrowserBallzPoseLink','createBrowserBallzPoseWorker','browserFramePhases','browserFramePhaseRate',body+';return createBrowserFramePresenter;')(
+  const create=new Function('createBrowserFrameProducer','browserBallzPoseWorkerAllowed','createBrowserBallzPoseLink','createBrowserBallzPoseWorker','browserFramePhases','browserFramePhaseRate',body+';return (view,options)=>createBrowserFrameDisplay(view,options,createBrowserFrameProducer);')(
    value=>{options=value;return{setPaused(value){assert.equal(value,false);},setFrameRate(){},setGameSpeed(){},bind:(backing,visible)=>bound.set(backing,visible),unbind(backing){unbound.push(backing);bound.delete(backing);},motion(){return{};}};},
    ()=>true,createBrowserBallzPoseLink,()=>{starts++;return worker;},()=>[],value=>value);
   const presenter=create(view),backing=canvas(4,4),visible=canvas(4,4);presenter.bind(backing,visible);presenter.motion({});
@@ -253,11 +400,11 @@ test('dispose unbinds the lazy producer and stops only its own requested pose wo
 });
 
 test('on the main-thread runtime the pose drawing worker\'s own report of an exception while drawing reaches onRecoveredError',()=>{
- const source=readFileSync(new URL('../../web/petz/browser-frame-presenter.js',import.meta.url),'utf8');
- const body=source.slice(source.indexOf('export function createBrowserFramePresenter')).replace('export function','function');
+ const source=readFileSync(new URL('../../web/petz/browser-frame-display.js',import.meta.url),'utf8');
+ const body=source.slice(source.indexOf('export function createBrowserFrameDisplay')).replace('export function','function');
  const {view,canvas}=fixture();view.performance={now:()=>0};let options;const listeners=new Map(),reported=[];
  const worker={addEventListener(name,fn){const list=listeners.get(name)??[];list.push(fn);listeners.set(name,list);},terminate(){}};
- const create=new Function('createBrowserFrameProducer','browserBallzPoseWorkerAllowed','createBrowserBallzPoseLink','createBrowserBallzPoseWorker','browserFramePhases','browserFramePhaseRate',body+';return createBrowserFramePresenter;')(
+ const create=new Function('createBrowserFrameProducer','browserBallzPoseWorkerAllowed','createBrowserBallzPoseLink','createBrowserBallzPoseWorker','browserFramePhases','browserFramePhaseRate',body+';return (view,options)=>createBrowserFrameDisplay(view,options,createBrowserFrameProducer);')(
   value=>{options=value;return{setPaused(){},setFrameRate(){},setGameSpeed(){},bind(){},unbind(){},motion(){return{};}};},
   ()=>true,createBrowserBallzPoseLink,()=>worker,()=>[],value=>value);
  const presenter=create(view,{onRecoveredError:(error,where)=>reported.push([error.name,error.message,where])});presenter.bind(canvas(4,4),canvas(4,4));presenter.motion({});

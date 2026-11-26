@@ -96,7 +96,9 @@ test('worker producer snapshots retain binding ownership across unbind and rebin
  }finally{presenter.unbind(backing);globalThis.createImageBitmap=original;}
 });
 
-test('attached worker canvases transfer each current repaint and close an older bitmap that finishes late',async()=>{
+test('attached worker canvases transfer each current repaint and close an older bitmap that finishes late',async t=>{
+ const tasks=[],enqueue=globalThis.queueMicrotask;
+ t.mock.method(globalThis,'queueMicrotask',callback=>{tasks.push(callback);enqueue(callback);});
  const original=globalThis.createImageBitmap,pending=[],sent=[];
  globalThis.createImageBitmap=()=>new Promise(resolve=>{
   const image={id:pending.length,closes:0,close(){this.closes++;}};
@@ -109,6 +111,7 @@ test('attached worker canvases transfer each current repaint and close an older 
  try{
   a[REMOTE_ATTACH]();b[REMOTE_ATTACH]();
   await paint(a);await paint(a);await paint(a);await paint(b);
+  assert.equal(tasks.length,4);assert.equal(tasks[0],tasks[1]);assert.equal(tasks[1],tasks[2]);assert.notEqual(tasks[2],tasks[3]);
   await finish(0);await finish(2);await finish(3);await finish(1);
   assert.deepEqual(sent,[[a,0,false],[a,2,false],[b,3,false]]);
   assert.deepEqual(pending.map(p=>p.image.closes),[0,1,0,0]);
@@ -173,4 +176,54 @@ test('20 FPS worker background repaints retain one unobserved display mapping ac
   const nextSource={};presenter.invalidate(backing,{...blit,source:nextSource});
   assert.equal(capture.offset(backing).source,nextSource);assert.equal(replacement.source,source);
  }finally{Map.prototype.set=set;presenter.unbind(backing);globalThis.createImageBitmap=original;}
+});
+
+function controllableBitmapRequests(requests){
+ return ()=>{
+  const request={};
+  const bitmap=new Promise((resolve,reject)=>Object.assign(request,{resolve,reject}));
+  requests.push(request);
+  return {then(...handlers){
+   request.result=bitmap.then(...handlers);
+   return request.result;
+  }};
+ };
+}
+
+test('a failed worker bitmap only reports an error while its frame is still eligible for display',async()=>{
+ const original=globalThis.createImageBitmap,requests=[],sent=[];
+ globalThis.createImageBitmap=controllableBitmapRequests(requests);
+
+ const canvases=createBrowserWorkerCanvases({send:(_visible,image)=>sent.push(image)});
+ const backing=canvases.wrap({}),visible=canvases.wrap({}),presenter=canvases.presenter();
+ const error=new Error('bitmap unavailable');
+ try{
+  presenter.setFrameRate(20);presenter.bind(backing,visible);await Promise.resolve();
+  presenter.invalidate(backing);await Promise.resolve();
+  requests[1].resolve('newer bitmap');await requests[1].result;
+  requests[0].reject(error);await requests[0].result;
+  presenter.invalidate(backing);await Promise.resolve();
+  presenter.unbind(backing);presenter.bind(backing,visible);await Promise.resolve();
+  requests[2].reject(error);await requests[2].result;
+  requests[3].reject(error);
+  await assert.rejects(requests[3].result,value=>value===error);
+  assert.deepEqual(sent,['newer bitmap']);
+ }finally{presenter.unbind(backing);globalThis.createImageBitmap=original;}
+});
+
+test('an attached canvas ignores late bitmap failures only after a newer paint is delivered on that canvas',async()=>{
+ const original=globalThis.createImageBitmap,requests=[],sent=[];
+ globalThis.createImageBitmap=controllableBitmapRequests(requests);
+ const canvases=createBrowserWorkerCanvases({send:(_canvas,image)=>sent.push(image)});
+ const a=canvases.wrap({}),b=canvases.wrap({});
+ const paint=async canvas=>{canvas.getContext('2d').fillRect(0,0,1,1);await Promise.resolve();};
+ const error=new Error('attached canvas bitmap failed');
+ try{
+  a[REMOTE_ATTACH]();b[REMOTE_ATTACH]();
+  await paint(a);await paint(b);await paint(a);
+  requests[2].resolve('newest');await requests[2].result;
+  requests[0].reject(error);await requests[0].result;
+  requests[1].reject(error);await assert.rejects(requests[1].result,value=>value===error);
+  assert.deepEqual(sent,['newest']);
+ }finally{globalThis.createImageBitmap=original;}
 });

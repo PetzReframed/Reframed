@@ -61,6 +61,15 @@ fixture verifies that URL rewriting keeps the entry marker. The steps `bootstrap
 with blocked analytics and extension errors shows no alert, and a real syntax or download failure of the entry
 still shows the message with the diagnostics link. No game assets are loaded in these steps.
 
+The source-only PR browser job runs these checks together with the diagnostics report and twelve required-capability
+refusals. It serves the canonical `/petz/` page through the normal handler with empty asset paths. Each refusal
+must occur before a request for the native application manifest or packets. Run
+`python -m tests.petz.check_browser_capabilities --browser chromium --source-only` to select this scope.
+
+The `runtime-handoff` case verifies the diagnostics verdict and actual worker creation for main-thread fallback and
+for worker startup without `Atomics.waitAsync`. Both paths reach the first native manifest request and report the
+source-only server’s missing-resource response. The full engine probes still verify that both paths reach gameplay.
+
 ## Single-species production startup
 
 `tests/petz/native_species_installation.py` gives a test an installation with only Catz or only Dogz through the
@@ -704,8 +713,8 @@ established.
 
 ### Mobile WebKit check
 
-The production WebKit job (`tests/petz/check_browser_mobile_webkit.py`) uses an iPhone 13 profile to check that the
-game starts without allocating cursor images on touch-only hardware. A separate fine-pointer context in the same
+The production WebKit job (`tests/petz/check_browser_mobile_webkit.py`) opens `/petz/` in an iPhone 13 profile and
+checks that the game starts without allocating cursor images on touch-only hardware. A separate fine-pointer context in the same
 browser reads the cursor packet served by the container and verifies its PNG hashes against the original frame
 manifest; it applies petting frames 20, 21 and 22 and compares the decoded pixels and CSS hotspots. The start-up
 probe observes PNG allocations owned by the page; when automatic selection uses a worker, a separate main-runtime
@@ -762,7 +771,8 @@ uses offline mode alone because
 
 ## Production-route browser startup
 
-`deploy/check_browser.py` checks a running production URL without owning its server and without fixture routes.
+`deploy/check_browser.py` takes a running production origin and opens `/petz/` or `/petz/?runtime=main`.
+It uses the production server and public game routes.
 
 ```sh
 python -X utf8 deploy/check_browser.py --url http://127.0.0.1:8000 --runtime worker --out <new folder>

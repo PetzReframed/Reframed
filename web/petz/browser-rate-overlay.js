@@ -27,9 +27,11 @@ export function createBrowserRateOverlay({container,counters,interval=500}){
  const doc=container?.ownerDocument,view=doc?.defaultView;
  if(!view||typeof counters!=='function')throw TypeError('Rate overlay requires a DOM container and counters.');
  let element=null,text=null,timer=0,samples=[];
- const rate=key=>{const a=samples[0],b=samples.at(-1);return b!==a&&Number.isFinite(a[key])&&Number.isFinite(b[key])?String(Math.max(0,Math.round((b[key]-a[key])*1000/(b.t-a.t)))):'–';};
+ const rate=key=>{const a=samples[0],b=samples.at(-1);return b.t>a.t&&Number.isFinite(a[key])&&Number.isFinite(b[key])?String(Math.max(0,Math.round((b[key]-a[key])*1000/(b.t-a.t)))):'–';};
  function sample(){
-  const {frames=null,ticks=null,note=''}=counters()??{};samples.push({t:view.performance.now(),frames,ticks});if(samples.length>3)samples.shift();
+  const {frames=null,ticks=null,note=''}=counters()??{};
+  const t=view.performance.now(),entry=samples.length===3?samples.shift():{};
+  entry.t=t;entry.frames=frames;entry.ticks=ticks;samples.push(entry);
   const label=`FPS ${rate('frames')}  TPS ${rate('ticks')}`+(note?`  ${note}`:'');
   if(text.nodeValue!==label)text.nodeValue=label;
  }

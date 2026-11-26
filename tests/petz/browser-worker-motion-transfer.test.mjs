@@ -20,6 +20,28 @@ test('native-rate bitmap-only worker frames transfer independently without alloc
  assert.equal(sets,0,'a native bitmap is the only transferable on these frames');
 });
 
+test('small motion transfers deduplicate shared views and larger frames index their planes once',()=>{
+ for(const layerCount of [1,4]){
+  const bitmap=new ArrayBuffer(1),base=Uint8Array.of(10),owner=Uint16Array.of(20);
+  const layers=Array.from({length:layerCount},(_,i)=>({
+   mask:Uint8Array.of(i),color:Uint8Array.of(i+1),under:i===0?base.subarray():Uint8Array.of(i+2),
+  }));
+  const motion={base,patch:{owner,layers}};
+  const NativeSet=globalThis.Set;
+  let allocations=0,transfers;
+  try{
+   globalThis.Set=class extends NativeSet{constructor(values){super(values);allocations++;}};
+   transfers=browserFrameTransfers(bitmap,motion);
+  }finally{globalThis.Set=NativeSet;}
+  const expected=[bitmap,base.buffer,owner.buffer,...layers.flatMap(l=>[l.mask.buffer,l.color.buffer,l.under.buffer])];
+  assert.deepEqual(transfers,[...new NativeSet(expected)]);
+  assert.equal(allocations,layerCount===1?0:1);
+  const cloned=structuredClone(motion,{transfer:transfers});
+  assert.equal(cloned.base.buffer,cloned.patch.layers[0].under.buffer);
+  assert.equal(cloned.patch.layers.at(-1).color[0],layerCount);
+ }
+});
+
 // Static paint owns pixels even though it needs no transported layer buffers.
 for(const mode of ['js','scalar','simd'])test(`static foreground retains occlusion without layer payload (${mode})`,async()=>{
  const wasm=mode==='js'?null:await createNativeWasmKernels({simd:mode==='simd'});

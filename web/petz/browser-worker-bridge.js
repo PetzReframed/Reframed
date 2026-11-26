@@ -10,8 +10,17 @@ import {createBrowserRemoteAudioContext} from './browser-remote-audio.js';
 export function browserFrameTransfers(bitmap,motion){
  const transfers=[bitmap];
  if(!motion)return transfers;
- const seen=new Set(transfers);
- const add=view=>{const buffer=view?.buffer;if(buffer instanceof ArrayBuffer&&!seen.has(buffer)){seen.add(buffer);transfers.push(buffer);}};
+ // A bitmap, base, owner plane and one moving layer need at most six entries.
+ // Use the transfer list itself for these frames. Index larger lists once.
+ let seen;
+ const add=view=>{
+  const buffer=view?.buffer;
+  if(!(buffer instanceof ArrayBuffer))return;
+  if(seen?seen.has(buffer):transfers.includes(buffer))return;
+  if(!seen&&transfers.length===6)seen=new Set(transfers);
+  seen?.add(buffer);
+  transfers.push(buffer);
+ };
  add(motion.base);add(motion.patch?.owner);for(const layer of motion.patch?.layers??[]){add(layer.mask);add(layer.color);add(layer.under);}
  return transfers;
 }
@@ -97,7 +106,7 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
   objects,
   container:root('container'),optionStorage:roots.optionStorage===undefined?undefined:cachedOptionStorage(root('optionStorage'),roots.view===undefined?null:root('view')),viewport:root('viewport',{f:1}),
   audioContext:roots.audioContext===undefined?undefined:createBrowserRemoteAudioContext(root('audioContext'),root('audioSound'),{later:objects.later,flush:objects.flush,state:createBrowserRemoteSharedWord(buffer)}),
-  presenter:options=>canvases.presenter(options),
+  presenter:options=>canvases.presenter({...options,clipMotionToBitmap:true}),
   flush:()=>objects.flush(),
   // A page-dispatched listener or callback runs as one worker task.
   dispatch(data){try{objects.invoke(data);}catch(error){self.reportError(error);}finally{objects.flush();if(data.e)channel.completeEvent(data.e);}},

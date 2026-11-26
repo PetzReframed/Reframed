@@ -306,6 +306,29 @@ test('the selected egg introduction reads the requested STB row only while Text 
  owner.field7f73=0;owner.showEggTip(world,0);assert.equal(text(),'Starter intro');
 });
 
+test('authored hatch tutorials consistently follow the first creature that is out',()=>{
+ const encoder=new TextEncoder(),table=label=>encoder.encode(`[ODDBALLZ]\r\nstring0=${label} intro\r\nstring1=Starter intro\r\nstring2=${label} follow-up\r\n`);
+ const owner=createOddballzTextTips({defaultSounds:encoder.encode('Sounds root path=S\none\n\n'),tipStrings:new Map()},stage(640));
+ const scene={eggs:[{code:'AA',tray:1,slot:1},{code:'BB',tray:1,slot:2}],
+  eggTipTables:new Map([['AA',table('First')],['BB',table('Second')]])};
+ const first={cat:{holder:'egg'},shell:{eggTray:1,eggSlot:0},scene,retail:true};
+ const second={cat:{holder:null},shell:{eggTray:1,eggSlot:1},scene,retail:true};
+ const text=()=>new TextDecoder().decode(owner.tipBuffer.subarray(0,owner.tipBuffer.indexOf(0)));
+ owner.field7f73=1;owner.field8077=65;
+ first.allUnits=second.allUnits=[first,second];
+ owner.beginEggTutorial(second);
+ assert.deepEqual([text(),owner.field8077],['Second intro',0],'the earlier unit is still in its egg');
+ first.cat.holder=null;owner.beginEggTutorial(first);
+ assert.deepEqual([text(),owner.field8077],['First intro',0]);
+ owner.field8077=140;owner.tick(first);
+ assert.deepEqual([text(),owner.field8077],['First follow-up',141]);
+ owner.beginEggTutorial(second);
+ assert.deepEqual([text(),owner.field8077],['First follow-up',141],'a later hatch does not restart the tutorial');
+
+ owner.beginEggTutorial({...first,allUnits:[first],retail:false});
+ assert.deepEqual([text(),owner.field8077],['Starter intro',0],'the single-creature Starter Kit resets its own intro');
+});
+
 test('secondary timer reads the selected Walret STB after hatching and uses the retail tutorial cooldown',{
  skip:!existsSync(walretTable)&&'Original Walret tip table unavailable'
 },async()=>{

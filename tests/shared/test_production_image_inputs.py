@@ -89,9 +89,19 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn('    permissions:\n      contents: read\n    uses:', image)
         for word in ('secrets', 'packages', 'concurrency'):
             self.assertNotIn(word, image)
-        self.assertEqual(condition(image), "needs.source.outputs.image == 'true' && !(" + condition(publish) + ')')
+        requires_image = "needs.source.outputs.image == 'true'"
+        trusted_ref = ("github.event_name != 'pull_request' && "
+                       "(github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || "
+                       "startsWith(github.ref, 'refs/tags/v'))")
+        self.assertEqual(condition(image), f'{requires_image} && !({trusted_ref})')
+        self.assertEqual(condition(publish), f'{requires_image} && {trusted_ref}')
         self.assertIn('    outputs:\n      image: ${{ steps.scope.outputs.image }}\n', source)
         self.assertIn('        id: scope\n        run: python3 tools/shared/pr_image_scope.py --event "$GITHUB_EVENT_PATH"\n', source)
+        docker_steps = [step for step in source.split('\n      - ')[1:]
+                        if re.search(r'(?m)^\s*docker (?:compose|build|run)\b', step)]
+        self.assertEqual(len(docker_steps), 1)
+        self.assertIn("\n        if: steps.scope.outputs.image == 'true'\n", docker_steps[0])
+        self.assertRegex(docker_steps[0], r'docker build\b[^\n]*--target\s+runtime\b')
         # The trusted caller publishes the image its own job checked, one publication at a time.
         self.assertIn('uses: ./.github/workflows/game-container.yml\n    with:\n      publish: true\n', publish)
         self.assertIn('    concurrency:\n      group: approved-original-assets-runtime\n      cancel-in-progress: false\n', publish)
@@ -153,7 +163,7 @@ class ImageInputsTests(unittest.TestCase):
         self.assertEqual(sorted(['.github/workflows/game-build.yml', pr_image_scope.IMAGE_WORKFLOW, *pr_image_scope.UNRELATED_WORKFLOWS]),
                          sorted('.github/workflows/' + path.name for path in (ROOT / '.github/workflows').iterdir()))
 
-    def test_pull_request_scope_compares_trees_from_the_merge_base_and_answers_yes_when_unsure(self):
+    def test_image_scope_reports_changed_paths_and_fails_closed_without_comparison(self):
         base, head = 'a' * 40, 'b' * 40
         with tempfile.TemporaryDirectory() as temp:
             event, output = Path(temp) / 'event.json', Path(temp) / 'output'
@@ -168,12 +178,86 @@ class ImageInputsTests(unittest.TestCase):
             self.assertEqual(text, 'image=false\n')
             self.assertEqual(git.call_args.args[0], ['git', 'diff', '--name-only', '--no-renames', '-z', base + '...' + head, '--'])
             self.assertEqual(answer(request, b'tests/shared/test_changelog.py\0web/petz/app.js\0')[0], 'image=true\n')
-            self.assertEqual(answer(request, b'')[0], 'image=true\n')
+            self.assertEqual(answer(request, b'')[0], 'image=false\n')
             self.assertEqual(answer(request, error=subprocess.CalledProcessError(128, 'git'))[0], 'image=true\n')
             text, git = answer({'pull_request': {'base': {'sha': 'main'}, 'head': {'sha': head}}})
             self.assertEqual(text, 'image=true\n'); git.assert_not_called()
-            text, git = answer({'before': base, 'after': head})
-            self.assertEqual(text, 'image=true\n'); git.assert_not_called()
+            push = {'ref': 'refs/heads/main', 'before': base, 'after': head}
+            with mock.patch.object(pr_image_scope, 'image_tests', side_effect=AssertionError('Unexpected test scan')):
+                text, git = answer(push, b'docs/project.md\0')
+            self.assertEqual(text, 'image=false\n')
+            self.assertEqual(git.call_args.args[0], ['git', 'diff', '--name-only', '--no-renames', '-z', base + '..' + head, '--'])
+            self.assertEqual(answer(push, b'docs/project.md\0web/petz/app.js\0')[0], 'image=true\n')
+            self.assertEqual(answer(push, b'')[0], 'image=false\n')
+            self.assertEqual(answer(push, error=subprocess.CalledProcessError(128, 'git'))[0], 'image=true\n')
+            for event_payload in ({'ref': 'main', 'inputs': {}}, dict(push, ref='refs/tags/v1.0.0'),
+                                  dict(push, before='0' * 40), {'before': base, 'after': head}):
+                with self.subTest(event=event_payload):
+                    text, git = answer(event_payload)
+                    self.assertEqual(text, 'image=true\n')
+                    git.assert_not_called()
+
+    def git_history(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        env = {**os.environ, 'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1',
+               'GIT_TERMINAL_PROMPT': '0', 'GIT_AUTHOR_NAME': 'Test', 'GIT_COMMITTER_NAME': 'Test',
+               'GIT_AUTHOR_EMAIL': 'test@example.invalid', 'GIT_COMMITTER_EMAIL': 'test@example.invalid'}
+
+        def git(*args):
+            return subprocess.check_output(['git', *args], cwd=root, env=env, encoding='utf-8',
+                                           stderr=subprocess.PIPE, timeout=15).strip()
+
+        def commit(message, files):
+            for name, content in files.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding='utf-8')
+            git('add', '.')
+            git('commit', '-qm', message, '--allow-empty')
+            return git('rev-parse', 'HEAD')
+
+        git('init', '-q', '--initial-branch=main', '--object-format=sha1')
+        return root, git, commit
+
+    def test_image_scope_compares_real_pull_request_merge_base_and_branch_push_trees(self):
+        root, git, commit = self.git_history()
+        doc = 'docs/project.md'
+        runtime = 'web/petz/app.js'
+        fork = commit('Common ancestor', {doc: 'first\n', runtime: 'original\n'})
+        base = commit('Base branch changes the runtime', {runtime: 'base runtime\n'})
+        git('checkout', '--detach', fork)
+        head = commit('Feature branch changes documentation', {doc: 'feature docs\n'})
+        request = {'pull_request': {'base': {'sha': base}, 'head': {'sha': head}}}
+        push = {'ref': 'refs/heads/main', 'before': base, 'after': head, 'forced': True}
+
+        pr_paths = pr_image_scope.changed_paths(request, root=root)
+        self.assertEqual(pr_paths, [doc])
+        self.assertIsNone(pr_image_scope.affects_image(pr_paths, set()))
+        # A force push also removes the base branch's runtime edit.
+        push_paths = pr_image_scope.changed_paths(push, root=root)
+        self.assertCountEqual(push_paths, [doc, runtime])
+        self.assertEqual(pr_image_scope.affects_image(push_paths, set()), runtime)
+
+    def test_image_scope_compares_real_branch_push_range_and_accepts_empty_tree_diff(self):
+        root, _, commit = self.git_history()
+        doc = 'docs/project.md'
+        runtime = 'web/petz/app.js'
+        before = commit('Published tree', {doc: 'first\n', runtime: 'original\n'})
+        docs_only = commit('Documentation update', {doc: 'first change\n'})
+        commit('Runtime update', {runtime: 'new runtime\n'})
+        tip = commit('Final documentation update', {doc: 'second change\n'})
+        empty = commit('Empty commit', {})
+
+        def paths(first, last):
+            return pr_image_scope.changed_paths({'ref': 'refs/heads/main', 'before': first, 'after': last}, root=root)
+
+        docs_paths = paths(before, docs_only)
+        self.assertEqual(docs_paths, [doc])
+        self.assertIsNone(pr_image_scope.affects_image(docs_paths, set()))
+        mixed_paths = paths(docs_only, tip)
+        self.assertCountEqual(mixed_paths, [doc, runtime])
+        self.assertEqual(pr_image_scope.affects_image(mixed_paths, set()), runtime)
+        self.assertEqual(paths(tip, empty), [])
 
     def test_python_version_is_the_same_in_the_image_and_in_every_workflow(self):
         found = {'Dockerfile': re.findall(r'(?m)^FROM python:(\d+\.\d+)', (ROOT / 'Dockerfile').read_text(encoding='utf-8'))}

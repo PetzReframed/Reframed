@@ -26,6 +26,7 @@ import {resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {nativeAdoptionNameAllows} from './native-adoption-dialogs.js';
 import {createNativePetzProfile} from './native-petz-profile.js';
 import {inspectPetAppearance} from './pet-save.js';
+import {NATIVE_ADOPTED_PET_NAME_MAX} from './native-pet-save-path.js';
 
 // Tools > Editor (port addition): a new pet of a chosen breed, sex and age for the editor, made by the game's own
 // code and given to the editor as the bytes its save would hold. The pet does not join the player's pets: no roster
@@ -201,8 +202,8 @@ export function createBrowserPetEditorTool(world,{drive=null}={}){
  // (native-adoption-dialogs.js): 40e940 trims trailing spaces and refuses an empty name and one the roster has, compared
  // without case; the edit filter 40ea10 never lets \ / : * ? < > | " or & in, and a control character is not typed into
  // an edit box. The port also refuses a character the game's ANSI code page cannot hold exactly, and what the pet storage
- // cannot keep as "<name>.pet" (browser-native-pet-storage.js): more than 236 characters, a device name, a file of that
- // name already in Adopted Petz, which the write would replace. {text, native}: the name, and its ANSI bytes as the
+ // cannot keep as "<name>.pet": a name outside the native save path, a device name, or a file of that name
+ // already in Adopted Petz, which the write would replace. {text, native}: the name, and its ANSI bytes as the
  // game's paths hold them.
  const RESERVED=/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
  function adoptionName(name){
@@ -210,7 +211,7 @@ export function createBrowserPetEditorTool(world,{drive=null}={}){
   if(!given)refuse('nameEmpty');
   const bytes=Uint8Array.from(given,c=>nativeAnsiByte(c.charCodeAt(0)));
   if(bytes.length!==given.length||nativeAnsiText(bytes)!==given||bytes.some(code=>code<0x20||!nativeAdoptionNameAllows(code)))refuse('nameCharacters');
-  if(given.length>236)refuse('nameLong');
+  if(bytes.length>NATIVE_ADOPTED_PET_NAME_MAX)refuse('nameLong',{max:NATIVE_ADOPTED_PET_NAME_MAX});
   if(RESERVED.test(given))refuse('nameReserved');
   const native=String.fromCharCode(...bytes);
   if(namedIndex(given)>=0||exists(adopted(native)))refuse('nameTaken',{name:given});

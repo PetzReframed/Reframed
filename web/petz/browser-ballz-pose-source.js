@@ -141,7 +141,13 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
    for(const copy of copies)bytes.set(copy.view,copy.at);
   }
   const [added,named]=part.learned.upTo;if(p.added.length===added&&p.named.length===named)return;
-  part.learned={added:[...part.learned.added,...p.added.slice(added).map(item=>item.kind==='bits'?item:{...item,bytes:p.byNode.get(item.id).raw.slice()})],named:[...part.learned.named,...p.named.slice(named)],upTo:[p.added.length,p.named.length]};
+  const newCopies=part.learned.added.slice(),newNames=part.learned.named.slice();
+  for(let i=added,end=p.added.length;i<end;i++){
+   const item=p.added[i];
+   newCopies.push(item.kind==='bits'?item:{...item,bytes:p.byNode.get(item.id).raw.slice()});
+  }
+  for(let i=named,end=p.named.length;i<end;i++)newNames.push(p.named[i]);
+  part.learned={added:newCopies,named:newNames,upTo:[p.added.length,p.named.length]};
   part.verify=true;
  }
  // The worker's report for a pet: words and globals its draw could not resolve. Returns what to send back now
@@ -180,10 +186,17 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
  // Reset and expiry release the actor index too: stats(actor) is null for a forgotten source.
  function reset(id){const p=byId.get(id);if(!p)return undefined;p.gone=true;byId.delete(id);if(pets.get(p.actor)===p)pets.delete(p.actor);return p.actor;}
  // Pets that have not been captured for EXPIRY ms: forgotten here, and the caller tells the worker.
- function expired(){
-  if(++sweep&63)return [];
-  const out=[],limit=performance.now()-EXPIRY;for(const [id,p] of byId)if(p.seen<limit){p.gone=true;byId.delete(id);if(pets.get(p.actor)===p)pets.delete(p.actor);out.push(id);}
-  return out;
+ // Pass null on the draw path when only a nonempty list will be consumed.
+ function expired(empty=[]){
+  if(++sweep&63)return empty;
+  let out;
+  const limit=performance.now()-EXPIRY;
+  for(const [id,p] of byId)if(p.seen<limit){
+   p.gone=true;byId.delete(id);
+   if(pets.get(p.actor)===p)pets.delete(p.actor);
+   (out??=[]).push(id);
+  }
+  return out??empty;
  }
  // A job's buffer the worker has finished with is used for a later job.
  function recycle(buffer){if(buffer instanceof ArrayBuffer&&buffer.byteLength&&pool.length<16)pool.push(buffer);}

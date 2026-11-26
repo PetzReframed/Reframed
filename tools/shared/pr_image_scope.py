@@ -1,10 +1,4 @@
-"""Say whether a pull request can change the production image or the checks made on it. Never writes project files.
-
-The image job of game-build.yml runs for a pull request only when this says so (the repository's runner minutes are
-counted). Every changed path counts unless it is known not to reach the image job: a test file that job neither runs
-nor imports, a root document, the documentation, another workflow. With no pull request, or when the comparison cannot
-be made, the answer is yes.
-"""
+"""Decide whether changed paths require production image checks or publication."""
 from __future__ import annotations
 
 import argparse
@@ -23,8 +17,8 @@ UNRELATED = ('.github/dependabot.yml', '.gitignore', '.env.example', 'AGENTS.md'
 # Folders whose files cannot reach it either: the documentation and its wiki converter, which .dockerignore leaves out.
 UNRELATED_FOLDERS = ('docs/', '.github/wiki/')
 UNRELATED_WORKFLOWS = ('.github/workflows/game-runtime-private.yml', '.github/workflows/mods-upgrade.yml',
-                       '.github/workflows/oddballz-playpen.yml', '.github/workflows/reviewed-mod-room.yml',
-                       '.github/workflows/wiki.yml')
+                       '.github/workflows/oddballz-playpen.yml', '.github/workflows/petz-file-backup.yml',
+                       '.github/workflows/reviewed-mod-room.yml', '.github/workflows/wiki.yml')
 
 
 def imported(path, root):
@@ -66,10 +60,12 @@ def image_tests(root=ROOT):
     return found
 
 
-def affects_image(paths, needed_tests):
+def affects_image(paths, needed_tests=None):
     """The first of the changed `paths` that can reach the image job, or None; `needed_tests` is image_tests()."""
     for path in paths:
         if path.startswith('tests/'):
+            if needed_tests is None:
+                needed_tests = image_tests()
             if path in needed_tests:
                 return path
         elif path not in UNRELATED and path not in UNRELATED_WORKFLOWS and not path.startswith(UNRELATED_FOLDERS):
@@ -78,16 +74,22 @@ def affects_image(paths, needed_tests):
 
 
 def changed_paths(event, root=ROOT):
-    """The paths a pull request changes since it left its base branch, or None when the event is not a pull request."""
+    """List changed paths, or return None when a complete image build is required."""
     request = event.get('pull_request')
-    if not request:
+    if request:
+        base, head = request['base']['sha'], request['head']['sha']
+        comparison = '...'
+    elif event.get('ref', '').startswith('refs/heads/') and 'before' in event and 'after' in event:
+        base, head = event['before'], event['after']
+        comparison = '..'
+    else:
+        # Manual builds and release tags must work even when their commit already has an image.
         return None
-    base, head = request['base']['sha'], request['head']['sha']
     for ref in (base, head):
-        if not re.fullmatch(r'[0-9a-f]{40}', ref):
-            raise ValueError('The pull request names no full commit SHA.')
-    # Trees only: no rename detection, so a partial clone fetches no file contents (as tools/shared/check_changelog.py).
-    listing = subprocess.check_output(['git', 'diff', '--name-only', '--no-renames', '-z', base + '...' + head, '--'], cwd=root)
+        if not re.fullmatch(r'[0-9a-f]{40}', ref) or ref == '0' * 40:
+            return None
+    # Compare trees only, including both paths of a move, without requesting file blobs.
+    listing = subprocess.check_output(['git', 'diff', '--name-only', '--no-renames', '-z', base + comparison + head, '--'], cwd=root)
     return [path for path in listing.decode('utf-8').split('\0') if path]
 
 
@@ -97,11 +99,11 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         paths = changed_paths(json.loads(args.event.read_text(encoding='utf-8')))
-        if paths:
-            path = affects_image(paths, image_tests())
-            reason = path and 'the pull request changes ' + path
+        if paths is None:
+            reason = 'no comparable change range for this event'
         else:
-            reason = 'not a pull request' if paths is None else 'no changed path was listed'
+            path = affects_image(paths)
+            reason = path and 'changed image input or check: ' + path
     except (OSError, ValueError, KeyError, TypeError, SyntaxError, subprocess.CalledProcessError) as error:
         reason = f'the comparison failed ({error})'
     print(f'Image checks needed: {reason}.' if reason else f'Image checks skipped: none of the {len(paths)} changed paths reaches the image job.')

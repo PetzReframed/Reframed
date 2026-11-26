@@ -1,9 +1,20 @@
-import { inspectPetHeader, readPetHeader, PET_HEADER_BYTES, inspectPetState, readPetState, PET_STATE_BYTES,
-  inspectPetAppearance, readPetAppearance, inspectPetBehavior, readPetBehavior,
-  inspectPetAssociations, readPetAssociations, patchPetLnz, replacePetLnz, PET_INSPECTION_MAX_BYTES } from "/petz/pet-save.js";
-import { PetDocument, DOCUMENT_HISTORY_MAX_BYTES, DOCUMENT_HISTORY_MAX_STEPS } from "/petz/pet-document.js";
-import { lookupSpriteAffinity } from "/petz/sprite-relationships.js";
 import { ADOPTION_NAMES } from "./test-pets.js";
+
+const runningInNode = typeof process !== "undefined" && Boolean(process.versions?.node);
+const petzModules = new URL(runningInNode ? "../../web/petz/" : "/petz/", import.meta.url);
+const [
+  { inspectPetHeader, readPetHeader, PET_HEADER_BYTES, inspectPetState, readPetState, PET_STATE_BYTES,
+    inspectPetAppearance, readPetAppearance, inspectPetBehavior, readPetBehavior,
+    inspectPetAssociations, readPetAssociations, patchPetLnz, replacePetLnz, PET_INSPECTION_MAX_BYTES },
+  { PetDocument, DOCUMENT_HISTORY_MAX_BYTES, DOCUMENT_HISTORY_MAX_STEPS },
+  { lookupSpriteAffinity },
+] = await Promise.all([
+  import(new URL("pet-save.js", petzModules)),
+  import(new URL("pet-document.js", petzModules)),
+  import(new URL("sprite-relationships.js", petzModules)),
+]);
+const test = runningInNode ? (await import("node:test")).test : browserTest;
+
 // The synthetic pet is named by the role adopted (tests/petz/test-pets.js).
 const PET = ADOPTION_NAMES.adopted;
 
@@ -33,7 +44,7 @@ function fixture() {
   bytes.set(Array.from({ length: 16 }, (_, i) => i), 0x320);
   return seal(bytes);
 }
-async function test(name, work) {
+async function browserTest(name, work) {
   try { await work(); results.push(`PASS ${name}`); }
   catch (cause) { results.push(`FAIL ${name}: ${cause.message}`); }
 }
@@ -1135,6 +1146,8 @@ await test("deterministic mixed document operations match a full-snapshot histor
   }
 });
 
-const failed = results.filter(line => line.startsWith("FAIL")).length;
-document.getElementById("results").textContent = [...results, "", `${results.length - failed} passed; ${failed} failed`].join("\n");
-document.body.dataset.testStatus = failed ? "failed" : "passed";
+if (!runningInNode) {
+  const failed = results.filter(line => line.startsWith("FAIL")).length;
+  document.getElementById("results").textContent = [...results, "", `${results.length - failed} passed; ${failed} failed`].join("\n");
+  document.body.dataset.testStatus = failed ? "failed" : "passed";
+}

@@ -86,6 +86,7 @@ class ValidationTests(unittest.TestCase):
                       'https://', 'https:///', 'https:reframed.example', 'https://reframed.example//',
                       # A path prefix is refused: the game is served from the root of its host.
                       'https://reframed.example/game', 'https://reframed.example/game/', 'https://reframed.example/index.html',
+                      'https://reframed.example/petz/',
                       'https://user@reframed.example', 'https://user:secret@reframed.example', 'https://reframed.example?x=1',
                       'https://reframed.example/?x=1', 'https://reframed.example#top', 'https://reframed.example/#top',
                       'https://reframed.example:0', 'https://reframed.example:65536', 'https://reframed.example:', 'https://reframed.example:port',
@@ -113,15 +114,15 @@ class EntryPageTests(unittest.TestCase):
         newline = b'\r\n' if b'\r\n' in html else b'\n'
         relative = b'<meta property="og:image" content="/icons/icon-512.png">'
         self.assertEqual(html.count(relative), 1)
-        expected = html.replace(relative, b'<meta property="og:url" content="https://reframed.example/">' + newline
+        expected = html.replace(relative, b'<meta property="og:url" content="https://reframed.example/petz/">' + newline
                                 + b'  <meta property="og:image" content="https://reframed.example/icons/icon-512.png">')
-        page = with_public_url(html, PUBLIC)
+        page = with_public_url(html, PUBLIC, '/petz/')
         self.assertEqual(page, expected)
-        self.assertEqual(preview(page), {**preview(html), 'og:url': 'https://reframed.example/',
+        self.assertEqual(preview(page), {**preview(html), 'og:url': 'https://reframed.example/petz/',
                                          'og:image': 'https://reframed.example/icons/icon-512.png'})
         # The same on a checkout with the other line ending (the image has LF, a Windows working copy CRLF).
         other = html.replace(b'\r\n', b'\n') if newline == b'\r\n' else html.replace(b'\n', b'\r\n')
-        self.assertEqual(with_public_url(other, PUBLIC), expected.replace(b'\r\n', b'\n') if newline == b'\r\n' else expected.replace(b'\n', b'\r\n'))
+        self.assertEqual(with_public_url(other, PUBLIC, '/petz/'), expected.replace(b'\r\n', b'\n') if newline == b'\r\n' else expected.replace(b'\n', b'\r\n'))
 
     def test_only_site_relative_pictures_change_and_og_url_is_added_once(self):
         html = (b'<head>\n <meta property="og:image" content="/a.png">\n <meta property="og:image:width" content="512">\n'
@@ -169,7 +170,7 @@ class Served(unittest.TestCase):
             server.server_close()
             thread.join(3)
         self.addCleanup(close)
-        def get(path='/', **headers):
+        def get(path='/petz/', **headers):
             connection = HTTPConnection('127.0.0.1', server.server_port, timeout=5)
             try:
                 connection.request('GET', path, headers=headers)
@@ -193,18 +194,18 @@ class DevelopmentServerTests(Served):
 
     def test_unset_serves_the_file_and_set_serves_full_addresses(self):
         get = self.serve(self.base(self.web, ''))
-        for path in ('/', '/?runtime=main'):
+        for path in ('/petz/', '/petz/?runtime=main'):
             status, headers, body = get(path, **{'Host': 'internal-name:8081'})
             self.assertEqual((status, body, headers['Cache-Control']), (200, self.html, 'no-store'))
         get = self.serve(self.base(self.web, PUBLIC))
-        for path in ('/', '/?runtime=main'):
+        for path in ('/petz/', '/petz/?runtime=main'):
             # The address never comes from the request.
             status, headers, body = get(path, **{'Host': 'internal-name:8081', 'X-Forwarded-Host': 'attacker.example'})
-            self.assertEqual((status, body, headers['Cache-Control']), (200, with_public_url(self.html, PUBLIC), 'no-store'))
+            self.assertEqual((status, body, headers['Cache-Control']), (200, with_public_url(self.html, PUBLIC, '/petz/'), 'no-store'))
             self.assertEqual(headers['Content-Type'], 'text/html; charset=utf-8')
             self.assertEqual(int(headers['Content-Length']), len(body))
         self.assertEqual((preview(body)['og:url'], preview(body)['og:image']),
-                         ('https://reframed.example/', 'https://reframed.example/icons/icon-512.png'))
+                         ('https://reframed.example/petz/', 'https://reframed.example/icons/icon-512.png'))
         self.assertNotIn(b'internal-name', body)
         self.assertNotIn(b'attacker.example', body)
         self.assertEqual(get('/petz/app.js')[2], self.script)
@@ -212,7 +213,7 @@ class DevelopmentServerTests(Served):
     def test_the_setting_is_read_and_checked_when_the_handler_is_made(self):
         with patch.dict(os.environ, {'PETZ_PUBLIC_URL': 'HTTPS://Process.Example/'}):
             get = self.serve(self.base(self.web, None))
-        self.assertEqual(preview(get()[2])['og:url'], 'https://process.example/')
+        self.assertEqual(preview(get()[2])['og:url'], 'https://process.example/petz/')
         with patch.dict(os.environ, {'PETZ_PUBLIC_URL': ''}):
             get = self.serve(self.base(self.web, None))
         self.assertEqual(get()[2], self.html)
@@ -222,7 +223,7 @@ class DevelopmentServerTests(Served):
     def test_a_hostile_address_is_escaped_in_the_served_page(self):
         body = self.serve(self.base(self.web, HOSTILE))()[2]
         self.assertEqual(len(tags(body)), len(tags(self.html)) + 1)
-        self.assertEqual(preview(body)['og:url'], HOSTILE + '/')
+        self.assertEqual(preview(body)['og:url'], HOSTILE + '/petz/')
         self.assertNotIn(b'"><script', body)
 
     def test_an_invalid_address_stops_the_development_server_with_a_message(self):
@@ -270,7 +271,7 @@ class ProductionServerTests(Served):
         self.assertNotIn('Content-Encoding', headers)
 
     def check_set(self, get, html):
-        page = with_public_url(html, PUBLIC)
+        page = with_public_url(html, PUBLIC, '/petz/')
         self.assertNotEqual(page, html)
         status, plain, body = get(**{'Host': 'reframed:8081'})
         self.assertEqual((status, body), (200, page))
@@ -278,7 +279,7 @@ class ProductionServerTests(Served):
         self.assertEqual((plain['Vary'], plain['Cache-Control'], plain['Content-Type']), ('Accept-Encoding', 'no-cache', 'text/html; charset=utf-8'))
         self.assertEqual(plain['ETag'], '"' + hashlib.sha256(page).hexdigest() + '"')
         self.assertEqual((preview(body)['og:url'], preview(body)['og:image']),
-                         ('https://reframed.example/', 'https://reframed.example/icons/icon-512.png'))
+                         ('https://reframed.example/petz/', 'https://reframed.example/icons/icon-512.png'))
         # Not the prepared representation of the file: gzip of the page that is sent, with its own validator.
         status, packed, body = get(**{'Accept-Encoding': 'gzip, deflate, br'})
         self.assertEqual((status, gzip.decompress(body)), (200, page))
@@ -318,7 +319,7 @@ class ProductionServerTests(Served):
         self.assertEqual(WebReleases(image).index, html)
         index = CompressionIndex(image, self.root / 'gzip', 'engine')
         self.assertEqual(index.encoded_body(image / 'index.html', html), self.prepared_gzip(html))
-        self.assertIsNone(index.encoded_body(image / 'index.html', with_public_url(html, PUBLIC)))
+        self.assertIsNone(index.encoded_body(image / 'index.html', with_public_url(html, PUBLIC, '/petz/')))
 
     def test_plain_web_folder_entry_page_unset_and_set(self):
         web = self.root / 'web'

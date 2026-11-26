@@ -9,6 +9,17 @@ the hosts in [Hosts](../world/hosts.md).
 Browser checks run the published page in headless Edge with their own storage and real input, end with the game's
 Close and need a new folder for `--out` or `--evidence-prefix`.
 
+## Mini-game resource inventories
+
+The authored source gate compares the browser and server inventories for the
+shared MiniGame packet, Mr Bonez, Mr Knight and Scarab Crunch. It verifies that
+the packets identify the same Rez module and request disjoint resources. The
+shared packet keeps the Scarab smoke and shared sound table, while the sleeping
+props belong to the Haunted Mansion and Fantasy Castle packets. Run
+`python -m unittest tests.petz.test_native_mini_game_resources.MiniGameInventoryTests`
+from a source checkout. The local resource suites compare actual packet bytes,
+module hashes and resource offsets with the original game.
+
 ## The Haunted Mansion's Haunted Box
 
 `tests/petz/check_browser_native_haunted_mansion_box.py` starts on the production
@@ -418,6 +429,28 @@ pixel hit-testing or every gift's browser behavior. The component tests cover
 all four jewels, every sparkle frame, Sapphire's pending-drop path and all
 three coin strips; ten JavaScript and ten original executable evidence tests
 passed without skips. See the [original-game correction](../world/bugs/original/entry-doubloons-and-gifted-jewels-are-invisible.md).
+
+The required South Seas PR source check passed for DoubloonA, DoubloonB and
+DoubloonC. The production filmstrip loader reads a separate authored SPR for
+each coin. The native themed-toy placement moves each coin from the Crib into
+South Seas. The fixture uses the canonical family-toy `FixRects` dispatch at
+`+1ac`, and the first filmstrip update through `+1f8` publishes the last drop
+frame. The check verifies 12 × 8, 16 × 10 and 20 × 12 bounds centered on
+the two-draw placement points. The following update keeps the same bounds and
+uses no further chance draws. The installed comparisons still check the
+shipped frame tables, explicit drop and replacement resting sequences, and
+the held-coin drop behavior.
+[Doubloon frame tests](../../../tests/petz/native-doubloon-frames.test.mjs)
+
+The required PR source check also passed with an authored Sapphire SPR. The
+production decoder reads the generated resting, drop and sparkle groups. The
+fixture omits `GrabbedA` and runs the host's `SetUsed` and pending-release input
+with the Sapphire's native dispatch. The first drop update publishes 14 × 11
+bounds, the second publishes 12 × 13, and the resting frame publishes 8 × 10.
+Both sparkle frames appear with two chance draws total. This check uses
+generated frame geometry. The separate four-jewel comparison still verifies
+the installed SPR digests and frame geometry.
+[Jewel visibility tests](../../../tests/petz/native-jewel-visibility-original.test.mjs)
 
 The strengthened check also passed on both runtimes with a Ruby against the
 default updated asset build. It

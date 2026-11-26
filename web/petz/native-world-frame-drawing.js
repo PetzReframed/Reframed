@@ -11,7 +11,10 @@ const divide = (a, b) => {
   return Math.trunc(a / b) | 0;
 };
 const copy = (destination, source) => {
-  for (const field of ['field0', 'field8', 'field4', 'fieldc']) destination[field] = source[field];
+  destination.field0 = source.field0;
+  destination.field8 = source.field8;
+  destination.field4 = source.field4;
+  destination.fieldc = source.fieldc;
 };
 export function createNativeWorldFrameDrawing(world) {
   const blitting = createNativeSurfaceBlit(world).hostServices;

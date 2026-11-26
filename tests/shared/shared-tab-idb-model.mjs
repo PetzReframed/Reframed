@@ -23,5 +23,5 @@ export function sharedIndexedDB(){
  const connection=tab=>({createObjectStore(name,{keyPath=null,autoIncrement=false}={}){made=true;stores.set(name,{keyPath,autoIncrement,next:1,rows:new Map()});return{createIndex(){}};},close(){},transaction:(_names,mode)=>transaction(tab,mode)});
  return{failNextDelete(error){deleteError=error;},rows:name=>[...(stores.get(name)?.rows.values()??[])],put:(name,row)=>{stores.get(name).rows.set(row[stores.get(name).keyPath],row);},
   hold(tab,mode,count=1){const h={tab,mode,count};h.at=new Promise(resolve=>{h.reached=resolve;});h.opened=new Promise(resolve=>{h.open=resolve;});holds.push(h);return h;},
-  indexedDB:tab=>({open(){const request={};queueMicrotask(()=>{request.result=connection(tab);if(!made)request.onupgradeneeded?.();request.onsuccess?.();});return request;}})};
+  indexedDB:tab=>({open(_name,version=1){const request={};queueMicrotask(()=>{request.result=connection(tab);if(!made)request.onupgradeneeded?.({oldVersion:0,newVersion:version});request.onsuccess?.();});return request;}})};
 }

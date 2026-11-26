@@ -42,10 +42,11 @@ test('an owned native verification endpoint copies the published pose without re
 });
 
 test('verification endpoints keep word writes and partial failures for aliased, delegated, shared or short storage',()=>{
- for(const kind of ['alias','delegated','shared','short','unowned']){
+ for(const kind of ['alias','last two destinations alias','delegated','shared','short','unowned']){
   const run=body=>{
    const f=fixture(4),{b,target}=f;
    if(kind==='alias')target.points=new Uint8Array(b.frame.buffer,b.frame.byteOffset,40);
+   if(kind==='last two destinations alias')target.state=target.points.subarray(0,b.state.length);
    if(kind==='delegated')target.frameBytes.set=()=>{};
    if(kind==='short')b.points=b.points.subarray(0,20);
    if(kind==='shared'){const shared=new Uint8Array(new SharedArrayBuffer(b.points.length));shared.set(b.points);b.points=shared;}

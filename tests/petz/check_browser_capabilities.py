@@ -1,11 +1,10 @@
 """The start-up capability check, the note about a start the browser ended, and the diagnostics page, in Chromium.
 
-No phone and no WebKit here: capabilities are taken away from headless Edge one at a time by an init script, and the
-page must answer as setup/browser-dependencies.md says.
+Capabilities are taken away from headless Chromium or Edge one at a time by an init script, and the page must answer
+as setup/browser-dependencies.md says. Use --source-only for diagnostics and startup refusal without game assets.
 - /petz/diagnostics.html lists every capability, reads the game's script syntax, and its report can be copied.
-- With a required capability gone (Web Audio, IndexedDB, crypto.subtle, structuredClone, modal dialogs, localStorage)
-  the game page names it in plain words, offers the report and the diagnostics page, and has requested none of the
-  large game files.
+- With any capability the game classifies as required gone, the game page names it in plain words, offers the
+  diagnostics page and makes no request for a native application manifest or packet.
 - With only a worker need gone (the worker's 2D OffscreenCanvas context) the game starts on the main thread; without
   Atomics.waitAsync (Safari before 16.4) it still starts in the worker.
 - A start that ended before the game began is said on the next load with its last step, also after the renderer
@@ -17,20 +16,35 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
 import argparse,json,threading,time
+from contextlib import ExitStack
+from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
+from tests.petz.check_browser_idle_file_transfer_menu import idle_file_transfer_server
 
 STATE="()=>{const s=globalThis.entryModule?.applicationSession?.snapshot();return s?{phase:s.phase,tick:s.application?.tick??null,error:s.error?String(s.error.message??s.error):null,runtime:entryModule.applicationSession.runtime?.runtime??(entryModule.applicationSession.runtime?'main':null)}:null}"
 SHOWN="()=>{const d=document.querySelector('dialog.petz-crash-dialog'),line=document.getElementById('bootstrap-status');return{dialog:!!d&&d.hasAttribute('open'),message:d?.querySelector('.petz-crash-body p')?.textContent??null,report:d?.querySelector('textarea')?.value??null,link:d?.querySelector('a[href=\"/petz/diagnostics.html\"]')?.textContent??null,boot:line?.isConnected?{role:line.getAttribute('role'),text:line.textContent,link:line.querySelector('a')?.getAttribute('href')??null}:null}}"
+DIAGNOSTIC_VERDICT="""() => ({
+ runtime:document.getElementById('diagnostics-verdict').dataset.runtime,
+ verdict:document.getElementById('diagnostics-verdict').textContent,
+ missing:[...document.querySelectorAll('#diagnostics-capabilities tr[data-present=false]')].map(row=>row.dataset.capability),
+ report:document.getElementById('diagnostics-report').value,
+})"""
 REQUIRED={
  'webAudio':("delete window.AudioContext;",'AudioContext (Web Audio)'),
  'indexedDB':("Object.defineProperty(window,'indexedDB',{value:undefined,configurable:true});",'IndexedDB'),
- 'webCrypto':("Object.defineProperty(crypto,'subtle',{get(){return undefined;},configurable:true});",'crypto.subtle'),
+ 'localStorage':("Object.defineProperty(window,'localStorage',{get(){throw new DOMException('denied','SecurityError');},configurable:true});",'localStorage (site data allowed)'),
+ 'webCrypto':("Object.defineProperty(crypto,'subtle',{get(){return undefined;},configurable:true});",'crypto.subtle (the page must be served over HTTPS or from localhost)'),
+ 'transport':("delete window.XMLHttpRequest;",'fetch, XMLHttpRequest and AbortController'),
  'structuredClone':("delete window.structuredClone;",'structuredClone'),
+ 'library':("delete Array.prototype.findLast;",'Object.hasOwn, Array.prototype.at and findLast'),
+ 'styleSheets':("delete CSSStyleSheet.prototype.replaceSync;",'constructed style sheets (document.adoptedStyleSheets)'),
  'dialog':("delete HTMLDialogElement.prototype.showModal;",'the dialog element (showModal)'),
- 'localStorage':("Object.defineProperty(window,'localStorage',{get(){throw new DOMException('denied','SecurityError');},configurable:true});",'localStorage'),
+ 'pointerEvents':("delete window.PointerEvent;",'pointer events'),
+ 'canvas':("delete window.createImageBitmap;",'2D canvas and createImageBitmap'),
+ 'webAssembly':("delete window.WebAssembly;",'WebAssembly (JPEG XL pictures)'),
 }
 
 def serve(slow=0):
@@ -44,9 +58,10 @@ def serve(slow=0):
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();return server
 
 def open_game(context,origin,script=None,query=''):
- page=context.new_page();large=[];page.on('request',lambda r:large.append(r.url) if '/api/native-application/' in r.url and r.url.endswith('.bin') else None)
+ page=context.new_page();native=[]
+ page.on('request',lambda r:native.append(r.url) if urlsplit(r.url).path.startswith('/api/native-application/') else None)
  if script:page.add_init_script(script)
- page.goto(origin+'/'+query);page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");return page,large
+ page.goto(origin+'/petz/'+query);page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");return page,native
 
 def wait(page,expression,arg=None,timeout=240,step=100):
  until=time.monotonic()+timeout
@@ -69,37 +84,106 @@ def diagnostics(browser,origin,out):
  context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True);context.grant_permissions(['clipboard-read','clipboard-write'],origin=origin)
  try:
   page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(origin+'/petz/diagnostics.html')
-  wait(page,"()=>document.getElementById('diagnostics-report')?.value.includes('Script syntax of the game: read')&&/Site storage: \\d+ MB used/.test(document.getElementById('diagnostics-report').value)",timeout=30)
+  wait(page,"()=>{const report=document.getElementById('diagnostics-report')?.value;return report?.split('\\n').includes('Script syntax of the game: read')&&/Site storage: \\d+ MB used/.test(report);}",timeout=30)
   row=page.evaluate("()=>({runtime:document.getElementById('diagnostics-verdict').dataset.runtime,verdict:document.getElementById('diagnostics-verdict').textContent,rows:[...document.querySelectorAll('#diagnostics-capabilities tr')].map(r=>[r.dataset.capability,r.dataset.present]),listed:petzBrowserCapabilities.list.map(i=>[i.key,i.need]),report:document.getElementById('diagnostics-report').value,title:document.querySelector('h1').textContent,scroll:document.documentElement.scrollWidth<=innerWidth&&innerWidth<=390})")
   assert row['runtime']=='worker' and row['verdict']=='This browser has everything the game needs.' and row['title']=='Petz 5 Reframed browser diagnostics' and row['scroll'],row
   assert [k for k,_ in row['rows']]==[k for k,_ in row['listed']] and len(row['rows'])>=25,row
-  absent=[k for k,p in row['rows'] if p!='true'];needs=dict(row['listed']);assert all(needs[k]=='optional' for k in absent),absent  # headless Edge without a GPU may lack optional ones only
+  assert set(REQUIRED)=={key for key,need in row['listed'] if need=='required'},row['listed']
+  absent=[k for k,p in row['rows'] if p!='true'];needs=dict(row['listed']);assert all(needs[k]=='optional' for k in absent),absent
   for text in ['Petz 5 Reframed browser diagnostics\n','Runtime this browser can start: worker','User agent: Mozilla/5.0','Secure context: true; cross-origin isolated: true','required: webAudio=yes','worker: isolation=yes sharedMemory=yes workers=yes offscreenCanvas=yes','optional: ']:assert text in row['report'],(text,row['report'])
   assert 'Last start in this tab' not in row['report'] and 'Memory test' not in row['report'],row['report']
-  page.click('#diagnostics-copy');wait(page,"()=>document.querySelector('[role=status]').textContent==='Copied.'",timeout=10);row['clipboard']=page.evaluate("()=>navigator.clipboard.readText()").replace(chr(13),'')==page.evaluate("()=>document.getElementById('diagnostics-report').value")
+  # Asynchronous facts can redraw the diagnostic form. Read the value and the
+  # status node that belong to the actual click, even if they are detached later.
+  page.evaluate("""() => document.addEventListener('click', event => {
+   if(event.target.id!=='diagnostics-copy')return;
+   window.diagnosticsCopy={report:document.getElementById('diagnostics-report').value,
+     status:event.target.nextElementSibling};
+  }, {capture:true,once:true})""")
+  page.click('#diagnostics-copy')
+  wait(page,"()=>window.diagnosticsCopy?.status.textContent==='Copied.'",timeout=10)
+  row['clipboard']=page.evaluate("()=>navigator.clipboard.readText()").replace(chr(13),'')==page.evaluate("()=>window.diagnosticsCopy.report")
   assert row['clipboard'] and not errors,(row['clipboard'],errors);page.screenshot(path=str(out/'diagnostics.png'),full_page=True)
   # A browser that lacks things: the list and the verdict follow, and the page still works.
   poor=context.new_page();poor.add_init_script("delete window.AudioContext;delete Atomics.wait;delete Atomics.waitAsync;");poor.goto(origin+'/petz/diagnostics.html')
   wait(poor,"()=>document.getElementById('diagnostics-report')?.value.includes('Script syntax of the game: read')",timeout=30)
-  lacking=poor.evaluate("()=>({runtime:document.getElementById('diagnostics-verdict').dataset.runtime,verdict:document.getElementById('diagnostics-verdict').textContent,missing:[...document.querySelectorAll('#diagnostics-capabilities tr[data-present=false]')].map(r=>r.dataset.capability),report:document.getElementById('diagnostics-report').value})")
+  lacking=poor.evaluate(DIAGNOSTIC_VERDICT)
   assert lacking['runtime']=='none' and lacking['verdict']=='The game cannot run in this browser.' and {'webAudio','sharedMemory','waitAsync'}<=set(lacking['missing']),lacking
   assert 'Missing (required): AudioContext (Web Audio)' in lacking['report'] and 'Missing (worker runtime): SharedArrayBuffer and Atomics.wait' in lacking['report'] and 'Audio: no AudioContext' in lacking['report'],lacking['report']
-  poor.screenshot(path=str(out/'diagnostics-lacking.png'),full_page=True);row['lacking']=lacking;return row
+  poor.screenshot(path=str(out/'diagnostics-lacking.png'),full_page=True);row['lacking']=lacking
+  poor.close()
+
+  for key,script,runtime,verdict in (
+   ('offscreenCanvas','delete window.OffscreenCanvasRenderingContext2D;','main',
+    "The game can run here on the page's own thread (slower): the worker runtime is not available."),
+   ('waitAsync','delete Atomics.waitAsync;','worker','This browser has everything the game needs.'),
+  ):
+   profile=context.new_page()
+   try:
+    profile.add_init_script(script)
+    profile.goto(origin+'/petz/diagnostics.html')
+    degraded=profile.evaluate(DIAGNOSTIC_VERDICT)
+    assert degraded['runtime']==runtime and degraded['verdict']==verdict and key in degraded['missing'],degraded
+    if runtime=='main':assert 'Missing (worker runtime): OffscreenCanvas with a 2D context' in degraded['report'],degraded
+    else:assert 'Missing (worker runtime):' not in degraded['report'] and 'waitAsync=MISSING' in degraded['report'],degraded
+    row[key]=degraded
+   finally:profile.close()
+  return row
  finally:context.close()
 
 def required(browser,origin,out,key):
  script,label=REQUIRED[key];context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
  try:
-  page,large=open_game(context,origin,script)
-  shown=wait(page,"()=>{const s=("+SHOWN+")();return (s.dialog||s.boot?.role==='alert')?s:null}",timeout=120)
-  text=shown['message'] if shown['dialog'] else shown['boot']['text'];row={'key':key,'shown':shown,'largeRequests':len(large)}
+  page,native=open_game(context,origin,script)
+  shown=wait(page,"()=>{const s=("+SHOWN+")();return (s.dialog||s.boot?.role==='alert')?s:null}",timeout=30)
+  text=shown['message'] if shown['dialog'] else shown['boot']['text'];row={'key':key,'shown':shown,'nativeRequests':native}
+  assert page.evaluate("()=>petzBrowserCapabilities.probe(window).items.filter(item=>item.need==='required'&&!item.present).map(item=>item.key)")==[key],row
   assert text.startswith('This browser cannot run the game. Missing: ') and label in text,row
-  assert not large,row  # nothing large was asked for
+  assert not native,row
   if shown['dialog']:
    assert shown['link']=='Browser diagnostics' and 'capabilities: runtime=none ' in shown['report'] and f' {key}=0' in shown['report'] and 'userAgent: Mozilla/5.0' in shown['report'] and 'Error: UnsupportedBrowser: This browser cannot run the game.' in shown['report'],row
   else:assert shown['boot']['link']=='/petz/diagnostics.html',row
   page.screenshot(path=str(out/f'required-{key}.png'));return row
  finally:context.close()
+
+def runtime_handoff(browser,origin,_out):
+ # Observe the real choice up to the first manifest fetch. The authored
+ # HTTP server has no bundle and reports the normal missing-resource error.
+ results={}
+ manifest='/api/native-application/manifest.json'
+ worker='/petz/browser-native-application-worker.js'
+ for runtime,script in (
+  ('main','delete window.OffscreenCanvasRenderingContext2D;'),
+  ('worker','delete Atomics.waitAsync;'),
+ ):
+  context=browser.new_context(viewport={'width':1200,'height':900},service_workers='block')
+  try:
+   page=context.new_page();requests=[];workers=[];manifest_statuses=[]
+   def note_request(request):
+    path=urlsplit(request.url).path
+    if path.startswith('/api/native-application/'):requests.append(path)
+   def note_response(response):
+    if urlsplit(response.url).path==manifest:manifest_statuses.append(response.status)
+   context.on('request',note_request)
+   context.on('response',note_response)
+   page.on('worker',lambda added:workers.append(urlsplit(added.url).path))
+   page.add_init_script(script)
+   page.goto(origin+'/petz/',timeout=20000)
+   start=page.get_by_role('button',name='Start game',exact=True)
+   dialog=page.locator('dialog.petz-crash-dialog[open]')
+   start.or_(dialog).first.wait_for(state='visible',timeout=20000)
+   if start.is_visible():start.click(timeout=10000)
+   dialog.wait_for(state='visible',timeout=30000)
+   shown=page.evaluate(SHOWN)
+   probed=page.evaluate('()=>petzBrowserCapabilities.probe(window).runtime')
+   row={'probe':probed,'nativeRequests':requests,'manifestStatuses':manifest_statuses,'workers':workers,'shown':shown}
+   assert probed==runtime and requests==[manifest] and manifest_statuses==[422],row
+   assert workers.count(worker)==(1 if runtime=='worker' else 0),row
+   assert 'Cannot load native application resources (422).' in shown['message'],row
+   assert shown['link']=='Browser diagnostics',row
+   results[runtime]=row
+  finally:context.close()
+ return results
+
 
 def main_fallback(browser,origin,out):
  # Only the worker runtime needs this; the page must start the main-thread runtime by itself.
@@ -153,7 +237,7 @@ def ended_start(browser,_origin,out):
   tab('Page.crash',patience=1);until=time.monotonic()+20
   while not crashed and time.monotonic()<until:helper.wait_for_timeout(100)
   assert crashed,'the renderer process did not end'
-  assert tab('Page.navigate',{'url':origin+'/'}),'the ended tab did not load again'
+  assert tab('Page.navigate',{'url':origin+'/petz/'}),'the ended tab did not load again'
   note=read("(()=>{const e=document.querySelector('[data-start-interrupted]');return e&&!e.hidden?e.textContent:null})()")
   assert note.startswith('The last start in this tab ended before the game began (at: '+second+').'),(second,note)
   shot=tab('Page.captureScreenshot',{'format':'png'},patience=20)
@@ -164,7 +248,7 @@ def ended_start(browser,_origin,out):
   line=read("(()=>{const rows=(document.getElementById('diagnostics-report')?.value??'').split('\\n');return rows.find(r=>r.startsWith('Last start in this tab ended at: '))??null})()")
   assert line.startswith('Last start in this tab ended at: '+second),(second,line)
   # Back on the game page the note is still shown: no start has reached the game yet.
-  assert tab('Page.navigate',{'url':origin+'/'})
+  assert tab('Page.navigate',{'url':origin+'/petz/'})
   again=read("(()=>{const e=document.querySelector('[data-start-interrupted]');return e&&!e.hidden?e.textContent:null})()")
   assert again==note,(again,note)
   return {'beforeReload':first,'beforeCrash':second,'note':note,'diagnosticsLine':line}
@@ -180,7 +264,7 @@ def bootstrap_scripts(browser,origin,out):
   page.add_init_script("window.bootstrapAlerts=[];new MutationObserver(()=>{const e=document.getElementById('bootstrap-status');if(e?.getAttribute('role')==='alert')bootstrapAlerts.push(e.textContent);}).observe(document,{subtree:true,childList:true,characterData:true,attributes:true});")
   page.route('**/app.js',lambda route:route.fulfill(content_type='text/javascript',body="await new Promise(resolve=>window.finishBootstrap=resolve);document.getElementById('bootstrap-status').textContent='Ready';"))
   page.route('**/analytics-probe.js',lambda route:route.abort())
-  page.goto(origin+'/',wait_until='commit');page.wait_for_function("typeof finishBootstrap==='function'",timeout=10000)
+  page.goto(origin+'/petz/',wait_until='commit');page.wait_for_function("typeof finishBootstrap==='function'",timeout=10000)
   page.evaluate("""async()=>{
    await new Promise(resolve=>{const s=document.createElement('script');s.src='/cdn-cgi/scripts/analytics-probe.js';s.onerror=()=>setTimeout(resolve,0);document.head.append(s);});
    for(const filename of ['https://analytics.invalid/module.js','moz-extension://addon/page.js','chrome-extension://addon/page.js'])window.dispatchEvent(new ErrorEvent('error',{message:'SyntaxError: Unexpected token in module',filename}));
@@ -198,7 +282,7 @@ def unreadable_script(browser,origin,out):
  for name,answer in [('syntax',lambda route:route.fulfill(status=200,content_type='text/javascript; charset=utf-8',body="import words from '../content/ui-en.json' with;")),('fetch',lambda route:route.abort())]:
   context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
   try:
-   page=context.new_page();page.route('**/app.js',answer);page.goto(origin+'/')
+   page=context.new_page();page.route('**/app.js',answer);page.goto(origin+'/petz/')
    line=wait(page,"()=>{const e=document.getElementById('bootstrap-status');return e?.getAttribute('role')==='alert'&&e.textContent.startsWith('The game could not start in this browser: its scripts did not load.')?{text:e.textContent,link:e.querySelector('a')?.getAttribute('href'),label:e.querySelector('a')?.textContent}:null}",timeout=30)
    assert line['link']=='/petz/diagnostics.html' and line['label']=='Browser diagnostics' and 'iOS 16.4 or later' in line['text'],line
    page.screenshot(path=str(out/f'unreadable-{name}.png'));rows[name]=line
@@ -206,23 +290,40 @@ def unreadable_script(browser,origin,out):
  return rows
 
 def main():
- parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--out',type=Path);parser.add_argument('--only',action='append')
- args=parser.parse_args();out=args.out or Path('local/capabilities');out.mkdir(parents=True,exist_ok=True)
- result={'scope':'headless Edge with capabilities removed by init script; no phone, no WebKit','status':'running'};server=serve()
- steps={'diagnostics':diagnostics,**{'required-'+key:(lambda b,o,d,key=key:required(b,o,d,key)) for key in REQUIRED},'bootstrap-scripts':bootstrap_scripts,'unreadable-script':unreadable_script,'ended-start':ended_start,'main-fallback':main_fallback,'worker-without-wait-async':worker_without_wait_async}
+ parser=argparse.ArgumentParser(description=__doc__)
+ parser.add_argument('--out',type=Path)
+ parser.add_argument('--only',action='append')
+ parser.add_argument('--browser',choices=('msedge','chromium'),default='msedge')
+ parser.add_argument('--source-only',action='store_true',help='Run diagnostics and startup refusal using source files.')
+ options={'diagnostics':diagnostics,**{'required-'+key:(lambda b,o,d,key=key:required(b,o,d,key)) for key in REQUIRED},
+          'bootstrap-scripts':bootstrap_scripts,'unreadable-script':unreadable_script}
+ args=parser.parse_args()
+ if args.source_only:options['runtime-handoff']=runtime_handoff
+ else:
+  options.update({'ended-start':ended_start,'main-fallback':main_fallback,'worker-without-wait-async':worker_without_wait_async})
+ if args.only:
+  unknown=set(args.only)-options.keys()
+  if unknown:parser.error('Unavailable capability checks: '+', '.join(sorted(unknown)))
+  steps={name:step for name,step in options.items() if name in args.only}
+ else:steps=options
+ out=args.out or Path('local/capabilities');out.mkdir(parents=True,exist_ok=True)
+ result={'browser':args.browser,'sourceOnly':args.source_only,'status':'running'}
  try:
-  with sync_playwright() as p:
-   browser=p.chromium.launch(channel='msedge',headless=True)
-   try:
+  with ExitStack() as stack:
+   if args.source_only:origin=stack.enter_context(idle_file_transfer_server(skip_pregame=True))
+   else:
+    server=serve();stack.callback(server.server_close);stack.callback(server.shutdown)
     origin=f'http://127.0.0.1:{server.server_port}'
+   p=stack.enter_context(sync_playwright())
+   browser=p.chromium.launch(channel='msedge' if args.browser=='msedge' else None,headless=True,args=['--disable-gpu'])
+   try:
     for name,step in steps.items():
-     if args.only and name not in args.only:continue
      result[name]=step(browser,origin,out);print(name,'ok',flush=True)
     result['status']='passed'
    finally:browser.close()
  except BaseException as error:
   result.update(status='failed',error=repr(error));raise
  finally:
-  server.shutdown();server.server_close();(out/'evidence.json').write_text(json.dumps(result,indent=1,default=str),encoding='utf-8')
+  (out/'evidence.json').write_text(json.dumps(result,indent=1,default=str),encoding='utf-8')
  print(json.dumps({'status':result['status']}))
 if __name__=='__main__':main()

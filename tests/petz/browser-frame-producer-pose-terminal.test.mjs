@@ -16,9 +16,9 @@ const body=source.slice(start).replace('export function','function').replace('fu
 const factory=(observeRemoteOwner,makeSource=createBrowserBallzPoseSource)=>new Function('createBrowserFrameMotionCapture','browserFramePhases','browserFramePhaseRate','createBrowserBallzPoseFrames','ballzPoseStepArea','createBrowserBallzPoseSource','observeRemoteOwner',`return (${body});`)(createBrowserFrameMotionCapture,browserFramePhases,browserFramePhaseRate,createBrowserBallzPoseFrames,ballzPoseStepArea,makeSource,observeRemoteOwner);
 
 function port(){
- const listeners=new Map(),posted=[];let failPost=false;
- return {posted,failPost(){failPost=true;},addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},start(){},
-  postMessage(message){if(failPost)throw Error('transport ended');posted.push(message);},emit(type,data){for(const fn of [...(listeners.get(type)??[])])fn({data});},count:()=>[...listeners.values()].reduce((n,set)=>n+set.size,0)};
+ const listeners=new Map(),posted=[],transfers=[];let failPost=false;
+ return {posted,transfers,failPost(){failPost=true;},addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},start(){},
+  postMessage(message,transfer){if(failPost)throw Error('transport ended');posted.push(message);transfers.push(transfer);},emit(type,data){for(const fn of [...(listeners.get(type)??[])])fn({data});},count:()=>[...listeners.values()].reduce((n,set)=>n+set.size,0)};
 }
 function fixture({dead=false}={}){
  const owners=[],sent=[],p=port(),link=createBrowserBallzPoseLink(),bytes=n=>new Uint8Array(n),bitmap={},bits=bytes(8*8*3),shell={raw:bytes(8)};
@@ -84,5 +84,30 @@ test('a mismatch releases the forgotten pet source during local fallback while t
   assert.equal(liveSource.stats(animal.actor),null,'the fallback actor no longer owns a discarded source record');assert.equal(f.owners[0].source(),liveSource);assert.equal(f.link.live(),true);
   assert.equal(f.draw(animal),true);assert.equal(liveSource.stats(animal.actor),null,'local fallback must not recreate a remote source');assert.equal(f.draw(other),false);assert.equal(liveSource.petId(other.actor,other.ballz),otherId);
   const count=f.p.posted.length;f.p.emit('message',{k:'need',pet:first.pet,tokens:[]});assert.equal(f.p.posted.length,count,'late needs cannot revive the forgotten replica');
+ }finally{f.close();}
+});
+
+test('pose answers transfer only owned byte buffers and count only useful replies',()=>{
+ const f=fixture();
+ try{
+  f.populate();
+  const owner=f.owners[0],source=owner.source(),pet=f.p.posted.find(message=>message.k==='job').pet;
+  const first=new Uint8Array(4),second=new Uint8Array(8);
+  const replies=[
+   {added:[],named:[{retry:true}],globals:{}},
+   {added:[{bytes:first},{kind:'bits'},{bytes:second}],named:[],globals:{}},
+   {added:[],named:[],globals:{}},
+   {added:[],named:[{retry:false}],globals:{}},
+   {added:[],named:[],globals:{}},
+   {added:[],named:[],globals:{global660002:0}},
+  ];
+  source.answer=()=>replies.shift();
+  for(const misses of [2,0,1,0,1,0]){
+   f.p.emit('message',{k:'need',pet});
+   const reply=f.p.posted.at(-1);
+   assert.equal(reply.k,'answer');
+   assert.deepEqual(f.p.transfers.at(-1),reply.added.length?[first.buffer,second.buffer]:[]);
+   assert.equal(owner.fruitless.get(pet)??0,misses);
+  }
  }finally{f.close();}
 });

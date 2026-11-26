@@ -1,24 +1,110 @@
 """The version-14 -> 15 Ballz conversion (bug fix: dogs dance to the Music Box).
 
-The converter must reproduce what the Petz 4 conversion did to every shipped
-Petz 3 frame file: every Petz 3 / Petz 5 pair whose frames are unchanged is
-rebuilt byte for byte. The original installations are read, never changed.
+The authored frames check the directory, payload, and fixed-resource packet.
+Installed comparisons reproduce the Petz 4 conversion byte for byte where the
+shipped Petz 3 / Petz 5 frame payloads match.
 """
+from base64 import b64decode
+from hashlib import sha256
 import os
 import struct
+import tempfile
 import unittest
 from pathlib import Path
-import pefile
-from server.petz.assets import AssetError
-from server.petz.ballz_version_conversion import ballz_version15, V15_TEXT
 
-P3 = Path(os.environ.get('PETZ3_GAME_DIR', '')) / 'Resource' / 'Petz 3 Rez.dll'
-P5 = Path(os.environ.get('PETZ_GAME_DIR', '')) / 'Resource' / 'Petz 5 Rez.dll'
-MUSIC = Path(os.environ.get('PETZ_GAME_DIR', '')) / 'Resource' / 'Toyz' / 'Music Box.toy'
+from server.petz.assets import AssetError, AssetStore, animation_directory, animation_frames
+from server.petz.ballz_version_conversion import CONVERSION, V15_TEXT, ballz_version15
+from server.petz.native_fixed_resources import native_fixed_resource_packet
+from tests.petz.fixtures.resource_pe import resource_pe
+from tools.petz.assets.kinds import Entry
+from tools.petz.assets.pe import read_pe, resource_section
+
 PAIRS = ['BONE', 'CLOTHES', 'DIRT', 'GRASS', 'MILK', 'MOUSE', 'SAND', 'STIC', 'TUGS']
 
 
+def authored_frames():
+    legacy_tag = b'PFM_[V3.014] (c) 1997 PF.Magic Inc. (Hi Mom!)\x00'
+    converted_tag = b'PFM_[V4.015] (c) 1999 The Learning Company Properties, Inc. (Hi Mom, indeed!)\x00'
+    poses = [[[-120, 28, 40], [74, -61, 50]], [[-110, 31, 26], [82, -47, 53]]]
+    payload = b''.join(
+        struct.pack('<6hH', -2, 4, 8, -7, 11, -13, 0x27)
+        + b''.join(struct.pack('<3h2H', *ball, 0x247, 0x100) for ball in pose)
+        + struct.pack('<H', 0)
+        for pose in poses
+    )
+    header = bytearray(0xc66)
+    struct.pack_into('<4h', header, 0, 0xc66, 14, 14, 2)
+    struct.pack_into('<i', header, 0xc, 5)
+    struct.pack_into('<5H', header, 38, 25, 70, 2, 3, 5)
+    header[0x80:0x88] = b'fixture!'
+    old_bhd = bytes(header) + struct.pack('<5i', 0x34, 0x58, 0x34, 0, 0)
+    old_bdt = struct.pack('<ih', 0x34 + len(payload), 14) + legacy_tag + payload
+    struct.pack_into('<h', header, 4, 15)
+    new_bhd = bytes(header) + struct.pack('<5i', 0x54, 0x78, 0x54, 0, 0)
+    new_bdt = struct.pack('<ih', 0x54 + len(payload), 15) + converted_tag + payload
+    return (old_bhd, old_bdt), (new_bhd, new_bdt), poses
+
+
+class AuthoredBallzVersionConversionTests(unittest.TestCase):
+    def test_rebases_shared_frame_offsets_and_preserves_signed_poses(self):
+        (bhd, bdt), expected, poses = authored_frames()
+        converted = (ballz_version15('BHD', bhd), ballz_version15('BDT', bdt))
+        self.assertEqual(converted, expected)
+        sizes, groups = animation_directory(converted[0])
+        self.assertEqual(sizes, [25, 70])
+        self.assertEqual(groups, [[0x54, 0x78, 0x54], [0, 0]])
+        self.assertEqual(animation_frames(converted[1], groups[0], len(sizes)), [poses[0], poses[1], poses[0]])
+
+    def test_packet_exports_rebased_pair_under_its_original_resource_keys(self):
+        original, converted, _ = authored_frames()
+        template, _ = resource_pe({(10, 1): bytes(4800)})
+        module = read_pe(template)
+        section = module.sections[module.resource_section]
+        entries = [Entry(kind, name, 1033, data=data, rva=section.rva + offset)
+                   for kind, name, data, offset in zip(('BHD', 'BDT'), ('DANCE', 'DANCE0'), original, (512, 4096), strict=True)]
+        image = template[:section.offset] + resource_section(
+            entries, section, module.resource_rva, [], {entry: entry.data for entry in entries}
+        )
+        container = 'Toyz/Fixture.toy'
+        rows = [{'type': entry.type, 'name': entry.name, 'language': '1033',
+                 'offset': section.offset + entry.rva - section.rva,
+                 'size': len(data), 'sha256': sha256(data).hexdigest(), 'conversion': CONVERSION}
+                for entry, data in zip(entries, converted, strict=True)]
+        inventory = [{'container': container, 'size': len(image), 'sha256': sha256(image).hexdigest(), 'resources': rows}]
+        budget = sum(map(len, converted))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ('Catz/Fixture.cat', 'Area/Fixture.env', container):
+                path = root / 'Resource' / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(image if name == container else b'')
+            store = AssetStore(root)
+            packet = native_fixed_resource_packet(store, inventory, 'ballz-fixture', 'Ballz fixture', max_total_bytes=budget)
+            self.assertEqual((packet['version'], packet['scope']), (1, 'ballz-fixture'))
+            self.assertEqual([mod['container'] for mod in packet['modules']], [container])
+            returned = packet['modules'][0]['resources']
+            self.assertEqual([b64decode(row['encoded'], validate=True) for row in returned], list(converted))
+            self.assertEqual([{key: value for key, value in row.items() if key != 'encoded'} for row in returned], rows)
+            with self.assertRaisesRegex(AssetError, 'packet exceeds budget'):
+                native_fixed_resource_packet(store, inventory, 'ballz-fixture', 'Ballz fixture', max_total_bytes=budget - 1)
+
+    def test_rejects_already_converted_and_malformed_inputs(self):
+        (bhd, bdt), (new_bhd, new_bdt), _ = authored_frames()
+        negative_frames = bhd[:0xc] + struct.pack('<i', -1) + bhd[0x10:]
+        wrong_size = struct.pack('<i', len(bdt) + 1) + bdt[4:]
+        wrong_text = bdt[:6] + b'?' + bdt[7:]
+        cases = [('BHD', new_bhd, 'version-14 BHD'), ('BDT', new_bdt, 'version-14 BDT'),
+                 ('BHD', bhd[:-4], 'exact BHD frame table'), ('BHD', negative_frames, 'exact BHD frame table'),
+                 ('BDT', bdt[:0x33], 'version-14 BDT'), ('BDT', wrong_size, 'version-14 BDT'),
+                 ('BDT', wrong_text, 'version-14 BDT'), ('SPR', b'', 'BHD and BDT only')]
+        for kind, data, reason in cases:
+            with self.subTest(kind=kind, size=len(data), reason=reason), self.assertRaisesRegex(AssetError, reason):
+                ballz_version15(kind, data)
+
+
 def resources(path):
+    import pefile
+
     pe = pefile.PE(str(path), fast_load=True)
     pe.parse_data_directories([pefile.DIRECTORY_ENTRY['IMAGE_DIRECTORY_ENTRY_RESOURCE']])
     out = {}
@@ -29,11 +115,19 @@ def resources(path):
     return out
 
 
-@unittest.skipUnless(P3.exists() and P5.exists() and MUSIC.exists(), 'Petz 3 and Petz 5 installations required')
 class BallzVersionConversion(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.p3, cls.p5, cls.music = resources(P3), resources(P5), resources(MUSIC)
+        petz3 = os.environ.get('PETZ3_GAME_DIR')
+        petz5 = os.environ.get('PETZ_GAME_DIR')
+        if not petz3 or not petz5:
+            raise unittest.SkipTest('Petz 3 and Petz 5 installations required')
+        p3 = Path(petz3) / 'Resource' / 'Petz 3 Rez.dll'
+        p5 = Path(petz5) / 'Resource' / 'Petz 5 Rez.dll'
+        music = Path(petz5) / 'Resource' / 'Toyz' / 'Music Box.toy'
+        if not all(path.is_file() for path in (p3, p5, music)):
+            raise unittest.SkipTest('Petz 3 and Petz 5 installations required')
+        cls.p3, cls.p5, cls.music = (resources(path) for path in (p3, p5, music))
 
     def test_reproduces_every_shipped_conversion(self):
         bdts = 0

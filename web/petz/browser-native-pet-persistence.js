@@ -39,10 +39,25 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
   while(!step.done){const intent=step.value;
    if(intent.kind==='write'){
     const name=intent.name+'.pet';if(intent.relativePath!=='\\Adopted Petz\\'+name)throw Error('Native save requires its original adopted-pet filename.');
-    const key=pathKey(nativeStorageName('C:\\Petz'+intent.relativePath)),prior=heads.get(key),seconds=nativeUnixTime(now()),stat={ctime:prior?.ctime??seconds,mtime:seconds};let committed;
-    try{committed=await store.commit({name,bytes:intent.bytes,stat,expectedId:prior?.id??null});writeError=null;}
+    const target=nativeStorageName('C:\\Petz'+intent.relativePath),key=pathKey(target);
+    const source=intent.renameFrom===undefined?null:filesystem.normalizePath(ansi(intent.renameFrom));
+    const previousKey=source===null?key:pathKey(source),prior=heads.get(previousKey);
+    const seconds=nativeUnixTime(now()),stat={ctime:prior?.ctime??seconds,mtime:seconds};let committed;
+    try{
+     if(source===null)committed=await store.commit({name,bytes:intent.bytes,stat,expectedId:prior?.id??null});
+     else{
+      if(!filesystem.fileExists(source))throw Error('Profile Rename source is missing.');
+      if(filesystem.directoryExists(target)||(previousKey!==key&&filesystem.fileExists(target)))throw Error('Profile Rename destination already exists.');
+      committed=await store.rename({source,target,bytes:intent.bytes,stat,expectedId:prior?.id??null});
+     }
+     writeError=null;
+    }
     catch(error){writeError=error;step=iterator.next(false);continue;}
-    remember(key,committed);filesystem.mountFile({path:committed.path,bytes:intent.bytes,stat:committed.stat});step=iterator.next(true);
+    const file={path:committed.path,bytes:intent.bytes,stat:committed.stat};
+    if(source!==null)heads.delete(previousKey);
+    remember(key,committed);
+    if(source===null)filesystem.mountFile(file);else filesystem.replacePetFile(source,file);
+    step=iterator.next(true);
    }else if(intent.kind==='file-move'){
     if(typeof store.move!=='function')throw Error('Native file move requires durable storage.');
     const source=filesystem.normalizePath(intent.source),target=filesystem.normalizePath(intent.target),error=filesystem.fileMoveError(source,target);if(error){filesystem.setLastError(error);step=iterator.next(0);continue;}
@@ -90,5 +105,5 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
   }
   return step.value;
  }
- return{save,hostServices:{moveNativePetFileTask,deleteNativePetFileTask,copyNativePetFileTask,writeNativePetFileTask}};
+ return{save,hostServices:{nativePetRenameAtomic:typeof store.rename==='function',moveNativePetFileTask,deleteNativePetFileTask,copyNativePetFileTask,writeNativePetFileTask}};
 }

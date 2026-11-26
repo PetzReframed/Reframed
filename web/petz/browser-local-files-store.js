@@ -85,17 +85,20 @@ export async function browserLocalFileBackupEntries(list,read,limits=LOCAL_FILE_
   const folder=LOCAL_FILE_FOLDERS.find(f=>kept(f.id)&&entry.path.startsWith(f.backup+'\\')&&!entry.path.slice(f.backup.length+1).includes('\\'));if(!folder)throw Error('Local files backup paths must be Skinz\\<name> or Resource\\Songz\\<name>.');
   const name=entry.path.slice(folder.backup.length+1),key=localFileKey(folder.id,name),member=browserLocalFileBackupMember(folder.id,name);if(keys.has(key))throw Error('Local files backup has duplicate filenames.');keys.add(key);
   const found=await read(member);if(!found)throw Error('Player backup files do not match its backup.json list.');
-  // A member read only as a Blob ({blob, crc}: a stored one) is checked a piece at a time: its size, CRC-32, content ID
-  // and header; a breed or palette file, or a member given as bytes, whole.
+  // Check the size, CRC-32 and content ID of a stored member. Breeds and palettes need whole bytes for the parser;
+  // other stored files can be checked a piece at a time. Members supplied as bytes already passed the ZIP CRC check.
   let bytes=found.bytes??null;if(!bytes&&folder.prepared)bytes=new Uint8Array(await found.blob.arrayBuffer());
   const size=bytes?bytes.length:found.blob.size;if(size!==entry.size)throw Error('Local files backup size mismatch.');
-  if(bytes){if(await digest(bytes)!==entry.id)throw Error('Local files backup checksum mismatch.');}
+  if(bytes){
+   if(!found.bytes){const {crc32}=await import('../shared/browser-file-backup.js');if(crc32(bytes)!==found.crc)throw Error('Invalid file library backup: ZIP CRC mismatch.');}
+   if(await digest(bytes)!==entry.id)throw Error('Local files backup checksum mismatch.');
+  }
   else{const {crc32Update,createSha256,readBlobInPieces}=await import('../shared/browser-file-backup.js'),sha=createSha256();let crc=0;await readBlobInPieces(found.blob,piece=>{sha.update(piece);crc=crc32Update(crc,piece);});if(crc!==found.crc)throw Error('Invalid file library backup: ZIP CRC mismatch.');if(sha.hex()!==entry.id)throw Error('Local files backup checksum mismatch.');}
+  let stat;try{stat=timestamps(entry);}catch{throw Error('Local files backup has malformed file times.');}
   let checked;
   try{if(bytes)checked=checkStoredLocalFile(folder.id,name,bytes);else try{checkLocalFileHead(folder.id,name,new Uint8Array(await found.blob.slice(0,LOCAL_FILE_HEAD_BYTES).arrayBuffer()),size);}catch{checkLocalFile(folder.id,name,new Uint8Array(await found.blob.arrayBuffer()));}}
   catch(error){if(folder.prepared){skipped.push({folder:folder.id,name,id:entry.id,member});continue;} /*a breed or palette file the game cannot use is left out by name; the rest is restored*/throw Error('Local files backup holds a file the game cannot use: '+name+' ('+(error?.code??'unreadable')+').');}
   if((total+=size)>limits.totalBytes)throw Error(`Its local files take ${(listed/1048576).toFixed(1)} MB together, and this game keeps at most ${limits.totalBytes/1048576} MB of them.`);
-  let stat;try{stat=timestamps(entry);}catch{throw Error('Local files backup has malformed file times.');}
   const blob=found.blob??new Blob([bytes]);
   if((folder.id==='catz'||folder.id==='dogz')&&(!found.blob||!found.bytes)){
    const {fileName,listedName,id}=checked.info;

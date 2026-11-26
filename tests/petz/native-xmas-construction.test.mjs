@@ -1,7 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {register} from 'node:module';
-register('./fixtures/xmas-family-candidate/loader.mjs',import.meta.url);
 const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
 const {createNativeFamilyRoomToyFactory}=await import('../../web/petz/native-family-room-toy-factory.js');
 const {nativeFamilyRoomToyKind,nativeFamilyRoomToyTables}=await import('../../web/petz/native-family-room-toy-construction.js');

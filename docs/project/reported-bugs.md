@@ -11,6 +11,12 @@ in the pages that own them and linked from here.
 
 ## Wrong behaviour
 
+### The brown grooming brush follows a cat at a distance
+
+During play in the Kitchen, the cat appeared to carry the brown grooming brush in its mouth. The brush followed the cat but stayed visibly below its head, even at 20 FPS. The colour matches the **Wood Cat Brush**.
+
+The Family Room pickup test explicitly checks for the Blue Dog Brush (`Brus_D1`) and compares its grip coordinates with the mouth after movement. The outstanding check is a Kitchen pickup with the Wood Cat Brush (`Brus_C1`): compare the visible brush pixels with the mouth in the pickup frame and on subsequent walking frames.
+
 ### Severe slowdown reported with pigs present
 
 **Report.** The game slows down severely as soon as a pig enters, in any room; a sow with her litter was named.

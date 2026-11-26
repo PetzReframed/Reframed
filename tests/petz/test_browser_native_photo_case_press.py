@@ -10,7 +10,6 @@ tests drive press_until, and the photo check's camera step, against a scripted C
 moves the photo check expects (kept)."""
 import contextlib
 import hashlib
-import importlib
 import io
 import os
 import tempfile
@@ -21,11 +20,8 @@ from unittest import mock
 import tests.petz.check_browser_native_goto as goto
 from tests.petz.built_pets import names
 
-GAME_EXE = Path(os.environ.get('PETZ_GAME_DIR', '')) / 'Petz 5.exe'
 FOLD, CAMERA = 0x3cd4, 0x3c94
 # The native conditions the photo check waits for, as it writes them.
-# The pet a scripted Case reports over the button: the test male cat (tests/petz/test-pets.js).
-PET = names()['maleCat']
 FOLDED = "R=>R.owners.world.global66ab54.execution.field3c60===2"
 CAMERA_TAKEN = "R=>{const d=R.owners.world.getNativeApplicationGlobals();return d.flag28!==0||d.flag29!==0;}"
 
@@ -71,7 +67,7 @@ class ScriptedCase:
     def native(self, page, source, arg=None):
         if source is goto.BUTTON:
             l, t, r, b = self.RECTS[arg[1]]; return {'x': (l + r) / 2, 'y': (t + b) / 2, 'rect': [l, t, r, b]}
-        if source is goto.PETS_AT: return [PET] if self.pet_over(arg) else []
+        if source is goto.PETS_AT: return [names()['maleCat']] if self.pet_over(arg) else []
         if source == FOLDED: return self.size == 2
         if source == CAMERA_TAKEN: return self.f28 != 0 or self.f29 != 0
         raise AssertionError('unscripted native source: ' + source[:60])
@@ -101,23 +97,29 @@ class PressUntilTests(unittest.TestCase):
     def test_a_pet_that_never_leaves_fails_after_eight_presses(self):
         case = ScriptedCase(pet_on=FOLD, pet_until=10 ** 9)
         with self.assertRaises(AssertionError) as caught: self.press(case, FOLD, lambda: case.size == 2)
-        self.assertEqual(caught.exception.args[0]['pets'], [PET]); self.assertEqual(len(case.presses), 8)
+        self.assertEqual(caught.exception.args[0]['pets'], [names()['maleCat']]); self.assertEqual(len(case.presses), 8)
 
 
 class PostcardFrameTests(unittest.TestCase):
-    def test_import_without_game_and_read_only_on_request(self):
-        with tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {'PETZ_GAME_DIR': empty}):
-            import tests.petz.check_browser_native_photo as photo
-            importlib.reload(photo)
-            with self.assertRaises(FileNotFoundError):
-                photo.read_postcard_frame_229()
+    def test_middle_choice_without_install(self):
+        from tests.petz.check_browser_native_photo import matches_middle_postcard
 
-    @unittest.skipUnless(GAME_EXE.is_file(), 'requires the original postcard bitmap')
-    def test_verified_stock_postcard_frame(self):
-        from tests.petz.check_browser_native_photo import read_postcard_frame_229
-        frame = read_postcard_frame_229()
-        self.assertEqual(len(frame), 396618)
-        self.assertEqual(hashlib.sha256(frame).hexdigest(), '920011be3674bf42813fc670334ccc4a5aa2031499ae963f0b5d914fdccb1de9')
+        with tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {'PETZ_GAME_DIR': empty}):
+            card = {'first': [255, 0, 0, 255, 0, 0]}
+            self.assertTrue(matches_middle_postcard({'file': 0, 'card': card}))
+            self.assertFalse(matches_middle_postcard({'file': 1, 'card': card}))
+            self.assertFalse(matches_middle_postcard({'file': 0, 'card': {'first': [255, 0, 0, 0, 0, 0]}}))
+
+    @unittest.skipUnless(os.environ.get('PETZ_VERIFY_RETAIL') == '1', 'optional retail comparison')
+    def test_reference_matches_original_postcard(self):
+        from tests.petz.check_browser_native_photo import postcard_reference
+
+        with (Path(os.environ['PETZ_GAME_DIR']) / 'Petz 5.exe').open('rb') as source:
+            source.seek(6631688)
+            dib = source.read(396618)
+        reference = postcard_reference()
+        self.assertEqual(hashlib.sha256(dib).hexdigest(), reference['dibSha256'])
+        self.assertEqual(list(dib[40:46]), reference['firstTwoPixelsBgr'])
 
 
 class PhotoCameraTests(unittest.TestCase):

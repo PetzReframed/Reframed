@@ -8,7 +8,7 @@
 // The playpen dispatches subsequent states to the corresponding behavior below.
 import {lookAtPoint,playOddballzAction,stepOddballzScript,clearOddballzScript,transitionOddballzScript,pushOddballzScript,clearOddballzScriptLayer,playOddballzLayeredAction,playOddballzEmotionAnimation,ODDBALLZ_OPCODES as OP} from './script.js';
 import {ODDBALLZ_PASS_THE_TIME,oddballzCreaturePickupRect,oddballzCreaturePickupDiameter,alignOddballzCreaturePickup,publishOddballzCreatureRect} from './creature.js';
-import {createOddballzSprite,updateOddballzSprite,moveOddballzSprite,pushOddballzSprite,wobbleOddballzEgg,openOddballzEgg,formOddballzEgg,putOddballzSpriteAway,keepOddballzSpriteInside,oddballzShelfRect,openOddballzFunnel,returnOddballzEgg} from './egg.js';
+import {createOddballzSprite,updateOddballzSprite,moveOddballzSprite,pushOddballzSprite,wobbleOddballzEgg,openOddballzEgg,formOddballzEgg,putOddballzSpriteAway,keepOddballzSpriteInside,oddballzNearFunnel,oddballzShelfRect,openOddballzFunnel,returnOddballzEgg} from './egg.js';
 import {applyOddballzStartupHunger,updateOddballzCatSliderBank,maintainOddballzCatAge} from './cat-sliders.js';
 import {x87Double,x87Int,x87Mul,x87Div,x87Chop,x87Store,x87Round} from './raster.js';
 import {oddballzWrapAngle,paintOddballzBall,paintOddballzBodyArea} from './ballz.js';
@@ -16,10 +16,10 @@ import {setOddballzPhysicalHolder,showOddballzPhysicalOwner,playOddballzPhysical
 import {playOddballzResponseSound,playOddballzTransformedSound} from './response-sound.js';
 import {oddballzPattern} from './playpen.js';
 import {interruptOddballzFrozen,tryOddballzIdlePetting,updateOddballzPettingCoat,updateOddballzCursorMotion} from './cat-petting-input.js';
-import {updateOddballzPeriodicCat} from './cat-periodic.js';
+import {updateOddballzPeriodicCat,updateOddballzPeriodicLayer} from './cat-periodic.js';
 import {tickOddballzTrayVoices} from './cat-sound.js';
 import {reinforceOddballzCat} from './cat-reinforcement.js';
-import {enterOddballzSwallowedMagnet} from './swallowed-magnet.js';
+import {enterOddballzSwallowedMagnet,tickOddballzSwallowedMagnetField} from './swallowed-magnet.js';
 import {stepOddballzSwallowedMagnetLocal} from './magnet-reaction.js';
 import {learnedTrickAction,stepOddballzTrick} from './tricks.js';
 import {pollOddballzFoodTargets} from './food-targets.js';
@@ -84,10 +84,11 @@ export function createOddballzCat({retainTrace=true}={}){
   responseSoundRequest:{loop:0,pan:0,pitch:100,volume:100,id:0,filenameFlag:0},
   //07fa:092b..0959 overrides the inherited1130 physics. DS2416 is
   //.85 DOUBLE; DS241e is.5 FLOAT. Keep+7f45 neutral until its use is ported.
-  takeable:0,friction:.85,spread:0,field7f45:.5,field9635:0,field9637:0,field9639:0,field972d:0,
+  takeable:0,friction:.85,spread:0,field7f45:.5,field9635:0,field9637:0,field9639:0,field9729:0,field972b:0,field972d:0,
   field963b:0,field963d:0,magneticToyPoints:Array.from({length:38},()=>({x:-1,y:-1})),
   magneticToyTypes:new Int16Array(38),
-  attachedType:0,attachedBall:-1,trackAttachment:0,attachmentBounds:{left:0,top:0,right:0,bottom:0},
+  attachedType:0,attachedBall:-1,trackAttachment:0,attachmentBounds:{left:0,top:0,right:0,bottom:0},ridingToy:null,
+  lickingLocopop:null,presentedLocopop:null,feedingTube:null,returnedAtomicBall:null,
   //+24c3/+24c5: the attachment asked for through +d4 (1068:4b28).
   attachRequest:0,attachRequestBall:0,
   tray:-1,slot:-1,code:null,shown:0,holder:'egg',z:0,being:null,events:new Int16Array(10).fill(-1),heard:retainTrace?[]:null,active:0,dangling:0,trace:null});
@@ -1102,7 +1103,14 @@ export function stepOddballzDangling(w,enter=0,leave=0){
   for(const eye of eyes)eye.reset();eyes[1].setTarget(20);eyes[0].setTarget(20);eyes[3].setTarget(0);eyes[2].setTarget(0);
   cat.z=0;return;
  }
- if(shell.right[0]===0&&shell.right[1]===0){clearOddballzScript(sprite,2,body);setLocalStateAndAlign(w,w.crate.funnel?0x25:0x24);return;}
+ if(shell.right[0]===0&&shell.right[1]===0){
+  clearOddballzScript(sprite,2,body);
+  // 10e0:5e5d checks the original's one open funnel. In a shared playpen,
+  // another unit can hold it open, so use this creature's published point.
+  const shared=w.units?.length>1,point=cat.being.middle;
+  const intoFunnel=w.crate.funnel&&(!shared||oddballzNearFunnel(w.shelf.rect,point.x,point.y));
+  setLocalStateAndAlign(w,intoFunnel?0x25:0x24);return;
+ }
  const answer=stepOddballzScript(sprite,body);w.afterScript();
  if(cat.shaken&&cat.shakeTicks===0){
   queueOddballzEvent(cat,0x12);
@@ -1765,10 +1773,7 @@ function exitEgg(w,enter,leave){
    w.shell.field4=19;
   cat.lastAge=-1;cat.holder=null;cat.z=0;w.centreCat(egg.middle.x,egg.middle.y);
   playOddballzAction(cat.being.sprite,0x98,-1,cat.being.body);
-  if(w.textTips&&(w.scene.eggTipTables||w.scene.stageContents?.tipStrings?.size)){
-   w.textTips.showEggTip(w,w.retail?0:1);
-   w.textTips.field8077=0;
-  }
+  if(w.textTips&&(w.scene.eggTipTables||w.scene.stageContents?.tipStrings?.size))w.textTips.beginEggTutorial(w);
   cat.ticks=0;egg.takeable=0;openOddballzEgg(egg);cat.justHatched=1;
  }
  if(leave){captureCatBaseSize(cat);egg.takeable=1;return;}
@@ -1905,16 +1910,19 @@ export function tickOddballzCat(w,called){
  }
  if(first&&w.crate?.newEggCount!==undefined)tickOddballzTrayVoices(w);
  if(cat.field9467!==undefined)updateOddballzCatBlink(w);
- if(first&&shell.left[0]===0&&shell.right[0]===0)w.cursorGo(0);
+ // 10c0:2d18..2d87 consumes Brain events, applies the swallowed field,
+ // lets a released hand rest, then polls the live Grubs and eyes.
  if(w.processCatEvents)w.processCatEvents();
- // 10c0:2d87. Food has already sampled the hand this tick. The Cat sees
- // the winning Brain response before polling the live Grubs and eyes.
+ tickOddballzSwallowedMagnetField(w);
+ if(first&&shell.left[0]===0&&shell.right[0]===0)w.cursorGo(0);
  if(cat.active&&w.foodOwners&&w.processCatEvents)pollOddballzFoodTargets(w,next=>setOddballzGlobal(w,next));
  if(cat.active&&!w.debugWord&&!w.screenSaver&&cat.gs.state!==0x1b&&
   (w.foodOwners||(w.legacyCreatureStage&&(shell.left[0]||cat.gs.state===6||cat.field9455)))){
   // 10c0:2ddc tests the three Grubs only when the current target is a Grub.
+  // +7f73 is the primary machine, including a visible Grub presenting
+  // from the Jar before its separate +7fd5 machine leaves state 1.
   const grubTarget=cat.targetType>=9&&cat.targetType<=11;
-  if(!grubTarget||cat.sm.state===0x63||(w.foodOwners&&[9,10,11].every(id=>w.resolveSprite(id).behavior.state===1))){
+  if(!grubTarget||cat.sm.state===0x63||(w.foodOwners&&[9,10,11].every(id=>w.resolveSprite(id).sm.state===1))){
    if(w.foodOwners)updateOddballzCursorMotion(w,queueOddballzEvent,expireOddballzBaseEmotion);
    if(cat.gs.state===6||cat.field9455)updateOddballzPettingCoat(cat,shell);
    else if(shell.left[0])tryOddballzIdlePetting(w,setOddballzGlobal,enterOddballzMagnetContact);
@@ -1928,6 +1936,8 @@ export function tickOddballzCat(w,called){
    cat.oddLoveTicks=0;queueOddballzEvent(cat,172);
   }
  }
+ // 10c0:2f55 runs the active Cat's layer timer before either state ticks.
+ if(cat.active&&cat.field946b!==undefined)updateOddballzPeriodicLayer(w);
  if(!w.processCatEvents)cat.events.fill(-1);
  tickOddballzState(cat.gs,(state,enter,leave)=>globalHandler(w,state,enter,leave));
  tickOddballzState(cat.sm,(state,enter,leave)=>stateHandler(w,state,enter,leave));

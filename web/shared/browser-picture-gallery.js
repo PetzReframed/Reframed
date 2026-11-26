@@ -15,6 +15,7 @@
 //   'oldest', 'name', 'bytes' (largest file first) or 'pixels'.
 // - annotate(item, {label, favorite}): the gallery's name (browserPictureGalleryLabel; null takes it away) and star,
 //   kept on the picture's row only while it is still the picture shown.
+// - remove(item): delete through the stores when the game is closed, preserving the favorite refusal.
 // - name(item, taken, format): its download name: its gallery name when it has one; else a photo's stem
 //   (petz3), a frame picture
 //   picture-<the first 12 hex digits of its SHA-256>.bmp, with more digits when two would meet (taken: the names
@@ -124,7 +125,7 @@ export function browserPictureFrameReferences(storage,namespace='petz-native.app
   if(found)out.push({key:value.name,id:found[1].toLowerCase()});}
  return out;
 }
-// stores: {pictures, photos} with catalog(), read(), annotate(); keeper: browser-picture-keep.js's; decodeGif(bytes):
+// stores: {pictures, photos} with catalog(), read(), annotate(), remove(); keeper: browser-picture-keep.js's; decodeGif(bytes):
 // {width, height, rgba} of a GIF (the page's image decoder).
 export function createBrowserPictureGallery({stores,keeper,decodeGif=null}){
  async function items(){
@@ -172,6 +173,12 @@ export function createBrowserPictureGallery({stores,keeper,decodeGif=null}){
   const change={...(label!==undefined?{label:browserPictureGalleryLabel(label)}:{}),...(favorite!==undefined?{favorite:favorite===true}:{})};
   if(!(item.kind==='frame'?await stores.pictures.annotate({id:item.id,...change}):await stores.photos.annotate({key:item.key,expectedId:item.id,...change})))throw gone(item);
  }
+ async function remove(item){
+  try{
+   const ok=item.kind==='frame'?await stores.pictures.remove(item.id):await stores.photos.remove({key:item.key,expectedId:item.id});
+   return{ok,code:'gone'};
+  }catch(error){if(error?.code==='favorite')return{ok:false,code:'favorite'};throw error;}
+ }
  // Every item's file in one ZIP (STORE members, as the player backup's), one picture read at a time; progress(done,
  // all). A picture that cannot be read is left out and named in skipped; instead counts those given as PNG for JPEG XL.
  async function zip(list,{progress=()=>{},signal=null,format='jxl'}={}){
@@ -190,5 +197,5 @@ export function createBrowserPictureGallery({stores,keeper,decodeGif=null}){
   const found=await stored(item,{packed:true}),small=found?.jxl?await keeper.thumb(found.jxl,{background:false}):null;
   return small?keeper.pixels(small):null;
  }
- return{items,file,bmp,pixels,download,annotate,zip,thumbnail,watch,name:browserPictureGalleryName};
+ return{items,file,bmp,pixels,download,annotate,remove,zip,thumbnail,watch,name:browserPictureGalleryName};
 }

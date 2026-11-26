@@ -3,6 +3,7 @@
 // The last ones need the asset tree (resources/oddballz/) and the project's Python (to write the bundle from it): they
 // are skipped, with the reason, without them.
 import test from 'node:test';
+import {authoredPlaypenBundle,sheetOf} from './oddballz-authored-playpen-bundle.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -65,16 +66,6 @@ function filmstripBytes(){
  const flm=new Uint8Array(24+8);[[...frames[0].rows].reverse(),[...frames[1].rows].reverse()].forEach((rows,k)=>rows.forEach((row,r)=>{const stride=k?4:8,at=(k?24:0)+r*stride;flm.fill(99,at,at+stride);flm.set(row,at);}));
  return{flh,flm,frames};
 }
-// The sheet the asset tree keeps (tools/petz/assets/kinds/filmstrips.py sheet()): an 8-bit bitmap as wide as the widest
-// padded row, the distinct frames stacked from the top in the order of their offsets, each band's rows the FLM's.
-function sheetOf(blocks,flm,filler=253){
- const width=Math.max(...blocks.map(b=>b[0])),height=blocks.reduce((sum,b)=>sum+b[1],0),bmp=new Uint8Array(14+40+1024+width*height),view=new DataView(bmp.buffer);
- bmp.set([0x42,0x4d]);view.setUint32(2,bmp.length,true);view.setUint32(10,1078,true);view.setUint32(14,40,true);view.setInt32(18,width,true);view.setInt32(22,height,true);view.setUint16(26,1,true);view.setUint16(28,8,true);
- const bands=[];let at=0;for(const [stride,rows] of blocks){const band=new Uint8Array(width*rows).fill(filler);for(let r=0;r<rows;r++)band.set(flm.subarray(at+r*stride,at+(r+1)*stride),r*width);bands.push(band);at+=stride*rows;}
- let to=1078;for(const band of bands.reverse()){bmp.set(band,to);to+=band.length;}
- return bmp;
-}
-
 test('full-width filmstrip bands copy in one span while narrow rows omit sheet padding',()=>{
  const {flh,flm}=filmstripBytes(),sheet=sheetOf([[8,3],[4,2]],flm);
  const spans=[];
@@ -152,6 +143,20 @@ test('a bitmap background: an index is kept only where the bitmap\'s colour is t
  assert.throws(()=>readOddballzBitmapFrame(bad(b=>{b[0]=0;}),rgb,colours),/Not a Windows bitmap/);
 });
 function canonOf(colours,index){return colours.index(index);}
+
+test('a background resolves each changed palette entry once across rows',()=>{
+ const rgb=readOddballzPalette(paletteText(varied)),colours=oddballzColourLookup(rgb);
+ const colourAt=i=>Array.from(rgb.subarray(i*3,i*3+3));
+ const table=i=>colourAt(i===60?70:i===61?80:i);
+ const rows=[[60,61,60,90],[90,60,61,60],[61,90,61,60]];
+ const expected=rows.map(row=>row.map(i=>i===90?90:colours.lookup[oddballzColourKey(...table(i))]));
+ let lookups=0;
+ const frame=readOddballzBitmapFrame(bitmapBytes(rows,table),rgb,{
+  index:colours.index,get lookup(){lookups++;return colours.lookup;}
+ });
+ assert.deepEqual(topDown(frame),expected);
+ assert.equal(lookups,2);
+});
 
 test('stock PLAIN background resolves repeated palette indices once',{skip:!fs.existsSync(path.join(root,'resources/oddballz/index.json'))&&'requires the Oddballz asset tree'},async()=>{
  const pictures=await openStockOddballzPictures(),bmp=pictures.bitmap('art/playpenz/PLAIN.BMP');
@@ -318,6 +323,31 @@ function memoryBundle(items,{eggs=[],playpens=[]}={}){
   const bytes=served.get(name);return bytes?{ok:true,status:200,arrayBuffer:async()=>bytes.slice().buffer}:{ok:false,status:404};};
  return{manifest,fetch,asked,served};
 }
+test('authored bundle opens through the playpen loader and paints an egg from tray to floor and back',async()=>{
+ const {manifest,blobs}=authoredPlaypenBundle(),requests=[];
+ const bundle=await openOddballzBundle({fetch:async url=>{
+  requests.push(url);
+  if(url===ODDBALLZ_BUNDLE_ROUTE+'manifest.json')return Response.json(manifest);
+  const bytes=blobs.get(url.slice(ODDBALLZ_BUNDLE_ROUTE.length));
+  return bytes?new Response(bytes):new Response(null,{status:404});
+ }});
+ const scene=await loadOddballzPlaypen(bundle),game=createOddballzPlaypen(scene,{width:375,height:300},
+  {readLocalTime:()=>new Date(2026,11,2,12,5)});
+ const {pointer,world}=game,at=(x,y)=>game.draw().surface.pixels[375*y+x];
+ // The 72x32 shelf sits 20 px from the right and 40 from the bottom.
+ // Slot A is centred 19 px across and 15 down. The floor is clear.
+ const home=[302,243],floor=[80,100];
+ assert.deepEqual([at(...home),at(...floor)],[71,5]);
+ pointer.moveTo(...home);game.update();pointer.leftDown();game.update();
+ assert.deepEqual([world.egg.code,world.egg.held,at(...home)],['AA',1,93]);
+ pointer.moveTo(...floor);game.update();pointer.leftUp();game.update();
+ assert.deepEqual([world.egg.held,world.egg.speed,at(...home),at(...floor)],[0,0,23,93]);
+ pointer.rightDown();game.update();assert.equal(world.egg.held,1);
+ pointer.moveTo(...home);game.update();pointer.rightUp();game.update();
+ assert.deepEqual([world.egg.holder===world.shelf,world.crate.out,at(...home),at(...floor)],[true,[],71,5]);
+ assert.deepEqual(requests,[ODDBALLZ_BUNDLE_ROUTE+'manifest.json',ODDBALLZ_BUNDLE_ROUTE+manifest.packets.start.file]);
+});
+
 test('original resource verification shares a whole-file digest and checks padded or replaced input independently',async t=>{
  const bytes=Uint8Array.of(1,2,3),padded=Uint8Array.of(1,2,3,0);
  const made=memoryBundle({whole:{bytes},padded:{bytes:padded}});

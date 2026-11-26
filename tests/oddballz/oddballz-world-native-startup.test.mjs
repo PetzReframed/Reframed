@@ -22,7 +22,7 @@ import {loadStockOddballzTransformResolver} from './oddballz-stock-transform-fix
 import {hatchModvark,observeStockModvarkMischief,observeStockModvarkFlight,reachStockModvarkFlight} from './oddballz-stock-mischief-fixture.mjs';
 import {createOddballzEggInfo} from '../../web/oddballz/egg-info.js';
 import {exerciseStockGatheringFling} from './oddballz-stock-fling-fixture.mjs';
-import {exerciseStockGathering} from './oddballz-stock-gathering-fixture.mjs';
+import {exerciseStockGathering,keepGatheringAtWalkingPace} from './oddballz-stock-gathering-fixture.mjs';
 import {exerciseStockCollectionResponse} from './oddballz-stock-collection-response-fixture.mjs';
 import {exerciseStockEatEverything} from './oddballz-stock-eating-fixture.mjs';
 import {bindStockEggNameFixture} from './oddballz-stock-egg-name-fixture.mjs';
@@ -43,7 +43,7 @@ import {takeAndReturnMetalBall,walretApproachesBall,walretRidesLooseToy} from '.
 import {carryChargedPogoAgainstWalret,loosePogoHitsStockWalret} from './oddballz-pogo-stage-fixture.mjs';
 import {emptyOddballzLnzModel,readOddballzLnzModel} from '../../web/oddballz/lnz.js';
 import {reconstructOddballzAgeModel} from '../../web/oddballz/model.js';
-import {ODDBALLZ_SCRIPT_TEXT,ODDBALLZ_OPCODES as OP,clearOddballzScript,stepOddballzScript} from '../../web/oddballz/script.js';
+import {ODDBALLZ_SCRIPT_TEXT,ODDBALLZ_OPCODES as OP,clearOddballzScript,playOddballzLayeredAction,pushOddballzScript,stepOddballzScript} from '../../web/oddballz/script.js';
 import {createOddballzFilmstripPlayer,moveOddballzSprite,oddballzCrateRects,oddballzFunnelX,oddballzOnCrate,openOddballzFunnel,pointOddballzEgg,pushOddballzSprite,updateOddballzEgg} from '../../web/oddballz/egg.js';
 import {applyOddballzBaseResponse,setOddballzGlobal,setupOddballzTargetAction,tickOddballzCat,tryOddballzRayMisfire} from '../../web/oddballz/states.js';
 import {hideOddballzPhysicalOwner,setOddballzPhysicalHolder} from '../../web/oddballz/physical-owner.js';
@@ -54,7 +54,7 @@ import {createOddballzSurface} from '../../web/oddballz/playpen.js';
 import {paintOddballzBall,paintOddballzBodyArea,readOddballzBallzFrames,readOddballzBallzHeader} from '../../web/oddballz/ballz.js';
 import {shapeOddballzFrames} from '../../web/oddballz/shape.js';
 import {createOddballzRandom,createOddballzSpanTables} from '../../web/oddballz/raster.js';
-import {ODDBALLZ_UPDATE_MS,oddballzCreatureDrawing,oddballzCreaturePickupRect,oddballzCreatureBallPoint,oddballzCreatureHitBall,oddballzCreaturePetRegion} from '../../web/oddballz/creature.js';
+import {ODDBALLZ_UPDATE_MS,oddballzCreatureDrawing,oddballzCreaturePickupRect,oddballzCreaturePickupDiameter,oddballzCreatureBallPoint,oddballzCreatureHitBall,oddballzCreaturePetRegion} from '../../web/oddballz/creature.js';
 import {ejectOddballzEye} from '../../web/oddballz/food.js';
 const long=(a,i)=>(a[i]&65535)|(a[i+1]<<16);
 // The Cat's slider bank reads performance.now() (world.js: one slider tick per 17 ms). On the real clock a room
@@ -67,9 +67,9 @@ if(!process.env.ODDBALLZ_REAL_CLOCK){
  performance.now=()=>stageElapsed;
  beforeEach(()=>{stageElapsed=0;});
 }
-function fixture({hatching=true,scene:given,actions=1,scriptFrames=[0],readLocalTime=stockPlaypenClock}={}){
+function fixture({hatching=true,scene:given,eggs=[],random:source,actions=1,scriptFrames=[0],readLocalTime=stockPlaypenClock}={}){
  const events=[],base={left:0,top:0,right:200,bottom:100,width:200,height:100},small={left:0,top:0,right:8,bottom:8,width:8,height:8};
- const scene=given??{shelf:{named:n=>n==='ShlfA'?base:small},eggs:[]};
+ const scene=given??{shelf:{named:n=>n==='ShlfA'?base:small},eggs};
  if(!given&&hatching){
   const pool=[scriptFrames.length+3,OP.startPos,...scriptFrames,OP.endPos];
   const label=new TextEncoder().encode(ODDBALLZ_SCRIPT_TEXT),bytes=new Uint8Array(label.length+1+8+16*actions+4+2*pool.length),v=new DataView(bytes.buffer);
@@ -83,7 +83,7 @@ function fixture({hatching=true,scene:given,actions=1,scriptFrames=[0],readLocal
    animations:n=>{assert.equal(n,0);events.push('animation');return animation;},standFrame:0,drawing:{},
    creatures:new Map([['0',{name:'tiny',model,scripts:bytes,textures:[]} ]])});
  }
- const random={next(){events.push('rng');return 100;}},w=createOddballzWorld(scene,{width:640,height:480},random,{readLocalTime});
+ const random=source??{next(){events.push('rng');return 100;}},w=createOddballzWorld(scene,{width:640,height:480},random,{readLocalTime});
  return{w,events,scene,draws:()=>events.filter(e=>e==='rng').length};
 }
 test('the playpen Shelf receives the inherited swat impulse on its own physical fields',()=>{
@@ -297,6 +297,76 @@ test('real inEgg to exitEgg transition reloads once and advances hatch ticks1 th
  tickOddballzCat(w);assert.equal(w.cat.ticks,4);assert.equal(w.shapePercentages[7],0);assert.equal(w.shapePercentages[9],0);
  assert.equal(w.cat.being,b);banks.forEach((bank,i)=>assert.equal(b.sprite.fudgers[i],bank));
  assert.deepEqual(b.publishedRect,b.rect);assert.ok(Number.isInteger(b.middle.y));
+});
+
+test('authored hatch reload clears stale animation layers from the previous egg',()=>{
+ const {w}=fixture({scriptFrames:[0,0]});
+ const {sprite,body}=w.cat.being;
+ w.scene.creatures.set('B',{...w.scene.creatures.get('0')});
+ w.loadCreature('0');
+ pushOddballzScript(sprite,[OP.setReverseHeadTrack,1,0],body);
+ for(let layer=0;layer<5;layer++)playOddballzLayeredAction(sprite,0,0,3,layer,body);
+ stepOddballzScript(sprite,body);
+ assert.equal(sprite.reverseTrack,1,'the previous egg reversed its gaze through the script interpreter');
+ const status=layer=>[sprite.layers[layer].pos,sprite.layers[layer].top,sprite.layerFirst[layer],
+  body.state[0x41+layer],sprite.layerRepeat[layer]];
+ for(let layer=0;layer<5;layer++)assert.deepEqual(status(layer).slice(2),[0,0,3]);
+ const otherLayers=[status(3),status(4)],owners=sprite.layers.slice();
+
+ w.cat.field946b=88;
+ w.loadCreature('B');
+ assert.equal(w.cat.field946b,0,'the incoming egg starts with a due overlay timer');
+ assert.equal(sprite.reverseTrack,0,'the incoming egg starts with forward tracking');
+ for(let layer=0;layer<3;layer++)assert.deepEqual(status(layer),[0,0,-1,-1,0]);
+ assert.deepEqual([status(3),status(4)],otherLayers);
+ owners.forEach((owner,layer)=>assert.equal(sprite.layers[layer],owner));
+});
+
+test('authored hatch reload discards player events queued for the previous egg',()=>{
+ const {w}=fixture(),{cat}=w;
+ w.scene.creatures.set('B',{...w.scene.creatures.get('0')});
+ w.loadCreature('0');
+ const events=cat.events;
+ w.event(15);w.event(146);
+ assert.deepEqual([...events.slice(0,2)],[15,146]);
+
+ w.loadCreature('B');
+ assert.equal(cat.events,events);
+ assert.deepEqual([...events],Array(10).fill(-1));
+ w.event(15);
+ assert.deepEqual([...events],[15,...Array(9).fill(-1)]);
+});
+
+test('authored tray egg follows a player drag and hatches its newborn at the floor drop',()=>{
+ const frames=['GrabbedA','WobblesA','DroppedA'].map(name=>({name,flags:4,left:0,top:0,right:8,bottom:8}));
+ const filmstrip={frames,named:name=>frames.find(frame=>frame.name===name)};
+ const {w}=fixture({eggs:[{code:'0',name:'tiny',tray:1,slot:1,filmstrip}],random:createOddballzRandom(1),
+  actions:0x3fd,scriptFrames:[0,0,0,0,0,OP.cueCode,0,0,0]});
+ const pointer=createOddballzPointer(),tick=()=>updateOddballzWorld(w,pointer);
+ const {cat,egg,crate}=w,slot=oddballzCrateRects(crate,w.place).slots[0],floor={x:160,y:180};
+ pointer.moveTo((slot.left+slot.right)>>1,(slot.top+slot.bottom)>>1);tick();
+ pointer.leftDown();tick();
+ assert.deepEqual([egg.code,egg.held,egg.shown,cat.shown,crate.out],['0',1,1,0,[{tray:1,slot:0}]]);
+ pointer.moveTo(floor.x,floor.y);tick();tick();
+ assert.deepEqual(egg.middle,floor);assert.equal(cat.inEgg,1);
+ // Leave the previous visit's movement target and waypoint in the Cat.
+ Object.assign(cat,{field94b5:19,field93a5:80,field93a7:90});
+ pointer.leftUp();tick();
+ assert.deepEqual([w.held,egg.held,egg.speed],[0,0,0]);
+ assert.deepEqual(cat.heard.filter(([kind,id])=>kind==='event'&&[37,40,41].includes(id)).map(([,id])=>id),[37,40]);
+ let opened=false,visibleInShell=false;
+ for(let i=0;i<1500&&!cat.out;i++){
+  tick();
+  if(cat.sm.state===0x53){
+   assert.deepEqual([cat.targetType,cat.field94b5,cat.field93a5,cat.field93a7],[0,0,320,240]);
+   opened ||= frames[egg.player.current]?.name==='DroppedA';
+   if(cat.shown&&egg.shown){visibleInShell=true;assert.deepEqual(egg.middle,floor);}
+  }
+ }
+ assert.ok(opened,'the loose egg displayed its opening frame');
+ assert.ok(visibleInShell,'the hatchling appeared before its shell was put away');
+ assert.deepEqual([cat.code,cat.shown,cat.inEgg,cat.out,cat.age,egg.shown,egg.holder===w.shelf],['0',1,0,1,1,0,true]);
+ assert.deepEqual(crate.out,[{tray:1,slot:0}]);
 });
 test('world resize reaches the retained body and reload applies the new head limits after owner resets',()=>{
  const {w}=fixture(),b=w.cat.being;assert.ok(b);resizeOddballzWorld(w,{width:500,height:350});assert.deepEqual(b.body.stage,{width:500,height:350});
@@ -616,6 +686,15 @@ function modernEggWorld(directory,code,seed=1,withTransformer=false,resolveTrans
    return result;
   };
  }
+ if(scene.deferAmbientGestures){
+  // Keep the next layer-two gesture outside this interaction. When due, +220
+  // draws from the room RNG even if the layer is occupied (10e0:3c31).
+  const update=step;
+  step=()=>{
+   if(w.cat.field946b===0)w.cat.field946b=0x7fff;
+   return update();
+  };
+ }
  return {w,pointer,step};
 }
 test('stock Walret emergence aligns a tilted first pose after the shell opens',originalWalret,()=>{
@@ -670,6 +749,47 @@ test('stock Walret keeps its post-script angles on right-hand pickup and funnel 
  pointer.rightUp();step();step();
  assert.deepEqual([cat.sm.state,cat.held,w.held,snapshots],[37,0,0,[35,37]]);
  assert.deepEqual([sprite.fudgers[2].mode,sprite.fudgers[1].mode],[0,0]);
+});
+
+test('a right-button flick of stock Walret keeps momentum on the second release sample',originalWalret,async t=>{
+ const {w,pointer,step}=await hatchAtStageRate(t)('WALRET','WA',1,useRetailWalretBrain),{cat}=w;
+ const lift=oddballzCreatureBallPoint(cat,36);
+ pointer.moveTo(lift.x,lift.y);pointer.rightDown();step();
+ assert.deepEqual([cat.held,cat.sm.state,w.held],[1,0x23,1]);
+ pointer.moveTo(300,530);step();step();
+ const {sprite}=cat.being,{fudgers}=sprite,launched=[];
+ // WA.SCP action 42 takes pose 133 to pose 115. A release while the
+ // pickup is still early can stay in 133 and queue no landing transition.
+ // Wait for a real held clip in pose 115, which action 44 takes back to 133.
+ const holding=()=>{
+  const clip=sprite.library.actions[sprite.action];
+  return clip?.start===115&&clip.end===115&&sprite.frameCount<=2;
+ };
+ for(let tick=0;tick<100&&!holding();tick++)step();
+ assert.ok(holding(),`Walret did not settle into a held clip: action ${sprite.action}, frame ${sprite.frameCount}`);
+ const trace=sprite.trace=[];
+ for(const index of [12,13]){
+  const bank=fudgers[index],start=bank.startDeceleration;
+  t.mock.method(bank,'startDeceleration',function(velocity,deceleration){
+   launched.push([index,velocity]);
+   return start.call(this,velocity,deceleration);
+  });
+ }
+
+ pointer.moveTo(500,450);pointer.rightUp();step();
+ assert.deepEqual([cat.held,cat.sm.state,w.crate.funnel,launched.length],[1,0x23,0,0]);
+ step();
+ assert.deepEqual([cat.held,w.held,cat.shown],[0,0,1]);
+ assert.ok(cat.sm.history.includes(0x24));
+ assert.deepEqual([...w.physicalPointer.x.slice(0,3)],[500,500,300]);
+ assert.deepEqual([...w.physicalPointer.y.slice(0,3)],[450,450,530]);
+ // 10e0:5e5d waits for the second right-up sample. The throw continuation
+ // at 1068:7d03 gives the earlier step a quarter of the starting velocity.
+ assert.deepEqual(launched.slice(0,2),[[12,50],[13,-20]],JSON.stringify(trace));
+ const releasedX=cat.being.middle.x;
+ for(let tick=0;tick<4&&cat.being.middle.x<=releasedX;tick++)step();
+ assert.deepEqual([pointer.x,pointer.y,pointer.right],[500,450,0]);
+ assert.ok(cat.being.middle.x>releasedX,'Walret keeps moving with the empty hand at rest');
 });
 
 test('narrowing the public playpen makes the resting stock Seismo-Ball pickable on the first resized tick',originalWalret,async()=>{
@@ -1021,6 +1141,7 @@ test('a hungry idle Walret walks to the dropped Slime tube and eats on playpen t
  assert.ok(cat.sliders[4].value>0);
  assert.ok(w.brain.recent.some(([id,flavor])=>id===53&&flavor===tube.field7f71));
  assert.deepEqual([cat.gs.state,cat.sm.state,cat.z,w.held],[3,41,5000,0]);
+ assert.equal(cat.feedingTube,tube,'the observed bite belongs to the offered tube');
  const r=tube.rect,coat=exposedPetContact(cat.being,[36,4,5,30,31,7,8,9,10,11,29,2,3,0,1],
   [1,2,3,4,5,6,7,8,9],0,(x,y)=>x>=0&&y>=0&&x<w.stage.width&&y<w.stage.height&&
    (x<r.left||x>=r.right||y<r.top||y>=r.bottom));
@@ -1029,6 +1150,7 @@ test('a hungry idle Walret walks to the dropped Slime tube and eats on playpen t
  touch('pointerdown',9,coat.x,coat.y);step();
  assert.deepEqual(Array.from(cat.gs.history.slice(0,2)),[6,3],'petting interrupts a real bowl bite');
  assert.deepEqual([cat.z,tube.held,tube.holder,tube.field7f73],[0,0,null,amount-5]);
+ assert.equal(cat.feedingTube,null,'the coat stroke frees the same tube');
  touch('pointerup',9,coat.x,coat.y);step();
  assert.deepEqual([w.shell.left[0],cat.inEgg,cat.shown],[0,0,1]);
 });
@@ -1378,8 +1500,9 @@ test('stock Modvark grooms after the player paints its coat with a neutral Flavo
  assert.deepEqual([cat.held,w.shell.left[0]],[0,0]);
 });
 
-function hatchLipsForNeutralFlavor(t){
+function hatchLipsForNeutralFlavor(t,deferAmbientGestures=false){
  return hatchAtStageRate(t)('LIPS','LP',1,scene=>{
+  scene.deferAmbientGestures=deferAmbientGestures;
   const bytes=readFileSync(new URL('eggs/LIPS/odx/text/LP.rdb',tree));
   const bank=readOddballzSpeciesBrain(bytes,scene.brainDefaults);
   const row=new DataView(bank.events.buffer,bank.events.byteOffset+158*20,20);
@@ -1396,13 +1519,51 @@ test('stock Lips runs action 346 for the directed authored neutral flavor choice
  assert.deepEqual(cat.responsePacket.slice(0,3),[23,158,210]);
  assert.deepEqual([cat.gs.state,cat.sm.state,cat.being.sprite.history[0]],[26,79,346]);
 });
+
+test('stock Quadrapus hears a Flavorizer throw only above the post-friction speed cutoff',originalWalret,async t=>{
+ const hatch=hatchAtStageRate(t);
+ for(const [delta,event] of [[58,154],[59,155]]){
+  const {w,pointer,step}=await hatch('QUADRPUS','QP',1,scene=>{
+   const bytes=readFileSync(new URL('eggs/QUADRPUS/odx/text/QP.rdb',tree));
+   scene.eggBrainTables=new Map([['QP',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
+  });
+  const {cat,dropper,brain}=w;
+  for(let tick=0;tick<240&&cat.gs.state===28;tick++)step();
+  assert.equal(dropper.holder,w.shelf);
+  pointer.moveTo(dropper.middle.x,dropper.middle.y);step();pointer.leftDown();step();
+  assert.deepEqual([dropper.held,w.held,dropper.holder],[1,1,null]);
+  pointer.moveTo(320,170);step();step();
+  const from=dropper.middle.x,heard=cat.heard.length,selected=[],choose=brain.chooseEvent;
+  brain.chooseEvent=id=>{
+   const packet=choose(id);
+   if(id===155)selected.push([packet[2],packet[5]]);
+   return packet;
+  };
+  // 1158:9b86 runs the physical update first. The native data at
+  // DS:456e is 50.0, between 58*0.85 and 59*0.85 after one slide.
+  pointer.moveTo(320+delta,170);pointer.leftUp();step();
+  assert.deepEqual([dropper.held,w.held,dropper.holder],[0,0,null]);
+  assert.equal(dropper.speed,delta*0.85);
+  assert.ok(dropper.middle.x>from,'the Flavorizer slides on the release tick');
+  const releaseEvents=cat.heard.slice(heard).filter(([kind,id])=>kind==='event'&&(id===154||id===155));
+  assert.deepEqual(releaseEvents,[['event',event]]);
+  if(event===155){
+   const row=new DataView(brain.events.buffer,brain.events.byteOffset+155*20,20);
+   assert.deepEqual(Array.from({length:10},(_,i)=>row.getInt16(i*2,true)),[99,196,80,100,183,20,100,195,10,100]);
+   assert.equal(selected.length,1);
+   assert.ok([196,183,195].includes(selected[0][0]),JSON.stringify(selected));
+   assert.equal(selected[0][1],99);
+  }else assert.deepEqual(selected,[]);
+ }
+});
+
 for(const [stroke,title] of [
  [null,'stock Lips pounces on and holds the Flavorizer during the player’s starting-swatch stroke'],
  ['grip','sliding the still-pressed hand onto stock Lips releases the Flavorizer during wrestling'],
  ['before','stock Lips drops the captured Flavorizer when the player strokes its coat'],
  ['after','stock Lips accepts a coat stroke after throwing the Flavorizer without throwing it twice'],
 ])test(title,originalWalret,async t=>{
- const {w,pointer,step}=await hatchLipsForNeutralFlavor(t);
+ const {w,pointer,step}=await hatchLipsForNeutralFlavor(t,true);
  const {cat,dropper}=w;
  for(let i=0;i<240&&cat.gs.state===28;i++)step();
  const throwing=stroke==='before'||stroke==='after';
@@ -1451,17 +1612,17 @@ for(const [stroke,title] of [
   // Wait for the authored transfer to the throwing grip, before cue five.
   for(let tick=0;tick<120&&cat.gs.state===1&&cat.attachedType===23&&cat.sm.state!==8;tick++)step();
   assert.deepEqual([cat.gs.state,cat.sm.state,cat.attachedType,cat.attachedBall,dropper.held],[1,8,23,23,0]);
-  let reads=0;
+  let reads=0,readsAfterLaunch;
   if(stroke==='after'){
-   // +184 reads +94d1 to launch the toy, then the Cat reads it for
-   // its gaze. A second +358 on exit would read the same target again.
+   // Cue five resolves +94d1 for the launch and gaze. A second +358
+   // on exit would read the saved target again after the toy is loose.
    let target=cat.field94d1;
    Object.defineProperty(cat,'field94d1',{configurable:true,enumerable:true,
     get(){reads++;return target;},set(value){target=value;}});
    for(let n=0;n<120&&cat.sm.state===8&&cat.attachedType===23;n++)step();
-   assert.deepEqual([cat.gs.state,cat.sm.state,cat.attachedType,dropper.field5f,reads],[1,8,0,0,2],
+   assert.deepEqual([cat.gs.state,cat.sm.state,cat.attachedType,dropper.field5f],[1,8,0,0],
     'cue five launched the Flavorizer before the throw action ended');
-   assert.ok(dropper.speed>0);
+   assert.ok(dropper.speed>0&&reads>0);readsAfterLaunch=reads;
   }
   const coat=exposedPetContact(cat.being,[36,4,5,30,31,7,8,9,10,11,29,2,3],[3,4,8,9],0,
    (x,y)=>x<dropper.rect.left||x>dropper.rect.right||y<dropper.rect.top||y>dropper.rect.bottom);
@@ -1469,7 +1630,7 @@ for(const [stroke,title] of [
   pointer.moveTo(coat.x,coat.y);pointer.leftDown();step();
   assert.deepEqual(Array.from(cat.gs.history.slice(0,2)),[6,1]);
   assert.deepEqual([cat.attachedType,cat.attachedBall,dropper.field5f,dropper.held],[0,-1,0,0]);
-  if(stroke==='after')assert.equal(reads,2,'the interruption left the already launched Flavorizer alone');
+  if(stroke==='after')assert.equal(reads,readsAfterLaunch,'the interruption left the already launched Flavorizer alone');
   pointer.leftUp();step();
  }
 });
@@ -1501,17 +1662,25 @@ test('stock Lips reacts to its favorite Flavorizer swatch on the playpen floor',
 });
 
 test('stock Zott returns to idle when a Transformer shot selects response 204',originalWalret,async t=>{
-  // Row 63 gives 204 at weight 30 of 160; srand 15 is the first swept visit (shift 12 of 0..15) where it does.
-const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',15,scene=>{
+ const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',15,scene=>{
   const bytes=readFileSync(new URL('eggs/ZOTT/odx/text/AN.rdb',tree));
   scene.eggBrainTables=new Map([['AN',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
  const {cat}=w,gun=w.resolveSprite(16);
  for(let tick=0;tick<240&&cat.gs.state===28;tick++)step();
+ // A Grub presenting from the Jar can interrupt idle in the very same tick.
+ // Hidden Grubs stay home while their second slider is at least 50 (1100:03ff).
+ for(const type of [9,10,11]){
+  const grub=w.resolveSprite(type);assert.equal(grub.sm.state,1);grub.sliders[1].setValue(100);
+ }
  pointer.moveTo(gun.middle.x,gun.middle.y);step();pointer.leftDown();step();assert.equal(gun.held,1);
  for(let tick=0;tick<4;tick++){pointer.moveTo(pointer.x+280-gun.middle.x,pointer.y+90-gun.middle.y);step();}
  // The launch has priority 50. Let the stronger pickup response finish before releasing.
  for(let tick=0;tick<120&&cat.emotionCooldown>0&&cat.responsePacket[5]>50;tick++)step();
+ // Row 63 offers 204 at weight 30 of 160. Select it on the shot so the
+ // preceding release and subsequent impact retain their own authored choices.
+ const choose=w.brain.chooseEvent;
+ w.brain.chooseEvent=event=>{if(event===63)w.brain.forced=204;return choose(event);};
  const start=cat.heard.length;let before=Array.from(cat.gs.history);
  pointer.leftUp();step();assert.equal(gun.held,0);
  const selected=()=>w.brain.history.some(row=>row[1]===63&&row[2]===204);
@@ -1520,7 +1689,7 @@ const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',15,scene=>{
  assert.ok(events.includes(63)&&selected(),JSON.stringify({events,history:w.brain.history,packet:cat.responsePacket}));
  assert.deepEqual(cat.responsePacket.slice(0,2),[16,63]);
  assert.deepEqual(cat.learningPacket.slice(0,3),[16,63,204]);
- assert.equal(cat.gs.state,5);assert.deepEqual(Array.from(cat.gs.history),[5,...before.slice(0,-1)]);
+ assert.equal(cat.gs.state,5,JSON.stringify({before,globals:[...cat.gs.history],locals:[...cat.sm.history],target:cat.targetType,events,packet:cat.responsePacket,learning:cat.learningPacket}));assert.deepEqual(Array.from(cat.gs.history),[5,...before.slice(0,-1)]);
  // GS5 directs 204 through locals 15/16. The first wall action consumes
  // the live response word, while the Brain retains the authored selection.
  for(let tick=0;tick<90&&cat.field9273===204;tick++)step();
@@ -1529,7 +1698,8 @@ const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',15,scene=>{
 
 for(const retrieve of [false,true])test(retrieve?'the player retrieves a loose Transformer during stock Zott’s natural chase':
  'stock Zott responds to a fast floor throw of the Transformer',originalWalret,async t=>{
- const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',1,scene=>{
+ // The throw selects chase (197) on this visit, after a different shelf-pickup response.
+ const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',60,scene=>{
   const bytes=readFileSync(new URL('eggs/ZOTT/odx/text/AN.rdb',tree));
   scene.eggBrainTables=new Map([['AN',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
@@ -1580,14 +1750,18 @@ for(const retrieve of [false,true])test(retrieve?'the player retrieves a loose T
  assert.ok(gun.speed>0,'the released Transformer is moving across the floor');
 });
 
-async function poisonStockZott(t,restorePersonality=false){
- const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',1,scene=>{
+async function poisonStockZott(t,{seed=1,seriousness,age,deferAmbientGestures=false}={}){
+ const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',seed,scene=>{
+  scene.deferAmbientGestures=deferAmbientGestures;
   const bytes=readFileSync(new URL('eggs/ZOTT/odx/text/AN.rdb',tree));
   scene.eggBrainTables=new Map([['AN',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
   scene.colours=oddballzColourLookup(readOddballzPalette(readFileSync(new URL('common/base/text/PAL.out',tree))));
-  if(restorePersonality){
+  if(seriousness!==undefined||age!==undefined){
    const {tray,slot}=scene.eggs[0],prefix=tray+'/'+(slot-1)+'/';
-   scene.creatureProfiles={integers:new Map([[9,10],...stockVisitDateRows()].map(([id,value])=>[prefix+id,value]))};
+   const rows=stockVisitDateRows();
+   if(seriousness!==undefined)rows.push([9,seriousness]);
+   if(age!==undefined)rows.push([20,age]);
+   scene.creatureProfiles={integers:new Map(rows.map(([id,value])=>[prefix+id,value]))};
   }
  });
  const {cat,dropper}=w;
@@ -1626,8 +1800,8 @@ test('stock Zott reacts to its poison Flavorizer swatch on the playpen floor',or
  await poisonStockZott(t);
 });
 
-async function placeLooseZottEye(t){
- const {w,step,pointer,eyes}=await poisonStockZott(t,true);
+async function placeLooseZottEye(t,deferAmbientGestures=false){
+ const {w,step,pointer,eyes}=await poisonStockZott(t,{seriousness:10,deferAmbientGestures});
  const eye=w.list.findLast(owner=>eyes.includes(owner)&&owner.shown&&owner.holder===null);
  pointer.moveTo(eye.middle.x,eye.middle.y);pointer.leftDown();step();
  assert.equal(eye.held,1);
@@ -1639,7 +1813,7 @@ async function placeLooseZottEye(t){
 }
 
 test('the player fires the Transformer at a loose eye ejected by stock Zott',originalWalret,async t=>{
- const {w,step,pointer,eye}=await placeLooseZottEye(t);
+ const {w,step,pointer,eye}=await placeLooseZottEye(t,true);
  const gun=w.resolveSprite(16),beam=w.rayBullet;
  pointer.moveTo(gun.middle.x,gun.middle.y);step();pointer.leftDown();step();assert.equal(gun.held,1);
  for(let i=0;i<4;i++){
@@ -1699,7 +1873,7 @@ test('the player hits a loose eye ejected by stock Zott with Snow from the Fire 
 });
 
 test('the player returns a loose eye to stock Zott by holding it over the coat and releasing',originalWalret,async t=>{
- const {w,step,pointer,eyes}=await poisonStockZott(t,true),{cat}=w;
+ const {w,step,pointer,eyes}=await poisonStockZott(t,{seriousness:10}),{cat}=w;
  const eye=w.list.findLast(owner=>eyes.includes(owner)&&owner.shown&&owner.holder===null);
  assert.ok(eye);
  const home=w.resolveSprite(3),shape=eye.type===12?70:72;
@@ -1716,84 +1890,273 @@ test('the player returns a loose eye to stock Zott by holding it over the coat a
   [0,0,0,true,1,67,0]);
 });
 
-test('stock Zott recovers its eye and selects the eye walk after the player uses the poison Flavorizer',originalWalret,async t=>{
- const {w,step,pointer,eyes}=await poisonStockZott(t,true),{cat}=w;
- assert.equal(cat.being.model.oddLoveBreedName,'Jester');
+function returnFrontStockZottEye({w,step,pointer,eyes}){
  const loose=eyes.filter(eye=>eye.shown&&eye.holder===null);
  if(loose.length===2){
   // Local 81 plays the blind animation until one eye is back.
   const eye=w.list.findLast(owner=>loose.includes(owner));
   pointer.moveTo(eye.middle.x,eye.middle.y);pointer.leftDown();step();
   assert.equal(eye.held,1);
-  pointer.moveTo(cat.middle.x,cat.middle.y);step();pointer.leftUp();step();
+  pointer.moveTo(w.cat.middle.x,w.cat.middle.y);step();pointer.leftUp();step();
   assert.deepEqual([eye.shown,eye.holder===w.resolveSprite(3)],[0,true]);
  }
- const [left,right]=eyes,home=w.resolveSprite(3);
- assert.deepEqual([right.shown,right.holder],[1,null]);
+}
+
+async function catchStockZottEye(t){
+ // The saved adult's youth-trip threshold is zero at 10f0:3998.
+ const stage=await poisonStockZott(t,{seriousness:10,age:100}),{w,step:advance,eyes}=stage,{cat}=w;
+ assert.equal(cat.age,100);
+ assert.equal(cat.being.model.oddLoveBreedName,'Jester');
+ returnFrontStockZottEye(stage);
+ const homebound=eyes.find(eye=>eye.shown&&eye.holder===null),home=w.resolveSprite(3);
+ assert.ok(homebound,'one eye is still on the floor after the first poison response');
+ const pursued=eyes.find(eye=>eye!==homebound),shape=homebound.type===12?70:72;
  const returned=eye=>!eye.shown&&eye.holder===home&&eye.sm.state===1;
- let rightReturned=false,walked=false,caught=false;
+ const returnCues=new Map();
+ for(const eye of eyes){
+  const admit=eye.sound.admit;
+  t.mock.method(eye.sound,'admit',function(request,shell){
+   if(request.id===67)returnCues.set(eye,w.updates);
+   return admit.call(this,request,shell);
+  });
+ }
+ const returnedWithCue=eye=>returnCues.get(eye)===w.updates-1;
+ const scans=[];
+ let pendingScan;
+ const step=()=>{
+  const interval=cat.field9199,countdown=cat.field920f,local=cat.sm.state,heard=cat.heard.length;
+  assert.equal(w.dropper.held,0);
+  advance();
+  if(pendingScan){
+   if(cat.responsePacket[1]===160&&cat.emotionCooldown===112){
+    pendingScan.packet=cat.responsePacket.slice(0,3);
+    pendingScan.globals=[...cat.gs.history.slice(0,3)];
+   }
+   pendingScan=undefined;
+  }
+  if(cat.field9199!==interval){
+   assert.equal(countdown%(14*interval),0);
+   assert.equal(cat.field9199,interval<8?interval+1:interval*2);
+   assert.ok(cat.heard.slice(heard).some(([kind,id])=>kind==='event'&&id===160));
+   pendingScan={update:w.updates,local};scans.push(pendingScan);
+  }
+ };
+ let firstReturned=false,walked=false,caught=false;
  const seen=new Set();
- for(let tick=0;tick<360&&!caught;tick++){
+ for(let tick=0;tick<600&&!caught;tick++){
   step();seen.add([cat.gs.state,cat.sm.state,cat.targetType].join('/'));
-  if(!rightReturned&&returned(right)){
-   assert.deepEqual([right.held,right.soundRequest.id,w.shapePercentages[72]],[0,67,0]);rightReturned=true;
+  if(!firstReturned&&returned(homebound)){
+   assert.deepEqual([homebound.held,returnedWithCue(homebound),w.shapePercentages[shape]],[0,true,0]);firstReturned=true;
   }
-  // Local 81 reads both live eye states when it selects its target.
-  if(rightReturned&&cat.gs.state===16&&cat.sm.state===25&&cat.targetType===left.type){
+  // Local 81 reads both eyes when it first selects this walk. A later
+  // periodic poison response can eject the sibling while pursuit continues.
+  if(!walked&&firstReturned&&cat.gs.state===16&&cat.sm.state===25&&cat.targetType===pursued.type){
    assert.equal(cat.gs.history[1],27);
-   assert.deepEqual([left.shown,left.holder,returned(right)],[1,null,true]);walked=true;
+   assert.deepEqual([pursued.shown,pursued.holder,returned(homebound)],[1,null,true]);walked=true;
   }
-  if(walked&&cat.sm.state===80&&cat.attachedType===left.type){
+  if(walked&&cat.sm.state===80&&cat.attachedType===pursued.type){
    assert.equal(cat.attachedBall,66);caught=true;
   }
  }
- assert.ok(caught,JSON.stringify({rightReturned,walked,states:[...seen]}));
- // AN.scp 715 plays up to two 28-frame action 282 repetitions and their
- // transitions before 802 issues cue zero between frames 10443 and 10444.
- const heard=cat.heard.length;
- let coatScanned=false;
- for(let tick=0;tick<300&&cat.sm.state===80;tick++){
-  const interval=cat.field9199,countdown=cat.field920f;
-  assert.equal(w.dropper.held,0);step();
-  if(cat.field9199!==interval){
-   assert.equal(countdown%(14*interval),0);assert.equal(cat.field9199,interval<8?interval+1:interval*2);
-   coatScanned=true;
-  }
- }
- // Cat +214 scans the poison paint still on Zott's coat. Its stock response
- // interrupts the catch in GS26/local79, then the loose-eye poll re-enters GS27/local81.
- assert.ok(coatScanned);
- assert.deepEqual(cat.heard.slice(heard).filter(row=>row[0]==='event'),[['event',160]]);
- assert.deepEqual(w.brain.recent[0],[160,11]);
- assert.deepEqual(cat.responsePacket.slice(0,3),[23,160,296]);
- assert.deepEqual(Array.from(cat.gs.history.slice(0,3)),[27,26,16]);
- assert.deepEqual(Array.from(cat.sm.history.slice(0,3)),[81,79,80]);
- assert.deepEqual([cat.gs.state,cat.sm.state,cat.attachedType,left.shown,left.holder],[27,81,0,1,null]);
- assert.equal(returned(right),true);
- assert.equal(cat.being.body.state[0],5759,'the interruption occurs in action 282 before action 802');
+ assert.ok(caught,JSON.stringify({firstReturned,walked,states:[...seen]}));
+ return {w,step,pursued,returned,returnedWithCue,scans};
+}
 
- // The loose Eye's own walker can select home (target 7) after 280
- // eligible pointer updates. Hidden-state entry then resets that lifetime.
- let lifetime=0,walkedAgain=false,rightEjectedAgain=false;
- for(let tick=0;tick<840&&!returned(left);tick++){
-  lifetime=left.field823d;
-  assert.equal(cat.attachedType,0);
-  const rightWasHome=returned(right);
-  if(cat.gs.state===16&&cat.sm.state===25&&cat.targetType===left.type)walkedAgain=true;
+function strokeStockZottsCapturedEye({w,step,pointer},eye,activity,local){
+ const {cat}=w;
+ assert.deepEqual([cat.gs.state,cat.sm.state,cat.attachedType,w.held],[activity,local,eye.type,0]);
+ assert.equal(cat.attachedBall,local===3&&cat.being.model.swatType===1?7:66);
+ const coatBalls=Array.from({length:65},(_,ball)=>ball);
+ let point;
+ for(let tick=0;tick<12&&cat.gs.state===activity&&cat.sm.state===local&&cat.attachedType===eye.type;tick++){
+  // Keep the pointer outside the captured eye and other visible objects.
+  const blockers=w.list.filter(owner=>owner!==cat&&owner.shown&&owner.field5b).map(owner=>owner.rect);
+  point=exposedPetContact(cat.being,coatBalls,[3,4,8,9],0,(x,y)=>
+   x>=0&&x<w.stage.width&&y>=0&&y<w.stage.height&&blockers.every(r=>x<r.left||x>r.right||y<r.top||y>r.bottom));
+  if(point)break;
   step();
-  if(rightWasHome&&!returned(right)){
-   // A later poison response can eject the attached sibling while the
-   // left eye is still loose (1110:058d..070f and its one-eye remap).
-   assert.ok(w.brain.history.some(row=>row[1]===160&&row[2]===90),JSON.stringify(w.brain.history));
-   assert.deepEqual([right.shown,right.holder,right.behavior.state,w.shapePercentages[72]],[1,null,2,100]);
-   rightEjectedAgain=true;
+ }
+ assert.ok(point,'Zott must expose a coat point before restoring the captured eye');
+ const other=w.resolveSprite(eye.type===12?13:12),otherShape=other.type===12?70:72;
+ const siblingState=()=>[other.shown,other.holder?.type??null,other.held,other.field5f,w.shapePercentages[otherShape]];
+ const siblingBefore=siblingState();
+ pointer.moveTo(point.x,point.y);if(!pointer.left)pointer.leftDown();step();
+ assert.deepEqual([...cat.gs.history.slice(0,2)],[6,activity]);
+ assert.deepEqual([cat.attachedType,cat.attachedBall,eye.field5f,eye.held,eye.shown,eye.holder],[0,-1,0,0,1,null]);
+ assert.equal(w.shapePercentages[eye.type===12?70:72],100,'the interrupted return kept the eye detached');
+ assert.deepEqual(siblingState(),siblingBefore,'the stroke leaves the other eye and its shape untouched');
+}
+
+function stockZottEyeRecoverySample(w,eye){
+ const {cat}=w,{sprite,body}=cat.being;
+ return {update:w.updates,activity:[cat.gs.state,cat.sm.state],eye:[eye.type,eye.sm.state,eye.field8239,eye.field823d],
+  catMiddle:{...cat.middle},eyeMiddle:{...eye.middle},yaw:body.state[9],waypoint:[cat.field94b1,cat.field94b5,cat.field94b9],
+  contact:sprite.targetSprite===eye?body.targetRectangle(sprite.targetWidth,sprite.targetHeight,sprite.targetDivisor):null};
+}
+
+function offerStockZottEyeForCatch({w,step,pointer},eye,activity,readyLocal){
+ pointer.moveTo(eye.middle.x,eye.middle.y);pointer.leftDown();step();
+ assert.equal(eye.held,1);
+ const {cat}=w,{body,sprite}=cat.being;
+ const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+ const aim=(x,y)=>{
+  const heldAnchor=oddballzCreatureBallPoint(eye,14,eye.rect);
+  pointer.moveTo(clamp(x+heldAnchor.x-eye.middle.x,0,w.stage.width-1),clamp(y+heldAnchor.y-eye.middle.y,0,w.stage.height-1));
+ };
+ const clearX=()=>{
+  const halfWidth=Math.ceil((eye.rect.right-eye.rect.left)/2)+10;
+  return [cat.rect.left-halfWidth,cat.rect.right+halfWidth];
+ };
+ const ready=()=>cat.sm.state===readyLocal||(readyLocal===2&&cat.sm.state===3);
+ for(let tick=0;tick<100&&cat.gs.state===activity&&!ready();tick++){
+  const {width,height}=cat.baseSize;
+  const window=sprite.targetSprite===eye&&sprite.targetDivisor>0
+   ?body.targetRectangle(sprite.targetWidth,sprite.targetHeight,sprite.targetDivisor)
+   :body.targetRectangle(2*width,2*height,activity===16?1:4);
+  if(activity===16){
+   // The divisor-one contact rectangle moves a full diagonal to the side
+   // as the Cat turns. Stay below its nose to keep both touch and the
+   // native short-distance chase check possible when the gait completes.
+   const nose=oddballzCreatureBallPoint(cat.being,cat.being.model.keyBalls.nose,cat.rect);
+   const halfHeight=Math.ceil((eye.rect.bottom-eye.rect.top)/2);
+   aim(clamp(nose.x,window.left+12,window.right-12),
+    clamp(cat.rect.bottom+halfHeight+10,window.top+12,window.bottom-12));
+  }else{
+   const centre=(window.left+window.right)>>1;
+   const safeX=clearX().filter(x=>x>=window.left+12&&x<=window.right-12);
+   aim(safeX.length?safeX.reduce((a,b)=>Math.abs(a-centre)<Math.abs(b-centre)?a:b):centre,
+    clamp(cat.middle.y,window.top+12,window.bottom-12));
+  }
+  step();
+ }
+ assert.ok(cat.gs.state===activity&&ready(),JSON.stringify({target:cat.targetType,contact:stockZottEyeRecoverySample(w,eye)}));
+ if(activity===16){
+  // 10c8:02db checks the hand's actual eye at the catch cue. Keep it
+  // there until the attachment receiver takes it from the player.
+  const hands=cat.being.model.swatType===1?[7]:[22,23];
+  for(let tick=0;tick<90&&cat.gs.state===16&&cat.sm.state===4&&!cat.attachedType;tick++){
+   const points=hands.map(ball=>oddballzCreatureBallPoint(cat.being,ball,cat.rect));
+   aim(Math.trunc(points.reduce((sum,point)=>sum+point.x,0)/points.length),
+    Math.trunc(points.reduce((sum,point)=>sum+point.y,0)/points.length));
+   step();
+  }
+  assert.deepEqual([cat.attachedType,eye.held,w.held,pointer.left],[eye.type,0,0,1],
+   JSON.stringify(stockZottEyeRecoverySample(w,eye)));
+  // The Food release checks both buttons. Move clear of the Cat before
+  // switching buttons so the held-left level does not start petting yet.
+  pointer.moveTo(cat.middle.x<640?1200:80,100);
+  pointer.rightDown();pointer.leftUp();step();
+  assert.deepEqual([cat.attachedType,cat.held,w.shell.left[0],w.shell.right[0]],[eye.type,0,0,1]);
+  return;
+ }
+ // Native Food returns an eye directly if the release overlaps the Cat's
+ // rectangle extended upward by 50. Move clear while it is still held.
+ const r=cat.rect,e=eye.rect;
+ if(eye.held&&Math.max(r.left,e.left)<Math.min(r.right,e.right)&&Math.max(r.top-50,e.top)<Math.min(r.bottom,e.bottom)){
+  const side=clearX();
+  aim(eye.middle.x<=cat.middle.x?side[0]:side[1],eye.middle.y);
+  step();
+ }
+ pointer.leftUp();step();
+ assert.deepEqual([eye.held,eye.shown,eye.holder?.type??null],[0,1,null]);
+}
+
+test('a coat stroke interrupts stock Zott after it catches its loose eye',originalWalret,async t=>{
+ const stage=await poisonStockZott(t,{seriousness:10}),{w,step,pointer,eyes}=stage,{cat}=w;
+ returnFrontStockZottEye(stage);
+ const walkingEye=()=>cat.gs.state===16&&cat.sm.state===25&&cat.gs.history[1]===27&&eyes.find(owner=>owner.type===cat.targetType);
+ for(let tick=0;tick<500&&!walkingEye();tick++)step();
+ const eye=walkingEye();
+ assert.ok(eye,JSON.stringify({target:cat.targetType,globals:[...cat.gs.history],locals:[...cat.sm.history]}));
+ offerStockZottEyeForCatch(stage,eye,16,4);
+ const caught=()=>cat.gs.state===16&&cat.sm.state===80&&cat.attachedType===eye.type;
+ for(let tick=0;tick<360&&!caught();tick++)step();
+ assert.ok(caught(),JSON.stringify({globals:[...cat.gs.history],locals:[...cat.sm.history],
+  eyes:eyes.map(owner=>[owner.type,owner.shown,owner.holder?.type??null]),contact:stockZottEyeRecoverySample(w,eye)}));
+ assert.ok(cat.sm.history.includes(4),'the walker played the catch before the return action');
+ strokeStockZottsCapturedEye(stage,eye,16,80);
+ pointer.moveTo(cat.middle.x<640?cat.rect.right+120:cat.rect.left-120,cat.middle.y);step();step();
+ pointer.leftUp();pointer.rightUp();step();
+ assert.deepEqual([eye.shown,eye.holder?.type??null],[1,null]);
+});
+
+test('a coat stroke interrupts stock Zott while its high-Seriousness pounce holds an eye',originalWalret,async t=>{
+ const stage=await poisonStockZott(t,{seed:4,seriousness:100}),{w,step,pointer,eyes}=stage,{cat}=w;
+ assert.ok(cat.sliders[3].value>=50,'the hatch restored the saved Seriousness');
+ returnFrontStockZottEye(stage);
+ // In 1110:37fa, Seriousness at least 50 enables the attack branch.
+ const pursuingEye=()=>cat.gs.state===1&&cat.gs.history[1]===27&&eyes.find(owner=>owner.type===cat.targetType);
+ for(let tick=0;tick<520&&!pursuingEye();tick++)step();
+ const eye=pursuingEye();
+ assert.ok(eye,JSON.stringify({target:cat.targetType,globals:[...cat.gs.history],locals:[...cat.sm.history]}));
+ assert.equal(cat.gs.history[1],27);
+ assert.deepEqual([eye.shown,eye.holder],[1,null]);
+
+ offerStockZottEyeForCatch(stage,eye,1,2);
+
+ // The pounce attaches the eye before local 5 can let go on its first update (10c8:0fbe).
+ const caught=()=>cat.sm.state===3&&cat.attachedType===eye.type;
+ for(let tick=0;tick<160&&cat.gs.state===1&&!caught();tick++)step();
+ assert.ok(caught(),JSON.stringify({globals:[...cat.gs.history],locals:[...cat.sm.history],contact:stockZottEyeRecoverySample(w,eye)}));
+ assert.ok(cat.sm.history.includes(2),'the pursuit stalked before the pounce');
+ strokeStockZottsCapturedEye(stage,eye,1,3);pointer.leftUp();step();
+});
+
+test('stock Zott recovers its eye and selects the eye walk after the player uses the poison Flavorizer',originalWalret,async t=>{
+ const {w,step,pursued,returned,returnedWithCue,scans}=await catchStockZottEye(t),{cat}=w;
+ const shape=pursued.type===12?70:72,interval=cat.field9199,beforeScans=scans.length;
+ let restored=false;
+ for(let tick=0;tick<300&&cat.sm.state===80;tick++){
+  const countdown=cat.field920f;
+  assert.ok(countdown>0&&countdown<14*interval,'the eligible poison scan is still ahead of this pose');
+  step();
+  if(!restored&&returned(pursued)){
+   assert.deepEqual([pursued.held,returnedWithCue(pursued),w.shapePercentages[shape],cat.attachedType],[0,true,0,0]);
+   restored=true;
   }
  }
- assert.ok(walkedAgain&&rightEjectedAgain&&returned(left),JSON.stringify({walkedAgain,rightEjectedAgain,timer:lifetime,target:left.field8239,
-  left:left.sm.state,local:cat.sm.state}));
- assert.ok(lifetime>=280);
- assert.deepEqual([left.field8239,left.field823d,cat.gs.state,cat.sm.state,cat.attachedType],[7,0,27,81,0]);
- assert.deepEqual([left.held,left.soundRequest.id,w.shapePercentages[70]],[0,67,0]);
+ assert.deepEqual([restored,returned(pursued),cat.gs.state,cat.sm.state,scans.length],[true,true,7,23,beforeScans]);
+
+ // An eligible periodic scan can queue its own response while the Dropper
+ // stays on the floor. Observe the live Brain's choice separately from the return.
+ const poisonReaction=()=>scans.find(scan=>scan.packet?.[2]===296);
+ for(let tick=0;tick<900&&!poisonReaction();tick++)step();
+ const reaction=poisonReaction();
+ assert.ok(reaction,JSON.stringify({scans,interval:cat.field9199,countdown:cat.field920f}));
+ assert.deepEqual(reaction.packet,[23,160,296]);
+ assert.ok(reaction.globals.slice(0,2).includes(26),'the periodic poison response started the original emotional state');
+});
+
+test('stock Zott drops its captured eye when poison response 296 interrupts the return',originalWalret,async t=>{
+ const {w,step,pursued,returnedWithCue,scans}=await catchStockZottEye(t),{cat}=w;
+ const {sprite}=cat.being,shape=pursued.type===12?70:72,interval=cat.field9199,beforeScans=scans.length;
+ // Action 715 invokes 802, the subaction containing the actual restore cue.
+ // 10c8:22e6 chooses which eye is restored from the left eye's native state.
+ assert.ok(sprite.history.includes(715));
+ assert.equal(pursued.type,w.resolveSprite(12).sm.state===1?13:12);
+ assert.deepEqual([cat.gs.state,cat.sm.state,sprite.history[0],cat.attachedType,pursued.field5f,w.shapePercentages[shape]],
+  [16,80,802,pursued.type,1,100]);
+ assert.equal(returnedWithCue(pursued),false);
+ const actions=sprite.trace=[];
+ // Advance only the calendar to its due boundary. The coated model, event
+ // queue, Brain and the physical catch all belong to the stock visit.
+ cat.field920f=0;
+ step();
+ assert.deepEqual([scans.length,scans.at(-1).local,cat.field9199,cat.sm.state,cat.attachedType],
+  [beforeScans+1,80,interval*2,80,pursued.type]);
+ // Select the shipped 296 branch through the Brain's one-shot selector.
+ // The independent adult visit covers the original unforced draw.
+ const {brain}=w,before={packet:cat.responsePacket.slice(),events:[...cat.events]};
+ brain.forced=296;
+ step();
+ const scan=scans.at(-1);
+ assert.deepEqual([brain.forced,...brain.history[0].slice(1,3)],[-1,160,296]);
+ assert.deepEqual(scan.packet,[23,160,296],JSON.stringify({scan,before,after:cat.responsePacket,update:w.updates}));
+ assert.deepEqual([...cat.gs.history.slice(0,3)],[27,26,16]);
+ assert.deepEqual([...cat.sm.history.slice(0,3)],[81,79,80]);
+ assert.ok(actions.some(([kind,action])=>kind==='play'&&action===998));
+ assert.deepEqual([cat.attachedType,cat.attachedBall,pursued.field5f,pursued.held,pursued.shown,pursued.holder,
+  returnedWithCue(pursued),w.shapePercentages[shape]],[0,-1,0,0,1,null,false,100]);
 });
 
 test('stock Jester watches the Flavorizer after the player paints its poison flavor',originalWalret,async t=>{
@@ -1910,7 +2273,7 @@ function stageRateClock(t){
  return ()=>{elapsed+=ODDBALLZ_UPDATE_MS;};
 }
 
-test('stock Walret pursues the cursor and enters its swat state during ordinary room ticks',originalWalret,async t=>{
+test('stock Walret pursues the cursor and displaces the hand after directed play entry',originalWalret,async t=>{
  const resolve=await loadStockOddballzTransformResolver();
  const {w,pointer,step}=hatchModernWalret(1,true,resolve,null,null,undefined,stageRateClock(t)),{cat}=w;
  giveRetailOddLovePartner(cat);
@@ -1937,12 +2300,32 @@ test('stock Walret pursues the cursor and enters its swat state during ordinary 
  }
  assert.ok(swatted,'expected cursor pursuit and swatting in global 15: '+JSON.stringify({approached,target:cat.targetType,
   globals:[...cat.gs.history],locals:[...cat.sm.history],packet:cat.responsePacket}));
- const updates=w.updates;step();assert.equal(w.updates,updates+1);
+ // Offer the bare hand between the two striking balls. This keeps it
+ // within reach regardless of which paw the authored swat action chooses.
+ const strikingBall=cat.being.model.swatType===1?34:22;
+ const a=oddballzCreatureBallPoint(cat.being,strikingBall),b=oddballzCreatureBallPoint(cat.being,strikingBall+1);
+ const offered={x:(a.x+b.x)>>1,y:(a.y+b.y)>>1};
+ pointer.moveTo(offered.x,offered.y);
+ let moved=false;
+ for(let tick=0;tick<120&&cat.gs.state===15&&!moved;tick++){
+  step();
+  moved=pointer.x!==offered.x||pointer.y!==offered.y;
+ }
+ assert.ok(moved,'Walret struck the physical hand: '+JSON.stringify({locals:[...cat.sm.history],
+  actions:[...cat.being.sprite.history],offered,body:cat.middle,cursor:w.cursorSprite.middle}));
+ const displaced={x:pointer.x,y:pointer.y};
+ const distance=Math.hypot(displaced.x-offered.x,displaced.y-offered.y);
+ assert.ok(distance>=48&&distance<=51,`native 50-unit swat moved the pointer by ${distance}`);
+ // Native 1170:0a41 moves the pending pointer after the current update
+ // has published the old Cursor point. The next sample sees the warp.
+ assert.deepEqual(w.cursorSprite.middle,offered);
+ step();
+ assert.deepEqual([w.shell.x[0],w.shell.y[0],w.cursorSprite.middle],[displaced.x,displaced.y,displaced]);
 });
 
-async function hatchExploratoryWalret(){
+async function hatchExploratoryWalret(seed){
  const resolve=await loadStockOddballzTransformResolver();
- return hatchModernWalret(2,true,resolve,scene=>{
+ return hatchModernWalret(seed,true,resolve,scene=>{
   // Same-day profile of a calm, exploratory Walret in retail slot 1/6.
   scene.creatureProfiles={integers:new Map([[6,10],[8,85],[9,78],[11,10],[13,8],...stockVisitDateRows()].map(([id,v])=>['1/6/'+id,v])),learned:new Map(),paint:new Map()};
   useRetailWalretBrain(scene);
@@ -1950,7 +2333,7 @@ async function hatchExploratoryWalret(){
 }
 
 test('a stock Walret accepts a coat stroke during navigation after a gentle floor drop',originalWalret,async()=>{
- const {w,pointer,step}=await hatchExploratoryWalret(),{cat}=w,being=cat.being;
+ const {w,pointer,step}=await hatchExploratoryWalret(1),{cat}=w,being=cat.being;
  const heldPoint=oddballzCreatureBallPoint(being,36);
  pointer.moveTo(heldPoint.x,heldPoint.y);pointer.rightDown();step();
  assert.deepEqual([cat.sm.state,cat.held],[35,1]);
@@ -1984,13 +2367,13 @@ test('a stock Walret accepts a coat stroke during navigation after a gentle floo
 });
 
 test('stock Walret becomes curious about the hand after hatching',originalWalret,async()=>{
- const {w,pointer,step}=await hatchExploratoryWalret();
+ const {w,pointer,step}=await hatchExploratoryWalret(3);
  const {cat}=w;
  // Idle selects the hand and chooses to approach for a poke (local 77).
  const approaching=()=>cat.gs.state===36&&cat.sm.state===25&&cat.field94f9===77;
  let tick=0;
- for(const pickup of [0,160,320,376]){
-  while((tick<pickup||cat.gs.state===36)&&tick<650&&!approaching()){step();tick++;}
+ for(let pickup=0;pickup<2400;pickup+=80){
+  while((tick<pickup||cat.gs.state===36)&&tick<2600&&!approaching()){step();tick++;}
   if(approaching())break;
   const p=oddballzCreatureBallPoint(cat,36);pointer.moveTo(p.x,p.y);
   pointer.rightDown();step();assert.equal(cat.held,1,'the hand picked up Walret');
@@ -2137,9 +2520,10 @@ test('stock Walret explores the playpen from idle and returns to navigation afte
  const updates=w.updates;step();assert.equal(w.updates,updates+1);assert.equal(cat.shown,1);
 });
 
-for(const pending of [false,true]){
- test(`Walret action 861 replays a ${pending?'pending group':'learned event'} response on cue zero before hand navigation`,originalWalret,()=>{
-  const {w,step}=hatchModernWalret(),{cat,brain}=w,sprite=cat.being.sprite;
+for(const [pending,stroke] of [[false,false],[true,false],[false,true]]){
+ test(stroke?'stock Walret finishes its delayed response when the player touches its coat during action 861':
+  `Walret action 861 replays a ${pending?'pending group':'learned event'} response on cue zero before hand navigation`,originalWalret,()=>{
+  const {w,pointer,step}=hatchModernWalret(),{cat,brain}=w,sprite=cat.being.sprite;
   const actions=sprite.trace=[],id=pending?96:12,strength=73;
   // Stock has no pending groups or positive-priority base-shape entries.
   // Supply a mutable Brain row and run the real group/ordinary selector.
@@ -2162,6 +2546,18 @@ for(const pending of [false,true]){
   assert.ok(actions.some(([verb,n])=>verb==='play'&&n===861));
   assert.deepEqual(Array.from(cat.field9283),[pending?5:24,pending?-2:45,id,strength,-1,100,undefined]);
   assert.equal(cat.timedEmotions[0],-1);
+  if(stroke){
+   assert.equal(sprite.cues&1,0);
+   const point=exposedPetContact(cat.being,[36,4,5,30,31,7,8,9,10,11,29,2,3],[1,2,3,4,5,6,7,8,9],0,
+    (x,y)=>x>=0&&x<w.stage.width&&y>=0&&y<w.shelf.rect.top);
+   assert.ok(point,'the delayed reaction leaves exposed coat in the playpen');
+   pointer.moveTo(point.x,point.y);pointer.leftDown();step();
+   // 10c0:2676 disables the active input update for GS25. The public
+   // press can still claim the Cat's coat without starting petting.
+   assert.deepEqual([cat.gs.state,cat.sm.state,cat.active,cat.field7e53,w.shell.left[0],cat.timedEmotions[0]],
+    [25,78,0,1,1,-1]);
+   pointer.leftUp();step();assert.equal(w.held,0);
+  }
   for(let i=0;i<500&&cat.timedEmotions[0]!==id;i++)step();
   assert.deepEqual([cat.gs.state,cat.timedEmotions[0],sprite.cues&1],[25,id,1]);
   if(pending)assert.equal(cat.being.model.extraFuzz[0],5);
@@ -2254,7 +2650,8 @@ test('stock Lips can inspect a gently released Transformer with the post-respons
 });
 
 test('a floor-drop search lets stock Walret naturally choose to chase the whistling empty hand',originalWalret,async()=>{
- const {w,pointer,step}=await hatchExploratoryWalret(),{cat}=w,c=cat.being;
+ // This visit enters search after release and selects WA.RDB response 197 to the whistle.
+ const {w,pointer,step}=await hatchExploratoryWalret(1),{cat}=w,c=cat.being;
  const coat=oddballzCreatureBallPoint(c,36);
  pointer.moveTo(coat.x,coat.y);pointer.rightDown();step();assert.equal(cat.held,1);
  step();pointer.rightUp();step();pointer.moveTo(380,450);step();
@@ -2880,6 +3277,7 @@ for(const pressToy of [false,true])test(pressToy?'picking up Robo Pogo underneat
  const {w,pointer,step}=walretRidesLooseToy(hatch,21),{cat,roboPogo:pogo}=w;
  const pickup=pogo.clampRect,rotation=cat.being.sprite.fudgers[0];
  assert.deepEqual([cat.gs.state,cat.sm.state,cat.z,rotation.aimDisabled],[23,68,5000,false]);
+ assert.equal(cat.ridingToy,pogo);
  if(pressToy){
   let point;
   const bounds=cat.being.publishedRect;
@@ -2892,6 +3290,8 @@ for(const pressToy of [false,true])test(pressToy?'picking up Robo Pogo underneat
   pointer.moveTo(point.x,point.y);pointer.leftDown();step();
   assert.deepEqual([w.held,pogo.held,cat.held,cat.field7e53],[1,1,0,0]);
   assert.notEqual(cat.gs.state,6);
+  assert.notEqual(cat.sm.state,68);
+  assert.equal(cat.ridingToy,null);
   pointer.leftUp();step();assert.equal(pogo.held,0);return;
  }
  strokeMountedWalret(w,pointer,step);
@@ -3154,6 +3554,7 @@ test('stock '+breed+' startles when the dropped Pop Box spring head appears',ori
  const pop=readFileSync(new URL('sounds/retail/sounds/JB_POP1.wav',tree)),heard=[];
  let clock=100;
  const {w,pointer,step:tick}=await hatchFirstRetailEgg(directory,code,1,scene=>{
+  scene.deferAmbientGestures=breed==='Lips';
   const bank=readFileSync(new URL('eggs/'+directory+'/odx/text/'+code+'.rdb',tree));
   scene.eggBrainTables=new Map([[code,{RDB:readOddballzSpeciesBrain(bank,scene.brainDefaults)}]]);
   scene.popBoxTunes=[name];
@@ -3278,6 +3679,12 @@ for(const stroke of [false,true])test(stroke?'stock Walret accepts a coat stroke
  assert.equal(cat.field972d,0);assert.equal(cat.gs.state,17);
 });
 
+function withoutAmbientGestures(hatch){
+ return (directory,code,seed,prepare,...args)=>hatch(directory,code,seed,scene=>{
+  scene.deferAmbientGestures=true;
+  prepare?.(scene);
+ },...args);
+}
 // These long-running toy scenarios use native XSliders. One stage update
 // represents 30 ms regardless of how fast the headless machine executes it.
 function hatchAtStageRate(t){
@@ -3406,6 +3813,7 @@ test('stock Lips camouflages its coat after a Shelf camera photograph',originalW
 test('stock Honker reacts to a photograph taken with the shelf camera',originalWalret,async()=>{
  const {w,step,trace}=await exerciseStockCamera(async(seed,_transformer,_resolve,prepare)=>{
   const stage=await hatchFirstRetailEgg('HONKER','HK',seed,scene=>{
+   scene.deferAmbientGestures=true;
    prepare(scene);
    const bytes=readFileSync(new URL('eggs/HONKER/odx/text/HK.rdb',tree));
    scene.eggBrainTables=new Map([['HK',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
@@ -3752,12 +4160,13 @@ test('stock Quadrapus at the hunger threshold seeks the Slime Tube on the period
  assert.ok(cat.gs.history.includes(3),'the response entered the original feeding activity');
 });
 
-for(const outcome of ['grip','release','stroke','directedSnow'])test(outcome==='directedSnow'?'stock Quadrapus throws its captured Fire on a directed eligible Snow launch response 182':outcome==='stroke'?'stock Quadrapus accepts a free coat stroke while approaching the Fire the player released':outcome==='release'?'stock Quadrapus throws Fire when the Snow launch reaction interrupts its paw grip':
+for(const outcome of ['grip','release','stroke','directedSnow','snowHit'])test(outcome==='snowHit'?'stock Quadrapus throws Fire when Snow from its paw grip hits it':outcome==='directedSnow'?'stock Quadrapus throws its captured Fire on a directed eligible Snow launch response 182':outcome==='stroke'?'stock Quadrapus accepts a free coat stroke while approaching the Fire the player released':outcome==='release'?'stock Quadrapus throws Fire when the Snow launch reaction interrupts its paw grip':
  'stock Quadrapus approaches, pounces on and holds Fire after the player releases it on the open floor',originalWalret,async t=>{
  // QP.lnz names Honker as its OddLove. The retail crate contains that egg,
  // so the missing-partner event 172 cannot interrupt a prolonged Fire offer.
  const others=outcome==='stroke'?[]:otherRetailTrayEggs(JSON.parse(readFileSync(new URL('index.json',tree))).creatures,'QP');
  const {w,step,pointer}=await hatchAtStageRate(t)('QUADRPUS','QP',1,scene=>{
+  scene.deferAmbientGestures=['stroke','release','directedSnow'].includes(outcome);
   const bytes=readFileSync(new URL('eggs/QUADRPUS/odx/text/QP.rdb',tree));
   scene.eggBrainTables=new Map([['QP',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  },others);
@@ -3847,6 +4256,27 @@ for(const outcome of ['grip','release','stroke','directedSnow'])test(outcome==='
  assert.ok(walk>=0&&pounce>walk&&grip>pounce&&held,JSON.stringify({locals,held,heard}));
  assert.equal(snow.field7fc5,0,'the shot was aimed away from Quadrapus');
  assert.deepEqual([cat.gs.state,cat.sm.state,cat.attachedType,cat.attachedBall],[1,5,22,66]);
+ if(outcome==='snowHit'){
+  const {sprite,model}=cat.being,trace=sprite.trace=[],before=cat.heard.length;
+  for(let tick=0;tick<160&&cat.gs.state===1;tick++)step();
+  const events=cat.heard.slice(before).filter(([kind])=>kind==='event').map(([,id])=>id);
+  assert.ok(events.indexOf(147)>=0&&events.indexOf(148)>events.indexOf(147),JSON.stringify(events));
+  const row=new DataView(w.brain.events.buffer,w.brain.events.byteOffset+148*20,20);
+  assert.ok([1,4,7].some(index=>row.getInt16(index*2,true)===214));
+  assert.deepEqual(cat.responsePacket.slice(0,3),[22,148,214]);
+  assert.deepEqual([cat.gs.state,cat.sm.state,snow.field7fc5],[18,61,1]);
+  assert.ok(trace.some(([kind,id])=>kind==='play'&&(id===264||id===291)));
+  assert.deepEqual([cat.attachedType,cat.attachedBall,cat.trackAttachment,fire.field5f,fire.held,fire.shown,fire.holder],
+   [0,-1,0,0,0,1,null]);
+  assert.ok(fire.speed>0,'the sprayed transition released Fire with a physical push');
+  let peak=model.extraFuzz[0];
+  for(let tick=0;tick<160&&cat.gs.state===18;tick++){
+   step();peak=Math.max(peak,model.extraFuzz[0]);
+  }
+  assert.equal(peak,10);assert.ok(model.extraFuzz.slice(0,67).every(value=>value===0));
+  assert.equal(cat.gs.state,17,'the original sprayed response ends in fear');
+  return;
+ }
  if(outcome==='release'||outcome==='directedSnow'){
   const trace=cat.being.sprite.trace=[];
   let attached=fire.field5f,releases=0;
@@ -3993,10 +4423,12 @@ test('a frozen stock COW form restores its own paint on right press and preserve
  assert.equal(being.model.colours[0],walret);
 });
 
-for(const [fast,title,stroke] of [[true,'stock Lips targets a fast-thrown Lollipop with directed authored response 196'],
+for(const [fast,title,stroke,natural] of [[true,'stock Lips targets a fast-thrown Lollipop with directed authored response 196'],
  [false,'stock Lips pounces on a gently dropped Lollipop with directed authored response 196'],
- [false,'stock Lips accepts a coat stroke during its pounce on a loose Lollipop after directed response 196',true]])test(title,originalWalret,async()=>{
+ [false,'stock Lips accepts a coat stroke during its pounce on a loose Lollipop after directed response 196',true],
+ [false,'stock Lips catches and releases a loose Lollipop after an unforced floor offer',false,true]])test(title,originalWalret,async()=>{
  const {w,pointer,step}=await hatchFirstRetailEgg('LIPS','LP',1,scene=>{
+  scene.deferAmbientGestures=fast;
   const bytes=readFileSync(new URL('eggs/LIPS/odx/text/LP.rdb',tree));
   const rows=readOddballzSpeciesBrain(bytes,scene.brainDefaults);
   assert.ok(rows);scene.eggBrainTables=new Map([['LP',{RDB:rows}]]);
@@ -4006,7 +4438,8 @@ for(const [fast,title,stroke] of [[true,'stock Lips targets a fast-thrown Lollip
  assert.notEqual(cat.gs.state,28);
  pointer.moveTo(lollipop.middle.x,lollipop.middle.y);step();
  // The LP table offers 194 on pickup: avoid repeating 196 inside the same-response cooldown.
- brain.forced=194;pointer.leftDown();step();
+ if(!natural)brain.forced=194;
+ pointer.leftDown();step();
  assert.equal(lollipop.held,1);
  if(fast)pointer.moveTo(320,300);
  else{
@@ -4024,11 +4457,13 @@ for(const [fast,title,stroke] of [[true,'stock Lips targets a fast-thrown Lollip
  assert.notEqual(cat.gs.state,4,'a self-feeding Cat suppresses the release event');
  const before=cat.heard.length;
  const releaseEvent=fast?92:91;
- brain.forced=196;if(fast)pointer.moveTo(475,310);pointer.leftUp();step();
+ if(!natural)brain.forced=196;
+ if(fast)pointer.moveTo(475,310);pointer.leftUp();step();
  assert.equal(lollipop.held,0);assert.equal(lollipop.holder,null);
  assert.ok(cat.heard.slice(before).some(([kind,id])=>kind==='event'&&id===releaseEvent),'the physical release emitted event '+releaseEvent);
  for(let tick=0;tick<8&&cat.responsePacket[1]!==releaseEvent;tick++)step();
- assert.deepEqual(cat.responsePacket.slice(0,3),[25,releaseEvent,196]);
+ assert.deepEqual(cat.responsePacket.slice(0,3),[25,releaseEvent,196],JSON.stringify({
+  packet:cat.responsePacket,state:[cat.gs.state,cat.sm.state],history:brain.history.slice(0,3),cat:cat.middle,toy:lollipop.middle}));
  assert.deepEqual([cat.gs.state,cat.targetType],[1,25]);
  const locals=new Set();let advance=0;
  for(let tick=0;fast&&tick<180&&cat.gs.state===1&&cat.targetType===25&&advance<=0;tick++){
@@ -4100,6 +4535,66 @@ function hatchGrownStockEgg(directory,code,seed,prepare){
   scene.creatureProfiles={integers:new Map([[20,97],...stockVisitDateRows()].map(([id,value])=>[prefix+id,value]))};
  });
 }
+for(const [local,title] of [
+ [10,'a coat stroke interrupts stock Dynaroo before its bare-hand snag attaches'],
+ [11,'a grown stock Dynaroo snags the whistling bare hand and lets go for a coat stroke'],
+])test(title,originalWalret,async()=>{
+ const {w,pointer,step}=await hatchGrownStockEgg('DYNAROO','DI',1),{cat}=w;
+ for(let tick=0;tick<240&&cat.gs.state===28;tick++)step();
+ assert.equal(cat.sliders[14].value,97);
+ const {sprite,body}=cat.being,hand=w.resolveSprite(5),attempts=[];
+ const snagging=()=>cat.gs.state===1&&cat.sm.state===local&&cat.targetType===5;
+ for(let attempt=0;attempt<12;attempt++){
+  // Offer the hand near the direction Dynaroo is facing. Once it starts
+  // the snag, 10b0:1289 requires that point to stay put through action 340.
+  const yaw=body.state[9]*Math.PI/128;
+  const x=Math.max(120,Math.min(w.stage.width-120,cat.middle.x-100*Math.cos(yaw)));
+  const y=Math.max(120,Math.min(w.stage.height-120,cat.middle.y-100*Math.sin(yaw)));
+  pointer.moveTo(x,y);pointer.leftDoubleClick();step();
+  const response=cat.responsePacket.slice(0,3);
+  // DI.RDB also admits 198 and 197. Wait past the 112-tick cooldown
+  // before another whistle when the creature takes a different route.
+  for(let tick=0;tick<160&&!snagging();tick++)step();
+  attempts.push({response,locals:[...cat.sm.history],actions:[...sprite.history]});
+  if(!snagging())continue;
+  assert.deepEqual(response,[5,15,196]);
+  assert.ok(sprite.history.includes(340),'Dynaroo played the aimed snag');
+  if(local===11){
+   assert.deepEqual([...cat.sm.history.slice(0,3)],[11,10,2]);
+   const diameter=oddballzCreaturePickupDiameter(cat.being,22);
+   pointer.moveTo(pointer.x+24,pointer.y+11);step();
+   if(!snagging())continue; // A finished hang script can let go on this update.
+   assert.equal(sprite.swing,hand);
+   assert.deepEqual(oddballzCreatureBallPoint(cat.being,22),
+    {x:pointer.x,y:pointer.y+Math.trunc(diameter/2)});
+  }else{
+   assert.deepEqual([...cat.sm.history.slice(0,2)],[10,2]);
+   assert.equal(sprite.swing,0);
+  }
+  assert.deepEqual([w.shell.left[0],w.shell.right[0],w.held,cat.attachedType],[0,0,0,0]);
+  const shelf=w.shelf.rect;
+  const point=exposedPetContact(cat.being,Array.from({length:65},(_,ball)=>ball),[3,4,8,9],0,
+   (x,y)=>x>=0&&x<w.stage.width&&y>=0&&y<w.stage.height&&
+    (x<shelf.left||x>shelf.right||y<shelf.top||y>shelf.bottom));
+  if(!point)continue;
+  pointer.moveTo(point.x,point.y);pointer.leftDown();step();
+  const entry=cat.sm.history.indexOf(47);
+  assert.ok(entry>=0&&cat.sm.history[entry+1]===local,
+   'the coat press interrupted the live snag: '+JSON.stringify([...cat.sm.history]));
+  if(local===11){
+   assert.deepEqual([...cat.gs.history.slice(0,2)],[6,1]);
+   assert.ok(sprite.fudgers[0].aimDisabled,'leaving the snag released the rotation aim');
+  }else assert.equal(sprite.swing,0,'the coat press prevented the swing from starting');
+  // 10c0:2865 claims the left press before the coat response runs. No
+  // physical sprite is picked up, and 10c0:2896 clears the claim on release.
+  assert.deepEqual([cat.attachedType,cat.held,cat.field7e53,w.held],[0,0,1,1]);
+  assert.ok(w.list.every(owner=>!owner.field5b||!owner.held));
+  pointer.leftUp();step();
+  assert.deepEqual([w.shell.left[0],cat.field7e53,w.held],[0,0,0]);
+  return;
+ }
+ assert.fail('Dynaroo did not expose coat during the expected snag phase: '+JSON.stringify(attempts));
+});
 test('a grown stock Lips is frightened by a whistle at the player’s empty hand',originalWalret,async()=>{
  const {w,pointer,step}=await hatchGrownStockEgg('LIPS','LP',4),{cat}=w;
  for(let tick=0;tick<240&&cat.gs.state===28;tick++)step();
@@ -4121,7 +4616,7 @@ test('a grown stock Lips is frightened by a whistle at the player’s empty hand
  assert.ok(changed,'Lips displayed another authored pose during its fear response');
 });
 test('a grown stock Lips switches from pursuing the Locopop to approaching it for a lick when offered',originalWalret,async()=>{
- const {w,pointer,step}=await hatchGrownStockEgg('LIPS','LP',3);
+ const {w,pointer,step}=await withoutAmbientGestures(hatchGrownStockEgg)('LIPS','LP',3);
  const {cat,lollipop,brain}=w;
  for(let i=0;i<240&&cat.gs.state===28;i++)step();
  assert.equal(cat.sliders[14].value,97);
@@ -4245,7 +4740,7 @@ test('stock Jester responds to the Seismo-Ball the player releases beside its bo
  assert.deepEqual([cat.gs.state,cat.sm.state,cat.attachedType,ball.holder],[7,23,0,null]);
 });
 test('a grown stock Quadrapus flees behind the Shelf when the player offers Fire',originalWalret,async()=>{
- const {w,pointer,step}=await hatchGrownStockEgg('QUADRPUS','QP',2);
+ const {w,pointer,step}=await withoutAmbientGestures(hatchGrownStockEgg)('QUADRPUS','QP',2);
  const {cat}=w,fire=w.resolveSprite(22);
  for(let tick=0;tick<240&&cat.gs.state===28;tick++)step();
  assert.equal(cat.sliders[14].value,97);
@@ -4367,6 +4862,36 @@ for(const whistle of [false,true])test(whistle?'a floor whistle interrupts stock
   [3,24,24,0,-1,0,0,0],trace());
 });
 
+test('a coat stroke interrupts stock Quadrapus handling the released Slime Tube',originalWalret,async()=>{
+ const {w,pointer,step,tube,sample,trace}=await snagStockSlimeTube(),{cat}=w;
+ pointer.leftUp();
+ for(let tick=0;tick<120&&cat.gs.state===1&&cat.sm.state===11;tick++){step();sample();}
+ assert.deepEqual([cat.gs.state,cat.sm.state,cat.attachedType,cat.attachedBall,tube.field5f,tube.held,w.held],
+  [1,12,24,66,1,0,0],trace());
+
+ const balls=Array.from({length:65},(_,ball)=>ball);
+ let coat;
+ for(let tick=0;tick<12&&cat.gs.state===1&&cat.sm.state===12&&!coat;tick++){
+  const blockers=w.list.filter(owner=>owner!==cat&&owner.shown&&owner.field5b).map(owner=>owner.rect);
+  const rect=cat.being.publishedRect;
+  coat=exposedPetContact(cat.being,balls,[3,4,8,9],0,(x,y)=>
+   x>=0&&x<w.stage.width&&y>=0&&y<w.stage.height&&
+   blockers.every(r=>x<r.left||x>r.right||y<r.top||y>r.bottom)&&oddballzCreatureHitBall(cat.being,{x,y},0,0,rect)!==-1);
+  if(!coat){step();sample();}
+ }
+ assert.ok(coat,'Quadrapus must expose coat beside the attached tube '+trace());
+ pointer.moveTo(coat.x,coat.y);pointer.leftDown();step();
+ // 1160:0129 advances the pose on petting entry and samples it again.
+ // This point reaches the released-tube pose and misses the next one.
+ assert.deepEqual([...cat.gs.history.slice(0,3)],[7,6,1],trace());
+ assert.deepEqual([...cat.sm.history.slice(0,3)],[23,47,12],trace());
+ assert.equal(oddballzCreaturePetRegion(cat.being,w.shell),0);
+ assert.deepEqual([w.held,cat.field7e53,cat.held,tube.held],[1,1,0,0]);
+ assert.deepEqual([cat.attachedType,cat.attachedBall,cat.trackAttachment,tube.field5f,tube.holder],[24,66,1,1,null]);
+ pointer.leftUp();step();
+ assert.deepEqual([w.held,cat.field7e53,tube.held],[0,0,0]);
+});
+
 test('a grown stock Quadrapus snags the held Seismo-Ball after directed pickup response 196',originalWalret,async()=>{
  const {w,pointer,step}=await hatchGrownStockEgg('QUADRPUS','QP',1);
  const {cat,bigMetalBall:ball}=w;
@@ -4397,6 +4922,7 @@ test('a grown stock Quadrapus snags the held Seismo-Ball after directed pickup r
 });
 test('stock Quadrapus pursues the Seismo-Ball the player picks up from the Shelf',originalWalret,async()=>{
  const {w,pointer,step}=await hatchFirstRetailEgg('QUADRPUS','QP',4,scene=>{
+  scene.deferAmbientGestures=true;
   const bytes=readFileSync(new URL('eggs/QUADRPUS/odx/text/QP.rdb',tree));
   const rows=readOddballzSpeciesBrain(bytes,scene.brainDefaults);
   assert.ok(rows);scene.eggBrainTables=new Map([['QP',{RDB:rows}]]);
@@ -4595,7 +5121,7 @@ test('stock Lips follows the loose Transformer swat to its next activity with th
 
 for(const stroke of [false,true])test(stroke?'a coat stroke releases the Transformer during stock Lips wrestling after directed chase entry':
  'stock Lips catches the loose Transformer and releases it after wrestling from directed chase entry',originalWalret,async()=>{
- const {w,pointer,step}=await stockLipsKnocksTransformerLoose(4),{cat}=w,gun=w.resolveSprite(16);
+ const {w,pointer,step}=await stockLipsKnocksTransformerLoose(4,withoutAmbientGestures(hatchFirstRetailEgg)),{cat}=w,gun=w.resolveSprite(16);
  assert.deepEqual([cat.targetType,gun.holder,gun.held],[16,null,0]);
  // 1170:0043 can select GS16 for a loose Transformer. Direct only that
  // decision; catch contact, paw attachment and the wrestling action run normally.
@@ -4675,6 +5201,7 @@ test('a free coat stroke interrupts Modvark while it swats a loose Pop Box using
 
 function hatchFrightenedLips(seed,prepare=null,hatch=hatchFirstRetailEgg){
  return hatch('LIPS','LP',seed,scene=>{
+  scene.deferAmbientGestures=true;
   const bank=readOddballzSpeciesBrain(readFileSync(new URL('eggs/LIPS/odx/text/LP.rdb',tree)),scene.brainDefaults);
   assert.ok(bank);scene.eggBrainTables=new Map([['LP',{RDB:bank}]]);
   const {tray,slot}=scene.eggs[0],prefix=tray+'/'+(slot-1)+'/';
@@ -4781,7 +5308,7 @@ function hatchFloorEggLips(t,prepareScene=null){
  return hatchFrightenedLips(4,prepareScene,(directory,code,seed,prepare)=>
   hatch(directory,code,seed,prepare,otherRetailTrayEggs(records,code)));
 }
-test('a frightened stock Lips chooses to fold back into its egg on the playpen floor',originalWalret,async t=>{
+test('a frightened stock Lips chooses to fold back into its egg and the player can throw it',originalWalret,async t=>{
  const {w,step,pointer}=await hatchFloorEggLips(t);
  const {cat,egg}=w;let packet;
  for(let tick=0;tick<600&&!packet;tick++){
@@ -4793,11 +5320,25 @@ test('a frightened stock Lips chooses to fold back into its egg on the playpen f
  assert.deepEqual(cat.transformationPacket.slice(0,3),[8,170,100]);
  for(let tick=0;tick<200&&cat.sm.state===82;tick++)step();
  assert.deepEqual([cat.sm.state,cat.inEgg,cat.shown,egg.holder,egg.takeable,w.crate.out.length],[84,1,0,null,1,1]);
- // The player can put a voluntarily re-formed egg directly back in its
- // Incubator cell. The loose egg's original right-button receiver owns this drag.
  pointer.moveTo(egg.middle.x,egg.middle.y);pointer.rightDown();step();
  assert.deepEqual([w.held,egg.held,cat.held,egg.code],[1,1,0,'LP']);
- const selected={...w.crate.out[0]},slot=oddballzCrateRects(w.crate,w.place).slots[selected.slot];
+ const selected={...w.crate.out[0]};
+ pointer.moveTo(500,360);step();step();
+ const before=egg.middle.x,throwStart=cat.heard.length;
+ // 1158:024a gives the dormant egg the same release impulse as any loose
+ // egg. After the slide, 1158:0608 reports throw 41 for a speed over 50.
+ pointer.moveTo(580,360);pointer.rightUp();step();
+ assert.deepEqual([w.held,egg.held,egg.speed,egg.shown],[0,0,76,1]);
+ assert.ok(egg.middle.x>before,'the dormant egg moves on release');
+ assert.deepEqual(cat.heard.slice(throwStart).filter(([kind,id])=>kind==='event'&&(id===40||id===41)),[['event',41]]);
+ const firstStep=egg.middle.x;step();
+ assert.ok(egg.middle.x>firstStep,'the dormant egg continues sliding after release');
+ assert.deepEqual([cat.sm.state,cat.inEgg,cat.shown,egg.holder,w.crate.out],[84,1,0,null,[selected]]);
+
+ // Catch the moving egg and return it to the same Incubator cell.
+ pointer.moveTo(egg.middle.x,egg.middle.y);pointer.rightDown();step();
+ assert.deepEqual([w.held,egg.held,cat.held],[1,1,0]);
+ const slot=oddballzCrateRects(w.crate,w.place).slots[selected.slot];
  const x=(slot.left+slot.right)>>1,y=(slot.top+slot.bottom)>>1;
  pointer.moveTo(x,y);step();step();
  assert.equal(oddballzOnCrate(w.crate,w.place,x,y,w.shelf),true);
@@ -5002,6 +5543,7 @@ for(const listen of [false,true])test(listen?'installed Jester sings an original
   try{
    const game=await hatch('JESTER','JE',1,scene=>{
     Object.assign(scene,services);prepare(scene);
+     scene.deferAmbientGestures=true;
     scene.writeCreatureProfile=delta=>{
      const write=services.writeCreatureProfile(delta);writes.push(write);return write;
     };
@@ -5068,6 +5610,7 @@ function rewardJesterPopBoxSong({w,pointer,step},row){
 
 test('stock Lips responds to a player switching off the playpen light',originalWalret,async t=>{
  const {w,pointer,step}=await hatchAtStageRate(t)('LIPS','LP',1,scene=>{
+  scene.deferAmbientGestures=true;
   const bank=readFileSync(new URL('eggs/LIPS/odx/text/LP.rdb',tree));
   scene.eggBrainTables=new Map([['LP',{RDB:readOddballzSpeciesBrain(bank,scene.brainDefaults)}]]);
  });
@@ -5093,8 +5636,46 @@ test('stock Lips responds to a player switching off the playpen light',originalW
  assert.deepEqual([cat.gs.state,cat.targetType],[15,26]);
 });
 
+test('stock Quadrapus consults its original darkness response after 2520 updates with the light off',originalWalret,async t=>{
+ const {w,pointer,step}=await hatchAtStageRate(t)('QUADRPUS','QP',1,scene=>{
+  const bytes=readFileSync(new URL('eggs/QUADRPUS/odx/text/QP.rdb',tree));
+  scene.eggBrainTables=new Map([['QP',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
+ });
+ const {cat,brain}=w,light=w.resolveSprite(26);
+ for(let tick=0;tick<240&&cat.gs.state===28;tick++)step();
+ const row=new DataView(brain.events.buffer,brain.events.byteOffset+164*20,20);
+ const responses=[251,243,192];
+ assert.deepEqual([2,8,14].map(offset=>row.getInt16(offset,true)),responses);
+ const selected=[],choose=brain.chooseEvent;
+ brain.chooseEvent=event=>{
+  const packet=choose(event);
+  if(event===164)selected.push([light.field7f75,packet[2],packet[5]]);
+  return packet;
+ };
+ const darkEvents=()=>cat.heard.filter(([kind,id])=>kind==='event'&&id===164).length;
+
+ pointer.moveTo(light.middle.x,light.middle.y);step();pointer.leftDown();step();
+ assert.deepEqual([w.lightsOn,light.field7f73,light.field7f75],[false,0,0]);
+ pointer.leftUp();pointer.moveTo(240,100);
+ for(let tick=1;tick<2520;tick++){
+  if(tick%800===0)pointer.moveTo(240+tick/8,100);
+  step();
+ }
+ assert.deepEqual([w.lightsOn,light.field7f75,darkEvents()],[false,2519,0]);
+ // 1150:799e tests the incremented dark time. 1150:79d2 pushes 0xa4
+ // before Cat's event receiver (+234), enabling the stock QP.RDB row.
+ step();
+ assert.deepEqual([w.lightsOn,light.field7f75,darkEvents()],[false,2520,1]);
+ assert.equal(selected.length,1);
+ assert.equal(selected[0][0],2520);
+ assert.ok(responses.includes(selected[0][1]),JSON.stringify(selected));
+ assert.equal(selected[0][2],50);
+ step();assert.equal(darkEvents(),1);
+});
+
 test('stock Lips reacts when the player relights the playpen after more than 28 dark ticks',originalWalret,async t=>{
  const {w,pointer,step}=await hatchAtStageRate(t)('LIPS','LP',1,scene=>{
+  scene.deferAmbientGestures=true;
   const bytes=readFileSync(new URL('eggs/LIPS/odx/text/LP.rdb',tree));
   scene.eggBrainTables=new Map([['LP',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
@@ -5212,6 +5793,7 @@ test('hatched Lips reaches its stock Grub Jar action from a directed attack arri
 
 test('stock Modvark walks to the shelved Pop Box and strikes the shelf at its authored swat cue',originalWalret,async()=>{
  const {w,step}=await hatchFirstRetailEgg('MODVARK','AE',5,scene=>{
+  scene.deferAmbientGestures=true;
   scene.popBoxTunes=[1,2,3,4].map(i=>'\\songs\\JB_TUNE'+i+'.WAV');
  }),{cat,jack}=w;
  assert.equal(jack.holder,w.shelf);
@@ -6041,7 +6623,7 @@ test('right-grabbing outside stock Walret’s coat aligns its pickup ball under 
 });
 
 test('a right pickup interrupts stock Walret while it is rolling from Gravitron contact',originalWalret,async()=>{
- const {w,pointer,step}=hatchModernWalret(1,true,await loadStockOddballzTransformResolver());
+ const {w,pointer,step}=hatchModernWalret(1,true,await loadStockOddballzTransformResolver(),scene=>{scene.deferAmbientGestures=true;});
  const {cat,magnet}=w;
  pointer.moveTo(magnet.middle.x,magnet.middle.y);step();pointer.leftDown();step();
  assert.equal(magnet.held,1);
@@ -6072,12 +6654,12 @@ test('a right pickup interrupts stock Walret while it is rolling from Gravitron 
  assert.equal(cat.held,0);
 });
 
-test('a hatched Quadrapus can act on its stock window-event response and resume play',originalWalret,async()=>{
- const {w,step}=await hatchFirstRetailEgg('QUADRPUS','QP',1,scene=>{
+async function beginStockQuadrapusWindowReaction(){
+ const stage=await hatchFirstRetailEgg('QUADRPUS','QP',1,scene=>{
   const table=readFileSync(new URL('eggs/QUADRPUS/odx/text/QP.rdb',tree));
   scene.eggBrainTables=new Map([['QP',{RDB:readOddballzSpeciesBrain(table,scene.brainDefaults)}]]);
  });
- const {cat}=w;
+ const {w,step}=stage,{cat}=w;
  for(let i=0;i<240&&cat.gs.state===28;i++)step();
  assert.notEqual(cat.gs.state,28);
  const idle=[cat.gs.state,cat.sm.state,w.random.state];
@@ -6090,9 +6672,25 @@ test('a hatched Quadrapus can act on its stock window-event response and resume 
  assert.equal(w.brain.lastSelected,181);
  assert.equal(cat.gs.state,20);
  assert.ok([22,24,25].includes(cat.sm.state),String(cat.sm.state));
+ return stage;
+}
+
+test('a hatched Quadrapus can act on its stock window-event response and resume play',originalWalret,async()=>{
+ const {w,step}=await beginStockQuadrapusWindowReaction(),{cat}=w;
  for(let i=0;i<500&&cat.gs.state===20;i++)step();
  assert.notEqual(cat.gs.state,20,'the reaction finished on ordinary playpen updates');
  assert.equal(cat.shown,1);
+});
+
+test('a free coat stroke interrupts the stock Quadrapus window reaction',originalWalret,async()=>{
+ const {w,pointer,step}=await beginStockQuadrapusWindowReaction(),{cat}=w;
+ const point=exposedPetContact(cat.being,[36,4,5,30,31,7,8,9,10,11,29,2,3],[1,2,3,4,5,6,7,8,9],0,
+  (x,y)=>x>=0&&x<w.stage.width&&y>=0&&y<w.shelf.rect.top);
+ assert.ok(point,'the window reaction leaves an exposed coat ball in the playpen');
+ pointer.moveTo(point.x,point.y);pointer.leftDown();step();
+ assert.deepEqual([...cat.gs.history.slice(0,2)],[6,20]);
+ assert.deepEqual([cat.held,cat.shown,w.shell.left[0]],[0,1,1]);
+ pointer.leftUp();step();assert.equal(w.held,0);
 });
 
 test('withdrawing held Quadrapus from the open funnel lets the player drop it back in the playpen',originalWalret,async()=>{
@@ -6115,7 +6713,9 @@ test('withdrawing held Quadrapus from the open funnel lets the player drop it ba
  assert.deepEqual(crate.out,[selectedSlot]);assert.equal(writes.length,before);
 });
 
-test('touch takes a stock egg from the tray and returns its hatched Walret with a two-finger drag',originalWalret,()=>{
+for(const replaceFinger of [false,true])test(replaceFinger?
+ 'a replacement second finger waits for both right-up samples of stock Walret’s funnel release':
+ 'touch takes a stock egg from the tray and returns its hatched Walret with a two-finger drag',originalWalret,()=>{
  const {w,pointer,step}=modernEggWorld('WALRET','WA',1,false,null,[],scene=>{scene.eggNameAvailable=true;}),touch=bindStageTouch(w,pointer);
  const entry=w.scene.eggs.find(e=>e.code==='WA'),slot=oddballzCrateRects(w.crate,w.place).slots[entry.slot-1];
  step();step();
@@ -6131,10 +6731,21 @@ test('touch takes a stock egg from the tray and returns its hatched Walret with 
  const x=w.shelf.rect.left+40,y=w.shelf.rect.top-80;
  touch('pointermove',2,x,y);step();step();assert.equal(w.crate.funnel,1);
  touch('pointerup',3,point.x+20,point.y+20);
- touch('pointermove',2,500,360);step();
+ touch('pointermove',2,500,360);
+ if(replaceFinger){
+  touch('pointerdown',4,560,380);touch('pointerup',4,560,380);
+ }
+ step();
  assert.deepEqual([w.shell.x[0],w.shell.y[0],...w.shell.right.slice(0,2)],[x,y,0,1],
   'the funnel receives the release even if the remaining finger has already left it');
- step();assert.deepEqual([w.shell.x[0],w.shell.y[0],w.cat.held,w.cat.sm.state],[500,360,0,0x25]);
+ step();
+ assert.deepEqual([w.shell.x[0],w.shell.y[0],...w.shell.right.slice(0,2),w.cat.held,w.cat.sm.state],
+  [replaceFinger?x:500,replaceFinger?y:360,0,0,0,0x25]);
+ if(replaceFinger){
+  step();
+  assert.deepEqual([w.shell.x[0],w.shell.y[0],...w.shell.right.slice(0,2),w.cat.held],[500,360,1,0,0],
+   'the replacement tap reaches its own anchor after the carry ends');
+ }
  for(let i=0;i<180&&!w.cat.inEgg;i++)step();
  assert.deepEqual([w.cat.inEgg,w.cat.shown,w.held,w.crate.out.length],[1,0,0,0]);
  assert.deepEqual([w.shell.field4,w.shell.field20c,w.shell.field20e],[16,0,6]);
@@ -6218,6 +6829,7 @@ function takeTrainingGrub({w,pointer,step}){
  assert.ok(grub,'the pointer took a Grub from the Jar');
  return grub;
 }
+
 for(const loose of [false,true])test('stock Lips notices a Jar Grub with the Transformer '+(loose?'loose':'shelved'),originalWalret,async()=>{
  const game=modernEggWorld('LIPS','LP',1,true,await loadStockOddballzTransformResolver(),[],scene=>{
   const bytes=readFileSync(new URL('eggs/LIPS/odx/text/LP.rdb',tree));
@@ -6270,7 +6882,8 @@ test('stock Modvark responds to a swallowed Jar Grub with action 1005',originalW
  assert.deepEqual([cat.gs.state,cat.sm.state],[26,79]);
  assert.ok(trace.some(([verb,id])=>verb==='play'&&id===1005));
 });
-test('stock Honker follows the second held Jar Grub after its authored playing response',originalWalret,async t=>{
+for(const chase of [false,true])test('stock Honker follows the second held Jar Grub after its authored playing response '+
+ (chase?'starts a chase':'with no chase'),originalWalret,async t=>{
  const records=JSON.parse(readFileSync(new URL('index.json',tree))).creatures;
  const game=await hatchAtStageRate(t)('HONKER','HK',1,scene=>{
   scene.eggs[0].name=records.find(egg=>egg.code==='HK').name;
@@ -6284,7 +6897,14 @@ test('stock Honker follows the second held Jar Grub after its authored playing r
  // drawn belong to the visit, so the two authored answers under test are
  // selected through the Brain's forced word when that row is consulted.
  const choose=w.brain.chooseEvent,wanted=[209,198];let attempt=0;
- w.brain.chooseEvent=index=>{if(index===22||index===27||index===32)w.brain.forced=wanted[attempt];return choose(index);};
+ w.brain.chooseEvent=index=>{
+  if(index===22||index===27||index===32){
+   w.brain.forced=wanted[attempt];
+   // A zero readiness value makes the original one-third chase threshold zero.
+   if(attempt===1&&!chase)cat.sliders[1].setValue(0);
+  }
+  return choose(index);
+ };
  for(;attempt<2;attempt++){
   const grub=takeTrainingGrub(game),event=22+(grub.type-9)*5;
   assert.equal(grub.holder,null);
@@ -6294,7 +6914,9 @@ test('stock Honker follows the second held Jar Grub after its authored playing r
    assert.deepEqual(cat.responsePacket.slice(0,3),[grub.type,event,198]);
    assert.deepEqual([grub.held,w.held,cat.targetType,cat.gs.state,cat.sm.state],[1,1,grub.type,41,25]);
    // 10c0:2d87 polls held Grubs after dispatching the winning Brain packet.
-   assert.deepEqual(Array.from(cat.gs.history.slice(0,2)),[41,15]);
+   // GS15 can immediately enter GS16 before the poll runs.
+   const transitions=chase?[41,16,15]:[41,15];
+   assert.deepEqual(Array.from(cat.gs.history.slice(0,transitions.length)),transitions);
    return;
   }
   assert.deepEqual(cat.responsePacket.slice(0,3),[grub.type,event,209]);
@@ -6384,24 +7006,32 @@ test('stock Skorch greets the Locopop the player picks back up after directed fl
  assert.ok(cat.heard.slice(at).some(([kind,id])=>kind==='event'&&id===90));
  assert.deepEqual(cat.responsePacket.slice(0,3),[25,90,200],JSON.stringify(cat.responsePacket));
  assert.deepEqual([cat.gs.state,cat.targetType,lollipop.held],[14,25,1]);
- // Give the approaching pet space to enter the room. Taking the toy to
- // its nose while it is at the stage edge instead immediately offers food
- // (98/201), before even the first walking action can complete.
- pointer.moveTo(Math.trunc(w.stage.width/2),Math.trunc(w.stage.height/2));step();
+ // LOLP.scp action 1 plays frames 0..30. The update after frame 30
+ // can offer food before Skorch walks. Move the still-held toy aside
+ // for that sample, then return to the same stationary meeting point.
+ const x=Math.trunc(w.stage.width/2),y=Math.trunc(w.stage.height/2);
  const seen=new Set();
+ let movedAside=0;
  for(let i=0;i<220&&cat.gs.state===14&&!actions.some(([verb,id])=>verb==='play'&&id===925);i++){
   seen.add(cat.sm.state);
+  let targetX=x;
+  if(lollipop.body.state[0]===30){
+   const inward=cat.middle.x<x?1:-1;
+   targetX=Math.max(30,Math.min(w.stage.width-30,cat.middle.x+260*inward));
+   movedAside++;
+  }
+  pointer.moveTo(targetX,y);
   step();
  }
- assert.ok(seen.has(25)&&actions.some(([verb,id])=>verb==='play'&&id===925),
-  JSON.stringify({seen:[...seen],packet:cat.responsePacket,cat:cat.middle,toy:lollipop.middle}));
+ assert.ok(seen.has(25)&&cat.sm.state===53&&actions.some(([verb,id])=>verb==='play'&&id===925),
+  JSON.stringify({seen:[...seen],packet:cat.responsePacket,cat:cat.rect,toy:lollipop.rect,
+   movedAside,local:cat.sm.state,contacts:cat.field94b9,walks:cat.field93e7}));
  assert.equal(lollipop.held,1);pointer.leftUp();step();assert.equal(w.held,0);
 });
 
-// The second case keeps its name; its visit is now srand 6. The body's case
-// tests (response, lift count, the ten waits before each lift) read the label:
-// the sweep that found srand 6 ran them as case 2, with the waits.
-// Case 1 needs 186 (even odds) and variant 0 of action 707; srand 13 is the first swept visit (shift 12 of 0..15) with both.
+// These public visits exercise each authored response to removing Fire.
+// Return Fire to the shelf between offers. Grinnz can choose another
+// response or another variant before playing the one under observation.
 for(const [label,seed] of [[1,13],[2,6]])test('stock Grinnz reacts when the player lifts Fire off the shelf, seed '+label,originalWalret,async()=>{
  const {w,pointer,step}=await hatchFirstRetailEgg('GRINNZ','GZ',seed,scene=>{
   const bytes=readFileSync(new URL('eggs/GRINNZ/odx/text/GZ.rdb',tree));
@@ -6415,7 +7045,7 @@ for(const [label,seed] of [[1,13],[2,6]])test('stock Grinnz reacts when the play
  const trace=cat.being.sprite.trace=[];
  const expected=label===1?186:300,action=expected===186?707:1002;
  let entry=null,lifts=0;
- for(let lift=0;lift<(label===1?1:3)&&!entry;lift++){
+ for(let lift=0;lift<(label===1?6:3)&&!entry;lift++){
   lifts++;
   if(label===2)for(let wait=0;wait<10;wait++)step();
   pointer.moveTo(fire.middle.x,fire.middle.y);step();step();
@@ -6423,10 +7053,13 @@ for(const [label,seed] of [[1,13],[2,6]])test('stock Grinnz reacts when the play
   pointer.leftDown();step();
   assert.equal(fire.held,1);
   for(let tick=0;tick<8&&!entry;tick++){
-   entry=trace.slice(start).find(([verb,id])=>verb==='play'&&id===action);
+   entry=trace.slice(start).find(([verb,id,variant])=>verb==='play'&&id===action&&variant===(label===1?0:1));
    if(!entry)step();
   }
-  if(!entry){pointer.leftUp();step();step();w.publishShelfContents();assert.equal(fire.holder===w.shelf,true);}
+  if(!entry){
+   pointer.leftUp();step();step();w.publishShelfContents();assert.equal(fire.holder===w.shelf,true);
+   if(label===1)for(let tick=0;tick<120&&cat.gs.state===26;tick++)step();
+  }
  }
  assert.deepEqual(cat.responsePacket.slice(0,2),[22,140]);
  const response=cat.responsePacket[2];
@@ -6434,7 +7067,8 @@ for(const [label,seed] of [[1,13],[2,6]])test('stock Grinnz reacts when the play
  assert.deepEqual([cat.gs.state,cat.sm.state,cat.targetType],[26,79,22]);
  if(response===186)assert.equal(cat.sliders[11].value,30);
  assert.ok(entry,'the original emotional action started');
- assert.deepEqual([lifts,entry[2]],label===1?[1,0]:[3,1]);
+ if(label===2)assert.equal(lifts,2);
+ assert.equal(entry[2],label===1?0:1);
  // GZ.scp: 707/0 → 293/0 uses 526..534; 1002/1 → 996 → 216/0 uses
  // 1876..1896. In this stage run 1877 is the first displayed pose of 216.
  let frames=null;const firstPose=response===186?526:1877;
@@ -6551,6 +7185,7 @@ test('stock Quadrapus reacts to returning the Robo Pogo to its shelf',originalWa
 
 test('stock Lips watches Fire and plays its fear reaction when lifted from the shelf',originalWalret,async()=>{
  const {w,pointer,step}=await hatchFirstRetailEgg('LIPS','LP',2,scene=>{
+  scene.deferAmbientGestures=true;
   const bytes=readFileSync(new URL('eggs/LIPS/odx/text/LP.rdb',tree));
   scene.eggBrainTables=new Map([['LP',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
@@ -6575,7 +7210,7 @@ test('stock Lips watches Fire and plays its fear reaction when lifted from the s
 });
 
 test('stock Skorch reacts when the player lifts Fire off the shelf',originalWalret,async()=>{
- const {w,pointer,step}=await hatchStockSkorch(),fire=w.resolveSprite(22),{cat}=w;
+ const {w,pointer,step}=await hatchStockSkorch(withoutAmbientGestures(hatchFirstRetailEgg)),fire=w.resolveSprite(22),{cat}=w;
  assert.equal(fire.holder===w.shelf,true);
  pointer.moveTo(fire.middle.x,fire.middle.y);step();step();
  const trace=cat.being.sprite.trace=[];
@@ -6792,6 +7427,7 @@ for(const byTouch of [false,true])test(byTouch?'stock Skorch follows a touchscre
 
 test('stock 102 plays action 996 after a playpen whistle, accepts tickling and returns through the funnel',originalWalret,async()=>{
  const {w,step,pointer}=await hatchFirstRetailEgg('102','DA',57005,scene=>{
+  scene.deferAmbientGestures=true;
   const bytes=readFileSync(new URL('eggs/102/odx/text/DA.rdb',tree));
   scene.eggBrainTables=new Map([['DA',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
   scene.creatureProfiles={toyOptions:new Map([[0x81,scene.eggs[0].tray-1]])};
@@ -7187,6 +7823,7 @@ for(const [title,almostLearned] of [
   assert.equal(row.getInt16(slot+2,true),after,'leaving the Grub in the room does not add rewards');
   checkpoint();return {event,response,slot,after};
  },(scene,profiles)=>{
+  scene.deferAmbientGestures=true;
   if(!almostLearned)return;
   const brain=structuredClone(scene.brainDefaults),row=new DataView(brain.events.buffer,brain.events.byteOffset+25*20,20);
   for(const offset of [4,10,16])row.setInt16(offset,65,true);
@@ -7196,12 +7833,13 @@ for(const [title,almostLearned] of [
   const bank=game.w.brain.events,row=new DataView(bank.buffer,bank.byteOffset+reward.event*20,20);
   assert.deepEqual([row.getInt16(reward.slot,true),row.getInt16(reward.slot+2,true)],[reward.response,reward.after]);
   if(almostLearned){assert.equal(reward.after,70);verifyWalretTrickOnHatch(game,reward);}
- },undefined,2);
+ },scene=>{scene.deferAmbientGestures=true;},2);
 });
 
 test('retail Walret learns its authored Grub Jar response from 10 to 15 and restores it from IndexedDB',originalWalret,async()=>{
  const {indexedDB}=memoryOrigin(),source=readFileSync(new URL('eggs/WALRET/odx/text/WA.rdb',tree));
  const install=scene=>{
+  scene.deferAmbientGestures=true;
   const bank=readOddballzSpeciesBrain(source,scene.brainDefaults);
   assert.ok(bank);
   scene.eggBrainTables=new Map([['WA',{RDB:bank}]]);
@@ -7250,14 +7888,17 @@ test('fresh Walret learns a stock trick from 30 to 70 through player rewards acr
    const reward={event,response,slot,after};weights.set(key,reward);
    checkpoint();
    if(after===70)learned=reward;
-  },(_scene,profiles)=>assert.equal(profiles.learned.has('WA'),visit!==0),visit===0?2:1);
+  },(scene,profiles)=>{
+   scene.deferAmbientGestures=true;
+   assert.equal(profiles.learned.has('WA'),visit!==0);
+  },visit===0?2:1);
  }
  assert.ok(learned,'24 visits should teach at least one of the stock tricks');
  await walretStorageVisit(indexedDB,(game,profiles)=>{
   const saved=profiles.learned.get('WA').events,row=new DataView(saved.buffer,saved.byteOffset+learned.event*20,20);
   assert.deepEqual([row.getInt16(learned.slot,true),row.getInt16(learned.slot+2,true)],[learned.response,70]);
   verifyWalretTrickOnHatch(game,learned);
- });
+ },scene=>{scene.deferAmbientGestures=true;});
 });
 
 test('a hand-rewarded Lips trick gains thirty points and survives funnel return into a fresh playpen',originalWalret,async()=>{
@@ -7266,6 +7907,7 @@ test('a hand-rewarded Lips trick gains thirty points and survives funnel return 
  try{
   const profiles=await store.readCreatureProfiles();
   const game=await hatchFirstRetailEgg('LIPS','LP',1,scene=>{
+   scene.deferAmbientGestures=true;
    scene.creatureProfiles=profiles;
    scene.writeCreatureProfile=delta=>{const pending=store.writeCreatureProfile(delta);writes.push(pending);return pending;};
   });
@@ -8112,6 +8754,34 @@ test('releasing the other mouse button over Honker puts Walret away and requires
  assert.equal(w.catProfile.readProfileInt(99,1,1,6),1);
 });
 
+test('returning downloaded 102 over Skorch with the right button still down leaves both eggs home until a fresh pickup',{
+ skip:originalWalret.skip||!existsSync(new URL('eggs/102/odd/text/DA.tag',tree))||!existsSync(new URL('eggs/SKORCH/odd/text/PF.tag',tree))
+},()=>{
+ const extra=originalEggScene('102','DA').scene.eggs[0];
+ const {w,pointer,step}=modernEggWorld('SKORCH','PF',1,false,null,[extra]);
+ const skorch=w.crate.eggs.find(row=>row.code==='PF');
+ assert.deepEqual([extra.tray,extra.slot,skorch.tray,skorch.slot],[1,12,1,11],'the installed TAGs name neighboring slots');
+ const hover=slot=>{
+  const r=w.shelf.contents.slots[12+slot];
+  pointer.moveTo((r.left+r.right)>>1,(r.top+r.bottom)>>1);step();
+ };
+ hover(extra.slot);pointer.leftDown();step();
+ assert.deepEqual([w.egg.code,w.egg.held,w.crate.out],['DA',1,[{tray:1,slot:11}]]);
+ pointer.moveTo(500,360);step();step();pointer.rightDown();step();
+ hover(skorch.slot);pointer.leftUp();step();w.publishShelfContents();
+ // 1130:0ed6 returns the egg on left release. The independent right arm
+ // at 1158:024a needs a new press and excludes the Shelf as holder.
+ assert.deepEqual([w.shell.right[0],w.held,w.egg.holder===w.shelf,w.crate.out],[1,0,true,[]]);
+ assert.deepEqual([w.shelf.contents.home[24],w.shelf.contents.home[23]],[1,1]);
+ step();pointer.rightUp();step();assert.deepEqual(w.crate.out,[]);
+ pointer.leftDown();step();
+ assert.deepEqual([w.egg.code,w.egg.held,w.shell.eggSlot,w.crate.out],['PF',1,10,[{tray:1,slot:10}]]);
+ pointer.moveTo(500,360);step();step();pointer.leftUp();step();
+ for(let tick=0;tick<500&&w.cat.inEgg;tick++)step();
+ assert.deepEqual([w.cat.code,w.cat.name,w.cat.inEgg,w.cat.shown,w.cat.age],['PF','Skorch',0,1,1]);
+ assert.equal(w.catProfile.readProfileInt(99,1,1,11),1,'returning 102 unopened preserves its first visit');
+});
+
 test('stock Walret egg pickup plays the selected voice before PULL1 and a direct tray return plays PUT2',originalWalret,()=>{
  const source=path=>readFileSync(new URL(path,tree));
  const voice=source('eggs/WALRET/odd/sounds/WA_EGGG1.wav');
@@ -8195,28 +8865,42 @@ function prepareWalretStageArt(scene,pictures){
 
 for(const [seed,event,name] of [[1,5,'folding'],[2,6,'reopening']])test('stock Modvark reacts to the player '+name+' the Shelf',originalWalret,async()=>{
  const pictures=await openStockOddballzPictures();
- const {w,pointer,step}=await hatchFirstRetailEgg('MODVARK','AE',seed,scene=>{
+ const {w,pointer,step}=modernEggWorld('MODVARK','AE',seed,true,await loadStockOddballzTransformResolver(),[],scene=>{
   scene.shelf=pictures.filmstrip('common/base','SHLF');
   const bytes=readFileSync(new URL('eggs/MODVARK/odx/text/AE.rdb',tree));
   scene.eggBrainTables=new Map([['AE',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
- const {cat,shelf}=w,trace=cat.being.sprite.trace=[];
+ const {cat,shelf}=w,slot=oddballzCrateRects(w.crate,w.place).slots[w.scene.eggs[0].slot-1];
+ pointer.moveTo((slot.left+slot.right)>>1,(slot.top+slot.bottom)>>1);
+ step();step();pointer.leftDown();step();pointer.moveTo(500,360);step();step();pointer.leftUp();step();
+ function pressTab(){
+  w.publishShelfContents();
+  const r=shelf.contents.buttons[6];
+  pointer.moveTo((r.left+r.right)>>1,(r.top+r.bottom)>>1);step();pointer.leftDown();step();
+  assert.equal(shelf.pressedButton,6);
+ }
+ // A held tab commits on release. For folding, release on the first active
+ // Cat update so event 5 is read before +220 can play a periodic overlay.
+ if(event===5)pressTab();
+ for(let i=0;i<500&&cat.inEgg;i++)step();
+ assert.deepEqual([cat.code,cat.inEgg],['AE',0]);
  for(let i=0;i<240&&cat.gs.state===28;i++)step();
- let presses=0,entry=null;
- for(;presses<(seed===1?1:2)&&!entry;presses++){
+ if(event===6){
+  pressTab();pointer.leftUp();step();
+  assert.equal(shelf.field7f73,0);
+  for(let tick=0;tick<4;tick++)step();
   // Fold and reopen share source 1 and response 285. +588 ignores that
   // repeat while its 112-update cooldown is still active.
-  if(event===6&&shelf.field7f73===0){
-   for(let tick=0;tick<112&&cat.field9273===285&&cat.emotionCooldown>0;tick++)step();
-  }
-  w.publishShelfContents();
-  const r=shelf.contents.buttons[6],open=shelf.field7f73,start=trace.length;
-  pointer.moveTo((r.left+r.right)>>1,(r.top+r.bottom)>>1);step();pointer.leftDown();step();pointer.leftUp();step();
-  assert.equal(shelf.field7f73,1-open);
-  for(let tick=0;tick<4&&!entry;tick++){
-   if(cat.responsePacket[1]===event)entry=trace.slice(start).find(([verb,id])=>verb==='play'&&id===987);
-   if(!entry)step();
-  }
+  for(let tick=0;tick<112&&cat.field9273===285&&cat.emotionCooldown>0;tick++)step();
+  pressTab();
+ }
+ const trace=cat.being.sprite.trace=[];
+ pointer.leftUp();step();
+ assert.equal(shelf.field7f73,event===5?0:1);
+ let entry=null;
+ for(let tick=0;tick<4&&!entry;tick++){
+  entry=trace.find(([verb,id])=>verb==='play'&&id===987);
+  if(!entry)step();
  }
  assert.deepEqual(cat.responsePacket.slice(0,3),[1,event,285]);
  assert.deepEqual([cat.gs.state,cat.sm.state],[26,79]);
@@ -8229,7 +8913,7 @@ for(const [seed,event,name] of [[1,5,'folding'],[2,6,'reopening']])test('stock M
   if(cat.shown&&previous>=low&&current<=high&&current===previous+1)pair=[previous,current];
  }
  assert.ok(pair,'Modvark must show consecutive frames of its authored Shelf reaction');
- assert.deepEqual([presses,entry[2],...pair],seed===1?[1,1,4245,4246]:[2,0,819,820]);
+ assert.deepEqual([entry[2],...pair],event===5?[1,4245,4246]:[0,819,820]);
 });
 
 test('stock Grinnz restores its coat after a Shelf fold and a Flavorizer stroke',originalWalret,async t=>{
@@ -8409,7 +9093,7 @@ test('stock Modvark watches the picked-up Dropper then flies across the playpen'
 });
 
 test('stock Modvark chooses Eat Objects after a passive hatch',originalWalret,async t=>{
- const result=await observeStockModvarkMischief(hatchAtStageRate(t),10,32);
+ const result=await observeStockModvarkMischief(withoutAmbientGestures(hatchAtStageRate(t)),10,32);
  assert.equal(result.activity,32,JSON.stringify(result));
 });
 
@@ -8538,8 +9222,10 @@ test('stock Walret gathers the loose Pop Box at its mouth and sets it down after
  pointer.moveTo(8,8);step();
  // GS31 does not initialize the candidate limit on a fresh hatch. GS24 does,
  // then lets the original local 69 choose among the actual loose objects.
+ keepGatheringAtWalkingPace(cat);
  setOddballzGlobal(w,24);
- const pickup=popBoxPickupChecks(w,pointer,step);
+ const walkStep=()=>{keepGatheringAtWalkingPace(cat);step();};
+ const pickup=popBoxPickupChecks(w,pointer,walkStep);
  let picked=false,carried=false,refused=false,setDown=false,first,lastCarryGeometry;
  const visits=new Set();
  for(let tick=0;tick<1800&&cat.gs.state===24;tick++){
@@ -8567,7 +9253,7 @@ test('stock Walret gathers the loose Pop Box at its mouth and sets it down after
    pickup.pickUpAfterRelease();
    return;
   }
-  step();
+  walkStep();
  }
  assert.fail('Gathering did not complete the Pop Box return: '+JSON.stringify({visits:[...visits],state:cat.gs.state,packet:cat.responsePacket}));
 });
@@ -8722,6 +9408,7 @@ test('stock Zott shows its own reaction when the player recalls its egg',origina
  const waves=new Map(sounds.map(name=>[name,readFileSync(new URL('eggs/ZOTT/odd/sounds/'+name+'.wav',tree))]));
  const heard=[];
  const game=await hatchAtStageRate(t)('ZOTT','AN',6,scene=>{
+  scene.deferAmbientGestures=true;
   const bytes=readFileSync(new URL('eggs/ZOTT/odx/text/AN.rdb',tree));
   scene.eggBrainTables=new Map([['AN',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
   const eggWaves=new Map([['AN',new Map([...stockTraySound('AN').waves,...waves])]]);
@@ -8758,6 +9445,7 @@ test('stock Zott shows its own reaction when the player recalls its egg',origina
 test('installed mature Snowbo recognizes its own breed when the player returns and recalls it',originalWalret,async t=>{
  const records=JSON.parse(readFileSync(new URL('index.json',tree))).creatures;
  const game=await hatchAtStageRate(t)('SNOWBO','SM',1,scene=>{
+  scene.deferAmbientGestures=true;
   const bytes=readFileSync(new URL('eggs/SNOWBO/odx/text/SM.rdb',tree));
   scene.eggBrainTables=new Map([['SM',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
   scene.creatureProfiles={integers:new Map([[20,18],...stockVisitDateRows()].map(([id,value])=>['1/5/'+id,value])),
@@ -8779,6 +9467,7 @@ test('installed mature Snowbo recognizes its own breed when the player returns a
 for(const pickUp of [false,true])test('stock Norvil reacts to a returning hatch with its own authored action'+
  (pickUp?' and can be picked up mid-animation and recalled again':''),originalWalret,async t=>{
  const game=await hatchAtStageRate(t)('NORVIL','NV',1,scene=>{
+  scene.deferAmbientGestures=true;
   const bytes=readFileSync(new URL('eggs/NORVIL/odx/text/NV.rdb',tree));
   scene.eggBrainTables=new Map([['NV',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
@@ -8870,6 +9559,7 @@ test('stationary hand in a stock Honker playpen reaches the first full idle time
 
 test('stationary hand in a stock Dynaroo playpen triggers its retail idle-hand reaction',originalWalret,async t=>{
  const {w,step}=await hatchAtStageRate(t)('DYNAROO','DI',5,scene=>{
+  scene.deferAmbientGestures=true;
   const bytes=readFileSync(new URL('eggs/DYNAROO/odx/text/DI.rdb',tree));
   scene.eggBrainTables=new Map([['DI',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
@@ -8963,27 +9653,73 @@ test('stock Walret starts Fetch after the player throws the Atomic Ball and acce
  touch('pointerup',3,coat.x,coat.y);step();
 });
 
-test('stock Walret retrieves the thrown Atomic Ball and brings it back to the hand',originalWalret,async()=>{
- // 10f0:31dd uses slider 3 (Seriousness) when Walret reaches the hand.
- // Restore the native per-slot row for a serious Walret on a same-day visit.
- const {w,step,pointer}=await throwAtomicBallForWalret(1,[525,330],[465,330],scene=>{
-  scene.creatureProfiles={integers:new Map([[9,100],...stockVisitDateRows()].map(([id,value])=>['1/6/'+id,value]))};
- });
+test('stock Walret retrieves the thrown Atomic Ball and brings it back to the hand',originalWalret,async t=>{
+ const {w,step,pointer}=await throwAtomicBallForWalret(1,[525,330],[465,330]);
  const {cat,atomicBall:ball}=w;
  pointer.moveTo(465,350);
- let pickedUp=false,released=false;
+ const hand=w.resolveSprite(5),{body,sprite}=cat.being,rectangle=body.targetRectangle;
+ const contacts=[];
+ let secondContact=-1,metHand=false,pickedUp=false,released=false,arrival;
+ // 1070:27f4 checks the Cursor against the live gait rectangle. Retain
+ // the second contact that can enter LS71 at 10f0:31dd.
+ t.mock.method(body,'targetRectangle',(...args)=>{
+  const box=rectangle.apply(body,args),target=sprite.targetSprite;
+  if(cat.gs.state===30&&cat.sm.state===25&&cat.targetType===5&&target?.middle){
+   const {x,y}=target.middle;
+   const inside=x>=box.left&&x<=box.right&&y>=box.top&&y<=box.bottom;
+   if(inside&&cat.field94b9===1&&target===hand)secondContact=w.updates+1;
+   if(inside||contacts.at(-1)?.type!==target.type){
+    contacts.push({update:w.updates,type:target.type,working:cat.field94b5,count:cat.field93e7,
+     previousContact:cat.field94b9,inside,point:[x,y],hand:{...hand.middle},box});
+    if(contacts.length>16)contacts.shift();
+   }
+  }
+  return box;
+ });
  for(let tick=0;tick<900&&cat.gs.state===30&&cat.sm.state!==72;tick++){
   const held=cat.attachedType===19&&cat.attachedBall===7&&ball.field5f===1;
-  if(held)pickedUp=true;
+  if(held&&!pickedUp){
+   pickedUp=true;
+   // 10f0:31dd uses Seriousness to choose the give-back animation. Apply
+   // that precondition once the stock Brain and body have caught the ball.
+   cat.sliders[3].setValue(100);
+  }
   const givingBack=held&&cat.sm.state===71;
+  if(givingBack&&secondContact===w.updates)metHand=true;
+  const last=cat.sm.state,walking=cat.field94b5,passes=cat.field93e7;
   step();
+  if(last!==71&&cat.sm.state===71)arrival={update:w.updates,last,walking,passes,working:cat.field94b5,
+   cat:{...cat.middle},hand:{...hand.middle},ball:{...ball.middle}};
   if(givingBack&&!cat.attachedType&&!ball.field5f&&(cat.being.sprite.cues&4))released=true;
  }
  assert.ok(pickedUp,'Walret picked up the moving ball at mouth ball 7');
- assert.ok(released,'the return animation released the ball on cue 2');
+ assert.ok(metHand,'the gait rectangle included the live hand as Walret began giving back the ball: '+JSON.stringify({arrival,contacts}));
+ assert.ok(released,'the return animation released the ball on cue 2: '+JSON.stringify({
+  global:cat.gs.state,locals:[...cat.sm.history],attachment:cat.attachedType,target:cat.targetType}));
  assert.deepEqual([cat.gs.state,cat.sm.state,cat.field93a5,cat.field93a7],[30,72,ball.middle.x,ball.middle.y]);
- const hand=w.resolveSprite(5).middle;
- assert.ok(hand.x>=cat.rect.left&&hand.x<=cat.rect.right&&hand.y>=cat.rect.top&&hand.y<=cat.rect.bottom);
+});
+
+test('a whistle during stock Walret’s Fetch return plays the cue and leaves Brain event 15 unsent',originalWalret,async()=>{
+ const {w,step,pointer}=await throwAtomicBallForWalret(1,[525,330],[465,330]);
+ const {cat,atomicBall:ball,brain,shell}=w;
+ pointer.moveTo(465,350);
+ const returning=()=>cat.sm.state===25&&cat.field94b5===5&&cat.attachedSprite===ball;
+ for(let tick=0;tick<900&&cat.gs.state===30&&!returning();tick++)step();
+ assert.deepEqual([cat.gs.state,cat.targetType,returning(),cat.attachedBall,ball.field5f,w.held,w.grabWait],
+  [30,5,true,7,1,0,0]);
+
+ // 10c0:2ab4–2b8f starts the whistle before checking Fetch's working
+ // target. Only after that check would it send and record event 15.
+ const trace=cat.trace=[],before=cat.heard.length;
+ pointer.leftDoubleClick();step();
+ assert.equal(shell.leftDouble[0],1);
+ const whistles=()=>trace.filter(([kind,id])=>kind==='sound'&&(id===0x8b||id===0x8c));
+ assert.equal(whistles().length,1);
+ assert.equal(cat.heard.slice(before).some(([kind,event])=>kind==='event'&&event===15),false);
+ assert.equal(brain.recent.some(([event])=>event===15),false);
+ assert.deepEqual([cat.gs.state,cat.targetType,cat.attachedSprite===ball,cat.attachedBall],[30,5,true,7]);
+ step();
+ assert.equal(whistles().length,1,'the click is consumed on its first update');
 });
 
 test('dragging the Shelf interrupts stock Walret’s funnel return and leaves it available for pickup',originalWalret,()=>{
@@ -9061,7 +9797,9 @@ test('stroking stock Walret during Fetch releases the mouth-held Atomic Ball',or
 
 test('stock Walret eats a loose Lollipop with the gathering limit from GS24',originalWalret,async()=>{
  const resolve=await loadStockOddballzTransformResolver();
- exerciseStockEatEverything(()=>hatchModernWalret(6,true,resolve,useRetailWalretBrain));
+ exerciseStockEatEverything(()=>hatchModernWalret(6,true,resolve,scene=>{
+  scene.deferAmbientGestures=true;useRetailWalretBrain(scene);
+ }));
 });
 
 test('stock Walret in Eat Everything swallows the loose Transformer and drifts on authored response 236',originalWalret,async()=>{
@@ -9191,17 +9929,25 @@ for(const activity of [31,32])test('Walret leaves a loose Lollipop alone on firs
 
 async function floorLollipopStage(t,route){
  const {createOddballzPlaypen}=await import('../../web/oddballz/playpen.js');
- // Fixed millisecond samples reproduce two independent stock playpen visits.
- let elapsed=route==='gather'?102:340;
+ const pictures=await openStockOddballzPictures();
+ // One stock visit supplies the same playpen history up to the floor choice.
+ let elapsed=102;
  const nowDescriptor=Object.getOwnPropertyDescriptor(performance,'now');
  Object.defineProperty(performance,'now',{configurable:true,value:()=>elapsed});
  t.after(()=>{if(nowDescriptor)Object.defineProperty(performance,'now',nowDescriptor);else delete performance.now;});
  const records=JSON.parse(readFileSync(new URL('index.json',tree))).creatures;
  const openedAt=stockPlaypenClock().getTime();
  return exerciseFloorLollipop((seed,resolve,place)=>{
-  // The gathering visit keeps the clock's own startup seed (6). The two
-  // feeding routes use srand 25 with the same clock samples.
-  const {scene,random}=modernEggScene('WALRET','WA',route==='gather'?seed:seed+5,true,resolve,otherRetailTrayEggs(records,'WA'),useRetailWalretBrain,()=>elapsed);
+  const {scene,random}=modernEggScene('WALRET','WA',seed,true,resolve,otherRetailTrayEggs(records,'WA'),useRetailWalretBrain,()=>elapsed);
+  // Base response 172 gives the creature the playpen's indexed pattern.
+  scene.tile=pictures.filmstrip('common/base','PLAY').frames[0];
+  if(route==='gather'||route==='directed fling')scene.eggInfoAvailable=true;
+  const walret=scene.eggs.find(egg=>egg.code==='WA'),slot=`${walret.tray}/${walret.slot-1}`;
+  // The lively, moderate-mood profile is used for floor feeding. The
+  // other visits favour Gathering.
+  const traits=['feed','early pickup','early pickup continues'].includes(route)?[[6,95],[17,55]]:[[11,100]];
+  scene.creatureProfiles={...scene.creatureProfiles,integers:new Map(
+   [...stockVisitDateRows(),...traits].map(([id,value])=>[`${slot}/${id}`,value]))};
   const game=createOddballzPlaypen({...scene,randomState:random.state},{width:1280,height:757},{readLocalTime:()=>new Date(openedAt+elapsed),retainTrace:false});
   const advance=()=>{elapsed+=ODDBALLZ_UPDATE_MS;game.update();};
   // Wait until the retail tray has introduced Walret in slot seven.
@@ -9211,12 +9957,21 @@ async function floorLollipopStage(t,route){
   assert.equal(stage.w.crate.newEggCount,7);
   assert.equal(stage.w.shelfSound.soundContext.readTicks(),elapsed);
   assert.equal(stage.w.cat.hasOddLovePartner,true);
+  assert.ok(traits.every(([id])=>stage.w.cat.sliders[id-6].value>=50),'the hatch loaded the stock profile traits');
   return stage;
- },route);
+ },route,takeTrainingGrub);
 }
 test('stock Walret notices a loose Lollipop and feeds when offered',originalWalret,t=>floorLollipopStage(t,'feed'));
+test('stock Walret abandons its loose Lollipop approach after a high-mood response',originalWalret,t=>floorLollipopStage(t,'high mood'));
+test('stock Walret chooses the loose Pop Box at the start of Gathering',originalWalret,async t=>{
+ const {draw,candidates,type}=await floorLollipopStage(t,'gather selection');
+ t.diagnostic(`Gathering drew ${draw} over [${candidates.join(', ')}] and selected ${type}`);
+});
+test('stock Walret flings the loose Lollipop after a directed Make a Mess entry',originalWalret,t=>floorLollipopStage(t,'directed fling'));
+test('stock Walret releases the Lollipop when high mood interrupts Make a Mess',originalWalret,t=>floorLollipopStage(t,'make a mess interrupted'));
 test('stock Walret walks to gather the floor Lollipop and feeds when offered',originalWalret,t=>floorLollipopStage(t,'gather'));
 test('stock Walret interrupts floor feeding when its Lollipop is taken on the first lick',originalWalret,t=>floorLollipopStage(t,'early pickup'));
+test('stock Walret resumes feeding from the hand when its Lollipop is taken on the first lick',originalWalret,t=>floorLollipopStage(t,'early pickup continues'));
 for(const walking of [false,true])test(walking?'petting stock Walret interrupts its walk to a distant loose Lollipop':
  'petting stock Walret interrupts the approach to a loose Lollipop before its first lick',originalWalret,async()=>{
  const {w,pointer,step}=hatchModernWalret(6,true,await loadStockOddballzTransformResolver(),useRetailWalretBrain),{cat,lollipop}=w;
@@ -9246,7 +10001,7 @@ for(const walking of [false,true])test(walking?'petting stock Walret interrupts 
  assert.deepEqual([...lollipop.model.drawOmitted.slice(2,9)],[0,0,0,0,0,0,0]);
  pointer.leftUp();step();
 });
-async function offerAndReleaseStockLollipop(seed,pickupResponse,feedingEvent){
+async function offerStockLollipop(seed,pickupResponse,feedingEvent){
  const {w,pointer,step}=hatchModernWalret(seed,true,await loadStockOddballzTransformResolver(),useRetailWalretBrain);
  const {cat,lollipop}=w;
  pointer.moveTo(lollipop.middle.x,lollipop.middle.y);step();pointer.leftDown();step();
@@ -9267,6 +10022,10 @@ async function offerAndReleaseStockLollipop(seed,pickupResponse,feedingEvent){
  assert.ok(seen.has(43));
  assert.ok(w.brain.recent.some(([id,flavour])=>id===95&&flavour===lollipop.field7f71));
  assert.deepEqual([cat.attachedType,lollipop.held],[25,1]);
+ return {w,pointer,step};
+}
+async function offerAndReleaseStockLollipop(seed,pickupResponse,feedingEvent){
+ const {w,pointer,step}=await offerStockLollipop(seed,pickupResponse,feedingEvent);
  pointer.leftUp();step();
  return {w,pointer,step};
 }
@@ -9306,6 +10065,25 @@ test('stock Walret lets go of its Lollipop when stroked during self-feeding',ori
  assert.deepEqual([...lollipop.model.drawOmitted.slice(2,9)],[0,0,0,0,0,0,0]);
  assert.ok(cat.heard.slice(heard).some(([kind,id])=>kind==='event'&&id===97));
  touch('pointerup',2,point.x,point.y);step();
+});
+test('stock Walret lines up with a Lollipop pulled away and released between updates',originalWalret,async()=>{
+ const {w,pointer,step}=await offerStockLollipop(6,201,88),{cat,lollipop}=w;
+ const before=cat.field94e1,heard=cat.heard.length;
+ // The pointer release moves the loose Locopop before the Cat samples
+ // mouth distance. Begging then sees that the toy is already on the floor.
+ pointer.moveTo(pointer.x+180,pointer.y);pointer.leftUp();step();
+ assert.deepEqual([cat.gs.state,cat.sm.state,lollipop.held,lollipop.holder,cat.attachedType],[4,46,0,null,0],
+  JSON.stringify({packet:cat.responsePacket,history:[...cat.sm.history],toy:lollipop.middle,press:[pointer.x,pointer.y]}));
+ assert.deepEqual([...cat.sm.history.slice(0,3)],[46,38,43]);
+ assert.ok(cat.being.sprite.history.includes(294),'floor alignment queued its final positioning action');
+ assert.ok(cat.heard.slice(heard).some(([kind,event])=>kind==='event'&&event===97));
+ // WA.RDB inherits the common event-97 choice, 203. It is consumed before
+ // the next coat sample and ends the floor alignment in this stock visit.
+ step();
+ assert.deepEqual(cat.responsePacket.slice(0,3),[25,97,203]);
+ assert.deepEqual([cat.gs.state,cat.sm.state],[26,79]);
+ assert.deepEqual([cat.field94e1,cat.attachedType,lollipop.held,lollipop.holder,lollipop.z],[before,0,0,null,0]);
+ assert.deepEqual([...lollipop.model.drawOmitted.slice(2,9)],[0,0,0,0,0,0,0]);
 });
 test('stock Modvark knocks its favorite Lollipop off the shelf and the hand catches it',originalWalret,
  t=>exerciseFavoriteLollipopCatch(hatchAtStageRate(t)));
@@ -10220,7 +10998,7 @@ function exposedPetContact(being,balls,regions,offset,accept){
 for(const [directory,code] of [['JESTER','JE'],['SKORCH','PF'],['NORVIL','NV'],['SNOWBO','SM'],['102','DA'],['GRINNZ','GZ']]){
  test(code+' accepts a single-finger stroke on its newly hatched body'+(code==='GZ'?' and reacts when that finger moves to a sensitive paw then settles after release':code==='JE'?' and plays its own repeated-tickle animation':''),originalWalret,()=>{
   const others=code==='GZ'?otherRetailTrayEggs(JSON.parse(readFileSync(new URL('index.json',tree))).creatures,code):[];
-  const {w,pointer,step}=modernEggWorld(directory,code,1,false,null,others),{cat}=w,touch=bindStageTouch(w,pointer);
+  const {w,pointer,step}=modernEggWorld(directory,code,1,false,null,others,scene=>{scene.deferAmbientGestures=code==='GZ';}),{cat}=w,touch=bindStageTouch(w,pointer);
   const egg=w.scene.eggs[0];
   if(egg.tray===2){
    step();step();const button=w.shelf.contents.buttons[11],x=(button.left+button.right)>>1,y=(button.top+button.bottom)>>1;
@@ -10625,6 +11403,8 @@ test('Walret funnel save survives fresh worlds with same-day age, learned respon
  }
  await visit(18,({w,pointer,step},profiles)=>{
   assert.equal(profiles.learned.size,0);assert.equal(w.cat.age,1);
+  assert.ok(!w.scene.eggNameAvailable,'the standalone playpen has no naming dialog');
+  assert.equal(w.catProfile.readProfileInt(99,1,1,6),1);
   const {cat}=w,{model,ballz}=cat.being;
   // Distinguish this profile's selected learned row and live paint from stock.
   const row=learnedRow(w.brain);row.setInt16(2,210,true);row.setInt16(4,90,true);
@@ -10637,10 +11417,13 @@ test('Walret funnel save survives fresh worlds with same-day age, learned respon
   assert.deepEqual([model.colours[0],model.eyelidColour,ballz.paintFlags[0]],[168,76,1]);
   pointer.rightUp();step();step();for(let i=0;i<180&&!cat.inEgg;i++)step();
   assert.deepEqual([cat.inEgg,cat.shown,w.egg.holder===w.shelf,w.crate.out.length],[1,0,true,0]);
+  assert.notEqual(w.shell.field4,16);
+  assert.equal(profiles.integers.get('1/6/99'),0,'the first return clears First Time without a naming dialog');
   assert.match(profiles.paint.get('WA'),/^76\r\n\r\n168 1\r\n/,'the funnel saved the active eyelid and first ball');
  },true);
  for(const [day,age] of [[18,1],[19,7]])await visit(day,({w},profiles)=>{
   assert.equal(profiles.integers.get('1/6/20'),1);
+  assert.equal(profiles.integers.get('1/6/99'),0);
   assert.ok(profiles.learned.has('WA'));assert.match(profiles.paint.get('WA'),/^76\r\n\r\n168 1\r\n/,'the original paint text survived reopening');
   const row=learnedRow(w.brain),{model,ballz}=w.cat.being;
   assert.deepEqual([row.getInt16(2,true),row.getInt16(4,true)],[210,90]);

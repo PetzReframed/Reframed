@@ -251,7 +251,7 @@ class ReleaseHTTPTests(unittest.TestCase):
         self.assertEqual(self.get(route, {'Accept-Encoding': 'gzip', 'If-None-Match': raw_headers['ETag']})[0], 200)
 
     def test_selected_index_and_voice_worker_csp(self):
-        status, headers, body = self.get('/', {'Accept-Encoding': 'gzip'})
+        status, headers, body = self.get('/petz/', {'Accept-Encoding': 'gzip'})
         self.assertEqual(status, 200)
         self.assertEqual(headers['Cache-Control'], 'no-cache')
         self.assertEqual(gzip.decompress(body), self.releases.index)
@@ -260,6 +260,22 @@ class ReleaseHTTPTests(unittest.TestCase):
             status, headers, _ = self.get(self.prefix + name)
             self.assertEqual(status, 200)
             self.assertEqual("'unsafe-eval'" in headers['Content-Security-Policy'], name == 'voice.js')
+
+    def test_legacy_petz_entry_routes_redirect_with_the_original_query(self):
+        for alias in ('/index.html', '/petz'):
+            for query in ('', '?runtime=main&from=%2Fgames%2F&from=a+b'):
+                path = alias + query
+                with self.subTest(path=path):
+                    status, headers, body = self.get(path)
+                    self.assertEqual((status, headers['Location'], body), (308, '/petz/' + query, b''))
+                    self.assertEqual(self.get(headers['Location'])[::2], (200, self.releases.index))
+
+    def test_root_redirects_to_game_chooser_with_the_original_query(self):
+        for query in ('', '?runtime=main&from=%2Fgames%2F&from=a+b'):
+            with self.subTest(query=query):
+                status, headers, body = self.get('/' + query)
+                self.assertEqual((status, headers['Location'], body), (307, '/games/' + query, b''))
+                self.assertEqual(headers['Cache-Control'], 'no-store')
 
     def test_changed_release_fails_closed_and_unknown_routes_stay_404(self):
         (self.directory / 'app.js').write_bytes(b'changed')
@@ -317,8 +333,7 @@ class OddballzReleaseHTTPTests(unittest.TestCase):
             self.assertEqual((status, gzip.decompress(body)), (200, bodies[name]))
             self.assertEqual(headers['Cache-Control'], 'public, max-age=31536000, immutable')
             self.assertNotIn("'unsafe-eval'", headers['Content-Security-Policy'])
-        # Petz 5's page is the one it was.
-        self.assertEqual(get('/')[2], releases.index)
+        self.assertEqual(get('/petz/')[::2], (200, releases.index))
 
     def test_oddballz_release_files_are_absent_with_the_chooser_off(self):
         get, releases, prefix, bodies = self.serve(False)
@@ -326,7 +341,7 @@ class OddballzReleaseHTTPTests(unittest.TestCase):
             status, headers, _ = get(path)
             self.assertEqual((status, headers['Cache-Control']), (404, 'no-store'), path)
         self.assertEqual(get(prefix + 'app.js')[::2], (200, bodies['app.js']))
-        self.assertEqual(get('/')[2], releases.index)
+        self.assertEqual(get('/petz/')[::2], (200, releases.index))
 
 
 if __name__ == '__main__': unittest.main()

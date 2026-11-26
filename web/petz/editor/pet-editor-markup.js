@@ -1,6 +1,7 @@
 // Tools > Editor (port addition): the editor window's elements. Every label comes from the page's catalog
 // (petEditor.*); the text is escaped, and the markup holds no style or script of its own (the page's policy allows
 // neither inline). The ids are those pet-editor.js (editor-*) and visual-editor.js (visual-*) look up under the root.
+import {NATIVE_ADOPTED_PET_NAME_MAX} from '../native-pet-save-path.js';
 const escape = text => String(text).replace(/[&<>"']/g, character =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[character]);
 
@@ -269,7 +270,7 @@ export function petEditorMarkup(t) {
     <p id="editor-put-back-help" class="editor-help"></p>
     <div id="editor-put-back-naming" class="editor-inline" hidden>
       <label for="editor-put-back-name">${h("petEditor.putBack.name")}</label>
-      <input id="editor-put-back-name" maxlength="236" autocomplete="off" spellcheck="false" disabled>
+      <input id="editor-put-back-name" maxlength="${NATIVE_ADOPTED_PET_NAME_MAX}" autocomplete="off" spellcheck="false" disabled>
     </div>
     <label id="editor-put-back-keeping" class="editor-ack" hidden><input id="editor-put-back-keep" type="checkbox" checked disabled><span id="editor-put-back-keep-label"></span></label>
     <div class="editor-actions">

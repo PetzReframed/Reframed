@@ -97,6 +97,22 @@ export function oddballzToysLike(w,first){
 // without an attach has no such sprite and is asked by the type. type: the type the caller looked the sprite up by.
 export const oddballzHolds=(cat,toy,type=toy.type)=>cat.attachedType===type&&(cat.attachedSprite?.type!==type||cat.attachedSprite===toy);
 
+export function oddballzCanLickLocopop(w,toy){
+ const holder=toy.holder;
+ if(holder!=null&&(holder===w.resolveSprite(1)||holder===w.resolveSprite(3)))return false;
+ return toy.shown!==0&&!(w.units??[w]).some(({cat})=>cat!==w.cat&&
+  (cat.lickingLocopop===toy||oddballzHolds(cat,toy,25)));
+}
+
+export function oddballzSeismoBallHasRider(w,toy){
+ return toy.type===17&&(w.units??[w]).some(({cat})=>cat!==w.cat&&cat.ridingToy===toy);
+}
+
+export function oddballzToyInUseByAnotherCat(w,toy){
+ return (w.units??[w]).some(({cat})=>cat!==w.cat&&
+  (cat.feedingTube===toy||toy.holder===cat||oddballzHolds(cat,toy)));
+}
+
 // The sprite a creature holds: the one its type finds, as the original looks it up; among copies, the sprite the
 // attach took.
 export function oddballzAttachedSprite(w,cat){
@@ -137,6 +153,9 @@ function anothers(cat,toy,units){
 // 4. One that is at home in the Shelf, where the creature goes for it as it goes for the one toy; else the first.
 export function oddballzToyFor(cat,made,units){
  const type=made[0].type;
+ if(made.includes(cat.ridingToy))return cat.ridingToy;
+ if(type===25&&made.includes(cat.lickingLocopop))return cat.lickingLocopop;
+ if(type===24&&made.includes(cat.feedingTube))return cat.feedingTube;
  if(cat.attachedType===type&&made.includes(cat.attachedSprite))return cat.attachedSprite;
  for(const toy of made)if(toy.holder===cat)return toy;
  let mind=minds.get(cat);

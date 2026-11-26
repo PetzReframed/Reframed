@@ -754,6 +754,13 @@ updates. A dog session shows a carried Flute arming a Snake Basket, which then
 pops out. Both browser runtimes pass Case acquisition, a real pickup with
 `Playing` and a tune, then an abrupt refresh keeping identity, rectangle and
 adjectives, another tune, and zero-owner Close. These are empty-roster checks.
+
+`node --test tests/petz/native-flute-input.test.mjs` passed one authored case with
+four pickups. Native input and held updates drag and release the same Flute in
+the Family Room, advance its `Playing` frames, and resolve all four tune names
+at the cache playback boundary. The installed probe covers Case acquisition,
+browser pointer delivery, original artwork, waveform playback and refresh.
+
 The pet's HandleCatnipped (`51f0d0`, Pet `+510`) is ported. It records the
 catnip biorhythm and plays the last eaten catnip's foley. Sprite attitude 38 then
 picks a reaction:

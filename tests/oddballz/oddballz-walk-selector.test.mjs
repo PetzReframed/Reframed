@@ -142,6 +142,36 @@ test('playing (global 15) leaves the Shelf and a Robo Pogo charged above 41 untr
  assert.deepEqual([far.cat.field94b9,far.cat.field94bd,far.sprite.history[0],far.changes,draws],[0,5,5,[],[]]);
 });
 
+test('a walker can follow an occupied Robo Pogo and mount a different free copy',()=>{
+ for(const sameCopy of [true,false]){
+  const {w,cat,owners,changes,tick}=walker([99,99],15,21);
+  const target=owners.get(21);
+  target.field7f73=0;
+  const rider={cat:{ridingToy:sameCopy?target:createOddballzSprite(21)}};
+  w.units=[rider,w];
+  tick();
+  assert.equal(cat.field94a1,1,'the walker still tracks a ridden Pogo');
+  cat.being.body.state[9]=129;
+  tick();
+  assert.equal(changes.some(([kind,state])=>kind==='global'&&state===23),!sameCopy);
+ }
+});
+
+test('a walker can follow a ridden or held Seismo-Ball and mount a free copy',()=>{
+ for(const occupant of ['rider','holder','separate copy']){
+  const {w,cat,owners,changes,tick}=walker(Array(14).fill(99),15,17);
+  const target=owners.get(17);
+  const other={cat:{ridingToy:occupant==='rider'?target:createOddballzSprite(17)}};
+  if(occupant==='holder')target.field5f=1;
+  w.units=[other,w];
+  tick();
+  assert.equal(cat.field94a1,1,'the walker still follows the Seismo-Ball');
+  cat.being.body.state[9]=129;
+  tick();
+  assert.equal(changes.some(([kind,state])=>kind==='global'&&state===23),occupant==='separate copy');
+ }
+});
+
 test('a blind Cat (global 27) reaching its eye takes the default rectangle and arrives at local 80',()=>{
  const draws=[99,99],{cat,boxes,changes,tick}=walker(draws,27,13);
  tick();

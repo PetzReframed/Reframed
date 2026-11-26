@@ -16,6 +16,33 @@ function setup(options,makePlatform=createBrowserSurfacePlatform,allocateBytes=n
  function dib(width,height,bits=24,colors=0){d.setInt32(4,width,true);d.setInt32(8,height,true);d.setUint16(14,bits,true);d.setUint32(32,colors,true);const handle=api.hostServices.createDIBSection(null,info,0,output,null,123);if(handle)memory.writePointer(surface,0x9c,handle);return handle;}
  return {memory,api,alloc,info,d,output,surface,ctx,dib};
 }
+test('automatic Profile headshots replace the backdrop with alpha and preserve enclosed navy and the saved DIB',()=>{
+ const f=setup(),hwnd={},bitmap=f.dib(5,5),raw=f.api.bitmapPixels(bitmap);
+ const navy=[128,0,0],coat=[18,54,90];
+ for(let y=0;y<5;y++)for(let x=0;x<5;x++){
+  const backdrop=x===0||y===0||x===4||y===4;
+  raw.set(backdrop||x===2&&y===2?navy:coat,(4-y)*16+x*3);
+ }
+ const before=raw.slice();f.ctx.canvas={width:40,height:40};
+ let copiedRows=0;
+ const allocate=f.ctx.createImageData;
+ f.ctx.createImageData=(width,height)=>{
+  const image=allocate(width,height);
+  image.data.set=function(row,offset){copiedRows++;return Uint8ClampedArray.prototype.set.call(this,row,offset);};
+  return image;
+ };
+ f.api.bindWindow(hwnd,f.ctx);const dc=f.api.hostServices.getDC(hwnd);
+ f.api.drawPetPortrait(dc,bitmap,10,9,9,7);
+ let {x,y,image}=f.ctx.frames[0];
+ assert.deepEqual([x,y,image.width,image.height],[12,10,5,5]);
+ const pixel=(x,y)=>Array.from(image.data.slice((y*image.width+x)*4,(y*image.width+x)*4+4));
+ assert.equal(pixel(4,4)[3],0);assert.equal(pixel(0,2)[3],0);
+ assert.deepEqual(pixel(2,2),[0,0,128,255]);assert.deepEqual(pixel(3,2),[90,54,18,255]);
+ assert.equal(copiedRows,0,'a full portrait is decoded directly into the displayed ImageData');
+ f.api.drawPetPortrait(dc,bitmap,0,0,3,3);image=f.ctx.frames[1].image;
+ assert.deepEqual([image.width,image.height],[3,3]);assert.deepEqual(pixel(1,1),[0,0,128,255]);
+ assert.deepEqual(raw,before);assert.equal(f.api.hostServices.releaseDC(hwnd,dc),1);
+});
 test('24-bit DIB owns actual output pointer and publishes bottom-up BGR rows ignoring padding',()=>{
  const f=setup(),handle=f.dib(1,2),pixels=f.memory.readPointer(f.output,0);
  assert.equal(pixels,f.api.bitmapPixels(handle));assert.deepEqual(f.api.describeBitmap(handle),{width:1,height:2,bitsPerPixel:24,stride:4,topDown:false,kind:'DIB',paletteEntries:0});

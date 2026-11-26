@@ -21,7 +21,7 @@ function pageFixture(makePresenter=createBrowserFramePresenter){
  const view={performance:{now:()=>0},requestAnimationFrame:fn=>{const id=next++;frames.set(id,fn);return id;},cancelAnimationFrame:id=>frames.delete(id)};
  const canvas=()=>{const draws=[],context={drawImage:image=>draws.push(image)};return{width:1,height:1,draws,getContext:()=>context};};
  const worker={postMessage(){}};
- const names=['createBrowserRemoteChannelBuffer','createBrowserFramePresenter','createBrowserBallzPoseWorker','createBrowserRemotePageObjects','createBrowserRemotePageChannel','createBrowserPageSound','mirrorBrowserAudioState','createBrowserRemoteSharedWord'];
+ const names=['createBrowserRemoteChannelBuffer','createBrowserFrameDisplay','createBrowserBallzPoseWorker','createBrowserRemotePageObjects','createBrowserRemotePageChannel','createBrowserPageSound','mirrorBrowserAudioState','createBrowserRemoteSharedWord'];
  const connect=new Function(...names,connectBody+';return connectBrowserPageWorker;')(
   ()=>({}),makePresenter,()=>assert.fail('no pose worker in fixture'),options=>{objects=createBrowserRemotePageObjects(options);return{...objects,object(id){lookups.push(id);return objects.object(id);}};},
   ()=>({drain(){const work=drainNext;drainNext=null;work?.();}}),()=>assert.fail('no audio'),()=>assert.fail('no audio'),()=>assert.fail('no audio'));

@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {createOddballzCat,enterOddballzMagnetContact,setOddballzGlobal,stepOddballzMagnetReaction} from '../../web/oddballz/states.js';
-import {createOddballzSprite} from '../../web/oddballz/egg.js';
+import {createOddballzSprite,moveOddballzSprite,setOddballzSpriteRect,updateOddballzSprite} from '../../web/oddballz/egg.js';
+import {pointOddballzPhysicalToy} from '../../web/oddballz/grub-jar.js';
+import {createOddballzPointer,createOddballzShell,sampleOddballzShell} from '../../web/oddballz/input.js';
+import {createOddballzUnitLookup} from '../../web/oddballz/units.js';
 import {createOddballzCatSliderBank} from '../../web/oddballz/cat-sliders.js';
 import {createOddballzScriptSprite,playOddballzAction,pushOddballzScript,stepOddballzScript,ODDBALLZ_OPCODES as OP} from '../../web/oddballz/script.js';
 import {createOddballzScriptFudgers} from '../../web/oddballz/fudger.js';
@@ -11,8 +14,9 @@ import {stepOddballzTripAndSkid} from '../../web/oddballz/locomotion.js';
 import {emptyOddballzLnzModel,readOddballzLnzModel} from '../../web/oddballz/lnz.js';
 import {reconstructOddballzAgeModel} from '../../web/oddballz/model.js';
 import {createOddballzLightSwitch} from '../../web/oddballz/physical-owner.js';
-import {createOddballzSoundSharedState} from '../../web/oddballz/sound-queue.js';
+import {createOddballzShelfSound} from '../../web/oddballz/shelf-sound.js';
 import {stepOddballzSwallowedMagnetLocal} from '../../web/oddballz/magnet-reaction.js';
+import {pcmWave} from './oddballz-local-files-fixture.mjs';
 
 function fixture(type,draws){
  const cat=createOddballzCat(),owners=new Map([1,3,4,type].map(id=>[id,createOddballzSprite(id)]));
@@ -177,6 +181,38 @@ test('swallowed Gravitron ejection releases the same magnet from ball seven and 
  for(let i=0;i<5&&!transitions.length;i++)step();
  assert.deepEqual(transitions,[['global',5]]);
 });
+
+test('spitting out a swallowed Gravitron leaves the Gravitron in the player’s hand alone',()=>{
+ const {w,cat,step,body,sprite,owners}=swallowedLocalFixture(90),swallowed=owners.get(18);
+ const offered=createOddballzSprite(18),pointer=createOddballzPointer();
+ const room={copiedToys:1,toys:new Map([[18,[swallowed,offered]]]),resolveSprite:w.resolveSprite};
+ const {stage}=w;
+ w.resolveSprite=createOddballzUnitLookup(room,w);
+ w.shelf=owners.get(1);w.shell=createOddballzShell(stage);
+ Object.assign(cat.middle,{x:100,y:100});
+ moveOddballzSprite(swallowed,280,180,stage);swallowed.holder=cat;swallowed.shown=0;
+ setOddballzSpriteRect(offered,{left:189,top:89,right:211,bottom:111},stage);
+ offered.holder=w.shelf;offered.shown=0;
+ const input=()=>{
+  sampleOddballzShell(w.shell,pointer);pointOddballzPhysicalToy(offered,w);
+  updateOddballzSprite(offered,w.shell,stage,w.random);
+ };
+ pointer.moveTo(200,100);input();pointer.leftDown();input();
+ pointer.moveTo(120,100);input();
+ assert.deepEqual([w.held,offered.held,offered.middle,w.resolveSprite(18)===swallowed],[1,1,{x:120,y:100},true]);
+
+ sprite.library.pool=[7,OP.startPos,OP.cueCode,3,0,1,OP.endPos];
+ body.predictionPoint=ball=>{assert.equal(ball,7);return {x:47,y:83};};
+ step(1);
+ assert.deepEqual([swallowed.holder,swallowed.shown,swallowed.middle,swallowed.speed],
+  [null,1,{x:47,y:83},40]);
+ assert.deepEqual([w.held,offered.held,offered.holder,offered.middle,offered.speed],
+  [1,1,null,{x:120,y:100},0]);
+ pointer.moveTo(135,103);pointer.leftUp();input();
+ assert.deepEqual([w.held,offered.held,offered.holder],[0,0,null]);
+ assert.ok(offered.speed>0,'the held toy moves when the player lets it go');
+});
+
 test('Magnet contact enters local 96, plays its two cues and aligns tilt and roll after the first script sample',()=>{
  const draws=[128,2,100,0],{w,cat,sprite,body,calls}=magnetReactionFixture(draws);
  cat.fraction.y=.3;
@@ -425,7 +461,6 @@ test('a second missed swat cue compares Walret’s striking ball to the live tar
  assert.equal(sprite.lookSprite,target);assert.deepEqual(draws,[]);
 });
 
-const soundNames=new URL('../../resources/oddballz/common/base/text/ODDSND.txt',import.meta.url);
 test('a cue-five hit pushes a released Grub, BigMetalBall or Slime tube and selects its native continuation',async()=>{
  const {stepOddballzSwatting}=await import('../../web/oddballz/playing.js');
  // Types 8 (the creature's own), 12 and 13 (the eyes) take the same inherited +184 (1130:0b58).
@@ -582,14 +617,18 @@ test('swatting shelved Slime Food strikes the Shelf first and checks the open tu
  }
 });
 
-test('an authored swat cue strikes the named LightSwitch and turns out the playpen lights',{skip:!existsSync(soundNames)},async()=>{
+test('an authored swat cue strikes the named LightSwitch and turns out the playpen lights',async()=>{
  const {stepOddballzSwatting}=await import('../../web/oddballz/playing.js');
  const draws=[13],{w,cat,sprite,owners}=fixture(26,draws),shelf=owners.get(1);
- shelf.field7f73=1;w.shell={field214:0};w.lightsOn=true;
- const target=createOddballzLightSwitch({defaultSounds:readFileSync(soundNames)},{
-  resolveSprite:w.resolveSprite,random:w.random,shelf,stageRoot:'ODD',
-  soundContext:{shared:createOddballzSoundSharedState({resetCallbackCount(){}}),readTicks:()=>0,
-   play(){assert.fail('disabled sound device played a cue');},onOverflow(){assert.fail('unexpected overflow');}}});
+ const names=[...Array(65).fill('unused.wav'),'LS_OFF1.WAV','LS_ON1.WAV'];
+ const table=new TextEncoder().encode(['Sounds root path=Sounds',...names,'',''].join('\r\n'));
+ const off=pcmWave({bits:8,frames:2,level:41}),on=pcmWave({bits:8,frames:2,level:-19}),heard=[];
+ const sound=createOddballzShelfSound({table,bytes:new Map([['LS_OFF1.WAV',off],['LS_ON1.WAV',on]])},
+  {running:true,playWave(bytes){if(bytes)heard.push(bytes.slice());return 1;}},w.random,()=>500);
+ shelf.field7f73=1;w.shell=sound.bindShell({active:true});w.lightsOn=true;
+ const target=createOddballzLightSwitch({defaultSounds:table},
+  {resolveSprite:w.resolveSprite,random:w.random,shelf,stageRoot:'',soundContext:sound.soundContext});
+ target.field7f75=2400;
  owners.set(26,target);
  cat.field920d=2;cat.field920f=33;cat.sliders[11].value=10;
  cat.field9497=0;const c=cat.being;
@@ -599,7 +638,8 @@ test('an authored swat cue strikes the named LightSwitch and turns out the playp
  Object.assign(c.body,{endOfUpdate(){},lookPoint:()=>target.middle});w.afterScript=()=>{};
  pushOddballzScript(sprite,[OP.cueCode,5,0,1],c.body);
  stepOddballzSwatting(w,0,0,()=>assert.fail('unexpected local transition'));
- assert.deepEqual([w.lightsOn,target.field7f73,cat.field920f,target.soundRequest.id],[false,0,0,65]);
+ assert.deepEqual([w.lightsOn,target.field7f73,target.field7f75,cat.field920f,target.soundRequest.id],[false,0,0,0,65]);
+ assert.deepEqual(heard,[off]);
  assert.deepEqual(draws,[]);
 });
 

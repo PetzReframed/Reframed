@@ -401,6 +401,18 @@ by itself, and none observes a pet using it.
 
 - **Latch and re-entry** (`check_browser_native_treasure_chest`, both runtimes). Real input on the latch opens and
   closes the Chest; re-entry checks its retirement and one fresh closed owner. Containment is not part of it.
+- **Authored latch and containment.** `node --test tests/petz/native-south-seas-chest-input.test.mjs` passed
+  with generated filmstrips. It starts with the Chest selected as the room theme and checks its translated latch,
+  the held-press gate, the opening and closing frame timing, and the matching admission and grab rules. It also checks
+  that the admitted ball keeps its Chest owner through closing and retires the Chest after removing the ball.
+  Pointer delivery, natural theme selection, travel with a filled Chest and persistence are covered separately.
+- **Authored checkpoint and restore.** `node --test tests/petz/native-filled-chest-checkpoint.test.mjs` passed all
+  three cases. The suite checks the saved rows and loads a committed checkpoint in a fresh native heap. A
+  temporary Chest leaves its Ball row in storage and `HostLoad` creates no actors. An ordinary Chest restores
+  exactly one Chest and one contained Ball
+  through the native download registry and toy factories, with both IDs, selectors, names, module identities,
+  bounds and all 37 properties intact. The loaded actors receive authored filmstrips and the Ball points back
+  to the new Chest Host. The installed probes cover original resources, Case use and browser refresh.
 - **Containment with built pets** (the `chest` batch of the toy soak, cats and dogs, needs `PETZ_GAME_DIR`). The
   Chest and a Jingle Ball are placed by the native host beside an ordinary pair of pets built by the fixture. Real
   mouse input opens the latch, admits the ball, closes and carries the loaded Chest, verifies the child's matching

@@ -62,14 +62,15 @@ function preferredGrub(cat){
 export function selectOddballzFoodTarget(w,changeGlobal){
  const {cat}=w,global=cat.gs.state;
  if(!oddballzCatOut(cat)||global===27||((global===16||global===1)&&(cat.targetType===12||cat.targetType===13)))return 0;
- const present=type=>w.resolveSprite(type).behavior.state!==1;
+ const present=type=>w.resolveSprite(type).sm.state!==1;
  const eye12=present(12),eye13=present(13);
  if(eye12||eye13){
   cat.field917f=0;
   if(cat.field9273!==92&&cat.targetType!==12&&cat.targetType!==13&&cat.gs.state!==35)changeGlobal(27);
   return 0;
  }
- // Snapshot all three secondary states before checking the live preference.
+ // The three Grub checks at 10e0:200e, 204e and 208e read +7f73,
+ // as do the two preceding eye checks. The primary state tracks presence.
  const first=present(9),second=present(10),third=present(11);
  if(!first&&!second&&!third)return 0;
  const preferred=first&&preferredGrub(cat)===9?9:second&&preferredGrub(cat)===10?10:third&&preferredGrub(cat)===11?11:0;

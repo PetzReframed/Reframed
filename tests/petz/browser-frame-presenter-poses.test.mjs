@@ -369,6 +369,22 @@ test('poses, header and frame may come in any order',()=>{
  assert.deepEqual(presenter.stats().poses,{joined:1,dropped:0,phases:1});
 });
 
+test('an older bitmap and late header leave the newest pending pose intact',()=>{
+ const {view,canvas,run}=fixture(),presenter=createBrowserFramePresenter(view),visible=canvas(1,1);
+ const older=sample(8,'2:3'),newer=sample(9,'2:4'),pose=newer.pose(1/3);
+ try{
+  presenter.submitPose(pose);
+  presenter.submitPoses(visible,newer.header);
+  presenter.submitPoses(visible,older.header);
+  presenter.submit(visible,canvas(40,30),null,8);
+  run(0);
+  presenter.submit(visible,canvas(40,30),null,9);
+  run(0);
+  assert.equal(visible.puts.at(-1)?.bytes,hex(composeBrowserFramePoses(newer.whole([pose]),1/3)));
+  assert.equal(presenter.stats().poses.joined,1);
+ }finally{presenter.dispose();}
+});
+
 test('a pose whose frame has been replaced is not shown',()=>{
  const {view,canvas,run}=fixture(),presenter=createBrowserFramePresenter(view),visible=canvas(1,1),old=sample(5,'1:7'),next=sample(6,'1:8');
  presenter.submit(visible,canvas(40,30),null,5);presenter.submitPoses(visible,old.header);run(0);

@@ -24,7 +24,8 @@ docker compose up --no-build -d --wait app
 docker compose logs --tail=100 app
 ```
 
-Open `http://127.0.0.1:8000`. Compose publishes host loopback port 8000 to the
+Open <http://127.0.0.1:8000/petz/> for Petz 5 or <http://127.0.0.1:8000/games/> for the game chooser.
+Compose publishes host loopback port 8000 to the
 application's port 8081. `PETZ_HTTP_PORT` changes the host port. Copy
 `.env.example` to `.env` for deployment settings; that file is not baked into
 the image. Recreate the app after changing settings:
@@ -112,7 +113,7 @@ python -m tools.shared.prepare_http_compression --kind help --root local/runtime
 docker buildx build --load --build-context runtime_assets=local/runtime-context -t petz5reframed:local .
 ```
 
-The private image workflow packages all thirteen Oddballz eggs (the retail seven and the six downloadable ones) in the same container. The browser verifies the resources with Web Crypto, which requires HTTPS on a public site. Localhost also supports this API. Set `PETZ_GAME_CHOOSER=true` to serve `/games/` and `/oddballz/`. Petz stays at `/`. A local Petz-only build can omit the Oddballz preparation command and `--oddballz-bundle`. The bundle command has no option that chooses eggs: `python -m tools.oddballz.assets bundle --include-food` always writes all thirteen, and the image check requires them.
+The private image workflow packages all thirteen Oddballz eggs (the retail seven and the six downloadable ones) in the same container. The browser verifies the resources with Web Crypto, which requires HTTPS on a public site. Localhost also supports this API. Set `PETZ_GAME_CHOOSER=true` to serve `/games/` and `/oddballz/`. Petz opens at `/petz/`. A local Petz-only build can omit the Oddballz preparation command and `--oddballz-bundle`. The bundle command has no option that chooses eggs: `python -m tools.oddballz.assets bundle --include-food` always writes all thirteen, and the image check requires them.
 
 Brotli (quality 11) is made by `tools/shared/http_brotli.mjs` with Node's zlib, because Python has no brotli in its
 standard library: `prepare_http_compression` runs it when Node is installed (`--brotli node` requires it,
@@ -418,13 +419,13 @@ the address players use. Set `PETZ_PUBLIC_URL` in `.env` to that address (`https
 host, an optional port, no path) and recreate the container; Compose passes it through `env_file`. The entry page
 then carries `og:url` and the preview picture as full addresses
 ([Public address for the link preview](deployment-settings.md#public-address-for-the-link-preview)). The proxy needs no change:
-`/` and `/icons/icon-512.png` are ordinary game routes, and a preview fetcher must be able to read both without a
+`/petz/` and `/icons/icon-512.png` are ordinary game routes, and a preview fetcher must be able to read both without a
 login or a browser challenge. An invalid value stops the server at startup with the reason in the container log
 (Compose's `restart: unless-stopped` then keeps restarting it until the value is corrected). The old
 page can outlive the change in two places the server does not control. A CDN or caching proxy: the entry page is
 `Cache-Control: no-cache` with an ETag, which a cache that follows the origin revalidates on every request, but a
 rule that caches HTML whatever the origin says (Cloudflare's "Cache Everything" with an edge TTL) keeps the old page
-until it expires or `/` is purged. A preview service: each keeps the card it made for a link, for hours or days,
+until it expires or `/petz/` is purged. A preview service: each keeps the card it made for a link, for hours or days,
 and shows a new one when its copy expires or is refreshed with the service's own tool. Not verified with a real
 preview service or through a CDN.
 

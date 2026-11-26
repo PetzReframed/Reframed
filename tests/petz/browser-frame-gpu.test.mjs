@@ -299,6 +299,31 @@ test('endpoint-only motion replaces the previous base and defers its own layer p
  gpu.dispose();
 });
 
+test('native motion endpoints admit atlas planes without allocating coordinate pairs',()=>{
+ const state=startup({arguments:[]}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0}),ctx=visible().context;
+ const motion={...frame.motion},layers=motion.patch.layers;
+ function present(phase){
+  let pairs=0,flatCoordinates=0;const push=Array.prototype.push;state.arguments.length=0;
+  try{
+   Array.prototype.push=function(...items){
+    const slot=items[0];
+    if(items.length===1&&Array.isArray(slot)&&slot.length===2&&Number.isInteger(slot[0])&&Number.isInteger(slot[1]))pairs++;
+    if(items.length===2&&Number.isInteger(items[0])&&Number.isInteger(items[1]))flatCoordinates+=2;
+    return Reflect.apply(push,this,items);
+   };
+   assert.equal(gpu.motion(ctx,motion,phase),true);
+  }finally{Array.prototype.push=push;}
+  return {pairs,flatCoordinates};
+ }
+ try{
+  assert.deepEqual(present(1),{pairs:0,flatCoordinates:0});
+  const uploads=()=>state.arguments.filter(a=>a[0]==='texSubImage2D').map(a=>a.at(-1).buffer);
+  assert.deepEqual(uploads(),[motion.base.buffer]);
+  assert.deepEqual(present(1/3),{pairs:3*layers.length,flatCoordinates:0});
+  for(const l of layers)for(const bytes of [l.color,l.under,l.mask])assert.ok(uploads().includes(bytes.buffer));
+ }finally{gpu.dispose();}
+});
+
 test('GPU restores both native pet rectangles before issuing either intermediate draw',()=>{
  const state=startup({arguments:[],uniformNames:['uPeelCount']}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0});
  const pets=[0,2].map(x=>({erase:{x,y:0,width:1,height:1,native:Uint8Array.of(40,40,40),under:Uint8Array.of(10,10,10)},
@@ -945,7 +970,7 @@ test('the overlay names the backend only when the counters carry a note; both ru
  assert.deepEqual(['general.gpuDrawing','overlay.gpuOn','overlay.gpuSoftware','overlay.gpuOff',...['unavailable','lost','check','error'].map(r=>'overlay.gpuReason.'+r)].map(k=>messages[k]),['Use GPU drawing','GPU on','GPU on (software renderer)','GPU off: {reason}','no WebGL2','context lost','picture check failed','WebGL error']);
  const page=read('web/petz/native-application-page.js'),host=read('web/petz/browser-native-application-host.js'),worker=read('web/petz/browser-native-application-worker.js'),application=readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'latin1');
  assert.ok(page.includes("availability.hidden(BROWSER_GPU_DRAWING_CONTROL)?null:createBrowserGpuDrawingSetting({storage:optionStorage,detect:()=>detectBrowserGpu(view)})")&&page.includes('gpuDrawing:gpuDrawingSetting,'),'hidden: the setting is never created and nothing is detected');
- assert.ok(host.includes('createBrowserFramePresenter(view,{gpuDrawing})')&&host.includes("case 'gpuDrawing':gpuDrawing?.choose(data.v);break;")&&host.includes('gpuDrawing:gpuDrawing?{available:gpuDrawing.available===true,chosen:gpuDrawing.chosen??null}:null,')&&host.includes('drawing:bridge.presenter.drawing()'));
+ assert.ok(host.includes('createBrowserFrameDisplay(view,{gpuDrawing})')&&host.includes("case 'gpuDrawing':gpuDrawing?.choose(data.v);break;")&&host.includes('gpuDrawing:gpuDrawing?{available:gpuDrawing.available===true,chosen:gpuDrawing.chosen??null}:null,')&&host.includes('drawing:bridge.presenter.drawing()'));
  assert.ok(worker.includes("createBrowserGpuDrawingSetting({detect:()=>gpu?.available===true,storage:{getItem:()=>typeof gpu?.chosen==='boolean'?String(gpu.chosen):null,setItem:(_key,value)=>post({k:'gpuDrawing',v:value==='true'}),removeItem:()=>post({k:'gpuDrawing',v:null})}})")&&worker.includes('frameRate,rateOverlay,gpuDrawing,voiceFeedback,'));
  assert.ok(application.includes('{interpolation:uiConfiguration.frameInterpolation,gpuDrawing,onRecoveredError}')&&application.includes('drawing:presenter.drawing?.()??null'));
  const options=application.match(/createBrowserGeneralOptionsExtension\(\{([^}]+)\}\)/)?.[1].split(',')??[];

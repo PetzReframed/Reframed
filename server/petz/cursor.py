@@ -11,6 +11,7 @@ from server.petz.ui_assets import sprite_png
 
 ORIGINAL_SHA256 = "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab"
 CURSOR_BUNDLE_FILE = "cursor-resources.bin"
+CURSOR_IMAGE_SET_SHA256 = "d91f47f332a4f6e9d995d21840b7d452048a78d384e7e393600c69191932e590"
 CURSOR_BUNDLE_MAGIC = b"P5CURSOR\x01"
 CURSOR_FRAME_IDS = tuple(range(8)) + tuple(
     frame for start, count in (
@@ -39,7 +40,7 @@ def decode_cursor_resources(data: bytes) -> dict[tuple[str, str], bytes]:
         resources["12", str(group_id)] = group
         resources["1", str(index + 1)] = image
     raw = b"".join(resources["1", str(index + 1)] for index in range(len(CURSOR_FRAME_IDS)))
-    if sha256(raw).hexdigest() != "d91f47f332a4f6e9d995d21840b7d452048a78d384e7e393600c69191932e590":
+    if sha256(raw).hexdigest() != CURSOR_IMAGE_SET_SHA256:
         raise AssetError("Imported cursor resource checksum differs from the verified original")
     return resources
 

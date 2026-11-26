@@ -131,6 +131,13 @@ slowing and landing, pickup, placement and refresh. ID 130, all 37 adjective val
 native timer updates can correctly become a gentle drop, so the check repeats the real mouse input up to five
 times. Not covered: restoration of a flight in progress.
 
+`node --test tests/petz/native-propeller-plane-input.test.mjs` exercises two same-frame flicks through native
+pointer input in the Family Room. The direction selects its own generated film and changes the plane's position
+and draw bounds during flight. The first flight slows on screen through `LandA` and `RestingA`. The player
+catches the second flight and gently drops the same actor, restoring its physical state. This fixture keeps the
+loose plane in place after landing. The browser probe covers full ground physics, Case acquisition, original
+artwork and refresh.
+
 **Art Deco and School clocks.** `tests/petz/test_native_simple_clock.py` and the clock component tests cover the
 smaller owner layout, the hold and physical callbacks, the clock hands and sound selection; the Case session is
 `check_native_simple_clocks_original`. `tests/petz/check_browser_native_simple_clocks.py`: wall mounting, both
@@ -407,9 +414,10 @@ standalone Light options.
 
 A Tree put away in a Cabinet lost decorations: under the original writer, which runs only at shutdown, a change
 from two to three rows restored two; and a later checkpoint of the port could erase even unchanged state of a
-room the player is not in by rebuilding global ordinals from the live registry. The fixture that reproduces both
-loads the original Tree films, places and stores the Tree in a Cabinet, transfers it to the Crib and runs the
-deferred Tree-to-Alpo teardown.
+room the player is not in by rebuilding global ordinals from the live registry. The PR fixtures load generated
+Tree and Away filmstrips into the production loader. Cabinet placement selects the sixth Away frame and updates
+the Tree's bounds before native PutAway packs its decorations. For a local comparison using the original
+`Xmas Tree.toy` in the prepared asset tree, set `PETZ_VERIFY_RETAIL=1` when running the same Node suites.
 
 Tree state is published with the rows of its parent Host. Versioned sidecars bind each decoration list and
 257-byte state to its exact 692-byte saved row, the row index and the Host's row count; an explicit zero is
@@ -565,6 +573,11 @@ geometry, ownership, admission of a canonical saved Host and shared hold points.
   cover delegation, negative cases of failure and order, and real canonical deletion of Vase and Flowers. This
   exercises Case retirement, not the Vase spilling from a shelf, and not a return with a Daisy or all nine
   flowers.
+- **Authored Case return and retrieval.** `node --test tests/petz/native-filled-vase-case-inventory.test.mjs`
+  passed one round trip. The native Vase admits potted Flowers and saves their Host row. Returning the Vase
+  through the Case removes both actors and deletes the existing `ListSize` and `AlpoInfo` options. A native
+  Case inventory press creates a new, empty Vase that reuses the old ID and leaves the catalog intact. The
+  installed browser probe covers the pointer-delivered return, original artwork and subsequent room updates.
 - **Every flower, Case session** (`--flowers`): each of the nine flower kinds is grown to full bloom (growth
   selected by the component), picked with the native grab and released over the mouth with the cursor. All nine
   go in; a Catnip Plant released the same way stays in the room, and a picked Carrot (60 pixels held) is refused

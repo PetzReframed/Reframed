@@ -14,6 +14,20 @@ function dom(scale=1){
 const bitmap=(width,height,rgb=[0,0,0])=>({width,height,data:Uint8ClampedArray.from({length:width*height*4},(_,i)=>i%4===3?255:rgb[i%4])});
 const px=v=>Number.parseInt(v,10);
 
+test('Pick A Pet shows a saved portrait backdrop as transparent and leaves the breed preview intact',()=>{
+ const {doc,container}=dom(),picture=bitmap(3,3,[0,0,128]);
+ picture.data.set([0,20,128,255],16);
+ const look=createBrowserNativePopupLook({doc,readBitmap:()=>picture}),panel=look.panel('custom',container,0,0);
+ container.appendChild(panel);
+ for(const [id,itemData] of [[3000,4],[3001,0]])panel.appendChild(look.row({id,itemData,text:'Cat',state:0,type:0,checkedBitmap:'shared'}));
+ look.layout(panel);
+ for(const [row,alpha] of [[panel.children[0],0],[panel.children[1],255]]){
+  row.fire('pointerenter');const shot=row.children.find(c=>c.dataset.menuPicture).image;
+  assert.equal(shot.data[3],alpha);assert.deepEqual([...shot.data.slice(16,20)],[0,20,128,255]);
+ }
+ assert.equal(picture.data[3],255);
+});
+
 test('406b00 row sizes and the 407fd0 placement of the custom menu',()=>{
  assert.deepEqual(customRowSize(60,null,false),{width:13+10+60,height:19});
  assert.deepEqual(customRowSize(60,{width:100,height:80},false),{width:83,height:19});

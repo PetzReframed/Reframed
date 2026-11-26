@@ -319,15 +319,29 @@ export function takeOddballzEgg(crate,place,shell,shelf){
 // egg's preferences, 1118:2812: saving is milestone 11.)
 export function returnOddballzEgg(crate,tray,slot,world){
  if(tray===-1||slot===-1)return;
- // 1150:2e4b clears First Time for a played egg, including an egg that
- // already has a name. The dialog command carries zero-based coordinates.
+ // 1150:2e4b clears First Time for a played egg independently of the name prompt.
+ // The dialog command carries zero-based coordinates.
  if(world?.cat?.justHatched){
-  if(world.scene?.eggNameAvailable&&world.catProfile.readProfileInt(99,1,tray,slot)){
-   if(!world.scene.creatureProfiles?.eggNames?.get(tray+'/'+slot)){
-    world.shell.field4=16;world.shell.field20c=tray-1;world.shell.field20e=slot;
+  if(world.catProfile.readProfileInt(99,1,tray,slot)){
+   if(world.scene?.eggNameAvailable&&!world.scene.creatureProfiles?.eggNames?.get(tray+'/'+slot)){
+    // An additional creature can post Demo Egg Only (19) later in this
+    // update. Keep names on the shared crate until the page samples them.
+    const shell=world.shell,several=world.allUnits?.length>1;
+    if(several){
+     const names=crate.pendingEggNames??=[];
+     if(shell.field4===16){
+      const last=names.at(-1);
+      if(last?.tray!==shell.field20c+1||last.slot!==shell.field20e+1)
+       names.push({tray:shell.field20c+1,slot:shell.field20e+1});
+     }
+     names.push({tray,slot:slot+1});
+    }
+    if(!several||shell.field4!==19){
+     shell.field4=16;shell.field20c=tray-1;shell.field20e=slot;
+    }
    }
    world.catProfile.writeProfileInt(99,0,tray,slot);
-   world.scene.writeCreatureProfile?.({tray,slot,values:[[99,0]]});
+   world.scene?.writeCreatureProfile?.({tray,slot,values:[[99,0]]});
   }
   world.cat.justHatched=0;
  }

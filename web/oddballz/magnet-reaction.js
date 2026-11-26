@@ -62,10 +62,13 @@ export function stepOddballzSwallowedMagnetLocal(w,state,enter,leave,local,globa
  if(state===90){
   if(sprite.cues&8){
    const point=body.predictionPoint(7),velocity=oddballzCatSpitVelocity(body);
-   setOddballzPhysicalHolder(w.resolveSprite(18),null,w);
-   moveOddballzSprite(w.resolveSprite(18),point.x,point.y,w.stage);
-   pushOddballzSprite(w.resolveSprite(18),velocity.x,velocity.y);
-   showOddballzPhysicalOwner(w.resolveSprite(18));
+   // 1138:10e8 releases, moves, pushes and shows the same Gravitron.
+   // Once released, the Cat's copy lookup can select another one.
+   const magnet=w.resolveSprite(18);
+   setOddballzPhysicalHolder(magnet,null,w);
+   moveOddballzSprite(magnet,point.x,point.y,w.stage);
+   pushOddballzSprite(magnet,velocity.x,velocity.y);
+   showOddballzPhysicalOwner(magnet);
   }
   if(result&1)global(5);
   return;

@@ -9,7 +9,7 @@
 export const ODDBALLZ_SHELL_HISTORY=10;
 export function createOddballzPointer(){
  return{left:0,right:0,leftDouble:0,rightDouble:0,unsampledTouchPress:false,releaseBeforeTouchRight:false,windowMoved:false,shift:false,x:-1,y:-1,active:true,
-  touchEggOrigin:null,touchRightTap:null,touchRightLift:null,rightPressedAfterLift:false,cancelledTouchPoint:null,touchReleasePoint:null,mouseAfterTouchLift:null,
+  touchEggOrigin:null,touchRightTap:null,touchRightLift:null,touchCreatureRelease:null,rightPressedAfterLift:false,cancelledTouchPoint:null,touchReleasePoint:null,mouseAfterTouchLift:null,
   cancelTouch(){this.cancelledTouchPoint??=this.touchReleasePoint??{x:this.x,y:this.y};this.touchReleasePoint=null;},
   leftDown(touch=false,eggOrigin=null){this.left=1;this.touchRightTap=null;this.unsampledTouchPress=touch;this.touchEggOrigin=eggOrigin;},
   leftUp(completeTap=false){this.left=0;if(!completeTap){this.unsampledTouchPress=false;this.touchEggOrigin=null;}},
@@ -52,7 +52,12 @@ export function sampleOddballzShell(shell,pointer){
  // A completed two-finger carry releases at the anchor's position when the
  // right button lifted. Later movement of the remaining finger is a new sample.
  const carriedLift=shell.right[1]&&pointer.touchRightLift;
- const releasePoint=carriedLift||cancelled||
+ // 10e0:623e..6259 needs two consecutive right-up samples for a creature.
+ // Let that release finish before sampling a replacement gesture.
+ const pendingPress=pointer.left||pointer.right||pointer.unsampledTouchPress||pointer.touchRightTap||pointer.leftDouble||pointer.rightDouble;
+ const creatureRelease=pendingPress&&pointer.touchCreatureRelease;
+ pointer.touchCreatureRelease=carriedLift?.creature?carriedLift:null;
+ const releasePoint=creatureRelease||carriedLift||cancelled||
   (shell.left[1]&&(pointer.mouseAfterTouchLift||(pointer.unsampledTouchPress&&pointer.touchReleasePoint)));
  // Discard the tap that already picked up the object. A later completed
  // press may be waiting at a different anchor and needs its own next sample.
@@ -61,7 +66,7 @@ export function sampleOddballzShell(shell,pointer){
  pointer.touchRightLift=null;
  pointer.mouseAfterTouchLift=null;
  pointer.touchReleasePoint=null;
- const releaseDrag=releasePoint&&(shell.left[1]||shell.right[1]);
+ const releaseDrag=releasePoint&&(shell.left[1]||shell.right[1]||creatureRelease);
  // A brief second-finger tap can finish between ticks. A right press already
  // seen by the game must release immediately, even if that tap was short.
  const rightTap=pointer.active&&!shell.right[1]&&pointer.touchRightTap;

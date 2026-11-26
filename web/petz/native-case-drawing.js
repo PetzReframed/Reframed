@@ -34,13 +34,13 @@ export function createNativeCaseDrawing(world){
   const paint=(film,frame,placed,limit)=>world.drawNativeCaseFilmstrip435540===undefined?textures.draw(film,frame,destination,placed,limit,253):call('drawNativeCaseFilmstrip435540',film,frame,destination,placed,limit,253);
   // Native SPR drawing ignores narrow clip widths. Compose these blank row
   // backgrounds privately, then copy bounded spans; keep the shared decoder intact.
-  const paintRow=(frame,row)=>{
+  const paintRow=(frame,row,slot)=>{
    const source=frames.rectangle(s.field3c24,{},frame),width=source.field8-source.field0,height=source.fieldc-source.field4;
    if(width<=4||height<=0)return;
    const origin=textures.origin(destination,{}),bounds=textures.rectangle(destination,{}),stride=textures.stride(destination),depth=textures.bitDepth(destination);
    if(depth!==24)throw Error('Case row composition requires native 24-bit surface.');
    const pixels=textures.lock(destination),screenWidth=bounds.field8-bounds.field0,screenHeight=bounds.fieldc-bounds.field4;
-   const scratch={},pitch=(width+1)*3,data=new Uint8Array(pitch*(height+1)),area={field0:0,field4:0,field8:width,fieldc:height};
+   const scratch={},pitch=(width+1)*3,spares=casePixelSpares(world),data=takeCasePixels(spares,slot,pitch*(height+1)),area={field0:0,field4:0,field8:width,fieldc:height};
    const services={getNativeTextureOrigin:(_s,o)=>Object.assign(o,{field0:0,field4:0}),getNativeTextureRectangle:(_s,o)=>Object.assign(o,{field0:0,field4:0,field8:width+1,fieldc:height+1}),getNativeTextureStride:()=>pitch,getNativeTextureBitDepth:()=>24,lockNativeTexturePixels:()=>data,unlockNativeTexturePixels:()=>{},castNativeTextureSpriteSurface:()=>scratch};
    const adapter=new Proxy(world,{get(o,k){if(k in services)return services[k];const value=o[k];return typeof value==='function'?value.bind(world):value;}}),renderer=createNativeTextureDrawing(adapter);
    const offset=(x,y)=>x>=0&&x<screenWidth&&y>=0&&y<screenHeight?(screenHeight-1-y)*stride+x*3:-1;
@@ -77,7 +77,8 @@ export function createNativeCaseDrawing(world){
      }
     }else for(let y=0;y<Math.min(height,row.fieldc-row.field4);y++){const top=row.field4+y;if(top<rowClip.field4||top>=rowClip.fieldc)continue;store(y,top);}
    };
-   try{slice(row.field0,row.field0+2,0);for(let x=row.field0+2;x<row.field8-2;){const end=Math.min(row.field8-2,x+width-4);slice(x,end,2);x=end;}slice(row.field8-2,row.field8,width-2);}finally{textures.unlock(destination);}
+   try{slice(row.field0,row.field0+2,0);for(let x=row.field0+2;x<row.field8-2;){const end=Math.min(row.field8-2,x+width-4);slice(x,end,2);x=end;}slice(row.field8-2,row.field8,width-2);}
+   finally{releaseCasePixels(spares,slot,data);textures.unlock(destination);}
   };
   const frame=i=>world.getNativeCaseButtonFrame4e3fd0===undefined?buttons.frame(actor,i):call('getNativeCaseButtonFrame4e3fd0',actor,i);
   const putText=source=>{const n=source.indexOf(0)+1;if(!n)throw Error('Native Case drawing requires terminated ANSI label.');const output=heap.bytes(raw,0xd0,n);for(let i=0;i<n;i++)output[i]=source[i];};
@@ -113,7 +114,7 @@ export function createNativeCaseDrawing(world){
       if(slots)slots.setFlag(s,k,0);else s[`flag${(0x3d6e+i).toString(16)}`]=0;const f=frame(i-2),r=frames.rectangle(s.field3c24,v.record(0x90,16),f);copy(button,r);virtual(actor,s.field0,0x1ac,1);copy(rect,button);
      }
      const f=frame(i);
-     if(s.field3c60===0||s.field3c60===1){const toolbar=at(0x3ca4),end=at(0x3cc4);paintRow(f,{field0:toolbar.field0,field4:button.field4,field8:end.field8,fieldc:button.fieldc});}else paint(s.field3c24,f,button,button);
+     if(s.field3c60===0||s.field3c60===1){const toolbar=at(0x3ca4),end=at(0x3cc4);paintRow(f,{field0:toolbar.field0,field4:button.field4,field8:end.field8,fieldc:button.fieldc},i===0?0:1);}else paint(s.field3c24,f,button,button);
      if(s.field3c60===0||s.field3c60===1){rect.field0+=2;rect.field8-=2;}
      measure(1);label(1);
     }else if(i===3||i===4){
@@ -154,6 +155,31 @@ export function createNativeCaseDrawing(world){
 // fields. The loops then only read those values and store bytes into the
 // private scratch or the surface, neither of which can back them.
 const TYPED_ARRAY_PROTOTYPE=Object.getPrototypeOf(Uint8Array.prototype),typedLength=Object.getOwnPropertyDescriptor(TYPED_ARRAY_PROTOTYPE,'length').get,typedSet=TYPED_ARRAY_PROTOTYPE.set,typedSubarray=TYPED_ARRAY_PROTOTYPE.subarray,typedFill=TYPED_ARRAY_PROTOTYPE.fill;
+
+// The skin loader crops ButtA/ButtB to at most 85×22 and ButtD to 45×23.
+// Keep one buffer per slot within those sizes (15,180 bytes per world).
+// Other frame sizes can still draw using temporary storage.
+// Remove a buffer while it is in use so palette callbacks can reenter drawing.
+// Restore the initial zeros, including padding and the extra scratch row.
+const casePixels=new WeakMap(),GRID_SCRATCH=2;
+const PET_ROW_SCRATCH_LIMIT=(85+1)*(22+1)*3,GRID_SCRATCH_LIMIT=(45+1)*(23+1)*3;
+function casePixelSpares(world){
+ let spares=casePixels.get(world);
+ if(spares===undefined){spares=[null,null,null];casePixels.set(world,spares);}
+ return spares;
+}
+function takeCasePixels(spares,slot,size){
+ const pixels=spares[slot];
+ if(pixels===null||typedLength.call(pixels)!==size)return new Uint8Array(size);
+ spares[slot]=null;
+ typedFill.call(pixels,0);
+ return pixels;
+}
+function releaseCasePixels(spares,slot,pixels){
+ const length=typedLength.call(pixels),limit=slot===GRID_SCRATCH?GRID_SCRATCH_LIMIT:PET_ROW_SCRATCH_LIMIT;
+ if(length>0&&length<=limit)spares[slot]=pixels;
+}
+
 const rowIntegers=(value,names,pixelBuffer)=>{if(!gridData(value,names,pixelBuffer))return false;for(const name of names)if(!Number.isInteger(value[name]))return false;return true;};
 function rowSteady(pixels,stride,screenWidth,screenHeight,width,height,left,right,sourceLeft,origin,row,clip){
  if(!ArrayBuffer.isView(pixels)||Object.getPrototypeOf(pixels)!==Uint8Array.prototype||Object.hasOwn(pixels,'buffer'))return false;
@@ -186,13 +212,15 @@ export function createNativeCaseConnectedGrid(world){
   const frame=frames.find(film,'ButtD');if(frame<0)return;
   const r=frames.rectangle(film,{},frame),width=r.field8-r.field0,height=r.fieldc-r.field4;
   if(width<9||height<7)return;
-  const scratch={},pitch=(width+1)*3,data=new Uint8Array(pitch*(height+1)),area={field0:0,field4:0,field8:width,fieldc:height};
-  const services={getNativeTextureOrigin:(_s,o)=>Object.assign(o,{field0:0,field4:0}),getNativeTextureRectangle:(_s,o)=>Object.assign(o,{field0:0,field4:0,field8:width+1,fieldc:height+1}),getNativeTextureStride:()=>pitch,getNativeTextureBitDepth:()=>24,lockNativeTexturePixels:()=>data,unlockNativeTexturePixels:()=>{},castNativeTextureSpriteSurface:()=>scratch};
-  const adapter=new Proxy(world,{get(o,k){if(k in services)return services[k];const v=o[k];return typeof v==='function'?v.bind(world):v;}});
-  createNativeTextureDrawing(adapter).draw(film,frame,scratch,area,area,253);
-  const sample=(x,y)=>Array.from(data.subarray((height-y)*pitch+x*3,(height-y)*pitch+x*3+3));
-  const fill=sample(4,3),edge=sample(width>>1,0);
-  paint(destination,clip,cells,fill,edge);
+  const scratch={},pitch=(width+1)*3,spares=casePixelSpares(world),data=takeCasePixels(spares,GRID_SCRATCH,pitch*(height+1)),area={field0:0,field4:0,field8:width,fieldc:height};
+  try{
+   const services={getNativeTextureOrigin:(_s,o)=>Object.assign(o,{field0:0,field4:0}),getNativeTextureRectangle:(_s,o)=>Object.assign(o,{field0:0,field4:0,field8:width+1,fieldc:height+1}),getNativeTextureStride:()=>pitch,getNativeTextureBitDepth:()=>24,lockNativeTexturePixels:()=>data,unlockNativeTexturePixels:()=>{},castNativeTextureSpriteSurface:()=>scratch};
+   const adapter=new Proxy(world,{get(o,k){if(k in services)return services[k];const v=o[k];return typeof v==='function'?v.bind(world):v;}});
+   createNativeTextureDrawing(adapter).draw(film,frame,scratch,area,area,253);
+   const sample=(x,y)=>Array.from(data.subarray((height-y)*pitch+x*3,(height-y)*pitch+x*3+3));
+   const fill=sample(4,3),edge=sample(width>>1,0);
+   paint(destination,clip,cells,fill,edge);
+  }finally{releaseCasePixels(spares,GRID_SCRATCH,data);}
  }
  function paint(destination,clip,cells,fill,edge){
   if(!cells.length)return;

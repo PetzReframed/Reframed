@@ -749,8 +749,39 @@ retain native command/cancellation ordering.
   WM_DESTROY ending its loop. Run it with
   `--test-name-pattern="Petz Profile"`.
 - `tests/petz/browser-native-pet-persistence.test.mjs` covers the `save-file` and
-  `file-copy` intents and `fileBytes`; `tests/petz/browser-native-popup-platform.test.mjs`
-  requires Escape to stop at the popup.
+  `file-copy` intents and `fileBytes`. Its authored Petz Profile Return check
+  opens a loaded profile and confirms both native dialogs. Cancelling the
+  second keeps the adopted row and file. With both existing Returned Petz
+  names occupied, the browser persistence driver requests the third filename.
+  Until the move commits, the old file, roster and companion's Case slot stay
+  intact. Commit moves the original bytes, erases the row and reindexes the
+  slot. A fresh native roster scan sees only the companion and the Returned
+  Petz files retain their exact bytes. The focused test passed with authored
+  saves, a virtual filesystem and a controllable storage commit.
+  The authored comment check selects two Pick A Pet rows in one dialog and
+  verifies that each draft redisplays for its own pet. Cancel discards both.
+  OK keeps two distinct multiline comments in memory, and Save Petz writes
+  each comment through the native save coordinator and browser persistence
+  driver. A fresh roster and profile display both comments for their original
+  pets. The fixture supplies dialog controls and a virtual filesystem. The
+  installed browser check below still exercises the rendered controls.
+  The authored Rename check drives Cancel and OK in the native naming dialog.
+  It opens a legacy 240-byte filename through the browser's saved-pet reader.
+  The dialog rejects a newly entered 235-byte name before changing the roster
+  or starting a write. Cancelling there keeps the existing file byte-for-byte.
+  An injected quota error followed by cancelling the retry restores the profile's old identity
+  fields and releases the directory monitor. A fresh roster still reads the
+  original file. A successful replacement trims the entered name and updates
+  the owner. The new save keeps its ID, ancestry GUID and multiline comment,
+  and the companion's file stays intact. The fixture uses authored saves and an
+  in-memory store.
+  The authored long-label check passed through both native menu entry points
+  and the browser menu's copied data. Two distinct labels share their first
+  255 bytes while preserving the rest of each label and their original item
+  IDs, icons and flags. Selecting each Profile row by ID displays that pet's
+  own title, complete breed and comment.
+  `tests/petz/browser-native-popup-platform.test.mjs` requires Escape to stop
+  at the popup.
 - `tests/petz/check_browser_petz_profile.py [--runtime main]` imports the male
   cat, the female cat and the female dog, built through the port's adoption
   (`tests/petz/built_pets.py`; two of them share an ID, which the game

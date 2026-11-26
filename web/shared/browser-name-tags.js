@@ -15,6 +15,7 @@ export function browserNameTagMetrics(scale=1){
 }
 // The room a tag needs above the top of a head, in game pixels (a photo is made that much taller: see each camera).
 export const BROWSER_NAME_TAG_ROOM=BROWSER_NAME_TAG_LOOK.size+2*BROWSER_NAME_TAG_LOOK.outline+BROWSER_NAME_TAG_LOOK.gap;
+function hasVisibleName(tag){return tag&&tag.visible!==false&&typeof tag.name==='string'&&tag.name!=='';}
 // Where each tag goes on a drawing of width by height pixels: centred over its head point with its foot `gap` above
 // it, then kept inside the drawing (a tag wider than the drawing starts at its left edge), then stacked: the tags are
 // settled from the lowest up, and one that would cover a settled tag moves up to stand above it (at the top edge it
@@ -23,22 +24,25 @@ export const BROWSER_NAME_TAG_ROOM=BROWSER_NAME_TAG_LOOK.size+2*BROWSER_NAME_TAG
 export function layoutBrowserNameTags(tags,{measure,width,height,scale=1}){
  const m=browserNameTagMetrics(scale),placed=[];
  for(const tag of tags){
-  if(!tag||tag.visible===false||typeof tag.name!=='string'||tag.name==='')continue;
+  if(!hasVisibleName(tag))continue;
   const w=Math.ceil(measure(tag.name))+2*m.edge;
   placed.push({name:tag.name,left:Math.max(0,Math.min(width-w,Math.round(tag.x*scale-w/2))),top:Math.max(0,Math.min(height-m.height,Math.round(tag.y*scale)-m.gap-m.height)),width:w,height:m.height});
  }
- const settled=[];
- for(const tag of placed.map((tag,index)=>({tag,index})).sort((a,b)=>b.tag.top-a.tag.top||a.index-b.index).map(row=>row.tag)){
+ if(placed.length<2)return placed;
+ // Stable sorting preserves input order when two names start at the same height.
+ const order=placed.slice().sort((a,b)=>b.top-a.top);
+ for(let index=0;index<order.length;index++){
+  const tag=order[index];
   for(let moved=true;moved;){
    moved=false;
-   for(const other of settled){
+   for(let prior=0;prior<index;prior++){
+    const other=order[prior];
     if(tag.left>=other.left+other.width||other.left>=tag.left+tag.width||tag.top>=other.top+other.height||other.top>=tag.top+tag.height)continue;
     const above=other.top-tag.height-m.between;
     if(above<tag.top){tag.top=above;moved=true;}
    }
   }
   if(tag.top<0)tag.top=0;
-  settled.push(tag);
  }
  return placed;
 }
@@ -64,39 +68,64 @@ export function drawBrowserNameTags(context,tags,{width,height,scale=1}){
 // draw(tags) shows the tags given in target's own pixels (none hides the canvas); a call that changes nothing draws
 // nothing. remove() takes the canvas away.
 export function createBrowserNameTagLayer({host,target,view=target.ownerDocument.defaultView}){
- let canvas=null,shown='';
+ let canvas=null,previousPlace=null;
+ const previousTags=[];
  function draw(tags){
-  const list=tags.filter(tag=>tag&&tag.visible!==false&&typeof tag.name==='string'&&tag.name!=='');
-  if(!list.length){if(canvas&&shown!==''){canvas.hidden=true;shown='';}return;}
+  if(!tags.some(hasVisibleName)){
+   if(canvas&&!canvas.hidden)canvas.hidden=true;
+   previousTags.length=0;
+   return;
+  }
   const rect=target.getBoundingClientRect(),ratio=view?.devicePixelRatio||1;
   const width=Math.max(1,Math.round(rect.width*ratio)),height=Math.max(1,Math.round(rect.height*ratio)),scale=width/target.width;
-  const inside=host===target.parentNode,place=[target.offsetLeft-(inside?0:host.offsetLeft),target.offsetTop-(inside?0:host.offsetTop),target.offsetWidth,target.offsetHeight];
-  const key=[...place,width,height,...list.map(tag=>`${tag.name}\n${Math.round(tag.x*scale)},${Math.round(tag.y*scale)}`)].join('|');
-  if(key===shown)return;
-  shown=key;
+  const inside=host===target.parentNode,left=target.offsetLeft-(inside?0:host.offsetLeft),top=target.offsetTop-(inside?0:host.offsetTop);
+  const cssWidth=target.offsetWidth,cssHeight=target.offsetHeight;
+  let changed=!previousPlace||left!==previousPlace.left||top!==previousPlace.top||cssWidth!==previousPlace.cssWidth||
+   cssHeight!==previousPlace.cssHeight||width!==previousPlace.width||height!==previousPlace.height||scale!==previousPlace.scale;
+  let index=0;
+  for(const tag of tags){
+   if(!hasVisibleName(tag))continue;
+   const x=Math.round(tag.x*scale),y=Math.round(tag.y*scale),previous=previousTags[index];
+   if(!previous||previous.name!==tag.name||previous.x!==x||previous.y!==y){
+    if(previous){previous.name=tag.name;previous.x=x;previous.y=y;}
+    else previousTags[index]={name:tag.name,x,y};
+    changed=true;
+   }
+   index++;
+  }
+  if(!changed&&index===previousTags.length)return;
+  previousTags.length=index;
+  previousPlace={left,top,cssWidth,cssHeight,width,height,scale};
   if(!canvas){
    canvas=target.ownerDocument.createElement('canvas');canvas.dataset.nameTags='true';canvas.setAttribute('aria-hidden','true');
    Object.assign(canvas.style,{position:'absolute',pointerEvents:'none',imageRendering:'auto'});
    host.insertBefore(canvas,inside?target.nextSibling:null);
   }
-  Object.assign(canvas.style,{left:`${place[0]}px`,top:`${place[1]}px`,width:`${place[2]}px`,height:`${place[3]}px`});
+  Object.assign(canvas.style,{left:`${left}px`,top:`${top}px`,width:`${cssWidth}px`,height:`${cssHeight}px`});
   canvas.hidden=false;
   if(canvas.width!==width)canvas.width=width;
   if(canvas.height!==height)canvas.height=height;
   const context=canvas.getContext('2d');
   context.clearRect(0,0,width,height);
-  drawBrowserNameTags(context,list,{width,height,scale});
+  drawBrowserNameTags(context,tags,{width,height,scale});
  }
- return{draw,remove(){canvas?.remove();canvas=null;shown='';},get canvas(){return canvas;}};
+ return{draw,remove(){canvas?.remove();canvas=null;previousTags.length=0;previousPlace=null;},get canvas(){return canvas;}};
+}
+// Transparent overlay pixels in top-down RGBA order for both camera formats.
+export function renderBrowserPhotoNameTags(width,height,tags,{createCanvas,scale=1}){
+ if(!tags.some(hasVisibleName))return null;
+ const context=createCanvas(width,height).getContext('2d');
+ drawBrowserNameTags(context,tags,{width,height,scale});
+ return context.getImageData(0,0,width,height).data;
 }
 // The tags of a photo, laid over its colours (rgba: 4 bytes a pixel, rows from the top, width by height): they are
 // drawn on a canvas of the photo's size (createCanvas(width, height)) and each pixel the drawing covers at least half
 // takes the drawing's colour, wholly: a photo keeps hard edges, and a pixel is either the photo's own or a tag's.
 // Answers 1 for each pixel a tag took (what a photo without background must keep), or null when no tag was drawn.
 export function stampBrowserNameTags(rgba,width,height,tags,{createCanvas,scale=1}){
- const context=createCanvas(width,height).getContext('2d');
- if(!drawBrowserNameTags(context,tags,{width,height,scale}).length)return null;
- const drawn=context.getImageData(0,0,width,height).data,taken=new Uint8Array(width*height);
+ const drawn=renderBrowserPhotoNameTags(width,height,tags,{createCanvas,scale});
+ if(!drawn)return null;
+ const taken=new Uint8Array(width*height);
  for(let i=0,at=0;i<taken.length;i++,at+=4){
   if(drawn[at+3]<128)continue;
   taken[i]=1;rgba[at]=drawn[at];rgba[at+1]=drawn[at+1];rgba[at+2]=drawn[at+2];rgba[at+3]=255;

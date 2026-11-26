@@ -25,6 +25,20 @@ test('PaintBall draw publishes actual parent pointer and only clears it after su
  f.world.drawNativeSurfaceCircle467500=(s,p)=>{assert.equal(s,surface);assert.equal(p.field3c,parent);assert.equal(f.heap.readPointer(f.paint,0x88),parent);};f.api.drawPaint(f.paint,surface,point,parent);assert.equal(f.heap.readPointer(f.paint,0x88),null);
  f.world.drawNativeSurfaceCircle467500=()=>{throw new Error('renderer');};assert.throws(()=>f.api.drawPaint(f.paint,surface,point,parent),/renderer/);assert.equal(f.heap.readPointer(f.paint,0x88),parent);
 });
+test('repeated PaintBall draws observe circle overrides installed and removed between draws',()=>{
+ const f=fixture(),surface=f.alloc(0x1c),parent=f.view(f.alloc(64),64,[0x30]);
+ Object.assign(parent,{field20:0,field24:0,field28:20,field2c:20});
+ const point={},pen=f.api.prepare(f.paint,10,point),events=[];
+ pen.field0=1;
+ f.world.drawNativeSurfaceEllipse43f8e0=(_surface,rect)=>events.push([rect.field0,rect.field4,rect.field8,rect.fieldc]);
+ f.api.drawPaint(f.paint,surface,point,parent);
+ f.world.drawNativeSurfaceCircle467500=()=>events.push('override');
+ f.api.drawPaint(f.paint,surface,point,parent);
+ delete f.world.drawNativeSurfaceCircle467500;
+ f.api.drawPaint(f.paint,surface,point,parent);
+ assert.deepEqual(events,[[7,7,13,13],'override',[7,7,13,13]]);
+ assert.equal(f.heap.readPointer(f.paint,0x88),null);
+});
 test('actual paint vector traverses backwards, uses live model after draw and shades source colors',()=>{
  const f=fixture(),model=f.alloc(0x2000),ballz=f.view(f.alloc(0xb000),0xb000,[0x184]),state=f.alloc(0x80),frame={field544:f.alloc(10)},parent=f.view(f.alloc(64),64,[0x30]),rows=f.alloc(0x120);Object.assign(ballz,{field184:model,field150:1});Object.assign(parent,{field20:0,field24:0,field28:11,field2c:11});
  rows.set(f.paint);rows.set(f.paint,0x90);const rd=new DataView(rows.buffer,rows.byteOffset,rows.length);rd.setInt32(0x90+0x38,35,true);f.heap.writePointer(model,0x8e4,rows);new DataView(model.buffer,model.byteOffset,model.length).setInt32(0x8e8,2,true);f.heap.bytes(ballz).set(new Uint8Array(4),0xa220);
