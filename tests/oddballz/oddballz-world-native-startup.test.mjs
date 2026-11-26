@@ -2303,9 +2303,9 @@ test('stock Walret pursues the cursor and displaces the hand after directed play
  assert.deepEqual([w.shell.x[0],w.shell.y[0],w.cursorSprite.middle],[displaced.x,displaced.y,displaced]);
 });
 
-async function hatchExploratoryWalret(){
+async function hatchExploratoryWalret(seed){
  const resolve=await loadStockOddballzTransformResolver();
- return hatchModernWalret(2,true,resolve,scene=>{
+ return hatchModernWalret(seed,true,resolve,scene=>{
   // Same-day profile of a calm, exploratory Walret in retail slot 1/6.
   scene.creatureProfiles={integers:new Map([[6,10],[8,85],[9,78],[11,10],[13,8],...stockVisitDateRows()].map(([id,v])=>['1/6/'+id,v])),learned:new Map(),paint:new Map()};
   useRetailWalretBrain(scene);
@@ -2313,7 +2313,7 @@ async function hatchExploratoryWalret(){
 }
 
 test('a stock Walret accepts a coat stroke during navigation after a gentle floor drop',originalWalret,async()=>{
- const {w,pointer,step}=await hatchExploratoryWalret(),{cat}=w,being=cat.being;
+ const {w,pointer,step}=await hatchExploratoryWalret(1),{cat}=w,being=cat.being;
  const heldPoint=oddballzCreatureBallPoint(being,36);
  pointer.moveTo(heldPoint.x,heldPoint.y);pointer.rightDown();step();
  assert.deepEqual([cat.sm.state,cat.held],[35,1]);
@@ -2347,7 +2347,7 @@ test('a stock Walret accepts a coat stroke during navigation after a gentle floo
 });
 
 test('stock Walret becomes curious about the hand after hatching',originalWalret,async()=>{
- const {w,pointer,step}=await hatchExploratoryWalret();
+ const {w,pointer,step}=await hatchExploratoryWalret(2);
  const {cat}=w;
  // Idle selects the hand and chooses to approach for a poke (local 77).
  const approaching=()=>cat.gs.state===36&&cat.sm.state===25&&cat.field94f9===77;
@@ -2630,7 +2630,8 @@ test('stock Lips can inspect a gently released Transformer with the post-respons
 });
 
 test('a floor-drop search lets stock Walret naturally choose to chase the whistling empty hand',originalWalret,async()=>{
- const {w,pointer,step}=await hatchExploratoryWalret(),{cat}=w,c=cat.being;
+ // This visit enters search after release and selects WA.RDB response 197 to the whistle.
+ const {w,pointer,step}=await hatchExploratoryWalret(1),{cat}=w,c=cat.being;
  const coat=oddballzCreatureBallPoint(c,36);
  pointer.moveTo(coat.x,coat.y);pointer.rightDown();step();assert.equal(cat.held,1);
  step();pointer.rightUp();step();pointer.moveTo(380,450);step();
