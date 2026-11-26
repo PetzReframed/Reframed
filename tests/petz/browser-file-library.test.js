@@ -1,9 +1,12 @@
 import { openBrowserFileLibrary } from "/petz/browser-file-library.js";
 import { inspectPetAppearance, PET_INSPECTION_MAX_BYTES } from "/petz/pet-save.js";
 import { inspectBreedFile, BREED_INSPECTION_MAX_BYTES } from "/petz/breed-file.js";
+import { ADOPTION_NAMES } from "./test-pets.js";
 
 // The same reconstructed packed layout and PE resource layout used by the
 // pet-save and breed-file regressions; no private files or network fixtures.
+// The pet is named by the role adopted (tests/petz/test-pets.js, which every page
+// that serves this file serves beside it).
 export function petFixture() {
   const encode = text => new TextEncoder().encode(text);
   const signed = value => {
@@ -12,7 +15,7 @@ export function petFixture() {
     return bytes;
   };
   const prefix = new Uint8Array(3335), header = new DataView(prefix.buffer);
-  prefix.set(encode("Mittens"), 2);
+  prefix.set(encode(ADOPTION_NAMES.adopted), 2);
   prefix.set(encode("Tabby"), 0x102);
   prefix.set(encode("\\Resource\\Catz\\Tabby.cat"), 0x202);
   header.setUint32(0x318, 0x0acb0003, true);
@@ -124,7 +127,7 @@ export default async function runBrowserFileLibraryTests(test, equal, assert) {
 
   await isolated("all three formats roundtrip as actual IndexedDB Blobs and survive reopen", async ({ name, open }) => {
     const library = await open(), saved = [];
-    for (const [filename, bytes, kind] of [["Mittens.PET", petFixture(), "pet"],
+    for (const [filename, bytes, kind] of [[ADOPTION_NAMES.adopted + ".PET", petFixture(), "pet"],
       ["Tabby.cat", breedFixture(), "cat"], ["Scottie.dog", breedFixture(1), "dog"]]) {
       const result = await library.importFile(new File([bytes], filename));
       equal(result.duplicate, false);

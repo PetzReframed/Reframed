@@ -45,3 +45,18 @@ def load_native_fixtures(page,fixtures=FIXTURES):
     """Imports the fixture module where the Application runs, before a check
     blocks the network (a worker exists only once the game has started)."""
     native(page,'()=>true',fixtures=fixtures)
+
+CERTIFICATE='[role=dialog][data-native-dialog-id="235"]'
+
+def answer_certificates(page,wait_ms=0):
+    """Presses OK on the Happy Pet Certificate (dialog 235) while one is up, as a player does, waiting up to wait_ms
+    for the first. A built pet aged 50 or more earns it on its first update outside the Adoption Center, and the
+    dialog is modal: the room takes no input until it is answered. Returns how many were answered."""
+    ok=page.locator(CERTIFICATE+' [data-native-control-id="1"]');answered=0
+    if wait_ms:
+        try:ok.first.wait_for(state='visible',timeout=wait_ms)
+        except Exception:return 0
+    while ok.count() and ok.first.is_visible() and ok.first.is_enabled():
+        ok.first.click();answered+=1
+        page.wait_for_function("()=>!document.querySelector('[data-native-dialog-id=\"235\"]')",timeout=30000)
+    return answered

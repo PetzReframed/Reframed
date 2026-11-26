@@ -21,14 +21,30 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel
-from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.built_pets import newborn_names
 
 ROOT=Path(__file__).parents[2]
 FIXTURE='/tests/petz/native-browser-family-fixture.js'
 STATE='(R,C)=>C.inspectFamily(R)'
+# The family inputs in local/browser-family-input, by what writes them: the pregnancy (pregnancy.json and the mother's
+# file) by `node --test tests/petz/prepare_native_family_browser.test.mjs`; the exported family (family.json and
+# native-family.pet, which --duplicate-independence, check_browser_petz_family_tree.py and the Nursery checks read) by
+# this check with --export-family.
+FAMILY_INPUTS={'pregnancy.json':'node --test tests/petz/prepare_native_family_browser.test.mjs',
+               'family.json':'python -m tests.petz.check_browser_native_family --runtime main --export-family',
+               'native-family.pet':'python -m tests.petz.check_browser_native_family --runtime main --export-family'}
+
+def family_input(name):
+ """A family input file; missing, the check stops with one sentence naming the command that writes it."""
+ path=ROOT/'local/browser-family-input'/name
+ if not path.is_file():raise SystemExit(f'{path} is missing: run {FAMILY_INPUTS[name]} first.')
+ return path
 
 def run(browser,origin,runtime,clock,metadata,independence=False,export_family=False):
- originals={n:hashlib.sha256(fixture_pet_path(n).read_bytes()).hexdigest() for n in ('Jeep','Pouncer')}
+ # The mother is the built female cat of prepare_native_family_browser.test.mjs (pregnancy.json names her); her
+ # newborns get the names of newborn_names(), in order.
+ mother=metadata['name'];source=ROOT/'local/browser-family-input'/(mother+'.pet');kits=newborn_names()[:metadata['offspringCount']]
+ originals={str(source):hashlib.sha256(source.read_bytes()).hexdigest()}
  context=browser.new_context(viewport={'width':1200,'height':900});out={'runtime':runtime,'initial':metadata,'platformUnixMilliseconds':clock[0]}
  try:
   page=context.new_page();errors=[];dialogs=[]
@@ -52,11 +68,17 @@ def run(browser,origin,runtime,clock,metadata,independence=False,export_family=F
    if identity=='186':
     dialogs.append(identity);print(json.dumps({'stage':'family-independence-dialog','id':identity,'text':node.inner_text()}),flush=True)
     node.locator('[data-native-control-id="1"]').click();return True
+   if identity=='235':
+    # The Happy Pet Certificate, as the original shows it: the mother, built at 45, is 51 after the next calendar
+    # day's start-up ageing (+6, 4d93d0); with her owner text she earns it on her first update outside the Adoption
+    # Center (PetSprite::RunUpdate 4d2eaa..4d2f12). A player presses OK.
+    dialogs.append(identity);print(json.dumps({'stage':'family-certificate-dialog','id':identity,'text':node.inner_text()}),flush=True)
+    node.locator('[data-native-control-id="1"]').click();return True
    if identity=='188':
     controls=('1197','1393','1394','1395')
-    for i,key in enumerate(controls[:metadata['offspringCount']]):node.locator(f'[data-native-control-id="{key}"]').fill(f'JeepKit{i+1}')
+    for i,key in enumerate(controls[:metadata['offspringCount']]):node.locator(f'[data-native-control-id="{key}"]').fill(kits[i])
     node.locator('[data-native-control-id="1198"]').fill('BrowserFamily')
-    dialogs.append(identity);print(json.dumps({'stage':'family-birth-dialog','id':identity,'names':[f'JeepKit{i+1}' for i in range(metadata['offspringCount'])]}),flush=True)
+    dialogs.append(identity);print(json.dumps({'stage':'family-birth-dialog','id':identity,'names':kits}),flush=True)
     node.locator('[data-native-control-id="1"]').click();return True
    if identity not in ('2006','2007'):
     raise AssertionError({'stage':'new-family-dialog','id':identity,'text':node.inner_text(),'controls':node.locator('[data-native-control-id]').evaluate_all('(nodes)=>nodes.map(n=>({id:n.dataset.nativeControlId,text:n.textContent,disabled:n.disabled}))')})
@@ -92,7 +114,7 @@ def run(browser,origin,runtime,clock,metadata,independence=False,export_family=F
   def reload():
    page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");start()
   page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
-  page.locator('input[type=file]').set_input_files(str(ROOT/'local/browser-family-input/Jeep.pet'))
+  page.locator('input[type=file]').set_input_files(str(source))
   page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
   start();assert ('worker' if application_worker(page) else 'main')==runtime
   out['startup']=nat(STATE);print(json.dumps({'stage':'family-startup','state':out['startup']}),flush=True)
@@ -105,8 +127,8 @@ def run(browser,origin,runtime,clock,metadata,independence=False,export_family=F
   reload();out['calendarStartup']=nat(STATE)
   print(json.dumps({'stage':'family-next-day','state':out['calendarStartup']}),flush=True)
   if native(page,AREA) not in ('Family Room','Nursery'):travel(page,poll,lambda:page.evaluate(SNAPSHOT)['tick'],'global66aacc',0x3c90,'Family Room')
-  admit('Jeep')
-  poll('(R,C,G,n)=>{const s=C.inspectFamily(R),m=s.rows.find(r=>r.name===\'Jeep\');return m&&!m.pregnant&&m.children.length===n&&s.scene===\'Nursery\';}',metadata['offspringCount'],where='native',timeout=60,progress=True)
+  admit(mother)
+  poll('(R,C,G,{n,name})=>{const s=C.inspectFamily(R),m=s.rows.find(r=>r.name===name);return m&&!m.pregnant&&m.children.length===n&&s.scene===\'Nursery\';}',{'n':metadata['offspringCount'],'name':mother},where='native',timeout=60,progress=True)
   out['birth']=nat(STATE);print(json.dumps({'stage':'family-birth','state':out['birth']}),flush=True)
   save_and_stop()
   out['saved']=nat('(R,C)=>C.durableFamily(R)');out['beforeReload']=nat(STATE)
@@ -115,15 +137,15 @@ def run(browser,origin,runtime,clock,metadata,independence=False,export_family=F
   out['restoredAtAdmission']=nat(STATE)
   baseline=out['restoredAtAdmission'];poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',baseline['tick']+20)
   out['reloaded']=nat(STATE);out['reloadedFiles']=nat('(R,C)=>C.durableFamily(R)')
-  live=[a for a in out['reloaded']['actors'] if not a['preview']];liveMother=next(a for a in live if a['name']=='Jeep')
+  live=[a for a in out['reloaded']['actors'] if not a['preview']];liveMother=next(a for a in live if a['name']==mother)
   assert len(live)==metadata['offspringCount']+1 and out['reloaded']['scene']=='Nursery',out
-  for child in (a for a in live if a['name']!='Jeep'):
+  for child in (a for a in live if a['name']!=mother):
    previous=next(a for a in baseline['actors'] if a['name']==child['name'])
    assert child['dependent']==1 and child['mother']==liveMother['id'] and child['petUpdates']>=previous['petUpdates']+20,out
   assert out['reloaded']['stack']=={'frames':0,'bytes':0},out
   print(json.dumps({'stage':'family-reloaded','state':out['reloaded'],'files':out['reloadedFiles']}),flush=True)
   assert out['reloadedFiles']==out['saved'],out
-  prior=next(r for r in out['beforeReload']['rows'] if r['name']=='Jeep');restored=next(r for r in out['reloaded']['rows'] if r['name']=='Jeep')
+  prior=next(r for r in out['beforeReload']['rows'] if r['name']==mother);restored=next(r for r in out['reloaded']['rows'] if r['name']==mother)
   assert restored['guid']==prior['guid'],out
   seen=set();restored_ids=[]
   for before,after in zip(prior['children'],restored['children']):
@@ -142,7 +164,7 @@ def run(browser,origin,runtime,clock,metadata,independence=False,export_family=F
   assert len(set(restored_ids))==len(restored_ids),out
   assert len(restored['children'])==metadata['offspringCount'] and not restored['pregnant'],out
   if export_family:
-   exported=nat('(R,C)=>C.exportFamilyFile()');data=base64.b64decode(exported.pop('base64'));assert hashlib.sha256(data).hexdigest()==exported['id']
+   exported=nat('(R,C,G,name)=>C.exportFamilyFile(name)',mother+'.pet');data=base64.b64decode(exported.pop('base64'));assert hashlib.sha256(data).hexdigest()==exported['id']
    destination=ROOT/'local/browser-family-input';(destination/'native-family.pet').write_bytes(data)
    (destination/'family.json').write_text(json.dumps({'scope':'Unchanged native-generated family save; public import filename creates mother/child name collision','clock':clock[0],**exported,'pet':out['saved'][0]['pet']}))
    out['exportedFamily']={'bytes':len(data),**exported}
@@ -156,46 +178,48 @@ def run(browser,origin,runtime,clock,metadata,independence=False,export_family=F
     state=nat(STATE);files=nat('(R,C)=>C.durableFamily(R)')
     checkpoint={'day':day,'clock':clock[0],'state':state,'files':files};out['calendarLaunches'].append(checkpoint)
     print(json.dumps({'stage':'family-calendar-launch',**checkpoint}),flush=True)
-    children=[r for r in state['rows'] if r['name'].startswith('JeepKit')]
+    children=[r for r in state['rows'] if r['name'] in kits]
     assert len(children)==metadata['offspringCount'] and [r['age'] for r in children]==[day*3]*metadata['offspringCount'],out
     assert all(r['dependent']==(1 if day<4 else 0) for r in children),out
-   assert not next(r for r in state['rows'] if r['name']=='Jeep')['children'],out
+   assert not next(r for r in state['rows'] if r['name']==mother)['children'],out
    out['independenceRetirement']=state
    assert not [a for a in state['actors'] if not a['preview']],out
-   assert {f['name'] for f in files}=={'Jeep.pet','JeepKit1.pet','JeepKit2.pet'},out
+   assert {f['name'] for f in files}=={mother+'.pet',*(k+'.pet' for k in kits)},out
    assert all(f['pet']['dependent']==0 and not f['pet']['children'] for f in files),out
    if native(page,AREA)!='Family Room':travel(page,poll,lambda:page.evaluate(SNAPSHOT)['tick'],'global66ab54',0x3ca4,'Family Room')
-   admit('JeepKit1');admit('JeepKit2');baseline=nat(STATE);poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',baseline['tick']+20)
+   # The first two newborns (the Case has two door slots).
+   for kit in kits[:2]:admit(kit)
+   baseline=nat(STATE);poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',baseline['tick']+20)
    out['independentAdmitted']=nat(STATE)
-   assert {a['name'] for a in out['independentAdmitted']['actors'] if not a['preview']}=={'JeepKit1','JeepKit2'},out
+   assert {a['name'] for a in out['independentAdmitted']['actors'] if not a['preview']}==set(kits[:2]),out
    save_and_stop();out['independentSaved']=nat('(R,C)=>C.durableFamily(R)')
-   assert {f['name'] for f in out['independentSaved']}=={'Jeep.pet','JeepKit1.pet','JeepKit2.pet'},out
+   assert {f['name'] for f in out['independentSaved']}=={mother+'.pet',*(k+'.pet' for k in kits)},out
    assert all(f['pet']['dependent']==0 and not f['pet']['children'] for f in out['independentSaved']),out
    reload();out['independentReloadedFiles']=nat('(R,C)=>C.durableFamily(R)')
    assert out['independentReloadedFiles']==out['independentSaved'],out
-   admit('JeepKit1');baseline=nat(STATE);poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',baseline['tick']+20)
+   admit(kits[0]);baseline=nat(STATE);poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',baseline['tick']+20)
    out['independentReloaded']=nat(STATE)
-   first=next(a for a in out['independentReloaded']['actors'] if a['name']=='JeepKit1' and not a['preview'])
+   first=next(a for a in out['independentReloaded']['actors'] if a['name']==kits[0] and not a['preview'])
    assert first['dependent']==0 and first['age']==12 and first['mother']==-1,out
    assert out['independentReloaded']['stack']=={'frames':0,'bytes':0},out
    print(json.dumps({'stage':'family-independence-persistence','state':out['independentReloaded'],'files':out['independentReloadedFiles']}),flush=True)
-  for n,digest in originals.items():assert hashlib.sha256(fixture_pet_path(n).read_bytes()).hexdigest()==digest
+  for n,digest in originals.items():assert hashlib.sha256(Path(n).read_bytes()).hexdigest()==digest
   out['originalsUnchanged']=True;out['dialogs']=dialogs;return out
  finally:context.close()
 
 def main():
  parser=argparse.ArgumentParser(description=__doc__.split('\n\n')[0]);parser.add_argument('--runtime',choices=['worker','main'],default='worker');parser.add_argument('--independence',action='store_true');parser.add_argument('--export-family',action='store_true');parser.add_argument('--duplicate-independence',action='store_true');args=parser.parse_args()
- metadata=json.loads((ROOT/'local/browser-family-input/pregnancy.json').read_text());clock=[(metadata['conceptionTime']+172801)*1000]
+ metadata=json.loads(family_input('pregnancy.json').read_text());clock=[(metadata['conceptionTime']+172801)*1000]
  if args.duplicate_independence:
   from tests.petz.check_browser_native_family_duplicate import run_duplicate
-  metadata=json.loads((ROOT/'local/browser-family-input/family.json').read_text());clock=[metadata['clock']]
+  metadata=json.loads(family_input('family.json').read_text());clock=[metadata['clock']]
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False})
  class Handler(base):
   def log_message(self,*args):pass
   def do_GET(self):
    path=urlsplit(self.path).path;body=None
-   if path=='/petz/browser-native-application.js':body=("import {createBrowserNativeApplication as create} from '/browser-native-family-production.js';\nexport function createBrowserNativeApplication(options){return create({...options,unixMilliseconds:()=>"+str(clock[0])+"});}\n").encode()
-   elif path=='/browser-native-family-production.js':body=(ROOT/'web/petz/browser-native-application.js').read_bytes()
+   if path=='/petz/browser-native-application.js':body=("import {createBrowserNativeApplication as create} from '/petz/browser-native-family-production.js';\nexport function createBrowserNativeApplication(options){return create({...options,unixMilliseconds:()=>"+str(clock[0])+"});}\n").encode()
+   elif path=='/petz/browser-native-family-production.js':body=(ROOT/'web/petz/browser-native-application.js').read_bytes()
    elif path==FIXTURE:body=(ROOT/'tests/petz/native-browser-family-fixture.js').read_bytes()
    if body is None:return super().do_GET()
    self.send_response(200);self.send_header('Content-Type','text/javascript; charset=utf-8');self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(body)

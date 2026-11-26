@@ -8,8 +8,8 @@ and to keep updating, reports the scene objects InitTempAlpo built, then
 returns to the Family Room through the Case's Go To button (Sprite_Case
 4e17a0 button 3).
 
---with-pet imports the saved test male cat (a read-only copy of the installed
-file), starts through the original Intro, admits it into the Family Room from
+--with-pet imports the test male cat built for the run (tests/petz/built_pets.py),
+starts through the original Intro, admits it into the Family Room from
 the Case and travels with it. A home scene's +40 answers true (4cfdb0), so
 RealGoToArea's MovePetz (+84) must move the cat into the scene, and MovePetz in
 the Family Room must bring it back.
@@ -51,7 +51,7 @@ from server.petz.import_assets import load_project_assets, ASSET_ROOT
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
 from tests.petz.native_case_admission_browser import admit_native_case_pet
-from tests.petz.check_browser_native_goto import SAVED_PET, PET, AREA, SNAPSHOT, ROWS, travel, press, arrive
+from tests.petz.check_browser_native_goto import built_cat, IS_CAT, PET, AREA, SNAPSHOT, ROWS, travel, press, arrive
 
 # Kitchen: five Sprite_Cabn at +c6c, the sink at +c80, windows +c84/+c88, handles +c8c/+c90.
 OBJECTS = {'Kitchen': [0xc6c, 0xc70, 0xc74, 0xc78, 0xc7c, 0xc80, 0xc84, 0xc88, 0xc8c, 0xc90],
@@ -103,6 +103,7 @@ HOST = """async(R,C,G,link)=>{
 # After KillHostCharacter the host is marked for deletion (+6c(1) sets +1c8) and
 # Oberon frees it; reading a freed allocation throws.
 HOST_GONE = """(R,C,G)=>{const p=G.nativeSceneHost;try{return{freed:false,deleteFlag:p.execution.flag1c8&255};}catch(e){return{freed:/has not been freed/.test(e.message)};}}"""
+CAT_FILE = None  # with --with-pet: the file of the cat built for the run (tests/petz/built_pets.py), under --out
 VASES = [0x3c, 0x12c, 0xa0, 0x1cc]  # Arabia RunClicks 100016f0: CheckForMiniGameStart rectangle
 # Each mini-game scene's CheckForMiniGameStart rectangle (AsianTemple RunClicks 10002120: the monkey).
 # Beach InitTempAlpo (10002da0): the two clouds (+c94, +c98), the plane (+c9c) and the Ocean Wave
@@ -135,21 +136,21 @@ TOY_LINKS = {'Arabia': 0xc98, 'Fantasy Castle': 0xc8c, 'Beach': 0xc6c, 'South Se
 # South Seas InitTempAlpo (10001b00): the Sprite_Ship (+c8c, root 4640), which RunUpdate (100018d0)
 # starts on every tick, so it is hosted by the scene from the first update; its state +3c60.
 SOUTH_SEAS = """R=>{const w=R.owners.world,area=w.global66a820,s=area.fieldc8c;return{ship:s?{host:s.execution.field3b64===area,rva:s.execution.field0?.rva??null,state:s.execution.field3c60,rect:[s.execution.field140,s.execution.field144,s.execution.field148,s.execution.field14c]}:null};}"""
-# --hold-toy: the cat (3004) takes the first toy lying in the current scene that AttachSprite accepts
+# --hold-toy: the cat (the built test male cat) takes the first toy lying in the current scene that AttachSprite accepts
 # (the named module first when one is given).
 # DetachSprites' scene move goes through world.addNativeAttachmentToCurrentArea when it is set; the
 # check sets it to record which scene was current and whether Pet Area exit made the call, then does
 # the same move (addToCurrent, 4cdec0).
 HOLD = """async(R,C,G,prefer)=>{const {world,manager}=R.owners,area=world.global66a820,actors=manager.actors.slice(0,manager.actorCount).filter(Boolean);
  const {createNativePetPickupAttachment}=await import('/petz/native-pet-pickup-attachment.js'),{createNativeFrameConstraints}=await import('/petz/native-frame-constraints.js'),{createNativeSceneMembership}=await import('/petz/native-scene-membership.js');
- const pet=actors.find(a=>(a.execution.field3694&65535)===3004),table=pet.execution.field0,live=a=>{try{return a.execution.field3b64;}catch{return null;}},toys=actors.filter(a=>live(a)===area&&a.execution.field0?.module?.container?.startsWith('Toyz/')).sort((a,b)=>(b.execution.field0.module.container===prefer)-(a.execution.field0.module.container===prefer));
+ const pet=actors.find(a=>""" + IS_CAT + """(a)),table=pet.execution.field0,live=a=>{try{return a.execution.field3b64;}catch{return null;}},toys=actors.filter(a=>live(a)===area&&a.execution.field0?.module?.container?.startsWith('Toyz/')).sort((a,b)=>(b.execution.field0.module.container===prefer)-(a.execution.field0.module.container===prefer));
  for(const toy of toys){const ball=createNativeFrameConstraints(world).invoke(pet,table,0xe8,3,0);createNativePetPickupAttachment(world).invoke(pet,table,0x394,toy,ball,-1,0,1,0);
   if(pet.execution.field32fc===toy){G.nativeHeldToy=toy;G.nativeHeldToyDrops=[];
    world.addNativeAttachmentToCurrentArea=(oberon,sprite,index)=>{if(sprite===toy){const b=world.global66a820.field32a;G.nativeHeldToyDrops.push({current:String.fromCharCode(...b.slice(0,b.indexOf(0))),areaExit:/\\/native-pet-area-exit\\.js/.test(new Error().stack)});}return createNativeSceneMembership(world).addToCurrent(oberon,sprite,index);};
    return{module:toy.execution.field0.module.container,heldByPet:toy.execution.field3b64===pet.execution.field3430};}}
  return{module:null,toys:toys.map(a=>a.execution.field0.module.container)};}"""
 # Where the held toy is after the move: its Host (+3b64) and whether the cat still holds it (+100 = +32fc).
-HELD = """(R,C,G)=>{const {world,manager}=R.owners,toy=G.nativeHeldToy,drops=G.nativeHeldToyDrops;delete world.addNativeAttachmentToCurrentArea;pet=manager.actors.slice(0,manager.actorCount).find(a=>a&&(a.execution.field3694&65535)===3004);
+HELD = """(R,C,G)=>{const {world,manager}=R.owners,toy=G.nativeHeldToy,drops=G.nativeHeldToyDrops;delete world.addNativeAttachmentToCurrentArea;pet=manager.actors.slice(0,manager.actorCount).find(a=>a&&""" + IS_CAT + """(a));
  const petHolds=pet.execution.field32fc===null||pet.execution.field32fc===0?null:'held';
  try{const h=toy.execution.field3b64;let host=null;try{host=String.fromCharCode(...h.field32a.slice(0,h.field32a.indexOf(0)));}catch{host=h===pet.execution.field3430?'cat':'other';}
   return{freed:false,host,inCurrentArea:h===world.global66a820,deleteFlag:toy.execution.flag1c8&255,petHolds,drops};}
@@ -197,7 +198,7 @@ def run(browser, origin, runtime, scene, with_pet, screenshot=None, host=False, 
 
         tick = lambda: page.evaluate(SNAPSHOT)['tick']
         if with_pet:
-            page.locator('input[type=file]').set_input_files(SAVED_PET)
+            page.locator('input[type=file]').set_input_files(CAT_FILE)
             page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
             page.get_by_role('button', name='Run', exact=True).click()
             intro, until = [], time.monotonic() + 240
@@ -404,7 +405,10 @@ def main():
     parser.add_argument('--hold-toy', nargs='?', const=True, default=False, metavar='MODULE', help="with --with-pet: the cat holds a toy lying in each scene it leaves (MODULE, e.g. 'Toyz/Hermit Crab.toy', first when present); require the original outcome")
     parser.add_argument('--assets-dir', type=Path, default=ASSET_ROOT)
     parser.add_argument('--screenshot', type=Path, help='save a page screenshot taken in the scene')
+    parser.add_argument('--out', type=Path, default=Path(__file__).resolve().parents[2] / 'local' / 'scene-travel', help='with --with-pet: folder for the cat built for the run')
     args = parser.parse_args()
+    global CAT_FILE
+    if args.with_pet: CAT_FILE = built_cat(args.out)
     base = handler_for(load_project_assets(args.assets_dir), application_bundle_root=args.assets_dir / 'native-application', runtime_config={'hidden': [], 'disabled': [], 'skipPregame': not args.with_pet})
 
     class Handler(base):

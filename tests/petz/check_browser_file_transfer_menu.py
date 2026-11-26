@@ -7,10 +7,12 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import start
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.native_manual_close import GAME_FILE_MENU
-from tests.petz.check_browser_player_backup import STORES, STORE_PHOTO, PHOTO, STORAGE, SAVED_PET
+from tests.petz.check_browser_player_backup import STORES, STORE_PHOTO, PHOTO, STORAGE
+from tests.petz.check_browser_native_goto import built_cat
 from tests.petz.backup_window_download import press_download, download_button, UI
 
 ROOT=Path(__file__).parents[2]
+CAT_FILE=None  # the file (a Path) of the cat built for the run (tests/petz/built_pets.py); main() builds it
 # The Backup window as the page draws it: its status line; the Download button (tag, classes, disabled, width, height)
 # and its look; the drop-down (class, computed appearance); the window's rectangle; and how far the window's centre is
 # from the centre of the shown game area (the game area from the game view's top down, inside the browser window).
@@ -27,7 +29,8 @@ def wait_playing(page):
  page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
  page.wait_for_function("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}",timeout=240000)
 
-def run(browser, origin, runtime, out, with_editor=False):
+def run(browser, origin, runtime, out, with_editor=False, cat_file=None):
+ cat_file=Path(cat_file or CAT_FILE)  # a caller's built cat (check_browser_player_backup), else the one main() built
  result={'runtime':runtime};data=None
  def failure(stage):
   page.screenshot(path=str(out/(stage+'-failure.png')))
@@ -46,8 +49,8 @@ def run(browser, origin, runtime, out, with_editor=False):
   assert page.get_by_role('button',name='Restore',exact=True).count()==0
   # Existing storage boundary proof also covers playscenes, duplicate names,
   # rejected archives, exact bytes and signed file times.
-  result['storage']=page.evaluate(STORAGE,list(SAVED_PET.read_bytes()))
-  page.locator('input[type=file][accept=".pet"]').set_input_files(SAVED_PET)
+  result['storage']=page.evaluate(STORAGE,list(cat_file.read_bytes()))
+  page.locator('input[type=file][accept=".pet"]').set_input_files(cat_file)
   # The page shows its notices in the game's status box (createBrowserGameStatus): a visible role=status panel over the game area.
   page.locator('[data-game-status][role=status]').filter(has_text='Pet imported. Reload this page to make it available.').wait_for(state='visible',timeout=60000)
   saved_scene=None
@@ -67,7 +70,7 @@ def run(browser, origin, runtime, out, with_editor=False):
   downloaded,result['presses']=press_download(page,panel);data=Path(downloaded.path()).read_bytes();result['filename']=downloaded.suggested_filename
   assert page.evaluate(WINDOW)['download']==window['download'],'Download is the same button after the download'
   with zipfile.ZipFile(io.BytesIO(data)) as archive:
-   assert archive.read('Pets/'+SAVED_PET.name)==SAVED_PET.read_bytes()
+   assert archive.read('Pets/'+cat_file.name)==cat_file.read_bytes()
    assert archive.read('Photos/petz0.bmp')==PHOTO
    if with_editor:
     from tests.petz.check_browser_native_editor_save import NAME
@@ -122,7 +125,7 @@ def run(browser, origin, runtime, out, with_editor=False):
    page.wait_for_function('previous=>performance.timeOrigin!==previous',arg=previous_document,timeout=240000)
    wait_playing(page)
   restore();first=page.evaluate(STORES)
-  assert len(first['pets'])==1 and bytes(first['pets'][0]['bytes'])==SAVED_PET.read_bytes()
+  assert len(first['pets'])==1 and bytes(first['pets'][0]['bytes'])==cat_file.read_bytes()
   assert len(first['photos'])==1 and bytes(first['photos'][0]['bytes'])==PHOTO
   if with_editor:
    assert len(first['playscenes'])==1 and first['playscenes'][0]['bytes']==saved_scene
@@ -148,7 +151,8 @@ def run(browser, origin, runtime, out, with_editor=False):
  result['status']='passed';return result
 
 def main():
- parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');args=parser.parse_args();out=ROOT/'local/file-transfer-menu'/args.runtime;out.mkdir(parents=True,exist_ok=True)
+ parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--out',type=Path,default=ROOT/'local/file-transfer-menu',help='folder of the run (one per runtime), with the cat built for it');args=parser.parse_args();out=args.out/args.runtime;out.mkdir(parents=True,exist_ok=True)
+ global CAT_FILE;CAT_FILE=Path(built_cat(out))
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
  class Handler(base):
   def log_message(self,*args):pass

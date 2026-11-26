@@ -2,7 +2,7 @@
 
 The separate initial save changes only saved trait7 through the native writer.
 No running-pet state or RNG is forced; all post-start interaction uses real UI.
-The original Pouncer file is read-only and checked unchanged.
+The test male cat is built for the run (the fixture script frames its save); that input file is checked unchanged.
 """
 import argparse
 import hashlib
@@ -17,21 +17,22 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
-from tests.petz.check_browser_native_goto import SAVED_PET, AREA, SNAPSHOT, travel
+from tests.petz.check_browser_native_goto import IS_CAT, AREA, SNAPSHOT, travel
+from tests.petz.built_pets import names
 
 
 
 ROOT=Path(__file__).parents[2]
-INPUT_PET=str(ROOT/'local/runaway-input/Pouncer.pet')
-ADOPTED='C:\\Petz\\Adopted Petz\\Pouncer.pet'
-ARCHIVE='C:\\Petz\\RunAway Petz\\Pouncer.pet'
+# The input file the fixture script writes, and the cat's adopted and archived paths: named after the built test
+# male cat (tests/petz/test-pets.js); main() sets them.
+INPUT_PET=ADOPTED=ARCHIVE=NAME=None
 HEADS="""async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>({name:f.name,id:f.id,path:f.path,bytes:f.bytes.length,stat:f.stat}));}finally{store.close();}}"""
 MODAL="""R=>{const {world,heap}=R.owners,s=world.getShlGlobals(),b=heap.bytes(s,0x550,4);return{raw:new DataView(b.buffer,b.byteOffset,4).getInt32(0,true),kind:typeof s.field550,value:s.field550===null?null:String(s.field550),flag554:s.flag554,stack:heap.stackDiagnostics()};}"""
-REGISTRY="""async R=>{const {nativePetzInfoTraits}=await import('/petz/native-petz-info-storage.js'),{world,heap,manager}=R.owners,registry=world.getNativePetRegistry(),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));return{count:world.global66aa04,infoCount:world.global66aa14,rows:registry.descriptorRows().slice(0,world.global66aa04).map((r,i)=>{const p=registry.infoRows()[i].fieldc;return{name:text(r.field2),id:r.field0,limit:p.field28,trait7:nativePetzInfoTraits(p.field9b0.field0)[7].field4};}),actors:manager.actors.slice(0,manager.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004).map(a=>({id:a.execution.field3694,state:a.execution.field3d04}))};}"""
+REGISTRY="""async R=>{const {nativePetzInfoTraits}=await import('/petz/native-petz-info-storage.js'),{world,heap,manager}=R.owners,registry=world.getNativePetRegistry(),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));return{count:world.global66aa04,infoCount:world.global66aa14,rows:registry.descriptorRows().slice(0,world.global66aa04).map((r,i)=>{const p=registry.infoRows()[i].fieldc;return{name:text(r.field2),id:r.field0,limit:p.field28,trait7:nativePetzInfoTraits(p.field9b0.field0)[7].field4};}),actors:manager.actors.slice(0,manager.actorCount).filter(a=>a&&""" + IS_CAT + """(a)).map(a=>({id:a.execution.field3694,state:a.execution.field3d04}))};}"""
 SLOT="""R=>{const {world,heap,windows}=R.owners,actor=world.global66ab54,s=actor.execution,shell=world.getShlGlobals(),b=heap.bytes(actor,0x3c74,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();return{x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/client.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/client.clientHeight};}"""
 
 def run(browser, origin, runtime):
-    original_hash = hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest()
+    original_hash = hashlib.sha256(Path(INPUT_PET).read_bytes()).hexdigest()
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     try:
         page = context.new_page()
@@ -89,7 +90,7 @@ def run(browser, origin, runtime):
         out['runawayDialogResource']=native(page,'R=>Boolean(R.owners.world.findResourceA(R.owners.world.getShlGlobals().field518,180,5))')
         assert out['runawayDialogResource'],'Prepared production UI packet is missing original dialog180; rebuild native_application_bundle.'
         assert out['runtime']==runtime,out
-        before=native(page,REGISTRY);assert before['count']==1 and before['rows'][0]['name']=='Pouncer',before
+        before=native(page,REGISTRY);assert before['count']==1 and before['rows'][0]['name']==NAME,before
         assert before['rows'][0]['trait7']>=before['rows'][0]['limit'],before
         out['before']=before;out['beforeHeads']=page.evaluate(HEADS)
         assert len(out['beforeHeads'])==1 and out['beforeHeads'][0]['path']==ADOPTED,out
@@ -97,7 +98,7 @@ def run(browser, origin, runtime):
         slot=native(page,SLOT)
         page.mouse.move(slot['x'],slot['y']);page.mouse.down();ticks(2);page.mouse.up()
         poll("()=>document.querySelector('[data-native-popup=true]')!==null")
-        popup=page.locator('[data-native-popup=true]');command=popup.locator('[data-command-id="3004"]')
+        popup=page.locator('[data-native-popup=true]');command=popup.locator(f'[data-command-id="{before["rows"][0]["id"]&0xffff}"]')
         assert command.count()==1 and command.is_enabled(),popup.inner_text()
         print(json.dumps({'stage':'before-case-command','modal':native(page,MODAL)}),flush=True)
         command.click()
@@ -148,7 +149,7 @@ def run(browser, origin, runtime):
         assert out['reloadedRegistry']['count']==0 and out['reloadedRegistry']['infoCount']==0,out
         assert page.evaluate(HEADS)==out['afterHeads'],out
         assert not errors,errors
-        assert hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest()==original_hash
+        assert hashlib.sha256(Path(INPUT_PET).read_bytes()).hexdigest()==original_hash
         out['originalUnchanged']=True
         return out
     finally:
@@ -158,6 +159,7 @@ def run(browser, origin, runtime):
 def main():
     if not os.environ.get('PETZ_GAME_DIR'):raise SystemExit('Set PETZ_GAME_DIR to the original Petz 5 folder.')  # the fixture script reads its palette
     parser=argparse.ArgumentParser(description=__doc__.split('\n\n')[0]);parser.add_argument('--runtime',choices=['worker','main'],default='worker');args=parser.parse_args()
+    global INPUT_PET,ADOPTED,ARCHIVE,NAME;NAME=names()['maleCat'];INPUT_PET=str(ROOT/'local/runaway-input'/f'{NAME}.pet');ADOPTED=f'C:\\Petz\\Adopted Petz\\{NAME}.pet';ARCHIVE=f'C:\\Petz\\RunAway Petz\\{NAME}.pet'
     Path(INPUT_PET).parent.mkdir(parents=True,exist_ok=True)
     built=subprocess.run([str(ROOT/'.venv/Lib/site-packages/playwright/driver/node.exe'),str(ROOT/'tests/petz/native-runaway-save-fixture.mjs'),INPUT_PET],cwd=ROOT,check=True,capture_output=True,text=True)
     print(built.stdout.strip(),flush=True)

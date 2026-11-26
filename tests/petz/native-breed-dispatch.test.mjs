@@ -128,6 +128,19 @@ test('shared breed dispatch recognizes actual toy owners and reads each live sig
   }
 });
 
+// Each pet destructor stores its class's root table first (native-pet-destruction.js), so a pet in its destructor holds
+// PetSprite's, CatSprite's or DogSprite's. The shared bodies are those classes' own and run for it; a breed body does not.
+test('a pet in its destructor runs the shared bodies but no breed body', original, async () => {
+  const f = await fixture();
+  f.world.stackCommands = [{ argument_count: 1 }];
+  for (const address of [0x5b7e28, 0x5b88c0, 0x5b92d8]) {
+    const destroyed = { execution: { field0: { address } } };
+    assert.equal(f.world.getStackVerbOperandCount(destroyed, 0x40000000), 1);
+    assert.throws(() => f.world.getPetLnzFlag3e14(destroyed), /module-owned/);
+  }
+  assert.throws(() => f.world.getStackVerbOperandCount({ execution: { field0: { address: 0x5b5510 } } }, 0x40000000), /module-owned/);
+});
+
 test('startup stack services share live command descriptors and consume randomness only when evaluated', original, async () => {
   const f = await fixture(), stack = { words: [0x4000002f, -4, 12, 99], field98: 0 };
   f.world.stackCommands = [{ argument_count: 1 }];

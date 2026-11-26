@@ -35,7 +35,7 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import start, menu
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.petz.native_application_context import native, pair_cheat
-from tests.petz.built_pets import names
+from tests.petz.built_pets import names, newborn_names
 
 ROOT = Path(__file__).parents[2]
 OUT = ROOT / 'local' / 'pig-bunny' / 'browser'
@@ -250,7 +250,7 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
                 answered.append(identity)
                 for i, key in enumerate(('1197', '1393', '1394', '1395')):
                     field = node.locator(f'[data-native-control-id="{key}"]')
-                    if field.count() and field.is_enabled(): field.fill(f'{breed}Kit{i + 1}')
+                    if field.count() and field.is_enabled(): field.fill(newborn_names()[i])
                 node.locator('[data-native-control-id="1198"]').fill(f'{breed}Family'); node.locator('[data-native-control-id="1"]').click()
             elif identity in ('2006', '2007'):
                 for key in ('10001', '10002'):

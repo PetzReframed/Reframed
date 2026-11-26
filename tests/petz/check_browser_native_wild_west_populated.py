@@ -20,11 +20,12 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
 from tests.petz.check_browser_native_options import start
-from tests.petz.check_browser_native_goto import AREA,PET,travel,SAVED_PET
+from tests.petz.check_browser_native_goto import AREA,PET,travel,built_cat
 from tests.petz.check_browser_native_scene_travel import HOST,HOST_GONE
 from tests.petz.native_case_admission_browser import admit_native_case_pet
 from tests.petz.check_browser_native_wild_west_inventory import STATE,ORIGINAL
 from tests.petz.prepare_native_wild_west_candidate import module_overlays,served
+CAT_FILE=None  # the file of the cat built for the run (tests/petz/built_pets.py); main() builds it under --out
 
 HELD="""R=>{const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820,p=a.fieldc78;if(!p)return null;return{host:h.token(p),held:m.actors.slice(0,m.actorCount).filter(x=>x&&x.execution.field3c38===p).map(x=>({token:h.token(x),module:x.execution.field0?.module?.container??null,flags:x.execution.field39a8}))};}"""
 
@@ -60,12 +61,12 @@ def outfit(page):
     return host
 
 def run(browser,origin,runtime,updates,require_host):
-    petpath=Path(SAVED_PET);original=petpath.read_bytes();context=browser.new_context(viewport={'width':1200,'height':900})
+    petpath=Path(CAT_FILE);original=petpath.read_bytes();context=browser.new_context(viewport={'width':1200,'height':900})
     history=[]
     try:
         page,errors,poll,tick=start(context,origin,runtime)
         assert ('worker' if application_worker(page) else 'main')==runtime
-        page.locator('input[type=file]').set_input_files({'name':'Pouncer.pet','mimeType':'application/octet-stream','buffer':original})
+        page.locator('input[type=file]').set_input_files({'name':Path(CAT_FILE).name,'mimeType':'application/octet-stream','buffer':original})
         page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
         empty_closed=close(page,poll);assert not errors,errors;page.close()
         page,errors,poll,tick=start(context,origin,runtime)
@@ -122,9 +123,10 @@ def run(browser,origin,runtime,updates,require_host):
     finally:context.close()
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--bundle',type=Path,help='a prepared bundle folder; default: the shared bundle once it carries the candidate');parser.add_argument('--updates',type=int,default=1800);parser.add_argument('--require-host',action='store_true');args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--bundle',type=Path,help='a prepared bundle folder; default: the shared bundle once it carries the candidate');parser.add_argument('--updates',type=int,default=1800);parser.add_argument('--require-host',action='store_true');parser.add_argument('--out',type=Path,default=Path(__file__).resolve().parents[2]/'local'/'wild-west-populated',help='folder for the cat built for the run');args=parser.parse_args()
     if not 100<=args.updates<=10000:parser.error('--updates must be100..10000')
-    sources=[ORIGINAL,ORIGINAL.parent/'Resource/Area/Wild West.env',Path(SAVED_PET)];before={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
+    global CAT_FILE;CAT_FILE=built_cat(args.out)
+    sources=[ORIGINAL,ORIGINAL.parent/'Resource/Area/Wild West.env',Path(CAT_FILE)];before={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
     args.bundle,overlays=(args.bundle,module_overlays()) if args.bundle else served();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=args.bundle)
     class Handler(base):
         def log_message(self,*args):pass

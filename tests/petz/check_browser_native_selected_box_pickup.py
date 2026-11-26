@@ -38,8 +38,8 @@ def child(args):
  hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in files}
  served=observed_source();served18=observed_source(18);proof={'before':hashes(),'servedPickupSha256':hashlib.sha256(served).hexdigest(),'servedPickup18Sha256':hashlib.sha256(served18).hexdigest()};e={'status':'running','scope':__doc__,'budget':{'seconds':60,'updates':1200},'runtime':'worker'}
  def save(stage):e['stage']=stage;(out/'evidence.json').write_text(json.dumps(e,indent=2,default=str));(out/'provenance.json').write_text(json.dumps(proof,indent=2));print(stage,flush=True)
- # The family is four pets (the sow and her three piglets): the pet limit lets all of them out.
- base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'pigsBunnies':True,'fps':20,'maxPets':4})
+ # The Case keeps the original two slots: newborns come out with their mother (4d1590), not through a slot.
+ base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'pigsBunnies':True,'fps':20})
  class Handler(base):
   def log_message(self,*a):pass
   def do_GET(self):
@@ -55,7 +55,14 @@ def child(args):
    browser=pw.chromium.launch(channel='msedge',headless=True)
    try:
     soak.ADOPTED=PET.parent;save('startup');s=soak.Session(browser,f'http://127.0.0.1:{server.server_port}','worker',[PET.name],print);assert s.runtime=='worker'
-    current=native(s.page,AREA)
+    # A first start greets the player (First Time Run, Shell +1d): at the 20th update the game brings an adopted pet
+    # that is not a newborn to the Case's Door (4f2a30), here the sow. Her first update takes her family to the
+    # Nursery and brings out her newborns (4d1270, 4d1590) while she still waits behind the Door. Left there, she gives
+    # up and goes back into the Case with the newborn whose ID she holds (+4900, 4b7190), and in the Nursery the Case
+    # takes no pet out (4e17a0). The check lets that start play out and then, as a player can, goes to the Family
+    # Room, which puts the family away (the Nursery's HidePetz, 10002550), and takes the sow out there.
+    e['start']=native(s.page,OBS);s.poll("()=>entryModule.applicationSession.snapshot().application.tick>=40")
+    e['settled']=native(s.page,OBS);current=native(s.page,AREA);e['startArea']=current
     if current!='Family Room':travel(s.page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
     e['motherAdmission']=ready(s,NAME);s.rest();s.wait(20);e['initial']=ready_group(s,FAMILY);assert e['initial']['scene']=='Nursery'
     selected_pet=[p for p in e['initial']['logical']['pets'] if p['name']==NAME];assert len(selected_pet)==1

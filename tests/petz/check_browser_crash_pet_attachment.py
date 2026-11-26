@@ -9,7 +9,7 @@ from server.shared.crash_reports import CrashReportConfig
 from server.shared.server import PetzHTTPServer,handler_for
 
 def child(args):
- paths=[*(p for p in ROOT.joinpath('web').rglob('*') if p.is_file() and p.suffix in ('.js','.wasm','.json')),*ROOT.joinpath('server').rglob('*.py'),ROOT/'tests/petz/browser-file-library.test.js',Path(__file__).resolve()]
+ paths=[*(p for p in ROOT.joinpath('web').rglob('*') if p.is_file() and p.suffix in ('.js','.wasm','.json')),*ROOT.joinpath('server').rglob('*.py'),ROOT/'tests/petz/browser-file-library.test.js',ROOT/'tests/petz/test-pets.js',Path(__file__).resolve()]
  pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
  proof={'before':pins()};result={'status':'running'}
  try:
@@ -21,6 +21,7 @@ def child(args):
     def do_GET(self):
      if self.path=='/__fixture':return self.send_data(200,b'<!doctype html><body><div id="capture" style="width:64px;height:32px"><canvas width="64" height="32"></canvas></div>','text/html')
      if self.path=='/test-pet.js':return self.send_data(200,(ROOT/'tests/petz/browser-file-library.test.js').read_bytes(),'text/javascript')
+     if self.path=='/test-pets.js':return self.send_data(200,(ROOT/'tests/petz/test-pets.js').read_bytes(),'text/javascript')  # the fixture's import of the test pets' names
      return super().do_GET()
    server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
    try:

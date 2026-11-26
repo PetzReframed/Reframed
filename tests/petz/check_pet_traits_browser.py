@@ -1,15 +1,23 @@
-"""Saved traits, associations and native attitude projections from read-only pet snapshots."""
+"""Saved traits, associations and native attitude projections from read-only pet snapshots.
+
+The snapshots are the male dog and the male cat after each has lived with the female of its species
+(tests/petz/native-lived-in-pet-fixture.js, built through tests/petz/built_pets.py): the game's own updates give
+them an event history and learned associations (goal and sprite keys), which a newly adopted pet has not yet."""
 
 import json
 from struct import unpack_from
 
 from playwright.sync_api import expect, sync_playwright
 
-from tests.petz.fixture_pets import FIXTURE_PETS
+from tests.petz.built_pets import build_pets, test_pets_dir
 
 ROOT = "http://127.0.0.1:8000"
-PET_FILES = FIXTURE_PETS
-SAVED_GOAL_LABELS = {
+# The lived-in dog and cat, built once under the test pets' folder and taken again on later runs: {file name: Path}.
+PETS = {row['file'].name: row['file'] for row in build_pets(test_pets_dir() / 'lived-in', {'role': 'maleDog', 'lived': True},
+                                                           {'role': 'maleCat', 'lived': True}, reuse=True)}
+# The original's class names of some goals (Goal constructors): an independent check of the page's label table, which
+# names the learned goal keys below.
+KNOWN_GOAL_LABELS = {
     20000: "No specific goal", 20074: "GoalPropUsed", 20016: "GoalChewOnSprite",
     20004: "GoalAffectionToCursor", 20025: "GoalEat", 20034: "GoalGravityGame",
     20031: "GoalGiveGiftSolo", 20085: "GoalSharpenClawsOnSprite", 20106: "GoalWatchClouds",
@@ -114,8 +122,10 @@ with sync_playwright() as p:
     expect(page.locator("#association-registry-mode")).not_to_be_checked()
     expect(page.locator("#association-registry-index")).to_be_disabled()
     expect(page.locator("#association-registry-index option")).to_have_count(108)
-    for name in ("Chip.pet", "Jester.pet"):
-        data = (PET_FILES / name).read_bytes()
+    labels = {int(option.get_attribute("value")): option.text_content() for option in page.locator("#association-goal-codes option").all()}
+    assert all(labels[code] == label for code, label in KNOWN_GOAL_LABELS.items()), labels
+    for name, path in PETS.items():
+        data = path.read_bytes()
         page.locator("#pet-file").set_input_files({"name": name, "mimeType": "application/octet-stream", "buffer": data})
         expect(page.locator("#status")).to_contain_text("pet payload has not been inspected")
         page.locator("#pet-behavior-mode").check()
@@ -141,7 +151,7 @@ with sync_playwright() as p:
         matrix = matrix_reference(data, count_offset + 4 + 22 * 23, family)
         assert json.loads(page.locator("#pet-association-raw").text_content()) == matrix
         for key in matrix["goalKeys"]:
-            expect(page.locator("#pet-fields")).to_contain_text(f"{key['id']}: {SAVED_GOAL_LABELS[key['id']]}")
+            expect(page.locator("#pet-fields")).to_contain_text(f"{key['id']}: {labels[key['id']]}")
         codes = [key["id"] for key in matrix["goalKeys"]] + [32767]
         queries = [[code, target] for code in codes for target in [None, *matrix["spriteKeys"]]]
         actual = page.evaluate("""async ({matrix, queries}) => {
@@ -294,12 +304,12 @@ with sync_playwright() as p:
         expect(page.locator("#error")).to_be_hidden()
         page.locator("#pet-appearance-mode").uncheck()
         expect(page.locator("#status")).to_contain_text("pet payload has not been inspected")
-        assert data == (PET_FILES / name).read_bytes(), "Original save changed during inspection"
+        assert data == path.read_bytes(), "The pet file changed during inspection"
 
     for mode, reading in [("#pet-behavior-mode", "saved behavior"),
                           ("#pet-association-mode", "saved association inspection")]:
         page.locator("#pet-behavior-mode").uncheck()
-        page.locator("#pet-file").set_input_files(str(PET_FILES / "Chip.pet"))
+        page.locator("#pet-file").set_input_files(str(next(iter(PETS.values()))))  # the dog
         expect(page.locator("#status")).to_contain_text("pet payload has not been inspected")
         page.evaluate("""() => {
             const original = Blob.prototype.arrayBuffer;

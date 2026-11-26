@@ -8,6 +8,10 @@ import {createNativePetzInfoOwnedDestruction} from '../../web/petz/native-petz-i
 import {createBrowserCheatPets} from '../../web/petz/browser-cheat-pets.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {TEST_PETS} from './test-pets.js';
+// The pets are named by role (tests/petz/test-pets.js): the breeding pair, a young male cat, a female dog and a second
+// female cat (a young one here).
+const {maleCat:{name:MALE},femaleCat:{name:FEMALE},youngMaleCat:{name:YOUNG},femaleDog:{name:DOG},secondFemaleCat:{name:YOUNG_FEMALE}}=TEST_PETS;
 // Tools > Breed without the game's assets: the litters and sexes of one press, the mother rule, the window's
 // service, and the tool's refusals, which come before any native call. Kids made by the game's own routines, and
 // parents that are put away, are in browser-breed-tool-original.test.mjs.
@@ -38,8 +42,8 @@ test('the service gives the pets out and the room, runs a request at the boundar
  await f.api.apply({...pair,tree:'none'});assert.equal(f.calls[2].tree,'none');
 });
 test('a refusal travels as a code with its values; another error is thrown; a game that is busy or not running is said so',async()=>{
- const refused=service({breed:async()=>{throw Object.assign(Error('Breed: pregnant'),{breedCode:'pregnant',breedArgs:{name:'Mia'}});}});
- const state=await refused.api.apply(pair);assert.deepEqual(state.refused,{code:'pregnant',args:{name:'Mia'}});assert.equal(state.result,undefined);assert.equal(state.ready,true);
+ const refused=service({breed:async()=>{throw Object.assign(Error('Breed: pregnant'),{breedCode:'pregnant',breedArgs:{name:FEMALE}});}});
+ const state=await refused.api.apply(pair);assert.deepEqual(state.refused,{code:'pregnant',args:{name:FEMALE}});assert.equal(state.result,undefined);assert.equal(state.ready,true);
  await assert.rejects(service({breed:async()=>{throw Error('native failure');}}).api.apply(pair),/native failure/);
  const idle=service({state:{state:'initialized',phase:1}});assert.deepEqual(await idle.api.snapshot(),{ready:false,pets:[],room:{most:0,free:0}});assert.deepEqual((await idle.api.apply(pair)).refused,{code:'start',args:{}});assert.deepEqual(idle.calls,[]);
  const busy=service({busy:true});assert.deepEqual(await busy.api.apply(pair),{ready:false,busy:true,pets:[],room:{most:0,free:0}});assert.deepEqual(await busy.api.snapshot(),{ready:false,busy:true,pets:[],room:{most:0,free:0}});assert.deepEqual(busy.calls,[]);
@@ -100,25 +104,25 @@ function addPet(f,{id,name,female,age=60,table=0x5b88c0}){
 }
 const code=expected=>error=>{assert.equal(error.breedCode,expected);return true;};
 test('the tool lists the pets that are out and refuses, before any native call: no storage, a parent that left, one pet twice, two kinds, a mother who is pregnant or raising a litter',async()=>{
- const f=fixture(),tom=addPet(f,{id:3000,name:'Tom',female:false}),kit=addPet(f,{id:3001,name:'Kit',female:false,age:12}),dog=addPet(f,{id:3002,name:'Rex',female:true,table:0x5b92d8}),mia=addPet(f,{id:3003,name:'Mia',female:true}),zoe=addPet(f,{id:3004,name:'Zoe',female:true,age:3});
- assert.deepEqual(f.tool.snapshot(),{pets:[['Tom','cat',false,60],['Kit','cat',false,12],['Rex','dog',true,60],['Mia','cat',true,60],['Zoe','cat',true,3]].map(([name,species,female,age],i)=>({id:f.cheats.snapshot()[i].id,name,species,female,age,pregnant:false,raisingLitter:false,away:false})),room:{most:0,free:0}});
- const before=[tom,kit,dog,mia,zoe].map(pet=>Uint8Array.from(f.heap.bytes(pet.info))),ask=(firstId,secondId)=>f.tool.breed({firstId,secondId,count:1});
- await assert.rejects(createBrowserBreedTool(f.world,{live:f.cheats.live}).breed({firstId:tom.id(),secondId:mia.id(),count:1}),code('storage'));
- await assert.rejects(ask(tom.id(),'stale'),code('gone'));await assert.rejects(ask('stale',tom.id()),code('gone'));
- await assert.rejects(ask(tom.id(),tom.id()),code('same'));
- await assert.rejects(ask(tom.id(),dog.id()),code('kind'));await assert.rejects(ask(dog.id(),mia.id()),code('kind'));
+ const f=fixture(),male=addPet(f,{id:3000,name:MALE,female:false}),young=addPet(f,{id:3001,name:YOUNG,female:false,age:12}),dog=addPet(f,{id:3002,name:DOG,female:true,table:0x5b92d8}),female=addPet(f,{id:3003,name:FEMALE,female:true}),youngFemale=addPet(f,{id:3004,name:YOUNG_FEMALE,female:true,age:3});
+ assert.deepEqual(f.tool.snapshot(),{pets:[[MALE,'cat',false,60],[YOUNG,'cat',false,12],[DOG,'dog',true,60],[FEMALE,'cat',true,60],[YOUNG_FEMALE,'cat',true,3]].map(([name,species,female,age],i)=>({id:f.cheats.snapshot()[i].id,name,species,female,age,pregnant:false,raisingLitter:false,away:false})),room:{most:0,free:0}});
+ const before=[male,young,dog,female,youngFemale].map(pet=>Uint8Array.from(f.heap.bytes(pet.info))),ask=(firstId,secondId)=>f.tool.breed({firstId,secondId,count:1});
+ await assert.rejects(createBrowserBreedTool(f.world,{live:f.cheats.live}).breed({firstId:male.id(),secondId:female.id(),count:1}),code('storage'));
+ await assert.rejects(ask(male.id(),'stale'),code('gone'));await assert.rejects(ask('stale',male.id()),code('gone'));
+ await assert.rejects(ask(male.id(),male.id()),code('same'));
+ await assert.rejects(ask(male.id(),dog.id()),code('kind'));await assert.rejects(ask(dog.id(),female.id()),code('kind'));
  // The female is the mother whichever is chosen first; of two females the first.
- mia.info.field5bb90=f.alloc(4);
- for(const [first,second]of [[tom,mia],[mia,tom],[mia,zoe]])await assert.rejects(ask(first.id(),second.id()),error=>{assert.equal(error.breedCode,'pregnant');assert.deepEqual(error.breedArgs,{name:'Mia'});return true;});
- mia.info.field5bb90=0;mia.actor.execution.field4900=3009;
- await assert.rejects(ask(kit.id(),mia.id()),error=>{assert.equal(error.breedCode,'litter');assert.deepEqual(error.breedArgs,{name:'Mia'});return true;});
- mia.actor.execution.field4900=-1;
- assert.equal(f.drives,0);assert.deepEqual([tom,kit,dog,mia,zoe].map(pet=>Uint8Array.from(f.heap.bytes(pet.info))),before,'a refusal changes no pet');
+ female.info.field5bb90=f.alloc(4);
+ for(const [first,second]of [[male,female],[female,male],[female,youngFemale]])await assert.rejects(ask(first.id(),second.id()),error=>{assert.equal(error.breedCode,'pregnant');assert.deepEqual(error.breedArgs,{name:FEMALE});return true;});
+ female.info.field5bb90=0;female.actor.execution.field4900=3009;
+ await assert.rejects(ask(young.id(),female.id()),error=>{assert.equal(error.breedCode,'litter');assert.deepEqual(error.breedArgs,{name:FEMALE});return true;});
+ female.actor.execution.field4900=-1;
+ assert.equal(f.drives,0);assert.deepEqual([male,young,dog,female,youngFemale].map(pet=>Uint8Array.from(f.heap.bytes(pet.info))),before,'a refusal changes no pet');
 });
 test('same-sex, young and spayed pairs are not refused: they reach the game\'s own Mate',async()=>{
- const f=fixture(),tom=addPet(f,{id:3000,name:'Tom',female:false}),kit=addPet(f,{id:3001,name:'Kit',female:false,age:12}),mia=addPet(f,{id:3003,name:'Mia',female:true}),zoe=addPet(f,{id:3004,name:'Zoe',female:true,age:3});
- tom.info.flag5bbb1=1;zoe.info.field5bb90=f.alloc(4);
+ const f=fixture(),male=addPet(f,{id:3000,name:MALE,female:false}),young=addPet(f,{id:3001,name:YOUNG,female:false,age:12}),female=addPet(f,{id:3003,name:FEMALE,female:true}),youngFemale=addPet(f,{id:3004,name:YOUNG_FEMALE,female:true,age:3});
+ male.info.flag5bbb1=1;youngFemale.info.field5bb90=f.alloc(4);
  // This fixture has no native stack for Mate (57f1b0): reaching it is the proof that the tool's own checks passed.
- for(const [first,second]of [[tom,kit],[kit,tom],[tom,mia],[mia,zoe]])await assert.rejects(f.tool.breed({firstId:first.id(),secondId:second.id(),count:1}),error=>{assert.equal(error.breedCode,undefined);assert.match(error.message,/Native pet mating requires/);return true;});
+ for(const [first,second]of [[male,young],[young,male],[male,female],[female,youngFemale]])await assert.rejects(f.tool.breed({firstId:first.id(),secondId:second.id(),count:1}),error=>{assert.equal(error.breedCode,undefined);assert.match(error.message,/Native pet mating requires/);return true;});
  assert.equal(f.drives,0);
 });

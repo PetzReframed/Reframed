@@ -24,6 +24,12 @@ their world. The test also fails if a module builds such a name at run time,
 because then the name cannot be checked from the source. A missing provider
 only fails when the real page reaches that code path; component tests miss it
 because their fixtures install their own providers.
+The original-resource tests give their world a stand-in for each provider the
+page registers and the world lacks (`0xa5` bytes, sized by the last argument),
+from one list that
+`tests/petz/native-production-stack-names.mjs` reads from the page's source in
+both of its forms: the loops over lists of names and the providers given one by
+one.
 The startup suites cover native library preparation/cloning/cleanup, seed and
 breed selection, adult/juvenile loading, state-name ownership and added-ball
 copying. Original STBL bytes are exercised through the resource provider and

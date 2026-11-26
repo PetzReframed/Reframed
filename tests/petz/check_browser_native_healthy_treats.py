@@ -1,4 +1,4 @@
-"""Real Healthy Treats lesson for pinned Chip, with browser Save pets and reload.
+"""Real Healthy Treats lesson for the test male dog (built for the run), with browser Save pets and reload.
 
 Isolated browser profile and published resources. Real mouse input acquires the
 box/treat, shakes the cursor and drops the reward. Passive per-update reads
@@ -10,20 +10,22 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.built_pets import names, pet_files
 from tests.petz.native_application_context import native, application_worker
-from tests.petz.check_browser_native_goto import AREA, PET as CAT_PET, BUTTON, SNAPSHOT, travel
+from tests.petz.check_browser_native_goto import AREA, BUTTON, SNAPSHOT, travel, pet_reader
 from tests.petz.check_browser_native_options import menu,unlock_supported_toys
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
 from tests.petz.check_browser_native_flower_seeds import NAV
 from tests.petz.check_browser_native_hand_feeding import STATE as FEED_STATE, POINT, BOX as FEED_BOX
-from tests.petz.check_browser_native_carrying import ACTOR as CAT_ACTOR
+from tests.petz.check_browser_native_carrying import ACTOR as CAT_ACTOR, actor_finder
 from tests.petz.check_browser_native_calling import FLOOR
 
 ROOT=Path(__file__).parents[2]
 BOX='Toyz/Healthy Treat Box.toy'
-ACTOR=CAT_ACTOR.replace('===3004','>=3000&&(a.execution.field3694&65535)<4000')
-PET=CAT_PET.replace('===3004','>=3000&&(a.execution.field3694&65535)<4000')
+# The check's pet is the household's one pet, the male dog: any pet ID (3000..3999).
+ANY_PET='(a.execution.field3694&65535)>=3000&&(a.execution.field3694&65535)<4000'
+ACTOR=actor_finder(ANY_PET)
+PET=pet_reader(ANY_PET)
 STATE=FEED_STATE.replace(FEED_BOX,BOX).replace(CAT_ACTOR,ACTOR)
 TABLE="R=>{"+ACTOR+"if(!a)return null;const b=R.owners.heap.bytes(a.execution.field4b64,0x50,0x960),d=new DataView(b.buffer,b.byteOffset,b.length);return Array.from({length:120},(_,r)=>[0,4,8,12,16].map(o=>d.getInt32(r*20+o,true)));}"
 LESSON=r"""async R=>{const {createNativePetStateLocomotion}=await import('/petz/native-pet-state-locomotion.js'),{createNativePetRestoredAdmission}=await import('/petz/native-pet-restored-admission.js');"""+ACTOR+r"""
@@ -48,7 +50,7 @@ def waiting_for_gesture(c):
  return c['goal']==102 and c['plan']==103 and c['phase']==9 and c['session']==-1
 
 def run(browser,origin,runtime):
- source=fixture_pet_path('Chip');digest=hashlib.sha256(source.read_bytes()).hexdigest()
+ source=pet_files('maleDog')['maleDog'];digest=hashlib.sha256(source.read_bytes()).hexdigest()
  context=browser.new_context(viewport={'width':1200,'height':900});page=None
  try:
   page=context.new_page();errors=[]
@@ -82,7 +84,7 @@ def run(browser,origin,runtime):
      p=native(page,BUTTON,['global66ab54',0x3c74+slot*16,None]);page.mouse.move(p['x'],p['y']);page.mouse.down();wait(2);page.mouse.up()
      poll("()=>document.querySelector('[data-native-popup=true]')!==null")
      rows=page.evaluate("()=>[...document.querySelectorAll('[data-native-popup] [data-command-id]')].map(e=>({id:e.dataset.commandId,text:e.textContent,disabled:e.disabled}))")
-     choices=[r for r in rows if 'Chip' in r['text']];assert len(choices)==1,rows
+     choices=[r for r in rows if (names()['maleDog']) in r['text']];assert len(choices)==1,rows
      chosen=choices[0];print(json.dumps({'stage':'admit','choice':chosen}),flush=True)
      if chosen['disabled']:page.keyboard.press('Escape')
      else:page.locator(f'[data-native-popup] [data-command-id="{chosen["id"]}"]').click()

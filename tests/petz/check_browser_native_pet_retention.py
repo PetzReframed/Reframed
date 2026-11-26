@@ -10,7 +10,7 @@ HERE=Path(__file__).resolve().parent
 FIXTURES={'fixture.mjs': 'native-pet-retention-fixture.mjs', 'races.mjs': 'native-pet-retention-races.mjs', 'worker.mjs': 'native-pet-retention-worker.mjs', 'old-native-pet-storage.js': 'native-pet-storage-v1-reference.js'}
 INPUTS=[Path(__file__).resolve(),*(HERE/name for name in FIXTURES.values())]
 def child(a):
- paths=[*ROOT.joinpath('web').rglob('*.js'),*INPUTS,ROOT/'web/content/ui-en.json',ROOT/'tests/petz/browser-file-library.test.js'];pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in paths};proof={'before':pins()};result={'status':'running'}
+ paths=[*ROOT.joinpath('web').rglob('*.js'),*INPUTS,ROOT/'web/content/ui-en.json',ROOT/'tests/petz/browser-file-library.test.js',ROOT/'tests/petz/test-pets.js'];pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in paths};proof={'before':pins()};result={'status':'running'}
  class Handler(BaseHTTPRequestHandler):
   def log_message(self,*args):pass
   def do_GET(self):
@@ -19,7 +19,7 @@ def child(a):
    else:
     if path[1:] in FIXTURES:file=HERE/FIXTURES[path[1:]]
     elif path=='/content/ui-en.json':file=ROOT/'web/content/ui-en.json'
-    elif path=='/tests/petz/browser-file-library.test.js':file=ROOT/path[1:]
+    elif path in ('/tests/petz/browser-file-library.test.js','/tests/petz/test-pets.js'):file=ROOT/path[1:]
     elif path.startswith('/')and '..'not in path and path.endswith('.js'):file=ROOT/'web'/path[1:]
     if not file or not file.is_file():self.send_error(404);return
     data=file.read_bytes();mime='application/json'if file.suffix=='.json'else'text/javascript'

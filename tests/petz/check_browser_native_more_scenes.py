@@ -34,7 +34,7 @@ def expected(catalog,kind):
             ((not r['flags']&0x60 and r['name'].lower()!='nursery') if kind=='home' else (not r['flags']&0x20 and r['flags']&0x40))]
 
 
-def run(browser,origin,runtime,out):
+def run(browser,origin,runtime,out,fixture):
     context=browser.new_context(viewport={'width':1100,'height':800},service_workers='block')
     result={'runtime':runtime,'status':'running','scope':__doc__,'visits':[]}
     def save(stage,**values):
@@ -42,6 +42,9 @@ def run(browser,origin,runtime,out):
     page=None;errors=[];console=[]
     try:
         page,errors,poll,tick=start(context,origin,runtime)
+        # The platform fixture applies only if the page and the game's runtime loaded both replaced sources from the
+        # addresses they are served at; a source served under an address nothing asks for leaves the real work area.
+        assert fixture['requested']==set(fixture['served']),{'reason':'platform fixture sources not loaded',**fixture}
         page.on('console',lambda message:console.append({'type':message.type,'text':message.text}))
         assert ('worker' if application_worker(page) else 'main')==runtime
         def open_list(kind):
@@ -123,26 +126,28 @@ def run(browser,origin,runtime,out):
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['main','worker'],default='worker');p.add_argument('--evidence-prefix',required=True);args=p.parse_args();out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
     hashes=lambda:{str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((ROOT/'web').rglob('*.js'))}
-    replacements={'native-application-page.js':('viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})','viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:600})'),'browser-native-application.js':('canvas.height=desktop.bottom-desktop.top;','canvas.height=768;')}
+    # Paths under web/, which is also the address the game server gives each module (server/shared/server.py STATIC).
+    replacements={'petz/native-application-page.js':('viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})','viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:600})'),'petz/browser-native-application.js':('canvas.height=desktop.bottom-desktop.top;','canvas.height=768;')}
     served={}
     for name,(needle,replacement) in replacements.items():
-        source=(ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).read_text(encoding='utf-8');assert source.count(needle)==1,(name,source.count(needle))
+        source=(ROOT/'web'/name).read_text(encoding='utf-8');assert source.count(needle)==1,(name,source.count(needle))
         served['/'+name]=source.replace(needle,replacement).encode('utf-8')
+    fixture={'served':sorted(served),'requested':set()}
     proof={'platformFixture':{'physical':[1024,768],'workArea':[0,0,1024,600],'pageWorkspaceUnchanged':True,'servedHashes':{k:hashlib.sha256(v).hexdigest() for k,v in served.items()}},'before':hashes(),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'helpers':{n:hashlib.sha256((ROOT/'tests'/'petz'/n).read_bytes()).hexdigest() for n in ['check_browser_native_options.py','check_browser_native_goto.py','check_browser_native_family_mode_upgrade.py','native_application_context.py']}}
     (out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
     class Handler(base):
         def do_GET(self):
-            value=served.get(self.path.split('?')[0])
+            path=self.path.split('?')[0];value=served.get(path)
             if value is not None:
-                self.send_response(200);self.send_header('Content-Type','text/javascript; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(value)));self.end_headers();self.wfile.write(value);return
+                fixture['requested'].add(path);self.send_response(200);self.send_header('Content-Type','text/javascript; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(value)));self.end_headers();self.wfile.write(value);return
             super().do_GET()
         def log_message(self,*args):pass
     server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
         with sync_playwright() as p:
             browser=p.chromium.launch(channel='msedge',headless=True)
-            try:run(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,out)
+            try:run(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,out,fixture)
             finally:browser.close()
     finally:
         server.shutdown();server.server_close();proof['after']=hashes();proof['changedSource']=[k for k,v in proof['before'].items() if proof['after'].get(k)!=v];(out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')

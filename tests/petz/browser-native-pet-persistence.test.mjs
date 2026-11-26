@@ -2,9 +2,11 @@ import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../../
 import {createBrowserDirectoryWatchPlatform} from '../../web/petz/browser-directory-watch-platform.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createBrowserNativePetPersistence} from '../../web/petz/browser-native-pet-persistence.js';
-import {TEST_PETS} from './test-pets.js';
+import {TEST_PETS,LEGACY_NAMES} from './test-pets.js';
 // The stored pet is the test male cat: its file name, storage key, runaway names and short name come from its name.
 const NAME=TEST_PETS.maleCat.name,FILE=NAME+'.pet',KEY=FILE.toLowerCase();
+// Import From's files: a Petz 3 or Petz 4 pet (the test doe's name) copied in, a Petz II pet (the role petzII) written.
+const PETZ4=TEST_PETS.doe.name,PETZ2=LEGACY_NAMES.petzII;
 const prior={key:KEY,name:FILE,path:'C:\\Petz\\Adopted Petz\\'+FILE,id:'old',stat:{ctime:10,mtime:20},bytes:Uint8Array.of(1)};
 test('startup mounts each surrendered pet buffer directly and keeps public reads independent',async()=>{
  const filesystem=moveFilesystem(),bytes=Uint8Array.of(1,2,3);
@@ -149,20 +151,20 @@ test('Petz Profile Copy: save-file and file-copy intents wait for their page own
  await assert.rejects(p.save((function*(){yield {kind:'file-copy'};})()),/page owner/);await assert.rejects(p.save((function*(){yield {kind:'save-file'};})()),/page owner/);
 });
 test('Import From: open-file waits for the page picker; CopyFileA and the Petz II output place session files in Adopted Petz (ERROR_FILE_EXISTS when taken), never durable heads',async()=>{
- const fs=createBrowserRuntimeFilesystem({files:[{path:'C:\\Uploads\\Cotton.pet',bytes:Uint8Array.of(7,8)}],directories:['C:\\Petz','C:\\Petz\\Adopted Petz','C:\\Uploads'],currentDirectory:'C:\\Petz'});
+ const fs=createBrowserRuntimeFilesystem({files:[{path:`C:\\Uploads\\${PETZ4}.pet`,bytes:Uint8Array.of(7,8)}],directories:['C:\\Petz','C:\\Petz\\Adopted Petz','C:\\Uploads'],currentDirectory:'C:\\Petz'});
  const store={loadFiles:async()=>[prior],commit:async()=>assert.fail('older formats are not durable heads')};
  const p=await createBrowserNativePetPersistence({store,filesystem:fs,now:()=>50000}),seen=[],ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
  const result=await p.save((function*(){
   const path=yield {kind:'open-file',filter:'Petz 3 Files\0*.pet\0\0'};
   const exists=yield* p.hostServices.copyNativePetFileTask(ansi(path),ansi('C:\\Petz\\Adopted Petz\\'+FILE),1),existsError=fs.getLastError();
-  const copied=yield* p.hostServices.copyNativePetFileTask(ansi(path),ansi('C:\\Petz\\Adopted Petz\\Cotton.pet'),1);
+  const copied=yield* p.hostServices.copyNativePetFileTask(ansi(path),ansi(`C:\\Petz\\Adopted Petz\\${PETZ4}.pet`),1);
   const missing=yield* p.hostServices.copyNativePetFileTask(ansi('C:\\Uploads\\Absent.pet'),ansi('C:\\Petz\\Adopted Petz\\Absent.pet'),1),missingError=fs.getLastError();
-  const written=yield* p.hostServices.writeNativePetFileTask(ansi('C:\\Petz\\Adopted Petz\\Legacy.pet'),Uint8Array.of(9));
-  const outside=yield* p.hostServices.writeNativePetFileTask(ansi('C:\\Petz\\Legacy.pet'),Uint8Array.of(9)),outsideError=fs.getLastError();
+  const written=yield* p.hostServices.writeNativePetFileTask(ansi(`C:\\Petz\\Adopted Petz\\${PETZ2}.pet`),Uint8Array.of(9));
+  const outside=yield* p.hostServices.writeNativePetFileTask(ansi(`C:\\Petz\\${PETZ2}.pet`),Uint8Array.of(9)),outsideError=fs.getLastError();
   return[path,exists,existsError,copied,missing,missingError,written,outside,outsideError];
- })(),{resolveOpenFile:intent=>{seen.push(intent.kind);return 'C:\\Uploads\\Cotton.pet';}});
- assert.deepEqual(result,['C:\\Uploads\\Cotton.pet',0,0x50,1,0,2,1,0,5]);assert.deepEqual(seen,['open-file']);
- assert.deepEqual([...fs.fileBytes('C:\\Petz\\Adopted Petz\\Cotton.pet')],[7,8]);assert.deepEqual([...fs.fileBytes('C:\\Petz\\Adopted Petz\\Legacy.pet')],[9]);
+ })(),{resolveOpenFile:intent=>{seen.push(intent.kind);return `C:\\Uploads\\${PETZ4}.pet`;}});
+ assert.deepEqual(result,[`C:\\Uploads\\${PETZ4}.pet`,0,0x50,1,0,2,1,0,5]);assert.deepEqual(seen,['open-file']);
+ assert.deepEqual([...fs.fileBytes(`C:\\Petz\\Adopted Petz\\${PETZ4}.pet`)],[7,8]);assert.deepEqual([...fs.fileBytes(`C:\\Petz\\Adopted Petz\\${PETZ2}.pet`)],[9]);
  await assert.rejects(p.save((function*(){yield{kind:'open-file'};})()),/picker owner/);
 });
 

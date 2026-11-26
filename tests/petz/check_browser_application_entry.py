@@ -1,5 +1,6 @@
 """Page-entry ownership and real audio activation; runtime fidelity is tested separately."""
 from tests.petz.native_manual_save import save_petz
+from tests.petz.built_pets import names
 from pathlib import Path
 import hashlib,json,re
 from playwright.sync_api import sync_playwright
@@ -18,7 +19,7 @@ def main():
     path=request.request.url.removeprefix(ORIGIN).split('?',1)[0];requests.append(path)
     if path=='/':request.fulfill(content_type='text/html',body='<link rel="stylesheet" href="/petz/style.css"><body><p id="bootstrap-status" role="status">Loading</p><p id="old">Static markup</p><script type="module" src="/petz/app.js"></script></body>')
     elif path=='/petz/style.css':request.fulfill(content_type='text/css',body=(ROOT/'web'/'petz' / 'style.css').read_text('utf-8'))
-    elif path=='/tests/petz/browser-file-library.test.js':request.fulfill(content_type='text/javascript',body=(ROOT/path[1:]).read_text('utf-8'))
+    elif path in ('/tests/petz/browser-file-library.test.js','/tests/petz/test-pets.js'):request.fulfill(content_type='text/javascript',body=(ROOT/path[1:]).read_text('utf-8'))
     elif path=='/api/runtime-config':request.fulfill(content_type='application/json',body=json.dumps({'hidden':[],'disabled':[]}))
     # The stand-in application puts its menu bar in a stand-in main window, below the rows the page cuts off at the top of
     # the game (BROWSER_GAME_TOP: the real main window's border and caption strip), where the real menu bar is.
@@ -38,8 +39,9 @@ def main():
    assert abs((run['x']+run['width']/2)-(frame['x']+frame['width']/2))<2 and abs((run['y']+run['height']/2)-(frame['y']+26+(frame['height']-26)/2))<2,(frame,run)
    page.evaluate("()=>{window.loadingTexts=[];new MutationObserver(()=>{const text=document.querySelector('[aria-label=\"Petz game\"]+div [role=status]');if(text&&!text.hidden&&loadingTexts.at(-1)!==text.textContent)loadingTexts.push(text.textContent);}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true});}")
    fixture=bytes(page.evaluate("async()=>Array.from((await import('/tests/petz/browser-file-library.test.js')).petFixture())"))
-   page.locator('input[type=file]').set_input_files({'name':'Mittens.pet','mimeType':'application/octet-stream','buffer':fixture});page.get_by_role('status').filter(has_text='Pet imported.').wait_for()
-   page.locator('input[type=file]').set_input_files({'name':'Mittens.pet','mimeType':'application/octet-stream','buffer':fixture});page.get_by_role('alert').filter(has_text='already stored').wait_for()
+   pet_file=names()['adopted']+'.pet'  # the fixture pet's name (tests/petz/test-pets.js)
+   page.locator('input[type=file]').set_input_files({'name':pet_file,'mimeType':'application/octet-stream','buffer':fixture});page.get_by_role('status').filter(has_text='Pet imported.').wait_for()
+   page.locator('input[type=file]').set_input_files({'name':pet_file,'mimeType':'application/octet-stream','buffer':fixture});page.get_by_role('alert').filter(has_text='already stored').wait_for()
    page.get_by_role('button',name='Run').click();page.wait_for_function("window.entryEvents?.includes('started')")
    assert page.evaluate('entryEvents')==['prepared','initialized','started'];assert page.locator('#old').count()==0
    assert page.get_by_role('button',name='Run').is_hidden()

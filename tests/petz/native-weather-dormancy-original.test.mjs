@@ -7,7 +7,7 @@ import {createNativeOberonInitialization} from '../../web/petz/native-oberon-ini
 import {nativeWeatherParticleKind} from '../../web/petz/native-weather-particles.js';
 
 // Fast weather (port addition, native-weather-dormancy.js) against the original
-// path: the saved test male cat goes to the Back Yard, idles, has rain and snow
+// path: the built test male cat goes to the Back Yard, idles, has rain and snow
 // started through the weather controller's own bytes and makers and stopped by
 // switching Weather Effects off,
 // goes back to the Family Room and returns. The same script runs with the

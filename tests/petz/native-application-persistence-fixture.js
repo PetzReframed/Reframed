@@ -7,10 +7,14 @@ import {createNativePetzInfoDestruction} from '/petz/native-petz-info-destructio
 import {createNativePetSaveWriting} from '/petz/native-pet-save-writing.js';
 import {createNativePetSaveOutput} from '/petz/native-pet-save-output.js';
 import {createNativeLivePetSave} from '/petz/native-live-pet-save.js';
+import {TEST_PETS} from './test-pets.js';
+// The check's cat is the test male cat built for the run, found by its name (Pet +3696) and its file <name>.pet: a
+// built pet's ID is the one its adoption gave it.
+const NAME=TEST_PETS.maleCat.name,FILE=NAME+'.pet',isCat=a=>{try{const t=a.execution.field3696;return String.fromCharCode(...t.slice(0,t.indexOf(0)))===NAME;}catch{return false;}};
 const check=(condition,message)=>{if(!condition)throw Error(message);};
 export async function inspectApplicationPersistedPet(runtime){
- const {world,heap,manager}=runtime.owners,actors=manager.actors.slice(0,manager.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004&&!(a.execution.field39a8&0x200));check(actors.length===1,'one writable Pouncer');const actor=actors[0],info=actor.execution.field4b64;
- const store=await openBrowserNativePetStorage();let file;try{const files=await store.loadFiles();file=files.find(f=>f.name==='Pouncer.pet');check(file,'durable Pouncer filename');}finally{store.close();}
+ const {world,heap,manager}=runtime.owners,actors=manager.actors.slice(0,manager.actorCount).filter(a=>a&&isCat(a)&&!(a.execution.field39a8&0x200));check(actors.length===1,'one writable cat');const actor=actors[0],info=actor.execution.field4b64;
+ const store=await openBrowserNativePetStorage();let file;try{const files=await store.loadFiles();file=files.find(f=>f.name===FILE);check(file,'durable cat filename');}finally{store.close();}
  const before=JSON.stringify(heap.diagnostics()),frames=heap.stackDiagnostics().frames,loaded=constructNativePetzInfo(world.allocateNativePetConstruction(0x5bc88),world),header=world.allocateNativePetConstruction(0x430),input=createNativePetSaveInput(file.bytes),reader=Object.assign(Object.create(world),nativePetSaveInputHostServices);
  check(createNativePetSaveDeserialization(reader).read(input,header,loaded,false,new Uint8Array(1),new Uint8Array(1)),'native durable-file deserialization');check(input.position===file.bytes.length,'complete durable-file consumption');check(loaded.field48===info.field48,'live synchronization timestamp');
  const equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
@@ -33,9 +37,9 @@ export async function exerciseApplicationMouseContact(runtime){
 
 const encode=bytes=>btoa(Array.from(bytes,b=>String.fromCharCode(b)).join(''));
 // The stored pet file as the browser's store holds it; needs no running game.
-export async function readApplicationDurablePet(){const store=await openBrowserNativePetStorage();try{const file=(await store.loadFiles()).find(f=>f.name==='Pouncer.pet');check(file,'durable Pouncer filename');return{id:file.id,encoded:encode(file.bytes)};}finally{store.close();}}
+export async function readApplicationDurablePet(){const store=await openBrowserNativePetStorage();try{const file=(await store.loadFiles()).find(f=>f.name===FILE);check(file,'durable cat filename');return{id:file.id,encoded:encode(file.bytes)};}finally{store.close();}}
 // The pet file in the game's own file system: what its loader reads.
-export function readApplicationMountedPet(runtime){const bytes=runtime.owners.filesystem.fileBytes('C:\\Petz\\Adopted Petz\\Pouncer.pet');check(bytes,'mounted Pouncer file');return{tick:runtime.owners.world.getShlGlobals()?.field368??null,bytes:bytes.length,encoded:encode(bytes)};}
+export function readApplicationMountedPet(runtime){const bytes=runtime.owners.filesystem.fileBytes('C:\\Petz\\Adopted Petz\\'+FILE);check(bytes,'mounted cat file');return{tick:runtime.owners.world.getShlGlobals()?.field368??null,bytes:bytes.length,encoded:encode(bytes)};}
 // Observation only: the pet destructor's live save (57f770) through its world hook, running the same body.
 export function observeApplicationLivePetSaves(runtime,expectedActor){
  const {world,heap}=runtime.owners,saves=[];
@@ -54,14 +58,14 @@ export async function inspectApplicationDurableHeads(){const store=await openBro
 // Observation only: delegate each real update once, count only completed writable Pet Host+8 calls.
 export function observeApplicationPetUpdates(runtime){const {world}=runtime.owners,original=world.dispatchWorldSpriteUpdateTask,owners=new Set(),applicationTimes=[];let count=0,lastLive=null;
  const applicationTask=world.updateNativeApplication402f30Task??function*(...args){if(world.updateNativeApplication402f30!==undefined)return world.updateNativeApplication402f30.apply(world,args);return yield*createNativeApplicationUpdate(world).updateNativeApplication402f30Task(...args);};world.updateNativeApplication402f30Task=function*(...args){const start=performance.now(),iterator=applicationTask.apply(this,args);let suspended=false;const observed={next(value){const result=iterator.next(value);if(!result.done)suspended=true;return result;},throw:error=>iterator.throw(error),return:value=>iterator.return(value),[Symbol.iterator](){return this;}};const result=yield*observed;if(!suspended)applicationTimes.push(performance.now()-start);return result;};
- const timing=()=>{const warm=applicationTimes.slice(3).sort((a,b)=>a-b);return{completedUnsuspendedUpdates:applicationTimes.length,warmSamples:warm.length,medianMs:warm.length?warm[Math.floor(warm.length/2)]:null,p95Ms:warm.length?warm[Math.min(warm.length-1,Math.floor(warm.length*.95))]:null};};world.dispatchWorldSpriteUpdateTask=function*(actor,host,slot,...args){const selected=slot===8&&(actor.execution.field3694&65535)===3004&&!(actor.execution.field39a8&0x200),result=yield* original.call(this,actor,host,slot,...args);if(selected){count++;owners.add(actor);const s=actor.execution;lastLive={state:s.field3d04,departing:s.flag4b6c,rect:[s.field140,s.field144,s.field148,s.field14c]};}return result;};return{snapshot:()=>({count,ownerInstances:owners.size,lastLive,applicationTiming:timing()})};}
+ const timing=()=>{const warm=applicationTimes.slice(3).sort((a,b)=>a-b);return{completedUnsuspendedUpdates:applicationTimes.length,warmSamples:warm.length,medianMs:warm.length?warm[Math.floor(warm.length/2)]:null,p95Ms:warm.length?warm[Math.min(warm.length-1,Math.floor(warm.length*.95))]:null};};world.dispatchWorldSpriteUpdateTask=function*(actor,host,slot,...args){const selected=slot===8&&isCat(actor)&&!(actor.execution.field39a8&0x200),result=yield* original.call(this,actor,host,slot,...args);if(selected){count++;owners.add(actor);const s=actor.execution;lastLive={state:s.field3d04,departing:s.flag4b6c,rect:[s.field140,s.field144,s.field148,s.field14c]};}return result;};return{snapshot:()=>({count,ownerInstances:owners.size,lastLive,applicationTiming:timing()})};}
 
 
 // A departed actor has no live PetzInfo to compare; validate fresh native owners
 // and full byte consumption, then let the independent editor verify identity/CRC.
 export async function inspectApplicationDepartedPet(runtime){
  const {world,heap}=runtime.owners,store=await openBrowserNativePetStorage();let file;
- try{file=(await store.loadFiles()).find(f=>f.name==='Pouncer.pet');check(file,'departed durable Pouncer filename');}finally{store.close();}
+ try{file=(await store.loadFiles()).find(f=>f.name===FILE);check(file,'departed durable cat filename');}finally{store.close();}
  const before=JSON.stringify(heap.diagnostics()),frames=heap.stackDiagnostics().frames,loaded=constructNativePetzInfo(world.allocateNativePetConstruction(0x5bc88),world),header=world.allocateNativePetConstruction(0x430),input=createNativePetSaveInput(file.bytes),reader=Object.assign(Object.create(world),nativePetSaveInputHostServices);
  check(createNativePetSaveDeserialization(reader).read(input,header,loaded,false,new Uint8Array(1),new Uint8Array(1)),'departed-file native deserialization');check(input.position===file.bytes.length,'complete departed-file consumption');
  createNativePetzInfoDestruction(world).invoke(loaded,loaded.field0,0,1);world.freeNativePetConstruction(header);check(JSON.stringify(heap.diagnostics())===before&&heap.stackDiagnostics().frames===frames,'departed-file fresh owners balanced');

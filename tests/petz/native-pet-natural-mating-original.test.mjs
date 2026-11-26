@@ -1,44 +1,58 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {runSavedPetWorldOriginal,createNativeShellMessageWindow} from './native-saved-pet-world-runner.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 import {createNativeApplicationUpdate} from '../../web/petz/native-application-update.js';
 import {inspectPetAppearance} from '../../web/petz/pet-save.js';
-import {readFileSync,writeFileSync} from 'node:fs';
+import {writeFileSync} from 'node:fs';
+import {productionStackNames} from './native-production-stack-names.mjs';
 import {createNativeBannerSpriteConstruction} from '../../web/petz/native-banner-sprite-construction.js';
 import {createNativeAlpoIdAllocation} from '../../web/petz/native-alpo-id-allocation.js';
 import {createNativePetDestruction} from '../../web/petz/native-pet-destruction.js';
 import {snapshotNaturalPregnancy,readBackNaturalPregnancyWrite,restoreNaturalPregnancyAndDeliver} from './native-pet-natural-birth-fixture.js';
 
-// Production's automatic-stack name lists; each provider takes its size as the last argument.
-const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
-
-// Observation of naturally selected mating: the built test cat pair runs
+// Observation of naturally selected mating: a built test pair of one species runs
 // ordinary world updates while only platform time advances. No goal, plan,
 // relationship or trait is assigned. Each run then restores its actual
 // pregnancy write in a fresh world, advances platform time through birth, then
 // launches on four successive days through native offspring independence/readback.
-// The session launches one day after the saved one, so native launch-day aging
-// matures the male cat (age 27 -> 33); Pet+48c requires age >= 30 to conceive.
+// The session launches one day after the saved one; native launch-day aging adds 6 (the male cat 33 -> 39, the female
+// cat 45 -> 51, the dogs 51 -> 57); Pet+48c requires age >= 30 to conceive.
+// Mate needs a finished courtship: GoalMate::Filter (543020) asks both pets for relationship type 2 at level 4 toward
+// each other (RelationshipRange words 2, 3, 6 and 7, read by Pet+814 551d70). The built pets have not met. The
+// courtship steps (Pet+59c 52a630, mode 1) start the courtship at level 0 or raise it by one at every 1,680th update
+// of a pet except each 2,520th, so level 4 comes after 11,760 updates at the earliest. At each 2,520th update the
+// same routine (mode 0), at most once in 20 minutes of platform time, lowers levels 1 to 3 by one and clears levels 0
+// and 4. At the game's own 50 ms an update those 20 minutes are 24,000 updates, so a courtship holds level 4 from
+// update 11,760 or 13,440 until about 27,720, and the next courtships until about 52,920 and 78,120; 100 ms halves the
+// 20 minutes, which leaves level 4 a few thousand updates. GoalMate also refuses once the cursor has been idle for more
+// than 12,000 updates. Plan 52 mostly fails (one of the 27 episodes of the first cat and dog runs conceived), so the
+// defaults give three courtships: 80,000 updates at 50 ms, with the cursor moved every 600 updates. The run ends at
+// conception.
 // Opt-in long original-resource simulation. Set PETZ_NATURAL_MATING=1 to run it.
 const enabled=process.env.PETZ_NATURAL_MATING==='1';
+// A stop after many minutes is reported with the whole native call chain, not Node's ten frames.
+if(enabled)Error.stackTraceLimit=Math.max(Error.stackTraceLimit,100);
 // PETZ_NATURAL_MATING_PAIR_ONLY=1 deletes the startup fixture's cat (PetSprite deletion with its own save)
 // before the first observed update, so only the saved pair is in the world, as in a real two-pet session.
 const pairOnly=process.env.PETZ_NATURAL_MATING_PAIR_ONLY==='1';
 // PETZ_NATURAL_MATING_CURSOR_EVERY=N runs the application input prelude (402f30: GetCursorPos -> Shell +2f8/+2fc)
 // before every update, as production does, and moves the reported cursor 8 pixels right or back every N updates,
 // with no button down, so the CursorSprite update (4bae10) resets its idle counter (+3cbc) as a moving mouse does.
-const cursorEvery=Number(process.env.PETZ_NATURAL_MATING_CURSOR_EVERY??0);
-const updates=Number(process.env.PETZ_NATURAL_MATING_UPDATES??12000),stepMs=Number(process.env.PETZ_NATURAL_MATING_STEP_MS??100);
+// Default 600; 0 leaves the cursor idle.
+const cursorEvery=Number(process.env.PETZ_NATURAL_MATING_CURSOR_EVERY??600);
+const updates=Number(process.env.PETZ_NATURAL_MATING_UPDATES??80000),stepMs=Number(process.env.PETZ_NATURAL_MATING_STEP_MS??50);
 // primary: the male, companion: the female, test pets of one species by role (BUILT_PETS); companionDefinitionPath: her
 // breed file, which the birth's restored world names.
 async function observe(context,{primary,companion,constructBanner=false,allowMissingSounds=false,companionDefinitionPath=String.raw`\Resource\Catz\Siamese.cat`,continueThroughBirth=false}){let outcome=null,pregnancy=null;
  const primaryName=primary.name,companionName=companion.name;
  const filePattern=new RegExp(String.raw`^\\Adopted Petz\\(?:${primaryName}|${companionName})\.pet$`);
- await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,primaryPet:primary,companionPet:companion,launchDay:{currentMilliseconds:new Date(2026,9,26,12).getTime(),previousMilliseconds:new Date(2026,9,25,12).getTime()},afterLiveTicks:async owners=>{
+ // With the cats, the same launch ages the female cat to 51: her first update earns the Happy Pet Certificate, whose
+ // notice goes to the game's window (the female dog is built at 51 with the certificate).
+ await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,primaryPet:primary,companionPet:companion,createWindowHandle:createNativeShellMessageWindow,launchDay:{currentMilliseconds:new Date(2026,9,26,12).getTime(),previousMilliseconds:new Date(2026,9,25,12).getTime()},afterLiveTicks:async owners=>{
   const{world,heap,shell,filesystem,actor:father,companionActor:mother}=owners,info=mother.execution.field4b64;
   installNativeReproductionFixturePlatform(context,owners);
   // Unhandled-virtual boundaries report their slot; nothing tests these hooks for presence.

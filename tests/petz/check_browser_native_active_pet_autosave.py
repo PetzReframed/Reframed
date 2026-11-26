@@ -11,29 +11,29 @@ from tests.petz.native_application_context import native,application_worker
 from tests.petz.native_selected_box_helpers import ready,ready_group,capture_failure,OBS
 from tests.petz.check_browser_native_options import open_general,DIALOG
 from tests.petz.check_browser_native_goto import AREA,travel
-from tests.petz.fixture_pets import fixture_pet_path
-from tests.petz.native_case_admission_browser import admit_native_case_pet
+from tests.petz.built_pets import build_pets
+from tests.petz.native_case_admission_browser import admit_native_case_pet,CAT_ID
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_pig_environment import strict_close
 LOCAL=Path(__file__).resolve().parent
-PIGO_PATH=None  # --pigo PATH
 class Incomplete(Exception):pass
-def input_pet(name):
- path=PIGO_PATH if name=='Pigo'else fixture_pet_path(name)
- if name=='Pigo':assert hashlib.sha256(path.read_bytes()).hexdigest()=='219fb995d6682658a01fd9bf91e5ada720cb5f70ea24fea5fa8225c92e948e33','Original Pigo fixture changed'
- return path
+# The pets of each runtime, built through the port's adoption (tests/petz/built_pets.py) under --out/pets by the
+# watchdog parent and taken again by the child: the main thread's two cats, the female cat the active pet, and the
+# worker's sow with her litter of three by the boar (her file holds them), the family that comes out with her.
+PETS={'main':('maleCat','femaleCat'),'worker':({'role':'sow','litter':{'sire':'boar','size':3}},)}
+def built_pets(out,runtime,reuse=True):return build_pets(Path(out)/'pets',*PETS[runtime],reuse=reuse)
 HEADS="""async()=>{const{openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),s=await openBrowserNativePetStorage();try{return(await s.loadFiles()).map(f=>({name:f.name,id:f.id,stat:f.stat,encoded:btoa(Array.from(f.bytes,b=>String.fromCharCode(b)).join(''))}));}finally{s.close();}}"""
 ROSTER=r"""async R=>{const{isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');const{world:w,heap:h,manager:m}=R.owners,reg=w.getNativePetRegistry(),infos=reg.infoRows(),text=b=>String.fromCharCode(...b).split('\0')[0],pets=m.actors.slice(0,m.actorCount).filter(a=>a&&isNativeBreedVtable(a.execution.field0));return{tick:R.snapshot().tick,rows:reg.descriptorRows().map((r,i)=>{const info=infos[i]?.fieldc,live=pets.filter(a=>a.execution.field4b64===info&&!(a.execution.field39a8&512));return{name:text(r.field2),id:r.field0&65535,dependent:info?!!h.bytes(info,0x5bbb2,1)[0]:null,infoTimestamp:info?.field48??null,live:live.map(a=>({id:a.execution.field3694&65535,state:a.execution.field3d04,inArea:a.execution.field3b58?.fieldc===w.global66a820,saveable:a.execution.flag366a,inactive:a.execution.flag1c8&255,active:!(a.execution.flag1c8&255)&&a.execution.field3b58?.fieldc===w.global66a820}))};})};}"""
 class Session(soak.Session):
- def __init__(self,browser,origin,runtime,names):
+ def __init__(self,browser,origin,runtime,files):
   self.context=browser.new_context(viewport={'width':1200,'height':900});self.page=self.context.new_page();self.errors=[];self.notices=[];self.dialogs=[];self.log=print;self.limited=False
   self.page.on('pageerror',lambda e:self.errors.append(str(e)));self.page.on('console',lambda m:self.errors.append(m.text)if m.type=='error'and not m.text.startswith('Failed to load resource:')else None)
   self.page.goto(origin+('/?runtime=main'if runtime=='main'else'/'));self.modules()
-  for name in names:
-   self.page.locator('input[type=file]').set_input_files(str(input_pet(name)))
+  for path in files:
+   self.page.locator('input[type=file]').set_input_files(str(path))
    self.page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
    end=time.monotonic()+30
-   while not any(f['name']==name+'.pet'for f in self.page.evaluate(HEADS)):
+   while not any(f['name']==Path(path).name for f in self.page.evaluate(HEADS)):
     if time.monotonic()>end:raise AssertionError('Import not committed')
     self.page.wait_for_timeout(50)
   self.imported=self.page.evaluate(HEADS);self.start_game();self.runtime='worker'if application_worker(self.page)else'main';assert self.runtime==runtime
@@ -65,7 +65,8 @@ def public_autosave(s,enabled):
   s.page.wait_for_timeout(50)
  raise AssertionError({'publicAutosaveSettingTimeout':value})
 
-def setup_workload(s,runtime,record=lambda value:None):
+def setup_workload(s,runtime,pets,record=lambda value:None):
+ active=next(r for r in pets if r['role'] in ('femaleCat','sow'))  # the female cat, or the sow and her litter
  result={'before':native(s.page,OBS),'trace':[]}
  def checkpoint(stage):
   result['stage']=stage
@@ -77,8 +78,8 @@ def setup_workload(s,runtime,record=lambda value:None):
  if runtime=='worker':
   current=native(s.page,AREA)
   if current!='Family Room':travel(s.page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
-  checkpoint('before-mother-admission');result['motherAdmission']=ready(s,'Pigo');checkpoint('mother-admitted');s.rest();s.wait(20);checkpoint('before-family-readiness')
-  result['family']=ready_group(s,['Pigo','pig1','pig2','pig3'])
+  checkpoint('before-mother-admission');result['motherAdmission']=ready(s,active['name']);checkpoint('mother-admitted');s.rest();s.wait(20);checkpoint('before-family-readiness')
+  result['family']=ready_group(s,[active['name'],*active['litter']])
  else:
   current=native(s.page,AREA)
   if current!='Adoption Center':travel(s.page,s.poll,s.tick,'global66ab54',0x3ca4,'Adoption Center')
@@ -88,21 +89,21 @@ def setup_workload(s,runtime,record=lambda value:None):
   if door.get_attribute('aria-checked')!='true':door.click()
   s.page.locator(DIALOG+' [data-native-control-id="1"]').click();s.page.locator(DIALOG).wait_for(state='detached')
   result['doorLocked']=native(s.page,'R=>!!R.owners.world.getShlGlobals().flag3f2');assert result['doorLocked']
-  checkpoint('door-locked-before-admission');result['admission']=admit_native_case_pet(s.page,s.poll,3002);checkpoint('public-admission-returned');s.rest();end=time.monotonic()+30;nextRecord=0
+  checkpoint('door-locked-before-admission');result['admission']=admit_native_case_pet(s.page,s.poll,native(s.page,CAT_ID,active['name']));checkpoint('public-admission-returned');s.rest();end=time.monotonic()+30;nextRecord=0
   while time.monotonic()<end:
    s.check();current=native(s.page,OBS)
    if time.monotonic()>=nextRecord:checkpoint('awaiting-stable-resident');nextRecord=time.monotonic()+1
-   residents=[p for p in current['pets']if p['name']=='Jeep'and p['inArea']and p['state']not in(13,14,15,16)]
+   residents=[p for p in current['pets']if p['name']==active['name']and p['inArea']and p['state']not in(13,14,15,16)]
    if len(residents)==1:result['resident']=residents[0];break
    s.page.wait_for_timeout(100)
   else:raise AssertionError({'noStableSingletonAfterPublicDoorLock':current})
  result['after']=native(s.page,OBS)
  if runtime=='main':
-  rows=native(s.page,ROSTER)['rows'];assert [r['name'] for r in rows if any(p['active'] for p in r['live'])]==['Jeep'],rows
+  rows=native(s.page,ROSTER)['rows'];assert [r['name'] for r in rows if any(p['active'] for p in r['live'])]==[active['name']],rows
  checkpoint('setup-complete');return result
 
 def child(a):
- out=a.out;out.mkdir(parents=True,exist_ok=True);names=['Pigo']if a.runtime=='worker'else['Pouncer','Jeep'];files=[*(p for folder in['web/petz','web/shared','web/content','web/vendor','server/petz','server/shared','tests/petz','tests/shared']for p in(ROOT/folder).rglob('*')if p.is_file()and p.suffix in{'.js','.mjs','.json','.py','.wasm'}),Path(__file__),ROOT/'web/content/ui-en.json',ROOT/'web/petz/pet-save.js',ROOT/'tests/petz/native-logical-residency-fixture.mjs',*[input_pet(n)for n in names]]
+ out=a.out;out.mkdir(parents=True,exist_ok=True);pets=built_pets(out,a.runtime);files=[*(p for folder in['web/petz','web/shared','web/content','web/vendor','server/petz','server/shared','tests/petz','tests/shared']for p in(ROOT/folder).rglob('*')if p.is_file()and p.suffix in{'.js','.mjs','.json','.py','.wasm'}),Path(__file__),ROOT/'web/content/ui-en.json',ROOT/'web/petz/pet-save.js',ROOT/'tests/petz/native-logical-residency-fixture.mjs',*[r['file'] for r in pets]]
  hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in files};proof={'before':hashes()};e={'status':'running','runtime':a.runtime,'scope':__doc__};s=None
  def save(stage):e['stage']=stage;(out/'evidence.json').write_text(json.dumps(e,indent=2,default=str),encoding='utf8');(out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf8');print(stage,flush=True)
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'pigsBunnies':True,'fps':20})
@@ -117,9 +118,9 @@ def child(a):
   with sync_playwright()as pw:
    browser=pw.chromium.launch(channel='msedge',headless=True)
    try:
-    save('startup');s=Session(browser,f'http://127.0.0.1:{server.server_port}',a.runtime,names);e['imported']=s.imported
+    save('startup');s=Session(browser,f'http://127.0.0.1:{server.server_port}',a.runtime,[r['file'] for r in pets]);e['imported']=s.imported
     def record_setup(value):e['setup']=value;save('public-workload-setup')
-    e['setup']=setup_workload(s,a.runtime,record_setup)
+    e['setup']=setup_workload(s,a.runtime,pets,record_setup)
     e['beforeRoster']=native(s.page,ROSTER);rows=e['beforeRoster']['rows'];active=[r for r in rows if any(p['active'] for p in r['live'])and not r['dependent']];assert len(active)==1,rows
     active_name=active[0]['name']+'.pet';inactive=[r['name']+'.pet'for r in rows if not any(p['active'] for p in r['live'])and not r['dependent']]
     e['activeFile']=active_name;e['inactiveFiles']=inactive
@@ -163,7 +164,7 @@ def child(a):
     s.page.reload();s.limited=False;s.modules();e['afterAbruptReload']=s.page.evaluate(HEADS);assert e['afterAbruptReload']==e['committed']
     s.start_game();assert ('worker'if application_worker(s.page)else'main')==a.runtime
     def record_reload(value):e['reloadSetup']=value;save('public-reload-setup')
-    e['reloadSetup']=setup_workload(s,a.runtime,record_reload)
+    e['reloadSetup']=setup_workload(s,a.runtime,pets,record_reload)
     e['reloadEnabledAutosave']=public_autosave(s,True)
     e['reloadRoster']=native(s.page,ROSTER)
     assert {r['name']for r in e['reloadRoster']['rows']}=={r['name']for r in rows}
@@ -193,11 +194,11 @@ def child(a):
   save('terminal')
  return 0 if e['status']=='passed'else 2 if e['status']=='incomplete'else 1
 if __name__=='__main__':
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['main','worker'],required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--child',action='store_true');p.add_argument('--pigo',type=Path,required=True,help='Read-only original Pigo PET; required pinned SHA-256 remains enforced');a=p.parse_args();a.out=a.out.resolve();PIGO_PATH=a.pigo.resolve()
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['main','worker'],required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--child',action='store_true');a=p.parse_args();a.out=a.out.resolve()
  if a.child:raise SystemExit(child(a))
- a.out.mkdir(parents=True,exist_ok=False);started=time.monotonic()
+ a.out.mkdir(parents=True,exist_ok=False);built_pets(a.out,a.runtime,reuse=False);started=time.monotonic()  # the child takes the build again
  with(a.out/'run.log').open('wb')as log:
-  proc=subprocess.Popen([sys.executable,'-X','utf8',str(Path(__file__).resolve()),'--child','--runtime',a.runtime,'--out',str(a.out),'--pigo',str(PIGO_PATH)],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW);timed=False
+  proc=subprocess.Popen([sys.executable,'-X','utf8',str(Path(__file__).resolve()),'--child','--runtime',a.runtime,'--out',str(a.out)],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW);timed=False
   (a.out/'process.json').write_text(json.dumps({'pid':proc.pid,'watchdogSeconds':300}))
   try:code=proc.wait(timeout=300)
   except subprocess.TimeoutExpired:timed=True;subprocess.run(['taskkill','/PID',str(proc.pid),'/T','/F'],capture_output=True);code=proc.wait(timeout=30)

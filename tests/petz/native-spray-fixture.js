@@ -87,8 +87,8 @@ export async function sprayRig(owners,name,{inCase=false}={}){
  // Take a fresh bottle out of its row.
  const visible=rows().lastIndexOf(path)-Math.imul(kase.field3dfc,kase.field3de4);assert.ok(visible>=0&&visible<kase.field3e10,'the bottle row is visible');
  const bottles=new Set();let bottle,b;
- // A pet standing in front of the row takes the press (on the 2026-11-01 pin the saved
- // test male cat stops over the Case's last column and is petted instead), so the
+ // A pet standing in front of the row takes the press (the saved male cat the tests read
+ // before stopped over the Case's last column and was petted instead), so the
  // mouse waits away from the Case until the pet's rectangle leaves the row's centre.
  const covered=at=>{const r=rect();return at.x>=r.left&&at.x<r.right&&at.y>=r.top&&at.y<r.bottom;};
  function takeOut(label){

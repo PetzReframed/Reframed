@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {productionStackNames} from './native-production-stack-names.mjs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
@@ -13,9 +13,6 @@ import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-roo
 import {createNativeDownloadRegistry} from '../../web/petz/native-download-registry.js';
 import {createBorrowedNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
 import {createNativeFamilyRoomToyModulePlatform} from '../../web/petz/native-starter-toy-module-platform.js';
-
-// Production's automatic-stack name lists; each provider takes its size as the last argument.
-const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 
 // Food-bowl observation: a real Red Cat Food Bowl is placed in the Family Room
 // through Host::InitFillToyz and the built test male cat is made hungry through
@@ -116,7 +113,7 @@ test('a hungry built test male cat with a real food bowl in the Family Room',asy
 // at 1767 behind goals of priority 98 and 99 and runs from 2490. He then docks
 // through the same aligned BounceDock prediction and drinks at 2547 (State 37
 // with action 0x19d). A run of 2,000 updates ends before that.
-test('a hungry saved test male cat drinks from a real water bowl',async context=>{
+test('a hungry test male cat drinks from a real water bowl',async context=>{
  if(process.env.PETZ_BOWL_DRINK!=='1'){context.skip('Set PETZ_BOWL_DRINK=1 for the long drinking observation');return;}
  const outcome=await observeBowlEating(context,{fullness:0,bowlName:'White Water Bowl',updates:Number(process.env.PETZ_BOWL_DRINK_UPDATES??3000)});if(outcome===null)return;
  assert.equal(outcome.failure,null,'no native boundary during the drinking observation');
@@ -131,7 +128,7 @@ test('a hungry saved test male cat drinks from a real water bowl',async context=
 // automatic food search (Pet +4e0, adjective 7 != 14) offers it to goal23;
 // State 37 casts it to its SpriteDrinkable subobject and drinks (0x19d). The
 // first DoDrink empties it (3c6c = 1); IsMoreToDrink then ends the sip.
-test('a hungry saved test male cat drinks from a real Hearts Mug',async context=>{
+test('a hungry test male cat drinks from a real Hearts Mug',async context=>{
  if(process.env.PETZ_MUG_DRINK!=='1'){context.skip('Set PETZ_MUG_DRINK=1 for the mug drinking observation');return;}
  const outcome=await observeBowlEating(context,{fullness:0,bowlName:process.env.PETZ_MUG_NAME??'Hearts Mug',modules:/Mug/,updates:Number(process.env.PETZ_MUG_UPDATES??1000)});if(outcome===null)return;
  assert.equal(outcome.failure,null,'no native boundary during the mug observation');
@@ -139,9 +136,9 @@ test('a hungry saved test male cat drinks from a real Hearts Mug',async context=
  assert.equal(outcome.amount,1,'the first sip empties the mug');
 });
 // Opt-in: the Cheese is the only food. A hungry cat takes goal 23 for it, but
-// the saved test male cat does not like it (+4dc) and snubs it (Plan 86)
+// the saved male cat the test read before did not like it (+4dc) and snubbed it (Plan 86)
 // through 3,000 updates. The run would stop when an eaten cheese is freed.
-test('a hungry saved test male cat with a real Cheese',async context=>{
+test('a hungry test male cat with a real Cheese',async context=>{
  if(process.env.PETZ_CHEESE_EAT!=='1'){context.skip('Set PETZ_CHEESE_EAT=1 for the cheese observation');return;}
  const outcome=await observeBowlEating(context,{fullness:0,bowlName:'Cheese',modules:/Cheese/,consumable:true,updates:Number(process.env.PETZ_CHEESE_UPDATES??1000)});if(outcome===null)return;
  assert.equal(outcome.failure,null,'no native boundary during the cheese observation');

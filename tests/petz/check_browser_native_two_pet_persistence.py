@@ -9,13 +9,19 @@ from urllib.parse import urlsplit
 from tests.petz.peer_reinforcement_trace import snapshot_trace_modules
 from tests.petz.bounded_browser_probe import BoundedBrowserProbe
 from tests.petz.native_application_context import native,load_native_fixtures
-from tests.petz.fixture_pets import FIXTURE_PETS
+from tests.petz.built_pets import pet_rows, pet_id
 import sys
 # Native inspection runs where the Application runs (page or worker).
 TWO_PET='/tests/petz/native-two-pet-persistence-fixture.js'
 
-PETS=[{'id':3004,'filename':'Pouncer.pet'},{'id':3001,'filename':'Jester.pet'}]
+# The two cats, built together for the run (tests/petz/built_pets.py: their own IDs, 3000 and 3001, which a fresh
+# profile keeps); main() sets PETS.
+PETS=None
+def built_two_pets():
+ rows=pet_rows('maleCat','secondFemaleCat')
+ return [{'id':pet_id(rows[r]['file']),'filename':rows[r]['file'].name,'file':rows[r]['file']} for r in ('maleCat','secondFemaleCat')]
 def main():
+ global PETS;PETS=built_two_pets()
  ticks=int(os.environ.get('PETZ_TWO_PET_TICKS','30'));assert ticks>=10
  relationships=os.environ.get('PETZ_TWO_PET_RELATIONSHIP')=='1'
  relationship_seconds=int(os.environ.get('PETZ_TWO_PET_RELATIONSHIP_SECONDS','180'));assert relationship_seconds>0
@@ -24,7 +30,7 @@ def main():
  assert not (tracing and worker),'The reinforcement trace requires the main-thread runtime'
  trace_modules,trace_hash=snapshot_trace_modules() if tracing else ({},None)
  if tracing:print('Diagnostic-only reinforcement trace; wall-clock timing may differ. Module snapshot:',trace_hash,flush=True)
- originals={p['filename']:(FIXTURE_PETS/p['filename']).read_bytes() for p in PETS}
+ originals={p['filename']:p['file'].read_bytes() for p in PETS}
  base=handler_for(load_project_assets())
  class Handler(base):
   def log_message(self,*args):pass
@@ -59,15 +65,15 @@ def main():
      if not route.request.url.endswith('/icons/favicon-32.png'):offline.append(route.request.url)
      route.abort()
     def check():
-     # The saved female cat earns the Happy Pet Certificate (dialog 235) during the watch; while it is open the
-     # File menu is disabled.
+     # A pet of 50 or more without the Happy Pet Certificate earns it (dialog 235) on its first update out; while it is
+     # open the File menu is disabled. The built Calico female cat carries it already, so none is expected.
      certificate=page.locator('[role=dialog][data-native-dialog-id="235"] [data-native-control-id="1"]')
      if certificate.count() and certificate.is_enabled():certificate.click();page.wait_for_function("()=>!document.querySelector('[data-native-dialog-id=\"235\"]')",timeout=30000)
      flush_trace()
      failure=evaluate('()=>entryModule.applicationSession.snapshot().error?.stack??null')
      if errors or failure:
       print('Peer relationship observation:',json.dumps(nat('(R,C,G)=>G.peerRelationshipChanges?.()??null')),flush=True)
-      print('Failed peer progress:',json.dumps({'application':evaluate('()=>entryModule.applicationSession.snapshot().application'),'pets':nat('(R,C)=>R?C.inspectTwoPets(R,[3004,3001]):null')}),flush=True)
+      print('Failed peer progress:',json.dumps({'application':evaluate('()=>entryModule.applicationSession.snapshot().application'),'pets':nat('(R,C,G,ids)=>R?C.inspectTwoPets(R,ids):null',[p['id'] for p in PETS])}),flush=True)
       try:
        diagnostic=nat("""R=>{const {world,heap,windows,windowPlatform}=R.owners,a=world.global66a820,m=a.fieldc28,s=world.getShlGlobals(),word=(o,n)=>{const b=heap.bytes(o,n,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);},v=heap.readPointer(m,24);return{area:a.name??a.execution?.name,mapBytes:heap.bytes(m).length,map:[12,16,20].map(n=>word(m,n)),horizonBytes:heap.bytes(v).length,shell:[684,688,692,696].map(n=>word(s,n)),elementWidth:windows.windowElement(s.field540).style.width};}""")
        print('Failure geometry: '+json.dumps(diagnostic),flush=True)
@@ -85,7 +91,7 @@ def main():
      raise AssertionError('Timed out: '+expression+' '+json.dumps(evaluate('()=>entryModule.applicationSession.snapshot()')))
     def modules():
      evaluate("async()=>{window.entryModule=await import('/petz/app.js');window.twoPetChecks=await import('/tests/petz/native-two-pet-persistence-fixture.js');}")
-     if tracing:evaluate("async()=>{const {installPeerReinforcementTrace}=await import('/tests/petz/native-peer-reinforcement-trace.js');window.peerReinforcementTrace=installPeerReinforcementTrace({runtime:()=>entryModule.applicationSession.runtime});}")
+     if tracing:evaluate("async ids=>{const {installPeerReinforcementTrace}=await import('/tests/petz/native-peer-reinforcement-trace.js');window.peerReinforcementTrace=installPeerReinforcementTrace({runtime:()=>entryModule.applicationSession.runtime,ids});}",[p['id'] for p in PETS])
     def start():
      page.get_by_role('button',name='Run',exact=True).click();deadline=time.monotonic()+240;blocked=False;seen=[];last=None;territory_checked=False
      while time.monotonic()<deadline:
@@ -123,7 +129,7 @@ def main():
      print('Native Case admitted',pet['filename'],flush=True)
     response=page.goto(f'http://127.0.0.1:{server.server_port}/'+('' if worker else '?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','');modules()
     for pet in PETS:
-     page.locator('input[type=file]').set_input_files(str(FIXTURE_PETS/pet['filename']))
+     page.locator('input[type=file]').set_input_files(str(pet['file']))
      page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
      page.wait_for_function("async name=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).some(file=>file.name===name);}finally{store.close();}}",arg=pet['filename'],timeout=30000)
     start()
@@ -147,7 +153,7 @@ def main():
        poll('()=>entryModule.applicationSession.snapshot().application.stack.frames===0')
        for pet,state in zip(PETS,current):
         if not state['live']:admit(pet);readmissions.append(pet['id'])
-      if nat("(R,C,G,baseline)=>C.diffPeerRelationships(baseline,C.inspectPeerRelationships(R,[3004,3001])).length>0",peer_before):break
+      if nat("(R,C,G,{baseline,ids})=>C.diffPeerRelationships(baseline,C.inspectPeerRelationships(R,ids)).length>0",{'baseline':peer_before,'ids':[p['id'] for p in PETS]}):break
       page.wait_for_timeout(50)
      else:
       print('Completed pet updates at observation limit:',json.dumps(evaluate('()=>twoPetCounts()')),flush=True)
@@ -160,8 +166,8 @@ def main():
     if relationships:assert peer_changes['changes'],'No peer change observed during a completed native pet update'
     if relationships:assert nat('(R,C,G,[before,after,journal])=>C.persistentPeerRelationshipChanges(before,after,journal).length>0',[peer_before,peer_saved,peer_changes['changes']]),'No persistent relationship difference matches the latest completed-update observation'
     for pet in PETS:
-     record=nat('(R,C,G,pet)=>C.inspectApplicationPersistedPet(R,pet)',pet);encoded=record.pop('encoded');data=base64.b64decode(encoded);assert data!=originals[pet['filename']] and hashlib.sha256(data).hexdigest()==record['id'];record['encoded']=encoded;saved.append(record)
-     verify=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--input-type=module','-e',"import fs from 'node:fs';import * as p from './web/petz/pet-save.js';import assert from 'node:assert/strict';const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),old=new Uint8Array(fs.readFileSync(process.argv[1])),a=p.inspectPetHeader(b),o=p.inspectPetHeader(old);for(const k of ['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(a[k],o[k]);assert.equal(p.inspectPetAppearance(b).payloadChecksumVerified,true);p.inspectPetBehavior(b);p.inspectPetAssociations(b);",str(FIXTURE_PETS/pet['filename'])],input=encoded,text=True,capture_output=True);assert verify.returncode==0,verify.stderr
+     record=nat('(R,C,G,pet)=>C.inspectApplicationPersistedPet(R,pet)',{'id':pet['id'],'filename':pet['filename']});encoded=record.pop('encoded');data=base64.b64decode(encoded);assert data!=originals[pet['filename']] and hashlib.sha256(data).hexdigest()==record['id'];record['encoded']=encoded;saved.append(record)
+     verify=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--input-type=module','-e',"import fs from 'node:fs';import * as p from './web/petz/pet-save.js';import assert from 'node:assert/strict';const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),old=new Uint8Array(fs.readFileSync(process.argv[1])),a=p.inspectPetHeader(b),o=p.inspectPetHeader(old);for(const k of ['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(a[k],o[k]);assert.equal(p.inspectPetAppearance(b).payloadChecksumVerified,true);p.inspectPetBehavior(b);p.inspectPetAssociations(b);",str(pet['file'])],input=encoded,text=True,capture_output=True);assert verify.returncode==0,verify.stderr
     before=evaluate('()=>entryModule.applicationSession.snapshot().application');assert before['stack']=={'frames':0,'bytes':0} and before['display']['leases']==0 and before['messages']['timers']==0 and not before['messages']['faulted'],before
     if tracing:print('Diagnostic reinforcement trace before reload:',json.dumps(evaluate('()=>peerReinforcementTrace.snapshot()')),flush=True)
     page.context.unroute('**/*',block);page.context.set_offline(False);page.reload();modules();start()
@@ -169,8 +175,8 @@ def main():
     evaluate('()=>entryModule.applicationSession.stop()')
     peer_reloaded=nat('(R,C,G,ids)=>C.inspectPeerRelationships(R,ids)',[p['id'] for p in PETS]);assert peer_reloaded==peer_saved,(peer_saved,peer_reloaded)
     for pet,previous in zip(PETS,saved):
-     loaded=nat('(R,C,G,pet)=>C.inspectApplicationPersistedPet(R,pet)',pet);assert loaded['encoded']==previous.pop('encoded') and loaded['id']==previous['id'],loaded
-     assert (FIXTURE_PETS/pet['filename']).read_bytes()==originals[pet['filename']]
+     loaded=nat('(R,C,G,pet)=>C.inspectApplicationPersistedPet(R,pet)',{'id':pet['id'],'filename':pet['filename']});assert loaded['encoded']==previous.pop('encoded') and loaded['id']==previous['id'],loaded
+     assert (pet['file']).read_bytes()==originals[pet['filename']]
     after=evaluate('()=>entryModule.applicationSession.snapshot().application');assert after['stack']=={'frames':0,'bytes':0} and after['display']['leases']==0 and after['messages']['timers']==0 and not after['messages']['faulted'],after
     check();assert not offline,offline
     print(json.dumps({'diagnosticOnly':tracing,'pristineRelationshipAcceptanceStillRequired':tracing,'pets':saved,'peerBefore':peer_before,'peerSaved':peer_saved,'peerReloaded':peer_reloaded,'peerChanges':peer_changes,'naturalRelationshipChangeRequired':relationships,'relationshipObservationSeconds':relationship_seconds if relationships else None,'publicReadmissions':readmissions,'completedPetUpdates':updates,'initialTick':begin,'simultaneousLiveOwners':live,'pageReloadWithoutReimport':True,'offlineRequests':offline,'application':before}),flush=True)

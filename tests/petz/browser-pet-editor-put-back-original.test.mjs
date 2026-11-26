@@ -6,7 +6,7 @@
 // originals and the project Python, as every saved-pet world does.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {productionStackNames} from './native-production-stack-names.mjs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {ADOPTION_NAMES} from './test-pets.js';
@@ -22,7 +22,6 @@ const resident={...BUILT_PETS.maleCat,pigsBunnies:true};
 // The day after the built pets' adoption (native-built-pet-fixture.js); the clock stands still.
 const NOW=Date.UTC(2026,10,2)/1000;
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
-const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 // The copy the editor would hand over: the file with a comment line added to its adult definition, which the game's
 // LnZ loading reads and passes over.
 function edited(bytes){

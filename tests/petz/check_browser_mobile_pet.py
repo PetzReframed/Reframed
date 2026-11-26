@@ -1,10 +1,10 @@
-"""Public mobile Case search and Pouncer scruff Lift in an isolated copied-pet profile."""
+"""Public mobile Case search and the test male cat scruff Lift in an isolated copied-pet profile."""
 import argparse,hashlib,json,threading,time,traceback
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
-from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.built_pets import names, pet_files, pet_id
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_goto import SNAPSHOT,AREA,BUTTON
 from tests.petz.check_browser_native_cleanup import POINT
@@ -61,14 +61,14 @@ def run(browser,origin,runtime,pet,out):
    if time.monotonic()>=next_admission and (not row or not row['inArea'] or row['state']==15):
     p=native(page,SLOT)
     if p:
-     tap_point(p['x'],p['y']);popup=page.locator('[data-native-popup=true]');popup.wait_for(state='visible');command=popup.locator('[data-command-id="3004"]')
+     tap_point(p['x'],p['y']);popup=page.locator('[data-native-popup=true]');popup.wait_for(state='visible');command=popup.locator(f'[data-command-id="{pet_id(pet)}"]')
      if command.is_enabled():tap(command)
      else:page.keyboard.press('Escape')
     next_admission=time.monotonic()+15
    wait(10)
   row=native(page,PET);assert row and row['inArea'] and row['state'] not in (13,15,16),row
   attempts=[]  # Lift lasts for one gesture, so each attempt selects it again
-  for _ in range(8):
+  for _ in range(24):  # the pet's pose may hide its scruff for a while
    point=native(page,SCRUFF)
    if point and not point.get('missing'):
     tap(page.get_by_role('button',name='Lift / right-click',exact=True));touch('touchStart',[(2,point['x'],point['y'])]);wait(5);row=native(page,PET);attempts.append(row)
@@ -78,7 +78,7 @@ def run(browser,origin,runtime,pet,out):
   assert row['held'] and row['state']==9,attempts
   held_before=row;target=native(page,POINT,[650,400])
   for i in range(1,13):touch('touchMove',[(2,point['x']+(target['x']-point['x'])*i/12,point['y']+(target['y']-point['y'])*i/12)]);page.wait_for_timeout(50)
-  wait(6);held=native(page,PET);assert held['held'] and held['state']==9 and held['rect']!=held_before['rect'],held;page.screenshot(path=str(out/'pouncer-touch-held.png'));touch('touchEnd',[]);wait(8);released=native(page,PET);assert not released['held'],released;result['lift']={'attempts':attempts,'before':held_before,'moved':held,'released':released};page.screenshot(path=str(out/'pouncer-touch-released.png'))
+  wait(6);held=native(page,PET);assert held['held'] and held['state']==9 and held['rect']!=held_before['rect'],held;page.screenshot(path=str(out/(names()['maleCat'].lower()+'-touch-held.png')));touch('touchEnd',[]);wait(8);released=native(page,PET);assert not released['held'],released;result['lift']={'attempts':attempts,'before':held_before,'moved':held,'released':released};page.screenshot(path=str(out/(names()['maleCat'].lower()+'-touch-released.png')))
   result['close']=close_game(page,poll);assert not errors,errors;result['status']='passed'
  except Exception:
   result['status']='failed';result['error']=traceback.format_exc()
@@ -88,7 +88,7 @@ def run(browser,origin,runtime,pet,out):
  finally:
   result['originalUnchanged']=hashlib.sha256(pet.read_bytes()).hexdigest()==original;save();context.close();assert result['originalUnchanged']
 def main():
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['main','worker'],default='worker');p.add_argument('--pet',type=Path,default=fixture_pet_path('Pouncer'));p.add_argument('--out',type=Path,default=ROOT/'local/mobile-pet');args=p.parse_args();out=args.out/args.runtime;out.mkdir(parents=True,exist_ok=True)
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['main','worker'],default='worker');p.add_argument('--pet',type=Path,default=pet_files('maleCat')['maleCat']);p.add_argument('--out',type=Path,default=ROOT/'local/mobile-pet');args=p.parse_args();out=args.out/args.runtime;out.mkdir(parents=True,exist_ok=True)
  pins={str(f.relative_to(ROOT)):hashlib.sha256(f.read_bytes()).hexdigest() for f in (ROOT/'web').rglob('*.js')};(out/'pins.json').write_text(json.dumps(pins,indent=2),encoding='utf-8')
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False})
  class Handler(base):

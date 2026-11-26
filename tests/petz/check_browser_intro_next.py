@@ -32,7 +32,7 @@ from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
-from tests.petz.test_rehoming import build_pet
+from tests.petz.test_rehoming import build_pet, pet_name
 from tools.shared.publish_changelog_discord import MARKS
 from datetime import date, timedelta
 
@@ -56,10 +56,11 @@ LOCAL='[data-browser-options="local-files"]'
 # What the Local Files window lists in its chosen folder, and its usage line.
 ROWS="""s=>{const w=document.querySelector(s+' [role=dialog]');return{rows:[...w.querySelectorAll('[data-local-files-list] [data-local-files-row]')].map(r=>r.innerText.replace(/\\s+/g,' ').trim()),usage:w.querySelector('[data-local-files-usage]')?.textContent??null};}"""
 UNAVAILABLE=json.loads((ROOT/'web/content/ui-en.json').read_text(encoding='utf-8'))['localFiles.gameUnavailable']
-# Before Run: a pet (made here by tests/test_rehoming.build_pet) in the pet store and a song of the player's in Local Files.
-SEED="""async([pet,song])=>{const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),now=Math.floor(Date.now()/1000);
+# Before Run: a pet (made here by tests/test_rehoming.build_pet, named by test_rehoming.pet_name) in the pet store, as
+# <its name>.pet, and a song of the player's in Local Files.
+SEED="""async([pet,song,file])=>{const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),now=Math.floor(Date.now()/1000);
  const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),pets=await openBrowserNativePetStorage();
- try{await pets.commit({name:'Biscuit.pet',bytes:bytes(pet),stat:{ctime:now,mtime:now},expectedId:null});}finally{pets.close?.();}
+ try{await pets.commit({name:file,bytes:bytes(pet),stat:{ctime:now,mtime:now},expectedId:null});}finally{pets.close?.();}
  const lf=await import('/petz/browser-local-files-store.js'),store=await lf.openBrowserLocalFilesStore();
  try{await store.put({folder:'songz',name:'Tune.wav',bytes:bytes(song),stat:{ctime:now,mtime:now}});lf.setBrowserLocalFilesActive(localStorage,(await store.list()).length);}finally{store.close?.();}}"""
 def wav(samples=400):
@@ -85,7 +86,7 @@ def welcome(browser,origin,runtime,changelog=None,seed=False,**options):
  def idle():
   page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");page.wait_for_function("()=>entryModule.applicationSession?.snapshot().phase==='idle'",timeout=30000)
  page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));idle()
- if seed:page.evaluate(SEED,[base64.b64encode(build_pet()).decode(),base64.b64encode(wav()).decode()]);page.reload();idle()  # the player's files, stored before Run
+ if seed:page.evaluate(SEED,[base64.b64encode(build_pet()).decode(),base64.b64encode(wav()).decode(),pet_name()+'.pet']);page.reload();idle()  # the player's files, stored before Run
  assert page.get_by_role('link').count()==0 and 'Discord' not in page.locator('main').inner_text(),'the Run overlay must not carry the Discord link'
  run=page.get_by_role('button',name='Run',exact=True)
  if options.get('has_touch'):run.tap()
@@ -128,8 +129,8 @@ def files_flow(page,dialog,out,name,touch=False,seeded=False):
  if seeded:
   # It lists what the player has, as in the game: the pet (Petz, the folder it opens on) and the song (Music, the
   # player's own), and its usage line has no word of the game being out of reach.
-  page.wait_for_function("s=>[...document.querySelectorAll(s+' [data-local-files-row]')].some(r=>r.innerText.includes('Biscuit'))",arg=LOCAL,timeout=60000)
-  petz=page.evaluate(ROWS,LOCAL);assert any(r.startswith('Biscuit the ') for r in petz['rows']) and (petz['usage'] or '').startswith('Yours: 1 file,') and UNAVAILABLE not in petz['usage'],petz
+  page.wait_for_function("([s,name])=>[...document.querySelectorAll(s+' [data-local-files-row]')].some(r=>r.innerText.includes(name))",arg=[LOCAL,pet_name()],timeout=60000)
+  petz=page.evaluate(ROWS,LOCAL);assert any(r.startswith(pet_name()+' the ') for r in petz['rows']) and (petz['usage'] or '').startswith('Yours: 1 file,') and UNAVAILABLE not in petz['usage'],petz
   page.screenshot(path=str(out/f'files-{name}-petz.png'))
   music=page.locator(LOCAL+' [data-local-files-folders] [role=option]',has_text='Songz').first
   if touch:music.tap()
@@ -164,8 +165,9 @@ def history(browser,runtime,out):
    context,page,dialog,errors=welcome(browser,f'http://127.0.0.1:{server.server_port}',runtime,changelog=HISTORY,**options)
    if name=='phone':page.wait_for_timeout(400)
    row=dialog.evaluate(READ);notes=row['notes'];box=dialog.locator('[data-intro-changelog]');top=lambda:box.evaluate('n=>n.scrollTop')
-   assert notes and len(notes['entries'])==40 and notes['entries'][0]=='0.40.0' and notes['entries'][-1]=='0.1.0' and notes['overflowY']=='scroll' and notes['className']=='nd-scroll' and notes['bar']>=12,notes
-   assert notes['scroll'][0]>3*notes['scroll'][1] and row['version']['text']=='2026-11-16',row
+   dates=[e['date'] for e in json.loads(HISTORY)['entries']]  # each entry is named by its date, newest first
+   assert notes and notes['entries']==dates and notes['overflowY']=='scroll' and notes['className']=='nd-scroll' and notes['bar']>=12,notes
+   assert notes['scroll'][0]>3*notes['scroll'][1] and row['version']['text']==dates[0],row
    typed=typed_lines(dialog,[('tweak',f'Change {k} of day {40-i}') for i in range(40) for k in range(1,4)])  # plain strings: tweaks
    d=row['dialog'];assert notes['box'][1]+notes['box'][3]<=min(b['box'][1] for b in row['buttons'].values() if b['shown'])+1 and d[1]+d[3]<=options.get('viewport',{'height':900})['height'],row
    steps={};b=box.bounding_box()

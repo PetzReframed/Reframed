@@ -13,8 +13,8 @@ from tests.petz import check_browser_native_salon_towel as towel
 
 class TowelObserver(unittest.TestCase):
     def test_default_cat_explicit_dog_and_clean_import_orders(self):
-        self.assertEqual(towel.parser().parse_args(['--evidence-prefix','unused']).pet,'Pouncer')
-        self.assertEqual(towel.parser().parse_args(['--pet','Chip','--out','unused']).pet,'Chip')
+        self.assertEqual(towel.parser().parse_args(['--evidence-prefix','unused']).pet,'maleCat')
+        self.assertEqual(towel.parser().parse_args(['--pet','maleDog','--out','unused']).pet,'maleDog')
         for modules in [('towel','sponge'),('sponge','towel')]:
             code=';'.join('import tests.petz.check_browser_native_salon_'+m for m in modules)
             result=subprocess.run([sys.executable,'-c',code],cwd=towel.ROOT,capture_output=True,text=True)
@@ -24,12 +24,12 @@ class TowelObserver(unittest.TestCase):
         from tests.petz.check_browser_native_salon_sponge import STATE as sponge_state
         for state in [towel.CONTACT_STATE,sponge_state]:
             observed=towel.observer_for_pet(state,3017)
-            self.assertNotIn('3004',observed)
+            self.assertNotIn('PET_ID',observed)
             self.assertEqual(observed.count('===3017'),2)
             self.assertEqual(observed.count('identity:pet?'),1)
-        towel.verify_identity({'id':3017,'token':9,'module':'Dogz/Scottie.dog'},towel.selected_pet('Chip'),3017)
+        towel.verify_identity({'id':3017,'token':9,'module':'Dogz/Scottie.dog'},towel.selected_pet('maleDog'),3017)
         with self.assertRaises(AssertionError):
-            towel.verify_identity({'id':3017,'token':9,'module':'Catz/Tabby.cat'},towel.selected_pet('Chip'),3017)
+            towel.verify_identity({'id':3017,'token':9,'module':'Catz/Tabby.cat'},towel.selected_pet('maleDog'),3017)
         node=towel.ROOT/'.venv/Lib/site-packages/playwright/driver/node.exe'
         source=towel.observer_source().decode()+'\n;('+towel.observer_for_pet(towel.CONTACT_STATE,3017)+');'
         result=subprocess.run([str(node),'--input-type=module','--check'],input=source,text=True,encoding='utf-8',capture_output=True)

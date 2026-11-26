@@ -7,7 +7,10 @@ import test from 'node:test';import assert from 'node:assert/strict';import fs f
 import {BROWSER_EXPORT_TARGETS,BROWSER_EXPORT_TARGET_KEY,readBrowserExportTarget,writeBrowserExportTarget,createBrowserExportTargetSelect,createBrowserExportForceCheck,ExportTargetError,PETZ4_GARMENTS,readSavedPetSections,savedPetForPetz4,exportTargetFile,exportBrowserFilesForPetz4,exportTargetLines} from '../../web/petz/browser-export-target.js';
 import {identifyLocalPetFile} from '../../web/petz/browser-local-pet-files.js';
 import {readRehomingPet} from '../../web/petz/browser-rehoming-pet-file.js';
-import {TEST_PETS} from './test-pets.js';
+import {TEST_PETS,ADOPTION_NAMES} from './test-pets.js';
+// The player's cat is named by the role adopted and the dog by the male dog's role (tests/petz/test-pets.js); the other
+// pets of the backup tests carry the word of their case (Newer, Dressed, Mother, Nurse, Torn, Gone, Dandy).
+const FIRST=ADOPTION_NAMES.adopted,DOG=TEST_PETS.maleDog.name;
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 const enc=text=>Uint8Array.from(text,c=>c.charCodeAt(0)),STATE=enc('p.f.magicpetzIII\0'),FAMILY=enc('PfMaGiCpEtZIII\0'),PICTURE=enc('PFMAGICPETZIII\0'),LNZ_END=Uint8Array.of(0xaa,0xcc,0xbb,3);
 const i32=v=>{const b=new Uint8Array(4);new DataView(b.buffer).setInt32(0,v,true);return b;};
@@ -21,7 +24,7 @@ const picture=()=>{const d=new Uint8Array(40+25920+5024),v=new DataView(d.buffer
 // (Petz 4: one); child: a dependent newborn kept in her file; worn: a byte in a clothing slot; wear: garments as the
 // game records them, [slot, clothes file, the name of its clothing text]; scores: the 64 bytes.
 const garment=(slot,file,name)=>{const s=zeros(196);new DataView(s.buffer).setInt32(0,slot,true);s.set(enc(`\\Resource\\Clothes\\${file}.clo`),4);s.set(enc(`\\Art\\Sprites\\Toyz\\${name}\\${name}.clz`),0x44);return s;};
-function buildPet({version=0x0acb0003,name='Biscuit',breed='Calico',folder='Catz',ending='cat',species=0,unborn=0,sire='Tabby',child=false,worn=null,wear=[],scores=0}={}){
+function buildPet({version=0x0acb0003,name=FIRST,breed='Calico',folder='Catz',ending='cat',species=0,unborn=0,sire='Tabby',child=false,worn=null,wear=[],scores=0}={}){
  const old=version===0x0acb0002,header=new Uint8Array(0x330),view=new DataView(header.buffer);view.setInt16(0,3000,true);header.set(enc(name),2);header.set(enc(breed),0x102);header.set(enc(`\\Resource\\${folder}\\${breed}.${ending}`),0x202);
  view.setInt32(0x310,species,true);view.setUint32(0x314,1,true);view.setUint32(0x318,version,true);header.fill(9,0x320,0x330);
  const slots=()=>{const s=zeros(old?0xd04:0xdc8);for(const [slot,...names] of wear)s.set(garment(slot,...names),slot*196);if(worn!==null)s[worn]=1;return s;};
@@ -53,7 +56,7 @@ test('the choice is Petz 5 unless Petz 4 was chosen, is kept as a port preferenc
 });
 
 test('a pet written for Petz 4 is the same pet in Petz 4\'s layout: three spans gone, version and checksums set, every other byte kept',()=>{
- for(const made of [{},{name:'Rover',breed:'Scottie',folder:'Dogz',ending:'dog',species:1},{unborn:1},{scores:6}]){
+ for(const made of [{},{name:DOG,breed:'Scottie',folder:'Dogz',ending:'dog',species:1},{unborn:1},{scores:6}]){
   const pet=buildPet(made),before=pet.slice(),{bytes,lost}=savedPetForPetz4(pet);
   assert.deepEqual(pet,before,'the stored file is not changed');
   assert.deepEqual(Buffer.from(bytes),Buffer.from(buildPet({...made,version:0x0acb0002})),'byte for byte the file built in Petz 4\'s layout');
@@ -90,7 +93,7 @@ test('a pet Petz 4 could not hold as it is is refused with its reason, and a dam
 const SOCKS=[3,4,5,6].map(slot=>[slot,'Cotton Socks','Clot_SoxCotton']),HAT=[8,'Top Hat','Clot_HatTopHat'],SHIRT=[1,'Red Sweater','Clot_SweaterRed'],GLASSES=[12,'Sunglasses','Clot_GlassesSun'];
 test('a dressed pet is written for Petz 4 with its clothes when Petz 4 has everything it wears, and is left out, the garments named, when it does not',()=>{
  for(const made of [{wear:[HAT]},{wear:[SHIRT,[2,'Denim Pants','Clot_PantsDenim'],...SOCKS,HAT,[10,'Clown Nose','Clot_NoseClown'],GLASSES,[14,'Sphinx Beard ArabHost','Clot_BeardSxArabHost']]},{wear:SOCKS,unborn:1,scores:2},
-  {name:'Rover',breed:'Scottie',folder:'Dogz',ending:'dog',species:1,wear:[[9,'Lion Mane','Clot_ManeLion'],[3,'Red Mittens','Clot_MittensRed'],[4,'Red Mittens','Clot_MittensRed']]}]){
+  {name:DOG,breed:'Scottie',folder:'Dogz',ending:'dog',species:1,wear:[[9,'Lion Mane','Clot_ManeLion'],[3,'Red Mittens','Clot_MittensRed'],[4,'Red Mittens','Clot_MittensRed']]}]){
   const pet=buildPet(made),{bytes}=savedPetForPetz4(pet);
   assert.deepEqual(Buffer.from(bytes),Buffer.from(buildPet({...made,version:0x0acb0002})),'byte for byte the dressed pet built in Petz 4\'s layout');
   // Read back in Petz 4's layout: every appearance has its 17 slots, each the same bytes as the Petz 5 file's slot.
@@ -156,9 +159,9 @@ test('the garments of Petz 4 equal the Clothes folder of a Petz 4 installation',
 });
 
 test('Local Files\' Download follows the choice: Petz 5 gives the file as it is, Petz 4 a pet in its form and a song as it is, and no other kind',()=>{
- const pet=buildPet(),file={name:'Biscuit.pet',bytes:pet},song={name:'tune.wav',bytes:enc('RIFF')};
+ const pet=buildPet(),file={name:FIRST+'.pet',bytes:pet},song={name:'tune.wav',bytes:enc('RIFF')};
  for(const folder of ['petz','songz','skinz','catz','area'])assert.equal(exportTargetFile('petz5',folder,file),file);
- const made=exportTargetFile('petz4','petz',file);assert.equal(made.name,'Biscuit.pet');assert.deepEqual(Buffer.from(made.bytes),Buffer.from(buildPet({version:0x0acb0002})));
+ const made=exportTargetFile('petz4','petz',file);assert.equal(made.name,FIRST+'.pet');assert.deepEqual(Buffer.from(made.bytes),Buffer.from(buildPet({version:0x0acb0002})));
  assert.equal(exportTargetFile('petz4','songz',song),song);
  for(const folder of ['skinz','catz','dogz','palettes','area'])refused(()=>exportTargetFile('petz4',folder,file),'kind',folder);
  refused(()=>exportTargetFile('petz4','petz',{name:'Pug.pet',bytes:buildPet({breed:'Pug',folder:'Dogz',ending:'dog',species:1})}),'breed','Pug');
@@ -198,7 +201,7 @@ test('Local Files\' Download with errors ignored gives a pet in Petz 4\'s layout
  const file={name:'Pug.pet',bytes:buildPet({breed:'Pug',folder:'Dogz',ending:'dog',species:1})},skin={name:'skin.bmp',bytes:enc('BM')},force={force:true};
  const made=exportTargetFile('petz4','petz',file,force);assert.deepEqual([made.name,made.ignored],['Pug.pet',[{code:'breed',detail:'Pug'}]]);
  assert.deepEqual(Buffer.from(made.bytes),Buffer.from(buildPet({version:0x0acb0002,breed:'Pug',folder:'Dogz',ending:'dog',species:1})));
- assert.equal('ignored' in exportTargetFile('petz4','petz',{name:'Biscuit.pet',bytes:buildPet()},force),false,'a pet Petz 4 can hold has nothing passed over');
+ assert.equal('ignored' in exportTargetFile('petz4','petz',{name:FIRST+'.pet',bytes:buildPet()},force),false,'a pet Petz 4 can hold has nothing passed over');
  for(const folder of ['skinz','catz','dogz','palettes','area']){
   assert.deepEqual(exportTargetFile('petz4',folder,skin,force),{...skin,ignored:[{code:'kind',detail:folder}]});
   assert.equal(exportTargetFile('petz4',folder,null,force),null,'asked before the file is read');
@@ -223,9 +226,9 @@ function stores({pets=[],photos=[],local=[],scenes=[],uploads=[],framed=[],setti
 }
 
 test('files for Petz 4: pets in Petz 4\'s form, BMP photos and songs in the folders of a Petz 4 installation, no backup.json, and everything else listed as left out',async()=>{
- const cat5=buildPet({scores:3}),dog5=buildPet({name:'Rover',breed:'Scottie',folder:'Dogz',ending:'dog',species:1}),wave=enc('RIFF....WAVE'),bmp=enc('BM......');
+ const cat5=buildPet({scores:3}),dog5=buildPet({name:DOG,breed:'Scottie',folder:'Dogz',ending:'dog',species:1}),wave=enc('RIFF....WAVE'),bmp=enc('BM......');
  const result=await exportBrowserFilesForPetz4({...stores({
-  pets:[{directory:'Adopted Petz',name:'Biscuit.pet',bytes:cat5},{directory:'Adopted Petz',name:'Rover.pet',bytes:dog5},{directory:'Adopted Petz',name:'Newer.pet',bytes:buildPet({name:'Newer',breed:'Pug',folder:'Dogz',ending:'dog',species:1})},
+  pets:[{directory:'Adopted Petz',name:FIRST+'.pet',bytes:cat5},{directory:'Adopted Petz',name:DOG+'.pet',bytes:dog5},{directory:'Adopted Petz',name:'Newer.pet',bytes:buildPet({name:'Newer',breed:'Pug',folder:'Dogz',ending:'dog',species:1})},
    {directory:'Adopted Petz',name:'Dressed.pet',bytes:buildPet({name:'Dressed',wear:[HAT,[1,'Ski Sweater','Clot_SweaterSki'],[17,'Lion Pants','Clot_PantsLion']]})},{directory:'Adopted Petz',name:'Mother.pet',bytes:buildPet({name:'Mother',unborn:3})},{directory:'Adopted Petz',name:'Nurse.pet',bytes:buildPet({name:'Nurse',child:true})},
    {directory:'Adopted Petz',name:'Torn.pet',bytes:cat5.subarray(0,900)},{directory:'RunAway Petz',name:'Gone.pet',bytes:cat5}],
   photos:[{name:'petz0.bmp',bytes:bmp},{name:'petz1.png',bytes:enc('png')},{name:'petz2.jxl',bytes:enc('jxl')}],
@@ -233,20 +236,20 @@ test('files for Petz 4: pets in Petz 4\'s form, BMP photos and songs in the fold
   scenes:['a.env','b.env'],uploads:[{},{},{}],framed:['x'],settings:[['k','v']]}),loadModLock:async()=>({})});
  assert.match(result.file.name,/^petz-4-files-\d{8}T\d{6}\.\d{3}Z\.zip$/);assert.equal(result.file.type,'application/zip');
  const found=await members(result.file);
- assert.deepEqual([...found.keys()],['Adopted Petz/Biscuit.pet','Adopted Petz/Rover.pet','PetzPix/petz0.bmp','Resource/Songz/tune.wav']);
- assert.deepEqual(Buffer.from(found.get('Adopted Petz/Biscuit.pet')),Buffer.from(buildPet({version:0x0acb0002})));
- assert.deepEqual(Buffer.from(found.get('Adopted Petz/Rover.pet')),Buffer.from(buildPet({version:0x0acb0002,name:'Rover',breed:'Scottie',folder:'Dogz',ending:'dog',species:1})));
+ assert.deepEqual([...found.keys()],[`Adopted Petz/${FIRST}.pet`,`Adopted Petz/${DOG}.pet`,'PetzPix/petz0.bmp','Resource/Songz/tune.wav']);
+ assert.deepEqual(Buffer.from(found.get(`Adopted Petz/${FIRST}.pet`)),Buffer.from(buildPet({version:0x0acb0002})));
+ assert.deepEqual(Buffer.from(found.get(`Adopted Petz/${DOG}.pet`)),Buffer.from(buildPet({version:0x0acb0002,name:DOG,breed:'Scottie',folder:'Dogz',ending:'dog',species:1})));
  assert.deepEqual(Buffer.from(found.get('PetzPix/petz0.bmp')),Buffer.from(bmp));assert.deepEqual(Buffer.from(found.get('Resource/Songz/tune.wav')),Buffer.from(wave));
- for(const pet of ['Adopted Petz/Biscuit.pet','Adopted Petz/Rover.pet'])assert.equal(new DataView(found.get(pet).buffer).getUint32(0x318,true),0x0acb0002,'no Petz 5 pet file is in it');
+ for(const pet of [`Adopted Petz/${FIRST}.pet`,`Adopted Petz/${DOG}.pet`])assert.equal(new DataView(found.get(pet).buffer).getUint32(0x318,true),0x0acb0002,'no Petz 5 pet file is in it');
  assert.deepEqual([result.target,result.pets,result.photos,result.songs],['petz4',2,1,1]);
- assert.deepEqual(result.lost,[{code:'scores',name:'Biscuit'}]);
+ assert.deepEqual(result.lost,[{code:'scores',name:FIRST}]);
  assert.deepEqual(result.leftOut,[{code:'breed',name:'Newer',detail:'Pug'},{code:'dressed',name:'Dressed',detail:'Ski Sweater, Lion Pants'},{code:'litter',name:'Mother',detail:''},{code:'newborn',name:'Nurse',detail:''},{code:'unreadable',name:'Torn',detail:'truncated'},{code:'folder',name:'Gone',detail:'RunAway Petz'},
   {code:'photos',count:2},{code:'skins',count:1},{code:'breeds',count:2},{code:'palettes',count:1},{code:'playscenes',count:2},{code:'uploads',count:3},{code:'framePictures',count:1},{code:'settings',count:1},{code:'mods',count:1}]);
  // The window's lines, in the game's words: every line is a whole sentence of the texts, none a bare key.
  const {t}=createBrowserI18n(),lines=exportTargetLines(result,t);
  assert.equal(lines.length,result.leftOut.length+result.lost.length);
  for(const line of lines)assert.doesNotMatch(line,/exportTarget\.|\{|undefined/,line);
- assert.equal(lines[0],'Newer: its breed (Pug) is not in Petz 4.');assert.equal(lines[1],'Dressed: it is wearing clothes that Petz 4 does not have or wears differently (Ski Sweater, Lion Pants). Take them off, save, and try again.');assert.match(lines[5],/^Gone: /);assert.match(lines[6],/^Biscuit: /);assert.match(lines.at(-1),/mod/i);
+ assert.equal(lines[0],'Newer: its breed (Pug) is not in Petz 4.');assert.equal(lines[1],'Dressed: it is wearing clothes that Petz 4 does not have or wears differently (Ski Sweater, Lion Pants). Take them off, save, and try again.');assert.match(lines[5],/^Gone: /);assert.ok(lines[6].startsWith(FIRST+': '),lines[6]);assert.match(lines.at(-1),/mod/i);
  // Nothing Petz 4 can hold: no file, and the list still says why.
  const none=await exportBrowserFilesForPetz4(stores({pets:[{directory:'Adopted Petz',name:'Dressed.pet',bytes:buildPet({name:'Dressed',wear:[[8,'Pith Hat','Clot_HatPith']]})}],scenes:['a.env']}));
  assert.equal(none.file,null);assert.deepEqual(none.leftOut,[{code:'dressed',name:'Dressed',detail:'Pith Hat'},{code:'playscenes',count:1}]);
@@ -254,7 +257,7 @@ test('files for Petz 4: pets in Petz 4\'s form, BMP photos and songs in the fold
  const dressed=await exportBrowserFilesForPetz4(stores({pets:[{directory:'Adopted Petz',name:'Dandy.pet',bytes:buildPet({name:'Dandy',wear:[HAT,...SOCKS]})}]}));
  assert.deepEqual(Buffer.from((await members(dressed.file)).get('Adopted Petz/Dandy.pet')),Buffer.from(buildPet({version:0x0acb0002,name:'Dandy',wear:[HAT,...SOCKS]})));assert.deepEqual([dressed.pets,dressed.leftOut,dressed.lost],[1,[],[]]);
  // Two pets cannot take one name in the folder.
- await assert.rejects(exportBrowserFilesForPetz4(stores({pets:[{directory:'Adopted Petz',name:'Biscuit.pet',bytes:cat5},{directory:'Adopted Petz',name:'BISCUIT.pet',bytes:cat5}]})),/Two files/);
+ await assert.rejects(exportBrowserFilesForPetz4(stores({pets:[{directory:'Adopted Petz',name:FIRST+'.pet',bytes:cat5},{directory:'Adopted Petz',name:FIRST.toUpperCase()+'.pet',bytes:cat5}]})),/Two files/);
 });
 
 // Petz 4's own pet files, read as data: each walks in Petz 4's layout to its last byte with its checksums, the port's

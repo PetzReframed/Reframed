@@ -1,5 +1,5 @@
 // Lockstep differential gate for the release build (tools/shared/build_release.py).
-// Runs the saved test cat pair's natural observation (the cat-pair harness:
+// Runs the test cat pair's natural observation (the cat-pair harness:
 // Family Room, ordinary world updates, only platform time advancing) twice in
 // one process: once on the checked source (web/) and once on the release build,
 // as separate module instances (tests/petz/release-lockstep-loader.mjs). After every
@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import {register} from 'node:module';
 import {spawnSync} from 'node:child_process';
 import {readFileSync,existsSync} from 'node:fs';
-import {fixturePetPath,fixturePetBytes,fixturePetSavedStat} from '../../petz/native-fixture-pets.js';
+import {BUILT_PETS,buildNativePet,nativeBuiltPetAvailable,BUILT_PET_REQUIRED} from '../petz/native-built-pet-fixture.js';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 
@@ -28,7 +28,7 @@ const repo=new URL('../..',import.meta.url),root=fileURLToPath(repo);
 const releaseDir=process.env.PETZ_RELEASE_WEB;
 const updates=Number(process.env.PETZ_LOCKSTEP_UPDATES??300),stepMs=100;
 const python=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`;
-const primaryName='Pouncer',companionName='Jeep',companionBreed='Siamese';
+const companionBreed=BUILT_PETS.femaleCat.breed;
 
 if(releaseDir)register('../petz/release-lockstep-loader.mjs',import.meta.url,{data:{web:new URL('web/',repo).href,release:pathToFileURL(releaseDir.replace(/[\\/]*$/,'/')).href}});
 
@@ -67,13 +67,13 @@ function createLockstep(){
 }
 
 const hashBytes=bytes=>createHash('sha1').update(bytes).digest('hex').slice(0,16);
-async function observe(context,tag,m,source,arrive,summary){
+async function observe(context,tag,m,source,arrive,summary,pair){
  const allocations=[];
- const original=fixturePetBytes(primaryName);
- const companion={name:companionName,bytes:fixturePetBytes(companionName),definitionPath:'\\Resource\\Catz\\Siamese.cat',stat:fixturePetSavedStat(companionName)};
+ const original=pair.primary.bytes.slice();
+ const companion={name:pair.companion.name,bytes:pair.companion.bytes.slice(),definitionPath:pair.companion.definitionPath,stat:pair.companion.stat};
  const audio=m.audio.createAdoptionAudioFixture(m.audio.createAdoptionTestAudioContext(),source.sounds);
  const writes=[];
- await m.saved.runNativeSavedPetWorldFixture({source,petName:primaryName,savedBytes:original,savedStat:fixturePetSavedStat(primaryName),audio,assert,digest:b=>createHash('sha256').update(b).digest('hex'),writable:true,inspectSavedBytes:null,tickCount:1,familyMode:2,
+ await m.saved.runNativeSavedPetWorldFixture({source,petName:pair.primary.name,savedBytes:original,savedStat:pair.primary.stat,audio,assert,digest:b=>createHash('sha256').update(b).digest('hex'),writable:true,inspectSavedBytes:null,tickCount:1,familyMode:2,
   launchDay:{currentMilliseconds:new Date(2026,9,26,12).getTime(),previousMilliseconds:new Date(2026,9,25,12).getTime()},companion,observeAllocation:raw=>allocations.push(raw),
   afterLiveTicks:async owners=>{
    const{world,heap,shell,filesystem,actor:father,companionActor:mother}=owners,info=mother.execution.field4b64;
@@ -111,11 +111,14 @@ async function observe(context,tag,m,source,arrive,summary){
 
 test('release lockstep: checked source and release build agree update by update',async context=>{
  if(!releaseDir){context.skip('PETZ_RELEASE_WEB names the release build to compare');return;}
- if(!existsSync(python)||!existsSync(`${root}/resources/petz/index.json`)||!existsSync(fixturePetPath(primaryName))){context.skip('Imported originals, saved test pets and project Python required');return;}
+ if(!existsSync(python)||!existsSync(`${root}/resources/petz/index.json`)||!nativeBuiltPetAvailable()){context.skip(BUILT_PET_REQUIRED);return;}
+ // The test cat pair, built through the port's adoption (tests/petz/native-built-pet-fixture.js): the female cat is
+ // adopted into the male cat's home. Both instances start from the same bytes.
+ const primary=await buildNativePet(BUILT_PETS.maleCat),pair={primary,companion:await buildNativePet(BUILT_PETS.femaleCat,primary)};
  const result=spawnSync(python,['-c',`import json;from tests.petz.native_saved_pet_world_inputs import payload;print(json.dumps(payload(companion=${JSON.stringify(companionBreed)})))`],{cwd:root,encoding:'utf8',maxBuffer:1024*1024*1024});assert.equal(result.status,0,result.stderr);
  const [checked,release]=[await modules(''),await modules('?release')];
  const arrive=createLockstep(),summaries={'':{times:[]},'?release':{times:[]}};
- const runs=[['',checked],['?release',release]].map(([tag,m])=>observe(context,tag,m,JSON.parse(result.stdout),arrive,summaries[tag]).catch(error=>{const message=`${tag===''?'checked':'release'} instance failed after ${summaries[tag].updates??0} updates: ${error?.message??error}`;arrive.abort(message);throw Error(message);}));
+ const runs=[['',checked],['?release',release]].map(([tag,m])=>observe(context,tag,m,JSON.parse(result.stdout),arrive,summaries[tag],pair).catch(error=>{const message=`${tag===''?'checked':'release'} instance failed after ${summaries[tag].updates??0} updates: ${error?.message??error}`;arrive.abort(message);throw Error(message);}));
  const outcomes=await Promise.allSettled(runs);
  const failed=outcomes.find(o=>o.status==='rejected');if(failed)throw failed.reason;
  assert.deepEqual(summaries['?release'].writes,summaries[''].writes,'native file writes (saved pets) differ');

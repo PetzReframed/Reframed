@@ -36,9 +36,10 @@ rooting acceptance or any Pig performance improvement.
 
 ## Natural Pig Rooting phase 0 and movement
 
-`python -m tests.petz.check_browser_native_pig_rooting --runtime worker|main --out <new folder>` requires an
-external saved pig file, `<pig.pet>`, and verifies its pinned SHA-256 before importing it. The source checks of
-its helpers run with `node tests/petz/native-pig-rooting-natural-prepare.mjs`.
+`python -m tests.petz.check_browser_native_pig_rooting --runtime worker|main --out <new folder>` builds the test sow
+for its run (`tests/petz/built_pets.py`) and checks the file's SHA-256 against the build before importing it. The
+results below were recorded with a saved pig's file, which the check took before; no result with the built sow is
+recorded here yet. The source checks of its helpers run with `node tests/petz/native-pig-rooting-natural-prepare.mjs`.
 
 Both MAIN and WORKER verify natural Rooting phase 0 followed by movement in the
 same tracked goal generation, using the unchanged original pig file and public

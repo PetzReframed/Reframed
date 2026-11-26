@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {browserVoiceFeedbackText,createBrowserVoiceFeedback} from '../../web/petz/browser-voice-feedback.js';
 import {createBrowserVoiceCommands} from '../../web/petz/browser-voice-capture.js';
+import {TEST_PETS} from './test-pets.js';
 
 // Concepts and texts as the game's vocabulary summary reports them (synthetic ids).
 const words=[{id:0,concept:'sit',text:'sit'},{id:1,concept:'sit',text:'sit down'},{id:2,concept:'positiveFeedback',text:'good'},{id:3,concept:'comeHere',text:'come'},{id:4,concept:'comeHere',text:'here'},{id:5,concept:'ball',text:'get the ball'}];
@@ -11,7 +12,8 @@ test('feedback text names what each recognized word was taken as',()=>{
  assert.equal(browserVoiceFeedbackText({transcript:'Sit.',matches:[{id:0,text:'sit'}],words}),'Heard: “Sit.” → Sit');
  assert.equal(browserVoiceFeedbackText({transcript:'Good boy!',matches:[{id:2,text:'good'}],words}),'Heard: “Good boy!” → Praise','a word is shown as its concept');
  assert.equal(browserVoiceFeedbackText({transcript:'Come here.',matches:[{id:3,text:'come'},{id:4,text:'here'}],words}),'Heard: “Come here.” → Come','repeated concepts are shown once');
- assert.equal(browserVoiceFeedbackText({transcript:'Rex, sit down.',matches:[{id:1000,text:'Rex'},{id:1,text:'sit down'}],words}),'Heard: “Rex, sit down.” → Rex (name), Sit');
+ const name=TEST_PETS.maleCat.name; //the pet's own name, spoken first
+ assert.equal(browserVoiceFeedbackText({transcript:`${name}, sit down.`,matches:[{id:1000,text:name},{id:1,text:'sit down'}],words}),`Heard: “${name}, sit down.” → ${name} (name), Sit`);
  assert.equal(browserVoiceFeedbackText({transcript:'get the ball',matches:[{id:5,text:'get the ball'}],words}),'Heard: “get the ball” → Ball');
  assert.equal(browserVoiceFeedbackText({transcript:'sit',matches:[{id:77,text:'sit'}],words:[]}),'Heard: “sit” → sit','an unknown id falls back to the word text');
 });
@@ -93,8 +95,9 @@ test('feedback catalog translates known concepts without changing vocabulary or 
 
 test('feedback preserves literal names/transcripts, deduplicates labels and falls back to English',()=>{
  const i18n=createBrowserI18n({messages:{'voiceFeedback.name':'Pet {name}','voiceFeedback.heard':'{transcript} / {outcome}','voiceFeedback.concept.sit':'Rest'}});
- const data={transcript:' <b>{outcome}</b> ',words,matches:[{id:1001,text:'<Rex>{name}'},{id:0,text:'sit'},{id:1,text:'sit down'},{id:2,text:'good'}]};
- const text=browserVoiceFeedbackText(data,i18n);assert.equal(text,'<b>{outcome}</b> / → Pet <Rex>{name}, Rest, Praise');
+ const literal=`<${TEST_PETS.maleCat.name}>{name}`; //a pet's name as markup and a placeholder, kept as it is
+ const data={transcript:' <b>{outcome}</b> ',words,matches:[{id:1001,text:literal},{id:0,text:'sit'},{id:1,text:'sit down'},{id:2,text:'good'}]};
+ const text=browserVoiceFeedbackText(data,i18n);assert.equal(text,`<b>{outcome}</b> / → Pet ${literal}, Rest, Praise`);
  const f=dom(),overlay=createBrowserVoiceFeedback({container:f.container});overlay.show(text);assert.equal(f.container.children[0].textContent,text);overlay.dispose();
  assert.equal(browserVoiceFeedbackText({transcript:'  ',matches:[]},i18n),null);assert.equal(browserVoiceFeedbackText(undefined,i18n),null);
 });

@@ -2,6 +2,9 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativePetRegistryRefresh} from '../../web/petz/native-pet-registry-refresh.js';
 import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
+import {LEGACY_NAMES} from './test-pets.js';
+// The pet a refresh saves is a converted Petz II cat, named by the role petzII (tests/petz/test-pets.js).
+const PETZ2_FILE=`\\Adopted Petz\\${LEGACY_NAMES.petzII}.pet`;
 function fixture(flags=0){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},events=[];
  world.global66aa04=1;world.global66aa00=heap.registerStaticStorage(new Uint8Array(0x430));world.global66aa10=heap.registerStaticStorage(new Uint8Array(16));
@@ -21,7 +24,7 @@ test('native child failure releases owned automatic storage without deleting unf
 
 test('durable deletion keeps frame and captured flags until resume, then reloads live registry',()=>{
  for(const committed of[true,false]){
-  const f=fixture(),next=f.heap.registerStaticStorage(new Uint8Array(0x430)),intent={kind:'write',relativePath:'\\Adopted Petz\\Legacy.pet',bytes:Uint8Array.of(1,2,3)};
+  const f=fixture(),next=f.heap.registerStaticStorage(new Uint8Array(0x430)),intent={kind:'write',relativePath:PETZ2_FILE,bytes:Uint8Array.of(1,2,3)};
   f.world.invokeNativeRegistryRefreshPetVirtual=(_a,_table,slot)=>{
    f.events.push(slot);if(slot===0x474)f.row.field314=0x40;
    if(slot===0)return(function*(){assert.equal(yield intent,committed);f.world.global66aa00=next;f.world.global66aa04=0;})();
@@ -81,7 +84,7 @@ test('default dispatcher captures a real portrait and deletes actual constructed
   world.createNativeSavedBitmapFromDib43d290=()=>{const model=actor.execution.field3080;assert.equal(heap.bytes(model,0x78e8,1)[0],1,'the portrait asks the Ballz for its full depth sort (+78e8)');actor.execution.field3080=null;world.freeNativePetConstruction(model);return{bitmap:true};};world.deleteObject=()=>{};
   world.performNativePetDestructionAction4d3620=()=>events.push('destructor portrait');world.saveNativePet57f840=()=>events.push('synchronize');
   world.invokeNativeLivePetSaveVirtual=(p,table,slot,flag)=>{assert.equal(p,actor);assert.equal(slot,0x8fc);assert.equal(flag,1);return 0;};
-  const intent=Object.freeze({kind:'write',relativePath:'\\Adopted Petz\\Legacy.pet',bytes:Uint8Array.of(1,2,3)});
+  const intent=Object.freeze({kind:'write',relativePath:PETZ2_FILE,bytes:Uint8Array.of(1,2,3)});
   world.saveNativeLivePetCoordinator=function*(descriptor,owner,flag){assert.equal(descriptor,row);assert.equal(owner,info);assert.equal(flag,1);events.push('write');assert.equal(yield intent,true);events.push('committed');return true;};
   const task=createNativePetRegistryRefresh(world).runTask(mark),first=task.next();
   if(!mark){assert.deepEqual(first,{done:false,value:intent});assert.equal(row.field318,0);assert.equal(heap.stackDiagnostics().frames,1);assert.doesNotThrow(()=>heap.bytes(actor));assert.equal(reference.fieldc,info);assert.equal(task.next(true).done,true);assert.deepEqual(events,['initialize','portrait','destructor portrait','synchronize','write','committed']);}

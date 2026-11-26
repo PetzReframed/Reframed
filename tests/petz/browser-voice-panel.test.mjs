@@ -48,18 +48,18 @@ test('Voice status catalog covers startup, progress, unavailable and microphone 
  f.update({enabled:true,progress:null});assert.equal(f.status(),'Loading');
  for(const [progress,expected]of [[0,0],[0.376,38],[1,100]]){f.update({progress});assert.equal(f.status(),`Loading ${expected} percent`);}
  f.update({engine:'failed'});assert.equal(f.status(),'Unavailable');f.update({engine:'ready',mic:'starting'});assert.equal(f.status(),'Opening');
- f.update({mic:'on'});assert.equal(f.status(),'Listening now');f.update({focus:'Rex {percent} <pet>'});assert.equal(f.status(),'Focus: Rex {percent} <pet>');
+ f.update({mic:'on'});assert.equal(f.status(),'Listening now');f.update({focus:`${TEST_PETS.maleCat.name} {percent} <pet>`});assert.equal(f.status(),`Focus: ${TEST_PETS.maleCat.name} {percent} <pet>`);
  f.update({mic:'off'});assert.equal(f.status(),'Stopped');f.api.dispose();
 });
 
 test('Voice translated transcript and practice preserve literal data, timing and backend errors',()=>{
  const f=fixture({'voice.heard':'Speech: {transcript}{matches}{timing}','voice.matches':' commands={matches}','voice.noCommand':' none','voice.timing':' seconds={seconds}','voice.practicePrompt':'Word={word}{message}','voice.noPracticeWord':'empty','list.separator':' | '});
- f.update({transcript:'Rex <b>{matches}</b>',matches:[{text:'sit'},{text:'{timing}'}],milliseconds:1234,practice:{target:{text:'{word}<sit>'},message:'<b>{message}</b>'},error:'literal <error> {seconds}'});
- assert.ok(f.find('p','Speech: Rex <b>{matches}</b> commands=sit | {timing} seconds=1.23'));
+ f.update({transcript:`${TEST_PETS.maleCat.name} <b>{matches}</b>`,matches:[{text:'sit'},{text:'{timing}'}],milliseconds:1234,practice:{target:{text:'{word}<sit>'},message:'<b>{message}</b>'},error:'literal <error> {seconds}'});
+ assert.ok(f.find('p',`Speech: ${TEST_PETS.maleCat.name} <b>{matches}</b> commands=sit | {timing} seconds=1.23`));
  assert.ok(f.find('p','Word={word}<sit>\n<b>{message}</b>'));assert.ok(f.find('p','literal <error> {seconds}'));
  assert.equal(f.elements().filter(e=>['b','sit','error'].includes(e.tag)).length,0);
- f.update({matches:[],milliseconds:0,practice:{}});assert.ok(f.find('p','Speech: Rex <b>{matches}</b> none seconds=0.00'));assert.ok(f.find('p','Word=empty'));
- f.update({milliseconds:null});assert.ok(f.find('p','Speech: Rex <b>{matches}</b> none'));f.api.dispose();
+ f.update({matches:[],milliseconds:0,practice:{}});assert.ok(f.find('p',`Speech: ${TEST_PETS.maleCat.name} <b>{matches}</b> none seconds=0.00`));assert.ok(f.find('p','Word=empty'));
+ f.update({milliseconds:null});assert.ok(f.find('p',`Speech: ${TEST_PETS.maleCat.name} <b>{matches}</b> none`));f.api.dispose();
 });
 
 test('Voice partial catalog retains English defaults and subscription/keyboard behavior',()=>{

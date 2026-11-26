@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
+import {productionStackNames} from './native-production-stack-names.mjs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
@@ -25,7 +26,6 @@ import {evolveNaturalFamily} from './native-pet-natural-family-evolution-fixture
 const parentFiles=pair=>new RegExp(String.raw`^\\Adopted Petz\\(?:${pair.primaryPet.name}|${pair.companionName})\.pet$`);
 const sameSpeciesDefinition=(pair,definitionPath)=>{assert.equal(path.win32.dirname(definitionPath),path.win32.dirname(pair.companionDefinitionPath));assert.equal(path.win32.extname(definitionPath),path.win32.extname(pair.companionDefinitionPath));};
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
-const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 function familyStackProviders(world){for(const name of productionStackNames)world['getNative'+name+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);for(const name of['PetChildFactory','PetChildRestoration','PetDelivery','PetUpdate'])world['getNative'+name+'StackBytes']??=(_actor,n)=>new Uint8Array(n).fill(0xa5);for(const name of['PetSavePreparation','PetRegistryIdentity','PetHistorySnapshot'])world['getNative'+name+'StackBytes']??=n=>new Uint8Array(n).fill(0xa5);}
 function serialized(world,method,owner){const out=createNativePetSaveOutput();createNativePetSaveWriting(world)[method](owner,out);return out.copyBytes();}
 async function observeDependentFamily({world,heap,shell},mother,children,finish,advance,count){

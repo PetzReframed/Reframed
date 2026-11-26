@@ -1,6 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createBrowserOpenFilePicker} from '../../web/petz/browser-open-file-picker.js';
+// The chosen file holds three bytes, not a pet: a placeholder file name.
+const PET_FILE='Chosen.pet';
 import {createBrowserHelpViewer} from '../../web/shared/browser-help-viewer.js';
 import {PETZ_HELP} from '../../web/petz/browser-help-content.js';
 import {loadBrowserPictureJxl,browserPictureJxlPack,writeBrowserPictureJxlPackage} from '../../web/shared/browser-picture-jxl.js';
@@ -22,8 +24,8 @@ test('picker translates chrome while preserving native title/filter and exact fi
  const result=picker.open({kind:'open-file',title:'Native {title}',filter:'Pet <names>\0*.pet;*.dog\0\0',multiple:true});
  assert.equal(find(f,'h2').textContent,'Native {title}');assert.equal(find(f,'label').textContent,'*.pet;*.dog / Pet <names>');
  const input=find(f,'input');assert.equal(input.accept,'.pet,.dog');assert.equal(input.multiple,true);assert.equal(find(f,'h2').id,'native-open-file-title');
- input.files=[{name:'Mimi.pet',size:3,lastModified:42,arrayBuffer:async()=>Uint8Array.of(1,2,255).buffer}];input.fire('change');await settle();find(f,'button','Choose test').fire('click');
- assert.deepEqual(await result,[{name:'Mimi.pet',bytes:Uint8Array.of(1,2,255),mtime:42}]);assert.equal(f.doc.activeElement,f.prior);
+ input.files=[{name:PET_FILE,size:3,lastModified:42,arrayBuffer:async()=>Uint8Array.of(1,2,255).buffer}];input.fire('change');await settle();find(f,'button','Choose test').fire('click');
+ assert.deepEqual(await result,[{name:PET_FILE,bytes:Uint8Array.of(1,2,255),mtime:42}]);assert.equal(f.doc.activeElement,f.prior);
  const cancelled=picker.open({kind:'open-file'});find(f,'button','Abort test').fire('click');assert.equal(await cancelled,null);assert.equal(f.doc.adoptedStyleSheets.length,2);assert.match(f.doc.adoptedStyleSheets[1].text,/dialog\[data-native-file-picker\]/);
 });
 test('picker default English, translated size failure and Escape keep cancellation behavior',async()=>{

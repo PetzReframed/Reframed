@@ -9,6 +9,9 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createBrowserIntroDialogPlatform} from '../../web/petz/browser-intro-dialog-platform.js';
 import {browserPhotoDialogLayout} from '../../web/petz/browser-photo-format-settings.js';
+import {ADOPTION_NAMES} from './test-pets.js';
+// The pet the dialogs name is the role adopted (tests/petz/test-pets.js); "<pet>" and the braces stay literal text.
+const PET=ADOPTION_NAMES.adopted;
 
 // This is the actual native dialog platform over a small DOM, not a duplicate
 // implementation of label replacement. Browser-native Space activation is
@@ -228,9 +231,9 @@ test('native name edits refer to their visible translated captions in adoption a
 });
 test('Adoption naming labels preserve native input text, resource bytes and command IDs',async()=>{
  const plain=namingFixture();assert.deepEqual(namingStatics(plain).map(n=>n.textContent),['Petz Name:','Your Name:']);assert.equal(plain.node(1).textContent,'OK');assert.equal(plain.node(2).textContent,'Cancel');plain.api.hostServices.destroyWindow(plain.hwnd);
- const f=namingFixture(namingMessages,{initialize(api,h){for(const[id,text]of[[1102,'Milo <pet>'],[1103,'Keeper {literal}'],[1104,'Now that you have decided to adopt this Tabby...'],[1108,'Name Your male Tabby']])api.hostServices.setDlgItemTextA(h,id,text);}});
+ const f=namingFixture(namingMessages,{initialize(api,h){for(const[id,text]of[[1102,`${PET} <pet>`],[1103,'Keeper {literal}'],[1104,'Now that you have decided to adopt this Tabby...'],[1108,'Name Your male Tabby']])api.hostServices.setDlgItemTextA(h,id,text);}});
  assert.deepEqual(namingStatics(f).map(n=>n.textContent),['Companion <name>:','Keeper & name:']);assert.equal(f.node(1).textContent,'Accept <literal>');assert.equal(f.node(2).textContent,'Discard & return');
- assert.equal(f.node(1102).value,'Milo <pet>');assert.equal(f.node(1103).value,'Keeper {literal}');assert.equal(f.node(1104).textContent,'Now that you have decided to adopt this Tabby...');assert.equal(f.node(1108).textContent,'Name Your male Tabby');
+ assert.equal(f.node(1102).value,`${PET} <pet>`);assert.equal(f.node(1103).value,'Keeper {literal}');assert.equal(f.node(1104).textContent,'Now that you have decided to adopt this Tabby...');assert.equal(f.node(1108).textContent,'Name Your male Tabby');
  assert.equal(read(f,1),'OK');assert.equal(read(f,2),'Cancel');assert.equal(read(f,0xffffffff),'Petz Name:');assert.deepEqual(f.data,f.before);
  f.node(1102).value='New <pet>';f.node(1102).fire('input');await Promise.resolve();assert.equal(read(f,1102),'New <pet>');assert.deepEqual(f.commands,[1102]);
  f.node(1102).focus();f.dialog.fire('keydown',{key:'Tab'});assert.equal(f.doc.activeElement,f.node(1103));f.dialog.fire('keydown',{key:'Tab',shiftKey:true});assert.equal(f.doc.activeElement,f.node(1102));
@@ -256,15 +259,15 @@ function renamePledgeFixture(id,messages={},options={}){
 const renameMessages={'native.main.dialog.160.control.1':'Rename <literal>','native.main.dialog.160.control.2':'Keep && return','native.main.dialog.160.label.petName':'Pet label:','native.main.dialog.160.label.ownerName':'Owner label:','native.main.dialog.160.label.instructions':'Choose a new name.\r\n\r\nKeep <literal> text.'},pledgeMessages={'native.main.dialog.164.control.1':'Adopt <literal>','native.main.dialog.164.control.2':'Decline && return'};
 test('Rename static labels preserve user text, formatted heading and native command identities',async()=>{
  const plain=renamePledgeFixture(160);assert.deepEqual(namingStatics(plain).map(n=>n.textContent),[renameInstruction,'Petz Name:','Your Name:']);assert.equal(plain.node(1).textContent,'OK');plain.api.hostServices.destroyWindow(plain.hwnd);
- const f=renamePledgeFixture(160,renameMessages,{initialize(api,h){api.hostServices.setDlgItemTextA(h,1102,'Milo <pet>');api.hostServices.setDlgItemTextA(h,1103,'Keeper {literal}');api.hostServices.setDlgItemTextA(h,1108,'Rename Your Pet male Tabby');}});
- assert.deepEqual(namingStatics(f).map(n=>n.textContent),[renameMessages['native.main.dialog.160.label.instructions'],'Pet label:','Owner label:']);assert.equal(f.node(1).textContent,'Rename <literal>');assert.equal(f.node(2).textContent,'Keep & return');assert.equal(f.node(1102).value,'Milo <pet>');assert.equal(f.node(1103).value,'Keeper {literal}');assert.equal(f.node(1108).textContent,'Rename Your Pet male Tabby');assert.equal(read(f,1),'OK');assert.equal(read(f,0xffffffff),renameInstruction);
+ const f=renamePledgeFixture(160,renameMessages,{initialize(api,h){api.hostServices.setDlgItemTextA(h,1102,`${PET} <pet>`);api.hostServices.setDlgItemTextA(h,1103,'Keeper {literal}');api.hostServices.setDlgItemTextA(h,1108,'Rename Your Pet male Tabby');}});
+ assert.deepEqual(namingStatics(f).map(n=>n.textContent),[renameMessages['native.main.dialog.160.label.instructions'],'Pet label:','Owner label:']);assert.equal(f.node(1).textContent,'Rename <literal>');assert.equal(f.node(2).textContent,'Keep & return');assert.equal(f.node(1102).value,`${PET} <pet>`);assert.equal(f.node(1103).value,'Keeper {literal}');assert.equal(f.node(1108).textContent,'Rename Your Pet male Tabby');assert.equal(read(f,1),'OK');assert.equal(read(f,0xffffffff),renameInstruction);
  f.node(1103).value='New <owner>';f.node(1103).fire('input');await Promise.resolve();assert.equal(read(f,1103),'New <owner>');f.node(1102).focus();f.dialog.fire('keydown',{key:'Tab'});assert.equal(f.doc.activeElement,f.node(1103));f.dialog.fire('keydown',{key:'Tab',shiftKey:true});assert.equal(f.doc.activeElement,f.node(1102));f.dialog.fire('keydown',{key:'Enter',target:f.node(1102)});await Promise.resolve();f.dialog.fire('keydown',{key:'Escape'});await Promise.resolve();assert.deepEqual(f.commands,[1103,1,2]);
  f.api.hostServices.setDlgItemTextA(f.hwnd,0xffffffff,renameInstruction);assert.equal(namingStatics(f)[0].textContent,renameInstruction);f.api.hostServices.setDlgItemTextA(f.hwnd,1,'OK');f.api.hostServices.enableWindow(f.api.hostServices.getDlgItem(f.hwnd,1),0);f.api.hostServices.enableWindow(f.api.hostServices.getDlgItem(f.hwnd,1),1);assert.equal(f.node(1).textContent,'OK');assert.deepEqual(f.data,f.before);f.api.hostServices.destroyWindow(f.hwnd);assert.deepEqual(f.api.diagnostics(),{dialogs:0,controls:0,paints:0});
 });
 test('Pledge fixed buttons preserve native painted text, hidden controls and Adopt/Cancel commands',async()=>{
  const plain=renamePledgeFixture(164);assert.equal(plain.node(1).textContent,'Adopt');assert.equal(plain.node(2).textContent,"Don't Adopt");plain.api.hostServices.destroyWindow(plain.hwnd);
- const f=renamePledgeFixture(164,pledgeMessages,{initialize(api,h){api.hostServices.setDlgItemTextA(h,1118,'Every day that I, Keeper <name>, play with Petz 5:');api.hostServices.setDlgItemTextA(h,1123,'Milo the Tabby');api.hostServices.setDlgItemTextA(h,1124,'Adopted this 17th day of November, 2026.');}});
- assert.equal(f.node(1).textContent,'Adopt <literal>');assert.equal(f.node(2).textContent,'Decline & return');assert.equal(read(f,1),'Adopt');assert.equal(read(f,2),"Don't Adopt");assert.equal(read(f,1118),'Every day that I, Keeper <name>, play with Petz 5:');assert.equal(read(f,1123),'Milo the Tabby');assert.equal(read(f,1124),'Adopted this 17th day of November, 2026.');assert.equal(read(f,1204),pledgeControls[0][1]);for(const[id]of pledgeControls.filter(([id])=>id!==1&&id!==2))assert.equal(f.node(id).style.display,'none');
+ const f=renamePledgeFixture(164,pledgeMessages,{initialize(api,h){api.hostServices.setDlgItemTextA(h,1118,'Every day that I, Keeper <name>, play with Petz 5:');api.hostServices.setDlgItemTextA(h,1123,`${PET} the Tabby`);api.hostServices.setDlgItemTextA(h,1124,'Adopted this 17th day of November, 2026.');}});
+ assert.equal(f.node(1).textContent,'Adopt <literal>');assert.equal(f.node(2).textContent,'Decline & return');assert.equal(read(f,1),'Adopt');assert.equal(read(f,2),"Don't Adopt");assert.equal(read(f,1118),'Every day that I, Keeper <name>, play with Petz 5:');assert.equal(read(f,1123),`${PET} the Tabby`);assert.equal(read(f,1124),'Adopted this 17th day of November, 2026.');assert.equal(read(f,1204),pledgeControls[0][1]);for(const[id]of pledgeControls.filter(([id])=>id!==1&&id!==2))assert.equal(f.node(id).style.display,'none');
  f.node(1).focus();f.dialog.fire('keydown',{key:'Tab'});assert.equal(f.doc.activeElement,f.node(2));f.dialog.fire('keydown',{key:'Tab',shiftKey:true});assert.equal(f.doc.activeElement,f.node(1));f.node(1).fire('click');await Promise.resolve();f.node(2).fire('click');await Promise.resolve();f.dialog.fire('keydown',{key:'Escape'});await Promise.resolve();assert.deepEqual(f.commands,[1,2,2]);
  f.api.hostServices.setDlgItemTextA(f.hwnd,1,'Adopt');f.api.hostServices.enableWindow(f.api.hostServices.getDlgItem(f.hwnd,1),0);f.api.hostServices.enableWindow(f.api.hostServices.getDlgItem(f.hwnd,1),1);assert.equal(f.node(1).textContent,'Adopt');assert.deepEqual(f.data,f.before);f.api.hostServices.destroyWindow(f.hwnd);assert.deepEqual(f.api.diagnostics(),{dialogs:0,controls:0,paints:0});
 });
@@ -303,9 +306,9 @@ const profileStatics=f=>{const walk=n=>[n,...n.children.flatMap(walk)];return wa
 test('Petz Profile fixed labels retain exact native template, editable comments, information and command IDs',async()=>{
  assert.equal(createHash('sha256').update(profileTemplateBytes()).digest('hex'),'e8a92b3c1bb098db37806bdb67e27d1dc4ac53a9fa8853df8cea4acdccb20eb6');
  const plain=profileFixture();assert.equal(plain.dialog.getAttribute('aria-label'),'Petz Profile');for(const[id,title]of profileButtons)assert.equal(plain.node(id).textContent,title);plain.api.hostServices.destroyWindow(plain.hwnd);
- const f=profileFixture(profileMessages,{initialize(api,h){for(const[id,text]of[[1183,'Milo <pet> the Tabby'],[1184,'Keeper {comment}\r\nsecond line'],[1185,'Owner:\tKeeper <name>\r\nBreed:\tTabby']])api.hostServices.setDlgItemTextA(h,id,text);}});
+ const f=profileFixture(profileMessages,{initialize(api,h){for(const[id,text]of[[1183,`${PET} <pet> the Tabby`],[1184,'Keeper {comment}\r\nsecond line'],[1185,'Owner:\tKeeper <name>\r\nBreed:\tTabby']])api.hostServices.setDlgItemTextA(h,id,text);}});
  assert.equal(f.dialog.getAttribute('aria-label'),'Profile <literal>');assert.deepEqual(profileStatics(f).map(n=>n.textContent),['Details <literal>:','Comments & notes:']);
- assert.equal(f.node(1183).textContent,'Milo <pet> the Tabby');assert.equal(f.node(1184).value,'Keeper {comment}\r\nsecond line');assert.equal(f.node(1185).value,'Owner:\tKeeper <name>\r\nBreed:\tTabby');assert.equal(f.node(1184).readOnly,false);assert.equal(f.node(1185).readOnly,true);assert.equal(f.node(1188).style.display,'none');assert.equal(read(f,1188),'Do Not Press');
+ assert.equal(f.node(1183).textContent,`${PET} <pet> the Tabby`);assert.equal(f.node(1184).value,'Keeper {comment}\r\nsecond line');assert.equal(f.node(1185).value,'Owner:\tKeeper <name>\r\nBreed:\tTabby');assert.equal(f.node(1184).readOnly,false);assert.equal(f.node(1185).readOnly,true);assert.equal(f.node(1188).style.display,'none');assert.equal(read(f,1188),'Do Not Press');
  for(const[id,title]of profileButtons){assert.equal(f.node(id).textContent,'Translated '+title);assert.equal(read(f,id),title);f.node(id).fire('click');await Promise.resolve();}assert.deepEqual(f.commands,profileButtons.map(([id])=>id));
  f.node(1184).value='New <comment>\r\nunchanged bytes';f.node(1184).fire('input');await Promise.resolve();assert.equal(read(f,1184),'New <comment>\r\nunchanged bytes');
  const beforeEnter=f.commands.length;f.node(1184).focus();f.dialog.fire('keydown',{key:'Enter',target:f.node(1184)});await Promise.resolve();assert.equal(f.commands.length,beforeEnter,'multiline comments consume Enter');
@@ -316,8 +319,8 @@ test('Petz Profile fixed labels retain exact native template, editable comments,
 });
 
 test('Petz Profile native INIT and later WM_SETTEXT override translations even for identical authored text',()=>{
- const f=profileFixture(profileMessages,{initialize(api,h){api.hostServices.setDlgItemTextA(h,1186,'Pick A Pet');api.hostServices.setDlgItemTextA(h,1317,'Spay Milo <pet>');}});
- assert.equal(f.node(1186).textContent,'Pick A Pet');assert.equal(f.node(1317).textContent,'Spay Milo <pet>');assert.equal(read(f,1317),'Spay Milo <pet>');assert.equal(f.node(1318).textContent,'Translated Restore Original Colors');
+ const f=profileFixture(profileMessages,{initialize(api,h){api.hostServices.setDlgItemTextA(h,1186,'Pick A Pet');api.hostServices.setDlgItemTextA(h,1317,`Spay ${PET} <pet>`);}});
+ assert.equal(f.node(1186).textContent,'Pick A Pet');assert.equal(f.node(1317).textContent,`Spay ${PET} <pet>`);assert.equal(read(f,1317),`Spay ${PET} <pet>`);assert.equal(f.node(1318).textContent,'Translated Restore Original Colors');
  for(const[id,title]of profileButtons){f.api.hostServices.setDlgItemTextA(f.hwnd,id,title);const control=f.api.hostServices.getDlgItem(f.hwnd,id);f.api.hostServices.enableWindow(control,0);f.api.hostServices.enableWindow(control,1);assert.equal(f.node(id).textContent,title);}
  f.api.hostServices.setDlgItemTextA(f.hwnd,65535,'Petz Info:');assert.equal(profileStatics(f)[0].textContent,'Petz Info:');assert.equal(profileStatics(f)[1].textContent,'Comments & notes:');
  f.api.hostServices.setWindowTextA(f.hwnd,'Petz Profile');assert.equal(f.dialog.getAttribute('aria-label'),'Petz Profile');assert.deepEqual(f.data,f.before);f.api.hostServices.destroyWindow(f.hwnd);
@@ -327,7 +330,7 @@ test('Petz Profile labels require canonical module procedure and exact fixed con
  const mainModule={},resolve=createBrowserNativeResourceLabels({mainModule,i18n:{t:key=>profileMessages[key]??'Other label'}}),base={module:mainModule,resourceType:5,id:183,entry:NATIVE_PETZ_PROFILE_DIALOG,part:'control',controlId:1,controlClass:128,controlStyle:0x50010001,original:'OK'};
  assert.equal(resolve(base),profileMessages['native.main.dialog.183.control.1']);
  for(const change of[{module:{}},{resourceType:4},{id:184},{entry:{...NATIVE_PETZ_PROFILE_DIALOG}},{entry:NATIVE_ADOPTION_DIALOGS.name},{controlId:2},{controlClass:130},{controlStyle:0x50010000},{original:'Custom button'},{part:'authoredControl'},{part:'initializedControl'}])assert.equal(resolve({...base,...change}),null);
- const title={...base,part:'title',original:'Petz Profile'};assert.equal(resolve(title),profileMessages['native.main.dialog.183.title']);assert.equal(resolve({...title,original:'Milo Profile'}),null);
+ const title={...base,part:'title',original:'Petz Profile'};assert.equal(resolve(title),profileMessages['native.main.dialog.183.title']);assert.equal(resolve({...title,original:`${PET} Profile`}),null);
  for(const[controlId,original,controlClass,controlStyle]of profileControls){const part=controlClass===128?'control':'authoredControl',value=resolve({...base,controlId,original,controlClass,controlStyle,part});assert.equal(value!==null,profileButtons.some(([id])=>id===controlId)||controlId===65535);}
  const info={...base,part:'authoredControl',controlId:65535,controlClass:130,controlStyle:0x50020000,original:'Petz Info:'};assert.equal(resolve(info),profileMessages['native.main.dialog.183.label.info']);for(const change of[{controlId:0xffffffff},{controlStyle:0x50020001},{original:'Owner: Keeper'},{part:'initializedControl'}])assert.equal(resolve({...info,...change}),null);
 });
@@ -344,7 +347,7 @@ test('Return confirmations translate nine fixed labels while retaining exact res
  for(const id of[161,162]){
   const t=returnTemplates[id];assert.equal(createHash('sha256').update(returnTemplateBytes(id)).digest('hex'),t.hash);
   const plain=returnFixture(id);assert.equal(plain.dialog.getAttribute('aria-label'),t.title);assert.equal(plain.node(1).textContent,'YES');assert.equal(plain.node(2).textContent,'NO');plain.api.hostServices.destroyWindow(plain.hwnd);
-  const petText=id===161?'Milo <pet> the Tabby?':'Milo <pet> the Tabby anymore!',f=returnFixture(id,returnMessages,{initialize(api,h){api.hostServices.setDlgItemTextA(h,1107,petText);}});
+  const petText=id===161?`${PET} <pet> the Tabby?`:`${PET} <pet> the Tabby anymore!`,f=returnFixture(id,returnMessages,{initialize(api,h){api.hostServices.setDlgItemTextA(h,1107,petText);}});
   assert.equal(f.dialog.getAttribute('aria-label'),'Return <literal> '+id);assert.equal(f.node(1).textContent,'Yes <literal>');assert.equal(f.node(2).textContent,'No & keep');assert.deepEqual(namingStatics(f).map(n=>n.textContent),['Confirm <literal> '+id,...(id===162?['Future play <literal>']:[])]);
   assert.equal(f.node(1107).textContent,petText);assert.equal(read(f,1107),petText);assert.equal(read(f,1),'YES');assert.equal(read(f,2),'NO');assert.equal(read(f,0xffffffff),t.controls[2][1]);
   f.node(1).focus();f.dialog.fire('keydown',{key:'Tab'});assert.equal(f.doc.activeElement,f.node(2));f.dialog.fire('keydown',{key:'Tab',shiftKey:true});assert.equal(f.doc.activeElement,f.node(1));
@@ -357,8 +360,8 @@ test('Return confirmations translate nine fixed labels while retaining exact res
 
 test('Return native INIT text wins over fixed labels even when the authored bytes are identical',()=>{
  for(const id of[161,162]){
-  const f=returnFixture(id,returnMessages,{initialize(api,h){api.hostServices.setDlgItemTextA(h,1,'YES');api.hostServices.setDlgItemTextA(h,2,'Keep Milo <pet>');api.hostServices.setDlgItemTextA(h,0xffffffff,returnTemplates[id].controls[2][1]);}});
-  assert.equal(f.node(1).textContent,'YES');assert.equal(f.node(2).textContent,'Keep Milo <pet>');assert.equal(read(f,2),'Keep Milo <pet>');assert.equal(namingStatics(f)[0].textContent,returnTemplates[id].controls[2][1]);assert.deepEqual(f.data,f.before);f.api.hostServices.destroyWindow(f.hwnd);
+  const f=returnFixture(id,returnMessages,{initialize(api,h){api.hostServices.setDlgItemTextA(h,1,'YES');api.hostServices.setDlgItemTextA(h,2,`Keep ${PET} <pet>`);api.hostServices.setDlgItemTextA(h,0xffffffff,returnTemplates[id].controls[2][1]);}});
+  assert.equal(f.node(1).textContent,'YES');assert.equal(f.node(2).textContent,`Keep ${PET} <pet>`);assert.equal(read(f,2),`Keep ${PET} <pet>`);assert.equal(namingStatics(f)[0].textContent,returnTemplates[id].controls[2][1]);assert.deepEqual(f.data,f.before);f.api.hostServices.destroyWindow(f.hwnd);
  }
 });
 
@@ -369,7 +372,7 @@ test('Return labels require exact canonical dialog tuples and exclude formatted 
   assert.equal(resolve(base),returnMessages[`native.main.dialog.${id}.control.2`]);
   for(const change of[{module:{}},{resourceType:4},{id:160},{entry:{...NATIVE_RETURN_PET_DIALOG}},{entry:NATIVE_ADOPTION_DIALOGS.name},{controlId:1},{controlClass:130},{controlStyle:0x50010000},{original:'Custom NO'},{part:'authoredControl'},{part:'initializedControl'}])assert.equal(resolve({...base,...change}),null);
   const t=returnTemplates[id],question={...base,part:'authoredControl',controlId:0xffffffff,controlClass:130,controlStyle:0x50020001,original:t.controls[2][1]};assert.equal(resolve(question),returnMessages[`native.main.dialog.${id}.label.question`]);
-  for(const change of[{id:id===161?162:161},{controlId:65535},{controlClass:128},{controlStyle:0x50020000},{part:'initializedControl'},{original:'Milo the Tabby'}])assert.equal(resolve({...question,...change}),null);
+  for(const change of[{id:id===161?162:161},{controlId:65535},{controlClass:128},{controlStyle:0x50020000},{part:'initializedControl'},{original:`${PET} the Tabby`}])assert.equal(resolve({...question,...change}),null);
   assert.equal(resolve({...question,controlId:1107,original:t.controls[3][1]}),null);assert.equal(resolve({...base,part:'title',original:t.title}),returnMessages[`native.main.dialog.${id}.title`]);assert.equal(resolve({...base,part:'title',original:'Pet-specific title'}),null);
  }
 });
@@ -386,7 +389,7 @@ test('Spay fixed labels preserve both original resources, formatted pet text and
  for(const id of[184,185])assert.equal(createHash('sha256').update(spayTemplateBytes(id)).digest('hex'),spayTemplates[id].hash);
  for(const id of[184,185]){
   const t=spayTemplates[id],plain=spayFixture(id);assert.equal(plain.dialog.getAttribute('aria-label'),t.title);for(const[controlId,title]of t.controls.slice(0,2))assert.equal(plain.node(controlId).textContent,title);plain.api.hostServices.destroyWindow(plain.hwnd);
-  const formatted=id===184?[[1190,'If you neuter Milo <pet>, he will no longer be able to breed.'],[1191,'Are you sure you want to neuter Milo <pet>?']]:[[1192,'Are you ABSOLUTELY SURE you want to neuter Milo <pet>?']];
+  const formatted=id===184?[[1190,`If you neuter ${PET} <pet>, he will no longer be able to breed.`],[1191,`Are you sure you want to neuter ${PET} <pet>?`]]:[[1192,`Are you ABSOLUTELY SURE you want to neuter ${PET} <pet>?`]];
   const f=spayFixture(id,spayMessages,{initialize(api,h){for(const[controlId,text]of formatted)api.hostServices.setDlgItemTextA(h,controlId,text);}});
   assert.equal(f.dialog.getAttribute('aria-label'),spayMessages[`native.main.dialog.${id}.title`]);
   assert.deepEqual([f.node(1).textContent,f.node(2).textContent],id===184?['Yes <literal>','No & keep']:['Neuter',"Don't Neuter"]);
@@ -423,8 +426,8 @@ test('confirmation uses the matching spay or neuter captions and preserves its d
 });
 
 test('Spay native INIT and later setters keep native text when custom captions are absent',()=>{
- const first=spayFixture(184,spayMessages,{initialize(api,h){api.hostServices.setDlgItemTextA(h,1,'Yes');api.hostServices.setDlgItemTextA(h,2,'Keep Milo <pet>');}});
- assert.equal(first.node(1).textContent,'Yes');assert.equal(first.node(2).textContent,'Keep Milo <pet>');assert.equal(read(first,2),'Keep Milo <pet>');first.api.hostServices.setWindowTextA(first.hwnd,'Spay/Neuter Petz');assert.equal(first.dialog.getAttribute('aria-label'),'Spay/Neuter Petz');assert.deepEqual(first.data,first.before);first.api.hostServices.destroyWindow(first.hwnd);
+ const first=spayFixture(184,spayMessages,{initialize(api,h){api.hostServices.setDlgItemTextA(h,1,'Yes');api.hostServices.setDlgItemTextA(h,2,`Keep ${PET} <pet>`);}});
+ assert.equal(first.node(1).textContent,'Yes');assert.equal(first.node(2).textContent,`Keep ${PET} <pet>`);assert.equal(read(first,2),`Keep ${PET} <pet>`);first.api.hostServices.setWindowTextA(first.hwnd,'Spay/Neuter Petz');assert.equal(first.dialog.getAttribute('aria-label'),'Spay/Neuter Petz');assert.deepEqual(first.data,first.before);first.api.hostServices.destroyWindow(first.hwnd);
  const second=spayFixture(185,spayMessages,{initialize(api,h){api.hostServices.setDlgItemTextA(h,1,'Spay');api.hostServices.setDlgItemTextA(h,2,"Don't Spay");api.hostServices.setDlgItemTextA(h,1192,'Are you ABSOLUTELY SURE you want to spay Suki <pet>?');}});
  for(const[id,text]of[[1,'Spay'],[2,"Don't Spay"],[1192,'Are you ABSOLUTELY SURE you want to spay Suki <pet>?']]){assert.equal(second.node(id).textContent,text);assert.equal(read(second,id),text);}
  second.api.hostServices.setDlgItemTextA(second.hwnd,0xffffffff,'THIS CANNOT BE UNDONE!');assert.equal(second.node(0xffffffff).textContent,'THIS CANNOT BE UNDONE!');second.api.hostServices.setWindowTextA(second.hwnd,'Spay/Neuter Petz Confirmation');assert.equal(second.dialog.getAttribute('aria-label'),'Spay/Neuter Petz Confirmation');assert.deepEqual(second.data,second.before);second.api.hostServices.destroyWindow(second.hwnd);
@@ -438,7 +441,7 @@ test('Spay labels reject cross-procedure tuples, native picture and mismatched c
   for(const change of[{module:{}},{resourceType:4},{id:id===184?185:184},{entry:{...t.entry}},{entry:spayTemplates[id===184?185:184].entry},{controlId:65535},{controlClass:id===184?130:128},{controlStyle:0x50010000},{original:'Custom text'},{part:'initializedControl'},{part:id===184?'authoredControl':'control'}])assert.equal(resolve({...base,...change}),null);
   assert.equal(resolve({...base,part:'title',original:t.title}),spayMessages[`native.main.dialog.${id}.title`]);assert.equal(resolve({...base,part:'title',original:'Suki title'}),null);
   for(const[controlId,original,controlClass,controlStyle]of t.controls){if(controlId<=2||id===185&&controlId===0xffffffff)continue;assert.equal(resolve({...base,part:controlClass===128?'control':'authoredControl',controlId,original,controlClass,controlStyle}),null);}
-  if(id===185)for(const[controlId,nativeText]of[[2,'Spay'],[1,"Don't Spay"],[1,'Milo'],[2,'Not now']])assert.equal(resolve({...base,part:'initializedControl',controlId,controlClass:128,controlStyle:t.controls[controlId-1][3],original:t.controls[controlId-1][1],nativeText}),null);
+  if(id===185)for(const[controlId,nativeText]of[[2,'Spay'],[1,"Don't Spay"],[1,PET],[2,'Not now']])assert.equal(resolve({...base,part:'initializedControl',controlId,controlClass:128,controlStyle:t.controls[controlId-1][3],original:t.controls[controlId-1][1],nativeText}),null);
  }
 });
 
@@ -450,7 +453,7 @@ const importFixture=(messages={},options={})=>fixture({resourceData:importTempla
 test('Import fixed title and OK preserve the original template, native formatted text and gender radios',async()=>{
  assert.equal(createHash('sha256').update(importTemplateBytes()).digest('hex'),'bd3df07f66123a7a0599fced0712d094d099d766309cfa086944918f9507eb63');
  const plain=importFixture();assert.equal(plain.dialog.getAttribute('aria-label'),'Import Petz from Petz II');assert.equal(plain.node(1).textContent,'OK');plain.api.hostServices.destroyWindow(plain.hwnd);
- const dynamic=[[1131,'Imported Milo <pet> from Petz II. Select the gender of Milo <pet>.'],[1132,'Milo <pet> may look slightly different.'],[1133,'Take proper care of Milo <pet>.']],f=importFixture(importMessages,{initialize(api,h){for(const[id,text]of dynamic)api.hostServices.setDlgItemTextA(h,id,text);}});
+ const dynamic=[[1131,`Imported ${PET} <pet> from Petz II. Select the gender of ${PET} <pet>.`],[1132,`${PET} <pet> may look slightly different.`],[1133,`Take proper care of ${PET} <pet>.`]],f=importFixture(importMessages,{initialize(api,h){for(const[id,text]of dynamic)api.hostServices.setDlgItemTextA(h,id,text);}});
  assert.equal(f.dialog.getAttribute('aria-label'),'Import <literal>');assert.equal(f.node(1).textContent,'Accept <literal>');assert.equal(read(f,1),'OK');
  for(const[id,text]of dynamic){assert.equal(f.node(id).textContent,text);assert.equal(read(f,id),text);}for(const[id,text]of importControls.slice(4)){assert.equal(label(f.node(id)).textContent,text);assert.equal(read(f,id),text);assert.equal(f.api.hostServices.isDlgButtonChecked(f.hwnd,id),0);}
  f.api.hostServices.checkDlgButton(f.hwnd,1207,1);f.node(1206).fire('click');await Promise.resolve();assert.equal(f.api.hostServices.isDlgButtonChecked(f.hwnd,1206),1);assert.equal(f.api.hostServices.isDlgButtonChecked(f.hwnd,1207),0);
@@ -489,11 +492,11 @@ test('both native import dialogs localize their gender choices while preserving 
 
 test('Import label scope rejects other procedures and formatted message tuples',()=>{
  const mainModule={},resolve=createBrowserNativeResourceLabels({mainModule,i18n:{t:key=>importMessages[key]??'Other label'}}),base={module:mainModule,resourceType:5,id:167,entry:NATIVE_IMPORT_CONFIRM_DIALOG,part:'control',controlId:1,controlClass:128,controlStyle:0x50010001,original:'OK'};
- assert.equal(resolve(base),importMessages['native.main.dialog.167.control.1']);for(const change of[{module:{}},{resourceType:4},{id:172},{entry:{...NATIVE_IMPORT_CONFIRM_DIALOG}},{entry:NATIVE_PETZ_PROFILE_DIALOG},{controlId:2},{controlClass:130},{controlStyle:0x50010000},{original:'Import Milo'},{part:'authoredControl'},{part:'initializedControl'}])assert.equal(resolve({...base,...change}),null);
- assert.equal(resolve({...base,part:'title',original:'Import Petz from Petz II'}),importMessages['native.main.dialog.167.title']);assert.equal(resolve({...base,part:'title',original:'Milo title'}),null);
+ assert.equal(resolve(base),importMessages['native.main.dialog.167.control.1']);for(const change of[{module:{}},{resourceType:4},{id:172},{entry:{...NATIVE_IMPORT_CONFIRM_DIALOG}},{entry:NATIVE_PETZ_PROFILE_DIALOG},{controlId:2},{controlClass:130},{controlStyle:0x50010000},{original:`Import ${PET}`},{part:'authoredControl'},{part:'initializedControl'}])assert.equal(resolve({...base,...change}),null);
+ assert.equal(resolve({...base,part:'title',original:'Import Petz from Petz II'}),importMessages['native.main.dialog.167.title']);assert.equal(resolve({...base,part:'title',original:`${PET} title`}),null);
  for(const id of [167,171]){
   const radio={...base,id,part:'authoredControl',controlId:1206,controlStyle:0x50000009,original:'Male'};
-  for(const change of [{controlId:1207},{controlClass:130},{controlStyle:0x50000003},{original:'Milo'},{part:'control'},{part:'initializedControl'},{entry:NATIVE_PETZ_PROFILE_DIALOG}]){
+  for(const change of [{controlId:1207},{controlClass:130},{controlStyle:0x50000003},{original:`${PET}`},{part:'control'},{part:'initializedControl'},{entry:NATIVE_PETZ_PROFILE_DIALOG}]){
    assert.equal(resolve({...radio,...change}),null);
   }
  }

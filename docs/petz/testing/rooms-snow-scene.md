@@ -233,6 +233,13 @@ priority 100, but the observer never counted it ("Controlled AddGoal did not ins
 now served at `/petz/` and `/shared/`, where the page imports them. When the check stops, its console line gives the
 status and the reason or error; the earlier runs printed only the stage.
 
+With the observer running, the first worker run with the built dog stopped incomplete ("duplicate replaced"): about
+110 updates into the selected slide, the Snow Scene's update notified RunAndSlide's event 13 (a 3 in 100 draw every
+20 updates, `native-snow-scene-lifecycle.js`), the dog took it and added the same goal again, and AddGoal first removed
+the queued goal with the same ID and target (`insertTask`, `native-goal-insertion.js`), the running selected one, as
+the original does. Such a session cannot show the selected slide to its end, so the check repeats it in a fresh
+session, three sessions in all, each with its own evidence (`attempt-<n>` in the output folder, `attempts.json`).
+
 After travel, Door Locked, admission and Case set-up, two distinct ticks must satisfy the original floor threshold,
 the active owner and viewport guards and the exact two-dimensional guard for a clear Case. If the dog is not
 eligible, the check calls it with a double-click and requires Event 47, Goal 28 and movement; a pet that has not
@@ -256,7 +263,12 @@ is thereby exercised in play, beyond isolated script playback.
 `tests/petz/native-snow-selected-slide-*.test.mjs` and `tests/petz/test_native_snow_selected_slide_*.py` cover the
 passive source wrappers, native execution and forwarding of faults, the set-up bounds, the identity of the selected
 goal, completed ancestor chains, cue timing and the correlation of motion and effects; they reject natural or
-unrelated episodes, stale cues, abandoned callbacks and evidence mixed across generations.
+unrelated episodes, stale cues, abandoned callbacks and evidence mixed across generations. The generated suites
+(`test_native_snow_selected_slide_generated.py`, `..._script_generated.py`) run original test files against the
+patched copies: each copy's imports resolve from the folder its original lives in (`source_path` in
+`native_snow_selected_slide_source.py`: `web/petz` or `web/shared`), and an import of the original of a patched module
+goes to its copy. Written for modules directly in `web/`, they had looked for modules that no longer exist once the
+modules moved into `web/petz` and `web/shared` and the tests into `tests/petz`.
 
 Not established: natural selection, calling the dog in play, persistence and reload, other pets and species.
 

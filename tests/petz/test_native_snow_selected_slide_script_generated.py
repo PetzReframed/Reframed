@@ -1,7 +1,7 @@
 
 import re,subprocess,tempfile,unittest
 from pathlib import Path
-from tests.petz.native_snow_selected_slide_source import sources,ROOT
+from tests.petz.native_snow_selected_slide_source import sources,source_path,ROOT
 HERE=Path(__file__).resolve().parent
 class ScriptGenerated(unittest.TestCase):
  def test_actual_mapping_and_stored_queue_suites_with_active_probe(self):
@@ -11,12 +11,14 @@ class ScriptGenerated(unittest.TestCase):
     def sub(m):
      name=m[2]
      if name.startswith('node:'):return m[0]
-     path=HERE/'native-snow-selected-slide-observer.mjs' if name=='/__snow-slide/observer.mjs' else ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name[1:] if name.startswith('/') else (origin/name).resolve()
-     if path.parent==ROOT/'web' and path.name in mapping:path=folder/path.name
+     # A page-absolute import names its folder below web/ (/petz/<name>, /shared/<name>); a relative one resolves from
+     # the importing file's folder. An import of the original of a patched module goes to its patched copy.
+     path=HERE/'native-snow-selected-slide-observer.mjs' if name=='/__snow-slide/observer.mjs' else (ROOT/'web'/name[1:]).resolve() if name.startswith('/') else (origin/name).resolve()
+     if path.name in mapping and path==source_path(path.name):path=folder/path.name
      return m[1]+path.as_uri()+m[3]
     return re.sub(pattern,sub,s)
    for name,s in mapping.items():
-    (folder/name).write_text(rewrite(s,ROOT/'web'),encoding='utf8')
+    (folder/name).write_text(rewrite(s,source_path(name).parent),encoding='utf8')
     r=subprocess.run(['node','--check',str(folder/name)],capture_output=True,text=True,encoding="utf8");self.assertEqual(r.returncode,0,r.stderr)
    path=ROOT/'tests/petz/native-pet-action-mapping.test.mjs';(folder/'mapping.test.mjs').write_text(rewrite(path.read_text(),path.parent))
    direct="""import test from 'node:test';import assert from 'node:assert/strict';

@@ -228,7 +228,11 @@ part after the birth. Retake all pictures retakes the mother and every newborn
 her saved file holds it and the newborn pictures). Grow up on every kitten
 through the panel (Set age is disabled for them): the last one brings the
 family out again and puts it in the Case, each kitten's own file committed
-with growth 12, no children and its own GUID; dialog 186 is answered on resume; then a kitten taken
+with growth 12, no children and its own GUID. Resume, clicked in Debug
+Options, brings dialog 186 at once. It is modal (`411770` opens it with
+`DialogBoxParamA`), so Debug Options lies under it, inert, until it is answered
+([port windows under the game's dialogs](../../interface/page-and-windows.md#port-windows-under-the-games-dialogs)):
+the check answers the dialog, then closes Debug Options. Then a kitten taken
 out of the Case keeps independence, growth 12 and no mother after another
 Save pets and fresh page. The birth certificate (188) names are no longer
 doubled: the check answers each dialog once (a native edit control keeps its

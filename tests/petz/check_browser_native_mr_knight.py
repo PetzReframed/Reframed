@@ -19,7 +19,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_options import start
-from tests.petz.check_browser_native_goto import AREA,PET,SAVED_PET,SNAPSHOT,travel
+from tests.petz.check_browser_native_goto import AREA,PET,built_cat, IS_CAT,SNAPSHOT,travel
 from tests.petz.check_browser_native_wild_west_populated import close
 from tests.petz.check_browser_native_kitchen_interaction import POINT,centre
 from tests.petz.native_case_admission_browser import admit_native_case_pet_out
@@ -29,6 +29,7 @@ import struct
 from tests.petz.check_browser_native_scarab_crunch import CASE_STATE,READ_GAME_SAVED,PRIZE_STATE,COMMITTED,overlaps
 from tools.petz.assets.source import game_file
 
+CAT_FILE=None  # the file of the cat built for the run (tests/petz/built_pets.py); main() builds it under --out
 KNIGHT=[0x2fd,0x32,0x339,0x12c]  # Fantasy Castle RunClicks 10002bf0: CheckForMiniGameStart rectangle
 BUTTONS=[97,80,271,146]  # Rock, Paper and Scissor strip bounds (RockBtnstill, PaperBtnstill, ScissorBtnstill)
 NAMES={1:'rock',2:'paper',3:'scissors'}
@@ -37,7 +38,7 @@ INSTALL="""async(R,C,G)=>{
  const{world:w,heap:h,manager:m}=R.owners,area=w.global66a820,old=w.dispatchWorldSpriteUpdateTask,oldLoad=w.loadNativeHostToyDownload;
  const{createNativeDownloadLoading}=await import('/petz/native-download-loading.js');
  const o=G.knightObservation={history:[],owned:[],games:[],prizes:[],last:null};let loadDepth=0;
- const pets=()=>m.actors.slice(0,m.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004);
+ const pets=()=>m.actors.slice(0,m.actorCount).filter(a=>a&&""" + IS_CAT + """(a));
  const rect=s=>[s.field140,s.field144,s.field148,s.field14c];
  const stats=s=>{const b=h.bytes(s.field4b64,0x5bc54,8),d=new DataView(b.buffer,b.byteOffset,8);return{wins:d.getInt32(0,true),played:d.getInt32(4,true)};};
  const field=(s,n)=>s['field'+n.toString(16)];
@@ -76,10 +77,10 @@ def reward_rows(page,path,selector):
  return result
 
 def run(browser,origin,args):
- original=Path(SAVED_PET).read_bytes();before=hashlib.sha256(original).hexdigest();context=browser.new_context(viewport={'width':1200,'height':900})
+ original=Path(CAT_FILE).read_bytes();before=hashlib.sha256(original).hexdigest();context=browser.new_context(viewport={'width':1200,'height':900})
  try:
   page,errors,poll,tick=start(context,origin,args.runtime)
-  page.locator('input[type=file]').set_input_files({'name':'Pouncer.pet','mimeType':'application/octet-stream','buffer':original})
+  page.locator('input[type=file]').set_input_files({'name':Path(CAT_FILE).name,'mimeType':'application/octet-stream','buffer':original})
   page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
   close(page,poll);assert not errors,errors;page.close()
   page,errors,_,tick=start(context,origin,args.runtime)
@@ -211,7 +212,7 @@ def run(browser,origin,args):
    page.screenshot(path=f'local/mini-game-mrknight/mr-knight-{args.runtime}-outcome-reloaded.png')
    persistence['freshClosed']=close(page,poll)
    print(json.dumps({'stage':'mr-knight-outcome-reloaded',**persistence}),flush=True)
-  assert not errors,errors;assert before==hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest()
+  assert not errors,errors;assert before==hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest()
   print(json.dumps({'stage':'mr-knight-accepted','runtime':args.runtime,'won':won,'games':len(games),'closed':closed,'persistence':persistence,'originalPetSha256':before}),flush=True)
  except Exception:
   if 'page' in locals():
@@ -227,7 +228,8 @@ def run(browser,origin,args):
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--bundle',type=Path,help='a prepared bundle folder; default: the shared bundle once it carries this packet')
  parser.add_argument('--require-win',action='store_true',help='Fail unless a game reaches the native win and prize');parser.add_argument('--reload-outcome',action='store_true',help='Save, close and relaunch; verify statistics and any prize')
- args=parser.parse_args();args.bundle=args.bundle or served()[0]
+ parser.add_argument('--out',type=Path,default=Path(__file__).resolve().parents[2]/'local'/'mr-knight',help='folder for the cat built for the run')
+ args=parser.parse_args();args.bundle=args.bundle or served()[0];global CAT_FILE;CAT_FILE=built_cat(args.out)
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=args.bundle)
  class Handler(base):
   def log_message(self,*a):pass

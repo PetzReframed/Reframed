@@ -287,6 +287,25 @@ test('Adoption/Door/background/post Host RTTI uses live ownership while OnceOnly
 test('shared-world Hart needs no breed factory registration for canonical identity and Host RTTI',async()=>{const {createNativeHartConstruction,NATIVE_HART_TABLES}=await import('../../web/petz/native-hart-construction.js');const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...memory.hostServices,nextRandom:()=>0,nextUnixTime:()=>123,getNativeNullSprite:()=>null},router=createNativeSharedWorldRouting(world,memory);router.install();const hart=createNativeHartConstruction(world).construct(world.allocateNativePetConstruction(0x3f8c)),host=hart.execution.field3430;assert.equal(world.isAlpoInitializationPet(hart),false);assert.equal(world.getAlpoInitializationId(hart),206);world.setAdjValue(hart,0,6);assert.equal(hart.execution.field3ac4,6);hart.execution.field0={address:1};assert.equal(world.castNativeHost(hart,host,'AlpoSprite'),hart);assert.equal(world.castNativeHost(hart,host,'Area'),null);assert.throws(()=>world.getAlpoInitializationId(hart),/registered|canonical/);world.setNativeHostOnceOnly(hart,host,1,0,NATIVE_HART_TABLES.host);host.field0={module:{},rva:0x1bb3a4};assert.throws(()=>world.castNativeHost(hart,host,'AlpoSprite'),/registered|canonical/);});
 
 
+// PetSprite's destructor stores its own root table first (native-pet-destruction.js); a newborn whose deletion
+// deletes its carrying mother is given Pet +6c by her ~AlpoSprite while it holds that table, and its area exit resets
+// its script stack through this routing. Its calls reach the shared (executable) bodies, as the original's reach
+// PetSprite's, CatSprite's or DogSprite's own; no breed body runs for it.
+test('a pet holding a Pet, Cat or Dog root table in its destructor takes the shared bodies and no breed body',original,async()=>{
+ const {NATIVE_PET_CONSTRUCTION_VTABLES}=await import('../../web/petz/native-pet-construction.js');
+ const {world,routing,actors:[alley,tabby]}=await fixture(),old=alley.execution.field0,oldTabby=tabby.execution.field0;
+ world.stackCommands=[{argument_count:2}];
+ alley.execution.field0=NATIVE_PET_CONSTRUCTION_VTABLES.root;
+ assert.equal(world.getStackVerbOperandCount(alley,0x40000000),2);
+ assert.throws(()=>world.getPetStartupSpecies(alley),/live canonical breed root table/);
+ assert.throws(()=>routing.factoryFor(alley),/live canonical breed root table/);
+ for(const address of [0x5b88c0,0x5b92d8]){tabby.execution.field0={address};assert.equal(world.getStackVerbOperandCount(tabby,0x40000000),2);assert.throws(()=>world.getPetStartupSpecies(tabby),/live canonical breed root table/);}
+ tabby.execution.field0=oldTabby;
+ alley.execution.field0={...old};assert.throws(()=>world.getStackVerbOperandCount(alley,0x40000000),/live canonical breed root table/);
+ alley.execution.field0={address:0x5b5510};assert.throws(()=>world.getStackVerbOperandCount(alley,0x40000000),/live canonical breed root table/);
+ alley.execution.field0=old;assert.equal(world.getStackVerbOperandCount(alley,0x40000000),2);
+});
+
 test('existing canonical breed actor joins shared routing without reconstructing its owned state',original,async()=>{
  const {createNativeBreedConstruction}=await import('../../web/petz/native-breed-construction.js');
  const {memory,world,routing,breeds}=await fixture(),{provider}=breeds[0];

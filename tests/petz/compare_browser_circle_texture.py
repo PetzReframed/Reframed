@@ -7,11 +7,14 @@ import argparse
 import base64
 import hashlib
 import json
+import re
 import statistics
+import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from tests.petz.fixture_pets import fixture_pet_path, fixture_pet_saved_stat
+from tests.petz.built_pets import names, pet_files, pet_rows
+from tests.petz.check_browser_native_goto import IS_CAT
 
 ROOT = Path(__file__).resolve().parents[2]
 CIRCLE = '/web/petz/native-circle-texture.js'
@@ -49,14 +52,14 @@ def baseline_circle(source):
 
 def instrument_fixture(source):
     source="import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';\n"+source
-    source=replace_once(source,' const runtime=await createBrowserNativeApplication(', " const filesystem=createBrowserRuntimeFilesystem({files:payload.files.map(f=>({path:f.path,bytes:Uint8Array.from(atob(f.encoded),c=>c.charCodeAt(0)),stat:f.stat})),directories:['C:/Petz','C:/Petz/Skinz','C:/Petz/Adopted Petz','C:/Petz/Resource/Clothes'],currentDirectory:'C:/Petz'});\n const runtime=await createBrowserNativeApplication(")
-    source=replace_once(source,'{payload,container,optionStorage,','{payload,container,filesystem,optionStorage,')
+    source=replace_once(source,' const runtime=await createBrowserNativeApplication(', " const filesystem=createBrowserRuntimeFilesystem({files:payload.files.map(f=>({path:f.path,bytes:typeof f.encoded==='string'?Uint8Array.from(atob(f.encoded),c=>c.charCodeAt(0)):f.encoded,stat:f.stat})),directories:['C:/Petz','C:/Petz/Skinz','C:/Petz/Adopted Petz','C:/Petz/Resource/Clothes'],currentDirectory:'C:/Petz'});\n const runtime=await createBrowserNativeApplication(")
+    source=replace_once(source,'{payload,assets,container,optionStorage,','{payload,assets,container,filesystem,optionStorage,')
     source = replace_once(source, ' const runtime=await createBrowserNativeApplication(', ' let comparisonTick=0,comparisonClockReads=0;const comparison={rngCalls:0,rngHash:2166136261,petUpdates:0,circleCalls:0,frames:[]};\n const runtime=await createBrowserNativeApplication(')
     source = replace_once(source, "storageNamespace:'application-startup',audioContext:audioContext??new AudioContext()", "storageNamespace:'application-startup',audioContext:audioContext??new AudioContext(),unixMilliseconds:()=>1793000000000+comparisonTick*50,monotonicMilliseconds:()=>1000+50*comparisonClockReads++")
-    source = replace_once(source, 'const scriptResets=[]', "for(const [index,name]of ['nextRandom','nextNativeLnzSectionRandom','srand','seedNativeLnzSectionRandom'].entries()){const original=world[name];world[name]=function(...args){const value=original.apply(this,args);comparison.rngCalls++;for(const item of[index,...args,value??0])comparison.rngHash=Math.imul(comparison.rngHash^(item|0),16777619)>>>0;return value;};}\nconst update=world.dispatchWorldSpriteUpdateTask;world.dispatchWorldSpriteUpdateTask=function*(actor,host,slot,...args){const result=yield* update.call(this,actor,host,slot,...args);if(slot===8&&(actor.execution.field3694&65535)===3004&&!(actor.execution.field39a8&0x200))comparison.petUpdates++;return result;};\nconst scriptResets=[]")
+    source = replace_once(source, 'const scriptResets=[]', "for(const [index,name]of ['nextRandom','nextNativeLnzSectionRandom','srand','seedNativeLnzSectionRandom'].entries()){const original=world[name];world[name]=function(...args){const value=original.apply(this,args);comparison.rngCalls++;for(const item of[index,...args,value??0])comparison.rngHash=Math.imul(comparison.rngHash^(item|0),16777619)>>>0;return value;};}\nconst update=world.dispatchWorldSpriteUpdateTask;world.dispatchWorldSpriteUpdateTask=function*(actor,host,slot,...args){const result=yield* update.call(this,actor,host,slot,...args);if(slot===8&&"+IS_CAT+"(actor)&&!(actor.execution.field39a8&0x200))comparison.petUpdates++;return result;};\nconst scriptResets=[]")
     source = replace_once(source, 'const began=performance.now();yield*', 'const began=performance.now();comparisonTick++;yield*')
     source = replace_once(source, 'updateDurationsMilliseconds.push(performance.now()-began);updates++;', "updateDurationsMilliseconds.push(performance.now()-began);comparison.circleCalls=window.__circleTextureCalls??0;comparison.frames.push({petUpdates:comparison.petUpdates,circleCalls:comparison.circleCalls,display:displaySnapshot(),rngCalls:comparison.rngCalls,rngHash:comparison.rngHash,tick:world.getShlGlobals().field368,actors:actorTableCensus(),publications});updates++;")
-    return replace_once(source, 'const result={...runtime.snapshot(),speed:', 'const result={...runtime.snapshot(),comparison,speed:')
+    return replace_once(source, 'const result={...runtime.snapshot(),assets:', 'const result={...runtime.snapshot(),comparison,assets:')
 
 
 def invariant(result):
@@ -79,7 +82,7 @@ def summary(result):
 def validate_workload(result):
     a=result['application'];c=a['comparison'];warm=c['frames'][19]
     assert len(c['frames'])==a['updates']
-    assert c['petUpdates']-warm['petUpdates']>=20, 'Measured workload requires writable Pouncer updates'
+    assert c['petUpdates']-warm['petUpdates']>=20, ('Measured workload requires writable '+names()['maleCat']+' updates')
     assert c['circleCalls']-warm['circleCalls']>0, 'Measured workload did not exercise circle-texture cache'
 
 
@@ -95,8 +98,10 @@ def run_case(browser, origin, variant, update_count, artifact):
 
 
 def run_loaded_case(page, update_count, artifact):
+    # The payload comes through the application bundle's loader, as in tests/petz/check_browser_application_startup.py:
+    # the whole catalog as one JSON response is longer than a browser string (about 875 MB).
     page.evaluate('''async ()=>{
-        window.startupPacket=await (await fetch('/payload.json')).json();
+        window.startupPacket=await (await import('/web/petz/native-application-loader.js')).loadNativeApplicationPayload();
         window.startupModule=await import('/tests/petz/browser-application-startup-fixture.mjs');
         await import('/web/petz/native-renderer-margin-initialization.js');
     }''')
@@ -161,28 +166,37 @@ def main():
     from server.petz.import_assets import load_project_assets
     from server.petz.native_application_resources import application_startup_payload
     from server.petz.native_font_resources import native_font_resource_packet
+    from server.petz.native_application_bundle import export_application_bundle
     parser = argparse.ArgumentParser()
     parser.add_argument('--updates', type=int, default=100, choices=range(20, 101))
     parser.add_argument('--output', type=Path, default=ROOT/'local/circle-texture-browser-comparison.json')
     args = parser.parse_args()
     # Snapshot once: edits made meanwhile cannot change modules between arms.
+    # Every module below web/ and tests/ (web/petz, web/shared, tests/petz, ...), by its path from the repository.
     modules = {'/'+str(p.relative_to(ROOT)).replace('\\', '/'): p.read_text(encoding='utf-8')
-               for folder in ['web', 'tests'] for p in (ROOT/folder).iterdir()
-               if p.suffix in ('.js', '.mjs')}
+               for folder in ['web', 'tests'] for p in (ROOT/folder).rglob('*')
+               if p.suffix in ('.js', '.mjs') and p.is_file() and 'node_modules' not in p.parts}
+    # The JSON modules the page imports: web/shared/browser-i18n.js imports its catalog (web/content/ui-en.json) with
+    # {type:'json'}. Unserved, the whole import graph of the fixture failed ("Failed to fetch dynamically imported module").
+    content = {'/'+p.relative_to(ROOT).as_posix(): p.read_bytes() for p in (ROOT/'web'/'content').glob('*.json')}
     baseline = baseline_circle(modules[CIRCLE])
     marker=' function prepare(surface,pen,size,outStride){'
     observation=marker+'window.__circleTextureCalls=(window.__circleTextureCalls??0)+1;'
     baseline=replace_once(baseline,marker,observation)
     modules[CIRCLE]=replace_once(modules[CIRCLE],marker,observation)
     modules[FIXTURE] = instrument_fixture(modules[FIXTURE])
-    original_path=fixture_pet_path('Pouncer')
+    original_path=pet_files('maleCat')['maleCat']
     original=original_path.read_bytes()
     store=load_project_assets()
     breed_ids=[k for k,v in store.breeds.items() if v[1].name in ('Alley Cat.cat','Dalmatian.dog') or k=='cat-808277b01299e279']
     payload=application_startup_payload(store,breed_ids=breed_ids,fonts=native_font_resource_packet(splash=True,banner=True))
-    payload['files'].append({'path':'C:/Petz/Adopted Petz/Pouncer.pet','encoded':base64.b64encode(original).decode(),'stat':fixture_pet_saved_stat('Pouncer')})
-    packet = json.dumps(payload).encode()
-    print('Payload bytes:',len(packet),'breed providers:',breed_ids,flush=True)
+    payload['files'].append({'path':('C:/Petz/Adopted Petz/'+names()['maleCat']+'.pet'),'encoded':base64.b64encode(original).decode(),'stat':pet_rows('maleCat')['maleCat']['stat']})
+    # Exported as the production bundle (manifest, packets, byte files), served below under /api/native-application/.
+    bundle_folder = tempfile.TemporaryDirectory(prefix='petz-circle-bundle-')
+    bundle = Path(bundle_folder.name)
+    manifest = export_application_bundle(payload, bundle)
+    size = sum(entry['size'] for entry in manifest['entries'])+manifest['strings']['size']+manifest.get('bytes', {'size': 0})['size']
+    print('Application bundle:', len(manifest['entries']), 'packets,', size, 'bytes; breed providers:', breed_ids, flush=True)
     source_hash = hashlib.sha256(json.dumps(modules, sort_keys=True).encode()).hexdigest()
 
     class Handler(BaseHTTPRequestHandler):
@@ -191,11 +205,13 @@ def main():
             path = self.path.split('?', 1)[0]
             if path == '/':
                 mime, body = 'text/html', b'<div id="game" style="width:1024px;height:768px;position:relative"></div>'
-            elif path == '/payload.json':
-                mime, body = 'application/json', packet
+            elif re.fullmatch(r'/api/native-application/(?:manifest\.json|[a-f0-9]{64}\.(?:json|bin))', path) and (bundle/path.rsplit('/', 1)[1]).is_file():
+                mime, body = 'application/octet-stream' if path.endswith('.bin') else 'application/json', (bundle/path.rsplit('/', 1)[1]).read_bytes()
+            elif path in content:
+                mime, body = 'application/json', content[path]
             elif path in modules:
-                content = baseline if path == CIRCLE and self.headers.get('X-Circle-Variant') == 'before' else modules[path]
-                mime, body = 'text/javascript', content.encode()
+                source = baseline if path == CIRCLE and self.headers.get('X-Circle-Variant') == 'before' else modules[path]
+                mime, body = 'text/javascript', source.encode()
             else:
                 self.send_error(404); return
             self.send_response(200)
@@ -227,7 +243,7 @@ def main():
             finally:
                 browser.close()
     finally:
-        server.shutdown(); server.server_close()
+        server.shutdown(); server.server_close(); bundle_folder.cleanup()
         assert original_path.read_bytes()==original, 'Original pet changed'
     print('PASS: all frame pixels, RNG traces, updates and owner invariants match', flush=True)
 

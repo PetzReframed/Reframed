@@ -15,7 +15,7 @@ import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construct
 import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
 import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
 
-// The saved test male and female cats, launched one day after their session
+// The built test male and female cats, launched one day after their session
 // (both adults). One world conceives through PetSprite::Mate 57f1b0 as
 // StateMate calls it; a second, identical world uses the Make pregnant cheat.
 // GUIDs come from a fixed random source in both, so the durable pregnancy

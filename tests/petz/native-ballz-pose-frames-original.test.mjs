@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {productionStackNames} from './native-production-stack-names.mjs';
+import {runSavedPetWorldOriginal,createNativeShellMessageWindow} from './native-saved-pet-world-runner.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
@@ -19,12 +19,13 @@ import {createNativePetPickupAttachment} from '../../web/petz/native-pet-pickup-
 // pixels the native Ballz draw produced, exactly (both pets share one breed
 // model, so this also checks the model-level state replay).
 const updates=Number(process.env.PETZ_POSE_FRAME_UPDATES??60),stepMs=100;
-const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 
 async function run(context,renderPoses){
  let surface=null,result=null;
- await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,primaryPet:BUILT_PETS.maleCat,companionPet:BUILT_PETS.femaleCat,createWindowHandle:owners=>{surface=owners.surface;return {};},
+ // The next-day launch ages the female cat to 51: her first update earns the Happy Pet Certificate, whose notice goes
+ // to the game's window.
+ await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,primaryPet:BUILT_PETS.maleCat,companionPet:BUILT_PETS.femaleCat,createWindowHandle:owners=>{surface=owners.surface;return createNativeShellMessageWindow(owners);},
   launchDay:{currentMilliseconds:new Date(2026,9,26,12).getTime(),previousMilliseconds:new Date(2026,9,25,12).getTime()},afterLiveTicks:async owners=>{
   const {world,heap,shell,filesystem,actor:father,companionActor:mother}=owners;
   installNativeReproductionFixturePlatform(context,owners);

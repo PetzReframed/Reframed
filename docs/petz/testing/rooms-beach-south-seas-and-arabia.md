@@ -151,8 +151,7 @@ python tests/petz/check_browser_native_beach_held_exit.py --runtime main --out <
 ```
 
 The check builds a sow for its run (`tests/petz/built_pets.py`; its fixture selects the instruction for a pig). The
-results below were recorded when it took a saved pig's file on the command line; it has not been run with the built
-sow.
+results below are the built sow's (`Dogz/Pig.dog`), on both runtimes.
 
 The pet is admitted and the Beach entered through the game's own commands. One original BringSpriteToSprite
 instruction names the room's stock themed item and the cursor; goal construction, references, insertion, approach
@@ -160,15 +159,18 @@ and pick-up are the game's. The fixture writes no pose, action, event, plan phas
 requires the reciprocal ScriptSprite attachment, the original holder query and an item Host equal to the pet's
 Host; passive observers pass Beach KillTemp and the pet's Drop through exactly once and record their order.
 
-- **Worker, Fish Bone** (ID 131, root RVA `24cc`) and **main, Stick** (ID 131, root RVA `24e4`), each the unforced
-  stock choice of its run: the item is still attached before and after KillTemp (ticks 155 and 233). The original
-  Drop of the same tick then clears the attachment and puts the item into the Beach being left, before the scene
-  changes to the Family Room.
-- On return the same object, token, ID and table is directly owned by the Beach, beside a newly created stock item
-  with another token. The item is not taken to the Family Room.
+- **Worker** (Stick, ID 133, root RVA `24e4`) and **main** (Stick, ID 131, root RVA `24e4`), the unforced stock
+  choice of each run: the instruction is selected at tick 122 (worker) and 113 (main), the sow holds the Stick in
+  State 24 (goal 7, plan 64) by tick 188 and 232, and the item is still attached before and after KillTemp (ticks
+  194 and 237). The original Drop of the same tick then clears the attachment and puts the item into the Beach being
+  left, before the scene changes to the Family Room; the Drop observer saw a second call in that tick, with nothing
+  attached any more.
+- On return (ticks 244 and 287) the same object, token, ID and table is directly owned by the Beach, beside a newly
+  created stock item with another token. The item is not taken to the Family Room.
 
-Both runs stayed inside the bound of 1,200 updates or 60 seconds and closed without owners. They are two separate
-samples, not both items on both runtimes. Not covered: other themed toys and shells, travel with an item in the
+Both runs stayed inside the bound of 1,200 updates or 60 seconds (122 updates and 7.4 seconds on the worker, 174
+updates and 10.2 seconds on main) and closed without owners. The earlier runs with a saved pig's file held a Fish
+Bone on the worker and a Stick on main. Not covered: other themed toys and shells, travel with an item in the
 player's hand, a page refresh, natural choice of the goal, and a completed Bring.
 
 ## Beach Crab in a retired container
@@ -351,17 +353,33 @@ Not covered: a theme carried by a pet to another room, all eighteen themes, natu
 ## Bounded South Seas pet-held theme attempt
 
 `tests/petz/check_browser_native_south_seas_held_exit.py` is the South Seas counterpart of the Beach held-exit
-check, with the same options and the same built sow; its results below were recorded with a saved pig's file.
+check, with the same options and the same built sow.
 
-- **Unforced theme (worker): incomplete.** The eighteen-way selection gave a Red Butterfly (ID 131, canonical `fbug`
-  class, `0x248c`). The native pick-up gate refused it although it was available, not snagged and unheld. The
-  fixture does not bypass the gate or draw again, so nothing after that point was verified.
+South Seas has visiting hosts, the original Bulldog admiral and Tabby pirate (`native-room-hosts.js`). A host is a
+second pet in the room, which the sow's logical group (she alone) does not allow: in the first runs with the built
+sow a host was already in the room when she came in, and both runtimes stopped before the instruction. The Beach has
+no hosts, which is why its check met none. The check therefore chooses No hosts for South Seas in Hosts Options
+before it enters, as a player can (the setting the room's host policy reads, `native-room-host-policy.js`). The
+results below are the built sow's, with no host; her group was ready on both runtimes with her as its one direct
+resident.
+
 - **Selected Coconut (worker and main): passed.** The hook `forceNativeSouthSeasThemedToy` asks for Coconut on the
   first entry only; InitTemp still consumes its selection draw, and the hook is removed right after InitTemp, also
-  on failure. One original Bring instruction is inserted. Coconut (ID 131, canonical `shel` class, `0x249c`) stays
-  attached to the pig before and after the temporary clean-up; the original Drop then clears the reciprocal links
-  and puts it into the South Seas being left (ticks 233 and 270). On return (ticks 282 and 321) the same object,
-  table and ID is there beside newly selected stock; the return entry is not forced.
+  on failure. One original Bring instruction is inserted (tick 124 on the worker, 115 on main). The sow holds
+  Coconut (ID 131, canonical `shel` class, `0x249c`) in State 24 on the worker and State 18 on main (goal 7, plan
+  64; ticks 167 and 130), and it stays attached before and after the temporary clean-up (ticks 172 and 134). The
+  original Drop of the same tick then clears the reciprocal links and puts it into the South Seas being left; a
+  second Drop call in that tick, and later ones around the return, found nothing attached. On return (ticks 219 and
+  186) the same object, token, table and ID is directly owned by the South Seas, beside newly selected stock; the
+  return entry is not forced.
+
+Both runs stayed inside the bound of 1,200 updates or 60 seconds (97 updates and 6.2 seconds on the worker, 71
+updates and 4.8 seconds on main) and closed without owners. The earlier runs with a saved pig's file passed the
+same selected Coconut on both runtimes; one more worker run with that file left the theme unforced:
+
+- **Unforced theme (worker, saved pig's file): incomplete.** The eighteen-way selection gave a Red Butterfly (ID
+  131, canonical `fbug` class, `0x248c`). The native pick-up gate refused it although it was available, not snagged
+  and unheld. The fixture does not bypass the gate or draw again, so nothing after that point was verified.
 
 Component tests cover the delegation of the original calls and all eighteen canonical theme classes. Not covered:
 natural theme and goal frequency, the other themes, a refresh, a completed Bring, and export to another room.

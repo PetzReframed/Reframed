@@ -3,6 +3,7 @@ import { encodeFileBackup, decodeFileBackup, FILE_BACKUP_FORMAT, FILE_BACKUP_VER
   FILE_BACKUP_LIMITS } from "/shared/browser-file-backup.js";
 import { zipSync } from "/vendor/fflate.js";
 import { petFixture, breedFixture, requestResult, rawDatabase, rawWrite } from "./browser-file-library.test.js";
+import { ADOPTION_NAMES } from "./test-pets.js";
 
 const utf8 = text => new TextEncoder().encode(text);
 const manifestFor = files => ({ format: FILE_BACKUP_FORMAT, version: FILE_BACKUP_VERSION, files });
@@ -74,7 +75,7 @@ export default async function runBrowserFileBackupTests(test, equal, assert) {
     }
   });
   const seed = async library => {
-    for (const [name, bytes] of [["Mittens.PET", petFixture()], ["same.cat", breedFixture()],
+    for (const [name, bytes] of [[ADOPTION_NAMES.adopted + ".PET", petFixture()], ["same.cat", breedFixture()],
       ["same.cat", breedFixture(1)], ["Scottie.dog", breedFixture(2)]]) {
       await library.importFile(new File([bytes], name));
     }

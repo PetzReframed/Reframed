@@ -1,10 +1,16 @@
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 
+def source_path(name):
+ """The file a patched module of sources() is made from: web/shared/<name> or web/petz/<name>, which the page imports as
+ /shared/<name> or /petz/<name>. Its relative imports resolve from that folder."""
+ shared=ROOT/'web'/'shared'/name
+ return shared if shared.is_file() else ROOT/'web'/'petz'/name
+
 def sources():
  out={}
  def patch(name,imports,changes):
-  s=(ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).read_text(encoding='utf8')
+  s=source_path(name).read_text(encoding='utf8')
   for old,new in changes:
    assert s.count(old)==1,(name,old,s.count(old));s=s.replace(old,new)
   out[name]="import {"+imports+"} from '/__snow-slide/observer.mjs';\n"+s

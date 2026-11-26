@@ -9,12 +9,15 @@ import {createUiAvailability} from '../../web/shared/ui-availability.js';
 import {NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/petz/native-petz-profile.js';
 import {NATIVE_ADOPTION_DIALOGS} from '../../web/petz/native-adoption-dialogs.js';
 import {browserOpenFileFilter} from '../../web/petz/browser-open-file-picker.js';
+import {TEST_PETS,LEGACY_NAMES} from './test-pets.js';
 // ImportAnyPetz 4c4ed0, its importers 4c46e0/4c4b70, the dialog procedures
 // 4c3590/4c3770/4c5bb0/4c5d80/410f80 and the 0x4e46/0x4e47 arms (404b4b/404c05)
 // over a scripted platform. Strings are the original string table's texts.
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
 const STRINGS={0x1c0b:"The file:  '%s' is not a valid Petz 3 file.",0x1bc6:'Nothing Found',0x1bcc:'Put Petz Away',0x1bfb:'You must put away all Petz before importing any previous Petz.',0x1bbf:'Import Error',0x1bfc:'*.pet',0x1bfd:'Petz II Files@*.pet@@',0x1bfe:'Petz 5 did not find any Petz from Petz II on this computer.  Would you like to try searching yourself?',0x1c09:'Petz 3 Files@*.pet@@',0x1c0a:'Petz 5 did not find any Petz from Petz 3 on this computer.  Would you like to try searching yourself?',0x1c02:'unknown',0x1c03:'Please wait while your Petz is imported ...',0x1c04:'Please wait while your %d Petz are imported ...',0x1bff:"The file:  '%s' is not a valid Petz II file.",0x1c06:"You cannot import the file '%s' because you do not have the breed file (.CAT or .DOG file) that matches this Petz.",0x1c00:"You are trying to import a %s pet file, but you are running %s.\r\nSince that Petz won't work in this program, it will be skipped."};
-function legacy(name='Legacy'){const b=new Uint8Array(0x84e4),d=new DataView(b.buffer);b.set(ansi(name),2);b.set(ansi('Calico'),0x102);d.setInt16(0,3010,true);d.setInt32(0x314,0x19,true);d.setInt32(0x318,0x4d3,true);for(let i=0x320;i<b.length;i++)b[i]=(i*13+5)&255;d.setUint16(0x31c,b.subarray(0,800).reduce((a,v)=>a+v,0)&65535,true);return b;}
+// A Petz II cat, named by the role petzII (or the name given); a Petz 3 or Petz 4 pet's record names the test doe.
+const PETZ2=LEGACY_NAMES.petzII,PETZ4=TEST_PETS.doe.name;
+function legacy(name=PETZ2){const b=new Uint8Array(0x84e4),d=new DataView(b.buffer);b.set(ansi(name),2);b.set(ansi('Calico'),0x102);d.setInt16(0,3010,true);d.setInt32(0x314,0x19,true);d.setInt32(0x318,0x4d3,true);for(let i=0x320;i<b.length;i++)b[i]=(i*13+5)&255;d.setUint16(0x31c,b.subarray(0,800).reduce((a,v)=>a+v,0)&65535,true);return b;}
 function fixture({owner='Owner',species=2,files=[],scene={field114:0}}={}){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),root='C:\\Petz5';
  const fs=createBrowserRuntimeFilesystem({files,directories:[root,root+'\\Adopted Petz','C:\\Uploads'],currentDirectory:root});
@@ -107,15 +110,15 @@ test('menu.file.import_from.auto_search takes Auto Search and its network box of
 });
 test('Petz II: dialog 171 with the name and Dogz flag, then the file with LoadInfo +314 sex bits and the 800-byte checksum; a taken name counts from 1',()=>{
  for(const [sex,bit] of [[6,0x400],[7,0x800]]){
-  const source=legacy(),f=fixture({files:[{path:'C:\\Uploads\\Legacy.pet',bytes:source},{path:'C:\\Petz5\\Adopted Petz\\Legacy.pet',bytes:new Uint8Array(4)},{path:'C:\\Petz5\\Adopted Petz\\Legacy1.pet',bytes:new Uint8Array(4)}]}),seen=[],writes=[];
+  const source=legacy(),f=fixture({files:[{path:`C:\\Uploads\\${PETZ2}.pet`,bytes:source},{path:`C:\\Petz5\\Adopted Petz\\${PETZ2}.pet`,bytes:new Uint8Array(4)},{path:`C:\\Petz5\\Adopted Petz\\${PETZ2}1.pet`,bytes:new Uint8Array(4)}]}),seen=[],writes=[];
   f.world.checkNativeV2Pet4da2e0=path=>{seen.push(['check',text(path)]);return 0;};
   f.world.writeNativePetFileTask=function*(path,bytes){writes.push([text(path),bytes.slice()]);return yield {kind:'write-test'};};
   const result=drive(f.api.importTask(2,0),i=>{
    if(i.kind==='dialog'&&i.id===0xa8)return 2;
-   if(i.kind==='open-file')return 'C:\\Uploads\\Legacy.pet';
-   if(i.kind==='dialog'){assert.equal(i.id,0xab);assert.equal(i.procedure,NATIVE_IMPORT_CONFIRM_DIALOG);assert.equal(text(f.heap.readPointer(i.param,0)),'Legacy');assert.equal(i.param[4],0);return sex;}
+   if(i.kind==='open-file')return `C:\\Uploads\\${PETZ2}.pet`;
+   if(i.kind==='dialog'){assert.equal(i.id,0xab);assert.equal(i.procedure,NATIVE_IMPORT_CONFIRM_DIALOG);assert.equal(text(f.heap.readPointer(i.param,0)),PETZ2);assert.equal(i.param[4],0);return sex;}
    assert.equal(i.kind,'write-test');return 1;});
-  assert.equal(result,1);assert.deepEqual(seen,[['check','C:\\Uploads\\Legacy.pet']]);assert.equal(writes.length,1);assert.equal(writes[0][0],'C:\\Petz5\\Adopted Petz\\Legacy2.pet');
+  assert.equal(result,1);assert.deepEqual(seen,[['check',`C:\\Uploads\\${PETZ2}.pet`]]);assert.equal(writes.length,1);assert.equal(writes[0][0],`C:\\Petz5\\Adopted Petz\\${PETZ2}2.pet`);
   const expected=source.slice(),d=new DataView(expected.buffer);d.setUint32(0x314,0x19|bit,true);d.setUint16(0x31c,0,true);d.setUint16(0x31c,expected.subarray(0,800).reduce((a,v)=>a+v,0)&65535,true);
   assert.deepEqual(writes[0][1],expected);assert.equal(f.world.global66a6a8,1);assert.equal(f.shell.field550,0);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
@@ -130,21 +133,21 @@ test('Petz II validation errors: invalid, missing breed and wrong species messag
 test('dialog 192 and the wait dialog 178 fill their texts as 4c5bb0/4c5d80 do; dialog 192 buttons end 1/2 and Help',()=>{
  const f=fixture(),texts=new Map([[0x46b,'Petz 5 has found a %s named "%s" on your computer.  Would you like to import %s? If yes, please click the OK button.'],[0x46d,'Also make sure that you take proper care of %s because if abused or neglected, %s will run away.']]);
  Object.assign(f.world,{getDlgItemTextA:(_h,id,out,n)=>{const s=texts.get(id).slice(0,n-1);out.set(ansi(s));return s.length;},setDlgItemTextA:(_h,id,v)=>{texts.set(id,text(v));return 1;}});
- const record=f.heap.registerStaticStorage(new Uint8Array(8)),name=f.heap.registerStaticStorage(ansi('Cotton'));f.heap.writePointer(record,0,name);record[4]=0;
+ const record=f.heap.registerStaticStorage(new Uint8Array(8)),name=f.heap.registerStaticStorage(ansi(PETZ4));f.heap.writePointer(record,0,name);record[4]=0;
  const {procedure}=f.api.resolve(NATIVE_IMPORT_PETZ_DIALOGS.petz3),h={dialog:192};
- assert.equal(procedure(h,0x110,0,record),1);assert.equal(texts.get(0x46b),'Petz 5 has found a Catz named "Cotton" on your computer.  Would you like to import Cotton? If yes, please click the OK button.');assert.equal(texts.get(0x46d),'Also make sure that you take proper care of Cotton because if abused or neglected, Cotton will run away.');
+ assert.equal(procedure(h,0x110,0,record),1);assert.equal(texts.get(0x46b),`Petz 5 has found a Catz named "${PETZ4}" on your computer.  Would you like to import ${PETZ4}? If yes, please click the OK button.`);assert.equal(texts.get(0x46d),`Also make sure that you take proper care of ${PETZ4} because if abused or neglected, ${PETZ4} will run away.`);
  for(const id of[1,2,9])procedure(h,0x111,id,0);assert.deepEqual(f.events,[['end',1],['end',2],['help',0]]);
  const wait=f.api.resolve(NATIVE_IMPORT_PETZ_DIALOGS.wait).procedure;
  assert.equal(wait(h,0x110,0,1),1);assert.equal(texts.get(0x490),'Please wait while your Petz is imported ...');assert.equal(wait(h,0x110,0,3),1);assert.equal(texts.get(0x490),'Please wait while your 3 Petz are imported ...');assert.equal(wait(h,0xf,0,0),0);
  assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 test('Petz II arm: the monitor is held, a counted import shows dialog 178, rescans Adopted Petz, removes the 0x862 notice and re-arms the monitor; a cancelled Petz 3 only re-arms',()=>{
- const f=fixture({files:[{path:'C:\\Uploads\\Legacy.pet',bytes:legacy()}]}),monitor={field0:{event:true},flag14:0,flag15:0},order=[];f.world.global6597e4=monitor;
+ const f=fixture({files:[{path:`C:\\Uploads\\${PETZ2}.pet`,bytes:legacy()}]}),monitor={field0:{event:true},flag14:0,flag15:0},order=[];f.world.global6597e4=monitor;
  f.world.checkNativeV2Pet4da2e0=()=>0;f.world.writeNativePetFileTask=function*(){return yield {kind:'write-test'};};
  f.world.updateNativeAdoptedPets41c510=(owner,path)=>{order.push(['update',owner===monitor,path,monitor.flag14]);return 0;};
  f.world.peekMessageA=(raw,h,min,max,remove)=>{order.push(['peek',h===f.shell.field540,min,max,remove,raw.length]);return 1;};
  f.world.resetNativeAlpoInputCursor=(c,frame,clear)=>{order.push(['cursor',c===f.world.global663238,frame,clear]);};
- const result=drive(f.api.command(0x4e46),i=>i.kind==='dialog'?(i.id===0xa8?2:7):i.kind==='open-file'?'C:\\Uploads\\Legacy.pet':1);
+ const result=drive(f.api.command(0x4e46),i=>i.kind==='dialog'?(i.id===0xa8?2:7):i.kind==='open-file'?`C:\\Uploads\\${PETZ2}.pet`:1);
  assert.equal(result,1);assert.equal(f.dlg.flag168,0);assert.equal(monitor.flag14,0);assert.equal(monitor.flag15,1);
  assert.deepEqual(order,[['update',true,'\\Adopted Petz',1],['peek',true,0x862,0x862,1,28],['cursor',true,0,1]]);
  assert.deepEqual(f.events.filter(e=>!['text','end'].includes(e[0])),[['reset',monitor.field0],['create',0xb2,f.shell.field540,NATIVE_IMPORT_PETZ_DIALOGS.wait,1],['show',0xb2,5],['update',0xb2],['set',monitor.field0],['destroy',0xb2]]);

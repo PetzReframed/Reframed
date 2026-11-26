@@ -1,7 +1,11 @@
 import re,subprocess,tempfile,unittest
 from pathlib import Path
-from tests.petz.native_snow_selected_slide_source import ROOT,sources
+from tests.petz.native_snow_selected_slide_source import ROOT,sources,source_path
 HERE=Path(__file__).resolve().parent
+# A patched module's relative imports resolve from the folder its original lives in (web/petz or web/shared), and an
+# import that reaches the original of a patched module is sent to the patched copy, so the original suites run against
+# the served (patched) modules as the check's page does.
+def patched(path,mapping):return path.name in mapping and path==source_path(path.name)
 ACTIVE=r'''
 test('actual served RunAndSlide filter/goal preserves native reference normalization with passive observer active',async()=>{
  const {createProbe}=await import(OBSERVER_URI),f=fixture();f.w.global66acf8=f.empty;f.w.evaluateNativeSocialGoalTrait530a80=()=>100;
@@ -56,7 +60,7 @@ class Generated(unittest.TestCase):
      p=HERE/'native-snow-selected-slide-observer.mjs'if m[2]=='/__snow-slide/observer.mjs'else(origin/m[2]).resolve()
      return m[1]+p.as_uri()+m[3]
     return re.sub(pattern,sub,s).replace("new URL('../../web/", "new URL('"+(ROOT/'web').as_uri()+"/")
-   module=d/'slide.mjs';module.write_text(imports(sources()['native-snow-scene-run-and-slide.js'],ROOT/'web'),encoding='utf8')
+   module=d/'slide.mjs';module.write_text(imports(sources()['native-snow-scene-run-and-slide.js'],source_path('native-snow-scene-run-and-slide.js').parent),encoding='utf8')
    original=ROOT/'tests/petz/native-snow-scene-run-and-slide.test.mjs';s=imports(original.read_text(),original.parent).replace((ROOT/'web/petz/native-snow-scene-run-and-slide.js').as_uri(),module.as_uri())
    active=(ACTIVE+(HERE/'native-snow-selected-slide-exit-extra.txt').read_text(encoding='utf8')).replace('OBSERVER_URI',repr((HERE/'native-snow-selected-slide-observer.mjs').as_uri())).replace('TRACKING_URI',repr((HERE/'native-snow-selected-slide-tracking.mjs').as_uri())).replace('ORIGINAL_URI',repr((ROOT/'web/petz/native-snow-scene-run-and-slide.js').as_uri()))
    test=d/'slide.test.mjs';test.write_text(s+active,encoding='utf8');result=subprocess.run(['node','--test',str(test)],cwd=ROOT,capture_output=True,text=True,encoding='utf8',timeout=30);self.assertEqual(result.returncode,0,result.stdout+result.stderr)
@@ -68,10 +72,10 @@ class Generated(unittest.TestCase):
     def sub(m):
      if m[2].startswith(('node:','${')):return m[0]
      path=HERE/'native-snow-selected-slide-observer.mjs'if m[2]=='/__snow-slide/observer.mjs'else(origin/m[2]).resolve()
-     if path.parent==ROOT/'web'and path.name in mapping:path=folder/path.name
+     if patched(path,mapping):path=folder/path.name
      return m[1]+path.as_uri()+m[3]
     return re.sub(pattern,sub,s).replace("new URL('../../web/", "new URL('"+(ROOT/'web').as_uri()+"/")
-   for name,content in mapping.items():(folder/name).write_text(rewrite(content,ROOT/'web'),encoding='utf8')
+   for name,content in mapping.items():(folder/name).write_text(rewrite(content,source_path(name).parent),encoding='utf8')
    original=ROOT/'tests/petz/native-goal-manager-candidates.test.mjs'
    text=rewrite(original.read_text(encoding='utf8'),original.parent)+rewrite((HERE/'native-snow-selected-slide-composed-extra.txt').read_text(encoding='utf8'),HERE)
    target=folder/'chain.test.mjs';target.write_text(text,encoding='utf8')
@@ -84,10 +88,10 @@ class Generated(unittest.TestCase):
     def sub(m):
      if m[2].startswith(('node:','${')):return m[0]
      path=HERE/'native-snow-selected-slide-observer.mjs'if m[2]=='/__snow-slide/observer.mjs'else(origin/m[2]).resolve()
-     if path.parent==ROOT/'web'and path.name in mapping:path=folder/path.name
+     if patched(path,mapping):path=folder/path.name
      return m[1]+path.as_uri()+m[3]
     return re.sub(pattern,sub,s).replace("new URL('../../web/", "new URL('"+(ROOT/'web').as_uri()+"/")
-   for name,content in mapping.items():(folder/name).write_text(rewrite(content,ROOT/'web'),encoding='utf8')
+   for name,content in mapping.items():(folder/name).write_text(rewrite(content,source_path(name).parent),encoding='utf8')
    original=ROOT/'tests/petz/native-snow-scene-act-cold.test.mjs';base=original.read_text(encoding='utf8').split("test('controlled Snow update queues")[0]
    base=base.replace("import('../../web/petz/native-trait-mapping.js')","import("+repr((ROOT/'web/petz/native-trait-mapping.js').as_uri())+")")
    text=rewrite(base,original.parent)+rewrite((HERE/'native-snow-selected-slide-lifecycle-extra.txt').read_text(encoding='utf8'),HERE)

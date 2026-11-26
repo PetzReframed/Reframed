@@ -2,8 +2,8 @@
 
   .venv\\Scripts\\python.exe -m tests.petz.check_browser_native_legacy_prizes --runtime worker
 
-Production page, own ephemeral server, isolated browser profile. The saved
-test cat is imported and admitted from the Case, the Case is dragged off the
+Production page, own ephemeral server, isolated browser profile. The test
+male cat built for the run is imported and admitted from the Case, the Case is dragged off the
 vases and a real vase press starts Scarab Crunch. While the game runs, the
 real GivePrize body (593b70) of the live game actor is called once per chosen
 legacy prize with one forced raw CRT rand value, index*4, which selects that
@@ -21,7 +21,7 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
 from tests.petz.check_browser_native_options import start
-from tests.petz.check_browser_native_goto import AREA,BUTTON,PET,SAVED_PET,SNAPSHOT,travel
+from tests.petz.check_browser_native_goto import AREA,BUTTON,PET,built_cat, IS_CAT,SNAPSHOT,travel
 from tests.petz.check_browser_native_wild_west_populated import close
 from tests.petz.check_browser_native_kitchen_interaction import POINT,centre
 from tests.petz.native_case_admission_browser import admit_native_case_pet
@@ -31,6 +31,7 @@ from tests.petz.check_browser_native_flower_seeds import NAV
 from tests.petz.check_browser_native_scarab_crunch import CASE_STATE,VASES,overlaps
 from tests.petz.check_browser_native_surprise_lid_case import CASE_DROP
 ROOT=Path(__file__).parents[2]
+CAT_FILE=None  # the file of the cat built for the run (tests/petz/built_pets.py); main() builds it under --out
 
 GIVE=r"""async(R,C,G,name)=>{
  const[{createNativeMiniGamePrize},{createNativeDownloadLoading},{NATIVE_MINI_GAME_LEGACY_PRIZE_NAMES}]=await Promise.all([import('/petz/native-mini-game-prize.js'),import('/petz/native-download-loading.js'),import('/petz/native-mini-game-initialization.js')]);
@@ -45,15 +46,15 @@ GIVE=r"""async(R,C,G,name)=>{
  return{name,index,count:vector.length,draws,load:loads[0]??null,loads:loads.length,smokeVisible:s.field4278.execution.flag3c60};}"""
 TOYS=r"""async(R,C,G,names)=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m}=R.owners,tok=x=>x?h.token(x):0,modules=names.map(n=>'Toyz/'+n+'.toy');
  return m.actors.slice(0,m.actorCount).filter(a=>a&&modules.includes(a.execution.field0?.module?.container)).map(a=>{const s=a.execution;return{module:s.field0.module.container,kind:nativeFamilyRoomToyKind(s.field0),token:tok(a),id:s.field3694&65535,film:!!s.field3c24,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(w.global66a820),host:s.field3b64?.execution?(s.field3b64.execution.field0?.module?.container??('id '+(s.field3b64.execution.field3694&65535))):null,held:tok(s.field3c38)===tok(w.global66a338),saveable:!!s.flag366a};});}"""
-PET_RECT=r"""R=>{const{world:w,heap:h,manager:m}=R.owners,p=m.actors.slice(0,m.actorCount).find(a=>a&&(a.execution.field3694&65535)===3004),s=p?.execution;return s&&h.token(s.field3b64)===h.token(w.global66a820)?[s.field140,s.field144,s.field148,s.field14c]:null;}"""
+PET_RECT=r"""R=>{const{world:w,heap:h,manager:m}=R.owners,p=m.actors.slice(0,m.actorCount).find(a=>a&&""" + IS_CAT + r"""(a)),s=p?.execution;return s&&h.token(s.field3b64)===h.token(w.global66a820)?[s.field140,s.field144,s.field148,s.field14c]:null;}"""
 GAME=r"""R=>{const c=R.owners.world.global66a820.field9d4,g=c?.field4;return{controller:c?{active:c.flag14,type:c.field8}:null,state:g?g.execution.field3c6c:null};}"""
 
 def run(browser,origin,args):
- names=args.names;original=Path(SAVED_PET).read_bytes();before=hashlib.sha256(original).hexdigest()
+ names=args.names;original=Path(CAT_FILE).read_bytes();before=hashlib.sha256(original).hexdigest()
  context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':args.runtime,'names':names}
  try:
   page,errors,poll,tick=start(context,origin,args.runtime)
-  page.locator('input[type=file]').set_input_files({'name':'Pouncer.pet','mimeType':'application/octet-stream','buffer':original})
+  page.locator('input[type=file]').set_input_files({'name':Path(CAT_FILE).name,'mimeType':'application/octet-stream','buffer':original})
   page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=60000)
   close(page,poll);assert not errors,errors;page.close()
   page,errors,_,tick=start(context,origin,args.runtime)
@@ -76,16 +77,17 @@ def run(browser,origin,args):
    rows=[r for r in toys() if r['token']==token];return rows[0] if rows else None
   aside=[0]
   def pickup(token):
-   # All prizes land at the same point; a press can grab another prize lying on top: set that one aside by hand.
+   # All prizes land at the same point. A press can grab another prize lying on top, or take a seed out of a seed box
+   # lying on top (the box stays where it is): what the hand took is set aside and the press goes on to the prize's
+   # next point. Restarting at the first point instead took a new seed from the same box every round.
    for _ in range(4):
     l,t,r,b=find(token)['rect'];l,r=max(l,2),min(r,1022) # the cat can carry a prize to the room edge
     for fx,fy in[(.5,.5),(.4,.7),(.6,.7),(.3,.5),(.7,.5),(.5,.8),(.5,.3),(.5,.2),(.2,.2),(.8,.2)]:
      move(l+(r-l)*fx,t+(b-t)*fy);page.mouse.down();ticks(3)
      if find(token)['held']:return
      other=[x for x in toys() if x['held']]
-     if other:move(880-90*aside[0],680);aside[0]+=1;page.mouse.up();ticks(15);break
-     page.mouse.up();ticks(3)
-    else:break
+     if other:move(880-90*(aside[0]%9),680);aside[0]+=1
+     page.mouse.up();ticks(15 if other else 3)
    raise AssertionError({'pickup':find(token),'toys':toys()})
   def case_row(filename):
    row=native(page,CASE_ROW,filename)
@@ -159,15 +161,21 @@ def run(browser,origin,args):
   # No play: the round ends by itself; the prizes stay in the room.
   until=time.monotonic()+900
   while native(page,GAME)['state'] is not None:assert time.monotonic()<until,native(page,GAME);ticks(20)
-  ticks(20);result['given']=given;result['afterRound']=[find(g['load']['token']) for g in given]
-  assert all(r and r['inArea'] and not r['held'] for r in result['afterRound']),result['afterRound']
+  # The cat may be carrying a prize (its Host is then the cat): wait until every prize lies in the room again.
+  ticks(20);result['given']=given;until=time.monotonic()+600
+  while True:
+   result['afterRound']=[find(g['load']['token']) for g in given]
+   if all(r and r['inArea'] and not r['held'] for r in result['afterRound']):break
+   assert time.monotonic()<until,result['afterRound'];ticks(20)
   progress('legacy-prizes-round-over',toys=result['afterRound'])
   # Each prize goes into the Case by hand and comes out again from its own Case row.
   open_inventory();result['case']=[]
   for g in given:
    name=g['name'];token=g['load']['token'];pickup(token);move(*native(page,CASE_DROP));carried=find(token);assert carried and carried['held'],{'dropped before the Case':carried};page.mouse.up();ticks(20)
    stored=find(token);assert stored is None or not stored['inArea'],{'notStored':stored}
-   assert not any(r['module']=='Toyz/'+name+'.toy' and r['inArea'] for r in toys()),toys()
+   # No saveable toy of the prize's module is left in the room. The seeds a seed box handed out are toys of its module
+   # too, but not saveable ones (+366a): they stay where they were set aside.
+   assert not any(r['module']=='Toyz/'+name+'.toy' and r['inArea'] and r['saveable'] for r in toys()),toys()
    open_inventory();row=case_row(name+'.toy');move(row['x'],row['y']);page.mouse.down();ticks(3)
    out=[r for r in toys() if r['module']=='Toyz/'+name+'.toy' and r['held']];assert len(out)==1,toys()
    move(150+110*len(result['case']),640);page.mouse.up();ticks(25) # left of the prize point: a carried Vacuum sucks toys at its lower right
@@ -192,7 +200,7 @@ def run(browser,origin,args):
   page.screenshot(path=str(ROOT/f'local/legacy-prizes/prizes-{args.runtime}-reloaded.png'))
   progress('legacy-prizes-reloaded',relaunchedArea=relaunched,toys=restored)
   result['closed']=close(page,poll);assert not errors,errors
-  assert before==hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest()
+  assert before==hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest()
   progress('legacy-prizes-accepted',result=result)
  except Exception:
   if 'page' in locals():
@@ -206,7 +214,8 @@ def run(browser,origin,args):
 def main():
  parser=argparse.ArgumentParser(description=__doc__.split('\n\n')[0]);parser.add_argument('--runtime',choices=['main','worker'],default='worker')
  parser.add_argument('--names',type=lambda s:[x.strip() for x in s.split(',') if x.strip()],default=['Menorah','Feeder','Exotic Seeds I'])
- args=parser.parse_args()
+ parser.add_argument('--out',type=Path,default=ROOT/'local'/'legacy-prizes',help='folder for the cat built for the run')
+ args=parser.parse_args();global CAT_FILE;CAT_FILE=built_cat(args.out)
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
  class Handler(base):
   def log_message(self,*a):pass

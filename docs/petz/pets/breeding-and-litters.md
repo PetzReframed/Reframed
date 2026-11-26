@@ -690,3 +690,4 @@ See [the Music Box in the port](../world/toys-in-the-port.md#the-music-box-in-th
 - [The announcement button disappears for good](bugs/original/announcement-button-disappears-for-good.md) (original game): The Hart's announcement button stays hidden after the first announcement.
 - [A newborn's two sex flags can differ until reload](bugs/original/newborn-sex-flags-differ-until-reload.md) (original game): A second sex draw changes PetzInfo but not the ancestry.
 - [The first world update after a conception stopped the game](bugs/port/first-update-after-a-conception-stopped-the-game.md) (port): The Hart Host had no world-update route, so a conception stopped the game.
+- [Deleting a newborn its mother carried stopped the game](bugs/port/deleting-a-carried-newborn-stopped-the-game.md) (port): Deleting the newborn deletes its mother, whose destructor gives the half-destroyed newborn Pet `+6c`; its calls went to its breed module instead of the base classes' bodies.

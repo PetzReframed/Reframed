@@ -4,7 +4,7 @@ import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save
 import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
 import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
 import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
-test('closed-session durable Pouncer loads complete fresh native owners and releases them',context=>{
+test('closed-session durable cat loads complete fresh native owners and releases them',context=>{
  if(!process.env.PETZ_CLOSED_PET_FILE){context.skip('requires artifact from actual populated browser shutdown');return;}
  const saved=new Uint8Array(readFileSync(process.env.PETZ_CLOSED_PET_FILE));
  return runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap})=>{

@@ -106,7 +106,11 @@ export async function createNativeBreedStartupDispatch(moduleOwner, moduleBytes,
   };
   const body = operation => (actor, ...args) => { receiver(actor); return operation(actor, ...args); };
   const sharedOperations=new WeakSet();
-  const sharedBody = operation => {const callback=(actor, ...args) => { if (genericAlpoId(actor) === null) receiver(actor); return operation(actor, ...args); };sharedOperations.add(callback);return callback;};
+  // A pet in its destructor holds PetSprite's, CatSprite's or DogSprite's own root table (each destructor stores its
+  // class's table first, native-pet-destruction.js). The shared bodies are those classes' own (the executable's code),
+  // so they run for it as for a canonical non-pet; the breed bodies keep their receiver check.
+  const destroyedPet = actor => [0x5b7e28, 0x5b88c0, 0x5b92d8].includes(actor?.execution?.field0?.address);
+  const sharedBody = operation => {const callback=(actor, ...args) => { if (genericAlpoId(actor) === null && !destroyedPet(actor)) receiver(actor); return operation(actor, ...args); };sharedOperations.add(callback);return callback;};
   const chance = body((_actor, percentage) => {
     const sample = randomSample(() => {
       if (typeof world?.nextRandom !== "function") fail("nextRandom");

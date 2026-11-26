@@ -6,7 +6,7 @@ import {createBrowserCheatPets} from '../../web/petz/browser-cheat-pets.js';
 import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js';
 import {createNativePetDestruction} from '../../web/petz/native-pet-destruction.js';
 
-// Retake pictures on the saved test male and female cats out in the Family
+// Retake pictures on the built test male and female cats out in the Family
 // Room. One world retakes them with the cheat (CreateHeadShot 4d3620, then the
 // Save pets save 4d9d20); an identical second world puts the male away, which
 // takes his picture the game's own way (~PetSprite 4d0220: CreateHeadShot,

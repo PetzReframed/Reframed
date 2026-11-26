@@ -80,6 +80,11 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
  await runNativeFamilyRoomFixture({initialOptionValues,exportOptionValues,expectedCasePaths,pigsBunnies,source,inputs:source,assert,digest,mode:familyMode,installAudioPlatform:audio.install,observeAllocation,createWindowHandle,displaySize,createDisplayContext:publish=>{const display=createDisplayContext??(observe=>({canvas:{width:displaySize?.[0]??640,height:displaySize?.[1]??480},createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),putImageData:observe}));return display((image,x,y)=>{publications.push({visible:image.data.some((v,i)=>i%4!==3&&v!==0),x,y});publish(image);});},afterEnter:async({world,heap,provider,libraries,shell,petRegistry,names,actor:alley,area,surface,scratchFrames})=>{
   const fixtureRoot=String.fromCharCode(...shell.field38.subarray(0,shell.field38.indexOf(0))),breedPath=path=>nativePigsBunniesFilePath('C:\\Petz'+path,pigsBunnies).slice(7);
   assert.equal(world.nativePigsBunnies,pigsBunnies);assert.equal(fixtureRoot,pigsBunnies?'C:\\Petz':'C:\\Petz5');
+  // Shell startup 4795c0 (native-shell-startup.js), which this world does not run, puts string 0x1c02 into Shell +240
+  // before it loads the adopted pets, then the remembered "Last User Name Entered", which a new home does not have.
+  // That is the owner name Adopt Now's naming dialog offers (40fef0), a newborn takes as its owner (the child
+  // factory) and Rename shows for a pet without one: a pet built here gets it as a player's pet does.
+  assert.ok(names.hostServices.loadStringA(shell.field518,0x1c02,shell.field240,50)>0,'string 0x1c02 for Shell +240');
   // Caller-owned getNative*Scratch frames (for example Nursery installation) end with the outer fixture.
   const stackFrames=heap.stackDiagnostics().frames,scratchBaseline=scratchFrames(),stackBaseline=()=>stackFrames+scratchFrames()-scratchBaseline;
   const bw=await createNativeStartupResourcesFromPayload({payload:source.primary,breedId:source.primary.breedId,moduleRegistry:provider.moduleRegistry});

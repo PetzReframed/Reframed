@@ -2,6 +2,7 @@ import copy
 import subprocess
 import unittest
 from tests.petz.compare_browser_circle_texture import ROOT, baseline_circle, instrument_fixture, invariant, replace_once, strip_draw_spans, summary, validate_workload
+from tests.petz.check_browser_native_goto import IS_CAT
 
 
 class CircleTextureComparisonTests(unittest.TestCase):
@@ -19,14 +20,14 @@ class CircleTextureComparisonTests(unittest.TestCase):
 
     def test_instrumented_fixture_parses_and_delegates_native_rng_updates(self):
         source=instrument_fixture((ROOT/'tests/petz/browser-application-startup-fixture.mjs').read_text(encoding='utf-8'))
-        self.assertIn('const result={...runtime.snapshot(),comparison,speed:',source)
+        self.assertIn('const result={...runtime.snapshot(),comparison,assets:',source)
         self.assertIn('if(trace)result.functionalTrace=functionalTrace;',source)
         self.assertIn('if(closeAfterRun){',source)
         self.assertIn('const closed=runtime.snapshot();result.closed=closed;',source)
         self.assertIn('return result;',source)
         self.assertIn('const value=original.apply(this,args)',source)
         self.assertIn('yield* applicationUpdate.updateNativeApplication402f30Task(owner)',source)
-        self.assertIn('actor.execution.field3694&65535)===3004',source)
+        self.assertIn('if(slot===8&&'+IS_CAT+'(actor)&&',source)  # the built cat, by its name
         self.assertLess(source.index('updateDurationsMilliseconds.push'),source.index('comparison.frames.push'))
         node=ROOT/'.venv/Lib/site-packages/playwright/driver/node.exe'
         checked=subprocess.run([str(node),'--check','--input-type=module'],input=source,text=True,capture_output=True)

@@ -24,22 +24,26 @@ from server.petz.import_assets import ASSET_ROOT, load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, wait_native
 from tests.petz.native_case_admission_browser import admit_native_case_pet
-from tests.petz.fixture_pets import fixture_pet_path
 from tests.petz.built_pets import build_pets, names, pet_id
 from tests.petz.native_case_door_travel_evidence import require_waiting_pet, verify_travel_save
 
-SAVED_PET = str(fixture_pet_path('Pouncer'))  # the cat of the checks not yet moved to built pets
 def built_cat(out):
     """The male cat built for a run (tests/petz/built_pets.py) under out/pets; returns its file's path as text."""
     return str(build_pets(out / 'pets', 'maleCat')[0]['file'])
 # The built test male cat's name as a JavaScript string (tests/petz/test-pets.js names the role).
 CAT_NAME = json.dumps(names()['maleCat'])
-# The check's cat: the built test male cat, found by its name (Pet +3696), since a built pet's ID is the adoption's
-# own; ID 3004 is the cat of the checks not yet moved to built pets. Its scene reference (+3b58) names its host.
-PET = """R=>{const {world,manager}=R.owners,area=world.global66a820,name=b=>String.fromCharCode(...b.slice(0,b.indexOf(0))),cat=a=>{try{return (a.execution.field3694&65535)===3004||name(a.execution.field3696)===""" + CAT_NAME + """;}catch{return false;}};
+# The built cat as a JavaScript predicate over an actor, by its name (Pet +3696), for a check's own selectors.
+IS_CAT = "(a=>{try{const t=a.execution.field3696;return String.fromCharCode(...t.slice(0,t.indexOf(0)))===" + CAT_NAME + ";}catch{return false;}})"
+# The pets a JavaScript predicate over an actor `a` selects (name() reads a text), with their flags, state, host and
+# whether the current area hosts them. Its scene reference (+3b58) names a pet's host.
+def pet_reader(predicate):
+    return """R=>{const {world,manager}=R.owners,area=world.global66a820,name=b=>String.fromCharCode(...b.slice(0,b.indexOf(0))),cat=a=>{try{return """ + predicate + """;}catch{return false;}};
  return manager.actors.slice(0,manager.actorCount).filter(cat).map(a=>{const h=a.execution.field3b58.fieldc;let host=null;
   if(h){try{host=name(h.field32a);}catch{host=h.execution?.field0?.address??'actor';}}
   return{flags:a.execution.field39a8,state:a.execution.field3d04,host,inCurrentArea:h===area};});}"""
+# The check's cat: the built test male cat, found by its name (Pet +3696), since a built pet's ID is the adoption's
+# own.
+PET = pet_reader("name(a.execution.field3696)===" + CAT_NAME)
 
 AREA = "R=>{const b=R.owners.world.global66a820.field32a;return String.fromCharCode(...b.slice(0,b.indexOf(0)));}"
 # app.js publishes its session only after its own awaited loads: until then it is null (phase None here), and it stays
@@ -204,11 +208,11 @@ def press_until(page, poll, tick, global_name, offset, done, avoid=None):
     raise AssertionError({'button': hex(offset), 'sprite': global_name, 'reason': 'a pet was over the button at each of eight presses', 'pets': before or after})
 
 
-def check_waiting_case_travel(page, poll, tick, cat_id=3004):
+def check_waiting_case_travel(page, poll, tick, cat_id):
     """Follow the fixture pet through a real scene change while the Case still owns it."""
     state = """R=>{
       const {world,manager,heap}=R.owners,c=world.global66ab54.execution;
-      const text=b=>String.fromCharCode(...b.slice(0,b.indexOf(0))),pets=manager.actors.slice(0,manager.actorCount).filter(a=>{try{return (a.execution.field3694&65535)===3004||text(a.execution.field3696)===""" + CAT_NAME + """;}catch{return false;}});
+      const text=b=>String.fromCharCode(...b.slice(0,b.indexOf(0))),pets=manager.actors.slice(0,manager.actorCount).filter(a=>{try{return text(a.execution.field3696)===""" + CAT_NAME + """;}catch{return false;}});
       const slots=[c.field3d98.fieldc,c.field3da8.fieldc];
       const doors=manager.actors.slice(0,manager.actorCount).filter(a=>a?.execution?.field0?.address===0x5bad18&&
         heap.token(a.execution.field3b64)===heap.token(c.field3430));
@@ -216,7 +220,7 @@ def check_waiting_case_travel(page, poll, tick, cat_id=3004):
         pets:pets.map(a=>({id:a.execution.field3694&65535,state:a.execution.field3d04,
         slot:slots.findIndex(target=>target&&heap.owner(target)===heap.owner(a)),
         waiting:heap.token(a.execution.field3b64)===heap.token(c.field3430),
-        writable:!(a.execution.field39a8&0x200),departing:a.execution.flag4b6c})),
+        writable:!(a.execution.field39a8&0x200),departing:a.execution.flag4b6c,asking:a.execution.flag4b89&255})),
         doors:doors.map(a=>a.execution.field3c60),
         slots:slots.map(a=>a?.execution?.field3694??null)};
     }"""
@@ -269,8 +273,8 @@ def check_waiting_case_travel(page, poll, tick, cat_id=3004):
 
 
 def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=None):
-    """pet: the file of the cat to travel with (built_cat); without it --with-pet takes SAVED_PET."""
-    pet = pet or SAVED_PET
+    """pet: the file of the cat to travel with (built_cat), which with_pet needs."""
+    assert pet or not with_pet, 'with_pet travels with a built cat: pass its file'
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     try:
         page = context.new_page(); errors = []

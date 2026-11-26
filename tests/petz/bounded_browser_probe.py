@@ -4,7 +4,7 @@ Playwright's installed sync facade already drives these same implementation
 coroutines via _sync. asyncio.wait_for adds cancellation when a renderer stops
 answering; this adapter does not evaluate game code or change callbacks.
 """
-import asyncio,json,subprocess,sys
+import asyncio,json,os,subprocess,sys
 
 class BoundedBrowserProbe:
  def __init__(self,page,seconds=15):
@@ -21,9 +21,12 @@ class BoundedBrowserProbe:
    raise
  def capture_browser(self,browser):
   if sys.platform!='win32':return
-  driver=browser._impl_obj._connection._transport._proc.pid
-  script=f"Get-CimInstance Win32_Process | Where-Object {{ $_.ParentProcessId -eq {int(driver)} -and $_.Name -eq 'msedge.exe' }} | Select-Object ProcessId,ParentProcessId,CreationDate,CommandLine | ConvertTo-Json -Compress"
-  output=subprocess.run(['powershell','-NoProfile','-Command',script],capture_output=True,text=True,timeout=5,check=True).stdout.strip()
+  # The browser's parent is Playwright's driver, the node process this Python process started. Playwright 1.65
+  # keeps the driver's pipe on its client object, not on the browser's connection, so the driver is found as this
+  # process's node child.
+  script=(f"$drivers=@(Get-CimInstance Win32_Process | Where-Object {{ $_.ParentProcessId -eq {os.getpid()} -and $_.Name -eq 'node.exe' }} | ForEach-Object {{ $_.ProcessId }}); "
+          "Get-CimInstance Win32_Process | Where-Object { $drivers -contains $_.ParentProcessId -and $_.Name -eq 'msedge.exe' } | Select-Object ProcessId,ParentProcessId,CreationDate,CommandLine | ConvertTo-Json -Compress")
+  output=subprocess.run(['powershell','-NoProfile','-Command',script],capture_output=True,text=True,timeout=15,check=True).stdout.strip()
   rows=json.loads(output) if output else [];rows=rows if isinstance(rows,list) else [rows]
   candidates=[row for row in rows if '--headless' in row['CommandLine'] and 'playwright_chromiumdev_profile-' in row['CommandLine'] and '--remote-debugging-pipe' in row['CommandLine']]
   if len(candidates)!=1:raise RuntimeError('Cannot identify sole owned diagnostic browser')
@@ -39,7 +42,7 @@ class BoundedBrowserProbe:
   subprocess.run(['powershell','-NoProfile','-Command',f'Stop-Process -Id {pid}'],capture_output=True,text=True,timeout=5,check=True)
  def close(self,browser):
   async def invoke():
-   return await asyncio.wait_for(browser._impl_obj.close(),timeout=self.seconds)
+   return await asyncio.wait_for(browser._impl_obj.close(None),timeout=self.seconds)  # Playwright 1.65: close(reason)
   try:return browser._sync(invoke())
   except TimeoutError:
    if self.browser_identity is not None:self.force_close_owned_browser()

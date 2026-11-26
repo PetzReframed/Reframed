@@ -296,7 +296,20 @@ the Hart shares with footprints.
 
 `tests/petz/native-hart-update-original.test.mjs` puts a built cat pair in the Family Room, made a couple with the
 Love cheat, shows the Hart as StateMate shows it, and runs the world until Enter has moved the Hart to the Crib and
-150 updates beyond. `PETZ_HART_UPDATE=1` adds a long run in which the pair conceives by itself.
+150 updates beyond. `PETZ_HART_UPDATE=1` adds a long run in which the pair courts and conceives by itself, set up as
+the natural mating observation is ([built pairs](#built-pairs-and-the-courtship-mate-needs)): no cheat, 50 ms an update,
+the start-up cat deleted and the cursor moved every 600 updates through the application input step. Its window
+(`PETZ_HART_UPDATE_LIMIT`, 80,000 updates) holds three courtships, and the run ends 150 updates after Enter. A pet can
+leave by the Door on its own meanwhile (StateExitPetDoor 15) and come back out of the Case as a new actor, so the test
+reads each pet through its live actor, found by its PetzInfo. The cursor moves because from update 12,000
+`GoalMate::Filter` (`0x543020`) rejects Mate for an idle cursor ([the idle cutoff](#why-a-mate-episode-fails-original-behaviour)).
+In a run the pair conceived: StateMate showed the Hart at update 22,887 and Enter moved it to the Crib at update 23,017.
+Shown during a pet's update, the Hart first counts down in the next one: `Hart::Show` (`0x4e8c00`) appends it to the
+room's sprites after `Host::RunUpdate` (`0x4c0c20`) has read their count. Its first counter sample is therefore 100,
+where the first test, which shows the Hart between two updates, samples 99. Love is not part of the long run. It
+writes what one courtship step of `0x52a630` writes (the last stage, `+5bbd0`, energy and fullness) and not `+5bbd4`,
+which only the decay writes, so by the code the first decay check of the fresh pets clears it, as it clears a saved
+last stage.
 `tests/petz/test_native_hart_update.py` needs `PETZ_GAME_DIR`.
 
 ```powershell
@@ -314,7 +327,8 @@ updates later. Both pets were in StateMate while the Hart was shown and out of i
 
 ## Natural mating observations (cat and dog pairs)
 
-`tests/petz/native-pet-natural-mating-original.test.mjs` observes a cat pair and a dog pair (two Scotties). Each
+`tests/petz/native-pet-natural-mating-original.test.mjs` observes a cat pair and a dog pair (two Scotties), built
+for the run as the male and female of `tests/petz/test-pets.js`. Each
 observation launches one day after the pets' save and advances only platform time. Both carry an emitted pregnancy
 on through birth, family readback, calendar launches, independence and fresh sessions of the offspring, with the
 shared fixtures `tests/petz/native-pet-natural-birth-fixture.js` and
@@ -324,21 +338,77 @@ catalog row once, as the original game does.
 | Setting | Effect |
 | --- | --- |
 | `PETZ_NATURAL_MATING=1` | Runs the observations; without it they are skipped. They take many minutes. |
-| `PETZ_NATURAL_MATING_UPDATES` | Observation window, default 12,000 updates. |
-| `PETZ_NATURAL_MATING_STEP_MS` | Platform-time step, default 100 ms. |
+| `PETZ_NATURAL_MATING_UPDATES` | Observation window, default 80,000 updates; the run ends at conception. |
+| `PETZ_NATURAL_MATING_STEP_MS` | Platform-time step, default 50 ms, the game's own update interval. |
 | `PETZ_NATURAL_MATING_PAIR_ONLY=1` | Deletes the start-up fixture's Alley Cat (through PetSprite deletion, with its own save) before the first observed update. |
-| `PETZ_NATURAL_MATING_CURSOR_EVERY=N` | Runs the application input step (`0x402f30`: GetCursorPos into Shell `+2f8` and `+2fc`) before every update and moves the cursor 8 pixels every N updates with no button down. |
+| `PETZ_NATURAL_MATING_CURSOR_EVERY=N` | Runs the application input step (`0x402f30`: GetCursorPos into Shell `+2f8` and `+2fc`) before every update and moves the cursor 8 pixels every N updates with no button down. Default 600; 0 leaves the cursor idle. |
 | `--test-name-pattern` | Selects one pair. |
 
 The observation prints each Mate episode (start, end, last phase and state, next goal) and the final idle counter.
 
+### Built pairs and the courtship Mate needs
+
+With built pairs neither observation conceived in the configurations of the results further below:
+
+- **Cats**, pair only, cursor moved every 600 updates, 14,000 updates at 100 ms: Mate episodes began only at update
+  12,530. There were three, the last still running at update 14,000, and no pregnancy.
+- **Dogs**, start-up cat present, idle cursor, 12,000 updates at 100 ms: no Mate episode.
+
+The reason is the courtship that Mate asks of both pets. The port skipped that requirement until its fix
+([bug](../pets/bugs/port/social-goals-ignored-the-partner-relationship.md)), so the results further below do not
+show it:
+
+- **The range.** `GoalMate::Filter` (`0x543020`) asks, through Pet `+814` (`0x551d70`, RelationshipRange words 2,
+  3, 6 and 7), for relationship type 2 at level 4 from each pet toward the other: the courtship's last level. Built
+  pets have not met and hold no relationship.
+- **Courtship steps.** Pet `+59c` (`0x52a630`) in its second mode starts the courtship at level 0 or raises it by
+  one. The pet's biorhythm update runs it at every 1,680th update of the pet except each 2,520th
+  (`native-pet-biorhythm-update.js`), and only for an adult pair of one species and both sexes that is fertile,
+  unrelated and not recently mated. A step also needs at least a minute of platform time since the pair's last
+  step (PetzInfo `+5bbd0`; the minutes come from Pet `+598`), so the steps of two pets that came out close together
+  (93 updates apart in the browser run) do not add up. Level 4 therefore comes after 11,760 updates at the earliest.
+- **Decay.** The same routine in its first mode runs at every 2,520th update, at most once in 20 minutes of platform
+  time (PetzInfo `+5bbd4`). It lowers levels 1 to 3 by one and clears levels 0 and 4. By the code, at 100 ms an
+  update the 20 minutes are 12,000 updates, so a level 4 reached at update 11,760 or 13,440 ends at 15,120. At the
+  game's own 50 ms they are 24,000 updates, and level 4 lasts until update 27,720.
+- **The idle cutoff** (below) closes Mate from update 11,999 for an idle cursor, which leaves at most 239 updates
+  after the earliest level 4.
+- **What the earlier pairs held.** The saved cat pair's files held that last level toward each other (a temporary
+  type 2 at level 4, active, in both). The saved dog pair held no relationship at all; its result below came from the
+  port before the fix. The pets of `tests/petz/native-lived-in-pet-fixture.js`, saved after 2,000 updates together,
+  hold none either. All three were read from the files. By the decay above, a saved level 4 ends at the new session's
+  first 2,520th update, because the saved `+5bbd4` is older than 20 minutes; this was not observed.
+- The [browser check](#natural-dog-conception-and-saved-pregnancy-in-worker), at 20 Hz with the cursor moved every
+  600 updates, conceived when its male had run 12,366 updates, soon after the earliest courtship.
+
+The test therefore runs at 50 ms an update by default, with the cursor moved every 600 updates;
+`PETZ_NATURAL_MATING_PAIR_ONLY` stays a choice. The runs with 30,000 updates and pair only:
+
+- **Cats: conceived.** Mate episodes began at update 13,293. The twelfth episode (21,869 to 22,887, both pets at
+  phase 45 and State 72) conceived, with one kitten. The kitten was born on the second update of the next world, the
+  family file (114,973 bytes) was written, and mother and kitten ran their 200 updates. The world that restores the
+  family then stopped when it deleted the kitten
+  ([port bug](../pets/bugs/port/deleting-a-carried-newborn-stopped-the-game.md), fixed). The later steps, the
+  restored family and the four launches, have not run since.
+- **Dogs: no pregnancy.** Fifteen paired Mate episodes ran from update 14,930 to 27,198, with single-update starts
+  up to 27,587. None reached State 72. They failed at varied phases: about half were 218-update timeouts with one dog
+  at phase 1 and the other at phase 57, and others ended at phases 13, 25, 29 (the turn of State 23), 41, 65 and 73.
+  The last start at 27,587 fits the decay of level 4 at 27,720.
+
+Plan 52 mostly fails (one of these 27 episodes conceived; its code matches the original's, below), and one courtship
+gives a pair about fifteen episodes. The default window is now 80,000 updates, which holds three courtships: by the
+code, level 4 lasts until about updates 27,720, 52,920 and 78,120. The run ends at conception. Not run yet in that
+form.
+
 ### What the observations established
 
-- **Dogs conceive within the default window.** With the third cat present the pair conceived at update 4,549 with
-  four puppies; pair only, at update 3,846 with two, followed by birth, family save and readback, four
-  calendar launches, independence at age 12 and a 200-update session of each puppy. The family fixture uses the
-  delivered litter size.
-- **Cats conceive only with cursor activity and a longer window.** With `PETZ_NATURAL_MATING_PAIR_ONLY=1` and
+These results were recorded with saved pairs (the player's files), before the fix above.
+
+- **Dogs conceived within the window of 12,000 updates, the default then.** With the third cat present the pair
+  conceived at update 4,549 with four puppies; pair only, at update 3,846 with two, followed by birth, family save
+  and readback, four calendar launches, independence at age 12 and a 200-update session of each puppy. The family
+  fixture uses the delivered litter size.
+- **Cats conceived only with cursor activity and a longer window.** With `PETZ_NATURAL_MATING_PAIR_ONLY=1` and
   `PETZ_NATURAL_MATING_CURSOR_EVERY=600` the pair conceived at update 13,496 with two kittens, one of each sex, in
   its eighth Mate episode (12,681 to 13,495, both reaching phase 45 and State 72); the earlier episodes ran at
   1,973 to 2,596, 3,521 to 3,595, 3,647 to 3,726, 8,015 to 8,763 and 9,878 to 10,670, with single-update starts at
@@ -436,12 +506,17 @@ page with a normal 20 Hz clock. The check builds its two adult dogs, the male an
 `tests/petz/test-pets.js`, through the port's adoption (`tests/petz/built_pets.py`) in its output folder, as a pair
 that has lived together: both are saved from one world in which they shared the Family Room for 2,000 updates
 (`tests/petz/native-lived-in-pet-fixture.js`). Newly built dogs that had never met ran the whole window, both resident,
-without a Mate goal (56) in any sample, so the check now takes the lived-in pair, as the saved dogs had lived
-together. The lived-in pair, too, ran the 12,000-update window (stopped by its 600-second bound at about 10,750
-updates on the worker) without a Mate goal, so the window is now 36,000 updates or 2,100 seconds
-(`WINDOW_UPDATES`, `WINDOW_SECONDS` in `native_natural_dog_workflow.py`) and the watchdog 300 seconds longer. When the
-check stops, its console line gives the status and the reason. The runs in the table below read saved dogs' files,
-before the check built its pets.
+without a Mate goal (56) in any sample, so the check took the lived-in pair. The lived-in pair, too, ran the
+12,000-update window (stopped by its 600-second bound at about 10,750 updates on the worker) without a Mate goal, so
+the window is now 36,000 updates or 2,100 seconds (`WINDOW_UPDATES`, `WINDOW_SECONDS` in
+`native_natural_dog_workflow.py`) and the watchdog 300 seconds longer. With that window the worker run passed: the
+pair conceived 12,184 updates into the observation, when the male had run 12,366 updates, with one unborn (mother's
+file 76,886 bytes, father's 57,908). The 12,000-update window was too short for any pair that has not courted.
+Mate asks for the courtship's last level, which comes after 11,760 updates at the earliest
+([courtship](#built-pairs-and-the-courtship-mate-needs)). The lived-in pets hold no courtship in their files, so they
+court from the start too. Whether a never-met pair conceives in the longer window was not run. When the check stops,
+its console line gives the status and the reason. The runs in the table below read saved dogs' files, before the
+check built its pets.
 
 The dogs are admitted from the Case. General Options switch periodic autosave off and lock the Petz Door; a trip
 to the Adoption Center and back clears the start-up pet. The cursor is moved without a button every 600 updates, as

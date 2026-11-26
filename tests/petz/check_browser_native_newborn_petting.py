@@ -4,7 +4,7 @@ Reproduces a game stop: stroking a newborn kitten in the Nursery stopped the
 game with "Native petting requires mapAndPlayPetSound". HandlePetting calls
 Pet +988 (PetSprite::ILoveYouMom 581840) with goal 0x22 for a newborn (+47c).
 
-The saved test pair (female and male cat, or female and male dog) is imported
+The test pair (female and male cat, or female and male dog, built for the run) is imported
 and admitted through the page; the cheat service makes the female pregnant
 and the Cheat Options panel finishes the pregnancy, and the resumed game delivers the litter
 in the Nursery. The check then strokes one newborn with the left button held,
@@ -18,11 +18,12 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import menu
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
-from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.built_pets import names, pet_files_named, newborn_names
 from tests.petz.native_application_context import native, application_worker, pair_cheat
 
 FIXTURE = '/tests/petz/native-browser-cheat-fixture.js'
-PAIRS = {'cat': ('Jeep', 'Pouncer'), 'dog': ('Lass', 'Chip')}
+# The pair of each species: roles of tests/petz/test-pets.js, built together for the run (tests/petz/built_pets.py).
+PAIRS = {'cat': ('femaleCat', 'maleCat'), 'dog': ('femaleDog', 'maleDog')}
 PETTING = (0x34, 0x35, 0x36, 0x37)
 # WhichRegionBeingPet tables 4d5bfc (cat) and 4d5c60 (dog), indexed by ball + 1.
 REGIONS = {
@@ -64,8 +65,8 @@ def start(context, origin, runtime, timeout=900):
 
 
 def run(browser, origin, runtime, species):
-    female, male = PAIRS[species]
-    originals = {n: fixture_pet_path(n).read_bytes() for n in (female, male)}
+    files = pet_files_named(*PAIRS[species]); female, male = (names()[role] for role in PAIRS[species])
+    originals = {n: files[n].read_bytes() for n in (female, male)}
     context = browser.new_context(viewport={'width': 1200, 'height': 900}); result = {'runtime': runtime, 'species': species}
     errors = []; page = None
     try:
@@ -78,7 +79,7 @@ def run(browser, origin, runtime, species):
             if identity == '188':
                 for i, key in enumerate(('1197', '1393', '1394', '1395')):
                     field = node.locator(f'[data-native-control-id="{key}"]')
-                    if field.count() and field.is_enabled(): field.fill(f'Newborn{i+1}')
+                    if field.count() and field.is_enabled(): field.fill(newborn_names()[i])
                 node.locator('[data-native-control-id="1198"]').fill('Family'); node.locator('[data-native-control-id="1"]').click()
             elif identity in ('2006', '2007'):
                 for key in ('10001', '10002'):
@@ -146,13 +147,18 @@ def run(browser, origin, runtime, species):
             for attempt in range(60):
                 p = nat(PROBE, {'mother': mother, 'kid': kid, 'balls': balls})
                 if p['point'] is None: ticks(1); continue
+                # State 2 (StateMaltoscript) is a scripted sequence with the mother; a stroke then does not pet the
+                # newborn, so the check waits for the sequence to end before it presses.
+                if p['state'] == 2: ticks(5); continue
                 x, y, step = p['point']['x'], p['point']['y'], 6 * p['point']['sx']
                 page.mouse.move(x, y); ticks(2); page.mouse.down(); seen = []
                 for n in range(24):
                     page.mouse.move(x + (step if n & 1 else -step), y); ticks(1)
                     q = nat(PROBE, {'mother': mother, 'kid': kid}); states.add(q['state']); seen.append(q['state'])
                     if goal22 is None and any(g[0] == 0x22 for g in q['goals']): goal22 = q['goals']
-                page.mouse.up(); ticks(10); strokes.append({'region': label, 'states': sorted(set(seen))}); break
+                page.mouse.up(); ticks(10); strokes.append({'region': label, 'states': sorted(set(seen))})
+                # A stroke that met the newborn moving (State 1) did not pet it: up to five strokes per region.
+                if set(seen) & set(PETTING) or sum(s['region'] == label for s in strokes) >= 5: break
         assert not errors, errors
         assert page.evaluate(SNAPSHOT)['error'] is None
         assert len(strokes) >= 2, strokes
@@ -160,7 +166,7 @@ def run(browser, origin, runtime, species):
         assert goal22 and any(g == [0x22, 99, 'Empty', 'kid'] for g in goal22), goal22
         result.update(strokes=strokes, states=sorted(states), motherGoals=goal22, litter=count, tick=tick())
         close_game()
-        for name, data in originals.items(): assert fixture_pet_path(name).read_bytes() == data, 'Original installation file changed'
+        for name, data in originals.items(): assert files[name].read_bytes() == data, 'A built pet file changed'
         print(json.dumps({'stage': 'newborn-petting-accepted', 'result': result}), flush=True); return result
     except Exception:
         try: print(json.dumps({'stage': 'newborn-petting-failure', 'runtime': runtime, 'species': species, 'errors': errors, 'snapshot': page.evaluate(SNAPSHOT)}), flush=True)

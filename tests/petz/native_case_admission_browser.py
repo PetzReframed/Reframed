@@ -8,10 +8,9 @@ import time
 from tests.petz.native_application_context import native,wait_native
 WAITING="""(R,C,G,petId)=>{const {world,manager}=R.owners,a=manager.actors.slice(0,manager.actorCount).find(a=>{try{return a&&a.execution.field0&&(a.execution.field3694&65535)===petId&&!(a.execution.field39a8&0x200);}catch{return false;}});
  if(!a)return{present:false,out:false};const s=a.execution;return{present:true,out:s.field3b58?.fieldc===world.global66a820&&![13,14,15,16].includes(s.field3d04),state:s.field3d04};}"""
-# The check's cat when no ID is given: the built test male cat, found in the roster by its name (the parameter, the
-# name tests/petz/test-pets.js gives the role), whose ID is whatever its adoption gave it; 3004 is the cat of the
-# checks not yet moved to built pets.
-CAT_ID="(R,C,G,name)=>{const w=R.owners.world,text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),row=w.getNativePetRegistry().descriptorRows().slice(0,w.global66aa04).find(r=>text(r.field2)===name);return row?row.field0&65535:3004;}"
+# A pet's ID in the roster, by its name (the parameter: a name tests/petz/test-pets.js gives a role, or one a check
+# typed), whose ID is whatever its adoption or the loader gave it; null when no adopted pet has that name.
+CAT_ID="(R,C,G,name)=>{const w=R.owners.world,text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),row=w.getNativePetRegistry().descriptorRows().slice(0,w.global66aa04).find(r=>text(r.field2)===name);return row?row.field0&65535:null;}"
 def admit_native_case_pet(page,poll,pet_id=None):
  if pet_id is None:
   from tests.petz.built_pets import names
@@ -47,7 +46,9 @@ def admit_native_case_pet_out(page,poll,pet_id=None):
  """admit_native_case_pet, then follow the pet until it has come out through the Door into the scene. For a check
  that travels next: travel puts a pet that is still at the Door (states 13 to 16) back into the Case. A pet that
  went back by itself meanwhile is admitted again (three admissions at most)."""
- if pet_id is None:pet_id=native(page,CAT_ID)
+ if pet_id is None:
+  from tests.petz.built_pets import names
+  pet_id=native(page,CAT_ID,names()['maleCat'])
  for _ in range(3):
   result=admit_native_case_pet(page,poll,pet_id);until=time.monotonic()+240
   while True:

@@ -3,7 +3,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 def source():
  s=(ROOT/'web/petz/browser-native-application.js').read_bytes().decode('utf8')
- marker='return Object.freeze({initialize,start,stop,savePet,savePets,close,snapshot'
+ marker='return Object.freeze({fail:applicationFailure,setTouchArrow,initialize,start,stop,savePet,savePets,saveOnLeave,close'
  assert s.count(marker)==1
  hook="""let nestedSaveUsed=false;
  async function saveNestedForTest(id){
@@ -21,7 +21,7 @@ def source():
   }));
  }
  """
- s=s.replace(marker,hook+marker.replace('savePets,close','savePets,saveNestedForTest,close'))
+ s=s.replace(marker,hook+marker.replace('saveOnLeave,close','saveOnLeave,saveNestedForTest,close'))
  return "import {inspectNestedPet} from '/__nested/probe.mjs';\n"+s
 if __name__=='__main__':
  target=Path(__file__).with_name('served-browser-native-application.mjs');target.write_bytes(source().encode('utf8'));print(target)

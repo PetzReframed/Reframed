@@ -126,7 +126,7 @@ function lesson({species,penalty=false,reward,boxName='Beef Treat Box'}){return 
   if(stage==='first'&&performing(c)){first={row,entry,session:c.row[1]};stage=penalty?'penalty':'reward';log.push(`first trick row ${row} at ${tick}`);}
   if((stage==='penalty'||stage==='reward'&&reward==='hand'&&!feeding)&&c.row[2]===-1){stage='first';log.push(`lesson restarted at ${tick}`);}
   // An attempt that drops its trick row while the treat is on its way to the mouth would
-  // eat it with no row to reward (the saved test dog on the 2026-11-01 pin): the treat goes
+  // eat it with no row to reward (as the saved dog the test read before did): the treat goes
   // back to the spot and the lesson starts again.
   if(stage==='reward'&&reward==='hand'&&feeding&&!ateFromHand&&c.row[2]===-1){feeding=null;stage='first';log.push(`feeding restarted at ${tick}`);}
   if(stage==='reward'&&reward==='drop'&&performing(c)){

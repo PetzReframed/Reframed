@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_options import start
-from tests.petz.check_browser_native_goto import AREA,PET,SAVED_PET,SNAPSHOT,travel
+from tests.petz.check_browser_native_goto import AREA,PET,built_cat, CAT_NAME, IS_CAT,SNAPSHOT,travel
 from tests.petz.check_browser_native_wild_west_populated import close
 from tests.petz.check_browser_native_kitchen_interaction import POINT,centre
 from tests.petz.native_case_admission_browser import admit_native_case_pet_out
@@ -25,12 +25,13 @@ from tests.petz.native_application_context import native,application_worker
 from tests.petz.prepare_native_scarab_crunch_candidate import served
 from tools.petz.assets.source import game_file
 
+CAT_FILE=None  # the file of the cat built for the run (tests/petz/built_pets.py); main() builds it under --out
 VASES=[60,300,160,460]  # Arabia RunClicks 100016f0: CheckForMiniGameStart rectangle
 INSTALL="""async(R,C,G)=>{
  const{world:w,heap:h,manager:m}=R.owners,area=w.global66a820,old=w.dispatchWorldSpriteUpdateTask,oldLoad=w.loadNativeHostToyDownload;
  const{createNativeDownloadLoading}=await import('/petz/native-download-loading.js');
  const o=G.scarabObservation={history:[],owned:[],prizes:[],last:null};let loadDepth=0;
- const pets=()=>m.actors.slice(0,m.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004);
+ const pets=()=>m.actors.slice(0,m.actorCount).filter(a=>a&&""" + IS_CAT + """(a));
  const rect=s=>[s.field140,s.field144,s.field148,s.field14c];
  const stats=s=>{const b=h.bytes(s.field4b64,0x5bc64,8),d=new DataView(b.buffer,b.byteOffset,8);return{wins:d.getInt32(0,true),played:d.getInt32(4,true)};};
  const field=(s,n)=>s['field'+n.toString(16)];
@@ -56,7 +57,7 @@ READ='(R,C,G)=>G.scarabObservation.read()'
 CASE_STATE="""R=>{const{world:w,heap:h}=R.owners,a=w.global66ab54,s=a.execution,b=h.bytes(a,0x3bb0,16),d=new DataView(b.buffer,b.byteOffset,16);return{handle:[0,4,8,12].map(i=>d.getInt32(i,true)),rect:[s.field140,s.field144,s.field148,s.field14c],held:s.field3c38===w.global66a338,holder:!!s.field3c38};}"""
 READ_GAME_SAVED=r"""async R=>{
  const [{openBrowserNativePetStorage},{createNativePetSaveDeserialization},{createNativePetSaveInput,nativePetSaveInputHostServices},{constructNativePetzInfo},{createNativePetzInfoDestruction}]=await Promise.all([import('/petz/browser-native-pet-storage.js'),import('/petz/native-pet-save-deserialization.js'),import('/petz/native-pet-save-input.js'),import('/petz/native-petz-info-construction.js'),import('/petz/native-petz-info-destruction.js')]);
- const{world,heap}=R.owners,store=await openBrowserNativePetStorage();let file;try{file=(await store.loadFiles()).find(f=>f.name==='Pouncer.pet');}finally{store.close();}if(!file)throw Error('No durable saved pet head');
+ const{world,heap}=R.owners,store=await openBrowserNativePetStorage();let file;try{file=(await store.loadFiles()).find(f=>f.name===(""" + CAT_NAME + r"""+'.pet'));}finally{store.close();}if(!file)throw Error('No durable saved pet head');
  const before=JSON.stringify(heap.diagnostics()),stack=JSON.stringify(heap.stackDiagnostics()),info=constructNativePetzInfo(world.allocateNativePetConstruction(0x5bc88),world),header=world.allocateNativePetConstruction(0x430),input=createNativePetSaveInput(file.bytes),reader=Object.assign(Object.create(world),nativePetSaveInputHostServices);let result;
  try{if(!createNativePetSaveDeserialization(reader).read(input,header,info,false,new Uint8Array(1),new Uint8Array(1)))throw Error('Native saved read failed');if(input.position!==file.bytes.length)throw Error('Native saved bytes not consumed');const b=heap.bytes(info,0x5bc64,8),d=new DataView(b.buffer,b.byteOffset,8);result={bytes:file.bytes.length,statistics:{wins:d.getInt32(0,true),played:d.getInt32(4,true)}};}finally{createNativePetzInfoDestruction(world).invoke(info,info.field0,0,1);world.freeNativePetConstruction(header);}
  if(JSON.stringify(heap.diagnostics())!==before||JSON.stringify(heap.stackDiagnostics())!==stack)throw Error('Fresh native reader retained owners');return result;
@@ -69,7 +70,7 @@ COMMITTED="""()=>{"""+EFFECTIVE_STORAGE+r"""
  if(!values.has(key))throw Error('Missing committed LKV '+key);return JSON.parse(values.get(key));};
  return{count:read("Host Arabia's ListSize"),rows:read("Host Arabia's AlpoInfo")};
 }"""
-PRIZE_STATE=r"""(R,C,G,module)=>{const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean),pet=all.find(x=>(x.execution.field3694&65535)===3004),stats=p=>{const b=h.bytes(p.execution.field4b64,0x5bc64,8),d=new DataView(b.buffer,b.byteOffset,8);return{wins:d.getInt32(0,true),played:d.getInt32(4,true)};};return{statistics:pet?stats(pet):null,prizes:all.filter(x=>x.execution.field0?.module?.container===module&&h.token(x.execution.field3b64)===h.token(a)).map(x=>{const s=x.execution;return{id:s.field3694&65535,film:!!s.field3c24,rect:[s.field140,s.field144,s.field148,s.field14c],saveable:!!s.flag366a};}),tick:R.snapshot().tick};}"""
+PRIZE_STATE=r"""(R,C,G,module)=>{const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean),pet=all.find(x=>""" + IS_CAT + r"""(x)),stats=p=>{const b=h.bytes(p.execution.field4b64,0x5bc64,8),d=new DataView(b.buffer,b.byteOffset,8);return{wins:d.getInt32(0,true),played:d.getInt32(4,true)};};return{statistics:pet?stats(pet):null,prizes:all.filter(x=>x.execution.field0?.module?.container===module&&h.token(x.execution.field3b64)===h.token(a)).map(x=>{const s=x.execution;return{id:s.field3694&65535,film:!!s.field3c24,rect:[s.field140,s.field144,s.field148,s.field14c],saveable:!!s.flag366a};}),tick:R.snapshot().tick};}"""
 import struct
 def reward_rows(page,path,selector):
  stored=page.evaluate(COMMITTED);count=struct.unpack('<i',bytes(stored['count'] or [0,0,0,0]))[0];raw=bytes(stored['rows'] or []);assert len(raw)==count*0x2b4,(count,len(raw))
@@ -81,10 +82,10 @@ def reward_rows(page,path,selector):
 def overlaps(a,b):return a[0]<b[2] and a[1]<b[3] and a[2]>b[0] and a[3]>b[1]
 
 def run(browser,origin,args):
- original=Path(SAVED_PET).read_bytes();before=hashlib.sha256(original).hexdigest();context=browser.new_context(viewport={'width':1200,'height':900})
+ original=Path(CAT_FILE).read_bytes();before=hashlib.sha256(original).hexdigest();context=browser.new_context(viewport={'width':1200,'height':900})
  try:
   page,errors,poll,tick=start(context,origin,args.runtime)
-  page.locator('input[type=file]').set_input_files({'name':'Pouncer.pet','mimeType':'application/octet-stream','buffer':original})
+  page.locator('input[type=file]').set_input_files({'name':Path(CAT_FILE).name,'mimeType':'application/octet-stream','buffer':original})
   page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
   close(page,poll);assert not errors,errors;page.close()
   page,errors,_,tick=start(context,origin,args.runtime)
@@ -209,7 +210,7 @@ def run(browser,origin,args):
    page.screenshot(path=f'local/mini-games/scarab-crunch-{args.runtime}-outcome-reloaded.png')
    persistence['freshClosed']=close(page,poll)
    print(json.dumps({'stage':'scarab-crunch-outcome-reloaded',**persistence}),flush=True)
-  assert not errors,errors;assert before==hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest()
+  assert not errors,errors;assert before==hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest()
   print(json.dumps({'stage':'scarab-crunch-accepted','runtime':args.runtime,'won':won,'closed':closed,'persistence':persistence,'originalPetSha256':before}),flush=True)
  except Exception:
   if 'page' in locals():
@@ -225,7 +226,8 @@ def run(browser,origin,args):
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--bundle',type=Path,help='a prepared bundle folder; default: the shared bundle once it carries this packet')
  parser.add_argument('--require-win',action='store_true',help='Fail unless the cursor play reaches the native win and prize');parser.add_argument('--reload-outcome',action='store_true',help='Save, close and relaunch; verify statistics and any prize')
- args=parser.parse_args();args.bundle=args.bundle or served()[0]
+ parser.add_argument('--out',type=Path,default=Path(__file__).resolve().parents[2]/'local'/'scarab-crunch',help='folder for the cat built for the run')
+ args=parser.parse_args();args.bundle=args.bundle or served()[0];global CAT_FILE;CAT_FILE=built_cat(args.out)
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=args.bundle)
  class Handler(base):
   def log_message(self,*a):pass

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
+import {productionStackNames} from './native-production-stack-names.mjs';
 import {createNativeAreaModulePlatform} from '../../web/petz/native-area-module-platform.js';
 import {createNativeBreedLoadInfo,nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
 import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
@@ -45,7 +45,6 @@ const SCENES={
  salon:{name:'Salon',packet:'native_salon_resources import native_salon_resource_packet as packet',resources:createNativeSalonResourcesFromPayload,initialization:createNativeSalonInitialization},
  circus:{name:'Circus',packet:'native_circus_resources import native_circus_resource_packet as packet',resources:createNativeCircusResourcesFromPayload,initialization:createNativeCircusAreaInitialization},
 };
-const productionStackNames=[...new Set([...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/world\.getNative(\w+)StackBytes=/g)].map(m=>m[1]))];
 const ansi=value=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).concat(0));
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 export async function installOriginalScene(owners,key,{toys=[]}={}){
@@ -55,7 +54,7 @@ export async function installOriginalScene(owners,key,{toys=[]}={}){
  const resources=await scene.resources({payload:JSON.parse(result.stdout),moduleRegistry:provider.moduleRegistry}),root=text(shell.field38);
  createNativeAreaModulePlatform({provider:resources,world,resourceRoot:root+'\\Resource'});
  await registerToys(owners,toys);
- // Production's individually assigned automatic-stack providers (each takes its size last).
+ // Production's automatic-stack providers in both forms (native-production-stack-names.mjs); each takes its size last.
  for(const name of productionStackNames)world[`getNative${name}StackBytes`]??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);
  const vector={field0:null,field4:0,field8:0};createNativeBreedLoadInfo(world,heap).getLoadInfo(vector,4,`\\Resource\\Area\\${scene.name}.env`,libraries.clone(resources.library));assert.ok(vector.field4>0);
  const member=scene.initialization(world).getSprite(resources.modules[0],nativeLoadInfoRows(vector.field0)[0],libraries.clone(resources.library)),room=createNativeAreaStorage(heap,heap.owner(member),key);

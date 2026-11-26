@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {productionStackNames} from './native-production-stack-names.mjs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {runNativeOriginalPregnancyReload} from './native-pet-pregnancy-fixture.js';
@@ -40,7 +41,6 @@ const age=info=>nativePetzInfoTraits(info.field9b0.field0)[8].field4;
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 const serialized=(world,method,owner)=>{const out=createNativePetSaveOutput();createNativePetSaveWriting(world)[method](owner,out);return out.copyBytes();};
 const record=(world,info)=>({name:text(info.field5bbb4.field8),sex:info.flag5bbb0,age:age(info),dependent:info.flag5bbb2,genome:serialized(world,'writeGenome',info.field5bb88),ancestry:serialized(world,'writeAncestry',info.field5bbb4)});
-const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 function stacks(world){for(const name of productionStackNames)world['getNative'+name+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);for(const name of['PetChildFactory','PetChildRestoration','PetDelivery','PetUpdate'])world['getNative'+name+'StackBytes']??=(_actor,n)=>new Uint8Array(n).fill(0xa5);for(const name of['PetSavePreparation','PetRegistryIdentity','PetHistorySnapshot','ApplicationCaseMessage','CasePetAdmission','PetSaveCoordinator'])world['getNative'+name+'StackBytes']??=n=>new Uint8Array(n).fill(0xa5);}
 function resourcesPacket(){
  const result=spawnSync('.venv/Scripts/python.exe',['-c',`import json

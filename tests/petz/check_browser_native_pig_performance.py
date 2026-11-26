@@ -127,7 +127,7 @@ def child(a):
  # Each subject is built alone, as a pet of its own home; its name and file come from the build.
  built={role:build_pets(a.pet_dir,role)[0] for role in a.subjects}
  inputs={str(pet['file']):digest(pet['file'])for pet in built.values()}
- files=[Path(__file__),Path(admission.__file__),ROOT/'tests/petz/native-application-persistence-fixture.js',ROOT/'server/shared/server.py',ROOT/'server/shared/crash_reports.py'];fixture_pins={str(p):digest(p)for p in files}
+ files=[Path(__file__),Path(admission.__file__),ROOT/'tests/petz/native-application-persistence-fixture.js',ROOT/'tests/petz/test-pets.js',ROOT/'server/shared/server.py',ROOT/'server/shared/crash_reports.py'];fixture_pins={str(p):digest(p)for p in files}
  result={'status':'running','label':a.label,'webRoot':str(web),'scope':'Unprofiled wall-clock cadence under natural behavior; no CPU profiler or image/mask scan during timing. Matched source/input/viewport, not fixed animation or RNG.','subjects':[],'sourceBefore':before,'inputBefore':inputs,'fixtureBefore':fixture_pins}
  def save(stage):result['stage']=stage;(out/'evidence.json').write_text(json.dumps(result,indent=2),encoding='utf-8');print(stage,flush=True)
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'pigsBunnies':True,'fps':20,'frameInterpolation':'pose'},web_root=web,content_images=web/'content/images')
@@ -137,8 +137,8 @@ def child(a):
     from tests.petz.pose_packet_collection import source
     packet_source=source(self.path.split('?',1)[0],ROOT,web)
     if packet_source is not None:return self.send_data(200,packet_source,'text/javascript; charset=utf-8')
-   if self.path=='/tests/petz/native-application-persistence-fixture.js':
-    return self.send_data(200,(ROOT/'tests/petz/native-application-persistence-fixture.js').read_bytes(),'text/javascript; charset=utf-8')
+   if self.path in('/tests/petz/native-application-persistence-fixture.js','/tests/petz/test-pets.js'):  # the fixture and the test pets' names it imports
+    return self.send_data(200,(ROOT/self.path[1:]).read_bytes(),'text/javascript; charset=utf-8')
    return super().do_GET()
   def log_message(self,*args):pass
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();old=soak.ADOPTED

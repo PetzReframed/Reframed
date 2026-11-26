@@ -7,6 +7,10 @@ import {browserRehomingPicture,createBrowserRehoming,createBrowserRehomingShareC
 import {createNativeAdoptionRehome,createNativeRehomingOperations} from '../../web/petz/native-adoption-rehome.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createUiAvailability} from '../../web/shared/ui-availability.js';
+import {ADOPTION_NAMES} from './test-pets.js';
+// The pets are named by the adoption names (tests/petz/test-pets.js); the names in a family tree (Grandma, Kitten, Root,
+// Kit) are the words of the ancestors' places.
+const {adopted:FIRST,secondAdopted:SECOND,thirdAdopted:THIRD}=ADOPTION_NAMES;
 
 const enc=text=>Uint8Array.from(text,c=>c.charCodeAt(0)),STATE=enc('p.f.magicpetzIII\0'),FAMILY=enc('PfMaGiCpEtZIII\0'),PICTURE=enc('PFMAGICPETZIII\0'),LNZ_END=Uint8Array.of(0xaa,0xcc,0xbb,3);
 const i32=v=>{const b=new Uint8Array(4);new DataView(b.buffer).setInt32(0,v,true);return b;};
@@ -16,7 +20,7 @@ const ancestry=(name,adopter,parents=[],breed='Calico')=>cat(zeros(16),text(name
 const aggregate=lnz=>cat(enc(lnz),zeros(1),LNZ_END,enc(lnz),zeros(1),LNZ_END,zeros(4+0xdc8),i32(0));
 const genome=()=>{const half=cat(...[41,22,25].map(n=>cat(i32(n),zeros(15*n))));return cat(half,half);};
 const sum=b=>{let s=0;for(const v of b)s+=v;return s&0xffff;};
-function buildPet({name='Biscuit',breed='Calico',path=null,species=0,owner='Owner Alpha',lnz='[Species]\n1\n',brain=50,dependent=0,offspring=0,history=0,dib=null,tail=zeros(0),family=null,children=[],sire=null,payloadOnly=false}={}){
+function buildPet({name=FIRST,breed='Calico',path=null,species=0,owner='Owner Alpha',lnz='[Species]\n1\n',brain=50,dependent=0,offspring=0,history=0,dib=null,tail=zeros(0),family=null,children=[],sire=null,payloadOnly=false}={}){
  const header=new Uint8Array(0x330),view=new DataView(header.buffer);view.setInt16(0,3000,true);header.set(enc(name),2);header.set(enc(breed),0x102);header.set(enc(path??`\\Resource\\Catz\\${breed}.cat`),0x202);
  view.setInt32(0x310,species,true);view.setUint32(0x318,0x0acb0003,true);
  const payload=cat(STATE,zeros(1+32+1+32+0x960),...Array.from({length:9},()=>i32(brain)),zeros(10),i32(512),zeros(512),i32(15),zeros(60),i32(512),zeros(2048),zeros(4),STATE,aggregate(lnz),STATE,Uint8Array.of(0,0,dependent,Number(Boolean(sire))),
@@ -43,7 +47,7 @@ test('File Restore checks family breed references from the incoming pet before c
  const {exportBrowserPlayerBackup,restoreBrowserPlayerBackup}=await import('../../web/petz/browser-player-backup.js');
  const bytes=buildPet({path:'\\Resource\\Catz\\Hexcat.cat',children:[{dependent:1,family:ancestry('Kitten','Owner',[],'Patchwork')}]});
  const id=Buffer.from(await crypto.subtle.digest('SHA-256',bytes)).toString('hex');
- const pets={loadFiles:async()=>[{directory:'Adopted Petz',name:'Biscuit.pet',stat:{mtime:2,ctime:1},id,bytes}]};
+ const pets={loadFiles:async()=>[{directory:'Adopted Petz',name:FIRST+'.pet',stat:{mtime:2,ctime:1},id,bytes}]};
  const empty={loadFiles:async()=>[]},lock={lockVersion:1,assetApi:1,engineVersion:'git-'+'a'.repeat(40),order:[],overrides:[],packs:[]};
  const backup=await exportBrowserPlayerBackup({pets,playscenes:empty,photos:empty,loadModLock:async()=>lock});
  let checked=false;
@@ -58,7 +62,7 @@ test('File Restore checks family breed references from the incoming pet before c
 });
 
 test('a pet in the game layout reads exactly to its end',()=>{
- assert.deepEqual({...readRehomingPet(buildPet(),{breeds:BREEDS})},{name:'Biscuit',breed:'Calico',species:'cat'});
+ assert.deepEqual({...readRehomingPet(buildPet(),{breeds:BREEDS})},{name:FIRST,breed:'Calico',species:'cat'});
 });
 test('malformed and hostile files are refused before the game sees them',()=>{
  const pet=buildPet(),flip=(at)=>{const b=pet.slice();b[at]^=1;return b;};
@@ -153,7 +157,7 @@ test('with one use offered the button goes straight to it, as before; with none 
 });
 test('a listed pet is asked for when the player rests on its row, once; a failed answer is asked for again; the picture is bounded',async()=>{
  const A='a'.repeat(24),B='b'.repeat(24),C='c'.repeat(24),file=buildPet(),block=Buffer.from(file.subarray(file.length-(PICTURE.length+4+40+25920+5024))).toString('base64'),timers=[],failing=new Set([A]);
- const listed=[A,B,C].map((id,i)=>({id,name:['Biscuit','Pepper','Clover'][i],breed:'Calico',species:'cat'})),facts={age:3,female:true,fixed:false,pregnant:false,born:false,date:1,purebred:true,noPregnancyLine:false};
+ const listed=[A,B,C].map((id,i)=>({id,name:[FIRST,SECOND,THIRD][i],breed:'Calico',species:'cat'})),facts={age:3,female:true,fixed:false,pregnant:false,born:false,date:1,purebred:true,noPregnancyLine:false};
  const f=page(SHARING,{listed,timers,preview:path=>failing.has(path.split('/')[4])?{status:503,error:'Rehomed pet storage is unavailable'}:{id:path.split('/')[4],species:'cat',breed:'Calico',since:1650000000,facts,picture:path.includes(C)?'A'.repeat(4*Math.ceil((15+4+65536)/3)+4):block}});
  await f.api.open('adopt');await f.settle();assert.equal(f.kind(),'looking');
  const options=()=>f.all().filter(n=>n.attributes.role==='option'),side=()=>f.all().find(n=>n.dataset.rehomingSide),flat=n=>n.textContent+n.children.map(flat).join(''),info=()=>flat(f.all().find(n=>n.dataset.rehomingInfo)),picture=()=>f.all().find(n=>n.tag==='canvas').dataset.rehomingPicture;
@@ -164,7 +168,7 @@ test('a listed pet is asked for when the player rests on its row, once; a failed
  options()[2].fire('click');await run();assert.deepEqual(previews(),[],'the player had moved on from the first row shown');
  await run();assert.deepEqual(previews(),['c']);assert.equal(side().dataset.rehomingLoaded,'true');assert.equal(info(),'Breed:Calicorehome.waitingSince'+new Date(1650000000000).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}));
  assert.equal(picture(),'none','a picture block longer than any the readers allow is not decoded');
- options()[1].fire('click');await run();assert.deepEqual(previews(),['c','b']);assert.equal(picture(),'pet');assert.equal(f.all().find(n=>n.dataset.rehomingName).textContent,'rehome.pet{"name":"Pepper","breed":"Calico"}');
+ options()[1].fire('click');await run();assert.deepEqual(previews(),['c','b']);assert.equal(picture(),'pet');assert.equal(f.all().find(n=>n.dataset.rehomingName).textContent,'rehome.pet'+JSON.stringify({name:SECOND,breed:'Calico'}));
  options()[2].fire('click');options()[1].fire('click');assert.equal(timers.length,0);assert.deepEqual(previews(),['c','b'],'kept for the dialog: a pet seen is not asked for again');assert.equal(side().dataset.rehomingLoaded,'true');
  // A failed answer shows why, leaves the pet choosable, and is asked for again when the row is shown again.
  options()[0].fire('click');await run();assert.deepEqual(previews(),['c','b','a']);assert.equal(info(),'rehome.error.network');assert.equal(picture(),'none');assert.equal(meet().disabled,false);

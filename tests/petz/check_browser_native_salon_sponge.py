@@ -1,10 +1,11 @@
-"""Production-page Salon Sponge contact after real painting of imported Pouncer or Chip.
+"""Production-page Salon Sponge contact after real painting of imported the test male cat or the test male dog.
 
 Public unlock enables Paint Can acquisition; no native actor, trait, position,
 RNG, timer or color writes. Test-only source instrumentation records the reached
 original Sponge UsedA/foley branch without replacing it. Fixed input bounds, no rerolls.
 """
 from tests.petz.native_manual_save import save_petz
+from tests.petz.built_pets import names, pet_files
 import argparse, hashlib, json, sys, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -19,7 +20,7 @@ from tests.petz.check_browser_native_garden import CASE_ROW, centre
 from tests.petz.check_browser_native_flower_seeds import NAV
 from tests.petz.native_case_admission_browser import admit_native_case_pet
 from tests.petz.check_browser_native_carrying import SCRUFF, STATE as CARRIED_PET
-from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.built_pets import names, pet_files
 from tests.petz.native_salon_pet_selection import ROSTER, observer_for_pet, selected_pet, verify_identity
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
@@ -28,8 +29,8 @@ STATE=TOWEL_STATE.replace("'Toyz/Towel.toy'","'Toyz/Sponge.toy'").replace('towel
 STATE=STATE.replace('return{...base,sponges,',"return{...base,identity:pet?{id:pet.execution.field3694&65535,token:h.token(pet),module:pet.execution.field0.module.container}:null,sponges,")
 
 
-def fixture_identity(name):
- data=fixture_pet_path(name).read_bytes()
+def fixture_identity(role):
+ data=pet_files(role)[role].read_bytes()
  assert len(data)>=0x430
  return {'id':int.from_bytes(data[:2],'little'),'name':data[2:258].split(b'\0',1)[0].decode('latin1')}
 
@@ -37,7 +38,7 @@ def fixture_identity(name):
 def parser():
  value=argparse.ArgumentParser(description=__doc__)
  value.add_argument('--runtime',choices=['main','worker'],default='worker')
- value.add_argument('--pet',choices=['Pouncer','Chip'],default='Pouncer')
+ value.add_argument('--pet',choices=['maleCat','maleDog'],default='maleCat',help='the role of the pet built for the run')
  value.add_argument('--evidence-prefix',required=True)
  return value
 
@@ -67,14 +68,15 @@ def saved_modules(checkpoint):
  return ['Toyz/'+data[o:o+260].split(b'\0',1)[0].decode('latin1').split('\\')[-1] for o in range(0,len(data),0x2b4)]
 
 
-def run(browser,origin,runtime,out,pet_name='Pouncer'):
+def run(browser,origin,runtime,out,role='maleCat'):
+ pet_name=names()[role]
  context=browser.new_context(viewport={'width':1200,'height':900},service_workers='block');result={'runtime':runtime,'status':'running','scope':__doc__}
  def save(stage,**values):
   result.update(stage=stage,**values);(out/'evidence.json').write_text(json.dumps(result,indent=2,default=str),encoding='utf-8');print(json.dumps({'stage':stage,**values},default=str),flush=True)
  try:
   page,errors,poll,tick=start(context,origin,runtime)
   assert ('worker' if application_worker(page) else 'main')==runtime
-  pet_id=3004  # Replaced by the current adopted descriptor before any pet workflow.
+  pet_id=None  # the pet's ID, read from the roster before any pet workflow
   state=lambda:native(page,observer_for_pet(STATE,pet_id))
   wait=lambda n:poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+n,timeout=120)
   def move(x,y,steps=8):
@@ -112,7 +114,7 @@ def run(browser,origin,runtime,out,pet_name='Pouncer'):
    popup.wait_for(state='detached');wait(5)
    if color is not None:assert toy()['color']==color,state()
   # Original imported pet bytes enter only through the ordinary page import.
-  source=fixture_pet_path(pet_name);selection=selected_pet(pet_name);result['selection']=selection;result['fixtureIdentity']=fixture_identity(pet_name);before_source=hashlib.sha256(source.read_bytes()).hexdigest()
+  source=pet_files(role)[role];selection=selected_pet(role);result['selection']=selection;result['fixtureIdentity']=fixture_identity(role);before_source=hashlib.sha256(source.read_bytes()).hexdigest()
   page.locator('input[type=file]').set_input_files({'name':selection['filename'],'mimeType':'application/octet-stream','buffer':source.read_bytes()})
   page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000);result['emptyClosed']=close_game(page,poll);page.close()
   page,errors,poll,tick=start(context,origin,runtime)
@@ -238,10 +240,10 @@ def main():
  args=parser().parse_args()
  out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False);observed=observer_source()
  paths=sorted(p for folder in ('web','build/resources/petz/native-application') for p in (ROOT/folder).rglob('*') if p.is_file())
- paths+=[Path(__file__),fixture_pet_path(args.pet),ROOT/'build/resources/petz/native-application-fonts.json']
+ paths+=[Path(__file__),pet_files(args.pet)[args.pet],ROOT/'build/resources/petz/native-application-fonts.json']
  paths+=sorted({Path(m.__file__).resolve() for n,m in sys.modules.copy().items() if n.startswith('tests.') and getattr(m,'__file__',None)})
  hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
- proof={'before':hashes(),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'servedObserverSha256':hashlib.sha256(observed).hexdigest(),'helpers':{n:hashlib.sha256((ROOT/'tests'/n).read_bytes()).hexdigest() for n in ['check_browser_native_carrying.py','check_browser_native_salon_towel.py','check_browser_native_room_inventory.py','native_checkpoint_options.py','check_browser_native_paint.py','check_browser_native_options.py','check_browser_native_goto.py','check_browser_native_garden.py','check_browser_native_flower_seeds.py','native_case_admission_browser.py','check_browser_native_family_mode_upgrade.py','native_application_context.py']}}
+ proof={'before':hashes(),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'servedObserverSha256':hashlib.sha256(observed).hexdigest(),'helpers':{n:hashlib.sha256((ROOT/'tests'/'petz'/n).read_bytes()).hexdigest() for n in ['check_browser_native_carrying.py','check_browser_native_salon_towel.py','check_browser_native_room_inventory.py','native_checkpoint_options.py','check_browser_native_paint.py','check_browser_native_options.py','check_browser_native_goto.py','check_browser_native_garden.py','check_browser_native_flower_seeds.py','native_case_admission_browser.py','check_browser_native_family_mode_upgrade.py','native_application_context.py']}}
  (out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
  class Handler(base):

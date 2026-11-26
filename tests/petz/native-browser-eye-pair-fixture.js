@@ -48,7 +48,7 @@ export function editParentEyePairs(R,G,names){
 function liveState(world,heap,info){return{name:name(heap,info),pregnant:!nil(info.field5bb90),offspringCount:info.field5bb8c,appearance:materialized(world,info.field1414),unborn:Array.from({length:4},(_,i)=>info['field'+(0x5bba0+4*i).toString(16)]).map((a,i)=>nil(a)?null:{index:i,...materialized(world,a)})};}
 export function inspectEyePairs(R,names){const expected=expectedFor(names),{world,heap}=R.owners;return actors(R).filter(a=>Object.hasOwn(expected,name(heap,a.execution.field4b64))).map(a=>({id:a.execution.field3694&65535,...liveState(world,heap,a.execution.field4b64)}));}
 
-// Saved test parents/offspring have ordinary materialized text after setup and
+// Test parents and offspring, as saved, have ordinary materialized text after setup and
 // native mixing. Parse their exact saved Eyes and Ballz Info columns; reject
 // ambiguous overriding/variation sections instead of inventing rendered colors.
 export function savedTextPair(bytes){

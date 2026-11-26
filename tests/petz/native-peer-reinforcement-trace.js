@@ -1,7 +1,8 @@
 // Test-only observer. Never replaces a world callback or draws randomness.
 // Instrumented HTTP modules call record; every failure is contained here and
 // again at the injected callsite. Wall-clock workloads remain diagnostic only.
-export function createPeerReinforcementTrace({runtime,ids=[3004,3001],maxEvents=2000}={}){
+export function createPeerReinforcementTrace({runtime,ids,maxEvents=2000}={}){
+ if(!Array.isArray(ids)||!ids.length)throw TypeError('The peer trace needs the IDs of the pets it follows.');
  const events=[],counts={},pending=new Map(),failureDetails=[];let sequence=0,dropped=0,failures=0;
  const nil=p=>p===null||p===0;
  const target=p=>nil(p)||p===undefined?null:({id:p.execution?.field3694&65535,species:p.execution?.field3692&65535});

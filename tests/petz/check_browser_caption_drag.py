@@ -30,7 +30,7 @@ from tests.petz.check_browser_native_goto import AREA, travel, press
 from tests.petz.check_browser_native_help_menu import help_menu
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.native_case_admission_browser import admit_native_case_pet
-from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.built_pets import names, pet_files, pet_id
 
 ROOT = Path(__file__).parents[2]
 OUT = ROOT / 'local' / 'draggable-dialogs'
@@ -144,14 +144,14 @@ def run(browser, origin, runtime):
         page.locator('[data-help-viewer] .nd-close:visible').first.click()  # the shown window's X (a hidden window of the viewer can come first)
 
         # Petz Profile: the saved male cat, taken out of the Case in the Family Room.
-        page.locator('input[type=file]').set_input_files({'name': 'Pouncer.pet', 'mimeType': 'application/octet-stream', 'buffer': fixture_pet_path('Pouncer').read_bytes()})
+        page.locator('input[type=file]').set_input_files({'name': (names()['maleCat']+'.pet'), 'mimeType': 'application/octet-stream', 'buffer': pet_files('maleCat')['maleCat'].read_bytes()})
         page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
         page.close(); page, errors, poll, tick = start(context, origin, runtime)
         if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
         admit_native_case_pet(page, poll)
         if page.locator('[data-native-popup="true"]').count():
             page.mouse.click(1190, 890); poll("()=>document.querySelector('[data-native-popup=true]')===null")
-        index = native(page, "R=>{const s=R.owners.world.global66ab54.execution;return [s.field3d98.fieldc?.execution?.field3694??null,s.field3da8.fieldc?.execution?.field3694??null].indexOf(3004);}")
+        index = native(page, "R=>{const s=R.owners.world.global66ab54.execution;return [s.field3d98.fieldc?.execution?.field3694??null,s.field3da8.fieldc?.execution?.field3694??null].indexOf("+str(pet_id(pet_files('maleCat')['maleCat']))+");}")
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 100)
         profile = '[data-native-dialog-id="183"]'
         native(page, HOOK); press(page, poll, tick, 'global66ab54', 0x3cf4 + 16 * index)

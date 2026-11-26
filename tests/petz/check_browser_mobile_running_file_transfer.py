@@ -15,7 +15,11 @@ from server.shared.server import handler_for,PetzHTTPServer
 
 
 from tests.petz.check_browser_mobile_file_transfer import TOUCH,tap,panel,failure
-from tests.petz.check_browser_player_backup import STORES,STORE_PHOTO,PHOTO,SAVED_PET
+from tests.petz.check_browser_player_backup import STORES,STORE_PHOTO,PHOTO
+from tests.petz.built_pets import build_pets
+# The file (a Path) of the cat built for the run (tests/petz/built_pets.py): the watchdog parent builds it under --out
+# before the child starts, and the child takes that build (reuse).
+CAT_FILE=None
 from tests.petz.backup_window_download import press_download,download_button
 from tests.petz.native_application_context import application_worker
 
@@ -97,13 +101,13 @@ def run(browser,origin,out):
    TOUCH[page]=context.new_cdp_session(page);page.goto(origin)
    wait_mobile_playing(page,errors,result['audioActivations']);assert application_worker(page) is not None
    if stage=='source':
-    page.locator('input[type=file][accept=".pet"]').set_input_files(SAVED_PET)
+    page.locator('input[type=file][accept=".pet"]').set_input_files(CAT_FILE)
     page.wait_for_function("()=>document.querySelector('[data-game-status]')?.textContent.includes('Pet imported.')")
     page.evaluate(STORE_PHOTO,list(PHOTO))
     p=panel(page,'backup');download_button(p).wait_for(state='visible');result['backupPortrait']=view(page,p,out,'backup-portrait')
     download,result['downloadTaps']=press_download(page,p,press=lambda control:tap(page,control));data=Path(download.path()).read_bytes()
     with zipfile.ZipFile(io.BytesIO(data)) as z:
-     assert z.read('Pets/'+SAVED_PET.name)==SAVED_PET.read_bytes();assert z.read('Photos/petz0.bmp')==PHOTO;result['members']=z.namelist()
+     assert z.read('Pets/'+CAT_FILE.name)==CAT_FILE.read_bytes();assert z.read('Photos/petz0.bmp')==PHOTO;result['members']=z.namelist()
     result['archiveSha256']=hashlib.sha256(data).hexdigest();tap(page,p.get_by_role('button',name='Close',exact=True));result['sourceClose']=close_touch(page)
    else:
     before=page.evaluate(STORES);epoch=page.evaluate('performance.timeOrigin')
@@ -124,7 +128,7 @@ def run(browser,origin,out):
     assert closed,'No completed native cleanup snapshot received before reload'
     for s in closed:zero(s)
     result['restoreClose']=closed[-1];assert application_worker(page) is not None
-    files=page.evaluate(STORES);assert len(files['pets'])==1 and bytes(files['pets'][0]['bytes'])==SAVED_PET.read_bytes();assert len(files['photos'])==1 and bytes(files['photos'][0]['bytes'])==PHOTO
+    files=page.evaluate(STORES);assert len(files['pets'])==1 and bytes(files['pets'][0]['bytes'])==CAT_FILE.read_bytes();assert len(files['photos'])==1 and bytes(files['photos'][0]['bytes'])==PHOTO
     result['exactRestoredBytes']=True;result['restoredCounts']={k:len(v) for k,v in files.items()}
     result['finalClose']=close_touch(page)
    assert not errors,errors;assert touches and all(x['trusted'] and x['type']=='touch' for x in touches),touches
@@ -141,7 +145,8 @@ def run(browser,origin,out):
  result['status']='passed';save();return result
 
 def child(a):
- paths=list((ROOT/'web').rglob('*.js'))+list((ROOT/'server').rglob('*.py'))+[ROOT/'web/content/ui-en.json',Path(__file__),SAVED_PET]+list((ROOT/'tests').rglob('*.py'));pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths};before=pins()
+ global CAT_FILE;CAT_FILE=build_pets(a.out/'pets','maleCat',reuse=True)[0]['file']
+ paths=list((ROOT/'web').rglob('*.js'))+list((ROOT/'server').rglob('*.py'))+[ROOT/'web/content/ui-en.json',Path(__file__),CAT_FILE]+list((ROOT/'tests').rglob('*.py'));pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths};before=pins()
  result=None;error=None;server=None;started=time.monotonic()
  try:
   base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
@@ -170,7 +175,7 @@ def child(a):
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True);p.add_argument('--child',action='store_true');a=p.parse_args();a.out=a.out.resolve()
  if a.child:return child(a)
- a.out.mkdir(parents=True,exist_ok=False);started=time.monotonic();timed=False
+ a.out.mkdir(parents=True,exist_ok=False);build_pets(a.out/'pets','maleCat');started=time.monotonic();timed=False
  with(a.out/'run.log').open('wb') as log:
   process=subprocess.Popen([sys.executable,'-X','utf8',str(Path(__file__).resolve()),'--child','--out',str(a.out)],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
   (a.out/'process.json').write_text(json.dumps({'pid':process.pid,'watchdogSeconds':420}),encoding='utf-8')

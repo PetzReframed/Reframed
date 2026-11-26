@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';import {existsSync,readFileSync} from 'node:fs';import {createHash} from 'node:crypto';import {fileURLToPath} from 'node:url';
+import {spawnSync} from 'node:child_process';import {existsSync} from 'node:fs';import {createHash} from 'node:crypto';import {fileURLToPath} from 'node:url';
+import {productionStackNames} from './native-production-stack-names.mjs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
@@ -7,7 +8,7 @@ import {createNativePetRelativePoint} from '../../web/petz/native-pet-relative-p
 import {createNativePetRestoredAdmission} from '../../web/petz/native-pet-restored-admission.js';
 import {createNativeVoiceRecognition} from '../../web/petz/native-voice-recognition.js';
 import {buildNativeVoiceDictionary,nativeVoiceBaseWords,NATIVE_VOICE_CONCEPTS} from '../../web/petz/native-voice-vocabulary.js';
-// Concept injection with the saved test pets (a male cat and a female cat) in
+// Concept injection with the built test pets (a male cat and a female cat) in
 // the original Family Room: word ids go through the real world update, the
 // HandleEvents and RunUpdate hooks, the native GoalManager and goal execution.
 const root=fileURLToPath(new URL('../..',import.meta.url));
@@ -18,7 +19,6 @@ function originalResources(context){
  return JSON.parse(result.stdout).map(r=>Uint8Array.from(Buffer.from(r.bytes,'base64')));
 }
 // The production page's stack scratch providers (as the toy soak installs them).
-const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 function installStacks(world){for(const name of [...productionStackNames,'PetMatePoint','PetColorRestore','SpriteColorRemap','HostLoad'])world['getNative'+name+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);}
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)<0?b.length:b.indexOf(0)));
 function install(world,petRegistry,resources,options={}){

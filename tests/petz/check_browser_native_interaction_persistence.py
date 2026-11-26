@@ -1,6 +1,6 @@
 """Saved effects of the player interactions on the production page, through save and reload.
 
-The saved test male cat is imported into fresh browser storage, started through the
+The test male cat built for the run is imported into fresh browser storage, started through the
 original Intro and admitted through the Case, as in the carrying, calling, spraying
 and hand-feeding checks. Real page input then carries him, calls him, pets him with
 the hand, brushes him with the Family Room brush, sprays him with the Water Spray
@@ -45,7 +45,7 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.native_case_admission_browser import admit_native_case_pet
-from tests.petz.check_browser_native_goto import SAVED_PET, PET, AREA, SNAPSHOT, travel, BUTTON
+from tests.petz.check_browser_native_goto import built_cat, PET, AREA, SNAPSHOT, travel, BUTTON
 from tests.petz.check_browser_native_carrying import ACTOR, PAGE, SCRUFF, DOOR
 from tests.petz.check_browser_native_calling import POINT, FLOOR
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
@@ -54,7 +54,7 @@ from tests.petz.check_browser_native_options import menu,unlock_supported_toys
 from tests.petz.check_browser_native_hand_feeding import STATE as FEED_STATE, HUNGRY, BOX
 
 FIX = '/tests/petz/browser-interaction-persistence-fixture.js'
-FILENAME = 'Pouncer.pet'
+CAT_FILE = FILENAME = None  # the cat built for the run (tests/petz/built_pets.py) and its file name; main() sets them
 PETTING = (0x34, 0x35, 0x36, 0x37)
 CURSOR = 'relations.100/20000'
 FULLNESS = 'biorhythms.1'
@@ -83,7 +83,7 @@ def label(page, name):
 
 
 def run(browser, origin, runtime):
-    original_hash = hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest()
+    original_hash = hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest()
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     try:
         page = context.new_page()
@@ -121,7 +121,7 @@ def run(browser, origin, runtime):
             page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
             page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
             if import_pet:
-                page.locator('input[type=file]').set_input_files(SAVED_PET)
+                page.locator('input[type=file]').set_input_files(CAT_FILE)
                 page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
             page.get_by_role('button', name='Run', exact=True).click()
             intro, until = [], time.monotonic() + 300
@@ -580,7 +580,7 @@ def run(browser, origin, runtime):
         Path(f'local/interaction-persistence-{runtime}.json').write_text(json.dumps(out), encoding='utf-8')
         out['assertions'] = verify(out)
         assert not errors, errors
-        assert hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest() == original_hash
+        assert hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest() == original_hash
         out['originalUnchanged'] = True
         return out
     finally:
@@ -708,7 +708,10 @@ def verify(out):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
+    parser.add_argument('--out', type=Path, default=Path(__file__).resolve().parents[2] / 'local' / 'interaction-persistence', help='folder for the cat built for the run')
     args = parser.parse_args()
+    global CAT_FILE, FILENAME
+    CAT_FILE = built_cat(args.out); FILENAME = Path(CAT_FILE).name
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
 
     class Handler(base):

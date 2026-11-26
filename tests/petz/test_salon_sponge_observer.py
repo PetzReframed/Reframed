@@ -3,21 +3,23 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 from tests.petz.check_browser_native_salon_sponge import ROOT, STATE, SCRUFF, CARRIED_PET, ROSTER, observer_source, observer_for_pet, fixture_identity, parser, selected_pet, verify_identity
+from tests.petz.built_pets import names, pet_files
 from tests.petz.native_case_admission_browser import admit_native_case_pet,admit_native_case_pet_out
+from tests.petz.built_pets import names, pet_files, pet_id
 
 
 class SpongeObserver(unittest.TestCase):
     def test_default_cat_and_explicit_original_dog(self):
-        self.assertEqual(parser().parse_args(['--evidence-prefix','unused']).pet,'Pouncer')
-        self.assertEqual(parser().parse_args(['--pet','Chip','--evidence-prefix','unused']).pet,'Chip')
-        for name,extension in [('Pouncer','.cat'),('Chip','.dog')]:
-            selection=selected_pet(name)
-            self.assertEqual(selection,{'name':name,'filename':name+'.pet','extension':extension})
+        self.assertEqual(parser().parse_args(['--evidence-prefix','unused']).pet,'maleCat')
+        self.assertEqual(parser().parse_args(['--pet','maleDog','--evidence-prefix','unused']).pet,'maleDog')
+        for role,extension in [('maleCat','.cat'),('maleDog','.dog')]:
+            selection=selected_pet(role)
+            self.assertEqual(selection,{'name':names()[role],'filename':names()[role]+'.pet','extension':extension})
             row={'id':3004,'token':123,'module':'Dogz/Test'+extension}
-            self.assertIs(verify_identity(row,selection),row)
-            with self.assertRaises(AssertionError):verify_identity({**row,'module':'Catz/Wrong'+('.cat' if extension=='.dog' else '.dog')},selection)
-            with self.assertRaises(AssertionError):verify_identity({**row,'id':3005},selection)
-            with self.assertRaises(AssertionError):verify_identity({**row,'token':0},selection)
+            self.assertIs(verify_identity(row,selection,3004),row)
+            with self.assertRaises(AssertionError):verify_identity({**row,'module':'Catz/Wrong'+('.cat' if extension=='.dog' else '.dog')},selection,3004)
+            with self.assertRaises(AssertionError):verify_identity({**row,'id':3005},selection,3004)
+            with self.assertRaises(AssertionError):verify_identity({**row,'token':0},selection,3004)
 
     def test_original_contact_and_identity_observer_compile(self):
         source=observer_source().decode()
@@ -27,16 +29,19 @@ class SpongeObserver(unittest.TestCase):
         result=subprocess.run([str(node),'--input-type=module','--check'],input=source+'\n;('+STATE+');',text=True,encoding='utf-8',capture_output=True)
         self.assertEqual(result.returncode,0,result.stderr)
 
+    @unittest.skipUnless((ROOT/'resources'/'petz'/'index.json').is_file(),'Building the test pets needs the asset tree (resources/petz)')
     def test_actual_fixture_ids_and_all_inherited_selectors(self):
-        for name,ident in [('Chip',3000),('Pouncer',3004)]:
-            self.assertEqual(fixture_identity(name),{'id':ident,'name':name})
+        # The salon checks' pets, built for the run (tests/petz/built_pets.py): their files' own IDs and names.
+        for role in ('maleDog','maleCat'):
+            ident=pet_id(pet_files(role)[role])
+            self.assertEqual(fixture_identity(role),{'id':ident,'name':names()[role]})
             for source in (STATE,SCRUFF,CARRIED_PET):
                 observed=observer_for_pet(source,ident)
                 self.assertIn('==='+str(ident),observed)
-                if ident!=3004:self.assertNotIn('3004',observed)
-            self.assertEqual(verify_identity({'id':ident,'token':77,'module':'breed'+selected_pet(name)['extension']},selected_pet(name),ident)['id'],ident)
+                self.assertNotIn('PET_ID',observed)
+            self.assertEqual(verify_identity({'id':ident,'token':77,'module':'breed'+selected_pet(role)['extension']},selected_pet(role),ident)['id'],ident)
         node=ROOT/'.venv/Lib/site-packages/playwright/driver/node.exe'
-        js=';('+ROSTER+');'+''.join(';('+observer_for_pet(source,ident)+');' for source in (STATE,SCRUFF,CARRIED_PET) for ident in (3000,3004))
+        js=';('+ROSTER+');'+''.join(';('+observer_for_pet(source,ident)+');' for source in (STATE,SCRUFF,CARRIED_PET) for ident in (3000,3001))
         result=subprocess.run([str(node),'--input-type=module','--check'],input=js,text=True,capture_output=True)
         self.assertEqual(result.returncode,0,result.stderr)
 

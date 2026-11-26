@@ -4,7 +4,7 @@ import v8 from 'node:v8';
 import vm from 'node:vm';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
 
-// Memory growth over ordinary world updates: the saved test male cat in the
+// Memory growth over ordinary world updates: the built test male cat in the
 // Family Room, no input. The fixture's own step log, action and peer-event
 // journals are cleared every update, so what remains is the game's own
 // retention. The caches that fill as frames are first shown (raw-frame

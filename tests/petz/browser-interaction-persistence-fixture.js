@@ -1,5 +1,5 @@
 // Passive reads for check_browser_native_interaction_persistence.py. Nothing here
-// changes native state: it reads the saved PetzInfo fields of the saved test cat,
+// changes native state: it reads the saved PetzInfo fields of the built test cat,
 // journals their changes around each of its own pet updates, and reads the
 // durable file back through fresh native owners.
 import {nativeRuntimeMemoryFor} from '/shared/native-runtime-memory.js';
@@ -14,13 +14,16 @@ import {constructNativePetzInfo} from '/petz/native-petz-info-construction.js';
 import {createNativePetzInfoDestruction} from '/petz/native-petz-info-destruction.js';
 import {createNativeGoalTargetTypes} from '/petz/native-goal-target-types.js';
 
-const ID=3004;
+import {TEST_PETS} from './test-pets.js';
+// The check's cat is the test male cat built for the run, found by its name (Pet +3696): a built pet's ID is the one
+// its adoption gave it.
+const NAME=TEST_PETS.maleCat.name,isCat=a=>{try{const t=a.execution.field3696;return String.fromCharCode(...t.slice(0,t.indexOf(0)))===NAME;}catch{return false;}};
 const check=(condition,message)=>{if(!condition)throw Error(message);};
 const i32=(h,raw,o)=>{const b=h.bytes(raw,o,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};
 const dv=b=>new DataView(b.buffer,b.byteOffset,b.length);
 const tagName=tag=>String.fromCharCode((tag>>>24)&255,(tag>>>16)&255,(tag>>>8)&255,tag&255);
 const base64=bytes=>btoa(Array.from(bytes,b=>String.fromCharCode(b)).join(''));
-export function petActor(R){const {manager}=R.owners;return manager.actors.slice(0,manager.actorCount).find(a=>a&&(a.execution.field3694&65535)===ID&&!(a.execution.field39a8&0x200))??null;}
+export function petActor(R){const {manager}=R.owners;return manager.actors.slice(0,manager.actorCount).find(a=>a&&isCat(a)&&!(a.execution.field39a8&0x200))??null;}
 
 // RelationshipManager (5310f0) at PetzInfo +5bb7c: "identity/category" -> value,
 // as relationsOf in tests/petz/native-player-interaction-fixture.js.
@@ -74,10 +77,10 @@ function diff(before,after,biorhythms){
 // first is the state before the cat's first update after installation.
 export function installInteractionJournal(R,G){
  const {world,manager,heap}=R.owners,journal=[],original=world.dispatchWorldSpriteUpdateTask;let last=null,updates=0;
- const name=x=>x===null||x===0||x===undefined?null:x===world.global66a338?'cursor':x===world.global66acf8?'empty':(x.execution?.field3694&65535)===ID?'self':createNativeGoalTargetTypes(world).invoke(x,x.execution.field0,0x188);
+ const name=x=>x===null||x===0||x===undefined?null:x===world.global66a338?'cursor':x===world.global66acf8?'empty':isCat(x)?'self':createNativeGoalTargetTypes(world).invoke(x,x.execution.field0,0x188);
  const state={label:'idle',journal,first:null,updates:()=>updates};G.interactionJournal=state;
  world.dispatchWorldSpriteUpdateTask=function*(actor,receiver,phase,...args){
-  const selected=phase===8&&(actor.execution.field3694&65535)===ID&&!(actor.execution.field39a8&0x200)&&actor.execution.field4b64;
+  const selected=phase===8&&isCat(actor)&&!(actor.execution.field39a8&0x200)&&actor.execution.field4b64;
   let before=null,events=null,clock=0;
   if(selected){const info=actor.execution.field4b64;clock=world.nextUnixTime(null);before=persistentState(R,info);state.first??=before;const q=actor.execution.field4b48;events=[];for(let i=0;i<q.field4;i++){const row=nativePetEventRow(q.field0,i);events.push({id:row.field4,first:name(row.field8.fieldc),second:name(row.field18.fieldc)});}
    if(last){const d=diff(last,before,false);if(d.length)journal.push({update:updates,label:state.label,outside:true,changes:d});}}

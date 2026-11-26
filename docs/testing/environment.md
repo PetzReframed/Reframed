@@ -270,7 +270,13 @@ pet that grew up in a home without neglect has it: the builder writes PetzInfo +
 award branch (`0x4d2eaa`..`0x4d2f12`) writes it, under that branch's conditions, because the pet never leaves the
 Adoption Center there. `certificate: false` in a pet's spec leaves it unearned, as for a pet grown while put away,
 which then earns the award (dialog 235) on its first update outside the Adoption Center: the certificate check builds
-its Calico so. Pets built in one call are
+its Calico so. A next-day launch earns it the same way for a pet that its start-up ageing (`PetzInfo::LoadAdoptedPets`,
+`0x4d93d0`) takes to 50 or more: the female cat, 45 + 6. The saved-pet world runs the world update without
+`PetzApp::DoDrawFrame` (`0x402f30`), which keeps `PetzApp` +10 set around it, so the branch posts 0x865 to the game's
+window instead of queueing request 12 (both reach `0x40a750` in the original). A test that ages her there gives the
+world that window as production makes it, on the message platform
+(`createNativeShellMessageWindow` in `tests/petz/native-saved-pet-world-runner.js`); no message loop runs there, so
+the message stays queued and dialog 235 does not open. Pets built in one call are
 each adopted into the home of the one before, so the first two get IDs 3000 and 3001; a third repeats the first's ID,
 and the game gives it a new one when it loads the file. `build-test-pets.mjs` draws the GUID from a fixed stream, so
 the files it writes have the same bytes on every run.
@@ -307,9 +313,11 @@ Under Node 26 the leading `ℹ` changes the md5 of the frequency line: the 300-u
 
 The gate never selects Mate (goal 56) for the two cats in its 300- and 600-update windows, so no conception is
 possible there; its pregnancy assertion runs only with `OBS_EXPECT_PREGNANCY=1`.
-`tests/petz/native-pet-natural-mating-original.test.mjs` still asserts a pregnancy in its 12,000-update default
-window, a known failure for the cat pair (see
-[natural mating observations](../petz/testing/breeding-and-family.md#natural-mating-observations-cat-and-dog-pairs)).
+`tests/petz/native-pet-natural-mating-original.test.mjs` asserts a pregnancy in its default window of 80,000 updates
+at 50 ms an update, with the cursor moved every 600 updates. Its built pairs must court first, so a 12,000-update
+window cannot hold a conception. With 30,000 updates the cats conceived and the dogs did not; the 80,000-update
+default has not been run yet (see
+[natural mating observations](../petz/testing/breeding-and-family.md#built-pairs-and-the-courtship-mate-needs)).
 
 ### What the re-save changed, and the rules the tests now use
 

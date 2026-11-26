@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {productionStackNames} from './native-production-stack-names.mjs';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
@@ -22,7 +22,6 @@ import {createNativeHostToyInitialization} from '../../web/petz/native-host-toy-
 // box's XDownload to ToySprite (its XDownload is its ToySprite, native-enchanted-box-factory.js), then
 // calls +2d8 InitToy 4eb890, +220 SetHolder 4a86e0 (the cursor) and +2a8 PlayFoleySound 4a8ce0;
 // both classes hold these imported bodies. A box released over the open inventory becomes a Case row first.
-const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 for(const container of ['Toyz/Enchanted Box.toy','Toyz/Haunted Box.toy'])
  test(`the ${container.slice(5,-4)} goes into the Case, comes back out on the cursor and drops in the room`,context=>runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,afterLiveTicks:async({world,heap,shell,provider,libraries,area})=>{

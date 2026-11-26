@@ -7,6 +7,12 @@ a line on standard output and a note on the exception, which the traceback print
 import contextlib, io, sys, traceback, unittest
 from unittest import mock
 from tests.petz import check_browser_cheat_neglect as check
+from tests.petz.built_pets import names
+
+
+def roster():
+    """A failing assertion's roster: three cats' names (tests/petz/test-pets.js ADOPTION_NAMES)."""
+    return [names()[role] for role in ('adopted', 'secondAdopted', 'thirdAdopted')]
 
 
 class Browser:
@@ -27,7 +33,7 @@ class CheatNeglectNamesItsRuntime(unittest.TestCase):
         ran = []
         def run(browser, origin, runtime):
             ran.append(runtime)
-            if runtime == failing: raise error or AssertionError(['Bisccuit', 'Pepper', 'Clover'])
+            if runtime == failing: raise error or AssertionError(roster())
             return {'runtime': runtime}
         out = io.StringIO()
         with mock.patch.object(check, 'run', run), mock.patch.object(check, 'serve', lambda: (Server(), 'http://127.0.0.1:0')), \
@@ -40,7 +46,7 @@ class CheatNeglectNamesItsRuntime(unittest.TestCase):
         for failing, arguments, expected in (('main', [], ['main']), ('worker', [], ['main', 'worker']), ('worker', ['--runtime', 'worker'], ['worker']), ('main', ['--runtime', 'main'], ['main'])):
             ran, printed, text, caught = self.fail_on(failing, arguments)
             self.assertEqual(ran, expected, 'the first failure ends the check')
-            self.assertIsInstance(caught, AssertionError); self.assertIn('Bisccuit', text, 'the failure itself is kept')
+            self.assertIsInstance(caught, AssertionError); self.assertIn(roster()[0], text, 'the failure itself is kept')
             self.assertIn(f'{failing} runtime', text.splitlines()[-1], 'the last line of the traceback names the runtime')
             self.assertIn(f'"runtime": "{failing}", "status": "failed"', printed.splitlines()[-1])
             other = 'worker' if failing == 'main' else 'main'

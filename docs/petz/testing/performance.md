@@ -26,7 +26,8 @@ diagnostic, not a deployment benchmark.
 Per-update cost in Node is measured with a scratch copy of `tests/petz/native-pet-natural-mating-original.test.mjs`
 kept outside the repository: imports rewritten as absolute `file:///` URLs, a timer around
 `finish(update.updateTask())`, median and p95 printed after the loop, `PETZ_NATURAL_MATING_UPDATES=600` and the test
-name pattern of the cat pair. `--cpu-prof --cpu-prof-dir=<long path>` adds a profile (Node writes none when the
+name pattern of the cat pair. The profiles here used the test's earlier defaults, an idle cursor at 100 ms an update;
+`PETZ_NATURAL_MATING_CURSOR_EVERY=0` and `PETZ_NATURAL_MATING_STEP_MS=100` give that workload again. `--cpu-prof --cpu-prof-dir=<long path>` adds a profile (Node writes none when the
 directory is a short `~` path); restrict the analysis to samples under `native-world-update.js`. The copy needs the
 Python environment, the asset tree and the sibling editor repository beside it, or the fixture skips.
 

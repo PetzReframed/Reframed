@@ -16,13 +16,12 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel
+from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel,built_cat
 from tests.petz.check_browser_native_editor_save import EDITOR,FILE,NAME,session,find_again
-from tests.petz.fixture_pets import fixture_pet_path
 from tests.petz.backup_window_download import press_download
 
 ROOT=Path(__file__).parents[2]
-SAVED_PET=fixture_pet_path('Pouncer')
+CAT_FILE=None  # the file (a Path) of the cat built for the run (tests/petz/built_pets.py); main() builds it under --out
 LOGS=ROOT/'local'/'combined-backup'
 STORES="""async()=>{const [{openBrowserNativePetStorage},{openBrowserNativePlaysceneStorage},{openBrowserNativePhotoStorage}]=await Promise.all([import('/petz/browser-native-pet-storage.js'),import('/petz/browser-native-playscene-storage.js'),import('/shared/browser-native-photo-storage.js')]),pets=await openBrowserNativePetStorage(),scenes=await openBrowserNativePlaysceneStorage(),photos=await openBrowserNativePhotoStorage();
  try{const row=f=>({path:f.path,name:f.name,id:f.id,stat:f.stat,bytes:Array.from(f.bytes)});return{pets:(await pets.loadFiles()).map(row),playscenes:(await scenes.loadFiles()).map(row),photos:(await photos.loadFiles()).map(row)};}finally{pets.close();scenes.close();photos.close();}}"""
@@ -91,7 +90,7 @@ STORAGE=r"""async petBytes=>{
 def storage_check(browser,origin):
  page=browser.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
  try:
-  page.goto(origin+'/petz/browser-player-backup.js');result=page.evaluate(STORAGE,list(SAVED_PET.read_bytes()));assert not errors,errors;return result
+  page.goto(origin+'/petz/browser-player-backup.js');result=page.evaluate(STORAGE,list(CAT_FILE.read_bytes()));assert not errors,errors;return result
  finally:page.close()
 
 
@@ -158,12 +157,13 @@ def play(page,poll,runtime,origin):
 def page_check(browser,origin,idle_origin,runtime):
  from tests.petz.check_browser_file_transfer_menu import run
  out=LOGS/runtime;out.mkdir(parents=True,exist_ok=True)
- return run(browser,origin,runtime,out,with_editor=True)
+ return run(browser,origin,runtime,out,with_editor=True,cat_file=CAT_FILE)
 
 
 def main():
- parser=argparse.ArgumentParser(description=__doc__.split('\n\n')[0]);parser.add_argument('--runtime',choices=['worker','main'],default='worker');parser.add_argument('--storage-only',action='store_true');args=parser.parse_args()
+ parser=argparse.ArgumentParser(description=__doc__.split('\n\n')[0]);parser.add_argument('--runtime',choices=['worker','main'],default='worker');parser.add_argument('--storage-only',action='store_true');parser.add_argument('--out',type=Path,default=LOGS,help='folder for the cat built for the run (pets/)');args=parser.parse_args()
  LOGS.mkdir(parents=True,exist_ok=True);assets=load_project_assets();servers=[]
+ global CAT_FILE;CAT_FILE=Path(built_cat(args.out))
  for skip in(True,False):
   base=handler_for(assets,runtime_config={'hidden':[],'disabled':[],'skipPregame':skip})
   class Handler(base):

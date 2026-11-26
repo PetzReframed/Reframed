@@ -15,9 +15,14 @@ from tests.petz.check_browser_native_room_daynight import (
 from tests.petz.check_browser_native_options import checked
 CLOCKS={'day':1793897990000} # 2026-11-05 16:59:50 UTC
 def observe_weather_draw_source(source):
-    old="return createNativeTextureDrawing(world).draw(view,view.field112,destination,bounds,clip,253);"
-    new="""const result=createNativeTextureDrawing(world).draw(view,view.field112,destination,bounds,clip,253);if(nativeKitchenPropKind(actor.execution.field0)==='atweather'){const h=nativeRuntimeMemoryFor(actor),rows=globalThis.__templeWeatherDraws??=[],rect=r=>[r.field0,r.field4,r.field8,r.fieldc];rows.push({tick:world.getShlGlobals().field368,token:h.token(actor),frame:view.field112,group:String.fromCharCode(...view.field10).split('\\0')[0],clip:rect(clip),bounds:rect(bounds)});if(rows.length>128)rows.shift();}return result;"""
-    assert source.count(old)==1,'exact guarded Temple weather draw branch'
+    # Sprite_AT_Weather's Draw (10001780 of AsianTemple.env) draws only while +3c60 and then runs Alpo's Draw (4ac7e0,
+    # drawAlpo of web/petz/native-toy-drawing.js): one TextureDrawing of the film's current frame WORD (+112) with the
+    # constant 253, through the TextureDrawing service the module keeps for each world. The observer wraps that one
+    # call and records it after it returns.
+    service="if(!textures){textures=createNativeTextureDrawing(world);texturesByWorld.set(world,textures);}"
+    old="return textures.draw(view,view.field112,destination,bounds,clip,253);"
+    new="""const result=textures.draw(view,view.field112,destination,bounds,clip,253);if(nativeKitchenPropKind(actor.execution.field0)==='atweather'){const h=nativeRuntimeMemoryFor(actor),rows=globalThis.__templeWeatherDraws??=[],rect=r=>[r.field0,r.field4,r.field8,r.fieldc];rows.push({tick:world.getShlGlobals().field368,token:h.token(actor),frame:view.field112,group:String.fromCharCode(...view.field10).split('\\0')[0],clip:rect(clip),bounds:rect(bounds)});if(rows.length>128)rows.shift();}return result;"""
+    assert source.count(service)==1 and source.count(old)==1,'exact guarded Temple weather draw branch'
     return source.replace(old,new)
 
 def visible_weather_draw(row):

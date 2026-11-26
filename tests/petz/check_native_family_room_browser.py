@@ -9,6 +9,11 @@ if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.
 ROOT = Path(__file__).parents[2]
 HELPERS = {'native-startup-fixture.js', 'native-family-room-startup-fixture.js',
            'native-family-room-interaction-fixture.js', 'native-family-pet-carry-fixture.js', 'native-adoption-audio-fixture.js', 'native-family-room-frame-fixture.js', 'native-world-frame-fixture.js', 'native-case-catalog-fixture.js', 'native-fixture-assert.js'}
+# The helpers import the game's modules as ../../web/<path>; the server serves them at /<path>. The import map gives
+# them those addresses, so the browser itself requests each module from the server, within its connection limit per
+# host. Fetching each module in the route instead opens one connection per module at once from the Playwright driver,
+# beyond the 64 requests the server serves at a time; it resets the rest (PetzHTTPServer, server/shared/server.py).
+IMPORT_MAP = '<script type="importmap">{"imports":{"/web/":"/"}}</script>'
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -40,25 +45,32 @@ def main():
             results = []
             for mode in map(int, args.modes.split(',')):
                 page = browser.new_page()
-                errors, gameplay_requests = [], []
+                errors, gameplay_requests, failed = [], [], []
                 offline = False
                 page.on('pageerror', lambda error: errors.append(str(error)))
                 page.on('request', lambda request: gameplay_requests.append(request.url) if offline else None)
-                page.on('response', lambda response: print('HTTP', response.status, response.url, flush=True) if response.status >= 400 else None)
-                page.on('requestfailed', lambda request: print('FAILED', request.url, request.failure, flush=True))
+                # A module that fails to load rejects the page's import at once; these name it.
+                def note(text):
+                    print(text, flush=True)
+                    failed.append(text)
+                page.on('response', lambda response: note(f'HTTP {response.status} {response.url}') if response.status >= 400 else None)
+                page.on('requestfailed', lambda request: note(f'FAILED {request.url} {request.failure}'))
                 def route(request):
-                    if offline:
-                        request.abort('internetdisconnected')
-                        return
-                    path = request.request.url.removeprefix(origin).split('?', 1)[0]
-                    if path == '/tests/family-room-browser':
-                        request.fulfill(content_type='text/html', body='<button onclick="window.familyAudioContext=new AudioContext();window.familyAudioContext.resume()">Start</button><div id="window"><canvas width="640" height="480"></canvas></div>')
-                    elif path.removeprefix('/tests/') in HELPERS:
-                        request.fulfill(content_type='text/javascript', body=(ROOT / 'tests' / path.split('/')[-1]).read_text('utf-8'))
-                    elif path.startswith('/web/'):
-                        request.fulfill(response=request.fetch(url=origin + path.removeprefix('/web')))
-                    else:
-                        request.continue_()
+                    try:
+                        if offline:
+                            request.abort('internetdisconnected')
+                            return
+                        path = request.request.url.removeprefix(origin).split('?', 1)[0]
+                        if path == '/tests/family-room-browser':
+                            request.fulfill(content_type='text/html', body=IMPORT_MAP + '<button onclick="window.familyAudioContext=new AudioContext();window.familyAudioContext.resume()">Start</button><div id="window"><canvas width="640" height="480"></canvas></div>')
+                        elif path.removeprefix('/tests/petz/') in HELPERS:
+                            request.fulfill(content_type='text/javascript', body=(ROOT / 'tests' / 'petz' / path.removeprefix('/tests/petz/')).read_text('utf-8'))
+                        else:
+                            request.continue_()
+                    except Exception as error:
+                        # A request left unanswered would hold the page's import without end.
+                        note(f'ROUTE {request.request.url} {error!r}')
+                        request.abort()
                 page.route(origin + '/**', route)
                 page.goto(origin + '/tests/family-room-browser')
                 if args.audio or args.interaction:
@@ -107,7 +119,7 @@ def main():
                     print('Family Room initialization:', page.evaluate('({stage:window.familyStage,failure:window.familyFailure})'), errors, flush=True)
                     raise
                 failure = page.evaluate('window.familyFailure')
-                assert not failure, failure
+                assert not failure, (failure, failed)
                 page.context.set_offline(True)
                 offline = True
                 page.evaluate('window.releaseFamily()')

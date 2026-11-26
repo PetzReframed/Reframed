@@ -13,6 +13,11 @@ if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.
 
 ROOT = Path(__file__).parents[2]
 HELPERS = {name for name in ('native-startup-fixture.js', 'native-world-frame-fixture.js', 'native-fixture-assert.js')}
+# The helpers import the game's modules as ../../web/<path>; the server serves them at /<path>. The import map gives
+# them those addresses, so the browser itself requests each module from the server, within its connection limit per
+# host. Fetching each module in the route instead opens one connection per module at once from the Playwright driver,
+# beyond the 64 requests the server serves at a time; it resets the rest (PetzHTTPServer, server/shared/server.py).
+IMPORT_MAP = '<script type="importmap">{"imports":{"/web/":"/"}}</script>'
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -24,26 +29,33 @@ def main():
         browser = playwright.chromium.launch(channel='msedge', headless=True)
         try:
             page = browser.new_page()
-            errors = []
+            errors, failed = [], []
             offline_started = False
             gameplay_requests = []
             page.on('request', lambda request: gameplay_requests.append(request.url) if offline_started else None)
             page.on('pageerror', lambda error: errors.append(str(error)))
-            page.on('response', lambda response: print('HTTP', response.status, response.url) if response.status >= 400 else None)
-            page.on('requestfailed', lambda request: print('FAILED', request.url, request.failure))
+            # A module that fails to load rejects the page's import at once; these name it.
+            def note(text):
+                print(text, flush=True)
+                failed.append(text)
+            page.on('response', lambda response: note(f'HTTP {response.status} {response.url}') if response.status >= 400 else None)
+            page.on('requestfailed', lambda request: note(f'FAILED {request.url} {request.failure}'))
             def route(request):
-                if offline_started:
-                    request.abort('internetdisconnected')
-                    return
-                path = request.request.url.removeprefix(origin).split('?', 1)[0]
-                if path == '/tests/native-world-browser':
-                    request.fulfill(content_type='text/html', body='<button onclick="window.nativeAudioContext=new AudioContext();window.nativeAudioContext.resume()">Start</button><canvas width="640" height="480"></canvas>')
-                elif path.removeprefix('/tests/') in HELPERS:
-                    request.fulfill(content_type='text/javascript', body=(ROOT / 'tests' / path.split('/')[-1]).read_text('utf-8'))
-                elif path.startswith('/web/'):
-                    request.fulfill(response=request.fetch(url=origin + path.removeprefix('/web')))
-                else:
-                    request.continue_()
+                try:
+                    if offline_started:
+                        request.abort('internetdisconnected')
+                        return
+                    path = request.request.url.removeprefix(origin).split('?', 1)[0]
+                    if path == '/tests/native-world-browser':
+                        request.fulfill(content_type='text/html', body=IMPORT_MAP + '<button onclick="window.nativeAudioContext=new AudioContext();window.nativeAudioContext.resume()">Start</button><canvas width="640" height="480"></canvas>')
+                    elif path.removeprefix('/tests/petz/') in HELPERS:
+                        request.fulfill(content_type='text/javascript', body=(ROOT / 'tests' / 'petz' / path.removeprefix('/tests/petz/')).read_text('utf-8'))
+                    else:
+                        request.continue_()
+                except Exception as error:
+                    # A request left unanswered would hold the page's import without end.
+                    note(f'ROUTE {request.request.url} {error!r}')
+                    request.abort()
             page.route(origin + '/**', route)
             page.goto(origin + '/tests/native-world-browser')
             page.get_by_role('button',name='Start').click()
@@ -121,9 +133,10 @@ def main():
               assert.ok(observed.every(sound=>sound.length>0&&sound.nonzero));
               assert.ok(locks>=2);assert.equal(unlocks,locks);assert.equal(nativeAudioContext.state,'running');
               return {...result,visiblePixels,canvas:[canvas.width,canvas.height],audio:{played,observed,locks,unlocks,state:nativeAudioContext.state,diagnostics:audio.diagnostics()}};
-            })();window.nativeWorldCheck.catch(error=>{window.nativeWorldCheckError=String(error);});}""")
+            })();window.nativeWorldCheck.catch(error=>{window.nativeWorldCheckError=String(error?.stack??error);});}""")
             page.wait_for_function("typeof window.nativeReleaseTicks === 'function' || window.nativeWorldCheckError")
-            assert page.evaluate('window.nativeWorldCheckError ?? null') is None, errors
+            failure = page.evaluate('window.nativeWorldCheckError ?? null')
+            assert failure is None, (failure, errors, failed)
             page.context.set_offline(True)
             offline_started = True
             page.evaluate('window.nativeReleaseTicks()')

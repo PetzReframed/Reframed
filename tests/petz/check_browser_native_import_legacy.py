@@ -12,7 +12,8 @@ with its sentence (it never reaches the game). Both pets come out of the Case, t
 game runs a few hundred updates, Save pets saves them, and after an abrupt
 reload both are in the roster again. Runs the main and the worker runtime.
 No original Dogz 1.0 or Catz 1.0 file was available: the fixtures follow the
-decompiled readers. The server is this check's own, on port 8111."""
+decompiled readers, and the pets are named by the roles catz1 and dogz1
+(tests/petz/test-pets.js LEGACY_NAMES). The server is this check's own, on port 8111."""
 from tests.petz.native_manual_save import save_petz
 import argparse
 import json
@@ -25,6 +26,7 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import start
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.native_application_context import native, wait_native, application_worker
+from tests.petz.built_pets import names
 
 ROOT = Path(__file__).parents[2]
 OUT = ROOT / 'local' / 'import-1.0' / 'browser'
@@ -35,21 +37,32 @@ CASE_PETS = "R=>{const {world}=R.owners,s=world.global66ab54.execution;return [0
 CASE_SLOT = """(R,C,G,i)=>{const {world,heap,windows}=R.owners,actor=world.global66ab54,shell=world.getShlGlobals(),b=heap.bytes(actor,0x3c74+i*16,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();return{x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/client.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/client.clientHeight};}"""
 STORED = r"""async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return (await store.loadFiles()).map(f=>({path:f.path,version:new DataView(f.bytes.buffer,f.bytes.byteOffset).getInt32(0x318,true)})).sort((a,b)=>a.path<b.path?-1:1);}finally{store.close();}}"""
 
-DOGZ_INI = '[Dogz]\r\nPet Name=Rex\r\nage=3\r\nYour Pet=C:\\DOGZ\\DATA\\BIGDOG.LNZ\r\n'
+def dogz_ini(name):
+    """A Dogz 1.0 dog's dogz.ini naming the dog name."""
+    return f'[Dogz]\r\nPet Name={name}\r\nage=3\r\nYour Pet=C:\\DOGZ\\DATA\\BIGDOG.LNZ\r\n'
+
+
 SAVED_LNZ = '[256 Eyelid Color]\r\n20\r\n[256 Ball Color]\r\n' + '\r\n'.join(str(30 if i == 5 else 40 if i == 6 else i) for i in range(67)) + '\r\n'
-CAT_FILE = '[Catz]\r\npetName=Cleo\r\nAge1=2\r\nCat1=C:\\CATZ\\PTZFILES\\CAT\\RESOURCE\\ASIAMESE.LNZ\r\nsaved Cat 256 color=' + ' '.join(str(77 if i == 3 else i) for i in range(67)) + '\r\nsaved Cat 256 eyelid color=15\r\n'
+
+
+def cat_file(name):
+    """A Catz 1.0 cat's .cat file (an INI naming Asiamese.lnz, with saved colours) naming the cat name."""
+    return f'[Catz]\r\npetName={name}\r\nAge1=2\r\nCat1=C:\\CATZ\\PTZFILES\\CAT\\RESOURCE\\ASIAMESE.LNZ\r\nsaved Cat 256 color=' + ' '.join(str(77 if i == 3 else i) for i in range(67)) + '\r\nsaved Cat 256 eyelid color=15\r\n'
+
+
 BAD_CAT = '[Catz]\r\nAge1=2\r\n'
 
 
-def fixtures():
+def fixtures(cat, dog):
     OUT.mkdir(parents=True, exist_ok=True)
-    files = {'Dogz.exe': bytes(16), 'dogz.ini': DOGZ_INI.encode('ascii'), 'saved.lnz': SAVED_LNZ.encode('ascii'), 'Cleo.cat': CAT_FILE.encode('ascii'), 'Bad.cat': BAD_CAT.encode('ascii')}
+    files = {'Dogz.exe': bytes(16), 'dogz.ini': dogz_ini(dog).encode('ascii'), 'saved.lnz': SAVED_LNZ.encode('ascii'), f'{cat}.cat': cat_file(cat).encode('ascii'), 'Bad.cat': BAD_CAT.encode('ascii')}
     for name, data in files.items(): (OUT / name).write_bytes(data)
     return {name: OUT / name for name in files}
 
 
 def run(browser, origin, runtime):
-    paths = fixtures()
+    cat, dog = names()['catz1'], names()['dogz1']
+    paths, cat_name = fixtures(cat, dog), f'{cat}.cat'
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     out = {'runtime': runtime}
     try:
@@ -104,24 +117,24 @@ def run(browser, origin, runtime):
             assert page.locator('[data-native-dialog-id="168"]').count() == 0, 'the file is chosen already: no dialog 168'
 
         # Catz 1.0...: the .cat, dialog 171 Female and OK, the creation and "Petz Imported".
-        manual([paths['Cleo.cat']])
+        manual([paths[cat_name]])
         confirm = dialog(171); out['catzConfirmText'] = confirm.locator('[data-native-control-id="1131"]').inner_text()
         button(confirm, 1207); page.screenshot(path=str(OUT / f'catz-confirm-{runtime}.png')); button(confirm, 1); closed(confirm)
-        out['catzImported'] = message_box(); assert 'Cleo' in out['catzImported'] and 'imported' in out['catzImported'], out
+        out['catzImported'] = message_box(); assert cat in out['catzImported'] and 'imported' in out['catzImported'], out
         wait_native(page, "R=>R.owners.world.global66aa04===1", timeout=120)
         # Dogz 1.0...: Dogz.exe with its siblings, dialog 171 Male and OK.
         manual([paths['Dogz.exe'], paths['dogz.ini'], paths['saved.lnz']])
         confirm = dialog(171); out['dogzConfirmText'] = confirm.locator('[data-native-control-id="1131"]').inner_text()
         button(confirm, 1206); page.screenshot(path=str(OUT / f'dogz-confirm-{runtime}.png')); button(confirm, 1); closed(confirm)
-        out['dogzImported'] = message_box(); assert 'Rex' in out['dogzImported'], out
+        out['dogzImported'] = message_box(); assert dog in out['dogzImported'], out
         wait_native(page, "R=>R.owners.world.global66aa04===2", timeout=120)
         out['roster'] = native(page, ROSTER); out['infos'] = native(page, INFOS)
-        assert sorted((r['name'], r['breed'], r['species']) for r in out['roster']) == [('Cleo', 'Siamese', 0), ('Rex', 'Great Dane', 1)], out
+        assert sorted((r['name'], r['breed'], r['species']) for r in out['roster']) == sorted([(cat, 'Siamese', 0), (dog, 'Great Dane', 1)]), out
         # +9c0 is recaptured from the ballz by +910(1) before the save, so the imported colours are not in it (original behaviour).
-        assert sorted((r['name'], i['female']) for r, i in zip(out['roster'], out['infos'])) == [('Cleo', 1), ('Rex', 0)], out
+        assert sorted((r['name'], i['female']) for r, i in zip(out['roster'], out['infos'])) == sorted([(cat, 1), (dog, 0)]), out
         # Cancel in dialog 171 imports nothing; a .cat without a pet name is refused by the window with its sentence.
-        manual([paths['Cleo.cat']]); confirm = dialog(171); button(confirm, 2); closed(confirm)
-        assert native(page, "R=>R.owners.world.global66aa04") == 2 and line('Cleo.cat') == 'pet-not-imported'
+        manual([paths[cat_name]]); confirm = dialog(171); button(confirm, 2); closed(confirm)
+        assert native(page, "R=>R.owners.world.global66aa04") == 2 and line(cat_name) == 'pet-not-imported'
         upload([paths['Bad.cat']]); idle_files(); out['badFile'] = files.locator('[data-local-files-results] [data-name="Bad.cat"]').inner_text()
         assert line('Bad.cat') == 'pet-damaged' and 'Catz 1.0 pet file' in out['badFile'], out
         assert native(page, "R=>R.owners.world.global66aa04") == 2 and not errors, errors
@@ -141,9 +154,9 @@ def run(browser, origin, runtime):
         poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^(Saved \\d+ pets? in this browser|No pets are ready to save)\\.$/.test(e.textContent))")
         out['savePets'] = page.evaluate("()=>[...document.querySelectorAll('[role=status]')].map(e=>e.textContent).find(t=>/^(Saved|No pets)/.test(t))")
         out['stored'] = native(page, STORED)
-        assert [(s['path'], s['version']) for s in out['stored']] == [('C:\\Petz\\Adopted Petz\\Cleo.pet', 0x0acb0003), ('C:\\Petz\\Adopted Petz\\Rex.pet', 0x0acb0003)], out
+        assert [(s['path'], s['version']) for s in out['stored']] == [(f'C:\\Petz\\Adopted Petz\\{n}.pet', 0x0acb0003) for n in sorted([cat, dog])], out
         page.close(); page, errors, poll, tick = start(context, origin, runtime)  # abrupt reload
-        out['reloadedRoster'] = sorted(r['name'] for r in native(page, ROSTER)); assert out['reloadedRoster'] == ['Cleo', 'Rex'], out
+        out['reloadedRoster'] = sorted(r['name'] for r in native(page, ROSTER)); assert out['reloadedRoster'] == sorted([cat, dog]), out
         assert not errors and not page.evaluate("()=>entryModule.applicationSession.snapshot().error"), errors
         print(json.dumps(out), flush=True)
     finally:
