@@ -45,24 +45,12 @@
         </div>
         <button id="oddballz-name-tags" type="button" aria-pressed="false" data-i18n="oddballz.nameTags" hidden>Draw name tags on Oddballz</button>
         <button id="oddballz-backup-reminders" type="button" aria-pressed="true" data-i18n="general.backupReminders" hidden>Backup reminders</button>
-        <button id="oddballz-help-topics" type="button" aria-haspopup="dialog" aria-controls="oddballz-help-dialog" data-i18n="oddballz.help.topics" hidden>Help...</button>
+        <button id="oddballz-help-topics" type="button" aria-haspopup="dialog" data-i18n="oddballz.help.topics" hidden>Help...</button>
         <button id="oddballz-order" type="button" aria-haspopup="dialog" aria-controls="oddballz-order-dialog" data-i18n="oddballz.order.menu" hidden>How To Order...</button>
         <button id="oddballz-startup" type="button" aria-haspopup="dialog" aria-controls="oddballz-startup-dialog" data-i18n="oddballz.startup.menu" hidden>Startup Screens...</button>
         <button id="oddballz-get-info" type="button" aria-haspopup="dialog" aria-controls="egg-info-dialog" data-i18n="oddballz.help.getInfo" hidden>Get Oddballz Info...</button>
         <button id="oddballz-about" type="button" aria-haspopup="dialog" aria-controls="oddballz-about-dialog" data-i18n="oddballz.about.menu" hidden>About...</button>
   </div>
-  <dialog id="oddballz-help-dialog" aria-labelledby="oddballz-help-title">
-    <h2 id="oddballz-help-title" data-i18n="oddballz.help.book">Oddballz Help</h2>
-    <p id="oddballz-help-status" role="status"></p>
-    <label for="oddballz-help-topic" data-i18n="oddballz.help.topic">Topic</label>
-    <select id="oddballz-help-topic" disabled></select>
-    <article id="oddballz-help-article" tabindex="0" aria-labelledby="oddballz-help-topic"></article>
-    <section id="oddballz-help-popup" role="dialog" aria-labelledby="oddballz-help-popup-title" hidden>
-      <h3 id="oddballz-help-popup-title" tabindex="-1"></h3>
-      <div id="oddballz-help-popup-text" tabindex="0"></div>
-      <button id="oddballz-help-popup-close" type="button" data-i18n="oddballz.help.close">Close</button>
-    </section>
-  </dialog>
   <dialog id="oddballz-about-dialog" aria-labelledby="oddballz-about-title">
     <h2 id="oddballz-about-title" data-i18n="oddballz.about.title">About Oddballz</h2>
     <p id="oddballz-about-status" role="status"></p>
@@ -124,7 +112,7 @@
       <div>
         <button type="submit" data-i18n="oddballz.toys.ok">OK</button>
         <button type="button" id="odd-general-cancel" data-i18n="oddballz.toys.cancel">Cancel</button>
-        <button type="button" id="odd-general-help" data-i18n="oddballz.help.title" aria-haspopup="dialog" aria-controls="oddballz-help-dialog" hidden>Help</button>
+        <button type="button" id="odd-general-help" data-i18n="oddballz.help.title" aria-haspopup="dialog" hidden>Help</button>
       </div>
     </form>
   </dialog>
@@ -226,7 +214,7 @@
         <button type="button" id="toy-defaults" data-i18n="oddballz.toys.defaults">Defaults</button>
         <button type="submit" data-i18n="oddballz.toys.ok">OK</button>
         <button type="button" id="toy-cancel" data-i18n="oddballz.toys.cancel">Cancel</button>
-        <button type="button" id="toy-help" data-i18n="oddballz.help.title" aria-haspopup="dialog" aria-controls="oddballz-help-dialog" hidden>Help</button>
+        <button type="button" id="toy-help" data-i18n="oddballz.help.title" aria-haspopup="dialog" hidden>Help</button>
       </div>
     </form>
   </dialog>
@@ -253,7 +241,7 @@
         <button id="egg-info-ok" type="submit" data-i18n="oddballz.toys.ok" disabled>OK</button>
         <button id="egg-info-next" type="button" data-i18n="oddballz.eggInfo.next" disabled>Next</button>
         <button id="egg-info-cancel" type="button" data-i18n="oddballz.toys.cancel">Cancel</button>
-        <button id="egg-info-help" type="button" aria-haspopup="dialog" aria-controls="oddballz-help-dialog" data-i18n="oddballz.help.title" hidden>Help</button>
+        <button id="egg-info-help" type="button" aria-haspopup="dialog" data-i18n="oddballz.help.title" hidden>Help</button>
       </div>
     </form>
   </dialog>
@@ -261,7 +249,7 @@
     <h2 id="demo-egg-title"></h2>
     <div id="demo-egg-message"></div>
     <button type="button" id="demo-egg-ok"></button>
-    <button type="button" id="demo-egg-help" aria-haspopup="dialog" aria-controls="oddballz-help-dialog" hidden></button>
+    <button type="button" id="demo-egg-help" aria-haspopup="dialog" hidden></button>
   </dialog>
   <dialog id="new-egg-dialog" aria-labelledby="new-egg-title">
     <h2 id="new-egg-title" data-i18n="oddballz.newEgg.title">New Egg</h2>
@@ -271,7 +259,7 @@
     <canvas id="new-egg-picture" width="88" height="94" aria-hidden="true"></canvas>
     <p id="new-egg-happy" data-i18n="oddballz.newEgg.happy">We're sure it will make a happy addition to your Oddballz family.</p>
     <button type="button" id="new-egg-ok" data-i18n="oddballz.toys.ok">OK</button>
-    <button type="button" id="new-egg-help" aria-haspopup="dialog" aria-controls="oddballz-help-dialog" data-i18n="oddballz.help.title" hidden>Help</button>
+    <button type="button" id="new-egg-help" aria-haspopup="dialog" data-i18n="oddballz.help.title" hidden>Help</button>
   </dialog>
   <dialog id="egg-name-dialog" aria-labelledby="egg-name-title">
     <form>
@@ -283,7 +271,7 @@
       <button id="egg-name-ok" type="submit" data-i18n="oddballz.toys.ok">OK</button>
       <button id="egg-name-info" type="button" data-i18n="oddballz.eggName.info">Get Info</button>
       <button id="egg-name-cancel" type="button" data-i18n="oddballz.toys.cancel">Cancel</button>
-      <button id="egg-name-help" type="button" aria-haspopup="dialog" aria-controls="oddballz-help-dialog" data-i18n="oddballz.help.title" hidden>Help</button>
+      <button id="egg-name-help" type="button" aria-haspopup="dialog" data-i18n="oddballz.help.title" hidden>Help</button>
     </form>
   </dialog>
 </body>

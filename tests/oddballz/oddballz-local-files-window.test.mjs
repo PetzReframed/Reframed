@@ -68,7 +68,9 @@ test('File > Local Files... is Petz 5’s own window on Oddballz’s folders, in
  // counts only what is inside it as the window's.
  assert.match(source('oddballz/style.css'),/\[data-browser-options\],\[data-jukebox\]\{pointer-events:none\}/);
  assert.match(source('oddballz/style.css'),/\[data-browser-options\]>\*,\[data-jukebox\]>\*\{pointer-events:auto\}/);
- assert.ok(source('oddballz/app.js').includes("target?.closest?.('dialog[open], #oddballz-menubar, [data-browser-options], [data-jukebox]')"));
+ // (The Help's layer is in the list too: the Help viewer both games share, web/oddballz/help.js, is no dialog, and its
+ // own style lets a press beside its windows through.)
+ assert.ok(source('oddballz/app.js').includes("target?.closest?.('dialog[open], #oddballz-menubar, [data-browser-options], [data-jukebox], [data-help-viewer]')"));
  const f=await playpen(),v=f.view;
  assert.equal(f.control.hidden,false,'the command is shown once it is bound');assert.equal(v.overlay(),null);
  f.control.click();assert.equal(f.panel.isOpen,true);assert.equal(v.overlay().dataset.browserOptions,'local-files');

@@ -1263,7 +1263,7 @@ test('mounted playpen reuses one ImageData across timer frames and replaces it o
 test('no open dialog holds the updates: the stage ticks on under every dialog that once paused it',async()=>{
  const f=fixture(),dialogs={},known=f.doc.getElementById;
  const ids=['odd-camera-notice','new-egg-dialog','demo-egg-dialog','oddballz-startup-dialog','oddballz-about-dialog','oddballz-order-dialog',
-  'oddballz-cleanup-dialog','oddballz-photos','oddballz-help-dialog'];
+  'oddballz-cleanup-dialog','oddballz-photos'];
  f.doc.getElementById=id=>ids.includes(id)?(dialogs[id]??={addEventListener(){},open:true,dataset:{},style:{}}):known(id);
  await mountOddballzPlaypen(f.doc,f.options);
  f.callbacks.shift()(0);

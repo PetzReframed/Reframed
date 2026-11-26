@@ -1,12 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import v8 from 'node:v8';
+import vm from 'node:vm';
 import {createBrowserFramePresenter} from '../../web/petz/browser-frame-presenter.js';
 import {composeBrowserFramePoses} from '../../web/petz/browser-frame-motion.js';
 import {createBrowserWorkerCanvases} from '../../web/petz/browser-worker-canvas.js';
 import {createBrowserCaseSearch} from '../../web/petz/browser-case-search.js';
-import {createBrowserRemotePageObjects} from '../../web/petz/browser-remote-objects.js';
+import {createBrowserRemotePageObjects,createBrowserRemoteWorkerObjects} from '../../web/petz/browser-remote-objects.js';
 const read=name=>readFileSync(new URL('../../web/petz/'+name,import.meta.url),'utf8');
+v8.setFlagsFromString('--expose-gc');
+const gc=vm.runInNewContext('gc');
+const collect=async()=>{for(let i=0;i<6;i++){gc();await new Promise(resolve=>setImmediate(resolve));}};
 const hostSource=read('browser-native-application-host.js'),connectBody=hostSource.slice(hostSource.indexOf('export function connectBrowserPageWorker'),hostSource.indexOf('export async function createBrowserNativeApplicationWorker')).replace('export function','function');
 
 // Actual page presenter/object table and connector, with an inert transport.
@@ -106,6 +111,33 @@ test('normal publications keep strict unknown-handle errors and page handles are
   f.release(id);const newId=f.register(visible);assert.ok(newId>id);assert.equal(f.objects().object(newId),visible);
   assert.throws(()=>f.send({k:'poses',i:id,p:header(1)}),/Released or unknown/);
   const image=bitmap();try{assert.throws(()=>f.send({k:'frame',i:id,b:image,f:1}),/Released or unknown/);}finally{image.close();}
+ }finally{f.bridge.dispose();}
+});
+
+// A worker canvas dropped right after its last frame, as a window's canvas is when the window closes. The page serves
+// the shared slot as soon as the worker writes it (Atomics.waitAsync), ahead of the messages still queued for it; a
+// release sent through the slot freed the canvas before the page took its frame, and the frame stopped the page with
+// "Released or unknown page object handle." The bridge (browser-worker-bridge.js) with the actual worker objects; its
+// slot is served at once here, its posted messages wait in order.
+test('a released canvas handle reaches the page after the last frame that named it',{concurrency:false},async()=>{
+ const f=pageFixture(),made=[],holder={make(){const canvas=f.canvas();made.push(canvas);return canvas;}},holderId=f.register(holder),queue=[];
+ const clone=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
+ const source=read('browser-worker-bridge.js'),body=source.slice(source.indexOf('export function connectBrowserWorkerPage')).replace('export function','function');
+ let send;
+ const connect=new Function('createBrowserRemoteWorkerChannel','createBrowserWorkerCanvases','createBrowserRemoteWorkerObjects','browserFrameTransfers',body+';return connectBrowserWorkerPage;')(
+  ()=>({call:message=>clone(f.objects().handle(clone(message))),post:message=>{f.objects().handle(clone(message),true);}}),
+  options=>{send=options.send;return{};},createBrowserRemoteWorkerObjects,()=>[]);
+ const worker=connect({buffer:{},roots:{},post:message=>queue.push(message)});
+ try{
+  f.bridge.presenter.setFrameRate(20);const image=bitmap();
+  (()=>{send(worker.objects.proxy(holderId).make(),image,null,1,null,false);})();
+  await collect();
+  const [frame,...later]=queue.splice(0);assert.equal(frame.k,'frame');
+  f.send(frame);f.run();assert.deepEqual(made[0].draws,[image],'the frame is shown on its canvas');
+  assert.ok(later.length&&later.every(m=>m.k==='release'),'releases follow the frame on the worker\'s message path');
+  assert.ok(later.some(m=>m.o.some(op=>op.d===frame.i)),'the collected canvas proxy is released');
+  for(const data of later)f.send(data);
+  assert.throws(()=>f.objects().object(frame.i),/Released or unknown/,'the release frees the canvas after its frame');
  }finally{f.bridge.dispose();}
 });
 

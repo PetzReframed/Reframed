@@ -4,7 +4,7 @@ title: Licence
 
 ## Reframed
 
-Reframed’s own code, the code of Petz 5 Reframed and Oddballz Reframed, is licensed under the [MIT License](https://opensource.org/license/mit), Copyright (c) 2026 PetzReframed contributors. This does not relicense original game content, third-party components, user files or the separate documentation repository.
+Reframed’s own code, the code of Petz 5 Reframed and Oddballz Reframed, is licensed under the [MIT License](https://opensource.org/license/mit), Copyright (c) 2026 PetzReframed contributors. This does not relicense original game content, third-party components, user files or the project's documentation (the repository's `docs` folder).
 
 ## Original game and imported content
 
@@ -40,4 +40,4 @@ Downloaded, edited into excerpts and converted to mono 22,050 Hz WAV. Five sourc
 - **Acorn 8.19.0** — build-time JavaScript import auditing. MIT, Copyright (C) 2012–2022 contributors. [Project and licence](https://github.com/acornjs/acorn).
 - **Python 3.15** — Docker backend interpreter and standard library. [PSF licence and incorporated-software notices](https://docs.python.org/3.15/license.html).
 
-AssemblyScript, Binaryen and long are Apache-2.0 build tools; Node/npm, Playwright and optional pefile conversion tooling are not browser runtime dependencies. The pixel-processing WASM kernels are built from project source. The server uses Python’s standard library and project modules; the interpreter is supplied by the deployment environment, including the Python base image in Docker. See the [dependency inventory](https://github.com/PetzReframed/Reframed-Docs/blob/main/browser-dependencies.md) for versions and build details. Research references and generated test speech are not automatically bundled game components.
+AssemblyScript, Binaryen and long are Apache-2.0 build tools; Node/npm, Playwright and optional pefile conversion tooling are not browser runtime dependencies. The pixel-processing WASM kernels are built from project source. The server uses Python’s standard library and project modules; the interpreter is supplied by the deployment environment, including the Python base image in Docker. See the [dependency inventory](https://github.com/PetzReframed/Reframed/blob/main/docs/setup/browser-dependencies.md) for versions and build details. Research references and generated test speech are not automatically bundled game components.

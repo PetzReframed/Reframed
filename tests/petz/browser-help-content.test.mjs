@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {validateBrowserHelpMenu,loadBrowserHelpMenu,loadBrowserHelpPage,validateBrowserHelpPages,loadBrowserHelpPages,browserHelpPortTopic,createBrowserAboutBox,browserAboutTitle,BROWSER_ABOUT_TITLE} from '../../web/petz/browser-help-content.js';
+import {validateBrowserHelpMenu,loadBrowserHelpMenu,loadBrowserHelpPage,createBrowserAboutBox,browserAboutTitle,BROWSER_ABOUT_TITLE,PETZ_HELP_PAGES} from '../../web/petz/browser-help-content.js';
+import {validateBrowserHelpPages,loadBrowserHelpPages,browserHelpPortTopic} from '../../web/shared/browser-help-pages.js';
 const item={key:'help',label:'Help...',command:20020,nativeCommand:20020,page:'help.md'};
 const config=items=>({version:1,items});
 // The shipped version 1 menu before the pages joined the original windows.
@@ -78,17 +79,17 @@ test('the list of help pages names each page once, by a lowercase name',()=>{
 test('the help pages are read from their folder without cache; a page or a list that cannot be read says why',async()=>{
  const calls=[],files={'/content/help/contents.json':'{"version":1,"pages":["welcome","missing"]}','/content/help/welcome.md':'# Welcome'};
  const fetch=async(...args)=>{calls.push(args);const body=files[args[0]];return body===undefined?{ok:false,status:404}:{ok:true,text:async()=>body};};
- const pages=await loadBrowserHelpPages(fetch);
+ const pages=await loadBrowserHelpPages(fetch,PETZ_HELP_PAGES);
  assert.deepEqual(calls,[['/content/help/contents.json',{cache:'no-store'}],['/content/help/welcome.md',{cache:'no-store'}],['/content/help/missing.md',{cache:'no-store'}]]);
  assert.deepEqual(pages.map(p=>[p.name,typeof p.source==='string'?p.source:p.source.message]),[['welcome','# Welcome'],['missing','HTTP 404']]);
  // A missing, malformed or invalid list is one page, named contents, that carries the error.
  for(const list of [undefined,'not json','{"version":1,"pages":["Bad"]}']){
-  files['/content/help/contents.json']=list;const read=await loadBrowserHelpPages(fetch);
+  files['/content/help/contents.json']=list;const read=await loadBrowserHelpPages(fetch,PETZ_HELP_PAGES);
   assert.equal(read.length,1,list);assert.equal(read[0].name,'contents');assert.ok(read[0].source instanceof Error,list);
  }
 });
 
-// A converted help file in the shape of server/petz/native_help_resources.py output. Its second topic is laid out as
+// A converted help file in the shape of server/shared/help_resources.py output. Its second topic is laid out as
 // Petz Door is: a heading in the title band's font, numbered steps, a note in the note colour and a bullet row, each
 // with metrics of its own here, so that a port page is seen to take them over.
 function helpFile(){
@@ -140,7 +141,7 @@ test('the shipped help pages: each listed page is written for players, and each 
  for(const name of names){
   const source=await text(`content/help/${name}.md`),topic=browserHelpPortTopic(source,helpFile(),name);
   assert.ok(source.startsWith('# ')&&topic.title!==name,name);
-  // No file names, addresses or words of the code: those belong in the documentation repository.
+  // No file names, addresses or words of the code: those belong in the documentation.
   assert.doesNotMatch(source,/\.(?:md|js|json)\b|0x[0-9a-f]|\b[0-9a-f]{6}\b|\bport\b|`/i,name);
  }
  // Each Help button is a footer(p,{help:'<page>'}) of a panel (shared/browser-options-panels.js).

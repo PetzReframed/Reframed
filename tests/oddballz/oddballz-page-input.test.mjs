@@ -16,6 +16,8 @@ function target(){
 // An event over a dialog's window. No Oddballz dialog is modal (no menu or window stops the
 // game): a dialog owns what happens over it while it is open, and the playpen beside it plays on.
 const over=dialog=>({target:{closest:selector=>dialog.open&&selector.includes('dialog[open]')?dialog:null}});
+// The Help's layer (web/oddballz/help.js: the viewer both games share, no dialog) as the page finds it while it is open.
+const helpLayer=help=>({querySelector:selector=>help.open&&selector.includes('[data-help-viewer][data-help-open="true"]')?help:null});
 function fixture(onPhysicalMove,eggInfoDialog,eggNameDialog,dialogs={},documentState={},signal){
  assert.equal(typeof page.bindOddballzPlaypenPointer,'function','the mounted page exposes its actual pointer binding');
  const canvas=Object.assign(target(),{dataset:{},getBoundingClientRect:()=>({left:10,top:20,width:200,height:150})}),win=target(),doc=Object.assign(target(),documentState),captures=new Set(),released=[];
@@ -134,10 +136,10 @@ test('hovering and releasing over an open playpen menu keeps its coordinates out
 });
 
 for(const second of [false,true])test('a captured '+(second?'two-finger':'one-finger')+' egg drag releases at the last stage point over an open control',()=>{
- const overlay={open:false,get children(){return this.open?[{getAttribute:()=>'menu'}]:[];}},f=fixture(undefined,undefined,undefined,{[second?'oddballz-help-dialog':'oddballz-menubar']:overlay}),egg=createOddballzSprite(14);
+ const overlay={open:false,get children(){return this.open?[{getAttribute:()=>'menu'}]:[];}},f=fixture(undefined,undefined,undefined,second?{}:{'oddballz-menubar':overlay},second?helpLayer(overlay):{}),egg=createOddballzSprite(14);
  egg.rect={left:30,top:30,right:60,bottom:60};
  Object.assign(f.world,{shell:f.shell,held:0,shelf:{field7f73:0}});
- const control={closest:s=>s.includes(second?'dialog[open]':'#oddballz-menubar')?control:null};
+ const control={closest:s=>s.includes(second?'[data-help-viewer]':'#oddballz-menubar')?control:null};
  let hitTests=0;
  f.doc.elementFromPoint=x=>{hitTests++;return overlay.open&&x>=100?control:f.canvas;};
  const tick=()=>{f.sample();pointOddballzEgg(egg,f.world);};
@@ -171,7 +173,7 @@ test('an out-of-stage captured touch still hit-tests the closed menu heading',()
 
 test('a second finger cannot right-click the last stage target while the first finger is over Help',()=>{
  const help={open:true},article={closest:()=>help};
- const f=fixture(undefined,undefined,undefined,{'oddballz-help-dialog':help});
+ const f=fixture(undefined,undefined,undefined,{},helpLayer(help));
  f.doc.elementFromPoint=(x,y)=>x>=120&&x<140&&y>=60&&y<80?article:f.canvas;
  f.touch('pointerdown',1);assert.deepEqual(f.sample(),[1,0,0]);
  f.touch('pointermove',1,{clientX:125,clientY:65});
@@ -186,7 +188,7 @@ test('a second finger cannot right-click the last stage target while the first f
 
 test('closing Help above a stationary first finger restores its current right-click target',()=>{
  const help={open:false},article={closest:()=>help};
- const f=fixture(undefined,undefined,undefined,{'oddballz-help-dialog':help});
+ const f=fixture(undefined,undefined,undefined,{},helpLayer(help));
  f.doc.elementFromPoint=(x,y)=>help.open&&x>=120&&x<140&&y>=60&&y<80?article:f.canvas;
  f.touch('pointerdown',1);f.sample();help.open=true;
  f.touch('pointermove',1,{clientX:125,clientY:65});f.sample();assert.deepEqual([f.shell.x[0],f.shell.y[0]],[40,40]);
@@ -196,8 +198,8 @@ test('closing Help above a stationary first finger restores its current right-cl
 });
 
 test('modeless Oddballz Help isolates mouse input over its article and leaves the stage interactive',()=>{
- const help={open:true},article={closest:selector=>selector.includes('dialog[open]')?help:null};
- const f=fixture(undefined,undefined,undefined,{'oddballz-help-dialog':help});
+ const help={open:true},article={closest:selector=>selector.includes('[data-help-viewer]')?help:null};
+ const f=fixture(undefined,undefined,undefined,{},helpLayer(help));
  f.canvas.emit('mousedown');assert.deepEqual(f.sample(),[1,0,0]);
  f.win.emit('mousemove',{target:article,clientX:125,clientY:55,buttons:1});
  f.win.emit('mouseup',{target:article,clientX:125,clientY:55});
@@ -227,7 +229,7 @@ test('a modeless photo preview leaves the playpen mouse active',()=>{
 });
 
 test('touching the playpen after reading modeless Help restores the stage Space command',()=>{
- const help={open:true},article={},f=fixture(undefined,undefined,undefined,{'oddballz-help-dialog':help});
+ const help={open:true},article={},f=fixture(undefined,undefined,undefined,{},helpLayer(help));
  const {doc,canvas}=f;doc.activeElement=article;doc.querySelector=()=>null;
  canvas.focus=options=>{assert.equal(options.preventScroll,true);doc.activeElement=canvas;};
  let photos=0;
@@ -805,7 +807,7 @@ test('restoring the cached playpen releases the two-finger claim and accepts the
 // modal, so what a modal dialog had from the browser is the page's own.
 test('the dialog manager puts the dialog opened or pressed last on top, sends Escape as a cancel request and closes nothing at a press outside',()=>{
  const observers=[];
- class MutationObserver{constructor(report){this.report=report;this.watched=[];observers.push(this);}observe(node,options){assert.deepEqual(options.attributeFilter,['open']);this.watched.push(node);}}
+ class MutationObserver{constructor(report){this.report=report;this.watched=[];observers.push(this);}observe(node,options){assert.deepEqual(options.attributeFilter,['open','data-help-open']);this.watched.push(node);}}
  class Event{constructor(type,init={}){this.type=type;this.cancelable=Boolean(init.cancelable);}}
  const dialog=name=>{
   const node=target(),style=new Map();
@@ -840,6 +842,13 @@ test('the dialog manager puts the dialog opened or pressed last on top, sends Es
  assert.deepEqual([asked,name.open,name.closes],[1,true,0]);
  doc.emit('keydown',typedIn(name));assert.deepEqual([name.open,name.closes],[false,1]);
  assert.deepEqual(manager.order(),[general]);
+ // The Help's layer (help.js) is no dialog: it joins once it exists (watch), it is open while its data-help-open is
+ // "true", and Escape typed on the stage asks it to cancel, which its own listener answers by closing the help.
+ const viewer=Object.assign(dialog('viewer'),{dataset:{helpOpen:'true'}});delete viewer.open;
+ manager.watch(viewer);assert.deepEqual([manager.order().map(node=>node.name),viewer.layer()],[['general','viewer'],'3']);
+ viewer.addEventListener('cancel',event=>{event.preventDefault();viewer.dataset.helpOpen='false';observers[0].report([{target:viewer}]);});
+ assert.equal(doc.emit('keydown',typedIn(null)).prevented,true);
+ assert.deepEqual([viewer.closes,viewer.layer(),manager.order()],[0,undefined,[general]]);
  // More dialogs than layers: the top one is still under the drop-downs and above all the others.
  const many=Array.from({length:11},(_,i)=>dialog('extra'+i));all.push(...many);
  for(const node of many){observers[0].report([{target:Object.assign(node,{open:true})}]);}

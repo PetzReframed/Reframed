@@ -12,7 +12,10 @@ import {createBrowserBallzPoseDrawer} from './browser-ballz-pose-drawer.js';
 const turn=new MessageChannel(),turns=[];turn.port1.onmessage=()=>turns.shift()?.();
 let game=self;
 const drawer=createBrowserBallzPoseDrawer({createReplica:()=>createBrowserBallzPoseReplica({clonedGlobals:true}),toGame:(message,transfer=[])=>game.postMessage(message,transfer),toPage:(message,transfer=[])=>self.postMessage(message,transfer),defer:fn=>{turns.push(fn);turn.port2.postMessage(0);}});
-function fromGame(event){try{drawer.receive(event.data);}catch(error){game.postMessage({k:'failed',reason:String(error?.stack??error)});}}
+// An exception while drawing is this worker's own failure report: {k:'failed', e} with the error's message, name and
+// stack (as the game worker reports its own). The game then draws the in-between poses itself, and the page shows the
+// error in its calm report window (browser-ballz-pose-link.js).
+function fromGame(event){try{drawer.receive(event.data);}catch(error){game.postMessage({k:'failed',e:{m:String(error?.message??error),n:error?.name??'Error',s:String(error?.stack??'')}});}}
 self.onmessage=event=>{
  const data=event.data;
  if(data?.k==='port'){game=data.port;game.onmessage=fromGame;game.postMessage({k:'ready',endpointReuse:true,layoutReuse:true});}

@@ -1,0 +1,44 @@
+name: Wiki
+# Builds the wiki of this repository from the pages in docs/ and publishes it (docs/setup/wiki.md).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # A newer run of the same branch cancels an older one, so only the newest run publishes.
+  group: wiki-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  wiki:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Only the pages and the converter are written out; Git still lists every file, so links to code are checked.
+          filter: blob:none
+          sparse-checkout: |
+            docs
+            .github/wiki
+      - name: Test the converter
+        run: python3 -I -m unittest discover -s .github/wiki -p 'test_*.py'
+      - name: Build the wiki pages
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          python3 -I .github/wiki/build_wiki.py --docs docs --out "$RUNNER_TEMP/wiki" --commit "$GITHUB_SHA" \
+            --docs-repo "$GITHUB_REPOSITORY" --branch "$DEFAULT_BRANCH"
+      # A pull request only builds and tests. The default branch publishes, and only while WIKI_ENABLED is true.
+      - name: Publish the wiki
+        if: >-
+          github.event_name != 'pull_request' &&
+          github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          WIKI_TOKEN: ${{ secrets.WIKI_TOKEN }}
+          WIKI_REPOSITORY: ${{ vars.WIKI_REPOSITORY }}
+          WIKI_ENABLED: ${{ vars.WIKI_ENABLED }}
+        run: bash .github/wiki/publish.sh "$RUNNER_TEMP/wiki" "$GITHUB_SHA"

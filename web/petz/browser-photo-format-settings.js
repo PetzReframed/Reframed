@@ -6,8 +6,12 @@ export {BROWSER_PHOTO_FORMAT_KEY,BROWSER_PHOTO_TOYS_KEY,BROWSER_PHOTO_TRANSPAREN
 export {BROWSER_PHOTO_FORMAT_CONTROL,BROWSER_PHOTO_TOYS_CONTROL,BROWSER_PHOTO_TRANSPARENT_CONTROL,BROWSER_PHOTO_NAME_TAGS_CONTROL,BROWSER_PHOTO_GALLERY_CONTROL} from '../shared/browser-photo-options.js';
 // The port's controls in the Petz Photo dialog 135 (procedure 417d50): Toyz, Transparent and Gallery, built by the code
 // Oddballz's Photo dialog uses too (shared/browser-photo-options.js's createBrowserPhotoDialogControls, at its Petz 5
-// places), with this game's camera key.
-export function createBrowserPhotoFormatExtension(options){return createBrowserPhotoDialogControls({...options,shortcutEvent:browserPhotoShortcutEvent});}
+// places), with this game's camera key. The dialog has no control of its own where Gallery stands (Cancel's place,
+// not shown): the button is a port addition in its bottom row, so when the dialog is made larger by its size grip it
+// keeps its distance from the bottom edge (data-window-bottom, shared/browser-window-resize.js). Oddballz's dialog has
+// the same button as its own control 2, which the template rule moves.
+export function createBrowserPhotoFormatExtension(options){const extension=createBrowserPhotoDialogControls({...options,shortcutEvent:browserPhotoShortcutEvent});
+ return(doc,more)=>{const node=extension(doc,more),gallery=node&&[...node.children].find(child=>child.dataset?.photoControl==='gallery');if(gallery)gallery.dataset.windowBottom='true';return node;};}
 // The dialog's template as the port shows it (only the parsed template's copy changes; ids, styles and the procedure
 // are the original's): the Auto Save Photos box 0x41b, Save (1) and Cancel (2) are not shown (every photo is kept as it
 // is taken and each box is stored as it is marked: native-photo-dialog.js; the close box closes the dialog), and

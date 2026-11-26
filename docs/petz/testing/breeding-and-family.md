@@ -1,0 +1,672 @@
+# Breeding and family checks
+
+[Documentation](../../README.md) | [Testing](README.md)
+
+What is verified about mating, pregnancy, birth, the Nursery, offspring appearance and family storage, and what the
+long observations of natural mating found. The behaviour itself is described in
+[Breeding and litters](../pets/breeding-and-litters.md); the Nursery's contents are in
+[Room contents](../world/room-contents.md).
+
+Three terms are used throughout. A **selected** conception calls the game's own mating routine on a chosen pair; it
+verifies what mating produces, not that pets choose to mate. A **natural** conception is reached by pets left to
+themselves, with no goal, plan, relationship, trait or random value assigned. A **calendar launch** starts a fresh
+world with the platform clock moved to a later day; nothing else is changed.
+
+The Node tests named `*-original.test.mjs` need the imported assets and the project's Python; they build their pets
+with the port's adoption code and skip otherwise.
+
+## Offspring appearance components
+
+The appearance of an offspring is composed by the port's copy of the original mating code: the outer appearance
+routine, DoLnzMate, XSexMixTraits and the mix helpers for geometry, textures, fur, paint, spots, whiskers, tongue
+colour, base and extra offsets and clothing adjustment, then the writer that turns the result into LnZ text.
+
+- `tests/petz/native-lnz-mate.test.mjs`, `tests/petz/native-lnz-offspring-appearance.test.mjs`,
+  `tests/petz/native-lnz-appearance-*.test.mjs` and `tests/petz/native-phenotype-*.test.mjs` cover the routines one
+  by one and connected: Quick construction and destruction with real LnZ references on the normal and the exception
+  path, bounded mix helpers, reset, reference-head clean-up, real texture and geometry helper cascades, the trait
+  coordinator, publication of raw base and interior LnZ addresses, and spot composition through the mapping,
+  colour-area, paint and texture defaults. The matching `tests/petz/test_native_*.py` tests pin the original bodies,
+  jump tables, virtual bindings, exception unwinds and x87 arithmetic.
+- `tests/petz/native-lnz-mate-original.test.mjs` composes the adult and the young appearance from one built male
+  cat as the only ancestor. Both results have 67 base and 25 added balls, valid texture indices and their own
+  texture and library owners; retirement returns heap and stack to their baselines, and save, readback and teardown
+  pass. The test supplies real automatic storage, the shared C runtime reseeding and a monotonic timer; the
+  appearance virtuals are the production defaults.
+- `tests/petz/native-lnz-materialized-writing.test.mjs`, `-sections` and `-clothing` cover the writer with its
+  clothing, fur, group and paint children, the C runtime number formatting, the framing of saved text and readback.
+  With clothing attached, the unmodified base geometry is written and the attached geometry restored afterwards.
+  Output failures restore the version, keep ownership of the partial stream and leave the original detached
+  clothing prefix. The formatting oracle compares 5,015 binary64 inputs with the output of the Windows C runtime.
+
+These are component tests and bounded compositions. They do not establish a whole offspring from two different
+parents; that is the selected conception below.
+
+## Mating and lifecycle continuation
+
+Mating saves the female's file in the middle of a plan, so every caller above the save must be able to suspend and
+resume once.
+
+- `tests/petz/native-pet-mating.test.mjs`, `tests/petz/native-goal-mating-continuation.test.mjs`,
+  `tests/petz/native-goal-request-mating-continuation.test.mjs` and `tests/petz/native-hart-mating.test.mjs`, with
+  the shared `tests/petz/native-mating-continuation-fixture.js`, reach a controlled save boundary through the real
+  goal-manager plan update, the Plan 52 descriptor, the state transition, State 72 and the mating routine. They
+  verify retained automatic frames, a single continuation, phase advancement, rollback when the save reports
+  failure, and clean-up after a native failure. Queued-mating cases use real goal-manager tokens and queue copying
+  and deletion: completing an earlier plan keeps its caller across the save.
+- The plan, state and pet-update component suites cover the same suspension in the callers: an action callback
+  entering the mating plan, state transitions waiting for an old state's exit that saves, wrestling and cat-fight
+  endings, pause insertion and temporary-goal replacement, both event passes, and Emotion 5 request and insertion,
+  which suspends its manager until the nested save completes. A pending biorhythm task postpones the second event
+  pass and the goal processing after it; pending goal generation postpones reading the replacement active token.
+  Effects completed before a failure are kept. World and area tests defer later actors, notices, media, random
+  draws and publication while a child task is pending. Phase 12 of the mating plan uses the existing Malto action.
+- `tests/petz/native-petz-info-pregnancy-reading.test.mjs` builds a pregnancy payload from a built male cat's
+  genome, appearance and ancestry bytes and verifies independent native owners, exact serialisation and readback of
+  the whole PetzInfo with its checksum, clean-up after a constructor failure and teardown. A constructed payload
+  tests the file format and ownership; it is not a pregnancy produced in play. The teardown leak of the original is
+  recorded in the [bug-fix record](../original-game/README.md#bugs-of-the-original-game).
+- A mating between immature parents is rejected without a random draw, an allocation or a save.
+
+## Reinforcement diagnostics and social completion
+
+`PETZ_TWO_PET_REINFORCEMENT_TRACE=1` makes `tests/petz/check_browser_native_two_pet_persistence.py` serve
+instrumented copies of four runtime modules (`tests/petz/native-peer-reinforcement-trace.js`, rules in
+`native-peer-reinforcement-trace-rules.json`, served by `tests/petz/peer_reinforcement_trace.py`). The production
+files and world callbacks are unchanged; the source anchors must match exactly or the run stops. The observer
+records existing random results and the native notification, reinforcement and matrix events.
+`tests/petz/native-peer-reinforcement-trace.test.mjs` and `tests/petz/test_peer_reinforcement_trace.py` check that
+random draws, values, timestamps, ownership and native error identity are unchanged by it.
+
+Instrumentation changes wall-clock timing, so a diagnostic run is not gameplay acceptance. The diagnostic
+evaluations and the browser close have a 15-second deadline, keep the first failure, do not retry against a
+renderer that stopped answering, and write trace checkpoints every 30 seconds. Two 600-second diagnostic runs ended
+without a result (observer failures recorded without messages in one, a browser evaluation that stopped returning
+in the other); no natural change between peers and no save and reload has been established this way.
+
+## Selected conception and pregnancy reload
+
+- `tests/petz/native-pet-launch-aging-original.test.mjs`: a built male cat ages from 27 to 33 through the real
+  launch-day option comparison and registry normalisation, followed by ten ordinary updates, save, readback and
+  teardown. The launch block reuses the caller's four-byte automatic cell.
+- `tests/petz/native-pet-conception-pair-original.test.mjs`: a built male and female cat keep their biological
+  fields and age from 27 and 39 to 33 and 45 through normal launch handling. The real mating routine produces two
+  offspring and a pregnancy save of 93,724 bytes, committed to a temporary file and read back exactly. Native
+  deserialisation checks independent pregnancy owners and complete consumption. The independent editor parser
+  checks each of the four adult and young definitions against the generated appearance: 67 base balls, 23 or 25
+  added balls, two textures, and matching colour, outline, size, texture indices and paths. The copied pregnancy
+  returns to its heap baseline; parent deletion completes its file writes before resuming. The platform clock of
+  the fixture is deterministic; the shared native random numbers are not replaced or steered.
+- `tests/petz/native-pet-pregnancy-reload-original.test.mjs`: the same conception, then restoration in a second
+  native world. Catalog loading and Case admission keep both unborn appearance objects, the pregnancy genome and
+  ancestry and the conception time. The fixture assigns no pregnancy field.
+
+This is selected conception. Natural mating and birth are separate, below.
+
+## Birth from a restored pregnancy
+
+`tests/petz/native-pet-birth-original.test.mjs` restores the pregnancy of a built cat pair in a fresh native world,
+installs the original Nursery and advances only platform time past the native two-day rule (`0x57eb30`). World
+updates, scene selection, child construction and saves are the game's.
+
+- Two updates deliver the two newborn kittens. They post `0x863` to the owned message window and append registry
+  descriptors. The Nursery transfer departs and saves the father and departs the start-up Alley Cat.
+- Retiring the first newborn retires and saves the mother through the pairing prelude at `0x4d0220`. Her file of
+  172,584 bytes passes the independent checksum and embeds both children. Newborns (`flag5bbb2`) write no file of
+  their own.
+- The test asserts retirement of the pregnancy owners, balanced automatic frames per update, no outstanding module
+  or load, and re-admission of the father after an injected failure.
+- A third native world then starts from that family file. Catalog loading reads the embedded children (`0x4dbd3a`)
+  and registers both rows by name, with the shared PetzInfo and distinct GUIDs. Case admission leaves the children
+  out; two ordinary updates restore both as dependent newborns in the Nursery (`0x4d1590`) with the mother's ID and
+  no `0x864` independence notice.
+
+Fixture notes: the window repaint follows native WM_PAINT (`0x403590` case 15 adds the client rectangle through
+`0x405340`, without publishing a frame synchronously); registry rows are reacquired after appends; the fixture
+supplies the production performance counter, UUID services and the `0x6656b0` GUID storage, which the repair of
+duplicate GUIDs reaches. `tests/petz/native-petz-info-offspring-reading.test.mjs` and
+`tests/petz/test_native_petz_info_offspring_reading.py` cover the reader itself, including a canonical raw pointer
+to unborn LnZ text with unchanged bytes, identity and allocation count.
+
+## Nursery and required Enchanted Box
+
+The four Nursery browser checks import one exported family file, the built female cat with her dependent kittens
+of age zero, at the platform time that matches its save; the mother's name and the kittens' come from the file's
+`family.json`.
+
+```powershell
+node --test tests/petz/prepare_native_family_browser.test.mjs
+python -m tests.petz.check_browser_native_family --runtime main --export-family
+python -m tests.petz.check_browser_native_nursery_inventory --runtime main --out <new folder>
+```
+
+The first two commands prepare that file in the git-ignored `local/browser-family-input/` folder (see
+[Public browser birth and family storage](#public-browser-birth-and-family-storage)); the checks read it from
+there. They supply no scene, actor, goal, trait or random value, run under a watchdog and refuse an existing output
+folder.
+
+`check_browser_native_nursery_inventory` passed on both runtimes:
+
+- Family admission enters the Nursery. Go To exit and re-admission of the mother from the Case retire and replace
+  the Window and the Mobile and keep the same first-fill Enchanted Box, both ledges, no Lairs and the exact Host
+  membership.
+- Save and refresh keep the committed Box (module, selector, ID, rectangle and all 37 descriptors equal live, saved
+  and restored), the unchanged family file, and the two children linked to the live mother.
+- Close leaves no heap, reference, stack, graphics, audio, window, timer or input owner.
+
+The Box rectangle after entry follows ordinary updates (for example `[841,562,928,644]` in a `[0,0,1020,718]`
+viewport); its exact first placement is established by the component tests. There the first-fill read of the
+viewport is covered for left edges 0, -120 and 150, all three modes and explicit values 1 and 256: Shell `+2ac` is
+a byte-backed RECT whose `.left` the Nursery reads, as the `Nursery.env` instructions at `0x10002baf`, `0x10002bd0`
+and `0x10002bf8` show (DWORD read, centre arithmetic, floor query). The Box selector, the low-byte gate of an
+explicit fill and the two random draws keep their original order.
+
+This is inventory and persistence of an existing family, not a birth and not use of the room by the pets.
+
+## Nursery Window toggles and saved Open state
+
+```powershell
+python -m tests.petz.check_browser_native_nursery_window --runtime worker --out <new folder>
+python -m tests.petz.check_browser_native_nursery_window --runtime main --persistence live --out <new folder>
+```
+
+Passed on both runtimes in both modes.
+
+- **Toggles.** Three clicks give closed, open, closed, open on the same canonical Window. Each click completes its
+  original pair of sound and event (13 and 17 when opening, 14 and 18 when closing), followed by the completed
+  `OpenA` or `ClosedA` update. The original holder, empty-hand, input and chance checks stay active.
+- **`--persistence teardown`** (default). The original Window writes its Open option when it is destroyed, not when
+  it is clicked. Go To exit retires the Window and commits byte `1` under `Window 1019's Open`; re-admission of the
+  family creates a new Window that reads the same key of name and signed ID and shows `OpenA`; a page refresh
+  restores the option and the group again. This does not promise persistence across an abrupt refresh right after a
+  click.
+- **`--persistence live`**. The port's safe checkpoint captures the live Window's Open byte in the native option
+  format without destroying or changing the actor. After the clicks the check waits for a committed generation
+  that holds byte `1`, pauses, reloads abruptly and re-admits the family: key, byte and film group are restored.
+  Recovery starts at the commit, not at the click; a refresh before the commit can keep the earlier value. The
+  original teardown path is unchanged.
+- **The Box in the same run.** A passive callback records the Box row at the committed checkpoint; pausing shows
+  that the stored generation is unchanged before the refresh. After the reload the completed HostLoad must
+  reproduce every saved field in the new runtime before play can move the Box, and the live Box must be that owner.
+
+`tests/petz/native-nursery-window-observer.test.mjs` and `tests/petz/native-nursery-window-persistence.test.mjs`
+cover the observers and the checkpoint: wrong option keys, late results, stale epochs, changed identities, wrong
+saved positions, failed or abandoned calls, exclusion of the Mobile and of forged tables, and rollback with a
+successful retry after a failed publication or a malformed key.
+
+### Nursery Mobile playback and running-owner retirement
+
+```powershell
+python -m tests.petz.check_browser_native_nursery_mobile --runtime worker --out <new folder>
+```
+
+Passed on both runtimes. Clicks on the Mobile take it from StartA to TurnA, through another TurnA cycle and through
+EndA back to its idle frame. Passive observers require the completed original sound 0 and then the looping sound 1,
+the returned handle generation, and that buffer's Stop (`+48`) followed by rewind (`+34`) before sound 3. After a
+restart, Go To leaves the Nursery while the Mobile runs: its destructor frees the actor, film and mixer
+allocations, and re-entry builds new idle owners (numeric addresses may be reused). Each animation stage is bounded
+by 20 seconds and 400 updates.
+
+This verifies native playback, sound callbacks and ownership. It does not verify audible output or the restoration
+of a running Mobile after an abrupt refresh.
+
+## Nursery Enchanted Box playback
+
+```powershell
+python -m tests.petz.check_browser_native_nursery_box_playback --runtime worker --out <new folder>
+```
+
+Passed on both runtimes with the stock Box of the imported family. Clicks on the latch pass the original 15-call
+debounce and the free-hand and direct-Area checks. The completed update selects OpenA, plays sound 4 and starts the
+first entry of the song vector, `TYenchbx_jingle.wav`; when the original queue ends, SpinA runs. Closing selects
+CloseA, stops and rewinds the returned song buffer through its owning mixer and plays sound 1. The check then sees
+RestA and 40 further updates with the same Box allocation before File > Exit and a shutdown without owners.
+
+The observers keep generator return, throw and abandonment behaviour; their oracle rejects wrong tracks, changed
+sound generations, wrong mixers, incomplete stages and a reversed stop and rewind
+(`tests/petz/native-nursery-box-playback-observer.mjs`). When the Case covers the latch the check drags the Case
+away by its handle; no recorded run needed this, so that branch is unverified in play. Not covered: speaker output,
+use by a pet, restoration of a playing Box.
+
+## Nursery component and birth evidence
+
+- **Nursery.** `tests/petz/native-nursery-*.test.mjs` cover construction, both ledges and regions, pet transfer,
+  derived destruction, the Window and Mobile resources, and the input, update and drawing phases. They keep
+  automatic-frame aliases and captured virtual calls; a native failure keeps the original completed prefix.
+  - `tests/petz/native-nursery-initialization.test.mjs`, "Nursery ledges resolve to their ledge records for
+    GetLedgeList with and without includeAll", builds the real Nursery and runs the real `GetLedgeList` both ways
+    ([the Nursery ledges](../world/room-contents.md#nursery-initial-stock-and-per-visit-fixtures)).
+  - `tests/petz/native-nursery-download.test.mjs` runs the real download initialisation into the Nursery regions
+    and two ledges. Its stand-in world provides `getNativeHostLoadStackBytes` (the Host load's `0x120`-byte and
+    12-byte automatic frames). Each stored `+658` pointer must resolve to its Ledge record: table, self-links `+4`
+    and `+8`, flags `+28` 0 and `+29` 1, and the rectangle at `+c`. A check of the table DWORD alone does not
+    detect a wrong ledge record.
+  - `tests/petz/native-nursery-resources.test.mjs`: all 35 Nursery resources (9,128,470 bytes) keep their original
+    names, identities and hashes; repeated loading shares canonical handles and balances leases; modified bytes,
+    incomplete inventories and payloads that carry executable code are rejected before registration.
+  - `tests/petz/native-nursery-original.test.mjs` enters the original Nursery and returns to the Family Room with
+    the real Enchanted Box, two ledges, Window and Mobile, and runs twenty rendered world updates with exact tick
+    advances and balanced frames. Both temporary props are removed on exit and the resource leases reach zero.
+- **Enchanted Box.** `tests/petz/native-enchanted-box-*.test.mjs` cover resources, construction, factory,
+  initialisation, destruction, properties, descriptors and registration: the 12 original data resources
+  (4,237,046 bytes), the unused native file search, both film publications, the fixed song vector, sound stopping
+  filtered by owner, live clean-up aliases, allocation failures, shared random numbers, duplicate identity by
+  pointer, frame rectangles and unwinding of the temporary descriptor.
+- **The Box's file audio.** Named-sound gates and effect conversion, cached-file playback, WaveFile path loading and
+  read-only Win32 handles over mounted browser files are tested separately; the original `TYenchbx_jingle.wav`
+  goes through the real parser and format conversion without disk writes. The original loader ignores ReadFile's
+  status and byte count, checks CloseHandle and keeps its temporary allocation when the close fails. The port
+  keeps this behaviour; it is not listed as a fix. The rethrow for an invalid file size remains an explicit
+  boundary of the native exception runtime.
+
+Component tests do not establish playback of the Box in play or a birth in the Nursery; the browser checks above
+and the birth tests do.
+
+## Clock range across 2038
+
+`tests/petz/native-time-2038.test.mjs` runs the native time services with clocks after 2038-01-19 in UTC. It checks
+the modulo-2^32 `time` and nearest-window `localtime` conversions, the launch-day check (`0x479aa5`), daily history
+snapshots (`0x4ee789`), a pregnancy conceived on 2038-01-17, age and elapsed-day gates, the saved-pet away shift
+(`0x4d8150`, on the lived-in built cat of `tests/petz/native-lived-in-pet-fixture.js`, whose file holds a history; the
+lived-in world's clock starts at 1970, so the test sets the save time of its copy, PetzInfo +0x48, to 2037-12-31 and
+adjusts the two checksums)
+and the save-head and `fstat` times of a pet file. `tests/petz/test_native_time_2038.py` needs
+`PETZ_GAME_DIR` and pins the original 32-bit C runtime imports and the unchecked `tm` dereferences. The correction
+is in the [bug-fix record](../engine/bugs/original/the-clock-fails-after-2038.md).
+
+## Hart announcement drawing
+
+`tests/petz/native-hart-drawing.test.mjs` constructs a real Hart, runs the mating announcement and draws it with
+hooked GDI text, Alpo drawing and filmstrip blits. It covers the stack-end gate for the text, centring on `+28`
+with the first line raised by 60, the size-2 fallback for wide lines, the button frame blit at `+3c60` with the
+`+3c74` frame offset, delegation to `+70`, and unclaimed tables. `tests/petz/test_native_hart_drawing.py` (needs
+`PETZ_GAME_DIR`) pins the `+74` body, its geometry helpers and format strings, the call order, and the Alpo slots
+the Hart shares with footprints.
+
+## Hart world update
+
+`tests/petz/native-hart-update.test.mjs` runs Sprite_Hart's Host phases on a real Hart after the mating show:
+
+- RunUpdate's countdown, with cursor event 17 at 85, and the button dirtied once the counter is clear;
+- RunClicks taking `0x66a098` with the mouse over the Hart;
+- the button's press, drag-out, return and release; a release off the button, and the reset while a sprite is held;
+- Enter, with and without the foreground;
+- the shared world routing of all three phases;
+- BounceDock `+f8` on AlpoSprite tables that are not pets, and its refusal of unlisted and foreign-module tables.
+
+`tests/petz/native-hart-update-original.test.mjs` puts a built cat pair in the Family Room, made a couple with the
+Love cheat, shows the Hart as StateMate shows it, and runs the world until Enter has moved the Hart to the Crib and
+150 updates beyond. `PETZ_HART_UPDATE=1` adds a long run in which the pair conceives by itself.
+`tests/petz/test_native_hart_update.py` needs `PETZ_GAME_DIR`.
+
+```powershell
+python tests/petz/check_browser_native_hart.py --runtime both
+```
+
+The browser check admits a cat pair to the Family Room on the production page, makes them a couple with Cheat
+Options' Love and runs until they conceive and the Hart is shown. Once the counter is clear it clicks the Hart's
+button (main runtime) or presses Enter (worker runtime; `--dismiss` chooses), then runs `--after` updates (300). It
+fails on any native fault and when no conception happens within `--updates` (12,000).
+
+Edge, both runtimes: passed. On the worker the pair conceived 5,109 updates after Love and Enter moved
+the Hart to the Crib 206 updates later; on main they conceived after 3,304 updates and a click moved the Hart 200
+updates later. Both pets were in StateMate while the Hart was shown and out of it afterwards.
+
+## Natural mating observations (cat and dog pairs)
+
+`tests/petz/native-pet-natural-mating-original.test.mjs` observes a cat pair and a dog pair (two Scotties). Each
+observation launches one day after the pets' save and advances only platform time. Both carry an emitted pregnancy
+on through birth, family readback, calendar launches, independence and fresh sessions of the offspring, with the
+shared fixtures `tests/petz/native-pet-natural-birth-fixture.js` and
+`tests/petz/native-pet-natural-family-evolution-fixture.js`. Two dogs of one breed register that breed module and
+catalog row once, as the original game does.
+
+| Setting | Effect |
+| --- | --- |
+| `PETZ_NATURAL_MATING=1` | Runs the observations; without it they are skipped. They take many minutes. |
+| `PETZ_NATURAL_MATING_UPDATES` | Observation window, default 12,000 updates. |
+| `PETZ_NATURAL_MATING_STEP_MS` | Platform-time step, default 100 ms. |
+| `PETZ_NATURAL_MATING_PAIR_ONLY=1` | Deletes the start-up fixture's Alley Cat (through PetSprite deletion, with its own save) before the first observed update. |
+| `PETZ_NATURAL_MATING_CURSOR_EVERY=N` | Runs the application input step (`0x402f30`: GetCursorPos into Shell `+2f8` and `+2fc`) before every update and moves the cursor 8 pixels every N updates with no button down. |
+| `--test-name-pattern` | Selects one pair. |
+
+The observation prints each Mate episode (start, end, last phase and state, next goal) and the final idle counter.
+
+### What the observations established
+
+- **Dogs conceive within the default window.** With the third cat present the pair conceived at update 4,549 with
+  four puppies; pair only, at update 3,846 with two, followed by birth, family save and readback, four
+  calendar launches, independence at age 12 and a 200-update session of each puppy. The family fixture uses the
+  delivered litter size.
+- **Cats conceive only with cursor activity and a longer window.** With `PETZ_NATURAL_MATING_PAIR_ONLY=1` and
+  `PETZ_NATURAL_MATING_CURSOR_EVERY=600` the pair conceived at update 13,496 with two kittens, one of each sex, in
+  its eighth Mate episode (12,681 to 13,495, both reaching phase 45 and State 72); the earlier episodes ran at
+  1,973 to 2,596, 3,521 to 3,595, 3,647 to 3,726, 8,015 to 8,763 and 9,878 to 10,670, with single-update starts at
+  2,604, 7,501 and 9,815. The run then passed every later step: the saved pregnancy reads back; in a fresh world
+  the female gives birth on the second update; mother and kittens run 200 updates and the family save reads back
+  with both kittens; four calendar launches age them to 3, 6, 9 and 12; at 12 both become independent with their
+  own files; each then runs a fresh 200-update session whose save reads back. The only sound error was
+  the Nursery's missing ocean sound
+  ([quirk](../original-game/quirks.md#the-nursery-hums-an-ocean-it-does-not-have)).
+- Without cursor input the cats do not conceive in 12,000 updates, with either time step (50 or 100 ms: 4,786 and
+  5,062 updates spent in goal 56 with Plan 52, no pregnancy). The reasons are the original's and follow.
+
+### Why a Mate episode fails: original behaviour
+
+- **Idle cutoff.** `GoalMate::Filter` (`0x543020`) rejects Mate once the cursor idle counter (`CursorSprite +3cbc`)
+  is above 12,000 (`0x5430a6: cmp [eax+3cbc],0x2ee0; jg`), ten minutes at 20 Hz. The counter rises at `0x4bae1f` on
+  each cursor update without movement and resets at `0x4bae10` when the cursor moves. An observation that never
+  moves the cursor has a counter equal to the update number plus two, so from update 11,999 no pair can choose to
+  mate, and a longer window adds nothing. The 12,000 and 12,001 boundary is pinned in
+  `tests/petz/native-goal-candidate-filters.test.mjs`.
+- **The turn in phase 28.** In every traced episode of the pair alone, one cat's Plan 52 phase-28 turn (Pet `+65c`,
+  State 23 `TurningToAngle`, `0x4fca70`) reports 4 and the plan aborts at phase 31. The state succeeds only if the
+  facing `+31f8` equals the target `+3ccc` when the turn script ends. A 64-unit turn landed exactly (100 to 36); a
+  105-unit turn across the ±128 wrap (-87 to 64) stopped at 53.
+  - What turns the cat is the rotation fudger (actor `+1e0`, output `+31f8`) in Aim mode, not frame alignment: the
+    frames of the turn script all have heading 64, so every alignment step is 0.
+  - State 23 picks entry 69 for adult cats, because Shell `+30` is 1 and `+488` (`0x4cfe30` to `0x4db2c0`) is true
+    at age 30 or more. Pet `+8b8` maps it through `0x6527fc` to action 398. In `SCP CAT` of `Catz 5 Rez.dll`, action
+    398 plays frames 1282 to 1297 (`BDT CAT31` 0 to 15) and enables the aim only for frames 1285 to 1293, nine
+    updates.
+  - Aim has rate 20 (2000 × .01, `0x469c90`), acceleration 20/3, damping .9 and braking 0. It (`0x469e40`) compares
+    value and target unwrapped, steers by the wrapped difference (`0x490730`), and captures the target only when
+    the speed is at most the acceleration.
+  - An emulation written from the disassembly reproduces the traced turn from -87 to 53 exactly; the cat passes 64
+    at speed -10.2. From rest, 45 of the 215 starting facings that need a turn to ±64 cannot end on the target in
+    nine frames, a full reversal among them.
+  - Plan angles: case 0 picks ±64 at random (`0x490a00`), case 16 gives the female the negated angle, and case 28
+    turns each cat to its own absolute angle when the raw difference from `+32dc` is over 20. Case 4 passes the
+    normalised difference (facing minus chosen angle) as an absolute turn target (`0x55fcb2`), an original quirk
+    the port reproduces.
+  - The port's `0x469e40`, `0x469c10`, `0x469c90`, `0x469be0`, `0x4fca70` and the frame headings match the original.
+- **A third pet.** The observation's start-up fixture builds an Alley Cat, which the pet fixture keeps registered;
+  it walks into the Family Room at update 14 and stays, mostly greeting. In one traced episode both cats had
+  reached the paired Mate script (phase 12, scripts 335 and 336) when the third cat started a paired script (307
+  and 308) with the female from its greeting goal (goal 33, Plan 50). The female was already in her Mate script, so
+  that pair never synchronised, and its 140-update counter failed the script (`manager(4)`), as in the original. On
+  the next update the male's phase-28 turn failed and the female's plan aborted at phase 13. A session with only
+  the two pets has no third cat; `PETZ_NATURAL_MATING_PAIR_ONLY=1` removes it. Not traced: why the male's turn
+  failed on the update after the third cat's script ended.
+- **Code that matches.** `GoalMate::Execute` (`0x5431b0`), `PlanMate::Execute` (`0x55f9f0` to `0x5603d0`, all fifteen
+  phase targets, timeouts and aborts), `StateConceive::Execute` (`0x529c90`), `PetSprite::Mate` (`0x57f1b0`),
+  `GoalBeOnLedge::Filter` (`0x537230`), `PlanBeOnLedge::Execute` (`0x5537e0`) and `StateMaltoscript::Execute`
+  (`0x504e10`) match the port. The female cat's long stays on a ledge (10,458 of 30,000 updates in goal 5 with Plan
+  5 in one run) do not come from a difference in those routines.
+- **Sensitivity.** Launch hours of 09:00, 12:00 and 20:00 and steps of 50 or 100 ms give identical goal, plan and
+  state streams for at least the first 1,179 updates. Loading the pets' LnZ files reseeds the shared `rand`
+  (`0x433ac0`) after `InitMath`'s clock-based seed (`0x490590`).
+
+### Faults of the port and of the original that the observations exposed
+
+- **Pet `+bc`.** The slot is `SupressNextAutoTransition` (`0x480a60`, export ordinal 6439; its body sets BYTE
+  `+3015` to 1 and returns), not `ResetAllLayeredActions` (`0x480620`, which is `+b0`).
+  `tests/petz/test_native_pet_suppress_auto_transition_routes.py` pins `+bc` to `0x480a60` in the three Pet tables
+  and in all 32 breed modules, with the call sites of `+84(2,5)` followed by `+bc`. Of the callers only BounceDock's
+  aligned branch (`0x57e140`, `0x57e14a`; `web/petz/native-pet-state-bounce-dock.js`) changes the cat observation:
+  at update 942 the greeting male (goal 33, Plan 30, State 4) has his utility-sprite target 3 pixels further left,
+  `+540` (target reached) is true, and he enters State 8 instead of drawing three more random numbers. With the
+  wrong mapping the cats had conceived at update 10,699 without cursor input; that result was an artefact.
+- **Pet `+2a8` and `+274` on a pet target** in the action state (event 8): PlayFoleySound `0x519180` (`ret 8`) and
+  SetUsed `0x4a88f0`, routed and pinned in `tests/petz/test_native_pet_state_action.py` (the three pet tables of the
+  executable and all 32 breed modules). A Wool Scratching Post's `+274` routes to SetUsed as well.
+- **A layered script buffer overrun in the original.** The male cat chose the Wool Scratching Post as a solo gift
+  (Goal 29, Plan 64). The post's module sets adjective 8 to 100 (`0x10001110`), and IsSafeToAttachSprite
+  (`0x4b6b10`) always rejects such a target; neither the gift choice nor the plan checks it, so the plan fails and
+  retries on every update. Each BlendDock entry (State 18, `0x4fb880`) pushes layered action 859 (23 words), while
+  secondary playback uses about six frames per update, so the layer grows by about 15 words per update. PushScript
+  (`0x481020`) has no capacity check and the original writes past its 20,000-byte buffer. The port resets a full
+  layer instead ([bug fix](../engine/bugs/original/pickup-retry-overruns-a-layered-script-buffer.md)).
+- **Dog observation.** The Oberon banner (`global66a240`) is built by the observation, because the minimal start-up
+  fixture leaves it null and the dogs' neglect plan copies it. The dog sound the game never shipped (`xtra01.WAV`)
+  is recorded in `missingSounds` instead of thrown. Plan 9's `captureSprite` was routed after a stop at update
+  13,199.
+
+<a id="natural-dog-conception-and-saved-pregnancy-in-worker"></a>
+
+## Natural dog conception and saved pregnancy in WORKER and MAIN
+
+```powershell
+python -m tests.petz.check_browser_native_natural_dog_conception --out <new folder> --runtime main
+```
+
+`tests/petz/check_browser_native_natural_dog_conception.py` (with `native_natural_dog_workflow.py` and
+`native_natural_dog_observer_source.py`; default runtime `worker`) observes a natural conception on the production
+page with a normal 20 Hz clock. The check builds its two adult dogs, the male and the female Scottie of
+`tests/petz/test-pets.js`, through the port's adoption (`tests/petz/built_pets.py`) in its output folder, as a pair
+that has lived together: both are saved from one world in which they shared the Family Room for 2,000 updates
+(`tests/petz/native-lived-in-pet-fixture.js`). Newly built dogs that had never met ran the whole window, both resident,
+without a Mate goal (56) in any sample, so the check now takes the lived-in pair, as the saved dogs had lived
+together. The lived-in pair, too, ran the 12,000-update window (stopped by its 600-second bound at about 10,750
+updates on the worker) without a Mate goal, so the window is now 36,000 updates or 2,100 seconds
+(`WINDOW_UPDATES`, `WINDOW_SECONDS` in `native_natural_dog_workflow.py`) and the watchdog 300 seconds longer. When the
+check stops, its console line gives the status and the reason. The runs in the table below read saved dogs' files,
+before the check built its pets.
+
+The dogs are admitted from the Case. General Options switch periodic autosave off and lock the Petz Door; a trip
+to the Adoption Center and back clears the start-up pet. The cursor is moved without a button every 600 updates, as
+a player's would be. The check supplies no goal, biological state, relationship, random draw or clock. The limit is
+2,100 seconds or 36,000 updates.
+
+| Runtime | Conception after | Unborn | Mother's file | Father's file |
+| --- | ---: | ---: | ---: | ---: |
+| worker | 6,241 updates | 4 | 124,992 bytes | 57,897 bytes |
+| main | 6,917 updates | 1 | 76,808 bytes | 57,897 bytes |
+
+In both runs the dogs are in Goal 56 and State 72 at conception. Debug Pause reaches a stopped runtime with a
+stable tick and no active native stack frame; File > Save Petz writes the pregnancy. A fresh native reader consumes
+both files completely and finds both GUIDs, the cloned father's and mother's identities, the conception time, the
+offspring count and one LnZ owner per unborn; a second fresh runtime and reader find the same. Import, conception
+and Close each leave no native owner. `tests/petz/test_browser_native_natural_dog_conception.py` covers pair
+admission, disabled commands, the cursor cadence, late outcomes, identity and fault propagation.
+
+The two runs are separate natural samples, not a comparison of litter size or speed. The check does not compare
+the bytes of unborn genomes or LnZ text, does not reach a birth in the browser, covers one breed, and says nothing
+about a session without cursor activity.
+
+## Natural dog conception through independence
+
+The dog observation of `tests/petz/native-pet-natural-mating-original.test.mjs`, continued from its conception at
+update 4,549 with four puppies:
+
+- The emitted pregnancy file of 124,876 bytes is written to a temporary folder and read back before the suspended
+  native save is acknowledged. A fresh world mounts those bytes, restores the pregnancy through Case admission and
+  advances only platform time to conception plus 172,801 seconds. Two ordinary updates deliver the four puppies
+  and post the birth notice `0x863`; all pending pregnancy owners are released.
+- Mother and puppies run 200 ordinary updates. The mother selects CarryPet (goal 10, Plan 10), the puppies
+  NewbornWriggle (goal 63, Plan 53). Retirement writes the mother's family file of 285,361 bytes; the `0xa1` native
+  reader consumes it completely and verifies each child's name, Genome, Ancestry, Biorhythm and relationships.
+- A third world restores the family and runs 20 updates per actor. Registry start-up repairs duplicate sibling
+  GUIDs: the first child keeps its GUID and later siblings get distinct ones, leaving the other ancestry bytes
+  unchanged; child restoration separately synchronises the ancestry sex flag to PetzInfo. This follows the original
+  pregnancy ancestry clone (`0x4eee22` to `0x4eee3f`) and the registry identity repair (`0x4d9190` to `0x4d93c7`),
+  pinned by `tests/petz/test_native_pet_registry_offspring.py`.
+- Four calendar launches feed each newly written mother file into a fresh world; launch normalisation takes the
+  puppies through ages 3, 6, 9 and 12. On day four one ordinary update posts the independence notice `0x864`,
+  retires the mother and clears the four maternal links and dependent flags. The first puppy's file is 57,756
+  bytes, the other three 57,794 each; each is reopened by the native reader and checked for complete consumption,
+  identity, Genome, Ancestry, sex and age.
+- Each day-four puppy file passes its own fresh Case admission and 200 updates at 100 ms: the puppy stays live at
+  age 12 with the dependent flag clear and mother ID -1, with 201 native dispatches including admission. The
+  retirement files pass the checksum, disk readback before the save is acknowledged and complete native reading;
+  identity, Genome, Ancestry, all nine trait values and relationships are compared.
+
+Automatic frames balance throughout and no sound error occurs. Writes go to a temporary disk folder and the virtual
+file system. The independence notice is observed without its dialog; the dialog is covered by the browser check
+below.
+
+## Public browser birth and family storage
+
+`tests/petz/check_browser_native_family.py` verifies birth, naming and family storage on the production page. Its
+input is a pregnancy from a selected mating of a built cat pair (93,724 bytes), prepared once:
+
+```powershell
+node --test tests/petz/prepare_native_family_browser.test.mjs
+python -m tests.petz.check_browser_native_family --runtime main
+python -m tests.petz.check_browser_native_family --runtime worker --independence
+python -m tests.petz.check_browser_native_family --runtime main --export-family
+python -m tests.petz.check_browser_native_family --runtime worker --duplicate-independence
+```
+
+All modes passed on both runtimes. Only platform time changes between launches.
+
+The mother, the built female cat, is built at age 45; the next calendar day's start-up ageing (+6,
+`PetzInfo::LoadAdoptedPets`, `0x4d93d0`) makes her 51, and with her owner text she earns the Happy Pet Certificate on
+her first update outside the Adoption Center, as in the original: the check answers dialog 235 with OK, as a player
+does. `--export-family` writes `local/browser-family-input/family.json` and `native-family.pet`, which
+`--duplicate-independence`, the Family Tree check and the Nursery checks read; a missing input stops a check with one
+sentence naming the command that writes it (`family_input` in `check_browser_native_family.py`).
+
+- **Birth (no option).** The pregnancy is imported, saved through the game's Save and a fresh page started on the
+  next calendar day. Case admission and ordinary updates deliver two kittens. The birth dialog (188) takes their
+  names (`newborn_names()` in `tests/petz/built_pets.py`) and the owner's name from browser input and the Nursery is entered. Save pets commits one mother's file of
+  172,634 bytes that holds both dependent kittens and no file for either child. A fresh page reads the same bytes
+  and content identity from IndexedDB, restores the mother and both kittens and runs at least 20 more updates. The
+  repair of registry GUIDs and the synchronisation of the ancestry sex flag are checked as separate original
+  behaviours; the stored bytes stay exact.
+- **`--independence`.** Four next-day launches give ages 3, 6, 9 and 12. The original Growing Up dialog (186) gets a
+  real OK click. Retirement in the Nursery commits three files: the mother's (57,506 bytes) and the kittens' (58,150
+  and 58,798 bytes). The Case then travels to the Family Room and admits both independent kittens, Save pets
+  commits their state, and a fresh page verifies file bytes, content identity and timestamps and admits the first
+  kitten again for at least 20 updates at age 12, dependent flag 0 and mother ID -1.
+- **`--export-family`** writes the unchanged family file for the Nursery checks and the next mode.
+- **`--duplicate-independence`.** The family file is imported under the first kitten's file name, so that the
+  mother's name, which comes from the file name, collides with that of the embedded kitten; the GUIDs stay distinct
+  and no pet data is rewritten. Four calendar launches reach the original duplicate-name dialog (187). An empty and
+  a duplicate name raise their original validation messages without retiring or renaming a stored file (the world
+  runs on behind the dialog: with the built family it re-saved the family file and wrote the file of the other
+  newborn, grown up without a name conflict, so the check compares the files by name and path); the mother's own name
+  with trailing spaces is trimmed and accepted. Retirement writes the mother (57,512 bytes) and both kittens; admission,
+  Save pets and another reload keep file bytes, content identities, timestamps and identities.
+
+In every mode the automatic frames end at zero. The checks establish birth, naming and family persistence on the
+page from a selected pregnancy. They do not establish natural courtship of cats.
+
+## Family-session observation
+
+`tests/petz/native-pet-family-session-original.test.mjs` restores the generated pregnancy, delivers the litter
+through ordinary updates as the birth test does, and keeps the mother and both newborn kittens running. Only
+platform time advances. The run stops at the end of its window or at the first unrecovered native dependency,
+asserts balanced automatic frames after every update, and records each pet's goal, plan and state frequencies.
+
+```powershell
+$env:PETZ_FAMILY_UPDATES = '10'
+$env:PETZ_FAMILY_LAUNCHES = '4'
+$env:PETZ_FAMILY_INDEPENDENT_UPDATES = '200'
+node --max-old-space-size=8192 --test --test-name-pattern='family session' tests/petz/native-pet-family-session-original.test.mjs
+```
+
+`PETZ_FAMILY_UPDATES` is the window (default 4,000), `PETZ_FAMILY_STEP_MS` the time step (default 100 ms),
+`PETZ_FAMILY_LAUNCHES` the number of later calendar launches (default 6).
+
+- **The family at home.** A window of 4,000 updates completes. The mother carries a newborn (goal 10, `carryPet`),
+  nurses (goal 66 with Plan 62) and then stays in goal 33 `greetPet` with Plan 30 `getFaceToFace` (State 4) from
+  about update 600. The newborns stay in goal 63 `newbornWriggle` (Plan 53, State 1). Teardown retires the newborns
+  and the mother's save carries the litter. Sound load errors that XSoundPlay catches are recorded as diagnostics,
+  as on the page; the Nursery's ocean sound is expected to fail
+  ([quirk](../original-game/quirks.md#the-nursery-hums-an-ocean-it-does-not-have)).
+- **Later launches.** Each launch is one calendar day after the previous save and ages the children by 3. On
+  launches one to three both children are restored as dependent newborns with no `0x864` notice. On the fourth (age
+  12) the mother's first update takes the independence branch of `0x4d1590` for both children: it clears both child
+  slots, posts `0x864`, departs and saves the mother, and later retirement writes each child's own file. The
+  Nursery is not entered. Pet `+4917` also takes part in the ordinary entrance handshake, so its value alone does
+  not identify a dependent newborn; independence is checked through age, mother ownership and the child's own file.
+- **Retiring a carried newborn** reaches a ScriptSprite reference (`0x5aa8d0`) in reference-head destruction. Its
+  slot 0 is the shared unlink body (`0x406470`) and it is treated like the other releasing references
+  (`tests/petz/native-reference-head-destruction.test.mjs`, `tests/petz/test_native_reference_head_destruction.py`).
+
+## Independent kittens after family restoration
+
+After independence the same test admits each child's saved bytes into a fresh native world
+(`PETZ_FAMILY_INDEPENDENT_UPDATES`). Generated companions use the supplied bytes and timestamps and need no file of
+the same name in the original installation.
+
+- Each child has no mother actor, keeps its litter name, character ID and GUID, and reaches greetUser (Goal 36).
+- A session of 200 world updates dispatches 201 native pet updates. The extra one is at tick zero: State 14
+  reparents the pet from the Area to the Door, and the native traversal also visits that Door child in the same
+  tick. The pet's update counter must equal the observed dispatch count.
+- The live-save frames are 58,125 and 58,773 bytes. The checks cover native readback of the live save, checksum,
+  identity and age of the retirement write through the independent editor, and complete native deserialisation of
+  those bytes into fresh owners, which are destroyed with unchanged heap and stack accounting.
+
+No biological state, goal or random value is assigned. The writes go through the fixture's file system; storage on
+the page is covered by the browser check above.
+
+## The Breed tool
+
+Tools > Breed ([The Tools menu and the Breed window](../interface/tools-menu.md)) makes kids of two pets at once
+through the mating routine, the child factory and the put-away save. Its tests are listed here with what each one
+establishes. No run result is recorded for them yet; a result belongs here with the machine and date it ran on.
+
+Component tests without the game's assets:
+
+- `tests/petz/browser-breed-options.test.mjs`. The litters of one press (1, 4, 5, 8 and 10 kids are 1; 4; 4 and 1;
+  4 and 4; 4, 4 and 2), each sex choice with the even split and its odd kid, and the mother rule. The window's
+  service: a request is copied and runs at the exclusive boundary, a refusal comes back as a code with its values,
+  a busy game and a game that is not running are reported, and a malformed request never reaches the tool. Family
+  trees built by the port's ancestry constructor and `AdoptMother` / `AdoptFather` are trimmed to the parents and
+  one generation above them, to the parents only and to none: the dropped records are freed, the kept ones are not,
+  the generation counts equal the ones the game's own adoption gives the same shape, and the heap is balanced. On
+  PetzInfo storage the tool refuses, before any native call and without changing a pet: no pet storage, a parent
+  that is no longer there, one pet twice, a cat with a dog, and a mother who is pregnant or raising a litter; two
+  males, a three-year-old female, a twelve-year-old and a neutered male are not refused and reach `PetSprite::Mate`.
+- `tests/petz/browser-breed-panel.test.mjs`. The window: the two lists, a put-away pet marked in them and chosen as
+  either parent, the mother line, each option off until its box is ticked, the exact request for every combination, Breed disabled for a value outside its range, every
+  sentence of the status line and the room line, and a translated catalog; the window's one line, no Close button
+  (the title-bar X closes it) and its Help button, at the right end of the Refresh row with both of the classic size,
+  asking for the `breed-tool` page, none without the page's Help.
+  The menu bar: Tools after Options with
+  Breed... as its row, which sends the game no message; where Tools goes when menus are hidden; no Tools menu on
+  another window's bar or without the page's window. The deployment keys: `menu.tools`, `menu.tools.breed`,
+  `command.61208` and the two earlier pair-cheat keys hide and disable the row, and `menu.options.cheat_options`
+  does not. The wiring of page, worker and server routes, and that the Cheat Options window no longer has Love and
+  Make pregnant.
+
+In a saved-pet world, with parents adopted through port code (`tests/petz/browser-breed-tool-original.test.mjs`,
+which needs the imported assets):
+
+- A male and a female cat. One kid with nothing ticked: the female is the mother though chosen second, the kid is
+  12, born today of both parents' records, put away and saved. Five kids with an age, one sex and parents only: two
+  litters, every kid female and of that age. Four kids half and half without a tree: female and male in turn, no
+  parent record, one generation, adopted today. Every kid has a new name and a GUID of its own, the same in its
+  roster row, its ancestry record and its file, and its file passes the strict reader for pets from other players
+  (`readRehomingPet`). After each press the mother has no pending litter and no child, and both parents frame to
+  the bytes they framed to before. With both Case slots taken, Out in the room puts every kid away. Then the
+  mother is put away and two more kids are made with her in the Case.
+- A put-away father with the mother out, then both parents put away, then two put-away kids of the first press as
+  parents of a kid with parents and one generation above them. For every put-away parent, after the press: its
+  roster row holds the same record object as before; the bytes the save framing gives for it are the bytes from
+  before; no write of its file was asked for; no sprite with its ID is in the scene; the tool still lists it as
+  put away. The roster is the roster from before with the kids after it, the Case's two slots hold what they
+  held, and no pet is out when both parents are in the Case. The kids' parent records carry the put-away parents'
+  GUIDs, and the kid of two kids has its grandparents' records.
+- Two male cats, one of them under the adult age and one neutered through the Spay / neuter cheat: ten kids in
+  three litters, the first chosen recorded as the mother; chosen the other way round, the other one.
+- With five Case slots (`native-case-slots.js`, as `PETZ_MAX_PETS=5`): Out in the room takes kids out through the
+  Case command until the slots are full and puts the rest away. The game's own predicate (Pet +590) holds between
+  a kid with its tree and each parent, in both directions, and not between a kid without a tree and its parents,
+  nor between two litter mates with their trees.
+
+On the production page, `tests/petz/check_browser_breed_tool.py --out DIRECTORY` builds a male and a female cat
+with `tests/petz/build-test-pets.mjs`, takes one of them out in a game that allows four pets out and leaves the
+other in the Case, and works the window with the pet that is out and the put-away one: three kids put away, then
+four more with an age, one sex and a trimmed tree out in the room, where three fit. It requires the window's
+sentences, the kids' files in the browser's pet storage, the put-away kids in the Case's list, the kids out with
+the chosen age and sex, and a game that goes on. For the put-away parent it requires, after each press, that the
+pet is still in the Case's list, that the room has no sprite beyond the pets that are out, and that its stored
+file is the file from before. Then the window's Help button: it is at the right end of the Refresh row, adds no
+height and leaves the window without a scroll bar; it opens the window's Help page, its title in the title band and
+its text from the top, above the window, which stays open; the help's close box closes the help only, and the
+window's title-bar X closes the window. It writes screenshots of the window and the help.
+
+Seven browser checks used the Cheat Options window's Love and Make pregnant buttons to get a courtship or a real
+pregnancy (`check_browser_case_search_shade`, `check_browser_cheat_options`, `check_browser_native_hart`,
+`check_browser_native_newborn_petting`, `check_browser_native_pet_portrait`, `check_browser_native_pigs_bunnies`,
+`check_browser_native_selected_litter`). They now ask the cheat service for the same actions
+(`pair_cheat` in `tests/petz/native_application_context.py`), with the window open where it was open before, and
+press Refresh so the window shows the result. Where a check asserted that the window's Make pregnant button was
+disabled for a pregnant mother, it now asserts that the service refuses the action.
+
+Not covered: a kid taken out of a Case with more than two slots by the player's own click (the check's kids come
+out through the tool, which sends the Case the same command), pigs and bunnies as parents, a put-away parent in a
+room other than the Family Room, a failed write, and the window on a phone.

@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {decodeLnzText,encodeLnzText} from '../../web/petz/editor/lnz-text.js';
 import {inspectLnzFields} from '../../web/petz/editor/lnz-fields.js';
 import {appendBall,positionBall,omitBalls,connectBalls,editLine,removeLine} from '../../web/petz/editor/ball-editor.js';
-import {cameraBasis,viewPoint} from '../../web/petz/editor/view-basis.js';
+import {actorBasis,viewRounding,viewPoint} from '../../web/petz/editor/view-basis.js';
 import {projectModel} from '../../web/petz/renderer.js';
+import {rotateNativeActorPoint} from '../../web/petz/texture-orientation.js';
 // Tools > Editor: the edits of a definition's ball and line tables (ball-editor.js) on a small definition written
 // here (three base balls, one added ball, one line, Windows line endings). Added balls keep every existing ID, an
 // omission is a native [Omissions] row and is restored by commenting it out, a removed line is commented out, and
@@ -57,14 +58,33 @@ test('connecting selects a pair that exists and appends a new one; a line is edi
  assert.throws(()=>editLine(bytes,BASE,BALLS,LINES,0,[0,1,0,-2,-1,-1,100,100]),/palette index/);
 });
 
-test('the view matrix is the renderer\'s yaw projection, so a drag maps back to the coordinates the preview drew',()=>{
- const model={frames:[[[10,20,30],[-5,7,-9]]]};
- for(const angle of [0,45,90,-135,180]){
-  const basis=cameraBasis(angle),projected=projectModel(model,0,angle,1,0);
-  model.frames[0].forEach((point,index)=>{
-   const [x,y,depth]=viewPoint(point,basis);
-   assert.ok(Math.abs(x-projected[index].x)<1e-9&&Math.abs(y-projected[index].y)<1e-9&&Math.abs(depth-projected[index].depth)<1e-9,`${angle}: ${index}`);
+// The view is the game's actor rotation (yaw, pitch, roll and tilt in 1/256 of a turn), which the preview's renderer
+// applies to its frames with rotateNativeActorPoint; the editor's matrix of it maps a drag back to the model's
+// coordinates. It differs from the native turn of a point only by the stages' rounding down (view-basis.js
+// viewRounding), and a turn alone is the yaw camera the editor drew with before, up to the game's whole-number sines.
+test('the view matrix is the game\'s actor rotation, so a drag maps back to the coordinates the preview drew',()=>{
+ const view=(yaw,pitch=0,roll=0,tilt=0)=>({yaw,pitch,roll,tilt});
+ const points=[[10,20,30],[-5,7,-9],[300,-200,150],[-1234,2345,-3456]];
+ for(const rotation of [view(0),view(32),view(-96),view(0,24),view(0,0,-50),view(21,-37,50),view(-128,128,-1,7),view(5,-64,64,-13)]){
+  const basis=actorBasis(rotation),slack=viewRounding(rotation);
+  for(const point of points){
+   const turned=rotateNativeActorPoint(point,rotation),drawn=viewPoint(point,basis);
+   assert.ok(Math.hypot(...drawn.map((value,axis)=>value-turned[axis]))<=slack,`${JSON.stringify(rotation)} ${point}: ${drawn} ${turned}`);
+  }
+  // Rows are a rotation, up to the game's sines and cosines in whole 1/256ths.
+  basis.forEach((row,i)=>basis.forEach((other,j)=>assert.ok(Math.abs(row.reduce((sum,value,axis)=>sum+value*other[axis],0)-(i===j?1:0))<.02,`${JSON.stringify(rotation)} ${i} ${j}`)));
+ }
+ assert.deepEqual(actorBasis(view(0)),[[1,0,0],[0,1,0],[0,0,1]],'the front view is the model\'s own axes');
+ assert.deepEqual([viewRounding(view(0)),viewRounding(view(0,24)),viewRounding(view(21,-37,50)),viewRounding(view(-128,128,-1,7))],[0,2,6,8]);
+ // A turn alone (the view presets, the Turn slider) is the renderer's yaw camera at the same angle in degrees.
+ const model={frames:[points]};
+ for(const angle of [45,90,-135,180]){
+  const basis=actorBasis(view(Math.round(angle*256/360))),projected=projectModel(model,0,angle,1,0);
+  points.forEach((point,index)=>{
+   const [x,y,depth]=viewPoint(point,basis),tolerance=.001*Math.hypot(...point);
+   assert.ok(Math.abs(x-projected[index].x)<tolerance&&Math.abs(y-projected[index].y)<tolerance&&Math.abs(depth-projected[index].depth)<tolerance,`${angle}: ${index}`);
   });
  }
- assert.throws(()=>cameraBasis(Number.NaN),/finite/);
+ assert.throws(()=>actorBasis({yaw:0,pitch:0,roll:0}),/explicit yaw, pitch, roll and resolved tilt/);
+ assert.throws(()=>actorBasis(view(129)),/from -128 through 128/);
 });

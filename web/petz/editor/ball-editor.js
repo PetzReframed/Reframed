@@ -1,7 +1,7 @@
 import { decodeLnzText, encodeLnzText } from "./lnz-text.js";
 import { inspectLnzFields, changeLnzNumbers } from "./lnz-fields.js";
 import { rotateRawPoint } from "../texture-orientation.js";
-import { cameraBasis, viewPoint } from "./view-basis.js";
+import { actorBasis, viewPoint } from "./view-basis.js";
 
 // Tools > Editor (port addition): edits of an LNZ definition's ball and line tables, made as text changes that keep
 // every other byte, and the geometry that turns a drag on the preview into native whole-number offsets. Added balls
@@ -310,17 +310,20 @@ function groupGeometry(base, ids, frame) {
   return { influences: ids.map(id => influences[id]), matrices, basis };
 }
 
-export function groupMovement(base, ids, frame, angle, scale, active) {
+// rotation: the view's actor rotation, which the drawn frames carry (view-basis.js actorBasis); scale: screen pixels per
+// unit of a ball's offsets.
+export function groupMovement(base, ids, frame, rotation, scale, active) {
   const geometry = groupGeometry(base, ids, frame);
   if (!ids.includes(active)) throw new Error("Choose a selected active ball.");
-  if (!Number.isFinite(angle) || !Number.isFinite(scale) || scale <= 0) throw new Error("Group movement requires a positive view scale.");
+  if (!Number.isFinite(scale) || scale <= 0) throw new Error("Group movement requires a positive view scale.");
   // Solve the ordered native projection/parent graph so every selected point translates once.
   const weights = solveSystem(geometry.influences, ids.map(() => 1));
-  const activeBasis = geometry.basis(active), view = cameraBasis(angle);
+  const activeBasis = geometry.basis(active), view = actorBasis(rotation);
   const screen = v => viewPoint(v, view).slice(0, 2).map(value => value * scale);
   return (dx, dy, axis = "screen") => {
     let world;
-    if (axis === "screen") world = [0, 1, 2].map(axis => (dx * view[0][axis] + dy * view[1][axis]) / scale);
+    // The change of the model's coordinates the view turns into the drag, with no change of depth.
+    if (axis === "screen") world = solveSystem(view, [dx / scale, dy / scale, 0]);
     else {
       const index = ["x", "y", "z"].indexOf(axis);
       if (index < 0) throw new Error("Unknown movement axis.");
@@ -346,12 +349,15 @@ export function groupPivot(model, ids, frame, active, pivotMode) {
   return pivot;
 }
 
-export function groupLayout(base, model, ids, frame, active, pivotMode, angle) {
+// model: the drawn renderer's model, whose frames carry the view's actor rotation `rotation`. The pivot, the points and
+// the targets are in those turned frames: the screen axis is their depth axis, a ball's local axis and a model axis are
+// turned into them, and each ball's change is turned back into the model's coordinates.
+export function groupLayout(base, model, ids, frame, active, pivotMode, rotation) {
   const geometry = groupGeometry(base, ids, frame);
   const pivot = groupPivot(model, ids, frame, active, pivotMode);
   const points = ids.map(id => [...model.frames[frame][id]]), scale = model.scaleStats.points / 256;
-  if (!Number.isFinite(scale) || scale <= 0 || !Number.isFinite(angle)) throw new Error("Layout transforms require a positive model scale and a valid view.");
-  const view = cameraBasis(angle);
+  if (!Number.isFinite(scale) || scale <= 0) throw new Error("Layout transforms require a positive model scale and a valid view.");
+  const view = actorBasis(rotation), turned = vector => viewPoint(vector, view);
   return {
     pivot,
     transform(kind, amount, axis = "screen") {
@@ -360,20 +366,23 @@ export function groupLayout(base, model, ids, frame, active, pivotMode, angle) {
       const axisIndex = ["x", "y", "z"].indexOf(axis);
       if (kind === "mirror" && axisIndex < 0) throw new Error("Choose a world X, Y or Z mirror axis.");
       if (axis !== "screen" && axisIndex < 0) throw new Error("Choose a screen or local rotation axis.");
-      const vector = axis === "screen" ? view[2] : geometry.basis(active)[axisIndex];
+      const vector = kind === "mirror" ? turned([0, 1, 2].map(i => i === axisIndex ? 1 : 0))
+        : axis === "screen" ? [0, 0, 1] : turned(geometry.basis(active)[axisIndex]);
       const length = Math.hypot(...vector), unit = vector.map(value => value / length);
       const radians = amount * Math.PI / 180, c = Math.cos(radians), s = Math.sin(radians);
       const targets = points.map(point => {
         const v = point.map((value, axis) => value - pivot[axis]);
         if (kind === "scale") return v.map((value, axis) => pivot[axis] + value * amount);
-        if (kind === "mirror") return v.map((value, axis) => pivot[axis] + (axis === axisIndex ? -value : value));
+        const dot = v.reduce((sum, value, axis) => sum + value * unit[axis], 0);
+        // A mirror reflects across the plane through the pivot square to the model axis.
+        if (kind === "mirror") return v.map((value, axis) => pivot[axis] + (value - 2 * dot * unit[axis]));
         const cross = [unit[1] * v[2] - unit[2] * v[1], unit[2] * v[0] - unit[0] * v[2],
           unit[0] * v[1] - unit[1] * v[0]];
-        const dot = v.reduce((sum, value, axis) => sum + value * unit[axis], 0);
         return v.map((value, axis) => pivot[axis] + value * c + cross[axis] * s + unit[axis] * dot * (1 - c));
       });
-      const world = [0, 1, 2].map(axis => solveSystem(geometry.influences,
-        targets.map((point, index) => (point[axis] - points[index][axis]) / scale)));
+      const moves = targets.map((point, index) =>
+        solveSystem(view, point.map((value, axis) => (value - points[index][axis]) / scale)));
+      const world = [0, 1, 2].map(axis => solveSystem(geometry.influences, moves.map(move => move[axis])));
       return { targets, offsets: geometry.matrices.map((matrix, index) =>
         solveSystem(matrix, world.map(axis => axis[index]))) };
     },

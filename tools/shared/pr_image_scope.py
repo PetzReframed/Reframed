@@ -2,8 +2,8 @@
 
 The image job of game-build.yml runs for a pull request only when this says so (the repository's runner minutes are
 counted). Every changed path counts unless it is known not to reach the image job: a test file that job neither runs
-nor imports, a root document, another workflow. With no pull request, or when the comparison cannot be made, the
-answer is yes.
+nor imports, a root document, the documentation, another workflow. With no pull request, or when the comparison cannot
+be made, the answer is yes.
 """
 from __future__ import annotations
 
@@ -20,8 +20,11 @@ ROOT = Path(__file__).resolve().parents[2]
 IMAGE_WORKFLOW = '.github/workflows/game-container.yml'
 # Changed files that cannot reach the image job. Everything else outside tests/ can.
 UNRELATED = ('.github/dependabot.yml', '.gitignore', '.env.example', 'AGENTS.md', 'README.md', 'start.ps1')
+# Folders whose files cannot reach it either: the documentation and its wiki converter, which .dockerignore leaves out.
+UNRELATED_FOLDERS = ('docs/', '.github/wiki/')
 UNRELATED_WORKFLOWS = ('.github/workflows/game-runtime-private.yml', '.github/workflows/mods-upgrade.yml',
-                       '.github/workflows/oddballz-playpen.yml', '.github/workflows/reviewed-mod-room.yml')
+                       '.github/workflows/oddballz-playpen.yml', '.github/workflows/reviewed-mod-room.yml',
+                       '.github/workflows/wiki.yml')
 
 
 def imported(path, root):
@@ -69,7 +72,7 @@ def affects_image(paths, needed_tests):
         if path.startswith('tests/'):
             if path in needed_tests:
                 return path
-        elif path not in UNRELATED and path not in UNRELATED_WORKFLOWS:
+        elif path not in UNRELATED and path not in UNRELATED_WORKFLOWS and not path.startswith(UNRELATED_FOLDERS):
             return path
     return None
 

@@ -26,6 +26,7 @@ import {bindOddballzBackup,oddballzBackupPlaypen} from './backup-page.js';
 import {bindOddballzEggInfo,bindOddballzEggName} from './egg-info-page.js';
 import {addOddballzEggCopies} from './egg-copies.js';
 import {hasOddballzHelp,loadOddballzHelp,hasOddballzOrder,loadOddballzOrder,hasOddballzStartupScreens,loadOddballzStartupScreens} from './bundle.js';
+import {bindOddballzHelp} from './help.js';
 import {bindOddballzBackgroundOptions,restoreOddballzBackground} from './background-options.js';
 import {dressOddballzDialogs,redressOddballzDialog} from './classic-dialogs.js';
 import {enableLegacyShelfButton,refreshOddballzShelfFlavor,refreshOddballzShelfLollipop} from './shelf-contents.js';
@@ -134,7 +135,7 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
   // Menus, dialogs and the Sound Options panel can cover an interactive part of the stage. None of them stops the
   // playpen (no menu or window stops the game; the original's timer runs under its dialogs
   // too): what is pressed, moved or lifted over one of them is its own, and everything beside them is the playpen's.
-  const overControl=target=>Boolean(target?.closest?.('dialog[open], #oddballz-menubar, [data-browser-options], [data-jukebox]'));
+  const overControl=target=>Boolean(target?.closest?.('dialog[open], #oddballz-menubar, [data-browser-options], [data-jukebox], [data-help-viewer]'));
   const dialogs=[eggInfoDialog,generalDialog,eggNameDialog,doc?.getElementById?.('oddballz-about-dialog'),doc?.getElementById?.('oddballz-order-dialog'),doc?.getElementById?.('oddballz-startup-dialog'),doc?.getElementById?.('oddballz-cleanup-dialog'),doc?.getElementById?.('oddballz-photos')].filter(Boolean);
   const cameraNotice=doc?.getElementById?.('odd-camera-notice');
   if(cameraNotice)dialogs.push(cameraNotice);
@@ -145,10 +146,9 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
   const isOpen=dialog=>dialog.open;
   const menubar=doc?.getElementById?.('oddballz-menubar');
   // What can lie over the stage: a captured finger's target stays the canvas, so its place is looked up under these.
-  const touchOverlays=[...dialogs,...['oddballz-help-dialog',
-   'odd-photo-dialog','odd-postcard-dialog','oddballz-toy-dialog','oddballz-welcome-dialog'].map(id=>doc?.getElementById?.(id)).filter(Boolean)];
+  const touchOverlays=[...dialogs,...['odd-photo-dialog','odd-postcard-dialog','oddballz-toy-dialog','oddballz-welcome-dialog'].map(id=>doc?.getElementById?.(id)).filter(Boolean)];
   if(menubar)touchOverlays.push({get open(){return oddballzMenuOpen(menubar);}});
-  if(doc?.querySelector)touchOverlays.push({get open(){return Boolean(doc.querySelector('[data-browser-options], [data-jukebox]'));}});
+  if(doc?.querySelector)touchOverlays.push({get open(){return Boolean(doc.querySelector('[data-browser-options], [data-jukebox], [data-help-viewer][data-help-open="true"]'));}});
   // The browser can move or scale the playpen underneath a stationary hand.
   // Recheck at layout changes and button messages, without creating button edges.
   const sampleLayout=()=>{
@@ -726,151 +726,6 @@ function submitOptionOnEnter(event,form){
  if(event.key!=='Enter'||event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.shiftKey||event.metaKey)return;
  event.preventDefault();
  if(!event.repeat)form.requestSubmit();
-}
-
-// The reader has no Close button: its caption's X (classic-dialogs.js) closes an open popup, then the reader, as
-// Escape does. The popup, which has no caption, keeps its Close.
-export function bindOddballzHelp(doc,t,loadBook,retail=true){
-  const get=id=>doc.getElementById('oddballz-help-'+id);
-  const menu=get('topics'),dialog=get('dialog'),status=get('status'),select=get('topic'),article=get('article');
-  const popup=get('popup'),popupTitle=get('popup-title'),popupText=get('popup-text'),popupClose=get('popup-close');
-  if(!menu||!dialog||!select||!article||!status||!popup||!popupTitle||!popupText||!popupClose)return null;
-  let book=null,opening=0,popupTrigger=null,popupOrigin=null;
-  function dismissPopup(restoreFocus){
-    if(!popupTrigger)return;
-    const trigger=popupTrigger,origin=popupOrigin;popupTrigger=popupOrigin=null;popup.hidden=true;popupText.textContent='';
-    trigger.setAttribute('aria-expanded','false');
-    if(restoreFocus)origin.focus();
-  }
-  function openPopup(trigger,topic){
-    const same=popupTrigger===trigger,origin=popupTrigger&&popup.contains(trigger)?popupOrigin:trigger;
-    dismissPopup(false);
-    if(same)return;
-    popupTrigger=trigger;popupOrigin=origin;
-    popupTitle.textContent=topic.title;
-    if(topic.pictures?.length||topic.links?.length)popupText.replaceChildren(...topicNodes(topic));
-    else popupText.textContent=topic.paragraphs.join('\n\n');
-    trigger.setAttribute('aria-expanded','true');
-    popup.hidden=false;popupText.scrollTop=0;popupTitle.focus();
-  }
-  popupClose.addEventListener('click',()=>dismissPopup(true));
-  doc.addEventListener?.('pointerdown',event=>{
-    if(popupTrigger&&event.target!==popupTrigger&&!popup.contains(event.target))dismissPopup(false);
-  },true);
-  function linkControl(link){
-    const index=book.findIndex(page=>page.title===link.target);
-    if(index<0)return null;
-    if(link.kind==='popup'){
-      const button=doc.createElement('button');
-      button.type='button';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls',popup.id);button.setAttribute('aria-expanded','false');
-      button.addEventListener('click',()=>openPopup(button,book[index]));
-      return button;
-    }
-    const anchor=doc.createElement('a');
-    anchor.href='#oddballz-help-article';
-    anchor.addEventListener('click',event=>{event.preventDefault();select.selectedIndex=index;render();article.focus();});
-    return anchor;
-  }
-  function pictureNode(topic,picture){
-    const {bitmap,align}=picture,holder=doc.createElement('span'),canvas=doc.createElement('canvas');
-    holder.className='odd-help-picture';holder.dataset.align=align;
-    canvas.width=bitmap.width;canvas.height=bitmap.height;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',topic.title);
-    const Image=doc.defaultView?.ImageData??globalThis.ImageData;
-    canvas.getContext('2d').putImageData(new Image(bitmap.rgba(),bitmap.width,bitmap.height),0,0);
-    holder.append(canvas);
-    for(const spot of bitmap.hotspots??[]){
-      const control=linkControl(spot);if(!control)continue;
-      control.className='odd-help-hotspot';control.setAttribute('aria-label',spot.target);control.title=spot.target;
-      control.style.left=100*spot.x/bitmap.width+'%';control.style.top=100*spot.y/bitmap.height+'%';
-      control.style.width=100*spot.width/bitmap.width+'%';control.style.height=100*spot.height/bitmap.height+'%';
-      holder.append(control);
-    }
-    return holder;
-  }
-  function topicNodes(topic){
-    const nodes=[];
-    for(const [i,text] of topic.paragraphs.entries()){
-      if(i)nodes.push('\n\n');
-      const links=(topic.links??[]).filter(link=>link.paragraph===i);
-      const pictures=(topic.pictures??[]).filter(picture=>picture.paragraph===i).sort((a,b)=>a.offset-b.offset);
-      function addText(start,end){
-        let at=start;
-        for(const link of links){
-          const left=Math.max(link.start,start),right=Math.min(link.end,end);
-          if(left>=right)continue;
-          const control=linkControl(link);if(!control)continue;
-          if(at<left)nodes.push(text.slice(at,left));
-          control.textContent=text.slice(left,right);nodes.push(control);at=right;
-        }
-        if(at<end)nodes.push(text.slice(at,end));
-      }
-      let offset=0;
-      for(const picture of pictures){
-        addText(offset,picture.offset);nodes.push(pictureNode(topic,picture));offset=picture.offset;
-      }
-      addText(offset,text.length);
-    }
-    return nodes;
-  }
-  function render(){
-    dismissPopup(false);
-    article.replaceChildren(...topicNodes(book[select.selectedIndex]));
-    article.scrollTop=0;
-  }
-  select.addEventListener('change',render);
-  let helpTrigger=menu,loadingTicket=0;
-  async function show(trigger){
-    if(dialog.open){
-      if(trigger===helpTrigger&&loadingTicket===opening)return;
-      if(trigger===menu){
-        if(book){select.selectedIndex=0;render();select.focus();return;}
-        if(loadingTicket===opening)return;
-        // A previous read failed. Command 108 can retry in the same reader.
-      }else dialog.close();
-    }
-    helpTrigger=trigger;
-    const ticket=++opening;
-    // USER.WINHELP opens a separate window. The underlying playpen keeps ticking.
-    // The article holds the focus while the topic list (disabled until the book is read) cannot.
-    if(!dialog.open)dialog.show();
-    article.focus();
-    if(!book){
-      loadingTicket=ticket;
-      status.textContent=t('oddballz.help.loading');
-      try{
-        const topics=await loadBook();
-        if(!dialog.open||opening!==ticket)return;
-        select.replaceChildren(...topics.map(({title})=>{
-          const option=doc.createElement('option');option.textContent=title;return option;
-        }));
-        book=topics;select.disabled=false;status.textContent='';
-      }catch{
-        if(dialog.open&&opening===ticket)status.textContent=t('oddballz.help.failed');
-        return;
-      }finally{if(loadingTicket===ticket)loadingTicket=0;}
-    }
-    select.selectedIndex=0;render();
-    // The modeless reader can finish loading after the player focuses the stage or a different window.
-    if(doc.activeElement===article)select.focus();
-  }
-  menu.addEventListener('click',()=>show(menu));
-  const startupHelp=doc.getElementById('oddballz-startup-help');
-  startupHelp?.addEventListener('click',()=>show(startupHelp));
-  // Retail command 10 opens HELP_CONTENTS (Select Tunes: 11b8:1a6c).
-  // Keep the manual above its invoking window, including the first-return Name prompt.
-  if(retail)for(const id of ['toy-help','odd-general-help','egg-name-help','egg-info-help','demo-egg-help','new-egg-help']){
-    const trigger=doc.getElementById(id);
-    if(trigger){trigger.hidden=false;trigger.addEventListener('click',()=>show(trigger));}
-  }
-  dialog.addEventListener('keydown',event=>{
-    if(event.key==='Escape'&&!event.defaultPrevented){
-      event.preventDefault();if(popupTrigger)dismissPopup(true);else dialog.close();
-    }
-  });
-  dialog.addEventListener('cancel',event=>{event.preventDefault();if(popupTrigger)dismissPopup(true);else dialog.close();});
-  dialog.addEventListener('close',()=>{if(!dialog.open){dismissPopup(false);article.replaceChildren();opening++;focusMenuControl(helpTrigger);}});
-  menu.hidden=false;syncOddballzMenubar(doc);
-  return dialog;
 }
 
 export function bindOddballzAbout(doc,t,loadCredits){
@@ -1677,7 +1532,7 @@ export function createOddballzBackgroundTicker(win,onTick,{Worker=win?.Worker,pe
 export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=globalThis.fetch,search=globalThis.location?.search??'',open=openOddballzBundle,ImageData=globalThis.ImageData,ResizeObserver=globalThis.ResizeObserver,
  requestFrame=globalThis.requestAnimationFrame?.bind(globalThis),win=globalThis.window??null,URL=globalThis.URL,openStorage=openOddballzStorage,
  onProgress=null,onFailure=null,gesture=null,now=()=>globalThis.performance.now(),createTicker=createOddballzBackgroundTicker,gameSpeed=oddballzGameSpeedOf(doc,win),nameTags=oddballzNameTagsOf(doc,win),
- creatures=ODDBALLZ_UNITS_DEFAULT,toyCopies=false}={}){
+ creatures=ODDBALLZ_UNITS_DEFAULT,toyCopies=false,recovered=null}={}){
  const canvas=doc.getElementById('oddballz-playpen'),note=doc.getElementById('oddballz-playpen-note'),box=doc.getElementById('oddballz-stage');
  const bundleStatus=doc.getElementById('oddballz-bundle-status');
  const params=new URLSearchParams(search);
@@ -1909,7 +1764,11 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   const pendingOrder=hasOddballzOrder(bundle)&&Boolean(doc.getElementById('oddballz-order'));
   if(pendingOrder)prepareOddballzOrder(doc,bundle,t,fetch)
    .catch(error=>console.warn('Oddballz ordering information is unavailable:',error));
-  const help=hasManual&&bindOddballzHelp(doc,t,()=>loadOddballzHelp(bundle),playpen.world.retail);
+  // Help (help.js): the Help viewer both games share, in the game area as Sound Options is; a help picture that does not
+  // rebuild is an error the page goes on after (recovered: the page's calm window).
+  const help=hasManual&&bindOddballzHelp(doc,{t,container:doc.getElementById('oddballz-window')?.parentElement,load:()=>loadOddballzHelp(bundle),fetch,
+   retail:playpen.world.retail,focus:focusMenuControl,join:watchOddballzDialog,onError:reason=>recovered?.(reason,'Help viewer')});
+  if(help){doc.getElementById('oddballz-help-topics').hidden=false;syncOddballzMenubar(doc);}
   const dispatchHelp=bindOddballzShelfHelp(playpen.world,help&&(()=>doc.getElementById('oddballz-help-topics').click()));
   bindOddballzCleanup(doc,playpen.world,()=>paint(playpen.draw(indexedSurface)));
   bindOddballzSoundOptions(doc,t,waveOutput?.soundOptions,soundLevels.backgroundMute,lifetime.signal,soundLevels.eggVoices);
@@ -2012,13 +1871,14 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
 //   menu bar's drop-downs (10: shared/browser-application-menu-platform.js), which stay over every dialog;
 // - Escape: the cancel request a modal dialog gets from the browser, sent to the dialog that has the keyboard, or to the
 //   top one when the stage has it. Its own cancel listener answers (Cancel, or nothing while it is saving); a dialog
-//   without one closes. A dialog that handles Escape itself (Help, Toy Options, the Photo dialog), an open menu and
-//   the Sound Options panel are before this.
+//   without one closes. A dialog that handles Escape itself (Toy Options, the Photo dialog), an open menu, the Sound
+//   Options panel and the Help's windows (help.js) are before this.
 // Keys typed in a dialog do nothing in the playpen: the playpen's keys are taken from the stage or the page alone
 // (bindOddballzCameraKey) and the bar's from outside dialogs (bindOddballzMenubar).
 export const ODDBALLZ_DIALOG_LAYER=2,ODDBALLZ_DIALOG_LAYERS=8;
 // A window made after the page was mounted (File > Back Up... and Restore...: the shared transfer window) joins the
-// order of its document's dialogs.
+// order of its document's dialogs. So does the Help's layer (help.js), which is no dialog: it is open while its
+// data-help-open is "true", it closes on its own cancel request, and style.css gives it its place in the order.
 const oddballzDialogOrders=new WeakMap();
 export function watchOddballzDialog(dialog){oddballzDialogOrders.get(dialog?.ownerDocument)?.watch(dialog);}
 export function manageOddballzDialogs(doc){
@@ -2041,11 +1901,12 @@ export function manageOddballzDialogs(doc){
   if(at<0)return;
   stack.splice(at,1);dialog.style.removeProperty('--odd-layer');order();
  }
- const sync=dialog=>{if(dialog.open)raise(dialog);else drop(dialog);};
+ const isOpen=dialog=>dialog.open??dialog.dataset?.helpOpen==='true';
+ const sync=dialog=>{if(isOpen(dialog))raise(dialog);else drop(dialog);};
  const watch=new view.MutationObserver(records=>{for(const {target} of records)sync(target);});
  const join=dialog=>{
-  watch.observe(dialog,{attributes:true,attributeFilter:['open']});
-  dialog.addEventListener('pointerdown',()=>{if(dialog.open)raise(dialog);},true);
+  watch.observe(dialog,{attributes:true,attributeFilter:['open','data-help-open']});
+  dialog.addEventListener('pointerdown',()=>{if(isOpen(dialog))raise(dialog);},true);
   sync(dialog);
  };
  for(const dialog of doc.querySelectorAll('dialog'))join(dialog);
@@ -2054,9 +1915,9 @@ export function manageOddballzDialogs(doc){
   const bar=doc.getElementById('oddballz-menubar');
   if(bar&&oddballzMenuOpen(bar))return;
   const dialog=event.target?.closest?.('dialog[open]')??stack.at(-1);
-  if(!dialog?.open)return;
+  if(!dialog||!isOpen(dialog))return;
   event.preventDefault();
-  if(dialog.dispatchEvent(new view.Event('cancel',{cancelable:true})))dialog.close();
+  if(dialog.dispatchEvent(new view.Event('cancel',{cancelable:true})))dialog.close?.();
  });
  const order_=()=>stack.slice();
  oddballzDialogOrders.set(doc,{watch:join});
@@ -2157,7 +2018,7 @@ export async function mountOddballzPage(doc,options={}){
   oddballzMostCreatures(options.fetch).then(value=>{most=value;});
   try{
    // toyCopies (toy-copies.js): the page's Shelf hands a toy out again while that toy is out.
-   await mountOddballzPlaypen(doc,{...options,t,win,gesture:event??null,creatures:()=>most,toyCopies:true,
+   await mountOddballzPlaypen(doc,{...options,t,win,gesture:event??null,creatures:()=>most,toyCopies:true,recovered:frame.recovered,
     onProgress:({files,bytes})=>{if(phase==='loading')showProgress(t('oddballz.progress.load',{done:files.done,count:files.count,loaded:(bytes.loaded/1048576).toFixed(1)}));},
     onFailure});
   }catch(error){

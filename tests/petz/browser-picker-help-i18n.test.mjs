@@ -1,7 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createBrowserOpenFilePicker} from '../../web/petz/browser-open-file-picker.js';
-import {createBrowserHelpViewer} from '../../web/petz/browser-help-viewer.js';
+import {createBrowserHelpViewer} from '../../web/shared/browser-help-viewer.js';
+import {PETZ_HELP} from '../../web/petz/browser-help-content.js';
 import {loadBrowserPictureJxl,browserPictureJxlPack,writeBrowserPictureJxlPackage} from '../../web/shared/browser-picture-jxl.js';
 import {resolveObjectURL} from 'node:buffer';
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
@@ -12,7 +13,7 @@ function dom(){
   get isConnected(){return this===doc.root||Boolean(this.parentElement?.isConnected);},addEventListener(type,fn){if(!this.listeners.has(type))this.listeners.set(type,[]);this.listeners.get(type).push(fn);},
   fire(type,event={}){event.preventDefault??=()=>{event.prevented=true;};event.stopPropagation??=()=>{event.stopped=true;};for(const fn of this.listeners.get(type)??[])fn(event);return event;},
   focus(){doc.activeElement=this;},select(){this.selected=true;},querySelectorAll(selector){const tags=selector.split(','),out=[];const visit=n=>{for(const c of n.children){if(tags.includes(c.tag)||selector==='[aria-selected]'&&c.attributes['aria-selected']!==undefined||selector==='[data-help-label]'&&c.dataset.helpLabel!==undefined)out.push(c);visit(c);}};visit(this);return out;}});
- doc.defaultView.setTimeout=fn=>doc.timers.push(fn);doc.defaultView.getComputedStyle=e=>e.style;doc.root=doc.createElement('main');const prior=doc.createElement('button');doc.root.appendChild(prior);prior.focus();return{doc,container:doc.root,prior};
+ doc.defaultView.setTimeout=fn=>doc.timers.push(fn);doc.defaultView.getComputedStyle=e=>e.style;doc.root=doc.createElement('main');const prior=doc.createElement('button');doc.root.appendChild(prior);prior.focus();return{doc,container:doc.root,prior,game:PETZ_HELP};
 }
 
 const find=(f,tag,text)=>f.container.querySelectorAll(tag).find(e=>text===undefined||e.textContent===text);

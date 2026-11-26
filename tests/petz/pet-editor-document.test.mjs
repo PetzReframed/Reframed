@@ -53,7 +53,7 @@ test('the window\'s markup holds every element its code looks up, with every lab
  const visualIds=[...visual.matchAll(/\$\("([a-z-]+)"\)/g)].map(m=>'visual-'+m[1]),editorIds=[...visual.matchAll(/editorElement\("([a-z-]+)"\)/g)].map(m=>'editor-'+m[1]);
  const families=[...['head','paws','visible','clear'].map(g=>'visual-select-'+g),...['x','y','z'].flatMap(a=>['visual-mirror-'+a,'visual-offset-'+a]),
   ...['start','end','fuzz','color','left','right','start-width','end-width'].map(f=>'visual-line-'+f),...['undo','redo'].map(id=>'editor-'+id),
-  ...['view-hide','isolate','lock','show-all','unlock-all','part-search','part-filter','asset-kind','asset-search','angle','zoom','textures','parts','palette','texture','part-list','asset-list','source-record',
+  ...['view-hide','isolate','lock','show-all','unlock-all','part-search','part-filter','asset-kind','asset-search','angle','pitch','roll','zoom','textures','parts','palette','texture','part-list','asset-list','source-record',
    'color','size','pivot','rotation-degrees','layout-percent','rotate-layout','scale-layout','parent','position-ball','update-line','remove-line','view','frame','add-selection','size-delta','resize-selection',
    'animation','play','speed','expression','tool','axis','fit','inventory-tools','coat-tools','shape-tools','ball-tools','line-tools','layout-tools'].map(id=>'visual-'+id)];
  for(const id of [...visualIds,...editorIds,...families])assert.ok(ids.has(id)||made.has(id),id);

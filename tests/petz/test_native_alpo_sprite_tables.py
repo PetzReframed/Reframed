@@ -32,8 +32,12 @@ BODIES = {  # [start, end) SHA256
 }
 
 
-def alpo_tables(path, label, exe_ordinals, slots=SHARED):
-    """{class: (AlpoSprite table: EXE address or module rva, {slot: EXE target or 'rva0x..'})}."""
+def alpo_tables(path, label, exe_ordinals, slots=None):
+    """{class: (AlpoSprite table: EXE address or module rva, {slot: EXE target or 'rva0x..'})}.
+
+    Without slots, the slots of SHARED as it is at the call: the callers that put their own slots in SHARED
+    (test_native_toy_update_pet_and_set_used_routes, test_native_pet_bump_nearby_toys,
+    test_native_pet_event_get_love) read those."""
     pe = pefile.PE(str(path), fast_load=True)
     base, image = pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image()
     thunks = {}
@@ -50,7 +54,7 @@ def alpo_tables(path, label, exe_ordinals, slots=SHARED):
         table = [va for va, offset in tables if offset == displacements['AlpoSprite']]
         assert len(table) == 1, (label, name)
         targets = {}
-        for slot in slots:
+        for slot in (SHARED if slots is None else slots):
             target = struct.unpack_from('<I', image, table[0] - base + slot)[0]
             if label == 'EXE':
                 targets[slot] = target

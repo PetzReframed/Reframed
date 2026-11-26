@@ -8,8 +8,8 @@ import struct
 import unittest
 
 from server.petz.assets import AssetError
-from server.petz.native_help_resources import (HELP_CONTENTS_FILE, HELP_FILE, HELP_FORMAT, context_hash, convert_help,
-                                        scan_dword, scan_int, scan_long, scan_word)
+from server.petz.native_help_resources import HELP_CONTENTS_FILE, HELP_FILE, convert_help
+from server.shared.help_resources import HELP_FORMAT, context_hash, scan_dword, scan_int, scan_long, scan_word
 
 HLP_SHA256 = "fae8af2fe7b6dd8a9ce0d6b5569e663b052df55176c47a0dec2e3bf57cd8c548"
 CNT_SHA256 = "a247d0b349e8cec004d66aee637022d8bfbb5406e03707ea142a47a23d0abfc6"

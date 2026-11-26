@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync,readdirSync} from 'node:fs';
-import {classicDialogUnits,classicControlLook,classicControlRect,layoutClassicDialog,classicFlowDialog} from '../../web/shared/browser-classic-dialog-layout.js';
+import {classicDialogUnits,classicControlLook,classicControlRect,layoutClassicDialog,classicFlowDialog,classicTemplateReflow} from '../../web/shared/browser-classic-dialog-layout.js';
 import {classicLabel} from '../../web/shared/browser-classic-dialog-style.js';
 import {ODDBALLZ_DIALOG_IDS,oddballzDialogTemplate} from '../../web/oddballz/dialog-templates.js';
 import {ODDBALLZ_DIALOG_PLANS,ODDBALLZ_FLOW_DIALOGS,layoutOddballzDialog,dressOddballzDialogs,redressOddballzDialog} from '../../web/oddballz/classic-dialogs.js';
@@ -31,8 +31,8 @@ function page(){
    contains(other){for(let n=other;n;n=n.parent)if(n===node)return true;return false;},
    closest(){for(let n=node;n;n=n.parent)if(n.hidden)return n;return null;},
    setAttribute(name,value){node.attributes[name]=String(value);},
-   addEventListener(type,listener){if(!listeners.has(type))listeners.set(type,[]);listeners.get(type).push(listener);},
-   dispatchEvent(event){event.target??=node;for(const listener of listeners.get(event.type)??[])listener(event);return !event.defaultPrevented;},
+   addEventListener(type,listener){if(!listeners.has(type))listeners.set(type,[]);listeners.get(type).push(listener);},removeEventListener(type,listener){const list=listeners.get(type),at=list?list.indexOf(listener):-1;if(at>=0)list.splice(at,1);},
+   dispatchEvent(event){event.target??=node;for(const listener of [...listeners.get(event.type)??[]])listener(event);return !event.defaultPrevented;},
    querySelector(selector){if(!found.has(selector))found.set(selector,element(selector==='form'?'form':selector.startsWith('label')||selector.endsWith('-row')?'label':'div'));return found.get(selector);},
    querySelectorAll(selector){return lists[selector]??[];},
    focus(){doc.activeElement=node;},click(){node.clicks++;},close(){node.open=false;node.closed++;}};
@@ -298,8 +298,8 @@ test('the whole page is dressed once, and a document without constructed style s
 
 test('Petz 5 builds its native dialogs with the same shared functions, and no game imports the other',()=>{
  const platform=readFileSync(new URL('web/petz/browser-intro-dialog-platform.js',root),'utf8'),oddballz=readFileSync(new URL('web/oddballz/classic-dialogs.js',root),'utf8'),shared=readFileSync(new URL('web/shared/browser-classic-dialog-layout.js',root),'utf8');
- assert.match(platform,/import \{classicDialogUnits,classicControlLook,classicControlElement,classicControlParts,classicControlRect,classicStaticLook,classicDialogCaption\} from '\.\.\/shared\/browser-classic-dialog-layout\.js';/);
- for(const name of ['classicDialogUnits(doc,template.font,fail)','classicControlLook(kind,item.style,item.exStyle)','classicControlElement(doc,kind,group,multiline)','classicControlParts(doc,node,box)','classicControlRect(u,kind,item,sunken)','classicStaticLook(node,item.style,sunken)','classicDialogCaption(title,caption,close,frame,'])assert.ok(platform.includes(name),name);
+ assert.match(platform,/import \{classicDialogUnits,classicControlLook,classicControlElement,classicControlParts,classicControlRect,classicStaticLook,classicDialogCaption,classicTemplateReflow\} from '\.\.\/shared\/browser-classic-dialog-layout\.js';/);
+ for(const name of ['classicDialogUnits(doc,template.font,fail)','classicControlLook(kind,item.style,item.exStyle)','classicControlElement(doc,kind,group,multiline)','classicControlParts(doc,node,box)','classicControlRect(u,kind,item,sunken)','classicStaticLook(node,item.style,sunken)','classicDialogCaption(title,caption,close,frame,','classicTemplateReflow(w.children,height)'])assert.ok(platform.includes(name),name);
  assert.doesNotMatch(oddballz,/from '[^']*\/petz\//);assert.doesNotMatch(shared,/from '[^']*\/(petz|oddballz)\//);
 });
 
@@ -333,4 +333,94 @@ test('Toy Options 606 shows no Pop Box group: Robo Pogo takes its place, the but
  dialog('egg-name-dialog');const other=layoutOddballzDialog(doc,ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===616));
  assert.equal(layout.outer.height-u.y(template.height),other.outer.height-other.units.y(oddballzDialogTemplate(616).height));
  for(const id of [104,2007,3007,10071])assert.ok(was(id),'the transcribed template keeps control '+id);
+});
+
+// The size grip of the template windows (browser-window-resize.js, classicTemplateReflow). drag(layout, dx, dy) presses
+// the grip of a laid-out window in the document double and moves the pointer by (dx, dy): the window and the page
+// answer their sizes from their styles, the page being 1280 by 900 pixels.
+function drag(layout,dx,dy){
+ const node=layout.dialog,doc=node.ownerDocument,grip=node.children.at(-1),size=key=>Number.parseFloat(node.style[key])||0;
+ Object.defineProperties(node,{offsetWidth:{configurable:true,get:()=>size('width')},offsetHeight:{configurable:true,get:()=>size('height')}});
+ node.getBoundingClientRect=()=>({left:size('left'),top:size('top'),right:size('left')+size('width'),bottom:size('top')+size('height'),width:size('width'),height:size('height')});
+ node.querySelector=(base=>selector=>selector.startsWith('[data-window-')?null:base(selector))(node.querySelector);
+ Object.assign(doc.documentElement,{offsetWidth:1280,getBoundingClientRect:()=>({left:0,top:0,right:1280,bottom:900,width:1280,height:900})});
+ grip.setPointerCapture=()=>{};
+ const event=(type,more={})=>({type,button:0,isPrimary:true,pointerId:1,clientX:0,clientY:0,defaultPrevented:false,preventDefault(){this.defaultPrevented=true;},stopPropagation(){},...more});
+ for(const e of [event('pointerdown'),event('pointermove',{clientX:dx,clientY:dy}),event('pointerup')])grip.dispatchEvent(e);
+}
+const tops=(layout,ids)=>ids.map(id=>layout.controls.find(c=>c.id===id).node.style.top);
+const heights=(layout,ids)=>ids.map(id=>layout.controls.find(c=>c.id===id).node.style.height);
+const lower=(list,by)=>list.map(value=>Number.parseFloat(value)+by+'px');
+
+test('every planned window but the message has the size grip, made anew with each layout',()=>{
+ for(const plan of ODDBALLZ_DIALOG_PLANS){
+  const {doc,dialog}=page(),node=dialog(plan.dialog);layoutOddballzDialog(doc,plan);
+  const grips=node.children.filter(child=>child.dataset.windowGrip==='true');
+  assert.equal(grips.length,plan.id===618?0:1,'dialog '+plan.id);
+  if(grips.length)assert.deepEqual([node.children.at(-1),grips[0].className,grips[0].attributes['aria-hidden']],[grips[0],'nd-grip','true'],'dialog '+plan.id);
+ }
+ assert.equal(ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===618).resizable,false,'Demo Egg Only is a message');
+ // Laid out again (the next page of the walkthrough, the Photo dialog's boxes): one grip, a new one.
+ const {doc,dialog}=page(),node=dialog('egg-name-dialog'),plan=ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===616);
+ layoutOddballzDialog(doc,plan);const first=node.children.at(-1);layoutOddballzDialog(doc,plan);
+ assert.equal(node.children.filter(child=>child.dataset.windowGrip==='true').length,1);assert.notEqual(node.children.at(-1),first);
+});
+
+test('General Options 613 and Toy Options 606 grow with their buttons at the bottom edge and everything else in place',()=>{
+ const general=page(),node=general.dialog('odd-general-dialog',{get '#odd-general-background'(){return [node.querySelector('#odd-general-background')];}});
+ const options=layoutOddballzDialog(general.doc,ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===613)),buttons=[1,2,10],kept=[10056,14,10059,10058,10060,10061,10062,100,101,10054];
+ const before={buttons:tops(options,buttons),left:buttons.map(id=>options.controls.find(c=>c.id===id).node.style.left),kept:tops(options,kept),size:[node.style.width,node.style.height]};
+ drag(options,40,30);
+ const [width,height]=before.size.map(value=>Number.parseFloat(value));assert.deepEqual([node.style.width,node.style.height],[width+40+'px',height+30+'px']);
+ // The column of OK, Cancel and Help moves down with the bottom edge and keeps its place across; nothing else moves.
+ assert.deepEqual(tops(options,buttons),lower(before.buttons,30));assert.deepEqual(buttons.map(id=>options.controls.find(c=>c.id===id).node.style.left),before.left);
+ assert.deepEqual(tops(options,kept),before.kept);
+ drag(options,-40,-30);assert.deepEqual(tops(options,buttons),before.buttons);assert.deepEqual([node.style.width,node.style.height],before.size);
+ // Toy Options: the four buttons in its bottom right corner move together; the left column (Gravitron down to the
+ // bottom) and the groups above the buttons stay.
+ const toys=page();toys.dialog('oddballz-toy-dialog');
+ const layout=layoutOddballzDialog(toys.doc,ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===606)),moved=[1,2,10024,10],still=[102,2005,2004,103,105,2008];
+ const was={moved:tops(layout,moved),still:tops(layout,still)};
+ drag(layout,0,50);assert.deepEqual(tops(layout,moved),lower(was.moved,50));assert.deepEqual(tops(layout,still),was.still);
+});
+
+test('Egg Info 602, About 611 and Postcards 225: the panes take the added height and what stands below them moves',()=>{
+ // Egg Info: the notes (a multiline edit) and the description (the page's scrolling text, a pane by its plan) side by side.
+ const info=page();info.dialog('egg-info-dialog');
+ const egg=layoutOddballzDialog(info.doc,ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===602)),panes=[10019,10012],rows=[10011,1,10020,2,10],still=[10014,10000];
+ assert.equal(egg.controls.find(c=>c.id===10012).grow,true);
+ const was={panes:heights(egg,panes),paneTops:tops(egg,panes),rows:tops(egg,rows),still:tops(egg,still)};
+ drag(egg,0,30);
+ assert.deepEqual(heights(egg,panes),lower(was.panes,30));assert.deepEqual(tops(egg,panes),was.paneTops);
+ assert.deepEqual(tops(egg,rows),lower(was.rows,30));assert.deepEqual(tops(egg,still),was.still);
+ // About: the credits list grows; the web site, version and copyright lines and OK below it move.
+ const about=page();about.dialog('oddballz-about-dialog');
+ const box=layoutOddballzDialog(about.doc,ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===611)),under=box.controls.filter(c=>c.id!==10023&&c.node.style.display!=='none');
+ const list=box.controls.find(c=>c.id===10023).node,before=[list.style.top,list.style.height,under.map(c=>c.node.style.top)];
+ drag(box,20,45);
+ assert.deepEqual([list.style.top,list.style.height,under.map(c=>c.node.style.top)],[before[0],Number.parseFloat(before[1])+45+'px',lower(before[2],45)]);
+ assert.deepEqual(under.map(c=>c.id),[1,65535,65535,65535],'OK and the three lines');
+ // Postcards: the right column (Browse, Save, Cancel and the four arrows) stays at the bottom edge; the row of choices
+ // and its arrows above the postcard, and the postcard, keep their places.
+ const cards=page();cards.dialog('odd-postcard-dialog');
+ const postcards=layoutOddballzDialog(cards.doc,ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===225)),column=[1304,4,3,1314,1315,1316,1317],above=[1303,1305,1306,1307,1268,1308,1311];
+ const kept={column:tops(postcards,column),above:tops(postcards,above)};
+ drag(postcards,0,25);assert.deepEqual(tops(postcards,column),lower(kept.column,25));assert.deepEqual(tops(postcards,above),kept.above);
+});
+
+test('the reflow: a button in a group box stays, controls beside the bottom row stay, what stands below a pane moves with the bottom edge',()=>{
+ const c=(id,kind,style,[x,y,width,height],display='')=>({id,item:{className:{ordinal:kind},style},node:{style:{display}},local:{x,y,width,height}});
+ // A group box with a button inside it (General Options' Reset), a check box beside the bottom row, OK and Cancel, and a
+ // hidden Static below the client area under OK.
+ const group=c(1,128,0x50000007,[4,280,170,40]),reset=c(2,128,0x50010000,[8,290,40,20]),ok=c(3,128,0x50010001,[200,330,70,24]),cancel=c(4,128,0x50010000,[280,330,70,24]),
+  box=c(5,128,0x50010003,[8,330,150,16]),hidden=c(6,130,0x40000007,[200,370,70,20],'none');
+ const plain=classicTemplateReflow([group,reset,ok,cancel,box,hidden],360);
+ assert.deepEqual([plain.bottom.map(x=>x.id),plain.grow],[[3,4,6],[]]);
+ // A list at the top left with a check box under it and a button under that: the list grows and both below it move;
+ // the button row at the right moves too. A row with something staying below it stays (a button above the list).
+ const list=c(7,131,0x50a00001,[8,40,200,100]),under=c(8,128,0x50010003,[8,150,150,16]),more=c(9,128,0x50010000,[8,170,60,24]),side=c(10,128,0x50010000,[300,200,70,24]),above=c(11,128,0x50010000,[8,8,60,24]);
+ const panes=classicTemplateReflow([above,list,under,more,side],230);
+ assert.deepEqual([panes.bottom.map(x=>x.id),panes.grow.map(x=>x.id)],[[8,9,10],[7]]);
+ // A multiline edit is a pane; a single-line edit is not.
+ assert.deepEqual(classicTemplateReflow([c(12,129,0x50a01804,[8,8,200,100]),c(13,129,0x50810000,[220,8,100,20])],200).grow.map(x=>x.id),[12]);
 });

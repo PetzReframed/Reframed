@@ -1,4 +1,4 @@
-"""The tree's pictures as JPEG XL (Petz5Reframed-Docs/formats/jpeg-xl-pictures.md, formats/asset-layout.md).
+"""The tree's pictures as JPEG XL (docs/formats/jpeg-xl-pictures.md, formats/asset-layout.md).
 
 resources/petz/ holds a Windows bitmap as <stem>.jxl, a lossless picture any JPEG XL viewer opens (a palette bitmap as its
 palette colours), and a recipe that puts the bitmap's exact bytes back together: the value "picture" in the record
@@ -537,7 +537,7 @@ def recorded(game: Path, index: dict) -> list:
     return found
 
 
-# The help (help/Petz5.hlp) holds its pictures in WinHelp's own form; the converter (server/petz/native_help_resources.py) makes
+# The help (help/Petz5.hlp) holds its pictures in WinHelp's own form; the converter (server/shared/help_resources.py) makes
 # each a BMP for the help viewer. The tree keeps each as a picture of its own, help/pictures/<name>.jxl, recorded in the
 # help file's row of index.json under "pictures" ({name, file, size, sha256, picture}); the build sends the viewer these
 # pictures (tools/petz/bundle_jxl.py help_pictures), never the BMPs.

@@ -222,7 +222,10 @@ def backends(context, origin, out, frames):
     result['lateReplies'] = late = page.evaluate('()=>gpuCheck.lateReplies()')
     g = result['generated']; out.joinpath('evidence-backends.json').write_text(json.dumps(result, indent=1), encoding='utf-8')
     assert late['poses'] == late['contextReadbacks'] == 4 and late['fallbacks'] == 0, late
-    assert [row['uploads'] for row in late['rows']] == [5, 2, 6, 9], late
+    # Uploads: the header's base and four erase planes; the front reply's pose colour and mask; the rear reply's pose
+    # and the front pose it moves on, colour and mask each, while the erase planes keep their slots ahead of the poses
+    # (as tests/petz/browser-frame-gpu.test.mjs requires); the new publication's base, erase planes and poses.
+    assert [row['uploads'] for row in late['rows']] == [5, 2, 4, 9], late
     assert all(row['wrong'] is None and row['pixelsMatch'] for row in late['rows']), late
     assert g['backend'] == 'gpu' and SOFTWARE.search(g['renderer']), g
     assert not g['mismatches'] and g['gpu']['fallbacks'] == 0, g['mismatches']

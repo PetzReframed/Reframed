@@ -24,7 +24,11 @@ export function createBrowserBallzPoseWorker(view){
 // be sent, or fail()); messages are posted only while live, and listen(fn) receives the worker's messages to the
 // game. listen(fn,onFailure) returns an unsubscribe; onFailure is called once
 // when the link ends, or immediately if it already ended. The port stays borrowed.
-export function createBrowserBallzPoseLink({request=()=>{}}={}){
+// onRecoveredError(error, where) receives the worker's own report (an exception while drawing, rebuilt as an Error):
+// an error the game recovers from, since the game then draws the in-between poses itself (port addition: the page's
+// calm report window). The link's other ends are not passed on: a worker that did not load or a message that could
+// not be sent is the browser's, and fail() is the game's own decision.
+export function createBrowserBallzPoseLink({request=()=>{},onRecoveredError=null}={}){
  const listeners=new Set();let port=null,ready=false,dead=false,asked=false,endpointReuse=false,layoutReuse=false;
  function fail(){
   if(dead)return;dead=true;ready=false;
@@ -35,7 +39,7 @@ export function createBrowserBallzPoseLink({request=()=>{}}={}){
  function message(event){
   const data=event.data;if(!data||typeof data.k!=='string'||dead)return;
   if(data.k==='ready'){ready=true;endpointReuse=data.endpointReuse===true;layoutReuse=data.layoutReuse===true;return;}
-  if(data.k==='failed'){fail();return;}
+  if(data.k==='failed'){fail();onRecoveredError?.(Object.assign(Error(data.e?.m),{name:data.e?.n??'Error',stack:data.e?.s||undefined}),'pose drawing worker');return;}
   if(data.k!=='pose')for(const entry of listeners)entry.fn(data);
  }
  function attach(value){

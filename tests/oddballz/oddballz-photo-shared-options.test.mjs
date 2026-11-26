@@ -35,7 +35,7 @@ test('Petz 5 and Oddballz use one camera settings module and one builder of the 
  assert.deepEqual(shared.BROWSER_PHOTO_FORMATS,['jxl']);
  // Petz 5's extension is the shared builder with its camera key; the Oddballz dialog calls the same builder.
  const source=name=>readFileSync(new URL('../../web/'+name,import.meta.url),'utf8');
- assert.ok(source('petz/browser-photo-format-settings.js').includes('export function createBrowserPhotoFormatExtension(options){return createBrowserPhotoDialogControls({...options,shortcutEvent:browserPhotoShortcutEvent});}'));
+ assert.ok(source('petz/browser-photo-format-settings.js').includes('export function createBrowserPhotoFormatExtension(options){const extension=createBrowserPhotoDialogControls({...options,shortcutEvent:browserPhotoShortcutEvent});'));
  assert.match(source('oddballz/photo-page.js'),/createBrowserPhotoDialogControls\(\{photoFormat:photoOptions,/);
  assert.doesNotMatch(source('oddballz/photo-page.js'),/createElement/,'the Oddballz page builds no control of its own');
 });

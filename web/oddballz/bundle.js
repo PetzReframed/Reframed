@@ -445,156 +445,20 @@ export async function loadOddballzEggInfo(bundle){
  for(let i=1;i<entries.length;i++)if(entries[i-1].tray===entries[i].tray&&entries[i-1].slot===entries[i].slot)throw Error('Duplicate Egg Info tray slot.');
  return {entries,welcome,collection,strings,trayCount:eggs.reduce((highest,egg)=>Math.max(highest,egg.tray),0)+1};
 }
-const helpKey='help/ODDZHELP.HLP';
-// A zero in the text stream marks a formatting instruction, which can change
-// the font or hotspot in the middle of a word, or insert a real line break.
-function helpDisplayText(data,at,text,table,targets,bitmaps){
- const word=()=>{const wide=data.getUint8(at)&1,value=wide?data.getUint16(at,true):data.getUint8(at);at+=wide?2:1;return value>>>1;};
- const signedWord=()=>{const bias=data.getUint8(at)&1?0x4000:0x40;return word()-bias;};
- const signedLong=()=>{const wide=data.getUint8(at)&1,value=wide?data.getUint32(at,true):data.getUint16(at,true);at+=wide?4:2;return (value>>>1)-(wide?0x40000000:0x4000);};
- signedLong();word();
- const chunks=text.split('\0'),links=[],pictures=[];
- let nextChunk=0,rendered='',jump=null;
- function readCell(){
-  at+=4;
-  const flags=data.getUint16(at,true);at+=2;
-  if(flags&1)signedLong();
-  for(let flag=2;flag<=64;flag*=2)if(flags&flag)word();
-  if(flags&0x100)at+=3;
-  if(flags&0x200){
-   const tabs=signedWord();
-   for(let i=0;i<tabs;i++)if(word()&0x4000)word();
-  }
-  while(nextChunk<chunks.length){
-   rendered+=chunks[nextChunk++];
-   const command=data.getUint8(at++);
-   switch(command){
-    case 0xff:return;
-    case 0x80:at+=2;break; // font
-    case 0x81:case 0x82:rendered+='\n';break;
-    case 0x83:rendered+='\t';break;
-    case 0x86:case 0x87:case 0x88:{
-     const kind=data.getUint8(at++),length=signedLong();
-     if(kind===0x22)word();
-     if(kind===0x22||kind===0x03){
-      const bitmap=bitmaps.get(data.getUint16(at+2,true));
-      if(length!==4||data.getUint16(at,true)!==0||!bitmap)throw Error('Unknown Oddballz Help illustration reference.');
-      pictures.push({offset:rendered.length,align:['inline','left','right'][command-0x86],bitmap});
-     }
-     at+=length;break;
-    }
-    case 0x89:
-     if(jump&&rendered.length>jump.start)links.push({...jump,end:rendered.length});
-     jump=null;break;
-    case 0x8b:rendered+='\u00a0';break;
-    case 0x8c:rendered+='\u2011';break;
-    case 0xc8:case 0xcc:at+=2+data.getUint16(at,true);break; // skip macro bytes
-    case 0xe2:case 0xe6:case 0xe3:case 0xe7:{
-     const target=targets.get(data.getUint32(at,true));at+=4;
-     if(target!==undefined)jump={start:rendered.length,target,kind:command&1?'jump':'popup'};
-     break;
-    }
-    default:throw Error('Unknown Oddballz Help text command '+command);
-   }
-  }
-  throw Error('Incomplete Oddballz Help display record.');
- }
- if(table){
-  // Each table in this edition has fixed column widths followed by cell
-  // paragraphs. A cell starts with its column, paragraph kind and length.
-  const columns=data.getUint8(at);at+=2+4*columns;
-  while(data.getInt16(at,true)!==-1){
-   at+=3;signedLong();readCell();
-   // Image-only cells have no visible text. Their formatting advances the
-   // text stream but must not displace links in the following text cell.
-   if(!rendered.trim()){
-    rendered='';
-    for(const picture of pictures)picture.offset=0;
-   }
-  }
- }else readCell();
- const visible=rendered.replace(/\n+$/,'');
- for(const picture of pictures)picture.offset=Math.min(picture.offset,visible.length);
- return {text:visible,links,pictures};
-}
-
+// The Help (the Help viewer both games share, shared/browser-help-viewer.js): ODDZHELP.HLP of the original disk as the
+// asset tool converted it (server/oddballz/help.py), its pictures JPEG XL packages that the viewer rebuilds. The item is
+// checked against its manifest record as it is read, and the help must name the original disk's file as its source.
+const helpKey='help/oddballz-help.json';
+const ORIGINAL_HELP=Object.freeze({name:'ODDZHELP.HLP',size:225146,sha256:'39a2aa23b7b84832613c93751664c23560dc79bfc9a13a3efb1d3470565694e8'});
 export function hasOddballzHelp(bundle){
  return bundle.manifest.stageContents===1&&Object.hasOwn(bundle.manifest.files,helpKey);
 }
 export async function loadOddballzHelp(bundle){
  if(!hasOddballzHelp(bundle))return null;
- const row=bundle.manifest.files[helpKey],{bytes,digest}=await readBundleFile(bundle,helpKey);
- // Original retail disk identity. Its uncompressed WinHelp directory references |TOPIC at 1253.
- // The declared 225074-byte HLP container is followed by 72 additional bytes on the disk.
- if(row.source?.disk!=='ODDZHELP.HLP'||bytes.length!==225146||(digest??await sum(bytes))!=='39a2aa23b7b84832613c93751664c23560dc79bfc9a13a3efb1d3470565694e8')
-  throw Error('The Help file differs from the original Oddballz disk.');
- const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),start=1253+9;
- // Both B+ trees in this verified file have a single leaf page after the
- // 38-byte tree header. The context value is a TOPICOFFSET, not a file offset.
- const decoder=new TextDecoder('windows-1252'),headers=[],targets=new Map();
- function leaf(file){
-  const begin=file+9+38;
-  return {entries:view.getUint16(begin+2,true),at:begin+8};
- }
- const titles=leaf(128176),contexts=leaf(130271);
- for(let i=0,at=titles.at;i<titles.entries;i++){
-  const offset=view.getUint32(at,true),end=bytes.indexOf(0,at+4);
-  const title=decoder.decode(bytes.subarray(at+4,end));at=end+1;
-  headers.push({offset,title});
- }
- for(let i=0,at=contexts.at;i<contexts.entries;i++,at+=8){
-  // A context can point to the first display record on the next block,
-  // inside the preceding topic (e.g. Minimize/Maximize Incubator Only).
-  const destination=view.getUint32(at+4,true);
-  let title='';
-  for(const header of headers){
-   if(header.offset>destination)break;
-   title=header.title;
-  }
-  if(title)targets.set(view.getUint32(at,true),title);
- }
- // The playpen can start without fetching the optional manual image decoder.
- const {readOddballzHelpPicture}=await import('./help-pictures.js');
- const directory=leaf(view.getUint32(4,true)),bitmaps=new Map();
- for(let i=0,at=directory.at;i<directory.entries;i++){
-  const nameEnd=bytes.indexOf(0,at),name=decoder.decode(bytes.subarray(at,nameEnd));
-  const offset=view.getUint32(nameEnd+1,true);at=nameEnd+5;
-  const match=/^\|bm(\d+)$/.exec(name);
-  if(match){
-   const size=view.getUint32(offset+4,true),data=bytes.subarray(offset+9,offset+9+size);
-   bitmaps.set(Number(match[1]),readOddballzHelpPicture(data,targets));
-  }
- }
- const topic=bytes.subarray(start,start+view.getUint32(1253+4,true)),stream=new Uint8Array(topic.length);
- // TOPICPOS addresses 4096-byte pages with a 12-byte header, even when one record crosses a page boundary.
- let end=0;
- for(let block=0;block<topic.length;block+=4096){
-  const part=topic.subarray(block+12,block+4096);stream.set(part,end);end+=part.length;
- }
- const records=new DataView(stream.buffer,0,end),topics=[];
- let current=null,position=view.getInt32(start+4,true);
- while(position!==-1){
-  const at=(position>>>14)*4084+(position&0x3fff)-12,size=records.getUint32(at,true);
-  const body=at+records.getUint32(at+16,true),kind=records.getUint8(at+20);
-  const text=decoder.decode(stream.subarray(body,at+size));
-  if(kind===2){
-   // Header text after the first NUL is a WinHelp macro, never article text.
-   const title=text.split('\0',1)[0];
-   current=title?{title,paragraphs:[],links:[],pictures:[]}:null;
-   if(current)topics.push(current);
-  }else if(current&&(kind===0x20||kind===0x23)){
-   // Each of the seven tables in this edition has a picture and a single
-   // text-bearing cell. Inline topic names share that cell's sentence.
-   const paragraph=helpDisplayText(records,at+21,text,kind===0x23,targets,bitmaps);
-   if(paragraph.text||paragraph.pictures.length){
-    for(const picture of paragraph.pictures)current.pictures.push({...picture,paragraph:current.paragraphs.length});
-    for(const link of paragraph.links)current.links.push({...link,paragraph:current.paragraphs.length});
-    current.paragraphs.push(paragraph.text);
-   }
-  }
-  position=records.getInt32(at+12,true);
- }
- return topics;
+ const row=bundle.manifest.files[helpKey],help=JSON.parse(new TextDecoder().decode(await bundle.file(helpKey))),source=help?.source?.hlp;
+ if(row.source?.disk!==ORIGINAL_HELP.name||help?.format!=='petz-help-v1'||source?.name!==ORIGINAL_HELP.name||source.size!==ORIGINAL_HELP.size||source.sha256!==ORIGINAL_HELP.sha256)
+  throw Error('The Help is not the one converted from the original Oddballz disk.');
+ return help;
 }
 
 const aboutBlocks=Array.from({length:8},(_,i)=>88+i);

@@ -71,7 +71,7 @@ const CSS = `
 .pet-editor .visual-context-menu hr{border:0;border-top:1px solid var(--line);margin:4px}
 .pet-editor #visual-gesture-hint{flex:1;min-width:160px;height:33px;line-height:16.5px;overflow:auto;color:var(--muted)}
 .pet-editor #visual-hover{font-size:11px;color:#286553;min-width:100px}
-.pet-editor .visual-camera{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:8px}
+.pet-editor .visual-camera{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:8px}
 .pet-editor .visual-camera label{font-size:11px;margin:0;display:flex;gap:6px;align-items:center}
 .pet-editor .visual-camera input[type=range]{min-width:0;width:100%}
 .pet-editor .visual-check,.pet-editor .card label.visual-check{display:flex;gap:6px;align-items:flex-start;font-size:11px}
@@ -148,7 +148,7 @@ const CSS = `
   .pet-editor #editor-tree{max-height:220px}.pet-editor #editor-text{height:320px}
   .pet-editor .editor-main{overflow:auto}
   .pet-editor .visual-workspace{display:flex;flex-direction:column}.pet-editor .visual-stage{height:auto;min-height:0}
-  .pet-editor .visual-viewport{flex:none;height:220px}
+  .pet-editor .visual-viewport{flex:none;height:220px}.pet-editor .visual-camera{grid-template-columns:repeat(2,minmax(0,1fr))}
   .pet-editor .visual-properties{max-height:60dvh}.pet-editor .visual-animation{flex-wrap:wrap;gap:5px}
   .pet-editor .visual-animation select{max-width:170px}
   .pet-editor .editor-validation{flex-wrap:wrap;gap:6px;position:sticky;bottom:0;z-index:3}

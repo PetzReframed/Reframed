@@ -222,7 +222,7 @@ const digest=body=>createHash('sha256').update(body).digest('hex');
 // forms: byte files that travel only as their JPEG XL form (browser-packet-form.js), the first 300 bytes (the BMP
 // row) taken out as a package; a test's keeper "unpacks" a package by copying it.
 const formOf=(body,length)=>{const u32=values=>Buffer.from(new Uint32Array(values).buffer);return Buffer.concat([Buffer.from([0x50,0x5a,0x4a,0x46,1,0,0,0]),u32([1,1]),u32([0,length,0]),u32([length]),body.subarray(length),body.subarray(0,length)]);};
-function bundleFixture({withHeads=true,forms=[],unproven=false,sharedReferences=false}={}){
+function bundleFixture({withHeads=true,withFileHead=withHeads,forms=[],unproven=false,sharedReferences=false}={}){
  const bodies=new Map(),requests=[],pattern=(length,seed)=>Buffer.from(Array.from({length},(_,i)=>(i*seed+seed)%251));
  const family=pattern(600,3),kitchen=pattern(900,7),songs=pattern(100,11),surface=kitchen.subarray(300,400),heads=Buffer.from(surface);
  const byteFiles=Object.entries({'Area/Family Room.env':family,'Area/Kitchen.env':kitchen,'Songz':songs,...(withHeads?{'@heads':heads}:{})}).map(([name,body])=>{
@@ -232,7 +232,7 @@ function bundleFixture({withHeads=true,forms=[],unproven=false,sharedReferences=
  const packets={family:{version:1,scope:'family',modules:[{container:'Area/Family Room.env',size:600,sha256:digest(family),resources:[row('BMP','FAMILYROOM','Area/Family Room.env',family,0,200)]}]},
   kitchen:{version:1,scope:'kitchen',modules:[{container:'Area/Kitchen.env',size:900,sha256:digest(kitchen),resources:[row('BMP','KITCHEN','Area/Kitchen.env',kitchen,0,300),row('SRF','KITCHEN','Area/Kitchen.env',kitchen,300,100)]}]},
   files:[{path:'C:/Petz/Resource/Area/Family Room.env',encoded:{$nativeBytes:['Area/Family Room.env',0,600]}},{path:'C:/Petz/Resource/Area/Kitchen.env',encoded:{$nativeBytes:['Area/Kitchen.env',0,900]}},{path:'C:/Petz/Resource/Songz/a.wav',encoded:{$nativeBytes:['Songz',0,100]}},
-   ...(withHeads?[{path:'C:/Petz/Resource/@heads/Area>Kitchen.env|SRF|KITCHEN',encoded:{$nativeBytes:['@heads',0,100]}},{path:'C:/Petz/Resource/@heads/Area>Kitchen.env|FILE|HEAD',encoded:kitchen.subarray(0,64).toString('base64')}]:[])]};
+   ...(withHeads?[{path:'C:/Petz/Resource/@heads/Area>Kitchen.env|SRF|KITCHEN',encoded:{$nativeBytes:['@heads',0,100]}},...(withFileHead?[{path:'C:/Petz/Resource/@heads/Area>Kitchen.env|FILE|HEAD',encoded:kitchen.subarray(0,64).toString('base64')}]:[])]:[])]};
  if(sharedReferences){
   const module=row('RAW','MODULE','Area/Kitchen.env',kitchen,0,kitchen.length);module.encoded.$nativeBytes.length=3; // shares the mounted file's unmarked range
   packets.kitchen.modules[0].resources.push(module,row('RAW','SURFACE','Area/Kitchen.env',kitchen,300,100),row('RAW','PICTURE','Area/Kitchen.env',kitchen,0,300));
@@ -492,6 +492,14 @@ test('rooms: the start leaves the other rooms out; their rows are deferred with 
 test('rooms: a bundle without head copies is loaded whole, as all',async()=>{
  const f=bundleFixture({withHeads:false}),{payload,assets}=await loadNativeApplicationAssets({delivery:'rooms',...f.options});
  assert.equal(assets,null);assert.equal(f.asked('Area/Kitchen.env'),1);assert.ok(payload.kitchen.modules[0].resources[0].encoded instanceof Uint8Array);assert.equal(payload.files.length,3);
+});
+
+// A room's mounted file whose head copy is missing cannot be deferred: the start loads every file, as all, and the
+// failed plan is an error the game recovered from (the page's calm report window), named by where it was caught.
+test('rooms: a plan that cannot defer a room loads every file instead and reports the error the game recovered from',async()=>{
+ const f=bundleFixture({withFileHead:false}),reported=[],{payload,assets}=await loadNativeApplicationAssets({delivery:'rooms',...f.options,onRecoveredError:(error,where)=>reported.push([error,where])});
+ assert.equal(assets,null);assert.equal(f.asked('Area/Kitchen.env'),1);assert.deepEqual(payload.kitchen.modules[0].resources[0].encoded,new Uint8Array(f.kitchen.subarray(0,300)));
+ assert.equal(reported.length,1);assert.match(reported[0][0].message,/cannot defer the file .*Kitchen\.env without its head/);assert.equal(reported[0][1],'asset deferral plan');
 });
 
 test('room delivery excludes only deferred forms from startup file and byte counts',async()=>{

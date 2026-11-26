@@ -19,7 +19,8 @@ function el(doc,tag){
   get classList(){return{add:()=>{}};}};
  return node;
 }
-function scene({grow=true,minimum=null}={}){
+// resize(win, width, height) and allowed(), when given, are the grip's own options.
+function scene({grow=true,minimum=null,resize=null,allowed=undefined}={}){
  const doc={adoptedStyleSheets:[],defaultView:{getComputedStyle:e=>e.computed??{},addEventListener(){},removeEventListener(){}}};doc.createElement=tag=>el(doc,tag);
  const area={width:1000,height:700},game=el(doc,'div'),win=el(doc,'section'),body=el(doc,'div'),list=el(doc,'div'),footer=el(doc,'div');
  game.appendChild(win);win.appendChild(body);if(grow)body.appendChild(list);body.appendChild(footer);
@@ -33,7 +34,7 @@ function scene({grow=true,minimum=null}={}){
  const listHeight=()=>px(list.style.height)||100,other=grow?125:225; //the content above the footer: the window opens full
  Object.defineProperty(list,'offsetHeight',{get:listHeight});
  footer.getBoundingClientRect=()=>{const b=body.getBoundingClientRect(),top=b.top+7+other+(grow?listHeight():0)+px(footer.style.marginTop);return{top,bottom:top+23};};
- const grip=browserWindowGrip(win,{area:()=>game,minimum});
+ const grip=browserWindowGrip(win,{area:()=>game,minimum,resize:resize&&((width,height)=>resize(win,width,height)),allowed});
  const drag=(dx,dy,{button=0,id=1}={})=>{grip.fire('pointerdown',{button,pointerId:id,isPrimary:true,clientX:500,clientY:400});grip.fire('pointermove',{pointerId:id,clientX:500+dx,clientY:400+dy});grip.fire('pointerup',{pointerId:id});};
  const corner=()=>{const r=win.getBoundingClientRect();return[r.left,r.top];};
  return{doc,win,body,list,footer,grip,drag,corner,size:()=>[win.offsetWidth,win.offsetHeight]};
@@ -81,6 +82,22 @@ test('only the primary button\'s own pointer drags, until it is released',()=>{
  f.grip.fire('pointermove',{pointerId:8,clientX:90,clientY:90});assert.deepEqual(f.size(),[480,300],'another pointer');
  f.grip.fire('pointermove',{pointerId:7,clientX:20,clientY:10});assert.deepEqual(f.size(),[500,310]);
  f.grip.fire('lostpointercapture',{pointerId:7});f.grip.fire('pointermove',{pointerId:7,clientX:90,clientY:90});assert.deepEqual(f.size(),[500,310],'ended');
+});
+
+test('a port addition in a template window\'s bottom row keeps its distance from the bottom edge',()=>{
+ // A port button standing in the bottom row of a window laid out from a template (the Welcome page's Discord button).
+ const f=scene({grow:false}),row=el(f.doc,'a');row.dataset.windowBottom='true';row.style.top='250px';f.win.appendChild(row);
+ f.drag(0,80);assert.equal(row.style.top,'330px');assert.equal(row.dataset.windowTop,'250','its top is kept from the first press');
+ f.drag(0,-80);assert.equal(row.style.top,'250px');
+});
+
+test('resize() gives the window its size instead of its style, the marked elements following; allowed() can refuse a press',()=>{
+ // A template window or a native dialog sizes itself (its controls, its window rectangle).
+ const sizes=[],f=scene({resize:(win,width,height)=>{sizes.push([width,height]);Object.assign(win.style,{width:width+'px',height:height+'px'});}});
+ f.drag(100,80);assert.deepEqual(sizes,[[580,380]]);assert.deepEqual(f.size(),[580,380]);assert.equal(f.list.style.height,'180px');assert.deepEqual(f.corner(),[260,200]);
+ // A native dialog that takes no input (a dialog above it, its own command running) refuses the press.
+ const g=scene({allowed:()=>false}),down=g.grip.fire('pointerdown',{button:0,pointerId:3,isPrimary:true,clientX:0,clientY:0});
+ assert.equal(down.prevented,undefined);assert.equal(g.grip.captured,null);g.grip.fire('pointermove',{pointerId:3,clientX:100,clientY:100});assert.deepEqual(g.size(),[480,300]);
 });
 
 test('a window\'s offset is read from its translate',()=>{

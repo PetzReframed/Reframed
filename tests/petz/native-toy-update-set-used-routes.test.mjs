@@ -15,6 +15,7 @@ import {createNativeAdoptionStarterToyConstruction} from '../../web/petz/native-
 import {createNativeGarmentFactory} from '../../web/petz/native-garment-factory.js';
 import {NATIVE_GARMENT_RESOURCE_INVENTORY} from '../../web/petz/native-garment-resource-inventory.js';
 import {nativeGarmentKind} from '../../web/petz/native-garment-sprite.js';
+import {createNativePetStateToss} from '../../web/petz/native-pet-state-toss.js';
 
 // Sprite_Cloc (EXE 5ad5ac) and its six modules (Bird Feeder, Cuckoo Clock, Art Deco Clock, School Clock, Cat and Paw
 // Night Light), the five Sprite_Pict modules, Sprite_Dirt and Sprite_Clot_More (every More garment) keep
@@ -88,4 +89,28 @@ test('every factory-published toy and adoption ball reaches its own +274 through
  assert.ok(rows.length>=180,`walked ${rows.length} constructed sprites`);
  assert.deepEqual(rows.filter(([,r])=>r.startsWith('UNROUTED')).map(r=>r.join(': ')),[]);
  for(const name of CLOC_PICT)assert.deepEqual(rows.find(([l])=>l===`Toyz/${name}.toy#0`),[`Toyz/${name}.toy#0`,'done'],name);
+});
+
+const STARTERS=[['bone','Bone'],['bone','Fish Bone'],['stick','Stick'],['stick','Driftwood'],['milk','Milk Bottle'],['tug','Tug Toy'],['autoroll','Auto-Rolling Ball']];
+test('State 81 hands a caught toy of every ball module and every starter toy its own +274',()=>{
+ // A dog that catches a toy in State 81 (4fb5d0) calls the toy's +274 through the toss states' own router. It used to
+ // know only the Family Room toys, the Boxes and the Mouse, so a dog catching the Tennis Ball stopped the game at
+ // invokeUnknownNativeTossStateVirtual. Each class reaches its body in the toy router (a body that needs resources
+ // this fixture does not load has been reached, which is all the walk checks).
+ const t=toys();createNativeSharedWorldRouting(t.world,t.heap).install();
+ const UNROUTED=Symbol('unrouted'),unrouted=hook=>(a,tb,slot)=>{throw Object.assign(Error(`${hook} +${slot.toString(16)}`),{unrouted:UNROUTED});};
+ t.world.invokeUnknownNativeToyUpdateVirtual=unrouted('toy update');t.world.invokeUnknownNativeTossStateVirtual=unrouted('toss state');
+ const toss=createNativePetStateToss(t.world),balls=createNativeAdoptionBallConstruction(t.world),starters=createNativeAdoptionStarterToyConstruction(t.world),rows=[],made=new Map();
+ const run=(label,toy)=>{made.set(label,toy);try{toss.invoke(toy,toy.execution.field0,0x274,t.pet);rows.push([label,'done']);}catch(e){rows.push([label,e.unrouted===UNROUTED?'UNROUTED '+e.message:'reached']);}};
+ const module=name=>{const m=NATIVE_TOY_RESOURCE_INVENTORY.find(x=>x.container===`Toyz/${name}.toy`);assert.ok(m,name);return m;};
+ for(const [kind,names] of ALL_BALLS)for(const name of names){
+  let actor=null;for(const size of SIZES){try{actor=balls.construct(t.world.allocateNativePetConstruction(size),kind,module(name));break;}catch{}}
+  assert.ok(actor,`${name} constructs`);run(name,actor);
+ }
+ for(const [kind,name] of STARTERS)run(name,starters.construct(t.world.allocateNativePetConstruction(kind==='autoroll'?0x3d1c:0x3cb4),kind,module(name)));
+ assert.deepEqual(rows.filter(([,r])=>r.startsWith('UNROUTED')).map(r=>r.join(': ')),[]);
+ // AlpoSprite::SetUsed 4a88f0 with no UsedA strip lets go to the catcher: +220(0, catcher) leaves it pending.
+ for(const name of ['Tennis Ball','Soccer Ball','Green Flying Disk','Bone','Stick','Auto-Rolling Ball']){
+  assert.deepEqual(rows.find(([l])=>l===name),[name,'done'],name);assert.equal(made.get(name).execution.field3c4c.fieldc,t.pet,name);
+ }
 });

@@ -1,4 +1,5 @@
 """Opt-in food export: real packaging logic, tiny in-memory inputs, no original assets."""
+import base64
 from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from hashlib import sha256
 import json
@@ -329,23 +330,38 @@ class FoodBundleTests(unittest.TestCase):
         self.assertEqual({path.name for path in written}, named | {'manifest.json'})
         self.assertLess(len(named), len({row['file'] for row in plain['files'].values()}) // 2)
 
-    def test_help_exports_the_authenticated_disk_file_only_for_the_prepared_playpen(self):
-        path = 'help/ODDZHELP.HLP'
+    def test_help_exports_the_converted_disk_file_only_for_the_prepared_playpen(self):
+        # The bundle's Help is the help file converted (server/oddballz/help.py, a stand-in here), each picture the
+        # package of the tree's JPEG XL picture of it; the help file itself does not travel.
+        path, item, jxl, bitmap = 'help/ODDZHELP.HLP', 'help/oddballz-help.json', b'jxl stream', b'BM help picture'
         fixture = self.fixture(transforms=True)
         tree, out, contents, written, _ = fixture
         data = b'private test help bytes'
+        picture = dict(name='bm0', file='help/pictures/bm0.jxl', size=len(bitmap), sha256=sha256(bitmap).hexdigest(), picture={'recipe': 1})
         index = json.loads(contents[tree / 'index.json'])
         index['files'].append(dict(tree=path, install='ODDZHELP.HLP', source={'disk':'ODDZHELP.HLP'},
-                                   size=len(data), sha256=sha256(data).hexdigest()))
+                                   size=len(data), sha256=sha256(data).hexdigest(), pictures=[picture]))
         contents[tree / 'index.json'] = json.dumps(index).encode()
         contents[tree / path] = data
-        self.assertNotIn(path, self.export(fixture)['files'])
-        row = self.export(fixture, include_food=True)['files'][path]
-        self.assertEqual(row['source'], {'disk':'ODDZHELP.HLP'})
-        self.assertEqual(written[out / row['file']], data)
-        contents[tree / path] = data[::-1]
-        with self.assertRaisesRegex(TreeError, 'original Oddballz Help file bytes'):
-            self.export(fixture, include_food=True)
+        contents[tree / picture['file']] = jxl
+        shown = {'name': 'bm0', 'width': 1, 'height': 1, 'mime': 'image/bmp'}
+        converted = lambda hlp: {'format': 'petz-help-v1', 'source': {'hlp': {'name': 'ODDZHELP.HLP', 'size': len(hlp)}}, 'topics': [],
+                                 'bitmaps': [{**shown, 'data': base64.b64encode(bitmap).decode()}]}
+        with patch('tools.oddballz.assets.bundle.convert_oddballz_help', side_effect=converted):
+            self.assertNotIn(item, self.export(fixture)['files'])
+            files = self.export(fixture, include_food=True)['files']
+            self.assertNotIn(path, files)
+            self.assertEqual(files[item]['source'], {'disk':'ODDZHELP.HLP'})
+            sent = json.loads(written[out / files[item]['file']])
+            self.assertEqual(sent['bitmaps'], [{**shown, 'jxl': base64.b64encode(b'packed:' + jxl).decode()}])
+            # A picture the tree does not hold stops the bundle and names the command that stores it.
+            del contents[tree / picture['file']]
+            with self.assertRaisesRegex(TreeError, 'tools.oddballz.assets pictures'):
+                self.export(fixture, include_food=True)
+            contents[tree / picture['file']] = jxl
+            contents[tree / path] = data[::-1]
+            with self.assertRaisesRegex(TreeError, 'original Oddballz Help file bytes'):
+                self.export(fixture, include_food=True)
 
     def test_popup_help_exports_the_shared_egg_block_and_three_program_blocks_only_for_the_prepared_playpen(self):
         fixture = self.fixture(transforms=True)

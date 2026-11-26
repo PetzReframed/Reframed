@@ -22,6 +22,8 @@ a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
    stand in (Sound Options, the gallery) cover the game without being seen: a press beside the panel goes through to
    the playpen. */
 dialog[open]{z-index:var(--odd-layer,2)!important}
+/* The Help (help.js, the viewer both games share) takes its place in the same order, under the menus. */
+[data-help-viewer]{z-index:var(--odd-layer,2)!important}
 dialog:not([data-native-dialog-id]){position:fixed;inset:0;margin:auto;height:fit-content}
 #oddballz-photos,[data-browser-options],[data-jukebox]{pointer-events:none}
 #oddballz-photos>p,#oddballz-photos>button,[data-browser-options]>*,[data-jukebox]>*{pointer-events:auto}
@@ -31,20 +33,6 @@ dialog:not([data-native-dialog-id]){position:fixed;inset:0;margin:auto;height:fi
 .startup-order-note{display:none}
 #oddballz-startup-dialog:has([data-page="2005"]) .startup-order-note{display:block}
 #demo-egg-message p{margin:0 0 13px}
-#oddballz-help-dialog{position:fixed;inset:3rem .5rem auto auto;margin:0;z-index:2;max-width:min(38rem,calc(100vw - 1rem));max-height:calc(100dvh - 4rem);overflow:auto}
-#oddballz-help-topic{max-width:100%}
-#oddballz-help-article{max-height:55dvh;overflow:auto;white-space:pre-wrap}
-#oddballz-help-article a{color:inherit;text-decoration:underline}
-#oddballz-help-article button{font:inherit;padding:0;border:0;color:inherit;background:transparent;text-decoration:underline dotted;cursor:pointer}
-.odd-help-picture{position:relative;display:inline-block;max-width:100%;vertical-align:middle;line-height:0}
-.odd-help-picture[data-align=left]{float:left;max-width:calc(100% - .4rem);margin-right:.4rem}
-.odd-help-picture[data-align=right]{float:right;max-width:calc(100% - .4rem);margin-left:.4rem}
-.odd-help-picture canvas{position:static;max-width:100%;height:auto;touch-action:auto}
-.odd-help-picture .odd-help-hotspot{position:absolute;display:block;margin:0;padding:0;border:0;background:transparent;cursor:pointer}
-.odd-help-picture .odd-help-hotspot:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
-#oddballz-help-popup{position:absolute;bottom:2.5rem;left:.5rem;right:.5rem;background:Canvas;color:CanvasText;border:1px solid currentColor;padding:.65rem;box-shadow:0 2px 6px #0006}
-#oddballz-help-popup h3{margin:0 0 .4rem}
-#oddballz-help-popup-text{max-height:36dvh;overflow:auto;white-space:pre-wrap}
 p:empty{display:none}
 #oddballz-stage{position:relative;flex:1;min-height:0;overflow:hidden}
 img,canvas{image-rendering:pixelated}

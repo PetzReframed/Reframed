@@ -1,9 +1,9 @@
 # Oddballz assets
 
 Every file of the original Oddballz (PF.Magic, 1996) that the port uses, as files you can open: pictures, sounds,
-text and data, in folders named for what they are. `python -m tools.oddballz_assets build` makes the original files
-from them again, byte for byte, in `build/resources/oddballz/` (which Git ignores); `python -m tools.oddballz_assets
-verify` proves it. Full description: Petz5Reframed-Docs `oddballz.md`.
+text and data, in folders named for what they are. `python -m tools.oddballz.assets build` makes the original files
+from them again, byte for byte, in `build/resources/oddballz/` (which Git ignores); `python -m tools.oddballz.assets
+verify` proves it. Full description: `docs/oddballz/README.md`.
 
 | Folder | What it holds |
 | --- | --- |
@@ -14,7 +14,7 @@ verify` proves it. Full description: Petz5Reframed-Docs `oddballz.md`.
 | `sounds/base/`, `sounds/retail/` | The sound libraries (`ODDZSND.DLL`, `ODDZSNDX.DLL`) |
 | `eggs/<NAME>/odd/`, `eggs/<NAME>/odx/` | One creature: its egg (`.ODD`) and the egg's extension (`.ODX`); seven from the disk, six from downloadable eggs |
 | `eggs/<NAME>/espinfo.inf` | A downloadable egg's package line, byte for byte |
-| `playpens/`, `textures/`, `songs/`, `help/`, `text/` | Plain files: playpen backgrounds, textures, songs, the help file, the README |
+| `playpens/`, `textures/`, `songs/`, `help/`, `text/` | Plain files: playpen backgrounds, textures, songs, the help file (its pictures in `help/pictures/`), the README |
 
 A folder with a `module.json` is one original module: its resources are in one folder per kind, `ne/` holds the
 parts that are not resources (headers, the small code and data segments of a resource library) and `module.json`
@@ -29,7 +29,7 @@ Pictures are JPEG XL files (`.jxl`), lossless. The build rebuilds each Windows b
 and the recipe kept in the record that describes the file (`"picture"` in `module.json`, or in `index.json` for a
 plain file) and checks it against the recorded SHA-256.
 
-`python -m tools.oddballz_assets extract --disk-dir <disk folder> --esp-dir <folder of .esp files>` writes this tree
+`python -m tools.oddballz.assets extract --disk-dir <disk folder> --esp-dir <folder of .esp files>` writes this tree
 again from the disk and the downloadable eggs.
 
 ## File formats
@@ -43,7 +43,7 @@ again from the disk and the downloadable eggs.
 - `state names`: state names/<id>.json: state-name tables of the state machines (STBL), names in state order.
 - `text`: text/<NAME>.tag, .inf, .def, .stb, .txt, .sdb, .rdb, .out: text resources byte for byte (egg tags, info pages and forms, tip strings, sound lists, brain tables, the palette listing).
 - `lnz`: lnz/<NAME>.lnz, .clz: ballz/linez definitions of pets and hosts (LNZ) and garments (CLZ), text byte for byte.
-- `scripts`: scripts/<NAME>.scp: compiled behaviour script libraries (SCP), binary, byte for byte (decoder: petz/scp.py).
+- `scripts`: scripts/<NAME>.scp: compiled behaviour script libraries (SCP), binary, byte for byte (decoder: server/petz/scp.py).
 - `animations`: animations/<NAME>.bhd, .bdt: ballz animation headers (BHD) and frame data (BDT), binary, byte for byte.
 - `palettes`: palettes/<id>.json: the program's palettes (PALT), colours as #rrggbb in palette order.
 - `bitmaps`: bitmaps/<NAME>.jxl, <id>.jxl: bitmaps, each stored as a JPEG XL picture that rebuilds its .bmp file. A BMP resource is that .bmp; an RT_BITMAP resource is the .bmp without the 14-byte file header.

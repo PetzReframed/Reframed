@@ -8,6 +8,6 @@ python -m tools.oddballz.assets verify [--disk-dir PATH] [--esp-dir PATH]
                                                    disk and the downloadable eggs, every byte against them)
 
 The disk folder defaults to ODDBALLZ_DISK_DIR, the folder of downloadable eggs (.esp files) to ODDBALLZ_ESP_DIR. Both
-are only read. Layout and formats: Petz5Reframed-Docs/oddballz/README.md.
+are only read. Layout and formats: docs/oddballz/README.md.
 The same idea as tools.petz.assets for Petz 5, whose picture storage and byte-for-byte kinds are used as they are.
 """

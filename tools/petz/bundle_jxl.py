@@ -292,7 +292,7 @@ def help_pictures(packet: bytes, tree: Path) -> bytes:
     """The help packet (server/petz/native_help_resources.py) as shipped: each picture's BMP ("data", base64) gives way to the
     package of the tree's picture recorded for it ("jxl", base64; tools/petz/assets/pictures.py help_records, which
     python -m tools.petz.assets pictures stores with libjxl's cjxl), checked to rebuild that BMP exactly with the vendored
-    decoder. The help viewer rebuilds the BMP in memory (web/petz/browser-help-viewer.js). A picture the tree does not hold
+    decoder. The help viewer rebuilds the BMP in memory (web/shared/browser-help-viewer.js). A picture the tree does not hold
     stops the build."""
     import base64
     from tools.petz.assets.pictures import help_records, unpack

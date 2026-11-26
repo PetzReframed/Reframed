@@ -79,6 +79,8 @@ export function introWelcomeSizeLayout(template,width=INTRO_WELCOME_EXTRA_WIDTH,
 // own, INTRO_CHANGE_MARKS), in the page's own text style, in a box as
 // wide as the client less 16 pixels on each side, with the dialog's classic scroll bar at its right edge: the wheel, the
 // bar's arrows and thumb, the keyboard (the box takes the focus) and touch scroll it, and it never grows the dialog.
+// When the window is made taller by its size grip (browser-window-resize.js), the box takes the added height
+// (data-window-grow) and the port's buttons stay in the bottom row with the dialog's own (data-window-bottom).
 // games: only in a deployment with the game chooser on (introGamesAddress), a Games push button after Discord, an
 // ordinary link to the chooser's page that opens in this tab; without it the page has no such button.
 export const INTRO_DISCORD_URL='https://discord.gg/6YS8SAqZsV';
@@ -93,10 +95,11 @@ export function createIntroWelcomeExtension(doc,{page=null,files=null,games=null
  panel.dataset.nativeDialogClient='true';panel.dataset.introWelcome='true';panel.dataset.introLogoScale=String(page?.pictures?.length?INTRO_WELCOME_LOGO_SCALE:1);
  Object.assign(panel.style,{position:'absolute',inset:'0',pointerEvents:'none'});
  const push={position:'absolute',pointerEvents:'auto',display:'flex',alignItems:'center',justifyContent:'center',textDecoration:'none',whiteSpace:'nowrap'};
+ for(const node of [link,button,chooser].filter(Boolean))node.dataset.windowBottom='true';
  link.href=INTRO_DISCORD_URL;link.target='_blank';link.rel='noopener noreferrer';link.className='nd-push';link.dataset.introDiscord='true';link.textContent=i18n.t('action.discord');Object.assign(link.style,push);
  if(chooser){chooser.href=games;chooser.className='nd-push';chooser.dataset.introGames='true';chooser.textContent=i18n.t('intro.games');Object.assign(chooser.style,push);}
  if(button){button.type='button';button.className='nd-push';button.dataset.introFiles='true';button.textContent=i18n.t('intro.files');Object.assign(button.style,push);button.addEventListener('click',()=>{if(files.allowed())files.open();});}
- notes.dataset.introChangelog='true';notes.className='nd-scroll';notes.tabIndex=0;
+ notes.dataset.introChangelog='true';notes.dataset.windowGrow='true';notes.className='nd-scroll';notes.tabIndex=0;
  Object.assign(notes.style,{position:'absolute',boxSizing:'border-box',pointerEvents:'auto',overflowX:'hidden',overflowY:'scroll',touchAction:'pan-y',overscrollBehavior:'contain',paddingRight:'4px',outline:'none'});
  const line=(text,parent,style={})=>{const row=doc.createElement('div');row.textContent=text;Object.assign(row.style,{whiteSpace:'pre-wrap',overflowWrap:'anywhere',...style});parent.appendChild(row);rows++;return row;};
  for(const text of page?.paragraphs??[])line(text,notes,{marginBottom:'4px'});

@@ -389,8 +389,10 @@ export function createNativeAssetStore({mode,plan,index,heads=new Map(),bundle=n
  return store;
 }
 // The start's payload and, unless the delivery is 'all' with no JPEG XL form (or the bundle cannot be loaded on
-// demand), its asset store.
-export async function loadNativeApplicationAssets({delivery='all',onStatus,startupSignal,...options}={}){
+// demand), its asset store. A plan that cannot defer the other rooms' rows (deferNativeAssetRows) loads every file
+// instead and gives no store: an error the game recovers from, passed to onRecoveredError(error, where) (port
+// addition: the page's calm report window), or to the console without one.
+export async function loadNativeApplicationAssets({delivery='all',onStatus,onRecoveredError=null,startupSignal,...options}={}){
  if(!NATIVE_ASSET_DELIVERY.includes(delivery))throw Error('Invalid asset delivery setting.');
  // Own this transport through confirmed store disposal, without aborting the caller's signal.
  let ownedStore=null;
@@ -417,7 +419,7 @@ export async function loadNativeApplicationAssets({delivery='all',onStatus,start
  }
  await Promise.all([bundle.loadModules(start),ahead.length?bundle.prefetch(ahead,{hold:true}):undefined]);bundle.attach(payload);for(const row of heads.values())bundle.attach(row);
  let pending;
- try{pending=deferNativeAssetRows(payload,heads,plan,bundle.discard);}catch(error){console.warn(error);await everything();if(transport.signal.aborted)throw transport.signal.reason;return{payload,assets:null};}
+ try{pending=deferNativeAssetRows(payload,heads,plan,bundle.discard);}catch(error){if(onRecoveredError)onRecoveredError(error,'asset deferral plan');else console.warn(error);await everything();if(transport.signal.aborted)throw transport.signal.reason;return{payload,assets:null};}
  if(transport.signal.aborted)throw transport.signal.reason;
  const assets=ownedStore=createNativeAssetStore({mode:delivery,plan,index,heads,bundle,pending,present:start,base,disposeBundle,...(options.cryptoImpl?{cryptoImpl:options.cryptoImpl}:{}),...(options.cacheStorage!==undefined?{cacheStorage:options.cacheStorage}:{}),...(options.clock?{clock:options.clock}:{}),...(typeof onStatus==='function'?{onStatus}:{})});
  retained=true;return{payload,assets};

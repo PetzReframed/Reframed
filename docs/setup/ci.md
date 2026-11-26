@@ -1,0 +1,567 @@
+# Game builds and Mods validation
+
+[Documentation](../README.md) | [Set-up and deployment](README.md)
+
+The main game repository separates asset-free source checks from the trusted
+production container build. **Game build and Docker publish** runs source gates,
+then calls `game-container.yml` to build, validate and publish one private image
+with approved prepared runtime assets, then [posts unannounced
+changelog entries to Discord](#changelog-on-discord). **Approved original-assets runtime smoke**
+remains an optional independent manual deployment check. None deploys a public site.
+
+## Source build artifact
+
+The held-form cancellation test synchronizes with actual cache-write entry and
+uses timeout cleanup; its former fixed event-loop turn count failed on hosted
+Linux. The 142-case loader/store component group passes locally on Node 24.22.3,
+including a deliberately delayed checksum. This is a fixture correction, not a
+hosted build result. See [evidence](../petz/testing/resource-lifetime.md#loader-cache-write-synchronization).
+Oddballz player notes remain deferred until completion; its isolated web/asset
+paths are exempt from note coverage, while shared chooser and Petz paths remain
+gated. Component checks and incomplete integration remain in technical docs.
+
+The import guard passes locally with both workflow commands.
+It previously failed before importing anything because it required exactly one
+command. Both committed SIMD/scalar WASM binaries also reproduce byte for byte;
+13 focused kernel/loader tests pass, including the JavaScript fallback. These
+checks do not establish a hosted workflow or Docker publication result.
+
+[game-build.yml](../../.github/workflows/game-build.yml) runs on main-branch pushes, `v*` tag pushes, pull requests and manual dispatch. The Linux job uses Python 3.15 (the project's version, the same as the image's base) and the npm lockfile; its Node version is the one the workflow file names. Before the Python gates it installs pinned `playwright==1.65.2` and `pefile==2024.8.26`. Diagnostic unit tests use the real Playwright error type; source helpers import the PE parser without requiring original binaries. These source-only checks require neither an installed original game nor prepared game assets, and do not download or launch a browser. `tests.shared.test_asset_free_imports` reads every `python -m unittest` command in the workflow and loads its module, class and method selections in a fresh subprocess without executing the tests. Import failures remain fatal. The subprocess rejects reads of original game files and the exact `.env` basename, including attempted reads caught by imported code; it proves these restrictions before loading the workflow selections. It rebuilds both WASM variants and verifies their bytes against the committed binaries, checks the vendored fflate source/license, runs selected asset-independent unit tests, including music-pack storage, schema consistency, archive bounds and unchanged player backups, compiles the optional release copy, and validates the app-only Compose configuration and builds Docker's asset-free intermediate `runtime` target for CI only. Your external Nginx and TLS configuration are not part of that build.
+
+A hosted source gate exposed three failures, repaired locally:
+`tests/petz/browser-photo-encoding.test.mjs` now runs its independent Windows
+PowerShell/System.Drawing decoder only on Windows, while a new portable test
+retains PNG/GIF DIB orientation, deterministic encoding, odd-stride,
+full-palette and truecolour coverage on every platform. The Windows decoder
+remains the independent pixel oracle; the portable case does not replace that
+proof. `tests/petz/native-application-jxl.test.mjs` now waits for the observable
+asynchronous event instead of assuming a fixed number of event-loop turns;
+the focused JXL-related run passes 67 tests. Game Speed's early-timer clock
+drift is fixed and its component tests pass 30 cases, including a deterministic
+integer-delay regression and a real-timer elapsed-time budget (see
+[Game speed](../petz/performance/presentation.md#game-speed)). The five affected suites then passed
+104 tests, with no skips or failures, using portable Node 24.22.3 and the same
+two-file concurrency in an asset-free Windows snapshot. The release compiler,
+its current-build check and 19 release/changelog tests also passed.
+
+The exact 408-file Node gate was attempted in that snapshot but reached its
+20-minute limit under heavy host contention: 1,075 passing assertion lines,
+four asset-dependent skips and no reported failures before termination. This
+is incomplete validation, not a full gate pass. No test subprocesses remained.
+These local results do not establish a successful Linux hosted gate, Docker
+build or image publication.
+
+A Node test joins that list only after it passes in a copy of what the job checks out (`web`, `petz`, `tools`, `tests`, `wasm`, `deploy`, `oddballz`, `.github` and the root files, with `node_modules`), without `resources/petz/`, `build/` or an original installation, with `PETZ_GAME_DIR` unset as in CI and every file read or import outside the copy refused. The whole list, at 84 files after `native-pig-rooting-natural-prepare.mjs`, ran there under Node 26 with 673 tests: 652 passed and 21 skipped (they need the original game), with no refused access. Tests that skip every case without the original game are left out of the list. Then `tests/petz/native-plan-ss-bring-prop.test.mjs` (9 tests) and `tests/petz/browser-picture-backup.test.mjs` (8) passed there the same way, with no refused access, and joined the list; the second took 350 s on a busy Windows machine, 327 of them in its case of 1,000 pictures, each packed as it is restored. Next `tests/petz/browser-intro-pages.test.mjs` (15 tests, the Welcome page's changelog, buttons and history box) passed there too and joined it (87 files). Then the four asset-free tests of the [pose drawing worker](../petz/engine/worker-runtime.md#pose-drawing-worker) (`tests/petz/browser-ballz-pose-link.test.mjs`, `tests/petz/browser-ballz-pose-drawer.test.mjs`, `tests/petz/browser-frame-presenter-poses.test.mjs` and `tests/petz/native-runtime-memory-replica-options.test.mjs`, 21 tests) passed there with no refused access and joined it, and the whole list as it then stood, 89 files, ran there with 730 tests: 709 passed and 21 skipped, with no refused access. The Python unit list is checked the same way, with an audit hook refusing file access outside the copy: its 50 modules ran 324 tests there, 316 passing and 8 skipped, once the synthetic web root of `tests.shared.test_production_image_inputs` also held the picture keeper's worker and the JPEG XL codec files that the release compiler now takes. On Windows its brotli step failed now and then (`EPERM` renaming a temporary file) because the fixture's four WebAssembly stubs are equal files and were written to one name at once; `tools/shared/http_brotli.mjs` now writes such a representation once. `tests.test_release_changelog` (8 tests, [changelog release](#dated-player-changelog)) joined the Python list: it passes in a copy holding only the script, the `tests` package, the two changelog files and the workflow files. A test of that list that provokes a failure on purpose takes the lines the failure writes (`assertLogs` for the server's warnings and errors, the standard output for a script's result line) and asserts them, so that the run prints its dots and what really failed: the catalog that cannot be materialized, the refused packet and help requests of `deploy.test_cache` and `deploy.test_http_compression`, the reports a folder refuses, the watchdog's result line and the Arabia diagnostics' fallback report. The 51 modules then ran 341 tests in one process on Windows with the assets present (334 passing, 7 skipped), printing nothing else but six progress lines of the Node brotli tool in `tests.shared.test_prepare_http_compression`; this was not run in the asset-free copy, and no hosted run is recorded. After the pose drawing worker, the voice delivery, the Picture Gallery and their test repairs, both lists as the workflow held them ran again in such a copy of the working tree, made twice (the second time with the pending changelog released in the copy, as the job's first step does): the Node list, 89 files after the prepare step, 730 tests, 709 passing and 21 skipped, in 140 s and 137 s under Node 26 on Windows; the Python list, its 51 modules in one process, 352 tests, 344 passing and 8 skipped, in 299 s and 363 s under Python 3.11. No access outside the copy was refused in either; the Python guard lets through the installed packages of the virtual environment, which stand for the workflow's `pip install`. No hosted run was made, and the workflow uses Node 24 and Python 3.12 on Linux. Every test file outside the two lists was also run alone in that copy with a 30 s limit, three at a time on a machine at full load. Of 1,698 other Node files, 1,352 pass there in under 10 s with no refused access, 83 pass but take longer, 139 skip every case, 123 fail (87 for the game's files, 27 for the sibling editor checkout, 9 for local scratch files), and one, `tests/petz/browser-frame-producer.test.mjs`, passes alone but failed once in a run with the others because it measures real time against a drawing budget. Of 1,182 other Python modules, 123 pass in under 10 s, 11 pass but take longer, 844 skip every case and 204 fail (174 for the game's files, 15 start a program from the checkout's own `.venv`, 9 import a sibling test file by its bare name, 1 needs a local scratch file, and 5 failed in the working tree with the game's files too). `tests.petz.test_assets_source` and `tests.petz.test_native_pet_food_selection` are among those that skip every case, so they would test nothing in the job. None was added to the workflow by that survey. Fitting is per file: the job has a 20-minute limit, a hosted runner runs one to three test files at a time, and the 1,352 Node files took about 6,070 s one after another on that machine. As a trial, in the copy only, the lists were lengthened by 303 of the fitting Node files (those that had gone stale unnoticed, the ones under 1 s and the other `browser-*` ones) and by the 123 Python modules: 392 Node files ran 2,801 tests, 2,749 passing and 52 skipped, in 184 s and 190 s four at a time, and 174 Python modules ran 1,672 tests, 1,117 passing and 555 skipped, in 307 s, with `tests.shared.test_asset_free_imports` passing for the longer list. `tests/petz/browser-voice-engine-store.test.mjs` (14 tests: the browser's store of the Voice Commands Engine and the voice controller, with a stand-in Cache Storage, server and worker) passed in such a copy with no refused access and joined the Node list; the Python modules its change touched that are on the list (`deploy.test_http_compression`, `deploy.test_compression`, `tests.shared.test_prepare_http_compression`, `tests.petz.test_runtime_assets`, `tests.petz.test_server_runtime_assets`, `tests.shared.test_production_image_inputs`, with `deploy.test_server`, `deploy.test_cache`, `deploy.test_web_releases`, `deploy.test_container_readiness` and `tests.shared.test_asset_free_imports`) ran 124 tests there, 122 passing and 2 skipped, with no refused access.
+
+### What the two lists hold
+
+The Node line runs `node --test --test-concurrency=2` over 404 files after the prepare step: two files at a time, whatever the runner's processors. The Python line runs 66 modules in one `python -m unittest`. The job's sparse checkout also takes `oddballz`, the Oddballz package. The lists grew in three steps:
+
+1. First, by the tests the survey showed to cost next to nothing (8 Node files and 5 Python modules, below).
+2. Then by the 296 Node files the survey's trial had held for time (`browser-*` tests and tests under 1 s), with `--test-concurrency=2` added to the Node line, and by the four Oddballz modules `tests.oddballz.test_oddballz_installshield`, `tests.oddballz.test_oddballz_ne`, `tests.oddballz.test_oddballz_formats` and `tests.oddballz.test_oddballz_assets_pipeline`, with `oddballz` added to the sparse checkout. `tests.oddballz.test_oddballz_assets_pipeline` now also holds two tests of the extra eggs that were downloads.
+3. Last, by 5 Node files and 5 Python modules: `tests/shared/game-chooser.test.mjs`, `tests/oddballz/oddballz-shell.test.mjs`, `tests/oddballz/oddballz-playpen.test.mjs` (5 of its 16 tests skip without the Oddballz bundle), `tests/petz/browser-local-files-reopen.test.mjs` and `tests/petz/browser-frame-producer-pose-worker.test.mjs` (its waits no longer depend on real time); `tests.shared.test_game_chooser`, `tests.oddballz.test_oddballz_bundle` (its one asset-free case, a folder that is not an asset tree refused; its five others need `resources/oddballz/` and skip), `tests.oddballz.test_oddballz_site_icons` (its comparison with the asset tree skips), `tests.oddballz.test_oddballz_cabinet` (synthetic cabinets only) and `tests.shared.test_publish_changelog_discord` (the [Discord announcement](#changelog-on-discord)).
+
+`tests.petz.test_world_services_baseline` then joined the Python list (66 modules). It runs `tools/petz/world_services.py`, which reads every `web/*.js` and lists each name a module reachable from `app.js` requires and no game module defines, and compares that with the reviewed baseline `tools/petz/world_services_baseline.json` (653 entries): a new such name, a module newly requiring a reviewed one, an entry whose name or requester is gone, or an entry without a review fails the test. How to update the baseline after a change is in [Host services no host provides](../petz/testing/petz-photo.md#host-services-no-host-provides). Proof, in an asset-free copy of the working tree made with the same copying script (no `resources/petz/`, `build/`, `local/` or installation; `PETZ_*` unset but `PETZ_CRASH_REPORTS_ENABLED=false`; every file access outside the copy refused) under Python 3.11.9 on a busy Windows machine: its 6 tests passed in 43 s with no refused access; in that copy, a request for a new name added to a module and a request removed from another made `python tools/petz/world_services.py` report `new: ...` and `gone: ...` and exit 1. The module alone took 15 s in the working tree.
+
+Four asset-free Oddballz tests then joined the Node list: `tests/oddballz/oddballz-ballz.test.mjs`, `tests/oddballz/oddballz-shape.test.mjs`, `tests/oddballz/oddballz-draw.test.mjs` and `tests/oddballz/oddballz-raster.test.mjs`. They import only `web/oddballz/` and four `web/native-raw-*.js` modules; their cases that read the Oddballz asset tree skip without it ("no resources/oddballz/ tree"). Each ran alone in an asset-free copy of the working tree made with the same copying script (the pending changelog released in the copy, its workflow file byte for byte the repository's, `PETZ_*` unset but `PETZ_CRASH_REPORTS_ENABLED=false`, every file access outside the copy refused) under Node 26.13.1: 33 tests, 24 passing and 9 skipped, 0.2 to 5.9 s a file, no refused access. In a fresh copy that also took `oddballz`, as the job's sparse checkout does, both lists then ran as the job runs them: the prepare step and one `node --test --test-concurrency=2` over the 404 Node files, 2,929 tests, 2,861 passing and 68 skipped, in 326 s, at most 3.1 GB of memory; the 66 Python modules in one process, 477 tests, 461 passing and 16 skipped, in 295 s, `tests.shared.test_asset_free_imports` and `tests.petz.test_world_services_baseline` among them. No access outside the copy was refused. A copy without `oddballz` fails the six Oddballz modules and the import test.
+
+`tests/oddballz/oddballz-welcome-page.test.mjs` (Oddballz's Welcome page and its own changelog address)
+was added to `tests/petz/game-build-components.txt`. It needs no assets: it reads `web/` only. It was written without
+being run, like the edits made with it to `tests.shared.test_changelog`, `tests.shared.test_publish_changelog_discord`,
+`tests.shared.test_game_chooser` and `deploy.test_check_oddballz_image`; a local run and a hosted run are still to be made.
+The announcement job's sparse checkout gained `web/oddballz/content` for Oddballz's dated files.
+
+**Oddballz: the egg packs went and Firefox came (written without being run; no hosted run yet).**
+
+- Every Oddballz bundle the workflows build holds all thirteen eggs: `python -m tools.oddballz.assets bundle --include-food`
+  has no `--install-egg` any more (`game-container.yml`, `game-runtime-private.yml`), and
+  `deploy.check_oddballz_image` has no `--expect-optional-eggs`: it requires all thirteen eggs, each in its tray slot,
+  hatchable and with its voice, and refuses a manifest that still has a `downloads` list.
+- `oddballz-playpen.yml` lost its two path filters for the removed files, `tests.oddballz.test_oddballz_egg_pack` from
+  its unit step (whose Grinnz test is now
+  `test_grinnz_registers_original_tag_models_scripts_transforms_and_present_voices`), the flags `--install-egg` (six
+  times), `--check-egg-pack 2` and `--keep-egg-pack-fixtures`, and the step "Install real Skorch and Jester egg packs
+  through the Chromium File menu". Its browser check still hatches all six added eggs: those stages now always run
+  with `--include-food`. `tests/oddballz/oddballz-playpen-ci.sh` runs `oddballz-egg-pack-removal.test.mjs` in place of
+  the three pack tests.
+- **Oddballz in Firefox blocks publication.** In `game-container.yml`, inside the step "Start the image and verify
+  Oddballz and HTTP readiness", right after the Chromium line and while the image still runs with the chooser on,
+  the same check runs again as `deploy.check_oddballz_image --mode enabled --browser --browser-name firefox --out
+  /out/oddballz-firefox`, in the same browsers container (which already has Firefox and the PulseAudio sink Petz 5's
+  Firefox step needs), under the same `timeout --kill-after=10s 3m`. It is a line of that step and not a step of its
+  own because the chooser is on only between that step's two starts of the image. Consequences to know: a Firefox
+  failure fails that step, so the image is not restarted without the chooser, `steps.ready` is not a success and the
+  four Petz 5 browser steps after it are skipped in that run; publication is refused either way.
+- **Expect the first hosted run to fail there.** Oddballz has never been started in Firefox by any check, and the
+  live site shows "The playpen could not be drawn." in Firefox. The step exists to say why. What it prints on a
+  failure, and why nothing is uploaded, is in [Oddballz](../oddballz/README.md), "Browsers". The check's 85-second deadline
+  and the 3-minute limit were kept: Petz 5's recorded Firefox starts are 26 to 50 seconds, and no measurement of an
+  Oddballz start in Firefox exists to justify more. If the first run fails on time alone, raise the deadline from
+  that run's evidence.
+- `tests.shared.test_production_image_inputs` pins the Firefox line between the Chromium line and the disabled-mode
+  check, and the absence of both removed flags; `deploy.test_check_oddballz_image` covers the option, the launch
+  selection and the failure report. None of these ran.
+
+The first additions (step 1 above):
+
+- Node, 8 files: the seven tests of the port's own windows and transports that had gone stale unnoticed (`tests/petz/browser-language-transport-reset.test.mjs`, `browser-photo-format-transport`, `browser-mobile-arrows`, `browser-music-box-integration`, `browser-runtime-failure-entry`, `browser-crash-dialog`, `browser-picture-gallery-two-tabs`) and `tests/petz/native-script-sprite-attachment.test.mjs`.
+- Python, 5 modules: `tests.petz.test_native_application_bundle`, `tests.petz.test_native_application_bundle_equivalence`, `tests.petz.test_native_application_bundle_ranges` (it starts `node`, which the job sets up before this step), `tests.petz.test_native_application_nursery_resources`, and `tests.oddballz.test_oddballz_checkout_bytes`, which, like `tests.petz.test_asset_checkout_bytes`, makes its own repositories in a temporary folder and reads only the root `.gitattributes`, so the depth of the job's checkout does not matter to it.
+
+Proof of those, in asset-free copies of the working tree made as above (no `resources/petz/`, `resources/oddballz/`, `build/`, `oddballz/` or installation; `PETZ_*` unset but `PETZ_CRASH_REPORTS_ENABLED=false`; the pending changelog released in the copy; file access outside the copy refused), under Node 26.13.1 and Python 3.11.9 on a Windows machine busy with other work: the Node list ran twice as the job runs it (the prepare step, then one `node --test`) in a copy whose workflow file is byte for byte the repository's: 790 tests, 769 passing and 21 skipped, in 100 s and 94 s; one file at a time (`--test-concurrency=1`) it took 337 s. The Python list ran in three copies, in one `python -m unittest` each: 375 tests, 366 passing and 9 skipped, in 565 s, 344 s and 378 s. No access outside a copy was refused in any run, and the only installed packages a process loaded were Playwright and pefile with what they bring, which the workflow installs. `tests.shared.test_asset_free_imports`, `tests.shared.test_production_image_inputs` and `tests.test_release_changelog` are the tests that read the workflow file; they pass in the copies and in the working tree with the lists as they are. `tests.petz.test_native_application_bundle` took 52 s the first time it ran in a new copy and 4 to 12 s afterwards, and it prints eight lines of the server's refusals among the dots: it does not yet take those lines as the other tests of the list do.
+
+The 296 Node files of the second step had passed with the list in a trial of the longer list: 394 files ran 2,827 tests, 2,775 passing and 52 skipped, three times eleven at a time and once one at a time (855 s), with no refused access; the four Oddballz modules passed in a copy with `oddballz` added (42 tests, 1 to 9 s a module, no refused access). They were held for time at first: `node --test` starts one file fewer at a time than the machine has processors, the repository is not public (its origin refuses a read without credentials), the standard hosted Linux runner of such a repository has two processors, and one file at a time the gate step would have taken 20 to 24 minutes at that machine's speed against the job's limit of 20; `--test-concurrency=2` runs two at a time on any runner.
+
+Proof of the third step's additions and of the lists as they then stood, in a fresh asset-free copy of the working tree made the same way but with `oddballz` (no `resources/petz/`, `resources/oddballz/`, `build/`, `local/` or installation; `PETZ_*` unset but `PETZ_CRASH_REPORTS_ENABLED=false`; the pending changelog released in the copy, as the job's first step does, then `--check`; every file access outside the copy refused), under Node 26.13.1 and Python 3.11.9 on a Windows machine busy with other work. Each new file or module ran alone first, with no failure and no refused access. Then both lists ran as the job runs them, the copy's workflow file being byte for byte what the repository's now is: the Node list, the prepare step and one `node --test --test-concurrency=2` over the 399 files, 2,883 tests, 2,826 passing and 57 skipped, in 327 s, at most 3.1 GB of memory for the two files at a time (the first run of the whole list at two at a time); the Python list, its 65 modules in one process, 470 tests, 455 passing and 15 skipped, in 351 s, `tests.shared.test_asset_free_imports` passing for that list. No test's access outside the copy was refused. Together about 11 minutes at that machine's speed, against the job's limit of 20; the hosted runner's time for the step has not been measured.
+
+What stays outside the lists, and why:
+
+- **`tests/petz/browser-frame-producer.test.mjs`** passes alone but failed once in a run with the others: it measures real time against a drawing budget.
+- **`tests/petz/browser-ballz-pose-replica-changes-original.test.mjs`** and **`tests/petz/native-cleanup-mouse-held-toy-original.test.mjs`** skip every case without the game's files, and `tests.oddballz.test_oddballz_tree` its one case without the Oddballz tree.
+- **The third Node block of the survey (1,049 files) and its other 119 Python modules**, for the time they take, as above.
+
+Limits of this proof: no hosted run was made; the workflow uses Node 24 and Python 3.12 on Linux, and a search of the added tests and of `web/*.js` and `web/oddballz/*.js` for the newer JavaScript calls known (`Uint8Array.fromBase64`, `toBase64`, `toHex`, `Math.sumPrecise`, `Iterator.concat`, `getOrInsert`, `Temporal`) found none, which is not a proof. No YAML parser was at hand: the edited workflow was checked structurally (the night's list edit kept its 191 lines and their line ends, two lines changed, each by names appended inside the step's literal block) and by the tests that read it. The workflow names files that must be committed with it; when the lists were extended, these were not yet tracked: the `oddballz/` package, `server/shared/game_chooser.py` and `web/oddballz/` that the Oddballz and chooser tests import, `tools/shared/publish_changelog_discord.py` and `.github/workflows/changelog-discord.yml`, the Node tests `tests/petz/browser-voice-engine-store.test.mjs`, `tests/petz/browser-picture-gallery-two-tabs.test.mjs`, `tests/shared/game-chooser.test.mjs`, `tests/oddballz/oddballz-shell.test.mjs`, `tests/oddballz/oddballz-playpen.test.mjs`, `tests/petz/browser-local-files-reopen.test.mjs` and `tests/petz/browser-frame-producer-pose-worker.test.mjs`, and the Python tests `tests/oddballz/test_oddballz_checkout_bytes.py`, `tests/oddballz/test_oddballz_installshield.py`, `tests/oddballz/test_oddballz_ne.py`, `tests/oddballz/test_oddballz_formats.py`, `tests/oddballz/test_oddballz_assets_pipeline.py`, `tests/shared/test_game_chooser.py`, `tests/oddballz/test_oddballz_bundle.py`, `tests/oddballz/test_oddballz_site_icons.py`, `tests/oddballz/test_oddballz_cabinet.py`, `tests/shared/test_publish_changelog_discord.py` and `tests/petz/test_world_services_baseline.py`, with `tools/petz/world_services.py` and `tools/petz/world_services_baseline.json`.
+
+The artifact contains the canonical checked runtime, not the optional transformed release copy. It includes Python server code, browser modules and catalogs, WASM, required build inputs, Docker configuration, the `.env.example` template and notices. Original resources, imported application bundles, player files, local configuration and test fixtures are excluded. The original assets remain necessary to run the game: the production container build adds an approved runtime export through a named build context; source/engine artifacts remain asset-free.
+
+Trusted push/manual runs upload `game-build-<full-source-commit>` containing:
+
+- `game-build-contract.json`: versioned engine identity, validation capabilities and artifact size/hash.
+- `petz5reframed-engine.zip`: engine files with an internal `engine-files.json` inventory of their paths, sizes and SHA-256 hashes.
+
+The ZIP is built from committed Git blobs, with sorted names, fixed timestamps and permissions, and uncompressed entries for byte reproducibility across compression-library versions. Uncommitted edits do not enter the archive. A fresh output directory is required:
+
+```sh
+python tools/shared/build_game_artifact.py --out build/game-artifact
+```
+
+Pull-request jobs have no private assets or secrets and do not publish a trusted engine artifact. Checkout credentials are not persisted. Changelog processing never pushes commits. Action dependencies are pinned to immutable commits. The workflow summary records the source commit, workflow run ID and SHA-256 of `game-build-contract.json`; use those values when connecting the Mods repository. An artifact hash proves the selected bytes, so obtain the expected hash and commit from a trusted build rather than from a submitted pack.
+
+## Dated player changelog
+
+`web/content/changelog/YYYY-MM-DD.json` files are the only changelog source of Petz 5.
+The date is in the filename; each file holds a summary and typed player-facing
+changes. See [the format](deployment-settings.md#changelog-on-the-welcome-page).
+The server combines the files newest first at `/content/changelog.json`, without
+writing a combined file.
+
+**Each game has its own changelog.** Oddballz's dated files are
+`web/oddballz/content/changelog/YYYY-MM-DD.json`, in the same form, combined at
+`/oddballz/content/changelog.json` (answered only with the game chooser on, as the
+Oddballz page is). `server/shared/changelog.py` names both folders and addresses
+(`GAME_FOLDERS`, `GAME_ROUTES`); Petz 5's files and address did not move. Each game's
+Welcome page shows its own history only. Oddballz's dated files are the one part of
+`web/oddballz/` without a route of their own: they are served combined. The engine artifact and production image contain the
+same committed dated files. Workflows never rewrite notes, clear a pending file,
+or push changelog commits. No write access to repository contents is required.
+
+`python -m tools.shared.check_changelog` validates both games' folders (`--directory`
+validates one folder only): all dates, JSON structure, required
+messages, allowed types, duplicate keys and duplicate lines. Messages and summaries
+are limited to 1,000 characters. Missing or malformed sources fail the build.
+The source workflow also passes `--event "$GITHUB_EVENT_PATH"`: push and pull-request
+diffs that change `web/`, `resources/petz/` or `resources/oddballz/` must add or update a dated
+note in the folder of the game whose players see the change. The rule is by path:
+`web/oddballz/` and `resources/oddballz/` are Oddballz's and need a note in
+`web/oddballz/content/changelog/`; every other path under `web/` or `resources/`,
+the shared modules (`web/shared/`), the catalog and the chooser included, is Petz 5's and
+needs a note in `web/content/changelog/`, as before. A note in one game's folder does not
+answer for a change of the other's, and the notice names the folder that is missing. A
+shared change that Oddballz players see too gets an Oddballz line from its author: a
+path cannot tell, so the check does not ask for it. The source checkout fetches commit history with blob filtering, so this
+check can compare the event's base and head without downloading the asset blobs.
+Changed paths use `git diff --name-status --no-renames`; the message comes directly
+from `git cat-file commit HEAD_SHA`, after the commit headers. `git show -s` is not
+safe for this check: Git 2.56 can still run rename detection for added/deleted files
+and lazily fetch their blobs, which fails after checkout removes authentication.
+Direct object reading avoids that diff machinery and preserves the existing
+`Changelog: none - <reason>` check. Checkout credentials remain unpersisted.
+
+The regression uses a tiny local `blob:none` clone with missing file contents and
+an unavailable remote. It reproduces the former `git show -s` failure, then checks
+push and PR events, the internal-only trailer, unchanged missing-object inventory
+and a Git trace containing no fetch. This is local Git behavior, not a hosted CI run.
+
+A push that changes a guarded path without a dated note is not refused: the check prints a `No changelog note` notice in the run and passes. It still fails on a malformed changelog file.
+
+Only changes a player can see or use belong in these files. Tests, CI, Docker,
+server logging and refactoring belong in technical documentation. An internal-only
+change to a guarded path can explain the exception in the head commit message:
+
+```text
+Changelog: none - Internal refactor; gameplay and the interface are unchanged.
+```
+
+This is a path-based completeness check, not a substitute for reviewing the text.
+Documentation, test, server and workflow-only changes do not require player notes.
+Manual builds and the container workflow validate the source files without a diff.
+
+## Changelog on Discord
+
+`announce-changelog` is the final job of `game-build.yml`, after the source gates
+and production image publication succeed. It also runs for successful manual and
+tagged production builds. PR builds never publish an image and cannot announce.
+There is no separate Discord dry-run workflow. Announcement jobs share a concurrency
+group so receipt checks and posting do not race across branches or tags.
+
+Repository settings under Settings > Secrets and variables > Actions:
+
+- Secret `CHANGELOG_DISCORD_WEBHOOK`: the regular Discord webhook URL, without
+  `/github` or `/slack`. A missing or invalid secret fails the announcement job
+  visibly and marks no entry delivered.
+- Variable `GAME_PUBLIC_URL` (optional): the full game URL linked from card titles.
+
+**Each game is announced by its own run of the tool** (`--game petz`, the default, and
+`--game oddballz`; `GAMES` in the tool). The job posts Petz 5's new lines, saves Petz 5's
+receipts, then posts Oddballz's and saves Oddballz's. An Oddballz card is titled
+`Oddballz Reframed YYYY-MM-DD` and links to `GAME_PUBLIC_URL` + `oddballz/`. Oddballz's delivery
+record is a separate artifact, `oddballz-changelog-delivery-receipt-<run-id>-<attempt>`
+(file `oddballz-changelog-delivery-receipt.json`), saved by its own step ("Preserve
+confirmed Oddballz delivery receipts"). The two records never stand for each other:
+Petz 5's receipts say nothing about Oddballz's lines, and an Oddballz artifact is not
+read as Petz 5's history. So Petz 5's history was not reset by this, and Oddballz's
+first run, having no record, posts Oddballz's whole history. If the Petz 5 post fails,
+the Oddballz post of that run is skipped and made by the next one. Everything below
+holds for each game with its own names.
+
+`tools/shared/publish_changelog_discord.py` reads the dated notes from the image's source
+commit. With no delivery receipts, it posts the full existing history, oldest date
+first. Each card is titled `Petz 5 Reframed YYYY-MM-DD`, with its summary and typed
+marks (🆕 add, 🐛 fix, ⚒️ tweak, ❌ remove). Mentions are disabled. Later builds post
+only unrecorded `(date, type, message)` entries, including additions to an existing
+date. A changed message is a distinct entry.
+
+**Delivery record.** A successful or skipped workflow step is not evidence that a
+message was sent. Discord must return a message ID from a request using
+[`wait=true`](https://github.com/discord/discord-api-docs/blob/main/developers/resources/webhook.mdx).
+Each confirmation writes the message ID, UTC timestamp, source commit, run ID and
+exact entries to `changelog-delivery-receipt.json`. The always-run upload step keeps
+this cumulative file as `changelog-delivery-receipt-<run-id>-<attempt>`, including
+when a later message fails. Subsequent attempts resume from those confirmed entries.
+Builds with nothing new carry the existing record forward without sending messages.
+
+The script reads receipt artifacts through the
+[GitHub Actions API](https://docs.github.com/en/rest/actions/artifacts) with
+`contents: read` and `actions: read`. Only receipts from this repository's
+`game-build.yml` push/manual runs are accepted; PR/fork and other-workflow artifacts
+are ignored. GitHub authentication is removed when a signed artifact download
+redirects to another host. Archive size and contents are checked; files are read
+in memory without extraction. No repository branch or changelog file is written.
+
+Receipt artifacts have 90-day retention, refreshed whenever a build carries the
+record forward. Keep a downloaded copy before deleting build artifacts or taking
+a long break from builds. An expired receipt, malformed tracking, or a successful
+receipt-upload step whose artifact is missing stops posting rather than resetting
+known history. Lookup is bounded to 1,000 recent artifacts and, when no receipt is
+found, 100 recent build runs. Deleting all receipts and the corresponding build
+history removes the evidence used to distinguish an initial run from lost tracking.
+
+Messages stay within Discord's embed limits: 4,096 characters per description,
+6,000 per message and 10 embeds, counted conservatively in UTF-16 units. HTTP 429
+responses retry at most five times with waits capped at 30 seconds. Other failures
+stop the job. A response lost after Discord accepts a message, or failure to save
+or upload its receipt, can leave delivery uncertain; inspect the channel and the
+run's confirmed IDs before retrying in those cases.
+
+Focused tests use fake network responses for full-history backfill, confirmed IDs,
+same-day additions, reruns, partial failures, missing secrets, invalid or missing
+receipts, untrusted artifacts and bounded retries. They do not establish actual
+Discord delivery or a successful hosted build.
+
+## Image checks on pull requests (not yet run on GitHub)
+
+Changes reach `main` through pull requests. The same job that publishes on `main` also runs for a pull request,
+without the publication, so the production image is built and tried in browsers before the merge, not only after it. Nothing on this page about it is a hosted result yet: the first
+pull request that carries the change is its first run.
+
+**Jobs of `game-build.yml`.**
+
+| Job | Runs when | Token |
+|---|---|---|
+| `source` | always | `contents: read` |
+| `image` | after `source`, on a pull request (or a manual run of a branch that cannot publish) whose changed paths reach the image | `contents: read`, no secrets |
+| `publish` | after `source`, on a trusted default-branch or `vX.Y.Z` tag run that is not a pull request | `contents: read`, `packages: write` |
+| `pr-gate` | on every pull request, also when the jobs before it failed, were cancelled or were skipped | none |
+| `announce-changelog` | after a successful `publish` | `contents: read`, `actions: read` |
+
+`image` and `publish` both call the reusable `game-container.yml`, with `publish: false` and `publish: true`; in any one
+run at most one of them executes. The called workflow has one job, `prepared`: it builds the image and runs every check
+on it, and only then, in the same job on the same runner, pushes it. So the image `main` publishes is the image that
+job checked, as before; nothing is rebuilt and nothing travels between jobs (the prepared assets are never an artifact).
+
+**Three locks keep a pull request from publishing**, each enough alone:
+
+1. The caller: `image` passes `publish: false` and grants `contents: read` only. The called workflow asks for no token
+   rights itself, so it has the calling job's and never more; it reads no secret (`github.token` in the publishing step).
+2. The called workflow decides again: its `PUBLISH` value is true only for `inputs.publish` on an event that is not
+   `pull_request` and on the default branch or a `v` tag. The two publishing steps (select the package and channel;
+   check the package is private, log in, tag, push) have `if: env.PUBLISH == 'true'`, and the first still refuses any
+   other ref in its own shell test. No other step logs in to a registry, pushes, calls the packages API or reads a token.
+3. The token: for pull requests from forks and from Dependabot GitHub gives a read-only token and no secrets, whatever
+   a workflow file asks for.
+
+The publishing step has no status function, so the implied `success()` still requires every check before it.
+`packages: write` occurs once in all workflow files, on `publish`. The publication's concurrency group
+(`approved-original-assets-runtime`, never cancelled) moved from the called workflow to that job; a pull request's jobs
+belong to the run's own group (`game-source-<ref>`), so a new commit on the pull request cancels the earlier run.
+No workflow uses `pull_request_target` or `workflow_run`. `tests.shared.test_production_image_inputs` and
+`deploy.test_browser` pin all of this as text of the workflow files; they do not show what GitHub does with them.
+
+A pull request runs the workflow files as the pull request has them. From a fork or from Dependabot that gains
+nothing (lock 3). Someone with write access to the repository could change them in a branch, as they could add any
+other workflow there; the maintainer is the only such person. With a second one, the push belongs behind a GitHub
+environment limited to `main` and `v*` tags.
+
+**Which pull requests run `image`.** Runner minutes are counted (the repository is private), so a step of `source`,
+`tools/shared/pr_image_scope.py`, decides and `image` reads its answer (`needs.source.outputs.image`). It is not a
+workflow `paths:` filter: a workflow that does not start leaves a required check waiting for ever, while a skipped job
+reports. The step lists the paths the pull request changed since it left its base branch
+(`git diff --name-only --no-renames -z <base sha>...<head sha>`, both from the event file): the source job's checkout
+already has the whole history without file contents (`fetch-depth: 0`, `filter: blob:none`), the comparison reads
+trees only, and it needs no token. The image job is needed unless **every** changed path is one of these:
+
+- a file under `tests/` that the image job neither runs nor imports. The tool reads the test files and modules
+  `game-container.yml` names and follows their imports of other files under `tests/` (the `tests` package's own
+  `__init__.py` and launch guard included), so this list is not typed anywhere;
+- `.github/dependabot.yml`, `.gitignore`, `.env.example`, `AGENTS.md`, `README.md`, `start.ps1`;
+- a file under `docs/` or `.github/wiki/`: the documentation and its wiki converter, which `.dockerignore` leaves out
+  of the image;
+- `.github/workflows/game-runtime-private.yml`, `mods-upgrade.yml`, `oddballz-playpen.yml`, `reviewed-mod-room.yml`,
+  `wiki.yml`.
+
+Everything else needs it: `web/`, `server/`, `deploy/`, `tools/`, `resources/`, `wasm/`, `Dockerfile`, `.dockerignore`,
+`.gitattributes`, `compose.yaml`, `package.json`, `package-lock.json`, `LICENSE`, `game-build.yml`,
+`game-container.yml`, and any path nobody listed (a new root file, a new workflow). When the event is not a pull
+request, when no path is listed or when the comparison fails, the answer is yes.
+
+**The required check is `pr-gate`**, and only it. It is green when `source` succeeded and `image` either succeeded or
+was skipped because the scope step answered no; a failed, cancelled or unexpectedly skipped `image` makes it red.
+Branch rule for `main` (set in the repository's settings after the first run, when the name appears in GitHub's list): require a pull
+request; require the status check `pr-gate`; do not require branches to be up to date (each merged Dependabot pull
+request would send the others through the whole run again, and the `main` run checks the image again before it
+pushes); no required approval (one maintainer); no force pushes or deletion. `playpen` and `upgrade` come from
+workflows with path filters and must not be required.
+
+**Python version.** The image's base (`FROM python:<version>` in the `Dockerfile`) and every workflow's
+`python-version` must be the same version; `tests.shared.test_production_image_inputs` fails and names each file with
+its version when they differ. Dependabot can raise the base image but not the workflows' value, so such a pull request
+is red until the workflows are changed in it by hand (as when Dependabot moved the image alone to 3.15).
+
+**Time** (to fill in from the first runs; nothing was measured): `source` … min, `image / prepared` … min, `pr-gate`
+… min; a pull request's answer … min after the push. Only estimates exist: the image job's limit is 90 minutes and its
+offline compression alone was recorded at about a quarter of an hour.
+
+**The first hosted runs must show**, since no local check can: that GitHub accepts the workflow (a called workflow
+without its own token rights, `concurrency` on a calling job, `env` in a step's `if:`); that a pull request runs
+`source`, `image / prepared` and `pr-gate` and skips `publish` and `announce-changelog`; that the two publishing steps
+show as skipped and the log has no registry login; that every image check passes there; that a pull request changing
+only an unrelated test skips `image` with a green `pr-gate`; that a second push cancels the first run; that a
+Dependabot pull request passes with its read-only token; and, after the merge, that `main` still builds, checks,
+pushes (digest in the summary, package still private) and announces.
+
+## Publishing the app image
+
+After source checks pass, `game-build.yml` calls the reusable
+[game-container.yml](../../.github/workflows/game-container.yml)
+with `publish: true` for trusted non-PR default-branch builds or `vX.Y.Z` release tags, optionally
+with a prerelease suffix (a pull request calls it with `publish: false`:
+[Image checks on pull requests](#image-checks-on-pull-requests-not-yet-run-on-github)). The production build runs on GitHub-hosted
+`ubuntu-24.04`. Its checkout includes the tracked `resources/petz/` directory: the named asset tree and the voice
+files (which the image does not take: [Voice files](docker.md#voice-files)). Before the export the job builds the runtime files from the tree into a temporary asset directory
+(`python -m tools.petz.assets build --out DIR`): the application bundle, the help and font packets, the voice
+vocabulary and the bunny sounds' notice, from the game's files the build makes in memory ([asset layout](../formats/asset-layout.md)). Normal publication
+requires no self-hosted runner, protected asset environment or
+`PETZ_APPROVED_ASSETS_DIR`. Source-only PR gates remain asset-free.
+
+Imported files must retain their exact manifest bytes across Git commits and
+checkouts, even when Git recognizes them as text. Line-ending normalization can
+change a source file's SHA-256 without a visible content change. Validation must
+check committed blobs and a fresh checkout with `python -m tools.petz.assets build`, which checks every module,
+resource and plain file against its `module.json` and `index.json` record;
+a passing Windows working tree with restored CRLF bytes does not establish that
+the Linux checkout contains the same bytes. Asset attributes must disable text
+normalization for `resources/petz/**`, and any previously normalized blobs must be
+restored from verified source bytes rather than changing manifest hashes to
+accept the altered files.
+
+The workflow builds the runtime files from those tracked assets (`tools.petz.assets build`, which writes the bundle's
+byte files that hold pictures only as their JPEG XL forms and checks each one by rebuilding it in Node,
+[JPEG XL pictures](../formats/jpeg-xl-pictures.md#shipped-pictures)), exports the minimal runtime inventory, prepares native
+packet and help-packet gzip and brotli (`tools.shared.prepare_http_compression --kind bundle` and `--kind help`,
+both `--brotli node`: Node's zlib makes the brotli files, about a quarter of an hour for the whole
+bundle on a runner; the job's time limit is 90 minutes) and supplies the `runtime_assets` named Docker context containing
+`resources/petz/` and `http-compression/`; neither holds a plain copy of a byte file with pictures. Nothing is kept between
+runs, so every file is compressed again each time. The default Docker target includes these
+files. Its intermediate `runtime` target remains asset-free for source CI only.
+Actual image validation checks public HTTP behavior, Chromium MAIN/WORKER gameplay
+and Firefox WORKER gameplay with public Close before publication. The publisher installs
+both browsers through the pinned Playwright package; `deploy/check_browser.py --browser firefox`
+selects Firefox, while Chromium remains the default. A Firefox startup failure blocks publication.
+The Ubuntu browser runner installs and starts PulseAudio, creates the stereo
+`petz_ci_output` null sink at 48 kHz, selects it as the default, and checks the
+server connection before browser acceptance. This supplies the browser's OS audio
+output; it adds no audio service to the game image or production deployment.
+[Mozilla documents that headless AudioContexts stay suspended without an audio server](https://github.com/mozilla-firefox/firefox/blob/main/dom/media/docs/SpeechRecognition.md);
+[PulseAudio's null sink](https://wiki.freedesktop.org/www/Software/PulseAudio/Documentation/User/Modules/#module-null-sink)
+processes audio on the system clock without physical speakers. Setup failures fail
+the job. The game must still reach actual running audio through its public Start
+button, complete gameplay checks and close cleanly; no runtime or autoplay bypass
+is used. Startup timeout diagnostics include the phase and public Start result.
+Checker unit tests cover setup ordering and preserved failure evidence; those
+checks do not replace the Linux image's required browser acceptance run.
+The Licence check waits for its asynchronously loaded
+content rather than treating modal visibility as content readiness. Failure
+cleanup dismisses the Licence modal through its public OK button before
+File > Exit; missing content and incomplete shutdown still fail acceptance. Browser-check failures print a bounded original traceback, failure stage and
+compact session snapshot before temporary evidence is removed. The exit status
+and required acceptance checks remain unchanged. Container readiness checks fail promptly
+for stopped or unhealthy processes and print state, exit status, health-probe
+output and the last 80 container log lines before cleanup; environment variables
+are excluded from inspection. No prepared assets, player data, container
+exports or runtime logs are uploaded as Actions artifacts.
+
+Publication uses the scoped `GITHUB_TOKEN` (`contents: read`, `packages: write`)
+and the existing `ghcr.io/<repository>` package, here
+`ghcr.io/petzreframed/reframed`. The package must already exist, be private
+and allow this repository's Actions to write it. The workflow verifies privacy
+before publication and does not change visibility. There is no separate package,
+`PETZ_PREPARED_IMAGE` setting or `ready` channel.
+
+Every published image receives `sha-<full-source-commit>-assets-<descriptor-hash>`;
+default-branch builds also receive `main`, while release builds receive their
+version tag. There is no `latest` tag. Use the registry digest in the workflow
+summary to pin exact image bytes. Publishing is serialized and does not change
+DNS, Nginx or a running site.
+
+The package must be private and grant this repository's `GITHUB_TOKEN` write
+access; no new publishing token or external asset-directory setup is needed. A
+package name that does not exist yet (the first publication, or a new name:
+GitHub does not rename a package with its repository) is created by the
+publishing step itself: it pushes a placeholder that holds no game file (tag
+`package-created`) with the job's token and this repository's source label, so
+the package belongs to this repository, and pushes the game image only once the
+new package reads as a private container package. A package that does not, or a
+token that cannot read it, stops the step before the game image.
+Byte-preservation checks must cover the committed asset inventory and fresh
+checkout, not just the local source files. A successful Docker build, publication
+and deployment of this image remain unverified. The previously deployed image still requires its asset mount until
+the new image is published and deployed; remove that mount during rollout so it
+does not hide the included files. See [deployment commands](docker.md#published-image).
+
+## Versioned engine and prepared assets
+
+The normal Docker build compiles the four browser entrypoints with locked
+esbuild/Acorn dependencies, audits their imports and publishes a hashed release
+inventory. The web build stage (Node) makes brotli sidecars of those final files and decodes each one back
+(`tools/shared/http_brotli.mjs`); a separate Python build stage prepares deterministic gzip sidecars and lists both.
+Before the final image takes the supplied bundle's sidecars, a Node stage decodes every brotli file of the
+context and compares it with its raw file. Source gates cover loader retries/cache corruption,
+release integrity/retention, representation-specific ETags, prepared runtime
+inventory and Docker input boundaries. No original installation is needed by
+these gates. The trusted container workflow additionally supplies prepared
+runtime assets and packet gzip and brotli; they are included in the single production image.
+
+Docker/GitHub execution remains a separate acceptance boundary from local
+Python/Node and browser tests. See [local image preparation](docker.md#optional-local-image-build).
+
+## Connecting the Mods repository
+
+The [Mods repository](https://github.com/PetzReframed/Reframed-Mods) has a manually dispatched engine check. Supply the trusted main-game workflow run ID, full source commit and contract SHA-256, together with the reviewed pack manifest. If the game repository is private, its existing `ENGINE_ARTIFACT_READ_TOKEN` remains the narrowly scoped credential for downloading the engine ZIP in the trusted manual workflow; never provide it to pull-request code. This is separate from container access. To let the Mods repository pull a private GHCR image using its own `GITHUB_TOKEN`, grant that repository **Read** under the package's **Manage Actions access** settings; no new shared secret is needed for that package access.
+
+The consumer verifies the exact contract, repository, commit, API version, ZIP size and SHA-256 before considering the pack. Contract version 1 uses `engineVersion: git-<commit>` and `assetApi: 1`. This API version describes the validation interface, not implemented runtime adapters.
+
+The current contract declares `supportedAssetTypes: []` and `validationStatus: no-runtime-adapters`. A pack may pass structural validation while the engine check reports unsupported with a nonzero result. That is the expected current outcome: neither valid JSON nor a matching engine hash establishes that a toy can be constructed, a music track registered, or assets safely saved and restored. Runtime compatibility gates will be added with the corresponding game adapters.
+
+A local producer-to-storage integration separately exercises the Mods release
+producer's exact committed-source output against the browser archive validator
+and real IndexedDB. It checks the flat release tuple, exact member readback,
+same-size archive tamper rejection and release-ID binding. This uses an authored
+synthetic PCM fixture and explicitly trusted local metadata; it is not a hosted
+workflow, publication, remote-origin trust or native music playback result.
+See [the storage verification scope](../petz/testing/music-box-and-mods.md#music-pack-storage-component).
+
+## Approved-assets deployment check
+
+[game-runtime-private.yml](../../.github/workflows/game-runtime-private.yml) is an optional independent smoke check, not a prerequisite for normal production publication. It is manual-only and restricted to the repository's default branch. It uses the `original-assets-validation` environment and a dedicated runner labelled `self-hosted`, `linux`, and `petz-original-assets`. The Oddballz bundle needs Node.js when it is built (it packs its PCM sounds through `tools/petz/bundle_formats.mjs`; [Oddballz, the bundle](../oddballz/formats-and-bundle.md#the-bundle)), so this workflow sets up Node 26 before its export step instead of only for the packed-breed check; `game-container.yml` and `oddballz-playpen.yml` already set Node up before they build the bundle. No hosted run has built the bundle this way yet.
+
+Configure required reviewers for that environment, keep this runner isolated from untrusted pull requests, and set `PETZ_APPROVED_ASSETS_DIR` to an absolute path containing an asset directory built with `python -m tools.petz.assets build --out DIR`. The workflow rejects empty or newline-containing paths and requires both the build record (`build.json`) and native application directory; a directory built by an older build (with `source/`, without `voice-vocabulary.json`) must be built again, since the export now copies the vocabulary and the bunny sounds' notice from it. The job exports runtime-only assets, prepares packet gzip, and builds the default production image through Compose `additional_contexts` with the same `runtime_assets` named context. Compose does not bind-mount the original asset directory.
+
+The workflow serializes approved-assets runs with the `approved-original-assets-runtime` concurrency group and does not cancel a running check. Each run uses an isolated Compose project and port 18080. The HTTP check verifies readiness, isolation headers, both WASM endpoints, a content-addressed resource payload, and rejection of private/research routes.
+
+A test-only override enables synthetic text reports in a dedicated `reports_ci` volume with attachments disabled. `deploy/check_report_persistence.py` verifies the exact project and volume before uploading, checks the app runs as UID 10001, recreates only that app, and requires the saved report's bytes to remain unchanged. Distinct later submissions must hit both byte and file quotas. Existing report data is rejected; the check does not use a production report volume.
+
+The `browser_acceptance` input defaults to true. A fresh environment installs Playwright 1.65.2 and Chromium, then `deploy/check_browser.py` checks WORKER and MAIN against one captured build ID. Each must start, continue for 60 ordinary updates, open Licence and exit through the public menu with zero native owners. Page errors, failed resource responses, test-route requests and cleanup failures fail the check. Setting this input false retains the HTTP and report-storage gates but skips browser acceptance. These bounded checks do not establish complete gameplay or Mods compatibility.
+
+Prepare the trusted Linux runner with Python's `venv` support, Docker Compose 2.24 or newer, Buildx with named-context and Linux AMD64 support, and Chromium's operating-system dependencies. Install those dependencies during runner provisioning with the pinned Playwright environment's `python -m playwright install-deps chromium`; the workflow does not invoke sudo or install system packages. The test override makes startup and Exit controls available without modifying a deployment's `.env`.
+
+Cleanup removes this run's containers and named volumes; the approved source bundle is untouched. No asset bundle, player data, container export, screenshot or runtime log is uploaded.
+
+## Verification limits
+
+The asset-byte audit checked 623 source/native manifest entries and identified
+nine source files altered by Git CRLF normalization. Restoring their original
+bytes preserves the existing manifest hashes; `resources/petz/** -text` prevents further
+normalization, while `resources/petz/** -whitespace` suppresses inappropriate text
+whitespace checks. An isolated clone reproduced the original `Petz5.cnt` export
+failure using a fresh checkout with `core.autocrlf=false` and `core.eol=lf`.
+After staging the attribute and byte corrections in that temporary repository,
+a fresh checkout passed the real runtime export with 77 files, including the
+Vosk dictionary. Synthetic coverage checks four add/checkout configurations;
+the targeted run had 16 passes and one Windows symlink-permission skip across
+17 tests. This verifies Git checkout and export behavior, not a successful
+Docker build, registry publication or hosted deployment.
+
+Local validation passed all 119 Python artifact/configuration/report/deployment/watchdog, import-checkpoint, Back Yard Leaf, natural Pig classification and controlled Arabia/South Seas regressions, and 176 JavaScript localization, music-controller, mod-storage/archive/active-selection/planner, recovered music enumeration/PCM, Leaf/Pig/Arabia observer, paused-Close and runtime-ownership tests (zero skips). Ownership suites cover host-gift argument forwarding, canonical retained-row lifetime, heap-backed BallState assignment, ScriptSprite clone/restore and consumed GoalToken arguments. Observer tests cover all six original Arabia gift selections, reject mismatched gift names and indices, and verify exact checkpoint restoration and local diagnostic serialization. Separate MAIN and WORKER checks verify all six controlled Arabia gifts’ retirement, refresh and zero-owner Close; a separate controlled ScarabA WORKER episode verifies the native offer and public pickup, while MAIN selected the original departure branch and remains incomplete for delivery. All seven controlled South Seas gifts also pass attachment, public room exit, exact checkpoint restoration and zero-owner Close in both runtimes; both consumed GoalToken arguments have reference-ring regressions. Natural gift frequency, other gift deliveries and completed autonomous host departure remain unverified. The Python gate uses the workflow setting `PETZ_CRASH_REPORTS_ENABLED=false`. The artifact tests cover deterministic output, exact inventory hashes, excluded private/original paths, missing-source and deployment-entrypoint rejection, and committed bytes remaining independent of a dirty worktree. A cross-repository synthetic integration also passed: the actual game producer generated a contract accepted by the Mods consumer, a synthetic music pack remained explicitly unsupported at runtime, and a same-size tampered engine archive was rejected. Hosted CI exposed a missing Playwright package. A clean Windows Python 3.11 environment reproduced that import failure; after installing only `playwright==1.63.0`, the exact Python test command passed all 105 tests with no skips, without downloading a browser. The updated workflow passed YAML parsing, syntax checks for 22 shell and three Python blocks, and eight actual tag-selection cases. A subsequent stale release-transform guard was corrected to match the current pointer-slot reader and preserve getter/setter pointer membership and cached-layout behavior. The complete local gate then passed 114 Python and 176 JavaScript tests with no skips, including nine release-build Python tests. The final expanded setter observation separately passed focused storage parity, and deliberately restoring the old lookup was rejected for both getter and setter paths. The exact release build and current-source check also passed; these results do not establish whole-game lockstep or a hosted build. The hosted environment uses Linux and Python 3.12; its corrected run remains unverified. These checks validate the workflow configuration without running Docker or publishing an image; earlier proxy-topology evidence remains separate. Hosted publication and full Docker startup still require execution in their intended environment; these local checks do not claim an image was published or a container deployment started.
+
+GitHub documents [checkout options](https://github.com/actions/checkout), [immutable uploaded artifacts and digests](https://github.com/actions/upload-artifact), and [workflow security hardening](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions).
+
+The local-folder deployment extension passes five production logging tests:
+real bounded rotation and reopen, console output, invalid settings and unwritable
+paths, privacy-safe loopback HTTP logging, and startup failure logging/cleanup.
+The complete local gate including these tests passed 119 Python and 176
+JavaScript tests with no skips. Both Compose files and workflow scripts passed
+offline parsing; host bind permissions and container startup still require a
+Docker host. Default named storage is retained; the local-folder override is
+packaged with the engine artifact.
+
+## Local component checks and hosted acceptance
+
+Keep full source suites, asset encoding/builds, Docker builds and native-game
+browser acceptance on the CI runner or a dedicated test machine. Development
+checks use one small component group at a time, run serially, never two at once,
+with CPU/memory caps and an owned-process deadline. Preserve failure evidence;
+do not increase limits or retry a heavy job when the machine is under pressure.
+A focused pass establishes that component's result, not publication readiness.
+A hosted passing build applies to its exact commit, not later uncommitted changes.
+
+## The tree's FLAC sounds and CI (not yet run on GitHub)
+
+The asset tree holds its PCM sounds as `.flac` files ([asset layout](../formats/asset-layout.md#sounds)). No job needs the
+reference `flac` program and none installs it: the publisher's build decodes the tree's streams with the project's
+decoder through Node (`tools/petz/sound_flac.mjs`), which the Docker build stage already has for the pictures, and
+the bundle ships those streams. `resources/petz/** -text` in `.gitattributes` covers the `.flac` files. The source
+gates stay asset-free: `tools/petz/assets/sounds_flac.py` reads nothing at import time.
+
+Tests: `tests/petz/test_assets_sounds_flac.py` is asset-free apart from its last class. Its `HeaderTests` need nothing;
+`TreeFormTests` need Node and pack with the project's own encoder (`PETZ_FLAC_ENCODER=own`, a test only);
+`ReferenceEncoderTests` are skipped without `PETZ_FLAC_TOOLS`, so always on GitHub; `CommittedTreeTests` decode every
+committed `.flac` and are skipped in a checkout without `resources/petz`. It is not in a workflow's list yet: like
+the other `tests.petz.test_assets_*` modules it is a local check until it has passed in a copy of what the job checks
+out. `tests/petz/formats-assets-roundtrip.test.mjs` (skipped without `resources/`) reads the tree's `.flac` files
+through their records.
+
+## Dependency versions
+
+Versions were read from the registries themselves (GitHub tags, PyPI, npm, the Microsoft and Docker registries, nodejs.org). The hosted workflow had not run with them when this was written.
+
+| Dependency | Was | Now | Note |
+| --- | --- | --- | --- |
+| `actions/checkout` | v6.1.0 | v7.0.1 | pinned by commit; v7 refuses fork checkouts on `pull_request_target`/`workflow_run`, which no workflow here uses |
+| `actions/setup-node` | v6.5.0 | v7.1.0 | pinned by commit |
+| `actions/setup-python` | v6.3.0 | v7.1.0 | pinned by commit; the removed `pip-install` input was not used |
+| `actions/upload-artifact` | v4 | v7.0.2 | pinned by commit; v5 to v7 moved to Node.js 24 and ESM |
+| Playwright (Python package and test image) | 1.63.0 | 1.65.2 | the image tag and digest are changed together with the package |
+| Node.js in workflows | 24 | 26 | 26 is the current LTS; the Node suites were run locally on 26.13.1 |
+| Node.js in the Docker build stage | `node:22-bookworm-slim` | `node:26-bookworm-slim` | build stage only; nothing of Node is in the published image |
+| fflate (vendored) | 0.8.2 | 0.8.3 | the photo, backup, archive and mod tests give the same bytes |
+| acorn, esbuild, AssemblyScript, pefile, @jsquash/jxl | | unchanged | already the newest release |
+| Python | 3.12 | 3.15 (image base by Dependabot PR #2; workflows, the image check's expected text and the licence page followed) | Not run locally: this PC has Python 3.11. Proven only by hosted runs. |

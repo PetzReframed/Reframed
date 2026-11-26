@@ -145,7 +145,7 @@ def main():
              'check_browser_native_goto.py','check_browser_native_kitchen_interaction.py',
              'check_browser_native_family_mode_upgrade.py','check_browser_native_options.py',
              'native_application_context.py','native_checkpoint_options.py','native_species_installation.py']
-    paths=list((ROOT/'web').rglob('*.js'))+[ROOT/'tests'/name for name in helpers]+[Path(__file__),ORIGINAL,ORIGINAL.parent/'Resource/Area/Beach.env']
+    paths=list((ROOT/'web').rglob('*.js'))+[ROOT/'tests'/'petz'/name for name in helpers]+[Path(__file__),ORIGINAL,ORIGINAL.parent/'Resource/Area/Beach.env']
     hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     proof={'before':hashes(),'servedObserverSha256':hashlib.sha256(source).hexdigest()}
     (out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')

@@ -55,6 +55,14 @@ test('safety gates preserve ordering, captured mouse identity and state33 except
  f.actor.execution.field3d04=33;calls.length=0;assert.equal(f.api.safe(f.actor,target,7,30),257);assert.equal(calls.includes(0x21c),false);
  controls.kind=1;for(const state of [1,2]){controls.state=state;assert.equal(f.api.safe(f.actor,target,7,30),0);}controls.state=0;controls.container=1;assert.equal(f.api.safe(f.actor,target,7,30),257);
 });
+test('a pet target built in the runtime\'s memory is read through its embedded state machine: states 1 and 2 are not safe',()=>{
+ // Such a pet owns its state machine at +3d00 as actor.stateMachine; the execution record's +3d00 is the pointer
+ // slot of the machine's first word (its table), not the machine.
+ const f=fixture(),target=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x4be4),'pet');f.world.global66a338={};
+ target.execution.field0={address:0x5b92d8};target.execution.flag1c8=0;target.stateMachine.field0={address:0x5b9270};
+ f.world.invokeNativePickupAttachmentVirtual=(a,t,slot)=>slot===0x270||slot===0x10?1:slot===0x390?257:slot===0x21c?null:0;
+ for(const [state,expected] of [[1,0],[2,0],[0,257],[0x4f,257]]){target.stateMachine.field4=state;assert.equal(f.api.safe(f.actor,target,7,30),expected,`state ${state}`);}
+});
 
 test('the state of a Pet target comes from its own state machine +4 without a host hook (4b6b46 +3d00 +8 = 45b580)',()=>{
  const f=fixture(),target=candidate(null),cursor={};f.world.global66a338=cursor;let kind=1;

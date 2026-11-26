@@ -1,5 +1,6 @@
 import {installBrowserCrashDialogStyle} from '../shared/browser-crash-dialog.js';
 import {browserCaptionMove,browserDialogArea} from '../shared/browser-classic-dialog-style.js';
+import {browserWindowGrip} from '../shared/browser-window-resize.js';
 import {createBrowserErrorReport,bindBrowserErrorReportUpload,cleanBrowserBugText,BROWSER_BUG_REPORT_LIMITS} from './browser-error-report.js';
 // Help > Report a Bug... (port addition; the Help menu's bug-report row, browser-help-content.js). The player says what
 // went wrong in a dialog with the crash popup's look (browser-crash-dialog.js): "What happened?" (required), what they
@@ -14,7 +15,9 @@ import {createBrowserErrorReport,bindBrowserErrorReportUpload,cleanBrowserBugTex
 // dialog: the game's input owners listen on the document (browser-application-input-platform.js,
 // browser-application-client-input.js; in the worker runtime the page's stubs of them, which hold a key for the worker),
 // so typing and clicks here never reach the game, and a key pressed while nothing in the dialog has focus is stopped
-// before the document as well.
+// before the document as well. It has the port windows' size grip (browser-window-resize.js): "What happened?" takes
+// the added height, and once the grip has been pressed the dialog keeps its place instead of being centred again on
+// each change of its size.
 const OWN=['keydown','keyup','keypress','pointerdown','pointerup','pointermove','pointercancel','mousedown','mouseup','mousemove','click','dblclick','contextmenu','wheel'],KEYS=['keydown','keyup','keypress'],MARGIN=12;
 const styled=new WeakSet();
 function installStyle(doc){
@@ -36,7 +39,8 @@ export function createBrowserBugReportDialog({document:doc,i18n,configuration=nu
   Object.assign(dialog.style,{maxWidth:Math.max(80,Math.floor(width-2*MARGIN))+'px',maxHeight:Math.max(80,Math.floor(height-2*MARGIN))+'px'});
   const box=dialog.getBoundingClientRect(),r=area?.getBoundingClientRect?.(),left=Math.max(x,r?.left??x),top=Math.max(y,r?.top??y),right=Math.min(x+width,r?.right??x+width),bottom=Math.min(y+height,r?.bottom??y+height);
   const cx=right>left?(left+right)/2:x+width/2,cy=bottom>top?(top+bottom)/2:y+height/2;
-  Object.assign(dialog.style,{position:'fixed',margin:'0',left:Math.max(x+MARGIN,Math.min(x+width-box.width-MARGIN,cx-box.width/2))+'px',top:Math.max(y+MARGIN,Math.min(y+height-box.height-MARGIN,cy-box.height/2))+'px'});
+  // A dialog sized by its grip keeps its top-left corner where the grip leaves it.
+  if(!s.sized)Object.assign(dialog.style,{position:'fixed',margin:'0',left:Math.max(x+MARGIN,Math.min(x+width-box.width-MARGIN,cx-box.width/2))+'px',top:Math.max(y+MARGIN,Math.min(y+height-box.height-MARGIN,cy-box.height/2))+'px'});
   reveal(s,doc.activeElement);
  }
  function reveal({dialog},target){
@@ -52,7 +56,8 @@ export function createBrowserBugReportDialog({document:doc,i18n,configuration=nu
   closer.type='button';closer.tabIndex=-1;closer.setAttribute('aria-label',t('dialog.closeWindow'));caption.append(closer);dialog.append(caption,body);browserCaptionMove(caption,dialog,{area:()=>browserDialogArea(doc,()=>area),buttons:[closer]}); //moved by its caption, as the port's other windowsbody.append(node('p',t('bugReport.intro')));
   const field=(key,label,rows)=>{const row=node('label',undefined,'petz-bug-field'),input=node('textarea',undefined,'nd-edit nd-sunken petz-bug-answer');input.rows=rows;input.maxLength=BROWSER_BUG_REPORT_LIMITS[key];input.dataset.bugAnswer=key;row.append(node('span',label),input);body.append(row);return input;};
   const happened=field('happened',t('bugReport.happened'),4),expected=field('expected',t('bugReport.expected'),2),steps=field('steps',t('bugReport.steps'),3);happened.required=true;happened.setAttribute('aria-required','true');
-  const s={dialog,previous,pending:false,sent:false,measure:null,listeners:[],observer:null},choices={};let measured=null,measuredReady=false;
+  const s={dialog,previous,pending:false,sent:false,sized:false,measure:null,listeners:[],observer:null},choices={};let measured=null,measuredReady=false;
+  happened.dataset.windowGrow='true';browserWindowGrip(dialog,{area:()=>browserDialogArea(doc,()=>area)}).addEventListener('pointerdown',event=>{if(event.button===0)s.sized=true;});
   // The picture and the saved game ZIP, offered as the crash popup offers them.
   if(uploads&&configuration.screenshotEnabled===true&&attachments?.capture(area).available){
    const row=node('label',undefined,'petz-bug-choice'),input=node('input'),preview=node('canvas',undefined,'petz-bug-preview');input.type='checkbox';input.dataset.bugAttachment='screenshot';preview.setAttribute('role','img');preview.setAttribute('aria-label',t('bugReport.picture'));attachments.preview(preview,160,120);

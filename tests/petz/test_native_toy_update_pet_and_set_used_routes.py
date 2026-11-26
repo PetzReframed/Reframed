@@ -7,7 +7,10 @@ AdjMatch::Test 4ca4b0 its +18c. Every breed class derives from AlpoSprite and ho
 XSprite::GetShouldIBeDeleted 420c90 and AlpoSprite::GetAdjValue 4206c0 there.
 StateSwatting62 (578bb0) asks the swatted toy's +274 at 5794af. Sprite_Cloc (its six modules: Bird Feeder, Cuckoo,
 Art Deco and School Clock, Cat and Paw Night Light), Sprite_Pict (five frames), Sprite_Dirt and Sprite_Clot_More (with
-every More garment module) keep AlpoSprite::SetUsed 4a88f0; Sprite_Dirt's +2a8 is PlayFoleySound 4a8ce0."""
+every More garment module) keep AlpoSprite::SetUsed 4a88f0; Sprite_Dirt's +2a8 is PlayFoleySound 4a8ce0.
+StateTosseeCatch (State 81, 4fb5d0) asks the caught toy's +274 at 4fb6a6; each ball and starter module's +274 is an
+import of AlpoSprite::SetUsed 4a88f0, Sprite_Chew 495aa0, Sprite_Crab 4975b0, Sprite_Fthr 49b790 or Sprite_FBug
+49aec0, or a body of the module's own."""
 from hashlib import sha256
 import os
 from pathlib import Path
@@ -21,6 +24,19 @@ CLOC_PICT = {'Bird Feeder.toy': 0x38b0, 'Cuckoo Clock.toy': 0x24a0, 'Art Deco Cl
              'School Clock.toy': 0x2490, 'Cat Night Light.toy': 0x34d0, 'Paw Night Light.toy': 0x34d0,
              'Yellow Picture Frame.toy': 0x249c, 'Blue Picture Frame.toy': 0x249c, 'Brown Picture Frame.toy': 0x249c,
              'Green Picture Frame.toy': 0x249c, 'Red Picture Frame.toy': 0x249c}
+# The root table RVA of each ball and starter module (web/petz/native-adoption-ball-construction.js and
+# web/petz/native-adoption-starter-toy-construction.js).
+BALL_AND_STARTER_ROOTS = {
+    0x249c: ['Rubber Star Ball', 'Hair Ball', 'Tennis Ball', 'Jingle Ball', 'Soccer Ball', 'Rubber Duo Ball',
+             'Red And Yellow Circus Ball', 'Striped Circus Ball', 'Chewy Sneaker', 'Leprechaun', 'Wool Chew Doll',
+             'Hermit Crab', 'Green Message Bottle', 'Clear Message Bottle', 'Brown Message Bottle'],
+    0x34a0: ['Yarn Ball', 'Beach Ball'], 0x24ac: ['Green Flying Disk', 'Yellow Flying Disk'],
+    0x350c: ['Scarecrow Ragdoll', 'Unicorn'], 0x34c0: ['Red Boomerang'], 0x5568: ['Catz Plush'],
+    0x4548: ['Dogz Plush', 'Parrot Plush'], 0x4520: ['Snowballz'], 0x34e0: ['Pirate Flag'],
+    0x2490: ['Gold Hoop', 'Silver Hoop'],
+    0x248c: ['Purple Feather', 'Red Feather', 'Blue Feather', 'Mosquito', 'Beetle', 'Blue Butterfly', 'Red Butterfly'],
+    0x24dc: ['Milk Bottle', 'Tug Toy'], 0x24cc: ['Bone', 'Fish Bone'], 0x24e4: ['Stick', 'Driftwood'],
+    0x4530: ['Auto-Rolling Ball']}
 
 
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
@@ -100,6 +116,36 @@ class BrushPetAndClocSetUsedEvidence(unittest.TestCase):
             thunk = pe.get_data(target - pe.OPTIONAL_HEADER.ImageBase, 6)
             self.assertEqual(thunk[:2], b'\xff\x25', name)
             self.assertEqual(self.ordinals[imports[struct.unpack('<I', thunk[2:])[0]]], 0x4a88f0, name)
+
+    def test_catch_hands_the_caught_toy_its_set_used(self):
+        # StateTosseeCatch (State 81) 4fb5d0, on its second update: the toy it took (+4b1c) gets SetUsed(this pet).
+        catch = self.asm(0x4fb69d, 0x4fb6ac)
+        self.assertEqual(catch[0x4fb69d], ('mov', 'ecx, dword ptr [esi + 0x4b1c]'))
+        self.assertEqual(catch[0x4fb6a3], ('push', 'esi'))
+        self.assertEqual(catch[0x4fb6a6], ('call', 'dword ptr [edx + 0x274]'))
+        # web/petz/native-pet-state-toss.js sends it through the toy router, which holds each of these bodies.
+        bodies = {}
+        for rva, names in BALL_AND_STARTER_ROOTS.items():
+            for name in names:
+                pe = pefile.PE(str(GAME / 'Resource' / 'Toyz' / (name + '.toy')))
+                imports = {i.address: i.ordinal for d in pe.DIRECTORY_ENTRY_IMPORT for i in d.imports if i.ordinal}
+                target = pe.get_dword_at_rva(rva + 0x274) - pe.OPTIONAL_HEADER.ImageBase
+                thunk = pe.get_data(target, 6)
+                body = self.ordinals[imports[struct.unpack('<I', thunk[2:])[0]]] if thunk[:2] == b'\xff\x25' else ('module', target)
+                bodies.setdefault(body, []).append(name)
+        self.assertEqual((self.ordinals[6294], self.ordinals[6295], self.ordinals[1550]), (0x495aa0, 0x4975b0, 0x49b790))
+        self.assertEqual(bodies, {
+            0x4a88f0: ['Rubber Star Ball', 'Hair Ball', 'Tennis Ball', 'Jingle Ball', 'Soccer Ball', 'Rubber Duo Ball',
+                       'Red And Yellow Circus Ball', 'Striped Circus Ball', 'Yarn Ball', 'Beach Ball', 'Green Flying Disk',
+                       'Yellow Flying Disk', 'Snowballz', 'Pirate Flag', 'Gold Hoop', 'Silver Hoop', 'Milk Bottle',
+                       'Tug Toy', 'Bone', 'Fish Bone', 'Stick', 'Driftwood', 'Auto-Rolling Ball'],
+            0x495aa0: ['Chewy Sneaker', 'Leprechaun', 'Wool Chew Doll', 'Scarecrow Ragdoll', 'Unicorn'],
+            0x4975b0: ['Hermit Crab'],
+            ('module', 0x1240): ['Green Message Bottle', 'Clear Message Bottle', 'Brown Message Bottle'],
+            ('module', 0x1960): ['Red Boomerang'], ('module', 0x1970): ['Catz Plush'], ('module', 0x1830): ['Dogz Plush'],
+            ('module', 0x1810): ['Parrot Plush'],
+            0x49b790: ['Purple Feather', 'Red Feather', 'Blue Feather'],
+            0x49aec0: ['Mosquito', 'Beetle', 'Blue Butterfly', 'Red Butterfly']})
 
     def test_dirt_and_more_garments_keep_alpo_set_used(self):
         # Sprite_Dirt 5aeec0: SetUsed 4a88f0, SetGrabbing 4a86e0 and PlayFoleySound 4a8ce0 (ordinal 5666), which

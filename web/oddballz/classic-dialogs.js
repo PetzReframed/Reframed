@@ -9,13 +9,17 @@
 // belongs to (parents: it hides with that wrapper), rectangles that differ
 // (rects), elements that keep their own size (natural), wrappers that make no
 // box (flat) and port additions with a place in dialog units (extras).
+// Every planned window has the port windows' size grip (browser-window-resize.js), laid out by the rule both games
+// share (browser-classic-dialog-layout.js classicTemplateReflow): its bottom buttons stay at the bottom edge and its
+// list boxes and multiline edits take the added height, with the controls the plan names as panes (grow, a scrolling
+// text the template only frames). A message (a sentence with OK) keeps its size (resizable: false), as a Windows
+// message box does.
 // A template control with no page element is created as the template gives it:
 // Statics and group boxes with their text, anything else disabled. A named element
 // the page lacks is left out, as before. A group box whose controls are all left out is left out with them, and
 // what stands below it in its column moves up into its place (withoutEmptyGroups).
-// Port additions without a resource (the Help
-// reader, the Cleanup Playpen question, the camera notice) are classic windows
-// with their content in page order (classicFlowDialog).
+// Port additions without a resource (the Cleanup Playpen question, the camera
+// notice) are classic windows with their content in page order (classicFlowDialog).
 import {layoutClassicDialog,classicFlowDialog} from '../shared/browser-classic-dialog-layout.js';
 import {oddballzDialogTemplate} from './dialog-templates.js';
 import {BROWSER_PHOTO_DIALOG} from '../shared/browser-photo-options.js';
@@ -93,8 +97,9 @@ export const ODDBALLZ_DIALOG_PLANS=Object.freeze([
   // bottom of the dialog, where a dialog has them (stay), and the dialog keeps its size.
   stay:[1,2,10024,10]},
  // Dialog 602: the description is drawn in the black frame 10012 and scrolled by the bar 10013 beside it; the page's
- // scrolling text has both rectangles. The illustration, the generated portrait and the failure note share frame 10000.
- {id:602,dialog:'egg-info-dialog',heading:'#egg-info-title',client:'form',
+ // scrolling text has both rectangles, and it is a pane of the window as the notes beside it are (grow). The
+ // illustration, the generated portrait and the failure note share frame 10000.
+ {id:602,dialog:'egg-info-dialog',heading:'#egg-info-title',client:'form',grow:[10012],
   controls:{1:'#egg-info-ok',2:'#egg-info-cancel',10:'#egg-info-help',10019:'#egg-info-notes',10000:'#egg-info-art',10020:'#egg-info-next',10011:'#egg-info-prev',10012:'#egg-info-description',10013:false,
    10016:'[data-i18n="oddballz.eggInfo.breed"]',10018:'[data-i18n="oddballz.eggInfo.name"]',10014:'#egg-info-name',10017:'[data-i18n="oddballz.eggInfo.age"]',10015:'#egg-info-age',10006:'#egg-info-breed'},
   at:{10:'[data-i18n="oddballz.eggInfo.notes"]'},rects:{10012:{x:4,y:149,width:108,height:74}},
@@ -122,7 +127,8 @@ export const ODDBALLZ_DIALOG_PLANS=Object.freeze([
  // The Postcards window, which the Photo dialog's Postcards button opens (photo-page.js): id 225 is Petz 5's dialog.
  {id:225,dialog:'odd-postcard-dialog',heading:'#odd-postcard-title',template:oddballzPostcardTemplate(),
   at:Object.fromEntries(ODDBALLZ_POSTCARD_PARTS.map((part,index)=>[index,part[4]])),flat:['.photo-actions']},
- {id:618,dialog:'demo-egg-dialog',heading:'#demo-egg-title',controls:{1:'#demo-egg-ok',10:'#demo-egg-help'},at:{2:'#demo-egg-message'}},
+ // Dialog 618 is a message: a sentence with OK (and Help), so it keeps its size.
+ {id:618,dialog:'demo-egg-dialog',heading:'#demo-egg-title',controls:{1:'#demo-egg-ok',10:'#demo-egg-help'},at:{2:'#demo-egg-message'},resizable:false},
  // How To Order (the startup program's dialog 2005, opened from the Help menu): app.js writes one paragraph for each
  // text Static, from the top down; each takes its Static's rectangle when they arrive.
  {id:2005,dialog:'oddballz-order-dialog',heading:'#oddballz-order-title',controls:{1:'#oddballz-order-ok'},paragraphs:'#oddballz-order-text',flat:['#oddballz-order-text'],
@@ -136,8 +142,6 @@ export const ODDBALLZ_DIALOG_PLANS=Object.freeze([
   extras:[{node:'#oddballz-startup-status',x:8,y:3,width:300,height:9},{node:'.startup-order-note',x:6,y:21,width:209,height:9}]},
 ]);
 export const ODDBALLZ_FLOW_DIALOGS=Object.freeze([
- // The Help reader has the port windows' size grip; a taller window gives its article the room (grow).
- {dialog:'oddballz-help-dialog',heading:'#oddballz-help-title',buttons:['#oddballz-help-popup-close'],combos:['#oddballz-help-topic'],panes:['#oddballz-help-article'],width:608,resizable:true,grow:['#oddballz-help-article']},
  {dialog:'oddballz-cleanup-dialog',heading:'#oddballz-cleanup-title',buttons:['#oddballz-cleanup-cancel','#oddballz-cleanup-yes']},
  {dialog:'odd-camera-notice',heading:'#odd-camera-notice-title',buttons:['#odd-camera-notice-ok']},
 ]);
@@ -193,12 +197,12 @@ export function layoutOddballzDialog(doc,plan,{closeLabel='Close window',page=pl
   if(named===undefined){const parent=plan.parents?.[item.id];return parent?{parent:find(parent)??undefined}:null;}
   const node=find(named);if(!node)return false;
   const inner=node.tagName==='LABEL'?node.querySelector('input,select,textarea'):null,rows=item.className.ordinal===131&&node.tagName!=='PRE';
-  return{node,rect:plan.rects?.[item.id],focus:rows?()=>node.querySelector('input:not(:disabled)'):inner??node};
+  return{node,rect:plan.rects?.[item.id],focus:rows?()=>node.querySelector('input:not(:disabled)'):inner??node,grow:plan.grow?.includes(item.id)};
  };
  const given=original.controls.map(answer),{template,out}=withoutEmptyGroups(original,given,plan.stay),adopt=(item,index)=>out[index]?false:given[index];
  const extras=(plan.extras??[]).map(extra=>({...extra,node:find(extra.node)})).filter(extra=>extra.node),flat=(plan.flat??[]).flatMap(selector=>[...dialog.querySelectorAll(selector)]);
  const stage=doc.getElementById('oddballz-stage'),first=!dialog.dataset.nativeDialogId;
- const layout=layoutClassicDialog(dialog,template,{id:page,heading:find(plan.heading),client:plan.client?find(plan.client):null,adopt,extras,flat,closeLabel,anchor:stage?()=>stage.getBoundingClientRect():null,phone:plan.id===614?photoPhone(dialog):null});
+ const layout=layoutClassicDialog(dialog,template,{id:page,heading:find(plan.heading),client:plan.client?find(plan.client):null,adopt,extras,flat,closeLabel,anchor:stage?()=>stage.getBoundingClientRect():null,phone:plan.id===614?photoPhone(dialog):null,resizable:plan.resizable!==false});
  if(first)Object.assign(dialog.style,CLASSIC,{padding:'0',maxWidth:'none',maxHeight:'none',overflow:'hidden',colorScheme:'light'});
  const control=id=>layout.controls.find(c=>c.id===id&&c.adopted);
  if(plan.id===613){

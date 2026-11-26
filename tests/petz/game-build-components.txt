@@ -122,6 +122,7 @@ tests/petz/browser-runtime-failure-entry.test.mjs
 tests/petz/browser-crash-dialog.test.mjs
 tests/shared/browser-recovered-errors.test.mjs
 tests/petz/browser-recovered-error-report.test.mjs
+tests/petz/browser-recovered-error-sources.test.mjs
 tests/petz/browser-skip-intro-setting.test.mjs
 tests/petz/browser-picture-gallery-two-tabs.test.mjs
 tests/petz/native-script-sprite-attachment.test.mjs
@@ -152,6 +153,7 @@ tests/petz/browser-goto-scene-list-graphics.test.mjs
 tests/petz/browser-goto-scene-list-policy.test.mjs
 tests/petz/browser-help-content.test.mjs
 tests/petz/browser-help-find.test.mjs
+tests/shared/browser-help-viewer.test.mjs
 tests/petz/browser-host-about.test.mjs
 tests/petz/browser-host-options-imports.test.mjs
 tests/petz/browser-host-options.test.mjs
@@ -414,6 +416,7 @@ tests/petz/browser-worker-frame-retirement.test.mjs
 tests/petz/browser-main-startup-storage-handoff.test.mjs
 tests/petz/browser-native-close-confirmation.test.mjs
 tests/petz/browser-native-dialog-resource-labels.test.mjs
+tests/petz/browser-native-dialog-grip.test.mjs
 tests/petz/native-photo-next.test.mjs
 tests/petz/browser-native-modal-timer.test.mjs
 tests/petz/browser-native-resource-labels.test.mjs
@@ -477,6 +480,7 @@ tests/oddballz/oddballz-lollipop-owner.test.mjs
 tests/oddballz/oddballz-food-drawing.test.mjs
 tests/oddballz/oddballz-text-tips.test.mjs
 tests/oddballz/oddballz-text-tips-canvas.test.mjs
+tests/oddballz/oddballz-help.test.mjs
 tests/oddballz/oddballz-petting-input.test.mjs
 tests/oddballz/oddballz-petting-global.test.mjs
 tests/oddballz/oddballz-resting.test.mjs

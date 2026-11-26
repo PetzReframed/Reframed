@@ -1,4 +1,4 @@
-"""python -m tools.oddballz.assets extract|build|verify|bundle."""
+"""python -m tools.oddballz.assets extract|build|verify|bundle|pictures."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from server.oddballz.ne import NeError
 from tools.petz.assets.pictures import PictureError
 from tools.oddballz.assets.build import BuildError, build, verify
 from tools.oddballz.assets.bundle import BUNDLE_ROOT, PHOTO_TREE, bundle
-from tools.oddballz.assets.extract import ExtractError, extract
+from tools.oddballz.assets.extract import ExtractError, extract, store_help_pictures
 from tools.oddballz.assets.tree import BUILD_ROOT, TREE_ROOT, TreeError
 
 
@@ -46,6 +46,10 @@ def main() -> int:
                       help="the folder the Photo window's pictures come from (default: resources/shared/photo/ for the "
                            "served bundle, --include-food of the project's own tree, which is refused without it; "
                            "none for any other bundle)")
+    five = commands.add_parser("pictures", help="store the help file's pictures as JPEG XL (help/pictures/) in a tree extracted "
+                                                "before the tree kept them, without the disk")
+    five.add_argument("--tree", type=Path, default=TREE_ROOT)
+    five.add_argument("--jxl-tools", type=Path, help="the folder holding libjxl's cjxl and djxl (default: PETZ_JXL_TOOLS)")
     args = parser.parse_args()
     started = time.time()
     try:
@@ -55,6 +59,10 @@ def main() -> int:
             if args.jxl_tools:
                 os.environ["PETZ_JXL_TOOLS"] = str(args.jxl_tools)
             extract(args.disk_dir, args.out, esp_dir=args.esp_dir)
+        elif args.command == "pictures":
+            if args.jxl_tools:
+                os.environ["PETZ_JXL_TOOLS"] = str(args.jxl_tools)
+            store_help_pictures(args.tree)
         elif args.command == "build":
             build(args.tree, args.out)
         elif args.command == "bundle":

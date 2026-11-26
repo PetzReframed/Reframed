@@ -19,6 +19,9 @@ inputs at the same updates and each canvas looked at is again Node's, as are the
 (data-cursor). Then the desktop window is made smaller and larger while the clock is paused: the stage follows the box,
 the shelf is not placed again but kept inside by its top strip, and every picture is again Node's. The server runs
 without the Petz 5 assets; the check needs only the asset tree and Node.js.
+Options > General Options... and Help > About..., windows laid out from the original templates, are resized by their
+size grip (window_grips): their bottom buttons keep their distance from the bottom edge, About's credits list takes
+the added height, and everything else stays where the template puts it.
 
 --server production puts the production handler (deploy/server.py) in front; --out DIR keeps screenshots
 (fill-<size>.png, fill-resize-<n>.png, hands-<size>-<moment>.png: egg-out, carried, dropped, hatching, out, later, and
@@ -521,68 +524,114 @@ def open_playpen_about(page, manifest, origin):
         page.remove_listener('response', response)
 
 
+# The Help (web/oddballz/help.js): the Help viewer both games share on Oddballz's own original help, converted
+# (help/oddballz-help.json in the bundle). Its layer is open while its data-help-open is "true"; its aria-label names
+# the help and the topic its window shows.
+HELP_OPEN = "()=>document.querySelector('[data-help-viewer=true]')?.dataset.helpOpen==='true'"
+HELP_CLOSED = "()=>document.querySelector('[data-help-viewer=true]')?.dataset.helpOpen!=='true'"
+HELP_TOPIC = "t=>document.querySelector('[data-help-viewer=true]')?.getAttribute('aria-label')===t"
+DIAGRAM_SHA256 = """async img=>{
+    await img.decode();
+    const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+    const context=canvas.getContext('2d');context.drawImage(img,0,0);
+    const hash=await crypto.subtle.digest('SHA-256',context.getImageData(0,0,canvas.width,canvas.height).data);
+    return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+}"""
+
+
+def help_open(page, title):
+    """The Help's layer once it shows the topic of that title."""
+    page.wait_for_function(HELP_OPEN, timeout=10000)
+    page.wait_for_function(HELP_TOPIC, arg='Oddballz Help: ' + title, timeout=10000)
+    return page.locator('[data-help-viewer=true]')
+
+
+def help_index(viewer, word, title):
+    """Help Topics, its Index, the word typed and Display: the topic of that title (a keyword of one topic)."""
+    viewer.get_by_role('button', name='Help Topics', exact=True).click(timeout=5000)
+    panel = viewer.locator('[data-help-topics=true]')
+    panel.get_by_role('tab', name='Index', exact=True).click(timeout=5000)
+    panel.get_by_label('Type the first few letters of the word you are looking for').fill(word)
+    panel.get_by_role('button', name='Display', exact=True).click(timeout=5000)
+    viewer.page.wait_for_function(HELP_TOPIC, arg='Oddballz Help: ' + title, timeout=10000)
+
+
+def help_contents(viewer, book, row, title):
+    """Help Topics, its Contents, a book of the original help opened and one of its rows: the topic of that title."""
+    viewer.get_by_role('button', name='Help Topics', exact=True).click(timeout=5000)
+    panel = viewer.locator('[data-help-topics=true]')
+    panel.get_by_role('tab', name='Contents', exact=True).click(timeout=5000)
+    panel.locator(f'[data-help-row="{book}"]').dblclick(timeout=5000)
+    panel.locator(f'[data-help-row="{row}"]').dblclick(timeout=5000)
+    viewer.page.wait_for_function(HELP_TOPIC, arg='Oddballz Help: ' + title, timeout=10000)
+
+
 def open_playpen_manual(page, manifest, origin):
     menu = page.locator('#oddballz-menubar')
     trigger = menu_row(page, 108)
     if not trigger.is_visible():
         menu_heading(page, 'help').click(timeout=5000)
-    url = origin + '/api/oddballz/bundle/' + manifest['files']['help/ODDZHELP.HLP']['file']
+    url = origin + '/api/oddballz/bundle/' + manifest['files']['help/oddballz-help.json']['file']
     with page.expect_response(lambda response: response.url == url, timeout=10000) as loaded:
         trigger.click(timeout=5000)
-    assert loaded.value.ok, ('Help book response', loaded.value.status)
-
-    dialog = page.locator('#oddballz-help-dialog')
-    picker = dialog.locator('#oddballz-help-topic')
-    picker.locator('option', has_text='Help on Oddballz Help').wait_for(state='attached', timeout=10000)
-    count = picker.locator('option').count()
-    assert count == 55, ('original Help topics', count)
-    picker.select_option(label='Feeding', timeout=5000)
-    article = dialog.locator('#oddballz-help-article')
-    definition = article.get_by_role('button', name='Liqui-Food', exact=True)
+    assert loaded.value.ok, ('Help response', loaded.value.status)
+    # HELP_CONTENTS, the original's request: the topic window on the contents topic, with the keyboard.
+    viewer = help_open(page, 'Oddballz Online Help')
+    assert viewer.get_by_role('button', name='Help Topics', exact=True).evaluate('b=>b===document.activeElement')
+    # Help Topics: Oddballz's own book, then the original help's books, made from its own Contents topic; its size grip.
+    viewer.get_by_role('button', name='Help Topics', exact=True).click(timeout=5000)
+    panel = viewer.locator('[data-help-topics=true]')
+    panel.wait_for(state='visible', timeout=5000)
+    books = panel.locator('[role=treeitem][aria-expanded]').evaluate_all('rows=>rows.map(r=>r.dataset.helpRow)')
+    assert books == ['Oddballz Reframed', 'Oddballz Original', 'I. Introduction to Oddballz', 'II. Oddballz & their Environment',
+                     'III. Your Oddballz Petz', 'IV. Other Important Facts & Figures'], books
+    pages = panel.locator('[role=treeitem][data-help-row="Oddballz Reframed"] + [role=group] > [role=treeitem]').evaluate_all('rows=>rows.map(r=>r.dataset.helpRow)')
+    assert pages[0] == 'Welcome to Oddballz Reframed' and len(pages) == 8, pages
+    assert panel.locator('[data-window-grip=true]').count() == 1
+    panel.get_by_role('button', name='Cancel', exact=True).click(timeout=5000)
+    help_index(viewer, 'Toy Options', 'Toy Options')
+    help_contents(viewer, 'III. Your Oddballz Petz', 'Feeding', 'Feeding')
+    body = viewer.locator('[data-help-region=body]')
+    definition = body.locator('a[data-help-link=popup]', has_text='Liqui-Food').first
     definition.press('Enter', timeout=5000)
-    popup = dialog.locator('#oddballz-help-popup')
+    popup = viewer.locator('[data-help-popup=true]')
     popup.wait_for(state='visible', timeout=5000)
-    assert popup.locator('#oddballz-help-popup-title').inner_text() == 'Liqui-Food'
-    assert popup.locator('#oddballz-help-popup-text').inner_text().strip()
+    assert popup.get_attribute('aria-label') == 'Liqui-Food'
+    assert 'Liqui-Food gives your' in popup.inner_text()
     tick = page.evaluate(UPDATES)
     page.wait_for_function("tick=>Number(document.querySelector('#oddballz-playpen').dataset.updates)>tick", arg=tick, timeout=5000)
     page.keyboard.press('Escape')
-    popup.wait_for(state='hidden', timeout=5000)
-    assert definition.evaluate('button=>button===document.activeElement')
-    assert picker.locator('option:checked').inner_text() == 'Feeding'
-    article.get_by_role('link', name='train your Oddballz', exact=True).press('Enter', timeout=5000)
-    assert picker.locator('option:checked').inner_text() == 'Training'
-    picker.select_option(label='Oddballz Incubator & Toy Module', timeout=5000)
-    diagram = article.locator('canvas[width="447"][height="391"]')
+    popup.wait_for(state='detached', timeout=5000)
+    assert definition.evaluate('a=>a===document.activeElement')
+    assert page.evaluate(HELP_OPEN), 'Escape closed the definition only'
+    body.locator('a[data-help-link=jump]', has_text='train your Oddballz').first.press('Enter', timeout=5000)
+    page.wait_for_function(HELP_TOPIC, arg='Oddballz Help: Training', timeout=10000)
+    help_contents(viewer, 'II. Oddballz & their Environment', 'Toy Module & Oddballz Incubator', 'Oddballz Incubator & Toy Module')
+    diagram = body.locator('[data-help-picture=true] img[width="447"]')
     diagram.wait_for(state='visible', timeout=5000)
-    digest = diagram.evaluate("""async canvas=>{
-        const pixels=canvas.getContext('2d').getImageData(0,0,447,391).data;
-        const hash=await crypto.subtle.digest('SHA-256',pixels);
-        return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
-    }""")
+    digest = diagram.evaluate(DIAGRAM_SHA256)
     assert digest == '4c7707b0e0b33e3aa997bf95779f53684d6ffc9c1dfa86dde1378e5ee31a259c', ('original |bm4', digest)
     tab_title = 'Minimize/Maximize Incubator Only'
-    tab = article.get_by_role('button', name=tab_title, exact=True)
+    tab = body.locator(f'a[data-help-link=popup][aria-label="{tab_title}"]')
     tab.scroll_into_view_if_needed(timeout=5000)
-    # Map the center of the authored 9×44 hotspot to the displayed diagram.
-    point = diagram.evaluate("""canvas=>{
-        const r=canvas.getBoundingClientRect(),x=r.left+106.5*r.width/447,y=r.top+205*r.height/391;
+    # The centre of the authored 9 by 44 hotspot, on the drawn diagram.
+    point = diagram.evaluate("""img=>{
+        const r=img.getBoundingClientRect(),x=r.left+106.5*r.width/447,y=r.top+205*r.height/391;
         return {x,y,label:document.elementFromPoint(x,y)?.getAttribute('aria-label')};
     }""")
     assert point['label'] == tab_title, ('illustrated incubator tab under pointer', point)
     page.mouse.click(point['x'], point['y'])
     popup.wait_for(state='visible', timeout=5000)
-    assert popup.locator('#oddballz-help-popup-title').inner_text() == tab_title
-    assert 'Click on this tab button to hide your Oddballz Incubator.' in popup.locator('#oddballz-help-popup-text').inner_text()
+    assert popup.get_attribute('aria-label') == tab_title
+    assert 'Click on this tab button to hide your Oddballz Incubator.' in popup.inner_text()
     page.keyboard.press('Escape')
-    popup.wait_for(state='hidden', timeout=5000)
-    assert tab.evaluate('button=>button===document.activeElement')
-    assert picker.locator('option:checked').inner_text() == 'Oddballz Incubator & Toy Module'
+    popup.wait_for(state='detached', timeout=5000)
+    assert tab.evaluate('a=>a===document.activeElement')
     page.keyboard.press('Escape')
-    dialog.wait_for(state='hidden', timeout=5000)
+    page.wait_for_function(HELP_CLOSED, timeout=5000)
     menu.locator('button[data-ui-control="menu.help"]:focus').wait_for(state='visible', timeout=5000)
     assert not menu_open(page)
-    return {'topics': count, 'definition': 'Liqui-Food', 'linkedTopic': 'Training', 'diagramSha256':digest, 'diagramPopup':tab_title}
+    return {'books': books, 'pages': pages, 'definition': 'Liqui-Food', 'linkedTopic': 'Training', 'diagramSha256': digest, 'diagramPopup': tab_title}
 
 
 def open_playpen_startup_screens(page):
@@ -784,13 +833,10 @@ def modern_grub(browser, origin, folder, manifest, out):
         tick()
         page.mouse.up()
         tick()
-        reader = page.locator('#oddballz-help-dialog')
-        reader.wait_for(state='visible', timeout=5000)
-        picker = reader.locator('#oddballz-help-topic')
-        assert picker.locator('option:checked').inner_text() == 'Oddballz Online Help'
-        assert picker.evaluate('element=>element===document.activeElement')
+        viewer = help_open(page, 'Oddballz Online Help')
+        assert viewer.get_by_role('button', name='Help Topics', exact=True).evaluate('b=>b===document.activeElement')
         page.keyboard.press('Escape')
-        reader.wait_for(state='hidden', timeout=5000)
+        page.wait_for_function(HELP_CLOSED, timeout=5000)
         assert not problems, problems
         return {'updates': data['updates'], 'heldPatch': at_second[1], 'verifiedArtFiles': len(received),
                 'relitAt': relit_at, 'about': about, 'manual': manual, 'startupScreens': startup,
@@ -1193,16 +1239,16 @@ def phone_info_tap(browser, origin, middle, cursor_file, label, out=None, ball_m
 
 def phone_menu_geometry(page):
     """Inspect the real menus in portrait and with limited vertical space, without repainting a toy."""
-    def tap_control(control, above_reader=False):
-        point = control.evaluate("""(el, aboveReader) => {
+    def tap_control(control, above_help=False):
+        point = control.evaluate("""(el, aboveHelp) => {
           el.scrollIntoView({block:'nearest',behavior:'instant'});
           const rect = el.getBoundingClientRect();
           const x = Math.floor((rect.left + rect.right)/2), y = Math.floor((rect.top + rect.bottom)/2);
           return {x,y, exposed:rect.width > 0 && rect.height > 0 && x >= 0 && y >= 0 &&
             x < innerWidth && y < innerHeight && el.contains(document.elementFromPoint(x,y)),
-            overlapsReader:aboveReader && document.elementsFromPoint(x,y).includes(document.querySelector('#oddballz-help-dialog'))};
-        }""", above_reader)
-        assert point['exposed'] and (not above_reader or point['overlapsReader']), (control, point)
+            overlapsHelp:aboveHelp && document.elementsFromPoint(x,y).some(e=>e.matches('[data-help-viewer] .nd-window'))};
+        }""", above_help)
+        assert point['exposed'] and (not above_help or point['overlapsHelp']), (control, point)
         page.touchscreen.tap(point['x'], point['y'])
         page.clock.run_for(400)  # Deliver the native disclosure click on browsers with a touch delay.
         return point
@@ -1263,18 +1309,17 @@ def phone_menu_geometry(page):
                 speed = menu.evaluate(reach, 61608)
                 assert all(speed[key] for key in ('open','below','inside','reachable')), (width,height,'game speed',speed)
             close_menu()
-        reader = page.locator('#oddballz-help-dialog')
         tap_heading('help')
         tap_control(menu_row(page, 108))
-        reader.locator('#oddballz-help-topic:enabled').wait_for(state='visible', timeout=10000)
-        assert reader.evaluate("d=>d.open && !d.matches(':modal')")
+        # The Help lies under the menus and under a window opened after it: the page's order of its windows.
+        viewer = help_open(page, 'Oddballz Online Help')
         tap_heading('options')
-        result['cleanupAboveReader'] = tap_control(menu_row(page, 106), above_reader=True)
+        result['cleanupAboveHelp'] = tap_control(menu_row(page, 106), above_help=True)
         assert page.locator('#oddballz-cleanup-dialog').evaluate("d=>d.open && !d.matches(':modal')")
         tap_control(page.locator('#oddballz-cleanup-cancel'))
-        assert reader.evaluate("d=>d.open && !d.matches(':modal')")
-        tap_control(reader.locator('.nd-caption .nd-close'))  # the reader's only Close is its caption's X
-        assert not reader.evaluate('d=>d.open')
+        assert page.evaluate(HELP_OPEN)
+        tap_control(viewer.locator('.nd-caption .nd-close').first)  # the topic window's X: Help has no Close button
+        page.wait_for_function(HELP_CLOSED, timeout=5000)
         results.append(result)
     return results
 
@@ -2734,10 +2779,9 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
         book.locator('#egg-info-notes').fill(note)
         help_button = book.locator('#egg-info-help')
         help_button.press('Enter')
-        manual = page.locator('#oddballz-help-dialog')
-        manual.wait_for(state='visible', timeout=10000)
+        help_open(page, 'Get Oddballz Info')  # the window's own topic (help.js ODDBALLZ_HELP_TOPICS)
         page.keyboard.press('Escape')
-        manual.wait_for(state='hidden', timeout=10000)
+        page.wait_for_function(HELP_CLOSED, timeout=10000)
         assert help_button.evaluate('b => b === document.activeElement')
         assert book.locator('#egg-info-notes').input_value() == note
         book.locator('#egg-info-description').press('Enter')
@@ -2894,6 +2938,70 @@ def welcome_page(browser, origin, out):
         finally:
             context.close()
     return evidence
+
+
+# A window laid out from its template: its box, its grip's centre and display, and the box of the first element each
+# selector names in it, in page pixels.
+GRIP_WINDOW = """([s,names])=>{const d=document.querySelector(s),box=e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.width,r.height];},grip=d.querySelector(':scope>[data-window-grip]'),g=grip?.getBoundingClientRect();
+ return{rect:box(d),grip:g?[g.left+g.width/2,g.top+g.height/2,getComputedStyle(grip).display]:null,parts:names.map(n=>box(d.querySelector(n)))};}"""
+
+
+def window_grips(browser, origin, out):
+    """The size grip of the windows laid out from Oddballz's dialog templates (browser-classic-dialog-layout.js
+    classicTemplateReflow), on a desktop page with the real clock. Options > General Options... (dialog 613) and
+    Help > About... (611) are each dragged by their grip 120 pixels right and 90 down: the window grows by that, its
+    top-left corner in place. General Options keeps its column of OK, Cancel and Help at the same distance from its
+    bottom edge and in its place across, and its check boxes and background picker where they were; About gives the
+    added height to its credits list, and the Version line and OK below it keep their distance from the bottom edge.
+    The caption still moves the larger window without changing its size, and the grip takes it back to its opening
+    size."""
+    context = browser.new_context(**SIZES['desktop']); page = context.new_page(); errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    evidence = {}
+    try:
+        page.goto(origin + '/oddballz/'); enter(page); page.wait_for_function(DRAWN, timeout=120000)
+
+        def check(name, selector, bottom, grows=(), kept=()):
+            names = [*bottom, *grows, *kept]
+            look = lambda: page.evaluate(GRIP_WINDOW, [selector, names])
+            def press(at, dx, dy):
+                page.mouse.move(at[0], at[1]); page.mouse.down(); page.mouse.move(at[0] + dx, at[1] + dy, steps=8); page.mouse.up(); page.wait_for_timeout(200)
+            first = look(); left, top, width, height = first['rect']
+            assert first['grip'] and first['grip'][2] != 'none', (name, first)
+            press(first['grip'], 120, 90); grown = look(); added = grown['rect'][3] - height
+            assert abs(grown['rect'][0] - left) <= 1 and abs(grown['rect'][1] - top) <= 1, (name, 'corner', first, grown)
+            assert abs(grown['rect'][2] - width - 120) <= 1.5 and abs(added - 90) <= 1.5, (name, 'size', first, grown)
+            edge = lambda measured, box: measured['rect'][1] + measured['rect'][3] - box[1]
+            assert first['parts'][0][2] > 0 and first['parts'][0][3] > 0, (name, bottom[0], 'shown', first)
+            for i, part in enumerate(names):
+                a, b = first['parts'][i], grown['parts'][i]
+                if not (a[2] > 0 and a[3] > 0): continue  # an element the page does not show now (a hidden row)
+                if part in bottom: assert abs(edge(first, a) - edge(grown, b)) <= 1 and abs(a[0] - b[0]) <= 1, (name, part, 'bottom', a, b)
+                elif part in grows: assert abs(a[1] - b[1]) <= 1 and abs(b[3] - a[3] - added) <= 1.5, (name, part, 'grows', a, b)
+                else: assert all(abs(p - q) <= 1 for p, q in zip(a, b)), (name, part, 'kept', a, b)
+            # The caption moves the larger window; its size stays.
+            caption = page.locator(selector + ' > .nd-caption').bounding_box()
+            press([caption['x'] + 24, caption['y'] + caption['height'] / 2], 40, 30); moved = look()
+            assert moved['rect'][:2] != grown['rect'][:2] and all(abs(p - q) <= 1 for p, q in zip(moved['rect'][2:], grown['rect'][2:])), (name, 'moved', grown, moved)
+            press(moved['grip'], -2000, -2000); small = look()
+            assert all(abs(p - q) <= 1.5 for p, q in zip(small['rect'][2:], [width, height])), (name, 'opening size', first, small)
+            if out: page.screenshot(path=str(out / f'grip-{name}.png'))
+            evidence[name] = {'opened': first['rect'], 'grown': grown['rect'], 'added': added}
+
+        choose_menu_command(page, 'options', 111)
+        general = '#odd-general-dialog'; page.locator(general).wait_for(state='visible', timeout=10000)
+        check('general-options', general, bottom=['button[type=submit]', '#odd-general-cancel', '#odd-general-help'],
+              kept=['#odd-general-tips-row', '#odd-general-grub-row', '#odd-general-feed-row', '#odd-background-preview', '#odd-background-range'])
+        page.locator('#odd-general-cancel').click(); page.locator(general).wait_for(state='hidden', timeout=5000)
+        choose_menu_command(page, 'help', 107)
+        about = '#oddballz-about-dialog'
+        page.locator(about + ' #oddballz-about-credits').filter(has_text='Oddballz was Created by').wait_for(state='visible', timeout=10000)
+        check('about', about, bottom=['#oddballz-about-ok', 'p[data-i18n="oddballz.about.version"]'], grows=['#oddballz-about-credits'])
+        page.locator('#oddballz-about-ok').click(); page.locator(about).wait_for(state='hidden', timeout=5000)
+        assert not errors, errors
+        return evidence
+    finally:
+        context.close()
 
 
 # The stored state the Local Files and backup step reads: the player's rows by name, the songs' records, one preference,
@@ -3533,6 +3641,7 @@ def check_modern_browsers(p, args, origin, folder, manifest, result):
                            ('WebKit single tap',webkit_tap)])
         scopes.append(('Welcome page',lambda: result.setdefault('welcome', welcome_page(desktop_browser(), origin, args.out))))
         scopes.append(('Local Files and backup',lambda: result.setdefault('localFilesBackup', local_files_backup(desktop_browser(), origin, args.out))))
+        scopes.append(('Window grips',lambda: result.setdefault('windowGrips', window_grips(desktop_browser(), origin, args.out))))
         scopes.append(('Retail hatching and return',retail))
         scopes.append(('Several creatures out',lambda: result.setdefault('severalCreatures', several_creatures(desktop_browser(), origin, folder, manifest, args.out))))
         scopes.append(('Toy copies',lambda: result.setdefault('toyCopies', toy_copies(desktop_browser(), origin, folder, args.out))))
@@ -3578,6 +3687,7 @@ def main():
             try:
                 result['welcome'] = welcome_page(browser, origin, args.out)
                 result['localFilesBackup'] = local_files_backup(browser, origin, args.out)
+                result['windowGrips'] = window_grips(browser, origin, args.out)
                 seen, inputs, tray_ink = {}, {}, {}
                 for name, options in SIZES.items():
                     context = browser.new_context(**options, timezone_id='UTC'); context.add_init_script(TIMER_SPEED); page = context.new_page(); problems = []

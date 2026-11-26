@@ -11,7 +11,9 @@ import {createBrowserPetEditorPreview} from '../../web/petz/browser-pet-editor-t
 import {createBrowserPetEditorOptions} from '../../web/petz/browser-pet-editor-options.js';
 import {individualRenderer} from '../../web/petz/individual-model.js';
 import {projectModel} from '../../web/petz/renderer.js';
+import {rotateNativeActorPoint} from '../../web/petz/texture-orientation.js';
 import {ballManipulation,groupManipulation,groupMovement,groupLayout,screenMovement} from '../../web/petz/editor/ball-editor.js';
+import {viewRounding} from '../../web/petz/editor/view-basis.js';
 
 // Tools > Editor: the visual editor's preview made in the browser (editor/preview-model.js) from the game's own breed
 // resource packets, against the server's assembly of the same pets (server/petz/assets.py individual_model and
@@ -20,9 +22,10 @@ import {ballManipulation,groupManipulation,groupMovement,groupLayout,screenMovem
 // bunnies on). Every field the client makes must equal the server's (the script-motion
 // fields and optional native passes the client leaves out are not compared), the raw frames the native cache restores
 // must equal the server's decoded ones, and the coat tiles must come from the same indexed sources and remaps.
-// The second test runs the visual editor's drags on a real model, as visual-editor.js measures them: a ball moved and
+// The drag tests run the visual editor's drags on a real model, as visual-editor.js measures them: a ball moved and
 // resized, a group moved, rotated and scaled, each landing where the drag put it, and the edited definition, assembled
-// again from its bytes, drawing the ball where the drag's own model drew it.
+// again from its bytes, drawing the ball where the drag's own model drew it; at the front view and under a pitched
+// view, whose frames are the front view's turned as the game turns an actor.
 // Needs the imported originals and the project Python, as every pet built by role does.
 globalThis.ImageData??=class{constructor(data,width,height){Object.assign(this,{data,width,height});}};
 const root=fileURLToPath(new URL('../..',import.meta.url));
@@ -91,16 +94,34 @@ test('the client preview equals the server\'s for pets built by role: model, raw
  }
 });
 
-test('the visual editor\'s drags on the male cat land where they were dragged, and the committed bytes draw the same',{skip:!available&&BUILT_PET_REQUIRED},async()=>{
- const pet=await petDefinitions('maleCat');
- const [{packet}]=server([{file:`${pet.breedName}.${pet.species}`,adult:pet.adult,juvenile:pet.adult,animation:0}]);
- const game=await gameFor(packet);
+// The male cat's definition and the game's side for its breed packet, made once for the drag tests.
+let maleCat=null;
+async function maleCatEditor(){
+ if(!maleCat){
+  const pet=await petDefinitions('maleCat');
+  const [{packet}]=server([{file:`${pet.breedName}.${pet.species}`,adult:pet.adult,juvenile:pet.adult,animation:0}]);
+  maleCat={pet,game:await gameFor(packet)};
+ }
+ return maleCat;
+}
+// The drags at one view, as visual-editor.js makes them: every renderer turned to the view (individualRenderer
+// actorRotation) and drawn at camera angle 0, the group gestures given the view, and the editor's tolerances widened by
+// what the view's turn rounds down (view-basis.js viewRounding, nothing at the front view).
+async function drags(rotation){
+ const {pet,game}=await maleCatEditor();
  // The selected definition alone, age 100 and fatness 50: the editor's mode for table edits.
  const load=async text=>game.models.load({breed:game.breed,adult:text,juvenile:text,animation:0});
- const loaded=await load(pet.adult),base=loaded.base,bytes=encodeLnzText(pet.adult),frame=0,angle=0,viewScale=1;
- const renderers=[],draw=model=>{const renderer=individualRenderer({...model},loaded.pixels,100,50,null,{eyelids:null});renderers.push(renderer);return renderer;};
+ const loaded=await load(pet.adult),base=loaded.base,bytes=encodeLnzText(pet.adult),frame=0,viewScale=1,slack=viewRounding(rotation);
+ const renderers=[],make=(model,actorRotation)=>{const renderer=individualRenderer({...model},loaded.pixels,100,50,null,{eyelids:null,actorRotation});renderers.push(renderer);return renderer;};
+ const draw=model=>make(model,rotation);
  try{
-  const preview=draw(base),at=(renderer,id,scale=viewScale)=>projectModel(renderer.model,0,angle,scale,frame)[id];
+  const preview=draw(base),at=(renderer,id,scale=viewScale)=>projectModel(renderer.model,0,0,scale,frame)[id];
+  // The view's frames are the unturned ones turned by rotateNativeActorPoint; inactive added balls keep their marker.
+  const flat=make(base,null);
+  preview.model.frames.forEach((points,index)=>points.forEach((point,ball)=>assert.deepEqual(point,
+   ball>=base.baseBallCount&&flat.model.balls[ball].addGroup!==0?flat.model.frames[index][ball]
+    :rotateNativeActorPoint(flat.model.frames[index][ball],rotation).map(value=>(value<<16)>>16),`frame ${index}, ball ${ball}`)));
+  assert.deepEqual(preview.model.frameRadii,flat.model.frameRadii,'the view changes no radius');
   const projected=new Set(base.projections.flatMap(rule=>[rule.anchor,rule.target]));
   const free=Array.from({length:base.baseBallCount},(_,id)=>id).filter(id=>base.balls[id].visible&&!base.balls[id].whiskerTip&&
    !projected.has(id)&&preview.model.frameRadii[frame][id]>0);
@@ -113,7 +134,7 @@ test('the visual editor\'s drags on the male cat land where they were dragged, a
   });
   const delta=screenMovement(basis,12,-7),values=move.values.map((value,axis)=>Math.round(value+delta[axis]));
   const moved=at(draw(move.model(values)),id);
-  assert.ok(Math.hypot(moved.x-origin.x-12,moved.y-origin.y+7)<=3,`ball ${id} follows the drag: ${JSON.stringify([origin,moved])}`);
+  assert.ok(Math.hypot(moved.x-origin.x-12,moved.y-origin.y+7)<=3+slack*viewScale,`ball ${id} follows the drag: ${JSON.stringify([origin,moved])}`);
   // Committed: the definition with the new Move row, assembled again, draws the ball where the drag's model drew it.
   const committed=await load(decodeLnzText(move.bytes(values))),again=at(draw(committed.base),id);
   assert.ok(Math.abs(again.x-moved.x)<.01&&Math.abs(again.y-moved.y)<.01,`the committed move draws the same: ${JSON.stringify([moved,again])}`);
@@ -122,18 +143,24 @@ test('the visual editor\'s drags on the male cat land where they were dragged, a
   assert.ok(grown.model.frameRadii[frame][id]>preview.model.frameRadii[frame][id],`ball ${id} grows`);
   // A group moved: every selected ball travels with the drag (the editor's rule: within 3 pixels at this scale).
   const ids=free.slice(0,3),group=groupManipulation(bytes,base,ids,'move'),scale=viewScale*preview.model.scaleStats.points/256;
-  const step=groupMovement(base,ids,frame,angle,scale,ids[0])(15,10);
+  const step=groupMovement(base,ids,frame,rotation,scale,ids[0])(15,10);
   const shifted=group.values.map((row,index)=>row.map((value,axis)=>Math.round(value+step.offsets[index][axis])));
-  const start=projectModel(preview.model,0,angle,viewScale,frame),end=projectModel(draw(group.model(shifted)).model,0,angle,viewScale,frame);
+  const start=projectModel(preview.model,0,0,viewScale,frame),end=projectModel(draw(group.model(shifted)).model,0,0,viewScale,frame);
   for(const ball of ids){
-   assert.ok(Math.hypot(end[ball].x-start[ball].x-step.screen[0],end[ball].y-start[ball].y-step.screen[1])<=Math.max(3,viewScale*3),`ball ${ball} moves with the group`);
+   assert.ok(Math.hypot(end[ball].x-start[ball].x-step.screen[0],end[ball].y-start[ball].y-step.screen[1])<=Math.max(3,viewScale*3)+slack*viewScale,`ball ${ball} moves with the group`);
   }
   // The group rotated about its centre and scaled: each ball reaches its target (the editor's tolerance).
   for(const [kind,amount] of [['rotate',20],['scale',1.1]]){
-   const result=groupLayout(base,preview.model,ids,frame,ids[0],'center',angle).transform(kind,amount,'screen');
+   const result=groupLayout(base,preview.model,ids,frame,ids[0],'center',rotation).transform(kind,amount,'screen');
    const laid=draw(group.model(group.values.map((row,index)=>row.map((value,axis)=>Math.round(value+result.offsets[index][axis])))));
-   const tolerance=Math.max(3,laid.model.scaleStats.points/256*3);
+   const tolerance=Math.max(3,laid.model.scaleStats.points/256*3)+slack;
    ids.forEach((ball,index)=>assert.ok(Math.hypot(...laid.model.frames[frame][ball].map((value,axis)=>value-result.targets[index][axis]))<=tolerance,`${kind}: ball ${ball}`));
   }
  }finally{for(const renderer of renderers)renderer.dispose();}
-});
+}
+
+test('the visual editor\'s drags on the male cat land where they were dragged, and the committed bytes draw the same',{skip:!available&&BUILT_PET_REQUIRED},
+ ()=>drags({yaw:0,pitch:0,roll:0,tilt:0}));
+// The pitch turns the pet in the picture's plane (the native XY stage), by 24/256 of a turn.
+test('under a pitched view the male cat\'s frames are the front view\'s turned, and its drags land where they were dragged',{skip:!available&&BUILT_PET_REQUIRED},
+ ()=>drags({yaw:0,pitch:24,roll:0,tilt:0}));

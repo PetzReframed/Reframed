@@ -98,6 +98,8 @@ test('Backup, Restore and the mod pack box are moved by their captions and open 
   const f=fixture(async()=>null,async()=>false,{area:()=>game});Object.assign(f.doc.defaultView,{innerWidth:1280,innerHeight:900});f.api.open(kind);
   const dialog=f.dialog(),caption=dialog.children[0];
   assert.deepEqual(placed(dialog),['128px','30px','128px','128px'],kind+': the game area\'s edges, between which its automatic margins centre it');
+  // The port windows' size grip in its corner; the row of buttons is the footer it keeps at the bottom edge.
+  const grip=dialog.children.at(-1);assert.deepEqual([grip.className,grip.dataset.windowGrip,dialog.children[2].className,dialog.children[2].dataset.windowFooter],['nd-grip','true','nd-msg-buttons','true'],kind);
   assert.deepEqual([caption.className.split(' ')[0],caption.style.userSelect,caption.style.touchAction,caption.listeners.get('pointerdown')?.length],['nd-caption','none','none',1]);
   // A press on the caption moves the window with the pointer, held inside the shown game area.
   dialog.getBoundingClientRect=()=>({left:430,top:300,right:850,bottom:480});caption.setPointerCapture=()=>{};
@@ -115,6 +117,7 @@ test('Backup, Restore and the mod pack box are moved by their captions and open 
  const m=fixture(null,async(zip,{requestModFile})=>{await requestModFile({message:'A pack is missing.',keys:['demo.one@1.0.0']});return true;},{area:()=>game});Object.assign(m.doc.defaultView,{innerWidth:1280,innerHeight:900});m.api.open('restore');
  const input=m.find('input')[0];input.files=[{name:'save.zip'}];input.fire('change');m.find('button').find(b=>b.textContent==='transfer.restoreReload').fire('click');await settle();
  const box=m.find('dialog').find(d=>d.dataset.playerTransfer==='mods');assert.deepEqual(placed(box),['128px','30px','128px','128px']);assert.equal(box.children[0].listeners.get('pointerdown')?.length,1);assert.equal(m.find('select')[0].className,'nd-combo');
+ assert.equal(box.children.some(child=>child.dataset.windowGrip),false,'the question for a pack\'s files keeps its size');
 });
 test('a page-owned dialog takes the shown game area\'s edges, held inside the browser window, and is moved inside the game area or the page',()=>{
  const page={},view={innerWidth:1280,innerHeight:700},doc={defaultView:view,documentElement:page},made=()=>({style:{},ownerDocument:doc});

@@ -88,8 +88,10 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
   post(message,transfer);
  }
  const canvases=createBrowserWorkerCanvases({send:(canvas,bitmap,motion,frame,overlays,expectsPoses)=>post({k:'frame',expectsPoses,i:objects.handleOf(canvas),b:bitmap,m:motion,f:frame,o:overlays&&overlays.map(overlay)},browserFrameTransfers(bitmap,motion)),sendPoses,sendPose:(_canvas,pose,planes)=>post({k:'pose',p:pose},planes),sendRetire:canvas=>post({k:'frameRetired',i:objects.handleOf(canvas)})});
- // Queued writes and later() calls left at the end of a task are posted.
- objects=createBrowserRemoteWorkerObjects({call:message=>channel.call(message),post:message=>channel.post(message),canvasFactory:proxy=>canvases.wrap(proxy)});
+ // Queued writes and later() calls left at the end of a task are posted. Releases of page objects are posted as the
+ // frames are: the page serves the shared slot as soon as it is written, ahead of frames still queued for it, so a
+ // release sent there could free a canvas before the page had taken the last frame that named it.
+ objects=createBrowserRemoteWorkerObjects({call:message=>channel.call(message),post:message=>channel.post(message),release:operations=>post({k:'release',o:operations}),canvasFactory:proxy=>canvases.wrap(proxy)});
  const root=(name,info)=>roots[name]===undefined?undefined:objects.proxy(roots[name],info);
  return {
   objects,
