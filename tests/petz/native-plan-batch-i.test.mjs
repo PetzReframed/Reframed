@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {createNativePlanLureMouse} from '../../web/petz/native-plan-lure-mouse.js';
 import {createNativePlanPutToBed} from '../../web/petz/native-plan-put-to-bed.js';
 import {createNativePlanTugOnSprite} from '../../web/petz/native-plan-tug-on-sprite.js';
+import {createNativeAdoptionStarterToyConstruction} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
 import {createNativePlanRunAwayFromSprite} from '../../web/petz/native-plan-run-away-from-sprite.js';
 import {createNativePetLureMouse} from '../../web/petz/native-pet-lure-mouse.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
@@ -35,6 +37,36 @@ function fixture(kind,phase,{status=1,role=0,attempts=0,progress=0,draws=[],retu
  return{events,actor,plan,peer,target,helper,world,run:()=>k.create(world).execute(actor,plan)};
 }
 const managerCalls=f=>f.events.filter(e=>e[0]==='m').map(e=>e.slice(2));
+
+test('tugOnSprite phase 5 advances below twenty pixels from the Tug Toy or Stick to the pet mouth',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size)});
+ const world={...heap.hostServices,nextUnixTime:()=>1,nextRandom:()=>0,getNativeNullSprite:()=>null};
+ const toys=createNativeAdoptionStarterToyConstruction(world),router=createNativePlanTugOnSprite(world);
+ for(const [kind,name,ball] of [['tug','Tug Toy',13],['stick','Stick',0]]){
+  const module=NATIVE_TOY_RESOURCE_INVENTORY.find(row=>row.container==='Toyz/'+name+'.toy');
+  assert.ok(module);
+  for(const source of [null,module]){
+   const toy=toys.construct(world.allocateNativePetConstruction(0x3cb4),kind,source);
+   if(source&&kind==='tug')assert.equal(toy.execution.field0.rva,0x24dc);
+   for(const distance of [19,20]){
+    const f=fixture('tug',5,{returns:{0x330:1,0x540:1}});
+    f.plan.field14=toy;
+    Object.assign(f.actor.execution,{field140:40,field144:30});
+    Object.assign(toy.execution,{field140:40+distance,field144:30});
+    world.getModelBall=pet=>{assert.equal(pet,f.actor);return 7;};
+    world.getFrameGeometryPose=actor=>{
+     const points=[];points[actor===toy?ball:7]=[0,0,0];
+     return{points,bounds:{left:0,top:0}};
+    };
+    const petVirtual=f.world.invokeNativeTugOnSpritePlanVirtual;
+    f.world.invokeNativeTugOnSpritePlanVirtual=(actor,table,slot,...args)=>
+     actor===toy?router.ownerVirtual(actor,table,slot,...args):petVirtual(actor,table,slot,...args);
+    f.run();
+    assert.deepEqual(managerCalls(f),distance===19?[[0x68,'L',8]]:[]);
+   }
+  }
+ }
+});
 
 test('lureMouse phase0 fails without a reachable lair, otherwise plays action146 toward the utility target',()=>{
  const none=fixture('lure',0,{returns:{0x934:0}});none.run();assert.deepEqual(managerCalls(none),[[0x58]]);

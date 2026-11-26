@@ -8,6 +8,9 @@ import {createNativeReferenceLink} from './native-reference-link.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {randomSample} from './goal-selection.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {createNativeEdibleToyClicks} from './native-edible-toy-clicks.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {createNativePetState} from './native-pet-state.js';
 import {createNativePetGoalTargetInfo} from './native-pet-goal-target-info.js';
 // Plan106 tugOnSprite/table5bf080. Complete56d060..56d43f; byte map56d474
@@ -24,7 +27,12 @@ export function createNativePlanTugOnSprite(world){
  function shellField(s,offset){const heap=nativeRuntimeMemoryFor(s);if(heap){const b=heap.bytes(s,offset,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);}if(typeof s.field2ac==='object')return signed(s.field2ac[['left','top','right','bottom'][(offset-0x2ac)/4]]);return signed(s['field'+offset.toString(16)]);}
  // Pet+71c 4f5870: retarget +4b10, then +84(0,5) and state61.
  function* tugTask(a,target){const s=a.execution;createNativeReferenceLink(world).assign(s.field4b10,nil(target)?null:target);owner(a,s.field0,0x84,0,5);yield* resolveNativeTaskResultTask(createNativePetState(a,world).newStateTask(61));}
- function* routeTask(a,t,slot,args){if(!known(t))return null;if(slot===0x71c){yield* tugTask(a,args[0]);return{value:undefined};}if(slot===0x304)return{value:0x66b488};if(slot===0x330)return{value:createNativePetCaseZSort(world).invoke(a,t,slot,...args)};if(slot===0x6c0)return{value:createNativePetAlertActions(world).invoke(a,t,slot,...args)};if(slot===0x3c8){const c=createNativeFudgerControls(a,world);for(const [offset,rate] of [[0x6e8,30],[0x630,30],[0x858,-40],[0x7a0,-40]])c.setAimTarget(offset,rate);return{value:undefined};}return null;}
+ function* routeTask(a,t,slot,args){
+  if(slot===0x304&&['tug','stick'].includes(nativeStarterToyKind(t))){
+   const clicks=createNativeEdibleToyClicks(world,createNativeToyUpdateVirtuals(world));
+   return{value:clicks.distance(a,args[0])};
+  }
+  if(!known(t))return null;if(slot===0x71c){yield* tugTask(a,args[0]);return{value:undefined};}if(slot===0x304)return{value:0x66b488};if(slot===0x330)return{value:createNativePetCaseZSort(world).invoke(a,t,slot,...args)};if(slot===0x6c0)return{value:createNativePetAlertActions(world).invoke(a,t,slot,...args)};if(slot===0x3c8){const c=createNativeFudgerControls(a,world);for(const [offset,rate] of [[0x6e8,30],[0x630,30],[0x858,-40],[0x7a0,-40]])c.setAimTarget(offset,rate);return{value:undefined};}return null;}
  function owner(a,t,slot,...args){if(world.invokeNativeTugOnSpritePlanVirtual!==undefined)return call('invokeNativeTugOnSpritePlanVirtual',a,t,slot,...args);const r=runNativeSynchronousTask(routeTask(a,t,slot,args));if(r)return r.value;return base.ownerVirtual(a,t,slot,...args);}
  function* ownerTask(a,t,slot,...args){if(world.invokeNativeTugOnSpritePlanVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativeTugOnSpritePlanVirtual',a,t,slot,...args));const r=yield* routeTask(a,t,slot,args);if(r)return r.value;return yield* resolveNativeTaskResultTask(base.ownerVirtualTask(a,t,slot,...args));}
  function* managerTask(actor,m,slot,...args){const t=m.field0;if(world.invokeNativeTugOnSpritePlanManagerVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativeTugOnSpritePlanManagerVirtual',m,t,slot,...args));return yield* resolveNativeTaskResultTask(managers.managerVirtualTask(actor,m,t,slot,...args));}

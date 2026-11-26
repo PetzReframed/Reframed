@@ -541,5 +541,6 @@ initialize another.
 
 ## Bugs
 
+- [Approaching the Tug Toy stopped the game](bugs/port/tug-toy-mouth-distance.md)
 - [Automatic nesting and put-to-bed searches use an empty candidate list](bugs/original/nesting-and-put-to-bed-search-an-empty-list.md) (original game): The nesting and put-to-bed filters pass an empty candidate list, so automatic searches fail.
 - [The distant dog script is missing](bugs/original/distant-dog-script-is-missing.md) (original game): The distant-barking goal loads a script no shipped file contains.

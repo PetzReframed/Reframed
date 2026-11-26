@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Pets can approach the Tug Toy to play tug without stopping the game."
+    }
+  ]
+}
