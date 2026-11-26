@@ -1,6 +1,6 @@
 import {clearOddballzFilmstrip,oddballzFilmstripIdle,oddballzSpriteEdges,pushOddballzSprite,queueOddballzFilmstrip,setOddballzSpriteRect,stepOddballzFilmstrip,updateOddballzSprite} from './egg.js';
 import {playOddballzPhysicalSound} from './physical-owner.js';
-import {applyOddballzBallDrop,applyOddballzFastBallContacts} from './metal-ball-contacts.js';
+import {applyOddballzBallDrop,applyOddballzFastBallContacts,collideRollingOddballzBall} from './metal-ball-contacts.js';
 import {oddballzCreatureFor,tellOddballzCreatures} from './units.js';
 
 const word=n=>n<<16>>16;
@@ -83,8 +83,11 @@ function animateLooseBall(ball,w){
 // 1158:1e63. The original runs inherited physical motion before any toy
 // effects. A held-by-Shelf Ball goes straight to the holder transitions.
 export function tickOddballzBigMetalBall(ball,w){
+ const startX=ball.middle.x,startY=ball.middle.y;
  updateOddballzSprite(ball,w.shell,w.stage,w.random,soundWallHit);
  const edge=oddballzSpriteEdges(ball);
+ if(ball.holder===null&&!ball.held&&!ball.heldRight&&ball.speed>0&&!edge.leftHolder&&!edge.dropped&&!edge.droppedRight)
+  collideRollingOddballzBall(ball,w,startX,startY);
  let nearCat=false;
  if(ball.holder===null){
   const {shell}=w,{rect}=ball,x=shell.x[0],y=shell.y[0];
