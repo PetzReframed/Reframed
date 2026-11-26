@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createOddballzFilmstripPlayer,createOddballzSprite,setOddballzSpriteRect} from '../../web/oddballz/egg.js';
+import {createOddballzFilmstripPlayer,createOddballzSprite,setOddballzSpriteRect,updateOddballzSprite} from '../../web/oddballz/egg.js';
 import {tickOddballzBigMetalBall} from '../../web/oddballz/big-metal-ball.js';
 import {drawOddballzWorld} from '../../web/oddballz/world.js';
 
@@ -17,6 +17,44 @@ function fixture(draws=[]){
   event:id=>events.push(id),cursor:(...args)=>cursor.push(args)};
  return {w,ball,events,voice,cursor,tick:()=>tickOddballzBigMetalBall(ball,w)};
 }
+
+test('a rolling Seismo-Ball transfers motion to the first loose ball it strikes',()=>{
+ for(const type of [17,19]){
+  const {w,ball,tick}=fixture();
+  const target=createOddballzSprite(type),far=createOddballzSprite(type),held=createOddballzSprite(type);
+  for(const [toy,left] of [[held,115],[target,130],[far,150]]){
+   setOddballzSpriteRect(toy,{left,top:100,right:left+10,bottom:110},w.stage);
+  }
+  held.held=1;
+  w.toys=new Map([[17,[ball]],[19,[]]]);
+  w.toys.get(type).push(far,held,target);
+  Object.assign(ball,{speed:70,angle:0,friction:1,field7f77:1});
+  tick();
+  assert.equal(target.speed,70);
+  assert.equal(target.angle,0);
+  assert.equal(ball.rect.right,target.rect.left);
+  assert.equal(ball.speed,0);
+  assert.equal(held.speed,0);assert.equal(far.speed,0);
+  const oldX=target.middle.x;
+  target.friction=1;
+  updateOddballzSprite(target,w.shell,w.stage,w.random);
+  assert.ok(target.middle.x>oldX);
+ }
+});
+
+test('a glancing Seismo-Ball hit deflects both balls and a near miss leaves the target still',()=>{
+ for(const offset of [6,12]){
+  const {w,ball,tick}=fixture(),other=createOddballzSprite(17);
+  setOddballzSpriteRect(other,{left:130,top:100+offset,right:140,bottom:110+offset},w.stage);
+  w.toys=new Map([[17,[ball,other]]]);
+  Object.assign(ball,{speed:40,angle:0,friction:1,field7f77:1});
+  tick();
+  if(offset===6){
+   assert.ok(ball.speed>0&&ball.angle<0);
+   assert.ok(other.speed>0&&other.angle>0);
+  }else assert.deepEqual([ball.speed,other.speed],[40,0]);
+ }
+});
 
 test('BigMetalBall rolling fades in once, drains at the two-pixel threshold and retains the active motion frame',()=>{
  const {ball,voice,events,tick}=fixture([1,99]);ball.speed=4;
