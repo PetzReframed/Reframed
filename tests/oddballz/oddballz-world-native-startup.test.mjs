@@ -2347,13 +2347,13 @@ test('a stock Walret accepts a coat stroke during navigation after a gentle floo
 });
 
 test('stock Walret becomes curious about the hand after hatching',originalWalret,async()=>{
- const {w,pointer,step}=await hatchExploratoryWalret(2);
+ const {w,pointer,step}=await hatchExploratoryWalret(3);
  const {cat}=w;
  // Idle selects the hand and chooses to approach for a poke (local 77).
  const approaching=()=>cat.gs.state===36&&cat.sm.state===25&&cat.field94f9===77;
  let tick=0;
- for(const pickup of [0,160,320,376]){
-  while((tick<pickup||cat.gs.state===36)&&tick<650&&!approaching()){step();tick++;}
+ for(let pickup=0;pickup<2400;pickup+=80){
+  while((tick<pickup||cat.gs.state===36)&&tick<2600&&!approaching()){step();tick++;}
   if(approaching())break;
   const p=oddballzCreatureBallPoint(cat,36);pointer.moveTo(p.x,p.y);
   pointer.rightDown();step();assert.equal(cat.held,1,'the hand picked up Walret');

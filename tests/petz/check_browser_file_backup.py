@@ -61,7 +61,10 @@ START = """() => {
     await runLibrary(test, equal, assert);
     await runBrowserFileBackupTransactionTests(test, equal, assert);
   }).catch(error => { report.error = error.stack ?? String(error); })
-    .finally(() => { report.finished = true; });
+    .finally(() => {
+      report.finished = true;
+      document.documentElement.dataset.fileTransactions = 'finished';
+    });
 }"""
 
 
@@ -80,7 +83,7 @@ def check(origin):
             page.goto(origin + PAGE, timeout=15000)
             page.evaluate(START)
             try:
-                page.wait_for_function("window.fileTransactions?.finished", timeout=45000)
+                page.locator('html[data-file-transactions="finished"]').wait_for(state="attached", timeout=45000)
             except PlaywrightTimeoutError as error:
                 report = page.evaluate("window.fileTransactions")
                 raise AssertionError(f"File transactions timed out: {report!r}; browser errors: {errors!r}") from error
