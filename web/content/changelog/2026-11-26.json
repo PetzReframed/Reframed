@@ -82,7 +82,7 @@
     },
     {
       "type": "tweak",
-      "message": "Petz 5 now opens at /petz/. Old bookmarks to /, /index.html and /petz still open the game, and your saved petz, photos and settings stay in the same browser."
+      "message": "The home page opens the game chooser. Petz 5 opens at /petz/ with your existing saved petz, photos and settings. Petz-only sites open the game directly."
     },
     {
       "type": "fix",

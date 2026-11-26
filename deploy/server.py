@@ -37,7 +37,7 @@ GAME_APIS = frozenset(('/api/health', '/api/runtime-config', '/api/native-help',
 def allowed_get(path):
     # CHANGELOG_GAMES: each game's combined changelog; the base handler answers Oddballz's only with the game chooser on.
     # A chooser page's address without its last slash: the base handler sends it to the page, only with the game chooser on.
-    if path in PETZ_REDIRECTS or path in GAME_APIS or path in CHANGELOG_GAMES or path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE):
+    if path == '/' or path in PETZ_REDIRECTS or path in GAME_APIS or path in CHANGELOG_GAMES or path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE):
         return True
     if path in STATIC:
         filename = str(STATIC[path][0]).replace('\\', '/')

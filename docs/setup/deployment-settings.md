@@ -1594,7 +1594,8 @@ Petz 5 opens at `/petz/` in either setting. Browser saves, settings and photos s
 | Address | `false` | `true` (default) |
 | --- | --- | --- |
 | `/petz/` | Petz 5's page | Petz 5's page |
-| `/`, `/index.html`, `/petz` | 308 to `/petz/` with the original query | 308 to `/petz/` with the original query |
+| `/` | 307 to `/petz/` | 307 to `/games/` |
+| `/index.html`, `/petz` | 308 to `/petz/` with the original query | 308 to `/petz/` with the original query |
 | `/games/` | 404 | The [chooser](../interface/page-and-windows.md#the-game-chooser): one tile per game |
 | `/games/chooser.js`, `/games/chooser.css` | 404 | The chooser's script and style sheet |
 | `/oddballz/` and the files under it | 404 | The page of [Oddballz](../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page), the second game |

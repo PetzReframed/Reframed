@@ -37,7 +37,7 @@ PUBLIC = 'https://reframed.example'
 VARIANTS = ('development', 'prepared', 'production', 'production-prepared', 'production-release')
 ABSENT = '/no-such-address/'
 PETZ_PAGE = '/petz/'
-PETZ_ALIASES = ('/', '/index.html', '/petz')
+PETZ_ALIASES = ('/index.html', '/petz')
 # The Oddballz bundle every test server is given: a manifest and one content-addressed file.
 BUNDLE_MANIFEST = b'{"format": "oddballz-bundle-v1", "files": {}, "eggs": [], "playpens": []}'
 BUNDLE_FILE = b'PZJX\x01\x00\x00\x00 not a real package'
@@ -245,6 +245,10 @@ class RouteTableTests(unittest.TestCase):
         for variant in VARIANTS:
             for chooser in (False, True):
                 get, _ = served(variant, chooser)
+                query = '?runtime=main&return=%2Foddballz%2F&return='
+                status, headers, body = get('/' + query)
+                self.assertEqual((status, headers.get('Location'), headers.get('Cache-Control'), body),
+                                 (307, (GAMES_PAGE if chooser else PETZ_PAGE) + query, 'no-store', b''))
                 for alias in PETZ_ALIASES:
                     for query in ('', '?runtime=main&return=%2Foddballz%2F&return='):
                         with self.subTest(variant=variant, chooser=chooser, alias=alias, query=query):

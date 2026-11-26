@@ -12,7 +12,7 @@ from server.shared.runtime_config import ENV_PATH, MAX_PETS_CAP_DEFAULT, MAX_PET
 
 KEYS = ('PETZ_GAME_CHOOSER',)
 PETZ_PAGE = '/petz/'
-PETZ_REDIRECTS = ('/', '/index.html', '/petz')
+PETZ_REDIRECTS = ('/index.html', '/petz')
 GAMES_PAGE = '/games/'
 ODDBALLZ_PAGE = '/oddballz/'
 

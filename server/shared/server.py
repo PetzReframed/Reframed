@@ -2558,10 +2558,15 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
         def do_GET(self) -> None:
             parsed = urlsplit(self.path)
             oddballz_file, oddballz_help = ODDBALLZ_BUNDLE.fullmatch(parsed.path), ODDBALLZ_HELP_PAGE.fullmatch(parsed.path)
-            if parsed.path in PETZ_REDIRECTS or (chooser and parsed.path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE)):
+            if parsed.path == '/' or parsed.path in PETZ_REDIRECTS or (chooser and parsed.path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE)):
                 # A page's address typed without its last slash: its files are named relative to the folder, so go there.
-                self.send_response(308)
-                target = PETZ_PAGE if parsed.path in PETZ_REDIRECTS else parsed.path + '/'
+                if parsed.path == '/':
+                    target = GAMES_PAGE if chooser else PETZ_PAGE
+                    self.send_response(307)
+                    self.send_header('Cache-Control', 'no-store')
+                else:
+                    target = PETZ_PAGE if parsed.path in PETZ_REDIRECTS else parsed.path + '/'
+                    self.send_response(308)
                 self.send_header('Location', target + ('?' + parsed.query if parsed.query else ''))
                 self.send_header('Content-Length', '0')
                 self.end_headers()
