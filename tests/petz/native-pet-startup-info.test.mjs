@@ -18,6 +18,22 @@ function fixture() {
   const actor = make(), other = make();
   return { heap, world, actor, other, run: () => createNativePetStartupInfo(actor, world).load(91) };
 }
+test("a Rehome visitor outside the roster uses its saved PetzInfo for startup geometry", () => {
+  for (const sex of [0, 1]) {
+    const f = fixture(), saved = f.actor.execution.field4b64;
+    saved.flag5bbb0 = sex;
+    saved.field4c = 537;
+    f.world.getPetLnzBreedIndex = () => -1;
+    f.world.nativeAdoptionRehome = {startupDescriptor: actor => actor === f.actor ? {field318: 0xacb0003} : null};
+    f.world.initializePetStartupPetzInfo = () => assert.fail("a visit must retain the saved pet");
+    let applied = false;
+    f.world.adjustPetLnzGeometry = (_actor, _ballz, appearance) => { applied = appearance === saved.field9c0; };
+    f.run();
+    assert.ok(applied);
+    assert.equal(f.actor.execution.field4b64, saved);
+    assert.deepEqual([saved.flag5bbb0, saved.field4c], [sex, 537]);
+  }
+});
 test("native breed lookup transfers the live raw reference and preserves previous owner", () => {
   const f = fixture(), old = f.actor.execution.field4b64, target = f.other.execution.field4b64;
   const ref = f.actor.execution.field4b58;

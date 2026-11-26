@@ -35,8 +35,8 @@ declines a walk-in stray in the other slot, so the breeds are the ones picked):
   dialog is open; C cancels, and at the time limit it walks back in by itself and is listed
   again, with a notice;
 - A opens the list, B chooses the pet first, and A is told "Someone has already adopted this pet.";
-  B adopts it with Adopt Now; the naming dialog shows its name, not editable: it is B's under exactly
-  the same name (roster, stored file, still there after a reload), gone from the server, no
+  B adopts it with Adopt Now and changes its suggested name. Its roster entry and stored file keep
+  the chosen name after a reload, its sex matches the offered file, it is gone from the server, no
   folder-change warning follows a refocus, and C's list is empty;
 - with rehoming off (a second server), the button opens Rehome a Pet at once (no chooser), a player with a
   pet sees no check box, Pick A Pet has no "Petz Looking for a Home" row, /api/rehoming/pets answers 404 and
@@ -46,6 +46,7 @@ import argparse, base64, json, re, tempfile, threading, time, urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
 from server.petz.import_assets import load_project_assets
+from server.petz.pet_file import read_pet
 from server.petz.rehoming import RehomingConfig
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
@@ -352,6 +353,22 @@ def profile_rows(text):
     return rows
 
 
+def rename_owned_pet(page, name, replacement):
+    # The Petz Profile command selects a roster row even when the pet is in the Case.
+    index = native(page, ROSTER).index(name)
+    native(page, "(R,C,G,id)=>R.owners.messages.hostServices.postMessageA(R.owners.world.getShlGlobals().field540,0x111,id,0)", 28000 + index)
+    profile = page.locator(PROFILE)
+    profile.locator('[data-native-control-id="1315"]').click(timeout=60000)
+    rename = page.locator('[data-native-dialog-id="160"]')
+    field = rename.locator('[data-native-control-id="1102"]')
+    assert field.input_value() == name and field.is_editable()
+    field.fill(replacement)
+    rename.locator('[data-native-control-id="1"]').click()
+    rename.wait_for(state='detached', timeout=60000)
+    profile.locator('[data-native-control-id="1"]').click()
+    profile.wait_for(state='detached', timeout=60000)
+
+
 def profile_of(page, poll, tick, name, shot):
     """The game's own Petz Profile of a pet in the Case (opened on the Case slot of the pet that is out, then its Pick A Pet):
     the title, the Petz Info lines about the pet, and the pixels of its picture."""
@@ -476,9 +493,8 @@ def visitor_out(page, timeout=60):
         page.wait_for_timeout(100)
 
 
-def adopt_visitor(page, poll, tick, keep, shot=None):
-    """Adopt Now with the visitor out: its naming dialog shows its own name, not editable; the owner is
-    asked as usual. Other slot pets are declined."""
+def adopt_visitor(page, poll, tick, offered_name, new_name, shot=None):
+    """Adopt the visitor under a new name and decline other slot pets."""
     visitor_out(page)
     hold(page, poll, tick, native(page, BUTTON, ['global66aacc', 0x3c80, None]), False)
     shown, deadline = None, time.monotonic() + 120
@@ -488,8 +504,10 @@ def adopt_visitor(page, poll, tick, keep, shot=None):
         if dialog.count():
             identity = dialog.last.get_attribute('data-native-dialog-id')
             field = page.locator('[role=dialog] [data-native-control-id="1102"]').last
-            if identity == '163' and shown is None and field.input_value() == keep:
+            if identity == '163' and shown is None and field.input_value() == offered_name:
                 shown = {'name': field.input_value(), 'disabled': field.is_disabled(), 'owner': page.locator('[role=dialog] [data-native-control-id="1103"]').last.input_value()}
+                assert field.is_editable(), shown
+                field.fill(new_name)
                 if shot: page.screenshot(path=str(OUT / f'{shot}-naming.png'))
                 page.locator('[role=dialog] [data-native-control-id="1"]').last.click()
                 page.locator('[role=dialog][data-native-dialog-id="164"]').wait_for(timeout=30000)
@@ -505,7 +523,8 @@ def run(browser, runtime):
     directory = Path(tempfile.mkdtemp(prefix='petz-rehoming-'))
     result = {'runtime': runtime}
     # The names player A types for the three pets it adopts, by role (tests/petz/test-pets.js ADOPTION_NAMES).
-    first, second, third = (names()[role] for role in ('adopted', 'secondAdopted', 'thirdAdopted'))
+    test_names = names()
+    first, second, third = (test_names[role] for role in ('adopted', 'secondAdopted', 'thirdAdopted'))
 
     def serve(enabled):
         base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True, 'fps': 20},
@@ -562,6 +581,7 @@ def run(browser, runtime):
         assert [f for f in a.evaluate(FILES) if f['name'].lower().startswith(first.lower())] == [], 'no file left with player A'
         stored = list((directory / 'on' / 'available').glob('*.pet'))
         assert len(stored) == 1 and b'Owner Alpha' not in stored[0].read_bytes() and b'Adoption Center' not in stored[0].read_bytes()
+        offered_female = read_pet(stored[0].read_bytes())['facts']['female']
         # The box remembers the last confirmed choice: across openings and a page reload.
         assert share_box(a, a_poll, a_tick) is True
         reload_page(a, a_poll, a_tick)
@@ -577,6 +597,9 @@ def run(browser, runtime):
 
         # B meets the pet: it comes out of the Door as a visitor and is claimed (off the list).
         b, b_errors, b_poll, b_tick = start(b_context, origin, runtime)
+        # The receiving household already has a different pet with the offered name.
+        adopt(b, b_poll, b_tick, 'Siamese', first, 'Owner Beta')
+        to_adoption_center(b, b_poll, b_tick)
         c, c_errors, c_poll, c_tick = start(c_context, origin, runtime)
         # Both lock the Door: a visitor still comes out, can be sent back and goes back by itself.
         result['lock'] = [lock_door(b, b_poll, b_tick), lock_door(c, c_poll, c_tick, True)]
@@ -677,23 +700,35 @@ def run(browser, runtime):
             raise AssertionError({'alert': a.locator('[data-rehoming] [role=alert]').all_text_contents(), 'panels': a.evaluate("()=>[...document.querySelectorAll('[data-rehoming]')].map(e=>e.dataset.rehoming+': '+e.textContent)")})
         result['third'] = a.locator('[data-rehoming=looking] [role=alert]').text_content()
         a.get_by_role('button', name='Cancel').click()
-        # B adopts it with Adopt Now: the naming dialog shows its own name, which cannot be changed.
-        shown = adopt_visitor(b, b_poll, b_tick, first, shot=f'desktop-{runtime}')
-        assert shown and shown['name'] == first and shown['disabled'], shown
+        adopted_name = third
+        shown = adopt_visitor(b, b_poll, b_tick, first, adopted_name, shot=f'desktop-{runtime}')
+        assert shown and shown['name'] == first and not shown['disabled'], shown
         until = time.monotonic() + 60
-        while first not in native(b, ROSTER):
+        while adopted_name not in native(b, ROSTER):
             assert time.monotonic() < until, native(b, ROSTER)
             b.wait_for_timeout(200)
-        assert [n for n in native(b, ROSTER) if n.lower() == first.lower()] == [first], native(b, ROSTER)
-        b_files = [f for f in b.evaluate(FILES) if f['name'] == f'{first}.pet']
+        assert sorted(native(b, ROSTER)) == sorted([first, adopted_name]), native(b, ROSTER)
+        b_files = [f for f in b.evaluate(FILES) if f['name'] == f'{adopted_name}.pet']
         assert len(b_files) == 1 and server_pets(origin) == [] and list((directory / 'on').rglob('*.pet')) == [], server_pets(origin)
         kept = base64.b64decode(b_files[0]['data'])
-        assert b'Owner Alpha' not in kept and kept[2:3 + len(first)] == first.encode() + b'\0'
+        assert b'Owner Alpha' not in kept and kept[2:3 + len(adopted_name)] == adopted_name.encode() + b'\0'
+        assert read_pet(kept)['facts']['female'] == offered_female
         result['adoptedFlags'] = refocus(b, b_poll, b_tick)
         b.reload(); b.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         b_poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
-        assert first in native(b, ROSTER), native(b, ROSTER)
+        assert sorted(native(b, ROSTER)) == sorted([first, adopted_name]), native(b, ROSTER)
         result['adopted'] = {'shown': shown, 'roster': native(b, ROSTER), 'bytes': len(kept)}
+        renamed = test_names['fourthAdopted']
+        rename_owned_pet(b, adopted_name, renamed)
+        records = {record['name']: record for record in b.evaluate(FILES)}
+        assert f'{adopted_name}.pet' not in records and f'{first}.pet' in records, records.keys()
+        renamed_bytes = base64.b64decode(records[f'{renamed}.pet']['data'])
+        assert renamed_bytes[2:3 + len(renamed)] == renamed.encode() + b'\0'
+        assert read_pet(renamed_bytes)['facts']['female'] == offered_female
+        b.reload(); b.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
+        b_poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
+        assert sorted(native(b, ROSTER)) == sorted([first, renamed]), native(b, ROSTER)
+        result['profileRename'] = {'name': renamed, 'roster': native(b, ROSTER)}
         open_looking(c, c_poll, c_tick, phone=True)
         assert 'No petz are looking for a home right now.' in c.locator('[data-rehoming=looking]').text_content()
         assert not a_errors and not b_errors and not c_errors, (a_errors, b_errors, c_errors)

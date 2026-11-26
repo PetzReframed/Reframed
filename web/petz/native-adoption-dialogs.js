@@ -94,7 +94,6 @@ export function createNativeAdoptionDialogs(world){
   const sex=new Uint8Array(0x32);call('loadStringA',shell().field518,((~param&2)|0x37c8)>>1,sex,0x32);
   setText(h,0x454,format(dlgText(h,0x454,0x100),[sex,global('global659104')]));
   setText(h,0x44e,text(global('global658e10')));
-  if(world.nativeAdoptionRehome?.namingVisitor())call('enableWindow',item(h,0x44e),0); //port addition: a rehomed pet keeps its name (native-adoption-rehome.js); the owner is asked as usual
   const cursor=world.global66a338,empty=world.getNativeNullSprite===undefined?global('global66acf8'):call('getNativeNullSprite');
   if(world.notifyNativeAdoptionDialogEvent4cefd0!==undefined)call('notifyNativeAdoptionDialogEvent4cefd0',0x33,empty,cursor,0);else createNativeAlpoDestruction(world).notify(0x33,empty,cursor,0);
   setText(h,0x44f,text(global('global659424')));subclass(h,0x44f);

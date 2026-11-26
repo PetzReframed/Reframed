@@ -108,6 +108,34 @@ test('40fef0 refuses a second modal, otherwise yields the original naming dialog
  assert.deepEqual([ansi(f.world.global658e10),ansi(f.world.global659104),ansi(f.world.global659424)],[SECOND,'Alley Cat','Tester']);
  assert.deepEqual(task.next(0),{done:true,value:false});assert.equal(f.shell.field550,0);assert.deepEqual(f.events.at(-1),['fonts','f4']);assert.equal(f.world.global659534,null);
 });
+test('a visiting pet can be given a unique name after a collision, and cancelling an edit keeps its original name',async()=>{
+ const f=fixture({names:[PET.toLowerCase()]}),adopt=createNativeAdoptionAdoptNow(f.world),dialog={};
+ const descriptor={field2:new Uint8Array(256),field330:new Uint8Array(256)};
+ put(descriptor.field2,PET);put(descriptor.field330,'Calico');
+ const info={field5bbb8:null,flag5bbb0:0,field5bbb4:{}},options={field34:0};
+ f.world.getPetLifecycleGlobals=()=>options;
+ f.world.nativeAdoptionRehome={isVisitor:()=>true};
+ f.shell.field240=new Uint8Array(256);put(f.shell.field240,'Tester');
+ const {procedureAsync}=f.api.resolve(NATIVE_ADOPTION_DIALOGS.name);
+ function open(){
+  const task=adopt.name(descriptor,info,{value:0}),step=task.next();
+  assert.equal(step.value.id,0xa3);f.api.nameProcedure(dialog,0x110,0,step.value.param);
+  assert.equal(f.controls.get(0x44e),PET);
+  return task;
+ }
+ const first=open();
+ await procedureAsync(dialog,0x111,1,0);
+ assert.equal(f.world.global6696c4,0x1d);
+ assert.ok(!f.events.some(([op])=>op==='close'));
+ f.controls.set(0x44e,SECOND);
+ await procedureAsync(dialog,0x111,2,0);
+ assert.deepEqual(first.next(0),{done:true,value:false});
+ assert.equal(ansi(descriptor.field2),PET);
+ const retry=open();f.controls.set(0x44e,SECOND);
+ await procedureAsync(dialog,0x111,1,0);
+ assert.deepEqual(f.events.at(-1),['close',1]);assert.equal(ansi(f.world.global658e10),SECOND);
+ retry.return();
+});
 test('port (rehoming): the naming dialog of a visiting pet offers the name this player entered last, never the owner text of the pet file',()=>{
  const f=fixture(),adopt=createNativeAdoptionAdoptNow(f.world),identity=createNativePetIdentityInfo(f.world),options={field34:0};f.world.getPetLifecycleGlobals=()=>options;
  const descriptor={field2:new Uint8Array(256),field330:new Uint8Array(256)};put(descriptor.field2,ADOPTION_NAMES.thirdAdopted);put(descriptor.field330,'Great Dane');

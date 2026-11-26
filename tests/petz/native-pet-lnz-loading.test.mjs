@@ -51,6 +51,15 @@ function fixture() {
     api: createNativePetLnzLoading(actor, world) };
 }
 
+test("a Rehome visitor loads its saved appearance seed and clothing before geometry", () => {
+  const f = fixture();
+  f.info.field4c = 537;
+  f.world.nativeAdoptionRehome = {startupDescriptor: actor => actor === f.actor ? {field318: 0xacb0003} : null};
+  f.api.load("adult.lnz");
+  const loads = f.events.filter(row => row[0] === "load");
+  assert.deepEqual(loads.map(row => row[4]), [537, 537]);
+  assert.deepEqual(f.events.slice(-3), ["clothing", "geometry", ["sounds", "sounds.txt"]]);
+});
 test("aggregate clones three libraries before adult/juvenile loads and publishes the adult seed last", () => {
   const f = fixture(), old = createNativeResourceLibrary(f.world);
   for (const lnz of [f.root, f.adult, f.young]) lnz.field8b8 = old.clone(f.source);

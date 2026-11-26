@@ -471,6 +471,8 @@ tests/petz/browser-photo-format-settings.test.mjs
 tests/petz/browser-picture-png.test.mjs
 tests/petz/browser-picture-chosen-jxl.test.mjs
 tests/petz/browser-rehoming.test.mjs
+tests/petz/native-pet-startup-info.test.mjs
+tests/petz/native-pet-lnz-loading.test.mjs
 tests/petz/browser-shell-i18n.test.mjs
 tests/petz/browser-surface-blit-seventeenth-fast.test.mjs
 tests/petz/browser-window-platform.test.mjs
