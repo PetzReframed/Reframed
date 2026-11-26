@@ -262,13 +262,20 @@ class ReleaseHTTPTests(unittest.TestCase):
             self.assertEqual("'unsafe-eval'" in headers['Content-Security-Policy'], name == 'voice.js')
 
     def test_legacy_petz_entry_routes_redirect_with_the_original_query(self):
-        for alias in ('/', '/index.html', '/petz'):
+        for alias in ('/index.html', '/petz'):
             for query in ('', '?runtime=main&from=%2Fgames%2F&from=a+b'):
                 path = alias + query
                 with self.subTest(path=path):
                     status, headers, body = self.get(path)
                     self.assertEqual((status, headers['Location'], body), (308, '/petz/' + query, b''))
                     self.assertEqual(self.get(headers['Location'])[::2], (200, self.releases.index))
+
+    def test_root_redirects_to_game_chooser_with_the_original_query(self):
+        for query in ('', '?runtime=main&from=%2Fgames%2F&from=a+b'):
+            with self.subTest(query=query):
+                status, headers, body = self.get('/' + query)
+                self.assertEqual((status, headers['Location'], body), (307, '/games/' + query, b''))
+                self.assertEqual(headers['Cache-Control'], 'no-store')
 
     def test_changed_release_fails_closed_and_unknown_routes_stay_404(self):
         (self.directory / 'app.js').write_bytes(b'changed')

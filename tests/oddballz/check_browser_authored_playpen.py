@@ -336,7 +336,7 @@ def exercise_egg_aging(page, origin):
         'buffer': b'[ODDBALLZ]\r\nAge=94\r\nLast Day=18\r\nLast Month=11\r\nLast Year=126\r\n',
     })
     files.get_by_role('button', name='Replace', exact=True).click(timeout=10000)
-    expect(files.locator('[data-local-files-status]')).to_contain_text('has its values now.', timeout=10000)
+    expect(files.get_by_role('log')).to_contain_text('has its values now.', timeout=10000)
     imported = page.evaluate(STORED_EGG)
     assert imported == [94, 18, 11, 126, None], imported
     files.get_by_role('button', name='Close window', exact=True).click(timeout=10000)

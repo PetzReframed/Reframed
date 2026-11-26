@@ -14,10 +14,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class AssetFreeImportsTests(unittest.TestCase):
     def test_required_fixtures_reject_swallowed_reads_skips_and_expected_failures(self):
-        script = """
-import os, sys, unittest
+        probe_module = """
+import os, unittest
 from pathlib import Path
-from tests.petz import authored_fixtures
 
 class Probe(unittest.TestCase):
     def test_input(self):
@@ -47,10 +46,16 @@ class Probe(unittest.TestCase):
     def test_expected_failure(self):
         self.fail('fixture assertion failed')
 
-authored_fixtures.SELECTIONS = ['__main__.Probe.' + sys.argv[1]]
+"""
+        script = """
+import sys
+from tests.petz import authored_fixtures
+sys.path.insert(0, sys.argv[1])
+authored_fixtures.SELECTIONS = ['fixture_probe.Probe.' + sys.argv[2]]
 raise SystemExit(authored_fixtures.main())
 """
         with tempfile.TemporaryDirectory() as folder:
+            Path(folder, 'fixture_probe.py').write_text(probe_module, encoding='utf-8')
             for subdir in ('p3', 'p4', 'p5'):
                 Path(folder, subdir).mkdir()
                 Path(folder, subdir, 'example.bin').write_bytes(b'fixture')
@@ -58,7 +63,7 @@ raise SystemExit(authored_fixtures.main())
                                      ('test_directory_scan', 'Unexpected asset access'), ('test_skipped', 'Required fixture skipped'),
                                      ('test_expected_failure', 'Required fixture recorded an expected failure')]:
                 with self.subTest(name=name):
-                    result = subprocess.run([sys.executable, '-c', script, name], cwd=ROOT,
+                    result = subprocess.run([sys.executable, '-c', script, folder, name], cwd=ROOT,
                                             env={**os.environ, 'PETZ_GAME_DIR': str(Path(folder)/'p5'),
                                                  'PETZ4_GAME_DIR': str(Path(folder)/'p4'), 'PETZ3_GAME_DIR': str(Path(folder)/'p3')},
                                             capture_output=True, text=True, timeout=20)

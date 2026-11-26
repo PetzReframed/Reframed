@@ -22,7 +22,7 @@ import {loadStockOddballzTransformResolver} from './oddballz-stock-transform-fix
 import {hatchModvark,observeStockModvarkMischief,observeStockModvarkFlight,reachStockModvarkFlight} from './oddballz-stock-mischief-fixture.mjs';
 import {createOddballzEggInfo} from '../../web/oddballz/egg-info.js';
 import {exerciseStockGatheringFling} from './oddballz-stock-fling-fixture.mjs';
-import {exerciseStockGathering} from './oddballz-stock-gathering-fixture.mjs';
+import {exerciseStockGathering,keepGatheringAtWalkingPace} from './oddballz-stock-gathering-fixture.mjs';
 import {exerciseStockCollectionResponse} from './oddballz-stock-collection-response-fixture.mjs';
 import {exerciseStockEatEverything} from './oddballz-stock-eating-fixture.mjs';
 import {bindStockEggNameFixture} from './oddballz-stock-egg-name-fixture.mjs';
@@ -9179,8 +9179,10 @@ test('stock Walret gathers the loose Pop Box at its mouth and sets it down after
  pointer.moveTo(8,8);step();
  // GS31 does not initialize the candidate limit on a fresh hatch. GS24 does,
  // then lets the original local 69 choose among the actual loose objects.
+ keepGatheringAtWalkingPace(cat);
  setOddballzGlobal(w,24);
- const pickup=popBoxPickupChecks(w,pointer,step);
+ const walkStep=()=>{keepGatheringAtWalkingPace(cat);step();};
+ const pickup=popBoxPickupChecks(w,pointer,walkStep);
  let picked=false,carried=false,refused=false,setDown=false,first,lastCarryGeometry;
  const visits=new Set();
  for(let tick=0;tick<1800&&cat.gs.state===24;tick++){
@@ -9208,7 +9210,7 @@ test('stock Walret gathers the loose Pop Box at its mouth and sets it down after
    pickup.pickUpAfterRelease();
    return;
   }
-  step();
+  walkStep();
  }
  assert.fail('Gathering did not complete the Pop Box return: '+JSON.stringify({visits:[...visits],state:cat.gs.state,packet:cat.responsePacket}));
 });

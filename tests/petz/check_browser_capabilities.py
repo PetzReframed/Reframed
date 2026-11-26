@@ -310,7 +310,7 @@ def main():
  result={'browser':args.browser,'sourceOnly':args.source_only,'status':'running'}
  try:
   with ExitStack() as stack:
-   if args.source_only:origin=stack.enter_context(idle_file_transfer_server())
+   if args.source_only:origin=stack.enter_context(idle_file_transfer_server(skip_pregame=True))
    else:
     server=serve();stack.callback(server.server_close);stack.callback(server.shutdown)
     origin=f'http://127.0.0.1:{server.server_port}'
