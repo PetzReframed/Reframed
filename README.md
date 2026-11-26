@@ -1,10 +1,11 @@
 # Reframed
 
-Reframed rebuilds classic virtual pet games for modern browsers, each ported from its original program and files
-without an emulator. It holds two games so far, Petz 5 and Oddballz (PF.Magic, 1996), on one site with a page for
-choosing between them; more games of the same family, such as PF.Magic's Babyz, may be added later. Everything a
-player does runs in the browser: the server serves the games' files and, where a deployment turns them on, keeps
-crash reports and the pets Petz 5 players offer each other for adoption.
+Reframed brings PF.Magic’s virtual pet games and their sequels to modern browsers. The two playable games are
+**Petz 5**, from the Petz series that began with Dogz and Catz, and **Oddballz**. **Babyz** is the
+[planned third game](docs/project/babyz.md).
+
+Each port reconstructs the game from its original program and data files. Gameplay runs in the player’s browser.
+The server delivers the game files and can also collect crash reports and host Petz 5 adoption listings.
 
 [Play on the official Reframed site](https://reframed.petzonline.party/games) · [Join the Reframed Discord](https://discord.com/invite/6YS8SAqZsV)
 
