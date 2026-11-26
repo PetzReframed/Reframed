@@ -1,4 +1,6 @@
+from contextlib import nullcontext
 from pathlib import Path
+from subprocess import CalledProcessError
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
@@ -7,7 +9,7 @@ from tools.shared.check_desktop_installer import verify
 
 
 class MacOSDesktopInstallerTests(TestCase):
-    def test_verify_both_slices_of_the_mounted_game_before_launch(self):
+    def test_launch_installed_universal_game_after_detaching_its_image(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)
             package = root / 'universal-apple-darwin/release/bundle/dmg/Petz 5 Reframed.dmg'
@@ -23,13 +25,37 @@ class MacOSDesktopInstallerTests(TestCase):
                     binary.parent.mkdir(parents=True)
                     binary.touch()
 
-            with patch('tools.shared.check_desktop_installer.run', run):
+            # Include a non-canonical spelling even on hosts where /var is a directory.
+            nested = root / 'nested'
+            nested.mkdir()
+            with patch('tools.shared.check_desktop_installer.run', run), patch(
+                'tools.shared.check_desktop_installer.tempfile.TemporaryDirectory',
+                return_value=nullcontext(str(nested / '..')),
+            ):
                 verify('petz', 'macos-universal', root, root / 'out')
 
             mount = commands[0][commands[0].index('-mountpoint') + 1]
-            binary = mount / 'Petz 5 Reframed.app/Contents/MacOS/petz-reframed'
+            application = mount.parent.resolve() / 'Petz 5 Reframed.app'
+            binary = application / 'Contents/MacOS/petz-reframed'
             self.assertEqual(commands[1:], [
+                ('ditto', mount / application.name, application),
+                ('hdiutil', 'detach', mount),
                 ('lipo', binary, '-verify_arch', 'arm64', 'x86_64'),
                 (binary, '--smoke-test'),
-                ('hdiutil', 'detach', mount),
             ])
+
+    def test_detach_failure_preserves_missing_bundle_error(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            package = root / 'universal-apple-darwin/release/bundle/dmg/empty.dmg'
+            package.parent.mkdir(parents=True)
+            package.touch()
+
+            def run(*args):
+                if args[:2] == ('hdiutil', 'detach'):
+                    raise CalledProcessError(16, args)
+
+            with patch('tools.shared.check_desktop_installer.run', run):
+                with self.assertRaisesRegex(ValueError, 'Expected one game application bundle') as failed:
+                    verify('petz', 'macos-universal', root, root / 'out')
+            self.assertIn('Could not detach the installer', failed.exception.__notes__[0])
