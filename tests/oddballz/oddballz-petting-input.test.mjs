@@ -10,6 +10,7 @@ import {createOddballzScriptFudgers} from '../../web/oddballz/fudger.js';
 import {createOddballzCursor,playOddballzCursor,resetOddballzCursor} from '../../web/oddballz/cursor.js';
 import {createOddballzSprite} from '../../web/oddballz/egg.js';
 import {pointOddballzPhysicalToy} from '../../web/oddballz/grub-jar.js';
+import {presentOddballzLocopop} from '../../web/oddballz/suckling.js';
 import {createOddballzPointer,createOddballzShell,sampleOddballzShell} from '../../web/oddballz/input.js';
 import {checkOddballzCreaturePickup,createOddballzStateMachine,setOddballzGlobal,tickOddballzCat} from '../../web/oddballz/states.js';
 import {attachOddballzCatTarget,trackOddballzCatTarget} from '../../web/oddballz/cat-attachment.js';
@@ -275,7 +276,8 @@ test('a free coat stroke interrupts alignment to a loose Lollipop before the fir
  ballz.field14ea=1;
  sprite.fudgers=createOddballzScriptFudgers();sprite.interruptible=0;sprite.frameCount=8;
  pushOddballzScript(sprite,[30,31,32,33,34,35,36,37,OP.interruptionsEnable],body);
- Object.assign(lollipop,{model:{drawOmitted:new Uint8Array(9)},z:5000,held:1,rect:{left:76,top:20,right:88,bottom:32}});
+ Object.assign(lollipop,{model:{drawOmitted:new Uint8Array(9)},held:1,rect:{left:76,top:20,right:88,bottom:32}});
+ presentOddballzLocopop(w,lollipop);
  w.list.push(lollipop);
  const tick=()=>{sampleOddballzShell(w.shell,pointer);tickOddballzCat(w);};
 

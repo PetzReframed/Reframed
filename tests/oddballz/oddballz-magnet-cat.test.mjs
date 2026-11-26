@@ -86,7 +86,7 @@ test('holding a swallowed Gravitron pulls loose playpen toys toward the creature
  owners.set(5,{middle:{x:180,y:90}});
  world.foodOwners=[9,10,11,12,13].map(type=>{
   const food=createOddballzSprite(type);
-  food.behavior={get state(){if(type===12)calls.push('food poll');return 1;}};
+  food.sm={get state(){if(type===12)calls.push('food poll');return 1;}};
   owners.set(type,food);return food;
  });
  world.processCatEvents=()=>calls.push('Brain');
