@@ -98,7 +98,9 @@ export function oddballzToysLike(w,first){
 export const oddballzHolds=(cat,toy,type=toy.type)=>cat.attachedType===type&&(cat.attachedSprite?.type!==type||cat.attachedSprite===toy);
 
 export function oddballzCanLickLocopop(w,toy){
- return toy.holder==null&&toy.shown!==0&&!(w.units??[w]).some(({cat})=>cat!==w.cat&&
+ const holder=toy.holder;
+ if(holder!=null&&(holder===w.resolveSprite(1)||holder===w.resolveSprite(3)))return false;
+ return toy.shown!==0&&!(w.units??[w]).some(({cat})=>cat!==w.cat&&
   (cat.lickingLocopop===toy||oddballzHolds(cat,toy,25)));
 }
 

@@ -686,6 +686,15 @@ function modernEggWorld(directory,code,seed=1,withTransformer=false,resolveTrans
    return result;
   };
  }
+ if(scene.deferAmbientGestures){
+  // Keep the next layer-two gesture outside this interaction. When due, +220
+  // draws from the room RNG even if the layer is occupied (10e0:3c31).
+  const update=step;
+  step=()=>{
+   if(w.cat.field946b===0)w.cat.field946b=0x7fff;
+   return update();
+  };
+ }
  return {w,pointer,step};
 }
 test('stock Walret emergence aligns a tilted first pose after the shell opens',originalWalret,()=>{
@@ -1491,8 +1500,9 @@ test('stock Modvark grooms after the player paints its coat with a neutral Flavo
  assert.deepEqual([cat.held,w.shell.left[0]],[0,0]);
 });
 
-function hatchLipsForNeutralFlavor(t){
+function hatchLipsForNeutralFlavor(t,deferAmbientGestures=false){
  return hatchAtStageRate(t)('LIPS','LP',1,scene=>{
+  scene.deferAmbientGestures=deferAmbientGestures;
   const bytes=readFileSync(new URL('eggs/LIPS/odx/text/LP.rdb',tree));
   const bank=readOddballzSpeciesBrain(bytes,scene.brainDefaults);
   const row=new DataView(bank.events.buffer,bank.events.byteOffset+158*20,20);
@@ -1553,7 +1563,7 @@ for(const [stroke,title] of [
  ['before','stock Lips drops the captured Flavorizer when the player strokes its coat'],
  ['after','stock Lips accepts a coat stroke after throwing the Flavorizer without throwing it twice'],
 ])test(title,originalWalret,async t=>{
- const {w,pointer,step}=await hatchLipsForNeutralFlavor(t);
+ const {w,pointer,step}=await hatchLipsForNeutralFlavor(t,true);
  const {cat,dropper}=w;
  for(let i=0;i<240&&cat.gs.state===28;i++)step();
  const throwing=stroke==='before'||stroke==='after';
@@ -1653,7 +1663,8 @@ test('stock Lips reacts to its favorite Flavorizer swatch on the playpen floor',
 
 test('stock Zott returns to idle when a Transformer shot selects response 204',originalWalret,async t=>{
   // Row 63 gives 204 at weight 30 of 160; srand 15 is the first swept visit (shift 12 of 0..15) where it does.
-const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',15,scene=>{
+ const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',15,scene=>{
+  scene.deferAmbientGestures=true;
   const bytes=readFileSync(new URL('eggs/ZOTT/odx/text/AN.rdb',tree));
   scene.eggBrainTables=new Map([['AN',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
@@ -1732,8 +1743,9 @@ for(const retrieve of [false,true])test(retrieve?'the player retrieves a loose T
  assert.ok(gun.speed>0,'the released Transformer is moving across the floor');
 });
 
-async function poisonStockZott(t,{seed=1,seriousness,age}={}){
+async function poisonStockZott(t,{seed=1,seriousness,age,deferAmbientGestures=false}={}){
  const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',seed,scene=>{
+  scene.deferAmbientGestures=deferAmbientGestures;
   const bytes=readFileSync(new URL('eggs/ZOTT/odx/text/AN.rdb',tree));
   scene.eggBrainTables=new Map([['AN',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
   scene.colours=oddballzColourLookup(readOddballzPalette(readFileSync(new URL('common/base/text/PAL.out',tree))));
@@ -1781,8 +1793,8 @@ test('stock Zott reacts to its poison Flavorizer swatch on the playpen floor',or
  await poisonStockZott(t);
 });
 
-async function placeLooseZottEye(t){
- const {w,step,pointer,eyes}=await poisonStockZott(t,{seriousness:10});
+async function placeLooseZottEye(t,deferAmbientGestures=false){
+ const {w,step,pointer,eyes}=await poisonStockZott(t,{seriousness:10,deferAmbientGestures});
  const eye=w.list.findLast(owner=>eyes.includes(owner)&&owner.shown&&owner.holder===null);
  pointer.moveTo(eye.middle.x,eye.middle.y);pointer.leftDown();step();
  assert.equal(eye.held,1);
@@ -1794,7 +1806,7 @@ async function placeLooseZottEye(t){
 }
 
 test('the player fires the Transformer at a loose eye ejected by stock Zott',originalWalret,async t=>{
- const {w,step,pointer,eye}=await placeLooseZottEye(t);
+ const {w,step,pointer,eye}=await placeLooseZottEye(t,true);
  const gun=w.resolveSprite(16),beam=w.rayBullet;
  pointer.moveTo(gun.middle.x,gun.middle.y);step();pointer.leftDown();step();assert.equal(gun.held,1);
  for(let i=0;i<4;i++){
@@ -3535,6 +3547,7 @@ test('stock '+breed+' startles when the dropped Pop Box spring head appears',ori
  const pop=readFileSync(new URL('sounds/retail/sounds/JB_POP1.wav',tree)),heard=[];
  let clock=100;
  const {w,pointer,step:tick}=await hatchFirstRetailEgg(directory,code,1,scene=>{
+  scene.deferAmbientGestures=breed==='Lips';
   const bank=readFileSync(new URL('eggs/'+directory+'/odx/text/'+code+'.rdb',tree));
   scene.eggBrainTables=new Map([[code,{RDB:readOddballzSpeciesBrain(bank,scene.brainDefaults)}]]);
   scene.popBoxTunes=[name];
@@ -3659,6 +3672,12 @@ for(const stroke of [false,true])test(stroke?'stock Walret accepts a coat stroke
  assert.equal(cat.field972d,0);assert.equal(cat.gs.state,17);
 });
 
+function withoutAmbientGestures(hatch){
+ return (directory,code,seed,prepare,...args)=>hatch(directory,code,seed,scene=>{
+  scene.deferAmbientGestures=true;
+  prepare?.(scene);
+ },...args);
+}
 // These long-running toy scenarios use native XSliders. One stage update
 // represents 30 ms regardless of how fast the headless machine executes it.
 function hatchAtStageRate(t){
@@ -3787,6 +3806,7 @@ test('stock Lips camouflages its coat after a Shelf camera photograph',originalW
 test('stock Honker reacts to a photograph taken with the shelf camera',originalWalret,async()=>{
  const {w,step,trace}=await exerciseStockCamera(async(seed,_transformer,_resolve,prepare)=>{
   const stage=await hatchFirstRetailEgg('HONKER','HK',seed,scene=>{
+   scene.deferAmbientGestures=true;
    prepare(scene);
    const bytes=readFileSync(new URL('eggs/HONKER/odx/text/HK.rdb',tree));
    scene.eggBrainTables=new Map([['HK',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
@@ -4139,6 +4159,7 @@ for(const outcome of ['grip','release','stroke','directedSnow','snowHit'])test(o
  // so the missing-partner event 172 cannot interrupt a prolonged Fire offer.
  const others=outcome==='stroke'?[]:otherRetailTrayEggs(JSON.parse(readFileSync(new URL('index.json',tree))).creatures,'QP');
  const {w,step,pointer}=await hatchAtStageRate(t)('QUADRPUS','QP',1,scene=>{
+  scene.deferAmbientGestures=['stroke','release','directedSnow'].includes(outcome);
   const bytes=readFileSync(new URL('eggs/QUADRPUS/odx/text/QP.rdb',tree));
   scene.eggBrainTables=new Map([['QP',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  },others);
@@ -4400,6 +4421,7 @@ for(const [fast,title,stroke,natural] of [[true,'stock Lips targets a fast-throw
  [false,'stock Lips accepts a coat stroke during its pounce on a loose Lollipop after directed response 196',true],
  [false,'stock Lips catches and releases a loose Lollipop after an unforced floor offer',false,true]])test(title,originalWalret,async()=>{
  const {w,pointer,step}=await hatchFirstRetailEgg('LIPS','LP',1,scene=>{
+  scene.deferAmbientGestures=fast;
   const bytes=readFileSync(new URL('eggs/LIPS/odx/text/LP.rdb',tree));
   const rows=readOddballzSpeciesBrain(bytes,scene.brainDefaults);
   assert.ok(rows);scene.eggBrainTables=new Map([['LP',{RDB:rows}]]);
@@ -4587,7 +4609,7 @@ test('a grown stock Lips is frightened by a whistle at the player’s empty hand
  assert.ok(changed,'Lips displayed another authored pose during its fear response');
 });
 test('a grown stock Lips switches from pursuing the Locopop to approaching it for a lick when offered',originalWalret,async()=>{
- const {w,pointer,step}=await hatchGrownStockEgg('LIPS','LP',3);
+ const {w,pointer,step}=await withoutAmbientGestures(hatchGrownStockEgg)('LIPS','LP',3);
  const {cat,lollipop,brain}=w;
  for(let i=0;i<240&&cat.gs.state===28;i++)step();
  assert.equal(cat.sliders[14].value,97);
@@ -4711,7 +4733,7 @@ test('stock Jester responds to the Seismo-Ball the player releases beside its bo
  assert.deepEqual([cat.gs.state,cat.sm.state,cat.attachedType,ball.holder],[7,23,0,null]);
 });
 test('a grown stock Quadrapus flees behind the Shelf when the player offers Fire',originalWalret,async()=>{
- const {w,pointer,step}=await hatchGrownStockEgg('QUADRPUS','QP',2);
+ const {w,pointer,step}=await withoutAmbientGestures(hatchGrownStockEgg)('QUADRPUS','QP',2);
  const {cat}=w,fire=w.resolveSprite(22);
  for(let tick=0;tick<240&&cat.gs.state===28;tick++)step();
  assert.equal(cat.sliders[14].value,97);
@@ -4893,6 +4915,7 @@ test('a grown stock Quadrapus snags the held Seismo-Ball after directed pickup r
 });
 test('stock Quadrapus pursues the Seismo-Ball the player picks up from the Shelf',originalWalret,async()=>{
  const {w,pointer,step}=await hatchFirstRetailEgg('QUADRPUS','QP',4,scene=>{
+  scene.deferAmbientGestures=true;
   const bytes=readFileSync(new URL('eggs/QUADRPUS/odx/text/QP.rdb',tree));
   const rows=readOddballzSpeciesBrain(bytes,scene.brainDefaults);
   assert.ok(rows);scene.eggBrainTables=new Map([['QP',{RDB:rows}]]);
@@ -5091,7 +5114,7 @@ test('stock Lips follows the loose Transformer swat to its next activity with th
 
 for(const stroke of [false,true])test(stroke?'a coat stroke releases the Transformer during stock Lips wrestling after directed chase entry':
  'stock Lips catches the loose Transformer and releases it after wrestling from directed chase entry',originalWalret,async()=>{
- const {w,pointer,step}=await stockLipsKnocksTransformerLoose(4),{cat}=w,gun=w.resolveSprite(16);
+ const {w,pointer,step}=await stockLipsKnocksTransformerLoose(4,withoutAmbientGestures(hatchFirstRetailEgg)),{cat}=w,gun=w.resolveSprite(16);
  assert.deepEqual([cat.targetType,gun.holder,gun.held],[16,null,0]);
  // 1170:0043 can select GS16 for a loose Transformer. Direct only that
  // decision; catch contact, paw attachment and the wrestling action run normally.
@@ -5171,6 +5194,7 @@ test('a free coat stroke interrupts Modvark while it swats a loose Pop Box using
 
 function hatchFrightenedLips(seed,prepare=null,hatch=hatchFirstRetailEgg){
  return hatch('LIPS','LP',seed,scene=>{
+  scene.deferAmbientGestures=true;
   const bank=readOddballzSpeciesBrain(readFileSync(new URL('eggs/LIPS/odx/text/LP.rdb',tree)),scene.brainDefaults);
   assert.ok(bank);scene.eggBrainTables=new Map([['LP',{RDB:bank}]]);
   const {tray,slot}=scene.eggs[0],prefix=tray+'/'+(slot-1)+'/';
@@ -5512,6 +5536,7 @@ for(const listen of [false,true])test(listen?'installed Jester sings an original
   try{
    const game=await hatch('JESTER','JE',1,scene=>{
     Object.assign(scene,services);prepare(scene);
+     scene.deferAmbientGestures=true;
     scene.writeCreatureProfile=delta=>{
      const write=services.writeCreatureProfile(delta);writes.push(write);return write;
     };
@@ -5578,6 +5603,7 @@ function rewardJesterPopBoxSong({w,pointer,step},row){
 
 test('stock Lips responds to a player switching off the playpen light',originalWalret,async t=>{
  const {w,pointer,step}=await hatchAtStageRate(t)('LIPS','LP',1,scene=>{
+  scene.deferAmbientGestures=true;
   const bank=readFileSync(new URL('eggs/LIPS/odx/text/LP.rdb',tree));
   scene.eggBrainTables=new Map([['LP',{RDB:readOddballzSpeciesBrain(bank,scene.brainDefaults)}]]);
  });
@@ -5642,6 +5668,7 @@ test('stock Quadrapus consults its original darkness response after 2520 updates
 
 test('stock Lips reacts when the player relights the playpen after more than 28 dark ticks',originalWalret,async t=>{
  const {w,pointer,step}=await hatchAtStageRate(t)('LIPS','LP',1,scene=>{
+  scene.deferAmbientGestures=true;
   const bytes=readFileSync(new URL('eggs/LIPS/odx/text/LP.rdb',tree));
   scene.eggBrainTables=new Map([['LP',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
@@ -5759,6 +5786,7 @@ test('hatched Lips reaches its stock Grub Jar action from a directed attack arri
 
 test('stock Modvark walks to the shelved Pop Box and strikes the shelf at its authored swat cue',originalWalret,async()=>{
  const {w,step}=await hatchFirstRetailEgg('MODVARK','AE',5,scene=>{
+  scene.deferAmbientGestures=true;
   scene.popBoxTunes=[1,2,3,4].map(i=>'\\songs\\JB_TUNE'+i+'.WAV');
  }),{cat,jack}=w;
  assert.equal(jack.holder,w.shelf);
@@ -6588,7 +6616,7 @@ test('right-grabbing outside stock Walret’s coat aligns its pickup ball under 
 });
 
 test('a right pickup interrupts stock Walret while it is rolling from Gravitron contact',originalWalret,async()=>{
- const {w,pointer,step}=hatchModernWalret(1,true,await loadStockOddballzTransformResolver());
+ const {w,pointer,step}=hatchModernWalret(1,true,await loadStockOddballzTransformResolver(),scene=>{scene.deferAmbientGestures=true;});
  const {cat,magnet}=w;
  pointer.moveTo(magnet.middle.x,magnet.middle.y);step();pointer.leftDown();step();
  assert.equal(magnet.held,1);
@@ -7150,6 +7178,7 @@ test('stock Quadrapus reacts to returning the Robo Pogo to its shelf',originalWa
 
 test('stock Lips watches Fire and plays its fear reaction when lifted from the shelf',originalWalret,async()=>{
  const {w,pointer,step}=await hatchFirstRetailEgg('LIPS','LP',2,scene=>{
+  scene.deferAmbientGestures=true;
   const bytes=readFileSync(new URL('eggs/LIPS/odx/text/LP.rdb',tree));
   scene.eggBrainTables=new Map([['LP',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
@@ -7174,7 +7203,7 @@ test('stock Lips watches Fire and plays its fear reaction when lifted from the s
 });
 
 test('stock Skorch reacts when the player lifts Fire off the shelf',originalWalret,async()=>{
- const {w,pointer,step}=await hatchStockSkorch(),fire=w.resolveSprite(22),{cat}=w;
+ const {w,pointer,step}=await hatchStockSkorch(withoutAmbientGestures(hatchFirstRetailEgg)),fire=w.resolveSprite(22),{cat}=w;
  assert.equal(fire.holder===w.shelf,true);
  pointer.moveTo(fire.middle.x,fire.middle.y);step();step();
  const trace=cat.being.sprite.trace=[];
@@ -7391,6 +7420,7 @@ for(const byTouch of [false,true])test(byTouch?'stock Skorch follows a touchscre
 
 test('stock 102 plays action 996 after a playpen whistle, accepts tickling and returns through the funnel',originalWalret,async()=>{
  const {w,step,pointer}=await hatchFirstRetailEgg('102','DA',57005,scene=>{
+  scene.deferAmbientGestures=true;
   const bytes=readFileSync(new URL('eggs/102/odx/text/DA.rdb',tree));
   scene.eggBrainTables=new Map([['DA',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
   scene.creatureProfiles={toyOptions:new Map([[0x81,scene.eggs[0].tray-1]])};
@@ -7786,6 +7816,7 @@ for(const [title,almostLearned] of [
   assert.equal(row.getInt16(slot+2,true),after,'leaving the Grub in the room does not add rewards');
   checkpoint();return {event,response,slot,after};
  },(scene,profiles)=>{
+  scene.deferAmbientGestures=true;
   if(!almostLearned)return;
   const brain=structuredClone(scene.brainDefaults),row=new DataView(brain.events.buffer,brain.events.byteOffset+25*20,20);
   for(const offset of [4,10,16])row.setInt16(offset,65,true);
@@ -7795,12 +7826,13 @@ for(const [title,almostLearned] of [
   const bank=game.w.brain.events,row=new DataView(bank.buffer,bank.byteOffset+reward.event*20,20);
   assert.deepEqual([row.getInt16(reward.slot,true),row.getInt16(reward.slot+2,true)],[reward.response,reward.after]);
   if(almostLearned){assert.equal(reward.after,70);verifyWalretTrickOnHatch(game,reward);}
- },undefined,2);
+ },scene=>{scene.deferAmbientGestures=true;},2);
 });
 
 test('retail Walret learns its authored Grub Jar response from 10 to 15 and restores it from IndexedDB',originalWalret,async()=>{
  const {indexedDB}=memoryOrigin(),source=readFileSync(new URL('eggs/WALRET/odx/text/WA.rdb',tree));
  const install=scene=>{
+  scene.deferAmbientGestures=true;
   const bank=readOddballzSpeciesBrain(source,scene.brainDefaults);
   assert.ok(bank);
   scene.eggBrainTables=new Map([['WA',{RDB:bank}]]);
@@ -7849,14 +7881,17 @@ test('fresh Walret learns a stock trick from 30 to 70 through player rewards acr
    const reward={event,response,slot,after};weights.set(key,reward);
    checkpoint();
    if(after===70)learned=reward;
-  },(_scene,profiles)=>assert.equal(profiles.learned.has('WA'),visit!==0),visit===0?2:1);
+  },(scene,profiles)=>{
+   scene.deferAmbientGestures=true;
+   assert.equal(profiles.learned.has('WA'),visit!==0);
+  },visit===0?2:1);
  }
  assert.ok(learned,'24 visits should teach at least one of the stock tricks');
  await walretStorageVisit(indexedDB,(game,profiles)=>{
   const saved=profiles.learned.get('WA').events,row=new DataView(saved.buffer,saved.byteOffset+learned.event*20,20);
   assert.deepEqual([row.getInt16(learned.slot,true),row.getInt16(learned.slot+2,true)],[learned.response,70]);
   verifyWalretTrickOnHatch(game,learned);
- });
+ },scene=>{scene.deferAmbientGestures=true;});
 });
 
 test('a hand-rewarded Lips trick gains thirty points and survives funnel return into a fresh playpen',originalWalret,async()=>{
@@ -7865,6 +7900,7 @@ test('a hand-rewarded Lips trick gains thirty points and survives funnel return 
  try{
   const profiles=await store.readCreatureProfiles();
   const game=await hatchFirstRetailEgg('LIPS','LP',1,scene=>{
+   scene.deferAmbientGestures=true;
    scene.creatureProfiles=profiles;
    scene.writeCreatureProfile=delta=>{const pending=store.writeCreatureProfile(delta);writes.push(pending);return pending;};
   });
@@ -9050,7 +9086,7 @@ test('stock Modvark watches the picked-up Dropper then flies across the playpen'
 });
 
 test('stock Modvark chooses Eat Objects after a passive hatch',originalWalret,async t=>{
- const result=await observeStockModvarkMischief(hatchAtStageRate(t),10,32);
+ const result=await observeStockModvarkMischief(withoutAmbientGestures(hatchAtStageRate(t)),10,32);
  assert.equal(result.activity,32,JSON.stringify(result));
 });
 
@@ -9365,6 +9401,7 @@ test('stock Zott shows its own reaction when the player recalls its egg',origina
  const waves=new Map(sounds.map(name=>[name,readFileSync(new URL('eggs/ZOTT/odd/sounds/'+name+'.wav',tree))]));
  const heard=[];
  const game=await hatchAtStageRate(t)('ZOTT','AN',6,scene=>{
+  scene.deferAmbientGestures=true;
   const bytes=readFileSync(new URL('eggs/ZOTT/odx/text/AN.rdb',tree));
   scene.eggBrainTables=new Map([['AN',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
   const eggWaves=new Map([['AN',new Map([...stockTraySound('AN').waves,...waves])]]);
@@ -9401,6 +9438,7 @@ test('stock Zott shows its own reaction when the player recalls its egg',origina
 test('installed mature Snowbo recognizes its own breed when the player returns and recalls it',originalWalret,async t=>{
  const records=JSON.parse(readFileSync(new URL('index.json',tree))).creatures;
  const game=await hatchAtStageRate(t)('SNOWBO','SM',1,scene=>{
+  scene.deferAmbientGestures=true;
   const bytes=readFileSync(new URL('eggs/SNOWBO/odx/text/SM.rdb',tree));
   scene.eggBrainTables=new Map([['SM',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
   scene.creatureProfiles={integers:new Map([[20,18],...stockVisitDateRows()].map(([id,value])=>['1/5/'+id,value])),
@@ -9422,6 +9460,7 @@ test('installed mature Snowbo recognizes its own breed when the player returns a
 for(const pickUp of [false,true])test('stock Norvil reacts to a returning hatch with its own authored action'+
  (pickUp?' and can be picked up mid-animation and recalled again':''),originalWalret,async t=>{
  const game=await hatchAtStageRate(t)('NORVIL','NV',1,scene=>{
+  scene.deferAmbientGestures=true;
   const bytes=readFileSync(new URL('eggs/NORVIL/odx/text/NV.rdb',tree));
   scene.eggBrainTables=new Map([['NV',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
@@ -9513,6 +9552,7 @@ test('stationary hand in a stock Honker playpen reaches the first full idle time
 
 test('stationary hand in a stock Dynaroo playpen triggers its retail idle-hand reaction',originalWalret,async t=>{
  const {w,step}=await hatchAtStageRate(t)('DYNAROO','DI',5,scene=>{
+  scene.deferAmbientGestures=true;
   const bytes=readFileSync(new URL('eggs/DYNAROO/odx/text/DI.rdb',tree));
   scene.eggBrainTables=new Map([['DI',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
@@ -9750,7 +9790,9 @@ test('stroking stock Walret during Fetch releases the mouth-held Atomic Ball',or
 
 test('stock Walret eats a loose Lollipop with the gathering limit from GS24',originalWalret,async()=>{
  const resolve=await loadStockOddballzTransformResolver();
- exerciseStockEatEverything(()=>hatchModernWalret(6,true,resolve,useRetailWalretBrain));
+ exerciseStockEatEverything(()=>hatchModernWalret(6,true,resolve,scene=>{
+  scene.deferAmbientGestures=true;useRetailWalretBrain(scene);
+ }));
 });
 
 test('stock Walret in Eat Everything swallows the loose Transformer and drifts on authored response 236',originalWalret,async()=>{
@@ -10949,7 +10991,7 @@ function exposedPetContact(being,balls,regions,offset,accept){
 for(const [directory,code] of [['JESTER','JE'],['SKORCH','PF'],['NORVIL','NV'],['SNOWBO','SM'],['102','DA'],['GRINNZ','GZ']]){
  test(code+' accepts a single-finger stroke on its newly hatched body'+(code==='GZ'?' and reacts when that finger moves to a sensitive paw then settles after release':code==='JE'?' and plays its own repeated-tickle animation':''),originalWalret,()=>{
   const others=code==='GZ'?otherRetailTrayEggs(JSON.parse(readFileSync(new URL('index.json',tree))).creatures,code):[];
-  const {w,pointer,step}=modernEggWorld(directory,code,1,false,null,others),{cat}=w,touch=bindStageTouch(w,pointer);
+  const {w,pointer,step}=modernEggWorld(directory,code,1,false,null,others,scene=>{scene.deferAmbientGestures=code==='GZ';}),{cat}=w,touch=bindStageTouch(w,pointer);
   const egg=w.scene.eggs[0];
   if(egg.tray===2){
    step();step();const button=w.shelf.contents.buttons[11],x=(button.left+button.right)>>1,y=(button.top+button.bottom)>>1;
