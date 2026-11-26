@@ -1528,7 +1528,7 @@ microphone needs a secure context: `localhost` or HTTPS.
 
 ## Public address for the link preview
 
-`PETZ_PUBLIC_URL` is the address players open the site at, for example
+`PETZ_PUBLIC_URL` is the site's public origin, for example
 `https://petz.example.com`. It is optional and server-only: it is not part of
 `/api/runtime-config` and the game never receives it. It serves the
 [link preview](assets-and-running.md#site-icon): the card a chat or social
@@ -1539,10 +1539,10 @@ address from a request: behind a proxy or CDN it is reached under an internal
 name and scheme, and a `Host` header is the caller's to choose. No request
 header is used for it.
 
-| `PETZ_PUBLIC_URL` | Entry page (`/`) |
+| `PETZ_PUBLIC_URL` | Petz entry page (`/petz/`) |
 | --- | --- |
 | unset or empty (default) | `index.html` as it is, byte for byte: `og:image` is `/icons/icon-512.png` and there is no `og:url`. |
-| `https://petz.example.com` | `<meta property="og:url" content="https://petz.example.com/">` is added before `og:image`, and `og:image` becomes `https://petz.example.com/icons/icon-512.png`. A `twitter:image` with a site-relative path would change the same way (the page has none). Nothing else changes. |
+| `https://petz.example.com` | `<meta property="og:url" content="https://petz.example.com/petz/">` is added before `og:image`, and `og:image` becomes `https://petz.example.com/icons/icon-512.png`. A site-relative `twitter:image` would also become a full address. |
 
 Accepted values are `http://` or `https://`, a host (an ASCII host name, an
 international one in its `xn--` form, or an IPv4 address) and an optional port
@@ -1589,12 +1589,12 @@ workflow, and a deployment behind a CDN.
 optional and `true` when unset. A value other than `true` or `false` (in any case) stops the server
 at startup with `PETZ_GAME_CHOOSER must be true or false`.
 
-Petz 5's page is `/` whatever the setting: its address, its file, its headers
-and its caching never change.
+Petz 5 opens at `/petz/` in either setting. Browser saves, settings and photos stay with the same site origin.
 
 | Address | `false` | `true` (default) |
 | --- | --- | --- |
-| `/` | Petz 5's page | Petz 5's page, answered the same |
+| `/petz/` | Petz 5's page | Petz 5's page |
+| `/`, `/index.html`, `/petz` | 308 to `/petz/` with the original query | 308 to `/petz/` with the original query |
 | `/games/` | 404 | The [chooser](../interface/page-and-windows.md#the-game-chooser): one tile per game |
 | `/games/chooser.js`, `/games/chooser.css` | 404 | The chooser's script and style sheet |
 | `/oddballz/` and the files under it | 404 | The page of [Oddballz](../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page), the second game |
@@ -1627,28 +1627,22 @@ come by then, and with 10 when the request failed or is still open.
   whole device, as in the original.
 - See [Several creatures out](../oddballz/several-creatures-out.md#several-creatures-out).
 
-Off, both servers answer every address as they did before the setting existed.
-The chooser's and Oddballz's addresses get the answer of an address that does
-not exist: `404`, `{"error": "Not found"}`, `Cache-Control: no-store`. Nothing of
-the chooser or of Oddballz can be fetched, and Petz 5's pages show no trace of
-it.
+With the chooser off, both servers answer its routes and Oddballz's with `404`,
+`{"error": "Not found"}` and `Cache-Control: no-store`.
 
 On:
 
-- **The chooser is at `/games/`.** Its Petz 5 tile leads to `/`; a query given
-  to the chooser goes with that tile (`/games/?runtime=main` leads to
-  `/?runtime=main`).
+- **The chooser is at `/games/`.** Its Petz 5 tile leads to `/petz/` and carries the chooser's query.
+  `/games/?runtime=main` leads to `/petz/?runtime=main`.
 - **The game learns of it through `/api/runtime-config`**: the key
   `gameChooser` is `true` (absent when the setting is off, so that answer keeps
   its bytes). Its one use is the [Welcome page's Games
   button](../petz/interface/intro-pages.md), which opens `/games/`. Nothing else in
   Petz 5 links to the chooser.
 - With [`PETZ_PUBLIC_URL`](#public-address-for-the-link-preview) the chooser's
-  `og:url` names `<address>/games/`; it carries the same link-preview tags as
-  Petz 5's page, whose own tags are unchanged.
-- Addresses are exact, as all of the server's are: `/games` and `/oddballz`
-  without the closing slash are 404; the server sends no redirects. `/petz5/`,
-  where an earlier form of this setting put the game, is not an address.
+  `og:url` names `<address>/games/` and the Petz page names `<address>/petz/`.
+- `/games` and `/oddballz` redirect to their slash-terminated routes when the chooser is on.
+  `/petz5/` and `/petz/index.html` return 404.
 - The chooser and the Oddballz page are files of `web/` outside the versioned
   release, like the diagnostics page: the browser keeps pages, scripts, style
   sheets and icons and revalidates them by ETag (`no-cache`); the Oddballz

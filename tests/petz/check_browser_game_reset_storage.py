@@ -1,9 +1,10 @@
-"""Real IndexedDB reset transactions in an isolated Edge context.
+"""Real IndexedDB reset transactions in an isolated browser context.
 
 Uses owner-created schemas and explicit storage-only records, not playable pet
 fixtures. Checks selective deletion, close cancellation, order, rooms isolation,
 and missing-database rollback without touching any original or user files.
 """
+import argparse
 from pathlib import Path
 import json
 from playwright.sync_api import sync_playwright
@@ -14,6 +15,9 @@ ORIGIN='http://127.0.0.1:49341'
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--browser", choices=("msedge", "chromium"), default="msedge")
+    args = parser.parse_args()
     def route(request):
         path=request.request.url.removeprefix(ORIGIN).split('?',1)[0]
         if path=='/':request.fulfill(content_type='text/html',body='<title>Isolated reset storage check</title>');return
@@ -21,7 +25,7 @@ def main():
         if path.startswith('/web/') and file.is_file():request.fulfill(content_type='application/json' if path=='/web/content/ui-en.json' else 'application/wasm' if path.endswith('.wasm') else 'text/javascript',body=file.read_bytes())
         else:request.fulfill(status=404,body='Missing test resource')
     with sync_playwright() as p:
-        browser=p.chromium.launch(channel='msedge',headless=True)
+        browser=p.chromium.launch(channel='msedge' if args.browser == 'msedge' else None, headless=True)
         try:
             page=browser.new_page();page.route(ORIGIN+'/**',route);page.goto(ORIGIN)
             result=page.evaluate('''async()=>{

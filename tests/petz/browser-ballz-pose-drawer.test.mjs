@@ -181,6 +181,10 @@ test('a job with verify draws the published pose first and gives poses only when
  good.drawer.receive(good.job(1,5,{verify}));good.run();
  assert.deepEqual(good.drawn,['1:5@3','1:5@1','1:5@2']);assert.deepEqual(good.kinds(),['verified','recycle']);assert.equal(good.page.length,2);
  assert.deepEqual(good.game[0],{k:'verified',pet:1,sequence:5},'the report names the job compared');
+ good.drawer.receive(good.job(1,6,{phases:[],verify}));
+ assert.equal(good.turns.length,1);good.run();
+ assert.deepEqual(good.game.at(-2),{k:'verified',pet:1,sequence:6});
+ assert.equal(good.page.length,2,'a verification-only job does not publish another pose');
  const bad=fixture(()=>({...area,pixels:Uint8Array.of(4,5,7),mask:Uint8Array.of(1)}));
  bad.drawer.receive(bad.job(1,5,{verify}));bad.run();
  assert.deepEqual(bad.kinds(),['mismatch','recycle']);assert.equal(bad.page.length,0);assert.equal(bad.drawer.stats().mismatches,1);
@@ -296,3 +300,59 @@ test('terminal job ownership: a new job received during recycling remains queued
  f.drawer.receive(first);f.turns.shift()();assert.equal(owners.get(1).job,second);assert.equal(released(f,first),1);assert.equal(released(f,second),0);
  f.run();assert.equal(owners.get(1).job,null);assert.equal(released(f,second),1);assert.deepEqual(f.page.map(message=>message.sequence),[5,6]);
 }));
+
+test('the worker retains a separate pair of learned counts for each pet across jobs',{concurrency:false},()=>observePetJobs(owners=>{
+ const f=fixture();
+ function deliver(pet,sequence,copies,names){
+  f.drawer.receive(f.job(pet,sequence,{phases:[],learned:{added:[],named:[],upTo:[copies,names]}}));
+  f.run();
+ }
+ deliver(1,1,4,1);const counts=owners.get(1).have;
+ deliver(2,1,1,5);deliver(1,2,2,3);
+ assert.equal(owners.get(1).have,counts);
+ assert.deepEqual(counts,[4,3]);assert.deepEqual(owners.get(2).have,[1,5]);
+}));
+
+test('a zero-phase job recycles without scheduling an empty worker turn',()=>{
+ const f=fixture(),metadata=f.job(1,1,{phases:[]});
+ f.drawer.receive(metadata);
+ assert.equal(released(f,metadata),1);
+ assert.equal(f.turns.length,0);
+ f.drawer.receive(f.job(1,2,{phases:[0.5]}));
+ assert.equal(f.turns.length,1);
+ f.run();assert.equal(f.page.length,1);
+});
+
+test('recycling a zero-phase job lets a synchronously received job schedule its own draw',()=>{
+ let next;
+ const f=fixture(undefined,reply=>{if(reply.k==='recycle'&&next){const job=next;next=null;f.drawer.receive(job);}});
+ next=f.job(2,1,{phases:[0.5]});
+ f.drawer.receive(f.job(1,1,{phases:[]}));
+ assert.equal(f.turns.length,1);
+ f.run();assert.deepEqual(f.page.map(pose=>pose.pet),[2]);
+});
+
+test('a resolved name beside a retry or a zero-valued global resumes a waiting draw',()=>{
+ for(const additions of [{named:[{retry:true},{token:7}]},{named:[{retry:true}],globals:{global662cd8:0}}]){
+  let ready=false;
+  const f=fixture(()=>{if(!ready)throw new BallzPoseMissing('token',7);return null;});
+  const job=f.job(1,1);f.drawer.receive(job);f.run();
+  ready=true;f.drawer.receive({k:'answer',pet:1,upTo:[0,1],...additions});
+  assert.deepEqual(f.kinds(),['need','learned','recycle']);
+  if(additions.globals)assert.equal(job.globals.global662cd8,0);
+ }
+});
+
+test('forgetting the sole queued pet during its draw releases its buffer after that draw returns',()=>{
+ let active=true,first;
+ const f=fixture(()=>{
+  f.drawer.receive({k:'forget',pet:1});
+  assert.equal(released(f,first),0);
+  assert.equal(f.drawer.stats().queued,0);
+  active=false;return null;
+ },message=>{if(message.buffer===first?.buffer)assert.equal(active,false);});
+ first=f.job(1,1,{phases:[0.25,0.5,0.75]});
+ f.drawer.receive(first);f.run();
+ assert.equal(released(f,first),1);
+ assert.equal(f.drawn.length,1);
+});

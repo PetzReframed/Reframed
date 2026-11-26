@@ -13,7 +13,6 @@ import {createBrowserErrorReport,sampleBrowserErrorContext,bindBrowserErrorRepor
 import {createBrowserRecoveredErrorReporter} from './browser-recovered-error-report.js';
 import {openBrowserNativePetStorage} from './browser-native-pet-storage.js';
 import {nativeUnixTime} from '../shared/browser-system-time.js';
-import {withNativeApplicationAssets} from './native-asset-store.js';
 import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {createBrowserRateOverlaySetting,createBrowserRateOverlay} from './browser-rate-overlay.js';
 import {BROWSER_FPS_OVERLAY_CONTROL,BROWSER_GPU_DRAWING_CONTROL,createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,BROWSER_BACKUP_REMINDERS_CONTROL,BROWSER_BACKUP_REMINDER_INTERVAL_KEY,BROWSER_BACKUP_REMINDER_STARTED_KEY,browserVoiceFeedbackHidden,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting,BROWSER_PIGS_BUNNIES_CONTROL,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting,createBrowserSkipIntroSetting} from './browser-general-options-extension.js';
@@ -200,7 +199,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    const decode=async(bytes,side=0,type='image/bmp')=>{const blob=new view.Blob([bytes],{type}),bitmap=await view.createImageBitmap(blob);try{const scale=side?Math.min(1,side/Math.max(bitmap.width,bitmap.height)):1,canvas=doc.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));const g=canvas.getContext('2d');g.drawImage(bitmap,0,0,canvas.width,canvas.height);return{width:canvas.width,height:canvas.height,rgba:new Uint8Array(g.getImageData(0,0,canvas.width,canvas.height).data.buffer)};}finally{bitmap.close();}};
    const gallery=data.createBrowserPictureGallery({stores:{pictures,photos},keeper,decodeGif:bytes=>decode(bytes,0,'image/gif')});
    return panel.createBrowserPictureGalleryPanel({container:workspace,i18n,gallery,game:()=>application?.pictureGallery??null,running:()=>phase==='playing'&&Boolean(application?.pictureGallery),references:()=>data.browserPictureFrameReferences(optionStorage),
-    remove:async item=>{try{return{ok:item.kind==='frame'?await pictures.remove(item.id):await photos.remove({key:item.key,expectedId:item.id}),code:'gone'};}catch(error){if(error?.code==='favorite')return{ok:false,code:'favorite'};throw error;}},download:file=>startBrowserBackupDownload(view,file),
+    remove:gallery.remove,download:file=>startBrowserBackupDownload(view,file),
     normalize:bytes=>picker.normalizeBrowserPicture(new view.File([bytes],'picture.bmp',{type:'image/bmp'}),view,i18n),decode:(bytes,side)=>decode(bytes,side),
     // Add pictures...: a file of the player's, read and checked by the picture picker's reader (a BMP, PNG or JPEG XL file within its bounds) and stored as a frame picture, as one chosen in Select a Picture is.
     add:async file=>{const picture=await picker.normalizeBrowserPicture(file,view,i18n),given=new Uint8Array(await file.arrayBuffer()),bitmap=given[0]===0x42&&given[1]===0x4d,made=await pictures.commit(bitmap?{picture,upload:{name:file.name,bytes:given}}:picture);await made.stored;
@@ -527,7 +526,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    const host=view.crossOriginIsolated===true&&new URLSearchParams(view.location?.search??'').get('runtime')!=='main'?await import('./browser-native-application-host.js'):null;
    const introReady=()=>introPictures&&uiConfiguration.skipPregame!==true?Promise.race([introPictures,new Promise(resolve=>view.setTimeout(resolve,INTRO_PICTURES_WAIT_MS))]):null;
    if(host?.browserNativeApplicationWorkerAvailable(view)&&!capabilities?.missing.worker.length){await storage();await introReady();application=await host.createBrowserNativeApplicationWorker({uiConfiguration:runtimeConfiguration,...owners});}
-   else application=await withNativeApplicationAssets({delivery:runtimeConfiguration.assetDelivery,onProgress:loaderProgress,onStatus:assetStatus,onRecoveredError:recovered},async loading=>{
+   else application=await (await import('./native-asset-store.js')).withNativeApplicationAssets({delivery:runtimeConfiguration.assetDelivery,onProgress:loaderProgress,onStatus:assetStatus,onRecoveredError:recovered},async loading=>{
     // These three connections belong to this launch until the application is returned.
     // The cached pet store also serves the page's pre-Run imports and is borrowed here.
     const startupStores=new Set();let storageFailed=false,storageFailure;
@@ -638,8 +637,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(moved){mobileControls.showFiles();mobileLayout?.refresh();}
  }
  // Files are only added. A backup's game settings, room contents and Case toys would replace this browser's, so the player is asked.
- // A playscene the game cannot use is left out and the rest restored (browser-player-backup.js): the settings question says
- // so beforehand, and the notice after the reload names each one. Without session storage a notice that names any is an alert.
+ // The settings question lists playscenes that will be skipped. The notice after reload lists skipped playscenes
+ // and photos the codec could not store. Without session storage, that notice is an alert before the reload.
  async function restorePlayer(file,{requestModFile}={}){
   if(!browserPlayerFileKeys('restore').every(availability.allowed)||importing||saving||!RESTORE_PHASES.includes(phase))return false;
   try{const result=await playerBackup(async(backup,stores)=>{
@@ -653,7 +652,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
      confirmFilesOnly:()=>view.confirm(t('restore.missingPackSkin')),
      prepareMods:(lock,incomingBreeds,incomingLocalBreeds)=>backup.prepareBrowserRestoreMods(lock,{installedModService,modBoot,view,t,requestModFile,incomingBreeds,incomingLocalBreeds}),
      beforeRestore:()=>['playing','stopped'].includes(phase)?closeGame(null,{restore:true}):true});
-    if(done){const said=backup.browserRestoreNotice(done,i18n);try{tabStorage.setItem(backup.BROWSER_RESTORE_NOTICE_KEY,said);}catch{if(done.playscenes.skipped)view.alert(said);}}
+    if(done){const said=backup.browserRestoreNotice(done,i18n);try{tabStorage.setItem(backup.BROWSER_RESTORE_NOTICE_KEY,said);}catch{if(done.playscenes.skipped?.length||done.photos.skipped?.length)view.alert(said);}}
     return done;});
    if(!result)return false;
    view.location.reload();return result;}

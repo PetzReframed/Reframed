@@ -1,0 +1,27 @@
+# Extended Petz rooms for 1080p monitors
+
+Design target: a landscape room canvas of **1920 pixels wide by 1080 pixels high**. Desktop players get the extended room by default once that room is ready. A 1080p monitor also has to fit browser chrome and game menus. Fit the whole room proportionally inside the available game window and centre it. Fullscreen can use the additional space. Keep the native simulation cadence and the player's selected presentation rate.
+
+## Room artwork and geometry
+
+1. **Inventory the original room.** Record its actual scene bounds, background layers, horizon, floor and depth map, foreground masks, weather and lighting variants, exits, spawn points, camera framing and scripted coordinates. Capture the empty room and export individual prop layers from the local asset pipeline. Choose Family Room for the pilot: its fireplace, window, shelf and foreground furniture give clear alignment and occlusion checks.
+2. **Extend the art offline with AI outpainting.** Place the original scene on the target canvas at an explicit integer offset. A centred 1024 × 768 scene, for example, starts at (448, 156). Measure the actual scene rather than assuming the whole application framebuffer is room art. Generate only the margins with the original as visual reference. Composite the exact original pixels back over the result. Match perspective, horizon, texture scale, palette and light direction at each seam. Review at native size and at fit-to-window scale. Reject duplicated props, pets, doors or painted-on controls. Reuse the approved layout for every lighting variant so geometry does not move when time or weather changes.
+3. **Author gameplay in the extensions.** Store a per-room manifest with the target size, original origin, art layers and variant references. Author floor depth, obstacle footprints, foreground occlusion, valid landing regions and offscreen boundaries explicitly. A picture cannot determine walkability. Continue any original ledge or wall that crosses a seam. Preserve every original spawn, interaction and exit in the central area. Make new floor usable for pet navigation, toy placement, rolling and dropping. Document deliberately decorative or inaccessible regions on the room map.
+4. **Use one coordinate transform.** Map native scene positions to the extended room and map pointer input back through the same transform. Audit native clamps, edge-return logic, depth sorting, case dragging, prop hitboxes, toy physics, pet AI, name tags, camera capture and both renderers. Keep original-script coordinates stable. Store extended-only positions in versioned Reframed room state with a deterministic valid landing position when returning to classic mode. Preserve native pet and breed file compatibility.
+
+## Delivery and player controls
+
+- Add **Room layout** to General Options, with **Automatic**, **Classic** and **Extended**. Automatic uses approved extended rooms on desktop and classic rooms on phones. Use the existing device/layout policy and available space, including resized windows and browser zoom. The monitor's physical pixel count alone cannot identify the intended UI mode. A missing room package falls back to its classic room.
+- Package approved artwork and maps as versioned, content-addressed assets through the production pipeline. Generate the art during development. At runtime, load only the current room and needed variant, keep the active room usable during preparation, and release superseded decoded images. Measure decoded memory, including intermediate canvases, on the main and worker render paths. A single full RGBA layer at 1920 × 1080 occupies about 7.9 MiB before extra buffers.
+- Keep custom Editor playscenes on their declared coordinate system. Support an extended custom scene through an explicit format/version after stock rooms pass. Keep AI source references and intermediate images out of runtime packages.
+
+## Acceptance and rollout
+
+| Stage | Evidence needed to advance |
+| --- | --- |
+| Family Room art preview | Review one daytime composite on a 1080p desktop in windowed and fullscreen modes. The original crop matches the source pixels. Inspect seams, scale and every interactive prop. |
+| Playable Family Room | In both runtimes, walk a pet and roll, throw and drop a toy across each reachable seam. Check foreground occlusion, fireplace input, Case dragging, photography and saved positions after reload and layout switching. Test 20, 40 and 60 FPS against classic mode using the same scene and actions. |
+| Other stock rooms | Review each room separately. Test all mapped original items and hosts, weather and lighting changes, travel, and room-specific scripts or mini-games. Load failures must leave the classic room playable. |
+| Desktop default | Enable Automatic per approved room after testing browser zoom, resizing, high-DPI displays, 1080p windowed/fullscreen and phone fallback. Compare frame times, simulation ticks, peak memory and room-switch latency with classic mode. Investigate missed frame budgets and sustained memory growth before enabling the default. |
+
+PR tests can use an authored room with a marked centre, walkable margins, foreground mask and blocking prop. Verify transforms, pixel preservation, save compatibility and collision on that fixture without distributing an original installation. Keep per-room artwork and fidelity checks against locally supplied originals. The first review deliverable is the Family Room art preview, before generating the remaining rooms.

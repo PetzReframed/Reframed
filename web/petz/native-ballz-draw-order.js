@@ -27,14 +27,19 @@ function depth(storage, index) {
 const overlaps = (array, bytes, start, end) => array.buffer === bytes.buffer
   && array.byteOffset < bytes.byteOffset + end && bytes.byteOffset + start < array.byteOffset + array.byteLength;
 const int32Array = value => ArrayBuffer.isView(value) && Object.getPrototypeOf(value) === Int32Array.prototype;
-function depthSource(frame, writes) {
+const DEPTH_FIELD = ['field544'];
+function independentDepthWrite(array, frame, points) {
+  return int32Array(array) && !overlaps(array, frame, 0x544, 0x548) && !overlaps(array, points, 0, points.length);
+}
+function depthSource(frame, firstWrite, secondWrite) {
   try {
-    if (!nativeBallzAccessorsIntact(frame, ['field544'])) return null;
+    if (!nativeBallzAccessorsIntact(frame, DEPTH_FIELD)) return null;
     const frameSpan = nativeRuntimeSpan(frame);
     if (!frameSpan || frameSpan.bytes !== frame || !frameSpan.direct()) return null;
     const points = frameSpan.memory.readPointer(frame, 0x544), span = nativeRuntimeSpan(points);
     if (!span || span.bytes !== points || !span.direct()) return null;
-    for (const array of writes) if (!int32Array(array) || overlaps(array, frame, 0x544, 0x548) || overlaps(array, points, 0, points.length)) return null;
+    if (!independentDepthWrite(firstWrite, frame, points) ||
+        (secondWrite !== undefined && !independentDepthWrite(secondWrite, frame, points))) return null;
     return span.data;
   } catch { return null; }
 }
@@ -47,8 +52,9 @@ function shadingSource(ballz, frame) {
     const base = ballz.field150, active = ballz.field9cc, previous = ballz.fieldaa20, shade = ballz.fielda220;
     if (!int32Array(active) || !int32Array(previous) || !int32Array(shade)) return null;
     // The +150 DWORD and the read-only +9cc cells stay outside the written members.
-    for (const array of [previous, shade]) if (overlaps(array, ballz, 0x150, 0x154) || overlaps(array, active, 0, active.byteLength)) return null;
-    const depths = depthSource(frame, [previous, shade]);
+    if (overlaps(previous, ballz, 0x150, 0x154) || overlaps(previous, active, 0, active.byteLength) ||
+        overlaps(shade, ballz, 0x150, 0x154) || overlaps(shade, active, 0, active.byteLength)) return null;
+    const depths = depthSource(frame, previous, shade);
     return depths && { base, active, previous, shade, depths };
   } catch { return null; }
 }
@@ -83,7 +89,7 @@ export function createNativeBallzDrawOrder(world) {
     }
     const order = ballz.field9a20;
     let swapped;
-    const depths = total - 1 > 0 ? depthSource(frame, [order]) : null;
+    const depths = total - 1 > 0 ? depthSource(frame, order) : null;
     const privateDepths = depths && depths.buffer instanceof ArrayBuffer && order.buffer instanceof ArrayBuffer;
     if (depths) for (let start = 0, end = total - 1; start < end;) {
       let firstExchange = -1, lastExchange = -1;

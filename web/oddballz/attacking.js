@@ -12,6 +12,7 @@ import {recordOddballzSwallowedTarget} from './eating-object.js';
 import {applyOddballzActivityCost} from './playing.js';
 import {pushOddballzSprite} from './egg.js';
 import {playOddballzMagnetContact} from './magnet.js';
+import {oddballzCanLickLocopop,oddballzSeismoBallHasRider,oddballzToyInUseByAnotherCat} from './toy-copies.js';
 
 const word=n=>n<<16>>16;
 const roll=w=>word(w.random.next())%101;
@@ -178,6 +179,10 @@ export function stepOddballzHangFromTarget(w,enter,leave,changeLocal,changeGloba
  const result=stepOddballzScript(sprite,body);w.afterScript();
  if(type!==5&&!oddballzFoodTargetHeld(w,type)&&type!==1&&
     (resolve().holder==null||(resolve().holder!==w.resolveSprite(1)&&resolve().holder!==w.resolveSprite(3)))){
+  // The native transfer assumes its paw attachment can succeed. In a
+  // shared playpen a licker can already own this Locopop at hand release.
+  if((type===25&&!oddballzCanLickLocopop(w,resolve()))||(type===17&&oddballzSeismoBallHasRider(w,resolve()))||
+    (type===19&&oddballzToyInUseByAnotherCat(w,resolve()))){changeGlobal(5);return;}
   clearOddballzScript(sprite,2,body);
   attachOddballzCatTarget(w,type,66);trackOddballzCatTarget(w,1);
   if(!cat.field93e5&&type===24){transitionOddballzScript(sprite,12,body);changeLocal(12);}
@@ -227,10 +232,12 @@ export function stepOddballzGrubJarInteraction(w,enter,leave,global){
 
 // 10c8:24b8. Detach first, then throw the saved actor at strength 100.
 function releaseHeldFood(w){
+ const {cat}=w,type=cat.field94d1,ball=type===19?w.resolveSprite(19):null;
+ if(ball&&oddballzToyInUseByAnotherCat(w,ball))return;
  detachOddballzCatTarget(w);
  const i=word(w.random.next())%256;
  const dx=-Math.trunc(100*ODDBALLZ_SIN[i]/256),dy=Math.trunc(100*ODDBALLZ_COS[i]/256);
- pushOddballzSprite(w.resolveSprite(w.cat.field94d1),dx,dy);
+ pushOddballzSprite(ball??w.resolveSprite(type),dx,dy);
 }
 
 // 10c8:0963, local 5 holds a target captured by a pounce or snag.
@@ -351,9 +358,11 @@ export function stepOddballzThrowHeldTarget(w,enter,leave,global){
  if(leave){if(cat.attachedType)releaseHeldFood(w);return;}
  const result=stepOddballzScript(sprite,body);w.afterScript();
  if(sprite.cues&32){
+  const ball=cat.field94d1===19?w.resolveSprite(19):null;
+  if(ball&&oddballzToyInUseByAnotherCat(w,ball)){global(5);return;}
   detachOddballzCatTarget(w);
   const angle=128+body.state[9],dx=-Math.trunc(100*ODDBALLZ_SIN[angle]/256),dy=Math.trunc(100*ODDBALLZ_COS[angle]/256);
-  pushOddballzSprite(w.resolveSprite(cat.field94d1),dx,dy);
+  pushOddballzSprite(ball??w.resolveSprite(cat.field94d1),dx,dy);
   lookAtOddballzSprite(w,cat.field94d1,3000);
  }
  if(result&1)global(5);
@@ -366,9 +375,10 @@ export function stepOddballzEatingTarget(w,enter,leave,changeGlobal){
  const {cat}=w,{sprite,body}=cat.being,type=cat.targetType;
  const grub=type>=9&&type<=11;
  const resolve=()=>w.resolveSprite(type);
- const unavailable=()=>resolve().holder!=null&&
+ const unavailable=()=>(resolve().holder!=null&&
   (resolve().holder===w.resolveSprite(1)||resolve().holder===w.resolveSprite(3)||
-   (resolve().holder!=null&&resolve().holder===w.resolveSprite(4)));
+   (resolve().holder!=null&&resolve().holder===w.resolveSprite(4))))||
+  ((type===19||type===24)&&oddballzToyInUseByAnotherCat(w,resolve()));
  const play=id=>playOddballzAction(sprite,id,-1,body);
  if(enter){
   if(type===1||unavailable()){changeGlobal(5);return;}
@@ -392,10 +402,12 @@ export function stepOddballzEatingTarget(w,enter,leave,changeGlobal){
   attachOddballzCatTarget(w,type,7);trackOddballzCatTarget(w,1);
  }
  if(sprite.cues&1){
-  detachOddballzCatTarget(w);hideOddballzPhysicalOwner(resolve());
+  const toy=type===19||type===24?resolve():null;
+  if(toy&&oddballzToyInUseByAnotherCat(w,toy)){changeGlobal(5);return;}
+  detachOddballzCatTarget(w);hideOddballzPhysicalOwner(toy??resolve());
   if(grub)returnOddballzEatenGrub(resolve(),w);
-  else if(type===24){const tube=resolve();tube.field7f73=0;tube.field7f75=1;}
-  else setOddballzPhysicalHolder(resolve(),w.resolveSprite(8),w);
+  else if(type===24){toy.field7f73=0;toy.field7f75=1;}
+  else setOddballzPhysicalHolder(toy??resolve(),w.resolveSprite(8),w);
  }
  if(sprite.cues&16)recordOddballzSwallowedTarget(w,type);
  const result=stepOddballzScript(sprite,body);w.afterScript();

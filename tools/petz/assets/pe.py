@@ -294,7 +294,10 @@ def relayout(description: dict, files: dict, entries: list, payloads: dict) -> b
             add32(headers, header + 20, shift)  # PointerToRawData
         if u32(headers, header + 28) >= old_end:
             add32(headers, header + 28, shift)  # PointerToLinenumbers
-    add32(headers, optional + 56, move)  # SizeOfImage
+    image_size = u32(headers, optional + 56) + move
+    if next_rva is None and section.rva + virtual > image_size:
+        image_size = _align(section.rva + virtual, section_alignment)
+    struct.pack_into("<I", headers, optional + 56, image_size)  # SizeOfImage
     add32(headers, optional + 8, shift)  # SizeOfInitializedData
     directories = u32(headers, optional + 92)
     for i in range(directories):

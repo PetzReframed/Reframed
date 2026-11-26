@@ -299,6 +299,31 @@ test('endpoint-only motion replaces the previous base and defers its own layer p
  gpu.dispose();
 });
 
+test('native motion endpoints admit atlas planes without allocating coordinate pairs',()=>{
+ const state=startup({arguments:[]}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0}),ctx=visible().context;
+ const motion={...frame.motion},layers=motion.patch.layers;
+ function present(phase){
+  let pairs=0,flatCoordinates=0;const push=Array.prototype.push;state.arguments.length=0;
+  try{
+   Array.prototype.push=function(...items){
+    const slot=items[0];
+    if(items.length===1&&Array.isArray(slot)&&slot.length===2&&Number.isInteger(slot[0])&&Number.isInteger(slot[1]))pairs++;
+    if(items.length===2&&Number.isInteger(items[0])&&Number.isInteger(items[1]))flatCoordinates+=2;
+    return Reflect.apply(push,this,items);
+   };
+   assert.equal(gpu.motion(ctx,motion,phase),true);
+  }finally{Array.prototype.push=push;}
+  return {pairs,flatCoordinates};
+ }
+ try{
+  assert.deepEqual(present(1),{pairs:0,flatCoordinates:0});
+  const uploads=()=>state.arguments.filter(a=>a[0]==='texSubImage2D').map(a=>a.at(-1).buffer);
+  assert.deepEqual(uploads(),[motion.base.buffer]);
+  assert.deepEqual(present(1/3),{pairs:3*layers.length,flatCoordinates:0});
+  for(const l of layers)for(const bytes of [l.color,l.under,l.mask])assert.ok(uploads().includes(bytes.buffer));
+ }finally{gpu.dispose();}
+});
+
 test('GPU restores both native pet rectangles before issuing either intermediate draw',()=>{
  const state=startup({arguments:[],uniformNames:['uPeelCount']}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0});
  const pets=[0,2].map(x=>({erase:{x,y:0,width:1,height:1,native:Uint8Array.of(40,40,40),under:Uint8Array.of(10,10,10)},

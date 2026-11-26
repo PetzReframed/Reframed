@@ -108,6 +108,15 @@ The checks do not establish the visible hourly events or every interaction of th
 original places off screen is described under
 [the Haunted Mansion](../world/fantasy-castle-and-haunted-mansion.md#the-haunted-mansion).
 
+## Haunted Mansion clock hand input
+
+`node --test tests/petz/native-haunted-clock-input.test.mjs` passed both the minute and hour cases. Authored filmstrips
+and a constructed room drive the native Host press and release phases. The held phase moves each hand to the
+pointer-relative position before the room update pins it to the clock. Release clears the held owner, restores its depth,
+emits the drop event and preserves the expected release velocity. A changed clock time then selects the new bounds.
+The hour case also uses the browser runtime's scratch allocator for dirty-region merging. Browser pointer delivery,
+full physics and original artwork remain covered by `check_browser_native_scene_prop_clicks.py`.
+
 ## Haunted Mansion species upgrades
 
 ```powershell

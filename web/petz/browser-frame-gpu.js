@@ -39,7 +39,8 @@ function layOutShelves(sizes,limit,at){
  for(const [w,h] of sizes){
   if(w>limit||h>limit)return null;
   if(x+w>limit){y+=row;x=0;row=0;}
-  if(at)at.push([x,y]);x+=w;row=Math.max(row,h);width=Math.max(width,x);
+  if(at)at.push([x,y]);
+  x+=w;row=Math.max(row,h);width=Math.max(width,x);
  }
  return y+row>limit?null:{at,width,height:y+row};
 }
@@ -56,9 +57,10 @@ export function browserFrameGpuMotionDraws(patch,phase){
   // belongs to the original map/filter/sort pass and can change later rows.
   const l=Object.getOwnPropertyDescriptor(layers,i)?.value;
   if(!l){ordered=false;break;}
+  const moving=Object.getOwnPropertyDescriptor(l,'moving')?.value;
+  if(moving===false)continue;
   const depth=Object.getOwnPropertyDescriptor(l,'z')?.value;
-  ordered=typeof depth==='number'&&previous<depth&&
-   typeof Object.getOwnPropertyDescriptor(l,'moving')?.value==='boolean';
+  ordered=moving===true&&typeof depth==='number'&&previous<depth;
   if(ordered)for(const key of ['left','top','dx','dy']){
    if(typeof Object.getOwnPropertyDescriptor(l,key)?.value!=='number'){ordered=false;break;}
   }
@@ -80,7 +82,13 @@ export function browserFrameGpuMotionDraws(patch,phase){
 }
 // The pets a poses phase draws: [pet index, pose index]. A pet without a pose for the phase stays as published.
 export function browserFrameGpuPoseDraws(data,phase){
- return phase>=1?[]:data.pets.reduce((draws,pet,i)=>{const k=pet.poses.findIndex(p=>Math.abs(p.t-phase)<1e-9);if(k>=0)draws.push([i,k]);return draws;},[]);
+ if(phase>=1)return [];
+ const matchesPhase=pose=>Math.abs(pose.t-phase)<1e-9;
+ return data.pets.reduce((draws,pet,i)=>{
+  const index=pet.poses.findIndex(matchesPhase);
+  if(index>=0)draws.push([i,index]);
+  return draws;
+ },[]);
 }
 // A deterministic frame (a motion and its poses) for the start-up check and tests: every branch of both
 // compositions occurs in it. Wider than 256 x 256 so the 2D canvas it is copied to is an accelerated one
@@ -200,8 +208,13 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
  function use(p,width,height){gl.useProgram(p.id);gl.uniform2i(p.uniforms.uView,width,height);return p.uniforms;}
  function loadMotion(motion,endpoint){
   const {patch,base}=motion,{width,height,owner,layers}=patch,sizes=layers.map(l=>[l.width,l.height]);
-  const rgbSizes=[];for(let i=0,end=sizes.length;i<end;i++)if(i in sizes){const size=sizes[i];rgbSizes.push(size,size);}
-  const rgb=browserFrameGpuShelves(rgbSizes,limit),mask=browserFrameGpuShelves(sizes,limit);
+  let deferSlots=endpoint;
+  const rgbSizes=[];for(let i=0,end=sizes.length;i<end;i++)if(i in sizes){
+   const size=sizes[i];rgbSizes.push(size,size);
+   // Only numeric dimensions can be laid out again without repeating a coercion.
+   if(deferSlots&&(typeof size[0]!=='number'||typeof size[1]!=='number'))deferSlots=false;
+  }
+  let rgb=layOutShelves(rgbSizes,limit,deferSlots?null:[]),mask=layOutShelves(sizes,limit,deferSlots?null:[]);
   if(!rgb||!mask||base.length!==width*height*4||owner.length!==width*height||owner.BYTES_PER_ELEMENT!==2||layers.some(l=>l.mask.length!==l.width*l.height||l.color.length!==l.mask.length*3||l.under.length!==l.color.length))return false;
   let top=0;for(const l of layers)if(l.moving&&l.z>top)top=l.z;
   // An overdue first presentation uses only the native base. Keep the
@@ -224,6 +237,7 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
    loaded.motion=motion;loaded.at=null;
   }
   if(baseOnly)return true;
+  if(deferSlots){rgb=browserFrameGpuShelves(rgbSizes,limit);mask=browserFrameGpuShelves(sizes,limit);}
   fit(T.owner,width,height);put(T.owner,[0,0],width,height,owner);
   const previous=T.lut.shortRow;
   if(!shortRow||previous?.length!==lut.length||!lut.every((value,i)=>value===previous[i])){

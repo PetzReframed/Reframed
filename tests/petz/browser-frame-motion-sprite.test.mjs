@@ -44,3 +44,36 @@ test('a later custom paint invalidates a previously observed sprite origin witho
  assert.equal(f.frame(bounds,()=>{f.sprite(film(2,1,5,4),bounds);f.capture.sprite(f.actor,f.destination,{get fieldc(){assert.fail('custom film read');}},bounds,false);}),null);
  assert.equal(f.frame(bounds,()=>f.sprite(film(2,1,5,4),bounds)),null);
 });
+
+test('stationary sprite and bounds paints reuse their anchor until the origin changes',t=>{
+ const f=fixture(),bounds=rect(7,3,10,6),source=film(2,1,5,4);
+ const set=WeakMap.prototype.set,anchors=[];
+ t.mock.method(WeakMap.prototype,'set',function(key,value){
+  if(key===f.actor&&(value?.kind==='bounds'||value?.kind==='sprite'))anchors.push(value);
+  return set.call(this,key,value);
+ });
+ const sprite=()=>{f.sprite(source,bounds);f.sprite(source,bounds);};
+ f.frame(bounds,sprite);f.frame(bounds,sprite);
+ f.frame(bounds,()=>{});f.frame(bounds,()=>{});
+ f.frame(rect(8,3,11,6),()=>{});
+ assert.equal(anchors.length,5);
+ assert.equal(anchors[0],anchors[1]);
+ assert.equal(anchors[2],anchors[3]);
+ assert.notEqual(anchors[1],anchors[2]);
+ assert.notEqual(anchors[3],anchors[4]);
+});
+
+test('nested sprite observation during a bounds read preserves the outer crop',()=>{
+ const f=fixture(),bounds=rect(7,3,10,6),outerFilm=film(2,1,5,4);
+ let nested=0;
+ const observed={...bounds,get field8(){
+  nested++;
+  f.sprite(film(4,2,7,5),rect(9,4,12,7));
+  return bounds.field8;
+ }};
+ f.frame(bounds,()=>f.sprite(outerFilm,observed));
+ assert.equal(nested,1);
+ const moved=rect(10,3,13,6);
+ const patch=f.frame(moved,()=>f.sprite(outerFilm,moved));
+ assert.equal(patch.layers.find(layer=>layer.moving).dx,-3);
+});

@@ -221,7 +221,7 @@ test('page bridge disposal removes only its audio listener and terminates its po
  let ids=0,poseStops=0,writes=0,forwarded=0,poseSubmissions=0,poseListener;const listeners=new Set(),callerListener=()=>{};listeners.add(callerListener);
  const audio={state:'running',addEventListener(type,fn){assert.equal(type,'statechange');listeners.add(fn);},removeEventListener(type,fn){assert.equal(type,'statechange');listeners.delete(fn);},close(){assert.fail('AudioContext belongs to the caller');}};
  const pose={addEventListener(_type,listener){poseListener=listener;},postMessage(){},terminate(){poseStops++;}},worker={postMessage(){}},view={MessageChannel:class{constructor(){this.port1={};this.port2={};}}};
- const dependencies=['createBrowserRemoteChannelBuffer','createBrowserFramePresenter','createBrowserBallzPoseWorker','createBrowserRemotePageObjects','createBrowserRemotePageChannel','createBrowserPageSound','mirrorBrowserAudioState','createBrowserRemoteSharedWord'];
+ const dependencies=['createBrowserRemoteChannelBuffer','createBrowserFrameDisplay','createBrowserBallzPoseWorker','createBrowserRemotePageObjects','createBrowserRemotePageChannel','createBrowserPageSound','mirrorBrowserAudioState','createBrowserRemoteSharedWord'];
  const connect=new Function(...dependencies,connectBody+';return connectBrowserPageWorker;')(()=>({}),()=>({submitPose(){poseSubmissions++;}}),()=>pose,()=>({register:()=>++ids}),()=>({drain(){},serve(){}}),()=>({}),mirrorBrowserAudioState,()=>({write(){writes++;}}));
  const bridge=connect({view,worker,roots:{audioContext:audio},poses:true,onMessage:()=>forwarded++});
  assert.equal(listeners.size,2);assert.equal(writes,1);worker.onmessage({data:{k:'poseWorker'}});

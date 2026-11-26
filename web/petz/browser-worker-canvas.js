@@ -15,16 +15,19 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
  function wrap(mirror){
   const offscreen=new OffscreenCanvas(300,150),state={offscreen,attached:false,scheduled:false,context:null,canvas:null};
   let sequence=0,delivered=0;
+  function publishAttached(){
+   state.scheduled=false;const order=++sequence;
+   void createImageBitmap(offscreen).then(image=>{
+    if(order<delivered){image.close();return;}
+    const result=send(canvas,image,null,0,null,false);delivered=order;return result;
+   },error=>{
+    if(order>=delivered)throw error;
+   });
+  }
   function dirty(){
    if(!state.attached||state.scheduled)return;
    state.scheduled=true;
-   queueMicrotask(()=>{
-    state.scheduled=false;const order=++sequence;
-    void createImageBitmap(offscreen).then(image=>{
-     if(order<delivered){image.close();return;}
-     const result=send(canvas,image,null,0,null,false);delivered=order;return result;
-    });
-   });
+   queueMicrotask(publishAttached);
   }
   function context(kind,options){
    if(kind!=='2d')throw TypeError('Worker canvases support only 2d contexts.');
@@ -70,6 +73,7 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
  }
  function presenter(options={}){
   const pending=new WeakMap(),delivered=new WeakMap(),bound=new WeakMap();
+  function canDeliver(backing,current,frame){return current()&&frame>=(delivered.get(backing)??-1);}
   const producer=createBrowserFrameProducer({...options,canvasFor:backing=>backing[WORKER_CANVAS].offscreen,
    snapshot(backing,visible,motion,frame,overlays,current,expectsPoses){
     // Carry unshown style changes before this frame's latest position/styles.
@@ -77,9 +81,12 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
     const token=records?{records}:null;
     if(token)pending.set(backing,token);
     return createImageBitmap(backing[WORKER_CANVAS].offscreen).then(image=>{
-     if(!current()||frame<(delivered.get(backing)??-1)){image.close();return;}
+     if(!canDeliver(backing,current,frame)){image.close();return;}
      delivered.set(backing,frame);if(token&&pending.get(backing)===token)pending.delete(backing);
      send(visible,image,motion,frame,records,expectsPoses);
+    },error=>{
+     // A retired or superseded frame can no longer affect this window.
+     if(canDeliver(backing,current,frame))throw error;
     });
    },sendPoses,sendPose,transferLocalPoses:true});
   return Object.freeze({...producer,bind(backing,visible){if(!backing?.[WORKER_CANVAS]||!visible?.[WORKER_CANVAS])throw TypeError('Worker presenter requires worker canvases.');producer.bind(backing,visible);bound.set(backing,visible);},unbind(backing){const visible=bound.get(backing);pending.delete(backing);delivered.delete(backing);bound.delete(backing);producer.unbind(backing);if(visible)sendRetire(visible);}});

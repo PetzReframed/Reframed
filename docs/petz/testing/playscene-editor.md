@@ -685,6 +685,14 @@ read as damaged. `check_browser_native_playscene_storage` restores an archive
 whose one member is not a playscene, and one cut short, into the real store:
 nothing is stored and the member is reported by name.
 
+Run `python -m tests.petz.check_browser_native_playscene_storage --browser chromium`
+with Playwright Chromium installed. The hosted probe also restores an authored
+Editor file with a 96 × 64 backdrop. It requires an answer from the JPEG XL
+module worker, a compressed IndexedDB record without raw bytes, and a worker
+decode after reopening. Exporting the restored scene to ZIP must reproduce the
+original Editor bytes. The loopback server serves the worker's JavaScript and
+WASM files, and the check starts with an authored file archive.
+
 **Playscenes the Editor wrote.** Two cases of the first file read real files when
 given folders. With `PETZ_GAME_DIR`, each of the 43 sounds of the original
 `Resource\Playscene Editor` folder (30 PCM, 8 IMA ADPCM and 5 Microsoft ADPCM) is

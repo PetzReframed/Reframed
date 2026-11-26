@@ -705,6 +705,15 @@ and the list between openings.
 
 ## Petz Profile
 
+Petz Profile and the Pick A Pet menu show automatic headshots against the window or menu background.
+The saved 24-bit picture retains its original pixels for compatibility with Petz 5. For display,
+Reframed makes the navy backdrop connected to the picture's edges transparent and preserves enclosed navy
+details. This also works for pictures already stored in a pet file.
+
+At the native 108 × 80 size, the Profile painter decodes directly into the canvas image and removes the
+backdrop there. This avoids two temporary RGBA buffers (69,120 bytes per paint) and a row-by-row copy.
+A smaller control crops the image after background removal so clipping does not expose an enclosed navy detail.
+
 Clicking the species icon on a Case slot button (Case region 8 or 9, Shell
 request 14) opens the original Petz Profile (DoPetProfileDialog `415650`,
 dialog 183, procedure `4140d0`). It shows the pet's picture, "<name> the
@@ -794,9 +803,15 @@ The remaining profile commands, all in `web/petz/native-petz-profile.js`:
   `659104` and owner `659424` (Shell +240 when empty) seed dialog 160 with the
   naming procedure `40ea70` (param 2 for a female); `658f24` lets the duplicate
   check skip this pet. OK writes the new name into LoadInfo +2, the owner text
-  (+5bbb8), AncestryInfo name and adopter, and Shell +240, then DeleteFileA of
-  the old `%s\Adopted Petz\%s.pet` and SaveAnAdoptedPet `4d9d20`, with the
-  pet-folder monitor (`6597e4` +14/+15) held around them.
+  (+5bbb8), AncestryInfo name and adopter, and Shell +240. The original then
+  deletes the old `%s\Adopted Petz\%s.pet` and calls SaveAnAdoptedPet
+  `4d9d20` with the pet-folder monitor (`6597e4` +14/+15) held.
+  The browser saves the new bytes and filename together, keeping the old file
+  available until the replacement commits. If the write fails and the player
+  declines to retry, the profile keeps its original name and owner. Shell
+  +240 changes on a successful commit. When a new name exceeds 234
+  Windows-1252 bytes, the browser keeps the naming dialog open and selects the
+  name so the player can shorten it before any save begins.
 - Restore Original Colors (`0x526`) is DoRestorePetColor `40ce00`
   (`web/petz/native-pet-color-restore.js`).
 - Return (`0x4f4`) is `40def0`: nothing for a dependent newborn (+5bbb2) or a

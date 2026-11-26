@@ -1,5 +1,6 @@
 import {oddballzPounceContact,queueOddballzPounce} from './attacking.js';
 import {attachOddballzCatTarget,detachOddballzCatTarget,trackOddballzCatTarget} from './cat-attachment.js';
+import {oddballzSeismoBallHasRider,oddballzToyInUseByAnotherCat} from './toy-copies.js';
 import {redirectOddballzCuriousTarget} from './curious-actions.js';
 import {oddballzFoodTargetHeld} from './food-targets.js';
 import {oddballzTransformerCarryTarget} from './gathering.js';
@@ -70,6 +71,8 @@ export function stepOddballzGatheringPickup(w,enter,leave,local,global){
     local(24);return;
    }
   }else if(redirectOddballzCuriousTarget(w,local,global))return;
+  if(type===17&&oddballzSeismoBallHasRider(w,target())){local(24);return;}
+  if((type===19||(type===24&&cat.gs.state===32))&&oddballzToyInUseByAnotherCat(w,target())){local(24);return;}
   attachOddballzCatTarget(w,type,7);trackOddballzCatTarget(w,1);
  }
  if(!(result&1))return;

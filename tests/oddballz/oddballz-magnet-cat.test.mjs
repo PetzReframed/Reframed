@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createOddballzSprite,moveOddballzSprite,updateOddballzSprite} from '../../web/oddballz/egg.js';
 import {affectOddballzMagnetCat} from '../../web/oddballz/magnet-cat.js';
 import {createOddballzWorld} from '../../web/oddballz/world.js';
-import {createOddballzCat} from '../../web/oddballz/states.js';
+import {createOddballzCat,tickOddballzCat} from '../../web/oddballz/states.js';
 import {enterOddballzSwallowedMagnet} from '../../web/oddballz/swallowed-magnet.js';
 
 test('the Gravitron shrinks both live scales and emits one original cue upon crossing a multiple of 25',()=>{
@@ -30,6 +31,69 @@ test('the Gravitron reads bounded global profile values before the first egg is 
  assert.deepEqual(settings([]),[350,2,4,false]);
  assert.deepEqual(settings([[102,278],[103,3],[104,9],[105,1]]),[278,3,9,true]);
  assert.deepEqual(settings([[102,501],[103,0xffff],[104,65536],[105,-1]]),[500,1,1,false]);
+});
+
+test('holding a swallowed Gravitron pulls loose playpen toys toward the creature',()=>{
+ const cat=createOddballzCat(),magnet=createOddballzSprite(18),state=new Int16Array(32),trace=[];
+ const stage={width:600,height:300},shell={leftDouble:[0],left:[0],right:[0],magnetRange:16,magnetIntensity:0,magnetOnlyWhenHeld:true};
+ state[0x15]=256;
+ cat.rect={left:100,top:90,right:140,bottom:130};
+ cat.being={state,ballz:{balls:3,added:0,sizes:[0,0,20]},model:{sizeDiffs:[0,0,0]},
+  poseOf:()=>({positions:new Int16Array(9),bounds:{left:0,top:0}})};
+ magnet.sound={requestDefaults:{field3a:0,field3c:0,field40:100,field44:100},
+  admit:request=>trace.push(['play',request.id]),enqueueIndexed:request=>trace.push(['queue',request.id]),
+  clear:()=>trace.push(['clear']),stop:()=>trace.push(['stop'])};
+ moveOddballzSprite(magnet,300,190,stage);
+ const owners=new Map([[18,magnet]]),random={next:()=>assert.fail('unexpected random draw')};
+ const toy=(type,x,y,coefficient,holder=null)=>{
+  const owner=createOddballzSprite(type);
+  owner.field7f45=coefficient;owner.holder=holder;
+  moveOddballzSprite(owner,x,y,stage);owners.set(type,owner);
+  return owner;
+ };
+ const parked=toy(16,120,90,.5,{}),ball=toy(17,180,90,.5),molecule=toy(19,120,90,-.5);
+ const near=toy(21,110,90,.5),lollipop=toy(25,500,90,.5),switchToy=toy(26,120,90,.5);
+ const world={cat,magnet,stage,shell,random,grabWait:0,cursorGo(){},resolveSprite:type=>owners.get(type)??null};
+ tickOddballzCat(world);
+ assert.equal(ball.push.active,0);
+ assert.deepEqual(trace,[]);
+
+ magnet.holder=cat;magnet.shown=0;
+ tickOddballzCat(world);
+ assert.deepEqual(ball.push,{active:1,speed:10,angle:-3.14159265358979});
+ assert.deepEqual(molecule.push,{active:1,speed:-40,angle:-3.14159265358979});
+ assert.deepEqual(near.push,{active:1,speed:0,angle:0});
+ assert.deepEqual([parked,lollipop,switchToy].map(owner=>owner.push.active),[0,0,0]);
+ updateOddballzSprite(ball,shell,stage,random);
+ assert.deepEqual(ball.middle,{x:170,y:90});
+ assert.deepEqual(trace,[['play',70],['clear'],['queue',71]]);
+ assert.deepEqual([cat.field9729,cat.field972b],[1,30]);
+
+ for(const owner of [ball,molecule,near])owner.holder=parked.holder;
+ for(let i=0;i<15;i++)tickOddballzCat(world);
+ ball.holder=null;tickOddballzCat(world);ball.holder=parked.holder;
+ assert.deepEqual([cat.field9729,cat.field972b],[1,15]);
+ for(let i=0;i<14;i++)tickOddballzCat(world);
+ assert.deepEqual([cat.field9729,cat.field972b],[1,1]);
+ assert.equal(trace.filter(([op])=>op==='queue').length,31);
+ tickOddballzCat(world);
+ assert.deepEqual([cat.field9729,cat.field972b],[0,0]);
+ assert.deepEqual(trace.slice(-2),[['stop'],['clear']]);
+
+ const calls=[],pose=cat.being.poseOf;
+ cat.being.poseOf=()=>{calls.push('field pose');return pose();};
+ cat.active=1;cat.field93ab=0;cat.cursorDirections=new Int16Array(20);
+ owners.set(5,{middle:{x:180,y:90}});
+ world.foodOwners=[9,10,11,12,13].map(type=>{
+  const food=createOddballzSprite(type);
+  food.behavior={get state(){if(type===12)calls.push('food poll');return 1;}};
+  owners.set(type,food);return food;
+ });
+ world.processCatEvents=()=>calls.push('Brain');
+ world.cursorGo=base=>{assert.equal(base,0);calls.push('resting hand');};
+ ball.holder=null;
+ tickOddballzCat(world);
+ assert.deepEqual(calls,['Brain','field pose','resting hand','food poll']);
 });
 
 test('swallowed Gravitron selection retains far positions and consumes only the eligible stock rolls',()=>{

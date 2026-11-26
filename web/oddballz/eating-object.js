@@ -6,6 +6,7 @@ import {lookAtOddballzSprite,lookOddballzForward} from './petting.js';
 import {hideOddballzPhysicalOwner,setOddballzPhysicalHolder} from './physical-owner.js';
 import {ODDBALLZ_OPCODES as OP,playOddballzAction,playOddballzLayeredAction,pushOddballzScript,stepOddballzScript,transitionOddballzScript} from './script.js';
 import {resetNullLook,setupOddballzTargetAction} from './states.js';
+import {oddballzToyInUseByAnotherCat} from './toy-copies.js';
 
 const roll=w=>(w.random.next()<<16>>16)%101;
 const toyEvents={16:62,17:73,18:83,19:106,20:115,22:146,23:157,24:52,25:94};
@@ -34,6 +35,9 @@ export function stepOddballzEatingObject(w,enter,leave,local,global){
  if(enter){
   if(!w.retail){global(5);return;}
   const owner=w.resolveSprite(cat.field94b5),moved=owner.field7e67;
+  if((cat.field94b5===19||cat.field94b5===24)&&oddballzToyInUseByAnotherCat(w,owner)){
+   global(cat.field94b5===24?3:5);return;
+  }
   owner.field7e67=0;
   if(moved||oddballzFoodTargetHeld(w,cat.field94b5)){global(3);return;}
   cat.field94f1=0;play(441);
@@ -44,14 +48,16 @@ export function stepOddballzEatingObject(w,enter,leave,local,global){
  if(leave)return;
  const result=stepOddballzScript(sprite,body);w.afterScript();
  if(sprite.cues&1){
+  const type=cat.targetType,toy=type===19||type===24?w.resolveSprite(type):null;
+  if(toy&&oddballzToyInUseByAnotherCat(w,toy)){global(type===24?3:5);return;}
   if(roll(w)<20)lookAtOddballzSprite(w,5,2500);
   else if(roll(w)<20)lookOddballzForward(cat);
   else if(roll(w)<20)resetNullLook(sprite,body);
   detachOddballzCatTarget(w);
-  hideOddballzPhysicalOwner(w.resolveSprite(cat.targetType));
-  if(cat.targetType===24){
-   const tube=w.resolveSprite(24);tube.field7f73=0;tube.field7f75=1;
-  }else setOddballzPhysicalHolder(w.resolveSprite(cat.targetType),w.resolveSprite(8),w);
+  hideOddballzPhysicalOwner(toy??w.resolveSprite(cat.targetType));
+  if(type===24){
+   toy.field7f73=0;toy.field7f75=1;
+  }else setOddballzPhysicalHolder(toy??w.resolveSprite(cat.targetType),w.resolveSprite(8),w);
  }
  if(sprite.cues&16)recordOddballzSwallowedTarget(w,cat.targetType);
  if(!(result&1))return;

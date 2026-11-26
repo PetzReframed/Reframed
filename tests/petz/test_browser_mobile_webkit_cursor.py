@@ -45,7 +45,7 @@ class GameDocumentTests(unittest.TestCase):
         # These calls represent new documents. A hash navigation can change
         # the frame URL but does not initialize a new document.
         main = {'frame': page.main_frame}
-        url = 'https://game.test/?runtime=main'
+        url = 'https://game.test/petz/?runtime=main'
         opened(main, 'about:blank')
         opened(main, url)
         opened({'frame': object()}, url)

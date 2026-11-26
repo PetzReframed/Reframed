@@ -1,6 +1,11 @@
 name: Oddballz playpen browser checks
 on:
   workflow_dispatch:
+    inputs:
+      authored_egg_aging:
+        description: Run only the authored Egg Profiles import and next-day aging check in Chromium
+        type: boolean
+        default: false
   pull_request:
     # A draft runs nothing; marking it ready for review starts the check.
     types: [opened, synchronize, reopened, ready_for_review]
@@ -10,11 +15,23 @@ on:
       - 'resources/shared/**'
       - 'server/oddballz/**'
       - 'web/oddballz/**'
+      - 'web/content/ui-en.json'
       - 'web/shared/browser-menubar.js'
       - 'web/shared/browser-application-menu-platform.js'
+      - 'web/shared/browser-caption-drag.js'
+      - 'web/shared/browser-classic-dialog-style.js'
+      - 'web/shared/browser-file-backup.js'
+      - 'web/shared/browser-game-area.js'
+      - 'web/shared/browser-game-page.js'
+      - 'web/shared/browser-i18n.js'
+      - 'web/shared/browser-local-files-*.js'
+      - 'web/shared/browser-palette-file.js'
       - 'web/shared/browser-picture*.js'
       - 'web/shared/browser-native-photo-storage.js'
       - 'web/shared/browser-photo-encoding.js'
+      - 'web/shared/browser-sound-flac.js'
+      - 'web/shared/browser-window-resize.js'
+      - 'web/vendor/fflate.js'
       - 'web/vendor/jxl_dec.*'
       - 'web/vendor/jxl_enc.*'
       - 'tools/shared/required-node-test.mjs'
@@ -26,6 +43,9 @@ on:
       - 'deploy/server.py'
       - 'deploy/check_oddballz_image.py'
       - 'tests/shared/browser_gallery_replacement.py'
+      - 'tests/oddballz/authored_playpen_server.py'
+      - 'tests/oddballz/write-authored-playpen-bundle.mjs'
+      - 'tests/oddballz/check_browser_authored_playpen.py'
       - 'tests/oddballz/check_browser_oddballz_playpen.py'
       - 'tests/oddballz/test_browser_oddballz_dynaroo_oracle.py'
       - 'tests/shared/test_game_chooser.py'
@@ -41,8 +61,42 @@ concurrency:
   group: oddballz-playpen-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  playpen:
+  authored-playpen:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout: |
+            deploy
+            server
+            tests
+            tools
+            web
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+      - name: Install Chromium for the authored fixture
+        run: |
+          python -m pip install 'playwright==1.65.2' 'pefile==2024.8.26'
+          python -m playwright install --with-deps --only-shell chromium
+      - name: Check authored mouse and touch hatching in Chromium
+        if: github.event_name != 'workflow_dispatch' || !inputs.authored_egg_aging
+        timeout-minutes: 3
+        run: python -m tests.oddballz.check_browser_authored_playpen
+      - name: Check authored egg age and visit records in browser IndexedDB
+        timeout-minutes: 3
+        run: python -m tests.oddballz.check_browser_authored_playpen --egg-aging
+  playpen:
+    if: >-
+      (github.event_name != 'pull_request' || !github.event.pull_request.draft) &&
+      (github.event_name != 'workflow_dispatch' || !inputs.authored_egg_aging)
     runs-on: ubuntu-24.04
     timeout-minutes: 42
     steps:

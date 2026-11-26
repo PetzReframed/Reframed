@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,webcrypto} from 'node:crypto';
-import {loadNativeApplicationPayload,loadNativeApplicationScene,takeNativeApplicationBytes,nativeApplicationBytesProof,openNativeApplicationBundle,spendNativeApplicationPacket,nativeApplicationPacketSpent} from '../../web/petz/native-application-loader.js';
+import {stageNativeApplicationByteRows,loadNativeApplicationPayload,loadNativeApplicationScene,takeNativeApplicationBytes,nativeApplicationBytesProof,openNativeApplicationBundle,spendNativeApplicationPacket,nativeApplicationPacketSpent} from '../../web/petz/native-application-loader.js';
 import {createFixedNativeResourceProvider} from '../../web/petz/native-fixed-resources.js';
 import {readFileSync} from 'node:fs';
 const keys=['breeds','case','family','adoption','nursery','enchantedBox','commands','familyToys','adoptionToys','sounds','application','media','files','gotoIcons','intro','editor','suitcase','mouse','icon','ui','splash','palette','fonts','cursor','clothes'];
@@ -60,6 +60,19 @@ test('prepared UI retires unique byte rows at payload release and isolates cross
   provider.resourceBytes(module,4,120).fill(0);
   assert.deepEqual(provider.resourceBytes(module,4,120),inputs[0]);
  }
+});
+test('byte-row retirement preserves a replacement made after validation',async()=>{
+ const f=setupV2({source:Buffer.from([31,32,33])});
+ f.replace(f.entries[0],{rows:[0,1,2].map(i=>({encoded:{$nativeBytes:['source',i,1]}}))});
+ const {breeds:{rows}}=await loadNativeApplicationPayload(f.options);
+ let retire;
+ const stage=stageNativeApplicationByteRows(fn=>{retire=fn;});
+ const bytes=rows.map(row=>stage.snapshot(row,row.encoded));
+ stage.validated();
+ const replacement=Uint8Array.of(92);rows[1].encoded=replacement;
+ retire();retire();
+ assert.deepEqual(rows.map(row=>row.encoded),[null,replacement,null]);
+ assert.deepEqual(bytes.map(raw=>raw[0]),[31,32,33]);
 });
 test('prepared splash hands off private art at retirement and keeps native lock writes separate',async()=>{
  const names=['501','502','503','174','petzsplash.txt','catzsplash.txt','dogzsplash.txt'];
@@ -696,6 +709,26 @@ function setupV2(files){
  f.replace=(entry,value)=>{const body=Buffer.from(JSON.stringify(value)),sha256=createHash('sha256').update(body).digest('hex');Object.assign(entry,{sha256,file:sha256+'.json',size:body.length});f.bodies.set('/bundle/'+entry.file,body);};
  return f;
 }
+test('startup indexes byte files once and creates cut maps only for referenced files',async t=>{
+ const f=setupV2({used:Uint8Array.of(1,2),unused:Uint8Array.of(3)});
+ f.replace(f.entries[0],{item:{$nativeBytes:['used',0,1]}});
+ const set=Map.prototype.set,indices=new Set(),rows={};
+ t.mock.method(Map.prototype,'set',function(key,value){
+  if((key==='used'||key==='unused')&&value&&typeof value==='object'&&!value.promise){
+   indices.add(this);
+   rows[key]=value;
+  }
+  return set.call(this,key,value);
+ });
+ const bundle=await openNativeApplicationBundle(f.options);
+ assert.equal(indices.size,1,'one persistent file-name index');
+ assert.equal(rows.unused.cuts,null);
+ assert.equal(rows.used.cuts.size,1);
+ await bundle.loadModules();
+ assert.equal(rows.used.cuts,null);
+ assert.equal(bundle.present('unused'),true);
+ assert.deepEqual(bundle.payload().breeds.item,Uint8Array.of(1));
+});
 test('opening verified startup packets indexes resource rows without allocating per-object key arrays',async()=>{
  const name='stock.bin',f=setupV2({[name]:Buffer.from([11,22,33,44])});
  const rows=Array.from({length:32},(_,rowIndex)=>({rowIndex,encoded:{$nativeBytes:[name,rowIndex%4,1]}}));
@@ -831,6 +864,46 @@ test('a deferred room restores shared byte ranges inside nested row arrays',asyn
  assert.deepEqual(first,[Uint8Array.of(31,32),null]);
  assert.equal(first[0],second[0]);
 });
+test('deferred room restoration visits own fields without allocating row or marker key arrays',async t=>{
+ const f=setupV2({room:Buffer.from([71])});
+ const rows=Array.from({length:64},(_,rowIndex)=>({rowIndex,art:{$nativeBytes:[0,1]}}));
+ f.replace(f.entries[0],{packets:{wildWest:{rows}},files:[]});
+ const scene={key:'wildWest',base:'/bundle/',packet:f.entries[0],bytes:f.manifest.bytes.files[0]};
+ const keys=Object.keys;let enumerations=0;
+ t.mock.method(Object,'keys',value=>{
+  if(value&&(Object.hasOwn(value,'rowIndex')||Object.hasOwn(value,'$nativeBytes')))enumerations++;
+  return keys(value);
+ });
+ const result=await loadNativeApplicationScene(scene,f.options);
+ const output=result.packets.wildWest.rows;
+ assert.equal(output.length,64);assert.equal(output[0].art[0],71);
+ assert.ok(output.every((row,i)=>row.rowIndex===i&&row.art===output[0].art));
+ assert.equal(enumerations,0);
+});
+test('deferred room rejects byte references with an extra own field',async()=>{
+ const source=Buffer.from([71]),f=setupV2({room:source});
+ f.replace(f.entries[0],{packets:{wildWest:{art:{$nativeBytes:[0,1],unexpected:null}}},files:[]});
+ const scene={key:'wildWest',base:'/bundle/',packet:f.entries[0],bytes:f.manifest.bytes.files[0]};
+ await assert.rejects(loadNativeApplicationScene(scene,f.options),/Missing native application resource bytes/);
+});
+test('deferred room keeps a verified whole buffer and isolates overlapping subranges',async()=>{
+ const source=Uint8Array.of(10,20,30,40),f=setupV2({room:source});
+ const marker=(offset,length)=>({$nativeBytes:[offset,length]});
+ const rows=[{art:marker(0,4)},{art:marker(1,2)},{art:marker(0,4)}];
+ f.replace(f.entries[0],{packets:{wildWest:{rows}},files:[]});
+ const scene={key:'wildWest',base:'/bundle/',packet:f.entries[0],bytes:f.manifest.bytes.files[0]};
+ const fetch=f.options.fetchImpl;
+ f.options.cacheStorage=null;
+ f.options.fetchImpl=(url,options)=>url===scene.base+scene.bytes.file?
+  {ok:true,arrayBuffer:async()=>source.buffer}:fetch(url,options);
+ const {packets}=await loadNativeApplicationScene(scene,f.options);
+ const [whole,part,again]=packets.wildWest.rows.map(row=>row.art);
+ assert.equal(whole.buffer,source.buffer);
+ assert.equal(again,whole);
+ assert.notEqual(part.buffer,whole.buffer);
+ whole.fill(0);
+ assert.deepEqual(part,Uint8Array.of(20,30));
+});
 test('a v2 bundle restores each reference from its named byte file, the whole file without a copy',async()=>{
  const room=Buffer.from(Array.from({length:600},(_,i)=>i%251)),toy=Buffer.from(Array.from({length:300},(_,i)=>(i*7)%253)),f=setupV2({'Area/Room.env':room,'Toyz/Ball.toy':toy});
  const hash=createHash('sha256').update(room.subarray(100,300)).digest('hex');
@@ -902,7 +975,7 @@ test('repeated checked ranges need no second set of string keys for byte-file cu
 
 test('a v2 bundle rejects invalid byte files and references before or without partial payloads',async()=>{
  const body=Buffer.from([1,2,3,4,5,6,7,8]);
- for(const change of[b=>b.size++,b=>b.files=[],b=>b.files[0].file='x.bin',b=>delete b.files[0].name,b=>b.files[0].name='',b=>b.files.push({...b.files[0]}),b=>delete b.files]){
+ for(const change of[b=>b.size++,b=>b.files=[],b=>b.files[0].file='x.bin',b=>delete b.files[0].name,b=>b.files[0].name='',b=>{b.files.push({...b.files[0]});b.size+=b.files[0].size;},b=>delete b.files]){
   const f=setupV2({a:body});change(f.manifest.bytes);await assert.rejects(loadNativeApplicationPayload(f.options),/Invalid native application byte table/);assert.deepEqual(f.requests,['/bundle/manifest.json']);
  }
  for(const marker of[['a',6,3],['a',-1,2],['a',0,0],['b',0,1],['a',0],[0,1],['a',0.5,1],['a',0,1,2],['a',0,1,1,1],'a:0:1']){

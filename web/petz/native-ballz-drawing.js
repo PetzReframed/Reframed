@@ -30,7 +30,11 @@ export function createNativeBallzDrawing(world){
  const i=(p,o)=>data(p).getInt32(o,true), w=(p,o)=>data(p).getInt16(o,true), b=(p,o)=>data(p).getUint8(o);
  const ptr=(p,o)=>nativeRuntimeMemoryFor(p).readPointer(p,o);
  const set=(p,o,v)=>data(p).setInt32(o,v,true);
- let frameActors;
+ let frameActors,paintRenderer;
+ function drawPaint(actor,ballz,destination,index,pen,state,frame){
+  if(world.drawNativeBallzPaint458b70!==undefined)return call('drawNativeBallzPaint458b70',actor,ballz,destination,index,pen,state,frame);
+  return (paintRenderer??=createNativeBallzPaint(world)).draw(actor,ballz,destination,index,pen,state,frame);
+ }
  const resourceRow=(retained,index)=>{
   const rows=ptr(retained,0),heap=nativeRuntimeMemoryFor(rows),owner=heap.owner(rows);
   // A native array pointer can resolve to its first reference's narrow view.
@@ -114,7 +118,7 @@ export function createNativeBallzDrawing(world){
   // The same loop over per-draw storage views when the Ballz is canonical.
   const kernel=createNativeBallzDrawKernel(world,memory,ballz,frame,destination,stack);
   if(kernel)effect=drawNativeBallzKernelLoop(kernel,{actor,destination,state,frame,total,drawn,stack,views,pen,point,offset,lineFlags,call,invoke,resource,resourceRow,
-   paint:index=>{if(world.drawNativeBallzPaint458b70===undefined)createNativeBallzPaint(world).draw(actor,ballz,destination,index,pen,state,frame);else call('drawNativeBallzPaint458b70',actor,ballz,destination,index,pen,state,frame);},
+   paint:index=>drawPaint(actor,ballz,destination,index,pen,state,frame),
    effectDraw:()=>{if(world.drawNativeBallzEffect459040===undefined)restoreClip(state,bounds,temporary,destination);else call('drawNativeBallzEffect459040',actor,ballz,state,bounds,temporary,destination);}});
   else for(let position=0;position<total;position++){
    const index=ballz.field9a20[position];let model=ballz.field184;
@@ -143,7 +147,7 @@ export function createNativeBallzDrawing(world){
    if(b(call('getShell'),4))pen.field10=0;
    const rendered=call('drawNativeSurfaceCircle467500',destination,pen);
    if(Number(rendered)&255){
-    if(i(ballz.field184,0x8e8+index*20)>0){if(world.drawNativeBallzPaint458b70===undefined)createNativeBallzPaint(world).draw(actor,ballz,destination,index,pen,state,frame);else call('drawNativeBallzPaint458b70',actor,ballz,destination,index,pen,state,frame);}
+    if(i(ballz.field184,0x8e8+index*20)>0)drawPaint(actor,ballz,destination,index,pen,state,frame);
     if(iris)call('drawNativeBallzIris459ba0',actor,ballz,destination,frame,state,index,pen,radius,point);
     if(i(ballz.field184,0x100d4+index*12)>0)call('drawNativeBallzWhiskers458f00',actor,ballz,destination,state,frame,index,offset);
    }

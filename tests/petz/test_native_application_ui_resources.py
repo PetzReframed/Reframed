@@ -1,10 +1,79 @@
 import os,tempfile,unittest
+from base64 import b64decode
 from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
-from server.petz.assets import AssetStore,AssetError
+from unittest.mock import patch
+from server.petz.assets import AssetStore,AssetError,PeFile
+from server.petz import native_application_ui_resources as ui
+from tests.petz.fixtures.application_ui_pe import VERSIONS,build_pe,payload
 from server.petz.native_application_ui_resources import APPLICATION_UI_BUNDLE_FILE,extract_application_ui_resources,decode_application_ui_resources,native_application_ui_sources,_SOURCES
 SIZES=[742, 96, 1648, 238, 570, 1256, 2194, 259606, 766, 1938, 24106, 376, 296, 1172, 562, 773866, 466, 886, 1164, 710, 886, 1190, 1588, 1000, 668, 1154, 720, 724, 666, 998, 1100, 1054, 856, 732, 1432, 1030, 708, 448, 930, 916, 190, 630, 316, 442, 1076, 236, 804, 434, 416, 154, 773866, 104, 120, 486, 554, 626, 9702, 1424, 224, 1100, 172, 486, 696, 738, 5418, 578, 396618, 396618, 396618, 396618, 5418,532,212,236,432,212,396,658,332,424]
+class AuthoredApplicationUiTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.assets = SimpleNamespace(root=self.root, pe=PeFile)
+        image, self.sources = build_pe()
+        (self.root / "Petz 5.exe").write_bytes(image)
+        self.digest = sha256(image).hexdigest()
+        self.keys = [key for version in VERSIONS for key in version]
+        self.assertEqual([(str(k), str(n)) for k, n in self.keys], [(k, n) for k, n, *_ in _SOURCES])
+        self.headers = [b"P5APPUI" + bytes([version]) + bytes.fromhex(self.digest)
+                        for version in range(1, len(VERSIONS) + 1)]
+        # Inject the fixture's trust manifest only. PE lookup, digest verification,
+        # packet decoding, version selection and public response all run normally.
+        headers = {f"_HEADER_V{i}": header for i, header in enumerate(self.headers[:-1], 1)}
+        trusted = patch.multiple(ui, ORIGINAL_SHA256=self.digest, _SOURCES=self.sources,
+                                 _HEADER=self.headers[-1], **headers)
+        trusted.start()
+        self.addCleanup(trusted.stop)
+
+    def test_authored_pe_and_all_portable_versions(self):
+        bundle = extract_application_ui_resources(self.assets)
+        expected = [payload(k, n) for k, n in self.keys]
+        self.assertEqual(bundle, self.headers[-1] + b"".join(expected))
+        direct = native_application_ui_sources(self.assets)
+        (self.root / "Petz 5.exe").unlink()
+        count = 0
+        for version, added in enumerate(VERSIONS, 1):
+            count += len(added)
+            with self.subTest(version=version):
+                data = self.headers[version-1] + b"".join(expected[:count])
+                (self.root / APPLICATION_UI_BUNDLE_FILE).write_bytes(data)
+                packet = native_application_ui_sources(self.assets)
+                self.assertEqual(packet["format"], f"petz-native-application-ui-v{version}")
+                self.assertEqual(packet["sourceSha256"], self.digest)
+                self.assertEqual([(r["kind"], r["name"], r["offset"], r["size"], r["sha256"], r["path"])
+                                  for r in packet["resources"]], list(self.sources[:count]))
+                self.assertEqual([r["language"] for r in packet["resources"]], ["1033"] * count)
+                self.assertEqual([b64decode(r["encoded"], validate=True) for r in packet["resources"]], expected[:count])
+        self.assertEqual(packet, direct)
+
+    def test_authored_packet_rejects_corruption_and_wrong_version_length(self):
+        data = extract_application_ui_resources(self.assets)
+        for at in (0, 8, len(data) - 1):
+            with self.subTest(offset=at):
+                damaged = bytearray(data)
+                damaged[at] ^= 1
+                with self.assertRaises(AssetError):
+                    decode_application_ui_resources(bytes(damaged))
+        with self.assertRaisesRegex(AssetError, "length"):
+            decode_application_ui_resources(self.headers[0] + data[40:])
+
+    def test_authored_exe_rejects_wrong_row_identity_and_untrusted_source(self):
+        kind, name, offset, size, digest, path = self.sources[0]
+        with patch.object(ui, "_SOURCES", ((kind, name, offset + 1, size, digest, path),) + self.sources[1:]):
+            with self.assertRaisesRegex(AssetError, "identity mismatch: 4/120"):
+                extract_application_ui_resources(self.assets)
+        with patch.object(ui, "ORIGINAL_SHA256", "0" * 64):
+            with self.assertRaisesRegex(AssetError, "verified original executable"):
+                extract_application_ui_resources(self.assets)
+
+
+@unittest.skipUnless(os.environ.get("PETZ_VERIFY_RETAIL") == "1" and os.environ.get("PETZ_GAME_DIR"),
+                     "local comparison requires PETZ_VERIFY_RETAIL=1 and PETZ_GAME_DIR")
 class ApplicationUiTests(unittest.TestCase):
  def test_original_resources_and_portable_bundle(self):
   if not os.environ.get('PETZ_GAME_DIR'):self.skipTest('PETZ_GAME_DIR required')

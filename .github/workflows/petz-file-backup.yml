@@ -1,0 +1,120 @@
+name: Petz browser storage, sound and input checks
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.gitattributes'
+      - '.github/workflows/petz-file-backup.yml'
+      - 'server/__init__.py'
+      - 'server/oddballz/**'
+      - 'server/petz/**'
+      - 'server/shared/**'
+      - 'tests/__init__.py'
+      - 'tests/petz/__init__.py'
+      - 'tests/shared/__init__.py'
+      - 'tests/petz/browser-file-backup.test.js'
+      - 'tests/petz/browser-file-library.test.js'
+      - 'tests/petz/check_browser_file_backup.py'
+      - 'tests/petz/check_browser_idle_file_transfer_menu.py'
+      - 'tests/petz/check_browser_capabilities.py'
+      - 'tests/petz/backup_window_download.py'
+      - 'tests/petz/check_browser_native_pet_storage.py'
+      - 'tests/petz/check_browser_native_playscene_storage.py'
+      - 'tests/petz/playscene-fixture.mjs'
+      - 'tests/petz/check_browser_game_reset_storage.py'
+      - 'tests/petz/check_browser_picture_storage.py'
+      - 'tests/petz/check_browser_sound_options.py'
+      - 'tests/petz/browser-audio-fixture.mjs'
+      - 'tests/petz/audio_probe.py'
+      - 'tests/petz/web_probe.py'
+      - 'tests/petz/check_browser_photo_shortcut.py'
+      - 'tests/petz/check_browser_audio_platform.py'
+      - 'tests/petz/check_browser_audio_suspension.py'
+      - 'tests/petz/check_browser_control_touch.py'
+      - 'tests/petz/check_browser_worker_error_report.py'
+      - 'tests/petz/browser-profile-portrait-fixture.mjs'
+      - 'tests/petz/test-pets.js'
+      - 'tests/shared/browser_launch_guard.py'
+      - 'tests/shared/check_browser_cross_game_storage.py'
+      - 'web/games/**'
+      - 'web/icons/**'
+      - 'web/oddballz/**'
+      - 'web/petz/**'
+      - 'web/shared/**'
+      - 'web/vendor/fflate.js'
+      - 'web/vendor/jxl_*'
+      - 'web/content/help-menu.json'
+      - 'web/content/intro-page-*.md'
+      - 'web/content/images/**'
+      - 'web/content/changelog/**'
+      - 'web/content/ui-en.json'
+permissions:
+  contents: read
+concurrency:
+  group: petz-file-backup-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  backup-transactions:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout: |
+            server
+            tests
+            tools
+            web
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+      - name: Install Chromium for the IndexedDB check
+        run: |
+          python -m pip install 'playwright==1.65.2' 'pefile==2024.8.26'
+          python -m playwright install --with-deps --only-shell chromium
+      - name: Verify file library and backup transactions in Chromium
+        timeout-minutes: 2
+        run: python -m tests.petz.check_browser_file_backup
+      - name: Verify native pet storage rollback, moves and concurrent saves
+        timeout-minutes: 2
+        run: python -m tests.petz.check_browser_native_pet_storage --browser chromium
+      - name: Verify queued Petz imports, backup download and restore reload
+        timeout-minutes: 2
+        run: python -m tests.petz.check_browser_idle_file_transfer_menu --browser chromium --out "$RUNNER_TEMP/petz-idle-transfer"
+      - name: Verify startup refusals and diagnostics in Chromium
+        timeout-minutes: 3
+        run: python -m tests.petz.check_browser_capabilities --browser chromium --source-only --out "$RUNNER_TEMP/petz-capabilities"
+      - name: Verify chooser bookmark redirects and cross-game reset isolation
+        timeout-minutes: 2
+        run: python -m tests.shared.check_browser_cross_game_storage
+      - name: Verify Editor playscene saves, restores and deletion
+        timeout-minutes: 2
+        run: python -m tests.petz.check_browser_native_playscene_storage --browser chromium
+      - name: Verify game reset scope and cancellation
+        timeout-minutes: 2
+        run: python -m tests.petz.check_browser_game_reset_storage --browser chromium
+      - name: Verify picture picking, JPEG XL storage and recovery in Chromium
+        timeout-minutes: 2
+        run: python -m tests.petz.check_browser_picture_storage --browser chromium
+      - name: Verify master and category gain with rendered audio samples
+        timeout-minutes: 2
+        run: python -m tests.petz.check_browser_sound_options --browser chromium
+      - name: Verify PCM decoding, playback and buffer release in Chromium
+        timeout-minutes: 2
+        run: python -m tests.petz.check_browser_audio_platform --browser chromium
+      - name: Verify camera shortcuts while dialog controls have keyboard focus
+        timeout-minutes: 2
+        run: python -m tests.petz.check_browser_photo_shortcut --browser chromium
+      - name: Verify audio suspension, resumption and buffer cleanup
+        timeout-minutes: 2
+        run: python -m tests.petz.check_browser_audio_suspension --browser chromium
+      - name: Verify trusted touch gestures on dialog controls
+        timeout-minutes: 2
+        run: python -m tests.petz.check_browser_control_touch --browser chromium
+      - name: Verify worker error reports and the mobile Profile portrait
+        timeout-minutes: 2
+        run: python -m tests.petz.check_browser_worker_error_report --browser chromium

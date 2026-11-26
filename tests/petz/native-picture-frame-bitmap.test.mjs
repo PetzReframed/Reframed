@@ -1,9 +1,14 @@
 import {spawnSync} from 'node:child_process';
+import {existsSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import {createNativeTextureDib} from '../../web/petz/native-texture-dib.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
 import {createNativeFamilyRoomPictureFrame} from '../../web/petz/native-family-room-picture-frame.js';
+import {createNativePhotoDialog} from '../../web/petz/native-photo-dialog.js';
 import {createNativePictureFrameBitmap} from '../../web/petz/native-picture-frame-bitmap.js';
+import {createNativeTextureBitmap} from '../../web/petz/native-texture-bitmap.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1}),getNativePictureFrameBitmapStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),global663388:Uint8Array.from({length:256},(_,i)=>i),global662cd8:new Uint8Array(1024)},actor=createNativeFamilyRoomPictureFrame(world).construct(world.allocateNativePetConstruction(0x402c),NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY[1]);return{heap,world,actor,api:createNativePictureFrameBitmap(world)};}
 const rect=(l,t,r,b)=>({field0:l,field4:t,field8:r,fieldc:b});
@@ -13,8 +18,64 @@ test('actual24-bit bitmap scaling paints owned pixels and restores source row or
 
 test('unscaled picture draws through original435540 into the owned bitmap surface',()=>{const f=fixture(),s=f.actor.execution;f.api.createBitmap(s.field3d7c,4,4,24);s.field3d7c.field11c.fieldc.fill(101);s.field3c68=0;s.field3c6c=0;s.field3c70=20;s.field3c74=20;f.api.build(f.actor);assert.ok(s.field3ecc.field11c.fieldc.some(n=>n===101));assert.equal(f.heap.stackDiagnostics().frames,0);});
 
-test('original PICTURE BMP converts through native loader and paints independently checked scaled pixels',()=>{
- const result=spawnSync('.venv/Scripts/python.exe',['-c',"from server.petz.import_assets import load_project_assets;from server.petz.native_family_room_toy_resources import native_family_room_toy_resource_packet;p=native_family_room_toy_resource_packet(load_project_assets());print(next(r['encoded'] for m in p['modules'] for r in m['resources'] if r['type']=='BMP' and r['name']=='PICTURE'))"],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);const source=Uint8Array.from(Buffer.from(result.stdout.trim(),'base64')),f=fixture(),s=f.actor.execution;
+test('a saved camera bitmap keeps its padded rows and orientation when scaled into a Picture Frame',()=>{
+ const {heap,world,actor,api}=fixture(),frame=actor.execution;
+ const path='C:\\Petz\\PetzPix\\petz0.bmp',filename=new TextEncoder().encode(path+'\0');
+ const fs=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz\\PetzPix'],currentDirectory:'C:\\Petz'});
+ Object.assign(world,fs.hostServices,{getNativeRuntimeMemory:()=>heap,getShlGlobals:()=>({flag2d:1,flag18:1}),updateInitGasGuage(){}});
+
+ const width=21,height=14,stride=64;
+ const color=(x,y)=>Uint8Array.of(5+x*7,11+y*12,73+x+y);
+ const photo=world.globalAlloc(0x42,40+height*stride),raw=world.globalLock(photo);
+ const header=new DataView(raw.buffer,raw.byteOffset,40);
+ raw.fill(0);
+ header.setUint32(0,40,true);
+ header.setInt32(4,width,true);
+ header.setInt32(8,height,true);
+ header.setUint16(12,1,true);
+ header.setUint16(14,24,true);
+ header.setUint32(20,height*stride,true);
+ for(let y=0;y<height;y++){
+  const row=40+(height-1-y)*stride;
+  for(let x=0;x<width;x++)raw.set(color(x,y),row+x*3);
+  raw[row+width*3]=0xef;
+ }
+ world.globalUnlock(photo);
+ assert.equal(createNativePhotoDialog(world).writeDib(filename,photo),1);
+ world.globalFree(photo);
+
+ assert.equal(createNativeTextureBitmap(world).load(frame.field3d7c,filename,0,1,1),true);
+ const dib=frame.field3d7c.field11c;
+ assert.deepEqual([dib.field4,dib.field0,dib.field8,dib.fieldc.length],[width,height,24,width*height*3]);
+ const source=dib.fieldc.slice();
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const offset=(y*width+x)*3;
+  assert.deepEqual(source.subarray(offset,offset+3),color(x,height-1-y),`loaded pixel ${x},${y}`);
+ }
+ const background=Uint8Array.of(1,2,3),border=Uint8Array.of(4,5,6);
+ world.global662cd8.set(background,40*4);
+ world.global662cd8.set(border,96*4);
+ Object.assign(frame,{field3c68:0,field3c6c:0,field3c70:18,field3c74:16});
+ api.build(actor);
+
+ // The 3:2 source fits in 6 by 4 pixels inside the frame's six-pixel inset.
+ const output=frame.field3ecc.field11c.fieldc;
+ for(let y=0;y<16;y++)for(let x=0;x<18;x++){
+  const inPhoto=x>=6&&x<12&&y>=6&&y<10,inBorder=x>=3&&x<15&&y>=3&&y<13;
+  const expected=inPhoto?color(Math.floor((x-6)*width/6),Math.floor((y-6)*height/4)):inBorder?border:background;
+  const offset=(y*18+x)*3;
+  assert.deepEqual(output.subarray(offset,offset+3),expected,`frame pixel ${x},${y}`);
+ }
+ assert.deepEqual(dib.fieldc,source);
+ assert.equal(fs.diagnostics().openFiles,0);
+ assert.deepEqual([heap.stackDiagnostics().frames,heap.diagnostics().globalAllocations,heap.diagnostics().globalLocks],[0,0,0]);
+});
+
+test('original PICTURE BMP converts through native loader and paints independently checked scaled pixels',context=>{
+ const root=new URL('../..',import.meta.url),projectPython=new URL('.venv/Scripts/python.exe',root);
+ const python=process.env.PETZ_TEST_PYTHON??(existsSync(projectPython)?fileURLToPath(projectPython):null);
+ if(!python){context.skip('Set PETZ_TEST_PYTHON for the original Picture Frame bitmap comparison');return;}
+ const result=spawnSync(python,['-c',"from server.petz.import_assets import load_project_assets;from server.petz.native_family_room_toy_resources import native_family_room_toy_resource_packet;p=native_family_room_toy_resource_packet(load_project_assets());print(next(r['encoded'] for m in p['modules'] for r in m['resources'] if r['type']=='BMP' and r['name']=='PICTURE'))"],{cwd:root,encoding:'utf8'});assert.equal(result.status,0,result.error?.message??result.stderr);const source=Uint8Array.from(Buffer.from(result.stdout.trim(),'base64')),f=fixture(),s=f.actor.execution;
  assert.equal(createNativeTextureDib(f.world).load(s.field3d7c.field11c,source,1,1),true);s.field3d7c.fieldc=2;assert.equal(s.field3d7c.field11c.field8,24);const before=s.field3d7c.field11c.fieldc.slice();s.field3c68=0;s.field3c6c=0;s.field3c70=50;s.field3c74=40;f.api.build(f.actor);const output=s.field3ecc.field11c.fieldc;
  for(let y=0;y<26;y++)for(let x=0;x<38;x++){const from=((69-Math.floor(y*70/26))*100+Math.floor(x*100/38))*3,to=((7+y)*50+6+x)*3;assert.deepEqual(output.subarray(to,to+3),before.subarray(from,from+3));}
  assert.deepEqual(s.field3d7c.field11c.fieldc,before);assert.equal(f.heap.stackDiagnostics().frames,0);

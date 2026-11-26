@@ -29,6 +29,50 @@ test('mounted enumeration preserves recorded order and owns snapshots independen
 test('FILE and ifstream read the same immutable bytes and retain real close/destruction lifetimes',()=>{const bytes=Uint8Array.of(77,90,7),p=createBrowserRuntimeFilesystem({files:[{path:'C:\\Game\\Area.env',bytes}],currentDirectory:'C:\\Game'}),h=p.hostServices;bytes.fill(0);const file=h.fopen('C:\\Game\\Area.env','rb'),out=new Uint8Array(4).fill(165);assert.equal(h.fread(out,1,4,file),3);assert.deepEqual([...out],[77,90,7,165]);h.fclose(file);const input=h.constructNativePetSaveFileInput('C:\\Game\\Area.env',0x81,h.getNativePetSaveFileOpenProtection(),1);out.fill(165);h.readNativePetSaveStream(input,out,4);assert.equal(input.failed,true);assert.deepEqual([...out],[77,90,7,165]);h.closeNativePetSaveFileInput(input);h.destroyNativePetSaveFileInput(input);assert.throws(()=>h.readNativePetSaveStream(input,out,1),/live owned/);const missing=h.constructNativePetSaveFileInput('C:\\Game\\missing.env',0x81,0x1a4,1);assert.equal(missing.fileDescriptor,-1);assert.equal(missing.failed,true);h.destroyNativePetSaveFileInput(missing);assert.equal(p.diagnostics().openInputs,0);assert.equal(p.diagnostics().openFiles,0);});
 test('new/replaced/removed virtual files stay consistent across CRT, istream, enumeration and notification observers',()=>{const fs=createBrowserRuntimeFilesystem({files:[{path:'C:\\Game\\A.env',bytes:Uint8Array.of(1)}],currentDirectory:'C:\\Game'}),h=fs.hostServices,events=[],unsubscribe=fs.subscribeDirectoryChanges(e=>events.push(e)),old=h.fopen('C:\\Game\\A.env','rb');fs.mountFile({path:'C:\\Game\\A.env',bytes:Uint8Array.of(2,3)});const current=h.constructNativePetSaveFileInput('C:\\Game\\A.env',0xa1,0x1a4,1),out=new Uint8Array(2);assert.equal(h.fread(out,1,2,old),1);assert.equal(out[0],1);h.readNativePetSaveStream(current,out,2);assert.deepEqual([...out],[2,3]);fs.mountFile({path:'C:\\Game\\B.env',bytes:Uint8Array.of(4)});assert.equal(fs.removeFile('C:\\Game\\A.env'),1);assert.equal(h.fopen('C:\\Game\\A.env','rb'),null);const found=new Uint8Array(320),search=h.findFirstFileA('*.env',found);assert.equal(str(found.subarray(44)),'B.env');assert.equal(h.findNextFileA(search,found),0);h.findClose(search);h.fclose(old);h.destroyNativePetSaveFileInput(current);assert.deepEqual(events.map(e=>[e.kind,e.action]),[['file','modify'],['file','add'],['file','remove']]);unsubscribe();fs.removeFile('C:\\Game\\B.env');assert.equal(events.length,3);});
 
+test('committed pet rename updates both mounted paths before any directory notification',()=>{
+ const directory='C:\\Petz\\Adopted Petz';
+ const from=directory+'\\Old.pet',to=directory+'\\New.pet',caseOnly=directory+'\\NEW.pet',peer=directory+'\\Friend.pet';
+ const fs=createBrowserRuntimeFilesystem({currentDirectory:directory,files:[
+  {path:from,bytes:Uint8Array.of(1),stat:{mtime:11,ctime:10}},
+  {path:peer,bytes:Uint8Array.of(9),stat:{mtime:21,ctime:20}},
+ ]});
+ const h=fs.hostServices,old=h.fopen(from,'rb'),events=[];
+ function read(path){
+  const file=h.fopen(path,'rb'),buffer=new Uint8Array(1);
+  assert.ok(file);assert.equal(h.fread(buffer,1,1,file),1);h.fclose(file);return buffer[0];
+ }
+ const unsubscribe=fs.subscribeDirectoryChanges(({action,path})=>{
+  const names=fs.listFileNames(directory);
+  assert.equal(fs.fileExists(from),false);
+  assert.equal(h.fopen(from,'rb'),null);
+  assert.equal(names[1],'Friend.pet');
+  const input=h.constructNativePetSaveFileInput(to,0xa1,0x1a4,1),metadata=new Uint8Array(36);
+  assert.equal(h.nativePetSaveFstat(input.fileDescriptor,metadata),0);
+  const stat=new DataView(metadata.buffer);
+  events.push([action,path,names[0],read(to),input.get(),stat.getInt32(28,true),stat.getInt32(32,true)]);
+  h.destroyNativePetSaveFileInput(input);
+ });
+ const bytes=Uint8Array.of(2),stat={mtime:12,ctime:10};
+ assert.throws(()=>fs.replacePetFile(from,{path:peer,bytes,stat}),/available replacement/);
+ assert.deepEqual(fs.listFileNames(directory),['Old.pet','Friend.pet']);
+ assert.equal(read(from),1);assert.equal(read(peer),9);assert.deepEqual(events,[]);
+ assert.equal(fs.replacePetFile(from,{path:to,bytes,stat}),1);
+ bytes.fill(8);stat.mtime=99;
+ assert.equal(read(to),2);
+ assert.equal(fs.replacePetFile(to,{path:caseOnly,bytes:Uint8Array.of(3),stat:{mtime:13,ctime:10}}),1);
+ unsubscribe();
+ assert.deepEqual(events,[
+  ['remove',from,'New.pet',2,2,12,10],
+  ['add',to,'New.pet',2,2,12,10],
+  ['modify',caseOnly,'NEW.pet',3,3,13,10],
+ ]);
+ assert.deepEqual(fs.listFileNames(directory),['NEW.pet','Friend.pet']);
+ assert.equal(read(caseOnly),3);assert.equal(read(peer),9);
+ const historical=new Uint8Array(1);
+ assert.equal(h.fread(historical,1,1,old),1);assert.equal(historical[0],1);h.fclose(old);
+ assert.equal(fs.diagnostics().openFiles,0);assert.equal(fs.diagnostics().openInputs,0);
+});
+
 test('saved fstat uses immutable original timestamps for live descriptors and preserves other bytes',()=>{
  const path=`C:\\Game\\${TEST_PETS.maleCat.name}.pet`,fs=createBrowserRuntimeFilesystem({files:[{path,bytes:Uint8Array.of(1),stat:{mtime:123,ctime:456}}],currentDirectory:'C:\\Game'}),h=fs.hostServices;
  const input=h.constructNativePetSaveFileInput(path,0xa1,0x1a4,1),out=new Uint8Array(40).fill(165);

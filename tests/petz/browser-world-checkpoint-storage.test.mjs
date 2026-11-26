@@ -8,10 +8,23 @@ import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js
 import {createNativeOptionWriting} from '../../web/petz/native-option-writing.js';
 import {createNativeHostObjectSaving} from '../../web/petz/native-host-object-saving.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createBrowserSettingsBackupStore,exportBrowserPlayerBackup,restoreBrowserPlayerBackup} from '../../web/petz/browser-player-backup.js';
 
 const namespace='petz-native.application.v1',checkpointKey=namespace+':world-checkpoint.v1';
 const ansi=s=>new TextEncoder().encode(s+'\0');
-function durable(){const values=new Map(),writes=[];let failure=null;return{values,writes,getItem:k=>values.get(k)??null,setItem(k,v){if(k===checkpointKey&&failure)throw failure;writes.push([k,String(v)]);values.set(k,String(v));},removeItem:k=>values.delete(k),fail:e=>{failure=e;}};}
+function durable(){
+ const values=new Map(),writes=[];
+ let failure=null;
+ return{
+  values,writes,get length(){return values.size;},key:i=>[...values.keys()][i]??null,
+  getItem:k=>values.get(k)??null,removeItem:k=>values.delete(k),fail:e=>{failure=e;},
+  setItem(key,value){
+   if(key===checkpointKey&&failure)throw failure;
+   const text=String(value);
+   writes.push([key,text]);values.set(key,text);
+  },
+ };
+}
 function native(storage){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),registry=createBrowserOptionPlatform({storage,namespace}),files=createBrowserOptionFilePlatform({storage,namespace:namespace+'-files',keysDirectory:'C:\\Petz\\Resource\\Keys'}),shell={field38:'C:\\Petz',flag2c:1,field30:1},path=new Uint8Array(260);
  const world={...heap.hostServices,...registry.hostServices,...files.hostServices,getShlGlobals:()=>shell,getNativeModulePathBuffer:()=>path,getNativeShellGlobalStorage:()=>({global668a84:{flag10:0}}),getNativeHostSaveStackBytes:n=>new Uint8Array(n).fill(0xa5)};
@@ -67,4 +80,34 @@ test('legacy native pairs migrate without modifying originals; checkpointed read
 test('committed tombstones prevent removed legacy options from returning on reload',()=>{
  const store=durable(),legacy=native(store);legacy.saveCase(8);const registryKey=[...store.values.keys()].find(k=>k.startsWith(namespace+':80000002:')),cp=createBrowserOptionCheckpoint({storage:store,namespace});
  cp.storage.removeItem(registryKey);assert.notEqual(store.getItem(registryKey),null);cp.commit();const next=createBrowserOptionCheckpoint({storage:store,namespace});assert.equal(next.storage.getItem(registryKey),null);assert.equal(fresh(store).read('Case ListSize',4),null);
+});
+
+test('authored Case settings backup restores the committed native checkpoint and its tombstones',async()=>{
+ const original=durable(),checkpoint=createBrowserOptionCheckpoint({storage:original,namespace});
+ const current=native(checkpoint.storage),legacy=native(original);
+ const retired=namespace+'-files:lkv:c:\\petz\\resource\\keys\\retired.lkv';
+ original.setItem(retired,'[3,1,4]');
+ checkpoint.storage.removeItem(retired);
+ current.saveCase(8);
+ assert.equal(checkpoint.commit(),true);
+ const committed=original.getItem(checkpointKey),names=current.readCase();
+ assert.equal(names.length,8);
+ legacy.saveCase(10);
+ current.saveCase(9);
+ assert.equal(current.readCase().length,9);
+
+ const empty={async loadFiles(){return[];},async restoreFiles(rows){assert.deepEqual(rows,[]);return{imported:0,duplicates:0,kept:0,total:0};}};
+ const stores={pets:empty,playscenes:empty,photos:empty};
+ const {file}=await exportBrowserPlayerBackup({...stores,settings:createBrowserSettingsBackupStore(original)});
+ const destination=durable();
+ native(destination).saveCase(11);
+ destination.setItem('other.site.preference','kept');
+ await restoreBrowserPlayerBackup({...stores,file,settings:createBrowserSettingsBackupStore(destination)});
+
+ assert.equal(destination.getItem(checkpointKey),committed);
+ assert.deepEqual(fresh(destination).readCase(),names,'the native reader sees the committed Case list and matching LKV bytes');
+ assert.equal(native(destination).readCase().length,10,'the stale legacy keys still accompany the checkpoint');
+ assert.equal(destination.getItem(retired),'[3,1,4]');
+ assert.equal(createBrowserOptionCheckpoint({storage:destination,namespace}).storage.getItem(retired),null);
+ assert.equal(destination.getItem('other.site.preference'),'kept');
 });

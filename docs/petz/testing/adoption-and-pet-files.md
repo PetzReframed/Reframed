@@ -85,6 +85,19 @@ run. The check runs with the default settings: the tests package keeps a local `
 - `tests/petz/native-import-any-petz.test.mjs` also checks that a row sent with its file
   already chosen (`world.nativeImportFileChosen`) runs without dialog 168, its file
   question first, for Dogz 1.0, Catz 1.0, Petz II and Petz 3.
+- The same suite resizes both saved LNZ definitions in a native-authored Calico
+  before passing it through the Petz 4 download writer and native import.
+  Import uses the next free filename and leaves the original bytes intact.
+  The imported copy keeps the pet's ancestry GUID and loads the older layout
+  without scores. The native Beef Treat feeding effect changes biorhythms 1 and
+  2 and stamps the feeding time. Both the current save and the Petz 4 download
+  reopen with those values. The current save also preserves both edits,
+  including a Windows-1252 character, and the thumbnail.
+- `tests/petz/native-personality-pair-writing.test.mjs` writes associations for two
+  peers with the same class ID and different GUIDs. The Petz 4 download and native
+  reload preserve the full relationship payload, including the selected temporary
+  affinity. Clearing that affinity after reload restores the saved base pair in
+  a new current-format save, with both peers' per-category values intact.
 - `tests/petz/native-import-any-petz-original.test.mjs`: Import From on the
   saved-pet world (Petz 4 cat imported as a new name, missing-breed dog
   refused; synthetic Petz II female) with field-by-field checks. The Petz 4 cat and
@@ -114,6 +127,45 @@ The positive Petz II fixtures are synthetic. Validator coverage alone does
 not establish conversion or the full Adopted Petz rescan. Payload conversion,
 whole-file loading and [foreign rescan checks](#foreign-adopted-pet-rescan-and-file-moves)
 have separate coverage below.
+
+## Dogz 1.0 coat import with authored files
+
+`tests/petz/native-import-legacy-petz.test.mjs` runs the Dogz 1.0 import command
+with generated `Dogz.exe`, `dogz.ini` and `saved.lnz` inputs. Choosing Female
+creates a Mutt using the fixed Terrier seed. The importer maps a changed ball
+to palette index 10 and sets the original do-not-apply byte. Native Ballz
+appearance adjustment leaves the breed's ball colour and eyelid in place.
+Native save synchronization recaptures those values with the skip and
+changed-ball markers cleared. A fresh reader checks the committed file's
+appearance, name, GUID, sex and age.
+
+```powershell
+node --test --test-name-pattern='^authored Dogz 1.0 coat import' tests/petz/native-import-legacy-petz.test.mjs
+```
+
+The fixture runs native pet creation, normal breed dispatch, coat adjustment and
+save synchronization, and commits the yielded write to a virtual file system.
+It supplies an admitted synthetic module, basic LNZ and Ballz values, a thumbnail,
+and the rendering and geometry services needed around those operations.
+
+## Catz 1.0 duplicate names and retirement saves with authored files
+
+The Catz 1.0 command imports a generated `.cat` as a Siamese. Importing it
+again reaches the duplicate dialog through the existing file. Cancel leaves
+the original file and registry entry intact and creates no actor. A third
+attempt accepts the edited name and creates a separate file, registry ID and
+GUID. Both successful imports commit two writes, one during adoption and one
+from the native destructor. Each write reopens with the expected name and GUID.
+The fixture supplies distinct portraits so the second write can be identified
+in the final file.
+
+```powershell
+node --test --test-name-pattern='^authored (Catz|Dogz) 1.0 ' tests/petz/native-import-legacy-petz.test.mjs
+```
+
+Both authored cases passed. They use the same synthetic breed setup and
+virtual filesystem. The installed Catz comparison exercises original breed
+initialization, geometry and portrait rendering, and filename sanitization.
 
 ## Legacy payload conversion and whole-file loading
 
@@ -176,6 +228,10 @@ unchanged. A second boot from the store reads the same IDs and GUIDs and commits
 nothing. The test also checks that the synchronous `load()` cannot complete past
 the write. Before the fix it failed with "Native pet registry normalization
 requires saveNativeRegistryPet4d9d20".
+The authored case in the same file supplies two copies of a save produced by the
+native writer. The timestamps precede the Unix epoch, and the older file keeps
+its ID, GUID and bytes. Only the newer file is committed under its own filename,
+retaining its creation time, and the repaired identities survive another load.
 `native-pet-registry-normalization.test.mjs` checks that the save suspends
 normalization and that the rest of the row runs after it, and
 `native-application-initialization.test.mjs` checks that `402570` stops at
@@ -228,6 +284,27 @@ registered scenes, 381 actors and 46 mixers. Main and worker outputs agree:
 display hash `3521854981` before updates and `1837185183` after, with 120,323
 final colors. Automatic storage, display leases, timers and queued messages
 are zero; no post-load request occurs. 
+
+## Petz II refresh and Case admission with authored inputs
+
+The authored Bulldog test loads a generated `0x4d3` save into the native registry.
+Refresh goes through the catalog and GetSprite dispatch into breed initialization.
+It releases the pending appearance allocation, creates a genome and both attitude
+owners, and yields the native converted save before publishing version `0xacb0003`.
+Fresh owners reopen the whole file and preserve the name, GUID and authored 108 by
+80 portrait. The Case then prompts with the dog's name and species. Answering 6
+updates the live sex fields, clears the prompt flags and binds the same registry
+owner and genome to the chosen Case slot.
+
+```powershell
+node --test --test-name-pattern='^authored Petz II refresh initializes' tests/petz/native-pet-save-deserialization.test.mjs
+```
+
+The breed factory rejects the synthetic module until the fixture explicitly
+registers its digest against the Bulldog evidence. The test supplies the LNZ
+streams, portrait pixels, script and animation services, and save acknowledgement.
+The local Calico comparison exercises verified original modules, breed media,
+portrait rendering, and filesystem commit through Application readiness.
 
 ## Synthetic legacy conversion with original Calico resources
 
@@ -317,11 +394,16 @@ UI bundle v7 adds the exact 1,172-byte dialog 180, while versions 1–6 remain
 readable. The import graph check verifies every reached module has a server
 route.
 
-`check_browser_native_pet_storage.py` exercises durable moves and deletions
-through the persistence driver and real Edge IndexedDB. It checks byte and
-blob identity preservation, same-name destinations, conflicting heads,
-transaction failure, reopen behavior and native folder restoration. Native
-quarantine deletion and movement remain separate committed operations.
+`python -m tests.petz.check_browser_native_pet_storage --browser chromium`
+exercises durable moves and deletions through the persistence driver and real
+IndexedDB. It checks byte and blob identity, same-name destinations, conflicting
+heads, transaction failure, reopening and native folder restoration. In the
+authored player ZIP round trip, an adopted pet with a different case and content
+keeps its destination bytes and times. The ZIP's pet using that basename in
+Returned Petz is restored and mounted after reopening. A second restore reports
+the adopted file as kept and the returned file as a duplicate, with only the two
+referenced content blobs in the destination store. Native quarantine deletion
+and movement remain separate committed operations.
 
 The rescan, loader, Application and Case messages, runaway and error dialogs,
 filesystem, watcher and UI-resource tests, and the registry, legacy conversion
@@ -861,6 +943,16 @@ palette file and with the palette's with it.
 | `test_native_breed_code_evidence.py` | 3 (with `PETZ_GAME_DIR`; one also needs `PETZ4_GAME_DIR`) | The 32 rows of `native-breed-code-evidence.js` rebuilt from the original files with `pefile`, independent of the port's reader: section addresses, sizes and masked SHA-256, the masks (the export name, every string holding the sprite class name, the debug directory), required resources, breed ID and flags. No mask lies in `.text`; all 32 programs are distinct. The 22 Petz 4 rows rebuilt from a Petz 4 installation; each names a Petz 5 breed and none shares a program with one. |
 
 ### Browser check
+
+The authored saved-breed case in `tests/petz/browser-native-pet-persistence.test.mjs`
+loads a current-format pet without its breed and selects it through native Case
+admission. The error identifies the missing module path and the pet by name.
+The adopted roster and exact file bytes are intact. A fresh roster with the
+authored module and catalog entry admits the same pet, preserving its GUID,
+age and comment. Actor retirement releases the module acquisition. The
+fixture supplies the resource after the custom file verification boundary.
+Run it with `--test-name-pattern="^authored custom-breed save"`. The focused
+case passed with the virtual filesystem and in-memory store.
 
 `tests/petz/check_browser_custom_breeds.py --runtime main|worker --out <folder>` carries
 one browser profile through seven stages with real menu, mouse and keyboard input.

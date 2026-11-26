@@ -26,9 +26,33 @@ function fixture() {
   return { memory, world, raw, state, background, buffer, destination, shell, calls, blits, api: createNativeWorldFrameDrawing(world) };
 }
 
-test('background tiles clip source and destination using signed shell scroll and shared stack rectangles', () => {
+test('background tiles clip through shared stack rectangles without temporary field lists', () => {
   const f = fixture(), dirty = rect(3, 2, 15, 12);
-  assert.equal(f.api.background(f.raw, f.destination, dirty), dirty);
+  const virtual = f.world.invokeNativeFramePublicationVirtual;
+  const order = [];
+  f.world.invokeNativeFramePublicationVirtual = (...args) => {
+    const bounds = virtual(...args);
+    return {
+      get field0() { order.push('left'); return bounds.field0; },
+      get field4() { order.push('top'); return bounds.field4; },
+      get field8() { order.push('right'); return bounds.field8; },
+      get fieldc() { order.push('bottom'); return bounds.fieldc; },
+    };
+  };
+  const iterator = Array.prototype[Symbol.iterator];
+  let fieldLists = 0, result;
+  try {
+    Array.prototype[Symbol.iterator] = function () {
+      if (this.length === 4 && this[0] === 'field0' && this[1] === 'field8' && this[2] === 'field4' && this[3] === 'fieldc') fieldLists++;
+      return iterator.call(this);
+    };
+    result = f.api.background(f.raw, f.destination, dirty);
+  } finally {
+    Array.prototype[Symbol.iterator] = iterator;
+  }
+  assert.equal(fieldLists, 0);
+  assert.equal(result, dirty);
+  assert.deepEqual(order, Array(7).fill(['left', 'right', 'top', 'bottom']).flat());
   assert.deepEqual(f.blits.map(b => [b.from, b.to]), [
     [[5, 5, 10, 8], [3, 2, 8, 5]], [[0, 5, 7, 8], [8, 2, 15, 5]],
     [[5, 0, 10, 7], [3, 5, 8, 12]], [[0, 0, 7, 7], [8, 5, 15, 12]],

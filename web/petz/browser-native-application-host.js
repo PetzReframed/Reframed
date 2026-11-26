@@ -6,7 +6,7 @@
 // recent published snapshot (at most about one update old).
 import {createBrowserRemoteChannelBuffer,createBrowserRemotePageChannel,browserRemoteChannelAvailable,createBrowserRemoteSharedWord} from './browser-remote-channel.js';
 import {createBrowserRemotePageObjects} from './browser-remote-objects.js';
-import {createBrowserFramePresenter} from './browser-frame-presenter.js';
+import {createBrowserFrameDisplay} from './browser-frame-display.js';
 import {createBrowserPageSound,mirrorBrowserAudioState} from './browser-remote-audio.js';
 import {createBrowserBallzPoseWorker} from './browser-ballz-pose-link.js';
 import {browserPictureKeepSlots} from '../shared/browser-picture-codec-slots.js';
@@ -21,7 +21,7 @@ export const browserNativeApplicationWorkerAvailable=view=>browserRemoteChannelA
 // started, where the page allows it, when the game worker asks for it ({k:'poseWorker'}): the game worker gets one
 // port of a channel to it, the pose worker the other, and the poses it draws come to this page's presenter.
 export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpuDrawing=null,poses=false}){
- const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFramePresenter(view,{gpuDrawing}),publications=new Map();let channel=null,refreshAudioState=null;
+ const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFrameDisplay(view,{gpuDrawing}),publications=new Map();let channel=null,refreshAudioState=null;
  let poseWorker=null,poseAsked=false,disposed=false;
  function endPoseWorker(){const owned=poseWorker;poseWorker=null;owned?.terminate();}
  function dispose(){

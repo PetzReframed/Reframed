@@ -29,6 +29,16 @@ Both runtimes pass. The check guards two faults of the port it first exposed: th
 the sound call an output record that was not heap memory, and the window's RunClicks reused the cached 16-byte
 `ClosedA` record at the same frame offset for its 20-byte sound handle.
 
+The authored tap check runs the temporary fixture lifecycle with generated Kitchen filmstrips. Native handle clicks
+drive `PourA`, `PourB`, `PourC` and `DripA`. Either tap keeps the same sink pouring after the other closes. Room teardown
+writes the exact `WarmPour` and `ColdPour` bytes. Reentry restores the warm tap through the reused sink ID, while a
+shifted ID starts with both taps closed and leaves the previous sink's option bytes intact. The installed checks cover
+Go To, original artwork and full page reloads.
+
+```powershell
+node --test tests/petz/native-kitchen-sink-input.test.mjs
+```
+
 ## Taking the Cheese from a Kitchen cabinet
 
 `tests/petz/check_browser_native_kitchen_cheese.py` travels to the Kitchen, opens
@@ -48,6 +58,12 @@ python -m tests.petz.check_browser_native_kitchen_cheese --runtime main
 Edge, both runtimes: passed. While held, the Cheese already belongs to the Kitchen Area; after release
 it falls to the floor (its rectangle moves from about y 398 to y 640).
 
+The authored check passed with `node --test --test-name-pattern="authored Kitchen Cheese" tests/petz/native-kitchen-cabinet-stock.test.mjs`.
+It opens cabinet A and uses native pickup, held movement and release to verify that
+the registered Cheese leaves cell two, appears once in the Kitchen, and plays
+its drop and rest frames. The installed probe covers browser pointer delivery,
+the original artwork and the full fall to the floor.
+
 ## Every Case toy into a Kitchen cabinet
 
 `tests/petz/check_browser_native_kitchen_cabinet_toys.py --runtime worker|main`
@@ -60,6 +76,16 @@ the cabinet, and the brush dropped on the cabinet goes into the can (Host
 `+14` `49e950`). An open Surprise present (lid lifted off) goes in, and the
 lid goes onto it (`4a1050`). No page, worker or runtime error may occur. A cabinet must answer its child slots for
 these stacked toys ([a Kitchen cabinet's child slots](../world/kitchen.md#a-kitchen-cabinets-child-slots)).
+
+In the authored Family Room Surprise check, the first fill downloads the lid and Bubble Maker into the present.
+Native input withdraws the lid and shows `RestingB`, then withdraws the maker while it produces a non-saveable bubble.
+Dropping the same lid in the open band returns it to the present, aligns its bounds and shows `RestingA`.
+The maker remains in the room. The installed Surprise browser probe covers Case acquisition, original animation and
+art, and restoring the closed present and loose maker after refresh.
+
+```powershell
+node --test tests/petz/native-family-room-surprise-input.test.mjs
+```
 
 ## Kitchen exact inventory and installation upgrades
 
@@ -99,6 +125,13 @@ inventory with persistence 1 while the nested Host of a Paint Can in it was reti
 the Can's native ListSize, OnceOnly and both colour keys were gone, and re-entry made a new Brush. The component
 regression follows the original Host, Cabinet and Paint destructor bodies; it records option keys and four-byte
 colours and is not a browser persistence test.
+
+`node --test tests/petz/native-kitchen-paint-stack-persistence.test.mjs` passed one authored round trip.
+It places a Can with its Brush in cabinet A, sets colour 4 through the Can, and retires the cabinet and
+both toys with the shutdown flag clear. Reentry into a fresh native heap uses the cabinet's own `HostLoad`.
+It restores one Can and one Brush with the saved IDs, selectors and properties, reciprocal ownership,
+both four-byte colour options, and the authored cabinet and Can mouth offsets. The installed probe covers
+the Case, browser pointer delivery, original artwork and page refresh.
 
 `tests/petz/check_browser_native_kitchen_paint_stack.py` (helper `tests/petz/native_kitchen_paint_stack.py`, observer
 `tests/petz/native-kitchen-paint-stack-observer.mjs`, tests `tests/petz/test_native_kitchen_paint_stack.py`) puts a

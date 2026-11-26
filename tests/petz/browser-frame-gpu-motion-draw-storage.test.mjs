@@ -46,6 +46,16 @@ test('motion draw order retains stable ties, static exclusion, unusual depths an
  }
 });
 
+test('static layers need no depth or coordinate descriptors in an ordered GPU motion patch',()=>{
+ const inspected=[];
+ const still=new Proxy(layer(2,false),{getOwnPropertyDescriptor(target,key){
+  inspected.push(key);return Reflect.getOwnPropertyDescriptor(target,key);
+ }});
+ const patch={layers:[layer(1),still,layer(3)]};
+ assert.deepEqual(draws(patch,0.5),reference(patch,0.5));
+ assert.deepEqual(inspected,['moving']);
+});
+
 test('both sorts and output reads preserve live getter order',()=>{
  const fixture=()=>{
   const events=[];let reads=0;

@@ -1,3 +1,4 @@
+import {createNativeTextureBitmapStorage} from '../../web/petz/native-texture-bitmap-storage.js';
 import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
 import {createNativeFamilyRoomPictureFrame} from '../../web/petz/native-family-room-picture-frame.js';
@@ -59,11 +60,12 @@ test('Pillow actual Filmstrip stack exhaustion and holder query order select Gra
 
 test('Clock quarter-hour update uses actual shared tm and queues hour-count Bird sequences',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cac),inventory[0]),s=actor.execution,trace=[];
- const film=world.allocateNativePetConstruction(0x150);Object.defineProperty(film,'field112',{value:5});s.field3c24=film;s.field3c80=6;const b=heap.bytes(actor),d=new DataView(b.buffer,b.byteOffset,b.length);d.setInt16(0x3c78,5,true);d.setInt16(0x3c7a,10,true);d.setUint8(0x3c94,1);
+ const film=world.allocateNativePetConstruction(0x150),bitmap=createNativeTextureBitmapStorage(film);
+ bitmap.fieldc=2;bitmap.field112=5;bitmap.field11c.field4=7;bitmap.field11c.field0=9;s.field3c24=film;s.field3c80=6;const b=heap.bytes(actor),d=new DataView(b.buffer,b.byteOffset,b.length);d.setInt16(0x3c78,5,true);d.setInt16(0x3c7a,10,true);d.setUint8(0x3c94,1);
  const tm=heap.registerStaticStorage(new Uint8Array(36)),td=new DataView(heap.bytes(tm).buffer,heap.bytes(tm).byteOffset,36);td.setInt32(4,0,true);td.setInt32(8,3,true);
  world.getNativeClockUpdateStackBytes=()=>new Uint8Array(24);world.runNativeFamilyRoomToyBaseUpdate=()=>trace.push('base');world.invokeNativeFamilyRoomToyUpdateVirtual=(_a,_t,slot)=>slot===0x21c?null:slot===0x28?{field0:100,field4:200}:undefined;
- world.getNativeClockUpdateRectangle=()=>({field0:1,field4:2,field8:4,fieldc:6});world.nextUnixTime=()=>123;world.localtime=p=>{assert.equal(new DataView(p.buffer,p.byteOffset,4).getInt32(0,true),123);return tm;};world.selectNativeClockUpdateFrame=(_f,n)=>trace.push(n);
- createNativeFamilyRoomToyPhases(world).clock(actor);assert.deepEqual(trace,['base','BirdA','BirdA','BirdA','HangingA']);assert.equal(s.field3c98,39);assert.equal(d.getUint8(0x3c94),0);assert.equal(d.getInt16(0x3c7c,true),1);
+ world.nextUnixTime=()=>123;world.localtime=p=>{assert.equal(new DataView(p.buffer,p.byteOffset,4).getInt32(0,true),123);return tm;};world.selectNativeClockUpdateFrame=(_f,n)=>trace.push(n);
+ createNativeFamilyRoomToyPhases(world).clock(actor);assert.deepEqual(trace,['base','BirdA','BirdA','BirdA','HangingA']);assert.deepEqual([0x3c84,0x3c88,0x3c8c,0x3c90].map(o=>d.getInt32(o,true)),[100,200,107,209]);assert.equal(s.field3c98,39);assert.equal(d.getUint8(0x3c94),0);assert.equal(d.getInt16(0x3c7c,true),1);
 });
 
 test('Clock hand drawing uses original radius, signed rounding and live tm after first line',()=>{

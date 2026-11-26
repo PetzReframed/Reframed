@@ -134,6 +134,70 @@ test('small dirty redraw keeps widened rows and slot arrows intact after native 
  assert.equal(pixels.findIndex((value,i)=>value!==expected[i]),-1,'partial redraw must equal the previous full-frame pixels');assert.deepEqual(arrowClips,[bounds,bounds]);slots.destroy(f.actor);
 });
 
+test('Case pixel scratch is reused across draws, cleared for transparency and isolated during reentry',()=>{
+ const f=fixture(),width=400,height=500,stride=width*3,bounds={field0:200,field4:300,field8:330,fieldc:460};
+ const destination={},nestedDestination={},pixels=new Uint8Array(stride*height),nestedPixels=new Uint8Array(pixels.length);
+ Object.assign(f.world,{
+  getNativeTextureRectangle:(_s,o)=>Object.assign(o,{field0:0,field4:0,field8:width,fieldc:height}),
+  getNativeTextureOrigin:(_s,o)=>Object.assign(o,{field0:0,field4:0}),
+  getNativeTextureStride:()=>stride,getNativeTextureBitDepth:()=>24,
+  lockNativeTexturePixels:surface=>surface===nestedDestination?nestedPixels:pixels,unlockNativeTexturePixels:()=>{},
+  castNativeTextureSpriteSurface:surface=>surface,getPaletteEntries:()=>{},global6626a8:null,getShlGlobals:()=>({}),
+  translateNativeCaseLabel47b0a0:()=>{},measureNativeCaseText4405d0:(_d,r)=>Object.assign(r,{field0:0,field4:0,field8:20,fieldc:10}),
+  drawNativeCaseText440040:()=>{},
+ });
+ f.geometry.update(f.actor,0);
+ for(let i=0;i<10;i++)f.s['flag'+(0x3e30+i).toString(16)]=Number(i<2);
+ const draw=(target=destination)=>createNativeCaseDrawing(f.world).draw(f.actor,bounds,bounds,target,0);
+ const rowBytes=(85+1)*3*(22+1),gridBytes=(45+1)*3*(23+1),allocations=[];
+ const read=(x,y)=>Array.from(pixels.subarray((height-1-y)*stride+x*3,(height-1-y)*stride+x*3+3));
+ const NativeBytes=globalThis.Uint8Array;
+ try{
+  globalThis.Uint8Array=new Proxy(NativeBytes,{construct(target,args){
+   if(args[0]===rowBytes||args[0]===gridBytes)allocations.push(args[0]);
+   return Reflect.construct(target,args);
+  }});
+  pixels.fill(99);
+  draw();
+  assert.deepEqual(allocations,[rowBytes,rowBytes,gridBytes]);
+  assert.deepEqual(read(LEFT,344),[3,3,3]);
+  const first=pixels.slice();
+  pixels.fill(99);allocations.length=0;
+  draw();
+  assert.deepEqual(allocations,[]);
+  assert.deepEqual(pixels,first);
+
+  const grid=f.rows.find(row=>row.field10==='ButtD');
+  const transparent=new NativeBytes(4+23).fill(0x80|45,4);
+  new DataView(transparent.buffer).setUint32(0,transparent.length,true);
+  grid.field8=transparent;
+  draw();
+  assert.deepEqual(allocations,[]);
+  assert.deepEqual(read(LEFT,344),[0,0,0]);
+
+  let paletteReads=0;
+  f.world.getPaletteEntries=()=>{if(++paletteReads===2)draw(nestedDestination);};
+  pixels.fill(99);nestedPixels.fill(99);
+  draw();
+  assert.deepEqual(allocations,[rowBytes]);
+  assert.deepEqual(pixels,nestedPixels);
+
+  const failure=Object.assign(Error('palette read failed'),{nativeCode:7});
+  paletteReads=0;allocations.length=0;
+  f.world.getPaletteEntries=()=>{if(++paletteReads===2)throw failure;};
+  assert.throws(draw,error=>error===failure);
+  assert.equal(f.heap.stackDiagnostics().frames,0);
+  f.world.getPaletteEntries=()=>{};
+  pixels.fill(99);
+  draw();
+  assert.deepEqual(allocations,[]);
+  assert.deepEqual(pixels,nestedPixels);
+ }finally{
+  globalThis.Uint8Array=NativeBytes;
+ }
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
 
 test('joined grid normalizes occupied second-row native92px origin and removes arrow gap',()=>{
  for(const size of[0,1])for(const occupied of[false,true])for(const pressed of[0,1]){

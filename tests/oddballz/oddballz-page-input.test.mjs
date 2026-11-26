@@ -732,6 +732,28 @@ test('canceling a hardware mouse releases its stage grip before another move or 
  assert.deepEqual(f.sample(),[0,1,0]);
 });
 
+test('canceling the pen that owns the stage grip releases the native button at its last playpen point',()=>{
+ const f=fixture();
+ for(const button of [0,2]){
+  const buttons=button===0?1:2,held=button===0?[1,0,0]:[0,1,0];
+  f.canvas.emit('pointerdown',{pointerType:'pen',isPrimary:true,pointerId:7,button,buttons});
+  f.canvas.emit('mousedown',{button,buttons});
+  assert.deepEqual(f.sample(),held);
+  const point=[f.pointer.x,f.pointer.y];
+  f.win.emit('pointercancel',{pointerType:'mouse',pointerId:1});
+  assert.deepEqual(f.sample(),held);
+  f.win.emit('pointercancel',{pointerType:'pen',pointerId:8});
+  assert.deepEqual(f.sample(),held);
+  f.win.emit('pointercancel',{pointerType:'pen',pointerId:7,clientX:0,clientY:0});
+  assert.deepEqual(f.sample(),[0,0,0]);
+  assert.deepEqual([f.pointer.x,f.pointer.y],point);
+ }
+ f.canvas.emit('pointerdown',{pointerType:'mouse',pointerId:1});
+ f.canvas.emit('mousedown',{button:0,buttons:1});
+ f.win.emit('pointercancel',{pointerType:'pen',pointerId:7});
+ assert.deepEqual(f.sample(),[1,0,0]);
+});
+
 test('returning with only one mouse button held releases the other without starting a new grip',()=>{
  const f=fixture();f.canvas.emit('mousedown');f.canvas.emit('mousedown',{button:2});
  f.win.emit('blur');f.win.emit('focus');f.win.emit('mousemove',{buttons:2});

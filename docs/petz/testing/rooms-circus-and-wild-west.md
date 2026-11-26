@@ -53,6 +53,11 @@ with the brush in it, AwayA plus depth (frame 3).
   colours, completion of inflation, the ready and burst callbacks and retirement of owners. The checkpoint treats
   the registered raw owner aliases of all four Circus prop classes by native address after canonical Host casting
   and refuses another owner before any write.
+- **Authored Cannon interaction.** `node --test tests/petz/native-circus-cannon-input.test.mjs` passed
+  with generated filmstrips. The test follows LoadLoc admission, a fresh FuseLoc press after the room-entry
+  resting frame, both firing frames, reparenting the Confetti Ball to the room, two burst bounds,
+  retirement in the Crib and the 40-tick cooldown. It records audio and physics calls at their boundaries.
+  The browser probe exercises dragging and full physics with installed artwork.
 - **Wagon.** `tests/petz/native-circus-wagon-original.test.mjs` checks the first fill with five toys, grid and Away
   placement, native option serialisation and a fresh HostLoad, with immediate saving and deletion as well as
   deferred removal in an active world. With a Coal Bag, a Fish Treat Box and a Nest Bed in the three spare cells it
@@ -227,6 +232,12 @@ registry and 41 further updates follow. The feeder is hung in the Family Room be
 initialisation fills regions 4 and 6 and leaves the hanging region 3 empty. The check chooses a hanging position
 clear of the wall picture from the native grabbable bounds.
 
+The authored case in `tests/petz/native-bird-feeder-travel.test.mjs` mounts the
+Feeder and lets both birds reach their orbit. A fresh native pickup clears the
+Feeder's bird references while the birds remain registered. Their own flight
+updates then carry them off screen and retire both actor and filmstrip owners.
+It passed alongside the authored room-travel case.
+
 **Leaving the room while the feeder hangs.** Area::RealExit (`0x4af3c0`) asks every sprite still in the room for
 `+1b0`, `+10`, `+1c` and `+20`. The birds (table `3520` of `Bird Feeder.toy`) answer AlpoSprite::FixSound
 (`0x4098f0`) and XSprite `0x4b2670` (false) for the three tests, so they stay in the Family Room while the player is
@@ -234,6 +245,15 @@ away; `tests/petz/test_native_area_activation.py` pins those slots through the m
 `tests/petz/native-area-exit-feeder-birds-original.test.mjs` hangs the feeder with real presses, goes to the Back
 Yard and back, and finds the feeder hanging with both birds. `tests/petz/check_browser_native_bird_feeder_room_change.py`
 does the same on the page (Edge, both runtimes: passed).
+
+`node --test tests/petz/native-bird-feeder-travel.test.mjs` passed one authored
+round trip. A native press, drag and release mounts the Feeder in Region 3
+and creates both birds from generated filmstrips. The native room requests,
+transition and `RealExit` keep the Feeder and both registered birds in the
+Family Room while the cursor visits the Back Yard. The same birds resume
+flight when the player returns. Room entry uses a headless cursor-placement
+service. The installed probes cover browser pointer delivery, room-entry
+media and the original art.
 
 **Prairie Dog** (`python -m tests.petz.check_browser_native_prairie_dog --win --reload-outcome`). The check
 imports the test male cat, built through the port's adoption (`tests/petz/built_pets.py`). It waits for the pet to be on screen before clicking the Gopher, plays legal

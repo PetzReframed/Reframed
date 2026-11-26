@@ -2,7 +2,7 @@
 // 60, while the simulation stays at 20 updates per second. The player's choice
 // is kept per browser under its own storage key, apart from the native option
 // storage and .pet files; PETZ_FPS is the default until a choice is made.
-import {BROWSER_FRAME_RATES} from './browser-frame-motion.js';
+export const BROWSER_FRAME_RATES=Object.freeze([20,40,60]);
 
 export const BROWSER_FRAME_RATE_KEY='petz-port.frame-rate';
 export function createBrowserFrameRateSetting({storage=null,defaultFps=20}={}){

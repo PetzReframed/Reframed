@@ -10,12 +10,12 @@ the playpen of a first start on its canvas over the space the page gives it (the
 tests/oddballz/check_browser_oddballz_playpen.py's rule), inside the window at both sizes, and the canvas's pixels are the ones
 Node draws from the same bundle for that stage (the same SHA-256); ?background=ODD_MOON draws that background; a
 server without the bundle says the art is not there. Without the tree those steps are left out, and said so. The Petz 5
-tile opens "/", where the game starts and plays as it does without the chooser
+tile opens /petz/, where the game starts and plays as it does without the chooser
 (tests.petz.check_browser_native_options.start); a query given to /games/ goes with the tile. Then, with Petz 5's real
 saved data and Oddballz's in the same origin: Petz 5's reset ("all") removes Petz 5's data and leaves Oddballz's; the
 Oddballz reset removes Oddballz's and leaves Petz 5's.
 
-Chooser off (PETZ_GAME_CHOOSER=false): "/" is Petz 5, which starts and plays; there is no chooser, and /games/, /oddballz/ and
+Chooser off (PETZ_GAME_CHOOSER=false): / redirects to /petz/, where Petz 5 starts and plays; /games/, /oddballz/ and
 the chooser's files are not served. /petz5/ is not an address in either state.
 
 --runtime main pins Petz 5's main-thread runtime; --server production puts the production handler (deploy/server.py:
@@ -133,7 +133,7 @@ def chooser_on(browser, origin, runtime, size, out, folder):
         look = page.evaluate(CHOOSER); width, height = look['view']
         assert look['title'] == 'Reframed' and look['heading'] == 'Choose a game' and look['lang'] == 'en' and look['isolated'] is True, look
         assert look['background'] == 'rgb(12, 74, 77)', look
-        assert [(t['game'], t['href'], t['name']) for t in look['tiles']] == [('petz5', '/', 'Petz 5'), ('oddballz', '/oddballz/', 'Oddballz')], look
+        assert [(t['game'], t['href'], t['name']) for t in look['tiles']] == [('petz5', '/petz/', 'Petz 5'), ('oddballz', '/oddballz/', 'Oddballz')], look
         assert look['scroll'][0] <= width and look['scroll'][1] <= height, look  # nothing to scroll to, either way
         for t in look['tiles']:
             x, y, w, h = t['tile']
@@ -205,13 +205,14 @@ def chooser_on(browser, origin, runtime, size, out, folder):
             result['playpenMoon'] = moon['sha256']
         # The Petz 5 tile.
         with page.expect_navigation(): tiles.nth(0).tap() if touch else tiles.nth(0).click()
-        assert page.url == origin + '/' and page.title() == 'Petz 5 Reframed', (page.url, page.title())
+        assert page.url == origin + '/petz/' and page.title() == 'Petz 5 Reframed', (page.url, page.title())
         page.close()
-        linked, more = watched(context); linked.goto(origin + '/games/?runtime=main&assets=all'); linked.wait_for_function("()=>document.querySelector('a[data-game=petz5]').getAttribute('href')!=='/'")
-        assert [a.get_attribute('href') for a in linked.locator('a[data-game]').all()] == ['/?runtime=main&assets=all', '/oddballz/']
+        linked, more = watched(context); linked.goto(origin + '/games/?runtime=main&assets=all')
+        linked.wait_for_function("()=>document.querySelector('a[data-game=petz5]').getAttribute('href')==='/petz/?runtime=main&assets=all'")
+        assert [a.get_attribute('href') for a in linked.locator('a[data-game]').all()] == ['/petz/?runtime=main&assets=all', '/oddballz/']
         linked.close(); assert not more, more
         game, played = playing(context, origin, runtime)
-        assert played['title'] == 'Petz 5 Reframed' and played['path'] == ('/?runtime=main' if runtime == 'main' else '/') and played['chooserTiles'] == 0, played
+        assert played['title'] == 'Petz 5 Reframed' and played['path'] == ('/petz/?runtime=main' if runtime == 'main' else '/petz/') and played['chooserTiles'] == 0, played
         gone = game.evaluate("async()=>{const out={};for(const path of ['/petz5/','/chooser.js','/no-such-address/']){const r=await fetch(path,{cache:'no-store'});out[path]=[r.status,await r.text()];}return out;}")
         assert set(map(tuple, gone.values())) == {(404, '{"error": "Not found"}')}, gone
         assert played['isolated'] is True, played
@@ -272,7 +273,7 @@ def chooser_off(browser, origin, runtime, size):
     context = browser.new_context(**SIZES[size])
     try:
         game, played = playing(context, origin, runtime)
-        assert played['title'] == 'Petz 5 Reframed' and played['path'] == ('/?runtime=main' if runtime == 'main' else '/') and played['chooserTiles'] == 0 and played['isolated'] is True, played
+        assert played['title'] == 'Petz 5 Reframed' and played['path'] == ('/petz/?runtime=main' if runtime == 'main' else '/petz/') and played['chooserTiles'] == 0 and played['isolated'] is True, played
         absent = game.evaluate("async()=>{const out={};for(const path of ['/games/','/games/chooser.js','/games/chooser.css','/petz5/','/oddballz/','/oddballz/app.js','/oddballz/storage.js','/oddballz/playpen.js','/oddballz/sound-wave.js','/oddballz/shelf-sound.js','/oddballz/icons/icon-192.png','/api/oddballz/bundle/manifest.json','/chooser.js','/chooser.css','/chooser.html','/no-such-address/']){const r=await fetch(path,{cache:'no-store'});out[path]=[r.status,await r.text()];}return out;}")
         assert set(map(tuple, absent.values())) == {(404, '{"error": "Not found"}')}, absent
         stored = game.evaluate(STORED); assert not oddballz(stored['names'] + stored['keys'] + stored['cacheNames']), stored

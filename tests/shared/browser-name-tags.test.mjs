@@ -149,7 +149,22 @@ test('a photo takes a tag\'s colour wholly where the drawing covers a pixel at l
  // Drawn at the photo's own scale by default: 11 pixel letters.
  assert.match(made[0][2].calls.find(call=>call[0]==='stroke')[4],/^700 11px /);assert.deepEqual(made[0][2].calls.at(-1),['read',0,0,2,2]);
  // No tag: the photo's bytes are not touched and nothing is read back.
- const plain=new Uint8ClampedArray(16).fill(9),none=context(image);
- assert.equal(stampBrowserNameTags(plain,2,2,[{name:'',x:1,y:1}],{createCanvas:()=>({getContext:()=>none})}),null);
- assert.deepEqual([...plain],Array(16).fill(9));assert.equal(none.calls.some(call=>call[0]==='read'),false);
+ const plain=new Uint8ClampedArray(16).fill(9);
+ assert.equal(stampBrowserNameTags(plain,2,2,[{name:'',x:1,y:1}],{createCanvas:()=>assert.fail('empty name allocated a photo canvas')}),null);
+ assert.deepEqual([...plain],Array(16).fill(9));
+});
+
+test('a name containing tag separators and a resized game surface invalidate the overlay',()=>{
+ const f=page();
+ const tags=[{name:'Bo',x:100,y:50},{name:'Al',x:200,y:100}];
+ f.layer.draw(tags);
+ const calls=f.made[0].context.calls;
+ f.layer.draw([{name:'Bo\n300,150|Al',x:200,y:100}]);
+ assert.equal(calls.findLast(call=>call[0]==='fill')[1],'Bo\n300,150|Al');
+ const clears=()=>calls.filter(call=>call[0]==='clear').length;
+ f.layer.draw([{name:'Origin',x:0,y:0}]);
+ const before=clears();
+ f.target.width*=2;
+ f.layer.draw([{name:'Origin',x:0,y:0}]);
+ assert.equal(clears(),before+1);
 });

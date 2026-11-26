@@ -252,27 +252,10 @@ class HttpTests(unittest.TestCase):
             self.assertEqual(request(server, 'GET', '/api/rehoming/name-rules')[0], 404)
 
     def test_filter_off_gives_the_page_no_rules(self):
-        import threading
-        from types import SimpleNamespace
-        from server.shared.crash_reports import CrashReportConfig
-        from server.shared.server import PetzHTTPServer, handler_for
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            names = root / 'web' / 'content' / 'pet-names' / 'en'
-            names.mkdir(parents=True)
-            (names / 'calico.json').write_text('{"breed": "Calico", "names": ["A"]}', encoding='utf-8')
-            handler = handler_for(SimpleNamespace(breeds={}, scenes={}), web_root=root / 'web', content_images=root / 'web' / 'images', runtime_config={},
-                                  crash_report_config=CrashReportConfig(enabled=False), rehoming_config=RehomingConfig(enabled=True, directory=root / 'rehoming', name_filter=False))
-            handler.log_message = lambda *args: None
-            server = PetzHTTPServer(('127.0.0.1', 0), handler)
-            thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': .02}, daemon=True)
-            thread.start()
-            try:
-                self.assertEqual(request(server, 'GET', '/api/runtime-config')[1]['rehoming'], {'enabled': True, 'maxPetBytes': 262144, 'visitSeconds': 60})
-                self.assertEqual(request(server, 'GET', '/api/rehoming/name-rules'), (404, {'error': 'The name check is off'}))
-                self.assertEqual(request(server, 'POST', '/api/rehoming/pets', {'pet': base64.b64encode(build_pet(name=b'Sh1t')).decode()})[0], 201)
-            finally:
-                server.shutdown(); server.server_close(); thread.join(2)
+        with http_server(name_filter=False) as server:
+            self.assertEqual(request(server, 'GET', '/api/runtime-config')[1]['rehoming'], {'enabled': True, 'maxPetBytes': 262144, 'visitSeconds': 60})
+            self.assertEqual(request(server, 'GET', '/api/rehoming/name-rules'), (404, {'error': 'The name check is off'}))
+            self.assertEqual(request(server, 'POST', '/api/rehoming/pets', {'pet': base64.b64encode(build_pet(name=b'Sh1t')).decode()})[0], 201)
 
 
 if __name__ == '__main__':

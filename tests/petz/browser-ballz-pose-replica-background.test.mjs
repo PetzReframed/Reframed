@@ -17,9 +17,9 @@ const factory=new Function('createNativeBallzDrawing',...names,'Set','Uint8Array
  source.replace(/^import .*;\r?$/gm,'').replace(/^export /gm,'')+'\nreturn createBrowserBallzPoseReplica;');
 const colourBytes=colour=>[colour&255,colour>>8&255,colour>>16&255];
 
-function fixture(width,height,topDown,SetType=Set,onLearn=null,ByteArray=Uint8Array,replicaOptions){
+function fixture(width,height,topDown,SetType=Set,onLearn=null,ByteArray=Uint8Array,replicaOptions,imports=values){
  let draw=()=>{},active=null,next=4,constructed=0;
- const replica=factory(world=>{constructed++;return {draw:(...args)=>draw(world,...args)};},...values,SetType,ByteArray)(replicaOptions);
+ const replica=factory(world=>{constructed++;return {draw:(...args)=>draw(world,...args)};},...imports,SetType,ByteArray)(replicaOptions);
  const added=[],saved=[],palette=new Uint8Array(1024),destination=new Uint8Array(32);
  new DataView(destination.buffer).setInt32(0xc,1,true);new DataView(destination.buffer).setInt32(0x10,2,true);
  function learn(id,kind,bytes){added.push(bytes);saved.push(bytes.slice());const chunk={added:[{id,kind,length:bytes.length,bytes}],named:[]};replica.learn(chunk);onLearn?.(chunk);return {node:id,offset:0,length:bytes.length};}
@@ -349,4 +349,60 @@ test('learning answers add and replace pose globals before retry and skip inheri
  assert.deepEqual(seen,[[22,33],[22,33]]);assert.equal(outputs.length,1);
  assert.deepEqual([...outputs[0].pixels.slice(0,3)],[22,33,3]);assert.deepEqual([...outputs[0].mask],[1,0]);
  assert.ok(f.replica.blank());
+});
+
+test('pose cleanup clips the neighbouring rows at either edge of an offset bitmap',()=>{
+ for(const down of [true,false])for(const [top,first,last] of [[-2,0,50],[117,70,120]]){
+  const f=fixture(4,120,down),job=f.job();let raw;
+  job.a.bounds=job.b.bounds={field0:0,field4:top,field8:1,fieldc:top+1};
+  f.setDraw(world=>{raw=world.global663488;raw.fill(83);});
+  f.replica.render(job,0.5,true);
+  for(let y=0;y<120;y++){
+   const physical=down?y:119-y;
+   assert.deepEqual([...raw.subarray(physical*12,physical*12+3)],
+    y>=first&&y<last?colourBytes(0xfe01fe):[83,83,83]);
+  }
+ }
+});
+
+test('published pose verification clips the current endpoint when the old pose is outside the bitmap',()=>{
+ const f=fixture(4,8,true),job=f.job();
+ job.a={...job.a,bounds:{field0:-50,field4:-50,field8:-30,fieldc:-30}};
+ job.b.bounds={field0:2,field4:4,field8:0,fieldc:1};
+ const area={left:0,top:1,width:2,height:3},under=new Uint8Array(18);
+ job.verify={area,under,native:under.slice()};
+ assert.equal(f.replica.verify(job),true);
+ assert.equal(f.replica.blank(),true);
+ const intermediate=f.replica.render(job,0.5,true);
+ assert.deepEqual([intermediate.left,intermediate.top,intermediate.width,intermediate.height],[-1,-2,3,6]);
+});
+
+test('pose draws allocate a fallback generator only after consuming their recorded random values',()=>{
+ const index=names.indexOf('NativeRandom'),Original=values[index],imports=values.slice(),seeds=[];
+ imports[index]=class extends Original{constructor(seed){super(seed);seeds.push(seed);}};
+ const f=fixture(2,2,true,Set,null,Uint8Array,undefined,imports),job=f.job();
+ job.b.draws=Float64Array.of(0,321);
+ const reference=new Original(0x5eed1234),tail=[reference.next(),reference.next()];
+ for(const count of [2,4,4,1]){
+  const actual=[];
+  f.setDraw(world=>{for(let i=0;i<count;i++)actual.push(world.nextRandom());});
+  const before=seeds.length;
+  f.replica.render(job,0.5,true);
+  assert.deepEqual(actual,[0,321,...tail].slice(0,count));
+  assert.deepEqual(seeds.slice(before),count>2?[0x5eed1234]:[]);
+ }
+});
+
+test('completed and failed draws release the job random stream from the private world',()=>{
+ const f=fixture(2,2,true),job=f.job();let active,reads=0;
+ job.b.draws={get length(){reads++;return 2;},0:17,1:31};
+ for(const fail of [false,true]){
+  const failure=Error('draw failed');
+  f.setDraw(world=>{active=world;assert.equal(world.nextRandom(),17);if(fail)throw failure;});
+  if(fail)assert.throws(()=>f.replica.render(job,0.5),e=>e===failure);
+  else f.replica.render(job,0.5);
+  const end=reads;
+  assert.throws(()=>active.nextRandom());
+  assert.equal(reads,end,'the previous job is no longer reachable by the random callback');
+ }
 });

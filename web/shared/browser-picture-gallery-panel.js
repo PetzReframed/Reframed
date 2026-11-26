@@ -405,15 +405,16 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
    box.append(words,...(entry?[entry]:[]),row);dialog.append(box);if(entry){entry.focus();entry.select();}else made[first]?.focus();});}
   // ---- actions
   const fileOf=async item=>{const made=await gallery.download(item,p.format);return{file:new view.File([made.bytes],gallery.name(item,new Set(),made.extension),{type:made.type}),note:[made.instead?t('pictureGallery.instead'):'',made.flat?t('pictureGallery.flat'):''].filter(Boolean).join(' ')};};
+  const downloaded=(file,note='')=>say(t('pictureGallery.downloaded',{name:file.name,size:size(file.size)})+(note?' '+note:''));
   async function downloadMany(list){
    if(!list.length)return;
-   if(list.length===1){const {file,note}=await fileOf(list[0]);if(download(file))say(t('pictureGallery.downloaded',{name:file.name,size:size(file.size)})+(note?' '+note:''));else offer(file);return;}
+   if(list.length===1){const {file,note}=await fileOf(list[0]);if(download(file))downloaded(file,note);else offer(file,note);return;}
    say(t('pictureGallery.preparing',{done:0,all:list.length}),1);
    const made=await gallery.zip(list,{format:p.format,progress:(done,all)=>say(t('pictureGallery.preparing',{done,all}),1)});
    say([made.skipped.length?t('pictureGallery.leftOut',{count:made.skipped.length}):'',made.instead?t('pictureGallery.insteadMany',{count:made.instead}):''].filter(Boolean).join(' '),1);if(!made.count)return;offer(made.file);
   }
   // A file made after the press's activation is gone: a Save button for a second press.
-  function offer(file){for(const old of bottom.querySelectorAll('[data-gallery-save]'))old.remove();const save=classicPushButton(doc,t('pictureGallery.save',{name:file.name}));save.dataset.gallerySave='';save.addEventListener('click',()=>{if(download(file)){save.remove();say(t('pictureGallery.downloaded',{name:file.name,size:size(file.size)}));}});bottom.append(save);save.focus();}
+  function offer(file,note){for(const old of bottom.querySelectorAll('[data-gallery-save]'))old.remove();const save=classicPushButton(doc,t('pictureGallery.save',{name:file.name}));save.dataset.gallerySave='';save.addEventListener('click',()=>{if(download(file)){save.remove();downloaded(file,note);}});bottom.append(save);save.focus();}
   async function use(item){const bytes=await gallery.bmp(item);close(item.kind==='photo'&&normalize?await normalize(bytes):bytes);}
   async function put(item){
    const owner=game();if(!owner||!running()){say(t('pictureGallery.notRunning'));return;}

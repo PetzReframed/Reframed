@@ -1,6 +1,28 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import {gameFile} from '../game-files.mjs';
+import {authoredNativeFilmstrip} from '../authored-native-filmstrip.js';
+
+const retailGameFile = process.env.PETZ_VERIFY_RETAIL === '1'
+ ? (await import('../game-files.mjs')).gameFile
+ : null;
+const authoredTreeFilms = new Map([
+ ['XMAS_T1', authoredNativeFilmstrip('RestingA', {frames: [{left: 0, top: 0, width: 32, height: 54}]})],
+ // The first shelf's placement adds five to the AwayA group index.
+ ['XMAS_T1_AWAY', authoredNativeFilmstrip('AwayA', {frames: Array.from({length: 6}, (_, index) => ({
+  left: 0, top: 0, width: 9 + index, height: 23 + index,
+ }))})],
+]);
+
+let retailTreeFilms;
+function treeFilms(module) {
+ if (!retailGameFile) return authoredTreeFilms;
+ if (!retailTreeFilms) {
+  const source = retailGameFile('Resource/Toyz/Xmas Tree.toy');
+  retailTreeFilms = new Map(module.resources.filter(resource => resource.type === 'SPR').map(resource => [
+   resource.name, new Uint8Array(source.buffer, source.byteOffset + resource.offset, resource.size),
+  ]));
+ }
+ return retailTreeFilms;
+}
 const {createNativeRuntimeMemory}=await import('../../../web/shared/native-runtime-memory.js');
 const {createNativeOberonStorage}=await import('../../../web/petz/native-oberon-construction.js');
 const {nativeFamilyRoomToyTables}=await import('../../../web/petz/native-family-room-toy-construction.js');
@@ -38,7 +60,6 @@ const {NATIVE_KITCHEN_MODULE_SHA256}=await import('../../../web/petz/native-kitc
 const {createNativeAlpoDestruction}=await import('../../../web/petz/native-alpo-destruction.js');
 const {createNativeFamilyRoomToyDestruction}=await import('../../../web/petz/native-family-room-toy-destruction.js');
 const {nativePersistentRetirement}=await import('../../../web/petz/native-persistent-retirement.js');
-const {writeFileSync,readFileSync}=await import('node:fs');
 const {initializeNativeFilmstripCache,createNativeFilmstripLoading}=await import('../../../web/petz/native-filmstrip-loading.js');
 const {createNativeAreaConstruction}=await import('../../../web/petz/native-area-construction.js');
 const {createNativeSceneMembership}=await import('../../../web/petz/native-scene-membership.js');
@@ -46,14 +67,37 @@ const {createNativeActorRemoval}=await import('../../../web/petz/native-actor-re
 
 export function prepareCabinet(f){
  const {world:w,heap:h,actor:a,s}=f,events=[],queue=[];const manager=w.global66a810;manager.field4c=w.global66a85c;manager.field50=w.global66a860;Object.defineProperties(w,{global66a85c:{get:()=>manager.field4c,set:v=>manager.field4c=v,configurable:true},global66a860:{get:()=>manager.field50,set:v=>manager.field50=v,configurable:true}});
- Object.assign(f.shell,{flag18:0,field518:{},field528:[],field52c:0,field51c:[],field520:0});w.getLastError=()=>0;const source=gameFile('Resource/Toyz/Xmas Tree.toy'),resources=new Map(f.module.resources.filter(r=>r.type==='SPR').map(r=>[r.name,new Uint8Array(source.buffer,source.byteOffset+r.offset,r.size)]));Object.assign(w,{global663324:[{}],updateInitGasGuage(){},getRawMemoryErrorState:()=>({code:0,parameter:'',previousCode:0}),getNativeFilmstripStackBytes:n=>new Uint8Array(n),findResource:(_m,name)=>resources.has(String(name).toUpperCase().replace(/^.*\\/,'').replace(/\.SPR$/,''))?{bytes:resources.get(String(name).toUpperCase().replace(/^.*\\/,'').replace(/\.SPR$/,''))}:null,sizeofResource:(_m,r)=>r.bytes.length,loadResource:(_m,r)=>r,lockResource:r=>r.bytes,freeResource(){}});initializeNativeFilmstripCache(w,h);const films=createNativeFilmstripLoading(w);for(const [field,name] of [['field3c24','XMAS_T1'],['field3c60','XMAS_T1_AWAY']]){const strip=films.construct(w.allocateNativePetConstruction(0x150),null);films.load(strip,name+'.spr');s[field]=strip;}
+ Object.assign(f.shell,{flag18:0,field518:{},field528:[],field52c:0,field51c:[],field520:0});
+ w.getLastError=()=>0;
+ const resources=treeFilms(f.module);
+ Object.assign(w,{
+  global663324:[{}],updateInitGasGuage(){},
+  getRawMemoryErrorState:()=>({code:0,parameter:'',previousCode:0}),
+  getNativeFilmstripStackBytes:n=>new Uint8Array(n),
+  findResource(_module,name){
+   const bytes=resources.get(String(name).toUpperCase().replace(/^.*\\/,'').replace(/\.SPR$/,''));
+   return bytes ? {bytes} : null;
+  },
+  sizeofResource:(_m,r)=>r.bytes.length,loadResource:(_m,r)=>r,lockResource:r=>r.bytes,freeResource(){},
+ });
+ initializeNativeFilmstripCache(w,h);
+ const films=createNativeFilmstripLoading(w);
+ for(const [field,name] of [['field3c24','XMAS_T1'],['field3c60','XMAS_T1_AWAY']]){
+  const strip=films.construct(w.allocateNativePetConstruction(0x150),null);
+  assert.ok(films.load(strip,name+'.spr'),`load the ${name} filmstrip`);
+  s[field]=strip;
+ }
  w.getNativeKitchenCabinetStackBytes=(_a,n)=>new Uint8Array(n);w.nextRandom=()=>0;w.global66a094=null;w.notifyNativeAlpoDestruction4cefd0=()=>{};
  const cabinetApi=createNativeKitchenCabinet(w),cab=cabinetApi.construct(w.allocateNativePetConstruction(0x3cd4),{container:'Area/Kitchen.env',sha256:NATIVE_KITCHEN_MODULE_SHA256}),c=cab.execution,host=c.field3430;
  host.flag8=1;host.flag109=1;host.flag10a=1;host.field9.set(ansi('Kitchen_Cabinet A 5000'));host.field114=1;host.field110=w.allocateNativePetConstruction(4);h.bytes(host.field110).fill(0);c.field3c98=1;c.field3c90=1;c.field3c94=0;c.field3ca8=w.allocateNativePetConstruction(16);new Int32Array(h.bytes(c.field3ca8).buffer,h.bytes(c.field3ca8).byteOffset,4).set([0,0,100,100]);c.field3cb4=w.allocateNativePetConstruction(8);s.field3670=-1;s.field3674=-1;s.field3694=140;s.flag3c74=0;s.flag3c75=0;s.field140=20;s.field144=20;s.field148=40;s.field14c=40;
- // Actual Cabinet MoveInside, original-film +2cc placement and Tree PutAway.
+ // Actual Cabinet MoveInside, film +2cc placement and Tree PutAway.
 
  w.resolveReferenceLinkHead=(a,o)=>a.execution['field'+o.toString(16)];w.notifyNativeSceneMembership=()=>{};w.notifyNativeActorSceneMembership=()=>{};const membership=createNativeSceneMembership(w);w.getNativeAreaConstructionScratch=()=>new Uint8Array(0x34);w.getScriptCallbackGlobals=()=>f.shell;f.shell.field4fc=0;const crib=createNativeAreaConstruction(w).construct(w.allocateNativePetConstruction(0xaf4),1);w.findNativeArea4ced30=()=>crib;w.moveNativeActorToArea=(_m,actor,target)=>{assert.equal(target,crib);membership.moveToArea(w.global66a810,actor,target,-1);assert.equal(actor.execution.field3b58.fieldc,crib);events.push('crib');};s.flag3b68=1;w.moveNativeAlpoToHost4cdf00=(_m,actor,target,index)=>{assert.equal(target,host);membership.moveToArea(w.global66a810,actor,target,index);assert.equal(actor.execution.field3b58.fieldc,host);events.push('admit');};
  assert.equal(cabinetApi.moveInside(host,a,null),1);assert.deepEqual(events,['admit']);assert.equal(s.flag3c74,1);assert.equal(s.flag3c75,1);assert.equal(s.field3c6c,2);for(let i=0;i<2;i++)assert.equal(h.readPointer(s.field3c68,i*24+12),null);
+ if (!retailGameFile) {
+  assert.equal(s.field3c60.field112,5);
+  assert.deepEqual([s.field140,s.field144,s.field148,s.field14c],[40,67,54,95]);
+ }
 
  // Supply actual source LoadInfo and include cabinet in the canonical registry.
  h.bytes(a,0x3696,256).fill(0);h.bytes(a,0x3696,256).set(ansi('Xmas Tree'));h.bytes(a,0x3896,260).fill(0);h.bytes(a,0x3896,260).set(ansi('\\Resource\\Toyz\\Xmas Tree.toy'));s.field399c=0;

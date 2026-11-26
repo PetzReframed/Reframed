@@ -25,7 +25,7 @@ from deploy.web_releases import ODDBALLZ_PREFIX, WebReleases
 from server.petz.import_assets import load_project_assets
 from server.petz.runtime_assets import load_runtime_assets
 from server.shared.crash_reports import load_crash_report_config, warn_crash_report_storage
-from server.shared.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
+from server.shared.game_chooser import PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
 from server.shared.server import CHANGELOG_GAMES, ODDBALLZ_HELP_PAGE, PetzHTTPServer, STATIC, WEB_ROOT, handler_for
 from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 
@@ -37,13 +37,13 @@ GAME_APIS = frozenset(('/api/health', '/api/runtime-config', '/api/native-help',
 def allowed_get(path):
     # CHANGELOG_GAMES: each game's combined changelog; the base handler answers Oddballz's only with the game chooser on.
     # A chooser page's address without its last slash: the base handler sends it to the page, only with the game chooser on.
-    if path in GAME_APIS or path in CHANGELOG_GAMES or path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE):
+    if path in PETZ_REDIRECTS or path in GAME_APIS or path in CHANGELOG_GAMES or path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE):
         return True
     if path in STATIC:
         filename = str(STATIC[path][0]).replace('\\', '/')
         return not path.startswith('/tests/') and not filename.startswith('../') and (
             # GAMES_PAGE, ODDBALLZ_PAGE: the game chooser's pages, which the base handler answers only when it is on.
-            path in ('/', '/petz/diagnostics.html', GAMES_PAGE, ODDBALLZ_PAGE) or not filename.endswith('.html'))
+            path in (PETZ_PAGE, '/petz/diagnostics.html', GAMES_PAGE, ODDBALLZ_PAGE) or not filename.endswith('.html'))
     return bool(re.fullmatch(r'/api/native-application/(?:manifest|sizes|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin', path)
                 or ODDBALLZ_BUNDLE.fullmatch(path)  # the Oddballz bundle, which the base handler answers only with the game chooser on
                 or ODDBALLZ_HELP_PAGE.fullmatch(path)  # a page of Oddballz's Help, the same
@@ -203,7 +203,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             route = urlsplit(self.path).path
             # A bundle file or a kept voice file: served from the startup check of its representations.
             packet = re.fullmatch(r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', route) or ODDBALLZ_BUNDLE.fullmatch(route) or route.startswith(KEPT_ROUTES)
-            eligible = (route == '/' or (route in STATIC and route.endswith(('.js', '.css', '.wasm')))
+            eligible = (route == PETZ_PAGE or (route in STATIC and route.endswith(('.js', '.css', '.wasm')))
                         or (releases is not None and releases.resolve(route) is not None) or packet)
             if route == REVALIDATED[0]:
                 return self.send_revalidated(path.read_bytes(), content_type)
@@ -212,7 +212,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             if packet:
                 return self.send_verified_file(path, content_type)
             raw = path.read_bytes()
-            if route in ('/', ODDBALLZ_PAGE):  # Oddballz's page has its own link-preview tags
+            if route in (PETZ_PAGE, ODDBALLZ_PAGE):  # Oddballz's page has its own link-preview tags
                 return self.send_entry_page(path, raw)
             return self.send_prepared_file(path, raw, content_type)
 
@@ -297,7 +297,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                 return 'no-cache', self.prepared_etag or '"' + hashlib.sha256(body).hexdigest() + '"'
             # Stable engine URLs must revalidate across deployments. Hash the
             # actual response, including the materialized language catalog.
-            if parsed.path in ('/', GAMES_PAGE, ODDBALLZ_PAGE) or (parsed.path in STATIC and
+            if parsed.path in (PETZ_PAGE, GAMES_PAGE, ODDBALLZ_PAGE) or (parsed.path in STATIC and
                     parsed.path.endswith(('.js', '.css', '.wasm', '.ico', '.png'))):
                 return 'no-cache', '"' + hashlib.sha256(body).hexdigest() + '"'
             return 'no-store', None
@@ -332,7 +332,10 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
         def do_GET(self):
             path = urlsplit(self.path).path
             if releases is not None:
-                if path == '/':
+                if path == PETZ_PAGE:
+                    if retired_petz_mode(urlsplit(self.path).query):
+                        self.send_json(404, {'error': 'Not found'})
+                        return
                     self.send_entry_page(releases.index_path, releases.index)
                     return
                 # Oddballz in the release, only with the game chooser on (as the base handler answers its source).

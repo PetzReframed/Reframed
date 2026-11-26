@@ -134,6 +134,8 @@ icon and name), "Adopt Now" and "Go To".
   empty and `0x1d` duplicate). The owner name is trimmed and stripped of the
   filename characters (`441840`); an empty owner shows message `0x1c`. Each
   rejection restores the text, focuses the edit and selects it (EM_SETSEL).
+  The browser also uses this rejection path when a new name exceeds 234
+  Windows-1252 bytes, with a prompt to shorten the name before adoption.
 - **Pledge dialog (`40f4c0`).** Plays cursor sound 21, formats the five pledge
   lines with a space prefix that centres them in control 1118, "%s the %s" and
   "Adopted this %d%s day of %s, %d." from GetLocalTime with the original month

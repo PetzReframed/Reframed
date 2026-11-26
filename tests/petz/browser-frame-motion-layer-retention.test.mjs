@@ -150,7 +150,7 @@ test('motion patches copy contiguous depth rows without per-row views and preser
  for(const [clip,expected,views] of [
   [{field0:0,field4:1,field8:4,fieldc:3},[1,1,1,1,1,1,1,1],0],
   [{field0:2,field4:1,field8:3,fieldc:2},[0,1],0],
-  [{field0:2,field4:0,field8:3,fieldc:3},[0,1,0,1,0,1],null],
+  [{field0:2,field4:0,field8:3,fieldc:3},[0,1,0,1,0,1],0],
  ]){
   const f=fixture(),item=f.make();f.paint(item,0,11,clip);f.capture.take(item.canvas);f.paint(item,1,22,clip);
   const subarray=Uint16Array.prototype.subarray;let rowViews=0,patch;
@@ -159,7 +159,7 @@ test('motion patches copy contiguous depth rows without per-row views and preser
    patch=f.capture.take(item.canvas);
   }finally{Uint16Array.prototype.subarray=subarray;}
   assert.deepEqual([...patch.owner],expected);
-  if(views!==null)assert.equal(rowViews,views);
+  assert.equal(rowViews,views);
   f.paint(item,2,33,clip);f.capture.take(item.canvas);
   assert.deepEqual([...patch.owner],expected,'the published depth map survives the next frame');
  }
@@ -218,4 +218,27 @@ test('capture deactivation drops queued payload roots without changing published
  const f=fixture(),item=f.make();f.paint(item,0,11);f.paint(item,1,22);const patch=f.capture.take(item.canvas),before=structuredClone(patch),queued=f.paint(item,2,33);retained(queued);
  f.capture.setActive(false);assert.equal(f.capture.take(item.canvas),null);assert.deepEqual(patch,before);released(queued);
  f.capture.setActive(true);const next=f.paint(item,3,44);retained(next);const fresh=f.capture.take(item.canvas);assert.equal(fresh.layers.length,1);assert.deepEqual(fresh.layers[0].under,new Uint8Array(36).fill(33));released(next);assert.deepEqual(patch,before);
+});
+
+
+test('repeated interpolated blits reuse their offset until a caller borrows it',()=>{
+ const {capture,make}=fixture(),item=make();
+ const blit={source:item.handle,x:9,y:8,sourceX:1,sourceY:2};
+ const set=Map.prototype.set;
+ let records=0,borrowed;
+ try{
+  Map.prototype.set=function(key,value){
+   if(key===item.canvas&&value.source===item.handle)records++;
+   return set.call(this,key,value);
+  };
+  for(let tick=0;tick<20;tick++)capture.display(item.canvas,blit);
+  assert.equal(records,1);
+  borrowed=capture.offset(item.canvas);
+  capture.display(item.canvas,blit);
+  assert.equal(records,2);
+ }finally{Map.prototype.set=set;}
+ const current=capture.offset(item.canvas);
+ assert.notEqual(current,borrowed);
+ borrowed.dx=-100;
+ assert.deepEqual(current,{source:item.handle,dx:8,dy:6});
 });

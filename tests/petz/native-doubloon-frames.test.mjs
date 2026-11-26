@@ -6,18 +6,108 @@ import {createNativeFilmstripLoading,initializeNativeFilmstripCache} from '../..
 import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
 import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
 import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeFamilyRoomToyInitialization} from '../../web/petz/native-family-room-toy-initialization.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 import {createNativeToySceneMembership} from '../../web/petz/native-toy-scene-membership.js';
 import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
 import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
-import {gameFilesAvailable,python} from './game-files.mjs';
+import {createNativeAreaConstruction} from '../../web/petz/native-area-construction.js';
+import {createNativePetUtilitySprites} from '../../web/petz/native-pet-utility-sprites.js';
+import {bindNativeSpriteReferenceGlobals,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
+import {createNativeSouthSeasConstruction,NATIVE_SOUTH_SEAS_MODULE_SHA256} from '../../web/petz/native-south-seas-construction.js';
+import {createNativeSouthSeasLifecycle} from '../../web/petz/native-south-seas-lifecycle.js';
+import {authoredNativeFilmstripGroups} from './authored-native-filmstrip.js';
 
-test('all three original doubloon strips lack RestingA; room entry queues their flat resting frame without random draws',{skip:!gameFilesAvailable},()=>{
+const names=['DoubloonA','DoubloonB','DoubloonC'];
+const queued=film=>film.field114.field90-film.field114.field98;
+
+function loadDoubloon(name,bytes){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),resource={};
+ const shell={flag18:0,field38:'',field518:resource,field528:[],field52c:0,field51c:[],field520:0};
+ const world={...heap.hostServices,getShlGlobals:()=>shell,getRawMemoryErrorState:()=>({}),updateInitGasGuage(){},
+  getNativeFilmstripStackBytes:n=>new Uint8Array(n).fill(0xa5),findResource:()=>({bytes}),
+  sizeofResource:(_m,r)=>r.bytes.length,loadResource:(_m,r)=>r,lockResource:r=>r.bytes,freeResource(){},
+  nextRandom:()=>assert.fail('the missing resting group needs no random draw')};
+ initializeNativeFilmstripCache(world,heap);
+ const films=createNativeFilmstripLoading(world),film=films.construct(world.allocateNativePetConstruction(0x150),null);
+ assert.equal(films.load(film,name+'.spr'),true);
+ film.field112=0; // InitToyResources4eb900 writes frame 0 without a playback queue.
+ const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/'+name+'.toy');
+ const actor=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3c74),module);
+ actor.execution.field3c24=film;
+ return {heap,world,shell,module,actor,film};
+}
+
+test('authored South Seas doubloons publish the last drop frame on their first room update',()=>{
+ const frame=(left,top,width,height)=>({left,top,width,height});
+ for(const [index,name] of names.entries()){
+  const width=12+4*index,height=8+2*index;
+  const bytes=authoredNativeFilmstripGroups([
+   ['GrabbedA',[frame(-4,-9,8,18)]],
+   ['DroppedA',[frame(-3,-6,6,12),frame(-9,3,width,height)]],
+   ['DroppedB',[frame(-2,-3,4,6),frame(-1,0,2,4)]],
+  ]);
+  const {heap,world,shell,module,actor,film}=loadDoubloon(name,bytes);
+  Object.assign(shell,{flag2d:1,flag2da:0,flag2db:0,flag2d0:0,field378:0,field4fc:3,
+   field2ac:{left:10,top:20,right:730,bottom:570},field2b0:20,field2b4:730,field2b8:570,field278:2});
+  const allocate=world.allocateNativePetConstruction,manager={field4:{fieldc:null},field34:[],field38:0,field4c:null,field50:0,field54:0};
+  const draws=[100*(index+1),10*index],virtual=createNativeToyUpdateVirtuals(world);
+  Object.assign(world,{global66a810:manager,global66a338:{},getShell:()=>shell,getScriptCallbackGlobals:()=>shell,
+   getNativeApplicationGlobals:()=>({field24:null}),getNativeAreaConstructionScratch:()=>new Uint8Array(52),
+   getNativeSouthSeasLifecycleStackBytes:(_area,size)=>new Uint8Array(size),
+   resolveReferenceLinkHead:(a,offset)=>a.execution['field'+offset.toString(16)],
+   readNativeHostOption(){},writeNativeHostOption(){},saveNativeAlpoHost4c18d0(){},removeNativeSceneActorGraphics(){},
+   nextRandom(){assert.ok(draws.length,'only the two room placement draws are allowed');return draws.shift()*4;},
+   dispatchNativeAlpoDrawPoint(_actor,_table,slot){assert.ok(slot===0x4c||slot===0x208);},
+   loadNativeSouthSeasToy(type,path,selector){
+    assert.deepEqual([type,selector],[2,0]);
+    assert.equal(new TextDecoder().decode(path.subarray(0,-1)),'\\Resource\\Toyz\\'+name+'.toy');
+    return actor;
+   },
+   invokeNativeStarterToyVirtual(coin,table,slot,...args){
+    if(slot!==0x2d8)return createNativeFamilyRoomToyInitialization(world).invoke(coin,table,slot,...args);
+    assert.equal(table.module,module);assert.deepEqual(args,[1,0]);
+    createNativePetUtilitySprites(coin,world).register(coin);
+   }});
+  bindNativeSpriteReferenceGlobals(world,constructNativeSpriteReference({}),constructNativeSpriteReference({}));
+  world.castNativeHost=createNativeSharedWorldRouting(world,heap).hostServices.castNativeHost;
+  const area=createNativeSouthSeasConstruction(world).construct(allocate(0xcac),{container:'Area/South Seas.env',sha256:NATIVE_SOUTH_SEAS_MODULE_SHA256});
+  const crib=createNativeAreaConstruction(world).constructCrib(allocate(0xaf4));
+  crib.field32a.set(new TextEncoder().encode('Crib\0'));
+  manager.field34=[{fieldc:area},{fieldc:crib}];manager.field38=2;
+  manager.field4.fieldc=world.global66a820=area;
+  const map=heap.registerStaticStorage(new Uint8Array(32)),horizon=heap.registerStaticStorage(new Uint8Array(12));
+  new DataView(map.buffer).setInt32(0x14,250,true);new DataView(horizon.buffer).setInt32(4,400,true);
+  heap.writePointer(map,0x18,horizon);area.fieldc28=map;
+
+  const frames=createNativeFilmstripFrames(world),s=actor.execution;
+  const bounds=()=>[s.field140,s.field144,s.field148,s.field14c];
+  assert.equal(frames.find(film,'RestingA'),-1);
+  assert.equal(createNativeSouthSeasLifecycle(world).makeThemedToy(area,'\\Resource\\Toyz\\'+name+'.toy'),actor);
+  assert.equal(area.fieldc90.fieldc,actor);
+  assert.equal(s.field3b64,area);
+  const x=160+100*index,y=450+10*index;
+  assert.deepEqual(bounds(),[x,y,x,y]);
+  assert.equal(queued(film),1,'entry queues one flat frame');
+  const update=()=>{s.flag3690=1;virtual(actor,s.field0,0x1f8);};
+  update();
+  assert.equal(film.field112,frames.find(film,'DroppedA')+1);
+  const resting=[x-width/2,y-height/2,x+width/2,y+height/2];
+  assert.deepEqual(bounds(),resting);
+  assert.equal(queued(film),0);
+  update();assert.deepEqual(bounds(),resting);
+  assert.deepEqual(draws,[]);
+  assert.equal(heap.stackDiagnostics().frames,0);
+ }
+});
+
+test('all three original doubloon strips lack RestingA; room entry queues their flat resting frame without random draws',async context=>{
+ const {gameFilesAvailable,python}=await import('./game-files.mjs');
+ if(!gameFilesAvailable){context.skip('Imported original tools and Doubloon modules are required');return;}
  const result=spawnSync(python,['-c',"import json,base64;from tools.petz.assets.source import game_file;from server.petz.assets import PeFile;names=['DoubloonA','DoubloonB','DoubloonC'];paths=['Resource/Toyz/'+n+'.toy' for n in names];game_file().source.warm(paths);print(json.dumps([[name,base64.b64encode(PeFile(game_file(path)).get('SPR','SHEL_C'+str(i+1))).decode()] for i,(name,path) in enumerate(zip(names,paths))]))"],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);
  for(const[name,encoded]of JSON.parse(result.stdout)){
-  const bytes=new Uint8Array(Buffer.from(encoded,'base64')),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),resource={},world={...heap.hostServices,getShlGlobals:()=>({flag18:0,field38:'',field518:resource,field528:[],field52c:0,field51c:[],field520:0}),getRawMemoryErrorState:()=>({}),updateInitGasGuage(){},getNativeFilmstripStackBytes:n=>new Uint8Array(n).fill(0xa5),findResource:()=>({bytes}),sizeofResource:(_m,r)=>r.bytes.length,loadResource:(_m,r)=>r,lockResource:r=>r.bytes,freeResource(){},nextRandom:()=>assert.fail('no native draw on missing group')};
-  initializeNativeFilmstripCache(world,heap);const films=createNativeFilmstripLoading(world),film=films.construct(world.allocateNativePetConstruction(0x150),null);assert.equal(films.load(film,name+'.spr'),true);film.field112=0; //InitToyResources4eb900 writes current frame0, not a playback queue.
-  const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/'+name+'.toy'),actor=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3c74),module);actor.execution.field3c24=film;
+  const {heap,world,actor,film}=loadDoubloon(name,new Uint8Array(Buffer.from(encoded,'base64')));
   const frames=createNativeFilmstripFrames(world),playback=createNativeFilmstripPlayback(world);assert.equal(frames.find(film,'RestingA'),-1);assert.ok(frames.find(film,'GrabbedA')>=0);for(let i=0;i<film.field148.field88;i++){const sprite=film.field148.field84[i];for(let j=0;j<sprite.field1c;j++){const r=frames.rectangle(film,{},sprite.field14+j);assert.ok(r.field8>r.field0&&r.fieldc>r.field4);}}
   // Preserve evidence of the original failure: the absent group alone gives no bounds.
   playback.selectNamed(film,'RestingA');const rect={field0:650,field4:400,field8:650,fieldc:400},before={...rect};assert.equal(playback.step(film,rect),false);assert.deepEqual(rect,before);

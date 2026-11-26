@@ -21,6 +21,8 @@ differential harnesses are not tracked unless a test file is named; the checks a
 
 ## Ballz drawing spans
 
+The draw-order pass checks the sort buffer and both shading buffers directly for overlap with the depth source. This removes the temporary arrays used to pass and iterate over those buffers, and each pass reuses the depth field name. Checked and optimized sorts are compared on generated depths, ties, shading boundaries and failing reads. Browser frame time for this change remains unmeasured.
+
 The circle and line primitives of Ballz drawing validate their storage once per call and then read and write its
 bytes directly. `nativeRuntimeSpan(value)` in `native-runtime-memory.js` returns what `bytes(value)` and a record
 over value's owner would use: the owner's freed check (`access()`), its DataView, value's byte range in the owner,
@@ -217,6 +219,10 @@ footsteps) is the larger part. With `d` at about 6 ms, one posed pet at 60 FPS n
 about 26 ms (44 − 3*d*). At 40 FPS it needs about 32 ms.
 
 ## Bookkeeping around each primitive
+
+The checked PaintBall path constructs its renderer on first use and reuses the circle and texture recoloring services across markings. Each draw still reads the current renderer override. Comparisons cover front-facing and hidden paint rows in shared and private storage, plus installing and removing an override between draws. The allocation reduction has no browser timing measurement yet.
+
+The fallback byte reader for thin and thick circles passes the drawing context and storage directly. This removes one temporary function per checked byte-storage lookup. Its effect on frame time has not been measured.
 
 **Where the time was.** The
 [first profile of the logic update](profiling.md#every-room-profiled-twice)
@@ -500,8 +506,9 @@ it has more than 1.1%.
 - **Display copy** (`web/petz/browser-surface-platform.js`, `stretchBlt` to a display). On little-endian hosts each
   BGR pixel becomes one RGBA word instead of four byte stores; the bytes are the same.
 - **Filmstrip frame names** (`web/petz/native-filmstrip-frames.js`). A frame lookup by name converted the wanted
-  name to ANSI bytes again for every entry it compared. Each converted name is kept per lookup module; a name that
-  fails conversion fails each time. (Its later
+  name to ANSI bytes again for every entry it compared. Each lookup module keeps up to 256 converted names.
+  A cache miss copies the string directly into a terminated byte array, stopping at the first NUL. Names with
+  an unrepresentable character before that terminator fail each time. (Its later
   [read-once rule](update-cost-case.md#label-translation-frame-names-the-drawing-body-and-slot-arrows) is on the
   Case page.)
 

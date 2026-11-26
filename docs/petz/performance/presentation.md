@@ -692,12 +692,23 @@ front of one pet uses software compositing, and the next eligible phase can use 
   while the worker prepares pet poses. In a two-pixel fixture two later presentation phases make no GPU draw and
   copy no pixel to the visible canvas (two draws and four pixels before). A late pose, toy overlap, resized
   destination, new publication or restored context repaints when needed.
+- **32-bit texture conversion.** Converting ordinary disjoint 32-bit pixel storage to 24-bit BGR reads the three colour bytes directly and advances past alpha. The 77-pixel component check observes zero input DataView allocations, down from 231. Separate cases verify overlapping buffers, custom reads and partial writes on truncated input.
+- **Case row and grid drawing.** Each world reuses the private pixel buffers for the two pet rows and the grid. The warmed test draw reuses both 5,934-byte row buffers and the 3,312-byte grid buffer. Transparent frames start with cleared pixels. A nested draw receives separate storage while the outer draw owns its buffer. A ten-seed comparison matched the per-pixel reference. These checks measure buffer allocation and pixel parity; they do not measure gameplay FPS.
+- **Bitmap row reversal.** On fixed, disjoint storage, swapping two rows now creates one temporary typed-array view instead of nine. A scratch buffer longer than the stride needs one additional view for the whole flip. Seven component cases check row ordering, the untouched middle row, the scratch bytes visible to the allocator on release, and the original behavior on overlapping or truncated buffers. The allocation counts come from the copy paths; gameplay frame time is unmeasured.
+- **16-bit texture conversion.** RGB555 conversion of a 9 × 5 texture previously constructed 45 source DataViews. For fixed, disjoint byte buffers, conversion to either BGR or BGRA now constructs zero per-pixel views. The component checks compare every output byte and exercise overlapping storage and truncated input separately. This measures allocations during conversion only.
+- **Filmstrip bitmap loading.** Building a Filmstrip from a padded DIB reuses byte views while the source and destination spans remain the same. For 18 padded rows the component check observes two views across the load, down from 37. It checks the output bytes, reversed row order in the companion case, and the completed prefix when a later source row is short. This is an allocation count for bitmap loading.
+- **Motion outside the published bitmap.** The stock main-thread and worker presenters skip the RGBA canvas readback when the translated sprite sweep is wholly outside the bitmap. A sweep ending exactly at its edge triggers no read; one visible pixel retains the complete patch. The native frame and overlay movement still publish. The general producer keeps complete snapshots for callers that need offscreen pixels.
+- **Late software poses.** When intermediate ink has arrived for zero or one pet, the software compositor can retain the matching pose directly. It allocates the per-pet lookup table on the second match. Component checks count the table and compare RGBA output with absent, front-only, rear-only and overlapping ink. They also check independent output storage and phase access order.
 - **Past the last phase.** When an animation callback arrives past the last interpolation phase, the GPU presenter
   uploads the native frame directly: one texture upload in a two-pet fixture (nine before). Returning to an
   intermediate phase still uploads the required pet textures. If a 60 FPS presentation arrives after its frame's
   native deadline, the endpoint needs only the base texture: the delayed-frame fixture uploads one texture
   (fifteen before). If the same frame is later interpolated, the renderer uploads its own missing layers and
   masks. Frame changes and context loss have separate checks.
+  At the native endpoint the renderer checks that the atlas fits without storing its slots. For each ordinary
+  motion layer this skips six coordinates across its colour, underlay and mask. Interpolation calculates the
+  slots when it needs them. Component checks count the coordinates and compare upload positions and bytes for
+  custom plane storage. Gameplay FPS has not been measured for this change.
 - **Draw mode.** When four room objects move, the GPU sets the shader's erase or ink mode twice per intermediate
   frame (eight writes before). The command test verifies each object's rectangle, depth and draw mode in native
   and in shuffled input order.
@@ -748,3 +759,105 @@ them. The checks are in
 [confirmed-close capture ownership](../testing/resource-lifetime.md#confirmed-close-capture-ownership) and
 [presentation buffer retention](../testing/presentation.md#presentation-buffer-retention); they are allocation,
 ownership and pixel checks, not a measured gameplay speed-up.
+
+Background tile drawing copies each of the four rectangle fields directly. A clipped four-tile draw avoids six temporary field lists and preserves the order of rectangle reads, the clipped blit coordinates and the destination pixels selected for each tile. Frame time during play has not been measured.
+
+The main-thread Canvas2D display reuses a same-size ImageData buffer for native uploads, retaining at most 4 MiB per bound display. Two consecutive equal-size blits allocate once in the regression. The check compares RGBA bytes at both destinations, clips at the display edge, and verifies that a custom writer can retain an independent image. Live frame-time impact remains unmeasured.
+
+The General Options frame-rate preference owns the list of supported rates. In a fresh Node process, importing the game reset module loaded 33 source modules, down from 1,237 when reading that preference also imported the renderer. This measurement counts module loads. Browser startup time and production bundle transfer sizes were not measured.
+
+The pregame page defers the main-thread asset store and its resource loader until starting the main runtime. The bootstrap regression imports the page with both modules unavailable. The worker obtains its assets in the worker runtime.
+
+A diagnostic snapshot of a wrapped frame-interval history now copies up to 4,096 samples directly into the returned array, eliminating two temporary arrays per snapshot. The 8,197-interval regression checks chronological order and that editing one snapshot leaves later snapshots intact.
+
+Name tags at their published positions pass the frame’s existing tag list to the overlay. Building the interpolation index no longer creates a temporary list and one key-value pair array per pet. The presentation checks cover intermediate positions, final positions, visibility, canvas replacement and the original 20 FPS cadence.
+
+Intermediate name-tag phases also reuse the published list when the rounded positions already match. A phase that needs different coordinates copies the list once and shares the stationary tag records. The focused check passed with one copy across four intermediate phases and verified the displayed positions with frozen published lists. Browser frame-time impact remains unmeasured.
+
+Each name-tag layer keeps two reusable position maps for the current and previous publications. The older map is cleared and refilled when a new record arrives. The focused check passed with two allocations across four publications. It verified that a returning tag starts at its published position after an absence and that a replacement canvas gets independent history.
+
+Name-tag layout returns immediately when zero or one name is visible. When names overlap, one stably sorted array keeps track of the tags already placed. This removes two temporary arrays and a wrapper object per tag from the multi-tag layout. The ten shared drawing checks cover stacking order, boundaries, scaling, canvas reuse and photo output.
+
+The on-screen name-tag layer keeps the last visible names and pixel positions. An unchanged frame can compare these directly without building a filtered list or serializing a cache key. Petz camera stamping now reads the transparent tag overlay and writes covered pixels directly into the bottom-up photo rows. This removes one full pixel pass and a four-byte-per-pixel intermediate buffer (1.17 MiB for a 640 × 480 photo). The drawing checks compare the resulting photo bytes and mask. Gameplay frame time remains unmeasured.
+
+On a partially delivered pose frame the software compositor reads each pet once to select its phase, then revisits matching poses to paint. In an eight-pet fixture with one matching pose this reduces pet-record reads from 16 to 9. With no matching pose it reads 8 records. Both paths preserve the expected RGBA output. Live frame time remains unmeasured.
+
+At interpolated frame rates, repeated blits to the same display reuse the source and offset record until a pose planner reads it. A fixture with 20 identical blits creates one record. Once a caller reads the offset, the next blit creates an independent record. Pose planning with no drawn actors skips the offset lookup.
+
+Worker frames use the transfer list itself to deduplicate up to six buffers. This covers the bitmap, base pixels, depth owners and one moving layer. A seventh distinct buffer creates an index for the rest of the frame. Tests transfer overlapping views and check that they still share a buffer in the received frame.
+
+The presenter keeps the newest early pose header for each canvas until its bitmap arrives or a newer frame replaces it. The regression delivers two headers in reverse order before either bitmap, then compares the newer frame's displayed pixels with its composed pose.
+
+While a pet pose is pending, the WebGL presenter and its canvas fallback check four integer bounds before reusing the last image. Both paths share the field names and inspect their data descriptors in order. This removes a temporary field-name array and callback from each bounds check. Browser frame-time impact remains unmeasured.
+
+At 40 and 60 FPS the pose planner stores each pet's padded display rectangle directly on its plan. Motion capture can test an overlapping sprite against those coordinates without allocating a second rectangle per pet. A deferred local draw retains only the actor, its captured frame and the reply key. Checks cover both main-thread and worker pose plans, rectangle translation and cancellation of stale draws. Browser frame-time impact remains unmeasured.
+
+A presentation-rate change during an intermediate pose draw retires that frame on both the local and worker-assisted paths. A header callback that retires the frame before scheduling leaves no local pose timer. Replays switching from 60 to 40 FPS during the first one-third draw verify that the obsolete two-thirds draw and reply are skipped.
+
+When a canvas changes during its own snapshot, the newer frame is queued for the next publication. Repeated changes to that canvas coalesce into one snapshot. Rebinding a queued canvas drops the old binding and publishes the replacement.
+
+The display removes a bitmap from its queue before drawing it. If drawing submits a replacement, the next animation frame presents that bitmap and only then applies its motion patch. Each completed or retired bitmap releases its source. Replacement and retirement remove the old bitmap before its close callback, so a newer submission survives that callback. Multiple canvases share a reusable array of queued keys that is cleared immediately after drawing. A canvas dirtied during its own visible draw also remains queued for the next animation frame. If applying a Case control publishes another frame for the same canvas, finishing the old frame preserves the replacement control placement for the next draw.
+
+Two direct-overlay checks passed. If a style setter unbinds a canvas during presentation, the retired window’s queued placements are discarded. Another window’s placement still applies in that frame, and the replacement window’s controls apply on its next draw. A placement queued before its canvas first binds still applies.
+
+When two distinct controls arrive together, the worker can pass their placement array straight to the display. A later pair in the same order also reuses its array if both placements supersede their predecessors and neither predecessor carries styles. A fixture checks array identity, stale positions, duplicate controls and outstanding styles.
+
+The before- and after-paint motion capture hooks read the 24-bit bitmap handle, dimensions and pixels into local variables. This removes two temporary wrapper objects from a full actor capture. Pixel checks cover movement, foreground occlusion and overlapping pet poses. Browser frame-time impact remains unmeasured.
+
+An actor painted repeatedly at the same logical origin retains one anchor record. Sprite paints collect their coordinates on the current capture, then compare the final origin with the previous frame. Tests check record identity as well as motion when the actor moves, changes crop, or switches to bounds-based painting.
+
+Filmstrip rectangle lookup writes its four coordinates directly for bitmap, out-of-range and stack-backed rectangles. This removes a temporary coordinate array for each bitmap or missing frame and two arrays for stack-backed frames. Both original stack layouts are tested with a destination setter that overwrites the source bytes after the first coordinate is written. XSprite rectangle and frame-count lookups also pass the selected sprite and its relative index directly to the reader, removing one temporary object per lookup. The tests exercise live table edits, negative indices, and lookups beyond the last frame.
+
+The Family Room clock reads its two frame rectangles with one filmstrip reader. A quarter-hour update test uses the embedded bitmap to verify the translated geometry and the number of bird animations.
+
+For each intermediate frame, the WebGL presenter now shares one phase lookup callback across all pets. The draw-list tests cover sparse pet lists, first matching poses and separate lookups at one-third and two-thirds of a tick. Browser frame-time impact remains unmeasured.
+
+When the pose worker requests missing drawing data, the producer builds its buffer transfer list in one pass. Both ends of the worker link stop searching as soon as a reply supplies a copy, resolved name or global value. A global whose value is zero also resumes the waiting draw. Retry-only replies still count toward temporary local drawing after three misses.
+
+If a native pet draw discovers additional textures, the pose source now appends the new copies and names directly to the outgoing lists. This removes three intermediate arrays from that update. Earlier jobs retain their original lists and byte ranges.
+
+The pose capture records the actor and start time directly when measuring a native draw. This removes one temporary object per observed draw, including when intermediate-pose capture is disabled. Nested draws still contribute to the outer timing sample.
+
+The worker replays the random values recorded during each native draw. It constructs a fixed-seed fallback generator only if that draw requests another value. The replica releases the job's recorded random values when the native draw finishes or throws, so an idle replica does not retain the previous job's buffer through its random callback.
+
+For a published pose, the worker clips the current bounds once. It compares the six source and destination buffers directly before skipping redundant coordinate writes. This avoids allocating a Set for each verification and preserves the original write order when any buffers overlap. Intermediate draws use the union of the previous and current bounds. After drawing a pet pose, the worker uses the visible top and bottom rows directly to clear the scratch bitmap. This avoids constructing a second clipped rectangle per draw. Tests cover the whisker margin, both bitmap edges, bottom-up and top-down row order, and padded rows.
+
+Each worker-side pet replica retains its counts of learned copies and names across jobs. Receiving a job or a resource reply advances those counts in place, removing a two-element allocation from each update. A queued frame that predates an answer still cannot draw from newer resources.
+
+A worker job with no intermediate poses and no verification draw releases its buffer immediately. It no longer schedules a timer to inspect an empty draw queue. A job received during buffer return can still schedule its own draw. If all queued phases belong to one superseded job, the worker discards them in one operation. A draw already in progress keeps the buffer until it finishes.
+
+Sprite motion capture reuses one filmstrip rectangle per capture instance. Each unscaled sprite paint copies its crop coordinates to local values before reading the actor bounds, so a nested paint can reuse the rectangle safely. The sprite-motion checks cover crop changes, exact movement and nested bounds reads. This removes one temporary object per observed unscaled sprite paint. Browser frame time has not been measured for this change.
+
+When a moving sprite exposes a single column of painted depth values, the capture copies those words into the published depth map directly. The three-row fixture checks that no row views are allocated, that the copied values are exact, and that they survive another frame. Wider rectangles still use bulk copies.
+
+The software sprite and pet-pose compositors share their BGR-to-RGBA pixel writer across frames. The pose compositor also reuses its channel comparison function. The focused overlap, transparency and channel-conversion tests check the resulting pixels and read order.
+
+Each worker pose job now builds its current endpoint directly in the outgoing message, removing the temporary object that previously held its frame, points, bounds and count. Four producer checks cover retained coordinates, reuse of a private previous endpoint, recorded random values and adapters that retain a job.
+
+The producer checks window ownership, frame number and phase settings again after reading the pose pixels. A window retired during readback previously received a stale pose header. A focused regression exercises both local and worker-assisted drawing and verifies that the retired window receives no header or follow-up pose.
+
+If a backing canvas is rebound while the producer reads a sprite motion patch, the retired window discards that publication before taking any overlays. The replacement window receives its own overlay on its first frame. The focused producer checks also cover repeated invalidation and patches partially visible at the bitmap edge.
+
+Worker bitmap conversion can finish out of order. Its failure handler now checks the same window binding and last delivered frame as its success handler. Conversion failures from windows that were closed or rebound, or from frames already superseded on screen, are discarded. Failure of a frame still eligible for display reaches the existing worker error handler.
+
+For canvases drawn directly by the worker, the ordering check is per canvas. A newer paint on a different canvas cannot hide a conversion failure. Each attached canvas also reuses its scheduled repaint callback. The focused test checks the callback identity over three repaints, independent ordering on a second canvas, and disposal of an older bitmap that arrives late.
+
+The main-thread interpolating presenter also checks snapshot ownership on bitmap conversion failure. A replacement publication or a disposed presenter makes the failure obsolete. The live publication still rejects with the browser's original error. Both completion handlers release the publication directly, eliminating a separate cleanup promise for each interpolated bitmap.
+
+Applying the current presentation rate and game speed again preserves the pending pose draws for that frame. The frame producer replaces its phase list only when a setting changes. At 60 FPS the regression checks that both intermediate poses still arrive with their original frame number.
+
+The pose worker measures silence from the first outstanding job, including one submitted at timestamp zero. Returning a job buffer clears that deadline. The producer also requests expired pet IDs without allocating an empty list on every draw. The source still sweeps every 64 checks and returns every expired ID.
+
+When a worker has the preceding pose for the same pet, the producer creates a single endpoint record with the bounds and point count. This saves one temporary object per reused endpoint. If the sequence is interrupted or another caller has access to the coordinates, the job includes the full frame and points.
+
+Closing a display releases its recorded source bitmap and drawing offset from the motion capture's display map. A replacement display using the same backing waits for its first blit before it publishes interpolated pets. A regression covers the empty first frame and the first frame with a fresh source.
+
+When worker poses arrive separately, the software compositor sizes its lookup through the frontmost pet with an available pose for this phase. Occlusion checks stop at that same boundary. A regression with 15 pets and poses available for the first and third uses three slots and checks the final overlapping pixel.
+
+The ink pass starts at the rearmost pet with a matching pose. With 14 pets and only the eleventh and
+thirteenth ready, the compositor skips ten lookup writes and ten reads behind them. A pixel check verifies
+that the thirteenth pet still draws in front.
+
+The compositor shares one phase comparison across all pets in a frame. A four-pet regression observes one comparison function per intermediate phase and checks that the two phases select different poses.
+
+GPU motion drawing checks paint order among moving layers. For a stationary layer it inspects only the `moving` field. The draw-list regression verifies that it skips five property descriptor lookups per stationary layer while preserving the same draw commands.

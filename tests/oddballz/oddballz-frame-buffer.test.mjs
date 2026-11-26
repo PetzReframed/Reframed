@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createOddballzPlaypen,createOddballzSurface,oddballzSurfaceRgba,oddballzPackedPalette,updateOddballzShownPicture} from '../../web/oddballz/playpen.js';
-import {loadOddballzPlaypen} from '../../web/oddballz/bundle.js';
+import {loadOddballzPlaypen,openOddballzBundle,ODDBALLZ_BUNDLE_ROUTE} from '../../web/oddballz/bundle.js';
+import {authoredPlaypenBundle} from './oddballz-authored-playpen-bundle.mjs';
 import {bindOddballzCreatureProfiles,bindOddballzGeneralOptions,mountOddballzPage,mountOddballzPlaypen,oddballzBundleNotice} from '../../web/oddballz/app.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {bindOddballzBackgroundOptions,restoreOddballzBackground} from '../../web/oddballz/background-options.js';
@@ -473,10 +474,10 @@ test('hatching playpen without IndexedDB marks the saved-progress warning and ke
 
 const magnetWaves=[[67,'MA_CRAK1'],[68,'MA_FDOT1'],[69,'MA_FDOT2'],[70,'MA_HIT3'],[71,'MA_NUET1'],[72,'MA_ON1'],
  [73,'MA_PICK1'],[74,'MA_STUK1'],[84,'MUTATE17'],[85,'MUTATE18','base'],[86,'MUTATE3'],[89,'MUTATE7'],[87,'MUTATE5']];
-function mountSoundFixture({iris=false,shelfTab=false,rotateTray=false,fire=false,slime=false,ball=false,magnet=false,popBox=false,roboPogo=false,dropper=false}={}){
+function mountSoundFixture({iris=false,shelfTab=false,rotateTray=false,fire=false,slime=false,ball=false,magnet=false,popBox=false,popBoxStop=false,roboPogo=false,dropper=false}={}){
  const f=fixture(),read=[],files=f.bundle.manifest.files;
  const bytes=Uint8Array.from([82,73,70,70,38,0,0,0,87,65,86,69,102,109,116,32,16,0,0,0,1,0,1,0,34,86,0,0,34,86,0,0,1,0,8,0,100,97,116,97,2,0,0,0,128,129]);
- const names=Array.from({length:roboPogo?149:dropper?124:slime?115:fire?100:magnet?90:popBox?58:47},(_,i)=>'N'+i);
+ const names=Array.from({length:roboPogo?149:dropper?124:slime?115:fire?100:popBoxStop?97:magnet?90:popBox?58:47},(_,i)=>'N'+i);
  function add(key,raw,module,type,name,path){
   const resource={size:raw.length,sha256:createHash('sha256').update(raw).digest('hex')};
   f.data[key]=raw;files[key]={...resource,resource,source:{module,type,name,path}};
@@ -494,6 +495,7 @@ function mountSoundFixture({iris=false,shelfTab=false,rotateTray=false,fire=fals
   cues.push([142+i,name,'retail']);
  if(popBox){
   cues.push([56,'JB_POP1','retail'],[57,'JB_RSET1','retail']);
+  if(popBoxStop)cues.push([96,'POP1','retail']);
   for(let n=1;n<=4;n++){
    const key='songs/JB_TUNE'+n+'.WAV',raw=bytes.slice();raw[45]=n;
    files[key]={source:{archive:'ODDBALLZ.Z',path:key}};f.data[key]=raw;
@@ -530,18 +532,11 @@ test('Robo Pogo loads all seven retail Wave slots and rejects a partial sound gr
  await assert.rejects(loadOddballzShelfWaves(f.bundle));
 });
 
-test('Pop Box stop cue plays the retail POP1 through its own ODDSND table',{
- skip:!existsSync(new URL('../../resources/oddballz/sounds/retail/sounds/POP1.wav',import.meta.url))
-},async()=>{
+async function checkPopBoxStopCue(f,wave){
  const {loadOddballzShelfWaves,createOddballzShelfSound}=await import('../../web/oddballz/shelf-sound.js');
  const {createOddballzSoundOwner}=await import('../../web/oddballz/sound-queue.js');
  const {createOddballzSprite}=await import('../../web/oddballz/egg.js');
  const {tickOddballzPopBox}=await import('../../web/oddballz/pop-box.js');
- const f=mountSoundFixture({popBox:true});
- const stock=path=>new Uint8Array(readFileSync(new URL('../../resources/oddballz/'+path,import.meta.url)));
- const wave=stock('sounds/retail/sounds/POP1.wav');
- f.add('sounds/POP1',wave,'sounds/retail','WAV','POP1','sounds/POP1.wav');
- f.add('common/default_sounds',stock('common/base/text/ODDSND.txt'),'common/base','TXT','ODDSND','text/ODDSND.txt');
  const resources=await loadOddballzShelfWaves(f.bundle),heard=[],events=[];
  const random={next:()=>0},output={running:true,playWave(bytes){if(bytes)heard.push(bytes.slice());return 1;}};
  let clock=500;
@@ -567,6 +562,25 @@ test('Pop Box stop cue plays the retail POP1 through its own ODDSND table',{
  tickOddballzPopBox(box,{cat,shell,stage:{width:640,height:480},random,event:id=>events.push(id)});
  assert.deepEqual(events,[118,118]);assert.equal(heard.length,2);
  assert.deepEqual(heard[1],f.data['sounds/JB_RSET1']);
+}
+
+test('authored Pop Box stop cue plays the waveform selected by its own sound table',async()=>{
+ const f=mountSoundFixture({popBox:true,popBoxStop:true}),wave=f.data['sounds/POP1'];
+ assert.deepEqual([...wave.subarray(44)],[128,96]);
+ assert.deepEqual([...f.data['sounds/JB_RSET1'].subarray(44)],[128,57]);
+ await checkPopBoxStopCue(f,wave);
+});
+
+test('Pop Box stop cue plays the retail POP1 through its own ODDSND table',{
+ skip:!existsSync(new URL('../../resources/oddballz/sounds/retail/sounds/POP1.wav',import.meta.url)) ||
+      !existsSync(new URL('../../resources/oddballz/common/base/text/ODDSND.txt',import.meta.url))
+},async()=>{
+ const f=mountSoundFixture({popBox:true});
+ const stock=path=>new Uint8Array(readFileSync(new URL('../../resources/oddballz/'+path,import.meta.url)));
+ const wave=stock('sounds/retail/sounds/POP1.wav');
+ f.add('sounds/POP1',wave,'sounds/retail','WAV','POP1','sounds/POP1.wav');
+ f.add('common/default_sounds',stock('common/base/text/ODDSND.txt'),'common/base','TXT','ODDSND','text/ODDSND.txt');
+ await checkPopBoxStopCue(f,wave);
 });
 
 test('Pop Box plays installed and imported Songs by their exact filename through the shared Wave device',async()=>{
@@ -1237,6 +1251,30 @@ test('mounted native-scale hand preserves both cursor footprints across unchange
  game.pointer.moveTo(a.x,a.y);frame.pixels[0]=211;advance(120);
  expectPixels('partial shelf repaint and hand movement on the same frame',a);
  mouseMove();expectPixels('physical mouse resumes and clears the last native footprint');
+});
+
+test('mounted authored bundle paints the tray and starts the hatchable playpen clock',async()=>{
+ const f=fixture(),{manifest,blobs}=authoredPlaypenBundle(),attributes=new Map();
+ f.canvas.setAttribute=(key,value)=>attributes.set(key,value);
+ const fetch=async url=>{
+  if(url===ODDBALLZ_BUNDLE_ROUTE+'manifest.json')return Response.json(manifest);
+  const data=blobs.get(url.slice(ODDBALLZ_BUNDLE_ROUTE.length));
+  return data?new Response(data):new Response(null,{status:404});
+ };
+ await mountOddballzPlaypen(f.doc,{...f.options,open:openOddballzBundle,fetch,t:key=>key});
+ assert.equal(f.note.textContent,'');
+ assert.equal(f.canvas.hidden,false);
+ assert.equal(attributes.get('aria-label'),'oddballz.playpenEggs');
+ const {image,pixels}=f.publications[0];
+ assert.deepEqual([image.width,image.height],[375,300]);
+ for(const [x,y,colour] of [[302,243,71],[80,100,5]]){
+  const at=4*(y*image.width+x);
+  assert.deepEqual([...pixels.subarray(at,at+4)],[colour,colour,colour,255]);
+ }
+ assert.equal(f.callbacks.length,1);
+ f.callbacks.shift()(0);f.callbacks.shift()(30);
+ assert.equal(f.canvas.dataset.updates,'1');
+ assert.equal(f.callbacks.length,1);
 });
 
 test('mounted playpen reuses one ImageData across timer frames and replaces it only on resize',async()=>{

@@ -1,5 +1,8 @@
-import { inspectBreedFile, patchBreedLnz, replaceBreedLnz, BREED_INSPECTION_MAX_BYTES } from "/petz/breed-file.js";
-import { PetDocument } from "/petz/pet-document.js";
+const runningInNode = typeof process !== "undefined" && Boolean(process.versions?.node);
+const petzModules = new URL(runningInNode ? "../../web/petz/" : "/petz/", import.meta.url);
+const [{ inspectBreedFile, patchBreedLnz, replaceBreedLnz, BREED_INSPECTION_MAX_BYTES }, { PetDocument }] =
+  await Promise.all([import(new URL("breed-file.js", petzModules)), import(new URL("pet-document.js", petzModules))]);
+const test = runningInNode ? (await import("node:test")).test : browserTest;
 
 const results = [];
 function assert(value, message) {
@@ -10,7 +13,7 @@ function rejects(work, message) {
   try { work(); } catch (cause) { error = cause; }
   assert(error && error.message.includes(message), `Expected ${message}; received ${error?.message}`);
 }
-function test(name, work) {
+function browserTest(name, work) {
   try { work(); results.push(`PASS ${name}`); }
   catch (cause) { results.push(`FAIL ${name}: ${cause.message}`); }
 }
@@ -390,6 +393,8 @@ test("breed history eviction still permits exact original-layout reset and rejec
     "Eviction prevented byte-exact reset");
 });
 
-const failed = results.filter(line => line.startsWith("FAIL")).length;
-document.getElementById("results").textContent = [...results, "", `${results.length - failed} passed; ${failed} failed`].join("\n");
-document.body.dataset.testStatus = failed ? "failed" : "passed";
+if (!runningInNode) {
+  const failed = results.filter(line => line.startsWith("FAIL")).length;
+  document.getElementById("results").textContent = [...results, "", `${results.length - failed} passed; ${failed} failed`].join("\n");
+  document.body.dataset.testStatus = failed ? "failed" : "passed";
+}

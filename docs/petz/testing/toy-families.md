@@ -113,6 +113,16 @@ is set; the original alignment tail is appended afterwards. Script states 130 an
 transitions 252 and 254 connect them. Child 253's cue 9 reaches the post's sound event 8 through State 1; cues 19
 and 20 concern foot contact. This drives the playback body without world perception updates.
 
+The hosted audio probe supplies cue 9 to native State 1 with a Wool post and an authored sound bank. It checks that
+the post selects row 7, then compares the decoded recording's exact samples in both channels of Chromium's offline
+audio output. This check covers the post's sound route after a cue has been supplied. The original recording and
+playback during an autonomous scratch remain separate acceptance cases.
+
+The install-free Plan 78 fixture supplies a finished action to State 1 with a Wool post as the target. It checks
+the native manager's phase 10 and phase 12 dispatches, removal of Goal 83, and event 21 in the pet's own queue.
+The fixture takes the original optional reinforcement early return and compares the pet's need records before
+and after completion. It exercises the terminal path from a supplied action result.
+
 **Selected scratching in the soak** (the `scratchposts` batch with `PETZ_POST_SINGLE=1`, `PETZ_POST_SCRATCH=1`,
 `PETZ_POST_CONTINUE=1`): real mouse placement, one cat after native retirement of the start-up peer, and one
 Goal 83 of priority 100 per post, with no personality, pose, plan phase or random result changed and ordinary

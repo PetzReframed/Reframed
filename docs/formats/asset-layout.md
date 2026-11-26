@@ -769,6 +769,7 @@ What accept checks, before it writes anything:
 What accept records:
 
 - The module is put together again by `pe.relayout`:
+  - when the resource section is last, growing past the mapped image extends `SizeOfImage` to the next section-aligned boundary. The authored test grows one resource past another and checks the retained resource address, image size and trailing file bytes. [PE optional header fields](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#optional-header-windows-specific-fields-image-only)
   - a resource that still fits before the next one stays where it is;
   - one that grew goes after the last resource, 8-byte aligned;
   - the resource section grows to the file alignment, and `.reloc` and the linker's debug data after it move. The

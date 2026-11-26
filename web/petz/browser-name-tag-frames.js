@@ -23,16 +23,28 @@ export function createBrowserNameTagFrames(view){
    states.set(record.element,state);
   }
   if(state.seq!==record.seq){
-   state.from=state.rest;state.rest=new Map(record.tags.map(tag=>[tag.id,tag]));
+   const rest=state.from;
+   state.from=state.rest;state.rest=rest;
+   rest.clear();
+   for(const tag of record.tags)rest.set(tag.id,tag);
    state.seq=record.seq;state.frame=frame;
   }
-  const t=frame!==undefined&&frame===state.frame?phase:1;
-  state.layer.draw(record.hidden?[]:record.tags.map(tag=>{
-   const from=t<1?state.from.get(tag.id):undefined;
-   if(!from)return tag;
+  if(record.hidden){state.layer.draw([]);return;}
+  const tags=record.tags,t=frame!==undefined&&frame===state.frame?phase:1;
+  if(!(t<1)){state.layer.draw(tags);return;}
+  // The published list also belongs to the frame's final position. Copy it
+  // only when an interpolated tag differs, and share the other tag records.
+  let placed=null;
+  for(let i=0;i<tags.length;i++){
+   const tag=tags[i],from=state.from.get(tag.id);
+   if(!from)continue;
    const dx=tag.x-from.x,dy=tag.y-from.y;
-   if(Math.abs(dx)>BROWSER_NAME_TAG_MAX_STEP||Math.abs(dy)>BROWSER_NAME_TAG_MAX_STEP)return tag;
-   return{name:tag.name,x:Math.round(from.x+dx*t),y:Math.round(from.y+dy*t)};
-  }));
+   if(Math.abs(dx)>BROWSER_NAME_TAG_MAX_STEP||Math.abs(dy)>BROWSER_NAME_TAG_MAX_STEP)continue;
+   const x=Math.round(from.x+dx*t),y=Math.round(from.y+dy*t);
+   if(x===tag.x&&y===tag.y&&tag.visible!==false)continue;
+   placed??=tags.slice();
+   placed[i]={name:tag.name,x,y};
+  }
+  state.layer.draw(placed??tags);
  };
 }

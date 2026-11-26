@@ -21,11 +21,11 @@ test('required named tests accept real passes and reject empty, skipped, todo an
   // The child exercises the same standalone --test invocation as the workflow.
   const cliEnv = {...process.env};
   delete cliEnv.NODE_TEST_CONTEXT;
-  function run(selection, required = selection) {
+  function run(selection, required = selection, count, noSkips, file = 'sample.test.mjs') {
     const result = spawnSync(process.execPath, ['--test', '--test-reporter=tap',
       '--test-reporter-destination=stdout', '--test-reporter=' + reporter,
-      '--test-reporter-destination=stderr', '--test-name-pattern=' + selection, 'sample.test.mjs'],
-    {cwd, env:{...cliEnv, REQUIRED_NODE_TEST:required}, encoding:'utf8', timeout:10000,
+      '--test-reporter-destination=stderr', ...(selection ? ['--test-name-pattern=' + selection] : []), file],
+    {cwd, env:{...cliEnv, REQUIRED_NODE_TEST:required, REQUIRED_NODE_TEST_COUNT:count, REQUIRED_NODE_TEST_NO_SKIPS:noSkips}, encoding:'utf8', timeout:10000,
       maxBuffer:256 * 1024});
     assert.ifError(result.error);
     return result;
@@ -41,6 +41,33 @@ test('required named tests accept real passes and reject empty, skipped, todo an
   const skippedInGroup = run('plays the WAV|missing WAV fixture', 'missing WAV fixture');
   assert.equal(skippedInGroup.status, 1);
   assert.match(skippedInGroup.stdout, /ok \d+ - plays the WAV/);
+  const group = 'plays the WAV|missing WAV fixture';
+  assert.equal(run('plays the WAV', 'plays the WAV', '1').status, 0);
+  const incomplete = run(group, group, '1');
+  assert.match(incomplete.stderr, /Skipped: missing WAV fixture/);
+  assert.equal(incomplete.status, 1);
+  assert.equal(run('plays the WAV', 'plays the WAV', '2').status, 1);
+  const whole = 'whole.test.mjs', passes = "test('first example', () => {}); test('another example', () => {});";
+  function runWhole(tests) {
+    writeFileSync(join(cwd, whole), "import {test, suite} from 'node:test';\n" + tests);
+    return run(undefined, '.+', undefined, '1', whole);
+  }
+  const wholePass = runWhole(passes);
+  assert.equal(wholePass.status, 0, wholePass.stderr);
+  for (const [name, declaration] of [
+    ['missing fixture', "test.skip('missing fixture', () => {});"],
+    ['future fixture', "test.todo('future fixture');"],
+    ['failing TODO', "test('failing TODO', {todo: true}, () => { throw new Error('not implemented'); });"],
+    ['skipped suite', "suite.skip('skipped suite', () => { test('would run', () => {}); });"],
+  ]) {
+    const forbidden = runWhole(passes + '\n' + declaration);
+    assert.equal(forbidden.status, 1, name);
+    assert.ok(forbidden.stderr.includes(name), forbidden.stderr);
+  }
+  const empty = runWhole('');
+  assert.equal(empty.status, 1);
+  assert.match(empty.stderr, /Missing required passing test/);
+  assert.equal(run(undefined, '.+', undefined, '1', 'missing.test.mjs').status, 1);
   const failed = run('plays the WAV|broken WAV', 'plays the WAV');
   assert.equal(failed.status, 1);
   assert.match(failed.stdout, /playback failed/);

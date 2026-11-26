@@ -3,6 +3,7 @@ from hashlib import sha256
 from pathlib import Path
 import os
 import struct
+import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
@@ -10,6 +11,9 @@ from server.petz.assets import AssetError, AssetStore, PeFile
 from server.petz.scp import (
     OPCODE_BASE, Expression, ScpFile, ScriptLibrary, command_table, motion_frames,
 )
+from tests.petz.fixtures.resource_pe import resource_pe
+from tools.petz.assets.kinds import Entry
+from tools.petz.assets.pe import read_pe, resource_section
 
 
 def descriptors() -> bytes:
@@ -315,6 +319,65 @@ class SecondaryActionTests(unittest.TestCase):
                                   ("species:CAT", -1), ("species:CAT", True), ("species:CAT", 0x80000000)]:
             with self.subTest(source=source, action_id=action_id), self.assertRaises(AssetError):
                 self.prepare([[START, SEQUENCE, 1, 2, END]], source, action_id, sequence=True)
+
+
+class AuthoredScpResourceTests(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        command_file = root / 'commands.bin'
+        command_file.write_bytes(descriptors())
+        area = root / 'Resource' / 'Area' / 'Fixture.env'
+        area.parent.mkdir(parents=True)
+        area.touch()
+
+        template, _ = resource_pe({(10, 1): bytes(1024)})
+        module = read_pe(template)
+        section = module.sections[module.resource_section]
+        scripts = {
+            'Catz 5 Rez.dll': [[START, SEQUENCE, 7, 5, 9, END], [START, 61, END]],
+            'Catz/Fixture.cat': [[START, 20, SEQUENCE, 21, 23, 20, END]],
+        }
+        for container, bodies in scripts.items():
+            path = root / 'Resource' / container
+            path.parent.mkdir(parents=True, exist_ok=True)
+            script = Entry('SCP', 'MOTION', 1033, data=bytes(fixture(bodies)), rva=section.rva + 512)
+            unrelated = Entry('TXT', 'MOTION', 1033, data=b'Not an animation script', rva=section.rva + 832)
+            entries = [script, unrelated]
+            image = template[:section.offset] + resource_section(
+                entries, section, module.resource_rva, [], {entry: entry.data for entry in entries}
+            )
+            path.write_bytes(image)
+
+        assets = AssetStore(root, command_file=command_file)
+        self.breed = next(iter(assets.breeds))
+        self.library = ScriptLibrary(assets)
+
+    def test_species_and_breed_packages_preserve_their_own_frame_program_bytes(self):
+        catalog = self.library.describe(self.breed, None, None)
+        self.assertEqual(catalog['sources'], [
+            {'id': 'species:MOTION', 'container': 'Catz 5 Rez.dll', 'resource': 'MOTION'},
+            {'id': 'breed:MOTION', 'container': 'Fixture.cat', 'resource': 'MOTION'},
+        ])
+        for source, expected in (
+            ('species:MOTION', '33000040 07000000 05000000 09000000'),
+            ('breed:MOTION', '14000000 33000040 15000000 17000000 14000000'),
+        ):
+            with self.subTest(source=source):
+                result = self.library.secondary_sequence_action(self.breed, source, 10)
+                self.assertEqual((result['source'], result['id']), (source, 10))
+                self.assertEqual(len(result['sequenceVariants']), 1)
+                words = result['sequenceVariants'][0]
+                self.assertEqual(struct.pack(f'<{len(words)}I', *words), bytes.fromhex(expected))
+                original = words[:]
+                words[0] = 0
+                self.assertEqual(self.library.secondary_sequence_action(self.breed, source, 10)['sequenceVariants'], [original])
+
+    def test_a_missing_breed_action_does_not_use_the_same_named_species_resource(self):
+        self.assertEqual(self.library.secondary_action(self.breed, 'species:MOTION', 11), {
+            'source': 'species:MOTION', 'id': 11, 'variants': [[61]],
+        })
+        with self.assertRaisesRegex(AssetError, 'Unknown action 11 in breed:MOTION; no resource fallback'):
+            self.library.secondary_action(self.breed, 'breed:MOTION', 11)
 
 
 @unittest.skipUnless(os.environ.get("PETZ_INSTALLER_EXTRACT_DIR"),

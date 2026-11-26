@@ -92,6 +92,23 @@ export function createBrowserRuntimeFilesystem({files,directories=[],currentDire
  }
  function publishFile(file){const display=normalize(file.path),k=key(display),parent=display.slice(0,display.lastIndexOf('\\')),lazy=typeof file.load==='function'&&file.bytes==null&&Number.isSafeInteger(file.size)&&file.size>=0;if(!(lazy||file.bytes instanceof Uint8Array)||!folders.has(key(parent))||folders.has(k))fail('file bytes in an existing virtual directory');const previous=mounted.get(k),record={name:display.slice(display.lastIndexOf('\\')+1),attributes:file.attributes??0x80,size:lazy?file.size:file.bytes.length,bytes:lazy?null:file.owned===true?keepSnapshot(file.bytes):copySnapshot(file.bytes),stat:file.stat?{...file.stat}:null},rows=children.get(key(parent));mounted.set(k,record);if(previous)rows[rows.indexOf(previous)]=record;else rows.push(record);loaders.delete(k);if(lazy){deferred.add(k);loaders.set(k,{path:display,load:file.load});crt.removeFile(display);}else{deferred.delete(k);crt.mountFile({path:display,bytes:record.bytes},true);}notify(display,'file',previous?'modify':'add');}
  function removeFile(path){const display=normalize(path),k=key(display),record=mounted.get(k);if(readOnlyFiles.has(k)){lastError.value=5;return 0;}if(!record){lastError.value=2;return 0;}const parent=display.slice(0,display.lastIndexOf('\\')),rows=children.get(key(parent));rows.splice(rows.indexOf(record),1);mounted.delete(k);if(loaders.delete(k))deferred.delete(k);crt.removeFile(display);notify(display,'file','remove');return 1;}
+ // Publish a committed Profile Rename before either directory event can be observed.
+ function replacePetFile(source,{path,bytes,stat}){
+  const from=normalize(source),to=normalize(path),fromKey=from.toLowerCase(),toKey=to.toLowerCase();
+  const directory=fromKey.slice(0,fromKey.lastIndexOf('\\')),basename=to.lastIndexOf('\\')+1;
+  const previous=mounted.get(fromKey),rows=children.get(directory);
+  if(!previous||readOnlyFiles.has(fromKey))fail('a writable mounted source pet');
+  if(toKey.slice(0,basename-1)!==directory||readOnlyFiles.has(toKey)||folders.has(toKey)||(fromKey!==toKey&&mounted.has(toKey)))fail('an available replacement pet path in the source directory');
+  if(!(bytes instanceof Uint8Array)||!stat)fail('committed replacement pet bytes and file times');
+  const replacement={name:to.slice(basename),attributes:previous.attributes,size:bytes.length,bytes:copySnapshot(bytes),stat:{...stat}};
+  if(fromKey!==toKey){mounted.delete(fromKey);crt.removeFile(from);}
+  deferred.delete(fromKey);loaders.delete(fromKey);
+  rows[rows.indexOf(previous)]=replacement;
+  mounted.set(toKey,replacement);crt.mountFile({path:to,bytes:replacement.bytes},true);
+  if(fromKey!==toKey)notify(from,'file','remove');
+  notify(to,'file',fromKey===toKey?'modify':'add');
+  return 1;
+ }
  // Reached _stat projection: only mode is observed by441770. Other stat
  // fields deliberately retain caller storage rather than invented timestamps.
  function statNativeFileMode(path,out){const k=key(path),record=mounted.get(k),directory=folders.has(k);if(!record&&!directory){lastError.value=2;return -1;}if(!(out instanceof Uint8Array)||out.length<8)fail('x86 stat mode output');new DataView(out.buffer,out.byteOffset,out.length).setUint16(6,directory?0x4000:0x8000,true);return 0;}
@@ -147,6 +164,6 @@ export function createBrowserRuntimeFilesystem({files,directories=[],currentDire
   for(let i=0;i<bytes.length;i++)if(bytes[i]!==expected[i])return false;
   return true;
  }
- const filesystem={hostServices,isReadOnlyPlayscenePath,fileBytes:path=>readableBytes(path)?.slice()??null,fileMatches,guardAssetFiles(value){if(value!==null&&(typeof value?.head!=='function'||typeof value.beyond!=='function'))fail('an asset guard with head and beyond');guard=value;},listFileNames:directory=>(children.get(key(directory))??[]).filter(row=>(row.attributes&16)===0).map(row=>row.name),createDirectory,mountFile,mountReadOnlyFile,removeFile,moveFile,fileMoveError,fileExists:path=>mounted.has(key(path)),setLastError:value=>{lastError.value=value>>>0;},supplyFile,subscribeDirectoryChanges,directoryExists:path=>folders.has(key(path)),normalizePath:normalize,lastError,getLastError:()=>lastError.value,diagnostics:()=>({...crt.diagnostics(),openInputs,activeSearches,currentDirectory:cwd})};
+ const filesystem={hostServices,isReadOnlyPlayscenePath,fileBytes:path=>readableBytes(path)?.slice()??null,fileMatches,guardAssetFiles(value){if(value!==null&&(typeof value?.head!=='function'||typeof value.beyond!=='function'))fail('an asset guard with head and beyond');guard=value;},listFileNames:directory=>(children.get(key(directory))??[]).filter(row=>(row.attributes&16)===0).map(row=>row.name),createDirectory,mountFile,mountReadOnlyFile,removeFile,replacePetFile,moveFile,fileMoveError,fileExists:path=>mounted.has(key(path)),setLastError:value=>{lastError.value=value>>>0;},supplyFile,subscribeDirectoryChanges,directoryExists:path=>folders.has(key(path)),normalizePath:normalize,lastError,getLastError:()=>lastError.value,diagnostics:()=>({...crt.diagnostics(),openInputs,activeSearches,currentDirectory:cwd})};
  filesystemSnapshots.set(filesystem,mounted);return filesystem;
 }

@@ -28,11 +28,11 @@ function aimLollipop(toy,x,y,z){
 
 // 1190:1e42 uses a fixed depth of ten. The loose toy at 1158:b7a3
 // supplies its pose-dependent depth to the same two aiming calculations.
-export function aimOddballzLollipopAtHand(w,z=10,held=false){
- const toy=w.resolveSprite(25),p=oddballzCreatureBallPoint(w.cat.being,55,w.cat.rect);
+export function aimOddballzLollipopAtHand(w,z=10,heldToy=null){
+ const toy=heldToy??w.resolveSprite(25),p=oddballzCreatureBallPoint(w.cat.being,55,w.cat.rect);
  const x=word(p.x-w.shell.x[0]),dy=word(p.y-w.shell.y[0]);
  // The loose owner negates in floating point. The feeding state negates a WORD.
- aimLollipop(toy,x,held?-dy:word(-dy),z);
+ aimLollipop(toy,x,heldToy?-dy:word(-dy),z);
 }
 
 // 1190:1cab. Ballz +8c projects the current Cat state. The XYZ triples at

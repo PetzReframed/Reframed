@@ -74,7 +74,7 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false}={}){
   Object.defineProperty(receiver,key,{value,writable:true,configurable:true,enumerable:false});
   return value;
  }}));
- let shell=null,frame=null,replay=null,random=null,sentinel=null,line=null,drawing=null;
+ let shell=null,frame=null,draws=null,drawIndex=0,random=null,sentinel=null,line=null,drawing=null;
  world.getShell=()=>shell??(()=>{throw new BallzPoseMissing('root','shell');})();
  world.globalLock=handle=>{const block=blocks.get(handle);if(!block)throw new BallzPoseUnsupported('lock of an unknown block');block.locks++;return block.raw;};
  world.globalUnlock=handle=>{const block=blocks.get(handle);if(!block)throw new BallzPoseUnsupported('unlock of an unknown block');if(block.locks===0)return false;return --block.locks!==0;};
@@ -82,7 +82,7 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false}={}){
  // What a pet holds or wears as a sprite is drawn by that sprite's own code (DrawStacked), which is not here, and
  // the clip effect's temporary surface is not either: such a draw gives no pose.
  world.invokeNativeBallzDrawingVirtual=()=>{throw new BallzPoseUnsupported('a sprite or surface virtual');};
- world.nextRandom=()=>replay.at<replay.draws.length?replay.draws[replay.at++]:random.next();
+ world.nextRandom=()=>drawIndex<draws.length?draws[drawIndex++]:(random??=new NativeRandom(0x5eed1234)).next();
  let storage=null;
  function presentation(){
   if(storage)return storage;
@@ -183,6 +183,11 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false}={}){
   sentinel=colour;
   return colour;
  }
+ function drawWithRecordedRandom(values,ballz,destination,bounds,state){
+  draws=values;drawIndex=0;
+  try{drawing.draw(null,ballz,destination,bounds,state);}
+  finally{draws=null;random=null;}
+ }
  // Draws the pose at t between the job's two snapshots (t = 1 is the published pose). Returns {left, top, width,
  // height, pixels, mask} in world coordinates (BGR, top-down; pixels the draw did not write hold the background
  // colour and have no mask), or null when the pose is off the bitmap.
@@ -190,20 +195,31 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false}={}){
   restore(job,ownedJob);globals(job);
   shell=reference(job.shell);
   const ballz=reference(job.ballz),m=mapping(job),target=presentation();
-  const a=t<1?job.a:job.b,b=job.b,r=ballzPoseRect(b.bounds),pa=ballzPoseRect(a.bounds),area=clip(m,Math.min(r.left,pa.left),Math.min(r.top,pa.top),Math.max(r.right,pa.right),Math.max(r.bottom,pa.bottom));
+  const a=t<1?job.a:job.b,b=job.b,current=ballzPoseRect(b.bounds);
+  let area;
+  if(ownedJob&&t===1){
+   area=clip(m,current.left,current.top,current.right,current.bottom);
+  }else{
+   const previous=ballzPoseRect(a.bounds);
+   area=clip(m,Math.min(current.left,previous.left),Math.min(current.top,previous.top),Math.max(current.right,previous.right),Math.max(current.bottom,previous.bottom));
+  }
   if(!area)return null;
-  frame=interpolateBallzPose(a,b,t,target,ownedJob);replay={draws:b.draws,at:0};random=new NativeRandom(0x5eed1234);
+  frame=interpolateBallzPose(a,b,t,target,ownedJob);
   const bounds={};for(const k of ['field0','field4','field8','fieldc'])bounds[k]=ballzPoseLerp(a.bounds[k],b.bounds[k],t);
   // Before the draw has asked for the destination's bits there is nothing to draw into: the draw runs until it does.
   // One helper graph belongs to this replica's private world. The helpers read
   // current globals/bytes on each draw; no game heap or job is captured here.
   drawing??=createNativeBallzDrawing(world);
-  if(!m.bits){drawing.draw(null,ballz,m.destination,bounds,target.state);return null;}
-  const colour=background(m.bits,m.info),outer=clip(m,area.left-MARGIN,area.top-MARGIN,area.left+area.width+MARGIN,area.top+area.height+MARGIN);
+  if(!m.bits){drawWithRecordedRandom(b.draws,ballz,m.destination,bounds,target.state);return null;}
+  const colour=background(m.bits,m.info);
+  // The drawing area already intersects the bitmap. Cleanup spans full rows,
+  // including the whisker margin and the rasterizer's neighbouring row.
+  const first=Math.max(0,area.top+m.oy-MARGIN-1);
+  const last=Math.min(m.info.height,area.top+m.oy+area.height+MARGIN+1);
   const raw=m.bits.raw,blue=colour&255,green=colour>>8&255,red=colour>>16&255;
   m.bits.clean=false;
   try{
-   drawing.draw(null,ballz,m.destination,bounds,target.state);
+   drawWithRecordedRandom(b.draws,ballz,m.destination,bounds,target.state);
    if(mode==='study')return;
    if(mode==='verify'){
     const {area:expected,under,native}=job.verify;
@@ -235,7 +251,6 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false}={}){
    // the neighbouring row's other end, as it does in the game's own surface.
    for(const block of blocks.values())block.locks=0;
    const {info}=m,bytes=info.width*3;if(!line||line.length!==bytes){line=new Uint8Array(bytes);for(let p=0;p<bytes;p+=3){line[p]=blue;line[p+1]=green;line[p+2]=red;}}
-   const first=Math.max(0,outer.top+m.oy-1),last=Math.min(info.height,outer.top+m.oy+outer.height+1);
    if(!ownedJob||!restorePackedRows(raw,info,line,bytes,first,last)){
     for(let y=first;y<last;y++)raw.set(line,(info.topDown?y:info.height-1-y)*info.stride);
    }

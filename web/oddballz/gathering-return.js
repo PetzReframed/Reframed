@@ -9,13 +9,16 @@ const draw=w=>w.random.next()<<16>>16;
 // Local 71 (+504), 1128:18a0. Record the object's actual position after release.
 export function stepOddballzGatheringReturn(w,enter,leave,local,global){
  const {cat}=w,{sprite,body}=cat.being;
- if(enter)playOddballzAction(sprite,703,-1,body);
- if(leave)return;
+ if(enter){cat.returnedAtomicBall=null;playOddballzAction(sprite,703,-1,body);}
+ if(leave){if(cat.sm.next!==72)cat.returnedAtomicBall=null;return;}
  const result=stepOddballzScript(sprite,body);w.afterScript();
- if(sprite.cues&(1<<2))detachOddballzCatTarget(w);
+ if(sprite.cues&(1<<2)){
+  if(cat.gs.state===30&&cat.attachedType===19)cat.returnedAtomicBall=cat.attachedSprite??w.resolveSprite(19);
+  detachOddballzCatTarget(w);
+ }
  if(!(result&1))return;
  if(cat.gs.state===30){
-  const point=w.resolveSprite(cat.field9503).middle;
+  const point=(cat.returnedAtomicBall??w.resolveSprite(cat.field9503)).middle;
   cat.field93a5=point.x;cat.field93a7=point.y;local(72);return;
  }
  if(cat.gs.state===42){global(draw(w)%101<50?42:5);return;}
@@ -41,11 +44,12 @@ export function stepOddballzGatheringFling(w,enter,leave,local,global){
  for(let cue=4;cue<=6;cue++){
   if(!(sprite.cues&(1<<cue)))continue;
   const type=cat.attachedType;
+  const ball=type===19?w.resolveSprite(19):null;
   detachOddballzCatTarget(w);
   if(type){
    const degrees=cue===4?-90:cue===5?90:0;
    const velocity=oddballzCatSpitVelocity(body,100,degrees);
-   pushOddballzSprite(w.resolveSprite(type),velocity.x,velocity.y);
+   pushOddballzSprite(ball??w.resolveSprite(type),velocity.x,velocity.y);
   }
  }
  if(!(result&1))return;

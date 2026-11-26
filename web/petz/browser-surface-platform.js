@@ -1,4 +1,5 @@
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {clearPetPortraitBackdrop} from './browser-pet-portrait.js';
 import {nativeWasmKernels,nativeDisplayRows} from './native-wasm-kernels.js';
 
 //Narrow browser storage/publication adapter, not a GDI emulator.
@@ -19,6 +20,9 @@ import {nativeWasmKernels,nativeDisplayRows} from './native-wasm-kernels.js';
 const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
 const workerDisplayContexts=new WeakSet();
 const workerReadbacks=new WeakMap();
+const canvas2DPrototype=globalThis.CanvasRenderingContext2D?.prototype;
+const canvasCreateImageData=canvas2DPrototype?.createImageData,canvasPutImageData=canvas2DPrototype?.putImageData;
+const mainDisplayUploadPixels=1024*1024; // Retain at most 4 MiB per bound display.
 // Worker context wrappers forward these operations to the OffscreenCanvas.
 // putImageData copies the supplied bytes before returning.
 export function registerBrowserWorkerDisplayContext(wrapper,native){
@@ -38,17 +42,36 @@ function nativeDisplayReadback(context){
  return (prototype===globalThis.CanvasRenderingContext2D?.prototype||prototype===globalThis.OffscreenCanvasRenderingContext2D?.prototype)&&
   !Object.hasOwn(context,'getImageData')&&typeof prototype?.getImageData==='function'&&context.getImageData===prototype.getImageData;
 }
-function takeDisplayImage(display,width,height){
- const image=display.upload?.image;
+function displayUpload(display,width,height){
+ const upload=display.upload;
+ if(!upload?.main)return upload;
+ const {context}=display;
+ // A custom writer can keep the image. Only pool across calls to the stock methods.
+ if(width*height<=mainDisplayUploadPixels&&Object.getPrototypeOf(context)===canvas2DPrototype&&
+    !Object.hasOwn(context,'createImageData')&&!Object.hasOwn(context,'putImageData')&&
+    Object.getOwnPropertyDescriptor(canvas2DPrototype,'createImageData')?.value===canvasCreateImageData&&
+    Object.getOwnPropertyDescriptor(canvas2DPrototype,'putImageData')?.value===canvasPutImageData)return upload;
+ return null;
+}
+function takeDisplayImage(display,upload,width,height){
+ const image=upload?.image;
  if(image){
-  display.upload.image=null; // Either DC can reenter this display during conversion or upload.
+  upload.image=null; // Either DC can reenter this display during conversion or upload.
   if(image.width===width&&image.height===height)return image;
  }
  return display.context.createImageData(width,height);
 }
-function putDisplayImage(display,image,x,y){
- display.context.putImageData(image,x,y);
- if(display.upload)display.upload.image=image;
+function putDisplayImage(display,upload,image,x,y){
+ const {context}=display;
+ if(upload?.main){
+  const put=context.putImageData;
+  Reflect.apply(put,context,[image,x,y]);
+  // A writer installed during conversion can retain the image.
+  if(put===canvasPutImageData)upload.image=image;
+  return;
+ }
+ context.putImageData(image,x,y);
+ if(upload)upload.image=image;
 }
 const dibSet=Uint8Array.prototype.set,dibSubarray=Uint8Array.prototype.subarray,dibCopyWithin=Uint8Array.prototype.copyWithin,dibFill=Uint8Array.prototype.fill;
 const dibEvery=Uint8Array.prototype.every;
@@ -108,7 +131,8 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   if(nil(hwnd)||windows.has(hwnd))throw new Error('Browser display requires a distinct non-NULL window.');
   const context=typeof canvasOrContext?.getContext==='function'?canvasOrContext.getContext('2d'):canvasOrContext;
   if(typeof context?.createImageData!=='function'||typeof context?.putImageData!=='function'||!context.canvas)throw new TypeError('Browser display requires a Canvas2D context with a canvas.');
-  const dc=createDisplayContext(),display={hwnd,context,leases:0,upload:workerDisplayContexts.has(context)?{image:null}:null};displaySize(display);
+  const main=typeof canvasCreateImageData==='function'&&typeof canvasPutImageData==='function'&&Object.getPrototypeOf(context)===canvas2DPrototype;
+  const dc=createDisplayContext(),display={hwnd,context,leases:0,upload:main||workerDisplayContexts.has(context)?{image:null,main}:null};displaySize(display);
   contexts.get(dc).display=display;windows.set(hwnd,dc);return dc;
  }
  function displaySize(display){
@@ -416,7 +440,8 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   if((samePalette||(source.bitsPerPixel===24&&channels===3))&&directRows(source,sourcePixels,destinationPixels,sourceX+startX,sourceY+startY,sourceY+endY-1,channels,rowLength)){
    const rowAt=row=>{const sy=sourceY+row;return (source.topDown?sy:source.height-1-sy)*source.stride+(sourceX+startX)*channels;};
    if(display){
-    const image=takeDisplayImage(display,endX-startX,endY-startY),rgba=image.data;
+    const upload=displayUpload(display,endX-startX,endY-startY);
+    const image=takeDisplayImage(display,upload,endX-startX,endY-startY),rgba=image.data;
     if(!(rgba instanceof Uint8ClampedArray)||rgba.length!==(endX-startX)*(endY-startY)*4)throw new TypeError('Canvas did not create matching ImageData.');
     let inputBytes=sourcePixels,bias=0,converted=false;
     // Keep a single upload for wide rows. A narrow dirty rectangle can span
@@ -457,7 +482,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
      if(littleEndian&&rgba.byteOffset%4===0){const words=new Uint32Array(rgba.buffer,rgba.byteOffset,rgba.length>>2);for(let row=startY;row<endY;row++)for(let input=rowAt(row)-bias,end=input+rowLength;input<end;input+=3,output++)words[output]=(0xff000000|inputBytes[input]<<16|inputBytes[input+1]<<8|inputBytes[input+2])>>>0;}
      else for(let row=startY;row<endY;row++)for(let input=rowAt(row)-bias,end=input+rowLength;input<end;input+=3,output+=4){rgba[output]=inputBytes[input+2];rgba[output+1]=inputBytes[input+1];rgba[output+2]=inputBytes[input];rgba[output+3]=255;}
     }
-    putDisplayImage(display,image,x+startX,y+startY);onDisplayWrite(display.context.canvas,{source:drawingContext(sourceDC).bitmap,x:x+startX,y:y+startY,sourceX:sourceX+startX,sourceY:sourceY+startY,width:endX-startX,height:endY-startY});
+    putDisplayImage(display,upload,image,x+startX,y+startY);onDisplayWrite(display.context.canvas,{source:drawingContext(sourceDC).bitmap,x:x+startX,y:y+startY,sourceX:sourceX+startX,sourceY:sourceY+startY,width:endX-startX,height:endY-startY});
    }else{
     // Matching packed pitches and orientation make the entire clipped band
     // contiguous, including when the first logical row is highest in memory.
@@ -524,12 +549,13 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
    }
   }
   if(display){
-   const image=takeDisplayImage(display,endX-startX,endY-startY),rgba=image.data;
+   const upload=displayUpload(display,endX-startX,endY-startY);
+   const image=takeDisplayImage(display,upload,endX-startX,endY-startY),rgba=image.data;
    if(!(rgba instanceof Uint8ClampedArray)||rgba.length!==(endX-startX)*(endY-startY)*4)throw new TypeError('Canvas did not create matching ImageData.');
    // One opaque RGBA word per BGR pixel on little-endian hosts (the same bytes).
    if(littleEndian&&rgba.byteOffset%4===0){const words=new Uint32Array(rgba.buffer,rgba.byteOffset,rgba.length>>2);for(let input=0,output=0;input<copy.length;input+=3,output++)words[output]=(0xff000000|copy[input]<<16|copy[input+1]<<8|copy[input+2])>>>0;}
    else for(let input=0,output=0;input<copy.length;input+=3,output+=4){rgba[output]=copy[input+2];rgba[output+1]=copy[input+1];rgba[output+2]=copy[input];rgba[output+3]=255;}
-   putDisplayImage(display,image,x+startX,y+startY);onDisplayWrite(display.context.canvas,{source:drawingContext(sourceDC).bitmap,x:x+startX,y:y+startY,sourceX:sourceX+startX,sourceY:sourceY+startY,width:endX-startX,height:endY-startY});
+   putDisplayImage(display,upload,image,x+startX,y+startY);onDisplayWrite(display.context.canvas,{source:drawingContext(sourceDC).bitmap,x:x+startX,y:y+startY,sourceX:sourceX+startX,sourceY:sourceY+startY,width:endX-startX,height:endY-startY});
   }else for(let row=startY;row<endY;row++){
     const dy=y+row,offset=(destination.topDown?dy:destination.height-1-dy)*destination.stride+(x+startX)*channels;
     destinationPixels.set(copy.subarray((row-startY)*rowLength,(row-startY+1)*rowLength),offset);
@@ -592,18 +618,39 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
  function bitmapPixels(handle){return bytes(bitmap(handle).pixels);}
  // Presentation readback (browser popup menus draw the original menu bitmaps):
  // top-down RGBA of a 1-, 8- or 24-bit owned bitmap, without a device context.
- function bitmapRgba(handle){
-  const b=bitmap(handle),source=bytes(b.pixels),out=new Uint8ClampedArray(b.width*b.height*4);
+ function bitmapRgba(handle,image){
+  const b=bitmap(handle),source=bytes(b.pixels);
+  image??={width:b.width,height:b.height,data:new Uint8ClampedArray(b.width*b.height*4)};
+  const out=image.data;
   for(let y=0;y<b.height;y++){const row=(b.topDown?y:b.height-1-y)*b.stride;for(let x=0;x<b.width;x++){const to=(y*b.width+x)*4;let at,colors=b.palette;
    if(b.bitsPerPixel===24){at=row+x*3;colors=source;}else at=(b.bitsPerPixel===1?(source[row+(x>>3)]>>(7-(x&7)))&1:source[row+x])*4;
    out[to]=colors[at+2];out[to+1]=colors[at+1];out[to+2]=colors[at];out[to+3]=255;}}
-  return{width:b.width,height:b.height,data:out};
+  return image;
  }
  //Explicit modern palette update; RGBQUAD entries, not a simulated DC API.
  function setBitmapPalette(handle,start,entries){
   const b=bitmap(handle);if(b.bitsPerPixel!==8)unsupported('palettes on direct-color bitmaps');
   if(!Number.isInteger(start)||start<0||!(entries instanceof Uint8Array)||entries.length%4||start*4+entries.length>b.palette.length)throw new RangeError('Palette update exceeds the existing RGBQUAD table.');
   b.palette.set(entries,start*4);return entries.length/4;
+ }
+ function drawPetPortrait(dc,bitmapHandle,left,top,width,height){
+  const display=displayFor(dc),b=bitmap(bitmapHandle);
+  const w=Math.min(width,b.width),h=Math.min(height,b.height);
+  if(w<=0||h<=0)return;
+  let image=bitmapRgba(bitmapHandle,display.context.createImageData(b.width,b.height));
+  clearPetPortraitBackdrop(image);
+  if(w<b.width||h<b.height){
+   const sx=Math.trunc((b.width-w)/2),sy=Math.trunc((b.height-h)/2);
+   const cropped=display.context.createImageData(w,h);
+   for(let y=0;y<h;y++){
+    const start=((sy+y)*b.width+sx)*4;
+    cropped.data.set(image.data.subarray(start,start+w*4),y*w*4);
+   }
+   image=cropped;
+  }
+  const o=origin(dc);
+  display.context.putImageData(image,left+Math.trunc((width-w)/2)-(o?.x??0),top+Math.trunc((height-h)/2)-(o?.y??0));
+  onDisplayWrite(display.context.canvas);
  }
  function bitmapForSurface(surface,secondary=false){bytes(surface);return memory.readPointer(surface,secondary?0xa0:0x9c);}
  // Native drawing adds these signed offsets before accessing bitmap pixels.
@@ -625,7 +672,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   }
   context.putImageData(image,x,y);return image;
  }
- return {windowOrigin:origin,isTextContextActive:dc=>contexts.has(dc)&&(!contexts.get(dc).display||contexts.get(dc).display.leases>0),validateTextContext,textTarget,createDisplayContext,createMemoryContext,bindWindow,unbindWindow,setDesktopWindow,describeBitmap,bitmapPixels,bitmapRgba,setBitmapPalette,bitmapForSurface,bitmapOriginForSurface,present,
+ return {windowOrigin:origin,isTextContextActive:dc=>contexts.has(dc)&&(!contexts.get(dc).display||contexts.get(dc).display.leases>0),validateTextContext,textTarget,createDisplayContext,createMemoryContext,bindWindow,unbindWindow,setDesktopWindow,describeBitmap,bitmapPixels,bitmapRgba,drawPetPortrait,setBitmapPalette,bitmapForSurface,bitmapOriginForSurface,present,
   displayDiagnostics:()=>({windows:windows.size,leases:[...windows.values(),...(desktopDC?[desktopDC]:[])].reduce((n,dc)=>n+contexts.get(dc).display.leases,0)}),
   diagnostics:()=>({ownedBitmaps,ownedBytes}),hostServices:{setWindowOrgEx,getWindowOrgEx,createPen,moveToEx,lineTo,fillRect,bitBlt:(dc,x,y,w,h,source,sx,sy,operation)=>stretchBlt(dc,x,y,w,h,source,sx,sy,w,h,operation,true),createBitmap,getObjectA,getDIBits,createDIBSection,createDIBitmap,createCompatibleBitmap,createCompatibleDC,createIC,deleteDC,getDC,releaseDC,getDeviceCaps,deleteObject,selectObject,createSolidBrush,getStockObject,rectangle,stretchBlt,getLastError:()=>lastError.value}};
 }

@@ -5,9 +5,13 @@ import {createNativeBackYardInitialization,NATIVE_BACK_YARD_LEDGES,NATIVE_BACK_Y
 import {createNativeBackYardLifecycle,NATIVE_BACK_YARD_HOST_ARGUMENTS}from'../../web/petz/native-back-yard-lifecycle.js';
 import {isNativeSceneAreaTable,nativeSceneOfAreaTable,nativeSceneExtendsWorldTop}from'../../web/petz/native-scene-area-tables.js';
 import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides}from'../../web/petz/native-scene-area-virtuals.js';
-import {isNativeModuleReleasingReferenceTable}from'../../web/petz/native-reference-link.js';
+import {constructNativeSpriteReference,createNativeReferenceLink,isNativeModuleReleasingReferenceTable}from'../../web/petz/native-reference-link.js';
 import {isNativeUtilitySpriteTable}from'../../web/petz/native-utility-sprite-tables.js';
 import {runNativeSynchronousTask}from'../../web/petz/native-runtime-continuation.js';
+import {createNativeActorStorage}from'../../web/petz/native-actor-storage.js';
+import {nativeGenomeValues}from'../../web/petz/native-genome-startup.js';
+import {createNativePetUtilitySprites}from'../../web/petz/native-pet-utility-sprites.js';
+import {nativePetzInfoTraits}from'../../web/petz/native-petz-info-storage.js';
 // Back Yard.env Area_BackYard: constructor 10001960, GetSprite 10003bb0, RealInitArea
 // 100029e0, SetAdjRegion 10002730, RunUpdate 10001b00, MakeHostCharacter 10003970,
 // PatchDownloadedScripts 100037a0.
@@ -46,6 +50,47 @@ test('GoalDistantDogBarking filter is routed and rejects cats and other events b
  const api=createNativeBackYardBehavior(world);assert.equal(api.filter(descriptor,pet,0,13,out,link,link),0);assert.ok(calls.includes(0x18c));
  adjective1=1;assert.equal(api.filter(descriptor,pet,0,12,out,link,link),0);assert.equal(out.field0,0);
  adjective1=0;assert.equal(createNativeGoalCandidateFilters(world).invoke(descriptor,table,0xc,pet,0,13,out,link,link),0);}); //the shared candidate dispatch routes slot 0xc here
+
+test('authored Back Yard distant-dog reaction uses the Confidence cutoff and clears stimulus links',()=>{
+ const {heap,world,module}=fixture(),allocate=world.allocateNativePetConstruction;
+ const pet=createNativeActorStorage(heap,allocate(0x4be4),'pet');
+ const personality=allocate(24),attitudes=allocate(16),values=allocate(4*32),traits=allocate(9*44);
+ Object.assign(pet.execution,{field0:{address:0x5b88c0},field4900:-1,field3ac8:1,
+  field3d44:personality,field4b64:{field9b0:{field0:traits},field5bb84:attitudes}});
+ heap.writePointer(personality,0x14,pet);
+ heap.writePointer(attitudes,4,values);
+ const physiology=nativePetzInfoTraits(traits);
+ for(const [index,value] of [[0,21],[1,21],[3,49],[8,12]]){
+  Object.assign(physiology[index],{field0:{address:0x5a95bc},field4:value});
+ }
+ const confidence=nativeGenomeValues(values,32)[3];
+ Object.assign(confidence,{field0:0x5b68a0,field8:0,fieldc:100,flag10:1,flag11:0,flag12:0,field14:0,field18:60,field1c:0});
+
+ const distantDog=createNativePetUtilitySprites(pet,world).construct(allocate(0x3c6c),1);
+ heap.bytes(distantDog,0x3696,11).set(new TextEncoder().encode('DistantDog\0'));
+ const head=distantDog.execution.field3c60;
+ Object.assign(world,{global66acf8:null,getShlGlobals:()=>({flag2b:0,field30:1}),
+  resolveReferenceLinkHead:(actor,offset)=>actor.execution[`field${offset.toString(16)}`],
+  getNativePersonalityTraitScoringStackBytes:n=>new Uint8Array(n)});
+
+ const table=nativeBackYardBehaviorTable(module),descriptor={field0:table,flag19:0,flag1a:0,flag1b:0};
+ const api=createNativeGoalCandidateFilters(world),links=createNativeReferenceLink(world);
+ for(const [trait,roll,score] of [[75,null,0],[90,90,0],[90,89,87]]){
+  const first=constructNativeSpriteReference({}),second=constructNativeSpriteReference({});
+  links.assign(first,distantDog);links.assign(second,distantDog);
+  confidence.field4=trait;
+  let draws=0;
+  world.nextRandom=()=>{assert.notEqual(roll,null);draws++;return roll<<2;};
+  const out={field0:0};
+  assert.equal(api.invoke(descriptor,table,0xc,pet,0,13,out,first,second),score);
+  assert.equal(draws,roll===null?0:1);
+  assert.equal(out.field0,98);
+  assert.equal(first.fieldc,null);assert.equal(second.fieldc,null);
+  assert.equal(head.field4,head);assert.equal(head.field8,head);
+  assert.deepEqual(heap.stackDiagnostics(),{frames:0,bytes:0});
+ }
+});
+
 import {createNativeAreaHeadDeletion}from'../../web/petz/native-area-head-deletion.js';
 import {NATIVE_REFERENCE_LINK_BASE_VTABLE}from'../../web/petz/native-reference-link.js';
 // Back Yard.env deleting head 100043a0 -> 10001a70: 10001ab0 unlinks the host link (+cb8),

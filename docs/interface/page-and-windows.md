@@ -306,10 +306,9 @@ development-status sentence.
 
 ### The game chooser
 
-A port addition, off by default: a deployment that sets
-[`PETZ_GAME_CHOOSER=true`](../setup/deployment-settings.md#game-chooser) serves a
-chooser at `/games/`. Petz 5 stays at `/` either way. Without the setting the
-page does not exist.
+The game chooser is available at `/games/` when
+[`PETZ_GAME_CHOOSER`](../setup/deployment-settings.md#game-chooser) is on, as it is by default.
+Petz 5 is at `/petz/` even with the chooser turned off.
 
 The chooser (`web/games/index.html`, `chooser.css`, `chooser.js`) shows the heading
 "Choose a game" and one tile per game on a dark teal page: a cream square with
@@ -330,8 +329,8 @@ yellow exclamation mark, drawn pixel for pixel).
 - Its three texts are keys of the [catalog](../formats/localization.md)
   (`chooser.title`, `chooser.game.petz5`, `chooser.game.oddballz`), put in by
   the script; the HTML carries the same English for a browser without script.
-- The Petz 5 tile leads to `/`. A query given to the chooser's address goes
-  with it (`/games/?runtime=main` leads to `/?runtime=main`).
+- The Petz 5 tile leads to `/petz/` and carries the chooser's query.
+  `/games/?runtime=main` leads to `/petz/?runtime=main`.
 
 Petz 5 links to the chooser in one place: the **Games** button of its
 [Welcome page](../petz/interface/intro-pages.md), which exists only with the setting on. The

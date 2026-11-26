@@ -2,8 +2,31 @@ import {clearOddballzScript,ODDBALLZ_OPCODES as OP,playOddballzAction,playOddbal
 import {oddballzLollipopDistance,alignOddballzLollipop,aimOddballzLollipopAtHand,poseOddballzSucklingLollipop} from './lollipop-geometry.js';
 import {queueOddballzEvent} from './states.js';
 import {requestOddballzCatAttachment} from './cat-attachment.js';
+import {oddballzCanLickLocopop} from './toy-copies.js';
+import {oddballzUnits} from './units.js';
 
 const roll=(w,modulus)=>(w.random.next()<<16>>16)%modulus;
+
+// An approaching Cat can raise the toy without owning its use. Lower the
+// actual sprite it raised once no other Cat is approaching or licking it.
+export function presentOddballzLocopop(w,lolly){
+ const {cat}=w,previous=cat.presentedLocopop;
+ if(previous===lolly)return;
+ cat.presentedLocopop=lolly;
+ const others=oddballzUnits(w).filter(unit=>unit.cat!==cat);
+ if(previous){
+  if(!others.some(unit=>unit.cat.lickingLocopop===previous))previous.model.drawOmitted.fill(0,2,9);
+  if(!others.some(unit=>unit.cat.presentedLocopop===previous||unit.cat.lickingLocopop===previous))previous.z=0;
+ }
+ if(lolly&&!others.some(unit=>unit.cat.lickingLocopop===lolly))lolly.z=5000;
+}
+
+function beginLocopopLick(w,lolly){
+ if(!oddballzCanLickLocopop(w,lolly))return false;
+ w.cat.lickingLocopop=lolly;
+ presentOddballzLocopop(w,lolly);
+ return true;
+}
 
 // 1190:073f/1087 call Cat +d4 (1068:4b28) with the Lollipop and ball 65, or
 // with type zero on leaving: the mouth takes the toy in 1068:437d, through
@@ -51,11 +74,12 @@ export function applyOddballzSucklingCue(w){
 
 // 1190:1087, Cat +4ac, local 43 (sucklingUser).
 export function stepOddballzSucklingUser(w,enter,leave,changeLocal,changeGlobal){
- const {cat}=w,{sprite,body}=cat.being,lolly=w.resolveSprite(25);
+ const {cat}=w,{sprite,body}=cat.being,lolly=cat.lickingLocopop??w.resolveSprite(25);
  const push=(...words)=>pushOddballzScript(sprite,words,body);
  const action=id=>playOddballzAction(sprite,id,-1,body);
  const transition=()=>transitionOddballzScript(sprite,sprite.library.actions[116].start,body);
  if(enter){
+  if(!beginLocopopLick(w,lolly)){changeLocal(45);return;}
   cat.field93a3=0;
   mouthAttachment(w,lolly,true);
   push(OP.lookAtSprite,5);push(OP.setHeadTrackAcuteness,2);
@@ -63,14 +87,17 @@ export function stepOddballzSucklingUser(w,enter,leave,changeLocal,changeGlobal)
   saveCoat(w);
  }
  if(leave){
+  if(!cat.lickingLocopop)return;
   restoreCoat(w);
   if(cat.sm.next!==44&&!w.debugWord)queueOddballzEvent(cat,97);
   for(const i of [1,2])lolly.sprite.fudgers[i].reset();
   push(OP.resetFudger,76,OP.resetFudger,5);
   for(const i of [5,6,7])sprite.fudgers[i].reset();
   mouthAttachment(w,lolly,false);
+  if(cat.sm.next!==44)cat.lickingLocopop=null;
   return;
  }
+ if(lolly.holder!=null){changeGlobal(5);return;}
  const distance=oddballzLollipopDistance(w);
  if(distance>=101){
   clearOddballzScript(sprite,1,body);
@@ -103,12 +130,13 @@ export function stepOddballzSucklingUser(w,enter,leave,changeLocal,changeGlobal)
 // 1190:073f, Cat +4b0, local 44 (sucklingSelf). Entry checks the
 // Cat's own type and holder. The regular tick checks the Lollipop's holder.
 export function stepOddballzSucklingSelf(w,enter,leave,changeLocal,changeGlobal){
- const {cat}=w,{sprite,body}=cat.being,lolly=w.resolveSprite(25);
+ const {cat}=w,{sprite,body}=cat.being,lolly=cat.lickingLocopop??w.resolveSprite(25);
  const push=(...words)=>pushOddballzScript(sprite,words,body);
  const onShelf=owner=>owner.holder!=null&&(owner.holder===w.resolveSprite(1)||owner.holder===w.resolveSprite(3));
  if(enter){
   cat.field94cd=1;
   if(cat.type===1||onShelf(w.resolveSprite(cat.type))){changeGlobal(5);return;}
+  if(!beginLocopopLick(w,lolly)){changeLocal(45);return;}
   mouthAttachment(w,lolly,true);push(OP.lookFoward);
   const count=roll(w,40)+20;
   for(let i=0;i<count;i++){
@@ -119,14 +147,17 @@ export function stepOddballzSucklingSelf(w,enter,leave,changeLocal,changeGlobal)
   saveCoat(w);
  }
  if(leave){
+  if(!cat.lickingLocopop)return;
   restoreCoat(w);
   if(!w.debugWord)queueOddballzEvent(cat,97);
   for(const i of [1,2])lolly.sprite.fudgers[i].reset();
-  mouthAttachment(w,lolly,false);return;
+  mouthAttachment(w,lolly,false);
+  if(cat.sm.next!==43)cat.lickingLocopop=null;
+  return;
  }
+ if(lolly.holder!=null){clearOddballzScript(sprite,1,body);changeGlobal(5);return;}
  if(lolly.held){clearOddballzScript(sprite,1,body);changeLocal(43);return;}
  alignOddballzLollipop(w,cat.field94cd?55:65);poseOddballzSucklingLollipop(w);
- if(onShelf(w.resolveSprite(25))){clearOddballzScript(sprite,1,body);changeGlobal(5);return;}
  const result=stepOddballzScript(sprite,body);w.afterScript();
  if(sprite.cues&16)sucklingSound(w);
  if(sprite.cues&32)applyOddballzSucklingCue(w);

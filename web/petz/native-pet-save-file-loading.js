@@ -25,7 +25,9 @@ export function createNativePetSaveFileLoading(world){
   const h=nativeRuntimeMemoryFor(info);if(!h)fail('shared PetzInfo');const bytes=call('getNativePetSaveStackBytes',0x390);if(!(bytes instanceof Uint8Array)||bytes.length!==0x390)fail('exact automatic bytes');const scratch=h.registerStackStorage(bytes);let input,retiring=false;
   const close=()=>{retiring=true;call('destroyNativePetSaveFileInput',input);h.releaseStackStorage(scratch);};
   try{
-   const protection=call('getNativePetSaveFileOpenProtection'),resolved=createNativeModuleLoading(world).resolve(path,null);
+   const protection=call('getNativePetSaveFileOpenProtection');
+   const reopenBuffer=world.getBrowserPetReopenPathBuffer===undefined?null:call('getBrowserPetReopenPathBuffer');
+   const resolved=createNativeModuleLoading(world).resolve(path,reopenBuffer);
    input=call('constructNativePetSaveFileInput',resolved,0xa1,protection,1);
    let valid=false;
    if(input.fileDescriptor===-1){if(!(Number(screensaver().flag10)&255))yield* report(6,path);}

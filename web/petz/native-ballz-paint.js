@@ -20,6 +20,7 @@ export function writeNativePaintOffsets(data,radius,round){
 //458b70..458df5, PaintBall prepare474640..4748c8, placement4748d0..474b30,
 //and draw474b30..474b6e. Paint lists traverse backwards and reload their model.
 export function createNativeBallzPaint(world){
+ let surfaceCircle,lineDrawing;
  const fail=n=>{throw new Error(`Native Ballz paint requires ${n}.`);};
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const r=world[name].call(world,...args);if(r?.then)fail(`synchronous ${name}`);return r;};
  const bytes=p=>{const h=nativeRuntimeMemoryFor(p);if(!h)fail('shared storage');return h.bytes(p);};
@@ -63,7 +64,7 @@ export function createNativeBallzPaint(world){
   if(!place(paint,point,view(parentPen,0x20,16)))return;
   const heap=nativeRuntimeMemoryFor(paint);heap.writePointer(paint,0x88,parentPen);
   const pen=view(paint,0x4c,64,[0x10,0x30,0x3c]);
-  if(world.drawNativeSurfaceCircle467500===undefined)createNativeSurfaceCircle(world).draw(destination,pen);else call('drawNativeSurfaceCircle467500',destination,pen);
+  if(world.drawNativeSurfaceCircle467500===undefined)(surfaceCircle??=createNativeSurfaceCircle(world)).draw(destination,pen);else call('drawNativeSurfaceCircle467500',destination,pen);
   heap.writePointer(paint,0x88,null);
  }
  function draw(actor,ballz,destination,index,parentPen,state,frame){
@@ -96,7 +97,7 @@ export function createNativeBallzPaint(world){
      const texture=ptr(textures,textureIndex*4);
      if(nil(texture)||color<10||color>=150){pen.field10=null;pen.field14=0;pen.flag18=0;}
      else{
-      createNativeBallzLineDrawing(world).recolor(texture,color);pen.field10=texture;
+      (lineDrawing??=createNativeBallzLineDrawing(world)).recolor(texture,color);pen.field10=texture;
       let band=Math.imul((i(texture,0x140)+1)|0,10);if(i(texture,0x120)<0)band=(band-10)|0;pen.field14=band;pen.flag18=Number(i(texture,0x120)>=0);
       if(!nil(ptr(parentPen,0x30))&&!nil(pen.field30)){const angles=view(pen.field30,0,8),base=0x10e8+index*52;angles.field0=(angles.field0+i(ballz,base))|0;angles.field4=(angles.field4+i(ballz,base+4))|0;}
      }

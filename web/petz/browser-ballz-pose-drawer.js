@@ -29,7 +29,14 @@ export function createBrowserBallzPoseDrawer({toGame,toPage,now=()=>performance.
  // message. The currently running phase, if any, still owns its share of left.
  function detach(id,p){
   let done=p.learning;
-  if(p.queued){
+  if(p.queued&&p.queued===queue.length){
+   // All waiting phases belong to this pet's superseded job. A draw already
+   // running still owns its share until finish returns its buffer.
+   const job=queue[0].job;
+   job.left-=p.queued;
+   if(job.left===0&&!job.recycled)done=job;
+   queue.length=0;p.queued=0;
+  }else if(p.queued){
    let write=0;
    for(let read=0;read<queue.length;read++){
     const task=queue[read];
@@ -41,7 +48,11 @@ export function createBrowserBallzPoseDrawer({toGame,toPage,now=()=>performance.
   p.learning=null;
   return done;
  }
- function learn(p,learned){p.replica.learn(learned);p.have=[Math.max(p.have[0],learned.upTo[0]),Math.max(p.have[1],learned.upTo[1])];}
+ function learn(p,learned){
+  p.replica.learn(learned);
+  const copies=Math.max(p.have[0],learned.upTo[0]),names=Math.max(p.have[1],learned.upTo[1]);
+  p.have[0]=copies;p.have[1]=names;
+ }
  // Draws for the game's answers until the draw completes or misses nothing new.
  function study(id,p,job,missed=null){
   try{
@@ -128,11 +139,12 @@ export function createBrowserBallzPoseDrawer({toGame,toPage,now=()=>performance.
    p.queued=job.left;
    if(job.verify)queue.push({job,t:1,verify:true,rank:-1,order:order++});
    for(let rank=0;rank<count;rank++)queue.push({job,t:phases[rank],verify:false,rank,order:order++});
-   if(!job.left)recycle(job);
+   if(!job.left){recycle(job);return;}
    if(!pumping){pumping=true;defer(pump);}
   }else if(message.k==='answer'){
    const p=pets.get(message.pet);if(!p)return;
-   const news=(message.added?.length??0)+(message.named?.filter(item=>!item.retry).length??0)+Object.keys(message.globals??{}).length;
+   const news=message.added?.length||message.named?.some(item=>!item.retry)||
+    (message.globals&&Object.keys(message.globals).length);
    learn(p,message);
    const job=p.learning;if(!job)return;
    Object.assign(job.globals,message.globals);

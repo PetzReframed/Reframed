@@ -177,7 +177,10 @@ test('settle preserves the initial texture-node snapshot and exact late bytes ac
  const first=f.capture();f.source.sent(first);
  // The native draw has just built a variant that names another texture data allocation.
  f.memory.writePointer(a,0x154,variant);f.memory.writePointer(variant,0x18,b);f.memory.writePointer(b,0x14c,leaf);a[0x180]=173;b[0x180]=91;
+ const prior=first.learned,priorCopies=prior.added.slice(),priorNames=prior.named.slice();
  f.source.settle(first);
+ assert.notEqual(first.learned.added,prior.added);assert.notEqual(first.learned.named,prior.named);
+ assert.deepEqual(prior.added,priorCopies);assert.deepEqual(prior.named,priorNames);
  const newNames=first.learned.named,variantName=newNames.find(item=>item.token===variantToken),bName=newNames.find(item=>item.token===bToken);
  assert.ok(variantName);assert.ok(bName);assert.equal(newNames.some(item=>item.token===leafToken),false,'newly appended texture data is not traversed in the current settle');
  assert.deepEqual(first.learned.added.map(item=>[item.id,item.kind]),[[variantName.node,'heap'],[bName.node,'textureData']]);
@@ -255,8 +258,10 @@ test('expiry removes only the expired actor source and leaves fresh registration
  const f=fixture(),{part:first,index}=indexedCapture(f),other={},second=f.source.capture(other,f.ballz,f.destination),old=index.get(f.actor),fresh=index.get(other);
  // Eligibility is deterministic; the sweep still executes its actual 64-call cadence.
  old.seen=-Infinity;fresh.seen=Infinity;
- for(let i=0;i<63;i++)assert.deepEqual(f.source.expired(),[]);
+ for(let i=0;i<62;i++)assert.equal(f.source.expired(null),null);
+ assert.deepEqual(f.source.expired(),[]);
  assert.deepEqual(f.source.expired(),[first.pet]);assert.equal(index.has(f.actor),false,'expiry releases the source index root even while the actor stays live');
+ for(let i=0;i<64;i++)assert.equal(f.source.expired(null),null);
  assert.equal(f.source.stats(f.actor),null);assert.equal(index.get(other),fresh);assert.equal(f.source.stats(other).id,second.pet);
  assert.equal(f.source.answer(first.pet,{tokens:[]}),null);assert.equal(f.source.reset(first.pet),undefined);assert.equal(index.get(other),fresh);
  const again=f.capture();assert.ok(again.pet>second.pet);assert.equal(again.sequence,1);assert.equal(f.source.petId(f.actor,f.ballz),again.pet);

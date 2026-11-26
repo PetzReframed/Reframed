@@ -7,6 +7,14 @@ delivery contract and runtime integration to the priority queue, the quality-of-
 Mods catalog. Oddballz's remaining work is tracked milestone by milestone in
 [Oddballz: state of the work and verification limits](../oddballz/milestones-and-limits.md#milestones).
 
+The [Babyz integration plan](babyz.md) tracks the proposed third game from its first Nursery scene through deployment.
+
+## Current verification priority
+
+Run the Petz and Oddballz regression tests on GitHub-hosted pull requests from a clean checkout. Use repository-authored fixtures for repeatable gameplay, file-format and rendering checks. Developers can supply their own installations for exact retail comparisons.
+
+Prioritize Petz save compatibility and Oddballz egg interactions. For Petz, exercise save import, edits and reload through the normal readers and writers. For Oddballz, verify pickup, release and hatching through the normal playpen input path. Track remaining install-dependent tests and unexpected skips using the [fixture migration plan](../testing/fixture-migration.md). Continue to verify rendering improvements against pixel output and measured work per frame.
+
 ## Delivery contract
 
 Reframed targets the complete Petz 5 game in a browser: personality and
@@ -604,6 +612,8 @@ Errors the game recovers from open the crash window's calm form
 it: the Help viewer's picture whose JPEG XL package does not rebuild it.
 
 ### Display and accessibility
+
+[Extended Petz rooms for 1080p monitors](extended-rooms.md) covers offline AI artwork, playable room geometry, desktop defaults and per-room acceptance.
 
 [Small-screen viewport fitting and dialog coordinate mapping](../petz/interface/touch-and-phone.md#small-screen-game-layout)
 are implemented, together with readable mobile General Options, Petz Profile,

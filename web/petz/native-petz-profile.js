@@ -1,7 +1,7 @@
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {nativePetzInfoTraits} from './native-petz-info-storage.js';
 import {createNativePetIdentityInfo} from './native-pet-identity-info.js';
-import {createNativeCasePetPopup} from './native-case-pet-popup.js';
+import {createNativeCasePetPopup,nativePetPopupLabelCapacity} from './native-case-pet-popup.js';
 import {createNativeCaseIconCache} from './native-case-icon-cache.js';
 import {createNativeIntroDialog} from './native-intro-dialog.js';
 import {createNativeApplicationHelp} from './native-application-help.js';
@@ -131,7 +131,14 @@ export function createNativePetzProfile(world){
   const years=age(pet);let category=2; //4db1a0, 4db1e0, 4db280, 4db340
   if(years>=0&&years<=5)category=0;else if(years>=6&&years<=11)category=1;else if(years>=12&&years<=29)category=2;else if(years>29)category=3;
   strcpy(text(0x114),text(0x4c+category*TEXT));
-  if(ancestry.flag30)strcpy(text(0x4c),loadInfo.subarray(0x330));else load(0x1be3,text(0x4c),TEXT);
+  let infoBreed=text(0x4c);
+  if(ancestry.flag30){
+   const listedBreed=loadInfo.subarray(0x330);
+   // Browser breed files may supply a listed name longer than this native
+   // 50-byte field. The details formatter can borrow the complete LoadInfo text.
+   if(world.browserFullPetLabels===true)infoBreed=listedBreed;
+   else strcpy(infoBreed,listedBreed);
+  }else load(0x1be3,infoBreed,TEXT);
   const female=pet.flag5bbb0!==0;
   load(female?0x1be4:0x1be5,text(0x7e),TEXT);load(adopted?0x1bdf:0x1be0,text(0xb0),TEXT);load(female?0x1be1:0x1be2,text(0x146),TEXT);load(pet.flag5bbb1!==0?0x1be6:0x1be7,text(0x178),TEXT);
   if(female&&!((data.getUint32(0x314,true)>>>3)&1)){load(0x1be8,text(0x1aa),TEXT);load(nil(pet.field5bb90)?0x1be7:0x1be6,text(0x1dc),TEXT);}
@@ -143,7 +150,7 @@ export function createNativePetzProfile(world){
   load(0x1bdd,frame(0x280,0x200),0x200);
   const games=new DataView(pet.field5bc44.buffer,pet.field5bc44.byteOffset,40),scores=Array.from({length:10},(_,i)=>games.getInt32(i*4,true));
   const out=frame(0x680,0x8000);
-  call('sprintf',out,frame(0x280,0x200),identity.getText(pet.field5bbb8),text(0x4c),text(0x7e),text(0xb0),text(0xe2),text(0x114),text(0x146),text(0x178),frame(0x480,0x200),text(0x1aa),text(0x1dc),text(0x20e),...scores);
+  call('sprintf',out,frame(0x280,0x200),identity.getText(pet.field5bbb8),infoBreed,text(0x7e),text(0xb0),text(0xe2),text(0x114),text(0x146),text(0x178),frame(0x480,0x200),text(0x1aa),text(0x1dc),text(0x20e),...scores);
   load(0x1be9,frame(0x280,0x200),0x200);
   // 414a6f..414b34: each history text is appended while the three lengths stay
   // below 0x7fff, otherwise the "too much text" notice; the loop never stops early.
@@ -157,7 +164,7 @@ export function createNativePetzProfile(world){
  }
  function paint(h,frame){
   const ps=frame(0x240,64);call('beginPaint',h,ps);const picture=heap().readPointer(info(global('global658a94')),0x1404);
-  if(!nil(picture)){const bitmap=heap().readPointer(picture,0);(world.nativeAdoptionDialogGdi??fail('nativeAdoptionDialogGdi')).drawBitmap(bitmap,h,heap().readPointer(ps,0),0x49e,0,0);} //XDib::GetBitmap, 41a0a0
+  if(!nil(picture)){const bitmap=heap().readPointer(picture,0);(world.nativeAdoptionDialogGdi??fail('nativeAdoptionDialogGdi')).drawBitmap(bitmap,h,heap().readPointer(ps,0),0x49e,0,0,true);} //XDib::GetBitmap, 41a0a0
   call('endPaint',h,ps);return 1;
  }
  // 401220 (no texts) and 401430 (two texts, 0x3ff each): inside DoWM_TIMER
@@ -215,6 +222,39 @@ export function createNativePetzProfile(world){
  function monitorResume(changed){const w=world.global6597e4;if(!nil(w)){if(changed)w.flag15=1;call('setEvent',w.field0);w.flag14=0;}}
  function* stackFrame(size,body){const memory=heap(),raw=memory.registerStackStorage(new Uint8Array(size));try{const result=yield* body(raw);memory.releaseStackStorage(raw);return result;}catch(e){if(Number.isInteger(e?.nativeCode))memory.releaseStackStorage(raw);throw e;}}
  const save=(index,pet)=>{const descriptor=nativeLoadInfoRows(global('global66aa00'))[index];return world.saveNativeAdoptedPet4d9d20===undefined?createNativePetSaveCoordinator(world).save(descriptor,pet,1):call('saveNativeAdoptedPet4d9d20',descriptor,pet,1);};
+ // The browser publishes the replacement bytes and filename together. Retain
+ // the current identity allocations until commit so cancellation can restore
+ // their exact pointers without allocating replacement text.
+ function* replaceSavedPet(index,source,owner){
+  const descriptor=nativeLoadInfoRows(global('global66aa00'))[index],name=global('global658e10');
+  const nameBytes=row(index).subarray(2,0x102),previousName=nameBytes.slice();
+  const pet=info(index),petOwner=pet.field5bbb8,ancestry=pet.field5bbb4,shellOwner=shellText(0x240);
+  if(length(owner)>=shellOwner.length)fail('bounded native string copy');
+  const previousOwner={field4:petOwner.field4,field8:petOwner.field8};
+  const previousAncestry={field8:ancestry.field8,field10:ancestry.field10};
+  const nextOwner={field4:null,field8:0},nextAncestry={field8:null,field10:null};
+  let edited=false,committed=false;
+  try{
+   identity.adoptText(nextOwner,owner,-1);
+   identity.setAncestryName(nextAncestry,name);
+   identity.setAncestryAdopter(nextAncestry,owner);
+   edited=true;monitorSuspend();
+   strcpy(nameBytes,name);
+   petOwner.field4=nextOwner.field4;petOwner.field8=nextOwner.field8;
+   ancestry.field8=nextAncestry.field8;ancestry.field10=nextAncestry.field10;
+   committed=yield* createNativePetSaveCoordinator(world).save(descriptor,pet,1,source);
+   if(committed)strcpy(shellOwner,owner);
+  }finally{
+   if(edited&&!committed){
+    nameBytes.set(previousName);
+    petOwner.field4=previousOwner.field4;petOwner.field8=previousOwner.field8;
+    ancestry.field8=previousAncestry.field8;ancestry.field10=previousAncestry.field10;
+   }
+   const replacedOwner=committed?previousOwner:nextOwner,replacedAncestry=committed?previousAncestry:nextAncestry;
+   for(const allocation of[replacedOwner.field4,replacedAncestry.field8,replacedAncestry.field10])if(!nil(allocation))call('freeNativePetConstruction',allocation);
+   if(edited)monitorResume(committed);
+  }
+ }
  // 40fc30 DoRenamePetDialog: name 658e10, breed 659104 and owner 659424 (else
  // Shell +240) seed dialog 160 (40ea70, param 2 for a female); 658f24 lets the
  // duplicate check skip this pet. OK deletes "%s\Adopted Petz\%s.pet" of the
@@ -225,18 +265,26 @@ export function createNativePetzProfile(world){
   strcpy(global('global658e10'),row(index).subarray(2));strcpy(global('global659104'),displayName(index));
   const owner=global('global659424');strcpy(owner,identity.getText(info(index).field5bbb8));if(length(owner)===0)strcpy(owner,shellText(0x240));
   const param=info(index).flag5bbb0?2:0;{const o=call('getPetLifecycleGlobals');o.field34=(o.field34+1)|0;}
-  const result=yield Object.freeze({kind:'dialog',module:shell().field518,id:0xa0,parent:shell().field540,procedure:NATIVE_ADOPTION_DIALOGS.name,param});
-  if(!Number.isInteger(result))fail('DialogBoxParamA integer result');
-  if(result!==0)yield* stackFrame(0x100,function*(raw){
-   const path=heap().bytes(raw,0,0x100);call('sprintf',path,ansi('%s\\Adopted Petz\\%s.pet'),shell().field38,row(index).subarray(2));
-   strcpy(row(index).subarray(2),global('global658e10'));
-   const pet=info(index);identity.adoptText(pet.field5bbb8,owner,-1);identity.setAncestryName(pet.field5bbb4,global('global658e10'));identity.setAncestryAdopter(pet.field5bbb4,owner);strcpy(shellText(0x240),owner);
-   monitorSuspend();
-   yield* resolveNativeTaskResultTask(call(world.deleteNativePetFileTask===undefined?'deleteFileA':'deleteNativePetFileTask',path));
-   yield* resolveNativeTaskResultTask(save(index,info(index)));
-   monitorResume(true);
-  });
-  {const s=shell();s.field550=(s.field550-1)|0;}
+  try{
+   const result=yield Object.freeze({kind:'dialog',module:shell().field518,id:0xa0,parent:shell().field540,procedure:NATIVE_ADOPTION_DIALOGS.name,param});
+   if(!Number.isInteger(result))fail('DialogBoxParamA integer result');
+   if(result===0)return;
+   if(world.nativePetRenameAtomic===true){
+    const root=bytes(shell().field38),previous=row(index).subarray(2,0x102);
+    const oldPath=String.fromCharCode(...root.subarray(0,length(root)))+'\\Adopted Petz\\'+String.fromCharCode(...previous.subarray(0,length(previous)))+'.pet';
+    yield* replaceSavedPet(index,oldPath,owner);
+    return;
+   }
+   yield* stackFrame(0x100,function*(raw){
+    const path=heap().bytes(raw,0,0x100);call('sprintf',path,ansi('%s\\Adopted Petz\\%s.pet'),shell().field38,row(index).subarray(2));
+    strcpy(row(index).subarray(2),global('global658e10'));
+    const pet=info(index);identity.adoptText(pet.field5bbb8,owner,-1);identity.setAncestryName(pet.field5bbb4,global('global658e10'));identity.setAncestryAdopter(pet.field5bbb4,owner);strcpy(shellText(0x240),owner);
+    monitorSuspend();
+    yield* resolveNativeTaskResultTask(call(world.deleteNativePetFileTask===undefined?'deleteFileA':'deleteNativePetFileTask',path));
+    yield* resolveNativeTaskResultTask(save(index,info(index)));
+    monitorResume(true);
+   });
+  }finally{const s=shell();s.field550=(s.field550-1)|0;}
  }
  // 40ce00 DoRestorePetColor.
  function restore(index){if(world.restoreNativePetColor40ce00===undefined)createNativePetColorRestore(world).restore(index);else call('restoreNativePetColor40ce00',index);}
@@ -371,7 +419,8 @@ export function createNativePetzProfile(world){
  // LoadInfo id, picture (+1404) and species icon (4d70a0); item data 4, +1 for a
  // runaway (4db3b0), +2 for a female. Frame 0x170: row +0, format +3c, text +70.
  function pickMenu(button){
-  const memory=heap(),raw=memory.registerStackStorage(new Uint8Array(0x170)),format=memory.bytes(raw,0x3c,0x34),text=memory.bytes(raw,0x70,0x100),popup=createNativeCasePetPopup(world);
+  const labelCapacity=nativePetPopupLabelCapacity(world);
+  const memory=heap(),raw=memory.registerStackStorage(new Uint8Array(0x70+labelCapacity)),format=memory.bytes(raw,0x3c,0x34),text=memory.bytes(raw,0x70,labelCapacity),popup=createNativeCasePetPopup(world);
   try{
    const menu=newMenu();memory.bytes(raw,0,0x2c).fill(0);load(0x1b59,format,0x32);
    for(let i=0;i<global('global66aa04');i++){

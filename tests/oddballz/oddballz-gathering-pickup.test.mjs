@@ -71,6 +71,32 @@ test('Gathering pickup attaches the toy on cue two and preserves it across fling
  for(const next of [74,24]){f.cat.sm.next=next;f.step(false,true);assert.equal(f.cat.attachedType,20);}
  f.toy.held=1;f.step(false,true);assert.equal(f.cat.attachedType,0);
 });
+
+test('a Fetch pickup follows the ridden Seismo-Ball until that copy is free',()=>{
+ for(const occupied of [true,false]){
+  const f=fixture(30),ball=createOddballzSprite(17),resolve=f.w.resolveSprite;
+  f.w.resolveSprite=type=>type===17?ball:resolve(type);
+  f.w.units=[f.w,{cat:{ridingToy:occupied?ball:createOddballzSprite(17)}}];
+  f.cat.field9503=f.cat.targetType=17;f.cat.field94df=0;
+  pushOddballzScript(f.sprite,[OP.cueCode,2,30,31],f.body);
+  for(let i=0;i<4&&!f.changes.length;i++)f.step();
+  assert.deepEqual(f.changes,[['local',24]]);
+  assert.deepEqual([f.cat.targetType,f.cat.attachedType,ball.field5f],occupied?[17,0,0]:[5,17,1]);
+ }
+});
+
+test('a Fetch pickup retries an occupied Atomic Ball and carries a separate copy',()=>{
+ for(const occupied of [true,false]){
+  const f=fixture(30),ball=createOddballzSprite(19),resolve=f.w.resolveSprite;
+  f.w.resolveSprite=type=>type===19?ball:resolve(type);
+  f.w.units=[f.w,{cat:{attachedType:19,attachedSprite:occupied?ball:createOddballzSprite(19)}}];
+  f.cat.field9503=f.cat.targetType=19;f.cat.field94df=0;
+  pushOddballzScript(f.sprite,[OP.cueCode,2,30,31],f.body);
+  for(let i=0;i<4&&!f.changes.length;i++)f.step();
+  assert.deepEqual(f.changes,[['local',24]]);
+  assert.deepEqual([f.cat.targetType,f.cat.attachedSprite===ball],occupied?[19,false]:[5,true]);
+ }
+});
 test('Gathering pickup uses the GS31 fling or the GS24 and GS32 recorded meeting point on script completion',()=>{
  for(const gs of [24,31,32]){
   const f=fixture(gs);f.step();

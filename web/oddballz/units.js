@@ -71,7 +71,7 @@ export function oddballzCreatureFor(w,toy){
  // An eye's creature, also while that creature is home in its egg and its unit not in play.
  if(toy?.eyeCat&&w.allUnits?.length>1){const unit=w.allUnits.find(made=>made.cat===toy.eyeCat);if(unit)return unit;}
  if(units.length===1||!toy)return units[0];
- for(const unit of units){const cat=unit.cat;if(oddballzHolds(cat,toy)||toy.holder===cat||toy.eyeCat===cat)return unit;}
+ for(const unit of units){const cat=unit.cat;if(oddballzHolds(cat,toy)||toy.holder===cat||toy.eyeCat===cat||cat.lickingLocopop===toy)return unit;}
  let best=units[0],least=Infinity;const at=toy.middle;
  if(at)for(const unit of units){
   const cat=unit.cat;if(!cat.shown)continue;

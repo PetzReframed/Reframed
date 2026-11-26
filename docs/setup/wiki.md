@@ -67,50 +67,11 @@ The output is deterministic: the same files give the same bytes, UTF-8 with LF l
 
 ## The workflow
 
-[wiki.yml](../../.github/workflows/wiki.yml) runs on a push to `main`, on every pull request and by hand. Its one job has
-read-only access to this repository's contents and a ten-minute limit. It checks out the docs folder and the
-converter without keeping the checkout's token (a sparse checkout: Git still lists the other files, so links to them
-are checked), runs the converter's tests, and builds the wiki into the runner's temporary folder with
-[build_wiki.py](../../.github/wiki/build_wiki.py). On the default branch, and never for a pull request, it then runs
-[publish.sh](../../.github/wiki/publish.sh); only that step receives the `WIKI_TOKEN` secret and the `WIKI_ENABLED` and
-`WIKI_REPOSITORY` variables. A newer run of the same branch cancels an older one, so the newest run publishes.
-
-`publish.sh` prints a notice and stops unless `WIKI_ENABLED` is `true`, so the workflow stays idle until the wiki
-exists; enabled without a token it fails. Otherwise it clones the wiki of `WIKI_REPOSITORY` (by default
-`PetzReframed/Reframed`) at depth 1, replaces every file except `.git` with the built pages and, when something
-changed, commits them as `github-actions[bot]` with the message `Publish docs <short commit>` and pushes to the
-wiki's own default branch. When nothing changed it prints a notice and stops. Any failure fails the job. The token
-reaches Git only as an HTTP header given to each command (`git -c http.https://github.com/.extraheader=...`), never in a
-URL, in `.git/config` or in the output, and the runner masks the header in the log.
+Pull requests, pushes to main and manual runs validate the converter and build the pages with read-only access. A separate publication job runs after validation on the default branch when the repository is public and its wiki is enabled. It builds the same revision and pushes the generated pages to the repository’s own wiki using the automatic GitHub Actions token with contents write permission. The game server needs no configuration for this. [Workflow](../../.github/workflows/wiki.yml) · [Publisher](../../.github/wiki/publish.sh)
 
 ## One-time set-up
 
-GitHub offers wikis of private repositories only on its paid plans, so on a free plan `Reframed` gets its wiki once it
-is public. Until the steps below are done, the workflow builds and tests the pages on every push and publishes nothing.
-
-1. In `Reframed`, under **Settings > General > Features**, turn on **Wikis** and tick **Restrict editing to
-   collaborators only**.
-2. On its **Wiki** tab, create one placeholder page with any text: a wiki's repository can be cloned only once its first
-   page exists. The first publication replaces the page.
-3. Create a token that can push to the wiki of `Reframed` ([the token](#the-token)).
-4. In `Reframed`, under **Settings > Secrets and variables > Actions**, add the secret `WIKI_TOKEN` with the token
-   and the variable `WIKI_ENABLED` with the value `true`. The variable `WIKI_REPOSITORY` is needed only to publish to
-   the wiki of another repository.
-5. Run the workflow by hand (**Actions > Wiki > Run workflow** on `main`). Its last step prints
-   `Published docs <short commit> to the wiki of PetzReframed/Reframed (<branch>).` Open the wiki and follow a few
-   links of Home, the sidebar and links with anchors.
-
-Setting `WIKI_ENABLED` to anything but `true` pauses publication.
-
-### The token
-
-The job keeps read-only permissions, so its own `GITHUB_TOKEN` does not publish; the push uses a token of an account
-with write access to `Reframed`. `publish.sh` sends it as the password of the user name
-`x-access-token`, as `actions/checkout` sends any token. A classic personal access token with the `repo` scope
-(`public_repo` once the repository is public) is the kind expected to reach a wiki. Whether a fine-grained personal
-access token or a GitHub App token can push to a wiki was not checked; the first run by hand shows whether the chosen
-token works, since a refused token fails the clone or the push. Give the token an expiry date and replace the secret
-before it expires.
+After making the repository public, enable Wikis in repository settings and restrict editing to collaborators. Create the first page in the Wiki tab to initialize its Git repository. Run **Actions → Wiki → Run workflow** on main, or let the next push publish. The generated pages replace the placeholder. Edit published content in the main repository’s docs folder.
 
 ## Running it locally
 
@@ -128,8 +89,4 @@ default branch.
 
 ## What is verified
 
-The converter's tests pass under Python 3.11 on Windows, and a local build of the docs folder wrote every page with no
-error, changing no line of a page outside its link destinations. The workflow has not run on GitHub in this repository
-and nothing has been published, because the wiki does not exist yet. Not verified: the workflow's run on GitHub,
-including the listing of the files its sparse checkout leaves out; how GitHub renders the generated links, anchors,
-sidebar and footer in a wiki; and which kinds of token can push to one.
+The November 26 main-branch run generated 427 pages and reported zero link errors. Publication was skipped while the wiki was disabled. The first live push and rendered links still need verification after initialization. [Build log](https://github.com/PetzReframed/Reframed/actions/runs/45778746942)

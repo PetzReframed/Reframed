@@ -122,6 +122,12 @@ function tickLooseCatTextTips(owner,world){
  owner.field807b=(owner.field807b+1)>>>0;owner.field807f=(owner.field807f+1)>>>0;
 }
 
+// Port addition: the shared tutorial follows the first creature out, else the first unit.
+function tutorialUnit(world){
+ const units=world.allUnits;
+ return units?.length>1?units.find(unit=>unit.cat.holder===null)??units[0]:world;
+}
+
 // 1140:2c7e..2e01, after +200. The four updates request repaints; the
 // text buffer is still displayed after the fourth. A browser repainting
 // the entire stage can omit the native dirty-region notification.
@@ -153,6 +159,11 @@ export function createOddballzTextTips(resources,context){
  owner.showEggTip=(world,selector)=>{
   if(s16(owner.field7f73)!==0)selectedEggTip(owner,world,selector);
  };
+ owner.beginEggTutorial=world=>{
+  if(tutorialUnit(world).cat!==world.cat)return;
+  owner.showEggTip(world,world.retail?0:1);
+  owner.field8077=0;
+ };
  owner.showTip=id=>{
   // 1140:2f6d. The disabled branch does not consult the resource module.
   if(s16(owner.field7f73)===0)return;
@@ -164,8 +175,7 @@ export function createOddballzTextTips(resources,context){
  };
  owner.tick=(world,invalidate)=>{
   if(s16(owner.field7f73)!==0){
-   // Port addition (units.js): with several creatures the tutorial follows the first one that is out, else the first.
-   const unit=world.allUnits?.length>1?world.allUnits.find(made=>made.cat.holder===null)??world.allUnits[0]:world;
+   const unit=tutorialUnit(world);
    if(unit.cat.holder!==null)tickOddballzHeldCatTextTips(owner);
    else tickLooseCatTextTips(owner,unit);
   }

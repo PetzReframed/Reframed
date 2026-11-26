@@ -38,6 +38,29 @@ class LegacyFilmstripTests(unittest.TestCase):
         self.assertEqual(frame["indices"], [3, 4, 5, 1, None, 2])
         self.assertEqual((frame["left"], frame["top"]), (-2, 3))
 
+    def test_authored_legacy_frames_match_independent_spr_art_including_shared_frames(self):
+        from tests.petz.test_assets_filmstrips import table
+        from tests.petz.test_assets_sprites import sequence, sprite
+
+        # Three FLH records name two distinct pixel blocks. Both blocks have
+        # padding at the end of each bottom-up FLM scanline.
+        header = table((3, 2, 0), (2, 2, 8), (3, 2, 0))
+        pixels = bytes([7, 0, 253, 91, 253, 255, 12, 92,
+                        253, 36, 93, 94, 21, 22, 95, 96])
+        # Author the Petz 5 SPR runs separately, top row first. The sequence
+        # directory puts the second image first, as the legacy audit matches art
+        # across formats independently of the named animation that uses it.
+        native = sprite(sequence(b"Small", 8, [(2, 2, 1, bytes([2, 21, 22, 0x81, 1, 36]))]),
+                        sequence(b"Wide", 8, [(3, 2, 1, bytes([0x81, 2, 255, 12, 2, 7, 0, 0x81]))]))
+        spr = decode_ui_sprite(native)
+        legacy = legacy_filmstrip_images(header, pixels)
+        def image(frame):
+            return frame["width"], frame["height"], frame["indices"]
+        wide = (3, 2, [None, 255, 12, 7, 0, None])
+        small = (2, 2, [21, 22, None, 36])
+        self.assertEqual([image(spr[k][0]) for k in spr], [small, wide])
+        self.assertEqual([image(f) for f in legacy], [image(spr[k][0]) for k in ("Wide", "Small", "Wide")])
+
     def test_legacy_pixels_match_independently_decoded_stock_spr(self):
         root = Path(__file__).resolve().parents[2]
         audit = root / "local/legacy-asset-compatibility.json"

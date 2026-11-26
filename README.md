@@ -6,6 +6,8 @@ choosing between them; more games of the same family, such as PF.Magic's Babyz, 
 player does runs in the browser: the server serves the games' files and, where a deployment turns them on, keeps
 crash reports and the pets Petz 5 players offer each other for adoption.
 
+[Play on the official Reframed site](https://reframed.petzonline.party/games) · [Join the Reframed Discord](https://discord.com/invite/6YS8SAqZsV)
+
 Development is ongoing; what works and what does not yet is in the
 [implementation status](docs/project/implementation-status.md).
 
@@ -37,9 +39,9 @@ cd Reframed
 python -m server.shared.server --port 8000
 ```
 
-Then open <http://127.0.0.1:8000/games/>, the game chooser, or a game's own address: Petz 5 is at `/` and Oddballz
-at `/oddballz/`. Petz 5's Welcome page has a Games button and the Oddballz page a Games link, both leading to the
-chooser. Oddballz needs its bundle built once: `python -m tools.oddballz.assets bundle --include-food`. The
+Open <http://127.0.0.1:8000/games/> to choose a game, or go directly to `/petz/` for Petz 5 or `/oddballz/` for Oddballz.
+Choose **Games** on either game's welcome screen to return to the chooser.
+Build the Oddballz bundle once with `python -m tools.oddballz.assets bundle --include-food`. The
 chooser and Oddballz are served while the deployment setting `PETZ_GAME_CHOOSER` is on, as it is by default; with it
 off, the site is Petz 5 alone ([game chooser](docs/setup/deployment-settings.md#game-chooser)).
 

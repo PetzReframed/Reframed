@@ -165,6 +165,30 @@ export async function openBrowserFileLibrary({ name = "petz-online.file-library.
     const record = await find(id, "readonly", (value, store, done) => done(value));
     return verifiedRecord(record, id, budget);
   }
+  async function importBlob(blob, name, keepSnapshot = false) {
+    const kind = kindForName(name);
+    if (!blob.size || blob.size > limitFor(kind)) {
+      throw new Error(`Browser file library ${kind} imports require a nonempty file of at most ${kind === "pet" ? 16 : 64} MiB.`);
+    }
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    inspect(bytes, kind);
+    const id = await digest(bytes);
+    const importedAt = new Date().toISOString();
+    const saved = await transaction("readwrite", (store, done, observe) => {
+      observe(store.get(id), existing => {
+        if (existing !== undefined) {
+          entryFor(existing);
+          done({ record: existing, duplicate: true });
+        } else {
+          const record = { id, name, kind, size: bytes.length, importedAt, blob: keepSnapshot ? blob : new Blob([bytes]) };
+          store.add(record);
+          done({ record, duplicate: false });
+        }
+      });
+    });
+    if (saved.duplicate) await verifiedRecord(saved.record, id);
+    return { entry: entryFor(saved.record), duplicate: saved.duplicate };
+  }
   return {
     async listFiles() {
       return transaction("readonly", (store, done, observe) => {
@@ -174,28 +198,12 @@ export async function openBrowserFileLibrary({ name = "petz-online.file-library.
     async importFile(file) {
       ready();
       if (!(file instanceof File)) throw new Error("Browser file library import requires a File.");
-      const kind = kindForName(file.name);
-      if (!file.size || file.size > limitFor(kind)) {
-        throw new Error(`Browser file library ${kind} imports require a nonempty file of at most ${kind === "pet" ? 16 : 64} MiB.`);
-      }
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      inspect(bytes, kind);
-      const id = await digest(bytes);
-      const name = file.name, importedAt = new Date().toISOString();
-      const saved = await transaction("readwrite", (store, done, observe) => {
-        observe(store.get(id), existing => {
-          if (existing !== undefined) {
-            entryFor(existing);
-            done({ record: existing, duplicate: true });
-          } else {
-            const record = { id, name, kind, size: bytes.length, importedAt, blob: new Blob([bytes]) };
-            store.add(record);
-            done({ record, duplicate: false });
-          }
-        });
-      });
-      if (saved.duplicate) await verifiedRecord(saved.record, id);
-      return { entry: entryFor(saved.record), duplicate: saved.duplicate };
+      return importBlob(file, file.name);
+    },
+    async importBytes(name, bytes) {
+      ready();
+      // Capture caller-owned bytes before awaiting verification, then persist that same snapshot.
+      return importBlob(new Blob([bytes]), name, true);
     },
     async getFile(id, {budget=null}={}) {
       const {entry, bytes} = await read(id, budget);

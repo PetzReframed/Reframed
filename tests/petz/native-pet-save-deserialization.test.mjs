@@ -1,40 +1,48 @@
 import {createNativePetzInfoWriting} from '../../web/petz/native-petz-info-writing.js';
-import {livedInPetBytes,LIVED_IN_PET_REQUIRED} from './native-lived-in-pet-fixture.js';
-import {BUILT_PETS} from './native-built-pet-fixture.js';
-import {LEGACY_NAMES} from './test-pets.js';
+import {createNativePetIdentityInfo} from '../../web/petz/native-pet-identity-info.js';
+import {createNativeAncestryParentAdoption} from '../../web/petz/native-ancestry-parent-adoption.js';
+import {LEGACY_NAMES,TEST_PETS} from './test-pets.js';
+import {authoredCurrentSave,authoredThumbnail,installAuthoredBitmapPlatform,installBitmapPlatform,
+ retireSaveInfo,setupAuthoredSave,setupNativeSave} from './native-authored-save-fixture.mjs';
 import {tmpdir} from 'node:os';import {join} from 'node:path';
-import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
 import {createNativePetRegistry} from '../../web/petz/native-pet-registry.js';
 import {copyNativeLoadInfoBytes} from '../../web/petz/native-breed-load-info.js';
 import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
-// A test that reaches the original program (installOriginalBitmapPlatform) without PETZ_GAME_DIR is skipped with this sentence.
 const NEEDS_GAME='Set PETZ_GAME_DIR for original evidence';
-const test=(name,...rest)=>{const run=rest.pop();return nodeTest(name,...rest,async context=>{try{await run(context);}catch(error){if(error?.message!==NEEDS_GAME&&error?.message!==LIVED_IN_PET_REQUIRED)throw error;context.skip(error.message);}});};
+const test=(name,run)=>nodeTest(name,async context=>{
+ try{
+  const prerequisite=await loadOriginal();
+  if(prerequisite){context.skip(prerequisite);return;}
+  await run(context);
+ }catch(error){if(error?.message!==NEEDS_GAME)throw error;context.skip(error.message);}
+});
 import fs from 'node:fs';
-import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
-import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
-import {nativePetSaveOutputHostServices} from '../../web/petz/native-pet-save-output.js';
-import {createNativeLnzSaveStreamPlatform} from '../../web/petz/native-lnz-save-stream-platform.js';
-import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
+import {createNativePetSaveInput} from '../../web/petz/native-pet-save-input.js';
 // The saved pet these tests read is the test male cat after it has lived with the female cat (an event history
-// record, an association table: native-lived-in-pet-fixture.js), also written to a file of its name for the tests
-// that open it by path. A test that needs it is skipped where it cannot be made (LIVED_IN_PET_REQUIRED).
-const LIVED=await livedInPetBytes(),NAME=BUILT_PETS.maleCat.name,FILE=NAME+'.pet',PET_ID=LIVED?LIVED[0]|LIVED[1]<<8:null;
-const LIVED_PATH=LIVED?join(fs.mkdtempSync(join(tmpdir(),'lived-in-')),FILE):null;if(LIVED)fs.writeFileSync(LIVED_PATH,LIVED);
-const original=()=>{if(!LIVED)throw Error(LIVED_IN_PET_REQUIRED);return LIVED.slice();};
+// record, an association table: native-lived-in-pet-fixture.js). Build it only when a comparison runs.
+const NAME=TEST_PETS.maleCat.name,FILE=NAME+'.pet';
+let originalLoad,lived,livedDirectory,livedPath,petId;
+function loadOriginal(){
+ return originalLoad??=import('./native-lived-in-pet-fixture.js').then(async ({livedInPetBytes,LIVED_IN_PET_REQUIRED})=>{
+  try{lived=await livedInPetBytes();}
+  catch(error){if(error?.message!==LIVED_IN_PET_REQUIRED)throw error;return LIVED_IN_PET_REQUIRED;}
+  if(!lived)return LIVED_IN_PET_REQUIRED;
+  petId=new DataView(lived.buffer,lived.byteOffset,lived.byteLength).getInt16(0,true);
+  livedDirectory=fs.mkdtempSync(join(tmpdir(),'lived-in-'));
+  livedPath=join(livedDirectory,FILE);
+  fs.writeFileSync(livedPath,lived);
+ });
+}
+nodeTest.after(()=>{
+ if(livedPath&&fs.existsSync(livedPath))fs.unlinkSync(livedPath);
+ if(livedDirectory)fs.rmdirSync(livedDirectory);
+});
+const original=()=>lived.slice();
 // The Petz II pet of the conversion tests is named by the role petzII (tests/petz/test-pets.js).
 const PETZ2=LEGACY_NAMES.petzII;
 function bodyEnd(bytes=original()){const position=Buffer.from(bytes).indexOf(Buffer.from('PFMAGICPETZIII\0'));assert.ok(position>0x330,'saved bitmap marker exists');return position;}
-function setup(bytes=original(),constructInfo=true){
- const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),calls=[];
- const world={...heap.hostServices,...nativePetSaveInputHostServices,...nativePetSaveOutputHostServices,getNativePetSaveStackBytes:n=>new Uint8Array(n).fill(0xa5),global66a598:null,global66a59c:0,getShell(){calls.push('shell');return{field278:2};},nextUnixTime(){calls.push('time');return Math.floor(Date.now()/1000);},nextMilliseconds:()=>performance.now()>>>0};
- const info=constructInfo?constructNativePetzInfo(world.allocateNativePetConstruction(0x5bc88),world):null,header=world.allocateNativePetConstruction(0x430),input=createNativePetSaveInput(bytes);
- Object.assign(world,createNativeLnzSaveStreamPlatform(world).hostServices);
- const mismatch=new Uint8Array([9]),missing=new Uint8Array([9]),api=createNativePetSaveDeserialization(world);
- return{heap,world,calls,info,header,input,mismatch,missing,api,read:only=>api.read(input,header,info,only,mismatch,missing)};
-}
+const setup=(bytes=original(),constructInfo=true)=>setupNativeSave(bytes,constructInfo);
 function view(h,x,o,n=4){const b=h.bytes(x,o,n);return new DataView(b.buffer,b.byteOffset,n);}
 test('original header-only validation computes native checksum and leaves body unread',()=>{
  const f=setup();assert.equal(f.read(true),true);assert.equal(f.input.position,0x330);assert.deepEqual(f.calls,['shell','shell']);assert.deepEqual([...f.mismatch,...f.missing],[0,0]);assert.equal(view(f.heap,f.header,0x31c,2).getUint16(0,true),0);assert.equal(f.world.global66aa28,0xacb0003);assert.equal(f.heap.stackDiagnostics().frames,0);
@@ -63,23 +71,19 @@ test('valid body shifts elapsed history before thumbnail allocation and retains 
  assert.throws(()=>f.read(false),error=>error===signal);assert.ok(before);assert.equal(view(h,before.data,0).getInt32(0,true),(before.value+2*86400)|0);assert.equal(f.input.position,(bodyEnd()+15));assert.equal(h.readPointer(f.info,0x1404),null);assert.equal(h.stackDiagnostics().frames,0);
 });
 import {createHash} from 'node:crypto';
-import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
 import {createBrowserPalettePlatform,installBrowserPalettePlatform} from '../../web/shared/browser-palette-platform.js';
-import {createNativePaletteGlobals,createNativePaletteState,NATIVE_PALETTE_SOURCE} from '../../web/petz/native-palette-state.js';
+import {createNativePaletteState,NATIVE_PALETTE_SOURCE} from '../../web/petz/native-palette-state.js';
 function installOriginalBitmapPlatform(f){
- const platformBaseline=f.heap.diagnostics().heapAllocations;
- const h=f.heap,surface=createBrowserSurfacePlatform(h),window={},context={canvas:{width:160,height:160},createImageData:(w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),putImageData(){throw Error('save loading must not publish a frame');}};
- surface.bindWindow(window,context);surface.setDesktopWindow(window);Object.assign(f.world,surface.hostServices,createNativePaletteGlobals());
- installBrowserPalettePlatform(f.world,createBrowserPalettePlatform({surface,systemColors:Array.from({length:20},(_,i)=>i*0x0a0a0a)}));
+ const platformBaseline=f.heap.diagnostics().heapAllocations,platform=installBitmapPlatform(f);
+ installBrowserPalettePlatform(f.world,createBrowserPalettePlatform({surface:platform.surface,systemColors:Array.from({length:20},(_,i)=>i*0x0a0a0a)}));
  const executable=fs.readFileSync((process.env.PETZ_GAME_DIR??(()=>{throw Error(NEEDS_GAME);})())+'/Petz 5.exe'),palette=executable.subarray(8233768,8233768+1630);assert.equal(createHash('sha256').update(palette).digest('hex'),NATIVE_PALETTE_SOURCE.bitmapSha256);
  const globals={field298:0,field38:new Uint8Array([46,0])};f.world.getShlGlobals=()=>globals;f.world.getNativeApplicationPaletteSource=(path,mode)=>{assert.equal(path,NATIVE_PALETTE_SOURCE.bitmap);assert.equal(mode,'rb');return new Uint8Array(palette);};createNativePaletteState(f.world,f.world).ensurePalette();
- const arrow={id:32512},wait={id:32514};let cursor=arrow;f.world.loadCursorA=(instance,id)=>{assert.equal(instance,null);assert.equal(id,32514);return wait;};f.world.setCursor=next=>{assert.ok(next===arrow||next===wait);const old=cursor;cursor=next;return old;};
- f.retainedPlatformAllocations=h.diagnostics().heapAllocations-platformBaseline;
- return{surface,arrow,cursor:()=>cursor};
+ f.retainedPlatformAllocations=f.heap.diagnostics().heapAllocations-platformBaseline;
+ return platform;
 }
 test('complete lived-in cat deserialize validates both checksums and owns its actual DIB and bitmap pixels',()=>{
  const bytes=original(),f=setup(bytes),h=f.heap,{surface,arrow,cursor}=installOriginalBitmapPlatform(f);
- const platform=installReadOnlyFilePlatform(f),modified=new Uint8Array(4),path=LIVED_PATH;assert.equal(createNativePetSaveFileLoading(f.world).load(path,f.header,f.info,modified,false),true);assert.deepEqual(platform.events,['open','stat','close']);assert.equal(platform.opened.size,0);assert.equal(h.bytes(f.info,4,1)[0],0);const stat=fs.statSync(path);assert.equal(new DataView(modified.buffer).getInt32(0,true),Math.max(Math.floor(stat.mtimeMs/1000),Math.floor(stat.ctimeMs/1000)));assert.deepEqual(new Uint8Array(fs.readFileSync(path)),bytes);assert.equal(cursor(),arrow);
+ const platform=installReadOnlyFilePlatform(f),modified=new Uint8Array(4),path=livedPath;assert.equal(createNativePetSaveFileLoading(f.world).load(path,f.header,f.info,modified,false),true);assert.deepEqual(platform.events,['open','stat','close']);assert.equal(platform.opened.size,0);assert.equal(h.bytes(f.info,4,1)[0],0);const stat=fs.statSync(path);assert.equal(new DataView(modified.buffer).getInt32(0,true),Math.max(Math.floor(stat.mtimeMs/1000),Math.floor(stat.ctimeMs/1000)));assert.deepEqual(new Uint8Array(fs.readFileSync(path)),bytes);assert.equal(cursor(),arrow);
  const bitmap=h.readPointer(f.info,0x1404),dib=h.readPointer(bitmap,4),gdi=h.readPointer(bitmap,0);assert.ok(bitmap&&dib&&gdi);const retained=f.world.globalLock(dib);assert.deepEqual(retained,bytes.subarray((bodyEnd()+19)));f.world.globalUnlock(dib);
  const header=new DataView(bytes.buffer,bytes.byteOffset+(bodyEnd()+19)),width=header.getInt32(4,true),height=Math.abs(header.getInt32(8,true)),pixels=surface.bitmapPixels(gdi);assert.equal(pixels.length,((width*3+3)&~3)*height);assert.ok(pixels.some(v=>v!==0));assert.equal(h.stackDiagnostics().frames,0);assert.equal(h.diagnostics().globalAllocations,1);assert.equal(surface.diagnostics().ownedBitmaps,1);
  const registry=createNativePetRegistry(f.world,h.registerStaticStorage(new Uint8Array(0x1c)));registry.bind();registry.constructDescriptors();registry.constructInfos();copyNativeLoadInfoBytes(registry.appendDescriptor(),f.header,0x430);registry.assignInfo(registry.appendInfo(),f.info);assert.equal(f.world.global66aa04,1);assert.equal(f.world.global66aa14,1);assert.equal(registry.infoRows()[0].fieldc,f.info);assert.equal(f.info.field1408.field4,registry.infoRows()[0]);assert.equal(registry.descriptorRows()[0].field0,new DataView(bytes.buffer,bytes.byteOffset).getInt16(0,true));registry.destroyInfos();registry.destroyDescriptors();assert.equal(f.info.field1408.field4,f.info.field1408);
@@ -94,7 +98,7 @@ function installReadOnlyFilePlatform(f,mapPath=x=>x){
  return{events,opened};
 }
 test('file wrapper header-only read closes the real read-only handle without fstat or clearing info flag4',()=>{
- const f=setup();f.world.getShlGlobals=()=>({field38:new Uint8Array([46,0])});const p=installReadOnlyFilePlatform(f);f.heap.bytes(f.info,4,1)[0]=1;const stamp=new Uint8Array(4).fill(0xa5);assert.equal(createNativePetSaveFileLoading(f.world).load(LIVED_PATH,f.header,f.info,stamp,true),true);assert.deepEqual(p.events,['open','close']);assert.deepEqual([...stamp],[165,165,165,165]);assert.equal(f.heap.bytes(f.info,4,1)[0],1);assert.equal(f.heap.stackDiagnostics().frames,0);
+ const f=setup();f.world.getShlGlobals=()=>({field38:new Uint8Array([46,0])});const p=installReadOnlyFilePlatform(f);f.heap.bytes(f.info,4,1)[0]=1;const stamp=new Uint8Array(4).fill(0xa5);assert.equal(createNativePetSaveFileLoading(f.world).load(livedPath,f.header,f.info,stamp,true),true);assert.deepEqual(p.events,['open','close']);assert.deepEqual([...stamp],[165,165,165,165]);assert.equal(f.heap.bytes(f.info,4,1)[0],1);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 test('file-open failure reports native code6 and destroys the failed stream without reading',()=>{
  const f=setup(),events=[],input={fileDescriptor:-1};f.world.getShlGlobals=()=>({field38:new Uint8Array([46,0])});f.world.getNativeModulePathBuffer=()=>new Uint8Array(1024);f.world.getNativePetSaveFileOpenProtection=()=>420;f.world.constructNativePetSaveFileInput=()=>input;f.world.getNativeShellGlobalStorage=()=>({global668a84:{flag10:0}});f.world.reportNativePetSaveFileError=(...args)=>events.push(args);f.world.destroyNativePetSaveFileInput=x=>{assert.equal(x,input);events.push('destroy');};assert.equal(createNativePetSaveFileLoading(f.world).load('missing.pet',f.header,f.info,null,false),false);assert.deepEqual(events,[[6,'missing.pet',0x1597,0x1598,0x84a50000,1],'destroy']);assert.equal(f.heap.stackDiagnostics().frames,0);
@@ -103,7 +107,7 @@ import {createNativePetRegistryLoading} from '../../web/petz/native-pet-registry
 function originalRegistryScan(){
  const originalBytes=original(),f=setup(originalBytes,false),h=f.heap,{surface}=installOriginalBitmapPlatform(f),namespace='C:\\CatSnapshot',directory=namespace+'\\Adopted Petz\\';
  const shl={field38:Uint8Array.from(namespace+'\0',x=>x.charCodeAt(0)),field278:2,flag364:0};f.world.getShlGlobals=()=>shl;f.world.getShell=()=>shl;
- const file=installReadOnlyFilePlatform(f,name=>{assert.equal(name,directory+FILE);return LIVED_PATH;});
+ const file=installReadOnlyFilePlatform(f,name=>{assert.equal(name,directory+FILE);return livedPath;});
  let cwd=namespace;const text=x=>typeof x==='string'?x:String.fromCharCode(...x.subarray(0,x.indexOf(0))),write=(out,value)=>out.set(Uint8Array.from(value+'\0',x=>x.charCodeAt(0))),search={};let searchLive=false;
  f.world.getCurrentDirectoryA=(n,out)=>{write(out,cwd);return cwd.length;};f.world.setCurrentDirectoryA=path=>{const value=text(path);assert.ok(value===namespace||value===directory);cwd=value;return 1;};
  f.world.findFirstFileA=(pattern,out)=>{assert.equal(text(pattern),'*.pet');assert.equal(cwd,directory);assert.equal(searchLive,false);searchLive=true;out.fill(0);write(out.subarray(44),FILE);return search;};f.world.findNextFileA=handle=>{assert.equal(handle,search);return 0;};f.world.findClose=handle=>{assert.equal(handle,search);assert.equal(searchLive,true);searchLive=false;return 1;};
@@ -114,7 +118,7 @@ test('actual source scanner loads the selected lived-in cat through a read-only 
  const {originalBytes,f,h,surface,namespace,file,registry,text,cwd,searchLive}=originalRegistryScan();
  createNativePetRegistryLoading(f.world,registry).load();
  assert.equal(cwd(),namespace);assert.equal(searchLive(),false);assert.deepEqual(file.events,['open','stat','close']);assert.equal(file.opened.size,0);assert.deepEqual([f.world.global66aa04,f.world.global66aa08,f.world.global66aa14,f.world.global66aa18],[1,1,1,1]);
- const descriptor=registry.descriptorRows()[0],info=registry.infoRows()[0].fieldc;assert.equal(descriptor.field0,PET_ID);assert.equal(text(descriptor.field2),NAME);assert.equal(text(info.field5bbb4.field8),NAME);assert.equal(info.field1408.field4,registry.infoRows()[0]);assert.ok(info.field5bb88.field4===3);assert.ok(h.readPointer(info,0x1404));assert.equal(h.stackDiagnostics().frames,0);assert.deepEqual(original(),originalBytes);
+ const descriptor=registry.descriptorRows()[0],info=registry.infoRows()[0].fieldc;assert.equal(descriptor.field0,petId);assert.equal(text(descriptor.field2),NAME);assert.equal(text(info.field5bbb4.field8),NAME);assert.equal(info.field1408.field4,registry.infoRows()[0]);assert.ok(info.field5bb88.field4===3);assert.ok(h.readPointer(info,0x1404));assert.equal(h.stackDiagnostics().frames,0);assert.deepEqual(original(),originalBytes);
  registry.destroyInfos();registry.destroyDescriptors();assert.equal(info.field1408.field4,info.field1408);retireRestoredInfo(f,info,surface);
 });
 
@@ -131,15 +135,10 @@ test('scanner native failure retires its linked automatic reference and temporar
 });
 
 function retireRestoredInfo(f,info,surface){
- const h=f.heap,before=h.diagnostics().heapAllocations;
- assert.ok(before>1500);
- assert.ok(h.readPointer(info,0x5bb78), 'original restored history is owned');
+ assert.ok(f.heap.diagnostics().heapAllocations>1500);
+ assert.ok(f.heap.readPointer(info,0x5bb78), 'original restored history is owned');
  assert.ok(info.field5bb88.field4>0, 'original genome retains restored records');
- createNativePetzInfoDestruction(f.world).invoke(info,info.field0,0,1);
- assert.equal(h.diagnostics().heapAllocations,1+f.retainedPlatformAllocations,'only caller header and persistent palette allocations remain');
- assert.equal(h.diagnostics().globalAllocations,0);
- assert.equal(surface.diagnostics().ownedBitmaps,0);
- assert.equal(h.stackDiagnostics().frames,0);
+ retireSaveInfo(f,info,surface,1+f.retainedPlatformAllocations);
 }
 import {createNativePetSaveFraming} from '../../web/petz/native-pet-save-framing.js';
 import {createNativePetSaveCoordinator} from '../../web/petz/native-pet-save-coordinator.js';
@@ -148,7 +147,7 @@ import {NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/petz/native-pet-constru
 
 test('native save snapshots registered pets and synchronizes the last matching WORD identity before framing',()=>{
  const f=setup(),{surface}=installOriginalBitmapPlatform(f);f.world.getNativeNullSprite=()=>null;f.world.nextRandom=()=>0;f.world.getNativePetSaveCoordinatorStackBytes=n=>new Uint8Array(n);f.info.field9bc=123;
- const pets=[0,1].map(()=>{const actor=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0=NATIVE_PET_CONSTRUCTION_VTABLES.root;actor.execution.field3694=PET_ID;return actor;});assert.equal(f.read(false),true);f.world.global66a85c=f.world.allocateNativePetConstruction(8);pets.forEach((actor,i)=>f.heap.writePointer(f.world.global66a85c,i*4,actor));f.world.global66a860=2;
+ const pets=[0,1].map(()=>{const actor=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0=NATIVE_PET_CONSTRUCTION_VTABLES.root;actor.execution.field3694=petId;return actor;});assert.equal(f.read(false),true);f.world.global66a85c=f.world.allocateNativePetConstruction(8);pets.forEach((actor,i)=>f.heap.writePointer(f.world.global66a85c,i*4,actor));f.world.global66a860=2;
  const calls=[];f.world.invokeNativePetSaveCoordinatorVirtual=(actor,table,slot,force)=>{calls.push([actor,table,slot,force]);f.info.field48=456;};const before=f.heap.diagnostics(),iterator=createNativePetSaveCoordinator(f.world).save(f.header,f.info,1),pending=iterator.next();assert.equal(pending.done,false);assert.deepEqual(calls,[[pets[1],pets[1].execution.field0,0x910,0]]);assert.equal(f.info.field48,456);assert.deepEqual(iterator.next(true),{value:true,done:true});assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);for(const actor of pets)f.world.freeNativePetConstruction(actor);f.world.freeNativePetConstruction(f.world.global66a85c);retireRestoredInfo(f,f.info,surface);
 });
 
@@ -179,40 +178,160 @@ import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing
 import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js';
 import {NativeRandom} from '../../web/petz/goal-selection.js';
 
-function legacyFile({breed='Boxer',bitmap=true,corrupt=false,trailing=false}={}){
- const originalBytes=original(),thumbnail=bitmap?originalBytes.subarray(bodyEnd(originalBytes)+15):new Uint8Array(),bytes=new Uint8Array(0x320+0x81c4+thumbnail.length+(trailing?4:0)),d=new DataView(bytes.buffer),write=(o,s)=>bytes.set(Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),o);
- d.setInt16(0,3000,true);write(2,PETZ2);write(0x102,breed);d.setInt32(0x310,1,true);d.setInt32(0x314,0xc22,true);d.setInt32(0x318,0x4d3,true);
+function legacyFile({breed='Boxer',bitmap=true,corrupt=false,trailing=false,flags=0xc22}={}){
+ const thumbnail=bitmap?authoredThumbnail():new Uint8Array(),bytes=new Uint8Array(0x320+0x81c4+thumbnail.length+(trailing?4:0)),d=new DataView(bytes.buffer),write=(o,s)=>bytes.set(Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),o);
+ d.setInt16(0,3000,true);write(2,PETZ2);write(0x102,breed);d.setInt32(0x310,1,true);d.setInt32(0x314,flags,true);d.setInt32(0x318,0x4d3,true);
  d.setInt32(0x320+4,12,true);d.setInt32(0x320+0x44,1000,true);for(let i=0;i<56;i++)bytes[0x320+0x7cdc+i]=i+17;
  d.setUint16(0x31e,bytes.subarray(0x320,0x84e4).reduce((a,b)=>(a+b)&65535,0),true);d.setUint16(0x31c,bytes.subarray(0,0x320).reduce((a,b)=>(a+b)&65535,0),true);bytes.set(thumbnail,0x320+0x81c4);if(trailing)bytes.set([77,88,99,111],bytes.length-4);if(corrupt)bytes[0x320+4]^=1;return bytes;
 }
 function setupLegacy(options={}){
- const bytes=legacyFile(options),f=setup(bytes),platform=installOriginalBitmapPlatform(f),h=f.heap,random=new NativeRandom(123),events=[],write=(b,s)=>b.set(Uint8Array.from(s+'\0',c=>c.charCodeAt(0)));
- Object.assign(f.world,createBrowserUuidPlatform().hostServices);f.world.global6656b0=h.registerStaticStorage(new Uint8Array(16));f.world.nextRandom=()=>{events.push('rand');return random.next();};
- const shell=f.world.getShlGlobals();shell.field240=Uint8Array.from('Legacy Adopter\0',c=>c.charCodeAt(0));f.world.getShlGlobals=()=>shell;f.world.stricmp=(a,b)=>Buffer.from(a.subarray(0,a.indexOf(0))).toString('latin1').toLowerCase().localeCompare(Buffer.from(b.subarray(0,b.indexOf(0))).toString('latin1').toLowerCase());
+ const bytes=legacyFile(options),f=setup(bytes),platform=installAuthoredBitmapPlatform(f),h=f.heap,random=new NativeRandom(123),events=[],write=(b,s)=>b.set(Uint8Array.from(s+'\0',c=>c.charCodeAt(0)));
+ const crypto={getRandomValues:bytes=>bytes.fill(7)};
+ Object.assign(f.world,createBrowserUuidPlatform({crypto}).hostServices);f.world.global6656b0=h.registerStaticStorage(new Uint8Array(16));f.world.nextRandom=()=>{events.push('rand');return random.next();};
+ const shell={field38:new Uint8Array([46,0]),field240:Uint8Array.from('Legacy Adopter\0',c=>c.charCodeAt(0))};f.world.getShlGlobals=()=>shell;f.world.stricmp=(a,b)=>Buffer.from(a.subarray(0,a.indexOf(0))).toString('latin1').toLowerCase().localeCompare(Buffer.from(b.subarray(0,b.indexOf(0))).toString('latin1').toLowerCase());
  const catalog=h.registerStaticStorage(new Uint8Array(0x430));write(catalog.subarray(0x102),options.installed??'Bulldog');write(catalog.subarray(0x202),'\\Resource\\Dogz\\Bulldog.dog');write(catalog.subarray(0x330),'Bulldog');const d=new DataView(catalog.buffer);d.setInt32(0x308,1000,true);d.setInt32(0x30c,77,true);d.setInt32(0x314,0x101,true);f.world.global66a598=catalog;f.world.global66a59c=1;
  const read=f.world.readNativePetSaveStream;f.world.readNativePetSaveStream=(input,out,n)=>{events.push(['read',input.position,n]);read(input,out,n);};f.world.nextUnixTime=()=>{events.push('time');return 1000+3*86400;};
- const retire=()=>{createNativePetzInfoDestruction(f.world).invoke(f.info,f.info.field0,0,1);assert.equal(h.diagnostics().heapAllocations,1+f.retainedPlatformAllocations);assert.equal(h.diagnostics().globalAllocations,0);assert.equal(platform.surface.diagnostics().ownedBitmaps,0);assert.equal(h.stackDiagnostics().frames,0);};
+ const retire=()=>retireSaveInfo(f,f.info,platform.surface,1);
  return{...f,...platform,events,bytes,catalog,random,retire};
 }
 const ansi=bytes=>Buffer.from(bytes.subarray(0,bytes.indexOf(0))).toString('latin1');
-test('legacy whole file maps installed breed, creates native ancestry and pending appearance, and owns the original DIB without a15-byte marker',()=>{
+import {createNativeBreedConstruction} from '../../web/petz/native-breed-construction.js';
+import {admitNativeBreedChild,NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {prepareNativeBallzStorage} from '../../web/petz/native-ballz-storage.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativeCasePetAdmission} from '../../web/petz/native-case-pet-admission.js';
+import {createNativeLnzSaveReading} from '../../web/petz/native-lnz-save-reading.js';
+import {createNativePetRegistryRefresh} from '../../web/petz/native-pet-registry-refresh.js';
+import {NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/petz/native-petz-profile.js';
+
+nodeTest('authored Petz II refresh initializes the converted owner and admits it through the Case sex prompt',async()=>{
+ const f=setupLegacy({bitmap:false,flags:0}),{heap,world,info}=f;
+ const shell=world.getShlGlobals(),app={field34:0},module={container:'Dogz/Bulldog.dog'},loads=[],banners=[];
+ Object.assign(shell,{flag2b:0,flag2c:1,flag2d:1,flagc:0,flagd:0,flage:0,field30:1,field278:2,field2c8:null,field368:240,field518:{},field540:{}});
+ // The breed's native dispatch is shared with the shipped parent. The test supplies
+ // the module at the platform boundary without exercising retail program verification.
+ const moduleBytes=Uint8Array.from('Authored Bulldog for Petz II refresh and Case admission',c=>c.charCodeAt(0));
+ await assert.rejects(createNativeBreedConstruction(module,moduleBytes,heap,world),/verified shipped breed module/);
+ admitNativeBreedChild(createHash('sha256').update(moduleBytes).digest('hex'),NATIVE_BREED_STARTUP_EVIDENCE.find(row=>row.name==='Bulldog.dog').sha256);
+ const factory=await createNativeBreedConstruction(module,moduleBytes,heap,world);
+ for(const name of ['initializeNativeBreedNormal','isAlpoInitializationPet','getAlpoInitializationId','getPetLnzBreedIndex',
+  'getPetStartupSpecies','percentChance','invokePetStartupCreateGenome','isPetStartupGenomeDog','isPetStartupGenomeCat',
+  'setPetStartupSpriteGene','setPetStartupBehaviorGene'])world[name]=factory.hostServices[name];
+ const path='\\Resource\\Dogz\\Bulldog.dog',stackBytes=n=>new Uint8Array(n).fill(0xa5),noop=()=>{};
+ const registry=createNativePetRegistry(world,heap.registerStaticStorage(new Uint8Array(0x1c)));
+ registry.bind();registry.constructDescriptors(1);registry.constructInfos(1);
+ const row=registry.appendDescriptor(),reference=registry.appendInfo();
+ const catalog=new DataView(f.catalog.buffer,f.catalog.byteOffset,0x430);
+ catalog.setInt16(0,1000,true);catalog.setInt32(0x308,0,true);catalog.setInt32(0x310,1,true);
+ assert.equal(f.read(false),true);copyNativeLoadInfoBytes(row,f.header,0x430);registry.assignInfo(reference,info);
+ const pending=info.field5bc84,guid=info.field5bbb4.field1c.slice();
+ assert.equal(row.field318,0x4d3);assert.equal(row.field314,0x101);assert.equal(info.flag5bbb0,1);
+ assert.equal(info.field5bb88,null);assert.equal(info.field5bb80,null);assert.equal(info.field5bb84,null);
+
+ const lnz=createNativeLnzSaveReading(world),encoder=new TextEncoder();
+ Object.assign(world,{
+  global66a85c:heap.registerStaticStorage(new Uint8Array(4)),global66a860:0,global66aacc:null,global66ab54:null,
+  global66a820:null,global66a094:null,global66a810:{field50:0,field4c:[]},global6597e4:null,
+  global6658d0:heap.registerStaticStorage(new Uint8Array(0x2100)),
+  getNativeNullSprite:()=>null,getPettingScene:()=>null,getScriptCallbackGlobals:()=>shell,
+  resolveReferenceLinkHead:(actor,offset)=>actor.execution[`field${offset.toString(16)}`],
+  getAlpoInitializationRegistry:()=>({count:0}),getNativeShellGlobalStorage:()=>({global668a84:{flag10:0},global668a88:app}),
+  getNativePetRegistryRefreshStackBytes:stackBytes,getNativePetSaveCoordinatorStackBytes:stackBytes,
+  getNativePetPictureStackBytes:stackBytes,getNativeCasePetAdmissionStackBytes:stackBytes,
+  getNativeCaseDestructionStackBytes:(_actor,n)=>stackBytes(n),
+  updateInitGasGuage:noop,queueNativeResourceLibraryModule:owner=>assert.equal(owner,module),
+  loadLibraryA(filename){assert.equal(filename,'.'+path);return module;},
+  getProcAddress(owner,name){assert.equal(owner,module);assert.ok(['GetDLLVersion','GetSprite'].includes(name));return name;},
+  invokeNativeDownloadExport(owner,entry,descriptor,libraries){
+   assert.equal(owner,module);assert.equal(entry,'GetSprite');assert.equal(ansi(descriptor.field202),path);
+   const actor=factory.getSprite(descriptor,libraries);assert.ok(actor);loads.push(actor);return actor;
+  },
+  // Supply the media and world services used around the real breed bootstrap.
+  initPetStartupHost:noop,loadPetStateNames:noop,initPetScriptSprite:noop,setPetUtilitySprites:noop,setFudgerValues:noop,
+  loadPetStartupScripts:noop,adjustPetLnzGeometry:noop,createPetStartupBodyGenesFromLnz:noop,loadPetStartupBiorhythms:noop,
+  newPetStartupGlobalState:noop,petStartupKnowsSprite:()=>true,getPetStartupCursorSprite:()=>null,isPetStartupShelfHere:()=>false,
+  initPetStartupDramaManager:noop,computePetStartupMatchmakerID:()=>1000,addPetStartupAlpo:noop,addPetUpdateAccessory:noop,newState:noop,
+  loadNativeBreedBanner(actor,_member,_table,filename){assert.equal(actor.execution.field4b64,info);banners.push(filename);},
+  setBaseVariables(actor,filename){
+   assert.equal(filename,'\\ptzfiles\\dog\\bd\\bd.lnz');
+   const owner=actor.execution.field4b64.field1414;
+   for(const [age,scales] of [[owner.field1e274,[101,122]],[owner.field3c4e8,[61,78]]]){
+    const bytes=encoder.encode(`[Default Scales]\r\n${scales.join('\r\n')}\r\n\0`);
+    world.writeNativeLnzOutputStream(lnz.construct(age),bytes,bytes.length);
+   }
+  },
+  updatePetStartupLinez(actor){
+   if(loads.length===1)actor.execution.field3080=prepareNativeBallzStorage(heap,world.allocateNativePetConstruction(0xb220));
+   actor.execution.flag3b68=1;actor.execution.flag366a=1;
+  },
+  computeNativePetPicturePose4564b0(_actor,state){state.field104=-20;state.field108=-10;state.field10c=20;state.field110=10;},
+  renderNativePetPicture45a960(){
+   const dib=world.globalAlloc(2,40+108*80*3),bytes=world.globalLock(dib),header=new DataView(bytes.buffer,bytes.byteOffset,40);
+   header.setUint32(0,40,true);header.setInt32(4,108,true);header.setInt32(8,80,true);
+   header.setUint16(12,1,true);header.setUint16(14,24,true);header.setUint32(20,108*80*3,true);
+   bytes.set([23,45,67],40);world.globalUnlock(dib);return dib;
+  },
+  performNativePetDestructionAction4d3620:noop,
+  saveNativePet57f840(actor){const model=actor.execution.field3080;actor.execution.field3080=null;world.freeNativePetConstruction(model);},
+  queryPerformanceCounter(bytes){bytes[0]=9;return true;},
+ });
+
+ const refresh=createNativePetRegistryRefresh(world).runTask(0),write=refresh.next();
+ assert.equal(write.done,false);assert.equal(write.value.kind,'write');assert.equal(write.value.relativePath,`\\Adopted Petz\\${PETZ2}.pet`);
+ assert.equal(row.field318,0x4d3);assert.equal(row.field314,0x101);assert.equal(info.field5bc84,null);
+ assert.throws(()=>heap.bytes(pending),/freed/);assert.ok(info.field5bb88);assert.equal(info.field5bb80.field8,41);assert.equal(info.field5bb84.field8,22);
+ assert.equal(refresh.next(true).done,true);assert.throws(()=>heap.bytes(loads[0]),/freed/);
+ assert.equal(row.field318,0xacb0003);assert.equal(row.field314,0xd01);assert.equal(reference.fieldc,info);
+
+ const reopened=setupAuthoredSave(write.value.bytes);
+ assert.equal(reopened.read(false),true);assert.equal(reopened.input.position,write.value.bytes.length);
+ assert.equal(ansi(reopened.info.field5bbb4.field8),PETZ2);assert.deepEqual(reopened.info.field5bbb4.field1c,guid);
+ const bitmap=reopened.heap.readPointer(reopened.info,0x1404),dib=reopened.heap.readPointer(bitmap,4),pixels=reopened.world.globalLock(dib);
+ const image=new DataView(pixels.buffer,pixels.byteOffset,40);
+ assert.deepEqual([image.getInt32(4,true),image.getInt32(8,true)],[108,80]);assert.deepEqual([...pixels.subarray(40,43)],[23,45,67]);
+ reopened.world.globalUnlock(dib);reopened.retire();
+
+ const suitcase=createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc));
+ suitcase.execution.field3dc0=1;
+ const admit=createNativeCasePetAdmission(world).admitTask(suitcase,row.field0,0,0,0),dialog=admit.next();
+ assert.equal(dialog.done,false);assert.equal(dialog.value.kind,'dialog');assert.equal(dialog.value.id,0xa7);
+ assert.equal(dialog.value.procedure,NATIVE_IMPORT_CONFIRM_DIALOG);assert.equal(ansi(heap.readPointer(dialog.value.param,0)),PETZ2);
+ assert.equal(dialog.value.param[4],1);assert.equal(app.field34,1);assert.equal(loads.length,1);assert.equal(info.flag5bbb0,1);
+ const genome=info.field5bb88;
+ assert.deepEqual(admit.next(6),{done:true,value:true});
+ const pet=loads[1];assert.equal(suitcase.execution.field3da8.fieldc,pet);assert.equal(pet.execution.field4b64,info);
+ assert.equal(info.field5bb88,genome);assert.equal(info.flag5bbb0,0);assert.equal(info.field5bbb4.flag31,0);
+ assert.equal(row.field314,0x101);assert.equal(info.field1408.field4,pet.execution.field4b58);
+ assert.deepEqual(banners,Array(2).fill('\\Ptzfiles\\Dog\\Bd\\BEvent_Dog_Bd.txt'));
+ shell.flag2c=0;
+ const deletion=createNativeActorDeletion(world);
+ deletion.invoke(pet,pet.execution.field0,0,1);
+ deletion.invoke(suitcase,suitcase.execution.field0,0,1);
+ registry.assignInfo(reference,null);registry.destroyDescriptors();registry.destroyInfos();
+ f.retire();
+});
+nodeTest('authored Petz II save maps the breed and restores identity, pending appearance and thumbnail',()=>{
  const f=setupLegacy(),before=f.bytes.slice();assert.equal(f.read(false),true);assert.equal(f.input.position,f.bytes.length);assert.equal(f.input.failed,false);assert.deepEqual([...f.mismatch,...f.missing],[0,0]);assert.equal(f.info.field8,12);
  assert.equal(ansi(f.header.subarray(0x102)),'Bulldog');assert.equal(ansi(f.header.subarray(0x202)),'\\Resource\\Dogz\\Bulldog.dog');assert.equal(view(f.heap,f.header,0x308).getInt32(0,true),1000);assert.equal(view(f.heap,f.header,0x30c).getInt32(0,true),77);assert.equal(view(f.heap,f.header,0x314).getInt32(0,true),0xd01);
  const ancestry=f.info.field5bbb4;assert.equal(ansi(ancestry.field8),PETZ2);assert.equal(ansi(ancestry.fieldc),'Bulldog');assert.equal(ansi(ancestry.field10),'Legacy Adopter');assert.equal(ancestry.flag30,1);assert.equal(ancestry.flag31,f.info.flag5bbb0);assert.deepEqual(ancestry.field1c,f.header.subarray(0x320,0x330));assert.ok(ancestry.field1c.some(v=>v!==0));
  assert.deepEqual(f.heap.bytes(f.info.field5bc84),f.bytes.subarray(0x320+0x7cdc,0x320+0x7d14));assert.equal(ansi(f.info.field5bbb8.field4),'Legacy Adopter');assert.equal(f.events.filter(x=>x==='time').length,208);assert.equal(f.events.filter(x=>x==='rand').length,2);
  const reads=f.events.filter(Array.isArray);assert.deepEqual(reads.slice(0,3),[['read',0,0x320],['read',0x320,0x81c4],['read',0x84e4,4]]);assert.ok(!reads.some(x=>x[2]===15));
- const bitmap=f.heap.readPointer(f.info,0x1404),dib=f.heap.readPointer(bitmap,4);assert.deepEqual(f.world.globalLock(dib),f.bytes.subarray(0x84e8));f.world.globalUnlock(dib);assert.deepEqual(f.bytes,before);f.retire();
+ const bitmap=f.heap.readPointer(f.info,0x1404),dib=f.heap.readPointer(bitmap,4);
+ assert.deepEqual(f.world.globalLock(dib),before.subarray(0x84e8));f.world.globalUnlock(dib);
+ const pixels=f.surface.bitmapPixels(f.heap.readPointer(bitmap,0));assert.deepEqual([...pixels.subarray(0,9)],[11,22,33,3,4,5,11,22,33]);
+ assert.equal(f.cursor(),f.arrow);assert.deepEqual(f.bytes,before);f.retire();
 });
-test('legacy missing bitmap is accepted by the original outer branch after thumbnail cleanup',()=>{
+nodeTest('authored Petz II save accepts an absent thumbnail and retires its incomplete owner',()=>{
  const f=setupLegacy({bitmap:false});assert.equal(f.read(false),true);assert.equal(f.input.failed,true);assert.equal(f.input.position,0x84e4);assert.equal(f.heap.readPointer(f.info,0x1404),null);assert.ok(f.info.field5bc84);assert.ok(f.info.field5bbb4);assert.deepEqual(f.events.filter(Array.isArray).at(-1),['read',0x84e4,4]);f.retire();
 });
-test('legacy native load preserves all260 resource-path bytes and leaves trailing file bytes unread',()=>{
+nodeTest('authored Petz II save preserves all 260 path bytes and leaves trailing file bytes unread',()=>{
  const f=setupLegacy({trailing:true}),path='X'.repeat(259);f.catalog.fill(88,0x202,0x305);f.catalog[0x305]=0;assert.equal(f.read(false),true);assert.equal(ansi(f.header.subarray(0x202)),path);assert.equal(f.input.position,f.bytes.length-4);assert.deepEqual(f.input.copyRemaining(),Uint8Array.from([77,88,99,111]));f.retire();
 });
-test('legacy missing exact catalog breed and corrupt payload reject before ancestry/bitmap while retaining the reached prefix',()=>{
+nodeTest('authored Petz II save rejects a missing catalog breed and corrupt payload before ancestry or thumbnail',()=>{
  for(const options of[{installed:'bulldog'},{corrupt:true}]){const f=setupLegacy(options);assert.equal(f.read(false),false);assert.equal(f.info.field5bbb4,null);assert.equal(f.info.field5bc84,null);assert.equal(f.heap.readPointer(f.info,0x1404),null);assert.equal(f.events.filter(x=>x==='rand').length,0);assert.equal(f.events.filter(x=>x==='time').length,options.corrupt?208:1);assert.equal(f.missing[0],options.corrupt?0:1);assert.equal(f.input.position,options.corrupt?0x84e4:0x320);assert.equal(ansi(f.header.subarray(0x102)),'Bulldog');f.retire();}
 });
-test('legacy native ancestry setter failure retains unpublished ancestry and completed converter owners',()=>{
+nodeTest('authored Petz II save retains unpublished ancestry when its name allocation fails',()=>{
  const f=setupLegacy({bitmap:false}),allocate=f.world.allocateNativePetConstruction,error={nativeCode:17};let ancestry;
  f.world.allocateNativePetConstruction=n=>{if(n===7)throw error;const raw=allocate(n);if(n===52)ancestry=raw;return raw;};assert.throws(()=>f.read(false),e=>e===error);assert.ok(ancestry);assert.equal(f.info.field5bbb4,null);assert.ok(f.info.field5bc84);assert.ok(f.info.field5bbb8);assert.deepEqual(f.heap.bytes(ancestry,28,16),f.header.subarray(0x320,0x330));assert.equal(f.input.position,0x84e4);assert.equal(f.heap.stackDiagnostics().frames,0);
  // Original state4 ended before SetName: the unpublished ancestry survives.
@@ -222,17 +341,82 @@ test('memory framing preserves native Genome, learned attitudes, relationships a
 test('memory framing native serialization failure restores thumbnail and automatic storage',()=>{const f=setup(),{surface}=installOriginalBitmapPlatform(f);assert.equal(f.read(false),true);const picture=f.heap.readPointer(f.info,0x1404),before=f.heap.diagnostics(),frames=f.heap.stackDiagnostics().frames,error={nativeCode:7};f.world.writeNativePetSaveStream=()=>{assert.equal(f.heap.readPointer(f.info,0x1404),null);throw error;};assert.throws(()=>createNativePetSaveFraming(f.world).frame(f.header,f.info),x=>x===error);assert.equal(f.heap.readPointer(f.info,0x1404),picture);assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,frames);retireRestoredInfo(f,f.info,surface);});
 
 
-// Version2 omits the child-count DWORD,64-byte appearance tail and final
-//196-byte LnZ descriptor row. The native
-// loader validates by reserializing the restored object with CURRENT StreamOut.
-async function version2File(pregnant){
- const f=setup(),{surface}=installOriginalBitmapPlatform(f);assert.equal(f.read(false),true);
+function setupRetailVersionedSave(bytes){
+ const f=setup(bytes),{surface}=installOriginalBitmapPlatform(f);
+ return {...f,retire:()=>retireRestoredInfo(f,f.info,surface)};
+}
+
+const conceptionTime=1699999400;
+const sire=TEST_PETS.secondMaleCat,paternalGrandmother=TEST_PETS.femaleShorthair;
+const unbornBreed=TEST_PETS.secondFemaleCat.breed;
+const familyGuid=first=>Uint8Array.from({length:16},(_,i)=>first+i);
+
+function authorVersion2Family({world,info},copy){
+ const identity=createNativePetIdentityInfo(world),adopt=createNativeAncestryParentAdoption(world);
+ const allocate=()=>world.allocateNativePetConstruction(52);
+ function ancestor(role,firstByte){
+  const entry=identity.constructAncestry(allocate(),role.sex==='female',1);
+  identity.setAncestryName(entry,role.name);
+  identity.setAncestryBreed(entry,role.breed);
+  entry.field1c.set(familyGuid(firstByte));
+  return entry;
+ }
+ const partner=ancestor(sire,0x60);
+ adopt.adoptMother(partner,ancestor(paternalGrandmother,0x80));
+ const unborn=identity.constructAncestry(allocate(),1,0);
+ identity.setAncestryBreed(unborn,unbornBreed);
+ unborn.field1c.set(familyGuid(0x40));
+ adopt.adoptMother(unborn,copy.clone(info.field5bbb4));
+ adopt.adoptFather(unborn,partner);
+ info.field5bb94=unborn;
+ info.field5bb98=conceptionTime;
+ info.flag5bb9c=1;
+}
+
+function assertVersion2Pregnancy(info,parentGuid,withAuthoredFamily){
+ assert.ok(info.field5bb90);
+ assert.ok(info.field5bba0);
+ assert.equal(info.field5bc10,null);
+ const unborn=info.field5bb94;
+ if(!withAuthoredFamily){assert.deepEqual(unborn.field1c,parentGuid);return;}
+ assert.equal(info.field5bb98,conceptionTime);
+ assert.equal(info.flag5bb9c,1);
+ assert.deepEqual(unborn.field1c,familyGuid(0x40));
+ assert.equal(unborn.field8,null);
+ assert.equal(ansi(unborn.fieldc),unbornBreed);
+ assert.equal(unborn.flag30,0);
+ assert.equal(unborn.flag31,1);
+ assert.equal(unborn.field2c,3);
+
+ const mother=unborn.field0,father=unborn.field4,grandmother=father.field0;
+ assert.notEqual(mother,info.field5bbb4);
+ assert.deepEqual(mother.field1c,parentGuid);
+ assert.equal(ansi(mother.field8),TEST_PETS.femaleCat.name);
+ assert.equal(ansi(mother.fieldc),TEST_PETS.femaleCat.breed);
+ assert.equal(father.field4,null);
+ assert.deepEqual(father.field1c,familyGuid(0x60));
+ assert.equal(ansi(father.field8),sire.name);
+ assert.equal(ansi(father.fieldc),sire.breed);
+ assert.equal(father.field2c,2);
+ assert.deepEqual(grandmother.field1c,familyGuid(0x80));
+ assert.equal(ansi(grandmother.field8),paternalGrandmother.name);
+ assert.equal(ansi(grandmother.fieldc),paternalGrandmother.breed);
+}
+
+// Version 2 omits the child-count DWORD, the 64-byte appearance tail and
+// each final 196-byte LnZ descriptor row. The loader checks the restored
+// owners through the current StreamOut layout.
+async function version2File(source,pregnant,setupReader,withAuthoredFamily=false){
+ const f=setupReader(source);assert.equal(f.read(false),true);
  const h=f.heap,info=f.info;h.bytes(info,0x5bc44,64).fill(0);
  if(pregnant){
   const {createNativeGenomeCopy}=await import('../../web/petz/native-genome-copy.js'),{createNativeLnzObjectConstruction}=await import('../../web/petz/native-lnz-object-construction.js'),{createNativeLnzObjectCopy}=await import('../../web/petz/native-lnz-object-copy.js'),{createNativeAncestryCopy}=await import('../../web/petz/native-ancestry-copy.js');
   info.field5bb90=createNativeGenomeCopy(f.world).construct(f.world.allocateNativePetConstruction(24),info.field5bb88);
   const unborn=createNativeLnzObjectConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x5a764));createNativeLnzObjectCopy(f.world).assign(unborn,info.field1414);info.field5bba0=unborn;
-  info.field5bb94=createNativeAncestryCopy(f.world).clone(info.field5bbb4);info.field5bb8c=1;
+  const ancestryCopy=createNativeAncestryCopy(f.world);
+  if(withAuthoredFamily)authorVersion2Family(f,ancestryCopy);
+  else info.field5bb94=ancestryCopy.clone(info.field5bbb4);
+  info.field5bb8c=1;
  }
  for(const owner of[info.field1414,...(pregnant?[info.field5bba0]:[])])h.bytes(owner.field5a760,0xd04,0xc4).fill(0);
  const normalized=createNativePetSaveOutput(),legacy=createNativePetSaveOutput(),write=f.world.writeNativePetSaveStream,put=f.world.putNativePetSaveCharacter,omitted=[];
@@ -243,26 +427,105 @@ async function version2File(pregnant){
  assert.deepEqual(omitted,[0x5bb8c,0x5bc44,0x5bc6c]);assert.equal(normalized.copyBytes().length-legacy.copyBytes().length,68+196*(pregnant?2:1));
  assert.equal(normalized.checksum,(legacy.checksum+Number(pregnant))&65535);
  const header=h.bytes(f.header,0,0x330).slice(),d=new DataView(header.buffer);d.setUint32(0x318,0xacb0002,true);d.setUint16(0x31e,normalized.checksum,true);d.setUint16(0x31c,0,true);d.setUint16(0x31c,header.reduce((sum,b)=>(sum+b)&65535,0),true);
- const bytes=new Uint8Array(Buffer.concat([header,legacy.copyBytes(),original().subarray(bodyEnd())]));
+ const bytes=new Uint8Array(Buffer.concat([header,legacy.copyBytes(),source.subarray(bodyEnd(source))]));
  const result={bytes,bodyEnd:0x330+legacy.copyBytes().length,rawChecksum:legacy.checksum,normalizedChecksum:normalized.checksum,now:info.field48,guid:h.bytes(info.field5bbb4,0x1c,16).slice()};
- retireRestoredInfo(f,info,surface);return result;
+ f.retire();return result;
 }
 
-test('version2 old-layout files validate normalized native checksums, retain pregnancy and upgrade through current framing',async()=>{
+async function verifyVersion2Upgrade(source,setupReader,withAuthoredFamily=false){
  for(const pregnant of[false,true]){
-  const source=original(),legacy=await version2File(pregnant),f=setup(legacy.bytes),{surface}=installOriginalBitmapPlatform(f);f.world.nextUnixTime=()=>legacy.now;
+  const legacy=await version2File(source,pregnant,setupReader,withAuthoredFamily),f=setupReader(legacy.bytes);f.world.nextUnixTime=()=>legacy.now;
   assert.equal(f.read(false),true);assert.equal(f.world.global66aa28,0xacb0002);assert.equal(f.input.position,legacy.bytes.length);assert.equal(f.info.field5bb8c,Number(pregnant));assert.equal(Boolean(f.info.field5bb90),pregnant);assert.deepEqual(f.heap.bytes(f.info,0x5bc44,64),new Uint8Array(64));assert.deepEqual(f.heap.bytes(f.info.field5bbb4,0x1c,16),legacy.guid);
-  if(pregnant){assert.ok(f.info.field5bba0);assert.ok(f.info.field5bb94);assert.equal(f.info.field5bc10,null);}
+  if(pregnant)assertVersion2Pregnancy(f.info,legacy.guid,withAuthoredFamily);
   const framed=createNativePetSaveFraming(f.world).frame(f.header,f.info);assert.equal(framed.success,true);assert.equal(new DataView(framed.bytes.buffer,framed.bytes.byteOffset).getUint32(0x318,true),0xacb0003);
-  const g=setup(framed.bytes),other=installOriginalBitmapPlatform(g);g.world.nextUnixTime=()=>legacy.now;assert.equal(g.read(false),true);assert.equal(g.input.position,framed.bytes.length);assert.equal(g.info.field5bb8c,Number(pregnant));assert.deepEqual(g.heap.bytes(g.info.field5bbb4,0x1c,16),legacy.guid);
-  retireRestoredInfo(g,g.info,other.surface);retireRestoredInfo(f,f.info,surface);assert.deepEqual(original(),source);
+  const g=setupReader(framed.bytes);g.world.nextUnixTime=()=>legacy.now;assert.equal(g.read(false),true);assert.equal(g.input.position,framed.bytes.length);assert.equal(g.info.field5bb8c,Number(pregnant));assert.deepEqual(g.heap.bytes(g.info.field5bbb4,0x1c,16),legacy.guid);
+  if(pregnant)assertVersion2Pregnancy(g.info,legacy.guid,withAuthoredFamily);
+  assert.deepEqual(framed.bytes.subarray(bodyEnd(framed.bytes)),source.subarray(bodyEnd(source)));
+  g.retire();f.retire();
  }
+}
+
+async function verifyVersion2RejectsRawChecksum(source,setupReader){
+ const legacy=await version2File(source,true,setupReader);assert.notEqual(legacy.rawChecksum,legacy.normalizedChecksum);
+ const bytes=legacy.bytes.slice(),d=new DataView(bytes.buffer);d.setUint16(0x31e,legacy.rawChecksum,true);d.setUint16(0x31c,0,true);d.setUint16(0x31c,bytes.subarray(0,0x330).reduce((sum,b)=>(sum+b)&65535,0),true);
+ const f=setupReader(bytes);f.world.nextUnixTime=()=>legacy.now;assert.equal(f.read(false),false);assert.equal(f.input.position,legacy.bodyEnd);assert.equal(f.info.field5bb8c,1);assert.ok(f.info.field5bb90);assert.equal(f.heap.readPointer(f.info,0x1404),null);assert.equal(f.calls.at(-1),'shell');assert.equal(f.heap.stackDiagnostics().frames,0);f.retire();
+}
+
+nodeTest('authored Petz save version 2 preserves the unborn pedigree and upgrades to the current framing',async()=>{
+ const pet=TEST_PETS.femaleCat,source=authoredCurrentSave(pet,{breed:pet.breed}),before=source.slice();
+ await verifyVersion2Upgrade(source,setupAuthoredSave,true);
+ assert.deepEqual(source,before);
+});
+nodeTest('authored Petz save version 2 rejects the raw checksum before loading the thumbnail',async()=>{
+ await verifyVersion2RejectsRawChecksum(authoredCurrentSave(),setupAuthoredSave);
 });
 
+nodeTest('authored Petz save version 2 adjusts owned history and conception time before creating the thumbnail', async () => {
+ const pet = TEST_PETS.femaleCat, play = 0x504c4159, feed = 0x46454544;
+ const history = [
+  {tag: play, time: 1699999700, value: 35},
+  {tag: feed, time: -7, value: 12},
+  {tag: play, time: 0x7ffffffe, value: 45},
+ ];
+ const legacy = await version2File(authoredCurrentSave(pet, {breed: pet.breed, history}), true, setupAuthoredSave, true);
+ const before = legacy.bytes.slice(), day = 86400;
+ function openAt(elapsed) {
+  const f = setupAuthoredSave(legacy.bytes);
+  f.world.nextUnixTime = () => legacy.now + elapsed;
+  return f;
+ }
+ function assertHistory({heap, info}, shift) {
+  const owner = info.field5bb78, rows = heap.readPointer(owner, 0);
+  const word = (allocation, offset) => view(heap, allocation, offset).getInt32(0, true);
+  assert.equal(word(owner, 4), 2);
+  for (const [index, tag] of [play, feed].entries()) {
+   const row = heap.readPointer(rows, index * 4), events = history.filter(event => event.tag === tag);
+   const vector = offset => {
+    const values = heap.readPointer(row, offset);
+    return Array.from({length: word(row, offset + 4)}, (_, i) => word(values, i * 4));
+   };
+   assert.equal(word(row, 0), tag);
+   assert.deepEqual(vector(8), events.map(event => (event.time + shift) | 0));
+   assert.deepEqual(vector(20), events.map(event => event.value));
+  }
+  assert.equal(info.field5bb98, conceptionTime + shift);
+ }
+
+ const near = openAt(2 * day - 1);
+ assert.equal(near.read(false), true);
+ assertHistory(near, 0);
+ near.retire();
+
+ const elapsed = 3 * day + 3600, shift = 2 * day;
+ const complete = openAt(elapsed);
+ assert.equal(complete.read(false), true);
+ assert.equal(complete.input.position, legacy.bytes.length);
+ assertHistory(complete, shift);
+ assert.ok(complete.heap.readPointer(complete.info, 0x1404));
+ complete.retire();
+
+ const failed = openAt(elapsed), allocate = failed.world.allocateNativePetConstruction;
+ const signal = Object.assign(new Error('thumbnail owner allocation failed'), {nativeCode: 1});
+ const bitmapStart = legacy.bodyEnd + 15;
+ failed.world.allocateNativePetConstruction = size => {
+  if (size === 8 && failed.input.position === bitmapStart) throw signal;
+  return allocate(size);
+ };
+ assert.throws(() => failed.read(false), error => error === signal);
+ assert.equal(failed.input.position, bitmapStart);
+ assert.equal(failed.heap.readPointer(failed.info, 0x1404), null);
+ assertHistory(failed, shift);
+ failed.retire();
+ assert.deepEqual(legacy.bytes, before);
+});
+
+test('version2 old-layout files validate normalized native checksums, retain pregnancy and upgrade through current framing',async()=>{
+ const source=original();
+ await verifyVersion2Upgrade(source,setupRetailVersionedSave);
+ assert.deepEqual(original(),source);
+});
 test('version2 rejects a raw-stream checksum when normalized pregnancy count changes the checksum',async()=>{
- const legacy=await version2File(true);assert.notEqual(legacy.rawChecksum,legacy.normalizedChecksum);
- const bytes=legacy.bytes.slice(),d=new DataView(bytes.buffer);d.setUint16(0x31e,legacy.rawChecksum,true);d.setUint16(0x31c,0,true);d.setUint16(0x31c,bytes.subarray(0,0x330).reduce((sum,b)=>(sum+b)&65535,0),true);
- const f=setup(bytes),{surface}=installOriginalBitmapPlatform(f);f.world.nextUnixTime=()=>legacy.now;assert.equal(f.read(false),false);assert.equal(f.input.position,legacy.bodyEnd);assert.equal(f.info.field5bb8c,1);assert.ok(f.info.field5bb90);assert.equal(f.heap.readPointer(f.info,0x1404),null);assert.equal(f.calls.at(-1),'shell');assert.equal(f.heap.stackDiagnostics().frames,0);retireRestoredInfo(f,f.info,surface);
+ await verifyVersion2RejectsRawChecksum(original(),setupRetailVersionedSave);
 });
 
 
@@ -287,7 +550,7 @@ async function missingBreedLoader({exists=true,screensaver=0,shutoff=1,open=true
  return{...f,events,shell,options,ssv,api,args,closed:()=>closed,destroyed:()=>destroyed};
 }
 
-test('missing-breed loader retains its closed stream and exact native path buffers through durable delete, move and warning',async()=>{
+nodeTest('authored Petz II missing-breed loader retains its closed stream and exact paths through delete, move and warning',async()=>{
  for(const result of[0,1]){
   const f=await missingBreedLoader(),task=f.api.loadTask(...f.args);assert.deepEqual(task.next().value,{kind:'file-delete',path:'C:\\Snapshot\\Petz Missing Breedz\\'+PETZ2+'.pet'});assert.equal(f.closed(),true);assert.equal(f.destroyed(),false);assert.equal(f.heap.stackDiagnostics().frames,1);
   assert.deepEqual(task.next(result).value,{kind:'file-move',source:'C:\\Snapshot\\Adopted Petz\\'+PETZ2+'.pet',destination:'C:\\Snapshot\\Petz Missing Breedz\\'+PETZ2+'.pet'});
@@ -296,23 +559,23 @@ test('missing-breed loader retains its closed stream and exact native path buffe
  }
 });
 
-test('missing-breed loader preserves shutoff/screensaver gates and reloads screensaver after the move',async()=>{
+nodeTest('authored Petz II missing-breed loader preserves the warning shutoff and screensaver gates',async()=>{
  for(const suppress of['shutoff','screensaver']){
   const f=await missingBreedLoader({exists:false,shutoff:suppress==='shutoff'?0:1}),task=f.api.loadTask(...f.args);assert.equal(task.next().value.kind,'file-move');if(suppress==='screensaver')f.ssv.flag10=1;
   assert.deepEqual(task.next(1),{done:true,value:false});assert.equal(f.events.some(x=>Array.isArray(x)&&x[0]==='delete'),false);assert.equal(f.events.some(x=>Array.isArray(x)&&x[0]==='string'),false);assert.equal(f.destroyed(),true);f.retire();
  }
 });
 
-test('missing-breed suspended native failure closes the stream owner once and unwinds its automatic frame',async()=>{
+nodeTest('authored Petz II missing-breed loader closes the stream once when interrupted and unwinds its frame',async()=>{
  const f=await missingBreedLoader(),task=f.api.loadTask(...f.args),error={nativeCode:7};assert.equal(task.next().value.kind,'file-delete');assert.throws(()=>task.throw(error),e=>e===error);assert.equal(f.destroyed(),true);assert.deepEqual(f.events.filter(x=>typeof x==='string'),['close','destroy']);assert.equal(f.heap.stackDiagnostics().frames,0);f.retire();
 });
 
-test('file-open diagnostic uses SSv suppression and yields the existing native ErrorMessage before destroying input',async()=>{
+nodeTest('authored Petz II file-open diagnostic respects screensaver suppression and destroys its input',async()=>{
  const f=await missingBreedLoader({open:false}),task=f.api.loadTask(...f.args),first=task.next();assert.equal(first.value.kind,'message-box');assert.equal(f.world.global6696c0,6);assert.equal(f.destroyed(),false);assert.equal(f.heap.stackDiagnostics().frames,3);assert.deepEqual(task.next(1),{done:true,value:false});assert.equal(f.destroyed(),true);assert.equal(f.heap.stackDiagnostics().frames,0);f.retire();
  const g=await missingBreedLoader({open:false,screensaver:1});assert.equal(g.api.load(...g.args),false);assert.equal(g.events.some(x=>Array.isArray(x)&&x[0]==='string'),false);g.retire();
 });
 
-test('synchronous quarantine boundary exposes one resumable loader without reopening or repeating delete',async()=>{
+nodeTest('authored Petz II quarantine resumes without reopening the file or repeating deletion',async()=>{
  const {claimNativeTaskContinuation}=await import('../../web/petz/native-runtime-continuation.js'),f=await missingBreedLoader({shutoff:0});let request;
  assert.throws(()=>f.api.load(...f.args),e=>{request=e.continuation;return Boolean(request);});const task=claimNativeTaskContinuation(request);assert.equal(task.next().value.kind,'file-delete');assert.equal(task.next(1).value.kind,'file-move');assert.deepEqual(task.next(1),{done:true,value:false});assert.equal(f.events.filter(x=>Array.isArray(x)&&x[0]==='open').length,1);assert.equal(f.events.filter(x=>Array.isArray(x)&&x[0]==='delete').length,1);f.retire();
 });

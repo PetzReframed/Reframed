@@ -507,7 +507,7 @@ original-save synchronization and longer gameplay have separate coverage below. 
 closing audio, followed by native save,
 fresh-owner reload, disposal, allocation-failure recovery and retry.
 
-The game page at `/` always runs the native Application. The separate
+The Petz game page at `/petz/` runs the native Application. The separate
 save, script and coat inspectors are served at `/pets`, `/scripts` and
 `/textures`; the game page does not load them.
 

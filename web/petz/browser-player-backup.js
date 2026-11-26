@@ -229,11 +229,15 @@ export async function restoreBrowserPlayerBackup({pets,playscenes,photos,uploads
 // What File > Restore... tells the player (native-application-page.js), in the page's words. t and list are the
 // page's i18n (browser-i18n.js). Names come from the backup: they are shortened and only ever shown as text.
 export const BROWSER_RESTORE_NOTICE_KEY='petz-restore.notice',BROWSER_RESTORE_NOTICE_NAMES=5;
-const sceneTitle=name=>{const title=name.replace(/\.env$/i,'');return title.length>40?title.slice(0,39)+'…':title;};
-// "Garden (the file is damaged or cut short), Park (it has a sound the game cannot use) and 3 more".
-function skippedNames(skipped,{t,list}){
- const shown=skipped.slice(0,BROWSER_RESTORE_NOTICE_NAMES).map(s=>t('restore.skipped.item',{name:sceneTitle(s.name),reason:t('restore.skipped.reason.'+(['damaged','picture','sound','size','name'].includes(s.reason)?s.reason:'damaged'))}));
+const shortName=name=>name.length>40?name.slice(0,39)+'…':name;
+function skippedList(skipped,format,{t,list}){
+ const shown=skipped.slice(0,BROWSER_RESTORE_NOTICE_NAMES).map(format);
  return list(skipped.length>shown.length?[...shown,t('restore.skipped.more',{count:skipped.length-shown.length})]:shown);
+}
+// "Garden (the file is damaged or cut short), Park (it has a sound the game cannot use) and 3 more".
+function skippedNames(skipped,i18n){
+ const {t}=i18n;
+ return skippedList(skipped,s=>t('restore.skipped.item',{name:shortName(s.name.replace(/\.env$/i,'')),reason:t('restore.skipped.reason.'+(['damaged','picture','sound','size','name'].includes(s.reason)?s.reason:'damaged'))}),i18n);
 }
 // The settings question, with the playscenes that will be left out said first.
 export function browserRestoreQuestion({skippedPlayscenes=[]}={},i18n){
@@ -310,11 +314,15 @@ export function browserRestoreModIssues(issues,t){
  }
  return lines.join('\n');
 }
-// The notice after a restore: what was added to each store, what was already there, and each playscene left out.
+// The notice after a restore: what was added, what was already there, and what was left out.
 export function browserRestoreNotice(result,i18n){
- const {t,list}=i18n,sections=[['pets','count.pet'],['playscenes','count.playscene'],['photos','count.photo'],['uploads','count.uploaded_file'],['localFiles','count.local_file'],['framePictures','count.frame_picture']].filter(([key],at)=>at<3||result[key]),skipped=result.playscenes?.skipped??[];
+ const {t,list}=i18n,sections=[['pets','count.pet'],['playscenes','count.playscene'],['photos','count.photo'],['uploads','count.uploaded_file'],['localFiles','count.local_file'],['framePictures','count.frame_picture']].filter(([key],at)=>at<3||result[key]);
  const items=sections.map(([key,word])=>t(word,{count:result[key].imported})),kept=sections.reduce((n,[key])=>n+result[key].duplicates+result[key].kept,0);
  if(result.settings)items.push(t('backup.settings'));
  if(result.modSelection)items.push(t('backup.modSelection'));
- return t('restore.complete',{items:list(items),keptNote:kept?t('restore.kept',{count:kept}):'',next:(skipped.length?t('restore.skipped',{count:skipped.length,names:skippedNames(skipped,i18n)}):'')+(result.localFiles?.skipped?.length?' '+t('restore.skippedBreeds',{count:result.localFiles.skipped.length,names:list(result.localFiles.skipped.slice(0,6))}):'')}).replace(/ +$/,'').replace(/ {2,}/g,' ');
+ const notes=[],skippedScenes=result.playscenes?.skipped,skippedPhotos=result.photos?.skipped,skippedBreeds=result.localFiles?.skipped;
+ if(skippedScenes?.length)notes.push(t('restore.skipped',{count:skippedScenes.length,names:skippedNames(skippedScenes,i18n)}));
+ if(skippedPhotos?.length)notes.push(t('restore.skippedPhotos',{count:skippedPhotos.length,names:skippedList(skippedPhotos,shortName,i18n)}));
+ if(skippedBreeds?.length)notes.push(t('restore.skippedBreeds',{count:skippedBreeds.length,names:list(skippedBreeds.slice(0,6))}));
+ return t('restore.complete',{items:list(items),keptNote:kept?t('restore.kept',{count:kept}):'',next:notes.join(' ')}).replace(/ +$/,'').replace(/ {2,}/g,' ');
 }

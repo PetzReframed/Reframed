@@ -7,15 +7,18 @@ from pathlib import Path
 import re
 import shutil
 import struct
+import tempfile
 import unittest
 from unittest.mock import patch
 from uuid import uuid4
 import zlib
 
+from server.petz import cursor as cursor_resources
 from server.petz.assets import AssetError, AssetStore
 from server.petz.cursor import (CURSOR_BUNDLE_FILE, CURSOR_FRAME_IDS, ORIGINAL_SHA256, CursorAssets,
                          decode_cursor, decode_cursor_resources, extract_cursor_resources)
 from server.petz.scp import command_table
+from tests.petz.fixtures.resource_pe import resource_pe
 
 
 def mono_cursor():
@@ -50,6 +53,69 @@ class CursorDecoderTests(unittest.TestCase):
                 decode_cursor(bytes(data))
         with self.assertRaises(AssetError):
             decode_cursor(bytes(mono_cursor()[:-1]))
+
+
+class AuthoredCursorResourcesTests(unittest.TestCase):
+    def test_group_images_and_pixels_survive_portable_export(self):
+        frame_ids = (0, 20)
+        hotspots = [(4, 3), (9, 11)]
+        masks = [0x40, 0x80]
+        resources = {}
+        for index, (frame, hotspot, mask) in enumerate(zip(frame_ids, hotspots, masks), 1):
+            cursor = mono_cursor()
+            struct.pack_into("<HH", cursor, 0, *hotspot)
+            cursor[180 + 31 * 4] = 0x3f  # Only the first two top-row pixels are opaque.
+            cursor[52 + 31 * 4] = mask
+            resources[1, index] = bytes(cursor)
+            resources[12, 1000 + frame] = struct.pack("<HHHHHHHIH", 0, 2, 1, 32, 64, 1, 1, len(cursor), index)
+        image, _ = resource_pe(resources)
+        digest = sha256(image).hexdigest()
+        fixture_digest = sha256(resources[1, 1] + resources[1, 2]).hexdigest()
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            executable = root / "Petz 5.exe"
+            executable.write_bytes(image)
+            for name in ("Catz/Fixture.cat", "Area/Fixture.env"):
+                path = root / "Resource" / name
+                path.parent.mkdir(parents=True)
+                path.write_bytes(b"Inventory fixture")
+            store = AssetStore(root)
+            with self.assertRaisesRegex(AssetError, "verified original Petz 5 executable"):
+                extract_cursor_resources(store)
+
+            with patch.multiple(cursor_resources, ORIGINAL_SHA256=digest, CURSOR_FRAME_IDS=frame_ids,
+                                CURSOR_IMAGE_SET_SHA256=fixture_digest):
+                bundle = extract_cursor_resources(store)
+                self.assertEqual(decode_cursor_resources(bundle), {
+                    (str(kind), str(name)): data for (kind, name), data in resources.items()
+                })
+                source = CursorAssets(store)
+                manifest = source.manifest()
+                self.assertEqual(manifest["sourceSha256"], digest)
+                self.assertEqual([(row["frame"], row["groupId"], row["resourceId"], row["hotspotX"], row["hotspotY"])
+                                  for row in manifest["frames"]], [(0, 1000, 1, 4, 3), (20, 1020, 2, 9, 11)])
+                images = [source.image(frame) for frame in frame_ids]
+                black, white, transparent = b"\0\0\0\xff", b"\xff" * 4, bytes(4)
+                for png, top in zip(images, (black + white + transparent, white + black + transparent)):
+                    size = struct.unpack_from(">I", png, 33)[0]
+                    scanlines = zlib.decompress(png[41:41 + size])
+                    self.assertEqual(scanlines[:13], b"\0" + top)
+                    self.assertEqual(scanlines[-129:], bytes(129))
+
+                executable.unlink()
+                (root / CURSOR_BUNDLE_FILE).write_bytes(bundle)
+                with patch.object(AssetStore, "pe", side_effect=AssertionError("Unexpected executable access")):
+                    portable = CursorAssets(AssetStore(root, command_file=root / "scp-commands.bin"))
+                    self.assertEqual(portable.manifest(), manifest)
+                    self.assertEqual([portable.image(frame) for frame in frame_ids], images)
+
+                first_group = len(cursor_resources.CURSOR_BUNDLE_MAGIC) + 32
+                for offset, reason in ((first_group, "group or resource ID"), (first_group + 22, "resource checksum")):
+                    changed = bytearray(bundle)
+                    changed[offset] ^= 1
+                    with self.subTest(offset=offset), self.assertRaisesRegex(AssetError, reason):
+                        decode_cursor_resources(bytes(changed))
 
 
 @unittest.skipUnless(os.environ.get("PETZ_GAME_DIR"), "Set PETZ_GAME_DIR for original cursor evidence")

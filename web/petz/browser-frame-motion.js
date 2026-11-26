@@ -1,4 +1,5 @@
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
+import {BROWSER_FRAME_RATES} from './browser-frame-rate-setting.js';
 import {nativeWasmKernels} from './native-wasm-kernels.js';
 
 // In-between frames. Presentation only: the capture reads back-surface pixels
@@ -23,7 +24,7 @@ const nativeBgrSubarray=Uint8Array.prototype.subarray;
 // PETZ_FPS: presented frames per second while the simulation stays at 20 Hz.
 // 20 shows each published frame as is; 40 adds one in-between frame (1/2) and 60
 // two (1/3, 2/3). Phases are chosen by elapsed time, not by display refresh.
-export const BROWSER_FRAME_RATES=Object.freeze([20,40,60]);
+export {BROWSER_FRAME_RATES};
 export function browserFramePhases(fps=60){
  if(!BROWSER_FRAME_RATES.includes(fps))throw RangeError('Frame rate must be 20, 40 or 60.');
  const steps=fps/20;return Array.from({length:steps-1},(_,i)=>(i+1)/steps);
@@ -40,11 +41,8 @@ export function browserFramePhase(t,fps=60){
 export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}){
  // Inactive (20 presented frames per second) the capture does nothing.
  const frames=createNativeFilmstripFrames({}),anchors=new WeakMap(),blits=new Map(),surfaces=new Map(),layerOf=new WeakMap();let pending=null,active=true,taken=0;
+ const spriteFrame={field0:0,field4:0,field8:0,fieldc:0};
  let spare=null,storageEpoch=0;
- function bitmap(destination){
-  const handle=surface.bitmapForSurface(destination),info=surface.describeBitmap(handle);
-  return info.bitsPerPixel===24?{handle,info,pixels:surface.bitmapPixels(handle)}:null;
- }
  const row=(info,y)=>(info.topDown?y:info.height-1-y)*info.stride;
  // A full-width top-down clip without row padding is already in capture order.
  // Delegated row readers and short bitmaps keep their original per-row semantics.
@@ -78,10 +76,12 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
   return copy;
  }
  function before(actor,destination,rect,scratch){
-  pending=null;if(!active)return;const epoch=storageEpoch,target=bitmap(destination);if(!target)return;
-  const {info,pixels}=target,origin=surface.bitmapOriginForSurface(destination),left=Math.max(0,(rect.field0+origin.x)|0),top=Math.max(0,(rect.field4+origin.y)|0),right=Math.min(info.width,(rect.field8+origin.x)|0),bottom=Math.min(info.height,(rect.fieldc+origin.y)|0);
+  pending=null;if(!active)return;
+  const epoch=storageEpoch,handle=surface.bitmapForSurface(destination),info=surface.describeBitmap(handle);
+  if(info.bitsPerPixel!==24)return;
+  const pixels=surface.bitmapPixels(handle),origin=surface.bitmapOriginForSurface(destination),left=Math.max(0,(rect.field0+origin.x)|0),top=Math.max(0,(rect.field4+origin.y)|0),right=Math.min(info.width,(rect.field8+origin.x)|0),bottom=Math.min(info.height,(rect.fieldc+origin.y)|0);
   if(left>=right||top>=bottom)return;
-  const p={actor,destination,handle:target.handle,left,top,right,bottom,copy:null,epoch};
+  const p={actor,destination,handle,left,top,right,bottom,copy:null,epoch};
   // The native clip loop only writes its RECT scratch before the first paint
   // or delegated region call. A private, separate bitmap needs no pixel
   // snapshot if the entire loop rejects this actor.
@@ -94,18 +94,22 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
  }
  function sprite(actor,destination,film,bounds,originalPaint=true){
   const p=pending;if(!active||!p||p.actor!==actor||p.destination!==destination||p.spriteInvalid)return;
-  const invalidate=()=>{p.anchor=null;p.spriteInvalid=true;};
-  if(!originalPaint||film.fieldc!==1){invalidate();return;}
-  const frame=frames.rectangle(film,{},film.field112),width=frame.field8-frame.field0,height=frame.fieldc-frame.field4;
-  if(width<=0||height<=0||bounds.field8-bounds.field0!==width||bounds.fieldc-bounds.field4!==height){invalidate();return;}
-  const anchor={kind:'sprite',x:(bounds.field0-frame.field0)|0,y:(bounds.field4-frame.field4)|0};
-  if(p.anchor&&(p.anchor.x!==anchor.x||p.anchor.y!==anchor.y)){invalidate();return;}
-  p.anchor=anchor;
+  if(!originalPaint||film.fieldc!==1){p.spriteInvalid=true;return;}
+  frames.rectangle(film,spriteFrame,film.field112);
+  // Bounds access can trigger another paint. Keep this crop in local values.
+  const left=spriteFrame.field0,top=spriteFrame.field4,width=spriteFrame.field8-left,height=spriteFrame.fieldc-top;
+  if(width<=0||height<=0||bounds.field8-bounds.field0!==width||bounds.fieldc-bounds.field4!==height){p.spriteInvalid=true;return;}
+  const x=(bounds.field0-left)|0,y=(bounds.field4-top)|0;
+  if(p.spriteX!==undefined&&(p.spriteX!==x||p.spriteY!==y)){p.spriteInvalid=true;return;}
+  p.spriteX=x;p.spriteY=y;
  }
  function after(actor,destination,_rect,bounds){
   const p=pending;pending=null;if(!p||p.actor!==actor)return;
-  const target=bitmap(destination);if(!target||target.handle!==p.handle)return;
-  const {info,pixels}=target,width=p.right-p.left,height=p.bottom-p.top;
+  const handle=surface.bitmapForSurface(destination),info=surface.describeBitmap(handle);
+  if(info.bitsPerPixel!==24)return;
+  const pixels=surface.bitmapPixels(handle);
+  if(handle!==p.handle)return;
+  const width=p.right-p.left,height=p.bottom-p.top;
   let state=surfaces.get(p.handle);
   if(!state||state.owner.length!==info.width*info.height){
    const previous=state;
@@ -114,8 +118,11 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
    if(previous)releasePixels(previous.layers);
   }
   // Motion is determined from logical anchors, independently of changed pixels.
-  const anchor=p.anchor??{kind:'bounds',x:(bounds.field0+bounds.field8)>>1,y:bounds.fieldc},previous=anchors.get(actor);
-  const compatible=previous?.kind===anchor.kind,dx=compatible?previous.x-anchor.x:0,dy=compatible?previous.y-anchor.y:0;
+  const spriteOrigin=!p.spriteInvalid&&p.spriteX!==undefined,kind=spriteOrigin?'sprite':'bounds';
+  const x=spriteOrigin?p.spriteX:(bounds.field0+bounds.field8)>>1,y=spriteOrigin?p.spriteY:bounds.fieldc;
+  const previous=anchors.get(actor),compatible=previous?.kind===kind;
+  const dx=compatible?previous.x-x:0,dy=compatible?previous.y-y:0;
+  const anchor=compatible&&Object.is(previous.x,x)&&Object.is(previous.y,y)?previous:{kind,x,y};
   const moving=(dx!==0||dy!==0)&&Math.abs(dx)<=MAX_STEP&&Math.abs(dy)<=MAX_STEP;
   const {owner}=state,z=++state.depth;let mask,any=false,color=null,dirtyTop=p.top,dirtyBottom=p.bottom;
   // WASM: the rectangle's current rows, its previous copy and owner rows go to
@@ -199,10 +206,9 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
  function display(canvas,blit){
   if(!blit)return;
   const source=blit.source,dx=blit.x-blit.sourceX,dy=blit.y-blit.sourceY;
-  // At native rate a backing commonly repeats an identical blit without any
-  // pose planner borrowing its offset. Only that private record can be reused.
-  if(!active&&privateBlit&&privateBlit===blits.get(canvas)&&Object.is(privateBlit.source,source)&&Object.is(privateBlit.dx,dx)&&Object.is(privateBlit.dy,dy))return;
-  const record={source,dx,dy};blits.set(canvas,record);privateBlit=active?null:record;
+  // Repeated paints can reuse this record until a caller borrows its offset.
+  if(privateBlit&&privateBlit===blits.get(canvas)&&Object.is(privateBlit.source,source)&&Object.is(privateBlit.dx,dx)&&Object.is(privateBlit.dy,dy))return;
+  const record={source,dx,dy};blits.set(canvas,record);privateBlit=record;
  }
  // Actors retain only the scalar metadata needed by slide after these layers
  // are consumed. Published layer records already own their pixel references.
@@ -283,7 +289,11 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
    const sameStride=state.dirtyStride===Object.getOwnPropertyDescriptor(info,'width')?.value;
    const left=sameStride?Math.max(x0,state.dirtyLeft):x0;
    const right=sameStride?Math.min(x1,state.dirtyRight):x1;
-   if(left<right)for(let y=top;y<bottom;y++){
+   if(sameStride&&right-left===1&&Number.isInteger(state.dirtyStride)&&Number.isInteger(width)&&
+      Number.isInteger(left)&&Number.isInteger(x0)&&Number.isInteger(y0)){
+    // One painted column needs one depth word per row, including zero for holes.
+    for(let y=top;y<bottom;y++)patchOwner[(y-y0)*width+(left-x0)]=map[y*state.dirtyStride+left];
+   }else if(left<right)for(let y=top;y<bottom;y++){
     const at=y*info.width+left;
     patchOwner.set(map.subarray(at,at+right-left),(y-y0)*width+(left-x0));
    }
@@ -306,15 +316,23 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
  }
  // Display offset (display - bitmap) and source bitmap of a display's blits.
  const offset=canvas=>{const record=blits.get(canvas)??null;if(record===privateBlit)privateBlit=null;return record;};
+ function unbind(canvas){if(privateBlit===blits.get(canvas))privateBlit=null;blits.delete(canvas);}
  // The slide of an actor's layer in the motion the last take returned, or null (it snaps or stays).
  const slide=actor=>{const l=layerOf.get(actor);return l&&l.taken===taken&&l.moving?{dx:l.dx,dy:l.dy}:null;};
- return {before,get beforeClip(){return active?before:null;},sprite,after,display,retireBitmap,take,offset,slide,setActive(on){active=Boolean(on);if(!active){spare=null;storageEpoch++;pending=null;for(const state of surfaces.values()){clearDepth(state);releasePixels(state.layers);state.layers=[];state.depth=0;}}}};
+ return {before,get beforeClip(){return active?before:null;},sprite,after,display,unbind,retireBitmap,take,offset,slide,setActive(on){active=Boolean(on);if(!active){spare=null;storageEpoch++;pending=null;for(const state of surfaces.values()){clearDepth(state);releasePixels(state.layers);state.layers=[];state.depth=0;}}}};
 }
 
 const nativeLayerFilter=Array.prototype.filter;
 function privateMotionPlane(plane,type){
  return ArrayBuffer.isView(plane)&&Object.getPrototypeOf(plane)===type.prototype&&
   !Object.hasOwn(plane,'buffer')&&plane.buffer instanceof ArrayBuffer&&!plane.buffer.resizable;
+}
+
+function putBgr(out,i,bgr,j){
+ out[i]=bgr[j+2];out[i+1]=bgr[j+1];out[i+2]=bgr[j];out[i+3]=255;
+}
+function matchesBgr(rgba,i,bgr,j){
+ return rgba[i]===bgr[j+2]&&rgba[i+1]===bgr[j+1]&&rgba[i+2]===bgr[j];
 }
 
 // Compositor state for one visible canvas. base: RGBA of the patch in frame N.
@@ -328,7 +346,6 @@ export function composeBrowserFrameMotion(patch,base,t){
  if(typeof filter==='function'&&filter!==nativeLayerFilter){
   movingDepths=Reflect.apply(filter,layers,[l=>l.moving]).reduce((depths,l)=>depths.add(l.z),new Set());
  }
- const put=(i,bgr,at)=>{out[i]=bgr[at+2];out[i+1]=bgr[at+1];out[i+2]=bgr[at];out[i+3]=255;};
  // Capture publishes unique depths in increasing paint order. External patches
  // can arrive unordered or with equal depths, where each sort must stay stable.
  let inPaintOrder=true;
@@ -350,7 +367,7 @@ export function composeBrowserFrameMotion(patch,base,t){
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
    const src=y*l.width+x;if(!l.mask[src])continue;
    const dest=(l.top+y)*width+(l.left+x);
-   if(owner[dest]===l.z)put(dest*4,l.under,src*3);
+   if(owner[dest]===l.z)putBgr(out,dest*4,l.under,src*3);
   }
  }
  // Draw them at their interpolated positions, front to back order preserved.
@@ -387,7 +404,7 @@ export function composeBrowserFrameMotion(patch,base,t){
     }
     if(!lastFrontMoves)continue;
    }
-   put(dest*4,l.color,src*3);
+   putBgr(out,dest*4,l.color,src*3);
   }
  }
  return out;
@@ -404,7 +421,8 @@ export function composeBrowserFrameMotion(patch,base,t){
 export function higherBrowserPoseErases(pets,index,t,draws,phasePoses){
  const e=pets[index].erase;let higher=null;
  // The GPU already selected its active pets in drawing order for this phase.
- for(let j=(draws??pets).length-1;j>=0;j--){
+ const limit=draws?draws.length:phasePoses?Math.min(phasePoses.length,pets.length):pets.length;
+ for(let j=limit-1;j>=0;j--){
   const i=draws?draws[j][0]:j;
   if(i<=index)break;
   if(phasePoses&&!phasePoses[i])continue;
@@ -418,19 +436,26 @@ export function higherBrowserPoseErases(pets,index,t,draws,phasePoses){
 export function composeBrowserFramePoses(data,t){
  const out=new Uint8ClampedArray(data.base);if(t>=1)return out;
  const index=(x,y)=>((y-data.y)*data.width+(x-data.x))*4;
- const same=(rgba,i,bgr,j)=>rgba[i]===bgr[j+2]&&rgba[i+1]===bgr[j+1]&&rgba[i+2]===bgr[j];
- const put=(i,bgr,j)=>{out[i]=bgr[j+2];out[i+1]=bgr[j+1];out[i+2]=bgr[j];out[i+3]=255;};
  const right=data.x+data.width,bottom=data.y+data.height;
  // Both passes and the occlusion check use the same phase from this publication.
- const phasePoses=data.pets.length>1?new Array(data.pets.length):null;
- let singlePose,frontmostPose=-1;
+ let phasePoses=null,singlePose,frontmostPose=-1,backmostPose=-1;
+ const matchesPhase=pose=>Math.abs(pose.t-t)<1e-9;
  // Restore the native rectangles before any intermediate ink is laid down.
  for(let n=data.pets.length-1;n>=0;n--){
   const pet=data.pets[n];
-  const pose=pet.poses.find(p=>Math.abs(p.t-t)<1e-9);
-  if(phasePoses)phasePoses[n]=pose;else singlePose=pose;
+  const pose=pet.poses.find(matchesPhase);
   if(!pose)continue;
-  if(frontmostPose===-1)frontmostPose=n;
+  if(frontmostPose===-1){frontmostPose=n;singlePose=pose;}
+  else{
+   if(!phasePoses){
+    phasePoses=new Array(frontmostPose+1);
+    phasePoses[frontmostPose]=singlePose;
+   }
+   // Only the range between received poses is read by ink or occlusion.
+   for(let i=n+1;i<backmostPose;i++)phasePoses[i]=undefined;
+   phasePoses[n]=pose;
+  }
+  backmostPose=n;
   const e=pet.erase;
   const eraseLeft=Math.max(data.x,e.x),eraseTop=Math.max(data.y,e.y);
   const eraseRight=Math.min(right,e.x+e.width),eraseBottom=Math.min(bottom,e.y+e.height);
@@ -446,17 +471,18 @@ export function composeBrowserFramePoses(data,t){
     const b=out[i+2];if(b!==ink[j])continue;
     const under=e.under;
     if(under!==lastUnder){lastUnder=under;byteUnder=privateMotionPlane(under,Uint8Array);}
-    if(!byteUnder){put(i,under,j);continue;}
+    if(!byteUnder){putBgr(out,i,under,j);continue;}
     const red=under[j+2],green=under[j+1],blue=under[j];
     if(r===red&&g===green&&b===blue&&out[i+3]===255)continue;
     out[i]=red;out[i+1]=green;out[i+2]=blue;out[i+3]=255;
    }
   }
  }
- for(let n=0;n<data.pets.length;n++){
-  const pet=data.pets[n];
+ if(frontmostPose<0)return out;
+ // A partially delivered worker frame often has just one pose to paint.
+ for(let n=backmostPose;n<=frontmostPose;n++){
   const pose=phasePoses?phasePoses[n]:singlePose;if(!pose)continue;
-  const e=pet.erase;
+  const e=data.pets[n].erase;
   // Only ink inside the native silhouette can need the higher pets' erase records.
   let higher=n<frontmostPose?undefined:null;
   const poseLeft=Math.max(data.x,pose.x),poseTop=Math.max(data.y,pose.y);
@@ -471,7 +497,7 @@ export function composeBrowserFramePoses(data,t){
      if(higher===undefined)higher=higherBrowserPoseErases(data.pets,n,t,undefined,phasePoses);
      const j=((y-e.y)*e.width+(x-e.x))*3;
      if(!higher){
-      if(!same(data.base,i,e.native,j)&&!same(data.base,i,e.under,j))continue;
+      if(!matchesBgr(data.base,i,e.native,j)&&!matchesBgr(data.base,i,e.under,j))continue;
      }else{
       // Compare the colour visible immediately before the higher pets drew.
       // The output already contains intermediate poses, so it cannot serve
@@ -489,7 +515,7 @@ export function composeBrowserFramePoses(data,t){
       if(!(b===ink[j]&&g===ink[j+1]&&r===ink[j+2])&&!(b===under[j]&&g===under[j+1]&&r===under[j+2]))continue;
      }
     }
-    put(i,pose.pixels,k*3);
+    putBgr(out,i,pose.pixels,k*3);
    }
   }
  }

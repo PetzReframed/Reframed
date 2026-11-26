@@ -91,6 +91,57 @@ test('at the original 20 frames a second a tag is at its frame\'s place with the
  assert.deepEqual(g.strokes(g.made[0]),[g.at(100,100),g.at(112,94)]);
 });
 
+test('name tag interpolation copies only phases with visibly different coordinates',()=>{
+ const f=fixture(),show=createBrowserNameTagFrames(f.view),element=f.host(),visible=f.canvas(),copies=[];
+ class ObservedTags extends Array{
+  static get [Symbol.species](){return function(length){const copy=new Array(length);copies.push(copy);return copy;};}
+ }
+ const bo=Object.freeze({id:1,name:'Bo',x:100,y:100});
+ const peer=Object.freeze({id:2,name:'Bo',x:300,y:200});
+ const arrived=Object.freeze(new ObservedTags(bo));
+ const unchanged=Object.freeze(new ObservedTags(bo,peer));
+ const moving=Object.freeze({...bo,x:101});
+ const published=Object.freeze(new ObservedTags(moving,peer));
+ show(record(1,element,arrived),1/3,visible,1);
+ show(record(2,element,unchanged),1/3,visible,2);
+ assert.deepEqual(copies,[],'new and stationary tags use the published list');
+ assert.deepEqual(f.strokes(f.made[0]),[f.at(100,100),f.at(100,100),f.at(300,200)]);
+
+ const frame=record(3,element,published);
+ show(frame,1/3,visible,3);
+ assert.equal(copies.length,1);
+ assert.deepEqual(copies[0][0],{name:'Bo',x:100,y:100});
+ assert.equal(copies[0][1],peer,'stationary peer keeps the published tag object');
+ show(frame,2/3,visible,3);
+ show(frame,1,visible,3);
+ assert.equal(copies.length,1,'the rounded endpoint and final phase both reuse the published list');
+ assert.deepEqual(f.strokes(f.made[0]).slice(3),[f.at(101,100),f.at(300,200)]);
+ assert.deepEqual([published[0],published[1]],[moving,peer]);
+});
+
+test('name tag history reuses two indices and forgets tags absent from the previous frame',()=>{
+ const f=fixture(),show=createBrowserNameTagFrames(f.view),element=f.host(),visible=f.canvas(),replacement=f.canvas();
+ const tag=(id,x,y)=>({id,name:'Bo',x,y});
+ const OriginalMap=globalThis.Map;
+ let allocations=0,firstCanvasAllocations;
+ globalThis.Map=class extends OriginalMap{constructor(...args){super(...args);allocations++;}};
+ try{
+  show(record(1,element,[tag(1,100,100),tag(2,300,200)]),1/3,visible,1);
+  show(record(2,element,[tag(1,112,100)]),1/3,visible,2);
+  show(record(3,element,[tag(1,124,100)]),1/3,visible,3);
+  show(record(4,element,[tag(1,136,100),tag(2,312,200)]),1/3,visible,4);
+  firstCanvasAllocations=allocations;
+  show(record(5,element,[tag(1,148,100)]),1/3,replacement,5);
+ }finally{globalThis.Map=OriginalMap;}
+ assert.equal(firstCanvasAllocations,2);
+ assert.equal(allocations,4,'another canvas takes its own pair of indices');
+ assert.ok(f.made[0].removed);
+ assert.deepEqual(f.strokes(f.made[0]),[
+  f.at(100,100),f.at(300,200),f.at(104,100),f.at(116,100),f.at(128,100),f.at(312,200),
+ ]);
+ assert.deepEqual(f.strokes(f.made[1]),[f.at(148,100)]);
+});
+
 test('with no tag record the presenter makes no canvas and the game\'s canvas is shown exactly as with one',()=>{
  const feed=tagged=>{
   const f=fixture(),presenter=createBrowserFramePresenter(f.view),visible=f.canvas(),element=f.host();presenter.setFrameRate(60);

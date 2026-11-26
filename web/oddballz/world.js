@@ -36,7 +36,7 @@ import {changeOddballzGlobalMachine,createOddballzCat,startOddballzCat,tickOddba
 import {createOddballzBallz,paintableBalls,resetOddballzPaint,saveOddballzPaint,snapshotOddballzPaint,restoreOddballzPaint,oddballzPaintFits} from './ballz.js';
 import {completeOddballzLearnedBrain,createOddballzBrain} from './brain.js';
 import {initializeOddballzCatSchedules} from './cat-calendar.js';
-import {readOddballzScripts,createOddballzScriptSprite,loadOddballzScripts,clearOddballzScript,createOddballzThrowMotion} from './script.js';
+import {readOddballzScripts,createOddballzScriptSprite,loadOddballzScripts,clearOddballzScript,clearOddballzScriptLayer,createOddballzThrowMotion} from './script.js';
 import {createUnloadedOddballzCreature,oddballzCreatureDrawing,publishOddballzCreatureRect} from './creature.js';
 import {createOddballzScriptFudgers} from './fudger.js';
 import {createOddballzCatSliderBank,initializeOddballzCatSliderBank,saveOddballzCatSliderValues} from './cat-sliders.js';
@@ -76,15 +76,19 @@ function initializeWorldCatSliders(w){
  w.cat.awayOverTwoDays=awayOverTwoDays;
  // 10c0:1a22 clears the sampling state before a new creature takes input.
  w.cat.field93ab=w.cat.field93d9=w.cat.field93d5=w.cat.field93d7=w.cat.field917b=0;
- w.cat.field9465=0;w.cat.field9467=0;
+ w.cat.field9465=0;w.cat.field9467=0;w.cat.field946b=0;
  // 1a22 → 1118:217f compares the active LNZ's OddLove name with the
  // original registered TAG names. Player-edited pet names belong to the profile.
  const partner=w.cat.being.model.oddLoveBreedName;
  w.cat.hasOddLovePartner=!!partner&&w.scene.eggs.some(egg=>(egg.name??w.scene.creatures?.get(egg.code)?.name)===partner);
  w.cat.oddLoveTicks=0xc4e;
  w.cat.cursorDirections??=new Int16Array(20);
+ // 10c0:20d1/20e9 seeds the waypoint independently of the hatch position.
+ w.cat.field93a5=Math.trunc(w.stage.width/2);
+ w.cat.field93a7=Math.trunc(w.stage.height/2);
  w.cat.targetType=0;
  w.cat.field94b1=0;
+ w.cat.field94b5=0; // 10c0:217d clears the separate walking target.
  w.cat.field94b7=0;
  w.cat.field94ed=0;
  w.cat.field94f1=0;
@@ -106,6 +110,12 @@ function initializeWorldCatSliders(w){
  (w.cat.farminatorSwitches??=new Int16Array(5)).set(w.cat.being.model.farminatorSwitches);
  initializeOddballzCatSchedules(w.cat);
  if(w.scene.catSoundTables)initializeOddballzCatSound(w);
+ // 10c0:1a22 calls ScriptSprite +9c on layers 0, 1 and 2 during each hatch reload.
+ const {sprite,body}=w.cat.being;
+ for(let layer=0;layer<3;layer++)clearOddballzScriptLayer(sprite,layer,body);
+ sprite.reverseTrack=0; // 10c0:2480 clears ScriptSprite +26dd after the layers.
+ // Its next call, Cat +238 (10e0:2a2b), empties the ten event slots before +214.
+ w.cat.events.fill(-1);
  // Older playpen bundles omit Snow, the physical owner used by +214.
  if(w.scene.stageContents&&(!w.retail||w.scene.stageContents.shelf?.snow)){
   w.cat.field9199=129;
@@ -931,7 +941,7 @@ export function drawOddballzWorld(w,background=null,surface=null){
     tray:w.crate.tray,drawEggTrayNumber:scene.textPlatform?.drawEggTrayNumber,staticButtons:w.shelf.staticButtons});
   }
   else if(s===w.shelfPopup)drawOddballzShelfPopup(s,surface,scene.textPlatform);
-  else if(s===w.funnel){if(s.shown)drawOddballzFrame(surface,scene.funnel.named('FunlA'),s.rect.left,s.rect.top,clear);}
+  else if(s===w.funnel){if(s.shown&&scene.funnel)drawOddballzFrame(surface,scene.funnel.named('FunlA'),s.rect.left,s.rect.top,clear);}
   else if(isEgg(s)){if(s.shown&&s.player)drawOddballzFrame(surface,s.player.strip.frames[s.player.current],s.rect.left,s.rect.top,clear);}
   else if(oddballzToyOf(s,w.jack)&&s.shown&&s.holder===null&&s.player?.current!==undefined)
    drawOddballzPopBox(s,w,surface,clear);

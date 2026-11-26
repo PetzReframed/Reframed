@@ -170,22 +170,35 @@ copies (asset cases skip without `resources/oddballz`):
   kept Pop Boxes (own heads, own stops). One case of `oddballz-toy-options-page.test.mjs`: the window is for the
   box clicked and moves to another box.
 
-Each copy's own shot, in `oddballz-toy-copies-stage.test.mjs` (written after the runs below, not run when written):
-two Transformers set off in one update, both rays in flight together and each pushing the Seismo-Ball in its own
-path; two Sno-Blasters with both snowballs in flight together; two Atomic Balls each flashing at their own place;
-one Transformer alone firing the stage's one ray, with nothing linked. The browser scope does not cover two rays:
-no stage value says that a ray is in flight.
+Three stock checks in `oddballz-toy-copies-stage.test.mjs` passed. Two Transformers fire in one update and each ray
+pushes the Seismo-Ball in its path. Two Sno-Blasters keep both snowballs in flight, and two Atomic Balls flash at
+their own positions. A single Transformer uses the stage's single ray. Simultaneous rays are verified in the
+stage test because the browser exposes no in-flight ray count.
 
-Further cases: in `oddballz-toy-copies-stage.test.mjs` a start with two kept Locopops (each its own model and
-script); in `oddballz-units-view-identity.test.mjs` a seeded run with the option and no second toy taken, equal to
-the run without it; in `oddballz-toy-sound-stop.test.mjs`, on the real sound owners and the mixing output, two Pop
-Boxes sounding the same tune together, the hand taking one and the other's tune and another owner's sound going on
-(and, without the own-samples stop, the second box's start silencing the first).
+A stock startup with two saved Locopops restores a separate model and script for each. The Pop Box panel follows
+the box the player clicks. In the mixer, two boxes can play the same tune, and picking up one lets the other
+box and a third sound owner continue playing. All three checks passed.
 
-Runs with copies of eight toys, then with the Pop Box's, the files above, the play runs and the
-rest of `tests/oddballz` passed and the thirteen soak fingerprints equalled the copy from before the addition. The
-Locopop's copies, the page's option, the three cases of the paragraph above and the browser scope below were
-written afterwards and not run when written.
+An install-free check in `oddballz-lollipop-geometry.test.mjs` takes a second Locopop from the floor and moves it
+with the pointer while the Cat carries the first. It verifies that the held toy's aim changes and the carried
+toy keeps its angles. The single-toy suckling-angle and alignment checks passed. A stock Walret replay also
+passed through shelf pickup, held aim and approach, feeding event 98 and the first lick with the toy attached.
+
+Install-free Locopop checks start the original approach and lick handlers with two Cats. They verify one licker per physical copy, the held-to-floor and floor-to-hand handoffs, a second creature abandoning its approach without changing the first creature's pop, and later use of the released copy. A separate test steps the native Cat dispatcher from a saved hanging contact and checks that the hand release leaves the occupied pop with its licker. Three stock Walret replays cover held feeding from events 88 and 98 and the held and floor lick sequence with the original flavour. These checks passed.
+
+Install-free Liqui-Food checks start at bowl entry and run the real recurring bite cue. They verify five-unit decrements, the copy's flavour in the Brain record, and a second creature taking a bite once the first releases the tube. Two feeders can keep biting their separate copies when their preferred targets change. A separate check enters both whole-tube swallow handlers and verifies that even a queued swallow cue leaves the occupied tube's amount and appearance intact. With hunger set as a precondition, stock Walret takes a five-unit bite from a tube the player drops nearby. One stock replay ends feeding with a coat stroke and checks the claim clears. The other follows the same bite through a funnel save and same-day re-hatch. These checks passed.
+
+Two stock Robo Pogo checks in `oddballz-toy-copies-stage.test.mjs` hatch Walret and Honker through the Shelf and take and release the toys through the pointer. The contention setup starts at saved walking contacts with discharged Pogos, so the checks exercise contact, jumping and landing after the creatures have chosen their activity. With one copy, the other creature can still follow it. The player's pickup ends the ride, release lets the waiting creature mount, and Cleanup shelves the same copy and frees it for a later mount. With two copies, both creatures land and follow their own copies even if their preferred target changes. The stock pickup check in `oddballz-world-native-startup.test.mjs` also verifies same-update dismount without petting. These checks passed.
+
+The Seismo-Ball variants use the same stock playpen, public Shelf pickup and release, and saved walking contacts with stationary balls. They verify that a second creature cannot take a ridden ball in its paw, the player can end the ride immediately by picking up the ball, and release and Cleanup make that same copy available for a later mount. The two-copy case verifies both creatures land and follow their own ball after their preferred targets change. Install-free checks verify a walking creature can follow a ridden or held ball and that the native Fetch pickup cue retries before taking a ridden copy. Both stock variants, the one-creature stock ride, and the install-free checks passed.
+
+Install-free Atomic Ball checks start at the pickup, swallow, fling and return handlers with two physical copies. They verify that the Fetch pickup cue retries an occupied ball, another creature can carry a free copy, and swallow cues preserve a ball held in another creature's mouth or stomach. The fling and swallow checks track which copy receives the effect after detachment. The return check changes the preferred copy after the release cue and verifies that Fetch records the released ball's coordinates and rolls only when that ball moves.
+
+Stock Honker swallows a ball the player offers on the floor after response 173. Stock Walret takes a thrown ball in its mouth and returns it to the cursor at the hand contact checked during walking. The Walret replay sets Seriousness to 100 after pickup to select the hand return, then checks the release cue and saved ball position. Starting the same schedule with Seriousness already at 100 changed the preceding Grub response and left Walret without a mouth pickup. The stock pickup and hand-return replay and the stock Honker replay passed.
+
+The original eight-toy and Pop Box runs matched all thirteen recorded soak fingerprints. The seeded comparison
+in `oddballz-units-view-identity.test.mjs` checks that enabling copies leaves the update sequence unchanged when the
+player takes no second toy. That comparison and the browser check below still need a current run.
 
 **Browser.** `python -m tests.oddballz.check_browser_oddballz_playpen --include-food` has the scope "Toy copies",
 on the page as it starts (the option on): a Seismo-Ball taken, its slot empty at once and offering again after the

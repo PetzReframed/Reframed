@@ -4,11 +4,14 @@
 // others need the imported asset tree (resources/oddballz) and are skipped without it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ODDBALLZ_COPY_SLOTS,ODDBALLZ_TOY_WAIT,ODDBALLZ_TOYS_MOST,oddballzLinkedOf,oddballzToyAtHome,oddballzToyOffer} from '../../web/oddballz/toy-copies.js';
+import {ODDBALLZ_COPY_SLOTS,ODDBALLZ_TOY_WAIT,ODDBALLZ_TOYS_MOST,oddballzLinkedOf,oddballzMindToy,oddballzToyAtHome,oddballzToyOffer} from '../../web/oddballz/toy-copies.js';
 import {applyOddballzSnowContact,recordOddballzSnowContacts} from '../../web/oddballz/snow-collision.js';
 import {attachOddballzCatTarget,detachOddballzCatTarget} from '../../web/oddballz/cat-attachment.js';
 import {oddballzCreatureFor} from '../../web/oddballz/units.js';
-import {ODDBALLZ_UPDATE_MS} from '../../web/oddballz/creature.js';
+import {ODDBALLZ_UPDATE_MS,oddballzCreatureHitBall} from '../../web/oddballz/creature.js';
+import {clearOddballzFilmstrip} from '../../web/oddballz/egg.js';
+import {clearOddballzScript} from '../../web/oddballz/script.js';
+import {openStockOddballzPictures} from './oddballz-stock-pictures-fixture.mjs';
 import {sweepEggPresent,sweepTreePresent} from './oddballz-response-sweep-fixture.mjs';
 import {hatchAll,toysProblem,unitsPlaypen,unitsState,UNITS_EGGS} from './oddballz-units-stage-fixture.mjs';
 
@@ -26,6 +29,104 @@ const middle=r=>[Math.trunc((r.left+r.right)/2),Math.trunc((r.top+r.bottom)/2)];
 function press({pointer,step},x,y){pointer.moveTo(x,y);step();step();pointer.leftDown();step();}
 function letGo({pointer,step},x,y){pointer.moveTo(x,y);step();step();pointer.leftUp();step();}
 const sound=w=>{const wrong=toysProblem(w);assert.equal(wrong,null,wrong+'; '+unitsState(w));};
+
+// The same saved walking observation as oddballz-ride-stage-fixture.mjs.
+// Both creatures have hatched and use the real movement and jump updates.
+function armRideWalk(unit,toy){
+ const {cat}=unit,{sprite,body}=cat.being,{x,y}=toy.middle;
+ unit.centreCat(x+(toy.type===17?30:12),y);
+ clearOddballzScript(sprite,2,body);
+ cat.gs.state=15;cat.sm.state=25;
+ cat.targetType=cat.field94b5=toy.type;cat.field94a1=1;cat.field94a3=x;cat.field94a5=y;
+ body.state[9]=0;
+ oddballzMindToy(cat,toy);
+}
+
+// Give the walkers the same resolved point through their contact sample.
+// A spent Pogo stays stationary while its original nap timer runs.
+function settleRideToy(toy,step){
+ toy.speed=0;
+ if(toy.type===21)toy.field7f73=0;
+ clearOddballzFilmstrip(toy.player);
+ step();step();
+}
+
+for(const [type,name] of [[21,'Robo Pogo'],[17,'Seismo-Ball']])for(const copies of [false,true])
+test(copies?`two stock creatures can ride separate ${name} copies at once`:
+ `two stock creatures take turns riding one ${name} after player pickup and release`,present(2),async t=>{
+ const pictures=type===21?await openStockOddballzPictures():null;
+ const stage=await playpen(t,{eggs:2,creatures:2,toyCopies:copies,change(scene){
+  if(pictures)scene.stageContents.shelf.filmstrips.set('\\art\\flmstrps\\Wind.flm',pictures.filmstrip('common/retail','WIND'));
+ }});
+ const {w,pointer,step}=stage,[first,second]=hatchAll(stage,['WA','HK']);
+ const toy=w.resolveSprite(type),slot=ODDBALLZ_COPY_SLOTS.get(type),socket=middle(w.shelf.contents.slots[slot]);
+ press(stage,...socket);assert.equal(toy.held,1);
+ letGo(stage,360,240);assert.equal(toy.holder,null);
+ settleRideToy(toy,step);
+ let nextToy=toy;
+ if(copies){
+  for(let i=0;i<ODDBALLZ_TOY_WAIT&&w.toyWaits[slot];i++)step();
+  press(stage,...socket);
+  nextToy=w.toys.get(type)[1];
+  assert.ok(nextToy?.held,'a second physical copy came from the Shelf');
+  letGo(stage,700,240);assert.equal(nextToy.holder,null);
+  settleRideToy(nextToy,step);
+ }
+ armRideWalk(first,toy);armRideWalk(second,nextToy);
+ step();
+ if(copies){
+  assert.deepEqual([first.cat.gs.state,first.cat.sm.state,first.cat.ridingToy===toy],[23,68,true],unitsState(w));
+  assert.deepEqual([second.cat.gs.state,second.cat.sm.state,second.cat.ridingToy===nextToy],[23,68,true],unitsState(w));
+  // Retargeting by a new toy event must not move either active ride.
+  oddballzMindToy(first.cat,nextToy);oddballzMindToy(second.cat,toy);
+  for(let i=0;i<120&&!(first.cat.field93a3&&second.cat.field93a3);i++)step();
+  assert.deepEqual([first.cat.sm.state,second.cat.sm.state,first.cat.field93a3,second.cat.field93a3],[68,68,1,1]);
+  assert.ok(Math.abs(first.cat.middle.x-toy.middle.x)<Math.abs(first.cat.middle.x-nextToy.middle.x));
+  assert.ok(Math.abs(second.cat.middle.x-nextToy.middle.x)<Math.abs(second.cat.middle.x-toy.middle.x));
+  return;
+ }
+ const riders=[first,second].filter(unit=>unit.cat.sm.state===68);
+ assert.equal(riders.length,1,unitsState(w));
+ const [rider]=riders,follower=rider===first?second:first;
+ assert.ok(rider.cat.ridingToy===toy);
+ assert.equal(follower.cat.ridingToy,null);
+ assert.equal(follower.resolveSprite(type),toy,'the other creature can still follow the same toy');
+ follower.centreCat(700,240);
+ for(let i=0;i<120&&rider.cat.sm.state===68&&!rider.cat.field93a3;i++)step();
+ assert.deepEqual([rider.cat.sm.state,rider.cat.field93a3],[68,1],unitsState(w));
+ armRideWalk(follower,toy);step();
+ assert.deepEqual([rider.cat.sm.state,rider.cat.ridingToy===toy,follower.cat.ridingToy===null],[68,true,true]);
+ assert.notEqual(follower.cat.sm.state,68,unitsState(w));
+ if(type===17){
+  attachOddballzCatTarget(follower,17,66);
+  assert.deepEqual([follower.cat.attachedType,toy.field5f],[0,0],'the occupied Seismo-Ball cannot be taken into the other Cat’s paw');
+ }
+ follower.centreCat(700,240);
+ const exposed=[];
+ const grip=Object.values(toy.clampRect).some(Boolean)?toy.clampRect:toy.rect;
+ for(let y=grip.bottom;y>=grip.top&&!exposed.length;y-=3){
+  for(let x=grip.left;x<=grip.right;x+=3){
+   const {being}=rider.cat;
+   if(oddballzCreatureHitBall(being,{x,y},0,0,being.publishedRect)===-1){exposed.push(x,y);break;}
+  }
+ }
+ assert.equal(exposed.length,2,`${name} is reachable clear of the rider`);
+ pointer.moveTo(...exposed);pointer.leftDown();step();
+ assert.deepEqual([w.held,toy.held,rider.cat.ridingToy===null],[1,1,true]);
+ assert.notEqual(rider.cat.sm.state,68);
+ letGo(stage,700,240);settleRideToy(toy,step);
+ armRideWalk(follower,toy);step();
+ assert.deepEqual([follower.cat.gs.state,follower.cat.sm.state,follower.cat.ridingToy===toy],[23,68,true],unitsState(w));
+
+ // Cleanup shelves the same physical sprite and interrupts its rider.
+ w.cleanupPlaypen();step();
+ assert.deepEqual([toy.holder===w.shelf,first.cat.ridingToy===null,second.cat.ridingToy===null],[true,true,true]);
+ assert.notEqual(follower.cat.sm.state,68);
+ press(stage,...socket);assert.deepEqual([w.toys.get(type).length,toy.held],[1,1]);
+ letGo(stage,360,240);settleRideToy(toy,step);
+ armRideWalk(rider,toy);step();
+ assert.deepEqual([rider.cat.gs.state,rider.cat.sm.state,rider.cat.ridingToy===toy],[23,68,true],unitsState(w));
+});
 
 test('a slot shows its toy while one can be taken: not while it waits, not at the ceiling, and as home says without the option',()=>{
  const toys=new Map([[17,[{}]],[18,[{}]]]),w={toyCopies:true,toyWaits:new Int16Array(13),toys};

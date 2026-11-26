@@ -480,7 +480,7 @@ class ServerTests(unittest.TestCase):
                      "/petz/native-lnz-clothing-flat-attachment.js", "/petz/native-lnz-clothing-added-attachment.js",
                      "/petz/native-lnz-clothing-added-geometry.js",
                      "/petz/native-texture-images.js", "/petz/native-texture-sources.js",
-                     "/petz/native-texture-bitmap.js", "/petz/native-texture-loading.js",
+                     "/petz/native-texture-bitmap.js", "/petz/native-texture-bitmap-storage.js", "/petz/native-texture-loading.js",
                      "/petz/native-texture-dib.js",
                      "/petz/native-texture-drawing.js",
                      "/petz/native-texture-dib-drawing.js",

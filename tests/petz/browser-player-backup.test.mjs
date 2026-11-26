@@ -1,10 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {BUILT_PETS,buildNativePet,nativeBuiltPetAvailable} from './native-built-pet-fixture.js';
+import {TEST_PETS} from './test-pets.js';
+import {authoredCurrentSave} from './native-authored-save-fixture.mjs';
 // The backed-up pet is the test male cat: its file names, storage keys, runaway name (the name with the game's
 // collision number) and upper-case short name all come from its name.
-const NAME=BUILT_PETS.maleCat.name,FILE=NAME+'.pet',KEY=FILE.toLowerCase(),SHORT=FILE.toUpperCase();
+const NAME=TEST_PETS.maleCat.name,FILE=NAME+'.pet',KEY=FILE.toLowerCase(),SHORT=FILE.toUpperCase();
 import {zipSync,unzipSync} from '../../web/vendor/fflate.js';
-import {encodeBackupArchive} from '../../web/shared/browser-file-backup.js';
+import {crc32,createBackupArchiveWriter,encodeBackupArchive} from '../../web/shared/browser-file-backup.js';
 import {buildEditorPlayscene,playsceneBmp} from './playscene-fixture.mjs';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {browserRestoreModIssues} from '../../web/petz/browser-player-backup.js';
@@ -14,8 +15,7 @@ import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,browserRestoreNotic
 // recording stores. Real IndexedDB stores (duplicates, kept names, exact bytes
 // after reopening) and the page controls are covered by
 // tests/petz/check_browser_player_backup.py.
-// The saved pet in the archives is a male cat the test adopts through the port's code (native-built-pet-fixture.js).
-const skip=!nativeBuiltPetAvailable();
+// The archived cat is serialized by the native writer using authored inputs.
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 const scene=tail=>buildEditorPlayscene({author:Array.from(tail,v=>v.toString(16).padStart(2,'0')).join('')});
 const file=async(directory,name,bytes,stat)=>({directory,name,id:await sha(bytes),bytes,stat});
@@ -49,14 +49,14 @@ test('restore validates before asking to close the game, and cancellation writes
 });
 
 async function fixture(){
- const cat=(await buildNativePet(BUILT_PETS.maleCat)).bytes.slice(),garden=scene([1,2,3]),picture=bmp([40,0,0,0,7,8,9]),postcard=bmp([40,0,0,0,1]);
+ const cat=authoredCurrentSave(TEST_PETS.maleCat),garden=scene([1,2,3]),picture=bmp([40,0,0,0,7,8,9]),postcard=bmp([40,0,0,0,1]);
  const petFiles=[await file('Adopted Petz',FILE,cat,{ctime:-7,mtime:1700000000}),await file('RunAway Petz',NAME+'2.pet',cat,{ctime:5,mtime:6}),await file('Petz Missing Breedz',euro+' Cat.pet',cat,{ctime:8,mtime:9})];
  const sceneFiles=[await file(null,euro+' Park.env',garden,{ctime:100,mtime:202})];
  const photoFiles=[await file(null,'petz0.bmp',picture,{ctime:300,mtime:301}),await file(null,'petz1.bmp',postcard,{ctime:302,mtime:-1})];
  return{cat,garden,picture,postcard,petFiles,sceneFiles,photoFiles};
 }
 
-test('export writes each pet, playscene and photo as its own named file with its exact bytes, and backup.json; restore hands each store its checked entries',{skip},async()=>{
+test('export writes each pet, playscene and photo as its own named file with its exact bytes, and backup.json; restore hands each store its checked entries',async()=>{
  const {cat,garden,picture,postcard,petFiles,sceneFiles,photoFiles}=await fixture(),source=stores(petFiles,sceneFiles,photoFiles);
  const first=await exportBrowserPlayerBackup(source),again=await exportBrowserPlayerBackup(source);
  assert.match(first.file.name,/^petz-player-backup-\d{8}T\d{6}\.\d{3}Z\.zip$/);assert.equal(first.file.type,'application/zip');assert.deepEqual([first.pets,first.playscenes,first.photos],[3,1,2]);
@@ -90,10 +90,12 @@ test('an empty store set exports an archive of only backup.json that restores no
  const target=stores();assert.deepEqual(await restoreBrowserPlayerBackup({...target,file:zip}),{pets:{imported:0,duplicates:0,kept:0,total:0},playscenes:{imported:0,duplicates:0,kept:0,total:0},photos:{imported:0,duplicates:0,kept:0,total:0}});
 });
 
-test('a malformed archive is rejected whole before any store is written',{skip},async()=>{
+test('a malformed archive is rejected whole before any store is written',async()=>{
  const {cat,garden,picture}=await fixture(),catId=await sha(cat),gardenId=await sha(garden),pictureId=await sha(picture),shot={id:pictureId,path:'PetzPix\\petz0.bmp',size:picture.length,ctime:5,mtime:6},pet={id:catId,path:'Adopted Petz\\'+FILE,size:cat.length,ctime:1,mtime:2},area={id:gardenId,path:'Resource\\Area\\Garden.env',size:garden.length,ctime:3,mtime:4};
  const both={['Pets/'+FILE]:cat,'Playscenes/Garden.env':garden,'Photos/petz0.bmp':picture},base={format:BROWSER_PLAYER_BACKUP_FORMAT,version:BROWSER_PLAYER_BACKUP_VERSION,pets:[pet],playscenes:[area],photos:[shot]};
- const rejects=async(zip,text)=>{const target=stores();await assert.rejects(restoreBrowserPlayerBackup({...target,file:zip}),e=>{assert.match(e.message,text);return true;});assert.deepEqual(target.calls,[],'nothing written');};
+ const rejects=async(zip,text)=>{const target=stores();await assert.rejects(restoreBrowserPlayerBackup({
+  ...target,file:zip,beforeRestore:()=>assert.fail('malformed archive requested the native close'),
+ }),e=>{assert.match(e.message,text);return true;});assert.deepEqual(target.calls,[],'nothing written');};
  await restoreBrowserPlayerBackup({...stores(),file:archive(base,both)});
  // Path traversal and other folders, in either section.
  for(const path of['Adopted Petz\\..\\'+FILE,'..\\Adopted Petz\\'+FILE,'Adopted Petz/'+FILE,'C:\\Petz\\Adopted Petz\\'+FILE,'adopted petz\\'+FILE,'Adopted Petz\\Sub\\'+FILE,'Resource\\Area\\'+FILE,'Adopted Petz\\'+NAME+'.env','Adopted Petz\\','Adopted Petz\\con.pet','Adopted Petz\\Tab\t.pet'])
@@ -117,6 +119,9 @@ test('a malformed archive is rejected whole before any store is written',{skip},
  // Sizes, contents, identities and times.
  await rejects(archive({...base,pets:[{...pet,size:pet.size+1}]},both),/Pet backup size mismatch/);
  const changed=cat.slice();changed[changed.length-1]^=1;await rejects(archive(base,{...both,['Pets/'+FILE]:changed}),/Pet backup has missing or malformed entries/);
+ // Even with a matching ZIP member and SHA-256, the native save's own payload checksum must validate.
+ const badPet=cat.slice();badPet[0x330+0x48]^=1;
+ await rejects(archive({...base,pets:[{...pet,id:await sha(badPet)}]},{...both,['Pets/'+FILE]:badPet}),/Pet payload checksum mismatch/);
  await rejects(archive({...base,pets:[{...pet,id:gardenId,size:garden.length}],playscenes:[]},{['Pets/'+FILE]:garden}),/not a saved pet/);
  // Pet bytes listed as a playscene are not a playscene: that one is left out and the rest restored.
  {const into=stores(),result=await restoreBrowserPlayerBackup({...into,file:archive({...base,playscenes:[{...area,id:catId,size:cat.length}]},{...both,'Playscenes/Garden.env':cat})});assert.deepEqual(result.playscenes.skipped,[{name:'Garden.env',reason:'damaged'}]);assert.deepEqual(into.calls.map(c=>[c[0],c[1].length]),[['pets',1],['playscenes',0],['photos',1]]);}
@@ -159,6 +164,28 @@ test('a malformed archive is rejected whole before any store is written',{skip},
 
 // A playscene whose content the game cannot use is left out; the archive around it is restored.
 const plain={format:BROWSER_PLAYER_BACKUP_FORMAT,version:BROWSER_PLAYER_BACKUP_VERSION,pets:[],playscenes:[],photos:[]},shot=bmp([40,0,0,0,7,8,9]);
+
+test('player backup validates stored breed CRC and file times before skipping incompatible content',async()=>{
+ const name='Fixture Cat.cat',member='Local Files/Catz/'+name,bytes=Uint8Array.of(0x4d,0x5a);
+ const breed={id:await sha(bytes),path:'Resource\\Catz\\'+name,size:bytes.length,ctime:-7,mtime:10};
+ const photoMember='Photos/petz0.bmp',photos=[{id:await sha(shot),path:'PetzPix\\petz0.bmp',size:shot.length,ctime:11,mtime:12}];
+ const zip=(entry,crc=crc32(bytes))=>{
+  const writer=createBackupArchiveWriter();
+  writer.add('backup.json',{bytes:new TextEncoder().encode(JSON.stringify({...plain,photos,localFiles:[entry]}))});
+  writer.add(photoMember,{bytes:shot});
+  writer.add(member,{blob:new Blob([bytes]),size:bytes.length,crc});
+  return new File(writer.finish(),'petz-player-backup.zip');
+ };
+ const result=await restoreBrowserPlayerBackup({...stores(),file:zip(breed)});
+ assert.deepEqual(result.localFiles,{imported:0,duplicates:0,kept:0,total:0,skipped:[name]});
+ assert.equal(result.photos.imported,1);
+ const target=stores(),rejects=(file,error)=>assert.rejects(restoreBrowserPlayerBackup({
+  ...target,file,beforeRestore:()=>assert.fail('malformed archive requested the native close'),
+ }),error);
+ await rejects(zip(breed,(crc32(bytes)^1)>>>0),/ZIP CRC mismatch/);
+ await rejects(zip({...breed,mtime:0x80000000}),/Local files backup has malformed file times/);
+ assert.deepEqual(target.calls,[]);
+});
 async function withScenes(scenes,extra={}){ //scenes: [[name, bytes]], listed and stored under Playscenes/<name>
  const rows=[],members={'Photos/petz0.bmp':shot};
  for(const [name,bytes]of scenes){rows.push({id:await sha(bytes),path:'Resource\\Area\\'+name,size:bytes.length,ctime:3,mtime:4});members['Playscenes/'+name]=bytes;}

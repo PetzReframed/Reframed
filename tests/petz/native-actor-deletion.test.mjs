@@ -36,6 +36,24 @@ test('forged tables and unsupported slots never authorize native deletion',origi
  assert.throws(()=>createNativeActorDeletion({invokeUnknownNativeActorDeletionVirtual:()=>Promise.resolve()}).invoke(actor,{},0,1),/synchronous/);
 });
 
+test('constructed pet deletion preserves the owner on rejected dispatch and retires borrowed references on success', () => {
+  const { actor, heap, world } = fixture();
+  const captured = actor.execution.field0;
+  const reference = constructNativeSpriteReference({});
+  reference.fieldc = actor;
+  createNativeReferenceLink(world).link(reference, actor.execution.field4bd8);
+
+  const deletion = createNativeActorDeletion(world);
+  for (const [table, slot] of [[{ ...captured }, 0], [captured, 8]]) {
+    assert.throws(() => deletion.invoke(actor, table, slot, 1), /recovered captured table/);
+    assert.equal(reference.fieldc, actor);
+  }
+  assert.equal(deletion.invoke(actor, captured, 0, 1), actor);
+  assert.equal(reference.fieldc, null);
+  assert.equal(heap.diagnostics().heapAllocations, 0);
+  assert.equal(heap.diagnostics().globalAllocations, 0);
+});
+
 test('canonical Utility Empty scalar wrapper retires real Alpo members, borrowed head and optional owner',()=>{for(const flags of [0,1]){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getShlGlobals:()=>({flag2d:1}),global66a094:null,global66a810:{field4c:null,field50:0}},actor=createNativePetUtilitySprites(null,world).construct(world.allocateNativePetConstruction(0x3c6c),1),table=actor.execution.field0,ref=constructNativeSpriteReference({});ref.fieldc=actor;createNativeReferenceLink(world).link(ref,actor.execution.field3c60);assert.throws(()=>createNativeActorDeletion(world).invoke(actor,{...table},0,flags),/captured table/);assert.equal(createNativeActorDeletion(world).invoke(actor,table,0,flags),actor);assert.equal(ref.fieldc,null);assert.equal(heap.diagnostics().heapAllocations,flags?0:1);if(!flags)world.freeNativePetConstruction(actor);}});
 
 test('Hart and canonical EXE/Family/Editor Lairs execute exact inherited body and displaced head deletion',()=>{for(const kind of ['Hart','Lair','Family','Editor']){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getShlGlobals:()=>({flag2d:1}),global66a094:null,global66a810:{field4c:null,field50:0}},module=kind==='Family'?{container:'Area/Family Room.env',sha256:'aa780ca840e5b7834451639e9aad0c655eb1e113fc49b4de0933074569bd58cb'}:kind==='Editor'?{container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'}:null,actor=kind==='Hart'?createNativeHartConstruction(world).construct(world.allocateNativePetConstruction(0x3f8c)):createNativeFamilyRoomLair(world).construct(world.allocateNativePetConstruction(0x3c6c),module),ref=constructNativeSpriteReference({});ref.fieldc=actor;createNativeReferenceLink(world).link(ref,actor.execution[kind==='Hart'?'field3f80':'field3c60']);assert.equal(createNativeActorDeletion(world).invoke(actor,actor.execution.field0,0,1),actor);assert.equal(ref.fieldc,null);assert.equal(heap.diagnostics().heapAllocations,0,kind);}});

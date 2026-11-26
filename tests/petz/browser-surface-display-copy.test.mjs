@@ -34,6 +34,46 @@ test('display stretchBlt writes the same RGBA bytes through words and bytes',()=
  assert.ok(written>400,`frames ${written}`);
 });
 
+test('main-thread display blits reuse same-size native RGBA uploads and isolate custom writers',async t=>{
+ const frames=[];
+ let allocations=0;
+ class Context{
+  canvas={width:4,height:2};
+  createImageData(width,height){allocations++;return {width,height,data:new Uint8ClampedArray(width*height*4)};}
+  putImageData(image,x,y){frames.push({x,y,pixels:[...image.data]});}
+ }
+ const key='CanvasRenderingContext2D',previous=Object.getOwnPropertyDescriptor(globalThis,key);
+ Object.defineProperty(globalThis,key,{configurable:true,value:Context});
+ t.after(()=>{if(previous)Object.defineProperty(globalThis,key,previous);else delete globalThis[key];});
+ const {createBrowserSurfacePlatform}=await import('../../web/petz/browser-surface-platform.js?main-display-upload');
+ const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const api=createBrowserSurfacePlatform(memory,{wasm:null}),h=api.hostServices,hwnd={},ctx=new Context();
+ api.bindWindow(hwnd,ctx);
+ const dc=h.getDC(hwnd),source=h.createCompatibleDC(dc),bitmap=h.createCompatibleBitmap(dc,2,1);
+ h.selectObject(source,bitmap);
+ const pixels=api.bitmapPixels(bitmap),blit=(x,w)=>h.bitBlt(dc,x,0,w,1,source,0,0,0xcc0020);
+ pixels.set([3,2,1,6,5,4]);blit(0,2);
+ pixels.set([9,8,7,12,11,10]);blit(2,2);
+ assert.deepEqual(frames,[
+  {x:0,y:0,pixels:[1,2,3,255,4,5,6,255]},
+  {x:2,y:0,pixels:[7,8,9,255,10,11,12,255]},
+ ]);
+ assert.equal(allocations,1);
+ blit(3,2);blit(3,2);
+ assert.deepEqual(frames.at(-1),{x:3,y:0,pixels:[7,8,9,255]});
+ assert.equal(allocations,2);
+ const retained=[];
+ ctx.putImageData=image=>retained.push(image);
+ blit(3,2);pixels.set([15,14,13]);blit(3,2);
+ assert.notEqual(retained[0],retained[1]);
+ assert.deepEqual(retained.map(image=>[...image.data]),[[7,8,9,255],[13,14,15,255]]);
+ assert.equal(allocations,4);
+ delete ctx.putImageData;
+ blit(3,2);
+ assert.deepEqual(frames.at(-1),{x:3,y:0,pixels:[13,14,15,255]});
+ assert.equal(allocations,4);
+});
+
 test('worker display blits reuse one same-size RGBA image without sharing an active upload',t=>{
  const frames=[];
  let allocations=0,nested=null;

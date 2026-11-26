@@ -203,6 +203,41 @@ class FoodBundleTests(unittest.TestCase):
                 return json.loads(written[out/'manifest.json'])
             return bundle(tree,out,**options)
 
+    def test_authored_order_dialog_exports_verified_win16_controls_only_with_the_retail_stage(self):
+        fixture = self.fixture()
+        tree, out, contents, written, _ = fixture
+        key = 'startup/retail/order'
+        folder = tree / 'startup/retail'
+        path = 'dialogs/2005 How To Order.json'
+        self.assertNotIn(key, self.export(fixture, include_food=True)['files'])
+
+        control = dict(x=7, y=18, width=32, height=10, id=1,
+                       style='0x50010001', text='Done', **{'class': 0x80})
+        template = dict(caption='How To Order', x=-2, y=3, width=84, height=36, style='0x00000000',
+                        menu='', controls=[control], **{'class': ''})
+        # Build the Win16 bytes independently of the exporter. The module records
+        # the binary template; the web bundle serves the editable JSON.
+        native = (struct.pack('<IBhhhh', 0, 1, -2, 3, 84, 36) + b'\0\0How To Order\0'
+                  + struct.pack('<hhhhHI', 7, 18, 32, 10, 1, 0x50010001) + b'\x80Done\0\0')
+        source = dict(module='startup/retail', type=5, name=2005, path=path,
+                      size=len(native), sha256=sha256(native).hexdigest())
+        entry = {k: source[k] for k in ('type', 'name', 'size', 'sha256')}
+        contents[folder / 'module.json'] = json.dumps({'entries': [dict(entry, file=path, kind='dialogs')]}).encode()
+        payload = json.dumps(template, indent=2).encode()
+        contents[folder / path] = payload
+        self.assertNotIn(key, self.export(fixture)['files'])
+        row = self.export(fixture, include_food=True)['files'][key]
+        self.assertEqual(row['source'], source)
+        self.assertEqual((row['size'], row['sha256']), (len(payload), sha256(payload).hexdigest()))
+        self.assertEqual(written[out / row['file']], payload)
+
+        # Same-length edit in just the child control must fail original-byte verification.
+        contents[folder / path] = payload.replace(b'Done', b'Undo')
+        written.clear()
+        with self.assertRaisesRegex(TreeError, 'How To Order dialog differs'):
+            self.export(fixture, include_food=True)
+        self.assertEqual(written, {})
+
     def test_retail_hatching_recognizes_the_installed_starter_walret_without_its_retail_companion(self):
         fixture = self.fixture()
         tree, _, contents, _, modules = fixture

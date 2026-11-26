@@ -52,3 +52,15 @@ test('findIndex failures preserve original error identity and prevent later pet 
  assert.throws(()=>browserFrameGpuPoseDraws(data,0.5),caught=>caught===error);assert.deepEqual(calls,[0,1]);
  const hole={pets:[{poses:new Array(1)}]};assert.throws(()=>browserFrameGpuPoseDraws(hole,0.5),TypeError,'native findIndex still visits a sparse pose slot');
 });
+
+test('all pets in a presentation phase share one lookup predicate',()=>{
+ const predicates=[];
+ const poses={findIndex(predicate){predicates.push(predicate);return -1;}};
+ const data={pets:[{poses},{poses},{poses}]};
+ browserFrameGpuPoseDraws(data,1/3);
+ browserFrameGpuPoseDraws(data,2/3);
+ assert.equal(new Set(predicates.slice(0,3)).size,1);
+ assert.equal(new Set(predicates.slice(3)).size,1);
+ assert.equal(predicates[0]({t:1/3}),true);
+ assert.equal(predicates[3]({t:1/3}),false);
+});

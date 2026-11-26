@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {registerHooks} from 'node:module';
 import assert from 'node:assert/strict';
 import {createBrowserFrameRateSetting,BROWSER_FRAME_RATE_KEY} from '../../web/petz/browser-frame-rate-setting.js';
 
@@ -18,4 +19,19 @@ test('a new page starts from the stored choice, else PETZ_FPS; an invalid stored
  assert.equal(createBrowserFrameRateSetting({storage:store(),defaultFps:40}).fps,40,'PETZ_FPS is the default without a choice');
  assert.equal(createBrowserFrameRateSetting({storage:store(30),defaultFps:40}).fps,40);
  assert.throws(()=>createBrowserFrameRateSetting({defaultFps:30}),RangeError);
+});
+
+test('reading the frame rate preference works before the renderer is available', async () => {
+  const hooks = registerHooks({
+    resolve(name, context, next) {
+      if (name.endsWith('/browser-frame-motion.js')) throw Error('Renderer loaded while reading frame rate');
+      return next(name, context);
+    },
+  });
+  try {
+    const { createBrowserFrameRateSetting } = await import('../../web/petz/browser-frame-rate-setting.js?bootstrap');
+    assert.equal(createBrowserFrameRateSetting({storage: store(40)}).fps, 40);
+  } finally {
+    hooks.deregister();
+  }
 });

@@ -219,6 +219,8 @@ them.
   fail, inherited fields are ignored, and aliases keep byte identity. The string-table validator makes no entry
   array and no pair per string: none in a 64-string regression (64 temporary pairs before). One prepared table
   holds 2,529 strings.
+- **Deferred room packets.** Room restoration walks each record and validates its byte markers without building key arrays.
+  A 64-row fixture checks zero row and marker key arrays, shared byte identity, and the restored values.
 - **JSON arrays by index.** The start-up and deferred-room loaders traverse JSON arrays by index. During reference
   collection, partial publication and final publication, a 128-row fixture generates no temporary index entry (384
   before). The prepared start-up file list has 562 rows. Resource digests and shared byte-array identity are
@@ -239,7 +241,8 @@ them.
 - **Splash rows.** The splash loader takes ownership of unique, exact-length prepared rows at payload retirement.
   Shared rows still get independent copies, including any bytes exposed by native resource locks. The three
   original splash bitmaps total 1,449,486 bytes; a seven-row fixture containing an alias needs one defensive copy
-  instead of seven.
+  instead of seven. The UI and splash loaders record pending transfers in one flat array, avoiding a pair
+  allocation per owned row. If a row changes between validation and retirement, it keeps its replacement bytes.
 - **The default Case skin.** Start-up makes two copies fewer of the original 1,440,056-byte default Case skin: the
   provider reuses the isolated, exact-length buffer produced when it clones the input packet, and the virtual
   filesystem takes ownership of the fresh snapshot the provider returns. A regression checks that mutating the
@@ -259,3 +262,9 @@ them.
 - **One document through start-up.** The hosted WebKit check records top-level document starts outside the page
   and requires one uninterrupted document through start-up, touch, Help and ten more ticks; a regression covers a
   second load of the same URL.
+- **Worker start-up.** The page imports the canvas presenter separately from the worker's frame producer.
+  Following static imports from the worker host now reaches 22 source modules, down from 1,230. This count
+  describes the host's dependencies. Including the page bootstrap and game page brings the current combined
+  static dependency count to 114 distinct modules. Download size and elapsed start-up time need a production browser measurement.
+- **Byte-file index.** The v2 loader validates byte-file sizes and duplicate names in one pass, then reuses the same file-name index for prefetch and loading. A file gets a range map on its first packet reference. Loading the file releases that map and retains the descriptor for later lookups. For a deferred room with a reference to its entire verified file, the resource now owns the downloaded buffer directly. Overlapping subranges retain independent bytes. Browser timing and device memory have not been measured for these changes.
+- **Resource checksums.** The loader compares each SHA-256 result directly with the 64 hexadecimal digits in the manifest. This removes a temporary array and joined string per verification during download, cache rechecking and picture reconstruction. Browser timing remains unmeasured.

@@ -16,7 +16,6 @@ from tools.petz.assets.extract import ExtractError
 from tools.petz.assets.kinds import kinds
 from tools.petz.assets.source import game_file
 
-BUILT = game_file()
 GARMENT = "Resource/Clothes/Winter Earmuffs.clo"
 TEXTURE = "Resource/Downloaded_Textures/plaidAl.bmp"
 EMPTY_INDEX = {"format": "petz-game-index-v1", "modules": [], "files": [], "assets": [], "packets": {},
@@ -24,9 +23,7 @@ EMPTY_INDEX = {"format": "petz-game-index-v1", "modules": [], "files": [], "asse
 LEGACY = {"provenance": "Legacy Petz download collection; original container preserved.", "source": "C:\\downloads"}
 
 
-@unittest.skipUnless((BUILT / GARMENT).is_file() and (BUILT / TEXTURE).is_file(),
-                     "the built asset directory (python -m tools.petz.assets build) is missing")
-class AddToTreeTests(unittest.TestCase):
+class AddToTreeCases:
     def setUp(self):
         environment = patch.dict(os.environ, {pictures.VENDORED: "vendored"})  # the vendored encoder, asked for
         environment.start()
@@ -36,8 +33,7 @@ class AddToTreeTests(unittest.TestCase):
         self.tree = Path(self.temp.name).resolve() / "assets"
         self.tree.mkdir()
         (self.tree / "index.json").write_text(json.dumps(EMPTY_INDEX), encoding="utf-8")
-        self.garment = (BUILT / GARMENT).read_bytes()
-        self.texture = (BUILT / TEXTURE).read_bytes()
+        self.garment, self.texture = self.inputs()
 
     def rows(self):
         return [(TEXTURE, self.texture, "legacy download", dict(LEGACY)),
@@ -72,6 +68,51 @@ class AddToTreeTests(unittest.TestCase):
             add(self.rows(), self.tree, log=lambda *_: None)
         self.assertEqual(sorted(p.name for p in self.tree.iterdir()), ["index.json"])
         self.assertEqual((self.tree / "index.json").read_bytes(), before)
+
+
+class AddToTreeTests(AddToTreeCases, unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.built = game_file()
+        if not all((cls.built / name).is_file() for name in (GARMENT, TEXTURE)):
+            raise unittest.SkipTest("the built asset directory (python -m tools.petz.assets build) is missing")
+
+    def inputs(self):
+        return (self.built / GARMENT).read_bytes(), (self.built / TEXTURE).read_bytes()
+
+
+class AuthoredAddToTreeTests(AddToTreeCases, unittest.TestCase):
+    def inputs(self):
+        from tests.petz.fixtures.resource_pe import resource_pe
+        from tests.petz.test_assets_edit import bmp
+        from tests.petz.test_assets_strings import block
+
+        # The names exercise the same placement rules as the local comparison.
+        # Both resource payloads are generated solely from these test inputs.
+        garment, _ = resource_pe({(6, 1): block("Winter hat", *([""] * 15))})
+        return garment, bmp(3, 2, bits=24)
+
+
+class AuthoredImportIndexTests(unittest.TestCase):
+    def test_plain_import_updates_index_and_refuses_duplicate_install_names(self):
+        from tools.petz.assets.source import Source
+
+        with tempfile.TemporaryDirectory() as directory:
+            tree = Path(directory)
+            (tree / "index.json").write_text(json.dumps(EMPTY_INDEX), encoding="utf-8")
+            name, payload = "Resource/Notes.txt", b"fixture text"
+            row = (name, payload, "legacy download", {"kind": "notes"})
+            add([row], tree, log=lambda _: None)
+            created = Source(tree)
+            self.assertEqual(created.read(name), payload)
+            stored = created.files[name]
+            self.assertEqual((stored["tree"], stored["origin"], stored["manifest"]),
+                             ("text/Notes.txt", "legacy download", {"kind": "notes"}))
+            before = (tree / "index.json").read_bytes()
+            with self.assertRaises(ExtractError):
+                add([("Resource/notes.txt", b"replacement", row[2], row[3])], tree, log=lambda _: None)
+            self.assertEqual((tree / "index.json").read_bytes(), before)
+            self.assertEqual(Source(tree).read(name), payload)
 
     def test_same_bytes_are_marked_in_index_order(self):
         index = {"files": [{"tree": "b", "sha256": "1"}, {"tree": "a", "sha256": "1", "sameAs": "x"}],

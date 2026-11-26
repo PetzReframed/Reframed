@@ -11,6 +11,9 @@ import {createNativeApplicationNotice} from './native-application-notice.js';
 //queues command9. Platform menu handles are owned by Shell+75c; failure does
 //not destroy the newly installed menu. Native EH owns only vector/predicate.
 //getNativeCasePetPopupStackBytes(716) supplies the original automatic bytes.
+// Browser menus copy the label on insertion. Extend only the trailing text
+// buffer to fit two 255-byte fields, the format's literals and the terminator.
+export const nativePetPopupLabelCapacity=world=>world.browserFullPetLabels===true?2*255+49+1:256;
 export function createNativeCasePetPopup(world){
  const nil=x=>x===null||x===0,call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native Case pet popup requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native Case pet popup requires synchronous ${n}.`);return r;};
  const use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a),shell=()=>call('getShlGlobals');
@@ -40,8 +43,10 @@ export function createNativeCasePetPopup(world){
   return fallback;
  }
  function show(actor,index){
-  const heap=memory(actor),bytes=call('getNativeCasePetPopupStackBytes',716);if(!(bytes instanceof Uint8Array)||bytes.length!==716)throw Error('Native Case pet popup requires 716-byte automatic storage.');
+  const labelCapacity=nativePetPopupLabelCapacity(world),frameSize=0x1cc+labelCapacity;
+  const heap=memory(actor),bytes=call('getNativeCasePetPopupStackBytes',frameSize);if(!(bytes instanceof Uint8Array)||bytes.length!==frameSize)throw Error(`Native Case pet popup requires ${frameSize}-byte automatic storage.`);
   const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw),at=o=>o-16,record=(o,n)=>views.record(at(o),n),span=(o,n)=>heap.bytes(raw,at(o),n),d=data(raw);
+  const label=span(0x1dc,labelCapacity);
   views.pointers.add(at(0x18));const vector=record(0x18,12);vector.field0=null;vector.field4=0;vector.field8=0;
   let owned=false,active=false;const frames=createNativeWorldFrameOutput(world),predicate=record(0x34,16);
   try{
@@ -63,12 +68,12 @@ export function createNativeCasePetPopup(world){
      if(count>0){const row=currentDescriptor(),id=new DataView(row.buffer,row.byteOffset).getUint16(0,true),backing=vector.field0;for(let j=0;j<count;j++){const pet=heap.readPointer(backing,j*4);if((pet.execution.field3694&65535)===id){present=true;break;}}}
      copyText(span(0xdc,256),use('getNativeCasePetDisplayName4db140',name,d.getInt32(at(0x10),true)));
      const translated=shell();use('translateNativeCasePetLabel47b0a0',(owner,b)=>translateNativeShellLabel(owner,b,world),translated,span(0xdc,256));
-     const desc=currentDescriptor();format(span(0x1dc,256),span(0x74,50),desc.subarray(2),span(0xdc,256));
+     const desc=currentDescriptor();format(label,span(0x74,50),desc.subarray(2),span(0xdc,256));
      const liveDescriptor=currentDescriptor(),retainedInfoOffset=d.getInt32(at(0x14),true);
      d.setUint32(at(0x48),44,true);d.setUint32(at(0x4c),0x3b,true);d.setUint32(at(0x50),0,true);d.setUint32(at(0x54),present?3:0,true);d.setInt32(at(0x58),new DataView(liveDescriptor.buffer,liveDescriptor.byteOffset).getInt16(0,true),true);d.setUint32(at(0x5c),0,true);
      const bitmapOwner=infoOffset(retainedInfoOffset),bitmap=memory(bitmapOwner).readPointer(bitmapOwner,0x1404);heap.writePointer(raw,at(0x60),nil(bitmap)?null:memory(bitmap).readPointer(bitmap,0));
      const icon=use('selectNativeCasePetIcon4d70a0',selectIcon,world.global66a968,currentDescriptor());heap.writePointer(raw,at(0x64),icon);
-     heap.writePointer(raw,at(0x6c),span(0x1dc,256));d.setUint32(at(0x70),length(span(0x1dc,256)),true);
+     heap.writePointer(raw,at(0x6c),label);d.setUint32(at(0x70),length(label),true);
      const retained=infoOffset(retainedInfoOffset),threshold=use('getNativeCasePetThreshold4db3b0',value=>createNativeWorldAdmission(world).threshold(value),retained);
      const sex=memory(retained).bytes(retained,0x5bbb0,1)[0];d.setUint32(at(0x68),((Number(threshold)&255)?1:0)+(sex?2:0)+4,true);
      call('insertMenuItemA',heap.readPointer(raw,at(0x2c)),d.getInt32(at(0x10),true),1,span(0x48,44));

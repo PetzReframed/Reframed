@@ -1,12 +1,12 @@
 """Real DOM photo shortcut routing; synthetic template, no assets/server/full game."""
-import re
 import struct
-from pathlib import Path
 from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard
 
-ROOT = Path(__file__).parents[2]
-ORIGIN = 'http://127.0.0.1:49338'
+if __package__:
+    from .web_probe import browser_channel, web_origin
+else:
+    from web_probe import browser_channel, web_origin
 SETUP = r"""async raw=>{
  const {createNativeRuntimeMemory}=await import('/shared/native-runtime-memory.js'),{createBrowserMessagePlatform}=await import('/petz/browser-message-platform.js'),{createBrowserSurfacePlatform}=await import('/petz/browser-surface-platform.js'),{createBrowserWindowPlatform}=await import('/petz/browser-window-platform.js'),{createBrowserIntroDialogPlatform}=await import('/petz/browser-intro-dialog-platform.js'),{createBrowserPhotoFormatSettings,createBrowserPhotoFormatExtension}=await import('/petz/browser-photo-format-settings.js'),{createBrowserKeybindSettings,BROWSER_KEYBIND_DEFAULTS}=await import('/petz/browser-keybind-settings.js');
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),messages=createBrowserMessagePlatform(heap,{getCursorPosition:()=>({x:0,y:0})}),surface=createBrowserSurfacePlatform(heap),windows=createBrowserWindowPlatform(heap),resource=Uint8Array.from(raw),keybinds=createBrowserKeybindSettings(),photoFormat=createBrowserPhotoFormatSettings(),commands=[],captures=[];
@@ -24,24 +24,17 @@ SETUP = r"""async raw=>{
 def main():
     # A valid empty standard DLGTEMPLATE. The focused adapter fixture supplies controls.
     raw = struct.pack('<IIHhhhh', 0x90C80800, 0, 0, 0, 0, 370, 185) + b'\0\0' * 3
-    def route(request):
-        path = request.request.url.removeprefix(ORIGIN).split('?', 1)[0]
-        if path == '/':
-            request.fulfill(content_type='text/html', body='<div id="workspace" style="position:relative;width:1024px;height:768px"></div><input id="outside">')
-        elif re.fullmatch(r'/(?:vendor|petz|shared)/[a-z0-9-]+\.js', path) and (ROOT / 'web' / path[1:]).is_file():
-            request.fulfill(content_type='text/javascript', body=(ROOT / 'web' / path[1:]).read_text('utf-8'))
-        elif path == '/content/ui-en.json':
-            request.fulfill(content_type='application/json', body=(ROOT / 'web' / path[1:]).read_text('utf-8'))
-        else:
-            request.fulfill(status=404, body='No resource')
-    with sync_playwright() as p:
-        browser = p.chromium.launch(channel='msedge', headless=True)
+    channel = browser_channel(__doc__)
+    with web_origin() as origin, sync_playwright() as p:
+        browser = p.chromium.launch(channel=channel, headless=True)
         try:
             page = browser.new_page(viewport={'width':1100,'height':850})
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
-            page.route(ORIGIN + '/**', route)
-            page.goto(ORIGIN)
+            document = origin + '/shortcut-test'
+            body = '<div id="workspace" style="position:relative;width:1024px;height:768px"></div><input id="outside">'
+            page.route(document, lambda route: route.fulfill(content_type='text/html', body=body))
+            page.goto(document)
             page.evaluate(SETUP, list(raw))
             background = page.locator('[data-native-control-id="1055"]')
             toys = page.locator('[data-photo-control="toys"] input')

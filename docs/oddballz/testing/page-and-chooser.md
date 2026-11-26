@@ -7,12 +7,16 @@ Petz 5's, its layout at several window sizes, and the drawing of the playpen com
 composition. The creatures' behaviour and the toys are in [Oddballz components](components.md) and
 [several creatures out](several-creatures.md).
 
+## Interrupted pen input
+
+The mounted playpen input check presses each native hand button using a primary pen and cancels the pen before a mouse-up arrives. The game releases at the last playpen position and accepts the next mouse grip. Cancellation from a second pen or another pointer leaves the original grip active. This checks the page adapter and sampled button state; actual stylus hardware remains to be exercised.
+
 ## Game chooser and the Oddballz page
 
 The [game chooser](../../setup/deployment-settings.md#game-chooser) is a server setting (`PETZ_GAME_CHOOSER`; the
 server's default is on). These tests establish three things: with it off, the servers and
 the Welcome page answer exactly as a site without it; with it on, the chooser at `/games/`, the Welcome page's
-Games button, Petz 5 at `/` and the
+Games button, Petz 5 and the
 [Oddballz page](../page-and-storage.md#the-chooser-and-the-oddballz-page) with its
 [playpen](../playpen-and-creature-drawing.md#the-playpen-milestone-3) work; and the two games' saved data
 stay apart.
@@ -55,15 +59,16 @@ The files have grown with the game since; the later cases are described with the
   addresses, every file under `web/games/` and `web/oddballz/`, and near misses
   such as `/petz5/`, `/games` and `/chooser.html` get exactly the status,
   headers and body of an address that does not exist, also with
-  `Accept-Encoding` and `If-None-Match`; the root is Petz 5's page; the
+  `Accept-Encoding` and `If-None-Match`; Petz 5 opens at `/petz/`; the
   configuration answer names neither the chooser nor Oddballz. On against off:
   every route that is not JavaScript, the first 40 modules, the catalog module,
-  the health answer, a Help page, `/petz/index.html`, the root with four queries and
+  the health answer, a Help page, `/petz/index.html`, `/petz/` with four queries and
   two sets of request headers, the earlier and near-miss addresses and an
   unknown address are answered alike, and the configuration answer differs
-  only by `"gameChooser": true`. On: the chooser
-  is at `/games/` whatever the query; the root stays Petz 5's page, revalidated
-  by ETag in production; with a public address each page names its own address
+  by the keys `"gameChooser": true` and `"oddballzMaxCreatures"`. The aliases `/`, `/index.html`
+  and `/petz` redirect to `/petz/` with the original query in all five variants.
+  The chooser is at `/games/` when enabled and Petz 5's page is revalidated by ETag in production.
+  With a public address each page names its own address
   in `og:url`; every new file is served with the isolation headers, the
   Content-Security-Policy and its caching rule; the bundle's manifest and a
   content-addressed file are sent from the folder the server is given (in
@@ -326,12 +331,10 @@ Chooser on:
   count the canvas states (`data-updates`, read in the same step as the pixels;
   `tests/oddballz/oddballz_stage_pins.mjs`); so is the hash of
   `/oddballz/?background=ODD_MOON`.
-- The "Games" link returns to the chooser. The Petz 5 tile leads to `/`, where
-  the game starts through the shared start helper and keeps updating (20
-  further updates), cross-origin isolated, with no chooser tile on its page;
-  `/petz5/`, `/chooser.js` and an unknown address answer 404.
-  `/games/?runtime=main&assets=all` gives the tile the address
-  `/?runtime=main&assets=all`.
+- The "Games" link returns to the chooser. The browser check follows the Petz 5 tile to the game and checks
+  cross-origin isolation and 20 further updates. `/petz5/`, `/chooser.js` and an unknown address answer 404.
+  The current tile leads to `/petz/`. `/games/?runtime=main&assets=all` gives it the address
+  `/petz/?runtime=main&assets=all`.
 - The resets, on what that game run had really saved (three settings and six
   databases) plus one stored pet written into its two pet stores, and on the
   Oddballz record, one Oddballz setting and one Oddballz cache: Petz 5's reset
@@ -343,7 +346,7 @@ Chooser on:
 Chooser on without a bundle: the page works and says "The Oddballz art is not
 on this server." as a status, with no script error.
 
-Chooser off: `/` is Petz 5, which starts and keeps updating; its page has no
+Chooser off: Petz 5 starts and keeps updating. Its page has no
 tile; `/games/` and its two files, `/petz5/`, `/oddballz/` and four of its
 files, the bundle's manifest, the chooser's earlier files and an unknown
 address all answer `404 {"error": "Not found"}`; the origin holds no Oddballz
@@ -443,8 +446,8 @@ handler at that state of the page; its later runs belong to the hosted Oddballz 
 
 The production server as the image starts it (`python -m deploy.server` with a real versioned release from
 `tools/shared/build_web_release.mjs` and its prepared gzip) was run once by hand, for the chooser's first addresses
-(the chooser at `/`, Petz 5 at `/petz5/`), which no longer exist. `tests.shared.test_game_chooser` covers the
-production handler with a synthetic versioned release.
+(the chooser at `/`, Petz 5 at `/petz5/`). `tests.shared.test_game_chooser` covers the current routes and redirects
+in the production handler with a synthetic versioned release.
 
 Not verified here: a deployment behind the proxy and CDN; a browser other than Edge and the workflow's Chromium; a
 real phone; the pace of the animation on a real display (the playpen check drives the page's clock).

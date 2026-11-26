@@ -17,9 +17,6 @@ from tools.petz.assets.validate import check_bitmap, check_wave
 from tools.petz.assets.verify import compare_edited_module
 from tools.petz.assets.source import game_file
 
-BUILT = game_file()
-ROOM = BUILT / "Resource/Area/Kitchen.env"
-LEGACY = BUILT / "Resource/Toyz/Menorah.toy"  # a legacy module whose resource section keeps a padding oddity
 TOY = "Resource/Toyz/Beach Ball.toy"
 EMPTY_INDEX = {"format": "petz-game-index-v1", "modules": [], "files": [], "assets": [], "packets": {},
                "sourceManifest": {}, "fonts": {"files": [], "packets": []}}
@@ -41,8 +38,73 @@ def bmp(width, height, bits=8, header=40, compression=0) -> bytes:
     return struct.pack("<2sIHHI", b"BM", offset + stride * height, 0, 0, offset) + info + bytes(4 * colors + stride * height)
 
 
-@unittest.skipUnless(ROOM.is_file() and LEGACY.is_file(), "the built asset directory (python -m tools.petz.assets build) is missing")
+class AuthoredResourceEditTests(unittest.TestCase):
+    def test_growth_in_the_last_section_keeps_resources_and_overlay_readable(self):
+        from tests.petz.fixtures.resource_pe import resource_pe
+
+        image, _ = resource_pe({(10, 1): b"first", (10, 2): b"second"})
+        overlay = b"fixture trailer"
+        module = read_pe(image + overlay)
+        description, parts = split(module)
+        first, second = module.entries
+        payloads = {entry: entry.data for entry in module.entries}
+        self.assertEqual(relayout(description, parts, module.entries, payloads), module.data)
+        payloads[first] = b"changed!" * 700
+        rebuilt = relayout(description, parts, module.entries, payloads)
+        edited = read_pe(rebuilt)
+        self.assertEqual([e.data for e in edited.entries], [payloads[first], second.data])
+        self.assertGreater(edited.entries[0].rva, second.rva)
+        self.assertEqual(edited.entries[1].rva, second.rva)
+        self.assertEqual(rebuilt[edited.overlay:], overlay)
+        section = edited.sections[-1]
+        optional = struct.unpack_from("<I", rebuilt, 60)[0] + 24
+        alignment = struct.unpack_from("<I", rebuilt, optional + 32)[0]
+        image_size = struct.unpack_from("<I", rebuilt, optional + 56)[0]
+        end = section.rva + section.virtual_size
+        self.assertEqual(image_size, (end + alignment - 1) // alignment * alignment)
+
+
+    def test_growth_relocates_the_following_debug_directory_and_overlay(self):
+        from tests.petz.fixtures.resource_pe import resource_pe
+
+        image, _ = resource_pe({(10, 1): b"first", (10, 2): b"second"})
+        pe = struct.unpack_from("<I", image, 60)[0]
+        optional = pe + 24
+        trailer = b"authored debug data"
+        file_offset, address = len(image), 0x2000
+        data = bytearray(image + bytes(512) + trailer)
+        struct.pack_into("<H", data, pe + 6, 2)
+        struct.pack_into("<I", data, optional + 56, 0x3000)
+        struct.pack_into("<I", data, optional + 8, file_offset)
+        struct.pack_into("<II", data, optional + 96 + 6 * 8, address, 28)
+        section = optional + struct.unpack_from("<H", image, pe + 20)[0] + 40
+        struct.pack_into("<8sIIII", data, section, b".rdata", 28, address, 512, file_offset)
+        struct.pack_into("<II", data, file_offset + 16, len(trailer), 0)
+        struct.pack_into("<I", data, file_offset + 24, file_offset + 512)
+
+        before = read_pe(bytes(data))
+        self.assertTrue(_debug_in_overlay(before))
+        description, parts = split(before)
+        first, second = before.entries
+        rebuilt = relayout(description, parts, before.entries, {first: b"changed!" * 700, second: second.data})
+        after = read_pe(rebuilt)
+        debug = after.sections[-1]
+        self.assertGreater(debug.rva, address)
+        self.assertGreater(debug.offset, file_offset)
+        self.assertEqual(struct.unpack_from("<II", rebuilt, optional + 96 + 6 * 8), (debug.rva, 28))
+        self.assertEqual(struct.unpack_from("<I", rebuilt, debug.offset + 24)[0], after.overlay)
+        self.assertEqual(rebuilt[after.overlay:], trailer)
+        self.assertTrue(_debug_in_overlay(after))
+
+
 class RelayoutTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.room = game_file("Resource/Area/Kitchen.env")
+        cls.legacy = game_file("Resource/Toyz/Menorah.toy")
+        if not cls.room.is_file() or not cls.legacy.is_file():
+            raise unittest.SkipTest("Kitchen and legacy Menorah resources required")
+
     def changed(self, path, change):
         data = path.read_bytes()
         module = read_pe(data)
@@ -57,7 +119,7 @@ class RelayoutTests(unittest.TestCase):
         return data, module, made, again
 
     def test_unchanged_resources_give_the_original_bytes(self):
-        for path in (ROOM, LEGACY):
+        for path in (self.room, self.legacy):
             data, _, made, _ = self.changed(path, lambda entries, payloads: None)
             self.assertEqual(made, data, path.name)
 
@@ -68,14 +130,14 @@ class RelayoutTests(unittest.TestCase):
         def same(entries, payloads):
             payloads[picture(entries)] = bytes(len(payloads[picture(entries)]))
 
-        _, module, made, again = self.changed(ROOM, same)
+        _, module, made, again = self.changed(self.room, same)
         self.assertEqual(len(made), len(module.data))
         self.assertEqual([e.rva for e in again.entries], [e.rva for e in module.entries])
 
         def grow(entries, payloads):
             payloads[picture(entries)] += bytes(300000)
 
-        _, module, made, again = self.changed(ROOM, grow)
+        _, module, made, again = self.changed(self.room, grow)
         moved = {e.key: e.rva for e in again.entries}
         self.assertTrue(all(moved[e.key] == e.rva for e in module.entries if e.key != ("BMP", "KITCHEN", 1033)))
         self.assertGreater(moved[("BMP", "KITCHEN", 1033)], max(e.rva for e in module.entries))
@@ -108,15 +170,20 @@ class ValidateTests(unittest.TestCase):
         self.assertIn("sampleRate 11025 -> 22050", check_wave(tone(22050), tone())[1][0])
 
 
-@unittest.skipUnless((BUILT / TOY).is_file(), "the built asset directory (python -m tools.petz.assets build) is missing")
 class AcceptTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.toy = game_file(TOY)
+        if not cls.toy.is_file():
+            raise unittest.SkipTest("Beach Ball resource required")
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.tree = Path(self.temp.name).resolve() / "assets"
         self.tree.mkdir()
         (self.tree / "index.json").write_text(json.dumps(EMPTY_INDEX), encoding="utf-8")
-        self.original = (BUILT / TOY).read_bytes()
+        self.original = self.toy.read_bytes()
         add([(TOY, self.original, "installation", None)], self.tree, log=lambda *_: None)
         (self.tree / "program").mkdir()
         (self.tree / "program" / "module.json").write_text('{"tables": []}', encoding="utf-8")

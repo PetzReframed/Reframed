@@ -1,23 +1,22 @@
 """Render master/category gain through real native DirectSound PCM and WebAudio."""
-from pathlib import Path
 from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 
-ROOT=Path(__file__).parents[2]
+if __package__:
+    from .audio_probe import open_audio_page
+    from .web_probe import browser_channel
+else:
+    from audio_probe import open_audio_page
+    from web_probe import browser_channel
 ORIGIN='http://127.0.0.1:49339'
 
 
 def main():
-    def route(request):
-        path=request.request.url.removeprefix(ORIGIN).split('?',1)[0]
-        if path=='/':request.fulfill(content_type='text/html',body='<title>Sound output check</title>');return
-        file=ROOT/path.lstrip('/')
-        if path.startswith(('/web/','/tests/')) and file.is_file():request.fulfill(content_type='text/javascript',body=file.read_text('utf-8'))
-        else:request.fulfill(status=404,body='Missing test resource')
+    channel = browser_channel(__doc__)
     with sync_playwright() as p:
-        browser=p.chromium.launch(channel='msedge',headless=True)
+        browser=p.chromium.launch(channel=channel,headless=True)
         try:
-            page=browser.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.route(ORIGIN+'/**',route);page.goto(ORIGIN)
+            page=browser.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));open_audio_page(page,ORIGIN)
             cases=page.evaluate('''async()=>{
               const {createBrowserSoundOutput,BROWSER_SOUND_CHANNELS}=await import('/web/petz/browser-sound-options.js');
               const {createBrowserRemoteAudioContext}=await import('/web/petz/browser-remote-audio.js');

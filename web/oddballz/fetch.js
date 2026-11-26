@@ -3,6 +3,7 @@ import {detachOddballzCatTarget} from './cat-attachment.js';
 import {lookAtOddballzSprite} from './petting.js';
 import {clearOddballzScript,playOddballzAction,playOddballzEmotionAnimation,stepOddballzScript} from './script.js';
 import {setupOddballzTargetAction} from './states.js';
+import {oddballzMindToy} from './toy-copies.js';
 
 const word=value=>value<<16>>16;
 const roll=w=>word(w.random.next())%101;
@@ -34,16 +35,17 @@ export function stepOddballzFetchReturn(w,state,enter,leave,local,global){
  const {cat}=w,{sprite,body}=cat.being;
  const play=id=>playOddballzAction(sprite,id,-1,body);
  if(enter){lookAtOddballzSprite(w,5,3000);play(777);cat.field93a3=0;}
- if(leave)return;
+ if(leave){if(state===72)cat.returnedAtomicBall=null;return;}
  const flags=stepOddballzScript(sprite,body);w.afterScript();
  if(!cat.field93a3){
   if(state===72){
-   const point=w.resolveSprite(cat.field9503).middle;
+   const point=(cat.returnedAtomicBall??w.resolveSprite(cat.field9503)).middle;
    if((point.x!==cat.field93a5||point.y!==cat.field93a7)&&roll(w)<10){
     cat.field93a3=1;play(224);
     const choice=word(w.random.next())%5;
     playOddballzEmotionAnimation(cat,[39,1,1,6,38][Math.max(0,choice)],w);
     if(roll(w)<Math.min(75,cat.sliders[1].value)){
+     if(cat.returnedAtomicBall)oddballzMindToy(cat,cat.returnedAtomicBall);
      cat.field94b5=cat.targetType=cat.field9503;cat.field94bb=0;local(24);return;
     }
     clearOddballzScript(sprite,1,body);play(147);

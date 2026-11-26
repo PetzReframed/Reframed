@@ -14,7 +14,7 @@ import {NATIVE_PET_CONSTRUCTION_VTABLES} from './native-pet-construction.js';
 export function createNativePetSaveCoordinator(world){
  const fail=n=>{throw Error(`Native pet save coordinator requires ${n}.`);},nil=x=>x===null||x===0;
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const value=world[n](...a);if(value?.then)fail(`synchronous ${n}`);return value;};
- function* save(descriptor,info,synchronize=1){
+ function* save(descriptor,info,synchronize=1,renameFrom){
   const heap=nativeRuntimeMemoryFor(info);if(!heap||nativeRuntimeMemoryFor(descriptor)!==heap)fail('shared descriptor and PetzInfo');
   const bytes=call('getNativePetSaveCoordinatorStackBytes',0x12c);if(!(bytes instanceof Uint8Array)||bytes.length!==0x12c)fail('300 automatic bytes');
   const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw);for(const offset of[4,16,20,24])views.pointers.add(offset);const vector=views.record(4,12),filter=views.record(16,16),frames=createNativeWorldFrameOutput(world);let allocated=false,active=false;
@@ -36,7 +36,11 @@ export function createNativePetSaveCoordinator(world){
    }
    const seed=heap.bytes(info,0x9bc,4);if(new DataView(seed.buffer,seed.byteOffset,4).getUint32(0,true)===0){call('queryPerformanceCounter',heap.bytes(raw,32,8));seed.set(heap.bytes(raw,32,4));}
    for(;;){const framed=createNativePetSaveFraming(world).frame(descriptor,info);let success=false;
-    if(framed.success){success=yield Object.freeze({kind:'write',relativePath,name,bytes:framed.bytes.slice()});if(typeof success!=='boolean')fail('durable write boolean result');}
+    if(framed.success){
+     const intent={kind:'write',relativePath,name,bytes:framed.bytes.slice()};
+     if(renameFrom!==undefined)intent.renameFrom=renameFrom;
+     success=yield Object.freeze(intent);if(typeof success!=='boolean')fail('durable write boolean result');
+    }
     if(success){retire();return true;}
     if(world.global6587d0===undefined)fail('global6587d0');let response=2;
     if(!world.global6587d0){const args=[0x33,heap.bytes(descriptor,2,256),0x15a0,0x1589,0x15,1];

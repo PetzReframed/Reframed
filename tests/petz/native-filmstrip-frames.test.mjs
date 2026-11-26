@@ -1,8 +1,9 @@
+import {registerHooks} from 'node:module';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
 import { createNativeFilmstripFrames } from '../../web/petz/native-filmstrip-frames.js';
-import { createNativeTextureBitmapStorage } from '../../web/petz/native-texture-bitmap.js';
+import { createNativeTextureBitmapStorage } from '../../web/petz/native-texture-bitmap-storage.js';
 function fixture() {
   const memory = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
   const sprite = (name, start, count, x, y, width, height) => {
@@ -63,6 +64,14 @@ test('name lookup is ASCII case-insensitive, returns signed WORD, and reloads af
   } });
   assert.equal(api.find(f.strip, 'SizeA'), -32477);
 });
+test('filmstrip names validate the ANSI prefix up to the first terminator',()=>{
+ const f=fixture();
+ assert.equal(f.api.find(f.strip,'dOoRa\0\u2603'),3);
+ assert.throws(()=>f.api.find(f.strip,'DoorA\u2603\0'),/ANSI name/);
+ assert.throws(()=>f.api.find(f.strip,'DoorA\u{1f400}'),/ANSI name/);
+ f.shared.field84[0].field10='\0unused';
+ assert.equal(f.api.find(f.strip,''),0);
+});
 test('rectangle uses signed origins, unsigned dimensions, native frame strides and zero for past end', () => {
   const f = fixture(), out = {};
   assert.equal(f.api.rectangle(f.strip, out, 1), out);
@@ -89,6 +98,18 @@ test('bitmap mode preserves width/height order and unknown modes consume explici
   createNativeFilmstripFrames({ getNativeFilmstripFrameStackBytes(n) { return new Uint8Array(n).fill(0x12); } }).rectangle(strip, out, 0);
   assert.equal(out.field0, 0x12121212);
 });
+test('both stack rectangle layouts read all signed fields before writing to a caller',()=>{
+ for(const named of [false,true]){
+  const length=named?0x18:0x24,offset=named?8:4,bytes=new Uint8Array(length);
+  const coordinates=[-9,12,417,308],data=new DataView(bytes.buffer);
+  coordinates.forEach((value,i)=>data.setInt32(offset+4*i,value,true));
+  const api=createNativeFilmstripFrames({getNativeFilmstripFrameStackBytes(n){assert.equal(n,length);return bytes;}});
+  const strip={fieldc:0},output={set field0(value){assert.equal(value,-9);bytes.fill(0);}};
+  if(named)api.namedRectangle(strip,output,null);
+  else api.rectangle(strip,output,0);
+  assert.deepEqual([output.field4,output.field8,output.fieldc],coordinates.slice(1));
+ }
+});
 test('heap bitmap dimensions read embedded DIB scalars without mistaking its projection for a pointer', () => {
   const memory = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
   const bitmap = createNativeTextureBitmapStorage(memory.hostServices.allocateNativePetConstruction(0x150));
@@ -97,4 +118,16 @@ test('heap bitmap dimensions read embedded DIB scalars without mistaking its pro
   api.rectangle(bitmap, output, 0);
   assert.deepEqual(output, { field0: 0, field4: 0, field8: 320, fieldc: 241 });
   bitmap.field11c.field4 = 640; api.rectangle(bitmap, output, 1); assert.equal(output.field8, 640);
+});
+
+test('filmstrip geometry loads without the bitmap decoder and gameplay modules',async()=>{
+  const guard=registerHooks({resolve(name,context,next){
+    if(name.endsWith('/native-texture-bitmap.js'))throw Error('Bitmap decoder loaded for frame geometry');
+    return next(name,context);
+  }});
+  try{
+    const {createNativeFilmstripFrames}=await import('../../web/petz/native-filmstrip-frames.js?geometry');
+    const api=createNativeFilmstripFrames({});
+    assert.equal(typeof api.rectangle,'function');
+  }finally{guard.deregister();}
 });

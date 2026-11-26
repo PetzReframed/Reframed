@@ -155,6 +155,11 @@ they never write to the source save. Other cases cover invalid headers and
 payloads, species rejection, short reads, elapsed-history timestamp adjustment,
 allocation ownership and bitmap cleanup.
 
+The authored Petz 4 history case writes two native event types and reloads them just before the two-day adjustment
+threshold and again after three days. It checks both timestamp vectors, signed wraparound, unchanged event values
+and the matching conception-time adjustment. An injected thumbnail allocation error leaves the adjusted owners
+available for teardown. The source save bytes remain unchanged.
+
 The same suite runs the native file scanner over a selected read-only namespace
 containing the built male cat that has lived (as above). It verifies real file-handle closure,
 directory restoration, filename/ancestry assignment, roster normalization,
@@ -189,6 +194,11 @@ calls do not test browser timer ownership or production audio.
 
 `browser-acm-platform.test.mjs` compares the reached original KPLAY1 conversion
 with Windows ACM, including complete-block output and the zero-filled tail.
+The install-free `native-wave-file-loading.test.mjs` cases mount generated IMA
+and Microsoft ADPCM RIFF files and check the exact PCM16 samples and zero-filled
+tails after the native file loader calls the browser ACM adapter. They also
+check the conversion counts and that closing and destroying the loaded WaveFile
+releases its file and storage owners.
 `check_browser_audio_platform.py` separately renders real PCM8/16 mono/stereo,
 gain, pan, looping and completion notifications in Edge. It also composes the
 recovered native mixer, WaveFile copy, selector, Lock/Unlock and Play with actual
@@ -589,7 +599,7 @@ Browser pet files use the checksum-verified immutable file library and transacti
   library, with real IndexedDB cases and the fallback when Web Locks are absent. It pauses a read between its head
   snapshot and blob verification, and a write after the blob import is committed but before the head
   compare-and-swap; a concurrent collection waits for both. It also checks shared hashes across all folders,
-  recovery of an orphan after a stale compare-and-swap, a quota abort, a maintenance failure after publication, a
+  immediate cleanup after a stale compare-and-swap, a quota abort, a maintenance failure after publication, a
   queued Close, a blocked upgrade, Window and Worker locks and the order of Reset. It establishes storage
   behaviour, not autosave in the whole game or timing.
 - `python -m tests.petz.check_browser_native_pet_persistence` runs a writable built male cat

@@ -17,6 +17,8 @@ import {initializeNativeErrorMessageGlobals} from '../../web/petz/native-error-m
 import {createNativeRawMemory} from '../../web/petz/native-raw-memory.js';
 import {createNativeEditorBitmap} from '../../web/petz/native-editor-bitmap.js';
 import {runNativeTask,failNativeTaskContinuation,nativeTaskContinuationPending} from '../../web/petz/native-runtime-continuation.js';
+import {readEditorPlayscene} from '../../web/petz/browser-playscene-file.js';
+import {playsceneWave} from './playscene-fixture.mjs';
 
 // Real constructed Editor Area (verified Editor.env identity and tables), real
 // Horizon outline, browser filesystem ifstream/ofstream and the recovered
@@ -135,16 +137,52 @@ test('a different saved id asks before overwriting; No leaves the existing file 
 
 test('object rows without a recovered StreamOut owner stay explicit boundaries',()=>{const f=fixture();createNativeMenuStrings(f.world).assignText(f.slot(0xdbc),ansi('X'));const h=f.heap,list=f.world.allocateNativePetConstruction(4);h.writePointer(list,0,{execution:{field0:{}}});h.writePointer(f.area,0xd30,list);new DataView(h.bytes(f.area).buffer,h.bytes(f.area).byteOffset).setInt32(0xd34,1,true);
  const out=f.api.outputStream();assert.throws(()=>f.api.stream(f.area,out,0),/invokeNativeEditorStreamVirtual/);}); //interactions (+d30)
-test('the saved file lists each interaction sound once after the area sounds (1000d27e) and writes the +d30 rows with +318 (100089d0)',()=>{const f=fixture();createNativeMenuStrings(f.world).assignText(f.slot(0xdbc),ansi('Bells'));const h=f.heap,w=f.world;
+function addInteractionRows(f){const h=f.heap,w=f.world;
  Object.assign(w,{getNativeEditorObjectsStackBytes:(_a,n)=>new Uint8Array(n),mapNativeLoadInfoId:n=>n,global66a098:{fieldc:null},getScriptCallbackGlobals:()=>({field4fc:3,field378:0,flag2b:0}),getAlpoInitializationRegistry:()=>({actors:[],count:0}),global66a85c:null,global66a860:0,global66a810:{field4:{fieldc:null},field34:null,field38:0,field4c:null,field50:0,field54:0}});
  const row=sounds=>{const b=[],int=n=>{const x=Buffer.alloc(4);x.writeInt32LE(n);b.push(...x);};int(5);for(const [x,y]of[[10,10],[90,10],[90,90],[10,90],[10,10]]){int(x);int(y);}b.push(0);int(-1);int(sounds.length);for(const s of sounds){int(s.length);b.push(...Buffer.from(s,'latin1'));}int(0);b.push(0);return Uint8Array.from(b);};
  const readStrings=input=>(v,count)=>{const t=createNativeMenuStrings(w);t.ensure(v,count);t.construct(h.bytes(v.field0,0,count*4),count);v.field4=count;for(let i=0;i<count;i++){const n=new Uint8Array(4);input.read(n,4);const len=new DataView(n.buffer).getInt32(0,true),p=w.allocateNativePetConstruction(len+1);input.read(h.bytes(p).subarray(0,len),len);h.bytes(p)[len]=0;const cell=h.bytes(v.field0,i*4,4),old=h.readPointer(cell,0);if(old)w.freeNativePetConstruction(old);h.writePointer(cell,0,p);}};
  const rows=[row(['Bell.wav','Moo.wav']),row(['Moo.wav','Gong.wav'])];
  for(const bytes of rows){let at=0;const input={read:(o,n)=>{o.set(bytes.subarray(at,at+n));at+=n;}};createNativeEditorObjects(w).readInteraction(f.area,input,1,readStrings(input));assert.equal(at,bytes.length);}
+ return rows;
+}
+test('the saved file lists each interaction sound once after the area sounds (1000d27e) and writes the +d30 rows with +318 (100089d0)',()=>{const f=fixture();createNativeMenuStrings(f.world).assignText(f.slot(0xdbc),ansi('Bells'));const h=f.heap,w=f.world,rows=addInteractionRows(f);
  let listed=null;w.streamNativeEditorSoundFiles1000d452=(_a,_out,list)=>{listed=Array.from({length:list.field4},(_,i)=>text(h.bytes(h.readPointer(list.field0,i*4))));};
  const out=f.api.outputStream();f.api.stream(f.area,out,0);assert.deepEqual(listed,['Bell.wav','Moo.wav','Gong.wav']);
  const bytes=Array.from(h.bytes(out.storage).subarray(0,out.length)),need=[...rows[0],...rows[1]];out.release();
  const at=bytes.findIndex((_,i)=>need.every((x,j)=>bytes[i+j]===x));assert.ok(at>0);assert.deepEqual(bytes.slice(at-4,at),[2,0,0,0]);}); //the +d34 count, then both rows
+
+test('authored native Editor save round-trips interaction sounds through the playscene reader',()=>{
+ const f=fixture(),strings=createNativeMenuStrings(f.world);
+ const soundFolder='\\resource\\playscene editor\\';
+ f.shell.flag18=1; // Give the native loader first access to the virtual filesystem.
+ strings.assignText(f.slot(0xfb8),ansi(soundFolder));
+ strings.assignText(f.slot(0xdbc),ansi('Evening Bells'));
+ strings.assignText(f.slot(0xca8),ansi('Two quiet corners'));
+ addInteractionRows(f);
+
+ const sounds=[
+  ['Bell.wav',playsceneWave({frames:8})],
+  ['Moo.wav',playsceneWave({frames:12,bits:16})],
+  ['Gong.wav',playsceneWave({frames:20,channels:2})],
+ ];
+ assert.equal(f.fs.createDirectory(`C:\\Petz${soundFolder.slice(0,-1)}`),1);
+ for(const [name,bytes] of sounds)f.fs.mountFile({path:`C:\\Petz${soundFolder}${name}`,bytes});
+
+ assert.equal(drive(f.api.saveTask(f.area),[1]).result,1);
+ const saved=f.fs.fileBytes('C:\\Petz\\Resource\\Area\\Evening Bells.env');
+ assert.ok(saved);
+ const scene=readEditorPlayscene(saved);
+ assert.equal(scene.name,'Evening Bells');
+ assert.equal(scene.author,'Player');
+ assert.equal(scene.description,'Two quiet corners');
+ assert.equal(scene.objects.interactions,2);
+ assert.deepEqual(scene.sounds,sounds.map(([name])=>name));
+ assert.deepEqual(scene.files.map(({kind,name})=>[kind,name]),sounds.map(([name])=>['sound',name]));
+ for(const [index,{start,length}] of scene.files.entries()){
+  assert.deepEqual(saved.subarray(start,start+length),sounds[index][1],sounds[index][0]);
+ }
+ assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
 
 test('Save Now replaces a registered custom scene, retires its deleting head and keeps other scenes',()=>{
  const f=fixture(),registration=createNativeAreaRegistration(f.world),manager=f.world.global66a810;

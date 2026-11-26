@@ -6,6 +6,7 @@ import {remapOddballzFlavorFrames,remapOddballzFoodTube} from '../../web/oddball
 import {pointOddballzShelfButtons,refreshOddballzShelfPaint,refreshOddballzShelfLollipop} from '../../web/oddballz/shelf-contents.js';
 import {createOddballzCursor} from '../../web/oddballz/cursor.js';
 import {createOddballzShell} from '../../web/oddballz/input.js';
+import {createOddballzFilmstripPlayer} from '../../web/oddballz/egg.js';
 import {emptyOddballzLnzModel} from '../../web/oddballz/lnz.js';
 
 function fixture(){
@@ -87,18 +88,51 @@ test('starter Shelf presses explain unavailable toys without resolving them and 
 });
 
 const shelfHeader=new URL('../../resources/oddballz/common/base/filmstrips/SHLF.flh',import.meta.url);
-test('crate tab ignores a dark press and releases without changing the crate while the funnel is open',{skip:!existsSync(shelfHeader)},()=>{
- const frames=readOddballzFrameTable(readFileSync(shelfHeader));
- const buttons=Array.from({length:12},(_,i)=>({left:i*10,right:i*10+5,top:0,bottom:8}));
+// An authored version-101 FLH. The tab's up/pressed/closed/pressed cycle
+// is followed by the two single-frame Shelf poses used on release.
+function authoredCrateTabFrames(){
+ const names=['EgCr_TabA','','','','ShlfA','ShlfB'],bytes=new Uint8Array(12+40*names.length);
+ const view=new DataView(bytes.buffer);
+ view.setUint32(0,101,true);view.setUint16(4,names.length,true);
+ for(const [i,name] of names.entries()){
+  const at=12+40*i;
+  for(const [word,value] of [13,7,19,10].entries())view.setInt16(at+2*word,value,true);
+  bytes.set(new TextEncoder().encode(name),at+16);
+  view.setUint32(at+32,i>=3?4:0,true);
+  view.setUint32(at+36,i*24,true);
+ }
+ return readOddballzFrameTable(bytes);
+}
+function checkCrateTab(frames){
+ const strip={frames,named:name=>frames.find(f=>f.name===name)},tab=strip.named('EgCr_TabA');
+ const buttons=Array.from({length:12},()=>({left:-20,right:-10,top:-20,bottom:-10}));
+ buttons[9]=tab;
  const shelf={field7f73:1,field7f75:0,field7f77:1,contents:{buttons},buttonFrameOffsets:new Int16Array(13),
-  player:{strip:{frames,named:name=>frames.find(f=>f.name===name)}}};
- const shell=createOddballzShell({width:150,height:80});shell.x[0]=92;shell.y[0]=4;
- const w={shelf,shell,lightSwitch:{field7f73:0},crate:{funnel:1},hand:createOddballzCursor(),cursor(){}};
+  player:createOddballzFilmstripPlayer(strip)};
+ const shell=createOddballzShell({width:640,height:480});shell.x[0]=tab.right;shell.y[0]=tab.bottom;
+ const actions=[];
+ const w={shelf,shell,lightSwitch:{field7f73:0},crate:{funnel:1},hand:createOddballzCursor(),cursor(){},
+  event:id=>actions.push(id),shelfSound:{setShelfMinimized:value=>actions.push(value)}};
  function point(left){shell.left[1]=shell.left[0];shell.left[0]=left;pointOddballzShelfButtons(w);}
  point(1);assert.equal(shelf.buttonFrameOffsets[9],0);point(0);
  w.lightSwitch.field7f73=1;
+ shell.x[0]=tab.right+1;point(1);assert.equal(shelf.buttonFrameOffsets[9],0);point(0);
+ shell.x[0]=tab.right;
  point(1);assert.equal(shelf.buttonFrameOffsets[9],1);point(0);
  assert.deepEqual([shelf.buttonFrameOffsets[9],shelf.field7f75,shelf.field7f77],[0,0,1]);
+ assert.deepEqual(shelf.player.words,[]);assert.deepEqual(actions,[]);
+ w.crate.funnel=0;point(1);point(0);
+ assert.deepEqual([shelf.buttonFrameOffsets[9],shelf.field7f75,shelf.field7f77],[2,1,0]);
+ point(1);point(0);
+ assert.deepEqual([shelf.buttonFrameOffsets[9],shelf.field7f77],[0,1]);
+ assert.deepEqual(shelf.player.words.map(i=>frames[i].name).filter(Boolean),['ShlfB','ShlfA']);
+ assert.deepEqual(actions,[5,true,6,false]);
+}
+test('authored crate tab ignores a dark press and blocks release while the funnel is open',()=>{
+ checkCrateTab(authoredCrateTabFrames());
+});
+test('crate tab ignores a dark press and releases without changing the crate while the funnel is open',{skip:!existsSync(shelfHeader)},()=>{
+ checkCrateTab(readOddballzFrameTable(readFileSync(shelfHeader)));
 });
 
 test('Dropper arrows cancel on drag-out, re-arm on drag-in and wrap through the shell patterns',()=>{

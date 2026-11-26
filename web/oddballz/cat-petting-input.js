@@ -3,13 +3,15 @@ import {clearOddballzScript} from './script.js';
 import {reinforceOddballzCat} from './cat-reinforcement.js';
 import {pushOddballzDriftingCat} from './flying.js';
 import {isOddballzCollectionActivity} from './gathering.js';
-import {isOddballzWrestleTarget} from './cat-attachment.js';
 
 const shakeEvents=new Map([[5,0x10],[9,0x17],[10,0x1c],[11,0x21],
  [16,0x3d],[17,0x48],[18,0x52],[19,0x68],[20,0x72],[21,0x7e],[22,0x91],[23,0x9c],[24,0x33],[25,0x5d]]);
 const signedWord=value=>value<<16>>16;
 // These normal activities have verified exit handlers when +208 enters petting.
 // The original shares its coat-contact path across them.
+// GS1 (10b0:0043) restores gaze on exit. The caller at 10c0:2ddc owns the
+// live-Grub veto. Once admitted, all attack phases use 10e0:0000's same
+// free-hand test and leave through their native local handlers.
 // GS2 (1198:0596) releases the carried object from the mouth on exit.
 // GS3 (10d0:00d8) runs only on entry. Its current local owns the feeding
 // exit, including the bowl's depth; a completed swallow retains its owner.
@@ -27,9 +29,13 @@ const signedWord=value=>value<<16>>16;
 // Singing (10e8:1d8f / 1e37) has no leave work. The regular stroke
 // can reward the Pop Box song before entering petting.
 // Sprayed (1180:0d3b) clears coat fuzz and settles repeated Snow hits on exit.
+// GS33 (1138:0052) has no exit work. Leaving its current local for
+// 10e0:0000's coat response keeps the swallowed Gravitron inside.
 // GS34 enters the Gravitron push reaction (1138:13c8). Its local 91
 // clears +9635 on leave; 10e0:0000 still requires a free player hand.
-const pettableActivities=new Set([2,3,5,7,8,9,10,11,12,13,14,15,16,17,18,19,23,29,34,36,37,39,40]);
+// GS20 (10e8:1b00) runs only on entry. The window reaction can leave its
+// look or locomotion local through the normal coat contact in 10e0:0000.
+const pettableActivities=new Set([1,2,3,5,7,8,9,10,11,12,13,14,15,16,17,18,19,20,23,29,33,34,36,37,39,40]);
 
 // 10e0:052f (+20c) collects twenty Cursor middles. The following update
 // examines the completed block without acquiring another Cursor position.
@@ -81,28 +87,15 @@ export function interruptOddballzFrozen(w,changeGlobal){
 export function tryOddballzIdlePetting(w,changeGlobal,enterMagnetContact){
  const {cat,shell}=w;
  const emotional=cat.gs.state===26&&cat.sm.state===79;
- // 10c0:2ddc..2ead admits +208 again once all three Grubs are hidden.
- // Local 7 can still be chewing after its cue returned the captured Grub.
- const finishingGrub=cat.gs.state===1&&cat.sm.state===7&&cat.targetType>=9&&cat.targetType<=11;
- // GS1 restores gaze on exit. The stalking prelude (10b0:04bd) has no
- // exit work; stalking (10b0:063b) restores head tilt before the coat stroke.
- const attackApproach=cat.gs.state===1&&(cat.sm.state===1||cat.sm.state===2||cat.sm.state===24||cat.sm.state===25);
- // Pouncing (10b0:0ca1) releases its attachment on exit to petting.
- // Only a transition to holding or eating can retain the captured target.
- const pouncing=cat.gs.state===1&&cat.sm.state===3;
- // Local 5 (10c8:0963) grips a physical toy at ball 66. Its leave handler
- // at 0bcf releases the saved toy when a coat stroke interrupts the attack.
- const holdingToy=cat.gs.state===1&&cat.sm.state===5&&cat.targetType>=16&&cat.targetType<=25&&cat.attachedType===cat.targetType;
- // 10c8:12ff releases the captured target when +208 interrupts wrestling.
- const wrestlingTarget=cat.gs.state===1&&cat.sm.state===6&&cat.attachedType===cat.targetType&&isOddballzWrestleTarget(cat.targetType);
- // 10c8:1822 (throwing) releases the attached target through +358 on
- // exit. If cue 5 has already thrown it, the same exit skips that push.
- const throwingTarget=cat.gs.state===1&&cat.sm.state===8;
  // Approach (1190:0260) sends a distant toy to locomotion 24/25. The
- // ordinary gait leave restores aim. Self-feeding (1190:073f) releases
- // its mouth attachment. The global leave (1190:0052) restores toy depth.
- const feedingOnLollipop=cat.gs.state===4&&cat.targetType===25&&[24,25,44,45].includes(cat.sm.state);
- if(!pettableActivities.has(cat.gs.state)&&!isOddballzCollectionActivity(cat.gs.state)&&!emotional&&!attackApproach&&!pouncing&&!finishingGrub&&!holdingToy&&!wrestlingTarget&&!throwingTarget&&!feedingOnLollipop&&cat.gs.state!==38&&cat.sm.state!==101)return;
+ // ordinary gait leave restores aim. Alignment (1190:053f) has no exit
+ // work. Self-feeding (1190:073f) releases its mouth attachment. The
+ // global leave (1190:0052) restores toy depth.
+ const feedingOnLollipop=cat.gs.state===4&&cat.targetType===25&&[24,25,44,45,46].includes(cat.sm.state);
+ // 10d8:10d5 admits the returning Cat after cue zero has put its egg
+ // away, even while local 83 is still completing the hatch action.
+ const emerged=cat.gs.state===28&&cat.sm.state===0x53&&cat.out===1;
+ if(!pettableActivities.has(cat.gs.state)&&!isOddballzCollectionActivity(cat.gs.state)&&!emotional&&!feedingOnLollipop&&!emerged&&cat.gs.state!==38&&cat.sm.state!==101)return;
  const shelf={...w.resolveSprite(1).rect},middle={...cat.middle};
  if(oddballzCreaturePetBall(cat.being,shell)===-1)return;
  if(cat.z===-20000&&middle.x>=shelf.left&&middle.x<=shelf.right&&middle.y>=shelf.top&&middle.y<=shelf.bottom)return;

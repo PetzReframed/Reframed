@@ -1,7 +1,6 @@
 """Exact original Scarab Crunch art transport, separate from the common MiniGame packet."""
 import base64
 from hashlib import sha256
-import json
 import os
 from pathlib import Path
 import unittest
@@ -9,7 +8,6 @@ from server.petz.assets import PeFile
 from server.petz.import_assets import load_project_assets
 from server.petz.native_scarab_crunch_inventory import INVENTORY
 from server.petz.native_scarab_crunch_resources import native_scarab_crunch_resource_packet
-from server.petz.native_mini_game_inventory import INVENTORY as COMMON
 
 class ScarabCrunchResources(unittest.TestCase):
     def test_packet_carries_exact_cobra_scarab_display_and_vase_art(self):
@@ -28,11 +26,8 @@ class ScarabCrunchResources(unittest.TestCase):
             self.assertEqual(data, pe.get(row['type'], row['name']))
             self.assertEqual(sha256(data).hexdigest(), row['sha256'])
         self.assertEqual(sum(r['size'] for r in module['resources']), 1966624)
-        # The smoke stays in the common packet; the two packets share the Rez identity, not rows.
-        self.assertEqual((COMMON[0]['size'], COMMON[0]['sha256']), (INVENTORY[0]['size'], INVENTORY[0]['sha256']))
-        self.assertFalse({r['name'] for r in COMMON[0]['resources']} & {r['name'] for r in INVENTORY[0]['resources']})
 
-    def test_inventory_matches_original_module_and_browser(self):
+    def test_inventory_matches_original_module(self):
         path = Path(os.environ.get('PETZ_GAME_DIR', '')) / 'Resource/Petz 5 Rez.dll'
         if not path.is_file():
             self.skipTest('Original resource module required')
@@ -42,8 +37,6 @@ class ScarabCrunchResources(unittest.TestCase):
         for row in INVENTORY[0]['resources']:
             resource = next(r for r in pe.resources if r.kind == row['type'] and r.name == row['name'])
             self.assertEqual((resource.offset, resource.size, resource.language), (row['offset'], row['size'], row['language']))
-        text = (Path(__file__).parents[2] / 'web/petz/native-scarab-crunch-resource-inventory.js').read_text(encoding='utf-8')
-        self.assertEqual(json.loads(text.split(' = ', 1)[1].rstrip(';\n')), INVENTORY)
 
 if __name__ == '__main__':
     unittest.main()

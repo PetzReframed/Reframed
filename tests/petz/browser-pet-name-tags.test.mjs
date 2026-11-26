@@ -119,11 +119,23 @@ test('a frame\'s tags: every named pet out in the room, at its head point in the
  assert.deepEqual(f.records[1].tags,[{id:1,name:FIRST,x:230,y:230},{id:2,name:SECOND,x:420,y:40}]);assert.equal(f.records[1].seq,2);assert.equal(f.records[1].element,host);
  // A pet moved and drawn again: its new place, with the frame that has the drawing.
  a.move(46,-33);firstPet.execution.field140=206;firstPet.execution.field148=286;f.draw(firstPet,a);f.show();
- assert.deepEqual(f.records[2].tags[0],{id:1,name:FIRST,x:242,y:227});assert.deepEqual(f.records[2].tags[1],f.records[1].tags[1]);
+ assert.deepEqual(f.records[2].tags[0],{id:1,name:FIRST,x:242,y:227});assert.equal(f.records[2].tags[1],f.records[1].tags[1],'unchanged entries can be shared across frame snapshots');
+ assert.deepEqual(f.records[1].tags[0],{id:1,name:FIRST,x:230,y:230},'the earlier frame keeps its original position');
  // A pet whose rectangle moved without a new drawing (carried along): its head moved with it.
  secondPet.execution.field140+=3;secondPet.execution.field144-=5;f.show();
  assert.deepEqual(f.records[3].tags[1],{id:2,name:SECOND,x:423,y:35});
  assert.equal(f.made.length,1);
+});
+
+test('an empty roster avoids traversing the room for display and camera name tags',()=>{
+ const f=fixture();
+ f.tags.use({on:true,photos:true});
+ Object.defineProperty(f.area,'field110',{get(){assert.fail('empty roster read the room child list');}});
+ f.show();
+ const area={field0:0,field4:0,field8:640,fieldc:480};
+ assert.equal(f.tags.photo.room(area),0);
+ assert.deepEqual(f.tags.photo.tags(area,{x:0,y:0}),[]);
+ assert.deepEqual(f.records,[]);
 });
 
 test('the window\'s pixels: the surface\'s origin and the place the picture is shown at are added',()=>{

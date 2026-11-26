@@ -13,6 +13,7 @@ import {createOddballzSoundOwner,createOddballzSoundSharedState} from '../../web
 import {createOddballzScriptSprite,ODDBALLZ_OPCODES as OP,ODDBALLZ_SCRIPT_TEXT} from '../../web/oddballz/script.js';
 import {createOddballzScriptFudgers} from '../../web/oddballz/fudger.js';
 import {stepOddballzReturnEye} from '../../web/oddballz/attacking.js';
+import {selectOddballzFoodTarget} from '../../web/oddballz/food-targets.js';
 const api=()=>import('../../web/oddballz/food.js');
 const long=(words,i)=>(words[i]&65535)|(words[i+1]<<16);
 function scriptBytes(actionCount=1){
@@ -193,11 +194,14 @@ test('selected Slime Food target checks the Cat and Cursor proximity before test
  assert.deepEqual(f.events.filter(e=>e[0]==='resolve').slice(-2),[['resolve',8],['resolve',5]]);
 });
 
-async function presentedGrub(balls=1){
+async function presentedGrub(balls=1,completeFoodGroup=false){
  const scene=await slimeTarget(9,40,balls),{food,cat,f,tick}=scene;
  cat.middle.x=400;cat.field917b=1;cat.field917f=77;
  const m=await api();f.owners.set(9,food);
- for(const type of [10,11])f.owners.set(type,make(m,f,type));
+ for(const type of completeFoodGroup?[10,11,12,13]:[10,11]){
+  const owner=make(m,f,type);f.owners.set(type,owner);
+  if(completeFoodGroup)m.startOddballzFood(owner);
+ }
  tick(0,0,0);
  return scene;
 }
@@ -209,6 +213,21 @@ test('Food primary state 2 presents a selected grub at the jar and follows its n
  assert.deepEqual(Array.from(food.sprite.history.slice(0,2)),[22,23]);
  const jar=f.owners.get(15);jar.middle={x:130,y:82};tick();
  assert.deepEqual(food.middle,jar.middle);assert.equal(food.field8245,2);
+});
+
+test('the Cat notices its favorite Grub when it presents at the Jar',async()=>{
+ const {food,cat,world,f,tick}=await presentedGrub(1,true);
+ Object.assign(cat,{field921d:1,targetType:5});cat.gs.state=5;
+ Object.assign(world,{stage:f.context.stage,resolveSprite:f.context.resolveSprite});
+ const reactions=[],poll=()=>selectOddballzFoodTarget(world,next=>reactions.push([next,cat.targetType]));
+
+ assert.deepEqual([food.sm.state,food.behavior.state,food.shown],[2,1,1]);
+ assert.equal(poll(),0);assert.deepEqual(reactions,[[14,food.type]]);
+
+ food.field8245=20;cat.middle.x=100;tick(0,1234);
+ assert.deepEqual([food.sm.state,food.behavior.state,food.shown],[1,1,0]);
+ assert.equal(f.shared.epoch,1234,'hiding the Grub consumes its sound-stop draw');
+ assert.equal(poll(),0);assert.deepEqual(reactions,[[14,food.type]]);
 });
 
 test('Food presented timer renews from slider 1 and gates layer action 21 using slider 3',async()=>{

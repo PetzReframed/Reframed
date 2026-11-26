@@ -421,8 +421,10 @@ test('snag pouncing aligns to the Cursor and follows the held Grub only if the C
 // LP.rdb event 88 can select 196 while the Lollipop remains in the hand.
 // Local 10 enters 11 when the hand stays at the point where the Cat aimed.
 // QP.rdb rows 140 and 142 both offer response 196 (weight 40) on Fire pickup.
-for(const [type,name,cue,contactDraws] of [[22,'Fire',49,[]],[23,'Flavorizer',26,[2]],[25,'Lollipop',95,[]]])
-test('Cat tick hangs from the '+name+' after a completed snag and transfers the released toy to its paw',()=>{
+for(const [type,name,cue,contactDraws,contested] of [[22,'Fire',49,[]],[23,'Flavorizer',26,[2]],
+ [25,'Lollipop',95,[]],[25,'Lollipop',95,[],true]])
+test(contested?'a hanging Cat leaves the released Locopop with its current licker':
+ 'Cat tick hangs from the '+name+' after a completed snag and transfers the released toy to its paw',()=>{
  const {cat,w,target,rolls}=attacking(type),c=cat.being,{body,sprite}=c;
  c.state=body.state;c.ballz={balls:67,added:0,sizes:new Int16Array(67)};
  c.model={sizeDiffs:new Int16Array(67)};c.rect=cat.rect={left:95,top:195,right:105,bottom:205};
@@ -443,6 +445,17 @@ test('Cat tick hangs from the '+name+' after a completed snag and transfers the 
  Object.assign(body,{ballCount:67,alignedFrame(){}});
  sprite.library={actions:Array(501).fill({count:1,start:sprite.any,end:sprite.any,offset:0,glue:0}),pool:[7,OP.startPos,31,32,33,34,OP.endPos]};
  w.random={next:()=>50};
+ if(contested){
+  const owner=createOddballzCat();owner.lickingLocopop=target;
+  w.units=[w,{cat:owner}];
+  c.scriptBounds={...c.rect};
+  const point={...target.middle};
+  tickOddballzCat(w);
+  assert.deepEqual([cat.gs.state,cat.sm.state,cat.attachedType,cat.trackAttachment,target.field5f],[5,21,0,0,0]);
+  assert.equal(sprite.fudgers[0].aimDisabled,true);
+  assert.deepEqual([owner.lickingLocopop===target,target.speed,target.middle],[true,0,point]);
+  return;
+ }
  tickOddballzCat(w);
  assert.deepEqual([cat.sm.state,cat.attachedType,cat.attachedBall,cat.trackAttachment],[5,type,66,1]);
  const before=sprite.updates;tickOddballzCat(w);

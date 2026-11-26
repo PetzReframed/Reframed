@@ -5,15 +5,21 @@ and an injected quota failure that keep the prior record, compare-and-swap acros
 two connections, filename and content validation, the virtual-folder restore, and
 the ZIP backup: export, restore into an empty store, duplicate and same-name
 handling, and rejection of path traversal, other folders, malformed manifests,
-wrong sizes and checksum mismatches. It also times the startup restore (open,
-load and mount) with an empty store and with five stored playscenes.
+wrong sizes and checksum mismatches. An authored backdrop exercises the JPEG XL
+worker through restore, reopen and backup. The probe also times startup restore
+(open, load and mount) with an empty store and with five stored playscenes.
 """
 import json
-import re
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
-ROOT=Path(__file__).parents[2];ORIGIN='http://127.0.0.1:49341'
+
+if __package__:
+ from .web_probe import browser_channel, web_origin
+else:
+ from web_probe import browser_channel, web_origin
+
+FIXTURE=Path(__file__).with_name('playscene-fixture.mjs')
 SCRIPT=r"""async()=>{
  const {openBrowserNativePlaysceneStorage,createBrowserNativePlayscenePersistence}=await import('/petz/browser-native-playscene-storage.js'),{encodeFileBackup,decodeFileBackup}=await import('/shared/browser-file-backup.js'),{createBrowserRuntimeFilesystem}=await import('/petz/browser-runtime-filesystem.js');
  const id=crypto.randomUUID(),name='playscene-test-'+id,check=(v,n)=>{if(!v)throw Error(n);},equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
@@ -104,20 +110,53 @@ SCRIPT=r"""async()=>{
  const timing=async db=>{const samples=[];for(let i=0;i<7;i++){const fsys=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz','C:\\Petz\\Resource\\Area'],currentDirectory:'C:\\Petz'}),t=performance.now(),s=await openBrowserNativePlaysceneStorage({name:db});await createBrowserNativePlayscenePersistence({store:s,filesystem:fsys});samples.push(performance.now()-t);s.close();}samples.sort((a,b)=>a-b);return{median:samples[3],max:samples[6]};};
  const five=await openBrowserNativePlaysceneStorage({name:name+'-five'});for(let i=0;i<5;i++)await five.commit({name:`Scene ${i}.env`,bytes:scene(new Uint8Array(200).fill(i)),stat:{ctime:1,mtime:1},expectedId:null});five.close();
  const emptyTiming=await timing(name+'-timing-empty'),fiveTiming=await timing(name+'-five');
+
+ // Portable Editor file with a compressible backdrop through the real codec worker.
+ const {buildEditorPlayscene,playsceneBmp}=await import('/tests/petz/playscene-fixture.mjs');
+ const {createBrowserPictureKeeper}=await import('/shared/browser-picture-keep.js');
+ const {browserContainerKept}=await import('/petz/browser-container-form.js');
+ const answers=new Set();
+ class ObservedCodecWorker extends Worker{
+  constructor(...args){super(...args);this.addEventListener('message',({data})=>{if(data?.bytes instanceof Uint8Array)answers.add(this.operation);});}
+  postMessage(message,...args){this.operation=message.op;return super.postMessage(message,...args);}
+ }
+ const keeper=createBrowserPictureKeeper({Worker:ObservedCodecWorker}),packedName=name+'-packed';
+ const packedScene=buildEditorPlayscene({name:'Backdrop',backdrop:playsceneBmp(96,64)});
+ const packedId=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',packedScene)),n=>n.toString(16).padStart(2,'0')).join('');
+ let packed;
+ try{
+  packed=await openBrowserNativePlaysceneStorage({name:packedName,keeper});
+  const result=await packed.restoreBackup(one({path:'Resource\\Area\\Backdrop.env',id:packedId,size:packedScene.length,ctime:31,mtime:42},packedScene));
+  check(result.imported===1&&answers.has('pack'),'backdrop restore used the JPEG XL worker');
+  const row=await new Promise((resolve,reject)=>{
+   const open=indexedDB.open(packedName);open.onerror=()=>reject(open.error);
+   open.onsuccess=()=>{
+    const db=open.result,tx=db.transaction('files'),request=tx.objectStore('files').index('key').get('backdrop.env');
+    tx.oncomplete=()=>{db.close();resolve(request.result);};
+    tx.onabort=()=>{db.close();reject(tx.error);};
+   };
+  });
+  check(browserContainerKept(row?.jxl)&&!Object.hasOwn(row,'bytes')&&row.size===packedScene.length&&row.jxl.length<row.size,'IndexedDB kept a smaller container package');
+  packed.close();packed=await openBrowserNativePlaysceneStorage({name:packedName,keeper});answers.clear();
+  const [loaded]=await packed.loadFiles();
+  check(answers.has('unpack')&&loaded.id===packedId&&loaded.stat.ctime===31&&loaded.stat.mtime===42&&equal(loaded.bytes,packedScene),'worker rebuilt exact playscene after reopening');
+  const reexported=await decodeFileBackup(await packed.exportBackup());
+  check(equal(reexported.files.get(packedId),packedScene),'re-export carries the authored Editor file bytes');
+ }finally{packed?.close();keeper.close();}
  for(const s of[store,target,shared,empty])s.close();
- for(const db of['','-restore','-shared','-empty','-five','-timing-empty','-delete'])indexedDB.deleteDatabase(name+db);
- return{deletionCAS:true,deletionAbortRetention:true,deletionReloadAbsence:true,exactBytes:true,conflictRollback:true,quotaRollback:true,crossConnectionCAS:true,validation:true,restoreOrder:names,shippedKept:true,backupRoundTrip:true,backupDuplicates:true,backupKeepsExisting:true,backupRejectsTraversal:true,timing:{empty:emptyTiming,five:fiveTiming}};
+ for(const db of['','-restore','-shared','-empty','-five','-timing-empty','-delete','-packed'])indexedDB.deleteDatabase(name+db);
+ return{deletionCAS:true,deletionAbortRetention:true,deletionReloadAbsence:true,exactBytes:true,conflictRollback:true,quotaRollback:true,crossConnectionCAS:true,validation:true,restoreOrder:names,shippedKept:true,backupRoundTrip:true,backupDuplicates:true,backupKeepsExisting:true,backupRejectsTraversal:true,packedBackdropRoundTrip:true,timing:{empty:emptyTiming,five:fiveTiming}};
 }"""
 def main():
- def route(request):
-  path=request.request.url.removeprefix(ORIGIN).split('?',1)[0]
-  if path=='/':request.fulfill(content_type='text/html',body='<body>Playscene storage regression</body>')
-  elif re.fullmatch(r'/(?:vendor/)?[a-z0-9-]+\.js',path) and (ROOT/'web'/path[1:]).is_file():request.fulfill(content_type='text/javascript',body=(ROOT/'web'/path[1:]).read_text('utf-8'))
-  else:request.fulfill(status=404,body='No resource')
- with sync_playwright() as p:
-  browser=p.chromium.launch(channel='msedge',headless=True)
+ channel=browser_channel(__doc__)
+ with web_origin() as origin, sync_playwright() as p:
+  browser=p.chromium.launch(channel=channel,headless=True)
   try:
-   page=browser.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('console',lambda m:errors.append(m.text) if m.type=='error' else None);page.route(ORIGIN+'/**',route);page.goto(ORIGIN)
+   page=browser.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
+   document=origin+'/playscene-storage'
+   page.route(document,lambda route:route.fulfill(content_type='text/html',body='<link rel="icon" href="data:,"><body>Playscene storage regression</body>'))
+   page.route(origin+'/tests/petz/playscene-fixture.mjs',lambda route:route.fulfill(content_type='text/javascript',path=FIXTURE))
+   page.goto(document)
    result=page.evaluate(SCRIPT);assert not errors,errors
    print(json.dumps(result),flush=True)
   finally:browser.close()

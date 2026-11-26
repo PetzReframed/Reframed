@@ -1,15 +1,20 @@
 import base64
 from hashlib import sha256
+import json
+from pathlib import Path
 import struct
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from server.petz.assets import AssetError, Resource
+from server.petz.assets import AssetError, AssetStore, Resource
 from server.petz.import_assets import load_project_assets
 from server.petz.native_texture_resources import native_texture_resource_packet
 from server.petz.textures import MissingTextureError, TextureLibrary
-from tools.petz.assets.source import game_file
+from tests.petz.fixtures.resource_pe import resource_pe
+from tests.petz.native_texture_packet import prefer_verified_texture_modules
+from tools.petz.assets.source import SourcePath, game_file
 
 
 def bitmap_fixture():
@@ -21,7 +26,7 @@ def bitmap_fixture():
 
 class Store:
     def __init__(self):
-        self.resource_root = game_file("Resource")
+        self.resource_root = Path("authored-textures") / "Resource"
         self.breed_id = "cat-" + sha256(b"test.cat").hexdigest()[:16]
         self.breed_path = self.resource_root / "Catz" / "Test.cat"
         self.breeds = {self.breed_id: ("cat", self.breed_path)}
@@ -130,10 +135,48 @@ class NativeTextureResourcesTests(unittest.TestCase):
         self.assertTrue(all(module["resources"] == [] for module in packet["modules"]))
 
 
-@unittest.skipUnless(game_file("manifest.json").exists(), "Imported project resources unavailable")
+class InstalledTextureModuleResolverTests(unittest.TestCase):
+    def setUp(self):
+        temp = Path(self.enterContext(TemporaryDirectory()))
+        self.installation, tree = temp / "installation", temp / "tree"
+        relative, module = "Resource/Catz/Test.cat", "breeds/catz/Test"
+        self.expected, _ = resource_pe({(10, 17): b"authored exact"})
+        self.original = self.installation / relative
+        self.original.parent.mkdir(parents=True)
+        self.original.write_bytes(self.expected)
+        record = {"install": relative, "tree": module, "origin": "installation",
+                  "size": len(self.expected), "sha256": sha256(self.expected).hexdigest()}
+        document = tree / module / "module.json"
+        document.parent.mkdir(parents=True)
+        document.write_text(json.dumps(record), encoding="utf-8")
+        self.rebuild = Mock(return_value=self.expected)
+        source = SimpleNamespace(game=tree, modules={relative: record}, read=self.rebuild)
+        self.path = SourcePath(source, relative)
+        self.assets = AssetStore.__new__(AssetStore)
+        prefer_verified_texture_modules(self.assets, self.installation)
+
+    def test_exact_installation_module_is_parsed_without_rebuilding(self):
+        pe = self.assets.pe(self.path)
+        self.assertEqual(pe.data, self.expected)
+        self.assertEqual(pe.get("10", "17"), b"authored exact")
+        self.rebuild.assert_not_called()
+
+    def test_same_size_changed_installation_module_falls_back_to_verified_tree(self):
+        changed, _ = resource_pe({(10, 17): b"authored other"})
+        self.assertEqual(len(changed), len(self.expected))
+        self.assertNotEqual(sha256(changed).digest(), sha256(self.expected).digest())
+        self.original.write_bytes(changed)
+        pe = self.assets.pe(self.path)
+        self.assertEqual(pe.data, self.expected)
+        self.assertEqual(pe.get("10", "17"), b"authored exact")
+        self.rebuild.assert_called_once_with(self.path.as_posix())
+
+
 class ImportedNativeTextureResourcesTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if not game_file("manifest.json").exists():
+            raise unittest.SkipTest("Imported project resources unavailable")
         cls.assets = load_project_assets()
 
     def test_real_cat_and_dog_resources_match_imported_pe_slices(self):

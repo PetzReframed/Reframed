@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyOddballzSucklingCue,stepOddballzSucklingSelf,stepOddballzSucklingUser} from '../../web/oddballz/suckling.js';
-import {createOddballzScriptSprite,ODDBALLZ_OPCODES as OP,ODDBALLZ_VERBS} from '../../web/oddballz/script.js';
+import {createOddballzScriptSprite,ODDBALLZ_OPCODES as OP,ODDBALLZ_VERBS,pushOddballzScript} from '../../web/oddballz/script.js';
 import {createOddballzCatSliderBank} from '../../web/oddballz/cat-sliders.js';
 import {createOddballzScriptFudgers} from '../../web/oddballz/fudger.js';
-import {applyOddballzBite,stepOddballzAlignToEat,stepOddballzBegForTube,stepOddballzBlind,stepOddballzEatFromBowl,stepOddballzEating,stepOddballzFavoriteGrub,stepOddballzGlobalFoodReaction,stepOddballzHideToEat,stepOddballzReleasedTube,stepOddballzStartSnubbing} from '../../web/oddballz/food-reaction-globals.js';
+import {applyOddballzBite,stepOddballzAlignToEat,stepOddballzBegForTube,stepOddballzBlind,stepOddballzEatFromBowl,stepOddballzEating,stepOddballzFavoriteGrub,stepOddballzGlobalFoodReaction,stepOddballzHideToEat,stepOddballzLollipopEating,stepOddballzReleasedTube,stepOddballzStartSnubbing} from '../../web/oddballz/food-reaction-globals.js';
+import {attachOddballzCatTarget} from '../../web/oddballz/cat-attachment.js';
+import {oddballzMindToy,oddballzToyFor} from '../../web/oddballz/toy-copies.js';
+import {stepOddballzEatingObject} from '../../web/oddballz/eating-object.js';
+import {stepOddballzEatingTarget} from '../../web/oddballz/attacking.js';
 
 function fixture(){
  const sprite=createOddballzScriptSprite({next:()=>0});
@@ -118,6 +122,79 @@ test('Lollipop eating raises the toy before approaching and reveals only balls t
  }
 });
 
+function locopopLickers(copies){
+ const rooms=[eatingFixture([99,0,99]),eatingFixture([99])],units=rooms.map(({w})=>w);
+ const toys=rooms.slice(0,copies?2:1).map(({owners})=>owners.get(25));
+ for(const toy of toys){
+  Object.assign(toy,{rect:{left:350,top:80,right:380,bottom:120},ballz:{balls:9,added:0},
+   poseOf:()=>({bounds:{left:0,top:0},positions:new Int16Array(27)}),held:0,
+   sprite:{fudgers:createOddballzScriptFudgers()},model:{drawOmitted:new Uint8Array(10)}});
+ }
+ return rooms.map(({w,cat,owners},index)=>{
+  const toy=toys[copies?index:0],changes=[];
+  w.units=units;w.saveCatPaint=()=>{};w.restoreCatPaint=()=>{};
+  w.resolveSprite=type=>type===25?oddballzToyFor(cat,toys,units):owners.get(type);
+  cat.type=8;cat.holder=null;cat.sm.state=45;cat.attachedType=0;cat.heard=[];cat.events=Array(10).fill(-1);
+  owners.set(8,cat);
+  Object.assign(cat.being,{ballz:{balls:66,added:0},poseOf:()=>({bounds:{left:0,top:0},positions:new Int16Array(198)})});
+  oddballzMindToy(cat,toy);
+  const enterLocal=id=>{changes.push(id);};
+  const global=(enter,leave)=>stepOddballzLollipopEating(w,enter,leave,enterLocal,assert.fail);
+  const lick=(local,enter,leave)=>{
+   const step=local===43?stepOddballzSucklingUser:stepOddballzSucklingSelf;
+   cat.sm.state=local;step(w,enter,leave,enterLocal,assert.fail);
+  };
+  return {w,cat,toy,changes,global,lick};
+ });
+}
+
+test('Locopop approaches can share a target while one licker keeps the same copy through the handoff',()=>{
+ const [first,second]=locopopLickers(false),{toy}=first;
+ first.global(true,false);second.global(true,false);
+ assert.deepEqual([first.changes.at(-1),second.changes.at(-1),toy.z],[45,45,5000]);
+ first.lick(43,true,false);
+ assert.equal(first.changes.at(-1),44);
+ assert.equal(first.cat.lickingLocopop,toy);
+ assert.ok(toy.model.drawOmitted.slice(2,9).every(value=>value===1));
+
+ second.lick(43,true,false);
+ assert.equal(second.changes.at(-1),45,'the contender can keep approaching the occupied copy');
+ assert.equal(second.cat.lickingLocopop,undefined);
+ attachOddballzCatTarget(second.w,25,66);
+ assert.equal(second.cat.attachedType,0,'a paw cannot take the copy during a live lick');
+ second.global(false,true);
+ assert.deepEqual([toy.z,...toy.model.drawOmitted.slice(2,9)],[5000,1,1,1,1,1,1,1]);
+
+ first.cat.sm.next=44;first.lick(43,false,true);
+ assert.equal(first.cat.lickingLocopop,toy,'dropping the pop keeps the same feeding claim');
+ // The player has picked it up again by the time self-suckling checks held.
+ toy.held=1;first.lick(44,true,false);
+ assert.equal(first.changes.at(-1),43);
+ first.cat.sm.next=43;first.lick(44,false,true);
+ assert.equal(first.cat.lickingLocopop,toy,'taking the pop back keeps that claim');
+
+ toy.held=0;first.lick(43,true,false);
+ first.global(false,true);first.cat.sm.next=21;first.lick(43,false,true);
+ assert.equal(first.cat.lickingLocopop,null);
+ assert.deepEqual([first.cat.attachRequest,toy.z,...toy.model.drawOmitted.slice(2,9)],[0,0,0,0,0,0,0,0,0]);
+ second.global(true,false);second.lick(43,true,false);
+ assert.equal(second.cat.lickingLocopop,toy,'the waiting creature can use the same copy after release');
+});
+
+test('two Locopop lickers keep separate physical copies when the preferred targets change',()=>{
+ const [first,second]=locopopLickers(true);
+ for(const unit of [first,second]){unit.global(true,false);unit.lick(43,true,false);}
+ assert.ok(first.toy!==second.toy);
+ assert.equal(first.cat.lickingLocopop,first.toy);
+ assert.equal(second.cat.lickingLocopop,second.toy);
+ oddballzMindToy(first.cat,second.toy);oddballzMindToy(second.cat,first.toy);
+ assert.equal(first.w.resolveSprite(25),first.toy);
+ assert.equal(second.w.resolveSprite(25),second.toy);
+ first.global(false,true);first.cat.sm.next=21;first.lick(43,false,true);
+ assert.deepEqual([first.toy.z,...first.toy.model.drawOmitted.slice(2,9)],[0,0,0,0,0,0,0,0]);
+ assert.deepEqual([second.toy.z,...second.toy.model.drawOmitted.slice(2,9)],[5000,1,1,1,1,1,1,1]);
+});
+
 test('Lollipop begging notices a released toy before its animation completes',()=>{
  const {w,cat,sprite,owners}=eatingFixture([]),toy=owners.get(25),changes=[];
  cat.targetType=25;toy.held=0;toy.middle={x:100,y:50};cat.being.body.lookPoint=()=>toy.middle;
@@ -225,6 +302,75 @@ test('bowl entry rechecks a moved tube and rejects a poisonous flavor before tak
  }
 });
 
+function tubeFeeders(copies){
+ const rooms=[eatingFixture([]),eatingFixture([])],units=rooms.map(({w})=>w);
+ const tubes=rooms.slice(0,copies?2:1).map(({owners},i)=>Object.assign(owners.get(24),{
+  middle:{x:100+i*90,y:80},field7e67:0,field7f71:11+i,field7f73:40+i*20,field7f75:0,shown:1,held:0
+ }));
+ return rooms.map(({w,cat,sprite,owners},i)=>{
+  const tube=tubes[copies?i:0],events=[],globals=[],{body}=cat.being;
+  Object.assign(cat,{field94b5:24,field9225:3,field9223:7,events:Array(10).fill(-1),heard:[],attachedType:0,feedingTube:null});
+  Object.assign(body,{alignedFrame(){}});
+  sprite.library.actions[400]={...sprite.library.actions[400],offset:4};
+  sprite.library.pool.push(8,OP.startPos,11,12,OP.cueCode,5,13,OP.endPos);
+  owners.set(30,{showTip(){}});
+  w.units=units;w.random={next:()=>99};w.brain={recordEvent:(...event)=>events.push(event)};
+  w.resolveSprite=type=>type===24?oddballzToyFor(cat,tubes,units):owners.get(type);
+  oddballzMindToy(cat,tube);
+  const bowl=(enter=false,leave=false)=>stepOddballzEatFromBowl(w,enter,leave,id=>globals.push(id),assert.fail);
+  const bite=()=>{
+   const before=tube.field7f73;
+   for(let tick=0;tick<10&&tube.field7f73===before;tick++)bowl();
+   assert.equal(tube.field7f73,before-5);
+  };
+  return {w,cat,sprite,body,tube,events,globals,bowl,bite};
+ });
+}
+
+test('one creature takes recurring bites from a shared Liqui-Food tube until it releases the tube',()=>{
+ const [first,second]=tubeFeeders(false),{tube}=first;
+ first.bowl(true);second.bowl(true);
+ assert.equal(first.cat.feedingTube,tube);
+ assert.equal(second.cat.feedingTube,null);
+ assert.deepEqual(second.globals,[3],'the other creature stays in food approach');
+ first.bite();first.bite();
+ assert.deepEqual([tube.field7f73,first.cat.sliders[4].value,second.cat.sliders[4].value],[30,60,50]);
+ assert.deepEqual([first.events,second.events],[[[53,11]],[]]);
+
+ first.bowl(false,true);
+ assert.equal(first.cat.feedingTube,null);
+ second.bowl(true);second.bite();
+ assert.deepEqual([tube.field7f73,second.cat.sliders[4].value,second.events],[25,55,[[53,11]]]);
+});
+
+test('two creatures take recurring bites from their own Liqui-Food copies after a target change',()=>{
+ const [first,second]=tubeFeeders(true);
+ first.bowl(true);second.bowl(true);
+ oddballzMindToy(first.cat,second.tube);oddballzMindToy(second.cat,first.tube);
+ for(const eater of [first,second]){eater.bite();eater.bite();}
+ assert.deepEqual([first.tube.field7f73,second.tube.field7f73],[30,50]);
+ assert.deepEqual([first.events,second.events],[[[53,11]],[[53,12]]]);
+ first.bowl(false,true);
+ assert.deepEqual([first.cat.feedingTube===null,second.cat.feedingTube===second.tube],[true,true]);
+ second.bite();assert.deepEqual([first.tube.field7f73,second.tube.field7f73],[30,45]);
+});
+
+test('both whole-tube swallow cues leave an occupied Liqui-Food copy with its feeder',()=>{
+ const [eater,contender]=tubeFeeders(false),{tube}=eater,{w,cat,sprite,body,globals}=contender;
+ eater.bowl(true);
+ const global=id=>globals.push(id);
+ stepOddballzEatingObject(w,true,false,assert.fail,global);
+ stepOddballzEatingTarget(w,true,false,global);
+ assert.deepEqual(globals.splice(0),[3,5]);
+ // A bite cue already queued before another creature arrived also checks the live tube.
+ pushOddballzScript(sprite,[OP.cueCode,0,31],body);
+ stepOddballzEatingObject(w,false,false,assert.fail,global);
+ sprite.cues=1;stepOddballzEatingTarget(w,false,false,global);
+ assert.deepEqual(globals,[3,5]);
+ assert.deepEqual([tube.field7f73,tube.field7f75,tube.shown,cat.attachedType],[40,0,1,0]);
+ eater.bite();assert.equal(tube.field7f73,35);
+});
+
 test('eating a struck Slime tube enters local 24 unless shelved food wins the switch back to playing',()=>{
  for(const shelved of [false,true]){
   const draws=shelved?[99,2,39]:[99,2,99,99],{cat,sprite,owners,step,next}=eatingFixture(draws);
@@ -285,10 +431,10 @@ test('snubbing enters local 66, runs action 457 and turns head tracking away onl
  global(false,true);assert.equal(sprite.reverseTrack,0);
 });
 
-test('favorite Grub local 53 chooses both variations of action 925 and completes into play or local 52',()=>{
+test('favorite Grub local 53 greets a presented Grub and chooses both variations of action 925',()=>{
  for(const [value,frame,moving] of [[32,8,0],[33,20,1]]){
   const draws=[value],{w,cat,sprite}=blindFixture([],draws),states=[];
-  const target={type:11,behavior:{state:2},middle:{x:75,y:40}};
+  const target={type:11,sm:{state:2},behavior:{state:1},middle:{x:75,y:40}};
   w.resolveSprite=type=>{assert.equal(type,11);return target;};
   cat.being.body.lookPoint=()=>target.middle;cat.targetType=11;cat.field94df=moving;
   sprite.library.actions[925]={start:sprite.any,end:sprite.any,count:2,offset:0};
@@ -304,7 +450,7 @@ test('favorite Grub local 53 chooses both variations of action 925 and completes
 
 test('favorite Grub local 53 advances a hidden Grub without an entry action or random draw',()=>{
  const {w,cat,sprite}=blindFixture([],[]);cat.targetType=10;cat.field94df=0;
- w.resolveSprite=()=>({behavior:{state:1},sm:{state:2}});
+ w.resolveSprite=()=>({sm:{state:1},behavior:{state:1}});
  const globals=[];
  stepOddballzFavoriteGrub(w,true,false,()=>assert.fail(),id=>globals.push(id),()=>assert.fail());
  assert.deepEqual([sprite.history[0],sprite.lookSprite,sprite.updates,globals],[0,0,1,[15]]);

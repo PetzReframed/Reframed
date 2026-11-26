@@ -40,8 +40,6 @@ slot pet is at the Door. An arrow moves the photo 4
 pixels only as far as the postcard keeps the photo inside it (417010).
 The page runs in its default worker runtime; --runtime main pins the main thread."""
 import argparse
-import hashlib
-import os
 import json
 import threading
 import time
@@ -58,15 +56,15 @@ from tests.petz.built_pets import names
 
 ROOT = Path(__file__).parents[2]
 OUT = ROOT / 'local' / 'photo-capture'
-def read_postcard_frame_229():
-    """Read the verified 24-bit DIB for the middle choice at strip index 1."""
-    path = Path(os.environ.get('PETZ_GAME_DIR', '')) / 'Petz 5.exe'
-    with path.open('rb') as source:
-        source.seek(6631688)
-        frame = source.read(396618)
-    if hashlib.sha256(frame).hexdigest() != '920011be3674bf42813fc670334ccc4a5aa2031499ae963f0b5d914fdccb1de9':
-        raise ValueError(f'Unexpected original postcard bitmap 229 in {path}')
-    return frame
+
+
+def postcard_reference():
+    fixture = Path(__file__).with_name('fixtures') / 'postcard-229.json'
+    return json.loads(fixture.read_text(encoding='utf-8'))
+
+
+def matches_middle_postcard(choice):
+    return choice['file'] == 0 and choice['card']['first'] == postcard_reference()['firstTwoPixelsBgr']
 
 
 DIALOG = '[data-native-dialog-id="135"]'
@@ -124,7 +122,7 @@ def postcards(page, poll, out, runtime, formats, files):
     page.locator(f'{POSTCARD} [data-native-control-id="1306"]').click()
     wait_native(page, "R=>R.owners.world.global63b474===0&&(R.owners.world.global658acc??[]).indexOf(R.owners.world.global659764)===1")
     chosen = run(page, CARD); out['postcardChosen'] = chosen
-    assert chosen['card']['first'] == list(read_postcard_frame_229()[40:46]) and chosen['file'] == 0, out
+    assert matches_middle_postcard(chosen), out
     # > scrolls the strip (index 2); Right moves the photo 4 pixels, less when the photo nearly fills the postcard.
     right, down = kept(4, int(photo['width'] / 2), 0xd4), kept(4, int(photo['height'] / 2), 0x95)
     page.locator(f'{POSTCARD} [data-native-control-id="1268"]').click(); wait_native(page, "R=>R.owners.world.global6590c0===2")

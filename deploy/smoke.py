@@ -3,7 +3,12 @@ import argparse
 import hashlib
 import json
 from urllib.error import HTTPError
-from urllib.request import urlopen
+from urllib.request import HTTPRedirectHandler, build_opener, urlopen
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 def check(url):
@@ -18,7 +23,16 @@ def check(url):
             return body,response.headers
     body,_=get('/api/health')
     assert json.loads(body)=={'status':'ok','mode':'native-browser'}
-    body,headers=get('/')
+    opener=build_opener(NoRedirect())
+    query='?runtime=main&from=%2Fgames%2F&from=a+b'
+    for alias in ('/','/index.html','/petz'):
+        try:
+            with opener.open(url+alias+query,timeout=30) as response:
+                raise AssertionError((alias,response.status,'expected a Petz redirect'))
+        except HTTPError as error:
+            with error:
+                assert (error.code,error.headers.get('Location'),error.read(1))==(308,'/petz/'+query,b''),alias
+    body,headers=get('/petz/')
     assert b'<html' in body.lower() and "'wasm-unsafe-eval'" in headers['Content-Security-Policy']
     assert "'unsafe-eval'" not in headers['Content-Security-Policy']
     get('/petz/browser-native-application-worker.js')
@@ -36,7 +50,7 @@ def check(url):
         except HTTPError as error:
             assert error.code==404,(path,error.code);error.close()
         else:raise AssertionError((path,'private or research route exposed'))
-    print(json.dumps({'status':'passed','scope':'HTTP readiness, isolation headers, WASM, resource integrity, route isolation','buildId':config['buildId']}))
+    print(json.dumps({'status':'passed','scope':'HTTP readiness, canonical Petz redirects, isolation headers, WASM, resource integrity, route isolation','buildId':config['buildId']}))
 
 
 if __name__=='__main__':

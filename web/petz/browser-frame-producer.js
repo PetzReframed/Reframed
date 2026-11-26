@@ -13,36 +13,12 @@ import {createBrowserFrameMotionCapture,browserFramePhases} from './browser-fram
 import {browserFramePhaseRate} from '../shared/browser-game-speed.js';
 import {createBrowserBallzPoseFrames,ballzPoseStepArea} from './browser-ballz-pose-frames.js';
 import {createBrowserBallzPoseSource} from './browser-ballz-pose-source.js';
-const plannedArea=plan=>plan.area;
 const emptyPosePlan=Object.freeze([]);
-// Keep the last placement for each control. A style tuple can target a child
-// shared with another record, so retain styled records in publication order.
-// Earlier bitmap promises still own their records, including their slide.
-export function carryBrowserFrameOverlays(previous,current){
- const before=previous?.length??0,after=current?.length??0;
- if(!before&&after<=1)return after?current:null;
- if(before===1&&after===1&&previous[0].element===current[0].element&&
-    !previous[0].styles.length&&current[0].seq>=previous[0].seq)return current;
- if(before===1&&!after){
-  const o=previous[0];return o.dx||o.dy?[{...o,dx:0,dy:0}]:previous;
- }
- const records=[],last=new Map();
- for(let i=0;i<before+after;i++){
-  const prior=i<before,record=prior?previous[i]:current[i-before],index=last.get(record.element);
-  if(index!==undefined){
-   const earlier=records[index];
-   if(record.seq<earlier.seq)continue;
-   if(!earlier.styles.length)records[index]=null;
-  }
-  last.set(record.element,records.length);
-  records.push(prior&&(record.dx||record.dy)?{...record,dx:0,dy:0}:record);
- }
- let n=0;for(const record of records)if(record)records[n++]=record;
- records.length=n;return records;
-}
+export {carryBrowserFrameOverlays} from './browser-frame-overlays.js';
 
-export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPose=()=>{},transferLocalPoses=false,poseWorker=null,interpolation='pose',now=()=>performance.now(),publishOnBind=true}){
-  const bindings=new Map(),visibles=new Map(),pending=new Set(),overlays=new Map(),UPDATE=50,SAFETY=6;
+export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPose=()=>{},transferLocalPoses=false,poseWorker=null,interpolation='pose',now=()=>performance.now(),publishOnBind=true,clipMotionToBitmap=false}){
+  const bindings=new Map(),visibles=new Map(),overlays=new Map(),UPDATE=50,SAFETY=6;
+  let pending=new Set(),publishing=new Set();
   // phases: in-between frames per update for the selected frame rate (none at 20).
   let scheduled=false,capture=null,poses=null,frame=0,idleAt=now(),phases=browserFramePhases(60);
   // Options > Game Speed: the update interval is 50 ms divided by the speed.
@@ -62,16 +38,19 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
   function createRemote(owners){
    let source=createBrowserBallzPoseSource(owners),unlisten=null;
    const endpoints=new WeakMap(),layoutSequences=new WeakMap();let privateTransport=true;
-   const held=new Map(),posted=new WeakMap(),fruitless=new Map(),distrust=new WeakMap();let waiting=0,heard=now(),taught=false;
-   function dispose(){source=null;held.clear();fruitless.clear();waiting=0;taught=false;const remove=unlisten;unlisten=null;if(typeof remove==='function')remove();}
+   const held=new Map(),posted=new WeakMap(),fruitless=new Map(),distrust=new WeakMap();let waiting=null,heard=now(),taught=false;
+   function dispose(){source=null;held.clear();fruitless.clear();waiting=null;taught=false;const remove=unlisten;unlisten=null;if(typeof remove==='function')remove();}
    unlisten=poseWorker.listen(message=>{
     if(!source)return;
     heard=now();
     if(message.k==='need'){
      counts.needs++;taught=true;const answers=source.answer(message.pet,message);if(!answers)return;
-     const news=answers.added.length+answers.named.filter(item=>!item.retry).length+Object.keys(answers.globals).length,misses=news?0:(fruitless.get(message.pet)??0)+1;
+     const learned=answers.added.length>0||answers.named.some(item=>!item.retry)||Object.keys(answers.globals).length>0;
+     const misses=learned?0:(fruitless.get(message.pet)??0)+1;
      if(misses>=3){fruitless.delete(message.pet);held.set(message.pet,now()+HOLD);}else if(misses)fruitless.set(message.pet,misses);else fruitless.delete(message.pet);
-     poseWorker.post({k:'answer',pet:message.pet,...answers},answers.added.filter(item=>item.bytes).map(item=>item.bytes.buffer));
+     const transfer=[];
+     for(const item of answers.added)if(item.bytes)transfer.push(item.bytes.buffer);
+     poseWorker.post({k:'answer',pet:message.pet,...answers},transfer);
     }else if(message.k==='unsupported'){counts.unsupported++;held.set(message.pet,now()+HOLD);}
     else if(message.k==='mismatch'){
      counts.mismatches++;const actor=source.reset(message.pet);
@@ -79,18 +58,19 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
      poseWorker.post({k:'forget',pet:message.pet});
     }else if(message.k==='verified'){counts.verified++;source.verified(message.pet,message.sequence);}
     else if(message.k==='layoutMissing'){layoutSequences.delete(source.retryLayout(message.pet));}
-    else if(message.k==='recycle'){waiting=0;source.recycle(message.buffer);}
+    else if(message.k==='recycle'){waiting=null;source.recycle(message.buffer);}
    },dispose);
    return {
     dispose,live:()=>source!==null&&poseWorker.live(),
     wants(actor,ballz){
      posted.delete(actor);if(!source||!poseWorker.live())return false;
      // A worker that keeps jobs and says nothing has stopped: everything is drawn here again.
-     if(waiting&&now()-Math.max(heard,waiting)>SILENCE){poseWorker.fail();return false;}
+     if(waiting!==null&&now()-Math.max(heard,waiting)>SILENCE){poseWorker.fail();return false;}
      const record=distrust.get(actor);if(record&&(record.failures>=FAILURES||record.until>now()))return false;
      const id=source.petId(actor,ballz),until=id===undefined?undefined:held.get(id);
      if(until!==undefined){if(until>now())return false;held.delete(id);}
-     for(const pet of source.expired())poseWorker.post({k:'forget',pet});
+     const expired=source.expired(null);
+     if(expired)for(const pet of expired)poseWorker.post({k:'forget',pet});
      return true;
     },
     capture:(actor,ballz,destination)=>source?.capture(actor,ballz,destination)??null,
@@ -99,8 +79,13 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
      const activeSource=source;if(!activeSource)return;
      // A pose's rectangle lies in the step's two bounds.
      const area=ballzPoseStepArea(previous.bounds,current.bounds);
-     const part=current.replica,pose=s=>({frame:s.frame,points:s.points,bounds:s.bounds,count:s.count});activeSource.settle(part);
-     const job={k:'job',...part,phases,a:pose(previous),b:{...pose(current),state:current.state,draws:Float64Array.from(current.draws)},verify:part.verify?{area:{...current.area},under:current.under,native:current.native}:null};
+     const part=current.replica;
+     activeSource.settle(part);
+     const job={k:'job',...part,phases,
+      b:{frame:current.frame,points:current.points,bounds:current.bounds,count:current.count,
+       state:current.state,draws:Float64Array.from(current.draws)},
+      verify:part.verify?{area:{...current.area},under:current.under,native:current.native}:null,
+     };
      // What the replica learns with this job (a new pet's copies, a texture's block) is paid once.
      const transfer=[part.buffer];
      // The replay list was packed for this job. The native capture keeps its original array.
@@ -112,7 +97,6 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
       job.keepEndpoint=true;
       const prior=endpoints.get(previous);
       if(prior?.pet===part.pet&&prior.sequence===part.sequence-1&&reusableCoordinates?.(previous)){
-       job.a={bounds:job.a.bounds,count:job.a.count};
        job.aFrom=prior.sequence;
       }
       // An uninspected replica layout belongs solely to its source and a
@@ -123,8 +107,11 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
        }else job.keepLayout=true;
       }
      }else privateTransport=false; // an adapter may have kept the full job
+     job.a=job.aFrom===undefined
+      ?{frame:previous.frame,points:previous.points,bounds:previous.bounds,count:previous.count}
+      :{bounds:previous.bounds,count:previous.count};
      // post may fail synchronously and release this remote's source owner.
-     const copied=poseWorker.post(job,transfer);activeSource.sent(part);counts.jobs++;if(!source)return;if(!waiting)waiting=now();
+     const copied=poseWorker.post(job,transfer);activeSource.sent(part);counts.jobs++;if(!source)return;if(waiting===null)waiting=now();
      if(copied!==true)privateTransport=false;
      if(copied===true&&job.keepEndpoint)endpoints.set(current,{pet:part.pet,sequence:part.sequence});
      if(copied===true&&(job.keepLayout||job.layoutFrom!==undefined))layoutSequences.set(part.layout,part.sequence);
@@ -148,7 +135,8 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
    }
    const actors=drawnForBatch(batch);
    poses.setCapturing(budget>=renders);
-   const offset=capture?.offset(backing);if(!offset||!actors.length)return emptyPosePlan;
+   if(!actors.length)return emptyPosePlan;
+   const offset=capture?.offset(backing);if(!offset)return emptyPosePlan;
    const limit=Math.floor(budget/renders)-(batch?.localCount??0);
    let planned,used=0,canvas;
    for(let i=0;i<actors.length&&used<limit;i++){
@@ -156,7 +144,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
     const current=poses.current(actor);
     if(!current?.native||!poses.sameBitmap(current.destination,offset.source))continue;
     const dx=offset.dx+current.ox,dy=offset.dy+current.oy;
-    const item={actor,current,dx,dy,area:{x:current.left+dx-24,y:current.top+dy-24,width:current.width+48,height:current.height+48}};
+    const item={actor,current,dx,dy,x:current.left+dx-24,y:current.top+dy-24,width:current.width+48,height:current.height+48};
     (planned??=[]).push(item);
     // Keep the erase slot, but leave a wholly cropped pet's allowance and
     // batch ownership available to a later pet or another display.
@@ -170,7 +158,8 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
   function planAway(busy,backing,batch){
    if(!phases.length){poses.discardDrawnActors();return emptyPosePlan;}
    const budget=update-busy-SAFETY,cost=poses.drawCost()??20,actors=drawnForBatch(batch),renders=phases.length*cost;
-   const offset=capture?.offset(backing);if(!offset||!actors.length)return emptyPosePlan;
+   if(!actors.length)return emptyPosePlan;
+   const offset=capture?.offset(backing);if(!offset)return emptyPosePlan;
    const localLimit=Math.floor(budget/renders)||0;
    let planned,localCount=batch?.localCount??0,canvas;
    for(let i=0;i<actors.length;i++){
@@ -181,8 +170,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
     const current=poses.current(actor);
     if(!current?.native||(!job&&!current.local)||!poses.sameBitmap(current.destination,offset.source))continue;
     const dx=offset.dx+current.ox,dy=offset.dy+current.oy;
-    const area={x:current.left+dx-24,y:current.top+dy-24,width:current.width+48,height:current.height+48};
-    const item={actor,current,job,dx,dy,area};
+    const item={actor,current,job,dx,dy,x:current.left+dx-24,y:current.top+dy-24,width:current.width+48,height:current.height+48};
     (planned??=[]).push(item);
     if((batch||(!job&&localLimit-localCount<actors.length-i))&&!visibleLocalPose(canvas??=canvasFor(backing),item)){
      // A remote reply joins the first header with its key. Reserve the key
@@ -211,13 +199,14 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
    if(was&&spent>0&&usual)captureCost=captureCost===null?spent:captureCost*0.8+spent*0.2;else if(!was&&captureCost!==null)captureCost=Math.max(0.5,captureCost*0.95);
    const on=phases.length>0&&roomFor(busy,was,spent)>=(was?STAY:ENTER);poses.setCapturing(on);counts[on?'captureOn':'captureOff']++;
   }
-  function sendPoseReadback(state,visible,frame,x,y,width,height,pets,ownedPlanes){
+  function sendPoseReadback(state,visible,binding,frame,framePhases,x,y,width,height,pets,ownedPlanes){
    const context=state.getContext('2d'),read=context.getImageData;
    const base=read.call(context,x,y,width,height).data;
    // Native OffscreenCanvas readback creates fresh ImageData. Adapters can
    // return retained storage, so they continue to publish without a transfer.
    const Offscreen2D=globalThis.OffscreenCanvasRenderingContext2D;
    const owned=typeof Offscreen2D==='function'&&context instanceof Offscreen2D&&read===Offscreen2D.prototype.getImageData;
+   if(phases!==framePhases||!binding()||binding.poseFrame!==frame)return;
    sendPoses(visible,{frame,x,y,width,height,base,pets},owned?base.buffer:undefined,ownedPlanes);
   }
   function visiblePoseBounds(canvas){
@@ -241,7 +230,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
    return !step||intersectsCanvas(canvas,step,dx,dy);
   }
   function renderPoses(backing,visible,planned,id,deadline,binding){
-   const state=canvasFor(backing);
+   const framePhases=phases,state=canvasFor(backing);
    let first=0;
    while(first<planned.length&&!visibleLocalPose(state,planned[first]))first++;
    if(first===planned.length)return;
@@ -252,16 +241,17 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
     const paint=i===first||(i>first&&visibleLocalPose(state,item));
     const rendered=[],firstPlane=ownedPlanes?.length;
     const {x0,y0,x1,y1}=bounds;
-    if(paint)for(const t of phases){
+    if(paint)for(const t of framePhases){
      if(now()+(poses.drawCost()??20)>deadline)break;
      const output=poses.render(actor,t,ownedPlanes,current.native);
+     if(phases!==framePhases||!binding()||binding.poseFrame!==id)return;
      if(!output)break;
      const pose={t,x:output.left+dx,y:output.top+dy,width:output.width,height:output.height,pixels:output.pixels,mask:output.mask};
      rendered.push(pose);
      includePoseRect(bounds,pose.x,pose.y,pose.width,pose.height);
     }
     // Keep native erase records in paint order, including culled pets.
-    if(!paint||rendered.length===phases.length){
+    if(!paint||rendered.length===framePhases.length){
      const erase={x:current.left+dx,y:current.top+dy,width:current.width,height:current.height,under:current.under,native:current.native};
      pets.push({erase,poses:rendered});
      includePoseRect(bounds,erase.x,erase.y,erase.width,erase.height);
@@ -270,7 +260,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
      if(ownedPlanes)ownedPlanes.length=firstPlane;
     }
    }
-   if(!pets.length||!binding()||binding.poseFrame!==id)return;
+   if(!pets.length||phases!==framePhases||!binding()||binding.poseFrame!==id)return;
    // A drawing callback can resize the backing. Clip to its final dimensions
    // in that case, including any accepted pose that was outside the old size.
    if(bounds.width!==state.width||bounds.height!==state.height){
@@ -282,12 +272,12 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
    }
    const {x0,y0,x1,y1}=bounds;
    if(x0>=x1||y0>=y1)return;
-   sendPoseReadback(state,visible,id,x0,y0,x1-x0,y1-y0,pets,ownedPlanes);
+   sendPoseReadback(state,visible,binding,id,framePhases,x0,y0,x1-x0,y1-y0,pets,ownedPlanes);
   }
   // With the worker: the frame's pets and the region their poses can touch, sent with the frame. Each pet has a
   // key its poses carry; the poses of a pet drawn here are made afterwards, within the deadline.
   function poseHeader(backing,visible,planned,id,deadline,binding){
-   const state=canvasFor(backing),bounds=visiblePoseBounds(state);
+   const framePhases=phases,state=canvasFor(backing),bounds=visiblePoseBounds(state);
    for(const item of planned){
     const {actor,current,job,dx,dy}=item;
     const step=job?job.area:poses.stepArea(actor);
@@ -300,15 +290,15 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
    const {x0,y0,x1,y1}=bounds;
    if(x0>=x1||y0>=y1)return;
    const pets=planned.map(({current,job,eraseOnly,dx,dy})=>({key:eraseOnly?undefined:job?job.pet+':'+job.sequence:'here:'+id+':'+(++local),dx,dy,erase:{x:current.left+dx,y:current.top+dy,width:current.width,height:current.height,under:current.under,native:current.native},poses:[]}));
-   sendPoseReadback(state,visible,id,x0,y0,x1-x0,y1-y0,pets);
-   let here=null;for(let i=0;i<planned.length;i++){const p=planned[i];if(!p.job&&!p.offscreen)(here??=[]).push({...p,key:pets[i].key});}if(!here)return;
-   const framePhases=phases;
+   sendPoseReadback(state,visible,binding,id,framePhases,x0,y0,x1-x0,y1-y0,pets);
+   if(phases!==framePhases||!binding()||binding.poseFrame!==id)return;
+   let here=null;for(let i=0;i<planned.length;i++){const p=planned[i];if(!p.job&&!p.offscreen)(here??=[]).push({actor:p.actor,current:p.current,key:pets[i].key});}if(!here)return;
    setTimeout(()=>{
-    if(phases!==framePhases||!binding()||binding.poseFrame!==id)return;
-    for(const {actor,key,current} of here)for(const t of phases){
+    for(const {actor,key,current} of here)for(const t of framePhases){
+     if(phases!==framePhases||!binding()||binding.poseFrame!==id)return;
      if(now()+(poses.drawCost()??20)>deadline)return;
      const ownedPlanes=transferLocalPoses?[]:undefined,output=poses.render(actor,t,ownedPlanes,current.native);
-     if(!binding()||binding.poseFrame!==id)return;
+     if(phases!==framePhases||!binding()||binding.poseFrame!==id)return;
      if(output)sendPose(visible,{frame:id,key,t,left:output.left,top:output.top,width:output.width,height:output.height,pixels:output.pixels,mask:output.mask},ownedPlanes);
     }
    },0);
@@ -321,23 +311,39 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
    // The worker is asked for once publications that leave room to capture the pets being drawn outnumber the
    // others by ROOM.
    else if(remote&&phases.length&&poses.drawCost()!==null){room=Math.max(0,room+(roomFor(busy,false,0)>=ENTER?1:-1));if(room>=ROOM)poseWorker.want();}
-   const batch=poses&&pending.size>1?{actors:null,localCount:0}:null;
-   for(const backing of pending){
-    const visible=visibles.get(backing);if(!visible)continue;
-    const binding=bindings.get(backing),id=++frame;
-    binding.poseFrame=id;
-    const planned=poses?(away?planAway(busy,backing,batch):plan(busy,backing,batch)):emptyPosePlan;
-    const taken=capture?.take(backing,planned,plannedArea)??null,patch=phases.length?taken:null;
-    const motion=patch&&{patch,base:canvasFor(backing).getContext('2d').getImageData(patch.x,patch.y,patch.width,patch.height).data};
-    // Overlays drawn with this frame slide as their actor's layer does (none without a patch).
-    const own=overlays.get(backing)??null;if(own){overlays.delete(backing);for(const o of own){const slide=patch&&o.actor?capture.slide(o.actor):null;o.dx=slide?slide.dx:0;o.dy=slide?slide.dy:0;}}
-    void snapshot(backing,visible,motion,id,own,binding,planned.length>0);
-    if(planned.length&&away)poseHeader(backing,visible,planned,id,deadline,binding);else
-    if(planned.length){const framePhases=phases;setTimeout(()=>{if(phases===framePhases&&binding()&&binding.poseFrame===id)renderPoses(backing,visible,planned,id,deadline,binding);},0);}
-   }
-   pending.clear();
+   // A snapshot may invalidate its own canvas. Queue that change for the next
+   // publication while still coalescing changes to canvases awaiting this one.
+   const next=publishing;publishing=pending;pending=next;
+   const batch=poses&&publishing.size>1?{actors:null,localCount:0}:null;
+   try{
+    for(const backing of publishing){
+     publishing.delete(backing);
+     const visible=visibles.get(backing);if(!visible)continue;
+     const binding=bindings.get(backing),id=++frame,framePhases=phases;
+     binding.poseFrame=id;
+     const planned=poses?(away?planAway(busy,backing,batch):plan(busy,backing,batch)):emptyPosePlan;
+     const taken=capture?.take(backing,planned)??null,patch=phases.length?taken:null;
+     let motion=null;
+     if(patch){
+      const canvas=canvasFor(backing);
+      // The stock presenter sizes the visible canvas to this publication's bitmap.
+      // Keep the complete patch when even one column or row can reach it.
+      const hidden=clipMotionToBitmap&&patch.x===(patch.x|0)&&patch.y===(patch.y|0)&&canvas.width>0&&canvas.height>0&&
+       (patch.x+patch.width<=0||patch.y+patch.height<=0||patch.x>=canvas.width||patch.y>=canvas.height);
+      if(!hidden)motion={patch,base:canvas.getContext('2d').getImageData(patch.x,patch.y,patch.width,patch.height).data};
+     }
+     // Readback can replace the window. Its successor owns any newly queued overlays.
+     if(!binding())continue;
+     // Overlays drawn with this frame slide as their actor's layer does (none without a patch).
+     const own=overlays.get(backing)??null;if(own){overlays.delete(backing);for(const o of own){const slide=patch&&o.actor?capture.slide(o.actor):null;o.dx=slide?slide.dx:0;o.dy=slide?slide.dy:0;}}
+     void snapshot(backing,visible,motion,id,own,binding,planned.length>0);
+     if(!planned.length||phases!==framePhases||!binding()||binding.poseFrame!==id)continue;
+     if(away)poseHeader(backing,visible,planned,id,deadline,binding);
+     else setTimeout(()=>{if(phases===framePhases&&binding()&&binding.poseFrame===id)renderPoses(backing,visible,planned,id,deadline,binding);},0);
+    }
+   }finally{publishing.clear();}
   }
-  function invalidate(backing,blit){const binding=bindings.get(backing);if(!binding)return;binding.poseFrame=0;capture?.display(backing,blit);pending.add(backing);if(!scheduled){scheduled=true;queueMicrotask(present);}}
+  function invalidate(backing,blit){const binding=bindings.get(backing);if(!binding)return;binding.poseFrame=0;capture?.display(backing,blit);if(publishing.has(backing))return;pending.add(backing);if(!scheduled){scheduled=true;queueMicrotask(present);}}
   return Object.freeze({
    bind(backing,visible){
     if(visibles.has(backing))throw Error('Frame presenter backing is already bound.');
@@ -346,14 +352,14 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
     idleMode();
     if(publishOnBind)invalidate(backing);
    },
-   unbind(backing){visibles.delete(backing);bindings.delete(backing);pending.delete(backing);overlays.delete(backing);if(!visibles.size&&idleTimer){clearTimeout(idleTimer);idleTimer=0;}},
+   unbind(backing){visibles.delete(backing);bindings.delete(backing);pending.delete(backing);publishing.delete(backing);overlays.delete(backing);capture?.unbind(backing);if(!visibles.size&&idleTimer){clearTimeout(idleTimer);idleTimer=0;}},
    invalidate,
    motion(surface){if(interpolation==='off')return undefined;capture=createBrowserFrameMotionCapture({surface});capture.setActive(phases.length>0);return capture;},
    poses(owners){if(interpolation!=='pose')return undefined;remote?.dispose();remote=null;poses=createBrowserBallzPoseFrames(owners,()=>idleTimer!==0);poses.setCapturing(false);if(poseWorker){remote=createRemote(owners);poses.setRemote(remote,{reportsCopies:poseWorker.reportsCopies===true});}idleMode();return poses;},
-   setFrameRate(fps){selected=fps;phases=browserFramePhases(browserFramePhaseRate(selected,speed));capture?.setActive(phases.length>0);if(!phases.length)poses?.setCapturing(false);idleMode();},
+   setFrameRate(fps){if(fps===selected)return;phases=browserFramePhases(browserFramePhaseRate(fps,speed));selected=fps;capture?.setActive(phases.length>0);if(!phases.length)poses?.setCapturing(false);idleMode();},
    setPaused(value){paused=Boolean(value);idleMode();},
-   setGameSpeed(value){speed=value;update=UPDATE/speed;phases=browserFramePhases(browserFramePhaseRate(selected,speed));capture?.setActive(phases.length>0);if(!phases.length)poses?.setCapturing(false);idleMode();},
-   pending:()=>pending.size,
+   setGameSpeed(value){if(value===speed)return;phases=browserFramePhases(browserFramePhaseRate(selected,value));speed=value;update=UPDATE/speed;capture?.setActive(phases.length>0);if(!phases.length)poses?.setCapturing(false);idleMode();},
+   pending:()=>pending.size+publishing.size,
    interpolating:()=>interpolation!=='off'&&phases.length>0,
    // The pose drawing worker's counters on this side, or null without one.
    poseWorker:()=>remote?{live:remote.live(),...remote.stats()}:null,

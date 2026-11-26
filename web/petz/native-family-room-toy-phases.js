@@ -85,6 +85,7 @@ function clockRaster(world){
 
 // Canonical module Host tables select native bodies independently of live root changes.
 export function createNativeFamilyRoomToyPhases(world,updateScenePhase){
+ let filmstripFrames;
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Family Room toy phases require ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native Family Room toy phases require synchronous ${name}.`);return r;};
  const use=(name,f,...args)=>world[name]===undefined?f(...args):call(name,...args);
  const nil=v=>v===null||v===0;
@@ -106,7 +107,7 @@ export function createNativeFamilyRoomToyPhases(world,updateScenePhase){
  const base=actor=>use('runNativeFamilyRoomToyBaseUpdate',a=>createNativePetUpdate(a,world,updateScenePhase).runAlpoUpdate(),actor);
  function clock(actor){
   const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeClockUpdateStackBytes',actor,24);if(!(bytes instanceof Uint8Array)||bytes.length!==24)throw Error('Native Clock update requires24 automatic bytes.');const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw),rect=views.record(4,20),data=new DataView(heap.bytes(actor).buffer,heap.bytes(actor).byteOffset,heap.bytes(actor).byteLength),getWord=o=>data.getInt16(o,true),putWord=(o,v)=>data.setInt16(o,v,true);
-  const own=createNativeHeapRecordViews(heap,heap.owner(actor)),rectangle=(film,index)=>use('getNativeClockUpdateRectangle',(f,n)=>createNativeFilmstripFrames(world).rectangle(f,rect,n),film,index);
+  const own=createNativeHeapRecordViews(heap,heap.owner(actor)),rectangle=(film,index)=>use('getNativeClockUpdateRectangle',(f,n)=>(filmstripFrames??=createNativeFilmstripFrames(world)).rectangle(f,rect,n),film,index);
   try{
    base(actor);child(actor,0x48,own.record(0x3c68,16),1);child(actor,0x1f8);
    if(nil(child(actor,0x21c))){
@@ -269,7 +270,7 @@ export function createNativeFamilyRoomToyPhases(world,updateScenePhase){
  }
  function pictureDraw(actor,clip,bounds,destination,flags){
   const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativePictureFrameDrawStackBytes',actor,32);if(!(bytes instanceof Uint8Array)||bytes.length!==32)throw Error('Native PictureFrame drawing requires32 automatic bytes.');const raw=heap.registerStackStorage(bytes),v=createNativeHeapRecordViews(heap,raw),out=v.record(16,16),placed=v.record(0,16),api=createNativePictureFrameBitmap(world),bitmap=api.bitmap(actor,0x3ecc),surface=api.surface(bitmap);
-  const rectangle=(target,table=surface.field0)=>{if(world.invokeNativePictureFrameSurfaceVirtual!==undefined)return call('invokeNativePictureFrameSurfaceVirtual',surface,table,0xc,target);if(table!==NATIVE_TEXTURE_BITMAP_SURFACE_VTABLE)return call('invokeUnknownNativePictureFrameSurfaceVirtual',surface,table,0xc,target);return createNativeFilmstripFrames(world).rectangle(bitmap,target,0);};
+  const rectangle=(target,table=surface.field0)=>{if(world.invokeNativePictureFrameSurfaceVirtual!==undefined)return call('invokeNativePictureFrameSurfaceVirtual',surface,table,0xc,target);if(table!==NATIVE_TEXTURE_BITMAP_SURFACE_VTABLE)return call('invokeUnknownNativePictureFrameSurfaceVirtual',surface,table,0xc,target);return (filmstripFrames??=createNativeFilmstripFrames(world)).rectangle(bitmap,target,0);};
   const half=x=>{x|=0;return ((x-(x>>31))|0)>>1;};
   try{
    const right=s.field3c70,left=s.field3c68,top=s.field3c6c,captured=surface.field0,width=(right-left)|0,height=(s.field3c74-top)|0,r=rectangle(out,captured),rw=(r.field8-r.field0)|0,rh=(r.fieldc-r.field4)|0;

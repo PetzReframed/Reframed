@@ -2,6 +2,7 @@ import {clearOddballzScript,ODDBALLZ_OPCODES as OP,playOddballzAction,pushOddbal
 import {lookAtOddballzSprite} from './petting.js';
 import {oddballzCreatureBallPoint} from './creature.js';
 import {oddballzLollipopDistance,oddballzLollipopInReach} from './lollipop-geometry.js';
+import {oddballzCanLickLocopop} from './toy-copies.js';
 
 const word=n=>n<<16>>16;
 
@@ -44,7 +45,6 @@ export function stepOddballzLollipopApproach(w,enter,leave,local,global,ageResis
   global(5);return;
  }
  if(oddballzLollipopDistance(w)>=100)return;
- const holder=w.resolveSprite(25).holder;
- if(holder!==null&&(holder===w.resolveSprite(1)||holder===w.resolveSprite(3)))return;
+ if(!oddballzCanLickLocopop(w,w.resolveSprite(25)))return;
  clearOddballzScript(sprite,1,body);local(43);
 }

@@ -91,7 +91,9 @@ def run_hosted(browser, device, origin, out, manifest, *, force_main=False):
         config = context.request.get(origin + '/api/runtime-config')
         assert config.ok and config.json().get('buildId'), 'Missing production build ID'
         evidence['buildId'] = config.json()['buildId']
-        page.goto(origin + ('/?runtime=main' if force_main else '/'), wait_until='domcontentloaded')
+        game_url = origin + '/petz/' + ('?runtime=main' if force_main else '')
+        page.goto(game_url, wait_until='domcontentloaded')
+        assert page.url == game_url, page.url
         verify_document()
         evidence['input'] = phone_input_profile(page)
         page.evaluate("""async () => {
@@ -217,7 +219,9 @@ def original_cursor_animation(browser, origin, out, assets, manifest):
         page = context.new_page()
         notice = page.locator('[data-saved-data-note]')
         page.add_locator_handler(notice, lambda: notice.get_by_role('button', name='OK', exact=True).click())
-        page.goto(origin + '/?runtime=main', wait_until='domcontentloaded')
+        game_url = origin + '/petz/?runtime=main'
+        page.goto(game_url, wait_until='domcontentloaded')
+        assert page.url == game_url, page.url
         page.evaluate("""async () => {
           window.entryModule = await import(document.querySelector('script[type=module][src]').src);
         }""")

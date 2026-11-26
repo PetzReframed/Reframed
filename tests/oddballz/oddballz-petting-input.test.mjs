@@ -10,7 +10,8 @@ import {createOddballzScriptFudgers} from '../../web/oddballz/fudger.js';
 import {createOddballzCursor,playOddballzCursor,resetOddballzCursor} from '../../web/oddballz/cursor.js';
 import {createOddballzSprite} from '../../web/oddballz/egg.js';
 import {pointOddballzPhysicalToy} from '../../web/oddballz/grub-jar.js';
-import {checkOddballzCreaturePickup,createOddballzStateMachine,setOddballzGlobal} from '../../web/oddballz/states.js';
+import {createOddballzPointer,createOddballzShell,sampleOddballzShell} from '../../web/oddballz/input.js';
+import {checkOddballzCreaturePickup,createOddballzStateMachine,setOddballzGlobal,tickOddballzCat} from '../../web/oddballz/states.js';
 import {attachOddballzCatTarget,trackOddballzCatTarget} from '../../web/oddballz/cat-attachment.js';
 import {stepOddballzBeginPetting,stepOddballzActivePetting,oddballzPettingContactBroken,oddballzPettingDistance} from '../../web/oddballz/petting.js';
 
@@ -100,11 +101,23 @@ for(const global of [5,3])test('backmost Shelf bounds, a held physical owner, an
   assert.deepEqual(changes,[]);assert.equal(cat.petBalls,undefined);
  }
 });
-test('the stalking prelude and stalk admit a coat stroke only from a free hand',()=>{
- for(const local of [1,2])for(const occupied of [false,true]){
-  const {w,cat}=fixture();cat.gs.state=1;cat.sm.state=local;cat.targetType=16;
+test('attacking uses the same free-hand coat gate across its phases',()=>{
+ // The caller checks live Grubs before it reaches this receiver.
+ const phases=[[1,16],[2,16],[3,16],[5,19],[6,16],[7,9],[7,19],[8,16],[10,5],[11,24],[12,24],[13,15],
+  [24,15],[25,15],[26,16],[36,5],[80,12]];
+ for(const [local,target] of phases)for(const occupied of [false,true]){
+  const {w,cat}=fixture();cat.gs.state=1;cat.sm.state=local;cat.targetType=target;
   if(occupied)w.list.push({type:16,field5b:1,held:1});
   const transitions=[];tryOddballzIdlePetting(w,(_,next)=>transitions.push(next));
+  assert.deepEqual(transitions,occupied?[]:[6],`local ${local}, target ${target}`);
+ }
+});
+test('a free coat stroke interrupts a bare-hand snag',()=>{
+ for(const occupied of [false,true]){
+  const {w,cat}=fixture(),transitions=[];
+  cat.gs.state=1;cat.sm.state=11;cat.targetType=5;
+  if(occupied)w.list.push({type:16,field5b:1,held:1});
+  tryOddballzIdlePetting(w,(_,next)=>transitions.push(next));
   assert.deepEqual(transitions,occupied?[]:[6]);
  }
 });
@@ -136,6 +149,34 @@ test('a free coat stroke interrupts a mouth carry and drops the Transformer wher
  assert.deepEqual([cat.gs.state,cat.sm.state,cat.attachedType,cat.attachedBall,cat.trackAttachment],[6,47,0,-1,0]);
  assert.deepEqual([gun.field5f,gun.field7e37,gun.held,gun.holder],[0,1,0,null]);
  assert.deepEqual(gun.rect,{left:76,top:20,right:88,bottom:32});assert.deepEqual(tips,[0x2358]);
+});
+
+test('a free coat stroke interrupts swallowed Gravitron play and keeps the toy inside',()=>{
+ const {w,cat}=fixture(),{sprite,body}=cat.being;
+ const shelf=w.resolveSprite(1),magnet=createOddballzSprite(18),heldToy=createOddballzSprite(17);
+ const pointer=createOddballzPointer(),stage={width:600,height:300},tips=[];
+ const hand={middle:{x:0,y:0}};
+ const owners=new Map([[1,shelf],[5,hand],[17,heldToy],[18,magnet],[30,{showTip:id=>tips.push(id)}]]);
+ Object.assign(w,{stage,shell:createOddballzShell(stage),magnet,retail:true,foodOwners:[],grabWait:0,
+  resolveSprite:id=>owners.get(id),afterScript(){},cursorGo(){}});
+ Object.assign(cat,{active:1,events:new Int16Array(10).fill(-1),cursorDirections:new Int16Array(20),
+  field93ab:0,field93d5:0,field93d7:0,field93d9:0,targetType:18,rect:cat.being.rect});
+ cat.gs=createOddballzStateMachine();cat.gs.state=33;
+ cat.sm=createOddballzStateMachine();cat.sm.state=89;
+ body.state=new Int16Array(0x5cc);body.state[0x15]=256;body.endOfUpdate=()=>{};
+ Object.assign(cat.being,{state:body.state,scriptBounds:cat.being.rect});
+ cat.being.ballz.sizes=new Int16Array(67).fill(20);cat.being.model.sizeDiffs=new Int16Array(67);
+ magnet.holder=cat;magnet.shown=0;heldToy.held=1;heldToy.middle={x:520,y:100};w.list.push(heldToy,magnet);
+ sprite.interruptible=0;sprite.frameCount=8;
+ pushOddballzScript(sprite,[30,31,32,33,34,35,36,37,OP.interruptionsEnable],body);
+ const tick=()=>{sampleOddballzShell(w.shell,pointer);tickOddballzCat(w);};
+
+ pointer.moveTo(0,0);pointer.leftDown();tick();
+ assert.deepEqual([cat.gs.state,cat.sm.state,magnet.holder===cat,magnet.shown],[33,89,true,0]);
+ heldToy.held=0;pointer.leftUp();tick();
+ pointer.leftDown();tick();
+ assert.deepEqual([cat.gs.state,cat.sm.history[0],magnet.holder===cat,magnet.shown],[6,47,true,0]);
+ assert.deepEqual(tips,[0x2358]);
 });
 
 const jester=new URL('../../resources/oddballz/eggs/JESTER/odd/',import.meta.url);
@@ -181,6 +222,104 @@ test('a free coat stroke releases a physical toy from the attacking creature’s
   assert.deepEqual([cat.gs.state,cat.sm.state,cat.attachedType,cat.attachedBall,cat.trackAttachment],[6,47,0,-1,0]);
   assert.deepEqual([toy.field5f,toy.field7e37,toy.held,toy.holder,toy.speed,toy.angle],[0,1,0,null,100,Math.PI/2]);
   assert.deepEqual(draws,[128]);assert.deepEqual(tips,[0x2358]);
+ }
+});
+
+test('a presented Jar Grub delays coat input until all Grubs hide',()=>{
+ const {w,cat,changes}=fixture(),{sprite,body}=cat.being;
+ const shelf=w.resolveSprite(1),tips=[],grubs=[9,10,11].map(type=>{
+  const grub=createOddballzSprite(type);
+  return Object.assign(grub,{sm:{state:1},behavior:{state:1},shown:0});
+ });
+ const pointer=createOddballzPointer(),stage={width:600,height:300},hand={middle:{x:0,y:0}};
+ const owners=new Map([[1,shelf],[5,hand],[30,{showTip:id=>tips.push(id)}],...grubs.map(grub=>[grub.type,grub])]);
+ Object.assign(w,{stage,shell:createOddballzShell(stage),retail:true,foodOwners:grubs,grabWait:0,
+  resolveSprite:id=>owners.get(id),afterScript(){},cursorGo(){}});
+ Object.assign(cat,{active:1,targetType:9,rect:cat.being.rect,
+  events:new Int16Array(10).fill(-1),cursorDirections:new Int16Array(20),field93ab:0,field93d5:0,field93d7:0,field93d9:0});
+ cat.gs=createOddballzStateMachine();cat.gs.state=1;
+ // Continue the attack's chewing script after the target was swallowed.
+ cat.sm=createOddballzStateMachine();cat.sm.state=7;
+ Object.assign(body,{state:new Int16Array(0x5cc),alignedFrame(){},endOfUpdate(){}});
+ cat.being.scriptBounds=cat.being.rect;
+ sprite.fudgers=createOddballzScriptFudgers();sprite.frameCount=8;
+ pushOddballzScript(sprite,[30,31,32,33,34,35,36,37,OP.interruptionsEnable],body);
+ w.list.push(...grubs);
+ const tick=()=>{sampleOddballzShell(w.shell,pointer);tickOddballzCat(w);};
+ const presented=grubs[1];
+ presented.sm.state=2;presented.shown=1;
+
+ pointer.moveTo(0,0);pointer.leftDown();tick();
+ assert.deepEqual([cat.gs.state,cat.sm.state,cat.field93ab],[1,7,0]);
+ assert.deepEqual(changes,[]);assert.deepEqual(tips,[]);
+ pointer.leftUp();tick();
+ presented.sm.state=1;presented.shown=0;
+ pointer.leftDown();tick();
+ assert.deepEqual([cat.gs.state,cat.sm.history[0],cat.field93ab],[6,47,1]);
+ assert.deepEqual(tips,[0x2358]);
+});
+
+test('a free coat stroke interrupts alignment to a loose Lollipop before the first lick',()=>{
+ const {w,cat}=fixture(),{sprite,body,ballz}=cat.being;
+ const shelf=w.resolveSprite(1),lollipop=createOddballzSprite(25),tips=[];
+ const pointer=createOddballzPointer(),stage={width:600,height:300},hand={middle:{x:0,y:0}};
+ const owners=new Map([[1,shelf],[5,hand],[25,lollipop],[30,{showTip:id=>tips.push(id)}]]);
+ Object.assign(w,{stage,shell:createOddballzShell(stage),retail:true,foodOwners:[],grabWait:0,
+  resolveSprite:id=>owners.get(id),afterScript(){},cursorGo(){}});
+ Object.assign(cat,{active:1,targetType:25,attachedType:0,field94e1:0,rect:cat.being.rect,
+  events:new Int16Array(10).fill(-1),cursorDirections:new Int16Array(20),field93ab:0,field93d5:0,field93d7:0,field93d9:0});
+ cat.gs=createOddballzStateMachine();cat.gs.state=4;
+ cat.sm=createOddballzStateMachine();cat.sm.state=46;
+ Object.assign(body,{state:new Int16Array(0x5cc),alignedFrame(){},endOfUpdate(){}});
+ cat.being.scriptBounds=cat.being.rect;
+ ballz.field14ea=1;
+ sprite.fudgers=createOddballzScriptFudgers();sprite.interruptible=0;sprite.frameCount=8;
+ pushOddballzScript(sprite,[30,31,32,33,34,35,36,37,OP.interruptionsEnable],body);
+ Object.assign(lollipop,{model:{drawOmitted:new Uint8Array(9)},z:5000,held:1,rect:{left:76,top:20,right:88,bottom:32}});
+ w.list.push(lollipop);
+ const tick=()=>{sampleOddballzShell(w.shell,pointer);tickOddballzCat(w);};
+
+ pointer.moveTo(0,0);pointer.leftDown();tick();
+ assert.deepEqual([cat.gs.state,cat.sm.state,cat.field94e1,lollipop.z],[4,46,0,5000]);
+ lollipop.held=0;pointer.leftUp();tick();
+ pointer.leftDown();tick();
+ assert.deepEqual([cat.gs.state,cat.sm.history[0],cat.attachedType,cat.field94e1],[6,47,0,0]);
+ assert.deepEqual([lollipop.held,lollipop.holder,lollipop.z,ballz.field14ea],[0,null,0,1]);
+ assert.deepEqual(lollipop.rect,{left:76,top:20,right:88,bottom:32});
+ assert.deepEqual(tips,[0x2358]);
+});
+
+test('a free coat stroke interrupts a creature recovering its captured eye',()=>{
+ for(const type of [12,13])for(const local of [5,80]){
+  const {w,cat}=fixture(),{sprite,body}=cat.being;
+  const shelf=w.resolveSprite(1),eye=createOddballzSprite(type),toy=createOddballzSprite(17),tips=[];
+  const pointer=createOddballzPointer(),stage={width:600,height:300},hand={middle:{x:0,y:0}};
+  const owners=new Map([[1,shelf],[5,hand],[type,eye],[30,{showTip:id=>tips.push(id)}]]);
+  Object.assign(w,{stage,shell:createOddballzShell(stage),retail:true,foodOwners:[],grabWait:0,
+   resolveSprite:id=>owners.get(id),afterScript(){},cursorGo(){},random:{next:()=>128}});
+  Object.assign(cat,{active:1,targetType:type,rect:cat.being.rect,attachmentBounds:{},field94d1:type,field94cf:0,
+   events:new Int16Array(10).fill(-1),cursorDirections:new Int16Array(20),field93ab:0,field93d5:0,field93d7:0,field93d9:0});
+  cat.gs=createOddballzStateMachine();cat.gs.state=1;
+  cat.sm=createOddballzStateMachine();cat.sm.state=local;
+  cat.sliders[10].value=0;
+  Object.assign(body,{state:new Int16Array(0x5cc),alignedFrame(){},endOfUpdate(){}});
+  cat.being.scriptBounds=cat.being.rect;
+  sprite.fudgers=createOddballzScriptFudgers();sprite.interruptible=0;sprite.frameCount=8;
+  pushOddballzScript(sprite,[30,31,32,33,34,35,36,37,OP.interruptionsEnable],body);
+  eye.rect={left:76,top:20,right:88,bottom:32};toy.held=1;w.list.push(eye,toy);
+  // Start after the catch or at the beginning of the return action,
+  // before it has played the cue that restores the eye.
+  attachOddballzCatTarget(w,type,66);trackOddballzCatTarget(w,1);
+  const tick=()=>{sampleOddballzShell(w.shell,pointer);tickOddballzCat(w);};
+
+  pointer.moveTo(0,0);pointer.leftDown();tick();
+  assert.deepEqual([cat.gs.state,cat.sm.state,cat.attachedType,eye.field5f,eye.speed],[1,local,type,1,0]);
+  toy.held=0;pointer.leftUp();tick();
+  pointer.leftDown();tick();
+  assert.deepEqual([cat.gs.state,cat.sm.history[0],cat.attachedType,cat.attachedBall,cat.trackAttachment],[6,47,0,-1,0]);
+  assert.deepEqual([eye.field5f,eye.held,eye.shown,eye.holder,eye.speed],[0,0,1,null,local===5?100:0]);
+  assert.deepEqual(eye.rect,{left:76,top:20,right:88,bottom:32});
+  assert.deepEqual(tips,[0x2358]);
  }
 });
 

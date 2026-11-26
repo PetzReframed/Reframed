@@ -5,7 +5,10 @@ import {createBrowserLocalFilesPets} from '../../web/petz/browser-local-files-pe
 import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
 import {LocalFileError} from '../../web/petz/browser-local-files-types.js';
 import {prepareLocalPetImportFiles} from '../../web/petz/browser-local-pet-upload.js';
-import {ADOPTION_NAMES,LEGACY_NAMES} from './test-pets.js';
+import {savedPetForPetz4} from '../../web/petz/browser-export-target.js';
+import {createNativePetSaveFileLoading} from '../../web/petz/native-pet-save-file-loading.js';
+import {authoredCurrentSave,setupAuthoredSave} from './native-authored-save-fixture.mjs';
+import {ADOPTION_NAMES,LEGACY_NAMES,TEST_PETS} from './test-pets.js';
 // The pets of these files are named by role (tests/petz/test-pets.js): the Petz 5 and Petz 3 pets by the adoption names
 // (in name order), the Petz II, Catz 1.0 and Dogz 1.0 pets by the roles petzII, catz1 and dogz1.
 const {adopted:FIRST,secondAdopted:SECOND,thirdAdopted:THIRD,fourthAdopted:FOURTH}=ADOPTION_NAMES,{petzII:PETZ2,catz1:CATZ1,dogz1:DOGZ1}=LEGACY_NAMES;
@@ -34,12 +37,12 @@ const picture=()=>{const d=new Uint8Array(40+25920),v=new DataView(d.buffer);v.s
 // A saved pet in the game's layout. version 0xacb0003 (Petz 5) or 0xacb0002 (Petz 3 and Petz 4: 0xd04 appearance bytes,
 // no litter count, no game results). unborn: one unborn kitten (Petz 3/4); child: a dependent newborn kept in her file.
 // traits: the nine saved trait values; lnz: the bytes of each LnZ text (the adult's and the juvenile's, without the NUL).
-function buildPet({version=0x0acb0003,name=FIRST,breed='Calico',path=null,species=0,unborn=false,child=false,guid=1,sex=1,spayed=0,traits=Array(9).fill(50),lnz=enc('[Species]\n1\n')}={}){
+function buildPet({version=0x0acb0003,name=FIRST,breed='Calico',path=null,species=0,unborn=false,child=false,guid=1,sex=1,spayed=0,traits=Array(9).fill(50),lnz=enc('[Species]\n1\n'),comment='Likes yarn'}={}){
  const old=version===0x0acb0002,header=new Uint8Array(0x330),view=new DataView(header.buffer);view.setInt16(0,3000,true);header.set(enc(name),2);header.set(enc(breed),0x102);header.set(enc(path??`\\Resource\\Catz\\${breed}.cat`),0x202);
  view.setInt32(0x310,species,true);view.setUint32(0x318,version,true);header[0x320]=guid;
  const aggregate=()=>cat(lnz,zeros(1),LNZ_END,lnz,zeros(1),LNZ_END,zeros(4+(old?0xd04:0xdc8)),i32(0));
  const info=({dependent=0,unbornFlag=0,offspring=0,kids=[]})=>cat(STATE,zeros(1+32+1+32+0x960),...traits.map(i32),zeros(10),i32(512),zeros(512),i32(15),zeros(60),i32(512),zeros(2048),zeros(4),STATE,aggregate(),STATE,Uint8Array.of(sex,spayed,dependent,unbornFlag),
-  i32(0),i32(0),genome(),...(old?[]:[i32(unbornFlag)]),...(unbornFlag?[genome(),aggregate(),ancestry('Kit','Owner Alpha'),zeros(5)]:[]),STATE,i32(41),zeros(41*23),i32(22),zeros(22*23),zeros(20),FAMILY,zeros(4),ancestry(name,'Owner Alpha'),text('Owner Alpha'),text('Likes yarn'),zeros(4),i32(0),Uint8Array.of(offspring),...kids,zeros(old?13:77),zeros(12));
+  i32(0),i32(0),genome(),...(old?[]:[i32(unbornFlag)]),...(unbornFlag?[genome(),aggregate(),ancestry('Kit','Owner Alpha'),zeros(5)]:[]),STATE,i32(41),zeros(41*23),i32(22),zeros(22*23),zeros(20),FAMILY,zeros(4),ancestry(name,'Owner Alpha'),text('Owner Alpha'),text(comment),zeros(4),i32(0),Uint8Array.of(offspring),...kids,zeros(old?13:77),zeros(12));
  const payload=info({unbornFlag:unborn||child?1:0,offspring:child?1:0,kids:child?[info({dependent:1})]:[]});
  view.setUint16(0x31e,sum(payload),true);view.setUint16(0x31c,sum(header),true);
  const pictures=[picture(),...(child?[picture()]:[])];
@@ -59,6 +62,79 @@ test('Petz 5 Local Files displays the embedded Windows-1252 pet and breed names 
  assert.deepEqual(bytes,original);
  bytes[2]^=1;
  refusedAs(()=>identifyLocalPetFile(filename,bytes),/header checksum/,'petz5');
+});
+
+test('Local Files and breed dependency scans accept native multiline Profile comments',()=>{
+ const role=TEST_PETS.maleCat,filename=role.name+'.pet',breed='Archive Shorthair';
+ const firstLine='Caf\xe9 \x97 \x80\r\n\tSleeps by the window.\n';
+ const comment=firstLine+'x'.repeat(32766-firstLine.length),dib=picture(),thumbnail=cat(i32(dib.length),dib);
+ const data=authoredCurrentSave(role,{breed,flags:1,comment,thumbnail}),before=data.slice();
+ assert.deepEqual(identifyLocalPetFile(filename,data),{version:'petz5',name:filename,pet:{name:role.name,breed,kind:'cat'}});
+ assert.deepEqual([...readSavedPetBreedPaths(data)],['c:\\petz\\resource\\catz\\archive shorthair.cat']);
+ assert.deepEqual(data,before);
+ const native=setupAuthoredSave(data);
+ try{
+  assert.equal(native.read(false),true);
+  const restored=native.info.field5bbbc;
+  assert.equal(restored.field8,32766);
+  assert.deepEqual(native.heap.bytes(restored.field4),enc(comment+'\0'));
+ }finally{native.retire();}
+
+ const stock=authoredCurrentSave(role,{breed:'Calico',flags:1,comment,thumbnail});
+ const legacy=savedPetForPetz4(stock).bytes;
+ assert.deepEqual(identifyLocalPetFile(filename,legacy),{version:'petz3',name:filename,pet:{name:role.name,breed:'Calico',kind:'cat'}});
+ assert.notEqual(Buffer.from(legacy).indexOf(enc(comment)),-1);
+
+ const multiline=buildPet({comment:firstLine});
+ for(const ownPet of [false,true])assert.throws(()=>readRehomingPet(multiline,{ownPet}),/comment has control characters/);
+ const tooLong=buildPet({comment:comment+'x'});
+ refusedAs(()=>identifyLocalPetFile(filename,tooLong),/comment length count/,'petz5');
+ assert.throws(()=>readSavedPetBreedPaths(tooLong),/comment length count/);
+ refusedAs(()=>identifyLocalPetFile(filename,buildPet({version:0x0acb0002,comment:comment+'x'})),/comment length count/,'petz3');
+ const embeddedNul=buildPet({comment:'first\0second'});
+ refusedAs(()=>identifyLocalPetFile(filename,embeddedNul),/comment has control characters/,'petz5');
+ assert.throws(()=>readSavedPetBreedPaths(embeddedNul),/comment has control characters/);
+});
+
+test('Local Files accepts a saved custom breed using the original filename case',()=>{
+ const role=TEST_PETS.maleCat,filename=role.name+'.pet',breed='Archive Shorthair';
+ const definitionPath='\\RESOURCE\\catz\\archive shorthair.CAT',dib=picture();
+ const data=authoredCurrentSave(role,{breed,definitionPath,flags:1,thumbnail:cat(i32(dib.length),dib)}),before=data.slice();
+ assert.deepEqual(identifyLocalPetFile(filename,data),{version:'petz5',name:filename,pet:{name:role.name,breed,kind:'cat'}});
+ assert.deepEqual([...readSavedPetBreedPaths(data)],['c:\\petz\\resource\\catz\\archive shorthair.cat']);
+ assert.deepEqual(data,before);
+ for(const ownPet of [false,true])assert.throws(()=>readRehomingPet(data,{ownPet}),/Unexpected breed path/);
+
+ for(const path of ['\\Other\\Catz\\Archive Shorthair.CAT','\\Resource\\Dogz\\Archive Shorthair.DOG',
+  '\\Resource\\Catz\\another breed.CAT','\\Resource\\Catz\\Archive Shorthair.DOG']){
+  refusedAs(()=>identifyLocalPetFile(filename,buildPet({breed,path})),/Unexpected breed path/,'petz5');
+ }
+});
+
+test('Local Files accepts the longest pet name that fits the native adopted path',()=>{
+ const name='Long Pet Name '.repeat(16)+'0123456789',filename=name+'.pet';
+ const relativePath='\\Adopted Petz\\'+filename,root='C:\\Petz',fullPath=root+relativePath;
+ assert.equal(name.length,234);assert.equal(fullPath.length,259);
+ const dib=picture(),thumbnail=cat(i32(dib.length),dib);
+ const data=authoredCurrentSave({...TEST_PETS.maleCat,name},{breed:'Calico',flags:1,thumbnail}),before=data.slice();
+ assert.deepEqual(identifyLocalPetFile(filename,data),{version:'petz5',name:filename,pet:{name,breed:'Calico',kind:'cat'}});
+ assert.deepEqual(data,before);
+
+ const native=setupAuthoredSave(data),fs=createBrowserRuntimeFilesystem({currentDirectory:root,
+  files:[{path:fullPath,bytes:data,stat:{ctime:10,mtime:20}}]});
+ const pathBuffer=new Uint8Array(260);
+ Object.assign(native.world,fs.hostServices,{
+  getShlGlobals:()=>({field38:enc(root+'\0')}),getNativeModulePathBuffer:()=>pathBuffer,
+ });
+ try{
+  assert.equal(createNativePetSaveFileLoading(native.world).load(relativePath,native.header,native.info,new Uint8Array(4),false),true);
+  assert.deepEqual(pathBuffer,enc(fullPath+'\0'));
+  assert.equal(String.fromCharCode(...native.heap.bytes(native.info.field5bbb4.field8).subarray(0,name.length)),name);
+  assert.equal(fs.diagnostics().openInputs,0);
+ }finally{native.retire();}
+
+ for(const ownPet of [false,true])assert.throws(()=>readRehomingPet(data,{ownPet}),/name cannot be a file name/);
+ refusedAs(()=>identifyLocalPetFile(filename,buildPet({name:name+'x'})),/name cannot be a file name/,'petz5');
 });
 
 test('Catz and Dogz 1.0 Local Files show Windows-1252 INI names and preserve import bytes',()=>{

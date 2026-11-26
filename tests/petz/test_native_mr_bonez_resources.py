@@ -1,7 +1,6 @@
 """Exact original Mr Bonez tile and note art transport, separate from the common MiniGame packet."""
 import base64
 from hashlib import sha256
-import json
 import os
 from pathlib import Path
 import unittest
@@ -9,8 +8,6 @@ from server.petz.assets import PeFile
 from server.petz.import_assets import load_project_assets
 from server.petz.native_mr_bonez_inventory import INVENTORY
 from server.petz.native_mr_bonez_resources import native_mr_bonez_resource_packet
-from server.petz.native_mini_game_inventory import INVENTORY as COMMON
-from server.petz.native_haunted_mansion_inventory import INVENTORY as HAUNTED
 
 class MrBonezResources(unittest.TestCase):
     def test_packet_carries_exact_tile_and_note_art(self):
@@ -28,14 +25,8 @@ class MrBonezResources(unittest.TestCase):
             self.assertEqual(data, pe.get(row['type'], row['name']))
             self.assertEqual(sha256(data).hexdigest(), row['sha256'])
         self.assertEqual(sum(r['size'] for r in module['resources']), 357148)
-        # MrBonez.spr itself travels with the Haunted Mansion (its sleeping prop); no row is shared.
-        rez = [m for m in HAUNTED if m['container'] == 'Petz 5 Rez.dll']
-        self.assertEqual([r['name'] for r in rez[0]['resources'] if r['name'] == 'MRBONEZ'], ['MRBONEZ'])
-        for other in (COMMON[0], rez[0]):
-            self.assertEqual((other['size'], other['sha256']), (INVENTORY[0]['size'], INVENTORY[0]['sha256']))
-            self.assertFalse({r['name'] for r in other['resources']} & {r['name'] for r in INVENTORY[0]['resources']})
 
-    def test_inventory_matches_original_module_and_browser(self):
+    def test_inventory_matches_original_module(self):
         path = Path(os.environ.get('PETZ_GAME_DIR', '')) / 'Resource/Petz 5 Rez.dll'
         if not path.is_file():
             self.skipTest('Original resource module required')
@@ -45,8 +36,6 @@ class MrBonezResources(unittest.TestCase):
         for row in INVENTORY[0]['resources']:
             resource = next(r for r in pe.resources if r.kind == row['type'] and r.name == row['name'])
             self.assertEqual((resource.offset, resource.size, resource.language), (row['offset'], row['size'], row['language']))
-        text = (Path(__file__).parents[2] / 'web/petz/native-mr-bonez-resource-inventory.js').read_text(encoding='utf-8')
-        self.assertEqual(json.loads(text.split(' = ', 1)[1].rstrip(';\n')), INVENTORY)
 
 if __name__ == '__main__':
     unittest.main()

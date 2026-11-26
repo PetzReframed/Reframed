@@ -8,6 +8,7 @@ import {createNativeErrorMessage} from './native-error-message.js';
 import {translateNativeShellLabel} from './native-shell-labels.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {createNativeApplicationSplashBitmap} from './native-application-splash-bitmap.js';
+import {NATIVE_ADOPTED_PET_NAME_MAX} from './native-pet-save-path.js';
 // Adoption dialog procedures reached from 40fef0: naming 40ea70..40ee6b with
 // its edit filter 40ea10, duplicate-name check 40e940, owner-name filter
 // 441840/490540 and messages 401220; pledge 40f4c0..40fbef. Care alert 40f1f0..40f4b2
@@ -70,6 +71,11 @@ export function createNativeAdoptionDialogs(world){
  function* valid(index,name){
   const b=bytes(name);let n=b.indexOf(0);while(n>0&&b[n-1]===32)b[--n]=0;
   if(n===0){yield* message(0x1c,0x158b,0x1589,0x40,1);return false;}
+  if(n>NATIVE_ADOPTED_PET_NAME_MAX&&world.getNativePetNameTooLongMessage!==undefined){
+   const message=call('getNativePetNameTooLongMessage',NATIVE_ADOPTED_PET_NAME_MAX);
+   yield Object.freeze({kind:'message-box',parent:null,title:'Petz 5',message,flags:0x2040});
+   return false;
+  }
   const fold=v=>v.replace(/[A-Z]/g,c=>c.toLowerCase()),value=fold(text(name)); //_strnicmp over equal lengths
   for(let i=0;i<global('global66aa04');i++){const row=nativeLoadInfoRows(global('global66aa00'))[i];if(fold(text(row.field2))===value&&i!==index){yield* message(0x1d,0x158b,0x1589,0x40,1);return false;}}
   return true;

@@ -1,19 +1,90 @@
 import base64
 from hashlib import sha256
+from io import BytesIO
 import os
 from pathlib import Path, PureWindowsPath
 import struct
+import tempfile
 import unittest
 from unittest.mock import patch
-from server.petz.assets import AssetError, PeFile
-from server.petz.import_assets import load_project_assets
+import wave
+
+from server.petz import native_sound_resources as sound_resources
+from server.petz.assets import AssetError, AssetStore, PeFile
 from server.petz.native_sound_resources import native_sound_resource_packet
 from server.petz.native_sound_inventory import INVENTORY
 from server.petz.native_texture_resources import native_startup_resource_packet
+from tests.petz.fixtures.resource_pe import resource_pe
+from tools.petz.assets.kinds import Entry
+from tools.petz.assets.pe import read_pe, resource_section
+
+
+def authored_wave(samples):
+    target = BytesIO()
+    with wave.open(target, 'wb') as recording:
+        recording.setparams((1, 2, 8000, 0, 'NONE', 'not compressed'))
+        recording.writeframes(struct.pack(f'<{len(samples)}h', *samples))
+    return target.getvalue()
+
+
+class AuthoredNativeSoundResourcesTests(unittest.TestCase):
+    def test_ordered_common_wave_modules_preserve_each_recording(self):
+        samples = ((25, -30, 250), (-500, 0, 51))
+        recordings = tuple(map(authored_wave, samples))
+        template, _ = resource_pe({(10, 1): bytes(1024)})
+        module = read_pe(template)
+        section = module.sections[module.resource_section]
+        inventory = []
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ('Catz/Fixture.cat', 'Area/Fixture.env'):
+                path = root / 'Resource' / name
+                path.parent.mkdir(parents=True)
+                path.write_bytes(b'Inventory fixture')
+            store = AssetStore(root)
+            for container, recording in zip(('Petz 5 Snd.dll', 'Petz 5 Rez.dll'), recordings):
+                cue = Entry('WAV', 'FIXTURE_CUE', 1033, data=recording, rva=section.rva + 512)
+                unlisted = Entry('WAV', 'UNLISTED', 1033, data=authored_wave((17,)), rva=section.rva + 640)
+                entries = [cue, unlisted]
+                image = template[:section.offset] + resource_section(
+                    entries, section, module.resource_rva, [], {entry: entry.data for entry in entries}
+                )
+                (store.resource_root / container).write_bytes(image)
+                inventory.append({'container': container, 'size': len(image), 'sha256': sha256(image).hexdigest(),
+                                  'resources': [{'type': 'WAV', 'name': 'FIXTURE_CUE', 'language': '1033',
+                                                 'offset': section.offset + 512, 'size': len(recording),
+                                                 'sha256': sha256(recording).hexdigest()}]})
+
+            with patch.object(sound_resources, 'INVENTORY', {'common': inventory}):
+                packet = native_sound_resource_packet(store, 'common')
+            self.assertEqual(packet, {'version': 1, 'scope': 'sound-playback-common', 'modules': [
+                {**module, 'resources': [{**module['resources'][0], 'encoded': base64.b64encode(recording).decode('ascii')}]}
+                for module, recording in zip(inventory, recordings, strict=True)
+            ]})
+            for module, expected in zip(packet['modules'], samples, strict=True):
+                data = base64.b64decode(module['resources'][0]['encoded'], validate=True)
+                with wave.open(BytesIO(data), 'rb') as recording:
+                    self.assertEqual((recording.getnchannels(), recording.getsampwidth(), recording.getframerate()), (1, 2, 8000))
+                    self.assertEqual(recording.readframes(recording.getnframes()), struct.pack('<3h', *expected))
+
+            first = inventory[0]
+            wrong_offset = {**first['resources'][0], 'offset': first['resources'][0]['offset'] + 1}
+            for changed, reason in (({**first, 'sha256': '0' * 64}, 'module identity mismatch'),
+                                    ({**first, 'resources': [wrong_offset]}, 'resource metadata mismatch')):
+                with self.subTest(reason=reason), patch.object(sound_resources, 'INVENTORY', {'common': [changed, inventory[1]]}):
+                    with self.assertRaisesRegex(AssetError, reason):
+                        native_sound_resource_packet(store, 'common')
+
 
 class NativeSoundResourcesTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        from server.petz.import_assets import load_project_assets
+        from tools.petz.assets.tree import GAME_ROOT
+
+        if not (GAME_ROOT / 'index.json').is_file():
+            raise unittest.SkipTest('Imported project resources unavailable')
         cls.assets = load_project_assets()
 
     def test_all_original_wave_bytes_and_module_boundaries(self):

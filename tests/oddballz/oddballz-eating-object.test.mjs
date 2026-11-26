@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createOddballzSprite} from '../../web/oddballz/egg.js';
 import {stepOddballzEatingObject} from '../../web/oddballz/eating-object.js';
+import {stepOddballzEatingTarget} from '../../web/oddballz/attacking.js';
 import {createOddballzGatheringMemory} from '../../web/oddballz/gathering.js';
 import {createOddballzScriptSprite,ODDBALLZ_OPCODES as OP,pushOddballzScript} from '../../web/oddballz/script.js';
 
@@ -51,6 +52,40 @@ test('EatingObject script cues swallow a loose toy or empty the tube before reco
   pushOddballzScript(f.sprite,[OP.cueCode,0,OP.cueCode,4,31,32],f.body);f.step();
   assert.equal(f.cat.attachedType,0);assert.deepEqual(f.changes,[['event',event],['record',event,-1]]);
  }
+});
+
+test('Atomic Ball swallow cues leave the ball with its current carrier or stomach owner',()=>{
+ for(const swallowed of [false,true]){
+  const f=fixture(19),ball=f.owners[19],current={attachedType:swallowed?0:19,attachedSprite:swallowed?null:ball};
+  f.cat.attachedType=0;f.w.units=[{cat:current},f.w];
+  ball.holder=swallowed?current:null;ball.field5f=Number(!swallowed);ball.shown=Number(!swallowed);
+  const before=[ball.holder,ball.field5f,ball.shown];
+  const attack=(enter=false)=>stepOddballzEatingTarget(f.w,enter,false,id=>f.changes.push(['global',id]));
+  f.step(true);attack(true);
+  assert.deepEqual(f.changes.splice(0),[['global',5],['global',5]]);
+  // Test the swallow cues independently of entry in case a previous action already queued them.
+  pushOddballzScript(f.sprite,[OP.cueCode,0,OP.cueCode,4,31],f.body);f.step();
+  f.sprite.cues=1;attack();
+  assert.deepEqual(f.changes,[['global',5],['global',5]]);
+  assert.deepEqual([ball.holder,ball.field5f,ball.shown],before);
+  assert.equal(f.cat.attachedType,0);
+ }
+});
+
+test('each Cat swallows its attached Atomic Ball copy before a new lookup could choose the other ball',()=>{
+ const first=fixture(19),second=fixture(19),units=[first.w,second.w];
+ const firstBall=first.owners[19],secondBall=second.owners[19];
+ for(const [f,ball,other] of [[first,firstBall,secondBall],[second,secondBall,firstBall]]){
+  f.cat.attachedType=19;f.cat.attachedSprite=ball;ball.field5f=1;f.w.units=units;
+  f.w.resolveSprite=type=>type===8?f.cat:type===19?(f.cat.attachedSprite??other):f.owners[type];
+ }
+ for(const f of [first,second]){
+  f.draws.push(20,20,20);
+  pushOddballzScript(f.sprite,[OP.cueCode,0,OP.cueCode,4,31,32],f.body);f.step();
+  assert.equal(f.cat.attachedType,0);
+  assert.deepEqual(f.changes,[['event',106],['record',106,-1]]);
+ }
+ assert.deepEqual([firstBall.holder===first.cat,secondBall.holder===second.cat,firstBall.shown,secondBall.shown],[true,true,0,0]);
 });
 
 test('EatingObject completion records the GS32 selection in its first free slot and GS3 resumes navigation',()=>{

@@ -199,9 +199,9 @@ loaded, so the game's random stream moves on as after a pet came out.
 The player gives the pet a name, the template's own to start with. It is checked as the Adoption Center's naming dialog
 checks a name: trailing spaces trimmed, an empty name refused, a name the roster has refused, compared without case
 (`40e940`); the characters the dialog's edit filter `40ea10` never lets in (`\ / : * ? < > | "` and `&`) and control
-characters are refused. The port also refuses a character the game's ANSI code page cannot hold, and what the pet
-storage cannot keep as `<name>.pet`: more than 236 characters, a device name, a file of that name already in Adopted
-Petz. Then, after the trial load:
+characters are refused. The port also refuses a character the game's ANSI code page cannot hold, a name over 234
+Windows-1252 bytes, a device name, or a file of that name already in Adopted Petz. The length limit leaves room for the
+directory, extension and terminating NUL in the native save path. Then, after the trial load:
 
 1. ImportAnyPetz's steps after it writes a pet into Adopted Petz (`native-import-any-petz.js`): the pet-folder monitor
    `6597e4` held, the file written as `<game>\Adopted Petz\<name>.pet`, DirSpyTask::UpdateAdoptedPets `41c510` on

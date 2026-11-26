@@ -85,7 +85,7 @@ const connectBody=hostSource.slice(hostSource.indexOf('export function connectBr
 function bridgeFixture({setupError=null,disposeError=null}={}){
  let disposed=0,ids=0,closedBitmaps=0;const listeners=new Set(),audio={state:'running',addEventListener:(_type,listener)=>listeners.add(listener),removeEventListener:(_type,listener)=>listeners.delete(listener),close(){assert.fail('caller-owned audio');}};
  const presenter={dispose(){disposed++;if(disposeError)throw disposeError;}},worker={postMessage(){},terminate(){assert.fail('connector does not own the application worker');}},view={};
- const names=['createBrowserRemoteChannelBuffer','createBrowserFramePresenter','createBrowserBallzPoseWorker','createBrowserRemotePageObjects','createBrowserRemotePageChannel','createBrowserPageSound','mirrorBrowserAudioState','createBrowserRemoteSharedWord'];
+ const names=['createBrowserRemoteChannelBuffer','createBrowserFrameDisplay','createBrowserBallzPoseWorker','createBrowserRemotePageObjects','createBrowserRemotePageChannel','createBrowserPageSound','mirrorBrowserAudioState','createBrowserRemoteSharedWord'];
  const connect=new Function(...names,connectBody+';return connectBrowserPageWorker;')(()=>({}),()=>presenter,()=>assert.fail('poses disabled'),()=>({register(){if(setupError)throw setupError;return++ids;}}),()=>({drain(){}}),()=>({}),mirrorBrowserAudioState,()=>({write(){}}));
  return{connect:()=>connect({view,worker,roots:{audioContext:audio}}),worker,listeners,bitmap:{close(){closedBitmaps++;}},get disposed(){return disposed;},get closedBitmaps(){return closedBitmaps;}};
 }

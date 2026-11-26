@@ -5,6 +5,7 @@ import {createNativeAdoptionAdoptNow} from '../../web/petz/native-adoption-adopt
 import {createNativePetIdentityInfo} from '../../web/petz/native-pet-identity-info.js';
 import {clearNativeRehomingOwner} from '../../web/petz/native-adoption-rehome.js';
 import {initializeNativeErrorMessageGlobals} from '../../web/petz/native-error-message.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {ADOPTION_NAMES} from './test-pets.js';
 // The names typed for the new pet are the roles adopted and secondAdopted (tests/petz/test-pets.js).
 const PET=ADOPTION_NAMES.adopted,SECOND=ADOPTION_NAMES.secondAdopted;
@@ -60,6 +61,29 @@ test('OK trims the pet name, rejects a case-insensitive duplicate with message 0
  f.controls.set(0x44e,SECOND);assert.equal(await procedureAsync({hwnd:1},0x111,1,0),1);
  assert.deepEqual(f.events.at(-1),['close',1]);assert.equal(ansi(f.world.global659424),'Test');assert.equal(ansi(f.world.global658e10),SECOND);
  f.controls.set(0x44f,'   ');await procedureAsync({hwnd:1},0x111,1,0);assert.equal(f.world.global6696c4,0x1c);
+});
+test('name dialog keeps adoption and Rename open until the name fits the native save path',async()=>{
+ const {t}=createBrowserI18n();
+ for(const index of [-1,0]){
+  const f=fixture({names:index<0?[]:[PET]}),dialog={};
+  const prompts=[],{procedureAsync}=f.api.resolve(NATIVE_ADOPTION_DIALOGS.name);
+  f.world.global658f24=index;
+  f.world.getNativePetNameTooLongMessage=max=>t('petName.tooLong',{max});
+  f.world.resolveNativeMessageBox=async intent=>{prompts.push(intent);return 1;};
+  f.controls.set(0x44f,'Tester');
+  f.controls.set(0x44e,'x'.repeat(235)+'  ');
+  assert.equal(await procedureAsync(dialog,0x111,1,0),1);
+  assert.equal(prompts.length,1);
+  assert.match(prompts[0].message,/at most 234 characters/);
+  assert.deepEqual(f.events.filter(event=>['focus','send','close'].includes(event[0])),[
+   ['focus',0x44e],['send',0x44e,0xb1,0,-1],
+  ]);
+  assert.equal(f.controls.get(0x44e),'x'.repeat(235));
+  f.controls.set(0x44e,'y'.repeat(234)+'  ');
+  assert.equal(await procedureAsync(dialog,0x111,1,0),1);
+  assert.deepEqual(f.events.at(-1),['close',1]);
+  assert.equal(ansi(f.world.global658e10),'y'.repeat(234));
+ }
 });
 test('pledge dialog composes the five padded lines, title and localized ordinal date, then loads bitmap 0x1ff',()=>{
  const f=fixture();put(f.world.global658e10,`${PET}`);put(f.world.global659104,'Alley Cat');put(f.world.global659424,'Tester');f.world.global659534={field4:'f4'};

@@ -265,17 +265,24 @@ export function bindOddballzEggName(doc,world,t,dispatchInfo){
    if(dialog.open&&(!doc.activeElement||doc.activeElement===doc.body||doc.activeElement===dialog))retryFocus.focus();
   }
  });
- return ()=>{
-  if(world.shell.field4===16){
-   world.shell.field4=0;
-   const returned=world.crate.eggs.find(row=>row.tray===world.shell.field20c+1&&row.slot===world.shell.field20e+1);
+ function returnedSlot(tray,slot){
+   const returned=world.crate.eggs.find(row=>row.tray===tray&&row.slot===slot);
    if(returned&&dialog.open){
     if(returned!==egg&&!waiting.includes(returned))waiting.push(returned);
    }else if(returned){
     returnFocus=doc.activeElement===doc.body?doc.getElementById('oddballz-playpen'):doc.activeElement;
     ask(returned);
    }
-  }
+ }
+ return ()=>{
+  const earlier=world.crate.pendingEggNames;
+  const posted=world.shell.field4===16;
+  if(!posted&&!earlier)return dialog.open;
+  const {field20c,field20e}=world.shell;
+  if(posted)world.shell.field4=0;
+  if(earlier){delete world.crate.pendingEggNames;for(const {tray,slot} of earlier)returnedSlot(tray,slot);}
+  const last=earlier?.at(-1);
+  if(posted&&(last?.tray!==field20c+1||last.slot!==field20e+1))returnedSlot(field20c+1,field20e+1);
   return dialog.open;
  };
 }

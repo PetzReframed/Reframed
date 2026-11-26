@@ -485,15 +485,19 @@ class StoreTests(unittest.TestCase):
 
 
 @contextmanager
-def http_server(enabled=True):
+def http_server(enabled=True, *, name_filter=True):
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         names = root / 'web' / 'content' / 'pet-names' / 'en'
         names.mkdir(parents=True)
         (names / 'calico.json').write_text('{"breed": "Calico", "names": ["A", "B"]}', encoding='utf-8')
-        handler = handler_for(SimpleNamespace(breeds={}, scenes={}), web_root=root / 'web', content_images=root / 'web' / 'images',
-                              runtime_config={}, crash_report_config=CrashReportConfig(enabled=False),
-                              rehoming_config=RehomingConfig(enabled=enabled, directory=root / 'rehoming'))
+        audio_root, texture_root = root / 'audio', root / 'textures'
+        audio_root.mkdir()
+        texture_root.mkdir()
+        handler = handler_for(SimpleNamespace(breeds={}, scenes={}), audio_root=audio_root, texture_root=texture_root,
+                              web_root=root / 'web', content_images=root / 'web' / 'images', runtime_config={},
+                              crash_report_config=CrashReportConfig(enabled=False),
+                              rehoming_config=RehomingConfig(enabled=enabled, directory=root / 'rehoming', name_filter=name_filter))
         handler.log_message = lambda *args: None
         server = PetzHTTPServer(('127.0.0.1', 0), handler)
         thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': .02}, daemon=True)

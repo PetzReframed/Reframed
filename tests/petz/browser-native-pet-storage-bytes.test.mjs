@@ -5,8 +5,9 @@ import {createHash} from 'node:crypto';
 import {openBrowserFileLibrary} from '../../web/petz/browser-file-library.js';
 import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../../web/petz/browser-runtime-filesystem.js';
 import {createBrowserNativePetPersistence} from '../../web/petz/browser-native-pet-persistence.js';
-import {openBrowserNativePetStorage} from '../../web/petz/browser-native-pet-storage.js';
+import {browserNativePetBackupEntries,openBrowserNativePetStorage} from '../../web/petz/browser-native-pet-storage.js';
 import {decodeFileBackup} from '../../web/shared/browser-file-backup.js';
+import {sharedIndexedDB} from '../shared/shared-tab-idb-model.mjs';
 import {ADOPTION_NAMES} from './test-pets.js';
 // The stored pet's file is named after the role adopted (tests/petz/test-pets.js).
 const PET_FILE=ADOPTION_NAMES.adopted+'.pet';
@@ -69,8 +70,150 @@ function replaceGlobal(t,key,value){
  t.after(()=>{if(previous)Object.defineProperty(globalThis,key,previous);else delete globalThis[key];});
 }
 
+const renamePath=name=>'C:\\Petz\\Adopted Petz\\'+name;
+const petIdentity=bytes=>createHash('sha256').update(bytes).digest('hex');
+
+function renameBytes(variant){
+ const bytes=petFixture();
+ // The final byte is in the trailer, outside both native checksums.
+ bytes[bytes.length-1]^=variant;
+ return bytes;
+}
+
+function renameStoreFixture(t){
+ const model=sharedIndexedDB(),blobs=new Map();
+ replaceGlobal(t,'indexedDB',model.indexedDB('rename'));
+ replaceGlobal(t,'navigator',{});
+ const library={
+  async importFile(file){
+   const id=petIdentity(new Uint8Array(await file.arrayBuffer()));
+   blobs.set(id,file);
+   return {entry:{id}};
+  },
+  async getFile(id){
+   assert.ok(blobs.has(id),`Missing fixture blob ${id}`);
+   return blobs.get(id);
+  },
+ };
+ return {library,async open(){
+  const store=await openBrowserNativePetStorage({name:'rename-test',library});
+  t.after(()=>store.close());
+  return store;
+ }};
+}
+
+test('native pet storage bounds new adopted names while retaining legacy backup files',async t=>{
+ const {open}=renameStoreFixture(t),store=await open(),bytes=renameBytes(0);
+ const historicName='x'.repeat(235)+'.pet',validName='y'.repeat(234)+'.pet';
+ const stat={ctime:11,mtime:22},id=petIdentity(bytes);
+ await assert.rejects(store.commit({name:historicName,bytes,stat,expectedId:null}),/fits the native save path/);
+ const backup=await browserNativePetBackupEntries([
+  {id,path:'Adopted Petz\\'+historicName,size:bytes.length,...stat},
+ ],new Map([[id,bytes]]));
+ assert.equal((await store.restoreFiles(backup)).imported,1);
+ const [original]=await store.loadFiles();
+ assert.equal(original.name,historicName);assert.deepEqual(original.bytes,bytes);
+ const rewrittenBytes=renameBytes(1);
+ const rewritten=await store.commit({name:historicName,bytes:rewrittenBytes,stat,expectedId:id});
+ assert.equal(rewritten.ordinal,original.ordinal);
+ assert.deepEqual((await store.loadFiles())[0].bytes,rewrittenBytes);
+ await assert.rejects(store.rename({source:rewritten.path,target:renamePath('z'.repeat(235)+'.pet'),
+  bytes:rewrittenBytes,stat,expectedId:rewritten.id}),/fits the native save path/);
+ const renamed=await store.rename({source:rewritten.path,target:renamePath(validName),
+  bytes:rewrittenBytes,stat,expectedId:rewritten.id});
+ assert.equal(renamed.name,validName);assert.equal(renamed.ordinal,original.ordinal);
+ assert.deepEqual(await store.loadFiles(),[{...renamed,bytes:rewrittenBytes}]);
+});
+
+for(const operation of ['commit','rename'])test('owned pet writes retain one immutable Blob: '+operation,async t=>{
+ const model=sharedIndexedDB();
+ const {head}=reads(t,{emptyLibrary:true}),blobs=globalThis.indexedDB,heads=model.indexedDB('owned-renames');
+ replaceGlobal(t,'indexedDB',{open(name,...args){return (name.endsWith('.blobs')?blobs:heads).open(name,...args);}});
+ replaceGlobal(t,'navigator',{});
+ const store=await openBrowserNativePetStorage({name:'owned-renames'});
+ t.after(()=>store.close());
+ const versions=[];
+ for(const type of ['Blob','File'])replaceGlobal(t,type,new Proxy(globalThis[type],{
+  construct(target,args){versions.push(type);return Reflect.construct(target,args);}
+ }));
+ const stat={ctime:1,mtime:2},after=renameBytes(1);
+ if(operation==='commit')await store.commit({name:'After.pet',bytes:after,stat,expectedId:null});
+ else{
+  model.put('heads',head);
+  await store.rename({source:renamePath(head.name),target:renamePath('After.pet'),bytes:after,stat,expectedId:head.id});
+ }
+ assert.deepEqual(versions,['Blob']);
+ assert.deepEqual((await store.mountFiles()).map(f=>f.bytes),[after]);
+});
+
+test('native pet rename: case-only and new keys publish changed bytes with the original ordinal and creation time',async t=>{
+ const {open}=renameStoreFixture(t),store=await open();
+ const source=await store.commit({name:'Before.pet',bytes:renameBytes(0),stat:{ctime:11,mtime:12},expectedId:null});
+ const caseBytes=renameBytes(1),caseName='before.PET';
+ const changed=await store.rename({source:source.path,target:renamePath(caseName),bytes:caseBytes,
+  stat:{ctime:99,mtime:22},expectedId:source.id});
+ assert.deepEqual(changed,{...source,name:caseName,path:renamePath(caseName),id:petIdentity(caseBytes),stat:{ctime:11,mtime:22}});
+ assert.deepEqual(await (await open()).loadFiles(),[{...changed,bytes:caseBytes}]);
+
+ const nextBytes=renameBytes(2),nextName='After.pet';
+ const moved=await store.rename({source:changed.path,target:renamePath(nextName),bytes:nextBytes,
+  stat:{ctime:98,mtime:33},expectedId:changed.id});
+ assert.deepEqual(moved,{...source,key:'after.pet',name:nextName,path:renamePath(nextName),id:petIdentity(nextBytes),stat:{ctime:11,mtime:33}});
+ assert.deepEqual(await (await open()).loadFiles(),[{...moved,bytes:nextBytes}]);
+});
+
+test('native pet rename: stale source and occupied target keep both durable rows and bytes',async t=>{
+ const {open}=renameStoreFixture(t),store=await open(),peer=await open();
+ const source=await store.commit({name:'Before.pet',bytes:renameBytes(0),stat:{ctime:11,mtime:12},expectedId:null});
+ const currentBytes=renameBytes(1),targetBytes=renameBytes(2),newBytes=renameBytes(3);
+ const current=await peer.commit({name:source.name,bytes:currentBytes,stat:{ctime:11,mtime:21},expectedId:source.id});
+ const target=await peer.commit({name:'Occupied.pet',bytes:targetBytes,stat:{ctime:31,mtime:32},expectedId:null});
+ const request={source:source.path,bytes:newBytes,stat:{ctime:41,mtime:42}};
+ await assert.rejects(store.rename({...request,target:renamePath('Free.pet'),expectedId:source.id}),
+  error=>error.win32Error===32);
+ await assert.rejects(store.rename({...request,target:target.path,expectedId:current.id}),
+  error=>error.win32Error===183);
+ assert.deepEqual(await (await open()).loadFiles(),[{...current,bytes:currentBytes},{...target,bytes:targetBytes}]);
+});
+
+test('native pet rename: a save already staging in another tab cannot recreate the old name',async t=>{
+ const {open,library}=renameStoreFixture(t),tab=await open(),peer=await open();
+ const stat={ctime:11,mtime:12},source=await tab.commit({name:'Before.pet',bytes:renameBytes(0),stat,expectedId:null});
+ const staged=Promise.withResolvers(),resume=Promise.withResolvers(),stage=library.importFile;
+ t.mock.method(library,'importFile',async file=>{
+  const result=await stage(file);
+  if(file.name===source.name){staged.resolve();await resume.promise;}
+  return result;
+ });
+ const pending=peer.commit({name:source.name,bytes:renameBytes(1),stat,expectedId:source.id});
+ await staged.promise;
+ const bytes=renameBytes(2);
+ let renamed;
+ try{renamed=await tab.rename({source:source.path,target:renamePath('After.pet'),bytes,stat,expectedId:source.id});}
+ finally{resume.resolve();}
+ await assert.rejects(pending,/conflicts with a newer browser copy/);
+ assert.deepEqual(await (await open()).loadFiles(),[{...renamed,bytes}]);
+});
+
+test('native pet rename: failed blob staging keeps the source and permits a retry',async t=>{
+ const {open,library}=renameStoreFixture(t),store=await open(),before=renameBytes(0),after=renameBytes(1);
+ const source=await store.commit({name:'Before.pet',bytes:before,stat:{ctime:11,mtime:12},expectedId:null});
+ const rename={source:source.path,target:renamePath('After.pet'),bytes:after,stat:{ctime:99,mtime:22},expectedId:source.id};
+ const quota=new DOMException('Fixture blob staging failed','QuotaExceededError');
+ const failure=t.mock.method(library,'importFile',async()=>{throw quota;});
+ await assert.rejects(store.rename(rename),error=>error===quota);
+ assert.equal(failure.mock.callCount(),1);
+ assert.deepEqual(await (await open()).loadFiles(),[{...source,bytes:before}]);
+ failure.mock.restore();
+
+ const saved=await store.rename(rename);
+ assert.deepEqual(await (await open()).loadFiles(),[{...saved,bytes:after}]);
+ assert.deepEqual([saved.path,saved.id,saved.stat,saved.ordinal],
+  [rename.target,petIdentity(after),{ctime:11,mtime:22},source.ordinal]);
+});
+
 // A saved head and its content-addressed pet library.
-function reads(t,{emptyLibrary=false}={}){
+function reads(t,{emptyLibrary=false,beforeTransaction}={}){
  const bytes=petFixture(),name=PET_FILE,id=createHash('sha256').update(bytes).digest('hex');
  const blob={id,kind:'pet',size:bytes.length,name,importedAt:'2024-02-03T04:05:06.000Z',blob:new Blob([bytes])};
  const head={id,key:name.toLowerCase(),ordinal:1,name,stat:{mtime:45,ctime:23}};
@@ -78,7 +221,8 @@ function reads(t,{emptyLibrary=false}={}){
  let stored=emptyLibrary?undefined:blob;
  replaceGlobal(t,'indexedDB',{open(database){
   const open={};
-  open.result={objectStoreNames:{length:1,contains:key=>key==='files'},close(){},transaction(){
+  open.result={objectStoreNames:{length:1,contains:key=>key==='files'},close(){},transaction(_store,mode){
+   beforeTransaction?.(database,mode);
    const tx={abort(){queueMicrotask(()=>tx.onabort?.());}};
    function request(value){
     const r={result:value};queueMicrotask(()=>{r.onsuccess?.();queueMicrotask(()=>tx.oncomplete?.());});return r;
@@ -161,6 +305,27 @@ test('a failed roster read drains its sibling before releasing the shared lock a
  retry=true;
  assert.deepEqual((await store.loadFiles()).map(row=>row.name),heads.map(head=>head.name));
  assert.deepEqual(releases,[0,0]);
+});
+
+test('failed native pet save attempts cleanup under its exclusive lock and preserves the write error',async t=>{
+ const writeError=new DOMException('Head write quota exceeded','QuotaExceededError');
+ const cleanupError=new Error('Could not read heads for cleanup'),events=[];
+ replaceGlobal(t,'navigator',{locks:{async request(name,{mode},work){
+  assert.equal(name,'petz-native-pet-storage:owned');
+  assert.equal(mode,'exclusive');
+  events.push('acquired');
+  try{return await work();}finally{events.push('released');}
+ }}});
+ const {bytes,head}=reads(t,{emptyLibrary:true,beforeTransaction(database,mode){
+  events.push([database,mode]);
+  if(database==='owned')throw mode==='readwrite'?writeError:cleanupError;
+ }});
+ const store=await openBrowserNativePetStorage({name:'owned'});
+ t.after(()=>store.close());
+ events.length=0;
+ await assert.rejects(store.commit({name:head.name,bytes,stat:head.stat,expectedId:head.id}),error=>error===writeError);
+ assert.deepEqual(events,['acquired',['owned.blobs','readwrite'],['owned','readwrite'],['owned','readonly'],'released']);
+ assert.equal(store.diagnostics().maintenanceError,cleanupError.message);
 });
 
 test('owned native pet reads return verified isolated bytes without creating temporary Files',async t=>{

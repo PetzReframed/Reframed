@@ -12,7 +12,7 @@ const word=n=>n<<16>>16;
 // b7a3..b954. Aim at Cat ball 55 in the working pose, relative to the
 // sampled hand. Zero arguments leave the last controller targets intact.
 function aimAtCat(owner,w){
- aimOddballzLollipopAtHand(oddballzCreatureFor(w,owner),Math.trunc(ODDBALLZ_COS[owner.state[9]+128]/5),true);
+ aimOddballzLollipopAtHand(oddballzCreatureFor(w,owner),Math.trunc(ODDBALLZ_COS[owner.state[9]+128]/5),owner);
 }
 // b975..baa3. A second script step follows the instantaneous tilt. The
 // painted pose bounds, centred at the hand, replace the old Shelf slot.

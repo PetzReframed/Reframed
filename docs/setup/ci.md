@@ -3,10 +3,11 @@
 [Documentation](../README.md) | [Set-up and deployment](README.md)
 
 The main game repository separates asset-free source checks from the trusted
-production container build. **Game build and Docker publish** runs source gates,
-then calls `game-container.yml` to build, validate and publish one private image
-with approved prepared runtime assets, then [posts unannounced
-changelog entries to Discord](#changelog-on-discord). **Approved original-assets runtime smoke**
+production container build. **Game build and Docker publish** runs source gates.
+When the image is needed, it calls `game-container.yml` to build and validate a
+private image with approved prepared runtime assets. Trusted runs publish that
+image and [post unannounced changelog entries to Discord](#changelog-on-discord).
+**Approved original-assets runtime smoke**
 remains an optional independent manual deployment check. None deploys a public site.
 
 ## Source build artifact
@@ -26,7 +27,7 @@ command. Both committed SIMD/scalar WASM binaries also reproduce byte for byte;
 13 focused kernel/loader tests pass, including the JavaScript fallback. These
 checks do not establish a hosted workflow or Docker publication result.
 
-[game-build.yml](../../.github/workflows/game-build.yml) runs on main-branch pushes, `v*` tag pushes, pull requests and manual dispatch. The Linux job uses Python 3.15 (the project's version, the same as the image's base) and the npm lockfile; its Node version is the one the workflow file names. Before the Python gates it installs pinned `playwright==1.65.2` and `pefile==2024.8.26`. Diagnostic unit tests use the real Playwright error type; source helpers import the PE parser without requiring original binaries. These source-only checks require neither an installed original game nor prepared game assets, and do not download or launch a browser. `tests.shared.test_asset_free_imports` reads every `python -m unittest` command in the workflow and loads its module, class and method selections in a fresh subprocess without executing the tests. Import failures remain fatal. The subprocess rejects reads of original game files and the exact `.env` basename, including attempted reads caught by imported code; it proves these restrictions before loading the workflow selections. It rebuilds both WASM variants and verifies their bytes against the committed binaries, checks the vendored fflate source/license, runs selected asset-independent unit tests, including music-pack storage, schema consistency, archive bounds and unchanged player backups, compiles the optional release copy, and validates the app-only Compose configuration and builds Docker's asset-free intermediate `runtime` target for CI only. Your external Nginx and TLS configuration are not part of that build.
+[game-build.yml](../../.github/workflows/game-build.yml) runs on main-branch pushes, `v*` tag pushes, pull requests and manual dispatch. The Linux job uses Python 3.15 (the project's version, the same as the image's base) and the npm lockfile. Its Node version is the one the workflow file names. Before the Python gates it installs pinned `playwright==1.65.2` and `pefile==2024.8.26`. Diagnostic unit tests use the real Playwright error type, and source helpers import the PE parser without requiring original binaries. These source-only checks require neither an installed original game nor prepared game assets, and do not download or launch a browser. `tests.shared.test_asset_free_imports` reads every `python -m unittest` command in the workflow and loads its module, class and method selections in a fresh subprocess without executing the tests. Import failures remain fatal. The subprocess rejects reads of original game files and the exact `.env` basename, including attempted reads caught by imported code. It proves these restrictions before loading the workflow selections. The source job rebuilds both WASM variants and verifies their bytes against the committed binaries, checks the vendored fflate source and license, runs selected asset-independent unit tests, including music-pack storage, schema consistency, archive bounds and unchanged player backups, and compiles the optional release copy. When Docker checks are needed, it validates the app-only Compose configuration and builds Docker's asset-free intermediate `runtime` target for CI. See [image scope](#image-checks-on-pull-requests-not-yet-run-on-github).
 
 A hosted source gate exposed three failures, repaired locally:
 `tests/petz/browser-photo-encoding.test.mjs` now runs its independent Windows
@@ -269,18 +270,18 @@ Discord delivery or a successful hosted build.
 
 ## Image checks on pull requests (not yet run on GitHub)
 
-Changes reach `main` through pull requests. The same job that publishes on `main` also runs for a pull request,
-without the publication, so the production image is built and tried in browsers before the merge, not only after it. Nothing on this page about it is a hosted result yet: the first
-pull request that carries the change is its first run.
+Changes reach `main` through pull requests. When a pull request changes an image input or check, it builds the
+production image and tries it in browsers. A trusted run builds and tests its own image before publishing.
+The updated scope rules still need verification on GitHub.
 
 **Jobs of `game-build.yml`.**
 
 | Job | Runs when | Token |
 |---|---|---|
-| `source` | always | `contents: read` |
-| `image` | after `source`, on a pull request (or a manual run of a branch that cannot publish) whose changed paths reach the image | `contents: read`, no secrets |
-| `publish` | after `source`, on a trusted default-branch or `vX.Y.Z` tag run that is not a pull request | `contents: read`, `packages: write` |
-| `pr-gate` | on every pull request, also when the jobs before it failed, were cancelled or were skipped | none |
+| `source` | on every supported event except a draft pull request | `contents: read` |
+| `image` | after `source`, when a pull request needs image checks or a manual run uses a branch that cannot publish | `contents: read`, no secrets |
+| `publish` | after `source`, for an image-changing push to the default branch, a version tag, or a manual run on a trusted ref | `contents: read`, `packages: write` |
+| `pr-gate` | on every pull request ready for review, including when an earlier job fails, is cancelled or is skipped | none |
 | `announce-changelog` | after a successful `publish` | `contents: read`, `actions: read` |
 
 `image` and `publish` both call the reusable `game-container.yml`, with `publish: false` and `publish: true`; in any one
@@ -311,35 +312,36 @@ nothing (lock 3). Someone with write access to the repository could change them 
 other workflow there; the maintainer is the only such person. With a second one, the push belongs behind a GitHub
 environment limited to `main` and `v*` tags.
 
-**Which pull requests run `image`.** Runner minutes are counted (the repository is private), so a step of `source`,
-`tools/shared/pr_image_scope.py`, decides and `image` reads its answer (`needs.source.outputs.image`). It is not a
-workflow `paths:` filter: a workflow that does not start leaves a required check waiting for ever, while a skipped job
-reports. The step lists the paths the pull request changed since it left its base branch
-(`git diff --name-only --no-renames -z <base sha>...<head sha>`, both from the event file): the source job's checkout
-already has the whole history without file contents (`fetch-depth: 0`, `filter: blob:none`), the comparison reads
-trees only, and it needs no token. The image job is needed unless **every** changed path is one of these:
+**When Docker runs.** The source step `tools/shared/pr_image_scope.py` sets the scope for the asset-free Docker
+check in `source` and for the `image` and `publish` jobs. Source tests still run when all Docker work is skipped.
+Keeping the scope within the workflow lets `pr-gate` report on every pull request ready for review.
 
-- a file under `tests/` that the image job neither runs nor imports. The tool reads the test files and modules
+For a pull request the step compares the merge base with the head (`<base sha>...<head sha>`). For a branch push
+it compares the before and after trees from the event (`<before sha>..<after sha>`), including all commits in the
+push. The checkout fetches full history with blob filtering (`fetch-depth: 0`, `filter: blob:none`). Git lists changed
+paths without rename detection, so a file move contributes both paths. A successful empty comparison skips Docker.
+Manual runs, version tags and unavailable or invalid comparisons require Docker checks. Docker is also needed when
+at least one changed path falls outside these exceptions.
+
+- A file under `tests/` that the image job neither runs nor imports. The tool reads the test files and modules
   `game-container.yml` names and follows their imports of other files under `tests/` (the `tests` package's own
-  `__init__.py` and launch guard included), so this list is not typed anywhere;
-- `.github/dependabot.yml`, `.gitignore`, `.env.example`, `AGENTS.md`, `README.md`, `start.ps1`;
-- a file under `docs/` or `.github/wiki/`: the documentation and its wiki converter, which `.dockerignore` leaves out
-  of the image;
-- `.github/workflows/game-runtime-private.yml`, `mods-upgrade.yml`, `oddballz-playpen.yml`, `reviewed-mod-room.yml`,
-  `wiki.yml`.
+  `__init__.py` and launch guard included).
+- `.github/dependabot.yml`, `.gitignore`, `.env.example`, `AGENTS.md`, `README.md`, `start.ps1`.
+- A file under `docs/` or `.github/wiki/`. Both are outside the image's build context.
+- `.github/workflows/game-runtime-private.yml`, `mods-upgrade.yml`, `oddballz-playpen.yml`, `petz-file-backup.yml`,
+  `reviewed-mod-room.yml`, `wiki.yml`.
 
-Everything else needs it: `web/`, `server/`, `deploy/`, `tools/`, `resources/`, `wasm/`, `Dockerfile`, `.dockerignore`,
-`.gitattributes`, `compose.yaml`, `package.json`, `package-lock.json`, `LICENSE`, `game-build.yml`,
-`game-container.yml`, and any path nobody listed (a new root file, a new workflow). When the event is not a pull
-request, when no path is listed or when the comparison fails, the answer is yes.
+Other changes require Docker checks. This includes `web/`, `server/`, `deploy/`, `tools/`, `resources/`, `wasm/`,
+`Dockerfile`, `.dockerignore`, `.gitattributes`, `compose.yaml`, `package.json`, `package-lock.json`, `LICENSE`,
+`game-build.yml`, `game-container.yml`, and any new root file or workflow outside the exceptions.
 
 **The required check is `pr-gate`**, and only it. It is green when `source` succeeded and `image` either succeeded or
 was skipped because the scope step answered no; a failed, cancelled or unexpectedly skipped `image` makes it red.
-Branch rule for `main` (set in the repository's settings after the first run, when the name appears in GitHub's list): require a pull
-request; require the status check `pr-gate`; do not require branches to be up to date (each merged Dependabot pull
-request would send the others through the whole run again, and the `main` run checks the image again before it
-pushes); no required approval (one maintainer); no force pushes or deletion. `playpen` and `upgrade` come from
-workflows with path filters and must not be required.
+Set the `main` branch rule after the first run, when the check name appears in GitHub's list. Require a pull request
+and the `pr-gate` status check. Allow branches behind `main` to avoid restarting the other runs after each merged
+Dependabot pull request. Every image-changing `main` run checks the image before it pushes. Require no approvals
+with one maintainer, and disable force pushes and deletion. `playpen` and `upgrade` come from workflows with path
+filters and must not be required.
 
 **Python version.** The image's base (`FROM python:<version>` in the `Dockerfile`) and every workflow's
 `python-version` must be the same version; `tests.shared.test_production_image_inputs` fails and names each file with
@@ -350,22 +352,21 @@ is red until the workflows are changed in it by hand (as when Dependabot moved t
 … min; a pull request's answer … min after the push. Only estimates exist: the image job's limit is 90 minutes and its
 offline compression alone was recorded at about a quarter of an hour.
 
-**The first hosted runs must show**, since no local check can: that GitHub accepts the workflow (a called workflow
-without its own token rights, `concurrency` on a calling job, `env` in a step's `if:`); that a pull request runs
-`source`, `image / prepared` and `pr-gate` and skips `publish` and `announce-changelog`; that the two publishing steps
-show as skipped and the log has no registry login; that every image check passes there; that a pull request changing
-only an unrelated test skips `image` with a green `pr-gate`; that a second push cancels the first run; that a
-Dependabot pull request passes with its read-only token; and, after the merge, that `main` still builds, checks,
-pushes (digest in the summary, package still private) and announces.
+The first hosted runs must verify GitHub accepts the called workflow, its inherited token rights and the calling
+job's `concurrency`. An image-changing pull request should pass `source`, `image / prepared` and `pr-gate` with both
+publishing steps and the registry login skipped. A pull request changing only unrelated tests should skip Docker
+with a green `pr-gate`. A second push should cancel the first run and a Dependabot pull request should pass with its
+read-only token. A documentation-only push to `main` should skip Docker and publication. An image-changing push to
+`main` should build, check and push the image to a private package, record the digest, and announce the change.
 
 ## Publishing the app image
 
 After source checks pass, `game-build.yml` calls the reusable
 [game-container.yml](../../.github/workflows/game-container.yml)
-with `publish: true` for trusted non-PR default-branch builds or `vX.Y.Z` release tags, optionally
-with a prerelease suffix (a pull request calls it with `publish: false`:
-[Image checks on pull requests](#image-checks-on-pull-requests-not-yet-run-on-github)). The production build runs on GitHub-hosted
-`ubuntu-24.04`. Its checkout includes the tracked `resources/petz/` directory: the named asset tree and the voice
+with `publish: true` for image-changing pushes to the default branch, `vX.Y.Z` release tags (optionally with a
+prerelease suffix), and manual runs on trusted refs. An image-changing pull request calls it with `publish: false`.
+See [image checks on pull requests](#image-checks-on-pull-requests-not-yet-run-on-github). The production build runs on
+GitHub-hosted `ubuntu-24.04`. Its checkout includes the tracked `resources/petz/` directory: the named asset tree and the voice
 files (which the image does not take: [Voice files](docker.md#voice-files)). Before the export the job builds the runtime files from the tree into a temporary asset directory
 (`python -m tools.petz.assets build --out DIR`): the application bundle, the help and font packets, the voice
 vocabulary and the bunny sounds' notice, from the game's files the build makes in memory ([asset layout](../formats/asset-layout.md)). Normal publication
@@ -392,7 +393,7 @@ bundle on a runner; the job's time limit is 90 minutes) and supplies the `runtim
 `resources/petz/` and `http-compression/`; neither holds a plain copy of a byte file with pictures. Nothing is kept between
 runs, so every file is compressed again each time. The default Docker target includes these
 files. Its intermediate `runtime` target remains asset-free for source CI only.
-Actual image validation checks public HTTP behavior, Chromium MAIN/WORKER gameplay
+Actual image validation checks public HTTP behavior, including query-preserving redirects to `/petz/`, and Chromium MAIN/WORKER gameplay
 and Firefox WORKER gameplay with public Close before publication. The publisher installs
 both browsers through the pinned Playwright package; `deploy/check_browser.py --browser firefox`
 selects Firefox, while Chromium remains the default. A Firefox startup failure blocks publication.

@@ -7,11 +7,11 @@ The game chooser, the Oddballz page with its dialogs and Welcome page, Local Fil
 ## The chooser and the Oddballz page
 
 With [`PETZ_GAME_CHOOSER`](../setup/deployment-settings.md#game-chooser) on (the default) the site
-serves the pages below; with it off none of this is served. Petz 5 is at `/` either way.
+serves the pages below. Petz 5 is at `/petz/` in either setting.
 
 | Address | Page |
 | --- | --- |
-| `/games/` | The [chooser](../interface/page-and-windows.md#the-game-chooser): a tile for Petz 5 (which leads to `/`) and a tile for Oddballz |
+| `/games/` | The [chooser](../interface/page-and-windows.md#the-game-chooser), with tiles that lead to `/petz/` and `/oddballz/` |
 | `/oddballz/` | The Oddballz page |
 | `/api/oddballz/bundle/...` | [The bundle](formats-and-bundle.md#the-bundle) the Oddballz page loads |
 | `/oddballz/content/changelog.json` | Oddballz's own changelog, combined from its dated files, for [its Welcome page](#the-welcome-page) |
@@ -489,6 +489,8 @@ a portrait; the port generates it on its own timer.
   tune with its tick and has Add Song...
 - **The Pop Box's panel** (Petz 5's Music Box window, opened by a click on the box) is a layer of the page like Sound
   Options: the playpen runs under it. It closes by itself when the box is back in the Shelf.
+
+The first return after hatching clears profile row 99 even when the naming dialog is unavailable. The Walret funnel test checks that the cleared flag survives reopening that day and on the following day.
 
 Nothing is still held. Limits: a native file picker (Import, adding a song) and the browser's own
 dialogs take the window's focus as any other program would; the hand lets go, the game goes on. The failure window is
@@ -1318,6 +1320,26 @@ window says to close other tabs first, as Petz 5's does. The songs' Pop Box boun
 (31 tunes with the box's own, 64 MiB) are not applied by a restore, only the
 store's own; songs beyond what the box lists stay stored. Unverified: everything
 here until the listed tests and the browser step have run.
+
+**Open issue — naming a replaced egg copy.** In tab A, hatch a player-created
+Honker copy, return it to the tray and leave its first-return Name prompt open.
+In tab B, open File > Local Files > Egg Profiles, delete that copy and make
+another copy in the freed slot. Submit the old name in A and reopen the game.
+The Name form writes by tray and slot, so the replacement receives the old
+copy's name. This sequence follows the current handlers and still needs a
+two-tab regression. The initial return and dispatch run in the same update.
+The exposure lasts while the prompt is open or waiting behind another prompt.
+
+Recreating the same breed can also reuse the exact copy key and slot, for
+example `HK~1@2/2`. The saved list then has the same text as before deletion.
+A fix needs to verify the copy's lifetime in the same transaction that writes
+the name. Acceptance should cover deletion with the slot left empty, both
+same-breed and different-breed replacements, and successful naming when a
+peer changed only another copy. After Backup and Restore, verify the restored
+copy keeps its saved name, an older open prompt cannot rename a replacement,
+and a fresh prompt still works for an unnamed copy. Include archives written
+before copy lifetime information exists. How Restore establishes that lifetime
+across tabs is an open design decision.
 
 Tests: `tests/shared/browser-backup-core.test.mjs`,
 `tests/oddballz/oddballz-backup.test.mjs` (round trip of every row kind, a packed

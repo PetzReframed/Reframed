@@ -140,7 +140,9 @@ def child(a):
         e['runtimeConfig']=config.json();build=e['runtimeConfig'].get('buildId');assert build and (not a.expected_build_id or build==a.expected_build_id)
         record('production-config-read',url=origin,buildId=build)
         record('page-startup')
-        page.goto(origin+('/?runtime=main'if a.runtime=='main'else'/'),wait_until='domcontentloaded')
+        game_url=origin+'/petz/'+('?runtime=main' if a.runtime=='main' else '')
+        page.goto(game_url,wait_until='domcontentloaded')
+        assert page.url==game_url, page.url
         page.evaluate("async()=>{const entry=document.querySelector('script[type=module][src]');if(!entry)throw Error('Missing application entry');window.entryModule=await import(entry.src);}")
         until=time.monotonic()+120
         start_handled=False

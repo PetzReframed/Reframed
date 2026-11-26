@@ -9,8 +9,8 @@ is organised.
 ## The games
 
 The project holds two games so far, **Petz 5** and **Oddballz** (PF.Magic, 1996), each a port of its original
-program. One site serves both: Petz 5 at `/`, Oddballz at `/oddballz/` and a game chooser at `/games/` that leads to
-each. The chooser and Oddballz are served while the deployment setting `PETZ_GAME_CHOOSER` is on, as it is by
+program. One site serves Petz 5 at `/petz/`, Oddballz at `/oddballz/` and a game chooser at `/games/`. The chooser
+and Oddballz are served while the deployment setting `PETZ_GAME_CHOOSER` is on, as it is by
 default ([game chooser](../setup/deployment-settings.md#game-chooser)). What both games use is one implementation,
 described in the top-level folders of this documentation: the page around the game and its windows, Local Files,
 backup and restore, the Picture Gallery and browser storage. More games of the same family, such as PF.Magic's Babyz,
@@ -70,8 +70,8 @@ Start the server:
 python -m server.shared.server --port 8000
 ```
 
-Open **http://127.0.0.1:8000/games/** to choose a game, or a game's own address: Petz 5 at `/`, Oddballz at
-`/oddballz/`. Oddballz needs its bundle built first, with `python -m tools.oddballz.assets bundle --include-food`
+Open <http://127.0.0.1:8000/games/> to choose a game, <http://127.0.0.1:8000/petz/> for Petz 5 or
+<http://127.0.0.1:8000/oddballz/> for Oddballz. Oddballz needs its bundle built first with `python -m tools.oddballz.assets bundle --include-food`
 ([Playing it](../oddballz/scope-and-assets.md#playing-it)). Keep the terminal running; Ctrl+C stops the server.
 The server listens on loopback only and must not be exposed directly to the internet.
 On Windows, `.\start.ps1` is an alternative launcher.
@@ -147,5 +147,5 @@ Folders that hold things for more than one game are split as `<folder>/petz`, `<
 
 - **Stage 1 (done locally, awaiting the hosted build):** `assets/` became `resources/petz/`, `assets-oddballz/` became `resources/oddballz/`, and `branding/` became `resources/shared/branding/`. The ignored build output follows: `build/resources/petz/` and `build/resources/oddballz/`. Paths inside the published image (`/app/assets`) and mod pack member paths (`assets/breeds/...`) are separate formats and did not change.
 - **Stage 2 (done locally, awaiting the hosted build):** `tools/petz/` (the asset package `tools.petz.assets` and Petz 5 scripts), `tools/oddballz/` (`tools.oddballz.assets`, site icons) and `tools/shared/` (build, release, compression, changelog). `tests/petz/`, `tests/oddballz/` and `tests/shared/`, each a Python package; fixtures are under `tests/petz/fixtures/`. Test pages and fixtures the source server serves are at `/tests/petz/...`. A check started as a script finds the launch guard in `tests/shared/`.
-- **Stage 3, browser files (done locally, awaiting the hosted build):** the Petz 5 browser modules are in `web/petz/` and the 24 modules Oddballz uses too are in `web/shared/`. The source server serves each file at its path under `web/`: `/petz/app.js`, `/shared/browser-i18n.js`. The page is still `/`. `web/content/`, `web/icons/` and `web/vendor/` did not move, and neither did `/api/...`. A published release is still one flat folder under `/releases/<id>/`; `tools/shared/build_web_release.mjs` reads the two source folders.
+- **Stage 3, browser files (done locally, awaiting the hosted build):** the Petz 5 browser modules are in `web/petz/` and the 24 modules Oddballz uses too are in `web/shared/`. The source server serves each file at its path under `web/`: `/petz/app.js`, `/shared/browser-i18n.js`. The Petz page is at `/petz/`. `web/content/`, `web/icons/` and `web/vendor/` did not move, and neither did `/api/...`. A published release is still one flat folder under `/releases/<id>/`; `tools/shared/build_web_release.mjs` reads the two source folders.
 - **Stage 3, Python (done locally, awaiting the hosted build):** all Python code is under `server/`: `server/shared/` (the web server both games use: `server.py`, `runtime_config.py`, `game_chooser.py`, `public_url.py`, `crash_reports.py`, `changelog.py`, `browser_i18n.py`), `server/petz/` (the Petz 5 readers and features) and `server/oddballz/` (the Oddballz readers). Start the source server with `python -m server.shared.server`; modules are `server.petz.assets`, `server.oddballz.cabinet` and so on. `deploy/` (the production server and its checks) did not move.
