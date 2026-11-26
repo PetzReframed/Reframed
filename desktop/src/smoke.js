@@ -18,8 +18,15 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
       const response = await fetch(directory + asset.file, {headers: {Range: 'bytes=0-15'}});
       if (response.status !== 206 || response.headers.get('Content-Range') !== 'bytes 0-15/' + asset.size
           || (await response.arrayBuffer()).byteLength !== 16) throw Error('Packaged binary range failed');
-      const start = document.querySelector('button.run-button');
-      if (!start) throw Error('Game start control unavailable');
+      const deadline = Date.now() + 30000;
+      let start;
+      while (!(start = document.querySelector('button.run-button'))) {
+        const status = document.getElementById('bootstrap-status');
+        if (status?.getAttribute('role') === 'alert' || Date.now() >= deadline) {
+          throw Error('Game start control unavailable: ' + (status?.textContent?.trim() || 'no bootstrap status'));
+        }
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
       start.click();
       const sample = () => {
         if (!petz) {

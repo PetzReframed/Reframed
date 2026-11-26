@@ -46,7 +46,7 @@ def verify(game, platform, target, output):
             run('hdiutil', 'attach', '-readonly', '-nobrowse', '-mountpoint', volume, package)
             try:
                 exe = only(volume.glob(f'*.app/Contents/MacOS/{binary}'), 'bundled game executable')
-                run('lipo', '-verify_arch', 'arm64', 'x86_64', exe)
+                run('lipo', exe, '-verify_arch', 'arm64', 'x86_64')
                 run(exe, '--smoke-test')
             finally:
                 run('hdiutil', 'detach', volume)
