@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "add",
+      "message": "Petz 5 can be installed as a standalone desktop game on Windows, macOS and Debian-based Linux. Use Back Up and Restore to bring your browser saves into the desktop game."
+    },
+    {
       "type": "fix",
       "message": "Cat fights no longer stop the game when a cat tries to pick up a loose object in the room."
     },

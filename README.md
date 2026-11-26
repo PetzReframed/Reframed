@@ -9,6 +9,8 @@ The server delivers the game files and can also collect crash reports and host P
 
 [Play on the official Reframed site](https://reframed.petzonline.party/games) · [Join the Reframed Discord](https://discord.com/invite/6YS8SAqZsV)
 
+Separate desktop installers for Petz 5 and Oddballz are distributed through [GitHub Releases](https://github.com/PetzReframed/Reframed/releases).
+
 Development is ongoing; what works and what does not yet is in the
 [implementation status](docs/project/implementation-status.md).
 

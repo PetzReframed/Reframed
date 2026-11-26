@@ -62,6 +62,8 @@ jobs:
       - name: Install Python test dependencies
         # Diagnostics tests exercise Playwright's real Error type; no browser download is needed.
         run: python -m pip install 'playwright==1.65.2' 'pefile==2024.8.26'
+      - name: Verify desktop game separation and release publication
+        run: python -m tools.shared.ci_unittest tests.shared.test_prepare_desktop tests.oddballz.test_desktop_payload tests.shared.test_publish_desktop_release
       - name: Asset-free unit gates
         env:
           PETZ_CRASH_REPORTS_ENABLED: 'false'
@@ -265,6 +267,16 @@ jobs:
     with:
       publish: true
     secrets: inherit
+
+  desktop-release:
+    needs: publish
+    if: needs.publish.result == 'success'
+    permissions:
+      contents: write
+      packages: read
+    uses: ./.github/workflows/desktop-release.yml
+    with:
+      image: ${{ needs.publish.outputs.published_image }}
 
   pr-gate:
     # The one check a pull request needs before merging: it always reports, also when `image` was skipped.

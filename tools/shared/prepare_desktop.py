@@ -1,0 +1,124 @@
+"""Prepare one game's static HTTP root from a validated production web release and assets."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+from tempfile import TemporaryDirectory
+
+from deploy.web_releases import ODDBALLZ_PREFIX, WebReleases
+from server.petz.runtime_assets import load_runtime_assets
+from server.petz.voice_engine import voice_engines
+from server.shared.changelog import WEB_ROOT, game_root, read_changelog
+from server.shared.game_chooser import ODDBALLZ_MAX_CREATURES_DEFAULT
+from server.shared.runtime_config import load_runtime_config
+from tools.oddballz.desktop_payload import write_oddballz_payload
+
+
+def write_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, separators=(',', ':')), encoding='utf-8')
+
+
+def write_release(root, web_release, game):
+    releases = WebReleases(web_release)
+    release = releases.current
+    oddballz = game == 'oddballz'
+    page = releases.oddballz_index if oddballz else releases.index
+    if page is None:
+        raise ValueError('Web release has no Oddballz entry')
+    (root / game).mkdir()
+    (root / game / 'index.html').write_bytes(page)
+    folder = root / 'releases' / release.identifier
+    folder.mkdir(parents=True)
+    names = {name for name in release.files if name.startswith(ODDBALLZ_PREFIX) == oddballz}
+    if oddballz:
+        # The shared picture keeper runs in its own worker and loads its JPEG XL codecs by name.
+        names.update(name for name in release.files if name.startswith('jxl') or name.endswith('.LICENSE'))
+    pending = list(names)
+    while pending:
+        name = pending.pop()
+        data, _ = release.read(name)
+        (folder / name).write_bytes(data)
+        if name.endswith('.js'):
+            # The release build audits its ESM imports and worker URLs as local string literals.
+            # A shared worker can reference chunks emitted by the Petz compilation.
+            dependencies = {item.decode() for item in re.findall(rb"""["']\./([\w.-]+\.js)["']""", data)}
+            dependencies.add(name + '.map')
+            new = (dependencies & release.files.keys()) - names
+            names.update(new)
+            pending.extend(new)
+    return release.identifier
+
+
+def write_petz_payload(root, assets):
+    bundle = root / 'api' / 'native-application'
+    shutil.copytree(assets.application_bundle_root, bundle)
+    sizes = {path.name: path.stat().st_size for path in bundle.iterdir()}
+    write_json(bundle / 'sizes.json', {'format': 'petz-native-application-sizes-v1', 'coding': 'identity', 'files': sizes})
+    shutil.copyfile(assets.help_packet, root / 'api/native-help')
+    write_json(root / 'api/voice-vocabulary', {'resources': assets.voice_vocabulary})
+    write_json(root / 'api/voice-engine', voice_engines(assets.voice_root, None))
+    write_json(root / 'api/rehoming/pets', {'pets': []})
+    for folder in ('voice', 'notices'):
+        if (assets.root / folder).is_dir():
+            shutil.copytree(assets.root / folder, root / folder)
+
+    shutil.copytree(WEB_ROOT / 'content', root / 'content', ignore=shutil.ignore_patterns('changelog'))
+    write_json(root / 'content/changelog.json', {'entries': read_changelog(game_root('petz'))})
+    for name in ('browser-capabilities.js', 'diagnostics.html', 'diagnostics.js', 'diagnostics-syntax.js'):
+        shutil.copyfile(WEB_ROOT / 'petz' / name, root / 'petz' / name)
+    (root / 'icons').mkdir()
+    for name in ('favicon-16.png', 'favicon-32.png', 'icon-96.png', 'icon-192.png', 'icon-512.png'):
+        shutil.copyfile(WEB_ROOT / 'icons' / name, root / 'icons' / name)
+    shutil.copyfile(WEB_ROOT / 'icons/favicon.ico', root / 'favicon.ico')
+
+
+def prepare_desktop(game, web_release, out, assets=None, oddballz_bundle=None):
+    if game not in ('petz', 'oddballz') or (assets is None) == (oddballz_bundle is None):
+        raise ValueError('Select one game and one runtime asset source')
+    if game == 'petz' and assets is None:
+        raise ValueError('Petz requires a prepared runtime assets directory')
+    out = Path(out).absolute()
+    if out.is_symlink() or (out.exists() and (not out.is_dir() or any(out.iterdir()))):
+        raise ValueError('Desktop payload output must be a new or empty directory')
+    runtime = load_runtime_assets(Path(assets)) if assets is not None else None
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=out.parent) as temp:
+        root = Path(temp) / 'payload'
+        root.mkdir()
+        build = write_release(root, web_release, game)
+        # The installer is independent of the packager's .env, process environment and online services.
+        config = load_runtime_config(Path(os.devnull), environ={})
+        config['buildId'] = build
+        if game == 'petz':
+            write_petz_payload(root, runtime)
+        else:
+            bundle = runtime.oddballz_bundle_root if runtime else Path(oddballz_bundle)
+            if bundle is None:
+                raise ValueError('Prepared runtime has no Oddballz bundle')
+            write_oddballz_payload(root, bundle)
+            config['oddballzMaxCreatures'] = ODDBALLZ_MAX_CREATURES_DEFAULT
+        write_json(root / 'api/runtime-config', config)
+        write_json(root / 'api/health', {'status': 'ok', 'mode': 'native-browser'})
+        if out.exists():
+            out.rmdir()
+        root.rename(out)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--game', choices=('petz', 'oddballz'), required=True)
+    parser.add_argument('--web-release', type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument('--assets', type=Path, help='Validated production runtime assets directory')
+    source.add_argument('--oddballz-bundle', type=Path, help='Standalone Oddballz bundle directory')
+    parser.add_argument('--out', type=Path, required=True, help='New or empty static HTTP root')
+    args = parser.parse_args()
+    prepare_desktop(**vars(args))
+
+
+if __name__ == '__main__':
+    main()

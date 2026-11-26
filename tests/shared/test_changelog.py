@@ -305,7 +305,7 @@ class ChangelogTests(unittest.TestCase):
         self.assertIn('fetch-depth: 0', workflow)
         self.assertNotIn('release-changelog:', workflow)
         self.assertNotIn('git push', workflow)
-        self.assertNotIn('contents: write', workflow)
+        self.assertIn('permissions:\n  contents: read\n', workflow.split('\njobs:', 1)[0])
         self.assertIn('needs: [publish]', workflow)
 
 

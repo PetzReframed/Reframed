@@ -1,0 +1,15 @@
+{
+  "identifier": "org.reframed.oddballz",
+  "productName": "Oddballz Reframed",
+  "mainBinaryName": "oddballz-reframed",
+  "build": {
+    "frontendDist": "http://127.0.0.1:47552"
+  },
+  "bundle": {
+    "icon": [
+      "../web/oddballz/icons/icon-512.png",
+      "../web/oddballz/icons/favicon.ico",
+      "icons/oddballz.icns"
+    ]
+  }
+}

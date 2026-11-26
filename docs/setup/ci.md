@@ -10,6 +10,24 @@ image and [post unannounced changelog entries to Discord](#changelog-on-discord)
 **Approved original-assets runtime smoke**
 remains an optional independent manual deployment check. None deploys a public site.
 
+## Desktop installers
+
+After a production Docker image passes its checks and publishes, the desktop workflow reads that exact image by
+digest. It packages Petz 5 and Oddballz separately with Tauri 2. Each installer includes its game's browser code
+and data. The desktop application serves those files on loopback and keeps saves in its own WebView profile.
+Use the game's backup and restore controls to transfer saves from a browser.
+
+| Platform | Installer for each game |
+| --- | --- |
+| Windows x64 | NSIS executable using WebView2 |
+| macOS, Apple silicon and Intel | Universal application in a DMG |
+| Debian and Ubuntu x64 | Debian package using WebKitGTK 4.1 |
+
+Each native runner opens the packaged application before publication. The release job waits for all six installers
+and verifies their uploaded SHA-256 digests. A version-tag build uses the corresponding GitHub release. A main
+build uses `desktop-<commit SHA>`. The workflow uses the repository's Actions token. The packages have no Windows
+publisher signature or Apple Developer ID notarization. [Download desktop releases](https://github.com/PetzReframed/Reframed/releases)
+
 ## Source build artifact
 
 The held-form cancellation test synchronizes with actual cache-write entry and

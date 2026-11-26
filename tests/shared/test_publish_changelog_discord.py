@@ -261,7 +261,7 @@ class PublishChangelogDiscordTests(unittest.TestCase):
         self.assertIn('needs: [publish]',announce)
         self.assertIn("needs.publish.result == 'success'",announce)
         self.assertNotIn('github.event_name',announce);self.assertNotIn('github.ref',announce)
-        self.assertIn('contents: read',announce);self.assertNotIn('contents: write',build)
+        self.assertIn('contents: read',announce);self.assertNotIn('contents: write',announce)
         self.assertIn('actions: read',announce)
         self.assertIn('group: game-changelog-discord',announce)
         self.assertIn('cancel-in-progress: false',announce)
