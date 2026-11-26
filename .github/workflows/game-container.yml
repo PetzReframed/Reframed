@@ -6,12 +6,18 @@ on:
         description: Push the checked image; only a trusted default-branch or version-tag run can.
         type: boolean
         default: false
+    outputs:
+      published_image:
+        description: Exact registry digest of the checked production image
+        value: ${{ jobs.prepared.outputs.published_image }}
 # No token rights are asked for here: the job has those of the calling job (game-build.yml) and never more.
 defaults:
   run:
     shell: bash
 jobs:
   prepared:
+    outputs:
+      published_image: ${{ steps.registry.outputs.image }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -203,6 +209,7 @@ jobs:
         run: |
           docker exec "$READY_CONTAINER-browsers" python3 deploy/check_browser.py --url http://127.0.0.1:18080 --runtime worker --browser firefox --out /out/browser-firefox-worker
       - name: Require a private registry destination and publish validated tags
+        id: registry
         # No status function: the implied success() still requires every check above to pass.
         if: env.PUBLISH == 'true'
         env:
@@ -236,6 +243,8 @@ jobs:
           docker push "$PRODUCTION_IMAGE:$tag"
           docker push "$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL"
           digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$PRODUCTION_IMAGE:$tag")"
+          [[ "${digest%@*}" == "$PRODUCTION_IMAGE" && "${digest#*@}" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf 'image=%s\n' "$digest" >> "$GITHUB_OUTPUT"
           printf 'Production image: `%s:%s`\nSource/assets tag: `%s:%s`\nDigest: `%s`\nAssets included; no asset mount is needed.\n' "$PRODUCTION_IMAGE" "$PRODUCTION_CHANNEL" "$PRODUCTION_IMAGE" "$tag" "$digest" >> "$GITHUB_STEP_SUMMARY"
       - name: Remove only this run's container, data and local output
         if: always()

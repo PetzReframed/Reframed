@@ -61,6 +61,10 @@ class ImageInputsTests(unittest.TestCase):
         job = lambda name: re.search(rf'^  {re.escape(name)}:\n((?:(?:    .*)?\n)+)', build, re.M)[1]
         condition = lambda block: ' '.join(re.search(r'^    if: >-\n((?:      .*\n)+)', block, re.M)[1].split())
         source, image, publish, gate, announce = (job(name) for name in ('source', 'image', 'publish', 'pr-gate', 'announce-changelog'))
+        desktop = job('desktop-release')
+        self.assertIn("needs: publish\n    if: needs.publish.result == 'success'", desktop)
+        self.assertIn('image: ${{ needs.publish.outputs.published_image }}', desktop)
+        self.assertIn('uses: ./.github/workflows/desktop-release.yml', desktop)
         # No workflow runs pull request content with the base repository's rights.
         for name, text in workflows.items():
             self.assertNotRegex(text, r'\bpull_request_target\b|^\s*workflow_run:', name)
@@ -150,6 +154,7 @@ class ImageInputsTests(unittest.TestCase):
         for path in ('web/petz/app.js', 'web/content/changelog/2026-11-22.json', 'server/shared/server.py', 'deploy/smoke.py', 'tools/petz/assets/tree.py',
                      'resources/oddballz/index.json', 'wasm/native-kernels.wat', 'Dockerfile', '.dockerignore', '.gitattributes', 'compose.yaml',
                      'package.json', 'package-lock.json', 'LICENSE', '.github/workflows/game-build.yml', '.github/workflows/game-container.yml',
+                     '.github/workflows/desktop-release.yml', 'desktop/src/main.rs',
                      '.github/workflows/a-new-workflow.yml', 'a-new-root-file.toml', 'tests/petz/check_browser_mobile_webkit.py',
                      'tests/shared/browser_launch_guard.py'):
             self.assertEqual(pr_image_scope.affects_image([path], needed), path)
@@ -160,7 +165,9 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIsNone(pr_image_scope.affects_image(unrelated, needed))
         self.assertIn('.github/dependabot.yml', pr_image_scope.UNRELATED)
         # Every other workflow is named: a new one is not taken for unrelated.
-        self.assertEqual(sorted(['.github/workflows/game-build.yml', pr_image_scope.IMAGE_WORKFLOW, *pr_image_scope.UNRELATED_WORKFLOWS]),
+        # Desktop releases consume the exact published Docker image, so their workflow requires the build.
+        self.assertEqual(sorted(['.github/workflows/game-build.yml', '.github/workflows/desktop-release.yml',
+                                 pr_image_scope.IMAGE_WORKFLOW, *pr_image_scope.UNRELATED_WORKFLOWS]),
                          sorted('.github/workflows/' + path.name for path in (ROOT / '.github/workflows').iterdir()))
 
     def test_image_scope_reports_changed_paths_and_fails_closed_without_comparison(self):

@@ -1,0 +1,12 @@
+{
+  "identifier": "org.reframed.petz",
+  "productName": "Petz 5 Reframed",
+  "mainBinaryName": "petz-reframed",
+  "bundle": {
+    "icon": [
+      "../web/icons/icon-512.png",
+      "../web/icons/favicon.ico",
+      "icons/petz.icns"
+    ]
+  }
+}
