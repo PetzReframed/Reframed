@@ -1,6 +1,6 @@
 """One Escape closes each native popup on the production page, with real input.
 
-Imports the saved test male cat (a read-only copy of the installed file), starts
+Imports the test male cat built for the run (tests/petz/built_pets.py), starts
 through the original Intro and presses Escape once on:
 1. the Adoption Center's Go To (Sprite_Adpt 4dd770 -> PickArea 4cec20, TrackPopupMenu);
 2. the Adoption Center's Pick A Pet breed popup (Sprite_Adpt 4dddc0, 407cc0);
@@ -34,8 +34,12 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
-from tests.petz.check_browser_native_goto import SAVED_PET, AREA, SNAPSHOT, arrive, press
+from tests.petz.check_browser_native_goto import built_cat, AREA, SNAPSHOT, arrive, press
 from tests.petz.check_browser_native_menu_look import SHOWN, CASE_SLOT, ADOPTION_SLOT
+from tests.petz.native_case_admission_browser import CAT_ID
+from tests.petz.built_pets import names
+from pathlib import Path
+CAT_FILE = None  # the file of the cat built for the run (tests/petz/built_pets.py); main() builds it under --out
 
 PROFILE = '[data-native-dialog-id="183"]'
 OUT_SLOTS = "R=>{const s=R.owners.world.global66ab54.execution;return[s.field3d98.fieldc?.execution?.field3694??null,s.field3da8.fieldc?.execution?.field3694??null];}"
@@ -68,7 +72,7 @@ def run(browser, origin, runtime):
                 page.wait_for_timeout(50)
             raise AssertionError('Timed out waiting for ' + expression)
         tick = lambda: page.evaluate(SNAPSHOT)['tick']
-        page.locator('input[type=file]').set_input_files(SAVED_PET)
+        page.locator('input[type=file]').set_input_files(CAT_FILE)
         page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=60000)
         page.get_by_role('button', name='Run', exact=True).click()
         seen, until = [], time.monotonic() + 300
@@ -166,12 +170,13 @@ def run(browser, origin, runtime):
         out['goToKeys'] = keys; print(json.dumps({'goToKeys': keys}), flush=True)
         assert keys['open'] and keys['closedByEnter'] and keys['area'] == 'Family Room' and not keys['leaks'] and not keys['gameKeys'], keys
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 5)
-        # Take the cat out of the Case (Pick A Pet row 3004), then open his Petz Profile from his slot's species icon.
-        # With the keyboard of 407cc0's window procedure 408510.
+        # Take the cat out of the Case (its Pick A Pet row is its registry ID), then open his Petz Profile from his slot's
+        # species icon. With the keyboard of 407cc0's window procedure 408510.
+        cat_id = native(page, CAT_ID, names()['maleCat'])
         slot = native(page, CASE_SLOT); press(page, poll, tick, 'global66ab54', 0x3c74 + slot * 16); shown_away(custom)
         pets = page.evaluate(ROWS, custom); picked = {'rows': [p[1] for p in pets], 'litAtOpen': page.evaluate(LIT, custom)}
-        assert picked['litAtOpen'] is None and '3004' in picked['rows'], picked
-        cat = picked['rows'].index('3004')
+        assert picked['litAtOpen'] is None and str(cat_id) in picked['rows'], picked
+        cat = picked['rows'].index(str(cat_id))
         lit_after(custom, 'ArrowUp', pets[-1]); lit_after(custom, 'ArrowDown', pets[0])
         for _ in range(cat): page.keyboard.press('ArrowDown')
         for key in ('Shift', 'Home', 'KeyQ', 'ArrowRight'): lit_after(custom, key, pets[cat])
@@ -179,11 +184,11 @@ def run(browser, origin, runtime):
         out['pickAPetKeys'] = picked; print(json.dumps({'pickAPetKeys': picked}), flush=True)
         assert picked['open'] and not picked['leaks'] and not picked['gameKeys'], picked
         until = time.monotonic() + 120
-        while 3004 not in native(page, OUT_SLOTS):
+        while cat_id not in native(page, OUT_SLOTS):
             if time.monotonic() > until: raise AssertionError({'slots': native(page, OUT_SLOTS)})
             page.wait_for_timeout(200)
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 40)
-        out_slot = native(page, OUT_SLOTS).index(3004)
+        out_slot = native(page, OUT_SLOTS).index(cat_id)
         press(page, poll, tick, 'global66ab54', 0x3cf4 + 16 * out_slot); page.locator(PROFILE).wait_for(state='visible', timeout=60000)
         tree = page.locator(f'{PROFILE} [data-native-control-id="1187"]')
         for fast in (True, False):
@@ -212,7 +217,10 @@ def run(browser, origin, runtime):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
+    parser.add_argument('--out', type=Path, default=Path(__file__).resolve().parents[2] / 'local' / 'popup-escape', help='folder for the cat built for the run')
     args = parser.parse_args()
+    global CAT_FILE
+    CAT_FILE = built_cat(args.out)
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
 
     class Handler(base):

@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.request import urlopen
 from playwright.sync_api import sync_playwright
 from tests.petz import check_browser_native_wild_west_populated as base
+from tests.petz.check_browser_native_goto import built_cat
 
 INSTALL_OBSERVER=r"""async(R,C,G)=>{const{world:w,heap:h}=R.owners;
  const{createNativeDownloadLoading}=await import('/petz/native-download-loading.js');
@@ -38,8 +39,8 @@ def run(browser,origin,runtime,visits,arrivals,updates):
     try:
         page,errors,poll,tick=base.start(context,origin,runtime)
         assert ('worker' if base.application_worker(page) else 'main')==runtime
-        original=Path(base.SAVED_PET).read_bytes()
-        page.locator('input[type=file]').set_input_files({'name':'Pouncer.pet','mimeType':'application/octet-stream','buffer':original})
+        original=Path(base.CAT_FILE).read_bytes()
+        page.locator('input[type=file]').set_input_files({'name':Path(base.CAT_FILE).name,'mimeType':'application/octet-stream','buffer':original})
         page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
         empty_closed=base.close(page,poll);assert not errors,errors;page.close()
         page,errors,_,tick=base.start(context,origin,runtime)
@@ -109,9 +110,10 @@ def run(browser,origin,runtime,visits,arrivals,updates):
 
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--bundle',type=Path,help='a prepared bundle folder; default: the shared bundle once it carries the candidate');parser.add_argument('--visits',type=int,default=16);parser.add_argument('--arrivals',type=int,default=12);parser.add_argument('--updates',type=int,default=600);args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--bundle',type=Path,help='a prepared bundle folder; default: the shared bundle once it carries the candidate');parser.add_argument('--visits',type=int,default=16);parser.add_argument('--arrivals',type=int,default=12);parser.add_argument('--updates',type=int,default=600);parser.add_argument('--out',type=Path,default=Path(__file__).resolve().parents[2]/'local'/'wild-west-gifts',help='folder for the cat built for the run');args=parser.parse_args()
     if not(1<=args.visits<=16 and 1<=args.arrivals<=12 and 100<=args.updates<=600):parser.error('Caps:16 visits,12 arrivals,600 updates per visit')
-    sources=[base.ORIGINAL,base.ORIGINAL.parent/'Resource/Area/Wild West.env',Path(base.SAVED_PET)];before={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
+    base.CAT_FILE=built_cat(args.out)  # the cat built for the run, which the populated check's helpers import
+    sources=[base.ORIGINAL,base.ORIGINAL.parent/'Resource/Area/Wild West.env',Path(base.CAT_FILE)];before={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
     args.bundle,overlays=(args.bundle,base.module_overlays()) if args.bundle else base.served();handler=base.handler_for(base.load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=args.bundle)
     class Handler(handler):
         def log_message(self,*args):pass

@@ -14,7 +14,7 @@ import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js
 import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
 import {createBrowserPalettePlatform,installBrowserPalettePlatform} from '../../web/shared/browser-palette-platform.js';
 import {createNativePaletteGlobals,createNativePaletteState,NATIVE_PALETTE_SOURCE} from '../../web/petz/native-palette-state.js';
-// Two stored copies of one saved test pet (same pet ID, different file names).
+// Two stored copies of one test pet (same pet ID, different file names).
 // Startup loading 4d93d0 gives the later copy a new ID (4d985a) and saves it with
 // SaveAnAdoptedPet 4d9d20 (call4d98b3) through the production pet persistence.
 // The pet is the test male cat; its copy is the same file under the cat's name and "Copy".

@@ -9,6 +9,7 @@ import {createBrowserPictureGallery,browserPictureGalleryName,browserPictureFram
 import {browserPngToBmp} from '../../web/shared/browser-picture-png.js';
 import {encodePhotoPng,encodePhotoGif} from '../../web/shared/browser-photo-encoding.js';
 import {createBrowserApplicationMenuPlatform,BROWSER_PICTURE_GALLERY_COMMAND,browserPictureGalleryKeys,BROWSER_LOCAL_FILES_COMMAND} from '../../web/shared/browser-application-menu-platform.js';
+import {TEST_PETS} from './test-pets.js';
 // The Picture Gallery's data (browser-picture-gallery.js) over the real frame picture and photo stores on a small
 // in-memory IndexedDB, a keeper that packs on the calling thread, and the File menu's row. The window, the game's side
 // and real IndexedDB are tests/petz/check_browser_picture_gallery.py's. Every picture is made here.
@@ -74,10 +75,11 @@ test('download names contain only the export extension, with numbered collisions
 test('multiword gallery search and name sorting read each eligible photo title once',()=>{
  let reads=0;
  const photo=(key,label,time)=>({kind:'photo',key,time,get label(){reads++;return label;}});
- const items=[photo('a','Rover Portrait 10.png',7),photo('b','Rover Portrait 2.jxl',4),
-  photo('c','ROVER portrait 2.bmp',6),photo('d','Rover sleeping',1),
+ const pet=TEST_PETS.maleDog.name; //photos titled after the pet in them
+ const items=[photo('a',`${pet} Portrait 10.png`,7),photo('b',`${pet} Portrait 2.jxl`,4),
+  photo('c',`${pet.toUpperCase()} portrait 2.bmp`,6),photo('d',`${pet} sleeping`,1),
   {kind:'frame',get label(){assert.fail('a filtered-out item must not be read');}}];
- const names=browserPictureGalleryView(items,{show:'photos',search:'rover portrait',sort:'name'});
+ const names=browserPictureGalleryView(items,{show:'photos',search:`${pet.toLowerCase()} portrait`,sort:'name'});
  assert.deepEqual(names.map(row=>row.key),['c','b','a'],'numeric name order with newest first on ties');
  assert.equal(reads,4);
  reads=0;

@@ -13,7 +13,12 @@ class HeldHoopObserver(unittest.TestCase):
             self.assertFalse(within_budget(updates,seconds),(updates,seconds))
         _,generated,_=build_run()
         self.assertLess(generated.index("decision={'updates':"),generated.index("if not within_budget(decision"))
-        self.assertLess(generated.index("if not within_budget(decision"),generated.index("if lost:reason="))
+        # The budget first, then a pass or the game's end, and only then a hoop gone from the hand; the trace is read
+        # before the game, so a hoop the pass removed is a pass in the game read.
+        self.assertLess(generated.index("r=trace();s=read()"),generated.index("if not within_budget(decision"))
+        self.assertLess(generated.index("if not within_budget(decision"),generated.index("if transition(s):reason='game-transition';break"))
+        self.assertLess(generated.index("if transition(s):reason='game-transition';break"),generated.index("if lost or not r['hoop'] or not r['hoop']['held']:"))
+        self.assertIn("if transition(read()):return False",generated)
         self.assertIn("decision=hoop_proof['decision'];assert within_budget",generated)
         names={p.name for p in imported_test_helpers()}
         self.assertTrue({'check_browser_native_obstacle_course.py','check_browser_native_options.py',
@@ -28,7 +33,7 @@ class HeldHoopObserver(unittest.TestCase):
         run,generated,install=build_run()
         self.assertTrue(callable(run))
         self.assertIn("'hoop':help_hoop",generated)
-        self.assertIn("reason='cursor-ownership-lost';break",generated)
+        self.assertIn("else 'cursor-ownership-lost';break",generated)
         self.assertNotIn('grabs+=',generated)
         self.assertIn('assert won',generated)
         self.assertEqual(BUDGET,{'updates':3600,'wallSeconds':600})

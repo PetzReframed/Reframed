@@ -12,8 +12,9 @@
 //
 // A spec is buildNativePet's (tests/petz/native-built-pet-fixture.js): {name, species, breed, sex, age, lnzSeed,
 // pigsBunnies, ...}; without age, a pet keeps the 12 Adopt Now gives. Python checks ask
-// tests/petz/build-test-pets.mjs for pets by role (tests/petz/built_pets.py). A check that adopts a pet through the
-// game's own Adoption Center types a name of ADOPTION_NAMES below.
+// tests/petz/build-test-pets.mjs for pets by role (tests/petz/built_pets.py). A check that names a pet in the game
+// (an adoption through the game's own Adoption Center, a litter, a rename) types a name of ADOPTION_NAMES below; a
+// test that writes a pet file of an older game itself writes a name of LEGACY_NAMES into it.
 const pet=spec=>Object.freeze(spec);
 export const TEST_PETS=Object.freeze({
  maleCat:pet({name:'Silvek',species:'cat',breed:'B+W Shorthair',sex:'male',age:33}),
@@ -43,7 +44,13 @@ export const TEST_PETS=Object.freeze({
  newPig:pet({name:'Truvka',species:'dog',breed:'Pig',sex:'female',pigsBunnies:true}),
  newBunny:pet({name:'Klozva',species:'cat',breed:'Bunny',sex:'male',pigsBunnies:true}),
 });
-// The names a test gives a pet the game itself makes: a check adopting through the game's own Adoption Center types
-// one into the naming dialog, a unit test gives one to a pet row of its own. The game chooses breed, sex and look, so
-// the role is only the order: a test with several pets names them in this order, which is also their name order.
+// The names a test gives a pet itself: a check adopting through the game's own Adoption Center types one into the
+// naming dialog, a check naming a litter types them into the birth certificate (dialog 188), a check renaming a pet
+// types one into the Rename dialog (160), a unit test gives one to a pet row of its own. The pet is not one of the
+// table's, so the role is only the order: a test with several such pets names them in this order, which is also their
+// name order.
 export const ADOPTION_NAMES=Object.freeze({adopted:'Bemrix',secondAdopted:'Fazrel',thirdAdopted:'Gimbro',fourthAdopted:'Hesvan'});
+// The names a test writes itself into a pet file of an older game, which that game's import gives the pet: a Petz II
+// save (petzII, secondPetzII), a Catz 1.0 cat (catz1, secondCatz1, thirdCatz1) and a Dogz 1.0 dog (dogz1). A Petz 3 or
+// Petz 4 pet is not written by hand: it is a role of TEST_PETS built in Petz 4's form (build-test-pets.mjs, petz4).
+export const LEGACY_NAMES=Object.freeze({petzII:'Ombrel',secondPetzII:'Tazmol',catz1:'Nubrik',secondCatz1:'Vosket',thirdCatz1:'Ruxani',dogz1:'Jorvex'});

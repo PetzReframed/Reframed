@@ -1,13 +1,14 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction as observe} from './native-player-interaction-fixture.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
+import {createNativeShellMessageWindow} from './native-saved-pet-world-runner.js';
 import {verifyNativeLivePetSave} from './native-live-pet-save-fixture.js';
 import {sprayRig} from './native-spray-fixture.js';
 import {inspectPetState} from '../../web/petz/pet-save.js';
 import {createNativePetPeerRelationshipUpdate} from '../../web/petz/native-pet-peer-relationship-update.js';
 
 // The Flea Spray, Perfume Spray and Love Potion bottles, observed through real
-// mouse input on the saved test pets. Each bottle module's LoadInfo is
+// mouse input on the built test pets. Each bottle module's LoadInfo is
 // registered as a downloaded toy; the bottle is placed in the Family Room by
 // name (Host toy initialization), picked up with a press and released over the
 // open Case, whose Host +14 (4e2560) remembers it as a new row. Pressing that
@@ -17,7 +18,7 @@ import {createNativePetPeerRelationshipUpdate} from '../../web/petz/native-pet-p
 // follow petz/formats/save-formats.md: 3 sickness, 5 fleas, 6 breeding drive, 8 age.
 const tag=t=>[...t].reduce((v,c)=>(v<<8)|c.charCodeAt(0),0);
 // The session launches one day after the saved one, so native launch-day aging
-// matures the saved test male cat (age 27 -> 33); Pet+48c requires 30.
+// matured the saved male cat the test read before (age 27 -> 33); Pet+48c requires 30.
 const LAUNCH_DAY={currentMilliseconds:new Date(2026,9,26,12).getTime(),previousMilliseconds:new Date(2026,9,25,12).getTime()};
 
 // VeterinaryHistory (PetzInfo +5bb78): the values recorded under a tag.
@@ -46,7 +47,7 @@ test('original writable male cat is sprayed with the Flea Spray Bottle from the 
   assert.deepEqual([rig.mist.execution.field3c70,rig.mist.execution.field3c74],[-25,-25],'mist offsets from the module +2e4');
   createNativePetPeerRelationshipUpdate(world).child(actor,actor.execution.field0,0x730,actor,5,60);assert.equal(rig.brain(actor,5),60);
   const fleas=history(heap,info,'MFLE').length;
-  // On the 2026-11-01 pin the first mist misses the saved test male cat (Event 13); later rounds re-aim.
+  // With the saved male cat the test read before, the first mist missed (Event 13); later rounds re-aim.
   rig.spray('flea',()=>rig.hits().length>0,6);
   const hit=rig.hits()[0];context.diagnostic(report(rig,actor,{mfle:history(heap,info,'MFLE')}));
   assert.ok(hit,'the mist pushes Event 14 (bottle, cursor) on the cat');
@@ -80,7 +81,9 @@ test('original writable male cat, matured by launch-day aging, is sprayed with t
 // Love Potion: the bottle's adjective 17 (65..99) runs Pet+7a0 as the perfume does, on
 // the cat and on the mature companion beside it. The mist's own update (100012f0) adds the
 // romance step after each hit: a 40% roll on the mist, then learning the first other pet
-// (+764) and a 35% roll for Pet+59c(peer, 1). Two sprays are observed.
+// (+764) and a 35% roll for Pet+59c(peer, 1). Two sprays are observed. The launch ages the
+// female cat to 51: her first update earns the Happy Pet Certificate, whose notice goes to
+// the game's window.
 test('original writable male cat is sprayed with the Love Potion beside the female cat and keeps the raised breeding drive',context=>observe(context,async owners=>{
  const {actor,companionActor}=owners,rig=await sprayRig(owners,'Love Potion Bottle');
  try{
@@ -100,4 +103,4 @@ test('original writable male cat is sprayed with the Love Potion beside the fema
   assert.ok(rig.draws.length>=pushed,'each hit rolls the romance chance');
   const state=saved(owners,rig);assert.ok(state[6]>=bias,'the saved breeding drive keeps the raise');
  }finally{rig.restore();}
-},{launchDay:LAUNCH_DAY,familyMode:2,companionPet:BUILT_PETS.femaleCat}));
+},{launchDay:LAUNCH_DAY,familyMode:2,companionPet:BUILT_PETS.femaleCat,createWindowHandle:createNativeShellMessageWindow}));

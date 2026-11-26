@@ -10,7 +10,7 @@ whose colour table the browser never fills (in the original it is the game
 palette 662cd8 itself), so every picture had a black background and the
 newborn's whole black box covered the mother.
 
-The saved test pair (female and male cat) is imported and admitted through the
+The built test pair (female and male cat) is imported and admitted through the
 page; the cheat service makes the female pregnant, Cheat Options finish the pregnancy, and the
 resumed game delivers the litter in the Nursery. The check requires every live
 picture (each newborn's from the child factory, the parents') to have the
@@ -28,7 +28,7 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import menu
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel, press
-from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.built_pets import names, pet_files_named, newborn_names
 from tests.petz.native_application_context import native, application_worker, pair_cheat
 
 ROOT = Path(__file__).parents[2]
@@ -111,9 +111,9 @@ def start(context, origin, runtime, timeout=900):
 
 
 def run(browser, origin, runtime):
-    female, male = 'Jeep', 'Pouncer'
+    female, male = (names()['femaleCat']), (names()['maleCat'])
     OUT.mkdir(parents=True, exist_ok=True)
-    originals = {n: fixture_pet_path(n).read_bytes() for n in (female, male)}
+    originals = {n: pet_files_named('femaleCat', 'maleCat')[n].read_bytes() for n in (female, male)}
     context = browser.new_context(viewport={'width': 1200, 'height': 900}); result = {'runtime': runtime}
     errors = []; page = None; named = []
     try:
@@ -126,7 +126,7 @@ def run(browser, origin, runtime):
             if identity == '188':
                 for i, key in enumerate(('1197', '1393', '1394', '1395')):
                     field = node.locator(f'[data-native-control-id="{key}"]')
-                    if field.count() and field.is_enabled(): field.fill(f'Kit{i+1}')
+                    if field.count() and field.is_enabled(): field.fill(newborn_names()[i])
                 node.locator('[data-native-control-id="1198"]').fill('Family'); node.locator('[data-native-control-id="1"]').click(); named.append(True)
             elif identity in ('2006', '2007'):
                 for key in ('10001', '10002'):
@@ -262,7 +262,7 @@ def run(browser, origin, runtime):
         result['casePopupReloaded'] = case_popup('case-popup-mother-reloaded')
         assert not errors, errors
         close_game()
-        for name, data in originals.items(): assert fixture_pet_path(name).read_bytes() == data, 'Original installation file changed'
+        for name, data in originals.items(): assert pet_files_named('femaleCat', 'maleCat')[name].read_bytes() == data, 'A built pet file changed'
         print(json.dumps({'stage': 'pet-portrait-accepted', 'result': result}), flush=True); return result
     except Exception:
         try:

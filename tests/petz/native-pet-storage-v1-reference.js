@@ -1,5 +1,7 @@
-import {openBrowserFileLibrary} from './browser-file-library.js';
-import {inspectPetAppearance} from './pet-save.js';
+// The first version of the native pet storage, kept as it was; only its two imports name the library's present place
+// (web/petz), since the page serves this file at its root (check_browser_native_pet_retention.py).
+import {openBrowserFileLibrary} from '/petz/browser-file-library.js';
+import {inspectPetAppearance} from '/petz/pet-save.js';
 // Immutable, SHA-verified native PET bytes live in the existing file library.
 // Native-owned blob storage is separate from the prototype library, whose
 // explicit Delete action must not invalidate active native filename heads.

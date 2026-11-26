@@ -3,18 +3,17 @@
 import hashlib
 import re
 import struct
-from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))  # the repository: tests.petz.built_pets
+from tests.petz.built_pets import sample_pets
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 
 ROOT = "http://127.0.0.1:8000"
-SAMPLES = Path(__file__).resolve().parents[2] / "local" / "pet-samples"
-HASHES = {
-    "Chip.pet": "1f9a310921376c8a1a8af9a3ae7854ef5c0eb2939eef74b7ba37a466cc659c7c",
-    "Jester.pet": "e63e34851314ba94440cc7deadc978d2791e41d37643e409f6824c25eb4a31fc",
-}
-LNZ_SEEDS = {"Chip.pet": 4361, "Jester.pet": 29423}
+# The development server's sample pets (server/shared/server.py PET_SAMPLES), a dog and a cat built through the
+# port's adoption (tests/petz/built_pets.py sample_pets); their digests guard them against a write.
+PETS = sample_pets()
+HASHES = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in PETS.items()}
 
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="msedge", headless=True)
@@ -32,9 +31,9 @@ with sync_playwright() as p:
     print(results.splitlines()[-1])
     page.evaluate("() => localStorage.setItem('petz-online.original-copy.v1', 'unchanged')")
     for name, digest in HASHES.items():
-        path = SAMPLES / name
+        path = PETS[name]
         source = path.read_bytes()
-        assert hashlib.sha256(source).hexdigest() == digest, f"{name} is not the expected private fixture"
+        assert hashlib.sha256(source).hexdigest() == digest, f"{name} is not the sample just built"
         result = page.evaluate("""async values => {
             const {inspectPetAssociations, patchPetLnz} = await import('/petz/pet-save.js');
             const bytes = new Uint8Array(values), original = bytes.slice();
@@ -63,7 +62,7 @@ with sync_playwright() as p:
             return {noop: Array.from(noop), edited: Array.from(edited), storedSeed: inspection.lnzVariationSeed,
                 patches: patches.map(patch => ({offset: patch.offset, value: patch.after[0]}))};
         }""", list(source))
-        assert result["storedSeed"] == struct.unpack_from("<I", source, 895)[0] == LNZ_SEEDS[name]
+        assert result["storedSeed"] == struct.unpack_from("<I", source, 895)[0]
         assert bytes(result["noop"]) == source
         expected = bytearray(source)
         for patch in result["patches"]:
@@ -81,11 +80,11 @@ with sync_playwright() as p:
         seed_label = page.get_by_text("Stored LNZ variation seed", exact=True)
         expect(seed_label).to_have_count(0)
         page.locator("#pet-state-mode").check()
-        expect(seed_label.locator("xpath=following-sibling::dd[1]")).to_have_text(str(LNZ_SEEDS[name]))
+        expect(seed_label.locator("xpath=following-sibling::dd[1]")).to_have_text(str(struct.unpack_from("<I", source, 895)[0]))
         expect(page.locator("#status")).to_contain_text("payload checksum remains unverified")
         page.locator("#pet-appearance-mode").check()
         expect(page.locator("#status")).to_contain_text("payload checksums matched")
-        expect(seed_label.locator("xpath=following-sibling::dd[1]")).to_have_text(str(LNZ_SEEDS[name]))
+        expect(seed_label.locator("xpath=following-sibling::dd[1]")).to_have_text(str(struct.unpack_from("<I", source, 895)[0]))
         page.locator("#pet-appearance-mode").uncheck()
         page.locator("#pet-state-mode").uncheck()
         expect(page.locator("#status")).to_contain_text("payload has not been inspected")

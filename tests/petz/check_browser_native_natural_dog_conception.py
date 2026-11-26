@@ -1,4 +1,10 @@
-"""One natural dog conception, public Save Petz and fresh native readback. No clock/source overrides."""
+"""One natural dog conception, public Save Petz and fresh native readback. No clock/source overrides.
+
+The dogs are a pair that has lived together: the male and the female dog built through the port's adoption and saved
+after 2,000 updates in one Family Room (native_natural_dog_workflow.built_inputs), as a player's pair has. Newly built
+dogs that had never met did not court within the first window (no Mate goal in 12,000 updates), and the pair that had
+lived together did not either, so the window is now 36,000 updates / 2,100 seconds (native_natural_dog_workflow
+WINDOW_UPDATES, WINDOW_SECONDS) and the watchdog 300 seconds longer. When it stops, the console line gives the reason."""
 import sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
@@ -13,24 +19,28 @@ from tests.petz.check_browser_native_options import open_general,DIALOG,menu
 from tests.petz.check_browser_native_goto import AREA,travel
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_pig_environment import strict_close
-from tests.petz.native_application_context import native,application_worker
+from tests.petz.native_application_context import native,application_worker,answer_certificates
 from tests.petz.native_manual_save import save_petz
-from tests.petz.native_natural_dog_workflow import INPUTS,FAMILY,ACTORS,Incomplete,pinned_inputs,admit_pair_member,observe
+from tests.petz.native_natural_dog_workflow import FAMILY,ACTORS,Incomplete,built_inputs,admit_pair_member,observe,WINDOW_SECONDS
+from tests.petz.built_pets import names
 from tests.petz.native_natural_dog_observer_source import source
 LOCAL=Path(__file__).resolve().parent
+# The watched child gets the observation window and 300 seconds for start-up, admission, save and readback.
+WATCHDOG_SECONDS=WINDOW_SECONDS+300
 
 def assert_pregnancy(rows,initial):
- by={r['name']:r for r in rows};mother=by['Lass'];father=by['Chip'];original={r['name']:r for r in initial}
+ female,male=names()['femaleDog'],names()['maleDog']
+ by={r['name']:r for r in rows};mother=by[female];father=by[male];original={r['name']:r for r in initial}
  assert mother['pregnant'] and 1<=mother['offspringCount']<=4,mother
  assert mother['conceptionTime']>0 and all(mother['offspringLnz'][:mother['offspringCount']]),mother
- for name in ['Chip','Lass']:assert by[name]['guid']==original[name]['guid'],name
- assert mother['pregnancyMother']=={'name':'Lass','guid':original['Lass']['guid']}
- assert mother['pregnancyFather']=={'name':'Chip','guid':original['Chip']['guid']}
+ for name in [male,female]:assert by[name]['guid']==original[name]['guid'],name
+ assert mother['pregnancyMother']=={'name':female,'guid':original[female]['guid']}
+ assert mother['pregnancyFather']=={'name':male,'guid':original[male]['guid']}
  assert not father['pregnant']
  return {k:mother[k] for k in ['guid','pregnant','offspringCount','conceptionTime','pregnancyMother','pregnancyFather','offspringLnz']}
 
 def child(args):
- out=args.out;inputs=pinned_inputs();served=source().encode('utf8');files=sorted(set([*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('web').rglob('*.json'),*ROOT.joinpath('web').rglob('*.wasm'),*ROOT.joinpath('tests').glob('*.py'),*ROOT.joinpath('tests').glob('*.js'),*ROOT.joinpath('tests').glob('*.mjs'),*ROOT.joinpath('server').rglob('*.py'),*[LOCAL/'check_browser_native_natural_dog_conception.py',LOCAL/'native_natural_dog_workflow.py',LOCAL/'native_natural_dog_observer_source.py',LOCAL/'test_browser_native_natural_dog_conception.py'],*[Path(x['path'])for x in inputs.values()]]))
+ out=args.out;inputs=built_inputs(out);female,male=names()['femaleDog'],names()['maleDog'];served=source().encode('utf8');files=sorted(set([*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('web').rglob('*.json'),*ROOT.joinpath('web').rglob('*.wasm'),*ROOT.joinpath('tests').glob('*.py'),*ROOT.joinpath('tests').glob('*.js'),*ROOT.joinpath('tests').glob('*.mjs'),*ROOT.joinpath('server').rglob('*.py'),*[LOCAL/'check_browser_native_natural_dog_conception.py',LOCAL/'native_natural_dog_workflow.py',LOCAL/'native_natural_dog_observer_source.py',LOCAL/'test_browser_native_natural_dog_conception.py'],*[Path(x['path'])for x in inputs.values()]]))
  hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
  proof={'before':hashes(),'observerSha256':hashlib.sha256(served).hexdigest()};e={'status':'running','scope':__doc__,'runtime':args.runtime,'inputs':inputs,'trace':[]};page=poll=context=browser=None
  def save(stage):
@@ -65,10 +75,12 @@ def child(args):
       if any(f['name']==name+'.pet'for f in heads):break
       page.wait_for_timeout(50)
      else:raise AssertionError('Imported PET was not committed')
-    e['imported']=page.evaluate(HEADS);assert {f['name'] for f in e['imported']}=={'Chip.pet','Lass.pet'}
-    for f in e['imported']:assert f['id']==inputs[f['name'][:-4]]['sha256'],'Imported content hash differs from pinned original'
+    e['imported']=page.evaluate(HEADS);assert {f['name'] for f in e['imported']}=={n+'.pet' for n in inputs}
+    for f in e['imported']:assert f['id']==inputs[f['name'][:-4]]['sha256'],'Imported content hash differs from the built file'
     e['importClose']=close_game(page,poll);strict_close(e['importClose']);page.close();page=None
     page,errors,poll,tick=activated_start(context,origin,args.runtime);assert bool(application_worker(page))==(args.runtime=='worker')
+    # A dog the game brings out at start-up earns the Happy Pet Certificate at once (both are 51): answered first.
+    e['startCertificates']=answer_certificates(page,2000)
     shell=SimpleNamespace(page=page);e['autosaveDisabled']=public_autosave(shell,False)
     if native(page,AREA)!='Adoption Center':travel(page,poll,tick,'global66ab54',0x3ca4,'Adoption Center')
     travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
@@ -76,19 +88,19 @@ def child(args):
     if door.get_attribute('aria-checked')!='true':door.click()
     page.locator(DIALOG+' [data-native-control-id="1"]').click();page.locator(DIALOG).wait_for(state='detached')
     assert native(page,ACTORS)['doorLocked']
-    for pet_id,_ in INPUTS.values():admit_pair_member(page,poll,tick,pet_id,record)
+    for entry in inputs.values():admit_pair_member(page,poll,tick,entry['id'],record)
     family=lambda:native(page,'(R,C)=>C.inspectFamily(R)',fixtures=FAMILY)
     initial=family();e['initial']=initial
-    assert {r['name'] for r in initial['rows']}==set(INPUTS)
+    assert {r['name'] for r in initial['rows']}==set(inputs)
     originals={r['name']:r for r in initial['rows']}
-    assert originals['Chip']['sex']==0 and originals['Lass']['sex']==1
-    assert originals['Chip']['guid']!=originals['Lass']['guid']
+    assert originals[male]['sex']==0 and originals[female]['sex']==1
+    assert originals[male]['guid']!=originals[female]['guid']
     assert all(r['age']>=30 and not r['pregnant'] and not r['dependent']for r in initial['rows'])
     t=native(page,ACTORS)['transform'];page.mouse.move(t['left']+t['width']//2*t['sx'],t['top']+40*t['sy']);save('natural-window-start')
     def check():
      state=page.evaluate('()=>entryModule.applicationSession.snapshot()')
      if state.get('error')or state['phase']=='failed'or errors:raise RuntimeError({'session':state,'errors':errors})
-    e['conception']=observe(page,check,family,record);assert_pregnancy(e['conception']['family']['rows'],initial['rows'])
+    e['conception']=observe(page,check,family,record,[v['id'] for v in inputs.values()],female);assert_pregnancy(e['conception']['family']['rows'],initial['rows'])
     # Pause through the public Debug button to freeze the ordinary save/readback checkpoint.
     menu(page,'^Debug Options');panel=page.locator('[data-browser-options=debug]');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close window',exact=True).click()
     poll("()=>entryModule.applicationSession.snapshot().application.loop.running===false",timeout=10)
@@ -103,7 +115,7 @@ def child(args):
     e['beforeManualSave']=page.evaluate(HEADS);save_petz(page)
     poll("()=>[...document.querySelectorAll('[role=status]')].some(n=>/^Saved [0-9]+ pets? in this browser\\.$/.test(n.textContent))",timeout=30)
     e['committed']=page.evaluate(HEADS);before={f['name']:f for f in e['imported']};after={f['name']:f for f in e['committed']};assert set(after)==set(before)
-    assert after['Lass.pet']['id']!=before['Lass.pet']['id'],'Pregnancy must change original saved content'
+    assert after[female+'.pet']['id']!=before[female+'.pet']['id'],'Pregnancy must change the imported saved content'
     e['readback']=native(page,'(R,C)=>C.durableFamily(R)',fixtures=FAMILY);signature=assert_pregnancy([f['pet'] for f in e['readback']],initial['rows'])
     assert signature==assert_pregnancy(e['conception']['family']['rows'],initial['rows'])
     page.screenshot(path=str(out/'saved-conception.png'));save('public-save-fresh-native-readback')
@@ -113,8 +125,8 @@ def child(args):
     assert assert_pregnancy(e['freshRuntime']['rows'],initial['rows'])==signature
     e['freshReadback']=native(page,'(R,C)=>C.durableFamily(R)',fixtures=FAMILY);assert assert_pregnancy([f['pet']for f in e['freshReadback']],initial['rows'])==signature
     assert not errors,errors;e['status']='passed';save('fresh-runtime-pregnancy-restored')
-   except Incomplete as error:e.update(status='incomplete',reason=str(error));save('incomplete')
-   except BaseException as error:e.update(status='failed',error=repr(error),traceback=traceback.format_exc());save('failed')
+   except Incomplete as error:e.update(status='incomplete',reason=str(error));save('incomplete');print(json.dumps({'stage':'incomplete','reason':str(error)}),flush=True)
+   except BaseException as error:e.update(status='failed',error=repr(error),traceback=traceback.format_exc());save('failed');print(json.dumps({'stage':'failed','error':repr(error)}),flush=True)
    finally:
     if page is None and context:
      remaining=[p for p in context.pages if not p.is_closed()]
@@ -148,10 +160,15 @@ def child(args):
 if __name__=='__main__':
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True);p.add_argument('--runtime',choices=['main','worker'],default='worker');p.add_argument('--child',action='store_true');a=p.parse_args();a.out=a.out.resolve()
  if a.child:raise SystemExit(child(a))
- a.out.mkdir(parents=True,exist_ok=False);started=time.monotonic()
+ a.out.mkdir(parents=True,exist_ok=False);built_inputs(a.out,reuse=False);started=time.monotonic()  # the child takes the build again
  with(a.out/'run.log').open('wb')as log:
   proc=subprocess.Popen([sys.executable,'-X','utf8',str(Path(__file__).resolve()),'--child','--out',str(a.out),'--runtime',a.runtime],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW);timed=False
-  (a.out/'process.json').write_text(json.dumps({'pid':proc.pid,'watchdogSeconds':900}))
-  try:code=proc.wait(timeout=900)
+  (a.out/'process.json').write_text(json.dumps({'pid':proc.pid,'watchdogSeconds':WATCHDOG_SECONDS}))
+  try:code=proc.wait(timeout=WATCHDOG_SECONDS)
   except subprocess.TimeoutExpired:timed=True;subprocess.run(['taskkill','/PID',str(proc.pid),'/T','/F'],capture_output=True);code=proc.wait(timeout=30)
- (a.out/'terminal.json').write_text(json.dumps({'exitCode':code,'timedOut':timed,'seconds':time.monotonic()-started}));raise SystemExit(code)
+ (a.out/'terminal.json').write_text(json.dumps({'exitCode':code,'timedOut':timed,'seconds':time.monotonic()-started}))
+ # Why the child stopped, from its evidence: on the console, not only in run.log.
+ try:evidence=json.loads((a.out/'evidence.json').read_text(encoding='utf8'))
+ except (OSError,ValueError):evidence={}
+ print(json.dumps({'status':evidence.get('status'),'reason':evidence.get('reason'),'error':evidence.get('error'),'exitCode':code,'timedOut':timed}),flush=True)
+ raise SystemExit(code)

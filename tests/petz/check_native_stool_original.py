@@ -24,7 +24,7 @@ def main():
  environment['PYTHONPATH']=os.pathsep.join([str(fixture),str(root),environment.get('PYTHONPATH','')])
  for species in ('cats','dogs') if args.species=='both' else (args.species,):
   environment['PETZ_TOY_SOAK_SPECIES']=species
-  result=subprocess.run([str(node),'--experimental-loader','./tests/petz/fixtures/stool-candidate/loader.mjs','--test',f'--test-name-pattern=toy soak: saved test {species} with stool','tests/petz/native-toy-soak-original.test.mjs'],cwd=root,env=environment)
+  result=subprocess.run([str(node),'--experimental-loader','./tests/petz/fixtures/stool-candidate/loader.mjs','--test',f'--test-name-pattern=toy soak: built test {species} with stool','tests/petz/native-toy-soak-original.test.mjs'],cwd=root,env=environment)
   if result.returncode:return result.returncode
  return 0
 if __name__=='__main__':sys.exit(main())

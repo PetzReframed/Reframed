@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {fixturePetPath} from './native-fixture-pets.js';
-import fs from 'node:fs';
+import {livedInPetBytes,LIVED_IN_PET_REQUIRED} from './native-lived-in-pet-fixture.js';
+import {ADOPTION_NAMES} from './test-pets.js';
 import {createBrowserCrtTime,nativeUnixTime,nativeUnixSeconds} from '../../web/shared/browser-system-time.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
@@ -109,9 +109,27 @@ test('age and elapsed-day gates continue across 2038-01-19',()=>{
  const old=stamp(utc(2038,0,17));assert.deepEqual(normalize(old,utc(2038,0,18,12)),[10,false]);assert.deepEqual(normalize(old,utc(2038,0,20)),[21,true]);assert.ok(((old+DAY)|0)>0&&stamp(utc(2038,0,20))<0);
 });
 
-const pouncer=fixturePetPath('Pouncer');
-test('saved-pet away shift at4d8150 uses the wrapped difference for a pet loaded in 2040',{skip:!fs.existsSync(pouncer)},()=>{
- const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),bytes=new Uint8Array(fs.readFileSync(pouncer)),bodyEnd=Buffer.from(bytes).indexOf(Buffer.from('PFMAGICPETZIII ')),now=stamp(utc(2040,2,2,12));let first=null;
+// A cat that has lived (native-lived-in-pet-fixture.js): its file holds the history the shift moves. Its world's clock
+// starts 123 seconds after 1970, so its save time (PetzInfo +0x48) is that; loaded in 2040 the wrapped clock is then
+// further than 2^31 seconds from it. This test needs a pet saved before 2038 on a real clock, so it sets that time in its
+// own copy (savedAt) and leaves the lived-in world, which other tests share, as it is.
+const SAVED=stamp(utc(2037,11,31));
+// The save with PetzInfo +0x48 set to `seconds`: the base record (4dc3a0) after the 0x330-byte header reads the 17-byte
+// marker, +0x4 (1 byte), +0x8..+0x1c and +0x24, +0x28 (4 each), +0x2c (1) and +0x30..+0x44 (4 each) before +0x48, so
+// +0x48 is at 0x330+75 (native-petz-info-base-reading.js lists the offsets in decimal: 72 is 0x48). The two checksums the
+// save writes are sums of the written bytes (+31e of the PetzInfo record, +31c of the header that holds +31e): they move
+// by the change.
+function savedAt(source,seconds){
+ const bytes=new Uint8Array(source),view=new DataView(bytes.buffer),sum=(at,n)=>bytes.subarray(at,at+n).reduce((a,b)=>a+b,0),at=0x330+75;
+ assert.equal(Buffer.from(bytes.subarray(0x330,0x341)).toString('latin1'),'p.f.magicpetzIII\0');
+ const before=sum(at,4),checksum=sum(0x31e,2);view.setInt32(at,seconds,true);
+ view.setUint16(0x31e,(view.getUint16(0x31e,true)+sum(at,4)-before)&0xffff,true);
+ view.setUint16(0x31c,(view.getUint16(0x31c,true)+sum(0x31e,2)-checksum)&0xffff,true);
+ return bytes;
+}
+test('saved-pet away shift at4d8150 uses the wrapped difference for a pet loaded in 2040',async context=>{
+ const lived=await livedInPetBytes();if(!lived){context.skip(LIVED_IN_PET_REQUIRED);return;}
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),bytes=savedAt(lived,SAVED),bodyEnd=Buffer.from(bytes).indexOf(Buffer.from('PFMAGICPETZIII ')),now=stamp(utc(2040,2,2,12));let first=null;
  const view=(x,o)=>{const b=heap.bytes(x,o,4);return new DataView(b.buffer,b.byteOffset,4);};
  const world={...heap.hostServices,...nativePetSaveInputHostServices,...nativePetSaveOutputHostServices,getNativePetSaveStackBytes:n=>new Uint8Array(n).fill(0xa5),global66a598:null,global66a59c:0,getShell:()=>({field278:2}),nextMilliseconds:()=>performance.now()>>>0,
   nextUnixTime(){if(first===null&&input.position===bodyEnd){const history=heap.readPointer(info,0x5bb78),row=heap.readPointer(heap.readPointer(history,0),0);first={data:heap.readPointer(row,8),saved:view(info,0x48).getInt32(0,true)};first.value=view(first.data,0).getInt32(0,true);}return now;}};
@@ -121,15 +139,17 @@ test('saved-pet away shift at4d8150 uses the wrapped difference for a pet loaded
  const alloc=world.allocateNativePetConstruction,signal=Object.assign(Error('stop before thumbnail'),{nativeCode:1});world.allocateNativePetConstruction=n=>{if(n===8&&input.position===bodyEnd+15)throw signal;return alloc(n);};
  assert.throws(()=>createNativePetSaveDeserialization(world).read(input,header,info,false,new Uint8Array(1),new Uint8Array(1)),e=>e===signal);assert.ok(first);
  // The signed double difference is negative; the wrapped DWORD is the real absence.
- const days=Math.trunc(((now-first.saved)|0)*1.1574074074074073e-5);assert.ok(first.saved>0&&now<0&&now-first.saved<0&&days>1);
+ assert.equal(first.saved,SAVED,'the save time the test set');
+ const days=Math.trunc(((now-first.saved)|0)*1.1574074074074073e-5);assert.ok(first.saved>0&&now<0&&now-first.saved<0&&days>1,JSON.stringify({saved:first.saved,now,days}));
  assert.equal(days,Math.trunc((utc(2040,2,2,12)/1000-first.saved)/DAY));assert.equal(view(first.data,0).getInt32(0,true),(first.value+Math.imul(days-1,DAY))|0);
 });
 
+const PET=ADOPTION_NAMES.adopted; // the name of a pet row of the test's own (tests/petz/test-pets.js)
 test('PET save heads and fstat carry wrapped post-2038 file times',async()=>{
  const ms=utc(2040,2,2,12),seconds=stamp(ms);let request;const mounted=[];
- const persistence=await createBrowserNativePetPersistence({store:{loadFiles:async()=>[],commit:async args=>{request=args;return{key:'pouncer.pet',name:'Pouncer.pet',path:'C:\\Petz\\Adopted Petz\\Pouncer.pet',id:'new',stat:args.stat};}},filesystem:{mountFile:f=>mounted.push(f)},now:()=>ms});
- function* save(){return yield{kind:'write',name:'Pouncer',relativePath:'\\Adopted Petz\\Pouncer.pet',bytes:Uint8Array.of(1)};}
+ const persistence=await createBrowserNativePetPersistence({store:{loadFiles:async()=>[],commit:async args=>{request=args;return{key:PET.toLowerCase()+'.pet',name:PET+'.pet',path:'C:\\Petz\\Adopted Petz\\'+PET+'.pet',id:'new',stat:args.stat};}},filesystem:{mountFile:f=>mounted.push(f)},now:()=>ms});
+ function* save(){return yield{kind:'write',name:PET,relativePath:'\\Adopted Petz\\'+PET+'.pet',bytes:Uint8Array.of(1)};}
  assert.equal(await persistence.save(save()),true);assert.deepEqual(request.stat,{ctime:seconds,mtime:seconds});assert.ok(seconds<0);
- const fsys=createBrowserRuntimeFilesystem({files:[{path:'C:\\Game\\Pouncer.pet',bytes:Uint8Array.of(1),stat:mounted[0].stat}],currentDirectory:'C:\\Game'}),stream=fsys.hostServices.constructNativePetSaveFileInput('C:\\Game\\Pouncer.pet',0x81,0x1a4,1),out=new Uint8Array(36);
+ const fsys=createBrowserRuntimeFilesystem({files:[{path:'C:\\Game\\'+PET+'.pet',bytes:Uint8Array.of(1),stat:mounted[0].stat}],currentDirectory:'C:\\Game'}),stream=fsys.hostServices.constructNativePetSaveFileInput('C:\\Game\\'+PET+'.pet',0x81,0x1a4,1),out=new Uint8Array(36);
  assert.equal(fsys.hostServices.nativePetSaveFstat(stream.fileDescriptor,out),0);const d=new DataView(out.buffer);assert.deepEqual([d.getInt32(28,true),d.getInt32(32,true)],[seconds,seconds]);
 });

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
 import { createNativePetIdentityInfo, NATIVE_EMPTY_IDENTITY_TEXT } from '../../web/petz/native-pet-identity-info.js';
+import { ADOPTION_NAMES } from './test-pets.js';
 function fixture() {
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)});
   const world={...heap.hostServices,nextUnixTime:()=>123};
@@ -22,13 +23,15 @@ test('bootstrap identity composition copies GUID and independently owns ANSI anc
   const f=fixture(),text=f.api.constructText(f.alloc(12)),info=f.api.constructAncestry(f.alloc(52),1,1);
   const guid=Uint8Array.from({length:16},(_,i)=>i);info.field1c.set(guid);
   f.api.adoptText(text,'Player',-1);
-  f.api.setAncestryName(info,'Kitty');f.api.setAncestryBreed(info,'Alley Cat');
+  // The pet's name, then another (tests/petz/test-pets.js ADOPTION_NAMES).
+  const {adopted:FIRST,secondAdopted:SECOND}=ADOPTION_NAMES;
+  f.api.setAncestryName(info,FIRST);f.api.setAncestryBreed(info,'Alley Cat');
   f.api.setAncestryAdopter(info,f.api.getText(text));
   assert.deepEqual([...info.field1c],[...guid]);
   assert.deepEqual([...info.field10],[80,108,97,121,101,114,0]);
   assert.notEqual(info.field10,text.field4);assert.equal(f.heap.readPointer(info,16),info.field10);
-  const old=info.field8;f.api.setAncestryName(info,'Milo');
-  assert.throws(()=>f.heap.bytes(old),/freed/);assert.deepEqual([...info.field8],[77,105,108,111,0]);
+  const old=info.field8;f.api.setAncestryName(info,SECOND);
+  assert.throws(()=>f.heap.bytes(old),/freed/);assert.deepEqual([...info.field8],[...[...SECOND].map(c=>c.charCodeAt(0)),0]);
   f.api.setAncestryAdopter(info,null);assert.equal(info.field10,null);
 });
 test('empty getter causes an owned one-byte ancestry string, not a null substitution',()=>{

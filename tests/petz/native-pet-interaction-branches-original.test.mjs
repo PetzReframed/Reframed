@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction,relationsOf,relationshipBytesOf,PETTING,putOtherPetsAway} from './native-player-interaction-fixture.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
+import {createNativeShellMessageWindow} from './native-saved-pet-world-runner.js';
 import {createNativePettingContact} from '../../web/petz/native-petting-contact.js';
 import {createNativePetState9} from '../../web/petz/native-pet-state9.js';
 import {createNativePetState10} from '../../web/petz/native-pet-state10.js';
@@ -171,8 +172,8 @@ test('a cat sprayed while on a ledge keeps the spray event for State 48 instead 
 // floor), so after clinging it falls and lands (0x85).
 test('StateDropped makes a cat thrown toward a view edge cling to the wall',context=>observePlayerInteraction(context,async owners=>{
  const {world,actor,s,step,rect,shell}=owners,c=carrying(owners),relative=()=>createNativePetRelativePoint(world).relativePoint(actor,{},actor);
- // Carried to y 220: on the 2026-11-01 pin the saved test male cat released from y 300 is
- // not more than half its height above the floor, so it takes no fall action 0x84 (nor 0x85).
+ // Carried to y 220: the saved male cat the test read before, released from y 300, was
+ // not more than half its height above the floor, so it took no fall action 0x84 (nor 0x85).
  const from=c.grab('grab');let point=c.carry('carry',from,{x:320,y:220});
  const facing=c.st10.invoke(actor,s.field0,0x374,actor),left=facing>0,edge=left?shell.field2ac.left:shell.field2b4,move=left?-60:60;
  // Line up so that +318 x plus three times the release move lands on the edge.
@@ -198,8 +199,8 @@ test('StateDropped makes a cat thrown toward a view edge cling to the wall',cont
 // adds goal 45 toward the basket at priority 100.
 test('StateDropped drops a cat released over a Wicker Basket into it (State 17)',context=>observePlayerInteraction(context,async owners=>{
  const {world,actor,s,step,rect}=owners,c=carrying(owners),relative=()=>createNativePetRelativePoint(world).relativePoint(actor,{},actor);
- // The cat is carried 20 pixels inside the raised rectangle: on the 2026-11-01 pin the first
- // update inside it is 2 pixels from its left edge, and the release leaves the pet's +318 outside.
+ // The cat is carried 20 pixels inside the raised rectangle: with the saved male cat the test read
+ // before, the first update inside it was 2 pixels from its left edge, and the release left the pet's +318 outside.
  const basket=await placeToy(owners,'Wicker Basket',{x:450,y:420});
  assert.equal(nativeFamilyRoomToyKind(basket.execution.field0),'bask','a Wicker Basket is placed in the Family Room');
  for(let tick=0;tick<20;tick++)step(`land${tick}`,{x:100,y:100},{});
@@ -328,7 +329,8 @@ test('a dog sprayed while running goal 61 gets emotion 10 and then goal 24',cont
 // pair frame) when its Personality does not know it or has no pair row for it,
 // and a further 35% roll runs Pet +59c(peer, 1) (its automatic frame). The test
 // male cat, matured by launch-day aging, is sprayed beside the test female cat
-// until a hit passes both rolls.
+// until a hit passes both rolls. The same launch ages her to 51: her first
+// update earns the Happy Pet Certificate, whose notice goes to the game's window.
 const LAUNCH_DAY={currentMilliseconds:new Date(2026,9,26,12).getTime(),previousMilliseconds:new Date(2026,9,25,12).getTime()};
 test('the Love Potion romance step runs Pet +59c after its two rolls pass',context=>observePlayerInteraction(context,async owners=>{
  const {actor,companionActor}=owners,rig=await sprayRig(owners,'Love Potion Bottle');
@@ -345,7 +347,7 @@ test('the Love Potion romance step runs Pet +59c after its two rolls pass',conte
   const changed=[...reached.after].filter(([p,v])=>v[0]!==reached.before.get(p)[0]||v[1]!==reached.before.get(p)[1]);
   context.diagnostic(JSON.stringify({mated:changed.map(([p,v])=>[name(p),v.slice(0,2)])}));
  }finally{rig.restore();}
-},{launchDay:LAUNCH_DAY,familyMode:2,companionPet:BUILT_PETS.femaleCat}));
+},{launchDay:LAUNCH_DAY,familyMode:2,companionPet:BUILT_PETS.femaleCat,createWindowHandle:createNativeShellMessageWindow}));
 
 // Which +59c gate the run above stops at: Pet +420 (GetOtherPetSprites 4b8d30)
 // lists the current Area's pets, and the startup fixture's young female Alley
@@ -407,4 +409,4 @@ test('the Love Potion romance passes every Pet +59c gate when the cats are alone
   assert.ok(passed,'one +59c call passes every gate');
   for(const slot of['760','48c','574','578','58c','594','590','598'])assert.ok(passed.steps.some(x=>x.includes(`+${slot}`)),`+${slot} is read`);
  }finally{world.getNativePetPeerRelationshipUpdateStackBytes=frame;rig.restore();delete world.invokeNativePeerRelationshipUpdateVirtual;}
-},{launchDay:LAUNCH_DAY,familyMode:2,companionPet:BUILT_PETS.femaleCat}));
+},{launchDay:LAUNCH_DAY,familyMode:2,companionPet:BUILT_PETS.femaleCat,createWindowHandle:createNativeShellMessageWindow}));

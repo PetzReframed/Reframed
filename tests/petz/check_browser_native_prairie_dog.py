@@ -12,7 +12,7 @@ from collections import Counter
 from pathlib import Path
 from tests.petz import check_browser_native_wild_west_inventory as inventory
 from tests.petz.check_browser_native_options import start
-from tests.petz.check_browser_native_goto import AREA,PET,SAVED_PET,SNAPSHOT,travel
+from tests.petz.check_browser_native_goto import AREA,PET,built_cat, CAT_NAME, IS_CAT,SNAPSHOT,travel
 from tests.petz.check_browser_native_wild_west_populated import close
 from tests.petz.check_browser_native_carrying import ACTOR, PAGE
 from tests.petz.check_browser_native_kitchen_interaction import POINT,centre
@@ -27,7 +27,7 @@ INSTALL="""async(R,C,G)=>{
  const{world:w,heap:h,manager:m}=R.owners,area=w.global66a820,old=w.dispatchWorldSpriteUpdateTask,oldLoad=w.loadNativeHostToyDownload;
  const{createNativeDownloadLoading}=await import('/petz/native-download-loading.js');
  const o=G.prairieObservation={history:[],owned:[],prizes:[],last:null};let loadDepth=0;
- const pet=()=>m.actors.slice(0,m.actorCount).find(a=>a&&(a.execution.field3694&65535)===3004);
+ const pet=()=>m.actors.slice(0,m.actorCount).find(a=>a&&""" + IS_CAT + """(a));
  const rect=s=>[s.field140,s.field144,s.field148,s.field14c];
  const stats=s=>{const b=h.bytes(s.field4b64,0x5bc5c,8),d=new DataView(b.buffer,b.byteOffset,8);return{wins:d.getInt32(0,true),played:d.getInt32(4,true)};};
  // Delegate the identical native download boundary, recording only real prizes.
@@ -61,12 +61,12 @@ SCRUFF = """async(R,C,G,exclude)=>{const {createNativePettingContact}=await impo
 
 READ_GAME_SAVED=r"""async R=>{
  const [{openBrowserNativePetStorage},{createNativePetSaveDeserialization},{createNativePetSaveInput,nativePetSaveInputHostServices},{constructNativePetzInfo},{createNativePetzInfoDestruction}]=await Promise.all([import('/petz/browser-native-pet-storage.js'),import('/petz/native-pet-save-deserialization.js'),import('/petz/native-pet-save-input.js'),import('/petz/native-petz-info-construction.js'),import('/petz/native-petz-info-destruction.js')]);
- const{world,heap}=R.owners,store=await openBrowserNativePetStorage();let file;try{file=(await store.loadFiles()).find(f=>f.name==='Pouncer.pet');}finally{store.close();}if(!file)throw Error('No durable Pouncer head');
+ const{world,heap}=R.owners,store=await openBrowserNativePetStorage();let file;try{file=(await store.loadFiles()).find(f=>f.name===(""" + CAT_NAME + r"""+'.pet'));}finally{store.close();}if(!file)throw Error('No durable cat head');
  const before=JSON.stringify(heap.diagnostics()),stack=JSON.stringify(heap.stackDiagnostics()),info=constructNativePetzInfo(world.allocateNativePetConstruction(0x5bc88),world),header=world.allocateNativePetConstruction(0x430),input=createNativePetSaveInput(file.bytes),reader=Object.assign(Object.create(world),nativePetSaveInputHostServices);let result;
  try{if(!createNativePetSaveDeserialization(reader).read(input,header,info,false,new Uint8Array(1),new Uint8Array(1)))throw Error('Native saved read failed');if(input.position!==file.bytes.length)throw Error('Native saved bytes not consumed');const b=heap.bytes(info,0x5bc5c,8),d=new DataView(b.buffer,b.byteOffset,8);result={id:file.id,bytes:file.bytes.length,name:file.name,statistics:{wins:d.getInt32(0,true),played:d.getInt32(4,true)}};}finally{createNativePetzInfoDestruction(world).invoke(info,info.field0,0,1);world.freeNativePetConstruction(header);}
  if(JSON.stringify(heap.diagnostics())!==before||JSON.stringify(heap.stackDiagnostics())!==stack)throw Error('Fresh native reader retained owners');return result;
 }"""
-OUTCOME_STATE=r"""(R,C,G,module)=>{const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean),pet=all.find(x=>(x.execution.field3694&65535)===3004),stats=p=>{const b=h.bytes(p.execution.field4b64,0x5bc5c,8),d=new DataView(b.buffer,b.byteOffset,8);return{wins:d.getInt32(0,true),played:d.getInt32(4,true)};};return{statistics:pet?stats(pet):null,prizes:all.filter(x=>x.execution.field0?.module?.container===module&&h.token(x.execution.field3b64)===h.token(a)).map(x=>{const s=x.execution;return{id:s.field3694&65535,module,film:!!s.field3c24,rect:[s.field140,s.field144,s.field148,s.field14c],saveable:!!s.flag366a};}),tick:R.snapshot().tick};}"""
+OUTCOME_STATE=r"""(R,C,G,module)=>{const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean),pet=all.find(x=>""" + IS_CAT + r"""(x)),stats=p=>{const b=h.bytes(p.execution.field4b64,0x5bc5c,8),d=new DataView(b.buffer,b.byteOffset,8);return{wins:d.getInt32(0,true),played:d.getInt32(4,true)};};return{statistics:pet?stats(pet):null,prizes:all.filter(x=>x.execution.field0?.module?.container===module&&h.token(x.execution.field3b64)===h.token(a)).map(x=>{const s=x.execution;return{id:s.field3694&65535,module,film:!!s.field3c24,rect:[s.field140,s.field144,s.field148,s.field14c],saveable:!!s.flag366a};}),tick:R.snapshot().tick};}"""
 
 def reward_rows(page,path,selector):
  stored=page.evaluate(COMMITTED)
@@ -82,13 +82,17 @@ def reward_rows(page,path,selector):
 CASE_STATE="""R=>{const{world:w,heap:h}=R.owners,a=w.global66ab54,s=a.execution,b=h.bytes(a,0x3bb0,16),d=new DataView(b.buffer,b.byteOffset,16);return{handle:[0,4,8,12].map(i=>d.getInt32(i,true)),rect:[s.field140,s.field144,s.field148,s.field14c],held:s.field3c38===w.global66a338,holder:!!s.field3c38};}"""
 
 
+# The file of the cat built for the run (tests/petz/built_pets.py); run() builds it under --out.
+CAT_FILE=None
 def run(browser,origin,args):
+ global CAT_FILE
  assert not args.reload_outcome or args.win,'--reload-outcome requires --win'
+ CAT_FILE=CAT_FILE or built_cat(args.out)
  assert any(e['key']=='miniGames' for e in json.loads((args.bundle/'manifest.json').read_text())['entries']),'Prairie Dog requires the actual optional MiniGame resource packet'
- original=Path(SAVED_PET).read_bytes();before=hashlib.sha256(original).hexdigest();context=browser.new_context(viewport={'width':1200,'height':900})
+ original=Path(CAT_FILE).read_bytes();before=hashlib.sha256(original).hexdigest();context=browser.new_context(viewport={'width':1200,'height':900})
  try:
   page,errors,poll,tick=start(context,origin,args.runtime)
-  page.locator('input[type=file]').set_input_files({'name':'Pouncer.pet','mimeType':'application/octet-stream','buffer':original})
+  page.locator('input[type=file]').set_input_files({'name':Path(CAT_FILE).name,'mimeType':'application/octet-stream','buffer':original})
   page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
   close(page,poll);assert not errors,errors;page.close()
   page,errors,_,tick=start(context,origin,args.runtime)
@@ -149,10 +153,12 @@ def run(browser,origin,args):
    while True:
     ready=wait(lambda s:s['game'] is None or s['game']['state']==3,'native player turn or completed game')
     if ready['game'] is None:break
-    # The game takes the cell of the pet's draw point (+34 GetDrawPoint 48d490, its rectangle's middle) one update after
-    # the release, when the dropped pet (State 10) has already fallen about 26 pixels: the held pet's middle is aimed at
-    # the cell's upper quarter and released between 8 pixels below the cell's top and its centre.
-    board=ready['game']['board'];index=choose_move(board) if args.win else board.index(2);cell=ready['game']['grid'][index];target=((cell[0]+cell[2])//2,cell[1]+(cell[3]-cell[1])//4);grabbed=None
+    # The game takes the cell of the pet's draw point (+34 GetDrawPoint 48d490, its rectangle's middle) after the release,
+    # when the dropped pet (State 10) has already fallen: a built male cat's middle was 25 pixels lower one update after
+    # the release and 50 lower at the update that took the cell (a release 29 pixels below a top-row cell's top missed it,
+    # one 7 pixels above took it). So the held pet's middle is aimed at the cell's top edge and released between 20 pixels
+    # above it and 10 below, which lands inside every cell (the shortest is 65 pixels) for a fall of 26 to 50 pixels.
+    board=ready['game']['board'];index=choose_move(board) if args.win else board.index(2);cell=ready['game']['grid'][index];target=((cell[0]+cell[2])//2,cell[1]-5);grabbed=None
     for attempt in range(60):
      point=native(page,SCRUFF,native(page,CASE_STATE)['rect'])
      if point and not point.get('missing'):
@@ -172,7 +178,7 @@ def run(browser,origin,args):
      pointer={'x':pointer['x']+target_page['x']-mid_page['x'],'y':pointer['y']+target_page['y']-mid_page['y']}
      page.mouse.move(pointer['x'],pointer['y'],steps=8);ticks(2)
      mid=centre(read()['pet']['rect']);r=ready['game']['grid'][index]
-     if r[0]+8<=mid[0]<r[2]-8 and r[1]+8<=mid[1]<=(r[1]+r[3])//2:break
+     if r[0]+8<=mid[0]<r[2]-8 and r[1]-20<=mid[1]<=r[1]+10:break
     held=read();assert held['game']['pickup'] and held['pet']['held'],held
     page.mouse.up(button='right')
     placed=wait(lambda s:s['game'] is None or s['game']['board'][index]==1,'native released-pet board placement',max_ticks=150)
@@ -232,7 +238,7 @@ def run(browser,origin,args):
    page.screenshot(path=f'local/prairie-dog-{args.runtime}-outcome-reloaded.png')
    persistence['freshClosed']=close(page,poll)
    print(json.dumps({'stage':'prairie-dog-outcome-reloaded',**persistence}),flush=True)
-  assert not errors,errors;assert before==hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest()
+  assert not errors,errors;assert before==hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest()
   print(json.dumps({'stage':'prairie-dog-accepted','runtime':args.runtime,'winningRequired':args.win,'rounds':rounds,'closed':closed,'persistence':persistence,'originalPetSha256':before}),flush=True)
  except Exception:
   if 'page' in locals():
@@ -249,6 +255,7 @@ def configure(parser):
  parser.add_argument('--win',action='store_true',help='Play legal board strategy for a bounded actual native win and prize')
  parser.add_argument('--max-rounds',type=int,default=6)
  parser.add_argument('--reload-outcome',action='store_true',help='Save and reopen the same profile; verify native counters and prize inventory')
+ parser.add_argument('--out',type=Path,default=Path(__file__).resolve().parents[2]/'local'/'prairie-dog',help='folder for the cat built for the run')
 if __name__=='__main__':
  inventory.module_overlays=module_overlays;inventory.served=served
  inventory.main(run_case=run,configure=configure)

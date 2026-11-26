@@ -9,7 +9,7 @@ import argparse,hashlib,json,threading,time,subprocess,traceback
 from playwright.sync_api import sync_playwright
 from server.shared.server import handler_for,PetzHTTPServer
 from server.petz.import_assets import load_project_assets
-from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.built_pets import names, pet_files, pet_id
 from tests.petz.check_browser_native_salon_towel import activated_start,finish_page,pins
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_pig_environment import strict_close
@@ -23,13 +23,13 @@ def run(browser,origin,args):
  try:
   page,errors,poll,tick=activated_start(context,origin,args.runtime);save('started')
   assert ('worker'if application_worker(page)else'main')==args.runtime
-  page.locator('input[type=file][accept=".pet"]').set_input_files(str(fixture_pet_path('Pouncer')))
+  page.locator('input[type=file][accept=".pet"]').set_input_files(str(pet_files('maleCat')['maleCat']))
   page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
   result['importClose']=close_game(page,poll);strict_close(result['importClose']);page.close();page=None
-  page,errors,poll,tick=activated_start(context,origin,args.runtime);result['commentBefore']=native(page,LIVE_COMMENT)
+  page,errors,poll,tick=activated_start(context,origin,args.runtime);result['commentBefore']=native(page,LIVE_COMMENT,pet_id(pet_files('maleCat')['maleCat']))
   page.evaluate("()=>{window.profileTouches=[];addEventListener('pointerdown',e=>{if(e.pointerType==='touch')profileTouches.push(e.isTrusted)},true);}")
   native(page,POST,28000);dialog=page.locator('[data-native-dialog-id="183"]');dialog.wait_for(state='visible',timeout=60000)
-  poll("()=>document.querySelector('[data-native-control-id=\"1183\"]')?.textContent==='Pouncer the B+W Shorthair'")
+  poll(("()=>document.querySelector('[data-native-control-id=\"1183\"]')?.textContent==='"+names()['maleCat']+" the B+W Shorthair'"))
   page.wait_for_timeout(150)
   def measure(label):
    v=dialog.evaluate("""d=>{const e=d.querySelector('[data-native-control-id="1184"]'),b=d.querySelector('[data-native-control-id="2"]'),r=d.getBoundingClientRect();return{box:{left:r.left,top:r.top,right:r.right,bottom:r.bottom},font:parseFloat(getComputedStyle(e).fontSize)*e.getBoundingClientRect().width/e.offsetWidth,buttonHeight:b.getBoundingClientRect().height,scrollWidth:e.parentElement.scrollWidth,clientWidth:e.parentElement.clientWidth};}""");result[label]=v
@@ -39,12 +39,12 @@ def run(browser,origin,args):
   measure('portrait')
   # The public native Pick A Pet action and its popup run over the same dialog.
   dialog.locator('[data-native-control-id="1186"]').tap();popup=page.locator('[data-native-popup="true"]');popup.wait_for(state='visible',timeout=60000)
-  row=popup.locator('[data-command-id="3004"]');assert row.count()==1;row.tap();popup.wait_for(state='detached',timeout=60000)
-  poll("()=>document.querySelector('[data-native-control-id=\"1183\"]')?.textContent==='Pouncer the B+W Shorthair'")
+  row=popup.locator(f'[data-command-id="{pet_id(pet_files("maleCat")["maleCat"])}"]');assert row.count()==1;row.tap();popup.wait_for(state='detached',timeout=60000)
+  poll(("()=>document.querySelector('[data-native-control-id=\"1183\"]')?.textContent==='"+names()['maleCat']+" the B+W Shorthair'"))
   if args.rename:
    dialog.locator('[data-native-control-id="1315"]').tap();rename=page.locator('[data-native-dialog-id="160"]');rename.wait_for(state='visible',timeout=60000)
    name=rename.locator('[data-native-control-id="1102"]');owner=rename.locator('[data-native-control-id="1103"]')
-   originalName=name.input_value();originalOwner=owner.input_value();assert originalName=='Pouncer'
+   originalName=name.input_value();originalOwner=owner.input_value();assert originalName==(names()['maleCat'])
    owner.tap();owner.fill('Temporary owner');name.tap();page.keyboard.press('Control+A');page.keyboard.press('Delete');page.keyboard.type('Phone/Name');assert name.input_value()=='PhoneName'
    name.evaluate('e=>{window.retainedName=e;e.setSelectionRange(2,6);}');result['rename']={'originalName':originalName,'originalOwner':originalOwner,'views':[]}
    for label,size in [('portrait',{'width':390,'height':844}),('landscape',{'width':844,'height':390}),('keyboard',{'width':390,'height':360}),('portraitAgain',{'width':390,'height':844})]:
@@ -54,7 +54,7 @@ def run(browser,origin,args):
     assert state['font']>=15.9 and state['inputHeight']>=43.9 and state['buttonHeight']>=43.9 and state['top']>=state['clientTop']-1 and state['bottom']<=state['clientBottom']+1,state
     assert owner.input_value()=='Temporary owner';page.screenshot(path=str(args.out/f'rename-{label}.png'))
    rename.locator('[data-native-control-id="2"]').tap();rename.wait_for(state='detached',timeout=60000)
-   poll("()=>document.querySelector('[data-native-control-id=\"1183\"]')?.textContent==='Pouncer the B+W Shorthair'")
+   poll(("()=>document.querySelector('[data-native-control-id=\"1183\"]')?.textContent==='"+names()['maleCat']+" the B+W Shorthair'"))
    dialog.locator('[data-native-control-id="1315"]').tap();rename.wait_for(state='visible',timeout=60000)
    assert name.input_value()==originalName and owner.input_value()==originalOwner
    result['rename']['cancelPreserved']=True;rename.locator('[data-native-control-id="2"]').tap();rename.wait_for(state='detached',timeout=60000);save('rename-cancelled')
@@ -65,9 +65,9 @@ def run(browser,origin,args):
    visible=comment.evaluate('e=>{const r=e.getBoundingClientRect(),c=e.parentElement.getBoundingClientRect();return{focused:document.activeElement===e,top:r.top,bottom:r.bottom,clientTop:c.top,clientBottom:c.bottom};}');result[label]['editVisible']=visible;assert visible['focused'] and visible['top']>=visible['clientTop']-1 and visible['bottom']<=visible['clientBottom']+1,visible
   dialog.locator('[data-native-control-id="2"]').tap();dialog.wait_for(state='detached',timeout=60000)
   poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+20)
-  result['commentAfterCancel']=native(page,LIVE_COMMENT);assert result['commentAfterCancel']==result['commentBefore']
+  result['commentAfterCancel']=native(page,LIVE_COMMENT,pet_id(pet_files('maleCat')['maleCat']));assert result['commentAfterCancel']==result['commentBefore']
   native(page,POST,28000);dialog.wait_for(state='visible',timeout=60000)
-  poll("()=>document.querySelector('[data-native-control-id=\"1183\"]')?.textContent==='Pouncer the B+W Shorthair'")
+  poll(("()=>document.querySelector('[data-native-control-id=\"1183\"]')?.textContent==='"+names()['maleCat']+" the B+W Shorthair'"))
   assert dialog.locator('[data-native-control-id="1184"]').input_value()==(result['commentBefore']or'').replace('\r\n','\n')
   dialog.locator('.nd-close').tap();dialog.wait_for(state='detached',timeout=60000);poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+20)
   result['after']=native(page,STATE);assert result['after']['modal']==0 and result['after']['stack']=={'frames':0,'bytes':0}
@@ -85,7 +85,7 @@ def run(browser,origin,args):
  return result
 
 def child(args):
- source=Path(__file__);hashes=lambda:{**pins('Pouncer'),str(source):hashlib.sha256(source.read_bytes()).hexdigest()};proof={'before':hashes()};result=None;server=None;failed=False;(args.out/'checker.py').write_bytes(source.read_bytes())
+ source=Path(__file__);hashes=lambda:{**pins(pet_files('maleCat')['maleCat']),str(source):hashlib.sha256(source.read_bytes()).hexdigest()};proof={'before':hashes()};result=None;server=None;failed=False;(args.out/'checker.py').write_bytes(source.read_bytes())
  try:
   base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
   class Handler(base):

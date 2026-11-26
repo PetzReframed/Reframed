@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readdirSync,readFileSync} from 'node:fs';
 import {join,relative,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {TEST_PETS,ADOPTION_NAMES} from './test-pets.js';
+import {TEST_PETS,ADOPTION_NAMES,LEGACY_NAMES} from './test-pets.js';
 
 // AGENTS.md, "Game and test conventions": a test never writes a pet's name. tests/petz/test-pets.js names every test
 // pet by role, and every other file takes a name from there or from the pet it built. This guard reads every file
@@ -19,7 +19,7 @@ function* files(folder){
   if(entry.isDirectory())yield* files(path);else if(entry.isFile()&&path!==table)yield path;
  }
 }
-const names=[...Object.values(TEST_PETS).map(pet=>pet.name),...Object.values(ADOPTION_NAMES)];
+const names=[...Object.values(TEST_PETS).map(pet=>pet.name),...Object.values(ADOPTION_NAMES),...Object.values(LEGACY_NAMES)];
 const codes=name=>new RegExp('(?<!\\d)'+[...name].map(c=>c.charCodeAt(0)).join('\\s*,\\s*')+'(?!\\d)','g');
 const SPELLED=names.flatMap(name=>[[name,codes(name)],[name,codes(name.toUpperCase())]]);
 // A typed name in an object or dict literal; it is a build spec when the same braces also hold a breed and a sex.
@@ -28,8 +28,9 @@ const NAMED=/\bname['"]?\s*:\s*(['"`])[^'"`\n]*\1/g;
 test('the test pets have distinct made-up names of at most six ASCII letters, none inside another',()=>{
  for(const name of names)assert.match(name,/^[A-Z][a-z]{2,5}$/,name);
  for(const name of names)assert.deepEqual(names.filter(other=>other.toLowerCase().includes(name.toLowerCase())),[name],name);
- // build-test-pets.mjs --names gives both tables as one {role: name}.
- assert.deepEqual(Object.keys(ADOPTION_NAMES).filter(role=>Object.hasOwn(TEST_PETS,role)),[]);
+ // build-test-pets.mjs --names gives the three tables as one {role: name}.
+ const roles=[...Object.keys(TEST_PETS),...Object.keys(ADOPTION_NAMES),...Object.keys(LEGACY_NAMES)];
+ assert.deepEqual(roles.filter((role,at)=>roles.indexOf(role)!==at),[]);
  const adopted=Object.values(ADOPTION_NAMES);assert.deepEqual([...adopted].sort(),adopted,'the adoption names sort in their order');
 });
 

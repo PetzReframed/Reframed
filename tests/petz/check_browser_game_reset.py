@@ -1,6 +1,6 @@
 """Production reset UI in isolated contexts; keep genuine saved/imported PET bytes.
 
-The retained Pouncer copy is staged through the real validated library/native
+The retained copy of the test male cat (built for the run) is staged through the real validated library/native
 storage APIs and archived outside the live adopted roster. This tests exact
 storage retention, not pet admission or gameplay after reset. No user profile
 or original installation file is modified.
@@ -20,7 +20,7 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import start, menu, open_general, control, DIALOG
 from tests.petz.native_application_context import native, application_worker, wait_native
-from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.built_pets import names, pet_files
 
 ROOT=Path(__file__).parents[2]
 SOUND='R=>R.soundOptions.snapshot()'
@@ -28,11 +28,11 @@ DEBUG='R=>R.debugOptions.status()'
 PORT=DIALOG+' [data-port-general-options]'
 # The last one is Local Files' on/off choices (one song switched off): Reset removes it, so everything is on again.
 MARKERS={'reset-acceptance-unrelated':'keep','petz-native.application.v10:keep':'unrelated-prefix','petz-native.application.v1:reset-fixture':'remove','petz-native.application.v1-files:reset-fixture':'[1,2,3]','petz-port.local-files-off':'{"version":1,"off":["songz\\\\pop.wav"]}'}
-SEED=r"""async data=>{
+SEED=(r"""async data=>{
  const bytes=Uint8Array.from(atob(data.pet),c=>c.charCodeAt(0)),{openBrowserFileLibrary}=await import('/petz/browser-file-library.js'),{openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js');
  const library=await openBrowserFileLibrary(),store=await openBrowserNativePetStorage();
- try{const breed=await library.importFile(new File([Uint8Array.from(atob(data.breed),c=>c.charCodeAt(0))],'Calico.cat'));const imported=await library.importFile(new File([bytes],'Pouncer.pet'));const head=await store.commit({name:'Pouncer.pet',bytes,stat:{ctime:1700000000,mtime:1700000000},expectedId:null});const archived=await store.move({source:head.path,target:'C:\\Petz\\RunAway Petz\\Pouncer.pet',expectedId:head.id});return{importedId:imported.entry.id,breedId:breed.entry.id,nativeId:archived.id,path:archived.path};}finally{store.close();library.close();}
-}"""
+ try{const breed=await library.importFile(new File([Uint8Array.from(atob(data.breed),c=>c.charCodeAt(0))],'Calico.cat'));const imported=await library.importFile(new File([bytes],'"""+names()['maleCat']+r""".pet'));const head=await store.commit({name:'"""+names()['maleCat']+""".pet',bytes,stat:{ctime:1700000000,mtime:1700000000},expectedId:null});const archived=await store.move({source:head.path,target:'C:\\\\Petz\\\\RunAway Petz\\\\"""+names()['maleCat']+r""".pet',expectedId:head.id});return{importedId:imported.entry.id,breedId:breed.entry.id,nativeId:archived.id,path:archived.path};}finally{store.close();library.close();}
+}""")
 PETS=r"""async id=>{
  const {openBrowserFileLibrary}=await import('/petz/browser-file-library.js'),{openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),library=await openBrowserFileLibrary(),store=await openBrowserNativePetStorage();
  const encode=b=>btoa(Array.from(b,c=>String.fromCharCode(c)).join(''));
@@ -49,9 +49,9 @@ AFTER_ALL=r"""async breedId=>{
 
 def run(browser,origin,runtime):
     context=browser.new_context(viewport={'width':1200,'height':900})
-    original_path=fixture_pet_path('Pouncer')
+    original_path=pet_files('maleCat')['maleCat']
     original=original_path.read_bytes();encoded=base64.b64encode(original).decode();digest=hashlib.sha256(original).hexdigest()
-    # The breed file comes from the original installation; the pinned pet copies are not inside it.
+    # The breed file comes from the original installation; the built pets' folder holds only pet files.
     breed_path=Path(os.environ.get('PETZ_GAME_DIR') or sys.exit('Set PETZ_GAME_DIR to the original Petz 5 folder.'))/'Resource/Catz/Calico.cat';breed=breed_path.read_bytes();breed_encoded=base64.b64encode(breed).decode()
     try:
         page,errors,poll,tick=start(context,origin,runtime)
@@ -161,7 +161,7 @@ def run(browser,origin,runtime):
         assert breed_path.read_bytes()==breed,'Original breed must remain unchanged'
         assert original_path.read_bytes()==original,'Original installation must remain unchanged'
         image=ROOT/f'local/game-reset-{runtime}.png';page.screenshot(path=str(image))
-        result={'runtime':runtime,'confirmationCancelPreserved':True,'nativeCloseCancelPreserved':True,'pausedCloseReset':True,'petStorage':'real Pouncer imported blob and native RunAway archive head; no live admission','petBytes':len(original),'petSha256':digest,'nativePath':retained['path'],'headAndTimesUnchangedAfterRoomsReset':True,'explicitAllRemovedPetHeadsBlobsImports':True,'importedBreedRetainedBytes':len(breed),'unrelatedStoragePreserved':True,'scopeMarkersRemoved':True,'initialSound':initial,'resetSound':restored,'defaultFps':default_fps,'tick':tick(),'confirmations':len(confirmations),'screenshot':str(image)}
+        result={'runtime':runtime,'confirmationCancelPreserved':True,'nativeCloseCancelPreserved':True,'pausedCloseReset':True,'petStorage':('real '+names()['maleCat']+' imported blob and native RunAway archive head; no live admission'),'petBytes':len(original),'petSha256':digest,'nativePath':retained['path'],'headAndTimesUnchangedAfterRoomsReset':True,'explicitAllRemovedPetHeadsBlobsImports':True,'importedBreedRetainedBytes':len(breed),'unrelatedStoragePreserved':True,'scopeMarkersRemoved':True,'initialSound':initial,'resetSound':restored,'defaultFps':default_fps,'tick':tick(),'confirmations':len(confirmations),'screenshot':str(image)}
         print(json.dumps({'stage':'game-reset-accepted','result':result}),flush=True);return result
     except Exception:
         try:

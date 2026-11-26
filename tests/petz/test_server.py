@@ -12,7 +12,7 @@ import threading
 import tempfile
 import unittest
 from unittest.mock import patch
-from tests.petz.fixture_pets import FIXTURE_PETS
+from tests.petz.built_pets import pet_files
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from urllib.parse import urljoin
@@ -340,7 +340,7 @@ class ServerTests(unittest.TestCase):
                      "/petz/native-world-controller-destruction.js", "/petz/native-area-vector-retirement.js", "/petz/native-area-head-deletion.js",
                      "/petz/native-pet-save-all.js", "/petz/native-pet-save-preparation.js", "/petz/native-pet-history-snapshot.js",
                      "/petz/native-application-graphics-destruction.js", "/petz/native-application-settings-save.js",
-                     "/petz/browser-file-library.js", "/tests/petz/browser-file-library.test.js",
+                     "/petz/browser-file-library.js", "/tests/petz/browser-file-library.test.js", "/tests/petz/test-pets.js",
                      "/shared/browser-file-backup.js", "/vendor/fflate.js", "/vendor/fflate.LICENSE",
                      "/tests/petz/browser-file-backup.test.js",
                      "/petz/native-cat-leg-extensions.js", "/tests/petz/native-cat-leg-extensions.test.js",
@@ -587,41 +587,41 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(json.load(response), {"breeds": [], "scenes": []})
 
     def test_sample_catalog_and_exact_bytes(self):
-        chip = self.sample_root / "Chip.pet"
+        dog = self.sample_root / "Dog.pet"
         unrelated = self.sample_root / "Unlisted.pet"
         try:
-            chip.write_bytes(b"private fixture\0\xff")
+            dog.write_bytes(b"private fixture\0\xff")
             unrelated.write_bytes(b"not allowlisted")
             with self.fetch("/api/pet-samples") as response:
-                self.assertEqual(json.load(response), {"pets": [{"id": "chip", "name": "Chip.pet"}]})
-            with self.fetch("/api/pet-samples/chip") as response:
+                self.assertEqual(json.load(response), {"pets": [{"id": "dog", "name": "Dog.pet"}]})
+            with self.fetch("/api/pet-samples/dog") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(response.headers["Content-Type"], "application/octet-stream")
                 self.assertEqual(response.headers["Cache-Control"], "no-store")
-                self.assertEqual(response.read(), chip.read_bytes())
+                self.assertEqual(response.read(), dog.read_bytes())
         finally:
-            chip.unlink(missing_ok=True)
+            dog.unlink(missing_ok=True)
             unrelated.unlink(missing_ok=True)
 
     def test_sample_routes_reject_missing_unknown_paths_and_queries(self):
         with self.fetch("/api/pet-samples") as response:
             self.assertEqual(json.load(response), {"pets": []})
-        for suffix in ("chip", "jester", "unknown", "../Chip.pet", "%2e%2e%2fChip.pet", "chip?path=x"):
+        for suffix in ("dog", "cat", "unknown", "../Dog.pet", "%2e%2e%2fDog.pet", "dog?path=x"):
             with self.subTest(suffix=suffix), self.fetch(f"/api/pet-samples/{suffix}") as response:
                 self.assertEqual(response.status, 404)
         with self.fetch("/api/pet-samples?path=x") as response:
             self.assertEqual(response.status, 400)
 
     def test_sample_size_limit(self):
-        chip = self.sample_root / "Chip.pet"
+        dog = self.sample_root / "Dog.pet"
         try:
-            with chip.open("wb") as source:
+            with dog.open("wb") as source:
                 source.truncate(16 * 1024 * 1024 + 1)
-            with self.fetch("/api/pet-samples/chip") as response:
+            with self.fetch("/api/pet-samples/dog") as response:
                 self.assertEqual(response.status, 422)
                 self.assertIn("16 MiB", json.load(response)["error"])
         finally:
-            chip.unlink(missing_ok=True)
+            dog.unlink(missing_ok=True)
 
     def test_native_clothing_resources_contract(self):
         identity = "clothing-0123456789abcdef"
@@ -1136,10 +1136,10 @@ class ServerTests(unittest.TestCase):
                                         for row in sections.get("texture list", [])]
             text = "\n".join(f"[{name}]\n" + "\n".join(rows) for name, rows in sections.items())
             fixtures.append((key, text, text, None))
-        for name, breed in (("Chip.pet", "Scottie"), ("Jester.pet", "Calico")):
-            path = FIXTURE_PETS / name
-            if not path.exists():
-                continue
+        # The male dog and the second female cat of tests/petz/test-pets.js, built through the port's adoption.
+        built = pet_files('maleDog', 'secondFemaleCat')
+        for role, breed in (('maleDog', 'Scottie'), ('secondFemaleCat', 'Calico')):
+            path = built[role]
             source = path.read_bytes()
             adult_end = source.index(b"\0", 5998)
             juvenile_start = adult_end + 5

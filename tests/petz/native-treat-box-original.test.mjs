@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {productionStackNames} from './native-production-stack-names.mjs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
@@ -16,12 +16,9 @@ import {createNativeFamilyRoomToyModulePlatform} from '../../web/petz/native-sta
 import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
 import {createNativeSceneMembership} from '../../web/petz/native-scene-membership.js';
 
-// Production's automatic-stack name lists; each provider takes its size as the last argument.
-const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
-
 // Treat box observation: a real Beef Treat Box is placed in the Family Room
 // through Host::InitFillToyz, which runs InitToyHostStuff and dispenses its first
-// treat through the module's own DLLNew(2, path, 1). The saved test male cat is
+// treat through the module's own DLLNew(2, path, 1). The built test male cat is
 // made hungry through his fullness trait (row 1); ordinary updates follow. He
 // chooses the eat goal, stalks and pounces on a treat, carries it and eats it
 // (Pet +4d4, then the +7b8 eat-event reaction) within the first 600 updates.

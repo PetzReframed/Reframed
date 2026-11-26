@@ -9,6 +9,8 @@ import {createNativePetBiorhythmUpdate} from '../../web/petz/native-pet-biorhyth
 import {createNativePetLnzGeometry} from '../../web/petz/native-pet-lnz-geometry.js';
 import {createNativePetSaveCoordinator} from '../../web/petz/native-pet-save-coordinator.js';
 import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {getNativePetUpdateBrainValue} from '../../web/petz/native-pet-update.js';
+import {createNativePetIdentityInfo,NATIVE_EMPTY_IDENTITY_TEXT} from '../../web/petz/native-pet-identity-info.js';
 import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
 import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
 import {createNativeScreenSurface} from '../../web/petz/native-screen-surface.js';
@@ -63,10 +65,11 @@ const text=(owner,value)=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).con
 // adoption's own draw. pigsBunnies: the home has adoptable pigs and bunnies on (native-pigs-bunnies.js).
 // bunnyCoats: the home has the bunny looks service, as production has with the bunny's switch on, so an lnzSeed
 // that is a coat code gives that coat (native-bunny-coats.js) and an old-style seed its classic look.
+// certificate: false leaves a pet of 50 or more without the Happy Pet Certificate it otherwise carries (below).
 // housemate: a pet built earlier that already lives in this home. Its save is in the Adopted Petz folder, so
 // startup loads it into the pet registry and the new pet gets an ID of its own, as a player's second pet does;
 // two pets adopted in empty homes would both get the first ID.
-async function adopt({name,species='cat',breed,sex,age=null,traits={},lnzSeed=null,pigsBunnies=false,bunnyCoats=false},housemate=null){
+async function adopt({name,species='cat',breed,sex,age=null,traits={},lnzSeed=null,pigsBunnies=false,bunnyCoats=false,certificate=true},housemate=null){
  assert.ok(['cat','dog'].includes(species)&&['male','female'].includes(sex)&&typeof name==='string'&&typeof breed==='string','built pet spec');
  const definitionPath=species==='dog'?`\\Resource\\Dogz\\${breed}.dog`:`\\Resource\\Catz\\${breed}.cat`,source=nativeSavedPetWorldSource({primary:breed,companion:housemate?.breed??null}),now=()=>ADOPTED_SECONDS*1000;
  const buildPet=async({world,heap,shell})=>{
@@ -100,6 +103,8 @@ async function adopt({name,species='cat',breed,sex,age=null,traits={},lnzSeed=nu
   const task=createNativeAdoptionAdoptNow(world).adopt(adoption);
   world.setNativeAdoptionArea4ceb10=()=>{};world.countNativeAdoptedPets47a460=()=>{};
   for(let step=task.next();!step.done;){
+   // Dialog 0xa3 gets the pet's name; its owner box keeps what the dialog offers, Shell +240 (string 0x1c02 in a new
+   // home, native-saved-pet-world-fixture.js), which its OK (40ea70) accepts as a name, as a player who types no other.
    if(step.value.kind==='dialog'){if(step.value.id===0xa3)world.global658e10.set(text(null,name));step=task.next(1);continue;}
    assert.equal(step.value.kind,'write');assert.equal(step.value.name,name);bytes=step.value.bytes;step=task.next(true);
   }
@@ -107,6 +112,14 @@ async function adopt({name,species='cat',breed,sex,age=null,traits={},lnzSeed=nu
   const info=pet.execution.field4b64,set=(index,value)=>{const trait=nativePetzInfoTraits(info.field9b0.field0)[index];createNativePetBiorhythmUpdate(world).traitVirtual(trait,trait.field0,0x10,value);};
   for(const[index,value]of Object.entries(traits))set(Number(index),value);
   if(age!==null){set(8,age);createNativePetLnzGeometry(pet,world).reload();pet.execution.field3e44=age;}
+  // A pet of 50 or more that grew up in a home without neglect has its Happy Pet Certificate. PetSprite::RunUpdate's
+  // award branch (4d2eaa..4d2f12, native-pet-update.js) sets PetzInfo +5bc80 on the pet's first update outside the
+  // Adoption Center when it has not earned it, brain +134 (neglect) is at most 10, +160 (growth) at least 50 and its
+  // owner text is not the static empty text. This pet does not leave the Adoption Center here, so the byte is written as
+  // that branch writes it, under the branch's conditions read through its own reader. certificate: false leaves it
+  // unearned, as for a pet that grew up while put away: that pet earns the award on its first update outside.
+  const brain=offset=>getNativePetUpdateBrainValue(pet,info.field9b0,offset,world);
+  if(certificate&&!(info.flag5bc80&255)&&brain(0x134)<=10&&brain(0x160)>=50&&createNativePetIdentityInfo(world).getText(info.field5bbb8)!==NATIVE_EMPTY_IDENTITY_TEXT)info.flag5bc80=1;
   const row=world.getNativePetRegistry().descriptorRows().at(-1);
   const save=createNativePetSaveCoordinator(world).save(row,info,1),write=save.next();assert.equal(write.value.kind,'write');bytes=write.value.bytes;assert.equal(save.next(true).done,true);
   return bytes;

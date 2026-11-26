@@ -100,3 +100,4 @@ Defects of the original game and of this port in this area, one page each: `bugs
 | [State 10 skipped the final cat landing roll](bugs/port/state-10-skipped-the-final-cat-landing-roll.md) | An else-if skipped the original fallthrough. |
 | [A pig nosing the Enchanted Box stopped the game](bugs/port/a-pig-nosing-the-enchanted-box-stopped-the-game.md) | The action-state dispatcher lacked the boxes' speed and angle. |
 | [A failed dance frame load raised an error instead of failing quietly](bugs/port/failed-dance-frame-load-raised-an-error.md) | The half-built frame node's library went to the XMemory destructor. |
+| [Deleting a newborn its mother carried stopped the game](bugs/port/deleting-a-carried-newborn-stopped-the-game.md) | A pet in its destructor was sent to its breed module; it now takes the shared (executable) bodies. |

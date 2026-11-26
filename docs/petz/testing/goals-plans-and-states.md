@@ -921,7 +921,7 @@ at `4a77cc`, the release jump at `508436` and skipped follow at
 `508d65`–`508e48`. See [the original-game correction](../pets/bugs/original/release-shifts-the-body-before-the-landing.md).
 
 Before the fix, releases on the upper and the lower floor were compared for a saved pig, a saved bunny, a male
-cat and a male dog. Upper releases moved the pig's centre from y 451 to
+cat and a male dog (saved files, before the check built its pets). Upper releases moved the pig's centre from y 451 to
 710 in 34 ticks and the bunny's from y 461 to 655 in 54 ticks; the cat moved from
 y 456 to 497 in 15 ticks and the dog from y 454 to 463 in 18 ticks. These are bounded
 observations, not fixed durations for every landing. A more detailed

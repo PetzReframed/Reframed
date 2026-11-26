@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "The game could stop with an error when a newborn that its mother was carrying was taken out of the game. This is fixed."
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 """Two stored copies of one saved pet (same pet ID, different file names) at Run.
 
-The page imports the unchanged saved test pet twice under two file names and
+The page imports the unchanged built test pet twice under two file names and
 presses Run. Original startup loading (4d93d0) gives one copy a new ID and
 saves it with SaveAnAdoptedPet 4d9d20 under its own file name; both copies must
 be in the roster with distinct IDs, in durable storage, and after a reload.
@@ -16,16 +16,16 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.built_pets import names, pet_files
 
 ROOT=Path(__file__).parents[2]
 FIXTURE='/tests/petz/native-browser-family-fixture.js'
-NAMES=('Pouncer.pet','PouncerCopy.pet')
+NAMES=((names()['maleCat']+'.pet'),(names()['maleCat']+'Copy.pet'))
 ROWS='(R,C)=>C.inspectFamily(R).rows.map(r=>({id:r.id,name:r.name,guid:r.guid}))'
 DURABLE="async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),s=await openBrowserNativePetStorage(),f=await s.loadFiles();s.close();return f.map(x=>({name:x.name,id:x.bytes[0]|x.bytes[1]<<8,size:x.bytes.length}));}"
 
 def run(browser,origin,runtime):
- original=fixture_pet_path('Pouncer').read_bytes();original_id=struct.unpack('<H',original[:2])[0]
+ original=pet_files('maleCat')['maleCat'].read_bytes();original_id=struct.unpack('<H',original[:2])[0]
  context=browser.new_context(viewport={'width':1200,'height':900});out={'runtime':runtime,'originalId':original_id}
  try:
   page=context.new_page();errors=[]
@@ -55,17 +55,17 @@ def run(browser,origin,runtime):
   out['intro']=start('run');assert ('worker' if application_worker(page) else 'main')==runtime
   out['rows']=native(page,ROWS,fixtures=FIXTURE);out['durable']=page.evaluate(DURABLE)
   print(json.dumps({'stage':'duplicate-id-run',**out}),flush=True)
-  rows={r['name']:r for r in out['rows']};assert sorted(rows)==['Pouncer','PouncerCopy'],out
+  rows={r['name']:r for r in out['rows']};assert sorted(rows)==[(names()['maleCat']),(names()['maleCat']+'Copy')],out
   ids={r['id'] for r in out['rows']};assert len(ids)==2 and original_id in ids and all(3000<=i<=3999 for i in ids),out
   # Registry identity repair (4d9190) also gives the same copy a new GUID; the 4d9d20 save stores both.
-  assert rows['Pouncer']['guid']!=rows['PouncerCopy']['guid'],out
+  assert rows[(names()['maleCat'])]['guid']!=rows[(names()['maleCat']+'Copy')]['guid'],out
   stored={f['name']:f['id'] for f in out['durable']};assert stored=={r['name']+'.pet':r['id'] for r in out['rows']},out
   page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   out['reloadIntro']=start('reload');out['reloadedRows']=native(page,ROWS,fixtures=FIXTURE);out['reloadedDurable']=page.evaluate(DURABLE)
   print(json.dumps({'stage':'duplicate-id-reload','rows':out['reloadedRows'],'durable':out['reloadedDurable']}),flush=True)
   assert sorted(out['reloadedRows'],key=lambda r:r['name'])==sorted(out['rows'],key=lambda r:r['name']),out
   assert out['reloadedDurable']==out['durable'],out
-  assert fixture_pet_path('Pouncer').read_bytes()==original and not errors,errors
+  assert pet_files('maleCat')['maleCat'].read_bytes()==original and not errors,errors
   return out
  finally:context.close()
 

@@ -4,7 +4,7 @@ class Owner:
  def __init__(self,callback):self._impl_obj=self;self.callback=callback;self.calls=[]
  def _sync(self,coroutine):return asyncio.run(coroutine)
  async def evaluate(self,expression,arg):self.calls.append((expression,arg));return await self.callback()
- async def close(self):return await self.callback()
+ async def close(self,reason):return await self.callback()
 class ProbeTests(unittest.TestCase):
  def test_value_arguments_and_this_receiver(self):
   async def result():return {'count':3}

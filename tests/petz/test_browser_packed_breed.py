@@ -7,6 +7,7 @@ from zipfile import ZIP_STORED, ZipFile
 
 from tests.petz.check_browser_packed_breed import CAT, DOG, NOTICE, check_player_backup, fulfill_closed_breed_intake, package
 from tests.petz.packed_breed_scene import score
+from tests.petz.built_pets import names
 
 
 class PackedBreedFixtureTests(unittest.TestCase):
@@ -53,17 +54,18 @@ class PackedBreedFixtureTests(unittest.TestCase):
         sha = lambda data: hashlib.sha256(data).hexdigest()
         lock = json.dumps({'engineVersion': 'git-'+'1'*40, 'order': [key], 'packs': [{'key': key, 'source': 'local',
                           'packageSha256': sha(packed), 'packageBytes': len(packed)}]}).encode()
-        manifest = {'pets': [{'path': r'Adopted Petz\Example.pet', 'id': sha(pet)}], 'mods': {'id': sha(lock)}}
+        name = names()['adopted']  # the backed-up pet (tests/petz/test-pets.js ADOPTION_NAMES)
+        manifest = {'pets': [{'path': f'Adopted Petz\\{name}.pet', 'id': sha(pet)}], 'mods': {'id': sha(lock)}}
         buffer = io.BytesIO()
         with ZipFile(buffer, 'w') as archive:
             archive.writestr('backup.json', json.dumps(manifest))
-            archive.writestr('Pets/Example.pet', bytes(pet))
+            archive.writestr(f'Pets/{name}.pet', bytes(pet))
             archive.writestr('Mods/lock.json', lock)
-        self.assertFalse(check_player_backup(buffer.getvalue(), packed, 'Example', spec, engine_commit='1'*40))
+        self.assertFalse(check_player_backup(buffer.getvalue(), packed, name, spec, engine_commit='1'*40))
         with self.assertRaises(AssertionError):
-            check_player_backup(buffer.getvalue(), packed, 'Example', spec, engine_commit='2'*40)
+            check_player_backup(buffer.getvalue(), packed, name, spec, engine_commit='2'*40)
         with self.assertRaises(AssertionError):
-            check_player_backup(buffer.getvalue(), package(b'another breed', spec), 'Example', spec)
+            check_player_backup(buffer.getvalue(), package(b'another breed', spec), name, spec)
 
     def test_archive_preserves_member_name_bytes_and_notice(self):
         for spec, member in [(CAT, 'assets/breeds/Hexcat.cat'), (DOG, 'assets/breeds/Dexdog.dog')]:

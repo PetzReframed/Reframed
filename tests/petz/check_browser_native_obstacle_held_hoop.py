@@ -2,9 +2,18 @@
 
 Retains the existing slalom/bridge/table controls. Picks the exact OC Gold Hoop
 once, holds its initial horizontal centre at a visible height derived from the
-pet's current height and the native floor, then never chases the pet. Stops on
-native loss of cursor ownership, 3600 updates or 600 wall seconds. No regrab,
-goal/RNG/trait writes, clock seam, or guarantee of native goal selection.
+pet's current height and the native floor, then never chases the pet. When the
+game takes the hoop back, the check holds it out again once it lies where it
+rested, MAX_HOLDS holds in all; a hoop that is gone because the cat passed it
+ends the hold as the game transition it is. The cat is
+built for the run and has never been praised at a hoop, so once the hoop is held
+the check teaches it through the game's own learning routine
+(Personality::ReinforceAssociation 530560: REWARDS rewards of goal 55, jump
+through the hoop, with the held hoop as its object), as a player praises a cat
+that jumped. Stops on native loss of cursor ownership after the last hold, 3600 updates or
+600 wall seconds; the record names the goal queue and the cat's learned scores in goal
+55's category before and after the teaching. No regrab while a hold lasts, no direct
+goal, RNG or trait writes, no clock seam.
 """
 import argparse, hashlib, inspect, json, sys, threading
 from pathlib import Path
@@ -12,6 +21,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz import check_browser_native_obstacle_course as base
+from tests.petz.check_browser_native_goto import built_cat
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 
 ROOT=Path(__file__).parents[2]
@@ -74,6 +84,8 @@ EXTRA_INSTALL=r'''
  const previous=w.dispatchWorldSpriteUpdateTask;
  const token=p=>p?h.token(p):0;
  tr.token=token;
+ tr.pet=()=>pets()[0]??null;
+ tr.hoop=()=>{const game=area.field9d4?.field4,ob=game?.execution.field4288;return ob?.execution.field0?.address===0x5c1718?ob.execution.field3c6c:null;};
  tr.read=()=>{
   const p=pets()[0],s=p?.execution,game=area.field9d4?.field4,ob=game?.execution.field4288;
   const hoop=ob?.execution.field0?.address===0x5c1718?ob.execution.field3c6c:null,hs=hoop?.execution;
@@ -131,33 +143,84 @@ PLACEMENT=r'''async(R,C,G)=>{
  return{row,x,y,floor,petHeight:height,screen:CLIENT_BOUNDS(R)};
 }'''.replace('CLIENT_BOUNDS', '('+CLIENT_BOUNDS+')')
 
+# Teaching, bounded at REWARDS rewards: goal 55 (jump through the hoop) with the held Gold Hoop as its object, through
+# Personality::ReinforceAssociation 530560, which a pet runs when the player rewards its goal. Each reward adds 1 to
+# the cat's association with the hoop in goal 55's category, as in the Music Box viewport test.
+REWARDS=25
+# The holds of the hoop in all, when the game takes the cursor back (see rehold in HELP).
+MAX_HOLDS=3
+TEACH=r'''async(R,C,G,rewards)=>{const {world:w,heap:h}=R.owners,tr=G.obstacleHoopTrace,pet=tr.pet(),hoop=tr.hoop();
+ if(!pet||!hoop)throw Error('Teaching needs the pet and the held hoop');
+ const [{createNativePersonalityReinforcement,copyNativeReinforcementGoal},{createNativePetGoalNotification},{createNativeHeapRecordViews},{createNativeReferenceLink}]=await Promise.all([import('/petz/native-personality-reinforcement.js'),import('/petz/native-pet-goal-notification.js'),import('/petz/native-actor-storage.js'),import('/petz/native-reference-link.js')]);
+ const s=pet.execution;w.getNativePersonalityReinforcementStackBytes??=n=>new Uint8Array(n).fill(0xa5);
+ const raw=h.registerStackStorage(new Uint8Array(0x140)),cleanup=createNativePetGoalNotification(w),token=cleanup.projectGoal(createNativeHeapRecordViews(h,raw),0),links=createNativeReferenceLink(w);
+ copyNativeReinforcementGoal(token,s.field3d50.field14[0],w);token.field4=55;links.assign(token.field8,hoop);links.assign(token.field18,null);
+ for(let n=0;n<rewards;n++)createNativePersonalityReinforcement(w).reinforce(s.field3d44,token,1,1);
+ cleanup.destroyGoal(token);h.releaseStackStorage(raw);return rewards;}'''
+# The cat's learned scores in goal 55's category (its relationship rows, as tests/petz/native-player-interaction-fixture.js
+# relationsOf reads them), by the sprite identifier the rows use (the Gold Hoop's: 10100); toyId is its toy ID.
+LEARNED=r'''async(R,C,G)=>{const {world:w,heap:h}=R.owners,pet=G.obstacleHoopTrace.pet(),hoop=G.obstacleHoopTrace.hoop();
+ const {nativeReinforcementGoalDescriptor}=await import('/petz/native-personality-reinforcement.js'),category=nativeReinforcementGoalDescriptor(w,55).field28;
+ const dv=b=>new DataView(b.buffer,b.byteOffset,b.byteLength),raw=pet.execution.field4b64.field5bb7c,m=dv(h.bytes(raw,0,0x48)),owner=new Map(),scores={};
+ const indexes=row=>{const n=dv(row).getInt32(8,true),p=n?h.readPointer(row,4):null;return Array.from({length:n},(_,i)=>dv(h.bytes(p,i*4,4)).getInt32(0,true));};
+ const vn=m.getInt32(0x28,true),values=vn?dv(h.bytes(h.readPointer(raw,0x24),0,vn*4)):null;
+ for(let i=0;i<m.getInt32(0x10,true);i++){const row=h.bytes(h.readPointer(raw,0xc),i*36,36);for(const k of indexes(row))owner.set(k,dv(row).getInt16(32,true));}
+ for(let i=0;i<m.getInt32(0x1c,true);i++){const row=h.bytes(h.readPointer(raw,0x18),i*20,20);if(dv(row).getInt16(16,true)!==category)continue;for(const k of indexes(row))scores[owner.get(k)]=values.getInt32(k*4,true);}
+ return{category,toyId:hoop?hoop.execution.field3694&65535:null,scores};}'''
+
 HELP=r'''  def help_hoop(g,passed):
    trace=lambda:native(page,'(R,C,G)=>G.obstacleHoopTrace.read()')
-   placement=native(page,HOOP_PLACEMENT);r=placement['row']['hoop']['grab']
-   if r[0]>=r[2] or r[1]>=r[3]:r=placement['row']['hoop']['rect']
-   pointer=native(page,POINT,centre(r));page.mouse.move(pointer['x'],pointer['y']);page.mouse.down();ticks(3)
-   grabbed=trace();assert grabbed['hoop'] and grabbed['hoop']['held'],('single hoop pickup missed',grabbed)
-   assert grabbed['hoop']['token']==placement['row']['hoop']['token'],grabbed
-   rect=grabbed['hoop']['rect'];left,top,right,bottom=placement['screen'];x,y=placement['x'],placement['y']
-   check_placement_bounds(placement,rect)
-   current=native(page,POINT,centre(rect));target=native(page,POINT,[x,y])
-   page.mouse.move(pointer['x']+target['x']-current['x'],pointer['y']+target['y']-current['y'],steps=8);ticks(3)
-   fixed=trace();assert fixed['hoop']['held'],fixed
+   # The hoop obstacle has ended: passed (or the game is over).
+   transition=lambda s:s['game'] is None or s['game']['passed']>passed or s['game']['state'] in(6,7)
+   def hold():
+    placement=native(page,HOOP_PLACEMENT);r=placement['row']['hoop']['grab']
+    if r[0]>=r[2] or r[1]>=r[3]:r=placement['row']['hoop']['rect']
+    pointer=native(page,POINT,centre(r));page.mouse.move(pointer['x'],pointer['y']);page.mouse.down();ticks(3)
+    grabbed=trace();assert grabbed['hoop'] and grabbed['hoop']['held'],('single hoop pickup missed',grabbed)
+    assert grabbed['hoop']['token']==placement['row']['hoop']['token'],grabbed
+    rect=grabbed['hoop']['rect'];left,top,right,bottom=placement['screen'];x,y=placement['x'],placement['y']
+    check_placement_bounds(placement,rect)
+    current=native(page,POINT,centre(rect));target=native(page,POINT,[x,y])
+    page.mouse.move(pointer['x']+target['x']-current['x'],pointer['y']+target['y']-current['y'],steps=8);ticks(3)
+    fixed=trace();assert fixed['hoop']['held'],fixed
+    return placement,fixed
+   placement,fixed=hold();holds=[{'tick':fixed['tick']}];rest=placement['row']['hoop']['parent']
+   def rehold(r):
+    # The game took the hoop back (the cat took it or knocked it out of the hand). As a player would, the check
+    # holds it out again once it lies where it rested before, MAX_HOLDS holds in all, and reports each.
+    nonlocal placement,fixed
+    holds[-1].update(lost=r['tick'] if r else None,queue=r['queue'] if r else None)
+    if len(holds)>=MAX_HOLDS:return False
+    page.mouse.up()
+    for _ in range(40):
+     ticks(10);now=trace()
+     if transition(read()):return False
+     if now['hoop'] and not now['hoop']['held'] and now['hoop']['parent']==rest:break
+    else:return False
+    native(page,'(R,C,G)=>{G.obstacleHoopTrace.lostOwnership=false;}')
+    placement,fixed=hold();holds.append({'tick':fixed['tick']});print(json.dumps({'stage':'stationary-hoop-held-again','holds':holds}),flush=True);return True
+   learned_before=native(page,LEARNED);native(page,TEACH,REWARDS)
+   taught={'rewards':REWARDS,'before':learned_before,'after':native(page,LEARNED)}
+   print(json.dumps({'stage':'stationary-hoop-taught',**taught}),flush=True)
    native(page,'(R,C,G)=>{G.obstacleHoopTrace.enabled=true;}')
    begin=tick();started=time.monotonic();reason='budget';decision=None
    try:
     while True:
-     s=read();r=trace()
+     # The trace is read before the game: a pass ends the hoop obstacle and adds to the passed count in one call
+     # (590170), so a hoop the trace no longer finds is a pass the later game read shows. Read the other way round, the
+     # pass fell between the reads and looked like a hoop taken from the hand.
+     r=trace();s=read()
      lost=native(page,'(R,C,G)=>G.obstacleHoopTrace.lostOwnership')
      decision={'updates':tick()-begin,'wallSeconds':time.monotonic()-started}
      if not within_budget(decision['updates'],decision['wallSeconds']):break
-     if lost:reason='cursor-ownership-lost';break
-     if s['game'] is None or s['game']['passed']>passed or s['game']['state'] in(6,7):reason='game-transition';break
-     if not r['hoop'] or not r['hoop']['held']:reason='cursor-ownership-lost';break
+     if transition(s):reason='game-transition';break
+     if lost or not r['hoop'] or not r['hoop']['held']:
+      if rehold(r):continue
+      reason='game-transition' if transition(read()) else 'cursor-ownership-lost';break
      page.wait_for_timeout(100)
    finally:
     diagnostic=native(page,'(R,C,G)=>({rows:G.obstacleHoopTrace.rows,filters:G.obstacleHoopTrace.filters,actions:G.obstacleHoopTrace.actions,filterDropped:G.obstacleHoopTrace.filterDropped,last:G.obstacleHoopTrace.read(),saw526:G.obstacleHoopTrace.saw526,sawLatch:G.obstacleHoopTrace.sawLatch,lostOwnership:G.obstacleHoopTrace.lostOwnership})')
-    record={'reason':reason,'placement':placement,'fixed':fixed,'decision':decision,'updates':tick()-begin,'wallSeconds':time.monotonic()-started,'trace':diagnostic}
+    record={'reason':reason,'placement':placement,'fixed':fixed,'holds':holds,'taught':taught,'goalQueue':trace()['queue'],'learned':native(page,LEARNED),'decision':decision,'updates':tick()-begin,'wallSeconds':time.monotonic()-started,'trace':diagnostic}
     hoop_proof.update(record)
     (args.out/'hoop.json').write_text(json.dumps(record,indent=2),encoding='utf-8')
     page.screenshot(path=str(args.out/'hoop-terminal.png'))
@@ -199,6 +262,7 @@ def build_run():
     namespace['within_budget']=within_budget
     namespace['INSTALL']=replace_once(base.INSTALL,' return o.read();',EXTRA_INSTALL+' return o.read();')
     namespace['HOOP_PLACEMENT']=PLACEMENT
+    namespace.update(TEACH=TEACH,LEARNED=LEARNED,REWARDS=REWARDS,MAX_HOLDS=MAX_HOLDS)
     exec(compile(source,__file__+' (reused public course workflow)','exec'),namespace)
     return namespace['run'],source,namespace['INSTALL']
 
@@ -208,10 +272,11 @@ def main():
     parser.add_argument('--evidence-prefix',required=True)
     args=parser.parse_args();args.out=ROOT/args.evidence_prefix;args.out.mkdir(parents=True,exist_ok=False)
     args.wait_ticks=1200;args.no_help=False;args.reload_outcome=True
+    base.CAT_FILE=built_cat(args.out)  # before build_run, which copies the course check's module values
     run,generated,install=build_run();(args.out/'generated-run.py').write_text(generated,encoding='utf-8')
     body=filter_observer((ROOT/'web/petz/native-goal-hoop-filter.js').read_text(encoding='utf-8')).encode('utf-8')
     plan=plan_observer((ROOT/'web/petz/native-plan-jump-through-hoop.js').read_text(encoding='utf-8')).encode('utf-8')
-    paths=sorted(p for folder in ('web','build/resources/petz/native-application') for p in (ROOT/folder).rglob('*') if p.is_file())+imported_test_helpers()+[Path(__file__),Path(base.SAVED_PET),ROOT/'build/resources/petz/native-application-fonts.json']
+    paths=sorted(p for folder in ('web','build/resources/petz/native-application') for p in (ROOT/folder).rglob('*') if p.is_file())+imported_test_helpers()+[Path(__file__),Path(base.CAT_FILE),ROOT/'build/resources/petz/native-application-fonts.json']
     hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     proof={'before':hashes(),'servedFilterSha256':hashlib.sha256(body).hexdigest(),'servedPlanSha256':hashlib.sha256(plan).hexdigest(),'budget':BUDGET,'requests':0,'planRequests':0}
     (args.out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')

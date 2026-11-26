@@ -21,7 +21,8 @@ class TemplePrecipitationObserver(unittest.TestCase):
  def test_draw_observer_preserves_one_original_call_and_hidden_guard(self):
   source=(ROOT/'web/petz/native-toy-drawing.js').read_text(encoding='utf-8')
   observed=observe_weather_draw_source(source)
-  self.assertEqual(observed.count('const result=createNativeTextureDrawing(world).draw(view,view.field112,destination,bounds,clip,253);'),1)
+  self.assertEqual(observed.count('const result=textures.draw(view,view.field112,destination,bounds,clip,253);'),1)
+  self.assertEqual(observed.count('textures=createNativeTextureDrawing(world);'),1)
   self.assertIn('!(s.flag3c60&255))return;return drawAlpo',observed)
   self.assertIn('if(rows.length>128)rows.shift()',observed)
   with self.assertRaises(AssertionError):observe_weather_draw_source(observed)

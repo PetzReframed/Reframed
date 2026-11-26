@@ -59,8 +59,8 @@ def check_inventory(s, metadata):
     assert all(p['registered'] and p['inArea'] and p['hostCount'] == 1 and p['film'] for p in s['fixtures']+s['toys']), s
     assert s['ledges'] == [[710,299,840,304],[150,348,375,353]] and s['lairs'] == 0, s
     actors = [a for a in f['actors'] if not a['preview']]
-    mother = next(a for a in actors if a['name'] == 'Jeep')
-    children = [a for a in actors if a['name'] != 'Jeep']
+    mother = next(a for a in actors if a['name'] == metadata['pet']['name'])
+    children = [a for a in actors if a['name'] != metadata['pet']['name']]
     assert len(children) == len(metadata['pet']['children']) == len(mother['children']), s
     assert {c['name'] for c in children} == {c['name'] for c in metadata['pet']['children']}, s
     assert all(c['dependent'] == 1 and c['mother'] == mother['id'] and c['age'] == 0 for c in children), s
@@ -109,8 +109,8 @@ def run(browser, origin, runtime, metadata, persistence_mode='teardown'):
             state=nat(FAMILY)
             if state['scene'] != 'Family Room':
                 travel(page,poll,tick,'global66aacc' if state['scene']=='Adoption Center' else 'global66ab54',0x3c90 if state['scene']=='Adoption Center' else 0x3ca4,'Family Room')
-            state=nat(FAMILY);mother=next(r for r in state['rows'] if r['name']=='Jeep')
-            assert not any(a['name']=='Jeep' and not a['preview'] for a in state['actors']), state
+            state=nat(FAMILY);mother=next(r for r in state['rows'] if r['name']==metadata['pet']['name'])
+            assert not any(a['name']==metadata['pet']['name'] and not a['preview'] for a in state['actors']), state
             point=nat(CASE_SLOT);page.mouse.move(point['x'],point['y']);page.mouse.down();poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+2);page.mouse.up()
             poll("()=>document.querySelector('[data-native-popup=true]')!==null")
             command=page.locator(f'[data-native-popup=true] [data-command-id="{mother["id"]}"]');assert command.is_enabled();command.click()
@@ -120,7 +120,7 @@ def run(browser, origin, runtime, metadata, persistence_mode='teardown'):
             s=nat(STATE,True);check_inventory(s,metadata)
             (AUDIT_OUT/(stage+'.json')).write_text(json.dumps(s,indent=2),encoding='utf8');print(stage,flush=True);return s
         page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
-        page.locator('input[type=file]').set_input_files({'name':'Jeep.pet','mimeType':'application/octet-stream','buffer':payload})
+        page.locator('input[type=file]').set_input_files({'name':metadata['pet']['name']+'.pet','mimeType':'application/octet-stream','buffer':payload})
         page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
         start();assert ('worker' if application_worker(page) else 'main')==runtime
         window=lambda method:nat("async(R)=> (await import('/__nursery-window/observer.mjs'))."+method+"(R)")
@@ -178,7 +178,7 @@ def run(browser, origin, runtime, metadata, persistence_mode='teardown'):
         persistence('armCheckpoint');save_petz(page)
         poll("()=>[...document.querySelectorAll('[role=status]')].some(n=>/^Saved [0-9]+ pets? in this browser\\.$/.test(n.textContent))")
         saved_family=nat('(R,C)=>C.durableFamily(R)')
-        assert len(saved_family)==1 and len(saved_family[0]['pet']['children'])==2, saved_family
+        assert len(saved_family)==1 and len(saved_family[0]['pet']['children'])==len(metadata['pet']['children']), saved_family
         deadline=time.monotonic()+15;committed=None
         while time.monotonic()<deadline:
             committed=persistence('readCommitted')
@@ -266,8 +266,8 @@ def scenario_main():
             elif path=='/petz/native-host-saved-objects.js':body=persistence_sources()['native-host-saved-objects.js'].encode('utf8')
             elif path=='/__nursery-window/persistence.mjs':body=(HERE/'native-nursery-window-persistence.mjs').read_text(encoding='utf8').replace("from '../../web/","from '/").encode('utf8')
             elif path=='/__nursery-window/observer.mjs':body=(HERE/'native-nursery-window-observer.mjs').read_text(encoding='utf8').replace("from '../../web/","from '/").encode('utf8')
-            elif path=='/petz/browser-native-application.js':body=("import {createBrowserNativeApplication as create} from '/browser-native-family-production.js';export function createBrowserNativeApplication(options){return create({...options,unixMilliseconds:()=>"+str(metadata['clock'])+"});}").encode()
-            elif path=='/browser-native-family-production.js':body=persistence_sources()['browser-native-application.js'].encode('utf8')
+            elif path=='/petz/browser-native-application.js':body=("import {createBrowserNativeApplication as create} from '/petz/browser-native-family-production.js';export function createBrowserNativeApplication(options){return create({...options,unixMilliseconds:()=>"+str(metadata['clock'])+"});}").encode()
+            elif path=='/petz/browser-native-family-production.js':body=persistence_sources()['browser-native-application.js'].encode('utf8')
             elif path==FIXTURE:body=(ROOT/'tests/petz/native-browser-family-fixture.js').read_bytes()
             if body is None:return super().do_GET()
             self.send_response(200);self.send_header('Content-Type','text/javascript; charset=utf-8');self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(body)

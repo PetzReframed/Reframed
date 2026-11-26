@@ -11,17 +11,31 @@ READY_LOGICAL=r"""async(R,C,G,names)=>{
  if(snapshot.valid){G.__pigLogicalObserver=observer;G.__pigLogicalExpected=pets;}
  return {...snapshot,pets};
 }"""
+# The roster (ID, name, newborn flag +5bbb2, a first child +5bc10, age: trait 8) and the pets in the Case's two slots:
+# why a pet could not be brought out.
+ROSTER=r'''async R=>{const{nativePetzInfoTraits}=await import('/petz/native-petz-info-storage.js'),{world:w,heap:h}=R.owners,s=w.global66ab54.execution,text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
+ const rows=Array.from({length:w.global66aa04},(_,i)=>{const info=h.readPointer(w.global66aa10,i*16+12),b=h.bytes(w.global66aa00,i*0x430,0x102);
+  return{id:b[0]|b[1]<<8,name:text(b.subarray(2)),newborn:info.flag5bbb2&255,mother:info.field5bc10!==null&&info.field5bc10!==0,age:nativePetzInfoTraits(info.field9b0.field0)[8].field4};});
+ return{rows,slots:[s.field3d98.fieldc?.execution?.field3694??null,s.field3da8.fieldc?.execution?.field3694??null]};}'''
 def ready(s,name,seconds=90):
- end=time.monotonic()+seconds;last=None;attempts=0;lastAttempt=0
+ end=time.monotonic()+seconds;last=None;attempts=0;lastAttempt=0;timeline=[];seen=None
  while time.monotonic()<end:
   last=native(s.page,OBS);target=next((p for p in last['pets']if p['name']==name),None)
+  # Each change of the room or of a pet's state, place or mother, for the record of a timeout.
+  now=[last['scene'],[[p['id'],p['name'],p['state'],p['inArea'],p['carriedById']]for p in last['pets']]]
+  if now!=seen:seen=now;timeline.append({'tick':last['tick'],'scene':now[0],'pets':now[1]})
   if target and target['inArea']and target['state']not in(13,15,16):return last
-  if (target is None or not target['inArea'] or target['state']in(13,15,16))and time.monotonic()-lastAttempt>=5:
+  # Pick A Pet only while the pet is not out. Once she is out, on her way in or in another room, the list greys her
+  # row (4e3420 greys every pet out), and a press over the Case can reach a pet standing in front of it (the game
+  # may take her out by itself at start, 4f2a30). In the Nursery the slot buttons give a message instead of the
+  # list (Case input 4e17a0), so the loop waits there too.
+  if target is None and last['scene']!='Nursery' and time.monotonic()-lastAttempt>=5:
    lastAttempt=time.monotonic()
    slot=native(s.page,soak.CASE_SLOT)
    if slot:
+    timeline.append({'tick':last['tick'],'press':slot})
     s.page.mouse.move(slot['x'],slot['y']);s.page.mouse.down();s.wait(2);s.page.mouse.up()
-    # A pet on its way in is not ready yet, and with every pet out the empty name tag opens no popup: the loop then waits on.
+    # Without a popup (something in front of the slot button took the press), the loop waits and presses again later.
     try:s.poll("()=>document.querySelector('[data-native-popup=true]')!==null",timeout=15)
     except AssertionError:s.rest();continue
     rows=s.page.locator('[data-native-popup=true] [data-command-id]').filter(has_text=name)
@@ -29,7 +43,10 @@ def ready(s,name,seconds=90):
     else:s.page.keyboard.press('Escape')
     s.rest()
   s.page.wait_for_timeout(200)
- raise AssertionError({'admissionTimeout':name,'last':last,'attempts':attempts})
+ try:case=native(s.page,ROSTER)
+ except Exception as error:case={'captureError':str(error)}
+ raise AssertionError({'admissionTimeout':name,'last':last,'attempts':attempts,'case':case,'notices':s.notices[-10:],
+  'timeline':timeline if len(timeline)<=80 else timeline[:40]+timeline[-40:]})
 def ready_group(s,names,seconds=60):
  end=time.monotonic()+seconds;last=None;expected=set(names)
  while time.monotonic()<end:

@@ -457,6 +457,18 @@ It also serves the JSON modules of `web/content` (the interface catalog
 `browser-i18n.js` imports with `{type:'json'}`); without them the fixture's whole
 import graph failed to load.
 
+The comparison no longer measures the drawing path. Its first arm drew 120
+updates with the built cat out and moving (102 of its updates in the measured
+window) without a single call of `native-circle-texture.js` `prepare`, the
+function both arms change and count: the Ballz drawing kernel
+(`native-ballz-draw-kernel.js`) prepares a textured circle's window (`4643d0`)
+itself and enters `native-circle-texture.js` only when it cannot make its spans
+(`registered`). The CPU profile of that arm has 142 samples in the kernel and
+none in the circle-texture module. Until it is rebuilt around the kernel's
+texture preparation, the runner stops at its workload check ("Measured workload
+did not exercise circle-texture cache"), and the figures above, measured before
+the kernel, cannot be repeated with it.
+
 Regressions cover live byte writes, embedded offsets, replacement pointers,
 separate scalar/pointer layouts, freed owners and native failure cleanup.
 Existing filled-circle pixel and surface-circle behavior checks also pass.

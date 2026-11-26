@@ -3,6 +3,9 @@ import { inspectPetHeader, readPetHeader, PET_HEADER_BYTES, inspectPetState, rea
   inspectPetAssociations, readPetAssociations, patchPetLnz, replacePetLnz, PET_INSPECTION_MAX_BYTES } from "/petz/pet-save.js";
 import { PetDocument, DOCUMENT_HISTORY_MAX_BYTES, DOCUMENT_HISTORY_MAX_STEPS } from "/petz/pet-document.js";
 import { lookupSpriteAffinity } from "/petz/sprite-relationships.js";
+import { ADOPTION_NAMES } from "./test-pets.js";
+// The synthetic pet is named by the role adopted (tests/petz/test-pets.js).
+const PET = ADOPTION_NAMES.adopted;
 
 const results = [];
 function assert(value, message) {
@@ -21,7 +24,7 @@ function seal(bytes) {
 }
 function fixture() {
   const bytes = new Uint8Array(PET_HEADER_BYTES), view = new DataView(bytes.buffer);
-  bytes.set(new TextEncoder().encode("Mittens"), 2);
+  bytes.set(new TextEncoder().encode(PET), 2);
   bytes.set(new TextEncoder().encode("Tabby"), 0x102);
   bytes.set(new TextEncoder().encode("\\Resource\\Catz\\Tabby.cat"), 0x202);
   view.setInt16(0, -1, true);
@@ -37,7 +40,7 @@ async function test(name, work) {
 
 await test("native header length, signed ID, names, species, checksums and undecoded extension", () => {
   const header = inspectPetHeader(fixture());
-  assert(header.headerBytes === 816 && header.name === "Mittens" && header.breedName === "Tabby" &&
+  assert(header.headerBytes === 816 && header.name === PET && header.breedName === "Tabby" &&
     header.definitionPath === "\\Resource\\Catz\\Tabby.cat" && header.species === "cat" && header.characterId === -1,
   "Decoded fields differ");
   assert(header.payloadChecksum === 0x1234 && header.payloadChecksumVerified === false &&
@@ -107,7 +110,7 @@ await test("nonzero byte-view offsets and all unknown bytes remain untouched", (
   const storage = new Uint8Array(900).fill(77);
   storage.set(fixture(), 17);
   const before = storage.slice(), bytes = storage.subarray(17, 833);
-  assert(inspectPetHeader(bytes).name === "Mittens", "View byte offset ignored");
+  assert(inspectPetHeader(bytes).name === PET, "View byte offset ignored");
   assert(storage.every((v, i) => v === before[i]), "Inspection mutated bytes");
 });
 await test("trailing payload data never participates in header verification", () => {
@@ -189,14 +192,14 @@ await test("every short state prefix rejects while a header-only read remains in
   for (let length = 0; length < bytes.length; length++) {
     rejects(() => inspectPetState(bytes.subarray(0, length)), "Truncated");
   }
-  assert(inspectPetHeader(bytes.subarray(0, 816)).name === "Mittens", "Header acquired payload dependency");
+  assert(inspectPetHeader(bytes.subarray(0, 816)).name === PET, "Header acquired payload dependency");
 });
 await test("state mode requires both a valid header and the exact native prefix marker", () => {
   for (let i = 816; i < 833; i++) {
     const bytes = stateFixture();
     bytes[i] ^= 1;
     rejects(() => inspectPetState(bytes), "native marker");
-    assert(inspectPetHeader(bytes).name === "Mittens", "Header mode inspected marker");
+    assert(inspectPetHeader(bytes).name === PET, "Header mode inspected marker");
   }
   const bytes = stateFixture();
   bytes[2] ^= 1;
@@ -967,7 +970,7 @@ await test("document construction validates format and budgets and owns every in
     rejects(() => new PetDocument("pet", bytes, options), "history limits");
   }
   for (const options of [null, [], 1, "limits", {historyBytes: 10}]) {
-    rejects(() => new PetDocument("pet", bytes, options), "history options");
+    rejects(() => new PetDocument("pet", bytes, options), "Document options");
   }
   rejects(() => new PetDocument("pet", {}), "byte array");
   rejects(() => new PetDocument("pet", bytes.subarray(0, 10)), "Truncated");

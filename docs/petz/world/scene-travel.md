@@ -263,6 +263,18 @@ The Case's two slot buttons also travel: with no adopted pets
   every start brings a pet to the Door. That the original also puts a waiting pet back on travel has not
   been checked against the original program; the port reaches it through its
   ported scene-change routines.
+- A mother whose newborns are in her file goes further when she is the pet brought to the Door. Her pet updates run
+  while she waits there, and the first one (the lifecycle step `4d1270` of PetSprite::RunUpdate `4d2d90`) asks for
+  the Nursery and brings her newborns out (`4d1590`). The world goes to the Nursery a few updates later, with her
+  still asking at the Case's Door. If nobody opens it she gives up. Her `+3a4` (ScriptSprite `4b7190`) then also
+  sends back the pet whose ID she holds in `+4900`, the last newborn brought out. The other newborns stay alone in
+  the Nursery, where the Case's slot buttons give a message instead of Pick A Pet (`4e17a0`). Going to another room
+  with Go To puts them away (the Nursery's HidePetz, `10002550`); from there Pick A Pet can take her out with her
+  litter, as it does any family in the Case. Seen in
+  two worker runs with a built sow and three piglets, each a first start. In the one recorded update by update she
+  was at the Door at update 20 and the Nursery was current at update 24. She went back about 210 updates later, and
+  that piglet five updates after her. The port reaches this through its ported routines; it has not been checked
+  against the original program.
 
 Remaining on this path:
 

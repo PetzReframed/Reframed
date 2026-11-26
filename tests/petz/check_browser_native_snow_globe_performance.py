@@ -51,7 +51,7 @@ from tests.petz.check_browser_case_search import STATE as SEARCH_CASE
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.native_case_admission_browser import admit_native_case_pet
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
-from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.built_pets import names, pet_files
 
 ROOT=Path(__file__).parents[2]
 MIN_TPS=4
@@ -73,8 +73,8 @@ def run(browser,origin,runtime,out):
         print(json.dumps({'stage':stage,**extra}),flush=True)
     try:
         page,errors,poll,tick=start(context,origin,runtime)
-        pet=fixture_pet_path('Pouncer');pet_bytes=pet.read_bytes();pet_hash=hashlib.sha256(pet_bytes).hexdigest()
-        page.locator('input[type=file]').set_input_files({'name':'Pouncer.pet','mimeType':'application/octet-stream','buffer':pet_bytes})
+        pet=pet_files('maleCat')['maleCat'];pet_bytes=pet.read_bytes();pet_hash=hashlib.sha256(pet_bytes).hexdigest()
+        page.locator('input[type=file]').set_input_files({'name':(names()['maleCat']+'.pet'),'mimeType':'application/octet-stream','buffer':pet_bytes})
         page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
         close_game(page,poll);page.close();page,errors,poll,tick=start(context,origin,runtime)
         assert bool(application_worker(page))==(runtime=='worker')
@@ -194,7 +194,7 @@ def main():
     parser.add_argument('--runtime',choices=['main','worker'],default='worker')
     parser.add_argument('--evidence-prefix',required=True)
     args=parser.parse_args();out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
-    paths=sorted((ROOT/'web').rglob('*.js'))+[Path(__file__),ROOT/'tests/petz/check_browser_native_legacy_snow_globe.py',ROOT/'tests/petz/check_browser_case_search.py',ROOT/'tests/petz/native_case_admission_browser.py',ROOT/'tests/petz/native_application_context.py',ROOT/'tests/petz/check_browser_native_family_mode_upgrade.py',ROOT/'tests/petz/check_browser_native_options.py',ROOT/'tests/petz/check_browser_native_goto.py',ROOT/'tests/petz/fixture_pets.py',ROOT/'server/shared/server.py',ROOT/'build/resources/petz/native-application/manifest.json',fixture_pet_path('Pouncer')]
+    paths=sorted((ROOT/'web').rglob('*.js'))+[Path(__file__),ROOT/'tests/petz/check_browser_native_legacy_snow_globe.py',ROOT/'tests/petz/check_browser_case_search.py',ROOT/'tests/petz/native_case_admission_browser.py',ROOT/'tests/petz/native_application_context.py',ROOT/'tests/petz/check_browser_native_family_mode_upgrade.py',ROOT/'tests/petz/check_browser_native_options.py',ROOT/'tests/petz/check_browser_native_goto.py',ROOT/'tests/petz/built_pets.py',ROOT/'server/shared/server.py',ROOT/'build/resources/petz/native-application/manifest.json',pet_files('maleCat')['maleCat']]
     hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     proof={'before':hashes()};(out/'provenance.json').write_text(json.dumps(proof,indent=2))
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})

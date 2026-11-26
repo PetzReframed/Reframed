@@ -58,7 +58,9 @@ VOICE_WORKER_SCRIPTS = frozenset({"/petz/browser-voice-recognizer-worker.js", "/
 
 WEB_ROOT = Path(__file__).resolve().parents[2] / "web"
 PET_SAMPLE_ROOT = WEB_ROOT.parent / "local" / "pet-samples"
-PET_SAMPLES = {"chip": "Chip.pet", "jester": "Jester.pet"}
+# The development checks' sample pets in the git-ignored folder above, a dog and a cat: tests/petz/built_pets.py
+# sample_pets() builds them through the port's adoption.
+PET_SAMPLES = {"dog": "Dog.pet", "cat": "Cat.pet"}
 STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/javascript; charset=utf-8"),
           "/": ("petz/index.html", "text/html; charset=utf-8"),
           # The site icon: the paw in a frame, drawn by tools/petz/make_site_icons.py. The other files in web/icons
@@ -204,6 +206,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/vendor/jxl.LICENSE": ("vendor/jxl.LICENSE", "text/plain; charset=utf-8"),
           "/vendor/jxl-third-party.LICENSE": ("vendor/jxl-third-party.LICENSE", "text/plain; charset=utf-8"),
           "/tests/petz/browser-file-library.test.js": (WEB_ROOT.parent / "tests" / "petz" / "browser-file-library.test.js", "text/javascript; charset=utf-8"),
+          "/tests/petz/test-pets.js": (WEB_ROOT.parent / "tests" / "petz" / "test-pets.js", "text/javascript; charset=utf-8"),
           "/petz/simulation-clock.js": ("petz/simulation-clock.js", "text/javascript; charset=utf-8"),
           "/petz/native-frame-pose.js": ("petz/native-frame-pose.js", "text/javascript; charset=utf-8"),
           "/tests/petz/native-frame-pose.test.js": (WEB_ROOT.parent / "tests" / "petz" / "native-frame-pose.test.js", "text/javascript; charset=utf-8"),

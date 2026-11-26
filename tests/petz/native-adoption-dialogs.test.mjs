@@ -5,6 +5,9 @@ import {createNativeAdoptionAdoptNow} from '../../web/petz/native-adoption-adopt
 import {createNativePetIdentityInfo} from '../../web/petz/native-pet-identity-info.js';
 import {clearNativeRehomingOwner} from '../../web/petz/native-adoption-rehome.js';
 import {initializeNativeErrorMessageGlobals} from '../../web/petz/native-error-message.js';
+import {ADOPTION_NAMES} from './test-pets.js';
+// The names typed for the new pet are the roles adopted and secondAdopted (tests/petz/test-pets.js).
+const PET=ADOPTION_NAMES.adopted,SECOND=ADOPTION_NAMES.secondAdopted;
 const ansi=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const put=(b,s)=>{for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);b[s.length]=0;};
 const STRINGS={0x1be4:'Female',0x1be5:'Male',0x158b:'Petz 5',0x1589:'Please enter a name.',0x15fb:''};
@@ -33,11 +36,11 @@ function fixture({names=[]}={}){
  return{heap,world,shell,events,controls,longs,api:createNativeAdoptionDialogs(world)};
 }
 test('naming dialog initializes the original texts, edit filters and the 0x33 event in 40ea70 order',()=>{
- const f=fixture();put(f.world.global658e10,'Scamp');put(f.world.global659104,'Alley Cat');put(f.world.global659424,'Owner');
+ const f=fixture();put(f.world.global658e10,SECOND);put(f.world.global659104,'Alley Cat');put(f.world.global659424,'Owner');
  assert.equal(f.api.nameProcedure({hwnd:1},0x110,0,1),1);
  assert.deepEqual(f.events.filter(e=>e[0]!=='long'),[['sound',0x14],['event',0x33]]);
  assert.equal(f.controls.get(0x454),'Name Your Male Alley Cat');assert.equal(f.controls.get(0x450),'Now that you have decided to adopt this Alley Cat, what name would you like it to have?');
- assert.deepEqual([f.controls.get(0x44e),f.controls.get(0x44f)],['Scamp','Owner']);
+ assert.deepEqual([f.controls.get(0x44e),f.controls.get(0x44f)],[SECOND,'Owner']);
  assert.equal(f.longs.get(`${0x44e}/-4`),NATIVE_ADOPTION_DIALOGS.edit);assert.equal(f.longs.get(`${0x44f}/-21`),'default');
  f.controls.set(0x454,'Name Your %s %s');f.api.nameProcedure({hwnd:1},0x110,0,3);assert.equal(f.controls.get(0x454).startsWith('Name Your Female'),true);
 });
@@ -49,41 +52,41 @@ test('edit filter beeps on filename characters, ampersand and NUL and forwards e
  assert.deepEqual(f.events.filter(e=>e[0]==='default'),[['default','default',0x44e,0x102,0x61],['default','default',0x44e,0x100,0x2f]]);
 });
 test('OK trims the pet name, rejects a case-insensitive duplicate with message 0x1d, then accepts and strips the owner name',async()=>{
- const f=fixture({names:['whiskers']}),{procedureAsync}=f.api.resolve(NATIVE_ADOPTION_DIALOGS.name);f.world.global658f24=-1;
- f.controls.set(0x44e,'Whiskers  ');f.controls.set(0x44f,'Te/st');
+ const f=fixture({names:[PET.toLowerCase()]}),{procedureAsync}=f.api.resolve(NATIVE_ADOPTION_DIALOGS.name);f.world.global658f24=-1;
+ f.controls.set(0x44e,`${PET}  `);f.controls.set(0x44f,'Te/st');
  assert.equal(await procedureAsync({hwnd:1},0x111,1,0),1);
  assert.equal(f.world.global6696c4,0x1d);assert.deepEqual(f.events.find(e=>e[0]==='focus'),['focus',0x44e]);assert.deepEqual(f.events.find(e=>e[0]==='send'),['send',0x44e,0xb1,0,-1]);
- assert.equal(f.controls.get(0x44e),'Whiskers');assert.equal(f.events.some(e=>e[0]==='close'),false);
- f.controls.set(0x44e,'Scamp');assert.equal(await procedureAsync({hwnd:1},0x111,1,0),1);
- assert.deepEqual(f.events.at(-1),['close',1]);assert.equal(ansi(f.world.global659424),'Test');assert.equal(ansi(f.world.global658e10),'Scamp');
+ assert.equal(f.controls.get(0x44e),`${PET}`);assert.equal(f.events.some(e=>e[0]==='close'),false);
+ f.controls.set(0x44e,SECOND);assert.equal(await procedureAsync({hwnd:1},0x111,1,0),1);
+ assert.deepEqual(f.events.at(-1),['close',1]);assert.equal(ansi(f.world.global659424),'Test');assert.equal(ansi(f.world.global658e10),SECOND);
  f.controls.set(0x44f,'   ');await procedureAsync({hwnd:1},0x111,1,0);assert.equal(f.world.global6696c4,0x1c);
 });
 test('pledge dialog composes the five padded lines, title and localized ordinal date, then loads bitmap 0x1ff',()=>{
- const f=fixture();put(f.world.global658e10,'Whiskers');put(f.world.global659104,'Alley Cat');put(f.world.global659424,'Tester');f.world.global659534={field4:'f4'};
+ const f=fixture();put(f.world.global658e10,`${PET}`);put(f.world.global659104,'Alley Cat');put(f.world.global659424,'Tester');f.world.global659534={field4:'f4'};
  assert.equal(f.api.pledgeProcedure({hwnd:1},0x110,0,{picture:true}),1);
- const unpadded=['Every day that I, Tester, play with Petz 5:','    - I promise to give Whiskers, my Alley Cat, love and affection.','    - I promise to feed and play with Whiskers.','    - I promise to pet Whiskers and reward good behavior with treatz.','    - I understand that if neglected or abused, Whiskers will run away.'];
+ const unpadded=['Every day that I, Tester, play with Petz 5:',`    - I promise to give ${PET}, my Alley Cat, love and affection.`,`    - I promise to feed and play with ${PET}.`,`    - I promise to pet ${PET} and reward good behavior with treatz.`,`    - I understand that if neglected or abused, ${PET} will run away.`];
  const widest=Math.max(...unpadded.map(l=>l.length))*4,pad=Math.trunc((539-widest)/2)+1,spaces=Math.trunc(pad/4)+1;
  [1119,1120,1121,1122].forEach((id,i)=>assert.equal(f.controls.get(id),' '.repeat(spaces)+unpadded[i+1]));
  assert.equal(f.controls.get(1118),' '.repeat(spaces)+'Every day that I, Tester, play with Petz 5:');
- assert.equal(f.controls.get(1123),'Whiskers the Alley Cat');assert.equal(f.controls.get(1124),'Adopted this 22nd day of October, 2026.');
+ assert.equal(f.controls.get(1123),`${PET} the Alley Cat`);assert.equal(f.controls.get(1124),'Adopted this 22nd day of October, 2026.');
  assert.deepEqual(f.world.global6590f4,{bitmap:511});assert.deepEqual(f.world.global659538,{picture:true});
  f.api.pledgeProcedure({hwnd:1},0x111,1,0);assert.deepEqual(f.events.slice(-2),[['delete',{bitmap:511}],['close',1]]);assert.equal(f.world.global6590f4,null);
 });
 test('40fef0 refuses a second modal, otherwise yields the original naming dialog and cleans up on Cancel',()=>{
  const f=fixture(),adopt=createNativeAdoptionAdoptNow(f.world),options={field34:0};f.world.getPetLifecycleGlobals=()=>options;
  f.shell.field240=new Uint8Array(256);put(f.shell.field240,'Tester');
- const descriptor={field2:new Uint8Array(256),field330:new Uint8Array(256)};put(descriptor.field2,'Scamp');put(descriptor.field330,'Alley Cat');
+ const descriptor={field2:new Uint8Array(256),field330:new Uint8Array(256)};put(descriptor.field2,SECOND);put(descriptor.field330,'Alley Cat');
  const info={field5bbb8:null,flag5bbb0:1,field5bbb4:{}};
  f.shell.field550=1;assert.deepEqual(adopt.name(descriptor,info,{value:0}).next(),{done:true,value:false});
  f.shell.field550=0;const task=adopt.name(descriptor,info,{value:0}),step=task.next();
  assert.deepEqual([step.value.kind,step.value.id,step.value.param,step.value.procedure],['dialog',0xa3,3,NATIVE_ADOPTION_DIALOGS.name]);
  assert.deepEqual([options.field34,f.shell.field550,f.world.global658f24],[1,1,-1]);
- assert.deepEqual([ansi(f.world.global658e10),ansi(f.world.global659104),ansi(f.world.global659424)],['Scamp','Alley Cat','Tester']);
+ assert.deepEqual([ansi(f.world.global658e10),ansi(f.world.global659104),ansi(f.world.global659424)],[SECOND,'Alley Cat','Tester']);
  assert.deepEqual(task.next(0),{done:true,value:false});assert.equal(f.shell.field550,0);assert.deepEqual(f.events.at(-1),['fonts','f4']);assert.equal(f.world.global659534,null);
 });
 test('port (rehoming): the naming dialog of a visiting pet offers the name this player entered last, never the owner text of the pet file',()=>{
  const f=fixture(),adopt=createNativeAdoptionAdoptNow(f.world),identity=createNativePetIdentityInfo(f.world),options={field34:0};f.world.getPetLifecycleGlobals=()=>options;
- const descriptor={field2:new Uint8Array(256),field330:new Uint8Array(256)};put(descriptor.field2,'Zeus');put(descriptor.field330,'Great Dane');
+ const descriptor={field2:new Uint8Array(256),field330:new Uint8Array(256)};put(descriptor.field2,ADOPTION_NAMES.thirdAdopted);put(descriptor.field330,'Great Dane');
  const text=value=>{const b=new Uint8Array(value.length+1);put(b,value);return b;};
  // A PetzInfo as the pet-file loader leaves it: a TextInfo for the owner, holding the file's owner text (none: length 0).
  const loaded=owner=>{const record=identity.constructText(f.world.allocateNativePetConstruction(12));if(owner!==null)identity.adoptText(record,text(owner),-1);return{field5bbb8:record,flag5bbb0:0,field5bbb4:{}};};

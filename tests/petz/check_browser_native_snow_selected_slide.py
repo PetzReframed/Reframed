@@ -8,13 +8,13 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_salon_towel import activated_start,finish_page,close_context
-from tests.petz.native_application_context import native,application_worker
+from tests.petz.native_application_context import native,application_worker,answer_certificates
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_pig_environment import strict_close
 from tests.petz.check_browser_native_active_pet_autosave import HEADS
 from tests.petz.check_browser_native_goto import AREA,travel
-from tests.petz.fixture_pets import fixture_pet_path
-from tests.petz.native_snow_selected_slide_source import sources
+from tests.petz.built_pets import names, pet_files
+from tests.petz.native_snow_selected_slide_source import sources,source_path
 from tests.petz.native_snow_selected_slide_setup import SetupBranch,SetupIncomplete
 from types import SimpleNamespace
 from tests.petz.check_browser_native_options import open_general,DIALOG
@@ -22,6 +22,9 @@ from tests.petz.check_browser_native_back_yard_selected_hole import close_case
 from tests.petz.native_natural_dog_workflow import admit_pair_member,Incomplete as AdmissionIncomplete
 
 HERE=Path(__file__).resolve().parent
+# Sessions in all when the selected slide is replaced by the pet's own RunAndSlide goal (see the end of this file).
+ATTEMPTS=3
+REPLACED='Selected episode ended: duplicate replaced'
 OWNED={'fixture.mjs': 'native-snow-selected-slide-fixture.mjs', 'observer.mjs': 'native-snow-selected-slide-observer.mjs', 'tracking.mjs': 'native-snow-selected-slide-tracking.mjs', 'residency.mjs': 'native-snow-selected-slide-residency.mjs', 'call-setup.mjs': 'native-snow-selected-slide-call-setup.mjs', 'call-oracle.mjs': 'native-snow-selected-slide-call-oracle.mjs', 'settled-admission.mjs': 'native-snow-selected-slide-settled-admission.mjs', 'observer.test.mjs': 'native-snow-selected-slide-observer.test.mjs', 'tracking.test.mjs': 'native-snow-selected-slide-tracking.test.mjs', 'script.test.mjs': 'native-snow-selected-slide-script.test.mjs', 'launch-cue.test.mjs': 'native-snow-selected-slide-launch-cue.test.mjs', 'snapshot.test.mjs': 'native-snow-selected-slide-snapshot.test.mjs', 'residency.test.mjs': 'native-snow-selected-slide-residency.test.mjs', 'selected.test.mjs': 'native-snow-selected-slide-selected.test.mjs', 'call-setup.test.mjs': 'native-snow-selected-slide-call-setup.test.mjs', 'call-oracle.test.mjs': 'native-snow-selected-slide-call-oracle.test.mjs', 'composed-extra.txt': 'native-snow-selected-slide-composed-extra.txt', 'exit-extra.txt': 'native-snow-selected-slide-exit-extra.txt', 'lifecycle-extra.txt': 'native-snow-selected-slide-lifecycle-extra.txt', 'check.py': 'check_browser_native_snow_selected_slide.py', 'source.py': 'native_snow_selected_slide_source.py', 'setup_branch.py': 'native_snow_selected_slide_setup.py', 'test_setup_branch.py': 'test_native_snow_selected_slide_setup.py', 'test_generated.py': 'test_native_snow_selected_slide_generated.py', 'test_script_generated.py': 'test_native_snow_selected_slide_script_generated.py'}
 READ="async(R,C,G,id)=>(await import('/__snow-slide/fixture.mjs')).setup(R,id)"
 TRACE="async()=> (await import('/__snow-slide/fixture.mjs')).read()"
@@ -46,8 +49,7 @@ def retain_trace(result,trace):
 
 
 def child(args):
-    out=args.out;petfile=fixture_pet_path('Chip')
-    assert hashlib.sha256(petfile.read_bytes()).hexdigest()=='b46c135744a5a59703fc7b518933cf1dd8a0c7e3171a0eff4b51953890cb9add'
+    out=args.out;petfile=pet_files('maleDog')['maleDog']
     paths=[*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('tests').glob('*.py'),*ROOT.joinpath('server').rglob('*.py'),*(HERE/n for n in OWNED.values()),petfile,*ROOT.joinpath('web').rglob('*.wasm'),*ROOT.joinpath('web/content').rglob('*.json')]
     pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in paths}
     proof={'before':pins()};result={'status':'running','scope':__doc__};served={n:v.encode('utf8')for n,v in sources().items()}
@@ -69,7 +71,12 @@ def child(args):
             path=self.path.split('?')[0]
             if path.startswith('/__snow-slide/') and path.rsplit('/',1)[-1] in ('fixture.mjs','observer.mjs','tracking.mjs','residency.mjs','call-setup.mjs','settled-admission.mjs','call-oracle.mjs'):
                 self.send_data(200,helpers[path.rsplit('/',1)[-1]],'text/javascript; charset=utf-8');return
-            if path.lstrip('/') in served:self.send_data(200,served[path.lstrip('/')],'text/javascript; charset=utf-8');return
+            # A patched module (native_snow_selected_slide_source.sources(), keyed by file name), at the path the page
+            # imports it from: its folder below web/ (/petz/ or /shared/, source_path). Matched by the bare name only,
+            # the patched modules were never served once the modules had moved into web/petz and web/shared, so no
+            # observer hook ran.
+            name=path.rsplit('/',1)[-1]
+            if name in served and path=='/'+source_path(name).relative_to(ROOT/'web').as_posix():self.send_data(200,served[name],'text/javascript; charset=utf-8');return
             super().do_GET()
         def log_message(self,*args):pass
     server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -85,15 +92,17 @@ def child(args):
                 deadline=time.monotonic()+15
                 while time.monotonic()<deadline:
                     result['importedHeads']=page.evaluate(HEADS)
-                    if any(f['name']=='Chip.pet' for f in result['importedHeads']):break
+                    if any(f['name']==(names()['maleDog']+'.pet') for f in result['importedHeads']):break
                     page.wait_for_timeout(50)
-                else:raise AssertionError('Imported Chip was not durably committed')
+                else:raise AssertionError(('Imported '+names()['maleDog']+' was not durably committed'))
                 assert len(result['importedHeads'])==1,result['importedHeads']
-                imported=result['importedHeads'][0];assert imported['name']=='Chip.pet' and imported['id']==hashlib.sha256(petfile.read_bytes()).hexdigest()
-                assert base64.b64decode(imported['encoded'])==petfile.read_bytes(),'Imported durable bytes differ from original Chip'
+                imported=result['importedHeads'][0];assert imported['name']==(names()['maleDog']+'.pet') and imported['id']==hashlib.sha256(petfile.read_bytes()).hexdigest()
+                assert base64.b64decode(imported['encoded'])==petfile.read_bytes(),('Imported durable bytes differ from original '+names()['maleDog'])
                 save('imported-original')
                 result['emptyClose']=close_game(page,poll);strict_close(result['emptyClose']);page.close();page=None;poll=None;page,errors,poll,tick=activated_start(context,origin,args.runtime)
                 result['gameplayRuntime']='worker' if application_worker(page) else 'main';assert result['gameplayRuntime']==args.runtime
+                # The built male dog (51) brought out at start-up earns the Happy Pet Certificate at once: answered first.
+                result['startCertificates']=answer_certificates(page,2000)
                 current=native(page,AREA)
                 if current!='Snow Scene':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Snow Scene')
                 open_general(page);door=page.locator(DIALOG+' [data-native-control-id="1028"]')
@@ -132,14 +141,23 @@ def child(args):
                 if branch.call_required:
                     spot=call('point');move(spot['x'],spot['y'],ticks=2);precall=call('readCall');result['call']=precall;save('before-single-call',callPoint=spot,precall=precall)
                     branch.sample(precall,time.monotonic()-call_began)
-                    if precall['current']['focus']!=0 or precall['current']['held']:raise Incomplete('Chosen floor point is not actual empty cursor focus')
-                    t=read()['transform'];branch.issue_call();save('single-call-issued',callingExercised=True)
+                def call_pet():
+                    # The public call: a double click on the chosen floor point, which must still be the cursor's
+                    # empty focus. Returns the start of the call's window.
+                    pre=call('readCall')
+                    if pre['current']['focus']!=0 or pre['current']['held']:raise Incomplete('Chosen floor point is not actual empty cursor focus')
+                    t=read()['transform'];branch.issue_call();save('call-issued',callingExercised=True,calls=list(branch.calls))
                     page.mouse.dblclick(t['left']+spot['x']*t['sx'],t['top']+spot['y']*t['sy'],delay=100)
+                    return time.monotonic()
+                if branch.call_required:call_began=call_pet()
                 while True:
                     c=call('readCall');result['call']=c;save('setup-observing')
+                    # A pet that has not answered within the call's window is called again, as a player would
+                    # (MAX_CALLS in native_snow_selected_slide_setup.py); after the last window the setup stops incomplete.
+                    if branch.call_again_due(c,time.monotonic()-call_began):call_began=call_pet();continue
                     if branch.sample(c,time.monotonic()-call_began):break
                     page.wait_for_timeout(50)
-                call('removeCall');save('called-and-settled' if branch.call_required else 'already-settled-calling-not-exercised',setupDone=True,setupDistinctReadySamples=branch.stable,setupElapsedUpdates=c['current']['tick']-call_start)
+                call('removeCall');save('called-and-settled' if branch.call_required else 'already-settled-calling-not-exercised',setupDone=True,calls=list(branch.calls),setupDistinctReadySamples=branch.stable,setupElapsedUpdates=c['current']['tick']-call_start)
                 installed=native(page,"async(R,C,G,id)=>(await import('/__snow-slide/fixture.mjs')).install(R,id)",petid);save('installed',installation=installed)
                 result['selected']=native(page,"async()=> (await import('/__snow-slide/fixture.mjs')).selectOnce()");save('single-controlled-selection');start=installed['before']['tick'];began=time.monotonic();last_report=began;last_move=start;moving_image=False
                 while True:
@@ -157,13 +175,13 @@ def child(args):
                     if time.monotonic()-last_report>=5:save('observing');last_report=time.monotonic()
                     page.wait_for_timeout(100)
             except (Incomplete,AdmissionIncomplete,SetupIncomplete) as error:
-                save('incomplete',status='incomplete',reason=str(error))
+                save('incomplete',status='incomplete',reason=str(error));print(json.dumps({'stage':'incomplete','reason':str(error)}),flush=True)
                 if page and not page.is_closed():
                     try:page.screenshot(path=str(out/'incomplete.png'))
                     except Exception as secondary:result['incompleteScreenshotError']=repr(secondary)
 
             except BaseException as error:
-                save('failed',status='failed',error=repr(error),traceback=traceback.format_exc())
+                save('failed',status='failed',error=repr(error),traceback=traceback.format_exc());print(json.dumps({'stage':'failed','error':repr(error)}),flush=True)
                 if page:
                     try:page.screenshot(path=str(out/'failure.png'))
                     except Exception as secondary:result['screenshotError']=repr(secondary)
@@ -188,10 +206,28 @@ def child(args):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True);p.add_argument('--runtime',choices=['main','worker'],default='worker');p.add_argument('--child',action='store_true');a=p.parse_args();a.out=a.out.resolve()
     if a.child:raise SystemExit(child(a))
-    a.out.mkdir(parents=True,exist_ok=False);began=time.monotonic();timed=False
-    with(a.out/'run.log').open('wb')as log:
-        proc=subprocess.Popen([sys.executable,'-X','utf8',str(Path(__file__).resolve()),'--child','--out',str(a.out),'--runtime',a.runtime],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
-        (a.out/'process.json').write_text(json.dumps({'pid':proc.pid,'watchdogSeconds':420}))
-        try:code=proc.wait(timeout=420)
-        except subprocess.TimeoutExpired:timed=True;subprocess.run(['taskkill','/PID',str(proc.pid),'/T','/F'],capture_output=True);code=proc.wait(timeout=30)
-    (a.out/'terminal.json').write_text(json.dumps({'exitCode':code,'timedOut':timed,'seconds':time.monotonic()-began}));raise SystemExit(code)
+    a.out.mkdir(parents=True,exist_ok=False);attempts=[]
+    for attempt in range(1,ATTEMPTS+1):
+        # Each attempt is a fresh page and session with its own evidence: the first in --out, later ones in
+        # attempt-<n> inside it.
+        folder=a.out if attempt==1 else a.out/f'attempt-{attempt}'
+        folder.mkdir(exist_ok=True);began=time.monotonic();timed=False
+        with(folder/'run.log').open('wb')as log:
+            proc=subprocess.Popen([sys.executable,'-X','utf8',str(Path(__file__).resolve()),'--child','--out',str(folder),'--runtime',a.runtime],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
+            (folder/'process.json').write_text(json.dumps({'pid':proc.pid,'watchdogSeconds':420}))
+            try:code=proc.wait(timeout=420)
+            except subprocess.TimeoutExpired:timed=True;subprocess.run(['taskkill','/PID',str(proc.pid),'/T','/F'],capture_output=True);code=proc.wait(timeout=30)
+        (folder/'terminal.json').write_text(json.dumps({'exitCode':code,'timedOut':timed,'seconds':time.monotonic()-began}))
+        # Why the child stopped, from its evidence: on the console, not only in run.log.
+        try:evidence=json.loads((folder/'evidence.json').read_text(encoding='utf-8'))
+        except (OSError,ValueError):evidence={}
+        attempts.append({'attempt':attempt,'status':evidence.get('status'),'reason':evidence.get('reason'),'error':evidence.get('error'),'exitCode':code,'timedOut':timed})
+        print(json.dumps(attempts[-1]),flush=True)
+        # The Snow Scene's update notifies RunAndSlide's event 13 at random, a 3 in 100 draw once every 20 updates
+        # (native-snow-scene-lifecycle.js). A pet that takes it while the selected slide runs adds the same goal again,
+        # and AddGoal first removes the queued goal with the same ID and target (insertTask, native-goal-insertion.js),
+        # as the original does. That attempt cannot show the selected slide to its end; it is repeated in a fresh
+        # session, ATTEMPTS in all. Anything else ends the run.
+        if not(code==2 and evidence.get('reason')==REPLACED and attempt<ATTEMPTS):break
+    (a.out/'attempts.json').write_text(json.dumps(attempts,indent=2))
+    raise SystemExit(code)

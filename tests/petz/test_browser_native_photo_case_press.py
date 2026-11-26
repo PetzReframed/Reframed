@@ -19,10 +19,13 @@ from pathlib import Path
 from unittest import mock
 
 import tests.petz.check_browser_native_goto as goto
+from tests.petz.built_pets import names
 
 GAME_EXE = Path(os.environ.get('PETZ_GAME_DIR', '')) / 'Petz 5.exe'
 FOLD, CAMERA = 0x3cd4, 0x3c94
 # The native conditions the photo check waits for, as it writes them.
+# The pet a scripted Case reports over the button: the test male cat (tests/petz/test-pets.js).
+PET = names()['maleCat']
 FOLDED = "R=>R.owners.world.global66ab54.execution.field3c60===2"
 CAMERA_TAKEN = "R=>{const d=R.owners.world.getNativeApplicationGlobals();return d.flag28!==0||d.flag29!==0;}"
 
@@ -68,7 +71,7 @@ class ScriptedCase:
     def native(self, page, source, arg=None):
         if source is goto.BUTTON:
             l, t, r, b = self.RECTS[arg[1]]; return {'x': (l + r) / 2, 'y': (t + b) / 2, 'rect': [l, t, r, b]}
-        if source is goto.PETS_AT: return ['Pouncer'] if self.pet_over(arg) else []
+        if source is goto.PETS_AT: return [PET] if self.pet_over(arg) else []
         if source == FOLDED: return self.size == 2
         if source == CAMERA_TAKEN: return self.f28 != 0 or self.f29 != 0
         raise AssertionError('unscripted native source: ' + source[:60])
@@ -98,7 +101,7 @@ class PressUntilTests(unittest.TestCase):
     def test_a_pet_that_never_leaves_fails_after_eight_presses(self):
         case = ScriptedCase(pet_on=FOLD, pet_until=10 ** 9)
         with self.assertRaises(AssertionError) as caught: self.press(case, FOLD, lambda: case.size == 2)
-        self.assertEqual(caught.exception.args[0]['pets'], ['Pouncer']); self.assertEqual(len(case.presses), 8)
+        self.assertEqual(caught.exception.args[0]['pets'], [PET]); self.assertEqual(len(case.presses), 8)
 
 
 class PostcardFrameTests(unittest.TestCase):

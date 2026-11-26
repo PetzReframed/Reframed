@@ -8,7 +8,7 @@ import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/bro
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 import {createNativePetDestruction} from '../../web/petz/native-pet-destruction.js';
 import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
-import {readFileSync} from 'node:fs';
+import {productionStackNames} from './native-production-stack-names.mjs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
 // The parents are the test cat pair; the family lives in the mother's file.
@@ -30,7 +30,6 @@ import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 const independentUpdates=Number(process.env.PETZ_FAMILY_INDEPENDENT_UPDATES??200);
 const launches=Number(process.env.PETZ_FAMILY_LAUNCHES??6);
 const updates=Number(process.env.PETZ_FAMILY_UPDATES??4000),stepMs=Number(process.env.PETZ_FAMILY_STEP_MS??100);
-const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 test('family session: mother and newborns run ordinary updates after native birth',async context=>{let messages,outcome=null,family=null,resources=null;const jobs=new Map();try{await runNativeOriginalPregnancyReload(context,async(owners,pregnancy,parentCompletion)=>{
  const{world,heap,shell,area,filesystem,companionActor:mother}=owners,info=mother.execution.field4b64;
  const result=spawnSync('.venv/Scripts/python.exe',['-c',`import json
@@ -83,7 +82,7 @@ a=load_project_assets();print(json.dumps(dict(nursery=native_nursery_resource_pa
  // Later launches: each new-day launch ages every registry row (+3 while 12 or less,
  // then +6; 4d93d0 normalization), and the mother's first updates run 4d1590,
  // whose age>=12 branch makes a child independent and posts 0x864. The litter is the
- // native pregnancy's offspring count (3 for the pinned 2026-11-01 pets, 2 before).
+ // native pregnancy's offspring count.
  assert.ok(family,'the mother save carries the litter');const history=[];let independentChildren=[];
  for(let day=1;day<=launches;day++){const next=await relaunchFamily(context,family,resources,day);history.push(next.summary);if(next.summary.independent){independentChildren=next.children;break;}if(!next.family)break;family=next.family;}
  context.diagnostic('launches '+JSON.stringify(history));

@@ -9,6 +9,7 @@ import {createNativeImportLegacyPetz,nativePrivateProfile,nativeLegacyLnzColors,
 import {NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/petz/native-petz-profile.js';
 import {NATIVE_ADOPTION_DIALOGS} from '../../web/petz/native-adoption-dialogs.js';
 import {browserOpenFileFilter} from '../../web/petz/browser-open-file-picker.js';
+import {LEGACY_NAMES} from './test-pets.js';
 // The Dogz 1.0 (4c4160) and Catz 1.0 (4c3790) importers, their INI and LNZ
 // colour reading (4c3a40/4c44a0/4c3ea0/4c3d70/4c3e20), the dialog procedures
 // 4c57d0/4c5d00 and the types 0/1 of ImportAnyPetz 4c4ed0 over a scripted
@@ -17,9 +18,11 @@ import {browserOpenFileFilter} from '../../web/petz/browser-open-file-picker.js'
 // fixtures follow what the decompiled readers read.
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),bytesOf=s=>Uint8Array.from(s,c=>c.charCodeAt(0));
 const STRINGS={0x1bbf:'Import Error',0x1bc0:"The file:  '%s' is not a valid Dogz 1.0 file. You probably have not adopted any Dogz in the Dogz 1.0 program.",0x1bc1:"The file:  '%s' is not a valid Catz 1.0 file.",0x1bf8:'*.cat',0x1bf9:'Dogz 1.0 Files@Dogz.exe@@',0x1bfa:'Catz 1.0 Files@*.cat@@',0x1bca:'You must put away all Petz before importing any previous Dogz.',0x1bcc:'Put Petz Away',0x1c02:'unknown'};
-const DOGZ_INI='[Dogz]\r\nPet Name=Rex\r\nage=3\r\nYour Pet=C:\\DOGZ\\DATA\\Terrier.LNZ\r\n';
+// The Dogz 1.0 dog and the Catz 1.0 cat are named by the roles dogz1 and catz1 (tests/petz/test-pets.js).
+const DOG=LEGACY_NAMES.dogz1,CAT=LEGACY_NAMES.catz1;
+const DOGZ_INI=`[Dogz]\r\nPet Name=${DOG}\r\nage=3\r\nYour Pet=C:\\DOGZ\\DATA\\Terrier.LNZ\r\n`;
 const SAVED_LNZ='[256 Eyelid Color]\r\n20\r\n;comment\r\n[256 Ball Color]\r\n'+Array.from({length:67},(_,i)=>String(i===5?30:i===6?40:i)).join('\r\n')+'\r\n';
-const CAT_FILE='[Catz]\r\npetName=Cleo\r\nAge1=2\r\nCat1=C:\\CATZ\\PTZFILES\\CAT\\RESOURCE\\ASIAMESE.LNZ\r\nsaved Cat 256 color='+Array.from({length:67},(_,i)=>String(i===3?77:i)).join(' ')+'\r\nsaved Cat 256 eyelid color=15\r\n';
+const CAT_FILE=`[Catz]\r\npetName=${CAT}\r\nAge1=2\r\n`+'Cat1=C:\\CATZ\\PTZFILES\\CAT\\RESOURCE\\ASIAMESE.LNZ\r\nsaved Cat 256 color='+Array.from({length:67},(_,i)=>String(i===3?77:i)).join(' ')+'\r\nsaved Cat 256 eyelid color=15\r\n';
 function fixture({owner='Owner',species=2,files=[],scene={field114:0},palette=null}={}){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),root='C:\\Petz5';
  const fs=createBrowserRuntimeFilesystem({files,directories:[root,root+'\\Adopted Petz','C:\\Uploads'],currentDirectory:root});
@@ -42,8 +45,8 @@ const box=(intent,expected,answer)=>{assert.equal(intent.kind,'message-box');ass
 const colorsOf=raw=>{const d=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);return{flag:raw[0],skip:raw[1],eyelid:d.getInt32(4,true),changed:Array.from(raw.subarray(8,0x208)),categories:Array.from({length:15},(_,i)=>d.getInt32(0x208+i*4,true)),colors:Array.from({length:512},(_,i)=>d.getInt32(0x244+i*4,true))};};
 
 test('GetPrivateProfileStringA/IntA over a file: section and key case-insensitive, blanks and quotes stripped, defaults',()=>{
- const ini=nativePrivateProfile(bytesOf('; comment\r\n[dogz]\r\n Pet Name = "Rex Jr."  \r\nage=12 years\r\nYour Pet=C:\\X\\Terrier.lnz\r\n[Other]\r\nage=5\r\n'));
- assert.equal(ini.string('Dogz','pet name','',0x100),'Rex Jr.');assert.equal(ini.string('Dogz','missing','none',0x100),'none');assert.equal(ini.string('Nope','age','d',0x100),'d');
+ const ini=nativePrivateProfile(bytesOf(`; comment\r\n[dogz]\r\n Pet Name = "${DOG} Jr."  \r\nage=12 years\r\nYour Pet=C:\\X\\Terrier.lnz\r\n[Other]\r\nage=5\r\n`));
+ assert.equal(ini.string('Dogz','pet name','',0x100),DOG+' Jr.');assert.equal(ini.string('Dogz','missing','none',0x100),'none');assert.equal(ini.string('Nope','age','d',0x100),'d');
  assert.equal(ini.int('Dogz','age',1),12);assert.equal(ini.int('Dogz','Pet Name',1),0);assert.equal(ini.int('Dogz','nothing',7),7);assert.equal(ini.int('Other','AGE',1),5);
  assert.equal(ini.string('Dogz','Your Pet','',4),'C:\\');
 });
@@ -71,10 +74,10 @@ test('Dogz 1.0: dogz.ini names the pet, age and Terrier.lnz, saved.lnz colours d
  for(const [answer,created] of [[2,0],[6,1],[7,1]]){
   const f=fixture({files}),calls=[];
   f.world.createNativeImportedPet4c5ea0=function*(name,age,dll,seed,colors,dog,female){calls.push([text(name),age,text(dll),seed,colorsOf(colors.slice()),dog,female]);return yield {kind:'create-test'};};
-  const result=drive(f.legacy.dogz(ansi('C:\\Uploads\\'),1),i=>{if(i.kind==='create-test')return 0;assert.equal(i.kind,'dialog');assert.equal(i.id,0xab);assert.equal(i.procedure,NATIVE_IMPORT_CONFIRM_DIALOG);assert.equal(text(f.heap.readPointer(i.param,0)),'Rex');assert.equal(i.param[4],1);return answer;});
+  const result=drive(f.legacy.dogz(ansi('C:\\Uploads\\'),1),i=>{if(i.kind==='create-test')return 0;assert.equal(i.kind,'dialog');assert.equal(i.id,0xab);assert.equal(i.procedure,NATIVE_IMPORT_CONFIRM_DIALOG);assert.equal(text(f.heap.readPointer(i.param,0)),DOG);assert.equal(i.param[4],1);return answer;});
   assert.equal(result,1);assert.equal(calls.length,created);assert.equal(f.dlg.field34,1);assert.equal(f.heap.stackDiagnostics().frames,0);
   if(!created)continue;
-  const [name,age,dll,seed,colors,dog,female]=calls[0];assert.deepEqual([name,age,dll,seed,dog,female],['Rex',3,'Mutt.dog',0x3cc,1,answer===7]);
+  const [name,age,dll,seed,colors,dog,female]=calls[0];assert.deepEqual([name,age,dll,seed,dog,female],[DOG,3,'Mutt.dog',0x3cc,1,answer===7]);
   // ImportPetzIColor 457c90: flag and skip set, eyelid 20 and ball colours remapped through the dog table; 4c3d70(.., 1) drops rows 14, 38, 8, 32, 63, 64 and 55.
   assert.equal(colors.flag,1);assert.equal(colors.skip,1);assert.equal(colors.eyelid,nativeLegacyColorIndex(f.world.global662cd8,NATIVE_IMPORT_LEGACY_PALETTE_TABLES.dog,20));
   assert.deepEqual(colors.categories,Array(15).fill(-1));
@@ -90,14 +93,14 @@ test('Dogz 1.0: without a Pet Name the report is error 0x1bc0 naming the lowerca
  g.world.createNativeImportedPet4c5ea0=function*(name,age,dll,seed,colors){calls.push(colorsOf(colors.slice()));return yield {kind:'create-test'};};
  assert.equal(drive(g.legacy.dogz(ansi('C:\\Uploads\\'),1),i=>i.kind==='dialog'?6:0),1);assert.equal(calls[0].flag,0);assert.equal(calls[0].skip,0);
  // A Your Pet outside the five breeds is not a Dogz 1.0 file either.
- const h=fixture({files:[{path:'C:\\Uploads\\dogz.ini',bytes:bytesOf('[Dogz]\r\nPet Name=Rex\r\nYour Pet=C:\\DOGZ\\DATA\\Poodle.lnz\r\n')}]}),seen=[];
+ const h=fixture({files:[{path:'C:\\Uploads\\dogz.ini',bytes:bytesOf(`[Dogz]\r\nPet Name=${DOG}\r\nYour Pet=C:\\DOGZ\\DATA\\Poodle.lnz\r\n`)}]}),seen=[];
  assert.equal(drive(h.legacy.dogz(ansi('C:\\Uploads\\'),1),i=>{seen.push(i.kind);return 1;}),0);assert.deepEqual(seen,['message-box']);
 });
 test('Catz 1.0: the .cat names the pet, Age1 and Asiamese.lnz, its saved colours (65 of 67 values) are imported without the PTZFILES defaults, and the eyelid is remapped',()=>{
- const f=fixture({files:[{path:'C:\\Uploads\\Cleo.cat',bytes:bytesOf(CAT_FILE)}]}),calls=[];
+ const f=fixture({files:[{path:`C:\\Uploads\\${CAT}.cat`,bytes:bytesOf(CAT_FILE)}]}),calls=[];
  f.world.createNativeImportedPet4c5ea0=function*(name,age,dll,seed,colors,dog,female){calls.push([text(name),age,text(dll),seed,colorsOf(colors.slice()),dog,female]);return yield {kind:'create-test'};};
- assert.equal(drive(f.legacy.catz(ansi('C:\\Uploads\\Cleo.cat'),1),i=>{if(i.kind==='create-test')return 0;assert.equal(i.id,0xab);assert.equal(text(f.heap.readPointer(i.param,0)),'Cleo');assert.equal(i.param[4],0);return 7;}),1);
- const [name,age,dll,seed,colors,dog,female]=calls[0];assert.deepEqual([name,age,dll,seed,dog,female],['Cleo',2,'Siamese.cat',0x221c,0,true]);
+ assert.equal(drive(f.legacy.catz(ansi(`C:\\Uploads\\${CAT}.cat`),1),i=>{if(i.kind==='create-test')return 0;assert.equal(i.id,0xab);assert.equal(text(f.heap.readPointer(i.param,0)),CAT);assert.equal(i.param[4],0);return 7;}),1);
+ const [name,age,dll,seed,colors,dog,female]=calls[0];assert.deepEqual([name,age,dll,seed,dog,female],[CAT,2,'Siamese.cat',0x221c,0,true]);
  const cat=NATIVE_IMPORT_LEGACY_PALETTE_TABLES.cat;assert.equal(colors.flag,1);assert.equal(colors.skip,1);assert.equal(colors.eyelid,nativeLegacyColorIndex(f.world.global662cd8,cat,15));
  // 4c3d70(.., 0) drops rows 27, 28, 14, 15, 55, 56, 37, 57, 58, 59, 60, 61 and 62; value 3 was 77.
  for(let i=0;i<65;i++){const dropped=[27,28,14,15,55,56,37,57,58,59,60,61,62].includes(i);assert.equal(colors.changed[i],dropped?0:1,`changed ${i}`);if(!dropped)assert.equal(colors.colors[i],nativeLegacyColorIndex(f.world.global662cd8,cat,i===3?77:i));}
@@ -120,8 +123,8 @@ test('saved colours equal to the default LNZ (eyelid too) import no colours; the
  assert.equal(out[0].flag,1);assert.equal(out[0].eyelid,nativeLegacyColorIndex(g.world.global662cd8,NATIVE_IMPORT_LEGACY_PALETTE_TABLES.dog,21));assert.equal(out[0].changed[62],1);assert.equal(out[0].changed.filter((v,i)=>i!==62).every(v=>v===0),true);
 });
 test('ImportAnyPetz type 0 Manual Search picks Dogz.exe with its siblings (multiple) and imports from their folder; type 1 picks a .cat',()=>{
- const files=[{path:'C:\\Uploads\\Dogz.exe',bytes:new Uint8Array(16)},{path:'C:\\Uploads\\dogz.ini',bytes:bytesOf(DOGZ_INI)},{path:'C:\\Uploads\\saved.lnz',bytes:bytesOf(SAVED_LNZ)},{path:'C:\\Uploads\\Cleo.cat',bytes:bytesOf(CAT_FILE)}];
- for(const [type,chosen,expectedName] of [[0,['C:\\Uploads\\dogz.ini','C:\\Uploads\\Dogz.exe','C:\\Uploads\\saved.lnz'],'Rex'],[1,'C:\\Uploads\\Cleo.cat','Cleo']]){
+ const files=[{path:'C:\\Uploads\\Dogz.exe',bytes:new Uint8Array(16)},{path:'C:\\Uploads\\dogz.ini',bytes:bytesOf(DOGZ_INI)},{path:'C:\\Uploads\\saved.lnz',bytes:bytesOf(SAVED_LNZ)},{path:`C:\\Uploads\\${CAT}.cat`,bytes:bytesOf(CAT_FILE)}];
+ for(const [type,chosen,expectedName] of [[0,['C:\\Uploads\\dogz.ini','C:\\Uploads\\Dogz.exe','C:\\Uploads\\saved.lnz'],DOG],[1,`C:\\Uploads\\${CAT}.cat`,CAT]]){
   const f=fixture({species:type,files}),seen=[],calls=[];
   f.world.createNativeImportedPet4c5ea0=function*(name){calls.push(text(name));f.world.global66a6a8=(f.world.global66a6a8+1)|0;return yield {kind:'create-test'};};
   assert.equal(drive(f.api.importTask(type,0),i=>{seen.push(i);if(i.kind==='dialog'&&i.id===0xa8)return 2;if(i.kind==='open-file')return chosen;if(i.kind==='dialog'){assert.equal(i.id,0xab);return 6;}return 0;}),1);
@@ -139,15 +142,15 @@ test('a pet in the scene is "Put Petz Away" 0x1bca for Dogz 1.0 before any dialo
  assert.equal(drive(f.api.importTask(0,0),i=>{seen.push(i.kind);return box(i,['Put Petz Away','You must put away all Petz before importing any previous Dogz.',0x30],1);}),0);assert.deepEqual(seen,['message-box']);
 });
 test('dialog 170 (4c57d0) shows the duplicate name, OK stores the typed name and ends 1, Cancel ends 2; dialog 178 (4c5d00) names the pet in its text',()=>{
- const f=fixture(),texts=new Map([[0x467,'A pet named "%s" already exists. Please choose another name:'],[0x490,'Please wait while %s is imported ...']]),calls=[],items=new Map(),item=id=>{if(!items.has(id))items.set(id,{id});return items.get(id);};let typed='Rex II';
+ const f=fixture(),texts=new Map([[0x467,'A pet named "%s" already exists. Please choose another name:'],[0x490,'Please wait while %s is imported ...']]),calls=[],items=new Map(),item=id=>{if(!items.has(id))items.set(id,{id});return items.get(id);};let typed=DOG+' II';
  Object.assign(f.world,{getDlgItem:(_h,id)=>item(id),setWindowLongA:(c,i,v)=>{calls.push(['set',c.id,i,v]);return i===-4?{old:true}:0;},getWindowLongA:(c,i)=>{calls.push(['get',c.id,i]);return{old:true};},setDlgItemTextA:(_h,id,v)=>{texts.set(id,text(v));return 1;},getDlgItemTextA:(_h,id,out,n)=>{const s=(id===0x468?typed:texts.get(id)).slice(0,n-1);out.set(ansi(s));return s.length;},setFocus:c=>calls.push(['focus',c.id])});
- const name=f.heap.registerStaticStorage(new Uint8Array(0x100));name.set(ansi('Rex'));
+ const name=f.heap.registerStaticStorage(new Uint8Array(0x100));name.set(ansi(DOG));
  const {procedure}=f.api.resolve(NATIVE_IMPORT_LEGACY_DIALOGS.duplicate),h={dialog:170};
- assert.equal(procedure(h,0x110,0,name),1);assert.equal(texts.get(0x467),'A pet named "Rex" already exists. Please choose another name:');assert.equal(texts.get(0x468),'Rex');
+ assert.equal(procedure(h,0x110,0,name),1);assert.equal(texts.get(0x467),`A pet named "${DOG}" already exists. Please choose another name:`);assert.equal(texts.get(0x468),DOG);
  assert.deepEqual(calls,[['set',0x468,-4,NATIVE_ADOPTION_DIALOGS.edit],['set',0x468,-21,{old:true}],['focus',0x468]]);calls.length=0;
- assert.equal(procedure(h,0x111,1,0),0);assert.equal(text(name),'Rex II');assert.deepEqual(calls,[['get',0x468,-21],['set',0x468,-4,{old:true}]]);assert.deepEqual(f.events.at(-1),['end',1]);
+ assert.equal(procedure(h,0x111,1,0),0);assert.equal(text(name),typed);assert.deepEqual(calls,[['get',0x468,-21],['set',0x468,-4,{old:true}]]);assert.deepEqual(f.events.at(-1),['end',1]);
  calls.length=0;procedure(h,0x111,2,0);assert.deepEqual(calls,[['get',0x468,-21],['set',0x468,-4,{old:true}]]);assert.deepEqual(f.events.at(-1),['end',2]);procedure(h,0x111,9,0);assert.deepEqual(f.events.at(-1),['help',0]);
- const wait=f.api.resolve(NATIVE_IMPORT_LEGACY_DIALOGS.waitNamed).procedure;assert.equal(wait({dialog:178},0x110,0,name),1);assert.equal(texts.get(0x490),'Please wait while Rex II is imported ...');assert.equal(wait(h,0x111,1,0),0);
+ const wait=f.api.resolve(NATIVE_IMPORT_LEGACY_DIALOGS.waitNamed).procedure;assert.equal(wait({dialog:178},0x110,0,name),1);assert.equal(texts.get(0x490),`Please wait while ${typed} is imported ...`);assert.equal(wait(h,0x111,1,0),0);
  assert.equal(f.api.resolve(NATIVE_IMPORT_PETZ_DIALOGS.wait).procedure!==wait,true);assert.equal(f.heap.stackDiagnostics().frames,0);
  assert.deepEqual(NATIVE_IMPORT_LEGACY_BREEDS.dog.map(r=>r.module),['Great Dane.dog','Bulldog.dog','Chihuahua.dog','Scottie.dog','Mutt.dog']);assert.deepEqual(NATIVE_IMPORT_LEGACY_BREEDS.cat.map(r=>r.seed),[0x20e2,0x7721,0x52d1,0x221c,0x432]);
 });

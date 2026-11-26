@@ -1,7 +1,7 @@
 """Petz II import confirmation (dialog 167, ImportConfirmDlgProc 4c5980) reached by real input.
 
 The page's import accepts only current-format (0x0acb0003) pet files, so the
-test animals are copies of the saved male cat and female cat whose LoadInfo
+test animals are copies of the built male cat and female cat whose LoadInfo
 +314 carries the Petz II sex mark 0xc00 (header checksum +31c recomputed): the
 state the original saves when a converted Petz II pet (4daf00 sets the mark) is
 saved before its first admission. After a reload:
@@ -28,14 +28,14 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import start
 from tests.petz.check_browser_native_goto import AREA, travel, press
 from tests.petz.native_application_context import native, application_worker, wait_native
-from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.built_pets import names, pet_files_named
 
 ROOT = Path(__file__).parents[2]
 OUT = ROOT / 'local' / 'petz-ii-confirm'
 PROFILE = '[data-native-dialog-id="183"]'
 CONFIRM = '[data-native-dialog-id="167"]'
-CASE_PET, PICKED_PET = 'Pouncer', 'Jeep'
-BREEDS = {'Pouncer': 'B+W Shorthair', 'Jeep': 'Siamese'}
+CASE_PET, PICKED_PET = (names()['maleCat']), (names()['femaleCat'])
+BREEDS = {(names()['maleCat']): 'B+W Shorthair', (names()['femaleCat']): 'Siamese'}
 ROW = r"""(R,C,W,name)=>{const {world,heap}=R.owners;for(let i=0;i<world.global66aa04;i++){const b=heap.bytes(world.global66aa00,i*0x430,0x430),d=new DataView(b.buffer,b.byteOffset,0x430);if(String.fromCharCode(...b.subarray(2,b.indexOf(0,2)))!==name)continue;const info=heap.readPointer(world.global66aa10,i*16+12);return{id:d.getInt16(0,true),flags:d.getUint32(0x314,true),female:info.flag5bbb0,ancestry:info.field5bbb4.flag31,version:d.getInt32(0x318,true)};}return null;}"""
 SLOTS = r"""R=>{const s=R.owners.world.global66ab54.execution;return [s.field3d98.fieldc?.execution?.field3694??null,s.field3da8.fieldc?.execution?.field3694??null];}"""
 MODAL = r"""R=>R.owners.world.getShlGlobals().field550"""
@@ -43,8 +43,8 @@ STORED_NAMES = r"""async()=>{const {openBrowserNativePetStorage}=await import('/
 
 
 def marked(name):
-    """A copy of a saved pet with the Petz II sex mark (LoadInfo +314 |= 0xc00)."""
-    b = bytearray(fixture_pet_path(name).read_bytes())
+    """A copy of a built pet with the Petz II sex mark (LoadInfo +314 |= 0xc00)."""
+    b = bytearray(pet_files_named('maleCat', 'femaleCat')[name].read_bytes())
     assert struct.unpack_from('<I', b, 0x318)[0] == 0x0acb0003
     struct.pack_into('<I', b, 0x314, struct.unpack_from('<I', b, 0x314)[0] | 0xc00)
     struct.pack_into('<H', b, 0x31c, 0)

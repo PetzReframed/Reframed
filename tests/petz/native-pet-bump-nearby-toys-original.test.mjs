@@ -51,16 +51,24 @@ test('Snow Scene: a dropped cat lands on its feet and bumps the toys beside it (
  const toys=['Coal Bag','Sled','Carrot Seeds'].map(name=>actors().find(a=>a.execution.field0?.module?.container===`Toyz/${name}.toy`));
  assert.ok(toys.every(Boolean),'the first fill places the three toys');
  const still=()=>{for(let t=0;t<80&&toys.some(a=>f64(heap,a,0x3bd0)!==0);t++)step(`still${t}`,away,false);};
- // The player carries a toy to `spot` from a point the cat does not cover and lets go.
+ // A press goes to the sprite in front: the room's sprites take clicks from the end of its list (Host::RunClicks
+ // 4c0b50), and the first clickable one (+3667) that nothing holds (+21c, a toy's +3c38) and whose rectangle holds the
+ // point claims it (AlpoSprite::RunClicks 4a7070).
+ const front=p=>{const list=heap.pointerWords(scene.room.field110).slice(0,scene.room.field114);for(let k=list.length-1;k>=0;k--){const a=list[k],s=a?.execution;if(s&&s.flag3667&&!s.field3c38&&inside(p,box(a)))return a;}return null;};
+ // A point of the toy at which a press takes it, clear of the cat unless `clear` is false; null when there is none.
+ const free=(toy,clear=true)=>{const b=box(toy),pet=box(actor);for(let fy=.5;fy<.95;fy+=.1)for(let fx=.1;fx<.95;fx+=.05){const p={x:Math.round(b.left+(b.right-b.left)*fx),y:Math.round(b.top+(b.bottom-b.top)*fy)};if(!(clear&&inside(p,pet))&&front(p)===toy)return p;}return null;};
+ // The player carries a toy to `spot` from such a point and lets go.
  function place(toy,label,spot){
-  const free=()=>{const b=box(toy),pet=box(actor);for(let fy=.5;fy<.95;fy+=.1)for(let fx=.1;fx<.95;fx+=.05){const p={x:Math.round(b.left+(b.right-b.left)*fx),y:Math.round(b.top+(b.bottom-b.top)*fy)};if(!inside(p,pet))return p;}return null;};
-  let at=free();for(let t=0;t<100&&!at;t++){step(`clear${label}${t}`,away,false);at=free();}
+  let at=free(toy);for(let t=0;t<100&&!at;t++){step(`clear${label}${t}`,away,false);at=free(toy);}
+  assert.ok(at,'a press can reach the toy');
   step(`grab${label}`,at,true);assert.equal(toy.execution.field3c38,cursor,'a press picks the toy up');
   for(let t=0;t<80;t++){const c=centre(toy);at={x:at.x+Math.max(-12,Math.min(12,spot.x-c.x)),y:at.y+Math.max(-12,Math.min(12,spot.y-c.y))};step(`carry${label}${t}`,at,true);}
   for(let t=0;t<5;t++)step(`hold${label}${t}`,at,true);
   shell.flag2db=1;step(`drop${label}`,at,false);shell.flag2db=0;
  }
- const lay=(label,x,y)=>{toys.forEach((toy,i)=>{still();place(toy,`${label}${i}`,{x:x+(i-1)*90,y});});still();};
+ // Toys laid before can lie over one another: the first toy a press can reach is laid first, which uncovers the one
+ // it lay over. Each toy keeps its own spot on the row.
+ const lay=(label,x,y)=>{const left=[0,1,2];while(left.length){still();const k=Math.max(0,left.findIndex(i=>free(toys[i],false)!==null)),i=left.splice(k,1)[0];place(toys[i],`${label}${i}`,{x:x+(i-1)*90,y});}still();};
  const state=()=>toys.map(a=>({at:rel(a),speed:f64(heap,a,0x3bd0),angle:f64(heap,a,0x3bd8)}));
  const drop={x:420,y:360};lay('lay',560,735);
  let bump=null;

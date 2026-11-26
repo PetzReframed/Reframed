@@ -16,7 +16,7 @@ from tests.petz.check_browser_native_salon_towel import activated_start,finish_p
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_pig_environment import strict_close
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.built_pets import names, pet_files, pet_id
 
 STATE="""R=>{const{world,heap}=R.owners;return{rows:world.global66aa04,ids:Array.from({length:world.global66aa04},(_,i)=>{const b=heap.bytes(world.global66aa00,i*0x430,2);return b[0]|b[1]<<8;}),modal:world.getShlGlobals().field550,stack:heap.stackDiagnostics()};}"""
 POST="""(R,C,G,id)=>{const{world,messages}=R.owners;return messages.hostServices.postMessageA(world.getShlGlobals().field540,0x111,id,0);}"""
@@ -27,12 +27,12 @@ def run(browser,origin,args):
  try:
   page,errors,poll,tick=activated_start(context,origin,args.runtime)
   assert ('worker' if application_worker(page) else 'main')==args.runtime
-  pet=fixture_pet_path('Pouncer');result['petSha256']=hashlib.sha256(pet.read_bytes()).hexdigest()
+  pet=pet_files('maleCat')['maleCat'];result['petSha256']=hashlib.sha256(pet.read_bytes()).hexdigest()
   page.locator('input[type=file][accept=".pet"]').set_input_files(str(pet))
   page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
   result['importClose']=close_game(page,poll);strict_close(result['importClose']);page.close();page=None
   page,errors,poll,tick=activated_start(context,origin,args.runtime)
-  result['before']=native(page,STATE);assert result['before']['rows']==1 and result['before']['ids']==[3004],result
+  result['before']=native(page,STATE);assert result['before']['rows']==1 and result['before']['ids']==[pet_id(pet_files('maleCat')['maleCat'])],result
   # Out-of-roster remains handled without opening anything or holding a frame.
   native(page,POST,28001);poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+5)
   assert not page.locator('[data-native-dialog-id="183"]').count()
@@ -40,7 +40,7 @@ def run(browser,origin,args):
   native(page,POST,28000)
   dialog=page.locator('[data-native-dialog-id="183"]');dialog.wait_for(state='visible',timeout=60000)
   name=dialog.locator('[data-native-control-id="1183"]');name.wait_for()
-  poll("()=>document.querySelector('[data-native-dialog-id=\"183\"] [data-native-control-id=\"1183\"]')?.textContent==='Pouncer the B+W Shorthair'")
+  poll(("()=>document.querySelector('[data-native-dialog-id=\"183\"] [data-native-control-id=\"1183\"]')?.textContent==='"+names()['maleCat']+" the B+W Shorthair'"))
   result['profile']={'title':dialog.get_attribute('aria-label'),'name':name.inner_text(),'native':native(page,STATE)}
   assert result['profile']['title']=='Petz Profile' and result['profile']['native']['modal']==1,result
   page.screenshot(path=str(args.out/'profile.png'));save()
@@ -61,7 +61,7 @@ def run(browser,origin,args):
  return result
 
 def child(args):
- proof={'before':pins('Pouncer')};result=None;server=None;failed=False
+ proof={'before':pins(pet_files('maleCat')['maleCat'])};result=None;server=None;failed=False
  (args.out/'checker.py').write_bytes(Path(__file__).read_bytes())
  try:
   base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
@@ -76,7 +76,7 @@ def child(args):
   failed=True;(args.out/'primary-error.txt').write_text(traceback.format_exc(),encoding='utf-8')
  finally:
   if server:server.shutdown();server.server_close()
-  proof['after']=pins('Pouncer');proof['changedSource']=[k for k,v in proof['before'].items() if proof['after'].get(k)!=v]
+  proof['after']=pins(pet_files('maleCat')['maleCat']);proof['changedSource']=[k for k,v in proof['before'].items() if proof['after'].get(k)!=v]
   (args.out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
  return 0 if not failed and result and result['status']=='passed' and not proof['changedSource'] else 1
 

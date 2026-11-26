@@ -8,11 +8,15 @@ from tests.petz.native_case_admission_browser import admit_native_case_pet
 from tests.petz.native_application_context import native as native_eval,RUNTIME_STOPPED,load_native_fixtures
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
-from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.check_browser_native_goto import built_cat, IS_CAT
 
 from tests.petz.native_manual_close import request_close as request_public_close
 
+# The file of the test male cat built for the run (tests/petz/built_pets.py), under PETZ_NATIVE_CLOSE_OUT (default
+# local/application-close), where the check's other artifacts lie.
+CAT_FILE=None
 def main(worker=False):
+ global CAT_FILE;CAT_FILE=built_cat(Path(os.environ.get('PETZ_NATIVE_CLOSE_OUT','local/application-close')))
  populated=os.environ.get('PETZ_NATIVE_CLOSE_POPULATED')=='1'
  live_ticks=int(os.environ.get('PETZ_NATIVE_CLOSE_WORLD_TICKS','10'));assert live_ticks>=10
  menu_exit=populated or os.environ.get('PETZ_NATIVE_MENU_EXIT')=='1'
@@ -28,7 +32,7 @@ def main(worker=False):
   with sync_playwright() as p:
    browser=p.chromium.launch(channel='msedge',headless=True)
    try:
-    page=browser.new_page(viewport={'width':1200,'height':900});requests=[];errors=[];failures=[];page.on('request',lambda r:requests.append(r.url));page.on('pageerror',lambda e:errors.append(e.stack or str(e)));page.on('requestfailed',lambda r:(failures.append([r.url,r.failure]),print('Request failed:',r.url,r.failure,flush=True)));page.on('response',lambda r:print('HTTP failure:',r.status,r.url,flush=True) if r.status>=400 else None)
+    page=browser.new_page(viewport={'width':1200,'height':900});requests=[];errors=[];failures=[];page.on('request',lambda r:requests.append(r.url));page.on('pageerror',lambda e:errors.append(e.stack or str(e)));page.on('requestfailed',lambda r:None if r.url.endswith('/icons/favicon-32.png') else (failures.append([r.url,r.failure]),print('Request failed:',r.url,r.failure,flush=True)));page.on('response',lambda r:print('HTTP failure:',r.status,r.url,flush=True) if r.status>=400 else None)
     if heap_audit:
      page.add_init_script('Error.stackTraceLimit=40')
      def instrument_memory(route):
@@ -45,7 +49,7 @@ def main(worker=False):
     page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     page.evaluate('(value)=>window.nativeMenuExit=value',menu_exit)
     page.evaluate('(value)=>window.populatedClose=value',populated)
-    original_path=fixture_pet_path('Pouncer');original=None;admission=None
+    original_path=Path(CAT_FILE);original=None;admission=None
     if populated:
      original=original_path.read_bytes()
      page.evaluate("async()=>{window.petStoreModule=await import('/petz/browser-native-pet-storage.js');window.savedPetChecks=await import('/tests/petz/native-application-persistence-fixture.js');}")
@@ -62,7 +66,11 @@ def main(worker=False):
      raise AssertionError('Populated close condition timed out: '+json.dumps(page.evaluate('entryModule.applicationSession.snapshot()')))
 
     page.get_by_role('button',name='Run',exact=True).click();deadline=time.monotonic()+240;intro=[];offline=[];blocked=False;playing=None;result=None
-    def block(route):offline.append(route.request.url);route.abort()
+    # The browser's own request for the page icon (index.html) is not the game's; a longer run (the populated close)
+    # can make it after the page went offline.
+    def block(route):
+     if not route.request.url.endswith('/icons/favicon-32.png'):offline.append(route.request.url)
+     route.abort()
     while time.monotonic()<deadline:
      state=page.evaluate("()=>{const s=entryModule.applicationSession.snapshot();if(s.error)return{error:s.error.stack??String(s.error)};if(s.phase==='playing'&&s.application.tick>=(window.populatedClose?20:1)){if(window.populatedClose)return{...s,readyForPet:true};if(window.nativeMenuExit){entryModule.applicationSession.runtime.stop();return{...entryModule.applicationSession.snapshot(),pausedForClose:true};}entryModule.applicationSession.stop();return entryModule.applicationSession.snapshot();}return s;}")
      if state.get('error'):raise RuntimeError(state['error'])
@@ -88,7 +96,7 @@ def main(worker=False):
      departures=[];live_deadline=time.monotonic()+max(90,live_ticks*.25)
      while True:
       poll('()=>true')
-      state=native_eval(page,"(r,C,G,target)=>{const m=r.owners.manager,tick=r.snapshot().tick,live=m.actors.slice(0,m.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004&&!(a.execution.field39a8&0x200)).length;if(live===1&&tick>=target)r.stop();return{tick,live};}",tick+live_ticks)
+      state=native_eval(page,"(r,C,G,target)=>{const m=r.owners.manager,tick=r.snapshot().tick,live=m.actors.slice(0,m.actorCount).filter(a=>a&&"+IS_CAT+"(a)&&!(a.execution.field39a8&0x200)).length;if(live===1&&tick>=target)r.stop();return{tick,live};}",tick+live_ticks)
       assert state['live']<=1,state
       if not state['live']:
        poll('()=>entryModule.applicationSession.snapshot().application.stack.frames===0')
@@ -100,7 +108,7 @@ def main(worker=False):
       elif state['tick']>=tick+live_ticks:break
       assert time.monotonic()<live_deadline,'Pre-shutdown gameplay timed out'
       page.wait_for_timeout(50)
-     result=native_eval(page,"(r,C,G)=>{r.stop();const m=r.owners.manager,live=m.actors.slice(0,m.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004&&!(a.execution.field39a8&0x200));if(live.length!==1)throw Error('Populated shutdown requires a live writable Pouncer after stopping');if(G.closePetUpdates.snapshot().count<=0)throw Error('Populated shutdown requires actual pet updates');return{application:r.snapshot()};}")
+     result=native_eval(page,"(r,C,G)=>{r.stop();const m=r.owners.manager,live=m.actors.slice(0,m.actorCount).filter(a=>a&&"+IS_CAT+"(a)&&!(a.execution.field39a8&0x200));if(live.length!==1)throw Error('Populated shutdown requires a live writable cat after stopping');if(G.closePetUpdates.snapshot().count<=0)throw Error('Populated shutdown requires actual pet updates');return{application:r.snapshot()};}")
      admission={'path':admission_path,'caseSlot':slot['index'],'tick':tick,'requestedWorldUpdates':live_ticks,'updates':result['application']['tick']-tick,'petUpdates':native_eval(page,'(R,C,G)=>G.closePetUpdates.snapshot()'),'departures':departures}
      print('Populated close admission:',json.dumps(admission),flush=True)
     app=result['application'];assert app['phase']==2 and app['tick']>=1,app
@@ -114,7 +122,7 @@ def main(worker=False):
     canvas=page.evaluate("()=>{const c=document.querySelector('[role=menubar]').parentElement.querySelector('canvas');const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data,colors=new Set();for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);return{width:c.width,height:c.height,colors:colors.size};}")
     assert canvas['colors']>1,canvas
     durable_before_close=None
-    if populated:durable_before_close=page.evaluate("async()=>{const store=await petStoreModule.openBrowserNativePetStorage();try{return(await store.loadFiles()).find(f=>f.name==='Pouncer.pet').id;}finally{store.close();}}")
+    if populated:durable_before_close=page.evaluate("async()=>{const store=await petStoreModule.openBrowserNativePetStorage();try{return(await store.loadFiles()).find(f=>f.name==='"+Path(CAT_FILE).name+"').id;}finally{store.close();}}")
     def request_close():
      if menu_exit:
       page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click()
@@ -149,7 +157,7 @@ def main(worker=False):
     if menu_exit:native_eval(page,'R=>R.stop()')
     assert native_eval(page,'R=>R.owners.world.getShlGlobals().field550')==0
     if populated:
-     imported=page.evaluate("async()=>{const store=await petStoreModule.openBrowserNativePetStorage();try{return(await store.loadFiles()).find(f=>f.name==='Pouncer.pet').id;}finally{store.close();}}")
+     imported=page.evaluate("async()=>{const store=await petStoreModule.openBrowserNativePetStorage();try{return(await store.loadFiles()).find(f=>f.name==='"+Path(CAT_FILE).name+"').id;}finally{store.close();}}")
      assert imported==durable_before_close,'No must leave the prior durable head unchanged before shutdown save'
     print('Native close: Escape/No balanced; beginning Yes cleanup',flush=True)
     request_close()
@@ -168,13 +176,13 @@ def main(worker=False):
      print('Native close surviving allocation inventory:',len(inventory),'rows in',target,flush=True)
     persisted=None
     if populated:
-     persisted=page.evaluate("async()=>{const store=await petStoreModule.openBrowserNativePetStorage();try{const f=(await store.loadFiles()).find(f=>f.name==='Pouncer.pet');if(!f)throw Error('Shutdown lost durable Pouncer');return{name:f.name,id:f.id,bytes:f.bytes.length,encoded:btoa(Array.from(f.bytes,b=>String.fromCharCode(b)).join(''))};}finally{store.close();}}")
+     persisted=page.evaluate("async()=>{const store=await petStoreModule.openBrowserNativePetStorage();try{const f=(await store.loadFiles()).find(f=>f.name==='"+Path(CAT_FILE).name+"');if(!f)throw Error('Shutdown lost the durable cat');return{name:f.name,id:f.id,bytes:f.bytes.length,encoded:btoa(Array.from(f.bytes,b=>String.fromCharCode(b)).join(''))};}finally{store.close();}}")
      encoded=persisted.pop('encoded');saved=base64.b64decode(encoded);assert saved!=original;assert hashlib.sha256(saved).hexdigest()==persisted['id'];assert original_path.read_bytes()==original
-     artifact=Path('local')/('native-populated-close-Pouncer.pet' if live_ticks==10 else f'native-populated-close-{live_ticks}-Pouncer.pet');artifact.write_bytes(saved);persisted['artifact']=str(artifact)
-     editor=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--input-type=module','-e',"import * as p from './web/petz/pet-save.js';import fs from 'node:fs';import assert from 'node:assert/strict';const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),h=p.inspectPetHeader(b),original=p.inspectPetHeader(new Uint8Array(fs.readFileSync('"+original_path.as_posix()+"')));for(const k of ['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(h[k],original[k],k);assert.equal(h.name,'Pouncer');assert.equal(p.inspectPetAppearance(b).payloadChecksumVerified,true);p.inspectPetBehavior(b);p.inspectPetAssociations(b);console.log(JSON.stringify({name:h.name,checksum:true}));"],input=encoded,text=True,capture_output=True)
+     artifact=Path('local')/(f'native-populated-close-{Path(CAT_FILE).name}' if live_ticks==10 else f'native-populated-close-{live_ticks}-{Path(CAT_FILE).name}');artifact.write_bytes(saved);persisted['artifact']=str(artifact)
+     editor=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--input-type=module','-e',"import * as p from './web/petz/pet-save.js';import fs from 'node:fs';import assert from 'node:assert/strict';const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),h=p.inspectPetHeader(b),original=p.inspectPetHeader(new Uint8Array(fs.readFileSync('"+original_path.as_posix()+"')));for(const k of ['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(h[k],original[k],k);assert.equal(h.name,'"+Path(CAT_FILE).stem+"');assert.equal(p.inspectPetAppearance(b).payloadChecksumVerified,true);p.inspectPetBehavior(b);p.inspectPetAssociations(b);console.log(JSON.stringify({name:h.name,checksum:true}));"],input=encoded,text=True,capture_output=True)
      assert editor.returncode==0,editor.stderr;persisted['independentEditor']=json.loads(editor.stdout)
      native_env=dict(os.environ,PETZ_CLOSED_PET_FILE=str(artifact.resolve()))
-     native=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--test','--test-name-pattern=closed-session durable Pouncer','tests/petz/native-closed-pet-original.test.mjs'],env=native_env,text=True,encoding='utf-8',capture_output=True,timeout=120)
+     native=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--test','--test-name-pattern=closed-session durable cat','tests/petz/native-closed-pet-original.test.mjs'],env=native_env,text=True,encoding='utf-8',capture_output=True,timeout=120)
      assert native.returncode==0,native.stdout+'\n'+native.stderr;assert 'pass 1' in native.stdout,native.stdout;persisted['freshNativeReload']=True
      assert original_path.read_bytes()==original
 

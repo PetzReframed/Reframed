@@ -19,6 +19,7 @@ import {unzipSync} from '../../web/vendor/fflate.js';
 import {encodeBackupArchive,crc32} from '../../web/shared/browser-file-backup.js';
 import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,browserRestoreNotice} from '../../web/petz/browser-player-backup.js';
 import {gameFile,gameFilesAvailable} from './game-files.mjs';
+import {ADOPTION_NAMES} from './test-pets.js';
 // The durable store is real IndexedDB in tests/petz/check_browser_local_files.py; here: what a file is and where it
 // goes, the names, the start-up mount over the real virtual filesystem with a recording store, and backup entries.
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
@@ -186,7 +187,7 @@ test('the folder table: every kind has one folder that takes it, the others say 
  // Petz, first: the player's pets, in the game's pet storage (Adopted Petz). Nothing of it is this store's or its backup's,
  // a pet is never a stored kind, and its folder has no check boxes.
  const petz=LOCAL_FILE_FOLDERS[0];assert.deepEqual([petz.path,petz.accepts,petz.external,petz.pets,petz.switch,petz.offer],['C:\\Petz\\Adopted Petz','pet',true,true,undefined,undefined]);
- assert.equal(LOCAL_FILE_KINDS.pet,undefined);assert.deepEqual([...localFilesOff(['petz\\biscuit.pet'])],[]);code(()=>checkLocalFile('petz','Biscuit.pet',new Uint8Array(0x400)),'folder','petz');
+ assert.equal(LOCAL_FILE_KINDS.pet,undefined);const pet=ADOPTION_NAMES.adopted+'.pet';assert.deepEqual([...localFilesOff(['petz\\'+pet.toLowerCase()])],[]);code(()=>checkLocalFile('petz',pet,new Uint8Array(0x400)),'folder','petz');
  for(const folder of LOCAL_FILE_FOLDERS)assert.ok(Boolean(folder.accepts)!==Boolean(folder.unsupported)&&/^C:\\Petz\\/.test(folder.path));
  assert.equal(browserLocalFileBackupPath('songz','a.wav'),'Resource\\Songz\\a.wav');assert.equal(browserLocalFileBackupPath('skinz','s.bmp'),'Skinz\\s.bmp');
  assert.equal(browserLocalFileBackupPath('catz','Hexcat.cat'),'Resource\\Catz\\Hexcat.cat');assert.equal(browserLocalFileBackupPath('dogz','Rex.dog'),'Resource\\Dogz\\Rex.dog');assert.equal(browserLocalFileBackupPath('palettes','HexPal.bmp'),'Resource\\palettes\\HexPal.bmp');

@@ -576,12 +576,18 @@ the basket predicate (`native-scene-candidate-query.test.mjs`) and the
 gesture side's two `+31c` arguments (`native-pet-tricks.test.mjs`).
 
 `tests/petz/native-pet-bump-nearby-toys-original.test.mjs` (Snow Scene, test male
-cat) covers StateDropped's cue-6 bump (Pet `+954`). The player carries the
-Coal Bag near the landing point with left-button input, then carries the cat
-by the scruff with the right button and releases it still. Two steps are
+cat) covers StateDropped's cue-6 bump (Pet `+954`). The player lays the scene's
+Coal Bag, Sled and Carrot Seeds along the landing row with left-button input,
+then carries the cat by the scruff with the right button and releases it still;
+when no toy lies beside the landing, the toys are laid again where the cat
+landed. A press goes to the sprite in front: the room's clicks run from the end
+of its sprite list (`Host::RunClicks` `4c0b50`), and the first clickable sprite
+whose rectangle holds the point claims it (`AlpoSprite::RunClicks` `4a7070`).
+So the test presses each toy where it is in front, and where one toy lies over
+another it lays the one in front first. Two steps are
 synthetic: trait 5 is set to 0, and the Shell screen rectangle is 1024×768
 (see [Toy interactions](../world/toy-interactions.md)). The test records which cue-6 update reached `+954` and
-whether the resting Coal Bag started moving.
+whether a resting toy started moving.
 `tests/petz/check_browser_native_bump_nearby_toys.py` makes the same drop on the
 production page with real input (the default worker runtime; `--runtime main`
 pins the main thread), with trait 5 set to 0 as the only synthetic step. See

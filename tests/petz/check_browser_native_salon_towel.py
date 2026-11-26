@@ -1,10 +1,11 @@
-"""Production-page Salon Towel contact after real painting of Pouncer or Chip.
+"""Production-page Salon Towel contact after real painting of the test male cat or the test male dog.
 
 Public unlock enables Paint Can acquisition; no native actor, trait, position,
 RNG, timer or color writes. Test-only source instrumentation records the reached
 original Towel restore call without replacing it. Fixed input bounds, no rerolls.
 """
 from tests.petz.native_manual_save import save_petz
+from tests.petz.built_pets import names, pet_files
 import argparse, hashlib, json, threading, time, subprocess, sys, traceback
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
@@ -18,12 +19,12 @@ from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
 from tests.petz.check_browser_native_flower_seeds import NAV
 from tests.petz.native_case_admission_browser import admit_native_case_pet
-from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.built_pets import names, pet_files
 from tests.petz.native_salon_pet_selection import ROSTER, observer_for_pet, verify_identity, selected_pet
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 STATE="async R=>{const base=await ("+PAINT_STATE+")(R);"+r"""
- const {world:w,heap:h,manager:m}=R.owners,actors=m.actors.slice(0,m.actorCount),pet=actors.find(a=>a&&(a.execution.field3694&65535)===3004&&!(a.execution.field39a8&0x200));
+ const {world:w,heap:h,manager:m}=R.owners,actors=m.actors.slice(0,m.actorCount),pet=actors.find(a=>a&&(a.execution.field3694&65535)===PET_ID&&!(a.execution.field39a8&0x200));
  const towels=actors.filter(a=>a?.execution.field0?.module?.container==='Toyz/Towel.toy').map(a=>{const s=a.execution;return{id:s.field3694&65535,token:h.token(a),rect:[s.field140,s.field144,s.field148,s.field14c],held:s.field3c38===w.global66a338,inArea:s.field3b64===w.global66a820,group:s.field3c24?.field10?String.fromCharCode(...s.field3c24.field10).split('\0')[0]:null};});
  const n=pet?.execution.field3080,x=n?.field184;
  return{...base,towels,restore:n?{colors:Array.from(x.fieldd7d4).slice(0,512),baseline:Array.from(x.fielddfd4).slice(0,512),painted:Array.from(n.field78e9).slice(0,512),indices:Array.from(n.field7aec).slice(0,15),coat:x.field35c0,baselineCoat:x.field35c4}:null,trace:globalThis.__towelTrace??[]};}"""
@@ -47,7 +48,8 @@ def restored(row):
  assert row['colors']==row['baseline'] and row['painted']==[0]*512 and row['indices']==[-1]*15 and row['coat']==row['baselineCoat'],row
 
 
-def run(browser,origin,runtime,out,pet_name='Pouncer'):
+def run(browser,origin,runtime,out,role='maleCat'):
+ pet_name=names()[role]
  context=browser.new_context(viewport={'width':1200,'height':900},service_workers='block');result={'runtime':runtime,'status':'running','scope':__doc__}
  def save(stage,**values):
   result.update(stage=stage,**values);(out/'evidence.json').write_text(json.dumps(result,indent=2,default=str),encoding='utf-8');print(json.dumps({'stage':stage,**values},default=str),flush=True)
@@ -56,7 +58,7 @@ def run(browser,origin,runtime,out,pet_name='Pouncer'):
   page,errors,poll,tick=start(context,origin,runtime)
   save('page-playing')
   assert ('worker' if application_worker(page) else 'main')==runtime
-  pet_id=3004
+  pet_id=None  # the pet's ID, read from the roster before any pet workflow
   state=lambda:native(page,observer_for_pet(CONTACT_STATE,pet_id))
   wait=lambda n:poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+n,timeout=120)
   def move(x,y,steps=8):
@@ -94,7 +96,7 @@ def run(browser,origin,runtime,out,pet_name='Pouncer'):
    popup.wait_for(state='detached');wait(5)
    if color is not None:assert toy()['color']==color,state()
   # Original imported pet bytes enter only through the ordinary page import.
-  source=fixture_pet_path(pet_name);before_source=hashlib.sha256(source.read_bytes()).hexdigest()
+  source=pet_files(role)[role];before_source=hashlib.sha256(source.read_bytes()).hexdigest()
   page.locator('input[type=file]').set_input_files({'name':pet_name+'.pet','mimeType':'application/octet-stream','buffer':source.read_bytes()})
   page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000);save('import-complete')
   result['emptyClosed']=close_game(page,poll);save('empty-runtime-closed');page.close()
@@ -117,7 +119,7 @@ def run(browser,origin,runtime,out,pet_name='Pouncer'):
   swatch(5)
   pet_id=native(page,ROSTER,pet_name)['id']
   admit_native_case_pet(page,poll,pet_id);wait(20)
-  verify_identity(state()['identity'],selected_pet(pet_name),pet_id)
+  verify_identity(state()['identity'],selected_pet(role),pet_id)
   save('pet-admitted',identity=state()['identity'])
   baseline=state()['restore'];assert baseline is not None
   brush=toy('paintbrush');pickup('paintbrush',brush['id']);move(400,400);wait(8)
@@ -161,7 +163,7 @@ def run(browser,origin,runtime,out,pet_name='Pouncer'):
   if current!='Family Room':travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Family Room')
   pet_id=native(page,ROSTER,pet_name)['id']
   admit_native_case_pet(page,poll,pet_id);wait(10)
-  verify_identity(state()['identity'],selected_pet(pet_name),pet_id)
+  verify_identity(state()['identity'],selected_pet(role),pet_id)
   reloaded=state();save('reloaded',state=reloaded)
   restored(reloaded['restore']);assert reloaded['restore']==saved['restore'],(saved['restore'],reloaded['restore'])
   assert not reloaded['trace'],'New runtime must not retain Towel observer history'
@@ -282,18 +284,18 @@ def close_context(context, result, out):
 
 start=activated_start
 
-def pins(pet_name):
+def pins(pet_file):
+    """Hashes of the sources and of the pet file (the built pet's), which a run must leave unchanged."""
     paths = [*ROOT.joinpath('web').rglob('*.js'), *ROOT.joinpath('server').rglob('*.py'),
              *ROOT.joinpath('tests').glob('*.py'), Path(__file__),
              ROOT / 'web/content/ui-en.json']
-    from tests.petz.fixture_pets import fixture_pet_path
-    paths.append(fixture_pet_path(pet_name))
+    paths.append(Path(pet_file))
     return {str(p.resolve()): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(set(paths))}
 
 def child(args):
     source = Path(__file__).read_bytes()
     out = args.out
-    proof = {'before': pins(args.pet), 'checkerSha256': hashlib.sha256(source).hexdigest()}
+    proof = {'before': pins(pet_files(args.pet)[args.pet]), 'checkerSha256': hashlib.sha256(source).hexdigest()}
     (out / 'checker.py').write_bytes(source)
     observed = observer_source()
     proof['servedObserverSha256'] = hashlib.sha256(observed).hexdigest()
@@ -327,7 +329,7 @@ def child(args):
         (out / 'primary-error.txt').write_text(traceback.format_exc(), encoding='utf-8')
     finally:
         server.shutdown(); server.server_close()
-        proof['after'] = pins(args.pet)
+        proof['after'] = pins(pet_files(args.pet)[args.pet])
         proof['changedSource'] = [k for k,v in proof['before'].items() if proof['after'].get(k) != v]
         (out / 'provenance.json').write_text(json.dumps(proof, indent=2), encoding='utf-8')
     evidence = json.loads((out / 'evidence.json').read_text(encoding='utf-8')) if (out / 'evidence.json').exists() else {}
@@ -336,7 +338,7 @@ def child(args):
 def parser():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--runtime',choices=['main','worker'],default='worker')
-    p.add_argument('--pet',choices=['Pouncer','Chip'],default='Pouncer')
+    p.add_argument('--pet',choices=['maleCat','maleDog'],default='maleCat',help='the role of the pet built for the run')
     p.add_argument('--evidence-prefix','--out',dest='out',type=Path,required=True)
     p.add_argument('--child',action='store_true')
     return p

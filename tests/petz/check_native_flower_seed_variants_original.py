@@ -17,7 +17,7 @@ def main():
     env['PYTHONPATH']=os.pathsep.join([str(root/'tests/petz/fixtures/flower-seed-candidates'),str(root),env.get('PYTHONPATH','')])
     for species in ('cats','dogs') if args.species=='both' else (args.species,):
         env['PETZ_TOY_SOAK_SPECIES']=species
-        result=subprocess.run([str(root/'.venv/Lib/site-packages/playwright/driver/node.exe'),'--experimental-loader','./tests/petz/fixtures/flower-seed-candidates/loader.mjs','--test',f'--test-name-pattern=toy soak: saved test {species} with flowerseeds$','tests/petz/native-toy-soak-original.test.mjs'],cwd=root,env=env)
+        result=subprocess.run([str(root/'.venv/Lib/site-packages/playwright/driver/node.exe'),'--experimental-loader','./tests/petz/fixtures/flower-seed-candidates/loader.mjs','--test',f'--test-name-pattern=toy soak: built test {species} with flowerseeds$','tests/petz/native-toy-soak-original.test.mjs'],cwd=root,env=env)
         if result.returncode:return result.returncode
     return 0
 

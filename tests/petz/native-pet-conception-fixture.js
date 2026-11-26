@@ -1,7 +1,5 @@
 import {createBrowserUuidPlatform}from'../../web/petz/browser-uuid-platform.js';
-import {fixturePetPath} from './native-fixture-pets.js';
 import {createNativeApplicationInitialization}from'../../web/petz/native-application-initialization.js';
-import {readFileSync}from'node:fs';import {createHash}from'node:crypto';import {inspectPetState}from'../../web/petz/pet-save.js';
 import assert from 'node:assert/strict';import {mkdtemp,mkdir,writeFile,readFile,rm}from'node:fs/promises';import path from'node:path';import {tmpdir}from'node:os';
 import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 import {createNativePetMating} from '../../web/petz/native-pet-mating.js';
@@ -11,15 +9,12 @@ import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web
 import {inspectLnzFields} from '../../web/petz/editor/lnz-fields.js';
 import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
 
-export async function verifyNativeOriginalConception(context,{world,heap,actor,companionActor},{onSavedPregnancy=null,savedPets=false}={}){
+export async function verifyNativeOriginalConception(context,{world,heap,actor,companionActor},{onSavedPregnancy=null}={}){
 
- // With the pinned pair (savedPets) the files themselves are checked. Pin 2026-11-01 (was 44782e…/27 and a08e9b…/39):
- // the original's new-day launch aged both by 6 before re-saving. A built pair has the same ages (BUILT_PETS).
- if(savedPets)for(const [name,age,digest] of [['Pouncer',33,'edd360b3f9dd7ce9c7ccc792a6e64906998c45bb5e188766b21cbc5ce45f7c65'],['Jeep',45,'20e9c72bafde6af5f3cfd25d379b573a5a3485098a571d4f7734e1af0eccef97']]){const bytes=new Uint8Array(readFileSync(fixturePetPath(name)));assert.equal(createHash('sha256').update(bytes).digest('hex'),digest);const parsed=inspectPetState(bytes);assert.equal(parsed.name,name);assert.equal(parsed.biorhythms[8].value,age);}
  const mother=companionActor,mi=mother.execution.field4b64,fi=actor.execution.field4b64;assert.deepEqual([fi.flag5bbb0,mi.flag5bbb0],[0,1]);assert.deepEqual([nativePetzInfoTraits(fi.field9b0.field0)[8].field4,nativePetzInfoTraits(mi.field9b0.field0)[8].field4],[39,51]);
  context.diagnostic('Actual restored male39 / female51 after native next-day normalization.');
  installNativeReproductionFixturePlatform(context,{world,heap});
- // The parents' own names (ancestry +8), which are their files': the built pair or, with savedPets, the pinned one.
+ // The parents' own names (ancestry +8), which are their files' (the built pair's).
  const ownName=info=>{const text=info.field5bbb4.field8 instanceof Uint8Array?info.field5bbb4.field8:heap.bytes(info.field5bbb4.field8);return String.fromCharCode(...text.subarray(0,text.indexOf(0)));};
  const motherFile=ownName(mi)+'.pet',parentPaths=[fi,mi].map(info=>'\\Adopted Petz\\'+ownName(info)+'.pet');
  const baseline=heap.stackDiagnostics(),operation=createNativePetMating(world).mate(actor,mother),first=operation.next();assert.equal(first.done,false);assert.equal(first.value.kind,'write');assert.equal(first.value.relativePath,'\\Adopted Petz\\'+motherFile);

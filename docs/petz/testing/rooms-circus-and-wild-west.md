@@ -353,7 +353,8 @@ python -m tests.petz.check_browser_native_wild_west_gifts --runtime main
   gift allocation, and the host is freed. Back in the Wild West the gift's 692-byte row, 37 properties, module,
   selector, native ID and rectangle before Init equal a fresh HostLoad in a new document. The room's own temporary
   find at `+c90` cannot stand in for the host's gift.
-- **Natural visits** (`check_browser_native_wild_west_gifts`; it still imports a saved pet file, a male cat). On
+- **Natural visits** (`check_browser_native_wild_west_gifts`; it builds its male cat for the run, and the runs below
+  imported a saved male cat's file, before it built its pet). On
   main, a Chihuahua host created a Rattlesnake Tail and attached it at tick 7700; passive delegates tell a host's
   gift from the room's random finds, the next observation confirmed the live film and the Goal 42 target, and 203
   more updates ran before a Close without owners. A worker run of sixteen visits saw nine natural host arrivals

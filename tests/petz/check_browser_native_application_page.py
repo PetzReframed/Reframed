@@ -5,7 +5,7 @@ be gone once the game plays.
 --worker opens the default worker runtime; otherwise ?runtime=main.
 --fps N serves PETZ_FPS=N (General Options' Presentation FPS is checked by
 check_browser_general_options_port_settings).
---import-pet imports a temporary copy of a sample pet through the port's
+--import-pet imports a temporary copy of the test male dog (built for the run) through the port's
 File > Import From > Petz 5... item and checks the stored copy. That row is in the
 File menu where Local Files cannot be opened, so the page is served with Local
 Files hidden then (the import runs once the game is stopped and the page offline,
@@ -18,7 +18,10 @@ if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 
-SAMPLE_PET=Path(__file__).parents[2]/'local'/'pet-samples'/'Chip.pet'
+def sample_pet():
+ """The male dog of tests/petz/test-pets.js, built through the port's adoption (tests/petz/built_pets.py)."""
+ from tests.petz.built_pets import pet_files
+ return pet_files('maleDog')['maleDog']
 LOADING_TEXTS="""()=>{window.loadingTexts=[];new MutationObserver(()=>{const text=document.querySelector('[aria-label="Petz game"]+div [role=status]');if(text&&!text.hidden&&loadingTexts.at(-1)!==text.textContent)loadingTexts.push(text.textContent);}).observe(document,{subtree:true,childList:true,characterData:true,attributes:true});}"""
 
 def main(skip=False,worker=False,fps=None,import_pet=False,viewport_width=1200,viewport_height=900):
@@ -73,7 +76,7 @@ def main(skip=False,worker=False,fps=None,import_pet=False,viewport_width=1200,v
     if import_pet:
      # Port item: the worker's menu asks the page, which opens the file picker and stores the pet (Local Files hidden).
      with tempfile.TemporaryDirectory() as folder:
-      copy=Path(folder)/'ImportedSample.pet';shutil.copyfile(SAMPLE_PET,copy)
+      copy=Path(folder)/'ImportedSample.pet';shutil.copyfile(sample_pet(),copy)
       page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click();page.locator('[data-ui-control="menu.file.import_from"]').click()
       item=page.locator('[data-port-command="import-pet"]');assert item.get_attribute('data-ui-command')=='61100' and item.inner_text()=='Petz 5...'
       with page.expect_file_chooser() as chooser:item.click()

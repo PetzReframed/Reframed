@@ -17,7 +17,7 @@ must be pinned back to the clock face after the release (Host +8 10002b80 /
 10002710). A press that leaves the scene (a door) ends that scene's presses; the Wanted
 Poster's picture picker is cancelled. Every sprite of the scene module the
 Area hosts with +3667 must be among the pressed ones.
---runtime main pins the main-thread runtime. --with-pet first imports the saved test male
+--runtime main pins the main-thread runtime. --with-pet first imports the built test male
 cat, starts through the original Intro and admits it from the Case into the Family Room; Go To
 then takes it along (MovePetz), so the pickup and drop events reach a pet."""
 import argparse, json, sys, threading, time
@@ -26,9 +26,10 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets, ASSET_ROOT
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
-from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, PET, SAVED_PET, travel
+from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, PET, built_cat, travel
 from tests.petz.native_case_admission_browser import admit_native_case_pet
 from tests.petz.check_browser_native_kitchen_interaction import POINT, centre
+CAT_FILE = None  # with --with-pet: the file of the cat built for the run (tests/petz/built_pets.py), under --out
 
 SCENES = ['Haunted Mansion', 'Kitchen', 'Arabia', 'AsianTemple', 'Fantasy Castle', 'Circus', 'Wild West', 'South Seas',
           'Snow Scene', 'Beach', 'Back Yard', 'Salon']
@@ -90,7 +91,7 @@ def run(browser, origin, runtime, scenes, with_pet=False):
                     'rectAfter': after and after['rect']}
 
         if with_pet:
-            page.locator('input[type=file]').set_input_files(SAVED_PET)
+            page.locator('input[type=file]').set_input_files(CAT_FILE)
             page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
             page.get_by_role('button', name='Run', exact=True).click()
             intro, until = [], time.monotonic() + 240
@@ -159,9 +160,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     parser.add_argument('--scene', action='append', help='a scene to visit, in order (repeatable)')
-    parser.add_argument('--with-pet', action='store_true', help='admit the saved test male cat first and travel with it')
+    parser.add_argument('--with-pet', action='store_true', help='admit the test male cat (built for the run) first and travel with it')
     parser.add_argument('--assets-dir', type=Path, default=ASSET_ROOT)
+    parser.add_argument('--out', type=Path, default=Path(__file__).resolve().parents[2] / 'local' / 'scene-prop-clicks', help='folder for the cat built for the run')
     args = parser.parse_args()
+    global CAT_FILE
+    if args.with_pet: CAT_FILE = built_cat(args.out)
     base = handler_for(load_project_assets(args.assets_dir), application_bundle_root=args.assets_dir / 'native-application', runtime_config={'hidden': [], 'disabled': [], 'skipPregame': not args.with_pet})
 
     class Handler(base):

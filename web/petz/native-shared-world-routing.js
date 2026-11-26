@@ -196,6 +196,13 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
     if (!factory) fail('live canonical breed root table');
     return factory;
   }
+  // A pet in its destructor holds PetSprite's, CatSprite's or DogSprite's own root table: each destructor stores its
+  // class's table first (PetSprite 4d0220, native-pet-destruction.js), so the original's virtual calls on it reach
+  // those classes' bodies, not its breed module's. The shared bodies (the executable's script stack, stored action,
+  // frame and fudger code) are those bodies, so such a pet takes them as a canonical non-pet does; a breed service
+  // still asks for a breed root. Example: PetSprite's destructor deletes a newborn's mother first, and her ~AlpoSprite
+  // (4a6bf0) gives the newborn she carries Pet +6c, whose area exit (57e600) resets its script stack.
+  const destroyedPet = actor => [0x5b7e28, 0x5b88c0, 0x5b92d8].includes(actor?.execution?.field0?.address);
   function invoke(factory, name, ...args) { return factory.hostServices[name](...args); }
   function nonpet(actor) {
     own(actor);
@@ -229,7 +236,7 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
     ...createNativeBallzAlignment(world).hostServices,
     ...createNativeFrameConstraints(world).hostServices,
     ...createNativeBallzMorphology(world).hostServices,
-    ...Object.fromEntries(actorServices.map(name => [name, (actor, ...args) => {if(nonpet(actor)!==null&&sharedOperations.has(name))return sharedOperations.get(name)(actor,...args);return invoke(factoryFor(actor),name,actor,...args);}])),
+    ...Object.fromEntries(actorServices.map(name => [name, (actor, ...args) => {if((nonpet(actor)!==null||destroyedPet(actor))&&sharedOperations.has(name))return sharedOperations.get(name)(actor,...args);return invoke(factoryFor(actor),name,actor,...args);}])),
     internalUpdateFudger(actor,offset,input){own(actor);return frameUpdates.internalUpdate(actor,offset,input);},
     updateFrameUpdateFrame(actor){own(actor);return frameUpdates.updateFrame(actor);},
     dispatchWorldSpriteUpdate(...args) { return runNativeSynchronousTask(hostServices.dispatchWorldSpriteUpdateTask(...args)); },

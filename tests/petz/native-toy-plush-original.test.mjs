@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
+import {productionStackNames} from './native-production-stack-names.mjs';
 import {fileURLToPath} from 'node:url';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
@@ -26,7 +26,6 @@ import {createNativePersonalityStartup} from '../../web/petz/native-personality-
 import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 
-const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 const ansi=value=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).concat(0));
 const toyPath=container=>'\\Resource\\'+container.replaceAll('/','\\');
@@ -126,11 +125,11 @@ function check(outcome,{walked}={}){
  // so the phase 5 tail releases the goal within that update (the holder is the cursor).
  if(walked){assert.ok(outcome.goal>=1,'the pet keeps the plush goal');assert.ok(outcome.phases.includes(5),'the plush plan walks to the plush (phase 4 starts the walk, 5 follows it)');}
 }
-test('saved test male cat and a Catz Plush taken out of the Case',async context=>{
+test('test male cat and a Catz Plush taken out of the Case',async context=>{
  if(process.env.PETZ_PLUSH!=='1'){context.skip('Set PETZ_PLUSH=1 for the plush observation (about eight minutes)');return;}
  const outcome=await observePlush(context,{name:'Catz Plush'});if(outcome)check(outcome,{walked:true});
 });
-test('saved test male dog and a Dogz Plush taken out of the Case',async context=>{
+test('test male dog and a Dogz Plush taken out of the Case',async context=>{
  if(process.env.PETZ_PLUSH!=='1'){context.skip('Set PETZ_PLUSH=1 for the plush observation (about eight minutes)');return;}
  const outcome=await observePlush(context,{name:'Dogz Plush',pet:DOG});if(outcome)check(outcome);
 });

@@ -1098,7 +1098,11 @@ from Petz 5.exe (WinMenu `406b00`, `406db0`, `407540`), in the same Windows
   moves to stay on screen, as the original "dynaSize" menu does. A pet
   already in the scene is disabled; its grey text sits at the top of the row,
   an original quirk. The Case marks each pet's sex with a pink or blue box and
-  a runaway pet with the red stamp.
+  a runaway pet with the red stamp. The Adoption Center's list starts with the
+  port's [Random row](../pets/adoption.md#adoption-breed-list), which the
+  original list does not have (`406b00` and `406db0` would give its command,
+  `0xef01`, neither a size nor a drawing): a plain 18-pixel text row with
+  neither icon nor picture.
 - Menus scale with the game area and stay sharp: icons and pictures use
   nearest-neighbour scaling; text and frames are drawn by the browser. The
   frame, separators and submenu arrow are drawn by Windows in the original, so

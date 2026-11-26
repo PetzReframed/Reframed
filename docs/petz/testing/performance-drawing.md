@@ -120,10 +120,20 @@ Port corrections, each with its test:
   `tests/petz/test_native_haunted_box.py` cover it. On the page, `check_browser_native_selected_box_pickup.py`
   (with `native-selected-box-pickup-fixture.mjs`) selects one original BringSpriteToSprite goal for a sow at the
   stock Nursery Enchanted Box and observed State 24 calling `+274` on it and 40 healthy updates after (worker
-  runtime). It now builds its family, a sow with three piglets in her file (`tests/petz/built_pets.py`); its page
-  allows four pets out (`maxPets` 4) so the family can come out together. It has not been run in that form. Not
-  observed on the page: State 18 after the fix, the Haunted Box, a spontaneous selection, and the end of the Bring
-  goal. `test_native_selected_box_generated_source.py` and `test_native_selected_box_acceptance.py` cover the
+  runtime). It now builds its family, a sow with three piglets in her file (`tests/petz/built_pets.py`). With that
+  family its runs stopped before the instruction, with only two piglets left in the Nursery. The record of the
+  second run shows why. The run is a first start, and the game brought the sow to the Case's Door by itself
+  ([scene travel](../world/scene-travel.md#scene-travel-go-to-1)). At update 20 she was waiting there (state 14) and her
+  first update had already brought out the three piglets. At update 24 the room was the Nursery, with her still
+  asking at the Door (state 15). Nobody opened it. About 210 updates later she was gone, and the piglet whose ID she
+  held five updates after her. The Case does not take a pet out in the Nursery, so the check could not take her out
+  again. The check now lets the first 40 updates of the start pass and, finding the Nursery, goes to the Family Room
+  with Go To, which puts the family away. There it takes the sow out with Pick A Pet, as the run that passed did. It
+  also keeps the Case's original two slots (newborns come out with their mother, never through a slot) and presses
+  Pick A Pet only while the sow is not out and the room is not the Nursery. When the admission times out, it records
+  each change of the room and the pets, the messages shown, the roster and the Case's slots. It has not been run in
+  this form. Not observed on the page: State 18 after the fix, the Haunted Box, a spontaneous selection, and the end
+  of the Bring goal. `test_native_selected_box_generated_source.py` and `test_native_selected_box_acceptance.py` cover the
   checker's generated modules and its acceptance guards.
 - **Pose jobs.** Admitting a verified job and an ordinary job no longer walks temporary task arrays, and taking six
   phases for three pets no longer builds six one-element arrays (`tests/petz/browser-ballz-pose-drawer.test.mjs`).

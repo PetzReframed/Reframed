@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
+import {productionStackNames} from './native-production-stack-names.mjs';
 import {runNativeOriginalPregnancyReload} from './native-pet-pregnancy-fixture.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installOriginalNurseryFixture} from './native-nursery-fixture.js';
@@ -24,8 +24,6 @@ import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
 import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 import {installOriginalScene} from './native-scene-travel-fixture.js';
 
-// Production's automatic-stack name lists; each provider takes its size as the last argument.
-const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 const NURSERY_SOURCES=['import json','from server.petz.import_assets import load_project_assets','from server.petz.native_nursery_resources import native_nursery_resource_packet','from server.petz.native_enchanted_box_resources import native_enchanted_box_resource_packet,native_enchanted_box_file_sources','a=load_project_assets();print(json.dumps(dict(nursery=native_nursery_resource_packet(a),box=native_enchanted_box_resource_packet(a),boxFiles=native_enchanted_box_file_sources(a))))'].join('\n');
 const ansi=value=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).concat(0));
 const goalsOf=a=>a.execution.field3d50.field14.filter(g=>g.field4>0).map(g=>`${g.field4}/${g.field38}`);

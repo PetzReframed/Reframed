@@ -26,7 +26,7 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.native_case_admission_browser import admit_native_case_pet
-from tests.petz.check_browser_native_goto import SAVED_PET, PET, AREA, SNAPSHOT, travel
+from tests.petz.check_browser_native_goto import built_cat, IS_CAT, PET, AREA, SNAPSHOT, travel
 from tests.petz.check_browser_native_options import menu,unlock_supported_toys
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
 from tests.petz.check_browser_native_flower_seeds import NAV
@@ -34,21 +34,22 @@ from tests.petz.check_browser_native_carrying import SCRUFF
 from tests.petz.check_browser_native_case_shells_crab import OLD_ROW
 
 ROOT = Path(__file__).parents[2]
+CAT_FILE = None  # the file of the cat built for the run (tests/petz/built_pets.py); main() builds it under --out
 STATE = r"""R=>{const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0;
- const all=m.actors.slice(0,m.actorCount).filter(Boolean),cat=all.find(a=>(a.execution.field3694&65535)===3004);
+ const all=m.actors.slice(0,m.actorCount).filter(Boolean),cat=all.find(a=>""" + IS_CAT + r"""(a));
  const toy=a=>{const s=a.execution;return{token:tok(a),host:tok(s.field3430),module:s.field0.module?.container,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(w.global66a820),held:s.field3c38===w.global66a338};};
  return{tick:sh.field368,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},
   toys:all.filter(a=>['Toyz/Hermit Crab.toy','Toyz/Wicker Basket.toy'].includes(a.execution.field0?.module?.container)).map(toy),
   cat:cat?{state:cat.stateMachine.field4,rect:[cat.execution.field140,cat.execution.field144,cat.execution.field148,cat.execution.field14c],host:tok(cat.execution.field3b64),held:cat.execution.field3c38===w.global66a338,deferred:cat.execution.flag4a7c}:null};}"""
 # The cat's own +318 point and its +328 rectangle of the basket (as StateDropped tests them).
 FIT = r"""async(R,C,G,token)=>{const{createNativePetState10}=await import('/petz/native-pet-state10.js'),{createNativePetRelativePoint}=await import('/petz/native-pet-relative-point.js');
- const{world:w,heap:h,manager:m}=R.owners,all=m.actors.slice(0,m.actorCount).filter(Boolean),cat=all.find(a=>(a.execution.field3694&65535)===3004),basket=all.find(a=>h.token(a)===token);
+ const{world:w,heap:h,manager:m}=R.owners,all=m.actors.slice(0,m.actorCount).filter(Boolean),cat=all.find(a=>""" + IS_CAT + r"""(a)),basket=all.find(a=>h.token(a)===token);
  const p=createNativePetRelativePoint(w).relativePoint(cat,{},cat),r=createNativePetState10(w).invoke(cat,cat.execution.field0,0x328,{},basket);
  return{p:[p.field0,p.field4],r:[r.field0,r.field4,r.field8,r.fieldc]};}"""
 
 
 def run(browser, origin, runtime):
-    original_hash = hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest()
+    original_hash = hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest()
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     result = {'runtime': runtime}
     try:
@@ -128,7 +129,7 @@ def run(browser, origin, runtime):
             assert placed and placed[0]['inArea'] and not placed[0]['held'], state()
             return placed[0]
 
-        page.locator('input[type=file]').set_input_files(SAVED_PET)
+        page.locator('input[type=file]').set_input_files(CAT_FILE)
         page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
         page.get_by_role('button', name='Run', exact=True).click()
         intro, until = [], time.monotonic() + 240
@@ -240,7 +241,7 @@ def run(browser, origin, runtime):
         assert deferred, result
         assert 0x34 not in states, result
         assert not errors, errors
-        assert hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest() == original_hash
+        assert hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest() == original_hash
         print(json.dumps({'stage': 'reported-pet-case-crashes-accepted', 'result': result}), flush=True)
     except Exception:
         if 'page' in locals():
@@ -257,7 +258,10 @@ def run(browser, origin, runtime):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
+    parser.add_argument('--out', type=Path, default=Path(__file__).resolve().parents[2] / 'local' / 'reported-pet-case-crashes', help='folder for the cat built for the run')
     args = parser.parse_args()
+    global CAT_FILE
+    CAT_FILE = built_cat(args.out)
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
 
     class Handler(base):

@@ -1,6 +1,6 @@
 """Original look of the native popup menus on the production page, with real input.
 
-Imports the saved test male cat (a read-only copy of the installed file), starts
+Imports the test male cat, built through the port's adoption (tests/petz/built_pets.py), starts
 through the original Intro and, in the Family Room, opens with real pointer input:
 1. the Case's Pick A Pet popup (Case +2d8 4e3420 -> PFTrackPopupMenu 407cc0),
    rows 3000..3999 measured by DoWMMeasureItem 406b00 and drawn by
@@ -9,7 +9,7 @@ through the original Intro and, in the Family Room, opens with real pointer inpu
    rows 11000..13999 drawn by DoWMDrawItemGotoMenu 407540) and its Custom
    Scenes submenu;
 3. after travelling to the Adoption Center, its Pick A Pet breed popup
-   (Sprite_Adpt 4dddc0, the same 407cc0 menu).
+   (Sprite_Adpt 4dddc0, the same 407cc0 menu), led by the port's Random row.
 Each state is saved as a screenshot in local/menu-look/ and the measured row
 geometry, icon positions and colours are compared with the original metrics
 (Windows Classic scheme; see browser-native-popup-platform.js). --capture-only
@@ -20,9 +20,10 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
-from tests.petz.check_browser_native_goto import SAVED_PET, AREA, SNAPSHOT, BUTTON, arrive
+from tests.petz.check_browser_native_goto import built_cat, AREA, SNAPSHOT, BUTTON, arrive
 
 OUT = Path('local/menu-look')
+CAT_FILE = None  # the file of the cat built for the run (tests/petz/built_pets.py); main() builds it under --out
 # A popup is shown (visibility) only once it is measured and placed.
 SHOWN = "s=>{const p=document.querySelector(s);return !!p&&getComputedStyle(p).visibility==='visible';}"
 CASE_SLOT = """R=>{const s=R.owners.world.global66ab54.execution;return[0,1].find(i=>s[i?'field3da8':'field3d98'].fieldc===null)??-1;}"""
@@ -43,6 +44,8 @@ MEASURE = """()=>{const game=document.querySelector('[aria-label="Petz game"]').
 DECODE = """async ([b64,points])=>{const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),image=await createImageBitmap(new Blob([bytes],{type:'image/png'})),c=new OffscreenCanvas(image.width,image.height),g=c.getContext('2d');g.drawImage(image,0,0);
  return points.map(([x,y])=>[...g.getImageData(x,y,1,1).data.slice(0,3)]);}"""
 MENU, HIGHLIGHT, WHITE, SHADOW, DARK = [212, 208, 200], [10, 36, 106], [255, 255, 255], [128, 128, 128], [64, 64, 64]
+# The Adoption Center's Random row (NATIVE_ADOPTION_RANDOM_COMMAND, web/petz/native-adoption-pet-menu.js), as MEASURE reads it.
+RANDOM = str(0xef01)
 
 
 def screenshot(page, name, shots):
@@ -96,10 +99,18 @@ def verify(out, page):
     sub = panel('goToCustom', 'submenu'); parent = panel('goToCustom', 'track'); prow = next(r for r in parent['rows'] if r['text'] == 'Custom Scenes')
     assert sub['box']['left'] == parent['box']['left'] + 3 + width and sub['box']['top'] == prow['box']['top'] - 3 and prow['highlighted'], (sub['box'], parent['box'], prow['box'])
     checks['goToCustom'] = {'submenu': sub['box'], 'rows': [r['text'] for r in sub['rows']]}
-    # Pick A Pet: 406b00/406db0 rows in the 407cc0 thick-frame window (4 px).
+    # Pick A Pet: 406b00/406db0 rows in the 407cc0 thick-frame window (4 px). The Adoption Center's list starts with
+    # the port's Random row, which the original list (4dddc0) does not have; 406b00 and 406db0 would give a row with
+    # its command (0xef01) neither a size nor a drawing, so Random has no original look to compare. It is a plain
+    # 18-pixel row without species icon or picture (petz/testing/adoption-and-pet-files.md, "Random adoption
+    # choice"); the original rows are compared without it.
     for state in ('breeds', 'breedsHover', 'casePets', 'casePetsHover'):
-        p = panel(state, 'custom'); rows = p['rows']; width = rows[0]['box']['width']
-        assert p['box']['width'] == width + 8 and p['box']['height'] == sum(r['box']['height'] for r in rows) + 8, (state, p['box'])
+        p = panel(state, 'custom'); random = [r for r in p['rows'] if r['id'] == RANDOM]; rows = [r for r in p['rows'] if r['id'] != RANDOM]; width = rows[0]['box']['width']
+        assert p['box']['width'] == width + 8 and p['box']['height'] == sum(r['box']['height'] for r in p['rows']) + 8, (state, p['box'])
+        if state.startswith('breeds'):
+            assert len(random) == 1 and p['rows'][0] is random[0], (state, p['rows'][0])
+            assert random[0]['box']['width'] == width and random[0]['box']['height'] == 18 and not random[0]['icon'] and not random[0]['picture'], (state, random[0])
+        else: assert not random, (state, random)
         for r in rows:
             embossed = r['disabled'] and not r['highlighted']
             assert r['box']['width'] == width and 'Microsoft Sans Serif' in r['font'], (state, r)
@@ -108,8 +119,8 @@ def verify(out, page):
             if r['highlighted'] and r['picture']:
                 assert r['box']['height'] == 19 + r['picture']['height'] and r['picture']['top'] - r['box']['top'] == 19 and r['picture']['left'] - r['box']['left'] == max(0, (width - r['picture']['width']) // 2), (state, r)
             else: assert r['box']['height'] == 19 and not r['picture'], (state, r)
-        checks[state] = {'rows': len(rows), 'width': p['box']['width'], 'height': p['box']['height'], 'picture': next((r['picture'] for r in rows if r['picture']), None)}
-    p = panel('breedsHover', 'custom'); hi = next(r for r in p['rows'] if r['highlighted']); lo = next(r for r in p['rows'] if not r['highlighted'])
+        checks[state] = {'rows': len(p['rows']), 'width': p['box']['width'], 'height': p['box']['height'], 'picture': next((r['picture'] for r in rows if r['picture']), None)}
+    p = panel('breedsHover', 'custom'); hi = next(r for r in p['rows'] if r['highlighted']); lo = next(r for r in p['rows'] if not r['highlighted'] and r['id'] != RANDOM)
     assert hi['id'] == '3001' and hi['picture'], hi
     c = colours('breedsHover', {**frame_points(p, 4), 'highlight': (hi['box']['left'] + hi['box']['width'] - 2, hi['box']['top'] + 2), 'pictureMargin': (hi['box']['left'] + 1, hi['box']['top'] + 19 + 2), 'menu': (lo['box']['left'] + lo['box']['width'] - 2, lo['box']['top'] + 2)})
     assert c == {'outerTopLeft': MENU, 'outerBottomRight': DARK, 'innerTopLeft': WHITE, 'innerBottomRight': SHADOW, 'padding': MENU, 'highlight': HIGHLIGHT, 'pictureMargin': HIGHLIGHT, 'menu': MENU}, c
@@ -158,7 +169,7 @@ def run(browser, origin, runtime, prefix, capture_only=False):
                 page.wait_for_timeout(50)
             raise AssertionError('Timed out waiting for ' + expression)
         tick = lambda: page.evaluate(SNAPSHOT)['tick']
-        page.locator('input[type=file]').set_input_files(SAVED_PET)
+        page.locator('input[type=file]').set_input_files(CAT_FILE)
         page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=60000)
         page.get_by_role('button', name='Run', exact=True).click()
         seen, until = [], time.monotonic() + 300
@@ -209,7 +220,10 @@ def run(browser, origin, runtime, prefix, capture_only=False):
         out['shots']['goToDisabledHover'] = screenshot(page, f'{prefix}goto-disabled-hover.png', pngs); out['measure']['goToDisabledHover'] = page.evaluate(MEASURE); out['png']['goToDisabledHover'] = pngs[f'{prefix}goto-disabled-hover.png']
         page.locator('[data-native-track-popup="true"] [role=menuitem]:text-is("Custom Scenes")').click(); page.wait_for_timeout(200)
         out['shots']['goToCustom'] = screenshot(page, f'{prefix}goto-custom.png', pngs); out['measure']['goToCustom'] = page.evaluate(MEASURE); out['png']['goToCustom'] = pngs[f'{prefix}goto-custom.png']
-        page.keyboard.press('Escape'); poll("()=>document.querySelector('[data-native-track-popup=true]')===null")
+        # As in the Windows menu loop, Escape closes the open Custom Scenes submenu first; a second Escape ends the menu.
+        page.keyboard.press('Escape'); page.wait_for_timeout(200)
+        if page.locator('[data-native-track-popup="true"]').count(): page.keyboard.press('Escape')
+        poll("()=>document.querySelector('[data-native-track-popup=true]')===null")
         # 3. The Adoption Center's Pick A Pet popup.
         go_to('global66ab54', 0x3ca4, 'Adoption Center')
         slot = native(page, ADOPTION_SLOT); assert slot >= 0
@@ -233,8 +247,11 @@ def main():
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     parser.add_argument('--capture-only', action='store_true')
     parser.add_argument('--prefix', default='')
+    parser.add_argument('--out', type=Path, default=OUT, help='screenshots and the cat built for the run (pets/)')
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
+    global CAT_FILE
+    CAT_FILE = built_cat(args.out)
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
 
     class Handler(base):

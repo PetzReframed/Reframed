@@ -16,7 +16,7 @@ import {createNativeActorRemoval} from '../../web/petz/native-actor-removal.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
+import {productionStackNames} from './native-production-stack-names.mjs';
 import {fileURLToPath} from 'node:url';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
@@ -43,7 +43,6 @@ import {createNativeBannerSpriteConstruction} from '../../web/petz/native-banner
 import {createNativeAlpoIdAllocation} from '../../web/petz/native-alpo-id-allocation.js';
 import {createNativeTreasureChest} from '../../web/petz/native-treasure-chest.js';
 
-const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 const ansi=value=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).concat(0));
 const toyPath=container=>'\\Resource\\'+container.replaceAll('/','\\');
@@ -126,7 +125,7 @@ const PAIRS={
  dogs:{primaryPet:BUILT_PETS.maleDog,companionPet:BUILT_PETS.femaleDog},
 };
 
-// Robustness soak: the saved test pair enters the shared Family Room, each toy of
+// Robustness soak: the built test pair enters the shared Family Room, each toy of
 // one batch goes into the Case on the cursor and comes back out of its row
 // (the Suitcase path) onto the floor. Feathers instead verify the original Case
 // refusal, then are picked up again and dropped on the floor. Non-grabbable flying bugs
@@ -685,7 +684,7 @@ test('Cat Dancer: native Cleanup and direct parent deletion retire both owned ac
  assert.equal(outcome.failure,null,'both actual retirement routes preserve Dancer ownership');
 });
 for(const species of Object.keys(PAIRS))for(const batch of Object.keys(NATIVE_TOY_SOAK_BATCHES))
- test(`toy soak: saved test ${species} with ${batch}`,async context=>{
+ test(`toy soak: built test ${species} with ${batch}`,async context=>{
   if(process.env.PETZ_TOY_SOAK!=='1'||!selected.has(batch)||(process.env.PETZ_TOY_SOAK_SPECIES&&process.env.PETZ_TOY_SOAK_SPECIES!==species)){context.skip('Set PETZ_TOY_SOAK=1 (with PETZ_TOY_SOAK_BATCH, PETZ_TOY_SOAK_SPECIES and PETZ_TOY_SOAK_UPDATES) for the toy soak');return;}
   const outcome=await soak(context,species,batch,updates);if(!outcome)return;
   assert.equal(outcome.failure,null,'no native boundary during the toy soak');

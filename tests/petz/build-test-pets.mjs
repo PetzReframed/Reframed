@@ -14,31 +14,45 @@
 // {mtime, ctime}). The same pets give the same choices (sex, age, look seed). The one thing an adoption draws from
 // the machine is the new pet's GUID (UuidCreate, browser-uuid-platform.js, 16 bytes at three places of the file):
 // here it is drawn from a fixed stream, so the same pets give the same bytes on every run.
-// --names builds nothing and prints {role: name} of every role, those of ADOPTION_NAMES too, for a check that types a
-// pet's name into the game.
+// --names builds nothing and prints {role: name} of every role, those of ADOPTION_NAMES and LEGACY_NAMES too, for a
+// check that types a pet's name into the game or writes it into an older game's pet file.
+//
+// An object may also carry petz4: true. The file is then the pet in Petz 4's form (LoadInfo version 0xacb0002), as the
+// port's own Petz 4 writer makes it (savedPetForPetz4, File > Local Files' download for Petz 4), and its row has petz4:
+// true. Petz 4 reads only the breed files it has (\Resource\Catz and \Resource\Dogz): a pig or a bunny is built with
+// pigsBunnies: false for it, so its file keeps the Pig.dog or Bunny.cat path.
 //
 // A female's object may also carry litter: {sire: PET, size: 1..4}. Her file is then the one the game writes for a
 // mother who has delivered that litter: the newborns have no files of their own, they are inside hers (PetzInfo
 // +5bc10) until they grow up. Her row of the printed line also has litter: [the newborns' names], which the birth
 // gives (the breed's name and a number; the naming dialog of the birth notice is not run). See motherWithLitter.
+//
+// The object of the male or the female cat or dog may carry lived: true instead. The file is then the save of the pet
+// after the male and the female of its species have lived LIVED_IN_UPDATES world updates together, in one world
+// (tests/petz/native-lived-in-pet-fixture.js): an event history, learned associations and a relationship with each
+// other, which newly adopted pets have not yet. Its row has lived: true.
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
-import {TEST_PETS,ADOPTION_NAMES} from './test-pets.js';
+import {TEST_PETS,ADOPTION_NAMES,LEGACY_NAMES} from './test-pets.js';
+import {savedPetForPetz4} from '../../web/petz/browser-export-target.js';
 
 const [directory,...pets]=process.argv.slice(2);
-if(directory==='--names'&&!pets.length){console.log(JSON.stringify({...Object.fromEntries(Object.entries(TEST_PETS).map(([role,pet])=>[role,pet.name])),...ADOPTION_NAMES}));process.exit(0);}
+if(directory==='--names'&&!pets.length){console.log(JSON.stringify({...Object.fromEntries(Object.entries(TEST_PETS).map(([role,pet])=>[role,pet.name])),...ADOPTION_NAMES,...LEGACY_NAMES}));process.exit(0);}
 if(!directory||!pets.length){console.error('usage: node tests/petz/build-test-pets.mjs OUT_DIR PET [PET ...] | --names');process.exit(2);}
-// A role, or {role, ...changes}: the role's spec with those changes; the name stays the role's.
+// A role, or {role, ...changes}: the role's spec with those changes; the name stays the role's. petz4 is the file's
+// form, not the pet's: it is read from the object itself (below).
 function specOf(pet){
- const {role,litter,...changes}=typeof pet==='string'?{role:pet}:pet;
+ const {role,litter,petz4,lived,...changes}=typeof pet==='string'?{role:pet}:pet;
  assert.ok(Object.hasOwn(TEST_PETS,role),'a role of tests/petz/test-pets.js: '+JSON.stringify(role));assert.ok(!('name' in changes),'a test pet takes its role\'s name');
  return{...TEST_PETS[role],...changes,...(litter?{litter:{...litter,sire:specOf(litter.sire)}}:{})};
 }
-const specs=pets.map(text=>({role:text.startsWith('{')?JSON.parse(text).role:text,spec:specOf(text.startsWith('{')?JSON.parse(text):text)}));
+const specs=pets.map(text=>{const pet=text.startsWith('{')?JSON.parse(text):text;const lived=pet.lived===true;
+ if(lived)assert.deepEqual(Object.keys(pet).sort(),['lived','role'],'a lived-in pet is its role as it is');
+ return{role:typeof pet==='string'?pet:pet.role,spec:specOf(pet),petz4:pet.petz4===true,lived};});
 const {buildNativePet,nativeBuiltPetAvailable,nativeSavedPetWorldPython}=await import('./native-built-pet-fixture.js');
 if(!nativeBuiltPetAvailable()){console.error('Building a pet needs the asset tree (resources/petz) and the project Python (PETZ_TEST_PYTHON or .venv).');process.exit(1);}
 const out=resolve(directory),made=[];mkdirSync(out,{recursive:true});
@@ -115,10 +129,12 @@ a=load_project_assets();print(json.dumps(dict(nursery=native_nursery_resource_pa
 }
 
 let housemate=null;
-for(const {role,spec} of specs){
- const pet=spec.litter?await motherWithLitter(spec):await buildNativePet(spec,housemate),file=join(out,pet.name+'.pet');
- writeFileSync(file,pet.bytes);
- made.push({role,name:pet.name,file,sha256:createHash('sha256').update(pet.bytes).digest('hex'),bytes:pet.bytes.length,stat:pet.stat,...(pet.litter?{litter:pet.litter}:{})});
+for(const {role,spec,petz4,lived} of specs){
+ const pet=lived?{...await buildNativePet(spec),bytes:await (await import('./native-lived-in-pet-fixture.js')).livedInPetBytes(role)}:
+  spec.litter?await motherWithLitter(spec):await buildNativePet(spec,housemate),file=join(out,pet.name+'.pet');
+ assert.ok(pet.bytes,'the pet was made: '+role);const bytes=petz4?savedPetForPetz4(pet.bytes).bytes:pet.bytes;
+ writeFileSync(file,bytes);
+ made.push({role,name:pet.name,file,sha256:createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length,stat:pet.stat,...(petz4?{petz4:true}:{}),...(lived?{lived:true}:{}),...(pet.litter?{litter:pet.litter}:{})});
  housemate=pet;
 }
 console.log(JSON.stringify(made));

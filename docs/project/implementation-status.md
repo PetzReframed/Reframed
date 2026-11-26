@@ -1205,6 +1205,9 @@ parent save-on-retirement and cleanup.
 (`tests/petz/native-pet-natural-mating-original.test.mjs`; only platform time advances, and no goal, plan,
 relationship or trait is assigned; see
 [the accepted trajectories and limits](../petz/testing/breeding-and-family.md#natural-mating-observations-cat-and-dog-pairs)).
+The results below were recorded with saved pairs, before the fix of the partner relationship requirement. The test now
+builds its pairs, which must court first ([courtship](../petz/testing/breeding-and-family.md#built-pairs-and-the-courtship-mate-needs)),
+and has not conceived in its new form yet.
 
 - *Cats.* The pair selects Mate (Plan 52) by itself by update 944. In a 3,000-update phase histogram Mate mostly
   cycles through approach phases 9 and 13; State 72 calls the pregnancy coordinator only on entry, with `+4b90` set,

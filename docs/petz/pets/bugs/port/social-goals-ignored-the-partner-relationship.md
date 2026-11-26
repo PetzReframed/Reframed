@@ -77,7 +77,12 @@ checks now run as in the original, with their random draws.
   (Goal 13) on its stack in 39 updates; with the fix neither cat flirts. The rest of the session differs too, because
   the partner checks draw their random numbers as in the original.
 
-Not run with the fix: the browser checks of two pets together and the natural mating checks. The two-pet
+The natural mating observations have since run with the fix and built pairs. Mate came only after a courtship, as the
+range asks: the cat pair began its first Mate episode at update 12,530, and the dog pair, with an idle cursor, had none in
+12,000 updates ([courtship](../../../testing/breeding-and-family.md#built-pairs-and-the-courtship-mate-needs)). Their
+earlier conceptions were recorded before the fix, with the range open. The browser natural dog conception check also
+passed with the fix: its pair conceived 12,184 updates into the observation, after the courtship. Not run with the
+fix: the other browser checks of two pets together. The two-pet
 observations recorded before the fix ([natural two-pet observation](../../../testing/pets-together.md#natural-two-pet-observation),
 [natural two-pet sessions](../../peers.md#natural-two-pet-sessions)) include flirting that this bug produced.
 

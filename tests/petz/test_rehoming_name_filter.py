@@ -11,11 +11,13 @@ import unittest
 
 from server.petz.pet_file import PICTURE, UNKNOWN, read_pet, sanitize, shared_texts
 from server.petz.rehoming import NAME_WORK, RehomingConfig, RehomingRejected, RehomingStore, load_rehoming_config
-from tests.petz.test_rehoming import BREEDS, ancestry, build_pet, claim, http_server, request, reseal, store, text, upload
+from tests.petz.built_pets import names
+from tests.petz.test_rehoming import BREEDS, ancestry, build_pet, claim, http_server, pet_name, request, reseal, store, text, upload
 
 
-def family(name=b'Biscuit', mother=b'Mother', grandmother=b'Granny', breed=None):
-    """The pet's own family record with a mother and a grandmother."""
+def family(name=None, mother=b'Mother', grandmother=b'Granny', breed=None):
+    """The pet's own family record with a mother and a grandmother; name (bytes) defaults to the built cat's."""
+    name = pet_name().encode() if name is None else name
     old = ancestry(grandmother, b'Owner Gamma')
     return ancestry(name, b'Owner Alpha', [ancestry(mother, b'Owner Beta', [old if breed is None else old.replace(text(b'Calico'), text(breed), 1)])])
 
@@ -31,7 +33,7 @@ class PetTextTests(unittest.TestCase):
         pet = build_pet(family=family(), unborn=1, litter=1)
         texts = shared_texts(pet, read_pet(pet, BREEDS))
         # Header name, own family record, then the unborn litter's record (it comes first in the file) and the family tree.
-        self.assertEqual(texts[:2], ['Biscuit', 'Biscuit'])
+        self.assertEqual(texts[:2], [pet_name(), pet_name()])
         self.assertEqual(sorted(texts[2:]), sorted(['Kitten', 'Calico', 'Calico', 'Mother', 'Calico', 'Granny', 'Calico']))
 
     def test_sanitize_replaces_only_the_relatives_texts_that_fail(self):
@@ -40,7 +42,7 @@ class PetTextTests(unittest.TestCase):
         self.assertNotIn(b'Zorp', clean)
         self.assertEqual(clean.count(UNKNOWN), 2)
         texts = shared_texts(clean, read_pet(clean, BREEDS))
-        self.assertEqual(texts, ['Biscuit', 'Biscuit', 'Calico', 'Unknown', 'Calico', 'Granny', 'Unknown'])
+        self.assertEqual(texts, [pet_name(), pet_name(), 'Calico', 'Unknown', 'Calico', 'Granny', 'Unknown'])
         self.assertEqual(sanitize(pet, BREEDS), sanitize(pet, BREEDS, lambda value: False))  # nothing fails: the copy is the plain one
         self.assertEqual(read_pet(clean, BREEDS)['facts'], read_pet(pet, BREEDS)['facts'])
 
@@ -56,9 +58,9 @@ class UploadTests(unittest.TestCase):
             self.assertEqual(list(root.rglob('*.pet')) + list(root.rglob('.pending-*')), [])
             self.assertEqual(target.list(), [])
             # The same pet under an innocent name is stored; names that only contain or resemble a blocked word pass.
-            for index, name in enumerate((b'Biscuit', b'Cassie', b'Shitake', b'Cockapoo', b'Pussycat', b'Bass Hit')):
+            for index, name in enumerate((pet_name().encode(), b'Cassie', b'Shitake', b'Cockapoo', b'Pussycat', b'Bass Hit')):
                 upload(target, build_pet(name=name), f'198.51.100.{index + 2}')
-            self.assertEqual(sorted(pet['name'] for pet in target.list()), ['Bass Hit', 'Biscuit', 'Cassie', 'Cockapoo', 'Pussycat', 'Shitake'])
+            self.assertEqual(sorted(pet['name'] for pet in target.list()), sorted(['Bass Hit', pet_name(), 'Cassie', 'Cockapoo', 'Pussycat', 'Shitake']))
 
     def test_the_name_in_the_pets_own_family_record_is_checked_too(self):
         # A crafted file: an innocent header name over a blocked name in the pet's own family record (the Family Tree shows it).
@@ -71,7 +73,7 @@ class UploadTests(unittest.TestCase):
         # repeats it as the adopter), the Petz Profile comment and the saved comment rows. None of it is name-checked.
         with store() as (target, clock, root):
             typed = (b'Shitty Owner', b'Owner Beta', b'a fucking comment', b'an old shit note')
-            pet = build_pet(owner=typed[0], comment=typed[2], rows=(typed[3], b'second row'), family=ancestry(b'Biscuit', typed[0], [ancestry(b'Mother', typed[1])]))
+            pet = build_pet(owner=typed[0], comment=typed[2], rows=(typed[3], b'second row'), family=ancestry(pet_name().encode(), typed[0], [ancestry(b'Mother', typed[1])]))
             for value in typed:
                 self.assertIn(value, pet)
             receipt = upload(target, pet)
@@ -87,7 +89,7 @@ class UploadTests(unittest.TestCase):
             self.assertEqual(struct.unpack_from('<i', stored, loaded['commentRows'][0])[0], 0)
             self.assertEqual({stored[start + 4:start + 4 + length] for start, length in loaded['adopters']}, {b'unknown'})
             self.assertNotIn(b'Adoption Center', stored)
-            self.assertEqual((loaded['name'], loaded['facts']), ('Biscuit', read_pet(pet, BREEDS)['facts']))
+            self.assertEqual((loaded['name'], loaded['facts']), (pet_name(), read_pet(pet, BREEDS)['facts']))
             self.assertEqual(stored[loaded['picture']:], pet[pet.rindex(PICTURE):])
             self.assertEqual(reseal(stored), stored)  # both checksums are those of the changed file
 
@@ -97,7 +99,7 @@ class UploadTests(unittest.TestCase):
         with store() as (target, clock, root):
             receipt = upload(target, build_pet())
             path = next((root / 'available').glob('*.pet'))
-            old = build_pet(owner=b'Adoption Center', comment=b'kept note', family=ancestry(b'Biscuit', b'Adoption Center', [ancestry(b'Mother', b'Owner Beta')]))
+            old = build_pet(owner=b'Adoption Center', comment=b'kept note', family=ancestry(pet_name().encode(), b'Adoption Center', [ancestry(b'Mother', b'Owner Beta')]))
             path.write_bytes(old)
             served = base64.b64decode(claim(target, receipt['id'])['pet'])
             self.assertEqual(served, sanitize(old))
@@ -115,7 +117,7 @@ class UploadTests(unittest.TestCase):
             stored = next((root / 'available').glob('*.pet')).read_bytes()
             for value in (b'Sh1thead', b'Fuck'):
                 self.assertNotIn(value, stored)
-            self.assertEqual(shared_texts(stored, read_pet(stored, BREEDS)), ['Biscuit', 'Biscuit', 'Calico', 'Unknown', 'Calico', 'Granny', 'Unknown'])
+            self.assertEqual(shared_texts(stored, read_pet(stored, BREEDS)), [pet_name(), pet_name(), 'Calico', 'Unknown', 'Calico', 'Granny', 'Unknown'])
             self.assertEqual([pet['id'] for pet in target.list()], [receipt['id']])
 
     def test_work_for_a_crafted_family_tree_is_bounded(self):
@@ -125,7 +127,7 @@ class UploadTests(unittest.TestCase):
             # In file order: sixty 64-character names of look-alike symbols (the slowest kind to read), then plain names.
             made.append(b'1!1!' * 15 + b'%04d' % len(made) if len(made) < 60 else b'Kit%d' % len(made))
             return ancestry(made[-1], b'x', [node(depth - 1), node(depth - 1)] if depth else ())
-        tree = ancestry(b'Biscuit', b'x', [node(7), node(7)])
+        tree = ancestry(pet_name().encode(), b'x', [node(7), node(7)])
         self.assertEqual(len(made), 510)
         self.assertGreater(60 * (64 + 4 * 64), NAME_WORK)
         with store() as (target, clock, root):
@@ -133,7 +135,7 @@ class UploadTests(unittest.TestCase):
             stored = next((root / 'available').glob('*.pet')).read_bytes()
             texts = shared_texts(stored, read_pet(stored, BREEDS))
             # The first names were read (and pass); from where the work ran out, every name not yet seen is "Unknown".
-            self.assertEqual(texts[:4], ['Biscuit', 'Biscuit', 'Calico', made[0].decode()])
+            self.assertEqual(texts[:4], [pet_name(), pet_name(), 'Calico', made[0].decode()])
             kept = [value for value in texts[2:] if value not in ('Calico', 'Unknown')]
             self.assertEqual(kept, [name.decode() for name in made[:len(kept)]])
             self.assertTrue(40 < len(kept) < 60, len(kept))
@@ -157,8 +159,9 @@ class StoredPetTests(unittest.TestCase):
             config = RehomingConfig(enabled=True, directory=Path(temporary) / 'rehoming', name_filter=False)
             before = RehomingStore(config, breeds=BREEDS)
             bad = upload(before, build_pet(name=b'Shit'), '1.1.1.1')
-            relative = upload(before, build_pet(name=b'Pebbles', family=family(name=b'Pebbles', mother=b'Fuckface')), '1.1.1.2')
-            good = upload(before, build_pet(name=b'Biscuit'), '1.1.1.3')
+            second = names()['secondAdopted'].encode()  # a second pet (tests/petz/test-pets.js ADOPTION_NAMES)
+            relative = upload(before, build_pet(name=second, family=family(name=second, mother=b'Fuckface')), '1.1.1.2')
+            good = upload(before, build_pet(name=pet_name().encode()), '1.1.1.3')
             # The same directory with the check on, as after an upgrade or a restart with a new word.
             target = RehomingStore(replace(config, name_filter=True), breeds=BREEDS)
             with self.assertLogs('server.petz.rehoming', logging.WARNING) as logs:
@@ -174,14 +177,14 @@ class StoredPetTests(unittest.TestCase):
                     claim(target, pet['id'])
                 self.assertEqual((caught.exception.status, str(caught.exception)), (409, 'adopted'))
             self.assertEqual(len(list((Path(temporary) / 'rehoming' / 'available').glob('*.pet'))), 3)  # kept for the owner to review
-            self.assertEqual(target.preview(good['id'])['name'], 'Biscuit')
+            self.assertEqual(target.preview(good['id'])['name'], pet_name())
             # The uploader's own withdrawal still removes a hidden pet.
             self.assertEqual(target.withdraw(bad['id'], {'withdraw': bad['withdraw']}), {'withdrawn': True})
             # An allowed word lists the pet again after a restart.
             allowed = Path(temporary) / 'allowed.txt'
             allowed.write_text('# reviewed\nfuckface\n', encoding='utf-8')
             again = RehomingStore(replace(config, name_filter=True, allowed_words=allowed), breeds=BREEDS)
-            self.assertEqual(sorted(pet['name'] for pet in again.list()), ['Biscuit', 'Pebbles'])
+            self.assertEqual(sorted(pet['name'] for pet in again.list()), sorted([pet_name(), second.decode()]))
 
     def test_review_command_lists_the_hidden_pets(self):
         import contextlib
@@ -192,13 +195,13 @@ class StoredPetTests(unittest.TestCase):
             config = RehomingConfig(enabled=True, directory=Path(temporary) / 'rehoming', name_filter=False)
             target = RehomingStore(config, breeds=BREEDS)
             upload(target, build_pet(name=b'Shit'), '1.1.1.1')
-            upload(target, build_pet(name=b'Biscuit'), '1.1.1.2')
+            upload(target, build_pet(name=pet_name().encode()), '1.1.1.2')
             out = io.StringIO()
             with mock.patch('server.petz.rehoming.load_rehoming_config', return_value=replace(config, name_filter=True)), contextlib.redirect_stdout(out):
                 name_filter.main()
             self.assertIn("pet name: 'Shit'", out.getvalue())
             self.assertIn('1 stored pet(s) hidden', out.getvalue())
-            self.assertNotIn('Biscuit', out.getvalue())
+            self.assertNotIn(pet_name(), out.getvalue())
 
 
 class SettingsTests(unittest.TestCase):

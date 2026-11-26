@@ -10,7 +10,7 @@ import {createNativeSouthSeasLifecycle} from '../../web/petz/native-south-seas-l
 
 // The existing single saved-dog fixture supplies actual resource provider, native
 // world/routing/registry/storage and outer cleanup without importing a .test file.
-// Chip is incidental fixture context; no goal/trait/RNG changes are introduced.
+// The dog is incidental fixture context; no goal/trait/RNG changes are introduced.
 export async function withOriginalChestResources(context,body,{initialOptionValues=[],expectedCasePaths=null}={}){
  let exportValues=null,result;
  await runSavedDogWorldOriginal(true,context,{tickCount:1,initialOptionValues,expectedCasePaths,

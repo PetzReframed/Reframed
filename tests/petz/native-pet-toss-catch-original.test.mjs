@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {productionStackNames} from './native-production-stack-names.mjs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {registerToys} from './native-scene-travel-fixture.js';
@@ -96,10 +96,6 @@ import {createNativePetTargetGate} from '../../web/petz/native-pet-target-gate.j
 // throwing spot is row 330, near the floor's far edge, and the catcher can wait in State 8 (StateWaitBelowHorizon,
 // 527af0) on its way to its place (Plan 98 phase 45) and never reach phase 52, so no throw comes.
 // PETZ_TOSS_CATCH_UPDATES bounds the updates after the first invitation (6000).
-// Production's automatic-stack providers, both the ones a loop installs and the ones assigned one by one (the Snowball
-// goal's among them), as native-saved-pet-world-fixture.js installs them with its startup mice.
-const applicationSource=readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8');
-const productionStackNames=[...new Set([...[...applicationSource.matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1))),...[...applicationSource.matchAll(/getNative(\w+)StackBytes[=:]/g)].map(m=>m[1])])];
 const ansi=value=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).concat(0));
 const TOSS_GOAL=101; // goal registry index of tossSpriteWithPet (class 20103)
 const TOSS_PLAN=98;

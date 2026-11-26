@@ -4,7 +4,7 @@
 // originals and the project Python, as every saved-pet world does.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {productionStackNames} from './native-production-stack-names.mjs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
@@ -30,7 +30,6 @@ const elder=BUILT_PETS.olderMaleCat,younger=BUILT_PETS.youngMaleCat,ELDER=elder.
 const NOW=Date.UTC(2026,10,2)/1000;
 const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
-const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 // The world the tool runs in: the reproduction platform of the mating tests, production's automatic-stack providers,
 // the world's own files as the game's storage (every write is kept and mounted), and the pets out as Cheat Options lists them.
 function prepare(context,owners){

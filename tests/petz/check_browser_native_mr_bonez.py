@@ -17,7 +17,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_options import start
-from tests.petz.check_browser_native_goto import AREA,PET,SAVED_PET,SNAPSHOT,travel
+from tests.petz.check_browser_native_goto import AREA,PET,built_cat, IS_CAT,SNAPSHOT,travel
 from tests.petz.check_browser_native_wild_west_populated import close
 from tests.petz.check_browser_native_kitchen_interaction import POINT,centre
 from tests.petz.check_browser_native_prairie_dog import SCRUFF
@@ -28,6 +28,7 @@ import struct
 from tests.petz.check_browser_native_scarab_crunch import CASE_STATE,READ_GAME_SAVED,PRIZE_STATE,COMMITTED,overlaps
 from tools.petz.assets.source import game_file
 
+CAT_FILE=None  # the file of the cat built for the run (tests/petz/built_pets.py); main() builds it under --out
 BONEZ=[0x1c6,0x5a,0x235,0xac]  # Haunted Mansion RunClicks 10003440: CheckForMiniGameStart rectangle
 # Tile hit RECTs (5898f0) and, per colour, a column inside it that crosses no other tile from y 250.
 TILES=[[356,400,454,442],[590,645,766,745],[275,645,424,745],[60,500,172,560],[563,400,680,442],[836,500,980,560]]
@@ -37,7 +38,7 @@ INSTALL="""async(R,C,G)=>{
  const{world:w,heap:h,manager:m}=R.owners,area=w.global66a820,old=w.dispatchWorldSpriteUpdateTask,oldLoad=w.loadNativeHostToyDownload;
  const{createNativeDownloadLoading}=await import('/petz/native-download-loading.js');
  const o=G.bonezObservation={history:[],owned:[],prizes:[],shown:[],entered:[],last:null,lit:[]};let loadDepth=0;
- const pets=()=>m.actors.slice(0,m.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004);
+ const pets=()=>m.actors.slice(0,m.actorCount).filter(a=>a&&""" + IS_CAT + """(a));
  const rect=s=>[s.field140,s.field144,s.field148,s.field14c];
  const stats=s=>{const b=h.bytes(s.field4b64,0x5bc4c,8),d=new DataView(b.buffer,b.byteOffset,8);return{wins:d.getInt32(0,true),played:d.getInt32(4,true)};};
  const field=(s,n)=>s['field'+n.toString(16)];
@@ -75,10 +76,10 @@ def reward_rows(page,path,selector):
  return result
 
 def run(browser,origin,args):
- original=Path(SAVED_PET).read_bytes();before=hashlib.sha256(original).hexdigest();context=browser.new_context(viewport={'width':1200,'height':900})
+ original=Path(CAT_FILE).read_bytes();before=hashlib.sha256(original).hexdigest();context=browser.new_context(viewport={'width':1200,'height':900})
  try:
   page,errors,poll,tick=start(context,origin,args.runtime)
-  page.locator('input[type=file]').set_input_files({'name':'Pouncer.pet','mimeType':'application/octet-stream','buffer':original})
+  page.locator('input[type=file]').set_input_files({'name':Path(CAT_FILE).name,'mimeType':'application/octet-stream','buffer':original})
   page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
   close(page,poll);assert not errors,errors;page.close()
   page,errors,_,tick=start(context,origin,args.runtime)
@@ -254,7 +255,7 @@ def run(browser,origin,args):
    page.screenshot(path=f'local/mini-game-mrbonez/mr-bonez-{args.runtime}-outcome-reloaded.png')
    persistence['freshClosed']=close(page,poll)
    print(json.dumps({'stage':'mr-bonez-outcome-reloaded',**persistence}),flush=True)
-  assert not errors,errors;assert before==hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest()
+  assert not errors,errors;assert before==hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest()
   print(json.dumps({'stage':'mr-bonez-accepted','runtime':args.runtime,'won':won,'closed':closed,'persistence':persistence,'originalPetSha256':before}),flush=True)
  except Exception:
   if 'page' in locals():
@@ -271,7 +272,8 @@ def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--bundle',type=Path,help='a prepared bundle folder; default: the shared bundle once it carries this packet')
  parser.add_argument('--require-win',action='store_true',help='Fail unless the placement play reaches the native win and prize');parser.add_argument('--reload-outcome',action='store_true',help='Save, close and relaunch; verify statistics and any prize')
  parser.add_argument('--require-yellow',action='store_true',help='Fail unless the (time-seeded) game shows the Yellow tile at least once')
- args=parser.parse_args();args.bundle=args.bundle or served()[0]
+ parser.add_argument('--out',type=Path,default=Path(__file__).resolve().parents[2]/'local'/'mr-bonez',help='folder for the cat built for the run')
+ args=parser.parse_args();args.bundle=args.bundle or served()[0];global CAT_FILE;CAT_FILE=built_cat(args.out)
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=args.bundle)
  class Handler(base):
   def log_message(self,*a):pass

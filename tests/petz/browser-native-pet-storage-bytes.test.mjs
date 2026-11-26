@@ -7,6 +7,9 @@ import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../../
 import {createBrowserNativePetPersistence} from '../../web/petz/browser-native-pet-persistence.js';
 import {openBrowserNativePetStorage} from '../../web/petz/browser-native-pet-storage.js';
 import {decodeFileBackup} from '../../web/shared/browser-file-backup.js';
+import {ADOPTION_NAMES} from './test-pets.js';
+// The stored pet's file is named after the role adopted (tests/petz/test-pets.js).
+const PET_FILE=ADOPTION_NAMES.adopted+'.pet';
 
 // Reuse the browser suite's validated synthetic pet. Its three root imports
 // correspond to web/ on the server.
@@ -36,7 +39,7 @@ test('ASCII paths initialize no decoder and extended storage names share one dec
   decode(...args){decoded++;return super.decode(...args);}
  });
  const {canEncodeStorageName,nativeStorageName,browserStorageName}=await import('../../web/shared/browser-storage-filename.js?lazy');
- assert.ok(canEncodeStorageName('Mimi.pet'));
+ assert.ok(canEncodeStorageName(PET_FILE));
  assert.equal(nativeStorageName('Room.env'),'Room.env');
  assert.equal(browserStorageName('Photo.jxl'),'Photo.jxl');
  assert.deepEqual([count,decoded],[0,0]);
@@ -68,7 +71,7 @@ function replaceGlobal(t,key,value){
 
 // A saved head and its content-addressed pet library.
 function reads(t,{emptyLibrary=false}={}){
- const bytes=petFixture(),name='Mittens.pet',id=createHash('sha256').update(bytes).digest('hex');
+ const bytes=petFixture(),name=PET_FILE,id=createHash('sha256').update(bytes).digest('hex');
  const blob={id,kind:'pet',size:bytes.length,name,importedAt:'2024-02-03T04:05:06.000Z',blob:new Blob([bytes])};
  const head={id,key:name.toLowerCase(),ordinal:1,name,stat:{mtime:45,ctime:23}};
  const heads=[head];
@@ -186,7 +189,7 @@ test('owned native pet reads return verified isolated bytes without creating tem
 test('a first pet import stores one Blob and a repeated import reuses it',async t=>{
  const {bytes,id}=reads(t,{emptyLibrary:true}),library=await openBrowserFileLibrary({name:'owned.blobs'});
  t.after(()=>library.close());
- const file=new File([bytes],'Mittens.pet'),NativeBlob=globalThis.Blob;
+ const file=new File([bytes],PET_FILE),NativeBlob=globalThis.Blob;
  const sizes=[];
  replaceGlobal(t,'Blob',new Proxy(NativeBlob,{
   construct(target,args){const blob=Reflect.construct(target,args);sizes.push(blob.size);return blob;}

@@ -13,7 +13,7 @@ import {createNativeReferenceLink,constructNativeSpriteReference} from '../../we
 // +14 AddEmotion, after a percentChance(MapTraitToRange(2, 25, 0)) roll when
 // its +760 relationship out+8 is positive. That roll is the pet's own, so
 // this test adds the same token through the same constructor (4ff140) and
-// AddEmotion (4ff580) to the Family Room's other cat, toward the saved test
+// AddEmotion (4ff580) to the Family Room's other cat, toward the built test
 // male cat, and then only runs ordinary world updates. DispatchEmotions
 // (Pet +2fc 535420) reaches +788 on the manager's 20-update countdown once 5
 // seconds have passed since +3ecc: on the fresh token, with no goal 24 aimed

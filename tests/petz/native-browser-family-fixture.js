@@ -28,5 +28,5 @@ export async function durableFamily(runtime){
  return result;
 }
 
-// Read-only export of the public Save pets result for a fresh-context import.
-export async function exportFamilyFile(){const store=await openBrowserNativePetStorage();try{const file=(await store.loadFiles()).find(f=>f.name==='Jeep.pet');if(!file)throw Error('Saved family file required');let value='';for(let i=0;i<file.bytes.length;i+=16384)value+=String.fromCharCode(...file.bytes.subarray(i,i+16384));return{base64:btoa(value),id:file.id,stat:file.stat};}finally{store.close();}}
+// Read-only export of the public Save pets result for a fresh-context import: the file named name (the mother's).
+export async function exportFamilyFile(name){const store=await openBrowserNativePetStorage();try{const file=(await store.loadFiles()).find(f=>f.name===name);if(!file)throw Error('Saved family file required');let value='';for(let i=0;i<file.bytes.length;i+=16384)value+=String.fromCharCode(...file.bytes.subarray(i,i+16384));return{base64:btoa(value),id:file.id,stat:file.stat};}finally{store.close();}}

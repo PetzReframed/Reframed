@@ -18,11 +18,12 @@ from tests.petz.native_application_context import native, application_worker
 from tests.petz.native_case_admission_browser import admit_native_case_pet
 from tests.petz.check_browser_native_goto import built_cat, CAT_NAME, PET, AREA, SNAPSHOT, travel
 
+# `a`, the first actor a JavaScript predicate selects (over the actor `a`, with s its execution and t its name bytes).
+def actor_finder(predicate):
+    return "const isCat=a=>{try{const s=a.execution,t=s.field3696;return " + predicate + ";}catch{return false;}};const {world,manager}=R.owners,a=manager.actors.slice(0,manager.actorCount).find(isCat);"
 # The check's cat. A built pet's ID is whatever its adoption gave it, so the built test male cat is found by its name
-# (Pet +3696; CAT_NAME, the name tests/petz/test-pets.js gives the role); ID 3004 is the cat of the checks not yet
-# moved to built pets. The predicate's parameter is called `a`: the dog checks rewrite the text `===3004` into an
-# expression over a.execution.
-ACTOR = "const isCat=a=>{try{const s=a.execution,t=s.field3696;return (s.field3694&65535)===3004||String.fromCharCode(...t.slice(0,t.indexOf(0)))===" + CAT_NAME + ";}catch{return false;}};const {world,manager}=R.owners,a=manager.actors.slice(0,manager.actorCount).find(isCat);"
+# (Pet +3696; CAT_NAME, the name tests/petz/test-pets.js gives the role).
+ACTOR = actor_finder("String.fromCharCode(...t.slice(0,t.indexOf(0)))===" + CAT_NAME)
 # The file of the cat built for the run; main() builds it under --out.
 CAT_FILE = None
 PAGE = "const client=R.owners.windows.clientElement(world.getShlGlobals().field540),box=client.getBoundingClientRect(),page=(x,y)=>({x:box.left+x*box.width/client.clientWidth,y:box.top+y*box.height/client.clientHeight});"

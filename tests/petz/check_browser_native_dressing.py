@@ -1,7 +1,7 @@
-"""Dress and undress the saved test cat in the Salon on the production page, with real input.
+"""Dress and undress the test cat in the Salon on the production page, with real input.
 
-The page starts with fresh browser storage. The check imports the saved test male cat (a
-read-only copy of the installed file), starts through the original Intro, admits the cat from
+The page starts with fresh browser storage. The check imports the test male cat built for the
+run (tests/petz/built_pets.py), starts through the original Intro, admits the cat from
 the Case and travels with it to the Salon through the Case's Go To button. Then, with real
 mouse input:
 
@@ -44,10 +44,11 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_cleanup import confirm_cleanup
 from tests.petz.native_application_context import native
 from tests.petz.native_case_admission_browser import admit_native_case_pet
-from tests.petz.check_browser_native_goto import SAVED_PET, PET, AREA, SNAPSHOT, travel
+from tests.petz.check_browser_native_goto import built_cat, PET, AREA, SNAPSHOT, travel, pet_reader
 
+CAT_FILE = None  # the file of the cat built for the run (tests/petz/built_pets.py); main() builds it under --out
 # Client point -> page point.
-PAGE = "const shell=R.owners.world.getShlGlobals(),client=R.owners.windows.clientElement(shell.field540),box=client.getBoundingClientRect(),page=(x,y)=>({x:box.left+x*box.width/client.clientWidth,y:box.top+y*box.height/client.clientHeight});"
+PAGE ="const shell=R.owners.world.getShlGlobals(),client=R.owners.windows.clientElement(shell.field540),box=client.getBoundingClientRect(),page=(x,y)=>({x:box.left+x*box.width/client.clientWidth,y:box.top+y*box.height/client.clientHeight});"
 # The closet's visible cells (5 columns of 3; row = 3*scroll + cell) with each row's module path.
 CLOSET = """async R=>{const {nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js');""" + PAGE + """
  const {world,heap}=R.owners,c=world.global66ab98.execution,text=b=>{const e=b.indexOf(0);return String.fromCharCode(...b.subarray(0,e<0?b.length:e));},rows=nativeLoadInfoRows(c.field3ca4.field0);
@@ -57,7 +58,7 @@ CLOSET = """async R=>{const {nativeLoadInfoRows}=await import('/petz/native-bree
   if(row<0||row>=c.field3ca4.field4)continue;cells.push({cell:i,row,path:text(rows[row].field202),rect:r,point:page((Math.max(r[0],inv[0])+Math.min(r[2],inv[2]))/2,(r[1]+r[3])/2)});}
  const button=r=>page((r.field0+r.field8)/2,(r.field4+r.fieldc)/2);
  return{cells,scroll:c.field3ccc,paths:rows.slice(0,c.field3ca4.field4).map(r=>text(r.field202)),buttons:[button(c.field3c60),button(c.field3c70)],inventory:inv,inventoryPoint:page((inv[0]+inv[2])/2,(inv[1]+inv[3])/2),cooldowns:[...Array(15).keys()].map(i=>new DataView(heap.bytes(c.field3d0c.field0).buffer,heap.bytes(c.field3d0c.field0).byteOffset).getInt32(i*4,true))};}"""
-# The pet (the one with a registry id in 3000..3999, the saved cat 3004): its rectangle, its worn clothing (flat rows: bound, masked balls
+# The pet (the one with a registry id in 3000..3999): its rectangle, its worn clothing (flat rows: bound, masked balls
 # textured from the garment) and the garments (Clothes modules) the manager holds.
 WORN = """async R=>{const {createNativeLnzClothingConstruction,nativeLnzClothingAllocationView,nativeLnzClothingPointerView}=await import('/petz/native-lnz-clothing-construction.js');""" + PAGE + """
  const {world,manager}=R.owners,area=world.global66a820,text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
@@ -134,7 +135,9 @@ def scroll_to(page, ticks, name):
     raise AssertionError({'closet': native(page, CLOSET), 'name': name})
 
 
-def run(browser, origin, runtime, screenshot=None, flat_name=None, more_name=None, pet=SAVED_PET):
+def run(browser, origin, runtime, screenshot=None, flat_name=None, more_name=None, pet=None):
+    """pet: the file to import and dress; the built test male cat (CAT_FILE) when not given."""
+    pet = pet or CAT_FILE
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     out = {}
     try:
@@ -182,10 +185,10 @@ def run(browser, origin, runtime, screenshot=None, flat_name=None, more_name=Non
                 travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
             admissions, until = 0, time.monotonic() + 300
             while True:
-                pets = native(page, PET if pet == SAVED_PET else PET.replace('===3004', '>=3000&&(a.execution.field3694&65535)<4000'))
+                pets = native(page, PET if pet == CAT_FILE else pet_reader('(a.execution.field3694&65535)>=3000&&(a.execution.field3694&65535)<4000'))
                 if len(pets) == 1 and pets[0]['inCurrentArea'] and pets[0]['state'] not in (13, 15, 16): break
                 if time.monotonic() > until: raise AssertionError({'pet': pets, 'area': native(page, AREA)})
-                if not pets and admissions < 3: (admit_native_case_pet(page, poll) if pet == SAVED_PET else admit_any(page, poll)); admissions += 1
+                if not pets and admissions < 3: (admit_native_case_pet(page, poll) if pet == CAT_FILE else admit_any(page, poll)); admissions += 1
                 # A dog may go out through the Door to another room: follow it there.
                 if len(pets) == 1 and isinstance(pets[0]['host'], str) and pets[0]['host'] not in ('actor', native(page, AREA)) and pets[0]['state'] not in (13, 15, 16):
                     travel(page, poll, tick, 'global66ab54', 0x3ca4, pets[0]['host']); until = time.monotonic() + 300
@@ -413,8 +416,11 @@ def main():
     parser.add_argument('--candidate', action='store_true', help='serve the private every-garment bundle (tests/petz/prepare_native_garment_candidate.py)')
     parser.add_argument('--flat', help='the flat garment to wear (its module file stem; the closet scrolls to it)')
     parser.add_argument('--more', help='the Sprite_Clot_More garment to wear (its module file stem)')
-    parser.add_argument('--pet', default=SAVED_PET, help='the saved pet to import and dress (default: the saved test male cat)')
+    parser.add_argument('--pet', help='a pet file to import and dress (default: the test male cat, built for the run)')
+    parser.add_argument('--out', type=Path, default=Path(__file__).resolve().parents[2] / 'local' / 'dressing', help='folder for the cat built for the run')
     args = parser.parse_args()
+    global CAT_FILE
+    if not args.bow: CAT_FILE = built_cat(args.out); args.pet = args.pet or CAT_FILE
     overlays, bundle = {}, args.assets_dir / 'native-application'
     if args.candidate:
         from tests.petz.prepare_native_garment_candidate import DEFAULT_DESTINATION, saved_overlays

@@ -6,7 +6,8 @@ Uses the isolated candidate from tests.petz.prepare_native_obstacle_course_candi
 original saves and published assets remain unchanged. The player wakes the
 monkey with a real press, then presses the selector's obstacle buttons with
 the real mouse (the original 585080 RunClicks), one obstacle at a time
-(590240 ignores a press while an obstacle runs). The pet's goals, plans,
+(590240 ignores a press while an obstacle runs), pressing again while 585080's
+local-clock gate refuses a press. The pet's goals, plans,
 ledges, positions and actions are never assigned; the player helps only as
 a player can, carrying the pet with the right button on its scruff: through
 the two inner slalom gates, onto each quarter of the bridge and off it, and
@@ -23,7 +24,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_options import start
-from tests.petz.check_browser_native_goto import AREA,PET,SAVED_PET,SNAPSHOT,travel
+from tests.petz.check_browser_native_goto import AREA,PET,built_cat, IS_CAT,SNAPSHOT,travel
 from tests.petz.check_browser_native_wild_west_populated import close
 from tests.petz.check_browser_native_kitchen_interaction import POINT,centre
 from tests.petz.native_case_admission_browser import admit_native_case_pet_out
@@ -32,6 +33,7 @@ from tests.petz.prepare_native_obstacle_course_candidate import served
 from tests.petz.check_browser_native_scarab_crunch import CASE_STATE,READ_GAME_SAVED,overlaps
 from tests.petz.check_browser_native_prairie_dog import SCRUFF
 
+CAT_FILE=None  # the file of the cat built for the run (tests/petz/built_pets.py); main() builds it under --out
 MONKEY=[454,265,565,372]  # AsianTemple RunClicks 10002120: CheckForMiniGameStart rectangle
 SELECTOR=[0,0,166,108]  # OC_Selector_Bkgd frame 0 at (0,0) (5856d0)
 QUIT=[8,10,75,100]  # Selector RunClicks 585650
@@ -41,11 +43,16 @@ INSTALL="""async(R,C,G)=>{
  const{world:w,heap:h,manager:m}=R.owners,area=w.global66a820,old=w.dispatchWorldSpriteUpdateTask;
  const o=G.obstacleObservation={history:[],games:[],owned:[],last:null,pet:[]};
  G.storage=await import('/petz/native-actor-storage.js');
- const pets=()=>m.actors.slice(0,m.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004);
+ const pets=()=>m.actors.slice(0,m.actorCount).filter(a=>a&&""" + IS_CAT + """(a));
  const rect=s=>[s.field140,s.field144,s.field148,s.field14c];
  const stats=s=>{const b=h.bytes(s.field4b64,0x5bc44,8),d=new DataView(b.buffer,b.byteOffset,8);return{wins:d.getInt32(0,true),played:d.getInt32(4,true)};};
  const roots={0x5bf8d8:'bridge',0x5c2134:'slalom',0x5c1a88:'table',0x5c1718:'hoop'};
  const ledgeOf=p=>{const{nativeActorRecordViews}=G.storage;nativeActorRecordViews(h,p).pointers.add(0x367c);return p.execution.field367c;};
+ // The Area's ledges that a stool toy registered (its +3c68 and +3c6c): a won game's prize can be a stool.
+ const stoolLedges=()=>{const raw=area.field658,ledges=new Set();for(let i=0;i<area.field65c;i++){const p=h.readPointer(raw,i*4);if(p)ledges.add(h.token(p));}
+  let count=0;for(const a of m.actors.slice(0,m.actorCount)){const t=a?.execution?.field0?.module?.container;if(typeof t!=='string'||!t.endsWith('Stool.toy'))continue;
+   for(const key of['field3c68','field3c6c']){const b=a.execution[key];if(b&&ledges.has(h.token(b)))count++;}}
+  return count;};
  o.read=()=>{const controller=area.field9d4,game=controller?.field4,all=pets(),p=all[0],s=p?.execution;let active=null;
   if(game){const g=game.execution,sel=g.field4280?.execution,obstacle=g.field4288,kind=obstacle?roots[obstacle.execution.field0?.address]??'other':null,os=obstacle?.execution;
    const buttons=sel?[0,1,2,3].map(i=>{const b=sel['field'+(0x3c64+i*4).toString(16)]?.execution;return b?{rect:rect(b),shown:b.flag3c78&255}:null;}):[];
@@ -55,7 +62,7 @@ INSTALL="""async(R,C,G)=>{
    if(o.ownedToken!==h.token(game)&&g.field4280&&g.field4284){o.ownedToken=h.token(game);o.owned=[game,g.field4280,g.field4284,...[0,1,2,3].map(i=>sel['field'+(0x3c64+i*4).toString(16)]),g.field4278];o.games.push(o.owned);}
    if(obstacle&&!o.owned.includes(obstacle)){o.owned.push(obstacle);if(kind==='slalom')for(let i=0;i<3;i++)o.owned.push(os['field'+(0x3c68+i*4).toString(16)]);}}
   const monkey=area.field21c?.execution;
-  const row={tick:R.snapshot().tick,controller:controller?{active:controller.flag14,type:controller.field8,child:game?h.token(game):0}:null,game:active,pets:all.length,sleeping:monkey?monkey.flag3c60:null,ledges:area.field65c,
+  const row={tick:R.snapshot().tick,controller:controller?{active:controller.flag14,type:controller.field8,child:game?h.token(game):0}:null,game:active,pets:all.length,sleeping:monkey?monkey.flag3c60:null,ledges:area.field65c,stoolLedges:stoolLedges(),
    pet:s?{rect:rect(s),statistics:stats(s),inArea:h.token(s.field3b64)===h.token(area),action:s.field4b30,held:s.field3c38===w.global66a338}:null};
   if(active&&s){const last=o.pet.at(-1),sample={tick:row.tick,obstacle:active.obstacle,action:s.field4b30,on:active.onObstacle,centre:[(row.pet.rect[0]+row.pet.rect[2])>>1,(row.pet.rect[1]+row.pet.rect[3])>>1]};if(!last||last.action!==sample.action||last.on!==sample.on||last.obstacle!==sample.obstacle)o.pet.push(sample);}
   const signature=JSON.stringify([row.controller,active?.state,active?.passed,active?.obstacle,active?.gates,active?.onObstacle]);if(signature!==o.last){o.history.push(row);o.last=signature;}return row;
@@ -72,10 +79,10 @@ class GrabMissed(Exception):pass
 SAVED=READ_GAME_SAVED.replace('0x5bc64','0x5bc44')
 
 def run(browser,origin,args):
- original=Path(SAVED_PET).read_bytes();before=hashlib.sha256(original).hexdigest();context=browser.new_context(viewport={'width':1200,'height':900})
+ original=Path(CAT_FILE).read_bytes();before=hashlib.sha256(original).hexdigest();context=browser.new_context(viewport={'width':1200,'height':900})
  try:
   page,errors,poll,tick=start(context,origin,args.runtime)
-  page.locator('input[type=file]').set_input_files({'name':'Pouncer.pet','mimeType':'application/octet-stream','buffer':original})
+  page.locator('input[type=file]').set_input_files({'name':Path(CAT_FILE).name,'mimeType':'application/octet-stream','buffer':original})
   page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
   close(page,poll);assert not errors,errors;page.close()
   page,errors,_,tick=start(context,origin,args.runtime)
@@ -201,9 +208,15 @@ def run(browser,origin,args):
    if s['game'] is None or s['game']['state'] not in(1,4):break
    button=s['game']['buttons'][index]
    if not button['shown']:continue
-   ticks(25)  # 585080: at most one accepted press per local-clock second
-   click(centre(button['rect']))
-   chosen=need(lambda x:x['game'] is None or x['game']['obstacle']==NAMES[index] or x['game']['state'] in(6,7),'the press makes the obstacle',60)
+   # 585080 takes a button press only once a local-clock second has passed since the buttons' Init, comparing the
+   # seconds within the minute (a press just after the minute turns waits until that second comes round again), and at
+   # most one press per local-clock second: the player presses again until the obstacle comes, for a minute and more.
+   made=lambda x:x['game'] is None or x['game']['obstacle']==NAMES[index] or x['game']['state'] in(6,7)
+   for _ in range(30):
+    ticks(25);click(centre(button['rect']))
+    chosen=wait(made,'the press makes the obstacle',40)
+    if chosen:break
+   else:raise AssertionError({'waiting':'the press makes the obstacle','last':read()})
    if chosen['game'] is None or chosen['game']['state'] in(6,7):break
    page.screenshot(path=f'local/mini-game-obstacle/obstacle-{args.runtime}-{NAMES[index]}.png')
    passed_before=chosen['game']['passed'];g=geometry()
@@ -231,7 +244,9 @@ def run(browser,origin,args):
   ticks(4);complete=read();retired=native(page,'(R,C,G)=>G.obstacleObservation.retired()')
   assert complete['controller']['child']==0 and not complete['controller']['active'],complete
   assert retired and all(retired),retired
-  assert complete['sleeping']==1 and complete['ledges']==0,complete
+  # The course's bridge and table ledges are gone. A won game's prize (MiniGame::GivePrize 593b70, a random toy of
+  # the species' list) can be a stool, whose two ledges stay in the Area with it.
+  assert complete['sleeping']==1 and complete['ledges']==complete['stoolLedges'],complete
   prior=first['pet']['statistics'];after=complete['pet']['statistics']
   assert after['played']==prior['played']+1 and after['wins']==prior['wins']+(1 if won else 0),(prior,after)
   result={'won':won,'states':states,'tries':tries,'quit':quit_pressed,'passed':max([r['game']['passed'] for r in rows] or [0]),'complete':complete,'retiredOwners':len(retired)}
@@ -253,7 +268,7 @@ def run(browser,origin,args):
    persistence.update(freshSaved=fresh_saved,relaunchedArea=native(page,AREA))
    persistence['freshClosed']=close(page,poll)
    print(json.dumps({'stage':'obstacle-course-outcome-reloaded',**persistence}),flush=True)
-  assert not errors,errors;assert before==hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest()
+  assert not errors,errors;assert before==hashlib.sha256(Path(CAT_FILE).read_bytes()).hexdigest()
   print(json.dumps({'stage':'obstacle-course-accepted','runtime':args.runtime,'won':won,'closed':closed,'persistence':persistence,'originalPetSha256':before}),flush=True)
  except Exception:
   if 'page' in locals():
@@ -269,7 +284,8 @@ def run(browser,origin,args):
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--bundle',type=Path,help='a prepared bundle folder; default: the shared bundle once it carries this packet')
  parser.add_argument('--reload-outcome',action='store_true',help='Save, close and relaunch; verify the statistics');parser.add_argument('--wait-ticks',type=int,default=1200,help='Ticks to wait for the pet at each obstacle');parser.add_argument('--no-help',action='store_true',help='Leave every obstacle to the pet')
- args=parser.parse_args();args.bundle=args.bundle or served()[0]
+ parser.add_argument('--out',type=Path,default=Path(__file__).resolve().parents[2]/'local'/'obstacle-course',help='folder for the cat built for the run')
+ args=parser.parse_args();args.bundle=args.bundle or served()[0];global CAT_FILE;CAT_FILE=built_cat(args.out)
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=args.bundle)
  class Handler(base):
   def log_message(self,*a):pass

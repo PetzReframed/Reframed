@@ -5,7 +5,7 @@
 // world does.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {productionStackNames} from './native-production-stack-names.mjs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
@@ -20,7 +20,6 @@ const resident={...BUILT_PETS.maleCat,pigsBunnies:true};
 // The day after the built pets' adoption (native-built-pet-fixture.js); the clock stands still.
 const NOW=Date.UTC(2026,10,2)/1000;
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
-const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 // The world as Tools > Breed's check prepares it (browser-breed-tool-original.test.mjs): the reproduction platform,
 // production's automatic-stack providers, a clock that stands still, and the game's storage as a driver that keeps
 // every write it is asked for.

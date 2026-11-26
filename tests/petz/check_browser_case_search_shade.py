@@ -5,7 +5,7 @@ The darkening is the game's own: the Area's day/night backdrop fade (4ad7c0) set
 brightness (+b8) and each frame publication (48e350) applies it to the whole game picture
 through 43e770 (one of nine levels, a byte shift transform). The search (browser-case-search.js,
 a port addition) gets the same level with that frame and the same byte transform as an SVG
-table filter. Real input on the production page, isolated storage, both saved test cats:
+table filter. Real input on the production page, isolated storage, both built test cats:
 the cheat service's Love and Make pregnant, then Cheat Options' Finish current pregnancy; the game takes the mother to
 the Nursery and shows the Certificate of Birth (dialog 188); the fade runs on behind it, as in
 the original (its modal loop still dispatches WM_TIMER). At the first dark level in the Nursery the check stops
@@ -25,7 +25,7 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import start, menu
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_kitchen_cabinet_door import decode_png
-from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.built_pets import names, pet_files_named, newborn_names
 from tests.petz.native_application_context import native, application_worker, pair_cheat
 
 ROOT = Path(__file__).parents[2]
@@ -46,8 +46,8 @@ def run(browser, origin, runtime):
     result = {'runtime': runtime}
     try:
         page, errors, poll, tick = start(context, origin, runtime)
-        for name in ('Pouncer', 'Jeep'):
-            page.locator('input[type=file]').set_input_files({'name': name + '.pet', 'mimeType': 'application/octet-stream', 'buffer': fixture_pet_path(name).read_bytes()})
+        for name in ((names()['maleCat']), (names()['femaleCat'])):
+            page.locator('input[type=file]').set_input_files({'name': name + '.pet', 'mimeType': 'application/octet-stream', 'buffer': pet_files_named('maleCat', 'femaleCat')[name].read_bytes()})
             page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
         request_close(page); alert = page.get_by_role('alertdialog'); alert.wait_for(state='visible', timeout=60000)
         alert.get_by_role('button', name='Yes', exact=True).click(); poll("()=>entryModule.applicationSession.snapshot().phase==='closed'", timeout=180); page.close()
@@ -81,7 +81,7 @@ def run(browser, origin, runtime):
             return {(x, y): png[y][x] for y in range(int(rect[1]) + 1, int(rect[3]) - 1) for x in range(int(rect[0]) + 1, int(rect[2]) - 1)}
 
         if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
-        take_out('Pouncer'); take_out('Jeep')
+        take_out((names()['maleCat'])); take_out((names()['femaleCat']))
         page.mouse.move(5, 5); poll("()=>{const r=document.querySelector('[data-case-search=true]');return r&&!r.hidden;}")
         level = nat(LEVEL); assert level['game'] == 8 and level['search'] == 8, level
         before = page.evaluate(BUTTON); assert before['filter'] == 'none', before
@@ -89,8 +89,8 @@ def run(browser, origin, runtime):
         debug('Pause'); ids = {r['name']: r['id'] for r in native(page, CHEATS)['pets']}
         # Love and Make pregnant have no button in the window; the cheat service takes them (pair_cheat) while the
         # window is open, as their buttons did, and Refresh shows the window the pregnancy.
-        cheat = panel(); choose(cheat, 'Pet', ids['Jeep'])
-        for action in ('love', 'make-pregnant'): pair_cheat(page, action, ids['Jeep'], ids['Pouncer'])
+        cheat = panel(); choose(cheat, 'Pet', ids[(names()['femaleCat'])])
+        for action in ('love', 'make-pregnant'): pair_cheat(page, action, ids[(names()['femaleCat'])], ids[(names()['maleCat'])])
         act(cheat, 'Refresh'); act(cheat, 'Finish current pregnancy'); dismiss(cheat); debug('Resume')
         certificate = page.locator('[role=dialog][data-native-dialog-id="188"]')
         # The Nursery fade keeps running while the certificate is up, as in the original (its DialogBox
@@ -126,7 +126,7 @@ def run(browser, origin, runtime):
         # Names given: the fade ends at full brightness and the button is bright again.
         for i, key in enumerate(('1197', '1393', '1394', '1395')):
             field = certificate.locator(f'[data-native-control-id="{key}"]')
-            if field.count() and field.is_enabled(): field.fill(f'ShadeKit{i + 1}')
+            if field.count() and field.is_enabled(): field.fill(newborn_names()[i])
         certificate.locator('[data-native-control-id="1"]').click(); certificate.wait_for(state='detached', timeout=60000)
         wait_native('async R=>{const {nativeSurfaceBrightnessIndex}=await import("/petz/native-surface-brightness.js"),w=R.owners.world;return nativeSurfaceBrightnessIndex(w.global6443bc|0)===8&&w.nativeCaseSearch.level()===8;}', timeout=300)
         page.wait_for_timeout(1000)
@@ -136,7 +136,9 @@ def run(browser, origin, runtime):
         a = after['rect']; move = (int(a[0]) - int(r[0]), int(a[1]) - int(r[1])); ashift = (shift[0] + move[0], shift[1] + move[1])
         lit, case = pixels(a), pixels([patch[0] + move[0], patch[1] + move[1], patch[2] + move[0], patch[3] + move[1]])
         back = [k for k in lit if (k[0] - ashift[0], k[1] - ashift[1]) in bright]
-        assert len(back) >= 300 and all(lit[k] == bright[(k[0] - ashift[0], k[1] - ashift[1])] for k in back), 'the button is bright again'
+        unlit = [k for k in back if lit[k] != bright[(k[0] - ashift[0], k[1] - ashift[1])]]
+        if len(back) < 300 or unlit: page.screenshot(path=str(OUT / f'shade-after-failure-{runtime}.png'))
+        assert len(back) >= 300 and not unlit, ('the button is bright again', len(back), len(unlit), after, [(k, lit[k], bright[(k[0] - ashift[0], k[1] - ashift[1])]) for k in unlit[:5]])
         gk = [k for k in game if (k[0] + move[0], k[1] + move[1]) in case]
         goff = [k for k in gk if max(abs(x - table[y]) for x, y in zip(game[k], case[(k[0] + move[0], k[1] + move[1])])) > 1]
         assert len(gk) >= 100 and not goff, ('the Case beside the button was shaded by the same transform', len(gk), [(game[k], case[(k[0] + move[0], k[1] + move[1])]) for k in goff[:5]])

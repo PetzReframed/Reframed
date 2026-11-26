@@ -1,9 +1,15 @@
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 def observe_weather_draw_source(source):
-    old="return createNativeTextureDrawing(world).draw(view,view.field112,destination,bounds,clip,253);"
-    new="""const result=createNativeTextureDrawing(world).draw(view,view.field112,destination,bounds,clip,253);try{if(nativeKitchenPropKind(actor.execution.field0)==='salonweather'){const h=nativeRuntimeMemoryFor(actor),rows=globalThis.__salonWeatherDraws??=[],rect=r=>[r.field0,r.field4,r.field8,r.fieldc];rows.push({tick:world.getShlGlobals().field368,token:h.token(actor),frame:view.field112,group:String.fromCharCode(...view.field10).split('\\0')[0],clip:rect(clip),bounds:rect(bounds)});if(rows.length>128)rows.shift();}}catch(error){globalThis.__salonWeatherObserverError=String(error?.stack??error);}return result;"""
-    assert source.count(old)==1,'exact guarded Salon weather draw branch'
+    # Sprite_Salon_Weather's Draw (10001270 of Salon.env) draws only while +3c60 and then runs Alpo's Draw (4ac7e0,
+    # drawAlpo of web/petz/native-toy-drawing.js): one TextureDrawing of the film's current frame WORD (+112) with the
+    # constant 253, through the TextureDrawing service the module keeps for each world. The observer wraps that one
+    # call and records it after it returns; an error of the observer itself is kept in __salonWeatherObserverError
+    # and leaves the draw's result unchanged.
+    service="if(!textures){textures=createNativeTextureDrawing(world);texturesByWorld.set(world,textures);}"
+    old="return textures.draw(view,view.field112,destination,bounds,clip,253);"
+    new="""const result=textures.draw(view,view.field112,destination,bounds,clip,253);try{if(nativeKitchenPropKind(actor.execution.field0)==='salonweather'){const h=nativeRuntimeMemoryFor(actor),rows=globalThis.__salonWeatherDraws??=[],rect=r=>[r.field0,r.field4,r.field8,r.fieldc];rows.push({tick:world.getShlGlobals().field368,token:h.token(actor),frame:view.field112,group:String.fromCharCode(...view.field10).split('\\0')[0],clip:rect(clip),bounds:rect(bounds)});if(rows.length>128)rows.shift();}}catch(error){globalThis.__salonWeatherObserverError=String(error?.stack??error);}return result;"""
+    assert source.count(service)==1 and source.count(old)==1,'exact guarded Salon weather draw branch'
     return source.replace(old,new)
 
 def visible_weather_draw(row):

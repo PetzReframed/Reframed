@@ -18,6 +18,8 @@ const {getNativeGoalRegistry}=await import('../../web/petz/native-behavior-regis
 const {createNativePersonalityStartup}=await import('../../web/petz/native-personality-startup.js');
 const {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE}=await import('../../web/petz/native-reference-link.js');
 const {createNativeHeapRecordViews}=await import('../../web/petz/native-actor-storage.js');
+const {createNativePersonalityReinforcement,copyNativeReinforcementGoal}=await import('../../web/petz/native-personality-reinforcement.js');
+const {createNativePetGoalNotification}=await import('../../web/petz/native-pet-goal-notification.js');
 
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 
@@ -90,6 +92,17 @@ const observeMusicBox=(context,pet={})=>observePlayerInteraction({skip:reason=>a
  const button=()=>({x:(b.field3c88+b.field3c90)>>1,y:(b.field3c8c+b.field3c94)>>1});
  const pets=new Set(),states=new Set(),seen=[],music=goals.field0.indexOf(goal);
  const observe=()=>{for(const x of s.field3d50.field14.filter(x=>x.field4>0)){seen.push(x.field4);if(x.field14===box)pets.add(`${x.field4}/${x.field40.field4}`);}states.add(actor.stateMachine.field4);};
+ if(pet.rewards){
+  // Teaching through the game's own learning (Personality::ReinforceAssociation 530560, which a pet runs when it is
+  // rewarded for its goal): the Music Box goal with this box as its object, rewarded pet.rewards times, as a player
+  // praises a cat that played to the box. Each reward adds 1 to the cat's association with the box in that goal's
+  // category, which the goal filter scores (MatchAttitude, Enchanted Box.toy 2610).
+  world.getNativePersonalityReinforcementStackBytes??=n=>new Uint8Array(n).fill(0xa5);
+  const raw=heap.registerStackStorage(new Uint8Array(0x140)),cleanup=createNativePetGoalNotification(world),token=cleanup.projectGoal(createNativeHeapRecordViews(heap,raw),0),links=createNativeReferenceLink(world);
+  copyNativeReinforcementGoal(token,s.field3d50.field14[0],world);token.field4=music;links.assign(token.field8,box);links.assign(token.field18,null);
+  for(let n=0;n<pet.rewards;n++)createNativePersonalityReinforcement(world).reinforce(s.field3d44,token,1,1);
+  cleanup.destroyGoal(token);heap.releaseStackStorage(raw);
+ }
  for(let n=0;n<60&&!(b.flag3c72!==0&&b.flag3c70===0);n++){
   if(b.flag3c72===0&&b.flag3c70===0&&world.global66a088.fieldc!==box){point=b.flag3c71!==0?button():lid();step(`lid${n}`,point,{left:true});step(`lid-up${n}`,point,{});}
   else step(`open${n}`,{x:point.x,y:point.y-150},{});
@@ -134,9 +147,10 @@ const observeMusicBox=(context,pet={})=>observePlayerInteraction({skip:reason=>a
  assert.ok(trace.some(row=>row[4]===b.field3c68),'MusicBox_plan runs');
  assert.ok(acted>=0,'the plan plays a downloaded action in the Music Box state');
  assert.equal(verifyNativeLivePetSave({world,heap,actor,descriptor,original,assert}).reloaded,true);
- return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.equal(intent.relativePath,`\\Adopted Petz\\${pet.primaryName??(pet.primaryPet??BUILT_PETS.maleCat).name}.pet`);}};
+ return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.equal(intent.relativePath,`\\Adopted Petz\\${(pet.primaryPet??BUILT_PETS.maleCat).name}.pet`);}};
 },{familyMode:2,...pet});
-// The saved test male cat (savedPets): the built test cat did not dance in this test within 3,000 updates, and
-// after about 2,500 more it reaches a pet-emotion path whose name lookup (getPetEmotionName) this fixture lacks.
-test('original writable Pouncer reacts to a Music Box the player takes from the Case and plays',NEEDS_GAME,context=>observeMusicBox(context,{savedPets:true,primaryName:'Pouncer'}));
+// The male cat built for the run (BUILT_PETS.maleCat), taught first to like the box (rewards, above): untaught, a
+// newly adopted cat did not dance in this test within 3,000 updates, and after about 2,500 more it reached a
+// pet-emotion path whose name lookup (getPetEmotionName) this fixture lacks.
+test('original writable male cat reacts to a Music Box the player takes from the Case and plays',NEEDS_GAME,context=>observeMusicBox(context,{rewards:25}));
 test('original writable male dog reacts to a Music Box the player takes from the Case and plays',NEEDS_GAME,context=>observeMusicBox(context,DOG));

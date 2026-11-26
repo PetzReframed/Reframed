@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
+import {productionStackNames} from './native-production-stack-names.mjs';
 import {runNativeOriginalPregnancyReload} from './native-pet-pregnancy-fixture.js';
 import {installOriginalNurseryFixture} from './native-nursery-fixture.js';
 import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
@@ -20,10 +20,9 @@ import {createNativePetGoalPause} from '../../web/petz/native-pet-goal-pause.js'
 // PetSprite::ILoveYouMom 581840 (all three Pet tables), not a sound. It finds
 // the mother (+4902) in 66a85c, clears her goals past -1 (+34), drops what she
 // holds (+3a0(-1, 666)), gives her goal 0x22 at 99 toward (Empty, newborn) and
-// turns her gaze to the newborn (+6c0). The family comes from the saved test
+// turns her gaze to the newborn (+6c0). The family comes from the built test
 // cats' generated pregnancy, delivered in the original Nursery; only Shell
 // mouse fields and platform time change afterwards.
-const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 const NURSERY_SOURCES=['import json','from server.petz.import_assets import load_project_assets','from server.petz.native_nursery_resources import native_nursery_resource_packet','from server.petz.native_enchanted_box_resources import native_enchanted_box_resource_packet,native_enchanted_box_file_sources','a=load_project_assets();print(json.dumps(dict(nursery=native_nursery_resource_packet(a),box=native_enchanted_box_resource_packet(a),boxFiles=native_enchanted_box_file_sources(a))))'].join('\n');
 const PETTING=[0x34,0x35,0x36,0x37];
 // Cat region 1/2 (stroke) and 3/4/5 (reaction) balls of WhichRegionBeingPet's table 4d5bfc.

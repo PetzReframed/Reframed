@@ -26,7 +26,7 @@ def main():
         result = subprocess.run([
             str(root / '.venv/Lib/site-packages/playwright/driver/node.exe'),
             '--experimental-loader', './tests/petz/fixtures/bird-feeder-candidate/loader.mjs', '--test',
-            f'--test-name-pattern=toy soak: saved test {species} with birdfeeder',
+            f'--test-name-pattern=toy soak: built test {species} with birdfeeder',
             'tests/petz/native-toy-soak-original.test.mjs'], cwd=root, env=environment)
         if result.returncode:
             return result.returncode

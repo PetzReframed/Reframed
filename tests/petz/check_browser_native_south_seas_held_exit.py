@@ -1,4 +1,6 @@
-"""Controlled first-entry Coconut plus one selected original SouthSeas toy pickup and held-at-exit survival/drop; not cross-room export."""
+"""Controlled first-entry Coconut plus one selected original SouthSeas toy pickup and held-at-exit survival/drop; not cross-room export.
+
+Hosts Options keep South Seas' visiting hosts away for the run (No hosts), so the sow is the room's only pet."""
 import sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
@@ -60,6 +62,11 @@ def child(args):
     soak.ADOPTED=PET.parent;save('startup');s=soak.Session(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,[PET.name],print);e['observedRuntime']=s.runtime;assert s.runtime==args.runtime
     current=native(s.page,AREA)
     assert current!='South Seas','Fixture must install before first South Seas entry'
+    # South Seas has visiting hosts, the original Bulldog admiral and Tabby pirate (native-room-hosts.js). A visiting
+    # host is a pet in the room beside the sow, which her logical group (she alone) does not allow: with the built sow
+    # one came in before the group was ready. A player keeps them away with Hosts Options (No hosts for South Seas),
+    # the setting the room's host policy reads (native-room-host-policy.js); the check chooses it before entering.
+    e['southSeasHosts']=native(s.page,"R=>{const o=R.owners.world.nativeHostOptions;o.set('southSeas','none');return o.get('southSeas');}");assert e['southSeasHosts']=='none',e['southSeasHosts']
     e['themeRequest']=native(s.page,"async(R)=>(await import('/__south-seas-held-fixture.mjs')).installTheme(R)")
     if current!='South Seas':travel(s.page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'South Seas')
     e['themeEntry']=native(s.page,"async(R)=>(await import('/__south-seas-held-fixture.mjs')).themeState(R)");assert e['themeEntry']['first']['completed'] and e['themeEntry']['first']['actual']=='Toyz/Coconut.toy' and not e['themeEntry']['hookPresent'],e['themeEntry']

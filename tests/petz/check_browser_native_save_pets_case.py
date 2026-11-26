@@ -11,14 +11,20 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.bounded_browser_probe import BoundedBrowserProbe
 from tests.petz.native_application_context import native,load_native_fixtures
-from tests.petz.fixture_pets import FIXTURE_PETS
+from tests.petz.built_pets import pet_rows, pet_id
 TWO_PET='/tests/petz/native-two-pet-persistence-fixture.js'
 SAVE='/tests/petz/native-save-pets-case-fixture.js'
-PETS=[{'id':3004,'filename':'Pouncer.pet'},{'id':3001,'filename':'Jester.pet'}]
+# The two cats, built together for the run (tests/petz/built_pets.py: their own IDs, 3000 and 3001, which a fresh
+# profile keeps); main() sets PETS.
+PETS=None
+def built_two_pets():
+ rows=pet_rows('maleCat','secondFemaleCat')
+ return [{'id':pet_id(rows[r]['file']),'filename':rows[r]['file'].name,'file':rows[r]['file']} for r in ('maleCat','secondFemaleCat')]
 EDITOR="import fs from 'node:fs';import * as p from './web/petz/pet-save.js';import assert from 'node:assert/strict';const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),old=new Uint8Array(fs.readFileSync(process.argv[1])),a=p.inspectPetHeader(b),o=p.inspectPetHeader(old);for(const k of ['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(a[k],o[k]);assert.equal(p.inspectPetAppearance(b).payloadChecksumVerified,true);p.inspectPetBehavior(b);p.inspectPetAssociations(b);"
 def main():
+ global PETS;PETS=built_two_pets()
  worker='--worker' in sys.argv[1:]
- originals={p['filename']:(FIXTURE_PETS/p['filename']).read_bytes() for p in PETS}
+ originals={p['filename']:p['file'].read_bytes() for p in PETS}
  base=handler_for(load_project_assets())
  class Handler(base):
   def log_message(self,*args):pass
@@ -40,8 +46,9 @@ def main():
      failure=evaluate('()=>entryModule.applicationSession.snapshot().error?.stack??null')
      if errors or failure:raise AssertionError(errors or failure)
     nat=lambda source,arg=None,fixtures=TWO_PET:native(page,source,arg,fixtures=fixtures)
-    # The saved Calico female cat earns the Happy Pet Certificate (dialog 235) on her
-    # first update out of the Case. It is modal: the world waits for its OK.
+    # A pet of 50 or more that has not earned the Happy Pet Certificate earns it (dialog 235) on its
+    # first update out of the Case. It is modal: the world waits for its OK. The built Calico female
+    # cat carries it already (tests/petz/native-built-pet-fixture.js), so none is expected.
     certificates=[]
     def answer_certificate():
      ok=page.locator('[role=dialog][data-native-dialog-id="235"] [data-native-control-id="1"]')
@@ -76,11 +83,11 @@ def main():
      raise AssertionError('Native startup timeout')
     def heads():return {h['name']:h for h in nat('(R,C)=>C.inspectDurableHeads()',fixtures=SAVE)}
     def editor(name,encoded):
-     result=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--input-type=module','-e',EDITOR,str(FIXTURE_PETS/name)],input=encoded,text=True,capture_output=True)
+     result=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--input-type=module','-e',EDITOR,str(next(p['file'] for p in PETS if p['filename']==name))],input=encoded,text=True,capture_output=True)
      assert result.returncode==0,result.stderr
     response=page.goto(f'http://127.0.0.1:{server.server_port}/'+('' if worker else '?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','');modules()
     for pet in PETS:
-     page.locator('input[type=file]').set_input_files(str(FIXTURE_PETS/pet['filename']))
+     page.locator('input[type=file]').set_input_files(str(pet['file']))
      page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
      page.wait_for_function("async name=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).some(file=>file.name===name);}finally{store.close();}}",arg=pet['filename'],timeout=30000)
     start()
@@ -111,7 +118,7 @@ def main():
     reloaded=heads()
     for name in expected:assert reloaded[name]['encoded']==saved[name]['encoded'] and reloaded[name]['id']==saved[name]['id'],name
     after_case=nat('(R,C)=>C.inspectRegistry(R)',fixtures=SAVE);assert [r['name']+'.pet' for r in after_case if r['info'] and not r['dependent']]==expected,after_case
-    for pet in PETS:assert (FIXTURE_PETS/pet['filename']).read_bytes()==originals[pet['filename']]
+    for pet in PETS:assert (pet['file']).read_bytes()==originals[pet['filename']]
     check();assert not offline,offline
     print(json.dumps({'runtime':'worker' if worker else 'main','registryOrder':expected,'saved':{n:{'id':saved[n]['id'],'bytes':len(base64.b64decode(saved[n]['encoded'])),'stat':saved[n]['stat']} for n in expected},'imported':{n:{'id':imported[n]['id'],'stat':imported[n]['stat']} for n in expected},'caseStored':stored,'out':OUT['filename'],'case':CASE['filename'],'certificateTicks':certificates,'caseBytesChangedFromImport':len(changed),'reloadedRegistry':after_case,'pageReloadWithoutReimport':True,'offlineRequests':offline}),flush=True)
    finally:probe.close(browser)

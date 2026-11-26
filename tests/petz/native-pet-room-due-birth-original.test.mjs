@@ -2,7 +2,7 @@ import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platf
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
+import {productionStackNames} from './native-production-stack-names.mjs';
 import {runNativeOriginalPregnancyReload} from './native-pet-pregnancy-fixture.js';
 import {installOriginalNurseryFixture} from './native-nursery-fixture.js';
 import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
@@ -15,12 +15,11 @@ import {castNativeStartupArea} from '../../web/petz/native-pet-startup-world-ref
 // 4d1270 (4d12e6..4d1333) asks for the Nursery, sets +4bd0=1
 // and returns; DoDrawFrame 4f3550 runs RunTransitions before the next update, so
 // the Nursery restore 100023c0 sees the mother before 4d1390 delivers. The test
-// female cat mother and test male cat father (pinned fixture pets) are restored
+// female cat mother and test male cat father (built test pets) are restored
 // with the generated pregnancy. In the room case both stay out in the Family Room
 // for 40 updates before the pregnancy falls due; in the Door case the mother has
 // just come out of the Case, and her second update inside Sprite_Door (5bace4,
 // Host::RunUpdate 4c0c20) delivers before the scene change, as in the original.
-const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 let resources=null;
 function nurseryResources(){
  if(resources)return resources;

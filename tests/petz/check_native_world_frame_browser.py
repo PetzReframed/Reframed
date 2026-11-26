@@ -12,6 +12,11 @@ if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.
 
 ROOT = Path(__file__).parents[2]
 HELPERS = {name for name in ('native-startup-fixture.js', 'native-world-frame-fixture.js', 'native-fixture-assert.js')}
+# The helpers import the game's modules as ../../web/<path>; the server serves them at /<path>. The import map gives
+# them those addresses, so the browser itself requests each module from the server, within its connection limit per
+# host. Fetching each module in the route instead opens one connection per module at once from the Playwright driver,
+# beyond the 64 requests the server serves at a time; it resets the rest (PetzHTTPServer, server/shared/server.py).
+IMPORT_MAP = '<script type="importmap">{"imports":{"/web/":"/"}}</script>'
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -23,21 +28,31 @@ def main():
         browser = playwright.chromium.launch(channel='msedge', headless=True)
         try:
             page = browser.new_page()
-            errors = []
+            errors, failed = [], []
             page.on('pageerror', lambda error: errors.append(str(error)))
+            # A module that fails to load rejects the page's import at once; these name it.
+            def note(text):
+                print(text, flush=True)
+                failed.append(text)
+            page.on('response', lambda response: note(f'HTTP {response.status} {response.url}') if response.status >= 400 else None)
+            page.on('requestfailed', lambda request: note(f'FAILED {request.url} {request.failure}'))
             def route(request):
-                path = request.request.url.removeprefix(origin).split('?', 1)[0]
-                if path == '/tests/native-world-browser':
-                    request.fulfill(content_type='text/html', body='<canvas width="640" height="480"></canvas>')
-                elif path.removeprefix('/tests/') in HELPERS:
-                    request.fulfill(content_type='text/javascript', body=(ROOT / 'tests' / path.split('/')[-1]).read_text('utf-8'))
-                elif path.startswith('/web/'):
-                    request.fulfill(response=request.fetch(url=origin + path.removeprefix('/web')))
-                else:
-                    request.continue_()
+                try:
+                    path = request.request.url.removeprefix(origin).split('?', 1)[0]
+                    if path == '/tests/native-world-browser':
+                        request.fulfill(content_type='text/html', body=IMPORT_MAP + '<canvas width="640" height="480"></canvas>')
+                    elif path.removeprefix('/tests/petz/') in HELPERS:
+                        request.fulfill(content_type='text/javascript', body=(ROOT / 'tests' / 'petz' / path.removeprefix('/tests/petz/')).read_text('utf-8'))
+                    else:
+                        request.continue_()
+                except Exception as error:
+                    # A request left unanswered would hold the page's import without end.
+                    note(f'ROUTE {request.request.url} {error!r}')
+                    request.abort()
             page.route(origin + '/**', route)
             page.goto(origin + '/tests/native-world-browser')
-            result = page.evaluate(r"""async()=>{
+            try:
+                result = page.evaluate(r"""async()=>{
               const [{runNativeStartupFixture},{runNativeWorldFrameFixture},{fixtureAssert:assert},{readBrowserSystemColors}]=await Promise.all([
                 import('/tests/petz/native-startup-fixture.js'),import('/tests/petz/native-world-frame-fixture.js'),
                 import('/tests/petz/native-fixture-assert.js'),import('/shared/browser-palette-platform.js')]);
@@ -64,6 +79,10 @@ def main():
               assert.ok(visiblePixels>0,'Original pet pixels reach real Canvas during entrance');
               return {...result,visiblePixels,canvas:[canvas.width,canvas.height],audio:'explicit fixture COM/events'};
             }""")
+            except Exception as error:
+                if failed:
+                    raise AssertionError({'failedRequests': failed, 'page': str(error)}) from error
+                raise
             assert not errors, errors
             assert result['ticks'] == 55 and result['canvas'] == [640, 480], result
             assert result['visiblePixels'] > 0, result
