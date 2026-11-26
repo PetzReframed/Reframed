@@ -120,7 +120,7 @@ class Game:
         page = self.page = self.context.new_page()
         page.on('pageerror', lambda e: self.errors.append(getattr(e, 'stack', None) or str(e)))
         page.on('console', lambda m: self.console.append(m.text) if m.type == 'error' else None)
-        page.goto(self.origin + ('/?runtime=main' if self.runtime == 'main' else '/'))
+        page.goto(self.origin + '/petz/' + ('?runtime=main' if self.runtime == 'main' else ''))
         return self.ready(answer)
 
     def ready(self, answer=False):

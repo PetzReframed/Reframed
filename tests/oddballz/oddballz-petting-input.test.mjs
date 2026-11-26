@@ -353,15 +353,14 @@ test('a free coat stroke rewards Jester’s Pop Box song and interrupts the sing
 });
 
 test('coat contact interrupts wrestling a captured Food or physical toy only while the hand is free',()=>{
- for(const type of [9,10,11,12,13,16,17,18,19,20,21,22,23,24,25]){
+ const targets=Array.from({length:17},(_,index)=>[index+9,index+9]);
+ for(const [type,attached] of [...targets,[23,0],[22,23]]){
   const {w,cat}=fixture(),changes=[];
-  cat.gs.state=1;cat.sm.state=6;cat.targetType=type;cat.attachedType=type;
-  tryOddballzIdlePetting(w,(_,state)=>changes.push(state));assert.deepEqual(changes,[6],String(type));
- }
- for(const [type,attached,held] of [[14,14,0],[15,15,0],[23,0,0],[22,23,0],[23,23,1]]){
-  const {w,cat}=fixture();cat.gs.state=1;cat.sm.state=6;cat.targetType=type;cat.attachedType=attached;
-  if(held)w.list.push({field5b:1,held:1});
-  tryOddballzIdlePetting(w,assert.fail);
+  cat.gs.state=1;cat.sm.state=6;cat.targetType=type;cat.attachedType=attached;
+  const handToy={field5b:1,held:1};w.list.push(handToy);
+  const contact=()=>tryOddballzIdlePetting(w,(_,state)=>changes.push(state));
+  contact();assert.deepEqual(changes,[],String(type));
+  handToy.held=0;contact();assert.deepEqual(changes,[6],String(type));
  }
 });
 

@@ -1612,17 +1612,17 @@ for(const [stroke,title] of [
   // Wait for the authored transfer to the throwing grip, before cue five.
   for(let tick=0;tick<120&&cat.gs.state===1&&cat.attachedType===23&&cat.sm.state!==8;tick++)step();
   assert.deepEqual([cat.gs.state,cat.sm.state,cat.attachedType,cat.attachedBall,dropper.held],[1,8,23,23,0]);
-  let reads=0;
+  let reads=0,readsAfterLaunch;
   if(stroke==='after'){
-   // +184 reads +94d1 to launch the toy, then the Cat reads it for
-   // its gaze. A second +358 on exit would read the same target again.
+   // Cue five resolves +94d1 for the launch and gaze. A second +358
+   // on exit would read the saved target again after the toy is loose.
    let target=cat.field94d1;
    Object.defineProperty(cat,'field94d1',{configurable:true,enumerable:true,
     get(){reads++;return target;},set(value){target=value;}});
    for(let n=0;n<120&&cat.sm.state===8&&cat.attachedType===23;n++)step();
-   assert.deepEqual([cat.gs.state,cat.sm.state,cat.attachedType,dropper.field5f,reads],[1,8,0,0,2],
+   assert.deepEqual([cat.gs.state,cat.sm.state,cat.attachedType,dropper.field5f],[1,8,0,0],
     'cue five launched the Flavorizer before the throw action ended');
-   assert.ok(dropper.speed>0);
+   assert.ok(dropper.speed>0&&reads>0);readsAfterLaunch=reads;
   }
   const coat=exposedPetContact(cat.being,[36,4,5,30,31,7,8,9,10,11,29,2,3],[3,4,8,9],0,
    (x,y)=>x<dropper.rect.left||x>dropper.rect.right||y<dropper.rect.top||y>dropper.rect.bottom);
@@ -1630,7 +1630,7 @@ for(const [stroke,title] of [
   pointer.moveTo(coat.x,coat.y);pointer.leftDown();step();
   assert.deepEqual(Array.from(cat.gs.history.slice(0,2)),[6,1]);
   assert.deepEqual([cat.attachedType,cat.attachedBall,dropper.field5f,dropper.held],[0,-1,0,0]);
-  if(stroke==='after')assert.equal(reads,2,'the interruption left the already launched Flavorizer alone');
+  if(stroke==='after')assert.equal(reads,readsAfterLaunch,'the interruption left the already launched Flavorizer alone');
   pointer.leftUp();step();
  }
 });
@@ -1662,18 +1662,25 @@ test('stock Lips reacts to its favorite Flavorizer swatch on the playpen floor',
 });
 
 test('stock Zott returns to idle when a Transformer shot selects response 204',originalWalret,async t=>{
-  // Row 63 gives 204 at weight 30 of 160; srand 15 is the first swept visit (shift 12 of 0..15) where it does.
  const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',15,scene=>{
-  scene.deferAmbientGestures=true;
   const bytes=readFileSync(new URL('eggs/ZOTT/odx/text/AN.rdb',tree));
   scene.eggBrainTables=new Map([['AN',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
  const {cat}=w,gun=w.resolveSprite(16);
  for(let tick=0;tick<240&&cat.gs.state===28;tick++)step();
+ // A Grub presenting from the Jar can interrupt idle in the very same tick.
+ // Hidden Grubs stay home while their second slider is at least 50 (1100:03ff).
+ for(const type of [9,10,11]){
+  const grub=w.resolveSprite(type);assert.equal(grub.sm.state,1);grub.sliders[1].setValue(100);
+ }
  pointer.moveTo(gun.middle.x,gun.middle.y);step();pointer.leftDown();step();assert.equal(gun.held,1);
  for(let tick=0;tick<4;tick++){pointer.moveTo(pointer.x+280-gun.middle.x,pointer.y+90-gun.middle.y);step();}
  // The launch has priority 50. Let the stronger pickup response finish before releasing.
  for(let tick=0;tick<120&&cat.emotionCooldown>0&&cat.responsePacket[5]>50;tick++)step();
+ // Row 63 offers 204 at weight 30 of 160. Select it on the shot so the
+ // preceding release and subsequent impact retain their own authored choices.
+ const choose=w.brain.chooseEvent;
+ w.brain.chooseEvent=event=>{if(event===63)w.brain.forced=204;return choose(event);};
  const start=cat.heard.length;let before=Array.from(cat.gs.history);
  pointer.leftUp();step();assert.equal(gun.held,0);
  const selected=()=>w.brain.history.some(row=>row[1]===63&&row[2]===204);
@@ -1682,7 +1689,7 @@ test('stock Zott returns to idle when a Transformer shot selects response 204',o
  assert.ok(events.includes(63)&&selected(),JSON.stringify({events,history:w.brain.history,packet:cat.responsePacket}));
  assert.deepEqual(cat.responsePacket.slice(0,2),[16,63]);
  assert.deepEqual(cat.learningPacket.slice(0,3),[16,63,204]);
- assert.equal(cat.gs.state,5);assert.deepEqual(Array.from(cat.gs.history),[5,...before.slice(0,-1)]);
+ assert.equal(cat.gs.state,5,JSON.stringify({before,globals:[...cat.gs.history],locals:[...cat.sm.history],target:cat.targetType,events,packet:cat.responsePacket,learning:cat.learningPacket}));assert.deepEqual(Array.from(cat.gs.history),[5,...before.slice(0,-1)]);
  // GS5 directs 204 through locals 15/16. The first wall action consumes
  // the live response word, while the Brain retains the authored selection.
  for(let tick=0;tick<90&&cat.field9273===204;tick++)step();

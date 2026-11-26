@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../../web/petz/native-application-page.js',import.meta.url),'utf8');
-const start=source.indexOf('else application=await withNativeApplicationAssets('),end=source.indexOf("   if(phase==='failed')return;phase='initializing'",start);
+const start=source.indexOf("else application=await (await import('./native-asset-store.js')).withNativeApplicationAssets("),end=source.indexOf("   if(phase==='failed')return;phase='initializing'",start);
 assert.ok(start>=0&&end>start,'actual MAIN startup handoff anchors');
 const startup=source.slice(start+'else '.length,end).replaceAll('import(', 'importModule(');
 const defer=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return{promise,resolve,reject};};
@@ -15,15 +15,16 @@ function fixture({importPending=false,assetPending=false,paintError=null,introEr
  const createBrowserNativeApplication=async options=>{calls.push(options);if(constructorError)throw constructorError;return runtime;};
  if(!importPending)applicationImport.resolve({createBrowserNativeApplication});if(!assetPending)assets.resolve({payload:{fixture:true},assets:{fixture:true}});
  const importModule=name=>{
+  if(name==='./native-asset-store.js')return Promise.resolve({withNativeApplicationAssets:(_options,construct)=>construct(assets.promise)});
   if(name==='./browser-native-application.js')return applicationImport.promise;
   const found=name.match(/^(?:\.|\.\.\/shared)\/browser-native-(playscene|photo|upload)-storage\.js$/);assert.ok(found,name);
   const kind=found[1],title=kind[0].toUpperCase()+kind.slice(1);return Promise.resolve({['openBrowserNative'+title+'Storage']:()=>opens[kind].promise});
  };
- const scope=new Function('importModule','loading','pet','withNativeApplicationAssets','painted','introReady','loaderProgress',`
+ const scope=new Function('importModule','pet','painted','introReady','loaderProgress',`
   let application=null,petStorage=pet,playsceneStorage=null,photoStorage=null,uploadStorage=null,storagePromise=Promise.resolve(pet);
   const storage=()=>storagePromise,runtimeConfiguration={},owners={},assetStatus=()=>{},recovered=()=>{};
   return{async launch(){${startup};return application;},snapshot:()=>({petStorage,playsceneStorage,photoStorage,uploadStorage,storagePromise}),replace(name,value){if(name==='playscene')playsceneStorage=value;else if(name==='photo')photoStorage=value;else uploadStorage=value;}};
- `)(importModule,assets.promise,pet,async(_options,construct)=>construct(assets.promise),async()=>{if(paintError)throw paintError;},async()=>{if(introError)throw introError;},()=>{});
+ `)(importModule,pet,async()=>{if(paintError)throw paintError;},async()=>{if(introError)throw introError;},()=>{});
  return{...scope,opens,stores,pet,calls,runtime,applicationImport,assets,finish(){for(const[name,opening]of Object.entries(opens))opening.resolve(stores[name]);}};
 }
 const assertReleased=f=>{for(const store of Object.values(f.stores))assert.equal(store.closed,1,store.name);assert.equal(f.pet.closed,0);};

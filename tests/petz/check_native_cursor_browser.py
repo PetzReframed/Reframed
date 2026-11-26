@@ -163,7 +163,7 @@ def main():
                 page.on("request", lambda request: requests.append(urlsplit(request.url).path))
             else:
                 page.route(f"{origin}/**", route_request)
-            response = page.goto(origin)
+            response = page.goto(origin + '/petz/' if args.base_url else origin)
             assert response.status == 200
             result = page.evaluate("""async () => {
               const api = await import('/petz/native-cursor-frame.js');

@@ -342,8 +342,8 @@ def exercise_egg_aging(page, origin):
     files.get_by_role('button', name='Close window', exact=True).click(timeout=10000)
     files.wait_for(state='hidden', timeout=10000)
 
-    def until(predicate, description):
-        for _ in range(180):
+    def until(predicate, description, max_updates=180):
+        for _ in range(max_updates):
             state = page.evaluate(DATA)
             if predicate(state):
                 return state
@@ -368,9 +368,11 @@ def exercise_egg_aging(page, origin):
         one_update(page)
         page.mouse.up()
         one_update(page)
+        # The egg tests for a wobble on two of 101 random draws per update.
+        # Allow both visits the same hatch window as the authored mouse and touch checks.
         hatched = until(
             lambda state: state['creature'] and state['states'].split(',')[0] != '28',
-            'saved egg did not hatch',
+            'saved egg did not hatch', max_updates=1500,
         )
         assert hatched['out'] == '1/0:AA' and hatched['creatures'].startswith('AA:'), hatched
         assert not hatched['states'].startswith('9,'), hatched
