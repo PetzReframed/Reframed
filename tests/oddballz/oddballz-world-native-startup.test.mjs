@@ -1680,7 +1680,8 @@ const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',15,scene=>{
 
 for(const retrieve of [false,true])test(retrieve?'the player retrieves a loose Transformer during stock Zott’s natural chase':
  'stock Zott responds to a fast floor throw of the Transformer',originalWalret,async t=>{
- const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',3,scene=>{
+ // The throw selects chase (197) on this visit, after a different shelf-pickup response.
+ const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',60,scene=>{
   const bytes=readFileSync(new URL('eggs/ZOTT/odx/text/AN.rdb',tree));
   scene.eggBrainTables=new Map([['AN',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });

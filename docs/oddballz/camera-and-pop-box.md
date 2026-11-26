@@ -399,7 +399,7 @@ Relighting the playpen after more than 28 dark updates can trigger a resting rea
 
 When Zott’s Gravitron returns to its shelf slot, retail event 78 can select response 206. A stock playpen test picks up and returns the Gravitron, then observes Zott enter the emotional state and play action 932. The response sets sliders 11 and 1 to 20. Zott’s authored energy cycle subsequently moves slider 1 to 100 in that test.
 
-A player can throw the Transformer across the floor for a freshly hatched Zott to chase and catch. In the stock playpen replay, one fast pointer release produces event 60. With seed 3, the retail AN.RDB table selects response 197. Zott walks toward the sliding toy, catches it at paw ball 66, releases it and returns to search (global 7, local 23). The Transformer remains visible and moving on the floor.
+A player can throw the Transformer across the floor for a freshly hatched Zott to chase and catch. In the stock playpen replay, one fast pointer release produces event 60. With seed 60, the retail AN.RDB table selects response 197. Zott walks toward the sliding toy, catches it at paw ball 66, releases it and returns to search (global 7, local 23). The Transformer remains visible and moving on the floor.
 
 A stock Zott can hear a Transformer shot and return to idle. A playpen test hatches Zott and releases the gun once using pointer input. With seed 3, event 63 selects response 204 from the original `AN.RDB`. The reaction clears the previous script and enters global state 5. Zott retains the learned response after its first wall action consumes the active response. Other selections are possible for the same shot.
 
