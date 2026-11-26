@@ -138,7 +138,7 @@ def idle_file_transfer_server(*,game_chooser=False):
   root=Path(directory)
   base=handler_for(SimpleNamespace(),root/'audio',root/'textures',pet_sample_root=root/'pets',
                    font_packet_path=root/'fonts.json',voice_root=root/'voice',kept_voice_root=root/'voice',
-                   runtime_config={'skipPregame':True},public_url='',game_chooser=game_chooser,
+                   runtime_config={'skipPregame':False},public_url='',game_chooser=game_chooser,
                    oddballz_bundle_root=root/'oddballz',oddballz_max_creatures=1,
                    mods_config=ModsConfig(),rehoming_config=RehomingConfig(directory=root/'rehoming'),
                    crash_report_config=CrashReportConfig(directory=root/'reports'))
