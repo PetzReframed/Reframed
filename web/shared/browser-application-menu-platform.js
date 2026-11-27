@@ -332,7 +332,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    b.type='button';b.setAttribute('role','menuitem');b.dataset.uiControl=BROWSER_FULL_SCREEN.key;b.dataset.portCommand=BROWSER_FULL_SCREEN.kind;b.disabled=!policy.allowed(BROWSER_FULL_SCREEN.key);glyph.setAttribute('aria-hidden','true');b.appendChild(glyph);sync();
    b.addEventListener('click',()=>{if(b.disabled)return;close();void toggleBrowserFullScreen(doc);});doc.addEventListener('fullscreenchange',sync);stopFullScreen=()=>doc.removeEventListener('fullscreenchange',sync);container.appendChild(b);bindings.push(b);}
   const key=event=>{if(event.key==='Escape'){const owned=nativeMenuLoop&&inMenuLoop;close();bindings.find(b=>!b.disabled)?.focus();event.preventDefault();if(owned)event.stopPropagation();}};container.addEventListener('keydown',key);
-  return{height:22,dispose(){disposed=true;stopDismissal();close(false);inMenuLoop=false;owners.delete(hwnd);container.removeEventListener('keydown',key);stopFullScreen();for(const b of bindings)b.remove();},resources};
+  return{height:22,close,dispose(){disposed=true;stopDismissal();close(false);inMenuLoop=false;owners.delete(hwnd);container.removeEventListener('keydown',key);stopFullScreen();for(const b of bindings)b.remove();},resources};
  }
  return{attachMenu,allowsCommand};
 }

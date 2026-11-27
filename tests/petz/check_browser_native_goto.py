@@ -301,6 +301,68 @@ def check_waiting_case_travel(page, poll, tick, cat_id):
     return {'area': trip['area'], 'saveCount': len(saves), 'slotCleared': True, 'reloaded': True}
 
 
+def unlock_desktop_test_toys(page, poll):
+    from tests.petz.check_browser_native_options import menu, unlock_supported_toys
+    menu(page, '^Cheat Options')
+    panel = page.locator('[data-browser-options="cheat"]')
+    idle = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
+    poll(idle)
+    unlock_supported_toys(panel)
+    poll(idle)
+    assert panel.locator('[role=alert]').inner_text() == ''
+    panel.get_by_role('button', name='Close window', exact=True).click()
+
+
+def withdraw_desktop_treat_box(page, poll, tick):
+    from tests.petz.check_browser_case_search import STATE as case_search
+    from tests.petz.check_browser_native_carpet_ground_hole import filtered_case_point
+    from tests.petz.check_browser_native_cleanup import CASE
+    from tests.petz.check_browser_native_treat_box_press import STATE as treat_boxes
+
+    def wait(ticks):
+        poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', tick() + ticks)
+
+    stage = page.locator('[data-petz-main-window] canvas').first
+    def move(x, y):
+        point = stage.evaluate("""(c,[x,y])=>{const r=c.getBoundingClientRect();
+            return [r.left+x*r.width/c.width,r.top+y*r.height/c.height];}""", [x, y])
+        page.mouse.move(*point, steps=8)
+        wait(2)
+
+    if native(page, CASE)['size'] != 1:
+        press(page, poll, tick, 'global66ab54', 0x3cc4)
+        wait(10)
+    assert native(page, CASE)['size'] == 1
+    field = page.locator('[data-case-search-field=true] input')
+    if not field.is_visible():
+        page.locator('[data-case-search-button=true]').click()
+    field.fill('Chicken Treat Box')
+    wait(5)
+    cell = filtered_case_point(native(page, case_search), 'Chicken Treat Box.toy')
+    move(cell['x'], cell['y'])
+    page.mouse.down()
+    try:
+        wait(3)
+        held = native(page, treat_boxes)['held']
+        assert held and held['kind'] == 'tbox' and held['module'] == 'Toyz/Chicken Treat Box.toy', held
+        width, height = stage.evaluate('c=>[c.width,c.height]')
+        move(width // 2, height * 2 // 3)
+        wait(4)
+    finally:
+        page.mouse.up()
+    released_at = tick()
+    wait(24)
+    state = native(page, treat_boxes)
+    assert not state['held'] and native(page, AREA) == 'Fullscreen', state
+    # The box reader enumerates only actors whose scene host is the current Area.
+    boxes = [b for b in state['boxes'] if b['module'] == 'Chicken Treat Box' and b['token'] == held['token']]
+    assert len(boxes) == 1, state
+    if field.is_visible():
+        field.fill('')
+        wait(5)
+    return {'host': 'Fullscreen', 'ticksAfterDrop': tick() - released_at}
+
+
 def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=None, desktop_travel=False):
     """pet: the file of the cat to travel with (built_cat), which with_pet needs."""
     assert pet or not with_pet, 'with_pet travels with a built cat: pass its file'
@@ -380,6 +442,20 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
                     assert len(pets) == 1 and pets[0]['inCurrentArea'], pets
                 canvas = page.locator('[data-petz-main-window] canvas').first
                 geometry = "c=>[c.width,c.height,c.getBoundingClientRect().width,c.getBoundingClientRect().height]"
+                gear = page.locator('[data-petz-menu-toggle]')
+                bar = page.locator('[data-petz-main-window] [role=menubar]').first
+                def menu_visible(expected):
+                    assert gear.is_visible()
+                    assert gear.get_attribute('aria-expanded') == str(expected).lower()
+                    assert bar.is_visible() == expected
+                unlock_desktop_test_toys(page, poll)
+                menu_visible(True)
+                gear.click()
+                menu_visible(False)
+                if runtime == 'worker':
+                    gear.click()
+                    menu_visible(True)
+
                 initial_geometry = canvas.evaluate(geometry)
                 for destination in ('Desktop', 'Family Room'):
                     trip = travel(page, poll, tick, 'global66ab54', 0x3ca4, destination,
@@ -387,6 +463,11 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
                     require_active_cat()
                     out[destination] = {'area': trip['area'], 'tick': trip['tick']}
                     if destination == 'Desktop':
+                        menu_visible(False)
+                        gear.click()
+                        menu_visible(True)
+                        gear.click()
+                        menu_visible(False)
                         expected = [monitor['width'], monitor['height']] * 2
                         actual = canvas.evaluate(geometry)
                         assert actual == expected, (actual, expected)
@@ -424,6 +505,8 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
                             wait_native(page, "(R,C,G,v)=>R.owners.world.getShlGlobals().flag28===v", active)
                             assert stage.is_visible(), f'Desktop stage disappeared on {event}'
                         out[destination]['focusRestored'] = True
+                        out[destination]['chickenTreatBox'] = withdraw_desktop_treat_box(page, poll, tick)
+                menu_visible(runtime == 'worker')
                 assert canvas.evaluate(geometry) == initial_geometry, (canvas.evaluate(geometry), initial_geometry)
                 assert background_events == ['enter', 'leave'], background_events
                 assert not errors, errors

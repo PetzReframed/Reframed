@@ -111,11 +111,18 @@ const ROW=23,BUTTON=20,GAP=2,BLUE='#0b609e',EDGE='1px solid #58c2f3';
 const glyph=rows=>{const white=[],shade=[];rows.forEach((r,y)=>{for(let x=0;x<r.length;x++)if(r[x]==='X'){white.push(`${x}px ${y}px #fff`);shade.push(`${x+1}px ${y+1}px #0d2f3f`);}});return white.concat(shade).join(',');};
 const MAGNIFIER=glyph(['..XXXX......','.XXXXXX.....','XXX..XXX....','XX....XX....','XX....XX....','XXX..XXX....','.XXXXXXX....','..XXXXXXX...','.......XXX..','........XXX.','.........XXX']);
 const CLEAR=glyph(['XX...XX','XXX.XXX','.XXXXX.','..XXX..','.XXXXX.','XXX.XXX','XX...XX']);
+const GEAR=glyph(['.....XXX.....','.XX..XXX..XX.','.XXXXXXXXXXX.','..XXX...XXX..','XXX.X...X.XXX','XXXX.....XXXX','XXXX.....XXXX','XXX.X...X.XXX','..XXX...XXX..','.XXXXXXXXXXX.','.XX..XXX..XX.','.....XXX.....']);
+const flat={position:'absolute',boxSizing:'border-box',margin:'0',background:BLUE,borderTop:EDGE,borderLeft:EDGE,borderRight:'0',borderBottom:'0',borderRadius:'0',outline:'none',pointerEvents:'auto'};
+const icon=(doc,shadow,left,top)=>{const i=doc.createElement('span');Object.assign(i.style,{position:'absolute',left:`${left}px`,top:`${top}px`,width:'1px',height:'1px',pointerEvents:'none',boxShadow:shadow});return i;};
+export function createCaseStyleButton(doc,gear=false){
+ const button=doc.createElement('button');button.type='button';
+ Object.assign(button.style,flat,{width:`${BUTTON}px`,height:`${ROW}px`,padding:'0'});
+ button.appendChild(icon(doc,gear?GEAR:MAGNIFIER,3,5));
+ return button;
+}
 export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay,i18n}){
  const policy=createUiAvailability(uiConfiguration);if(!policy.allowed('case.search'))return null;
  let root=null,button=null,field=null,edit=null,host=null,shown=false,pressedShown=null,width=-1,fieldTop=null,seq=0,x=0,y=0;
- const flat={position:'absolute',boxSizing:'border-box',margin:'0',background:BLUE,borderTop:EDGE,borderLeft:EDGE,borderRight:'0',borderBottom:'0',borderRadius:'0',outline:'none',pointerEvents:'auto'};
- const icon=(doc,shadow,left,top)=>{const i=doc.createElement('span');Object.assign(i.style,{position:'absolute',left:`${left}px`,top:`${top}px`,width:'1px',height:'1px',pointerEvents:'none',boxShadow:shadow});return i;};
  function setShown(open){shown=open;field.hidden=!open;button.setAttribute('aria-expanded',String(open));}
  function close(focusGame){setShown(false);edit.value='';search.setText('');if(focusGame)host.focus({preventScroll:true});}
  function build(){
@@ -123,8 +130,8 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   const labels=i18n??createBrowserI18n(),findLabel=labels.t('caseSearch.find');
   root=doc.createElement('div');root.dataset.caseSearch='true';root.setAttribute('role','search');
   Object.assign(root.style,{position:'absolute',zIndex:'0',width:'0',height:'0',pointerEvents:'none'});
-  button=doc.createElement('button');button.type='button';button.dataset.caseSearchButton='true';button.setAttribute('aria-label',findLabel);
-  Object.assign(button.style,flat,{top:'0',width:`${BUTTON}px`,height:`${ROW}px`,padding:'0'});policy.apply(button,'case.search');button.appendChild(icon(doc,MAGNIFIER,3,5));
+  button=createCaseStyleButton(doc);button.dataset.caseSearchButton='true';button.setAttribute('aria-label',findLabel);
+  button.style.top='0';policy.apply(button,'case.search');
   field=doc.createElement('div');field.dataset.caseSearchField='true';Object.assign(field.style,{position:'absolute',left:'0',top:'0',height:`${ROW}px`,pointerEvents:'none'});
   edit=doc.createElement('input');edit.type='text';edit.spellcheck=false;edit.autocomplete='off';edit.setAttribute('aria-label',findLabel);
   Object.assign(edit.style,flat,{left:'0',top:'0',width:'100%',height:'100%',padding:'0 18px 0 19px',color:'#fff',caretColor:'#fff',font:'700 12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif'});

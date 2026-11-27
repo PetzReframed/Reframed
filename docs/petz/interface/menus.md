@@ -77,6 +77,8 @@ still throws on a failed write as before; that was not changed. No node test
 reaches the game's first scene, so the Petz 5 line itself was not run by its
 writer; the probe is tested in `tests/shared/browser-game-page-fill.test.mjs`.
 
+The gear in the lower-left corner shows or hides the menu bar. The game remembers your choice for regular rooms. Each visit to Desktop starts with the bar hidden. The gear works there too.
+
 ### Download and save icons
 
 The menu bar ends with two icons (port additions), a pair at its right end on

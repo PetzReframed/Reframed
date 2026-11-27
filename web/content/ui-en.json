@@ -1048,6 +1048,8 @@
   "photo.gallery": "Gallery",
   "photo.kept": "This photo is in your Picture Gallery.\n  Open the gallery to download or delete it.",
   "caseSearch.find": "Find a toy in the Case",
+  "menuBar.show": "Show menu bar",
+  "menuBar.hide": "Hide menu bar",
   "caseSearch.clear": "Clear the search",
   "closet.find": "Find clothes in the closet",
   "closet.clear": "Clear the search",
