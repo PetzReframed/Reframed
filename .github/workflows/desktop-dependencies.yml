@@ -19,13 +19,6 @@ jobs:
           sparse-checkout: |
             desktop
             web/icons
-      - name: Resolve the updated dependencies
-        working-directory: desktop
-        run: cargo metadata --format-version 1 > /dev/null
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: desktop-resolved-lock
-          path: desktop/Cargo.lock
       - name: Verify the Linux desktop uses the patched GLib
         working-directory: desktop
         run: |
