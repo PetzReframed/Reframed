@@ -29,6 +29,19 @@ updates:
     commit-message:
       prefix: build
 
+  # Rust dependencies used by the desktop builds (desktop/Cargo.toml and Cargo.lock).
+  - package-ecosystem: cargo
+    directory: /desktop
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      cargo-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+
   # Base images of the production image (Dockerfile). compose.yaml names only this project's own image.
   - package-ecosystem: docker
     directory: /
