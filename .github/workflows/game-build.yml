@@ -57,6 +57,7 @@ jobs:
             !/*/
             /.github/
             /desktop/*.conf.json
+            /desktop/src/smoke.js
             /deploy/
             /server/
             /tests/
@@ -138,7 +139,7 @@ jobs:
         if: *game_checks
         env:
           REQUIRED_NODE_TEST: '^authored (Petz (II|save version 2)|current save) '
-          REQUIRED_NODE_TEST_COUNT: '29'
+          REQUIRED_NODE_TEST_COUNT: '30'
         run: |
           node --test --test-name-pattern="$REQUIRED_NODE_TEST" --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/native-pet-save-deserialization.test.mjs
       - name: Compile optional release copy
@@ -297,21 +298,5 @@ jobs:
         with:
           name: changelog-delivery-receipt-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/changelog-delivery-receipt.json
-          if-no-files-found: error
-          retention-days: 90
-      # Oddballz has its own dated files, cards and receipts (tools/shared/publish_changelog_discord.py GAMES).
-      - name: Post the new Oddballz changes to Discord
-        id: post-oddballz
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          CHANGELOG_DISCORD_WEBHOOK: ${{ secrets.CHANGELOG_DISCORD_WEBHOOK }}
-          GAME_PUBLIC_URL: ${{ vars.GAME_PUBLIC_URL }}
-        run: python3 tools/shared/publish_changelog_discord.py --game oddballz --receipt "$RUNNER_TEMP/oddballz-changelog-delivery-receipt.json"
-      - name: Preserve confirmed Oddballz delivery receipts
-        if: always() && steps.post-oddballz.outputs.receipt == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: oddballz-changelog-delivery-receipt-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/oddballz-changelog-delivery-receipt.json
           if-no-files-found: error
           retention-days: 90

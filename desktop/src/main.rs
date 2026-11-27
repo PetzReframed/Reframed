@@ -199,7 +199,8 @@ fn main() {
                 #[cfg(windows)]
                 if !smoke && game == "petz" && screensaver::menu(nav_app.clone(), url.path()) { return false; }
                 if smoke && url.path() == "/__desktop_smoke" {
-                    eprintln!("Packaged game smoke check failed: {}", url.query().unwrap_or_default());
+                    let reason = url.query_pairs().find(|(key, _)| key == "error").map(|(_, text)| text);
+                    eprintln!("Packaged game smoke check failed: {}", reason.as_deref().unwrap_or("Unknown error"));
                     nav_app.exit(1);
                     return false;
                 }

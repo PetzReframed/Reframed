@@ -2,12 +2,7 @@
 
 [Documentation](../README.md) | [Project](README.md)
 
-Reports of wrong behaviour whose cause is not known yet: failures of the port and reports about the original game
-that still need reproduction or verification against the original code. Once its cause is known, a report becomes
-a bug page in the `bugs/port/` or `bugs/original/` folder of its area (the original-game ones are also in the
-[index of original-game bugs](../petz/original-game/README.md#bugs-of-the-original-game)) and is removed from here.
-Each fix needs a test that fails before it. Measurements are kept
-in the pages that own them and linked from here.
+Keep reports here through reproduction, diagnosis and verification of the fix. Record the cause when it is known. Remove a report after its fix passes a regression check for the reported behaviour. Put the confirmed fix on the subject's bug page. The [original-game bug index](../petz/original-game/README.md#bugs-of-the-original-game) lists fixes for defects present in the original game. Link relevant measurements from the report.
 
 ## Wrong behaviour
 

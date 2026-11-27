@@ -135,22 +135,8 @@ class ChangelogTests(unittest.TestCase):
         with self.assertRaises(changelog.ChangelogError):
             check_changelog.check_changes(['web/a.js', 'web/content/changelog/2026-11-16.json'], 'Delete a file', [])
 
-    def test_oddballz_changes_need_a_note_in_oddballz_own_folder(self):
-        # Each game has its own dated notes: a Petz note does not cover an Oddballz change.
-        petz_note, odd_note = 'web/content/changelog/2026-11-22.json', 'web/oddballz/content/changelog/2026-11-22.json'
-        paths = ['web/oddballz/app.js', 'web/oddballz/content/status.json',
-                 'web/oddballz/icons/icon-32.png', 'resources/oddballz/eggs/egg.json']
-        for path in paths:
-            with self.subTest(path=path):
-                for notes in ([], [petz_note]):
-                    with self.assertRaisesRegex(changelog.ChangelogError, r'web/oddballz/content/changelog/YYYY-MM-DD\.json \(Oddballz\)') as missing:
-                        check_changelog.check_changes([path, *notes], 'Change Oddballz')
-                    self.assertNotIn('(Petz 5)', str(missing.exception))
-                check_changelog.check_changes([path, odd_note], 'Change Oddballz')
-        check_changelog.check_changes([odd_note], 'Only a note')
-        check_changelog.check_changes(paths, 'Refactor\n\nChangelog: none - Internal Oddballz refactor; nothing to see.')
-        with self.assertRaises(changelog.ChangelogError):
-            check_changelog.check_changes([*paths, odd_note], 'Delete the note', [])
+    def test_oddballz_changes_do_not_require_new_notes(self):
+        check_changelog.check_changes(['web/oddballz/app.js', 'resources/oddballz/eggs/egg.json'], 'Change Oddballz')
 
     def test_shared_and_petz_changes_need_a_petz_note_whatever_oddballz_notes(self):
         oddballz, odd_note = ['web/oddballz/app.js', 'resources/oddballz/eggs/egg.json'], 'web/oddballz/content/changelog/2026-11-22.json'
@@ -161,10 +147,10 @@ class ChangelogTests(unittest.TestCase):
                 with self.assertRaisesRegex(changelog.ChangelogError, r'web/content/changelog/YYYY-MM-DD\.json \(Petz 5\)') as missing:
                     check_changelog.check_changes([*oddballz, path, odd_note], 'Mixed player changes')
                 self.assertNotIn('(Oddballz)', str(missing.exception))
-                with self.assertRaisesRegex(changelog.ChangelogError, r'\(Petz 5\) and web/oddballz/content/changelog/YYYY-MM-DD\.json \(Oddballz\)'):
+                with self.assertRaisesRegex(changelog.ChangelogError, r'\(Petz 5\)'):
                     check_changelog.check_changes([*oddballz, path], 'Mixed player changes')
         check_changelog.check_changes([*oddballz, 'web/games/chooser.js'], 'Mixed player changes',
-                                      ['web/content/changelog/2026-11-17.json', odd_note])
+                                      ['web/content/changelog/2026-11-17.json'])
 
     def test_each_game_has_its_own_folder_route_and_default_validation(self):
         self.assertEqual(changelog.GAME_FOLDERS, {'petz': 'content/changelog', 'oddballz': 'oddballz/content/changelog'})

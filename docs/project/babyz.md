@@ -312,6 +312,8 @@ When the save contains a supported portrait, the page shows it alongside the sav
 
 In the playable Nursery, open **Export a renamed .baby file**, choose a local save, edit its name and select **Download renamed copy**. The browser validates and edits the selected file locally. The supplied room keeps displaying its prepared baby. To view the edited identity and appearance in a room, prepare a Nursery using `--saved-baby` with the downloaded file.
 
+Run `python -m tests.babyz.check_browser_authored_nursery --save-only` to exercise save export in Chromium with an authored file. After downloading the renamed copy, the probe selects a copy with a truncated second portrait and checks that the form clears the previous name and disables export. It then reopens the intact download and checks that export becomes available again.
+
 The command-line equivalent is `python -m tools.babyz.rename_save original.baby renamed.baby --name "Renée"`. Both exporters verify the native header and body checksums and portrait framing. The name occupies a NUL-terminated 256-byte Windows-1252 field at offset 2. The exporters change its prefix through the new terminator and update the header checksum. Unknown header bytes, the complete serialized body and both portrait records survive byte for byte. Reopening an exported disposable copy in the original game and editing saved care fields remain open.
 
 ## Babyz code reference

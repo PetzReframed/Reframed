@@ -226,6 +226,7 @@ check_fixture 'a player who returns to the playpen while Egg Info loads keeps th
 check_fixture 'Egg Info shows each egg' tests/oddballz/oddballz-egg-info-page.test.mjs
 check_fixture 'a thrown compact egg rebounds from the wall and can be caught with the other button and returned to its slot' tests/oddballz/oddballz-authored-hatching.test.mjs
 check_fixture 'sliding a finger into the compact Incubator before its first update leaves the egg in its slot' tests/oddballz/oddballz-authored-hatching.test.mjs
+check_fixture '^a mouse click between nearby compact tray taps lets the next touch pick up the egg$' tests/oddballz/oddballz-authored-hatching.test.mjs
 check_fixture 'a finger crossing the edge of a loose compact egg picks it up only when the touch began on it' tests/oddballz/oddballz-authored-hatching.test.mjs
 for file in "${files[@]}"; do
   filter=()

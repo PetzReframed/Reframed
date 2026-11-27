@@ -15,16 +15,27 @@ Run the Petz and Oddballz regression tests on GitHub-hosted pull requests from a
 
 Prioritize Petz save compatibility and Oddballz egg interactions. For Petz, exercise save import, edits and reload through the normal readers and writers. For Oddballz, verify pickup, release and hatching through the normal playpen input path. Track remaining install-dependent tests and unexpected skips using the [fixture migration plan](../testing/fixture-migration.md). Continue to verify rendering improvements against pixel output and measured work per frame.
 
+### Release and gameplay follow-up
+
+- [ ] Verify the installed macOS Petz app starts and exits cleanly through File → Exit. Record a passing installer run before publishing the desktop release.
+- [ ] Keep Oddballz announcements deferred while the game is incomplete. Verify a successful build still posts pending Petz changes exactly once.
+- [ ] Verify a fresh rehome offer and an older pet without a saved mask through the companion bot. Check transparent pixels, pet details and adoption updates. Preserve the original pet file.
+- [ ] Verify a signed desktop update between two releases on each supported OS, including offline startup and preservation of saves, profiles and settings.
+- [ ] Remove desktop application size caps on individual local files and restore manifests. Verify large imports and interrupted restores using bounded memory. Document where resources are stored when the installation directory is read-only.
+- [ ] Complete physical iPhone Safari and Android Chrome checks for startup, touch, file transfer, resume and audio. Keep outstanding device-specific reports open until verified on hardware.
+- [ ] Measure busy rooms at 20, 40 and 60 presentation FPS and keep simulation timing, random draws and save compatibility intact. Complete the remaining conditional room spawns and autonomous toy interactions described below.
+- [ ] Complete English text replacement for remaining dialogs and settings. Review hardcoded asset names, routes and settings against their authoritative data, preserving native format and dispatch constants.
+- [ ] Finish hosted Mods catalog acceptance for breeds, room visits, toys and further supported asset types. Exercise installation, reload, upgrade and removal with a published test pack.
+- [ ] Finish the [install-free fixture migration](../testing/fixture-migration.md) and verify the required cases on GitHub. Retain optional retail comparisons.
+- [ ] Review outstanding detached worktrees against merged content, including uncommitted and untracked files. Preserve unique changes before removing redundant worktrees.
+
 ### GitHub check duration
 
-Compare the Oddballz playpen test-step duration on comparable successful hosted
-PR runs before and after batching. Investigate any batch that reaches the job
-memory or time limit. Track Docker build and browser acceptance times separately
-so a faster source check is distinguishable from a faster release build.
+On GitHub-hosted PR runs, the retail Oddballz interaction and profile step took 192–258 seconds before batching (median 223 seconds across three runs) and 130–202 seconds with batching (median 162 seconds across three runs). These are observed step durations across different commits and runners. The separate Chromium gameplay and touch check took 128–197 seconds in the three runs with batching. [Earlier playpen run](https://github.com/PetzReframed/Reframed/actions/runs/45911388370) · [Batched playpen run](https://github.com/PetzReframed/Reframed/actions/runs/46010826187)
 
 A pull request changing only the root README or Markdown under `docs/` runs the changelog and wiki checks and reports the required merge gate. Changes to test scripts, workflows, game files or a mixture of code and documentation run the game checks. A main-branch push still produces the engine artifact.
 
-The Oddballz retail browser check installs full Chromium for its explicit browser channel and WebKit for its phone scenarios. The authored playpen and private Petz runtime checks use Chromium's headless shell. Playwright installation dry runs confirm the selected downloads; hosted job durations remain to be measured.
+The Oddballz retail browser check installs full Chromium for its explicit browser channel and WebKit for its phone scenarios. The authored playpen and private Petz runtime checks use Chromium's headless shell. The retail browser installation step took 30–37 seconds across the same three hosted PR runs.
 
 The source job runs the Oddballz camera, postcard, menu, collision, trick and food component suites in the same two-worker Node run as the other components. Their skipped tests appear in the component skip artifact.
 
@@ -176,8 +187,7 @@ are listed in [reported bugs to fix](reported-bugs.md); game-stopping ones come 
    native record accessors, typed-array drawing kernels, SIMD and scalar
    WebAssembly kernels with JavaScript fallbacks that give identical results,
    checkpoint reuse, start-up decoding, verified subrange bundle transport,
-   room-on-demand delivery, fast weather (which parks idle particles and can
-   be switched off for the original path), and pose production shared by both
+   room-on-demand delivery, fast weather (which always parks eligible idle particles), and pose production shared by both
    runtimes. Where each is described and measured:
    [presentation](../petz/performance/presentation.md#simulation-cadence-and-60-fps-presentation),
    [profiling and rejected optimisations](../petz/performance/profiling.md),
@@ -283,9 +293,7 @@ are listed in [reported bugs to fix](reported-bugs.md); game-stopping ones come 
      printed page), which needs a machine that has WinHelp;
    - the Editor's About body has source and component coverage only.
 
-   Not planned: Desktop mode. The Go To "Desktop" row is always disabled and its command does nothing, General
-   Options shows Startup in Desktop Mode disabled, and a stored desktop start begins in the normal scene
-   (`NATIVE_DESKTOP_COMMAND`, `NATIVE_DESKTOP_SCENE_ENTERABLE`).
+   The installed Petz app supports the Desktop scene. The browser hides its Go To entry by default.
 6. **Toys.** All 157 original modules are constructed and bundled; what remains is behaviour observation, not
    construction, in the order of [toys](../petz/world/toys.md) and with the follow-up items above.
 7. **Scenes, hosts and mini-games.** Every travel scene, its themed toys, its hosts and every mini-game factory is

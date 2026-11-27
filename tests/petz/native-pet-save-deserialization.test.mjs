@@ -406,8 +406,41 @@ nodeTest('authored current save can cancel after the writer takes ownership of t
  f.retire();
 });
 
+function verifyWriteException(f,error){
+ assert.equal(f.read(false),true);
+ f.world.getNativePetSaveCoordinatorStackBytes=n=>new Uint8Array(n);
+ f.info.field9bc=123;
+ const before=f.heap.diagnostics(),frames=f.heap.stackDiagnostics().frames;
+ const writer=createNativePetSaveCoordinator(f.world).save(f.header,f.info,0);
+ assert.equal(writer.next().value.kind,'write');
+ const pending=f.heap.diagnostics();
+ assert.equal(pending.heapAllocations,before.heapAllocations+1);
+ assert.equal(f.heap.stackDiagnostics().frames,frames+1);
+ assert.throws(()=>writer.throw(error),cause=>cause===error);
+ if(error.nativeCode){
+  assert.deepEqual(f.heap.diagnostics(),before);
+  assert.equal(f.heap.stackDiagnostics().frames,frames);
+ }else{
+  assert.deepEqual(f.heap.diagnostics(),pending);
+  assert.equal(f.heap.stackDiagnostics().frames,frames+1);
+ }
+}
+
 test('native write exception retires coordinator vector while a host boundary retains its prefix',()=>{
- for(const native of[true,false]){const f=setup(),{surface}=installOriginalBitmapPlatform(f);assert.equal(f.read(false),true);f.world.getNativePetSaveCoordinatorStackBytes=n=>new Uint8Array(n);f.info.field9bc=123;const before=f.heap.diagnostics(),frames=f.heap.stackDiagnostics().frames,iterator=createNativePetSaveCoordinator(f.world).save(f.header,f.info,0),error=native?{nativeCode:7}:Error('platform boundary');iterator.next();assert.throws(()=>iterator.throw(error),e=>e===error);if(native){assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,frames);retireRestoredInfo(f,f.info,surface);}else assert.equal(f.heap.stackDiagnostics().frames,frames+1);}
+ for(const error of [{nativeCode:7},Error('platform boundary')]){
+  const f=setup(),{surface}=installOriginalBitmapPlatform(f);
+  verifyWriteException(f,error);
+  if(error.nativeCode)retireRestoredInfo(f,f.info,surface);
+ }
+});
+
+nodeTest('authored current save releases the pending write vector on a native exception and retains it on a host exception',()=>{
+ const bytes=authoredCurrentSave();
+ for(const error of [{nativeCode:7},Error('platform boundary')]){
+  const f=setupAuthoredSave(bytes);
+  verifyWriteException(f,error);
+  if(error.nativeCode)f.retire();
+ }
 });
 
 test('save coordinator yields genuine retry request and preserves ANSI filename bytes',()=>{
