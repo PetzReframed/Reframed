@@ -45,7 +45,7 @@ window](../../interface/page-and-windows.md#resizing-a-window-by-its-grip)): OK,
 Cancel and Help keep their distance from the bottom edge and their places
 across; the groups, the port's included, and Reset stay. Display holds
 Presentation FPS, the overlay switch and Use GPU drawing; Help includes voice feedback;
-Weather Effects includes Fast weather; Pet autosave sits under Day-Night
+Pet autosave sits under Day-Night
 Effects. The port's pet rules are in
 [Behavior Options](#behavior-options). Language offers English only, with its labels in the JSON catalog;
 OK retains the browser preference and Cancel restores the opening selection.
@@ -141,13 +141,6 @@ The adoption catalog switch takes effect on the next game load.
   removed at once and no new line is shown; the pets still hear every word.
   It is kept under `petz-port.voice-feedback`. The switch is left out when
   Voice Commands is hidden.
-- **Fast weather** (on by default; deviation): idle
-  rain and snow particles skip the per-sprite work that changes nothing for
-  them, which makes the Back Yard, Beach, Snow Scene, South Seas and the
-  Adoption Center about as fast as the Family Room. The picture, the random
-  numbers and the pets' behaviour are the same either way; off runs the
-  original path. It is kept under `petz-port.weather-fast`. See
-  [Fast weather (port addition, deliberate deviation)](../world/weather.md#fast-weather-port-addition-deliberate-deviation).
 - **Draw name tags on petz** (port addition; off
   by default) is the one box of a **Name Tags** group in the right column,
   beside Backups (the Display group has no row left; the dialog is no
@@ -548,10 +541,25 @@ its real outcome:
 - `SPI_SETSCREENSAVEACTIVE`: 0, because there is no system screen saver.
 - `ShellExecuteA`: `SE_ERR_FNF` (2), because there are no programs to launch.
 
-The command therefore always ends in the original message: "Error trying to
-open the Display Properties Control Panel: File Not Found ... File =
-rundll32.exe." The Petz screen saver (`Petz 5.scr`, `Area_ScreenSaver`) is not
-part of the browser game.
+The translated command retains its original error-dialog behavior in the shell fixture. The player-facing File and Options rows appear only in Petz for Windows. **Activate Screen Saver Now** opens Petz in a separate full-screen window. **Screen Saver Options** selects the installed Petz screen saver for the current Windows user, enables it, and opens the Screen Saver tab in Windows settings. Installing the game leaves the user's current saver selection intact.
+
+The Windows installer places `Petz 5 Reframed.scr` beside the game executable and payload. Windows uses `/s` for a full-screen session, `/p HWND` for its embedded preview and `/c` for Petz configuration. All three use the desktop game's loopback origin. If Petz is already running, the launcher asks that process to create the window and waits for it to close. Closing it leaves the main game open.
+
+The original `Petz 5.scr` dialog resource 2003 provides Showcase, Slide Show and RANDOM. Routine `406800` defaults to Showcase, a 20-second slide delay and sound on. The edit control clamps the delay to 1–300 seconds at `402a77`. The dialog enables the delay in Slide Show and RANDOM, and sound in Showcase and RANDOM. Original dialog 10067 describes the Slide Show fallback when no adopted pet qualifies for Showcase.
+
+Windows preview starts with combined Petz bitmap 3008, then paints the two bottom-aligned frame strips 3060–3069 and 3040–3049 at 70 ms intervals. The packaged JPEG XL pictures come from the installed saver's bitmap resources through `tools/petz/export_desktop_saver_pictures.py`. Its encoder verifies the converted image samples. The slide show draws from the player's local picture gallery and the original built-in Petz picture 503. Full-screen input dismisses the saver. Preview input remains with the Windows control panel.
+
+### Showcase scene
+
+The original launcher checks **SSV Num Adopted** before it starts the game. In the installed `Petz 5.scr`, `LaunchAndNotifyPetz` at `402da4` builds `/sn` for an ordinary showcase or `/sp` for password verification and appends the launcher's window handle in decimal. Petz command-line handler `405d90` reads this value. The Windows preview switch `/p HWND` belongs to the launcher.
+
+The game requests the **Screen Saver** Area. Its entry routine (`4b3230`) selects shell mode 4, suppresses the room backdrop, hides the game cursor and sets the next pet admission countdown to zero. The showcase uses the normal pet simulation and scene renderer. The standalone port uses its dedicated desktop window as the display surface. On exit it retires the scene and clears the showcase stage flag.
+
+Petz’s admission routines (`4f2a30`, `4f2be0`) allow up to two pets out. An empty showcase selects an eligible adopted pet when one is available. With one pet out the chance at the next admission is 50%. The next check normally follows in 40–180 updates. Family relationships and pet status can exclude candidates. The original restoration path can reuse an existing actor or load an unsaved copy of its pet file.
+
+The standalone game uses the desktop host for wake input and window ownership. The original handshake for taking over the window of an already-running game, its password-control-panel callbacks, and restoration of that live game's pets and windows are separate original paths.
+
+Three component regressions passed for standalone scene entry and exit, startup polling of mouse clicks and movement, and two-dimensional edge reflection. An end-to-end packaged run with an adopted pet is still pending.
 
 ## Options: Cleanup
 

@@ -157,7 +157,7 @@ function continueActivePetting(w,region,distance,broken,changeLocal,changeGlobal
  cat.field93a3=1;cat.sliders[11].add(3);
  if(repeatedPettingContact(w)&&w.retail){
   recordContact(cat,signedWord(cat.pettingHistory[0]+1));
-  if(!w.legacyCreatureStage)w.resolveSprite(30).showTip(0x2365);
+  w.resolveSprite(30)?.showTip?.(0x2365);
  }else recordContact(cat,cat.pettingHistory[0]);
  cat.field973f=7;
  switch(cat.pettingHistory[0]){
@@ -319,7 +319,7 @@ export function stepOddballzGlobalPetting(w,enter,leave,changeLocal){
  if(enter){
   const {cat}=w;
   cat.field9739=15;
-  if(!w.legacyCreatureStage)w.resolveSprite(30).showTip(0x2358);
+  w.resolveSprite(30)?.showTip?.(0x2358);
   cat.sliders[11].add(20);
   cat.pettingHistory??=new Int16Array(40);cat.pettingHistory.fill(0);
   cat.field94e3=0;

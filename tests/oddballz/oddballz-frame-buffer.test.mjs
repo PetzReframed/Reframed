@@ -59,6 +59,32 @@ test('the part of a new picture that changed is found as comparing every pixel w
  }
 });
 
+test('unchanged aligned frames skip the history copy, including partial final words',()=>{
+ for(const width of [3,4,7]){
+  const shown=new Uint8Array(width),pixels=shown.slice(),words=new Uint32Array(width);
+  const palette=new Uint32Array(256);
+  let copies=0;
+  shown.set=function(source,offset){copies++;return Uint8Array.prototype.set.call(this,source,offset);};
+  assert.equal(updateOddballzShownPicture(pixels,shown,words,palette,width,1),null);
+  assert.equal(copies,0);
+  pixels[width-1]=1; // Same colour, different index: history must still advance.
+  assert.equal(updateOddballzShownPicture(pixels,shown,words,palette,width,1),null);
+  assert.equal(shown[width-1],1);
+ }
+});
+
+test('a localized index change copies only its changed word into frame history',()=>{
+ const width=1280,height=3,pixels=new Uint8Array(width*height),shown=pixels.slice();
+ const words=new Uint32Array(pixels.length),palette=new Uint32Array(256);
+ palette[3]=17;
+ pixels[width+31]=3;
+ let copy;
+ shown.set=function(source,offset){copy=[source.length,offset];Uint8Array.prototype.set.call(this,source,offset);};
+ assert.deepEqual(updateOddballzShownPicture(pixels,shown,words,palette,width,height),[31,1,32,2]);
+ assert.deepEqual(copy,[4,width+28]);
+ assert.deepEqual(Uint8Array.from(shown),pixels);
+});
+
 test('RGBA conversion retains independent default outputs and all palette entries',()=>{
  const surface={pixels:Uint8Array.from({length:256},(_,i)=>i)},a=oddballzSurfaceRgba(surface,rgb),b=oddballzSurfaceRgba(surface,rgb);
  assert.notEqual(a,b);assert.deepEqual(a,expected(surface.pixels));assert.deepEqual(b,a);b.fill(0);assert.deepEqual(a,expected(surface.pixels));
@@ -447,6 +473,15 @@ test('the Oddballz page waits for its start button, shows the loading line until
  assert.equal(game.dataset.storage,undefined,'a failure of the saved data is not followed by the ready mark');
 });
 
+test('packaged Oddballz opens its bundle without pressing the picture',async()=>{
+ const f=fixture(),p=pageFrame(),release=Promise.withResolvers();let opens=0;
+ f.doc.querySelectorAll=()=>[];
+ const page=await mountOddballzPage(f.doc,{...f.options,win:{__REFRAMED_DESKTOP__:true},frame:p.frame,t:key=>key,
+  indexedDB:memoryOrigin().indexedDB,fetch:async()=>({ok:true,json:async()=>({format:'oddballz-status-v1',milestone:6,milestones:12,name:'Hatching and hands'})}),open:()=>{opens++;return release.promise;}});
+ assert.equal(opens,1);assert.equal(page.snapshot().phase,'loading');assert.equal(p.frame.start.hidden,true);
+ await page.start();assert.equal(opens,1);
+ release.reject(Object.assign(Error('no sample art'),{missing:true}));
+});
 test('an Oddballz start that fails opens the failure window with the reason; a server without the art is no failure',async()=>{
  const status=async()=>({ok:true,json:async()=>({format:'oddballz-status-v1',milestone:6,milestones:12,name:'Hatching and hands'})});
  const error=console.error;console.error=()=>{};

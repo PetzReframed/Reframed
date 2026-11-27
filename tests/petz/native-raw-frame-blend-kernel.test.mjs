@@ -19,7 +19,7 @@ function fixture(){
  const f={node,scratch,base,from,to,state,released,angle:32};
  const world={getRawFrameNode:()=>node,acquireRawFrame:(_a,_n,i)=>i===1?f.from:f.to,
   getRawFrameAlignment:()=>f.angle,releaseRawFrame:(_a,_n,i)=>released.push(i)};
- f.run=()=>createNativeRawFrameComposition({},world).generateBlendFrame('node',base,state);return f;
+ f.run=(create=createNativeRawFrameComposition)=>create({},world).generateBlendFrame('node',base,state);return f;
 }
 const signed=(bits,v)=>Number(BigInt.asIntN(bits,BigInt(v)));
 // Fixed rounded native trig entries, independent of production tables/functions.
@@ -48,6 +48,26 @@ function countTrig(run){
 test('canonical raw blend reuses existing trig entries instead of evaluating each ball',{concurrency:false},()=>{
  const f=fixture(),bytes=expected(f),counts=countTrig(()=>f.run());
  assert.deepEqual(f.scratch,bytes);assert.deepEqual(counts,{cos:0,sin:0});assert.deepEqual(f.released,[1,2]);
+});
+
+test('private raw blend pairs XY transfers and preserves the complete packed frame',async()=>{
+ const f=fixture(),wanted=expected(f),reads=[],writes=[];
+ const read=DataView.prototype.getInt32,write=DataView.prototype.setInt32;
+ let create;
+ try{
+  DataView.prototype.getInt32=function(at,little){
+   if(this.buffer===f.from.bytes.buffer||this.buffer===f.to.bytes.buffer)reads.push(at);
+   return read.call(this,at,little);
+  };
+  DataView.prototype.setInt32=function(at,value,little){
+   if(this.buffer===f.scratch.buffer)writes.push(at);
+   return write.call(this,at,value,little);
+  };
+  ({createNativeRawFrameComposition:create}=await import('../../web/petz/native-raw-frame-composition.js?count-blend-dwords'));
+ }finally{DataView.prototype.getInt32=read;DataView.prototype.setInt32=write;}
+ f.run(create);
+ assert.deepEqual(reads,[14,14,24,24,34,34]);assert.deepEqual(writes,[14,24,34]);
+ assert.deepEqual(f.scratch,wanted);
 });
 
 test('raw scalar blend preserves packed bytes for angle limits, unclamped weights and DWORD overflow',()=>{

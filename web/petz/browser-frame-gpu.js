@@ -52,6 +52,18 @@ export function browserFrameGpuMotionDraws(patch,phase){
  // Native captures publish layers in strictly increasing paint depth.
  // Equal depths in external packets need the stable order of each sort.
  let ordered=Array.isArray(layers)&&layers.length>0&&Object.getPrototypeOf(layers)===Array.prototype&&!Object.hasOwn(layers,'map'),previous=-Infinity;
+ if(ordered&&layers.length===1&&!Object.hasOwn(layers,'constructor')){
+  const l=Object.getOwnPropertyDescriptor(layers,0)?.value;
+  // Neither one-element sort compares depth. Keep the layer selected by
+  // the moving predicate even if a coordinate getter changes its array slot.
+  if(l){
+   if(l.moving){
+    draws.push([0,0,l.left,l.top]);
+    draws.push([0,1,l.left+Math.round(l.dx*(1-progress)),l.top+Math.round(l.dy*(1-progress))]);
+   }
+   return draws;
+  }
+ }
  for(let i=0;ordered&&i<layers.length;i++){
   // Probe data descriptors without calling an accessor. Its first read
   // belongs to the original map/filter/sort pass and can change later rows.
@@ -162,6 +174,11 @@ void main(){ivec2 p=at(),l=p-uRect.xy,e=p-uErase.xy;
 //the original conversion and metadata-read order. No new retained owner.
 const plainBytes=array=>ArrayBuffer.isView(array)&&Object.getPrototypeOf(array)===Uint8Array.prototype&&!Object.hasOwn(array,'buffer')&&!Object.hasOwn(array,'byteOffset')&&!Object.hasOwn(array,'byteLength');
 const fixedPoseBytes=array=>plainBytes(array)&&array.buffer instanceof ArrayBuffer&&!array.buffer.resizable;
+const verificationSet=Uint8ClampedArray.prototype.set;
+function comparisonScratch(loan,base){
+ return loan&&ArrayBuffer.isView(base)&&Object.getPrototypeOf(base)===Uint8ClampedArray.prototype&&
+  !Object.hasOwn(base,'length')&&base.length===loan.length&&loan.set===verificationSet?loan:null;
+}
 const bytes=array=>plainBytes(array)?array:new Uint8Array(array.buffer,array.byteOffset,array.byteLength);
 
 // view: the page's window. onChange() is called when the backend stops or resumes drawing by itself (a lost
@@ -169,6 +186,7 @@ const bytes=array=>plainBytes(array)?array:new Uint8Array(array.buffer,array.byt
 export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onChange=()=>{}}={}){
  const counts={motion:0,poses:0,fallbacks:0,checked:0,draws:0,uploads:0,uploadBytes:0,copiedPixels:0};
  let canvas=null,gl=null,ready=false,stopped=false,reason='unavailable',renderer=null,limit=0,grew=false,P=null,T=null,loaded={motion:null,poses:null,at:null,poseAt:null};
+ let verificationPixels=null,verificationReference=null;
  function program(fragment,samplers){
   const id=gl.createProgram(),uniforms={};
   for(const [type,source] of [[gl.VERTEX_SHADER,VERTEX],[gl.FRAGMENT_SHADER,fragment]]){const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);gl.attachShader(id,shader);}
@@ -296,19 +314,33 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
  // A texel region survives only if its texture was not reallocated and its
  // original plane still occupies exactly the same atlas coordinates.
  function sameSlot(old,next){return old&&old[0]===next[0]&&old[1]===next[1];}
- function loadPoses(data,publication,endpoint,owned){
+ // Both planes normally have the same dimensions. Retain the second read
+ // for accessor-backed geometry. Atlas placement creates a separate slot for each plane.
+ function planeSize(first,width,height){
+  return Object.is(first[0],width)&&Object.is(first[1],height)?first:[width,height];
+ }
+ function loadPoses(data,publication,endpoint,owned,phase){
   const rgbSizes=[],maskSizes=[];
-  let eraseWidth=0,poseWidth=0;
+  let eraseWidth=0,poseWidth=0,mayDraw=!owned||phase===undefined;
   if(data.base.length!==data.width*data.height*4)return false;
   for(const {erase:e,poses} of data.pets){
    if(e.native.length!==e.width*e.height*3||e.under.length!==e.native.length)return false;
-   rgbSizes.push([e.width,e.height],[e.width,e.height]);
+   const nativeSize=[e.width,e.height];
+   rgbSizes.push(nativeSize,planeSize(nativeSize,e.width,e.height));
    eraseWidth+=2*e.width;
-   for(const p of poses){if(p.pixels.length!==p.width*p.height*3||p.mask.length!==p.width*p.height)return false;rgbSizes.push([p.width,p.height]);maskSizes.push([p.width,p.height]);poseWidth+=p.width;}
+   for(const p of poses){
+    if(p.pixels.length!==p.width*p.height*3||p.mask.length!==p.width*p.height)return false;
+    if(!endpoint&&!mayDraw){
+     const time=Object.getOwnPropertyDescriptor(p,'t')?.value;
+     mayDraw=typeof time!=='number'||Math.abs(time-phase)<1e-9;
+    }
+    const size=[p.width,p.height];
+    rgbSizes.push(size);maskSizes.push(planeSize(size,p.width,p.height));poseWidth+=p.width;
+   }
   }
   // A waiting header or native endpoint usually only paints its base. Apply
   // the same atlas limits before touching GL, without retaining unused slots.
-  const empty=maskSizes.length===0,baseOnly=owned&&(endpoint||empty);
+  const empty=maskSizes.length===0,baseOnly=owned&&(endpoint||empty||!mayDraw);
   let rgb=layOutShelves(rgbSizes,limit,baseOnly?null:[]),mask=layOutShelves(maskSizes,limit,baseOnly?null:[]);
   if(!rgb||!mask)return false;
   const priorHeader=loaded.poseAt?.publication===publication?loaded.poses:null;
@@ -353,10 +385,12 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
  function drawPoses(data,phase,publication=data,owned=false){
   const endpoint=phase>=1;
   if((loaded.poses!==data||loaded.poseAt?.publication!==publication||
-      (!loaded.poseAt?.pets&&(!owned||!endpoint&&(!loaded.poseAt.empty||data.pets.some(p=>p.poses.length)))))&&!loadPoses(data,publication,endpoint,owned))return false;
+      (!loaded.poseAt?.pets&&(!owned||!endpoint&&(!loaded.poseAt.empty||data.pets.some(p=>p.poses.length)))))&&!loadPoses(data,publication,endpoint,owned,phase))return false;
   const {width,height}=data;
   const draws=browserFrameGpuPoseDraws(data,phase);
-  let overlaps=null;
+  // Uploading the base can deliver the missing phase during this draw.
+  if(draws.length&&(!loaded.poseAt?.pets||loaded.poses!==data)&&!loadPoses(data,publication,false,owned))return false;
+  let firstIndex,firstStack,overlaps=null;
   if(draws.length>1)for(const [i] of draws){
    const higher=higherBrowserPoseErases(data.pets,i,phase,draws);
    if(!higher)continue;
@@ -367,14 +401,17 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
     rects.push(e.x-data.x,e.y-data.y,e.width,e.height);
     offsets.push(...at.native,...at.under);
    }
-   (overlaps??=new Map()).set(i,{rects,offsets,count:higher.length});
+   const stack={rects,offsets,count:higher.length};
+   // One covered pet needs no lookup table, even in a larger group.
+   if(!firstStack||i===firstIndex){firstIndex=i;firstStack=stack;}
+   else (overlaps??=new Map()).set(i,stack);
   }
   gl.uniform1i(use(P.copy,width,height).uBase,T.poseBase.unit);quad(P.copy,0,0,width,height);
   if(!draws.length)return true;
   const u=use(P.pose,width,height);
   let previousStack=null;
   function setOverlap(i){
-   const stack=overlaps?.get(i);
+   const stack=i===firstIndex?firstStack:overlaps?.get(i);
    if(stack===previousStack)return;
    previousStack=stack;
    gl.uniform1i(u.uPeelCount,stack?.count??0);
@@ -401,13 +438,21 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
  }
  // The context's pixels (premultiplied, bottom row first) against the canvas path's RGBA.
  function matches(expected,width,height){
-  const got=new Uint8Array(width*height*4);gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,got);
+  const length=width*height*4,got=verificationPixels?.length===length?verificationPixels:new Uint8Array(length);
+  // An incomplete read must see the same zero bytes as a fresh allocation.
+  if(got===verificationPixels)got.fill(0);
+  verificationPixels=null;
+  gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,got);
   for(let y=0,i=0;y<height;y++)for(let x=0,j=(height-1-y)*width*4;x<width;x++,i+=4,j+=4){
-   const a=expected[i+3];if(got[j+3]!==a||got[j]!==Math.round(expected[i]*a/255)||got[j+1]!==Math.round(expected[i+1]*a/255)||got[j+2]!==Math.round(expected[i+2]*a/255))return false;
+   const a=expected[i+3];if(got[j+3]!==a)return false;
+   if(a===255){
+    if(got[j]!==expected[i]||got[j+1]!==expected[i+1]||got[j+2]!==expected[i+2])return false;
+   }else if(got[j]!==Math.round(expected[i]*a/255)||got[j+1]!==Math.round(expected[i+1]*a/255)||got[j+2]!==Math.round(expected[i+2]*a/255))return false;
   }
-  return true;
+  verificationPixels=got;return true;
  }
  function release(){
+  verificationPixels=verificationReference=null;
   ready=false;stopped=true;loaded.motion=loaded.poses=loaded.at=loaded.poseAt=null;if(T)T.lut.comparison=null;if(!canvas)return;
   canvas.removeEventListener('webglcontextlost',lost);canvas.removeEventListener('webglcontextrestored',restored);
   try{gl?.getExtension('WEBGL_lose_context')?.loseContext();}catch{}
@@ -419,10 +464,10 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
   if(gl.getError()!==gl.NO_ERROR)return fail('error');
   T.lut.shortRowChecked=true;return true;
  }
- function lost(event){event?.preventDefault();if(stopped||!ready&&reason==='lost')return;ready=false;if(T)T.lut.comparison=null;reason='lost';onChange();}
+ function lost(event){event?.preventDefault();if(stopped||!ready&&reason==='lost')return;ready=false;verificationPixels=verificationReference=null;if(T)T.lut.comparison=null;reason='lost';onChange();}
  function restored(){if(stopped)return;try{setup();if(!check())return;}catch{fail('error');return;}ready=true;reason=null;onChange();}
  // Draws one phase and copies it over (x, y) of context's canvas. false: nothing usable was drawn.
- function compose(context,x,y,width,height,draw,expected,verify){
+ function compose(context,x,y,width,height,draw,expected,verify,keepReference){
   if(gl.isContextLost()){lost();return false;}
   if(!(width>0&&height>0&&width<=limit&&height<=limit))return false;
   if(canvas.width<width){canvas.width=grown(canvas.width,width);grew=true;}
@@ -432,7 +477,13 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
   if(!draw())return false;
   const strict=verify||grew;grew=false;
   if(strict&&!checkGlError())return false;
-  if(verify&&!matches(expected(),width,height))return fail('check');
+  if(verify){
+   // Remove the reference before composition and readPixels: either can reenter.
+   const loan=verificationReference;verificationReference=null;
+   const reference=expected(loan);
+   if(!matches(reference,width,height))return fail('check');
+   if(ready&&keepReference&&reference.length<=4*1024*1024)verificationReference=reference;
+  }
   context.clearRect(x,y,width,height);context.drawImage(canvas,0,canvas.height-height,width,height,x,y,width,height);counts.copiedPixels+=width*height;
   if(gl.isContextLost()){lost();return false;}
   return true;
@@ -441,18 +492,23 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
  // readback per canvas, so each is still the kind of canvas a visible one is). false: not usable now.
  function check(){
   const {motion,poses}=browserFrameGpuSample(),{width,height}=motion.patch,doc=view.document;
-  for(const [draw,expected] of [[()=>drawMotion(motion,1/3),()=>composeBrowserFrameMotion(motion.patch,motion.base,1/3)],[()=>drawPoses(poses,1/3),()=>composeBrowserFramePoses(poses,1/3)],[()=>drawMotion(motion,1),()=>composeBrowserFrameMotion(motion.patch,motion.base,1)]]){
-   const scratch=doc.createElement('canvas');scratch.width=width;scratch.height=height;const context=scratch.getContext('2d'),want=expected();
+  // All three sample pictures have the same dimensions. The software result
+  // stays here until both readbacks have compared it, then the next phase
+  // can restore its own base into the same clamped array.
+  let want=null;
+  for(const [draw,expected] of [[()=>drawMotion(motion,1/3),()=>composeBrowserFrameMotion(motion.patch,motion.base,1/3,want)],[()=>drawPoses(poses,1/3),()=>composeBrowserFramePoses(poses,1/3,want)],[()=>drawMotion(motion,1),()=>composeBrowserFrameMotion(motion.patch,motion.base,1,want)]]){
+   const scratch=doc.createElement('canvas');scratch.width=width;scratch.height=height;const context=scratch.getContext('2d');
+   want=expected();
    if(!compose(context,0,0,width,height,draw,()=>want,true)){if(!stopped&&!gl.isContextLost())fail('check');return false;}
    const got=context.getImageData(0,0,width,height).data;for(let i=0;i<want.length;i++)if(got[i]!==want[i])return fail('check');
   }
-  loaded.motion=loaded.poses=loaded.at=loaded.poseAt=null;T.lut.shortRow=null;for(const key in counts)counts[key]=0;return true;
+  verificationPixels=null;loaded.motion=loaded.poses=loaded.at=loaded.poseAt=null;T.lut.shortRow=null;for(const key in counts)counts[key]=0;return true;
  }
- function run(kind,context,x,y,width,height,draw,expected){
+ function run(kind,context,x,y,width,height,draw,expected,keepReference){
   if(!ready)return false;
   try{
    const verify=counts.checked<checks;
-   if(compose(context,x,y,width,height,draw,expected,verify)){counts[kind]++;if(verify)counts.checked++;return true;}
+   if(compose(context,x,y,width,height,draw,expected,verify,keepReference)){counts[kind]++;if(verify&&++counts.checked>=checks)verificationPixels=verificationReference=null;return true;}
    if(ready)counts.fallbacks++;
   }catch{fail('error');}
   return false;
@@ -470,8 +526,16 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
     counts.checked>=checks&&!gl.isContextLost();
   },
   // The presenter's two compositions: (context of the visible canvas, the frame's data, phase) => drawn.
-  motion:(context,motion,phase)=>run('motion',context,motion.patch.x,motion.patch.y,motion.patch.width,motion.patch.height,()=>drawMotion(motion,phase),()=>composeBrowserFrameMotion(motion.patch,motion.base,phase)),
-  poses:(context,data,phase,publication=data,owned=false)=>run('poses',context,data.x,data.y,data.width,data.height,()=>drawPoses(data,phase,publication,owned),()=>composeBrowserFramePoses(data,phase)),
+  motion:(context,motion,phase)=>run('motion',context,motion.patch.x,motion.patch.y,motion.patch.width,motion.patch.height,()=>drawMotion(motion,phase),loan=>{
+   const patch=motion.patch,base=motion.base;
+   // The stock upload is a fixed-length clamped byte plane. Other sources
+   // keep the constructor's original iteration and conversion behavior.
+   return composeBrowserFrameMotion(patch,base,phase,comparisonScratch(loan,base));
+  },true),
+  poses:(context,data,phase,publication=data,owned=false)=>run('poses',context,data.x,data.y,data.width,data.height,()=>drawPoses(data,phase,publication,owned),loan=>{
+   const base=owned&&loan?Object.getOwnPropertyDescriptor(data,'base')?.value:null;
+   return composeBrowserFramePoses(data,phase,comparisonScratch(loan,base));
+  },owned),
   // backend: 'gpu' while phases are composed here, else 'canvas' with reason 'unavailable' (no WebGL2
   // context), 'lost', 'check' or 'error'. software: the context is a software renderer. motion and poses
   // count the phases composed here, checked those also compared with the canvas path, fallbacks the phases

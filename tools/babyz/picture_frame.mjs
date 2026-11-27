@@ -1,0 +1,161 @@
+function pictureHeaderError(header) {
+  const unreadable = "This picture could not be read as a Windows BMP.";
+  if (header.byteLength < 54) return unreadable;
+  const view = new DataView(header);
+  if (view.getUint16(0) !== 0x424d || view.getUint32(14, true) < 40 ||
+      view.getInt32(18, true) <= 0 || view.getInt32(22, true) === 0) return unreadable;
+  if (view.getUint32(30, true) !== 0) return "Choose an uncompressed BMP for this frame.";
+  if (view.getUint16(26, true) !== 1 || view.getUint16(28, true) !== 8)
+    return "Choose an indexed 8-bit BMP for this frame.";
+  // The picture preflight checks compression and depth before the DIB reader
+  // dispatches on biSize. Extended Windows headers reach its failure branch.
+  if (view.getUint32(14, true) !== 40) return "Choose a BMP with a 40-byte Windows bitmap header.";
+  return "";
+}
+
+export function indexedPictureHeader(header) {
+  return !pictureHeaderError(header);
+}
+
+export function pictureRect(width, height, sourceWidth, sourceHeight) {
+  let w = sourceWidth;
+  let h = sourceHeight;
+  if (w > width || h > height) {
+    const innerWidth = Math.max(0, width - 12);
+    const innerHeight = Math.max(0, height - 12);
+    if (innerHeight * w > innerWidth * h) {
+      h = Math.floor(h * innerWidth / w);
+      w = innerWidth;
+    } else {
+      w = Math.floor(w * innerHeight / h);
+      h = innerHeight;
+    }
+  }
+  return [Math.floor(width / 2) - Math.floor(w / 2),
+    Math.floor(height / 2) - Math.floor(h / 2), w, h];
+}
+
+async function readInset(url) {
+  const image = new Image();
+  const bytes = Uint8Array.from(atob(url.slice("data:image/png;base64,".length)), c => c.charCodeAt(0));
+  const objectUrl = URL.createObjectURL(new Blob([bytes], {type: "image/png"}));
+  try {
+    image.src = objectUrl;
+    await image.decode();
+    return image;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+export async function pictureWithRoomPalette(file, header, palette) {
+  const view = new DataView(header);
+  if (view.getUint32(14, true) !== 40 || palette.length !== 256) return file;
+  const count = view.getUint32(46, true) || 256;
+  const end = 54 + count * 4;
+  if (count > 256 || end > view.getUint32(10, true) || end > file.size) throw new Error("Invalid BMP palette");
+  const entries = new Uint8Array(await file.slice(54, end).arrayBuffer());
+  const room = palette.map(color => Number.parseInt(color.slice(1), 16));
+  const bucket = rgb => rgb & 0xf0f0f0;
+  const overrides = new Map();
+  // CreateITable gives these system colors the last word for their 12-bit buckets.
+  for (let i = 0; i < 20; i++) {
+    const index = i < 10 ? i : 238 + i - 10;
+    overrides.set(bucket(room[index]), index);
+  }
+  for (let index = 0; index < count; index++) {
+    const at = index * 4;
+    const rgb = entries[at + 2] * 65536 + entries[at + 1] * 256 + entries[at];
+    if (index > 0 && index < 255 && rgb === room[index]) continue;
+    const key = bucket(rgb);
+    let nearest = overrides.get(key);
+    if (nearest === undefined) {
+      const center = key | (key >>> 4);
+      let best = Infinity;
+      for (let i = 1; i < 255; i++) {
+        const distance = ((room[i] >>> 16) - (center >>> 16)) ** 2 +
+          (((room[i] >>> 8) & 255) - ((center >>> 8) & 255)) ** 2 +
+          ((room[i] & 255) - (center & 255)) ** 2;
+        if (distance < best) {
+          best = distance;
+          nearest = i;
+        }
+      }
+    }
+    const color = room[nearest];
+    entries[at] = color & 255;
+    entries[at + 1] = (color >>> 8) & 255;
+    entries[at + 2] = color >>> 16;
+  }
+  return new Blob([file.slice(0, 54), entries, file.slice(end)], {type: "image/bmp"});
+}
+
+export function bindPictureFrame(document, decode = createImageBitmap, getStorage = () => window.localStorage,
+                                 decodeInset = readInset, suffix = "") {
+  const choose = document.getElementById("choose-picture" + suffix);
+  const input = document.getElementById("picture-file" + suffix);
+  const canvas = document.getElementById("chosen-picture" + suffix);
+  const status = document.getElementById("picture-status" + suffix);
+  const key = canvas.dataset.storageKey;
+  let selection = 0;
+  choose.addEventListener("click", () => input.click());
+  input.addEventListener("change", async () => {
+    const file = input.files[0];
+    if (!file) return;
+    const request = ++selection;
+    input.value = "";
+    let bitmap;
+    try {
+      const header = await file.slice(0, 54).arrayBuffer();
+      const reason = pictureHeaderError(header);
+      if (reason) {
+        if (request === selection) status.textContent = reason;
+        return;
+      }
+      const palette = canvas.dataset.palette;
+      bitmap = await decode(palette ? await pictureWithRoomPalette(file, header, palette.split(",")) : file);
+      if (request !== selection) return;
+      const [x, y, w, h] = pictureRect(canvas.width, canvas.height, bitmap.width, bitmap.height);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = canvas.dataset.mat;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = canvas.dataset.border;
+      ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+      ctx.imageSmoothingEnabled = false;
+      if (w && h) ctx.drawImage(bitmap, x, y, w, h);
+      canvas.hidden = false;
+      status.textContent = "";
+      if (key) {
+        try {
+          getStorage().setItem(key, canvas.toDataURL("image/png"));
+        } catch {
+          // A storage quota or file-origin restriction preserves the current visit's picture.
+        }
+      }
+    } catch {
+      if (request === selection) status.textContent = "The picture could not be read. Choose another BMP.";
+    } finally {
+      bitmap?.close();
+    }
+  });
+  if (key) return restore();
+
+  async function restore() {
+    try {
+      const url = getStorage().getItem(key);
+      if (!url?.startsWith("data:image/png;base64,")) return;
+      const inset = await decodeInset(url);
+      if (!canvas.hidden || inset.width !== canvas.width || inset.height !== canvas.height) return;
+      canvas.getContext("2d").drawImage(inset, 0, 0);
+      canvas.hidden = false;
+    } catch {
+      // A missing or unreadable override leaves the original stock picture visible.
+    }
+  }
+}
+
+if (typeof document !== "undefined") {
+  for (const button of document.querySelectorAll("button[data-picture-frame], #choose-picture")) {
+    bindPictureFrame(document, undefined, undefined, undefined, button.dataset.pictureFrame ?? "");
+  }
+}

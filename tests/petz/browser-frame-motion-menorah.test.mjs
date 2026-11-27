@@ -26,9 +26,10 @@ print(base64.b64encode(legacy_filmstrip_sprite(pe.get('FLH','HNKA_M1'),pe.get('F
  return originalSprite;
 }
 function retailTest(name,run){
- test(name,async context=>{
+ if(process.env.PETZ_VERIFY_RETAIL!=='1')return;
+ test(name,async()=>{
   const {gameFilesAvailable,python}=await import('./game-files.mjs');
-  if(!gameFilesAvailable){context.skip('Requires the local Petz asset tree and test Python');return;}
+  assert.ok(gameFilesAvailable,'The retail comparison requires the local Petz asset tree and test Python');
   run(fixture(loadOriginalSprite(python)));
  });
 }
@@ -64,7 +65,10 @@ test('authored sprite motion: a changing animation crop keeps a stationary body 
  assert.equal(f.frame(1,40,40),null);
  assert.deepEqual(body(),expectedBody);
  assert.deepEqual([f.pixel(41,40),f.pixel(42,39)],[0,72]);
- assert.equal(f.frame(0,40,40),null);
+ for(const index of [0,1,0,1,0]){
+  assert.equal(f.frame(index,40,40),null);
+  assert.deepEqual(body(),expectedBody);
+ }
 });
 
 test('authored sprite motion: genuine movement keeps both deltas during a crop change',()=>{
@@ -79,7 +83,7 @@ test('authored sprite motion: genuine movement keeps both deltas during a crop c
 retailTest('actual Menorah resting flames change crop while native body and motion anchor remain stationary',f=>{assert.equal(f.frame(17),null);const body=f.body();for(let i=18;i<=25;i++){const patch=f.frame(i);assert.deepEqual(f.body(),body,'original artwork stationarybody');assert.equal(patch===null,true,'crop animation must not create a moving layer at frame '+i);}});
 retailTest('actual Menorah movement remains exact while its animation crop changes',f=>{f.frame(17);const patch=f.frame(18,3,0);assert.ok(patch);const layers=patch.layers.filter(x=>x.moving);assert.equal(layers.length,1);assert.deepEqual([layers[0].dx,layers[0].dy],[-3,0]);});
 
-retailTest('custom bitmap drawing keeps the existing bounds anchor for actual Menorah frames',f=>{
+function checkCustomDraw(f,first,second,x,y,expected){
  const draw=createNativeToyDrawing(f.world);let calls=0;
  // The override delegates to the same native decoder, but remains a custom paint
  // contract: the presentation hook must not infer a sprite origin for it.
@@ -89,7 +93,21 @@ retailTest('custom bitmap drawing keeps the existing bounds anchor for actual Me
   try{return draw.drawAlpo({execution:{field3c24:film}},clip,bounds,destination,color);}
   finally{f.world.drawNativeBitmap=custom;f.world.nativeFrameMotion=motion;}
  };
- assert.equal(f.frame(17),null);const patch=f.frame(18);
+ assert.equal(f.frame(first,x,y),null);const patch=f.frame(second,x,y);
  assert.equal(calls,2);assert.ok(patch);
- assert.deepEqual(patch.layers.filter(x=>x.moving).map(x=>[x.dx,x.dy]),[[-1,0]]);
+ assert.deepEqual(patch.layers.filter(x=>x.moving).map(x=>[x.dx,x.dy]),[expected]);
+ // A draw-mode switch establishes the new anchor before publishing motion again.
+ const customDraw=f.world.drawNativeBitmap;
+ delete f.world.drawNativeBitmap;
+ assert.equal(f.frame(first,x,y),null);
+ const translated=f.frame(second,x+2,y);
+ assert.deepEqual(translated.layers.filter(layer=>layer.moving).map(layer=>[layer.dx,layer.dy]),[[-2,0]]);
+ f.world.drawNativeBitmap=customDraw;
+ assert.equal(f.frame(first,x+2,y),null);
+}
+
+test('authored sprite motion: custom drawing uses the crop midpoint and bottom edge',()=>{
+ checkCustomDraw(authoredFixture(),0,1,40,40,[1,-1]);
 });
+retailTest('custom bitmap drawing keeps the existing bounds anchor for actual Menorah frames',
+ f=>checkCustomDraw(f,17,18,0,0,[-1,0]));

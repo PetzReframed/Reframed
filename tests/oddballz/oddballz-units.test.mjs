@@ -13,6 +13,7 @@ import {initializeOddballzCatSound,playOddballzCatSound} from '../../web/oddball
 import {createOddballzEgg,openOddballzFunnel} from '../../web/oddballz/egg.js';
 import {createOddballzCat,ODDBALLZ_STATE,tickOddballzCat} from '../../web/oddballz/states.js';
 import {createOddballzWorld} from '../../web/oddballz/world.js';
+import {attachOddballzCatTarget,detachOddballzCatTarget} from '../../web/oddballz/cat-attachment.js';
 
 test('a view reads the world, passes on the words a creature writes, and holds only what its unit owns',()=>{
  const world={held:0,grabWait:0,lightsOn:true,cat:{name:'first'},shell:{x:[0]},updates:7};
@@ -185,6 +186,25 @@ test('with several out, a toy concerns the creature that has it, else the neares
  assert.equal(oddballzUnitOf(world,second.cat),second);assert.equal(oddballzUnitOf(world,{type:8}),first);
 });
 
+test('an eye attached to a creature stays with it until release even when two loose eyes would exchange',()=>{
+ const units=[100,500].map(x=>{
+  const cat=createOddballzCat();cat.middle={x,y:120};cat.sm.state=21;
+  const eye={type:12,holder:null,sm:{state:3},middle:{x:600-x,y:120},rect:{left:590-x,top:110,right:610-x,bottom:130},eyeCat:cat};
+  cat.eyes=[eye];return {cat,resolveSprite:type=>type===12?cat.eyes[0]:null};
+ });
+ const [first,second]=units,world={allUnits:units};
+ for(const unit of units)unit.units=units;
+ const eyes=units.map(({cat})=>cat.eyes[0]),owners=()=>eyes.map(eye=>eye.eyeCat);
+ // 10c0:38da attaches at the mouth without setting the physical holder.
+ attachOddballzCatTarget(second,12,7);
+ assert.equal(eyes[1].holder,null);assert.equal(eyes[1].field5f,1);
+ exchangeOddballzLooseEyes(world);
+ assert.equal(owners()[0],first.cat);assert.equal(owners()[1],second.cat);
+ detachOddballzCatTarget(second);assert.equal(eyes[1].field5f,0);
+ exchangeOddballzLooseEyes(world);
+ assert.equal(owners()[0],second.cat);assert.equal(owners()[1],first.cat);
+});
+
 test('a unit looks up its own creature, egg, points and eyes; two creatures exchange loose eyes of one side when each eye is nearer the other',()=>{
  const shelf={type:1},limbo={type:3},stagePoint={type:6},meeting={type:7};
  // An eye in its socket: state 1, held by the limbo. Loose: another state, on the stage (no holder).
@@ -282,7 +302,7 @@ test('a funnel that two things fall into stays open until the last of them has l
  openOddballzFunnel(w,0,w.egg);assert.deepEqual(state(),[1,1]);
  other.cat.sm.state=5;
  openOddballzFunnel(w,0,w.egg);assert.deepEqual(state(),[0,0]);
- // A close that names nobody (the shelf moved, a Grub landed) is the original's, whatever else falls.
+ // Moving the Shelf requests a close directly, even while something is falling.
  openOddballzFunnel(w,1);w.crate.funnelBusy=1;other.egg.falling=1;
  openOddballzFunnel(w,0);assert.deepEqual(state(),[0,0]);
 });

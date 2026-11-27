@@ -992,6 +992,34 @@ has not been measured. The savings in the presenters, the pose worker and the mo
   colours, with no gameplay requests, automatic frames, display leases or stopped timers. Its warm-frame median is
   79.9 ms against 81.35 ms in the preceding profile, a difference within the run variation that establishes no
   frame-rate improvement; sampled self time in the copy routine falls from 98 to 25 ms.
+- **Adoption dialog glyph blending.** The pledge and birth-dialog font renderer blends its black
+  antialiased glyph mask into the owned canvas RGBA or DIB BGR bytes. Its 15-pixel accented-text
+  fixture eliminates 30 temporary RGB arrays on a DIB. On a canvas it eliminates 45 arrays and 15
+  typed-array views. The fixture checks every backing byte against the custom text-target path,
+  including untouched scanline padding, alpha channels and clipped accent rows. Native display
+  readback covers the control and four extra rows for first-line accents. For the fixture's
+  104×44 control, that is at most 19,968 RGBA bytes each way before clipping at the display edge.
+- **Display brush fills.** On a native canvas, FillRect clips the brush to the window after subtracting
+  the DC origin, then reads and uploads just those pixels. A visible 8×8 rectangle on a 640×480
+  display now transfers 256 RGBA bytes each way, down from 1,228,800 each way. The display copy
+  fixture compares each filled row against the full-image custom-writer path and checks the upload
+  coordinates and paint notification. The Profile Family Tree's horizontal and vertical LineTo
+  strokes similarly read and upload their bounding box, including the wide pen caps. The fixture's
+  widest clipped three-pixel stroke transfers 87×3×4 = 1,044 bytes each way on the same display.
+  Each of the three pen widths is checked in both directions against full-image output.
+  DrawTextA passes its origin-adjusted clipping rectangle to the same native display readback.
+  An 8×8 visible label likewise transfers 256 bytes each way, with byte parity against the
+  full-image path for centered glyphs over both transparent and opaque backgrounds.
+  These counts measure transfer size rather than browser frame time.
+- **Padded bitmap readback.** For 24-bit GetDIBits exports with matching storage order and
+  row stride, one bulk copy transfers the requested rows into the private output before clearing its
+  padding. A 26-line partial export from a 63-pixel-wide bitmap takes one source view instead of 26.
+  The regression checks top-down and bottom-up bitmaps with nonzero source padding, and a sentinel
+  after the exported bytes.
+- **Indexed bitmap readback.** When GetDIBits exports a one-bit or eight-bit bitmap as 24-bit BGR, the
+  browser adapter copies the three colour channels directly from the palette. Exporting 30 scanlines of
+  a 63-pixel-wide bitmap creates zero three-byte views, down from 1,890. The fixture compares the bytes with
+  a delegated pixel writer, including row padding and the untouched output tail.
 - **Packed 24-bit scanlines.** Adoption bitmap import and postcard readback copy packed 24-bit scanlines as one
   range when the source and destination have the same row order and independent storage. Padded rows and reversed
   row order keep their row-wise handling. The browser surface suite and a 60-case Windows GDI readback comparison

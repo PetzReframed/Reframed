@@ -242,10 +242,12 @@ test('a PCM WAV packs and rebuilds byte for byte',()=>{
  assert.deepEqual(packBrowserSound(wide.subarray(3,3+file.length)),packed);assert.deepEqual(unpackBrowserSound(inner.subarray(1,1+packed.length)),file);
 });
 test('a stream another encoder wrote takes the same place in a package',()=>{
- const {coefs,x}=lpc2(),file=wav({data:x.flatMap(v=>u16(v&65535))}),{recipe}=browserSoundFlacPack(file);
+ const {coefs,x}=lpc2(),file=wav({data:x.flatMap(v=>u16(v&65535))});
  const flac=stream({samples:192,rate:22050},[frame({size:1,rate:6},w=>lpc(w,x,coefs,12,10,16,0,[3,0,5,2]))]);
- assert.deepEqual(browserSoundFlacUnpack({recipe,flac}),file);
- assert.deepEqual(unpackBrowserSound(writeBrowserSoundFlacPackage({recipe,flac})),file);
+ const made=browserSoundFlacPack(file,flac);
+ assert.equal(made.flac,flac);
+ assert.deepEqual(browserSoundFlacUnpack(made),file);
+ assert.deepEqual(unpackBrowserSound(writeBrowserSoundFlacPackage(made)),file);
 });
 test('what is not plain PCM is not packed',()=>{
  const data=pcm(100,1,16);

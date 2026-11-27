@@ -1,4 +1,4 @@
-"""Authored test input for numeric Windows resource lookups."""
+"""Authored test input for Windows resource lookups."""
 import struct
 from hashlib import sha256
 
@@ -17,24 +17,36 @@ def resource_pe(resources):
 
     def directory(ids):
         at = reserve(16 + 8 * len(ids))
-        struct.pack_into("<H", section, at + 14, len(ids))
+        named = sum(isinstance(ident, str) for ident in ids)
+        struct.pack_into("<HH", section, at + 12, named, len(ids) - named)
         return at
 
     def entry(table, index, ident, child, *, is_directory=False):
+        if isinstance(ident, str):
+            encoded = ident.encode("utf-16-le")
+            at = reserve(2 + len(encoded))
+            struct.pack_into("<H", section, at, len(encoded) // 2)
+            section[at + 2:at + 2 + len(encoded)] = encoded
+            ident = at | 0x80000000
         struct.pack_into("<II", section, table + 16 + 8 * index, ident, child | (0x80000000 if is_directory else 0))
 
+    def identifier_order(ident):
+        return (isinstance(ident, int), ident)
+
     keys = list(resources)
-    kinds = sorted({kind for kind, _ in keys})
+    kinds = sorted({kind for kind, _ in keys}, key=identifier_order)
     root = directory(kinds)
     by_kind = {}
     languages = {}
     leaves = {}
     for i, kind in enumerate(kinds):
-        names = sorted(n for k, n in keys if k == kind)
+        names = [n for k, n in keys if k == kind]
         by_kind[kind] = directory(names)
         entry(root, i, kind, by_kind[kind], is_directory=True)
     for kind in kinds:
-        for j, key in enumerate(sorted(key for key in keys if key[0] == kind)):
+        names = sorted((n for k, n in keys if k == kind), key=identifier_order)
+        for j, name in enumerate(names):
+            key = (kind, name)
             languages[key] = directory([1033])
             entry(by_kind[kind], j, key[1], languages[key], is_directory=True)
     for key, language in languages.items():

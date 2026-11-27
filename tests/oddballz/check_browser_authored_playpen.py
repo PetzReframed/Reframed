@@ -141,6 +141,38 @@ def exercise(page, origin):
     one_update(page)
 
     check_alder_hatch(page)
+    # Use the newborn's painted bounds for a real right-button pickup. Its
+    # first active pointer update follows the emergence cue.
+    newborn = page.evaluate(LOOK)
+    left, top, right, bottom = map(int, newborn['creature'].split(','))
+    width, height = newborn['size']
+    hand = ((max(0, left) + min(width - 1, right)) // 2,
+            (max(0, top) + min(height - 1, bottom)) // 2)
+    assert 0 <= hand[0] < width and 0 <= hand[1] < height, newborn
+    page.mouse.move(*playpen_client_point(newborn, *hand))
+    page.mouse.down(button='right')
+    one_update(page)
+    lifted = page.evaluate(LOOK)
+    assert lifted['states'].endswith(',35') and lifted['egg'] == 'AA', lifted
+    # Move horizontally toward the half of the canvas with more room. The
+    # dangling pose can change its vertical bounds independently of the hand.
+    dx = 48 if hand[0] < width // 2 else -48
+    page.mouse.move(*playpen_client_point(lifted, hand[0] + dx, hand[1]))
+    one_update(page)
+    carried = page.evaluate(DATA)
+    assert carried['states'].endswith(',35') and carried['creatures'] == 'AA:' + carried['creature'], carried
+    assert carried['out'] == '1/0:AA', carried
+    carried_left = int(carried['creature'].split(',')[0])
+    lift_left = int(lifted['creature'].split(',')[0])
+    assert (carried_left - lift_left) * dx > 0, (lifted, carried)
+    page.mouse.up(button='right')
+    # The shell keeps the previous button sample for one native update.
+    one_update(page)
+    one_update(page)
+    released = page.evaluate(DATA)
+    assert not released['states'].endswith(',35'), released
+    assert released['creature'] and released['creatures'] == 'AA:' + released['creature'], released
+    assert released['out'] == '1/0:AA', released
     end = page.evaluate(LOOK)
     assert (end['rect'], end['size'], end['shelf']) == (look['rect'], look['size'], look['shelf']), end
     assert not errors, errors
@@ -431,7 +463,7 @@ def main():
             browser.close()
     result = {'authoredEggAgingInIndexedDB': 'passed'} if args.egg_aging else {
         'authoredEggDragAndReturn': 'passed', 'authoredTwoButtonHandoff': 'passed', 'authoredAlderHatch': 'passed',
-        'authoredEggThrowAndCatch': 'passed', 'authoredTouchHatch': 'passed', 'authoredTouchCaptureLoss': 'passed',
+        'authoredNewbornPickup': 'passed', 'authoredEggThrowAndCatch': 'passed', 'authoredTouchHatch': 'passed', 'authoredTouchCaptureLoss': 'passed',
     }
     print(json.dumps(result))
 

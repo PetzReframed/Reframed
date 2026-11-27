@@ -1,0 +1,1340 @@
+from base64 import b64decode
+from hashlib import sha256
+from html.parser import HTMLParser
+import json
+from pathlib import Path
+import struct
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
+import zlib
+
+from server.petz.assets import AssetError, PeFile
+from server.petz.scp import Action, Instruction, Script
+from tools.babyz.entry_animation import held_motion_prefix
+from tests.petz.fixtures.resource_pe import resource_pe
+from tests.shared.scp_fixture import DONE, END, SEQUENCE, START, TO_START, descriptors, fixture as script_fixture
+from tools.babyz.base_pose import decode_animation_group, decode_baby_animation_group, decode_base_pose
+from tools.babyz.milk_materials import resting_milk_points
+from tools.babyz.nursery_inventory import bookshelf_inventory, nursery_inventory
+from tools.babyz.nursery_picture import frame_photo
+from tools.babyz.nursery_browser import (global_prop_audio, held_audio, movable_toy_view, matching_saved_appearance, saved_baby_identity,
+                                        saved_baby_portrait, saved_body_parts, saved_toy_placements, window_audio, write_browser_preview)
+from tools.babyz.nursery_preview import centering_offset, draw_red_picture_frame, draw_resting_toys, write_preview
+from tools.babyz.rename_save import rename_saved_baby
+from tools.babyz.pose_preview import entry_center_overlay, entry_point, entry_pose_view, entry_trig, gaze_target_offset, moved_pose_balls
+from tools.babyz.pose_lines import PoseLine, base_polygons, room_shapes
+from tools.babyz.pose_tears import attached_position
+
+
+def backdrop() -> bytes:
+    # Each three-pixel row ends with one padding byte. The file stores the bottom row first.
+    rows = bytes([1, 0, 1, 0xff, 0, 1, 0, 0xff])
+    palette = bytes.fromhex("33221100 66554400")
+    dib = struct.pack("<IiiHHIIiiII", 40, 3, 2, 1, 8, 0, len(rows), 0, 0, 2, 0)
+    start = 14 + len(dib) + len(palette)
+    return struct.pack("<2sIHHI", b"BM", start + len(rows), 0, 0, start) + dib + palette + rows
+
+
+def pcm_clip(pair: bytes) -> bytes:
+    fmt = struct.pack("<HHIIHH", 1, 1, 8000, 8000, 1, 8)
+    body = b"WAVEfmt " + struct.pack("<I", len(fmt)) + fmt + b"data" + struct.pack("<I", len(pair)) + pair
+    return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
+class NurseryInventoryTests(unittest.TestCase):
+    def test_bookshelf_recovers_saved_names_and_filters_each_module_category(self):
+        directory = self.root / "Resource/Toyz"
+        directory.mkdir()
+        def toy(name, flags):
+            records = [struct.pack("<64sII", b"authored", 1000 + i, mask) for i, mask in enumerate(flags)]
+            data = struct.pack("<I", len(records)) + b"".join(records)
+            (directory / name).write_bytes(resource_pe({(10, 1003): data})[0])
+        toy("Alphabet.toy", [0x80, 0x10080])
+        toy("Ball.toy", [0x80])
+        (directory / "Custom.toy").write_bytes(resource_pe({("TXT", "LABEL"): b"custom"})[0])
+        key = self.root / "Resource/Keys/Toy Closet's NameInfo.lkv"
+        key.parent.mkdir()
+        def saved(name):
+            return (b"\\Resource\\Toyz\\" + name + b"\0").ljust(260, b"\xa5")
+        key.write_bytes(saved(b"Ball.toy") + saved(b"alphabet.toy") + saved(b"Alphabet.toy"))
+        self.assertEqual(bookshelf_inventory(self.root), {
+            "savedFilePresent": True,
+            "savedModulePaths": [r"\Resource\Toyz\Ball.toy", r"\Resource\Toyz\alphabet.toy", r"\Resource\Toyz\Alphabet.toy"],
+            "nurseryCategoryCandidates": [{"module": r"\Resource\Toyz\Alphabet.toy", "loadInfoIndex": 1,
+                                          "flags": 0x10080, "matchingSavedRows": [2]}],
+            "modulesWithoutDefaultLoadInfo": [r"\Resource\Toyz\Custom.toy"],
+        })
+        key.write_bytes(b"x" * 260)
+        with self.assertRaisesRegex(AssetError, "Unterminated"):
+            bookshelf_inventory(self.root)
+        key.write_bytes(b"x" * 259)
+        with self.assertRaisesRegex(AssetError, "Incomplete"):
+            bookshelf_inventory(self.root)
+
+    def test_bookshelf_rebuild_interleaves_new_entries_in_native_catalogue_order(self):
+        (self.root / "Resource/Toyz").mkdir()
+        key = self.root / "Resource/Keys/Toy Closet's NameInfo.lkv"
+        key.parent.mkdir()
+        saved = ["B", "unrelated", "A", "C", "new"]
+        key.write_bytes(b"".join(path.encode().ljust(260, b"\0") for path in saved))
+        catalogue = self.root / "catalogue.bin"
+        def descriptor(module, load_id=0, flags=0x10000):
+            record = bytearray(0x538)
+            struct.pack_into("<h", record, 0, load_id)
+            record[0x202:0x306] = module.encode().ljust(260, b"\0")
+            struct.pack_into("<I", record, 0x314, flags)
+            return record
+        catalogue.write_bytes(b"".join([
+            descriptor("C"), descriptor("New", 14999), descriptor("A"), descriptor("B"),
+            descriptor("New", -1, 0x10001), descriptor("excluded ID", 15000),
+            descriptor("excluded flag", flags=0x1010000), descriptor("other category", flags=1),
+        ]))
+        report = bookshelf_inventory(self.root, catalogue)["catalogueRebuild"]
+        self.assertEqual([(row["catalogueIndex"], row["module"], row["newMarker"]) for row in report["slots"]],
+                         [(0, "C", False), (2, "A", False), (1, "New", True), (4, "New", False), (3, "B", False)])
+        self.assertEqual(report["updatedSavedModulePaths"], saved + ["New", "New"])
+        self.assertEqual(bookshelf_inventory(self.root)["savedModulePaths"], saved)
+        catalogue.write_bytes(b"\0")
+        with self.assertRaisesRegex(AssetError, "Incomplete bookshelf catalogue"):
+            bookshelf_inventory(self.root, catalogue)
+
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        (self.root / "Babyz.exe").write_bytes(b"authored executable fingerprint input")
+        self.module = self.root / "Resource/Area/Nursery.env"
+        self.module.parent.mkdir(parents=True)
+
+    def test_saved_baby_header_selects_name_and_child_without_reading_the_body(self):
+        path = self.root / "sample.baby"
+        header = bytearray(0x435)
+        header[2:7] = b"Ev\xe9<&"
+        struct.pack_into("<I", header, 0x318, 0x0acb0002)
+        header[0x31e:0x320] = b"\xff\xfe"
+        struct.pack_into("<i", header, 0x431, 3)
+        struct.pack_into("<H", header, 0x31c, sum(header) & 0xffff)
+        original = header + b"preserved unknown body"
+        path.write_bytes(original)
+        self.assertEqual(saved_baby_identity(path), ("Evé<&", 3))
+        self.assertEqual(path.read_bytes(), original)
+        header[0x431] = 2
+        path.write_bytes(header)
+        with self.assertRaisesRegex(AssetError, "checksum"):
+            saved_baby_identity(path)
+        path.write_bytes(header[:-1])
+        with self.assertRaisesRegex(AssetError, "header"):
+            saved_baby_identity(path)
+
+    def test_renamed_save_preserves_body_portraits_and_unknown_header_bytes(self):
+        header = bytearray([0xa7] * 0x435)
+        header[2:7] = b"Baby\0"
+        body = b"pfmagic1\0Baby\0unknown pfmagic2\0 inside a body field"
+        struct.pack_into("<IHH", header, 0x318, 0x0acb0002, 0, sum(body) & 0xffff)
+        struct.pack_into("<i", header, 0x431, 3)
+        struct.pack_into("<H", header, 0x31c, sum(header) & 0xffff)
+        dib = backdrop()[14:]
+        portrait = struct.pack("<I", len(dib)) + dib
+        original = bytes(header) + body + b"pfmagic2\0" + portrait * 2
+        source, output = self.root / "Baby.baby", self.root / "export.baby"
+        source.write_bytes(original)
+        for name in ("Al", "Renée", "a" * 255):
+            rename_saved_baby(source, output, name)
+            changed = output.read_bytes()
+            self.assertEqual(saved_baby_identity(output), (name, 3))
+            self.assertEqual(saved_body_parts(changed), (body, dib))
+            self.assertEqual(changed[:2], original[:2])
+            self.assertEqual(changed[3 + len(name):0x31c], original[3 + len(name):0x31c])
+            self.assertEqual(changed[0x31e:], original[0x31e:])
+            with self.assertRaises(FileExistsError):
+                rename_saved_baby(source, output, "New")
+            self.assertEqual(output.read_bytes(), changed)
+            output.unlink()
+        for invalid in ("", "a\0b", "b" * 256, "猫"):
+            with self.assertRaises(AssetError):
+                rename_saved_baby(source, output, invalid)
+            self.assertFalse(output.exists())
+        self.assertEqual(source.read_bytes(), original)
+        for offset in (0x431, 0x435 + 10, len(original) - len(dib) - 4):
+            corrupt = bytearray(original)
+            corrupt[offset] ^= 1
+            source.write_bytes(corrupt)
+            with self.assertRaises(AssetError):
+                rename_saved_baby(source, output, "New")
+            self.assertFalse(output.exists())
+
+    def test_saved_baby_portrait_verifies_body_sum_and_sized_dib_trailer(self):
+        header = bytearray(0x435)
+        body = b"pfmagic1\0authored pfmagic2\0 inside a field" + b"\xff" * 300
+        struct.pack_into("<H", header, 0x31e, sum(body) & 0xffff)
+        dib = backdrop()[14:]
+        picture = struct.pack("<I", len(dib)) + dib
+        one = bytes(header) + body + b"pfmagic2\0" + picture
+        parsed_body, first_dib = saved_body_parts(one)
+        self.assertEqual(parsed_body, body)
+        portrait = saved_baby_portrait(first_dib)
+        self.assertEqual(portrait[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(struct.unpack_from(">II", portrait, 16), (3, 2))
+        self.assertEqual(saved_body_parts(one + picture), (body, first_dib))
+        self.assertEqual(saved_body_parts(one.replace(b"authored", b"damaged!")), (b"", b""))
+        self.assertEqual(saved_body_parts(one[:-1]), (b"", b""))
+        self.assertEqual(saved_body_parts(one + picture[:-1]), (b"", b""))
+
+    def test_inventory_and_backdrop_decode(self):
+        backup = self.root / "Babyz_petzabackup.exe"
+        backup.write_bytes(b"another build")
+        payload = backdrop()
+        image, _ = resource_pe({("BMP", "NURSERY"): payload, (10, 1003): b"room metadata"})
+        self.module.write_bytes(image)
+        report = nursery_inventory(self.root)
+        self.assertEqual(report["executables"][backup.name]["sha256"], sha256(backup.read_bytes()).hexdigest())
+        room = report["room"]
+        self.assertEqual(room["sha256"], sha256(image).hexdigest())
+        record, metadata = room["resources"]
+        self.assertEqual((record["type"], record["name"], record["language"]), ("BMP", "NURSERY", "1033"))
+        self.assertEqual((metadata["type"], metadata["name"]), ("10", "1003"))
+        self.assertEqual(image[record["offset"]:record["offset"] + record["bytes"]], payload)
+        self.assertEqual(record["sha256"], sha256(payload).hexdigest())
+        self.assertEqual(record["backdrop"], {
+            "width": 3, "height": 2, "paletteEntries": 2,
+            "paletteRgbSha256": sha256(bytes.fromhex("112233 445566")).hexdigest(),
+            "topDownIndicesSha256": sha256(bytes([0, 1, 0, 1, 0, 1])).hexdigest(),
+        })
+
+    def test_prop_sound_slots_keep_duplicates_and_decode_room_ima(self):
+        fmt = struct.pack("<HHIIHHHH", 17, 1, 22050, 36750, 5, 4, 2, 3)
+        chunks = b"fmt " + struct.pack("<I", len(fmt)) + fmt + b"fact" + struct.pack("<II", 4, 3)
+        # Predictor 10, step index 0, nibbles 1 and 1 produce samples 10, 11, 12.
+        chunks += b"data" + struct.pack("<IhBBBB", 5, 10, 0, 0, 0x11, 0)
+        wav = b"RIFF" + struct.pack("<I", 4 + len(chunks)) + b"WAVE" + chunks
+        path = r"Sounds\Chime.wav"
+        sound_list = "\r\n".join(("Sounds root path=.", path, "none.wav", path, "")).encode("ascii")
+        windows = ("Sounds root path=.\n" + "open.wav\n" * 4 + "close.wav\n" * 3).encode("ascii")
+        self.module.write_bytes(resource_pe({
+            ("BMP", "NURSERY"): backdrop(), ("WAV", "CHIME"): wav, ("TXT", "SOUNDS_AREA_NURSERY_CRIB"): sound_list,
+            ("TXT", "SOUNDS_AREA_NURSERY_WINDOW"): windows,
+        })[0])
+        records = nursery_inventory(self.root, prop_sounds=True)["room"]["resources"]
+        assets = {(r["type"], r["name"]): r for r in records}
+        listing = assets["TXT", "SOUNDS_AREA_NURSERY_CRIB"]
+        self.assertEqual(listing["soundRoot"], ".")
+        self.assertEqual(listing["soundSlots"], [{"index": 0, "path": path, "roomWave": "CHIME"},
+                                                {"index": 1, "path": "none.wav", "roomWave": None},
+                                                {"index": 2, "path": path, "roomWave": "CHIME"}])
+        window = assets["TXT", "SOUNDS_AREA_NURSERY_WINDOW"]
+        self.assertEqual(window["foleySlots"], {"open": [0, 1, 2, 3], "close": [4, 5, 6]})
+        for action, slots in window["foleySlots"].items():
+            self.assertEqual({window["soundSlots"][slot]["path"] for slot in slots}, {action + ".wav"})
+        # Standard mono PCM RIFF with the three authored 16-bit samples.
+        pcm_fmt = struct.pack("<HHIIHH", 1, 1, 22050, 44100, 2, 16)
+        pcm = b"RIFF" + struct.pack("<I", 42) + b"WAVEfmt " + struct.pack("<I", 16) + pcm_fmt
+        pcm += b"data" + struct.pack("<I3h", 6, 10, 11, 12)
+        self.assertEqual(assets["WAV", "CHIME"]["audio"], {
+            "codec": 17, "channels": 1, "sampleRate": 22050, "sampleCount": 3, "duration": 3 / 22050,
+            "warnings": [], "decodedWaveSha256": sha256(pcm).hexdigest(),
+        })
+
+    def test_window_change_embeds_open_and_close_foley_with_silent_slots(self):
+        opened, closed = pcm_clip(b"\x80\x90"), pcm_clip(b"\x90\x80")
+        rows = ["Sounds root path=.", "a.wav", "b.wav", "missing.wav", "a.wav", "b.wav", "a.wav", "b.wav"]
+        self.module.write_bytes(resource_pe({
+            ("BMP", "NURSERY"): backdrop(), ("TXT", "SOUNDS_AREA_NURSERY_WINDOW"): "\r\n".join(rows).encode(),
+            ("WAV", "A"): opened, ("WAV", "B"): closed,
+        })[0])
+        bank = window_audio(PeFile(self.module))
+        self.assertEqual(bank["open"], [0, 1, None, 0])
+        self.assertEqual(bank["close"], [1, 0, 1])
+        self.assertEqual([b64decode(uri.removeprefix("data:audio/wav;base64,")) for uri in bank["clips"]],
+                         [opened, closed])
+
+    def test_mobile_foley_reads_global_slots_from_separate_sound_library(self):
+        first, second = pcm_clip(bytes([10, 20])), pcm_clip(bytes([20, 10]))
+        rows = ["Sounds root path=."] + ["unused.wav"] * 63 + ["a.wav", "sub/B.wav", "missing.wav", "a.wav"]
+        rows[43:46] = ["sub/B.wav", "missing.wav", "a.wav"]  # First line is the root, followed by slots 42–44 here.
+        rows[30:33] = ["a.wav", "sub/B.wav", "missing.wav"]
+        rows[27:29] = ["sub/B.wav", "a.wav"]
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe({
+            ("TXT", "SOUNDS_GLOBAL"): "\r\n".join(rows).encode(), ("WAV", "A"): second,
+        })[0])
+        self.assertEqual(global_prop_audio(self.root, "1033", mobile=True, movable_toys=True), {})
+        (self.root / "Resource/BabyzSnd.dll").write_bytes(resource_pe({
+            ("WAV", "A"): first, ("WAV", "B"): second,
+        })[0])
+        bank = global_prop_audio(self.root, "1033", mobile=True, movable_toys=True)
+        self.assertEqual(bank["spin"], [0, 1, None, 0])
+        self.assertEqual(bank["intercomPickup"], [1, None, 0])
+        self.assertEqual(bank["intercomDrop"], [0, 1, None])
+        self.assertEqual(bank["starBallPickup"], [1, 0])
+        self.assertEqual([b64decode(uri.removeprefix("data:audio/wav;base64,")) for uri in bank["clips"]],
+                         [first, second])
+        intercom = global_prop_audio(self.root, "1033", mobile=False, movable_toys=True)
+        self.assertNotIn("spin", intercom)
+        self.assertEqual(intercom["intercomPickup"], [0, None, 1])
+        self.assertEqual(intercom["intercomDrop"], [1, 0, None])
+
+    def test_held_cue_24_resolves_fifteen_room_slots_in_second_sound_library(self):
+        clip = pcm_clip(bytes([10, 20]))
+        rows = ["Sounds root path=."] + ["unused.wav"] * 240 + ["sub/diaper.wav"] * 14 + ["absent.wav"]
+        rows.extend(["squish.wav", "missing.wav", "squish.wav", "diaper.wav"])
+        self.module.write_bytes(resource_pe({("TXT", "SOUNDS_AREA_NURSERY"): "\r\n".join(rows).encode()})[0])
+        squish = pcm_clip(bytes([40, 80]))
+        (self.root / "Resource/Babyz2Snd.dll").write_bytes(resource_pe({
+            ("WAV", "DIAPER"): clip, ("WAV", "SQUISH"): squish})[0])
+        room = PeFile(self.module)
+        bank = held_audio(self.root, room, room.resources[0].language)
+        self.assertEqual(bank["diaper"], [0] * 14 + [None])
+        self.assertEqual(bank["squish"], [1, None, 1, 0])
+        self.assertEqual(b64decode(bank["clips"][1].split(",", 1)[1]), squish)
+        self.assertEqual(b64decode(bank["clips"][0].split(",", 1)[1]), clip)
+
+    def test_held_scuffle_block_runs_at_next_frame_and_resolves_child_sound_slots(self):
+        ops = [("frame", (20,)), ("startBlockChance1", (50,)), ("soundPlay4", (2445, 2446, 2447, 2448)),
+               ("endBlock0", ()), ("startBlockElse0", ()), ("soundPlay3", (2449, 2450, 2451)),
+               ("endBlock0", ()), ("cueCode1", (24,)), ("sequence2", (21, 22))]
+        script = Script(0, 0, tuple(Instruction(i, None, name, args) for i, (name, args) in enumerate(ops)))
+        source = SimpleNamespace(actions={54: Action(54, 2, 6, (), (0,))}, scripts={0: script})
+        self.assertEqual(held_motion_prefix(54, [("BABY", source)]),
+                         ([(20, 0, False), (21, 1 << 24, True), (22, 0, False)], False))
+        bank_rows = ["Sounds root path=."] + ["unused.wav"] * 2445 + ["a.wav"] * 4 + ["b.wav"] * 3
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe({
+            ("TXT", "SHSND"): "\r\n".join(bank_rows).encode()})[0])
+        (self.root / "Resource/Babyz2Snd.dll").write_bytes(resource_pe({
+            ("WAV", "A"): pcm_clip(bytes([1, 2])), ("WAV", "B"): pcm_clip(bytes([3, 4]))})[0])
+        self.module.write_bytes(resource_pe({("BMP", "NURSERY"): backdrop()})[0])
+        room = PeFile(self.module)
+        scuffle = held_audio(self.root, room, room.resources[0].language, 2)["scuffle"]
+        self.assertEqual(scuffle["first"], [0] * 4)
+        self.assertEqual(scuffle["otherwise"], [1] * 3)
+
+    def test_missing_backdrop_is_reported(self):
+        image, _ = resource_pe({("BMP", "ICON_NURSERY"): backdrop()})
+        self.module.write_bytes(image)
+        with self.assertRaisesRegex(AssetError, "no BMP/NURSERY"):
+            nursery_inventory(self.root)
+
+    def test_local_backdrop_preview_has_top_down_rgb_rows(self):
+        image, _ = resource_pe({("BMP", "NURSERY"): backdrop()})
+        self.module.write_bytes(image)
+        output = self.root / "preview.png"
+        write_preview(self.root, output)
+        png = output.read_bytes()
+        self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(png[12:16], b"IHDR")
+        self.assertEqual(struct.unpack_from(">IIBBBBB", png, 16), (3, 2, 8, 2, 0, 0, 0))
+        idat_size, = struct.unpack_from(">I", png, 33)
+        self.assertEqual(png[37:41], b"IDAT")
+        self.assertEqual(zlib.decompress(png[41:41 + idat_size]), bytes.fromhex(
+            "00 112233 445566 112233  00 445566 112233 445566"
+        ))
+        with self.assertRaises(FileExistsError):
+            write_preview(self.root, self.module)
+        self.assertEqual(self.module.read_bytes(), image)
+
+    def test_crib_front_composes_at_its_frame_bounds_with_index_253_masked(self):
+        # The top row of the selected frame retains the backdrop at x=1 and changes x=2.
+        header = struct.pack("<I4H", 101, 2, 2, 2, 0)
+        for name, offset in ((b"Other", 0), (b"Front", 8)):
+            header += struct.pack("<4h8x16sII", 1, 0, 3, 2, name, 0, offset)
+        image, _ = resource_pe({
+            ("BMP", "NURSERY"): backdrop(), ("FLH", "NURSERY_CRIB"): header,
+            ("FLM", "NURSERY_CRIB"): bytes(8) + bytes([1, 0, 99, 99, 253, 1, 99, 99]),
+        })
+        self.module.write_bytes(image)
+        output = self.root / "crib.png"
+        write_preview(self.root, output, crib_front=True)
+        png = output.read_bytes()
+        idat_size, = struct.unpack_from(">I", png, 33)
+        self.assertEqual(zlib.decompress(png[41:41 + idat_size]), bytes.fromhex(
+            "00 112233 445566 445566  00 445566 445566 112233"
+        ))
+
+    def test_fresh_windows_crib_and_space_mobile_overlap_in_native_order(self):
+        resources = {("BMP", "NURSERY"): backdrop()}
+        for name, comment, pixels in (
+            ("NURSERY_SPACE_MOBILE", b"Normal", [253, 253, 0]),
+            ("NURSERY_CRIB", b"Front", [253, 1, 1]),
+            ("NURSERY_R_WIND", b"R_Wind_State0", [1, 0, 0]),
+            ("NURSERY_L_WIND", b"L_Wind_State0", [0, 1, 1]),
+        ):
+            header = struct.pack("<I4H", 101, 2, 3, 1, 0)
+            for label, offset in ((b"Other", 0), (comment, 4)):
+                header += struct.pack("<4h8x16sII", 0, 0, 3, 1, label, 0, offset)
+            resources["FLH", name] = header
+            resources["FLM", name] = bytes([0, 0, 0, 99, *pixels, 99])
+        self.module.write_bytes(resource_pe(resources)[0])
+        output = self.root / "fresh.png"
+        write_preview(self.root, output, startup_props=True)
+        png = output.read_bytes()
+        size, = struct.unpack_from(">I", png, 33)
+        self.assertEqual(zlib.decompress(png[41:41 + size]), bytes.fromhex(
+            "00 445566 445566 112233  00 445566 112233 445566"
+        ))
+
+    def test_browser_preview_embeds_both_window_states_and_masked_foreground(self):
+        resources = {("BMP", "NURSERY"): backdrop()}
+        for name, labels in [("NURSERY_L_WIND", ["L_Wind_State0", "L_Wind_State1"]),
+                             ("NURSERY_R_WIND", ["R_Wind_State0", "R_Wind_State1"]),
+                             ("NURSERY_CRIB", ["Front"]), ("NURSERY_SPACE_MOBILE", ["Normal", "Spin", "", "Unused"])]:
+            header = struct.pack("<I4H", 101, len(labels), 2, 1, 0)
+            for i, label in enumerate(labels):
+                flags = 4 if name == "NURSERY_SPACE_MOBILE" and i in (0, 2, 3) else 0
+                left = 1 if name == "NURSERY_SPACE_MOBILE" and i == 2 else 0
+                if name.endswith("_WIND"):
+                    left = i if name == "NURSERY_L_WIND" else 1 - i
+                header += struct.pack("<4h8x16sII", left, 0, left + 2, 1, label.encode(), flags, i * 4)
+            resources["FLH", name] = header
+            resources["FLM", name] = (bytes([253, 1, 99, 99, 0, 253, 99, 99]) * 2)[:4 * len(labels)]
+        self.module.write_bytes(resource_pe(resources)[0])
+        page = self.root / "nursery.html"
+        write_browser_preview(self.root, page)
+        nodes = []
+
+        class SceneParser(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                if tag in ("input", "img", "button"):
+                    nodes.append((tag, dict(attrs)))
+
+        SceneParser().feed(page.read_text(encoding="utf-8"))
+        self.assertEqual([tag for tag, _ in nodes], ["img", "input", "img", "img", "input", "img", "img",
+                                                    "img", "img", "img", "img", "button"])
+        self.assertEqual([attrs["aria-label"] for tag, attrs in nodes if tag == "input"], ["Left window", "Right window"])
+        for control, closed, opened in (nodes[1:4], nodes[4:7]):
+            self.assertNotEqual(closed[1]["style"], opened[1]["style"])
+            self.assertEqual(control[1]["style"], opened[1]["style"])
+        self.assertEqual([(attrs["data-mobile-frame"], "hidden" in attrs) for _, attrs in nodes
+                          if "data-mobile-frame" in attrs], [("normal", False), ("spin", True), ("spin", True)])
+        self.assertNotEqual(nodes[9][1]["style"], nodes[10][1]["style"])
+        self.assertEqual(nodes[-1][1]["aria-label"], "Spin the mobile")
+
+        def image_rows(index):
+            prefix, data = nodes[index][1]["src"].split(",", 1)
+            self.assertEqual(prefix, "data:image/png;base64")
+            png = b64decode(data)
+            length, = struct.unpack_from(">I", png, 33)
+            return zlib.decompress(png[41:41 + length])
+
+        self.assertEqual(image_rows(2), bytes.fromhex("00 00000000 445566ff"))
+        self.assertEqual(image_rows(3), bytes.fromhex("00 112233ff 00000000"))
+        self.assertEqual(image_rows(7), bytes.fromhex("00 00000000 445566ff"))
+        self.assertEqual(image_rows(8), image_rows(7))
+        settings = self.root / "windows.reg"
+        settings.write_text(
+            "Windows Registry Editor Version 5.00\n\n"
+            "[HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\PF.Magic\\Babyz\\1.00.00]\n"
+            "\"Area Nursery's Bi State Alpo L_Wind's State\"=hex:01,00,00,00\n"
+            "\"Area Nursery's Bi State Alpo R_Wind's State\"=hex:00,00,00,00\n"
+            "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Other Game]\n"
+            "\"Area Nursery's Bi State Alpo L_Wind's State\"=hex:00,00,00,00\n", encoding="utf-16")
+        imported_page = self.root / "imported.html"
+        write_browser_preview(self.root, imported_page, window_settings=settings)
+        nodes.clear()
+        SceneParser().feed(imported_page.read_text(encoding="utf-8"))
+        windows = [attrs for tag, attrs in nodes if tag == "input"]
+        self.assertEqual([(w["data-imported-window"], "checked" in w) for w in windows], [("1", True), ("0", False)])
+        exported = settings.read_text(encoding="utf-16")
+        missing_right = "\n".join(line for line in exported.splitlines() if "R_Wind" not in line)
+        settings.write_text(missing_right, encoding="utf-16")
+        partial_page = self.root / "partial.html"
+        write_browser_preview(self.root, partial_page, window_settings=settings)
+        nodes.clear()
+        SceneParser().feed(partial_page.read_text(encoding="utf-8"))
+        windows = [attrs for tag, attrs in nodes if tag == "input"]
+        self.assertEqual([(w["data-imported-window"], "checked" in w) for w in windows], [("1", True), ("missing", False)])
+        settings.write_text(exported + "\n" + exported.replace("01,00,00,00", "00,00,00,00"), encoding="utf-16")
+        with self.assertRaisesRegex(AssetError, "Conflicting Nursery L_Wind"):
+            write_browser_preview(self.root, self.root / "conflict.html", window_settings=settings)
+        settings.write_text(exported.replace("01,00,00,00", "02,00,00,00"), encoding="utf-16")
+        with self.assertRaisesRegex(AssetError, "Invalid Nursery L_Wind"):
+            write_browser_preview(self.root, self.root / "invalid.html", window_settings=settings)
+        with self.assertRaises(FileExistsError):
+            write_browser_preview(self.root, page)
+
+    def test_legacy_registry_export_reads_virtualized_window_values(self):
+        from tools.babyz.nursery_browser import saved_window_states
+        root = r"HKEY_CURRENT_USER\Software\Classes\VirtualStore\MACHINE\SOFTWARE"
+        key = r"PF.Magic\Babyz\1.00.00"
+        left = "\"Area Nursery's Bi State Alpo L_Wind's State\"=hex:01,00,00,00"
+        right = "\"Area Nursery's Bi State Alpo R_Wind's State\"=hex:00,00,00,00"
+        export = "\r\n".join((
+            "REGEDIT4", r"[HKEY_CURRENT_USER\Software\Unrelated]", '"Note"="caf\xe9"',
+            right.replace("00,00,00,00", "ff,ff,ff,ff"),
+            f"[{root}\\{key}]", left,
+            f"[{root}\\WOW6432Node\\{key}]", left, right,
+        )).encode("cp1252")
+        self.assertEqual(saved_window_states(export), {"NURSERY_L_WIND": True, "NURSERY_R_WIND": False})
+
+    def test_first_fill_draw_point_translates_signed_odd_height_rectangles(self):
+        # Same size and Nursery destination. SetDrawPoint truncates the old midpoint toward zero.
+        for rect, expected in [((0, 0, 38, 79), (230, 194, 268, 273)),
+                               ((-70, -90, -32, -11), (230, 193, 268, 272))]:
+            with self.subTest(rect=rect):
+                left, top, right, bottom = rect
+                frame = dict(left=left, top=top, right=right, bottom=bottom)
+                dx, dy = centering_offset(frame, (249, 233))
+                self.assertEqual((left + dx, top + dy, right + dx, bottom + dy), expected)
+
+    def test_first_fill_picture_uses_hanging_frame_center_and_paired_inset(self):
+        toy = self.root / "Resource/Toyz/Red Picture Frame.toy"
+        toy.parent.mkdir()
+        header = struct.pack("<I4H", 101, 10, 5, 4, 0)
+        for frame_index in range(9):
+            label = b"HangingA" if frame_index == 0 else b""
+            header += struct.pack("<4h8x16sII", 7, 9, 12, 13, label, 0, 0)
+        header += struct.pack("<4h8x16sII", 8, 10, 11, 12, b"HangingB", 0, 32)
+        frame = bytes([1, 1, 1, 1, 253, 99, 99, 99]) * 4
+        toy.write_bytes(resource_pe({("FLH", "PICT_R1"): header, ("FLM", "PICT_R1"): frame + bytes(8)})[0])
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe({("BMP", "PICTURE2"): backdrop()})[0])
+        indices = bytearray(7 * 4)
+        frame, inset = draw_red_picture_frame(self.root, indices, 7, 4, ["#112233", "#445566"], (3, 2))
+        self.assertEqual(frame, (1, 0, 5, 4))
+        self.assertEqual(inset, (2, 1, 3, 2))
+        self.assertEqual([list(indices[y:y + 7]) for y in range(0, len(indices), 7)], [
+            [0, 1, 1, 1, 1, 0, 0],
+            [0, 1, 0, 1, 0, 0, 0],
+            [0, 1, 1, 0, 1, 0, 0],
+            [0, 1, 1, 1, 1, 0, 0],
+        ])
+        record = bytearray(736)
+        path = rb"\Resource\Toyz\Red Picture Frame.toy"
+        record[:len(path)] = path
+        for rect in [(6, 4, 6, 4), (4, 2, 9, 6)]:
+            struct.pack_into("<4i", record, 0x210, *rect)
+            saved_rect = saved_toy_placements(record)["Red Picture Frame"][0].rect
+            pixels = bytearray(10 * 8)
+            hit, inset = draw_red_picture_frame(self.root, pixels, 10, 8, ["#112233", "#445566"], (3, 2),
+                                                saved_rect=saved_rect)
+            self.assertEqual(hit, (4, 2, 5, 4))
+            self.assertEqual(inset, (5, 3, 3, 2))
+            self.assertEqual(list(pixels[34:39]), [1, 0, 1, 0, 0])
+        for rect, expected in [((-3, -2, -3, -2), (0, 0)), ((8, 7, 13, 11), (5, 4)),
+                               ((2, 0, 10, 8), (4, 2))]:
+            with self.subTest(rect=rect):
+                pixels = bytearray(10 * 8)
+                hit, inset = draw_red_picture_frame(self.root, pixels, 10, 8, ["#112233", "#445566"], (3, 2),
+                                                    saved_rect=rect)
+                x, y = expected
+                self.assertEqual(hit, (x, y, 5, 4))
+                self.assertEqual(inset, (x + 1, y + 1, 3, 2))
+                start = (y + 1) * 10 + x
+                self.assertEqual(list(pixels[start:start + 5]), [1, 0, 1, 0, 0])
+
+    def test_playable_intercom_uses_powered_groups_and_first_fill_center(self):
+        labels = [(b"OffResting", 4), (b"OnDropped", 2), (b"", 4), (b"OnGrabbed", 6), (b"OnResting", 7)]
+        header = struct.pack("<I4H", 101, len(labels), 3, 1, 0)
+        for index, (label, flags) in enumerate(labels):
+            header += struct.pack("<4h8x16sII", 10 + index, 4, 13 + index, 5, label, flags, index * 4)
+        path = self.root / "Resource/Toyz/Intercom.toy"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(resource_pe({("FLH", "INTERCOM_X1"): header,
+                                      ("FLM", "INTERCOM_X1"): bytes([1, 0, 253, 0]) * len(labels)})[0])
+        group = ET.fromstring(movable_toy_view(self.root, 800, 600, ["#123456", "#abcdef"], "Intercom"))[0]
+        self.assertEqual(group.get("transform"), "translate(450 267)")
+        self.assertEqual([(image.get("data-toy-frame"), image.get("x"), image.get("display"))
+                          for image in group], [("OnResting", "14", None), ("OnGrabbed", "13", "none"),
+                                                ("OnDropped", "11", "none"), ("OnDropped", "12", "none")])
+        record = bytearray(736)
+        module_path = rb"\Resource\Toyz\Intercom.toy"
+        record[:len(module_path)] = module_path
+        struct.pack_into("<4i", record, 0x210, 101, 80, 169, 185)
+        placement = saved_toy_placements(record)["Intercom"][0]
+        restored = ET.fromstring(movable_toy_view(self.root, 800, 600, ["#123456", "#abcdef"],
+                                                  "Intercom", placement))[0]
+        self.assertEqual(restored.get("transform"), "translate(120 128)")
+        struct.pack_into("<4i", record, 0x210, 169, 80, 101, 185)
+        with self.assertRaisesRegex(AssetError, "Unsupported saved draw rectangle"):
+            movable_toy_view(self.root, 800, 600, ["#123456", "#abcdef"], "Intercom",
+                             saved_toy_placements(record)["Intercom"][0])
+        star_labels = [(b"UsedA", 6), (b"DroppedA", 6), (b"GrabbedA", 6), (b"RestingA", 6)]
+        header = struct.pack("<I4H", 101, len(star_labels), 3, 1, 0)
+        for index, (label, flags) in enumerate(star_labels):
+            header += struct.pack("<4h8x16sII", 10 + index, 4, 13 + index, 5, label, flags, index * 4)
+        (path.parent / "Rubber Star Ball.toy").write_bytes(resource_pe({
+            ("FLH", "BALL_S1"): header, ("FLM", "BALL_S1"): bytes([1, 0, 253, 0]) * len(star_labels)})[0])
+        ball = ET.fromstring(movable_toy_view(self.root, 800, 600, ["#123456", "#abcdef"], "Rubber Star Ball"))[0]
+        self.assertEqual(ball.get("id"), "star-ball")
+        self.assertEqual(ball.get("transform"), "translate(184 267)")
+        self.assertEqual([image.get("data-toy-frame") for image in ball], ["RestingA", "GrabbedA", "DroppedA"])
+        record = bytearray(736)
+        path = rb"\Resource\Toyz\Rubber Star Ball.toy"
+        record[:len(path)] = path
+        struct.pack_into("<i", record, 0x220 + 4 * 10, 33)
+        struct.pack_into("<i", record, 0x220 + 4 * 21, 50)
+        struct.pack_into("<i", record, 0x220 + 4 * 26, 96)
+        for rect, expected in [((101, 120, 101, 120), "translate(87 116)"),
+                               ((101, 120, 104, 121), "translate(88 116)"),
+                               ((101, 120, 108, 125), "translate(90 118)"),
+                               ((0, -9, 0, -9), "translate(-13 -4)"),
+                               ((799, 600, 802, 601), "translate(784 595)")]:
+            struct.pack_into("<4i", record, 0x210, *rect)
+            parsed = saved_toy_placements(bytes(736) + record)
+            ball = ET.fromstring(movable_toy_view(self.root, 800, 600, ["#123456", "#abcdef"],
+                                                  "Rubber Star Ball", parsed["Rubber Star Ball"][0]))[0]
+            self.assertEqual(ball.get("transform"), expected)
+            self.assertEqual(ball.get("data-placement"), ",".join(map(str, (*rect, 33, 96))))
+            self.assertEqual(ball.get("data-gravity"), "50")
+            self.assertEqual((ball.get("data-elasticity"), ball.get("data-friction")), ("96", "33"))
+        struct.pack_into("<i", record, 0x220 + 4 * 21, 25)
+        placement = saved_toy_placements(record)["Rubber Star Ball"][0]
+        ball = ET.fromstring(movable_toy_view(self.root, 800, 600, ["#123456", "#abcdef"],
+                                              "Rubber Star Ball", placement))[0]
+        self.assertEqual(ball.get("data-gravity"), "25")
+        self.assertEqual(ball.get("data-placement"), ",".join(map(str, (*rect, 33, 96, 25))))
+        struct.pack_into("<i", record, 0x220 + 4 * 22, -7)
+        placement = saved_toy_placements(record)["Rubber Star Ball"][0]
+        ball = ET.fromstring(movable_toy_view(self.root, 800, 600, ["#123456", "#abcdef"],
+                                              "Rubber Star Ball", placement))[0]
+        self.assertEqual(ball.get("data-floor-offset"), "-7")
+        self.assertEqual(ball.get("data-placement"), ",".join(map(str, (*rect, 33, 96, 25, -7))))
+        struct.pack_into("<i", record, 0x220 + 4 * 10, 150)
+        struct.pack_into("<i", record, 0x220 + 4 * 26, -20)
+        placement = saved_toy_placements(record)["Rubber Star Ball"][0]
+        ball = ET.fromstring(movable_toy_view(self.root, 800, 600, ["#123456", "#abcdef"],
+                                              "Rubber Star Ball", placement))[0]
+        self.assertEqual((ball.get("data-friction"), ball.get("data-elasticity")), ("150", "-20"))
+        with self.assertRaisesRegex(AssetError, "Incomplete"):
+            saved_toy_placements(record[:-1])
+        self.assertEqual(len(saved_toy_placements(record * 2)["Rubber Star Ball"]), 2)
+
+    def test_imported_room_only_exposes_toys_present_in_the_host_records(self):
+        self.module.write_bytes(resource_pe({("BMP", "NURSERY"): backdrop()})[0])
+        record = bytearray(736)
+        path = rb"\Resource\Toyz\Intercom.toy"
+        record[:len(path)] = path
+        host = self.root / "room.lkv"
+        struct.pack_into("<h", record, 0x20c, 42)
+        other = bytearray(record)
+        struct.pack_into("<h", other, 0x20c, 7)
+        host.write_bytes(record + other + record)
+        page = self.root / "saved-room.html"
+        with (patch("tools.babyz.nursery_browser.STARTUP_PROPS", ()),
+              patch("tools.babyz.nursery_browser.entry_center_overlay", return_value=""),
+              patch("tools.babyz.nursery_browser.entry_pose_view", return_value=""),
+              patch("tools.babyz.nursery_browser.movable_toy_view", return_value='<g id="intercom"/>') as render):
+            write_browser_preview(self.root, page, toy_placements=host)
+            host.write_bytes(record)
+            write_browser_preview(self.root, self.root / "single.html", toy_placements=host)
+            host.write_bytes(other)
+            write_browser_preview(self.root, self.root / "replacement.html", toy_placements=host)
+        self.assertEqual([(call.args[4], call.args[6]) for call in render.call_args_list],
+                         [("Intercom", "-42"), ("Intercom", "-7"), ("Intercom", "-42-2"),
+                          ("Intercom", "-42"), ("Intercom", "-7")])
+        html = page.read_text(encoding="utf-8")
+        self.assertIn('<g id="intercom"/>', html)
+        self.assertNotIn('id="choose-picture"', html)
+        self.assertNotIn("Select the red frame", html)
+        self.assertNotIn('id="star-ball"', html)
+
+    def test_duplicate_picture_frames_have_distinct_controls_and_storage_keys(self):
+        self.module.write_bytes(resource_pe({("BMP", "NURSERY"): backdrop()})[0])
+        record = bytearray(736)
+        path = rb"\Resource\Toyz\Red Picture Frame.toy"
+        record[:len(path)] = path
+        struct.pack_into("<h", record, 0x20c, 21)
+        other = bytearray(record)
+        struct.pack_into("<4i", other, 0x210, 1, 1, 1, 1)
+        host = self.root / "frames.lkv"
+        host.write_bytes(record + other)
+        page = self.root / "frames.html"
+        with (patch("tools.babyz.nursery_browser.STARTUP_PROPS", ()),
+              patch("tools.babyz.nursery_browser.entry_center_overlay", return_value=""),
+              patch("tools.babyz.nursery_browser.entry_pose_view", return_value=""),
+              patch("tools.babyz.nursery_browser.indexed_bitmap", return_value=(3, 2, bytes(6), ["#112233"] * 256)),
+              patch("tools.babyz.nursery_browser.draw_red_picture_frame",
+                    side_effect=[((0, 0, 1, 1), (0, 0, 1, 1)), ((1, 1, 1, 1), (1, 1, 1, 1))]) as draw):
+            write_browser_preview(self.root, page, toy_placements=host)
+        self.assertEqual([call.kwargs["saved_rect"] for call in draw.call_args_list], [(0, 0, 0, 0), (1, 1, 1, 1)])
+        html = page.read_text(encoding="utf-8")
+        for suffix in ("-21", "-21-2"):
+            for control in ("choose-picture", "picture-file", "chosen-picture", "picture-status"):
+                self.assertEqual(html.count(f'id="{control}{suffix}"'), 1)
+            self.assertIn(f'data-storage-key="babyz:Nursery:picture:red{suffix}"', html)
+
+    def test_prepared_frame_photo_maps_the_source_palette_and_paints_the_native_inset(self):
+        room = ["#000000"] * 256
+        room[1], room[247] = "#445566", "#1e2e3e"
+        photo = frame_photo(backdrop(), 13, 12, room)
+        self.assertEqual(photo[0], 40)
+        self.assertEqual(photo[4 * 13 + 4], 96)
+        self.assertEqual(list(photo[5 * 13 + 5:5 * 13 + 8]), [247, 1, 247])
+        self.assertEqual(list(photo[6 * 13 + 5:6 * 13 + 8]), [1, 247, 1])
+        with self.assertRaisesRegex(AssetError, "Windows BMP"):
+            frame_photo(b"bad", 13, 12, room)
+        bmp = self.root / "photo.bmp"
+        bmp.write_bytes(backdrop())
+        with self.assertRaisesRegex(AssetError, "must match one Red Picture Frame"):
+            write_browser_preview(self.root, self.root / "unknown-frame.html", frame_pictures={19: bmp})
+        self.module.write_bytes(resource_pe({("BMP", "NURSERY"): backdrop()})[0])
+        record = bytearray(736)
+        name = rb"\Resource\Toyz\Red Picture Frame.toy"
+        record[:len(name)] = name
+        other = bytearray(record)
+        struct.pack_into("<h", other, 0x20c, 19)
+        host = self.root / "room.lkv"
+        host.write_bytes(record + other)
+        with (patch("tools.babyz.nursery_browser.STARTUP_PROPS", ()),
+              patch("tools.babyz.nursery_browser.entry_center_overlay", return_value=""),
+              patch("tools.babyz.nursery_browser.entry_pose_view", return_value=""),
+              patch("tools.babyz.nursery_browser.indexed_bitmap", return_value=(16, 16, bytes(256), room)),
+              patch("tools.babyz.nursery_browser.draw_red_picture_frame", return_value=((0, 0, 16, 16), (1, 2, 13, 12))),
+              patch("tools.babyz.nursery_browser.sprite_png", return_value=b"png") as encode):
+            write_browser_preview(self.root, self.root / "photos.html", toy_placements=host, frame_pictures={19: bmp})
+        first, second = [call.args[0]["indices"] for call in encode.call_args_list]
+        self.assertTrue(all(index is None for index in first))
+        self.assertEqual(second[7 * 16 + 6:7 * 16 + 9], [247, 1, 247])
+        html = (self.root / "photos.html").read_text(encoding="utf-8")
+        self.assertIn('data-storage-key="babyz:Nursery:picture:red-0"', html)
+        self.assertIn(f'data-storage-key="babyz:Nursery:picture:red-19:import:{sha256(backdrop()).hexdigest()}"', html)
+
+    def test_first_fill_ball_and_powered_intercom_use_their_resting_groups(self):
+        toy_dir = self.root / "Resource/Toyz"
+        toy_dir.mkdir()
+        for toy, name, labels in (("Rubber Star Ball", "BALL_S1", (b"UsedA", b"RestingA")),
+                                  ("Intercom", "INTERCOM_X1", (b"OffResting", b"OnResting"))):
+            header = struct.pack("<I4H", 101, 2, 3, 1, 0)
+            for i, label in enumerate(labels):
+                header += struct.pack("<4h8x16sII", 10, 4, 13, 5, label, 0, i * 4)
+            pixels = bytes([8, 8, 8, 99, 1, 2, 253, 99])
+            (toy_dir / f"{toy}.toy").write_bytes(resource_pe({("FLH", name): header, ("FLM", name): pixels})[0])
+        width, height = 480, 275
+        indices = bytearray(width * height)
+        draw_resting_toys(self.root, indices, width, height)
+        for x in (198, 465):
+            at = 271 * width + x
+            self.assertEqual(indices[at - 1:at + 2], bytes([1, 2, 0]))
+        self.assertEqual(sum(indices), 6)
+
+    @staticmethod
+    def two_ball_pose():
+        header = bytearray(0xd74)
+        struct.pack_into("<4H", header, 0, 0xd70, 14, 14, 2)
+        struct.pack_into("<I", header, 12, 1)
+        struct.pack_into("<2h", header, 0x1b6, 1, 1)
+        struct.pack_into("<2H", header, 38, 12, 20)
+        offset = 11
+        struct.pack_into("<I", header, 0xd70, offset)
+        pose = struct.pack("<6hH", -11, -12, -13, 21, 22, 23, 7)
+        pose += struct.pack("<3h2H", -8, 4, -1, 9, 10)
+        pose += struct.pack("<3h2H", 3, -6, 7, 121, 0xffff) + bytes(2)
+        data = struct.pack("<IH", offset + len(pose), 14) + bytes(offset - 6) + pose
+        return header, data
+
+    def test_version_14_base_poses_follow_the_bhd_offset_for_each_model(self):
+        header, data = self.two_ball_pose()
+        entries = {}
+        for name in ("BABY", "MILK", "DOLL", "RATTLE"):
+            entries["BHD", name] = bytes(header)
+            entries["BDT", name + "0"] = data
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe(entries)[0])
+        self.module.write_bytes(resource_pe({("BMP", "NURSERY"): backdrop()})[0])
+        models = nursery_inventory(self.root, base_poses=True)["basePoses"]["models"]
+        self.assertEqual(set(models), {"BABY", "MILK", "DOLL", "RATTLE"})
+        for model in models.values():
+            self.assertEqual(model, {"groupCount": 1, "frameCount": 1, "offset": 11,
+                                     "bounds": [-11, -12, -13, 21, 22, 23], "flags": 7,
+                                     "balls": [{"position": [-8, 4, -1], "size": 12, "words": [9, 10]},
+                                               {"position": [3, -6, 7], "size": 20, "words": [121, 0xffff]}]})
+        with self.assertRaisesRegex(AssetError, "length or offset"):
+            decode_base_pose(header, data[:-1])
+        with self.assertRaisesRegex(AssetError, "size changes"):
+            decode_base_pose(header, data[:-2] + b"\x01\x00")
+        struct.pack_into("<h", header, 0x1b8, 2)
+        with self.assertRaisesRegex(AssetError, "group frame ranges"):
+            decode_base_pose(header, data)
+
+    def write_entry_animation_fixture(self, *, linked=False, tears=False, moves=False, held=False, held_loops=False,
+                                      eyes=False, landing=False):
+        header, base = self.two_ball_pose()
+        pose = base[11:]
+        if eyes:
+            struct.pack_into("<H", header, 6, 4)
+            struct.pack_into("<2H", header, 42, 8, 10)
+            pose = pose[:-2] + struct.pack("<3h2H3h2H", 18, 3, 0, 0, 0, -14, 8, 1, 0, 0) + pose[-2:]
+            base = struct.pack("<IH", 11 + len(pose), 14) + bytes(5) + pose
+        header.extend(struct.pack("<2I", 6, 6 + len(pose)))
+        struct.pack_into("<I", header, 12, 3)
+        struct.pack_into("<3h", header, 0x1b6, 2, 1, 3)
+        last = bytearray(pose)
+        struct.pack_into("<h", last, 14, -42)
+        last[-2:] = struct.pack("<3h", 1, 0, -2)
+        group = struct.pack("<IH", 6 + len(pose) + len(last), 14) + pose + last
+        scripts = [[START, SEQUENCE, 2, 1, END], [START, 0, END], [START, 1, END]]
+        if held:
+            scripts.append([START, SEQUENCE, 1, 2, DONE, 0, END])
+            scripts.append([START, 2, TO_START, 24, TO_START, 24, 1, 0, TO_START, 24, 2, DONE, 1, END])
+            scripts.append([START, 0, TO_START, 0, SEQUENCE, 1, 2, TO_START, 0, TO_START, 24, 1, END])
+        if held_loops:
+            # Keep the complete state-six pickup action in the looping fixture.
+            scripts[4] = scripts[4][:-3] + [END]
+            scripts.extend([[START, SEQUENCE, 1, 0, END], [START, SEQUENCE, 2, 1, END]])
+            if landing:
+                scripts.append([START, 0, TO_START, 24, SEQUENCE, 1, 2, END])
+        master = script_fixture(scripts)
+        for row in range(3):
+            struct.pack_into("<I", master, 82 + 32 * row, row + 1)
+        if held:
+            struct.pack_into("<I", master, 62, 25)
+            struct.pack_into("<2I", master, 82 + 8, 2, 2)
+            struct.pack_into("<2I", master, 82 + 32 + 8, 24, 24)
+            struct.pack_into("<2I", master, 82 + 32 * 2 + 8, 4, 4)
+            struct.pack_into("<4I", master, 82 + 32 * 3, 54, 1, 2, 6)
+            struct.pack_into("<4I", master, 82 + 32 * 4, 17, 1, 3, 6)
+            struct.pack_into("<4I", master, 82 + 32 * 5, 18, 1, 4, 6)
+        if held_loops:
+            struct.pack_into("<4I", master, 82 + 32 * 6, 19, 1, 6, 6)
+            struct.pack_into("<4I", master, 82 + 32 * 7, 67, 1, 6, 6)
+            if landing:
+                struct.pack_into("<4I", master, 82 + 32 * 8, 20, 1, 6, 3)
+        child = script_fixture([])
+        struct.pack_into("<I", child, 66, 1)
+        entries = {("SCP", "BABY"): bytes(master), ("SCP", "CR"): bytes(child), ("SCP", "SH"): bytes(child),
+                   ("BDT", "BABY0"): base, ("BDT", "BABY1"): group, ("BHD", "BABY"): bytes(header),
+                   ("LNZ", "BABYMASTER"): b"[Omissions]\n1\n[Default Scales]\n100\n256\n",
+                   ("LNZ", "CU"): b"[Ballz Info]\n1,0,-1,0,0,4,0,-1\n0,0,-1,0,0,0,0,-1\n"}
+        if linked:
+            entries["LNZ", "BABYMASTER"] = b"[Default Scales]\n100\n256\n[Draw Linez Before Ballz]\n0\n"
+            entries["LNZ", "CU"] += b"[Linez]\n1,0,-1,-1,0,0,95,90,1,0\n1,120,-1,0,0,0,95,90,1\n"
+        if eyes:
+            entries["LNZ", "BABYMASTER"] = b"[Default Scales]\n256\n256\n[Key Balls]\n0\n1\n0\n"
+            entries["LNZ", "CU"] += b"12 0 0 0 0 0 0 -1\n13 0 0 0 0 0 0 -1\n[Eyes]\n0 1\n2 3\n"
+        if tears:
+            entries["LNZ", "BABYMASTER"] += b"[Draw Linez Before Ballz]\n0\n"
+            rows = [f"0,{slot * 20},0,0,2,0,0,0,0,-1,99,8,{4 if slot < 15 else 5},-1" for slot in range(18)]
+            entries["LNZ", "CU"] += ("[Add Ball]\n" + "\n".join(rows) + "\n[Linez]\n14,15,-1,-1,-1,-1,100,100,1,0\n").encode()
+        if moves:
+            entries["LNZ", "BABYMASTER"] += b"[Move]\n0,100,0,0\n"
+            entries["LNZ", "CU"] += b"[Move]\n0,256,0,0\n"
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe(entries)[0])
+        metadata = descriptors()
+        if held:
+            metadata = metadata.replace(b"sequenceToStart1".ljust(34, b"\0"), b"cueCode1".ljust(34, b"\0"))
+        (self.root / "Babyz.exe").write_bytes(metadata)
+        self.module.write_bytes(resource_pe({("BMP", "NURSERY"): backdrop()})[0])
+        return len(pose)
+
+    def test_baby_entry_uses_adopted_index_child_header_and_script_frame(self):
+        pose_bytes = self.write_entry_animation_fixture()
+        for index, load_type, action, resource, frames, group_id, local in (
+            (1, 2, 1, "SH", [2, 1], 1, 1), (2, 3, 3, "CR", [1], 1, 0), (0, 7, 2, "CU", [0], 0, 0)
+        ):
+            with self.subTest(index=index):
+                result = nursery_inventory(self.root, entry_index=index, load_type=load_type)["entryAnimation"]
+                self.assertEqual((result["action"], result["childScript"], result["soundList"]),
+                                 (action, resource, resource + "SND"))
+                self.assertEqual((result["headerSource"], result["startState"]),
+                                 ("BABY", 0) if resource == "CU" else (resource, 1))
+                candidate, = result["candidates"]
+                self.assertEqual((candidate["source"], candidate["frames"], candidate["firstGroup"],
+                                  candidate["firstLocalFrame"]), ("BABY", frames, group_id, local))
+                self.assertEqual(candidate["firstPose"]["offset"], (6 + local * pose_bytes) if group_id else 11)
+
+    def test_room_held_pose_uses_compatible_action_only_until_first_side_effect(self):
+        self.write_entry_animation_fixture(held=True)
+        html = entry_pose_view(self.root, ["#112233", "#445566"], 1, 2, 0, room_pose=True, interactive=True)
+        defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + len("</defs>")])
+        self.assertEqual([g.get("id") for g in defs],
+                         ["entry-reference-0", "entry-reference-1", "held-reference-0", "held-reference-1"])
+        self.assertEqual([g.get("data-hit-balls") for g in defs[2:]],
+                         [defs[1].get("data-hit-balls"), defs[0].get("data-hit-balls")])
+
+    def test_third_room_pickup_continues_after_cue_zero_and_keeps_distinct_frame_bits(self):
+        self.write_entry_animation_fixture(held=True)
+        html = entry_pose_view(self.root, ["#112233", "#445566"], 2, 3, 0, room_pose=True, interactive=True)
+        defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + len("</defs>")])
+        self.assertEqual([g.get("id") for g in defs[1:]], [f"held-reference-{i}" for i in range(4)])
+        self.assertEqual([g.get("data-cue-mask") for g in defs[1:]], [None, "1", None, str(1 | (1 << 24))])
+
+    def test_room_held_loops_require_completed_pickup_and_state_six(self):
+        self.write_entry_animation_fixture(held=True, held_loops=True)
+        colors = ["#112233", "#445566"]
+        html = entry_pose_view(self.root, colors, 2, 3, 0, room_pose=True, interactive=True)
+        defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + len("</defs>")])
+        loops = [g for g in defs if g.get("id").startswith(("held-still-", "held-moving-"))]
+        self.assertEqual([g.get("id") for g in loops],
+                         ["held-still-0", "held-still-1", "held-moving-0", "held-moving-1"])
+        self.assertEqual([g[0].get("r") for g in loops], ["8", "8", "7", "8"])
+        self.assertTrue(all(g.get("data-pickup-sequence") == "held-repickup-" for g in loops))
+        self.assertEqual([g.get("id") for g in defs[-4:]], [f"held-repickup-{i}" for i in range(4)])
+        self.assertTrue(all(g.get("data-pickup-sequence") == "held-repickup-" for g in defs[-4:]))
+        self.assertTrue(all(g.get("data-pickup-sequence") is None for g in defs
+                            if g.get("id").startswith("held-reference-")))
+        default = entry_pose_view(self.root, colors, 0, 0, 0, room_pose=True, interactive=True)
+        self.assertIn('data-pickup-sequence="held-reference-"', default)
+        self.assertNotIn('id="held-repickup-', default)
+        partial = entry_pose_view(self.root, colors, 1, 2, 0, room_pose=True, interactive=True)
+        self.assertNotIn('id="held-still-0"', partial)
+
+    def test_room_landing_exposes_action_twenty_frames_and_cues(self):
+        self.write_entry_animation_fixture(held=True, held_loops=True, landing=True)
+        html = entry_pose_view(self.root, ["#112233", "#445566"], 2, 3, 0, room_pose=True, interactive=True)
+        defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + len("</defs>")])
+        frames = [g for g in defs if g.get("id").startswith("landing-")]
+        self.assertEqual([g.get("id") for g in frames], ["landing-0", "landing-1", "landing-2"])
+        self.assertEqual([g.get("data-cue-mask") for g in frames], [None, str(1 << 24), None])
+        self.assertTrue(all(g.get("data-pickup-sequence") == "held-repickup-" for g in frames))
+
+    def test_default_room_pickup_suppresses_transition_to_held_action_start_state(self):
+        self.write_entry_animation_fixture(held=True)
+        html = entry_pose_view(self.root, ["#112233", "#445566"], 0, 0, 0, room_pose=True, interactive=True)
+        defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + len("</defs>")])
+        self.assertEqual([g.get("id") for g in defs], ["entry-reference-0", "held-reference-0",
+                                                       "held-reference-1", "held-reference-2", "held-reference-3"])
+        self.assertTrue(all(g.get("data-pickup-sequence") == "held-reference-" for g in defs[1:]))
+        self.assertEqual([g[0].get("r") for g in defs[1:]], ["7", "8", "8", "7"])
+        self.assertEqual([g.get("data-cue-mask") for g in defs[1:]], [None, str(1 << 24), None, str(1 << 24)])
+        self.assertEqual(defs[-2].get("data-hit-balls"), defs[0].get("data-hit-balls"))
+
+    def test_baby_entry_pose_view_draws_source_frames_with_shared_bounds(self):
+        self.write_entry_animation_fixture()
+        html = entry_pose_view(self.root, ["#112233", "#445566"], 1, 2, 0)
+        self.assertIn('id="pose-play"', html)
+        self.assertIn("bindEntryPlayback(document)", html)
+        svg = ET.fromstring(html[html.index("<svg"):html.index("</svg>") + 6])
+        self.assertEqual(svg.get("viewBox"), "-49 -4 49 16")
+        first, second = list(svg)
+        self.assertEqual((first.get("data-frame"), first.get("display")), ("2", None))
+        self.assertEqual((second.get("data-frame"), second.get("display")), ("1", "none"))
+        for layer, x, radius in ((first, "-42", "7"), (second, "-8", "8")):
+            ball, = list(layer)
+            self.assertEqual(ball.attrib, {"data-ball": "0", "cx": x, "cy": "4", "r": radius, "fill": "#445566"})
+        with self.assertRaisesRegex(AssetError, "no variant"):
+            entry_pose_view(self.root, ["#112233", "#445566"], 1, 2, 1)
+
+    def test_saved_linez_pair_supplies_base_ball_colors_and_size_to_entry_pose(self):
+        self.write_entry_animation_fixture()
+        cache = b"[Texture List]\n\n[Ballz Info]\n0 0 -1 0 0 2 0 -1\n1 0 -1 0 0 0 0 -1\n"
+        delimiter = bytes.fromhex("00 aa cc bb 03")
+        prefix = b"pfmagic1\0POD data pfmagic1\0" + cache + delimiter
+        self.assertIsNone(matching_saved_appearance(prefix + cache + b"\0"))
+        self.assertIsNone(matching_saved_appearance(prefix + cache.replace(b"-1", b"-2") + delimiter))
+        saved = matching_saved_appearance(prefix + cache + delimiter)
+        self.assertEqual(saved, cache)
+        html = entry_pose_view(self.root, ["#112233", "#445566"], 1, 2, 0, saved_appearance=saved)
+        svg = ET.fromstring(html[html.index("<svg"):html.index("</svg>") + 6])
+        self.assertEqual((svg[0][0].get("fill"), svg[0][0].get("r")), ("#112233", "6"))
+
+    def test_nursery_entry_centers_follow_adopted_count_and_srf_columns(self):
+        floors = [200 + i for i in range(128)]
+        floors[60] = -5
+        srf = struct.pack("<3i", 8, 96, 128) + bytes(96 * 128) + struct.pack("<128i", *floors) + bytes(128 * 4)
+        self.module.write_bytes(resource_pe({("SRF", "NURSERY"): srf})[0])
+        room = PeFile(self.module)
+        for index, count, center in ((0, 1, 512), (0, 2, 362), (1, 2, 662), (1, 3, 362), (2, 3, 662)):
+            with self.subTest(index=index, count=count):
+                svg = ET.fromstring(entry_center_overlay(room, 1024, 768, index, count))
+                columns = []
+                for strip in svg:
+                    start = int(strip.get("x"))
+                    for x in range(start, start + int(strip.get("width"))):
+                        self.assertEqual(int(strip.get("y")), max(0, floors[x // 8]) + 40)
+                        self.assertEqual(int(strip.get("height")), 41)
+                        columns.append(x)
+                self.assertEqual(columns, list(range(center - 25, center + 26)))
+
+    def test_room_pose_uses_declared_scales_and_keeps_entry_anchor_across_frames(self):
+        self.write_entry_animation_fixture()
+        html = entry_pose_view(self.root, ["#112233", "#445566"], 1, 2, 0, room_pose=True, interactive=True)
+        defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + len("</defs>")])
+        for frame, expected in zip(defs, (("0", "0", "7"), ("13", "0", "8")), strict=True):
+            ball, = list(frame)
+            self.assertEqual((ball.get("cx"), ball.get("cy"), ball.get("r")), expected)
+            self.assertEqual(frame.get("data-hit-balls"), f"[[0,{','.join(expected)}]]")
+            self.assertEqual(frame.get("data-hold-center"), ",".join(expected[:2]))
+        floors = [300 + column for column in range(128)]
+        srf = struct.pack("<3i", 8, 96, 128) + bytes(96 * 128) + struct.pack("<128i", *floors) + bytes(128 * 4)
+        self.module.write_bytes(resource_pe({("SRF", "NURSERY"): srf})[0])
+        svg = ET.fromstring(entry_center_overlay(PeFile(self.module), 1024, 768, 1, 2, room_pose=True))
+        use = svg.find("use")
+        self.assertEqual(use.get("href"), "#" + defs[0].get("id"))
+        self.assertEqual(use.get("transform"), "translate(662 442)")
+        startup = ET.fromstring(entry_center_overlay(PeFile(self.module), 1024, 768, 1, 2,
+                                                     room_pose=True, play_nursery=True))
+        self.assertIsNone(startup.find("rect"))
+        use = startup.find("use")
+        self.assertEqual(use.get("data-first-x"), "637")
+        self.assertEqual(use.get("data-floor-cell"), "8")
+        self.assertEqual(list(map(int, use.get("data-room-floors").split(","))), floors)
+        self.assertEqual(use.get("data-room-materials").split(","), ["0" * 128] * 96)
+        self.assertEqual(list(map(int, use.get("data-entry-floors").split(","))),
+                         [floors[x // 8] for x in range(637, 688)])
+
+    def test_room_entry_rotation_uses_signed_xz_coefficients_before_centering(self):
+        self.assertEqual(entry_trig(-32), (181, -181))
+        self.assertEqual(entry_trig(32), (181, 181))
+        self.assertEqual(entry_point((7, -17, 34), 256, entry_trig(32)), (28, -17, 19))
+        self.assertEqual(entry_point((7, -17, 34), 256, entry_trig(-32)), (-20, -17, 28))
+        self.assertEqual(entry_point((7, -17, 34), 256, entry_trig(0)), (7, -17, 34))
+        self.write_entry_animation_fixture()
+        html = entry_pose_view(self.root, ["#112233", "#445566"], 1, 2, 0, room_pose=True, entry_rotation=32)
+        defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + len("</defs>")])
+        self.assertEqual([frame[0].get("cx") for frame in defs], ["0", "9"])
+        with self.assertRaisesRegex(AssetError, "between -32 and 32"):
+            entry_trig(33)
+
+    def test_room_irises_draw_with_parent_eye_and_clamp_projected_offset(self):
+        balls = {0: (1, 10, 20, 9, "white"), 1: (-5, 4, 28, 3, "blue"),
+                 2: (2, 40, 50, 7, "white"), 3: (7, 42, 49, 3, "green")}
+        shapes = ET.fromstring("<g>" + room_shapes(balls, [], False, [], 1, 2,
+                                                  eyes={0: 1, 2: 3}, frame=7) + "</g>")
+        self.assertEqual([node.tag for node in shapes], ["circle", "clipPath", "circle"] * 2)
+        for start, expected in ((0, ("1", "7", "21", "blue")), (3, ("3", "41", "47", "green"))):
+            eye, clip, iris = shapes[start:start+3]
+            self.assertEqual(eye.attrib, clip[0].attrib)
+            self.assertEqual(iris.get("clip-path"), f"url(#{clip.get('id')})")
+            self.assertEqual(tuple(iris.get(key) for key in ("data-iris", "cx", "cy", "fill")), expected)
+        self.assertNotEqual(shapes[1].get("id"), shapes[4].get("id"))
+
+    def test_saved_eye_pairs_and_gaze_reference_drive_each_room_frame(self):
+        self.write_entry_animation_fixture(eyes=True, held=True)
+        colors = [f"#{i:02x}0000" for i in range(256)]
+        saved = b"[Eyes]\n1 0\n2 3\n[Key Balls]\n0\n1\n2\n"
+        def irises(cache):
+            html = entry_pose_view(self.root, colors, 1, 2, 0, room_pose=True, interactive=True,
+                                   gaze_target=(0, 0), saved_appearance=cache)
+            defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + 7])
+            return {frame.get("id"): {int(node.get("data-iris")): (node.get("clip-path"), node.get("cx"), node.get("cy"))
+                                      for node in frame.findall("circle[@data-iris]")} for frame in defs}
+        poses = irises(saved)
+        self.assertIn("held-reference-0", poses)
+        self.assertTrue(all(pair[2][0].endswith("-1)") and pair[3][0].endswith("-0)") for pair in poses.values()))
+        self.assertNotEqual(poses, irises(saved.replace(b"1\n2\n", b"1\n0\n")))
+        self.assertEqual(irises(saved.replace(b"1 0\n2 3", b"1 1\n2 3")), irises(saved[saved.index(b"[Key Balls]"):]))
+
+    def test_room_look_at_user_centers_both_irises(self):
+        balls = {0: (1, 10, 20, 9, "white"), 1: (-5, 4, 28, 3, "blue"),
+                 2: (2, 40, 50, 7, "white"), 3: (7, 42, 49, 2, "green")}
+        svg = ET.fromstring("<g>" + room_shapes(balls, [], False, [], 1, 2, eyes={0: 1, 2: 3},
+                                                look_at_user=True) + "</g>")
+        irises = svg.findall("circle[@data-iris]")
+        self.assertEqual([(c.get("cx"), c.get("cy"), c.get("r")) for c in irises],
+                         [("9", "18", "3"), ("39", "48", "2")])
+        with self.assertRaisesRegex(AssetError, "--room-pose"):
+            write_browser_preview(self.root, self.root / "preview.html", look_at_user=True)
+
+    def test_room_gaze_target_uses_neck_position_and_adds_aim_before_clamping(self):
+        offset = gaze_target_offset((34, -42), (19, -11, 40), (8, 6))
+        self.assertEqual(offset, (2, -2))
+        self.assertEqual(gaze_target_offset((3, -9), (19, -11, 40), (8, 6)), (0, 0))
+        balls = {0: (1, 4, 5, 6, "white"), 1: (0, 8, 6, 2, "blue")}
+        svg = ET.fromstring("<g>" + room_shapes(balls, [], False, [], 0, 0, eyes={0: 1},
+                                                gaze_offset=offset) + "</g>")
+        iris = svg.find("circle[@data-iris]")
+        self.assertEqual((iris.get("cx"), iris.get("cy")), ("6", "5"))
+        with self.assertRaisesRegex(AssetError, "single gaze mode"):
+            write_browser_preview(self.root, self.root / "preview.html", entry_index=0, room_pose=True,
+                                  look_at_user=True, gaze_target=(0, 0))
+
+    def test_room_mouth_polygons_draw_at_last_vertex_in_declared_point_order(self):
+        colors = ["#112233", "#994455"]
+        appearance = {"polygons": ["0,2,1,3,1,-1,-1,0,-1", "1,0,2,3,0,-1,-1,0,-1"]}
+        polygons = base_polygons(appearance, 4, colors)
+        balls = {0: (0, 4, 5, 2, colors[0]), 1: (3, 7, 9, 2, colors[0]),
+                 2: (1, 7, 5, 2, colors[0]), 3: (2, 4, 9, 2, colors[0])}
+        shapes = ET.fromstring("<g>" + room_shapes(balls, [], False, colors, 2, 3, polygons) + "</g>")
+        self.assertEqual([shape.tag for shape in shapes], ["circle"] * 4 + ["polygon"] * 2)
+        self.assertEqual([shape.get("data-face") for shape in shapes[-2:]], ["1", "0"])
+        self.assertEqual(shapes[-1].get("points"), "1,1 4,1 4,5 1,5")
+        self.assertEqual(shapes[-1].get("fill"), colors[1])
+        del balls[3]
+        self.assertNotIn("<polygon", room_shapes(balls, [], False, colors, 2, 3, polygons))
+
+    def test_saved_mouth_polygons_use_serialized_color_fields_in_room_poses(self):
+        colors = ["#112233", "#994455"]
+        faces = base_polygons({"polygons": ["3 2 0 1 1 1 1 0 -1 -1"]}, 4, colors)
+        self.assertEqual((faces[0].vertices, faces[0].fill), ((3, 2, 0, 1), colors[1]))
+        self.write_entry_animation_fixture(linked=True, held=True)
+        prefix = b"[Polygons]\n0 1 0 1 1 1 1 0 -1 "
+        for outline, expected in ((b"-1", [colors[1]]), (b"2", [])):
+            html = entry_pose_view(self.root, colors, 1, 2, 0, room_pose=True, interactive=True,
+                                   saved_appearance=prefix + outline)
+            defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + 7])
+            self.assertTrue(any(frame.get("id").startswith("held-") for frame in defs))
+            for frame in defs:
+                self.assertEqual([node.get("fill") for node in frame if node.get("data-face")], expected)
+
+    def test_room_tears_follow_parent_rotation_and_runtime_sizes(self):
+        parent = {"position": [1, 3, -5], "words": [0x4040, 0x00c0]}
+        self.assertEqual(attached_position(parent, (2, 3, 7)), (-2, 1, -12))
+        self.write_entry_animation_fixture(tears=True)
+        colors = ["#112233", "#445566", "#6789ad"]
+        for level, radii in ((0, []), (50, [2, 2, 2, 2, 3, 3]), (100, [4, 4, 5, 5, 6, 6])):
+            with self.subTest(level=level):
+                html = entry_pose_view(self.root, colors, 1, 2, 0, room_pose=True, tear_level=level)
+                defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + len("</defs>")])
+                for frame in defs:
+                    balls = [int(node.get("r")) for node in frame.findall("circle") if node.get("fill") == colors[2]]
+                    self.assertEqual(sorted(balls), radii)
+                    self.assertEqual(len(frame.findall("polygon")), int(level > 0))
+        with self.assertRaisesRegex(AssetError, "multiple of ten"):
+            entry_pose_view(self.root, colors, 1, 2, 0, room_pose=True, tear_level=15)
+
+    def test_saved_tear_attachments_use_saved_palette_with_native_welling_sizes(self):
+        self.write_entry_animation_fixture(tears=True, held=True)
+        colors = ["#112233", "#445566", "#6789ad", "#abcdef"]
+        rows = ["0 0 0 0 3 0 0 0 0 -1 100 8 1 -1 -1"] * 12
+        rows += [f"0 {slot} 2 3 3 0 0 0 0 -1 100 8 {4 if slot < 3 else 5} -1 -1" for slot in range(6)]
+        saved = ("[Add Ball]\n" + "\n".join(rows)).encode()
+        for cache, color in ((saved, colors[3]), (saved[:-2] + b"0", colors[2])):
+            html = entry_pose_view(self.root, colors, 1, 2, 0, room_pose=True, interactive=True,
+                                   tear_level=50, saved_appearance=cache)
+            defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + 7])
+            self.assertTrue(any(frame.get("id").startswith("held-") for frame in defs))
+            for frame in defs:
+                sizes = [int(node.get("r")) for node in frame.findall("circle") if node.get("fill") == color]
+                self.assertEqual(sorted(sizes), [2, 2, 2, 2, 3, 3])
+
+    def test_default_attachment_group_draws_and_picks_only_active_unomitted_balls(self):
+        self.write_entry_animation_fixture(held=True)
+        rows = [f"0 20 4 0 2 0 0 0 0 -1 16 8 {group} {texture} -1"
+                for group, texture in ((1, -1), (0, -1), (0, 1), (0, -1))]
+        # With two base balls, slot 1 becomes ball 3. Slot 3 (ball 5) is omitted.
+        cache = ("[Add Ball]\n" + "\n".join(rows) + "\n[Omissions]\n1\n5\n").encode()
+        colors = ["#112233", "#445566", "#abcdef"]
+        html = entry_pose_view(self.root, colors, 1, 2, 0, room_pose=True, interactive=True, saved_appearance=cache)
+        defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + 7])
+        self.assertTrue(any(frame.get("id").startswith("held-") for frame in defs))
+        for frame in defs:
+            self.assertEqual(sorted(row[0] for row in json.loads(frame.get("data-hit-balls"))), [0, 3])
+            dot, = [node for node in frame.findall("circle") if node.get("fill") == colors[2]]
+            self.assertEqual(dot.get("r"), "8")
+
+    def test_attachment_size_reference_uses_current_hidden_ball_before_clamping(self):
+        self.write_entry_animation_fixture()
+        # Omitted base ball 0 has a dynamic half-width of 7 then 8. At scale 256
+        # the size-reference offset is in radius units, including negative offsets.
+        cache = (b"[Omissions]\n0\n[Add Ball]\n"
+                 b"1 0 0 0 2 0 0 0 0 -1 -3 8 0 -1 0\n"
+                 b"1 0 0 0 2 0 0 0 0 -1 100 8 0 -1 0\n"
+                 b"1 0 0 0 2 0 0 0 0 -1 0 8 0 -1 0\n")
+        html = entry_pose_view(self.root, ["#112233", "#445566", "#abcdef"], 1, 2, 0,
+                               room_pose=True, interactive=True, saved_appearance=cache)
+        defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + 7])
+        for frame, size in zip(defs, [7, 8], strict=True):
+            radii = {row[0]: row[3] for row in json.loads(frame.get("data-hit-balls"))}
+            self.assertNotIn(0, radii)
+            self.assertEqual([radii[i] for i in (2, 3, 4)], [size - 3, 64, size])
+
+    def test_saved_base_ball_projection_follows_moves_and_skips_added_endpoints(self):
+        self.write_entry_animation_fixture(moves=True)
+        cache = (b"[Add Ball]\n0 0 0 0 0 0 0 0 0 -1 8 0 0 -1 -1\n"
+                 b"[Project Ball]\n0 2 250\n1 0 50\n1 0 -50\n")
+        html = entry_pose_view(self.root, ["#112233", "#445566"], 1, 2, 0, room_pose=True,
+                               saved_appearance=cache)
+        svg = ET.fromstring(html[html.index("<svg"):html.index("</svg>") + 6])
+        # Anchor x=3. Moved x=206/240 becomes 104/121, then -47/-56.
+        self.assertEqual([int(frame[0].get("cx")) for frame in svg], [-47, -56])
+
+    def test_baby_appearance_moves_replace_master_and_accumulate_in_rotated_frame(self):
+        raw = [{"position": [32767, 20, 30], "words": [0, 0]}, {"position": [9, 8, 7], "words": [0x4000, 0]}]
+        moves = [{"target": 0, "reference": 1, "offset": [0, 0, 2]},
+                 {"target": 0, "reference": 0, "offset": [1, -2, 3]}]
+        moved = moved_pose_balls(raw, moves)
+        self.assertEqual(moved[0]["position"], (-32766, 18, 33))
+        self.assertEqual(raw[0]["position"], [32767, 20, 30])
+        self.assertEqual(moved[1], raw[1])
+        self.write_entry_animation_fixture(moves=True)
+        html = entry_pose_view(self.root, ["#112233", "#445566"], 1, 2, 0, room_pose=True)
+        svg = ET.fromstring(html[html.index("<svg"):html.index("</svg>") + 6])
+        # The appearance offsets the target by x=248 after its ten-unit XY turn.
+        self.assertEqual([frame[0].get("cx") for frame in svg], ["206", "240"])
+
+    def test_saved_omissions_replace_master_visibility_for_rendering_and_picking(self):
+        self.write_entry_animation_fixture(held=True)
+        for section, visible in ((b"[Omissions]\n0\n", 1), (b"[Omissions]\n0\n2\n", 0)):
+            with self.subTest(section=section):
+                html = entry_pose_view(self.root, ["#112233", "#445566"], 1, 2, 0, room_pose=True,
+                                       interactive=True, saved_appearance=section)
+                svg = ET.fromstring(html[html.index("<svg"):html.index("</svg>") + 6])
+                self.assertTrue(all([node.get("data-ball") for node in frame] == [str(visible)] for frame in svg))
+                defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + 7])
+                self.assertTrue(any(frame.get("id").startswith("held-") for frame in defs))
+                for frame in defs:
+                    self.assertEqual([row[0] for row in json.loads(frame.get("data-hit-balls"))], [visible])
+
+    def test_saved_scales_set_room_projection_hit_radii_and_small_ball_visibility(self):
+        self.write_entry_animation_fixture()
+
+        def hit_frames(section):
+            html = entry_pose_view(self.root, ["#112233", "#445566"], 1, 2, 0, room_pose=True,
+                                   interactive=True, saved_appearance=section)
+            defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + 7])
+            return [json.loads(frame.get("data-hit-balls")) for frame in defs]
+
+        hits = hit_frames(b"[Default Scales]\n256\n128\n")
+        self.assertEqual([frame[0][1] for frame in hits[:2]], [0, 34])
+        self.assertEqual([frame[0][3] for frame in hits[:2]], [3, 4])
+        scale = b"[Omissions]\n[Default Scales]\n256\n32\n[Draw Small Balls]\n"
+        self.assertEqual(sorted(hit[0] for hit in hit_frames(scale + b"1")[0]), [0, 1])
+        self.assertEqual([hit[0] for hit in hit_frames(scale + b"0")[0]], [1])
+        self.assertEqual(hit_frames(b"[Default Scales]\n256\nbad\n"), hit_frames(b""))
+
+    def test_saved_move_rows_override_sample_eye_and_head_offsets(self):
+        self.write_entry_animation_fixture(moves=True)
+        colors = ["#112233", "#445566"]
+
+        def frame_centers(rows):
+            html = entry_pose_view(self.root, colors, 1, 2, 0, room_pose=True, saved_appearance=rows)
+            svg = ET.fromstring(html[html.index("<svg"):html.index("</svg>") + 6])
+            return [int(frame[0].get("cx")) for frame in svg]
+
+        # Offsets are applied before projection. The authored target rotates about Z,
+        # leaving zero-offset frames unchanged and turning a 256-unit X move into 248.
+        self.assertEqual(frame_centers(b"[Move]\n0 0 0 0 0\n"), [-42, -8])
+        self.assertEqual(frame_centers(b"[Move]\n0 256 0 0 0\n0 256 0 0 0\n"), [454, 488])
+        self.assertEqual(frame_centers(b"[Move]\n0 256 0 0 99\n"), [206, 240])
+
+    def test_saved_linez_replace_connections_and_select_endpoint_draw_order(self):
+        self.write_entry_animation_fixture(linked=True)
+
+        def first_frame(rows):
+            html = entry_pose_view(self.root, ["#112233", "#445566"], 1, 2, 0,
+                                   room_pose=True, saved_appearance=rows)
+            defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + 7])
+            return list(defs[0])
+
+        rows = b"[Draw Linez Before Ballz]\n1\n[Linez]\n0 1 -1 -2 0 0 75 95 1 0\n"
+        shapes = first_frame(rows)
+        self.assertEqual([node.tag for node in shapes], ["polygon", "circle", "circle"])
+        self.assertEqual((shapes[0].get("data-line"), shapes[0].get("fill")), ("0 1", "#112233"))
+        self.assertEqual(first_frame(rows.replace(b"75 95 1 0", b"75 95 1 4"))[0].get("data-line"), "1 0")
+        self.assertEqual([node.tag for node in first_frame(b"[Linez]\n")], ["circle", "circle"])
+
+    def test_room_pose_base_lines_use_endpoint_color_width_and_draw_order(self):
+        self.write_entry_animation_fixture(linked=True)
+        html = entry_pose_view(self.root, ["#112233", "#445566"], 1, 2, 0, room_pose=True)
+        defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + len("</defs>")])
+        for frame in defs:
+            self.assertEqual([shape.tag for shape in frame], ["polygon", "circle", "circle"])
+            self.assertEqual(frame[0].get("data-line"), "1 0")
+            self.assertEqual(frame[0].get("fill"), "#112233")
+        balls = {0: (4, 0, 0, 4, "#123456"), 1: (-2, 10, 0, 2, "#234567")}
+        line = PoseLine(0, 1, -2, 100, 50)
+        nodes = ET.fromstring("<g>" + room_shapes(balls, [line], True, [], 0, 0) + "</g>")
+        self.assertEqual([shape.tag for shape in nodes], ["polygon", "circle", "circle"])
+        self.assertEqual(nodes[0].get("fill"), "#234567")
+        self.assertEqual(nodes[0].get("points"), "-1,2 -1,-4 9,-1 9,-1")
+
+    def test_mixed_saved_line_modes_draw_once_in_endpoint_visit_order(self):
+        fills = ["zero", "both", "start", "end", "default"]
+        lines = [PoseLine(0, 1, i, 100, 100, mode) for i, mode in enumerate((0, 1, 2, 3, -1))]
+        for start_z, before, expected in (
+            (0, False, ["zero", "a", "start", "b", "default", "end", "both"]),
+            (2, False, ["zero", "b", "end", "a", "default", "start", "both"]),
+            (0, True, ["default", "zero", "a", "start", "b", "end", "both"]),
+        ):
+            balls = {0: (start_z, 0, 0, 5, "a"), 1: (1, 10, 0, 5, "b")}
+            nodes = ET.fromstring("<g>" + room_shapes(balls, lines, before, fills, 0, 0) + "</g>")
+            self.assertEqual([node.get("fill") for node in nodes], expected)
+
+    def test_baby_alignment_uses_raw_xz_direction_and_native_distance_threshold(self):
+        header, _ = self.two_ball_pose()
+        struct.pack_into("<H", header, 6, 82)
+        struct.pack_into("<I", header, 0xd70, 6)
+        frame = bytearray(14 + 10 * 82 + 2)
+        struct.pack_into("<3h", frame, 14 + 10 * 81, 5, 400, 7)
+        for dx, dz, expected in ((0, 0, None), (10, 19, None), (10, 20, 45), (0, -24, -64), (-32, 0, 128)):
+            struct.pack_into("<3h", frame, 14 + 10 * 4, dx + 5, -800, dz + 7)
+            group = decode_baby_animation_group(header, struct.pack("<IH", 6 + len(frame), 14) + frame, 0)
+            self.assertEqual(group["frames"][0]["alignment"], expected)
+
+    def test_baby_animation_uses_group_relative_offsets_and_signed_size_changes(self):
+        header, stock = self.two_ball_pose()
+        first = bytearray(stock[11:])
+        second = bytearray(first)
+        struct.pack_into("<H", first, 12, 1)
+        struct.pack_into("<H", second, 12, 0)
+        struct.pack_into("<h", second, 14, -42)
+        first[-2:] = struct.pack("<3h", 1, 1, -5)
+        # The BHD indexes global frames. Offsets for group one start over in BABY1.
+        header.extend(struct.pack("<2I", 9, 9 + len(first)))
+        struct.pack_into("<I", header, 12, 3)
+        struct.pack_into("<3h", header, 0x1b6, 2, 1, 3)
+        data = struct.pack("<IH", 9 + len(first) + len(second), 14) + bytes(3) + first + second
+        lib = self.root / "Resource/BabyzRez.dll"
+        lib.write_bytes(resource_pe({("BHD", "BABY"): bytes(header), ("BDT", "BABY1"): data})[0])
+        self.module.write_bytes(resource_pe({("BMP", "NURSERY"): backdrop()})[0])
+        group = nursery_inventory(self.root, baby_animation=1)["babyAnimation"]
+        self.assertEqual((group["resource"], group["group"], group["firstFrame"], group["frameCount"]),
+                         ("BABY1", 1, 1, 3))
+        one, two = group["frames"]
+        self.assertEqual((one["offset"], one["flags"], one["sizeChanges"]), (9, 1, [{"ball": 1, "delta": -5}]))
+        self.assertEqual((two["offset"], two["flags"], two["sizeChanges"]), (9 + len(first), 0, []))
+        self.assertEqual(two["balls"][0]["position"], [-42, 4, -1])
+        invalid = bytearray(data)
+        struct.pack_into("<h", invalid, 9 + len(first) - 4, 2)
+        with self.assertRaisesRegex(AssetError, "missing ball"):
+            decode_animation_group(header, invalid, 1)
+        struct.pack_into("<I", header, 0xd78, 8)
+        with self.assertRaisesRegex(AssetError, "length or offset"):
+            decode_animation_group(header, data, 1)
+
+    def test_milk_materials_resolve_room_palette_and_line_endpoints(self):
+        header, data = self.two_ball_pose()
+        lnz = b"""[Num Ballz]
+2
+[Default Scales]
+130
+160
+[Omissions]
+0
+[Draw Linez Before Ballz]
+0
+[Ballz Info]
+0, 1, -1, 0, 2, -3, 8, -1
+1, -1, 0, -1, 1, 4, 9, -1
+[Linez]
+1, 0, 2, -1, -1, 0, 90, 65, 1
+1, 0, 0, -2, 0, -1, 100, 100, 0
+"""
+        lib = self.root / "Resource/BabyzRez.dll"
+        resources = {("LNZ", "MILK"): lnz, ("BDT", "MILK0"): data, ("BHD", "MILK"): bytes(header)}
+        lib.write_bytes(resource_pe(resources)[0])
+        self.module.write_bytes(resource_pe({("BMP", "NURSERY"): backdrop()})[0])
+        report = nursery_inventory(self.root, include_milk_materials=True)["milkMaterials"]
+        dark = {"index": 0, "rgb": "#112233"}
+        light = {"index": 1, "rgb": "#445566"}
+        self.assertEqual(report["scales"], {"points": 130, "balls": 160})
+        self.assertEqual(report["restingFrame"], {"ballHalfWidths": [2, 7], "boundsLTRB": [-16, -13, 8, 11],
+                                                 "ballOffsetsFromDrawTopLeft": [[18, 18], [12, 12]]})
+        self.assertEqual(report["restingModelPose"], {"rotationXYZ": [0, 0, 64], "points": [
+            {"baseXYZ": [-8, 4, -1], "scaledXYZ": [-5, 2, -1], "restingXYZ": [2, 5, -1]},
+            {"baseXYZ": [3, -6, 7], "scaledXYZ": [1, -4, 3], "restingXYZ": [-4, -1, 3]},
+        ]})
+        self.assertFalse(report["drawLinesBeforeBalls"])
+        self.assertEqual(report["balls"][0], {"baseSize": 12, "sizeDifference": -3, "omitted": True,
+                         "fill": dark, "outlineColor": light, "speckleColor": None, "fuzz": 0,
+                         "outline": 2, "group": 8, "texture": -1})
+        self.assertEqual(report["balls"][1]["speckleColor"], dark)
+        self.assertEqual(report["lines"][0], {"start": 1, "end": 0, "fuzz": 2, "fillIndex": -1, "fill": light,
+                         "inheritsFromBall": 1, "leftColor": None, "rightColor": dark,
+                         "startWidthPercent": 90, "endWidthPercent": 65, "fullOutline": 1})
+        self.assertEqual(report["lines"][1]["fill"], dark)
+        resources["LNZ", "MILK"] = lnz.replace(b"1, 0, 2, -1", b"2, 0, 2, -1")
+        lib.write_bytes(resource_pe(resources)[0])
+        with self.assertRaisesRegex(AssetError, "missing ball"):
+            nursery_inventory(self.root, include_milk_materials=True)
+
+    def test_milk_local_pose_uses_signed_products_and_short_frame_storage(self):
+        pose = {"balls": [{"position": [-32768, 32767, -32768]}]}
+        # 0x20000 makes the first product wrap to zero and the other axis wrap to -131072.
+        self.assertEqual(resting_milk_points(pose, 0x20000)[0]["scaledXYZ"], [0, -512, 0])
+        self.assertEqual(resting_milk_points(pose, 256)[0]["restingXYZ"], [32767, -32768, -32768])
+
+    def test_filmstrip_records_keep_room_coordinates_and_source_offsets(self):
+        header = struct.pack("<I4H", 101, 2, 3, 1, 0)
+        for x, offset in ((10, 0), (12, 4)):
+            header += struct.pack("<4h8x16sII", x, 7, x + 3, 8, b"Mobile", 6, offset)
+        image, _ = resource_pe({
+            ("BMP", "NURSERY"): backdrop(), ("FLH", "MOBILE"): header,
+            ("FLM", "MOBILE"): bytes([3, 4, 5, 0, 6, 7, 8, 0]),
+        })
+        self.module.write_bytes(image)
+        records = nursery_inventory(self.root)["room"]["resources"]
+        film = next(record["filmstrip"] for record in records if record["type"] == "FLH")
+        self.assertEqual((film["version"], film["maxWidth"], film["maxHeight"]), (101, 3, 1))
+        self.assertEqual(film["frames"], [
+            {"name": "Mobile", "left": x, "top": 7, "right": x + 3, "bottom": 8,
+             "stride": 4, "offset": offset, "flags": 6} for x, offset in ((10, 0), (12, 4))
+        ])

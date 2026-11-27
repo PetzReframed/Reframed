@@ -23,6 +23,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import zlib
 
 
 MANIFEST = 'http-compression.json'
@@ -172,14 +173,31 @@ def earlier(directory):
         return {}
 
 
-def earlier_gzip(caches, identity):
+def earlier_gzip(caches, identity, raw):
     for directory, known in caches:
         try:
             entry = known[identity[1]]
-            body = (directory / entry['gzip']).read_bytes()
-            if entry['rawSize'] == identity[0] and entry['gzip'] == entry['gzipSha256'] + '.gz' == digest(body) + '.gz':
-                return body
-        except (OSError, KeyError, TypeError):
+            checksum = entry['gzipSha256']
+            if (entry['rawSize'] != len(raw) or not re.fullmatch('[a-f0-9]{64}', checksum)
+                    or entry['gzip'] != checksum + '.gz'):
+                continue
+            path = checked_path(directory, entry['gzip'])
+            if not 0 < path.stat().st_size < len(raw):
+                continue
+            body = path.read_bytes()
+            if digest(body) != checksum:
+                continue
+            # A stale cache can point at another intact member. Compare its decoded bytes to this input.
+            with gzip.GzipFile(fileobj=io.BytesIO(body)) as stream:
+                view = memoryview(raw)
+                for start in range(0, len(view), 1024 * 1024):
+                    chunk = view[start:start + 1024 * 1024]
+                    if stream.read(len(chunk)) != chunk:
+                        break
+                else:
+                    if not stream.read(1):
+                        return body
+        except (OSError, EOFError, ValueError, KeyError, TypeError, zlib.error):
             pass
     return None
 
@@ -233,7 +251,7 @@ def prepare(root, out, kind, brotli=None, cache=None):
         raise ValueError('Compression kind must be engine, bundle, oddballz, help or voice')
     out.mkdir(parents=True, exist_ok=True)
     caches = [(directory, earlier(directory)) for directory in ([out] if cache is None else [out, Path(cache).resolve()])]
-    entries, observed = [], {}
+    entries, observed, representations = [], {}, {}
     for relative, expected in sorted(inventory.items()):
         path = checked_path(root, relative)
         raw = path.read_bytes()
@@ -241,31 +259,41 @@ def prepare(root, out, kind, brotli=None, cache=None):
         if expected is not None and identity != expected:
             raise ValueError(f'Resource size or checksum mismatch: {relative}')
         observed[relative] = identity
-        encoded = earlier_gzip(caches, identity) or gzip_bytes(raw)
-        if len(encoded) >= len(raw):
-            continue
-        # Content-addressed output cannot overwrite a representation referenced by
-        # the previous manifest if a later input fails validation.
-        encoded_path = digest(encoded) + '.gz'
-        atomic_write(out, encoded_path, encoded)
-        entries.append({'path': relative, 'rawSize': len(raw), 'rawSha256': identity[1],
-                        'gzip': encoded_path, 'gzipSize': len(encoded), 'gzipSha256': digest(encoded)})
+        if identity not in representations:
+            encoded = earlier_gzip(caches, identity, raw) or gzip_bytes(raw)
+            representation = None
+            if len(encoded) < len(raw):
+                checksum = digest(encoded)
+                filename = checksum + '.gz'
+                atomic_write(out, filename, encoded)
+                representation = {'gzip': filename, 'gzipSize': len(encoded), 'gzipSha256': checksum}
+            representations[identity] = representation
+        if representations[identity] is not None:
+            entries.append({'path': relative, 'rawSize': len(raw), 'rawSha256': identity[1],
+                            **representations[identity]})
     if brotli is not None and entries:
         directory, made = brotli_representations(root, out, [entry['path'] for entry in entries], brotli, cache)
+        verified_bodies = {}
         for entry in entries:
             row = made.get(entry['path'])
             if (row is None or row.get('rawSha256') != entry['rawSha256'] or row.get('rawSize') != entry['rawSize']
                     or not isinstance(row.get('brSha256'), str) or not re.fullmatch('[a-f0-9]{64}', row['brSha256'])
                     or row.get('br') != row['brSha256'] + '.br' or type(row.get('brSize')) is not int):
                 raise ValueError(f"Missing or stale brotli representation: {entry['path']}")
-            body = checked_path(directory, row['br']).read_bytes()
-            if len(body) != row['brSize'] or digest(body) != row['brSha256']:
-                raise ValueError(f"Brotli representation size or checksum mismatch: {entry['path']}")
-            if len(body) >= entry['rawSize']:
+            identity = (row['brSize'], entry['rawSize'], entry['rawSha256'])
+            if row['br'] in verified_bodies:
+                if verified_bodies[row['br']] != identity:
+                    raise ValueError(f"Conflicting brotli representation: {entry['path']}")
+            else:
+                body = checked_path(directory, row['br']).read_bytes()
+                if len(body) != row['brSize'] or digest(body) != row['brSha256']:
+                    raise ValueError(f"Brotli representation size or checksum mismatch: {entry['path']}")
+                if directory != out and len(body) < entry['rawSize']:
+                    atomic_write(out, row['br'], body)
+                verified_bodies[row['br']] = identity
+            if row['brSize'] >= entry['rawSize']:
                 continue
-            if directory != out:
-                atomic_write(out, row['br'], body)
-            entry.update(br=row['br'], brSize=len(body), brSha256=row['brSha256'])
+            entry.update(br=row['br'], brSize=row['brSize'], brSha256=row['brSha256'])
     # Do not commit a manifest assembled across a changing asset preparation.
     for relative, identity in observed.items():
         path = checked_path(root, relative)

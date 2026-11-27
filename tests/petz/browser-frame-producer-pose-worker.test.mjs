@@ -343,8 +343,22 @@ test('worker jobs transfer recorded random values and retain the native capture 
  f.draw(pet,record);f.draw(pet);
  assert.deepEqual(outgoing.map(draws=>draws.byteLength),[0,0,0]);
  assert.deepEqual(f.jobs().map(job=>Array.from(job.b.draws)),[[0,17],[32767,9],[]]);
+ assert.deepEqual(f.jobs().map(job=>job.b.draws.byteLength),[4,16,0]);
  assert.deepEqual(first.draws,[0,17]);
  assert.equal(read,4);
+});
+test('private worker replay packs native RNG words and preserves non-native values exactly',()=>{
+ const f=capture(true),pet=f.pet();let tape,index;
+ f.world.nextRandom=()=>tape[index++];
+ f.draw(pet);
+ const ordinary=Array.from({length:64},(_,i)=>i===63?32767:i);
+ const unusual=[-0,1.25,NaN,Infinity,-3,32768];
+ for(tape of [ordinary,unusual]){
+  index=0;f.draw(pet,()=>{for(let i=0;i<tape.length;i++)f.world.nextRandom();});
+  const received=f.jobs().at(-1).b.draws;
+  assert.deepEqual(Array.from(received),tape);
+  assert.equal(received.byteLength,tape===ordinary?128:48);
+ }
 });
 test('a posted worker pose publishes its original pixels without a second continuity scan and suppresses invalidated pairs',async()=>{
  const f=capture(true),pet=f.pet(),carrier=f.pet(),backing={};

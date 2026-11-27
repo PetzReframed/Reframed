@@ -36,7 +36,18 @@ export function copyNativeLoadInfoBytes(destination,source,count){
   let i=0;for(;i+4<=count;i+=4){const word=input.getUint32(i,true);output.setUint32(i,word,true);}
   for(;i<count;i++)destination[i]=source[i];
 }
-function strcpy(destination,source){source=ansi(source);copyNativeLoadInfoBytes(destination,source,length(source)+1);}
+function strcpy(destination,source){
+  if(typeof source==='string'){
+    const end=source.indexOf('\0'),size=end<0?source.length:end;
+    for(let i=0;i<size;i++)if(source.charCodeAt(i)>255)fail('ANSI bytes');
+    const bytes=backing(destination);
+    if(size>=bytes.length)fail('bounded native copy');
+    for(let i=0;i<size;i++)bytes[i]=source.charCodeAt(i);
+    bytes[size]=0;
+    return;
+  }
+  source=backing(source);copyNativeLoadInfoBytes(destination,source,length(source)+1);
+}
 export function nativeLoadInfoStorage(value){
   if(infoCache.has(value))return infoCache.get(value);
   const heap=nativeRuntimeMemoryFor(value);if(!heap)fail('shared heap LoadInfo');

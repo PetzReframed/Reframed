@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {existsSync,readFileSync} from 'node:fs';
 import {readOddballzEggProfile} from '../../web/oddballz/egg-profile-import.js';
 import {openOddballzStorage} from '../../web/oddballz/storage.js';
 import {initializeOddballzTrayVoices,tickOddballzTrayVoices} from '../../web/oddballz/cat-sound.js';
@@ -9,14 +8,12 @@ import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
 const ansi=text=>Buffer.from(text,'latin1');
 const parse=body=>readOddballzEggProfile(ansi('[ODDBALLZ]\r\n'+body));
 
-const programStrings=new URL('../../resources/oddballz/program/strings.json',import.meta.url);
-test('original egg INI maps the shipped resource labels and decodes the ANSI name',{skip:!existsSync(programStrings)},()=>{
- const labels=JSON.parse(readFileSync(programStrings,'utf8'));
- const expected=Array.from({length:15},(_,i)=>[i+6,i+1]).concat([[55,19],[56,11],[57,126],[99,0],[137,0]]);
- const lines=expected.map(([id,value])=>labels[1000+id]+'='+value);
- const file=ansi('[OTHER]\r\nAge=invalid\r\n[oddballz]\r\n; comment\r\n'+lines.join('\r\n')+
-  '\r\n'+labels[1045]+'=André\x92s Oddball\r\nUnrelated=other\r\n[Other]\r\nFear=99');
- assert.deepEqual(readOddballzEggProfile(file),{values:expected,name:'André’s Oddball'});
+test('an authored ANSI egg profile imports traits, visit data and a Windows-1252 name',()=>{
+ const file=ansi('[Other]\r\nAge=invalid\r\n[ODDBALLZ]\r\nLiveliness=7\r\nFear=19\r\nAge=37\r\n'+
+  'Last Day=29\r\nLast Month=2\r\nLast Year=124\r\nOddball Name=André\x92s Egg\r\n[Other]\r\nFear=99');
+ assert.deepEqual(readOddballzEggProfile(file),{
+  values:[[6,7],[13,19],[20,37],[55,29],[56,2],[57,124]],name:'André’s Egg'
+ });
 });
 
 test('original egg INI preserves omitted rows and explicit empty names',()=>{

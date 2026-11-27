@@ -490,10 +490,12 @@ play has not been measured. The savings in native pet drawing are in
   views into its packed bytes and still restores live bytes before each draw: four ranges over two phases need four
   temporary views (eight before). Borrowed packets with changed buffers or layouts still restore the correct
   pixels.
-- **Whole rows in one buffer.** The game worker packs visible whole rows from the native pet image and its underlay
-  into one transferable buffer when vertical clipping hides at least half of each plane and saves at least 1 KiB
-  per plane. Native capture retains both original buffers for redraw and verification. Shared, aliased,
-  partial-buffer and horizontally clipped inputs keep the ordinary transport.
+- **Visible erase pixels in one buffer.** The game worker packs visible whole rows from the native pet image and
+  its underlay into one transferable buffer when clipping hides at least half of each plane and saves at least
+  1 KiB per plane. A single-pet header can pack visible columns too. At a corner where 3 × 3 pixels of a
+  128 × 64 erase rectangle are visible, the worker sends 54 bytes of erase data instead of 49,152. Native
+  capture retains both original buffers for redraw and verification. Shared, aliased and partial-buffer inputs
+  keep the ordinary transport. Multi-pet headers keep horizontally clipped planes available across placements.
 - **Remote publications.** A pose publication for the worker allocates no discarded local-render record; mixed
   publications keep independent local snapshots and cancellation guards. Completed pose jobs release the job
   references they own.
@@ -524,12 +526,26 @@ play has not been measured. The savings in native pet drawing are in
 - **Changed span of a row.** For local pose smoothing the renderer compares a private bitmap row with its baseline
   and copies the span between the first and last changed pixels: in a six-pixel-wide fixture two rows take 12
   bytes instead of 36. A second test compares the published pixels, masks and restored surface with full-row
-  replay on a padded, bottom-up browser bitmap at both intermediate 60 FPS phases.
+  replay on a padded, bottom-up browser bitmap at both intermediate 60 FPS phases. An isolated changed
+  pixel uses three byte stores. Three rows with one changed pixel each therefore create zero temporary
+  row views, down from three, with the same published BGR bytes and opacity mask in both orientations.
 - **Changed rows only.** Rendering a moving pet pose compares each BGR row with the pixels already in the output
   image; for ordinary private pixel buffers the renderer copies only rows containing a changed pixel. In a 4 × 3
   test image the post-draw copy is 12 bytes with one changed row (36 before) and zero with no change; a fully
   changed image still copies 36 bytes. The pose-underlay checks cover output pixels, opacity mask, surface
   restoration and custom pixel writers.
+- **Capture row views.** The underlay and the native result each need their own packed BGR bytes.
+  Between those reads a native draw updates the same live bitmap. For a six-row private rectangle
+  the two copies now need six bitmap row views in total, previously twelve. The regression checks
+  both row orientations, padding and independence from later writes. The views are released after
+  the draw. Browser frame-time impact is unmeasured.
+- **Texture rollback.** Two local intermediate phases of the same private pet snapshot refresh and reuse
+  rollback copies of the live texture, model and scanline bytes. In the fixture, a 32 KiB texture and
+  8 KiB scanline table allocate 40 KiB together across two phases, down from 80 KiB. The pool holds
+  at most 1 MiB across all rows for one weakly referenced snapshot. A nested draw gets distinct
+  storage. Capture shutdown, an exposed snapshot or a custom restore that can retain the supplied
+  bytes prevents reuse.
+- Two local interpolation phases now share one 172-byte native surface rollback allocation. The passing regression changes the live bytes between phases and verifies that a custom restore can retain its input across later draws. The nested rollback check also passed.
 - **Rollback buffer.** When a private pet pose qualifies for interpolation, its underlay and padded rectangle reuse
   one pixel rollback buffer on successive draws. Each draw still copies the live pixels before painting. Reuse is
   limited to matching sizes up to 1 MiB, and turning capture off releases the buffer: the two-draw regression
@@ -569,10 +585,13 @@ play has not been measured. The savings in native pet drawing are in
   bitmap rows. A 20×20 BGR test takes that actor's capture from 1,200 bytes to zero and compares the next painted
   frame's motion and pixels. An intersecting draw or a callback that can write pixels still captures its
   background. Not timed on a live pig family.
-- **Underlay buffer reuse.** When presentation at 40 or 60 FPS captures the pixels under an actor, it can reuse one
-  exact-size buffer from a stationary or unchanged draw; a moving layer owns its buffer until transfer. In a
-  ten-draw test, full BGR snapshot allocations go from ten to five with the transferred pixels preserved. Switching
-  interpolation off or retiring a bitmap releases the spare. Motion capture releases consumed or discarded pixel
+- **Underlay buffer reuse.** When presentation at 40 or 60 FPS captures the pixels under an actor, it can reuse an
+  exact-size buffer from a stationary or unchanged draw. A moving layer owns its buffer until transfer. In a
+  ten-draw test, full BGR snapshot allocations go from ten to five with the transferred pixels preserved.
+  A second size can retain up to 256 KiB. Over twelve alternating 64 × 64 and 96 × 64 clips, this takes two
+  allocations totalling 30,720 bytes, down from twelve totalling 184,320 bytes. Two large alternating sizes
+  still retain only the last buffer. Switching interpolation off or retiring a bitmap releases both spares.
+  Motion capture releases consumed or discarded pixel
   buffers and keeps the published patches and actor movement offsets.
 - **Depth rows.** When an actor moves vertically, its motion patch can extend beyond the rows painted in the new
   frame; the strided copy of foreground depth skips rows known to contain zeros. In a 16-by-24 patch it copies 224
@@ -684,6 +703,14 @@ front of one pet uses software compositing, and the next eligible phase can use 
 
 ### The GPU presenter
 
+When two active pet poses overlap, only the rear pet needs the front pet’s erase rectangle. The presenter keeps that uniform data directly for the erase and ink passes, avoiding a one-entry Map on each intermediate phase. The pair regression checks the overlap counts sent to the shader in order (0, 1, 0), and also exercises the three-pet case.
+
+Before either presenter receives a motion patch, capture copies the native paint depths into an independently owned array. A full-width sprite clip with two painted columns across ten 128-pixel rows now copies 20 depth words instead of 1,280. The fixture compares every published depth, including a hole in the painted strip. Widths supplied by getters keep the original packed-copy behavior.
+
+The three 384 × 320 startup comparisons share one 491,520-byte WebGL readback buffer, avoiding 983,040 bytes of temporary allocations. Verified gameplay phases also reuse consecutive equal-size readbacks until the comparison budget is exhausted. The buffer is cleared before reuse so an incomplete WebGL read cannot inherit pixels from a preceding frame.
+
+The CPU compositor also uses one private reference image across those three startup comparisons, saving another 983,040 bytes per startup or context restoration. Each comparison reads both the WebGL output and its visible Canvas2D copy before the next sample overwrites the reference.
+
 - **Depth lookup.** GPU motion smoothing starts its moving-sprite depth lookup with a single 256-byte row, which
   holds depths 0 through 255. The lookup grows when deeper draw orders require it and can address all 65,536
   native depths. Consecutive frames with the same depths reuse one private comparison array of up to 256 bytes,
@@ -709,6 +736,11 @@ front of one pet uses software compositing, and the next eligible phase can use 
   motion layer this skips six coordinates across its colour, underlay and mask. Interpolation calculates the
   slots when it needs them. Component checks count the coordinates and compare upload positions and bytes for
   custom plane storage. Gameplay FPS has not been measured for this change.
+- **CPU translation and poses.** At 60 FPS, the stock canvas can compose both intermediate translation phases
+  in one RGBA plane and one ImageData. The same saving applies to both pose phases of a frame with no
+  translation patch. A 640 × 480 region saves 1,228,800 allocated bytes over those two phases.
+  The retained plane is limited to 4 MiB. The endpoint still uses the published base, and adapters that can
+  keep an image receive independent storage. This is an allocation count, with no measured gameplay FPS change.
 - **Draw mode.** When four room objects move, the GPU sets the shader's erase or ink mode twice per intermediate
   frame (eight writes before). The command test verifies each object's rectangle, depth and draw mode in native
   and in shuffled input order.
@@ -719,7 +751,11 @@ front of one pet uses software compositing, and the next eligible phase can use 
   worker-delivered header with private, fixed-length byte planes it defers creating texture coordinates until the
   textures need uploading; borrowed headers, including same-thread captures, upload their original planes at
   once. Three consecutive two-pet frames avoid all 12 unused coordinate pairs. Uploads reuse canonical byte views
-  without changing their ranges.
+  without changing their ranges. While checking the layout, each pet's native and underlay planes share a
+  width and height pair. Each pose's colour and mask share one too. For two pets with one pose each, this
+  takes four dimension pairs per atlas load, down from eight. A second read that gives different dimensions
+  keeps its own pair. The fixture checks the pair count, separate texture coordinates, upload bytes and
+  caller-owned inputs. This count measures JavaScript allocations during layout only.
 - **Fallback.** Permanent GPU fallback and disposal release cached frame inputs.
 - **A late reply for one pet.** With WebGL enabled, a late reply for one of two pets uploads just the new pose's
   colour and mask when both occupy new atlas slots, where it uploaded seven planes, the published room pixels
@@ -776,6 +812,11 @@ Intermediate name-tag phases also reuse the published list when the rounded posi
 
 Each name-tag layer keeps two reusable position maps for the current and previous publications. The older map is cleared and refilled when a new record arrives. The focused check passed with two allocations across four publications. It verified that a returning tag starts at its published position after an absence and that a replacement canvas gets independent history.
 
+A moving pet's name repaints on its own canvas while that canvas stays over the game window.
+Sixty consecutive position changes with fixed display geometry now perform zero placement style
+writes, down from 240, and avoid 60 placement objects and 60 style objects. The fixture counts
+all 60 label paints and checks that moving the game canvas updates the overlay position.
+
 Name-tag layout returns immediately when zero or one name is visible. When names overlap, one stably sorted array keeps track of the tags already placed. This removes two temporary arrays and a wrapper object per tag from the multi-tag layout. The ten shared drawing checks cover stacking order, boundaries, scaling, canvas reuse and photo output.
 
 The on-screen name-tag layer keeps the last visible names and pixel positions. An unchanged frame can compare these directly without building a filtered list or serializing a cache key. Petz camera stamping now reads the transparent tag overlay and writes covered pixels directly into the bottom-up photo rows. This removes one full pixel pass and a four-byte-per-pixel intermediate buffer (1.17 MiB for a 640 × 480 photo). The drawing checks compare the resulting photo bytes and mask. Gameplay frame time remains unmeasured.
@@ -820,6 +861,66 @@ The pose capture records the actor and start time directly when measuring a nati
 
 The worker replays the random values recorded during each native draw. It constructs a fixed-seed fallback generator only if that draw requests another value. The replica releases the job's recorded random values when the native draw finishes or throws, so an idle replica does not retain the previous job's buffer through its random callback.
 
+Multi-phase worker jobs retain the destination surface view alongside their packet ranges.
+Three draws on the same surface construct one origin DataView instead of three. Each phase
+still reads both restored origin coordinates. While destination, bitmap and origin match,
+the job also reuses the row-address function. The fixture changes the origin on the third
+draw and checks the resulting clipped geometry. Browser timing is unmeasured.
+
+Local and worker interpolation reuse the six word views over private frame and Cartesian
+buffers. Two intermediate phases with the same byte ranges now construct six DataViews
+instead of twelve. In the 67-ball fixture, changing a point range on a third pass constructs
+one replacement. Each pass compares all input and output bytes with the original scalar
+implementation after live source edits. The count measures allocations, not frame time.
+
+Adjacent local continuity checks also share the state and Cartesian views for their common
+endpoint. Three consecutive 67-ball comparisons construct eight views for those fields,
+previously twelve. The test covers a 25-unit jump beyond the 24-unit limit and a subsequent
+diagnostic edit that restores continuity.
+
+After copying the endpoint, interpolation of private Cartesian poses with at least 16 balls
+compares each resulting XY pair and Z word with the destination before writing. A stationary
+67-ball pose avoids all 201 coordinate stores. A fixture moving two axes of one ball and the
+Z axis of another needs one DWORD and one WORD store, with identical signed rounding and
+unchanged rotation bytes. The count excludes the initial endpoint copy and frame metadata.
+Extra destination reads are included in the implementation. Browser timing remains unmeasured.
+
+A private worker capture checks its replay values against the native generator's 0–32,767
+range and transfers them as unsigned 16-bit words when all are exact. A 64-draw tape needs
+128 bytes instead of 512. Diagnostic captures and non-native values keep double precision,
+including fractions and negative zero. The producer regression checks structured-clone transfer
+and replay values. Browser timing for the range check and transfer has not been measured.
+
+While extracting a private worker pose at least 16 pixels wide, four BGR triples transfer in
+three DWORD reads and three DWORD writes. The same words supply all four mask comparisons.
+In a 19 × 3 crop, including the three-pixel tail on each row, extraction takes 63 pixel-data
+reads and 63 writes, previously 171 of each. The fixture checks individual channel differences,
+both bitmap orientations and unaligned starts. These counts exclude mask writes and do not
+measure browser frame time.
+
+Worker cleanup tracks the number of outstanding block locks. With 32 learned handles, an
+endpoint draw and two intermediate phases that balance their locks avoid 96 redundant lock-count
+resets. An interrupted draw with two outstanding locks still resets every learned
+handle before the next phase. The regression checks nested lock and unlock results as well
+as cleanup work. Worker frame-time impact is unmeasured.
+
+Local pose replay now constructs its fallback generator on the first request beyond the recorded
+values as well. Two intermediate phases that use only the capture's values allocate zero generators,
+previously two. If both phases request extra values, each starts its own generator with the original
+seed. The local pose fixture checks the returned values and the shared game's random-call count.
+
+The worker also supplies the ordinary one-argument stack allocator to the same six draw-order,
+line and circle services used by the main game. This enables the kernels' private scratch reuse.
+Across an endpoint and two intermediate draws, the authored replica fixture allocates one
+2,088-byte inverse map instead of three and checks the ball order on every draw. Worker frame
+time for this change has not been measured.
+
+When a worker bitmap needs a new background colour or row width, a private row of at least 32
+pixels is seeded with its three BGR bytes and doubled in place. A 65-pixel padded bitmap now
+needs three indexed stores and seven typed-array copies to prepare its 195-byte row, previously
+195 indexed stores. The byte count written stays the same. The fixture checks every output byte
+before and after a palette collision. This count applies to row initialization, not each phase.
+
 For a published pose, the worker clips the current bounds once. It compares the six source and destination buffers directly before skipping redundant coordinate writes. This avoids allocating a Set for each verification and preserves the original write order when any buffers overlap. Intermediate draws use the union of the previous and current bounds. After drawing a pet pose, the worker uses the visible top and bottom rows directly to clear the scratch bitmap. This avoids constructing a second clipped rectangle per draw. Tests cover the whisker margin, both bitmap edges, bottom-up and top-down row order, and padded rows.
 
 Each worker-side pet replica retains its counts of learned copies and names across jobs. Receiving a job or a resource reply advances those counts in place, removing a two-element allocation from each update. A queued frame that predates an answer still cannot draw from newer resources.
@@ -829,6 +930,8 @@ A worker job with no intermediate poses and no verification draw releases its bu
 Sprite motion capture reuses one filmstrip rectangle per capture instance. Each unscaled sprite paint copies its crop coordinates to local values before reading the actor bounds, so a nested paint can reuse the rectangle safely. The sprite-motion checks cover crop changes, exact movement and nested bounds reads. This removes one temporary object per observed unscaled sprite paint. Browser frame time has not been measured for this change.
 
 When a moving sprite exposes a single column of painted depth values, the capture copies those words into the published depth map directly. The three-row fixture checks that no row views are allocated, that the copied values are exact, and that they survive another frame. Wider rectangles still use bulk copies.
+
+JavaScript sprite capture records the first and last changed pixel in each row during its existing before/after comparison. Transparent side margins then cost no depth-map copies or clears. In a 64 × 32 clip with ink alternating between two neighboring columns, publication copies 64 depth words and frame retirement clears 64. Both operations previously touched 2,048 words each. The published patch retains its full 72 × 32 motion extent and its own storage across the next paint. These counts cover depth words only.
 
 The software sprite and pet-pose compositors share their BGR-to-RGBA pixel writer across frames. The pose compositor also reuses its channel comparison function. The focused overlap, transparency and channel-conversion tests check the resulting pixels and read order.
 
@@ -860,4 +963,90 @@ that the thirteenth pet still draws in front.
 
 The compositor shares one phase comparison across all pets in a frame. A four-pet regression observes one comparison function per intermediate phase and checks that the two phases select different poses.
 
+While a pet waits for its interpolated pose, the CPU presenter can reuse the pixels already on the visible canvas. A change to the canvas dimensions or a Canvas2D context restoration clears those pixels. The presenter repaints the pet rectangle on the next animation callback, even in the same interpolation phase. The CPU and unavailable-WebGL fixtures check the recovered RGBA bytes and count one upload per clear.
+
+A late worker reply for an earlier phase updates the pose list while the native pet pixels remain on the canvas. At the endpoint, the CPU presenter restores just the part covered by the toy's latest upload. In the 6 × 4 pet fixture this reduces that final upload from 24 pixels to one. The test compares the entire visible pet rectangle for both CPU and unavailable-WebGL presentation.
+
+For fractional destinations the presenter truncates the pet and toy origins separately, as Canvas does, before intersecting their pixel rectangles. A toy touching the corner of a 6 × 4 waiting pet now restores one pixel per subsequent phase instead of 24. The fixture compares the complete display with a full repaint and checks the repair at the left canvas edge with a negative toy origin.
+
+The repair also intersects the current visible canvas. Overlap wholly past an edge needs no new ImageData or upload. A two-pixel overlap straddling either horizontal edge uploads the single visible pixel. The edge fixture checks the whole canvas after the next phase.
+
+### Pose worker background initialization
+
+The pose worker uses a private bitmap filled with a colour absent from the active palette to identify which pixels a draw touched. For a packed bitmap, it prepares one BGR row, copies it into the bitmap and doubles the filled region until it reaches the last row. On the 64 × 32 fixture, initialization replaces 6,144 individual bitmap byte stores with one row copy and five bulk copies. The worker keeps the row for cleanup after drawing. The fixture checks every initial pixel in both row orientations and forces a palette change that requires a new background colour.
+
+For a padded DIB the worker copies only the visible BGR bytes of each row. A 63 × 32 bitmap with a 192-byte stride takes 32 bulk copies of 189 bytes instead of 6,048 individual bitmap stores. The fixture gives all three padding positions distinct values on every row before changing the palette and verifies those values through cleanup and reinitialization.
+
+Each pose phase checks whether the current background colour is still absent from the palette. For 256 complete entries the worker uses 256 little-endian word reads through a reused DataView in place of 768 individual colour-byte reads. It masks out the flag byte and stops checking once it finds a collision. A final three-byte entry still uses the byte-wise path.
+
+Callers can also retain their submitted pose header and replace its RGBA buffer or placement. The presenter remembers the buffer, dimensions and coordinates actually uploaded. The next phase redraws the pet if any differ, including when a canvas adapter changes the header during the previous upload.
+
 GPU motion drawing checks paint order among moving layers. For a stationary layer it inspects only the `moving` field. The draw-list regression verifies that it skips five property descriptor lookups per stationary layer while preserving the same draw commands.
+
+A single moving sprite needs no depth comparison. The GPU motion planner now emits its erase and ink commands without the six layer-property descriptor lookups previously used for a numeric sprite. A fixture also checks the property read order when the sprite replaces its own array entry during coordinate lookup.
+
+### Scaled desktop capture
+
+When a screen capture is scaled into a 24-bit bitmap, the presenter reads the source rectangle before nearest-neighbor sampling. The desktop fixture shrinks a 5 × 4 capture to 3 × 2 with two overlapping windows and one disjoint window. Canvas readbacks cover 39 pixels in total, down from 296. The intermediate BGR desktop snapshot occupies 60 bytes, down from 720. The fixture checks the composed colors, destination placement and untouched row padding.
+
+Native `Surface::Blit` (43e970) uses the same window DC when both surfaces have their display flag set. The passing surface replay copies an overlapping 2 × 2 region on a 640 × 480 display. Its Canvas RGBA readback falls from 1,228,800 bytes to 16 and its intermediate BGR snapshot from 921,600 bytes to 12. The write invalidates the canvas without attaching a bitmap handle. The screen publication and background photo regressions also passed. These byte counts describe the replay dimensions. How often gameplay makes same-display copies and their effect on frame time remain unmeasured.
+
+If the scaled capture extends outside the destination bitmap, the presenter samples only surviving pixels. In the clipped 10 × 8 fixture, 4 × 3 pixels reach the destination. The 60-byte source snapshot supplies all 12 samples directly to the destination bitmap. The separate 36-byte scaling buffer is eliminated. The original scale and destination offset still determine each sample.
+
+### Scaled bitmap copies
+
+For ordinary 24-bit DIBs and 8-bit DIBs with a full 256-color palette in separate buffers, the presenter writes scaled samples directly into the visible destination. In the fixture below this eliminates the 36-byte staging allocation. The indexed fixture also eliminates the previous 240-byte staging allocation for a clipped 10 × 8 stretch. Both source formats cover all four row-orientation combinations, including padding. For overlapping copies the presenter stages only the visible samples before writing any destination pixels. A 10 × 8 stretch clipped to 4 × 3 samples 12 pixels and stages 36 bytes, down from 80 pixels and 240 bytes. The authored fixture compares the entire bitmap with an independent pre-copy snapshot in both row orientations, including when the source and destination overlap.
+
+An indexed DIB with a shorter palette also writes directly to a separate destination. In the two-color fixture a 6 × 4 stretch clips to 5 × 2, eliminating a 72-byte staging buffer. An index outside the palette still writes three zero bytes. The fixture checks valid colors on either side of those black pixels and both rows of destination padding.
+
+### Family Tree scrolling
+
+The adoption dialog reads its rasterized text mask only where the control overlaps an owned destination bitmap or clipped display target. In the accented-text fixture, a 104 × 48 mask has just 4 × 5 visible pixels. The scratch Canvas readback drops from 19,968 bytes to 80, with identical blended RGB and BGR output. A wholly offscreen control reads four bytes and still commits the draw.
+
+For a text control wholly outside the visible canvas, the font presenter uses one unchanged pixel for its required Canvas read and write notification when the draw owns the clipping coordinates. The adoption text path supplies its own control bounds, including the four rows reserved for accents. On a 640 × 480 display this reduces the readback allocation from 1,228,800 bytes to four. The font fixture places the control beyond each edge after translating the window origin and checks the read dimensions, unchanged RGBA and single notification.
+
+`ScrollWindowEx` reads only the pixels that stay inside the client clip after a scroll. A 400-pixel horizontal thumb movement across the 476 × 457 client used by the native Family Tree fixture reduces the RGBA snapshot from 870,128 bytes to 138,928 bytes. The canvas still takes an independent snapshot before the overlapping write. Exposed pixels retain their previous values until the queued paint. The window adapter fixture compares every pixel for both scroll directions, a diagonal move and a move with no surviving pixels. These figures count readback bytes only.
+
+A Family Tree connector or solid brush rectangle can fall wholly outside the scrolled window. On a native 640 × 480 display, each such draw formerly read and uploaded 1,228,800 bytes in each direction. It now reads and uploads four unchanged bytes. The normal Canvas read still reports a tainted surface and a successful upload still notifies the presenter. The brush and line fixture checks the transfer dimensions, all four bytes and the notification count.
+
+On the 60 Hz CPU canvas path, a publication containing both toy motion and pet poses can reuse each intermediate RGBA upload at the second phase. Their combined retained size is capped at 4 MiB. A 160 by 120 pose rectangle avoids one 76,800-byte allocation alongside a 1 by 1 toy patch. Each phase still copies its base pixels before drawing the new pose. Custom canvas writers keep independent uploads.
+
+During the first 32 GPU parity checks, successive motion patches and owned pose publications with the same RGBA byte count can reuse the CPU comparison plane (up to 4 MiB). The motion and pose regressions both passed. Each checks two 160 × 120 frames with changing base pixels, saving one 76,800-byte allocation, then confirms that stale GPU output fails the comparison. The compositor releases the reference when verification finishes or the context is lost. Browser coverage and the outstanding hardware measurements are documented in [GPU drawing option tests](../testing/performance-drawing.md#gpu-drawing-option).
+
+The worker Canvas2D bridge binds readback, measurement and state methods once per context. Repeated calls reuse that function and avoid the JavaScript forwarding wrapper's rest-argument array and draw classification. The component fixture checked the native receiver, readback arguments and result, and that two consecutive strokes produce one publication. Live frame timing remains unmeasured.
+
+The Case and Profile shell bitmap decoder reads each index of a full 4-bit or 8-bit palette once. The three authored bitmap regressions passed. The 17 × 16 icon needs 272 index reads, down from 544. A short palette keeps the validation pass before bitmap allocation. These counts apply when loading an icon. The native Case icon cache serves subsequent lookups of the same breed from its existing row.
+
+The odd-width icon orientation and Case cache regressions also passed. The decoder accepts both row orders for 4-bit and 8-bit sources and ignores the unused low nibble and row padding. Repeated lookup of a cached breed reuses its original row with one module load.
+
+The passing GPU verification checks compare opaque channels directly and preserve premultiplied rounding for translucent pixels. In a 160 × 120 patch with one translucent pixel the comparison performs three channel roundings, down from 57,600. This reduction applies during pixel verification. Regular gameplay drawing continues after the verification budget is exhausted.
+
+The CPU texture sprite decoder at 43a970 skips identical four-byte groups in both one-third blend directions. Two authored sprite regressions passed against the checked decoder, including the partial-write failure on a truncated destination. With one changed byte per 16-pixel run, 130 runs performed 130 packed destination stores instead of 1,560. The fixture measures stores for these input pixels. Retail frequency and gameplay frame time remain unmeasured.
+
+Before a mode-4 sprite first requests its palette, the decoder can skip four transparent indices at a time. Three authored transparency and partial-store checks passed. A 16,640-pixel transparent fixture took 4,160 word reads, left the destination intact and never requested the palette. The mixed fixture confirms that a palette callback can still change subsequent encoded pixels.
+
+The overlap replay also passed. When the destination shares the encoded allocation, the first visible pixel can turn the following transparent index into another colour. The packed-prefix and checked decoders produced identical bytes and made one palette call each.
+
+Four textured-span checks passed for alternating, uniform, repeated and unrelated index groups. An opaque A/B/A/B quartet uses two packed palette reads. If recolouring maps both indices to one entry, it uses one. The shared span is reached from textured surface lines, filled and outlined circles, and indexed sprite literals with at least 16 remaining pixels. The alternating-pattern counts come from authored textures. The surface-line and circle differential fixtures compare complete draws across randomized textures and clipping.
+
+The public sprite blit regression also passed. The optimized decoder made 260 packed palette reads across 130 runs of 32 alternating opaque pixels. The complete destination and drawing callbacks matched the checked decoder.
+
+Both authored mode-4 repeated-colour checks passed. For 130 grey runs of 128 pixels, the CPU decoder used 130 fills in place of 910 prefix copies. The grey case checks every fill's bounds and compares the full destination with the checked decoder. The existing repeated-colour case covers non-grey colours, aliasing and partial writes.
+
+The native texture copy overlap oracle passed for both overlap directions and for a source or destination ending partway through a word. A 193-byte overlapping copy avoids 96 temporary arrays while preserving the original forward order and byte-level failure prefix.
+
+Three indexed screen publication checks passed. Publishing a 320 × 200 rectangle with the full 256-colour palette stages 64,000 index bytes and 1,024 palette bytes, down from 192,000 temporary BGR bytes. The final RGBA upload still covers the whole rectangle. The native blit fixture verifies every pixel after Canvas allocation edits the live source and palette.
+
+The short-palette and full-palette window publication checks also passed. A 128 × 8 update with two colours stages 1,032 bytes, down from 3,072. The decoder ignores indices outside the clipped rectangle, reports an undefined visible index before allocating Canvas pixels, and preserves the captured colours when a Canvas callback edits the source.
+
+The scaled window preview regression passed for indexed and true-colour inputs in both DIB row orientations. Enlarging a 16 × 12 source region to 128 × 96 took 1,536 horizontal coordinate calculations, down from 12,288, and matched every expected output pixel.
+
+The JavaScript and scalar WebAssembly foreground capture regression passed. A 1024 × 768 backing with no painted pixels defers its 1,572,864-byte depth map. The first changed pixel retains depth 2 when an unchanged actor precedes it in the same frame.
+
+Five retirement and foreground checks passed. Replacing a native bitmap discarded its depth map, retained the moving actor's anchor, and let a stationary foreground pixel occlude the actor on the new bitmap. The JavaScript, scalar WebAssembly and SIMD paths matched the expected foreground pixels at the start, midpoint and end of interpolation.
+
+Four rate-switch and layer-retention checks passed. Switching to native-rate presentation releases the foreground depth map. Switching interpolation back on preserves actor anchors and waits for a changed pixel before allocating fresh depths.
+
+When a full-width motion capture overlaps an earlier paint, the stock WASM compositor copies just the potentially occupied interval of its depth map if that interval covers at most half the clip. It clears the surrounding scratch words before running the kernel. A 64 by 32 clip following one occupied pixel reads one 16-bit owner instead of 2,048, with the same complete ownership map as the JavaScript compositor.
+
+A stock WASM motion mask with exactly one changed pixel updates one depth word directly. In a 64 by 20 clip, this removes a 64-word row copy and its temporary typed-array view. The bottom-up bitmap fixture checks the published ownership map against the changed pixel location.

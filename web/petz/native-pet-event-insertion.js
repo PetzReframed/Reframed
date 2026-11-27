@@ -5,7 +5,15 @@ import {createNativeReferenceLink,constructNativeSpriteReference} from './native
 import {castNativeStartupArea} from './native-pet-startup-world-references.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 export const NATIVE_PET_EVENT_TABLE=Object.freeze({address:0x5be0c4});
-function reference(views,offset){for(const n of[0,4,8,12])views.pointers.add(offset+n);const projected=views.record(offset,16),heap=nativeRuntimeMemoryFor(projected),canonical=heap.resolvePointer(heap.token(projected));if(canonical!==projected)for(const n of[0,4,8,12])Object.defineProperty(canonical,`field${n.toString(16)}`,{configurable:true,get:()=>projected[`field${n.toString(16)}`],set:v=>{projected[`field${n.toString(16)}`]=v;}});return canonical;}
+function reference(views,offset){
+ for(let n=0;n<16;n+=4)views.pointers.add(offset+n);
+ const projected=views.record(offset,16),heap=nativeRuntimeMemoryFor(projected),canonical=heap.resolvePointer(heap.token(projected));
+ if(canonical!==projected)for(let n=0;n<16;n+=4){
+  const key=`field${n.toString(16)}`;
+  Object.defineProperty(canonical,key,{configurable:true,get:()=>projected[key],set:v=>{projected[key]=v;}});
+ }
+ return canonical;
+}
 export function nativePetEventRow(storage,index=0){const heap=nativeRuntimeMemoryFor(storage);if(!heap)throw Error('Native pet event requires shared storage.');const owner=heap.owner(storage),views=createNativeHeapRecordViews(heap,owner),at=heap.bytes(storage).byteOffset-owner.byteOffset+index*40;views.pointers.add(at);const row=views.record(at,40);views.embed(row,'field8',reference(views,at+8));views.embed(row,'field18',reference(views,at+24));return row;}
 //7904ffd90, event constructors4ffb30/519320, insertion4ffc80 and reserve504040.
 export function createNativePetEventInsertion(world){
@@ -24,7 +32,13 @@ export function createNativePetEventInsertion(world){
   const needed=(vector.field4+1)|0;if(needed>vector.field8)reserve(vector,Math.max(1,(vector.field8*2)|0,needed));const count=(vector.field4+1)|0,storage=vector.field0;vector.field4=count;const row=nativePetEventRow(storage,count-1);nativeRuntimeMemoryFor(storage).bytes(storage,(count-1)*40,40).fill(0);construct(row);copy(row,event);
  }
  function insert(actor,id,first,second){const heap=nativeRuntimeMemoryFor(actor);if(!heap)throw Error('Native pet event requires shared actor.');const empty=()=>('global66acf8'in world?world.global66acf8:call('getNativeNullSprite'));if(nil(first))first=empty();if(nil(second))second=empty();const raw=heap.registerStackStorage(new Uint8Array(104)),views=createNativeHeapRecordViews(heap,raw),event=nativePetEventRow(raw),outerFirst=reference(views,40),outerSecond=reference(views,56),innerFirst=reference(views,72),innerSecond=reference(views,88),active=[];let ready=false;
-  const make=(r,target)=>{constructNativeSpriteReference(r);active.push(r);links.assign(r,target);},retire=r=>{inlineRetire(r);active.splice(active.indexOf(r),1);};
+  const make=(r,target)=>{constructNativeSpriteReference(r);active.push(r);links.assign(r,target);};
+  const retire=r=>{
+   inlineRetire(r);
+   const index=active.indexOf(r);
+   if(index>=0)active.copyWithin(index,index+1);
+   active.pop();
+  };
   try{make(outerSecond,second);make(outerFirst,first);make(innerSecond,outerSecond.fieldc);make(innerFirst,outerFirst.fieldc);event.field4=id;make(event.field8,innerFirst.fieldc);make(event.field18,innerSecond.fieldc);event.field0={address:0x5b87c8};retire(innerFirst);retire(innerSecond);event.field0=NATIVE_PET_EVENT_TABLE;retire(outerFirst);retire(outerSecond);ready=true;append(actor,event);retire(event.field18);retire(event.field8);}catch(error){if(Number.isInteger(error?.nativeCode)){if(ready)event.field0={address:0x5b87c8};for(let i=active.length-1;i>=0;i--)links.destroy(active[i],0);heap.releaseStackStorage(raw);}throw error;}heap.releaseStackStorage(raw);
  }
  function invoke(actor,table,slot,...args){if(slot===0x790&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return insert(actor,...args);return call('invokeUnknownNativePetEventOwnerVirtual',actor,table,slot,...args);}

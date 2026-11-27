@@ -10,7 +10,7 @@ test('Escape and outside cancellation send original custom cancellation once',()
 function trackFixture({rows:gotoRows=null,uiConfiguration={},goto=false}={}){class Element{constructor(tag){this.tag=tag;this.children=[];this.style={};this.dataset={};this.events={};}get offsetWidth(){return Math.min(180,parseFloat(this.style.maxWidth)||Infinity);}get offsetHeight(){return Math.min(8+this.children.length*28,parseFloat(this.style.maxHeight)||Infinity);}setAttribute(n,v){this[n]=v;}appendChild(x){this.children.push(x);x.parent=this;}remove(){this.parent.children=this.parent.children.filter(x=>x!==this);}replaceWith(x){const c=this.parent.children;c[c.indexOf(this)]=x;x.parent=this.parent;}addEventListener(n,f){this.events[n]=f;}removeEventListener(n){delete this.events[n];}contains(x){return x===this||this.children.some(c=>c.contains?.(x));}querySelector(){return null;}focus(){}get textContent(){return this.text??this.children.map(c=>c.textContent??'').join('');}set textContent(v){this.text=v;}getBoundingClientRect(){return{width:6*(this.text??'').length};}}
  const doc=new Element('document');doc.createElement=t=>new Element(t);const container=new Element('container');container.ownerDocument=doc;container.clientWidth=1024;container.clientHeight=768;const shell={flag554:1,field540:'window'},sent=[],posted=[],child=[{id:0x4e94,text:'No custom scenes',type:0,state:3,children:null}];
  const rows=[{id:11000,text:'Adoption Center',type:0x100,state:3,children:null},{id:0x2afc,text:'',type:0x800,state:0,children:null},{id:0x2b5d,text:'Family Room',type:0x100,state:0,children:null},{id:0x2b00,text:'Custom Scenes',type:0x100,state:0,children:'custom'}];
- const world={getShlGlobals:()=>shell,postMessageA:(...a)=>posted.push(a),global658868:goto?{field5c:'goto'}:undefined},api=createBrowserNativePopupPlatform(world,{container,uiConfiguration,resources:{menuItems:m=>m==='custom'?child:gotoRows??rows},sendMessage:(...a)=>{sent.push(a);if(a[1]===0x11f&&a[3]===0)shell.flag554=0;}});return{api,container,doc,shell,sent,posted};}
+ const world={getShlGlobals:()=>shell,postMessageA:(...a)=>posted.push(a),global658868:goto?{field5c:'goto'}:undefined},api=createBrowserNativePopupPlatform(world,{container,uiConfiguration:{desktopScene:true,...uiConfiguration},resources:{menuItems:m=>m==='custom'?child:gotoRows??rows},sendMessage:(...a)=>{sent.push(a);if(a[1]===0x11f&&a[3]===0)shell.flag554=0;}});return{api,container,doc,shell,sent,posted};}
 test('TrackPopupMenu presents rows and submenus, closes with WM_MENUSELECT and posts the chosen command',()=>{const f=trackFixture();assert.equal(f.api.hostServices.trackPopupMenu('goto',0,30,40,0,'window',0),1);assert.deepEqual(f.sent,[['window',0x117,'goto',0]]);const p=f.container.children[0];assert.equal(p.dataset.nativeTrackPopup,'true');assert.equal(p.style.left,'30px');assert.deepEqual(p.children.map(c=>c.tag==='hr'?'-':[c.textContent,c.disabled,c.dataset.commandId??null]),[['Adoption Center',true,'11000'],'-',['Family Room',false,String(0x2b5d)],['Custom Scenes',false,null]]);assert.equal(f.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0),0);
  p.children[3].events.click();assert.deepEqual(f.sent.at(-1),['window',0x117,'custom',3]);const sub=f.container.children[1];assert.equal(sub.dataset.nativeSubmenuPanel,'true');assert.equal(sub.children[0].textContent,'No custom scenes');assert.equal(sub.children[0].disabled,true);
  p.children[0].events.click();assert.equal(f.api.diagnostics().open,true);assert.equal(f.posted.length,0);
@@ -48,9 +48,26 @@ test('Paint popup displays all fourteen original ten-shade BGR bands and selects
 // Go To as 408db0 builds it from menu resource 122 (two home scenes, one travel scene).
 const GOTO=[[11000,'Adoption Center'],[0x2b5d,'Family Room'],[0x2b5e,'Kitchen'],[0x2afc,''],[0x2cef,'Beach'],[0x2afc,''],[0x2afc,''],[11003,'Editor'],[0x2b00,'Custom Scenes','custom'],[0x2afc,''],[11019,'Desktop'],[0x2afc,''],[11020,'www.petz.com'],[11022,'Petz Publisher'],[0x2afc,''],[11021,'Exit']].map(([id,text,children=null])=>({id,text,type:text?0x100:0x800,state:id===11019?3:0,children}));
 const gotoRows=f=>f.container.children[0].children.map(c=>c.tag==='hr'?'-':c.dataset.commandId??c.dataset.nativeSubmenu);
+test('Go To omits Desktop on hosts without the desktop scene capability',()=>{
+ const f=trackFixture({rows:GOTO,goto:true,uiConfiguration:{desktopScene:false}});
+ f.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0);
+ assert.ok(!gotoRows(f).includes('11019'));
+ assert.ok(gotoRows(f).includes('11020'));
+});
+
 test('Go To keeps every original row and draws each run of separators as one line without deployment restrictions',()=>{
  for(const uiConfiguration of [{},{hidden:['menu.web','command.20048']}]){const f=trackFixture({rows:GOTO,goto:true,uiConfiguration});assert.equal(f.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0),1);
   assert.deepEqual(gotoRows(f),['11000',String(0x2b5d),String(0x2b5e),'-',String(0x2cef),'-','11003','Custom Scenes','-','11019','-','11020','11022','-','11021']);}
+});
+test('both legacy Case Web rows are disabled by default and cannot post commands',()=>{
+ const f=trackFixture({rows:GOTO,goto:true});
+ f.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0);
+ for(const id of ['11020','11022']){
+  const row=f.container.children[0].children.find(child=>child.dataset.commandId===id);
+  assert.equal(row.disabled,true);
+  row.events.click();
+ }
+ assert.deepEqual(f.posted,[]);
 });
 test('goto.www_petz_com and goto.petz_publisher hide the website rows and their orphaned separator only',()=>{
  for(const hidden of [['goto.www_petz_com','goto.petz_publisher'],['command.11020','command.11022']]){

@@ -141,11 +141,11 @@ test('the backup and the Local Files store do not know the cache',async()=>{
 
 // The voice controller (browser-voice-capture.js) with a stand-in page, server and recognizer worker.
 const {createBrowserVoiceCommands}=await import('../../web/petz/browser-voice-capture.js');
-function controller({engines,stored=null,snapshot=()=>({words:[],names:[],focus:null})}){
+function controller({engines,install=null,stored=null,snapshot=()=>({words:[],names:[],focus:null})}){
  const values=new Map(stored?[['petz-port.voice',JSON.stringify(stored)]]:[]),workers=[],calls=[];
  class Worker{constructor(address,options){this.address=address;this.options=options;this.posted=[];this.terminated=false;workers.push(this);}postMessage(message){this.posted.push(message);}terminate(){this.terminated=true;}}
  const view={console:{error:reason=>calls.push(['console',String(reason)])},localStorage:{getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)},Worker,addEventListener(){},removeEventListener(){},setInterval:()=>0,clearInterval(){},
-  fetch:async path=>path==='/api/voice-engine'?Response.json({engines}):path==='/api/voice-vocabulary'?Response.json({resources:[]}):new Response('',{status:404})};
+  __REFRAMED_DESKTOP__:Boolean(install),fetch:async (path,options)=>path.startsWith('/__desktop/voice/')?install(path,options):path==='/api/voice-engine'?Response.json({engines}):path==='/api/voice-vocabulary'?Response.json({resources:[]}):new Response('',{status:404})};
  const application={voiceOptions:{enable:()=>{calls.push(['enable']);},disable:()=>{calls.push(['disable']);},snapshot,words(){}}};
  return{voice:createBrowserVoiceCommands({view,application}),workers,calls,option:()=>JSON.parse(values.get('petz-port.voice')??'null')};
 }
@@ -188,4 +188,29 @@ test('a server without the engine says so and starts nothing; any other engine e
  assert.deepEqual([state.enabled,state.engine,state.errorCode,state.error],[false,'missing','missing','']);assert.equal(none.workers.length,0);assert.equal(none.option(),null);assert.deepEqual(none.calls,[]);
  const c=controller({engines:VOSK});await c.voice.enable();c.workers[0].onmessage({data:{type:'error',message:'Unknown voice model m'}});
  assert.deepEqual([c.voice.snapshot().enabled,c.voice.snapshot().engine,c.voice.snapshot().errorCode,c.voice.snapshot().error],[true,'error',null,'Voice engine: Unknown voice model m']);
+});
+
+test('desktop waits for the chosen pinned engine and can retry a failed switch offline',async()=>{
+ const engines={...VOSK,moonshine:{available:true,model:'base-en',store:[]}};
+ const requested=[],first=Promise.withResolvers();
+ const c=controller({engines,install:(url,options)=>{assert.equal(options.method,'POST');requested.push(url);return requested.length===1?first.promise:Promise.resolve(requested.length===2?Response.json({detail:'offline'},{status:503}):Response.json({installed:true}));}});
+ assert.deepEqual(requested,[]);
+ const enabling=c.voice.enable();await settle();assert.equal(c.workers.length,0);
+ assert.equal(c.voice.snapshot().phase,'install');
+ first.resolve(Response.json({installed:true}));await enabling;
+ const firstWorker=c.workers[0];firstWorker.onmessage({data:{type:'ready'}});
+ await c.voice.useEngine('moonshine');assert.equal(firstWorker.terminated,false);
+ assert.equal(c.voice.snapshot().speechEngine,'vosk');
+ assert.equal(c.voice.snapshot().errorDetail,'offline');
+ await c.voice.useEngine('moonshine');assert.equal(firstWorker.terminated,true);
+ assert.equal(c.workers[1].posted[0].engine,'moonshine');
+ assert.deepEqual(requested,['/__desktop/voice/vosk','/__desktop/voice/moonshine','/__desktop/voice/moonshine']);
+ c.voice.dispose();
+});
+
+test('turning desktop voice off during installation never starts recognition',async()=>{
+ const pending=Promise.withResolvers(),c=controller({engines:VOSK,install:()=>pending.promise});
+ const turning=c.voice.enable();await settle();await c.voice.disable();
+ pending.resolve(Response.json({installed:true}));await turning;
+ assert.equal(c.voice.snapshot().enabled,false);assert.equal(c.workers.length,0);assert.equal(c.option().enabled,false);
 });

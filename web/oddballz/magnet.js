@@ -34,7 +34,7 @@ function applyField(magnet,w,result){
  // Port addition (units.js): with several creatures the scan meets each one, and each one's egg, at types 8 and 14;
  // the creature the last word names is kept with it (nearUnit).
  for(const type of targets)for(const found of oddballzOfType(w,type,w.resolveSprite(type))){
-  if(found.holder!==null)continue;
+  if(found?.holder!==null||(w.legacyCreatureStage&&found.type!==type))continue;
   // Port addition (toy-copies.js): likewise each copy of a toy the scan met.
   const target=several||w.copiedToys?found:w.resolveSprite(type);
   const dx=target.middle.x-magnet.middle.x,dy=target.middle.y-magnet.middle.y;
@@ -93,7 +93,7 @@ function handEdges(magnet,w,edge,result){
   sequence(magnet,'GrabbedA');
   if(heldOnly){magnet.field7f73=1;magnet.field7f77=0;}
   changeSound(magnet,w,73,result.active);
-  if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30).showTip(0x2340);tellOddballzCreatures(w,79);}
+  if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30)?.showTip?.(0x2340);tellOddballzCreatures(w,79);}
  }
 }
 

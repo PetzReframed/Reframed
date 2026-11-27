@@ -73,16 +73,30 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
    let erase;
    if(x<header.width&&y<header.height&&right>0&&bottom>0){
     // All compositors sample only this header's pixels, even for a late pose.
-    // Clip whole rows only when both snapshots would otherwise clone a large
-    // invisible prefix or suffix. The retained capture buffers stay attached.
-    if(x<0||right>header.width||(y>=0&&bottom<=header.height))continue;
-    const top=Math.max(0,y),rows=Math.min(header.height,bottom)-top,size=rows*e.width*3;
+    // Pack only a substantial crop. The retained capture buffers stay attached.
+    if(x>=0&&right<=header.width&&y>=0&&bottom<=header.height)continue;
+    // Other placements of the same pet may share these planes in the structured clone.
+    if((x<0||right>header.width)&&header.pets.length!==1)continue;
+    const left=Math.max(0,x),top=Math.max(0,y),width=Math.min(header.width,right)-left,rows=Math.min(header.height,bottom)-top;
+    const rowBytes=width*3,size=rows*rowBytes;
     if(size*2>length||length-size<1024||!fullPlane(e.native,length)||!fullPlane(e.under,length)||
        e.native.buffer===e.under.buffer)continue;
-    const first=(top-y)*e.width*3,packed=new Uint8Array(2*size);
-    packed.set(new Uint8Array(e.native.buffer,first,size));
-    packed.set(new Uint8Array(e.under.buffer,first,size),size);
-    erase={...e,y:header.y+top,height:rows,native:packed.subarray(0,size),under:packed.subarray(size)};
+    const first=((top-y)*e.width+left-x)*3,packed=new Uint8Array(2*size);
+    if(width===e.width||rows===1){
+     packed.set(new Uint8Array(e.native.buffer,first,size));
+     packed.set(new Uint8Array(e.under.buffer,first,size),size);
+    }else if(rowBytes<=12){
+     // A one- to four-column sliver can be tall. Copy its bytes without two views per row.
+     for(let row=0,src=first,dst=0;row<rows;row++,src+=e.width*3){
+      for(let i=0;i<rowBytes;i++,dst++){packed[dst]=e.native[src+i];packed[size+dst]=e.under[src+i];}
+     }
+    }else{
+     for(let row=0,src=first,dst=0;row<rows;row++,src+=e.width*3,dst+=rowBytes){
+      packed.set(new Uint8Array(e.native.buffer,src,rowBytes),dst);
+      packed.set(new Uint8Array(e.under.buffer,src,rowBytes),size+dst);
+     }
+    }
+    erase={...e,x:header.x+left,y:header.y+top,width,height:rows,native:packed.subarray(0,size),under:packed.subarray(size)};
     if(transfer===planes)transfer=planes.slice();
     transfer.push(packed.buffer);
    }else{

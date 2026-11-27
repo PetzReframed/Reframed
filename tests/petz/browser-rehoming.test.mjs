@@ -76,6 +76,21 @@ test('malformed and hostile files are refused before the game sees them',()=>{
  let deep=ancestry('Root','x');for(let i=0;i<80;i++)deep=ancestry('Kit','x',[deep]);
  assert.throws(()=>readRehomingPet(buildPet({family:deep})),/too deep/);
 });
+test('rehoming clears the saved blue backdrop but preserves enclosed blue fur',()=>{
+ const dib=new Uint8Array(40+108*80*3),view=new DataView(dib.buffer);
+ view.setUint32(0,40,true);view.setInt32(4,108,true);view.setInt32(8,80,true);
+ view.setUint16(12,1,true);view.setUint16(14,24,true);
+ for(let p=40;p<dib.length;p+=3)dib[p]=128;
+ for(let y=39;y<=41;y++)for(let x=53;x<=55;x++){
+  if(x!==54||y!==40)dib.set([60,90,120],40+((79-y)*108+x)*3);
+ }
+ const saved=buildPet({dib}),before=saved.slice(),rgba=browserRehomingPicture(saved);
+ const pixel=(x,y)=>Array.from(rgba.subarray((y*108+x)*4,(y*108+x+1)*4));
+ assert.equal(pixel(0,0)[3],0);assert.equal(pixel(107,79)[3],0);
+ assert.deepEqual(pixel(53,40),[120,90,60,255]);assert.deepEqual(pixel(54,40),[0,0,128,255]);
+ assert.deepEqual(saved,before);
+});
+
 test('the picture is the bottom-up 24-bit DIB after the marker',()=>{
  const rgba=browserRehomingPicture(buildPet());
  assert.equal(rgba.length,108*80*4);

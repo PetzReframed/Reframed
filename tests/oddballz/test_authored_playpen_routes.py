@@ -67,8 +67,11 @@ class AuthoredPlaypenRouteTests(unittest.TestCase):
                 self.assertEqual(len(content), packet['size'])
                 self.assertEqual(hashlib.sha256(content).hexdigest(), packet['sha256'])
 
-            # Drive the authored stage replays with scene art fetched by digest.
-            probe = subprocess.run(['node', '--test', 'tests/oddballz/oddballz-authored-hatching.test.mjs'],
-                                   cwd=ROOT, env={**os.environ, 'ODDBALLZ_FIXTURE_ORIGIN': origin},
-                                   capture_output=True, text=True, timeout=25)
+            # The source fixture gate runs the full file. Repeat only the replays that fetch from this server.
+            command = ['node', '--test', '--test-only', '--test-reporter=tap', '--test-reporter-destination=stdout',
+                       '--test-reporter=./tools/shared/required-node-test.mjs', '--test-reporter-destination=stderr',
+                       'tests/oddballz/oddballz-authored-hatching.test.mjs']
+            env = {**os.environ, 'ODDBALLZ_FIXTURE_ORIGIN': origin, 'REQUIRED_NODE_TEST': '.+',
+                   'REQUIRED_NODE_TEST_COUNT': '10'}
+            probe = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=25)
             self.assertEqual(probe.returncode, 0, probe.stdout + probe.stderr)

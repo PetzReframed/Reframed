@@ -27,13 +27,14 @@ export function createBrowserNameTagFrames(view){
    state.from=state.rest;state.rest=rest;
    rest.clear();
    for(const tag of record.tags)rest.set(tag.id,tag);
-   state.seq=record.seq;state.frame=frame;
+   state.seq=record.seq;state.frame=frame;state.placed=null;state.placedSource=null;
   }
   if(record.hidden){state.layer.draw([]);return;}
   const tags=record.tags,t=frame!==undefined&&frame===state.frame?phase:1;
   if(!(t<1)){state.layer.draw(tags);return;}
-  // The published list also belongs to the frame's final position. Copy it
-  // only when an interpolated tag differs, and share the other tag records.
+  // A publication's phases share a scratch list. Each changed tag owns one
+  // position record. The final phase always uses the native coordinates.
+  if(state.placedSource!==tags){state.placed=null;state.placedSource=tags;}
   let placed=null;
   for(let i=0;i<tags.length;i++){
    const tag=tags[i],from=state.from.get(tag.id);
@@ -41,9 +42,13 @@ export function createBrowserNameTagFrames(view){
    const dx=tag.x-from.x,dy=tag.y-from.y;
    if(Math.abs(dx)>BROWSER_NAME_TAG_MAX_STEP||Math.abs(dy)>BROWSER_NAME_TAG_MAX_STEP)continue;
    const x=Math.round(from.x+dx*t),y=Math.round(from.y+dy*t);
-   if(x===tag.x&&y===tag.y&&tag.visible!==false)continue;
-   placed??=tags.slice();
-   placed[i]={name:tag.name,x,y};
+   if(x===tag.x&&y===tag.y&&tag.visible!==false){
+    if(state.placed)state.placed[i]=tag;
+    continue;
+   }
+   placed=state.placed??=tags.slice();
+   if(placed[i]===tag)placed[i]={name:tag.name,x,y};
+   else{placed[i].x=x;placed[i].y=y;}
   }
   state.layer.draw(placed??tags);
  };

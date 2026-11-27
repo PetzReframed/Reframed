@@ -70,7 +70,7 @@ HOLDS = {'hats': {'Hat', 'Hat2'}, 'glasses': {'Glasses'}, 'face': SMALL, 'shirts
 ORDER = ['hats', 'glasses', 'face', 'shirts', 'pants', 'socks', 'accessories', 'other']
 LABEL = {'hats': 'Hats and headwear', 'glasses': 'Glasses', 'face': 'Noses and beards', 'shirts': 'Shirts', 'pants': 'Pants',
          'socks': 'Socks and mittens', 'accessories': 'Accessories', 'other': 'Other'}
-# The bundle's closet: the 189 listed garments by kind (tests/petz/native-clothes-closet-filter.test.mjs pins every module).
+# The bundle's closet: the 189 listed garments by kind (tests/petz/native-clothes-closet-stock-original.test.mjs pins every module).
 LISTED = {'hats': 64, 'glasses': 9, 'face': 6, 'shirts': 50, 'pants': 39, 'socks': 17, 'accessories': 4}
 WHERE = {'Jones Knife ArabHost': 'accessories', 'Sheriff Badge': 'accessories', 'Spur Left WestHost': 'accessories', 'Sphinx Beard ArabHost': 'face', 'Santa Beard': 'face',
          'Clown Nose': 'face', 'Mustache WestHost': 'face', 'Eye Patch': 'glasses', 'Blue Mittens': 'socks', 'Lion Mane': 'hats', 'Pink Bow': 'hats', 'Lion Pants': 'pants', 'Red Vest': 'shirts'}

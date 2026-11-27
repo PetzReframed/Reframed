@@ -30,19 +30,27 @@ export async function browserPictureFromJxl(bytes,name,i18n=createBrowserI18n(),
 }
 // keeper: for a JPEG XL file (browserPictureFromJxl). A JPEG XL file may be smaller than a BMP's header.
 export async function normalizeBrowserPicture(file,view,i18n=createBrowserI18n(),keeper=null){
+ return (await readBrowserPictureSelection(file,view,i18n,keeper,false)).picture;
+}
+export async function readBrowserPictureSelection(file,view,i18n=createBrowserI18n(),keeper=null,keepOriginal=true){
  if(!file||file.size<(/\.jxl$/i.test(file.name??'')?1:54)||file.size>BROWSER_PICTURE_MAX_BYTES)throw Error(i18n.t('picturePicker.sizeLimit'));
- let source=new Uint8Array(await file.arrayBuffer());const converted=browserPictureFromPng(source,file.name,i18n)??await browserPictureFromJxl(source,file.name,i18n,keeper);
- if(converted){source=converted;file=new view.Blob([source],{type:'image/bmp'});}
+ let source=new Uint8Array(await file.arrayBuffer());
+ const upload=keepOriginal&&browserPictureKind(source)==='bmp'?{name:file.name,bytes:source}:null;
+ const converted=browserPictureFromPng(source,file.name,i18n)??await browserPictureFromJxl(source,file.name,i18n,keeper);
+ if(converted)source=converted;
  const d=new DataView(source.buffer);
  const w=d.getInt32(18,true),h=Math.abs(d.getInt32(22,true));
  if(d.getUint16(0,true)!==0x4d42||d.getUint32(14,true)<40||w<=0||h<=0||w>4096||h>4096||Math.ceil(w/4)*4*h>4194304)throw Error(i18n.t('picturePicker.dimensionsLimit'));
+ // The owned PNG/JXL encoder already wrote the frame format when no columns need extending.
+ if(converted&&w%4===0){validateBrowserPicture(converted);return {picture:converted,upload};}
+ if(converted)file=new view.Blob([source],{type:'image/bmp'});
  const image=await view.createImageBitmap(file);
  try{
   if(image.width!==w||image.height!==h)throw Error(i18n.t('picturePicker.dimensionsMismatch'));
   const width=Math.ceil(w/4)*4,canvas=view.document.createElement('canvas');canvas.width=width;canvas.height=h;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,width,h);ctx.drawImage(image,0,0);if(width>w)ctx.drawImage(image,w-1,0,1,h,w,0,width-w,h);
   const pixels=ctx.getImageData(0,0,width,h).data,bytes=new Uint8Array(54+width*h*3),out=new DataView(bytes.buffer);out.setUint16(0,0x4d42,true);out.setUint32(2,bytes.length,true);out.setUint32(10,54,true);out.setUint32(14,40,true);out.setInt32(18,width,true);out.setInt32(22,h,true);out.setUint16(26,1,true);out.setUint16(28,24,true);out.setUint32(34,width*h*3,true);
   for(let y=0;y<h;y++)for(let x=0;x<width;x++){const from=(y*width+x)*4,to=54+((h-y-1)*width+x)*3;bytes[to]=pixels[from+2];bytes[to+1]=pixels[from+1];bytes[to+2]=pixels[from];}
-  validateBrowserPicture(bytes);return bytes;
+  validateBrowserPicture(bytes);return {picture:bytes,upload};
  }finally{image.close();}
 }
 
@@ -58,7 +66,7 @@ export function createBrowserPicturePicker({container,area=container,i18n=create
   const previous=doc.activeElement,dialog=doc.createElement('dialog'),title=doc.createElement('h2'),body=doc.createElement('div'),label=doc.createElement('label'),input=doc.createElement('input'),status=doc.createElement('p'),buttons=doc.createElement('div'),use=doc.createElement('button'),cancel=doc.createElement('button');
   installFilePickerStyle(doc);dialog.dataset.nativeFilePicker='picture';dialog.className='nd-window nd-frame3';title.className='nd-caption';title.id='native-picture-title';title.textContent=t('picturePicker.title');dialog.setAttribute('aria-labelledby',title.id);body.className='nd-msg-body';body.style.display='block';label.textContent=t('picturePicker.file');input.type='file';input.accept='.bmp,.png,.jxl,image/bmp,image/png,image/jxl';label.append(input);status.setAttribute('role','status');status.textContent=t('picturePicker.choose');buttons.className='nd-msg-buttons';use.type=cancel.type='button';use.className=cancel.className='nd-push';use.textContent=t('picturePicker.use');use.disabled=true;cancel.textContent=t('picturePicker.cancel');buttons.append(use,cancel);body.append(label,status);dialog.append(title,body,buttons);browserCaptionMove(title,dialog,{area:()=>area});container.append(dialog);
   return new Promise((resolve,reject)=>{active=dialog;let selected=null,version=0;const finish=value=>{if(active!==dialog)return;active=null;version++;dialog.close();dialog.remove();if(previous?.isConnected)previous.focus();resolve(value);};
-   input.addEventListener('change',async()=>{const current=++version;selected=null;use.disabled=true;const file=input.files?.[0];if(!file)return;status.textContent=t('picturePicker.reading');try{const picture=await normalizeBrowserPicture(file,view,i18n),given=new Uint8Array(await file.arrayBuffer());if(active!==dialog||current!==version)return;selected={picture,upload:browserPictureKind(given)==='bmp'?{name:file.name,bytes:given}:null};status.textContent=file.name;use.disabled=false;}catch(error){if(active===dialog&&current===version)status.textContent=error.message;}});
+   input.addEventListener('change',async()=>{const current=++version;selected=null;use.disabled=true;const file=input.files?.[0];if(!file)return;status.textContent=t('picturePicker.reading');try{const result=await readBrowserPictureSelection(file,view,i18n);if(active!==dialog||current!==version)return;selected=result;status.textContent=file.name;use.disabled=false;}catch(error){if(active===dialog&&current===version)status.textContent=error.message;}});
    use.addEventListener('click',()=>{if(selected)finish(selected);});
    if(gallery){const stored=doc.createElement('button');stored.type='button';stored.className='nd-push';stored.textContent=t('picturePicker.gallery');stored.dataset.pictureGallery='';buttons.prepend(stored);
     stored.addEventListener('click',async()=>{if(active!==dialog)return;dialog.close();let picture=null;try{picture=await gallery();}catch{}if(active!==dialog)return;if(picture)finish({picture,upload:null});else{dialog.showModal();browserDialogInGameArea(dialog,()=>area);stored.focus();}});}cancel.addEventListener('click',()=>finish(null));dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});try{dialog.showModal();browserDialogInGameArea(dialog,()=>area);input.focus();}catch(error){active=null;dialog.remove();reject(error);}

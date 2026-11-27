@@ -46,6 +46,8 @@ test('Cat table loader authenticates the hatchable egg module and distinguishes 
  const row={size:table.length,resource:{size:table.length,sha256:sum},source:{module:'eggs/WALRET/odd',name:'WA_SND',type:'TXT',path:'text/WA_SND.txt'}};
  const bundle={manifest:{hatchable:[{code:'WA'}],eggs:[{code:'WA',sourceModule:'EGGZ/WALRET/WALRET.ODD'}],files:{}},file:async()=>table};
  assert.equal(await api.loadOddballzCatSoundTables(bundle),null);
+ for(const stem of ['DY_DROP2','DY_PICK1','DY_PUT1','POP2'])bundle.manifest.files['sounds/'+stem]={};
+ assert.equal(await api.loadOddballzCatSoundTables(bundle),null,'the compact Flavorizer shares DY_DROP2 with the Cat');
  bundle.manifest.files['cat-sounds/WA']=row;
  const data=await api.loadOddballzCatSoundTables(bundle);assert.equal(data.get(filename).length,table.length);
  // An egg of the crate has a tray voice even without a hatchable model.
@@ -92,13 +94,13 @@ test('tray registration clears only Brand New Egg for installed slots and preser
  const other='1/7/20',integers=new Map([[other,31],['1/1/137',0],['3/2/137',1]]),writes=[];
  w.crate={eggs:[{tray:1,slot:1,code:'WA'},{tray:1,slot:2,code:'WA'}]};
  w.scene.creatureProfiles={integers};w.scene.writeCreatureProfile=delta=>writes.push(delta);
- init(w);assert.equal(w.crate.newEggCount,undefined);assert.deepEqual(writes,[]);
  // The native registration gate is 1090:0f63 (debug), independent of edition.
- w.shelfSound.hasTrayVoice=()=>true;w.retail=false;init(w);
+ w.retail=false;init(w);assert.equal(w.crate.trayVoicesAvailable,false);
  assert.equal(w.crate.newEggCount,1);
  assert.deepEqual(writes,[{newEggSlots:[{tray:1,slot:0}]}]);
  assert.deepEqual([...integers],[[other,31],['1/1/137',0],['3/2/137',1],['1/0/137',0]]);
- init(w);assert.equal(w.crate.newEggCount,0);assert.equal(writes.length,1);
+ w.shelfSound.hasTrayVoice=()=>true;init(w);
+ assert.equal(w.crate.trayVoicesAvailable,true);assert.equal(w.crate.newEggCount,0);assert.equal(writes.length,1);
 });
 test('shared creature recordings start four independent reads and keep their original catalog order',{skip:!existsSync(new URL('index.json',tree))},async()=>{
  const stems=['THUD1','GROW2','MUTATE11','STRETCH1','STRETCH2'];

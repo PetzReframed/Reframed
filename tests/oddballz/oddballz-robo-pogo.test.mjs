@@ -50,6 +50,20 @@ test('Robo Pogo picks a recharge delay or queues the angry sequence, and decays 
  }
 });
 
+test('a charged Robo Pogo touches the larger creature even when a smaller creature is nearer its centre',()=>{
+ for(const held of [false,true]){
+  const {w,pogo,cat,events,tick}=fixture(held?[]:[100,100]);
+  const large=createOddballzSprite(8),hits=[];
+  setOddballzSpriteRect(cat,{left:111,right:119,top:95,bottom:105},w.stage);
+  setOddballzSpriteRect(large,{left:104,right:236,top:80,bottom:120},w.stage);
+  w.units=[w,{cat:large,event:id=>hits.push(id)}];
+  pogo.field7f73=45;pogo.held=pogo.was.held=Number(held);
+  tick();
+  assert.deepEqual(events,[]);assert.deepEqual(hits,[139]);
+  if(held){tick();assert.deepEqual(hits,[139]);}
+ }
+});
+
 test('Robo Pogo shelf pickup, held contact and fast throw use distinct hand transitions',()=>{
  const {pogo,cat,tick,frame,events,sounds,hands,tips}=fixture();pogo.was.holder={};pogo.held=1;
  tick();assert.deepEqual([pogo.field7f73,pogo.speed,frame(),events,sounds],[40,20,'TakeOutA',[121],[98]]);

@@ -18,16 +18,16 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
       const response = await fetch(directory + asset.file, {headers: {Range: 'bytes=0-15'}});
       if (response.status !== 206 || response.headers.get('Content-Range') !== 'bytes 0-15/' + asset.size
           || (await response.arrayBuffer()).byteLength !== 16) throw Error('Packaged binary range failed');
-      const deadline = Date.now() + 30000;
-      let start;
-      while (!(start = document.querySelector('button.run-button'))) {
-        const status = document.getElementById('bootstrap-status');
-        if (status?.getAttribute('role') === 'alert' || Date.now() >= deadline) {
-          throw Error('Game start control unavailable: ' + (status?.textContent?.trim() || 'no bootstrap status'));
+      if (petz) {
+        const bounds = document.querySelector('[data-game-view]').getBoundingClientRect();
+        const scale = Math.min(innerWidth / 1024, innerHeight / 742);
+        if (Math.abs(bounds.width - 1024 * scale) > 1 || Math.abs(bounds.height - 742 * scale) > 1
+            || Math.abs(bounds.left - (innerWidth - bounds.width) / 2) > 1
+            || Math.abs(bounds.top - (innerHeight - bounds.height) / 2) > 1) {
+          throw Error('Petz frame does not fit the packaged desktop window');
         }
-        await new Promise(resolve => setTimeout(resolve, 100));
       }
-      start.click();
+      if (document.querySelector('button.run-icon:not([hidden]):not(:disabled)')) throw Error('Desktop still requires Run');
       const sample = () => {
         if (!petz) {
           const canvas = document.querySelector('#oddballz-playpen');
@@ -43,18 +43,39 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
           button?.click();
         }
         // A synthetic click cannot grant trusted audio activation on every WebView.
-        if (state.phase === 'awaiting-audio') return 'awaiting-audio';
+        if (state.phase === 'awaiting-audio') throw Error('Desktop startup blocked on audio activation');
         return state.phase === 'playing' ? state.application?.tick ?? 0 : 0;
       };
       let initialTick;
       for (;;) {
         const tick = sample();
-        if (tick === 'awaiting-audio') break;
         if (tick > 0) {
           if (initialTick !== undefined && tick > initialTick) break;
           initialTick = tick;
         }
         await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      // Exercise the installed WebView's loopback file API in the dedicated smoke profile.
+      const resourceRoot='/__desktop/resources';
+      const headers={'X-Reframed-Resources':'1'};
+      const listing=await fetch(resourceRoot,{headers});
+      if(!listing.ok||!(await listing.json()).path)throw Error('Desktop resources directory unavailable');
+      const resource=resourceRoot+'/'+(petz?'songz':'songs')+'/Installer-'+crypto.randomUUID()+'.wav';
+      const wave=new Uint8Array(46),audio=new DataView(wave.buffer),ascii=(at,text)=>wave.set(new TextEncoder().encode(text),at);
+      ascii(0,'RIFF');audio.setUint32(4,38,true);ascii(8,'WAVEfmt ');audio.setUint32(16,16,true);
+      audio.setUint16(20,1,true);audio.setUint16(22,1,true);audio.setUint32(24,8000,true);
+      audio.setUint32(28,8000,true);audio.setUint16(32,1,true);audio.setUint16(34,8,true);
+      ascii(36,'data');audio.setUint32(40,2,true);wave.fill(128,44);
+      const written=await fetch(resource,{method:'PUT',headers:{...headers,'If-None-Match':'*'},body:wave});
+      if(!written.ok)throw Error('Desktop resource write failed: HTTP '+written.status);
+      const {file}=await written.json(),condition={...headers,'If-Match':'"'+file.id+'"'};
+      try{
+        const opened=await fetch(resource,{headers:condition});
+        const bytes=new Uint8Array(await opened.arrayBuffer());
+        if(!opened.ok||bytes.length!==wave.length||!bytes.every((byte,i)=>byte===wave[i]))throw Error('Desktop resource readback failed');
+      }finally{
+        const removed=await fetch(resource,{method:'DELETE',headers:condition});
+        if(!removed.ok)throw Error('Desktop resource removal failed: HTTP '+removed.status);
       }
       location.replace('/__desktop_smoke?pass');
     } catch (error) {

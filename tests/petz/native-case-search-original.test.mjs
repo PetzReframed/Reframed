@@ -4,7 +4,7 @@ import {productionStackNames} from './native-production-stack-names.mjs';
 import {createAdoptionAudioFixture,createAdoptionTestAudioContext} from './native-adoption-audio-fixture.js';
 import {BUILT_PETS,buildNativePet} from './native-built-pet-fixture.js';
 import {runNativeSavedPetWorldFixture} from './native-saved-pet-world-fixture.js';
-import {createNativeCaseSearch,createBrowserCaseSearch} from '../../web/petz/browser-case-search.js';
+import {createNativeCaseSearch} from '../../web/petz/browser-case-search.js';
 import {createBrowserCheatInventory} from '../../web/petz/browser-cheat-inventory.js';
 import {createNativeCasePhases} from '../../web/petz/native-case-phases.js';
 import {createNativeCaseDrawing} from '../../web/petz/native-case-drawing.js';
@@ -144,89 +144,3 @@ test('Case search: an empty search draws, presses and scrolls exactly as no sear
  delete world.nativeCaseSearch;c.release();
  context.diagnostic(`rows ${s.field3dcc}, '${needle}' matches ${expected.length}, filtered range ${view.range}`);
 }));
-
-// case.search disabled behaves as hidden: no button, no field, no search view.
-test('a hidden or disabled case.search creates no Case search', ()=>{
- const client=()=>{throw Error('no element is built before the Case opens');};
- for(const uiConfiguration of [{hidden:['case.search']},{disabled:['case.search']},{disabled:['case']}]){const world={};
-  assert.equal(createBrowserCaseSearch(world,{uiConfiguration,client}),null,JSON.stringify(uiConfiguration));assert.equal(world.nativeCaseSearch,undefined);}
- const world={},search=createBrowserCaseSearch(world,{uiConfiguration:{},client});assert.equal(world.nativeCaseSearch,search);assert.equal(typeof search.view,'function');
-});
-
-// The search exists only while an open Case runs input. A world update
-// with no Case input (the Case is gone) or a scene change closes it; Case drawing places it.
-test('Case search closes when no open Case ran input in a world update, and follows the drawn Case',()=>{
- const calls=[],search=createNativeCaseSearch({},{show:()=>calls.push('show'),hide:()=>calls.push('hide'),place:(...a)=>calls.push(a.slice(0,5))});
- const s={field3c60:1,field3de8:100,field3dec:200,field3df0:300,field144:150,field14c:400},actor={execution:s},live=()=>{};
- search.drawn(actor);assert.deepEqual(calls,[],'a closed search is not placed');
- search.input(actor,live);search.drawn(actor);search.drawn(actor);search.endUpdate();
- assert.deepEqual(calls,['show',[100,200,300,150,400]],'placed once per change');
- s.field3de8+=7;s.field144-=2;search.drawn(actor);assert.deepEqual(calls.at(-1),[107,200,300,148,400]);
- search.setText('ball');search.endUpdate();assert.equal(calls.at(-1),'hide','an update without Case input closes it');
- search.endUpdate();assert.equal(calls.filter(c=>c==='hide').length,1);
- search.input(actor,live);search.drawn(actor);assert.deepEqual(calls.slice(-2),['show',[107,200,300,148,400]],'an open Case shows it again');
- assert.equal(search.text(),'','text typed before it closed is dropped');
- search.close();search.close();assert.equal(calls.filter(c=>c==='hide').length,2,'a scene change closes it once');
-});
-// The size buttons (Case phases, buttons 5 and 6) change +3c60 after the search's input ran in that update.
-test('a Case drawn smaller in the update that pressed its size button closes the search with that drawing',()=>{
- for(const smaller of[0,2]){
-  const calls=[],search=createNativeCaseSearch({},{show:()=>calls.push('show'),hide:()=>calls.push('hide'),place:(...a)=>calls.push(a.slice(0,5))});
-  const s={field3c60:1,field3de8:100,field3dec:200,field3df0:300,field144:150,field14c:400},actor={execution:s},live=()=>{};
-  search.input(actor,live);search.drawn(actor);search.endUpdate();
-  // Next update: input still sees the open Case, then the button makes it smaller and it is drawn.
-  search.input(actor,live);s.field3c60=smaller;s.field3de8=40;search.drawn(actor);
-  assert.deepEqual(calls,['show',[100,200,300,150,400],'hide'],'hidden with the smaller drawing, never placed on it');assert.equal(search.text(),'');assert.equal(search.view(actor),null);
-  search.drawn(actor);search.endUpdate();search.input(actor,live);search.endUpdate();assert.equal(calls.filter(c=>c==='hide').length,1,'closed once');
-  s.field3c60=1;search.input(actor,live);search.drawn(actor);assert.deepEqual(calls.slice(-2),['show',[40,200,300,150,400]],'reopening shows it again');
- }
-});
-
-test('Case search exposes its translated controls and keyboard works after an interrupted button press',()=>{
- const nodes=[];
- function element(type){
-  const node=Object.assign(new EventTarget(),{type,value:'',style:{},dataset:{},attributes:new Map(),children:[],
-   setAttribute(k,v){this.attributes.set(k,String(v));},appendChild(child){this.children.push(child);},focus(){}});
-  nodes.push(node);return node;
- }
- const host=element('host');host.ownerDocument={createElement:element};
- const messages={'caseSearch.find':'Look in the Toy Case','caseSearch.clear':'Clear toy search'};
- const search=createBrowserCaseSearch({},{client:()=>host,overlay(){},i18n:{t:key=>messages[key]}});
- const actor={execution:{field3c60:1}};
- search.input(actor,()=>{});
- const button=nodes.find(n=>n.dataset.caseSearchButton),edit=nodes.find(n=>n.type==='text');
- const field=nodes.find(n=>n.dataset.caseSearchField),clear=nodes.find(n=>n.dataset.caseSearchClear);
- const fire=(node,event,detail=0)=>node.dispatchEvent(Object.assign(new Event(event),{detail}));
- fire(button,'click');fire(button,'pointerdown');fire(edit,'blur');
- assert.ok(field.hidden);fire(button,'pointercancel');fire(button,'click');
- assert.equal(field.hidden,false,'keyboard activation should reopen the empty search');
- assert.deepEqual([button,edit,clear].map(n=>n.attributes.get('aria-label')),[messages['caseSearch.find'],messages['caseSearch.find'],messages['caseSearch.clear']]);
- assert.equal(button.attributes.get('aria-expanded'),'true');
- fire(button,'pointerdown');fire(edit,'blur');fire(button,'click',1);
- assert.equal(field.hidden,true,'a completed pointer click still closes an initially open search');
- assert.equal(button.attributes.get('aria-expanded'),'false');
- fire(button,'click');actor.execution.field3c60=0;search.input(actor,()=>{});
- assert.equal(button.attributes.get('aria-expanded'),'false');
-});
-
-// The field sits just above the Case bounds (handle included), or below them near the top of the game area.
-test('the Case search field is placed above the Case, or below it at the top of the client',()=>{
- const element=()=>({style:{},dataset:{},hidden:false,setAttribute(){},appendChild(){},addEventListener(){},focus(){}});
- const host={...element(),ownerDocument:{createElement:element}},records=[],world={};
- const search=createBrowserCaseSearch(world,{uiConfiguration:{},client:()=>host,overlay:r=>records.push(r)});
- const s={field3c60:1,field3de8:100,field3dec:200,field3df0:300,field144:150,field14c:400},actor={execution:s};
- search.input(actor,()=>{});assert.equal(records.length,0,'nothing is shown before the Case is drawn');
- search.drawn(actor);let r=records.at(-1);
- assert.deepEqual([r.x,r.y,r.hidden,r.actor,r.styles.map(([,k,v])=>[k,v])],[98,195,false,actor,[['width','199px'],['left','206px'],['top','-70px']]],'shelf-wide, 2 pixels above the bounds: 150 - 23 - 2 = 125 = 195 - 70');
- s.field144=20;s.field3dec=70;search.drawn(actor);r=records.at(-1);
- assert.deepEqual([r.y,r.styles.map(([,k,v])=>[k,v])],[65,[['top','337px']]],'no room above: 2 pixels below the bounds (402 = 65 + 337)');
- s.field3c60=0;search.input(actor,()=>{});r=records.at(-1);assert.deepEqual([r.hidden,r.seq],[true,3]);
-});
-
-test('the shade follows the level 43e770 applied, reporting only changes (port addition)', () => {
- const bits = n => { const d = new DataView(new ArrayBuffer(4)); d.setFloat32(0, n, true); return d.getInt32(0, true); }, seen = [];
- const search = createNativeCaseSearch({}, {shade: index => seen.push(index)});
- assert.equal(search.level(), 8);
- search.shade(bits(1)); search.shade(bits(.5)); search.shade(bits(.5)); search.shade(bits(.13)); search.shade(bits(2)); search.shade(bits(1));
- assert.deepEqual(seen, [4, 1, 8]); assert.equal(search.level(), 8);
-});

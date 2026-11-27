@@ -161,6 +161,8 @@ Python's [HTTP server documentation](https://docs.python.org/3/library/http.serv
 describes the base development server's deployment limits. Tests and their scope
 are recorded in [Testing](../testing/crash-and-bug-reports.md#crash-report-storage-and-upload).
 
+Petz’s **Web** menu opens Reframed, GitHub and Discord in a new browser tab or, in the installed desktop game, the system browser. The Carrying Case’s **Go To** menu keeps **www.petz.com** and **Petz Publisher** disabled in both builds. Deployments can still hide those rows using `goto.www_petz_com` and `goto.petz_publisher`.
+
 ```dotenv
 PETZ_UI_HIDDEN=menu.web,toolbar.import_pet
 PETZ_UI_DISABLED=menu.options,command.20003
@@ -221,10 +223,7 @@ cannot change. It is also left out when Voice Commands is hidden
 (`menu.options.voice_commands` or `command.61203`). There is no `.env`
 default for it, as for the overlay: it starts on.
 
-The fast weather switch in Weather is
-`menu.options.general_options.weather_fast`. Hidden, the switch is left out and
-the stored choice (on by default) still applies; disabled, the switch is shown
-but cannot change. There is no `.env` default for it.
+Fast weather is always active. Earlier browser preferences are ignored.
 
 The next four switches are in Options > Behavior Options (Cats hunt and eat
 mice under Goals Reframed on the Catz tab, the others under Extra Options; earlier
@@ -898,12 +897,11 @@ it stays visible but greyed and unclickable. It is created that way, as if the
 dialog template had the button without `WS_VISIBLE` (hidden) and with
 `WS_DISABLED`. The key applies to the opening Intro pages and to the same pages
 shown by Help > Startup Screens. Help > How To Order... is a separate control,
-`menu.help.how_to_order` (`command.20021`). Startup Screens shows page 3 as its
-last page, so `menu.help.startup_screens` is also needed to remove every route
-to the order page:
+`menu.help.how_to_order` (`command.20021`). Startup Screens skips the order page when the Intro button is hidden.
+Both order controls are hidden by default. To keep both hidden in a custom list:
 
 ```dotenv
-PETZ_UI_HIDDEN=menu.help.how_to_order,menu.help.startup_screens,intro.how_to_order
+PETZ_UI_HIDDEN=menu.help.how_to_order,intro.how_to_order
 ```
 
 No other control on the Intro pages leads to the order page. Next, Previous
@@ -1298,7 +1296,6 @@ for inspecting a runtime-generated option.
 | Options > General Options: Draw name tags on petz switch | `menu.options.general_options.name_tags` | — |
 | Options > General Options: Skip the intro switch | `menu.options.general_options.skip_intro` | — |
 | Options > General Options: voice command feedback switch | `menu.options.general_options.voice_feedback` | — |
-| Options > General Options: fast weather switch | `menu.options.general_options.weather_fast` | — |
 | Options > Screen Saver Options... | `menu.options.screen_saver_options` | `command.20012` |
 | Options > Cleanup | `menu.options.cleanup` | `command.20014` |
 | Web | `menu.web` | Container |

@@ -30,6 +30,7 @@ import {openOddballzLocalFilesStore} from './local-files-runtime.js';
 // a playpen is up, nothing before a start and after a stop. The page's reminder (bindOddballzBackup) is told of both.
 const playpens=new WeakMap(),reminders=new WeakMap();
 export function oddballzBackupPlaypen(doc,saving){if(saving)playpens.set(doc,saving);else playpens.delete(doc);reminders.get(doc)?.(Boolean(saving));}
+export function finishOddballzDesktopVisit(doc){return playpens.get(doc)?.finish(true);}
 // Options > Backup reminders: on unless the player turned it off, kept in Oddballz's preferences (storage: storage.js's;
 // none keeps it for the visit); set() tells its listeners. The time until the next reminder is kept beside it.
 export const ODDBALLZ_BACKUP_REMINDERS_KEY='backup-reminders',ODDBALLZ_BACKUP_REMINDER_INTERVAL_KEY='backup-reminder-interval';

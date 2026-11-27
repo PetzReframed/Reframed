@@ -17,9 +17,29 @@ import {createOddballzStateMachine,setOddballzState,tickOddballzState} from '../
 import {createOddballzRandom} from '../../web/oddballz/raster.js';
 import {expectedWalretHatch,expectedWalretPixels} from './oddballz-walret-hatch-reference.mjs';
 import {createOddballzWorld,resizeOddballzWorld,sortOddballzSprites} from '../../web/oddballz/world.js';
-import {oddballzCrateRects,takeOddballzEgg,updateOddballzFunnel,openOddballzFunnel,oddballzOnCrate,sampleOddballzSpriteFlags,updateOddballzEgg} from '../../web/oddballz/egg.js';
+import {oddballzCrateRects,takeOddballzEgg,updateOddballzFunnel,openOddballzFunnel,oddballzOnCrate,sampleOddballzSpriteFlags,pointOddballzEgg,updateOddballzEgg} from '../../web/oddballz/egg.js';
 
 const root=path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
+
+test('a loose egg uses the released mouse button for throw speed even when the other button took it',()=>{
+ for(const release of ['left','right']){
+  const stage={width:1400,height:500},shell=createOddballzShell(stage),pointer=createOddballzPointer(),events=[];
+  const shelf={field7f73:0,rect:{left:0,top:400,right:120,bottom:480}},w={shell,stage,shelf,crate:{most:1},
+   held:0,cursor(){},note(){},event:id=>events.push(id),random:{next:()=>0}};
+  const egg=createOddballzSprite(14);egg.friction=ODDBALLZ_SPRITE_PHYSICS.eggFriction;
+  egg.player=createOddballzFilmstripPlayer({frames:[{name:'GrabbedA',flags:4,left:0,top:0,right:10,bottom:10}]});
+  setOddballzSpriteRect(egg,{left:95,top:95,right:105,bottom:105},stage);
+  const tick=()=>{sampleOddballzShell(shell,pointer);pointOddballzEgg(egg,w);updateOddballzEgg(egg,w);};
+  pointer.moveTo(100,100);tick();
+  const other=release==='left'?'right':'left';
+  pointer[other+'Down']();tick();assert.equal(egg.held,1);
+  pointer[release+'Down']();tick();
+  pointer.moveTo(400,100);pointer[release+'Up']();tick();
+  assert.deepEqual([shell[other][0],egg.held,w.held,events],[1,0,0,[39,41]]);
+  assert.equal(egg.speed,release==='left'?190:285);
+  pointer[other+'Up']();tick();assert.deepEqual(events,[39,41]);
+ }
+});
 
 test('loose egg distinguishes a hand drop from secondary release and suppresses a simultaneous grab',()=>{
  const stage={width:640,height:480},events=[],cursors=[];
@@ -76,6 +96,20 @@ test('Shelf depth reads only ShlfA and follows relocation and resize without cha
  const taken=takeOddballzEgg(w.crate,w.place,{x:[x+66],y:[y+13]});
  assert.equal(taken.slot,11);assert.equal(taken.egg.code,'L');assert.deepEqual(taken.rect,rects.slots[11]);
 });
+test('the retail Incubator cannot hand out one egg twice between Shelf draws',()=>{
+ const slots=Array.from({length:25},(_,i)=>({left:i*10,top:10,right:i*10+8,bottom:18}));
+ const home=new Int16Array(25);home[13]=home[14]=1;
+ const shelf={field7f73:1,field7f77:1,contents:{slots,home}};
+ const crate={most:3,out:[],tray:1,eggs:[{tray:1,slot:1,code:'AA'},{tray:1,slot:2,code:'BB'}]};
+ const first={x:[131],y:[12]},second={x:[131],y:[12]},place={x:0,y:0};
+ assert.equal(takeOddballzEgg(crate,place,first,shelf).egg.code,'AA');
+ assert.equal(takeOddballzEgg(crate,place,second,shelf).egg,undefined);
+ assert.deepEqual([first.eggTray,first.eggSlot,second.eggTray,second.eggSlot],[1,0,-1,-1]);
+ second.x[0]=141;
+ assert.equal(takeOddballzEgg(crate,place,second,shelf).egg.code,'BB');
+ assert.deepEqual(crate.out,[{tray:1,slot:0},{tray:1,slot:1}]);
+});
+
 test('taking an egg uses the visible shelf slot and its published occupancy',()=>{
  const slot={left:221,top:42,right:238,bottom:53},bounds={left:200,top:30,right:360,bottom:84};
  const slots=Array.from({length:25},()=>({left:0,top:0,right:0,bottom:0}));
@@ -252,6 +286,17 @@ test('the crate\'s places: near the funnel (1150:2752), the funnel\'s x (1150:27
  const shelf={left:922,top:440,right:1260,bottom:717};
  assert.deepEqual([oddballzNearFunnel(shelf,922,240),oddballzNearFunnel(shelf,1073,450),oddballzNearFunnel(shelf,1074,450),oddballzNearFunnel(shelf,921,300),oddballzNearFunnel(shelf,1000,239),oddballzNearFunnel(shelf,1000,451)],[true,true,false,false,false,false]);
  assert.equal(oddballzFunnelX(shelf),Math.trunc((1260-180-922)/2)+922);
+});
+
+test('funnel steering and approach comparisons keep the signed Shelf words at coordinate limits',()=>{
+ const wide={left:-32760,right:32760,top:0,bottom:60};
+ assert.equal(oddballzFunnelX(wide),32678);
+ assert.equal(oddballzFunnelX({left:-100,right:79}),-100,'negative odd width truncates toward zero');
+ assert.equal(oddballzNearFunnel({...wide,top:32766},0,32766),false);
+ assert.equal(oddballzNearFunnel({...wide,top:-32766},0,-32766),false);
+ const west={left:-32760,right:-32600,top:0,bottom:60};
+ assert.equal(oddballzNearFunnel(west,32749,0),true);
+ assert.equal(oddballzNearFunnel(west,32750,0),false);
 });
 
 // ---- The state machines (XSTATE.CPP, 1088:07ec, 09e9). ----

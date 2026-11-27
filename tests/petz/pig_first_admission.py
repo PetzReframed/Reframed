@@ -32,18 +32,33 @@ def window_summary(start, end):
             'newContentFrames': end['frames'] - start['frames'],
             'nativeUpdates': end['ticks'] - start['ticks']}
 
-def writable_subject(pet, name):
+def writable(pet):
     # The current probe reads +39a8. An older row without that word cannot
     # establish that this actor is the selected writable pet.
     flags = pet.get('flags')
-    return pet['name'] == name and type(flags) is int and (flags & 0x200) == 0
+    return type(flags) is int and (flags & 0x200) == 0
+
+def writable_subject(pet, name):
+    return pet['name'] == name and writable(pet)
+
+def resident(pet):
+    return writable(pet) and pet['inArea'] and pet['state'] not in (13, 14, 15, 16)
 
 def resident_pet(snapshot, name, subject_id=None):
     # Same conditions as native_case_admission_browser.WAITING. A Case-hosted
     # actor can already report the current Area while still behind the Door.
-    return next((pet for pet in snapshot['pets'] if writable_subject(pet, name)
+    return next((pet for pet in snapshot['pets'] if pet['name'] == name
                  and (subject_id is None or pet.get('id') == subject_id)
-                 and pet['inArea'] and pet['state'] not in (13, 14, 15, 16)), None)
+                 and resident(pet)), None)
+
+def carried_pose_pair(snapshot, name, subject_id):
+    mother = resident_pet(snapshot, name, subject_id)
+    if mother is None:
+        return None
+    for child in snapshot['pets']:
+        if child['id'] != subject_id and child['carriedById'] == subject_id and resident(child):
+            return [subject_id, child['id']]
+    return None
 
 def steady_residency(before, samples, after, admission, name):
     """Validate the actual rate-window boundaries as well as its periodic observations."""

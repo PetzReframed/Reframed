@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createBrowserFramePresenter} from '../../web/petz/browser-frame-presenter.js';
 import {createBrowserFrameDisplay} from '../../web/petz/browser-frame-display.js';
 import {createBrowserFrameProducer} from '../../web/petz/browser-frame-producer.js';
+import {composeBrowserFrameMotion,composeBrowserFramePoses} from '../../web/petz/browser-frame-motion.js';
 import {createBrowserBallzPoseLink} from '../../web/petz/browser-ballz-pose-link.js';
 
 function fixture(){
@@ -13,6 +14,82 @@ function fixture(){
  const run=()=>{const pending=frames.splice(0);for(const f of pending)f.callback(0);return pending.length;};
  return{view,canvas,frames,run};
 }
+
+async function nativeCanvasFixture(t,variant){
+ const images=[],writes=[];
+ class Image{
+  constructor(data,width,height){Object.assign(this,{data,width,height});images.push(this);}
+ }
+ class Context{
+  drawImage(){}
+  putImageData(image){writes.push([...image.data]);}
+ }
+ for(const [key,value] of Object.entries({ImageData:Image,CanvasRenderingContext2D:Context})){
+  const prior=Object.getOwnPropertyDescriptor(globalThis,key);
+  Object.defineProperty(globalThis,key,{value,configurable:true});
+  t.after(()=>{if(prior)Object.defineProperty(globalThis,key,prior);else delete globalThis[key];});
+ }
+ const {createBrowserFrameDisplay}=await import('../../web/petz/browser-frame-display.js?phase-image='+variant);
+ const f=fixture(),ctx=new Context(),visible={width:3,height:1,getContext:()=>ctx};
+ const view={...f.view,ImageData:Image,performance:{now:()=>0}},display=createBrowserFrameDisplay(view);
+ t.after(()=>display.dispose());
+ return {images,writes,display,ctx,visible,paint:time=>f.frames.shift().callback(time)};
+}
+
+test('CPU motion reuses only a synchronously copied intermediate image within its frame',async t=>{
+ const {images,writes,display,ctx,visible,paint}=await nativeCanvasFixture(t,'motion');
+ const base=Uint8ClampedArray.of(90,0,0,255,0,0,0,255,0,0,0,255);
+ const layer={z:1,moving:true,left:0,top:0,width:1,height:1,dx:3,dy:0,
+  mask:Uint8Array.of(1),under:Uint8Array.of(0,0,0),color:Uint8Array.of(0,0,90)};
+ const patch={x:0,y:0,width:3,height:1,owner:Uint16Array.of(1,0,0),layers:[layer]};
+ const expected=[1/3,2/3,1].map(phase=>[...composeBrowserFrameMotion(patch,base,phase)]);
+ const submit=id=>display.submit(visible,{width:3,height:1},{patch,base},id);
+ submit(1);paint(0);paint(17);
+ assert.equal(images.length,1,'both intermediate phases use one ImageData and its backing plane');
+ assert.notEqual(images[0].data.buffer,base.buffer);
+ paint(34);
+ assert.deepEqual(writes,expected);
+ assert.equal(images.at(-1).data,base);
+ // The next publication starts with its own bytes. A writer installed between
+ // phases may retain the image it receives even after later publications.
+ submit(2);paint(0);
+ assert.notEqual(images.at(-1).data,images[0].data);
+ const retained=[];
+ ctx.putImageData=image=>retained.push(image);
+ paint(6);paint(12);
+ assert.equal(retained.length,2);
+ assert.deepEqual([...retained[0].data],expected[1]);
+ submit(3);paint(0);paint(6);
+ assert.notEqual(retained[0].data,retained.at(-1).data);
+ assert.deepEqual([...retained[0].data],expected[1]);
+ assert.deepEqual([...base],expected[2]);
+});
+
+test('CPU pose phases reuse one private upload and release it to a writer replaced during composition',async t=>{
+ const {images,writes,display,ctx,visible,paint}=await nativeCanvasFixture(t,'poses');
+ const base=Uint8ClampedArray.of(90,0,0,255,0,0,0,255,0,0,0,255);
+ const pose=(t,x,red)=>({t,x,y:0,width:1,height:1,pixels:Uint8Array.of(0,0,red),mask:Uint8Array.of(1)});
+ const first=pose(1/3,2,60),second=pose(2/3,1,80);
+ const pet={erase:{x:0,y:0,width:1,height:1,native:Uint8Array.of(0,0,90),under:Uint8Array.of(0,0,0)},poses:[first,second]};
+ const header={frame:1,x:0,y:0,width:3,height:1,base,pets:[pet]};
+ const expected=[1/3,2/3,1].map(t=>[...composeBrowserFramePoses(header,t)]);
+ function submit(frame){
+  display.submit(visible,{width:3,height:1},null,frame,null,true);
+  display.submitPoses(visible,{...header,frame});
+ }
+ submit(1);paint(0);paint(17);
+ assert.equal(images.length,1);
+ assert.notEqual(images[0].data.buffer,base.buffer);
+ paint(34);assert.deepEqual(writes,expected);
+ const retained=[],ink=second.pixels;
+ Object.defineProperty(second,'pixels',{get(){ctx.putImageData=image=>retained.push(image);return ink;}});
+ submit(2);paint(0);paint(6);paint(12);
+ assert.deepEqual([...retained[0].data],expected[1]);
+ submit(3);paint(0);paint(6);
+ assert.notEqual(retained[0].data,retained.at(-1).data);
+ assert.deepEqual([...retained[0].data],expected[1]);
+ assert.deepEqual([...base],expected[2]);
+});
 
 test('presentation copies each written backing once at the next animation frame',()=>{
  const {view,canvas,frames,run}=fixture(),presenter=createBrowserFramePresenter(view),backing=canvas(371,250),visible=canvas(1,1);
@@ -412,4 +489,20 @@ test('on the main-thread runtime the pose drawing worker\'s own report of an exc
  for(const fn of listeners.get('message'))fn({data:{k:'failed',e:{m:'no such pose',n:'RangeError',s:''}}});
  assert.equal(options.poseWorker.live(),false,'the game draws the in-between poses itself');assert.deepEqual(reported,[['RangeError','no such pose','pose drawing worker']]);
  presenter.dispose();
+});
+
+test('mixed toy and pet phases reuse both native uploads under one pixel budget',async t=>{
+ const {images,writes,display,visible,paint}=await nativeCanvasFixture(t,'mixed');
+ const width=160,height=120,base=new Uint8ClampedArray(width*height*4);
+ visible.width=width;visible.height=height;
+ const toy={patch:{x:0,y:0,width:1,height:1,owner:Uint16Array.of(0),layers:[]},base:Uint8ClampedArray.of(4,3,2,255)};
+ const poses=[1/3,2/3].map((phase,index)=>({t:phase,x:index+2,y:0,width:1,height:1,mask:Uint8Array.of(1),pixels:Uint8Array.of(1,2,index+3)}));
+ const header={frame:1,x:0,y:0,width,height,base,pets:[{erase:{x:0,y:0,width:1,height:1,native:Uint8Array.of(0,0,0),under:Uint8Array.of(0,0,0)},poses}]};
+ display.submit(visible,{width,height},toy,1,null,true);display.submitPoses(visible,header);
+ paint(0);paint(17);
+ assert.deepEqual(images.map(image=>image.data.byteLength),[4,76800]);
+ for(const [i,phase] of [1/3,2/3].entries()){
+  assert.deepEqual(writes[2*i],[...toy.base]);
+  assert.deepEqual(writes[2*i+1],[...composeBrowserFramePoses(header,phase)]);
+ }
 });

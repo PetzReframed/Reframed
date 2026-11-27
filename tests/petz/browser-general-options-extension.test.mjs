@@ -158,24 +158,8 @@ test('the General Options port layout drops the logo and the Sound Effects group
  assert.equal(template.controls.find(c=>c.id===0x527).y,122,'the parsed template is not changed');
 });
 
-test('the fast weather switch (default on) has its own key and storage, and applies at once',async()=>{
- const {BROWSER_WEATHER_FAST_CONTROL,BROWSER_WEATHER_FAST_KEY,createBrowserWeatherFastSetting}=await import('../../web/petz/browser-general-options-extension.js');
- assert.equal(BROWSER_WEATHER_FAST_CONTROL,'menu.options.general_options.weather_fast');assert.equal(BROWSER_WEATHER_FAST_KEY,'petz-port.weather-fast');
- const calls=[],weatherFast={enabled:true,set:v=>{calls.push(v);weatherFast.enabled=v;}};
- const make=(ui={})=>createBrowserGeneralOptionsExtension({uiConfiguration:ui,weatherFast})(doc);
- const node=make(),box=find(node,'Fast weather');assert.equal(box.type,'checkbox');assert.equal(box.checked,true);
- assert.deepEqual(all(node).filter(c=>c.tag==='span').map(c=>c.textContent),['Fast weather']);
- box.checked=false;box.fire('change');assert.deepEqual(calls,[false]);assert.equal(weatherFast.enabled,false);
- assert.equal(make({hidden:[BROWSER_WEATHER_FAST_CONTROL]}),null,'hidden, it is left out (here nothing else shows)');
- const locked=find(make({disabled:[BROWSER_WEATHER_FAST_CONTROL]}),'Fast weather');assert.equal(locked.disabled,true);locked.checked=true;locked.fire('change');assert.deepEqual(calls,[false]);assert.equal(locked.checked,false);
- assert.equal(find(createBrowserGeneralOptionsExtension({frameRate:{fps:20,set(){}},weatherFast,uiConfiguration:{hidden:[BROWSER_WEATHER_FAST_CONTROL]}})(doc),'Fast weather'),undefined);
- const store=(values={})=>{const map=new Map(Object.entries(values));return{map,getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v))};};
- assert.equal(createBrowserWeatherFastSetting().enabled,true);
- const storage=store(),setting=createBrowserWeatherFastSetting({storage}),seen=[];setting.subscribe(v=>seen.push(v));
- assert.equal(storage.map.size,0,'reading never writes');setting.set(false);setting.set(false);assert.equal(storage.map.get(BROWSER_WEATHER_FAST_KEY),'false');assert.deepEqual(seen,[false]);
- assert.equal(createBrowserWeatherFastSetting({storage}).enabled,false,'a new page reads the stored choice');
- assert.equal(createBrowserWeatherFastSetting({storage:store({[BROWSER_WEATHER_FAST_KEY]:'no'})}).enabled,true,'only false switches it off');
- const throwing={getItem(){throw Error('denied');},setItem(){throw Error('denied');}},fallback=createBrowserWeatherFastSetting({storage:throwing});assert.equal(fallback.enabled,true);fallback.set(false);assert.equal(fallback.enabled,false);
+test('General Options omits Fast weather even with an old disabled setting',()=>{
+ assert.equal(createBrowserGeneralOptionsExtension({weatherFast:{enabled:false}})(doc),null);
 });
 
 test('Cancel/error restore live previews; OK keeps them; repeated close is inert',()=>{
@@ -220,23 +204,23 @@ test('General translated Display labels retain rate values, numeric writes, roll
 });
 
 test('General translated checkboxes retain separate settings, subscriptions and OK/Cancel semantics',()=>{
- const controls=[['rateOverlay','general.fpsOverlay'],['voiceFeedback','general.voiceFeedback'],['weatherFast','general.fastWeather']];
+ const controls=[['rateOverlay','general.fpsOverlay'],['voiceFeedback','general.voiceFeedback'],['nameTags','general.nameTags']];
  const calls=[],services={},messages={};
  for(const [key,id]of controls){const listeners=new Set();messages[id]='Label '+key;services[key]={enabled:false,set(value){this.enabled=value;calls.push([key,value]);for(const f of listeners)f();},subscribe(f){listeners.add(f);return()=>listeners.delete(f);}};}
  const i18n=createBrowserI18n({messages}),node=createBrowserGeneralOptionsExtension({...services,i18n})(doc);
  for(const [key]of controls){const box=find(node,'Label '+key);assert.ok(box);box.checked=true;box.fire('change');assert.deepEqual(calls.at(-1),[key,true]);}
- services.weatherFast.set(false);assert.equal(find(node,'Label weatherFast').checked,false);assert.equal(services.voiceFeedback.enabled,true,'the settings remain independent');
+ services.nameTags.set(false);assert.equal(find(node,'Label nameTags').checked,false);assert.equal(services.voiceFeedback.enabled,true,'the settings remain independent');
  node.finish(2);assert.ok(Object.values(services).every(s=>!s.enabled));const prior=calls.length;node.finish(2);assert.equal(calls.length,prior);
  services.rateOverlay.set(true);assert.equal(find(node,'Label rateOverlay').checked,true,'unsubscribed controls retain last visible value');
- const kept=createBrowserGeneralOptionsExtension({...services,i18n})(doc);const box=find(kept,'Label weatherFast');box.checked=true;box.fire('change');kept.finish(0,null,{commandId:1});assert.equal(services.weatherFast.enabled,true);
+ const kept=createBrowserGeneralOptionsExtension({...services,i18n})(doc);const box=find(kept,'Label nameTags');box.checked=true;box.fire('change');kept.finish(0,null,{commandId:1});assert.equal(services.nameTags.enabled,true);
 });
 
 test('General translated labels cannot bypass hidden and disabled stable policy keys',()=>{
- const i18n=createBrowserI18n({messages:{'general.presentationFps':'Rate','general.fastWeather':'Quick weather','general.fpsOverlay':'Counters'}}),writes=[];
- const frameRate={fps:20,set(v){writes.push(v);this.fps=v;}},weatherFast={enabled:false,set(){throw Error('disabled');}},rateOverlay={enabled:false,set(){throw Error('hidden');}};
- const node=createBrowserGeneralOptionsExtension({i18n,frameRate,weatherFast,rateOverlay,uiConfiguration:{hidden:['command.61040','menu.options.general_options.fps_overlay'],disabled:['command.61060','menu.options.general_options.weather_fast']}})(doc);
+ const i18n=createBrowserI18n({messages:{'general.presentationFps':'Rate','general.nameTags':'Name tags','general.fpsOverlay':'Counters'}}),writes=[];
+ const frameRate={fps:20,set(v){writes.push(v);this.fps=v;}},nameTags={enabled:false,set(){throw Error('disabled');}},rateOverlay={enabled:false,set(){throw Error('hidden');}};
+ const node=createBrowserGeneralOptionsExtension({i18n,frameRate,nameTags,rateOverlay,uiConfiguration:{hidden:['command.61040','menu.options.general_options.fps_overlay'],disabled:['command.61060','menu.options.general_options.name_tags']}})(doc);
  const rate=find(node,'Rate');assert.ok(rate);assert.deepEqual(rate.children.map(o=>[o.value,o.disabled]),[['20',false],['60',true]]);rate.value='60';rate.fire('change');assert.equal(rate.value,'20');assert.deepEqual(writes,[]);
- const box=find(node,'Quick weather');assert.ok(box.disabled);box.checked=true;box.fire('change');assert.equal(box.checked,false);assert.equal(find(node,'Counters'),undefined);node.finish(0,null,{commandId:1});
+ const box=find(node,'Name tags');assert.ok(box.disabled);box.checked=true;box.fire('change');assert.equal(box.checked,false);assert.equal(find(node,'Counters'),undefined);node.finish(0,null,{commandId:1});
 });
 
 test('General translated existing group titles preserve English dataset identities and fallback',async()=>{

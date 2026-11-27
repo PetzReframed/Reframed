@@ -1,8 +1,7 @@
 import {nativeRuntimeMemoryFor, nativeByteDataView} from '../shared/native-runtime-memory.js';
 import {nativeWeatherParticleKind} from './native-weather-particles.js';
 
-// Port addition (deliberate deviation, General Options "Fast weather
-// (port)", storage key petz-port.weather-fast, on by default). The weather
+// Fast weather is always active during gameplay. The weather
 // controller's 320 rain and snow particles (Rain/Snow 4f02b0) spend almost all
 // of a scene visit idle (+3c74 and +3c75 clear), yet every per-sprite pass of
 // every update still runs them: the Host input (4a7070), history (4a7500) and

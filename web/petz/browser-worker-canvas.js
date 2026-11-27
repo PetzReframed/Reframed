@@ -38,7 +38,15 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
     get(target,k){
      if(k==='canvas')return canvas;
      const value=Reflect.get(target,k,target);if(typeof value!=='function')return value;
-     let method=methods.get(k);if(!method){method=(...args)=>{const result=value.apply(target,args);if(!NO_DRAW.has(k))dirty();return result;};methods.set(k,method);}
+     let method=methods.get(k);
+     if(!method){
+      method=NO_DRAW.has(k)?value.bind(target):(...args)=>{
+       const result=value.apply(target,args);
+       dirty();
+       return result;
+      };
+      methods.set(k,method);
+     }
      return method;
     },
     set(target,k,value){return Reflect.set(target,k,value,target);},

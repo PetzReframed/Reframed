@@ -18,6 +18,9 @@ import {initializeOddballzStageContents} from '../../web/oddballz/stage-contents
 import {pointOddballzShelf} from '../../web/oddballz/shelf-contents.js';
 import {createOddballzRandom} from '../../web/oddballz/raster.js';
 import {readOddballzStageContentsFixture} from './oddballz-stage-contents-fixture.mjs';
+import {authoredPlaypenBundle,openAuthoredBundle} from './oddballz-authored-playpen-bundle.mjs';
+import {loadOddballzHatching,loadOddballzPlaypen} from '../../web/oddballz/bundle.js';
+import {createOddballzPlaypen} from '../../web/oddballz/playpen.js';
 
 const html=readFileSync(new URL('../../web/oddballz/index.html',import.meta.url),'utf8');
 function secondaryDoubleTap(canvas,x,y){
@@ -275,6 +278,30 @@ test('public Toy Options stays hidden without live owners and omits an unavailab
  assert.equal(nodes.get('toy-robo-pogo').disabled,true);
 });
 
+test('right double-clicking the shelved compact Seismo-Ball opens its settings and saves the jump strength',async()=>{
+ const bundle=await openAuthoredBundle(authoredPlaypenBundle({shelfWidth:256,seismoBall:true}));
+ const scene=await loadOddballzPlaypen(bundle),saved=[];
+ Object.assign(scene,await loadOddballzHatching(bundle,scene,1));
+ scene.brainDefaults={events:new Uint8Array(3960).fill(255),responses:new Uint8Array(716),groups:new Uint8Array(600)};
+ scene.resolveTransformation=()=>null;
+ scene.writeToyOptions=changes=>{if(changes.has(101))saved.push(changes.get(101));};
+ const game=createOddballzPlaypen(scene,{width:700,height:300}),{world,pointer}=game;
+ const {doc,dialog,form,fields,nodes}=page();
+ const dispatch=bindOddballzToyOptions(doc,world),tick=()=>{game.update();dispatch();};
+ game.draw();
+ pointer.moveTo(2,2);pointer.rightDoubleClick();tick();assert.ok(!dialog.open);
+ const ball=world.bigMetalBall;
+ pointer.moveTo(ball.middle.x,ball.middle.y);tick();pointer.rightDoubleClick();tick();
+ assert.equal(dialog.open,true);assert.equal(ball.holder,world.shelf);assert.equal(world.held,0);
+ assert.equal(nodes.get('toy-seismo').hidden,false);
+ const strength=fields.find(field=>field.dataset.option==='101');
+ strength.value='7';strength.dispatchEvent(new Event('input'));
+ assert.equal(world.shell.ballJumpStrength,7);
+ pointer.rightDoubleClick();tick();assert.equal(strength.value,'7');
+ form.dispatchEvent(new Event('submit',{cancelable:true}));
+ assert.equal(dialog.open,false);assert.deepEqual(saved,[7]);
+});
+
 test('right double-click on the retail Shelf toy area opens Toy Options only for an unclaimed pointer inside its published bounds',
  {skip:!existsSync(new URL('../../resources/oddballz/common/retail/lnz/LOLP.lnz',import.meta.url))},()=>{
  const {doc,dialog,nodes}=page(),stage={width:640,height:480},pointer=createOddballzPointer();
@@ -380,27 +407,7 @@ test('public Toy Options previews both numeric controls and checkboxes, restores
 // recording stand-in tests/petz/browser-music-box-jukebox.test.mjs uses for the same window; the box is a plain
 // object with the words pop-box.js reads and a sound owner that records. The tunes are the box's real list
 // (pop-box-tunes.js bindOddballzPopBoxTunes) over a saved selection that records its writes.
-function panelPage(){
- const timers=new Map();let serial=0;const doc={activeElement:null,adoptedStyleSheets:[],ids:new Map(),getElementById:id=>doc.ids.get(id)??null,
-  defaultView:{setTimeout:fn=>{timers.set(++serial,fn);return serial;},clearTimeout:id=>timers.delete(id),CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};
- doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,checked:false,hidden:false,tabIndex:0,select(){},value:'',textContent:'',parentElement:null,clicks:0,
-  setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},append(...items){for(const item of items)this.appendChild(item);},replaceChildren(...items){this.children=[];this.append(...items);},
-  appendChild(child){child.parentElement=this;this.children.push(child);return child;},remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(c=>c!==this);this.parentElement=null;},
-  get firstChild(){return this.children[0]??null;},insertBefore(child,before){child.parentElement=this;const at=this.children.indexOf(before);this.children.splice(at<0?this.children.length:at,0,child);return child;},
-  get isConnected(){return this===doc.root||Boolean(this.parentElement?.isConnected);},addEventListener(type,fn){if(!this.listeners.has(type))this.listeners.set(type,[]);this.listeners.get(type).push(fn);},
-  fire(type,event={}){event.preventDefault??=()=>{event.prevented=true;};event.stopPropagation??=()=>{event.stopped=true;};for(const fn of this.listeners.get(type)??[])fn(event);return event;},
-  click(){this.clicks++;},focus(){doc.activeElement=this;},querySelectorAll(selector){const tags=selector.split(','),out=[];const visit=n=>{for(const c of n.children){if(tags.includes(c.tag))out.push(c);visit(c);}};visit(this);return out;}});
- doc.root=doc.createElement('main');const playpen=doc.createElement('div');doc.root.append(playpen);doc.ids.set('oddballz-window',playpen);
- const walk=test=>{const out=[];const visit=n=>{for(const c of n.children){if(test(c))out.push(c);visit(c);}};visit(doc.root);return out;};
- const own=name=>walk(n=>n.dataset.popBox===name);
- return{doc,timers,walk,panel:()=>doc.root.children.find(n=>'jukebox'in n.dataset),rows:()=>walk(n=>n.attributes.role==='option'),list:()=>walk(n=>n.attributes.role==='listbox')[0],
-  controls:()=>walk(n=>n.tag==='button'&&n.dataset.jukeboxControl),status:()=>walk(n=>n.attributes.role==='status')[0].textContent,
-  // The window's own error line (a refused command) and the game's message line (ticks and Add Song).
-  alert:()=>walk(n=>n.attributes.role==='alert'&&n.dataset.popBox!=='note')[0].textContent,note:()=>own('note')[0].textContent,
-  volume:()=>walk(n=>n.tag==='input'&&n.type==='range')[0],ticks:()=>own('tick'),add:()=>own('add')[0],file:()=>own('file')[0],
-  // The window asks the box again (its quarter-second poll).
-  poll:()=>[...timers.values()].at(-1)()};
-}
+import {panelPage} from './oddballz-pop-box-page-fixture.mjs';
 const SONG=name=>'\\songs\\'+name+'.wav';
 function panelWorld({excluded=['Second']}={}){
  const events=[],admitted=[],stops=[],written=[],previews=[],saves=[];

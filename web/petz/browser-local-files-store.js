@@ -73,7 +73,7 @@ export const browserLocalFileBackupPath=(folder,name)=>localFileFolder(folder).b
 // or whose files take more, is refused whole, saying both, before any file is read. Each entry keeps its Blob, not its
 // bytes, and its member and checked content ID; a breed or palette file the game cannot use is in skipped, by name.
 export const browserLocalFileBackupMember=(folder,name)=>{const path=browserLocalFileBackupPath(folder,name).split('\\');return'Local Files/'+path.at(-2)+'/'+path.at(-1);};
-export async function browserLocalFileBackupEntries(list,read,limits=LOCAL_FILE_LIMITS){
+export async function browserLocalFileBackupEntries(list,read,limits=localFileLimits()){
  if(!Array.isArray(list))throw Error('Local files backup has missing or malformed entries.');
  if(list.length>limits.files)throw Error(`It has ${list.length} local files, and this game keeps at most ${limits.files} of them.`);
  const listed=list.reduce((n,e)=>n+(Number.isSafeInteger(e?.size)&&e.size>0?e.size:0),0);
@@ -111,7 +111,11 @@ export async function browserLocalFileBackupEntries(list,read,limits=LOCAL_FILE_
 // configuration: the page's deployment settings, whose Local Files total and number of files set limits (localFileLimits).
 // keeper: the codec service that packs and unpacks skins (browser-picture-keep.js).
 export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATABASE,indexedDB=globalThis.indexedDB,configuration=null,limits=localFileLimits(configuration),keeper=browserPictureKeeper(),allowBreedPacks=configuration?.mods?.enabled===true&&configuration.mods.allowBreedPacks===true,locks=globalThis.navigator?.locks,selectedBreedInventory=null}={}){
- const core=await openLocalFilesStoreCore({name,indexedDB,limits,keeper,kinds:PETZ_KINDS}),{list,records,read,loadFiles,handles,backupEntry,put,rename,remove,fits,restoreFiles,convert,close}=core;
+ const options={name,indexedDB,limits,keeper,kinds:PETZ_KINDS};
+ const core=globalThis.__REFRAMED_DESKTOP_RESOURCES__===true?
+  (await import('../shared/desktop-local-files.js')).createDesktopLocalFiles(options):
+  await openLocalFilesStoreCore(options);
+ const {list,records,read,loadFiles,handles,backupEntry,put,rename,remove,fits,restoreFiles,convert,close}=core;
  // What the breed loader's inspection says of every stored breed file (the core reads, verifies and checks each).
  const breedInventory=()=>core.inspect(['catz','dogz'],found=>{const {fileName,id,listedName}=found.info;return{fileName,id,listedName};});
  // A previously selected pack still supplies saved pets when new imports are disabled.
@@ -170,7 +174,7 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
  return{list,records,read,loadFiles,breedInventory,handles,backupEntry,put:guardedPut,
   ...(protectBreedOwners?{incomingBreedInventory,preflightBreedRestore}:{}),
   rename:entry=>withBreedKey(entry.key,()=>rename(entry)),remove:key=>withBreedKey(key,()=>remove(key)),
-  fits,restoreFiles:guardedRestore,convert,close,limits};
+  fits,restoreFiles:guardedRestore,convert,close,limits,get path(){return core.path;}};
 }
 export async function readBrowserLocalBreedInventory({indexedDB=globalThis.indexedDB}={}){
  const store=await openBrowserLocalFilesStore({indexedDB});

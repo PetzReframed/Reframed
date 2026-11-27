@@ -42,7 +42,7 @@
 // without rows or without settings leaves the ones in this browser as they are.
 import {backupArchiveFilename,createBackupArchiveWriter} from '../shared/browser-file-backup.js';
 import {GAME_BACKUP_LIST,GAME_BACKUP_FORMATS,backupExactKeys as exactKeys,backupDigest as digest,openGameBackupArchive,backupSettingsBytes,readBackupSettingsMember,localFileBackupEntries} from '../shared/browser-backup-core.js';
-import {LOCAL_FILE_LIMITS} from '../shared/browser-local-files-core.js';
+import {localFileLimits} from '../shared/browser-local-files-core.js';
 import {localFileKey} from '../shared/browser-local-files-store-core.js';
 import {browserPhotoBackupEntries} from '../shared/browser-native-photo-storage.js';
 import {oddballzBackupRowName,oddballzSettingsKey,oddballzEggCopiesText} from './storage.js';
@@ -118,10 +118,26 @@ export function oddballzBackupRowValid(row){
  return exactKeys(row,['id','text'])&&text(row.text)&&row.text.length<=limits.textLength; //egg-name/<tray>/<slot>, egg-notes/<page>
 }
 const gameBackupBytes=rows=>encoder.encode('{"format":'+JSON.stringify(ODDBALLZ_BACKUP_GAME_FORMAT)+',"version":1,"rows":[\n'+rows.map(row=>JSON.stringify(row)).join(',\n')+'\n]}\n');
+// The native live save uses the same editable format as the Game member of a backup.
+export function encodeOddballzSavedRows(rows){
+ if(rows.length>ODDBALLZ_BACKUP_LIMITS.rows||rows.some(row=>!oddballzBackupRowValid(row)))throw Error('Invalid Oddballz save rows.');
+ const bytes=gameBackupBytes(rows.map(row=>pack(row)));
+ if(bytes.length>ODDBALLZ_BACKUP_LIMITS.gameBytes)throw Error('Oddballz save is too large.');
+ return bytes;
+}
+export function decodeOddballzSavedRows(bytes){
+ if(bytes.length>ODDBALLZ_BACKUP_LIMITS.gameBytes)throw Error('Oddballz save is too large.');
+ const record=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+ return decodeGameRows(record);
+}
 function gameBackupRows(meta,bytes,id){
  if(!exactKeys(meta,['id','size','rows'])||!bytes||meta.id!==id||meta.size!==bytes.length||!whole(meta.rows)||meta.rows<1||meta.rows>ODDBALLZ_BACKUP_LIMITS.rows||bytes.length>ODDBALLZ_BACKUP_LIMITS.gameBytes)throw Error('Saved eggs backup has a missing or malformed entry.');
  let record;try{record=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{throw Error('Saved eggs backup is not readable.');}
- if(!exactKeys(record,['format','version','rows'])||record.format!==ODDBALLZ_BACKUP_GAME_FORMAT||record.version!==1||!Array.isArray(record.rows)||record.rows.length!==meta.rows)throw Error('Saved eggs backup is not a supported list of rows.');
+ if(record?.rows?.length!==meta.rows)throw Error('Saved eggs backup has a missing or malformed entry.');
+ return decodeGameRows(record);
+}
+function decodeGameRows(record){
+ if(!exactKeys(record,['format','version','rows'])||record.format!==ODDBALLZ_BACKUP_GAME_FORMAT||record.version!==1||!Array.isArray(record.rows)||record.rows.length>ODDBALLZ_BACKUP_LIMITS.rows)throw Error('Saved eggs backup is not a supported list of rows.');
  const rows=[],names=new Set();
  for(const packed of record.rows){
   let row=null;try{row=unpack(packed);}catch{}
@@ -243,16 +259,16 @@ export async function restoreOddballzBackup({file,game,songs=null,photos=null,se
  const songEntries=await localFileBackupEntries(manifest.songs,async member=>{
   const found=members.get(member);if(!found)return null;
   const blob=found.blob();return blob?{blob,crc:found.crc}:{bytes:await found.read()};
- },{limits:songs?.limits??LOCAL_FILE_LIMITS,check:checkOddballzLocalFile,checkHead:checkOddballzLocalFileHead,
+ },{limits:songs?.limits??localFileLimits(),check:checkOddballzLocalFile,checkHead:checkOddballzLocalFileHead,
   place:path=>{const name=songOfPath(path);return name?{folder:SONGS,name,member:songMember(name)}:null;}});
  for(const entry of songEntries)ids.set(entry.member,entry.id); //each checked against its content ID as it was read
  // The palettes are small and were read above: each is checked whole, as a stored palette is.
  const paletteEntries=withPalettes?await localFileBackupEntries(manifest.palettes,async member=>{const bytes=bytesOf.get(member);return bytes?{bytes}:null;},
-  {limits:songs?.limits??LOCAL_FILE_LIMITS,check:checkOddballzLocalFile,checkHead:checkOddballzLocalFileHead,
+  {limits:songs?.limits??localFileLimits(),check:checkOddballzLocalFile,checkHead:checkOddballzLocalFileHead,
    place:path=>{const name=path.startsWith(PALETTE_PATHS)?path.slice(PALETTE_PATHS.length):'';return name&&!/[\\/]/.test(name)?{folder:PALETTES,name,member:PALETTE_MEMBERS+name}:null;}}):[];
  // The pictures likewise, each in the folder its path names.
  const pictureEntries=withPictures?await localFileBackupEntries(manifest.pictures,async member=>{const bytes=bytesOf.get(member);return bytes?{bytes}:null;},
-  {limits:songs?.limits??LOCAL_FILE_LIMITS,check:checkOddballzLocalFile,checkHead:checkOddballzLocalFileHead,
+  {limits:songs?.limits??localFileLimits(),check:checkOddballzLocalFile,checkHead:checkOddballzLocalFileHead,
    place:path=>{
     const folder=Object.keys(PICTURES).find(id=>path.startsWith(PICTURES[id].paths)),name=folder?path.slice(PICTURES[folder].paths.length):'';
     return name&&!/[\\/]/.test(name)?{folder,name,member:PICTURES[folder].members+name}:null;

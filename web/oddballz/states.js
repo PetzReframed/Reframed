@@ -12,7 +12,7 @@ import {createOddballzSprite,updateOddballzSprite,moveOddballzSprite,pushOddball
 import {applyOddballzStartupHunger,updateOddballzCatSliderBank,maintainOddballzCatAge} from './cat-sliders.js';
 import {x87Double,x87Int,x87Mul,x87Div,x87Chop,x87Store,x87Round} from './raster.js';
 import {oddballzWrapAngle,paintOddballzBall,paintOddballzBodyArea} from './ballz.js';
-import {setOddballzPhysicalHolder,showOddballzPhysicalOwner,playOddballzPhysicalSound,prepareOddballzPhysicalSound} from './physical-owner.js';
+import {setOddballzPhysicalHolder,showOddballzPhysicalOwner,hideOddballzPhysicalOwner,dirtyOddballzPhysicalOwner,playOddballzPhysicalSound,prepareOddballzPhysicalSound} from './physical-owner.js';
 import {playOddballzResponseSound,playOddballzTransformedSound} from './response-sound.js';
 import {oddballzPattern} from './playpen.js';
 import {interruptOddballzFrozen,tryOddballzIdlePetting,updateOddballzPettingCoat,updateOddballzCursorMotion} from './cat-petting-input.js';
@@ -52,7 +52,7 @@ import {stepOddballzLollipopAlignment,stepOddballzLollipopApproach} from './loll
 import {stepOddballzSucklingUser,stepOddballzSucklingSelf} from './suckling.js';
 import {applyOddballzSpecialResponse} from './cat-events.js';
 import {oddballzOddLove,oddballzOwnEggOut,oddballzUnitBusy} from './units.js';
-import {oddballzCopiesOf} from './toy-copies.js';
+import {oddballzCopiesOf,oddballzToyInUseByAnotherCat} from './toy-copies.js';
 const fail=message=>{throw Error(message);};
 const s16=value=>(value<<16)>>16;
 export const ODDBALLZ_GLOBAL=Object.freeze({idling:5,petting:6,resting:8,lazy:9,emotional:0x1a,egg:0x1c});
@@ -109,8 +109,10 @@ export function createOddballzCat({retainTrace=true}={}){
  return cat;
 }
 // 10e0:2a94: an event for the brain (ten places; full: MessageBeep and "### WARNING: Too many events in one frame").
-export function queueOddballzEvent(cat,event){
+export function queueOddballzEvent(cat,event,toy){
  const at=cat.events.indexOf(-1);if(at<0){cat.heard?.push(['warning','too many events',event]);return;}
+ if(toy)(cat.eventToys??=[])[at]=toy;
+ else if(cat.eventToys)cat.eventToys[at]=undefined;
  cat.events[at]=event;cat.heard?.push(['event',event]);
 }
 const note=(cat,...what)=>{if(cat.trace)cat.trace.push(what);};
@@ -362,7 +364,7 @@ export function applyOddballzBaseResponse(w,input){
   }else if(cat.field9211){w.restoreCatPaint();cat.field9211=0;}
  }else if(id===172){
   // 1110:0345 case ac: +1c8(13,0) precedes Ballz +14, including expiry.
-  playOddballzPhysicalSound(cat,13,w.shell);
+  if(cat.sound)playOddballzPhysicalSound(cat,13,w.shell);
   const {ballz}=cat.being;
   if(p[3]<50)ballz.textureOverride=null;
   else{
@@ -370,7 +372,7 @@ export function applyOddballzBaseResponse(w,input){
    // prepared by 1060:0d48. Both the circle and line pens copy it with add=0.
    const pattern=oddballzPattern(w.scene.tile);
    ballz.textureOverride={pixels:pattern.pixels,stride:pattern.width,left:0,top:0,right:pattern.width,bottom:pattern.height,add:0};
-   if(w.resolveSprite(30).field7f73)w.resolveSprite(30).showTip(9107);
+   if(w.resolveSprite(30)?.field7f73)w.resolveSprite(30).showTip?.(9107);
   }
  }else{
   const percentages=w.shapePercentages??fail('Base response requires shared shape percentages.');
@@ -422,7 +424,7 @@ export function tryOddballzRayMisfire(w){
  const {cat,random}=w,packet=cat.transformationPacket;
  if((packet[2]!==154&&packet[2]!==155)||packet[3]!==100)return false;
  const tips=w.resolveSprite(30);
- if(tips.field7f73)w.resolveSprite(30).showTip(9101);
+ if(tips?.field7f73)tips.showTip?.(9101);
  if(s16(random.next())%101>=10)return false;
  const {sprite,body}=cat.being;
  sprite.fudgers[17].setNow(0);sprite.fudgers[18].setNow(0);
@@ -548,13 +550,14 @@ function stepFrozenStill(w,enter,leave){
   return;
  }
  const tick=cat.field93e7=s16(cat.field93e7+1);
- if(tick===5)playOddballzPhysicalSound(cat,295,w.shell);
+ if(tick===5&&cat.sound)playOddballzPhysicalSound(cat,295,w.shell);
  if(tick<16){
   for(let i=0;i<67;i++)if(roll()%101<10||tick===14)paintOddballzBall(cat.being,i,0,w);
   if(tick===14)for(let i=0;i<model.added.length;i++)if(model.added[i].group===0)paintOddballzBall(cat.being,67+i,0,w);
   stepOddballzScript(sprite,body);w.afterScript();
  }else if(tick===cat.field94e1){
-  playOddballzPhysicalSound(cat,295,w.shell);playOddballzAction(sprite,1015,-1,body);
+  if(cat.sound)playOddballzPhysicalSound(cat,295,w.shell);
+  playOddballzAction(sprite,1015,-1,body);
   cat.field94df=1;w.restoreCatPaint();
  }else if(tick>cat.field94e1){
   const result=stepOddballzScript(sprite,body);w.afterScript();
@@ -567,12 +570,12 @@ export function playOddballzMissingPartnerAction(w,action=1024){
  const {cat}=w;
  if(s16(w.random.next())%101<baseAgeResistance(cat))return;
  playOddballzAction(cat.being.sprite,action,-1,cat.being.body);
- w.resolveSprite(30).showTip(9115);
+ w.resolveSprite(30)?.showTip?.(9115);
 }
 
 function stepRestoredEmotion(w,enter,leave){
  const {cat}=w,{sprite,body,model}=cat.being;
- if(leave){model.field7881=0;return;}
+ if(leave){model.field7881=0;cat.singingBox=null;return;}
  if(enter){
   clearOddballzScript(sprite,0,body);
   const id=cat.field9273;
@@ -600,12 +603,13 @@ function stepRestoredEmotion(w,enter,leave){
    throwCatHeldItem(w);
   }else if(!isOddballzActionOnlyResponse(id)&&![97,98,183,186,203,207,230,241,243,244].includes(id)&&learnedTrickAction(id)===undefined){
    // 1110:2b10 case fa shows the singing tip before looking toward the source.
-   if(id===250&&w.resolveSprite(30).field7f73)w.resolveSprite(30).showTip(9100);
+   if(id===250&&w.resolveSprite(30)?.field7f73)w.resolveSprite(30).showTip?.(9100);
    // A first transformation can expire before any special response writes
    // +926f. With no recorded source, use 1080:17dc's missing-sprite fallback.
    const type=cat.responsePacket[0];
-   lookAtOddballzSprite(w,type,2500,n=>oddballzCopiesOf(w,n)?w.resolveSprite(n):w.list.find(owner=>owner.type===n)??
+   lookAtOddballzSprite(w,type,2500,n=>id===250&&cat.songResponseBox?cat.songResponseBox:oddballzCopiesOf(w,n)?w.resolveSprite(n):w.list.find(owner=>owner.type===n)??
     w.secondarySprites.find(owner=>owner.type===n)??w.resolveSprite(12));
+   if(id===250&&sprite.lookSprite?.type===20)cat.singingBox=sprite.lookSprite;
    if(id===231)cat.sliders[1].setValue(10); // 1110:2b10 case e7, after +c0 and before +94.
   }
   const variant=(id===185||id===188||id===189||id===205||id===207||id===208||id===241)&&s16(w.random.next())%101<baseAgeResistance(cat)?0:-1;
@@ -694,8 +698,8 @@ export function stepOddballzMagnetReaction(w,enter,leave,global){
   rotation.setDrift(64);rotation.disableAim();rotation.setNow(64);
   tilt.setDrift(0);tilt.disableAim();tilt.setNow(0);
   cat.field94e5=0;clearOddballzScript(sprite,2,body);playOddballzAction(sprite,959,-1,body);
-  playOddballzPhysicalSound(cat,95+Math.max(0,draw(3)),w.shell);
-  playOddballzPhysicalSound(cat,296,w.shell);
+  const cue=95+Math.max(0,draw(3));
+  if(cat.sound){playOddballzPhysicalSound(cat,cue,w.shell);playOddballzPhysicalSound(cat,296,w.shell);}
   cat.field93e7=0;roll.min=-128;roll.max=128;
  }
  if(leave){cat.friction=.85;roll.min=-70;roll.max=70;return;}
@@ -716,10 +720,11 @@ export function stepOddballzMagnetReaction(w,enter,leave,global){
  if(!(result&1))return;
  if(draw(101)<90&&cat.field93e7<10){
   cat.field93e7=s16(cat.field93e7+1);playOddballzAction(sprite,959,-1,body);
-  cat.sound.clear();const request=prepareOddballzPhysicalSound(cat,296);cat.sound.enqueueIndexed(request);
+  if(cat.sound){cat.sound.clear();cat.sound.enqueueIndexed(prepareOddballzPhysicalSound(cat,296));}
   return;
  }
- cat.sound.stop();cat.sound.clear();cat.friction=.85;global(5);
+ if(cat.sound){cat.sound.stop();cat.sound.clear();}else w.random.next();
+ cat.friction=.85;global(5);
 }
 export function startOddballzGrubTrick(w){setState(w,99);}
 //10c0:0000 reads the last interpreter-published Sprite bounds before leaving a
@@ -795,7 +800,9 @@ function globalHandler(w,state,enter,leave){
  if(state===37){if(enter)enterOddballzScary(w,next=>setLocalStateAndAlign(w,next),next=>setOddballzGlobal(w,next));return;}
  if(state===13)return stepOddballzAffectionate(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
  if(state===23)return stepOddballzJumpOnAndRide(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
- if(state===ODDBALLZ_GLOBAL.idling&&w.processCatEvents&&w.foodOwners)return stepOddballzIdle(w,enter,leave,next=>setLocalStateAndAlign(w,next),next=>setOddballzGlobal(w,next));
+ // 10e8:0000 directs reaction 204 straight to exploration. Only the
+ // ordinary chooser requires the food and toy owners of a complete stage.
+ if(state===ODDBALLZ_GLOBAL.idling&&w.processCatEvents&&(w.foodOwners||(w.legacyCreatureStage&&w.cat.field9273===204)))return stepOddballzIdle(w,enter,leave,next=>setLocalStateAndAlign(w,next),next=>setOddballzGlobal(w,next));
  if(state===29)return stepOddballzGlobalSinging(w,enter,next=>setState(w,next));
  if(state===3)return stepOddballzEating(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
  if(state===4)return stepOddballzLollipopEating(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
@@ -1062,6 +1069,14 @@ function heldTrait(cat,index){
  if(!Number.isInteger(value))fail(`Held creature requires slider ${index}.`);
  return s16(value);
 }
+// 1150:22a0 checks the dangling Cat's published point. With several units a
+// different owner can keep the same funnel open while this Cat is held away.
+function heldCatAtOpenFunnel(w){
+ if(!w.crate.funnel)return false;
+ if(!(w.units?.length>1))return true;
+ const point=w.cat.being.middle;
+ return oddballzNearFunnel(w.shelf.rect,point.x,point.y);
+}
 export function stepOddballzDangling(w,enter=0,leave=0){
  const {cat,shell,random}=w,{sprite,body}=cat.being;
  // Native +90 happens before entry/leave handling and before the interpreter.
@@ -1079,7 +1094,7 @@ export function stepOddballzDangling(w,enter=0,leave=0){
   for(const food of foods){
    if(!food)continue;
    if(food.field8235===undefined)fail(`Dangling food ${food.type} selector field8235 is not ported.`);
-   if(food.field8235===8)food.field8235=0;
+   if(food.field8235===8&&!oddballzToyInUseByAnotherCat(w,food))food.field8235=0;
   }
   pushOddballzScript(sprite,[OP.enableSwing,5],body);
   rotation.enableAim();const positive=random.next()%101<50;
@@ -1105,11 +1120,7 @@ export function stepOddballzDangling(w,enter=0,leave=0){
  }
  if(shell.right[0]===0&&shell.right[1]===0){
   clearOddballzScript(sprite,2,body);
-  // 10e0:5e5d checks the original's one open funnel. In a shared playpen,
-  // another unit can hold it open, so use this creature's published point.
-  const shared=w.units?.length>1,point=cat.being.middle;
-  const intoFunnel=w.crate.funnel&&(!shared||oddballzNearFunnel(w.shelf.rect,point.x,point.y));
-  setLocalStateAndAlign(w,intoFunnel?0x25:0x24);return;
+  setLocalStateAndAlign(w,heldCatAtOpenFunnel(w)?0x25:0x24);return;
  }
  const answer=stepOddballzScript(sprite,body);w.afterScript();
  if(cat.shaken&&cat.shakeTicks===0){
@@ -1133,16 +1144,17 @@ export function stepOddballzDangling(w,enter=0,leave=0){
   const fearful=cat.fear>49&&random.next()%101<90;
   const restless=heldTrait(cat,2)>=50&&random.next()%101<90;
   const play=action=>playOddballzAction(sprite,action,-1,body),emotion=value=>animateEmotion(cat,value);
-  if(w.crate.funnel&&cat.ticks>=5){
+  const atFunnel=heldCatAtOpenFunnel(w);
+  if(atFunnel&&cat.ticks>=5){
    if(cat.fear<50){play(0xe0);emotion([0x1e,0x26,1,1][random.next()%4]);}
    else{play(0xdd);emotion([0x29,0x26,0xf,0xf][random.next()%4]);}
    play(0x89);
-  }else if(!fearful&&(!restless||cat.ticks<11)&&!w.crate.funnel&&
+  }else if(!fearful&&(!restless||cat.ticks<11)&&!atFunnel&&
    [9,10,11].every(type=>danglingFood(w,type)?.sm.state!==6)){
    if(restless||cat.ticks>10){if(random.next()%101<30)emotion(0x25);play(0xe0);play(0x88);}else play(0x2b);
   }else{
    if(random.next()%101<50)emotion(0x25);
-   else if(w.crate.funnel&&random.next()%101<cat.fear)emotion([0x29,0x26,0xf,0xf][random.next()%4]);
+   else if(atFunnel&&random.next()%101<cat.fear)emotion([0x29,0x26,0xf,0xf][random.next()%4]);
    play(0xdd);play(0x89);
   }
   cat.ticks=(cat.ticks+1)<<16>>16;
@@ -1586,14 +1598,14 @@ export function stepOddballzSuckedIntoFunnel(w,enter=0,leave=0){
   // +30 supplies the steering point. +08 translates the current rectangle,
   // which may already have different bounds from the pose that published +30.
   const rectCentre=catCentre(cat),middle=cat.being.middle??rectCentre;
-  const funnelX=s16(Math.trunc(s16(s16(shelf.right-180)-shelf.left)/2)+shelf.left),delta=s16(funnelX-middle.x);
+  const delta=s16(oddballzFunnelX(shelf)-middle.x);
   let x=middle.x;if(delta!==0)x=s16(x+(delta>across?across:delta<s16(-across)?s16(-across):delta));
   const y=s16(middle.y+down),dx=s16(x-rectCentre.x),dy=s16(y-rectCentre.y),r=cat.being.rect;
   //1130:0373: signed-word centre, translation and edge stores, without clamping.
   r.left=s16(r.left+dx);r.right=s16(r.right+dx);r.top=s16(r.top+dy);r.bottom=s16(r.bottom+dy);
   publishOddballzCreatureRect(cat.being);cat.being.offStage=!(Math.max(r.left,0)<Math.min(r.right,stage.width)&&Math.max(r.top,0)<Math.min(r.bottom,stage.height))?1:0;
   if(s16(shelf.top+50)<r.top){
-   clearOddballzScript(sprite,2,body);cat.shown=0;cat.inEgg=1;
+   clearOddballzScript(sprite,2,body);hideOddballzPhysicalOwner(cat);cat.inEgg=1;
    returnOddballzEgg(crate,shell.eggTray,shell.eggSlot,w);
    setOddballzGlobal(w,ODDBALLZ_GLOBAL.egg);return;
   }
@@ -1666,9 +1678,10 @@ export function stepOddballzJumpInFunnel(w,enter,leave){
    cat.request=1;setOddballzGlobal(w,ODDBALLZ_GLOBAL.egg);return;
   }
   pushOddballzScript(sprite,[OP.alignBallToPtSetup,6,cat.field93a5,cat.field93a7],body);
-  playOddballzAction(sprite,790,-1,body);cat.out=0;playOddballzPhysicalSound(cat,43,shell);
+  playOddballzAction(sprite,790,-1,body);cat.out=0;
+  if(cat.sound)playOddballzPhysicalSound(cat,43,shell);
  }
- if(leave){cat.z=0;playOddballzPhysicalSound(cat,38,shell);return;}
+ if(leave){cat.z=0;if(cat.sound)playOddballzPhysicalSound(cat,38,shell);return;}
  const result=stepOddballzScript(sprite,body);w.afterScript();
  if(sprite.cues&4){
   cat.z=-10400;
@@ -1678,8 +1691,11 @@ export function stepOddballzJumpInFunnel(w,enter,leave){
   cat.out=1;
  }
  if(cat.out&&cat.rect.top>w.resolveSprite(1).rect.top){
-  clearOddballzScript(sprite,2,body);cat.shown=0;cat.inEgg=1;
+  clearOddballzScript(sprite,2,body);hideOddballzPhysicalOwner(cat);cat.inEgg=1;
   returnOddballzEgg(crate,shell.eggTray,shell.eggSlot,w);
+  // 10d8:0bd3 resolves the Shelf again after returning the egg, then calls +14(null,1)
+  // so its occupied slot is redrawn before the Cat enters local 84.
+  dirtyOddballzPhysicalOwner(w.resolveSprite(1));
   setLocalStateAndAlign(w,ODDBALLZ_STATE.inEgg);
  }else if(result&1){
   for(const id of [1,5])applyOddballzBaseEffect(sprite,model,cat.sm.state,w.shapePercentages,id,-100,1000,90,0,cat.scaleBounds);
@@ -1719,7 +1735,8 @@ function enterEgg(w,enter,leave){
 function inEgg(w,enter,leave){
  const {cat,egg,shell,random}=w;
  if(enter){
-  cat.shown=0;cat.holder='egg';
+  const returnPaint=w.captureEggReturnPaint?.();
+  hideOddballzPhysicalOwner(cat);cat.holder='egg';
   const being=cat.being,controlled=!!being?.sprite?.fudgers;
   if(controlled){
    resetOddballzBaseEffects(being.sprite,being.model,cat.sm.state,w.shapePercentages,cat.timedEmotions);
@@ -1727,7 +1744,7 @@ function inEgg(w,enter,leave){
    (w.releaseCatContents??fail('In-egg contents release is not ported.'))();
   }
   // 0386 saves the selected creature (1913) before copying its slot to the Cat.
-  w.saveSelectedCreature?.();
+  w.saveSelectedCreature?.(returnPaint);
   cat.tray=shell.eggTray;cat.slot=shell.eggSlot;
   cat.previousBreedName=being?.model?.breedName??'';
   if(controlled)resetNullLook(being.sprite,being.body);
@@ -1773,7 +1790,7 @@ function exitEgg(w,enter,leave){
    w.shell.field4=19;
   cat.lastAge=-1;cat.holder=null;cat.z=0;w.centreCat(egg.middle.x,egg.middle.y);
   playOddballzAction(cat.being.sprite,0x98,-1,cat.being.body);
-  if(w.textTips&&(w.scene.eggTipTables||w.scene.stageContents?.tipStrings?.size))w.textTips.beginEggTutorial(w);
+  if(w.textTips&&(w.scene.eggTipTables||w.scene.tipStrings?.size||w.scene.stageContents?.tipStrings?.size))w.textTips.beginEggTutorial(w);
   cat.ticks=0;egg.takeable=0;openOddballzEgg(egg);cat.justHatched=1;
  }
  if(leave){captureCatBaseSize(cat);egg.takeable=1;return;}
@@ -1789,7 +1806,7 @@ function exitEgg(w,enter,leave){
   else{const a=random.next()%101<0x21?0x2d0:(random.next()%2===1?0x3f2:0x3f0);playOddballzAction(sprite,a,-1,body);}
   if(random.next()%101<0x14&&w.retail)playOddballzAction(sprite,0x15b,-1,body);
  }else if(cat.ticks===2){
-  cat.shown=1;note(cat,'after showing (+0x5b4)');
+  showOddballzPhysicalOwner(cat);note(cat,'after showing (+0x5b4)');
   if(sprite.fudgers)resetOddballzEggScaleFudgers(sprite,cat.being.model,cat.sm.state,w.shapePercentages);
  }
  else if(cat.ticks===3){
@@ -1829,6 +1846,9 @@ function exitEgg(w,enter,leave){
 function passTheTime(w,enter,leave){
  const {cat,random}=w;
  if(enter||leave)return;
+ // 10e8:1925 asks the Cat to return inside the stage before advancing
+ // its idle script. The compact playpen can navigate to that point too.
+ if(w.legacyCreatureStage&&w.processCatEvents)redirectOddballzOutsideStage(w,()=>w.debugWord,next=>setOddballzGlobal(w,next));
  const answer=stepOddballzScript(cat.being.sprite,cat.being.body);w.afterScript();
  if(answer&1){const p=ODDBALLZ_PASS_THE_TIME;playOddballzAction(cat.being.sprite,random.next()%101<p.percent?p.rare:p.usual,-1,cat.being.body);}
 }
@@ -1858,9 +1878,10 @@ export function updateOddballzCatBlink(w){
   if(i===14||i===15||i===27||i===28||i===65||i===66)continue;
   paintOddballzBodyArea(cat.being,i,colour,w);
  }
- if(cat.gs.state===4)playOddballzPhysicalSound(cat,95,w.shell);
- else{
-  playOddballzPhysicalSound(cat,24,w.shell);
+ if(cat.gs.state===4){
+  if(cat.sound)playOddballzPhysicalSound(cat,95,w.shell);
+ }else{
+  if(cat.sound)playOddballzPhysicalSound(cat,24,w.shell);
   const flavor=colour+1;
   queueOddballzEvent(cat,flavor===cat.field9223?159:flavor===cat.field9225?160:158);
  }
@@ -1908,7 +1929,7 @@ export function tickOddballzCat(w,called){
   const r=cat.rect,s=w.resolveSprite(1).rect;
   if(Math.max(r.left,s.left)>=Math.min(r.right,s.right)||Math.max(r.top,s.top)>=Math.min(r.bottom,s.bottom))cat.z=0;
  }
- if(first&&w.crate?.newEggCount!==undefined)tickOddballzTrayVoices(w);
+ if(first&&w.crate?.trayVoicesAvailable)tickOddballzTrayVoices(w);
  if(cat.field9467!==undefined)updateOddballzCatBlink(w);
  // 10c0:2d18..2d87 consumes Brain events, applies the swallowed field,
  // lets a released hand rest, then polls the live Grubs and eyes.
@@ -1917,13 +1938,13 @@ export function tickOddballzCat(w,called){
  if(first&&shell.left[0]===0&&shell.right[0]===0)w.cursorGo(0);
  if(cat.active&&w.foodOwners&&w.processCatEvents)pollOddballzFoodTargets(w,next=>setOddballzGlobal(w,next));
  if(cat.active&&!w.debugWord&&!w.screenSaver&&cat.gs.state!==0x1b&&
-  (w.foodOwners||(w.legacyCreatureStage&&(shell.left[0]||cat.gs.state===6||cat.field9455)))){
+  (w.foodOwners||w.legacyCreatureStage)){
   // 10c0:2ddc tests the three Grubs only when the current target is a Grub.
   // +7f73 is the primary machine, including a visible Grub presenting
   // from the Jar before its separate +7fd5 machine leaves state 1.
   const grubTarget=cat.targetType>=9&&cat.targetType<=11;
   if(!grubTarget||cat.sm.state===0x63||(w.foodOwners&&[9,10,11].every(id=>w.resolveSprite(id).sm.state===1))){
-   if(w.foodOwners)updateOddballzCursorMotion(w,queueOddballzEvent,expireOddballzBaseEmotion);
+   updateOddballzCursorMotion(w,queueOddballzEvent,expireOddballzBaseEmotion);
    if(cat.gs.state===6||cat.field9455)updateOddballzPettingCoat(cat,shell);
    else if(shell.left[0])tryOddballzIdlePetting(w,setOddballzGlobal,enterOddballzMagnetContact);
   }

@@ -94,6 +94,9 @@ test('pledge dialog composes the five padded lines, title and localized ordinal 
  assert.equal(f.controls.get(1118),' '.repeat(spaces)+'Every day that I, Tester, play with Petz 5:');
  assert.equal(f.controls.get(1123),`${PET} the Alley Cat`);assert.equal(f.controls.get(1124),'Adopted this 22nd day of October, 2026.');
  assert.deepEqual(f.world.global6590f4,{bitmap:511});assert.deepEqual(f.world.global659538,{picture:true});
+ const draws=[];f.world.nativeAdoptionDialogGdi.drawBitmap=(bitmap,_hwnd,_dc,...args)=>draws.push([bitmap,...args]);
+ f.api.pledgeProcedure({hwnd:1},0xf,0,0);
+ assert.deepEqual(draws,[[{bitmap:511},0x4b5,0,0],[{picture:true},0x465,0,0,'over']]);
  f.api.pledgeProcedure({hwnd:1},0x111,1,0);assert.deepEqual(f.events.slice(-2),[['delete',{bitmap:511}],['close',1]]);assert.equal(f.world.global6590f4,null);
 });
 test('40fef0 refuses a second modal, otherwise yields the original naming dialog and cleans up on Cancel',()=>{

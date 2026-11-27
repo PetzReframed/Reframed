@@ -6,6 +6,10 @@ Rehoming a pet to another player, the suitcase of toys that travels with it, and
 
 ## Rehoming a pet
 
+Discord listings show breed, gender, age group, spay or neuter status, and when the pet began waiting. The birth or adoption date comes from the pet's own family record when available. Discord displays dates in the reader's time zone. When a pet leaves, the bot keeps the recorded details in the original announcement.
+
+The original `.pet` stores a 24-bit portrait with a navy background. Rehoming previews and newly posted Discord pictures make border-connected navy pixels transparent. Enclosed navy markings keep their colour. Existing Discord attachments retain the image uploaded with the announcement.
+
 The Adoption Center has a small rehoming button at the left end of the Go
 To row of its right-hand button panel (a port addition; Petz 5 has none). It shows
 a white house with a pink heart. Go To is narrower by the button's 30 pixels and

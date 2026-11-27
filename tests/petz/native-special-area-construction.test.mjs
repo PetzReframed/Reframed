@@ -4,6 +4,8 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {createNativeOberonStorage,createNativeOberonConstruction,bindNativeOberonGlobals,NATIVE_OBERON_REFERENCE_VTABLE} from '../../web/petz/native-oberon-construction.js';
 import {createNativeSpecialAreaConstruction,NATIVE_SPECIAL_AREA_TABLES as T} from '../../web/petz/native-special-area-construction.js';
 import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeAdoptionAreaLifecycle} from '../../web/petz/native-adoption-area-lifecycle.js';
+import {invokeNativeScreenSaverArea} from '../../web/petz/native-screen-saver-area.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),options=new Map(),events=[];
  const world={...heap.hostServices,getNativeHostLoadStackBytes:n=>new Uint8Array(n).fill(0xa5),getPettingScene:()=>null,getNativeAreaConstructionScratch:()=>new Uint8Array(0x34).fill(0x7d),getScriptCallbackGlobals:()=>({field4fc:3,field278:0}),
@@ -33,6 +35,24 @@ for(const [kind,size,headOffset,name] of [['screenSaver',0xb34,0xb28,'Screen Sav
   }
  });
 }
+test('standalone Screen Saver enters mode four with immediate adopted pet admission and restores the stage on exit',()=>{
+ const {world,heap,api}=fixture(),area=api.screenSaver(world.allocateNativePetConstruction(0xb34));
+ const shell=heap.registerStaticStorage(new Uint8Array(0x764)),stage=heap.registerStaticStorage(new Uint8Array(0xbc)),posts=[];
+ const main={};shell.field540=main;shell.field368=17;shell.field370=400;
+ Object.assign(world,{global668e30:stage,global6587fc:null,global663238:{},getShlGlobals:()=>shell,
+  getCursorPos:out=>{new DataView(out.buffer,out.byteOffset).setInt32(0,77,true);},
+  resetNativeAlpoInputCursor:(cursor,id,force)=>assert.deepEqual([cursor,id,force],[world.global663238,-100,1]),
+  enterNativeArea4aefd0:a=>{shell.field274=invokeNativeScreenSaverArea(world,a,0x54);},
+  exitNativeArea4af3c0:()=>assert.equal(shell.flag2b,0),getNativeShellGlobalStorage:()=>({global668a84:{flag10:1}}),
+  showWindow(){},updateWindow(){},postMessageA:(...args)=>posts.push(args),nativeApplicationInitialize416980:()=>posts.push('splash')
+ });
+ const dispatcher=createNativeAdoptionAreaLifecycle(world);
+ dispatcher.invoke(area,T.screenSaver,0x70);
+ assert.deepEqual([area.fieldafc,shell.field274,shell.flag2b,shell.field370,stage[0x11],stage[0xb4]],[77,4,1,0,1,1]);
+ assert.deepEqual(posts,['splash',[main,0x859,0x84a50000,0]]);
+ dispatcher.invoke(area,T.screenSaver,0x74);
+ assert.deepEqual([stage[0xb4],shell.flag2b,area.flagb24,area.fieldb20],[0,0,1,17]);
+});
 test('unknown captured Area identity never receives an inherited initialization body',()=>{
  const f=fixture(),raw=f.world.allocateNativePetConstruction(0xb34),area=f.api.screenSaver(raw);
  assert.throws(()=>f.api.invoke(area,{address:T.screenSaver.address},0x94),/invokeUnknownNativeSpecialAreaVirtual/);assert.equal(f.manager.field38,0);

@@ -46,6 +46,9 @@ test('singing global displays tip 9100 only on enabled entry before entering loc
   stepOddballzGlobalSinging(w,1,n=>seen.push(n));stepOddballzGlobalSinging(w,0,assert.fail);
   assert.deepEqual(seen,enabled?['lookup','lookup',9100,86]:['lookup',86]);
  }
+ const locals=[];
+ stepOddballzGlobalSinging({resolveSprite:()=>null},1,id=>locals.push(id));
+ assert.deepEqual(locals,[86]);
 });
 
 test('singing draws all 24 notes before scheduling the authored repeating actions',()=>{

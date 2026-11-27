@@ -11,36 +11,31 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/oddballz-playpen.yml'
+      - '.gitattributes'
+      - 'tests/__init__.py'
+      - 'tests/oddballz/__init__.py'
+      - 'tests/shared/__init__.py'
+      - 'tests/shared/requirements.txt'
       - 'resources/oddballz/**'
       - 'resources/shared/**'
       - 'server/oddballz/**'
       - 'web/oddballz/**'
+      - 'web/package.json'
       - 'web/content/ui-en.json'
-      - 'web/shared/browser-menubar.js'
-      - 'web/shared/browser-application-menu-platform.js'
-      - 'web/shared/browser-caption-drag.js'
-      - 'web/shared/browser-classic-dialog-style.js'
-      - 'web/shared/browser-file-backup.js'
-      - 'web/shared/browser-game-area.js'
-      - 'web/shared/browser-game-page.js'
-      - 'web/shared/browser-i18n.js'
-      - 'web/shared/browser-local-files-*.js'
-      - 'web/shared/browser-palette-file.js'
-      - 'web/shared/browser-picture*.js'
-      - 'web/shared/browser-native-photo-storage.js'
-      - 'web/shared/browser-photo-encoding.js'
-      - 'web/shared/browser-sound-flac.js'
-      - 'web/shared/browser-window-resize.js'
+      - 'web/shared/**'
       - 'web/vendor/fflate.js'
       - 'web/vendor/jxl_dec.*'
       - 'web/vendor/jxl_enc.*'
       - 'tools/shared/required-node-test.mjs'
-      - 'tests/petz/required-node-test.test.mjs'
       - 'tools/oddballz/assets/**'
       - 'tools/petz/assets/**'
       - 'tools/petz/bundle_jxl.py'
-      - 'server/shared/server.py'
+      - 'tools/petz/bundle_jxl.mjs'
+      - 'tools/petz/bundle_formats.mjs'
+      - 'server/shared/**'
       - 'deploy/server.py'
+      - 'deploy/compression.py'
+      - 'deploy/web_releases.py'
       - 'deploy/check_oddballz_image.py'
       - 'tests/shared/browser_gallery_replacement.py'
       - 'tests/oddballz/authored_playpen_server.py'
@@ -48,8 +43,32 @@ on:
       - 'tests/oddballz/check_browser_authored_playpen.py'
       - 'tests/oddballz/check_browser_oddballz_playpen.py'
       - 'tests/oddballz/test_browser_oddballz_dynaroo_oracle.py'
-      - 'tests/shared/test_game_chooser.py'
       - 'tests/oddballz/oddballz-*.mjs'
+      # Game build runs the authored Node replays. The browser fixture imports the bundle builder separately.
+      - '!tests/oddballz/oddballz-authored-hatching.test.mjs'
+      # These complete in-memory suites run in the source job.
+      - '!tests/oddballz/oddballz-mode1-*.test.mjs'
+      - '!tests/oddballz/oddballz-fudger-*.test.mjs'
+      - '!tests/oddballz/oddballz-gaps-food-eye.test.mjs'
+      - '!tests/oddballz/oddballz-gaps-new-egg.test.mjs'
+      - '!tests/oddballz/oddballz-gaps-specials-swat.test.mjs'
+      - '!tests/oddballz/oddballz-model-*.test.mjs'
+      - '!tests/oddballz/oddballz-material-*.test.mjs'
+      - '!tests/oddballz/oddballz-cat-periodic.test.mjs'
+      - '!tests/oddballz/oddballz-sprite-rectangle-owner.test.mjs'
+      - '!tests/oddballz/oddballz-walk-selector.test.mjs'
+      - '!tests/oddballz/oddballz-page-input.test.mjs'
+      - '!tests/oddballz/oddballz-funnel-return.test.mjs'
+      - '!tests/oddballz/oddballz-hatch-fudgers.test.mjs'
+      - '!tests/oddballz/oddballz-enter-egg.test.mjs'
+      - '!tests/oddballz/oddballz-in-egg-fear.test.mjs'
+      - '!tests/oddballz/oddballz-food-bundle.test.mjs'
+      - '!tests/oddballz/oddballz-funnel-owner.test.mjs'
+      - '!tests/oddballz/oddballz-lollipop-owner.test.mjs'
+      - '!tests/oddballz/oddballz-photo-library.test.mjs'
+      - '!tests/oddballz/oddballz-shelf-frame-drawing.test.mjs'
+      - '!tests/oddballz/oddballz-text-tips-canvas.test.mjs'
+      - '!tests/oddballz/oddballz-flavor-picker-wheel.test.mjs'
       - 'tests/oddballz/oddballz-playpen-ci.sh'
       - 'tests/oddballz/oddballz_stage_pins.mjs'
       - 'tests/oddballz/test_oddballz_bundle.py'
@@ -73,18 +92,21 @@ jobs:
           sparse-checkout: |
             deploy
             server
-            tests
+            tests/oddballz
+            tests/shared
             tools
             web
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
+          cache: pip
+          cache-dependency-path: tests/shared/requirements.txt
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '26'
       - name: Install Chromium for the authored fixture
         run: |
-          python -m pip install 'playwright==1.65.2' 'pefile==2024.8.26'
+          python -m pip install -r tests/shared/requirements.txt
           python -m playwright install --with-deps --only-shell chromium
       - name: Check authored mouse and touch hatching in Chromium
         if: github.event_name != 'workflow_dispatch' || !inputs.authored_egg_aging
@@ -115,16 +137,16 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
+          cache: pip
+          cache-dependency-path: tests/shared/requirements.txt
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '26'
+      - name: Install test dependencies
+        run: python -m pip install -r tests/shared/requirements.txt
       - name: Verify retail playpen interactions and profile reload
         run: |
           source tests/oddballz/oddballz-playpen-ci.sh
-      - name: Install the pinned browser runner
-        run: |
-          python -m pip install 'playwright==1.65.2' 'pefile==2024.8.26'
-          python -m playwright install --with-deps chromium webkit
       - name: Check hatch rendering and Scary roar bundle provenance
         run: python -m unittest tests.oddballz.test_browser_oddballz_dynaroo_oracle tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_grinnz_registers_original_tag_models_scripts_transforms_and_present_voices tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_scary_roar_slots_export_egg_owned_waves_with_retail_extension_and_silent_missing_files tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_original_zott_recall_resolves_five_egg_local_waves tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_order_dialog_preserves_verified_retail_template_and_omits_absent_module tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_startup_walkthrough_exports_four_dialogs_and_five_program_bitmap_recipes tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_help_exports_the_converted_disk_file_only_for_the_prepared_playpen tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_advertised_egg_info_portrait_preserves_common_model_and_texture_identity tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_stage_contents_exports_existing_eye_action_21_waves
       - name: Compare all seven first-start Walret stage frames
@@ -135,6 +157,9 @@ jobs:
             --test-reporter=tap --test-reporter-destination=stdout \
             --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr \
             --test-name-pattern="$REQUIRED_NODE_TEST" tests/oddballz/oddballz-creature.test.mjs
+      - name: Install Chromium and WebKit for the playpen
+        # The production probe launches channel='chromium' and the WebKit phone context.
+        run: python -m playwright install --with-deps --no-shell chromium webkit
       - name: Check Chromium retail play, phone Info taps and Chromium multi-touch Toy Options
         env:
           PETZ_CHECK_WEBKIT: '1'

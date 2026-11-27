@@ -2,6 +2,11 @@ import {presentBrowserMenubar,presentBrowserMenuItem,presentBrowserMenuPanel,bin
 import {createBrowserI18n} from './browser-i18n.js';
 import {createUiAvailability,menuControlKey} from './ui-availability.js';
 import {BROWSER_GAME_SPEED_MENU} from './browser-game-speed.js';
+const petzWebLinks=new Map([
+ [20044,{text:'Reframed',url:'https://reframed.petzonline.party'}],
+ [20047,{text:'GitHub',url:'https://github.com/PetzReframed/Reframed'}],
+ [20048,{text:'Discord',url:'https://discord.com/invite/6YS8SAqZsV'}],
+]);
 // Keep the original menu graph and indices intact; restrictions affect rendering
 // and dispatch, including commands arriving through native accelerators.
 // Port additions: File > Import From > Petz 5... (command 61100) asks the page to
@@ -258,10 +263,18 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
      const row=state(item,parentPath),moved=localFilesUsable(parentPath)&&(item.id===BROWSER_LOCAL_FILES_COMMAND.after||Boolean(item.children)&&row.key===BROWSER_IMPORT_FROM.key); //Select Skinz... and Import From are in Local Files
      if(row.hidden||moved){if(item.id===BROWSER_LOCAL_FILES_COMMAND.after&&localFilesRow(parent,parentPath,anchor,pendingSeparator)){pendingSeparator=false;hasRow=true;}continue;}
      if(pendingSeparator){separator(parent);pendingSeparator=false;}
-     const b=item===BROWSER_IMPORT_PETZ_4_COMMAND
+     const link=parentPath==='menu.web'&&petzWebLinks.get(item.id);
+     const b=link?button({...item,displayText:link.text},row):item===BROWSER_IMPORT_PETZ_4_COMMAND
       ?button({...item,displayText:i18n.t('menu.file.importFrom.petz4')},row)
       :button(item,row,{menu:sourceMenu,index,parentPath});hasRow=true;
      if(item.children){b.setAttribute('aria-haspopup','menu');b.addEventListener('click',()=>{if(b.disabled||!policy.allowed(row.key))return;const children=doc.createElement('div');children.setAttribute('role','menu');Object.assign(children.style,{display:'flex',flexDirection:'column',paddingLeft:'12px'});send(hwnd,0x117,item.children,index);rows(children,resources.menuItems(item.children),row.key,item.children);b.replaceWith(children);});}
+     else if(link)b.addEventListener('click',()=>{
+      if(b.disabled||!allowsCommand(hwnd,item.id))return;
+      close();anchor.focus();
+      const win=doc.defaultView;
+      if(win.__REFRAMED_DESKTOP_PETZ__)win.location.assign(link.url);
+      else win.open(link.url,'_blank','noopener,noreferrer');
+     });
      else b.addEventListener('click',()=>{if(b.disabled||!allowsCommand(hwnd,item.id))return;close();anchor.focus();if(item.id===0x4e23&&exitPaused?.(hwnd)===true)return;send(hwnd,0x111,item.id,0);});
      parent.appendChild(b);if(item.id===BROWSER_LOCAL_FILES_COMMAND.after)localFilesRow(parent,parentPath,anchor,false);
     }

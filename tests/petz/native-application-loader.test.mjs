@@ -773,11 +773,9 @@ test('startup reference collection rejects extra JSON keys including an own __pr
 
 test('startup hands off the verified Case skin only from a spent single-owner suitcase',async t=>{
  const bytes=Buffer.from([66,77,1,2,3]),sha=createHash('sha256').update(bytes).digest('hex');
- const url=new URL('../../web/petz/native-case-resources.js',import.meta.url);
- const source=readFileSync(url,'utf8').replace(/^import .* as inventory.*$/m,'const inventory=[];')
-  .replace(/from '(\.\.?\/[^']+)'/g,(_,file)=>`from '${new URL(file,url).href}'`)
-  .replace(/const size=1440056,sha256='[0-9a-f]+';/,`const size=5,sha256='${sha}';`);
- const {createNativeCaseResourcesFromPayload:create}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+ const {createCasePacketReader}=await import('../../web/petz/native-case-resources.js');
+ const resources=createFixedNativeResourceProvider({inventory:[],scope:'case-startup-resources',label:'Case fixture'});
+ const create=createCasePacketReader(resources.fromPayload,{size:bytes.length,sha256:sha});
  let watched=null,copies=0;
  const clone=structuredClone;
  t.mock.method(globalThis,'structuredClone',(value,...args)=>{

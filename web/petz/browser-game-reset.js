@@ -13,7 +13,7 @@ import {BROWSER_BACKGROUND_MUTE_KEY} from './browser-sound-options.js';
 // cacheStorage: the browser's Cache Storage (null where there is none). The all scope also removes the Voice Commands
 // Engine kept there (browser-voice-engine-store.js, imported only then: no voice module loads while voice commands
 // are off), with the Voice Commands option, so that the reload does not download the engine again.
-export async function resetBrowserGame({scope='rooms',storage,indexedDB=globalThis.indexedDB,cacheStorage=(()=>{try{return globalThis.caches??null;}catch{return null;}})(),close,reload,namespace='petz-native.application.v1'}){
+export async function resetBrowserGame({scope='rooms',storage,desktopFetch=null,indexedDB=globalThis.indexedDB,cacheStorage=(()=>{try{return globalThis.caches??null;}catch{return null;}})(),close,reload,namespace='petz-native.application.v1'}){
  if(!['rooms','all'].includes(scope))throw Error('Choose what to reset.');
  if(!await close())return false;
  if(scope==='all'){
@@ -29,6 +29,12 @@ export async function resetBrowserGame({scope='rooms',storage,indexedDB=globalTh
   if(coordinated)await locks.request(browserNativePetStorageLockName(name),{mode:'exclusive'},clearNative);
   else await clearNative();
   await clearPetStore(indexedDB,'petz-online.file-library.v1','files',true);
+  if(desktopFetch){
+   const {clearDesktopPetSaves}=await import('./desktop-native-save-store.js');
+   await clearDesktopPetSaves(desktopFetch);
+   const removed=await desktopFetch('/__desktop/voice',{method:'DELETE'});
+   if(!removed.ok)throw Error('Cannot clear desktop speech engine files ('+removed.status+').');
+  }
   await cacheStorage?.delete((await import('./browser-voice-engine-store.js')).BROWSER_VOICE_ENGINE_CACHE);
  }
  const timingKey=namespace+':neglect-timing';

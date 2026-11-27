@@ -12,6 +12,13 @@ import zipfile
 REPOSITORY = 'PetzReframed/Reframed'
 WEB_SUFFIXES = {'.js', '.css', '.html', '.json', '.wasm', '.md', '.LICENSE'}
 MOD_VALIDATOR = 'tools/petz/validate_mod_package.mjs'
+ENGINE_FILES = {
+    '.dockerignore', '.env.example', 'Dockerfile', 'LICENSE', 'README.md', 'compose.yaml',
+    'package.json', 'package-lock.json', 'wasm/native-wasm-kernels.ts', MOD_VALIDATOR,
+    'tools/shared/build_release.py', 'tools/shared/build_web_release.mjs', 'tools/shared/prepare_http_compression.py',
+    'tools/shared/http_brotli.mjs', 'tools/petz/verify-native-wasm.cjs', 'tools/shared/vendor-fflate.cjs',
+    'deploy/server.py', 'deploy/healthcheck.py', 'deploy/compression.py', 'deploy/web_releases.py', 'deploy/smoke.py',
+}
 MOD_VALIDATOR_FILES = {MOD_VALIDATOR, 'web/petz/browser-mod-pack.js', 'web/petz/browser-mod-manifest-schema.js',
                        'web/petz/browser-mod-music-storage.js', 'web/petz/browser-mod-music-profile.js',
                        'web/petz/browser-mod-content-types.js', 'web/petz/browser-mod-engine.js',
@@ -22,21 +29,14 @@ def allowed(name):
     p = PurePosixPath(name)
     if p.is_absolute() or '..' in p.parts or '\\' in name or ':' in name:
         return False
-    if name in {'.dockerignore', '.env.example'}:
+    if name in ENGINE_FILES:
         return True
-    if any(part.startswith('.') for part in p.parts):
+    if not p.parts or any(part.startswith('.') for part in p.parts):
         return False
     return ((p.parts[0] == 'web' and p.suffix in WEB_SUFFIXES)
             # The Intro pages' own pictures (web/content/images): JPEG XL files only, in that folder only.
             or (len(p.parts) == 4 and p.parts[:3] == ('web', 'content', 'images') and p.suffix == '.jxl')
-            or (p.parts[0] == 'server' and p.suffix == '.py')
-            or name == 'wasm/native-wasm-kernels.ts'
-            or name in {MOD_VALIDATOR, 'tools/shared/build_release.py', 'tools/shared/build_web_release.mjs', 'tools/shared/prepare_http_compression.py', 'tools/shared/http_brotli.mjs',
-                        'tools/petz/verify-native-wasm.cjs', 'tools/shared/vendor-fflate.cjs',
-                        'package.json', 'package-lock.json', 'LICENSE',
-                        'README.md', 'Dockerfile', 'compose.yaml',
-                        'deploy/server.py', 'deploy/healthcheck.py', 'deploy/compression.py',
-                        'deploy/web_releases.py', 'deploy/smoke.py'})
+            or (p.parts[0] == 'server' and p.suffix == '.py'))
 
 def package(files, commit, out, *, with_breed_validator=False):
     if not re.fullmatch(r'[0-9a-f]{40}', commit):
@@ -93,7 +93,8 @@ def package(files, commit, out, *, with_breed_validator=False):
 
 def committed_files(root, commit):
     # Read Git blobs, not a possibly dirty worktree; reject symlinks/submodules.
-    records = subprocess.check_output(['git', 'ls-tree', '-rz', '--full-tree', commit], cwd=root).split(b'\0')
+    records = subprocess.check_output(['git', 'ls-tree', '-rz', '--full-tree', commit, '--',
+                                       'web', 'server', *sorted(ENGINE_FILES)], cwd=root).split(b'\0')
     blobs = []
     for record in filter(None, records):
         header, raw_name = record.split(b'\t', 1)
@@ -103,24 +104,25 @@ def committed_files(root, commit):
             if kind != 'blob' or mode not in {'100644', '100755'}:
                 raise ValueError('Unsupported source entry: '+name)
             blobs.append((name, oid))
+    object_ids = dict.fromkeys(oid for _, oid in blobs)
     payload = subprocess.check_output(['git', 'cat-file', '--batch'], cwd=root,
-                                     input=''.join(oid+'\n' for _, oid in blobs).encode())
-    files = {}
+                                     input=''.join(oid+'\n' for oid in object_ids).encode())
+    contents = {}
     offset = 0
-    for name, oid in blobs:
+    for oid in object_ids:
         end = payload.index(b'\n', offset)
         actual, kind, size = payload[offset:end].decode().split()
         if actual != oid or kind != 'blob':
             raise ValueError('Unexpected Git object response')
         size = int(size)
         start = end+1
-        files[name] = payload[start:start+size]
-        if len(files[name]) != size or payload[start+size:start+size+1] != b'\n':
+        contents[oid] = payload[start:start+size]
+        if len(contents[oid]) != size or payload[start+size:start+size+1] != b'\n':
             raise ValueError('Truncated Git object response')
         offset = start+size+1
     if offset != len(payload):
         raise ValueError('Unexpected trailing Git object response')
-    return files
+    return {name: contents[oid] for name, oid in blobs}
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

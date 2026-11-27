@@ -1,4 +1,7 @@
 import {createNativeMiniGameController} from './native-mini-game-controller.js';
+import {invokeNativeDesktopArea} from './native-desktop-area.js';
+import {invokeNativeScreenSaverArea} from './native-screen-saver-area.js';
+import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 import {createNativeEditorBackdrop} from './native-editor-backdrop.js';
 import {nativeKitchenPropKind,nativeScenePropModule} from './native-kitchen-prop-tables.js';
 import {createNativeLegacySnowGlobe,nativeLegacySnowGlobeView} from './native-legacy-snow-globe.js';
@@ -74,6 +77,8 @@ export function createNativeAreaActivation(world){
  function allocate(size){const p=call('allocateNativePetConstruction',Math.max(size>>>0,1));if(nil(p)){const error=call('getRawMemoryErrorState');error.parameter=String(size|0);error.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('PetzAlloc failed.'),{nativeCode:error.code,parameter:error.parameter});}heap(p).bytes(p).fill(0);return p;}
  function construct(size,body){const p=allocate(size);try{return body(p);}catch(e){if(native(e))release(p);throw e;}}
  function invoke(receiver,slot,...args){const table=receiver.field0;
+  if(table===NATIVE_SPECIAL_AREA_TABLES.screenSaver)return invokeNativeScreenSaverArea(world,receiver,slot,...args);
+  if(table===NATIVE_SPECIAL_AREA_TABLES.transitory&&world.desktopSceneAvailable)return invokeNativeDesktopArea(world,receiver,slot,...args);
   const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address),toy=isNativeEnchantedBoxTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table);
   const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
   if(mouse&&slot===0x468&&world.invokeNativeAreaActivationVirtual===undefined){const h=heap(receiver);return createNativeMouseAreaExit(world).exit(createNativeActorStorage(h,h.owner(receiver),'alpo'));}

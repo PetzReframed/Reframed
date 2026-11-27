@@ -713,6 +713,15 @@ details. This also works for pictures already stored in a pet file.
 At the native 108 × 80 size, the Profile painter decodes directly into the canvas image and removes the
 backdrop there. This avoids two temporary RGBA buffers (69,120 bytes per paint) and a row-by-row copy.
 A smaller control crops the image after background removal so clipping does not expose an enclosed navy detail.
+The flood fill keeps indices for pixels still awaiting inspection. On a 128 × 128 navy backdrop the two queue
+allocations total 1,536 bytes, down from 65,536 bytes for a full-image list. A picture with no navy on its
+edges needs no queue. Pictures larger than 65,536 pixels use 32-bit indices.
+Native canvas cropping specifies the centered source rectangle at upload. Drawing a 128 × 128 headshot
+in a 96 × 80 control saves a second 30,720-byte image and 80 temporary row views. The display copy
+fixture compares the placement and all visible RGBA rows against an adapter given a separate crop.
+Successive same-size native redraws can also re-use the display's current upload buffer, saving
+another 65,536 bytes for the 128 × 128 source. The portrait is decoded from its current DIB on
+every draw. Portraits over four MiB do not enter the upload pool.
 
 Clicking the species icon on a Case slot button (Case region 8 or 9, Shell
 request 14) opens the original Petz Profile (DoPetProfileDialog `415650`,

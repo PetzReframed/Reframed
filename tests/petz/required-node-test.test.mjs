@@ -21,11 +21,12 @@ test('required named tests accept real passes and reject empty, skipped, todo an
   // The child exercises the same standalone --test invocation as the workflow.
   const cliEnv = {...process.env};
   delete cliEnv.NODE_TEST_CONTEXT;
-  function run(selection, required = selection, count, noSkips, file = 'sample.test.mjs') {
+  function run(selection, required = selection, count, noSkips, file = 'sample.test.mjs', each) {
+    const files = Array.isArray(file) ? file : [file];
     const result = spawnSync(process.execPath, ['--test', '--test-reporter=tap',
       '--test-reporter-destination=stdout', '--test-reporter=' + reporter,
-      '--test-reporter-destination=stderr', ...(selection ? ['--test-name-pattern=' + selection] : []), file],
-    {cwd, env:{...cliEnv, REQUIRED_NODE_TEST:required, REQUIRED_NODE_TEST_COUNT:count, REQUIRED_NODE_TEST_NO_SKIPS:noSkips}, encoding:'utf8', timeout:10000,
+      '--test-reporter-destination=stderr', ...(selection ? ['--test-name-pattern=' + selection] : []), ...files],
+    {cwd, env:{...cliEnv, REQUIRED_NODE_TEST:required, REQUIRED_NODE_TEST_COUNT:count, REQUIRED_NODE_TEST_NO_SKIPS:noSkips, REQUIRED_NODE_TEST_EACH:each, REQUIRED_NODE_TEST_FILES:files.join('\n')}, encoding:'utf8', timeout:10000,
       maxBuffer:256 * 1024});
     assert.ifError(result.error);
     return result;
@@ -54,6 +55,22 @@ test('required named tests accept real passes and reject empty, skipped, todo an
   }
   const wholePass = runWhole(passes);
   assert.equal(wholePass.status, 0, wholePass.stderr);
+  const companion = 'companion.test.mjs';
+  writeFileSync(join(cwd, companion), "import {test} from 'node:test'; test('other suite', () => {});");
+  const together = run(undefined, '.+', undefined, '1', [whole, companion]);
+  assert.equal(together.status, 0, together.stderr);
+  writeFileSync(join(cwd, companion), '');
+  const emptyCompanion = run(undefined, '.+', undefined, '1', [whole, companion]);
+  assert.equal(emptyCompanion.status, 1);
+  assert.match(emptyCompanion.stderr, /Missing required passing test in .*companion\.test\.mjs/);
+  assert.equal(run('example', 'example', undefined, '1', whole, '^first\n^another').status, 0);
+  writeFileSync(join(cwd, companion), "import {test} from 'node:test'; test('named interaction', () => {}); test.skip('new interaction', () => {});");
+  const authored = run(undefined, '.+', undefined, '1', companion, '^named interaction$\n.+');
+  assert.equal(authored.status, 1);
+  assert.match(authored.stderr, /Skipped or TODO required tests.*new interaction/);
+  const absent = run('example', 'example', undefined, '1', whole, '^first\n^missing');
+  assert.equal(absent.status, 1);
+  assert.match(absent.stderr, /Missing required passing test matching \/\^missing\//);
   for (const [name, declaration] of [
     ['missing fixture', "test.skip('missing fixture', () => {});"],
     ['future fixture', "test.todo('future fixture');"],

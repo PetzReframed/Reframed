@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createNativeBallzHeader } from "../../web/petz/native-ballz-header.js";
 import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
 import { createNativeGeometryRebuild } from "../../web/petz/native-geometry-rebuild.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
 
 function fixture() {
   const actor = {}, events = [], header = new Uint8Array(0xc66);
@@ -37,6 +38,35 @@ function fixture() {
     load: () => createNativeBallzHeader(actor, world).load(node) };
 }
 
+test("stock-sized BHD vectors bulk-clear new words and preserve the allocation tail", () => {
+  const f = fixture(), frames = 16040, buffers = new Set();
+  const heap = createNativeRuntimeMemory({allocateBytes: n => new Uint8Array(n).fill(0xa5)});
+  f.data.setInt32(12,frames,true);
+  f.data.setInt16(0xb2,frames-1,true);
+  f.world.allocateNativePetConstruction = size => {
+    if (size === 32) return {};
+    const raw = heap.hostServices.allocateNativePetConstruction(size+4);
+    buffers.add(raw.buffer);
+    return raw;
+  };
+  const set = DataView.prototype.setInt32;
+  let scalarZeros = 0;
+  try {
+    DataView.prototype.setInt32 = function(offset,value,little) {
+      if (value === 0 && buffers.has(this.buffer)) scalarZeros++;
+      return set.call(this,offset,value,little);
+    };
+    f.load();
+  } finally { DataView.prototype.setInt32 = set; }
+  assert.equal(scalarZeros,2,"only group zero's two published entries");
+  for (const [table,first,penultimate,last] of [[f.node.field138,0,2,0],[f.node.field144,9998,9998,9998]]) {
+    const data = new DataView(table.buffer,table.byteOffset);
+    assert.equal(data.getInt32(0,true),first);
+    assert.equal(data.getInt32(4*(frames-2),true),penultimate);
+    assert.equal(data.getInt32(4*(frames-1),true),last);
+    assert.equal(data.getUint32(4*frames,true),0xa5a5a5a5);
+  }
+});
 test("fixed native header publishes signed fields and builds stable frame maps", () => {
   const f = fixture(), old = f.node.field138, old2 = f.node.field144;
   assert.equal(f.load(), undefined);

@@ -3,12 +3,6 @@ import { allocateNativeAutomaticBytes, nativeRuntimeMemoryFor, nativeByteDataVie
 // Complete47b240..47b61e, with rectangle/vector children47b620/47b6b0,
 // 47b740/47b960/47bac0 and4b9240/4efa00. Signed x86 arithmetic is intentional.
 const nil = value => value === null || value === 0;
-const area = r => Math.imul((r.field8 - r.field0) | 0, (r.fieldc - r.field4) | 0);
-const empty = r => r.field0 === 0 && r.field8 === 0 && r.field4 === 0 && r.fieldc === 0;
-function union(a, b) { //41b260; caller handles47b620's null-rectangle convention
-  a.field0 = Math.min(a.field0, b.field0); a.field4 = Math.min(a.field4, b.field4);
-  a.field8 = Math.max(a.field8, b.field8); a.fieldc = Math.max(a.fieldc, b.fieldc);
-}
 
 export function createNativeRegionAdd(world) {
   const fail = name => { throw new Error(`Native region add requires ${name}.`); };
@@ -49,29 +43,27 @@ export function createNativeRegionAdd(world) {
   // none); no code runs between those reads and these, so a reload would
   // return the same values. Either vector's growth runs the allocator and free
   // callbacks, after which both are read again.
-  function append(target, r, index, rows, areas) { //47b740+4b9240 and47b960 have identical committed writes; the row is written in place
+  function append(target, index, rows, areas, left, top, right, bottom, value) { //47b740+4b9240 and47b960 have identical committed writes; the row is written in place
     // grow leaves the counts +4/+10 as they were, so each is read once.
     const wanted = (index + 1) | 0;
     if (wanted > target.field8) { grow(target, 'field0', 'field4', 'field8', 16, wanted); rows = areas = null; }
     target.field4 = wanted;
     const out = rows ?? dwords(target.field0), at = index * 16;
-    out.setInt32(at, r.field0, true); out.setInt32(at + 4, r.field4, true); out.setInt32(at + 8, r.field8, true); out.setInt32(at + 12, r.fieldc, true);
-    const value = area(r), areaIndex = target.field10, areaWanted = (areaIndex + 1) | 0;
+    out.setInt32(at, left, true); out.setInt32(at + 4, top, true); out.setInt32(at + 8, right, true); out.setInt32(at + 12, bottom, true);
+    const areaIndex = target.field10, areaWanted = (areaIndex + 1) | 0;
     if (areaWanted > target.field14) { grow(target, 'fieldc', 'field10', 'field14', 4, areaWanted); areas = null; }
     target.field10 = areaWanted;
     (areas ?? dwords(target.fieldc)).setInt32(areaIndex * 4, value, true);
-    if (!empty(r)) {
-      // The bounds (+1c..+28) as 41b260 or the copy leave them; a field whose
-      // value stays the same is not stored again (the store would write the
-      // bytes it read).
-      const b0 = target.field1c, b4 = target.field20, b8 = target.field24, bc = target.field28;
-      let n0 = r.field0, n4 = r.field4, n8 = r.field8, nc = r.fieldc;
-      if (!(b0 === 0 && b8 === 0 && b4 === 0 && bc === 0)) { n0 = Math.min(b0, n0); n4 = Math.min(b4, n4); n8 = Math.max(b8, n8); nc = Math.max(bc, nc); }
-      if (n0 !== b0) target.field1c = n0;
-      if (n8 !== b8) target.field24 = n8;
-      if (n4 !== b4) target.field20 = n4;
-      if (nc !== bc) target.field28 = nc;
+    // 41b260 updates only changed bounds for this positive-extent rectangle.
+    const b0 = target.field1c, b4 = target.field20, b8 = target.field24, bc = target.field28;
+    if (!(b0 === 0 && b8 === 0 && b4 === 0 && bc === 0)) {
+      left = Math.min(b0, left); top = Math.min(b4, top);
+      right = Math.max(b8, right); bottom = Math.max(bc, bottom);
     }
+    if (left !== b0) target.field1c = left;
+    if (right !== b8) target.field24 = right;
+    if (top !== b4) target.field20 = top;
+    if (bottom !== bc) target.field28 = bottom;
   }
   // call('getShell') and call('getNativeRegionAddStackBytes', 0x54) spelled
   // out for the two services of every add: the same reads, checks and call.
@@ -105,14 +97,14 @@ export function createNativeRegionAdd(world) {
       if (nativeRuntimeAttachments(scratch) !== null || !Object.isExtensible(scratch)) stack = memory.registerStackStorage(scratch);
     }
     try {
-      const r = { field0: source.field0 | 0, field4: 0, field8: source.field8 | 0, fieldc: 0 };
-      r.field4 = source.field4 | 0; r.fieldc = source.fieldc | 0;
-      if (r.field0 > r.field8) [r.field0, r.field8] = [r.field8, r.field0];
-      if (r.field4 > r.fieldc) [r.field4, r.fieldc] = [r.fieldc, r.field4];
-      if (r.field0 < r.field8 && r.field4 < r.fieldc) {
-        const addedArea = area(r);
+      let left = source.field0 | 0, right = source.field8 | 0;
+      let top = source.field4 | 0, bottom = source.fieldc | 0;
+      if (left > right) { const tmp = left; left = right; right = tmp; }
+      if (top > bottom) { const tmp = top; top = bottom; bottom = tmp; }
+      if (left < right && top < bottom) {
+        const addedArea = Math.imul((right - left) | 0, (bottom - top) | 0);
         const initial = target.field4;
-        if (initial === 0) append(target, r, 0, null, null);
+        if (initial === 0) append(target, 0, null, null, left, top, right, bottom, addedArea);
         else {
           let best = -1, overlapBest = -1, cost = screenArea(), overlapCost = screenArea(), covered = false;
           // Neither vector moves during the scan (remove shifts in place), so
@@ -120,7 +112,6 @@ export function createNativeRegionAdd(world) {
           // remove (519180), which this loop follows: count is +4 throughout.
           const rowBytes = bytes(target.field0), rows = nativeByteDataView(rowBytes);
           const areaBytes = bytes(target.fieldc), areas = nativeByteDataView(areaBytes);
-          const left = r.field0, top = r.field4, right = r.field8, bottom = r.fieldc;
           let count = initial;
           for (let i = 0; i < count; i++) {
             const at = i * 16, e0 = rows.getInt32(at, true), e4 = rows.getInt32(at + 4, true), e8 = rows.getInt32(at + 8, true), ec = rows.getInt32(at + 12, true);
@@ -149,8 +140,11 @@ export function createNativeRegionAdd(world) {
           if (!covered) {
             if (best !== -1 && (cost < target.field18 || best === overlapBest || overlapBest !== -1 || count >= target.field8)) {
               const at = best * 16;
-              union(r, { field0: rows.getInt32(at, true), field4: rows.getInt32(at + 4, true), field8: rows.getInt32(at + 8, true), fieldc: rows.getInt32(at + 12, true) }); add(target, r);
-            } else append(target, r, count, rows, areas);
+              const x0 = rows.getInt32(at, true), y0 = rows.getInt32(at + 4, true);
+              const x1 = rows.getInt32(at + 8, true), y1 = rows.getInt32(at + 12, true);
+              add(target, { field0: Math.min(left, x0), field4: Math.min(top, y0),
+                field8: Math.max(right, x1), fieldc: Math.max(bottom, y1) });
+            } else append(target, count, rows, areas, left, top, right, bottom, addedArea);
           }
         }
       }

@@ -1,0 +1,94 @@
+import json
+from hashlib import sha256
+from pathlib import Path
+import re
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+from urllib.parse import urljoin
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from tools.babyz.hosted_nursery import write_hosted_nursery
+
+
+class HostedNurseryTests(unittest.TestCase):
+    def test_backdrop_url_and_conditional_response_identify_the_served_png(self):
+        from tests.babyz.check_browser_authored_nursery import authored_nursery_server
+        with authored_nursery_server() as url:
+            with urlopen(url, timeout=5) as page:
+                html = page.read().decode("utf-8")
+            match = re.search(r'<img class="backdrop"[^>]*src="(\./assets/[a-f0-9]{64}\.png)"', html)
+            self.assertIsNotNone(match)
+            source = urljoin(url, match[1])
+            with urlopen(source, timeout=5) as response:
+                body = response.read()
+                digest = sha256(body).hexdigest()
+                tag = response.headers["ETag"]
+                self.assertEqual(body[:8], b"\x89PNG\r\n\x1a\n")
+                self.assertEqual(response.headers.get_content_type(), "image/png")
+                self.assertEqual(source, f"{url}assets/{digest}.png")
+                self.assertEqual(tag, f'"{digest}"')
+            with self.assertRaises(HTTPError) as cached:
+                urlopen(Request(source, headers={"If-None-Match": tag}), timeout=5)
+            with cached.exception as response:
+                self.assertEqual(response.code, 304)
+                self.assertEqual(response.headers["ETag"], tag)
+                self.assertEqual(response.read(), b"")
+
+    def test_exported_browser_copy_reopens_with_native_reader(self):
+        from tests.babyz.check_browser_authored_nursery import authored_save
+        from tools.babyz.nursery_browser import saved_baby_identity, saved_body_parts
+        original = authored_save()
+        root = Path(__file__).resolve().parents[2]
+        rename = """import {readFileSync} from 'node:fs';
+          import {renameBabySave} from './web/babyz/save-copy.mjs';
+          process.stdout.write(renameBabySave(readFileSync(0), 'Renée'));"""
+        copy = subprocess.run(['node', '--input-type=module', '-e', rename], cwd=root,
+                              input=original, stdout=subprocess.PIPE, timeout=10, check=True).stdout
+        self.assertEqual(saved_baby_identity(copy), ('Renée', 3))
+        body, portrait = saved_body_parts(copy)
+        self.assertEqual(body, b'pfmagic1\0authored history\0')
+        self.assertEqual(len(portrait), 44)
+        self.assertEqual(copy[0x31e:], original[0x31e:])
+
+    def test_authored_playback_and_style_are_served_by_production(self):
+        from tests.babyz.check_browser_authored_nursery import authored_nursery_server
+        with authored_nursery_server() as url:
+            with urlopen(url, timeout=5) as response:
+                html = response.read().decode('utf-8')
+                self.assertEqual(response.headers['Cross-Origin-Embedder-Policy'], 'require-corp')
+                self.assertIn("style-src 'self'", response.headers['Content-Security-Policy'])
+            assets = re.findall(r'(?:src|href)="(\./assets/([a-f0-9]{64})\.(css|mjs))"', html)
+            self.assertIn('id="baby-save-copy"', html)
+            self.assertCountEqual([ext for _, _, ext in assets], ['css', 'mjs', 'mjs', 'mjs', 'mjs'])
+            for path, digest, extension in assets:
+                with urlopen(urljoin(url, path), timeout=5) as response:
+                    self.assertEqual(sha256(response.read()).hexdigest(), digest)
+                    self.assertEqual(response.headers.get_content_type(), {'css': 'text/css', 'mjs': 'text/javascript'}[extension])
+                    self.assertIn('immutable', response.headers['Cache-Control'])
+
+    def test_materializes_assets_and_keeps_audio_slot_references(self):
+        page = '''<style>img { display:block }</style>
+<img style="left:10%" src="data:image/png;base64,AQID">
+<img style="left:10%" src="data:image/png;base64,AQID">
+<script type="application/json" id="audio">{"clips":["data:audio/wav;base64,BAUG"],"open":[0,null,0]}</script>
+<script>const encoded = "data:image/png;base64,AQID";</script>
+<script type="module">export const active = true;</script>'''
+        with TemporaryDirectory() as temp:
+            output = Path(temp) / "babyz"
+            write_hosted_nursery(page, output)
+            html = (output / "index.html").read_text(encoding="utf-8")
+            files = {p.suffix: p for p in (output / "assets").iterdir()}
+            self.assertEqual(set(files), {".png", ".wav", ".js", ".mjs", ".css"})
+            self.assertEqual(files[".png"].read_bytes(), bytes([1, 2, 3]))
+            self.assertEqual(files[".wav"].read_bytes(), bytes([4, 5, 6]))
+            self.assertEqual(html.count(files[".png"].name), 2)
+            bank = json.loads(html.split('id="audio">')[1].split("</script>")[0])
+            self.assertEqual(bank, {"clips": [f'./assets/{files[".wav"].name}'], "open": [0, None, 0]})
+            self.assertEqual(html.count('data-nursery-style="0"'), 2)
+            self.assertIn('[data-nursery-style="0"] { left:10% }', files[".css"].read_text())
+            self.assertIn('data:image/png;base64,AQID', files[".js"].read_text())
+            self.assertIn(f'<script type="module" src="./assets/{files[".mjs"].name}">', html)
+            with self.assertRaises(FileExistsError):
+                write_hosted_nursery("", output)

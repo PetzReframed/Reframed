@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {ODDBALLZ_MENU,bindOddballzMenubar,syncOddballzMenubar,oddballzMenuOpen,bindOddballzCleanup,bindOddballzFullScreenCommand} from '../../web/oddballz/app.js';
+import {oddballzBackupPlaypen} from '../../web/oddballz/backup-page.js';
+import {ODDBALLZ_MENU,bindOddballzCreatureProfiles,bindOddballzQuitCommand,bindOddballzMenubar,syncOddballzMenubar,oddballzMenuOpen,bindOddballzCleanup,bindOddballzFullScreenCommand} from '../../web/oddballz/app.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {listeners,menuElement} from './oddballz-menubar-fixture.mjs';
 
@@ -11,7 +12,7 @@ const t=createBrowserI18n().t,read=name=>fs.readFileSync(new URL('../../web/oddb
 const element=menuElement;
 const CAPTIONS={'oddballz-local-files':'Local Files...','oddballz-photos-open':'Picture Gallery...','oddballz-sound':'Sound Options...','oddballz-backup':t('oddballz.file.backUp'),'oddballz-restore':'Restore...','oddballz-name-tags':'Draw name tags on Oddballz','oddballz-backup-reminders':'Backup reminders'};
 const sourcesOf=rows=>rows.flatMap(row=>Array.isArray(row)?(row[2]?[row[2]]:[]):sourcesOf(row.rows));
-function fixture({fullScreen=true,hidden=[]}={}){
+function fixture({fullScreen=true,hidden=[],win}={}){
  const nodes=new Map(),clicked=[],state={modal:false,departures:0,fullScreen:0};
  const doc=Object.assign(listeners(),{activeElement:null,defaultView:listeners(),fullscreenEnabled:fullScreen,fullscreenElement:null,
   documentElement:{requestFullscreen(){state.fullScreen++;return Promise.resolve();}},exitFullscreen:()=>Promise.resolve(),
@@ -23,7 +24,7 @@ function fixture({fullScreen=true,hidden=[]}={}){
  add('oddballz-back','A',{click(){state.departures++;}});
  const stage=add('oddballz-playpen','CANVAS'),bar=add('oddballz-menubar','NAV',{hidden:true});
  bar.parentElement={clientHeight:600};
- const binding=bindOddballzMenubar(doc,t);
+ const binding=bindOddballzMenubar(doc,t,win);
  const panel=()=>bar.children.find(node=>node.getAttribute('role')==='menu')??null;
  const texts=menu=>menu.children.map(node=>node.tagName==='HR'?'-':node.getAttribute('role')==='menu'?'(menu)':node.textContent);
  const heading=key=>bar.children.find(node=>node.dataset.uiControl===key);
@@ -76,6 +77,44 @@ test('the Oddballz bar is the shared bar with the original menu 1000 rows the po
  assert.deepEqual(help.children.map(node=>node.dataset.uiCommand).filter(Boolean),['108','100','101','102','107']);
  // A browser that lets no page fill the screen has no icon.
  assert.deepEqual(fixture({fullScreen:false}).bar.children.map(node=>node.dataset.portCommand).filter(Boolean),[]);
+});
+
+test('desktop Shelf Quit and File Exit wait for one final save before closing the native window',async()=>{
+ const destinations=[],win={__REFRAMED_DESKTOP__:true,location:{assign:url=>destinations.push(url)}};
+ const f=fixture({win}),world={scene:{},shell:{field4:13}},saved=Promise.withResolvers();
+ let checkpoints=0;
+ oddballzBackupPlaypen(f.doc,{finish(drain){assert.equal(drain,true);checkpoints++;return saved.promise;}});
+ const quit=bindOddballzQuitCommand(world,f.nodes.get('odd-file-exit'));
+ assert.equal(quit(),true);
+ f.row(f.open('menu.file'),'Exit').click();
+ assert.equal(checkpoints,1);
+ assert.deepEqual(destinations,[]);
+ saved.resolve();await saved.promise;
+ assert.deepEqual(destinations,['/__desktop/close']);
+ assert.equal(f.state.departures,0);
+});
+
+test('desktop titlebar close keeps the playpen alive when its final option write fails and retries on close',async()=>{
+ const destinations=[],win=Object.assign(listeners(),{__REFRAMED_DESKTOP__:true,location:{assign:url=>destinations.push(url)}});
+ const f=fixture({win}),scene={},errors=[];
+ let refused=true,closes=0,checkpoints=0;
+ const store={
+  readCreatureProfiles:async()=>({toyOptions:new Map()}),readVersion:async()=>null,
+  writeToyOptions:async()=>{if(refused)throw Error('Disk full');},close:()=>{closes++;}
+ };
+ const visit=await bindOddballzCreatureProfiles(scene,{win,doc:f.doc,openStorage:async()=>store,
+  onFailure:(_key,error)=>errors.push(error.message),checkpoint:options=>{
+   assert.equal(options.continuing,true);checkpoints++;scene.writeToyOptions(new Map([[129,2]]));
+  }});
+ oddballzBackupPlaypen(f.doc,{finish:drain=>visit.finish(drain)});
+ async function titlebar(){
+  let caught=false;win.fire('reframed-close-request',{preventDefault(){caught=true;}});assert.ok(caught);
+  await new Promise(resolve=>setImmediate(resolve));
+ }
+ await titlebar();assert.deepEqual(errors,['Disk full']);assert.deepEqual(destinations,[]);
+ assert.equal(closes,0);assert.equal(scene.canWriteEggInfo(),true);
+ refused=false;await titlebar();assert.equal(closes,1);assert.equal(checkpoints,2);
+ assert.deepEqual(destinations,['/__desktop/close']);
 });
 
 test('a row is its command button: shown, greyed, chosen and its heading with it',()=>{

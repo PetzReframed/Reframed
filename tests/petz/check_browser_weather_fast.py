@@ -1,21 +1,4 @@
-"""Fast weather (port setting) on the production page, with real input.
-
-PETZ_SKIP_PREGAME starts the page in the Adoption Center, which holds the
-weather controller's 320 particles (256 rain, 64 snow). With the switch on by
-default every idle particle parks (native-weather-dormancy.js) within a few
-updates. Options > General Options shows "Fast weather (port)" checked in its
-browser settings panel; unchecked it is stored as false in localStorage, every
-particle wakes (none parked) and the game keeps running; after a reload it is
-still off and nothing parks; checked again it is stored as true and the
-particles park again. Go To then visits the Back Yard, Beach, Snow Scene and
-South Seas (256 or 320 particles each) and the Family Room (none): in each
-scene every idle particle parks. Then, with real mouse input, the Case is
-lifted and dropped in the Beach and a starter toy is dropped and another thrown
-in the Adoption Center: the updates per second over the 4 s after each release
-stay at least half the idle rate measured just before (each falls with Alpo
-physics, which once sent scene order down its live path over every sprite), and
-no page error occurs. The page runs in its
-default worker runtime; --runtime main pins the main-thread runtime."""
+"""Verify permanent fast weather on the main and worker runtimes, including reload with an old disabled setting."""
 import argparse, json, sys, threading, time
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
@@ -24,7 +7,7 @@ from tests.petz.check_browser_native_options import start, open_general, control
 from tests.petz.native_application_context import application_worker, native
 
 EXTENSION = DIALOG + ' [data-port-general-options]'
-LABEL = 'Fast weather (port)'
+LABEL = 'Fast weather'
 AREA = "R=>{const b=R.owners.world.global66a820.field32a;return String.fromCharCode(...b.slice(0,b.indexOf(0)));}"
 # Particles in the current Area (Rain 5bcc40, Snow 5bcf94), idle ones, and the parked count.
 STATE = """R=>{const {world,heap}=R.owners,area=world.global66a820,d=world.nativeWeatherDormancy;let all=0,idle=0;
@@ -120,17 +103,13 @@ def airborne(page, tick, name, point, rise, throw):
     return result
 
 
-def switch(page, poll, on):
+def verify_options(page):
     open_general(page)
     extension = page.locator(EXTENSION); extension.wait_for(state='visible', timeout=60000)
     box = extension.get_by_label(LABEL, exact=True)
-    was = box.is_checked()
-    if on: box.check()
-    else: box.uncheck()
-    poll("v=>localStorage.getItem('petz-port.weather-fast')===v", 'true' if on else 'false')
+    assert box.count() == 0
     control(page, 2).click()   # Cancel: the original options stay; the browser setting applied at once
     page.locator(DIALOG).wait_for(state='detached', timeout=60000)
-    return was
 
 
 def run(browser, origin, runtime):
@@ -143,8 +122,8 @@ def run(browser, origin, runtime):
         assert native(page, AREA) == 'Adoption Center'
         out['adoption'] = settled(page, True)
         assert out['adoption']['all'] == 320 and out['adoption']['enabled'] is True, out
-        assert switch(page, poll, False) is True, 'on by default'
-        out['off'] = settled(page, False); assert out['off']['enabled'] is False, out
+        verify_options(page)
+        page.evaluate("localStorage.setItem('petz-port.weather-fast','false')")
         t = tick(); page.wait_for_timeout(1500); assert tick() > t, 'the game runs on'
         assert not errors, errors
         page.close()
@@ -152,8 +131,7 @@ def run(browser, origin, runtime):
         page, errors, poll, tick = start(context, origin, runtime)
         page.wait_for_timeout(2000)
         out['reloaded'] = native(page, STATE)
-        assert out['reloaded']['enabled'] is False and out['reloaded']['parked'] == 0, out
-        assert switch(page, poll, True) is False, 'the stored choice is shown'
+        assert out['reloaded']['enabled'] is True, out
         out['on'] = settled(page, True); assert out['on']['all'] == 320, out
         out['scenes'] = {}
         for dest in ('Back Yard', 'Beach', 'Snow Scene', 'South Seas', 'Family Room'):

@@ -9,8 +9,11 @@ const source=readFileSync(process.env.PETZ_GPU_SOURCE ?? new URL('../../web/petz
 assert.equal(source.split('return Object.freeze({').length,2);
 assert.equal(source.split('sizes=layers.map(l=>[l.width,l.height]);').length,2);
 const body=source.replace('sizes=layers.map(l=>[l.width,l.height]);','sizes=layers.map(l=>[l.width,l.height]);observeSizes(sizes);').replace(/^import .*;\r?$/gm,'').replace(/^export /gm,'').replace('return Object.freeze({','inspectLoaded(()=>loaded);return Object.freeze({');
-function factory(inspectLoaded=()=>{},observeSizes=()=>{}){
- return new Function('composeBrowserFrameMotion','composeBrowserFramePoses','browserGpuSoftwareRenderer','inspectLoaded','sample','observeSizes',`${body}\nbrowserFrameGpuSample=sample;return {create:createBrowserFrameGpu,bytes};`)(composeBrowserFrameMotion,composeBrowserFramePoses,browserGpuSoftwareRenderer,inspectLoaded,sample,observeSizes);
+function factory(inspectLoaded=()=>{},observeSizes=()=>{},observePoseSizes=()=>{}){
+ const poseLayout='const empty=maskSizes.length===0';
+ assert.ok(body.includes(poseLayout));
+ const observed=body.replace(poseLayout,'observePoseSizes(rgbSizes,maskSizes);'+poseLayout);
+ return new Function('composeBrowserFrameMotion','composeBrowserFramePoses','browserGpuSoftwareRenderer','inspectLoaded','sample','observeSizes','observePoseSizes',`${observed}\nbrowserFrameGpuSample=sample;return {create:createBrowserFrameGpu,bytes};`)(composeBrowserFrameMotion,composeBrowserFramePoses,browserGpuSoftwareRenderer,inspectLoaded,sample,observeSizes,observePoseSizes);
 }
 function sample(){
  const base=Uint8ClampedArray.from([1,2,3,255,4,5,6,255,7,8,9,255,10,11,12,255]);
@@ -43,8 +46,8 @@ function fakeView(state){
   addEventListener:(type,fn)=>{listeners[type]=fn;},removeEventListener:(type,fn)=>{if(listeners[type]===fn)delete listeners[type];},
   getContext(kind){return kind==='webgl2'?(canvas.gl??=context(canvas)):{clearRect(){},drawImage(){},getImageData:()=>({data:state.images.shift()})};}};state.canvases.push(canvas);return canvas;}}};
 }
-function fixture(observeSizes=()=>{}){
- let cache;const state=startup({}),gpu=factory(get=>{cache=get;},observeSizes).create(fakeView(state),{checks:0});
+function fixture(observeSizes=()=>{},observePoseSizes=()=>{}){
+ let cache;const state=startup({}),gpu=factory(get=>{cache=get;},observeSizes,observePoseSizes).create(fakeView(state),{checks:0});
  assert.equal(gpu.state().backend,'gpu');assert.equal(state.readbacks.length,0);state.uploads.length=0;
  return{state,gpu,cache:()=>cache(),context:{clearRect(){},drawImage(){}},canvas:state.canvases[0]};
 }
@@ -73,6 +76,38 @@ for(const count of [1,3])test(`motion atlas duplicates ${count} layer sizes with
   assert.equal(f.gpu.motion(f.context,data,1/3),true);assert.equal(a.counts.calls,1);
   assert.equal(a.counts.tuples,0,'no discarded [size,size] callback result per layer');
   assert.equal(f.state.uploads.length,3+count*3);
+ }finally{f.gpu.dispose();}
+});
+
+test('pose atlas shares matching size pairs while retaining independent slots and pixel planes',()=>{
+ let sizes;
+ const f=fixture(undefined,(rgb,mask)=>{sizes=[...rgb,...mask];}),data=sample().poses;
+ const {erase,poses:[pose]}=data.pets[0],before=structuredClone(data);
+ try{
+  assert.equal(f.gpu.poses(f.context,data,1/3),true);
+  assert.equal(sizes.length,4);
+  assert.equal(new Set(sizes).size,2,'one size for the erase and one for the interpolated pose');
+  const slots=f.cache().poseAt.pets[0];
+  assert.deepEqual([slots.native,slots.under,slots.poses[0].pixels,slots.poses[0].mask],[[0,0],[1,0],[2,0],[0,0]]);
+  assert.notEqual(slots.native,slots.poses[0].mask);
+  assert.deepEqual(f.state.uploads.slice(1).map(u=>u.bytes),[erase.native,erase.under,pose.pixels,pose.mask].map(p=>[...p]));
+  assert.deepEqual(data,before);
+ }finally{f.gpu.dispose();}
+});
+
+test('pose atlas preserves separate dimensions when the second plane reads a different width',()=>{
+ let sizes;
+ const f=fixture(undefined,(rgb,mask)=>{sizes=[...rgb,...mask];}),data=sample().poses;
+ const {erase,poses:[pose]}=data.pets[0];
+ // Validation reads the erase width once and the pose width twice before their atlas entries.
+ for(const [part,second] of [[erase,3],[pose,4]]){
+  let reads=0;
+  Object.defineProperty(part,'width',{get(){return ++reads===second?2:1;}});
+ }
+ try{
+  assert.equal(f.gpu.poses(f.context,data,1/3),true);
+  assert.deepEqual(sizes,[[1,1],[2,1],[1,1],[2,1]]);
+  assert.equal(new Set(sizes).size,4);
  }finally{f.gpu.dispose();}
 });
 

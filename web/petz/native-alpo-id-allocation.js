@@ -110,7 +110,7 @@ const readSlot = (value, index) => {
 };
 
 export function createNativeAlpoIdAllocation(actor, world) {
-  const storage = createNativeScriptStorage(actor, world);
+  let storage;
   const invoke = (name, ...args) => {
     if (typeof world?.[name] !== "function") fail(name);
     const value = world[name](...args);
@@ -160,7 +160,11 @@ export function createNativeAlpoIdAllocation(actor, world) {
         if (old !== null) invoke("freeNativePetConstruction", old);
         return;
       }
-      storage.zeroWords(nativeActorPointers(backing), count);
+      const destinationWords = nativeActorPointers(backing);
+      if (count > 0) {
+        storage ??= createNativeScriptStorage(actor, world);
+        storage.zeroWords(destinationWords, count);
+      }
       for (let i = 0; i < count; i++) {
         bound(i);
         const destination = nativeActorPointers(backing), source = nativeActorPointers(old);
@@ -245,23 +249,44 @@ export function createNativeAlpoIdAllocation(actor, world) {
       candidate = (candidate + 1) | 0;
       if (++increments === 65536) fail("a free WORD ID (namespace exhausted)");
     };
-    // The first pass reads each snapshot actor's ID live. Nothing in this loop
-    // writes or calls out, so later passes compare the same IDs from that read.
-    let changed, ids = null;
+    // Earlier ID getters can mutate later actors. Materialize IDs in original
+    // pointer order, retaining each observation for subsequent comparisons.
+    // With no reserved callbacks, at most count occupied WORDs can form a
+    // consecutive run from start. Values beyond that window cannot be reached.
+    const snapshotOnly = reservedCount <= 0, firstWord = candidate & 65535;
+    const windowSize = Math.min(count, 65536);
+    let occupied = null, firstBits = 0, changed, firstPass = true, ids = null;
     do {
       changed = false;
-      if (ids === null) {
-        ids = new Array(count);
+      if (firstPass) {
+        firstPass=false;
+        if (!snapshotOnly) ids = new Array(count);
         // Footprint pass: only record fields are read in this loop, so the
         // snapshot's slots stay as fastSlots(backing) returned them.
         const scan = count > 0 ? fastSlots(backing) : null;
         for (let i = 0; i < count; i++) {
           bound(i);
           const target = record(scan ? scan.read(fastSlot(scan, i)) : readSlot(backing, i), "snapshot actor");
-          const id = ids[i] = word(record(target.execution, "snapshot actor.execution").field3694);
+          const id = word(record(target.execution, "snapshot actor.execution").field3694);
+          if (snapshotOnly) {
+            const distance = (id - firstWord) & 65535;
+            if (distance < windowSize) {
+              if (windowSize > 32) {
+                occupied ??= new Uint32Array(Math.ceil(windowSize / 32));
+                occupied[distance >>> 5] |= 1 << (distance & 31);
+              } else firstBits |= 1 << distance;
+            }
+          } else ids[i] = id;
           if ((candidate & 65535) === id) {
             advance(); changed = true;
           }
+        }
+      } else if (snapshotOnly) {
+        // All live getters ran in the original order on the first pass.
+        while (increments < windowSize) {
+          const bits = occupied ? occupied[increments >>> 5] : firstBits;
+          if (!(bits & (1 << (increments & 31)))) break;
+          advance();
         }
       } else {
         for (let i = 0; i < count; i++) {

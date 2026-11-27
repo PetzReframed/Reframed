@@ -2,6 +2,36 @@ import {createNativeApplicationCommands} from '../../web/petz/native-application
 import {createNativeApplicationMessages} from '../../web/petz/native-application-messages.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';import {createBrowserWindowPlatform} from '../../web/petz/browser-window-platform.js';import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';import {createBrowserApplicationWindowPlatform} from '../../web/petz/browser-application-window-platform.js';import {createNativeApplicationHiddenWindow,NATIVE_APPLICATION_WINDOW_PROC,NATIVE_APPLICATION_WINDOW_CLASS} from '../../web/petz/native-application-hidden-window.js';import {createNativeApplicationStorage} from '../../web/petz/native-application-construction.js';
 function setup(proc,surface,getSystemColor,uiConfiguration={}){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),children=[],container={ownerDocument:{defaultView:{CSSStyleSheet:class{replaceSync(){}}},adoptedStyleSheets:[],createElement:()=>({style:{},dataset:{},setAttribute(){},addEventListener(type,fn){(this.listeners??={})[type]=fn;},appendChild(){},focus(){},hasAttribute(){return false;},contains(){return false;},remove(){children.splice(children.indexOf(this),1);}})},appendChild(e){if(!children.includes(e))children.push(e);e.parentElement=container;}},message=createBrowserMessagePlatform(heap,{getCursorPosition:()=>({x:0,y:0})}),window=createBrowserWindowPlatform(heap),module={},shell={field518:module},events=[];let platform;platform=createBrowserApplicationWindowPlatform(heap,{container,surface,getSystemColor,uiConfiguration,menuPlatform:{attachMenu:()=>({dispose(){}})},windowPlatform:window,messagePlatform:message,viewport:()=>({left:0,top:0,right:800,bottom:600}),resolveProcedure:p=>{assert.equal(p,NATIVE_APPLICATION_WINDOW_PROC);return(...a)=>{events.push(a);return proc?proc(platform,...a):platform.hostServices.defWindowProcA(...a);};}});const world={...platform.hostServices,getShlGlobals:()=>shell,loadIconA:()=>null,loadCursorA:()=>null},app=createNativeApplicationStorage(heap.registerStaticStorage(new Uint8Array(0x48)));return{heap,children,container,message,window,platform,module,world,app,events};}
+test('Family Tree scrolling captures only surviving pixels and preserves the exposed strip',()=>{
+ const f=setup(undefined,{bindWindow(){},unbindWindow(){}}),doc=f.container.ownerDocument;
+ const create=doc.createElement;
+ doc.createElement=()=>Object.assign(create(),{ownerDocument:doc,removeEventListener(){}});
+ const queued=[];doc.defaultView.setTimeout=fn=>queued.push(fn);
+ createNativeApplicationHiddenWindow(f.world).initialize(f.app);
+ const tree=f.world.createWindowExA(0,NATIVE_APPLICATION_WINDOW_CLASS,'Family Tree',0xff0000,0,0,34,51,null,null,f.module,null);
+ const canvas=f.platform.canvas(tree),{width,height}=canvas;
+ assert.deepEqual([width,height],[10,8]);
+ const clip=f.heap.registerStaticStorage(new Uint8Array(16));new Int32Array(clip.buffer,clip.byteOffset,4).set([1,1,9,7]);
+ const original=Uint32Array.from({length:width*height},(_,i)=>0xff000000+i);
+ for(const [dx,dy] of [[6,0],[-6,0],[0,4],[0,-4],[-2,3],[8,0]]){
+  const pixels=original.slice(),expected=original.slice(),reads=[];
+  for(let y=1;y<7;y++)for(let x=1;x<9;x++){
+   const sx=x-dx,sy=y-dy;
+   if(sx>=1&&sx<9&&sy>=1&&sy<7)expected[y*width+x]=original[sy*width+sx];
+  }
+  canvas.getContext=()=>({
+   getImageData(x,y,w,h){
+    reads.push([x,y,w,h]);
+    return {w,h,words:Uint32Array.from({length:w*h},(_,i)=>pixels[(y+Math.floor(i/w))*width+x+i%w])};
+   },
+   putImageData({words,w,h},x,y){for(let row=0;row<h;row++)pixels.set(words.subarray(row*w,(row+1)*w),(y+row)*width+x);}
+  });
+  assert.equal(f.world.scrollWindowEx(tree,dx,dy,null,clip,null,null,2),2);
+  assert.deepEqual(reads,dx===8?[]:[[1+Math.max(0,-dx),1+Math.max(0,-dy),8-Math.abs(dx),6-Math.abs(dy)]]);
+  assert.deepEqual(pixels,expected);
+ }
+ assert.equal(queued.length,1);f.world.destroyWindow(tree);f.world.destroyWindow(f.app.field3c);f.message.dispose();
+});
 test('original hidden initializer copies class before stack release and creates actual message/DOM owner',()=>{const f=setup();createNativeApplicationHiddenWindow(f.world).initialize(f.app);assert.ok(f.app.field3c);assert.deepEqual(f.events.map(e=>e[1]),[0x81,0x83,1,5,3]);assert.equal(f.events[3][3],(80<<16)|80);assert.equal(f.events[4][3],(-100&65535)<<16|(-100&65535));assert.equal(f.children.length,1);assert.equal(f.children[0].style.display,'none');assert.equal(f.children[0].style.width,'80px');assert.equal(f.platform.hostServices.isWindow(f.app.field3c),true);assert.equal(f.message.diagnostics().windows,1);assert.equal(f.heap.stackDiagnostics().frames,0);assert.throws(()=>f.heap.bytes(f.events[0][3]),/live|released|stack|freed/);f.platform.hostServices.destroyWindow(f.app.field3c);assert.deepEqual(f.events.slice(-2).map(e=>e[1]),[2,0x82]);assert.equal(f.children.length,0);assert.equal(f.message.diagnostics().windows,0);f.message.dispose();});
 test('NCCREATE and CREATE failure deliver native teardown sequence and return NULL with no owned window',()=>{for(const failed of[0x81,1]){const f=setup((p,h,m,w,l)=>m===failed?(m===0x81?0:-1):p.hostServices.defWindowProcA(h,m,w,l));createNativeApplicationHiddenWindow(f.world).initialize(f.app);assert.equal(f.app.field3c,null);assert.deepEqual(f.events.map(e=>e[1]),failed===0x81?[0x81,0x82]:[0x81,0x83,1,2,0x82]);assert.equal(f.children.length,0);assert.equal(f.message.diagnostics().windows,0);assert.equal(f.heap.stackDiagnostics().frames,0);f.message.dispose();}});
 test('nested creation retains independent CREATESTRUCT and parent window until synchronous return',()=>{let nested=false,nestedHandle;const f=setup((p,h,m,w,l)=>{if(m===1&&!nested){nested=true;const before=Array.from(f.heap.bytes(l,0,48));nestedHandle=p.hostServices.createWindowExA(0,NATIVE_APPLICATION_WINDOW_CLASS,'inner',0x80000000,1,2,3,4,null,null,f.module,null);assert.deepEqual(Array.from(f.heap.bytes(l,0,48)),before);assert.equal(f.heap.stackDiagnostics().frames,2);}return p.hostServices.defWindowProcA(h,m,w,l);});createNativeApplicationHiddenWindow(f.world).initialize(f.app);assert.notEqual(nestedHandle,f.app.field3c);assert.equal(f.children.length,2);assert.equal(f.heap.stackDiagnostics().frames,0);f.platform.hostServices.destroyWindow(nestedHandle);f.platform.hostServices.destroyWindow(f.app.field3c);f.message.dispose();});

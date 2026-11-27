@@ -140,6 +140,31 @@ test("identifier constructor clears exact byte ranges and leaves padding and all
   }
 });
 
+test("identifier construction clears bounded typed views and honors ordered array writes", () => {
+  const f = fixture(), source = new Uint8Array(1050).fill(0xa5);
+  let begin = 1;
+  for (const [name, size] of [["field3696",256],["field3796",256],["field3896",260],["field39c4",256]]) {
+    const view = source.subarray(begin,begin+size+1);
+    view.fill = () => assert.fail("instance fill override");
+    f.state[name] = view;
+    begin += size+1;
+  }
+  f.run();
+  assert.equal(source[0],0xa5);
+  for (const name of ["field3696","field3796","field3896","field39c4"]) {
+    const view=f.state[name];
+    assert.ok(view.subarray(0,-1).every(value=>value===0));
+    assert.equal(view.at(-1),0xa5);
+  }
+  const g=fixture(),writes=[];
+  g.state.field3696=new Proxy(new Array(256),{set(target,index,value){
+    writes.push([index,value]);
+    if(index==="2")throw Error("reached third byte");
+    return Reflect.set(target,index,value);
+  }});
+  assert.throws(()=>g.run(),/reached third byte/);
+  assert.deepEqual(writes,[["0",0],["1",0],["2",0]]);
+});
 test("explicit ScriptSprite overrides must be callable and synchronous", () => {
   for (const callback of [null, () => Promise.resolve()]) {
     const f = fixture();

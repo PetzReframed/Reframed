@@ -102,12 +102,42 @@ test('authored South Seas doubloons publish the last drop frame on their first r
  }
 });
 
-test('all three original doubloon strips lack RestingA; room entry queues their flat resting frame without random draws',async context=>{
+const compareRetail=process.env.PETZ_VERIFY_RETAIL==='1';
+let retailStrips;
+async function comparisonStrips(){
+ if(!compareRetail)return names.map((name,index)=>{
+  const frame={left:-4-index,top:-3,width:9+index*2,height:7};
+  return [name,authoredNativeFilmstripGroups([
+   ['GrabbedA',[frame,frame]],['DroppedA',[frame,{...frame,top:-1,height:3}]],['DroppedB',[frame]],
+  ])];
+ });
  const {gameFilesAvailable,python}=await import('./game-files.mjs');
- if(!gameFilesAvailable){context.skip('Imported original tools and Doubloon modules are required');return;}
- const result=spawnSync(python,['-c',"import json,base64;from tools.petz.assets.source import game_file;from server.petz.assets import PeFile;names=['DoubloonA','DoubloonB','DoubloonC'];paths=['Resource/Toyz/'+n+'.toy' for n in names];game_file().source.warm(paths);print(json.dumps([[name,base64.b64encode(PeFile(game_file(path)).get('SPR','SHEL_C'+str(i+1))).decode()] for i,(name,path) in enumerate(zip(names,paths))]))"],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);
- for(const[name,encoded]of JSON.parse(result.stdout)){
-  const {heap,world,actor,film}=loadDoubloon(name,new Uint8Array(Buffer.from(encoded,'base64')));
+ if(retailStrips)return retailStrips;
+ assert.ok(process.env.PETZ_GAME_DIR||gameFilesAvailable,'The retail comparison needs PETZ_GAME_DIR or the local asset tree');
+ const script=`
+import base64, json, os
+from pathlib import Path
+from server.petz.assets import PeFile
+names = ['DoubloonA', 'DoubloonB', 'DoubloonC']
+paths = ['Resource/Toyz/' + name + '.toy' for name in names]
+if root := os.environ.get('PETZ_GAME_DIR'):
+    files = [Path(root) / path for path in paths]
+else:
+    from tools.petz.assets.source import game_file
+    game_file().source.warm(paths)
+    files = [game_file(path) for path in paths]
+print(json.dumps([[name, base64.b64encode(PeFile(file).get('SPR', f'SHEL_C{i}')).decode()]
+                  for i, (name, file) in enumerate(zip(names, files), 1)]))
+`;
+ const result=spawnSync(python,['-c',script],{encoding:'utf8',timeout:30000});
+ assert.equal(result.status,0,result.error?.message??result.stderr);
+ retailStrips=JSON.parse(result.stdout).map(([name,encoded])=>[name,new Uint8Array(Buffer.from(encoded,'base64'))]);
+ return retailStrips;
+}
+
+test('all three doubloons fall back to the flat frame only when the resting sequence is absent',async()=>{
+ for(const[name,bytes]of await comparisonStrips()){
+  const {heap,world,actor,film}=loadDoubloon(name,bytes);
   const frames=createNativeFilmstripFrames(world),playback=createNativeFilmstripPlayback(world);assert.equal(frames.find(film,'RestingA'),-1);assert.ok(frames.find(film,'GrabbedA')>=0);for(let i=0;i<film.field148.field88;i++){const sprite=film.field148.field84[i];for(let j=0;j<sprite.field1c;j++){const r=frames.rectangle(film,{},sprite.field14+j);assert.ok(r.field8>r.field0&&r.fieldc>r.field4);}}
   // Preserve evidence of the original failure: the absent group alone gives no bounds.
   playback.selectNamed(film,'RestingA');const rect={field0:650,field4:400,field8:650,fieldc:400},before={...rect};assert.equal(playback.step(film,rect),false);assert.deepEqual(rect,before);
@@ -139,9 +169,8 @@ test('all three original doubloon strips lack RestingA; room entry queues their 
 // pending holder; the next RunClicks takes it for a drop and calls the coin's RunClicksDropped (100011e0). While a
 // holder still holds the coin (+3320) it keeps "GrabbedA": its two draws and the event stay, the strip is not
 // changed. Let go (no +3320), it plays its dropped group as in the original.
-test('a doubloon a holder still holds keeps GrabbedA when its pending drop comes; let go, it plays its dropped group',{skip:!process.env.PETZ_GAME_DIR},()=>{
- const result=spawnSync('.venv/Scripts/python.exe',['-c',"import os,base64;from pathlib import Path;from server.petz.assets import PeFile;print(base64.b64encode(PeFile(Path(os.environ['PETZ_GAME_DIR'])/'Resource'/'Toyz'/'DoubloonA.toy').get('SPR','SHEL_C1')).decode())"],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);
- const bytes=new Uint8Array(Buffer.from(result.stdout.trim(),'base64'));
+test('a held doubloon keeps GrabbedA on a pending drop and selects its dropped group once released',async()=>{
+ const [[,bytes]]=await comparisonStrips();
  for(const held of [true,false]){
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),draws=[4*50,4*10],events=[],strip=[];
   const world={...heap.hostServices,getShlGlobals:()=>({flag18:0,field38:'',field518:{},field528:[],field52c:0,field51c:[],field520:0}),getRawMemoryErrorState:()=>({}),updateInitGasGuage(){},getNativeFilmstripStackBytes:n=>new Uint8Array(n).fill(0xa5),findResource:()=>({bytes}),sizeofResource:(_m,r)=>r.bytes.length,loadResource:(_m,r)=>r,lockResource:r=>r.bytes,freeResource(){},

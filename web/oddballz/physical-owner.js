@@ -84,6 +84,8 @@ export function initializeOddballzNamedPhysicalOwner(owner,type,name,resources,c
  if(!Number.isInteger(type))fail('Named physical setup requires its type byte.');
  owner.type=type&255;owner.fielda3=0;owner.shown=1;
  owner.fieldb5=0;owner.fieldb7=0;owner.fieldb9=0;owner.fieldbb=0;
+ // A compact stage may supply the object's pictures or text without a sound device.
+ if(resources===null&&!context?.soundContext)return;
  //1130:030e stores the newly constructed owner before reading/setup of
  //CS:02f5 \ptzfiles\odd\oddsnd.txt. Existing non-null sound bypasses every
  //replacement resource/platform input. The parser owns late input failures.
@@ -155,7 +157,7 @@ export function toggleOddballzLightSwitch(w,report){
    }
   }else if(report)notify(161);
  }else if(report)notify(162);
- playOddballzPhysicalSound(owner,owner.field7f73?66:65,w.shell);
+ if(owner.sound)playOddballzPhysicalSound(owner,owner.field7f73?66:65,w.shell);
  owner.field7f75=0;
 }
 
@@ -176,7 +178,7 @@ export function createOddballzBigMetalBall(resources,context){
  const owner=createOddballzSprite(17);owner.sound=null;
  owner.friction=0.95;owner.spread=0;owner.field7f45=0.5;
  owner.field7f73=0;owner.field7f75=0;owner.field7f77=0;
- initializeOddballzNamedPhysicalOwner(owner,17,'BigMetalBall',resources,context);
+ initializeOddballzNamedPhysicalOwner(owner,17,'BigMetalBall',context.soundContext?resources:null,context);
  const retail=context.retail;
  if(retail===undefined)throw Error('BigMetalBall setup requires the retail flag.');
  if(s16(retail)===0){
@@ -299,7 +301,7 @@ export function createOddballzFire(resources,context){
 export function createOddballzDropper(resources,context){
  const owner=createOddballzSprite(23);owner.sound=null;
  owner.friction=0.85;owner.spread=1.0471975511965967;owner.field7f45=0.65;owner.field7f73=0;
- initializeOddballzNamedPhysicalOwner(owner,23,'Dropper',resources,context);
+ initializeOddballzNamedPhysicalOwner(owner,23,'Dropper',context.soundContext?resources:null,context);
  return placeRetailFilmstripOwner(owner,'\\art\\flmstrps\\Drop.flm',1,resources,context);
 }
 
@@ -326,7 +328,7 @@ export function createOddballzSlimeFood(resources,context){
 export function createOddballzFlavor(resources,context){
  const owner=createOddballzSprite(32);owner.sound=null;
  owner.field7f73=0;owner.field7f75=0;owner.field7f77=0;owner.field7f7b=0;
- initializeOddballzNamedPhysicalOwner(owner,32,'Flavor',resources,context);
+ initializeOddballzNamedPhysicalOwner(owner,32,'Flavor',context.soundContext?resources:null,context);
  owner.player=createOddballzFilmstripOwner();
  setupOddballzFilmstripOwner(owner.player,'\\art\\flmstrps\\View.flm',1,resources);
  putOddballzPhysicalInShelf(owner,1,context);

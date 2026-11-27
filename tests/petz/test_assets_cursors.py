@@ -47,6 +47,30 @@ class CursorFiles(unittest.TestCase):
         self.assertEqual(sorted(files), ["cursors/1001.group.raw", "cursors/9.image.raw"])
         self.assertEqual(roundtrip(cursors, entries), [])
 
+    def test_cursor_groups_resolve_reused_image_ids_by_language(self):
+        english = cursor(16, (3, 7))
+        french = cursor(16, (1, 2))
+        french = french[:-1] + bytes([french[-1] ^ 0xff])
+        records = group((9, english))
+        entries = [
+            Entry(12, 1000, 1033, 0, records),
+            Entry(12, 1001, 1036, 0, records),
+            Entry(12, 1002, 0, 0, records),
+            Entry(1, 9, 1036, 0, french),
+            Entry(1, 9, 1033, 0, english),
+        ]
+        for entry in entries:
+            entry.module_entries = entries
+
+        files = cursors.to_files(entries)
+        for ident, original in [(1000, english), (1001, french)]:
+            data = files[f"cursors/{ident}.cur"]
+            self.assertEqual(data[10:14], original[:4])  # CUR directory hotspot
+            self.assertEqual([pixels for _, pixels in read_container(data, 2)], [original[4:]])
+        # With two candidates and no language match, the neutral group cannot select an image.
+        self.assertEqual(files["cursors/1002.group.raw"], records)
+        self.assertEqual(roundtrip(cursors, entries), [])
+
 
 class CursorRoundTrip(KindRoundTrip, unittest.TestCase):
     kind = cursors

@@ -4,6 +4,14 @@
 
 The game chooser, the Oddballz page with its dialogs and Welcome page, Local Files, backup and restore, what is kept between visits and browser support.
 
+## Desktop egg profiles
+
+The desktop playpen reads and writes `Profiles/Oddballz.json` in its resource folder. It uses the same format as `Oddballz/Game/saved.json` inside a backup. One checkpoint can update several eggs, their learned behaviors, coats and the shared tray together. The desktop app replaces the file in a single write and checks its revision so a concurrent external edit is preserved. Close the game before making edits for the next visit.
+
+A missing profile file starts a fresh playpen. Back Up, Restore and Reset use this same live file. The Egg Profiles panel also imports and exports an individual egg’s original INI fields. Learned behaviors, paint and shared toy settings are carried by the JSON file.
+
+File > Exit, Shelf Quit and the desktop window's close button wait for the final egg and toy writes. If a write fails, the playpen stays open and displays the error. Closing again retries the checkpoint.
+
 ## The chooser and the Oddballz page
 
 With [`PETZ_GAME_CHOOSER`](../setup/deployment-settings.md#game-chooser) on (the default) the site
@@ -262,6 +270,10 @@ already drew this (`background-options.js`); the canvas now has the control's re
 pixels) at its place inside the Playpen Background group box, with the gray frame over its edge, the scroll bar below
 it and the centred name under that.
 
+Compact playpens with installed background bitmaps also offer this picker. A preview leaves the current floor in
+place until OK. Accepting redraws the same room with its hatchling still out and saves the selected filename in
+profile row 46 for the next visit. [General Options](../../web/oddballz/background-options.js) · [Authored replay](../../tests/oddballz/oddballz-authored-hatching.test.mjs)
+
 **Placement and small screens.** A dialog opens at its template position measured from the playpen's corner, kept
 inside the browser window. One that is larger than the browser window is shown smaller, whole. The original has no
 phone layout; a touch arrangement for each dialog, as Petz 5 has for a few of its dialogs, is not made.
@@ -484,7 +496,7 @@ a portrait; the port generates it on its own timer.
 - **New Egg** announcements follow one another as each is closed; the eggs are already in their tray.
 - **An egg profile** (File > Local Files, Egg Profiles) needs every egg in its tray, when the file is added and
   again when its question is answered: an egg taken out meanwhile refuses the write with the reason.
-- **Egg Info** shows the pages of the egg that was out when it was opened and writes to that egg's slot.
+- **Egg Info** shows the pages of the egg that was out when it was opened and writes to that egg's slot. If the player clicks the playpen while the book loads, the arriving page leaves keyboard focus on the stage so Space can still take a photo.
 - **Select Tunes** was modal to Toy Options. It now has no window: the Pop Box's panel lists every
   tune with its tick and has Add Song...
 - **The Pop Box's panel** (Petz 5's Music Box window, opened by a click on the box) is a layer of the page like Sound
@@ -1353,3 +1365,9 @@ both games' data (Petz 5's reset at both scopes, then the Oddballz reset) and
 by `tests/shared/check_browser_game_chooser.py` in a browser, on the data the running
 Petz 5 game itself had saved
 ([what they cover](testing/page-and-chooser.md#game-chooser-and-the-oddballz-page)).
+
+The timer's pointer sample accounts for a playpen canvas that has moved within the page, even when its size and the browser window position stay fixed. This follows the original shell's per-update screen-to-client conversion at 11b0:286e. A stationary contact keeps its button history while its stage coordinates change. Only movement of the desktop window sets the window-moved flag.
+
+The focused stationary-pointer reflow and desktop-window movement regressions passed against the page binding. They use synthetic events and the real shell sampler; browser-specific layout and device behavior have not been measured. A separate regression exercises a completed touch tap on a loose egg followed by hardware mouse movement before the next update. The touch adapter supplies the press at the egg and its release at the finger lift before the hand follows the mouse; the original egg applies the resulting left-release displacement at 1130:0ed6.
+
+Coordinator verification passed for the completed loose-egg tap, sampled touch-drag handoff and the held-egg assertion after position-only canvas reflow. These checks exercise the physical egg owner and page sampler with authored events.

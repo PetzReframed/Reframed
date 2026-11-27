@@ -1,23 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
 import {createBrowserRuntimeFilesystem,shareNativeEnvironmentResourceSnapshots} from '../../web/petz/browser-runtime-filesystem.js';
-import {fileURLToPath} from 'node:url';
-import {createNativeFamilyRoomResourcesFromPayload as create} from '../../web/petz/native-family-room-resources.js';
+import {createNativeFamilyRoomResourcesFromPayload as fromPayload} from '../../web/petz/native-family-room-resources.js';
 import {createFixedNativeResourceProvider} from '../../web/petz/native-fixed-resources.js';
 import {NATIVE_FAMILY_ROOM_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-resource-inventory.js';
 import {createNativeResourceModuleRegistry} from '../../web/petz/native-texture-resources.js';
-import {gameFile} from './game-files.mjs';
-const root=fileURLToPath(new URL('../..',import.meta.url));
-const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from server.petz.import_assets import load_project_assets;from server.petz.native_family_room_resources import native_family_room_resource_packet;print(json.dumps(native_family_room_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:24*1024*1024});
-assert.equal(result.status,0,result.stderr);const payload=JSON.parse(result.stdout);
-test('Family Room original bytes share canonical module and leases across repeated provider loads',async()=>{
+import {roomResourceFixture} from './fixtures/room-resource-packet.mjs';
+const {payload,create,deferred}=roomResourceFixture({room:'family-room',inventory,label:'Native Family Room resources',fromPayload});
+const sourceBytes=payload.modules.flatMap(row=>row.resources).reduce((sum,row)=>sum+row.size,0);
+test('Family Room production provider accepts its complete deferred inventory',async()=>{
+ const provider=await fromPayload({payload:deferred});
+ assert.equal(provider.diagnostics().sourceBytes,15693582);
+ assert.equal(provider.diagnostics().resources,45);
+});
+async function environmentBytes(){
+ if(process.env.PETZ_VERIFY_RETAIL==='1'){
+  const {gameFile}=await import('./game-files.mjs');
+  return gameFile('Resource/Area/Family Room.env');
+ }
+ return Uint8Array.from(Buffer.concat(payload.modules[0].resources.map(row=>Buffer.from(row.encoded,'base64'))));
+}
+test('Family Room packet bytes share canonical module and leases across repeated provider loads',async()=>{
  const moduleRegistry=createNativeResourceModuleRegistry(),first=await create({payload,moduleRegistry});
- assert.equal(first.diagnostics().sourceBytes,15693582);assert.equal(first.diagnostics().resources,45);
+ assert.equal(first.diagnostics().sourceBytes,sourceBytes);assert.equal(first.diagnostics().resources,45);
  const module=first.modules[0],h=first.hostServices.findResource(module,'DAYTOCLOUDY','SPR'),lease=first.hostServices.loadResource(module,h);
  const again=await create({payload,moduleRegistry});assert.equal(again.modules[0],module);
  assert.equal(again.hostServices.findResource(module,'DAYTOCLOUDY','SPR'),h);
- assert.equal(again.hostServices.lockResource(lease).length,4300380);again.hostServices.freeResource(lease);
+ assert.equal(again.hostServices.lockResource(lease).length,payload.modules[0].resources.find(row=>row.name==='DAYTOCLOUDY').size);again.hostServices.freeResource(lease);
  for(const row of payload.modules[0].resources){
   const resource=first.hostServices.findResource(module,row.name,row.type),load=first.hostServices.loadResource(module,resource);
   assert.deepEqual(Buffer.from(first.hostServices.lockResource(load)),Buffer.from(row.encoded,'base64'));first.hostServices.freeResource(load);
@@ -26,7 +35,7 @@ test('Family Room original bytes share canonical module and leases across repeat
 });
 test('Family Room exact-row exception does not loosen default limits or accept altered inventory/code',async()=>{
  const ordinary=createFixedNativeResourceProvider({inventory,scope:payload.scope,label:'Default provider',endpoint:'/unused'});
- await assert.rejects(ordinary.fromPayload({payload}),/budget/);
+ await assert.rejects(ordinary.fromPayload({payload:deferred}),/budget/);
  for(const mutate of [p=>p.modules[0].resources[0].type='CODE',p=>p.modules[0].encoded='MZ',p=>p.modules[0].resources.pop(),p=>p.modules[0].resources.find(r=>r.name==='DAYTOCLOUDY').size++]){
   const p=structuredClone(payload);mutate(p);await assert.rejects(create({payload:p}),/Native Family Room resources/);
  }
@@ -35,13 +44,13 @@ test('Family Room exact-row exception does not loosen default limits or accept a
 
 test('verified Family Room resources share only private file snapshots; leases and later file writes stay isolated',async()=>{
  const moduleRegistry=createNativeResourceModuleRegistry(),provider=await create({payload,moduleRegistry});
- const original=gameFile('Resource/Area/Family Room.env');
+ const original=await environmentBytes();
  const path='C:/Petz/Resource/Area/Family Room.env';
  const fs=createBrowserRuntimeFilesystem({files:[{path,bytes:original}],currentDirectory:'C:/Petz'});
  const h=provider.hostServices,module=provider.modules[0],resource=h.findResource(module,'DAYTOCLOUDY','SPR');
  const old=h.loadResource(module,resource),expected=h.lockResource(old).slice();
  original.fill(0);fs.fileBytes(path).fill(0);
- assert.deepEqual(await shareNativeEnvironmentResourceSnapshots(fs,moduleRegistry,'C:/Petz/Resource'),{modules:1,resources:45,bytes:15693582});
+ assert.deepEqual(await shareNativeEnvironmentResourceSnapshots(fs,moduleRegistry,'C:/Petz/Resource'),{modules:1,resources:45,bytes:sourceBytes});
  assert.equal(h.findResource(module,'DAYTOCLOUDY','SPR'),resource);
  assert.deepEqual(h.lockResource(old),expected);h.lockResource(old).fill(0);
  const verify=()=>{const lease=h.loadResource(module,resource);assert.deepEqual(h.lockResource(lease),expected);h.lockResource(lease).fill(1);h.freeResource(lease);};
@@ -54,7 +63,7 @@ test('verified Family Room resources share only private file snapshots; leases a
 test('ENV sharing skips foreign filesystem and wrong original file without changing canonical resources',async()=>{
  const moduleRegistry=createNativeResourceModuleRegistry(),provider=await create({payload,moduleRegistry});
  assert.deepEqual(await shareNativeEnvironmentResourceSnapshots({},moduleRegistry,'C:/Petz/Resource'),{modules:0,resources:0,bytes:0});
- const bytes=gameFile('Resource/Area/Family Room.env');bytes[0]^=1;
+ const bytes=await environmentBytes();bytes[0]^=1;
  const fs=createBrowserRuntimeFilesystem({files:[{path:'C:/Petz/Resource/Area/Family Room.env',bytes}],currentDirectory:'C:/Petz'});
  assert.deepEqual(await shareNativeEnvironmentResourceSnapshots(fs,moduleRegistry,'C:/Petz/Resource'),{modules:0,resources:0,bytes:0});
  const h=provider.hostServices,module=provider.modules[0],resource=h.findResource(module,'DAYTOCLOUDY','SPR'),lease=h.loadResource(module,resource);

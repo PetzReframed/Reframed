@@ -115,6 +115,24 @@ class WebReleaseTests(unittest.TestCase):
             (directory / 'app.js').write_bytes(b'x' * len(bodies['app.js']))
             with self.assertRaisesRegex(ValueError, 'changed'): releases.current.read('app.js')
 
+    def test_release_size_check_uses_the_metadata_from_the_link_check(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _, directory, _ = make_image(root)
+            release = WebReleases(root).current
+            target = directory / 'app.js'
+            original = Path.lstat
+
+            def metadata(path):
+                current = original(path)
+                if path == target:
+                    return SimpleNamespace(st_mode=current.st_mode, st_size=current.st_size + 1)
+                return current
+
+            with patch.object(Path, 'lstat', metadata), patch.object(Path, 'open', side_effect=AssertionError('opened')):
+                with self.assertRaisesRegex(ValueError, 'changed'):
+                    release.read('app.js')
+
     def test_oversized_payload_rejected_before_unbounded_read(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

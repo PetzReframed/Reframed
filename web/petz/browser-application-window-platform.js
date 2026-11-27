@@ -150,7 +150,12 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
  function scrollWindowEx(hwnd,dx,dy,scroll,clip,region,update,flags){
   const w=windows.get(hwnd);if(!w?.tree||!w.canvas||!nil(scroll)||!nil(region)||!nil(update)||flags!==2||!Number.isInteger(dx)||!Number.isInteger(dy))fail('Family Tree ScrollWindowEx with a clip rectangle and SW_INVALIDATE');
   const b=memory.bytes(clip,0,16),d=new DataView(b.buffer,b.byteOffset,16),left=Math.max(0,d.getInt32(0,true)),top=Math.max(0,d.getInt32(4,true)),right=Math.min(w.canvas.width,d.getInt32(8,true)),bottom=Math.min(w.canvas.height,d.getInt32(12,true));
-  if(right>left&&bottom>top&&Math.abs(dx)<right-left&&Math.abs(dy)<bottom-top){const context=w.canvas.getContext('2d'),image=context.getImageData(left,top,right-left,bottom-top);context.putImageData(image,left+dx,top+dy,Math.max(0,-dx),Math.max(0,-dy),right-left-Math.abs(dx),bottom-top-Math.abs(dy));presenter?.invalidate(w.canvas);}
+  const width=right-left-Math.abs(dx),height=bottom-top-Math.abs(dy);
+  if(width>0&&height>0){
+   const x=left+Math.max(0,-dx),y=top+Math.max(0,-dy),context=w.canvas.getContext('2d');
+   const image=context.getImageData(x,y,width,height);
+   context.putImageData(image,x+dx,y+dy);presenter?.invalidate(w.canvas);
+  }
   windowPlatform.invalidate(hwnd);if(!w.paintQueued){w.paintQueued=true;container.ownerDocument.defaultView.setTimeout(()=>{w.paintQueued=false;if(windows.has(hwnd))windowPlatform.hostServices.updateWindow(hwnd);},0);}
   return 2; //SIMPLEREGION
  }

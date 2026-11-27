@@ -10,6 +10,7 @@ import {nativeSurpriseTables,NATIVE_SURPRISE_KINDS} from '../../web/petz/native-
 // `fld qword [k]; ret` and its constant. Modules not installed under PETZ_GAME_DIR (Petz 3/4) have no pin here.
 export const GAME=process.env.PETZ_GAME_DIR??'';
 export function originalGetSpeed(row,rva){
+ if(!GAME)return null;
  const path=`${GAME}/Resource/${row.container}`;if(!existsSync(path))return null;const b=readFileSync(path);assert.equal(createHash('sha256').update(b).digest('hex'),row.sha256);
  const pe=b.readUInt32LE(0x3c),base=b.readUInt32LE(pe+0x34),sections=pe+0x18+b.readUInt16LE(pe+0x14),at=r=>{for(let i=0;i<b.readUInt16LE(pe+6);i++){const s=sections+i*40,va=b.readUInt32LE(s+12);if(r>=va&&r<va+b.readUInt32LE(s+16))return r-va+b.readUInt32LE(s+20);}throw Error(`rva 0x${r.toString(16)}`);};
  const code=at(b.readUInt32LE(at(rva+0x27c))-base);
@@ -22,3 +23,13 @@ export function familyToyRoots(row){
  return [outer.root,outer.base?.root,treat?.root].filter(Boolean);
 }
 export const familyToyRows=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.filter(x=>!x.container.includes('Picture Frame'));
+
+// The butterfly, Red Toy Car and bubble have constant-speed overrides in their module tables.
+export const constantToySpeeds=new Map([
+ ['Toyz/Flowers.toy:5580',1],
+ ['Toyz/Red Toy Car.toy:54f8',10],
+ ['Toyz/Surprise.toy:4598',1],
+]);
+export function expectedToySpeed(row,rva){
+ return constantToySpeeds.get(row.container+':'+rva.toString(16))??'inherited';
+}

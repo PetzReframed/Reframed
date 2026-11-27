@@ -7,6 +7,7 @@ import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativePetAreaExit} from './native-pet-area-exit.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {NATIVE_AREA_TABLES} from './native-area-construction.js';
+import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES,isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
@@ -28,7 +29,7 @@ export function createNativePetRestoredAdmission(world){
   output.field0=x;output.field4=y;return output;
  }
  function floor(area,table,point){
-  if(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib)return 0;
+  if(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib||(table===NATIVE_SPECIAL_AREA_TABLES.screenSaver||table===NATIVE_SPECIAL_AREA_TABLES.transitory))return 0;
   if(table!==NATIVE_DOWNLOAD_AREA_TABLES.root&&!isNativeAdoptionAreaTable(table)&&!(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))||isNativeEditorAreaTable(table)))return call('invokeUnknownNativeRestoredAreaVirtual',area,table,0xbc,point);
   const map=area.fieldc28;let x=point.field0;const y=point.field4;void y;
   const first=shell(),left=scalar(first,0x2ac);if(x<=left)x=scalar(first,0x2ac);const right=scalar(first,0x2b4);if(x>=right)x=scalar(first,0x2b4);

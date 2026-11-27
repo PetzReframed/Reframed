@@ -65,9 +65,7 @@ button 3).
    WinMenu `+6c`. The matching row is disabled (state 3). Every other disabled
    row except the empty custom placeholder `0x4e94` is enabled. Separators have
    data 0 and compare against row 0. Both menus (`+5c` and the Custom Scenes
-   submenu `+64`) are visited. Port limitation: the Desktop row (`0x2b0b`) is
-   also disabled in every scene, because Desktop mode is not available in the
-   browser port (`NATIVE_DESKTOP_COMMAND` in `native-oberon-pick-area.js`).
+   submenu `+64`) are visited. The Petz desktop builds expose the Desktop row. The browser omits it.
 3. **Presentation (`405b70`, `browser-native-popup-platform.js`).** Command 9
    with `+50c` clear reaches `TrackPopupMenu`. The browser panel
    (`data-native-track-popup`) sends `WM_INITMENUPOPUP` for the menu and for
@@ -97,9 +95,7 @@ button 3).
    loaded scene named `<name>Trn`, and queues the scene with `4ceb10`. The
    fixed rows go straight to `4ceb10`: Adoption Center (11000), Editor
    (`0x2afb`) and Desktop (`0x2b0b`, "Fullscreen"); Exit (`0x2b0d`) shares the
-   `WM_CLOSE` arm with File > Exit. Command ids without an arm return 0. In the
-   port, Desktop (`0x2b0b`) returns 1 without queueing anything, so the command
-   does nothing however it arrives (port limitation).
+   `WM_CLOSE` arm with File > Exit. Command ids without an arm return 0. Desktop queues the registered Fullscreen Area. Its retail vtable at `5b7b10` selects shell mode 3 (`4cd1e0`) and runs the base Area entry from `4b2250`. The Windows build uses a color-keyed fullscreen window. macOS and Linux use a transparent native webview and map the same stage color to alpha. Both paths expose the live desktop beneath native pets and the Carrying Case. Go To another scene to restore the game window. Visual composition and input need a packaged check on each OS, including the target Linux compositor.
 5. **Scene change.** The queued scene becomes current at the next timer
    (`transitionOrPauseTask`): the old scene's exit (`+74`) and the new one's
    entry (`+70`).
@@ -283,13 +279,7 @@ Remaining on this path:
   coverage. Empty-state restoration is implemented; existing saved-state
   deserialization, backdrop and the original modeless wizard handlers remain
   explicit dependencies. Page title, placement and window-replacement helpers
-  have component coverage; full public entry is still incomplete. The Desktop
-  (Fullscreen) row is disabled and its command does nothing: Desktop mode puts
-  the pets on the Windows desktop, which is not available in the browser port.
-  The other ways into the Fullscreen scene are closed as well: the command
-  line (`/f` or `/a`, `405d90` mode 2) is always empty in the browser, and a
-  stored Startup in Desktop Mode is ignored (see
-   [Options: General Options](../interface/options-windows.md#options-general-options)). The More Scenes
+  have component coverage; full public entry is still incomplete. Desktop (Fullscreen) and its startup option require the installed desktop shell. The browser hides the travel row and starts in an ordinary scene. The More Scenes
    overflow picker is implemented above. www.petz.com (`0x2b0c`) and Petz
    Publisher (`0x2b0e`) run the original commands
    (`native-shell-launch-commands.js`, `tests/petz/native-shell-launch-commands.test.mjs`): each hands a file to

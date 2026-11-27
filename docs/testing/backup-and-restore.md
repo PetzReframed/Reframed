@@ -8,6 +8,10 @@ backup reminder and frame pictures in a backup. The feature is described in
 the production page in headless Edge with their own server and fresh profiles and make their own pets and files;
 they are Chromium only.
 
+## Opening a backup
+
+Restore reads the last 65,557 bytes or the whole ZIP if it is smaller. Directory entries, local headers, data descriptors and the manifest can all use that read. The three-entry, 359-byte fixture opens in one Blob read. The manifest has its own byte buffer, and reading a member returns independent, CRC-checked bytes. A fixture with a 100,000-byte member also exercises headers outside the retained range.
+
 ## Restoring pictures while another tab edits the library
 
 The photo and upload tests in `tests/petz/browser-picture-keep.test.mjs` export two small bitmaps to a player backup

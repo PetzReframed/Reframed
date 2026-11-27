@@ -1,7 +1,22 @@
 name: Desktop installers
 on:
-  workflow_call:
+  workflow_dispatch:
     inputs:
+      image:
+        description: Previously published Reframed image with its sha256 digest
+        required: true
+        type: string
+  workflow_call:
+    secrets:
+      DESKTOP_UPDATER_PRIVATE_KEY:
+        required: false
+      DESKTOP_UPDATER_KEY_PASSWORD:
+        required: false
+    inputs:
+      publish_release:
+        description: Sign and publish installers after the production image workflow succeeds
+        type: boolean
+        default: false
       image:
         description: Published and tested production image, including its digest
         required: true
@@ -15,6 +30,8 @@ defaults:
 jobs:
   prepare:
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -23,15 +40,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          filter: blob:none
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            deploy
-            server
-            tests
-            tools
-            web
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.15'
+            /tools/shared/
+            /tools/oddballz/
+            /tools/petz/
+            /resources/petz/voice/notices/
+            /resources/petz/voice/dictionary/
+            /resources/petz/voice/vosk/engine/
+            /resources/petz/voice/vosk/model/LICENSE.txt
+      - name: Determine the native package version
+        id: version
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import os
+          from tools.shared.desktop_updates import package_version
+          print("version=" + package_version(os.environ["GITHUB_REF_TYPE"], os.environ["GITHUB_REF_NAME"], os.environ["GITHUB_RUN_NUMBER"]))
+          PY
       - name: Export the two games from the verified image
         env:
           IMAGE: ${{ inputs.image }}
@@ -40,31 +66,33 @@ jobs:
           set -euo pipefail
           [[ "${IMAGE%@*}" == "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/reframed" && "${IMAGE#*@}" =~ ^sha256:[a-f0-9]{64}$ ]]
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null' EXIT
           docker pull "$IMAGE"
-          container=$(docker create "$IMAGE")
-          trap 'docker rm "$container" >/dev/null; docker logout ghcr.io >/dev/null' EXIT
-          docker cp "$container:/app/assets" "$RUNNER_TEMP/assets"
-          docker cp "$container:/app/web-release" "$RUNNER_TEMP/web-release"
-          for game in petz oddballz; do
-            python -m tools.shared.prepare_desktop --game "$game" --web-release "$RUNNER_TEMP/web-release" \
-              --assets "$RUNNER_TEMP/assets" --out "$RUNNER_TEMP/$game"
-            tar -czf "$RUNNER_TEMP/$game.tar.gz" -C "$RUNNER_TEMP/$game" .
-          done
+          mkdir "$RUNNER_TEMP/desktop-export"
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+            --user "$(id -u):$(id -g)" --workdir /app \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/resources/petz/voice,dst=/app/resources/petz/voice,readonly" \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/tools,dst=/app/tools,readonly" \
+            --mount "type=bind,src=$RUNNER_TEMP/desktop-export,dst=/out" \
+            --entrypoint python "$IMAGE" -m tools.shared.prepare_desktop --game both \
+            --web-release /app/web-release --assets /app/assets --out /out/game-payloads
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-game-data-petz
-          path: ${{ runner.temp }}/petz.tar.gz
+          path: ${{ runner.temp }}/desktop-export/game-payloads/petz/
           if-no-files-found: error
           retention-days: 2
-          compression-level: 0
+          compression-level: 1
+          include-hidden-files: true
           overwrite: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-game-data-oddballz
-          path: ${{ runner.temp }}/oddballz.tar.gz
+          path: ${{ runner.temp }}/desktop-export/game-payloads/oddballz/
           if-no-files-found: error
           retention-days: 2
-          compression-level: 0
+          compression-level: 1
+          include-hidden-files: true
           overwrite: true
 
   package:
@@ -92,15 +120,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          filter: blob:none
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            desktop
-            tools/shared
-            web/icons
-            web/oddballz/icons
+            /*
+            !/*/
+            /desktop/
+            /tools/shared/
+            /web/icons/
+            /web/oddballz/icons/
+      - name: Cache locked Cargo downloads for both games
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: desktop-cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('desktop/Cargo.lock') }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: desktop-game-data-${{ matrix.game }}
-          path: game-data
+          path: desktop/payload
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '26'
@@ -114,19 +153,25 @@ jobs:
         env:
           GAME: ${{ matrix.game }}
           BUNDLE: ${{ matrix.bundle }}
+          PACKAGE_VERSION: ${{ needs.prepare.outputs.version }}
+          REFRAMED_UPDATER_PUBLIC_KEY: ${{ vars.DESKTOP_UPDATER_PUBLIC_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.publish_release && secrets.DESKTOP_UPDATER_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ inputs.publish_release && secrets.DESKTOP_UPDATER_KEY_PASSWORD || '' }}
         run: |
           set -euo pipefail
-          mkdir -p payload
-          tar -xzf "../game-data/$GAME.tar.gz" -C payload
+          test -s "payload/$GAME/index.html"
+          test -s payload/api/runtime-config
           # Give upgrades a native package version even when main has no release tag.
           node --input-type=module <<'JS'
           import fs from 'node:fs';
           const file = process.env.GAME + '.conf.json';
           const config = JSON.parse(fs.readFileSync(file, 'utf8'));
-          const run = Number(process.env.GITHUB_RUN_NUMBER);
-          config.version = process.env.GITHUB_REF_TYPE === 'tag'
-            ? process.env.GITHUB_REF_NAME.slice(1)
-            : `0.${Math.floor(run / 65535)}.${run % 65535}`;
+          const publicKey = process.env.REFRAMED_UPDATER_PUBLIC_KEY.trim();
+          config.bundle.createUpdaterArtifacts = Boolean(publicKey && process.env.TAURI_SIGNING_PRIVATE_KEY);
+          if (publicKey) {
+            config.plugins = {updater: {pubkey: publicKey}};
+          }
+          config.version = process.env.PACKAGE_VERSION;
           fs.writeFileSync(file, JSON.stringify(config));
           JS
           rustup default stable
@@ -134,23 +179,38 @@ jobs:
           if [[ "$RUNNER_OS" == macOS ]]; then
             rustup target add aarch64-apple-darwin x86_64-apple-darwin
             target=(--target universal-apple-darwin)
+            # The updater archives an explicitly selected app bundle. DMG alone discards it.
+            if [[ -n "$REFRAMED_UPDATER_PUBLIC_KEY" && -n "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
+              BUNDLE=app,dmg
+            fi
           fi
           npx --yes --package=@tauri-apps/cli@2.12.6 -- tauri build --config "$GAME.conf.json" --bundles "$BUNDLE" "${target[@]}" -- --locked
+          if [[ "$GAME" == petz ]]; then
+            native_target=()
+            if [[ "$RUNNER_OS" == macOS ]]; then
+              native_target=(--target "$(rustc -vV | sed -n 's/^host: //p')")
+            fi
+            cargo test --release --locked --features custom-protocol "${native_target[@]}" native_resources_
+            cargo test --release --locked --features custom-protocol "${native_target[@]}" voice_install_
+          fi
       - name: Open the packaged game and collect its installer
         env:
           GAME: ${{ matrix.game }}
           PLATFORM: ${{ matrix.platform }}
-        run: python tools/shared/check_desktop_installer.py --game "$GAME" --platform "$PLATFORM" --target desktop/target --out dist
+        run: |
+          python tools/shared/check_desktop_installer.py --game "$GAME" --platform "$PLATFORM" --target desktop/target --out dist/installers --updater-config "desktop/$GAME.conf.json"
+          python -m tools.shared.desktop_updates --game "$GAME" --platform "$PLATFORM" --target desktop/target --out dist --config "desktop/$GAME.conf.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-installer-${{ matrix.game }}-${{ matrix.platform }}
-          path: dist/*
+          path: dist/
           if-no-files-found: error
           compression-level: 0
           overwrite: true
 
   release:
     needs: package
+    if: inputs.publish_release == true
     concurrency:
       group: desktop-release-${{ github.repository }}-${{ github.ref }}
       cancel-in-progress: false
@@ -171,4 +231,4 @@ jobs:
       - name: Publish the six verified installers to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/shared/publish_desktop_release.py --assets dist
+        run: python3 -m tools.shared.publish_desktop_release --assets dist/installers --updates dist/updates

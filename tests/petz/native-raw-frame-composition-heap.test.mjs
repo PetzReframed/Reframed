@@ -20,6 +20,35 @@ test('DiffFrame projects the actual scratch pointer and writes packed shared byt
  assert.equal(new DataView(f.scratch.buffer,f.scratch.byteOffset).getInt16(14,true),103);
  assert.deepEqual(f.released,[1,2]);assert.equal(f.scratch[31],0xa5);
 });
+test('nonempty difference frames reuse a clean size table across factories and isolate nested poses',()=>{
+ const outer=fixture(),inner=fixture();
+ const compose=f=>createNativeRawFrameComposition({},f.world).generateDiffFrame('node',f.base,1,2,true);
+ const change=(f,delta)=>{f.to.sizeChangeCount=1;f.to.sizeChanges[0]={ball:0,delta};};
+ change(outer,7);change(inner,-9);
+ assert.equal(compose(outer).sizeChanges[0].delta,7);
+ const original=globalThis.Int32Array;
+ let allocations=0;
+ try{
+  globalThis.Int32Array=new Proxy(original,{construct(type,args){
+   if(args.length===1&&args[0]===512)allocations++;
+   return Reflect.construct(type,args);
+  }});
+  for(const f of [inner,outer,inner,outer])assert.equal(compose(f).sizeChanges[0].delta,f===inner?-9:7);
+  assert.equal(allocations,0);
+  const definition=outer.node.field184;
+  Object.defineProperty(outer.node,'field184',{configurable:true,get(){
+   Object.defineProperty(outer.node,'field184',{value:definition,configurable:true});
+   assert.equal(compose(inner).sizeChanges[0].delta,-9);
+   return definition;
+  }});
+  assert.equal(compose(outer).sizeChanges[0].delta,7);
+  assert.equal(allocations,1);
+  Object.defineProperty(outer.node,'field184',{configurable:true,get(){throw new Error('pose interrupted');}});
+  assert.throws(()=>compose(outer),/pose interrupted/);
+  assert.equal(compose(inner).sizeChanges[0].delta,-9);
+  assert.equal(allocations,2);
+ }finally{globalThis.Int32Array=original;}
+});
 test('scratch aliases retain size trailers and final return reloads a replacement pointer',()=>{
  const f=fixture(),alias=createNativeRawFrameStorage(f.scratch,1);f.scratch.fill(0);alias.points[0]=[1,2,3];alias.sizeChangeCount=1;alias.sizeChanges[0]={ball:0,delta:9};
  const replacement=f.allocate(32);replacement.fill(0);const other=createNativeRawFrameStorage(replacement,1);other.points[0]=[7,8,9];

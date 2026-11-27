@@ -1,3 +1,4 @@
+import {createNativeTextureSprite} from '../../web/petz/native-texture-sprite.js';
 import {createNativePetStateDispatch} from '../../web/petz/native-pet-state-dispatch.js';
 import {createNativeBannerSpriteConstruction} from '../../web/petz/native-banner-sprite-construction.js';
 import {createNativeBannerCrt} from '../../web/petz/native-banner-crt.js';
@@ -16,16 +17,51 @@ import {createNativeScriptSpriteAttachment} from '../../web/petz/native-script-s
 import {createNativePetPickupApproach} from '../../web/petz/native-pet-pickup-approach.js';
 import {createNativeActionTransitions} from '../../web/petz/native-action-transitions.js';
 import {createNativeFrameUpdate} from '../../web/petz/native-frame-update.js';
+// Measure actual destination colors around the selected brush's native clipped SPR draw.
+// Measurements are in world coordinates, excluding transparent runs and pixels whose BGR is unchanged.
+function measureBrushUpdate(world,surface,toy,actor,mouth,label,samples,update){
+ const sprites=createNativeTextureSprite(world);
+ let brushBitmap=null;
+ const priorMotion=world.nativeFrameMotion,priorDraw=world.drawNativeBitmapSpriteClipped;
+ world.nativeFrameMotion={before(){},after(){},sprite(drawn,_destination,bitmap){brushBitmap=drawn===toy?bitmap:null;}};
+ world.drawNativeBitmapSpriteClipped=(bitmap,frame,destination,area,source)=>{
+  const draw=()=>priorDraw?priorDraw.call(world,bitmap,frame,destination,area,source):sprites.drawClipped(bitmap,frame,destination,area,source);
+  if(bitmap!==brushBitmap||actor.execution.field32fc!==toy)return draw();
+  const point=mouth(),handle=surface.bitmapForSurface(destination),info=surface.describeBitmap(handle);
+  if(info.bitsPerPixel!==24)throw Error('Brush measurement requires the native BGR surface.');
+  const origin=surface.bitmapOriginForSurface(destination),pixels=surface.bitmapPixels(handle);
+  const {field0:left,field4:top,field8:right,fieldc:bottom}=area;
+  const before=pixels.slice();
+  const result=draw();
+  let changed=0,closest=null,minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
+   const at=(info.topDown?y+origin.y:info.height-1-y-origin.y)*info.stride+(x+origin.x)*3;
+   if(before[at]===pixels[at]&&before[at+1]===pixels[at+1]&&before[at+2]===pixels[at+2])continue;
+   changed++;
+   minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+   const dx=x-point.x,dy=y-point.y,distance2=dx*dx+dy*dy;
+   if(!closest||distance2<closest.distance2)closest={x,y,dx,dy,distance2};
+  }
+  samples.push({label,tick:actor.execution.field3e1c,frame,mouth:{x:point.x,y:point.y},clip:[left,top,right,bottom],
+   changed,inkBounds:changed?[minX,minY,maxX+1,maxY+1]:null,closest});
+  return result;
+ };
+ try{return update();}finally{
+  if(priorDraw===undefined)delete world.drawNativeBitmapSpriteClipped;else world.drawNativeBitmapSpriteClipped=priorDraw;
+  if(priorMotion===undefined)delete world.nativeFrameMotion;else world.nativeFrameMotion=priorMotion;
+ }
+}
 // Deterministic Plan64 input at phase4, or full phase0 initiation. Subsequent
 // approach, scripts and state updates use the admitted pet and original brush.
-export function exerciseNativeFamilyPetCarry({world,heap,shell,actor,toy:pillow,area,assert,mode,initiated=false,userTake=false}){
+export function exerciseNativeFamilyPetCarry({world,heap,shell,actor,toy:pillow,area,assert,mode,initiated=false,userTake=false,woodBrush=false,surface}){
  const s=actor.execution,plan=s.field3d50.field14[0].field40;
  assert.ok(castNativeStartupArea(s.field3430,world)===null);
- let toy=Array.from({length:area.field114},(_,i)=>heap.readPointer(area.field110,i*4)).find(a=>nativeFamilyRoomToyKind(a.execution.field0)==='brush');
- if(!toy)toy=createNativeHostToyInitialization(world).initialize(area,Uint8Array.from([..."Blue Dog Brush"].map(c=>c.charCodeAt(0)).concat(0)),0,{field0:320,field4:360});
+ const brushName=woodBrush?'Wood Cat Brush':'Blue Dog Brush',paint=[];
+ let toy=!woodBrush&&Array.from({length:area.field114},(_,i)=>heap.readPointer(area.field110,i*4)).find(a=>nativeFamilyRoomToyKind(a.execution.field0)==='brush');
+ if(!toy)toy=createNativeHostToyInitialization(world).initialize(area,Uint8Array.from([...brushName].map(c=>c.charCodeAt(0)).concat(0)),0,{field0:320,field4:360});
  const t=toy.execution,stringBytes=new Uint8Array(256);
  assert.equal(world.loadStringA(t.field0.module,1002,stringBytes,256),7);
- assert.equal(String.fromCharCode(...stringBytes.subarray(0,7)),'Brus_D1');
+ assert.equal(String.fromCharCode(...stringBytes.subarray(0,7)),woodBrush?'Brus_C1':'Brus_D1');
  assert.equal(pillow.execution.field3ae4,100);
  assert.ok(t.field3ae4>=40&&t.field3ae4<=50);
  world.getNativeScriptSpriteAttachmentStackBytes=n=>new Uint8Array(n).fill(0xa5);
@@ -47,9 +83,13 @@ export function exerciseNativeFamilyPetCarry({world,heap,shell,actor,toy:pillow,
  createNativeReferenceLink(world).assign(plan.field8,toy);
  const before=heap.stackDiagnostics().frames;
  createNativePettingCleanup(actor,world).updatePlan(s.field3d50,plan);
+ const update=label=>{
+  const step=()=>createNativeWorldUpdate(shell,world).update();
+  return woodBrush?measureBrushUpdate(world,surface,toy,actor,()=>geometry.invoke(actor,s.field0,0xf8,ball),label,paint,step):step();
+ };
  const trace=[{initialMouth:mouth,initialToy:[t.field140,t.field144,t.field148,t.field14c],ball,traits:Array.from({length:12},(_,i)=>t[`field${(0x3ac4+i*4).toString(16)}`]),positionSafe:createNativePetPickupAttachment(world).positionSafe(actor,toy,ball,30)}];
  for(let tick=0;tick<(initiated?(mode===0?600:160):22);tick++){
-  try{createNativeWorldUpdate(shell,world).update();}catch(error){error.message=`Pet carry tick${tick} retained=${JSON.stringify({count:s.field329c.field4,span:s.field329c.field0?heap.bytes(s.field329c.field0).length:0,ownerSpan:s.field329c.field0?heap.bytes(heap.owner(s.field329c.field0)).length:0})}: ${error.message}; trace=${JSON.stringify(trace)}`;throw error;}
+  try{update('pickup');}catch(error){error.message=`Pet carry tick${tick} retained=${JSON.stringify({count:s.field329c.field4,span:s.field329c.field0?heap.bytes(s.field329c.field0).length:0,ownerSpan:s.field329c.field0?heap.bytes(heap.owner(s.field329c.field0)).length:0})}: ${error.message}; trace=${JSON.stringify(trace)}`;throw error;}
   trace.push({state:s.field3d04,action:s.field302c,flags:s.field3068,phase:plan.field38,held:s.field32fc===toy,holder:t.field3c38===actor,mouth:geometry.invoke(actor,s.field0,0xf8,ball),toy:[t.field140,t.field144,t.field148,t.field14c],safe:createNativePetPickupAttachment(world).safe(actor,toy,ball,30)});
   if(s.field32fc===toy)break;
  }
@@ -66,7 +106,7 @@ export function exerciseNativeFamilyPetCarry({world,heap,shell,actor,toy:pillow,
  const movedPet=hold.hold(actor,{}),movedBrush=hold.hold(toy,{});
  assert.deepEqual(movedBrush,movedPet);assert.equal(movedPet.x-beforePet.x,20);assert.equal(movedPet.y-beforePet.y,-10);
  assert.notDeepEqual(movedBrush,beforeBrush);
- for(let tick=0;tick<3;tick++){try{createNativeWorldUpdate(shell,world).update();}catch(e){e.message=`Held update ${tick}: ${e.message}`;throw e;}assert.ok(s.field32fc===toy);assert.deepEqual(hold.hold(toy,{}),hold.hold(actor,{}));}
+ for(let tick=0;tick<3;tick++){try{update('held-'+tick);}catch(e){e.message=`Held update ${tick}: ${e.message}`;throw e;}assert.ok(s.field32fc===toy);assert.deepEqual(hold.hold(toy,{}),hold.hold(actor,{}));}
  let take=null;
  if(userTake){
   Object.assign(world,createNativeBannerCrt({locale:'C'}).hostServices,{getNativeBannerLoadScratch:n=>new Uint8Array(n).fill(0xa5),getNativeBannerParseScratch:n=>new Uint8Array(n).fill(0xa5),getNativeBannerSpriteInitializationStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)});
@@ -102,5 +142,6 @@ export function exerciseNativeFamilyPetCarry({world,heap,shell,actor,toy:pillow,
  assert.ok(t.field3b64===area);assert.ok(Array.from({length:area.field114},(_,i)=>heap.readPointer(area.field110,i*4)).includes(toy));
  try{createNativeWorldUpdate(shell,world).update();}catch(e){e.message=`Post-drop update: ${e.message}`;throw e;}assert.ok(s.field32fc===null);assert.ok(t.field3320===null);assert.ok(t.field3b64===area);
  assert.equal(heap.stackDiagnostics().frames,before);
- return{petCarry:{...take,ball,mouth,trace,attached:true,heldUpdates:3,movedFrom:beforeBrush,movedTo:movedBrush,released:true}};
+ if(woodBrush)assert.ok(paint.some(sample=>sample.changed>0),'Held Wood Cat Brush writes observable destination pixels: '+JSON.stringify(paint));
+ return{petCarry:{...take,ball,mouth,trace,...(woodBrush?{paint}:{}),attached:true,heldUpdates:3,movedFrom:beforeBrush,movedTo:movedBrush,released:true}};
 }

@@ -75,6 +75,21 @@ export function prepareNativeBallzStorage(memory, allocation) {
 }
 
 // Numeric vector cells must not pass through pointer-token resolution.
+// An unpublished vector's ordinary accessors would set these same four bytes
+// to zero for each word. Published arrays may have observable extended slots.
+const zeroVectorBytes = Uint8Array.prototype.fill;
+export function tryZeroNativeBallzDwords(allocation, start, end) {
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start || end > 1048576) return false;
+  const span = nativeRuntimeSpan(allocation);
+  if (!span || span.bytes !== allocation || (span.length & 3) || end > span.length / 4 ||
+      Object.getPrototypeOf(allocation) !== Uint8Array.prototype || Object.hasOwn(allocation, "length") ||
+      Object.hasOwn(allocation, "buffer") || Object.hasOwn(allocation, "byteLength") || Object.hasOwn(allocation, "byteOffset") ||
+      !(span.data.buffer instanceof ArrayBuffer) || span.data.buffer.resizable ||
+      nativeRuntimeAttachments(allocation)?.[WORDS] !== undefined || words.has(allocation)) return false;
+  if (start < end) zeroVectorBytes.call(allocation, 0, start * 4, end * 4);
+  return true;
+}
+
 export function nativeBallzDwords(allocation) {
   const memory = nativeRuntimeMemoryFor(allocation);
   if (!memory) return allocation;

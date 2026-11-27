@@ -8,7 +8,7 @@ import {playsceneLookupKeys} from './browser-playscene-file.js';
 import {selectedSavedModSkin} from './browser-mod-saved-references.js';
 import {createBrowserOptionCheckpoint} from './browser-option-checkpoint.js';
 import {browserLocalFileBackupEntries,browserLocalFileBackupPath} from './browser-local-files-store.js';
-import {browserPictureBackupEntries,browserPictureBackupPath,browserPictureBackupMember,browserPictureUploadMember,BROWSER_PICTURE_BACKUP_VERSION,BROWSER_PICTURE_BACKUP_UPLOADS_VERSION,BROWSER_PICTURE_BACKUP_LIMITS} from './browser-picture-storage.js';
+import {browserPictureBackupEntries,browserPictureBackupPath,browserPictureBackupMember,browserPictureUploadMember,BROWSER_PICTURE_BACKUP_VERSION,BROWSER_PICTURE_BACKUP_UPLOADS_VERSION,framePictureBackupLimits} from './browser-picture-storage.js';
 // One player backup (port addition) of every stored pet, Editor playscene and photo,
 // in the file library's bounded ZIP container (browser-file-backup.js). The page
 // loads this module only when its Back up or Restore control is used. Each pet
@@ -99,7 +99,7 @@ export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=
  const framed=[];let framedLeft=0;
  if(framePictures){
   for(const id of await framePictures.list()){signal?.throwIfAborted();let file;try{file=await framePictures.backupEntry(id);}catch{throw Error('A stored frame picture is damaged.');}if(file)framed.push(file);}
-  framed.sort((a,b)=>b.time-a.time||(a.id<b.id?-1:1));const weight=f=>f.size+(f.upload?.size??0);let fit=0,total=0;while(fit<framed.length&&fit<BROWSER_PICTURE_BACKUP_LIMITS.files&&total+weight(framed[fit])<=BROWSER_PICTURE_BACKUP_LIMITS.totalBytes)total+=weight(framed[fit++]);
+  framed.sort((a,b)=>b.time-a.time||(a.id<b.id?-1:1));const weight=f=>f.size+(f.upload?.size??0);const frameLimits=framePictureBackupLimits();let fit=0,total=0;while(fit<framed.length&&fit<frameLimits.files&&total+weight(framed[fit])<=frameLimits.totalBytes)total+=weight(framed[fit++]);
   framedLeft=framed.length-fit;framed.length=fit;for(const f of framed){add(browserPictureBackupMember(f.id),{blob:f.blob,size:f.size,crc:f.crc});if(f.upload)add(browserPictureUploadMember(f.id),{blob:f.upload.blob,size:f.upload.size,crc:f.upload.crc});}
  }
  const settingEntries=settings?settings.loadEntries():[],settingBytes=settingEntries.length?new TextEncoder().encode(JSON.stringify({format:BROWSER_SETTINGS_BACKUP_FORMAT,version:1,entries:settingEntries})):null;

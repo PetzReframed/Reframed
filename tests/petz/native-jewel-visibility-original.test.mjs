@@ -73,22 +73,38 @@ test('authored Sapphire gains bounds on the first host drop update and plays bot
  tick();assert.deepEqual([film.field112,size()],[first+1,[9,10]]);
 });
 
-// Original SPR records from the named asset tree; production filmstrip stepping,
-// rectangle publication and jewel sparkle selection. No host gift/browser claim.
-test('all four original jewels gain bounds and play resting, held, dropped and sparkle frames',async context=>{
- const {gameFiles,gameFilesAvailable}=await import('./game-files.mjs');
- if(!gameFilesAvailable){context.skip('Imported original tools and Jewel modules are required');return;}
- const names=['Ruby','Diamond','Emerald','Sapphire'],files=gameFiles(...names.map(n=>`Resource/Toyz/${n}.toy`));
- for(const [index,name] of names.entries()){
-  const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container===`Toyz/${name}.toy`),resource=module.resources.find(r=>r.type==='SPR'&&!r.name.endsWith('_AWAY'));
-  const bytes=Buffer.from(files[index].subarray(resource.offset,resource.offset+resource.size));
+async function jewelStrips(names){
+ if(process.env.PETZ_VERIFY_RETAIL!=='1'){
+  return names.map((name,index)=>{
+   const frame=(width,height)=>({left:-3-index,top:-6,width:width+index,height});
+   const groups=[['RestingA',[frame(8,9)]],['DroppedA',[frame(9,11),frame(11,8)]],['HiLiteA',[frame(8,10),frame(10,12)]]];
+   if(name!=='Sapphire')groups.push(['GrabbedA',[frame(10,9)]]);
+   return authoredNativeFilmstripGroups(groups);
+  });
+ }
+ const paths=names.map(name=>`Resource/Toyz/${name}.toy`);
+ const {readFile}=await import('node:fs/promises');
+ const {join}=await import('node:path');
+ const files=process.env.PETZ_GAME_DIR
+  ? await Promise.all(paths.map(path=>readFile(join(process.env.PETZ_GAME_DIR,path))))
+  : (await import('./game-files.mjs')).gameFiles(...paths);
+ return names.map((name,index)=>{
+  const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container===`Toyz/${name}.toy`);
+  const resource=module.resources.find(r=>r.type==='SPR'&&!r.name.endsWith('_AWAY'));
+  const bytes=files[index].subarray(resource.offset,resource.offset+resource.size);
   assert.equal(createHash('sha256').update(bytes).digest('hex'),resource.sha256,name);
-  const count=bytes.readUInt32LE(0),base=4+count*4,groups=[];let first=0;
-  for(let i=0;i<count;i++){
-   const start=base+bytes.readUInt32LE(4+i*4),length=bytes[start],frames=bytes.readUInt32LE(start+length+6),records=start+length+10;
-   groups.push({field14:first,field1c:frames,field18:new Uint8Array(bytes.subarray(records,records+24*frames)),field10:new Uint8Array(bytes.subarray(start+1,start+length+2))});first+=frames;
-  }
+  return bytes;
+ });
+}
+
+test('all four jewels gain bounds and play resting, held, dropped and sparkle frames',async()=>{
+ const names=['Ruby','Diamond','Emerald','Sapphire'],strips=await jewelStrips(names);
+ for(const [index,name] of names.entries()){
+  const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container===`Toyz/${name}.toy`);
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>assert.fail('an active animation needs no sparkle RNG')};
+  const vector={field0:null,field4:0,field8:0};
+  assert.equal(createNativeFilmstripLoading(world).parse({vector},strips[index]),true,name);
+  const groups=Array.from({length:vector.field4},(_,i)=>vector.field0[i]);
   const f=jewel(world,module,groups),{s,film,play,frames,tick}=f;
   for(const group of ['RestingA','GrabbedA','DroppedA']){
    play.reset(film,0);play.selectNamed(film,group);

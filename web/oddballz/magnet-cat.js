@@ -15,6 +15,6 @@ export function affectOddballzMagnetCat(w,magnet){
  if(ball!==previous&&ball%25===0){
   const choice=word(w.random.next())%5;
   playOddballzPhysicalSound(magnet,shrinkingSounds[Math.max(0,choice)],w.shell);
-  w.resolveSprite(30).showTip(0x239c);
+  w.resolveSprite(30)?.showTip?.(0x239c);
  }
 }

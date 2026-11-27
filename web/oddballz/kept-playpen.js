@@ -27,7 +27,7 @@ const TOYS=[16,17,18,19,20,21,22,23,24,25],GRUBZ=[9,10,11];
 const s16=v=>(v<<16)>>16;
 const kept=w=>w.scene.creatureProfiles?.toyOptions;
 // The playpen that runs every toy and the Switch (world.js updateOddballzWorld: the retail stage with its Brain).
-const runs=w=>Boolean(w.retail&&w.brain&&w.processCatEvents&&w.cat.sliders&&w.lightSwitch&&w.slimeFood&&w.lollipop&&w.dropper&&w.roboPogo);
+const runs=w=>Boolean(!w.legacyCreatureStage&&w.retail&&w.brain&&w.processCatEvents&&w.cat.sliders&&w.lightSwitch&&w.slimeFood&&w.lollipop&&w.dropper&&w.roboPogo);
 // The toy of a type, when this playpen updates it.
 function toyOf(w,type){
  const toy=w.resolveSprite(type);

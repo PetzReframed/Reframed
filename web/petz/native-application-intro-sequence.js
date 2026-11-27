@@ -29,6 +29,10 @@ export function createNativeApplicationIntroSequence(world,heap){
    const scan=capture('sscanf');scan(buffer,ansi('%d'),at(8,4));
    const species=shell().field278,base=species===0?1006:species===1?1005:1007;
    if((mode>>>0)<=2){load(options().field5c,base+[3,0,6][mode],buffer,256);scan(buffer,ansi('%d %d %d %d %d %d %d %d %d %d'),...Array.from({length:10},(_,i)=>at(0x18+i*4,4)));}
+   if((mode>>>0)<=2 && world.hideIntroOrderPage){
+    const pages=Array.from({length:10},(_,i)=>word(0x18+i*4)).filter(id=>id!==word(8));
+    for(let i=0;i<10;i++)put(0x18+i*4,pages[i]??-1);
+   }
    else if(mode===3||mode===4){if(mode===4)put(0x10,4);put(0x18,word(8));}
    call('setCursor',call('loadCursorA',null,32512));world.global658988=Number(first)&255;world.global658df8=Number(third)&255;
    load(options().field5c,1000,buffer,256);if(text(buffer)!=='(c) 2002 Ubi Soft Entertainment, Inc.')return done(10001);

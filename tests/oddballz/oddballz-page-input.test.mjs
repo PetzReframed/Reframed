@@ -381,6 +381,16 @@ test('scrolling the playpen under a two-finger carry preserves the grip and upda
  assert.deepEqual([f.pointer.x,f.pointer.y],[120,120],'a released touch does not move the hand');
 });
 
+test('a two-finger pickup after rotation uses the toy now under the stationary first finger',()=>{
+ const f=fixture();
+ f.touch('pointerdown',1,{clientX:60,clientY:65});f.sample();
+ assert.deepEqual([f.shell.x[0],f.shell.y[0]],[100,90]);
+ f.canvas.getBoundingClientRect=()=>({left:0,top:5,width:300,height:200});
+ f.touch('pointerdown',2,{clientX:170,clientY:95});
+ assert.deepEqual(f.sample(),[0,1,0]);assert.deepEqual([f.shell.x[0],f.shell.y[0]],[80,90]);
+ assert.deepEqual([...f.captures],[1,2]);
+});
+
 test('a secondary lift uses the first finger after rotation even before the resize notification',()=>{
  const f=fixture();f.touch('pointerdown',1,{clientX:60,clientY:65});f.touch('pointerdown',2);f.sample();
  f.canvas.getBoundingClientRect=()=>({left:0,top:5,width:300,height:200});
@@ -623,6 +633,20 @@ test('a quick secondary touch tap reaches the anchored target between game ticks
  }
 });
 
+test('a quick two-finger tap reaches its anchored target when the first finger lifts first',()=>{
+ for(const leftClaim of [false,true]){
+  const f=fixture();
+  f.touch('pointerdown',1,{clientX:50});
+  if(leftClaim){f.sample();f.world.held=1;}
+  f.touch('pointerdown',2,{clientX:130,timeStamp:1010});
+  f.touch('pointerup',1,{clientX:51,timeStamp:1020});
+  f.touch('pointerup',2,{clientX:130,timeStamp:1021});
+  if(leftClaim){assert.deepEqual(f.sample(),[0,0,0]);f.world.held=0;}
+  assert.deepEqual(f.sample(),[0,1,0]);assert.equal(f.shell.x[0],82);
+  assert.deepEqual(f.sample(),[0,0,0]);assert.equal(f.captures.size,0);
+ }
+});
+
 test('an unconsumed secondary tap is cleared on focus loss, cancellation or a new primary press',()=>{
  for(const interrupt of ['blur','modal','cancel','new press']){
   const modal=target(),f=fixture(undefined,modal);
@@ -645,6 +669,18 @@ test('two nearby secondary taps double-click the anchored target with the right 
  assert.deepEqual(f.sample(),[0,0,0]);assert.equal(f.shell.rightDouble[0],1);
  assert.equal(f.shell.x[0],80);f.sample();assert.equal(f.shell.rightDouble[0],0);
  f.touch('pointerdown',4,{clientX:125,timeStamp:1290});assert.deepEqual(f.sample(),[0,1,0]);
+});
+
+test('a completed Toy Options double tap keeps its target when the anchor moves before the next update',()=>{
+ const f=fixture();
+ f.touch('pointerdown',1,{clientX:50});
+ f.touch('pointerdown',2,{clientX:130,timeStamp:1010});f.sample();
+ f.touch('pointerup',2,{clientX:130,timeStamp:1040});f.sample();
+ f.touch('pointerdown',3,{clientX:128,timeStamp:1150});
+ f.touch('pointerup',3,{clientX:128,timeStamp:1160});
+ f.touch('pointermove',1,{clientX:90,timeStamp:1165});
+ f.sample();assert.deepEqual([f.shell.rightDouble[0],f.shell.x[0]],[1,80]);
+ f.sample();assert.deepEqual([f.shell.rightDouble[0],f.shell.x[0]],[0,160]);
 });
 
 test('an interrupted or moved secondary tap cannot open options on another target',()=>{
@@ -931,4 +967,44 @@ test('while the page is hidden every profile write is immediate and the checkpoi
  release.checkpointHidden();assert.equal(checkpoints.length,2);
  assert.deepEqual(writes,[['creature',false],['options',false],['creature',true],['options',true],['creature',false],['options',false]]);
  release();
+});
+
+test('the game timer remaps a held pointer after a position-only canvas reflow without a second press',()=>{
+ for(const contact of ['mouse','touch']){
+  const f=fixture(),egg=createOddballzSprite(14);
+  egg.rect={left:110,top:70,right:130,bottom:90};
+  Object.assign(f.world,{shell:f.shell,held:0,shelf:{field7f73:0}});
+  if(contact==='mouse'){
+   Object.assign(f.win,{screenX:40,screenY:30});
+   f.canvas.emit('mousedown',{button:0,buttons:1,clientX:70,clientY:60});
+  }else f.touch('pointerdown',1,{clientX:70,clientY:60});
+  assert.deepEqual(f.sample(),[1,0,0]);
+  pointOddballzEgg(egg,f.world);assert.equal(egg.held,1);
+  assert.deepEqual([f.shell.x[0],f.shell.y[0]],[120,80]);
+  f.canvas.getBoundingClientRect=()=>({left:25,top:12,width:200,height:150});
+  f.displaced.sampleWindowMove();f.sample();
+  assert.deepEqual([...f.shell.left.slice(0,2)],[1,1]);
+  assert.deepEqual([f.shell.x[0],f.shell.y[0],f.pointer.windowMoved],[90,96,false]);
+  assert.deepEqual([f.shell.x[1],f.shell.y[1]],[120,80]);
+  pointOddballzEgg(egg,f.world);assert.equal(egg.held,1);
+  const release={clientX:70,clientY:60,buttons:0};
+  if(contact==='mouse')f.win.emit('mouseup',release);else f.touch('pointerup',1,release);
+  f.sample();pointOddballzEgg(egg,f.world);
+  assert.deepEqual([f.shell.x[0],f.shell.y[0],egg.held,f.world.held,egg.speed],[90,96,0,0,0]);
+ }
+});
+
+test('hardware hover between updates preserves a completed loose egg tap and its actual release point',()=>{
+ const f=fixture(),egg=createOddballzSprite(14);
+ egg.rect={left:30,top:30,right:60,bottom:60};
+ Object.assign(f.world,{egg,shell:f.shell,held:0,shelf:{field7f73:0}});
+ const tick=()=>{f.sample();pointOddballzEgg(egg,f.world);};
+ f.touch('pointerdown',1,{clientX:30,clientY:40,timeStamp:1000});
+ f.touch('pointerup',1,{clientX:32,clientY:40,timeStamp:1030});
+ for(const x of [95,100])f.win.emit('mousemove',{clientX:x,clientY:70,buttons:0});
+ tick();
+ assert.deepEqual([f.shell.left[0],f.shell.x[0],egg.held],[1,40,1]);
+ tick();
+ assert.deepEqual([f.shell.left[0],f.shell.x[0],egg.held,egg.speed],[0,44,0,4]);
+ tick();assert.deepEqual([f.shell.x[0],f.shell.y[0]],[180,100]);
 });

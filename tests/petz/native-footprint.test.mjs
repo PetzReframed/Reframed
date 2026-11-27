@@ -3,6 +3,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeFootprint,NATIVE_FOOTPRINT_TABLES as tables,isNativeFootprintTable} from '../../web/petz/native-footprint.js';
 import {createNativeFilmstripLoading} from '../../web/petz/native-filmstrip-loading.js';
+import {NATIVE_TEXTURE_BITMAP_VTABLE} from '../../web/petz/native-texture-bitmap.js';
 import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},api=createNativeFootprint(world),raw=world.allocateNativePetConstruction(0x3c6c),actor=api.construct(raw,1);return{heap,world,api,raw,actor,s:actor.execution};}
 test('footprint owns original Alpo members and displaced head, with inert interaction flags',()=>{const f=fixture(),s=f.s;assert.equal(s.field0,tables.root);assert.equal(s.field3430.field0,tables.host);assert.equal(s.field364c.field0,tables.member);assert.equal(s.field3c60.field0,tables.head);assert.equal(s.field3c60.field4,s.field3c60);assert.equal(s.field3c60.field8,s.field3c60);assert.equal(s.field130.field4+0x130,0x3c60);assert.equal(s.field3434.field4+0x3434,0x3c60);assert.deepEqual([s.flag3665,s.flag3667,s.flag3668,s.flag3669,s.flag366a],[0,0,0,0,0]);assert.equal(f.raw[0x366b],0xa5);assert.equal(isNativeFootprintTable({...tables.root}),false);assert.equal(f.heap.bytes(s.field3ba0).length,128);});
@@ -14,3 +15,18 @@ test('completion check runs after inherited update and always refreshes, includi
 test('generic captured Footprint deletion releases actual Filmstrip and base owners, and clears external references',()=>{const f=fixture();Object.assign(f.world,{resolveReferenceLinkHead:(a,o)=>a.execution['field'+o.toString(16)],global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1})});const film=createNativeFilmstripLoading(f.world).construct(f.world.allocateNativePetConstruction(0x150),null);f.s.field3c24=film;const owned=[f.actor,film,f.s.field3c18,f.s.field3ba0,f.s.field364c.field4,f.s.field3430.field110,f.s.field3168,f.s.field329c,f.s.field160,f.s.field194],ref={field0:NATIVE_SPRITE_REFERENCE_LINK_VTABLE,fieldc:null};ref.field4=ref;ref.field8=ref;createNativeReferenceLink(f.world).assign(ref,f.actor);assert.equal(ref.fieldc,f.actor);createNativeActorDeletion(f.world).invoke(f.actor,tables.root,0,1);assert.equal(ref.fieldc,null);assert.equal(ref.field4,ref);for(const p of owned)assert.throws(()=>f.heap.bytes(p),/freed/);});
 
 test('Footprint captured deletion rejects address copies and flags0 retains only the actor allocation',()=>{const f=fixture();Object.assign(f.world,{global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1})});const deletion=createNativeActorDeletion(f.world),owned=f.s.field3ba0;assert.throws(()=>deletion.invoke(f.actor,{...tables.root},0,0),/captured table/);assert.equal(f.s.field0,tables.root);deletion.invoke(f.actor,tables.root,0,0);assert.equal(f.heap.bytes(f.actor).length,0x3c6c);assert.throws(()=>f.heap.bytes(owned),/freed/);f.world.freeNativePetConstruction(f.actor);assert.equal(f.heap.stackDiagnostics().frames,0);});
+test('a footprint constructs its native filmstrip before loading and draws its live frame directly',()=>{
+ const f=fixture(),p=prepare(f);delete f.world.constructNativeFootprintFilmstrip;f.s.field4=null;
+ let loaded;
+ f.world.loadNativeFootprintFilmstrip=(film,path)=>{
+  assert.equal(path,'\\Art\\Sprites\\Foot\\Foot_C1.spr');assert.equal(f.s.field3c24,film);
+  assert.equal(f.heap.bytes(film).length,0x150);assert.equal(film.field0,NATIVE_TEXTURE_BITMAP_VTABLE);loaded=film;
+ };
+ f.api.initialize(f.actor,4000,p.point,'C1');
+ delete f.world.invokeNativeFootprintVirtual;loaded.fieldc=1;loaded.field112=3;
+ const destination={},calls=[];f.world.drawNativeBitmap=(...args)=>calls.push(args);
+ f.s.field0=tables.root;f.api.invoke(f.actor,tables.root,0x70,destination,0);
+ const [film,frame,dest,bounds,clip,color]=calls[0];
+ assert.equal(film,loaded);assert.equal(frame,3);assert.equal(dest,destination);assert.equal(bounds,clip);assert.equal(color,253);
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});

@@ -44,22 +44,43 @@ const PETZ2=LEGACY_NAMES.petzII;
 function bodyEnd(bytes=original()){const position=Buffer.from(bytes).indexOf(Buffer.from('PFMAGICPETZIII\0'));assert.ok(position>0x330,'saved bitmap marker exists');return position;}
 const setup=(bytes=original(),constructInfo=true)=>setupNativeSave(bytes,constructInfo);
 function view(h,x,o,n=4){const b=h.bytes(x,o,n);return new DataView(b.buffer,b.byteOffset,n);}
-test('original header-only validation computes native checksum and leaves body unread',()=>{
- const f=setup();assert.equal(f.read(true),true);assert.equal(f.input.position,0x330);assert.deepEqual(f.calls,['shell','shell']);assert.deepEqual([...f.mismatch,...f.missing],[0,0]);assert.equal(view(f.heap,f.header,0x31c,2).getUint16(0,true),0);assert.equal(f.world.global66aa28,0xacb0003);assert.equal(f.heap.stackDiagnostics().frames,0);
+for(const [register,prefix,save] of [[test,'original',original],[nodeTest,'authored current save',authoredCurrentSave]]){
+register(prefix+' header-only validation computes native checksum and leaves body unread',()=>{
+ const f=setup(save());assert.equal(f.read(true),true);assert.equal(f.input.position,0x330);assert.deepEqual(f.calls,['shell','shell']);assert.deepEqual([...f.mismatch,...f.missing],[0,0]);assert.equal(view(f.heap,f.header,0x31c,2).getUint16(0,true),0);assert.equal(f.world.global66aa28,0xacb0003);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
-test('species rejection happens after header checksum and short circuits second shell read',()=>{
- const f=setup();f.world.getShell=()=>{f.calls.push('shell');return{field278:1};};assert.equal(f.read(false),false);assert.deepEqual(f.calls,['shell']);assert.equal(f.mismatch[0],1);assert.equal(f.input.position,0x330);assert.equal(f.heap.stackDiagnostics().frames,0);
+register(prefix+' species rejection happens after header checksum and short circuits second shell read',()=>{
+ const f=setup(save());f.world.getShell=()=>{f.calls.push('shell');return{field278:1};};assert.equal(f.read(false),false);assert.deepEqual(f.calls,['shell']);assert.equal(f.mismatch[0],1);assert.equal(f.input.position,0x330);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
-test('corrupted header rejects before body owners or clocks are touched',()=>{
- const bytes=original();bytes[0x31c]^=1;const f=setup(bytes),before=f.heap.diagnostics().heapAllocations;
+register(prefix+' corrupted header rejects before body owners or clocks are touched',()=>{
+ const bytes=save();bytes[0x31c]^=1;const f=setup(bytes),before=f.heap.diagnostics().heapAllocations;
  assert.equal(f.read(false),false);assert.equal(f.input.position,0x330);assert.deepEqual(f.calls,['shell','shell']);assert.equal(f.heap.diagnostics().heapAllocations,before);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+}
 test('body checksum failure retains restored native owners, samples time, and never reads the thumbnail',()=>{
  const bytes=original();bytes[0x330+0x48]^=1;const f=setup(bytes);
  assert.equal(f.read(false),false);assert.equal(f.input.position,bodyEnd());assert.equal(f.calls.at(-1),'time');assert.equal(f.heap.readPointer(f.info,0x1404),null);assert.equal(f.info.field5bb88.field4,3);assert.deepEqual(f.input.copyRemaining(),bytes.subarray(bodyEnd()));assert.equal(f.heap.stackDiagnostics().frames,0);
 });
-test('history shift follows nested live vector owners and wraps signed timestamps',()=>{
- const f=setup(),h=f.heap,history=f.world.allocateNativePetConstruction(12),rows=f.world.allocateNativePetConstruction(4),row=f.world.allocateNativePetConstruction(20),times=f.world.allocateNativePetConstruction(8);
+nodeTest('authored current save rejects a damaged body before adjusting history or loading the thumbnail',()=>{
+ const time=1699999900, history=[{tag:0x504c4159,time,value:35}];
+ const bytes=authoredCurrentSave(TEST_PETS.femaleCat,{history});
+ const thumbnailStart=bodyEnd(bytes);
+ bytes[0x330+0x48]^=1;
+ const f=setupAuthoredSave(bytes);
+ let clockReads=0;
+ f.world.nextUnixTime=()=>{clockReads++;return 1700000000+3*86400;};
+ assert.equal(f.read(false),false);
+ assert.ok(clockReads>0);
+ assert.equal(f.input.position,thumbnailStart);
+ assert.deepEqual(f.input.copyRemaining(),bytes.subarray(thumbnailStart));
+ assert.equal(f.heap.readPointer(f.info,0x1404),null);
+ const rows=f.heap.readPointer(f.info.field5bb78,0);
+ const row=f.heap.readPointer(rows,0);
+ const timestamps=f.heap.readPointer(row,8);
+ assert.equal(view(f.heap,timestamps,0).getInt32(0,true),time);
+ f.retire();
+});
+nodeTest('authored current save history shift follows nested live vector owners and wraps signed timestamps',()=>{
+ const f=setupNativeSave(new Uint8Array()),h=f.heap,history=f.world.allocateNativePetConstruction(12),rows=f.world.allocateNativePetConstruction(4),row=f.world.allocateNativePetConstruction(20),times=f.world.allocateNativePetConstruction(8);
  h.writePointer(history,0,rows);view(h,history,4).setInt32(0,1,true);h.writePointer(rows,0,row);h.writePointer(row,8,times);view(h,row,12).setInt32(0,2,true);view(h,times,0).setInt32(0,0x7ffffffe,true);view(h,times,4).setInt32(0,-7,true);
  f.api.shiftHistory(history,5);assert.equal(view(h,times,0).getInt32(0,true),-2147483645);assert.equal(view(h,times,4).getInt32(0,true),-2);
 });
@@ -100,19 +121,112 @@ function installReadOnlyFilePlatform(f,mapPath=x=>x){
 test('file wrapper header-only read closes the real read-only handle without fstat or clearing info flag4',()=>{
  const f=setup();f.world.getShlGlobals=()=>({field38:new Uint8Array([46,0])});const p=installReadOnlyFilePlatform(f);f.heap.bytes(f.info,4,1)[0]=1;const stamp=new Uint8Array(4).fill(0xa5);assert.equal(createNativePetSaveFileLoading(f.world).load(livedPath,f.header,f.info,stamp,true),true);assert.deepEqual(p.events,['open','close']);assert.deepEqual([...stamp],[165,165,165,165]);assert.equal(f.heap.bytes(f.info,4,1)[0],1);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
-test('file-open failure reports native code6 and destroys the failed stream without reading',()=>{
- const f=setup(),events=[],input={fileDescriptor:-1};f.world.getShlGlobals=()=>({field38:new Uint8Array([46,0])});f.world.getNativeModulePathBuffer=()=>new Uint8Array(1024);f.world.getNativePetSaveFileOpenProtection=()=>420;f.world.constructNativePetSaveFileInput=()=>input;f.world.getNativeShellGlobalStorage=()=>({global668a84:{flag10:0}});f.world.reportNativePetSaveFileError=(...args)=>events.push(args);f.world.destroyNativePetSaveFileInput=x=>{assert.equal(x,input);events.push('destroy');};assert.equal(createNativePetSaveFileLoading(f.world).load('missing.pet',f.header,f.info,null,false),false);assert.deepEqual(events,[[6,'missing.pet',0x1597,0x1598,0x84a50000,1],'destroy']);assert.equal(f.heap.stackDiagnostics().frames,0);
+nodeTest('authored current save opens a header-only file without reading the body or sampling its timestamp',()=>{
+ const directory=fs.mkdtempSync(join(tmpdir(),'authored-header-'));
+ const path=join(directory,'Header.pet');
+ try{
+  fs.writeFileSync(path,authoredCurrentSave().subarray(0,0x330));
+  const f=setupNativeSave(new Uint8Array());
+  f.world.getShlGlobals=()=>({field38:new Uint8Array([46,0])});
+  const handles=installReadOnlyFilePlatform(f,name=>{
+   assert.equal(name,'.\\Header.pet');
+   return path;
+  });
+  const stamp=new Uint8Array(4).fill(0xa5);
+  f.heap.bytes(f.info,4,1)[0]=1;
+  assert.equal(createNativePetSaveFileLoading(f.world).load('Header.pet',f.header,f.info,stamp,true),true);
+  assert.deepEqual(handles.events,['open','close']);
+  assert.equal(handles.opened.size,0);
+  assert.deepEqual([...stamp],[165,165,165,165]);
+  assert.equal(f.heap.bytes(f.info,4,1)[0],1);
+  assert.equal(f.heap.stackDiagnostics().frames,0);
+ }finally{
+  if(fs.existsSync(path))fs.unlinkSync(path);
+  fs.rmdirSync(directory);
+ }
+});
+nodeTest('authored current save loads from a read-only file and releases the thumbnail on retirement',()=>{
+ const directory=fs.mkdtempSync(join(tmpdir(),'authored-pet-'));
+ const path=join(directory,'Fixture.pet');
+ try{
+  const bytes=authoredCurrentSave();
+  fs.writeFileSync(path,bytes);
+  const f=setupAuthoredSave(new Uint8Array());
+  f.world.getShlGlobals=()=>({field38:new Uint8Array([46,0])});
+  const handles=installReadOnlyFilePlatform(f,name=>{
+   assert.equal(name,'.\\Fixture.pet');
+   return path;
+  });
+  const stamp=new Uint8Array(4);
+  f.heap.bytes(f.info,4,1)[0]=1;
+  assert.equal(createNativePetSaveFileLoading(f.world).load('Fixture.pet',f.header,f.info,stamp,false),true);
+  assert.deepEqual(handles.events,['open','stat','close']);
+  assert.equal(handles.opened.size,0);
+  const stat=fs.statSync(path);
+  assert.equal(new DataView(stamp.buffer).getInt32(0,true),Math.floor(Math.max(stat.mtimeMs,stat.ctimeMs)/1000));
+  assert.equal(f.heap.bytes(f.info,4,1)[0],0);
+  assert.ok(f.heap.readPointer(f.info,0x1404));
+  assert.deepEqual(new Uint8Array(fs.readFileSync(path)),bytes);
+  f.retire();
+ }finally{
+  if(fs.existsSync(path))fs.unlinkSync(path);
+  fs.rmdirSync(directory);
+ }
+});
+nodeTest('authored current save file-open failure reports native code6 and destroys the failed stream without reading',()=>{
+ const f=setupNativeSave(new Uint8Array()),events=[],input={fileDescriptor:-1};f.world.getShlGlobals=()=>({field38:new Uint8Array([46,0])});f.world.getNativeModulePathBuffer=()=>new Uint8Array(1024);f.world.getNativePetSaveFileOpenProtection=()=>420;f.world.constructNativePetSaveFileInput=()=>input;f.world.getNativeShellGlobalStorage=()=>({global668a84:{flag10:0}});f.world.reportNativePetSaveFileError=(...args)=>events.push(args);f.world.destroyNativePetSaveFileInput=x=>{assert.equal(x,input);events.push('destroy');};assert.equal(createNativePetSaveFileLoading(f.world).load('missing.pet',f.header,f.info,null,false),false);assert.deepEqual(events,[[6,'missing.pet',0x1597,0x1598,0x84a50000,1],'destroy']);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 import {createNativePetRegistryLoading} from '../../web/petz/native-pet-registry-loading.js';
-function originalRegistryScan(){
- const originalBytes=original(),f=setup(originalBytes,false),h=f.heap,{surface}=installOriginalBitmapPlatform(f),namespace='C:\\CatSnapshot',directory=namespace+'\\Adopted Petz\\';
+function registryScan(bytes,filename,path,installBitmap){
+ const f=setup(bytes,false),h=f.heap,{surface}=installBitmap(f),namespace='C:\\CatSnapshot',directory=namespace+'\\Adopted Petz\\';
  const shl={field38:Uint8Array.from(namespace+'\0',x=>x.charCodeAt(0)),field278:2,flag364:0};f.world.getShlGlobals=()=>shl;f.world.getShell=()=>shl;
- const file=installReadOnlyFilePlatform(f,name=>{assert.equal(name,directory+FILE);return livedPath;});
+ const file=installReadOnlyFilePlatform(f,name=>{assert.equal(name,directory+filename);return path;});
  let cwd=namespace;const text=x=>typeof x==='string'?x:String.fromCharCode(...x.subarray(0,x.indexOf(0))),write=(out,value)=>out.set(Uint8Array.from(value+'\0',x=>x.charCodeAt(0))),search={};let searchLive=false;
  f.world.getCurrentDirectoryA=(n,out)=>{write(out,cwd);return cwd.length;};f.world.setCurrentDirectoryA=path=>{const value=text(path);assert.ok(value===namespace||value===directory);cwd=value;return 1;};
- f.world.findFirstFileA=(pattern,out)=>{assert.equal(text(pattern),'*.pet');assert.equal(cwd,directory);assert.equal(searchLive,false);searchLive=true;out.fill(0);write(out.subarray(44),FILE);return search;};f.world.findNextFileA=handle=>{assert.equal(handle,search);return 0;};f.world.findClose=handle=>{assert.equal(handle,search);assert.equal(searchLive,true);searchLive=false;return 1;};
+ f.world.findFirstFileA=(pattern,out)=>{assert.equal(text(pattern),'*.pet');assert.equal(cwd,directory);assert.equal(searchLive,false);searchLive=true;out.fill(0);write(out.subarray(44),filename);return search;};f.world.findNextFileA=handle=>{assert.equal(handle,search);return 0;};f.world.findClose=handle=>{assert.equal(handle,search);assert.equal(searchLive,true);searchLive=false;return 1;};
  const registry=createNativePetRegistry(f.world,h.registerStaticStorage(new Uint8Array(28)));registry.bind();registry.constructDescriptors();registry.constructInfos();
- return{originalBytes,f,h,surface,namespace,file,registry,text,cwd:()=>cwd,searchLive:()=>searchLive};
+ return{originalBytes:bytes,f,h,surface,namespace,file,registry,text,cwd:()=>cwd,searchLive:()=>searchLive};
+}
+const originalRegistryScan=()=>registryScan(original(),FILE,livedPath,installOriginalBitmapPlatform);
+
+for(const appendFails of [false,true]){
+ const scenario=appendFails?'releases the roster reference after an append failure':'loads a named pet into its roster';
+ nodeTest('authored current save scanner '+scenario,t=>{
+  const directory=fs.mkdtempSync(join(tmpdir(),'registry-scan-'));
+  const pet=TEST_PETS.femaleCat,displayName='Renée.Jr',filename=displayName+'.pet',path=join(directory,filename);
+  t.after(()=>{if(fs.existsSync(path))fs.unlinkSync(path);fs.rmdirSync(directory);});
+  const bytes=authoredCurrentSave(pet,{id:3197});
+  fs.writeFileSync(path,bytes);
+  const {f,h,surface,namespace,file,registry,text,cwd,searchLive}=registryScan(bytes,filename,path,installAuthoredBitmapPlatform);
+  let info;
+  if(appendFails){
+   const error=Object.assign(new Error('roster append failed'),{nativeCode:1});
+   const fault={...registry,assignInfo(reference,target){info=target;return registry.assignInfo(reference,target);},appendInfo(){throw error;}};
+   assert.throws(()=>createNativePetRegistryLoading(f.world,fault).load(),cause=>cause===error);
+   assert.equal(registry.infos.field4,0);
+   assert.equal(info.field1408.field8,info.field1408);
+   assert.equal(info.field1408.field4,info.field1408);
+  }else{
+   createNativePetRegistryLoading(f.world,registry).load();
+   assert.equal(registry.infos.field4,1);
+   const row=registry.infoRows()[0];
+   info=row.fieldc;
+   assert.equal(info.field1408.field4,row);
+  }
+  assert.equal(registry.descriptors.field4,1);
+  const descriptor=registry.descriptorRows()[0];
+  assert.equal(descriptor.field0,3197);
+  assert.equal(text(descriptor.field2),displayName);
+  assert.equal(text(info.field5bbb4.field8),displayName);
+  assert.ok(h.readPointer(info,0x1404));
+  assert.deepEqual(file.events,['open','stat','close']);
+  assert.equal(file.opened.size,0);
+  assert.equal(cwd(),namespace);
+  assert.equal(searchLive(),false);
+  assert.deepEqual(new Uint8Array(fs.readFileSync(path)),bytes);
+  registry.destroyInfos();registry.destroyDescriptors();
+  retireSaveInfo(f,info,surface,1);
+ });
 }
 test('actual source scanner loads the selected lived-in cat through a read-only file namespace and owns its roster rows',()=>{
  const {originalBytes,f,h,surface,namespace,file,registry,text,cwd,searchLive}=originalRegistryScan();
@@ -151,15 +265,145 @@ test('native save snapshots registered pets and synchronizes the last matching W
  const calls=[];f.world.invokeNativePetSaveCoordinatorVirtual=(actor,table,slot,force)=>{calls.push([actor,table,slot,force]);f.info.field48=456;};const before=f.heap.diagnostics(),iterator=createNativePetSaveCoordinator(f.world).save(f.header,f.info,1),pending=iterator.next();assert.equal(pending.done,false);assert.deepEqual(calls,[[pets[1],pets[1].execution.field0,0x910,0]]);assert.equal(f.info.field48,456);assert.deepEqual(iterator.next(true),{value:true,done:true});assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);for(const actor of pets)f.world.freeNativePetConstruction(actor);f.world.freeNativePetConstruction(f.world.global66a85c);retireRestoredInfo(f,f.info,surface);
 });
 
+nodeTest('authored current save writes the last matching active pet into the committed file',()=>{
+ const id=0xc123;
+ const f=setupAuthoredSave(authoredCurrentSave(TEST_PETS.femaleCat,{id}));
+ assert.equal(f.read(false),true);
+ const {world,heap}=f;
+ world.getNativeNullSprite=()=>null;
+ world.nextRandom=()=>0;
+ world.getNativePetSaveCoordinatorStackBytes=n=>new Uint8Array(n);
+ const actors=[id,id,id+1].map(petId=>{
+  const actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');
+  actor.execution.field0=NATIVE_PET_CONSTRUCTION_VTABLES.root;
+  actor.execution.field3694=petId;
+  return actor;
+ });
+ world.global66a85c=world.allocateNativePetConstruction(actors.length*4);
+ actors.forEach((actor,i)=>heap.writePointer(world.global66a85c,i*4,actor));
+ world.global66a860=actors.length;
+ let synced=0;
+ world.invokeNativePetSaveCoordinatorVirtual=(actor,table,slot,force)=>{
+  assert.equal(actor,actors[1]);
+  assert.deepEqual([table,slot,force],[actor.execution.field0,0x910,0]);
+  f.info.field9bc=987654;
+  synced++;
+ };
+ const baseline=heap.diagnostics();
+ const writer=createNativePetSaveCoordinator(world).save(f.header,f.info,1);
+ const intent=writer.next().value;
+ assert.equal(intent.kind,'write');
+ assert.equal(synced,1);
+ assert.deepEqual(writer.next(true),{done:true,value:true});
+ assert.deepEqual(heap.diagnostics(),baseline);
+ const restored=setupAuthoredSave(intent.bytes);
+ assert.equal(restored.read(false),true);
+ assert.equal(restored.info.field9bc,987654);
+ restored.retire();
+ actors.forEach(actor=>world.freeNativePetConstruction(actor));
+ world.freeNativePetConstruction(world.global66a85c);
+ world.global66a85c=null;
+ world.global66a860=0;
+ f.retire();
+});
+
+function verifySaveSeed(f,name){
+ assert.equal(f.read(false),true);
+ f.world.getNativePetSaveCoordinatorStackBytes=n=>new Uint8Array(n).fill(0xa5);
+ f.info.field9bc=0;
+ let samples=0;
+ f.world.queryPerformanceCounter=out=>{
+  assert.equal(out.length,8);
+  new DataView(out.buffer,out.byteOffset,8).setBigUint64(0,0x1122334487654321n,true);
+  samples++;
+  return false;
+ };
+ const before=f.heap.diagnostics(),frames=f.heap.stackDiagnostics().frames;
+ for(let saveNumber=0;saveNumber<2;saveNumber++){
+  const writer=createNativePetSaveCoordinator(f.world).save(f.header,f.info,0);
+  const pending=writer.next();
+  assert.equal(pending.done,false);
+  assert.equal(pending.value.kind,'write');
+  assert.equal(pending.value.name,name);
+  assert.equal(pending.value.relativePath,'\\Adopted Petz\\'+name+'.pet');
+  assert.ok(pending.value.bytes.length>0x330);
+  assert.equal(f.info.field9bc>>>0,0x87654321);
+  assert.equal(samples,1);
+  assert.equal(f.heap.stackDiagnostics().frames,frames+1);
+  assert.deepEqual(writer.next(true),{done:true,value:true});
+  assert.deepEqual(f.heap.diagnostics(),before);
+  assert.equal(f.heap.stackDiagnostics().frames,frames);
+ }
+}
 test('native filename coordinator waits for committed bytes and initializes only a missing QPC seed',()=>{
- const f=setup(),{surface}=installOriginalBitmapPlatform(f);assert.equal(f.read(false),true);f.world.getNativePetSaveCoordinatorStackBytes=n=>new Uint8Array(n).fill(0xa5);f.info.field9bc=0;let sampled=0;f.world.queryPerformanceCounter=out=>{assert.equal(out.length,8);new DataView(out.buffer,out.byteOffset,8).setBigUint64(0,0x1122334487654321n,true);sampled++;return false;};
- const before=f.heap.diagnostics(),frames=f.heap.stackDiagnostics().frames,iterator=createNativePetSaveCoordinator(f.world).save(f.header,f.info,0),pending=iterator.next();assert.equal(pending.done,false);assert.equal(pending.value.relativePath,'\\Adopted Petz\\'+FILE);assert.equal(pending.value.name,NAME);assert.ok(pending.value.bytes.length>0x330);assert.equal(f.info.field9bc>>>0,0x87654321);assert.equal(sampled,1);assert.equal(f.heap.stackDiagnostics().frames,frames+1);
- assert.deepEqual(iterator.next(true),{value:true,done:true});assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,frames);retireRestoredInfo(f,f.info,surface);
+ const f=setup(),{surface}=installOriginalBitmapPlatform(f);
+ verifySaveSeed(f,NAME);
+ retireRestoredInfo(f,f.info,surface);
+});
+nodeTest('authored current save samples the seed once across consecutive committed writes',()=>{
+ const pet=TEST_PETS.femaleCat;
+ const f=setupAuthoredSave(authoredCurrentSave(pet));
+ verifySaveSeed(f,pet.name);
+ f.retire();
 });
 
 test('native save retry reframes live owners and preserves original filename while suppressing later prompts',()=>{
  const f=setup(),{surface}=installOriginalBitmapPlatform(f);assert.equal(f.read(false),true);f.world.getNativePetSaveCoordinatorStackBytes=n=>new Uint8Array(n);f.info.field9bc=123;f.world.global6587d0=0;let prompts=0;f.world.showNativePetSaveFailure401380=(id,name,...args)=>{assert.equal(id,0x33);assert.deepEqual(args,[0x15a0,0x1589,0x15,1]);assert.equal(name[0],NAME.charCodeAt(0));prompts++;f.info.field48=456;return 4;};
  const before=f.heap.diagnostics(),iterator=createNativePetSaveCoordinator(f.world).save(f.header,f.info,0),first=iterator.next().value,second=iterator.next(false).value;assert.equal(prompts,1);assert.equal(second.relativePath,first.relativePath);assert.notDeepEqual(second.bytes,first.bytes);f.world.global6587d0=1;assert.deepEqual(iterator.next(false),{value:false,done:true});assert.equal(prompts,1);assert.deepEqual(f.heap.diagnostics(),before);retireRestoredInfo(f,f.info,surface);
+});
+
+nodeTest('authored current save retries a failed write with the latest pet data and the same ANSI filename',()=>{
+ const source=setupAuthoredSave(authoredCurrentSave());
+ assert.equal(source.read(false),true);
+ source.world.getNativePetSaveCoordinatorStackBytes=n=>new Uint8Array(n);
+ source.world.global6587d0=0;
+ source.heap.bytes(source.header,2,1)[0]=0x80;
+ source.info.field9bc=123;
+ const writer=createNativePetSaveCoordinator(source.world).save(source.header,source.info,0);
+ const first=writer.next().value;
+ assert.equal(first.kind,'write');
+ assert.ok(first.name.startsWith('€'));
+ const prompt=writer.next(false).value;
+ assert.equal(prompt.kind,'retry-dialog');
+ source.info.field9bc=456;
+ const retried=writer.next(4).value;
+ assert.equal(retried.kind,'write');
+ assert.equal(retried.relativePath,first.relativePath);
+ assert.deepEqual(writer.next(true),{done:true,value:true});
+ for(const [attempt,seed] of [[first,123],[retried,456]]){
+  const reopened=setupAuthoredSave(attempt.bytes);
+  assert.equal(reopened.read(false),true);
+  assert.equal(reopened.info.field9bc,seed);
+  assert.equal(reopened.heap.bytes(reopened.header,2,1)[0],0x80);
+  reopened.retire();
+ }
+ source.retire();
+});
+
+nodeTest('authored current save can cancel after the writer takes ownership of the output buffer',()=>{
+ const originalBytes=authoredCurrentSave(), originalCopy=originalBytes.slice();
+ const f=setupAuthoredSave(originalBytes);
+ assert.equal(f.read(false),true);
+ f.world.getNativePetSaveCoordinatorStackBytes=n=>new Uint8Array(n);
+ f.world.global6587d0=0;
+ f.info.field9bc=2468;
+ const before=f.heap.diagnostics(),stackBefore=f.heap.stackDiagnostics();
+ const writer=createNativePetSaveCoordinator(f.world).save(f.header,f.info,0);
+ const write=writer.next().value;
+ assert.equal(write.kind,'write');
+ const transferred=structuredClone(write.bytes,{transfer:[write.bytes.buffer]});
+ assert.equal(write.bytes.byteLength,0);
+ const dialog=writer.next(false).value;
+ assert.equal(dialog.kind,'retry-dialog');
+ assert.deepEqual(writer.next(2),{done:true,value:false});
+ assert.deepEqual(f.heap.diagnostics(),before);
+ assert.deepEqual(f.heap.stackDiagnostics(),stackBefore);
+ assert.deepEqual(originalBytes,originalCopy);
+ const reopened=setupAuthoredSave(transferred);
+ assert.equal(reopened.read(false),true);
+ assert.equal(reopened.info.field9bc,2468);
+ reopened.retire();
+ f.retire();
 });
 
 test('native write exception retires coordinator vector while a host boundary retains its prefix',()=>{
@@ -338,6 +582,33 @@ nodeTest('authored Petz II save retains unpublished ancestry when its name alloc
  f.world.freeNativePetConstruction(ancestry);f.retire();
 });
 test('memory framing preserves native Genome, learned attitudes, relationships and identity in independently restored owners',()=>{const f=setup(),{surface}=installOriginalBitmapPlatform(f);assert.equal(f.read(false),true);const now=f.info.field48;f.world.nextUnixTime=()=>now;const frame=createNativePetSaveFraming(f.world).frame(f.header,f.info);assert.equal(frame.success,true);const g=setup(frame.bytes),other=installOriginalBitmapPlatform(g);g.world.nextUnixTime=()=>now;assert.equal(g.read(false),true);for(const[method,offset]of[['writeGenome',0x5bb88],['writeAttitudes',0x5bb80],['writeAttitudes',0x5bb84],['writeRelationships',0x5bb7c],['writeAncestry',0x5bbb4],['writeIdentity',0x5bbb8],['writeIdentity',0x5bbbc]]){const first=f.heap.readPointer(f.info,offset),second=g.heap.readPointer(g.info,offset);assert.notEqual(first,second);const a=createNativePetSaveOutput(),b=createNativePetSaveOutput();createNativePetSaveWriting(f.world)[method](first,a);createNativePetSaveWriting(g.world)[method](second,b);assert.deepEqual(b.copyBytes(),a.copyBytes(),method+' '+offset.toString(16));}retireRestoredInfo(g,g.info,other.surface);retireRestoredInfo(f,f.info,surface);});
+nodeTest('authored current save can retry serialization after a failure before the portrait is written',()=>{
+ const f=setupAuthoredSave(authoredCurrentSave());
+ assert.equal(f.read(false),true);
+ const framing=createNativePetSaveFraming(f.world);
+ const expected=framing.frame(f.header,f.info);
+ assert.equal(expected.success,true);
+ const portrait=f.heap.readPointer(f.info,0x1404);
+ assert.ok(portrait);
+ const before=f.heap.diagnostics(),stack=f.heap.stackDiagnostics();
+ const write=f.world.writeNativePetSaveStream, failure={nativeCode:7};
+ f.world.writeNativePetSaveStream=(stream,bytes,length)=>{
+  if(length===15 && Buffer.from(bytes).toString('ascii')==='PFMAGICPETZIII\0'){
+   assert.equal(f.heap.readPointer(f.info,0x1404),null);
+   throw failure;
+  }
+  return write(stream,bytes,length);
+ };
+ assert.throws(()=>framing.frame(f.header,f.info),error=>error===failure);
+ assert.equal(f.heap.readPointer(f.info,0x1404),portrait);
+ assert.deepEqual(f.heap.diagnostics(),before);
+ assert.deepEqual(f.heap.stackDiagnostics(),stack);
+ f.world.writeNativePetSaveStream=write;
+ const retry=framing.frame(f.header,f.info);
+ assert.equal(retry.success,true);
+ assert.deepEqual(retry.bytes,expected.bytes);
+ f.retire();
+});
 test('memory framing native serialization failure restores thumbnail and automatic storage',()=>{const f=setup(),{surface}=installOriginalBitmapPlatform(f);assert.equal(f.read(false),true);const picture=f.heap.readPointer(f.info,0x1404),before=f.heap.diagnostics(),frames=f.heap.stackDiagnostics().frames,error={nativeCode:7};f.world.writeNativePetSaveStream=()=>{assert.equal(f.heap.readPointer(f.info,0x1404),null);throw error;};assert.throws(()=>createNativePetSaveFraming(f.world).frame(f.header,f.info),x=>x===error);assert.equal(f.heap.readPointer(f.info,0x1404),picture);assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,frames);retireRestoredInfo(f,f.info,surface);});
 
 

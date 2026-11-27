@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativeCaseSlots} from '../../web/petz/native-case-slots.js';
 import {createNativeCaseButtonFrames,NATIVE_CASE_BUTTON_NAMES} from '../../web/petz/native-case-button-frames.js';
 import {NATIVE_ALPO_CONSTRUCTION_VTABLES} from '../../web/petz/native-alpo-construction.js';
 import {readFileSync} from 'node:fs';import {join} from 'node:path';
@@ -72,12 +73,37 @@ test('authored Case button frames: Case redraw reuses breed evidence when a pig 
 test('authored Case button frames: admitted pig and bunny name tags select their F/M CaseIcon film',()=>checkNameTags(authoredBreed));
 
 function installedTest(name,check){
- test(name,async context=>{
+ if(process.env.PETZ_VERIFY_RETAIL!=='1')return;
+ test(name,async()=>{
   const directory=process.env.PETZ_GAME_DIR;
-  if(!directory){context.skip('PETZ_GAME_DIR required');return;}
+  assert.ok(directory,'PETZ_GAME_DIR must name the local installation');
   await check(path=>readFileSync(join(directory,'Resource',...path.split('/'))));
  });
 }
 
 installedTest('Case redraw reuses verified breed evidence when a pig replaces a dog',checkRedraw);
 installedTest('pig and bunny name tags draw their own F/M CaseIcon film; cats and dogs keep the skin frame',checkNameTags);
+
+test('paging the Case moves a pet icon between the two buttons and clears the empty row',async()=>{
+ const f=setup(),s=f.actor.execution,slots=createNativeCaseSlots(f.world,4);
+ f.world.nativeCaseSlots=slots;
+ const dog=await casePet(f,'Dogz/Bulldog.dog',authoredBreed);
+ const bunny=await casePet(f,'Catz/Bunny.cat',authoredBreed);
+ const cat=await casePet(f,'Catz/Alley Cat.cat',authoredBreed);
+ const maleFilm=film();
+ bunny.execution.field4b64.flag5bbb0=0;
+ f.heap.writePointer(bunny,0x4be0,maleFilm);
+ for(const [index,pet] of [dog,bunny,cat].entries())slots.ref(s,index).fieldc=pet;
+ slots.run(f.actor);
+ s.field3d5c=1; // upper name tag pressed
+ s.field3d60=0; // lower name tag released
+ const button=index=>f.api.icon(f.actor,index)??f.api.frame(f.actor,index);
+ assert.deepEqual([button(8),button(9)],[11,{film:maleFilm,frame:0}]);
+ assert.equal(slots.scroll(f.actor,1),true);
+ assert.deepEqual([button(8),button(9)],[{film:maleFilm,frame:1},9]);
+ assert.equal(slots.scroll(f.actor,1),true);
+ assert.deepEqual([button(8),button(9)],[9,9]);
+ assert.equal(f.api.frame(f.actor,1),1,'empty row shows Pick a Pet');
+ assert.equal(slots.scroll(f.actor,-1),true);
+ assert.deepEqual(button(8),{film:maleFilm,frame:1});
+});

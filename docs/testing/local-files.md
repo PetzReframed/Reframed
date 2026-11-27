@@ -806,3 +806,9 @@ reporting a refusal, passed, as did runs at 31 MiB and 301 MiB. Not covered: a r
 phone, WebKit (FileReaderSync and IndexedDB's Blobs there), the main-thread start
 with a large store (it reads every file that is on), and how long a phone takes to
 download or choose a 1 GB file.
+
+### Desktop resources
+
+The asset-free desktop file tests cover editing a resource outside the game, backing up the edited bytes, restoring them, writing adopted pets and Editor playscenes, and rejecting a stale save or rename. The reset fixture also checks that resetting rooms keeps every file and that the all-pets reset preserves playscenes and imports. Oddballz checks the final save at both Shelf Quit and title-bar close, including retry after a failed write.
+
+The native package workflow selects the Rust filesystem tests on Windows, macOS and Linux and exercises a write, read and removal through the installed WebView in a disposable profile. The JavaScript checks passed locally. Installed-app behavior, installer upgrades and write access on each operating system still need verification.

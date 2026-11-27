@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,6 +14,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   wiki:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -25,15 +27,8 @@ jobs:
           sparse-checkout: |
             docs
             .github/wiki
-      - name: Test the converter
+      - name: Test the converter and validate all repository documentation links
         run: python3 -I -m unittest discover -s .github/wiki -p 'test_*.py'
-      - &build_wiki
-        name: Build the wiki pages
-        env:
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          python3 -I .github/wiki/build_wiki.py --docs docs --out "$RUNNER_TEMP/wiki" --commit "$GITHUB_SHA" \
-            --docs-repo "$GITHUB_REPOSITORY" --branch "$DEFAULT_BRANCH"
   publish:
     needs: wiki
     if: >-
@@ -46,7 +41,12 @@ jobs:
       contents: write
     steps:
       - *checkout_docs
-      - *build_wiki
+      - name: Build the wiki pages
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          python3 -I .github/wiki/build_wiki.py --docs docs --out "$RUNNER_TEMP/wiki" --commit "$GITHUB_SHA" \
+            --docs-repo "$GITHUB_REPOSITORY" --branch "$DEFAULT_BRANCH"
       - name: Publish the wiki
         env:
           GITHUB_TOKEN: ${{ github.token }}

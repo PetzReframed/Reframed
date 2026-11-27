@@ -10,10 +10,11 @@ const roll=w=>draw(w)%101;
 // 1130:28e8..294c. The speed cap of 22 applies to the subsequent Windows
 // MoveWindow displacement only. Even a slow wall impact plays BB_THUD2.
 function soundWallHit(ball,shell){
- if(!shell.field2b8)playOddballzPhysicalSound(ball,5,shell);
+ if(!shell.field2b8&&ball.sound)playOddballzPhysicalSound(ball,5,shell);
 }
 
 function queueBallSound(ball,id){
+ if(!ball.sound)return;
  const defaults=ball.sound.requestDefaults,request=ball.soundRequest??={};
  Object.assign(request,{id,loop:defaults.field3a,pan:defaults.field3c,pitch:defaults.field40,volume:defaults.field44,filenameFlag:0});
  ball.sound.enqueueIndexed(request);
@@ -23,13 +24,13 @@ function queueBallSound(ball,id){
 // tick. The fade-in is queued only on the first tick above the threshold.
 function updateRollingBall(ball,w){
  if(ball.speed>2&&!ball.field7f77){
-  ball.sound.clear();
+  ball.sound?.clear();
   if(!ball.field7f75){ball.field7f75=1;queueBallSound(ball,0);}
   queueBallSound(ball,4);
   if(ball.speed>10)applyOddballzFastBallContacts(ball,w);
   if(roll(w)<2)tellOddballzCreatures(w,75);
  }else if(ball.field7f75){
-  ball.field7f75=0;ball.sound.clear();queueBallSound(ball,1);
+  ball.field7f75=0;ball.sound?.clear();queueBallSound(ball,1);
  }
 }
 
@@ -39,18 +40,18 @@ function replaceSequence(ball,name){clearOddballzFilmstrip(ball.player);queueOdd
 // pickup edge. Only an ordinary left-hand acquisition changes the cursor.
 function handleBallEdges(ball,w,edge,nearCat){
  if(edge.leftHolder){
-  replaceSequence(ball,'GrabbedA');playOddballzPhysicalSound(ball,98,w.shell);
+  replaceSequence(ball,'GrabbedA');if(ball.sound)playOddballzPhysicalSound(ball,98,w.shell);
   ball.field7f73=0;ball.field7f77=0;
   if(ball.was.field7e49||!ball.field7e49){w.cursor(4,1);tellOddballzCreatures(w,67);}
  }else if(edge.enteredHolder){
-  playOddballzPhysicalSound(ball,99,w.shell);ball.speed=0;ball.field7f77=0;
+  if(ball.sound)playOddballzPhysicalSound(ball,99,w.shell);ball.speed=0;ball.field7f77=0;
   w.cursor(0,0);tellOddballzCreatures(w,68);
  }else if(edge.dropped||edge.droppedRight||(!ball.was.field7e47&&ball.field7e47)){
   replaceSequence(ball,'DroppedA');ball.field7f73=0;ball.field7f77=0;
   if(edge.dropped){w.cursor(0,0);if(ball.speed>50)tellOddballzCreatures(w,71);else if(!nearCat)tellOddballzCreatures(w,70);}
  }else if(edge.grabbed||edge.grabbedRight){
   replaceSequence(ball,'GrabbedA');ball.field7f73=0;ball.speed=0;ball.field7f77=0;
-  if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30).showTip(0x233d);tellOddballzCreatures(w,69);}
+  if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30)?.showTip?.(0x233d);tellOddballzCreatures(w,69);}
  }
 }
 
@@ -64,7 +65,7 @@ function kickIdleBall(ball,w){
   const divisor=Math.trunc(Math.max(Math.abs(dx),Math.abs(dy))/5)||1;
   dx=Math.trunc(dx/divisor);dy=Math.trunc(dy/divisor);u.event(76);
  }else{dx=5-draw(w)%10;dy=5-draw(w)%10;}
- pushOddballzSprite(ball,dx,dy);playOddballzPhysicalSound(ball,3,w.shell);ball.field7f77=1;
+ pushOddballzSprite(ball,dx,dy);if(ball.sound)playOddballzPhysicalSound(ball,3,w.shell);ball.field7f77=1;
 }
 
 // 1158:3116..3414. The direction window is asymmetric and both limits are

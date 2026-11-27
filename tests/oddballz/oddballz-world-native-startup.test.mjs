@@ -18,6 +18,7 @@ import {processOddballzCatEvents} from '../../web/oddballz/cat-events.js';
 import {reinforceOddballzCat} from '../../web/oddballz/cat-reinforcement.js';
 import {readOddballzSpeciesBrain} from '../../web/oddballz/brain.js';
 import {stepOddballzEatingTarget} from '../../web/oddballz/attacking.js';
+import {selectOddballzFoodTarget} from '../../web/oddballz/food-targets.js';
 import {loadStockOddballzTransformResolver} from './oddballz-stock-transform-fixture.mjs';
 import {hatchModvark,observeStockModvarkMischief,observeStockModvarkFlight,reachStockModvarkFlight} from './oddballz-stock-mischief-fixture.mjs';
 import {createOddballzEggInfo} from '../../web/oddballz/egg-info.js';
@@ -293,7 +294,10 @@ test('real inEgg to exitEgg transition reloads once and advances hatch ticks1 th
  w.random.next=()=>0;tickOddballzCat(w);
  assert.equal(w.cat.sm.state,0x53);assert.equal(w.cat.ticks,1);assert.equal(w.cat.being,b);assert.equal(w.egg.takeable,0);assert.equal(w.cat.justHatched,1);
  w.random.next=()=>100;tickOddballzCat(w);assert.equal(w.cat.ticks,2);assert.deepEqual([long(b.state,7),long(b.state,0x15)],[3,35]);
+ assert.deepEqual([w.cat.shown,w.cat.fieldb1,w.cat.fieldb3],[0,1,1],'initial incubation hid and invalidated the body');
+ w.cat.fieldb1=w.cat.fieldb3=0;
  tickOddballzCat(w);assert.equal(w.cat.ticks,3);assert.equal(w.cat.shown,1);assert.equal(w.shapePercentages[7],100);assert.equal(w.shapePercentages[9],100);
+ assert.deepEqual([w.cat.fieldb1,w.cat.fieldb3],[1,1],'revealing the first body pose invalidates it before emergence completes');
  tickOddballzCat(w);assert.equal(w.cat.ticks,4);assert.equal(w.shapePercentages[7],0);assert.equal(w.shapePercentages[9],0);
  assert.equal(w.cat.being,b);banks.forEach((bank,i)=>assert.equal(b.sprite.fudgers[i],bank));
  assert.deepEqual(b.publishedRect,b.rect);assert.ok(Number.isInteger(b.middle.y));
@@ -320,6 +324,24 @@ test('authored hatch reload clears stale animation layers from the previous egg'
  for(let layer=0;layer<3;layer++)assert.deepEqual(status(layer),[0,0,-1,-1,0]);
  assert.deepEqual([status(3),status(4)],otherLayers);
  owners.forEach((owner,layer)=>assert.equal(sprite.layers[layer],owner));
+});
+
+test('authored hatch reload lets the incoming creature notice a loose Grub',()=>{
+ const {w}=fixture(),{cat}=w;
+ w.scene.creatures.set('B',{...w.scene.creatures.get('0')});
+ w.loadCreature('0');
+ const type=cat.field921d===1?10:9;
+ const food=new Map([9,10,11,12,13].map(id=>[id,{
+  sm:{state:id===type?2:1},field5b:1,held:0,middle:{x:30,y:30}
+ }]));
+ const poll=()=>selectOddballzFoodTarget({cat,stage:w.stage,resolveSprite:id=>food.get(id)},assert.fail);
+ // Cue zero in exitEgg exposes the creature before it leaves the hatch action.
+ cat.sm.state=0x53;cat.out=1;
+ cat.field917f=1; // The previous visitor has already reacted to this Grub.
+ assert.equal(poll(),0);
+ w.loadCreature('B');
+ cat.out=1;
+ assert.equal(poll(),type);
 });
 
 test('authored hatch reload discards player events queued for the previous egg',()=>{

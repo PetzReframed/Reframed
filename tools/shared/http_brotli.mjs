@@ -61,14 +61,23 @@ async function atomicWrite(target,data){
 }
 async function verify(root,out){
  const served=JSON.parse(await fs.readFile(path.join(out,'http-compression.json'),'utf8')),rows=served.entries.filter(entry=>entry.br!==undefined);
+ const verified=new Map();
  for(const entry of rows){
-  if(!/^[a-f0-9]{64}\.br$/.test(entry.br))throw Error(`Invalid brotli representation name: ${entry.path}`);
-  const raw=await fs.readFile(checkedPath(root,entry.path)),body=await fs.readFile(path.join(out,entry.br));
-  if(raw.length!==entry.rawSize||sha256(raw)!==entry.rawSha256||body.length!==entry.brSize||sha256(body)!==entry.brSha256)throw Error(`Brotli representation or raw file is not the recorded one: ${entry.path}`);
+  if(!/^[a-f0-9]{64}\.br$/.test(entry.br)||entry.br!==entry.brSha256+'.br')throw Error(`Invalid brotli representation name: ${entry.path}`);
+  const raw=await fs.readFile(checkedPath(root,entry.path));
+  if(raw.length!==entry.rawSize||sha256(raw)!==entry.rawSha256)throw Error(`Brotli representation or raw file is not the recorded one: ${entry.path}`);
+  const prior=verified.get(entry.br);
+  if(prior){
+   if(prior.rawSha256!==entry.rawSha256||prior.rawSize!==entry.rawSize||prior.brSize!==entry.brSize)throw Error(`Conflicting brotli representation: ${entry.path}`);
+   continue;
+  }
+  const body=await fs.readFile(path.join(out,entry.br));
+  if(body.length!==entry.brSize||sha256(body)!==entry.brSha256)throw Error(`Brotli representation or raw file is not the recorded one: ${entry.path}`);
   const decoded=await decompress(body,{maxOutputLength:raw.length+1});
-  if(decoded.length!==raw.length||sha256(decoded)!==entry.rawSha256)throw Error(`Brotli representation does not decode to its raw file: ${entry.path}`);
+  if(!decoded.equals(raw))throw Error(`Brotli representation does not decode to its raw file: ${entry.path}`);
+  verified.set(entry.br,entry);
  }
- console.log(`Verified ${rows.length} brotli representations in ${out}`);
+ console.log(`Verified ${rows.length} brotli representations in ${out} (${verified.size} distinct streams decoded)`);
 }
 async function main(){
  const args=options(process.argv.slice(2)),root=path.resolve(args.root),out=path.resolve(args.out);
@@ -78,9 +87,9 @@ async function main(){
  if(!Array.isArray(names)||new Set(names).size!==names.length)throw Error('Invalid file list');
  await fs.mkdir(out,{recursive:true});
  const known=new Map([...(args.cache?await previous(path.resolve(args.cache)):[]),...await previous(out)]);
- const entries=new Array(names.length),writes=new Map();let next=0,made=0,reused=0;
- async function one(index){
-  const relative=names[index],raw=await fs.readFile(checkedPath(root,relative)),rawSha256=sha256(raw),cached=known.get(rawSha256);
+ const entries=new Array(names.length),representations=new Map();let next=0,made=0,reused=0;
+ async function prepareBody(relative,raw,rawSha256){
+  const cached=known.get(rawSha256);
   let body=null;
   if(cached&&cached.rawSize===raw.length){
    try{const stored=await fs.readFile(path.join(cached.directory,cached.br));if(stored.length===cached.brSize&&sha256(stored)===cached.brSha256)body=stored;}catch{}
@@ -91,11 +100,21 @@ async function main(){
   }
   // Exact round trip: what a browser decodes is the raw file, byte for byte.
   const decoded=await decompress(body,{maxOutputLength:raw.length+1});
-  if(decoded.length!==raw.length||sha256(decoded)!==rawSha256)throw Error(`Brotli representation does not decode to its raw file: ${relative}`);
+  if(!decoded.equals(raw))throw Error(`Brotli representation does not decode to its raw file: ${relative}`);
   const brSha256=sha256(body),name=brSha256+'.br';
-  // Equal raw files make one representation: it is written once (on Windows two renames onto one name can fail).
-  if(!writes.has(name))writes.set(name,atomicWrite(path.join(out,name),body));await writes.get(name);
-  entries[index]={path:relative,rawSize:raw.length,rawSha256,br:name,brSize:body.length,brSha256};
+  await atomicWrite(path.join(out,name),body);
+  return {rawSize:raw.length,rawSha256,br:name,brSize:body.length,brSha256};
+ }
+ async function one(index){
+  const relative=names[index],raw=await fs.readFile(checkedPath(root,relative)),rawSha256=sha256(raw);
+  // Register the promise before yielding so concurrent aliases share one compression and write.
+  let representation=representations.get(rawSha256);
+  if(representation)reused++;
+  else{
+   representation=prepareBody(relative,raw,rawSha256);
+   representations.set(rawSha256,representation);
+  }
+  entries[index]={path:relative,...await representation};
  }
  // zlib runs on the libuv pool (four threads unless UV_THREADPOOL_SIZE says otherwise); more jobs only queue.
  const jobs=Math.max(1,Math.min(os.availableParallelism?.()??4,Number(process.env.UV_THREADPOOL_SIZE)||4));

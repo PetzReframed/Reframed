@@ -29,6 +29,20 @@ test('BigMetalBall drop compares the unclamped centre, jumps loose toys and acti
  assert.deepEqual([map.get(16).field7e39,map.get(21).field7f73,map.get(18).field7f77,map.get(22).field7e39],[1,60,1,1]);
 });
 
+test('a compact Seismo-Ball bounces a loose eye without crushing it or activating absent toys',()=>{
+ const {ball,w,map,rect,calls}=fixture(),eye=map.get(12),fire=map.get(22);
+ w.legacyCreatureStage=true;
+ for(const type of [9,10,11,13,16,18,21])map.delete(type);
+ w.resolveSprite=type=>map.get(type)??eye;
+ rect(ball,30,30,50,50);rect(eye,35,35,45,45);
+ ball.speed=20;applyOddballzFastBallContacts(ball,w);
+ applyOddballzBallDrop(ball,w);
+ assert.deepEqual(eye.jump,{active:1,velocity:-6,offset:0});
+ assert.deepEqual([eye.field7e39,eye.field7f73,eye.field7f77],[0,undefined,undefined]);
+ assert.equal(fire.field7e39,1);
+ assert.deepEqual(calls,[['sound',5]]);
+});
+
 test('BigMetalBall fast Cat contact requires speed above 75, positive area and two clear event slots',()=>{
  const {ball,w,cat,calls,rect}=fixture();
  rect(ball,10,10,20,20);rect(cat,20,10,30,20);

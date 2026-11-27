@@ -2,7 +2,7 @@ import {isNativeEditorDrawPortTable} from './native-editor-area-construction.js'
 import {readDiscardedSpritePalette} from '../shared/browser-palette-platform.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import { createNativeTextureDrawing } from "./native-texture-drawing.js";
-import { createNativeTextureSpritePixels, fixedSpriteDataView } from "./native-texture-sprite-pixels.js";
+import { blitNativeTextureSpritePixels, fixedSpriteDataView } from "./native-texture-sprite-pixels.js";
 
 // Sprite bounds434800/43a8f0, reached4358f5 and forwarding wrapper43a8d0.
 // field148 holds {field84: sprite[], field88: DWORD count}; each sprite has
@@ -90,8 +90,8 @@ export function createNativeTextureSprite(world, views) {
       return call("blitNativeBitmapSpriteFrame", sprite, frame, surface, area, sourcePoint);
     }
     const source = views ?? (drawing ??= createNativeTextureDrawing(world));
-    return createNativeTextureSpritePixels(world, typeof source.held === "function" ? source.held() : source)
-      .blit(sprite, frame, surface, area, sourcePoint);
+    return blitNativeTextureSpritePixels(typeof source.held === "function" ? source.held() : source,
+      sprite, frame, surface, area, sourcePoint);
   }
   // chosen: the selection draw's bounds made for owner shared, passed only
   // when only reads ran since; for the same owner and a frame that is not

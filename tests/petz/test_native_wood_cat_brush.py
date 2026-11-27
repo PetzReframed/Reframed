@@ -5,12 +5,10 @@ Its code is the Blue Dog Brush's byte for byte except one immediate: InitToyExtr
 (10001110) draws adjective 10 as (rand>>2)%5 + 28 where the Blue Dog Brush adds 29. So its
 GetSprite stores the same module tables over the same EXE class (Sprite_Brus), and the port
 routes it as the Blue Dog Brush with that one base changed."""
-import os, re, unittest
-import pefile
-from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+import os, unittest
 
 GAME = os.environ.get('PETZ_GAME_DIR', '')
-WEB = os.path.join(os.path.dirname(__file__), '..', '..', 'web')
+WEB = os.path.join(os.path.dirname(__file__), '..', '..', 'web', 'petz')
 BASE = 0x10000000
 
 
@@ -22,9 +20,28 @@ def read(name):
 class WoodCatBrushEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        import pefile
+        from capstone import Cs, CS_ARCH_X86, CS_MODE_32
         cls.dog = pefile.PE(os.path.join(GAME, 'Resource', 'Toyz', 'Blue Dog Brush.toy'))
         cls.cat = pefile.PE(os.path.join(GAME, 'Resource', 'Toyz', 'Wood Cat Brush.toy'))
         cls.md = Cs(CS_ARCH_X86, CS_MODE_32)
+
+    def test_wood_brush_sprite_ink_and_frame_origins(self):
+        from server.petz.ui_assets import decode_ui_sprite
+
+        resources = next(entry for entry in self.cat.DIRECTORY_ENTRY_RESOURCE.entries if str(entry.name) == 'SPR')
+        resource = next(entry for entry in resources.directory.entries if str(entry.name) == 'BRUS_C1')
+        data = resource.directory.entries[0].data.struct
+        sprites = decode_ui_sprite(self.cat.get_data(data.OffsetToData, data.Size))
+        for group, expected in [('GrabbedA', (86, 81, 52, 21, 696)), ('RestingA', (86, 117, 50, 21, 627))]:
+            with self.subTest(group=group):
+                frame, = sprites[group]
+                width, height = frame['width'], frame['height']
+                ink = {(i % width, i // width) for i, value in enumerate(frame['indices']) if value is not None}
+                self.assertEqual((frame['left'], frame['top'], width, height, len(ink)), expected)
+                xs, ys = zip(*ink)
+                self.assertEqual((min(xs), min(ys), max(xs), max(ys)), (0, 0, width - 1, height - 1))
+                self.assertIn((width // 2, height // 2), ink)
 
     def text(self, pe):
         t = pe.sections[0]
@@ -56,10 +73,8 @@ class WoodCatBrushEvidence(unittest.TestCase):
         imports = lambda pe: [(i.address, i.ordinal, i.name) for m in pe.DIRECTORY_ENTRY_IMPORT for i in m.imports]
         self.assertEqual(imports(self.cat), imports(self.dog))
 
-    def test_port_rows(self):
-        construction = read('native-family-room-toy-construction.js')
-        dog = re.search(r"'Toyz/Blue Dog Brush\.toy':(\{[^}]*\})", construction).group(1)
-        self.assertEqual(re.search(r"'Toyz/Wood Cat Brush\.toy':(\{[^}]*\})", construction).group(1), dog)
+class WoodCatBrushPortRows(unittest.TestCase):
+    def test_factory_selector_and_species_adjective(self):
         self.assertIn("[0x3c74,0x243c,'Sprite_Brus_C1']", read('native-family-room-toy-factory.js'))
         self.assertIn("[10,table.module.container==='Toyz/Wood Cat Brush.toy'?28:29,5]", read('native-family-room-toy-initialization.js'))
 

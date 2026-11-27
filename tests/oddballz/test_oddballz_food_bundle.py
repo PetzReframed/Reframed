@@ -43,7 +43,7 @@ class FoodBundleTests(unittest.TestCase):
             contents[tree / path] = data
             index['files'].append(dict(tree=path, install=path, source=dict(archive='ODDBALLZ.Z', path=path),
                                        size=len(data), sha256=sha256(data).hexdigest()))
-        for stem in ('JB_POP1', 'JB_RSET1'):
+        for stem in ('JB_POP1', 'JB_RSET1', 'POP1'):
             add('sounds/retail', f'sounds/{stem}.wav', stem.encode(), 'WAV', stem)
         add('common/base', 'text/PAL.out', b'palette', 'TXT', 'PAL')
         add('common/base', 'lnz/MASTER.lnz', b'master', 'LNZ', 'MASTER')
@@ -67,6 +67,10 @@ class FoodBundleTests(unittest.TestCase):
         sound_rows.extend([b'one'] * (277 - len(sound_rows)))
         sound_rows[169:173] = [b'PTZFILES\\ODD\\WA\\SOUNDS\\WA_EATG4.WAV'] * 4
         sound_rows[276] = b'PTZFILES\\ODD\\WA\\SOUNDS\\WA_SWAL1.WAV'
+        if transforms:
+            sound_rows.extend([b'one'] * (297 - len(sound_rows)))
+            sound_rows[18] = b'SOUNDS\\COW.WAV'
+            sound_rows[296] = b'SOUNDS\\ZZ_XTR1.WAV'
         add('eggs/WA/odd', 'text/WA_SND.txt', b'\r\n'.join(sound_rows)+b'\r\n', 'TXT', 'WA_SND')
         for module, stems in [('sounds/base', ('EATG5','EATG6','EATG7','EATG8','SWAL2')),
                               ('sounds/retail', ('EATS7','EATS8','SWAL3','SWAL4')),
@@ -398,13 +402,15 @@ class FoodBundleTests(unittest.TestCase):
             with self.assertRaisesRegex(TreeError, 'original Oddballz Help file bytes'):
                 self.export(fixture, include_food=True)
 
-    def test_popup_help_exports_the_shared_egg_block_and_three_program_blocks_only_for_the_prepared_playpen(self):
+    def test_popup_help_exports_the_shared_egg_block_and_three_program_blocks_for_both_playpens(self):
         fixture = self.fixture(transforms=True)
-        self.assertFalse(any(k.startswith('popup/') for k in self.export(fixture)['files']))
+        compact = self.export(fixture)['files']
         files = self.export(fixture, include_food=True)['files']
         for block in (582, 583, 588, 589):
             group = 'egg-info' if block == 582 else 'popup'
             row = files[f'{group}/strings/{block}']
+            self.assertEqual(compact[f'{group}/strings/{block}']['resource'], row['resource'])
+            self.assertEqual(compact[f'{group}/strings/{block}']['source'], row['source'])
             entry, = (e for e in fixture[4]['program'] if e['type'] == 6 and e['name'] == block)
             self.assertEqual(row['source'], dict(module='program', type=6, name=block, path='strings.json'))
             self.assertEqual(row['resource'], {'size': entry['size'], 'sha256': entry['sha256']})
@@ -513,15 +519,43 @@ class FoodBundleTests(unittest.TestCase):
         self.assertEqual([p['source']['name'] for p in parts],['GRUB0','GRUB1'])
         self.assertEqual(written[out/files['food/animations']['file']],b'first animationsecond')
 
-    def test_stage_contents_exports_shelf_cover_waves_only_with_food(self):
+    def test_compact_bundle_exports_the_installed_pop_box_songs_and_sounds(self):
+        fixture = self.fixture()
+        tree, out, contents, written, _ = fixture
+        manifest = self.export(fixture)
+        self.assertNotIn('stageContents', manifest)
+        files = manifest['files']
+        for n in range(1, 5):
+            path = f'songs/JB_TUNE{n}.WAV'
+            self.assertEqual(files[path]['source'], {'archive': 'ODDBALLZ.Z', 'path': path})
+            self.assertEqual(written[out / files[path]['file']], contents[tree / path])
+        for stem in ('JB_POP1', 'JB_RSET1'):
+            row = files[f'sounds/{stem}']
+            self.assertEqual(row['source']['module'], 'sounds/retail')
+            self.assertEqual(written[out / row['file']], contents[tree / 'sounds/retail' / row['source']['path']])
+
+    def test_compact_incubator_exports_its_refusal_wave_without_the_magnet_group(self):
+        fixture = self.fixture()
+        tree, out, contents, written, modules = fixture
+        entries = [row for row in modules['sounds/retail'] if row['name'] != 'MA_ON1']
+        contents[tree / 'sounds/retail/module.json'] = json.dumps({'entries': entries}).encode()
+        files = self.export(fixture)['files']
+        self.assertNotIn('sounds/MA_PICK1', files)
+        row = files['sounds/MUTATE18']
+        self.assertEqual(row['source'], dict(module='sounds/base', path='sounds/MUTATE18.wav', type='WAV', name='MUTATE18'))
+        self.assertEqual(written[out / row['file']], contents[tree / 'sounds/base/sounds/MUTATE18.wav'])
+
+    def test_compact_and_full_stages_export_shelf_cover_and_tray_control_waves(self):
         fixture = self.fixture()
         tree, out, contents, written, _ = fixture
         ordinary = self.export(fixture)
         modern = self.export(fixture, include_food=True)
-        for name in ('EC_IRSO1', 'EC_IRSC1', 'EC_MAX1', 'EC_MIN1', 'EC_ROTA1', 'CAMERA'):
+        for name in ('CAMERA', 'EC_IRSO1', 'EC_IRSC1'):
+            self.assertEqual(ordinary['files']['sounds/'+name], modern['files']['sounds/'+name])
+        for name in ('EC_MAX1', 'EC_MIN1', 'EC_ROTA1', 'EC_BUTA1', 'SS_BUTA1', 'EC_BUTB1', 'SS_BUTB1'):
             key = f'sounds/{name}'
-            self.assertNotIn(key, ordinary['files'])
             row = modern['files'][key]
+            self.assertEqual(ordinary['files'][key], row)
             path = key + '.wav'
             raw = contents[tree / 'sounds/base' / path]
             self.assertEqual(row['source'], dict(module='sounds/base', type='WAV', name=name, path=path))
@@ -667,20 +701,49 @@ class FoodBundleTests(unittest.TestCase):
     def test_default_export_does_not_request_food_resources(self):
         f=self.fixture();m=self.export(f)
         self.assertNotIn('foods',m);self.assertFalse(any(k.startswith('food/') for k in m['files']))
-        self.assertFalse(any(k.startswith(('filmstrips/RBUL.', 'filmstrips/QURK.', 'sounds/MO_')) for k in m['files']))
+        self.assertIn('filmstrips/RBUL.flh', m['files'])
+        self.assertIn('filmstrips/RBUL.flm', m['files'])
+        for key in ('filmstrips/QURK.flh', 'filmstrips/QURK.flm', 'sounds/MO_MDHT1'):
+            self.assertIn(key, m['files'])
         self.assertFalse(any(k.startswith('sounds/GR_FEAR') for k in m['files']))
 
-    def test_only_the_modern_stage_exports_the_eggs_original_tip_table(self):
+    def test_compact_and_modern_stages_export_the_eggs_original_tip_table(self):
         fixture = self.fixture()
         tree, out, contents, written, _ = fixture
-        self.assertNotIn('egg-tips/WA', self.export(fixture)['files'])
+        compact = self.export(fixture)['files']['egg-tips/WA']
         row = self.export(fixture, include_food=True)['files']['egg-tips/WA']
         path = 'text/WA.stb'
         self.assertEqual(row['source'], dict(module='eggs/WA/odd', type='STB', name='WA', path=path))
+        self.assertEqual(compact['source'], row['source'])
         self.assertEqual(written[out / row['file']], contents[tree / 'eggs/WA/odd' / path])
         contents[tree / 'eggs/WA/odd' / path] += b'!'
         with self.assertRaises(TreeError):
             self.export(fixture, include_food=True)
+
+    def test_compact_and_full_bundles_export_robo_pogo_and_shared_hand_sounds(self):
+        fixture = self.fixture()
+        tree, out, contents, written, _ = fixture
+        for include_food in (False, True):
+            files = self.export(fixture, include_food=include_food)['files']
+            for module, names in (('base', ('PULL1', 'PUT2')),
+                                  ('base', ('RG_EMPT1', 'RG_FIRE1', 'RG_HIT1')),
+                                  ('retail', ('FE_SPRA1',)),
+                                  ('retail', ('POP',)),
+                                  ('retail', ('LS_OFF1', 'LS_ON1')),
+                                  ('base', ('EXPLODE1',)),
+                                  ('base', ('POP2',)),
+                                  ('retail', ('DY_DROP2', 'DY_PICK1', 'DY_PUT1')),
+                                  ('retail', ('BB_FDIN1', 'BB_FDOT1', 'BB_HIT1', 'BB_MOVE2', 'BB_ROLL4', 'BB_THUD2')),
+                                  ('base', ('MUTATE18',)),
+                                  ('retail', ('MA_CRAK1', 'MA_FDOT1', 'MA_FDOT2', 'MA_HIT3', 'MA_NUET1', 'MA_ON1',
+                                              'MA_PICK1', 'MA_STUK1', 'MUTATE17', 'MUTATE3', 'MUTATE7', 'MUTATE5')),
+                                  ('retail', ('SF_PICK1', 'SF_PICK2', 'SF_PUT1', 'SF_PUT2')),
+                                  ('retail', ('WU_HOP1', 'WU_HOP2', 'WU_OFF1', 'WU_ON1', 'WU_POKE1', 'WU_SOFT2', 'WU_WIND1'))):
+                for name in names:
+                    row = files[f'sounds/{name}']
+                    path = f'sounds/{name}.wav'
+                    self.assertEqual(row['source'], dict(module='sounds/'+module, path=path, type='WAV', name=name))
+                    self.assertEqual(written[out / row['file']], contents[tree / 'sounds' / module / path])
 
     def test_modern_cat_sound_uses_each_hatchable_egg_table_and_shared_waves(self):
         fixture = self.fixture()
@@ -689,7 +752,6 @@ class FoodBundleTests(unittest.TestCase):
         for key, module, path, kind, name in (
                 ('cat-sounds/WA', 'eggs/WA/odd', 'text/WA_SND.txt', 'TXT', 'WA_SND'),
                 ('sounds/CAMOFLG1', 'sounds/retail', 'sounds/CAMOFLG1.wav', 'WAV', 'CAMOFLG1'),
-                ('sounds/DY_DROP2', 'sounds/retail', 'sounds/DY_DROP2.wav', 'WAV', 'DY_DROP2'),
                 ('sounds/LO_TRIP1', 'sounds/retail', 'sounds/LO_TRIP1.wav', 'WAV', 'LO_TRIP1'),
                 ('sounds/WHISTLE1', 'sounds/base', 'sounds/WHISTLE1.wav', 'WAV', 'WHISTLE1'),
                 ('sounds/PAW1', 'sounds/base', 'sounds/PAW1.wav', 'WAV', 'PAW1'),
@@ -710,29 +772,10 @@ class FoodBundleTests(unittest.TestCase):
                 ('sounds/THUD1', 'sounds/base', 'sounds/THUD1.wav', 'WAV', 'THUD1'),
                 ('sounds/GROW2', 'sounds/base', 'sounds/GROW2.wav', 'WAV', 'GROW2'),
                 ('sounds/MUTATE11', 'sounds/base', 'sounds/MUTATE11.wav', 'WAV', 'MUTATE11'),
-                ('sounds/POP', 'sounds/retail', 'sounds/POP.wav', 'WAV', 'POP'),
-                ('sounds/POP1', 'sounds/retail', 'sounds/POP1.wav', 'WAV', 'POP1'),
-                ('sounds/POP2', 'sounds/base', 'sounds/POP2.wav', 'WAV', 'POP2'),
                 ('sounds/ZZ_XTR1', 'sounds/retail', 'sounds/ZZ_XTR1.wav', 'WAV', 'ZZ_XTR1'),
                 ('sounds/ZZ_XTR2', 'sounds/retail', 'sounds/ZZ_XTR2.wav', 'WAV', 'ZZ_XTR2'),
                 ('sounds/STRETCH1', 'sounds/retail', 'sounds/STRETCH1.wav', 'WAV', 'STRETCH1'),
-                ('sounds/STRETCH2', 'sounds/retail', 'sounds/STRETCH2.wav', 'WAV', 'STRETCH2'),
-                ('sounds/FE_SPRA1', 'sounds/retail', 'sounds/FE_SPRA1.wav', 'WAV', 'FE_SPRA1'),
-                ('sounds/LS_OFF1', 'sounds/retail', 'sounds/LS_OFF1.wav', 'WAV', 'LS_OFF1'),
-                ('sounds/LS_ON1', 'sounds/retail', 'sounds/LS_ON1.wav', 'WAV', 'LS_ON1'),
-                *((f'sounds/{stem}', 'sounds/retail', f'sounds/{stem}.wav', 'WAV', stem)
-                  for stem in ('DY_PICK1', 'DY_PUT1', 'SF_PICK1', 'SF_PICK2', 'SF_PUT1', 'SF_PUT2',
-                               'BB_FDIN1', 'BB_FDOT1', 'BB_HIT1', 'BB_MOVE2', 'BB_ROLL4', 'BB_THUD2',
-                               'MA_CRAK1', 'MA_FDOT1', 'MA_FDOT2', 'MA_HIT3', 'MA_NUET1', 'MA_ON1', 'MA_PICK1', 'MA_STUK1',
-                               'MUTATE17', 'MUTATE3', 'MUTATE7', 'MUTATE5',
-                               'WU_HOP1', 'WU_HOP2', 'WU_OFF1', 'WU_ON1', 'WU_POKE1', 'WU_SOFT2', 'WU_WIND1')),
-                ('sounds/MUTATE18', 'sounds/base', 'sounds/MUTATE18.wav', 'WAV', 'MUTATE18'),
-                ('sounds/EXPLODE1', 'sounds/base', 'sounds/EXPLODE1.wav', 'WAV', 'EXPLODE1'),
-                ('sounds/PULL1', 'sounds/base', 'sounds/PULL1.wav', 'WAV', 'PULL1'),
-                ('sounds/RG_EMPT1', 'sounds/base', 'sounds/RG_EMPT1.wav', 'WAV', 'RG_EMPT1'),
-                ('sounds/RG_FIRE1', 'sounds/base', 'sounds/RG_FIRE1.wav', 'WAV', 'RG_FIRE1'),
-                ('sounds/RG_HIT1', 'sounds/base', 'sounds/RG_HIT1.wav', 'WAV', 'RG_HIT1'),
-                ('sounds/PUT2', 'sounds/base', 'sounds/PUT2.wav', 'WAV', 'PUT2')):
+                ('sounds/STRETCH2', 'sounds/retail', 'sounds/STRETCH2.wav', 'WAV', 'STRETCH2')):
             self.assertNotIn(key, ordinary)
             self.assertEqual(modern[key]['source'], dict(module=module, path=path, type=kind, name=name))
             tree, out, contents, written, _ = fixture
@@ -742,7 +785,19 @@ class FoodBundleTests(unittest.TestCase):
         f = self.fixture(transforms=True)
         ordinary = self.export(f)['files']
         modern = self.export(f, include_food=True)['files']
-        self.assertFalse(any(key.startswith('transforms/') for key in ordinary))
+        compact_forms = {key: row for key, row in ordinary.items() if key.startswith('transforms/')}
+        self.assertEqual(compact_forms, {key: row for key, row in modern.items() if key.startswith('transforms/')})
+        self.assertEqual(ordinary['cat-sounds/WA'], modern['cat-sounds/WA'])
+        _, out, _, written, _ = f
+        for item, stem, module, expected in [('WA/voice','COW','eggs/WA/odd',b'walret cow'),
+                                              ('common','ZZ_XTR1','sounds/retail',b'ZZ_XTR1')]:
+            voice = written[out / ordinary['cat-waves/' + item]['file']]
+            start = 4 + int.from_bytes(voice[:4], 'little')
+            self.assertEqual(json.loads(voice[4:start])['waves'], [{
+                'name': stem, 'module': module, 'size': len(expected), 'packed': False,
+                'wave': {'size': len(expected), 'sha256': sha256(expected).hexdigest()}
+            }])
+            self.assertEqual(voice[start:], expected)
         for key, folder in [('names/576','program'), ('names/579','program'), ('WA/odx/COW','eggs/WA/odx'),
                             ('retail/PIG','common/retail'), ('textures/base/HAIR10','common/base')]:
             self.assertEqual(modern['transforms/' + key]['source']['module'], folder)

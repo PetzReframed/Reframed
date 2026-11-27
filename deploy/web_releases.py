@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 import re
 import shutil
+import stat
 import uuid
 
 IDENTIFIER = re.compile(r'[a-f0-9]{64}')
@@ -30,14 +31,16 @@ ODDBALLZ_INDEX = 'oddballz.html'
 
 
 def _plain(path: Path, root: Path):
-    if path.is_symlink() or getattr(path.lstat(), 'st_file_attributes', 0) & 1024:
+    metadata = path.lstat()
+    if stat.S_ISLNK(metadata.st_mode) or getattr(metadata, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
         raise ValueError('Release paths must not be links or reparse points')
     if not path.resolve().is_relative_to(root.resolve()):
         raise ValueError('Release path escapes its directory')
+    return metadata
 
 
 def _json(path, limit):
-    if path.stat().st_size > limit:
+    if _plain(path, path.parent).st_size > limit:
         raise ValueError('Release metadata is too large')
     with path.open('rb') as source:
         data = source.read(limit + 1)
@@ -66,8 +69,7 @@ class WebRelease:
         if descriptor is None:
             return None
         path = self.root / name
-        _plain(path, self.root)
-        if path.stat().st_size != descriptor['size']:
+        if _plain(path, self.root).st_size != descriptor['size']:
             raise ValueError('Published release file changed')
         with path.open('rb') as source:
             data = source.read(descriptor['size'] + 1)
@@ -82,7 +84,6 @@ def load_release(directory: Path, identifier: str) -> WebRelease:
     directory = Path(directory)
     _plain(directory, directory.parent)
     manifest_path = directory / 'manifest.json'
-    _plain(manifest_path, directory)
     manifest, raw = _json(manifest_path, 1024 * 1024)
     if hashlib.sha256(raw).hexdigest() != identifier:
         raise ValueError('Release manifest checksum mismatch')
@@ -129,7 +130,6 @@ class WebReleases:
         image_root = Path(image_root)
         _plain(image_root, image_root.parent)
         current_path = image_root / 'current.json'
-        _plain(current_path, image_root)
         current, _ = _json(current_path, 4096)
         if not isinstance(current, dict) or current.get('format') != 'petz-web-current-v1':
             raise ValueError('Invalid current release metadata')

@@ -38,6 +38,28 @@ def bmp8(width, height):
     return head + table + b''.join(bytes((x * 7 + y) & 255 for x in range(width)).ljust(stride, b'\0') for y in range(height))
 
 
+class ResourceRangesTests(unittest.TestCase):
+    def test_one_module_scan_collects_both_formats_and_preserves_packet_references(self):
+        from tests.petz.fixtures.resource_pe import resource_pe
+        from tools.petz.assets import pe
+        from tools.petz.bundle_jxl import resource_ranges
+
+        data, rows = resource_pe({(2, 1): b'dib', ('BMP', 1): b'bmp', ('SPR', 1): b'sprite',
+                                  ('WAV', 2): b'sound', ('BHD', 1): b'ball count', ('BDT', 1): b'animation',
+                                  ('TEXT', 1): b'not a candidate'})
+        prefix = b'packet'
+        files = {'room': prefix + data}
+        refs = {'room': {(0, len(prefix))}}
+        modules = {'Room.env': ['room', len(prefix), len(data), sha(data)]}
+        with patch.object(pe, 'read_pe', wraps=pe.read_pe) as parse:
+            pictures, formats = resource_ranges(files, refs, modules)
+        parse.assert_called_once_with(data)
+        expected = {kind: (len(prefix) + offset, size) for kind, _, offset, size, _, _ in rows}
+        self.assertEqual(pictures['room'], refs['room'] | {expected['2'], expected['BMP']})
+        self.assertEqual(formats['room'], refs['room'] | {expected[k] for k in ('SPR', 'WAV', 'BHD', 'BDT')})
+        self.assertEqual(refs, {'room': {(0, len(prefix))}})
+
+
 @unittest.skipUnless(shutil.which('node'), 'needs Node.js')
 class BundleJxlTests(unittest.TestCase):
     def setUp(self):

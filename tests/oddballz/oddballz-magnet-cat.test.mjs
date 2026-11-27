@@ -4,7 +4,7 @@ import {createOddballzSprite,moveOddballzSprite,updateOddballzSprite} from '../.
 import {affectOddballzMagnetCat} from '../../web/oddballz/magnet-cat.js';
 import {createOddballzWorld} from '../../web/oddballz/world.js';
 import {createOddballzCat,tickOddballzCat} from '../../web/oddballz/states.js';
-import {enterOddballzSwallowedMagnet} from '../../web/oddballz/swallowed-magnet.js';
+import {enterOddballzSwallowedMagnet,tickOddballzSwallowedMagnetField} from '../../web/oddballz/swallowed-magnet.js';
 
 test('the Gravitron shrinks both live scales and emits one original cue upon crossing a multiple of 25',()=>{
  const state=new Int16Array(32),scales=[],cues=[],tips=[],draws=[];
@@ -94,6 +94,25 @@ test('holding a swallowed Gravitron pulls loose playpen toys toward the creature
  ball.holder=null;
  tickOddballzCat(world);
  assert.deepEqual(calls,['Brain','field pose','resting hand','food poll']);
+});
+
+test('a compact hatchling with a swallowed Gravitron attracts the real ball and leaves its loose eye alone',()=>{
+ const cat=createOddballzCat(),state=new Int16Array(32),magnet=createOddballzSprite(18);
+ state[0x15]=256;
+ cat.rect={left:100,top:90,right:140,bottom:130};
+ cat.being={state,ballz:{balls:3,added:0,sizes:[0,0,20]},model:{sizeDiffs:[0,0,0]},
+  poseOf:()=>({positions:new Int16Array(9),bounds:{left:0,top:0}})};
+ const eye=createOddballzSprite(12),ball=createOddballzSprite(17),sounds=[];
+ eye.middle={x:105,y:90};ball.middle={x:180,y:90};ball.field7f45=.5;
+ magnet.holder=cat;magnet.sound={requestDefaults:{field3a:0,field3c:0,field40:100,field44:100},
+  admit:r=>sounds.push(r.id),clear(){},enqueueIndexed:r=>sounds.push(r.id)};
+ const draws=[20,0],w={legacyCreatureStage:true,retail:true,cat,magnet,shell:{},
+  resolveSprite:type=>type===17?ball:eye,random:{next:()=>draws.shift()??assert.fail('unexpected draw')}};
+ tickOddballzSwallowedMagnetField(w);
+ assert.deepEqual([ball.push.speed,eye.push.active,sounds],[10,0,[70,71]]);
+ const choices=[];
+ enterOddballzSwallowedMagnet(w,assert.fail,id=>choices.push(id));
+ assert.deepEqual([cat.field963b,cat.field963d,cat.magneticToyPoints[0],choices,draws],[0,1,{x:180,y:90},[5],[]]);
 });
 
 test('swallowed Gravitron selection retains far positions and consumes only the eligible stock rolls',()=>{

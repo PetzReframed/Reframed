@@ -1,11 +1,44 @@
 import base64
 from hashlib import sha256
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from server.petz.import_assets import load_project_assets
 from server.petz.native_adoption_resources import native_adoption_resource_packet
 from server.petz.native_adoption_inventory import INVENTORY
-from server.petz.assets import AssetError
+from server.petz.assets import AssetError, AssetStore
+from tests.petz.fixtures.resource_pe import resource_pe
 from unittest.mock import patch
+
+class AuthoredAdoptionResourcesTests(unittest.TestCase):
+    def test_two_modules_keep_their_own_sprite_and_reject_a_changed_container(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            breed = root / 'Resource/Catz/Fixture.cat'
+            breed.parent.mkdir(parents=True)
+            breed.touch()
+            inventory = []
+            sprites = [b'first authored frame', b'second authored frame']
+            for container, sprite in zip(('Area/Fixture.env', 'Toyz/Fixture.toy'), sprites, strict=True):
+                image, rows = resource_pe({('SPR', 'HART'): sprite, ('TXT', 'UNLISTED'): b'excluded'})
+                kind, name, offset, size, digest, _ = next(row for row in rows if row[0] == 'SPR')
+                path = root / 'Resource' / container
+                path.parent.mkdir(parents=True)
+                path.write_bytes(image)
+                inventory.append({'container': container, 'size': len(image), 'sha256': sha256(image).hexdigest(),
+                                  'resources': [{'type': kind, 'name': name, 'language': '1033',
+                                                 'offset': offset, 'size': size, 'sha256': digest}]})
+            store = AssetStore(root)
+            with patch('server.petz.native_adoption_resources.INVENTORY', inventory):
+                packet = native_adoption_resource_packet(store)
+                self.assertEqual(packet['scope'], 'adoption-startup-resources')
+                for module, pin, sprite in zip(packet['modules'], inventory, sprites, strict=True):
+                    self.assertEqual(module, {**pin, 'resources': [
+                        {**pin['resources'][0], 'encoded': base64.b64encode(sprite).decode('ascii')}]})
+                pe = store.pe(store.resource_root / inventory[1]['container'])
+                with patch.object(pe, 'data', pe.data[:-1] + bytes([pe.data[-1] ^ 1])):
+                    with self.assertRaisesRegex(AssetError, 'identity'):
+                        native_adoption_resource_packet(store)
 
 class AdoptionResourcesTests(unittest.TestCase):
     @classmethod

@@ -1,17 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
-import {createNativeMouseResourcesFromPayload as create} from '../../web/petz/native-mouse-resources.js';
+import {createNativeMouseResourcesFromPayload as fromPayload} from '../../web/petz/native-mouse-resources.js';
 import {createNativeResourceModuleRegistry} from '../../web/petz/native-texture-resources.js';
-const root=fileURLToPath(new URL('../..',import.meta.url));
-const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from server.petz.import_assets import load_project_assets;from server.petz.native_mouse_resources import native_mouse_resource_packet;print(json.dumps(native_mouse_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:1024*1024});
-assert.equal(result.status,0,result.stderr);const payload=JSON.parse(result.stdout);
-
+import {roomResourceFixture} from './fixtures/room-resource-packet.mjs';
+import {playsceneWave} from './playscene-fixture.mjs';
+import {NATIVE_MOUSE_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-mouse-resource-inventory.js';
+const {payload,create,deferred}=roomResourceFixture({room:'mouse',inventory,label:'Native MouseSprite resources',fromPayload,
+ resourceBytes:({type,name})=>type==='WAV'?playsceneWave({frames:name.length+1}):undefined});
+test('production mouse provider accepts its complete deferred inventory',async()=>{
+ const provider=await fromPayload({payload:deferred});
+ assert.equal(provider.diagnostics().sourceBytes,208326);
+ assert.equal(provider.diagnostics().resources,39);
+});
 test('Mouse definitions, fourteen animation streams and sixteen sounds retain exact original owners and bytes',async()=>{
  const moduleRegistry=createNativeResourceModuleRegistry(),a=await create({payload,moduleRegistry}),b=await create({payload,moduleRegistry});
  assert.equal(a.modules[0],b.modules[0]);assert.equal(a.modules[1],b.modules[1]);
- assert.equal(a.diagnostics().sourceBytes,208326);assert.equal(a.diagnostics().resources,39);
+ assert.equal(a.diagnostics().sourceBytes,payload.modules.flatMap(module=>module.resources).reduce((sum,row)=>sum+row.size,0));assert.equal(a.diagnostics().resources,39);
  assert.equal(a.modules[0].container,'Petz 5 Rez.dll');assert.equal(a.modules[1].container,'Catz 5 Snd.dll');
  for(let i=0;i<2;i++)for(const row of payload.modules[i].resources){
   const h=a.hostServices.findResource(a.modules[i],row.name,row.type),l=a.hostServices.loadResource(a.modules[i],h);

@@ -26,7 +26,7 @@ function preview(canvas,{tile,bitmap},rgb){
 // 11a0 reads the profile's background filename. The prepared page also
 // supports an explicit URL selection for a single visit.
 export async function restoreOddballzBackground(scene,requested,onUnavailable){
- if(!scene.stageContents||requested!==null)return;
+ if(!scene.backgroundNames?.length||requested!==null)return;
  const saved=scene.creatureProfiles?.toyOptions?.get(46);
  const stem=scene.backgroundNames.find(name=>(name==='Logo'?'':name+'.BMP')===saved);
  if(!stem||stem===scene.background)return;

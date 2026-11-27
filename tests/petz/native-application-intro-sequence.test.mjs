@@ -13,6 +13,13 @@ function fixture(){
  Object.assign(world,{getShlGlobals:()=>shell,getNativeApplicationGlobals:()=>options,getNativeApplicationIntroStackBytes:n=>new Uint8Array(n).fill(0xa5),loadStringA:(m,id,b,n)=>{events.push(['load',m,id]);assert.equal(n,256);const s=strings.get(id)??'';b.set(ansi(s));return s.length;},loadCursorA:(m,id)=>{events.push(['cursor',m,id]);return {cursor:true};},setCursor:cursor=>events.push(['setCursor',cursor]),findResourceA:(m,id,type)=>{events.push(['find',m,id,type]);return id===65535?null:{id};},dialogBoxParamA:(...args)=>{events.push(['dialog',...args]);return 10002;}});
  return{heap,shell,options,world,events,module,strings,api:createNativeApplicationIntroSequence(world,heap)};
 }
+test('hidden order page is left out of the Startup Screens sequence',()=>{
+ const f=fixture();f.world.hideIntroOrderPage=true;
+ const pages=[];
+ f.world.dialogBoxParamA=(_module,id,_owner,_entry,flags)=>{pages.push([id,flags]);return flags&1?10002:10001;};
+ assert.equal(f.api.run(2,1,0),10002);
+ assert.deepEqual(pages.map(([id])=>id),[40,41]);
+});
 test('all original mode/species branches select exact lists and low-byte flags',()=>{
  for(const species of[0,1,2])for(const mode of[0,1,2,3,4]){
   const f=fixture();f.shell.field278=species;assert.equal(f.api.run(mode,257,258),10002);

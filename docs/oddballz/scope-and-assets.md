@@ -35,6 +35,9 @@ rendering and animation foundations.
   shows when food and Shelf toy controls are unavailable. A complete roster with full playpen data shows no notice.
   The playpen draws program hints even when a bundle has no per-egg tip tables: a request for a missing egg hint
   clears the current text and the timed tutorial continues.
+  Compact hatchable bundles also display the tutorial. When the compact tray's eggs have their original STB files,
+  the exporter includes them. Hatching selects the egg's introduction, then its next retail hint when the loose
+  creature's tutorial counter reaches 140. [Tutorial timing](../../web/oddballz/text-tips.js) · [Authored replay](../../tests/oddballz/oddballz-authored-hatching.test.mjs)
 
 ### The eggs in the crate
 

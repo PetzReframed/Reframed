@@ -4,6 +4,7 @@ import {createNativeOberonInitialization} from './native-oberon-initialization.j
 import {runNativeTask,isNativeTaskContinuation,failNativeTaskContinuation,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeGeneralOptions} from './native-general-options.js';
 import {createNativeScreenSaverOptions} from './native-screen-saver-options.js';
+import {desktopScreenSaverAction} from './desktop-screen-saver.js';
 import {createNativeCaseCleanup} from './native-case-cleanup.js';
 import {createNativeAboutDialogs} from './native-about-dialogs.js';
 import {createNativeApplicationHelp} from './native-application-help.js';
@@ -34,6 +35,10 @@ export function createNativeApplicationMenuCommand(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native application commands require ${name}.`);const value=world[name](...args);if(value?.then)throw Error(`Native application commands require synchronous ${name}.`);return value;};
  const use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a);
  function* body(command){
+  if(world.requestDesktopScreenSaver){
+   const action=desktopScreenSaverAction(command);
+   if(action){call('requestDesktopScreenSaver',action);return 1;}
+  }
   if(command>27999&&command<29000){yield* createNativePetzProfile(world).runTask(command-28000);return 1;} //4046cd..4046ff: DoPetProfileDialog 415650, roster index (not a pet ID).
   if(command>0x2b5b&&command<14000){yield* resolveNativeTaskResultTask(use('setNativeAreaByMenuText409900',(menu,id)=>createNativeOberonPickArea(world).select(menu,id),world.global658868,command));return 1;}
   if(command>99&&command<0x72){ //404733..40477a: Paint Can, captured root +2f0.
@@ -42,7 +47,7 @@ export function createNativeApplicationMenuCommand(world){
    call('getShlGlobals').field510=null;return 1;
   }
   if(command===0x4e23||command===0x2b0d){call('postMessageA',call('getShlGlobals').field540,0x10,0,0);return 1;}
-  if(command===NATIVE_DESKTOP_COMMAND)return 1; //port limitation: Desktop mode is not available in the browser port (see NATIVE_DESKTOP_COMMAND)
+  if(command===NATIVE_DESKTOP_COMMAND&&world.desktopSceneAvailable!==true)return 1;
   const area=AREAS[command];
   if(area!==undefined){use('requestNativeOberonArea4ceb10',(m,n)=>createNativeOberonInitialization(world).request(m,n),world.global66a810,Uint8Array.from([...area].map(c=>c.charCodeAt(0)).concat(0)));return 1;}
   if(command===0x4e2a){yield* createNativeGeneralOptions(world).open();return 1;}

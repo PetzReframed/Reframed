@@ -21,10 +21,8 @@ const texturesByWorld=new WeakMap();
 // Alpo4ac7e0 uses the current Filmstrip WORD and constant253, ignoring flags.
 // Mouse/Milk/Bone4cbdc0 forward directly to ScriptSprite481bb0, without the Pet gate.
 export const isNativeToyDrawingTable=table=>Boolean(isNativeEnchantedBoxTable(table)||nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||table===NATIVE_MOUSE_SPRITE_TABLES.root||nativeStarterToyKind(table)||nativeAdoptionBallKind(table));
-export function createNativeToyDrawing(world){
- const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native toy drawing requires ${name}.`);const result=world[name](...args);if(result?.then)throw Error(`Native toy drawing requires synchronous ${name}.`);return result;};
- const owner=value=>value.execution?value:createNativeActorStorage(nativeRuntimeMemoryFor(value),nativeRuntimeMemoryFor(value).owner(value),'alpo');
- function drawAlpo(value,clip,bounds,destination,_flags){
+const owner=value=>value.execution?value:createNativeActorStorage(nativeRuntimeMemoryFor(value),nativeRuntimeMemoryFor(value).owner(value),'alpo');
+export function drawNativeAlpoSprite(world,value,clip,bounds,destination){
   const actor=owner(value),film=actor.execution.field3c24;if(film===null||film===0)return;
   const view=film instanceof Uint8Array?createNativeTextureBitmapStorage(film):film;
   // Presentation observes the actual unscaled SPR origin; custom drawing keeps its existing bounds anchor.
@@ -32,7 +30,10 @@ export function createNativeToyDrawing(world){
   let textures=texturesByWorld.get(world);
   if(!textures){textures=createNativeTextureDrawing(world);texturesByWorld.set(world,textures);}
   return textures.draw(view,view.field112,destination,bounds,clip,253);
- }
+}
+export function createNativeToyDrawing(world){
+ const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native toy drawing requires ${name}.`);const result=world[name](...args);if(result?.then)throw Error(`Native toy drawing requires synchronous ${name}.`);return result;};
+ const drawAlpo=(value,clip,bounds,destination,_flags)=>drawNativeAlpoSprite(world,value,clip,bounds,destination);
  function invoke(value,table,slot,...args){
   if(!isNativeToyDrawingTable(table))return call('invokeUnknownNativeToyDrawingVirtual',value,table,slot,...args);
   const actor=owner(value);

@@ -18,7 +18,7 @@ put away. Then:
   each handed the pet with an owner name and an adopter put back into the file (as a pet stored by an earlier
   version, or by another server, would arrive). C, who never entered a name, meets it: the stored file loads in the
   game, the pet comes out of the Door under its name, and its naming dialog offers "unknown", the name the game
-  keeps until one is entered, in an editable field beside the greyed pet name; C cancels and leaves. B first
+  keeps until one is entered. Both name fields are editable. C cancels and leaves. B first
   adopts a pet of their own as "Owner Beta", then meets the shared pet: the dialog offers "Owner Beta". B adopts it:
   the Petz Profile says Owner Beta, the saved file has Owner Beta as owner and adopter and nothing of the name
   that was put into the file, and the remembered name is still Owner Beta.
@@ -229,12 +229,12 @@ def run(browser, runtime, out):
             naming.last.wait_for(timeout=60000)
             name_box, owner_box = naming.last.locator('[data-native-control-id="1102"]'), naming.last.locator('[data-native-control-id="1103"]')
             if name_box.input_value() == RENAMED:
-                offered = {'name': name_box.input_value(), 'nameDisabled': name_box.is_disabled(), 'owner': owner_box.input_value(), 'ownerEditable': owner_box.is_editable()}
+                offered = {'name': name_box.input_value(), 'nameEditable': name_box.is_editable(), 'owner': owner_box.input_value(), 'ownerEditable': owner_box.is_editable()}
                 c.screenshot(path=str(out / 'naming-fresh-player.png'))
             handle = naming.last.element_handle(); naming.last.locator('[data-native-control-id="2"]').click()
             c.wait_for_function('e=>!e.isConnected', arg=handle, timeout=30000)
             if offered: break
-        assert offered == {'name': RENAMED, 'nameDisabled': True, 'owner': 'unknown', 'ownerEditable': True}, offered
+        assert offered == {'name': RENAMED, 'nameEditable': True, 'owner': 'unknown', 'ownerEditable': True}, offered
         assert native(c, REMEMBERED) == 'unknown'
         result['freshPlayer'] = offered
         assert not c_errors, c_errors
@@ -248,7 +248,7 @@ def run(browser, runtime, out):
         assert native(b, REMEMBERED) == 'Owner Beta', native(b, REMEMBERED)
         meet(b, b_poll, b_tick, RENAMED); assert len(b_files) == 1 and b_files[0].count(FOREIGN) == 2, len(b_files)
         shown = adopt_visitor(b, b_poll, b_tick, RENAMED)
-        assert shown == {'name': RENAMED, 'disabled': True, 'owner': 'Owner Beta'}, shown
+        assert shown == {'name': RENAMED, 'disabled': False, 'owner': 'Owner Beta'}, shown
         result['returningPlayer'] = shown
         until = time.monotonic() + 60
         while not (RENAMED in native(b, ROSTER) and f'{RENAMED}.pet' in stored_names(b)):

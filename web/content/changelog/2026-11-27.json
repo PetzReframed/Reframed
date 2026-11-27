@@ -2,11 +2,39 @@
   "changes": [
     {
       "type": "fix",
+      "message": "Petz name tags follow small movements more accurately when the game window is scaled."
+    },
+    {
+      "type": "fix",
       "message": "Rehomed pets keep their saved sex when they visit and are adopted. You can meet a pet with the same name as one of yours and choose a different name in Adopt Now."
     },
     {
       "type": "fix",
       "message": "Pets can approach the Tug Toy to play tug without stopping the game."
+    },
+    {
+      "type": "fix",
+      "message": "Toy Case skins saved as top-down BMPs now display the artwork in the correct position."
+    },
+    {
+      "type": "tweak",
+      "message": "The Petz desktop app opens at the game’s size and scales the whole room and menu together when you resize the window."
+    },
+    {
+      "type": "tweak",
+      "message": "The Petz desktop app keeps imported files, adopted pets and custom playscenes in a resources folder you can open and back up. The desktop library has no total size or file-count limit."
+    },
+    {
+      "type": "tweak",
+      "message": "Desktop Voice Commands downloads the selected speech engine when enabled and can then use it offline."
+    },
+    {
+      "type": "fix",
+      "message": "Adoption Pledge and rehoming portraits have transparent backgrounds, including pictures sent to Discord."
+    },
+    {
+      "type": "tweak",
+      "message": "Restore reads less data when opening a backup, especially when it contains many small files."
     }
   ]
 }

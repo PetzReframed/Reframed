@@ -183,6 +183,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
    (path==='goto'?gotoOrder(items):items.map((row,index)=>({row,index}))).forEach(({row,index})=>{
     if(row.type&0x800){if(groupHidden&&!groupShown)emptied++;separators++;groupHidden=groupShown=false;return;}
     const control=path&&menuControlKey(path,row.text),command='command.'+row.id;
+    if(path==='goto'&&row.id===0x2b0b&&uiConfiguration.desktopScene!==true){groupHidden=true;return;}
     if(path&&(policy.hidden(control)||(!row.children&&policy.hidden(command)))){groupHidden=true;return;}
     separate();groupShown=true;if(parent===panel)shown++;
     const button=rowButton(row),disabled=Boolean(row.state&3)||Boolean(path&&(!policy.allowed(control)||(!row.children&&!policy.allowed(command))));if(disabled)button.disabled=true;

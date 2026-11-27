@@ -8,6 +8,7 @@ import {createBrowserShellBitmapPlatform} from '../../web/petz/browser-shell-bit
 import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
 import {createNativeSurfaceFill} from '../../web/petz/native-surface-fill.js';
 import {createNativeSurfaceBlit} from '../../web/petz/native-surface-blit.js';
+import {clearPetPortraitBackdrop} from '../../web/petz/browser-pet-portrait.js';
 function setup(options,makePlatform=createBrowserSurfacePlatform,allocateBytes=n=>new Uint8Array(n).fill(0x77)){
  const memory=createNativeRuntimeMemory({allocateBytes}),api=makePlatform(memory,options),alloc=n=>memory.hostServices.allocateNativePetConstruction(n);
  const info=alloc(1064);info.fill(0);const d=new DataView(info.buffer,info.byteOffset,info.length);d.setUint32(0,40,true);d.setUint16(12,1,true);
@@ -16,6 +17,62 @@ function setup(options,makePlatform=createBrowserSurfacePlatform,allocateBytes=n
  function dib(width,height,bits=24,colors=0){d.setInt32(4,width,true);d.setInt32(8,height,true);d.setUint16(14,bits,true);d.setUint32(32,colors,true);const handle=api.hostServices.createDIBSection(null,info,0,output,null,123);if(handle)memory.writePointer(surface,0x9c,handle);return handle;}
  return {memory,api,alloc,info,d,output,surface,ctx,dib};
 }
+
+test('game display JavaScript SRCCOPY reads packed BGR inside each clipped row',()=>{
+ for(const sign of [-1,1]){
+  const f=setup({wasm:null}),h=f.api.hostServices,window={},width=9,height=4;
+  f.ctx.canvas={width,height};f.api.bindWindow(window,f.ctx);
+  const output=h.getDC(window),source=f.api.createMemoryContext(),bitmap=f.dib(11,sign*height);
+  h.selectObject(source,bitmap);
+  const pixels=f.api.bitmapPixels(bitmap),stride=f.api.describeBitmap(bitmap).stride;
+  for(let i=0;i<pixels.length;i++)pixels[i]=(i*29+17)&255;
+  const reads=[],expected=[];
+  for(let y=0;y<height;y++)for(let x=2;x<11;x++){
+   const i=(sign<0?y:height-1-y)*stride+x*3;
+   expected.push(pixels[i+2],pixels[i+1],pixels[i],255);
+  }
+  const get=DataView.prototype.getUint32;
+  try{
+   DataView.prototype.getUint32=function(at,little){
+    if(this.buffer===pixels.buffer&&little===false)reads.push(this.byteOffset-pixels.byteOffset+at);
+    return get.call(this,at,little);
+   };
+   assert.equal(h.stretchBlt(output,-1,0,width+1,height,source,1,0,width+1,height,0xcc0020),true);
+  }finally{DataView.prototype.getUint32=get;}
+  assert.deepEqual([...f.ctx.frames.at(-1).image.data],expected);
+  assert.equal(reads.length,(width-1)*height);
+  assert.ok(reads.every(at=>at%stride>=6&&at%stride+3<33));
+ }
+});
+test('headshot flood fill allocates only the frontier and keeps full-width indices on large pictures',()=>{
+ function clear(w,h,navy){
+  const data=new Uint8ClampedArray(w*h*4);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const at=(y*w+x)*4;data[at+2]=navy(x,y)?128:0;data[at+3]=255;
+  }
+  const allocations=[],U16=Uint16Array,U32=Uint32Array;
+  const watch=Type=>new Proxy(Type,{construct(target,args){
+   const array=Reflect.construct(target,args);allocations.push([array.BYTES_PER_ELEMENT,array.byteLength]);return array;
+  }});
+  try{
+   globalThis.Uint16Array=watch(U16);globalThis.Uint32Array=watch(U32);
+   clearPetPortraitBackdrop({width:w,height:h,data});
+  }finally{globalThis.Uint16Array=U16;globalThis.Uint32Array=U32;}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const at=(y*w+x)*4,on=navy(x,y);
+   if(data[at+2]!== (on?128:0)||data[at+3]!== (on?0:255))assert.fail(`incorrect portrait pixel ${x},${y}`);
+  }
+  return allocations;
+ }
+ assert.deepEqual(clear(128,128,()=>false),[]);
+ assert.deepEqual(clear(128,128,()=>true),[[2,512]]);
+ // Four edge seeds feed the same open interior. Only the first starts a traversal.
+ assert.deepEqual(clear(128,128,(x,y)=>(x>0&&x<127&&y>0&&y<127)||x===64||y===64),[[2,512]]);
+ // One diagonal frontier grows beyond the original circular buffer.
+ assert.deepEqual(clear(257,257,()=>true),[[4,1024],[4,2048]]);
+ assert.deepEqual(clear(108,80,(x,y)=>x===0||x===107),[[2,512]]);
+ assert.deepEqual(clear(260,260,(x,y)=>x>=257&&y>=257),[[4,1024]]);
+});
 test('automatic Profile headshots replace the backdrop with alpha and preserve enclosed navy and the saved DIB',()=>{
  const f=setup(),hwnd={},bitmap=f.dib(5,5),raw=f.api.bitmapPixels(bitmap);
  const navy=[128,0,0],coat=[18,54,90];
@@ -198,6 +255,37 @@ test('native surface blit converts indexed pixels into a direct-color destinatio
  assert.equal(f.memory.stackDiagnostics().frames,0);assert.equal(f.api.hostServices.deleteObject(source.field9c),true);assert.equal(f.api.hostServices.deleteObject(destination.field9c),true);
 });
 
+test('native indexed screen publication snapshots indices before Canvas allocation can edit the palette or pixels',()=>{
+ const f=setup(),h=f.api.hostServices,hwnd={},w=320,height=200;
+ f.ctx.canvas={width:324,height:204};f.api.bindWindow(hwnd,f.ctx);const dc=h.getDC(hwnd);
+ const world={...f.memory.hostServices,...h,global662cb0:f.info,global6626b0:dc,global6626b4:h.createCompatibleDC(dc),getShell:()=>({field298:24}),getNativeSurfaceBlitStackBytes:n=>new Uint8Array(n)};
+ const surfaces=createNativeWorldRendererSurfaces(world),source=surfaces.constructSurface(f.alloc(0xac)),display=surfaces.constructSurface(f.alloc(0xac));
+ for(let i=0;i<256;i++)f.info.set([i^93,255-i,i,77],40+4*i);
+ surfaces.initializeSurface(source,{field0:0,field4:0,field8:323,fieldc:201},8,0,1,0);
+ display.flag4=1;display.field14=324;display.field18=204;
+ const info=f.api.describeBitmap(source.field9c),expected=new Uint8ClampedArray(w*height*4);
+ for(let y=0;y<height;y++)for(let x=0;x<w;x++){
+  const i=(x+y*7)&255,row=info.topDown?y+1:199-y;
+  source.field94[row*info.stride+x+3]=i;expected.set([i,255-i,i^93,255],(y*w+x)*4);
+ }
+ f.ctx.createImageData=(width,height)=>{
+  source.field94.fill(0);f.api.setBitmapPalette(source.field9c,0,new Uint8Array(1024));
+  return {width,height,data:new Uint8ClampedArray(width*height*4)};
+ };
+ const Bytes=Uint8Array,Words=Uint32Array,sizes=[];
+ const measured=type=>new Proxy(type,{construct(target,args){
+  if(typeof args[0]==='number')sizes.push([type.BYTES_PER_ELEMENT,args[0]]);
+  return Reflect.construct(target,args);
+ }});
+ try{
+  globalThis.Uint8Array=measured(Bytes);globalThis.Uint32Array=measured(Words);
+  createNativeSurfaceBlit(world).blit(source,display,{field0:3,field4:1,field8:323,fieldc:201},{field0:2,field4:3,field8:322,fieldc:203},0);
+ }finally{globalThis.Uint8Array=Bytes;globalThis.Uint32Array=Words;}
+ assert.deepEqual(sizes.filter(([unit,n])=>n>=w*height||unit===4),[[1,w*height],[4,256]]);
+ const frame=f.ctx.frames[0];assert.deepEqual([frame.x,frame.y],[2,3]);assert.deepEqual(frame.image.data,expected);
+ h.releaseDC(hwnd,dc);
+});
+
 test('1024x768 native indexed primary expands a dirty rectangle into its display-depth secondary',()=>{
  const f=setup(),h=f.api.hostServices;
  for(let i=0;i<256;i++)f.info.set([i^171,255-i,i,231],40+i*4);
@@ -211,7 +299,15 @@ test('1024x768 native indexed primary expands a dirty rectangle into its display
  for(let j=0;j<height;j++)for(let i=0;i<w;i++)surface.field94[at(source,x+i,y+j)]=j*w+i;
  const input=f.api.createMemoryContext(),output=f.api.createMemoryContext();
  h.selectObject(input,surface.field9c);h.selectObject(output,surface.fielda0);
- assert.equal(h.stretchBlt(output,x,y,w,height,input,x,y,w,height,0xcc0020),true);
+ const srcBuffer=surface.field94.buffer,dstBuffer=surface.field98.buffer;
+ const get=DataView.prototype.getUint32,set=DataView.prototype.setUint32;
+ let inputLoads=0,outputStores=0;
+ try{
+  DataView.prototype.getUint32=function(...args){if(this.buffer===srcBuffer)inputLoads++;return get.apply(this,args);};
+  DataView.prototype.setUint32=function(...args){if(this.buffer===dstBuffer)outputStores++;return set.apply(this,args);};
+  assert.equal(h.stretchBlt(output,x,y,w,height,input,x,y,w,height,0xcc0020),true);
+ }finally{DataView.prototype.getUint32=get;DataView.prototype.setUint32=set;}
+ assert.deepEqual([inputLoads,outputStores],[64,192]);
  for(let j=-1;j<=height;j++)for(let i=-1;i<=w;i++){
   const pos=at(dest,x+i,y+j),v=j*w+i,inside=i>=0&&i<w&&j>=0&&j<height;
   assert.deepEqual([...surface.field98.subarray(pos,pos+3)],inside?[v^171,255-v,v]:[119,119,119]);
@@ -242,6 +338,67 @@ test('full-palette native surface copies expand directly into clipped BGR rows',
   assert.deepEqual(output,expected);
   assert.equal(staging,0);
  }
+});
+
+test('scaled window previews sample each distinct source row once before Canvas upload',()=>{
+ for(const bits of [8,24])for(const topDown of [true,false]){
+  const f=setup({wasm:null}),h=f.api.hostServices,hwnd={},w=128,height=96;
+  f.ctx.canvas={width:w,height};f.api.bindWindow(hwnd,f.ctx);const dc=h.getDC(hwnd),s=f.api.createMemoryContext();
+  for(let i=0;i<256;i++)f.info.set([i^43,i^93,i,0],40+i*4);
+  const bitmap=f.dib(17,topDown?-13:13,bits),pixels=f.api.bitmapPixels(bitmap),stride=f.api.describeBitmap(bitmap).stride;
+  h.selectObject(s,bitmap);
+  for(let y=0;y<13;y++)for(let x=0;x<17;x++){
+   const value=(17*y+x)&255,offset=(topDown?y:12-y)*stride+x*(bits/8);
+   if(bits===8)pixels[offset]=value;else pixels.set([value^43,value^93,value],offset);
+  }
+  const floor=Math.floor,expected=new Uint8ClampedArray(w*height*4);
+  for(let y=0;y<height;y++)for(let x=0;x<w;x++){
+   const v=(17*(1+floor(y*12/height))+1+floor(x*16/w))&255;expected.set([v,v^93,v^43,255],(y*w+x)*4);
+  }
+  let samples=0;
+  try{
+   Math.floor=value=>{samples++;return floor(value);};
+   assert.equal(h.stretchBlt(dc,0,0,w,height,s,1,1,16,12,0xcc0020),true);
+  }finally{Math.floor=floor;}
+  assert.equal(samples,height+12*w);assert.deepEqual(f.ctx.frames[0].image.data,expected);
+  h.releaseDC(hwnd,dc);
+ }
+});
+
+test('indexed window blit validates partial palettes after clipping and before Canvas allocation',()=>{
+ const f=setup(),h=f.api.hostServices,hwnd={},w=128,height=8;
+ f.ctx.canvas={width:w,height};f.api.bindWindow(hwnd,f.ctx);
+ const target=h.getDC(hwnd),source=f.api.createMemoryContext();
+ f.info.set([3,5,7,81,11,13,17,82],40);
+ const bitmap=f.dib(w+1,-height,8,2),pixels=f.api.bitmapPixels(bitmap),stride=f.api.describeBitmap(bitmap).stride;
+ h.selectObject(source,bitmap);pixels.fill(239); // Includes the clipped left column and DIB padding.
+ const expected=new Uint8ClampedArray(w*height*4);
+ for(let y=0;y<height;y++)for(let x=0;x<w;x++){
+  const index=(x+y)&1;pixels[y*stride+x+1]=index;
+  expected.set(index?[17,13,11,255]:[7,5,3,255],(y*w+x)*4);
+ }
+ const allocations=[],Bytes=Uint8Array,Words=Uint32Array;
+ f.ctx.createImageData=(width,height)=>{
+  allocations.push([width,height]);pixels.fill(0);f.api.setBitmapPalette(bitmap,0,Bytes.of(0,0,0,0,0,0,0,0));
+  return {width,height,data:new Uint8ClampedArray(width*height*4)};
+ };
+ const blit=()=>h.bitBlt(target,-1,0,w+1,height,source,0,0,0xcc0020);
+ const last=(height-1)*stride+w,original=pixels[last];pixels[last]=2;
+ assert.throws(blit,/undefined palette entry/);
+ assert.deepEqual(allocations,[]);assert.deepEqual(f.ctx.frames,[]);
+ pixels[last]=original;
+ const sizes=[];
+ const measure=type=>new Proxy(type,{construct(target,args){
+  if(typeof args[0]==='number')sizes.push([type.BYTES_PER_ELEMENT,args[0]]);
+  return Reflect.construct(target,args);
+ }});
+ try{
+  globalThis.Uint8Array=measure(Bytes);globalThis.Uint32Array=measure(Words);
+  assert.equal(blit(),true);
+ }finally{globalThis.Uint8Array=Bytes;globalThis.Uint32Array=Words;}
+ assert.deepEqual(sizes,[[1,w*height],[4,2]]);
+ assert.deepEqual(allocations,[[w,height]]);assert.deepEqual(f.ctx.frames[0].image.data,expected);
+ h.releaseDC(hwnd,target);
 });
 
 test('indexed conversion stages partial palettes and delegated destination writes',()=>{
@@ -291,6 +448,35 @@ test('overlapping same-DIB SRCCOPY moves padded rows without staging the rectang
  }
 });
 
+test('same-DIB SRCCOPY moves a full-width clipped band with one overlapping copy',async()=>{
+ const original=Uint8Array.prototype.copyWithin,descriptor=Object.getOwnPropertyDescriptor(Uint8Array.prototype,'copyWithin');
+ let watched,moves;
+ try{
+  Uint8Array.prototype.copyWithin=function(to,from,end){
+   if(this===watched)moves.push(end-from);
+   return original.call(this,to,from,end);
+  };
+  const {createBrowserSurfacePlatform:make}=await import('../../web/petz/browser-surface-platform.js?packedSelfCopy');
+  for(const bits of [8,24])for(const sign of [-1,1])for(const down of [false,true]){
+   const f=setup(undefined,make),h=f.api.hostServices,w=32,height=10;
+   const bitmap=f.dib(w,sign*height,bits),dc=f.api.createMemoryContext();h.selectObject(dc,bitmap);
+   watched=f.api.bitmapPixels(bitmap);moves=[];
+   const stride=w*bits/8,sy=down?-1:2,dy=down?2:-1;
+   for(let i=0;i<watched.length;i++)watched[i]=(i*29+Math.floor(i/stride)*37)&255;
+   const before=watched.slice(),expected=before.slice();
+   for(let i=1;i<8;i++){
+    const from=(sign<0?sy+i:height-1-sy-i)*stride,to=(sign<0?dy+i:height-1-dy-i)*stride;
+    expected.set(before.subarray(from,from+stride),to);
+   }
+   assert.equal(h.bitBlt(dc,0,dy,w,8,dc,0,sy,0xcc0020),true);
+   assert.deepEqual(watched,expected);
+   assert.deepEqual(moves,[7*stride]);
+  }
+ }finally{
+  if(descriptor)Object.defineProperty(Uint8Array.prototype,'copyWithin',descriptor);
+  else delete Uint8Array.prototype.copyWithin;
+ }
+});
 test('same-DIB SRCCOPY finishes delegated source reads before any destination write',()=>{
  const f=setup(),bitmap=f.dib(5,-4),pixels=f.api.bitmapPixels(bitmap),h=f.api.hostServices,dc=f.api.createMemoryContext();
  h.selectObject(dc,bitmap);for(let i=0;i<pixels.length;i++)pixels[i]=i;
@@ -302,6 +488,77 @@ test('same-DIB SRCCOPY finishes delegated source reads before any destination wr
  try{assert.throws(()=>h.bitBlt(dc,1,1,3,3,dc,0,0,0xcc0020),e=>e===failure);}
  finally{delete pixels.subarray;}
  assert.deepEqual(reads,[[0,9],[16,25]]);assert.deepEqual(pixels,before);
+});
+
+test('scaled DIB snapshots only visible samples before overlapping writes',()=>{
+ for(const sign of [-1,1]){
+  const f=setup(),h=f.api.hostServices,bitmap=f.dib(7,sign*5),dc=f.api.createMemoryContext();
+  h.selectObject(dc,bitmap);
+  const pixels=f.api.bitmapPixels(bitmap),stride=f.api.describeBitmap(bitmap).stride;
+  for(let i=0;i<pixels.length;i++)pixels[i]=(i*43+17)&255;
+  const original=pixels.slice(),expected=pixels.slice(),at=(x,y)=>(sign<0?y:4-y)*stride+x*3;
+  // The first destination pixel is also an input to the third output row.
+  for(let y=0;y<3;y++)for(let x=0;x<4;x++){
+   const src=at(2+Math.floor(x*5/10),1+Math.floor(y*4/8));
+   expected.set(original.subarray(src,src+3),at(3+x,2+y));
+  }
+  const sizes=[],Bytes=Uint8Array;
+  globalThis.Uint8Array=new Proxy(Bytes,{construct(target,args){
+   if(typeof args[0]==='number')sizes.push(args[0]);
+   return Reflect.construct(target,args);
+  }});
+  try{assert.equal(h.stretchBlt(dc,3,2,10,8,dc,2,1,5,4,0xcc0020),true);}
+  finally{globalThis.Uint8Array=Bytes;}
+  assert.deepEqual(pixels,expected);
+  assert.ok(sizes.includes(36));assert.ok(!sizes.includes(240));
+ }
+});
+
+test('scaled copies between separate DIBs write visible samples without a staging allocation',()=>{
+ for(const bits of [8,24])for(const sourceSign of [-1,1])for(const targetSign of [-1,1]){
+  const f=setup(),h=f.api.hostServices;
+  const palette=Uint8Array.from({length:1024},(_,i)=>(i*13+(i>>2)*3)&255);
+  f.info.set(palette,40);
+  const source=f.dib(7,sourceSign*5,bits),target=f.dib(7,targetSign*5);
+  const sourcePitch=f.api.describeBitmap(source).stride;
+  const src=f.api.bitmapPixels(source),dst=f.api.bitmapPixels(target),pitch=f.api.describeBitmap(target).stride;
+  const a=f.api.createMemoryContext(),b=f.api.createMemoryContext();
+  h.selectObject(a,source);h.selectObject(b,target);
+  for(let i=0;i<src.length;i++)src[i]=(i*47+9)&255;
+  dst.fill(0xde);const expected=dst.slice();
+  for(let y=0;y<3;y++)for(let x=0;x<4;x++){
+   const sx=2+Math.floor((x+6)*5/10),sy=1+Math.floor(y*4/8);
+   const from=(sourceSign<0?sy:4-sy)*sourcePitch+sx*(bits/8),to=(targetSign<0?y+2:2-y)*pitch+x*3;
+   const color=src[from]*4;
+   expected.set(bits===8?palette.subarray(color,color+3):src.subarray(from,from+3),to);
+  }
+  const Bytes=Uint8Array,sizes=[];
+  globalThis.Uint8Array=new Proxy(Bytes,{construct(type,args){
+   if(typeof args[0]==='number')sizes.push(args[0]);
+   return Reflect.construct(type,args);
+  }});
+  try{assert.equal(h.stretchBlt(b,-6,2,10,8,a,2,1,5,4,0xcc0020),true);}
+  finally{globalThis.Uint8Array=Bytes;}
+  assert.deepEqual(dst,expected);assert.deepEqual(sizes,[]);
+ }
+});
+
+test('short indexed palette stretches preserve missing colors without a staging allocation',()=>{
+ const f=setup(),h=f.api.hostServices;
+ f.info.set([7,8,9,0,41,42,43,0],40);
+ const source=f.dib(3,-1,8,2),target=f.dib(5,2),a=f.api.createMemoryContext(),b=f.api.createMemoryContext();
+ h.selectObject(a,source);h.selectObject(b,target);
+ f.api.bitmapPixels(source).set([1,9,0,0xff]);
+ const pixels=f.api.bitmapPixels(target);pixels.fill(0xdd);
+ const sizes=[],Bytes=Uint8Array;
+ globalThis.Uint8Array=new Proxy(Bytes,{construct(type,args){
+  if(typeof args[0]==='number')sizes.push(args[0]);
+  return Reflect.construct(type,args);
+ }});
+ try{assert.equal(h.stretchBlt(b,-1,-2,6,4,a,0,0,3,1,0xcc0020),true);}
+ finally{globalThis.Uint8Array=Bytes;}
+ const row=[41,42,43,0,0,0,0,0,0,7,8,9,7,8,9,0xdd];
+ assert.deepEqual([...pixels],[...row,...row]);assert.deepEqual(sizes,[]);
 });
 
 test('shell StretchBlt samples each visible vertical interval once and preserves original scaled DIB pixels',()=>{
@@ -437,6 +694,47 @@ test('CreateDIBitmap rejects truncated source or undefined palette before alloca
  assert.equal(h.createDIBitmap(dc,f.info,4,pixels,f.info,0),null);assert.equal(f.api.diagnostics().ownedBitmaps,0);assert.throws(()=>h.createDIBitmap(dc,f.info,0,pixels,f.info,0),/CBM_INIT/);
 });
 
+test('display-to-display BitBlt snapshots only the requested pixels before overlapping presentation',()=>{
+ const saved=Object.getOwnPropertyDescriptor(globalThis,'CanvasRenderingContext2D'),reads=[];
+ class Context{
+  constructor(){this.canvas={width:640,height:480};this.frame=null;}
+  createImageData(width,height){return {width,height,data:new Uint8ClampedArray(width*height*4)};}
+  getImageData(x,y,w,h){
+   reads.push([x,y,w,h]);
+   const image=this.createImageData(w,h);
+   for(let j=0;j<h;j++)for(let i=0;i<w;i++)image.data.set([x+i,y+j,90,27],4*(j*w+i));
+   return image;
+  }
+  putImageData(image,x,y){this.frame={image,x,y};}
+ }
+ Object.defineProperty(globalThis,'CanvasRenderingContext2D',{configurable:true,value:Context});
+ try{
+  const writes=[],f=setup({onDisplayWrite:(...args)=>writes.push(args)}),hwnd={},ctx=new Context(),h=f.api.hostServices;
+  f.api.bindWindow(hwnd,ctx);const dc=h.getDC(hwnd);
+  const world={...f.memory.hostServices,...h,global6626b0:dc,getNativeSurfaceBlitStackBytes:n=>new Uint8Array(n)};
+  const display=createNativeWorldRendererSurfaces(world).constructSurface(f.alloc(0xac));
+  display.flag4=1;display.field14=640;display.field18=480;
+  createNativeSurfaceBlit(world).blit(display,display,{field0:12,field4:15,field8:14,fieldc:17},{field0:13,field4:16,field8:15,fieldc:18},0);
+  assert.deepEqual(writes,[[ctx.canvas,undefined]]);
+  assert.deepEqual(reads,[[12,15,2,2]]);
+  assert.deepEqual([ctx.frame.x,ctx.frame.y],[13,16]);
+  assert.deepEqual([...ctx.frame.image.data],[12,15,90,255,13,15,90,255,12,16,90,255,13,16,90,255]);
+  // Clip the left edge of the source and the top edge of the destination.
+  // The surviving source and destination still share three pixels on row 2.
+  reads.length=0;writes.length=0;
+  createNativeSurfaceBlit(world).blit(display,display,{field0:-1,field4:1,field8:4,fieldc:5},{field0:0,field4:-1,field8:5,fieldc:3},0);
+  assert.deepEqual(reads,[[0,2,4,3]]);
+  assert.deepEqual([ctx.frame.x,ctx.frame.y,ctx.frame.image.width,ctx.frame.image.height],[1,0,4,3]);
+  const clipped=[];
+  for(let y=2;y<5;y++)for(let x=0;x<4;x++)clipped.push(x,y,90,255);
+  assert.deepEqual([...ctx.frame.image.data],clipped);
+  assert.deepEqual(writes,[[ctx.canvas,undefined]]);
+  h.releaseDC(hwnd,dc);
+ }finally{
+  if(saved)Object.defineProperty(globalThis,'CanvasRenderingContext2D',saved);else delete globalThis.CanvasRenderingContext2D;
+ }
+});
+
 test('native background photo SRCCOPY reads only the selected desktop and overlapping child pixels',()=>{
  const saved=Object.getOwnPropertyDescriptor(globalThis,'CanvasRenderingContext2D'),offscreen=Object.getOwnPropertyDescriptor(globalThis,'OffscreenCanvasRenderingContext2D'),reads=[];
  class Context{
@@ -470,6 +768,33 @@ test('native background photo SRCCOPY reads only the selected desktop and overla
   }
   assert.deepEqual(pixels,expected);
   assert.deepEqual(reads,[[1,10,3,5,4],[2,1,1,3,4],[3,0,0,3,2],[4,0,0,1,1]]);
+  // Shrinking a screen copy samples this same composed region at x=0,1,3 and y=0,2.
+  pixels.fill(0x77);reads.length=0;
+  assert.equal(h.stretchBlt(dest,1,1,3,2,source,10,3,5,4,0xcc0020),true);
+  const scaled=new Uint8Array(64).fill(0x77);
+  for(let y=0;y<2;y++)for(let x=0;x<3;x++){
+   const from=(3-2*y)*16+[0,1,3][x]*3;
+   scaled.set(expected.subarray(from,from+3),(2-y)*16+(x+1)*3);
+  }
+  assert.deepEqual(pixels,scaled);
+  assert.deepEqual(reads,[[1,10,3,5,4],[2,1,1,3,4],[3,0,0,3,2],[4,0,0,1,1]]);
+  pixels.fill(0x77);reads.length=0;
+  const clipped=new Uint8Array(64).fill(0x77);
+  for(let y=0;y<3;y++)for(let x=0;x<4;x++){
+   const from=(3-Math.floor((y+5)/2))*16+Math.floor((x+6)/2)*3;
+   clipped.set(expected.subarray(from,from+3),(3-y)*16+x*3);
+  }
+  const allocs=[],Bytes=Uint8Array;
+  globalThis.Uint8Array=new Proxy(Bytes,{construct(target,args){
+   if(typeof args[0]==='number')allocs.push(args[0]);
+   return Reflect.construct(target,args);
+  }});
+  try{assert.equal(h.stretchBlt(dest,-6,-5,10,8,source,10,3,5,4,0xcc0020),true);}
+  finally{globalThis.Uint8Array=Bytes;}
+  assert.deepEqual(pixels,clipped);
+  assert.deepEqual(allocs,[5*4*3]); // Only the composited source snapshot.
+  assert.deepEqual(reads,[[1,10,3,5,4],[2,1,1,3,4],[3,0,0,3,2],[4,0,0,1,1]]);
+  pixels.fill(0x77);
   // A custom late-bound child keeps the original full reads on every context.
   const custom=new Context(5,7,8),extra={};custom.getImageData=custom.getImageData.bind(custom);
   positions.set(extra,{x:19,y:11});f.api.bindWindow(extra,custom);reads.length=0;
@@ -553,6 +878,62 @@ test('24-bit DIB readback preserves sequential writes when output aliases the bi
  const dst=f.memory.bytes(pixels,3,8);
  assert.equal(f.api.hostServices.getDIBits(dc,handle,0,1,dst,f.info,0),1);
  assert.deepEqual([...pixels],[1,2,3,1,2,3,1,2,3,0,0,12,13,14,15,16]);
+});
+
+test('padded matching DIB scanlines export through a single source view and clear padding',async()=>{
+ const old=Uint8Array.prototype.subarray,descriptor=Object.getOwnPropertyDescriptor(Uint8Array.prototype,'subarray');
+ let watched=null,views=0;
+ Uint8Array.prototype.subarray=function(...args){if(this===watched)views++;return old.apply(this,args);};
+ try{
+  const {createBrowserSurfacePlatform:make}=await import('../../web/petz/browser-surface-platform.js?dibScanlinePadding');
+  for(const height of [32,-32]){
+   const f=setup(undefined,make),h=f.api.hostServices,dc=f.api.createMemoryContext(),w=63,lines=26,stride=192;
+   const handle=f.dib(w,height),raw=f.api.bitmapPixels(handle);
+   for(let i=0;i<raw.length;i++)raw[i]=1+i%251;
+   const out=f.alloc(stride*lines+3),ref=f.alloc(out.length);ref.set=Uint8Array.prototype.set;
+   assert.equal(h.getDIBits(dc,handle,2,lines,ref,f.info,0),lines);
+   watched=raw;views=0;
+   assert.equal(h.getDIBits(dc,handle,2,lines,out,f.info,0),lines);
+   watched=null;assert.equal(views,1);assert.deepEqual([...out],[...ref]);
+   for(let y=0;y<lines;y++)assert.deepEqual([...out.slice(y*stride+w*3,(y+1)*stride)],[0,0,0]);
+   assert.deepEqual([...out.slice(-3)],[0x77,0x77,0x77]);
+  }
+ }finally{
+  if(descriptor)Object.defineProperty(Uint8Array.prototype,'subarray',descriptor);else delete Uint8Array.prototype.subarray;
+ }
+});
+test('indexed and monochrome DIB readback copies BGR triples without per-pixel palette views',async()=>{
+ const old=Uint8Array.prototype.subarray,descriptor=Object.getOwnPropertyDescriptor(Uint8Array.prototype,'subarray');
+ let watching=false,views=0;
+ Uint8Array.prototype.subarray=function(start,end){
+  if(watching&&end-start===3)views++;
+  return old.apply(this,arguments);
+ };
+ try{
+  const {createBrowserSurfacePlatform:make}=await import('../../web/petz/browser-surface-platform.js?dibPaletteTriples');
+  for(const bits of [1,8]){
+   const f=setup(undefined,make),h=f.api.hostServices,dc=f.api.createDisplayContext(),w=63,height=32,stride=192;
+   f.info.set([1,2,3,97,11,12,13,98,21,22,23,99,31,32,33,100],40);
+   const bitmap=bits===1?h.createBitmap(w,height,1,1,null):f.dib(w,height,8,4);
+   const raw=f.api.bitmapPixels(bitmap);
+   for(let i=0;i<raw.length;i++)raw[i]=bits===1?(i*37)&255:i%4;
+   f.d.setInt32(4,w,true);f.d.setInt32(8,-height,true);f.d.setUint16(14,24,true);
+   const lines=30,bytes=stride*lines,fast=f.alloc(bytes+3),reference=f.alloc(bytes+3);
+   // A writer installed by an adapter keeps the delegated RGB-triple calls.
+   reference.set=Uint8Array.prototype.set;
+   watching=true;views=0;
+   assert.equal(h.getDIBits(dc,bitmap,1,lines,reference,f.info,0),lines);
+   assert.equal(views,w*lines);views=0;
+   assert.equal(h.getDIBits(dc,bitmap,1,lines,fast,f.info,0),lines);
+   assert.equal(views,0);watching=false;
+   assert.deepEqual([...fast],[...reference]);
+   for(let y=0;y<lines;y++)assert.deepEqual([...fast.subarray(y*stride+w*3,(y+1)*stride)],[0,0,0]);
+   assert.deepEqual([...fast.subarray(bytes)],[119,119,119]);
+  }
+ }finally{
+  if(descriptor)Object.defineProperty(Uint8Array.prototype,'subarray',descriptor);
+  else delete Uint8Array.prototype.subarray;
+ }
 });
 
 test('DIB fast paths preserve hooked source length reads and bitmap ownership',()=>{
@@ -719,4 +1100,50 @@ test('SRCCOPY transfers full-width packed memory bitmap bands in one write',()=>
    assert.deepEqual(offsets,Array.from({length:6},(_,y)=>(sign<0?y+2:rows-3-y)*bytes));
   }finally{delete input.subarray;}
  }
+});
+
+test('Adoption Pledge paints a centred cropped portrait over the certificate and preserves saved pixels',()=>{
+ const f=setup(),hwnd={},bitmap=f.dib(7,5),raw=f.api.bitmapPixels(bitmap);
+ for(let y=0;y<5;y++)for(let x=0;x<7;x++){
+  const transparent=x===0||x===6||y===0||y===4||(x===1&&y===1);
+  raw.set(transparent||(x===3&&y===2)?[128,0,0]:[18,54,90],(4-y)*24+x*3);
+ }
+ const saved=raw.slice(),paper=[211,183,131,255],back=new Uint8ClampedArray(5*3*4);
+ for(let i=0;i<15;i++)back.set(paper,i*4);
+ f.ctx.canvas={width:40,height:40};
+ f.ctx.getImageData=(...rect)=>{assert.deepEqual(rect,[10,11,5,3]);return {data:back};};
+ f.api.bindWindow(hwnd,f.ctx);const dc=f.api.hostServices.getDC(hwnd);
+ f.api.drawPetPortrait(dc,bitmap,10,11,5,3,true);
+ const {image,x,y}=f.ctx.frames[0];
+ assert.deepEqual([x,y,image.width,image.height],[10,11,5,3]);
+ const pixel=(x,y)=>[...image.data.slice((y*5+x)*4,(y*5+x+1)*4)];
+ assert.deepEqual(pixel(0,0),paper);
+ assert.deepEqual(pixel(1,0),[90,54,18,255]);
+ assert.deepEqual(pixel(2,1),[0,0,128,255]);
+ assert.deepEqual(raw,saved);f.api.hostServices.releaseDC(hwnd,dc);
+});
+
+test('Adoption Pledge reads certificate pixels only for transparent pixels in the visible crop',()=>{
+ const f=setup(),hwnd={},bitmap=f.dib(5,3),raw=f.api.bitmapPixels(bitmap);
+ raw.fill(0);
+ const paper=[143,111,79,255],reads=[];
+ f.ctx.canvas={width:40,height:40};
+ f.ctx.getImageData=(...rect)=>{
+  reads.push(rect);
+  return {data:Uint8ClampedArray.from([...paper,...paper,...paper])};
+ };
+ f.api.bindWindow(hwnd,f.ctx);const dc=f.api.hostServices.getDC(hwnd);
+ const paint=()=>{
+  f.api.drawPetPortrait(dc,bitmap,10,11,3,1,true);
+  return [...f.ctx.frames.at(-1).image.data];
+ };
+ const black=[0,0,0,255],opaque=[...black,...black,...black];
+ assert.deepEqual(paint(),opaque);
+ raw.set([128,0,0],16); // Navy left border on the middle row, outside the crop.
+ assert.deepEqual(paint(),opaque);
+ assert.deepEqual(reads,[]);
+ raw.set([128,0,0],19); // Extend the same connected border into view.
+ assert.deepEqual(paint(),[...paper,...black,...black]);
+ assert.deepEqual(reads,[[10,11,3,1]]);
+ f.api.hostServices.releaseDC(hwnd,dc);
 });

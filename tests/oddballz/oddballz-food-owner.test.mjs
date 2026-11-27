@@ -10,7 +10,7 @@ import {emptyOddballzLnzModel} from '../../web/oddballz/lnz.js';
 import {createOddballzSprite} from '../../web/oddballz/egg.js';
 import {createOddballzCat} from '../../web/oddballz/states.js';
 import {createOddballzSoundOwner,createOddballzSoundSharedState} from '../../web/oddballz/sound-queue.js';
-import {createOddballzScriptSprite,ODDBALLZ_OPCODES as OP,ODDBALLZ_SCRIPT_TEXT} from '../../web/oddballz/script.js';
+import {createOddballzScriptSprite,pushOddballzScript,ODDBALLZ_OPCODES as OP,ODDBALLZ_SCRIPT_TEXT} from '../../web/oddballz/script.js';
 import {createOddballzScriptFudgers} from '../../web/oddballz/fudger.js';
 import {stepOddballzReturnEye} from '../../web/oddballz/attacking.js';
 import {selectOddballzFoodTarget} from '../../web/oddballz/food-targets.js';
@@ -540,6 +540,32 @@ test('manual GrubJar button release restores the hand and returns the actual gru
  assert.deepEqual(cursors,[[4,true],[0]]);assert.ok(food.sm.history.includes(7));
 });
 
+test('releasing a Jar Grub rewards an eligible hatchling beside a closer creature in an excluded state',async()=>{
+ const {world,f,foods,point}=await manualJar(),food=foods[0],cat=world.cat;
+ const {createOddballzCatSliderBank}=await import('../../web/oddballz/cat-sliders.js');
+ const tube=createOddballzSprite(24);tube.middle={x:300,y:100};f.owners.set(24,tube);
+ const hatched={shown:1,inEgg:0,out:1,holder:null};
+ Object.assign(cat,hatched,{sliders:createOddballzCatSliderBank(()=>0),field9737:3,field9739:4,field973b:5,field973d:6,field917b:1,
+  rect:{left:50,top:80,right:100,bottom:130},middle:{x:75,y:105}});
+ const {createOddballzBrain}=await import('../../web/oddballz/brain.js');
+ const events=new Uint8Array(3960),row=new DataView(events.buffer,25*20,20);
+ row.setInt16(2,252,true);row.setInt16(4,65,true);
+ world.brain=createOddballzBrain({events,responses:new Uint8Array(716),groups:new Uint8Array(600)},f.context.random);
+ cat.being={model:{learningRate:5}};cat.learningPacket=[9,25,252,-1,-1,99,28];
+ for(const [i,center] of [[0,49],[2,50],[3,80],[5,10]])cat.sliders[i].setCenter(center);
+ const draws=[0,14,20,30,40,1,2];f.context.random.next=()=>draws.length?draws.shift():99;
+ point();assert.equal(food.held,1);
+ const nearer=Object.assign(createOddballzCat(),hatched,{middle:{...food.middle},rect:{...food.rect},baseSize:cat.baseSize,field917b:1,
+  sliders:createOddballzCatSliderBank(()=>0)});
+ nearer.sm.state=0x63;
+ world.units=[world,{cat:nearer}];
+ world.shell.left=[0,1];const m=await api();m.tickOddballzFood(food,world);
+ assert.equal(world.held,0);assert.ok(food.sm.history.includes(7));
+ assert.deepEqual([0,2,3,5,7,11].map(i=>cat.sliders[i].value),[47,54,55,44,35,65]);
+ assert.equal(world.brain.selectHatchResponse(),252);
+ assert.deepEqual([nearer.sliders[7].value,nearer.sliders[11].value],[50,50]);
+});
+
 test('manual GrubJar drop on the Cat reinforces six real slider channels before exploration',async()=>{
  const {world,f,foods,point}=await manualJar(),food=foods[0],cat=world.cat;
  const {createOddballzCatSliderBank}=await import('../../web/oddballz/cat-sliders.js');
@@ -561,7 +587,7 @@ test('manual GrubJar drop on the Cat reinforces six real slider channels before 
  assert.equal(world.held,0);assert.ok(food.sm.history.includes(7));
 });
 
-async function dropGrubIntoFunnel(){
+async function dropGrubIntoFunnel({eggReturning=false,keepHeld=false}={}){
  const {world,f,foods,point,cursors}=await manualJar(),food=foods[0];
  const {createOddballzEgg,updateOddballzFunnel}=await import('../../web/oddballz/egg.js');
  const tube=createOddballzSprite(24);tube.middle={x:300,y:100};f.owners.set(24,tube);
@@ -572,10 +598,40 @@ async function dropGrubIntoFunnel(){
  const draws=[0,14,20,30,40,1,2];f.context.random.next=()=>draws.length?draws.shift():99;
  world.egg=createOddballzEgg(f.shelf);world.cat.sm.state=1;world.foodOwners=foods;
  point();updateOddballzFunnel(world);assert.equal(world.crate.funnel,1,'dangling registered grub opens the shelf funnel');
- world.shell.field214=0;world.shell.left=[0,1];
- const m=await api(),tick=()=>m.tickOddballzFood(food,world);tick();
+ world.shell.field214=0;
+ const m=await api(),tick=()=>m.tickOddballzFood(food,world);
+ if(eggReturning){
+  const egg=createOddballzEgg(f.shelf);egg.falling=1;
+  world.units=[world,{cat:createOddballzCat(),egg}];world.crate.funnelBusy=1;
+  world.shell.x=[550,70];world.shell.y=[100,90];tick();
+  world.shell.x=[550,550];world.shell.y=[100,100];tick();
+  assert.ok(food.middle.x>shelf.right);updateOddballzFunnel(world);
+ }
+ if(!keepHeld){world.shell.left=[0,1];tick();}
  return{world,f,food,cursors,tick};
 }
+
+test('a Grub held across the room from a returning egg resumes its funnel action only when carried back',async()=>{
+ const {world,f,food,tick}=await dropGrubIntoFunnel({eggReturning:true,keepHeld:true});
+ f.context.random.next=()=>0;
+ const admissions=[];
+ food.sound.admit=request=>admissions.push(request.id);
+ const advance=()=>{for(let i=0;i<5;i++)tick();};
+ advance();
+ assert.equal(food.sm.state,6);assert.equal(food.sprite.history[0],4);
+ assert.deepEqual(admissions,[]);
+ world.shell.x=[70,550];tick();world.shell.x=[70,70];advance();
+ assert.equal(food.sprite.history[0],40);assert.ok(admissions.includes(147));
+ assert.equal(world.units[1].egg.falling,1);assert.equal(world.crate.funnelBusy,1);
+});
+
+test('a returning egg keeps the shared funnel open without taking a Grub released across the room',async()=>{
+ const {world,food}=await dropGrubIntoFunnel({eggReturning:true});
+ assert.equal(world.held,0);assert.equal(food.held,0);
+ assert.ok(food.sm.history.includes(7));assert.ok(!food.sm.history.includes(8));
+ assert.equal(food.holder,null);assert.equal(food.shown,1);
+ assert.deepEqual([world.units[1].egg.falling,world.crate.funnel,world.crate.funnelBusy],[1,1,1]);
+});
 
 test('manual GrubJar funnel release accelerates the grub into the shelf and restores hidden ownership',async()=>{
  const {world,f,food,cursors,tick}=await dropGrubIntoFunnel();
@@ -587,6 +643,42 @@ test('manual GrubJar funnel release accelerates the grub into the shelf and rest
  for(let i=0;i<20&&food.sm.state===8;i++)tick();
  assert.deepEqual([food.sm.state,food.behavior.state,food.z,food.shown],[1,1,0,0]);
  assert.equal(food.holder,f.shelfLimbo);assert.deepEqual([world.crate.funnel,world.crate.funnelBusy],[0,0]);
+});
+
+test('the shared Incubator stays open until both the released Grub and the returning egg land',async()=>{
+ const {openOddballzFunnel}=await import('../../web/oddballz/egg.js');
+ for(const eggFirst of [false,true]){
+  const {world,f,food,tick}=await dropGrubIntoFunnel();
+  const other={cat:createOddballzCat(),egg:createOddballzSprite(14)};
+  world.units=[world,other];other.egg.falling=1;
+  function landEgg(){
+   other.egg.falling=0;openOddballzFunnel(world,0,other.egg);
+  }
+  const state=()=>[world.crate.funnel,world.crate.funnelBusy];
+  if(eggFirst){landEgg();assert.deepEqual(state(),[1,1]);}
+  for(let n=0;n<20&&food.sm.state===8;n++)tick();
+  assert.equal(food.sm.state,1);assert.equal(food.holder,f.shelfLimbo);
+  if(!eggFirst){assert.deepEqual(state(),[1,1]);landEgg();}
+  assert.deepEqual(state(),[0,0]);
+ }
+});
+
+test('a held egg keeps its reopened funnel when a Grub finishes recovering on the floor',async()=>{
+ const {world,food,tick}=await dropGrubIntoFunnel();
+ const {openOddballzFunnel,updateOddballzFunnel,createOddballzEgg}=await import('../../web/oddballz/egg.js');
+ const other={cat:createOddballzCat(),egg:createOddballzEgg(world.shelf)};
+ world.units=[world,other];
+ // The fixture has one pose. Keep it playing across the interruption so that 1108:1ef6
+ // samples an unfinished script before it clears the fall and starts recovery.
+ pushOddballzScript(food.sprite,[0,0,0],food.body);
+ openOddballzFunnel(world,0);tick();
+ assert.equal(food.field8243,1);assert.equal(food.sm.state,8);
+ Object.assign(other.egg,{held:1,holder:null,middle:{x:100,y:160}});
+ updateOddballzFunnel(world);assert.equal(world.crate.funnel,1);
+ for(let i=0;i<8&&food.behavior.state!==2;i++)tick();
+ assert.deepEqual([food.behavior.state,food.sm.state,food.shown,food.holder],[2,3,1,null]);
+ assert.equal(world.crate.funnel,1);assert.equal(world.crate.funnelBusy,0);
+ other.egg.held=0;updateOddballzFunnel(world);assert.equal(world.crate.funnel,0);
 });
 
 test('manual GrubJar funnel release recovers to exploration when the funnel closes above the shelf',async()=>{

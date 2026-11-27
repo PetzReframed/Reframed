@@ -1,3 +1,4 @@
+import {clearPetPortraitBackdrop} from './browser-pet-portrait.js';
 // Port addition: the page's rehoming dialogs. The Adoption
 // Center's rehoming button (native-adoption-rehome.js) is the one way in. When
 // both uses are offered it first asks what the player wants ("Rehome or Adopt a
@@ -54,6 +55,7 @@ export function browserRehomingPicture(bytes){
  for(let at=bytes.length-PICTURE.length;at>=0;at--){if(!PICTURE.every((b,i)=>bytes[at+i]===b))continue;const dib=at+PICTURE.length+4,view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   if(dib+40+108*80*3>bytes.length||view.getUint32(dib,true)!==40||view.getInt32(dib+4,true)!==108||view.getInt32(dib+8,true)!==80||view.getUint16(dib+14,true)!==24)return null;
   const rgba=new Uint8ClampedArray(108*80*4);for(let y=0;y<80;y++)for(let x=0;x<108;x++){const s=dib+40+(79-y)*324+x*3,d=(y*108+x)*4;rgba[d]=bytes[s+2];rgba[d+1]=bytes[s+1];rgba[d+2]=bytes[s];rgba[d+3]=255;}
+  clearPetPortraitBackdrop({width:108,height:80,data:rgba});
   return rgba;}
  return null;
 }

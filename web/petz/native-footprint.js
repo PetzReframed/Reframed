@@ -6,6 +6,7 @@ import {createNativeBreedLoadInfo} from './native-breed-load-info.js';
 import {createNativeAlpoInitialization} from './native-alpo-initialization.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeFilmstripLoading} from './native-filmstrip-loading.js';
+import {createNativeTextureBitmap} from './native-texture-bitmap.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createNativePetUtilitySprites} from './native-pet-utility-sprites.js';
@@ -15,7 +16,7 @@ import {createNativePetUpdate} from './native-pet-update.js';
 import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
 import {createNativeActorRemoval} from './native-actor-removal.js';
 import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
-import {createNativeToyDrawing} from './native-toy-drawing.js';
+import {drawNativeAlpoSprite} from './native-toy-drawing.js';
 import {createNativePetDrawing} from './native-pet-drawing.js';
 import {createNativeFrameReference} from './native-frame-reference.js';
 const table=address=>Object.freeze({address});
@@ -38,7 +39,8 @@ export function createNativeFootprint(world,updateScenePhase){
   try{use('constructNativeFootprintAlpo',a=>createNativeAlpoConstruction(a,world).construct(0),actor);}
   catch(e){if(Number.isInteger(e?.nativeCode)&&head)createNativeReferenceHeadDestruction(world).destroy(head);throw e;}
   s.field0=t.root;s.field3430.field0=t.host;s.field364c.field0=t.member;s[`field${(s.field130.field4+0x130).toString(16)}`].field0=t.head;
-  for(const n of [0x3665,0x3667,0x3668,0x3669,0x366a])s[`flag${n.toString(16)}`]=0;return actor;
+  s.flag3665=0;s.flag3667=0;s.flag3668=0;s.flag3669=0;s.flag366a=0;
+  return actor;
  }
  function invoke(actor,captured,slot,...args){
   if(world.invokeNativeFootprintVirtual!==undefined)return call('invokeNativeFootprintVirtual',actor,captured,slot,...args);
@@ -52,7 +54,7 @@ export function createNativeFootprint(world,updateScenePhase){
    if(slot===0x1f8)return createNativeToySceneMembership(world).refresh(actor);
    if(slot===0x1ac)return; //4ad580 RET4
    if(slot===0x70){const bounds=invoke(actor,captured,0x28);return invoke(actor,s.field0,0x74,bounds,bounds,...args);}
-   if(slot===0x74)return createNativeToyDrawing(world).drawAlpo(actor,...args);
+   if(slot===0x74)return drawNativeAlpoSprite(world,actor,...args);
    if(slot===0x50){createNativePetDrawing(world).afterDrawRegions(actor);return invoke(actor,s.field0,0x120,1);}
    if(slot===0x120)return createNativeFrameReference(actor,world).advanceToNextBallState((Number(args[0])&255)!==0);
   }
@@ -69,7 +71,7 @@ export function createNativeFootprint(world,updateScenePhase){
    const input=typeof name==='string'?name.split('\0')[0]:String.fromCharCode(...name.subarray(0,name.indexOf(0)<0?name.length:name.indexOf(0))),path=`\\Art\\Sprites\\Foot\\Foot_${input}.spr`;
    const destination=heap.bytes(raw,0x20);for(let i=0;i<=path.length;i++)destination[i]=i===path.length?0:path.charCodeAt(i);
    pending=call('allocateNativePetConstruction',0x150);
-   const film=nil(pending)?null:use('constructNativeFootprintFilmstrip',(r,l)=>createNativeFilmstripLoading(world).construct(r,l),pending,s.field4);pending=null;s.field3c24=film;
+   const film=nil(pending)?null:use('constructNativeFootprintFilmstrip',(r,l)=>createNativeTextureBitmap(world).construct(r,l),pending,s.field4);pending=null;s.field3c24=film;
    use('loadNativeFootprintFilmstrip',(f,p)=>createNativeFilmstripLoading(world).load(f,p),film,path);
    use('selectNativeFootprintFilmstrip',(f,n)=>createNativeFilmstripPlayback(world).selectNamed(f,n),s.field3c24,'FootA');
    const rectTable=s.field0,rect=use('getNativeFootprintRectangle',(f,o,n)=>createNativeFilmstripFrames(world).namedRectangle(f,o,n),s.field3c24,views.record(0x10,16),'FootA');

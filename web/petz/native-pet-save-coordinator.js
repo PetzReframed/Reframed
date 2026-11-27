@@ -37,7 +37,8 @@ export function createNativePetSaveCoordinator(world){
    const seed=heap.bytes(info,0x9bc,4);if(new DataView(seed.buffer,seed.byteOffset,4).getUint32(0,true)===0){call('queryPerformanceCounter',heap.bytes(raw,32,8));seed.set(heap.bytes(raw,32,4));}
    for(;;){const framed=createNativePetSaveFraming(world).frame(descriptor,info);let success=false;
     if(framed.success){
-     const intent={kind:'write',relativePath,name,bytes:framed.bytes.slice()};
+     // Each frame owns its completed output buffer, including on retry.
+     const intent={kind:'write',relativePath,name,bytes:framed.bytes};
      if(renameFrom!==undefined)intent.renameFrom=renameFrom;
      success=yield Object.freeze(intent);if(typeof success!=='boolean')fail('durable write boolean result');
     }

@@ -119,6 +119,27 @@ test('name tag interpolation copies only phases with visibly different coordinat
  assert.deepEqual([published[0],published[1]],[moving,peer]);
 });
 
+test('two moving phases reuse their tag list and position object without retaining stale peer coordinates',()=>{
+ const f=fixture(),show=createBrowserNameTagFrames(f.view),element=f.host(),visible=f.canvas(),copies=[];
+ class Tags extends Array{
+  static get [Symbol.species](){return function(length){const copy=new Array(length);copies.push(copy);return copy;};}
+ }
+ const tag=(id,x)=>Object.freeze({id,name:'Bo',x,y:100});
+ show(record(1,element,[tag(1,100),tag(2,300)]),1,visible,1);
+ const tags=Object.freeze(new Tags(tag(1,112),tag(2,301))),frame=record(2,element,tags);
+ show(frame,1/3,visible,2);
+ const position=copies[0][0];
+ assert.equal(position.x,104);
+ assert.equal(copies[0][1].x,300);
+ show(frame,2/3,visible,2);
+ assert.equal(copies.length,1);
+ assert.equal(copies[0][0],position);
+ assert.equal(position.x,108);
+ assert.equal(copies[0][1],tags[1]);
+ show(frame,1,visible,2);
+ assert.deepEqual(f.strokes(f.made[0]).slice(-6),[f.at(104,100),f.at(300,100),f.at(108,100),f.at(301,100),f.at(112,100),f.at(301,100)]);
+});
+
 test('name tag history reuses two indices and forgets tags absent from the previous frame',()=>{
  const f=fixture(),show=createBrowserNameTagFrames(f.view),element=f.host(),visible=f.canvas(),replacement=f.canvas();
  const tag=(id,x,y)=>({id,name:'Bo',x,y});

@@ -43,6 +43,39 @@ class RuntimeAssetsTests(unittest.TestCase):
     def export(self, source, output):
         return runtime.export_runtime_assets(source, output)
 
+    def test_export_hashes_each_referenced_native_payload_once_per_tree(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, output = Path(tmp) / 'source', Path(tmp) / 'output'
+            manifest = self.fixture(source)
+            # The root byte table and the deferred scene both point to this file.
+            payload = Path('native-application') / manifest['scenes'][0]['bytes']['file']
+            with patch.object(runtime, 'digest_file', wraps=runtime.digest_file) as digest:
+                self.export(source, output)
+            for root in (source, output):
+                self.assertEqual(sum(call.args == (root / payload,) for call in digest.call_args_list), 1)
+
+            shared = manifest['scenes'][0]['bytes']
+            manifest['scenes'][0]['bytes'] = {**shared, 'size': shared['size'] + 1}
+            (source / 'native-application/manifest.json').write_bytes(runtime.canonical(manifest))
+            self.record(source)
+            with self.assertRaisesRegex(ValueError, 'Native payload integrity mismatch'):
+                self.export(source, Path(tmp) / 'conflict')
+
+    def test_export_checks_copied_help_against_the_approved_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, output = Path(tmp) / 'source', Path(tmp) / 'output'
+            self.fixture(source)
+            copyfile = runtime.shutil.copyfile
+
+            def copy(src, dst):
+                copyfile(src, dst)
+                if src == source / runtime.HELP:
+                    dst.write_bytes(b'X' * dst.stat().st_size)
+
+            with patch.object(runtime.shutil, 'copyfile', side_effect=copy):
+                with self.assertRaisesRegex(ValueError, 'Runtime payload integrity mismatch: help/'):
+                    self.export(source, output)
+
     def oddballz_fixture(self, folder):
         folder.mkdir()
         data = b'original authored pixels'
@@ -61,7 +94,10 @@ class RuntimeAssetsTests(unittest.TestCase):
             (bundle / ('0' * 64 + '.bin')).write_bytes(b'unreferenced')
             (bundle / 'source.txt').write_text('unused', encoding='utf8')
             out = root / 'prepared'
-            exported = runtime.export_runtime_assets(source, out, oddballz_bundle=bundle)
+            with patch.object(runtime, 'digest_file', wraps=runtime.digest_file) as during_export:
+                exported = runtime.export_runtime_assets(source, out, oddballz_bundle=bundle)
+            for blob in (bundle / row['file'], exported.oddballz_bundle_root / row['file']):
+                self.assertEqual(sum(call.args == (blob,) for call in during_export.call_args_list), 1)
             self.assertEqual(exported.oddballz_bundle_root, out / 'oddballz/bundle')
             self.assertEqual({p.name for p in exported.oddballz_bundle_root.iterdir()}, {'manifest.json', row['file']})
             self.assertEqual((exported.oddballz_bundle_root / 'manifest.json').read_bytes(), (bundle / 'manifest.json').read_bytes())

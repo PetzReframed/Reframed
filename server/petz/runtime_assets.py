@@ -131,7 +131,7 @@ def native_inventory(root, verified=None):
         if not isinstance(scene, dict):
             raise ValueError('Invalid deferred scene')
         rows.extend([scene.get('packet'), scene.get('bytes')])
-    names = {'native-application/manifest.json'}
+    payloads = {}
     for row in rows:
         if not isinstance(row, dict):
             raise ValueError('Invalid native file descriptor')
@@ -139,10 +139,13 @@ def native_inventory(root, verified=None):
         if not isinstance(name, str) or not HASH_FILE.fullmatch(name) or digest != name.split('.')[0] or type(size) is not int or not 0 < size <= MAX_FILE:
             raise ValueError('Invalid native file descriptor')
         key = 'native-application/'+name
-        if not verify_payload(root, key, size, digest, verified):
+        if key in payloads and payloads[key] != (size, digest):
             raise ValueError('Native payload integrity mismatch: '+name)
-        names.add(key)
-    return names
+        payloads[key] = (size, digest)
+    for key, (size, digest) in payloads.items():
+        if not verify_payload(root, key, size, digest, verified):
+            raise ValueError('Native payload integrity mismatch: '+Path(key).name)
+    return {'native-application/manifest.json', *payloads}
 
 
 def oddballz_file_records(bundle):
@@ -190,11 +193,14 @@ def oddballz_manifest_records(manifest):
 
 
 def oddballz_inventory(bundle, verified=None):
-    blobs = oddballz_file_records(bundle)
+    raw = read_json_bytes(checked_path(bundle, 'manifest.json'), ODDBALLZ_MANIFEST_LIMIT)
+    blobs = oddballz_manifest_records(parse_json_bytes(raw))
+    digests = {'manifest.json': hashlib.sha256(raw).hexdigest()}
     for name, (size, digest) in blobs.items():
         if not verify_payload(bundle, name, size, digest, verified):
             raise ValueError('Oddballz payload integrity mismatch: ' + name)
-    return {'manifest.json', *blobs}
+        digests[name] = digest
+    return digests
 
 
 def native_notices(root):
@@ -306,9 +312,19 @@ def export_runtime_assets(imported_root, destination, oddballz_bundle=None):
     names = native_inventory(imported_root) | {HELP, VOCABULARY}
     notices = native_notices(imported_root); names |= notices
     built = read_json(checked_path(imported_root, 'build.json')).get('files', {})
+    approved_hashes = {}
     for name in sorted(names):
-        if built.get(name) is None or built[name] != digest_file(checked_path(imported_root, name)):
+        if name not in built:
             raise ValueError('Not the file its build recorded (python -m tools.petz.assets build): '+name)
+        # native_inventory already verified each content-addressed payload against its filename.
+        filename = Path(name).name
+        if name.startswith('native-application/') and HASH_FILE.fullmatch(filename):
+            actual = filename.split('.')[0]
+        else:
+            actual = digest_file(checked_path(imported_root, name))
+        if built.get(name) != actual:
+            raise ValueError('Not the file its build recorded (python -m tools.petz.assets build): '+name)
+        approved_hashes[name] = actual
     validate_vocabulary(read_json(checked_path(imported_root, VOCABULARY), 3*1024*1024))
     voices, voice = voice_inventory(imported_root); names |= voices
     sources = {name: checked_path(imported_root, name) for name in names}
@@ -316,7 +332,8 @@ def export_runtime_assets(imported_root, destination, oddballz_bundle=None):
         bundle = Path(oddballz_bundle).absolute()
         if destination.resolve().is_relative_to(bundle.resolve()):
             raise ValueError('Export destination must be outside the Oddballz bundle')
-        for filename in oddballz_inventory(bundle):
+        for filename, digest in oddballz_inventory(bundle).items():
+            approved_hashes[ODDBALLZ_PREFIX + filename] = digest
             sources[ODDBALLZ_PREFIX + filename] = checked_path(bundle, filename)
     destination.mkdir(parents=True, exist_ok=False)
     rows = []
@@ -324,7 +341,9 @@ def export_runtime_assets(imported_root, destination, oddballz_bundle=None):
         target = checked_path(destination, name)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
-        rows.append({'path': name, 'size': target.stat().st_size, 'sha256': digest_file(target)})
+        # load_runtime_assets checks the copied bytes against this digest, including a source changed during copy.
+        digest = approved_hashes[name] if name in approved_hashes else digest_file(target)
+        rows.append({'path': name, 'size': target.stat().st_size, 'sha256': digest})
     descriptor = {'format': FORMAT, 'files': sorted(rows, key=lambda row: row['path']), 'voice': voice}
     checked_path(destination, DESCRIPTOR).write_bytes(canonical(descriptor))
     return load_runtime_assets(destination)

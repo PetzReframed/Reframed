@@ -1,16 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
-import {createNativeWildWestResourcesFromPayload as create} from '../../web/petz/native-wild-west-resources.js';
+import {createNativeWildWestResourcesFromPayload as fromPayload} from '../../web/petz/native-wild-west-resources.js';
 import {createNativeResourceModuleRegistry} from '../../web/petz/native-texture-resources.js';
-const root=fileURLToPath(new URL('../..',import.meta.url));
-const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from server.petz.import_assets import load_project_assets;from server.petz.native_wild_west_resources import native_wild_west_resource_packet;print(json.dumps(native_wild_west_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:32*1024*1024});
-assert.equal(result.status,0,result.stderr);const payload=JSON.parse(result.stdout);
+import {NATIVE_WILD_WEST_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-wild-west-resource-inventory.js';
+import {roomResourceFixture} from './fixtures/room-resource-packet.mjs';
+const {payload,create,deferred}=roomResourceFixture({room:'wild-west',inventory,label:'Native Wild West resources',fromPayload});
+const sourceBytes=payload.modules.flatMap(row=>row.resources).reduce((sum,row)=>sum+row.size,0);
+test('Wild West production provider accepts its complete deferred inventory',async()=>{
+ const provider=await fromPayload({payload:deferred});
+ assert.equal(provider.diagnostics().sourceBytes,16632441);
+ assert.equal(provider.diagnostics().resources,83);
+});
 
-test('Wild West data keeps canonical module owners, exact original bytes and balanced leases',async()=>{
+test('Wild West data keeps canonical module owners, exact packet bytes and balanced leases',async()=>{
  const moduleRegistry=createNativeResourceModuleRegistry(),first=await create({payload,moduleRegistry}),again=await create({payload,moduleRegistry});
- assert.equal(first.diagnostics().sourceBytes,16632441);assert.equal(first.diagnostics().resources,83);assert.equal(first.modules[0],again.modules[0]);
+ assert.equal(first.diagnostics().sourceBytes,sourceBytes);assert.equal(first.diagnostics().resources,83);assert.equal(first.modules[0],again.modules[0]);
  for(const [i,module]of payload.modules.entries())for(const row of module.resources){const handle=first.hostServices.findResource(first.modules[i],row.name,row.type),lease=again.hostServices.loadResource(again.modules[i],handle);assert.deepEqual(Buffer.from(again.hostServices.lockResource(lease)),Buffer.from(row.encoded,'base64'));first.hostServices.freeResource(lease);}
  assert.equal(first.diagnostics().outstandingLoads,0);
 });

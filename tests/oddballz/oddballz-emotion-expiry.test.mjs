@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import * as states from '../../web/oddballz/states.js';
 import {processOddballzCatEvents} from '../../web/oddballz/cat-events.js';
+import {createOddballzPopBoxJukeboxControl,oddballzPopBoxTells} from '../../web/oddballz/pop-box.js';
+import {oddballzMindToy} from '../../web/oddballz/toy-copies.js';
 import {createOddballzScriptFudgers} from '../../web/oddballz/fudger.js';
 import {createOddballzCatSliderBank} from '../../web/oddballz/cat-sliders.js';
 import {createOddballzScriptSprite,ODDBALLZ_OPCODES,playOddballzAction,pushOddballzScript,readOddballzScripts} from '../../web/oddballz/script.js';
@@ -246,6 +248,37 @@ test('stock Zott Pop Box response 182 sets energy before action 704 and fear aft
   assert.deepEqual(writes,event===null?[[7,100,704]]:[[1,100,147],[7,100,704]]);
   assert.equal(cat.sliders[11].value,event===null?63:0);
  }
+});
+
+test('pausing the second Pop Box leaves the creature singing to the first until its own tune stops',()=>{
+ const f=fixture(),{cat,w}=f,sprite=createOddballzScriptSprite({next:()=>0});
+ const row={start:sprite.any,end:sprite.any,count:1,offset:0};
+ sprite.library={actions:Array(0x3c3).fill(row),pool:[8,30000,10,11,12,13,14,30064]};
+ sprite.fudgers=f.banks;w.afterScript=()=>{};
+ Object.assign(cat.being,{sprite,scriptBounds:cat.rect,body:{state:new Int16Array(0x5cc),ballCount:67,
+  defaultGlue:0,lookPoint:()=>({x:40,y:40}),endOfUpdate(){},alignedFrame(){}}});
+ const boxes=Array.from({length:2},()=>Object.assign(createOddballzSprite(20),{holder:null,field7fc7:0,
+  field7fc9:0,field7fcb:0,field7fd1:0,field7fd3:0,field7fd5:0,
+  sound:{requestDefaults:{field3c:0,field40:0,field44:0},stop(){},clear(){},admit(){}}}));
+ const [a,b]=boxes;w.toys=new Map([[20,boxes]]);w.copiedToys=1;w.list=boxes;w.secondarySprites=[];
+ f.tools.set(20,a);cat.sound={stop(){}};w.retail=true;
+ w.shell={popBoxSongLength:1,popBoxTunes:[{filename:'one.wav',selected:true}]};
+ w.brain={pendingCount:0,chooseEvent:n=>[0,n,n===117?250:180,-1,-1,80,0]};
+ w.event=n=>{
+  if(oddballzPopBoxTells(cat,w.toyTurn,n)){
+   oddballzMindToy(cat,w.toyTurn);states.queueOddballzEvent(cat,n,w.toyTurn);
+  }
+ };
+ const first=createOddballzPopBoxJukeboxControl(a,w),second=createOddballzPopBoxJukeboxControl(b,w);
+ playOddballzAction(sprite,147,-1,cat.being.body);
+ // Both songs start before the Brain scores them. A lookup by type now returns the other box.
+ f.tools.set(20,b);
+ first.command('play');second.command('play');processOddballzCatEvents(w);
+ assert.deepEqual([cat.sm.state,sprite.history[0],sprite.lookSprite===a],[79,0x3c2,true]);
+ second.command('pause');processOddballzCatEvents(w);
+ assert.deepEqual([a.field7fc7,b.field7fc7,cat.gs.state,cat.sm.state],[1,0,26,79]);
+ first.command('pause');processOddballzCatEvents(w);
+ assert.equal(cat.gs.state,5);
 });
 
 test('Lollipop pickup response 192 adjusts both sliders and looks at the toy during action 711',()=>{

@@ -170,7 +170,7 @@ export function bindOddballzEggInfo(doc,world,t,loadData,createBook=createOddbal
    const data=await loadData();
    if(opening!==ticket)return;
    session=createBook(world,data,code,openCode);render();
-   (name.disabled?ok:name).focus();
+   if(doc.activeElement===cancel||doc.activeElement===dialog)(name.disabled?ok:name).focus();
   }catch{
    if(opening===ticket)status.textContent=t('oddballz.eggInfo.failed');
   }finally{

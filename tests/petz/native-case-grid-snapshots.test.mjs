@@ -51,3 +51,16 @@ test('foreign getters/colors fallback preserve read order and errors',()=>{const
 
 
 test('pixel-backed clip retains scalar read/write behavior',()=>{compare({seed:2,origin:[0,0],clip:[0,0,32,24],cells:[[0,0,32,24]]},'alias');});
+
+test('Case grid border paint snapshots fields without generating property-entry arrays',()=>{
+ const spec={seed:3,origin:[0,0],clip:[0,0,32,24],cells:[[0,0,32,24],[1,1,2,20],[2,4,4,22],[4,2,7,18]]};
+ const expected=compare(spec,'plain'),f=fixture(spec,'plain'),grid=candidate(f.world);
+ const bounds=f.world.getNativeTextureRectangle();f.world.getNativeTextureRectangle=()=>bounds;
+ const fromEntries=Object.fromEntries;let calls=0;
+ try{
+  Object.fromEntries=function(entries){calls++;return fromEntries(entries);};
+  grid.paint({},f.clip,f.cells,f.fill,f.edge);
+ }finally{Object.fromEntries=fromEntries;}
+ assert.equal(calls,0);assert.deepEqual([...f.pixels],expected.pixels);
+ compare({...spec,cells:[[1.5,1.5,17.25,15.75],[8,4.5,22,20.5]]},'plain');
+});

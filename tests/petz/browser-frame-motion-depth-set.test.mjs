@@ -25,6 +25,20 @@ function sample(){
 }
 const pixels=(...rgb)=>rgb.flatMap(value=>[...value,255]);
 
+test('CPU motion samples a delegated displacement once when drawing the ink',()=>{
+ for(const axis of ['dx','dy']){
+  const width=axis==='dx'?3:1,height=axis==='dy'?3:1;
+  const layer={left:0,top:0,width:1,height:1,z:1,dx:0,dy:0,moving:true,
+   mask:Uint8Array.of(1),under:Uint8Array.of(3,2,1),color:Uint8Array.of(7,6,5)};
+  let reads=0;
+  Object.defineProperty(layer,axis,{get(){return ++reads===1?2:0;}});
+  const base=Uint8ClampedArray.from(pixels([5,6,7],[1,2,3],[1,2,3]));
+  const patch={width,height,owner:Uint16Array.of(1,0,0),layers:[layer]};
+  assert.deepEqual([...composeBrowserFrameMotion(patch,base,0)],pixels([1,2,3],[1,2,3],[5,6,7]),axis);
+  assert.equal(reads,1,axis);
+ }
+});
+
 test('CPU motion avoids a mapped depth array on every intermediate phase',()=>{
  const {patch,base}=sample(),observation=observeDepthArray(patch.layers);
  for(const t of [0,1/3,2/3])assert.equal(composeBrowserFrameMotion(patch,base,t).length,16);

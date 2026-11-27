@@ -61,22 +61,61 @@ class ReleaseBuildTest(unittest.TestCase):
                                 capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_server_serves_the_given_module_root(self):
+        import threading
+        from unittest.mock import patch
+        from urllib.request import urlopen
+        from server.shared.server import PetzHTTPServer, handler_for
+        from tests.petz.test_server import TestStore
+        with (patch("server.shared.server.ScriptLibrary"), patch("server.shared.server.SoundLibrary"), patch("server.shared.server.TextureLibrary"),
+              patch("server.shared.server.ToolboxAssets"), patch("server.shared.server.CursorAssets")):
+            servers = {root: PetzHTTPServer(("127.0.0.1", 0), handler_for(TestStore(), **({} if root is None else {"web_root": root})))
+                       for root in (None, self.out)}
+        try:
+            for server in servers.values():
+                threading.Thread(target=server.serve_forever, daemon=True).start()
+            for root, expected in ((None, build_release.WEB_ROOT), (self.out, self.out)):
+                url = f"http://127.0.0.1:{servers[root].server_port}/petz/native-actor-storage.js"
+                with urlopen(url) as response:
+                    self.assertEqual(response.read(), (expected / "petz/native-actor-storage.js").read_bytes())
+                    self.assertEqual(response.headers["Cross-Origin-Embedder-Policy"], "require-corp")
+        finally:
+            for server in servers.values():
+                server.shutdown()
+                server.server_close()
+
+
+class ReleaseBuildInputTests(unittest.TestCase):
     def test_staleness_follows_source(self):
         with tempfile.TemporaryDirectory() as directory:
             web = Path(directory) / "web"
-            shutil.copytree(build_release.WEB_ROOT, web, ignore=shutil.ignore_patterns("__pycache__"))
+            (web / "petz").mkdir(parents=True)
+            script = web / "petz" / "app.js"
+            script.write_bytes(b"export const frame = 1;\n")
+            binary = web / "picture.bin"
+            binary.write_bytes(b"\x00\xff")
             out = Path(directory) / "out"
-            build(web, out)
+            build(web, out, passes=[])
             self.assertTrue(build_current(web, out))
-            (web / "petz" / "app.js").write_text((web / "petz" / "app.js").read_text(encoding="utf-8") + "\n", encoding="utf-8")
+            script.write_bytes(b"export const frame = 2;\n")
+            self.assertFalse(build_current(web, out))
+            script.write_bytes(b"export const frame = 1;\n")
+            binary.write_bytes(b"\xff\x00")
+            self.assertFalse(build_current(web, out))
+            binary.write_bytes(b"\x00\xff")
+            self.assertTrue(build_current(web, out))
+            binary.rename(web / "renamed.bin")
             self.assertFalse(build_current(web, out))
 
     def test_changed_source_snippet_fails_the_build(self):
         with tempfile.TemporaryDirectory() as directory:
             web = Path(directory) / "web"
-            shutil.copytree(build_release.WEB_ROOT, web, ignore=shutil.ignore_patterns("__pycache__"))
             storage = web / "petz/native-actor-storage.js"
-            storage.write_text(storage.read_text(encoding="utf-8").replace("flag ? byteAccessor(property, relative) : fieldAccessor(property, relative)", "flag ? byteAccessor(property,relative) : fieldAccessor(property, relative)"), encoding="utf-8")
+            storage.parent.mkdir(parents=True)
+            original = (build_release.WEB_ROOT / "petz/native-actor-storage.js").read_text(encoding="utf-8")
+            changed = original.replace("flag ? byteAccessor(property, relative) : fieldAccessor(property, relative)", "flag ? byteAccessor(property,relative) : fieldAccessor(property, relative)")
+            self.assertNotEqual(original, changed)
+            storage.write_text(changed, encoding="utf-8")
             with self.assertRaises(BuildError):
                 build(web, Path(directory) / "out")
             self.assertFalse((Path(directory) / "out").exists())
@@ -110,28 +149,6 @@ class ReleaseBuildTest(unittest.TestCase):
                     build_release.pass_record_accessors(files)
                 self.assertEqual(files["petz/native-actor-storage.js"], original.replace(build_release.ACCESSOR_BODIES, changed))
 
-    def test_server_serves_the_given_module_root(self):
-        import threading
-        from unittest.mock import patch
-        from urllib.request import urlopen
-        from server.shared.server import PetzHTTPServer, handler_for
-        from tests.petz.test_server import TestStore
-        with (patch("server.shared.server.ScriptLibrary"), patch("server.shared.server.SoundLibrary"), patch("server.shared.server.TextureLibrary"),
-              patch("server.shared.server.ToolboxAssets"), patch("server.shared.server.CursorAssets")):
-            servers = {root: PetzHTTPServer(("127.0.0.1", 0), handler_for(TestStore(), **({} if root is None else {"web_root": root})))
-                       for root in (None, self.out)}
-        try:
-            for server in servers.values():
-                threading.Thread(target=server.serve_forever, daemon=True).start()
-            for root, expected in ((None, build_release.WEB_ROOT), (self.out, self.out)):
-                url = f"http://127.0.0.1:{servers[root].server_port}/petz/native-actor-storage.js"
-                with urlopen(url) as response:
-                    self.assertEqual(response.read(), (expected / "petz/native-actor-storage.js").read_bytes())
-                    self.assertEqual(response.headers["Cross-Origin-Embedder-Policy"], "require-corp")
-        finally:
-            for server in servers.values():
-                server.shutdown()
-                server.server_close()
 
 if __name__ == "__main__":
     unittest.main()

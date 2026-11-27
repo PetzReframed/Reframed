@@ -10,6 +10,8 @@ import {createOddballzScriptFudgers} from '../../web/oddballz/fudger.js';
 import {createOddballzCursor,playOddballzCursor,resetOddballzCursor} from '../../web/oddballz/cursor.js';
 import {createOddballzSprite} from '../../web/oddballz/egg.js';
 import {pointOddballzPhysicalToy} from '../../web/oddballz/grub-jar.js';
+import {pointOddballzCreature} from '../../web/oddballz/pointer.js';
+import {createOddballzCreatureView} from '../../web/oddballz/units.js';
 import {presentOddballzLocopop} from '../../web/oddballz/suckling.js';
 import {createOddballzPointer,createOddballzShell,sampleOddballzShell} from '../../web/oddballz/input.js';
 import {checkOddballzCreaturePickup,createOddballzStateMachine,setOddballzGlobal,tickOddballzCat} from '../../web/oddballz/states.js';
@@ -64,6 +66,30 @@ test('cursor motion vetoes shake responses during petting and prioritizes held C
   assert.deepEqual(f.events,expected);assert.equal(f.cat.field94df,expected.length?1:undefined);
  }
 });
+test('a press on overlapping coats rewards only the front creature until the hand releases',()=>{
+ const a=fixture(),b=fixture(),cats=[a.cat,b.cat],shell=createOddballzShell({width:400,height:300}),pointer=createOddballzPointer();
+ const shelf={rect:{left:200,top:200,right:300,bottom:250}},limbo={type:4};
+ const world={shell,held:0,list:cats,resolveSprite:type=>type===1?shelf:limbo};
+ const units=world.units=cats.map((cat,i)=>{
+  Object.assign(cat,{type:8,held:0,field5b:1,field7e53:0,timedEmotions:new Int16Array(20).fill(-1),learningCooldown:0,emotionCooldown:0});
+  cat.being.publishedRect=cat.being.rect;
+  return createOddballzCreatureView(world,i,view=>{view.cat=cat;});
+ });
+ const stroked=[];
+ function update(front){
+  sampleOddballzShell(shell,pointer);
+  pointOddballzCreature(units[front]);pointOddballzCreature(units[1-front]);
+  if(shell.left[0])for(const unit of units)tryOddballzIdlePetting(unit,(w,id)=>{assert.equal(id,6);stroked.push(w.unit);});
+ }
+ pointer.moveTo(0,0);pointer.leftDown();update(1);
+ assert.deepEqual(cats.map(cat=>cat.field7e53),[0,1]);assert.deepEqual(stroked,[1]);
+ assert.deepEqual([a.changes.length,b.changes.length],[0,6]);
+ pointer.leftUp();update(1);assert.equal(world.held,0);
+ pointer.leftDown();update(0);
+ assert.deepEqual(cats.map(cat=>cat.field7e53),[1,0]);assert.deepEqual(stroked,[1,0]);
+ assert.deepEqual([a.changes.length,b.changes.length],[6,6]);
+});
+
 test('an idle held-left hit with no pointer movement reinforces and clears the script before global six',()=>{
  const {w,cat,changes}=fixture();let called=0;
  tryOddballzIdlePetting(w,(world,id)=>{
@@ -100,6 +126,15 @@ for(const global of [5,3])test('backmost Shelf bounds, a held physical owner, an
   if(variant==='left')w.shell.left[0]=0;
   tryOddballzIdlePetting(w,()=>assert.fail(variant));
   assert.deepEqual(changes,[]);assert.equal(cat.petBalls,undefined);
+ }
+});
+test('a free coat stroke can interrupt the walk to the funnel until the jump begins',()=>{
+ for(const local of [24,25,85])for(const occupied of [false,true]){
+  const {w,cat}=fixture(),transitions=[];
+  cat.gs.state=28;cat.sm.state=local;cat.targetType=1;
+  if(occupied)w.list.push({field5b:1,held:1});
+  tryOddballzIdlePetting(w,(_,next)=>transitions.push(next));
+  assert.deepEqual(transitions,local===85||occupied?[]:[6],`local ${local}, hand occupied ${occupied}`);
  }
 });
 test('attacking uses the same free-hand coat gate across its phases',()=>{

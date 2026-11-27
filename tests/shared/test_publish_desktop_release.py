@@ -22,6 +22,7 @@ class DesktopReleaseTests(unittest.TestCase):
         self.release = None
         self.assets = {}
         self.uploads = []
+        self.upload_batches = []
         self.ref = None
         self.fail_on = None
         self.enterContext(patch.object(publisher, 'gh', self.gh))
@@ -29,13 +30,15 @@ class DesktopReleaseTests(unittest.TestCase):
     def gh(self, command, path, *args):
         if command == 'release':
             self.assertEqual((path, args[0]), ('upload', TAG))
-            file = Path(args[1])
-            if file.name == self.fail_on:
-                raise RuntimeError('upload interrupted')
-            self.assertEqual('--clobber' in args, file.name in self.assets)
-            self.uploads.append(file.name)
-            self.assets[file.name] = {'name': file.name, 'state': 'uploaded',
-                                      'digest': 'sha256:' + hashlib.sha256(file.read_bytes()).hexdigest()}
+            names = [Path(arg) for arg in args[1:args.index('--repo')]]
+            self.upload_batches.append(([file.name for file in names], '--clobber' in args))
+            for file in names:
+                if file.name == self.fail_on:
+                    raise RuntimeError('upload interrupted')
+                self.assertEqual('--clobber' in args, file.name in self.assets)
+                self.uploads.append(file.name)
+                self.assets[file.name] = {'name': file.name, 'state': 'uploaded',
+                                          'digest': 'sha256:' + hashlib.sha256(file.read_bytes()).hexdigest()}
             return ''
         self.assertEqual(command, 'api')
         endpoint = path.removeprefix('repos/' + publisher.REPOSITORY + '/')
@@ -74,6 +77,38 @@ class DesktopReleaseTests(unittest.TestCase):
         self.assertEqual(self.uploads, list(publisher.ASSETS))
         self.assertIn('manual.pdf', self.assets)
 
+    def test_signed_feeds_and_both_universal_archives_finish_on_the_same_draft(self):
+        from tools.shared.desktop_updates import LABELS, TARGETS, asset_name
+        with TemporaryDirectory() as temp:
+            inputs = Path(temp)
+            expected = set(publisher.ASSETS)
+            for game in LABELS:
+                for platform in TARGETS:
+                    (inputs / f'{game}-{platform}.json').write_text(json.dumps({'version': '1.2.3', 'signature': 'YQ=='}))
+                archive = asset_name(game, 'macos-universal')
+                (self.directory / archive).write_bytes(game.encode())
+                expected.update({archive, f'{game}-update.json'})
+            self.fail_on = 'petz-update.json'
+            with self.assertRaisesRegex(RuntimeError, 'interrupted'):
+                publisher.publish(self.directory, TAG, SHA, inputs)
+            self.assertTrue(self.release['draft'])
+            self.fail_on = None
+            publisher.publish(self.directory, TAG, SHA, inputs)
+            self.assertFalse(self.release['draft'])
+            self.assertEqual(set(self.assets), expected)
+            self.assertEqual(len(self.uploads), len(expected))
+
+    def test_missing_installers_share_one_upload_and_only_draft_replacements_use_clobber(self):
+        publisher.publish(self.directory, TAG, SHA)
+        self.assertEqual(self.upload_batches, [(list(publisher.ASSETS), False)])
+        self.release['draft'] = True
+        missing, damaged = publisher.ASSETS[:2]
+        del self.assets[missing]
+        self.assets[damaged]['state'] = 'starter'
+        self.upload_batches.clear()
+        publisher.publish(self.directory, TAG, SHA)
+        self.assertEqual(self.upload_batches, [([missing], False), ([damaged], True)])
+
     def test_another_commit_or_an_extra_file_blocks_upload(self):
         self.ref = {'type': 'commit', 'sha': '0' * 40}
         with self.assertRaisesRegex(ValueError, 'another commit'):
@@ -92,6 +127,21 @@ class DesktopReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Published installer differs'):
             publisher.publish(self.directory, TAG, SHA)
         self.assertFalse(self.uploads)
+
+    def test_rerun_detects_a_published_tag_removed_during_asset_verification(self):
+        publisher.publish(self.directory, TAG, SHA)
+        original_inventory = publisher.pages
+
+        def inventory(path):
+            rows = original_inventory(path)
+            if '/assets?' in path:
+                self.ref = None
+            return rows
+
+        with patch.object(publisher, 'pages', side_effect=inventory):
+            with self.assertRaisesRegex(ValueError, 'tag disappeared'):
+                publisher.publish(self.directory, TAG, SHA)
+        self.assertEqual(self.uploads, list(publisher.ASSETS))
 
     def test_only_trusted_main_and_version_tags_select_a_release(self):
         event = {'repository': {'full_name': publisher.REPOSITORY, 'default_branch': 'main'}}

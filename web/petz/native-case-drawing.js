@@ -227,18 +227,35 @@ export function createNativeCaseConnectedGrid(world){
   const origin=textures.origin(destination,{}),bounds=textures.rectangle(destination,{}),stride=textures.stride(destination);
   if(textures.bitDepth(destination)!==24)throw Error('Case connected grid requires a native 24-bit surface.');
   const width=bounds.field8-bounds.field0,height=bounds.fieldc-bounds.field4,pixels=textures.lock(destination);
-  let point=origin;
+  let point=origin,integerCells=false;
   const put=(x,y,color)=>{if(x<clip.field0||x>=clip.field8||y<clip.field4||y>=clip.fieldc)return;const col=x+point.field0,row=height-y-point.field4-1;if(col<0||col>=width||row<0||row>=height)return;const at=row*stride+col*3;pixels[at]=color[0];pixels[at+1]=color[1];pixels[at+2]=color[2];};
   try{
    if(Number.isFinite(stride)&&ArrayBuffer.isView(pixels)&&Object.getPrototypeOf(pixels)===Uint8Array.prototype&&!Object.hasOwn(pixels,'buffer')&&pixels.buffer instanceof ArrayBuffer&&
       gridArray(cells,cells.length)&&gridArray(fill,3)&&gridArray(edge,3)&&[fill[0],fill[1],fill[2],edge[0],edge[1],edge[2]].every(Number.isFinite)&&
       gridData(clip,gridRectFields,pixels.buffer)&&gridData(origin,gridPointFields,pixels.buffer)&&cells.every(c=>gridData(c,gridRectFields,pixels.buffer))){
-    const copy=(r,names)=>Object.fromEntries(names.map(n=>[n,r[n]]));
-    clip=copy(clip,gridRectFields);point=copy(origin,gridPointFields);const snapshots=[];for(const c of cells)snapshots.push(copy(c,gridRectFields));cells=snapshots;
+    const rect=r=>({field0:r.field0,field4:r.field4,field8:r.field8,fieldc:r.fieldc});
+    clip=rect(clip);point={field0:origin.field0,field4:origin.field4};const snapshots=[];
+    integerCells=true;
+    for(const c of cells){
+     const snapshot=rect(c);snapshots.push(snapshot);
+     if(!Number.isSafeInteger(snapshot.field0)||!Number.isSafeInteger(snapshot.field8))integerCells=false;
+    }
+    cells=snapshots;
    }
    // Remove both old edge pixels, including rounded corners and the short
    // normal frame's bottom gap. Each shared boundary is then drawn once.
-   for(const c of cells)for(let y=c.field4;y<c.fieldc;y++)for(let x=c.field0;x<c.field8;x++)if(x<c.field0+2||x>=c.field8-2||y<c.field4+2||y>=c.fieldc-2)put(x,y,fill);
+   if(integerCells){
+    for(const c of cells){
+     const leftEnd=Math.min(c.field8,c.field0+2),rightStart=Math.max(leftEnd,c.field8-2);
+     for(let y=c.field4;y<c.fieldc;y++){
+      if(y<c.field4+2||y>=c.fieldc-2){for(let x=c.field0;x<c.field8;x++)put(x,y,fill);}
+      else{
+       for(let x=c.field0;x<leftEnd;x++)put(x,y,fill);
+       for(let x=rightStart;x<c.field8;x++)put(x,y,fill);
+      }
+     }
+    }
+   }else for(const c of cells)for(let y=c.field4;y<c.fieldc;y++)for(let x=c.field0;x<c.field8;x++)if(x<c.field0+2||x>=c.field8-2||y<c.field4+2||y>=c.fieldc-2)put(x,y,fill);
    for(const c of cells){for(let x=c.field0;x<c.field8;x++)put(x,c.field4,edge);for(let y=c.field4;y<c.fieldc;y++)put(c.field0,y,edge);}
    const left=Math.min(...cells.map(c=>c.field0)),top=Math.min(...cells.map(c=>c.field4)),right=Math.max(...cells.map(c=>c.field8)),bottom=Math.max(...cells.map(c=>c.fieldc));
    for(let x=left;x<right;x++)put(x,bottom-1,edge);

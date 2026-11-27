@@ -1384,6 +1384,398 @@ class PaintballTests(unittest.TestCase):
 
 
 class GeometryTests(unittest.TestCase):
+    def authored_cat(self, extra_lnz=b"", *, juvenile=None, animation_groups=None, master_lnz=b"", portraits=None):
+        from tests.petz.fixtures.geometry_cat import write_geometry_cat
+
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.addCleanup(AssetStore.pe.cache_clear)
+        return write_geometry_cat(Path(temp.name), extra_lnz, juvenile=juvenile,
+                                  animation_groups=animation_groups, master_lnz=master_lnz, portraits=portraits)
+
+    def test_preview_uses_indexed_portrait_palette_for_eye_and_lid_colors(self):
+        for count in (255, 256):
+            with self.subTest(count=count):
+                table = bytearray(count * 4)
+                table[4:8] = bytes((0x56, 0x34, 0x12, 0xff))
+                table[201*4:202*4] = bytes((0x18, 0x9c, 0xd2, 0x80))
+                table[-4:] = bytes((0xef, 0xcd, 0xab, 0))
+                indexed = struct.pack("<IiiHHIIiiII", 40, 1, 1, 1, 8, 0, 4, 0, 0, count, 0)
+                rgb = struct.pack("<IiiHHIIiiII", 40, 1, 1, 1, 24, 0, 4, 0, 0, 0, 0)
+                store, key = self.authored_cat(b"[256 Eyelid Color]\n201\n", portraits={
+                    "A_RGB": rgb + bytes(4), "B_INDEXED": indexed + table + bytes(4),
+                })
+                model = store.texture_model(key, 0)
+                self.assertEqual(len(model["palette"]), count)
+                self.assertEqual(model["palette"][-1], "#abcdef")
+                for side in ("left", "right"):
+                    self.assertEqual(model["eyes"][side]["color"], "#123456")
+                    self.assertEqual(model["eyes"][side]["irisColor"], "#123456")
+                self.assertEqual(model["eyes"]["lidColor"], "#d29c18")
+
+    def test_species_key_balls_drive_preview_anatomy_until_replaced_by_breed(self):
+        master = b"[Key Balls]\n10\n11\n12\n13\n14\n15\n16\n17\n18\n"
+        for override in (False, True):
+            with self.subTest(override=override):
+                breed = b"[Key Balls]\n20\n21\n22\n" if override else b""
+                store, key = self.authored_cat(breed, master_lnz=master)
+                model = store.texture_model(key, 0)
+                self.assertEqual(model["headRotation"]["pivot"], 22 if override else 12)
+                self.assertEqual(model["actorTilt"], {"base": -7, "referenceBall": 21 if override else 11})
+                self.assertEqual(model["shading"]["referenceBalls"], [21, -1] if override else [11, 18])
+                self.assertEqual(model["depthOrder"], {
+                    "headBall": 20 if override else 10,
+                    "mouthBalls": [-1, -1, -1, -1] if override else [13, 16, 14, 15],
+                })
+                self.assertEqual(model["frameComposition"]["tongue"],
+                                 None if override else {"jaw": 13, "first": 14, "second": 15})
+
+    def test_individual_appearance_keeps_saved_geometry_separate_from_stock(self):
+        store, key = self.authored_cat()
+        stock = store.texture_model(key, 0)
+
+        def saved_definition(color, size_offset, point_scale, ball_scale, texture):
+            return (f"[Species]\n1\n[Ballz Info]\n{color} -1 -1 0 -1 {size_offset} 0 -1\n"
+                    + "1 -1 -1 0 -1 0 0 -1\n" * 66
+                    + f"[Default Scales]\n{point_scale}\n{ball_scale}\n[Texture List]\n{texture}\n")
+
+        adult_texture = "spots.bmp 0 256 256"
+        adult = saved_definition(26, 3, 102, 114, adult_texture)
+        juvenile = saved_definition(47, -2, 82, 94, "kitten.bmp 0 256 256")
+        model, textures = store.individual_model(key, adult, juvenile, 0)
+
+        self.assertEqual(model["source"]["appearance"], "individual-saved-lnz")
+        self.assertEqual((model["balls"][0]["colorIndex"], model["balls"][0]["radius"]), (26, 6.5))
+        self.assertEqual(model["palette"], store.breed_palette(key))
+        self.assertEqual(textures, [adult_texture])
+        scales = model["ageScales"]
+        self.assertEqual(scales["adult"], {"points": 102, "balls": 114})
+        self.assertEqual(scales["juvenile"], {"points": 82, "balls": 94})
+        self.assertEqual(scales["anatomy"]["adult"]["sizeOffsets"][0], 3)
+        self.assertEqual(scales["anatomy"]["juvenile"]["sizeOffsets"][0], -2)
+        self.assertEqual((stock["balls"][0]["colorIndex"], stock["balls"][0]["radius"]), (1, 5))
+        self.assertEqual(store.texture_model(key, 0), stock)
+
+    def test_texture_model_partitions_synthetic_added_paintballs_without_losing_per_parent_order(self):
+        marks = (b"[Paint Ballz]\n0 50 0 0 -1 29 -1 0 -1 -1 -1\n"
+                 b"67 60 0 1 0 29 -1 2 -1 -1 -1 0\n"
+                 b"0 40 1 0 0 29 -1 0 -1 -1 -1\n"
+                 b"67 30 0 0 1 29 -1 0 -1 -1 -1\n")
+        store, key = self.authored_cat(marks)
+        definition = store.breed_definition(key)
+        before = {section: list(rows) for section, rows in definition[1].items()}
+        # Reuse the parsed LNZ so mutations by either model path are visible.
+        with patch.object(store, "breed_definition", return_value=definition):
+            model = store.model(key)
+            preview = store.texture_model(key, 0)
+        self.assertEqual([(m["ball"], m["sizePercent"]) for m in model["paintballs"]],
+                         [(0, 50), (67, 60), (0, 40), (67, 30)])
+        self.assertEqual(preview["paintballs"], model["paintballs"][::2])
+        self.assertEqual(preview["attachments"]["paintballs"], model["paintballs"][1::2])
+        self.assertFalse(preview["attachments"]["paintballs"][0]["project"])
+        self.assertEqual(definition[1], before)
+
+    def test_seeded_master_whisker_reclassifies_breed_foot_in_preview_and_frame_trace(self):
+        breed = (b"[Default Linez File]\ncatmaster.lnz\n[LNZ Version]\n2\n"
+                 b"[Right Hand Balls]\n16\n17\n")
+        master = b"[Whiskers]\n#2.0\n30,16\n#1\n30,17\n##\n"
+        store, key = self.authored_cat(breed, master_lnz=master)
+        for seed, tip, foot in ((0, 16, 17), (1, 17, 16)):
+            with self.subTest(seed=seed):
+                preview = store.texture_model(key, 0, variation_seed=seed)
+                trace = store.model(key, frame_ids=[0, 0], variation_seed=seed)
+                whisker = [{"start": 30, "end": tip}]
+                self.assertEqual(preview["whiskers"], whisker)
+                self.assertEqual(trace["whiskers"], whisker)
+                self.assertTrue(trace["balls"][tip]["whiskerTip"])
+                self.assertNotIn("whiskerTip", trace["balls"][foot])
+                self.assertEqual(preview["head"]["bodyAreas"][tip], 14)
+                self.assertEqual(preview["head"]["bodyAreas"][foot], 4)
+                self.assertIn(tip, preview["head"]["balls"])
+                self.assertNotIn(tip, preview["feet"]["balls"])
+                self.assertNotIn(foot, preview["head"]["balls"])
+                self.assertIn(foot, preview["feet"]["balls"])
+
+    def test_whiskers_reach_playroom_trace_and_split_inspector_inventories(self):
+        store, key = self.authored_cat(
+            b"[Whiskers]\n30,57,0\n30,67,0\n31,60,0\n67,61,0\n0,0,0\n31,62,0\n")
+        expected = [{"start": start, "end": end} for start, end in
+                    [(30, 57), (30, 67), (31, 60), (67, 61)]]
+        model = store.model(key)
+        trace = store.model(key, frame_ids=[0, 0])
+        preview = store.texture_model(key, 0)
+        self.assertEqual(model["whiskers"], expected)
+        self.assertEqual(trace["whiskers"], expected)
+        self.assertEqual(preview["whiskers"], expected[::2])
+        self.assertEqual(preview["attachments"]["whiskers"], expected[1::2])
+        for balls in (model["balls"], trace["balls"], preview["balls"] + preview["attachments"]["balls"]):
+            tips = [index for index, ball in enumerate(balls) if ball.get("whiskerTip")]
+            self.assertEqual(tips, [57, 60, 61, 67])
+
+    def test_size_override_zero_negative_and_wrapping_values_reach_preview(self):
+        # Skeleton ball 24 starts at diameter 10. Added ball 67 has no size reference.
+        for size, base_radius, added_radius in ((0, 5, 0), (-1, 4.5, 0), (-100, 0, 0),
+                                                (-(1 << 31), 0, 0), ((1 << 31) - 1, 0, 1073741823.5)):
+            with self.subTest(size=size):
+                store, key = self.authored_cat(f"[Ball Size Override]\n24,{size}\n67,{size}\n".encode("ascii"))
+                preview = store.texture_model(key, 0)
+                self.assertEqual(preview["sizing"]["sizeOffsets"][24], size)
+                self.assertEqual(preview["balls"][24]["radius"], base_radius)
+                added, = preview["attachments"]["balls"]
+                self.assertEqual((added["sizeValue"], added["radius"]), (size, added_radius))
+
+    def test_bad_juvenile_anatomy_does_not_break_scale_only_metadata(self):
+        scales = b"[Default Scales]\n84\n96\n\n"
+        cases = ((b"[Head Enlargement]\ninvalid\n", "Head Enlargement requires"),
+                 (b"[Thin/Fat]\n0,1\n", r"Invalid \[Thin/Fat\]"),
+                 (b"[Move]\n67,0,0,0\n", "Move target and reference"),
+                 (b"[Project Ball]\n0,512,100\n", "Project Ball endpoint"))
+        for section, error in cases:
+            with self.subTest(section=section):
+                store, key = self.authored_cat(juvenile=scales + section)
+                expected = {"breed": "Ink", "species": "cat", "scope": "scales-only",
+                            "adult": {"points": 100, "balls": 130}, "juvenile": {"points": 84, "balls": 96},
+                            "source": {"container": "Ink.cat", "adult": "ADULT", "juvenile": "KITTEN"}}
+                self.assertEqual(store.age_scales(key), expected)
+                with self.assertRaisesRegex(AssetError, error):
+                    store.age_anatomy(key)
+                self.assertEqual(store.age_scales(key), expected)
+
+    def test_model_seed_validation_is_not_bypassed_after_a_valid_call(self):
+        store, key = self.authored_cat(juvenile=b"")
+        for operation, args in ((store.breed_definition, (key,)), (store.model, (key,)),
+                                (store.texture_model, (key, 0)), (store.age_scales, (key,)),
+                                (store.age_anatomy, (key,))):
+            operation(*args, variation_seed=0)
+            for invalid in (-1, 0x100000000, True, False, 1.0, "1"):
+                with self.subTest(operation=operation.__name__, seed=invalid):
+                    self.assertRaisesRegex(AssetError, "seed", operation, *args, variation_seed=invalid)
+
+    def test_individual_definitions_reject_incomplete_inherited_and_unresolved_inputs(self):
+        store, key = self.authored_cat()
+        header = "[Species]\n1\n[Ballz Info]\n"
+        ball = "1 -1 -1 0 -1 0 0 -1\n"
+        text = header + ball * 67
+        valid, _ = store.individual_model(key, text, text)
+        self.assertEqual(valid["baseBallCount"], 67)
+        self.assertEqual(valid["source"]["appearance"], "individual-saved-lnz")
+
+        malformed = [
+            ("", "without NUL"), ("\0", "without NUL"), ("a" * 262145, "without NUL"),
+            ("\u2603", "Windows-1252"), (None, "without NUL"), ([], "without NUL"),
+            (text + "# variation\n", "without random variation"),
+            (text + "[Default Linez File]\nexternal.lnz\n", "file inheritance"),
+            (text.replace("[Species]\n1", "[Species]\n2"), "species does not match"),
+            (header + ball * 66, "Ballz Info count"),
+            (text + "[Add Ball]\n" + "0 0 0 0 65 -1 0 0 0 0 1 0 0\n" * 513, "at most 512 balls"),
+        ]
+        for invalid, error in malformed:
+            for role, pair in (("adult", (invalid, text)), ("juvenile", (text, invalid))):
+                with self.subTest(role=role, error=error, prefix=str(invalid)[:30]), self.assertRaisesRegex(AssetError, error):
+                    store.individual_model(key, *pair)
+        with self.assertRaisesRegex(AssetError, "Animation must be between"):
+            store.individual_model(key, text, text, 4095)
+
+    def test_catalog_ids_survive_relocation_and_case_changes_and_resolve_the_same_named_species(self):
+        from tests.petz.fixtures.geometry_cat import write_geometry_breed
+        from tests.petz.fixtures.resource_pe import resource_pe
+
+        self.addCleanup(AssetStore.pe.cache_clear)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            sources = {}
+            for species in ("cat", "dog"):
+                origin, key = write_geometry_breed(root / species, species)
+                sources[species] = origin.breeds[key][1].read_bytes()
+            dib = struct.pack("<IiiHHIIiiII", 40, 1, 1, 1, 24, 0, 4, 0, 0, 0, 0) + bytes([9, 8, 7, 0])
+            scene, _ = resource_pe({("BMP", "WALL"): dib})
+            scene_id = "scene-" + sha256(b"den.env").hexdigest()[:16]
+            for root_name, name, room in (("first", "Ink", "Den"), ("relocated", "INK", "DEN")):
+                with self.subTest(root=root_name):
+                    install = root / root_name
+                    resources = install / "Resource"
+                    for species, folder in (("cat", "Catz"), ("dog", "Dogz")):
+                        (resources / folder).mkdir(parents=True)
+                        (resources / folder / f"{name}.{species}").write_bytes(sources[species])
+                        archive = f"{folder} 5 Rez.dll"
+                        (resources / archive).write_bytes((root / species / "Resource" / archive).read_bytes())
+                    (resources / "Area").mkdir()
+                    (resources / "Area" / f"{room}.env").write_bytes(scene)
+                    store = AssetStore(install)
+                    catalog = store.catalog()
+                    self.assertEqual(catalog["scenes"], [{"id": scene_id, "name": room}])
+                    self.assertEqual(store.scene(scene_id)[-4:], bytes([9, 8, 7, 0]))
+                    for species, entry in zip(("cat", "dog"), catalog["breeds"], strict=True):
+                        key = species + "-" + sha256(f"ink.{species}".encode()).hexdigest()[:16]
+                        self.assertEqual(entry, {"id": key, "name": name, "species": species})
+                        self.assertEqual(store.model(key)["species"], species)
+
+    def test_hidden_dog_attachment_drives_child_frames_and_preserves_inspector_line_endpoints(self):
+        from tests.petz.fixtures.geometry_cat import write_geometry_breed
+
+        def frame(x):
+            data = bytearray(14 + 67 * 10 + 2)
+            struct.pack_into("<3h", data, 14, x, 20, 30)
+            return bytes(data)
+
+        breed = (b"[Omissions]\n67\n[Move]\n0,2,-4,1\n[Linez]\n"
+                 b"0 1 0 -1 -1 1 50 100\n67 68 0 -1 -1 1 50 100\n68 1 0 -1 -1 1 50 100\n")
+        self.addCleanup(AssetStore.pe.cache_clear)
+        with tempfile.TemporaryDirectory() as temp:
+            store, key = write_geometry_breed(
+                Path(temp), "dog", breed, extra_add_balls=b"67 -3 8 4 1 -1 -1 0 -1 -1 6 0 0 -1\n",
+                animation_groups=[[frame(10), frame(-12)]])
+            model = store.model(key)
+            preview = store.texture_model(key, 0)
+            self.assertEqual([points[67:] for points in model["frames"]],
+                             [[[17, 6, 46], [14, 14, 50]], [[-5, 6, 46], [-8, 14, 50]]])
+            self.assertEqual(preview["frames"], [points[:67] for points in model["frames"]])
+            parent, child = preview["attachments"]["balls"]
+            self.assertEqual((parent["parent"], parent["omitted"], parent["visible"]), (0, True, False))
+            self.assertEqual((child["parent"], child["visible"]), (67, True))
+            self.assertEqual([(r["start"], r["end"]) for r in preview["lines"]], [(0, 1)])
+            self.assertEqual([(r["start"], r["end"]) for r in preview["attachments"]["lines"]],
+                             [(67, 68), (68, 1)])
+
+    def test_puppy_age_anatomy_resolves_nested_attachments_and_replaces_adult_sizes(self):
+        from tests.petz.fixtures.geometry_cat import write_geometry_breed
+
+        adult = b"[Ball Size Override]\n67,19\n[Body Extension]\n-5\n"
+        puppy = (b"[Add Ball]\n"
+                 b"58 3 -5 7 1 -1 -1 2 -1 -1 12 0 0\n"
+                 b"67 -9 8 11 1 -1 -1 3 -1 -1 13 0 0\n"
+                 b"68 10 2 -6 1 -1 -1 4 -1 -1 14 0 0\n"
+                 b"[Ball Size Override]\n54,-4\n69,21\n69,25\n")
+        self.addCleanup(AssetStore.pe.cache_clear)
+        with tempfile.TemporaryDirectory() as temp:
+            store, key = write_geometry_breed(Path(temp), "dog", adult, juvenile=puppy)
+            preview = store.texture_model(key, 0)
+            age = store.age_anatomy(key)
+            self.assertEqual(age["source"]["juvenile"], "PUPPY")
+            self.assertEqual(age["anatomy"]["adult"]["added"], [
+                {"parent": 0, "offset": [5, -10, 15], "fuzz": 0, "sizeValue": 19},
+            ])
+            self.assertEqual(preview["attachments"]["balls"][0]["sizeValue"], 19)
+            child = age["anatomy"]["juvenile"]
+            self.assertEqual(child["added"], [
+                {"parent": 58, "offset": [3, -5, 7], "fuzz": 2, "sizeValue": 12},
+                {"parent": 58, "offset": [-6, 3, 18], "fuzz": 3, "sizeValue": 13},
+                {"parent": 58, "offset": [4, 5, 12], "fuzz": 4, "sizeValue": 25},
+            ])
+            self.assertEqual(age["addedSizeOverrides"], 2)
+            self.assertEqual(child["sizeOffsets"][54], -4)
+            self.assertEqual(age["anatomy"]["adult"]["sizeOffsets"][54], 0)
+            self.assertEqual(child["extensions"]["body"], -5)
+
+    def test_dog_trace_uses_raw_species_heading_before_breed_moves_across_frame_groups(self):
+        from tests.petz.fixtures.geometry_cat import write_geometry_breed
+
+        def frame(dx, dz):
+            data = bytearray(14 + 67 * 10 + 2)
+            struct.pack_into("<3h", data, 14 + 54 * 10, 10, 0, 20)
+            struct.pack_into("<3h", data, 14 + 49 * 10, 10 + dx, 0, 20 + dz)
+            return bytes(data)
+
+        self.addCleanup(AssetStore.pe.cache_clear)
+        with tempfile.TemporaryDirectory() as temp:
+            store, key = write_geometry_breed(Path(temp), "dog", b"[Move]\n49,100,0,0\n",
+                                              animation_groups=[[frame(0, 32), frame(1, 0)], [frame(0, -32)]])
+            ids = [2, 0, 1, 2]
+            trace = store.model(key, frame_ids=ids)
+            self.assertEqual(trace["source"]["skeleton"], "Dogz 5 Rez.dll")
+            self.assertEqual(trace["frameIds"], ids)
+            self.assertEqual(trace["frameHeadings"], [-64, 64, None, -64])
+            self.assertEqual([points[49] for points in trace["frames"]],
+                             [[110, 0, -12], [110, 0, 52], [111, 0, 20], [110, 0, -12]])
+
+    def test_stock_animation_group_exposes_global_frame_ids_and_signed_last_ball_orientation(self):
+        def frame(flags, orientation):
+            data = bytearray(14 + 67 * 10 + 2)
+            struct.pack_into("<H", data, 12, flags)
+            struct.pack_into("<3bB", data, 14 + 66 * 10 + 6, *orientation)
+            return bytes(data)
+
+        first = frame(7, (1, 2, 3, 4))
+        store, key = self.authored_cat(animation_groups=[
+            [first, first],
+            [frame(0x8102, (-128, 0, 127, 255)), frame(0x4003, (64, -1, -72, 193))],
+        ])
+        preview = store.texture_model(key, 1)
+        self.assertEqual(preview["animation"], 1)
+        self.assertIsNone(preview["frameIds"])
+        self.assertEqual(preview["resourceFrameIds"], [2, 3])
+        self.assertEqual(preview["frameFlags"], [0x8102, 0x4003])
+        expected = [[-128, 0, 127], [64, -1, -72]]
+        self.assertEqual([points[66] for points in preview["frameRotations"]], expected)
+        orientation = store.orientation(key, 1, 66)
+        self.assertEqual(orientation["rotations"], expected)
+        self.assertEqual(orientation["trailingBytes"], [255, 193])
+        self.assertEqual(orientation["source"]["resource"], "CAT1")
+
+    def test_individual_trace_resolves_reordered_repeated_frames_across_animation_resources(self):
+        def frame(tag, butt_x, butt_z):
+            points = bytearray(67 * 10)
+            struct.pack_into("<3h3bB", points, 0, tag, -tag, tag*2, -tag, 0, tag, 255)
+            struct.pack_into("<3h", points, 3*10, butt_x, 0, butt_z)
+            return struct.pack("<6hH", 0, 0, 0, 0, 0, 0, 0x10 + tag) + points + struct.pack("<3h", 1, 0, -tag)
+
+        store, key = self.authored_cat(animation_groups=[[frame(1, 32, 0), frame(2, 0, 32)], [frame(3, 0, -32)]])
+        adult = "[Species]\n1\n[Ballz Info]\n" + "1 -1 -1 0 -1 0 0 -1\n" * 67
+        juvenile = adult + "[Default Scales]\n80\n90\n"
+        ids = [2, 0, 1, 2]
+        trace, _ = store.individual_model(key, adult, juvenile, frame_ids=ids)
+        self.assertIsNone(trace["animation"])
+        self.assertEqual(trace["frameIds"], ids)
+        self.assertEqual(trace["resourceFrameIds"], ids)
+        self.assertIsNot(trace["resourceFrameIds"], ids)
+        tags = [3, 1, 2, 3]
+        for field in ("frames", "rawFrames"):
+            self.assertEqual([row[0] for row in trace[field]], [[t, -t, t*2] for t in tags])
+        self.assertEqual([row[0] for row in trace["frameRotations"]], [[-t, 0, t] for t in tags])
+        self.assertEqual(trace["frameHeadings"], [-64, 0, 64, -64])
+        self.assertEqual(trace["frameFlags"], [19, 17, 18, 19])
+        self.assertEqual(trace["sizing"]["changes"], [[{"ball": 0, "delta": -t}] for t in tags])
+        self.assertEqual(trace["ageScales"]["juvenile"], {"points": 80, "balls": 90})
+        for invalid in ([], [0] * 257, [-1], [True], [3]):
+            with self.subTest(invalid=invalid), self.assertRaises(AssetError):
+                store.individual_model(key, adult, juvenile, frame_ids=invalid)
+
+    def test_seeded_breed_preview_trace_and_age_share_adult_juvenile_and_master_choices(self):
+        adult = (b"[Move]\n#2.0\n0,13,0,0\n#1\n0,23,0,0\n##\n"
+                 b"[Default Scales]\n#2.0\n150\n175\n#1\n200\n210\n##\n")
+        child = b"[Default Scales]\n#2.0\n90\n95\n#1\n100\n105\n##\n"
+        master = b"[Default Glue Ball]\n#2.0\n1\n#1\n2\n##\n"
+        store, key = self.authored_cat(adult, juvenile=child, master_lnz=master)
+        for seed in (0, 1, 0):
+            with self.subTest(seed=seed):
+                preview = store.texture_model(key, 0, variation_seed=seed)
+                trace = store.model(key, frame_ids=[0, 0], variation_seed=seed)
+                age = store.age_anatomy(key, variation_seed=seed)
+                scales = store.age_scales(key, variation_seed=seed)
+                moved = [13 if seed == 0 else 23, 0, 0]
+                self.assertEqual(preview["rawFrames"][0][0], [0, 0, 0])
+                self.assertEqual(preview["frames"][0][0], moved)
+                self.assertEqual([frame[0] for frame in trace["frames"]], [moved, moved])
+                self.assertEqual(preview["defaultGlueBall"], seed + 1)
+                self.assertEqual(trace["defaultGlueBall"], seed + 1)
+                self.assertEqual(preview["scales"], {"points": 150, "balls": 175} if seed == 0
+                                 else {"points": 200, "balls": 210})
+                for metadata in (age, scales):
+                    self.assertEqual(metadata["adult"], preview["scales"])
+                    self.assertEqual(metadata["juvenile"], {"points": 90, "balls": 95} if seed == 0
+                                     else {"points": 100, "balls": 105})
+                    self.assertEqual(metadata["source"]["variationSeed"], seed)
+
+    def test_seeded_breed_rejects_a_texture_list_that_needs_a_seeded_resource_catalog(self):
+        texture_list = b"[Texture List]\ncommon.bmp 0\n#1\nvariant.bmp 0\n##\n"
+        store, key = self.authored_cat(texture_list, juvenile=b"")
+        self.assertEqual(store.breed_definition(key)[1]["texture list"], ["common.bmp 0"])
+        for operation, args in ((store.model, (key,)), (store.texture_model, (key, 0)),
+                                (store.age_scales, (key,)), (store.age_anatomy, (key,))):
+            with self.subTest(operation=operation.__name__):
+                self.assertRaisesRegex(AssetError, "unchanged Texture List", operation, *args, variation_seed=0)
+        self.assertEqual(store.breed_definition(key)[1]["texture list"], ["common.bmp 0"])
+
     def setUp(self):
         self.sections = {
             "ballz info": ["0 -1 -1 0 -1 0 0 -1", "1 -1 -1 0 -1 0 0 -1"],
@@ -1746,35 +2138,6 @@ class InstalledAssetTests(unittest.TestCase):
             self.assertEqual(plain, self.store.texture_model(key, 0))
         self.assertEqual(changed, {0: 22, 1: 23, 0xffffffff: 23})
 
-    def test_model_seed_validation_is_not_bypassed_after_a_valid_call(self):
-        key = next(iter(self.store.breeds))
-        for operation, args in ((self.store.breed_definition, (key,)), (self.store.model, (key,)),
-                                (self.store.texture_model, (key, 0)), (self.store.age_scales, (key,)),
-                                (self.store.age_anatomy, (key,))):
-            operation(*args, variation_seed=0)
-            for invalid in (-1, 0x100000000, True, False, 1.0, "1"):
-                with self.subTest(operation=operation.__name__, seed=invalid):
-                    self.assertRaisesRegex(AssetError, "seed", operation, *args, variation_seed=invalid)
-
-    def test_seeded_breed_rejects_a_texture_list_that_needs_a_seeded_resource_catalog(self):
-        key = next(iter(self.store.breeds))
-        resource, _ = self.store.breed_definition(key)
-        pe = self.store.pe(self.store.breeds[key][1])
-        original_get = pe.get
-
-        def fixture(kind, name):
-            data = original_get(kind, name)
-            if (kind, name) == ("LNZ", resource.name):
-                return b"[Texture List]\n#1\nvariant.bmp 0\n##\n\n" + data
-            return data
-
-        with patch.object(pe, "get", side_effect=fixture):
-            self.assertEqual(self.store.breed_definition(key)[1]["texture list"], [])
-            for operation, args in ((self.store.model, (key,)), (self.store.texture_model, (key, 0)),
-                                    (self.store.age_scales, (key,)), (self.store.age_anatomy, (key,))):
-                with self.subTest(operation=operation.__name__):
-                    self.assertRaisesRegex(AssetError, "unchanged Texture List", operation, *args, variation_seed=0)
-
     def test_explicit_variation_seeds_resolve_all_original_lnz_resources_without_changing_defaults(self):
         resources = changed = different = 0
         for _, path in self.store.breeds.values():
@@ -1930,23 +2293,6 @@ class InstalledAssetTests(unittest.TestCase):
             self.assertEqual(model["source"]["appearance"], "individual-saved-lnz")
             self.assertEqual(rows, adult["texture list"])
             self.assertEqual(self.store.texture_model(key, 1), original)
-
-    def test_individual_definitions_reject_incomplete_inherited_and_unresolved_inputs(self):
-        key, sections = self.individual_fixture("cat")
-        text = self.individual_text(sections)
-        for invalid in ("", "\0", "a" * 262145, "\u2603", None, [],
-                        text + "\n# variation\n", text + "\n[Default Linez File]\nexternal.lnz\n"):
-            with self.subTest(invalid=str(invalid)[:30]), self.assertRaises(AssetError):
-                self.store.individual_model(key, invalid, text, 1)
-            with self.assertRaises(AssetError):
-                self.store.individual_model(key, text, invalid, 1)
-        for name, rows in (("species", ["2"]), ("ballz info", sections["ballz info"][:-1]),
-                           ("add ball", ["0 0 0 0 65 -1 0 0 0 0 1 0 0"] * 513)):
-            changed = self.individual_text({**sections, name: rows})
-            with self.subTest(name=name), self.assertRaises(AssetError):
-                self.store.individual_model(key, changed, text, 1)
-        with self.assertRaises(AssetError):
-            self.store.individual_model(key, text, text, 4095)
 
     def test_individual_trace_preserves_requested_order_rotations_sizes_and_anatomy(self):
         for species in ("cat", "dog"):
@@ -2203,34 +2549,6 @@ class InstalledAssetTests(unittest.TestCase):
         self.assertEqual(changed_added_sizes, 17)
         self.assertEqual(changed_added_offsets, 2)
 
-    def test_bad_juvenile_anatomy_does_not_break_scale_only_metadata(self):
-        key = next(key for key, (_, path) in self.store.breeds.items() if path.stem == "Tabby")
-        original = self.store._age_definitions(key)
-        for invalid in ({"head enlargement": ["invalid"]}, {"thin/fat": ["0,1"]}, {"move": ["67,0,0,0"]},
-                        {"project ball": ["0,512,100"]}):
-            with self.subTest(invalid=invalid), patch.object(
-                self.store, "_age_definitions", return_value=(original[0], original[1], {**original[2], **invalid})
-            ):
-                self.assertEqual(self.store.age_scales(key), original[0])
-                with self.assertRaises(AssetError):
-                    self.store.age_anatomy(key)
-
-    def test_size_override_zero_negative_and_wrapping_values_reach_preview(self):
-        key = next(key for key, (_, path) in self.store.breeds.items() if path.stem == "Tabby")
-        adult, sections = self.store.breed_definition(key)
-        baseline = self.store.texture_model(key, 1)
-        added = next(index for index, ball in enumerate(baseline["attachments"]["balls"], 67)
-                     if ball["addGroup"] == 0 and ball["sizeReference"] is None)
-        for size in (0, -1, -100, -(1 << 31), (1 << 31) - 1):
-            fixture = {**sections, "ball size override": [f"24,{size}", f"{added},{size}"]}
-            with self.subTest(size=size), patch.object(self.store, "breed_definition", return_value=(adult, fixture)):
-                preview = self.store.texture_model(key, 1)
-                self.assertEqual(preview["sizing"]["sizeOffsets"][24], size)
-                diameter = (baseline["sizing"]["baseSizes"][24] + size + (1 << 31)) % (1 << 32) - (1 << 31)
-                self.assertEqual(preview["balls"][24]["radius"], max(0, diameter / 2))
-                self.assertEqual(preview["attachments"]["balls"][added - 67]["sizeValue"], size)
-                self.assertEqual(preview["attachments"]["balls"][added - 67]["radius"], max(0, size / 2))
-
     def test_shorthair_geometry_counts_match_source(self):
         key = next(key for key, (_, path) in self.store.breeds.items() if path.name == "B+W Shorthair.cat")
         model = self.store.model(key)
@@ -2272,22 +2590,6 @@ class InstalledAssetTests(unittest.TestCase):
             for animation, ball in ((-1, 0), (len(animations), 0), (0, -1), (0, len(sizes)), (True, 0), (0, 1.0)):
                 with self.assertRaises(AssetError):
                     self.store.orientation(key, animation, ball)
-
-    def test_texture_model_partitions_synthetic_added_paintballs_without_losing_per_parent_order(self):
-        key = next(key for key, (kind, _) in self.store.breeds.items() if kind == "cat")
-        resource, original = self.store.breed_definition(key)
-        sections = {**original, "paint ballz": ["0 50 0 0 -1 29 -1 0 -1 -1 -1",
-                                               "67 60 0 1 0 29 -1 2 -1 -1 -1 0",
-                                               "0 40 1 0 0 29 -1 0 -1 -1 -1"]}
-        before = repr(sections)
-        model = self.store._definition_model(key, resource.name, sections, 1)
-        preview = self.store._texture_model(model, sections, 1, self.store.breed_palette(key))
-        self.assertEqual([mark["ball"] for mark in preview["paintballs"]], [0, 0])
-        self.assertEqual([mark["sizePercent"] for mark in preview["paintballs"]], [50, 40])
-        self.assertEqual([mark["ball"] for mark in preview["attachments"]["paintballs"]], [67])
-        self.assertFalse(preview["attachments"]["paintballs"][0]["project"])
-        self.assertEqual([mark["ball"] for mark in model["paintballs"]], [0, 67, 0])
-        self.assertEqual(repr(sections), before)
 
     def test_textured_body_contains_only_matching_base_geometry(self):
         for key in self.store.breeds:

@@ -41,7 +41,10 @@ const uploadBytes=bytes=>bytes instanceof Uint8Array&&bytes.length>=54&&bytes.le
 // The store's check and the header normalizeBrowserPicture writes (browser-picture-picker.js): only the fields it sets.
 function pickerPicture(bytes){const {width,height}=validateBrowserPicture(bytes),d=new DataView(bytes.buffer,bytes.byteOffset,54);if(d.getUint32(6,true)||d.getUint32(34,true)!==width*height*3||[38,42,46,50].some(at=>d.getUint32(at,true)))throw Error('The picture is not a supported normalized BMP.');}
 // read(member) answers that backup member ({size, read(), blob()}: openBackupArchive, browser-file-backup.js) or null.
-export async function browserPictureBackupEntries(section,read,limits=BROWSER_PICTURE_BACKUP_LIMITS){
+export function framePictureBackupLimits(){
+ return globalThis.__REFRAMED_DESKTOP__===true?{files:Infinity,totalBytes:Infinity}:BROWSER_PICTURE_BACKUP_LIMITS;
+}
+export async function browserPictureBackupEntries(section,read,limits=framePictureBackupLimits()){
  const malformed=()=>{throw Error('Frame pictures backup has missing or malformed entries.');};
  const keys=section===null||typeof section!=='object'||Array.isArray(section)?'':Object.keys(section).sort().join();
  if(!['files,version','files,uploads,version'].includes(keys)||!Array.isArray(section.files))malformed();

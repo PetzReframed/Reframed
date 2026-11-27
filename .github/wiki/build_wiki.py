@@ -266,7 +266,10 @@ class Page:
             self.anchors.add(f"{anchor}-{seen[anchor]}" if anchor in seen else anchor)
             seen[anchor] = seen.get(anchor, 0) + 1
         for first, last in self.chunks:
-            for tag in HTML_TAG.finditer(without_code("\n".join(self.lines[first:last + 1]))):
+            text = "\n".join(self.lines[first:last + 1])
+            if "<" not in text:
+                continue
+            for tag in HTML_TAG.finditer(without_code(text)):
                 for match in HTML_ANCHOR.finditer(tag.group()):
                     self.anchors.add(match.group(1) or match.group(2) or "")
 
@@ -282,7 +285,7 @@ class Wiki:
         self.files, self.folders, self.prefix = set(files), set(), prefix
         for path in files:
             folder = posixpath.dirname(path)
-            while folder:
+            while folder and folder not in self.folders:
                 self.folders.add(folder)
                 folder = posixpath.dirname(folder)
         self.docs_repo, self.branch = docs_repo, branch
@@ -316,20 +319,26 @@ class Wiki:
         lines = list(page.lines)
         for first, last in page.chunks:
             text = "\n".join(lines[first:last + 1])
-            edits = []
+            if "[" not in text:
+                continue
+            pieces = []
+            copied = 0
             for start, end, image in destinations(text):
+                url = text[start:end]
                 try:
-                    new, target = self.resolve(page.path, text[start:end], image)
+                    new, target = self.resolve(page.path, url, image)
                 except ValueError as error:
                     line = first + text.count("\n", 0, start) + 1
                     self.errors.append(f"{page.path}:{line}: {error}")
                     continue
                 if target and page.path == "README.md" and first in page.headings:
                     self.heading_links.append(target)
-                edits.append((start, end, new))
-            for start, end, new in reversed(edits):
-                text = text[:start] + new + text[end:]
-            lines[first:last + 1] = text.split("\n")
+                if new != url:
+                    pieces.extend((text[copied:start], new))
+                    copied = end
+            if pieces:
+                pieces.append(text[copied:])
+                lines[first:last + 1] = "".join(pieces).split("\n")
         return "\n".join(lines)
 
     def resolve(self, source, url, image):

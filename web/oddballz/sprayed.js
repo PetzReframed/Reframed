@@ -2,6 +2,7 @@ import {clearOddballzScript,clearOddballzScriptLayer,playOddballzAction,playOddb
 import {setupOddballzTargetAction} from './states.js';
 import {lookAtOddballzSprite} from './petting.js';
 import {playOddballzCatSound} from './cat-sound.js';
+import {oddballzSnowCounter} from './units.js';
 
 const word=n=>n<<16>>16;
 const draw=w=>word(w.random.next());
@@ -12,9 +13,9 @@ const sprayFuzz=tick=>tick<=3?Math.trunc(tick*10/3):10-Math.trunc((tick-3)*10/6)
 function leaveSprayed(w){
  const {cat}=w;
  cat.being.model.extraFuzz.fill(0,0,67);
- if(!w.retail||w.resolveSprite(29).field7fc5<2)return;
+ if(!w.retail||!(oddballzSnowCounter(w)?.field7fc5>=2))return;
  if(cat.field9273===214)cat.emotionCooldown=0;
- w.resolveSprite(29).field7fc5=0;
+ oddballzSnowCounter(w).field7fc5=0;
  w.event(149);w.brain.recordEvent(149,-1);
 }
 

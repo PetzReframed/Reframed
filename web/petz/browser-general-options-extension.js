@@ -9,7 +9,6 @@ export const BROWSER_PET_AUTOSAVE_CONTROL='menu.options.general_options.pet_auto
 export const BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL='menu.options.general_options.pet_autosave_interval';
 export const BROWSER_FPS_OVERLAY_CONTROL='menu.options.general_options.fps_overlay';
 export const BROWSER_VOICE_FEEDBACK_CONTROL='menu.options.general_options.voice_feedback';
-export const BROWSER_WEATHER_FAST_CONTROL='menu.options.general_options.weather_fast';
 // Voice commands' "Heard: ..." line (browser-voice-feedback.js), on by default:
 // kept per browser under its own storage key, like the FPS / TPS overlay. It is
 // here, not in the voice modules, so the page and worker read it without
@@ -28,24 +27,8 @@ export function createBrowserVoiceFeedbackSetting({storage=null}={}){
   subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
  });
 }
-// Fast weather (port addition, deliberate deviation; on by default): idle
-// weather particles skip the per-sprite passes that change nothing for them
-// (native-weather-dormancy.js); off runs the original path. Kept per browser
-// under its own key; the page and the worker read it without the game modules.
+// Legacy preference removed by Reset Game.
 export const BROWSER_WEATHER_FAST_KEY='petz-port.weather-fast';
-export function createBrowserWeatherFastSetting({storage=null}={}){
- let enabled=true;try{enabled=storage?.getItem(BROWSER_WEATHER_FAST_KEY)!=='false';}catch{}
- const listeners=new Set();
- return Object.freeze({
-  get enabled(){return enabled;},
-  set(value){
-   value=value===true;if(value===enabled)return;enabled=value;
-   try{storage?.setItem(BROWSER_WEATHER_FAST_KEY,String(value));}catch{}
-   for(const listener of listeners)listener(value);
-  },
-  subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
- });
-}
 // Adoptable pigs and bunnies (port addition, deliberate deviation; on by
 // default from PETZ_PIGS_BUNNIES): one choice for the pig and one for the bunny.
 // On, Pick a Pet lists that animal, it arrives able to breed and a pair of it can
@@ -182,16 +165,16 @@ export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfi
   return at?{...c,x:at[0],y:at[1],width:at[2],height:at[3]}:c;
  })};
 }
-export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,gpuDrawing=null,nameTags=null,skipIntro=null,voiceFeedback=null,backupReminders=null,weatherFast=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
+export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,gpuDrawing=null,nameTags=null,skipIntro=null,voiceFeedback=null,backupReminders=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
  const policy=createUiAvailability(uiConfiguration);
  return function extension(doc,{units={x:n=>n,y:n=>n}}={}){
   const rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
-  const fps=frameRate&&!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay=rateOverlay&&!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),gpu=gpuDrawing&&!policy.hidden(BROWSER_GPU_DRAWING_CONTROL),feedback=voiceFeedback&&!browserVoiceFeedbackHidden(policy),weather=weatherFast&&!policy.hidden(BROWSER_WEATHER_FAST_CONTROL);
+  const fps=frameRate&&!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay=rateOverlay&&!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),gpu=gpuDrawing&&!policy.hidden(BROWSER_GPU_DRAWING_CONTROL),feedback=voiceFeedback&&!browserVoiceFeedbackHidden(policy);
   const autosave=petAutosave&&!policy.hidden(BROWSER_PET_AUTOSAVE_CONTROL),autosaveInterval=petAutosave&&!policy.hidden(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL);
   const showLanguage=language&&!policy.hidden(BROWSER_LANGUAGE_CONTROL);
   const reminders=backupReminders&&!policy.hidden(BROWSER_BACKUP_REMINDERS_CONTROL),tags=nameTags&&!policy.hidden(BROWSER_NAME_TAGS_CONTROL),intro=skipIntro&&!policy.hidden(BROWSER_SKIP_INTRO_CONTROL);
   const roomBox=roomDownloads&&!policy.hidden(roomBackgroundKey),roomButton=roomDownloads&&!policy.hidden(roomDownloadKey);
-  if(!roomBox&&!roomButton&&!reminders&&!tags&&!intro&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!weather&&!autosave&&!autosaveInterval)return null;
+  if(!roomBox&&!roomButton&&!reminders&&!tags&&!intro&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!autosave&&!autosaveInterval)return null;
   const node=doc.createElement('div'),controls=[],snapshots=[],unsubscribers=[];
   node.dataset.portGeneralOptions='true';node.dataset.nativeDialogClient='true';
   Object.assign(node.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'1'});
@@ -232,7 +215,6 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRa
    group('intro',i18n.t('general.intro.title'),182,237,170,25);
    check(skipIntro,BROWSER_SKIP_INTRO_CONTROL,i18n.t('general.skipIntro'),'intro',190,247,154);
   }
-  if(weather)check(weatherFast,BROWSER_WEATHER_FAST_CONTROL,i18n.t('general.fastWeather'),'weather',190,94);
   if(showLanguage){
    group('language',i18n.t('general.language.title'),4,215,170,46);
    const select=doc.createElement('select');select.className='nd-combo';select.setAttribute('aria-label',i18n.t('general.language.label'));

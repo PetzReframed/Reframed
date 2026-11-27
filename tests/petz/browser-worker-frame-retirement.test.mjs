@@ -305,3 +305,42 @@ test('worker pose headers transfer only visible whole rows of large clipped eras
   }
  }
 });
+
+test('a single pet clipped at a side sends only its visible BGR columns and rows',()=>{
+ const source=read('browser-worker-bridge.js'),body=source.slice(source.indexOf('export function connectBrowserWorkerPage')).replace('export function','function');
+ let callbacks,received,transferred;
+ const connect=new Function('createBrowserRemoteWorkerChannel','createBrowserWorkerCanvases','createBrowserRemoteWorkerObjects',body+';return connectBrowserWorkerPage;')(
+  ()=>({}),options=>{callbacks=options;return{};},()=>({handleOf:()=>17}));
+ connect({buffer:{},roots:{},post:(message,transfer)=>{
+  transferred=transfer.reduce((sum,b)=>sum+b.byteLength,0);
+  received=structuredClone(message,{transfer}).p;
+ }});
+ const w=128,h=64,length=w*h*3;
+ const native=Uint8Array.from({length},(_,i)=>30+i%191),under=Uint8Array.from({length},(_,i)=>i%29);
+ for(const [x,y] of [[-125,-61],[5,2],[-120,-61]]){
+  const erase={x,y,width:w,height:h,native,under},base=new Uint8ClampedArray(8*6*4).fill(255);
+  const left=Math.max(0,x),top=Math.max(0,y),width=Math.min(8,x+w)-left,height=Math.min(6,y+h)-top;
+  const wantedNative=[],wantedUnder=[];
+  for(let row=top;row<top+height;row++)for(let col=left;col<left+width;col++){
+   const src=((row-y)*w+col-x)*3,dst=(row*8+col)*4;
+   base.set([native[src+2],native[src+1],native[src],255],dst);
+   wantedNative.push(...native.subarray(src,src+3));wantedUnder.push(...under.subarray(src,src+3));
+  }
+  const pet={key:'pet',dx:0,dy:0,erase,poses:[]};
+  const packet={frame:3,x:0,y:0,width:8,height:6,base,pets:[pet]};
+  callbacks.sendPoses({},packet);
+  const wire=received.pets[0].erase;
+  assert.deepEqual([wire.x,wire.y,wire.width,wire.height],[left,top,width,height]);
+  assert.deepEqual([...wire.native],wantedNative);assert.deepEqual([...wire.under],wantedUnder);
+  assert.equal(wire.native.buffer,wire.under.buffer);
+  assert.equal(transferred,width*height*6);
+  assert.equal(wire.native.buffer.byteLength,transferred);
+  assert.equal(native.byteLength+under.byteLength,49152);
+  assert.equal(packet.pets[0].erase,erase);
+  const poses=[1/3,2/3].map((t,i)=>({t,x:left+i,y:top,width:1,height:1,pixels:Uint8Array.of(5,10,15),mask:Uint8Array.of(1)}));
+  received.pets[0].poses=poses;
+  for(const t of [1/3,2/3,1]){
+   assert.deepEqual(composeBrowserFramePoses(received,t),composeBrowserFramePoses({...packet,pets:[{...pet,poses}]},t));
+  }
+ }
+});

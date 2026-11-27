@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "scope": "legacy-toy-fixture",
+  "modules": [
+    {
+      "container": "Toyz/Fixture.toy",
+      "size": 2560,
+      "sha256": "835a84b99195b59cc340683f372ac3a552fb22b4b517fd33d7b448de6ff31787",
+      "resources": [
+        {
+          "type": "SPR",
+          "name": "DROP_X1",
+          "language": "2057",
+          "offset": 1024,
+          "size": 64,
+          "sha256": "78ef78abc3a9453f84cf125cb1dbb9b33a748422638bc17cf6af7611f530a698",
+          "conversion": "flh101-flm-to-spr-v1",
+          "encoded": "AQAAAAAAAAAFRHJvcEEACAAAAAEAAAD+/wMAAAAAAAIAAwAAAAAAAAAAAAEAAAANAAAADQAAAAMDBAUBAYEBAg=="
+        },
+        {
+          "type": "FLH",
+          "name": "DROP_X1",
+          "language": "2057",
+          "offset": 1024,
+          "size": 52,
+          "sha256": "2511b2297f10a5146e199fbdd44f07bc139bf80c13602d6cba9df263616e2198",
+          "encoded": "ZQAAAAEAAwACAAAA/v8DAAEABQAAAAAAWAJYAkRyb3BBAAAAAAAAAAAAAAAHAAAAAAAAAA=="
+        },
+        {
+          "type": "FLM",
+          "name": "DROP_X1",
+          "language": "2057",
+          "offset": 1280,
+          "size": 8,
+          "sha256": "eb69b9cbce933b664674c2113b8665b79d28a6f0cae7aa11c9e1633de26cbeb2",
+          "encoded": "Af0CYwMEBWM="
+        }
+      ]
+    }
+  ]
+}

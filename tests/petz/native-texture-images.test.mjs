@@ -1,9 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeTextureImages, createNativeTextureDataStorage, NATIVE_TEXTURE_DATA_VTABLE } from "../../web/petz/native-texture-images.js";
+import { copyNativeTextureBytes, createNativeTextureImages, createNativeTextureDataStorage, NATIVE_TEXTURE_DATA_VTABLE } from "../../web/petz/native-texture-images.js";
 import { createNativeTextureStorage, createNativeTextureOwnership, NATIVE_TEXTURE_VTABLE,
   NATIVE_TEXTURE_LINK_VTABLE } from "../../web/petz/native-texture-ownership.js";
 import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
+
+test("overlapping texture copies capture each word before writing and preserve fault prefixes", () => {
+  for (const [from, to, sourceSize, targetSize, count] of [
+    [1, 3, 193, 193, 193], [3, 1, 193, 193, 193], [1, 3, 190, 193, 193], [1, 3, 193, 190, 193],
+  ]) {
+    const actual = Uint8Array.from({length: 200}, (_, i) => (i * 37 + 19) & 255), expected = actual.slice();
+    let stopped = false;
+    for (let i = 0; i < count && !stopped;) {
+      const size = count - i >= 4 ? 4 : 1;
+      if (i + size > sourceSize) break;
+      const word = expected.slice(from + i, from + i + size);
+      for (const value of word) {
+        if (i === targetSize) { stopped = true; break; }
+        expected[to + i++] = value;
+      }
+    }
+    const copy = () => copyNativeTextureBytes(actual.subarray(to, to + targetSize), actual.subarray(from, from + sourceSize), count);
+    if (count > Math.min(sourceSize, targetSize)) assert.throws(copy, /in-bounds pixel access/);
+    else copy();
+    assert.deepEqual(actual, expected);
+  }
+});
 
 function fixture(input = [9, 10, 19, 20, 149, 150, 255]) {
   const events = [], state = { code: 0, parameter: "" }, pixels = Uint8Array.from(input);

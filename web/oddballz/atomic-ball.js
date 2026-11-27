@@ -14,14 +14,15 @@ const contains=(rect,x,y)=>x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bot
 // eligible target, so each iteration observes the preceding target's turn.
 function steer(ball,w){
  // Port addition (units.js): every creature out pulls the ball; the count toward the burst is the nearest one's.
- for(const type of targets)for(const target of oddballzOfType(w,type,type===8?oddballzCreatureFor(w,ball).cat:w.resolveSprite(type))){
-  if(target.holder!==null||(type===8&&target.sm.state===68))continue;
+ const units=oddballzUnits(w);
+ let orbitCat=null,orbitDistance=Infinity;
+ for(const type of targets)for(const target of oddballzOfType(w,type,type===8?w.cat:w.resolveSprite(type))){
+  if(!target||(w.legacyCreatureStage&&target.type!==type)||target.holder!==null||(type===8&&target.sm.state===68))continue;
   const dx=target.middle.x-ball.middle.x,dy=target.middle.y-ball.middle.y;
   const distance=Math.sqrt(Math.fround(dx*dx+dy*dy))/2;
   if(distance===0)continue;
-  if(type===8&&target===oddballzCreatureFor(w,ball).cat){
-   if(distance<75&&ball.speed!==0)ball.field7f73=word(ball.field7f73+1);
-   else ball.field7f73=Math.max(0,ball.field7f73-1);
+  if(type===8&&(units.length===1||target.shown!==0)&&distance<orbitDistance){
+   orbitCat=target;orbitDistance=distance;
   }
   const angle=Math.atan2(word(dy),word(dx)),difference=angle-ball.angle;
   if(difference<0){
@@ -32,7 +33,12 @@ function steer(ball,w){
    ball.angle+=difference<pi?turn:-turn;
   }
  }
+ if(orbitCat){
+  if(orbitDistance<75&&ball.speed!==0)ball.field7f73=word(ball.field7f73+1);
+  else ball.field7f73=Math.max(0,ball.field7f73-1);
+ }
  if(ball.speed>0&&word(w.random.next())%101<2)tellOddballzCreatures(w,108);
+ return orbitCat;
 }
 
 // 1158:4f90..50da. Scale relative to the active model on each held tick.
@@ -75,7 +81,7 @@ function handEdges(ball,w){
   if(edge.dropped){w.cursor(0,0);tellOddballzCreatures(w,ball.speed>50?103:102);}
  }else if(edge.grabbed||edge.grabbedRight){
   queueOddballzFilmstrip(p,'GrabbedA');stopOddballzPhysicalSound(ball);playOddballzPhysicalSound(ball,79,w.shell);
-  if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30).showTip(0x2342);tellOddballzCreatures(w,101);}
+  if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30)?.showTip?.(0x2342);tellOddballzCreatures(w,101);}
  }
 }
 
@@ -94,14 +100,15 @@ export function tickOddballzAtomicBall(ball,w){
   const valence=shell.atomicValence,limit=4*(valence===1?.5:valence-1);
   if(ball.speed>limit)ball.friction=.95;
   else if(ball.speed>.5){ball.speed+=.5;ball.friction=1;}
-  if(!ball.held&&!ball.heldRight)steer(ball,w);
+  const orbitCat=!ball.held&&!ball.heldRight?steer(ball,w):null;
   if(ball.held)growCat(ball,w);
   if(ball.field7f73>200){
    ball.field7f73=0;quark().activate(w,Number(after),own);stopOddballzPhysicalSound(ball);
    for(const id of [77,79]){
     const request=prepareOddballzPhysicalSound(ball,id);request.loop=3;ball.sound.admit(request,shell);
    }
-   const u=oddballzCreatureFor(w,ball);u.event(107);u.brain.recordEvent(107,-1);
+   const u=(orbitCat&&oddballzUnits(w).find(unit=>unit.cat===orbitCat))||oddballzCreatureFor(w,ball);
+   u.event(107);u.brain.recordEvent(107,-1);
   }
  }
  handEdges(ball,w);

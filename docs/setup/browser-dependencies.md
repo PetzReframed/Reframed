@@ -173,6 +173,8 @@ emitted files in a separate offline Python stage. See
 
 Two engines; the panel stores the choice.
 
+The Petz desktop app installs the selected engine on demand. Its packaged catalog names each file by size and SHA-256 and supplies either a bundled source or an HTTPS download. Verified files go into the application's local cache under their digests. An interrupted installation can reuse completed files, including the dictionary shared by both engines. Subsequent sessions can install from a complete cache offline. The local HTTP server verifies cached bytes before serving the recognizer's requested file.
+
 **Vosk** (closed vocabulary, default when installed): `vosk-browser` 0.0.8
 (Apache-2.0, Copyright 2020-2022 Ciaran O'Reilly; npm, Git commit
 `adf0950`), a single-threaded WebAssembly build of

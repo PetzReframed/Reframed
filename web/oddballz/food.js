@@ -1,6 +1,6 @@
 //FoodSprite1108:0178/0719. Construction is separate from world11a0's
 //later secondary-state1 start and periodic 11bb dispatch.
-import {createOddballzSprite,moveOddballzSprite,updateOddballzSprite,oddballzEggOut,oddballzFunnelX,openOddballzFunnel} from './egg.js';
+import {createOddballzSprite,moveOddballzSprite,updateOddballzSprite,oddballzEggOut,oddballzFunnelX,oddballzNearFunnel,openOddballzFunnel} from './egg.js';
 import {setOddballzPhysicalHolder as holder,hideOddballzPhysicalOwner as hide,showOddballzPhysicalOwner as show,dirtyOddballzPhysicalOwner,playOddballzPhysicalSound} from './physical-owner.js';
 import {applyOddballzBaseEffect,createOddballzStateMachine,setOddballzState,setOddballzGlobal,tickOddballzState,resetNullLook,queueOddballzEvent,targetPositionClass} from './states.js';
 import {createOddballzBallz,resetOddballzPaint,oddballzAngleOf,oddballzWrapAngle,ODDBALLZ_COS,ODDBALLZ_SIN} from './ballz.js';
@@ -10,7 +10,7 @@ import {createOddballzFoodSliderBank,initializeOddballzFoodSettings} from './foo
 import {reinforceOddballzCat} from './cat-reinforcement.js';
 import {oddballzPressed} from './input.js';
 import {x87Int,x87Double,x87Div,x87Round,x87Store} from './raster.js';
-import {oddballzCreatureFor,tellOddballzCreatures} from './units.js';
+import {nearestOddballzToyContact,oddballzCreatureFor,tellOddballzCreatures} from './units.js';
 const s16=value=>value<<16>>16,fail=message=>{throw Error(message);};
 const contexts=new WeakMap();
 // The global Cat a Food owner reads (DAT_11d8_82d8): the creature it concerns (units.js).
@@ -439,6 +439,11 @@ function admitFunnelSound(owner,context,shell){
  request.filenameFlag=0;request.id=147+Math.max(0,randomWord(context)%4);
  owner.sound.admit(request,shell);
 }
+// Another egg can keep the shared funnel open while this Grub is held elsewhere.
+function danglingGrubAtFunnel(owner,shelf,world){
+ return world.crate.funnel&&owner.type<=11&&
+  (!(world.units?.length>1)||oddballzNearFunnel(shelf.rect,owner.middle.x,owner.middle.y));
+}
 // 1108:163b, primary 6, selector 5 (the pointer). The pose is translated
 // after the script update so that ball 14 meets the current shell point.
 function danglingFood(owner,context,enter,leave,world){
@@ -458,7 +463,10 @@ function danglingFood(owner,context,enter,leave,world){
  const pointer=owner.field8235===5;
  if(pointer?!shell.left[0]&&!shell.right[0]:owner.field8235===0||catOf(owner,world).attachedType!==owner.type){
   if(!pointer)owner.field8235=0;
-  clearOddballzScript(sprite,2,body);resolve(context,1);setPrimary(owner,context,world.crate.funnel&&owner.type<=11?8:7,world);return;
+  clearOddballzScript(sprite,2,body);
+  const shelf=resolve(context,1);
+  const intoFunnel=danglingGrubAtFunnel(owner,shelf,world);
+  setPrimary(owner,context,intoFunnel?8:7,world);return;
  }
  if(stepOddballzScript(sprite,body)&1){
   if(pointer)owner.sliders[1].add(5);
@@ -466,8 +474,8 @@ function danglingFood(owner,context,enter,leave,world){
    if(owner.field8245>=randomWord(context)%3+2){setPrimary(owner,context,9,world);return;}
    owner.field8245=s16(owner.field8245+1);
   }
-  resolve(context,1);
-  if(world.crate.funnel&&owner.type<=11){
+  const shelf=resolve(context,1);
+  if(danglingGrubAtFunnel(owner,shelf,world)){
    playOddballzAction(sprite,40,-1,body);
    if(randomWord(context)%101<50)admitFunnelSound(owner,context,shell);
   }else{
@@ -486,8 +494,9 @@ function releasedFood(owner,context,enter,leave,world){
  if(enter){
   if(owner.field8235===5)world.cursorGo(0);
   owner.field8235=0;sprite.fudgers[0].setDrift(0);sprite.fudgers[0].disableAim();
-  const u=oddballzCreatureFor(world,owner),cat=u.cat,r=cat.rect,food=owner.rect;
+  const food=owner.rect;
   if(owner.type===12||owner.type===13){
+   const u=oddballzCreatureFor(world,owner),cat=u.cat,r=cat.rect;
    if(Math.max(r.left,food.left)<Math.min(r.right,food.right)&&
       Math.max(s16(r.top-50),food.top)<Math.min(r.bottom,food.bottom)){
     returnOddballzEye(owner,world);
@@ -495,9 +504,12 @@ function releasedFood(owner,context,enter,leave,world){
     clearOddballzScript(cat.being.sprite,1,cat.being.body);
     setOddballzGlobal(u,other===1?5:27);return;
    }
-  }else if(Math.max(s16(r.left-100),food.left)<Math.min(s16(r.right+200),food.right)&&
-     Math.max(s16(r.top-100),food.top)<Math.min(r.bottom,food.bottom)&&cat.sm.state!==0x54&&cat.sm.state!==0x63)
-   reinforceOddballzCat(cat,1,u);
+  }else{
+   const recipient=nearestOddballzToyContact(world,owner,({rect,sm})=>sm.state!==0x54&&sm.state!==0x63&&
+    Math.max(s16(rect.left-100),food.left)<Math.min(s16(rect.right+200),food.right)&&
+    Math.max(s16(rect.top-100),food.top)<Math.min(rect.bottom,food.bottom));
+   if(recipient)reinforceOddballzCat(recipient.cat,1,recipient);
+  }
   body.throwMotion??=createOddballzThrowMotion(sprite,world.physicalPointer);
   pushOddballzScript(sprite,[OP.throwMe],body);transitionOddballzScript(sprite,9,body);stepOddballzScript(sprite,body);
  }
@@ -517,7 +529,7 @@ function funnelFood(owner,context,enter,leave,world){
   owner.z=-10400;owner.field824f=1;owner.field8243=0;
  }
  if(leave){
-  resolve(context,1);openOddballzFunnel(world,0);
+  resolve(context,1);openOddballzFunnel(world,0,owner);
   rotation.setDrift(0);rotation.disableAim();owner.z=0;return;
  }
  const done=stepOddballzScript(sprite,body)&1;

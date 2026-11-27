@@ -68,7 +68,7 @@ export function createNativeCaseSkinLoading(world){
   try{temporary=memory.construct(raw,strip.field4);live=true;const finish=value=>{live=false;destruction.destroy(temporary);releaseStack();return value;};
    if(nil(path))return finish(false);if(loading.load(temporary,path,'rb',0,1)!==0)return finish(false);
    if(strip.field110)clear(strip,true);
-   const locked=memory.lock(temporary,0,0);let ok=false;
+   const locked=memory.lock(temporary,0,0);let ok=false,bottomUp=false;
    if(!nil(locked)){
     // Imported files are untrusted. The original DIB reader assumes a complete
     // BITMAPINFOHEADER raster at byte54 and can dereference outside malformed
@@ -76,13 +76,15 @@ export function createNativeCaseSkinLoading(world){
     // path before that reader allocates or touches pixels.
     const b=nativeRuntimeMemoryFor(locked)?.bytes(locked)??locked;
     if(b.length>=54+800*600*3){const d=new DataView(b.buffer,b.byteOffset,b.byteLength);
-     if(d.getUint16(0,true)===0x4d42&&d.getUint32(10,true)===54&&d.getUint32(14,true)===40&&d.getInt32(18,true)===800&&Math.abs(d.getInt32(22,true))===600&&d.getUint16(26,true)===1&&d.getUint16(28,true)===24&&d.getUint32(30,true)===0)ok=dibs.load(strip.field11c,locked,1,0);
+     const height=d.getInt32(22,true);
+     bottomUp=height>0;
+     if(d.getUint16(0,true)===0x4d42&&d.getUint32(10,true)===54&&d.getUint32(14,true)===40&&d.getInt32(18,true)===800&&Math.abs(height)===600&&d.getUint16(26,true)===1&&d.getUint16(28,true)===24&&d.getUint32(30,true)===0)ok=dibs.load(strip.field11c,locked,1,0);
     }
     memory.unlock(temporary);if(ok){strip.fieldc=2;strip.field110=1;}
    }
    live=false;destruction.destroy(temporary);releaseStack();
    const dib=strip.field11c;if(!ok||dib.field0!==600||dib.field4!==800||dib.field24!==24)return false;
-   dibs.flip(dib);
+   if(bottomUp)dibs.flip(dib);
    // Fields144/14c are shared Filmstrip subclass storage, outside DIB11c.
    if(!Object.hasOwn(strip,'field144')){Object.defineProperty(strip,'field144',{get:()=>heap.readPointer(strip,0x144),set:x=>heap.writePointer(strip,0x144,x)});Object.defineProperty(strip,'field14c',{get:()=>new DataView(heap.bytes(strip).buffer,heap.bytes(strip).byteOffset).getInt32(0x14c,true),set:x=>new DataView(heap.bytes(strip).buffer,heap.bytes(strip).byteOffset).setInt32(0x14c,x,true)});}
    strip.field14c=0;for(const crop of NATIVE_CASE_SKIN_CROPS)frames.append(strip,...crop);

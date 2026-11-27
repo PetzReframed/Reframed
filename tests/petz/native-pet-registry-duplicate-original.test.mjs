@@ -48,9 +48,10 @@ async function boot(store,{authored=false}={}){
  const rows=()=>registry.descriptorRows().slice(0,world.global66aa04).map((row,i)=>({name:text(row.field2),id:row.field0,guid:[...row.field320],ancestryGuid:[...heap.bytes(registry.infoRows()[i].fieldc.field5bbb4,0x1c,16)]}));
  return{heap,world,files,persistence,registry,rows};
 }
-async function checkDuplicateRepair(original,stats,{authored=false,changedName}={}){
+async function checkDuplicateRepair(original,stats,{authored=false,changedName,reverse=false}={}){
  const id=original[0]|original[1]<<8;
- const store=memoryStore(NAMES.map((name,i)=>({key:name.toLowerCase()+'.pet',name:name+'.pet',path:directory+name+'.pet',stat:stats[i],bytes:original})));
+ const files=NAMES.map((name,i)=>({key:name.toLowerCase()+'.pet',name:name+'.pet',path:directory+name+'.pet',stat:stats[i],bytes:original}));
+ const store=memoryStore(reverse?files.reverse():files);
  // The synchronous entry cannot complete: its re-ID save must wait for a durable write.
  const blocked=await boot(store,{authored});assert.throws(()=>createNativePetRegistryLoading(blocked.world,blocked.registry).load(),/asynchronous platform intent/);assert.equal(store.commits.length,0);
  const first=await boot(store,{authored});await first.persistence.save(createNativePetRegistryLoading(first.world,first.registry).loadTask());
@@ -73,12 +74,19 @@ test('authored duplicate pet saves keep the older identity and reopen the repair
  await checkDuplicateRepair(bytes,[{ctime:-8,mtime:-4},{ctime:-9,mtime:-6}],{authored:true,changedName:NAMES[0]});
 });
 
-// The stored pet is a male cat the test adopts through the port's code (native-built-pet-fixture.js).
-test('two stored copies of one pet: startup gives one a new ID and saves it under its own file name',async context=>{
- const {buildNativePet,nativeBuiltPetAvailable}=await import('./native-built-pet-fixture.js');
- if(!nativeBuiltPetAvailable()){context.skip('Imported originals and project Python required');return;}
- if(!process.env.PETZ_GAME_DIR){context.skip('Set PETZ_GAME_DIR for original evidence');return;}
- const built=await buildNativePet(TEST_PETS.maleCat),original=built.bytes.slice();
- await checkDuplicateRepair(original,[built.stat,built.stat]);
- assert.deepEqual(built.bytes,original);
+test('duplicate saves with equal timestamps give the first enumerated file the original identity',async()=>{
+ const retail=process.env.PETZ_VERIFY_RETAIL==='1';
+ const pet=retail
+  ? await (await import('./native-built-pet-fixture.js')).buildNativePet(TEST_PETS.maleCat)
+  : {bytes:authoredCurrentSave(TEST_PETS.maleCat),stat:{ctime:30,mtime:50}};
+ const original=pet.bytes.slice();
+ for(const reverse of [false,true]){
+  await checkDuplicateRepair(original,[pet.stat,pet.stat],{authored:!retail,changedName:NAMES[reverse?0:1],reverse});
+ }
+ assert.deepEqual(pet.bytes,original);
+});
+
+test('duplicate saves compare the later of creation and modification time',async()=>{
+ const bytes=authoredCurrentSave(TEST_PETS.maleCat);
+ await checkDuplicateRepair(bytes,[{ctime:30,mtime:10},{ctime:12,mtime:25}],{authored:true,changedName:NAMES[0]});
 });

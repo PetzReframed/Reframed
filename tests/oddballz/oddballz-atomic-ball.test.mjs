@@ -93,6 +93,21 @@ test('Atomic Ball swat cue applies the Cat impulse and the next toy tick starts 
  assert.deepEqual(quarks,[]);assert.deepEqual(draws,[]);
 });
 
+test('the Atomic Ball completes its orbit around an eligible creature past a nearer excluded one',()=>{
+ for(const reason of ['state 68','held','at the centre']){
+  const {w,cat,ball,quarks,events,tick}=scene([99]);
+  cat.holder=reason==='held'?w.resolveSprite(1):null;
+  cat.sm.state=reason==='state 68'?68:21;
+  moveOddballzSprite(cat,reason==='at the centre'?102:103,100,w.stage);
+  const other=createOddballzSprite(8),received=[];
+  other.sm={state:21};moveOddballzSprite(other,120,110,w.stage);
+  w.units=[w,{cat:other,event:id=>received.push(id),brain:{recordEvent:(id,detail)=>received.push([id,detail])}}];
+  ball.speed=2;ball.field7f73=200;tick();
+  assert.deepEqual(quarks,[1],reason);assert.equal(ball.field7f73,0);
+  assert.deepEqual(events,[]);assert.deepEqual(received,[107,[107,-1]]);
+ }
+});
+
 test('Atomic Ball sustained orbit emits a directional Quark and records the original event pair',()=>{
  const {w,cat,ball,quarks,sounds,events,tick}=scene([99]);cat.holder=null;
  moveOddballzSprite(cat,102,101,w.stage);

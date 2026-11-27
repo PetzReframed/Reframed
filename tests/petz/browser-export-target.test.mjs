@@ -1,8 +1,7 @@
 // The "Petz 5" / "Petz 4" export choice (web/petz/browser-export-target.js): the kept choice and its drop-down, a
 // saved pet written as Petz 4 writes it, the files for Petz 4 with what is left out, and the lines the window lists.
 // Every pet file is built here in the game's layout (none is a player's); the pet files and the clothes modules of a
-// Petz 4 installation are read as data when PETZ4_GAME_DIR names one, and those tests are
-// skipped otherwise.
+// Petz 4 installation can also be checked with PETZ_VERIFY_RETAIL=1 and PETZ4_GAME_DIR.
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';
 import {BROWSER_EXPORT_TARGETS,BROWSER_EXPORT_TARGET_KEY,readBrowserExportTarget,writeBrowserExportTarget,createBrowserExportTargetSelect,createBrowserExportForceCheck,ExportTargetError,PETZ4_GARMENTS,readSavedPetSections,savedPetForPetz4,exportTargetFile,exportBrowserFilesForPetz4,exportTargetLines} from '../../web/petz/browser-export-target.js';
 import {identifyLocalPetFile} from '../../web/petz/browser-local-pet-files.js';
@@ -134,11 +133,17 @@ authored('the garments of Petz 4 are the pinned table',()=>{
 });
 // The same table made again from a Petz 4 installation's clothes modules, read as data: each module's string 1002 and
 // the slot names that start the clothing rows of its CLZ resource of that name.
-test('the garments of Petz 4 equal the Clothes folder of a Petz 4 installation',context=>{
+test('each Petz 4 garment survives export in every supported slot',()=>{
+ for(const [file,name,slots] of PETZ4_GARMENTS){
+  const wear=slots.map(slot=>[slot,file,name]);
+  const exported=savedPetForPetz4(buildPet({wear}));
+  assert.deepEqual(exported.bytes,buildPet({version:0x0acb0002,wear}),file);
+  assert.deepEqual(exported.lost,[],file);
+ }
+ if(process.env.PETZ_VERIFY_RETAIL!=='1')return;
  const installation=process.env.PETZ4_GAME_DIR;
- if(!installation){context.skip('Set PETZ4_GAME_DIR');return;}
+ assert.ok(installation,'Set PETZ4_GAME_DIR to compare the garment inventory.');
  const folder=path.join(installation,'Resource','Clothes');
- if(!fs.existsSync(folder)){context.skip('no Petz 4 Clothes folder');return;}
  // A module's resources, [type, name, bytes], from its PE resource directory.
  const resources=data=>{
   const v=new DataView(data.buffer,data.byteOffset,data.byteLength),pe=v.getUint32(0x3c,true),sections=pe+24+v.getUint16(pe+20,true),out=[];
@@ -266,14 +271,8 @@ authored('files for Petz 4: pets in Petz 4\'s form, BMP photos and songs in the 
 // Petz 4's own pet files, read as data: each walks in Petz 4's layout to its last byte with its checksums, the port's
 // reader of Petz 3 and Petz 4 pets takes it, and the writer gives it back byte for byte, both as it is and from the
 // same pet laid out as Petz 5 lays it (the three spans put in with zeros, which is what Petz 5's reader makes of one).
-test('the pet files of a Petz 4 installation are read in Petz 4\'s layout and written back byte for byte',context=>{
- const installation=process.env.PETZ4_GAME_DIR;
- if(!installation){context.skip('Set PETZ4_GAME_DIR');return;}
- const folder=path.join(installation,'Adopted Petz');
- const authentic=fs.existsSync(folder)?fs.readdirSync(folder).filter(name=>/\.pet$/i.test(name)):[];
- if(!authentic.length){context.skip('no Petz 4 installation with adopted pets');return;}
- for(const name of authentic){
-  const data=new Uint8Array(fs.readFileSync(path.join(folder,name))),found=readSavedPetSections(data);
+function checkOlderSave(name,data,retail=false){
+  const found=readSavedPetSections(data);
   assert.equal(found.version,0x0acb0002,name);assert.equal(identifyLocalPetFile(name,data).version,'petz3',name);
   assert.equal(savedPetForPetz4(data).bytes,data,name);
   const inserts=[...found.slots.map(at=>[at+0xd04,zeros(196)]),...found.litters.map(([at,,unborn])=>[at,i32(unborn)]),...found.results.map(at=>[at,zeros(64)])].sort((a,b)=>a[0]-b[0]),parts=[];let from=0;
@@ -281,7 +280,19 @@ test('the pet files of a Petz 4 installation are read in Petz 4\'s layout and wr
   const newer=cat(...parts,data.subarray(from)),view=new DataView(newer.buffer),end=found.end+inserts.reduce((n,[,bytes])=>n+bytes.length,0);
   view.setUint32(0x318,0x0acb0003,true);view.setUint16(0x31e,sum(newer.subarray(0x330,end)),true);view.setUint16(0x31c,0,true);view.setUint16(0x31c,sum(newer.subarray(0,0x330)),true);
   assert.equal(readSavedPetSections(newer).version,0x0acb0003,name);
-  let written;try{written=savedPetForPetz4(newer);}catch(error){if(!(error instanceof ExportTargetError)||error.code==='unreadable')throw error;continue;} //a pet in clothes or carrying young is refused, never rewritten
+  let written;try{written=savedPetForPetz4(newer);}catch(error){if(!retail||!(error instanceof ExportTargetError)||error.code==='unreadable')throw error;return;}
   assert.deepEqual(Buffer.from(written.bytes),Buffer.from(data),name);assert.deepEqual(written.lost,[],name);
+}
+
+test('Petz 4 saves with clothing and unborn data round-trip through the newer layout byte for byte',()=>{
+ for(const options of [{name:FIRST,unborn:1,wear:SOCKS},{name:DOG,breed:'Scottie',folder:'Dogz',ending:'dog',species:1,wear:[HAT]}]){
+  checkOlderSave(options.name+'.pet',buildPet({...options,version:0x0acb0002}));
+ }
+ if(process.env.PETZ_VERIFY_RETAIL==='1'){
+  assert.ok(process.env.PETZ4_GAME_DIR,'Set PETZ4_GAME_DIR to compare original saves.');
+  const folder=path.join(process.env.PETZ4_GAME_DIR,'Adopted Petz');
+  const files=fs.readdirSync(folder).filter(name=>/\.pet$/i.test(name));
+  assert.ok(files.length,'The retail comparison requires a Petz 4 adopted save.');
+  for(const name of files)checkOlderSave(name,new Uint8Array(fs.readFileSync(path.join(folder,name))),true);
  }
 });

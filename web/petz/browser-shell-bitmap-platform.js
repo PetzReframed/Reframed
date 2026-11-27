@@ -10,7 +10,39 @@ const writeBitmapBytes=setBitmapBytes&&Function.prototype.call.bind(setBitmapByt
 export function createBrowserShellBitmapPlatform(memory,surface,resources,moduleResources){
  const h=surface.hostServices,exe=resources.hostServices,selected=new Map(),fail=n=>{throw Error(`Browser shell bitmap requires ${n}.`);};
  function createBitmap(width,height,planes,bits,pixels){if(planes!==1||bits!==24||pixels!==null&&pixels!==0)fail('empty display24-bit bitmap');const dc=h.getDC(null);if(!dc)return null;try{return h.createCompatibleBitmap(dc,width,height);}finally{h.releaseDC(null,dc);}}
- function loadBitmapA(module,id){const r=moduleResources&&module!==resources.module?moduleResources:exe,resource=r.findResource(module,id,2);if(resource===null||resource===0)return null;const lease=r.loadResource(module,resource);try{const bytes=r.lockResource(lease),v=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);if(bytes.length<40||v.getUint32(0,true)!==40||v.getInt32(4,true)<=0||v.getInt32(8,true)===0||v.getUint16(12,true)!==1||![4,8].includes(v.getUint16(14,true))||v.getUint32(16,true)!==0)fail('BI_RGB4 or BI_RGB8 original resource');const bits=v.getUint16(14,true),pixel=(row,x)=>{const value=bytes[start+row*stride+(bits===8?x:x>>1)];return bits===8?value:x&1?value&15:value>>4;},width=v.getInt32(4,true),signedHeight=v.getInt32(8,true),height=Math.abs(signedHeight),count=v.getUint32(32,true)||1<<bits,start=40+count*4,stride=Math.ceil(width*bits/32)*4;if(count>1<<bits||start+stride*height>bytes.length)fail('complete resource pixels');for(let y=0;y<height;y++)for(let x=0;x<width;x++){if(pixel(y,x)>=count)fail('defined palette index');} /*8-bit: Petz 4's restored Pig/Bunny bitmap 1050*/const bitmap=createBitmap(width,height,1,24,null);if(!bitmap)return null;const target=surface.bitmapPixels(bitmap),info=surface.describeBitmap(bitmap);for(let y=0;y<height;y++)for(let x=0;x<width;x++){const sourceRow=signedHeight<0?y:height-1-y,index=pixel(sourceRow,x),offset=(height-1-y)*info.stride+x*3;target.set(bytes.subarray(40+index*4,43+index*4),offset);}return bitmap;}finally{r.freeResource(lease);}}
+ function loadBitmapA(module,id){
+  const r=moduleResources&&module!==resources.module?moduleResources:exe,resource=r.findResource(module,id,2);
+  if(resource===null||resource===0)return null;
+  const lease=r.loadResource(module,resource);
+  try{
+   const bytes=r.lockResource(lease),v=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+   if(bytes.length<40||v.getUint32(0,true)!==40||v.getInt32(4,true)<=0||v.getInt32(8,true)===0||
+      v.getUint16(12,true)!==1||![4,8].includes(v.getUint16(14,true))||v.getUint32(16,true)!==0)fail('BI_RGB4 or BI_RGB8 original resource');
+   const bits=v.getUint16(14,true),width=v.getInt32(4,true),signedHeight=v.getInt32(8,true),height=Math.abs(signedHeight);
+   const fullCount=1<<bits,count=v.getUint32(32,true)||fullCount,start=40+count*4,stride=Math.ceil(width*bits/32)*4;
+   if(count>fullCount||start+stride*height>bytes.length)fail('complete resource pixels');
+   const pixel=(row,x)=>{
+    const value=bytes[row+(bits===8?x:x>>1)];
+    return bits===8?value:x&1?value&15:value>>4;
+   };
+   // Every possible byte or nibble names a colour in a full palette.
+   if(count<fullCount||!ArrayBuffer.isView(bytes)||!(bytes instanceof Uint8Array)){
+    for(let row=start;row<start+stride*height;row+=stride)for(let x=0;x<width;x++)if(pixel(row,x)>=count)fail('defined palette index');
+   }
+   const bitmap=createBitmap(width,height,1,24,null);
+   if(!bitmap)return null;
+   const target=surface.bitmapPixels(bitmap),info=surface.describeBitmap(bitmap);
+   for(let y=0;y<height;y++){
+    const row=start+(signedHeight<0?y:height-1-y)*stride;
+    let offset=(height-1-y)*info.stride;
+    for(let x=0;x<width;x++,offset+=3){
+     const palette=40+pixel(row,x)*4;
+     target.set(bytes.subarray(palette,palette+3),offset);
+    }
+   }
+   return bitmap;
+  }finally{r.freeResource(lease);}
+ }
  function selectObject(dc,object){const previous=h.selectObject(dc,object);if(previous!==null&&previous!==0)selected.set(dc,object);return previous;}
  function stretchBlt(dc,x,y,width,height,sourceDC,sx,sy,sw,sh,operation){
   if(width===sw&&height===sh)return h.stretchBlt(dc,x,y,width,height,sourceDC,sx,sy,sw,sh,operation);

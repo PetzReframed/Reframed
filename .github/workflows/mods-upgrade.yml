@@ -11,17 +11,61 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/mods-upgrade.yml'
+      - 'tests/shared/requirements.txt'
       - 'web/petz/browser-mod*.js'
-      - 'web/shared/browser-file-backup.js'
+      # The upgrade review reads saved breed, pet and playscene references through these modules.
+      - 'web/petz/breed-file.js'
+      - 'web/petz/browser-container-form.js'
+      - 'web/petz/browser-custom-breed-store.js'
+      - 'web/petz/browser-file-library.js'
+      - 'web/petz/browser-local-files*.js'
+      - 'web/petz/browser-native-*-storage.js'
+      - 'web/petz/browser-option-checkpoint.js'
+      - 'web/petz/browser-playscene-file.js'
+      - 'web/petz/browser-rehoming-pet-file.js'
+      - 'web/petz/byte-patches.js'
+      - 'web/petz/custom-breed-file.js'
+      - 'web/petz/goal-selection.js'
+      - 'web/petz/native-actor-storage.js'
+      - 'web/petz/native-breed-*.js'
+      - 'web/petz/native-goals.js'
+      - 'web/petz/native-lnz-*-reading.js'
+      - 'web/petz/native-load-string.js'
+      - 'web/petz/native-memory-*.js'
+      - 'web/petz/native-module-*.js'
+      - 'web/petz/native-pet-palettes.js'
+      - 'web/petz/native-pet-save-*.js'
+      - 'web/petz/native-raw-memory.js'
+      - 'web/petz/native-resource-inspection.js'
+      - 'web/petz/native-resource-library.js'
+      - 'web/petz/native-runtime-area-file-filter.js'
+      - 'web/petz/native-runtime-catalog-storage.js'
+      - 'web/petz/pet-save.js'
+      - 'web/petz/species.js'
+      - 'web/package.json'
+      - 'web/shared/**'
+      - 'web/vendor/fflate.js'
+      - 'web/vendor/jxl_*'
       - 'web/content/ui-en.json'
-      - 'server/shared/server.py'
+      - 'server/shared/**'
+      - 'server/petz/**'
       - 'tests/petz/check_browser_mods.py'
-      - 'tests/petz/check_browser_local_files_playscenes.py'
       - 'tests/petz/test_mods_config.py'
+      - 'tests/petz/package.json'
       - 'tests/petz/mod-fixture-build.mjs'
       - 'tests/petz/mod-pack-fixture.mjs'
+      - 'tests/petz/mod-music-pcm-fixture.mjs'
+      - 'tests/petz/test_server.py'
+      - 'tests/petz/built_pets.py'
+      - 'tests/__init__.py'
+      - 'tests/petz/__init__.py'
+      - 'tests/shared/__init__.py'
+      - 'tests/shared/browser_launch_guard.py'
 permissions:
   contents: read
+concurrency:
+  group: mods-upgrade-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   upgrade:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -32,24 +76,44 @@ jobs:
         with:
           persist-credentials: false
           filter: blob:none
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            deploy
-            server
-            tests
-            tools
-            web
+            /*
+            !/*/
+            /deploy/
+            /server/
+            /tools/
+            /web/
+            /tests/__init__.py
+            /tests/petz/__init__.py
+            /tests/petz/package.json
+            /tests/petz/built_pets.py
+            /tests/petz/check_browser_mods.py
+            /tests/petz/mod-fixture-build.mjs
+            /tests/petz/mod-music-pcm-fixture.mjs
+            /tests/petz/mod-pack-fixture.mjs
+            /tests/petz/test_mods_config.py
+            /tests/petz/test_server.py
+            /tests/shared/__init__.py
+            /tests/shared/browser_launch_guard.py
+            /tests/shared/requirements.txt
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
+          cache: pip
+          cache-dependency-path: tests/shared/requirements.txt
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '26'
+      - name: Install test dependencies
+        run: python -m pip install -r tests/shared/requirements.txt
+      - name: Check room-in-use refusal and install-free recovery setup
+        run: >-
+          python -m unittest
+          tests.petz.test_mods_config.ModsConfigTests.test_room_disable_requires_the_specific_room_in_use
+          tests.petz.test_mods_config.ModsConfigTests.test_engine_recovery_checker_opens_without_original_game_assets
       - name: Install Chromium
-        run: |
-          python -m pip install 'playwright==1.65.2' 'pefile==2024.8.26'
-          python -m playwright install --with-deps chromium
-      - name: Check the room-in-use refusal
-        run: python -m unittest tests.petz.test_mods_config.ModsConfigTests.test_room_disable_requires_the_specific_room_in_use
+        run: python -m playwright install --with-deps --only-shell chromium
       - name: Check recovery after a game update
         run: python -m tests.petz.check_browser_mods --engine-recovery-only --browser chromium --out "$RUNNER_TEMP/mods-upgrade"
   pack-room:
@@ -72,15 +136,19 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
+          cache: pip
+          cache-dependency-path: tests/shared/requirements.txt
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '26'
+          cache: npm
+          cache-dependency-path: package-lock.json
       - name: Prepare the game and Chromium
         run: |
-          python -m pip install 'playwright==1.65.2' 'pefile==2024.8.26'
+          python -m pip install -r tests/shared/requirements.txt
           npm ci --ignore-scripts
           python -m tools.petz.assets build --out build/resources/petz
-          python -m playwright install --with-deps chromium
+          python -m playwright install --with-deps --only-shell chromium
       - name: Visit, restore and unmount an Editor room
         run: |
           for runtime in worker main; do

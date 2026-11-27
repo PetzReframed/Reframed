@@ -163,9 +163,9 @@ export function checkOddballzLocalFileHead(folder,name,head,size){
 // served box has; with it the songs folder has the box's bounds (pop-box-tunes.js: 31 songs with those, 64 MiB of the
 // player's together), checked by the store inside the transaction that adds a song, so two pages cannot pass them
 // together. Without it (the move of the songs a player already has) the folder has none.
-export const oddballzLocalFileKinds=({stockSongs=null}={})=>Object.freeze({kept,check:checkOddballzLocalFile,checkStored:checkOddballzLocalFile,checkHead:checkOddballzLocalFileHead,
+export const oddballzLocalFileKinds=({stockSongs=null,totalSongBytes=popBoxImportBytes}={})=>Object.freeze({kept,check:checkOddballzLocalFile,checkStored:checkOddballzLocalFile,checkHead:checkOddballzLocalFileHead,
  pictured:folder=>['palette','shelf','toy'].includes(oddballzLocalFileFolder(folder)?.accepts),sounded:folder=>oddballzLocalFileFolder(folder)?.accepts==='music',whole:()=>true,
- folderLimits:folder=>Number.isInteger(stockSongs)&&folder===SONGS.id?{files:Math.max(0,popBoxCapacity-stockSongs),totalBytes:popBoxImportBytes}:null});
+ folderLimits:folder=>Number.isInteger(stockSongs)&&folder===SONGS.id?{files:Math.max(0,popBoxCapacity-stockSongs),totalBytes:totalSongBytes}:null});
 // The sentence for a refusal (Petz 5's own, content/ui-en.json localFiles.refused.<code>); a code without a sentence
 // reads as "could not be stored".
 const REFUSALS=new Set(['too-large','empty','unreadable','wave-damaged','wave-compressed','wave-channels','wave-bits','wave-rate','wave-empty','wave-long','wave-large','exists','missing','store-count','store-quota','store-count-over','store-over','browser-quota','store']);

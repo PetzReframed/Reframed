@@ -4,6 +4,9 @@ import io
 import json
 from pathlib import Path
 import re
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 import urllib.error
@@ -254,6 +257,24 @@ class PublishChangelogDiscordTests(unittest.TestCase):
         request=urllib.request.Request('https://api.github.com/artifact',headers={'Authorization':'Bearer job-token'})
         target=tool.AuthRedirect().redirect_request(request,None,302,'Found',{},'https://storage.example/signed.zip')
         self.assertIsNone(target.get_header('Authorization'))
+
+    def test_announcement_commands_load_in_the_workflows_sparse_tree(self):
+        workflow=(ROOT/'.github/workflows/game-build.yml').read_text()
+        announce=workflow.split('  announce-changelog:',1)[1]
+        self.assertIn('sparse-checkout-cone-mode: false',announce)
+        paths=re.search(r'sparse-checkout: \|\n((?:            /[^\n]+\n)+)',announce)[1].split()
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            for pattern in paths:
+                path=pattern.strip('/')
+                if pattern.endswith('/'):
+                    shutil.copytree(ROOT/path,root/path)
+                else:
+                    (root/path).parent.mkdir(parents=True,exist_ok=True)
+                    shutil.copyfile(ROOT/path,root/path)
+            for script,args in [('check_changelog.py',[]),('publish_changelog_discord.py',['--help'])]:
+                subprocess.run([sys.executable,'-I','-B',str(root/'tools/shared'/script),*args],
+                               cwd=root,check=True,capture_output=True,timeout=15)
 
     def test_workflow_automatically_posts_after_publication_and_preserves_partial_receipts(self):
         build=(ROOT/'.github/workflows/game-build.yml').read_text()

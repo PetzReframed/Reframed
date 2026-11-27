@@ -31,6 +31,21 @@ function scene(){
  return {w,owners,cat,dropper,sounds,events,recorded,hands,tips,tick:()=>tickOddballzDropper(dropper,w)};
 }
 
+test('a floor Flavorizer can be picked up over a loose eye when Grubs and hints are absent',()=>{
+ const {w,owners,cat,dropper,tick,sounds,events}=scene(),eye=Object.assign(owners[12],body());
+ const lookup=w.resolveSprite;
+ w.resolveSprite=type=>[9,10,11,24,25,30].includes(type)?eye:lookup(type);
+ const target={left:90,top:100,right:110,bottom:116};
+ setOddballzSpriteRect(eye,target,w.stage);
+ dropper.held=1;tick();
+ assert.deepEqual([eye.field7f71,eye.model.colours[9],dropper.field7f73],[0,42,0]);
+ assert.deepEqual(events,[153]);assert.deepEqual(sounds,[25]);
+ assert.equal(w.shelf.field8267,undefined);assert.equal(w.shelf.field8269,undefined);
+ dropper.was.held=1;setOddballzSpriteRect(cat,target,w.stage);tick();
+ assert.deepEqual([cat.being.model.colours[9],dropper.field7f73],[82,14]);
+ assert.deepEqual(events,[153,159]);assert.deepEqual(sounds,[25,24]);
+});
+
 test('Dropper paints all overlapping free Grubs and the front Cat ball, then waits fourteen ticks',()=>{
  const {w,owners,cat,dropper,tick,sounds,events,recorded,tips}=scene(),box={left:90,top:100,right:110,bottom:116};
  for(const i of [8,9,10,11])setOddballzSpriteRect(owners[i],box,w.stage);

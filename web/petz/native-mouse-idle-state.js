@@ -77,8 +77,7 @@ export function createNativeMouseIdleState(world){
   const s=state(actor),heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeMouseIdleStackBytes',actor,0x78);
   if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==0x78)throw Error('Native Mouse idle requires shared actor and0x78 stack bytes.');
   const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw),point=o=>views.record(o,8),v=(slot,...args)=>invoke(actor,s.field0,slot,...args),links=createNativeReferenceLink(world);
-  let vector=null,predicate=null;
-  const local=new Proxy(world,{get(w,k){if(k==='invokeNativeAdjectivePredicateActorVirtual')return createNativePetSocialObjects(world).actorVirtual;if(k==='invokeNativeSceneCandidatePredicate')return (r,t,slot,...a)=>t===NATIVE_ADJECTIVE_PREDICATE_TABLE?predicates.invoke(r,t,slot,...a):call(k,r,t,slot,...a);return Reflect.get(w,k);}}),predicates=createNativeAdjectivePredicate(local);
+  let vector=null,predicate=null,predicates=null;
   function dispose(){if(predicate){const p=predicate;predicate=null;try{predicates.destroy(p);}catch(e){if(Number.isInteger(e?.nativeCode)&&vector&&!nil(vector.field0)){call('freeNativePetConstruction',vector.field0);vector=null;}throw e;}}if(vector){const p=vector.field0;vector=null;if(!nil(p))call('freeNativePetConstruction',p);}}
   const change=id=>createNativeMouseStateActivation(world).change(actor,id);
   function trait(index,slot,...args){const backing=heap.readPointer(actor,0x3d4c),tv=createNativeHeapRecordViews(heap,backing);tv.pointers.add(index*44);const t=tv.record(index*44,44);return invoke(t,t.field0,slot,...args);}
@@ -95,6 +94,8 @@ export function createNativeMouseIdleState(world){
    if(s.field3d68>100){
     s.field3d68=0;const target=v(0x4a4);invoke(target,state(target).field0,0x34,point(0x20));v(0x38,point(0x30),point(0x20).field0,point(0x20).field4);trait(0,0x14,5);
     views.pointers.add(0x38);vector=views.record(0x38,12);vector.field0=null;vector.field4=0;vector.field8=0;vector.field0=call('allocateNativePetConstruction',0);
+    const local=new Proxy(world,{get(w,k){if(k==='invokeNativeAdjectivePredicateActorVirtual')return createNativePetSocialObjects(world).actorVirtual;if(k==='invokeNativeSceneCandidatePredicate')return (r,t,slot,...a)=>t===NATIVE_ADJECTIVE_PREDICATE_TABLE?predicates.invoke(r,t,slot,...a):call(k,r,t,slot,...a);return Reflect.get(w,k);}});
+    predicates=createNativeAdjectivePredicate(local);
     predicate=predicates.construct(heap.bytes(raw,0x44,0x34),0);predicates.append(predicate,7,0,7);
     const count=createNativeSceneCandidateQuery(local).query(world.global66a820,vector,predicate,0);
     let candidate=s.flag3d5c?v(0x380,actor,0,0,12,1,2,-1):v(0x380,actor,0,0,12,1,2,8,2,20,-1);

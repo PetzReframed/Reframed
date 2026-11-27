@@ -93,9 +93,14 @@ function mergeCoat(row,previous,next,ids){
  }
  return [local.lid===base.lid?stored.lid:local.lid,'',...stored.colours,'',...textures,'',''].join('\r\n');
 }
-export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVersionChange}={}){
- if(!indexedDB)throw new DOMException('IndexedDB is unavailable.','NotSupportedError');
- const db=await new Promise((resolve,reject)=>{
+const desktopProfiles=()=>globalThis.__REFRAMED_DESKTOP__===true;
+async function nativeProfileDatabase(){
+ const {openDesktopOddballzProfiles}=await import('./desktop-profiles.js');
+ return openDesktopOddballzProfiles();
+}
+export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVersionChange,desktop=desktopProfiles()}={}){
+ if(!desktop&&!indexedDB)throw new DOMException('IndexedDB is unavailable.','NotSupportedError');
+ const db=desktop?await nativeProfileDatabase():await new Promise((resolve,reject)=>{
   const request=indexedDB.open(ODDBALLZ_DATABASE,1);let blocked=false;
   request.onblocked=()=>{blocked=true;reject(Error('Oddballz storage is in use by another tab.'));};
   request.onupgradeneeded=()=>{if(blocked)request.transaction.abort();else request.result.createObjectStore(STORE,{keyPath:'id'});};
@@ -321,6 +326,10 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
   // transaction, which removes the name only while the row still holds a file of that size under it, and deletes the
   // row with its last song. Answers whether the song was taken out. Nothing adds to the row any more.
   async takePopBoxImport(filename,size){
+   if(desktop){
+    const legacy=await openOddballzStorage({indexedDB,desktop:false});
+    try{return await legacy.takePopBoxImport(filename,size);}finally{legacy.close();}
+   }
    let taken=false;
    await run('readwrite',store=>{
     const id='pop-box/imports',read=store.get(id);
@@ -476,10 +485,10 @@ export async function oddballzDatabaseExists(name,{indexedDB=globalThis.indexedD
 }
 // The player's rows as they are stored, in the order of their names, and the songs an older build's row still holds
 // (oldSongs: '\songs\<name>' to the file). Reads only: a browser without the database has neither, and gets none.
-export async function readOddballzBackupRows({indexedDB=globalThis.indexedDB}={}){
+export async function readOddballzBackupRows({indexedDB=globalThis.indexedDB,desktop=desktopProfiles()}={}){
  const found={rows:[],oldSongs:new Map()};
- if(!indexedDB)return found;
- const db=await openExistingDatabase(indexedDB,ODDBALLZ_DATABASE);
+ if(!desktop&&!indexedDB)return found;
+ const db=desktop?await nativeProfileDatabase():await openExistingDatabase(indexedDB,ODDBALLZ_DATABASE);
  if(!db)return found;
  try{
   const records=await assetTransaction(db,STORE,'storage','readonly',(store,done)=>{
@@ -497,14 +506,14 @@ export async function readOddballzBackupRows({indexedDB=globalThis.indexedDB}={}
 // and every row given is put, so the database holds the old set or the new one and never a mix; a row of another
 // name (the version record, an older build's songs, a row this build does not know) is left as it is. The rows are
 // checked by the caller (backup.js); only their names are checked again here.
-export async function replaceOddballzBackupRows(rows,{indexedDB=globalThis.indexedDB}={}){
- if(!indexedDB)throw new DOMException('IndexedDB is unavailable.','NotSupportedError');
+export async function replaceOddballzBackupRows(rows,{indexedDB=globalThis.indexedDB,desktop=desktopProfiles()}={}){
+ if(!desktop&&!indexedDB)throw new DOMException('IndexedDB is unavailable.','NotSupportedError');
  const names=new Set();
  for(const row of rows){
   if(!oddballzBackupRowName(row?.id)||names.has(row.id))throw TypeError('A backup row must be one of the player\'s saved rows, once.');
   names.add(row.id);
  }
- const db=await new Promise((resolve,reject)=>{
+ const db=desktop?await nativeProfileDatabase():await new Promise((resolve,reject)=>{
   const request=indexedDB.open(ODDBALLZ_DATABASE,1);
   request.onblocked=()=>reject(Error('Oddballz storage is in use by another tab.'));
   request.onupgradeneeded=()=>request.result.createObjectStore(STORE,{keyPath:'id'});
@@ -680,6 +689,10 @@ export async function readOddballzAutoPhoto(name,{indexedDB=globalThis.indexedDB
 
 // Remove Oddballz databases and the game's prefixed cache and settings keys.
 export async function resetOddballzStorage({storage,indexedDB=globalThis.indexedDB,cacheStorage=(()=>{try{return globalThis.caches??null;}catch{return null;}})()}){
+ if(desktopProfiles()){
+  const {removeDesktopOddballzProfiles}=await import('./desktop-profiles.js');
+  await removeDesktopOddballzProfiles();
+ }
  for(const name of [ODDBALLZ_DATABASE,ODDBALLZ_PHOTO_DATABASE,ODDBALLZ_GALLERY_DATABASE,ODDBALLZ_EGG_PACK_DATABASE,ODDBALLZ_PORTRAIT_DATABASE,ODDBALLZ_LOCAL_FILES_DATABASE])await new Promise((resolve,reject)=>{
   const request=indexedDB.deleteDatabase(name);
   request.onsuccess=()=>resolve();request.onerror=()=>reject(request.error);request.onblocked=()=>reject(Error('Oddballz storage is in use by another tab.'));

@@ -10,6 +10,7 @@ import {nativeByteDataView} from '../shared/native-runtime-memory.js';
 // A view's buffer never changes, so each check reuses its last view pair.
 const bufferCheck=()=>{let last=null,other=null,apart=false;return (pixels,source)=>{if(pixels!==last||source!==other){last=pixels;other=source;apart=pixels.buffer!==source.buffer;}return apart;};};
 const paletteApart=bufferCheck(),textureApart=bufferCheck();
+const copySolidBytes=Uint8Array.prototype.copyWithin;
 
 // One private BGR edge after the caller has checked both surfaces, the
 // inclusive address range and its native Bresenham arithmetic.
@@ -44,6 +45,16 @@ export function fillNativePaletteSpan(pixels,palette,at,count,index){
    const rbgr=red|(blue<<8)|(green<<16)|(red<<24);
    const out=nativeByteDataView(pixels);
    let p=at;
+   if(count>=64&&privateBytes(pixels)){
+    out.setUint32(p,bgrb,true);out.setUint32(p+4,grbg,true);out.setUint32(p+8,rbgr,true);
+    p+=12;
+    while(p<end){
+     // The completed prefix always ends on a BGR pixel boundary.
+     const n=Math.min(p-at,end-p);
+     copySolidBytes.call(pixels,p,at,at+n);p+=n;
+    }
+    return;
+   }
    for(;p+12<=end;p+=12){
     out.setUint32(p,bgrb,true);out.setUint32(p+4,grbg,true);out.setUint32(p+8,rbgr,true);
    }
@@ -59,11 +70,90 @@ export function fillNativePaletteSpan(pixels,palette,at,count,index){
 
 // Indexed texture span: indices below 10 are shifted only in selective mode,
 // otherwise every index is shifted when the shift is nonzero.
+function privateBytes(value){
+ return ArrayBuffer.isView(value)&&Object.getPrototypeOf(value)===Uint8Array.prototype&&
+  !Object.hasOwn(value,'length')&&!Object.hasOwn(value,'buffer')&&!Object.hasOwn(value,'byteOffset')&&
+  !Object.hasOwn(value,'byteLength')&&value.buffer instanceof ArrayBuffer&&!value.buffer.resizable;
+}
+// Two identical four-texel groups have already been written. Every copy
+// ends on a group boundary and reads only the finished part of this run.
+function repeatTextureGroups(pixels,start,end){
+ for(let at=start+24;at<end;){
+  const bytes=Math.min(at-start,end-at);
+  copySolidBytes.call(pixels,at,start,start+bytes);at+=bytes;
+ }
+}
+// Callers have checked a complete palette, destination bounds, and disjoint
+// input/output storage. Keep the scalar path for nonstandard byte views.
+export function tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,source,count,selective,shift,skipTransparent=false){
+ if(!Number.isInteger(shift)||!Number.isInteger(at)||!Number.isInteger(source)||!Number.isInteger(count)||source<0||
+    !privateBytes(pixels)||!privateBytes(palette)||!privateBytes(texture)||source+count>texture.length)return false;
+ const input=nativeByteDataView(texture),colors=nativeByteDataView(palette),out=nativeByteDataView(pixels);
+ const end=source+count,limit=selective?10:256;
+ let previous=-1,firstWord,secondWord,thirdWord;
+ let runAt=at,pending=false,canRepeat;
+ for(;source+4<=end;source+=4,at+=12){
+  const indices=input.getUint32(source,true);
+  if(indices===previous){
+   if(at-runAt>=24){
+    if(canRepeat===undefined){
+     const buffer=pixels.buffer;
+     canRepeat=runAt>=0&&at+(end-source)*3<=pixels.length&&buffer!==texture.buffer&&buffer!==palette.buffer;
+    }
+    if(canRepeat){pending=true;continue;}
+   }
+  }else{
+   if(pending){repeatTextureGroups(pixels,runAt,at);pending=false;}
+   runAt=at;
+   let ia=indices&255,ib=(indices>>>8)&255,ic=(indices>>>16)&255,id=indices>>>24;
+   if(skipTransparent&&(ia===253||ib===253||ic===253||id===253)){
+    runAt=at+12;
+    if(indices===0xfdfdfdfd)continue;
+    for(let lane=0;lane<4;lane++){
+     const index=(indices>>>(lane*8))&255;
+     if(index===253)continue;
+     const color=(shift!==0&&index<limit?(index+shift)&255:index)*4,p=at+lane*3;
+     pixels[p]=palette[color];pixels[p+1]=palette[color+1];pixels[p+2]=palette[color+2];
+    }
+    continue;
+   }
+   if(shift!==0){
+    if(ia<limit)ia=(ia+shift)&255;
+    if(ib<limit)ib=(ib+shift)&255;
+    if(ic<limit)ic=(ic+shift)&255;
+    if(id<limit)id=(id+shift)&255;
+   }
+   const a=colors.getUint32(ia*4,true);
+   let b=a,c=a,d=a;
+   // Identical low and high pairs need at most two palette entries.
+   // Both occurrences of each index undergo the same recolour rule.
+   if((indices&65535)===(indices>>>16)){
+    if(ib!==ia)b=d=colors.getUint32(ib*4,true);
+   }else{
+    b=colors.getUint32(ib*4,true);c=colors.getUint32(ic*4,true);d=colors.getUint32(id*4,true);
+   }
+   // Four BGR triples span three words. Drop each palette entry's fourth byte.
+   // A repeated opaque group can reuse these words within this disjoint span.
+   previous=indices;firstWord=(a&0xffffff)|(b<<24);
+   secondWord=((b>>>8)&65535)|(c<<16);thirdWord=((c>>>16)&255)|(d<<8);
+  }
+  out.setUint32(at,firstWord,true);out.setUint32(at+4,secondWord,true);out.setUint32(at+8,thirdWord,true);
+ }
+ if(pending)repeatTextureGroups(pixels,runAt,at);
+ for(;source<end;source++,at+=3){
+  const index=texture[source];
+  if(skipTransparent&&index===253)continue;
+  const color=(shift!==0&&index<limit?(index+shift)&255:index)*4;
+  pixels[at]=palette[color];pixels[at+1]=palette[color+1];pixels[at+2]=palette[color+2];
+ }
+ return true;
+}
 export function copyNativeTextureSpan(pixels,palette,at,texture,source,count,selective,shift){
  if(count<=0)return;
  const end=at+count*3;
  if(at>=0&&end<=pixels.length&&source>=0&&source+count<=texture.length&&palette.length>=1024&&paletteApart(pixels,palette)&&textureApart(pixels,texture)){
   // One loop per shift mode: selective, every index shifted, or none.
+  if(count>=16&&tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,source,count,selective,shift))return;
   if(selective)for(let p=at,s=source;p<end;p+=3,s++){
    let index=texture[s];if(index<10)index=(index+shift)&255;
    const color=index*4;pixels[p]=palette[color];pixels[p+1]=palette[color+1];pixels[p+2]=palette[color+2];
@@ -91,6 +181,7 @@ export function copyNativeTextureSpanAt(pixels,palette,at,texture,base,size,sour
  const end=at+count*3;
  if(at>=0&&end<=pixels.length&&source>=0&&source+count<=size&&palette.length>=1024&&paletteApart(pixels,palette)&&textureApart(pixels,texture)){
   const first=base+source;
+  if(count>=16&&tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,first,count,selective,shift))return;
   if(selective)for(let p=at,s=first;p<end;p+=3,s++){
    let index=texture[s];if(index<10)index=(index+shift)&255;
    const color=index*4;pixels[p]=palette[color];pixels[p+1]=palette[color+1];pixels[p+2]=palette[color+2];

@@ -32,8 +32,9 @@ import {isNativeAlpoSpriteTable} from './native-alpo-sprite-tables.js';
 //Sprite_WinF a pet's script looks at asks +34).
 //Unknown virtuals require invokeUnknownNativeFramePointVirtual(receiver,
 //capturedTable,slot,...args), synchronous; +28 returns a live named RECT.
+const frameTableAddresses = new Set([0x5b7e28,0x5b88c0,0x5b92d8,0x5b9e98]);
 const knownFrameTable = table => table === NATIVE_MOUSE_SPRITE_TABLES.root || isNativeUtilitySpriteTable(table) || table === NATIVE_CURSOR_TABLES.root ||
-  isNativeBreedVtable(table) || nativeStarterToyKind(table) || isNativeAdoptionSpriteTable(table) || [0x5b7e28,0x5b88c0,0x5b92d8,0x5b9e98].includes(table?.address);
+  isNativeBreedVtable(table) || nativeStarterToyKind(table) || isNativeAdoptionSpriteTable(table) || frameTableAddresses.has(table?.address);
 export const isNativeFrameRectangleTable = table => knownFrameTable(table) || isNativeAlpoDrawPointTable(table) || table === NATIVE_BANNER_SPRITE_TABLES.root;
 export function createNativeFramePointVirtuals(world) {
   const fail = name => { throw new Error(`Native frame point virtuals require ${name}.`); };

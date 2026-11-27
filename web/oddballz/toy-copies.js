@@ -104,13 +104,13 @@ export function oddballzCanLickLocopop(w,toy){
   (cat.lickingLocopop===toy||oddballzHolds(cat,toy,25)));
 }
 
-export function oddballzSeismoBallHasRider(w,toy){
- return toy.type===17&&(w.units??[w]).some(({cat})=>cat!==w.cat&&cat.ridingToy===toy);
+function usedByAnother(cat,toy,units,type=toy.type){
+ return units.some(({cat:other})=>other!==cat&&(toy.holder===other||oddballzHolds(other,toy,type)||
+  other.ridingToy===toy||other.feedingTube===toy||other.lickingLocopop===toy));
 }
 
-export function oddballzToyInUseByAnotherCat(w,toy){
- return (w.units??[w]).some(({cat})=>cat!==w.cat&&
-  (cat.feedingTube===toy||toy.holder===cat||oddballzHolds(cat,toy)));
+export function oddballzToyInUseByAnotherCat(w,toy,type=toy.type){
+ return usedByAnother(w.cat,toy,w.units??[w],type);
 }
 
 // The sprite a creature holds: the one its type finds, as the original looks it up; among copies, the sprite the
@@ -136,14 +136,6 @@ export function oddballzMindToy(cat,toy){
  if(!mind)minds.set(cat,mind=new Map());
  mind.set(toy.type,toy);
 }
-// Another creature has the sprite at a paw, in its mouth or inside it.
-function anothers(cat,toy,units){
- for(const unit of units){
-  const other=unit.cat;
-  if(other!==cat&&(toy.holder===other||(other.attachedType===toy.type&&other.attachedSprite===toy)))return true;
- }
- return false;
-}
 // "The toy of that type" as one creature sees it, for a type that has copies: the creature's routines name a toy by
 // its type (its target, what it holds, what it looks at), and the original has one sprite to find. made: the type's
 // sprites, the first made first; units: the units in play (units.js).
@@ -160,11 +152,11 @@ export function oddballzToyFor(cat,made,units){
  for(const toy of made)if(toy.holder===cat)return toy;
  let mind=minds.get(cat);
  const kept=mind?.get(type);
- if(kept!==undefined&&kept.holder===null&&made.includes(kept)&&!anothers(cat,kept,units))return kept;
+ if(kept!==undefined&&kept.holder===null&&made.includes(kept)&&!usedByAnother(cat,kept,units))return kept;
  let best=null,least=Infinity;
  const at=cat.middle;
  for(const toy of made){
-  if(toy.holder!==null||anothers(cat,toy,units))continue;
+  if(toy.holder!==null||usedByAnother(cat,toy,units))continue;
   const dx=toy.middle.x-at.x,dy=toy.middle.y-at.y,distance=dx*dx+dy*dy;
   if(distance<least){least=distance;best=toy;}
  }

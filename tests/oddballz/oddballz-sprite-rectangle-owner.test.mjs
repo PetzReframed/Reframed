@@ -28,6 +28,19 @@ test('egg right press always tests the ordinary rectangle',()=>{
  assert.deepEqual(pressEgg('right',0,2,optional),[0,0,0]);
  assert.deepEqual(pressEgg('right',20,20,optional),[1,1,0]);
 });
+test('a loose Egg retires its temporary pickup rectangle before the next press',()=>{
+ const egg=createOddballzEgg(),shell={x:[25,25],y:[25,25],left:[0,0],right:[0,0]};
+ const world={shell,stage,held:0,grabWait:0};
+ egg.holder=null;
+ setOddballzSpriteRect(egg,{left:20,top:20,right:30,bottom:30},stage);
+ const bounds=egg.clampRect;
+ Object.assign(bounds,{left:90,top:90,right:100,bottom:100});
+ pointOddballzEgg(egg,world);
+ assert.equal(egg.clampRect,bounds);assert.deepEqual(bounds,zero());
+ shell.left[0]=1;
+ pointOddballzEgg(egg,world);
+ assert.deepEqual([egg.held,world.held],[1,1]);
+});
 const make=rect=>{const s=createOddballzSprite(9);if(rect)setOddballzSpriteRect(s,rect,stage);return s;};
 
 test('physical Sprite owns an independent zero optional clamp rectangle and initialized change word',()=>{

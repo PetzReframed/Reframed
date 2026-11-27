@@ -23,7 +23,7 @@ export function reinforceOddballzCat(cat,mode=1,world){
  if(cat.learningCooldown>0&&cat.field9295!==-1){
   if(!world?.brain)throw Error('Cat reinforcement requires the Brain for its active learned response.');
   if(mode===2){
-   world.resolveSprite(30).showTip(0x2364);
+   world.resolveSprite(30)?.showTip?.(0x2364);
    world.brain.weakenResponse(cat.learningPacket,cat.being.model.learningRate,cat.field921f);
   }else world.brain.reinforceResponse(cat.learningPacket,cat.being.model.learningRate);
   cat.field9295=-1;

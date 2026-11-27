@@ -35,7 +35,7 @@ export function stepOddballzEatingObject(w,enter,leave,local,global){
  if(enter){
   if(!w.retail){global(5);return;}
   const owner=w.resolveSprite(cat.field94b5),moved=owner.field7e67;
-  if((cat.field94b5===19||cat.field94b5===24)&&oddballzToyInUseByAnotherCat(w,owner)){
+  if((cat.field94b5===18||cat.field94b5===19||cat.field94b5===24)&&oddballzToyInUseByAnotherCat(w,owner)){
    global(cat.field94b5===24?3:5);return;
   }
   owner.field7e67=0;
@@ -48,7 +48,7 @@ export function stepOddballzEatingObject(w,enter,leave,local,global){
  if(leave)return;
  const result=stepOddballzScript(sprite,body);w.afterScript();
  if(sprite.cues&1){
-  const type=cat.targetType,toy=type===19||type===24?w.resolveSprite(type):null;
+  const type=cat.targetType,toy=type===18||type===19||type===24?w.resolveSprite(type):null;
   if(toy&&oddballzToyInUseByAnotherCat(w,toy)){global(type===24?3:5);return;}
   if(roll(w)<20)lookAtOddballzSprite(w,5,2500);
   else if(roll(w)<20)lookOddballzForward(cat);

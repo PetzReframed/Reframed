@@ -34,6 +34,22 @@ Defects of the original game and of this port in this area, one page each: `bugs
 | Bug | Summary |
 | --- | --- |
 | [A returning Honker's calendar response stopped the game](bugs/port/returning-honkers-calendar-response-stopped-the-game.md) | Response 238 to calendar event 169 stopped the game. |
+| [A hatchling could overlook a loose Grub](bugs/port/hatchling-overlooked-loose-grub.md) | A previous visitor's food reaction could suppress the incoming creature's first loose-Grub check. |
+| [Walking to the funnel blocked coat strokes](bugs/port/walking-to-funnel-blocked-coat-strokes.md) | The hand could stroke an emerging Oddball but could not interrupt its walk back to the Incubator. |
+| [A hatchling missed hand waves and shaking](bugs/port/hatchling-missed-hand-waves-and-shaking.md) | In a playpen without Grub and eye sprites, a hatchling ignored a wave and a dangling creature ignored shaking. |
+| [The walk back to the Incubator lacked a destination](bugs/port/compact-playpen-missing-walking-point.md) | A hatchling asked to walk to the funnel could stop a playpen that loaded the creature without the shelf toys. |
+| [A narrower playpen stranded an idle hatchling](bugs/port/narrower-playpen-stranded-idle-hatchling.md) | An idle hatchling outside the new right edge continued playing its idle action instead of starting to walk back. |
+| [Compact egg voices without Shelf recordings](bugs/port/compact-egg-only-whistles.md) | A playpen with egg voice data but no Shelf sound group could fail while initializing creature audio. |
+| [Compact hatchlings skipped periodic fear](bugs/port/compact-hatchling-periodic-fear.md) | A compact playpen without Snow also disabled the creature’s independent calendar and slider reactions. |
+| [Missing OddLove partner with no tip box](bugs/port/compact-missing-oddlove-tip.md) | A compact playpen could stop during the mature hatchling’s missing-partner reaction. |
+| [Compact Incubator tab](bugs/port/compact-incubator-tab.md) | The compact Shelf could display tab artwork but kept the egg crate permanently open. |
+| [Picking up an egg on the moving compact Shelf](bugs/port/compact-moving-egg-pickup.md) | Between paints, a click on the displayed egg could miss as the Incubator coasted past. |
+| [Compact Shelf window-size button](bugs/port/compact-shelf-window-size.md) | The compact playpen ignored the full-screen button even with all four button frames available. |
+| [Compact Shelf Help and Egg Info](bugs/port/compact-shelf-help-and-egg-info.md) | The two buttons could not open their installed pages in a compact playpen. |
+| [Directed wall exploration stopped at idle](bugs/port/compact-playpen-missed-directed-wall-exploration.md) | A compact playpen accepted Brain response 204 but skipped the hatchling's wall action. |
+| [A hatchling could not finish its jump through the moved funnel](bugs/port/compact-playpen-moved-funnel-return.md) | A compact playpen skipped Shelf dragging and assumed a sound table was available during the return jump. |
+| [The compact Incubator gave no refusal sound](bugs/port/compact-incubator-refusal-sound.md) | Clicking an empty cell or trying to take one more egg at capacity stayed silent even when the playpen carried the recording. |
+| [Loose eggs retained a temporary pickup rectangle](bugs/port/loose-egg-retained-pickup-rectangle.md) | A loose egg kept its temporary hit area after the playpen finished sampling the buttons. |
 | [Two first returns could lose a naming prompt](bugs/port/simultaneous-first-returns-lost-a-naming-prompt.md) | Two eggs returning during one update could consume both first-visit flags and show only the last naming prompt. |
 | [Idle's scan stopped the game when sprite type 33 answered nothing](bugs/port/idle-scan-stopped-when-type-33-answered-nothing.md) | The scan read the holder of an empty answer. |
 | [Window reactions ignored coat strokes](bugs/port/window-reactions-ignored-coat-strokes.md) | The petting receiver skipped creatures in global state 20. |

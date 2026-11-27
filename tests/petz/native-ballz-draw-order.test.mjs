@@ -82,6 +82,27 @@ test('nested native draw-order passes keep separate inverse maps during eye and 
  assert.deepEqual(run(allocateNativeAutomaticBytes),run(n=>new Uint8Array(n)));
 });
 
+test('private Ballz inverse map clears only written DWORDs between draws',()=>{
+ const f=fixture(Array(67).fill(0)),api=createNativeBallzDrawOrder({getNativeBallzDrawOrderStackBytes:allocateNativeAutomaticBytes});
+ Object.assign(f.ballz.field184,{field874:2,field8a4:0,field8a0:1,field880:3,flag89e:0});
+ api.sort(f.ballz,f.frame,4);
+ const fill=Uint8Array.prototype.fill,ranges=[];
+ try{
+  Uint8Array.prototype.fill=function(value,start,end){
+   if(this.length===0x828)ranges.push([start,end]);
+   return fill.call(this,value,start,end);
+  };
+  f.ballz.field150=1;
+  // Addresses at both ends of the native stack are reachable with one
+  // ordered entry; neither is in the ordinary 67-ball inverse prefix.
+  for(const ball of [-10,511,0]){
+   f.ballz.field9a20[0]=ball;
+   api.sort(f.ballz,f.frame,4);
+  }
+ }finally{Uint8Array.prototype.fill=fill;}
+ assert.deepEqual(ranges,[[0x28,0x28+67*4],[0,4],[0x824,0x828]]);
+});
+
 test('failed draw-order constraint retains native failure and the next provider receives its own stack',()=>{
  const f=fixture([0,1,2,3]),world={getNativeBallzDrawOrderStackBytes:allocateNativeAutomaticBytes};
  const api=createNativeBallzDrawOrder(world),model=f.ballz.field184;
@@ -133,6 +154,35 @@ function countedSort(f,tolerance){
  finally{DataView.prototype.getInt16=read;}
  return{actual,reads};
 }
+test('disabled Ballz shading skips private base-ball reads and still checks every extra',()=>{
+ const count=67,z=Array(count+2).fill(0);
+ for(const shared of [false,true]){
+  const [fast,checked]=sides(z,shared);
+  for(const f of [fast,checked]){
+   f.ballz.field150=count;f.ballz.field10c0=2;
+   let extras=0;
+   Object.defineProperty(f.ballz,'field9cc',{get(){
+    if(++extras===2)throw new Error('second active cell');
+    return [0,1];
+   }});
+  }
+  const read=DataView.prototype.getInt32;
+  const reads=new Map([[fast.raw.buffer,0],[checked.raw.buffer,0]]);
+  let actual,expected;
+  try{
+   DataView.prototype.getInt32=function(offset,...args){
+    if(offset===0x150&&reads.has(this.buffer))reads.set(this.buffer,reads.get(this.buffer)+1);
+    return read.call(this,offset,...args);
+   };
+   actual=result(fast,()=>fast.api.sort(fast.ballz,fast.frame,4));
+   expected=result(checked,()=>checked.api.sort(checked.ballz,checked.frame,4));
+  }finally{DataView.prototype.getInt32=read;}
+  assert.deepEqual(actual,expected);
+  assert.match(actual.error,/second active cell/);
+  assert.equal(reads.get(checked.raw.buffer),count+3);
+  assert.equal(reads.get(fast.raw.buffer),shared?count+3:4);
+ }
+});
 test('four native pet draw orders reread live eye and shading depths without rebuilding their Cartesian views',()=>{
  const actors=Array.from({length:4},()=>sides([0,1,2,3]));
  for(const pair of actors)for(const f of pair){

@@ -199,7 +199,7 @@ test('native OK and Cancel both return zero; explicit command intent commits onl
  const {createBrowserGeneralOptionsExtension}=await import('../../web/petz/browser-general-options-extension.js');
  const doc={createElement:tag=>({tag,style:{},dataset:{},children:[],listeners:{},setAttribute(){},appendChild(child){this.children.push(child);},addEventListener(name,fn){this.listeners[name]=fn;}})};
  for(const commandId of [1,2]){
-  const f=fixture(),setting={enabled:false,set(value){this.enabled=value;}},node=createBrowserGeneralOptionsExtension({weatherFast:setting})(doc);
+  const f=fixture(),setting={enabled:false,set(value){this.enabled=value;}},node=createBrowserGeneralOptionsExtension({rateOverlay:setting})(doc);
   const box=node.children.find(child=>child.tag==='label').children[0];box.checked=true;box.listeners.change();assert.equal(setting.enabled,true);
   let returned=null;f.world.closeNativeIntroDialog401ef0=(_h,result)=>{returned=result;node.finish(result,null,{commandId});return 1;};
   f.api.procedure('dialog',0x110,0,0);f.api.procedure('dialog',0x111,commandId,0);

@@ -28,6 +28,22 @@ function fixture() {
   const api = createNativeWorldSceneOrder(world);
   return { memory, world, api, actor, scene, order: s => memory.pointerWords(s.field110).slice(0, s.field114) };
 }
+test('stationary scene actors reuse order rows and changing one depth replaces only its snapshot',()=>{
+ const f=fixture(),actors=[10,20,30,40,50,60].map(depth=>f.actor(depth)),scene=f.scene(actors);
+ f.world.global66a820=scene;
+ const saved=WeakMap.prototype.set,rows=[];
+ try{
+  WeakMap.prototype.set=function(key,value){
+   if(actors.includes(key)&&value&&Object.hasOwn(value,'depth')&&Object.getOwnPropertyDescriptor(value,'actor')?.value===key)rows.push(value);
+   return saved.call(this,key,value);
+  };
+  for(let i=0;i<20;i++)f.api.sort(scene,1);
+  assert.equal(rows.length,6);assert.deepEqual(f.order(scene),actors);
+  actors[0].execution.field3b6c=100;f.api.sort(scene,1);
+  assert.equal(rows.length,7);assert.equal(rows[0].depth,10);assert.equal(rows[6].depth,110);
+  assert.deepEqual(f.order(scene),[...actors.slice(1),actors[0]]);
+ }finally{WeakMap.prototype.set=saved;}
+});
 test('overlap retains order until forced/dirty, then real depth sorting publishes indices and clears dirty bytes', () => {
   const f = fixture(), a = f.actor(30), b = f.actor(20), scene = f.scene([a, b]);
   f.world.global66a820 = scene;

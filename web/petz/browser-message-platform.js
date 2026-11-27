@@ -126,7 +126,8 @@ export function createBrowserMessagePlatform(memory, {
   live();if(suspended&&!closePeek&&!modalDispatch)fail('message delivery outside an asynchronous save boundary');
   // Import From (404bb3/404c71) removes the 0x862 notice its folder rescan posted to the main window.
   if(hwnd!==null&&hwnd!==0){if(min!==0x862||max!==0x862||remove!==1||!windows.has(hwnd))fail('the main-window 0x862 PM_REMOVE filter');if(!(raw instanceof Uint8Array)||raw.length<28||raw.byteOffset%4)fail('DWORD-aligned28-byte MSG output');const at=queue.findIndex(m=>m.hwnd===hwnd&&m.message===0x862);if(at<0)return false;const next=queue[at],words=encoded.get(next),data=new DataView(raw.buffer,raw.byteOffset,raw.length);data.setUint32(0,words[0],true);data.setUint32(4,next.message,true);data.setUint32(8,words[1],true);data.setUint32(12,words[2],true);data.setUint32(16,next.time,true);data.setInt32(20,next.x,true);data.setInt32(24,next.y,true);queue.splice(at,1);arm();return true;}
-  const filtered=min===0x100&&max===0x108||min===0x200&&max===0x209;if(!filtered&&(min!==0||max!==0)||(remove!==0&&remove!==1))fail('unfiltered or original startup keyboard/mouse PM_NOREMOVE or PM_REMOVE');
+  const filtered=min===0x100&&max===0x108||min===0x200&&(max===0x209||max===0x200)||min===0x201&&max===0x209;
+  if(!filtered&&(min!==0||max!==0)||(remove!==0&&remove!==1))fail('unfiltered or original startup keyboard/mouse PM_NOREMOVE or PM_REMOVE');
   if(!(raw instanceof Uint8Array)||raw.length<28||raw.byteOffset%4)fail('DWORD-aligned28-byte MSG output');
   const index=filtered?queue.findIndex(m=>m.message===0x12||m.message>=min&&m.message<=max):0,next=filtered?(queue[index]??(queue.length===0&&pendingQuit!==null?first():null)):first();if(!next)return false;
   const owner=nativeRuntimeMemoryFor(raw);if(owner&&owner!==memory)fail('MSG storage from the shared heap');

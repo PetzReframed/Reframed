@@ -155,7 +155,7 @@ function handEdges(box,w,edge){
  }else if(edge.grabbed||edge.grabbedRight){
   if(!box.field7fd1){clearOddballzFilmstrip(p);queueOddballzFilmstrip(p,box.field7fd3?'GrabbedB':'GrabbedA');}
   stopOddballzPhysicalSound(box);
-  if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30).showTip(0x2343);if(box.field7fc7)tellOddballzCreatures(w,118);tellOddballzCreatures(w,111);}
+  if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30)?.showTip?.(0x2343);if(box.field7fc7)tellOddballzCreatures(w,118);tellOddballzCreatures(w,111);}
  }
 }
 
@@ -381,6 +381,6 @@ export function createOddballzPopBoxJukeboxControl(box,w){
 // is told. world.js asks only while a box of several has its turn, never for the one box.
 export function oddballzPopBoxTells(cat,box,event){
  if(event!==118)return true;
- const mine=oddballzToyInMind(cat,20);
+ const mine=cat.singingBox??oddballzToyInMind(cat,20);
  return mine===undefined||mine===box||!mine.field7fc7;
 }

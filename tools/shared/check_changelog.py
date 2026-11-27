@@ -57,23 +57,27 @@ def main(argv=None):
         entries = [entry for directory in ([args.directory] if args.directory else [game_root(game) for game in GAME_FOLDERS])
                    for entry in read_changelog(directory)]
         base, head = args.base, args.head
+        comparison_options = []
         if args.event:
             event = json.loads(args.event.read_text(encoding='utf-8'))
             if 'pull_request' in event:
                 base = event['pull_request']['base']['sha']
                 head = event['pull_request']['head']['sha']
+                comparison_options = ['--merge-base']
             elif event.get('before') and set(event['before']) != {'0'}:
                 base, head = event['before'], event.get('after') or os.environ.get('GITHUB_SHA', 'HEAD')
         if base:
             for ref in (base, head):
                 if ref != 'HEAD' and not re.fullmatch(r'[0-9a-f]{40}', ref):
                     raise ChangelogError('Change coverage requires a full commit SHA.')
-            records = [row.split('\t', 1) for row in git('diff', '--name-status', '--no-renames', base, head, '--').splitlines()]
+            fields = git('diff', '--name-status', '--no-renames', '-z', *comparison_options,
+                         base, head, '--', 'web', 'resources').split('\0')[:-1]
+            records = list(zip(fields[::2], fields[1::2], strict=True))
             paths = [path for _, path in records]
             note_paths = [path for status, path in records if status in ('A', 'M')]
             # Even `show -s` can run rename detection and fetch missing blobs in a
             # partial clone. The commit object already contains the full message.
-            message = git('cat-file', 'commit', head).partition('\n\n')[2]
+            message = git('cat-file', 'commit', head).partition('\n\n')[2] if records else ''
             # A push without a note is not refused: the files are still checked above, and the
             # run says that these changes carry no note, so one can be added later if they were player-visible.
             try:

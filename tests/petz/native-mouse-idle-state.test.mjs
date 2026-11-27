@@ -11,6 +11,19 @@ import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-s
 import {createNativeMouseIdleState} from '../../web/petz/native-mouse-idle-state.js';
 import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 import {createNativeMouseStateMachine} from '../../web/petz/native-mouse-state-machine.js';
+test('idle Mouse builds its candidate-query adapter only on the due update',()=>{
+ const f=fixture(),NativeProxy=Proxy;let worldAdapters=0;
+ f.s.field3d68=0;f.s.flag3d64=1;
+ globalThis.Proxy=new NativeProxy(NativeProxy,{construct(type,args){
+  if(args[0]===f.world)worldAdapters++;return Reflect.construct(type,args);
+ }});
+ try{
+  for(let i=0;i<101;i++)f.api.execute(f.actor,0,0);
+  assert.equal(f.s.field3d68,101);assert.equal(worldAdapters,0);
+  f.api.execute(f.actor,0,0);
+  assert.equal(f.s.field3d68,0);assert.equal(worldAdapters,1);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }finally{globalThis.Proxy=NativeProxy;}
+});
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],world={...heap.hostServices,getShlGlobals:()=>({flag2d:1,flag2b:0}),global66a810:{field50:0},global66a820:{field0:{},field110:[],field114:0,flag109:0},getNativeMouseIdleStackBytes:()=>new Uint8Array(0x78).fill(0xa5),popNativeMouseIdleScript:()=>1};const actor=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4));world.invokeNativeMouseActivationVirtual=(o,t,slot,...args)=>{events.push([slot,...args]);if(slot===0xe4||slot===0xe8)return 1;if(slot===0xd0)return{field4:0};if(slot===0x4a4)return actor;if(slot===0x34){args[0].field0=12;args[0].field4=16;return args[0];}return 0;};return{heap,world,events,actor,s:actor.execution,api:createNativeMouseIdleState(world)};}
 test('idle entry resets live fields and clears attachment, then advances original counter and playback',()=>{const f=fixture();f.s.field3d68=99;f.s.flag3d64=1;f.api.execute(f.actor,1,0);assert.equal(f.s.field31f8,0);assert.equal(f.s.field3d68,1);assert.equal(f.s.flag3da0,1);assert.equal(f.s.flag3d64,1);assert.deepEqual(f.events.map(x=>x[0]),[0xe8,0xdc,0xac,0x380,0xd0]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('scene gate reloads actor species flag between independent enable queries',()=>{const f=fixture();f.s.flag3d5c=1;f.world.invokeNativeMouseActivationVirtual=(o,t,slot)=>{f.events.push(slot);if(slot===0xe4){f.s.flag3d5c=0;return 1;}return 0;};f.api.execute(f.actor,1,0);assert.deepEqual(f.events,[0xe4,0xe8]);assert.equal(f.s.field3d68,0);assert.equal(f.heap.stackDiagnostics().frames,0);});

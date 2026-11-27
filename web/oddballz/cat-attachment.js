@@ -1,7 +1,6 @@
 import {oddballzCreatureBallPoint} from './creature.js';
 import {moveOddballzSprite} from './egg.js';
-import {oddballzUnits} from './units.js';
-import {oddballzCopiesOf,oddballzHolds,oddballzLinkedOf,oddballzMindToy,oddballzSeismoBallHasRider} from './toy-copies.js';
+import {oddballzCopiesOf,oddballzLinkedOf,oddballzMindToy,oddballzToyInUseByAnotherCat} from './toy-copies.js';
 // The sprite linked to a held one (its type at +61: the Pop Box's head). Port addition (toy-copies.js): among
 // several Pop Boxes, the head of this box.
 const linkedOf=(w,target)=>oddballzLinkedOf(target)??w.resolveSprite(target.field61);
@@ -28,9 +27,7 @@ export function attachOddballzCatTarget(w,type,ball){
  const {cat}=w;
  // Port addition (units.js): a toy another creature has in its mouth or carries stays that creature's. The original
  // has one Cat and no such test; the request is spent as it is for a shelved toy.
- if(oddballzUnits(w).some(unit=>unit.cat!==cat&&(oddballzHolds(unit.cat,target,type)||target.holder===unit.cat||
-    (type===25&&unit.cat.lickingLocopop===target))))return;
- if(oddballzSeismoBallHasRider(w,target))return;
+ if(oddballzToyInUseByAnotherCat(w,target,type))return;
  if(cat.attachedType)detachOddballzCatTarget(w);
  // Port addition (toy-copies.js): the sprite itself beside its type, which among copies of a toy does not say which.
  cat.attachedType=type;cat.attachedSprite=target;target.field5f=1;

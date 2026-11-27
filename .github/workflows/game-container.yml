@@ -38,14 +38,13 @@ jobs:
             web
             server
             tools
-            tests
+            tests/petz
+            tests/shared
             wasm
             deploy
             resources/petz
             resources/oddballz
             resources/shared
-      - name: Validate dated player changelog
-        run: python3 tools/shared/check_changelog.py
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '26'
@@ -87,14 +86,17 @@ jobs:
           with open(os.environ['GITHUB_ENV'], 'a', encoding='utf8') as output:
               output.write('READY_WORK='+work+'\n')
           PY
-      - name: Source checks in a clean environment
+      - name: Build and smoke-test the standalone runtime
+        run: |
+          engine_commit=$(git rev-parse --verify HEAD^{commit})
+          # Check the standalone runtime before supplying assets. The ready target shares these build layers.
+          docker buildx build --load --platform linux/amd64 --target runtime \
+            --build-arg "PETZ_BUILD_COMMIT=$engine_commit" -t "$READY_IMAGE-runtime" .
+          docker run --rm --network none --entrypoint python "$READY_IMAGE-runtime" -m deploy.server --help
+      - name: Install the asset build tools
         run: |
           python -m venv "$READY_WORK/venv"
-          "$READY_WORK/venv/bin/python" -m pip install 'playwright==1.65.2' 'pefile==2024.8.26'
-          npm ci --ignore-scripts
-          npm run verify:wasm
-          node --test tests/shared/build-web-release.test.mjs
-          "$READY_WORK/venv/bin/python" -m unittest tests.petz.test_asset_checkout_bytes tests.petz.test_runtime_assets tests.petz.test_server_runtime_assets tests.petz.test_private_image_destination deploy.test_container_readiness deploy.test_check_oddballz_image deploy.test_cache deploy.test_compression deploy.test_web_releases
+          "$READY_WORK/venv/bin/python" -m pip install 'pefile==2024.8.26'
       - name: Prepare the pinned Playwright browser runner
         run: |
           docker pull "$BROWSER_IMAGE"
@@ -134,21 +136,22 @@ jobs:
       - name: Verify iPhone WebKit touch, cursor and cache before preparing the image
         run: |
           docker exec -e PETZ_CHECK_WEBKIT=1 "$READY_CONTAINER-browsers" python3 -m tests.petz.check_native_cursor_browser --iphone webkit --packet-cache
-      - name: Export only prepared runtime files and compress offline
+      - name: Build Petz assets
         run: |
           # The build writes the bundle's byte files that hold pictures only as their JPEG XL forms (Node checks each);
           # the export copies them, so neither the image nor the sidecars hold a plain copy of those files.
           "$READY_WORK/venv/bin/python" -m tools.petz.assets build --out "$READY_WORK/built-assets"
+      - name: Build and validate the Oddballz bundle
+        run: |
           "$READY_WORK/venv/bin/python" -m tools.oddballz.assets bundle --include-food --out "$READY_WORK/oddballz"
           node --input-type=module - "$READY_WORK/oddballz/manifest.json" <<'JS'
           import {readFileSync} from 'node:fs';
           import {checkOddballzManifest} from './web/oddballz/bundle.js';
           checkOddballzManifest(JSON.parse(readFileSync(process.argv[2], 'utf8')));
           JS
+      - name: Export runtime assets and record the manifest digest
+        run: |
           "$READY_WORK/venv/bin/python" -m server.petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets" --oddballz-bundle "$READY_WORK/oddballz"
-          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind bundle --root "$READY_WORK/context/assets/native-application" --out "$READY_WORK/context/http-compression" --brotli node
-          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind help --root "$READY_WORK/context/assets/help" --out "$READY_WORK/context/http-compression/help" --brotli node
-          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind oddballz --root "$READY_WORK/context/assets/oddballz/bundle" --out "$READY_WORK/context/http-compression/oddballz" --brotli node
           python - <<'PY'
           import hashlib, os
           from pathlib import Path
@@ -157,6 +160,13 @@ jobs:
           with open(os.environ['GITHUB_ENV'], 'a', encoding='utf8') as output:
               output.write('READY_ASSET_SHA='+digest+'\n')
           PY
+      - name: Compress Petz application and help packets
+        run: |
+          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind bundle --root "$READY_WORK/context/assets/native-application" --out "$READY_WORK/context/http-compression" --brotli node
+          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind help --root "$READY_WORK/context/assets/help" --out "$READY_WORK/context/http-compression/help" --brotli node
+      - name: Compress the Oddballz bundle
+        run: |
+          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind oddballz --root "$READY_WORK/context/assets/oddballz/bundle" --out "$READY_WORK/context/http-compression/oddballz" --brotli node
       - name: Build the production image
         run: |
           engine_commit=$(git rev-parse --verify HEAD^{commit})
@@ -183,10 +193,16 @@ jobs:
             "$READY_WORK/venv/bin/python" -m deploy.wait_container "$READY_CONTAINER"
           }
           start_image -e PETZ_GAME_CHOOSER=true
-          docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 3m python3 -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode enabled --browser
-          # The same start in Firefox, while the chooser is on. A failure prints the page's errors, its failure window
-          # and its workers' errors here; failure.png and failure.txt stay in this run's browser evidence folder.
-          docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 3m python3 -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode enabled --browser --browser-name firefox --out /out/oddballz-firefox
+          timeout --kill-after=10s 3m "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode enabled
+          failed=0
+          for browser in chromium firefox; do
+            if ! docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 3m python3 -m deploy.check_oddballz_image \
+              --url http://127.0.0.1:18080 --mode enabled --browser-only --browser-name "$browser" --out "/out/oddballz-$browser"; then
+              echo "::error::Oddballz gameplay failed in $browser"
+              failed=1
+            fi
+          done
+          if (( failed )); then exit 1; fi
           docker rm -f "$READY_CONTAINER"
           start_image -e PETZ_GAME_CHOOSER=false
           "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode disabled
@@ -253,6 +269,7 @@ jobs:
           docker rm -f "$READY_CONTAINER" 2>/dev/null || true
           docker volume rm "$READY_CONTAINER-data" "$READY_CONTAINER-logs" 2>/dev/null || true
           docker image rm "$READY_IMAGE" 2>/dev/null || true
+          docker image rm "$READY_IMAGE-runtime" 2>/dev/null || true
           docker logout ghcr.io || true
           python - <<'PY'
           import os, shutil

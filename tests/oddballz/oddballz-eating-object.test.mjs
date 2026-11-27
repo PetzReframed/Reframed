@@ -54,9 +54,10 @@ test('EatingObject script cues swallow a loose toy or empty the tube before reco
  }
 });
 
-test('Atomic Ball swallow cues leave the ball with its current carrier or stomach owner',()=>{
+for(const [type,title] of [[19,'Atomic Ball swallow cues leave the ball with its current carrier or stomach owner'],
+ [18,'Gravitron swallow cues leave the magnet with its current carrier or stomach owner']])test(title,()=>{
  for(const swallowed of [false,true]){
-  const f=fixture(19),ball=f.owners[19],current={attachedType:swallowed?0:19,attachedSprite:swallowed?null:ball};
+  const f=fixture(type),ball=f.owners[type],current={attachedType:swallowed?0:type,attachedSprite:swallowed?null:ball};
   f.cat.attachedType=0;f.w.units=[{cat:current},f.w];
   ball.holder=swallowed?current:null;ball.field5f=Number(!swallowed);ball.shown=Number(!swallowed);
   const before=[ball.holder,ball.field5f,ball.shown];
@@ -72,18 +73,19 @@ test('Atomic Ball swallow cues leave the ball with its current carrier or stomac
  }
 });
 
-test('each Cat swallows its attached Atomic Ball copy before a new lookup could choose the other ball',()=>{
- const first=fixture(19),second=fixture(19),units=[first.w,second.w];
- const firstBall=first.owners[19],secondBall=second.owners[19];
+for(const [type,event,title] of [[19,106,'each Cat swallows its attached Atomic Ball copy before a new lookup could choose the other ball'],
+ [18,83,'each Cat swallows its attached Gravitron copy before a new lookup could choose the other magnet']])test(title,()=>{
+ const first=fixture(type),second=fixture(type),units=[first.w,second.w];
+ const firstBall=first.owners[type],secondBall=second.owners[type];
  for(const [f,ball,other] of [[first,firstBall,secondBall],[second,secondBall,firstBall]]){
-  f.cat.attachedType=19;f.cat.attachedSprite=ball;ball.field5f=1;f.w.units=units;
-  f.w.resolveSprite=type=>type===8?f.cat:type===19?(f.cat.attachedSprite??other):f.owners[type];
+  f.cat.attachedType=type;f.cat.attachedSprite=ball;ball.field5f=1;f.w.units=units;
+  f.w.resolveSprite=id=>id===8?f.cat:id===type?(f.cat.attachedSprite??other):f.owners[id];
  }
  for(const f of [first,second]){
   f.draws.push(20,20,20);
   pushOddballzScript(f.sprite,[OP.cueCode,0,OP.cueCode,4,31,32],f.body);f.step();
   assert.equal(f.cat.attachedType,0);
-  assert.deepEqual(f.changes,[['event',106],['record',106,-1]]);
+  assert.deepEqual(f.changes,[['event',event],['record',event,-1]]);
  }
  assert.deepEqual([firstBall.holder===first.cat,secondBall.holder===second.cat,firstBall.shown,secondBall.shown],[true,true,0,0]);
 });

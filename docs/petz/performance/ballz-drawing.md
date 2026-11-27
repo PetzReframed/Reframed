@@ -21,6 +21,14 @@ differential harnesses are not tracked unless a test file is named; the checks a
 
 ## Ballz drawing spans
 
+The private draw-order inverse map records the lowest and highest DWORD it writes, including
+eye and foot exchanges. Before a later draw reuses the map, a 67-ball pose clears 268 bytes
+instead of all 2,088 bytes of the native stack. A single entry at either end of the stack
+clears four bytes. These are byte counts. The cost of tracking the bounds and the resulting
+frame-time change have not been measured.
+
+When shading is disabled, the draw-order pass reads the private base-ball count once to skip directly to the extras. Each extra still reads the current count and its active cell. A 67-base-ball fixture with two extras counts 70 reads of the count DWORD across the checked pass and four on private native storage, including the initial read that determines the total. Shared storage and delegated count accessors retain per-ball reads. This is an operation count. Its effect on browser frame time has not been measured.
+
 The draw-order pass checks the sort buffer and both shading buffers directly for overlap with the depth source. This removes the temporary arrays used to pass and iterate over those buffers, and each pass reuses the depth field name. Checked and optimized sorts are compared on generated depths, ties, shading boundaries and failing reads. Browser frame time for this change remains unmeasured.
 
 The circle and line primitives of Ballz drawing validate their storage once per call and then read and write its
@@ -220,6 +228,46 @@ about 26 ms (44 − 3*d*). At 40 FPS it needs about 32 ms.
 
 ## Bookkeeping around each primitive
 
+Solid, non-grey BGR spans of at least 64 pixels on private storage now seed four pixels and
+double the completed prefix until the span is filled. For a 256-pixel span this takes three
+DWORD stores and six overlap-safe bulk copies, replacing 192 individual DWORD stores. Both
+paths write the same 768 destination bytes. The authored fixture verifies unaligned subviews,
+untouched neighbors and the number of bulk copies on both sides of the threshold. The profile
+includes circle and line rasterization but does not isolate long solid spans or their timing.
+
+For indexed textures, a line or circle span of at least 16 pixels can read four texture indices
+together, apply the pen's selective or full palette shift, and expand their four palette entries into
+three packed BGR DWORDs. Four pixels take one texture load, four palette loads and three output
+stores, down from four, twelve and twelve. The final one to three pixels retain byte writes. An authored
+fixture checks the exact read and store counts, unaligned destinations and nonzero fourth palette
+bytes. These counts apply to qualifying spans; the profile's roughly 50 textured lines per cat-pair
+draw does not identify their span lengths or shifts. The frame-time change has not been measured.
+
+Four equal texture indices now need one palette load instead of four. In a read-only scan of the
+original 8-bit bitmaps, 1,699 of 2,314 complete four-pixel groups in COTTON and 181 of 256 in
+COTTONWHITE contained a single index. The count starts at the left of each bitmap row and excludes
+padding and incomplete groups. Actual drawing can start at another column. The authored fixture
+checks mixed groups, selective recolouring, transparency, palette changes and untouched output
+bytes. It counts palette reads separately from timing.
+
+The same scan found 1,435 groups in COTTON and 118 in COTTONWHITE identical to the immediately
+preceding group in the same row. A packed span now retains its last opaque group as three BGR words.
+Repeated patterns reuse those words without another palette lookup. In the authored eight-group
+opaque fixture, this cuts palette loads from 26 to 13. Mixed transparent groups still preserve
+individual destination pixels, and each new span reads the current palette.
+
+Long runs can also reuse the BGR bytes already written. In COTTON, 1,574 of those 2,314 four-texel
+groups lie in runs of four or more identical groups, including seven full 26-group runs. After
+writing the first two groups the rasterizer doubles the finished prefix until it fills the run.
+For 104 repeating texels this takes six DWORD stores and four bulk copies in place of 78 DWORD
+stores. The fixture checks a mixed-colour pattern, a transparent break, a three-pixel tail and
+the untouched bytes on both sides. Actual span lengths and frame-time impact remain unmeasured.
+
+Mixed groups and short runs skip the additional buffer and bounds checks for bulk copying. The
+rasterizer performs them once when a third identical group actually needs them. With the DataViews
+already established, a 32-texel mixed span and an eight-texel repeated span each read the backing
+buffer properties six times instead of ten. A 32-texel repeated span reads them nine times.
+
 The checked PaintBall path constructs its renderer on first use and reuses the circle and texture recoloring services across markings. Each draw still reads the current renderer override. Comparisons cover front-facing and hidden paint rows in shared and private storage, plus installing and removing an override between draws. The allocation reduction has no browser timing measurement yet.
 
 The fallback byte reader for thin and thick circles passes the drawing context and storage directly. This removes one temporary function per checked byte-storage lookup. Its effect on frame time has not been measured.
@@ -395,6 +443,35 @@ writes and token lookups.
 
 ## Pen rotations and literal runs
 
+Indexed sprite literals (mode 1) now use the texture rasterizer's packed palette expansion when the
+full run is in bounds and its inputs are private and disjoint from the destination. The first
+pixel still performs the live palette lookup before later encoded indices are consumed. In the
+authored 130-run fixture, 4,156 of 4,160 pixels use 1,039 packed index loads and 3,117 BGR stores.
+The four scalar pixels preserve the first lookup and the first run's tail. The fixture changes
+the next index during that lookup and compares every output byte with checked decoding. The
+3.5% profile share covers all texture sprite blits; mode-1 frequency and timing were not isolated.
+
+Translucent mode-3 runs also combine four independent byte channels per DWORD while retaining the
+original integer one-third and two-thirds weights. A complete 17-pixel run now takes 15 source reads,
+15 destination reads, and 15 stores instead of 51 each. The authored fixture alternates both weights,
+compares every output byte, and cuts the final run one byte short to check its committed prefix.
+Shared or overlapping buffers and incomplete runs keep the ordered byte path. The specific share of
+translucent runs in the recorded sprite blit cost has not been measured.
+
+Mode-4 indexed literals can pack opaque groups even when the run also contains transparent index
+253. A group of four transparent pixels consumes one input DWORD and makes no stores. Mixed groups
+write just the visible pixels. The authored fixture's 128 mixed 32-pixel runs use 1,024 index loads
+instead of 4,096. Its six opaque groups per run use 18 packed stores instead of 72 byte stores.
+An initial transparent run keeps the palette callback deferred until the first visible pixel.
+The fixture changes the next run inside that callback and compares the full result to checked drawing.
+Elapsed-time impact has not been measured.
+
+Short literal BGR copies of 12 through 48 disjoint private bytes now transfer complete DWORDs and
+then the remaining bytes. An authored 16-pixel sprite run uses twelve loads and twelve stores
+instead of 48 of each. The fixture tests all four tail lengths, unaligned starts and complete output
+bytes, including untouched padding. Smaller runs retain byte copies, and longer runs retain their
+bulk transfer. There is no isolated timing for these short runs.
+
 What an update allocates and which of it outlives the scavenges, and two changes that cut allocations without
 changing a drawn pixel. Measured in Node with one built male cat in the Family Room; another program
 kept the machine 80 to 100% busy through every run, so the comparisons interleave the two sides and take each
@@ -438,7 +515,7 @@ at this load cannot resolve a saving of a few percent of a draw. The checks are 
 
 ## Why a pig family gets no in-between poses
 
-At every publication the frame producer (`web/petz/browser-frame-producer.js`, `plan`) turns pose capture on only
+For poses drawn on the game's thread, the frame producer (`web/petz/browser-frame-producer.js`, `plan`) turns pose capture on only
 when its budget holds the in-between renders of one pet: budget = 50 ms (divided by the Game Speed) − *busy* −
 6 ms, where *busy* is the time since its 2 ms idle timer last ran, that is the update just made with its drawing;
 the renders are the in-between phases (two at 60 FPS, one at 40) times `drawCost`, the recent cost of one pet's
@@ -470,6 +547,18 @@ in the worker, within the sessions' noise) and do not reach it. Lines, the large
 changed: their cost is spread over the steps each line takes in the original's routines (its automatic frames, the
 texture lock and unlock, the scanlines, the row fills), none above about 12% of a line in the profile.
 
+The live pose worker has a different admission rule. The producer subtracts measured capture
+cost from the update interval's remaining time, crediting capture time already spent. Capture
+starts with at least 3 ms left and stays on with at least 1 ms. The roughly 34 ms local-drawing
+estimate above therefore cannot establish which stage limits the current worker.
+
+An uninstrumented Nursery session with the sow and three piglets reached 19.86 native updates
+and 57.77 presented frames per second at the 60 FPS setting. The severe reported slowdown still
+lacks a reproducible workload. A larger rendering change needs evidence from the affected
+workload: resident-pet cadence to identify the slowdown and a verified mother/piglet replay to
+isolate draw cost. The two measurements are separate because collecting the native pixel
+checkpoints changes the timing. [Pig performance diagnostics](../testing/performance-drawing.md#pig-performance-diagnostics)
+
 ## Frame publication kernels
 
 The [Ballz kernel](#ballz-drawing-kernel)'s pattern (validate once per routine, then work on typed arrays, with the
@@ -488,6 +577,25 @@ updates, CPU profile of the worker target, machine load about 70%. Shares are of
 
 The storage layer (`native-runtime-memory.js` and `native-actor-storage.js`) is 35% of self time, and no caller of
 it has more than 1.1%.
+
+The JavaScript display `stretchBlt` fallback now reads each private BGR row of at least eight pixels
+using overlapping big-endian DWORDs. A shift discards the next pixel's blue byte. The last pixel
+uses three individual reads, keeping every read within the clipped row. A 1,024-pixel row needs
+1,026 source loads instead of 3,072. The authored test checks RGBA bytes and observed reads for
+clipped top-down and bottom-up DIBs. The 2.4% display share above covers all display copies.
+The fallback's share and its frame-time change have not been timed separately.
+
+The indexed gameplay primary also uses packed palette expansion when blitting into its 24-bit
+secondary. In the authored 1,024×768 surface fixture, the 64×4 dirty rectangle now uses 64 input
+index loads and 192 BGR stores, down from 256 and 768, plus one palette word per pixel instead of
+three channel reads. The check verifies every converted pixel and the surrounding margin. Timing
+for this specific conversion is unmeasured.
+
+Full-width SRCCOPY moves within the same tightly packed DIB use a single overlap-safe byte copy
+across the clipped rows. The authored test moves seven rows in one call instead of seven and compares
+the whole bitmap with a snapshot for both move directions, both DIB orientations, and indexed and
+24-bit pixels. Padded and partial rows still copy individually. Gameplay frequency and elapsed-time
+savings for this case have not been measured.
 
 **Changes kept.**
 
@@ -621,9 +729,17 @@ filmstrip's sprite list twice for the same frame (once for its bounds, once for 
   state. draw passes the selection that its bounds made to the blit's tail (`drawClipped`)
   when the owner is the same, the frame is not negative and no world call ran in between. `select` would read the
   same values again.
-- `native-adoption-door-drawing.js`: the pet-table test compares the three addresses directly instead of building
-  an array on each call. The Door's own cost is otherwise its two texture draws (above) and the frame-output
-  enumerate.
+- The sprite blit now invokes the pixel decoder directly with the current surface services. It constructs
+  the five scalar run helpers only when the kernel declines a supported mode. Across eight kernel-handled
+  Case slices, this removes eight per-blit wrapper objects and 48 JavaScript function constructions
+  from the source path. The checked decoder still handles aliased buffers and reports the same partial
+  writes on malformed data. The counts concern setup work; no new whole-frame timing was taken.
+- `native-adoption-door-drawing.js`: the pet-table test compares the three addresses directly. The Door
+  creates its scene enumeration services only after its drawing flag is set. Twenty disabled paints still
+  allocate and release twenty one-byte native vectors, while creating zero query adapters instead of twenty.
+  An enabled Door sends its base filmstrip straight to the shared Alpo sprite routine, and the lock overlay
+  reads the signed frame from the actor's reusable byte view. The earlier 0.2–0.35 ms range is for the
+  entire Door draw. These changes have no new whole-draw timing.
 - `native-pet-social-objects.js`: for the adjective predicate table, the social query's routing proxy runs `4ca170`
   itself (the same reads of the filter, in the same order, and the same calls and results as
   `native-adjective-predicate.js`). Its `+68`/`+18c` actor virtuals call the module's `actorVirtual` directly, not
@@ -675,3 +791,7 @@ Scene, inclusive ms per update:
 - Texture draws: 1.32 → 1.16.
 - Pet social query: 1.72 → 1.40, of which its adjective predicate routing was 0.93 → 0.66.
 - Door draw: 0.26 → 0.24.
+
+### Fuzzy surface lines
+
+The span-backed surface-line path avoids three function allocations per line. Fuzzy lines share a frozen pointer-layout descriptor across draws, so the native record cache can reuse its key. The focused scanline checks passed for row publication, backing changes during fuzz generation, exact raster output and random-number consumption. The allocation reduction is established from the draw path. Its effect on frame time has not been measured.

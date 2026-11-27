@@ -7,6 +7,7 @@ from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from server.petz.assets import AssetError, AssetStore
 from server.petz.import_assets import load_project_assets
@@ -58,7 +59,7 @@ class AuthoredLegacyToyResourceTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(self.image if name == container else b'')
         self.assets = AssetStore(root)
-        self.path = root / 'Resource' / container
+        self.path = (root / 'Resource' / container).resolve()
 
     def packet(self, inventory=None, **limits):
         return native_fixed_resource_packet(self.assets, self.inventory if inventory is None else inventory,
@@ -67,9 +68,13 @@ class AuthoredLegacyToyResourceTests(unittest.TestCase):
     def test_packet_keeps_original_pair_and_exports_exact_sprite(self):
         resources = [{**row, 'encoded': base64.b64encode(data).decode('ascii')}
                      for row, data in zip(self.inventory[0]['resources'], self.expected_bytes, strict=True)]
-        packet = self.packet()
+        pe = self.assets.pe(self.path)
+        with patch.object(pe, 'resources', iter(pe.resources)):
+            packet = self.packet()
         self.assertEqual(packet, {'version': 1, 'scope': 'legacy-toy-fixture',
                                   'modules': [{**self.inventory[0], 'resources': resources}]})
+        browser_fixture = Path(__file__).parent / 'fixtures' / 'authored-legacy-drop-packet.json'
+        self.assertEqual(packet, json.loads(browser_fixture.read_text(encoding='utf-8')))
         result = base64.b64decode(packet['modules'][0]['resources'][0]['encoded'], validate=True)
         self.assertEqual(decode_ui_sprite(result), {'DropA': [
             {'left': -2, 'top': 3, 'width': 3, 'height': 2, 'indices': [3, 4, 5, 1, None, 2]},
@@ -77,6 +82,11 @@ class AuthoredLegacyToyResourceTests(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), self.image)
 
     def test_packet_checks_conversion_source_language_and_provenance(self):
+        pe = self.assets.pe(self.path)
+        source = next(row for row in pe.resources if row.kind == 'FLH')
+        with patch.object(pe, 'resources', [*pe.resources, source]):
+            with self.assertRaisesRegex(AssetError, 'conversion requires retained FLH/FLM inventory'):
+                self.packet()
         cases = (
             ('FLM', 'language', '1033', 'conversion requires retained FLH/FLM inventory'),
             ('FLM', 'sha256', '0' * 64, 'conversion source metadata mismatch'),

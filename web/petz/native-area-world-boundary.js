@@ -1,4 +1,5 @@
 import {NATIVE_AREA_TABLES} from './native-area-construction.js';
+import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES,isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
@@ -22,6 +23,7 @@ export function createNativeAreaWorldBoundary(world){
  // rect: the client rectangle with named edges, when the caller has already read it.
  function base(out,rect=client()){out.field0=(rect.left-200)|0;out.field8=(rect.right+200)|0;out.field4=(rect.top-200)|0;out.fieldc=(rect.bottom+200)|0;return out;}
  function invoke(area,table,out,rect){
+  if((table===NATIVE_SPECIAL_AREA_TABLES.screenSaver||table===NATIVE_SPECIAL_AREA_TABLES.transitory))return base(out,rect);
   if(isNativeWildWestAreaTable(table))return createNativeWildWestAreaLifecycle(world).boundary(area,out,rect);
   if(isNativeAdoptionAreaTable(table)||isNativeEditorAreaTable(table)||nativeSceneExtendsWorldTop(table)){base(out,rect);out.field4=(out.field4-1000)|0;return out;}
   if(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib||table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))return base(out,rect);

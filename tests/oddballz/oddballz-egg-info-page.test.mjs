@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {bindOddballzCreatureProfiles,bindOddballzMenubar,oddballzMenuOpen} from '../../web/oddballz/app.js';
+import {bindOddballzCameraKey,bindOddballzCreatureProfiles,bindOddballzMenubar,oddballzMenuOpen} from '../../web/oddballz/app.js';
 import {menuElement,menuDocument} from './oddballz-menubar-fixture.mjs';
 import {openOddballzStorage} from '../../web/oddballz/storage.js';
 import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
@@ -327,6 +327,21 @@ function fixture({view,createBook}={}){
  return{world,doc,dialog,form,get,nodes,pending,dispatch,helpMenu};
 }
 
+test('a player who returns to the playpen while Egg Info loads keeps the Space camera shortcut',async()=>{
+ const {doc,world,dialog,get,nodes,pending,dispatch}=fixture();
+ const canvas=nodes.get('oddballz-playpen'),photos=[];
+ const query=doc.querySelector;doc.querySelector=selector=>selector===':modal'?null:query(selector);
+ world.event=id=>photos.push(id);
+ const camera=bindOddballzCameraKey(doc,canvas,world,()=>photos.push('photo'));
+ dispatch();assert.equal(doc.activeElement,get('cancel'));
+ canvas.dispatchEvent(new Event('mousedown'));assert.equal(doc.activeElement,canvas);
+ pending[0].resolve(info);await Promise.resolve();
+ assert.equal(get('description').textContent,'HK info');assert.equal(doc.activeElement,canvas);
+ const space=Object.assign(new Event('keydown',{cancelable:true}),{key:' '});
+ Object.defineProperty(space,'target',{value:doc.activeElement});doc.dispatchEvent(space);camera();
+ assert.deepEqual(photos,['photo',9]);assert.equal(dialog.open,true);
+});
+
 test('Egg Info claims the shelf command once, snapshots the out egg and navigates the modal with real session pages',async()=>{
  const {doc,world,dialog,form,get,nodes,pending,dispatch}=fixture();
  assert.ok(dispatch());assert.equal(world.shell.field4,0);assert.equal(dialog.open,true);
@@ -340,6 +355,20 @@ test('Egg Info claims the shelf command once, snapshots the out egg and navigate
  const submit=new Event('submit',{cancelable:true});form.dispatchEvent(submit);
  assert.ok(submit.defaultPrevented);assert.equal(dispatch(),false);assert.equal(dialog.open,false);
  assert.equal(doc.activeElement,nodes.get('oddballz-playpen'));
+});
+
+test('Egg Info shows each egg’s own age after another hatches while the book stays open',async()=>{
+ const {world,get,pending,dispatch}=fixture();
+ const grinnz={...info.entries[0],slot:2,name:'Grinnz',code:'GZ'};
+ world.crate.eggs.push(grinnz);
+ const strings=new Map([...info.strings,[7100,'Egg'],[7102,'Baby'],[7103,'Young Adult']]);
+ dispatch();pending[0].resolve({...info,strings,entries:[...info.entries,grinnz]});await Promise.resolve();
+ assert.equal(get('age').textContent,'Just Hatched');
+ // Honker has returned and checkpointed its age. The same Cat sprite now belongs to Grinnz.
+ world.scene.creatureProfiles.integers.set('1/0/20',7);
+ world.crate.out.splice(0,1,{tray:1,slot:1});world.cat.sliders[14]={value:35};
+ get('next').click();assert.deepEqual([get('breed').textContent,get('age').textContent],['Grinnz','Young Adult']);
+ get('prev').click();assert.deepEqual([get('breed').textContent,get('age').textContent],['Honker','Baby']);
 });
 
 test('Egg Info cycles species portraits on delivered ticks and discards stale frames on navigation, hide and close',async()=>{

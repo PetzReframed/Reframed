@@ -335,9 +335,12 @@ export function oddballzEggSoundModule(bundle,code){
 }
 export async function loadOddballzCatSoundTables(bundle){
  const {hatchable,files}=bundle.manifest;
- if(!Object.keys(files).some(key=>key.startsWith('cat-sounds/'))&&!Object.hasOwn(files,'sounds/CAMOFLG1')&&!Object.hasOwn(files,'sounds/DY_DROP2'))return null;
- const codes=new Set(hatchable.map(egg=>egg.code));
- for(const key of Object.keys(files))if(/^cat-sounds\/[A-Z]{2}$/.test(key))codes.add(key.slice(11));
+ const compactForms=!bundle.manifest.stageContents&&Object.hasOwn(files,'transforms/names/576');
+ const compactFlavorizer=!bundle.manifest.stageContents&&Object.hasOwn(files,'sounds/DY_PICK1');
+ const codes=new Set(Object.keys(files).filter(key=>/^cat-sounds\/[A-Z]{2}$/.test(key)).map(key=>key.slice(11)));
+ // DY_DROP2 serves both ODDSND and the egg's own table. The compact Flavorizer can supply it by itself.
+ if(!compactForms&&!codes.size&&!Object.hasOwn(files,'sounds/CAMOFLG1')&&(compactFlavorizer||!Object.hasOwn(files,'sounds/DY_DROP2')))return null;
+ if(!compactForms&&!compactFlavorizer)for(const egg of hatchable)codes.add(egg.code);
  return new Map(await Promise.all([...codes].map(async code=>{
   const name=code+'_SND',bytes=await namedResource(bundle,'cat-sounds/'+code,'TXT',name,'text/'+name+'.txt',oddballzEggSoundModule(bundle,code));
   const lower=code.toLowerCase();
@@ -350,7 +353,6 @@ export async function loadOddballzTextTips(bundle){
  return loadProgramStrings(bundle,'tips',Array.from({length:7},(_,i)=>564+i),'TextTips');
 }
 export async function loadOddballzPopupStrings(bundle){
- if(bundle.manifest.stageContents!==1)return null;
  const popup=await loadProgramStrings(bundle,'popup/strings',[583,588,589],'Popup Help');
  if(!popup)return null;
  const shared=await loadProgramStrings(bundle,'egg-info/strings',[582],'Popup Help');
@@ -675,31 +677,35 @@ export async function loadOddballzShelfResources(bundle,playpen=null){
  const files=bundle.manifest.files;
  for(const [owner,stem] of [['lollipop','LOLP'],['snow','SNOW']]){
   if(!Object.keys(files).some(key=>key.startsWith(owner+'/')))continue;
-  const read=(key,type,name,path,padded=false)=>namedResource(bundle,owner+'/'+key,type,name,path,'common/retail',padded);
-  const [lnz,bhd,scripts,...parts]=await Promise.all([
-   read('model','LNZ',stem,'lnz/'+stem+'.lnz',true),read('header','BHD',stem,'animations/'+stem+'.bhd'),
-   read('scripts','SCP',stem,'scripts/'+stem+'.scp'),...[0,1].map(n=>read('animation'+n,'BDT',stem+n,'animations/'+stem+n+'.bdt'))
-  ]);
-  const header=readOddballzBallzHeader(bhd);
-  if(header.animations.length!==parts.length)throw Error('The '+stem+' animations do not match their header.');
-  const model=readOddballzLnzModel(lnz);
-  const names=model.textureList.map(entry=>entry.name.split('\\').pop().replace(/\.bmp$/i,'').toUpperCase());
-  const stems=[...new Set(names.filter(Boolean))];
-  const pictures=new Map();
-  if(stems.length){
-   const rgb=playpen?.rgb??readOddballzPalette(await bundle.file('palette'));
-   const colours=playpen?.colours??oddballzColourLookup(rgb);
-   for(const name of stems){
-    const bytes=await bundle.file('textures/'+name+'.bmp');
-    pictures.set(name,readOddballzTexture(bytes,rgb,colours));
-   }
-  }
-  resources[owner]={model,header,scripts,textures:n=>pictures.get(names[n]),animations(n){
-   if(!Number.isInteger(n)||n<0||n>=parts.length)throw Error('The '+stem+' header has no animation '+n+'.');
-   return parts[n];
-  }};
+  resources[owner]=await loadShelfModel(bundle,playpen,owner,stem);
  }
  return resources;
+}
+
+async function loadShelfModel(bundle,playpen,owner,stem){
+ const read=(key,type,name,path,padded=false)=>namedResource(bundle,owner+'/'+key,type,name,path,'common/retail',padded);
+ const [lnz,bhd,scripts,...parts]=await Promise.all([
+  read('model','LNZ',stem,'lnz/'+stem+'.lnz',true),read('header','BHD',stem,'animations/'+stem+'.bhd'),
+  read('scripts','SCP',stem,'scripts/'+stem+'.scp'),...[0,1].map(n=>read('animation'+n,'BDT',stem+n,'animations/'+stem+n+'.bdt'))
+ ]);
+ const header=readOddballzBallzHeader(bhd);
+ if(header.animations.length!==parts.length)throw Error('The '+stem+' animations do not match their header.');
+ const model=readOddballzLnzModel(lnz);
+ const names=model.textureList.map(entry=>entry.name.split('\\').pop().replace(/\.bmp$/i,'').toUpperCase());
+ const stems=[...new Set(names.filter(Boolean))];
+ const pictures=new Map();
+ if(stems.length){
+  const rgb=playpen?.rgb??readOddballzPalette(await bundle.file('palette'));
+  const colours=playpen?.colours??oddballzColourLookup(rgb);
+  for(const name of stems){
+   const bytes=await bundle.file('textures/'+name+'.bmp');
+   pictures.set(name,readOddballzTexture(bytes,rgb,colours));
+  }
+ }
+ return {model,header,scripts,textures:n=>pictures.get(names[n]),animations(n){
+  if(!Number.isInteger(n)||n<0||n>=parts.length)throw Error('The '+stem+' header has no animation '+n+'.');
+  return parts[n];
+ }};
 }
 // What the playpen of a first start is drawn from (playpen.js drawOddballzPlaypen): the palette and its look-up, the
 // shelf, the eggs with their filmstrips, and the background's tile: frame 0 of PLAY (the background named "Logo", the
@@ -724,10 +730,16 @@ export async function loadOddballzPlaypen(bundle,{background=null}={}){
   return request;
  }
  const funnel=bundle.manifest.files?.['filmstrips/FUNL.flh']?bundle.filmstrip('filmstrips/FUNL'):null;
- const [selected,shelf,funnelStrip,...strips]=await Promise.all([
+ const hasCompactAtom=!bundle.manifest.stageContents&&bundle.manifest.files?.['filmstrips/MOLE.flh']&&bundle.manifest.files?.['filmstrips/QURK.flh'];
+ const hasCompactRay=!bundle.manifest.stageContents&&bundle.manifest.files?.['filmstrips/RBUL.flh']&&bundle.manifest.files?.['filmstrips/RGUN.flh'];
+ const hasCompactSnow=!bundle.manifest.stageContents&&bundle.manifest.hatchable?.length&&bundle.manifest.files?.['snow/model']&&bundle.manifest.files?.['filmstrips/FIRE.flh'];
+ const compactLollipop=!bundle.manifest.stageContents&&bundle.manifest.hatchable?.length&&bundle.manifest.files?.['lollipop/model']
+  ?loadShelfModel(bundle,{rgb,colours},'lollipop','LOLP'):null;
+ const compactStrip=key=>!bundle.manifest.stageContents&&bundle.manifest.files?.[key+'.flh']?bundle.filmstrip(key):null;
+ const [selected,shelf,funnelStrip,flavorStrip,dropperStrip,ballStrip,magnetStrip,windStrip,jackStrip,foodStrip,rayStrip,bulletStrip,lollipop,fireStrip,snow,moleculeStrip,quarkStrip,...strips]=await Promise.all([
   loadBackground(name),
-  bundle.filmstrip('filmstrips/SHLF'),funnel,...bundle.manifest.eggs.map(egg=>bundle.filmstrip('eggs/'+egg.code))]);
- return{rgb,colours,tile:selected.tile,shelf,funnel:funnelStrip,background:name,backgroundNames:[...playpens,'Logo'],loadBackground,eggs:bundle.manifest.eggs.map((egg,i)=>({...egg,filmstrip:strips[i]}))};
+  bundle.filmstrip('filmstrips/SHLF'),funnel,compactStrip('filmstrips/VIEW'),compactStrip('filmstrips/DROP'),compactStrip('filmstrips/BALL'),compactStrip('filmstrips/MAGN'),compactStrip('filmstrips/WIND'),compactStrip('filmstrips/JACK'),compactStrip('filmstrips/FOOD'),hasCompactRay?compactStrip('filmstrips/RGUN'):null,hasCompactRay?compactStrip('filmstrips/RBUL'):null,compactLollipop,hasCompactSnow?compactStrip('filmstrips/FIRE'):null,hasCompactSnow?loadShelfModel(bundle,{rgb,colours},'snow','SNOW'):null,hasCompactAtom?compactStrip('filmstrips/MOLE'):null,hasCompactAtom?compactStrip('filmstrips/QURK'):null,...bundle.manifest.eggs.map(egg=>bundle.filmstrip('eggs/'+egg.code))]);
+ return{rgb,colours,tile:selected.tile,shelf,funnel:funnelStrip,flavorStrip,dropperStrip,ballStrip,magnetStrip,windStrip,jackStrip,foodStrip,rayStrip,bulletStrip,lollipop,fireStrip,snow,moleculeStrip,quarkStrip,background:name,backgroundNames:[...playpens,'Logo'],loadBackground,eggs:bundle.manifest.eggs.map((egg,i)=>({...egg,filmstrip:strips[i]}))};
 }
 // Packed resources share one download. Check their individual records before exposing any of them.
 const animationMismatch=i=>`The Oddballz bundle's animation ${i} is not the resource its manifest names.`;

@@ -11,12 +11,17 @@ document.documentElement.lang=i18n.locale;
 const bootStatus=document.getElementById('bootstrap-status');
 bootStatus.textContent=i18n.t('progress.bootstrapSettings');
 try{
+ const saver=window.__REFRAMED_PETZ_SAVER_WINDOW__===true?await import('./desktop-screen-saver-page.js'):null;
+ if(!saver||await saver.startDesktopScreenSaver(window,document)==='showcase'){
  // An Intro page's JPEG XL picture is decoded once the page is up, not before it starts (browser-intro-pages.js), and
  // not at all when the start skips the Intro pages.
  const later=[],[uiConfiguration,helpMenu,introPages]=await Promise.all([loadUiConfiguration(),loadBrowserHelpMenu(),loadIntroPages(undefined,undefined,undefined,{later:work=>later.push(work)})]);
  bootStatus.textContent=i18n.t('progress.bootstrapInterface');
  const {mountNativeApplicationPage}=await import('./native-application-page.js');
- applicationSession=mountNativeApplicationPage(document.body,{i18n,language,uiConfiguration:{...uiConfiguration,introPages},helpMenu,introPictures:uiConfiguration.skipPregame===true?null:Promise.all(later.map(work=>work()))});
+ const configuration={...uiConfiguration,introPages};
+ if(saver){configuration.desktopSaverMode='showcase';configuration.desktopSaverSound=saver.readScreenSaverSettings(languageStorage).sound;}
+ applicationSession=mountNativeApplicationPage(document.body,{i18n,language,uiConfiguration:configuration,helpMenu,introPictures:configuration.skipPregame===true||saver?null:Promise.all(later.map(work=>work()))});
+ }
 }catch(error){
  // The reason follows the message, so a player can pass it on without opening the browser's console.
  bootStatus.textContent=i18n.t('error.bootstrap')+' '+String(error?.message??error);bootStatus.setAttribute('role','alert');

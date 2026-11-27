@@ -26,7 +26,7 @@ function animation(){
  return {header,clip};
 }
 
-function scripts(){
+function scripts(count=1032){
  // Action numbers are the game's. The authored scripts share an idle pose
  // except for the emergence actions, which visibly rise before signalling cue 0.
  const pool=[];
@@ -36,15 +36,19 @@ function scripts(){
   return offset;
  }
  const still=script([0,0,0,0]),emerge=script([0,1,2,op.cueCode,0,2,1,0]);
- const count=1024,prefix=Buffer.from(ODDBALLZ_SCRIPT_TEXT+'\0','ascii'),start=prefix.length;
+ const contact=script([0,op.cueCode,2,1,2,2,2,1,0]);
+ // Continued tickling can play either emotion 46 or 47 (actions 1030 and 1031).
+ const prefix=Buffer.from(ODDBALLZ_SCRIPT_TEXT+'\0','ascii'),start=prefix.length;
  const bytes=Buffer.alloc(start+8+count*16+4+2*pool.length);
  prefix.copy(bytes);
  for(const [i,n] of [2,1,0,count].entries())bytes.writeInt16LE(n,start+i*2);
- const hatching=new Set([720,1008,1010,1020]);
+ // Actions 721 and 1009 use cue zero to form the egg around the creature.
+ const hatching=new Set([720,721,1008,1009,1010,1020]);
  for(let id=0;id<count;id++){
   const at=start+8+16*id;
   for(const [i,n] of [1,1,1,67,0,0].entries())bytes.writeInt16LE(n,at+i*2);
-  bytes.writeUInt32LE(hatching.has(id)?emerge:still,at+12);
+  const motion=[505,610,790].includes(id)?contact:hatching.has(id)?emerge:still;
+  bytes.writeUInt32LE(motion,at+12);
  }
  const end=start+8+16*count;
  bytes.writeUInt32LE(pool.length,end);
@@ -52,7 +56,7 @@ function scripts(){
  return bytes;
 }
 
-export function addAuthoredHatching(add,record,ageModels=false){
+export function addAuthoredHatching(add,record,{forms,ageModels,oddLoveBreedName,sleepSchedule,eggSounds,paintButtons,locopop,snoBlaster}){
  const {header,clip}=animation(),lnz=lines=>Buffer.from(lines.join('\r\n')+'\r\n','ascii');
  const resource=(key,bytes,source)=>add(key,bytes,{resource:record(bytes),...(source&&{source})});
  resource('creature/header',header);
@@ -61,10 +65,28 @@ export function addAuthoredHatching(add,record,ageModels=false){
  // Leaving the four words at their constructor zero would shrink the body to zero.
  resource('creature/master',lnz(['[Default Scales]','100','100','','[MinBallScale]','80','','[MaxBallScale]','125','',
   '[MinMasterScale]','80','','[MaxMasterScale]','125','']));
- const model=['[Breed Name]','Alder','','[Key Balls]','1','0','0','3','-1','-1','-1','3','-1','-1','-1','',
+ const model=['[Breed Name]','Alder','','[Learning Rate]','5','','[Key Balls]','1','0','0','3','-1','-1','-1','3','-1','-1','-1','',
   '[Eyes]','-1 , -1','-1 , -1','','[Ballz Info]',...([111,135,147,159].map(colour=>colour+' , 244 , -1 , 0 , 0 , 0 , 0 , -1')),'',
   '[Omissions]',...Array.from({length:ballCount-4},(_,i)=>String(i+4)),''];
+ if(forms){
+  const form=lnz(['[Default Linez File]','\\ptzfiles\\odd\\master.lnz','',...model.map(row=>row.startsWith('111 ,')?row.replace('111 ,','188 ,'):row)]);
+  resource('transforms/AA/odd/COW',form,{module:'eggs/ALDER/odd',type:'LNZ',name:'COW',path:'lnz/COW.lnz'});
+  model.push('[Farminator Switches]','28 , 28 , 28 , 28 , 28','');
+ }
  const descriptor={code:'AA',name:'Alder',textures:[]};
+ for(const [owner,stem,actions] of [...(locopop?[['lollipop','LOLP',3]]:[]),...(snoBlaster?[['snow','SNOW',4]]:[])]){
+  const toyHeader=Buffer.concat([header,header.subarray(3830)]);
+  toyHeader.writeUInt16LE(2*frameCount,8);toyHeader.writeUInt16LE(2,1428);toyHeader.writeUInt16LE(2*frameCount,1432);
+  const part=(key,bytes,type,name,path)=>resource(owner+'/'+key,bytes,{module:'common/retail',type,name,path});
+  part('model',lnz([...model,'[Default Scales]','100','100','']),'LNZ',stem,'lnz/'+stem+'.lnz');
+  part('header',toyHeader,'BHD',stem,'animations/'+stem+'.bhd');
+  part('scripts',scripts(actions),'SCP',stem,'scripts/'+stem+'.scp');
+  for(const n of [0,1])part('animation'+n,clip,'BDT',stem+n,'animations/'+stem+n+'.bdt');
+ }
+ if(paintButtons)model.push('[Favorite Flavor]','9','','[Poison Flavor]','8','');
+ if(oddLoveBreedName)model.push('[OddLove Breed Name]',oddLoveBreedName,'');
+ if(eggSounds)model.push('[Sounds]','\\PTZFILES\\ODD\\AA\\AA_SND.TXT','');
+ if(sleepSchedule)model.push('[Sleeping Times]','7 , 0 , 0 , 0 , 0 , 0','','[Awake Times]','8 , 0 , 0 , 0 , 0 , 0','');
  if(ageModels){
   const source=name=>({module:'eggs/ALDER/odd',type:'LNZ',name,path:'lnz/'+name+'.lnz'});
   descriptor.littleOne={name:'AA_SMALL.lnz',file:'creatures/AA/little_one'};

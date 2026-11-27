@@ -9,6 +9,7 @@ import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js'
 import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import {createNativeEditorOutline,nativeEditorOutlineKind} from './native-editor-outline.js';
 import {createNativeAreaWorldBoundary} from './native-area-world-boundary.js';
+import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 export {NATIVE_LEDGE_REFERENCE_TABLE} from './native-reference-link.js';
 // Area GetLedgeList4ae420..4ae589, vector children4b1d10/4b1d80,
 // DownloadArea floor4afda0 and bounce4afe40. The world boundary (+f0) is
@@ -63,6 +64,13 @@ export function createNativeAlpoPhysicsArea(world,actorVirtual){
   if(key===0)return get(base,4);return data(base).getUint8(key===8?8:9);
  }
  function invoke(area,table,slot,...args){
+  if(table===NATIVE_SPECIAL_AREA_TABLES.screenSaver||table===NATIVE_SPECIAL_AREA_TABLES.transitory){
+   if(slot===0xb8)return 3;
+   if(slot===0xa4)return actorVirtual(args[0],args[0].execution.field0,0x2c4);
+   if(slot===0xac)return ledges(area,...args);
+   if(slot===0xc0||slot===0xc4||slot===0xd8)return 0;
+   if(slot===0xf0)return createNativeAreaWorldBoundary(world).base(args[0]);
+  }
   if(!(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)))&&!isNativeAdoptionAreaTable(table)&&!isNativeEditorAreaTable(table))return call('invokeNativeAlpoPhysicsAreaVirtual',area,table,slot,...args);
   if(slot===0xa4){if(typeof actorVirtual!=='function')throw Error('Native physics Area requires actor virtual dispatcher.');const actor=args[0];return actorVirtual(actor,actor.execution.field0,0x2c0,0);}
   if(slot===0xac)return ledges(area,...args);

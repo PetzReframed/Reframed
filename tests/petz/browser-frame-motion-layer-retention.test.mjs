@@ -31,7 +31,7 @@ test('static captures clear depth without replacing or filtering their empty lay
  const f=fixture(),item=f.make();let state;
  const set=Map.prototype.set;
  try{
-  Map.prototype.set=function(key,value){if(key===item.handle&&value?.owner instanceof Uint16Array)state=value;return set.call(this,key,value);};
+  Map.prototype.set=function(key,value){if(key===item.handle&&value&&Object.hasOwn(value,'owner'))state=value;return set.call(this,key,value);};
   f.paint(item,0,11);
  }finally{Map.prototype.set=set;}
  const queue=state.layers;let filters=0;
@@ -53,11 +53,27 @@ test('static captures clear depth without replacing or filtering their empty lay
  assert.equal(f.capture.take(item.canvas),null);assert.equal(f.capture.slide(item.actor),null);
 });
 
+test('disabling motion releases the depth map until a changed paint needs a fresh one',()=>{
+ const f=fixture(),item=f.make(),set=Map.prototype.set;let state;
+ try{
+  Map.prototype.set=function(key,value){if(key===item.handle&&value&&Object.hasOwn(value,'owner'))state=value;return set.call(this,key,value);};
+  f.paint(item,0,11);
+ }finally{Map.prototype.set=set;}
+ const original=state.owner;assert.ok(original.every(z=>z===1));
+ f.capture.setActive(false);assert.equal(state.owner,null);
+ f.capture.setActive(true);f.paint(item,0,11);assert.equal(state.owner,null);
+ const dot={field0:1,field4:1,field8:2,fieldc:2};
+ f.paint(item,1,99,dot);
+ assert.notEqual(state.owner,original);
+ const patch=f.capture.take(item.canvas);
+ assert.deepEqual([...patch.owner],[0,2]);assert.deepEqual(f.capture.slide(item.actor),{dx:-1,dy:0});
+});
+
 test('moving layer selection is published in paint order without intermediate result arrays',{concurrency:false},()=>{
  const f=fixture(),item=f.make(),first=item.actor,second={};
  let state;const set=Map.prototype.set;
  try{
-  Map.prototype.set=function(key,value){if(key===item.handle&&value?.owner instanceof Uint16Array)state=value;return set.call(this,key,value);};
+  Map.prototype.set=function(key,value){if(key===item.handle&&value&&Object.hasOwn(value,'owner'))state=value;return set.call(this,key,value);};
   f.paint(item,0,11);
  }finally{Map.prototype.set=set;}
  item.actor=second;f.paint(item,0,17);
@@ -144,6 +160,52 @@ test('abandoned observations and short source rows preserve a moving snapshot’
  f.capture.after(item.actor,item.destination,rect,{...rect,field0:1,field8:5});
  const under=f.capture.take(item.canvas).layers[0].under;
  assert.deepEqual([...under],[...Array(14).fill(12),...Array(22).fill(0)]);
+});
+
+function alternatingClips(width,height){
+ const handle={},actor={},canvas={},stride=width*3,pixels=new Uint8Array(stride*height);
+ const info={bitsPerPixel:24,width,height,stride,topDown:true};
+ const capture=createBrowserFrameMotionCapture({wasm:null,surface:{
+  bitmapForSurface:()=>handle,bitmapOriginForSurface:()=>({x:0,y:0}),
+  describeBitmap:()=>info,bitmapPixels:()=>pixels,
+ }});
+ const allocations=[],Bytes=Uint8Array;
+ function draw(clipWidth,value,anchor=0){
+  const clip={field0:0,field4:0,field8:clipWidth,fieldc:height};
+  globalThis.Uint8Array=new Proxy(Bytes,{construct(target,args){
+   allocations.push(args[0]);return Reflect.construct(target,args);
+  }});
+  try{capture.before(actor,handle,clip);}
+  finally{globalThis.Uint8Array=Bytes;}
+  for(let y=0;y<height;y++)pixels.fill(value,y*stride,y*stride+clipWidth*3);
+  capture.after(actor,handle,clip,{...clip,field0:anchor,field8:anchor+width});
+  capture.display(canvas,{source:handle,x:0,y:0,sourceX:0,sourceY:0});
+  return capture.take(canvas);
+ }
+ return {draw,allocations,capture,handle};
+}
+
+test('alternating stationary clips reuse both exact snapshots and a transferred moving clip stays independent',()=>{
+ const f=alternatingClips(128,64);
+ for(let i=0;i<12;i++)assert.equal(f.draw(i%2?96:64,i+1),null);
+ assert.deepEqual(f.allocations,[12288,18432]);
+ const moved=f.draw(64,13,1),under=moved.layers[0].under;
+ assert.equal(under.byteLength,12288);
+ const saved=structuredClone(under,{transfer:[under.buffer]});
+ assert.equal(under.byteLength,0);
+ assert.equal(f.draw(96,14,1),null);
+ assert.equal(f.draw(64,15,1),null);
+ assert.deepEqual(f.allocations,[12288,18432,12288]);
+ assert.ok(saved.every(v=>v===12));
+ f.capture.retireBitmap(f.handle);
+ f.draw(96,16,1);f.draw(64,17,1);
+ assert.deepEqual(f.allocations.slice(-2),[18432,12288]);
+});
+
+test('alternating large stationary clips keep only one snapshot',()=>{
+ const f=alternatingClips(512,256);
+ for(const [i,w] of [512,400,512,512].entries())assert.equal(f.draw(w,i+1),null);
+ assert.deepEqual(f.allocations,[393216,307200,393216]);
 });
 
 test('motion patches copy contiguous depth rows without per-row views and preserve partial strides',()=>{

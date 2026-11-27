@@ -6,6 +6,38 @@ import {bindOddballzCreatureProfiles,bindOddballzGeneralOptions} from '../../web
 import {createOddballzWorld,resizeOddballzWorld} from '../../web/oddballz/world.js';
 import {selectOddballzShelfPaint} from '../../web/oddballz/shelf-contents.js';
 import {restoreOddballzBackground} from '../../web/oddballz/background-options.js';
+import {createHash} from 'node:crypto';
+
+test('desktop starts with an empty tray and checkpoints learned eggs into the editable Oddballz profile file',async t=>{
+ const brain={events:new Uint8Array([11,35]),responses:new Uint8Array([2]),groups:new Uint8Array([1])};
+ let file=null,revision=null,puts=0;
+ t.mock.method(globalThis,'fetch',async(url,{method='GET',headers,body})=>{
+  assert.equal(url,'/__desktop/resources/profiles/Oddballz.json');assert.equal(headers['X-Reframed-Resources'],'1');
+  if(method==='PUT'){
+   assert.equal(revision?headers['If-Match']:headers['If-None-Match'],revision??'*');
+   file=body.slice();revision='"'+createHash('sha256').update(file).digest('hex')+'"';puts++;
+   return new Response(null,{status:204});
+  }
+  return file?new Response(file,{headers:{etag:revision}}):new Response(null,{status:404});
+ });
+ const open=()=>openOddballzStorage({indexedDB:{open(){assert.fail('Desktop opened a browser save database');}},desktop:true});
+ const first=await open();
+ assert.equal((await first.readCreatureProfiles()).learned.size,0);assert.equal(puts,0);
+ await first.together(()=>Promise.all([
+  first.writeCreatureProfile({tray:1,slot:0,values:[[20,8]],code:'WA',brain}),
+  first.writeToyOptions(new Map([[129,2]]))
+ ]));
+ first.close();
+ const document=JSON.parse(new TextDecoder().decode(file));
+ assert.equal(document.format,'oddballz-saved-rows');assert.equal(puts,1);
+ assert.deepEqual(document.rows.find(row=>row.id==='slider/1/0').values,[[20,8]]);
+ document.rows.find(row=>row.id==='slider/1/0').values=[[20,9]];
+ file=new TextEncoder().encode(JSON.stringify(document));revision='"'+createHash('sha256').update(file).digest('hex')+'"';
+ const next=await open(),current=await next.readCreatureProfiles();next.close();
+ assert.deepEqual(current.learned.get('WA'),brain);assert.equal(current.integers.get('1/0/20'),9);assert.equal(current.toyOptions.get(129),2);assert.equal(puts,1);
+ file=null;revision=null;
+ const deleted=await open();assert.equal((await deleted.readCreatureProfiles()).learned.size,0);deleted.close();
+});
 
 for(const saved of [true,false])test('an older playpen checkpoint preserves a newer coat and learned rows '+(saved?'on a saved egg':'on a first hatch'),async()=>{
  const {indexedDB}=memoryOrigin(),open=()=>openOddballzStorage({indexedDB});

@@ -101,7 +101,7 @@ samples every presented frame, the search's hidden flag together with one
 canvas pixel of the Case's margin beside the button, across three presses of
 the size button, and requires no frame that shows the button without the open
 Case under it. Both runtimes pass with 0 such frames; a WORKER run of the same
-sampler before the fix counted 7, 9 and 8. `tests/petz/native-case-search-original.test.mjs`
+sampler before the fix counted 7, 9 and 8. `tests/petz/browser-case-search.test.mjs`
 has the unit case: a Case drawn at size 0 or 2 after the search's input saw it
 open closes the search with that drawing and never places it. 
 
@@ -140,7 +140,7 @@ filtered scrolling, field clearing, top-edge placement and travel. This empty-ro
 establishes overlay integration, not a sustained 60 FPS or populated-session
 performance result.
 
-`tests/petz/native-case-search-original.test.mjs` also checks that a world update
+`tests/petz/browser-case-search.test.mjs` also checks that a world update
 without Case input and a scene change close the search, that it is placed once
 per drawn change, and the field's placement above and below the Case.
 `tests/petz/browser-frame-presenter.test.mjs` and
@@ -244,7 +244,7 @@ Room before the birth) through that level's byte transform, and a patch of the
 Case beside the button must be its colour after the fade through the same
 transform, each within 1 per channel. After the names are given and the fade
 ends, the level is full and the button is bright again.
-`tests/petz/native-case-search-original.test.mjs`,
+`tests/petz/browser-case-search.test.mjs`,
 `tests/petz/native-world-frame-publication.test.mjs` and
 `tests/petz/native-surface-brightness.test.mjs` check that the shade follows the
 level `43e770` applied, reporting only changes, that a frame passes its
@@ -262,7 +262,7 @@ python tests/petz/check_browser_case_search_shade.py --runtime main
 
 ## Clothes closet wheel, search and kinds
 
-`tests/petz/native-clothes-closet-filter.test.mjs` (Node, 13 tests) covers the
+`tests/petz/native-clothes-closet-filter.test.mjs` (12 required Node tests) covers the
 Salon closet's port additions
 ([interface](../world/salon-and-clothes-closet.md#closet-wheel-search-and-kinds-port-additions)):
 
@@ -270,7 +270,7 @@ Salon closet's port additions
   both exist, a section's end, comments, an unknown first word, case, and each
   added row's base ball for the dog and the cat, with and without species
   branches), and the kind of every slot on the head, nose, chin and other
-  balls and with no ball. With the imported originals present it reads all
+  balls and with no ball. The local comparison in `tests/petz/native-clothes-closet-stock-original.test.mjs` reads all
   196 bundled clothing modules as the port does (the module's string `0x3ea`
   names its `CLZ` resource) and requires each garment, by name, in the kind
   the test lists for it. That table is complete, so a change that moves any
@@ -425,7 +425,7 @@ dropped at the end of the update. `tests/petz/test_runtime_config.py` checks the
 
 ```powershell
 python -m tests.petz.check_browser_clothes_cabinet_filter --runtime worker|main --out <new folder>
-node --test tests/petz/native-clothes-closet-filter.test.mjs
+node --test tests/petz/native-clothes-closet-filter.test.mjs tests/petz/native-clothes-closet-stock-original.test.mjs
 ```
 
 Both runtimes pass the whole check, with a picture of every

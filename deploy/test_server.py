@@ -14,13 +14,65 @@ from urllib.request import Request, urlopen
 
 import os
 os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (server/shared/runtime_config.py)
-from deploy.server import GameServer, allowed_get, production_handler, proxy_client, verify_bundle
+from deploy.server import GameServer, allowed_get, load_babyz_nursery, production_handler, proxy_client, verify_bundle
 from server.shared.crash_reports import CrashReportConfig
 from server.petz.rehoming import RehomingConfig
 from server.shared.server import handler_for
 
 
 class DeploymentTests(unittest.TestCase):
+    def test_babyz_opt_in_serves_verified_page_and_referenced_assets(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            assets = root / 'assets'
+            assets.mkdir()
+            body = b'export const nursery = true;'
+            name = sha256(body).hexdigest() + '.mjs'
+            (assets / name).write_bytes(body)
+            extra = sha256(b'private').hexdigest() + '.png'
+            (assets / extra).write_bytes(b'private')
+            html = f'<script type="module" src="./assets/{name}"></script>'.encode()
+            (root / 'index.html').write_bytes(html)
+            base = handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), root/'audio', root/'textures',
+                               font_packet_path=root/'fonts.json', runtime_config={},
+                               crash_report_config=CrashReportConfig(enabled=False, directory=root/'reports'))
+            nursery = load_babyz_nursery(root)
+            with GameServer(('127.0.0.1', 0), production_handler(base)) as server:
+                thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': .01}, daemon=True)
+                thread.start()
+                origin = f'http://127.0.0.1:{server.server_port}'
+                def unavailable(path):
+                    with self.assertRaises(HTTPError) as error:
+                        urlopen(origin + path, timeout=5)
+                    with error.exception as response:
+                        self.assertEqual(response.status, 404)
+                try:
+                    route = '/babyz/assets/' + name
+                    for path in ('/babyz', '/babyz/', route):
+                        unavailable(path)
+                    server.RequestHandlerClass = production_handler(base, babyz_nursery=nursery)
+                    with urlopen(origin + '/babyz?visit=1', timeout=5) as response:
+                        self.assertEqual(response.url, origin + '/babyz/?visit=1')
+                        self.assertEqual(response.read(), html)
+                        self.assertEqual(response.headers['Cache-Control'], 'no-cache')
+                    with urlopen(origin + route, timeout=5) as response:
+                        self.assertEqual(response.read(), body)
+                        self.assertEqual(response.headers.get_content_type(), 'text/javascript')
+                        self.assertIn('immutable', response.headers['Cache-Control'])
+                        tag = response.headers['ETag']
+                    with self.assertRaises(HTTPError) as cached:
+                        urlopen(Request(origin + route, headers={'If-None-Match': tag}), timeout=5)
+                    with cached.exception as response:
+                        self.assertEqual(response.status, 304)
+                    unavailable('/babyz/assets/' + extra)
+                    unavailable('/babyz/index.html')
+                finally:
+                    server.shutdown()
+                    thread.join()
+            (assets / name).write_bytes(b'different content')
+            with self.assertRaisesRegex(ValueError, 'hash mismatch'):
+                load_babyz_nursery(root)
+
     def test_game_routes_and_research_routes_are_separate(self):
         for path in ('/', '/index.html', '/petz', '/petz/', '/api/health', '/api/runtime-config', '/api/native-help',
                      '/petz/browser-native-application-host.js', '/petz/native-wasm-kernels.wasm',

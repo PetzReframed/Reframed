@@ -493,8 +493,8 @@ def visitor_out(page, timeout=60):
         page.wait_for_timeout(100)
 
 
-def adopt_visitor(page, poll, tick, offered_name, new_name, shot=None):
-    """Adopt the visitor under a new name and decline other slot pets."""
+def adopt_visitor(page, poll, tick, offered_name, new_name=None, shot=None):
+    """Keep the visitor's offered name or enter a replacement. Decline other slot pets."""
     visitor_out(page)
     hold(page, poll, tick, native(page, BUTTON, ['global66aacc', 0x3c80, None]), False)
     shown, deadline = None, time.monotonic() + 120
@@ -507,7 +507,8 @@ def adopt_visitor(page, poll, tick, offered_name, new_name, shot=None):
             if identity == '163' and shown is None and field.input_value() == offered_name:
                 shown = {'name': field.input_value(), 'disabled': field.is_disabled(), 'owner': page.locator('[role=dialog] [data-native-control-id="1103"]').last.input_value()}
                 assert field.is_editable(), shown
-                field.fill(new_name)
+                if new_name is not None:
+                    field.fill(new_name)
                 if shot: page.screenshot(path=str(OUT / f'{shot}-naming.png'))
                 page.locator('[role=dialog] [data-native-control-id="1"]').last.click()
                 page.locator('[role=dialog][data-native-dialog-id="164"]').wait_for(timeout=30000)

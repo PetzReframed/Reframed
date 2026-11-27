@@ -36,7 +36,7 @@ test('the setting is off by default; a stored choice overrides the deployment de
 test('General Options no longer has the box: given the service it shows nothing for it, and its text is unchanged',()=>{
  assert.equal(JSON.parse(readFileSync(new URL('../../web/content/ui-en.json',import.meta.url),'utf8'))['general.catsEatMice'],LABEL);
  const mice=service();assert.equal(createBrowserGeneralOptionsExtension({neglectPutAway:service(),neglectOffline:service(),catsEatMice:mice,growWhileAway:service()})(doc),null,'the moved services alone give no extension');
- const node=createBrowserGeneralOptionsExtension({catsEatMice:mice,weatherFast:service(true)})(doc);assert.equal(find(node,LABEL),undefined);assert.ok(find(node,'Fast weather'));
+ const node=createBrowserGeneralOptionsExtension({catsEatMice:mice,rateOverlay:service(true)})(doc);assert.equal(find(node,LABEL),undefined);assert.ok(find(node,'Show FPS / TPS overlay'));
  assert.equal(all(node).some(c=>c.dataset.optionsGroup==='pets'),false,'no Pets group');
  node.finish(2);assert.equal(mice.enabled,false,'closing the dialog does not touch the setting');
 });

@@ -28,7 +28,7 @@ export function createBrowserAdoptionDialogGdi(world,{surface,document}){
   if(fill||(mode!==0&&mode!==1))fail('41a0a0 fill or unsupported stretch mode');
   const r=controlRect(hwnd,id);
   if(petPortrait){
-   surface.drawPetPortrait(dc,bitmap,r.left+2,r.top+2,r.width-4,r.height-4);
+   surface.drawPetPortrait(dc,bitmap,r.left+2,r.top+2,r.width-4,r.height-4,petPortrait==='over');
    return 1;
   }
   const heap=call('getNativeRuntimeMemory'),info=heap.registerStackStorage(new Uint8Array(24)),source=call('createCompatibleDC',dc);
@@ -52,7 +52,9 @@ export function createBrowserAdoptionDialogGdi(world,{surface,document}){
  function drawText(font,text,hwnd,dc,id,center){return drawBirthText(font,text,hwnd,dc,id,center?1:0);}
  function drawBirthText(font,text,hwnd,dc,id,flags){
   if(![0,1,9,10,17].includes(flags))fail('recovered DrawTextA flags');text=nativeAnsiDisplay(text);
-  const r=controlRect(hwnd,id),width=Math.max(1,r.width),height=Math.max(1,r.height),target=surface.textTarget(dc);
+  const r=controlRect(hwnd,id),width=Math.max(1,r.width),height=Math.max(1,r.height);
+  // Accents on a first line can extend four rows above the control after word wrapping.
+  const target=surface.textTarget(dc,{field0:r.left,field4:r.top-4,field8:r.left+width,fieldc:r.top+height},true);
   scratch.width=width;scratch.height=height;const ctx=scratch.getContext('2d');ctx.clearRect(0,0,width,height);ctx.font=css(font);ctx.textBaseline='top';ctx.fillStyle='#000';
   const lines=[];
   for(const paragraph of text.split(/\r?\n/)){
@@ -63,8 +65,28 @@ export function createBrowserAdoptionDialogGdi(world,{surface,document}){
   const metrics=ctx.measureText('Mg'),lineHeight=Math.ceil(metrics.fontBoundingBoxAscent+metrics.fontBoundingBoxDescent);
   // DT_BOTTOM applies only with DT_SINGLELINE, absent from every reached call.
   for(let i=0;i<lines.length;i++){const line=lines[i],extent=ctx.measureText(line).width,x=flags&2?width-extent:flags&1?Math.round((width-extent)/2):0;ctx.fillText(line,x,rise+i*lineHeight);}
-  const pixels=ctx.getImageData(0,0,width,height+rise).data;
-  for(let y=0;y<height+rise;y++)for(let px=0;px<width;px++){const a=pixels[(y*width+px)*4+3];if(!a)continue;const tx=r.left+px,ty=r.top+y-rise;if(tx<0||ty<0||tx>=target.width||ty>=target.height)continue;const under=target.read(tx,ty);target.write(tx,ty,under.map(v=>Math.round(v*(255-a)/255)));}
+  const textTop=r.top-rise;
+  let left=0,top=0,right=width,bottom=height+rise;
+  if(target.fixedExtent){
+   left=Math.max(0,-r.left);top=Math.max(0,-textTop);
+   right=Math.min(width,target.width-r.left);bottom=Math.min(height+rise,target.height-textTop);
+   if(left>=right||top>=bottom){ctx.getImageData(0,0,1,1);target.commit();return 1;}
+  }
+  const readWidth=right-left,pixels=ctx.getImageData(left,top,readWidth,bottom-top).data,raw=target.raw;
+  for(let y=top;y<bottom;y++)for(let px=left;px<right;px++){
+   const a=pixels[((y-top)*readWidth+px-left)*4+3];if(!a)continue;
+   const tx=r.left+px,ty=r.top+y-rise;if(tx<0||ty<0||tx>=target.width||ty>=target.height)continue;
+   const weight=255-a;
+   if(raw){
+    const at=raw.at(tx,ty),p=raw.bytes;
+    p[at+raw.r]=Math.round(p[at+raw.r]*weight/255);
+    p[at+raw.g]=Math.round(p[at+raw.g]*weight/255);
+    p[at+raw.b]=Math.round(p[at+raw.b]*weight/255);
+    if(raw.alpha)p[at+3]=255;
+   }else{
+    const under=target.read(tx,ty);target.write(tx,ty,under.map(v=>Math.round(v*weight/255)));
+   }
+  }
   target.commit();return 1;
  }
  // DrawTextA(DT_CALCRECT|DT_WORDBREAK) height for a width: words wrap at spaces,

@@ -41,6 +41,50 @@ test('an owned native verification endpoint copies the published pose without re
  assert.equal(writes,0);
 });
 
+test('owned pose phases reuse six word views while observing changed bytes and point ranges',()=>{
+ const expected=fixture(67),actual=fixture(67);
+ let views=0;
+ class CountViews extends DataView{constructor(...args){super(...args);views++;}}
+ const reference=compile(original),interpolate=compile(current,CountViews);
+ for(const [pass,phase] of [1/3,2/3,1/2].entries()){
+  for(const f of [expected,actual]){
+   if(pass===2){
+    const points=f.b.points;
+    f.b.points=new Uint8Array(points.buffer,points.byteOffset+1,points.byteLength);
+   }
+   f.a.frame[2]^=0x42;f.b.points[3]^=0x85;
+  }
+  reference(expected.a,expected.b,phase,expected.target);
+  interpolate(actual.a,actual.b,phase,actual.target,true);
+  assert.deepEqual(snapshot(actual),snapshot(expected));
+  assert.equal(views,[6,6,7][pass]);
+ }
+});
+
+test('owned interpolation writes only Cartesian coordinates that differ from the copied endpoint',()=>{
+ for(const moved of [false,true]){
+  const reference=fixture(67),actual=fixture(67),stores=[];
+  for(const f of [reference,actual]){
+   f.a.points.set(f.b.points);
+   if(moved){
+    const first=new DataView(f.a.points.buffer,f.a.points.byteOffset);
+    const last=new DataView(f.b.points.buffer,f.b.points.byteOffset);
+    first.setInt16(10,-32768,true);last.setInt16(10,32767,true);
+    first.setInt16(12,32767,true);last.setInt16(12,-32768,true);
+    first.setInt16(664,15,true);last.setInt16(664,-33,true);
+   }
+  }
+  class Count extends DataView{
+   setInt16(at,...args){if(this.buffer===actual.target.points.buffer)stores.push([at,2]);return super.setInt16(at,...args);}
+   setUint32(at,...args){if(this.buffer===actual.target.points.buffer)stores.push([at,4]);return super.setUint32(at,...args);}
+  }
+  compile(original)(reference.a,reference.b,0.5,reference.target);
+  compile(current,Count)(actual.a,actual.b,0.5,actual.target,true);
+  assert.deepEqual(snapshot(actual),snapshot(reference));
+  assert.deepEqual(stores,moved?[[10,4],[664,2]]:[]);
+ }
+});
+
 test('verification endpoints keep word writes and partial failures for aliased, delegated, shared or short storage',()=>{
  for(const kind of ['alias','last two destinations alias','delegated','shared','short','unowned']){
   const run=body=>{

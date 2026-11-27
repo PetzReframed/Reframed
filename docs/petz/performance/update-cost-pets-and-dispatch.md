@@ -145,6 +145,45 @@ update in Node), group reloads after LRU eviction (Modify `450b30`, about 0.3 ms
 bounds, species modifications and the cache's own slot reads. The warm-hit slot rereads after the `+7b28` store are
 kept.
 
+Loading the packed BHD builds the group and heading tables used by raw-frame acquisition. On a
+fresh Dog load their 13,457 entries each previously required 26,914 individual JavaScript DWORD
+stores to zero the vectors before their values were assigned. The Cat BHD has 16,040 frames and
+required 32,080 such stores. Two bounded byte fills now clear those words on private, unpublished
+heap vectors. Published arrays and invalid ranges use the ordered checked writes. A Cat-sized
+fixture leaves one group entry unassigned and four poison bytes after each vector, and verifies
+that only the requested range is cleared. These counts apply to loading a header. The warm
+per-update acquisition profile does not measure the cost of loading it.
+
+Difference-frame composition now limits the size-change output scan to the lowest and highest
+trailer indices touched by the three input frames when the ball count is stable. Previously it
+tested every base ball. Three empty trailers need no 512-DWORD (2 KiB) accumulator or output scan,
+and the special-size maps are allocated on first use. A read of the original BDT resources found
+6,993 empty and 1,417 single-row trailers among 16,040 Cat frames, and 3 empty and 7,697 single-row
+trailers among 13,457 Dog frames. Actual coverage depends on the three frames a pose combines.
+The heap regression exercises a 67-ball composition whose changes touch balls 61 and 65, verifies
+cancellation and output order against the checked path, and checks the empty allocation count.
+The live-count fallback still observes the count for each ball. No isolated timing is available.
+
+Successive nonempty compositions reuse one 2,048-byte size-delta table across actors and factories.
+Each completed output clears only the interval of indices touched by its input trailers. A single-row
+change clears one DWORD. Four alternating one-row poses after warm-up require zero new tables,
+previously four (8,192 bytes). A nested composition acquires an independent table while the outer
+pose still reads its deltas. An interrupted pose discards its partially written table.
+
+The blend-frame coordinate loop reads X and Y together from each private packed input and
+writes the two independently rounded signed results together. At 67 balls that takes 268 input
+reads and 134 output stores, previously 402 and 201. The authored blend fixture checks the packed
+addresses and compares the complete frame with an independent integer oracle. Shared or delegated
+coordinate reads and writes retain scalar access order. Browser timing has not been measured.
+
+The difference-frame coordinate loop reads each private input's signed X and Y as one packed DWORD.
+For a 67-ball Dog frame this takes 268 input reads in place of 402. Each changed ball also needs
+two reads and two stores to update its XYZ coordinates, down from three each. The original Dog
+walking frames 3397 and 3398 have 65 balls with a changed position. The regression compares private
+and checked output bytes for both rotation modes, including signed wraparound. Shared or decorated
+views retain the ordered individual reads and stores. These are operation counts, with no timing
+measurement for the packed loop.
+
 ## Alpo physics (DoPhysics)
 
 Alpo::DoPhysics `4a9ac0` (`native-alpo-physics.js`). The physics Area module (`native-alpo-physics-area.js`) is not
@@ -247,7 +286,8 @@ first three are the other sections of this page.
 
 ## The idle Mouse's update
 
-Nothing was changed here; this section states what an idle Mouse costs and why none of it can be left out. The
+The native update sequence below is preserved. The four trait calls now share one biorhythm service,
+and idle ticks set up the candidate-query adapter only when the counter triggers a choice. The
 Mouse update (`4cb850`, `native-mouse-update.js`; the routine is described in
 [the Mouse](../world/mouse.md#family-room-mouse-update)) runs for every MouseSprite of the room on every update.
 Every world has five: two Mice and three Cockroaches. One update, with the Mouse in its idle state (embedded state
@@ -359,11 +399,33 @@ Every footstep (PlayFootstep `4b0530`, reached from Contact) plays a sound and l
 footprint is a complete Alpo actor that is built, initialized, moved into the scene and later destroyed. The first
 profile put footsteps and footprints at up to 16% of an update with two pets; the second at about 4.2 ms an update.
 
+Footprint initialization now calls the same texture bitmap constructor as the filmstrip loader directly.
+This avoids constructing the loading facade and its five component services solely to construct the
+bitmap. The subsequent load retains its own services and still observes the current footprint load hook.
+The regression checks the published 0x150-byte allocation, native vtable, resource path and subsequent
+filmstrip paint. Footprint sprites dispatch their paint directly to the shared Alpo draw routine.
+The 4.2 ms figure covers the complete footstep and footprint path. This change has no separate timing.
+
 Each footprint runs GetUniqueID (`4ac930`) twice. The first call is the footstep's own `GetUniqueID(4000)`. The
 second is FootSprite initialization (`4e8220`) building its LoadInfo (`4c8f70`), which maps the ID through the same
 routine (the world's `mapNativeLoadInfoId`). Each call snapshots the actor registry: 351 actors in the Back Yard,
 320 of them weather particles. It reads each actor's table (`+0`) and unavailable byte (`+1c8`), copies the
 available pointers into a new vector, then scans each snapshot actor's WORD ID (`+3694`).
+
+AlpoSprite construction initializes four identifier buffers of 256, 256, 260 and 256 bytes.
+Ordinary heap byte views now receive four bounded fills for the 1,028 bytes previously cleared
+with individual JavaScript stores. The constructor also addresses the fixed fields directly, removing
+six temporary arrays of offsets and lengths per construction. The test places sentinel bytes after
+all four views and checks that a throwing array setter retains the exact completed prefix.
+The footprint build profile includes this constructor; no separate timing is available for the clears.
+
+Each footprint also copies the JavaScript name `Foot` into three LoadInfo fields.
+The string copy validates the ANSI prefix and destination size, then writes bytes and a terminator
+directly into the field. This removes three temporary encoded byte arrays, six DataViews and the
+character arrays previously built by the string encoder on every footprint. The third copy still
+runs after ID mapping. Byte-backed sources retain the forward DWORD copy for overlapping buffers.
+The profile measures LoadInfo construction within footprint initialization, with no isolated timing
+for these three copies.
 
 What the group costs, in the Node scene bench where the cat walks in the Back Yard:
 
@@ -382,6 +444,21 @@ What the group costs, in the Node scene bench where the cat walks in the Back Ya
   with AlpoSprite construction's own code about 0.1.
 
 ### GetUniqueID slots
+
+With an empty reserved-ID registry, a snapshot of N actors can occupy at most N consecutive WORD IDs.
+The allocator reads IDs once in registry order and records occupied offsets from the starting ID within
+that range. A collision then requires checking consecutive bits up to the first gap. The walking-cat
+profile's 351 actors previously required a 351-slot JS ID array for each call and a full array scan
+for each repeat pass. The occupancy index uses at most eleven DWORDs (44 bytes of element storage)
+for that registry. Up to 32 actors use a scalar mask, and a disjoint ID range needs no typed array.
+Populated reserved-ID registries retain their ordered repeat scans because their entries can change
+between passes. These counts describe auxiliary storage and scan work. Frame-time impact is unmeasured.
+
+Direct heap snapshots perform their own zero and copy operations. The allocator now constructs script
+storage helpers only when a nonempty snapshot grows through the array-backed fallback. This removes
+one bindings object and the eight-method script storage interface from each direct-heap allocator
+construction. The array-backed growth fixture observes the zero and pointer-copy writes and an ID
+getter changing the next actor's ID.
 
 `native-alpo-id-allocation.js`. Per call, the registry's pointer array (`pointerWords` of the Oberon `+4c` vector)
 was read through its per-index accessors, and each snapshot write and read went through `pointerWordCount` and the
@@ -414,6 +491,21 @@ about 0.5 ms per update, from about 1.6 ms to 1.1 ms. With two pets out there ar
 grows with them. Whole-update timings on the overloaded machine were too noisy to show it.
 
 ### Registry removal, event delivery and the kept slots
+
+The footprint destruction profile attributed 1.26 ms per update to event delivery. Each notification
+uses world frame output to construct and retire its two predicates, while its own candidate query
+enumerates the registry. World frame output now creates the scene traversal proxy, seven-method
+membership interface and its reference-link service on first traversal or screening. This removes
+one of each per destruction notification. The focused check counts zero traversal proxies during two
+predicate lifetimes, then one across two screenings with different live callbacks. The timing above
+covers the whole event delivery routine.
+
+Pet event insertion accounted for 0.47 ms per update in the same profile. Inserting an event makes
+six temporary sprite references. Projecting the four pointer fields now walks their DWORD offsets
+without constructing a four-element array for each reference. Retiring a reference shifts the
+remaining entries in the cleanup list in place, eliminating six discarded single-element splice
+results on success. The event-11 fixture observes both target references at dispatch and an empty
+reference ring and stack after return. This change has no separate timing.
 
 - **Registry removal** (`4a6bf0`, `native-alpo-destruction.js`): for each index the removal read Oberon's `+4c`
   vector through `pointerWords(raw)[i]`, after looking up the heap and the array again. When the vector is a live

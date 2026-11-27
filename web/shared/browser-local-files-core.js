@@ -15,7 +15,10 @@ export const LOCAL_FILE_LIMITS=Object.freeze({fileBytes:32*MiB,totalBytes:1024*M
 // PETZ_LOCAL_FILES_MAX_FILES, 16 to 10,000: the page's configuration has them as localFilesMaxMb and localFilesMaxFiles),
 // otherwise those above: the bounds with them, for the store, the window and Restore.
 const within=(n,most)=>Number.isInteger(n)&&n>=16&&n<=most;
-export const localFileLimits=configuration=>{const mb=configuration?.localFilesMaxMb,files=configuration?.localFilesMaxFiles;return Object.freeze({...LOCAL_FILE_LIMITS,...(within(mb,4096)?{totalBytes:mb*MiB}:{}),...(within(files,10000)?{files}:{})});};
+const desktopFileLimits=Object.freeze({...LOCAL_FILE_LIMITS,totalBytes:Infinity,files:Infinity});
+export const localFileLimits=configuration=>{
+ if(configuration?.desktopStorage===true||globalThis.__REFRAMED_DESKTOP__===true)return desktopFileLimits;
+ const mb=configuration?.localFilesMaxMb,files=configuration?.localFilesMaxFiles;return Object.freeze({...LOCAL_FILE_LIMITS,...(within(mb,4096)?{totalBytes:mb*MiB}:{}),...(within(files,10000)?{files}:{})});};
 // Stable codes: the window has a sentence for each (localFiles.refused.<code>); detail fills its {detail}.
 export class LocalFileError extends Error{constructor(code,detail=''){super('Local file: '+code+(detail?' ('+detail+')':''));this.name='LocalFileError';this.code=code;this.detail=String(detail);}}
 const reject=(code,detail)=>{throw new LocalFileError(code,detail);};

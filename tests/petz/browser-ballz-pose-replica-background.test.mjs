@@ -3,6 +3,8 @@ import {BallzPoseMissing} from '../../web/petz/browser-ballz-pose-replica.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createBrowserBallzPoseDrawer} from '../../web/petz/browser-ballz-pose-drawer.js';
+import {createNativeBallzDrawOrder} from '../../web/petz/native-ballz-draw-order.js';
+import {allocateNativeAutomaticBytes,nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
 
 // Keep the real replica heap, learn/restore, frame interpolation, mask and
 // cleanup. Only the native drawing body is replaced; the largest bitmap is 96B.
@@ -55,6 +57,33 @@ function fixture(width,height,topDown,SetType=Set,onLearn=null,ByteArray=Uint8Ar
  }
  return {replica,first,bitmap,palette,render,select:shape=>{active=shape;},setDraw:fn=>{draw=fn;},job,constructed:()=>constructed};
 }
+
+test('worker pose phases reuse native draw-order scratch across three draws',()=>{
+ const f=fixture(2,1,true),job=f.job();
+ const model={field878:-1,field3230:0,field874:2,field8a4:0,field8a0:1,field880:3,flag89e:0};
+ const ballz={field150:4,field10c0:0,field184:model,field9a20:Int32Array.of(0,1,2,3)};
+ const frame={field12c:100,field544:{points:[1,7,4,5].map(z=>[0,0,z])}};
+ let sorter;
+ f.setDraw(world=>{
+  if(!sorter){
+   for(const name of ['BallzDrawOrder','BallzLineDrawing','SurfaceLine','FilledCircle','ThinCircle','ThickCircle'])
+    assert.equal(world['getNative'+name+'StackBytes'],allocateNativeAutomaticBytes);
+   assert.equal(world.getNativeOtherStackBytes({},19).length,19);
+   sorter=createNativeBallzDrawOrder(world);
+  }
+  ballz.field9a20.set([0,1,2,3]);sorter.sort(ballz,frame,0);
+  assert.deepEqual([...ballz.field9a20],[1,3,2,0]);
+ });
+ const original=globalThis.Uint8Array;let allocations=0;
+ try{
+  globalThis.Uint8Array=new Proxy(original,{construct(target,args){
+   if(args[0]===0x828)allocations++;
+   return Reflect.construct(target,args);
+  }});
+  for(const phase of [1,1/3,2/3])f.replica.render(job,phase,true);
+ }finally{globalThis.Uint8Array=original;}
+ assert.equal(allocations,1);
+});
 
 test('worker-cloned pose globals avoid entry-pair arrays and still read learning updates on each draw',()=>{
  for(const clonedGlobals of [false,true]){
@@ -193,11 +222,59 @@ test('owned worker poses restore live bytes twice using the same packet views',(
  assert.equal(views,8);
 });
 
+test('worker pose phases reuse the destination view and reread its restored origin',()=>{
+ const f=fixture(4,4,true),job=f.job(),View=DataView;
+ job.phases=[1/3,2/3];
+ job.layout=Int32Array.of(2,0,12,4);
+ const source=new DataView(job.buffer);
+ let views=0;
+ try{
+  globalThis.DataView=new Proxy(View,{construct(type,args){
+   if(args[2]===32)views++;
+   return Reflect.construct(type,args);
+  }});
+  for(const [index,origin] of [1,1,0].entries()){
+   source.setInt32(0,origin,true);
+   const pose=f.replica.render(job,[1,1/3,2/3][index],true);
+   assert.deepEqual([pose.left,pose.top,pose.width,pose.height],[-origin,-2,origin===1?4:3,4]);
+  }
+ }finally{globalThis.DataView=View;}
+ assert.equal(views,1);
+ assert.ok(f.replica.blank());
+});
+
 test('pose replica restores a padded background after a native draw throws',()=>{
  const f=fixture(2,4,false),failure=Error('native draw failed');
  f.setDraw(world=>{world.global663488.set([20,40,60],8);throw failure;});
  assert.throws(()=>f.replica.render(f.job(),0.5),error=>error===failure);
  assert.equal(f.replica.blank(),true);f.render();
+});
+
+test('worker pose cleanup skips learned blocks after balanced draws and resets leaked locks on failure',()=>{
+ const f=fixture(2,3,true),job=f.job(),token=0x80300000,count=32;
+ f.replica.learn({named:Array.from({length:count},(_,i)=>({token:token+i*4,block:2}))});
+ let handle,second,leak=false,visited=0;
+ const values=Map.prototype.values;
+ try{
+  Map.prototype.values=function(){
+   if(handle&&this.has(handle)&&this.has(second))visited+=this.size;
+   return values.call(this);
+  };
+  f.setDraw(world=>{
+   const heap=nativeRuntimeMemoryFor(world.global663488);
+   handle=heap.resolvePointer(token);second=heap.resolvePointer(token+4);
+   world.globalLock(handle);world.globalLock(handle);world.globalLock(second);
+   assert.equal(world.globalUnlock(handle),true);
+   if(leak)throw Error('interrupted native draw');
+   assert.equal(world.globalUnlock(second),false);assert.equal(world.globalUnlock(handle),false);
+   assert.equal(world.globalUnlock(handle),false);
+  });
+  for(const phase of [1,1/3,2/3])f.replica.render(job,phase,true);
+  assert.equal(visited,0);
+  leak=true;assert.throws(()=>f.replica.render(job,1,true),/interrupted native draw/);
+  assert.equal(visited,count);
+  leak=false;f.replica.render(job,1,true);assert.equal(visited,count);assert.ok(f.replica.blank());
+ }finally{Map.prototype.values=values;}
 });
 
 test('worker pose cleanup preserves padded rows and delegated writes on a packed bitmap',()=>{
@@ -228,6 +305,48 @@ test('packed worker pose cleanup leaves both ends of a partial physical band unt
  }
 });
 
+
+test('packed worker pose initialization doubles a row and padded bitmaps preserve each padding byte',()=>{
+ const proto=Uint8Array.prototype,set=proto.set,copy=proto.copyWithin;
+ const descriptors=Object.getOwnPropertyDescriptors(proto),height=32,stride=192,bytes=stride*height;
+ const writes=[];let initializing=false;
+ proto.set=function(input,offset){
+  if(initializing&&this.length===bytes)writes.push(input.length);
+  return set.call(this,input,offset);
+ };
+ proto.copyWithin=function(to,from,end){
+  if(initializing&&this.length===bytes)writes.push(end-from);
+  return copy.call(this,to,from,end);
+ };
+ try{
+  for(const width of [63,64])for(const down of [true,false]){
+   const f=fixture(width,height,down);let sentinel,recoloured=false;
+   f.setDraw(world=>{
+    initializing=false;
+    const raw=world.global663488;
+    for(let y=0;y<height;y++){
+     for(let i=0;i<width*3;i++)assert.equal(raw[y*stride+i],sentinel[i%3]);
+     for(let i=width*3;i<stride;i++){
+      assert.equal(raw[y*stride+i],recoloured?y+i:0xa5);
+      raw[y*stride+i]=y+i;
+     }
+    }
+    raw.set([20,40,60],down?0:(height-1)*stride);
+   });
+   for(const colour of [0xfe01fe,0xff0401]){
+    if(colour!==0xfe01fe){f.palette.set(colourBytes(0xfe01fe),0);recoloured=true;}
+    sentinel=colourBytes(colour);writes.length=0;initializing=true;
+    const output=f.replica.render(f.job(),0.5,true);
+    assert.deepEqual(writes,width===64?[192,192,384,768,1536,3072]:new Array(height).fill(width*3));
+    assert.deepEqual([...output.pixels.subarray(0,3)],[20,40,60]);
+    assert.equal(output.mask[0],1);assert.ok(f.replica.blank());
+   }
+  }
+ }finally{
+  for(const key of ['set','copyWithin'])if(descriptors[key])Object.defineProperty(proto,key,descriptors[key]);else delete proto[key];
+ }
+});
+
 test('packed worker pose cleanup restores a 16-row band in five typed-array operations',()=>{
  const proto=Uint8Array.prototype,set=proto.set,copyWithin=proto.copyWithin;
  const setDescriptor=Object.getOwnPropertyDescriptor(proto,'set'),copyDescriptor=Object.getOwnPropertyDescriptor(proto,'copyWithin');
@@ -251,6 +370,28 @@ test('packed worker pose cleanup restores a 16-row band in five typed-array oper
  }
 });
 
+test('worker pose builds an odd-width sentinel row from one BGR pixel',()=>{
+ const proto=Uint8Array.prototype,copy=proto.copyWithin,prior=Object.getOwnPropertyDescriptor(proto,'copyWithin');
+ const width=65,bytes=width*3,parts=[];
+ proto.copyWithin=function(to,from,end){
+  if(this.length===bytes)parts.push([to,from,end]);
+  return copy.call(this,to,from,end);
+ };
+ try{
+  const f=fixture(width,8,false);
+  f.setDraw(()=>{});
+  for(const colour of [0xfe01fe,0xff0401]){
+   if(colour!==0xfe01fe)f.palette.set(colourBytes(0xfe01fe),0);
+   parts.length=0;
+   const pose=f.replica.render(f.job(),0.5,true);
+   assert.deepEqual(parts,[[3,0,3],[6,0,6],[12,0,12],[24,0,24],[48,0,48],[96,0,96],[192,0,3]]);
+   const expected=colourBytes(colour);
+   assert.ok(pose.pixels.every((value,i)=>value===expected[i%3]));
+   assert.ok(pose.mask.every(value=>value===0));assert.ok(f.replica.blank());
+  }
+ }finally{if(prior)Object.defineProperty(proto,'copyWithin',prior);else delete proto.copyWithin;}
+});
+
 // Delegate only this extracted module's Set: imported heap/interpolation code
 // and the test runner retain their own intrinsics. No global mutation or timers.
 function countedPaletteFixture(){
@@ -266,6 +407,56 @@ test('replica background avoids a palette Set while its current sentinel remains
  // Palette changes alone do not require a Set: the current sentinel is absent.
  f.palette.set(colourBytes(0x00123456),8);f.render();
  assert.equal(count(),0,'each phase checks the palette without constructing a colour Set');
+});
+
+test('worker pose extracts four BGR pixels per three DWORD transfers on clipped padded rows',()=>{
+ for(const down of [false,true]){
+  const imports=values.slice(),slot=names.indexOf('nativeByteDataView'),real=imports[slot];
+  let reads=0,writes=0;
+  imports[slot]=bytes=>{
+   const view=real(bytes);
+   if(bytes.length===192)return {getUint32(at,little){reads++;return view.getUint32(at,little);}};
+   return view;
+  };
+  const f=fixture(21,3,down,Set,null,Uint8Array,{},imports),job=f.job();
+  job.b.bounds=job.a.bounds={field0:0,field4:-2,field8:19,fieldc:1};
+  const colours=[],mask=[];
+  f.setDraw(world=>{
+   const raw=world.global663488;
+   for(let y=0;y<3;y++)for(let x=0;x<19;x++){
+    const pixel=[254,1,254],paint=(x+y)%5!==0;
+    if(paint)pixel[(x+y)%3]^=1;
+    raw.set(pixel,(down?y:2-y)*64+(x+1)*3);
+    colours.push(...pixel);mask.push(Number(paint));
+   }
+  });
+  let pose;
+  const set=DataView.prototype.setUint32;
+  try{
+   DataView.prototype.setUint32=function(...args){if(this.byteLength===171)writes++;return set.apply(this,args);};
+   pose=f.replica.render(job,0.5,true);
+  }finally{DataView.prototype.setUint32=set;}
+  assert.deepEqual([...pose.pixels],colours);assert.deepEqual([...pose.mask],mask);
+  assert.deepEqual([reads,writes],[36,36]);assert.ok(f.replica.blank());
+ }
+});
+
+test('pose worker checks complete palette entries with one packed read and ignores their flag byte',()=>{
+ const imports=values.slice(),slot=names.indexOf('nativeByteDataView'),real=imports[slot],views=[],reads=[];
+ imports[slot]=bytes=>{
+  const view=real(bytes);views.push(view);
+  return {getUint32(at,little){reads.push(at);return view.getUint32(at,little);}};
+ };
+ const f=fixture(2,3,false,Set,null,Uint8Array,{},imports);
+ for(let at=3;at<f.palette.length;at+=4)f.palette[at]=0xa5;
+ f.render();assert.deepEqual(reads,Array.from({length:256},(_,i)=>i*4));reads.length=0;
+ f.palette.set(colourBytes(0xfe01fe),8);f.render({colour:0xff0401});
+ assert.deepEqual(reads,[0,4,8]);assert.equal(views[0],views[1]);
+ // A final BGR triple without a flag byte still participates in the search.
+ const job=f.job();job.globals.global662cd8={value:Uint8Array.of(0,0,0,0,...colourBytes(0xff0401))};
+ f.setDraw(()=>{});const output=f.replica.render(job,0.5);
+ assert.deepEqual([...output.pixels.subarray(0,3)],colourBytes(0x000604));
+ assert.equal(views.length,2);
 });
 
 test('replica background retains exact collision search across palette changes and wraparound',()=>{

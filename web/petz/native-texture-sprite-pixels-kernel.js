@@ -1,6 +1,7 @@
-import {nativeRuntimeSpan} from '../shared/native-runtime-memory.js';
+import {nativeByteDataView,nativeRuntimeSpan} from '../shared/native-runtime-memory.js';
 import {nativeHeapRecordHasDirectFields} from './native-actor-storage.js';
-import {copyNativeTextureBytes} from './native-texture-images.js';
+import {copyNativeTextureBytes,copyShortNativeTextureBytes} from './native-texture-images.js';
+import {tryCopyPackedNativeTextureSpan} from './native-palette-spans.js';
 
 // The run decoder of 43a970 over its typed arrays. The checked loop in
 // native-texture-sprite-pixels.js reads the sprite's live +8 allocation and
@@ -23,6 +24,7 @@ import {copyNativeTextureBytes} from './native-texture-images.js';
 const fail=name=>{throw new Error(`Native texture sprite pixels requires ${name}.`);};
 const ACCESS='in-bounds encoded or pixel access',KERNEL_LENGTH=256;
 const repeatBytes=Function.prototype.call.bind(Uint8Array.prototype.copyWithin);
+const fillRunBytes=Function.prototype.call.bind(Uint8Array.prototype.fill);
 function privateRunBytes(bytes){
  return ArrayBuffer.isView(bytes)&&Object.getPrototypeOf(bytes)===Uint8Array.prototype&&
   !Object.hasOwn(bytes,'length')&&!Object.hasOwn(bytes,'buffer')&&
@@ -37,7 +39,7 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
  // Short frames take the checked loop: validation costs more than it saves there.
  if(length<KERNEL_LENGTH||!(destination instanceof Uint8Array)||destination.buffer===descriptors.buffer||!steady(sprite,destination))return false;
  const base=source.byteOffset,mask=mode===3?63:127,full=mode===3?64:128;
- let column=0,palette=null,runs=0,end=null,width=null;
+ let column=0,palette=null,runs=0,end=null,width=null,blendInput,blendOutput,transparentInput;
  const read=()=>{if(sourceOffset<0||sourceOffset>=source.length)fail(ACCESS);return source[sourceOffset++];};
  const put=value=>{if(destinationOffset<0||destinationOffset>=destination.length)fail(ACCESS);destination[destinationOffset]=value;destinationOffset=(destinationOffset+1)|0;};
  let entries=null;
@@ -56,6 +58,33 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
   }
  };
  const tail=(value,offset)=>{if(offset<0||offset>value.length)fail(ACCESS);return value.subarray(offset);};
+ function literal(left,skipTransparent){
+  if(skipTransparent&&entries===null&&left>=16&&sourceOffset>=0&&sourceOffset+left<=source.length&&
+     privateRunBytes(source)&&!Object.hasOwn(source,'byteOffset')&&!Object.hasOwn(source,'byteLength')){
+   transparentInput??=nativeByteDataView(source);
+   while(left>=4&&transparentInput.getUint32(sourceOffset,true)===0xfdfdfdfd){
+    sourceOffset+=4;destinationOffset=(destinationOffset+12)|0;left-=4;
+   }
+  }
+  // Start with live scalar reads until the first visible index has obtained
+  // the palette. Its callback can replace data that later indices will use.
+  while(left>0&&entries===null){
+   const index=read();left--;
+   if(skipTransparent&&index===253)destinationOffset=(destinationOffset+3)|0;
+   else writeIndex(index);
+  }
+  const after=destinationOffset+left*3;
+  if(left>=16&&entries.length>=1024&&after<=0x7fffffff&&destinationOffset>=0&&
+     after<=destination.length&&source.buffer!==destination.buffer&&entries.buffer!==destination.buffer&&
+     tryCopyPackedNativeTextureSpan(destination,entries,destinationOffset,source,sourceOffset,left,false,0,skipTransparent)){
+   sourceOffset+=left;destinationOffset=after;return;
+  }
+  for(let i=0;i<left;i++){
+   const index=read();
+   if(skipTransparent&&index===253)destinationOffset=(destinationOffset+3)|0;
+   else writeIndex(index);
+  }
+ }
  const copy=count=>{
   const size=Math.imul(count,3),d=destinationOffset,s=sourceOffset;
   // Where both tails are in range and copyNativeTextureBytes would copy the run between disjoint bytes, the
@@ -63,7 +92,7 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
   // a short run byte by byte, a longer one through one view of the source.
   if(d>=0&&d<=destination.length&&s>=0&&s<=source.length&&source instanceof Uint8Array&&size<=source.length-s&&size<=destination.length-d&&
    (destination.buffer!==source.buffer||destination.byteOffset+d+size<=source.byteOffset+s||source.byteOffset+s+size<=destination.byteOffset+d)){
-   if(size<=48)for(let i=0;i<size;i++)destination[d+i]=source[s+i];
+   if(size<=48)copyShortNativeTextureBytes(destination,source,d,s,size);
    else destination.set(source.subarray(s,s+size),d);
   }else copyNativeTextureBytes(tail(destination,destinationOffset),tail(source,sourceOffset),size);
   sourceOffset=(sourceOffset+size)|0;destinationOffset=(destinationOffset+size)|0;
@@ -80,7 +109,7 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
   const control=read(),count=(control&mask)||full;
   if(mode===1){
    if(control&128)destinationOffset=(destinationOffset+Math.imul(count,3))|0;
-   else for(let i=0;i<count;i++)writeIndex(read());
+   else literal(count,false);
   }else if(mode===2){
    if(control&128)destinationOffset=(destinationOffset+Math.imul(count,3))|0;
    else copy(count);
@@ -88,7 +117,26 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
    const operation=control>>>6;
    if(operation===0)destinationOffset=(destinationOffset+Math.imul(count,3))|0;
    else if(operation===3)copy(count);
-   else for(let i=0;i<count*3;i++){
+   else if(count>=8&&Number.isInteger(sourceOffset)&&Number.isInteger(destinationOffset)&&sourceOffset>=0&&sourceOffset+count*3<=source.length&&destinationOffset>=0&&
+     destinationOffset+count*3<=Math.min(destination.length,0x7fffffff)&&privateRunBytes(source)&&privateRunBytes(destination)&&
+     source.buffer!==destination.buffer&&!Object.hasOwn(source,'byteOffset')&&!Object.hasOwn(source,'byteLength')&&
+     !Object.hasOwn(destination,'byteOffset')&&!Object.hasOwn(destination,'byteLength')){
+    blendInput??=nativeByteDataView(source);blendOutput??=nativeByteDataView(destination);
+    const stop=sourceOffset+count*3;
+    for(;sourceOffset+4<=stop;sourceOffset+=4,destinationOffset+=4){
+     const src=blendInput.getUint32(sourceOffset,true),dst=blendOutput.getUint32(destinationOffset,true);
+     // Both one-third blends reproduce each channel when these four bytes match.
+     if(src===dst)continue;
+     const two=operation===1?dst:src,one=operation===1?src:dst;
+     const a=(((two&255)*2+(one&255))/3)|0,b=((((two>>>8)&255)*2+((one>>>8)&255))/3)|0;
+     const c=((((two>>>16)&255)*2+((one>>>16)&255))/3)|0,d=(((two>>>24)*2+(one>>>24))/3)|0;
+     blendOutput.setUint32(destinationOffset,a|(b<<8)|(c<<16)|(d<<24),true);
+    }
+    for(;sourceOffset<stop;sourceOffset++,destinationOffset++){
+     const src=source[sourceOffset],dst=destination[destinationOffset];
+     destination[destinationOffset]=((operation===1?src+dst*2:dst+src*2)/3)|0;
+    }
+   }else for(let i=0;i<count*3;i++){
     let old,value;
     if(operation===1){
      if(destinationOffset<0||destinationOffset>=destination.length)fail(ACCESS);
@@ -111,19 +159,16 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
      // The first checked BGR triple is already in place. Expand only inside
      // this complete run; truncated destinations retain the checked prefix.
      const start=destinationOffset-3;
-     while(destinationOffset<end){
+     const blue=destination[start];
+     if(blue===destination[start+1]&&blue===destination[start+2]){
+      fillRunBytes(destination,blue,destinationOffset,end);destinationOffset=end;
+     }else while(destinationOffset<end){
       const n=Math.min(destinationOffset-start,end-destinationOffset);
       repeatBytes(destination,destinationOffset,start,start+n);destinationOffset+=n;
      }
     }else for(let i=1;i<count;i++)writeIndex(index);
    }
-  }else{
-   for(let i=0;i<count;i++){
-    const index=read();
-    if(index===253)destinationOffset=(destinationOffset+3)|0;
-    else writeIndex(index);
-   }
-  }
+  }else literal(count,true);
   column=(column+count)>>>0;
   if(width===null)width=descriptor.getUint16(descriptorAt+10,true);
   if(column>=width){

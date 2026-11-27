@@ -34,6 +34,18 @@ test('hatch tick1 applies bank17 then18 one-shots before main action and publish
  assert.deepEqual([long(f.c.state,0x15),long(f.c.state,7)],[30,0]);assert.equal(f.banks[17].once,false);assert.equal(f.banks[18].once,false);
  assert.equal(f.c.sprite.action,0x3fc);assert.equal(f.cat.ticks,2);assert.equal(f.calls(),1);assert.equal(f.cat.sm.state,0x53);
 });
+test('first and returning retail hatches choose age-specific emergence actions before the independent flourish',()=>{
+ for(const [age,rolls,actions] of [
+  [0,[19],[1020,347]], [0,[20],[1020]],
+  [1,[32,20],[720]], [1,[33,0,19],[1008,347]], [1,[33,1,20],[1010]]
+ ]){
+  const f=fixture(),remaining=[...rolls];f.cat.age=age;
+  f.w.random.next=()=>{assert.ok(remaining.length,'unexpected emergence draw');return remaining.shift();};
+  tick(f);
+  assert.deepEqual(f.trace.filter(([verb])=>verb==='play').map(([,id])=>id),actions);
+  assert.deepEqual(remaining,[]);
+ }
+});
 test('hatch tick3 stores selectors9 then7, configures1500/1/90/0 and restores scale through actual controller updates',()=>{
  const f=fixture();tick(f);tick(f);const events=[];
  f.w.shapePercentages=new Proxy(Array(179).fill(55),{set(target,key,value){events.push(['percentage',Number(key),value]);target[key]=value;return true;}});

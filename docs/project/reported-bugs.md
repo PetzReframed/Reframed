@@ -13,9 +13,15 @@ in the pages that own them and linked from here.
 
 ### The brown grooming brush follows a cat at a distance
 
+**Deferred pending another sighting.**
+
 During play in the Kitchen, the cat appeared to carry the brown grooming brush in its mouth. The brush followed the cat but stayed visibly below its head, even at 20 FPS. The colour matches the **Wood Cat Brush**.
 
-The Family Room pickup test explicitly checks for the Blue Dog Brush (`Brus_D1`) and compares its grip coordinates with the mouth after movement. The outstanding check is a Kitchen pickup with the Wood Cat Brush (`Brus_C1`): compare the visible brush pixels with the mouth in the pickup frame and on subsequent walking frames.
+The Family Room pickup test uses the Blue Dog Brush (`Brus_D1`). It uses the mouth ball to set up pickup, then compares the brush and pet hold coordinates after movement. It does not sample the painted brush. The outstanding check is a Kitchen pickup with the Wood Cat Brush (`Brus_C1`), comparing the visible brush pixels with the projected mouth in the pickup frame and on subsequent walking frames.
+
+The constructor fixture builds both brushes and verifies their shared layout and separate module-owned dispatch tables. The install-free registration check also covers the Wood Cat Brush selector and its species-specific adjective. The installed BRUS_C1 sprite's single GrabbedA frame has a descriptor origin of (86, 81) and 696 opaque pixels in a 52 × 21 rectangle. RestingA starts at (86, 117) and has 627 opaque pixels in 50 × 21. Both frames have ink at the centre and reach every edge, so a transparent border cannot account for the displacement. The 36-pixel change in descriptor top is an animation difference. Establishing its effect requires the frame selected during pickup and its destination.
+
+The Family Room fixture now accepts --wood-brush. It measures the nearest changed BGR pixel to the pet's projected mouth around each native brush blit during pickup and three held updates after a controlled displacement. It prints the frame index, clipped ink bounds and signed pixel displacement. Identical-colour writes and later occlusion are outside this measurement. The probe has not been run in this investigation. A Kitchen walk and a final visible-frame comparison remain open.
 
 ### Severe slowdown reported with pigs present
 

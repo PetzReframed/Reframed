@@ -5,14 +5,14 @@ import {createOddballzMode0Owner,setOddballzWorkingScales,publishOddballzCreatur
 import {readOddballzScripts,loadOddballzScripts,clearOddballzScript,playOddballzAction,stepOddballzScript} from './script.js';
 import {aimOddballzLollipopAtHand} from './lollipop-geometry.js';
 import {reinforceOddballzCat} from './cat-reinforcement.js';
-import {oddballzCreatureFor,oddballzUnits,tellOddballzCreatures} from './units.js';
-import {oddballzCopiesOf} from './toy-copies.js';
+import {nearestOddballzToyContact,oddballzCreatureFor,oddballzUnits,tellOddballzCreatures} from './units.js';
+import {oddballzCopiesOf,oddballzHolds} from './toy-copies.js';
 
 const word=n=>n<<16>>16;
 // b7a3..b954. Aim at Cat ball 55 in the working pose, relative to the
 // sampled hand. Zero arguments leave the last controller targets intact.
-function aimAtCat(owner,w){
- aimOddballzLollipopAtHand(oddballzCreatureFor(w,owner),Math.trunc(ODDBALLZ_COS[owner.state[9]+128]/5),owner);
+function aimAtCat(owner,unit){
+ aimOddballzLollipopAtHand(unit,Math.trunc(ODDBALLZ_COS[owner.state[9]+128]/5),owner);
 }
 // b975..baa3. A second script step follows the instantaneous tilt. The
 // painted pose bounds, centred at the hand, replace the old Shelf slot.
@@ -40,7 +40,13 @@ export function standOddballzLollipop(owner,w,x,y){
 }
 
 function animateLollipop(owner,w,edge){
- const u=oddballzCreatureFor(w,owner),{shell,cat}=u,r=owner.rect,x=shell.x[0],y=shell.y[0];
+ const preferred=oddballzCreatureFor(w,owner),r=owner.rect;
+ // 1158:b626..b632 expands the right edge twice and leaves the bottom alone.
+ const accepts=cat=>cat.gs.state!==4&&Math.max(r.left,word(cat.rect.left-50))<Math.min(r.right,word(cat.rect.right+100))&&
+  Math.max(r.top,word(cat.rect.top-50))<Math.min(r.bottom,cat.rect.bottom);
+ const claimed=preferred.cat.lickingLocopop===owner||oddballzHolds(preferred.cat,owner);
+ const u=owner.held&&!claimed&&oddballzUnits(w).length>1?nearestOddballzToyContact(w,owner,accepts)??preferred:preferred;
+ const {shell,cat}=u,x=shell.x[0],y=shell.y[0];
  if(shell.rightDouble[0]&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)shell.field4=2;
  if(edge.leftHolder)restartScript(owner);
  if(stepOddballzScript(owner.sprite,owner.body)&1){
@@ -48,19 +54,14 @@ function animateLollipop(owner,w,edge){
   // Port addition (toy-copies.js): among copies of the Locopop the routine reads its own sprite; the original looks
   // its one Locopop up by its type.
   const self=oddballzCopiesOf(w,25)?owner:w.resolveSprite(25);
-  if(self.field5b&&self.held&&cat.gs.state!==4){
-   // b626..b632 expands the right edge twice and leaves the bottom alone.
-   const c=cat.rect;
-   if(Math.max(r.left,word(c.left-50))<Math.min(r.right,word(c.right+100))&&
-      Math.max(r.top,word(c.top-50))<Math.min(r.bottom,c.bottom)){
+  if(self.field5b&&self.held&&accepts(cat)){
     u.event(98);
     if(cat.sm.state!==84&&owner.held)reinforceOddballzCat(cat,1,u);
-   }
   }
  }
  if(cat.holder!==null||(!owner.held&&!owner.field5f)){
   owner.sprite.fudgers[1].setTarget(-23);owner.sprite.fudgers[2].setTarget(0);
- }else if(owner.held)aimAtCat(owner,w);
+ }else if(owner.held)aimAtCat(owner,u);
 }
 
 // 1158:b511. Inherited +f0 samples the holder/button edges before this

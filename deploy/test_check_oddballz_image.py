@@ -34,6 +34,20 @@ class OddballzImageTests(unittest.TestCase):
                 probe.main()
             check.assert_not_called()
 
+    def test_browser_only_uses_existing_http_verification_and_propagates_gameplay_failure(self):
+        origin = 'http://127.0.0.1:18080'
+        command = ['probe', '--url', origin, '--browser-only', '--browser-name', 'firefox']
+        with patch('sys.argv', command + ['--mode', 'enabled']), patch.object(probe, 'check') as integrity, \
+                patch.object(probe, 'check_browser', side_effect=RuntimeError('gameplay failed')) as gameplay:
+            with self.assertRaisesRegex(RuntimeError, 'gameplay failed'):
+                probe.main()
+            integrity.assert_not_called()
+            gameplay.assert_called_once_with(origin, 'firefox', None)
+        with patch('sys.argv', command), patch('sys.stderr'), patch.object(probe, 'check_browser') as gameplay:
+            with self.assertRaises(SystemExit):
+                probe.main()
+            gameplay.assert_not_called()
+
     def test_each_browser_is_launched_by_its_own_name_and_only_chromium_gets_chromium_switches(self):
         playwright = Mock()
         self.assertIs(probe.launch_browser(playwright, 'chromium', 15000), playwright.chromium.launch.return_value)

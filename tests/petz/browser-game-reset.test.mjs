@@ -73,3 +73,24 @@ test('reset all removes the kept Voice Commands Engine and its option; room/sett
  // A browser without Cache Storage resets as before.
  const f=fixture();assert.equal(await resetBrowserGame({...f,scope:'all',indexedDB,cacheStorage:null,close:async()=>true,reload(){}}),true);
 });
+test('desktop reset retains custom scenes and imports, and refuses a concurrent pet edit',async()=>{
+ const indexedDB={open(){const request={transaction:{abort(){queueMicrotask(()=>request.onerror());}}};
+  queueMicrotask(()=>request.onupgradeneeded({oldVersion:0}));return request;}};
+ const files=['petz','returned','runaway','invalid','missing-breedz','area','catz'].map(folder=>({folder,name:'Sam.pet',id:'a'.repeat(64)}));
+ let conflict=true,reloads=0;
+ const calls=[];
+ const desktopFetch=async(url,options)=>{
+  if(url==='/__desktop/resources')return Response.json({files});
+  calls.push(url);
+  if(url==='/__desktop/voice')return new Response(null,{status:204});
+  assert.equal(options.method,'DELETE');
+  assert.equal(options.headers['If-Match'],'"'+files[0].id+'"');
+  return new Response(null,{status:conflict?412:204});
+ };
+ const run=scope=>resetBrowserGame({...fixture(),scope,indexedDB,desktopFetch,cacheStorage:null,close:async()=>true,reload:()=>reloads++});
+ await run('rooms');assert.deepEqual(calls,[]);
+ await assert.rejects(run('all'),/Sam.pet.*412/);assert.equal(reloads,1);
+ calls.length=0;conflict=false;await run('all');
+ assert.deepEqual(calls,[...files.slice(0,5).map(row=>'/__desktop/resources/'+row.folder+'/Sam.pet'),'/__desktop/voice']);
+ assert.equal(reloads,2);
+});

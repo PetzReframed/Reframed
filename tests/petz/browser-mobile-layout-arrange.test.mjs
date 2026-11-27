@@ -24,6 +24,24 @@ function fakePage({width=844,height=390,touch=true}={}){
   frame(){for(const callback of frames.splice(0))callback(0);}};
 }
 const layoutOf=p=>createBrowserMobileLayout({page:p.main,viewport:p.viewport,workspace:p.workspace,touchBar:p.touchBar});
+test('packaged Petz fits the visible native frame on open, maximize and shrink',()=>{
+ const p=fakePage({width:1024,height:742,touch:false});
+ p.view.__REFRAMED_DESKTOP_PETZ__=true;
+ const layout=layoutOf(p);
+ try{
+  for(const [w,h] of [[1024,742],[1920,1080],[800,1000]]){
+   p.resize(w,h);p.fire();p.frame();
+   const scale=Math.min(w/1024,h/742);
+   assert.equal(layout.snapshot().scale,scale);
+   assert.equal(layout.snapshot().mobile,false);
+   assert.equal(p.viewport.style.width,1024*scale+'px');
+   assert.equal(p.viewport.style.height,742*scale+'px');
+   assert.equal(p.viewport.style.margin,'auto');
+   assert.equal(p.workspace.style.transform,`scale(${scale}) translateY(-26px)`);
+   assert.equal(p.main.style.padding,'0');
+  }
+ }finally{layout.dispose();}
+});
 test('worker room download controls reflow above native OK in a scrollable short phone dialog',async()=>{
  const p=fakePage({width:412,height:308}),doc=p.main.ownerDocument;
  doc.createElement=tag=>{

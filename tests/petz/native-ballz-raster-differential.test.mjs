@@ -14,7 +14,7 @@ import {createNativeRotatedCircle} from '../../web/petz/native-rotated-circle.js
 import {createNativeCircleTexture} from '../../web/petz/native-circle-texture.js';
 import {createNativeSurfaceLine} from '../../web/petz/native-surface-line.js';
 import {createNativeBallzWhiskers} from '../../web/petz/native-ballz-whiskers.js';
-import {fillNativePaletteSpan,copyNativeTextureSpan} from '../../web/petz/native-palette-spans.js';
+import {fillNativePaletteSpan,copyNativeTextureSpan,copyNativeTextureSpanAt,tryCopyPackedNativeTextureSpan} from '../../web/petz/native-palette-spans.js';
 import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
 import * as reference from './native-raster-reference-fixture.mjs';
 
@@ -149,6 +149,184 @@ test('wide grey spans retain shared and aliased stores and the first out-of-rang
  assert.equal(bulk,0);
 });
 
+test('authored unshifted textured spans pack independent palette colors across unaligned BGR tails',()=>{
+ const palette=Uint8Array.from({length:1024},(_,i)=>(i*73+91)&255);
+ const texture=Uint8Array.from({length:32},(_,i)=>[0,255,9,10,34,45,231][i%7]);
+ for(const offset of [false,true])for(let tail=0;tail<4;tail++){
+  const n=16+tail,at=1+tail,storage=new Uint8Array(80).fill(0x71),expected=storage.slice();
+  const pixels=storage.subarray(1),source=offset?5:2;
+  for(let i=0;i<n;i++)for(let c=0;c<3;c++)expected[1+at+3*i+c]=palette[texture[source+i]*4+c];
+  const get=DataView.prototype.getUint32,set=DataView.prototype.setUint32;
+  let reads=0,writes=0;
+  try{
+   DataView.prototype.getUint32=function(...args){if(this.buffer===palette.buffer)reads++;return get.apply(this,args);};
+   DataView.prototype.setUint32=function(...args){if(this.buffer===storage.buffer)writes++;return set.apply(this,args);};
+   if(offset)copyNativeTextureSpanAt(pixels,palette,at,texture,3,24,2,n,true,0);
+   else copyNativeTextureSpan(pixels,palette,at,texture,2,n,false,0);
+  }finally{DataView.prototype.getUint32=get;DataView.prototype.setUint32=set;}
+  assert.deepEqual(storage,expected);
+  assert.deepEqual([reads,writes],[16,12]);
+ }
+});
+test('authored flat indexed texture groups load each uniform palette colour once',()=>{
+ const palette=Uint8Array.from({length:1024},(_,i)=>(i*53+(i>>2)*17)&255);
+ const indices=Uint8Array.of(...[0,9,10,253,255].flatMap(i=>[i,i,i,i]),20,21,20,20);
+ for(const skip of [false,true])for(const selective of [false,true]){
+  palette[249*4+2]++;
+  const pixels=new Uint8Array(indices.length*3+4).fill(79),expected=pixels.slice(),reads=[];
+  const get=DataView.prototype.getUint32;
+  for(let i=0;i<indices.length;i++){
+   const index=indices[i];if(skip&&index===253)continue;
+   const entry=(selective&&index>=10?index:(index+249)&255)*4;
+   expected.set(palette.subarray(entry,entry+3),2+i*3);
+  }
+  try{
+   DataView.prototype.getUint32=function(offset,le){
+    if(this.buffer===palette.buffer)reads.push(offset);
+    return get.call(this,offset,le);
+   };
+   assert.equal(tryCopyPackedNativeTextureSpan(pixels,palette,2,indices,0,indices.length,selective,249,skip),true);
+  }finally{DataView.prototype.getUint32=get;}
+  assert.deepEqual(pixels,expected);
+  assert.equal(reads.length,skip?8:9,'one lookup per visible solid quartet and four for the mixed quartet');
+ }
+});
+test('authored alternating texture pairs resolve two palette entries per new opaque quartet',()=>{
+ const palette=Uint8Array.from({length:1024},(_,i)=>(i*53+(i>>2)*17)&255);
+ const texture=Uint8Array.from([3,19,3,19, 3,19,3,19, 253,4,253,4, 1,2,3,4, 17,17,17,17, 255]);
+ const get=DataView.prototype.getUint32;
+ for(const skip of [false,true])for(const selective of [false,true]){
+  const pixels=new Uint8Array(3*texture.length+4).fill(79),expected=pixels.slice();
+  for(let i=0;i<texture.length;i++){
+   const index=texture[i];if(skip&&index===253)continue;
+   const offset=(selective&&index>=10?index:(index+249)&255)*4;
+   expected.set(palette.subarray(offset,offset+3),1+i*3);
+  }
+  const reads=[];
+  try{
+   DataView.prototype.getUint32=function(...args){if(this.buffer===palette.buffer)reads.push(args[0]);return get.apply(this,args);};
+   assert.equal(tryCopyPackedNativeTextureSpan(pixels,palette,1,texture,0,texture.length,selective,249,skip),true);
+  }finally{DataView.prototype.getUint32=get;}
+  assert.deepEqual(pixels,expected);
+  // Selective recolouring maps 4 to 253 and leaves 253 unchanged. With
+  // transparency off this pair therefore needs just one packed palette read.
+  const pair=skip?[]:selective?[253]:[246,253];
+  const entries=[252,selective?19:12,...pair,250,251,252,253,selective?17:10];
+  assert.deepEqual(reads,entries.map(index=>index*4));
+ }
+});
+
+test('authored repeated four-texel patterns reuse packed BGR words within one span',()=>{
+ const mixed=[3,15,8,41],holes=[253,17,253,19],solid=[255,255,255,255];
+ const texture=Uint8Array.from([mixed,mixed,mixed,holes,holes,mixed,solid,solid].flat());
+ const palette=Uint8Array.from({length:1024},(_,i)=>(i*17+(i>>2)*23)&255);
+ for(const skip of [false,true])for(const shade of [33,77]){
+  palette[8*4]=shade; // selective shift maps index 3 to palette entry 8
+  const pixels=new Uint8Array(3+texture.length*3+2).fill(59),expected=pixels.slice();
+  for(let i=0;i<texture.length;i++){
+   const index=texture[i];if(skip&&index===253)continue;
+   const at=(index<10?index+5:index)*4;
+   expected.set(palette.subarray(at,at+3),3+i*3);
+  }
+  const read=DataView.prototype.getUint32;let lookups=0;
+  try{
+   DataView.prototype.getUint32=function(at,little){
+    if(this.buffer===palette.buffer)lookups++;return read.call(this,at,little);
+   };
+   assert.equal(tryCopyPackedNativeTextureSpan(pixels,palette,3,texture,0,texture.length,true,5,skip),true);
+  }finally{DataView.prototype.getUint32=read;}
+  assert.deepEqual(pixels,expected);
+  assert.equal(lookups,skip?5:13);
+ }
+});
+test('authored mixed and short indexed spans skip repeat-copy ownership checks',()=>{
+ const proto=Object.getPrototypeOf(Uint8Array.prototype),descriptor=Object.getOwnPropertyDescriptor(proto,'buffer');
+ const palette=Uint8Array.from({length:1024},(_,i)=>(i*17)&255);
+ for(const [count,repeated,expectedReads] of [[8,true,6],[32,false,6],[32,true,9]]){
+  const texture=Uint8Array.from({length:count},(_,i)=>repeated?i%4:i),pixels=new Uint8Array(count*3);
+  const draw=()=>tryCopyPackedNativeTextureSpan(pixels,palette,0,texture,0,count,false,0);
+  assert.equal(draw(),true); // Measure a steady draw with its DataViews already established.
+  const expected=Uint8Array.from({length:count*3},(_,i)=>palette[texture[Math.floor(i/3)]*4+i%3]);
+  pixels.fill(0);
+  let reads=0;
+  try{
+   Object.defineProperty(proto,'buffer',{...descriptor,get(){
+    if(this===pixels||this===palette||this===texture)reads++;
+    return descriptor.get.call(this);
+   }});
+   assert.equal(draw(),true);
+  }finally{Object.defineProperty(proto,'buffer',descriptor);}
+  assert.deepEqual(pixels,expected);assert.equal(reads,expectedReads);
+ }
+});
+test('authored long indexed patterns copy completed BGR groups up to a transparent break',async()=>{
+ const proto=Uint8Array.prototype,descriptor=Object.getOwnPropertyDescriptor(proto,'copyWithin'),copy=proto.copyWithin;
+ const set=DataView.prototype.setUint32,pattern=[19,4,200,37],palette=Uint8Array.from({length:1024},(_,i)=>(i*67+(i>>>2))&255);
+ let pixels,writes=0,bulk=[];
+ try{
+  proto.copyWithin=function(to,from,end){
+   if(this===pixels)bulk.push([to,from,end]);return copy.call(this,to,from,end);
+  };
+  DataView.prototype.setUint32=function(...args){
+   if(this.buffer===pixels?.buffer)writes++;return set.apply(this,args);
+  };
+  const {tryCopyPackedNativeTextureSpan:paint}=await import('../../web/petz/native-palette-spans.js?repeatTextureRun');
+  for(const hole of [false,true]){
+   const texture=Uint8Array.from({length:107},(_,i)=>pattern[i%4]);
+   if(hole)texture[48]=253;
+   const storage=new Uint8Array(texture.length*3+9).fill(83),expected=storage.slice();
+   pixels=storage.subarray(2,-2);writes=0;bulk=[];
+   for(let i=0;i<texture.length;i++){
+    const index=texture[i];if(index===253)continue;
+    const at=(index<10?index+5:index)*4;expected.set(palette.subarray(at,at+3),4+i*3);
+   }
+   assert.equal(paint(pixels,palette,2,texture,0,texture.length,true,5,true),true);
+   assert.deepEqual(storage,expected);
+   assert.equal(writes,hole?12:6);
+   assert.equal(bulk.length,hole?6:4);
+   assert.ok(bulk.every(([to,from,end])=>end<=to&&from>=2&&to+end-from<=2+104*3));
+  }
+ }finally{
+  DataView.prototype.setUint32=set;
+  if(descriptor)Object.defineProperty(proto,'copyWithin',descriptor);else delete proto.copyWithin;
+ }
+});
+test('authored recolored texture spans read four indices at once and preserve the selective threshold',()=>{
+ const texture=Uint8Array.from({length:27},(_,i)=>[255,0,9,10,1,254,11][i%7]);
+ const palette=Uint8Array.from({length:1024},(_,i)=>((i>>>2)*37+(i&3)*71)&255);
+ for(const selective of [false,true])for(const shift of [-257,253])for(const count of [16,17,18,19]){
+  const storage=new Uint8Array(64).fill(29),expected=storage.slice(),source=3;
+  for(let i=0;i<count;i++){
+   const index=texture[source+i],color=(selective&&index>=10?index:(index+shift)&255)*4;
+   for(let ch=0;ch<3;ch++)expected[2+3*i+ch]=palette[color+ch];
+  }
+  const get=DataView.prototype.getUint32,set=DataView.prototype.setUint32;
+  let inputs=0,colors=0,writes=0;
+  try{
+   DataView.prototype.getUint32=function(...args){
+    if(this.buffer===texture.buffer)inputs++;
+    if(this.buffer===palette.buffer)colors++;
+    return get.apply(this,args);
+   };
+   DataView.prototype.setUint32=function(...args){if(this.buffer===storage.buffer)writes++;return set.apply(this,args);};
+   if(selective)copyNativeTextureSpanAt(storage,palette,2,texture,1,24,2,count,true,shift);
+   else copyNativeTextureSpan(storage,palette,2,texture,source,count,false,shift);
+  }finally{DataView.prototype.getUint32=get;DataView.prototype.setUint32=set;}
+  assert.deepEqual(storage,expected);
+  assert.deepEqual([inputs,colors,writes],[4,16,12]);
+ }
+});
+test('authored textured spans preserve overlapping palette reads and a truncated write prefix',()=>{
+ const texture=Uint8Array.from({length:18},(_,i)=>i%4),alias=Uint8Array.from({length:1024},(_,i)=>i);
+ const expected=alias.slice();
+ for(let i=0;i<texture.length;i++)for(let c=0;c<3;c++)expected[i*3+2+c]=expected[texture[i]*4+c];
+ copyNativeTextureSpan(alias,alias,2,texture,0,18,false,0);
+ assert.deepEqual(alias,expected);
+ const short=new Uint8Array(51).fill(0x88),prefix=short.slice();
+ for(let i=0;i<short.length-1;i++)prefix[1+i]=expected[texture[Math.floor(i/3)]*4+i%3];
+ assert.throws(()=>copyNativeTextureSpan(short,expected,1,texture,0,18,true,0),RangeError);
+ assert.deepEqual(short,prefix);
+});
 test('solid coloured spans respect unaligned subview starts and every BGR tail',()=>{
  const palette=Uint8Array.of(243,37,129,0);
  for(let at=0;at<4;at++)for(let count=8;count<12;count++){
@@ -157,6 +335,33 @@ test('solid coloured spans respect unaligned subview starts and every BGR tail',
   for(let i=0;i<count*3;i++)expected[2+at+i]=palette[i%3];
   fillNativePaletteSpan(pixels,palette,at,count,0);
   assert.deepEqual(storage,expected,`view offset ${at}, length ${count}`);
+ }
+});
+
+test('authored long solid BGR spans double the painted prefix without touching neighbors',async()=>{
+ const prior=Object.getOwnPropertyDescriptor(Uint8Array.prototype,'copyWithin'),copy=Uint8Array.prototype.copyWithin;
+ let pixels,copies;
+ try{
+  Uint8Array.prototype.copyWithin=function(to,from,end){
+   if(this===pixels)copies.push([to,from,end]);
+   return copy.call(this,to,from,end);
+  };
+  const {fillNativePaletteSpan:fill}=await import('../../web/petz/native-palette-spans.js?longSolidSpans');
+  for(const count of [63,64,65,127,256]){
+   const bytes=new Uint8Array(count*3+13).fill(91),expected=bytes.slice();
+   const palette=Uint8Array.of(243,31,157,166);
+   pixels=bytes.subarray(3,-3);copies=[];
+   for(let i=0;i<count*3;i++)expected[5+i]=palette[i%3];
+   fill(pixels,palette,2,count,0);
+   assert.deepEqual(bytes,expected);
+   assert.equal(copies.length,count<64?0:Math.ceil(Math.log2(count/4)));
+   for(const [to,from,end] of copies){
+    assert.equal(from,2);assert.ok(end<=to);assert.ok(to+end-from<=2+count*3);
+   }
+  }
+ }finally{
+  if(prior)Object.defineProperty(Uint8Array.prototype,'copyWithin',prior);
+  else delete Uint8Array.prototype.copyWithin;
  }
 });
 

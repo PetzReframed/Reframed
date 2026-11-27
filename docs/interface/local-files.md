@@ -7,6 +7,14 @@ kept in this browser; both games use it. This page describes the window, then ho
 the game. Petz 5's File > Import From, which the port runs from that window, has
 [a page of its own](../petz/interface/import-from.md).
 
+### Installed desktop games
+
+The desktop games keep supported player files as ordinary files under `resources/petz/` or `resources/oddballz/`. Windows places this directory beside the game executable. Linux places it beside the installed game’s `payload` directory. macOS places it beside the signed application bundle. A Windows per-user installation normally has a writable installation directory. System-wide installs on Linux or macOS often require administrator privileges to change that directory.
+
+When the installation directory is read-only, the game creates the same directory structure in its per-user application data directory. It remembers that choice across updates. The Local Files API reports the actual directory and the installation directory. Imported bytes remain separate from the package files replaced during an update. A Petz save can be found under `Adopted Petz`, a custom playscene under `Area`, and the Oddballz live checkpoint under `Profiles`.
+
+The game checks a file’s SHA-256 digest before replacing, moving or deleting it. An edit made in another program changes the digest and causes the in-game operation to report a conflict. A restore validates each incoming file and keeps existing names, including names that differ only in case. The game stages new files beside their destinations and uses a recovery journal during publication. Individual files appear complete on disk. A separate program watching several directories can observe files arriving one by one during a multi-file restore.
+
 ## File > Local Files
 
 **Local Files...** (a port addition, command 61403, control key
@@ -56,6 +64,8 @@ ones the Editor saves and are not counted there; the most files is 1,000 unless
 `PETZ_LOCAL_FILES_MAX_FILES` says otherwise). At the bottom is **Reload game**, on
 the left (Petz 5 only). The window has no Close button: the title-bar X and Escape
 close it.
+
+The desktop apps show the file count and space used. Their Local Files libraries have no application quota for total bytes or file count. Available device storage, file format requirements and ZIP limits still apply.
 
 **One size.** The window is 760 pixels wide and keeps one size whatever folder is
 chosen and whatever it shows: both lists have a fixed height, the note's place is

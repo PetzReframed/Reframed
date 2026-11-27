@@ -2,7 +2,7 @@ import { createNativeMemoryDestruction } from "./native-memory-destruction.js";
 import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "./native-raw-memory.js";
 import { createNativeScriptStorage } from "./native-script-storage.js";
 import { createNativeMemoryLoading } from "./native-memory-loading.js";
-import { nativeBallzDwords } from "./native-ballz-storage.js";
+import { nativeBallzDwords, tryZeroNativeBallzDwords } from "./native-ballz-storage.js";
 
 // _LoadBallzHeader 4519b0..451eed, including its ErrorType catch at451e9c.
 // The packed BHD is live writable memory, not decodeRawFrameDirectory output.
@@ -100,15 +100,18 @@ export function createNativeBallzHeader(actor, world) {
       const allocated = call("allocateNativePetConstruction", (grown * 4) >>> 0);
       const oldCount = signed(node[count]);
       node[pointer] = allocated;
-      storage.zeroWords(nativeBallzDwords(allocated), oldCount);
+      if (!tryZeroNativeBallzDwords(allocated, 0, oldCount)) storage.zeroWords(nativeBallzDwords(allocated), oldCount);
       const copyCount = signed(node[count]);
       if (copyCount > 0) storage.copyWords(nativeBallzDwords(node[pointer]), nativeBallzDwords(old), copyCount);
       if (!nil(old)) call("freeNativePetConstruction", old);
     }
     const previous = signed(node[count]);
     if (previous < requested) {
-      const backing = nativeBallzDwords(node[pointer]);
-      for (let i = previous; i < requested; i++) backing[wordSlot(backing, i)] = 0;
+      const allocation = node[pointer];
+      if (!tryZeroNativeBallzDwords(allocation, previous, requested)) {
+        const backing = nativeBallzDwords(allocation);
+        for (let i = previous; i < requested; i++) backing[wordSlot(backing, i)] = 0;
+      }
     }
     node[count] = requested;
   }

@@ -8,11 +8,14 @@ from pathlib import Path
 import re
 import subprocess
 
+if __package__:
+    from .desktop_updates import LABELS, PACKAGES, installer_name, valid_version, write_feeds
+else:
+    from desktop_updates import LABELS, PACKAGES, installer_name, valid_version, write_feeds
+
 
 REPOSITORY = 'PetzReframed/Reframed'
-ASSETS = tuple(f'{game}-Reframed-{platform}'
-               for game in ('Petz-5', 'Oddballz')
-               for platform in ('windows-x64.exe', 'macos-universal.dmg', 'linux-x64.deb'))
+ASSETS = tuple(installer_name(game, platform) for game in LABELS for platform in PACKAGES)
 
 
 def release_tag(env, event):
@@ -25,17 +28,19 @@ def release_tag(env, event):
         raise ValueError('Invalid workflow commit')
     if ref == 'refs/heads/main' and repo.get('default_branch') == 'main':
         return 'desktop-' + sha
-    match = re.fullmatch(r'refs/tags/(v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?)', ref)
-    if match and len(match[1]) <= 128:
-        return match[1]
+    if ref.startswith('refs/tags/v'):
+        tag = ref.removeprefix('refs/tags/')
+        if len(tag) <= 128 and valid_version(tag[1:]):
+            return tag
     raise ValueError('Desktop releases require main or a version tag')
 
 
-def asset_digests(directory):
-    if {p.name for p in directory.iterdir()} != set(ASSETS):
+def asset_digests(directory, extras=()):
+    names = (*ASSETS, *sorted(extras))
+    if {p.name for p in directory.iterdir()} != set(names):
         raise ValueError('Expected exactly six desktop installers: ' + ', '.join(ASSETS))
     digests = {}
-    for name in ASSETS:
+    for name in names:
         path = directory / name
         if path.is_symlink() or not path.is_file() or not path.stat().st_size:
             raise ValueError('Invalid desktop installer: ' + name)
@@ -71,8 +76,11 @@ def check_tag(tag, sha):
     return True
 
 
-def publish(directory, tag, sha):
-    digests = asset_digests(directory)
+def publish(directory, tag, sha, updates=None):
+    extras = ()
+    if updates is not None:
+        extras = write_feeds(updates, directory, tag)
+    digests = asset_digests(directory, extras)
     tagged = check_tag(tag, sha)
     matches = [r for r in pages('releases?per_page=100') if r['tag_name'] == tag]
     if len(matches) > 1:
@@ -95,19 +103,28 @@ def publish(directory, tag, sha):
             row = existing.get(name)
             if row and (row['state'] != 'uploaded' or row.get('digest') != digest):
                 raise ValueError('Published installer differs from the checked file: ' + name)
+    missing, replacements = [], []
     for name, digest in digests.items():
         row = existing.get(name)
         if row and row['state'] == 'uploaded' and row.get('digest') == digest:
             continue
-        # An interrupted upload can leave an incomplete asset on the draft.
-        gh('release', 'upload', tag, str((directory / name).resolve()), '--repo', REPOSITORY,
-           *(['--clobber'] if row else []))
+        path = str((directory / name).resolve())
+        if row:
+            replacements.append(path)
+        else:
+            missing.append(path)
+    if missing:
+        gh('release', 'upload', tag, *missing, '--repo', REPOSITORY)
+    if replacements:
+        # Only an incomplete or mismatched asset on a draft reaches this batch.
+        gh('release', 'upload', tag, *replacements, '--repo', REPOSITORY, '--clobber')
     final = inventory()
     for name, digest in digests.items():
         row = final.get(name, {})
         if row.get('state') != 'uploaded' or row.get('digest') != digest:
             raise ValueError('Release asset verification failed: ' + name)
-    check_tag(tag, sha)
+    if not check_tag(tag, sha) and tagged:
+        raise ValueError('Release tag disappeared during verification: ' + tag)
     if release['draft']:
         published = api(endpoint, '-X', 'PATCH', '-F', 'draft=false')
         if published['draft'] or published['tag_name'] != tag or not check_tag(tag, sha):
@@ -118,9 +135,10 @@ def publish(directory, tag, sha):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--assets', required=True, type=Path)
+    parser.add_argument('--updates', type=Path)
     args = parser.parse_args()
     event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text(encoding='utf-8'))
-    publish(args.assets, release_tag(os.environ, event), os.environ['GITHUB_SHA'])
+    publish(args.assets, release_tag(os.environ, event), os.environ['GITHUB_SHA'], args.updates)
 
 
 if __name__ == '__main__':

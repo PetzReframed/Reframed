@@ -55,8 +55,7 @@ Component coverage: `tests/petz/native-oberon-pick-area.test.mjs` builds the
 original menu 122 through `408db0` and checks `409a20` row states in the Family
 Room, Fullscreen and the Adoption Center, the queued command 9, the `Trn`
 lookup of `409900`, the `4046b0` Go To arms and the `406920` `WM_MENUSELECT`
-arm. It also checks the port limitation: the Desktop row (`0x2b0b`) stays
-disabled in every scene and its command does nothing. `tests/petz/browser-native-popup-platform.test.mjs` checks the TrackPopupMenu
+arm. Desktop queues Fullscreen on a supported desktop host, is disabled there while already in Fullscreen or Active Background, and is omitted from the browser popup. `tests/petz/browser-native-popup-platform.test.mjs` checks the TrackPopupMenu
 panel: order, states, submenu, `WM_INITMENUPOPUP`, the closing
 `WM_MENUSELECT` and the posted `WM_COMMAND`, and cancellation.
 `tests/petz/test_native_oberon_pick_area.py` pins the bodies and tables (see
