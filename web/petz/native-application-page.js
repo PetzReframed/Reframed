@@ -258,7 +258,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // start first reads the setting. While it is on, the overlay also names the drawing backend in use.
  const gpuDrawingSetting=availability.hidden(BROWSER_GPU_DRAWING_CONTROL)?null:createBrowserGpuDrawingSetting({storage:optionStorage,detect:()=>detectBrowserGpu(view)});
  const drawingNote=d=>d.backend==='gpu'?t(d.software?'overlay.gpuSoftware':'overlay.gpuOn'):t('overlay.gpuOff',{reason:t('overlay.gpuReason.'+d.reason)});
- const rateOverlay=createBrowserRateOverlay({container:viewport,counters:()=>{const c=application.rateCounters();return c?.drawing?{...c,note:drawingNote(c.drawing)}:c;}});
+ const rateOverlay=createBrowserRateOverlay({container:workspace,menuBar:()=>workspace.querySelector('[data-desktop-menu]'),counters:()=>{const c=application.rateCounters();return c?.drawing?{...c,note:drawingNote(c.drawing)}:c;}});
  const syncRateOverlay=()=>{if(['playing','stopped'].includes(phase)&&rateOverlaySetting.enabled&&!availability.hidden(RATE_OVERLAY)&&typeof application?.rateCounters==='function')rateOverlay.start();else rateOverlay.stop();};
  rateOverlaySetting.subscribe(syncRateOverlay);
  // Sound Options > Mute when the game is in the background (port setting, off by default; hidden key: never mutes).

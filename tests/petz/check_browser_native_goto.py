@@ -386,6 +386,7 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
         background_events = []
         if desktop_travel:
             context.add_init_script("""window.__REFRAMED_PETZ_DESKTOP_SCENE__ = true;
+                localStorage.setItem('petz-port.fps-overlay', 'true');
                 localStorage.setItem('petz-port.frame-rate', '60');""")
             def background(route):
                 # The desktop host consumes these navigations without replacing the game page.
@@ -460,6 +461,10 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
                     gear.wait_for(state='visible', timeout=10000)
                     assert gear.get_attribute('aria-expanded') == str(expected).lower()
                     assert bar.is_visible() == expected
+                    readout = page.locator('[data-desktop-menu] [data-rate-overlay]')
+                    readout.wait_for(state='visible' if expected else 'hidden')
+                    if expected:
+                        assert 'FPS' in readout.inner_text() and 'TPS' in readout.inner_text()
                 unlock_desktop_test_toys(page, poll)
                 menu_visible(True)
                 gear.click()

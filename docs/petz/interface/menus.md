@@ -77,7 +77,7 @@ still throws on a failed write as before; that was not changed. No node test
 reaches the game's first scene, so the Petz 5 line itself was not run by its
 writer; the probe is tested in `tests/shared/browser-game-page-fill.test.mjs`.
 
-The gear in the lower-left corner of the Toy Case shows or hides the menu bar. The game remembers your choice for regular rooms. Each visit to Desktop starts with the bar hidden. The gear works there too.
+The gear in the lower-left corner of the Toy Case shows or hides the menu bar. The game remembers your choice for regular rooms. Each visit to Desktop starts with the bar hidden. The FPS, TPS and GPU display sits in the menu bar beside the game controls.
 
 ### Download and save icons
 
