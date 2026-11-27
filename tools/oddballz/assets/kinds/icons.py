@@ -8,7 +8,7 @@ from tools.petz.assets.kinds.icons import _TYPES, _from_file, _to_file
 
 KIND = "icons"
 TYPES = _TYPES[:2]
-README = "icons/<id>.ico: icon groups (RT_GROUP_ICON) with their images (RT_ICON); the .ico holds the images unchanged."
+README = "| `icons/<id>.ico` | RT_GROUP_ICON groups containing their original RT_ICON images |"
 
 
 def to_files(entries: list) -> dict:

@@ -2,7 +2,7 @@
 
 [Documentation](../../README.md) | [Petz 5](../README.md)
 
-Petz 5's own menus and windows: the menus and the pointer, the options windows, the Help menu and Petz Profile, Petz Photo and pet pictures, the Intro pages, File > Import From, pet storage in the browser, rehoming, the Tools menu and the pet editor, Mods, and touch and the phone layout. What both games share is in [the shared interface](../../interface/README.md).
+These pages describe the controls players use to manage pets, take pictures and change Petz 5 settings on desktop and touch screens. For windows used by both games, see the [shared interface](../../interface/README.md).
 
 | Page | Contents |
 | --- | --- |
@@ -21,7 +21,7 @@ Petz 5's own menus and windows: the menus and the pointer, the options windows, 
 
 ## Bugs
 
-Defects of the original game and of this port in this area, one page each: `bugs/original/` and `bugs/port/`. The [index of original-game bugs](../original-game/README.md#bugs-of-the-original-game) lists the Petz 5 ones of every area.
+For defects across all Petz 5 systems, see the [original-game bug index](../original-game/README.md#bugs-of-the-original-game).
 
 ### Original
 

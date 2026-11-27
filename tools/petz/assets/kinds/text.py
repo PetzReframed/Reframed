@@ -13,8 +13,10 @@ from tools.petz.assets.kinds import _named_files
 KIND = "text"
 EXTENSIONS = {"TXT": ".txt", "LOG": ".log", "OUT": ".out"}
 TYPES = tuple(EXTENSIONS)
-README = ("text/<NAME>.txt: text resources byte for byte (TXT tables, sound lists and texts; .log assertion logs; "
-          ".out text palette).")
+README = (
+    "| `text/<NAME>.txt`, `.log`, `.out` | Original text bytes for TXT tables, sound lists, other "
+    "texts, assertion logs and the text palette |"
+)
 
 
 def to_files(entries: list) -> dict:

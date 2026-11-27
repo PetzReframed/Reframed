@@ -11,7 +11,7 @@ from tools.petz.assets.kinds._graphics import keep_raw
 
 KIND = "sounds"
 TYPES = ("WAV",)
-README = "sounds/<NAME>.wav: the module's sounds (WAV resources), RIFF/WAVE PCM files, byte for byte."
+README = "| `sounds/<NAME>.wav` | Original RIFF/WAVE PCM audio from module WAV resources |"
 
 
 def to_files(entries: list) -> dict:

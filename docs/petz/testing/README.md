@@ -2,7 +2,7 @@
 
 [Documentation](../../README.md) | [Petz 5](../README.md)
 
-What is verified about Petz 5, area by area, by which test or check, on what and with which limits. How testing is organised, the test environment and the checks of what both games share are in [Testing](../../testing/README.md).
+Find the tests for a Petz 5 feature, what they exercised and where their coverage ends. The [testing guide](../../testing/README.md) describes the environment and the checks shared with Oddballz.
 
 | Page | Contents |
 | --- | --- |

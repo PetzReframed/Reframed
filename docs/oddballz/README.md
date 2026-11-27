@@ -2,26 +2,24 @@
 
 [Documentation](../README.md)
 
-Oddballz (PF.Magic, 1996), the second game beside Petz 5, ported from the original program and files. The former page `oddballz.md` was split by subject into this folder; its section names are unchanged.
+PF.Magic released Oddballz in 1996. Reframed rebuilds its playpen, creatures and toys from the original program and game files.
 
-What is verified, check by check, is in the testing folder: [chooser and page](testing/page-and-chooser.md), [components](testing/components.md) and [several creatures](testing/several-creatures.md).
+For test coverage, see the [game chooser and page](testing/page-and-chooser.md), [creature and playpen components](testing/components.md) and [play with several creatures](testing/several-creatures.md).
 
 | Page | Contents |
 | --- | --- |
-| [Oddballz: scope and assets](scope-and-assets.md) | What the Oddballz port covers, the original disk and what is imported from it, the downloadable eggs, the `resources/oddballz/` tree, and how it is imported, verified and rebuilt. |
-| [Oddballz: formats and the bundle](formats-and-bundle.md) | The file formats of Oddballz and how they relate to Petz 5's, and the bundle the page loads. |
-| [Oddballz: the page and what it stores](page-and-storage.md) | The game chooser, the Oddballz page with its dialogs and Welcome page, Local Files, backup and restore, what is kept between visits and browser support. |
-| [Oddballz: the playpen and the creature](playpen-and-creature-drawing.md) | The playpen drawn over the window, how the program draws a creature and how its scripts animate it. |
-| [Oddballz: hatching, hands and behaviour](creature-behaviour.md) | Hatching, the hand, and how creatures respond: the individual responses that were read from the original program, transformation coats and natural play. |
-| [Oddballz: the camera and the Pop Box](camera-and-pop-box.md) | What the camera and gallery share with Petz 5, the Photo window, postcards, and the Pop Box panel. |
+| [Oddballz: scope and assets](scope-and-assets.md) | Port scope, assets from the original disk, downloadable eggs and how to import, verify and rebuild `resources/oddballz/`. |
+| [Oddballz: formats and the bundle](formats-and-bundle.md) | Oddballz file formats, their relationship to Petz 5 formats and the bundle the browser loads. |
+| [Oddballz: the page and what it stores](page-and-storage.md) | Game selection, dialogs, the Welcome page, Local Files, backups, persistent storage and browser support. |
+| [Oddballz: the playpen and the creature](playpen-and-creature-drawing.md) | How the game draws the playpen and its creatures, and how scripts animate them. |
+| [Oddballz: hatching, hands and behaviour](creature-behaviour.md) | Hatching, hand interactions, creature responses from the original program, transformation coats and natural play. |
+| [Oddballz: the camera and the Pop Box](camera-and-pop-box.md) | Camera and gallery features shared with Petz 5, the Photo window, postcards and the Pop Box panel. |
 | [Oddballz: sound](sound.md) | The original sound model, a defect in its sound-start cache, and how the playpen loads sounds. |
-| [Oddballz: several creatures out](several-creatures-out.md) | A port addition that lets several creatures be out together: the units, the page, how creatures notice each other, OddLove and egg copies; and copies of the Shelf's toys, with several Pop Boxes. |
-| [Oddballz: state of the work and verification limits](milestones-and-limits.md) | The state of each part of the port, the creature's state table, individual behaviours that were verified, and the limits of what was verified. |
-| [Oddballz playpen cost](playpen-cost.md) | What an update, a drawing and a paint of the Oddballz playpen cost in the browser with one to twenty creatures out, and the exact changes that cut them: kept ready texture pixels, bit counts without strings, rows written at once and a paint that passes unchanged pixels four at a time. |
+| [Oddballz: several creatures out](several-creatures-out.md) | How the port runs several creatures in one playpen, including how they notice each other, OddLove, egg copies and duplicate Shelf toys and Pop Boxes. |
+| [Oddballz: state of the work and verification limits](milestones-and-limits.md) | Implementation status by feature, the creature state table and the evidence for individual behaviours. |
+| [Oddballz playpen cost](playpen-cost.md) | Browser timings for updates, drawing and painting with one to twenty creatures. The page measures the effects of caching texture pixels, counting bits directly, writing whole rows and copying four unchanged pixels at a time. |
 
 ## Bugs
-
-Defects of the original game and of this port in this area, one page each: `bugs/original/` and `bugs/port/`.
 
 ### Original
 
@@ -51,7 +49,7 @@ Defects of the original game and of this port in this area, one page each: `bugs
 | [The compact Incubator gave no refusal sound](bugs/port/compact-incubator-refusal-sound.md) | Clicking an empty cell or trying to take one more egg at capacity stayed silent even when the playpen carried the recording. |
 | [Loose eggs retained a temporary pickup rectangle](bugs/port/loose-egg-retained-pickup-rectangle.md) | A loose egg kept its temporary hit area after the playpen finished sampling the buttons. |
 | [Two first returns could lose a naming prompt](bugs/port/simultaneous-first-returns-lost-a-naming-prompt.md) | Two eggs returning during one update could consume both first-visit flags and show only the last naming prompt. |
-| [Idle's scan stopped the game when sprite type 33 answered nothing](bugs/port/idle-scan-stopped-when-type-33-answered-nothing.md) | The scan read the holder of an empty answer. |
+| [Idle's scan stopped the game when sprite type 33 answered nothing](bugs/port/idle-scan-stopped-when-type-33-answered-nothing.md) | During an idle scan, the game tried to read the holder of an empty response. |
 | [Window reactions ignored coat strokes](bugs/port/window-reactions-ignored-coat-strokes.md) | The petting receiver skipped creatures in global state 20. |
 | [A shared funnel could take a creature released on the floor](bugs/port/shared-funnel-took-a-creature-from-the-floor.md) | Another unit's return could carry a distant creature into the funnel. |
 | [A swallowed Gravitron did not pull loose toys](bugs/port/swallowed-gravitron-did-not-pull-toys.md) | While the creature owned the Gravitron, the toy's field could not move loose playpen objects. |

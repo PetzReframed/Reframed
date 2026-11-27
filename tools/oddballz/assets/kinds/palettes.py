@@ -13,7 +13,7 @@ from tools.petz.assets.kinds import _json_or_raw
 
 KIND = "palettes"
 TYPES = ("PALT",)
-README = "palettes/<id>.json: the program's palettes (PALT), colours as #rrggbb in palette order."
+README = "| `palettes/<id>.json` | PALT colours in original palette order, written as `#rrggbb` |"
 
 
 def _decode(data: bytes) -> dict:

@@ -4,7 +4,7 @@ A kind module (tools/petz/assets/kinds/<name>.py) exposes:
   KIND    plain-word folder it writes in every module folder ("bitmaps", "sounds"), or a file stem: KIND "strings"
           may write "strings.json" instead of a folder. Nothing outside KIND/ or KIND.json.
   TYPES   the PE resource types it claims: ints for numeric types (2 = RT_BITMAP), str for named types ("WAV").
-  README  optional: a few lines on the file format(s), copied into resources/petz/README.md.
+  README  optional: one or more Markdown rows for the Files and Contents table in resources/petz/README.md.
   to_files(entries) -> {module-relative path: bytes}; sets entry.file (the file that holds the entry) on every entry
           and may set entry.note (JSON-serializable dict, saved in module.json and handed back to from_files).
           A .bmp file it writes is stored in the tree as <stem>.jxl (tools/petz/assets/pictures.py); from_files receives
@@ -109,7 +109,7 @@ def stem(entry: Entry, label: str | None = None) -> str:
 class _Raw:
     KIND = "data"
     TYPES = ()
-    README = "data/<TYPE>/<name>.bin: resources of a type no kind converts yet, byte for byte."
+    README = "| `data/<TYPE>/<name>.bin` | Original bytes for resource types without a converter |"
 
     @staticmethod
     def to_files(entries):

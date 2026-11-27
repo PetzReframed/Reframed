@@ -12,7 +12,7 @@ from server.oddballz import win16
 
 KIND = "strings"
 TYPES = (6,)
-README = 'strings.json: the module\'s string tables (RT_STRING, 16-bit form), {"<string id>": "text"} in id order.'
+README = "| `strings.json` | 16-bit RT_STRING text keyed by string ID, in ID order |"
 FILE = "strings.json"
 
 

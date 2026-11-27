@@ -17,8 +17,10 @@ from tools.petz.assets.kinds._graphics import RT_GROUP_ICON, RT_ICON, SS_ICON, d
 
 KIND = "icons"
 TYPES = (RT_GROUP_ICON, RT_ICON)
-README = ("icons/<id>[ <dialog caption>].ico: icon groups (RT_GROUP_ICON) with their images (RT_ICON); the .ico holds "
-          "the images unchanged.")
+README = (
+    "| `icons/<id>[ <dialog caption>].ico` | RT_GROUP_ICON groups containing their original RT_ICON "
+    "images |"
+)
 _TYPES = (RT_GROUP_ICON, RT_ICON, 1)
 
 

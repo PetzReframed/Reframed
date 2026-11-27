@@ -2,7 +2,7 @@
 
 [Documentation](../../README.md) | [Petz 5](../README.md)
 
-Findings about the original Petz 5: quirks the port keeps, a review of PetzA, and the index of every defect of the original game, each on its own page in the area of its system.
+Which quirks of the original Petz 5 does Reframed preserve? The notes cover those behaviours and PetzA features. The bug index below groups confirmed defects by the part of the game they affect.
 
 | Page | Contents |
 | --- | --- |
@@ -11,16 +11,14 @@ Findings about the original Petz 5: quirks the port keeps, a review of PetzA, an
 
 ## Bugs of the original game
 
-Each confirmed defect of the original game has a page of its own in the `bugs/original/` folder of the area its
-system belongs to; the tables below list them by area. A page of a corrected defect includes:
+Each report links the evidence for a defect in the original game. For bugs corrected in Reframed, it also covers the following.
 
 - The original bug, its trigger and supporting evidence.
 - The changed behavior and why it corrects the bug.
 - The affected code and regression tests.
 - Any effect on gameplay or original `.pet`, `.dog` and `.cat` compatibility.
 
-A page of a defect that was found by reading the original's code, and that the port keeps or has not decided on,
-gives the evidence and says what the port does where that is recorded.
+For defects identified in the original code, the report gives the evidence and any known decision about preserving or changing the behaviour.
 
 The separate Oddballz implementation records its confirmed
 [sound-start cache defect](../../oddballz/bugs/original/failed-sound-start-writes-past-the-cache.md)
@@ -42,7 +40,7 @@ with its own source evidence and regression limits.
 | [An endless pickup retry writes past a layered script buffer](../engine/bugs/original/pickup-retry-overruns-a-layered-script-buffer.md) | An endless pickup retry fills a layered script stack and writes past it. |
 | [A saved age or fatness outside 0 to 100 shapes the pet without a limit](../engine/bugs/original/age-or-fatness-outside-0-to-100-shapes-the-pet.md) | An edited age or fatness outside 0 to 100 shapes the pet without a limit. |
 | [A history sample in the future blocks that tag](../engine/bugs/original/future-history-sample-blocks-its-tag.md) | A history sample moved past the clock blocks new samples of its tag. |
-| [Two dog breeds' sound lists name sounds that cannot be found](../engine/bugs/original/sound-list-rows-name-sounds-that-cannot-be-found.md) | Seven rows of the Dachshund's and the Jack Russell's sound lists play nothing in the original; Reframed corrects their names. |
+| [Two dog breeds' sound lists name sounds that cannot be found](../engine/bugs/original/sound-list-rows-name-sounds-that-cannot-be-found.md) | Seven rows of the Dachshund's and the Jack Russell's sound lists are silent in the original. Reframed corrects their names. |
 
 ### Interface
 

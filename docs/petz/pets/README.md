@@ -2,7 +2,7 @@
 
 [Documentation](../../README.md) | [Petz 5](../README.md)
 
-Pet behaviour: interaction with the player, goals, plans and states, learning, pets with each other, breeding, adoption and the port's additions.
+These pages describe how pets choose what to do, respond to the player and each other, learn tricks and raise a litter. They also cover adoption and behaviour introduced by the port.
 
 | Page | Contents |
 | --- | --- |
@@ -26,7 +26,7 @@ Pet behaviour: interaction with the player, goals, plans and states, learning, p
 
 ## Bugs
 
-Defects of the original game and of this port in this area, one page each: `bugs/original/` and `bugs/port/`. The [index of original-game bugs](../original-game/README.md#bugs-of-the-original-game) lists the Petz 5 ones of every area.
+For defects across all Petz 5 systems, see the [original-game bug index](../original-game/README.md#bugs-of-the-original-game).
 
 ### Original
 
@@ -58,13 +58,13 @@ Defects of the original game and of this port in this area, one page each: `bugs
 | Bug | Summary |
 | --- | --- |
 | [A fighting pet disappeared](bugs/port/a-fighting-pet-disappeared.md) | Combat moved one pet into its partner without setting its drawing attachment. |
-| [Social goals ignored the partner relationship requirement](bugs/port/social-goals-ignored-the-partner-relationship.md) | The minimum relationship type was read from the wrong word, so nearly any pair could flirt; fixed. |
+| [Social goals ignored the partner relationship requirement](bugs/port/social-goals-ignored-the-partner-relationship.md) | The minimum relationship type was read from the wrong word, so nearly any pair could flirt. The port now reads the correct word. |
 | [Earning the Happy Pet Certificate stopped the game](bugs/port/earning-the-certificate-stopped-the-game.md) | Before the dialog was ported, earning the certificate stopped the game. |
 | [Releasing a pet into a basket stopped the game](bugs/port/releasing-a-pet-into-a-basket-stopped-the-game.md) | The dropped states did not route SetDrawPoint, which basket types 2 and 3 call. |
 | [Opening the Family Room window with a pet out stopped the game](bugs/port/opening-the-family-room-window-stopped-the-game.md) | The pet event dispatch answered GetLove only for a few classes. |
 | [A catch attachment stopped the game at an unimplemented hook](bugs/port/pickup-attachment-stopped-at-an-unimplemented-hook.md) | The attachment test asked an unimplemented hook for a pet target's state. |
 | [A thrown pet with the Case in its room stopped the game](bugs/port/thrown-pet-near-the-case-stopped-the-game.md) | The Case z-sort did not route +21c for a pet in state 65. |
-| [Two dogs playing catch stopped the game](bugs/port/two-dogs-playing-catch-stopped-the-game.md) | The toss, nip and catch-attachment states read a pet's state machine through a slot that holds its table, and the catch had no +274 route for balls and starter toys; fixed. |
+| [Two dogs playing catch stopped the game](bugs/port/two-dogs-playing-catch-stopped-the-game.md) | The toss, nip and catch-attachment states read a pet's state machine through a slot that holds its table, and the catch had no +274 route for balls and starter toys. The port corrects both errors. |
 | [Petting a pet in the Adoption Center stopped the game](bugs/port/petting-in-the-adoption-center-stopped-the-game.md) | The petting cast had no answer for the Adoption Center's Area. |
 | [Petting a pet in a basket stopped the game](bugs/port/petting-a-pet-in-a-basket-stopped-the-game.md) | The petting cast had no route for a pet whose Host is a toy's. |
 | [A dog swapping its toy for a stick or a bone stopped the game](bugs/port/dog-swapping-a-toy-stopped-the-game.md) | Plan 97's router had no route for the old toy's deletion. |
@@ -75,7 +75,7 @@ Defects of the original game and of this port in this area, one page each: `bugs
 | [Baskets built from their modules were never found](bugs/port/baskets-built-from-modules-were-never-found.md) | Module-built baskets answered the basket query false. |
 | [Every breed used the base eye-target body](bugs/port/every-breed-used-the-base-eye-target-body.md) | The base EyesNormal body was used for breeds that override it. |
 | [The first fearful spray stopped the game](bugs/port/first-fearful-spray-stopped-the-game.md) | The fear and shame emotions and Pet +370 had no port. |
-| [Petting a newborn stopped the game](bugs/port/petting-a-newborn-stopped-the-game.md) | Pet +988 was taken for a sound; it is ILoveYouMom. |
+| [Petting a newborn stopped the game](bugs/port/petting-a-newborn-stopped-the-game.md) | The port treated ILoveYouMom at Pet +988 as a sound. |
 | [A pig's emotion update stopped the game](bugs/port/pig-emotion-update-stopped-the-game.md) | The pig's emotion update had a frame of 0xf4 bytes instead of 0xf8. |
 | [A due litter with the Hart still in the room stopped the game](bugs/port/hart-at-the-area-exit-stopped-the-game.md) | The Area exit did not treat the Hart like the other plain actors. |
 | [The basket goal's filter stopped the game on a mouse](bugs/port/basket-goal-filter-stopped-on-a-mouse.md) | The goal target-class queries had no answer for a MouseSprite. |
@@ -101,4 +101,4 @@ Defects of the original game and of this port in this area, one page each: `bugs
 | [State 10 skipped the final cat landing roll](bugs/port/state-10-skipped-the-final-cat-landing-roll.md) | An else-if skipped the original fallthrough. |
 | [A pig nosing the Enchanted Box stopped the game](bugs/port/a-pig-nosing-the-enchanted-box-stopped-the-game.md) | The action-state dispatcher lacked the boxes' speed and angle. |
 | [A failed dance frame load raised an error instead of failing quietly](bugs/port/failed-dance-frame-load-raised-an-error.md) | The half-built frame node's library went to the XMemory destructor. |
-| [Deleting a newborn its mother carried stopped the game](bugs/port/deleting-a-carried-newborn-stopped-the-game.md) | A pet in its destructor was sent to its breed module; it now takes the shared (executable) bodies. |
+| [Deleting a newborn its mother carried stopped the game](bugs/port/deleting-a-carried-newborn-stopped-the-game.md) | A pet in its destructor was sent to its breed module. The port now calls the shared routines from the original executable. |

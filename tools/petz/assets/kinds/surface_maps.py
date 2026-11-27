@@ -17,8 +17,10 @@ from tools.petz.assets.kinds import _json_or_raw
 
 KIND = "surface maps"
 TYPES = ("SRF",)
-README = ("surface maps/<NAME>.json: room surface maps (SRF): cell size, a row-per-line grid of surface materials "
-          "(one hex digit per cell), and the per-column horizon and lowest arrays.")
+README = (
+    "| `surface maps/<NAME>.json` | SRF cell size, surface material grid (one row per line and one hex "
+    "digit per cell), and per-column horizon and lowest arrays |"
+)
 
 
 def decode(data: bytes) -> dict:

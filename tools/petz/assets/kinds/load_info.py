@@ -15,8 +15,10 @@ from tools.petz.assets.kinds import _json_or_raw
 
 KIND = "load info"
 TYPES = (10,)
-README = ("load info.json: the module's LoadInfo records (RCDATA 1003): sprite class, display name, id and flags of "
-          "each item it adds.")
+README = (
+    "| `load info.json` | LoadInfo records (RCDATA 1003) with the sprite class, display name, ID and "
+    "flags for each item the module adds |"
+)
 RECORD = struct.Struct("<32s32sII")
 
 

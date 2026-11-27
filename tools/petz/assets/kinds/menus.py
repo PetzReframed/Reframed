@@ -15,7 +15,7 @@ from tools.petz.assets.kinds import _json_or_raw, _utf16
 
 KIND = "menus"
 TYPES = (4,)
-README = "menus/<id>.json: menus (RT_MENU) as an item tree: command ids, texts and option flags."
+README = "| `menus/<id>.json` | RT_MENU item trees with command IDs, text and option flags |"
 
 MF_POPUP, MF_END = 0x10, 0x80
 FLAGS = {0x1: "GRAYED", 0x2: "INACTIVE", 0x4: "BITMAP", 0x8: "CHECKED", 0x20: "MENUBARBREAK", 0x40: "MENUBREAK",

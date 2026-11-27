@@ -11,7 +11,10 @@ from tools.petz.assets.kinds import _named_files
 KIND = "scripts"
 EXTENSIONS = {"SCP": ".scp"}
 TYPES = tuple(EXTENSIONS)
-README = "scripts/<NAME>.scp: compiled behaviour script libraries (SCP), binary, byte for byte (decoder: server/petz/scp.py)."
+README = (
+    "| `scripts/<NAME>.scp` | Original compiled behaviour script libraries. See the [SCP "
+    "decoder](../../server/petz/scp.py). |"
+)
 
 
 def to_files(entries: list) -> dict:

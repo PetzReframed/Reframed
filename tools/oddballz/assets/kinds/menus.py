@@ -9,7 +9,7 @@ from tools.petz.assets.kinds import _json_or_raw
 
 KIND = "menus"
 TYPES = (4,)
-README = "menus/<id>.json: menu templates (RT_MENU, 16-bit form) as item trees; flags as stored (hex)."
+README = "| `menus/<id>.json` | 16-bit RT_MENU item trees with the original flags in hex |"
 
 
 def decode(data: bytes) -> dict:

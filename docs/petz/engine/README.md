@@ -2,9 +2,9 @@
 
 [Documentation](../../README.md) | [Petz 5](../README.md)
 
-The native runtime: the original program's shell, start-up, actors, script and action execution, saving, shutdown and rendering, as recovered from the original code and as ported.
+The Petz 5 engine loads pets from disk, runs their scripts on each update, draws the scene and saves the roster. These pages trace those operations from the original executable to the browser port.
 
-The former page `game-runtime.md` was split by subject. Its runtime core is in this folder; pet behaviour is in [pets](../pets/README.md), rooms, toys and sprites in [world](../world/README.md), performance work in [performance](../performance/README.md), and the native dialogs in [interface](../../interface/README.md).
+For related systems, see [pet behaviour](../pets/README.md), [rooms and toys](../world/README.md), [performance](../performance/README.md) and [native dialogs](../../interface/README.md).
 
 | Page | Contents |
 | --- | --- |
@@ -14,7 +14,7 @@ The former page `game-runtime.md` was split by subject. Its runtime core is in t
 | [Layered and secondary actions](layered-actions.md) | Stored-action preparation, the start and advancement of layered (secondary) scripts, their restarts, and how frame sequences and mixed frame programs are prepared and imported. |
 | [Look targets, Fudgers and frame feedback](look-targets.md) | How scripts aim a pet's gaze and body: world-look commands, screen-target conversion, grouped Fudger targets, tracked-target refresh, secondary-frame composition and the rectangle and state queries they depend on. |
 | [Native script playback](native-script-playback.md) | The original action and script machinery as traced from the tug behaviours: action setup and logical references, the state and stack readers, Fudger setup and ticks, frame lifecycle, layered command playback, action scheduling, gaze, spatial playback and sound playback. |
-| [Pet construction and start-up](pet-construction.md) | How a pet actor is built from its saved file and breed resources: library preparation, seeds and breed selection, adult and juvenile loading, and the fields the constructors fill. Evidence is the original executable; the port's modules are named beside each routine. |
+| [Pet construction and start-up](pet-construction.md) | How a pet actor is built from its saved file and breed resources: library preparation, seeds and breed selection, adult and juvenile loading, and the fields the constructors fill. Each original routine is paired with its counterpart in the port. |
 | [Random number streams](randomness.md) | The original program's random sources and where each is consumed: the C runtime stream, the separate raw source for random frames, selector initialisation, and the reseeding done by the LNZ parser. The port reproduces the streams so that a seed gives the original choices. |
 | [Raw frames and pose composition](raw-frames-and-pose-composition.md) | How the original program caches, modifies and sizes raw animation frames, composes added and head poses, keeps Cartesian caches, and how the port's live rendering connects to those caches. |
 | [Rendering: balls, lines and colour](rendering-balls-lines-and-colour.md) | The original rules for admitting and ordering balls, drawing connecting lines and surfaces, palette aliases, paintballs, colour resolution, parent shading, outlines and whiskers. |
@@ -31,7 +31,7 @@ The former page `game-runtime.md` was split by subject. Its runtime core is in t
 
 ## Bugs
 
-Defects of the original game and of this port in this area, one page each: `bugs/original/` and `bugs/port/`. The [index of original-game bugs](../original-game/README.md#bugs-of-the-original-game) lists the Petz 5 ones of every area.
+For defects across all Petz 5 systems, see the [original-game bug index](../original-game/README.md#bugs-of-the-original-game).
 
 ### Original
 
@@ -49,7 +49,7 @@ Defects of the original game and of this port in this area, one page each: `bugs
 | [An endless pickup retry writes past a layered script buffer](bugs/original/pickup-retry-overruns-a-layered-script-buffer.md) | An endless pickup retry fills a layered script stack and writes past it. |
 | [A saved age or fatness outside 0 to 100 shapes the pet without a limit](bugs/original/age-or-fatness-outside-0-to-100-shapes-the-pet.md) | An edited age or fatness outside 0 to 100 shapes the pet without a limit. |
 | [A history sample in the future blocks that tag](bugs/original/future-history-sample-blocks-its-tag.md) | A history sample moved past the clock blocks new samples of its tag. |
-| [Two dog breeds' sound lists name sounds that cannot be found](bugs/original/sound-list-rows-name-sounds-that-cannot-be-found.md) | Seven rows of the Dachshund's and the Jack Russell's sound lists play nothing in the original; Reframed corrects their names. |
+| [Two dog breeds' sound lists name sounds that cannot be found](bugs/original/sound-list-rows-name-sounds-that-cannot-be-found.md) | Seven rows of the Dachshund's and the Jack Russell's sound lists are silent in the original. Reframed corrects their names. |
 
 ### Port
 

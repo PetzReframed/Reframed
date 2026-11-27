@@ -14,7 +14,7 @@ from tools.petz.assets.kinds import _json_or_raw
 
 KIND = "accelerators"
 TYPES = (9,)
-README = "accelerators/<id>.json: keyboard shortcut tables (RT_ACCELERATOR): key, command id and flags."
+README = "| `accelerators/<id>.json` | RT_ACCELERATOR keyboard shortcuts with key, command ID and flags |"
 
 FVIRTKEY, FEND = 0x01, 0x80
 FLAGS = {0x01: "VIRTKEY", 0x02: "NOINVERT", 0x04: "SHIFT", 0x08: "CONTROL", 0x10: "ALT"}

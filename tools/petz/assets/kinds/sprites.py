@@ -22,8 +22,10 @@ from tools.petz.assets.kinds._graphics import game_palette, label_for, png, prep
 
 KIND = "sprites"
 TYPES = ("SPR",)
-README = ("sprites/<NAME>.spr: sprite animations (SPR), the source, byte for byte. <NAME>.preview.png next to it is "
-          "a contact sheet of the frames (one row per sequence) for looking only; it is never read back.")
+README = (
+    "| `sprites/<NAME>.spr` | Original sprite animation data. A neighbouring `<NAME>.preview.png` "
+    "contact sheet shows one row per sequence. |"
+)
 MAX_SHEET_PIXELS = 1_000_000
 MAX_SHEET_WIDTH = 2048
 GAP = 2

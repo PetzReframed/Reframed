@@ -2,27 +2,27 @@
 
 [Documentation](../../README.md) | [Petz 5](../README.md)
 
-Where the time and memory go and what was done about it. Game logic stays at the original update rate; these pages are about the cost of an update and about presentation.
+Petz 5 runs game logic at its original update rate. These measurements show what takes time during start-up, simulation and drawing, and how much memory the browser holds over a long session.
 
 | Page | Contents |
 | --- | --- |
-| [Ballz drawing cost](ballz-drawing.md) | What drawing a pet's balls, lines and textures costs and what was changed: storage spans, the drawing kernel, the bookkeeping around each primitive, pen rotations and literal runs, frame publication kernels and texture drawing glue; and why a pig family gets no in-between poses. |
-| [Memory](memory.md) | What the game holds at start-up and how it is counted, the reductions (each mounted file held once, the start-up payload released, original resources sharing the filesystem's snapshots) with the collection checks behind them, and memory over long sessions. |
-| [Native record access](native-records.md) | How the original program's records are read and written from JavaScript, what one access costs, and the exact changes to the generic heap and record layer: the pointer-slot test, the token lookup, DWORD-run eligibility, interior projections, registration and heap bytes read field by field; and how pointer tokens are numbered, which decides what an exact shortcut may skip. |
-| [Simulation rate and smooth presentation](presentation.md) | Game logic runs at the original update rate; presentation is made smoother on top of it. The timer and its pacing, why frame publication stays inside the update, the frame presenter, translation and pose in-between frames, game speed, and the smaller savings in the presenters, the pose worker and the motion capture. |
-| [Profiling and rejected optimisations](profiling.md) | Where the native Application spends an update, the two profiles of every room (before and after the first optimisation passes) with what the second one left, the reference measurements on a quiet machine, the optimisations that were tried and rejected with the reason for each, and the exact candidates that were designed and not built. |
-| [Release build](release-build.md) | What the release build changes in the game's modules, the lockstep gate that proves the two copies equal, its measured effect (a gain in Node, none in Edge, so it is opt-in), and the call-site pass that was evaluated and not built. |
-| [Start-up time](startup.md) | Where the time from Start to the first update goes and what was done about it: the phases of a start, the byte table and the decoding of the bundle, what a room needs before the game starts, the port's own overhead in native initialisation, and the smaller savings in the loaders. |
-| [Update cost: the Case and refresh checkpoints](update-cost-case.md) | What drawing the Case and the idle refresh checkpoint cost in an update, what was changed in each with its measured effect, and the measurements that place both in the whole update: goal requests, pigs against bunnies, garbage collection and start-up. |
-| [Update cost: record reads, the memory layer, pose geometry and the tick](update-cost-records-and-memory.md) | What an update cost before the drawing kernels and the exact changes to record field reads, the runtime memory layer, actor construction, pose geometry, the Ballz draw order and the per-tick world checkpoint, with the measured effect of each set of changes. |
-| [Update cost: collection pauses, goal requests, the heap layer and worker sound](update-cost-longest-updates.md) | The causes of the longest updates and what was changed for each: garbage-collection pauses, goal requests, the memory and record layer, snapshot copies and Fudger stores, raw-frame rows, the Ballz line routines and sound starts in the worker runtime; and why the worker runtime is slower on a loaded machine. |
-| [Update cost: poses, physics, scripts and sound](update-cost-pets-and-dispatch.md) | What the parts of a pet's update outside drawing cost and what was changed in each: the pose cache, Alpo physics, the pet frame update (PopScript), the idle Mouse's update, the glue between the recovered bodies, footsteps and footprints, sound playback, and the smaller savings in what a pet update builds. |
-| [Update cost: scenes and weather](update-cost-scenes-and-weather.md) | Why the outdoor scenes update more slowly than the Family Room, what the weather particles cost, and the exact changes to the per-sprite passes, region add, the falling particles and the scene candidate walks, each with its measured effect and what is left. |
-| [WebAssembly pixel kernels](wasm-kernels.md) | The pixel loops that run in WebAssembly (display conversion and motion compare): how the modules are built, loaded and replaced by JavaScript when they cannot run, the page policy they need, their measured effect, and what was evaluated and left in JavaScript. |
+| [Ballz drawing cost](ballz-drawing.md) | Drawing costs for balls, lines and textures, including pen rotation, literal runs and frame publication. Explains why a pig family gets no in-between poses. |
+| [Memory](memory.md) | Start-up allocations, mounted files, shared filesystem snapshots and when the browser releases the start-up payload. Includes memory measurements from long sessions. |
+| [Native record access](native-records.md) | The cost of reading and writing native records in JavaScript. Covers pointer tokens, DWORD runs, interior projections, registration and field-by-field access. |
+| [Simulation rate and smooth presentation](presentation.md) | Timer pacing, game speed and why frames are published within each update. Covers interpolation of movement and poses, the drawing worker and motion capture. |
+| [Profiling and rejected optimisations](profiling.md) | Room-by-room profiles before and after optimisation, reference timings on a quiet machine and reasons for rejecting or deferring individual changes. |
+| [Release build](release-build.md) | Module changes and lockstep checks against the standard build. The release build is opt-in because benchmarks showed a gain in Node and none in Edge. |
+| [Start-up time](startup.md) | Time from Start to the first update, including bundle decoding, room loading and native initialisation. |
+| [Update cost: the Case and refresh checkpoints](update-cost-case.md) | The cost of drawing the Case and taking idle refresh checkpoints, measured alongside goal requests, garbage collection and start-up in pig and bunny sessions. |
+| [Update cost: record reads, the memory layer, pose geometry and the tick](update-cost-records-and-memory.md) | Timings for record reads, heap access, actor construction, pose geometry, Ballz draw order and world checkpoints before the drawing kernels were introduced. |
+| [Update cost: collection pauses, goal requests, the heap layer and worker sound](update-cost-longest-updates.md) | Sources of long updates include collection pauses, goal requests, snapshot copies, Fudger stores, raw frames, Ballz lines and worker sound starts. Includes worker timings under load. |
+| [Update cost: poses, physics, scripts and sound](update-cost-pets-and-dispatch.md) | Time spent on the pose cache, Alpo physics, PopScript, idle Mouse updates, calls between ported routines, footsteps, footprints and sound. |
+| [Update cost: scenes and weather](update-cost-scenes-and-weather.md) | Outdoor room timings compared with the Family Room. Covers weather particles, sprite passes, region updates and scene searches. |
+| [WebAssembly pixel kernels](wasm-kernels.md) | How the browser loads WebAssembly for display conversion and motion comparison, which page policy it needs and when it falls back to JavaScript. Includes benchmark results. |
 
 ## Bugs
 
-Defects of the original game and of this port in this area, one page each: `bugs/original/` and `bugs/port/`. The [index of original-game bugs](../original-game/README.md#bugs-of-the-original-game) lists the Petz 5 ones of every area.
+For defects across all Petz 5 systems, see the [original-game bug index](../original-game/README.md#bugs-of-the-original-game).
 
 ### Port
 

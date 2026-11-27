@@ -75,6 +75,9 @@ For multi-step tasks, state a brief plan:
 
 ## Writing for a public repository
 
+Write READMEs for the person reading them. Lead with what they can do or find.
+Use plain sentences and avoid semicolons in prose.
+
 This project is public. Everything tracked here (comments, test names and notes,
 documentation, workflow files) is read by people who never saw the conversation
 that produced it.

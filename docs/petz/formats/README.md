@@ -2,7 +2,7 @@
 
 [Documentation](../../README.md) | [Petz 5](../README.md)
 
-The file formats of Petz 5 alone: pet and breed files. The formats both games use are in [Formats](../../formats/README.md).
+Petz 5 stores individual pets in `.pet` files and breeds in `.dog` and `.cat` files. For assets used by both Petz 5 and Oddballz, see [shared formats](../../formats/README.md).
 
 | Page | Contents |
 | --- | --- |

@@ -13,7 +13,7 @@ from tools.petz.assets.kinds import _json_or_raw
 
 KIND = "state names"
 TYPES = ("STBL",)
-README = "state names/<id>.json: state-name tables of the state machines (STBL), names in state order."
+README = "| `state names/<id>.json` | STBL tables listing the states of each state machine in order |"
 
 
 def decode(data: bytes) -> dict:

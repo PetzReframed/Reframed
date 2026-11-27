@@ -4,58 +4,54 @@ from __future__ import annotations
 
 import json
 
-README = """# Game assets
+README = """# Petz 5 assets
 
-Every asset of the game as a file you can open: pictures, sounds, text and data, in folders named for what
-they are. `python -m tools.petz.assets build` makes the files the game reads from them (the original containers,
-packets and the application bundle, byte for byte) in `build/resources/petz/`, which Git ignores; the server does it at
-startup when this tree changed. `python -m tools.petz.assets verify` proves it. Full description:
-`docs/formats/asset-layout.md`.
+This directory holds the pictures, sounds, text and data used by Petz 5. Run these commands from the repository root to rebuild the original containers, packets and application bundle, then check that the files match byte for byte.
 
-| Folder | What it holds |
+```sh
+python -m tools.petz.assets build
+python -m tools.petz.assets verify
+```
+
+The build writes to `build/resources/petz/`, which Git ignores. The server rebuilds these files at startup if the source assets have changed. See the [asset layout](../../docs/formats/asset-layout.md) for the full build and editing workflow.
+
+## Where to find an asset
+
+| Folder | Contents |
 | --- | --- |
-| `program/` | Petz 5.exe's resources: dialogs, menus, strings, cursors, icons, bitmaps, palettes; `tables/` |
-| `common/` | Art and data the whole game shares (Petz 5 Rez.dll): sprites, textures, animations, scripts, mini-games |
-| `species/catz/`, `species/dogz/` | What every cat or dog breed shares: animations, behaviour scripts, base looks |
-| `breeds/catz/<breed>/`, `breeds/dogz/<breed>/` | One folder per breed |
-| `breeds/pigz/Pig/`, `breeds/bunnyz/Bunny/` | The pig and the bunny (port addition: the port makes them adoptable); `restored-rows.json` in each one's species folder restores its Petz 4 rows (their bitmaps: `restored-rows/`) |
-| `sounds/` | The sound libraries (`common`, `catz`, `dogz`), the Editor's loose sounds, the bunny's own sounds (`bunnyz/`, port addition) |
-| `intro/`, `editor/` | The intro; the Playscene Editor's area |
-| `rooms/<room>/`, `toys/<toy>/`, `clothes/<garment>/` | One folder per room, toy and garment |
-| `songs/`, `wallpaper/`, `textures/`, `skins/`, `help/`, `text/`, `links/` | Plain files as the game reads them |
-| `fonts/` | The project's converted fonts, one file per font; the build joins them into the font packets |
-| `voice/` | The speech engines and their models for voice commands (not part of this index) |
+| `program/` | Dialogs, menus, strings, cursors, icons, bitmaps and palettes from `Petz 5.exe`, plus `tables/` |
+| `common/` | Sprites, textures, animations, scripts and mini-games shared across the game, from `Petz 5 Rez.dll` |
+| `species/catz/`, `species/dogz/` | Animations, behaviour scripts and base looks shared by breeds of the same species |
+| `breeds/catz/<breed>/`, `breeds/dogz/<breed>/` | Assets for individual cat and dog breeds |
+| `breeds/pigz/Pig/`, `breeds/bunnyz/Bunny/` | Breeds the port makes adoptable. Each species folder has a `restored-rows.json` file for the restored Petz 4 rows and a `restored-rows/` folder for their bitmaps. |
+| `sounds/` | The common, catz and dogz sound libraries, loose Editor sounds and the bunny sounds added by the port in `bunnyz/` |
+| `intro/`, `editor/` | The game introduction and the Playscene Editor area |
+| `rooms/<room>/`, `toys/<toy>/`, `clothes/<garment>/` | One folder per room, toy or garment |
+| `songs/`, `wallpaper/`, `textures/`, `skins/`, `help/`, `text/`, `links/` | Standalone files the game reads directly |
+| `fonts/` | One converted file per font. The build combines them into font packets. |
+| `voice/` | Speech engines and models for voice commands, maintained outside the asset index |
 
-A folder with a `module.json` is one original module (a .dll, .env, .toy, .clo, .cat or .dog file): its
-assets are in one folder per kind, `pe/` holds the parts that are not assets (code, headers, linker data) and
-`module.json` says how they go back together. `index.json` lists every file with its original installation
-path, resource and origin (the installation, a legacy download, or a port addition); `index.md` is the same as
-tables. Every asset file is in its own module's folder; one with the same bytes as an earlier file is marked
-`sameAs` in the index. The modules' identical `pe/` parts are stored once: `module.json` (`shared`) and the index
-(`storedAt`) point to the stored copy. In the same way they point to the few module files kept outside this tree, in
-`resources/shared/`, because another game of the project shows them too (the program's postcards and camera
-picture, `../shared/photo/`; the `index.json` there records what each file is). `*.preview.png` files are pictures
-made for viewing (`python -m tools.petz.assets previews` writes them); Git does not track them and the build never
-reads them.
+## Modules and indexes
 
-Pictures are JPEG XL files (`.jxl`), lossless, which image viewers and paint programs open. The game reads
-Windows bitmaps: the build rebuilds each one byte for byte from its picture and the recipe kept in the record that
-describes the file (`"picture"` in `module.json`, or in `index.json` for a plain file; the help's pictures and the
-Petz 4 rows' bitmaps under `"pictures"` in their file's row), and checks it against the recorded SHA-256. A picture
-of a 256-colour bitmap shows its palette colours and must keep to them.
+Each `module.json` describes how to rebuild one original module (`.dll`, `.env`, `.toy`, `.clo`, `.cat` or `.dog`). Its folder groups assets by type. The `pe/` subfolder holds code, headers and linker data.
 
-Uncompressed (PCM) sounds are FLAC files (`.flac`), which audio players and editors open. The game reads RIFF/WAVE
-files: the build rebuilds each `.wav` byte for byte from the stream and the recipe kept in the record that describes
-the file (`"sound"` in `module.json`, or in `index.json` for a plain file), and checks it against the recorded SHA-256.
-ADPCM sounds, and the few PCM ones FLAC does not make smaller, are `.wav` files.
+Use [index.md](index.md) to look up a file by its installation path, resource or origin. Origins distinguish installed files, legacy downloads and port additions. [index.json](index.json) contains the same information in machine-readable form. A `sameAs` entry identifies an earlier file with identical bytes. Each module keeps its own asset files, with a few shared pictures described below.
 
-To change an asset, edit its file here and run `python -m tools.petz.assets accept <file>`: it checks the file is
-something the game reads, records it (index.json and module.json keep the original values under "edited") and the
-next build makes the game's files from it; `python -m tools.petz.assets verify --game-dir <installation>` lists the
-accepted edits. Many assets are still checked against their original bytes by the game's code; accept says so and
-refuses them (asset-layout.md, Editing an asset). Legacy downloads are added with `python -m server.petz.additional_assets
---plan <plan.json>`. `python -m tools.petz.assets extract` writes this tree again from the original installation,
-replacing edits made here.
+Modules with identical `pe/` parts share a single copy. The `shared` field in `module.json` and the `storedAt` field in the index give its location. The same fields locate the program's postcards and camera picture in [resources/shared/photo/](../shared/photo/), where other games can use them. The [photo index](../shared/photo/index.json) describes each picture.
+
+## Pictures and sounds
+
+Pictures use lossless JPEG XL (`.jxl`). To rebuild a Windows bitmap, the build reads the image and its `picture` record from `module.json`, or from `index.json` for a standalone file. Help illustrations and restored Petz 4 bitmaps use the `pictures` field in the corresponding file record. The build checks each reconstructed bitmap against its recorded SHA-256. When editing a 256-colour bitmap, use only colours from its palette.
+
+Most PCM sounds use FLAC (`.flac`). The build reconstructs each original RIFF/WAVE file from the audio stream and the `sound` record in `module.json` or `index.json`, then checks its SHA-256. ADPCM sounds and PCM sounds that are smaller or the same size as WAV stay in `.wav` format.
+
+Run `python -m tools.petz.assets previews` to generate `*.preview.png` images for browsing. Git ignores them and the build reads the source assets directly.
+
+## Editing and importing
+
+After editing an asset, run `python -m tools.petz.assets accept <file>`. The command checks whether the game can read the file and the port can use the change. It refuses edits to assets whose original bytes the game code checks. For accepted edits, `index.json` and `module.json` keep the original values under `edited`. The next build uses the edited asset. Run `python -m tools.petz.assets verify --game-dir <installation>` to list accepted edits against an original installation.
+
+Use `python -m server.petz.additional_assets --plan <plan.json>` to import legacy downloads. To recreate this entire tree from an original installation, run `python -m tools.petz.assets extract`. Extraction replaces local asset edits.
 """
 
 
@@ -89,7 +85,9 @@ def write_index(index: dict, registered: list) -> dict:
                   else f" (same bytes as `{a['sameAs']}`)" if "sameAs" in a else "")
         lines.append(f"| `{a['path']}`{stored} | {a['kind']} | {resources} | {a.get('label', '')} | {a['size']} |")
     result["index.md"] = ("\n".join(lines) + "\n").encode("utf-8")
-    kinds = [f"- `{module.KIND}`: {' '.join(module.README.split())}" for module in registered if getattr(module, "README", None)]
-    text = README + ("\n## File formats\n\n" + "\n".join(kinds) + "\n" if kinds else "")
+    rows = [kind.README for kind in registered if getattr(kind, "README", None)]
+    text = README
+    if rows:
+        text += "\n## File formats\n\n| Files | Contents |\n| --- | --- |\n" + "\n".join(rows) + "\n"
     result["README.md"] = text.encode("utf-8")
     return result

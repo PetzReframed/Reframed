@@ -12,7 +12,7 @@ from tools.petz.assets.kinds import _named_files
 KIND = "animations"
 EXTENSIONS = {"BHD": ".bhd", "BDT": ".bdt"}
 TYPES = tuple(EXTENSIONS)
-README = "animations/<NAME>.bhd, .bdt: ballz animation headers (BHD) and frame data (BDT), binary, byte for byte."
+README = "| `animations/<NAME>.bhd`, `.bdt` | Original ballz animation headers (BHD) and frame data (BDT) |"
 
 
 def to_files(entries: list) -> dict:

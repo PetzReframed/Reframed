@@ -2,7 +2,7 @@
 
 [Documentation](../../README.md) | [Petz 5](../README.md)
 
-Rooms, hosts, mini-games, the Mouse, sprites and toys. The former pages `sprites.md` and `toys.md` are split here.
+Each playscene has its own props, hosts and activities. These pages describe how rooms, mini-games, the Mouse and other sprites interact with pets, toys and the playscene Editor.
 
 | Page | Contents |
 | --- | --- |
@@ -33,7 +33,7 @@ Rooms, hosts, mini-games, the Mouse, sprites and toys. The former pages `sprites
 
 ## Bugs
 
-Defects of the original game and of this port in this area, one page each: `bugs/original/` and `bugs/port/`. The [index of original-game bugs](../original-game/README.md#bugs-of-the-original-game) lists the Petz 5 ones of every area.
+For defects across all Petz 5 systems, see the [original-game bug index](../original-game/README.md#bugs-of-the-original-game).
 
 ### Original
 
@@ -107,7 +107,7 @@ Defects of the original game and of this port in this area, one page each: `bugs
 
 | Bug | Summary |
 | --- | --- |
-| [Pet missing after Case admission and Temple travel](bugs/port/pet-missing-after-case-admission-and-temple-travel.md) | A check took a pet waiting at the closed Case Door as admitted; travel put it back in the Case. |
+| [Pet missing after Case admission and Temple travel](bugs/port/pet-missing-after-case-admission-and-temple-travel.md) | Travel sent the pet back into the Case because the admission check counted a pet still waiting at the closed door. |
 | [A press on the name tag of a pet that was out stopped the game](bugs/port/case-name-tag-press-stopped-the-game.md) | The Case input called two world services that were never written. |
 | [Go To out of the Nursery after a birth stopped the game](bugs/port/go-to-out-of-the-nursery-stopped-the-game.md) | The previous-scene global was not ported, so MovePetz stopped the game. |
 | [A crab's first walk stopped the game](bugs/port/crabs-first-walk-stopped-the-game.md) | The crab compared its Match table by object identity instead of by address. |
