@@ -36,10 +36,10 @@ function tail(value, offset) {
   return bytes(value, offset, 0).subarray(offset);
 }
 
-export function createNativeTextureSpritePixels(_world, views) {
-  return {blit:(sprite,frame,surface,area,sourcePoint)=>blitNativeTextureSpritePixels(views,sprite,frame,surface,area,sourcePoint)};
+export function createNativeTextureSpritePixels(world, views) {
+  return {blit:(sprite,frame,surface,area,sourcePoint)=>blitNativeTextureSpritePixels(views,sprite,frame,surface,area,sourcePoint,world?.desktopSpriteCoverage)};
 }
-export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,sourcePoint) {
+export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,sourcePoint,desktopSpriteCoverage=false) {
     frame = signed(frame);
     if (frame < 0) return false;
     const frameCount = sprite.field1c;
@@ -80,9 +80,10 @@ export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,so
     // Restore the true underlying colour before any literal RGB or blend.
     if (mode === 2 || mode === 3) cancelStackedPortrait(surface);
     // A successful kernel draw needs no scalar run readers or writers.
-    if (mode >= 1 && mode <= 4 && !runNativeTextureSpriteKernel(views, sprite, descriptors, descriptor, source, destination,
-        sourceOffset, destinationOffset, length, stride, mode, at)) {
-      let column = 0, palette = null, runs = 0;
+    const desktopBlend = mode === 3 && desktopSpriteCoverage === true;
+    if (mode >= 1 && mode <= 4 && (desktopBlend || !runNativeTextureSpriteKernel(views, sprite, descriptors, descriptor, source, destination,
+        sourceOffset, destinationOffset, length, stride, mode, at))) {
+      let column = 0, row = 0, palette = null, runs = 0;
       const read = () => bytes(source, sourceOffset)[sourceOffset++];
       const skip = count => { destinationOffset = add(destinationOffset, Math.imul(count, 3)); };
       function writeIndex(index) {
@@ -116,6 +117,26 @@ export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,so
           const operation = control >>> 6;
           if (operation === 0) skip(count);
           else if (operation === 3) copy(count);
+          else if (desktopBlend && sourceOffset >= 0 && sourceOffset + count*3 <= source.length &&
+                   destinationOffset >= 0 && destinationOffset + count*3 <= destination.length) {
+            // A 24-bit keyed window has only two coverage levels. Keep one or two
+            // pixels per three at the native sprite's own coordinates, so an edge
+            // moves with the toy and never stores a blend with the green backdrop.
+            for (let i = 0; i < count; i++, sourceOffset += 3, destinationOffset += 3) {
+              if (destination[destinationOffset] === 3 && destination[destinationOffset+1] === 254 && destination[destinationOffset+2] === 1) {
+                if ((row + column + i) % 3 < operation) {
+                  destination[destinationOffset] = source[sourceOffset];
+                  destination[destinationOffset+1] = source[sourceOffset+1];
+                  destination[destinationOffset+2] = source[sourceOffset+2];
+                }
+              } else {
+                for (let channel = 0; channel < 3; channel++) {
+                  const dst = destinationOffset + channel;
+                  destination[dst] = Math.trunc((source[sourceOffset+channel]*operation + destination[dst]*(3-operation))/3);
+                }
+              }
+            }
+          }
           else for (let i = 0; i < count * 3; i++) {
             let old, value;
             if (operation === 1) {
@@ -142,6 +163,7 @@ export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,so
         const width = descriptor.getUint16(at + 10, true);
         if (column >= width) {
           if (width === 0) fail("nonzero run row divisor");
+          row++;
           column %= width;
           // Even a run spanning several rows adjusts the pointer only ONCE.
           destinationOffset = sub(sub(destinationOffset, stride), width * 3);

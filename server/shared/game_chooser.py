@@ -8,7 +8,7 @@ of its Welcome page (web/petz/browser-intro-pages.js).
 import re
 from urllib.parse import parse_qs
 
-from server.shared.runtime_config import ENV_PATH, MAX_PETS_CAP_DEFAULT, MAX_PETS_LIMIT, load_environment_values
+from server.shared.runtime_config import ENV_PATH, load_environment_values
 
 KEYS = ('PETZ_GAME_CHOOSER',)
 PETZ_PAGE = '/petz/'
@@ -28,9 +28,8 @@ ODDBALLZ_BUNDLE = re.compile(r'/api/oddballz/bundle/(manifest\.json|[a-f0-9]{64}
 
 # The most Oddballz creatures out of their eggs at once (ODDBALLZ_MAX_CREATURES). The Oddballz page reads it from
 # /api/runtime-config ("oddballzMaxCreatures"), which names it only with the chooser on. 1 is the original's rule.
-# The numbers are Petz 5's for pets out: the default is its default cap, the ceiling its ceiling (runtime_config.py).
-ODDBALLZ_MAX_CREATURES_DEFAULT = MAX_PETS_CAP_DEFAULT
-ODDBALLZ_MAX_CREATURES_RANGE = (1, MAX_PETS_LIMIT)
+ODDBALLZ_MAX_CREATURES_DEFAULT = 10
+ODDBALLZ_MAX_CREATURES_RANGE = (1, 80)
 
 
 def load_oddballz_max_creatures(path=ENV_PATH, environ=None):

@@ -2,11 +2,11 @@
 
 [Documentation](../../README.md) | [Oddballz](../README.md)
 
-What is verified about Oddballz, by which test or check, on what and with which limits. How testing is organised and the test environment are in [Testing](../../testing/README.md).
+The Oddballz tests cover creature behaviour, playpen components and the game page. For setup and the scope of each kind of test, see the [testing guide](../../testing/README.md).
 
 | Page | Contents |
 | --- | --- |
 | [Oddballz: component checks](components.md) | Component tests of the Oddballz creature, its controllers, food, sound and saved state. |
-| [Oddballz: chooser and page checks](page-and-chooser.md) | The game chooser and the Oddballz page: unit tests and browser checks. |
-| [Oddballz: several creatures checks](several-creatures.md) | Checks of several creatures out together: units, the page, noticing and egg copies. |
-| [Oddballz: tests](tests.md) | The tests and checks of the Oddballz port and what each establishes. |
+| [Oddballz: chooser and page checks](page-and-chooser.md) | Unit and browser checks for the game chooser and Oddballz page. |
+| [Oddballz: several creatures checks](several-creatures.md) | How tests exercise individual creatures and the shared playpen, including how creatures notice each other and how egg copies behave. |
+| [Oddballz: tests](tests.md) | An overview of the Oddballz tests and what each one verifies. |

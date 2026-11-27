@@ -1,8 +1,10 @@
+import {startDesktopInputRegion} from './browser-desktop-input-region.js';
+
 // The native stage uses RGB(1,254,3) for desktop pixels. Convert only that
 // exact triplet to alpha on webviews backed by a transparent OS window.
-export function createDesktopScenePresentation(page,view){
+export function createDesktopScenePresentation(workspace,view){
  let release=null;
- const doc=page.ownerDocument,ns='http://www.w3.org/2000/svg';
+ const doc=workspace.ownerDocument,ns='http://www.w3.org/2000/svg';
  function element(name,attributes){
   const node=doc.createElementNS(ns,name);
   for(const [key,value] of Object.entries(attributes))node.setAttribute(key,value);
@@ -11,12 +13,24 @@ export function createDesktopScenePresentation(page,view){
  return function setDesktopScene(active){
   if(active===Boolean(release))return;
   if(!active){release();release=null;return;}
-  const backgrounds=new Map();
-  for(let ancestor=page;ancestor;ancestor=ancestor.parentElement){
-   backgrounds.set(ancestor,ancestor.style.background);
-   ancestor.style.background=view.__REFRAMED_WIN32_COLOR_KEY__?'rgb(1,254,3)':'transparent';
+  const layers=[];
+  for(let node=workspace;node;node=node.parentElement){
+   node.setAttribute('data-petz-desktop-layer','');
+   layers.push(node);
   }
-  const previousFilter=page.style.filter;
+  const key=view.__REFRAMED_WIN32_COLOR_KEY__?'rgb(1,254,3)':'transparent';
+  // Fullscreen resizes the workspace. Keep the backdrop keyed even when layout sets new inline colors.
+  const sheet=new view.CSSStyleSheet();
+  sheet.replaceSync(`
+   [data-petz-desktop-layer], [data-petz-desktop-layer] [data-petz-main-window] {background:${key}!important}
+   [data-petz-desktop-layer] [data-petz-main-window] {border:0!important}
+   [data-petz-desktop-layer] [data-petz-main-window] > [data-desktop-caption] {display:none}
+   [data-petz-desktop-layer] [data-petz-main-window] > [data-desktop-menu] {position:absolute;inset:0 0 auto;z-index:1}
+   [data-petz-desktop-layer] [data-petz-main-window] > [data-desktop-client] {top:0!important}
+   [data-petz-desktop-layer] [data-petz-main-window] canvas {image-rendering:pixelated}
+  `);
+  doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];
+  const previousFilter=workspace.style.filter;
   let svg=null;
   if(!view.__REFRAMED_WIN32_COLOR_KEY__){
    svg=element('svg',{width:'0',height:'0','aria-hidden':'true'});
@@ -31,11 +45,14 @@ export function createDesktopScenePresentation(page,view){
     values:'0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1 -1 -1 0 3'}),
     element('feComposite',{'in':'SourceGraphic',in2:'mask',operator:'in'}));
    svg.append(filter);doc.body.append(svg);
-   page.style.filter='url(#petz-desktop-alpha)';
+   workspace.style.filter='url(#petz-desktop-alpha)';
   }
+  const stopInput=view.__REFRAMED_DESKTOP_INPUT_REGION__===true?startDesktopInputRegion(workspace,view):null;
   release=()=>{
-   svg?.remove();page.style.filter=previousFilter;
-   for(const [ancestor,background] of backgrounds)ancestor.style.background=background;
+   stopInput?.();
+   svg?.remove();workspace.style.filter=previousFilter;
+   doc.adoptedStyleSheets=doc.adoptedStyleSheets.filter(activeSheet=>activeSheet!==sheet);
+   for(const node of layers)node.removeAttribute('data-petz-desktop-layer');
   };
  };
 }

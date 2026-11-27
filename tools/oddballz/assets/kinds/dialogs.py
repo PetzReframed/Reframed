@@ -13,8 +13,10 @@ from tools.petz.assets.kinds.dialogs import dump
 
 KIND = "dialogs"
 TYPES = (5,)
-README = ("dialogs/<id> <caption>.json: dialog templates (RT_DIALOG, 16-bit form): position, style, font and every "
-          "control; the caption is the dialog's own title, absent when it has none.")
+README = (
+    "| `dialogs/<id> <caption>.json` | 16-bit RT_DIALOG templates with position, style, font and all "
+    "controls. The filename includes the dialog title when it has one. |"
+)
 
 
 def decode(data: bytes) -> dict:

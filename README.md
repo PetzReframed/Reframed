@@ -1,122 +1,57 @@
 # Reframed
 
-Reframed brings PF.Magic’s virtual pet games and their sequels to modern browsers. The two playable games are
-**Petz 5**, from the Petz series that began with Dogz and Catz, and **Oddballz**. **Babyz** is the
-[planned third game](docs/project/babyz.md).
+Play **Petz 5** and **Oddballz** in your browser or on your desktop. Reframed is a fan project based on PF.Magic’s virtual pet games and their sequels.
 
-Each port reconstructs the game from its original program and data files. Gameplay runs in the player’s browser.
-The server delivers the game files and can also collect crash reports and host Petz 5 adoption listings.
+[Play Reframed](https://reframed.petzonline.party/games) · [Download for Windows, macOS, or Linux](https://github.com/PetzReframed/Reframed/releases) · [Join us on Discord](https://discord.com/invite/6YS8SAqZsV)
 
-[Play on the official Reframed site](https://reframed.petzonline.party/games) · [Join the Reframed Discord](https://discord.com/invite/6YS8SAqZsV)
+## The games
 
-Separate desktop installers for Petz 5 and Oddballz are distributed through [GitHub Releases](https://github.com/PetzReframed/Reframed/releases).
+**Petz 5** lets you adopt, raise, and breed Dogz and Catz. If you still have pets or breeds from the original game, you can bring in your `.pet`, `.dog`, and `.cat` files. Reframed also supports older toys from Petz 4. You can offer a pet to another player through the Adoption Center.
 
-Development is ongoing; what works and what does not yet is in the
-[implementation status](docs/project/implementation-status.md).
+**Oddballz** starts with a crate of eggs. Hatch a creature, feed it, and try the toys on the shelf to see how it reacts. The port includes the six downloadable eggs and lets several creatures share the playpen.
 
-## What is in it
+**Babyz** is in development. You can follow the work in the [Babyz plan](docs/project/babyz.md).
 
-- **Petz 5.** The original game's routines, reconstructed in JavaScript over a copy of the original program's memory,
-  run at the original 20 updates a second. Drawing is smoothed to the screen's rate on top of that, never by delaying
-  input. Original `.pet`, `.dog` and `.cat` files can be brought in and taken out. Its port additions include
-  rehoming between players at the Adoption Center, voice commands, the Tools > Breed window and files made for
-  Petz 4 from Local Files.
-- **Oddballz.** Ported from its original program and the files of its disk, with the six eggs that were offered as
-  downloads; the original program is read, never run. Its port additions include several creatures out at once,
-  with copies of the Shelf's toys.
-- **What the games share** (`web/shared/`). The page around each game and its windows, Local Files (the files a
-  player brings into a game or takes out of it), backup and restore, the Picture Gallery and photos, the Welcome
-  page, and browser storage that keeps each game's data under its own names. Oddballz uses Petz 5's systems through
-  this code rather than look-alikes of its own.
+Both games run on your device. When you play on the web, your saves stay in that browser. Use **File → Backup** in Petz to keep a copy or move your pets to another computer. See the [backup and restore guide](docs/interface/backup-and-restore.md) for what the backup includes.
 
-Each port addition is described, with what it changes, in the documentation.
+## Run a local copy
 
-## Running it
+Install Python 3.11 or newer and Node.js. From a terminal, run:
 
-Requires Python 3.11 or newer and Node.js. The first start builds Petz 5's files from `resources/petz/` into
-`build/` (a few minutes).
-
-```powershell
+```sh
 git clone https://github.com/PetzReframed/Reframed
 cd Reframed
 python -m server.shared.server --port 8000
 ```
 
-Open <http://127.0.0.1:8000/games/> to choose a game, or go directly to `/petz/` for Petz 5 or `/oddballz/` for Oddballz.
-Choose **Games** on either game's welcome screen to return to the chooser.
-Build the Oddballz bundle once with `python -m tools.oddballz.assets bundle --include-food`. The
-chooser and Oddballz are served while the deployment setting `PETZ_GAME_CHOOSER` is on, as it is by default; with it
-off, the site is Petz 5 alone ([game chooser](docs/setup/deployment-settings.md#game-chooser)).
+The first start takes a few minutes while Petz builds its game files from the assets in the repository. Open [the local game chooser](http://127.0.0.1:8000/games/) when the server is ready.
 
-The repository's workflow builds a container image with the games' files and publishes it as a private package;
-`compose.yaml` runs the app alone (HTTPS and the reverse proxy are the deployment's). See
-[Docker deployment](docs/setup/docker.md) and [deployment settings](docs/setup/deployment-settings.md).
+To play Oddballz locally, build its bundle once from the same checkout:
 
-## Repository layout
+```sh
+python -m tools.oddballz.assets bundle --include-food
+```
 
-A folder that holds code or files of more than one game is split by game: `petz/` for Petz 5, `oddballz/` for
-Oddballz and `shared/` for what both use.
+For a hosted game, the project provides a Docker image and a Compose file. The [deployment guide](docs/setup/docker.md) covers storage, HTTPS, and running behind your own reverse proxy.
 
-| Folder | What it holds |
-| --- | --- |
-| `web/petz/`, `web/oddballz/` | Each game's browser code |
-| `web/shared/` | The browser code both games use: the page and its windows, Local Files, backups, photos, storage |
-| `web/games/` | The game chooser |
-| `web/content/` | The interface text catalogue both games read, and Petz 5's texts, help pages and changelog (`changelog/`) |
-| `web/oddballz/content/` | Oddballz's changelog (`changelog/`) |
-| `server/petz/`, `server/oddballz/`, `server/shared/` | The Python server: each game's readers of its original files, Petz 5's asset build and rehoming, and the web server both games use, with crash reports, changelogs and the chooser setting |
-| `resources/petz/`, `resources/oddballz/`, `resources/shared/` | Each game's assets as named files, kept byte for byte, and the pictures both games use |
-| `tools/petz/`, `tools/oddballz/`, `tools/shared/` | Each game's asset import, build and verification; the shared build, release and changelog tools |
-| `tests/petz/`, `tests/oddballz/`, `tests/shared/` | Node and Python tests and browser checks of each game and of what they share |
-| `deploy/`, `.github/workflows/` | The production server, the container image's checks, and the build and publish workflows |
-| `wasm/` | The source of Petz 5's WebAssembly pixel kernels |
-| `docs/`, `.github/wiki/` | The documentation, and the converter that builds this repository's wiki from it |
+## Working on Reframed
 
-### Adding a game
+The game code lives in `web/petz/` and `web/oddballz/`. They share menus, dialogs, photos, and backups through `web/shared/`. The desktop apps use Tauri and live in `desktop/`. Petz runs its simulation at 20 updates per second, and can draw at a higher frame rate.
 
-A new game gets folders of its own beside the others (`web/<game>/`, `server/<game>/`, `tools/<game>/`,
-`resources/<game>/`, `tests/<game>/`) and a folder of its own in the documentation, beside `docs/petz/` and
-`docs/oddballz/`.
-Nothing finds a game by itself: the places that serve or list the games name each one, and a new game is entered
-there beside Oddballz. The main ones are:
+- [Project status](docs/project/implementation-status.md) and [development plan](docs/project/completion-plan.md)
+- [Petz 5 notes](docs/petz/README.md) and [Oddballz notes](docs/oddballz/README.md)
+- [Setup and game assets](docs/setup/assets-and-running.md)
+- [Tests](docs/testing/README.md) and [CI builds](docs/setup/ci.md)
+- [Documentation index](docs/README.md)
 
-- the address and routes of its page and files (`server/shared/game_chooser.py`, `server/shared/server.py`,
-  `deploy/server.py`) and the release build (`tools/shared/build_web_release.mjs`); like Oddballz's, they are served
-  while the chooser is on;
-- a tile on the chooser page (`web/games/index.html`), with its name in the text catalogue
-  (`chooser.game.<game>` in `web/content/ui-en.json`);
-- a changelog folder, `web/<game>/content/changelog/`, entered in `server/shared/changelog.py`, in the changelog
-  check and announcement tools (`tools/shared/`) and in the build workflow's announcement steps.
+Before contributing, read the [project guidelines](AGENTS.md). For a change players will notice, add a short entry to the game’s dated changelog. Run `python -m tools.shared.check_changelog` to check it.
 
-## Documentation
+## Mods and Discord bots
 
-Documentation is in [`docs/`](docs/README.md).
-
-- [Project overview](docs/project/project-overview.md): the games and the compatibility target of each
-- [Petz 5](docs/petz/README.md) and [Oddballz](docs/oddballz/README.md): each game's own pages
-- [The interface both games share](docs/interface/README.md)
-- [Setup and asset management](docs/setup/assets-and-running.md)
-- [Game builds and Mods validation](docs/setup/ci.md)
-- [Completion plan](docs/project/completion-plan.md)
-- [Testing](docs/testing/README.md)
-
-## Related repositories
-
-- [Reframed-Mods](https://github.com/PetzReframed/Reframed-Mods): the catalog and data-only resource packs for
-  Petz 5's mods.
-- [Reframed-Bug-Tracker-Bot](https://github.com/PetzReframed/Reframed-Bug-Tracker-Bot): posts a server's crash and
-  bug reports to a Discord channel.
-- [Reframed-Rehome-Bot](https://github.com/PetzReframed/Reframed-Rehome-Bot): announces in a Discord channel the
-  Petz 5 pets waiting for a new home, and edits the post when one is adopted.
-
-## Contributing
-
-[AGENTS.md](AGENTS.md) holds the project's rules: how to write for a public repository, no machine paths, game logic at
-the original update rate, original file formats only at import and export, and tests that build their own pets. A
-change players can see gets a line in the dated changelog of its game (`web/content/changelog/` for Petz 5,
-`web/oddballz/content/changelog/` for Oddballz); `python -m tools.shared.check_changelog` checks each game's folder.
+- [Reframed Mods](https://github.com/PetzReframed/Reframed-Mods) hosts the Petz 5 mod catalog and resource packs.
+- [Rehome Bot](https://github.com/PetzReframed/Reframed-Rehome-Bot) posts pets looking for a home on Discord and updates each listing after adoption.
+- [Bug Tracker Bot](https://github.com/PetzReframed/Reframed-Bug-Tracker-Bot) forwards player bug reports and crash reports to a Discord channel.
 
 ## Licence
 
-The project's own code is under the [MIT licence](LICENSE). Petz 5, Oddballz and their original artwork, sounds and
-game content belong to their respective rights holders.
+Reframed’s code uses the [MIT licence](LICENSE). The original games, artwork, sounds, and other game content belong to their respective rights holders.

@@ -13,6 +13,20 @@ test('hide/restore and maximize change actual container style while retaining no
  f.viewport({left:5,top:6,right:905,bottom:706});const out=f.heap.registerStaticStorage(new Uint8Array(16));assert.equal(f.host.getWindowRect(f.hwnd,out),true);assert.deepEqual(Array.from(new Int32Array(out.buffer)),[5,6,905,706]);
  f.host.showWindow(f.hwnd,9);assert.equal(f.element.style.left,'10px');assert.equal(f.element.style.height,'200px');
 });
+test('Desktop keeps a monitor-sized client through scene placement changes and restores the original window',()=>{
+ const f=fixture(),monitor={left:0,top:0,right:2560,bottom:1440};
+ f.platform.setDesktopBounds(f.hwnd,monitor);
+ f.host.setWindowPos(f.hwnd,0,4,8,560,440,0x14);
+ const client={};
+ f.host.getClientRect(f.hwnd,client);
+ assert.deepEqual(client,monitor);
+ assert.equal(f.element.style.width,'2560px');
+ f.platform.setDesktopBounds(f.hwnd,null);
+ assert.equal(f.element.style.left,'10px');
+ assert.equal(f.element.style.top,'20px');
+ assert.equal(f.element.style.width,'300px');
+ assert.equal(f.element.style.height,'200px');
+});
 test('native replacement rectangle is copied and only fully displaced placement is recovered',()=>{
  const f=fixture();f.host.getWindowPlacement(f.hwnd,f.placement);for(const[o,v]of[[28,900],[32,700],[36,1200],[40,900]])f.data.setInt32(o,v,true);
  assert.equal(f.host.setWindowPlacement(f.hwnd,f.placement),true);assert.equal(f.element.style.left,'500px');assert.equal(f.element.style.top,'400px');assert.equal(f.data.getInt32(28,true),900,'input is never rewritten');
@@ -25,7 +39,7 @@ test('UpdateWindow paints invalidated owner synchronously, retaining invalidatio
 });
 test('minimized placement skips geometry consumers and unsupported flags remain explicit',()=>{
  const f=fixture();f.host.showWindow(f.hwnd,2);f.host.getWindowPlacement(f.hwnd,f.placement);assert.equal(f.data.getUint32(8,true),2);assert.equal(f.element.style.display,'none');assert.throws(()=>f.host.getWindowRect(f.hwnd,f.placement),/nonminimized/);
- f.data.setUint32(4,1,true);assert.throws(()=>f.host.setWindowPlacement(f.hwnd,f.placement),/flags0/);assert.throws(()=>f.host.showWindow(f.hwnd,7),/supported/);
+ f.data.setUint32(4,1,true);assert.throws(()=>f.host.setWindowPlacement(f.hwnd,f.placement),/flags0/);assert.throws(()=>f.host.showWindow(f.hwnd,99),/supported/);
 });
 
 test('startup minimize preserves normal placement and restores the prior maximized state',()=>{
@@ -102,4 +116,16 @@ test('a window bound with shownTop is drawn no higher than that row while the ga
  const out=heap.registerStaticStorage(new Uint8Array(16));host.getWindowRect(hwnd,out);assert.deepEqual(Array.from(new Int32Array(out.buffer,out.byteOffset,4)),[40,0,340,200]);
  host.setWindowPos(hwnd,0,40,100,0,0,0x15);assert.equal(element.style.top,'100px');host.setWindowPos(hwnd,0,40,-30,0,0,0x15);assert.equal(element.style.top,'26px');
  const other={},plain={style:{}};platform.bindWindow(other,{element:plain,rect:{left:0,top:0,right:10,bottom:10},viewport,repaint:()=>{}});assert.equal(plain.style.top,'0px');
+});
+
+test('SW_SHOWMINNOACTIVE minimizes without taking focus and restores the maximized window', () => {
+  const f = fixture();
+  f.element.focus = () => assert.fail('Minimizing must leave the active window alone');
+  f.host.showWindow(f.hwnd, 3);
+  assert.equal(f.host.showWindow(f.hwnd, 7), true);
+  assert.equal(f.host.isIconic(f.hwnd), true);
+  f.host.getWindowPlacement(f.hwnd, f.placement);
+  assert.deepEqual([f.data.getUint32(4, true), f.data.getUint32(8, true)], [2, 2]);
+  f.host.showWindow(f.hwnd, 9);
+  assert.equal(f.element.style.width, '800px');
 });

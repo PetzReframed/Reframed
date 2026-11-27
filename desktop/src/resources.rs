@@ -388,12 +388,11 @@ fn inherit_read_only_install(base:&FsPath,game:&str,to:&Arc<Dir>,destination:&BT
  }
  write_json(to,TIMES,&times)
 }
-pub fn serve(router:Router,app:&AppHandle,game:&str,origin:&str,smoke:bool)->io::Result<Router>{
+pub fn serve(router:Router,app:&AppHandle,game:&str,origin:&str,scratch:Option<&FsPath>)->io::Result<Router>{
  let install=install_base(app)?;let install_path=install.join("resources").join(game);
  let open=|base:&FsPath|{let root=open_root(base,game)?;let folders=folders(&root,game)?;Ok::<_,io::Error>((root,folders))};
- let ((root,folders),fallback)=if smoke{
-  let base=app.path().app_cache_dir().map_err(io::Error::other)?.join("installer-smoke");
-  fs::create_dir_all(&base)?;(open(&base)?,true)
+ let ((root,folders),fallback)=if let Some(base)=scratch{
+  fs::create_dir_all(base)?;(open(base)?,true)
  }else{
   let base=app.path().app_local_data_dir().map_err(io::Error::other)?;
   fs::create_dir_all(&base)?;

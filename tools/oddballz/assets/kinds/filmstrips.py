@@ -15,8 +15,10 @@ from tools.petz.assets.kinds.filmstrips import blocks, frames, sheet
 
 KIND = "filmstrips"
 TYPES = ("FLH", "FLM")
-README = ("filmstrips/<NAME>.flh + <NAME>.jxl: filmstrips (FLH frame table, byte for byte; FLM frames as an 8-bit "
-          "sheet, frames stacked top to bottom, stored as a JPEG XL picture and cut back into FLM by the .flh).")
+README = (
+    "| `filmstrips/<NAME>.flh`, `<NAME>.jxl` | Original FLH frame table and an 8-bit JPEG XL sheet of "
+    "FLM frames stacked vertically. The build uses the table to split the sheet into frames. |"
+)
 _GREY = bytes(value for index in range(256) for value in (index, index, index, 0))
 _palette = _GREY
 

@@ -23,7 +23,6 @@ from deploy.web_releases import WebReleases
 from server.shared.browser_i18n import browser_i18n_module
 from server.shared.crash_reports import CrashReportConfig
 from server.shared.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser, load_oddballz_max_creatures
-from server.shared.runtime_config import MAX_PETS_CAP_DEFAULT, MAX_PETS_LIMIT
 from server.shared.changelog import GAME_ROUTES, game_root
 from server.shared.public_url import with_public_url
 from server.petz.runtime_assets import RuntimeAssets
@@ -156,8 +155,6 @@ class SettingTests(unittest.TestCase):
         for value in ('', '0', '81', '05', '-1', '2.5', 'five', '1 2', '10000'):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'ODDBALLZ_MAX_CREATURES must be an integer from 1 to 80'):
                 load('ODDBALLZ_MAX_CREATURES=' + value)
-        # The default and the ceiling are Petz 5's for pets out (its default cap and the most a cap may be).
-        self.assertEqual((MAX_PETS_CAP_DEFAULT, MAX_PETS_LIMIT), (10, 80))
         # The example file names the setting commented out, at its default.
         example = (ROOT / '.env.example').read_text(encoding='utf-8').splitlines()
         self.assertIn('# ODDBALLZ_MAX_CREATURES=10', example)

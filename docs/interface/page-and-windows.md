@@ -317,6 +317,7 @@ name under it. There are two: **Petz 5** (the site icon, the paw in a yellow
 frame) and **Oddballz** (the icon of the original program, a blue egg with a
 yellow exclamation mark, drawn pixel for pixel).
 
+- Under each game, **Download** links to its Windows x64 installer, universal macOS disk image, and Linux x64 Debian package on GitHub Releases.
 - Each tile is a plain link, so the page works without its script and with the
   keyboard: Tab reaches the tiles in order with a yellow focus ring, Enter opens
   one. The tiles are a list inside a navigation region named by the heading.
@@ -327,7 +328,7 @@ yellow exclamation mark, drawn pixel for pixel).
   style (the server's Content-Security-Policy allows none). It is
   cross-origin isolated like the game page.
 - Its three texts are keys of the [catalog](../formats/localization.md)
-  (`chooser.title`, `chooser.game.petz5`, `chooser.game.oddballz`), put in by
+  (`chooser.title`, `chooser.download`, `chooser.game.petz5`, `chooser.game.oddballz`), put in by
   the script; the HTML carries the same English for a browser without script.
 - The Petz 5 tile leads to `/petz/` and carries the chooser's query.
   `/games/?runtime=main` leads to `/petz/?runtime=main`.

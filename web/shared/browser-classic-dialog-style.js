@@ -1,3 +1,4 @@
+import {smallGameControlsMedia} from './browser-game-area.js';
 // Classic Windows dialog presentation for browser-owned native dialogs and
 // message boxes: the Windows 2000 "Windows Standard" colours (as the page's own
 // settings dialog), 3D edges, push buttons, check boxes, radio buttons, group
@@ -130,7 +131,7 @@ const filePickerDocuments=new WeakSet();
 // Scope every rule to these pickers; archive panels and resource dialogs keep their own styles.
 export function installFilePickerStyle(doc){
  installClassicDialogStyle(doc);if(filePickerDocuments.has(doc))return;
- const sheet=new doc.defaultView.CSSStyleSheet();sheet.replaceSync(`@media(max-width:1055px){
+ const sheet=new doc.defaultView.CSSStyleSheet();sheet.replaceSync(`${smallGameControlsMedia(doc.defaultView)}{
  dialog[data-native-file-picker]{box-sizing:border-box;width:480px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;font-size:16px;line-height:22px}
  dialog[data-native-file-picker] .nd-caption{height:auto;min-height:40px;padding:8px;font-size:16px;line-height:22px;white-space:normal;overflow-wrap:anywhere}
  dialog[data-native-file-picker] .nd-msg-body{max-width:none;padding:12px}

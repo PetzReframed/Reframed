@@ -29,8 +29,8 @@ export function createOddballzCreatureView(world,index,fill){
 // The most creatures out at once. A playpen allows one unless crate.most says more (world.js, option creatures); a
 // page is told the number by its server (ODDBALLZ_MAX_CREATURES, app.js) and takes ODDBALLZ_UNITS_DEFAULT when it is
 // not told. The original's own table of creature types (DS:476a) and its list of eggs out (1150:3033) hold five;
-// the port's lists are arrays and hold any number. The two numbers are Petz 5's for pets out (its default cap and
-// its ceiling, server/shared/runtime_config.py). Each creature out is another creature to update and draw, with
+// the port's lists are arrays. The default and ceiling match ODDBALLZ_MAX_CREATURES in
+// server/shared/runtime_config.py. Each creature out is another creature to update and draw, with
 // two more eye sprites: in Node without drawing an update took about 0.43 ms with one out, 0.60 ms with two and
 // 1.18 ms with five, of the 30 ms an update has (drawing and phones were not measured). The sound device mixes
 // seven samples at once for all of them, so many creatures mostly cut each other's voices short.

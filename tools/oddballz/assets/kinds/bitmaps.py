@@ -13,8 +13,10 @@ from tools.petz.assets.kinds.bitmaps import _problem
 
 KIND = "bitmaps"
 TYPES = (RT_BITMAP, "BMP")
-README = ("bitmaps/<NAME>.jxl, <id>.jxl: bitmaps, each stored as a JPEG XL picture that rebuilds its .bmp file. A BMP "
-          "resource is that .bmp; an RT_BITMAP resource is the .bmp without the 14-byte file header.")
+README = (
+    "| `bitmaps/<NAME>.jxl`, `bitmaps/<id>.jxl` | JPEG XL sources for Windows bitmaps. A BMP resource "
+    "includes the 14-byte file header. An RT_BITMAP resource starts immediately after it. |"
+)
 
 
 def to_files(entries: list) -> dict:

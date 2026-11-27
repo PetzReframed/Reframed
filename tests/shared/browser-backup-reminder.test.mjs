@@ -301,3 +301,11 @@ test('both games show this one window, the hourly notice is gone, and the module
  // Served by the source server.
  assert.match(source('server/shared/server.py'),/"\/shared\/browser-backup-reminder\.js": \("shared\/browser-backup-reminder\.js", "text\/javascript; charset=utf-8"\),/);
 });
+
+test('a narrow packaged desktop requires a coarse pointer for touch-sized reminder controls',()=>{
+ const f=fixture();
+ f.doc.defaultView.__REFRAMED_DESKTOP__=true;
+ f.api.open();
+ const sheet=f.doc.adoptedStyleSheets.find(s=>s.text.includes('[data-browser-options=backup-reminder]'));
+ assert.match(sheet.text,/^@media \(pointer:coarse\) and \(max-width:1055px\)\{/);
+});

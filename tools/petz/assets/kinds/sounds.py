@@ -33,14 +33,15 @@ from tools.petz.assets.kinds import safe_name, stem
 
 KIND = "sounds"
 TYPES = ("WAV",)
-README = ("sounds/<NAME>.flac: an uncompressed (PCM) sound of the module (a WAV resource) as a FLAC file, with the recipe "
-          "that rebuilds its .wav byte for byte in module.json (\"sound\"); sounds/<NAME>.wav: the other sounds as "
-          "RIFF/WAVE files (IMA or Microsoft ADPCM, and a PCM sound FLAC does not make smaller) that "
-          "desktop players open; in the three sound libraries, in sub-folders named "
-          "after the game's own sound folders. Most "
-          "shipped sounds had wrong header sizes; their .wav has them corrected and the note in module.json keeps the "
-          "shipped values, which the build writes back. sounds.json, one line per sound: its label (its spelling in "
-          "the game's sound lists), format and the sound-list rows that name it (list module, list, sound id).")
+README = (
+    "| `sounds/<NAME>.flac`, `sounds/<NAME>.wav` | Module WAV resources. FLAC stores PCM audio with a "
+    "reconstruction recipe. WAV covers IMA or Microsoft ADPCM and PCM that gains nothing from FLAC. The "
+    "three libraries retain the game's sound subfolders. Most shipped WAV headers have incorrect sizes. "
+    "The editable files use corrected sizes and the build restores the shipped values from "
+    "`module.json`. |\n"
+    "| `sounds.json` | One row per sound with its label as spelled in the game, its format and each "
+    "reference by list module, list and sound ID |"
+)
 CODECS = {1: "PCM", 2: "Microsoft ADPCM", 17: "IMA ADPCM"}
 LIST_HEADER = b"Sounds root path="
 # Original folder names that say nothing about a group of sounds; a group is named by the last other component.

@@ -1,5 +1,5 @@
 import { createNativeHeapRecordViews, nativeActorRetainedView } from "./native-actor-storage.js";
-import { nativeRuntimeMemoryFor, nativeRuntimeAttachments, nativeRuntimeSpan } from "../shared/native-runtime-memory.js";
+import { createNativeWordArray, nativeRuntimeMemoryFor, nativeRuntimeAttachments, nativeRuntimeSpan } from "../shared/native-runtime-memory.js";
 import { createNativeBallFrameStorage } from "./native-ball-frame-construction.js";
 import { registerNativeCartesianFrameStorage } from "./native-cartesian-pose-cache.js";
 import { createNativeCartesianRecordStorage } from "./native-cartesian-buffers.js";
@@ -101,12 +101,10 @@ export function nativeBallzDwords(allocation) {
   if (words.has(allocation)) return words.get(allocation);
   const bytes = memory.bytes(allocation);
   if (bytes.length % 4) throw new Error("Native Ballz storage requires DWORD vector backing.");
-  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), result = new Array(bytes.length / 4), live = lifetimeCheck(memory, allocation);
-  for (let index = 0; index < result.length; index++) Object.defineProperty(result, index, {
-    enumerable: true,
-    get() { live(); return data.getInt32(index * 4, true); },
-    set(value) { live(); data.setInt32(index * 4, value, true); },
-  });
+  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), live = lifetimeCheck(memory, allocation);
+  const result = createNativeWordArray(memory, bytes.length / 4,
+    offset => { live(); return data.getInt32(offset, true); },
+    (offset, value) => { live(); data.setInt32(offset, value, true); });
   if (slot) slot[WORDS] = result; else words.set(allocation, result);
   return result;
 }

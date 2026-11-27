@@ -9,6 +9,17 @@ test('actual Area rows alias full DWORD counts and modifier pointers without all
 test('captured table dispatch reloads live vector and foreign tables remain explicit',()=>{const f=fixture(),table=f.area.field0,old=f.api.invoke(f.area,table,0xb0,4);old.field4=3;f.area.field668=f.heap.hostServices.allocateNativePetConstruction(31*52);f.area.field0={address:123};assert.equal(f.api.invoke(f.area,table,0xb0,4).field4,0);assert.equal(old.field4,3);assert.throws(()=>f.api.invoke(f.area,f.area.field0,0xb0,4),/invokeUnknown/);});
 test('foreign modifier dispatch preserves receiver table and complete DWORD result',()=>{const receiver={},table={address:1};const api=createNativeAreaPermissions({invokeUnknownNativeAreaPermissionModifierVirtual:(a,t,s,arg)=>{assert.deepEqual([a,t,s,arg],[receiver,table,8,-9]);return 256;}});assert.equal(api.modifier(receiver,table,8,-9),256);});
 test('canonical Family Room inherits live region access and rejects wall climbing',()=>{const f=fixture(),module={container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256},table=nativeFamilyRoomTables(module).root;f.area.field0=table;const row=f.api.invoke(f.area,table,0xb0,4);row.field4=257;assert.equal(f.api.invoke(f.area,table,0xec),0);assert.equal(new DataView(f.heap.bytes(f.area.field668).buffer,f.area.field668.byteOffset).getInt32(4*52+4,true),257);assert.throws(()=>f.api.invoke(f.area,{module,rva:0x73e0},0xec),/invokeUnknown/);});
+test('pets on the Desktop read live regions and cannot climb walls', async () => {
+  const {NATIVE_SPECIAL_AREA_TABLES} = await import('../../web/petz/native-special-area-construction.js');
+  const {area, api, heap} = fixture();
+  area.field0 = NATIVE_SPECIAL_AREA_TABLES.transitory;
+  const regionIndex = 4;
+  const region = api.invoke(area, area.field0, 0xb0, regionIndex);
+  region.field4 = 2;
+  const bytes = heap.bytes(area.field668, regionIndex * 52 + 4, 4);
+  assert.equal(new DataView(bytes.buffer, bytes.byteOffset, 4).getInt32(0, true), 2);
+  assert.equal(api.invoke(area, area.field0, 0xec), 0);
+});
 // Pets in the Editor ask its Area for regions (+b0, a bury goal) and climbable walls (+ec); Editor.env's Area_Editor
 // table 202dc keeps the exe bodies (thunks 1001a834 -> Area::GetAdjRegion 4ad510, 1001a7ec -> GetHasClimbableWalls 4b2670).
 test('the Editor Area inherits live region access and rejects wall climbing',async()=>{const {nativeEditorAreaTables}=await import('../../web/petz/native-editor-area-construction.js');

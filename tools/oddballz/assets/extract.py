@@ -29,37 +29,41 @@ MODULE_FORMAT, INDEX_FORMAT = "oddballz-module-v1", "oddballz-index-v1"
 
 README = """# Oddballz assets
 
-Every file of the original Oddballz (PF.Magic, 1996) that the port uses, as files you can open: pictures, sounds,
-text and data, in folders named for what they are. `python -m tools.oddballz.assets build` makes the original files
-from them again, byte for byte, in `build/resources/oddballz/` (which Git ignores); `python -m tools.oddballz.assets
-verify` proves it. Full description: `docs/oddballz/README.md`.
+This directory holds the pictures, sounds, text and data the port uses from PF.Magic's Oddballz (1996), including its downloadable eggs. From the repository root, rebuild the game files and check them against the originals with these commands.
 
-| Folder | What it holds |
+```sh
+python -m tools.oddballz.assets build
+python -m tools.oddballz.assets verify
+```
+
+The build writes to `build/resources/oddballz/`, which Git ignores. See the [Oddballz documentation](../../docs/oddballz/README.md) for details about the original game and the port.
+
+## Where to find an asset
+
+| Folder | Contents |
 | --- | --- |
-| `program/` | The resources of `ODDBALLZ.WAD`, the program: dialogs, the menu, strings, cursors, icons, bitmaps, palettes, state names |
-| `loader/` | The resources of `ODDBALLZ.EXE`, which loads the program |
-| `startup/starter/`, `startup/retail/` | The startup screens' dialogs (`ODDZITRO.DLL`, `ODDZITRX.DLL`) |
-| `common/base/`, `common/retail/` | Art, animations, scripts and texts all creatures share (`ODDZREZ.DLL`, `ODDZREZX.DLL`) |
-| `sounds/base/`, `sounds/retail/` | The sound libraries (`ODDZSND.DLL`, `ODDZSNDX.DLL`) |
-| `eggs/<NAME>/odd/`, `eggs/<NAME>/odx/` | One creature: its egg (`.ODD`) and the egg's extension (`.ODX`); seven from the disk, six from downloadable eggs |
-| `eggs/<NAME>/espinfo.inf` | A downloadable egg's package line, byte for byte |
-| `playpens/`, `textures/`, `songs/`, `help/`, `text/` | Plain files: playpen backgrounds, textures, songs, the help file (its pictures in `help/pictures/`), the README |
+| `program/` | Dialogs, menu, strings, cursors, icons, bitmaps, palettes and state names from the main program, `ODDBALLZ.WAD` |
+| `loader/` | Resources from the program loader, `ODDBALLZ.EXE` |
+| `startup/starter/`, `startup/retail/` | Startup dialogs from `ODDZITRO.DLL` and `ODDZITRX.DLL` |
+| `common/base/`, `common/retail/` | Art, animations, scripts and text shared by all creatures, from `ODDZREZ.DLL` and `ODDZREZX.DLL` |
+| `sounds/base/`, `sounds/retail/` | Sound libraries from `ODDZSND.DLL` and `ODDZSNDX.DLL` |
+| `eggs/<NAME>/odd/`, `eggs/<NAME>/odx/` | Each creature's egg (`.ODD`) and extension (`.ODX`). Seven eggs came on the disk and six were available as downloads. |
+| `eggs/<NAME>/espinfo.inf` | The original package line for a downloadable egg |
+| `playpens/`, `textures/`, `songs/`, `help/`, `text/` | Playpen backgrounds, textures, songs, the help file and the original README. Help illustrations are in `help/pictures/`. |
 
-A folder with a `module.json` is one original module: its resources are in one folder per kind, `ne/` holds the
-parts that are not resources (headers, the small code and data segments of a resource library) and `module.json`
-says how they go back together. Resources are padded to 512 bytes in the modules; a file here holds a resource's
-true bytes and `module.json` records the padded length. `program/` and `loader/` have no `ne/`: the project keeps no
-program code, and those two files are not rebuilt. `index.json` lists every file of the disk and of the downloadable
-eggs' cabinets: where it is in this tree, its size and SHA-256, or why it was not imported; each cabinet with its size
-and SHA-256 (its files are rebuilt, the cabinet is not); and the creatures (`creatures`: each egg's code, name, tray and
-slot from its TAG, and whether it came on the disk, `retail`, or as a download). `index.md` shows the same as tables.
+## Modules and indexes
 
-Pictures are JPEG XL files (`.jxl`), lossless. The build rebuilds each Windows bitmap byte for byte from its picture
-and the recipe kept in the record that describes the file (`"picture"` in `module.json`, or in `index.json` for a
-plain file) and checks it against the recorded SHA-256.
+Each `module.json` describes one original module and groups its resources by type. The original modules pad resources to 512-byte boundaries. Extracted files contain the resource bytes, and the manifest records the padded length. For a resource library, `ne/` holds the headers and small code and data segments needed to reconstruct the library. The `program/` and `loader/` folders contain only extracted resources. The build omits both executables because the project excludes their program code.
 
-`python -m tools.oddballz.assets extract --disk-dir <disk folder> --esp-dir <folder of .esp files>` writes this tree
-again from the disk and the downloadable eggs.
+The [asset index](index.md) lists files from the disk and the downloadable egg cabinets. The [JSON index](index.json) records each file's location, size and SHA-256, or the reason extraction skipped it. It also records the size and SHA-256 of each original `.esp` cabinet. The build reconstructs the files inside each cabinet. Under `creatures`, the index records the code, name, tray and slot from each egg's TAG and whether the egg came from the disk (`retail`) or a download.
+
+Bitmaps use lossless JPEG XL (`.jxl`). The build reads the image and its `picture` record to reconstruct the Windows bitmap byte for byte, then checks the recorded SHA-256. Module resources keep this record in `module.json`. Standalone files keep it in `index.json`.
+
+To recreate this tree from the disk and downloadable eggs, run the following command with the paths to both source folders.
+
+```sh
+python -m tools.oddballz.assets extract --disk-dir "<disk folder>" --esp-dir "<folder of .esp files>"
+```
 """
 
 
@@ -156,8 +160,11 @@ def write_index(index: dict) -> dict:
         same = f" (same bytes as `{row['sameAs']}`)" if "sameAs" in row else ""
         lines.append(f"| `{row['path']}`{same} | {row['kind']} | {resources} | {row['size']} |")
     result["index.md"] = ("\n".join(lines) + "\n").encode("utf-8")
-    kinds = [f"- `{kind.KIND}`: {' '.join(kind.README.split())}" for kind in (*KINDS, RAW) if getattr(kind, "README", None)]
-    result["README.md"] = (README + "\n## File formats\n\n" + "\n".join(kinds) + "\n").encode("utf-8")
+    rows = [kind.README for kind in (*KINDS, RAW) if getattr(kind, "README", None)]
+    text = README
+    if rows:
+        text += "\n## File formats\n\n| Files | Contents |\n| --- | --- |\n" + "\n".join(rows) + "\n"
+    result["README.md"] = text.encode("utf-8")
     return result
 
 

@@ -9,8 +9,10 @@ from tools.petz.assets.kinds import _json_or_raw
 
 KIND = "version"
 TYPES = (16,)
-README = ("version/<id>.json: version information (RT_VERSION, 16-bit form) as its block tree; version strings as "
-          "text, the fixed file info as hex.")
+README = (
+    "| `version/<id>.json` | 16-bit RT_VERSION blocks in their original hierarchy, with version strings "
+    "as text and fixed file information in hex |"
+)
 
 
 def decode(data: bytes) -> dict:

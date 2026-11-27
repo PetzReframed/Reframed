@@ -8,6 +8,7 @@ import {createNativeFrameConstraints} from '../../web/petz/native-frame-constrai
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {NATIVE_SPECIAL_AREA_TABLES} from '../../web/petz/native-special-area-construction.js';
 import {createNativeRawFrameStorage} from '../../web/petz/native-raw-frame-storage.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
@@ -44,6 +45,22 @@ test('frame flag load captures raw WORD before release mutates it',()=>{
  const f=fixture();f.raw.fieldc=0x8008;
  f.world.releaseRawFrame=()=>{f.raw.fieldc=0;};
  assert.equal(f.api.invoke(f.actor,f.s.field0,0xec,8),1);assert.equal(f.raw.fieldc,0);
+});
+test('Desktop constrains the pet to a zero horizon and accepts silent footstep cues', () => {
+ const f = fixture();
+ const desktop = {field0: NATIVE_SPECIAL_AREA_TABLES.transitory};
+ f.world.global66a820 = desktop;
+ f.s.field3b64 = desktop;
+ f.shell.flag2b = 0;
+ const context = {drawRect: {left: 10, right: 30, top: -50, bottom: 50}};
+
+ f.api.constrainFrameUpdateRect(f.actor, context);
+ assert.deepEqual(context.drawRect, {left: 10, right: 30, top: -20, bottom: 80});
+
+ f.events.length = 0;
+ f.s.field3068 = 1 << 19;
+ f.api.contactFrameUpdate(f.actor, 0);
+ assert.deepEqual(f.events, [6]);
 });
 test('contact reads live actor cue mask, emits actual foot and bottom points, preserves scene capture and common flag',()=>{
  const f=fixture(),scene={field0:{address:123}},emissions=[];f.world.global66a820=scene;

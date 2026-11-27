@@ -670,11 +670,11 @@ change operating-system monitor resolution.
 ### Optional extensions
 
 - **Expanded occupancy (done for pets):**
-  `PETZ_MAX_PETS` (default 2, the original) and `PETZ_MAX_PETS_CAP` (the most a
-  player may choose, 2 to 80 for memory, default 10) let more pets out of the Case: arrows beside
+  `PETZ_MAX_PETS` (default 50, or the cap if lower) and `PETZ_MAX_PETS_CAP` (the most a
+  player may choose, 2 to 100, default 100) let more pets out of the Case: arrows beside
   the Case's two slot buttons page through more slots, and one empty Pick A Pet
-  slot is always ready until the maximum is out (`native-case-slots.js`; the
-  production deployment uses 10). Startup restore, pets wandering in (under two),
+  slot is always ready until the maximum is out (`native-case-slots.js`).
+  Startup restore, pets wandering in (under two),
   scene hosts, the territory table and the Adoption Center previews keep their
   original two-pet rules. See
   [More pets out](../petz/pets/more-pets-out.md#more-pets-out-than-two-slots-port-addition-petz_max_pets).

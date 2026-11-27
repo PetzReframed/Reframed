@@ -496,3 +496,19 @@ test('slide gives an actor layer offset only while that layer slides in the moti
  assert.equal(frame(scene(70)),null);assert.equal(capture.slide(pet),null,'a jump snaps');
  assert.equal(capture.slide({}),null,'an actor never drawn');
 });
+
+test('60 FPS Desktop phases erase native BGR to alpha and paint a pet across transparent canvas pixels', () => {
+  const key = [3,254,1], ink = [38,24,15];
+  const base = Uint8ClampedArray.of(15,24,38,255, 0,0,0,0);
+  const layer = {z:1,left:0,top:0,width:1,height:1,dx:2,dy:0,moving:true,
+    mask:Uint8Array.of(1),color:Uint8Array.from(ink),under:Uint8Array.from(key)};
+  const patch = {width:2,height:1,owner:Uint16Array.of(1,0),layers:[layer]};
+  for (const t of [1/3,2/3]) {
+    const expected = Uint8ClampedArray.of(0,0,0,0, 15,24,38,255);
+    assert.deepEqual(composeBrowserFrameMotion(patch,base,t,null,true),expected);
+    const erase = {x:0,y:0,width:2,height:1,native:Uint8Array.from([...ink,...key]),under:Uint8Array.from([...key,...key])};
+    const pose = {x:1,y:0,width:1,height:1,t,pixels:Uint8Array.from(ink),mask:Uint8Array.of(1)};
+    const header = {x:0,y:0,width:2,height:1,base,pets:[{erase,poses:[pose]}]};
+    assert.deepEqual(composeBrowserFramePoses(header,t,null,true),expected);
+  }
+});

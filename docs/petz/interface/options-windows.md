@@ -185,7 +185,7 @@ The adoption catalog switch takes effect on the next game load.
     and registry rows; no browser run with a real pet is recorded for
     this entry. The head ball rule (largest ball of the Head
     Balls area) has not been compared across every breed on screen.
-- **Skip the intro** (port addition, off by default), in its own Intro group
+- **Skip the intro** (on by default on desktop, off in the browser), in its own Intro group
   in the right column, between Pet autosave and Name Tags (182, 237, 170 by
   25 units; the box at 190, 247). Ticked, a start shows none of the opening
   [Intro pages](intro-pages.md): the original shows them on its First Time Run
@@ -193,7 +193,7 @@ The adoption catalog switch takes effect on the next game load.
   `PETZ_INTRO_ALWAYS` at every start; the player's choice wins over all three
   (`world.nativeIntroSkipped`, read in `native-application-initialization.js`,
   the port of `402570`), and the start goes on as a later start does. Help >
-  Startup Screens still shows them. The choice is the player's, kept under
+  Startup Screens opens them in the browser. On desktop, clear the checkbox to see Welcome at each launch. The choice is the player's, kept under
   `petz-port.skip-intro` (in backups, cleared by Reset Game); the game reads
   it when it starts, so a change applies at the next start, and Cancel puts it
   back. `menu.options.general_options.skip_intro` hides or disables the box. In
@@ -541,7 +541,7 @@ its real outcome:
 - `SPI_SETSCREENSAVEACTIVE`: 0, because there is no system screen saver.
 - `ShellExecuteA`: `SE_ERR_FNF` (2), because there are no programs to launch.
 
-The translated command retains its original error-dialog behavior in the shell fixture. The player-facing File and Options rows appear only in Petz for Windows. **Activate Screen Saver Now** opens Petz in a separate full-screen window. **Screen Saver Options** selects the installed Petz screen saver for the current Windows user, enables it, and opens the Screen Saver tab in Windows settings. Installing the game leaves the user's current saver selection intact.
+The translated command retains its original error-dialog behavior in the shell fixture. The player-facing File and Options rows appear only in Petz for Windows. **Activate Screen Saver Now** shows the Petz saver full screen over the open game. Dismissing it returns you to the same game window. **Screen Saver Options** selects the installed Petz screen saver for the current Windows user, enables it, and opens the Screen Saver tab in Windows settings. Installing the game leaves the user's current saver selection intact.
 
 The Windows installer places `Petz 5 Reframed.scr` beside the game executable and payload. Windows uses `/s` for a full-screen session, `/p HWND` for its embedded preview and `/c` for Petz configuration. All three use the desktop game's loopback origin. If Petz is already running, the launcher asks that process to create the window and waits for it to close. Closing it leaves the main game open.
 
@@ -918,6 +918,9 @@ for comparison. See [wheel checks](../testing/interface-controls.md#trackbar-mou
 
 ## Bugs
 
+- [Screen saver activation failed on Windows](bugs/port/screen-saver-activation-failed-on-windows.md)
+- [Name tag on the empty Case door](bugs/port/name-tag-on-the-empty-case-door.md)
+
 - [Weather Effects preference is restored at startup](bugs/original/weather-effects-resets-at-startup.md) (original game): The saved Weather Effects option is never read back at start-up.
 - [Compressed Time resumes after switching late in the hour](bugs/original/compressed-time-stops-when-switched-late-in-the-hour.md) (original game): A switch to Compressed Time late in the hour sets a deadline the minute never reaches.
 - [Toys held by the Case are destroyed](../world/bugs/original/cleanup-destroys-toys-held-by-the-case.md) (original game): Cleanup deletes the toys resting on the Case without giving them a row.
@@ -927,11 +930,11 @@ for comparison. See [wheel checks](../testing/interface-controls.md#trackbar-mou
 
 ## Online Options
 
-Open **Online > Online Options...** before Run or while playing. The Online menu uses the **N** access key. **Enable Rehome** starts checked. Its server defaults to the current site in a browser and to `https://reframed.petzonline.party` in the installed game. Enter an HTTP or HTTPS origin with no path, credentials, query, or fragment. An HTTPS game page requires HTTPS. **Reset** beside the address restores the default. Choose **OK** to save or **Cancel** to discard the edits.
+Open **Options > Online Options...** before Run or while playing. **Enable Rehome** starts checked. Its server defaults to the current site in a browser and to `https://reframed.petzonline.party` in the installed game. Enter an HTTP or HTTPS origin with no path, credentials, query, or fragment. An HTTPS game page requires HTTPS. **Reset** beside the address restores the default. Choose **OK** to save or **Cancel** to discard the edits.
 
 Desktop Petz and Oddballz also show the update server and **Check for updates automatically**, initially checked. Reset restores the packaged release endpoint. The desktop updater reads the saved choices on the next launch. Desktop Oddballz displays only the update settings.
 
-Hosts can hide or disable the menu or command using `menu.online`, `menu.online.online_options`, or `command.61210`. Petz player backups include the browser's Rehome preferences when settings are included. Desktop update preferences are stored by the installed application.
+Hosts can hide or disable the menu or command using `menu.options`, `menu.options.online_options`, or `command.61210`. Petz player backups include the browser's Rehome preferences when settings are included. Desktop update preferences are stored by the installed application.
 
 Custom-server acceptance covers disabling Rehome during play, switching away from a pool,
 resetting to a host without a local pool, and keeping claims tied to their issuing server.

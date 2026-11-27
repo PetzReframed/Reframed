@@ -92,12 +92,12 @@ def saved_baby_identity(source: Path | bytes) -> tuple[str, int]:
     return name.decode("cp1252", errors="replace"), int.from_bytes(header[0x431:0x435], "little", signed=True)
 
 
-def saved_body_parts(save: bytes) -> tuple[bytes, bytes]:
+def saved_body_and_portraits(save: bytes) -> tuple[bytes, tuple[bytes, ...]]:
     # A PFMAGIC2 trailer holds one XDib, with an optional second XDib.
     start = 0x435
     marker = b"pfmagic2\0"
     if not save.startswith(b"pfmagic1\0", start):
-        return b"", b""
+        return b"", ()
     checksum = int.from_bytes(save[0x31e:0x320], "little")
     summed_to = start
     total = 0
@@ -111,9 +111,17 @@ def saved_body_parts(save: bytes) -> tuple[bytes, bytes]:
         if total & 0xffff == checksum and size and first_end <= len(save):
             second_size = int.from_bytes(save[first_end:first_end + 4], "little")
             if first_end == len(save) or (second_size and first_end + 4 + second_size == len(save)):
-                return save[start:boundary], save[pos + 4:first_end]
+                portraits = (save[pos + 4:first_end],)
+                if first_end < len(save):
+                    portraits += (save[first_end + 4:],)
+                return save[start:boundary], portraits
         boundary = save.find(marker, pos)
-    return b"", b""
+    return b"", ()
+
+
+def saved_body_parts(save: bytes) -> tuple[bytes, bytes]:
+    body, portraits = saved_body_and_portraits(save)
+    return body, portraits[0] if portraits else b""
 
 
 def saved_baby_portrait(dib: bytes) -> bytes | None:
@@ -302,13 +310,12 @@ def write_browser_preview(game_dir: Path, output: Path, *, first_fill_toys: bool
         if len(matches) != 1:
             raise AssetError(f"Frame picture ID {session_id} must match one Red Picture Frame in --toy-placements")
     baby_name = None
-    portrait = None
+    portraits = ()
     saved_appearance = None
     if saved_baby is not None:
         save = saved_baby.read_bytes()
         baby_name, load_type = saved_baby_identity(save)
-        body, dib = saved_body_parts(save)
-        portrait = saved_baby_portrait(dib)
+        body, portraits = saved_body_and_portraits(save)
         saved_appearance = matching_saved_appearance(body)
         play_nursery = True
     if diaper_status and not play_nursery:
@@ -453,7 +460,10 @@ def write_browser_preview(game_dir: Path, output: Path, *, first_fill_toys: bool
         star_ball = PeFile(game_dir / "Resource/Toyz/Rubber Star Ball.toy")
         star_sounds = sound_bank(star_ball, star_ball, language, "SOUNDS_BALL_S1", {"drop": [0]})
     held_sounds = held_audio(game_dir, room, language, load_type) if play_nursery else {}
-    portrait_image = f'<img src="{image_source(portrait)}" alt="Saved baby portrait">' if portrait else ""
+    portrait_image = "".join(
+        f'<img src="{image_source(png)}" alt="Saved baby portrait {index}">'
+        for index, dib in enumerate(portraits, start=1) if (png := saved_baby_portrait(dib))
+    )
     save_controls = save_copy_panel() if play_nursery else ""
     mobile_script = (Path(__file__).resolve().parents[2] / "web/babyz/mobile.mjs").read_text(encoding="utf-8") if has_spin else ""
     page = f"""<!doctype html>

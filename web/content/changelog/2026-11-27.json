@@ -1,6 +1,14 @@
 {
   "changes": [
     {
+      "type": "fix",
+      "message": "Toys such as the Unicorn and Bacon Treat Bag keep their own colours around the edges in Desktop mode."
+    },
+    {
+      "type": "fix",
+      "message": "Taking a pet out of the Toy Case in Desktop mode no longer stops the game while its breed data loads."
+    },
+    {
       "type": "tweak",
       "message": "Online Options lets you turn Rehome on or off, choose a Rehome server, and reset it. Desktop players can also choose an update server and turn automatic update checks on or off."
     },
@@ -39,6 +47,58 @@
     {
       "type": "tweak",
       "message": "Restore reads less data when opening a backup, especially when it contains many small files."
+    },
+    {
+      "type": "fix",
+      "message": "Uninstalling Petz on Windows keeps saved pets, imported files, gallery pictures and settings."
+    },
+    {
+      "type": "tweak",
+      "message": "The desktop Toy Case Go To menu hides the retired www.petz.com and Petz Publisher links."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed a crash when moving pets or the Toy Case into Desktop mode."
+    },
+    {
+      "type": "fix",
+      "message": "Desktop menu rows use the same compact spacing as the web game. The backup reminder and other dialogs keep their compact controls in narrow desktop windows when using a mouse."
+    },
+    {
+      "type": "tweak",
+      "message": "Exit appears last in the Petz File menu. On Windows, Activate Screen Saver Now sits directly above Exit with a separator on each side."
+    },
+    {
+      "type": "fix",
+      "message": "The Windows Petz screen saver can open while the game is running."
+    },
+    {
+      "type": "tweak",
+      "message": "You can now take up to 50 pets out at once by default. Cheat Options lets you choose up to 100 unless the site sets a lower cap. Your saved limit still applies."
+    },
+    {
+      "type": "fix",
+      "message": "Pet name tags clear when travel begins and return as each pet is drawn in the new room. Desktop mode shows the full name above each pet."
+    },
+    {
+      "type": "tweak",
+      "message": "Online Options is in the Petz Options menu alongside the other game settings."
+    },
+    {
+      "type": "tweak",
+      "message": "Petz skips the Great Gifts advertisement at startup and when revisiting Startup Screens. Desktop skips the intro by default. Clear Skip the intro in General Options to show Welcome at launch."
+    },
+    {
+      "type": "fix",
+      "message": "Desktop mode gives your Petz the whole monitor to play on. Pets and toys stay at their usual size over your open windows. Click a pet or the Toy Case to interact, or click the space between them to use another app."
+    },
+    {
+      "type": "fix",
+      "message": "Taking a Chicken Treat Box or another treat box out of the Toy Case in Desktop mode no longer stops the game."
+    },
+    {
+      "type": "tweak",
+      "message": "Press M to show or hide the menu bar, or click the gear on the medium or large Toy Case. The game window fits the room when the bar is hidden. You can change the shortcut in Keybind Options. Desktop mode starts with the bar hidden. Returning to a room restores your choice. The FPS, TPS and GPU display now sits in the menu bar."
     }
   ]
 }

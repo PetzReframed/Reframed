@@ -1,7 +1,7 @@
 import {createNativeApplicationCommands} from '../../web/petz/native-application-commands.js';
 import {createNativeApplicationMessages} from '../../web/petz/native-application-messages.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';import {createBrowserWindowPlatform} from '../../web/petz/browser-window-platform.js';import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';import {createBrowserApplicationWindowPlatform} from '../../web/petz/browser-application-window-platform.js';import {createNativeApplicationHiddenWindow,NATIVE_APPLICATION_WINDOW_PROC,NATIVE_APPLICATION_WINDOW_CLASS} from '../../web/petz/native-application-hidden-window.js';import {createNativeApplicationStorage} from '../../web/petz/native-application-construction.js';
-function setup(proc,surface,getSystemColor,uiConfiguration={}){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),children=[],container={ownerDocument:{defaultView:{CSSStyleSheet:class{replaceSync(){}}},adoptedStyleSheets:[],createElement:()=>({style:{},dataset:{},setAttribute(){},addEventListener(type,fn){(this.listeners??={})[type]=fn;},appendChild(){},focus(){},hasAttribute(){return false;},contains(){return false;},remove(){children.splice(children.indexOf(this),1);}})},appendChild(e){if(!children.includes(e))children.push(e);e.parentElement=container;}},message=createBrowserMessagePlatform(heap,{getCursorPosition:()=>({x:0,y:0})}),window=createBrowserWindowPlatform(heap),module={},shell={field518:module},events=[];let platform;platform=createBrowserApplicationWindowPlatform(heap,{container,surface,getSystemColor,uiConfiguration,menuPlatform:{attachMenu:()=>({dispose(){}})},windowPlatform:window,messagePlatform:message,viewport:()=>({left:0,top:0,right:800,bottom:600}),resolveProcedure:p=>{assert.equal(p,NATIVE_APPLICATION_WINDOW_PROC);return(...a)=>{events.push(a);return proc?proc(platform,...a):platform.hostServices.defWindowProcA(...a);};}});const world={...platform.hostServices,getShlGlobals:()=>shell,loadIconA:()=>null,loadCursorA:()=>null},app=createNativeApplicationStorage(heap.registerStaticStorage(new Uint8Array(0x48)));return{heap,children,container,message,window,platform,module,world,app,events};}
+function setup(proc,surface,getSystemColor,uiConfiguration={},optionStorage=null){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),children=[],container={ownerDocument:{defaultView:{CSSStyleSheet:class{replaceSync(){}}},adoptedStyleSheets:[],createElement:()=>({style:{},dataset:{},attributes:{},children:[],setAttribute(key,value){this.attributes[key]=value;},addEventListener(type,fn){(this.listeners??={})[type]=fn;},appendChild(node){this.children.push(node);},focus(){},hasAttribute(){return false;},contains(){return false;},remove(){children.splice(children.indexOf(this),1);}})},appendChild(e){if(!children.includes(e))children.push(e);e.parentElement=container;}},message=createBrowserMessagePlatform(heap,{getCursorPosition:()=>({x:0,y:0})}),window=createBrowserWindowPlatform(heap),module={},shell={field518:module},events=[];let platform;platform=createBrowserApplicationWindowPlatform(heap,{container,surface,getSystemColor,uiConfiguration,optionStorage,menuPlatform:{attachMenu:()=>({dispose(){}})},windowPlatform:window,messagePlatform:message,viewport:()=>({left:0,top:0,right:800,bottom:600}),resolveProcedure:p=>{assert.equal(p,NATIVE_APPLICATION_WINDOW_PROC);return(...a)=>{events.push(a);return proc?proc(platform,...a):platform.hostServices.defWindowProcA(...a);};}});const world={...platform.hostServices,getShlGlobals:()=>shell,loadIconA:()=>null,loadCursorA:()=>null},app=createNativeApplicationStorage(heap.registerStaticStorage(new Uint8Array(0x48)));return{heap,children,container,message,window,platform,module,world,app,events};}
 test('Family Tree scrolling captures only surviving pixels and preserves the exposed strip',()=>{
  const f=setup(undefined,{bindWindow(){},unbindWindow(){}}),doc=f.container.ownerDocument;
  const create=doc.createElement;
@@ -103,6 +103,45 @@ test('middle-button clicks pass through native dispatch without crashing or chan
  }finally{dispatch=null;f.platform.hostServices.destroyWindow(hwnd);f.message.dispose();}
 });
 
+test('the menu gear restores the stored room preference after each Desktop visit',()=>{
+ const memory=new Map(),optionStorage={getItem:key=>memory.get(key)??null,setItem:(key,value)=>memory.set(key,value)};
+ for(const expectedInitial of [true,false]){
+  const f=setup((platform,hwnd,message,wParam,lParam)=>message===36?0:
+   platform.hostServices.defWindowProcA(hwnd,message,wParam,lParam),undefined,undefined,{},optionStorage);
+  createNativeApplicationHiddenWindow(f.world).initialize(f.app);
+  const hwnd=f.platform.hostServices.createWindowExA(0,NATIVE_APPLICATION_WINDOW_CLASS,'main',0x02cf0000,0,0,375,300,null,{},f.module,null);
+  const main=f.platform.windowElement(hwnd),bar=main.children.find(node=>node.dataset.desktopMenu!==undefined);
+  const gear=f.platform.caseMenuButton(hwnd);
+  assert.ok(!main.children.includes(gear),'the main window has no standalone gear');
+  assert.equal(gear.type,'button');
+  assert.equal(gear.style.outline,'','keyboard focus uses the browser focus indicator');
+  assert.equal(gear.listeners.focus,undefined,'a pointer click does not force a focus outline');
+  const check=visible=>{
+   assert.equal(bar.hidden,!visible);
+   assert.equal(gear.attributes['aria-expanded'],String(visible));
+   assert.equal(gear.title,visible?'Hide menu bar':'Show menu bar');
+  };
+  const monitor={left:0,top:0,right:1920,bottom:1080};
+  check(expectedInitial);
+  f.platform.setDesktopBounds(hwnd,monitor);check(false);
+  gear.listeners.click();check(true);
+  f.platform.setDesktopBounds(hwnd,null);check(expectedInitial);
+  if(expectedInitial){
+   const before=f.events.length,bounds={};
+   f.window.hostServices.getClientRect(hwnd,bounds);
+   gear.listeners.click();check(false);
+   const after={};f.window.hostServices.getClientRect(hwnd,after);
+   assert.deepEqual(after,bounds);
+   assert.equal(f.events.slice(before).some(e=>e[1]===5),false);
+  }
+  f.platform.setDesktopBounds(hwnd,monitor);check(false);
+  gear.listeners.click();check(true);
+  f.platform.setDesktopBounds(hwnd,null);check(false);
+  f.platform.hostServices.destroyWindow(hwnd);
+  f.platform.hostServices.destroyWindow(f.app.field3c);
+  f.message.dispose();
+ }
+});
  test('main maximization consumes live MINMAXINFO before WM_SIZE and restores with fresh limits',()=>{
   let cap=604,queries=0,failure=null;
   const f=setup((p,h,m,w,l)=>{if(m===36){queries++;if(failure)throw failure;const b=f.heap.bytes(l,0,40),d=new DataView(b.buffer,b.byteOffset,40);d.setInt32(8,cap,true);d.setInt32(12,450,true);d.setInt32(16,21,true);d.setInt32(20,17,true);return 0;}return p.hostServices.defWindowProcA(h,m,w,l);});

@@ -29,8 +29,9 @@ export function createNativeApplicationIntroSequence(world,heap){
    const scan=capture('sscanf');scan(buffer,ansi('%d'),at(8,4));
    const species=shell().field278,base=species===0?1006:species===1?1005:1007;
    if((mode>>>0)<=2){load(options().field5c,base+[3,0,6][mode],buffer,256);scan(buffer,ansi('%d %d %d %d %d %d %d %d %d %d'),...Array.from({length:10},(_,i)=>at(0x18+i*4,4)));}
-   if((mode>>>0)<=2 && world.hideIntroOrderPage){
-    const pages=Array.from({length:10},(_,i)=>word(0x18+i*4)).filter(id=>id!==word(8));
+   if((mode>>>0)<=2){
+    // Omit the retail gift advertisement before computing Previous and Next.
+    const pages=Array.from({length:10},(_,i)=>word(0x18+i*4)).filter(id=>id!==2007&&(!world.hideIntroOrderPage||id!==word(8)));
     for(let i=0;i<10;i++)put(0x18+i*4,pages[i]??-1);
    }
    else if(mode===3||mode===4){if(mode===4)put(0x10,4);put(0x18,word(8));}

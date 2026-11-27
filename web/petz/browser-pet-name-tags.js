@@ -63,18 +63,38 @@ export function stampBrowserPhotoNameTags(dib,tags,createCanvas=typeof Offscreen
 export function createBrowserPetNameTags(world,{surface,pets,client,canvas,overlay}){
  let heads=new WeakMap(),ids=new WeakMap(),area=world.global66a820;
  const names=new WeakMap();
- function syncArea(){
-  if(area===world.global66a820)return;
-  area=world.global66a820;
+ let pendingArea=null;
+ function clearArea(){
   heads=new WeakMap();
   ids=new WeakMap();
   blit=null;
+  if(published.length)publish([]);
+ }
+ function sceneRequested(scene){
+  pendingArea=scene&&scene!==world.global66a820?scene:null;
+  if(pendingArea)clearArea();
+ }
+ function syncArea(){
+  if(area!==world.global66a820){area=world.global66a820;clearArea();}
+  if(pendingArea===area)pendingArea=null;
+  return pendingArea===null;
  }
  let nextId=1,seq=0,element=null,shown=false,published=[],blit=null,updates=0;
+ function publish(tags){
+  published=tags;
+  overlay({seq:++seq,element:host(),x:0,y:0,hidden:false,actor:null,styles:[],tags});
+ }
+ function removed(actor){
+  heads.delete(actor);
+  const id=ids.get(actor);
+  if(id===undefined)return;
+  ids.delete(actor);
+  if(published.some(tag=>tag.id===id))publish(published.filter(tag=>tag.id!==id));
+ }
  const inRoom=destination=>{try{return surface.bitmapForSurface(destination)===blit.source;}catch{return false;}};
  function head(actor,ballz,frame,bounds,destination){
-  syncArea();
-  if(world.nativeBallzPoseFrames?.rendering||(blit&&!inRoom(destination)))return;
+  if(!syncArea())return;
+  if((Number(actor.execution?.flag1c8)&255)||world.nativeBallzPoseFrames?.rendering||(blit&&!inRoom(destination)))return;
   const top=nativePetHeadTop(ballz,frame,bounds);
   if(top)heads.set(actor,{destination,left:bounds.field0,top:bounds.field4,x:top.x,y:top.y});else heads.delete(actor);
  }
@@ -102,8 +122,8 @@ export function createBrowserPetNameTags(world,{surface,pets,client,canvas,overl
   const here=inRoomNow();
   for(let i=0;i<count;i++){
    const actor=heap.readPointer(list,i*4);if(nil(actor))continue;
-   if(!here.has(actor)){heads.delete(actor);continue;}
-   if(!(Number(actor.execution.flag1c8)&255))out.push(actor);
+   if(!here.has(actor)||(Number(actor.execution.flag1c8)&255)){heads.delete(actor);continue;}
+   out.push(actor);
   }
   return out;
  }
@@ -118,7 +138,7 @@ export function createBrowserPetNameTags(world,{surface,pets,client,canvas,overl
  }
  // The pet's head point in the room now: where it was drawn, moved as its draw rectangle (+140) moved since.
  function headOf(actor){
-  syncArea();
+  if(!syncArea())return null;
   const drawn=heads.get(actor);
   if(!drawn||!blit||!inRoom(drawn.destination))return null;
   const s=actor.execution;
@@ -134,7 +154,7 @@ export function createBrowserPetNameTags(world,{surface,pets,client,canvas,overl
  }
  function display(target,write){
   if(nil(target)||target!==canvas())return;
-  syncArea();
+  if(!syncArea())return;
   if(write)blit={source:write.source,dx:write.x-write.sourceX,dy:write.y-write.sourceY};
   if(!shown||!blit)return;
   updates++;
@@ -158,8 +178,7 @@ export function createBrowserPetNameTags(world,{surface,pets,client,canvas,overl
    if(count===published.length)return;
    tags=published.slice(0,count);
   }
-  published=tags;
-  overlay({seq:++seq,element:host(),x:0,y:0,hidden:false,actor:null,styles:[],tags});
+  publish(tags);
  }
  // The camera: area is the photo's rectangle in the room (a RECT view). pets(): the named pets whose draw rectangle
  // touches it. room(): how far the photo's top must move up so each of them has a tag's room above its head (a pet
@@ -179,7 +198,7 @@ export function createBrowserPetNameTags(world,{surface,pets,client,canvas,overl
   tags(area,corner){return photoPets(area).filter(pet=>pet.at).map(pet=>({name:pet.name,x:pet.at.x-corner.x,y:pet.at.y-corner.y}));},
   stamp:(dib,tags)=>stampBrowserPhotoNameTags(dib,tags),
  });
- const api=Object.freeze({head,display,photo});
+ const api=Object.freeze({head,display,photo,sceneRequested,removed});
  // on: General Options' box; photos: the Petz Photo dialog's. Either keeps the head points; only on shows tags.
  function use({on=false,photos=false}={}){
   if(on||photos)world.nativePetNameTags=api;else if(world.nativePetNameTags===api)delete world.nativePetNameTags;

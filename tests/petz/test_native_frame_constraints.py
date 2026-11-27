@@ -32,8 +32,8 @@ class NativeFrameConstraintsTests(unittest.TestCase):
      self.assertEqual(self.audit.exports[imports[struct.unpack('<I',thunk[2:])[0]]][1],target)
    count+=1
   self.assertEqual(count,32)
- def test_area_and_crib_native_leaf_bodies(self):
-  for table in [0x5b590c,0x5b7c54]:
+ def test_area_crib_and_desktop_native_leaf_bodies(self):
+  for table in [0x5b590c,0x5b7c54,0x5b7b10]:
    self.assertEqual(struct.unpack('<I',self.read(table+0xbc,4))[0],0x4a5b50)
    self.assertEqual(struct.unpack('<I',self.read(table+0x10c,4))[0],0x4cfdc0)
   self.assertEqual(self.read(0x4a5b50,5).hex(),'33c0c20400')

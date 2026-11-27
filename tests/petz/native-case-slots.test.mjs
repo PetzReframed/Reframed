@@ -23,9 +23,10 @@ function fixture(max=4,{light=false}={}){
  const ids=()=>Array.from({length:max},(_,k)=>slots.target(s,k)?.execution.field3694??null);
  return{heap,world,actor,s,pets,slots,links,put,ids};
 }
-test('the applied value is an integer 2..1000; anything else is the original 2',()=>{
+test('the applied value accepts native IDs up to 1000 and falls back to 50 or the lower cap',()=>{
  for(const v of[2,3,9,10,11,100,1000])assert.equal(nativeCaseMaxPets(v),v);
- for(const v of[undefined,null,1,1001,'4',4.5,NaN])assert.equal(nativeCaseMaxPets(v),2);
+ for(const v of[undefined,null,1,1001,'4',4.5,NaN])assert.equal(nativeCaseMaxPets(v),50);
+ assert.equal(nativeCaseMaxPets(undefined,10),10);
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
  for(const v of[2,1001,'5'])assert.throws(()=>createNativeCaseSlots({...heap.hostServices},v),/3\.\.1000/);
 });

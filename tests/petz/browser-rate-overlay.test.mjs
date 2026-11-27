@@ -25,7 +25,7 @@ test('stopped, the overlay creates nothing and runs no timer; started, it shows 
  const f=dom();let frames=0,ticks=0,reads=0;const overlay=createBrowserRateOverlay({container:f.container,counters:()=>{reads++;return{frames,ticks};}});
  assert.equal(f.container.children.length,0);assert.equal(f.timers.size,0);assert.equal(reads,0);
  overlay.start();overlay.start();assert.equal(f.container.children.length,1);assert.equal(f.timers.size,1);assert.equal([...f.timers.values()][0].ms,500);
- const element=f.container.children[0],text=()=>element.children[0].nodeValue;assert.equal(element.dataset.rateOverlay,'true');assert.equal(element.style.pointerEvents,'none');assert.equal(element.style.position,'absolute');
+ const element=f.container.children[0],text=()=>element.children[0].nodeValue;assert.equal(element.dataset.rateOverlay,'true');assert.equal(element.style.pointerEvents,'none');assert.equal(element.style.textOverflow,'ellipsis');
  assert.equal(text(),'FPS –  TPS –');
  frames=30;ticks=10;f.advance(500);assert.equal(text(),'FPS 60  TPS 20');
  frames=50;ticks=20;f.advance(500);assert.equal(text(),'FPS 50  TPS 20','rates span the last second');
@@ -51,6 +51,29 @@ test('stable frame rates only update the visible text when a rate or drawing not
  overlay.stop();
 });
 
+test('the readout attaches to the main menu before its actions and follows a replacement bar',()=>{
+ const f=dom();
+ function menu(){
+  const bar=f.doc.createElement('nav'),action=f.doc.createElement('button');
+  bar.appendChild(action);bar.querySelector=()=>action;
+  bar.insertBefore=(node,before)=>{
+   if(node.parent)node.remove();
+   bar.children.splice(bar.children.indexOf(before),0,node);node.parent=bar;
+  };
+  return bar;
+ }
+ let bar=null;
+ const overlay=createBrowserRateOverlay({container:f.container,menuBar:()=>bar,counters:()=>({frames:0,ticks:0,note:'GPU on'})});
+ overlay.start();assert.deepEqual(f.container.children,[]);
+ bar=menu();f.advance(500);
+ const [readout,action]=bar.children;
+ assert.equal(readout.dataset.rateOverlay,'true');assert.equal(action.tag,'button');
+ assert.match(readout.children[0].nodeValue,/GPU on$/);
+ bar.hidden=true;f.advance(500);assert.equal(readout.parent,bar);
+ const old=bar;bar=menu();f.advance(500);
+ assert.deepEqual(old.children,[action]);assert.equal(bar.children[0],readout);
+ overlay.stop();assert.equal(bar.children.length,1);
+});
 test('an unknown counter shows a dash',()=>{
  const f=dom();let ticks=null;const overlay=createBrowserRateOverlay({container:f.container,counters:()=>({frames:0,ticks})});overlay.start();ticks=null;f.advance(500);
  assert.equal(f.container.children[0].children[0].nodeValue,'FPS 0  TPS –');overlay.stop();

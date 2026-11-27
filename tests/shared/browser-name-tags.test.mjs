@@ -108,6 +108,7 @@ test('the page\'s canvas is made at the first tag, lies over the game\'s canvas 
  assert.deepEqual(f.host.inserted,[[canvas,'after']],'right after the game\'s canvas');
  // 960 by 720 CSS pixels at two device pixels each: three device pixels a game pixel.
  assert.deepEqual([canvas.width,canvas.height],[1920,1440]);
+ assert.deepEqual(canvas.petzNameTagBounds.map(({left,top,width,height})=>[left,top,width,height]),[[278,93,45,45]]);
  // 33 pixel letters (16.5 a letter here), a 6 pixel outline, a 12 pixel gap: the head point (100, 50) is device (300, 150),
  // so the 45 by 45 tag is at (278, 93) and its letters start 6 pixels in, on its middle row.
  assert.deepEqual(canvas.context.calls,[['clear',0,0,1920,1440],['save'],['stroke','Bo',284,115.5,'700 33px Tahoma,"Microsoft Sans Serif",Arial,sans-serif',12,'#1c1c1c','round','middle','left'],['fill','Bo',284,115.5,'700 33px Tahoma,"Microsoft Sans Serif",Arial,sans-serif','#fff'],['restore']]);
@@ -127,6 +128,7 @@ test('the canvas is drawn again only when a tag, the game\'s place or its size c
  assert.equal(drawn(),5);assert.deepEqual([canvas.width,canvas.height,canvas.style.width,canvas.style.height],[960,720,'480px','360px']);
  assert.equal(canvas.context.calls.findLast(call=>call[0]==='stroke')[4],'700 17px Tahoma,"Microsoft Sans Serif",Arial,sans-serif');
  f.layer.draw([]);assert.equal(canvas.hidden,true);assert.equal(drawn(),5);
+ assert.deepEqual(canvas.petzNameTagBounds,[]);
  f.layer.draw([]);assert.equal(f.made.length,1);
  f.layer.draw([{name:'Bob',x:101,y:50},{name:'Al',x:300,y:200}]);assert.equal(canvas.hidden,false);assert.equal(drawn(),6,'shown again, drawn again');
  f.layer.remove();assert.equal(canvas.removed,true);assert.equal(f.layer.canvas,null);

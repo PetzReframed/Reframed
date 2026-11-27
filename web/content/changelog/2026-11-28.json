@@ -1,0 +1,16 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Returning a pet to the Toy Case clears its name from the door in Desktop mode and in rooms."
+    },
+    {
+      "type": "fix",
+      "message": "On Windows, Activate Screen Saver Now opens the saver over your game. Dismiss it to return to the same session."
+    },
+    {
+      "type": "tweak",
+      "message": "Download Petz 5 and Oddballz for Windows, macOS or Linux directly from the game chooser."
+    }
+  ]
+}

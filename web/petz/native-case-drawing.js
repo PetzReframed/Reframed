@@ -90,6 +90,7 @@ export function createNativeCaseDrawing(world){
    allocation=call('allocateNativePetConstruction',1);if(nil(allocation)){const e=call('getRawMemoryErrorState');e.parameter='0';e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Case drawing allocation failed'),{nativeCode:e.code});}heap.bytes(allocation).fill(0);heap.writePointer(raw,0x40,allocation);unused.field0=allocation;ready=true;
    const search=world.nativeCaseSearch,view=search?search.view(actor):null; //port addition: Case search's filtered rows, scroll row and knob (browser-case-search.js)
    if(search)search.drawn(actor); //port addition: the Case search's placement follows this drawing (browser-case-search.js)
+   world.nativeCaseMenuToggle?.drawn(actor);
    let film=s.field3c24;if(!nil(film)){
     // The native SPR body repaints its whole frame despite a dirty subrect.
     // Restore the extended rows AND paging arrows over that same extent.

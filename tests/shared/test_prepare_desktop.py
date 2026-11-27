@@ -55,6 +55,7 @@ class PrepareDesktopTests(unittest.TestCase):
             config = json.loads((out / 'api/runtime-config').read_bytes())
             self.assertEqual(config['buildId'], build)
             self.assertTrue(config['desktopStorage'])
+            self.assertEqual((config['maxPets'], config['maxPetsCap']), (50, 100))
             self.assertEqual(config['rehoming'], {'enabled': True, 'maxPetBytes': 262144,
                                                   'visitSeconds': 60, 'nameFilter': True})
             self.assertFalse((out / 'api/rehoming').exists(), 'listings are served live by the desktop application')

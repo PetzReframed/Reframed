@@ -1,3 +1,4 @@
+import {NATIVE_SPECIAL_AREA_TABLES} from '../../web/petz/native-special-area-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from '../../web/petz/native-family-room-toy-construction.js';
@@ -214,4 +215,21 @@ test('FixRects gives the last child the grab rectangle on every call, also when 
   createNativeSpriteTreatBox(f.world,(a,table,slot)=>{if(slot===0x68)return 0;throw Error(`unexpected virtual ${slot.toString(16)}`);}).fixRects(box,0);
   assert.deepEqual([t.field3bb0,t.field3bb4,t.field3bb8,t.field3bbc],[100,200,180,bottom],container);
  }
+});
+
+test('Chicken Treat Box updates its drop rectangle when placed on the Desktop',()=>{
+ const f=fixture(),box=f.make('Toyz/Chicken Treat Box.toy');
+ const area=f.world.allocateNativePetConstruction(0xafc);
+ area.field0=NATIVE_SPECIAL_AREA_TABLES.transitory;
+ box.execution.field3b64=area;
+ const caseSprite=f.make('Toyz/Beef Treat Box.toy');
+ f.world.global66ab54=caseSprite;
+ f.world.resolveReferenceLinkHead=(r,o)=>(r.execution??r)[`field${o.toString(16)}`];
+ const rect={field0:100,field4:200,field8:180,fieldc:270};
+ createNativeSpriteTreatBox(f.world,(a,table,slot)=>{
+  assert.equal(slot,0x28);
+  return rect;
+ }).fixRects(box,1);
+ const s=box.execution;
+ assert.deepEqual([s.field3c68,s.field3c6c,s.field3c70,s.field3c74],[100,200,180,225]);
 });

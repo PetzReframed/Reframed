@@ -1,3 +1,4 @@
+import {smallGameControlsMedia} from '../shared/browser-game-area.js';
 import {createNativeErrorMessage} from './native-error-message.js';
 import {installClassicDialogStyle,classicMessageIcon,browserCaptionMove,browserDialogInGameArea} from '../shared/browser-classic-dialog-style.js';
 const responsiveDocuments=new WeakSet();
@@ -5,7 +6,7 @@ function installErrorDialogStyle(doc){
  installClassicDialogStyle(doc);if(responsiveDocuments.has(doc))return;
  const sheet=new doc.defaultView.CSSStyleSheet();
  // Only browser MessageBox surfaces adapt; desktop and resource dialogs keep their metrics.
- sheet.replaceSync(`@media(max-width:1055px){
+ sheet.replaceSync(`${smallGameControlsMedia(doc.defaultView)}{
  dialog[data-native-error-dialog]{box-sizing:border-box;width:480px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;font-size:16px;line-height:22px}
  dialog[data-native-error-dialog] .nd-caption{height:auto;min-height:48px;padding:12px 52px 12px 8px;font-size:16px;line-height:22px;white-space:normal;overflow-wrap:anywhere}
  dialog[data-native-error-dialog] .nd-close,dialog[data-native-error-dialog] .nd-close:hover:not(:disabled){width:44px;height:44px;background-position:18px 18px}

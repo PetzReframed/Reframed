@@ -2,6 +2,28 @@
 // frame bytes with different allocation, contents or lifetime requirements.
 export const allocateNativeAutomaticBytes = size => new Uint8Array(size);
 
+// Ballz and Stack48d4d0 expose their DWORDs as ordinary Array cells. All
+// arrays in a heap can use the same accessor pair for a given byte offset.
+const wordDescriptors = new WeakMap(), wordAccess = Symbol("native DWORD access");
+export function createNativeWordArray(heap, length, read, write) {
+  let descriptors = wordDescriptors.get(heap);
+  if (!descriptors) wordDescriptors.set(heap, descriptors = []);
+  const words = new Array(length);
+  Object.defineProperty(words, wordAccess, { value: { read, write } });
+  for (let i = 0; i < length; i++) {
+    if (!descriptors[i]) {
+      const offset = i * 4;
+      descriptors[i] = {
+        enumerable: true,
+        get() { return this[wordAccess].read(offset); },
+        set(value) { this[wordAccess].write(offset, value); },
+      };
+    }
+    Object.defineProperty(words, i, descriptors[i]);
+  }
+  return words;
+}
+
 // Browser ownership of the platform heap and HGLOBAL storage. This is not a
 // recovered CRT allocator: the caller supplies actual byte storage, including
 // its initial contents. No layout is selected from an allocation's size, and

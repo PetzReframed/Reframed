@@ -19,11 +19,11 @@ Family Room with real input, then travels to the Adoption Center and back,
 reporting where the cat is hosted after each move."""
 import argparse, json, struct, threading, time
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 from server.petz.import_assets import ASSET_ROOT, load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, wait_native
-from tests.petz.native_case_admission_browser import admit_native_case_pet
+from tests.petz.native_case_admission_browser import CAT_ID, WAITING, admit_native_case_pet
 from tests.petz.built_pets import build_pets, names, pet_id
 from tests.petz.native_case_door_travel_evidence import require_waiting_pet, verify_travel_save
 
@@ -44,6 +44,35 @@ def pet_reader(predicate):
 # The check's cat: the built test male cat, found by its name (Pet +3696), since a built pet's ID is the adoption's
 # own.
 PET = pet_reader("name(a.execution.field3696)===" + CAT_NAME)
+
+# Read the displayed canvas after the frame presenter has composited the active pet.
+DESKTOP_PET_BOUNDS = """R=>{
+ const {world,manager}=R.owners;
+ const actor=manager.actors.slice(0,manager.actorCount).find(a=>a?.execution?.field3b64===world.global66a820&&(""" + IS_CAT + """)(a));
+ if(!actor)return null;
+ const s=actor.execution;return [s.field140,s.field144,s.field148,s.field14c];
+}"""
+DESKTOP_PIXELS = """bounds=>{
+ const stage=document.querySelector('[data-petz-main-window] canvas');
+ const {width,height}=stage, copy=document.createElement('canvas');
+ copy.width=width;copy.height=height;
+ const ctx=copy.getContext('2d',{willReadFrequently:true});
+ ctx.drawImage(stage,0,0);
+ const pixels=ctx.getImageData(0,0,width,height).data;
+ let transparent=0,keyed=0,visible=0,petPixels=0;
+ const colours=new Set();
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+   const i=(y*width+x)*4;
+   if(!pixels[i+3]){transparent++;continue;}
+   const rgb=(pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2];
+   if(rgb===0x01fe03){keyed++;continue;}
+   visible++;
+   if(x>=bounds[0]&&x<bounds[2]&&y>=bounds[1]&&y<bounds[3]){
+     petPixels++;colours.add(rgb);
+   }
+ }
+ return {width,height,transparent,keyed,visible,petPixels,petColours:colours.size};
+}"""
 
 AREA = "R=>{const b=R.owners.world.global66a820.field32a;return String.fromCharCode(...b.slice(0,b.indexOf(0)));}"
 # app.js publishes its session only after its own awaited loads: until then it is null (phase None here), and it stays
@@ -178,7 +207,7 @@ def travel(page, poll, tick, global_name, offset, destination, avoid=None, befor
         before_select()
     page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{destination}")').click()
     poll("()=>document.querySelector('[data-native-track-popup=true]')===null")
-    arrive(page, poll, tick, destination)
+    arrive(page, poll, tick, "Fullscreen" if destination == "Desktop" else destination)
     return {'rows': rows, 'groups': groups, 'shell554WhileOpen': held, 'ticksWhileOpen': frozen_after - frozen,
             'area': native(page, AREA), 'shell554After': native(page, "R=>R.owners.world.getShlGlobals().flag554"), 'tick': tick()}
 
@@ -272,15 +301,181 @@ def check_waiting_case_travel(page, poll, tick, cat_id):
     return {'area': trip['area'], 'saveCount': len(saves), 'slotCleared': True, 'reloaded': True}
 
 
-def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=None):
+def check_room_art_after_toggle(page, canvas):
+    from tests.petz.check_browser_native_kitchen_cabinet_door import decode_png
+    # Read the composited window so an opaque overlay also fails this check.
+    bounds = canvas.bounding_box()
+    for x, y in ((0.15, 0.2), (0.75, 0.6)):
+        clip = {'x': bounds['x'] + x * bounds['width'], 'y': bounds['y'] + y * bounds['height'],
+                'width': 36, 'height': 36}
+        pixels = decode_png(page.screenshot(clip=clip))
+        colours = {pixel for row in pixels for pixel in row}
+        assert len(colours) > 4, f'Room artwork disappeared after toggling the menu at {(x, y)}: {colours}'
+
+
+def unlock_desktop_test_toys(page, poll):
+    from tests.petz.check_browser_native_options import menu, unlock_supported_toys
+    menu(page, '^Cheat Options')
+    panel = page.locator('[data-browser-options="cheat"]')
+    idle = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
+    poll(idle)
+    unlock_supported_toys(panel)
+    poll(idle)
+    assert panel.locator('[role=alert]').inner_text() == ''
+    panel.get_by_role('button', name='Close window', exact=True).click()
+
+
+def withdraw_desktop_treat_box(page, poll, tick):
+    from tests.petz.check_browser_case_search import STATE as case_search
+    from tests.petz.check_browser_native_carpet_ground_hole import filtered_case_point
+    from tests.petz.check_browser_native_cleanup import CASE
+    from tests.petz.check_browser_native_treat_box_press import STATE as treat_boxes
+
+    def wait(ticks):
+        poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', tick() + ticks)
+
+    stage = page.locator('[data-petz-main-window] canvas').first
+    def move(x, y):
+        point = stage.evaluate("""(c,[x,y])=>{const r=c.getBoundingClientRect();
+            return [r.left+x*r.width/c.width,r.top+y*r.height/c.height];}""", [x, y])
+        page.mouse.move(*point, steps=8)
+        wait(2)
+
+    if native(page, CASE)['size'] != 1:
+        press(page, poll, tick, 'global66ab54', 0x3cc4)
+        wait(10)
+    assert native(page, CASE)['size'] == 1
+    search_box = page.locator('[data-case-search-button]').bounding_box()
+    gear_box = page.locator('[data-case-menu] > [data-petz-menu-toggle]').bounding_box()
+    assert search_box and gear_box
+    for key in ('x', 'width', 'height'):
+        assert abs(search_box[key] - gear_box[key]) < 1, (search_box, gear_box)
+    assert gear_box['y'] >= search_box['y'] + search_box['height']
+    field = page.locator('[data-case-search-field=true] input')
+    if not field.is_visible():
+        page.locator('[data-case-search-button=true]').click()
+    field.fill('Chicken Treat Box')
+    wait(5)
+    cell = filtered_case_point(native(page, case_search), 'Chicken Treat Box.toy')
+    move(cell['x'], cell['y'])
+    page.mouse.down()
+    try:
+        wait(3)
+        held = native(page, treat_boxes)['held']
+        assert held and held['kind'] == 'tbox' and held['module'] == 'Toyz/Chicken Treat Box.toy', held
+        width, height = stage.evaluate('c=>[c.width,c.height]')
+        move(width // 2, height * 2 // 3)
+        wait(4)
+    finally:
+        page.mouse.up()
+    released_at = tick()
+    wait(24)
+    state = native(page, treat_boxes)
+    assert not state['held'] and native(page, AREA) == 'Fullscreen', state
+    # The box reader enumerates only actors whose scene host is the current Area.
+    boxes = [b for b in state['boxes'] if b['module'] == 'Chicken Treat Box' and b['token'] == held['token']]
+    assert len(boxes) == 1, state
+    if field.is_visible():
+        field.fill('')
+        wait(5)
+    return {'host': 'Fullscreen', 'ticksAfterDrop': tick() - released_at}
+
+
+def check_desktop_case_name_tag(page, poll, tick, subject):
+    """One named pet on Desktop, two empty Case slots, then the same named pet out again."""
+    from tests.petz.check_browser_native_max_pets import PUT_BACK
+    tag_state = """name => {
+      const layers=[...document.querySelectorAll('[data-pet-name-tags] canvas[data-name-tags]')];
+      const visible=layers.filter(c=>c.getClientRects().length&&getComputedStyle(c).visibility==='visible');
+      const placed=visible.flatMap(c=>(c.petzNameTagBounds??[]).map(label=>({c,label})));
+      const shown=placed.length===1&&placed[0].label.name===name;
+      let ink=false;
+      if(shown){
+        const {c,label}=placed[0], data=c.getContext('2d').getImageData(label.left,label.top,label.width,label.height).data;
+        ink=data.some((channel,i)=>i%4===3&&channel>220);
+      }
+      const empty=layers.length>0&&placed.length===0&&visible.every(c=>{
+        const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+        return !data.some((channel,i)=>i%4===3&&channel>0);
+      });
+      return {shown:shown&&ink,empty};
+    }"""
+    name = names()['maleCat']
+    poll('name=>(' + tag_state + ')(name).shown', name)
+    native(page, PUT_BACK, subject)
+    empty_slots = """R=>{const s=R.owners.world.global66ab54.execution;
+      return !s.field3d98.fieldc&&!s.field3da8.fieldc;}"""
+    wait_native(page, empty_slots)
+    wait_native(page, '(R,C,G,id)=>!(' + WAITING + ')(R,C,G,id).present', subject)
+    poll('name=>(' + tag_state + ')(name).empty', name)
+    empty_tick = tick()
+    poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', empty_tick + 4)
+    assert native(page, empty_slots) and page.evaluate(tag_state, name)['empty'], 'A label reappeared over the empty Case'
+    _, path, _ = admit_native_case_pet(page, poll, subject)
+    assert path == 'native Case menu command', path
+    wait_native(page, '(R,C,G,id)=>(' + WAITING + ')(R,C,G,id).out', subject)
+    poll('name=>(' + tag_state + ')(name).shown', name)
+    assert native(page, AREA) == 'Fullscreen'
+    return {'emptySlots': 2, 'emptyTicks': 4, 'returnedThrough': path, 'renderedNameRestored': True}
+
+
+def check_desktop_admission(page, poll, tick, case_name_tag=False):
+    """Select a put-away pet from Desktop's Case, forcing fresh LNZ preparation in Fullscreen."""
+    from tests.petz.check_browser_native_max_pets import PUT_BACK
+    trip = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Desktop')
+    assert trip['area'] == 'Fullscreen', trip['area']
+    fallback = native(page, """async R=>{
+      const {NATIVE_SPECIAL_AREA_TABLES}=await import('/petz/native-special-area-construction.js');
+      const w=R.owners.world;
+      return w.global66a820.field0===NATIVE_SPECIAL_AREA_TABLES.transitory&&
+        !w.getShlGlobals().flag2b&&w.getPetLnzFallbackLibrary===undefined;
+    }""")
+    assert fallback, 'Expected Desktop to use the native area LNZ fallback'
+    subject = native(page, CAT_ID, names()['maleCat'])
+    assert isinstance(subject, int) and 3000 <= subject <= 3999, subject
+    if native(page, WAITING, subject)['present']:
+        # Same removal virtual as dropping a pet into the Case. The menu must
+        # construct a fresh actor on Desktop rather than select a pet already out.
+        native(page, PUT_BACK, subject)
+    wait_native(page, '(R,C,G,id)=>!(' + WAITING + ')(R,C,G,id).present', subject)
+    _, path, _ = admit_native_case_pet(page, poll, subject)
+    assert path == 'native Case menu command', path
+    wait_native(page, '(R,C,G,id)=>(' + WAITING + ')(R,C,G,id).out', subject)
+    admitted = tick()
+    poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', admitted + 10)
+    pets = native(page, PET)
+    assert len(pets) == 1 and pets[0]['inCurrentArea'] and native(page, AREA) == 'Fullscreen', pets
+    result = {'area': 'Fullscreen', 'admission': path, 'ticksAfterAdmission': tick() - admitted}
+    if case_name_tag:
+        result['caseNameTag'] = check_desktop_case_name_tag(page, poll, tick, subject)
+    return result
+
+
+def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=None, desktop_travel=False,
+        desktop_admission=False, case_name_tag=False):
     """pet: the file of the cat to travel with (built_cat), which with_pet needs."""
     assert pet or not with_pet, 'with_pet travels with a built cat: pass its file'
-    context = browser.new_context(viewport={'width': 1200, 'height': 900})
+    monitor = {'width': 1200, 'height': 900}
+    if desktop_travel:
+        monitor = {'width': 2560, 'height': 1440} if runtime == 'worker' else {'width': 1680, 'height': 1050}
+    context = browser.new_context(viewport=monitor, screen=monitor)
     try:
+        background_events = []
+        if case_name_tag:
+            context.add_init_script("localStorage.setItem('petz-port.name-tags','true');")
+        if desktop_travel or desktop_admission:
+            context.add_init_script("""window.__REFRAMED_PETZ_DESKTOP_SCENE__ = true;
+                localStorage.setItem('petz-port.fps-overlay', 'true');
+                localStorage.setItem('petz-port.frame-rate', '60');""")
+            def background(route):
+                # The desktop host consumes these navigations without replacing the game page.
+                background_events.append(route.request.url.rsplit('/', 1)[-1])
+                route.fulfill(status=204)
+            context.route('**/__desktop/background/*', background)
         page = context.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
-        page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
+        page.goto(origin + '/petz/' + ('?runtime=main' if runtime == 'main' else ''))
+        page.evaluate("async()=>{window.entryModule=await import(document.querySelector('script[type=module][src]').src);}")
 
         def poll(expression, arg=None, timeout=240):
             until = time.monotonic() + timeout
@@ -318,6 +513,12 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
             out['startArea'] = native(page, AREA)
             if out['startArea'] != 'Family Room':
                 out['toStartFamilyRoom'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+            if desktop_admission:
+                assert out['runtime'] == runtime, out
+                out['desktopAdmission'] = check_desktop_admission(page, poll, tick, case_name_tag)
+                assert background_events == ['enter'], background_events
+                assert not errors, errors
+                return out
             if case_door_travel:
                 out['closedDoorTravel'] = check_waiting_case_travel(page, poll, tick, pet_id(pet))
                 assert not errors, errors
@@ -333,6 +534,97 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
                 page.wait_for_timeout(200)
             out['admissions'] = admissions
             out['petInFamilyRoom'] = native(page, PET)
+            if desktop_travel:
+                def require_active_cat():
+                    pets = native(page, PET)
+                    assert len(pets) == 1 and pets[0]['inCurrentArea'], pets
+                canvas = page.locator('[data-petz-main-window] canvas').first
+                geometry = "c=>[c.width,c.height,c.getBoundingClientRect().width,c.getBoundingClientRect().height]"
+                gear = page.locator('[data-case-menu] > [data-petz-menu-toggle]')
+                bar = page.locator('[data-petz-main-window] [role=menubar]').first
+                def menu_visible(expected):
+                    gear.wait_for(state='visible', timeout=10000)
+                    expect(gear).to_have_attribute('aria-expanded', str(expected).lower())
+                    assert bar.is_visible() == expected
+                    readout = page.locator('[data-desktop-menu] [data-rate-overlay]')
+                    readout.wait_for(state='visible' if expected else 'hidden')
+                    if expected:
+                        assert 'FPS' in readout.inner_text() and 'TPS' in readout.inner_text()
+                unlock_desktop_test_toys(page, poll)
+                menu_visible(True)
+                game_view = page.locator('[data-game-view]')
+                room_size = canvas.evaluate(geometry)
+                shown_height = game_view.bounding_box()['height']
+                page.locator('[data-petz-main-window] [data-desktop-client]').focus()
+                page.keyboard.press('m')
+                menu_visible(False)
+                poll("h=>Math.abs(document.querySelector('[data-game-view]').getBoundingClientRect().height-h)<1", shown_height - 22)
+                assert canvas.evaluate(geometry) == room_size
+                page.keyboard.press('m')
+                menu_visible(True)
+                poll("h=>Math.abs(document.querySelector('[data-game-view]').getBoundingClientRect().height-h)<1", shown_height)
+                gear.click()
+                menu_visible(False)
+                check_room_art_after_toggle(page, canvas)
+                if runtime == 'worker':
+                    gear.click()
+                    menu_visible(True)
+
+                initial_geometry = canvas.evaluate(geometry)
+                for destination in ('Desktop', 'Family Room'):
+                    trip = travel(page, poll, tick, 'global66ab54', 0x3ca4, destination,
+                                  before_select=require_active_cat)
+                    require_active_cat()
+                    out[destination] = {'area': trip['area'], 'tick': trip['tick']}
+                    if destination == 'Desktop':
+                        menu_visible(False)
+                        gear.click()
+                        menu_visible(True)
+                        gear.click()
+                        menu_visible(False)
+                        expected = [monitor['width'], monitor['height']] * 2
+                        actual = canvas.evaluate(geometry)
+                        assert actual == expected, (actual, expected)
+                        bounds = native(page, DESKTOP_PET_BOUNDS)
+                        assert bounds and bounds[0] < bounds[2] and bounds[1] < bounds[3], bounds
+                        frame = page.evaluate(DESKTOP_PIXELS, bounds)
+                        out[destination]['frame'] = frame
+                        assert frame['keyed'] == 0, frame
+                        assert frame['transparent'] > frame['width'] * frame['height'] // 4, frame
+                        assert frame['petPixels'] > 0 and frame['petColours'] > 1, (bounds, frame)
+                        # Read successive animation frames from the actual presentation canvas.
+                        # A keyed erase can appear only between native updates at 60 FPS.
+                        samples = page.evaluate("""async () => {
+                            const stage=document.querySelector('[data-petz-main-window] canvas');
+                            const ctx=stage.getContext('2d'), samples=[];
+                            for(let n=0;n<12;n++){
+                                await new Promise(requestAnimationFrame);
+                                const pixels=ctx.getImageData(0,0,stage.width,stage.height).data;
+                                let key=0,alpha=0;
+                                for(let p=0;p<pixels.length;p+=4){
+                                    if(!pixels[p+3])alpha++;
+                                    else if(pixels[p]===1&&pixels[p+1]===254&&pixels[p+2]===3)key++;
+                                }
+                                samples.push([key,alpha]);
+                            }
+                            return samples;
+                        }""")
+                        assert all(key == 0 and alpha > frame['width'] * frame['height'] // 4
+                                   for key, alpha in samples), samples
+                        out[destination]['framesAt60Fps'] = len(samples)
+                        stage = page.locator('[data-petz-main-window] canvas').first
+                        stage.evaluate("canvas=>canvas.parentElement.focus()")
+                        for event, active in [('blur', 0), ('focus', 1)]:
+                            page.evaluate("event=>window.dispatchEvent(new Event(event))", event)
+                            wait_native(page, "(R,C,G,v)=>R.owners.world.getShlGlobals().flag28===v", active)
+                            assert stage.is_visible(), f'Desktop stage disappeared on {event}'
+                        out[destination]['focusRestored'] = True
+                        out[destination]['chickenTreatBox'] = withdraw_desktop_treat_box(page, poll, tick)
+                menu_visible(runtime == 'worker')
+                assert canvas.evaluate(geometry) == initial_geometry, (canvas.evaluate(geometry), initial_geometry)
+                assert background_events == ['enter', 'leave'], background_events
+                assert not errors, errors
+                return out
             out['toAdoptionCenter'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Adoption Center')
             out['petInAdoptionCenter'] = native(page, PET)
             out['toFamilyRoom'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
@@ -389,11 +681,20 @@ def main():
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     parser.add_argument('--with-pet', action='store_true', help='travel with a male cat built for the run in the Family Room')
     parser.add_argument('--out', type=Path, default=Path(__file__).resolve().parents[2] / 'local' / 'goto', help='folder for the cat built for the run')
-    parser.add_argument('--case-door-travel', action='store_true', help='check the closed Case Door save across travel and page reload in an isolated context')
+    route = parser.add_mutually_exclusive_group()
+    route.add_argument('--desktop-travel', action='store_true', help='take an active cat to Desktop and back through the Case Go To menu')
+    route.add_argument('--desktop-admission', action='store_true', help='select a put-away cat from the Case after arriving on Desktop')
+    route.add_argument('--desktop-case-name-tag', action='store_true', help='put away and readmit a named Desktop pet and inspect its rendered tag')
+    route.add_argument('--case-door-travel', action='store_true', help='check the closed Case Door save across travel and page reload in an isolated context')
     args = parser.parse_args()
-    if args.case_door_travel:
+    if args.desktop_case_name_tag:
+        args.desktop_admission = True
+    if args.case_door_travel or args.desktop_travel or args.desktop_admission:
         args.with_pet = True
-    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': not args.with_pet})
+    config = {'hidden': [], 'disabled': [], 'skipPregame': not args.with_pet}
+    if args.desktop_travel:
+        config.update(fps=60, frameInterpolation='pose')
+    base = handler_for(load_project_assets(), runtime_config=config)
 
     class Handler(base):
         def log_message(self, *a): pass
@@ -404,7 +705,7 @@ def main():
         with sync_playwright() as p:
             browser = p.chromium.launch(channel='msedge', headless=True)
             try:
-                print(json.dumps(run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, args.with_pet, args.case_door_travel, built_cat(args.out) if args.with_pet else None)), flush=True)
+                print(json.dumps(run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, args.with_pet, args.case_door_travel, built_cat(args.out) if args.with_pet else None, args.desktop_travel, args.desktop_admission, args.desktop_case_name_tag)), flush=True)
             finally:
                 browser.close()
     finally:

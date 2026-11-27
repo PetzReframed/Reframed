@@ -16,6 +16,39 @@ test('key bindings persist independently, reject conflicts and corrupt data, and
  saved.set(BROWSER_KEYBINDS_KEY,JSON.stringify({version:1,bindings:{...custom,up:'KeyP'}}));assert.deepEqual(createBrowserKeybindSettings({storage}).snapshot(),BROWSER_KEYBIND_DEFAULTS);
 });
 
+test('older bindings gain the menu shortcut only when M is free',()=>{
+ const bindings={photo:'KeyP',up:'KeyW',down:null,left:'KeyA',right:'KeyD'};
+ for(const [photo,menu] of [['KeyP','KeyM'],['KeyM',null]]){
+  const legacy={...bindings,photo};
+  const settings=createBrowserKeybindSettings({storage:{getItem:()=>JSON.stringify({version:1,bindings:legacy})}});
+  assert.deepEqual(settings.snapshot(),{...legacy,menu});
+ }
+});
+
+test('menu shortcut toggles once from the game or its gear and follows binding changes',()=>{
+ const settings=createBrowserKeybindSettings();
+ let toggles=0;
+ const f=setup(settings,()=>toggles++);
+ try{
+  f.client.focus();
+  assert.ok(f.event('keydown',{code:'KeyM',keyCode:77}).defaultPrevented);
+  f.event('keydown',{code:'KeyM',repeat:true});f.event('keyup',{code:'KeyM',keyCode:77});
+  assert.equal(toggles,1);f.flush();assert.deepEqual(f.received,[]);
+  assert.equal(f.input.hostServices.getAsyncKeyState(77),0);
+  f.doc.activeElement=f.menuButton;
+  f.event('keydown',{code:'KeyM'},f.menuButton);f.event('keyup',{code:'KeyM'},f.menuButton);assert.equal(toggles,2);
+  settings.apply({...settings.snapshot(),menu:'KeyG'});
+  f.event('keydown',{code:'KeyM'},f.menuButton);
+  for(const field of ['ctrlKey','altKey','metaKey','shiftKey','isComposing'])f.event('keydown',{code:'KeyG',[field]:true},f.menuButton);
+  const edit={closest:()=>null};f.doc.activeElement=edit;
+  assert.equal(f.event('keydown',{code:'KeyG'},edit).defaultPrevented,false);
+  assert.equal(toggles,2);
+  f.client.focus();f.event('keydown',{code:'KeyG'});assert.equal(toggles,3);
+  settings.apply({...settings.snapshot(),menu:null});
+  f.event('keydown',{code:'KeyG'});assert.equal(toggles,3);
+ }finally{f.bridge.dispose();f.input.dispose();f.messages.dispose();}
+});
+
 test('remapped photo and driving keys reach native messages and held-key polling; old defaults and typing do not',()=>{
  const bindings=createBrowserKeybindSettings();bindings.apply({...BROWSER_KEYBIND_DEFAULTS,photo:'KeyP',up:'KeyW'});const f=setup(bindings),get=f.input.hostServices.getAsyncKeyState;
  try{
@@ -44,9 +77,14 @@ test('changing bindings, moving focus and blurring release remapped controls wit
   }finally{f.bridge.dispose();f.input.dispose();f.messages.dispose();}
  }
 });
-function setup(keybinds=null){const doc=new EventTarget();doc.defaultView=new EventTarget();const container={ownerDocument:doc,clientWidth:500,clientHeight:300,getBoundingClientRect:()=>({left:10,top:20,width:1000,height:600})},input=createBrowserApplicationInputPlatform({container,managedGameKeys:Boolean(keybinds)}),jobs=[],received=[],sent=[],heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),messages=createBrowserMessagePlatform(heap,{getCursorPosition:()=>input.cursorPosition()??{x:0,y:0},schedule:fn=>{jobs.push(fn);return fn;},cancel:()=>{},now:()=>10});
- const client=new EventTarget();Object.assign(client,{style:{touchAction:'auto'},clientWidth:200,clientHeight:100,getBoundingClientRect:()=>({left:50,top:80,width:400,height:200}),contains:t=>t===client,focus:()=>{doc.activeElement=client;},setPointerCapture:id=>captures.add(id),releasePointerCapture:id=>captures.delete(id),hasPointerCapture:id=>captures.has(id)});const captures=new Set(),hwnd=messages.createWindow(m=>received.push(m)),bridge=createBrowserApplicationClientInput({container,keybinds,inputPlatform:input,messagePlatform:messages,sendMessage:(...a)=>{sent.push(a);return 0;}});bridge.bindWindow(hwnd,{client,classStyle:11});
- const event=(type,values={},target=client)=>{const e=new Event(type,{cancelable:true});const {eventTime,...fields}=values;if(eventTime!==undefined)Object.defineProperty(e,'timeStamp',{value:eventTime});Object.assign(e,{clientX:70,clientY:100,buttons:0,button:0,detail:1,shiftKey:false,ctrlKey:false,...fields});Object.defineProperty(e,'target',{value:target});doc.dispatchEvent(e);return e;};const flush=()=>{while(jobs.length)jobs.shift()();};return{container,doc,client,captures,input,bridge,messages,received,sent,hwnd,event,flush};}
+function setup(keybinds=null,toggleMenu=null){const doc=new EventTarget();doc.defaultView=new EventTarget();const container={ownerDocument:doc,clientWidth:500,clientHeight:300,getBoundingClientRect:()=>({left:10,top:20,width:1000,height:600})},input=createBrowserApplicationInputPlatform({container,managedGameKeys:Boolean(keybinds)}),jobs=[],received=[],sent=[],heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),messages=createBrowserMessagePlatform(heap,{getCursorPosition:()=>input.cursorPosition()??{x:0,y:0},schedule:fn=>{jobs.push(fn);return fn;},cancel:()=>{},now:()=>10});
+ const client=new EventTarget();Object.assign(client,{style:{touchAction:'auto'},clientWidth:200,clientHeight:100,getBoundingClientRect:()=>({left:50,top:80,width:400,height:200}),contains:t=>t===client,focus:()=>{doc.activeElement=client;},setPointerCapture:id=>captures.add(id),releasePointerCapture:id=>captures.delete(id),hasPointerCapture:id=>captures.has(id)});const captures=new Set(),hwnd=messages.createWindow(m=>received.push(m)),bridge=createBrowserApplicationClientInput({container,keybinds,inputPlatform:input,messagePlatform:messages,sendMessage:(...a)=>{sent.push(a);return 0;}});const menuButton={dataset:{petzMenuToggle:'true'}};
+ if(toggleMenu){
+  client.dataset={};
+  for(const element of [menuButton,client])element.closest=selector=>selector==='[data-menu-shortcut]'?element:null;
+ }
+ bridge.bindWindow(hwnd,{client,classStyle:11,menuButton:toggleMenu?menuButton:null,toggleMenu});
+ const event=(type,values={},target=client)=>{const e=new Event(type,{cancelable:true});const {eventTime,...fields}=values;if(eventTime!==undefined)Object.defineProperty(e,'timeStamp',{value:eventTime});Object.assign(e,{clientX:70,clientY:100,buttons:0,button:0,detail:1,shiftKey:false,ctrlKey:false,...fields});Object.defineProperty(e,'target',{value:target});doc.dispatchEvent(e);return e;};const flush=()=>{while(jobs.length)jobs.shift()();};return{container,doc,client,menuButton,captures,input,bridge,messages,received,sent,hwnd,event,flush};}
 test('posts real scaled client coordinates and button/modifier masks, replacing only the second down for CS_DBLCLKS',()=>{const f=setup();f.event('mousedown',{buttons:1,shiftKey:true});f.event('mouseup');f.event('mousedown',{buttons:1,detail:2});f.event('mouseup');f.flush();assert.deepEqual(f.received.map(x=>[x.message,x.wParam,x.lParam]),[[513,5,655370],[514,0,655370],[515,1,655370],[514,0,655370]]);assert.deepEqual(f.received[0].x,30);assert.equal(f.input.hostServices.getAsyncKeyState(1),1);assert.equal(f.doc.activeElement,f.client);f.bridge.dispose();f.input.dispose();});
 test('middle-button single and double clicks retain their native messages and do not activate the camera gallery shortcut',()=>{
  const f=setup();let gallery=0;f.bridge.alternatePress(f.client,()=>gallery++);

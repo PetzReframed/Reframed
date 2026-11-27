@@ -15,8 +15,10 @@ from tools.petz.assets.kinds import _json_or_raw, _utf16
 
 KIND = "dialogs"
 TYPES = (5,)
-README = ("dialogs/<id> <caption>.json: dialog templates (RT_DIALOG): styles, position, font and every "
-          "control, styles as hex; the caption is the dialog's own title, absent when it has none.")
+README = (
+    "| `dialogs/<id> <caption>.json` | RT_DIALOG templates with position, font, all controls and styles "
+    "in hex. The filename includes the dialog title when it has one. |"
+)
 
 DS_SETFONT = 0x40
 ATOMS = {0x80: "Button", 0x81: "Edit", 0x82: "Static", 0x83: "ListBox", 0x84: "ScrollBar", 0x85: "ComboBox"}

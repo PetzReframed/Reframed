@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createBrowserPetNameTags,nativePetHeadTop,stampBrowserPhotoNameTags} from '../../web/petz/browser-pet-name-tags.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorRemoval} from '../../web/petz/native-actor-removal.js';
 import {createNativePetRegistry} from '../../web/petz/native-pet-registry.js';
 import {createNativeBallFrameStorage} from '../../web/petz/native-ball-frame-construction.js';
 import {BROWSER_NAME_TAG_ROOM} from '../../web/shared/browser-name-tags.js';
@@ -52,8 +53,8 @@ function fixture(){
  const area=hostOf(3),caseSprite=alloc(0x400);caseSprite.execution={field3430:hostOf(1)};
  world.global66a820=area;put(area,caseSprite);
  // A sprite out in the room: in the pet roster and in the room's list, with its draw rectangle and an unused host of its own.
- function pet(id,rect=[200,300,280,380]){
-  const actor=alloc(0x400);
+ function pet(id,rect=[200,300,280,380],bytes=0x400){
+  const actor=alloc(bytes);
   actor.execution={field140:rect[0],field144:rect[1],field148:rect[2],field14c:rect[3],field3694:id,flag1c8:0,field3430:{flag8:0,field10c:0,field110:null,field114:0}};
   heap.writePointer(world.global66a85c,world.global66a860*4,actor);world.global66a860++;
   put(area,actor);
@@ -70,6 +71,18 @@ function fixture(){
  const show=(write={source:'room',x:0,y:0,sourceX:0,sourceY:0},target=canvas)=>world.nativePetNameTags.display(target,write);
  return{heap,alloc,world,registry,rows,adopt,pet,room,other,client,made,canvas,records,tags,draw,show,area,caseHost:caseSprite.execution.field3430,hostOf,put,take,body:options=>ballzOf(heap,alloc,options)};
 }
+
+test('queued travel clears tags before the backdrop changes and ignores late departing draws',()=>{
+ const f=fixture(),pet=f.pet(1),body=f.body(),next=f.hostOf(3);
+ f.adopt(1,FIRST);f.tags.use({on:true});f.draw(pet,body);f.show();
+ assert.equal(f.records.at(-1).tags.length,1);
+ f.world.nativePetNameTags.sceneRequested(next);
+ assert.deepEqual(f.records.at(-1).tags,[]);
+ f.draw(pet,body);f.show();assert.deepEqual(f.records.at(-1).tags,[]);
+ f.put(next,pet);f.world.global66a820=next;
+ f.show(null);f.show();assert.deepEqual(f.records.at(-1).tags,[]);
+ f.draw(pet,body);f.show();assert.equal(f.records.at(-1).tags[0].name,FIRST);
+});
 
 test('a pet traveling between rooms gets a tag only after its first draw in the new room',()=>{
  const f=fixture(),actor=f.pet(1),body=f.body();
@@ -168,7 +181,9 @@ test('which pets: named ones of the roster whose head was drawn into the room, o
  f.show();
  assert.deepEqual(f.records.at(-1).tags.map(tag=>tag.name),[FIRST],'no name in the registry (a host has no row), no tag');
  // A pet being deleted is not tagged.
- firstPet.execution.flag1c8=1;f.show();assert.deepEqual(f.records.at(-1).tags,[]);firstPet.execution.flag1c8=0;f.show();assert.equal(f.records.at(-1).tags.length,1);
+ firstPet.execution.flag1c8=1;f.show();assert.deepEqual(f.records.at(-1).tags,[]);
+ firstPet.execution.flag1c8=0;f.show();assert.deepEqual(f.records.at(-1).tags,[],'await the returning pet’s first room draw');
+ f.draw(firstPet,a);f.show();assert.equal(f.records.at(-1).tags.length,1);
  // A head off the window's left, right or bottom edge has no tag; above the top it keeps one (the drawing holds it on the screen).
  const sent=f.records.length;
  for(const [x,y,shown] of [[-300,300,false],[700,300,false],[200,600,false],[200,-200,true],[200,300,true]]){
@@ -206,6 +221,33 @@ test('a tag lives only while its pet is out in the room: put away or left in ano
  f.world.global66a820=null;f.show();assert.deepEqual(f.records.at(-1).tags,[]);
  f.world.global66a820=before;f.draw(firstPet,a);f.show();assert.equal(f.records.at(-1).tags.length,1);
  before.field10c=1;f.show();assert.deepEqual(f.records.at(-1).tags,[]);
+});
+
+test('returning a pet to the Case clears its published name before another room frame',()=>{
+ const f=fixture();
+ f.adopt(3000,FIRST);f.adopt(3001,SECOND);
+ const first=f.pet(3000,undefined,0x3b69),second=f.pet(3001,[400,100,470,180],0x3b69);
+ const body=f.body(),removal=createNativeActorRemoval(f.world),table={address:0x5b88c0};
+ first.execution.field0=second.execution.field0=table;
+ f.world.getShell=()=>null;
+ f.tags.use({on:true});f.draw(first,body);f.draw(second,body);f.show();
+ const last=()=>f.records.at(-1).tags;
+ const [firstTag,secondTag]=last();
+ assert.deepEqual(last().map(tag=>tag.name),[FIRST,SECOND]);
+
+ removal.invoke(second,table,0x6c,1);
+ assert.deepEqual(last(),[firstTag], 'the peer keeps its tag before the next display write');
+ f.draw(second,body); // A late draw before the marked sprite leaves the room.
+ removal.invoke(second,table,0x6c,0);
+ f.show();
+ assert.deepEqual(last(),[firstTag], 'restoring availability cannot reveal the cached head');
+ second.execution.field140+=40;second.execution.field148+=40;
+ f.draw(second,body);f.show();
+ assert.deepEqual(last().map(({name,x})=>[name,x]),[[FIRST,firstTag.x],[SECOND,secondTag.x+40]]);
+
+ removal.invoke(first,table,0x6c,1);
+ removal.invoke(second,table,0x6c,1);
+ assert.deepEqual(last(),[], 'returning the last pet clears the overlay with the room idle');
 });
 
 test('a pet inside another sprite that is out (carried) is out too, as for the camera; the camera\'s part follows the same rule',()=>{

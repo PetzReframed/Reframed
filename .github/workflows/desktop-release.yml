@@ -138,6 +138,11 @@ jobs:
             !/*/
             /desktop/
             /tools/shared/
+            /tests/shared/requirements.txt
+            /web/petz/browser-desktop-input-region.js
+            /web/petz/browser-desktop-pixels.js
+            /web/petz/browser-desktop-scene.js
+            /web/shared/browser-name-tags.js
             /web/icons/
             /web/oddballz/icons/
       - name: Cache locked Cargo downloads for both games
@@ -207,12 +212,15 @@ jobs:
             cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_fullscreen::tests
             cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_rehoming_
           fi
+      - name: Install the Windows WebView test driver
+        if: runner.os == 'Windows' && matrix.game == 'petz'
+        run: python -m pip install -r tests/shared/requirements.txt
       - name: Open the packaged game and collect its installer
         env:
           GAME: ${{ matrix.game }}
           PLATFORM: ${{ matrix.platform }}
         run: |
-          python tools/shared/check_desktop_installer.py --game "$GAME" --platform "$PLATFORM" --target desktop/target --out dist/installers --updater-config "desktop/$GAME.conf.json"
+          python tools/shared/check_desktop_installer.py --game "$GAME" --platform "$PLATFORM" --target desktop/target --out dist/installers --updater-config "desktop/$GAME.conf.json" --check-windows-uninstall
           python -m tools.shared.desktop_updates --game "$GAME" --platform "$PLATFORM" --target desktop/target --out dist --config "desktop/$GAME.conf.json"
       - name: Keep the Windows installer for diagnosing a failed package
         if: failure() && runner.os == 'Windows'

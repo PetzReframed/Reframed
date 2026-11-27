@@ -1,74 +1,73 @@
-# Game assets
+# Petz 5 assets
 
-Every asset of the game as a file you can open: pictures, sounds, text and data, in folders named for what
-they are. `python -m tools.petz.assets build` makes the files the game reads from them (the original containers,
-packets and the application bundle, byte for byte) in `build/resources/petz/`, which Git ignores; the server does it at
-startup when this tree changed. `python -m tools.petz.assets verify` proves it. Full description:
-`docs/formats/asset-layout.md`.
+This directory holds the pictures, sounds, text and data used by Petz 5. Run these commands from the repository root to rebuild the original containers, packets and application bundle, then check that the files match byte for byte.
 
-| Folder | What it holds |
+```sh
+python -m tools.petz.assets build
+python -m tools.petz.assets verify
+```
+
+The build writes to `build/resources/petz/`, which Git ignores. The server rebuilds these files at startup if the source assets have changed. See the [asset layout](../../docs/formats/asset-layout.md) for the full build and editing workflow.
+
+## Where to find an asset
+
+| Folder | Contents |
 | --- | --- |
-| `program/` | Petz 5.exe's resources: dialogs, menus, strings, cursors, icons, bitmaps, palettes; `tables/` |
-| `common/` | Art and data the whole game shares (Petz 5 Rez.dll): sprites, textures, animations, scripts, mini-games |
-| `species/catz/`, `species/dogz/` | What every cat or dog breed shares: animations, behaviour scripts, base looks |
-| `breeds/catz/<breed>/`, `breeds/dogz/<breed>/` | One folder per breed |
-| `breeds/pigz/Pig/`, `breeds/bunnyz/Bunny/` | The pig and the bunny (port addition: the port makes them adoptable); `restored-rows.json` in each one's species folder restores its Petz 4 rows (their bitmaps: `restored-rows/`) |
-| `sounds/` | The sound libraries (`common`, `catz`, `dogz`), the Editor's loose sounds, the bunny's own sounds (`bunnyz/`, port addition) |
-| `intro/`, `editor/` | The intro; the Playscene Editor's area |
-| `rooms/<room>/`, `toys/<toy>/`, `clothes/<garment>/` | One folder per room, toy and garment |
-| `songs/`, `wallpaper/`, `textures/`, `skins/`, `help/`, `text/`, `links/` | Plain files as the game reads them |
-| `fonts/` | The project's converted fonts, one file per font; the build joins them into the font packets |
-| `voice/` | The speech engines and their models for voice commands (not part of this index) |
+| `program/` | Dialogs, menus, strings, cursors, icons, bitmaps and palettes from `Petz 5.exe`, plus `tables/` |
+| `common/` | Sprites, textures, animations, scripts and mini-games shared across the game, from `Petz 5 Rez.dll` |
+| `species/catz/`, `species/dogz/` | Animations, behaviour scripts and base looks shared by breeds of the same species |
+| `breeds/catz/<breed>/`, `breeds/dogz/<breed>/` | Assets for individual cat and dog breeds |
+| `breeds/pigz/Pig/`, `breeds/bunnyz/Bunny/` | Breeds the port makes adoptable. Each species folder has a `restored-rows.json` file for the restored Petz 4 rows and a `restored-rows/` folder for their bitmaps. |
+| `sounds/` | The common, catz and dogz sound libraries, loose Editor sounds and the bunny sounds added by the port in `bunnyz/` |
+| `intro/`, `editor/` | The game introduction and the Playscene Editor area |
+| `rooms/<room>/`, `toys/<toy>/`, `clothes/<garment>/` | One folder per room, toy or garment |
+| `songs/`, `wallpaper/`, `textures/`, `skins/`, `help/`, `text/`, `links/` | Standalone files the game reads directly |
+| `fonts/` | One converted file per font. The build combines them into font packets. |
+| `voice/` | Speech engines and models for voice commands, maintained outside the asset index |
 
-A folder with a `module.json` is one original module (a .dll, .env, .toy, .clo, .cat or .dog file): its
-assets are in one folder per kind, `pe/` holds the parts that are not assets (code, headers, linker data) and
-`module.json` says how they go back together. `index.json` lists every file with its original installation
-path, resource and origin (the installation, a legacy download, or a port addition); `index.md` is the same as
-tables. Every asset file is in its own module's folder; one with the same bytes as an earlier file is marked
-`sameAs` in the index. The modules' identical `pe/` parts are stored once: `module.json` (`shared`) and the index
-(`storedAt`) point to the stored copy. In the same way they point to the few module files kept outside this tree, in
-`resources/shared/`, because another game of the project shows them too (the program's postcards and camera
-picture, `../shared/photo/`; the `index.json` there records what each file is). `*.preview.png` files are pictures
-made for viewing (`python -m tools.petz.assets previews` writes them); Git does not track them and the build never
-reads them.
+## Modules and indexes
 
-Pictures are JPEG XL files (`.jxl`), lossless, which image viewers and paint programs open. The game reads
-Windows bitmaps: the build rebuilds each one byte for byte from its picture and the recipe kept in the record that
-describes the file (`"picture"` in `module.json`, or in `index.json` for a plain file; the help's pictures and the
-Petz 4 rows' bitmaps under `"pictures"` in their file's row), and checks it against the recorded SHA-256. A picture
-of a 256-colour bitmap shows its palette colours and must keep to them.
+Each `module.json` describes how to rebuild one original module (`.dll`, `.env`, `.toy`, `.clo`, `.cat` or `.dog`). Its folder groups assets by type. The `pe/` subfolder holds code, headers and linker data.
 
-Uncompressed (PCM) sounds are FLAC files (`.flac`), which audio players and editors open. The game reads RIFF/WAVE
-files: the build rebuilds each `.wav` byte for byte from the stream and the recipe kept in the record that describes
-the file (`"sound"` in `module.json`, or in `index.json` for a plain file), and checks it against the recorded SHA-256.
-ADPCM sounds, and the few PCM ones FLAC does not make smaller, are `.wav` files.
+Use [index.md](index.md) to look up a file by its installation path, resource or origin. Origins distinguish installed files, legacy downloads and port additions. [index.json](index.json) contains the same information in machine-readable form. A `sameAs` entry identifies an earlier file with identical bytes. Each module keeps its own asset files, with a few shared pictures described below.
 
-To change an asset, edit its file here and run `python -m tools.petz.assets accept <file>`: it checks the file is
-something the game reads, records it (index.json and module.json keep the original values under "edited") and the
-next build makes the game's files from it; `python -m tools.petz.assets verify --game-dir <installation>` lists the
-accepted edits. Many assets are still checked against their original bytes by the game's code; accept says so and
-refuses them (asset-layout.md, Editing an asset). Legacy downloads are added with `python -m server.petz.additional_assets
---plan <plan.json>`. `python -m tools.petz.assets extract` writes this tree again from the original installation,
-replacing edits made here.
+Modules with identical `pe/` parts share a single copy. The `shared` field in `module.json` and the `storedAt` field in the index give its location. The same fields locate the program's postcards and camera picture in [resources/shared/photo/](../shared/photo/), where other games can use them. The [photo index](../shared/photo/index.json) describes each picture.
+
+## Pictures and sounds
+
+Pictures use lossless JPEG XL (`.jxl`). To rebuild a Windows bitmap, the build reads the image and its `picture` record from `module.json`, or from `index.json` for a standalone file. Help illustrations and restored Petz 4 bitmaps use the `pictures` field in the corresponding file record. The build checks each reconstructed bitmap against its recorded SHA-256. When editing a 256-colour bitmap, use only colours from its palette.
+
+Most PCM sounds use FLAC (`.flac`). The build reconstructs each original RIFF/WAVE file from the audio stream and the `sound` record in `module.json` or `index.json`, then checks its SHA-256. ADPCM sounds and PCM sounds that are smaller or the same size as WAV stay in `.wav` format.
+
+Run `python -m tools.petz.assets previews` to generate `*.preview.png` images for browsing. Git ignores them and the build reads the source assets directly.
+
+## Editing and importing
+
+After editing an asset, run `python -m tools.petz.assets accept <file>`. The command checks whether the game can read the file and the port can use the change. It refuses edits to assets whose original bytes the game code checks. For accepted edits, `index.json` and `module.json` keep the original values under `edited`. The next build uses the edited asset. Run `python -m tools.petz.assets verify --game-dir <installation>` to list accepted edits against an original installation.
+
+Use `python -m server.petz.additional_assets --plan <plan.json>` to import legacy downloads. To recreate this entire tree from an original installation, run `python -m tools.petz.assets extract`. Extraction replaces local asset edits.
 
 ## File formats
 
-- `sounds`: sounds/<NAME>.flac: an uncompressed (PCM) sound of the module (a WAV resource) as a FLAC file, with the recipe that rebuilds its .wav byte for byte in module.json ("sound"); sounds/<NAME>.wav: the other sounds as RIFF/WAVE files (IMA or Microsoft ADPCM, and a PCM sound FLAC does not make smaller) that desktop players open; in the three sound libraries, in sub-folders named after the game's own sound folders. Most shipped sounds had wrong header sizes; their .wav has them corrected and the note in module.json keeps the shipped values, which the build writes back. sounds.json, one line per sound: its label (its spelling in the game's sound lists), format and the sound-list rows that name it (list module, list, sound id).
-- `strings`: strings.json: the module's string tables (RT_STRING), {"<string id>": "text"} in id order (strings/<language>.json when a module has several languages).
-- `dialogs`: dialogs/<id> <caption>.json: dialog templates (RT_DIALOG): styles, position, font and every control, styles as hex; the caption is the dialog's own title, absent when it has none.
-- `menus`: menus/<id>.json: menus (RT_MENU) as an item tree: command ids, texts and option flags.
-- `accelerators`: accelerators/<id>.json: keyboard shortcut tables (RT_ACCELERATOR): key, command id and flags.
-- `version`: version.json: the module's version information (RT_VERSION): fixed file info and version strings (version/<id>.json when a module has several).
-- `load info`: load info.json: the module's LoadInfo records (RCDATA 1003): sprite class, display name, id and flags of each item it adds.
-- `state names`: state names/<id>.json: state-name tables of the state machines (STBL), names in state order.
-- `text`: text/<NAME>.txt: text resources byte for byte (TXT tables, sound lists and texts; .log assertion logs; .out text palette).
-- `lnz`: lnz/<NAME>.lnz, .clz: ballz/linez definitions of pets and hosts (LNZ) and garments (CLZ), text byte for byte.
-- `scripts`: scripts/<NAME>.scp: compiled behaviour script libraries (SCP), binary, byte for byte (decoder: server/petz/scp.py).
-- `animations`: animations/<NAME>.bhd, .bdt: ballz animation headers (BHD) and frame data (BDT), binary, byte for byte.
-- `surface maps`: surface maps/<NAME>.json: room surface maps (SRF): cell size, a row-per-line grid of surface materials (one hex digit per cell), and the per-column horizon and lowest arrays.
-- `bitmaps`: bitmaps/<NAME>.jxl, <id>[ <dialog caption>].jxl: bitmaps, each stored as a JPEG XL picture that rebuilds its .bmp file. A BMP resource is that .bmp; an RT_BITMAP resource is the .bmp without the 14-byte file header.
-- `icons`: icons/<id>[ <dialog caption>].ico: icon groups (RT_GROUP_ICON) with their images (RT_ICON); the .ico holds the images unchanged.
-- `cursors`: cursors/<id>.cur: mouse cursors (RT_GROUP_CURSOR with their RT_CURSOR images); the .cur holds each image's hotspot and its bitmap unchanged.
-- `palettes`: palettes/<NAME>.act: Adobe colour tables (ACT), byte for byte.
-- `sprites`: sprites/<NAME>.spr: sprite animations (SPR), the source, byte for byte. <NAME>.preview.png next to it is a contact sheet of the frames (one row per sequence) for looking only; it is never read back.
-- `filmstrips`: filmstrips/<NAME>.flh + <NAME>.jxl: legacy filmstrips (FLH frame table, byte for byte; FLM frames as an 8-bit sheet, frames stacked top to bottom, stored as a JPEG XL picture and cut back into FLM by the .flh).
+| Files | Contents |
+| --- | --- |
+| `sounds/<NAME>.flac`, `sounds/<NAME>.wav` | Module WAV resources. FLAC stores PCM audio with a reconstruction recipe. WAV covers IMA or Microsoft ADPCM and PCM that gains nothing from FLAC. The three libraries retain the game's sound subfolders. Most shipped WAV headers have incorrect sizes. The editable files use corrected sizes and the build restores the shipped values from `module.json`. |
+| `sounds.json` | One row per sound with its label as spelled in the game, its format and each reference by list module, list and sound ID |
+| `strings.json`, `strings/<language>.json` | RT_STRING text keyed by string ID, in ID order. Multilingual modules have one file per language. |
+| `dialogs/<id> <caption>.json` | RT_DIALOG templates with position, font, all controls and styles in hex. The filename includes the dialog title when it has one. |
+| `menus/<id>.json` | RT_MENU item trees with command IDs, text and option flags |
+| `accelerators/<id>.json` | RT_ACCELERATOR keyboard shortcuts with key, command ID and flags |
+| `version.json`, `version/<id>.json` | RT_VERSION fixed file information and version strings. Modules with multiple version records have one file per ID. |
+| `load info.json` | LoadInfo records (RCDATA 1003) with the sprite class, display name, ID and flags for each item the module adds |
+| `state names/<id>.json` | STBL tables listing the states of each state machine in order |
+| `text/<NAME>.txt`, `.log`, `.out` | Original text bytes for TXT tables, sound lists, other texts, assertion logs and the text palette |
+| `lnz/<NAME>.lnz`, `.clz` | Original ballz and linez definition text for pets and hosts (LNZ) or garments (CLZ) |
+| `scripts/<NAME>.scp` | Original compiled behaviour script libraries. See the [SCP decoder](../../server/petz/scp.py). |
+| `animations/<NAME>.bhd`, `.bdt` | Original ballz animation headers (BHD) and frame data (BDT) |
+| `surface maps/<NAME>.json` | SRF cell size, surface material grid (one row per line and one hex digit per cell), and per-column horizon and lowest arrays |
+| `bitmaps/<NAME>.jxl`, `bitmaps/<id>[ <dialog caption>].jxl` | JPEG XL sources for Windows bitmaps. A BMP resource includes the 14-byte file header. An RT_BITMAP resource starts immediately after it. |
+| `icons/<id>[ <dialog caption>].ico` | RT_GROUP_ICON groups containing their original RT_ICON images |
+| `cursors/<id>.cur` | RT_GROUP_CURSOR groups retaining the hotspot and bitmap of each RT_CURSOR image |
+| `palettes/<NAME>.act` | Original Adobe colour tables |
+| `sprites/<NAME>.spr` | Original sprite animation data. A neighbouring `<NAME>.preview.png` contact sheet shows one row per sequence. |
+| `filmstrips/<NAME>.flh`, `<NAME>.jxl` | Original FLH frame table and an 8-bit JPEG XL sheet of FLM frames stacked vertically. The build uses the table to split the sheet into frames. |

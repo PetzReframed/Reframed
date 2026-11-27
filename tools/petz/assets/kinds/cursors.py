@@ -16,8 +16,10 @@ from tools.petz.assets.kinds._graphics import RT_CURSOR, RT_GROUP_CURSOR, dib_si
 
 KIND = "cursors"
 TYPES = (RT_GROUP_CURSOR, RT_CURSOR)
-README = ("cursors/<id>.cur: mouse cursors (RT_GROUP_CURSOR with their RT_CURSOR images); the .cur holds each image's "
-          "hotspot and its bitmap unchanged.")
+README = (
+    "| `cursors/<id>.cur` | RT_GROUP_CURSOR groups retaining the hotspot and bitmap of each RT_CURSOR "
+    "image |"
+)
 _TYPES = (RT_GROUP_CURSOR, RT_CURSOR, 2)
 
 

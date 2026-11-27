@@ -1,3 +1,5 @@
+import {browserMenuShortcutEvent} from './browser-keybind-settings.js';
+
 // Browser input state in the contained application's screen coordinates.
 // Cursor position remains unavailable until the browser supplies a pointer event.
 // Pulled pointer (port addition): SetCursorPos and ClipCursor move and confine the Windows cursor (a tug-of-war pulls
@@ -24,7 +26,7 @@ export function createBrowserApplicationInputPlatform({container,managedGameKeys
  const down=new Set(),touchKeys=new Set(),gameKeys=new Set(),pressed=new Set();let cursor=null,disposed=false,applicationPointers=new WeakMap(),pointerEpoch=0,abandonedEpoch=-1;
  let pull={x:0,y:0},clip=null,mouse=true,zoomed=false,drawn=null,watcher=null;
  const key=e=>Number.isInteger(e.keyCode)&&e.keyCode>0&&e.keyCode<256?e.keyCode:({Shift:16,Control:17,Alt:18})[e.key]??0;
- const keydown=e=>{const id=key(e);if(id&&!(managedGameKeys&&[32,37,38,39,40].includes(id))){if(!down.has(id))pressed.add(id);down.add(id);}},keyup=e=>down.delete(key(e));
+ const keydown=e=>{if(managedGameKeys&&browserMenuShortcutEvent(e))return;const id=key(e);if(id&&!(managedGameKeys&&[32,37,38,39,40].includes(id))){if(!down.has(id))pressed.add(id);down.add(id);}},keyup=e=>down.delete(key(e));
  const confine=(x,y)=>clip===null?{x,y}:{x:Math.min(Math.max(x,clip.left),clip.right-1),y:Math.min(Math.max(y,clip.top),clip.bottom-1)};
  const view=()=>cursor===null?null:confine(cursor.x+pull.x,cursor.y+pull.y);
  function report(){const v=view(),next=v!==null&&mouse&&!zoomed&&(v.x!==cursor.x||v.y!==cursor.y)?{x:v.x-cursor.x,y:v.y-cursor.y}:null;if(next?.x===drawn?.x&&next?.y===drawn?.y)return;drawn=next;watcher?.(next===null?null:{...next});}

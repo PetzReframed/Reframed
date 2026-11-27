@@ -19,7 +19,21 @@ export function createBrowserWindowPlatform(memory){
  function rectangle(r){const result={};for(const key of ['left','top','right','bottom'])result[key]=i32(r?.[key]);if(result.right<=result.left||result.bottom<=result.top)fail('positive window rectangle');return result;}
  function data(raw,size){if(nativeRuntimeMemoryFor(raw)!==memory)fail('shared output storage');const b=memory.bytes(raw,0,size);return new DataView(b.buffer,b.byteOffset,b.byteLength);}
  function sync(fn,...args){const value=fn(...args);if(value?.then)fail('synchronous window callbacks');return value;}
- function current(w){return w.showCmd===3?(w.maximized??rectangle(sync(w.viewport))):w.normal;}
+ function current(w){return w.desktopBounds??(w.showCmd===3?(w.maximized??rectangle(sync(w.viewport))):w.normal);}
+ function setDesktopBounds(hwnd,bounds){
+  const w=windows.get(hwnd),before=placementState(w);
+  if(bounds){
+   if(!w.desktopPlacement)w.desktopPlacement={normal:w.normal,maximized:w.maximized,showCmd:w.showCmd,restoreToMaximized:w.restoreToMaximized};
+   w.desktopBounds=rectangle(bounds);
+  }else{
+   if(!w.desktopPlacement)return;
+   Object.assign(w,w.desktopPlacement);w.desktopPlacement=null;w.desktopBounds=null;
+  }
+  render(w);notifyPosition(w,before);
+  const size=client(w),kind=w.showCmd===3?2:0;
+  w.lastSize=`${kind}:${size.width}:${size.height}`;
+  w.resized?.(kind,size.width,size.height);
+ }
  // A window bound with shownTop is drawn no higher than that row of the workspace, which the page shows from
  // there down (browser-game-area.js); its rectangle, the one the game reads, is unchanged.
  function render(w){
@@ -75,13 +89,13 @@ export function createBrowserWindowPlatform(memory){
   sync(w.positionChanged,{x:a.left,y:a.top,cx:a.right-a.left,cy:a.bottom-a.top,flags});
  }
  function showWindow(hwnd,command,before){
-  const w=windows.get(hwnd);if(!w)return false;if(![0,1,2,3,5,6,9].includes(command))fail('supported ShowWindow command');
+  const w=windows.get(hwnd);if(!w)return false;if(![0,1,2,3,5,6,7,9].includes(command))fail('supported ShowWindow command');
   const previous=w.visible;before??=placementState(w);
   if((command===3||(command===9&&w.showCmd===2&&w.restoreToMaximized))&&w.maximizeRectangle)w.maximized=rectangle(sync(w.maximizeRectangle,rectangle(sync(w.viewport))));
   if(command===0)w.visible=false;
   else{
    w.visible=true;
-   if(command===2||command===6){if(w.showCmd!==2)w.restoreToMaximized=w.showCmd===3;w.showCmd=2;}
+   if(command===2||command===6||command===7){if(w.showCmd!==2)w.restoreToMaximized=w.showCmd===3;w.showCmd=2;}
    else if(command!==5){w.showCmd=command===9?(w.showCmd===2&&w.restoreToMaximized?3:1):command;if(command!==9)w.restoreToMaximized=w.showCmd===3;}
    w.dirty=true;
   }
@@ -101,7 +115,7 @@ export function createBrowserWindowPlatform(memory){
  function setWindowPlacement(hwnd,input){
   const w=windows.get(hwnd);if(!w)return false;const d=data(input,44);if(d.getUint32(0,true)!==44)return false;
   const flags=d.getUint32(4,true);if(flags!==0&&flags!==2)fail('WINDOWPLACEMENT flags0 or RESTORETOMAXIMIZED');const command=d.getUint32(8,true);
-  if(![0,1,2,3,5,6,9].includes(command))fail('supported placement show command');
+  if(![0,1,2,3,5,6,7,9].includes(command))fail('supported placement show command');
   const r=rectangle({left:d.getInt32(28,true),top:d.getInt32(32,true),right:d.getInt32(36,true),bottom:d.getInt32(40,true)}),v=rectangle(sync(w.viewport));
   // Keep an entirely displaced restored window reachable inside the owner.
   // Partly visible placement is preserved, matching the original API contract.
@@ -109,7 +123,7 @@ export function createBrowserWindowPlatform(memory){
    const width=r.right-r.left,height=r.bottom-r.top,left=Math.max(v.left,Math.min(r.left,v.right-width)),top=Math.max(v.top,Math.min(r.top,v.bottom-height));
    r.left=i32(left);r.right=i32(left+width);r.top=i32(top);r.bottom=i32(top+height);
   }
-  const before=placementState(w);w.normal=r;w.dirty=true;showWindow(hwnd,command,before);if(command===2&&flags===2)w.restoreToMaximized=true;return true;
+  const before=placementState(w);w.normal=r;w.dirty=true;showWindow(hwnd,command,before);if((command===2||command===6||command===7)&&flags===2)w.restoreToMaximized=true;return true;
  }
  // SetWindowPos with SWP_NOZORDER and only NOSIZE/NOMOVE/NOACTIVATE: the
  // normal rectangle moves or resizes in place; visibility is unchanged.
@@ -126,5 +140,5 @@ export function createBrowserWindowPlatform(memory){
  function updateWindow(hwnd){const w=windows.get(hwnd);if(!w)return false;if(w.dirty){w.dirty=false;try{sync(w.repaint,hwnd);}catch(error){w.dirty=true;throw error;}}return true;}
  const hostServices={isWindowVisible:hwnd=>windows.get(hwnd)?.visible??false,isIconic:hwnd=>windows.get(hwnd)?.showCmd===2,isZoomed:hwnd=>windows.get(hwnd)?.showCmd===3,getWindowPlacement,getWindowRect,setWindowPlacement,setWindowPos,showWindow,bringWindowToTop,updateWindow,invalidateRect,clientToScreen,getClientRect,offsetRect,
   nativeAreaGetWindowPlacement:getWindowPlacement,nativeAreaGetWindowRect:getWindowRect,nativeAreaSetWindowPlacement:setWindowPlacement,nativeAreaShowWindow:showWindow,nativeAreaUpdateWindow:updateWindow};
- return{bindWindow,unbindWindow:hwnd=>windows.delete(hwnd),invalidate,hostServices};
+ return{bindWindow,unbindWindow:hwnd=>windows.delete(hwnd),setDesktopBounds,invalidate,hostServices};
 }

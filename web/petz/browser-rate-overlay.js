@@ -1,7 +1,7 @@
 // Port addition (not an original feature): the FPS / TPS overlay, switched in
-// Options > General Settings and off by default. It is a page element over the
-// game area, never drawn into a native canvas, so game pixels and display
-// hashes are unchanged. Off, nothing is created and no timer runs. On, a timer
+// Options > General Settings and off by default. The readout sits in the
+// main window's menu bar beside the file and fullscreen actions. Off, nothing
+// is created and no timer runs. On, a timer
 // samples counters() ({frames, ticks}) twice a second and updates one text
 // node when the displayed rates or note change. FPS is the frame presenter's count of animation frames that showed a
 // published frame or a new in-between phase, TPS the native update counter
@@ -23,12 +23,20 @@ export function createBrowserRateOverlaySetting({storage=null}={}){
   subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
  });
 }
-export function createBrowserRateOverlay({container,counters,interval=500}){
+export function createBrowserRateOverlay({container,counters,menuBar=()=>container,interval=500}){
  const doc=container?.ownerDocument,view=doc?.defaultView;
  if(!view||typeof counters!=='function')throw TypeError('Rate overlay requires a DOM container and counters.');
- let element=null,text=null,timer=0,samples=[];
+ let element=null,text=null,timer=0,samples=[],mountedBar=null;
  const rate=key=>{const a=samples[0],b=samples.at(-1);return b.t>a.t&&Number.isFinite(a[key])&&Number.isFinite(b[key])?String(Math.max(0,Math.round((b[key]-a[key])*1000/(b.t-a.t)))):'–';};
  function sample(){
+  const bar=menuBar();
+  if(bar!==mountedBar){
+   if(bar){
+    const firstAction=bar.querySelector?.(':scope > [data-port-command]');
+    if(firstAction)bar.insertBefore(element,firstAction);else bar.appendChild(element);
+   }else element.remove();
+   mountedBar=bar;
+  }
   const {frames=null,ticks=null,note=''}=counters()??{};
   const t=view.performance.now(),entry=samples.length===3?samples.shift():{};
   entry.t=t;entry.frames=frames;entry.ticks=ticks;samples.push(entry);
@@ -38,10 +46,10 @@ export function createBrowserRateOverlay({container,counters,interval=500}){
  return Object.freeze({
   get shown(){return element!==null;},
   start(){
-   if(element)return;element=doc.createElement('div');element.dataset.rateOverlay='true';element.setAttribute('aria-hidden','true');
-   Object.assign(element.style,{position:'absolute',top:'50px',right:'6px',zIndex:'15',pointerEvents:'none',padding:'2px 6px',background:'#000a',color:'#fff',font:'12px monospace',whiteSpace:'pre',borderRadius:'3px'});
-   text=doc.createTextNode('');element.appendChild(text);container.appendChild(element);samples=[];sample();timer=view.setInterval(sample,interval);
+   if(element)return;element=doc.createElement('span');element.dataset.rateOverlay='true';element.setAttribute('aria-hidden','true');
+   Object.assign(element.style,{alignSelf:'center',marginLeft:'auto',minWidth:'0',overflow:'hidden',textOverflow:'ellipsis',pointerEvents:'none',color:'inherit',font:'inherit',fontVariantNumeric:'tabular-nums',whiteSpace:'pre'});
+   text=doc.createTextNode('');element.appendChild(text);samples=[];sample();timer=view.setInterval(sample,interval);
   },
-  stop(){if(!element)return;view.clearInterval(timer);timer=0;element.remove();element=null;text=null;samples=[];},
+  stop(){if(!element)return;view.clearInterval(timer);timer=0;element.remove();element=null;text=null;mountedBar=null;samples=[];},
  });
 }

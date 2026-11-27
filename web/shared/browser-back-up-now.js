@@ -95,7 +95,7 @@ ${full}>span{background-image:${url(glyph.full)}}
 ${full}[aria-pressed=true]>span{background-image:${url(glyph.windowed)}}
 ${icon}[aria-busy=true]>span{background-image:${url(glyph.busy)}}
 ${bar}{flex:none;width:24px;min-width:24px;margin:0 0 0 auto;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;box-shadow:none;transition:none;opacity:1}
-${bar}:not([hidden])~button${icon}{margin-left:6px}
+${bar}:not([hidden])~button${icon},[role=menubar]>[data-rate-overlay]~button${icon}{margin-left:6px}
 ${bar}:hover:not(:disabled){background:transparent;box-shadow:${raised}}
 ${bar}:active:not(:disabled){box-shadow:${sunken}}
 ${bar}:active:not(:disabled)>span{transform:translate(1px,1px)}

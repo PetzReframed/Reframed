@@ -11,6 +11,11 @@ document.documentElement.lang=i18n.locale;
 const bootStatus=document.getElementById('bootstrap-status');
 bootStatus.textContent=i18n.t('progress.bootstrapSettings');
 try{
+ if(window.frameElement?.dataset.petzScreenSaver==='true'&&window.parent.__REFRAMED_INLINE_PETZ_SAVER__===true){
+  window.__REFRAMED_DESKTOP__=window.__REFRAMED_DESKTOP_PETZ__=window.__REFRAMED_DESKTOP_RESOURCES__=window.__REFRAMED_PETZ_SAVER_WINDOW__=true;
+ }else if(window===window.top&&window.__REFRAMED_INLINE_PETZ_SAVER__===true){
+  (await import('./desktop-screen-saver-host.js')).installScreenSaverHost(window);
+ }
  const saver=window.__REFRAMED_PETZ_SAVER_WINDOW__===true?await import('./desktop-screen-saver-page.js'):null;
  if(!saver||await saver.startDesktopScreenSaver(window,document)==='showcase'){
  // An Intro page's JPEG XL picture is decoded once the page is up, not before it starts (browser-intro-pages.js), and

@@ -77,12 +77,44 @@ fn report(app: &AppHandle, error: impl std::fmt::Display) {
     app.dialog().message(error.to_string()).title("Petz 5 Screen Saver").show(|_| {});
 }
 
+// Only the in-game menu reuses the running game's WebView2 controller and profile.
+static GAME_SAVER: std::sync::Mutex<Option<(bool, bool)>> = std::sync::Mutex::new(None);
+
+fn game_saver(app: &AppHandle, show: bool) -> tauri::Result<()> {
+    let Some(window) = app.get_webview_window("main") else { return Ok(()) };
+    let mut state = GAME_SAVER.lock().unwrap_or_else(|e| e.into_inner());
+    if show {
+        if state.is_some() { return Ok(()); }
+        let fullscreen = window.is_fullscreen()?;
+        let topmost = window.is_always_on_top()?;
+        if !fullscreen { window.set_fullscreen(true)?; }
+        let opened = (|| {
+            if !topmost { window.set_always_on_top(true)?; }
+            crate::background::saver(&window, true)?;
+            window.eval("window.dispatchEvent(new Event('petz-show-screen-saver'))")
+        })();
+        if let Err(error) = opened {
+            let _ = crate::background::saver(&window, false);
+            if !topmost { let _ = window.set_always_on_top(false); }
+            if !fullscreen { let _ = window.set_fullscreen(false); }
+            return Err(error);
+        }
+        *state = Some((fullscreen, topmost));
+    } else if let Some((fullscreen, topmost)) = *state {
+        window.eval("window.dispatchEvent(new Event('petz-hide-screen-saver'))")?;
+        if !fullscreen { window.set_fullscreen(false)?; }
+        if !topmost { window.set_always_on_top(false)?; }
+        crate::background::saver(&window, false)?;
+        *state = None;
+        window.set_focus()?;
+    }
+    Ok(())
+}
+
 pub fn menu(app: AppHandle, path: &str) -> bool {
     match path {
-        "/__desktop/screensaver/activate" => {
-            tauri::async_runtime::spawn(async move {
-                if let Err(e) = show(&app, Mode::Show) { report(&app, e); }
-            });
+        "/__desktop/screensaver/activate" | "/__desktop/screensaver/dismiss" => {
+            if let Err(error) = game_saver(&app, path.ends_with("/activate")) { report(&app, error); }
         }
         "/__desktop/screensaver/options" => {
             std::thread::spawn(move || { if let Err(e) = options() { report(&app, e); } });
@@ -96,7 +128,21 @@ fn label(mode: Mode) -> &'static str {
     match mode { Mode::Show => "screensaver", Mode::Settings => "screensaver-settings", Mode::Preview(_) => "screensaver-preview" }
 }
 
-pub fn show(app: &AppHandle, mode: Mode) -> io::Result<tauri::WebviewWindow> {
+pub async fn show(app: &AppHandle, mode: Mode, incognito: bool) -> io::Result<tauri::WebviewWindow> {
+    // WebView2 environments belong to the UI thread. Create the second
+    // controller on that thread with the environment already serving Petz.
+    if let Some(parent) = app.get_webview_window("main").or_else(|| app.webview_windows().into_values().next()) {
+        let (send, receive) = tokio::sync::oneshot::channel();
+        let app = app.clone();
+        parent.with_webview(move |parent| {
+            let _ = send.send(build_window(&app, mode, Some(parent), incognito));
+        }).map_err(io::Error::other)?;
+        return receive.await.map_err(io::Error::other)?;
+    }
+    build_window(app, mode, None, incognito)
+}
+
+pub fn build_window(app: &AppHandle, mode: Mode, parent: Option<tauri::webview::PlatformWebview>, incognito: bool) -> io::Result<tauri::WebviewWindow> {
     let name = label(mode);
     if let Some(window) = app.get_webview_window(name) {
         if !matches!(mode, Mode::Preview(_)) { window.set_focus().map_err(io::Error::other)?; }
@@ -106,6 +152,7 @@ pub fn show(app: &AppHandle, mode: Mode) -> io::Result<tauri::WebviewWindow> {
     let url = format!("http://127.0.0.1:47551/petz/?screensaver={query}").parse().map_err(io::Error::other)?;
     let owner = app.clone();
     let mut window = WebviewWindowBuilder::new(app, name, WebviewUrl::External(url))
+        .incognito(incognito)
         .title("Petz 5 Screen Saver").initialization_script("window.__REFRAMED_DESKTOP__=true;window.__REFRAMED_DESKTOP_PETZ__=true;window.__REFRAMED_DESKTOP_RESOURCES__=true;window.__REFRAMED_PETZ_SAVER_WINDOW__=true;")
         .on_navigation(move |url| {
             if url.scheme() != "http" || url.host_str() != Some("127.0.0.1") || url.port() != Some(47551) { return false; }
@@ -115,6 +162,9 @@ pub fn show(app: &AppHandle, mode: Mode) -> io::Result<tauri::WebviewWindow> {
             }
             url.path() == "/petz/"
         });
+    if let Some(parent) = parent {
+        window = window.with_environment(parent.environment());
+    }
     let mut bounds = Rect::default();
     match mode {
         Mode::Show => window = window.fullscreen(true).decorations(false).always_on_top(true),
@@ -172,7 +222,7 @@ pub fn serve(router: Router, app: AppHandle, handoff: Option<std::sync::Arc<toki
                 Some(text) => match preview_handle(text) { Some(h) => Mode::Preview(h), None => return StatusCode::BAD_REQUEST },
                 None => return StatusCode::BAD_REQUEST,
             };
-            match show(&app, mode) {
+            match show(&app, mode, false).await {
                 Ok(window) => {
                     let (closed, wait) = tokio::sync::watch::channel(false);
                     window.on_window_event(move |event| { if matches!(event, WindowEvent::Destroyed) { let _ = closed.send(true); } });

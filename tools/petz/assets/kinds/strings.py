@@ -19,8 +19,10 @@ from tools.petz.assets.kinds import Entry, _utf16
 
 KIND = "strings"
 TYPES = (6,)
-README = ("strings.json: the module's string tables (RT_STRING), {\"<string id>\": \"text\"} in id order "
-          "(strings/<language>.json when a module has several languages).")
+README = (
+    "| `strings.json`, `strings/<language>.json` | RT_STRING text keyed by string ID, in ID order. "
+    "Multilingual modules have one file per language. |"
+)
 
 
 def decode_block(data: bytes) -> tuple[list, dict]:

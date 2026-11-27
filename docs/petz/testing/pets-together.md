@@ -191,18 +191,16 @@ The instrumented variant of this check and its two inconclusive runs are under
 ## Many pets out
 
 Port addition: `PETZ_MAX_PETS` (the default number of pets out) and
-`PETZ_MAX_PETS_CAP` (the most a player may choose, 2 to 80); see
+`PETZ_MAX_PETS_CAP` (the most a player may choose, 2 to 100); see
 [More pets out](../pets/more-pets-out.md#more-pets-out-port-addition).
 
 **Unit tests.** `tests/petz/test_runtime_config.py` covers both keys: the cap's
-range and its default of 10, a default above the cap refused at startup (from
-the file and from the environment), malformed or too large values (`02`, `81`,
-`100`, `1000`, empty) refused, and the two lines of `.env.example` loading as
-they are. `tests/petz/browser-pet-limit-setting.test.mjs` covers the cap in the
-browser preference: a stored 250 under a cap of 80 gives 80, a save above the
-cap is refused and an invalid cap (81, 100, 1000) is 10.
-`tests/petz/ui-availability.test.mjs` refuses a cap outside 2..80 or a default above
-it. `tests/petz/browser-cheat-panel.test.mjs` lists 2 up to caps of 2, 10 and 80 in
+range and default, an explicit default above the cap refused at startup (from
+the file and from the environment), malformed or oversized values refused,
+and the two lines of `.env.example` loading as written. `tests/petz/browser-pet-limit-setting.test.mjs` covers the cap in the
+browser preference. A stored choice above the cap gives the cap, and a new save above
+the cap is refused. `tests/petz/ui-availability.test.mjs` checks the deployment cap
+and default together. `tests/petz/browser-cheat-panel.test.mjs` checks the selectable limits in
 Cheat Options and never saves an altered value outside them. The Case's own
 list goes up to 1000 (the pet IDs), and `tests/petz/native-case-slots.test.mjs` adds three
 large-count tests with light stand-ins for the slot pets: at 1000 slots one
@@ -279,9 +277,9 @@ how many pets were out.
 With 80 pets adopted, both runtimes held 80 pets out through the measurement and both native Closes
 were clean; Pick A Pet's 80th row came into the game area after 15 wheel steps. The results are the table in
 [what to expect](../pets/more-pets-out.md#what-to-expect-with-many-pets-out). An earlier measurement with 101
-adopted pets stopped on the way from 50 to 100 pets out, which is why the cap is 80 and why the check fails at
-once when the game stops; see
-[At most 80](../pets/more-pets-out.md#more-pets-out-than-two-slots-port-addition-petz_max_pets).
+adopted pets stopped on the way from 50 to 100 pets out. A separate worker run reached 100 and stopped
+within a minute. Sustained play with 100 pets remains unverified. See
+[memory measurements](../pets/more-pets-out.md#more-pets-out-than-two-slots-port-addition-petz_max_pets).
 
 **Related checks.** With the limit in place these pass on both runtimes:
 `check_browser_native_max_pets --max 2` and `--max 4`, `check_browser_native_selected_litter`,

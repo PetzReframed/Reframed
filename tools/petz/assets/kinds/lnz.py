@@ -12,7 +12,10 @@ from tools.petz.assets.kinds import _named_files
 KIND = "lnz"
 EXTENSIONS = {"LNZ": ".lnz", "CLZ": ".clz"}
 TYPES = tuple(EXTENSIONS)
-README = "lnz/<NAME>.lnz, .clz: ballz/linez definitions of pets and hosts (LNZ) and garments (CLZ), text byte for byte."
+README = (
+    "| `lnz/<NAME>.lnz`, `.clz` | Original ballz and linez definition text for pets and hosts (LNZ) or "
+    "garments (CLZ) |"
+)
 
 
 def to_files(entries: list) -> dict:

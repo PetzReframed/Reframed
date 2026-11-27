@@ -139,9 +139,9 @@ export function createBrowserGpuDrawingSetting({storage=null,detect=null}={}){
 export const BROWSER_NAME_TAGS_CONTROL='menu.options.general_options.name_tags';
 export const BROWSER_NAME_TAGS_KEY='petz-port.name-tags';
 export const createBrowserNameTagsSetting=options=>booleanSetting(BROWSER_NAME_TAGS_KEY,options);
-// Skip the intro (port addition; off by default): on, a start shows none of the opening Intro pages, which the
+// Skip the intro (on by default on desktop): on, a start shows none of the opening Intro pages, which the
 // original shows on its First Time Run and a deployment's PETZ_INTRO_ALWAYS at every start
-// (native-application-initialization.js, world.nativeIntroSkipped). Help > Startup Screens still shows them. Kept per
+// (native-application-initialization.js, world.nativeIntroSkipped). Help > Startup Screens opens them in the browser. Kept per
 // browser under its own key; the game reads it when it starts, so a change applies at the next start.
 export const BROWSER_SKIP_INTRO_CONTROL='menu.options.general_options.skip_intro';
 export const BROWSER_SKIP_INTRO_KEY='petz-port.skip-intro';

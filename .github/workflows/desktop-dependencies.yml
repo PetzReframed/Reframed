@@ -16,9 +16,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            desktop
-            web/icons
+            /*
+            !/*/
+            /desktop/
+            /web/icons/
+            /web/petz/browser-desktop-input-region.js
+            /web/petz/browser-desktop-pixels.js
+            /web/petz/browser-desktop-scene.js
+            /web/shared/browser-name-tags.js
       - name: Verify the Linux desktop uses the patched GLib
         working-directory: desktop
         run: |

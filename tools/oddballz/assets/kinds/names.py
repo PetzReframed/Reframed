@@ -13,7 +13,10 @@ from tools.petz.assets.kinds import _json_or_raw
 
 KIND = "names"
 TYPES = (ne.RT_NAMETABLE,)
-README = "names/<id>.json: the NAMETABLE resource: type name and resource name of each numbered custom resource."
+README = (
+    "| `names/<id>.json` | NAMETABLE entries giving the type name and resource name of each numbered "
+    "custom resource |"
+)
 
 
 def decode(data: bytes) -> dict:

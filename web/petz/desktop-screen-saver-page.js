@@ -4,7 +4,8 @@ import {browserPictureJxlFile,browserPictureJxlPixels,loadBrowserPictureJxl} fro
 
 const settingsKey='petz-native.desktop.screensaver.v1';
 const retailKey='petz-native.application.v1:80000002:SOFTWARE\\STUDIOMYTHOS\\PETZ 5\\4.00.00';
-const closeSaver=view=>view.location.assign('/__desktop/close');
+const closeSaver=view=>view.frameElement?.dataset.petzScreenSaver==='true'
+ ?view.parent.location.assign('/__desktop/screensaver/dismiss'):view.location.assign('/__desktop/close');
 
 function nativeOptions(storage){
  const raw=createBrowserOptionCheckpoint({storage}).storage.getItem(retailKey);

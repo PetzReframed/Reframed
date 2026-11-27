@@ -8,6 +8,17 @@ function documentModel(){
 }
 const t=key=>key;
 
+test('installed menus retain the classic web row spacing at narrow desktop window sizes',()=>{
+ for(const desktop of [true,false]){
+  const doc=documentModel();
+  doc.adoptedStyleSheets=[];
+  doc.defaultView.__REFRAMED_DESKTOP__=desktop;
+  doc.defaultView.CSSStyleSheet=class{replaceSync(css){this.css=css;}};
+  createBrowserGameFrame(doc,{t,gameLabel:'Petz'});
+  assert.equal(doc.adoptedStyleSheets[0].css.includes('[role^=menuitem]{min-height:44px}'),!desktop);
+ }
+});
+
 test('the game frame is Petz 5\'s fixed game area unless it is asked to fill the window',()=>{
  const {page,viewport,workspace}=createBrowserGameFrame(documentModel(),{t,gameLabel:'Game'});
  assert.deepEqual([page.style.maxWidth,page.style.padding,page.style.margin,page.style.height],['1056px','16px','0 auto',undefined]);

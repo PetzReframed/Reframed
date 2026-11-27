@@ -123,17 +123,17 @@ test('the main window\'s menu bar ends with the download icon, then the save ico
 });
 test('the save icon takes File > Save Petz\'s place; the row is back wherever the icon cannot be used',()=>{
  const rows=f=>f.fileRows().map(n=>[n.textContent,n.disabled]),BACKUP=t('action.backup')+'...';assert.equal(BACKUP,'Backup...');
- assert.deepEqual(rows(bar()),[['Exit',false],[BACKUP,false],['Restore...',false]],'Backup... and Restore... stay');
+ assert.deepEqual(rows(bar()),[[BACKUP,false],['Restore...',false],['Exit',false]],'Backup... and Restore... stay');
  for(const config of [{hidden:['menu.save_now']},{disabled:['menu.save_now']}]){
-  const f=bar({uiConfiguration:config});assert.deepEqual(rows(f),[['Exit',false],['Save Petz',false],[BACKUP,false],['Restore...',false]],JSON.stringify(config));
+  const f=bar({uiConfiguration:config});assert.deepEqual(rows(f),[['Save Petz',false],[BACKUP,false],['Restore...',false],['Exit',false]],JSON.stringify(config));
   const row=f.fileRows().find(n=>n.dataset.portCommand==='save');f.root.children[0].fire('click');f.panel().children.find(n=>n.dataset.portCommand==='save').fire('click');assert.deepEqual(f.calls,['save'],'the row saves: '+JSON.stringify(config));assert.equal(row.dataset.uiCommand,'61402');
  }
  for(const key of ['menu.file.save_petz','toolbar.save_pets','command.61402']){
-  const disabled=bar({uiConfiguration:{disabled:[key]}});assert.equal(disabled.save.disabled,true,key);assert.deepEqual(rows(disabled),[['Exit',false],['Save Petz',true],[BACKUP,false],['Restore...',false]],key);
-  const hidden=bar({uiConfiguration:{hidden:[key]}});assert.equal(hidden.save,undefined,key);assert.deepEqual(rows(hidden),[['Exit',false],[BACKUP,false],['Restore...',false]],'Save Petz itself hidden: '+key);
+  const disabled=bar({uiConfiguration:{disabled:[key]}});assert.equal(disabled.save.disabled,true,key);assert.deepEqual(rows(disabled),[['Save Petz',true],[BACKUP,false],['Restore...',false],['Exit',false]],key);
+  const hidden=bar({uiConfiguration:{hidden:[key]}});assert.equal(hidden.save,undefined,key);assert.deepEqual(rows(hidden),[[BACKUP,false],['Restore...',false],['Exit',false]],'Save Petz itself hidden: '+key);
  }
- for(const options of [{main:false},{main:false,nativeMenuLoop:true}])assert.deepEqual(rows(bar(options)),[['Exit',false],['Save Petz',false],[BACKUP,false],['Restore...',false]],'a bar without the icon keeps the row');
- assert.deepEqual(rows(bar({uiConfiguration:{hidden:['menu.back_up_now'],disabled:['menu.back_up_now']}})),[['Exit',false],[BACKUP,false],['Restore...',false]],'the download icon\'s key leaves Save Petz to the save icon');
+ for(const options of [{main:false},{main:false,nativeMenuLoop:true}])assert.deepEqual(rows(bar(options)),[['Save Petz',false],[BACKUP,false],['Restore...',false],['Exit',false]],'a bar without the icon keeps the row');
+ assert.deepEqual(rows(bar({uiConfiguration:{hidden:['menu.back_up_now'],disabled:['menu.back_up_now']}})),[[BACKUP,false],['Restore...',false],['Exit',false]],'the download icon\'s key leaves Save Petz to the save icon');
 });
 test('no icons on a bar other than the main window\'s or without the page; policy hides or disables each icon on its own',()=>{
  for(const options of [{main:false},{main:false,nativeMenuLoop:true},{playerFiles:null}]){const f=bar(options);assert.equal(f.save,undefined);assert.equal(f.download,undefined);}

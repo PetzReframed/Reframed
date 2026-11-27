@@ -422,15 +422,19 @@ function roundsToOrigin(layer,axis,progress){
  return typeof delta==='number'&&Math.round(delta*(1-progress))===0;
 }
 
-function putBgr(out,i,bgr,j){
+// Native motion and pose planes remain 24-bit BGR. The Desktop backdrop is
+// transparent in the displayed RGBA base, including beneath an interpolated pet.
+function putBgr(out,i,bgr,j,desktop){
+ if(desktop&&bgr[j]===3&&bgr[j+1]===254&&bgr[j+2]===1){out[i]=out[i+1]=out[i+2]=out[i+3]=0;return;}
  out[i]=bgr[j+2];out[i+1]=bgr[j+1];out[i+2]=bgr[j];out[i+3]=255;
 }
-function matchesBgr(rgba,i,bgr,j){
+function matchesBgr(rgba,i,bgr,j,desktop){
+ if(desktop&&rgba[i+3]===0)return bgr[j]===3&&bgr[j+1]===254&&bgr[j+2]===1;
  return rgba[i]===bgr[j+2]&&rgba[i+1]===bgr[j+1]&&rgba[i+2]===bgr[j];
 }
 
 // Compositor state for one visible canvas. base: RGBA of the patch in frame N.
-export function composeBrowserFrameMotion(patch,base,t,scratch=null){
+export function composeBrowserFrameMotion(patch,base,t,scratch=null,desktop=false){
  const out=scratch??new Uint8ClampedArray(base);
  if(scratch)scratch.set(base);
  const {width,height,owner,layers}=patch,progress=Math.min(1,Math.max(0,t));
@@ -465,7 +469,7 @@ export function composeBrowserFrameMotion(patch,base,t,scratch=null){
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
    const src=y*l.width+x;if(!l.mask[src])continue;
    const dest=(l.top+y)*width+(l.left+x);
-   if(owner[dest]===l.z)putBgr(out,dest*4,l.under,src*3);
+   if(owner[dest]===l.z)putBgr(out,dest*4,l.under,src*3,desktop);
   }
  }
  // Draw them at their interpolated positions, front to back order preserved.
@@ -502,7 +506,7 @@ export function composeBrowserFrameMotion(patch,base,t,scratch=null){
     }
     if(!lastFrontMoves)continue;
    }
-   putBgr(out,dest*4,l.color,src*3);
+   putBgr(out,dest*4,l.color,src*3,desktop);
   }
  }
  return out;
@@ -531,7 +535,7 @@ export function higherBrowserPoseErases(pets,index,t,draws,phasePoses){
  return higher;
 }
 
-export function composeBrowserFramePoses(data,t,scratch=null){
+export function composeBrowserFramePoses(data,t,scratch=null,desktop=false){
  const out=scratch??new Uint8ClampedArray(data.base);
  if(scratch)scratch.set(data.base);
  if(t>=1)return out;
@@ -566,7 +570,12 @@ export function composeBrowserFramePoses(data,t,scratch=null){
   for(let y=eraseTop;y<eraseBottom;y++){
    let i=index(eraseLeft,y),j=((y-e.y)*e.width+eraseLeft-e.x)*3;
    for(let x=eraseLeft;x<eraseRight;x++,i+=4,j+=3){
-    const ink=e.native,r=out[i];if(r!==ink[j+2])continue;
+    const ink=e.native;
+    if(desktop){
+     if(matchesBgr(out,i,ink,j,true))putBgr(out,i,e.under,j,true);
+     continue;
+    }
+    const r=out[i];if(r!==ink[j+2])continue;
     const g=out[i+1];if(g!==ink[j+1])continue;
     const b=out[i+2];if(b!==ink[j])continue;
     const under=e.under;
@@ -597,12 +606,13 @@ export function composeBrowserFramePoses(data,t,scratch=null){
      if(higher===undefined)higher=higherBrowserPoseErases(data.pets,n,t,undefined,phasePoses);
      const j=((y-e.y)*e.width+(x-e.x))*3;
      if(!higher){
-      if(!matchesBgr(data.base,i,e.native,j)&&!matchesBgr(data.base,i,e.under,j))continue;
+      if(!matchesBgr(data.base,i,e.native,j,desktop)&&!matchesBgr(data.base,i,e.under,j,desktop))continue;
      }else{
       // Compare the colour visible immediately before the higher pets drew.
       // The output already contains intermediate poses, so it cannot serve
       // as the occlusion reference for this pass.
       let r=data.base[i],g=data.base[i+1],b=data.base[i+2];
+      if(desktop&&data.base[i+3]===0){r=1;g=254;b=3;}
       for(let nHigher=0;nHigher<higher.length;nHigher++){
        const layer=data.pets[higher[nHigher]].erase,lx=x-layer.x,ly=y-layer.y;
        if(lx<0||ly<0||lx>=layer.width||ly>=layer.height)continue;
@@ -615,7 +625,7 @@ export function composeBrowserFramePoses(data,t,scratch=null){
       if(!(b===ink[j]&&g===ink[j+1]&&r===ink[j+2])&&!(b===under[j]&&g===under[j+1]&&r===under[j+2]))continue;
      }
     }
-    putBgr(out,i,pose.pixels,k*3);
+    putBgr(out,i,pose.pixels,k*3,desktop);
    }
   }
  }

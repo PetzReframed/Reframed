@@ -1113,6 +1113,7 @@ its balls and lines and sends `ClothesAddBallzChanged`, as `TakeOff` does.
 
 ## Bugs
 
+- [Green outlines on toys in Desktop mode](bugs/port/green-outlines-on-desktop-toys.md)
 - [Sprite compression reads beyond the last source pixel](bugs/original/sprite-compression-reads-past-the-last-pixel.md) (original game): The sprite encoder reads one DWORD past an exactly sized bitmap.
 - [Bitmap fills use pixel width as bit depth](bugs/original/bitmap-fills-use-width-as-bit-depth.md) (original game): The surface fill derives the bit depth from the rectangle's width.
 - [Scaled bitmap rows disagree with their allocated stride](bugs/original/scaled-bitmap-rows-use-a-wrong-stride.md) (original game): The scaler and the allocator disagree on the row stride of a scaled bitmap.

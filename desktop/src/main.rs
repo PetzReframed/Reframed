@@ -6,8 +6,11 @@ mod rehoming;
 mod voice;
 #[cfg(windows)]
 mod background;
-#[cfg(any(not(windows), test))]
 mod desktop_fullscreen;
+#[cfg(target_os = "macos")]
+mod macos_overlay_smoke;
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
+mod desktop_input;
 #[cfg(windows)]
 mod screensaver;
 
@@ -66,7 +69,9 @@ fn report_smoke_failure(message: &str) {
 }
 
 fn main() {
-    let smoke = std::env::args().any(|arg| arg == "--smoke-test");
+    let overlay_smoke = cfg!(any(windows, target_os = "macos")) && std::env::args().any(|arg| arg == "--desktop-overlay-smoke");
+    let saver_probe = cfg!(windows) && std::env::args().any(|arg| arg == "--desktop-saver-activation-test");
+    let smoke = overlay_smoke || saver_probe || std::env::args().any(|arg| arg == "--smoke-test");
     let mut builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
     if !updates::PUBLIC_KEY.trim().is_empty() {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().pubkey(updates::PUBLIC_KEY.trim()).build());
@@ -83,6 +88,14 @@ fn main() {
             "org.reframed.oddballz" => (47552, "/oddballz/", "oddballz", "Oddballz-Reframed"),
             other => return Err(io::Error::other(format!("Unknown game identifier {other}")).into()),
         };
+        let probe_profile = if saver_probe {
+            let path = std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").map(std::path::PathBuf::from)
+                .filter(|path| path.is_absolute());
+            if game != "petz" || path.is_none() {
+                return Err(io::Error::other("Saver activation test requires Petz and a temporary absolute WEBVIEW2_USER_DATA_FOLDER").into());
+            }
+            path
+        } else { None };
         let root = app.path().resource_dir()?.join("payload");
         if !root.join(entry.trim_matches('/')).join("index.html").is_file() {
             return Err(io::Error::new(io::ErrorKind::NotFound, format!("Missing bundled page {entry}")).into());
@@ -90,7 +103,7 @@ fn main() {
         // The port is part of the IndexedDB origin. Bind it before opening the webview.
         #[cfg(windows)]
         let saver = if game == "petz" { screensaver::mode()? } else { None };
-        let listener = match TcpListener::bind((Ipv4Addr::LOCALHOST, port)) {
+        let listener = match TcpListener::bind((Ipv4Addr::LOCALHOST, if overlay_smoke || saver_probe { 0 } else { port })) {
             Ok(listener) => listener,
             #[cfg(windows)]
             Err(error) if game == "petz" && !smoke && error.kind() == io::ErrorKind::AddrInUse => {
@@ -104,28 +117,58 @@ fn main() {
             Err(error) => return Err(error.into()),
         };
         listener.set_nonblocking(true)?;
+        let port = listener.local_addr()?.port();
         let authority = listener.local_addr()?.to_string();
         let origin = format!("http://{authority}");
         let redirect = move || async move { Redirect::temporary(entry) };
         let smoke_exit_ready = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let mut routes = Router::new();
-        if smoke {
+        if overlay_smoke {
+            routes = routes.route("/__desktop_overlay/browser-desktop-scene.js", get(|| async {
+                ([(header::CONTENT_TYPE, "text/javascript")], include_str!("../../web/petz/browser-desktop-scene.js"))
+            })).route("/__desktop_overlay/browser-desktop-input-region.js", get(|| async {
+                ([(header::CONTENT_TYPE, "text/javascript")], include_str!("../../web/petz/browser-desktop-input-region.js"))
+            })).route("/__desktop_overlay/browser-desktop-pixels.js", get(|| async {
+                ([(header::CONTENT_TYPE, "text/javascript")], include_str!("../../web/petz/browser-desktop-pixels.js"))
+            })).route("/__desktop_overlay/browser-name-tags.js", get(|| async {
+                ([(header::CONTENT_TYPE, "text/javascript")], include_str!("../../web/shared/browser-name-tags.js"))
+            })).route("/__desktop_overlay_smoke", get(|| async {
+                axum::response::Html(include_str!("overlay-smoke.html"))
+            }));
+        } else if smoke && !saver_probe {
             let ready = smoke_exit_ready.clone();
+            #[cfg(windows)]
+            let smoke_app = app.handle().clone();
             routes = routes.route("/__desktop_smoke/ready", axum::routing::post(move || async move {
+                #[cfg(windows)]
+                if game == "petz" {
+                    // Exercise the second controller while the installed game is open.
+                    if let Err(error) = screensaver::show(&smoke_app, screensaver::Mode::Settings, true).await
+                        .and_then(|window| window.close().map_err(io::Error::other)) {
+                        return (StatusCode::INTERNAL_SERVER_ERROR, format!("Screen saver WebView2 check failed: {error}"));
+                    }
+                }
                 ready.store(true, std::sync::atomic::Ordering::Release);
-                StatusCode::NO_CONTENT
+                (StatusCode::NO_CONTENT, String::new())
             }));
         }
-        let routes = resources::serve(routes, app.handle(), game, &origin, smoke)?;
+        let scratch = if let Some(profile) = &probe_profile { Some(profile.join("test-resources")) }
+            else if smoke { Some(app.path().app_cache_dir()?.join("installer-smoke")) } else { None };
+        let routes = resources::serve(routes, app.handle(), game, &origin, scratch.as_deref())?;
         let update_path = app.path().app_config_dir()?.join("update-settings.json");
         let routes = if smoke { routes } else { update_settings::serve(routes, update_path.clone(), &origin) };
         let routes = if game == "petz" && !smoke { rehoming::serve(routes, &origin) } else { routes };
         let routes = if game == "petz" {
-            voice::serve(routes, &root, app.path().app_cache_dir()?.join("voice-packages"), &origin)?
+            let cache = probe_profile.clone().unwrap_or(app.path().app_cache_dir()?);
+            voice::serve(routes, &root, cache.join("voice-packages"), &origin)?
         } else { routes };
         let handoff = std::sync::Arc::new(tokio::sync::Notify::new());
         #[cfg(windows)]
         let routes = if game == "petz" && !smoke { screensaver::serve(routes, app.handle().clone(), saver.map(|_| handoff.clone()))? } else { routes };
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
+        let input = desktop_input::DesktopInput::default();
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
+        let routes = if game == "petz" { input.serve(routes, app.handle().clone(), origin.clone()) } else { routes };
         let service = routes
             .route("/", get(redirect))
             .route("/games/", get(redirect))
@@ -154,18 +197,21 @@ fn main() {
         });
         #[cfg(windows)]
         if let Some(mode) = saver {
-            screensaver::show(app.handle(), mode)?;
+            screensaver::build_window(app.handle(), mode, None, false)?;
             return Ok(());
         }
         let nav_app = app.handle().clone();
-        #[cfg(not(windows))]
-        let previous_fullscreen = std::sync::Mutex::new(None);
-        let url = origin.parse()?;
+        let menu_size = std::sync::Arc::new(std::sync::Mutex::new(desktop_fullscreen::RoomMenuSize::default()));
+        let navigation_menu_size = menu_size.clone();
+        let previous_fullscreen = std::sync::Arc::new(std::sync::Mutex::new(None));
+        #[cfg(target_os = "macos")]
+        let mac_overlay = previous_fullscreen.clone();
+        let url = if overlay_smoke { format!("{origin}/__desktop_overlay_smoke") } else { origin.clone() }.parse()?;
         let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
             .title(app.config().product_name.as_deref().unwrap_or("Reframed"))
             .initialization_script("window.__REFRAMED_DESKTOP__ = true;")
             .initialization_script("window.__REFRAMED_DESKTOP_RESOURCES__ = true;")
-            .incognito(smoke)
+            .incognito(smoke && !saver_probe)
             .on_navigation(move |url| {
                 if game == "petz" && matches!(url.as_str(),
                     "https://reframed.petzonline.party/" |
@@ -180,6 +226,13 @@ fn main() {
                 if url.scheme() != "http" || url.host_str() != Some("127.0.0.1") || url.port() != Some(port) {
                     return false;
                 }
+                #[cfg(target_os = "macos")]
+                if overlay_smoke && url.path() == "/__desktop/overlay-probe" {
+                    if let Some(window) = nav_app.get_webview_window("main") {
+                        macos_overlay_smoke::start(window);
+                    }
+                    return false;
+                }
                 if url.path() == "/__desktop/close" {
                     // The installer recognizes 73 only after the checks and the real File > Exit.
                     let code = if !smoke { 0 }
@@ -191,21 +244,34 @@ fn main() {
                 if game == "petz" && matches!(url.path(), "/__desktop/background/enter" | "/__desktop/background/leave") {
                     let active = url.path().ends_with("/enter");
                     if let Some(window) = nav_app.get_webview_window("main") {
-                        #[cfg(windows)]
-                        let result = background::set(&window, active);
-                        #[cfg(not(windows))]
+                        #[cfg(target_os = "macos")]
+                        let result = desktop_fullscreen::macos(&window, &previous_fullscreen, active)
+                            .and_then(|()| input.macos_input(&window, active));
+                        #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
                         let result = desktop_fullscreen::transition(
                             &mut previous_fullscreen.lock().unwrap_or_else(|e| e.into_inner()),
                             active, || window.is_fullscreen(), |value| window.set_fullscreen(value),
                         );
+                        #[cfg(any(target_os = "linux", windows))]
+                        let result = input.set_scene(&window, &previous_fullscreen, active);
                         if let Err(error) = result {
                             eprintln!("Desktop scene window: {error}");
                         }
                     }
                     return false;
                 }
+                if game == "petz" && matches!(url.path(), "/__desktop/menu/hidden" | "/__desktop/menu/visible") {
+                    if let Some(window) = nav_app.get_webview_window("main") {
+                        let mut state = navigation_menu_size.lock().unwrap_or_else(|e| e.into_inner());
+                        state.hidden = url.path().ends_with("/hidden");
+                        if let Err(error) = state.apply(&window) {
+                            eprintln!("Petz menu window size: {error}");
+                        }
+                    }
+                    return false;
+                }
                 #[cfg(windows)]
-                if !smoke && game == "petz" && screensaver::menu(nav_app.clone(), url.path()) { return false; }
+                if (!smoke || (saver_probe && matches!(url.path(), "/__desktop/screensaver/activate" | "/__desktop/screensaver/dismiss"))) && game == "petz" && screensaver::menu(nav_app.clone(), url.path()) { return false; }
                 if smoke && url.path() == "/__desktop_smoke" {
                     let reason = url.query_pairs().find(|(key, _)| key == "error").map(|(_, text)| text);
                     report_smoke_failure(&format!("Packaged game smoke check failed: {}", reason.as_deref().unwrap_or("Unknown error")));
@@ -215,20 +281,21 @@ fn main() {
                 true
             });
         if game == "petz" {
+            window = window.transparent(true);
             #[cfg(windows)]
-            { window = window.initialization_script("window.__REFRAMED_WIN32_COLOR_KEY__=true;"); }
-            #[cfg(not(windows))]
-            { window = window.transparent(true); }
+            { window = window.initialization_script("window.__REFRAMED_WIN32_WINDOW_REGION__=true;"); }
+            #[cfg(any(target_os = "macos", target_os = "linux", windows))]
+            { window = window.initialization_script("window.__REFRAMED_DESKTOP_INPUT_REGION__=true;"); }
             window = window.initialization_script("window.__REFRAMED_PETZ_DESKTOP_SCENE__=true;");
             #[cfg(windows)]
-            if !smoke { window = window.initialization_script("window.__REFRAMED_WINDOWS_PETZ_SAVER__=true;"); }
+            if !smoke || saver_probe { window = window.initialization_script("window.__REFRAMED_WINDOWS_PETZ_SAVER__=true;window.__REFRAMED_INLINE_PETZ_SAVER__=true;"); }
             // Native 1024 x 768 frame with the original 26-pixel caption cropped.
             window = window.inner_size(1024.0, 742.0)
-                .initialization_script("window.__REFRAMED_DESKTOP_PETZ__ = true;");
+                .initialization_script("window.__REFRAMED_DESKTOP_PETZ__ = true; window.__REFRAMED_PETZ_MENU_RESIZE__ = true;");
         } else {
             window = window.inner_size(1280.0, 800.0);
         }
-        if smoke {
+        if smoke && !overlay_smoke && !saver_probe {
             window = window.initialization_script(include_str!("smoke.js"));
             let timeout_app = app.handle().clone();
             tauri::async_runtime::spawn(async move {
@@ -238,6 +305,22 @@ fn main() {
             });
         }
         let main_window = window.build()?;
+        if game == "petz" {
+            let window = main_window.clone();
+            main_window.on_window_event(move |event| {
+                if matches!(event, tauri::WindowEvent::Resized(_)) {
+                    // Apply a preference changed while maximized after the normal bounds return.
+                    // A synchronous resize can reenter this callback.
+                    if let Ok(mut state) = menu_size.try_lock() {
+                        if let Err(error) = state.apply(&window) {
+                            eprintln!("Petz menu window size: {error}");
+                        }
+                    }
+                }
+            });
+        }
+        #[cfg(target_os = "macos")]
+        if game == "petz" { desktop_fullscreen::watch_space_transition(&main_window, mac_overlay); }
         if game == "oddballz" && !smoke {
             let game_app = app.handle().clone();
             let close_request = format!("if (window.dispatchEvent(new Event('reframed-close-request', {{cancelable:true}}))) location.assign('{origin}/__desktop/close')");

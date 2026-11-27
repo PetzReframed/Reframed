@@ -6,14 +6,12 @@ A port addition that lets more than two pets be out at once (`PETZ_MAX_PETS`): w
 
 ## More pets out (port addition)
 
-Petz 5's Case has two pet slots, so at most two pets come out of it. Two
-deployment keys allow more (see [Deployment settings](../../setup/deployment-settings.md)):
-`PETZ_MAX_PETS` is the default number of pets out (2 up to the cap, default 2)
-and `PETZ_MAX_PETS_CAP` is the most a player may choose (2 to 80, default 10).
-At 2 the Case is exactly the original. 80 is the most a page holds with room to
-spare: every pet out takes about 35 MB of the game's memory, and the browser
-stops the game when that memory reaches its limit (see
-[what to expect](#what-to-expect-with-many-pets-out)). The Case itself could
+The original Case has two pet slots. Reframed lets you take up to 50 pets out by default.
+In Cheat Options you can choose any limit from 2 up to the deployment cap, normally 100.
+At 2 the Case works like the original. A deployment can set a different starting limit
+with `PETZ_MAX_PETS` and a cap from 2 to 100 with `PETZ_MAX_PETS_CAP`.
+See [Deployment settings](../../setup/deployment-settings.md) and
+[what to expect with many pets out](#what-to-expect-with-many-pets-out). The Case itself could
 take 1000 pets out: adopted pets take the IDs 3000 to 3999, the only ones Pick
 A Pet can bring out (see [At most 1000](#more-pets-out-than-two-slots-port-addition-petz_max_pets)).
 
@@ -102,13 +100,12 @@ beyond (37 ms a pet from 50 to 80 on the main thread), so 10 pets out run at
 about half the original speed, 20 at a quarter, 50 at a twentieth and 80 at a
 fortieth.
 
-Every pet out also takes about 35 MB of the game's JavaScript memory, and each
+In that benchmark, each pet out also took about 35 MB of the game's JavaScript memory, and each
 adopted pet about 2 MB. The browser stops the game when that memory reaches
 its limit, which V8 sets from the computer's memory: 4192 MB in Edge on the
 32 GB test computer, where the game stopped with 100 pets out (see
-[At most 80](#more-pets-out-than-two-slots-port-addition-petz_max_pets)).
-That is why `PETZ_MAX_PETS_CAP` is at most 80; a computer with less memory
-holds fewer pets out.
+[memory measurements](#more-pets-out-than-two-slots-port-addition-petz_max_pets)).
+Sustained play at the selectable limit of 100 remains unverified.
 
 - Pets come out of the Case beside it, so with many pets out they crowd the
   Case and stand in front of its buttons and arrows. A press there goes to the
@@ -193,7 +190,7 @@ references take 16 bytes a slot. The pets themselves cost far more (see
 [what to expect with many pets out](#what-to-expect-with-many-pets-out)).
 
 **At most 1000.** The Case's list cannot go above 1000
-(`NATIVE_CASE_MAX_PETS_LIMIT`); the settings allow at most 80 (memory, below).
+(`NATIVE_CASE_MAX_PETS_LIMIT`). The settings allow at most 100.
 Adopted pets take their IDs from 3000
 (`Sprite_Adpt::LoadPetz` `4ddfe0` calls `GetNewSessionID` `4ac930` with 3000,
 which counts up past every live and adopted ID), and
@@ -208,8 +205,7 @@ a scene change (`Area::HidePetz` `4af5f0`, `66a0e8`) and each pet's association
 matrix (PetzInfo `+5bb7c`, streamed with counts by `533dd0`/`533fe0`), whose
 sprite keys grow by one for every pet a pet meets.
 
-**At most 80: memory.** What stops a page first is the game's JavaScript
-memory. Measured in the worker after a forced collection,
+**Memory measurements.** The browser's JavaScript heap limited the recorded run. Measured in the worker after a forced collection,
 the worker's heap was 99 MB on a fresh
 page, 390 MB with 101 adopted pets and 2 out (about 2.2 MB an adopted pet),
 and grew by about 35 MB for each pet out: 929 MB with 20 out, 1979 MB with 50,
@@ -223,11 +219,12 @@ per-word views of native memory: `nativeBallzDwords`
 (`native-ballz-storage.js`: the pet's script
 and Ballz storage, about 17 MB a pet) and `nativeStackWords`
 (`native-stack-storage.js`: its Stack48d4d0 stacks, about 14 MB), each of which
-keeps a getter and setter pair for every 4-byte word. So `PETZ_MAX_PETS_CAP`
-refuses more than 80, which leaves about a quarter of that limit free with 100
-adopted pets; a computer with less memory holds fewer. Views without a pair of
-closures a word would lower the share, but they are an engine change, not part
-of this addition. The pets' native heap grows by only about 1.3 MB a pet out.
+kept a getter and setter pair for every 4-byte word in the profiled build.
+With 80 pets out, roughly a quarter of that machine's heap limit remained free.
+The current engine shares each index's getter and setter across vectors in the same heap.
+Each pet keeps its own backing bytes. The earlier run measured about 1.3 MB
+of native allocations per active pet. Sustained browser use at 100 with the shared
+accessors has yet to be measured.
 
 **Where an update's time goes.** A CPU profile of 30 updates of the worker
 with 50 pets out puts 91% of

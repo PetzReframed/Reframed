@@ -10,6 +10,7 @@ import { nativeStarterToyKind } from './native-adoption-starter-toy-construction
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { castNativeStartupArea } from './native-pet-startup-world-references.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
+import { NATIVE_SPECIAL_AREA_TABLES } from './native-special-area-construction.js';
 import { createNativeFramePointVirtuals } from './native-frame-point-virtuals.js';
 import { createNativePettingContact } from './native-petting-contact.js';
 import {createNativeEditorObjects} from './native-editor-objects.js';
@@ -23,7 +24,7 @@ import {isNativeAlpoSpriteTable} from './native-alpo-sprite-tables.js';
 // All callbacks are synchronous. Unknown owner/scene virtuals receive their
 // captured table via invokeUnknownNativeFrameConstraintVirtual(receiver,table,
 // slot,...args). Scene bc receives a live point;10c receives(point,dog,kind,flag).
-// Known Area/Crib bc4a5b50 returns0 and10c4cfdc0 is the verified RET16.
+// Area, Crib and Desktop (5b7b10) use 4a5b50 for a zero horizon and 4cfdc0 for silent footsteps.
 // Ground foot samples use actual actor+140, never the working context.drawRect.
 // Speed pass: slot/address sets and loop tables are module constants (no
 // per-call arrays); each callback is looked up once per call.
@@ -42,7 +43,7 @@ export function createNativeFrameConstraints(world) {
  const midpoint=(a,b)=>Math.trunc(((a+b)|0)/2)|0;
  const points=createNativeFramePointVirtuals(world);
  function sceneVirtual(receiver,table,slot,...args){
-  if(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib){if(slot===0xbc)return 0;if(slot===0x10c)return;}
+  if(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib||table===NATIVE_SPECIAL_AREA_TABLES.transitory){if(slot===0xbc)return 0;if(slot===0x10c)return;}
   if(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)))){const api=createNativeDownloadAreaFootstep(world),p=args[0],point={get field0(){return p.x;},get field4(){return p.y;}};if(slot===0x10c)return api.play(receiver,point,...args.slice(1));if(slot===0xbc)return api.invoke(receiver,table,slot,point);}
   // Editor.env +bc imports DownloadArea::GetHorizonAt 4afd20; its +10c is Area_Editor::PlayFootstep 1000ee80.
   if(slot===0x10c&&isNativeEditorAreaTable(table)){const p=args[0];return createNativeEditorObjects(world).playFootstep(receiver,{get field0(){return p.x;},get field4(){return p.y;}},...args.slice(1));}

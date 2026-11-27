@@ -1,3 +1,4 @@
+import {smallGameControlsMedia} from '../shared/browser-game-area.js';
 // Original look of the Petz 5 popup menus, presented with DOM elements.
 // The rows are owner-drawn by WinMenu (Petz 5.exe):
 // - Go To rows 11000..13999 (408db0, menu 122): DoWMMeasureItem 406b00 gives
@@ -77,7 +78,7 @@ function embossed(image){
 const touchMenuDocuments=new WeakSet();
 function installTouchMenuStyle(doc){
  if(touchMenuDocuments.has(doc)||!doc.defaultView?.CSSStyleSheet)return;
- const sheet=new doc.defaultView.CSSStyleSheet();sheet.replaceSync(`@media(max-width:1055px){
+ const sheet=new doc.defaultView.CSSStyleSheet();sheet.replaceSync(`${smallGameControlsMedia(doc.defaultView)}{
  [data-native-plain-menu="true"],[data-native-paint-menu="true"]{width:max-content!important;box-sizing:border-box!important;touch-action:pan-y pinch-zoom}
  [data-native-plain-menu="true"]>button,[data-native-paint-menu="true"]>button{width:100%!important;min-width:max-content;height:44px!important;font:16px Tahoma,"Microsoft Sans Serif",sans-serif!important;line-height:22px!important;padding:11px 22px 11px 22px!important;white-space:pre!important}
  [data-native-plain-menu="true"] [data-menu-check]{top:calc(50% - 3.5px)!important}

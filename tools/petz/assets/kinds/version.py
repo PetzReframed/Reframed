@@ -17,8 +17,10 @@ from tools.petz.assets.kinds import _json_or_raw, _utf16
 
 KIND = "version"
 TYPES = (16,)
-README = ("version.json: the module's version information (RT_VERSION): fixed file info and version strings "
-          "(version/<id>.json when a module has several).")
+README = (
+    "| `version.json`, `version/<id>.json` | RT_VERSION fixed file information and version strings. "
+    "Modules with multiple version records have one file per ID. |"
+)
 
 
 def _node(data: bytes, start: int):

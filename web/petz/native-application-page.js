@@ -71,7 +71,9 @@ import {showcaseOptions} from './desktop-showcase-storage.js';
 import {desktopScreenSaverConfiguration,openDesktopScreenSaver} from './desktop-screen-saver.js';
 export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=null,language=null,locale='en',i18n=createBrowserI18n({locale}),introPictures=null}={}){
  const doc=root.ownerDocument,view=doc.defaultView;if(!doc||!view)throw Error('Game page requires a DOM owner.');
- uiConfiguration={...desktopScreenSaverConfiguration(uiConfiguration,view),desktopScene:view.__REFRAMED_PETZ_DESKTOP_SCENE__===true};
+ uiConfiguration={...desktopScreenSaverConfiguration(uiConfiguration,view),desktopBuild:view.__REFRAMED_DESKTOP__===true,desktopScene:view.__REFRAMED_PETZ_DESKTOP_SCENE__===true};
+ // On desktop the player decides whether to see Welcome at each launch.
+ if(uiConfiguration.desktopBuild)uiConfiguration={...uiConfiguration,introAlways:true,skipPregame:false};
  const {t}=i18n,availability=createUiAvailability(uiConfiguration);
  let optionStorage=null,optionsNoticeSaid=false;try{optionStorage=uiConfiguration.desktopSaverMode==='showcase'?showcaseOptions(view.localStorage):view.localStorage;}catch{}
  // What this browser lacks is checked at Run, before the heavy load, and a start that ends before the game begins leaves
@@ -256,7 +258,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // start first reads the setting. While it is on, the overlay also names the drawing backend in use.
  const gpuDrawingSetting=availability.hidden(BROWSER_GPU_DRAWING_CONTROL)?null:createBrowserGpuDrawingSetting({storage:optionStorage,detect:()=>detectBrowserGpu(view)});
  const drawingNote=d=>d.backend==='gpu'?t(d.software?'overlay.gpuSoftware':'overlay.gpuOn'):t('overlay.gpuOff',{reason:t('overlay.gpuReason.'+d.reason)});
- const rateOverlay=createBrowserRateOverlay({container:viewport,counters:()=>{const c=application.rateCounters();return c?.drawing?{...c,note:drawingNote(c.drawing)}:c;}});
+ const rateOverlay=createBrowserRateOverlay({container:workspace,menuBar:()=>workspace.querySelector('[data-desktop-menu]'),counters:()=>{const c=application.rateCounters();return c?.drawing?{...c,note:drawingNote(c.drawing)}:c;}});
  const syncRateOverlay=()=>{if(['playing','stopped'].includes(phase)&&rateOverlaySetting.enabled&&!availability.hidden(RATE_OVERLAY)&&typeof application?.rateCounters==='function')rateOverlay.start();else rateOverlay.stop();};
  rateOverlaySetting.subscribe(syncRateOverlay);
  // Sound Options > Mute when the game is in the background (port setting, off by default; hidden key: never mutes).
@@ -352,7 +354,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const catsEatMiceSetting=createBrowserCatsEatMiceSetting({storage:optionStorage,fallback:uiConfiguration.catsEatMice===true}); //Cats hunt and eat mice (port setting, Behavior Options; off by default)
  const growWhileAwaySetting=createBrowserGrowWhileAwaySetting({storage:optionStorage,fallback:uiConfiguration.growWhileAway===true}); //Petz grow up while game is closed (port setting, Behavior Options; off by default; read when the game starts)
  const nameTagsSetting=createBrowserNameTagsSetting({storage:optionStorage,fallback:uiConfiguration.nameTags===true}); //Draw name tags on petz (port setting, General Options; off by default)
- const skipIntroSetting=createBrowserSkipIntroSetting({storage:optionStorage}); //Skip the intro (port setting, General Options; off by default): read by the game when it starts
+ const skipIntroSetting=createBrowserSkipIntroSetting({storage:optionStorage,fallback:uiConfiguration.desktopBuild});
  const voiceFeedbackSetting=createBrowserVoiceFeedbackSetting({storage:optionStorage}),voiceFeedbackShown=()=>voiceFeedbackSetting.enabled&&!browserVoiceFeedbackHidden(availability);
  voiceFeedbackSetting.subscribe(on=>{if(!on)voiceFeedback?.hide();});
  async function voiceController(){
@@ -392,7 +394,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  }
  function requestOptions(kind){
   if(kind==='online'){
-   if(!saving&&!importing&&['idle','playing','stopped','closed'].includes(phase)&&['menu.online','menu.online.online_options','command.61210'].every(availability.allowed))void onlineOptions.open('online');
+   if(!saving&&!importing&&['idle','playing','stopped','closed'].includes(phase)&&['menu.options','menu.options.online_options','menu.online','menu.online.online_options','command.61210'].every(availability.allowed))void onlineOptions.open('online');
    return;
   }
   if(kind==='screensaver-activate'||kind==='screensaver-options'){
@@ -495,9 +497,9 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   const watch=()=>{if(own!==building)return;if(phase!=='playing'||typeof tick!=='number'||application.currentTick()!==tick){watching=false;if(!roomWait)hideProgress();}else view.requestAnimationFrame(watch);};view.requestAnimationFrame(watch);
  }
  function awaitFirstUpdate(){const first=application.snapshot();awaitUpdate(first?.scene,first?.tick);}
- let desktopSceneActive=false;const presentDesktop=createDesktopScenePresentation(page,view);
- function setDesktopWindow(active){if(!uiConfiguration.desktopScene||active===desktopSceneActive)return;desktopSceneActive=active;presentDesktop(active);view.location.assign('/__desktop/background/'+(active?'enter':'leave'));}
- function sceneLoad({scene,tick,desktopMode}){if(typeof desktopMode==='boolean'){setDesktopWindow(desktopMode);return;}if(phase==='playing')awaitUpdate(scene,tick);}
+ let desktopSceneActive=false;const presentDesktop=createDesktopScenePresentation(workspace,view);
+ function setDesktopWindow(active,bounds){if(!uiConfiguration.desktopScene||active===desktopSceneActive)return;desktopSceneActive=active;presentDesktop(active);mobileLayout.setDesktopScene(active,bounds);view.location.assign('/__desktop/background/'+(active?'enter':'leave'));}
+ function sceneLoad({scene,tick,desktopMode,desktopBounds}){if(typeof desktopMode==='boolean'){setDesktopWindow(desktopMode,desktopBounds);return;}if(phase==='playing')awaitUpdate(scene,tick);}
  // Load on demand (native-asset-store.js): a room's files are fetched in the update that builds it (or, for the saved room, before the start); the world is held meanwhile.
  function assetStatus({state,room,percent}={}){
   if((phase!=='playing'&&phase!=='initializing')||!room)return;
@@ -558,7 +560,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
     runtimeConfiguration.desktopResources=true;
    }
    runtimeConfiguration.customBreedsActive=customBreedsStored();runtimeConfiguration.localFilesOff=localFilesOff();runtimeConfiguration.localFilesActive=localFilesStored()||runtimeConfiguration.localFilesOff!==null;
-   const owners={container:workspace,language,photoFormat,petAutosave,onAutosaveStatus,helpMenu,onHelpMenuRequest:requestHelpContent,onJukeboxRequest:value=>jukeboxPanel.open(value),onRehomeRequest:kind=>void rehomingPanel.open(kind),onRehomeConfirm:()=>rehomingPanel.confirmVisit(),onVaseSendRequest:value=>vaseSendPanel.open(value),optionStorage:optionStorage,audioContext:backgroundMute.attach(audio),frameRate,rateOverlay:rateOverlaySetting,gpuDrawing:gpuDrawingSetting,voiceFeedback:voiceFeedbackSetting,backupReminders,pigsBunnies:pigsBunniesSetting,neglectOffline:neglectOfflineSetting,neglectPutAway:neglectPutAwaySetting,catsEatMice:catsEatMiceSetting,growWhileAway:growWhileAwaySetting,nameTags:nameTagsSetting,skipIntro:skipIntroSetting,rehome:rehomeSetting,onCloseRequest:request=>closeGame(request,{nativeExit:true}),onFailure:failed,onRecoveredError:recovered,onImportRequest:requestImport,onPlayerFilesRequest:requestPlayerFiles,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,onSceneLoad:sceneLoad,onAssetStatus:assetStatus,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
+   const owners={container:workspace,language,photoFormat,petAutosave,onAutosaveStatus,helpMenu,onHelpMenuRequest:requestHelpContent,onJukeboxRequest:value=>jukeboxPanel.open(value),onRehomeRequest:kind=>void rehomingPanel.open(kind),onRehomeConfirm:()=>rehomingPanel.confirmVisit(),onVaseSendRequest:value=>vaseSendPanel.open(value),optionStorage:optionStorage,audioContext:backgroundMute.attach(audio),frameRate,rateOverlay:rateOverlaySetting,gpuDrawing:gpuDrawingSetting,voiceFeedback:voiceFeedbackSetting,backupReminders,pigsBunnies:pigsBunniesSetting,neglectOffline:neglectOfflineSetting,neglectPutAway:neglectPutAwaySetting,catsEatMice:catsEatMiceSetting,growWhileAway:growWhileAwaySetting,nameTags:nameTagsSetting,skipIntro:skipIntroSetting,rehome:rehomeSetting,onCloseRequest:request=>closeGame(request,{nativeExit:true}),onFailure:failed,onRecoveredError:recovered,onImportRequest:requestImport,onPlayerFilesRequest:requestPlayerFiles,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,onSceneLoad:sceneLoad,onAssetStatus:assetStatus,viewport:mode=>mode==='monitor'?{left:0,top:0,right:view.screen.width,bottom:view.screen.height}:{left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight}};
    const host=view.crossOriginIsolated===true&&new URLSearchParams(view.location?.search??'').get('runtime')!=='main'?await import('./browser-native-application-host.js'):null;
    const introReady=()=>introPictures&&uiConfiguration.skipPregame!==true?Promise.race([introPictures,new Promise(resolve=>view.setTimeout(resolve,INTRO_PICTURES_WAIT_MS))]):null;
    if(host?.browserNativeApplicationWorkerAvailable(view)&&!capabilities?.missing.worker.length){await storage();await introReady();application=await host.createBrowserNativeApplicationWorker({uiConfiguration:runtimeConfiguration,...owners});}

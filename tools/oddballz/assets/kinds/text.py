@@ -12,8 +12,11 @@ from tools.petz.assets.kinds import _named_files
 KIND = "text"
 EXTENSIONS = {kind: "." + kind.lower() for kind in ("TXT", "TAG", "INF", "DEF", "STB", "SDB", "RDB", "OUT")}
 TYPES = tuple(EXTENSIONS)
-README = ("text/<NAME>.tag, .inf, .def, .stb, .txt, .sdb, .rdb, .out: text resources byte for byte (egg tags, info "
-          "pages and forms, tip strings, sound lists, brain tables, the palette listing).")
+README = (
+    "| `text/<NAME>.tag`, `.inf`, `.def`, `.stb`, `.txt`, `.sdb`, `.rdb`, `.out` | Original text bytes "
+    "for egg tags, information pages and forms, tips, sound lists, brain tables and the palette listing "
+    "|"
+)
 
 
 def to_files(entries: list) -> dict:

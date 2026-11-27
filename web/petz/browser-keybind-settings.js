@@ -2,7 +2,7 @@
 // keys; never edit native resources or pet files. Mouse/touch bindings stay fixed.
 export const BROWSER_KEYBINDS_KEY='petz-port.keybinds';
 export const BROWSER_KEYBIND_ACTIONS=Object.freeze([
- {id:'photo',code:'Space',vk:32},
+ {id:'photo',code:'Space',vk:32},{id:'menu',code:'KeyM'},
  {id:'up',code:'ArrowUp',vk:38},{id:'down',code:'ArrowDown',vk:40},
  {id:'left',code:'ArrowLeft',vk:37},{id:'right',code:'ArrowRight',vk:39},
 ].map(Object.freeze));
@@ -22,17 +22,28 @@ export function validateBrowserKeybinds(value){
 }
 export function createBrowserKeybindSettings({storage=null}={}){
  let state={...BROWSER_KEYBIND_DEFAULTS};const listeners=new Set();
- try{const saved=JSON.parse(storage?.getItem(BROWSER_KEYBINDS_KEY)??'null');if(saved?.version===1)state=validateBrowserKeybinds(saved.bindings);}catch{}
+ try{const saved=JSON.parse(storage?.getItem(BROWSER_KEYBINDS_KEY)??'null');if(saved?.version===1&&saved.bindings&&!Object.hasOwn(saved.bindings,'menu')){
+  const menu=Object.values(saved.bindings).includes('KeyM')?null:'KeyM';
+  state=validateBrowserKeybinds({...saved.bindings,menu});
+ }else if(saved?.version===2)state=validateBrowserKeybinds(saved.bindings);}catch{}
  return Object.freeze({
   snapshot:()=>({...state}),
   match:code=>BROWSER_KEYBIND_ACTIONS.find(a=>state[a.id]===code)??null,
   apply(value){
    const next=validateBrowserKeybinds(value);
-   storage?.setItem(BROWSER_KEYBINDS_KEY,JSON.stringify({version:1,bindings:next}));
+   storage?.setItem(BROWSER_KEYBINDS_KEY,JSON.stringify({version:2,bindings:next}));
    state=next;for(const listener of listeners)listener();return {...state};
   },
   subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},
  });
+}
+
+// The worker and page agree on which key belongs to the focused client or its Case gear.
+export function browserMenuShortcutEvent(event){
+ if(!['keydown','keyup'].includes(event.type)||event.isComposing||event.ctrlKey||event.altKey||event.metaKey||event.shiftKey)return false;
+ const target=event.target,scope=target?.closest?.('[data-menu-shortcut]');
+ if(!scope?.dataset?.menuShortcut||scope.dataset.menuShortcut!==event.code||target.closest('[inert]'))return false;
+ return scope.dataset.petzMenuToggle==='true'||!target.closest('input,textarea,select,button,[contenteditable]:not([contenteditable="false"]),[role="dialog"],[role="menu"]');
 }
 
 // The camera dialog owns its shortcut even while a checkbox or button has focus.

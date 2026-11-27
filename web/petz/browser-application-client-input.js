@@ -1,3 +1,5 @@
+import {browserMenuShortcutEvent} from './browser-keybind-settings.js';
+
 // Contained HWND input: posted client messages, synchronous capture notices.
 // https://learn.microsoft.com/en-us/windows/win32/learnwin32/mouse-clicks
 // https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-capturechanged
@@ -62,7 +64,7 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  const unfocused=()=>{const a=doc.activeElement;return a==null||a===doc.body;};
  const heldFocus=()=>held!==null&&windows.has(held)&&covered()&&unfocused()?held:null;
  function deliverClicks(){if(disposed||suspended)return;for(const target of waiting.splice(0))if(target.isConnected!==false)target.click();}
- function bindWindow(hwnd,{client,classStyle}){live();if(windows.has(hwnd)||!messagePlatform.ownsWindow(hwnd)||!client?.addEventListener||!Number.isInteger(classStyle))fail('distinct live HWND and client');client.tabIndex=0;const previousTouchAction=client.style?.touchAction;if(client.style)client.style.touchAction='pinch-zoom';const onWheel=e=>wheel(hwnd,e);client.addEventListener('wheel',onWheel,{passive:false});windows.set(hwnd,{client,classStyle,onWheel,previousTouchAction});}
+ function bindWindow(hwnd,{client,classStyle,menuButton=null,toggleMenu=null}){live();if(windows.has(hwnd)||!messagePlatform.ownsWindow(hwnd)||!client?.addEventListener||!Number.isInteger(classStyle))fail('distinct live HWND and client');client.tabIndex=0;const previousTouchAction=client.style?.touchAction;if(client.style)client.style.touchAction='pinch-zoom';const onWheel=e=>wheel(hwnd,e);client.addEventListener('wheel',onWheel,{passive:false});windows.set(hwnd,{client,classStyle,onWheel,previousTouchAction,menuButton,toggleMenu});if(menuButton&&keybinds)markMenuShortcut(windows.get(hwnd));}
  // Port addition: WM_MOUSEWHEEL for the wheel over the client, which the page
  // then does not scroll. wParam: signed delta high word (WHEEL_DELTA 120 a
  // notch, positive away from the user), key state low word; lParam: screen
@@ -127,13 +129,21 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
   post(binding.hwnd,up?0x101:0x100,vk,(1|((scan&255)<<16)|(scan&0x100?1<<24:0)|((up||repeat)?1<<30:0)|(up?0x80000000:0))|0);
  }
  function releaseBindings(hwnd=null){for(const [code,binding]of heldBindings)if(hwnd===null||binding.hwnd===hwnd){heldBindings.delete(code);bindingMessage(binding,true);}}
- const unsubscribeBindings=keybinds?.subscribe(()=>releaseBindings());
+ function markMenuShortcut(w){
+  const code=keybinds.snapshot().menu??'';
+  w.client.dataset.menuShortcut=code;w.menuButton.dataset.menuShortcut=code;
+ }
+ const unsubscribeBindings=keybinds?.subscribe(()=>{releaseBindings();for(const w of windows.values())if(w.menuButton)markMenuShortcut(w);});
  function keyboard(e){live();const hwnd=hit(doc.activeElement)??heldFocus();
   if(keybinds&&e.type==='keyup'&&heldBindings.has(e.code)){const binding=heldBindings.get(e.code);heldBindings.delete(e.code);bindingMessage(binding,true);e.preventDefault();return;}
+  if(keybinds&&browserMenuShortcutEvent(e)){
+   const w=windows.get(hwnd)??Array.from(windows.values()).find(w=>w.menuButton===doc.activeElement);
+   if(w?.toggleMenu){e.preventDefault();if(e.type==='keydown'&&!e.repeat)w.toggleMenu();return;}
+  }
   if(hwnd===null||editable(e.target)||e.isComposing)return;
   if(keybinds){
    const action=keybinds.match(e.code);
-   if(e.type==='keydown'&&action&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+   if(e.type==='keydown'&&action&&action.id!=='menu'&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
     // A held key released by a settings change/focus loss needs a fresh press.
     if(e.repeat&&!heldBindings.has(e.code)){e.preventDefault();return;}
     const binding=heldBindings.get(e.code)??{hwnd,action},repeat=heldBindings.has(e.code);heldBindings.set(e.code,binding);bindingMessage(binding,false,repeat);e.preventDefault();return;

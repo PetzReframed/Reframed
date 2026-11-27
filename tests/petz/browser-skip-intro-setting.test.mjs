@@ -27,6 +27,14 @@ test('the setting is off by default, kept under its own key and told to its list
  assert.equal(createBrowserSkipIntroSetting({storage}).enabled,true,'kept for the next start');
 });
 
+test('desktop skips by default and remembers both restoring and skipping Welcome across launches',()=>{
+ const data=new Map(),storage={getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value)};
+ const launch=()=>createBrowserSkipIntroSetting({storage,fallback:true});
+ assert.equal(launch().enabled,true);
+ launch().set(false);assert.equal(launch().enabled,false);
+ launch().set(true);assert.equal(launch().enabled,true);
+});
+
 test('General Options has the box in an Intro group under Pet autosave; Cancel puts it back and OK keeps it',()=>{
  const t=createBrowserI18n().t;assert.equal(t('general.skipIntro'),LABEL);assert.equal(t('general.intro.title'),'Intro');
  const setting=createBrowserSkipIntroSetting(),node=createBrowserGeneralOptionsExtension({skipIntro:setting})(doc),box=find(node,LABEL);
@@ -61,7 +69,8 @@ test('Reset Game removes the stored choice and Back Up carries it',async()=>{
 
 test('the page owns the setting and hands it to either runtime; the worker sends a change back',()=>{
  const page=read('native-application-page.js'),host=read('browser-native-application-host.js'),worker=read('browser-native-application-worker.js'),game=read('browser-native-application.js');
- assert.ok(page.includes('const skipIntroSetting=createBrowserSkipIntroSetting({storage:optionStorage});'));
+ assert.ok(page.includes('const skipIntroSetting=createBrowserSkipIntroSetting({storage:optionStorage,fallback:uiConfiguration.desktopBuild});'));
+ assert.ok(page.includes('if(uiConfiguration.desktopBuild)uiConfiguration={...uiConfiguration,introAlways:true,skipPregame:false};'));
  assert.ok(page.includes('nameTags:nameTagsSetting,skipIntro:skipIntroSetting,'));
  assert.ok(host.includes('skipIntro:skipIntro?.enabled===true,'));assert.ok(host.includes("case 'skipIntro':skipIntro?.set(data.v);break;"));
  const line=worker.split(/\r?\n/).find(l=>l.includes('const skipIntro=createBrowserSkipIntroSetting('));assert.ok(line);

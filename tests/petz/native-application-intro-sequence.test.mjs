@@ -20,6 +20,17 @@ test('hidden order page is left out of the Startup Screens sequence',()=>{
  assert.equal(f.api.run(2,1,0),10002);
  assert.deepEqual(pages.map(([id])=>id),[40,41]);
 });
+test('Startup Screens skips Great Gifts on Next and Previous and respects order-page visibility',()=>{
+ for(const hidden of [false,true]){
+  const f=fixture(),seen=[];
+  f.world.hideIntroOrderPage=hidden;
+  f.strings.set(1013,'2006 2007 50');
+  const results=hidden?[10002]:[10001,10000,10002];
+  f.world.dialogBoxParamA=(_module,id,_owner,_entry,flags)=>{seen.push([id,flags]);return results.shift();};
+  assert.equal(f.api.run(2,1,0),10002);
+  assert.deepEqual(seen,hidden?[[2006,3]]:[[2006,2],[50,8],[2006,2]]);
+ }
+});
 test('all original mode/species branches select exact lists and low-byte flags',()=>{
  for(const species of[0,1,2])for(const mode of[0,1,2,3,4]){
   const f=fixture();f.shell.field278=species;assert.equal(f.api.run(mode,257,258),10002);

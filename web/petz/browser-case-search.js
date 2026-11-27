@@ -111,11 +111,19 @@ const ROW=23,BUTTON=20,GAP=2,BLUE='#0b609e',EDGE='1px solid #58c2f3';
 const glyph=rows=>{const white=[],shade=[];rows.forEach((r,y)=>{for(let x=0;x<r.length;x++)if(r[x]==='X'){white.push(`${x}px ${y}px #fff`);shade.push(`${x+1}px ${y+1}px #0d2f3f`);}});return white.concat(shade).join(',');};
 const MAGNIFIER=glyph(['..XXXX......','.XXXXXX.....','XXX..XXX....','XX....XX....','XX....XX....','XXX..XXX....','.XXXXXXX....','..XXXXXXX...','.......XXX..','........XXX.','.........XXX']);
 const CLEAR=glyph(['XX...XX','XXX.XXX','.XXXXX.','..XXX..','.XXXXX.','XXX.XXX','XX...XX']);
+const GEAR=glyph(['.....XXX.....','.XX..XXX..XX.','.XXXXXXXXXXX.','..XXX...XXX..','XXX.X...X.XXX','XXXX.....XXXX','XXXX.....XXXX','XXX.X...X.XXX','..XXX...XXX..','.XXXXXXXXXXX.','.XX..XXX..XX.','.....XXX.....']);
+const caseButtonLeft=gridRight=>gridRight+4;
+const flat={position:'absolute',boxSizing:'border-box',margin:'0',background:BLUE,borderTop:EDGE,borderLeft:EDGE,borderRight:'0',borderBottom:'0',borderRadius:'0',outline:'none',pointerEvents:'auto'};
+const icon=(doc,shadow,left,top)=>{const i=doc.createElement('span');Object.assign(i.style,{position:'absolute',left:`${left}px`,top:`${top}px`,width:'1px',height:'1px',pointerEvents:'none',boxShadow:shadow});return i;};
+export function createCaseStyleButton(doc,gear=false){
+ const button=doc.createElement('button');button.type='button';
+ Object.assign(button.style,flat,{width:`${BUTTON}px`,height:`${ROW}px`,padding:'0'});
+ button.appendChild(icon(doc,gear?GEAR:MAGNIFIER,3,5));
+ return button;
+}
 export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay,i18n}){
  const policy=createUiAvailability(uiConfiguration);if(!policy.allowed('case.search'))return null;
  let root=null,button=null,field=null,edit=null,host=null,shown=false,pressedShown=null,width=-1,fieldTop=null,seq=0,x=0,y=0;
- const flat={position:'absolute',boxSizing:'border-box',margin:'0',background:BLUE,borderTop:EDGE,borderLeft:EDGE,borderRight:'0',borderBottom:'0',borderRadius:'0',outline:'none',pointerEvents:'auto'};
- const icon=(doc,shadow,left,top)=>{const i=doc.createElement('span');Object.assign(i.style,{position:'absolute',left:`${left}px`,top:`${top}px`,width:'1px',height:'1px',pointerEvents:'none',boxShadow:shadow});return i;};
  function setShown(open){shown=open;field.hidden=!open;button.setAttribute('aria-expanded',String(open));}
  function close(focusGame){setShown(false);edit.value='';search.setText('');if(focusGame)host.focus({preventScroll:true});}
  function build(){
@@ -123,8 +131,8 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   const labels=i18n??createBrowserI18n(),findLabel=labels.t('caseSearch.find');
   root=doc.createElement('div');root.dataset.caseSearch='true';root.setAttribute('role','search');
   Object.assign(root.style,{position:'absolute',zIndex:'0',width:'0',height:'0',pointerEvents:'none'});
-  button=doc.createElement('button');button.type='button';button.dataset.caseSearchButton='true';button.setAttribute('aria-label',findLabel);
-  Object.assign(button.style,flat,{top:'0',width:`${BUTTON}px`,height:`${ROW}px`,padding:'0'});policy.apply(button,'case.search');button.appendChild(icon(doc,MAGNIFIER,3,5));
+  button=createCaseStyleButton(doc);button.dataset.caseSearchButton='true';button.setAttribute('aria-label',findLabel);
+  button.style.top='0';policy.apply(button,'case.search');
   field=doc.createElement('div');field.dataset.caseSearchField='true';Object.assign(field.style,{position:'absolute',left:'0',top:'0',height:`${ROW}px`,pointerEvents:'none'});
   edit=doc.createElement('input');edit.type='text';edit.spellcheck=false;edit.autocomplete='off';edit.setAttribute('aria-label',findLabel);
   Object.assign(edit.style,flat,{left:'0',top:'0',width:'100%',height:'100%',padding:'0 18px 0 19px',color:'#fff',caretColor:'#fff',font:'700 12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif'});
@@ -164,13 +172,47 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   // GAP pixels above the Case's bounds (+144), or below them (+14c) when that would leave the client.
   place(left,top,right,upper,lower,actor){
    if(!root)return;x=left-2;y=top-5;const w=(right-left-1)|0,at=(upper-ROW-GAP>=0?upper-ROW-GAP:lower+GAP)-y;let styles;
-   if(w!==width){width=w;styles=[];styles.push([field,'width',`${w}px`],[button,'left',`${w+7}px`]);}
+   if(w!==width){width=w;styles=[];styles.push([field,'width',`${w}px`],[button,'left',`${caseButtonLeft(right)-x}px`]);}
    if(at!==fieldTop){fieldTop=at;styles??=[];styles.push([field,'top',`${at}px`]);}
    styles=shadeStyles(styles);hiddenNow=false;placedActor=actor;
    overlay({seq:++seq,element:root,x,y,hidden:false,actor,styles});
   },
  });
  world.nativeCaseSearch=search;return search;
+}
+// The gear follows the lower-right of the medium Case (0) and the open toy grid (1).
+// Its actor travels with its frame so dragging and interpolated frames stay in step.
+export function createBrowserCaseMenuToggle({client,button,overlay}){
+ let root,gear,actor=null,x=0,y=0,seq=0,seen=false,level=8;
+ const shade=browserSurfaceShade(()=>root,'case-menu');
+ function publish(styles=[]){overlay({seq:++seq,element:root,x,y,actor,hidden:actor===null,styles});}
+ function close(){if(actor){actor=null;publish();}}
+ return{
+  input(){seen=true;},
+  endUpdate(){if(!seen)close();seen=false;},
+  close,
+  drawn(next){
+   const s=next.execution;
+   if((s.field3c60!==0&&s.field3c60!==1)||!s.field3c24||s.field148<=s.field140||s.field14c<=s.field144){close();return;}
+   if(!root){
+    const host=client();gear=button();
+    if(!host||!gear)return;
+    root=host.ownerDocument.createElement('div');root.dataset.caseMenu='true';root.hidden=true;
+    Object.assign(root.style,{position:'absolute',width:'0',height:'0',pointerEvents:'none',zIndex:'0'});
+    root.appendChild(gear);host.appendChild(root);
+   }
+   const left=s.field3c60===1?caseButtonLeft(s.field3df0):s.field148-BUTTON-3;
+   const top=s.field14c-ROW-9;
+   if(actor===next&&x===left&&y===top)return;
+   const first=actor===null;
+   actor=next;x=left;y=top;publish(first?[[gear,'filter',shade(level)]]:[]);
+  },
+  shade(bits){
+   const next=nativeSurfaceBrightnessIndex(bits);
+   if(next<0||next===level)return;
+   level=next;if(actor)publish([[gear,'filter',shade(level)]]);
+  },
+ };
 }
 // The shade of a port control that is part of the game picture (the search above, the clothes closet's
 // search row of browser-clothes-closet-filter.js): the picture's brightness level (43e770) as an SVG table filter

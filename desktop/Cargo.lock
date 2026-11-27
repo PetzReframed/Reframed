@@ -3029,8 +3029,13 @@ name = "reframed-desktop"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "core-graphics",
+ "foreign-types",
+ "gtk",
  "http-body-util",
  "libc",
+ "objc2",
+ "objc2-app-kit",
  "open",
  "reqwest",
  "same-file",

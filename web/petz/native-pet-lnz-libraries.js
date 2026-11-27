@@ -8,8 +8,9 @@ import {createNativeBreedDeletion} from './native-breed-deletion.js';
 import {isNativeBreedVtable,getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import { NATIVE_AREA_TABLES } from "./native-area-construction.js";
+import { NATIVE_SPECIAL_AREA_TABLES } from "./native-special-area-construction.js";
 import { isNativeFamilyRoomAreaTable } from "./native-family-room-construction.js";
-import { isNativeAdoptionAreaTable } from "./native-download-area-construction.js";
+import { isNativeAdoptionAreaTable, NATIVE_DOWNLOAD_AREA_TABLES } from "./native-download-area-construction.js";
 import {
   createNativeResourceLibrary, NATIVE_RESOURCE_LIBRARY_BASE_VTABLE,
   NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE,
@@ -240,10 +241,19 @@ export function createNativePetLnzLibraries(actor, world) {
       let fallback;
       if (world?.getPetLnzFallbackLibrary !== undefined) fallback = pointer(call("getPetLnzFallbackLibrary", actor));
       else {
-        const table = world?.global66a820?.field0;
-        if ((isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)||isNativeAdoptionAreaTable(table)||isNativeEditorAreaTable(table))) fallback=pointer(world.global66a820.fieldaec); //Family/Adoption+a8 -> import7066 ->4afe80; Editor.env +a8 thunk 1001a840 likewise.
-        else {if (table !== NATIVE_AREA_TABLES.root && table !== NATIVE_AREA_TABLES.crib) fail("getPetLnzFallbackLibrary");
-        fallback = null;} // Area/Crib+a8 ->494610: XOR EAX,EAX;RET.
+        const area = world?.global66a820;
+        const table = area?.field0;
+        if (table === NATIVE_DOWNLOAD_AREA_TABLES.root || isNativeFamilyRoomAreaTable(table) ||
+            isNativeNurseryAreaTable(table) || isNativeSceneAreaTable(table) ||
+            isNativeAdoptionAreaTable(table) || isNativeEditorAreaTable(table)) {
+          fallback = pointer(area.fieldaec); // DownloadArea+a8 -> 4afe80: MOV EAX,[ECX+aec]; RET.
+        } else if (table === NATIVE_AREA_TABLES.root || table === NATIVE_AREA_TABLES.crib ||
+                   table === NATIVE_SPECIAL_AREA_TABLES.screenSaver || table === NATIVE_SPECIAL_AREA_TABLES.fullscreen ||
+                   table === NATIVE_SPECIAL_AREA_TABLES.transitory) {
+          fallback = null; // Area+a8 -> 494610: XOR EAX,EAX; RET.
+        } else {
+          fail("getPetLnzFallbackLibrary");
+        }
       }
       add(target, fallback);
     }

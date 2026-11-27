@@ -184,7 +184,24 @@ LIBRARY = "async()=>{" + FIXTURE + r"""
    gpu.dispose();const off=visible();out.disposed={...result(gpu,off,present(gpu,off)),contextReleased:gl.isContextLost()};}
   return out;
  }
- window.gpuCheck={sequence,generated,recorded,scaled,faults,lateReplies};
+ function desktopPhases(){
+  const {gpu,gl}=create({}), shown=surface(2,1), results=[];
+  const native=Uint8Array.of(38,24,15,3,254,1), under=Uint8Array.of(3,254,1,3,254,1);
+  const base=Uint8ClampedArray.of(15,24,38,255,0,0,0,0), expected=Uint8ClampedArray.of(0,0,0,0,15,24,38,255);
+  const motion={base,patch:{x:0,y:0,width:2,height:1,owner:Uint16Array.of(1,0),
+   layers:[{z:1,left:0,top:0,width:1,height:1,dx:2,dy:0,moving:true,mask:Uint8Array.of(1),color:native.slice(0,3),under:under.slice(0,3)}]}};
+  const poses={x:0,y:0,width:2,height:1,base,pets:[{erase:{x:0,y:0,width:2,height:1,native,under},
+   poses:[1/3,2/3].map(t=>({t,x:1,y:0,width:1,height:1,pixels:native.slice(0,3),mask:Uint8Array.of(1)}))}]};
+  try{
+   for(const t of [1/3,2/3]){
+    for(const draw of [()=>gpu.motion(shown,motion,t,true),()=>gpu.poses(shown,poses,t,poses,false,true)]){
+     const rendered=draw();results.push(rendered&&same(glPixels(gl,2,1),expected)&&same(shown.getImageData(0,0,2,1).data,expected));
+    }
+   }
+   return results;
+  }finally{gpu.dispose();}
+ }
+ window.gpuCheck={sequence,generated,recorded,scaled,faults,lateReplies,desktopPhases};
 }"""
 # probes: the detection's requests; released is whether nothing of one is left (no context was created, or it is lost).
 STATE = """()=>{const r=entryModule.applicationSession.runtime,c=r.rateCounters();return{drawing:c.drawing??null,frames:c.frames,ticks:c.ticks,contexts:window.gpuTestContexts.length,
@@ -219,6 +236,8 @@ def backends(context, origin, out, frames):
     page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
     page.goto(origin + '/petz/browser-frame-gpu.js'); page.evaluate(LIBRARY)
     result = {'generated': page.evaluate('([n])=>gpuCheck.sequence(gpuCheck.generated(20261111,n,640,480),640,480)', [frames])}
+    result['desktopPhases'] = page.evaluate('()=>gpuCheck.desktopPhases()')
+    assert result['desktopPhases'] == [True] * 4, result['desktopPhases']
     result['lateReplies'] = late = page.evaluate('()=>gpuCheck.lateReplies()')
     g = result['generated']; out.joinpath('evidence-backends.json').write_text(json.dumps(result, indent=1), encoding='utf-8')
     assert late['poses'] == late['contextReadbacks'] == 4 and late['fallbacks'] == 0, late
@@ -408,7 +427,7 @@ def main():
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--frames', type=int, default=120, help='generated frames compared by both backends')
     parser.add_argument('--cycles', type=int, default=3, help='times the option is switched on in the game')
-    parser.add_argument('--only', choices=['backends', 'no-gpu', 'game'], help='run one part')
+    parser.add_argument('--only', choices=['backends', 'desktop', 'no-gpu', 'game'], help='run one part')
     a = parser.parse_args(); a.out.mkdir(parents=True, exist_ok=False)
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True, 'fps': 60})
     class Handler(base):
@@ -424,6 +443,15 @@ def main():
                     context = browser.new_context(viewport={'width': 1200, 'height': 900}); context.add_init_script(script)
                     try: return run(context)
                     finally: context.close()
+                if a.only == 'desktop':
+                    def desktop(context):
+                        page = context.new_page()
+                        page.goto(origin + '/petz/browser-frame-gpu.js')
+                        page.evaluate(LIBRARY)
+                        phases = page.evaluate('()=>gpuCheck.desktopPhases()')
+                        assert phases == [True] * 4, phases
+                        return phases
+                    summary['desktopPhases'] = within(TAP, desktop)
                 if a.only in (None, 'backends'):
                     b = within(TAP, lambda context: backends(context, origin, a.out, a.frames)); summary['backends'] = {'generated': {k: b['generated'][k] for k in ('frames', 'phases', 'motion', 'poses', 'contextReadbacks', 'transparentFrames')}, 'scaledIdentical': len(b['scaled']), 'faults': sorted(b['faults']), 'detection': b['detection']}
                 if a.only in (None, 'no-gpu'):

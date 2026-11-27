@@ -10,7 +10,7 @@ from tools.petz.assets.kinds._graphics import keep_raw
 
 KIND = "palettes"
 TYPES = ("ACT",)
-README = "palettes/<NAME>.act: Adobe colour tables (ACT), byte for byte."
+README = "| `palettes/<NAME>.act` | Original Adobe colour tables |"
 
 
 def to_files(entries: list) -> dict:

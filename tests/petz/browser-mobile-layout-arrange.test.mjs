@@ -24,6 +24,59 @@ function fakePage({width=844,height=390,touch=true}={}){
   frame(){for(const callback of frames.splice(0))callback(0);}};
 }
 const layoutOf=p=>createBrowserMobileLayout({page:p.main,viewport:p.viewport,workspace:p.workspace,touchBar:p.touchBar});
+test('a saved hidden menu crops the room on first layout and only resizes the packaged room',()=>{
+ for(const [packaged,resizeCapable] of [[false,false],[true,false],[true,true]]){
+  const p=fakePage({width:packaged?1024:1280,height:742,touch:false}),requests=[];
+  p.view.__REFRAMED_DESKTOP_PETZ__=packaged;
+  if(resizeCapable)p.view.__REFRAMED_PETZ_MENU_RESIZE__=true;
+  p.view.location={assign:path=>requests.push(path)};
+  let notify;
+  p.view.MutationObserver=class{
+   constructor(callback){notify=callback;}
+   observe(_,options){assert.ok(options.attributes&&options.subtree);assert.deepEqual(options.attributeFilter,['data-room-menu-hidden']);}
+   disconnect(){}
+  };
+  let hidden=true;
+  p.workspace.querySelector=selector=>hidden&&selector==='[data-room-menu-hidden="true"]'?{}:null;
+  const layout=layoutOf(p);
+  try{
+   if(packaged){
+    assert.equal(p.workspace.style.transform,'scale(1) translateY(-48px)');
+    assert.equal(p.viewport.style.height,'720px');
+   }else assert.equal(p.workspace.style.marginTop,'-48px');
+   layout.setDesktopScene(true,{left:0,top:0,right:1920,bottom:1080});
+   assert.equal(p.workspace.style.transform,'none');
+   layout.setDesktopScene(false);
+   hidden=false;notify();p.frame();
+   if(packaged){
+    assert.equal(p.workspace.style.transform,'scale(1) translateY(-26px)');
+    assert.equal(p.viewport.style.height,'742px');
+   }
+   assert.deepEqual(requests,resizeCapable?['/__desktop/menu/hidden','/__desktop/menu/visible']:[]);
+  }finally{layout.dispose();}
+ }
+});
+test('Desktop presents a full monitor without scaling sprites and restores the fitted room',()=>{
+ const p=fakePage({width:1024,height:742,touch:false});
+ p.view.__REFRAMED_DESKTOP_PETZ__=true;
+ const layout=layoutOf(p);
+ try{
+  for(const [width,height] of [[3440,1440],[1080,1920]]){
+   layout.setDesktopScene(true,{left:0,top:0,right:width,bottom:height});
+   p.resize(width,height);p.fire();p.frame();
+   assert.equal(p.workspace.style.width,width+'px');
+   assert.equal(p.workspace.style.height,height+'px');
+   assert.equal(p.workspace.style.transform,'none');
+   assert.equal(layout.snapshot().scale,1);
+   p.resize(1280,720);p.fire();p.frame();
+   assert.equal(p.workspace.style.width,width+'px');
+   assert.equal(p.workspace.style.height,height+'px');
+   layout.setDesktopScene(false);
+   p.resize(1024,742);p.fire();p.frame();
+   assert.equal(p.workspace.style.transform,'scale(1) translateY(-26px)');
+  }
+ }finally{layout.dispose();}
+});
 test('packaged Petz fits the visible native frame on open, maximize and shrink',()=>{
  const p=fakePage({width:1024,height:742,touch:false});
  p.view.__REFRAMED_DESKTOP_PETZ__=true;
