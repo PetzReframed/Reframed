@@ -156,6 +156,7 @@ export function createNativeCasePhases(world,updateScenePhase){
    if(s.field3430.field10c===0){const door=s.field3dc4;if(door!==null&&s.field3c60!==2)use('invokeNativeCaseDoorHostPhase',(a,t,slot)=>createNativeDoorUpdate(world,updateScenePhase).invoke(a,t,slot),door,door.execution.field3430.field0,0);}
    use('runNativeCaseBaseInput',a=>createNativeAlpoUpdatePhases(a,world,updateScenePhase,root).runInputPhase(),actor);
    if(world.nativeCaseSearch)world.nativeCaseSearch.input(actor,live); //port addition: Case name search (browser-case-search.js)
+   world.nativeCaseMenuToggle?.input();
    if(world.nativeCameraOptions)world.nativeCameraOptions.input(actor); //port addition: the camera button's zone (browser-camera-options.js)
    if(world.nativeMouseWheelDelta)wheel(actor);
    const capturedBlock=world.global66a094;if(capturedBlock===undefined)throw Error('Native Case phases require global66a094.');const blocked=capturedBlock!==null&&capturedBlock!==0;

@@ -301,6 +301,18 @@ def check_waiting_case_travel(page, poll, tick, cat_id):
     return {'area': trip['area'], 'saveCount': len(saves), 'slotCleared': True, 'reloaded': True}
 
 
+def check_room_art_after_toggle(page, canvas):
+    from tests.petz.check_browser_native_kitchen_cabinet_door import decode_png
+    # Read the composited window so an opaque overlay also fails this check.
+    bounds = canvas.bounding_box()
+    for x, y in ((0.15, 0.2), (0.75, 0.6)):
+        clip = {'x': bounds['x'] + x * bounds['width'], 'y': bounds['y'] + y * bounds['height'],
+                'width': 36, 'height': 36}
+        pixels = decode_png(page.screenshot(clip=clip))
+        colours = {pixel for row in pixels for pixel in row}
+        assert len(colours) > 4, f'Room artwork disappeared after toggling the menu at {(x, y)}: {colours}'
+
+
 def unlock_desktop_test_toys(page, poll):
     from tests.petz.check_browser_native_options import menu, unlock_supported_toys
     menu(page, '^Cheat Options')
@@ -442,16 +454,17 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
                     assert len(pets) == 1 and pets[0]['inCurrentArea'], pets
                 canvas = page.locator('[data-petz-main-window] canvas').first
                 geometry = "c=>[c.width,c.height,c.getBoundingClientRect().width,c.getBoundingClientRect().height]"
-                gear = page.locator('[data-petz-menu-toggle]')
+                gear = page.locator('[data-case-menu] > [data-petz-menu-toggle]')
                 bar = page.locator('[data-petz-main-window] [role=menubar]').first
                 def menu_visible(expected):
-                    assert gear.is_visible()
+                    gear.wait_for(state='visible', timeout=10000)
                     assert gear.get_attribute('aria-expanded') == str(expected).lower()
                     assert bar.is_visible() == expected
                 unlock_desktop_test_toys(page, poll)
                 menu_visible(True)
                 gear.click()
                 menu_visible(False)
+                check_room_art_after_toggle(page, canvas)
                 if runtime == 'worker':
                     gear.click()
                     menu_visible(True)

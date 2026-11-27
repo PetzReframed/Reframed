@@ -1,6 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeCaseSearch,createBrowserCaseSearch} from '../../web/petz/browser-case-search.js';
+import {createNativeCaseSearch,createBrowserCaseSearch,createBrowserCaseMenuToggle} from '../../web/petz/browser-case-search.js';
+
+test('the menu gear follows the drawn Case in its open and compact forms and leaves with it',()=>{
+ const element=()=>({dataset:{},style:{},children:[],appendChild(child){this.children.push(child);}});
+ const host=element(),button=element(),records=[];
+ host.ownerDocument={createElement:element};
+ const gear=createBrowserCaseMenuToggle({client:()=>host,button:()=>button,overlay:record=>records.push(record)});
+ const s={field3c24:{},field3c60:1,field140:90,field144:70,field148:290,field14c:270},actor={execution:s};
+ gear.endUpdate();gear.input();
+ assert.deepEqual(host.children,[]);
+ gear.drawn(actor);gear.endUpdate();
+ assert.deepEqual(host.children[0].children,[button]);
+ assert.deepEqual([records.at(-1).x,records.at(-1).y,records.at(-1).actor],[93,244,actor]);
+ s.field3c60=2;s.field140=135;s.field14c=152;
+ gear.input();gear.drawn(actor);gear.endUpdate();
+ assert.deepEqual([records.at(-1).x,records.at(-1).y,records.at(-1).actor],[138,126,actor]);
+ gear.endUpdate();
+ assert.equal(records.at(-1).hidden,true);
+ assert.equal(records.at(-1).actor,null);
+ gear.drawn(actor);gear.close();
+ assert.equal(records.at(-1).hidden,true);
+ assert.equal(host.children.length,1);
+});
 
 // case.search disabled behaves as hidden: no button, no field, no search view.
 test('a hidden or disabled case.search creates no Case search', ()=>{

@@ -66,13 +66,13 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
   w.taskbar.textContent=w.title;w.taskbar.title=w.title;policy.apply(w.taskbar,'window.restore_minimized',{hidden:!minimized});
  }
  function retire(hwnd){const w=windows.get(hwnd);if(!w)return;for(const dispose of w.pointerDisposers??[])dispose();w.taskbar?.remove();clientInput?.unbindWindow(hwnd);if(w.canvas){surface.unbindWindow(hwnd);presenter?.unbind(w.canvas);}windowPlatform.unbindWindow(hwnd);messagePlatform.destroyWindow(hwnd);w.menu?.dispose();w.element.remove();windows.delete(hwnd);}
- function attachMenuToggle(hwnd,w,bar){
+ function attachMenuToggle(w,bar){
   const key='petz-port.menu-bar-visible',normalDisplay=bar.style.display??'';
   let roomVisible=true,visible;
   try{roomVisible=optionStorage?.getItem(key)!=='false';}catch{/* Storage can be unavailable in a private browser. */}
   const button=createCaseStyleButton(container.ownerDocument,true);
   button.dataset.petzMenuToggle='true';
-  Object.assign(button.style,{left:'2px',bottom:'2px',zIndex:'0'});
+  Object.assign(button.style,{left:'0',top:'0'});
   bar.id='petz-main-menubar';
   button.setAttribute('aria-controls',bar.id);
   function show(next){
@@ -81,23 +81,17 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
    bar.hidden=!next;bar.style.display=next?normalDisplay:'none';
    const label=i18n.t(next?'menuBar.hide':'menuBar.show');
    button.title=label;button.setAttribute('aria-label',label);button.setAttribute('aria-expanded',String(next));
-   if(!w.windowedInsets){
-    w.insets.top=next?48:26;
-    w.client.style.top=next?'46px':'24px';
-   }
   }
   button.addEventListener('click',()=>{
    show(!visible);
    if(w.windowedInsets)return;
    roomVisible=visible;
    try{optionStorage?.setItem(key,String(visible));}catch{/* Keep the choice for this session. */}
-   const rect={};windowPlatform.hostServices.getClientRect(hwnd,rect);
-   send(hwnd,5,Number(windowPlatform.hostServices.isZoomed(hwnd))*2,(rect.bottom<<16)|rect.right);
   });
   button.addEventListener('focus',()=>{button.style.outline='1px dotted white';button.style.outlineOffset='-3px';});
   button.addEventListener('blur',()=>{button.style.outline='none';});
   button.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();});
-  w.element.appendChild(button);
+  w.caseMenuButton=button;
   w.resetMenu=desktop=>show(desktop?false:roomVisible);
   w.resetMenu(false);
  }
@@ -113,7 +107,7 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
   // Minimize, Maximize or Close box. Its 24 pixels stay, so the menu bar and the client sit where the window's insets put them.
   if(main){element.dataset.petzMainWindow='true';const doc=container.ownerDocument,titlebar=doc.createElement('div'),bar=doc.createElement('div'),client=doc.createElement('div');Object.assign(element.style,{boxSizing:'border-box',border:'2px solid ButtonShadow',background:'ButtonFace',overflow:'hidden'});titlebar.dataset.desktopCaption='';bar.dataset.desktopMenu='';client.dataset.desktopClient='';titlebar.style.height='24px';element.appendChild(titlebar);
    element.appendChild(bar);w.menu=menuPlatform.attachMenu(menu,bar,hwnd,{main:true});Object.assign(client.style,{position:'absolute',left:'0px',right:'0px',top:'46px',bottom:'0px',overflow:'hidden'});element.appendChild(client);w.client=client;
-   attachMenuToggle(hwnd,w,bar);
+   attachMenuToggle(w,bar);
   }
   const maximizeRectangle=main?v=>{const raw=memory.registerStackStorage(new Uint8Array(40)),d=new DataView(raw.buffer,raw.byteOffset,40);for(const [offset,value]of[[8,v.right-v.left],[12,v.bottom-v.top],[16,v.left],[20,v.top],[32,v.right-v.left],[36,v.bottom-v.top]])d.setInt32(offset,value,true);try{send(hwnd,36,0,raw);const left=d.getInt32(16,true),top=d.getInt32(20,true),result={left,top,right:left+d.getInt32(8,true),bottom:top+d.getInt32(12,true)};memory.releaseStackStorage(raw);return result;}catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(raw);throw error;}}:undefined;
   windowPlatform.bindWindow(hwnd,{maximizeRectangle,resized:(kind,width,height)=>send(hwnd,5,kind,((height&65535)<<16)|(width&65535)),positionChanged:pos=>{if(main)taskbarButton(hwnd,w);/*WINDOWPOS: hwnd and hwndInsertAfter stay 0 (no reader)*/const raw=memory.registerStackStorage(new Uint8Array(28)),d=new DataView(raw.buffer,raw.byteOffset,28);[[8,pos.x],[12,pos.y],[16,pos.cx],[20,pos.cy],[24,pos.flags]].forEach(([at,n])=>d.setInt32(at,n,true));try{send(hwnd,0x47,0,raw);memory.releaseStackStorage(raw);}catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(raw);throw error;}},element,rect:{left:x,top:y,right:x+width,bottom:y+height},viewport,repaint:()=>{if(!w.tree||windowPlatform.hostServices.isWindowVisible(hwnd))send(hwnd,15,0,0);},visible:false,clientInsets:()=>w.insets,shownTop:tree?BROWSER_GAME_TOP:undefined});
@@ -240,5 +234,5 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
  function setWindowLongA(hwnd,index,value){const w=windows.get(hwnd);if(!w)return 0;if(index!==-21||!Number.isInteger(value))fail('GWL_USERDATA DWORD');const old=w.userData;w.userData=value|0;return old;}
  function setWindowTextA(hwnd,text){if(!windows.has(hwnd))return false;return Boolean(send(hwnd,12,0,text));}
  function getSystemMetrics(index){const value={4:24,15:22,32:2,33:2}[index];if(value===undefined)fail('implemented contained-window metric');return value;}
- return{setDesktopBounds,hostServices:{beginPaint,endPaint,getSystemMetrics,registerClassA,unregisterClassA,createWindowExA,destroyWindow,defWindowProcA,setWindowLongA,setWindowTextA,systemParametersInfoA,setScrollInfo,setScrollPos,scrollWindowEx,setForegroundWindow,getForegroundWindow:()=>{const active=container.ownerDocument.activeElement;for(const [hwnd,w]of windows)if(w.element===active||w.element.contains?.(active))return hwnd;return null;},isWindow:hwnd=>windows.has(hwnd)},sendMessage:send,windowElement:hwnd=>windows.get(hwnd)?.element??null,clientElement:hwnd=>windows.get(hwnd)?.client??null,canvas:hwnd=>windows.get(hwnd)?.canvas??null,diagnostics:()=>({classes:[...classes.values()].reduce((n,v)=>n+v.size,0),windows:windows.size})};
+ return{setDesktopBounds,caseMenuButton:hwnd=>windows.get(hwnd)?.caseMenuButton,hostServices:{beginPaint,endPaint,getSystemMetrics,registerClassA,unregisterClassA,createWindowExA,destroyWindow,defWindowProcA,setWindowLongA,setWindowTextA,systemParametersInfoA,setScrollInfo,setScrollPos,scrollWindowEx,setForegroundWindow,getForegroundWindow:()=>{const active=container.ownerDocument.activeElement;for(const [hwnd,w]of windows)if(w.element===active||w.element.contains?.(active))return hwnd;return null;},isWindow:hwnd=>windows.has(hwnd)},sendMessage:send,windowElement:hwnd=>windows.get(hwnd)?.element??null,clientElement:hwnd=>windows.get(hwnd)?.client??null,canvas:hwnd=>windows.get(hwnd)?.canvas??null,diagnostics:()=>({classes:[...classes.values()].reduce((n,v)=>n+v.size,0),windows:windows.size})};
 }

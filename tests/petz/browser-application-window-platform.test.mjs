@@ -111,7 +111,8 @@ test('the menu gear restores the stored room preference after each Desktop visit
   createNativeApplicationHiddenWindow(f.world).initialize(f.app);
   const hwnd=f.platform.hostServices.createWindowExA(0,NATIVE_APPLICATION_WINDOW_CLASS,'main',0x02cf0000,0,0,375,300,null,{},f.module,null);
   const main=f.platform.windowElement(hwnd),bar=main.children.find(node=>node.dataset.desktopMenu!==undefined);
-  const gear=main.children.find(node=>node.dataset.petzMenuToggle==='true');
+  const gear=f.platform.caseMenuButton(hwnd);
+  assert.ok(!main.children.includes(gear),'the main window has no standalone gear');
   const check=visible=>{
    assert.equal(bar.hidden,!visible);
    assert.equal(gear.attributes['aria-expanded'],String(visible));
@@ -122,7 +123,14 @@ test('the menu gear restores the stored room preference after each Desktop visit
   f.platform.setDesktopBounds(hwnd,monitor);check(false);
   gear.listeners.click();check(true);
   f.platform.setDesktopBounds(hwnd,null);check(expectedInitial);
-  if(expectedInitial){gear.listeners.click();check(false);}
+  if(expectedInitial){
+   const before=f.events.length,bounds={};
+   f.window.hostServices.getClientRect(hwnd,bounds);
+   gear.listeners.click();check(false);
+   const after={};f.window.hostServices.getClientRect(hwnd,after);
+   assert.deepEqual(after,bounds);
+   assert.equal(f.events.slice(before).some(e=>e[1]===5),false);
+  }
   f.platform.setDesktopBounds(hwnd,monitor);check(false);
   gear.listeners.click();check(true);
   f.platform.setDesktopBounds(hwnd,null);check(false);

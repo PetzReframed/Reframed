@@ -201,6 +201,7 @@ export function createNativeWorldUpdate(shell, world) {
       if (world.nativeAssets) { const wait = world.nativeAssets.sceneGate(pending, isNativeEditorAreaTable(pending.field0)); if (wait) yield wait; }
       // Port addition: a scene change closes the Case search (browser-case-search.js).
       if (world.nativeCaseSearch) world.nativeCaseSearch.close();
+      world.nativeCaseMenuToggle?.close();
       // Port addition: and the clothes closet's search row (browser-clothes-closet-filter.js).
       if (world.nativeClothesClosetFilter) world.nativeClothesClosetFilter.close();
       sceneLifecycle(currentScene(value), 0x74);
@@ -305,6 +306,7 @@ export function createNativeWorldUpdate(shell, world) {
     else if (world.nativeMouseWheelDelta) world.nativeMouseWheelDelta = 0;
     // Port addition: a Case search no open Case ran input for this update closes (browser-case-search.js).
     if (world.nativeCaseSearch) world.nativeCaseSearch.endUpdate();
+    world.nativeCaseMenuToggle?.endUpdate();
     // Port addition: a closet search row no closet ran input for this update closes (browser-clothes-closet-filter.js).
     if (world.nativeClothesClosetFilter) world.nativeClothesClosetFilter.endUpdate();
     // Port addition: the camera button's zone follows the Case that ran input (browser-camera-options.js).

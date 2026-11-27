@@ -179,6 +179,39 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
  });
  world.nativeCaseSearch=search;return search;
 }
+// The gear follows the lower-left of every drawn Case, including the closed Case.
+// Its actor travels with its frame so dragging and interpolated frames stay in step.
+export function createBrowserCaseMenuToggle({client,button,overlay}){
+ let root,gear,actor=null,x=0,y=0,seq=0,seen=false,level=8;
+ const shade=browserSurfaceShade(()=>root,'case-menu');
+ function publish(styles=[]){overlay({seq:++seq,element:root,x,y,actor,hidden:actor===null,styles});}
+ function close(){if(actor){actor=null;publish();}}
+ return{
+  input(){seen=true;},
+  endUpdate(){if(!seen)close();seen=false;},
+  close,
+  drawn(next){
+   const s=next.execution;
+   if(!s.field3c24||s.field148<=s.field140||s.field14c<=s.field144){close();return;}
+   if(!root){
+    const host=client();gear=button();
+    if(!host||!gear)return;
+    root=host.ownerDocument.createElement('div');root.dataset.caseMenu='true';root.hidden=true;
+    Object.assign(root.style,{position:'absolute',width:'0',height:'0',pointerEvents:'none',zIndex:'0'});
+    root.appendChild(gear);host.appendChild(root);
+   }
+   const left=s.field140+3,top=s.field14c-ROW-3;
+   if(actor===next&&x===left&&y===top)return;
+   const first=actor===null;
+   actor=next;x=left;y=top;publish(first?[[gear,'filter',shade(level)]]:[]);
+  },
+  shade(bits){
+   const next=nativeSurfaceBrightnessIndex(bits);
+   if(next<0||next===level)return;
+   level=next;if(actor)publish([[gear,'filter',shade(level)]]);
+  },
+ };
+}
 // The shade of a port control that is part of the game picture (the search above, the clothes closet's
 // search row of browser-clothes-closet-filter.js): the picture's brightness level (43e770) as an SVG table filter
 // with the same byte transform (v>>3 + v>>2 and so on), so the control's pixels darken exactly as the

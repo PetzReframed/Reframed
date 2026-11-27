@@ -4,7 +4,7 @@ const controls = '[role="menubar"],[role="menu"],[role="dialog"],[role="alertdia
   + '[data-native-track-popup],[data-native-submenu-panel],[data-native-window-class]:not([data-petz-main-window]),'
   + 'button,input,select,textarea,a[href],[role="button"]';
 
-function runs(mask, width, height, viewWidth, viewHeight, limit) {
+function runs(mask, width, height, viewWidth, viewHeight) {
   const result = [];
   let previous = new Map();
   for (let y = 0; y < height; y++) {
@@ -22,7 +22,7 @@ function runs(mask, width, height, viewWidth, viewHeight, limit) {
         const start = Math.floor(left * viewWidth / width);
         const rect = [start, top, Math.ceil(x * viewWidth / width) - start, bottom - top];
         result.push(rect);
-        if (result.length > limit) return null;
+        if (result.length > maxRects) return null;
         current.set(key, rect);
       }
       if (region) current.set(key, region);
@@ -32,7 +32,7 @@ function runs(mask, width, height, viewWidth, viewHeight, limit) {
   return result;
 }
 
-export function desktopInputRects(pixels, width, height, viewWidth, viewHeight, elements, limit=maxRects) {
+export function desktopInputRects(pixels, width, height, viewWidth, viewHeight, elements) {
   let mask = new Uint8Array(width * height);
   for (let i = 0; i < mask.length; i++) {
     const p = i * 4;
@@ -47,7 +47,7 @@ export function desktopInputRects(pixels, width, height, viewWidth, viewHeight, 
       mask.fill(1, y * width + left, y * width + right);
   }
   for (;;) {
-    const result = runs(mask, width, height, viewWidth, viewHeight, limit);
+    const result = runs(mask, width, height, viewWidth, viewHeight);
     if (result) return result;
     // Coarsen an unusually fragmented frame without dropping small actors or controls.
     const nextWidth = Math.ceil(width / 2), nextHeight = Math.ceil(height / 2);
@@ -85,18 +85,12 @@ export function startDesktopInputRegion(workspace, view) {
       ctx.clearRect(0, 0, columns, rows);
       ctx.drawImage(stage, stageBox.left * sx, stageBox.top * sy, stageBox.width * sx, stageBox.height * sy);
       const elements = [];
-      let gearRect=null;
       for (const node of doc.querySelectorAll(controls)) {
         if (!node.getClientRects().length || view.getComputedStyle(node).visibility !== 'visible') continue;
-        const box=node.getBoundingClientRect();
-        if(node.dataset?.petzMenuToggle==='true'){
-          const x=Math.max(0,Math.floor(box.left)),y=Math.max(0,Math.floor(box.top));
-          const w=Math.min(width,Math.ceil(box.right))-x,h=Math.min(height,Math.ceil(box.bottom))-y;
-          if(w>0&&h>0)gearRect=[x,y,w,h];
-        }else elements.push(box);
+        elements.push(node.getBoundingClientRect());
       }
       const pixels = ctx.getImageData(0, 0, columns, rows).data;
-      const rects = desktopInputRects(pixels, columns, rows, width, height, elements, maxRects-Number(Boolean(gearRect)));
+      const rects = desktopInputRects(pixels, columns, rows, width, height, elements);
       if (clipsDrawing) {
         // Keep eight source pixels around moving art at every presentation scale.
         // The transparency filter still clears keyed pixels inside this margin.
@@ -109,8 +103,6 @@ export function startDesktopInputRegion(workspace, view) {
           rect[3] = Math.min(height, y + h + margin) - rect[1];
         }
       }
-      // The stationary button needs neither sampling nor the moving actors' margin.
-      if(gearRect)rects.push(gearRect);
       const body = JSON.stringify({width, height, rects});
       if (body !== lastBody) {
         const reply = await view.fetch('/__desktop/background/input', {
