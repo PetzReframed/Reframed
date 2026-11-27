@@ -101,7 +101,6 @@ export function createNativeAdoptionAdoptNow(world){
     kept[i]=1;const pet=slot(i).fieldc;
     if(nil(pet)||pet.execution.flag3e0c)continue;
     copyNativeLoadInfoBytes(descriptor,nativeLoadInfoStorage(heap.bytes(pet,0x3694,0x430)),0x430);
-    world.nativeAdoptionRehome?.naming(pet); //port addition: the naming dialog keeps a visitor's name
     if(!(yield* name(descriptor,pet.execution.field4b64,played)))continue;
     if(world.nativeAdoptionRehome&&!(yield* world.nativeAdoptionRehome.adoptTask(pet)))continue; //port addition: a visitor from another player is adopted only once the server accepts it (native-adoption-rehome.js)
     kept[i]=0;adopted=true;

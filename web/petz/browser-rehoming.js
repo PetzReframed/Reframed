@@ -62,7 +62,7 @@ export function createBrowserRehoming({container,runtime,uiConfiguration={},i18n
  const doc=()=>container.ownerDocument,node=(tag,text)=>{const e=doc().createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  const shareShown=()=>server&&!policy.hidden(BROWSER_REHOMING_CONTROLS.share),lookingAllowed=()=>server&&policy.allowed(BROWSER_REHOMING_CONTROLS.looking);
  const returnShown=()=>!policy.hidden(BROWSER_REHOMING_CONTROLS.button),lookingShown=()=>server&&!policy.hidden(BROWSER_REHOMING_CONTROLS.looking);
- const message=error=>{const code=error?.code;return code==='name'?t('rehome.error.name',{name:error.name}):['too-large','invalid','name-blocked','full','duplicate','upload-limit','visit-limit','adoption-limit','adopted','file','away','busy','visitor'].includes(code)?t('rehome.error.'+code):error?.status===404?t('rehome.error.disabled'):error?.status!==undefined||error?.message==='network'?t('rehome.error.network'):t('rehome.error.busy');};
+ const message=error=>{const code=error?.code;return ['too-large','invalid','name-blocked','full','duplicate','upload-limit','visit-limit','adoption-limit','adopted','file','away','busy','visitor'].includes(code)?t('rehome.error.'+code):error?.status===404?t('rehome.error.disabled'):error?.status!==undefined||error?.message==='network'?t('rehome.error.network'):t('rehome.error.busy');};
  const failure=code=>Object.assign(Error(code),{code});
  const shareChoice=createBrowserRehomingShareChoice(storage);
  // The name check of shared pets, here for a word before any upload (browser-rehoming-name-filter.js); the server decides.
@@ -228,7 +228,7 @@ export function createBrowserRehoming({container,runtime,uiConfiguration={},i18n
    // The server's check again, in this browser, before the game sees the file.
    try{readRehomingPet(decode(claim.pet),{breeds:new Set(breeds)});}catch{await release();throw failure('invalid');}
    let result;try{result=await live.visit(claim.pet);}catch(error){await release();throw error;}
-   if(!result?.out){await release();throw Object.assign(failure(['away','name'].includes(result?.reason)?result.reason:'busy'),{name:pet.name});}
+   if(!result?.out){await release();throw failure(result?.reason==='away'?'away':'busy');}
    startVisit(pet.id,claim.claim,result.name,live,claim.renew??30);
    if(active===p)close();notify(t('rehome.visiting',{name:result.name,time:duration()}));visit.notice=Date.now();
   });

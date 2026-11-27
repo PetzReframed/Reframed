@@ -178,13 +178,14 @@ export function createNativePetLnzLoading(actor, world) {
     if (!nil(pointer(shell.field274)) && byte(virtual("getPetLnzFlag3e14", () => state().flag3e14)) === 0) {
       index = dword(virtual("getPetLnzBreedIndex", getBreedIndex, 1));
     }
-    const seed = index < 0 ? dword(state().field3e10)
+    const visitor = index < 0 && world.nativeAdoptionRehome?.startupDescriptor?.(actor);
+    const seed = index < 0 ? dword(visitor ? info().field4c : state().field3e10)
       : dword(record(record(call("getPetLnzBreedRecords")?.[index], "breed seed record").fieldc, "breed data").field4c);
     loadAggregate(aggregate(), name, seed);
     let valid = 1;
-    if (index >= 0) {
-      const entries = record(call("getReservedAlpoInitializationIds"), "breed registry").entries;
-      if ((dword(record(entries?.[index], "breed entry").field318) >>> 0) > 0x4d3) {
+    if (index >= 0 || visitor) {
+      const descriptor = visitor || record(record(call("getReservedAlpoInitializationIds"), "breed registry").entries?.[index], "breed entry");
+      if ((dword(descriptor.field318) >>> 0) > 0x4d3) {
         valid = byte(world?.validatePetLnzClothing === undefined
           ? createNativePetLnzClothing(actor, world).rebuild(aggregate())
           : call("validatePetLnzClothing", aggregate()));
