@@ -18,6 +18,8 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /*
+            !/*/
             /desktop/
             /web/icons/
             /web/petz/browser-desktop-input-region.js
