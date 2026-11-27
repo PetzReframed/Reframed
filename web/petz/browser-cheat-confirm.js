@@ -1,3 +1,4 @@
+import {smallGameControlsMedia} from '../shared/browser-game-area.js';
 import {installClassicDialogStyle,classicMessageIcon,browserCaptionMove,browserDialogInGameArea} from '../shared/browser-classic-dialog-style.js';
 // Cheat Options' confirmation of a cheat that cannot be undone (Neglect, Delete
 // pet): a classic Yes/No message box drawn as the game's own message boxes
@@ -12,7 +13,7 @@ import {installClassicDialogStyle,classicMessageIcon,browserCaptionMove,browserD
 const phones=new WeakSet();
 function installPhoneStyle(doc){
  if(phones.has(doc))return;const sheet=new doc.defaultView.CSSStyleSheet();
- sheet.replaceSync(`@media(max-width:1055px){
+ sheet.replaceSync(`${smallGameControlsMedia(doc.defaultView)}{
  dialog[data-cheat-confirm]{box-sizing:border-box;width:480px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;font-size:16px;line-height:22px}
  dialog[data-cheat-confirm] .nd-caption{height:auto;min-height:48px;padding:12px 52px 12px 8px;font-size:16px;line-height:22px;white-space:normal;overflow-wrap:anywhere}
  dialog[data-cheat-confirm] .nd-close,dialog[data-cheat-confirm] .nd-close:hover:not(:disabled){width:44px;height:44px;background-position:18px 18px}

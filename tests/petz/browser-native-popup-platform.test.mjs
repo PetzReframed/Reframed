@@ -59,6 +59,15 @@ test('Go To keeps every original row and draws each run of separators as one lin
  for(const uiConfiguration of [{},{hidden:['menu.web','command.20048']}]){const f=trackFixture({rows:GOTO,goto:true,uiConfiguration});assert.equal(f.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0),1);
   assert.deepEqual(gotoRows(f),['11000',String(0x2b5d),String(0x2b5e),'-',String(0x2cef),'-','11003','Custom Scenes','-','11019','-','11020','11022','-','11021']);}
 });
+test('desktop Go To hides both retired websites and keeps Exit beside a single separator',()=>{
+ for(const desktopScene of [false,true]){
+  const f=trackFixture({rows:GOTO,goto:true,uiConfiguration:{desktopBuild:true,desktopScene}});
+  f.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0);
+  const rows=gotoRows(f);
+  assert.ok(!rows.includes('11020')&&!rows.includes('11022'));
+  assert.deepEqual(rows.slice(-3),[desktopScene?'11019':'Custom Scenes','-','11021']);
+ }
+});
 test('both legacy Case Web rows are disabled by default and cannot post commands',()=>{
  const f=trackFixture({rows:GOTO,goto:true});
  f.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0);

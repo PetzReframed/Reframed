@@ -71,6 +71,18 @@ function fixture(){
  return{heap,alloc,world,registry,rows,adopt,pet,room,other,client,made,canvas,records,tags,draw,show,area,caseHost:caseSprite.execution.field3430,hostOf,put,take,body:options=>ballzOf(heap,alloc,options)};
 }
 
+test('queued travel clears tags before the backdrop changes and ignores late departing draws',()=>{
+ const f=fixture(),pet=f.pet(1),body=f.body(),next=f.hostOf(3);
+ f.adopt(1,FIRST);f.tags.use({on:true});f.draw(pet,body);f.show();
+ assert.equal(f.records.at(-1).tags.length,1);
+ f.world.nativePetNameTags.sceneRequested(next);
+ assert.deepEqual(f.records.at(-1).tags,[]);
+ f.draw(pet,body);f.show();assert.deepEqual(f.records.at(-1).tags,[]);
+ f.put(next,pet);f.world.global66a820=next;
+ f.show(null);f.show();assert.deepEqual(f.records.at(-1).tags,[]);
+ f.draw(pet,body);f.show();assert.equal(f.records.at(-1).tags[0].name,FIRST);
+});
+
 test('a pet traveling between rooms gets a tag only after its first draw in the new room',()=>{
  const f=fixture(),actor=f.pet(1),body=f.body();
  f.adopt(1,FIRST);f.tags.use({on:true});f.draw(actor,body);f.show();

@@ -79,6 +79,21 @@ test("actual standalone Host constructor and initializer preserve padding and sh
   assert.equal(f.options.get("Host 's OnceOnly"), 0);
 });
 
+test("Desktop scene accepts actors and removes graphics only while it is current", async () => {
+  const {NATIVE_SPECIAL_AREA_TABLES} = await import("../../web/petz/native-special-area-construction.js");
+  const f = fixture(), desktop = f.scene(), actor = f.actor(), removed = [];
+  desktop.field0 = NATIVE_SPECIAL_AREA_TABLES.transitory;
+  f.world.removeNativeSceneActorGraphics = sprite => removed.push(sprite);
+  for (const current of [desktop, null]) {
+    f.manager.field4.fieldc = current;
+    f.api.add(desktop, actor, -1);
+    assert.equal(actor.execution.field3b58.fieldc, desktop);
+    f.api.remove(desktop, actor);
+    assert.equal(actor.execution.field3b58.fieldc, null);
+    assert.deepEqual(removed, [actor]);
+  }
+});
+
 test("dynamic add, duplicate add, removal holes and reinsertion retain native reference ownership", () => {
   const f = fixture(), host = f.scene(), a = f.actor(), b = f.actor();
   f.api.add(host, a, -1); f.api.add(host, b, -1);

@@ -27,7 +27,7 @@ installer payload.
 
 | Author-documented feature | Reframed overlap and candidate scope |
 | --- | --- |
-| More pets out simultaneously | Cheat Options selects 2 up to the deployment's cap (`PETZ_MAX_PETS_CAP`, 2–80, default 10) for the next page launch, overriding the deployment default. Existing native Case slots and paging supply admission. Both runtimes pass capacity 2→4→2 with three live pets at four and the saved roster retained, and 20 pets out under a cap of 40. |
+| More pets out simultaneously | Cheat Options selects 2 up to the deployment's cap (`PETZ_MAX_PETS_CAP`, 2–100, default 100) for the next page launch, overriding the deployment default. Existing native Case slots and paging supply admission. Both runtimes pass capacity 2→4→2 with three live pets at four and the saved roster retained, and 20 pets out under a cap of 40. |
 | Family-tree trimming | Candidate protected-copy editing only, with backups and explicit ancestry-loss semantics. No automatic cleanup is proposed. |
 | Instant mating, growth and editable age/condition | Substantial overlap: `browser-cheat-pets.js` already implements love/pregnancy controls, growth/age, needs and traits. Audit exact semantics before adding controls. |
 | Petz 5 litter-size selection | The cheat service's Make pregnant action takes a litter size of 1–4 before conception (no window control sends it; see [the Tools menu](../interface/tools-menu.md#cheat-options)). Existing pregnancies cannot be resized; the original four-owner bound is preserved. Tools > Breed makes a chosen number of kids without a pregnancy. |
@@ -68,10 +68,10 @@ author releases, not independently authenticated contents of the supplied file.
 ## Implemented additions
 
 Cheat Options exposes a browser preference for two simultaneous pets up to the
-deployment's cap (`PETZ_MAX_PETS_CAP`, default 10, at most 80: memory).
+deployment's cap (`PETZ_MAX_PETS_CAP`, default and maximum 100).
 Save pets, Close game and reload the page to apply a different capacity. Changing
 this preference preserves current owners and does not autosave or remove pets.
-`PETZ_MAX_PETS` supplies the default; a preference above a lowered cap gives the
+`PETZ_MAX_PETS` supplies the starting limit (normally 50), and a preference above a lowered cap gives the
 cap. Unavailable browser storage leaves that default active and cannot claim a
 saved preference.
 

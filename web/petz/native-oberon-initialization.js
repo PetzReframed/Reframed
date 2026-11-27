@@ -118,7 +118,8 @@ export function createNativeOberonInitialization(world){
    const count=manager.field38|0;let chosen=null;
    if(count>0){const rows=nativeOberonSceneReferences(manager.field34);for(let i=0;i<count;i++){const scene=rows[i].fieldc;if(!nil(scene)&&ansi(buffer)===ansi(scene.field32a)){chosen=nativeOberonSceneReferences(manager.field34)[i].fieldc;break;}}}
    assign(manager.field14,chosen);const result=manager.field14.fieldc;heap.releaseStackStorage(frame);
-   // Port addition (page loading indicator only): the browser application is told which scene the next timer builds.
+   // Clear departing name tags before the next timer builds the requested scene.
+   world.nativePetNameTags?.sceneRequested?.(result);
    if(world.nativeSceneRequested)world.nativeSceneRequested(result);
    return result;
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(frame);throw error;}

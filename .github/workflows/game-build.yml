@@ -102,7 +102,7 @@ jobs:
         run: python -m pip install -r tests/shared/requirements.txt
       - name: Verify desktop game separation and release publication
         if: *game_checks
-        run: python -m tools.shared.ci_unittest tests.shared.test_prepare_desktop tests.oddballz.test_desktop_payload tests.shared.test_desktop_updates tests.shared.test_publish_desktop_release tests.shared.test_macos_desktop_installer
+        run: python -m tools.shared.ci_unittest tests.shared.test_prepare_desktop tests.oddballz.test_desktop_payload tests.shared.test_desktop_updates tests.shared.test_publish_desktop_release tests.shared.test_macos_desktop_installer tests.shared.test_windows_desktop_installer
       - name: Asset-free unit gates
         if: *game_checks
         env:

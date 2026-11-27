@@ -81,13 +81,9 @@ Desktop preparation validates the version before downloading game data and passe
 Tag `v1.2.3-rc.1` produces package version `1.2.3-rc.1`. On main, run `65534` produces
 `0.0.65534` and run `65535` produces `0.1.0`.
 
-Public releases are checked without credentials. While the repository is private, testers can launch the application
-with a personal `REFRAMED_GITHUB_TOKEN` scoped to read this repository's contents. The native updater reads the
-token from its process environment and uses GitHub's release asset API. The game's web page receives no token.
-Without access to the private repository, the game remains available offline. Existing installers from before
-this feature need to be updated manually once.
+The desktop app reads the public release feed anonymously. When the feed is unavailable, the game starts normally and checks again on its next launch.
 
-A custom update server is an HTTPS directory containing `petz-update.json` or `oddballz-update.json`. Clearing the field restores `https://github.com/PetzReframed/Reframed/releases/latest/download`. A mirror can link to the original GitHub release artifact or host the correctly named package on its own origin. A signed installation still verifies the package against the public key embedded in the installed game. For manual updates, the configured directory should also provide the installer download page. GitHub credentials are used only with the built-in server. Authenticated requests go directly to the repository API and any redirected asset download uses a separate client without those credentials.
+A custom update server is an HTTPS directory containing `petz-update.json` or `oddballz-update.json`. Clearing the field restores `https://github.com/PetzReframed/Reframed/releases/latest/download`. A mirror can link to the original GitHub release artifact or host the correctly named package on its own origin. A signed installation still verifies the package against the public key embedded in the installed game. For manual updates, the configured directory should also provide the installer download page.
 
 To enable signed installation, generate and back up a Tauri updater signing key with `tauri signer generate`.
 Set the repository Actions variable `DESKTOP_UPDATER_PUBLIC_KEY` to the generated public file's content, the

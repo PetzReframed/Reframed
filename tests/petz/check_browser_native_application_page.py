@@ -65,7 +65,7 @@ def main(skip=False,worker=False,fps=None,import_pet=False,viewport_width=1200,v
     app=result['application'];assert app['phase']==2 and app['tick']>=20,app
     assert app['stack']=={'frames':0,'bytes':0} and app['display']['leases']==0,app
     assert app['messages']['timers']==0 and not app['messages']['faulted'],app
-    assert intro==['2006','2007'],intro;assert blocked; assert not errors,errors;assert not failures,failures
+    assert intro==['2006'],intro;assert blocked; assert not errors,errors;assert not failures,failures
     assert not any(url.endswith('/petz/simulation-clock.js') for url in requests),requests
     texts=page.evaluate('loadingTexts');phases=[t for t in texts if not t.startswith(('Loading ','Verifying ','Preparing game files ('))]
     phases=[text for i,text in enumerate(phases) if i==0 or text!=phases[i-1]]

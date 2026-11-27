@@ -9,11 +9,8 @@ ENV_PATH = Path(os.environ['PETZ_ENV_FILE']) if 'PETZ_ENV_FILE' in os.environ el
 ASSET_DELIVERY = ('all', 'shadow', 'rooms')
 KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_SKIP_PREGAME', 'PETZ_FRAME_INTERPOLATION', 'PETZ_FPS', 'PETZ_PIGS_BUNNIES', 'PETZ_PREVENT_OFFLINE_NEGLECT', 'PETZ_PREVENT_PUT_AWAY_NEGLECT', 'PETZ_CATS_EAT_MICE', 'PETZ_GROW_WHILE_AWAY', 'PETZ_NAME_TAGS', 'PETZ_TEST_CRASH', 'PETZ_MAX_PETS', 'PETZ_MAX_PETS_CAP', 'PETZ_MAX_HOSTS', 'PETZ_HOSTS_WITH_MANY_PETS', 'PETZ_INTRO_ALWAYS', 'PETZ_LOCAL_FILES_MAX_MB', 'PETZ_LOCAL_FILES_MAX_FILES', 'PETZ_ASSET_DELIVERY', 'PETZ_ASSET_BACKGROUND')
 FRAME_INTERPOLATION = ('pose', 'translation', 'off')
-# Most pets out (port addition): the most a deployment may allow, and the cap a deployment that sets none keeps.
-# The Case could index 1000 (pet IDs 3000..3999), but one page cannot hold that many: each pet out takes about
-# 35 MB of the game's JavaScript heap, which Edge and Chrome stop at about 4 GB, and 100 pets out stopped the game.
-MAX_PETS_LIMIT = 80
-MAX_PETS_CAP_DEFAULT = 10
+MAX_PETS_LIMIT = 100
+DEFAULT_MAX_PETS = 50
 # Most hosts at once (port addition): 1 is the original; at most one dog-slot and one cat-slot host per room.
 MAX_HOSTS_LIMIT = 2
 # Local Files (port addition): the most a player's own files (File > Local Files...) may take together, in MB (MiB),
@@ -86,8 +83,8 @@ def load_runtime_config(path=ENV_PATH, environ=None):
         if not re.fullmatch(r'[1-9][0-9]{0,3}', value) or not 2 <= int(value) <= most:
             raise ValueError(f'{key} must be an integer from 2 to {most}' + (' (PETZ_MAX_PETS_CAP)' if key == 'PETZ_MAX_PETS' else ''))
         return int(value)
-    cap = pets('PETZ_MAX_PETS_CAP', str(MAX_PETS_CAP_DEFAULT), MAX_PETS_LIMIT)
-    max_pets = pets('PETZ_MAX_PETS', '2', cap)
+    cap = pets('PETZ_MAX_PETS_CAP', str(MAX_PETS_LIMIT), MAX_PETS_LIMIT)
+    max_pets = pets('PETZ_MAX_PETS', str(min(DEFAULT_MAX_PETS, cap)), cap)
     def local_files(key, default, bounds, unit=''):
         value = values.get(key, str(default)).strip()
         if not re.fullmatch(r'[1-9][0-9]{0,4}', value) or not bounds[0] <= int(value) <= bounds[1]:

@@ -71,7 +71,9 @@ import {showcaseOptions} from './desktop-showcase-storage.js';
 import {desktopScreenSaverConfiguration,openDesktopScreenSaver} from './desktop-screen-saver.js';
 export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=null,language=null,locale='en',i18n=createBrowserI18n({locale}),introPictures=null}={}){
  const doc=root.ownerDocument,view=doc.defaultView;if(!doc||!view)throw Error('Game page requires a DOM owner.');
- uiConfiguration={...desktopScreenSaverConfiguration(uiConfiguration,view),desktopScene:view.__REFRAMED_PETZ_DESKTOP_SCENE__===true};
+ uiConfiguration={...desktopScreenSaverConfiguration(uiConfiguration,view),desktopBuild:view.__REFRAMED_DESKTOP__===true,desktopScene:view.__REFRAMED_PETZ_DESKTOP_SCENE__===true};
+ // On desktop the player decides whether to see Welcome at each launch.
+ if(uiConfiguration.desktopBuild)uiConfiguration={...uiConfiguration,introAlways:true,skipPregame:false};
  const {t}=i18n,availability=createUiAvailability(uiConfiguration);
  let optionStorage=null,optionsNoticeSaid=false;try{optionStorage=uiConfiguration.desktopSaverMode==='showcase'?showcaseOptions(view.localStorage):view.localStorage;}catch{}
  // What this browser lacks is checked at Run, before the heavy load, and a start that ends before the game begins leaves
@@ -352,7 +354,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const catsEatMiceSetting=createBrowserCatsEatMiceSetting({storage:optionStorage,fallback:uiConfiguration.catsEatMice===true}); //Cats hunt and eat mice (port setting, Behavior Options; off by default)
  const growWhileAwaySetting=createBrowserGrowWhileAwaySetting({storage:optionStorage,fallback:uiConfiguration.growWhileAway===true}); //Petz grow up while game is closed (port setting, Behavior Options; off by default; read when the game starts)
  const nameTagsSetting=createBrowserNameTagsSetting({storage:optionStorage,fallback:uiConfiguration.nameTags===true}); //Draw name tags on petz (port setting, General Options; off by default)
- const skipIntroSetting=createBrowserSkipIntroSetting({storage:optionStorage}); //Skip the intro (port setting, General Options; off by default): read by the game when it starts
+ const skipIntroSetting=createBrowserSkipIntroSetting({storage:optionStorage,fallback:uiConfiguration.desktopBuild});
  const voiceFeedbackSetting=createBrowserVoiceFeedbackSetting({storage:optionStorage}),voiceFeedbackShown=()=>voiceFeedbackSetting.enabled&&!browserVoiceFeedbackHidden(availability);
  voiceFeedbackSetting.subscribe(on=>{if(!on)voiceFeedback?.hide();});
  async function voiceController(){
@@ -392,7 +394,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  }
  function requestOptions(kind){
   if(kind==='online'){
-   if(!saving&&!importing&&['idle','playing','stopped','closed'].includes(phase)&&['menu.online','menu.online.online_options','command.61210'].every(availability.allowed))void onlineOptions.open('online');
+   if(!saving&&!importing&&['idle','playing','stopped','closed'].includes(phase)&&['menu.options','menu.options.online_options','menu.online','menu.online.online_options','command.61210'].every(availability.allowed))void onlineOptions.open('online');
    return;
   }
   if(kind==='screensaver-activate'||kind==='screensaver-options'){

@@ -246,7 +246,7 @@ test('Sound, Keybind, Debug, Cheat and Hosts Options rows use their callbacks, c
 });
 
 test('browser-added Options labels use the catalog while policy keys and command callbacks keep their identities',()=>{
- for(const [kind,id,key,english]of[['sound',61200,'sound_options','Sound Options...'],['keybind',61206,'keybind_options','Keybind Options...'],['debug',61201,'debug_options','Debug Options...'],['cheat',61202,'cheat_options','Cheat Options...'],['voice',61203,'voice_commands','Voice Commands...'],['hosts',61204,'hosts_options','Hosts Options...'],['behavior',61207,'behavior_options','Behavior Options...'],['mods',61205,'mods','Mods...']]){
+ for(const [kind,id,key,english]of[['sound',61200,'sound_options','Sound Options...'],['keybind',61206,'keybind_options','Keybind Options...'],['debug',61201,'debug_options','Debug Options...'],['cheat',61202,'cheat_options','Cheat Options...'],['voice',61203,'voice_commands','Voice Commands Options...'],['hosts',61204,'hosts_options','Hosts Options...'],['behavior',61207,'behavior_options','Behavior Options...'],['mods',61205,'mods','Mods...']]){
   const message=kind==='keybind'?'keybinds.menu':'menu.options.'+kind,translated='Changed '+kind+' & <literal> && more';let calls=0;
   const setup=(messages=null,uiConfiguration={})=>{const f=fixture(true,{...(messages?{i18n:createBrowserI18n({messages})}:{}),uiConfiguration,optionsPanels:{[kind]:()=>calls++}});f.root.children[1].fire('click');return[f,f.panel()?.children.find(n=>n.dataset.portCommand===kind+'-options')];};
   const [fallback,plain]=setup();assert.equal(plain.textContent,english);fallback.binding.dispose();
@@ -277,6 +277,29 @@ test('About Host follows the current room and policy without dispatching native 
  present=true;f.open();const row=f.panel().children[0];assert.equal(row.textContent,'About Host...');row.fire('click');assert.equal(opened,1);assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,m])=>m===0x111));
  f.open();present=false;f.panel().children[0].fire('click');assert.equal(opened,1);
  present=true;for(const key of ['menu.help.about_host','command.61310']){const hidden=fixture(false,{helpMenu,aboutHost,uiConfiguration:{hidden:[key]}});hidden.open();assert.equal(hidden.panel().children.length,0);const disabled=fixture(false,{helpMenu,aboutHost,uiConfiguration:{disabled:[key]}});disabled.open();assert.equal(disabled.panel().children[0].disabled,true);disabled.panel().children[0].fire('click');assert.equal(opened,1);}
+});
+
+test('Petz File ends with Restore, a separator and the original Exit command',async t=>{
+ const {api,handle}=await menuResourceFixture(t),f=fixture();f.binding.dispose();
+ const sent=[],platform=createBrowserApplicationMenuPlatform(api,{uiConfiguration:{desktopScreenSaver:false},playerFiles:()=>{},sendMessage:(...args)=>sent.push(args)});
+ platform.attachMenu(handle,f.root,{}, {main:true});
+ f.root.children[0].fire('click');
+ const end=f.panel().children.slice(-3);
+ assert.deepEqual(end.map(row=>row.dataset.uiCommand??row.tag),['61401','hr','20003']);
+ end[2].fire('click');
+ assert.deepEqual(sent.at(-1).slice(1),[0x111,20003,0]);
+});
+
+test('Windows Petz File separates Activate Screen Saver Now above Exit',async t=>{
+ const {api,handle}=await menuResourceFixture(t),f=fixture(),sent=[];f.binding.dispose();
+ const platform=createBrowserApplicationMenuPlatform(api,{uiConfiguration:{desktopScreenSaver:true},playerFiles:()=>{},sendMessage:(...args)=>sent.push(args)});
+ platform.attachMenu(handle,f.root,{}, {main:true});
+ f.root.children[0].fire('click');
+ const rows=f.panel().children,ids=rows.map(row=>row.dataset.uiCommand??row.tag);
+ assert.deepEqual(ids.slice(-5),['61401','hr','20001','hr','20003']);
+ assert.equal(ids.filter(id=>id==='20001').length,1);
+ rows.at(-3).fire('click');
+ assert.deepEqual(sent.at(-1).slice(1),[0x111,20001,0]);
 });
 
 test('idle File menu uses the page catalog and shows only gallery, backup and restore',()=>{
@@ -371,19 +394,43 @@ test('Report a Bug asks the page for its dialog under its stable Help policy, wi
  for(const key of ['menu.help.report_a_bug','command.61312']){const hidden=setup({hidden:[key]});hidden.open();assert.deepEqual(hidden.panel().children.map(n=>n.textContent),['Help...']);const disabled=setup({disabled:[key]});disabled.open();const item=disabled.panel().children[1];assert.equal(item.disabled,true);item.fire('click');assert.equal(calls,1);assert.ok(!disabled.sent.some(([,message])=>message===0x111));}
 });
 
-test('Online Options is a top-level command with the same availability before and during play',()=>{
- for(const idle of [false,true])for(const uiConfiguration of [{},{hidden:['menu.online']},{disabled:['command.61210']}]){
-  const f=fixture();f.binding.dispose();const calls=[],online=()=>calls.push('online'),i18n=createBrowserI18n();
-  const binding=idle?attachBrowserIdleFileMenu(f.root,{i18n,uiConfiguration,online}):
-   createBrowserApplicationMenuPlatform({menuItems:()=>[]},{i18n,uiConfiguration,sendMessage:()=>0,optionsPanels:{online}}).attachMenu({},f.root,{}, {main:true});
-  const heading=f.root.children.find(e=>e.dataset.uiControl==='menu.online');
-  if(uiConfiguration.hidden)assert.equal(heading,undefined);
-  else{
-   assert.equal(heading.textContent,'Online');assert.equal(heading.accessKey,'n');
-   heading.fire('click');const choice=f.panel().children.find(e=>e.dataset.uiControl==='menu.online.online_options');
-   assert.equal(choice.textContent,'Online Options...');assert.equal(choice.dataset.uiCommand,'61210');
-   choice.fire('click');assert.deepEqual(calls,uiConfiguration.disabled?[]:['online']);
-  }
+test('Petz orders Options and separates only the visible groups',()=>{
+ for(const desktopScreenSaver of [true,false]){
+  const f=fixture();f.binding.dispose();
+  const root={},options={},native=[['Cleanup',20011],['Screen Saver Options...',20012],['General Options...',20010]];
+  const resources={menuItems:h=>h===root?[{text:'Options',children:options,flags:0}]:native.map(([text,id])=>({text,id,flags:0}))};
+  const optionsPanels=Object.fromEntries(['hosts','sound','voice','behavior','keybind','online','cheat','debug'].map(kind=>[kind,()=>{}]));
+  const platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:{desktopScreenSaver},optionsPanels,gameSpeed:{},sendMessage:()=>0});
+  const binding=platform.attachMenu(root,f.root,{}, {main:true});
+  f.root.children[0].fire('click');
+  assert.deepEqual(f.panel().children.map(row=>row.tag==='hr'?'-':row.textContent),[
+   'General Options...','Hosts Options...','Sound Options...','Voice Commands Options...','Behavior Options...','Keybind Options...','Online Options...',
+   ...(desktopScreenSaver?['-','Screen Saver Options...']:[]),'-','Cheat Options...','Debug Options...','-','Game Speed','Cleanup']);
   binding.dispose();
+ }
+});
+
+test('Help shows Startup Screens only in the browser and collapses its separators on desktop',()=>{
+ const item=(key,label,command)=>({key,label,command,nativeCommand:command});
+ const helpMenu=validateBrowserHelpMenu({version:1,items:[item('help','Help...',20020),{separator:true},item('startup_screens','Startup Screens...',20022),{separator:true},item('about','About...',20024)]});
+ for(const desktopBuild of [false,true]){
+  const f=fixture(false,{helpMenu,uiConfiguration:{desktopBuild},onHelpMenuRequest(){}});
+  f.open();
+  assert.deepEqual(f.panel().children.map(n=>n.tag==='hr'?'-':n.textContent),desktopBuild?['Help...','-','About...']:['Help...','-','Startup Screens...','-','About...']);
+  f.binding.dispose();
+ }
+});
+
+test('Petz opens Online Options from Options before and during play and honors deployment restrictions',()=>{
+ for(const idle of [false,true])for(const uiConfiguration of [{},{hidden:['menu.online']},{hidden:['menu.options.online_options']},{disabled:['command.61210']}]){
+  const calls=[],online=()=>calls.push('online'),f=fixture(false,{uiConfiguration,optionsPanels:{online}});
+  if(idle){f.binding.dispose();f.binding=attachBrowserIdleFileMenu(f.root,{i18n:createBrowserI18n(),uiConfiguration,online});}
+  assert.equal(f.root.children.some(e=>e.dataset.uiControl==='menu.online'),false);
+  const heading=f.root.children.find(e=>e.dataset.uiControl==='menu.options');
+  heading?.fire('click');
+  const choice=f.panel()?.children.find(e=>e.dataset.uiControl==='menu.options.online_options');
+  if(uiConfiguration.hidden)assert.equal(choice,undefined);
+  else{assert.equal(choice.textContent,'Online Options...');assert.equal(choice.dataset.uiCommand,'61210');choice.fire('click');assert.deepEqual(calls,uiConfiguration.disabled?[]:['online']);}
+  f.binding.dispose();
  }
 });

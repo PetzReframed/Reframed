@@ -185,7 +185,7 @@ The adoption catalog switch takes effect on the next game load.
     and registry rows; no browser run with a real pet is recorded for
     this entry. The head ball rule (largest ball of the Head
     Balls area) has not been compared across every breed on screen.
-- **Skip the intro** (port addition, off by default), in its own Intro group
+- **Skip the intro** (on by default on desktop, off in the browser), in its own Intro group
   in the right column, between Pet autosave and Name Tags (182, 237, 170 by
   25 units; the box at 190, 247). Ticked, a start shows none of the opening
   [Intro pages](intro-pages.md): the original shows them on its First Time Run
@@ -193,7 +193,7 @@ The adoption catalog switch takes effect on the next game load.
   `PETZ_INTRO_ALWAYS` at every start; the player's choice wins over all three
   (`world.nativeIntroSkipped`, read in `native-application-initialization.js`,
   the port of `402570`), and the start goes on as a later start does. Help >
-  Startup Screens still shows them. The choice is the player's, kept under
+  Startup Screens opens them in the browser. On desktop, clear the checkbox to see Welcome at each launch. The choice is the player's, kept under
   `petz-port.skip-intro` (in backups, cleared by Reset Game); the game reads
   it when it starts, so a change applies at the next start, and Cancel puts it
   back. `menu.options.general_options.skip_intro` hides or disables the box. In
@@ -927,11 +927,11 @@ for comparison. See [wheel checks](../testing/interface-controls.md#trackbar-mou
 
 ## Online Options
 
-Open **Online > Online Options...** before Run or while playing. The Online menu uses the **N** access key. **Enable Rehome** starts checked. Its server defaults to the current site in a browser and to `https://reframed.petzonline.party` in the installed game. Enter an HTTP or HTTPS origin with no path, credentials, query, or fragment. An HTTPS game page requires HTTPS. **Reset** beside the address restores the default. Choose **OK** to save or **Cancel** to discard the edits.
+Open **Options > Online Options...** before Run or while playing. **Enable Rehome** starts checked. Its server defaults to the current site in a browser and to `https://reframed.petzonline.party` in the installed game. Enter an HTTP or HTTPS origin with no path, credentials, query, or fragment. An HTTPS game page requires HTTPS. **Reset** beside the address restores the default. Choose **OK** to save or **Cancel** to discard the edits.
 
 Desktop Petz and Oddballz also show the update server and **Check for updates automatically**, initially checked. Reset restores the packaged release endpoint. The desktop updater reads the saved choices on the next launch. Desktop Oddballz displays only the update settings.
 
-Hosts can hide or disable the menu or command using `menu.online`, `menu.online.online_options`, or `command.61210`. Petz player backups include the browser's Rehome preferences when settings are included. Desktop update preferences are stored by the installed application.
+Hosts can hide or disable the menu or command using `menu.options`, `menu.options.online_options`, or `command.61210`. Petz player backups include the browser's Rehome preferences when settings are included. Desktop update preferences are stored by the installed application.
 
 Custom-server acceptance covers disabling Rehome during play, switching away from a pool,
 resetting to a host without a local pool, and keeping claims tied to their issuing server.

@@ -212,7 +212,7 @@ jobs:
           GAME: ${{ matrix.game }}
           PLATFORM: ${{ matrix.platform }}
         run: |
-          python tools/shared/check_desktop_installer.py --game "$GAME" --platform "$PLATFORM" --target desktop/target --out dist/installers --updater-config "desktop/$GAME.conf.json"
+          python tools/shared/check_desktop_installer.py --game "$GAME" --platform "$PLATFORM" --target desktop/target --out dist/installers --updater-config "desktop/$GAME.conf.json" --check-windows-uninstall
           python -m tools.shared.desktop_updates --game "$GAME" --platform "$PLATFORM" --target desktop/target --out dist --config "desktop/$GAME.conf.json"
       - name: Keep the Windows installer for diagnosing a failed package
         if: failure() && runner.os == 'Windows'

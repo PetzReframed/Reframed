@@ -105,7 +105,7 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
         finish = answers[0];
       }
       const ready = await fetch('/__desktop_smoke/ready', {method:'POST'});
-      if (!ready.ok) throw Error('Could not arm the desktop exit check');
+      if (!ready.ok) throw Error(await ready.text() || 'Could not arm the desktop exit check');
       finish.click();
     } catch (error) {
       location.replace('/__desktop_smoke?error=' + encodeURIComponent(String(error)));

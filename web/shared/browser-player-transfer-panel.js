@@ -1,3 +1,4 @@
+import {smallGameControlsMedia} from './browser-game-area.js';
 import {installClassicDialogStyle,browserCaptionMove,browserDialogArea,browserDialogInGameArea} from './browser-classic-dialog-style.js';
 import {browserWindowGrip} from './browser-window-resize.js';
 import {startBrowserBackupDownload} from './browser-back-up-now.js';
@@ -8,7 +9,7 @@ function installTransferStyle(doc){
  // Match the small-viewport policy without changing native dialogs or desktop controls. On a small screen the window
  // scrolls when its text is taller than the screen (a phone held sideways; the choice of game, its note and the list
  // of what was left out), and the button row stays at its bottom edge, so Download is always on the screen.
- sheet.replaceSync(`@media(max-width:1055px){
+ sheet.replaceSync(`${smallGameControlsMedia(doc.defaultView)}{
  dialog[data-player-transfer] .nd-close,dialog[data-player-transfer] .nd-close:hover:not(:disabled){width:44px;height:44px;background-position:18px 18px}
  dialog[data-player-transfer] .nd-caption.nd-has-close{padding-right:52px;min-height:48px}
  dialog[data-player-transfer]{font-size:16px;line-height:22px}

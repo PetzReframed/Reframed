@@ -121,13 +121,13 @@ test('Stop pregnancy and Swap sex can each be hidden or disabled',async()=>{
 test('pet limit saves a restart-only preference without applying any native cheat',async()=>{
  const f=fixture([]),saved=[];let next=2;
  f.cheats.petLimit={snapshot:()=>({current:2,next,pending:next!==2}),set:value=>{saved.push(value);next=value;return f.cheats.petLimit.snapshot();}};
- await f.api.open('cheat');assert.equal(f.input('Maximum pets out (2–10)').value,'2');
- f.choose('Maximum pets out (2–10)','10');f.button('Save pet limit').fire('click');await settle();
- assert.deepEqual(saved,[10]);assert.deepEqual(f.calls,[]);assert.equal(f.cheats.petLimit.snapshot().current,2);assert.equal(f.input('Maximum pets out (2–10)').value,'10');f.api.dispose();
+ await f.api.open('cheat');assert.equal(f.input('Maximum pets out (2–100)').value,'2');
+ f.choose('Maximum pets out (2–100)','10');f.button('Save pet limit').fire('click');await settle();
+ assert.deepEqual(saved,[10]);assert.deepEqual(f.calls,[]);assert.equal(f.cheats.petLimit.snapshot().current,2);assert.equal(f.input('Maximum pets out (2–100)').value,'10');f.api.dispose();
 });
 // PETZ_MAX_PETS_CAP (browser-pet-limit-setting.js): the list offers 2 up to the deployment's cap and nothing above it.
 test('pet limit offers 2 up to the deployment cap, and a value above it cannot be saved',async()=>{
- for(const cap of[2,10,80]){
+ for(const cap of[2,10,100]){
   const f=fixture([]),saved=[];let next=2;
   f.cheats.petLimit={cap,snapshot:()=>({current:2,next,pending:next!==2}),set:value=>{saved.push(value);next=value;return f.cheats.petLimit.snapshot();}};
   await f.api.open('cheat');const label=`Maximum pets out (2–${cap})`,select=f.input(label);
@@ -141,15 +141,15 @@ test('pet limit offers 2 up to the deployment cap, and a value above it cannot b
 test('pet limit policy hides or disables both selection and save, including synthetic click',async()=>{
  for(const mode of ['hidden','disabled']){
   const f=fixture([],{[mode]:[key('max_pets')]});f.cheats.petLimit={snapshot:()=>({current:4,next:4,pending:false}),set:()=>assert.fail('restricted write')};await f.api.open('cheat');
-  if(mode==='hidden'){assert.equal(f.input('Maximum pets out (2–10)'),undefined);assert.equal(f.button('Save pet limit'),undefined);}
-  else{assert.equal(f.input('Maximum pets out (2–10)').disabled,true);assert.equal(f.button('Save pet limit').disabled,true);f.button('Save pet limit').fire('click');await settle();}
+  if(mode==='hidden'){assert.equal(f.input('Maximum pets out (2–100)'),undefined);assert.equal(f.button('Save pet limit'),undefined);}
+  else{assert.equal(f.input('Maximum pets out (2–100)').disabled,true);assert.equal(f.button('Save pet limit').disabled,true);f.button('Save pet limit').fire('click');await settle();}
   f.api.dispose();
  }
 });
 
 test('failed pet-limit persistence reports error without claiming a saved next limit',async()=>{
  const f=fixture([]);f.cheats.petLimit={snapshot:()=>({current:2,next:2,pending:false}),set:()=>{throw Error('quota denied');}};
- await f.api.open('cheat');f.choose('Maximum pets out (2–10)','10');f.button('Save pet limit').fire('click');await settle();
+ await f.api.open('cheat');f.choose('Maximum pets out (2–100)','10');f.button('Save pet limit').fire('click');await settle();
  const texts=[];const visit=node=>{texts.push(node.textContent??'');for(const child of node.children)visit(child);};visit(f.container);
  assert.ok(texts.includes('quota denied'));assert.ok(texts.some(text=>text.startsWith('Current game: 2. Next game: 2.')));assert.ok(texts.every(text=>!text.includes('Saved for the next game.')));assert.deepEqual(f.calls,[]);f.api.dispose();
 });

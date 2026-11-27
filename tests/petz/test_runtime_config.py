@@ -29,10 +29,10 @@ class RuntimeConfigTests(unittest.TestCase):
    return load_runtime_config(path,{} if env is None else env)
  def test_defaults_and_missing_file(self):
   with tempfile.TemporaryDirectory() as directory:
-   self.assertEqual(load_runtime_config(Path(directory)/'missing',{}),{'hidden':['menu.help.how_to_order','intro.how_to_order'],'disabled':[],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'catsEatMice':False,'growWhileAway':False,'nameTags':False,'testCrash':False,'maxPets':2,'maxPetsCap':10,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all','assetBackground':True})
+   self.assertEqual(load_runtime_config(Path(directory)/'missing',{}),{'hidden':['menu.help.how_to_order','intro.how_to_order'],'disabled':[],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'catsEatMice':False,'growWhileAway':False,'nameTags':False,'testCrash':False,'maxPets':50,'maxPetsCap':100,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all','assetBackground':True})
  def test_quotes_comments_containers_and_command_ids(self):
   config=self.load('# note\nPETZ_UI_HIDDEN="menu.web, toolbar.import_pet,menu.web" # comment\nexport PETZ_UI_DISABLED=menu.file.import_from,command.20003 # exit\nPETZ_ALLOW_PROTOTYPE=false')
-  self.assertEqual(config,{'hidden':['menu.web','toolbar.import_pet'],'disabled':['menu.file.import_from','command.20003'],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'catsEatMice':False,'growWhileAway':False,'nameTags':False,'testCrash':False,'maxPets':2,'maxPetsCap':10,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all','assetBackground':True})
+  self.assertEqual(config,{'hidden':['menu.web','toolbar.import_pet'],'disabled':['menu.file.import_from','command.20003'],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'catsEatMice':False,'growWhileAway':False,'nameTags':False,'testCrash':False,'maxPets':50,'maxPetsCap':100,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all','assetBackground':True})
  def test_player_backup_toolbar_controls(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=toolbar.back_up\nPETZ_UI_DISABLED=toolbar.restore')['hidden'],['toolbar.back_up'])
   self.assertEqual(self.load('PETZ_UI_DISABLED=toolbar.restore')['disabled'],['toolbar.restore'])
@@ -131,32 +131,31 @@ class RuntimeConfigTests(unittest.TestCase):
   self.assertEqual(self.load('')['frameInterpolation'],'pose')
   self.assertEqual(self.load('PETZ_FRAME_INTERPOLATION=Translation')['frameInterpolation'],'translation')
   self.assertEqual(self.load('PETZ_FRAME_INTERPOLATION=pose',{'PETZ_FRAME_INTERPOLATION':'off'})['frameInterpolation'],'off')
- def test_max_pets_is_an_integer_from_2_to_the_cap_defaulting_to_the_original_2(self):
-  # Without PETZ_MAX_PETS_CAP the cap is 10, so a deployment that sets nothing behaves as before.
-  self.assertEqual(self.load('')['maxPets'],2)
+ def test_max_pets_is_an_integer_from_2_to_the_cap_defaulting_to_50(self):
+  self.assertEqual(self.load('')['maxPets'],50)
   self.assertEqual(self.load('PETZ_MAX_PETS=10')['maxPets'],10)
   self.assertEqual(self.load('PETZ_MAX_PETS=4',{'PETZ_MAX_PETS':'3'})['maxPets'],3)
-  for value in ['1','11','0','02','3.5','ten','','-2']:
+  for value in ['1','101','0','02','3.5','ten','','-2']:
    with self.subTest(value=value),self.assertRaises(ValueError):self.load('PETZ_MAX_PETS='+value)
- def test_max_pets_cap_is_an_integer_from_2_to_80_defaulting_to_10(self):
-  # 80: one page cannot hold many more pets out (the game's JavaScript heap, about 35 MB a pet out).
-  self.assertEqual(self.load('')['maxPetsCap'],10)
-  for value in ('2','50','80'):self.assertEqual(self.load('PETZ_MAX_PETS_CAP='+value)['maxPetsCap'],int(value))
+ def test_max_pets_cap_is_an_integer_from_2_to_100_defaulting_to_100(self):
+  self.assertEqual(self.load('PETZ_MAX_PETS_CAP=20')['maxPets'],20)
+  self.assertEqual(self.load('')['maxPetsCap'],100)
+  for value in ('2','50','80','100'):self.assertEqual(self.load('PETZ_MAX_PETS_CAP='+value)['maxPetsCap'],int(value))
   self.assertEqual(self.load('PETZ_MAX_PETS_CAP=50',{'PETZ_MAX_PETS_CAP':'20'})['maxPetsCap'],20)
-  for value in ['1','0','81','100','1000','10000','0100','3.5','ten','','-2',' ']:
+  for value in ['1','0','101','1000','10000','0100','3.5','ten','','-2',' ']:
    with self.subTest(value=value),self.assertRaises(ValueError) as error:self.load('PETZ_MAX_PETS_CAP='+value)
-   self.assertIn('PETZ_MAX_PETS_CAP must be an integer from 2 to 80',str(error.exception))
+   self.assertIn('PETZ_MAX_PETS_CAP must be an integer from 2 to 100',str(error.exception))
  def test_a_default_above_the_cap_is_refused(self):
-  config=self.load('PETZ_MAX_PETS=80\nPETZ_MAX_PETS_CAP=80')
-  self.assertEqual((config['maxPets'],config['maxPetsCap']),(80,80))
+  config=self.load('PETZ_MAX_PETS=100\nPETZ_MAX_PETS_CAP=100')
+  self.assertEqual((config['maxPets'],config['maxPetsCap']),(100,100))
   self.assertEqual(self.load('PETZ_MAX_PETS=4\nPETZ_MAX_PETS_CAP=80')['maxPets'],4)
-  for text,env in [('PETZ_MAX_PETS=11',None),('PETZ_MAX_PETS=51\nPETZ_MAX_PETS_CAP=50',None),('PETZ_MAX_PETS=20',{'PETZ_MAX_PETS_CAP':'19'}),('PETZ_MAX_PETS_CAP=3',{'PETZ_MAX_PETS':'4'})]:
+  for text,env in [('PETZ_MAX_PETS=101',None),('PETZ_MAX_PETS=51\nPETZ_MAX_PETS_CAP=50',None),('PETZ_MAX_PETS=20',{'PETZ_MAX_PETS_CAP':'19'}),('PETZ_MAX_PETS_CAP=3',{'PETZ_MAX_PETS':'4'})]:
    with self.subTest(text=text,env=env),self.assertRaises(ValueError) as error:self.load(text,env)
    self.assertIn('(PETZ_MAX_PETS_CAP)',str(error.exception))
   # The example file's lines load as they are.
   example=(Path(__file__).resolve().parents[2]/'.env.example').read_text(encoding='utf-8')
   lines='\n'.join(line for line in example.splitlines() if line.startswith(('PETZ_MAX_PETS=','PETZ_MAX_PETS_CAP=')))
-  self.assertEqual({k:v for k,v in self.load(lines).items() if k in ('maxPets','maxPetsCap')},{'maxPets':2,'maxPetsCap':10})
+  self.assertEqual({k:v for k,v in self.load(lines).items() if k in ('maxPets','maxPetsCap')},{'maxPets':50,'maxPetsCap':100})
  def test_most_hosts_at_once_is_1_or_2_defaulting_to_the_original_1_and_many_pets_is_off(self):
   self.assertEqual({k:v for k,v in self.load('').items() if k in ('maxHosts','hostsWithManyPets')},{'maxHosts':1,'hostsWithManyPets':False})
   self.assertEqual(self.load('PETZ_MAX_HOSTS=2')['maxHosts'],2)

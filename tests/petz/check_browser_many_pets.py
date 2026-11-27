@@ -21,7 +21,7 @@ where noted):
 - Cheat Options lowers the limit to 4; after Save Petz, close and reload all adopted pets are kept (roster and files)
   and the Case has four slots.
 --measure 2,10,20,50,80 is a separate mode: it adopts the largest count (the server default and cap are then that count,
-at most 80), and for each --runtime given (worker,main: the same pets, the page reloads with the other runtime) brings
+at most 100), and for each --runtime given (worker,main: the same pets, the page reloads with the other runtime) brings
 pets out to each count in the Family Room, lets them settle and measures the update (402f30) time, the interval between
 updates, the update and frame rates, memory (native heap, the page's measured memory and its parts, the Edge processes'
 private bytes) and the machine's CPU load. After the first count Pick A Pet brings out the last of all the adopted pets
@@ -449,7 +449,7 @@ def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, ou
                         if len(current) % 5 == 0: log('out', len(current), 'native heap MB', g.native(heap)); record()
                 row = {'runtime': runtime, 'pets': len(g.out())}
                 row.update(g.measure(settle, updates, seconds)); out['rows'].append(row); record(); log(json.dumps(row))
-                if i == 0 and n == counts[0]:
+                if i == 0 and n == counts[0] and n < len(roster):
                     # Pick A Pet with every adopted pet listed: the last row, reached with the wheel, brings its pet out.
                     out['pickAPet'] = g.pick(next(p for p in reversed(roster) if p not in g.out())); record(); log('pick', out['pickAPet'])
         close(); assert not g.errors, g.errors

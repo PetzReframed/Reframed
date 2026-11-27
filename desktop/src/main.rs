@@ -111,9 +111,19 @@ fn main() {
         let mut routes = Router::new();
         if smoke {
             let ready = smoke_exit_ready.clone();
+            #[cfg(windows)]
+            let smoke_app = app.handle().clone();
             routes = routes.route("/__desktop_smoke/ready", axum::routing::post(move || async move {
+                #[cfg(windows)]
+                if game == "petz" {
+                    // Exercise the second controller while the installed game is open.
+                    if let Err(error) = screensaver::show(&smoke_app, screensaver::Mode::Settings, true).await
+                        .and_then(|window| window.close().map_err(io::Error::other)) {
+                        return (StatusCode::INTERNAL_SERVER_ERROR, format!("Screen saver WebView2 check failed: {error}"));
+                    }
+                }
                 ready.store(true, std::sync::atomic::Ordering::Release);
-                StatusCode::NO_CONTENT
+                (StatusCode::NO_CONTENT, String::new())
             }));
         }
         let routes = resources::serve(routes, app.handle(), game, &origin, smoke)?;
@@ -154,7 +164,7 @@ fn main() {
         });
         #[cfg(windows)]
         if let Some(mode) = saver {
-            screensaver::show(app.handle(), mode)?;
+            screensaver::build_window(app.handle(), mode, None, false)?;
             return Ok(());
         }
         let nav_app = app.handle().clone();

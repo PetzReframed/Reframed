@@ -80,7 +80,7 @@ def run(browser, origin, hidden_origin, runtime):
         page.get_by_role('menubar').get_by_role('menuitem', name='Options', exact=True).click()
         page.locator('[role=menubar] [role=menu]').wait_for(state='visible')
         out['optionsRows'] = page.evaluate(OPTIONS_ROWS); page.keyboard.press('Escape')
-        assert out['optionsRows'] == ['General Options...', 'Sound Options...', 'Keybind Options...', 'Voice Commands...', 'Screen Saver Options...', '-', 'Hosts Options...', 'Behavior Options...', 'Game Speed', 'Cleanup', '-', 'Cheat Options...', 'Debug Options...'], out['optionsRows']
+        assert out['optionsRows'] == ['General Options...', 'Hosts Options...', 'Sound Options...', 'Voice Commands Options...', 'Behavior Options...', 'Keybind Options...', 'Online Options...', '-', 'Cheat Options...', 'Debug Options...', '-', 'Game Speed', 'Cleanup'], out['optionsRows']
         assert page.locator('[data-ui-control="menu.options.frame_rate"],[data-port-command="frame-rate"]').count() == 0
 
         # Debug Options no longer holds the FPS select.

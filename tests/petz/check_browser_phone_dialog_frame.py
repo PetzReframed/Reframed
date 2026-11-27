@@ -69,7 +69,7 @@ CASES = [
     ('cheat-options', 'Options', 'Cheat Options...', PANEL.format('cheat'), None, None),
     ('hosts-options', 'Options', 'Hosts Options...', PANEL.format('hosts'), None, None),
     ('debug-options', 'Options', 'Debug Options...', PANEL.format('debug'), None, None),
-    ('voice-commands', 'Options', 'Voice Commands...', PANEL.format('voice'), None, None),
+    ('voice-commands', 'Options', 'Voice Commands Options...', PANEL.format('voice'), None, None),
     ('mods', 'Options', 'Mods...', PANEL.format('mods'), None, None),
     ('local-files', 'File', 'Local Files...', PANEL.format('local-files'), None, None),
     ('how-to-order', 'Help', 'How To Order...', '[data-native-dialog-id="2000"]', None, 'text=OK'),

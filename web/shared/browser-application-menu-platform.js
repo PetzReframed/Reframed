@@ -83,9 +83,13 @@ export const BROWSER_SAVE_NOW=Object.freeze({kind:'save-now',key:'menu.save_now'
 export const browserSaveNowKeys=()=>[...browserPlayerFileKeys('save'),BROWSER_SAVE_NOW.key];
 export const BROWSER_BACK_UP_NOW=Object.freeze({kind:'back-up-now',key:'menu.back_up_now'});
 export const browserBackUpNowKeys=()=>[...browserPlayerFileKeys('backup'),BROWSER_BACK_UP_NOW.key];
+const onlineKeys=['menu.online','menu.online.online_options','command.61210'];
 export function attachBrowserIdleFileMenu(container,{i18n,uiConfiguration,playerFiles,pictureGallery,online}){
- const root={},file={};
- const resources={menuItems:handle=>handle===root?[{text:'File',displayText:i18n.t('menu.file.title'),children:file,flags:0}]:[]};
+ const root={},file={},options={};
+ const policy=createUiAvailability(uiConfiguration);
+ const headers=[{text:'File',displayText:i18n.t('menu.file.title'),children:file,flags:0}];
+ if(typeof online==='function'&&![...onlineKeys,'menu.options.online_options'].some(policy.hidden))headers.push({text:'Options',displayText:i18n.t('menu.options.title'),children:options,flags:0});
+ const resources={menuItems:handle=>handle===root?headers:[]};
  const hidden=[...(uiConfiguration.hidden??[]),'menu.file.save_petz','menu.file.local_files'];
  const menus=createBrowserApplicationMenuPlatform(resources,{i18n,uiConfiguration:{...uiConfiguration,hidden},
   sendMessage:()=>0,playerFiles,optionsPanels:{pictureGallery,online}});
@@ -163,11 +167,13 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   }
   function optionsRows(parent,path,anchor){
    if(path!=='menu.options'||!optionsPanels)return;
-   for(const [kind,id,text] of [['sound',61200,'Sound Options...'],['keybind',61206,'Keybind Options...'],['debug',61201,'Debug Options...'],['cheat',61202,'Cheat Options...'],['voice',61203,'Voice Commands...'],['hosts',61204,'Hosts Options...'],['behavior',61207,'Behavior Options...'],['mods',61205,'Mods...']]){
+   for(const [kind,id,text] of [['sound',61200,'Sound Options...'],['keybind',61206,'Keybind Options...'],['debug',61201,'Debug Options...'],['cheat',61202,'Cheat Options...'],['voice',61203,'Voice Commands...'],['hosts',61204,'Hosts Options...'],['behavior',61207,'Behavior Options...'],['mods',61205,'Mods...'],['online',61210,'Online Options...']]){
     const key=menuControlKey(path,text),command='command.'+id;
-    if(typeof optionsPanels[kind]!=='function'||policy.hidden(key)||policy.hidden(command))continue;
-    const allowed=()=>policy.allowed(path)&&policy.allowed(key)&&policy.allowed(command);
-    const item=button({displayText:i18n.t(kind==='keybind'?'keybinds.menu':'menu.options.'+kind),id,flags:0},{key,allowed:allowed()});item.dataset.portCommand=kind+'-options';
+    if(kind==='online'&&(originalOrder||editorFileMenu))continue;
+    const keys=kind==='online'?[path,key,...onlineKeys]:[path,key,command];
+    if(typeof optionsPanels[kind]!=='function'||keys.some(policy.hidden))continue;
+    const allowed=()=>keys.every(policy.allowed);
+    const item=button({displayText:i18n.t(kind==='online'?'online.command':kind==='keybind'?'keybinds.menu':'menu.options.'+kind),id,flags:0},{key,allowed:allowed()});item.dataset.portCommand=kind+'-options';
     item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();optionsPanels[kind]();});parent.appendChild(item);
    }
   }
@@ -221,10 +227,10 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    if(path!=='menu.options'||originalOrder)return;
    const items=[...parent.children].filter(node=>node.dataset.uiControl),placed=new Set();
    const groups=[
-    ['general_options','sound_options','keybind_options','voice_commands'],
-    ['hosts_options','behavior_options','game_speed','cleanup'],
-    ['mods'],
-    ['cheat_options','debug_options'],
+    ['general_options','hosts_options','sound_options','voice_commands','behavior_options','keybind_options','online_options'],
+    ['screen_saver_options'],
+    ['mods','cheat_options','debug_options'],
+    ['game_speed','cleanup'],
    ].map(keys=>keys.flatMap(key=>{const row=items.find(node=>node.dataset.uiControl===path+'.'+key);if(!row)return [];placed.add(row);return [row];}));
    groups[0].push(...items.filter(row=>!placed.has(row)));
    for(const node of [...parent.children])node.remove();
@@ -256,17 +262,19 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   function open(menu,anchor,index,path){
    if(anchor.disabled||!policy.allowed(path))return;
    close(false);if(nativeMenuLoop&&!inMenuLoop){inMenuLoop=true;send(hwnd,0x211,0,0);send(hwnd,0x116,handle,0);}if(menu!==null)send(hwnd,0x117,menu,index); /*menu null: the port's Tools menu, which the window procedure does not know*/const panel=doc.createElement('div');presentBrowserMenuPanel(panel);Object.assign(panel.style,{position:'absolute',top:'22px',left:`${anchor.offsetLeft}px`,minWidth:'180px',maxWidth:'100%',maxHeight:`${Math.max(0,container.parentElement.clientHeight-48)}px`,zIndex:'10'});
+   let activateSaver=null,fileExit=null;
    function rows(parent,items,parentPath,sourceMenu){
     let pendingSeparator=false,hasRow=false;
     for(const [index,item]of(parentPath===BROWSER_IMPORT_PETZ_4_COMMAND.parent?[...items,BROWSER_IMPORT_PETZ_4_COMMAND]:items).entries()){
      if(!item.text&&item.id===0){if(hasRow)pendingSeparator=true;continue;}
      const row=state(item,parentPath),moved=localFilesUsable(parentPath)&&(item.id===BROWSER_LOCAL_FILES_COMMAND.after||Boolean(item.children)&&row.key===BROWSER_IMPORT_FROM.key); //Select Skinz... and Import From are in Local Files
      if(row.hidden||moved){if(item.id===BROWSER_LOCAL_FILES_COMMAND.after&&localFilesRow(parent,parentPath,anchor,pendingSeparator)){pendingSeparator=false;hasRow=true;}continue;}
-     if(pendingSeparator){separator(parent);pendingSeparator=false;}
+     const fileFooter=parentPath==='menu.file'&&!editorFileMenu&&!originalOrder&&(item.id===20001||item.id===20003);
+     if(pendingSeparator&&!fileFooter){separator(parent);pendingSeparator=false;}
      const link=parentPath==='menu.web'&&petzWebLinks.get(item.id);
      const b=link?button({...item,displayText:link.text},row):item===BROWSER_IMPORT_PETZ_4_COMMAND
       ?button({...item,displayText:i18n.t('menu.file.importFrom.petz4')},row)
-      :button(item,row,{menu:sourceMenu,index,parentPath});hasRow=true;
+      :button(item,row,{menu:sourceMenu,index,parentPath});
      if(item.children){b.setAttribute('aria-haspopup','menu');b.addEventListener('click',()=>{if(b.disabled||!policy.allowed(row.key))return;const children=doc.createElement('div');children.setAttribute('role','menu');Object.assign(children.style,{display:'flex',flexDirection:'column',paddingLeft:'12px'});send(hwnd,0x117,item.children,index);rows(children,resources.menuItems(item.children),row.key,item.children);b.replaceWith(children);});}
      else if(link)b.addEventListener('click',()=>{
       if(b.disabled||!allowsCommand(hwnd,item.id))return;
@@ -276,6 +284,8 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
       else win.open(link.url,'_blank','noopener,noreferrer');
      });
      else b.addEventListener('click',()=>{if(b.disabled||!allowsCommand(hwnd,item.id))return;close();anchor.focus();if(item.id===0x4e23&&exitPaused?.(hwnd)===true)return;send(hwnd,0x111,item.id,0);});
+     if(fileFooter){if(item.id===20001)activateSaver=b;else fileExit=b;continue;}
+     hasRow=true;
      parent.appendChild(b);if(item.id===BROWSER_LOCAL_FILES_COMMAND.after)localFilesRow(parent,parentPath,anchor,false);
     }
     // A File menu with no Select Skinz... of its own (the page's File menu before Run and after Close) has Local Files
@@ -286,7 +296,13 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    if(path==='menu.online'){
     const b=button({displayText:i18n.t('online.command'),id:61210,flags:0},{key:'menu.online.online_options',allowed:onlineKeys.every(policy.allowed)});
     b.addEventListener('click',()=>{if(b.disabled||!onlineKeys.every(policy.allowed))return;close();anchor.focus();optionsPanels.online();});panel.appendChild(b);
-   }else if(menu===null)toolsRows(panel,anchor);else if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path,menu);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);organizeOptions(panel,path);container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
+   }else if(menu===null)toolsRows(panel,anchor);else if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path,menu);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);organizeOptions(panel,path);
+   for(const item of [activateSaver,fileExit]){
+    if(!item)continue;
+    if(panel.children.length)separator(panel);
+    panel.appendChild(item);
+   }
+   container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
   }
   // Tools comes after Options (the resource's menu 1): before the first later menu, or last when there is none.
   let toolsPlaced=toolsText===null;
@@ -300,8 +316,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    b.addEventListener('click',()=>{if(b.disabled)return;if(item.children)open(item.children,b,index,row.key);else if(allowsCommand(hwnd,item.id))send(hwnd,0x111,item.id,0);});container.appendChild(b);bindings.push(b);
   }
   if(!toolsPlaced)toolsHeader();
-  const onlineKeys=['menu.online','menu.online.online_options','command.61210'];
-  if((main||idle)&&typeof optionsPanels?.online==='function'&&!onlineKeys.some(policy.hidden)){
+  if(originalOrder&&main&&typeof optionsPanels?.online==='function'&&!onlineKeys.some(policy.hidden)){
    const b=button({displayText:i18n.t('online.menu'),children:true,flags:0,id:0},{key:'menu.online',allowed:policy.allowed('menu.online')});b.setAttribute('aria-haspopup','menu');b.accessKey='n';
    b.addEventListener('click',()=>{if(!b.disabled)open(null,b,-1,'menu.online');});container.appendChild(b);bindings.push(b);
   }

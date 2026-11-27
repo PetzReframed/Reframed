@@ -33,7 +33,7 @@
 // the next start.
 import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
 import {browserBackupDownloadFlow} from './browser-player-transfer-panel.js';
-import {BROWSER_GAME_TOP} from './browser-game-area.js';
+import {BROWSER_GAME_TOP,smallGameControlsMedia} from './browser-game-area.js';
 export const BACKUP_REMINDER_MINUTES=Object.freeze([15,30,60,120,180,240,300,360]),BACKUP_REMINDER_DEFAULT_MINUTES=60;
 // The chosen length in minutes, kept under the game's own key (storage: a Storage, or none: kept for the visit).
 export function createBackupReminderInterval({storage=null,key}={}){
@@ -64,7 +64,7 @@ const styled=new WeakSet(),W='[data-browser-options=backup-reminder] .nd-window'
 function installStyle(doc){
  const view=doc.defaultView;if(styled.has(doc)||typeof view?.CSSStyleSheet!=='function')return;styled.add(doc);
  const sheet=new view.CSSStyleSheet();
- sheet.replaceSync(`@media(max-width:1055px){
+ sheet.replaceSync(`${smallGameControlsMedia(doc.defaultView)}{
  ${W}{font-size:16px!important;line-height:22px!important}
  ${W} .nd-caption{height:48px;line-height:48px;font-size:16px;padding-right:50px}
  ${W} .nd-close,${W} .nd-close:hover:not(:disabled){width:44px;height:44px;background-position:18px 18px}

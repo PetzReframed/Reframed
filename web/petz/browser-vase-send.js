@@ -8,7 +8,7 @@
 // The list is a classic port panel (browser-classic-dialog-style.js) over the
 // game area, marked data-browser-options so phones lay it out like the others.
 import {classicPortPanel,classicPushButton,installClassicDialogStyle} from '../shared/browser-classic-dialog-style.js';
-import {BROWSER_GAME_TOP} from '../shared/browser-game-area.js';
+import {BROWSER_GAME_TOP,smallGameControlsMedia} from '../shared/browser-game-area.js';
 
 // The list's rows: a separator between Go To's groups (home, travel, custom scenes).
 export function browserVaseSendRows(rooms){
@@ -64,4 +64,4 @@ export function createBrowserVaseSend({container,runtime,i18n,notify=()=>{}}){
 }
 // Phone layout: the rooms become touch targets (browser-mobile-layout.js reflows the panel itself).
 const styled=new WeakSet();
-function installPhoneStyle(doc){if(styled.has(doc)||typeof doc.defaultView?.CSSStyleSheet!=='function')return;const sheet=new doc.defaultView.CSSStyleSheet();sheet.replaceSync('@media (max-width:1055px){[data-vase-send] [role=listbox]{max-height:45vh!important}[data-vase-send] [role=option]{min-height:44px;line-height:44px;font-size:16px;white-space:normal}[data-vase-send] p{font-size:16px;line-height:22px}}');doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];styled.add(doc);}
+function installPhoneStyle(doc){if(styled.has(doc)||typeof doc.defaultView?.CSSStyleSheet!=='function')return;const sheet=new doc.defaultView.CSSStyleSheet();sheet.replaceSync(smallGameControlsMedia(doc.defaultView)+'{[data-vase-send] [role=listbox]{max-height:45vh!important}[data-vase-send] [role=option]{min-height:44px;line-height:44px;font-size:16px;white-space:normal}[data-vase-send] p{font-size:16px;line-height:22px}}');doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];styled.add(doc);}

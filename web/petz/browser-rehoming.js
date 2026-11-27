@@ -33,7 +33,7 @@ import {clearPetPortraitBackdrop,applyPetPortraitCoverage} from './browser-pet-p
 // The dialogs are classic port panels (browser-classic-dialog-style.js) over the
 // game area, marked data-browser-options so phones lay them out like the others.
 import {classicPortPanel,classicPushButton,installClassicDialogStyle} from '../shared/browser-classic-dialog-style.js';
-import {BROWSER_GAME_TOP} from '../shared/browser-game-area.js';
+import {BROWSER_GAME_TOP,smallGameControlsMedia} from '../shared/browser-game-area.js';
 import {createUiAvailability} from '../shared/ui-availability.js';
 import {readRehomingPet,savedPetPortraitDib,encodePetPortraitMask,decodePetPortraitMask} from './browser-rehoming-pet-file.js';
 import {createBrowserRehomingNameCheck} from './browser-rehoming-name-filter.js';
@@ -276,5 +276,5 @@ const BROWSE_WIDTH='620px';
 const LISTED_WAIT=150;
 const styled=new WeakSet();
 function installPhoneStyle(doc){if(styled.has(doc)||typeof doc.defaultView?.CSSStyleSheet!=='function')return;const sheet=new doc.defaultView.CSSStyleSheet();sheet.replaceSync('[data-rehoming] [role=option][aria-disabled=true][data-rehoming-shown=true]{outline:1px dotted #000;outline-offset:-1px}[data-rehoming-info] span:first-child,[data-rehoming-info] span:nth-child(odd){white-space:nowrap}'+
-  '@media (max-width:1055px){[data-rehoming] [role=listbox]{height:auto!important;max-height:40vh}[data-rehoming] [role=option]{min-height:44px;line-height:44px;font-size:16px;white-space:normal}[data-rehoming] p{font-size:16px;line-height:22px}[data-rehoming-browse] [role=listbox]{min-height:132px!important;max-height:none}[data-rehoming-side]{width:230px!important}[data-rehoming-top]{min-height:116px!important}[data-rehoming-info]{height:118px!important;font-size:16px;line-height:22px}}'+
+  smallGameControlsMedia(doc.defaultView)+'{[data-rehoming] [role=listbox]{height:auto!important;max-height:40vh}[data-rehoming] [role=option]{min-height:44px;line-height:44px;font-size:16px;white-space:normal}[data-rehoming] p{font-size:16px;line-height:22px}[data-rehoming-browse] [role=listbox]{min-height:132px!important;max-height:none}[data-rehoming-side]{width:230px!important}[data-rehoming-top]{min-height:116px!important}[data-rehoming-info]{height:118px!important;font-size:16px;line-height:22px}}'+
   '@media (max-width:640px){[data-rehoming-browse]{flex-direction:column}[data-rehoming-browse] [role=listbox]{min-height:132px!important;max-height:30vh!important}[data-rehoming-side]{width:auto!important}[data-rehoming-info]{height:164px!important}}');doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];styled.add(doc);}

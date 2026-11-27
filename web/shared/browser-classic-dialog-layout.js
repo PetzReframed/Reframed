@@ -1,3 +1,4 @@
+import {smallGameControlsMedia} from './browser-game-area.js';
 // Laying out an original dialog template as a classic Windows dialog: the part
 // that needs no Win32 message loop, shared by both games.
 // Petz 5's dialog platform (web/petz/browser-intro-dialog-platform.js) calls the
@@ -120,7 +121,7 @@ ${F}>.nd-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:7px 10px 10px}
 ${F} p{margin:0 0 8px}
 ${F} .nd-push,${F} .nd-push:hover:not(:disabled){height:23px;min-width:75px;padding:0 8px;margin:2px 3px 2px 0}
 ${F} .nd-pane{background:#fff;color:#000;padding:3px}
-@media(max-width:1055px){
+${smallGameControlsMedia(doc.defaultView)}{
  ${F}{box-sizing:border-box;width:480px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);font-size:16px;line-height:22px}
  ${F}>.nd-caption{height:auto;min-height:48px;padding:12px 52px 12px 8px;font-size:16px;line-height:22px;white-space:normal;overflow-wrap:anywhere}
  ${F} .nd-close,${F} .nd-close:hover:not(:disabled){width:44px;height:44px;background-position:18px 18px}

@@ -39,6 +39,46 @@
     {
       "type": "tweak",
       "message": "Restore reads less data when opening a backup, especially when it contains many small files."
+    },
+    {
+      "type": "fix",
+      "message": "Uninstalling Petz on Windows keeps saved pets, imported files, gallery pictures and settings."
+    },
+    {
+      "type": "tweak",
+      "message": "The desktop Toy Case Go To menu hides the retired www.petz.com and Petz Publisher links."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed a crash when moving pets or the Toy Case into Desktop mode."
+    },
+    {
+      "type": "fix",
+      "message": "The backup reminder and other dialogs keep their compact controls in narrow desktop windows when using a mouse."
+    },
+    {
+      "type": "tweak",
+      "message": "Exit appears last in the Petz File menu. On Windows, Activate Screen Saver Now sits directly above Exit with a separator on each side."
+    },
+    {
+      "type": "fix",
+      "message": "The Windows Petz screen saver can open while the game is running."
+    },
+    {
+      "type": "tweak",
+      "message": "You can now take up to 50 pets out at once by default. Cheat Options lets you choose up to 100 unless the site sets a lower cap. Your saved limit still applies."
+    },
+    {
+      "type": "fix",
+      "message": "Pet name tags clear when travel begins and return as each pet is drawn in the new room."
+    },
+    {
+      "type": "tweak",
+      "message": "Online Options is in the Petz Options menu alongside the other game settings."
+    },
+    {
+      "type": "tweak",
+      "message": "Petz skips the Great Gifts advertisement at startup and when revisiting Startup Screens. Desktop skips the intro by default. Clear Skip the intro in General Options to show Welcome at launch."
     }
   ]
 }

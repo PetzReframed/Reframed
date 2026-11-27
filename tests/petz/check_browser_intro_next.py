@@ -1,7 +1,7 @@
 """The Welcome page (Discord and Files buttons, Play, no Help, the smaller logo, the changelog's history) and the
 intro.next key, at real startup.
 
-Default settings: Next is enabled and opens the gift page; no Intro page shows Help; Done reads Play; the Welcome
+Default settings: Welcome is the last opening page and Play is the default; no Intro page shows Help; Done reads Play; the Welcome
 page (Intro dialog 2006) alone carries the Discord push button, in Help's place and of the other buttons' size, which
 opens the invitation in a new tab by click and by touch, and the Files button, which opens Local Files over the page
 and lists a pet and a song stored before Run, as in the game (closed again, the page goes on); the page is larger than
@@ -195,7 +195,7 @@ def run(browser,runtime,out):
  try:
   context,page,dialog,errors=welcome(browser,f'http://127.0.0.1:{server.server_port}',runtime,seed=True);row=dialog.evaluate(READ);result['default']=row
   result['typed']=typed_lines(dialog,[(c['type'],c['message']) for e in read_changelog() for c in e['changes']])
-  assert row['buttons']['Next']=={**row['buttons']['Next'],'disabled':False,'shown':True,'isDefault':True} and not row['buttons']['Play']['isDefault'],row
+  assert row['buttons']['Next']=={**row['buttons']['Next'],'disabled':True,'shown':True,'isDefault':False} and row['buttons']['Play']['isDefault'],row
   assert not row['buttons']['Help']['shown'] and row['buttons']['Help']['disabled'] and 'Done' not in row['buttons'],row
   link,play,order,box=row['link'],row['buttons']['Play']['box'],row['buttons']['How to Order']['box'],row['dialog']
   assert link and link['text']=='Discord' and link['href']==DISCORD and link['target']=='_blank' and link['rel']=='noopener noreferrer' and link['className']=='nd-push',link
@@ -221,9 +221,8 @@ def run(browser,runtime,out):
   assert len(shown)==6+len(extra) and max(gaps)-min(gaps)<=1 and abs(shown[0][0]-c[0]-(c[0]+c[2]-shown[-1][0]-shown[-1][2]))<=2,(shown,c)
   result['opened']=opens(context,page,dialog);page.screenshot(path=str(out/'welcome-default.png'))
   result['files']=files_flow(page,dialog,out,'desktop',seeded=True)
-  dialog.get_by_role('button',name='Next',exact=True).click();gift=page.locator(PAGE%2007);gift.wait_for(timeout=60000)
-  assert gift.locator('[data-intro-discord]').count()==0 and gift.locator('[data-intro-changelog]').count()==0,'only the Welcome page carries them'
-  assert not gift.get_by_role('button',name='Help',exact=True).is_visible() and gift.get_by_role('button',name='Play',exact=True).is_visible();assert not errors,errors;context.close()
+  dialog.get_by_role('button',name='Play',exact=True).click();dialog.wait_for(state='detached',timeout=60000)
+  assert page.locator(PAGE%2007).count()==0 and not errors,errors;context.close()
   # A phone: the link opens by touch.
   context,page,dialog,errors=welcome(browser,f'http://127.0.0.1:{server.server_port}',runtime,seed=True,viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
   result['phone']={}
@@ -242,7 +241,8 @@ def run(browser,runtime,out):
   result['openedByTouch']=opens(context,page,dialog,touch=True)
   result['filesByTouch']=files_flow(page,dialog,out,'phone',touch=True,seeded=True)
   dialog.get_by_role('button',name='How to Order',exact=True).tap();order,_=phone(2000,'order');order.get_by_role('button',name='OK',exact=True).tap();order.wait_for(state='detached',timeout=60000)
-  dialog.get_by_role('button',name='Next',exact=True).tap();gift,_=phone(2007,'gift');gift.get_by_role('button',name='Play',exact=True).tap();gift.wait_for(state='detached',timeout=60000)
+  dialog.get_by_role('button',name='Play',exact=True).tap();dialog.wait_for(state='detached',timeout=60000)
+  assert page.locator(PAGE%2007).count()==0
   assert not errors,errors;context.close()
   if CHOOSER:
    origin=f'http://127.0.0.1:{server.server_port}';result['gamesOpened']=games_opens(browser,origin,runtime);result['gamesOpenedByTouch']=games_opens(browser,origin,runtime,viewport={'width':390,'height':844},is_mobile=True,has_touch=True)

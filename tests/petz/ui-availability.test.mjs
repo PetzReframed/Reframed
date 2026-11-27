@@ -147,16 +147,18 @@ test('configuration accepts an absent or boolean pre-game skip and rejects other
  assert.equal((await load({hidden:[],disabled:[]})).skipPregame,undefined);
  await assert.rejects(load({hidden:[],disabled:[],skipPregame:'true'}),/pre-game skip/);
 });
-// Port keys PETZ_MAX_PETS and PETZ_MAX_PETS_CAP (browser-pet-limit-setting.js): the cap an integer 2..80 (absent: 10),
-// the default an integer 2..cap (absent: the original 2).
-test('configuration accepts an absent or 2..cap most pets out and a 2..80 cap, and rejects other values',async()=>{
+// Port keys PETZ_MAX_PETS and PETZ_MAX_PETS_CAP (browser-pet-limit-setting.js): the cap an integer 2..100 (absent: 100),
+// the default an integer 2..cap (absent: 50 or the lower cap).
+test('configuration accepts an absent or 2..cap most pets out and a 2..100 cap, and rejects other values',async()=>{
  const load=config=>loadUiConfiguration(async()=>({ok:true,json:async()=>config}));
  assert.equal((await load({hidden:[],disabled:[]})).maxPets,undefined);
- for(const maxPets of[2,4,10])assert.equal((await load({hidden:[],disabled:[],maxPets})).maxPets,maxPets);
- for(const maxPets of[1,11,'4',4.5,null])await assert.rejects(load({hidden:[],disabled:[],maxPets}),/most pets out/);
- for(const [maxPets,maxPetsCap] of[[2,2],[2,50],[50,50],[4,80],[80,80]])assert.deepEqual(await load({hidden:[],disabled:[],maxPets,maxPetsCap}),{hidden:[],disabled:[],maxPets,maxPetsCap});
- for(const [maxPets,maxPetsCap] of[[2,1],[2,81],[2,1000],[2,'50'],[2,null],[2,49.5],[51,50],[20,19]])await assert.rejects(load({hidden:[],disabled:[],maxPets,maxPetsCap}),/most pets out/,`${maxPets} ${maxPetsCap}`);
- await assert.rejects(load({hidden:[],disabled:[],maxPetsCap:81}),/most pets out/);
+ for(const maxPets of[2,4,50,100])assert.equal((await load({hidden:[],disabled:[],maxPets})).maxPets,maxPets);
+ for(const maxPets of[1,101,'4',4.5,null])await assert.rejects(load({hidden:[],disabled:[],maxPets}),/most pets out/);
+ for(const [maxPets,maxPetsCap] of[[2,2],[2,50],[50,50],[4,80],[80,80],[100,100]])assert.deepEqual(await load({hidden:[],disabled:[],maxPets,maxPetsCap}),{hidden:[],disabled:[],maxPets,maxPetsCap});
+ for(const [maxPets,maxPetsCap] of[[2,1],[2,101],[2,1000],[2,'50'],[2,null],[2,49.5],[51,50],[20,19]])await assert.rejects(load({hidden:[],disabled:[],maxPets,maxPetsCap}),/most pets out/,`${maxPets} ${maxPetsCap}`);
+ await assert.rejects(load({hidden:[],disabled:[],maxPetsCap:101}),/most pets out/);
+ assert.equal((await load({hidden:[],disabled:[],oddballzMaxCreatures:80})).oddballzMaxCreatures,80);
+ await assert.rejects(load({hidden:[],disabled:[],oddballzMaxCreatures:81}),/Oddballz creatures/);
 });
 // Port keys: Go To rows (browser-native-popup-platform.js) and the General Options FPS / TPS overlay switch.
 test('Go To website rows and the FPS / TPS overlay switch have label keys under their containers',()=>{
