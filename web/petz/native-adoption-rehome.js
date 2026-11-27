@@ -104,7 +104,8 @@ export const sendNativeVisitorHome=(world,pet)=>runNativeSynchronousTask(addGoal
 // Going home: Goal 25 in its ten goals (GoalManager +14), or already going in through the Door (State 13).
 export const nativeVisitorGoingHome=pet=>pet.stateMachine?.field4===13||pet.execution.field3d50.field14.some(token=>token.field4===25);
 
-export function createNativeAdoptionRehome(world,{policy,shared=false,visitSeconds=60,open=()=>{}}={}){
+export function createNativeAdoptionRehome(world,{policy,shared=false,playerEnabled=()=>true,visitSeconds=60,open=()=>{}}={}){
+ const sharedEnabled=()=>typeof shared==='function'?shared():shared;
  const returns=!!policy&&!policy.hidden(NATIVE_ADOPTION_REHOME_CONTROL),adopts=!!policy&&shared&&!policy.hidden(NATIVE_ADOPTION_LOOKING_CONTROL);
  if(!returns&&!adopts)return null;
  const states=new WeakMap(),frames=createNativeFilmstripFrames(world);let textures=null,visitor=null,startingVisitor=null;
@@ -113,7 +114,7 @@ export function createNativeAdoptionRehome(world,{policy,shared=false,visitSecon
  // Geometry (4ddbb0), after the four button rectangles: the Go To row's art rectangle is kept, Go To is narrowed.
  function layout(s){const st=state(s);st.full=rect(s.field3c90,s.field3c94,s.field3c98,s.field3c9c);s.field3c90=(st.full.field0+WIDTH)|0;}
  function bounds(s){const f=state(s).full;return f&&rect(f.field0,f.field4,(f.field0+WIDTH)|0,f.fieldc);}
- const enabled=()=>(returns&&policy.allowed(NATIVE_ADOPTION_REHOME_CONTROL))||(adopts&&policy.allowed(NATIVE_ADOPTION_LOOKING_CONTROL));
+ const enabled=()=>playerEnabled()&&((returns&&policy.allowed(NATIVE_ADOPTION_REHOME_CONTROL))||(adopts&&sharedEnabled()&&policy.allowed(NATIVE_ADOPTION_LOOKING_CONTROL)));
  // Sprite_Adpt input (4dd770), beside its button loop: press, then release over the button.
  function input(actor,x,y,down,up,blocked,dirty){
   tick(actor);

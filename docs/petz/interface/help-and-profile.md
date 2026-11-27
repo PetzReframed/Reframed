@@ -706,16 +706,18 @@ and the list between openings.
 ## Petz Profile
 
 Petz Profile and the Pick A Pet menu show automatic headshots against the window or menu background.
-The saved 24-bit picture retains its original pixels for compatibility with Petz 5. For display,
-Reframed makes the navy backdrop connected to the picture's edges transparent and preserves enclosed navy
-details. This also works for pictures already stored in a pet file.
+The original 24-bit picture stays in the pet file. Reframed stores a separate 1,080-byte
+foreground mask for a 108 by 80 portrait when the renderer can identify its painted pixels.
+The profile, adoption pledge and picker use that mask, including for navy fur at the outer edge.
+The mask follows the picture through player backups and Rehome. Pictures imported without a mask,
+and captures containing blended sprite attachments, treat every pixel matching the original navy
+backdrop (RGB 0, 0, 128) as transparent. This includes enclosed gaps and any fur of that exact colour.
+A bare .pet export carries the original picture alone.
 
 At the native 108 × 80 size, the Profile painter decodes directly into the canvas image and removes the
 backdrop there. This avoids two temporary RGBA buffers (69,120 bytes per paint) and a row-by-row copy.
-A smaller control crops the image after background removal so clipping does not expose an enclosed navy detail.
-The flood fill keeps indices for pixels still awaiting inspection. On a 128 × 128 navy backdrop the two queue
-allocations total 1,536 bytes, down from 65,536 bytes for a full-image list. A picture with no navy on its
-edges needs no queue. Pictures larger than 65,536 pixels use 32-bit indices.
+A smaller control crops the image after background removal. The fallback checks each pixel’s
+RGB value directly in the decoded image.
 Native canvas cropping specifies the centered source rectangle at upload. Drawing a 128 × 128 headshot
 in a 96 × 80 control saves a second 30,720-byte image and 80 temporary row views. The display copy
 fixture compares the placement and all visible RGBA rows against an adapter given a separate crop.

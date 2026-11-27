@@ -491,6 +491,7 @@ open game pages after changing these settings.
 | `PETZ_REHOMING_VISITS_PER_IP_DAY` | `20` | Visits (pets brought out) per client address in 24 hours; allowed range 1–500. Counted when the claim succeeds, whatever the visit's end. |
 | `PETZ_REHOMING_VISIT_SECONDS` | `60` | How long a visiting pet stays out before it walks back in by itself; allowed range 30–1800 seconds of game time. Sent to the page in the runtime configuration (`rehoming.visitSeconds`). |
 | `PETZ_REHOMING_NAME_FILTER` | `true` | The [name check of shared pets](#name-check-of-shared-pets); `false` turns it off. Used only with rehoming enabled. |
+| `PETZ_REHOMING_ALLOWED_ORIGINS` | empty | On a custom Rehome server, list the exact game page origins allowed to use its Rehome API, separated by commas. For players using the official web game, use `https://reframed.petzonline.party`. Each entry is an HTTP(S) origin with an optional port. An empty list keeps browser access same-origin. |
 | `PETZ_REHOMING_BLOCKED_WORDS_FILE` | empty | Optional file of your own blocked words; a relative path resolves against the code checkout. |
 | `PETZ_REHOMING_ALLOWED_WORDS_FILE` | empty | Optional file of words the built-in lists block and you accept. |
 
@@ -1380,6 +1381,8 @@ hides and never shows one of them.
 | Options > Game Speed > Normal | `menu.options.game_speed.normal` | `command.61301` |
 | Options > Game Speed > 2x | `menu.options.game_speed.2x` | `command.61302` |
 | Options > Game Speed > 3x | `menu.options.game_speed.3x` | `command.61303` |
+| Online | `menu.online` | Container |
+| Online > Online Options... | `menu.online.online_options` | `command.61210` |
 | Tools (a port menu after Options; see [the Tools menu](../petz/interface/tools-menu.md)) | `menu.tools` | Container |
 | Tools > Breed... | `menu.tools.breed` (also `menu.options.cheat_options.love`, `menu.options.cheat_options.make_pregnant`) | `command.61208` |
 | Tools > Editor... (see [the pet editor](../petz/interface/pet-editor.md)) | `menu.tools.editor` | `command.61209` |

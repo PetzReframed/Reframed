@@ -70,6 +70,10 @@ class RuntimeConfigTests(unittest.TestCase):
   keys=['menu.tools','menu.tools.breed','command.61208','menu.options.cheat_options.love','menu.options.cheat_options.make_pregnant']
   config=self.load('PETZ_UI_HIDDEN='+','.join(keys[:3])+'\nPETZ_UI_DISABLED='+','.join(keys[3:]))
   self.assertEqual((config['hidden'],config['disabled']),(keys[:3],keys[3:]))
+ def test_online_options_menu_and_command_can_be_restricted(self):
+  config=self.load('PETZ_UI_HIDDEN=menu.online\nPETZ_UI_DISABLED=menu.online.online_options,command.61210')
+  self.assertEqual(config['hidden'],['menu.online'])
+  self.assertEqual(config['disabled'],['menu.online.online_options','command.61210'])
  def test_loading_indicator_control(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=toolbar.loading_indicator')['hidden'],['toolbar.loading_indicator'])
   with self.assertRaises(ValueError):self.load('PETZ_UI_HIDDEN=toolbar.loading_spinner')

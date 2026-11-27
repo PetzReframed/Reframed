@@ -426,3 +426,7 @@ is built. Both games show the same one, `web/shared/browser-backup-reminder.js`.
 Differences from the other port panels, on purpose: it does not stop presses
 beside it, it does not take the keyboard when it opens, and it has no Close
 button in its body.
+
+Petz player backups preserve captured portrait transparency independently of settings. The optional `portraitMasks` map in `backup.json` associates a saved pet's SHA-256 content ID with its base64-encoded 1,080-byte coverage mask. Restore validates each reference and attaches the mask to the matching portrait DIB after restore is confirmed. The ZIP still contains the original native pet bytes. Older backups open without this field.
+
+A browser with unavailable portrait storage can still export or restore the native files. Without a mask, the display clears every exact navy pixel (RGB 0, 0, 128), including navy markings on the pet. A standalone `.pet` carries only its native DIB.

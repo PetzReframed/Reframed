@@ -1049,16 +1049,31 @@ export function bindOddballzMenubar(doc,t=createBrowserI18n().t,win=globalThis.w
   if(stage&&event.target===stage&&oddballzMenuOpen(bar)){event.preventDefault();event.stopPropagation();stage.focus({preventScroll:true});}
  },true);
  const resources=createOddballzMenuResources(doc),{letters}=resources;
- const platform=createBrowserApplicationMenuPlatform(resources,{i18n:{t},sendMessage:(_hwnd,message,id)=>{
+ const desktopOnline=win?.__REFRAMED_DESKTOP__===true;
+ let onlinePanel=null,onlinePolicy=null;
+ const onlineKeys=['menu.online','menu.online.online_options','command.61210'];
+ const online=desktopOnline?async()=>{if(!onlinePolicy||!onlineKeys.every(onlinePolicy.allowed))return;
+  const {createBrowserOnlineOptions}=await import('../shared/browser-online-options.js');
+  onlinePanel??=createBrowserOnlineOptions({container:doc.body,i18n:{t},desktopFetch:(...args)=>win.fetch(...args)});void onlinePanel.open('online');}:undefined;
+ const platform=createBrowserApplicationMenuPlatform(resources,{optionsPanels:{online},i18n:{t},sendMessage:(_hwnd,message,id)=>{
   if(message===0x111)resources.source(id)?.click();
   return 0;
  },gameSpeed:oddballzGameSpeedOf(doc,win)});
  installBrowserBackUpNowStyle(doc);
  const binding=platform.attachMenu(resources.root,bar,bar,{main:true,originalOrder:true});
- const tops=resources.menuItems(resources.root),headings=menuChildren(bar).slice(0,tops.length);
+ const onlineHeader=desktopOnline?menuChildren(bar).find(item=>item.dataset?.uiControl==='menu.online'):null;
+ if(onlineHeader){
+  onlineHeader.hidden=true;
+  void import('../shared/ui-availability.js').then(async({createUiAvailability,loadUiConfiguration})=>{
+   onlinePolicy=createUiAvailability(await loadUiConfiguration((...args)=>win.fetch(...args)));
+   onlineHeader.hidden=onlineKeys.some(onlinePolicy.hidden);onlineHeader.disabled=!onlineKeys.every(onlinePolicy.allowed);
+  }).catch(()=>{onlineHeader.hidden=true;});
+ }
+ const tops=resources.menuItems(resources.root),nativeHeadings=menuChildren(bar).slice(0,tops.length),headings=onlineHeader?[...nativeHeadings,onlineHeader]:nativeHeadings;
+ if(onlineHeader){letters.set('menu.online','n');letters.set('menu.online.online_options','o');}
  let current=null;
  for(const heading of headings)heading.addEventListener('click',()=>{current=heading;});
- const sync=()=>{for(const [index,heading] of headings.entries())heading.hidden=!resources.menuItems(tops[index].children).some(item=>item.text);};
+ const sync=()=>{for(const [index,heading] of nativeHeadings.entries())heading.hidden=!resources.menuItems(tops[index].children).some(item=>item.text);};
  const rowsOf=menu=>menuChildren(menu).filter(node=>node.dataset?.uiControl&&!node.disabled);
  // Oddballz's own keys on that bar, as on the original's Windows menu: Alt with a heading's underlined letter opens its
  // menu; in an open menu the up and down arrows move along its rows, left and right open the next heading's menu, and a

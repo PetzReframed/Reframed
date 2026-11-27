@@ -3,7 +3,7 @@ import {nativeUnixTime} from '../shared/browser-system-time.js';
 // Drives native 4d9d20 yielded writes across the durable browser boundary.
 // Files become visible to the native scanner only after the head transaction.
 // File times are the native signed32-bit time_t, wrapped after 2038 like time().
-export async function createBrowserNativePetPersistence({store,filesystem,now=Date.now}){
+export async function createBrowserNativePetPersistence({store,filesystem,now=Date.now,flushPortraitCoverage=null}){
  const pathKey=path=>path.replaceAll('/','\\').toLowerCase();
  const heads=new Map();
  // The filesystem owns its mounted bytes. A later save needs only the ID and original creation time.
@@ -44,6 +44,8 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
     const previousKey=source===null?key:pathKey(source),prior=heads.get(previousKey);
     const seconds=nativeUnixTime(now()),stat={ctime:prior?.ctime??seconds,mtime:seconds};let committed;
     try{
+     // A page or another tab may read the DIB as soon as this head is visible.
+     if(flushPortraitCoverage)await flushPortraitCoverage();
      if(source===null)committed=await store.commit({name,bytes:intent.bytes,stat,expectedId:prior?.id??null});
      else{
       if(!filesystem.fileExists(source))throw Error('Profile Rename source is missing.');

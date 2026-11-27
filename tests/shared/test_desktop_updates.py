@@ -43,6 +43,14 @@ class DesktopUpdates(unittest.TestCase):
                 updates.collect(game, platform, target, self.root, config)
         return public, signature
 
+    def test_publish_signing_keys_must_both_be_present_or_both_absent(self):
+        updates.validate_publish_keys('  public-key\n', True)
+        updates.validate_publish_keys('', False)
+        for public_key, private_present in [('public-key', False), ('', True), (' \n', True)]:
+            with self.subTest(public_key=public_key, private_present=private_present):
+                with self.assertRaisesRegex(ValueError, 'Configure both'):
+                    updates.validate_publish_keys(public_key, private_present)
+
     def test_signed_feeds_bind_every_target_to_its_game_and_tag(self):
         _, signature = self.collect(True)
         extras = updates.write_feeds(self.inputs, self.assets, 'v1.2.3')

@@ -91,6 +91,13 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(response.headers.get_content_type(), 'text/javascript')
                 self.assertEqual(response.read(), (WEB_ROOT / path).read_bytes())
 
+    def test_portrait_coverage_modules_are_served_to_game_startup(self):
+        for name in ('browser-pet-portrait-store', 'native-pet-portrait-coverage'):
+            path = f'petz/{name}.js'
+            with self.subTest(path=path), self.fetch('/' + path) as response:
+                self.assertEqual(response.headers.get_content_type(), 'text/javascript')
+                self.assertEqual(response.read(), (WEB_ROOT / path).read_bytes())
+
     def test_keybind_settings_module_is_served(self):
         with self.fetch('/petz/browser-keybind-settings.js') as response:
             self.assertEqual(response.status, 200)

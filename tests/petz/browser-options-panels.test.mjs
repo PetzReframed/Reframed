@@ -1,3 +1,4 @@
+import {createBrowserRehomeSetting,createBrowserOnlineOptions} from '../../web/shared/browser-online-options.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createBrowserHostSettings} from '../../web/petz/browser-host-options.js';
 import test from 'node:test';
@@ -468,4 +469,30 @@ test('Keybind Options and the Editor chooser keep one line and have a Help butto
  assert.deepEqual(last.children.map(e=>e.textContent),['Refresh','Help']);assert.deepEqual([last.style.display,help.style.marginLeft,last.dataset.windowFooter],['flex','auto','true']);assert.deepEqual([rows.at(-1),rows.at(-2).getAttribute('role')],[last,'alert']);
  assert.equal(f.button('Close'),undefined);help.fire('click');assert.deepEqual(asked.at(-1),['pet-editor',true]);await f.api.close();
  await f.api.open('debug');assert.equal(f.button('Close'),undefined);assert.equal(f.button('Help'),undefined);f.api.dispose();
+});
+
+test('Online Options persists the Rehome choice and resets each server to its game default',async()=>{
+ const {container}=dom(),rows=new Map(),storage={getItem:k=>rows.get(k),setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};
+ const options={storage,defaultServer:'https://game.example'},rehome=createBrowserRehomeSetting(options);
+ const requests=[],writes=[];let updates={server:'https://mirror.example/releases',autoUpdate:false};
+ const desktopFetch=async(path,opts)=>{assert.equal(path,'/__desktop/update-settings');assert.equal(opts.headers['X-Reframed-Update-Settings'],'1');requests.push(opts.method);
+  if(opts.method==='PUT'){updates=JSON.parse(opts.body);writes.push(updates);}return Response.json(updates);};
+ const panels=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),rehome,desktopFetch});
+ const all=()=>container.querySelectorAll('button,input'),input=label=>all().find(e=>e.getAttribute('aria-label')===label),button=label=>all().find(e=>e.textContent===label);
+ await panels.open('online');
+ assert.equal(input('Enable Rehome').checked,true);assert.equal(input('Rehome server').value,options.defaultServer);
+ input('Enable Rehome').checked=false;input('Rehome server').value='https://pool.example/';
+ const reset=all().filter(e=>e.textContent==='Reset');reset[1].fire('click');await settle();input('Check for updates automatically').checked=true;
+ button('OK').fire('click');await settle();
+ assert.deepEqual(requests,['GET','PUT']);assert.deepEqual(writes,[{server:'https://github.com/PetzReframed/Reframed/releases/latest/download',autoUpdate:true}]);
+ const reopened=createBrowserRehomeSetting(options);assert.equal(reopened.enabled,false);assert.equal(reopened.serverUrl,'https://pool.example');assert.equal(reopened.usesCustomServer,true);
+ await panels.open('online');button('Reset').fire('click');await settle();
+ input('Update server').value='https://unconfirmed.example/releases';input('Check for updates automatically').checked=false;
+ button('Cancel').fire('click');assert.equal(rehome.usesCustomServer,true);assert.equal(writes.length,1);
+ await panels.open('online');button('Reset').fire('click');await settle();button('OK').fire('click');await settle();assert.equal(rehome.serverUrl,options.defaultServer);assert.equal(rehome.usesCustomServer,false);
+ for(const invalid of ['https://user@site.example','http://site.example','https://site.example/path','https://site.example/?','https://site.example/#'])assert.throws(()=>rehome.setServerUrl(invalid));
+ const browser=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),rehome});
+ await browser.open('online');assert.equal(input('Update server'),undefined);browser.close();
+ const desktop=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),desktopFetch});
+ await desktop.open('online');assert.equal(input('Enable Rehome'),undefined);assert.ok(input('Update server'));desktop.close();
 });

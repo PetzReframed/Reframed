@@ -44,36 +44,13 @@ test('game display JavaScript SRCCOPY reads packed BGR inside each clipped row',
   assert.ok(reads.every(at=>at%stride>=6&&at%stride+3<33));
  }
 });
-test('headshot flood fill allocates only the frontier and keeps full-width indices on large pictures',()=>{
- function clear(w,h,navy){
-  const data=new Uint8ClampedArray(w*h*4);
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-   const at=(y*w+x)*4;data[at+2]=navy(x,y)?128:0;data[at+3]=255;
-  }
-  const allocations=[],U16=Uint16Array,U32=Uint32Array;
-  const watch=Type=>new Proxy(Type,{construct(target,args){
-   const array=Reflect.construct(target,args);allocations.push([array.BYTES_PER_ELEMENT,array.byteLength]);return array;
-  }});
-  try{
-   globalThis.Uint16Array=watch(U16);globalThis.Uint32Array=watch(U32);
-   clearPetPortraitBackdrop({width:w,height:h,data});
-  }finally{globalThis.Uint16Array=U16;globalThis.Uint32Array=U32;}
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-   const at=(y*w+x)*4,on=navy(x,y);
-   if(data[at+2]!== (on?128:0)||data[at+3]!== (on?0:255))assert.fail(`incorrect portrait pixel ${x},${y}`);
-  }
-  return allocations;
- }
- assert.deepEqual(clear(128,128,()=>false),[]);
- assert.deepEqual(clear(128,128,()=>true),[[2,512]]);
- // Four edge seeds feed the same open interior. Only the first starts a traversal.
- assert.deepEqual(clear(128,128,(x,y)=>(x>0&&x<127&&y>0&&y<127)||x===64||y===64),[[2,512]]);
- // One diagonal frontier grows beyond the original circular buffer.
- assert.deepEqual(clear(257,257,()=>true),[[4,1024],[4,2048]]);
- assert.deepEqual(clear(108,80,(x,y)=>x===0||x===107),[[2,512]]);
- assert.deepEqual(clear(260,260,(x,y)=>x>=257&&y>=257),[[4,1024]]);
+test('maskless headshots clear isolated exact navy and preserve neighbouring shades',()=>{
+ const data=Uint8ClampedArray.of(0,0,127,255, 0,0,128,255, 0,0,129,255, 0,1,128,255);
+ assert.equal(clearPetPortraitBackdrop({data}),true);
+ assert.deepEqual([...data],[0,0,127,255, 0,0,128,0, 0,0,129,255, 0,1,128,255]);
+ assert.equal(clearPetPortraitBackdrop({data}),false);
 });
-test('automatic Profile headshots replace the backdrop with alpha and preserve enclosed navy and the saved DIB',()=>{
+test('automatic Profile headshots clear enclosed navy and preserve the saved DIB',()=>{
  const f=setup(),hwnd={},bitmap=f.dib(5,5),raw=f.api.bitmapPixels(bitmap);
  const navy=[128,0,0],coat=[18,54,90];
  for(let y=0;y<5;y++)for(let x=0;x<5;x++){
@@ -94,10 +71,10 @@ test('automatic Profile headshots replace the backdrop with alpha and preserve e
  assert.deepEqual([x,y,image.width,image.height],[12,10,5,5]);
  const pixel=(x,y)=>Array.from(image.data.slice((y*image.width+x)*4,(y*image.width+x)*4+4));
  assert.equal(pixel(4,4)[3],0);assert.equal(pixel(0,2)[3],0);
- assert.deepEqual(pixel(2,2),[0,0,128,255]);assert.deepEqual(pixel(3,2),[90,54,18,255]);
+ assert.deepEqual(pixel(2,2),[0,0,128,0]);assert.deepEqual(pixel(3,2),[90,54,18,255]);
  assert.equal(copiedRows,0,'a full portrait is decoded directly into the displayed ImageData');
  f.api.drawPetPortrait(dc,bitmap,0,0,3,3);image=f.ctx.frames[1].image;
- assert.deepEqual([image.width,image.height],[3,3]);assert.deepEqual(pixel(1,1),[0,0,128,255]);
+ assert.deepEqual([image.width,image.height],[3,3]);assert.deepEqual(pixel(1,1),[0,0,128,0]);
  assert.deepEqual(raw,before);assert.equal(f.api.hostServices.releaseDC(hwnd,dc),1);
 });
 test('24-bit DIB owns actual output pointer and publishes bottom-up BGR rows ignoring padding',()=>{
@@ -1119,7 +1096,7 @@ test('Adoption Pledge paints a centred cropped portrait over the certificate and
  const pixel=(x,y)=>[...image.data.slice((y*5+x)*4,(y*5+x+1)*4)];
  assert.deepEqual(pixel(0,0),paper);
  assert.deepEqual(pixel(1,0),[90,54,18,255]);
- assert.deepEqual(pixel(2,1),[0,0,128,255]);
+ assert.deepEqual(pixel(2,1),paper);
  assert.deepEqual(raw,saved);f.api.hostServices.releaseDC(hwnd,dc);
 });
 
@@ -1145,5 +1122,25 @@ test('Adoption Pledge reads certificate pixels only for transparent pixels in th
  raw.set([128,0,0],19); // Extend the same connected border into view.
  assert.deepEqual(paint(),[...paper,...black,...black]);
  assert.deepEqual(reads,[[10,11,3,1]]);
+ f.api.hostServices.releaseDC(hwnd,dc);
+});
+
+test('Profile and Adoption Pledge use the same coverage for navy foreground at the photo edge',async()=>{
+ const {bindNativePetPortraitCoverage}=await import('../../web/petz/native-pet-portrait-coverage.js');
+ const f=setup(),hwnd={},bitmap=f.dib(3,1),raw=f.api.bitmapPixels(bitmap);
+ for(let p=0;p<9;p+=3)raw.set([128,0,0],p);
+ const before=raw.slice();
+ bindNativePetPortraitCoverage(bitmap,Uint8Array.of(5));
+ f.ctx.canvas={width:40,height:40};
+ const gold=[221,201,100,255];
+ f.ctx.getImageData=()=>({data:Uint8ClampedArray.from([...gold,...gold,...gold])});
+ f.api.bindWindow(hwnd,f.ctx);
+ const dc=f.api.hostServices.getDC(hwnd);
+ for(const over of [false,true]){
+  f.api.drawPetPortrait(dc,bitmap,0,0,3,1,over);
+  const {data}=f.ctx.frames.at(-1).image;
+  assert.deepEqual([...data],[0,0,128,255,...(over?gold:[0,0,128,0]),0,0,128,255]);
+ }
+ assert.deepEqual(raw,before);
  f.api.hostServices.releaseDC(hwnd,dc);
 });

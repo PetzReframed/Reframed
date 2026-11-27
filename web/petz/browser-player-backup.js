@@ -1,3 +1,5 @@
+import {savedPetPortraitDib,encodePetPortraitMask,decodePetPortraitMask} from './browser-rehoming-pet-file.js';
+import {readPetPortraitCoverage,writePetPortraitCoverage} from './browser-pet-portrait-store.js';
 import {encodeBackupArchive,backupArchiveFilename,createBackupArchiveWriter} from '../shared/browser-file-backup.js';
 import {GAME_BACKUP_FORMATS,backupExactKeys as exactKeys,openGameBackupArchive,createBackupSettingsStore,readBackupSettingsMember} from '../shared/browser-backup-core.js';
 import {browserNativePetBackupEntries} from './browser-native-pet-storage.js';
@@ -71,7 +73,7 @@ function selectedPackSkin(entries){
  const effective=createBrowserOptionCheckpoint({storage:stored,namespace:SETTINGS_NAMESPACE}).storage;
  return selectedSavedModSkin(effective,SETTINGS_NAMESPACE);
 }
-export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=null,settings=null,localFiles=null,framePictures=null,loadModLock=null,maxBytes=null,maxFiles=4096,signal=null}){
+export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=null,settings=null,localFiles=null,framePictures=null,loadModLock=null,readPortraitCoverage=readPetPortraitCoverage,maxBytes=null,maxFiles=4096,signal=null}){
  if(maxBytes!==null&&(!Number.isSafeInteger(maxBytes)||maxBytes<=0))throw Error('Saved game attachment requires a positive byte limit.');
  if(!Number.isSafeInteger(maxFiles)||maxFiles<1||maxFiles>4096)throw Error('Saved game attachment requires a valid file count limit.');
  signal?.throwIfAborted();
@@ -115,7 +117,12 @@ export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=
    mods={version:1,id:await digest(bytes),size:bytes.length};
   }
  }
- const manifest={...(mods?{mods}:{}),format:BROWSER_PLAYER_BACKUP_FORMAT,version:BROWSER_PLAYER_BACKUP_VERSION,pets:petFiles.map(f=>entry(f.directory+'\\'+f.name,f)),playscenes:sceneFiles.map(f=>entry('Resource\\Area\\'+f.name,f)),photos:photoFiles.map(f=>entry('PetzPix\\'+f.name,f)),...(uploadFiles?{uploads:uploadFiles.map(f=>entry(browserUploadBackupPath(f.folder,f.name),f))}:{}),...(local.length?{localFiles:local}:{}),...(framed.length?{framePictures:{version:framed.some(f=>f.upload)?BROWSER_PICTURE_BACKUP_UPLOADS_VERSION:BROWSER_PICTURE_BACKUP_VERSION,files:framed.map(f=>({id:f.id,path:browserPictureBackupPath(f.id),size:f.size,ctime:f.time,mtime:f.time})),...(framed.some(f=>f.upload)?{uploads:framed.filter(f=>f.upload).map(f=>({id:f.upload.id,name:f.upload.name,picture:f.id,size:f.upload.size}))}:{})}}:{}),...(settingBytes?{settings:{id:await digest(settingBytes),size:settingBytes.length,keys:settingEntries.length}}:{})};
+ const portraitMasks={};
+ for(const [id,bytes] of new Map(petFiles.map(f=>[f.id,f.bytes]))){
+  const dib=savedPetPortraitDib(bytes);if(!dib)continue;
+  const mask=await readPortraitCoverage(dib).catch(()=>null);if(mask)portraitMasks[id]=encodePetPortraitMask(mask);
+ }
+ const manifest={...(Object.keys(portraitMasks).length?{portraitMasks}:{}),...(mods?{mods}:{}),format:BROWSER_PLAYER_BACKUP_FORMAT,version:BROWSER_PLAYER_BACKUP_VERSION,pets:petFiles.map(f=>entry(f.directory+'\\'+f.name,f)),playscenes:sceneFiles.map(f=>entry('Resource\\Area\\'+f.name,f)),photos:photoFiles.map(f=>entry('PetzPix\\'+f.name,f)),...(uploadFiles?{uploads:uploadFiles.map(f=>entry(browserUploadBackupPath(f.folder,f.name),f))}:{}),...(local.length?{localFiles:local}:{}),...(framed.length?{framePictures:{version:framed.some(f=>f.upload)?BROWSER_PICTURE_BACKUP_UPLOADS_VERSION:BROWSER_PICTURE_BACKUP_VERSION,files:framed.map(f=>({id:f.id,path:browserPictureBackupPath(f.id),size:f.size,ctime:f.time,mtime:f.time})),...(framed.some(f=>f.upload)?{uploads:framed.filter(f=>f.upload).map(f=>({id:f.upload.id,name:f.upload.name,picture:f.id,size:f.upload.size}))}:{})}}:{}),...(settingBytes?{settings:{id:await digest(settingBytes),size:settingBytes.length,keys:settingEntries.length}}:{})};
  signal?.throwIfAborted();
  let parts;
  // A crash report's bounded attachment is made in one piece, under its byte limit; a backup the player keeps is a File
@@ -141,10 +148,10 @@ export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=
 // other section does.
 // A frame pictures section is checked whole like the others (browserPictureBackupEntries); its pictures are added
 // before the settings that name them, and a picture this browser already stores is kept as it is.
-export async function restoreBrowserPlayerBackup({pets,playscenes,photos,uploads=null,settings=null,localFiles=null,framePictures=null,confirmSettings=async()=>true,hasPackSkin=async()=>false,confirmFilesOnly=async()=>false,prepareMods=null,activePackRooms=async()=>[],file,beforeRestore=async()=>true}){
+export async function restoreBrowserPlayerBackup({pets,playscenes,photos,uploads=null,settings=null,localFiles=null,framePictures=null,confirmSettings=async()=>true,hasPackSkin=async()=>false,confirmFilesOnly=async()=>false,prepareMods=null,writePortraitCoverage=writePetPortraitCoverage,activePackRooms=async()=>[],file,beforeRestore=async()=>true}){
  const {manifest,members}=await openGameBackupArchive(file,MEMBER,mark=>mark===GAME_BACKUP_FORMATS.oddballz?OTHER_GAME:null);
- const withMods=Object.hasOwn(manifest??{},'mods');
- const withUploads=Object.hasOwn(manifest??{},'uploads'),withSettings=Object.hasOwn(manifest??{},'settings'),withLocal=Object.hasOwn(manifest??{},'localFiles'),withFramed=Object.hasOwn(manifest??{},'framePictures');if(!exactKeys(manifest,['format','version','pets','playscenes','photos',...(withMods?['mods']:[]),...(withUploads?['uploads']:[]),...(withLocal?['localFiles']:[]),...(withFramed?['framePictures']:[]),...(withSettings?['settings']:[])])||manifest.format!==BROWSER_PLAYER_BACKUP_FORMAT||manifest.version!==BROWSER_PLAYER_BACKUP_VERSION)throw Error('This file is not a supported player backup.');
+ const withMasks=Object.hasOwn(manifest??{},'portraitMasks'),withMods=Object.hasOwn(manifest??{},'mods');
+ const withUploads=Object.hasOwn(manifest??{},'uploads'),withSettings=Object.hasOwn(manifest??{},'settings'),withLocal=Object.hasOwn(manifest??{},'localFiles'),withFramed=Object.hasOwn(manifest??{},'framePictures');if(!exactKeys(manifest,['format','version','pets','playscenes','photos',...(withMasks?['portraitMasks']:[]),...(withMods?['mods']:[]),...(withUploads?['uploads']:[]),...(withLocal?['localFiles']:[]),...(withFramed?['framePictures']:[]),...(withSettings?['settings']:[])])||manifest.format!==BROWSER_PLAYER_BACKUP_FORMAT||manifest.version!==BROWSER_PLAYER_BACKUP_VERSION)throw Error('This file is not a supported player backup.');
  // Every member but a local file or a frame picture is small and is read now, by its content ID. Those are read and
  // checked one at a time below, and only their slices of the backup are kept.
  let modLock;
@@ -160,6 +167,16 @@ export async function restoreBrowserPlayerBackup({pets,playscenes,photos,uploads
  if(withMods)ids.set(MOD_LOCK_MEMBER,manifest.mods.id);
  for(const [member,found] of members){if(member===MOD_LOCK_MEMBER||member.startsWith('Local Files/')||member.startsWith('Frame Pictures/'))continue;const bytes=await found.read(),id=await digest(bytes);ids.set(member,id);files.set(id,bytes);bytesOf.set(member,bytes);}
  const petEntries=await browserNativePetBackupEntries(manifest.pets,files),{entries:sceneEntries,skipped:sceneSkipped}=await browserPlaysceneBackupEntries(manifest.playscenes,files),photoEntries=await browserPhotoBackupEntries(manifest.photos,files),uploadEntries=withUploads?await browserUploadBackupEntries(manifest.uploads,files):[];
+ const portraits=[];
+ if(withMasks){
+  const rows=manifest.portraitMasks,byId=new Map(petEntries.map(f=>[f.id,f]));
+  if(!rows||typeof rows!=='object'||Array.isArray(rows))throw Error('Invalid pet portrait list.');
+  for(const [id,text] of Object.entries(rows)){
+   const pet=byId.get(id),dib=pet&&savedPetPortraitDib(pet.bytes);
+   if(!dib)throw Error('Pet portrait coverage has no matching saved picture.');
+   portraits.push([dib,decodePetPortraitMask(text)]);
+  }
+ }
  if(uploadEntries.length&&!uploads)throw Error('This backup has uploaded files, which need the uploads store.');
  // A stored member is handed over as its slice of the backup with its CRC-32, checked a piece at a time; a compressed
  // one (another ZIP tool's) is inflated whole.
@@ -222,6 +239,8 @@ export async function restoreBrowserPlayerBackup({pets,playscenes,photos,uploads
  // The owner lock rechecks the effective additions after Close. Fail before
  // restoring unrelated pets if another tab selected a conflicting provider.
  const earlyLocal=incomingLocalBreeds?await localFiles.restoreFiles(localEntries):null;
+ // Native pet restoration also works in browsers which cannot persist the optional mask.
+ for(const [dib,mask] of portraits)await writePortraitCoverage(dib,mask).catch(()=>{});
  const restoredPets=await pets.restoreFiles(petEntries),restoredScenes=await playscenes.restoreFiles(sceneEntries);
  const restoredPhotos=await photos.restoreFiles(photoEntries);
  return{...(restoreSelection?{modSelection:true}:{}),pets:restoredPets,playscenes:skippedPlayscenes.length?{...restoredScenes,skipped:skippedPlayscenes}:restoredScenes,photos:restoredPhotos,...(uploads?{uploads:await uploads.restoreFiles(uploadEntries)}:{}),...(localEntries.length||localEntries.skipped?.length?{localFiles:{...(localEntries.length?earlyLocal??await localFiles.restoreFiles(localEntries):{imported:0,duplicates:0,kept:0,total:0}),...(localEntries.skipped?.length?{skipped:localEntries.skipped.map(e=>e.name)}:{})}}:{}),...(withFramed?{framePictures:await framePictures.restoreFiles(framedEntries)}:{}),...(replaceSettings?{settings:settings.restoreEntries(settingEntries)}:{})};

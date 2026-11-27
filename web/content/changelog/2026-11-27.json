@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "tweak",
+      "message": "Online Options lets you turn Rehome on or off, choose a Rehome server, and reset it. Desktop players can also choose an update server and turn automatic update checks on or off."
+    },
+    {
       "type": "fix",
       "message": "Petz name tags follow small movements more accurately when the game window is scaled."
     },
@@ -30,7 +34,7 @@
     },
     {
       "type": "fix",
-      "message": "Adoption Pledge and rehoming portraits have transparent backgrounds, including pictures sent to Discord."
+      "message": "Petz Profile, the Adoption Pledge and Rehome preserve navy fur when the portrait includes a foreground mask. Without a mask, the exact navy backdrop becomes transparent throughout the picture, including gaps between paws. Newly posted Discord portraits use the same transparency."
     },
     {
       "type": "tweak",

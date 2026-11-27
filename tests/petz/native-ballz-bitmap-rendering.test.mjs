@@ -1,5 +1,8 @@
 import {invokeNativeFramePublicationVirtual} from '../../web/petz/native-surface-virtuals.js';
 import {createNativeScriptAttachmentCore} from '../../web/petz/native-script-attachment-core.js';
+import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adoption-ball-construction.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
+import {nativePetPortraitCoverage} from '../../web/petz/native-pet-portrait-coverage.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
@@ -23,3 +26,55 @@ test('failed surface member construction frees unpublished allocation and copied
 test('origin reads coordinates before its table; overlay bottom publishes after its table capture',()=>{const f=fixture(),originalScratch=f.world.getNativeBallzBitmapStackBytes,under={execution:{}},captured={tag:'overlay'},events=[];let automatic;f.world.getNativeBallzBitmapStackBytes=(...a)=>automatic=originalScratch(...a);f.world.initializeNativeScreenSurface464790=surface=>{createNativeScreenSurface(f.world).initializeNativeScreenSurface464790(surface);const table=surface.field0;let first=true;Object.defineProperty(surface,'field0',{get(){if(first){first=false;new DataView(automatic.buffer,automatic.byteOffset).setInt32(0x174,4,true);}return table;},set(){},configurable:true});};Object.defineProperty(under.execution,'field0',{get(){new DataView(automatic.buffer,automatic.byteOffset).setInt32(0x15c,999,true);return captured;}});f.world.invokeNativeFramePublicationVirtual=function dispatch(surface,table,slot,...args){if(slot===0x20&&args[0]===-2)events.push(['origin',...args]);delete f.world.invokeNativeFramePublicationVirtual;try{return invokeNativeFramePublicationVirtual(f.world,surface,table,slot,...args);}finally{f.world.invokeNativeFramePublicationVirtual=dispatch;}};f.world.invokeNativeBitmapActorVirtual=(a,table,slot,...args)=>{if(slot===0x28)return{field0:1,field4:2,field8:3,fieldc:4};assert.equal(slot,0x74);assert.equal(table,captured);assert.equal(args[0].fieldc,4);events.push(['overlay']);};f.world.exportNativeSurfaceDib440a60=()=>123;assert.equal(f.api.render(f.actor,f.ballz,f.source,{field0:0,field4:0,field8:3,fieldc:2},{field0:2,field4:3,field8:5,fieldc:5},4,under,null),123);assert.deepEqual(events,[['origin',-2,-3],['overlay']]);});
 
 test('native Cartesian failure inside the actual drawing child releases nested automatic frames and bitmap owners',()=>{const f=fixture();f.world.getNativeBallzDrawingCartesian=()=>{throw Object.assign(Error('Cartesian'),{nativeCode:7});};assert.throws(f.run,/bitmap rendering failed/);assert.equal(f.heap.stackDiagnostics().frames,0);assert.deepEqual(f.heap.diagnostics(),f.baseline);assert.equal(f.platform.diagnostics().ownedBitmaps,0);});
+
+test('retained hoop headshot keeps indexed ink, skips holes and restores native RGB for blended frames',()=>{
+ const {world,heap,api,actor,ballz,source}=fixture();
+ world.global662cd8=world.global662cb0.subarray(40);world.global6626a8={};
+ world.getNativeBitmapDibPalette=()=>world.global662cd8;
+ world.getNativeTextureSpritePaletteEntries=()=>0;
+ const module=NATIVE_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/Gold Hoop.toy');
+ const hoop=createNativeAdoptionBallConstruction(world).construct(world.allocateNativePetConstruction(0x3c74),'hoop',module);
+ const bounds={field0:0,field4:0,field8:4,fieldc:2};
+ Object.assign(hoop.execution,{field140:0,field144:0,field148:2,field14c:1});
+ createNativeScriptAttachmentCore(world).ballAttach(actor,hoop,0,0);
+ ballz.field150=1;heap.bytes(ballz.field184,0x35cc,1)[0]=1;
+ const descriptors=new Uint8Array(24),descriptor=new DataView(descriptors.buffer);
+ descriptor.setUint16(8,1,true);descriptor.setUint16(10,2,true);
+ const sprite={field14:0,field1c:1,field18:descriptors};
+ hoop.execution.field3c24={fieldc:1,field112:0,field148:{field88:1,field84:[sprite]}};
+ for(const [mode,payload] of [[1,[1,4,0x81]],[4,[2,4,253]],[3,[0x41,90,80,70,1]]]){
+  descriptor.setUint32(20,mode,true);sprite.field8=Uint8Array.of(4+payload.length,0,0,0,...payload);
+  const snapshot=capture=>{
+   const h=api.render(actor,ballz,source,bounds,bounds,4,null,null,capture);
+   const bytes=world.globalLock(h).slice(),mask=nativePetPortraitCoverage(h);world.globalUnlock(h);world.globalFree(h);
+   return {bytes,mask};
+  };
+  const original=snapshot(false),captured=snapshot(true);
+  assert.deepEqual(captured.bytes,original.bytes);
+  if(mode===3){
+   assert.equal(captured.mask,null);
+   assert.deepEqual([...captured.bytes.subarray(52,55)],[40,48,55]);
+  }else{
+   assert.deepEqual(captured.mask,Uint8Array.of(1));
+   assert.deepEqual([...captured.bytes.subarray(52,58)],[16,32,48,16,32,48]);
+  }
+ }
+});
+
+test('captured and original XBallz snapshots export identical bytes from an offset crop',async()=>{
+ const {nativePetPortraitCoverage}=await import('../../web/petz/native-pet-portrait-coverage.js');
+ const {world,api,actor,ballz,source}=fixture();
+ world.global662cd8=world.global662cb0.subarray(40);
+ const src={field0:0,field4:0,field8:3,fieldc:2},dst={field0:2,field4:3,field8:5,fieldc:5};
+ const snapshot=capture=>api.render(actor,ballz,source,src,dst,4,null,null,capture);
+ const original=snapshot(false),captured=snapshot(true);
+ try{
+  const saved=world.globalLock(original).slice();world.globalUnlock(original);
+  const actual=world.globalLock(captured).slice();world.globalUnlock(captured);
+  assert.deepEqual(actual,saved);
+  assert.deepEqual(nativePetPortraitCoverage(captured),Uint8Array.of(0));
+  assert.equal(nativePetPortraitCoverage(original),null);
+ }finally{
+  world.globalFree(original);world.globalFree(captured);
+ }
+});

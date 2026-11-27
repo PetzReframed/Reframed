@@ -370,3 +370,20 @@ test('Report a Bug asks the page for its dialog under its stable Help policy, wi
  assert.equal(row.dataset.uiControl,'menu.help.report_a_bug');assert.equal(row.dataset.uiCommand,'61312');row.fire('click');assert.equal(calls,1);assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,message])=>message===0x111));
  for(const key of ['menu.help.report_a_bug','command.61312']){const hidden=setup({hidden:[key]});hidden.open();assert.deepEqual(hidden.panel().children.map(n=>n.textContent),['Help...']);const disabled=setup({disabled:[key]});disabled.open();const item=disabled.panel().children[1];assert.equal(item.disabled,true);item.fire('click');assert.equal(calls,1);assert.ok(!disabled.sent.some(([,message])=>message===0x111));}
 });
+
+test('Online Options is a top-level command with the same availability before and during play',()=>{
+ for(const idle of [false,true])for(const uiConfiguration of [{},{hidden:['menu.online']},{disabled:['command.61210']}]){
+  const f=fixture();f.binding.dispose();const calls=[],online=()=>calls.push('online'),i18n=createBrowserI18n();
+  const binding=idle?attachBrowserIdleFileMenu(f.root,{i18n,uiConfiguration,online}):
+   createBrowserApplicationMenuPlatform({menuItems:()=>[]},{i18n,uiConfiguration,sendMessage:()=>0,optionsPanels:{online}}).attachMenu({},f.root,{}, {main:true});
+  const heading=f.root.children.find(e=>e.dataset.uiControl==='menu.online');
+  if(uiConfiguration.hidden)assert.equal(heading,undefined);
+  else{
+   assert.equal(heading.textContent,'Online');assert.equal(heading.accessKey,'n');
+   heading.fire('click');const choice=f.panel().children.find(e=>e.dataset.uiControl==='menu.online.online_options');
+   assert.equal(choice.textContent,'Online Options...');assert.equal(choice.dataset.uiCommand,'61210');
+   choice.fire('click');assert.deepEqual(calls,uiConfiguration.disabled?[]:['online']);
+  }
+  binding.dispose();
+ }
+});

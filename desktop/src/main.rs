@@ -1,9 +1,13 @@
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 mod updates;
+mod update_settings;
 mod resources;
+mod rehoming;
 mod voice;
 #[cfg(windows)]
 mod background;
+#[cfg(any(not(windows), test))]
+mod desktop_fullscreen;
 #[cfg(windows)]
 mod screensaver;
 
@@ -26,7 +30,8 @@ fn server_headers(response: &mut Response, path: &str) {
     headers.insert("cross-origin-embedder-policy", HeaderValue::from_static("require-corp"));
     headers.insert("cross-origin-resource-policy", HeaderValue::from_static("same-origin"));
     headers.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
-    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    let private = path.starts_with("/api/rehoming/") || path == "/__desktop/rehoming/origin";
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(if private { "no-store" } else { "no-cache" }));
     let content_type = match path {
         "/api/health" | "/api/runtime-config" | "/api/native-help" |
         "/api/voice-engine" | "/api/voice-vocabulary" | "/api/rehoming/pets" => "application/json",
@@ -80,8 +85,19 @@ fn main() {
         let authority = listener.local_addr()?.to_string();
         let origin = format!("http://{authority}");
         let redirect = move || async move { Redirect::temporary(entry) };
-        let routes = Router::new();
+        let smoke_exit_ready = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let mut routes = Router::new();
+        if smoke {
+            let ready = smoke_exit_ready.clone();
+            routes = routes.route("/__desktop_smoke/ready", axum::routing::post(move || async move {
+                ready.store(true, std::sync::atomic::Ordering::Release);
+                StatusCode::NO_CONTENT
+            }));
+        }
         let routes = resources::serve(routes, app.handle(), game, &origin, smoke)?;
+        let update_path = app.path().app_config_dir()?.join("update-settings.json");
+        let routes = if smoke { routes } else { update_settings::serve(routes, update_path.clone(), &origin) };
+        let routes = if game == "petz" && !smoke { rehoming::serve(routes, &origin) } else { routes };
         let routes = if game == "petz" {
             voice::serve(routes, &root, app.path().app_cache_dir()?.join("voice-packages"), &origin)?
         } else { routes };
@@ -120,6 +136,8 @@ fn main() {
             return Ok(());
         }
         let nav_app = app.handle().clone();
+        #[cfg(not(windows))]
+        let previous_fullscreen = std::sync::Mutex::new(None);
         let url = origin.parse()?;
         let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
             .title(app.config().product_name.as_deref().unwrap_or("Reframed"))
@@ -140,8 +158,12 @@ fn main() {
                 if url.scheme() != "http" || url.host_str() != Some("127.0.0.1") || url.port() != Some(port) {
                     return false;
                 }
-                if !smoke && url.path() == "/__desktop/close" {
-                    nav_app.exit(0);
+                if url.path() == "/__desktop/close" {
+                    // The installer recognizes 73 only after the checks and the real File > Exit.
+                    let code = if !smoke { 0 }
+                        else if smoke_exit_ready.load(std::sync::atomic::Ordering::Acquire) { 73 }
+                        else { 1 };
+                    nav_app.exit(code);
                     return false;
                 }
                 if game == "petz" && matches!(url.path(), "/__desktop/background/enter" | "/__desktop/background/leave") {
@@ -150,7 +172,10 @@ fn main() {
                         #[cfg(windows)]
                         let result = background::set(&window, active);
                         #[cfg(not(windows))]
-                        let result = window.set_fullscreen(active);
+                        let result = desktop_fullscreen::transition(
+                            &mut previous_fullscreen.lock().unwrap_or_else(|e| e.into_inner()),
+                            active, || window.is_fullscreen(), |value| window.set_fullscreen(value),
+                        );
                         if let Err(error) = result {
                             eprintln!("Desktop scene window: {error}");
                         }
@@ -160,9 +185,8 @@ fn main() {
                 #[cfg(windows)]
                 if !smoke && game == "petz" && screensaver::menu(nav_app.clone(), url.path()) { return false; }
                 if smoke && url.path() == "/__desktop_smoke" {
-                    let success = url.query() == Some("pass");
-                    if !success { eprintln!("Packaged game smoke check failed: {}", url.query().unwrap_or_default()); }
-                    nav_app.exit(if success { 0 } else { 1 });
+                    eprintln!("Packaged game smoke check failed: {}", url.query().unwrap_or_default());
+                    nav_app.exit(1);
                     return false;
                 }
                 true
@@ -207,7 +231,7 @@ fn main() {
             });
         }
         if !smoke {
-            updates::start(app.handle().clone(), game, label, server);
+            updates::start(app.handle().clone(), game, label, server, update_path);
         }
         Ok(())
     }).run(tauri::generate_context!()).expect("Unable to start game");

@@ -224,6 +224,12 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             return (super().is_voice_worker_response() or
                     bool(releases and releases.voice_worker(urlsplit(self.path).path)))
 
+        def is_rehome_network_worker_response(self):
+            selected = releases.resolve(self.path) if releases else None
+            return (super().is_rehome_network_worker_response() or
+                    bool(selected and selected[1] == 'browser-rehome-network-worker.js'
+                         and selected[1] not in selected[0].entries.values()))
+
         def send_file(self, path, content_type):
             route = urlsplit(self.path).path
             # A bundle file or a kept voice file: served from the startup check of its representations.

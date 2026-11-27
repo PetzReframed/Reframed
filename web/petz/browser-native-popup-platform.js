@@ -26,7 +26,7 @@ import {createBrowserNativePopupLook} from './browser-native-popup-look.js';
 // WinMenu::EndMenu 407ee0 ends with SendMessageA(owner,WM_COMMAND row) or (861,
 // 84a50000) and returns, so nothing follows it: sendFinalMessage (default
 // sendMessage) may let a dialog owner finish that message after a modal step.
-export function createBrowserNativePopupPlatform(world,{resources,container,uiConfiguration={},sendMessage,sendFinalMessage=sendMessage,readBitmap=null,menuWindow=null,observePress=null}={}){
+export function createBrowserNativePopupPlatform(world,{resources,container,uiConfiguration={},sendMessage,sendFinalMessage=sendMessage,readBitmap=null,readPetPortraitCoverage=()=>null,menuWindow=null,observePress=null}={}){
  if(!resources?.menuItems||!container?.ownerDocument||typeof sendMessage!=='function')throw Error('Browser native popup requires owned menus, container, and synchronous window dispatch.');
  const doc=container.ownerDocument,policy=createUiAvailability(uiConfiguration);let active=null;
  // WinMenu 658868 +14 holds bitmap 507 (the runaway stamp) loaded by its constructor 406740.
@@ -36,7 +36,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
  // https://learn.microsoft.com/en-us/windows/win32/menurc/wm-menuselect
  const highlighted=(element,index,mouse)=>{const entry=active;if(!entry?.track||entry.closing)return;const r=look.state(element)?.rows[index],m=r&&r.kind!=='separator'?entry.meta.get(r.el):null;if(!m)return;
   const flags=0x80|(mouse?0x8000:0)|(m.row.state&0xb)|(m.row.type&0x104)|(m.row.children?0x10:0);send(entry.hwnd,0x11f,((flags&0xffff)<<16)|((m.row.children?m.index:m.row.id)&0xffff),entry.handles.get(element));};
- const look=createBrowserNativePopupLook({doc,readBitmap,runawayBitmap:()=>world.global658868?.field14??null,selected:highlighted});
+ const look=createBrowserNativePopupLook({doc,readBitmap,readPetPortraitCoverage,pendingPetPortraitCoverage:world.pendingPetPortraitCoverage,runawayBitmap:()=>world.global658868?.field14??null,selected:highlighted});
  // The open TrackPopupMenu windows (#32768: no text, no parent, the game's thread), innermost first as their Z order
  // is; menuWindow.bind(rect) gives each a window handle while EnumWindows looks at it.
  function menuWindows(){const entry=active;if(!entry?.track||entry.closing||!menuWindow)return[];releaseMenuWindows(entry);const panels=[];for(let level=entry.panel;level;level=look.state(level)?.sub)panels.unshift(level);

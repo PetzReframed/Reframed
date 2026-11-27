@@ -83,13 +83,13 @@ export const BROWSER_SAVE_NOW=Object.freeze({kind:'save-now',key:'menu.save_now'
 export const browserSaveNowKeys=()=>[...browserPlayerFileKeys('save'),BROWSER_SAVE_NOW.key];
 export const BROWSER_BACK_UP_NOW=Object.freeze({kind:'back-up-now',key:'menu.back_up_now'});
 export const browserBackUpNowKeys=()=>[...browserPlayerFileKeys('backup'),BROWSER_BACK_UP_NOW.key];
-export function attachBrowserIdleFileMenu(container,{i18n,uiConfiguration,playerFiles,pictureGallery}){
+export function attachBrowserIdleFileMenu(container,{i18n,uiConfiguration,playerFiles,pictureGallery,online}){
  const root={},file={};
  const resources={menuItems:handle=>handle===root?[{text:'File',displayText:i18n.t('menu.file.title'),children:file,flags:0}]:[]};
  const hidden=[...(uiConfiguration.hidden??[]),'menu.file.save_petz','menu.file.local_files'];
  const menus=createBrowserApplicationMenuPlatform(resources,{i18n,uiConfiguration:{...uiConfiguration,hidden},
-  sendMessage:()=>0,playerFiles,optionsPanels:{pictureGallery}});
- return menus.attachMenu(root,container,root);
+  sendMessage:()=>0,playerFiles,optionsPanels:{pictureGallery,online}});
+ return menus.attachMenu(root,container,root,{idle:true});
 }
 const nativeMenuLabels=[
  ['0','menu',null,'&File','popup.0'],['1','menu',null,'&Options','popup.1'],['3','menu',null,'&Help','popup.3'],
@@ -115,7 +115,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   visit(handle,'menu',true);for(const item of helpMenu?.items??[])if(item.command===id&&!policy.allowed('menu.help.'+item.key))allowed=false;return allowed;
  }
  // originalOrder (Oddballz's bar): the Options menu keeps its resource's rows and separators as they are (no organizeOptions).
- function attachMenu(handle,container,hwnd,{nativeMenuLoop=false,editorFileMenu=false,main=false,originalOrder=false}={}){
+ function attachMenu(handle,container,hwnd,{nativeMenuLoop=false,editorFileMenu=false,main=false,idle=false,originalOrder=false}={}){
   const doc=container.ownerDocument,bindings=[],panels=new Set(),headers=[];
   // Resolve visible header text before taking ownership or changing the DOM;
   // a catalog failure must not leave a partially attached menu behind.
@@ -283,7 +283,10 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     if(!items.some(item=>item.id===BROWSER_LOCAL_FILES_COMMAND.after))localFilesRow(parent,parentPath,anchor,false);
     importRow(parent,parentPath,anchor);
    }
-   if(menu===null)toolsRows(panel,anchor);else if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path,menu);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);organizeOptions(panel,path);container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
+   if(path==='menu.online'){
+    const b=button({displayText:i18n.t('online.command'),id:61210,flags:0},{key:'menu.online.online_options',allowed:onlineKeys.every(policy.allowed)});
+    b.addEventListener('click',()=>{if(b.disabled||!onlineKeys.every(policy.allowed))return;close();anchor.focus();optionsPanels.online();});panel.appendChild(b);
+   }else if(menu===null)toolsRows(panel,anchor);else if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path,menu);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);organizeOptions(panel,path);container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
   }
   // Tools comes after Options (the resource's menu 1): before the first later menu, or last when there is none.
   let toolsPlaced=toolsText===null;
@@ -297,6 +300,11 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    b.addEventListener('click',()=>{if(b.disabled)return;if(item.children)open(item.children,b,index,row.key);else if(allowsCommand(hwnd,item.id))send(hwnd,0x111,item.id,0);});container.appendChild(b);bindings.push(b);
   }
   if(!toolsPlaced)toolsHeader();
+  const onlineKeys=['menu.online','menu.online.online_options','command.61210'];
+  if((main||idle)&&typeof optionsPanels?.online==='function'&&!onlineKeys.some(policy.hidden)){
+   const b=button({displayText:i18n.t('online.menu'),children:true,flags:0,id:0},{key:'menu.online',allowed:policy.allowed('menu.online')});b.setAttribute('aria-haspopup','menu');b.accessKey='n';
+   b.addEventListener('click',()=>{if(!b.disabled)open(null,b,-1,'menu.online');});container.appendChild(b);bindings.push(b);
+  }
   // The download and save icons (BROWSER_BACK_UP_NOW, BROWSER_SAVE_NOW) on the main window's bar, after its menus and in
   // that order: each made whole, then added.
   if(main&&typeof playerFiles==='function')for(const [icon,keys,text]of [[BROWSER_BACK_UP_NOW,browserBackUpNowKeys(),i18n.t('backup.now')],[BROWSER_SAVE_NOW,browserSaveNowKeys(),i18n.t('action.save')]]){

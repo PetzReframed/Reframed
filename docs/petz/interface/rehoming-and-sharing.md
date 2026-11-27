@@ -8,7 +8,7 @@ Rehoming a pet to another player, the suitcase of toys that travels with it, and
 
 Discord listings show breed, gender, age group, spay or neuter status, and when the pet began waiting. The birth or adoption date comes from the pet's own family record when available. Discord displays dates in the reader's time zone. When a pet leaves, the bot keeps the recorded details in the original announcement.
 
-The original `.pet` stores a 24-bit portrait with a navy background. Rehoming previews and newly posted Discord pictures make border-connected navy pixels transparent. Enclosed navy markings keep their colour. Existing Discord attachments retain the image uploaded with the announcement.
+The original `.pet` stores a 24-bit portrait with a navy background. Rehoming previews and newly posted Discord pictures use the captured foreground mask when available, preserving navy markings on the pet. Without a mask, every pixel matching the original navy backdrop (RGB 0, 0, 128) becomes transparent, including enclosed gaps. Existing Discord attachments retain the image uploaded with the announcement.
 
 The Adoption Center has a small rehoming button at the left end of the Go
 To row of its right-hand button panel (a port addition; Petz 5 has none). It shows
@@ -576,6 +576,14 @@ queues shell request 7, as the Case's occupied-slot message does; the state
 uses the ported WarnErr (`native-warning-message.js`). Two unit tests reach
 the call with no host service of that name, with the warning on, shut off and
 with no second mother; the source check pins the call and its arguments.
+
+## Saved portrait transparency
+
+When a browser has the captured headshot coverage, the rehoming upload includes an optional `portraitMask`. This is 1,080 bytes encoded as base64. Each bit describes one pixel of the 108 by 80 DIB, starting with the low bit of the first byte at the top left and continuing across row boundaries. A set bit keeps the pixel opaque. The native save supplies all RGB values.
+
+The server stores the mask in `portraits/<listing ID>.mask` before publishing the sanitized pet. Preview and claim return the same field. Renewing or releasing a claim retains it. Adoption and withdrawal remove it, and the next upload reclaims any mask orphaned by an interrupted publication or deletion. The Discord rehoming bot reads this optional file beside the listing folders. For an older listing without coverage, both consumers clear every exact navy pixel.
+
+The coordinator verified four focused fixtures for browser rendering, player-backup round trips, server claim/release and bot PNG output. The fixtures use generated pets and local storage adapters. Browser-to-server visits and Discord delivery with a newly captured mask have not had an end-to-end check. Browsers without portrait storage still return and adopt pets using the saved DIB.
 
 ## Bugs
 

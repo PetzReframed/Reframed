@@ -40,6 +40,19 @@ function fixture({fullScreen=true,hidden=[],win}={}){
  return{doc,nodes,bar,stage,binding,clicked,state,panel,texts,heading,open,row,key,add};
 }
 
+test('Oddballz offers Online Options on desktop with its deployment and keyboard rules',async()=>{
+ assert.equal(fixture().heading('menu.online'),undefined);
+ for(const [policy,visible,enabled] of [[{},true,true],[{hidden:['command.61210']},false,false],[{disabled:['menu.online']},true,false]]){
+  let answer,begin;const response=new Promise(resolve=>answer=resolve),started=new Promise(resolve=>begin=resolve);
+  const f=fixture({win:{__REFRAMED_DESKTOP__:true,fetch:()=>{begin();return response;}}});
+  assert.equal(f.heading('menu.online').hidden,true);
+  await started;answer(Response.json(policy));await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(!f.heading('menu.online').hidden,visible);assert.equal(!f.heading('menu.online').disabled,enabled);
+  assert.equal(f.key('n',{altKey:true}),enabled);
+  if(enabled)assert.deepEqual(f.texts(f.panel()),['Online Options...']);
+ }
+});
+
 test('the Oddballz bar is the shared bar with the original menu 1000 rows the port has, in their order',()=>{
  const f=fixture();
  assert.equal(f.bar.hidden,false);assert.equal(f.bar.getAttribute('role'),'menubar');

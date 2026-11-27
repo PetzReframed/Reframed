@@ -39,6 +39,7 @@ import {resetBrowserGame} from './browser-game-reset.js';
 import {createBrowserPicturePicker} from './browser-picture-picker.js';
 import {createBrowserOpenFilePicker} from './browser-open-file-picker.js';
 import {createBrowserRehoming} from './browser-rehoming.js';
+import {createBrowserRehomeSetting,createBrowserOnlineOptions,PUBLIC_REHOME_ORIGIN} from '../shared/browser-online-options.js';
 import {createBrowserVaseSend} from './browser-vase-send.js';
 import {createBrowserModBoot} from './browser-mod-boot.js';
 import {createBrowserSavedData,BROWSER_SAVED_DATA_CONTROL} from './browser-saved-data.js';
@@ -303,7 +304,10 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const soundLevels=createBrowserSoundLevels({snapshot:()=>application.soundOptions.snapshot(),apply:value=>application.soundOptions.apply(value)});
  const jukeboxPanel=createBrowserMusicBoxJukebox({container:viewport,runtime:()=>application.jukebox,sound:()=>soundLevels,i18n});
  // Rehoming (port addition): the Adoption Center's Rehome a Pet and Petz Looking for a Home dialogs.
- const rehomingPanel=createBrowserRehoming({container:workspace,runtime:()=>phase==='playing'&&!saving&&!importing?application?.rehoming??null:null,uiConfiguration,i18n,fetch:(...args)=>view.fetch(...args),storage:optionStorage,notify:(text,role='status')=>text===null?gameStatus.hide():gameStatus.show(text,role,{duration:role==='alert'?0:9000}),setInterval:(...args)=>view.setInterval(...args),clearInterval:id=>view.clearInterval(id)});
+ const desktopOnline=view.__REFRAMED_DESKTOP__===true;
+ const rehomeSetting=createBrowserRehomeSetting({storage:optionStorage,desktop:desktopOnline,defaultServer:desktopOnline?PUBLIC_REHOME_ORIGIN:view.location?.origin??PUBLIC_REHOME_ORIGIN});
+ const onlineOptions=createBrowserOnlineOptions({container:workspace,i18n,rehome:rehomeSetting,desktopFetch:desktopOnline?(...args)=>view.fetch(...args):null});
+ const rehomingPanel=createBrowserRehoming({container:workspace,playerSetting:rehomeSetting,origin:view.location?.origin,desktop:view.__REFRAMED_DESKTOP__===true,runtime:()=>phase==='playing'&&!saving&&!importing?application?.rehoming??null:null,uiConfiguration,i18n,fetch:(...args)=>view.fetch(...args),storage:optionStorage,notify:(text,role='status')=>text===null?gameStatus.hide():gameStatus.show(text,role,{duration:role==='alert'?0:9000}),setInterval:(...args)=>view.setInterval(...args),clearInterval:id=>view.clearInterval(id)});
  view.addEventListener?.('pagehide',()=>rehomingPanel.endVisit({keepalive:true})); //a visitor's claim is released as the page goes
  view.addEventListener?.('pagehide',()=>startRecord?.leave()); //a page the player leaves or reloads did not end by itself
  // Leave save (port addition): a hidden page may be frozen or discarded with no further event (a phone's app switch), so the
@@ -335,7 +339,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   choice:(panelDocument,changed)=>{const made=createBrowserExportTargetSelect(panelDocument,{t,storage:optionStorage,onChange:changed});return{...made,note:()=>made.select.value==='petz4'?t('exportTarget.note.petz4'):''};}});
  function requestPlayerFiles(kind){if(kind==='save')return savePets();if(kind===BROWSER_SAVE_NOW.kind)return saveNow();if(kind===BROWSER_BACK_UP_NOW.kind)return backUpNow();if(!['backup','restore'].includes(kind)||!browserPlayerFileKeys(kind).every(availability.allowed)||saving||importing||!BACKUP_PHASES.includes(phase))return;playerTransfer.open(kind);}
  // Keep gallery and backup access before Run and after native Close, without Save Petz or Local Files.
- attachBrowserIdleFileMenu(idleMenu,{i18n,uiConfiguration,playerFiles:requestPlayerFiles,pictureGallery:()=>void openPictureGallery()});
+ attachBrowserIdleFileMenu(idleMenu,{i18n,uiConfiguration,playerFiles:requestPlayerFiles,online:()=>requestOptions('online'),pictureGallery:()=>void openPictureGallery()});
  // Options > Voice Commands (port addition, off by default). Its modules load
  // only when the panel opens or the stored option is on (see startVoice).
  // Each heard result sent to the game is shown briefly over the game area,
@@ -387,6 +391,10 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   return answer;
  }
  function requestOptions(kind){
+  if(kind==='online'){
+   if(!saving&&!importing&&['idle','playing','stopped','closed'].includes(phase)&&['menu.online','menu.online.online_options','command.61210'].every(availability.allowed))void onlineOptions.open('online');
+   return;
+  }
   if(kind==='screensaver-activate'||kind==='screensaver-options'){
    const activate=kind==='screensaver-activate',menu=activate?'menu.file':'menu.options';
    if(phase==='playing'&&!saving&&!importing&&availability.allowed(menu)&&
@@ -550,7 +558,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
     runtimeConfiguration.desktopResources=true;
    }
    runtimeConfiguration.customBreedsActive=customBreedsStored();runtimeConfiguration.localFilesOff=localFilesOff();runtimeConfiguration.localFilesActive=localFilesStored()||runtimeConfiguration.localFilesOff!==null;
-   const owners={container:workspace,language,photoFormat,petAutosave,onAutosaveStatus,helpMenu,onHelpMenuRequest:requestHelpContent,onJukeboxRequest:value=>jukeboxPanel.open(value),onRehomeRequest:kind=>void rehomingPanel.open(kind),onRehomeConfirm:()=>rehomingPanel.confirmVisit(),onVaseSendRequest:value=>vaseSendPanel.open(value),optionStorage:optionStorage,audioContext:backgroundMute.attach(audio),frameRate,rateOverlay:rateOverlaySetting,gpuDrawing:gpuDrawingSetting,voiceFeedback:voiceFeedbackSetting,backupReminders,pigsBunnies:pigsBunniesSetting,neglectOffline:neglectOfflineSetting,neglectPutAway:neglectPutAwaySetting,catsEatMice:catsEatMiceSetting,growWhileAway:growWhileAwaySetting,nameTags:nameTagsSetting,skipIntro:skipIntroSetting,onCloseRequest:request=>closeGame(request,{nativeExit:true}),onFailure:failed,onRecoveredError:recovered,onImportRequest:requestImport,onPlayerFilesRequest:requestPlayerFiles,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,onSceneLoad:sceneLoad,onAssetStatus:assetStatus,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
+   const owners={container:workspace,language,photoFormat,petAutosave,onAutosaveStatus,helpMenu,onHelpMenuRequest:requestHelpContent,onJukeboxRequest:value=>jukeboxPanel.open(value),onRehomeRequest:kind=>void rehomingPanel.open(kind),onRehomeConfirm:()=>rehomingPanel.confirmVisit(),onVaseSendRequest:value=>vaseSendPanel.open(value),optionStorage:optionStorage,audioContext:backgroundMute.attach(audio),frameRate,rateOverlay:rateOverlaySetting,gpuDrawing:gpuDrawingSetting,voiceFeedback:voiceFeedbackSetting,backupReminders,pigsBunnies:pigsBunniesSetting,neglectOffline:neglectOfflineSetting,neglectPutAway:neglectPutAwaySetting,catsEatMice:catsEatMiceSetting,growWhileAway:growWhileAwaySetting,nameTags:nameTagsSetting,skipIntro:skipIntroSetting,rehome:rehomeSetting,onCloseRequest:request=>closeGame(request,{nativeExit:true}),onFailure:failed,onRecoveredError:recovered,onImportRequest:requestImport,onPlayerFilesRequest:requestPlayerFiles,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,onSceneLoad:sceneLoad,onAssetStatus:assetStatus,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
    const host=view.crossOriginIsolated===true&&new URLSearchParams(view.location?.search??'').get('runtime')!=='main'?await import('./browser-native-application-host.js'):null;
    const introReady=()=>introPictures&&uiConfiguration.skipPregame!==true?Promise.race([introPictures,new Promise(resolve=>view.setTimeout(resolve,INTRO_PICTURES_WAIT_MS))]):null;
    if(host?.browserNativeApplicationWorkerAvailable(view)&&!capabilities?.missing.worker.length){await storage();await introReady();application=await host.createBrowserNativeApplicationWorker({uiConfiguration:runtimeConfiguration,...owners});}
@@ -594,7 +602,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(!['playing','stopped'].includes(phase)||saving||(importing&&!restore)){if(request){const reason=Error('Native Exit requires an available Application close boundary.');try{request.commands.fail(reason);}catch(error){failed(error);}}return false;}
   const previous=phase;phase='closing';controls();
   try{const closed=await application.close(request);if(!closed){phase=previous;return false;}
-   setDesktopWindow(false);closeModWindows();backupReminder.close();jukeboxPanel.close();rehomingPanel.close();vaseSendPanel.close();rehomingPanel.endVisit();optionsPanels?.close();void localFilesPanel?.then(panel=>panel.close()).catch(()=>{});void bugReport?.then(dialog=>dialog.close({force:true})).catch(()=>{});modBoot.release();voicePanel?.close();voice?.dispose();voiceFeedback?.dispose();phase='closed';petStorage?.close();playsceneStorage?.close();photoStorage?.close();uploadStorage?.close();audioUnlock?.dispose();await audio.close();if(nativeExit&&view.__REFRAMED_DESKTOP__===true)view.location.assign('/__desktop/close');else gameStatus.show(t('status.closed'));return true;
+   setDesktopWindow(false);onlineOptions.close();closeModWindows();backupReminder.close();jukeboxPanel.close();rehomingPanel.close();vaseSendPanel.close();rehomingPanel.endVisit();optionsPanels?.close();void localFilesPanel?.then(panel=>panel.close()).catch(()=>{});void bugReport?.then(dialog=>dialog.close({force:true})).catch(()=>{});modBoot.release();voicePanel?.close();voice?.dispose();voiceFeedback?.dispose();phase='closed';petStorage?.close();playsceneStorage?.close();photoStorage?.close();uploadStorage?.close();audioUnlock?.dispose();await audio.close();if(nativeExit&&view.__REFRAMED_DESKTOP__===true)view.location.assign('/__desktop/close');else gameStatus.show(t('status.closed'));return true;
   }catch(reason){failed(reason);return false;}
   finally{controls();}
  }

@@ -50,6 +50,17 @@ jobs:
             /resources/petz/voice/dictionary/
             /resources/petz/voice/vosk/engine/
             /resources/petz/voice/vosk/model/LICENSE.txt
+      - name: Validate updater signing configuration
+        if: inputs.publish_release == true
+        env:
+          PUBLIC_KEY: ${{ vars.DESKTOP_UPDATER_PUBLIC_KEY }}
+          HAS_PRIVATE_KEY: ${{ secrets.DESKTOP_UPDATER_PRIVATE_KEY != '' }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from tools.shared.desktop_updates import validate_publish_keys
+          validate_publish_keys(os.environ["PUBLIC_KEY"], os.environ["HAS_PRIVATE_KEY"] == "true")
+          PY
       - name: Determine the native package version
         id: version
         run: |
@@ -192,6 +203,9 @@ jobs:
             fi
             cargo test --release --locked --features custom-protocol "${native_target[@]}" native_resources_
             cargo test --release --locked --features custom-protocol "${native_target[@]}" voice_install_
+            cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_update_
+            cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_fullscreen::tests
+            cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_rehoming_
           fi
       - name: Open the packaged game and collect its installer
         env:

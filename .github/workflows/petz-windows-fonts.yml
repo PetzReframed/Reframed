@@ -14,6 +14,7 @@ on:
       - 'web/package.json'
       - 'web/petz/browser-font-platform.js'
       - 'web/petz/browser-pet-portrait.js'
+      - 'web/petz/native-pet-portrait-coverage.js'
       - 'web/petz/browser-surface-platform.js'
       - 'web/petz/native-base64.js'
       - 'web/petz/native-palette-spans.js'
@@ -44,6 +45,7 @@ jobs:
             /web/package.json
             /web/petz/browser-font-platform.js
             /web/petz/browser-pet-portrait.js
+            /web/petz/native-pet-portrait-coverage.js
             /web/petz/browser-surface-platform.js
             /web/petz/native-base64.js
             /web/petz/native-palette-spans.js

@@ -7,9 +7,9 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
       const game = await import(script.src);
       const config = await fetch('/api/runtime-config');
       if (!config.ok) throw Error('Runtime configuration unavailable');
-      await config.json();
-
       const petz = location.pathname === '/petz/';
+      const settings = await config.json();
+      if (petz !== (settings.rehoming?.enabled === true)) throw Error('Unexpected packaged Rehome configuration');
       const directory = petz ? '/api/native-application/' : '/api/oddballz/bundle/';
       const manifest = await (await fetch(directory + 'manifest.json')).json();
       const rows = petz ? manifest.bytes.files.map(row => row.jxl ?? row) : Object.values(manifest.packets);
@@ -77,7 +77,33 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
         const removed=await fetch(resource,{method:'DELETE',headers:condition});
         if(!removed.ok)throw Error('Desktop resource removal failed: HTTP '+removed.status);
       }
-      location.replace('/__desktop_smoke?pass');
+      const menuButton = selector => {
+        const button = [...document.querySelectorAll(selector)].find(node => !node.disabled && node.getClientRects().length);
+        if (!button) throw Error('Desktop menu control unavailable: ' + selector);
+        return button;
+      };
+      const menubar = petz ? '[role="menubar"]:not([role="dialog"] *)' : '#oddballz-menubar';
+      menuButton(menubar + ' button[data-ui-control="menu.file"]').click();
+      let finish = menuButton(menubar + ' button[data-ui-command="' + (petz ? 20003 : 109) + '"]');
+      if (petz) {
+        // Native 405240 yields a Yes/No MessageBox. Only IDYES resumes shutdown.
+        const dialog = 'dialog[open][role="alertdialog"][data-native-error-dialog]';
+        if (document.querySelector(dialog)) throw Error('Unexpected message box before File > Exit');
+        finish.click();
+        const deadline = performance.now() + 15000;
+        while (!document.querySelector(dialog) && performance.now() < deadline) {
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        const answers = [...document.querySelectorAll(dialog + ' .nd-msg-buttons button')]
+          .filter(button => !button.disabled && button.getClientRects().length);
+        if (answers.length !== 2 || answers[0].textContent !== 'Yes' || answers[1].textContent !== 'No') {
+          throw Error('Petz File > Exit did not show the native Yes/No confirmation');
+        }
+        finish = answers[0];
+      }
+      const ready = await fetch('/__desktop_smoke/ready', {method:'POST'});
+      if (!ready.ok) throw Error('Could not arm the desktop exit check');
+      finish.click();
     } catch (error) {
       location.replace('/__desktop_smoke?' + encodeURIComponent(String(error)));
     }

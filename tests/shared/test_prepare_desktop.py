@@ -39,7 +39,8 @@ class PrepareDesktopTests(unittest.TestCase):
             manifest = test_runtime_assets.RuntimeAssetsTests().fixture(root / 'source')
             export_runtime_assets(root / 'source', root / 'assets')
             out = root / 'payload'
-            with patch.dict('os.environ', {'PETZ_FPS': 'invalid'}):
+            with patch.dict('os.environ', {'PETZ_FPS': 'invalid', 'PETZ_REHOMING_ENABLED': 'false'}), \
+                    patch('socket.socket.connect', side_effect=AssertionError('desktop preparation must be offline')):
                 prepare_desktop('petz', root / 'web', out, assets=root / 'assets')
             release = out / 'releases' / build
             self.assertEqual((release / 'app.js').read_bytes(), files['app.js'])
@@ -51,7 +52,12 @@ class PrepareDesktopTests(unittest.TestCase):
             for row in [manifest['strings'], *manifest['entries'], *manifest['bytes']['parts'], manifest['scenes'][0]['packet']]:
                 self.assertEqual((native / row['file']).stat().st_size, sizes['files'][row['file']])
             self.assertEqual(json.loads((out / 'api/native-help').read_bytes()), {'help': 'fixture'})
-            self.assertEqual(json.loads((out / 'api/runtime-config').read_bytes())['buildId'], build)
+            config = json.loads((out / 'api/runtime-config').read_bytes())
+            self.assertEqual(config['buildId'], build)
+            self.assertTrue(config['desktopStorage'])
+            self.assertEqual(config['rehoming'], {'enabled': True, 'maxPetBytes': 262144,
+                                                  'visitSeconds': 60, 'nameFilter': True})
+            self.assertFalse((out / 'api/rehoming').exists(), 'listings are served live by the desktop application')
             packages = json.loads((out / 'voice-packages.json').read_bytes())['engines']
             self.assertEqual(set(packages), {'vosk', 'moonshine'})
             self.assertFalse((out / 'voice').exists())
@@ -88,6 +94,8 @@ class PrepareDesktopTests(unittest.TestCase):
             self.assertTrue((out / 'oddballz/index.html').is_file())
             self.assertTrue((out / 'api/oddballz/bundle/manifest.json').is_file())
             self.assertFalse((out / 'api/native-application').exists())
+            self.assertNotIn('rehoming', json.loads((out / 'api/runtime-config').read_bytes()))
+            self.assertFalse((out / 'api/rehoming').exists())
             self.assertFalse((out / 'releases' / build / 'app.js').exists())
             bundle = root / 'assets/oddballz/bundle'
             standalone = root / 'standalone'

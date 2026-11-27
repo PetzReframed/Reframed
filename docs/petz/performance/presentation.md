@@ -1047,6 +1047,10 @@ Five retirement and foreground checks passed. Replacing a native bitmap discarde
 
 Four rate-switch and layer-retention checks passed. Switching to native-rate presentation releases the foreground depth map. Switching interpolation back on preserves actor anchors and waits for a changed pixel before allocating fresh depths.
 
+Four GPU upload checks passed for foreground poses arriving at different phases. A private two-pet publication uploaded only the native base for an unmatched phase, then uploaded eight pet planes for the matching phase. Borrowed planes kept their initial uploads across mutations in both tested phase orders. These checks count uploads in the recording WebGL fixture. Hardware frame timing remains unmeasured.
+
 When a full-width motion capture overlaps an earlier paint, the stock WASM compositor copies just the potentially occupied interval of its depth map if that interval covers at most half the clip. It clears the surrounding scratch words before running the kernel. A 64 by 32 clip following one occupied pixel reads one 16-bit owner instead of 2,048, with the same complete ownership map as the JavaScript compositor.
 
 A stock WASM motion mask with exactly one changed pixel updates one depth word directly. In a 64 by 20 clip, this removes a 64-word row copy and its temporary typed-array view. The bottom-up bitmap fixture checks the published ownership map against the changed pixel location.
+
+The coordinator ran all five focused depth regressions successfully. These checks cover depth ownership in the compositor. They do not measure end-to-end gameplay frame time.

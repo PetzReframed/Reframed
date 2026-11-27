@@ -1,5 +1,6 @@
 import {nativeByteDataView,nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
-import {clearPetPortraitBackdrop} from './browser-pet-portrait.js';
+import {nativePetPortraitCoverage} from './native-pet-portrait-coverage.js';
+import {applyPetPortraitCoverage,clearPetPortraitBackdrop} from './browser-pet-portrait.js';
 import {tryCopyPackedNativeTextureSpan} from './native-palette-spans.js';
 import {nativeWasmKernels,nativeDisplayRows} from './native-wasm-kernels.js';
 
@@ -788,7 +789,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   if(w<=0||h<=0)return;
   let upload=b.width*b.height<=mainDisplayUploadPixels?displayUpload(display,b.width,b.height):null;
   let image=bitmapRgba(bitmapHandle,takeDisplayImage(display,upload,b.width,b.height));
-  const clearedBackdrop=clearPetPortraitBackdrop(image);
+  const clearedBackdrop=applyPetPortraitCoverage(image,nativePetPortraitCoverage(bitmapHandle))||clearPetPortraitBackdrop(image);
   let sourceRect;
   if(w<b.width||h<b.height){
    const sx=Math.trunc((b.width-w)/2),sy=Math.trunc((b.height-h)/2);
@@ -806,7 +807,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   const o=origin(dc),x=left+Math.trunc((width-w)/2)-(o?.x??0),y=top+Math.trunc((height-h)/2)-(o?.y??0);
   // The pledge has already painted its certificate into this same canvas.
   // putImageData replaces pixels even at zero alpha. Preserve the paper under
-  // the border-connected portrait backdrop, including a centred crop.
+  // transparent portrait pixels, including holes inside a centred crop.
   if(over&&clearedBackdrop){
    let back;
    const sx=sourceRect?.[0]??0,sy=sourceRect?.[1]??0;

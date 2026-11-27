@@ -1,6 +1,7 @@
 import { copyNativeTextureBytes } from "./native-texture-images.js";
 import { runNativeTextureSpriteKernel } from "./native-texture-sprite-pixels-kernel.js";
 import { nativeByteDataView } from "../shared/native-runtime-memory.js";
+import {cancelStackedPortrait} from './native-pet-portrait-coverage.js';
 
 // Borrow the whole fixed byte view; readers still use the live frame offset.
 // Delegated metadata and growable or shared storage keep the native window.
@@ -75,6 +76,9 @@ export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,so
     const length = stream ? stream.getUint32(sourceOffset, true) : new DataView(source.buffer, source.byteOffset + sourceOffset, 4).getUint32(0, true);
     sourceOffset = add(sourceOffset, 4);
     const mode = descriptor.getUint32(at + 20, true);
+    // Indexed modes 1 and 4 write only palette colours or skip pixels.
+    // Restore the true underlying colour before any literal RGB or blend.
+    if (mode === 2 || mode === 3) cancelStackedPortrait(surface);
     // A successful kernel draw needs no scalar run readers or writers.
     if (mode >= 1 && mode <= 4 && !runNativeTextureSpriteKernel(views, sprite, descriptors, descriptor, source, destination,
         sourceOffset, destinationOffset, length, stride, mode, at)) {

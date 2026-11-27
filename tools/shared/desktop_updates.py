@@ -22,6 +22,12 @@ TARGETS = {
 RELEASES = 'https://github.com/PetzReframed/Reframed/releases'
 
 
+def validate_publish_keys(public_key, private_key_present):
+    if bool(public_key.strip()) != private_key_present:
+        raise ValueError('Configure both DESKTOP_UPDATER_PUBLIC_KEY and DESKTOP_UPDATER_PRIVATE_KEY '
+                         'to sign updates, or leave both unset for manual updates.')
+
+
 def valid_version(version):
     if not isinstance(version, str):
         return False

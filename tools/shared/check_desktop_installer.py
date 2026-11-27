@@ -27,7 +27,13 @@ def only(paths, description):
 
 
 def run(*args, timeout=180):
-    subprocess.run(args, check=True, timeout=timeout)
+    if '--smoke-test' in args:
+        # A normal zero exit (for example, a premature window close) cannot pass.
+        result = subprocess.run(args, timeout=timeout)
+        if result.returncode != 73:
+            raise RuntimeError(f'Installed game did not complete File > Exit (exit code {result.returncode})')
+    else:
+        subprocess.run(args, check=True, timeout=timeout)
 
 
 def verify(game, platform, target, output, updater_config=None):

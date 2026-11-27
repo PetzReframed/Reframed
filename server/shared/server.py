@@ -916,6 +916,8 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/native-warning-message.js": ("petz/native-warning-message.js", "text/javascript; charset=utf-8"),
           "/petz/browser-adoption-dialog-gdi.js": ("petz/browser-adoption-dialog-gdi.js", "text/javascript; charset=utf-8"),
           "/petz/browser-pet-portrait.js": ("petz/browser-pet-portrait.js", "text/javascript; charset=utf-8"),
+          "/petz/native-pet-portrait-coverage.js": ("petz/native-pet-portrait-coverage.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-pet-portrait-store.js": ("petz/browser-pet-portrait-store.js", "text/javascript; charset=utf-8"),
           "/petz/native-adopted-pets-directory-update.js": ("petz/native-adopted-pets-directory-update.js", "text/javascript; charset=utf-8"),
           "/petz/native-adoption-saved-pets.js": ("petz/native-adoption-saved-pets.js", "text/javascript; charset=utf-8"),
           "/petz/native-clothing-module-platform.js": ("petz/native-clothing-module-platform.js", "text/javascript; charset=utf-8"),
@@ -951,6 +953,8 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/browser-case-search.js": ("petz/browser-case-search.js", "text/javascript; charset=utf-8"),
           "/petz/browser-clothes-closet-filter.js": ("petz/browser-clothes-closet-filter.js", "text/javascript; charset=utf-8"),
           "/petz/browser-rehoming.js": ("petz/browser-rehoming.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-rehome-network-worker.js": ("petz/browser-rehome-network-worker.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-rehome-transport.js": ("petz/browser-rehome-transport.js", "text/javascript; charset=utf-8"),
           "/petz/browser-rehoming-pet-file.js": ("petz/browser-rehoming-pet-file.js", "text/javascript; charset=utf-8"),
           "/petz/browser-rehoming-name-filter.js": ("petz/browser-rehoming-name-filter.js", "text/javascript; charset=utf-8"),
           "/petz/native-adoption-rehome.js": ("petz/native-adoption-rehome.js", "text/javascript; charset=utf-8"),
@@ -1581,6 +1585,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/shared/browser-game-area.js": ("shared/browser-game-area.js", "text/javascript; charset=utf-8"),
           "/shared/browser-game-page.js": ("shared/browser-game-page.js", "text/javascript; charset=utf-8"),
           "/shared/browser-intro-welcome.js": ("shared/browser-intro-welcome.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-online-options.js": ("shared/browser-online-options.js", "text/javascript; charset=utf-8"),
           "/shared/browser-options-panels.js": ("shared/browser-options-panels.js", "text/javascript; charset=utf-8"),
           "/shared/browser-sound-output.js": ("shared/browser-sound-output.js", "text/javascript; charset=utf-8"),
           "/shared/browser-trackbar-wheel.js": ("shared/browser-trackbar-wheel.js", "text/javascript; charset=utf-8"),
@@ -2339,6 +2344,16 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     status = 304
             self.send_response(status)
             self.send_header("Content-Type", content_type)
+            if rehoming.config.enabled and rehoming.config.allowed_origins and self.rehome_cors_route():
+                vary = ', '.join(filter(None, (vary, 'Origin')))
+                if self.command == 'OPTIONS':
+                    vary += ', Access-Control-Request-Method, Access-Control-Request-Headers'
+                origin = self.rehome_cors_origin()
+                if origin and (self.command != 'OPTIONS' or status == 204):
+                    self.send_header('Access-Control-Allow-Origin', origin)
+                    if self.command == 'OPTIONS':
+                        self.send_header('Access-Control-Allow-Methods', self.headers['Access-Control-Request-Method'])
+                        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
             if content_encoding is not None:
                 self.send_header("Content-Encoding", content_encoding)
             if vary is not None:
@@ -2362,7 +2377,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             # 'unsafe-eval', which the engine's Emscripten bindings need.
             voice_worker = self.is_voice_worker_response()
             self.send_header("Content-Security-Policy",
-                             "default-src 'self'; img-src 'self' blob:; " + mods_connect
+                             "default-src 'self'; img-src 'self' blob:; " + ("connect-src 'self' http: https:; "
+                             if status in (200, 304) and self.is_rehome_network_worker_response() else mods_connect)
                              + ("script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; " if voice_worker else "script-src 'self' 'wasm-unsafe-eval'; ")
                              + "style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
             # Only this origin may ask for the microphone (voice commands, off by default).
@@ -2518,6 +2534,32 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             except OSError:
                 self.send_json(503, {'error': 'Crash report storage is unavailable'})
 
+        def is_rehome_network_worker_response(self):
+            return self.path == '/petz/browser-rehome-network-worker.js'
+
+        def rehome_cors_route(self):
+            method = self.headers.get('Access-Control-Request-Method') if self.command == 'OPTIONS' else self.command
+            if method == 'GET':
+                return re.fullmatch(r'/api/rehoming/(?:pets|name-rules|pets/[0-9a-f]{24}/preview)', self.path)
+            if method == 'POST':
+                return re.fullmatch(r'/api/rehoming/pets(?:/[0-9a-f]{24}/(?:claim|renew|adopted|release|withdraw))?', self.path)
+            return False
+
+        def rehome_cors_origin(self):
+            origins = self.headers.get_all('Origin', [])
+            if (len(origins) == 1 and origins[0] in rehoming.config.allowed_origins and self.rehome_cors_route()
+                    and 'Authorization' not in self.headers and 'Cookie' not in self.headers):
+                return origins[0]
+
+        def do_OPTIONS(self):
+            if not rehoming.config.enabled or not self.rehome_cors_route():
+                return self.send_json(404, {'error': 'Not found'})
+            requested = ','.join(self.headers.get_all('Access-Control-Request-Headers', [])).strip()
+            if (not self.rehome_cors_origin() or len(self.headers.get_all('Access-Control-Request-Method', [])) != 1
+                    or requested and requested.lower() != 'content-type'):
+                return self.send_json(403, {'error': 'Use the game page'})
+            self.send_data(204, b'', 'text/plain')
+
         def rehoming_post(self, parsed):
             try:
                 if parsed.query:
@@ -2525,10 +2567,15 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 if not rehoming.config.enabled:
                     raise RehomingRejected(404, 'Rehoming is disabled')
                 origins, hosts = self.headers.get_all('Origin', []), self.headers.get_all('Host', [])
-                origin = urlsplit(origins[0]) if len(origins) == 1 else None
-                if (origin is None or len(hosts) != 1 or origin.scheme not in ('http', 'https') or origin.netloc.lower() != hosts[0].lower()
-                        or origin.username or origin.password or origin.path or origin.query or origin.fragment
-                        or self.headers.get('Sec-Fetch-Site') not in (None, 'same-origin')):
+                try:
+                    origin = urlsplit(origins[0]) if len(origins) == 1 else None
+                except ValueError:
+                    origin = None
+                same_origin = (origin is not None and len(hosts) == 1 and origin.scheme in ('http', 'https')
+                               and origin.netloc.lower() == hosts[0].lower() and origin.username is None
+                               and origin.password is None and not (origin.path or origin.query or origin.fragment)
+                               and self.headers.get('Sec-Fetch-Site') in (None, 'same-origin'))
+                if len(hosts) != 1 or not (same_origin or self.rehome_cors_origin()):
                     raise RehomingRejected(403, 'Use the game page')
                 # Forwarded address headers are untrusted here; deploy/server.py maps a trusted proxy's.
                 address = self.client_address[0]

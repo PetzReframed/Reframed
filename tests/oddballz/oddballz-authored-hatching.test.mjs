@@ -2070,7 +2070,9 @@ test('two hatchlings reset their colours and a different unit recalls the painte
  const recalled=hatch(1,345);
  assert.equal(recalled,second,'the other runtime body has to load slot one');
  assert.deepEqual([recalled.age,recalled.being.model.colours[ball],recalled.being.ballz.paintFlags[ball]],[26,painted,1]);
- assert.deepEqual([first.being.model.colours[ball],first.being.ballz.paintFlags[ball]],[initial,0]);
+ // Slot three has no coat file. The model supplies its original colour;
+ // 1030:6772 leaves the reused Ballz owner's +1224 paint word alone.
+ assert.deepEqual([first.being.model.colours[ball],first.being.ballz.paintFlags[ball]],[initial,1]);
 });
 
 test('the compact Flavorizer viewer opens its six swatches and lets the player pick the hatchling favorite',async t=>{

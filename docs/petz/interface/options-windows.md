@@ -924,3 +924,17 @@ for comparison. See [wheel checks](../testing/interface-controls.md#trackbar-mou
 - [Entering the Adoption Center with the tips Banner stopped the game](bugs/port/entering-the-adoption-center-with-the-tips-banner-stopped-the-game.md) (port): The tips Banner's +208 had no answer.
 - [Turning off on-screen tips stopped the game](bugs/port/turning-off-on-screen-tips-stopped-the-game.md) (port): The Banner's move to the Crib asked the host for missing services.
 - [Cleanup with a Mouse holding a toy stopped the game](../world/bugs/port/cleanup-with-a-mouse-holding-a-toy-stopped-the-game.md) (port): The removed sprite's +1c and +20 were answered only for live tables.
+
+## Online Options
+
+Open **Online > Online Options...** before Run or while playing. The Online menu uses the **N** access key. **Enable Rehome** starts checked. Its server defaults to the current site in a browser and to `https://reframed.petzonline.party` in the installed game. Enter an HTTP or HTTPS origin with no path, credentials, query, or fragment. An HTTPS game page requires HTTPS. **Reset** beside the address restores the default. Choose **OK** to save or **Cancel** to discard the edits.
+
+Desktop Petz and Oddballz also show the update server and **Check for updates automatically**, initially checked. Reset restores the packaged release endpoint. The desktop updater reads the saved choices on the next launch. Desktop Oddballz displays only the update settings.
+
+Hosts can hide or disable the menu or command using `menu.online`, `menu.online.online_options`, or `command.61210`. Petz player backups include the browser's Rehome preferences when settings are included. Desktop update preferences are stored by the installed application.
+
+Custom-server acceptance covers disabling Rehome during play, switching away from a pool,
+resetting to a host without a local pool, and keeping claims tied to their issuing server.
+The desktop transport starts on the first Rehome request. The local menu and request tests use
+controlled transports. Installed-app verification still needs online and disconnected launches
+and a signed update from an older installed version on each platform.

@@ -76,7 +76,7 @@ test('malformed and hostile files are refused before the game sees them',()=>{
  let deep=ancestry('Root','x');for(let i=0;i<80;i++)deep=ancestry('Kit','x',[deep]);
  assert.throws(()=>readRehomingPet(buildPet({family:deep})),/too deep/);
 });
-test('rehoming clears the saved blue backdrop but preserves enclosed blue fur',()=>{
+test('rehoming clears the saved blue backdrop including enclosed navy',()=>{
  const dib=new Uint8Array(40+108*80*3),view=new DataView(dib.buffer);
  view.setUint32(0,40,true);view.setInt32(4,108,true);view.setInt32(8,80,true);
  view.setUint16(12,1,true);view.setUint16(14,24,true);
@@ -87,8 +87,15 @@ test('rehoming clears the saved blue backdrop but preserves enclosed blue fur',(
  const saved=buildPet({dib}),before=saved.slice(),rgba=browserRehomingPicture(saved);
  const pixel=(x,y)=>Array.from(rgba.subarray((y*108+x)*4,(y*108+x+1)*4));
  assert.equal(pixel(0,0)[3],0);assert.equal(pixel(107,79)[3],0);
- assert.deepEqual(pixel(53,40),[120,90,60,255]);assert.deepEqual(pixel(54,40),[0,0,128,255]);
+ assert.deepEqual(pixel(53,40),[120,90,60,255]);assert.deepEqual(pixel(54,40),[0,0,128,0]);
  assert.deepEqual(saved,before);
+});
+
+test('rehoming uses top-down saved coverage even for identical portrait colours',()=>{
+ const saved=buildPet(),mask=new Uint8Array(1080);mask[13]=0x10;
+ const rgba=browserRehomingPicture(saved,mask);
+ assert.equal(rgba[107*4+3],0);assert.equal(rgba[108*4+3],255);
+ assert.equal(rgba[109*4+3],0);assert.equal(rgba[(79*108)*4+3],0);
 });
 
 test('the picture is the bottom-up 24-bit DIB after the marker',()=>{
@@ -133,7 +140,7 @@ test('deployment keys: no button when both uses are hidden, an inert one when ne
  assert.deepEqual(press({disabled:['adoption.looking_for_home'],hidden:['adoption.rehome']},true),[]);
 });
 // The page's chooser over a stand-in document (elements keep their style, attributes, children and listeners).
-function page(uiConfiguration,{pets=[],listed=[],preview=null,timers=null}={}){
+function page(uiConfiguration,{pets=[],listed=[],preview=null,timers=null,playerSetting=null}={}){
  const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{CSSStyleSheet:class{replaceSync(){}}}};
  doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,tabIndex:0,textContent:'',className:'',parentElement:null,classList:{add(){}},
   setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},append(...items){for(const item of items)this.appendChild(item);},appendChild(c){c.parentElement=this;this.children.push(c);return c;},replaceChildren(...items){this.children=[];this.append(...items);},
@@ -142,7 +149,7 @@ function page(uiConfiguration,{pets=[],listed=[],preview=null,timers=null}={}){
   focus(){doc.activeElement=this;},querySelectorAll(){return[];},querySelector(){return null;}});
  doc.root=doc.createElement('main');const calls=[],fetched=[];
  const runtime={snapshot:async()=>{calls.push('snapshot');return{available:true,pets,breeds:['Calico'],room:true};},describe:async pet=>{calls.push('describe');return pet.facts?{rows:[['Breed:',pet.breed]]}:null;}};
- const api=createBrowserRehoming({container:doc.root,runtime:()=>runtime,uiConfiguration,i18n:{t:(key,values)=>values?key+JSON.stringify(values):key},fetch:async path=>{fetched.push(path);if(path.endsWith('/preview')){const answer=preview(path);return{ok:answer.status===undefined,status:answer.status??200,json:async()=>answer};}return{ok:true,json:async()=>({pets:listed})};},setInterval:()=>0,clearInterval(){},setTimeout:(run,ms)=>{if(timers)timers.push({run,ms});else run();}});
+ const api=createBrowserRehoming({container:doc.root,runtime:()=>runtime,uiConfiguration,playerSetting,i18n:{t:(key,values)=>values?key+JSON.stringify(values):key},fetch:async path=>{fetched.push(path);if(path.endsWith('/preview')){const answer=preview(path);return{ok:answer.status===undefined,status:answer.status??200,json:async()=>answer};}return{ok:true,json:async()=>({pets:listed})};},setInterval:()=>0,clearInterval(){},setTimeout:(run,ms)=>{if(timers)timers.push({run,ms});else run();}});
  const all=node=>node.children.flatMap(c=>[c,...all(c)]),overlay=()=>doc.root.children.at(-1),kind=()=>overlay()?.dataset.rehoming??null,buttons=()=>all(overlay()).filter(n=>n.tag==='button'&&n.className.includes('nd-push'));
  return{doc,api,calls,fetched,kind,buttons,overlay,all:()=>all(overlay()),choice:name=>buttons().find(b=>b.dataset.rehomingChoice===name),texts:()=>all(overlay()).filter(n=>n.tag==='p').map(n=>n.textContent),settle:()=>new Promise(r=>setImmediate(r))};
 }
@@ -227,4 +234,43 @@ test('the game words a listed pet\'s facts with the Petz Profile\'s own template
  for(const bad of [null,{},{species:'pig',breed:'Calico',facts},{species:'cat',breed:'',facts},{species:'cat',breed:'Ca\nlico',facts},{species:'cat',breed:'x'.repeat(256),facts},{species:'cat',breed:'Calico'},{species:'cat',breed:'Calico',facts:{...facts,age:101}},
   {species:'cat',breed:'Calico',facts:{...facts,age:1.5}},{species:'cat',breed:'Calico',facts:{...facts,female:1}},{species:'cat',breed:'Calico',facts:{...facts,date:2**31}},{species:'cat',breed:'Calico',facts:{...facts,noPregnancyLine:undefined}}])assert.equal(f.describe(bad),null,JSON.stringify(bad));
  assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0},'the scratch storage is released');
+});
+
+test('disabling Rehome closes its panel and prevents opening or contacting any server',async()=>{
+ let change;
+ const setting={enabled:true,subscribe(fn){change=fn;}};
+ const f=page(SHARING,{playerSetting:setting});
+ await f.api.open('choose');assert.equal(f.kind(),'choose');
+ setting.enabled=false;change(false);
+ assert.equal(f.kind(),null);
+ for(const kind of ['choose','adopt','rehome'])await f.api.open(kind);
+ assert.deepEqual(f.fetched,[]);assert.deepEqual(f.calls,[]);
+ setting.enabled=true;change(true);await f.api.open('adopt');
+ assert.deepEqual(f.fetched,['/api/rehoming/pets']);
+});
+
+test('the Adoption Center button reads the player setting on every press',()=>{
+ let on=false,opens=0;
+ const actor=sprite(),api=createNativeAdoptionRehome({getShlGlobals:()=>({})},{
+  policy:createUiAvailability({}),playerEnabled:()=>on,open:()=>opens++
+ });
+ api.layout(actor.execution);
+ const click=()=>{api.input(actor,460,300,true,false,false,()=>{});api.input(actor,460,300,false,true,false,()=>{});};
+ click();assert.equal(opens,0);on=true;click();assert.equal(opens,1);on=false;click();assert.equal(opens,1);
+});
+
+test('a custom Rehome pool can be selected on a site without a local pool and reset during play',async()=>{
+ let changed;
+ const setting={enabled:true,usesCustomServer:true,serverUrl:'https://custom.example',
+  subscribe(){},subscribeServer(fn){changed=fn;}};
+ const f=page({},{playerSetting:setting});
+ await f.api.open('choose');
+ assert.equal(f.kind(),'choose');
+ assert.equal(f.choice('adopt').disabled,false);
+ assert.deepEqual(f.fetched,[]);
+ setting.usesCustomServer=false;setting.serverUrl='https://game.example';changed(setting.serverUrl);
+ assert.equal(f.kind(),null);
+ await f.api.open('adopt');assert.equal(f.kind(),null);
+ await f.api.open('choose');assert.equal(f.kind(),'rehome');
+ assert.deepEqual(f.fetched,[]);
 });

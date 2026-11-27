@@ -54,6 +54,8 @@ and data. The desktop application serves those files on loopback and keeps saves
 The packaging tools run inside the published image with its filesystem read-only. The browser code, help pages, changelogs, in-game icons and game assets come from that image, including when verifying an older digest. The preparation job validates the shared web release once and writes both game folders directly to a temporary output directory on the runner before uploading either archive.
 Use the game's backup and restore controls to transfer saves from a browser.
 
+The Petz payload includes its runtime settings, native application resources and Adoption Center locally. Shared Rehome listings and transfers use the desktop loopback API when the player enables sharing. The packager embeds no placeholder listings and requires no connection to the sharing service. Oddballz packages omit the Petz Rehome settings.
+
 To verify installer changes, run **Desktop installers** from Actions, select the branch to test and enter a previously published image as `ghcr.io/petzreframed/reframed@sha256:<digest>`. This builds and opens all six installers using that image's game data. The manual run leaves unsigned installers in the run artifacts. Production signing and release publication run through **Game build and Docker publish**.
 
 | Platform | Installer for each game |
@@ -69,7 +71,7 @@ publisher signature or Apple Developer ID notarization. [Download desktop releas
 
 ### Desktop updates
 
-Each packaged game checks its own feed on GitHub Releases once at startup, in the background. An offline game
+Automatic update checks default to on. Each packaged game reads its own settings before contacting an update server. With automatic checks off it sends no update request. With the default settings it checks its game-specific feed on GitHub Releases once at startup, in the background. An offline game
 starts normally. A newer native package version offers **Install and restart** or **Later**. Save the current game
 before accepting. Windows uses the NSIS installer, macOS installs its signed update archive containing the universal
 application, and Debian uses its native package installer, which may request administrator approval.
@@ -85,12 +87,15 @@ token from its process environment and uses GitHub's release asset API. The game
 Without access to the private repository, the game remains available offline. Existing installers from before
 this feature need to be updated manually once.
 
+A custom update server is an HTTPS directory containing `petz-update.json` or `oddballz-update.json`. Clearing the field restores `https://github.com/PetzReframed/Reframed/releases/latest/download`. A mirror can link to the original GitHub release artifact or host the correctly named package on its own origin. A signed installation still verifies the package against the public key embedded in the installed game. For manual updates, the configured directory should also provide the installer download page. GitHub credentials are used only with the built-in server. Authenticated requests go directly to the repository API and any redirected asset download uses a separate client without those credentials.
+
 To enable signed installation, generate and back up a Tauri updater signing key with `tauri signer generate`.
 Set the repository Actions variable `DESKTOP_UPDATER_PUBLIC_KEY` to the generated public file's content, the
 secret `DESKTOP_UPDATER_PRIVATE_KEY` to the contents of the private key file, and the optional secret
 `DESKTOP_UPDATER_KEY_PASSWORD` to its password. Keep the private key outside source control. The public key is
 embedded at build time. Built-in signed installation requires a client that already trusts that key.
-With signing unconfigured, newer releases still offer **Open release** to download the installer.
+With both keys unset, newer releases offer **Open release** to download the installer. If only one key is
+configured, release preparation stops before building the six installers.
 [Tauri updater signing and bundles](https://v2.tauri.app/plugin/updater/)
 
 In a signed package job the installed application verifies the exact update payload with its embedded key and

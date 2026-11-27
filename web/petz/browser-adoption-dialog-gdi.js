@@ -9,7 +9,7 @@ export function createBrowserAdoptionDialogGdi(world,{surface,document}){
  const fail=n=>{throw Error(`Browser Adoption dialog GDI requires ${n}.`);};
  if(typeof surface?.textTarget!=='function'||!document)fail('owned surface platform and document');
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
- const scratch=document.createElement('canvas'),measure=scratch.getContext('2d');
+ const scratch=document.createElement('canvas'),measure=scratch.getContext('2d'),pendingPortraits=new Map();
  const DIALOG_FONT=Object.freeze({css:'400 11px "MS Sans Serif", Arial, sans-serif'});
  const css=font=>(font??DIALOG_FONT).css??fail('presentation font');
  function createFonts(){return {field0:Object.freeze({css:'600 20px Arial, sans-serif'}),field4:Object.freeze({css:'600 11px Arial, sans-serif'}),flag8:0,flag9:0};}
@@ -29,6 +29,15 @@ export function createBrowserAdoptionDialogGdi(world,{surface,document}){
   const r=controlRect(hwnd,id);
   if(petPortrait){
    surface.drawPetPortrait(dc,bitmap,r.left+2,r.top+2,r.width-4,r.height-4,petPortrait==='over');
+   const pending=world.pendingPetPortraitCoverage?.(bitmap);
+   if(pending&&pendingPortraits.get(hwnd)!==pending){
+    pendingPortraits.set(hwnd,pending);
+    pending.then(mask=>{
+     if(pendingPortraits.get(hwnd)!==pending)return;
+     pendingPortraits.delete(hwnd);
+     if(mask&&world.isWindow(hwnd))world.invalidateRect(hwnd,null,1);
+    });
+   }
    return 1;
   }
   const heap=call('getNativeRuntimeMemory'),info=heap.registerStackStorage(new Uint8Array(24)),source=call('createCompatibleDC',dc);

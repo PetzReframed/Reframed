@@ -9,6 +9,7 @@ import shutil
 from tempfile import TemporaryDirectory
 
 from deploy.web_releases import ODDBALLZ_PREFIX, WebReleases
+from server.petz.rehoming import RehomingConfig
 from server.petz.runtime_assets import load_runtime_assets
 from tools.petz.desktop_voice import write_desktop_voice
 from server.shared.changelog import WEB_ROOT, game_root, read_changelog
@@ -60,7 +61,6 @@ def write_petz_payload(root, assets):
     shutil.copyfile(assets.help_packet, root / 'api/native-help')
     write_json(root / 'api/voice-vocabulary', {'resources': assets.voice_vocabulary})
     write_json(root / 'api/voice-engine', write_desktop_voice(root))
-    write_json(root / 'api/rehoming/pets', {'pets': []})
     if (assets.root / 'notices').is_dir():
         shutil.copytree(assets.root / 'notices', root / 'notices', dirs_exist_ok=True)
 
@@ -82,6 +82,11 @@ def write_game(root, releases, game, runtime, oddballz_bundle):
     config['buildId'] = build
     if game == 'petz':
         write_petz_payload(root, runtime)
+        # The desktop server forwards player-initiated Rehome requests. Keep startup
+        # configuration local even if the hosted service is unavailable.
+        rehoming = RehomingConfig(enabled=True)
+        config['rehoming'] = {'enabled': rehoming.enabled, 'maxPetBytes': rehoming.max_pet_bytes,
+                              'visitSeconds': rehoming.visit_seconds, 'nameFilter': rehoming.name_filter}
     else:
         bundle = runtime.oddballz_bundle_root if runtime else Path(oddballz_bundle)
         if bundle is None:

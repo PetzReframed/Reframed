@@ -19,6 +19,7 @@ import {nativeWasmKernels,nativeMotionScratch} from './native-wasm-kernels.js';
 // At the end of the interval the display is exactly the published frame N.
 // New actors, scene changes and jumps larger than MAX_STEP pixels snap.
 const MAX_STEP=48;
+const OwnerWords=Uint16Array,ownerSlice=Uint16Array.prototype.slice;
 const nativeBgrSubarray=Uint8Array.prototype.subarray;
 const maskIndexOf=Uint8Array.prototype.indexOf,maskLastIndexOf=Uint8Array.prototype.lastIndexOf;
 const invoke=Function.prototype.call.bind(Function.prototype.call);
@@ -215,7 +216,10 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
       if(!mask)mask=new Uint8Array(width*height);
       mask[y*width+x]=1;
      }
-     if(!owner)owner=state.owner??=new Uint16Array(ownerSize);
+     if(!owner){
+      owner=state.owner??=new Uint16Array(ownerSize);
+      state.privateDepth=wasm===null&&Uint16Array===OwnerWords;
+     }
      owner[(p.top+y)*info.width+p.left+x]=z;
      if(first<0)first=x;
      last=x;
@@ -278,6 +282,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
  // screen-width gap between rows. Dense or mixed layouts keep one bulk fill.
  function clearDepth(state){
   if(!state.dirtyEnd)return;
+  state.privateDepth=false;
   const stride=state.dirtyStride,width=state.dirtyRight-state.dirtyLeft;
   if(stride&&width*4<=stride&&stride-width>=64&&state.dirtyEnd-state.dirtyStart>stride){
    const end=state.dirtyEnd;
@@ -337,7 +342,13 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
    (state.dirtyRight-state.dirtyLeft)*4<=width&&state.dirtyEnd-state.dirtyStart>width&&
    Object.getOwnPropertyDescriptor(info,'width')?.value===width&&Number.isInteger(width)&&
    Number.isInteger(start)&&Number.isInteger(height)&&start+width*height<=map.length;
-  if(packed&&!sparsePacked){
+  // A fresh JS depth map has seen only indexed writes. A room-sized
+  // publication can own it directly; subsequent paints allocate fresh words.
+  const wholePrivate=state.privateDepth&&state.owner===map&&state.depth===0&&packed&&start===0&&width===info.width&&height===info.height&&
+   map.length>=4096&&map.length===width*height&&map.slice===ownerSlice&&!Object.hasOwn(OwnerWords,Symbol.species);
+  if(wholePrivate){
+   patchOwner=map;state.owner=null;state.privateDepth=false;state.dirtyStart=Infinity;state.dirtyEnd=0;
+  }else if(packed&&!sparsePacked){
    const end=start+width*height,first=Math.max(start,state.dirtyStart),last=Math.min(end,state.dirtyEnd);
    // A room-wide sweep can include whole clean rows above or below the paints.
    // Use one slice for tiny or mostly dense patches and preserve short-map bounds.

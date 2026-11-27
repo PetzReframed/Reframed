@@ -815,6 +815,7 @@ class ImageInputsTests(unittest.TestCase):
                      'browser-picture-keep-worker.js': "import {value} from './shared.js';globalThis.pictureWorker=value;",
                      # The pose drawing worker, started by URL like the picture keeper's.
                      'browser-mod-archive-worker.js': 'export const modWorker=true;',
+                     'browser-rehome-network-worker.js': 'export const rehomeWorker=true;',
                      'browser-ballz-pose-worker.js': "import {value} from './shared.js';globalThis.poseWorker=value;",
                      'vendor/jxl.LICENSE': 'codec licence', 'vendor/jxl-third-party.LICENSE': 'codec notices',
                      # Oddballz, compiled into the same release (its page beside index.html as oddballz.html).

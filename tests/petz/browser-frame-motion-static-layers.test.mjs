@@ -30,6 +30,30 @@ test('unchanged foreground actors defer the room depth map until the first paint
  }
 });
 
+test('a room-sized foreground publication owns its fresh JavaScript depth map without another allocation',()=>{
+ const width=128,height=64,pixels=new Uint8Array(width*height*3),bitmap={},canvas={},actor={};
+ const capture=createBrowserFrameMotionCapture({wasm:null,surface:{
+  bitmapForSurface:()=>bitmap,bitmapOriginForSurface:()=>({x:0,y:0}),bitmapPixels:()=>pixels,
+  describeBitmap:()=>({width,height,stride:width*3,bitsPerPixel:24,topDown:true})}});
+ capture.display(canvas,{source:bitmap,x:0,y:0,sourceX:0,sourceY:0});
+ const rect={field0:0,field4:0,field8:width,fieldc:height};
+ let state;const set=Map.prototype.set;
+ try{
+  Map.prototype.set=function(key,value){if(key===bitmap&&value&&Object.hasOwn(value,'owner'))state=value;return set.call(this,key,value);};
+  capture.before(actor,bitmap,rect);capture.after(actor,bitmap,rect,rect);
+ }finally{Map.prototype.set=set;}
+ capture.take(canvas);
+ const paint=(x,ink)=>{
+  capture.before(actor,bitmap,rect);pixels.fill(ink);
+  capture.after(actor,bitmap,rect,{...rect,field0:x,field8:x+width});
+ };
+ paint(1,45);const first=state.owner,patch=capture.take(canvas);
+ assert.equal(patch.owner,first);assert.equal(state.owner,null);assert.ok(first.every(z=>z===1));
+ paint(2,85);assert.notEqual(state.owner,first);
+ const other=capture.take(canvas);other.owner.fill(7);
+ assert.ok(first.every(z=>z===1));
+});
+
 test('a self-restoring motion kernel retains its complete delegated depth output',async()=>{
  const wasm=await createNativeWasmKernels({simd:false});assert.ok(wasm.ready);
  const width=32,height=12,pixels=new Uint8Array(width*height*3),bitmap={},canvas={},actor={};

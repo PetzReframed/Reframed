@@ -138,3 +138,18 @@ function readPet(data,{breeds,ownPet,localFile}){
  if(r.position!==data.length)fail('Unexpected bytes after the pet picture');
  return Object.freeze({name:latin(name),breed:latin(breed),species:species?'dog':'cat'});
 }
+
+export function savedPetPortraitDib(bytes){
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),prefix=PICTURE_MARKER.length+4;
+ for(let at=bytes.length-prefix-PICTURE[0];at>=Math.max(0,bytes.length-prefix-PICTURE[1]);at--){
+  if(bytes[at]!==PICTURE_MARKER[0]||!PICTURE_MARKER.every((b,i)=>bytes[at+i]===b))continue;
+  const dib=at+prefix;
+  if(view.getUint32(dib-4,true)===bytes.length-dib&&view.getUint32(dib,true)===40&&view.getInt32(dib+4,true)===108&&view.getInt32(dib+8,true)===80&&view.getUint16(dib+12,true)===1&&view.getUint16(dib+14,true)===24&&view.getUint32(dib+16,true)===0)return bytes.subarray(dib);
+ }
+ return null;
+}
+export function encodePetPortraitMask(mask){return btoa(String.fromCharCode(...mask));}
+export function decodePetPortraitMask(text){
+ if(typeof text!=='string'||text.length!==1440||!/^[A-Za-z0-9+/]+$/.test(text))throw Error('Invalid pet portrait coverage.');
+ return Uint8Array.from(atob(text),c=>c.charCodeAt(0));
+}

@@ -1,14 +1,24 @@
 from contextlib import nullcontext
 from pathlib import Path
-from subprocess import CalledProcessError
+from subprocess import CalledProcessError, CompletedProcess
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from tools.shared.check_desktop_installer import verify
+from tools.shared.check_desktop_installer import run as run_installer_command, verify
 
 
 class MacOSDesktopInstallerTests(TestCase):
+    def test_smoke_requires_verified_file_exit_code(self):
+        for code in (0, 1, 73):
+            with self.subTest(code=code), patch('tools.shared.check_desktop_installer.subprocess.run',
+                                               return_value=CompletedProcess([], code)):
+                if code == 73:
+                    run_installer_command('game', '--smoke-test')
+                else:
+                    with self.assertRaisesRegex(RuntimeError, 'did not complete File > Exit'):
+                        run_installer_command('game', '--smoke-test')
+
     def test_launch_installed_universal_game_after_detaching_its_image(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)
