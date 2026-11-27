@@ -58,7 +58,7 @@ impl File {
             if count == 0 { break; }
             hash.update(&buffer[..count]);
         }
-        Ok(format!("{:x}", hash.finalize()) == self.sha256)
+        Ok(crate::digest_hex(&hash.finalize()) == self.sha256)
     }
 
     async fn install(&self, packages: &Packages) -> Result<(), Failure> {
@@ -92,7 +92,7 @@ impl File {
                     out.write_all(&chunk).await.map_err(storage)?;
                 }
             }
-            if received != self.size || format!("{:x}", hash.finalize()) != self.sha256 {
+            if received != self.size || crate::digest_hex(&hash.finalize()) != self.sha256 {
                 return Err(mismatch());
             }
             out.flush().await.map_err(storage)?;
@@ -203,7 +203,7 @@ mod tests {
     fn voice_install_rejects_corruption_and_reuses_verified_offline_files() {
         tauri::async_runtime::block_on(async {
             let temp = tempfile::tempdir().unwrap();
-            let digest = format!("{:x}", Sha256::digest(b"model"));
+            let digest = crate::digest_hex(&Sha256::digest(b"model"));
             let row = json!({"path":"model/test.bin","bundled":"bootstrap","size":5,"sha256":digest});
             std::fs::write(temp.path().join("voice-packages.json"), json!({"engines":{"vosk":[row]}}).to_string()).unwrap();
             let cache = temp.path().join("cache");

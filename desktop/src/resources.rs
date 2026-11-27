@@ -40,7 +40,7 @@ impl IntoResponse for Failure{fn into_response(self)->Response{(self.0,Json(json
 fn bad(message:&str)->Failure{Failure(StatusCode::BAD_REQUEST,"invalid",message.into())}
 fn stale()->Failure{Failure(StatusCode::PRECONDITION_FAILED,"changed","Resource changed on disk".into())}
 fn conflict()->Failure{Failure(StatusCode::CONFLICT,"exists","Resource name already exists or is ambiguous".into())}
-fn hex(data:impl AsRef<[u8]>)->String{format!("{:x}",Sha256::digest(data))}
+fn hex(data:impl AsRef<[u8]>)->String{crate::digest_hex(&Sha256::digest(data))}
 fn ms(t:SystemTime)->u64{t.duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64}
 fn time(t:u64)->Result<SystemTime>{if t>253402300799999{return Err(bad("Invalid timestamp"))}Ok(UNIX_EPOCH+Duration::from_millis(t))}
 #[derive(Serialize,Deserialize,Clone)]
@@ -75,7 +75,7 @@ fn digest(f:&mut File)->Result<String>{
   if size>MAX_FILE{return Err(Failure(StatusCode::PAYLOAD_TOO_LARGE,"too-large","Resource file is too large".into()))}
   h.update(&buf[..n]);
  }
- Ok(format!("{:x}",h.finalize()))
+ Ok(crate::digest_hex(&h.finalize()))
 }
 fn read_times(s:&Store)->Result<Times>{
  read_directory_times(&s.root)
@@ -155,7 +155,7 @@ fn body_stage(d:&Arc<Dir>,input:&mut impl Read,modified:Option<u64>)->Result<(St
   if size>MAX_FILE{return Err(Failure(StatusCode::PAYLOAD_TOO_LARGE,"too-large","Resource file is too large".into()))}
   out.write_all(&buf[..n])?;hash.update(&buf[..n]);}
  if let Some(t)=modified{out.set_times(FileTimes::new().set_modified(time(t)?))?}
- out.sync_all()?;Ok((stage,format!("{:x}",hash.finalize()),size))
+ out.sync_all()?;Ok((stage,crate::digest_hex(&hash.finalize()),size))
 }
 fn target<'a>(s:&'a Store,folder:&str,n:&str)->Result<&'a Arc<Dir>>{
  let (dir,ext)=s.folders.get(folder).ok_or_else(||bad("Unknown resource folder"))?;

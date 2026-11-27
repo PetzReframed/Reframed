@@ -24,6 +24,20 @@ use std::{io, net::{Ipv4Addr, TcpListener}, time::Duration};
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 use tower_http::services::ServeDir;
 
+fn digest_hex(digest: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut text = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        write!(text, "{byte:02x}").expect("writing to String cannot fail");
+    }
+    text
+}
+
+#[test]
+fn digest_hex_preserves_leading_zeroes_and_lowercase() {
+    assert_eq!(digest_hex(&[0, 10, 16, 255]), "000a10ff");
+}
+
 fn server_headers(response: &mut Response, path: &str) {
     let headers = response.headers_mut();
     headers.insert("cross-origin-opener-policy", HeaderValue::from_static("same-origin"));
