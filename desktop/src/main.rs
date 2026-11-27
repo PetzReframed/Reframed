@@ -57,6 +57,14 @@ fn server_headers(response: &mut Response, path: &str) {
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
 }
 
+fn report_smoke_failure(message: &str) {
+    eprintln!("{message}");
+    // GUI-subsystem builds can start without usable standard handles on Windows.
+    if let Some(path) = std::env::var_os("REFRAMED_INSTALLER_SMOKE_REPORT") {
+        let _ = std::fs::write(path, message);
+    }
+}
+
 fn main() {
     let smoke = std::env::args().any(|arg| arg == "--smoke-test");
     let mut builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
@@ -200,7 +208,7 @@ fn main() {
                 if !smoke && game == "petz" && screensaver::menu(nav_app.clone(), url.path()) { return false; }
                 if smoke && url.path() == "/__desktop_smoke" {
                     let reason = url.query_pairs().find(|(key, _)| key == "error").map(|(_, text)| text);
-                    eprintln!("Packaged game smoke check failed: {}", reason.as_deref().unwrap_or("Unknown error"));
+                    report_smoke_failure(&format!("Packaged game smoke check failed: {}", reason.as_deref().unwrap_or("Unknown error")));
                     nav_app.exit(1);
                     return false;
                 }
@@ -225,7 +233,7 @@ fn main() {
             let timeout_app = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(Duration::from_secs(120)).await;
-                eprintln!("Packaged game smoke check timed out");
+                report_smoke_failure("Packaged game smoke check timed out");
                 timeout_app.exit(1);
             });
         }
@@ -249,5 +257,8 @@ fn main() {
             updates::start(app.handle().clone(), game, label, server, update_path);
         }
         Ok(())
-    }).run(tauri::generate_context!()).expect("Unable to start game");
+    }).run(tauri::generate_context!()).unwrap_or_else(|error| {
+        if smoke { report_smoke_failure(&format!("Unable to start game: {error}")); }
+        panic!("Unable to start game: {error}");
+    });
 }

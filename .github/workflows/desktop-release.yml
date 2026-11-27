@@ -214,6 +214,15 @@ jobs:
         run: |
           python tools/shared/check_desktop_installer.py --game "$GAME" --platform "$PLATFORM" --target desktop/target --out dist/installers --updater-config "desktop/$GAME.conf.json"
           python -m tools.shared.desktop_updates --game "$GAME" --platform "$PLATFORM" --target desktop/target --out dist --config "desktop/$GAME.conf.json"
+      - name: Keep the Windows installer for diagnosing a failed package
+        if: failure() && runner.os == 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diagnostic-installer-${{ matrix.game }}-${{ github.run_attempt }}
+          path: desktop/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: ignore
+          compression-level: 0
+          retention-days: 2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-installer-${{ matrix.game }}-${{ matrix.platform }}
