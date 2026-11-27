@@ -817,7 +817,7 @@ test('packed adoption bitmap import and postcard readback copy matching scanline
  }finally{if(descriptor)Object.defineProperty(Uint8Array.prototype,'set',descriptor);else delete Uint8Array.prototype.set;}
 });
 
-test('24-bit adoption bitmap import and readback copy each padded row once',async()=>{
+test('24-bit adoption bitmap import preserves padding and readback batches contiguous rows',async()=>{
  const original=Uint8Array.prototype.set,descriptor=Object.getOwnPropertyDescriptor(Uint8Array.prototype,'set');
  let watched=null,copies=[];
  Uint8Array.prototype.set=function(data,...args){
@@ -844,7 +844,7 @@ test('24-bit adoption bitmap import and readback copy each padded row once',asyn
    for(let y=0;y<2;y++){
     const at=(sign>0?2-y:1+y)*stride;want.set(expected.subarray(at,at+rowBytes),y*stride);want[y*stride+rowBytes]=0;
    }
-   assert.deepEqual([...out],[...want]);assert.deepEqual(copies,[51,51]);
+   assert.deepEqual([...out],[...want]);assert.deepEqual(copies,sign>0?[rowBytes,rowBytes]:[2*stride]);
   }
  }finally{if(descriptor)Object.defineProperty(Uint8Array.prototype,'set',descriptor);else delete Uint8Array.prototype.set;}
 });

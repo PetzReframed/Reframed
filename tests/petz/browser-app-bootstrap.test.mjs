@@ -7,14 +7,14 @@ import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 const source=readFileSync(new URL('../../web/petz/app.js',import.meta.url),'utf8');
 // Execute the actual entry body, replacing only its module bindings with deferred services.
 const body=source.replace(/^import .*;\r?\n/gm,'').replace('export let applicationSession','let applicationSession').replace("import('./native-application-page.js')",'loadPage()');
-const execute=new (Object.getPrototypeOf(async function(){}).constructor)('document','console','createBrowserLanguageSettings','createBrowserI18n','loadUiConfiguration','loadBrowserHelpMenu','loadIntroPages','loadPage',body+'\nreturn applicationSession;');
+const execute=new (Object.getPrototypeOf(async function(){}).constructor)('document','window','console','createBrowserLanguageSettings','createBrowserI18n','loadUiConfiguration','loadBrowserHelpMenu','loadIntroPages','loadPage',body+'\nreturn applicationSession;');
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return{promise,resolve,reject};};
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function fixture(){
  const status={textContent:'Loading Petz 5 Reframed…',role:'status',setAttribute(k,v){this[k]=v;}},root={hidden:false,children:[status],replaceChildren(...children){this.children=children;}},document={body:root,documentElement:{},getElementById:id=>id==='bootstrap-status'?status:null};
  const gates=Array.from({length:4},deferred),calls=[],errors=[],i18n=createBrowserI18n({messages:{'progress.bootstrapSettings':'Settings pending','progress.bootstrapInterface':'Interface pending','error.bootstrap':'Bootstrap failed'}});
  const loaders=gates.map((gate,index)=>()=>{calls.push(index);return gate.promise;});
- const result=execute(document,{error:e=>errors.push(e)},createBrowserLanguageSettings,()=>i18n,...loaders);
+ const result=execute(document,{localStorage:null},{error:e=>errors.push(e)},createBrowserLanguageSettings,()=>i18n,...loaders);
  return{status,root,document,gates,calls,errors,result,ready(){for(let i=0;i<3;i++)gates[i].resolve(i===0?{hidden:['toolbar.start']}:i===1?{topics:[]}:{pages:[]});}};
 }
 test('HTML provides a visible accessible fallback even before entry imports finish',()=>{

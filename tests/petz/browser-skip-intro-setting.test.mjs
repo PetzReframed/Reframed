@@ -63,14 +63,15 @@ test('the page owns the setting and hands it to either runtime; the worker sends
  const page=read('native-application-page.js'),host=read('browser-native-application-host.js'),worker=read('browser-native-application-worker.js'),game=read('browser-native-application.js');
  assert.ok(page.includes('const skipIntroSetting=createBrowserSkipIntroSetting({storage:optionStorage});'));
  assert.ok(page.includes('nameTags:nameTagsSetting,skipIntro:skipIntroSetting,'));
- assert.ok(host.includes('skipIntro:skipIntro?.enabled===true,nameTags:'));assert.ok(host.includes("case 'skipIntro':skipIntro?.set(data.v);break;"));
+ assert.ok(host.includes('skipIntro:skipIntro?.enabled===true,'));assert.ok(host.includes("case 'skipIntro':skipIntro?.set(data.v);break;"));
  const line=worker.split(/\r?\n/).find(l=>l.includes('const skipIntro=createBrowserSkipIntroSetting('));assert.ok(line);
  for(const start of [false,true]){
   const posts=[],pageSetting=createBrowserSkipIntroSetting(),make=new Function('createBrowserSkipIntroSetting','skip','post',line+String.fromCharCode(10)+'return skipIntro;');
   pageSetting.set(start);const inWorker=make(createBrowserSkipIntroSetting,pageSetting.enabled,message=>{posts.push(message);pageSetting.set(message.v);});
   assert.equal(inWorker.enabled,start);inWorker.set(!start);assert.deepEqual(posts,[{k:'skipIntro',v:!start}]);assert.equal(pageSetting.enabled,!start);
  }
- assert.ok(worker.includes('skipIntro,catsEatMice,growWhileAway,nameTags,framePresenter:'),'the game in the worker gets the setting');
+ const runtimeOptions=worker.split('return createBrowserNativeApplication({')[1].split('framePresenter:')[0];
+ assert.match(runtimeOptions,/,skipIntro,/,'the game in the worker gets the setting');
  // The game reads it when it starts, and its General Options gets the box.
  assert.ok(game.includes('world.nativeIntroSkipped=skipIntro?.enabled===true;'));
  assert.ok(game.includes('createBrowserGeneralOptionsExtension({uiConfiguration,roomDownloads,frameRate,rateOverlay,gpuDrawing,nameTags,skipIntro,'));
