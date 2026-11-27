@@ -138,6 +138,7 @@ jobs:
             !/*/
             /desktop/
             /tools/shared/
+            /tests/shared/requirements.txt
             /web/petz/browser-desktop-input-region.js
             /web/petz/browser-desktop-scene.js
             /web/icons/
@@ -209,6 +210,9 @@ jobs:
             cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_fullscreen::tests
             cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_rehoming_
           fi
+      - name: Install the Windows WebView test driver
+        if: runner.os == 'Windows' && matrix.game == 'petz'
+        run: python -m pip install -r tests/shared/requirements.txt
       - name: Open the packaged game and collect its installer
         env:
           GAME: ${{ matrix.game }}

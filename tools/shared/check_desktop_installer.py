@@ -161,6 +161,8 @@ def verify(game, platform, target, output, updater_config=None, *, check_windows
             elif list(installed.rglob('*.scr')):
                 raise ValueError('Unexpected screen saver in the Oddballz installer')
             run(exe, *smoke)
+            if game == 'petz':
+                run(Path(sys.executable), Path(__file__).with_name('check_windows_overlay.py'), exe, timeout=120)
             # NSIS uses the account's real shell folders even with /D.
             if check_windows_uninstall:
                 verify_windows_uninstall(game, exe, directory, release)

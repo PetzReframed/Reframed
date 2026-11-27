@@ -131,6 +131,12 @@ mod tests {
     use super::InputRegion;
 
     #[test]
+    fn scales_viewport_rectangles_outward_at_fractional_display_scale() {
+        let shape = InputRegion { width: 4, height: 4, rects: vec![[1, 1, 2, 2], [3, 3, 1, 1]] };
+        assert_eq!(shape.scaled(5, 6), vec![[1, 1, 4, 5], [3, 4, 5, 6]]);
+    }
+
+    #[test]
     fn accepts_empty_background_and_rejects_unbounded_regions() {
         let mut shape = InputRegion { width: 1920, height: 1080, rects: vec![] };
         assert!(shape.valid());

@@ -128,17 +128,32 @@ def verify(executable):
                     handle = window_at(point)
                     return root(handle, 2) if handle else None
 
+                get_dc = api('GetDC', hwnd, hwnd)
+                release_dc = api('ReleaseDC', integer, hwnd, hwnd)
+                pixel = ctypes.WinDLL('gdi32').GetPixel
+                pixel.argtypes = [hwnd, integer, integer]
+
+                def screen_colors():
+                    dc = get_dc(None)
+                    try:
+                        return [pixel(dc, p.x, p.y) for p in (left, right)]
+                    finally:
+                        release_dc(None, dc)
+
+                def navy(color):
+                    # The monitor color profile can shift the source RGB(0,0,128).
+                    r, g, b = color & 255, (color >> 8) & 255, (color >> 16) & 255
+                    return b > 64 and b - max(r, g) > 48
+
                 def verify_hits(left_target, right_target, label):
                     try:
                         wait_for(lambda: hit(left) == left_target and hit(right) == right_target, label)
+                        wait_for(lambda: list(map(navy, screen_colors())) ==
+                                 [left_target == game, right_target == game], 'visible foreground art')
                     except RuntimeError as exc:
                         name = ctypes.create_unicode_buffer(256)
                         window_class(hit(left), name, len(name))
-                        dc = api('GetDC', hwnd, hwnd)(None)
-                        pixel = ctypes.WinDLL('gdi32').GetPixel
-                        pixel.argtypes = [hwnd, integer, integer]
-                        colors = [hex(pixel(dc, p.x, p.y)) for p in (left, right)]
-                        api('ReleaseDC', integer, hwnd, hwnd)(None, dc)
+                        colors = list(map(hex, screen_colors()))
                         raise RuntimeError(f'{label}: left={hit(left)} ({name.value}), right={hit(right)}, '
                                            f'probe={probe}, game={game}, style={style(game, -20):#x}, '
                                            f'points={(left.x, left.y, right.x)}, colors={colors}, '

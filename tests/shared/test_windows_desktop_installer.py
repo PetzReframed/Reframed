@@ -112,6 +112,9 @@ class WindowsDesktopInstallerTests(TestCase):
                                 (installed / 'Petz 5 Reframed.scr').write_bytes(b'game')
                         elif '--smoke-test' in args:
                             self.assertEqual(command.name, f'{game}-reframed.exe')
+                        elif isinstance(args[0], Path) and args[0].name == 'check_windows_overlay.py':
+                            self.assertEqual(game, 'petz')
+                            self.assertEqual(args[1].name, 'petz-reframed.exe')
                         else:
                             self.assertEqual(command.read_bytes(), b'uninstaller')
                             self.assertEqual(args[0], '/S')
