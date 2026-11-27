@@ -3,7 +3,6 @@
 <meta charset="utf-8">
 <title>Petz Desktop overlay check</title>
 <style>
-  html, body, main { height: 100%; margin: 0; }
   html { background: rgb(1, 254, 3); }
   html, body, main { margin: 0; width: 100%; height: 100%; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
@@ -23,7 +22,7 @@
     present(active);
     location.assign('/__desktop/background/' + (active ? 'enter' : 'leave'));
   };
-  if (!window.__REFRAMED_WIN32_COLOR_KEY__) {
+  if (!window.__REFRAMED_WIN32_WINDOW_REGION__) {
     requestAnimationFrame(() => location.assign('/__desktop/overlay-probe'));
   }
 </script>
