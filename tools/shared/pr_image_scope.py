@@ -23,7 +23,7 @@ UNRELATED = ('.github/dependabot.yml', '.gitignore', '.env.example', 'AGENTS.md'
 # Folders whose files cannot reach it either: the documentation and its wiki converter, which .dockerignore leaves out.
 UNRELATED_FOLDERS = ('docs/', '.github/wiki/')
 UNRELATED_WORKFLOWS = ('.github/workflows/game-runtime-private.yml', '.github/workflows/mods-upgrade.yml',
-                       '.github/workflows/babyz-nursery.yml',
+                       '.github/workflows/babyz-nursery.yml', '.github/workflows/desktop-dependencies.yml',
                        '.github/workflows/oddballz-playpen.yml', '.github/workflows/petz-file-backup.yml',
                        '.github/workflows/petz-windows-fonts.yml',
                        '.github/workflows/reviewed-mod-room.yml', '.github/workflows/wiki.yml')
