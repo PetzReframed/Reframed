@@ -20,6 +20,67 @@ pub fn transition<E>(
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
+pub struct MacOverlay {
+    was_fullscreen: bool,
+    was_topmost: bool,
+    waiting_for_space: bool,
+}
+
+#[cfg(target_os = "macos")]
+pub fn macos(
+    window: &tauri::WebviewWindow,
+    state: &std::sync::Mutex<Option<MacOverlay>>,
+    active: bool,
+) -> tauri::Result<()> {
+    let mut previous = state.lock().unwrap_or_else(|e| e.into_inner());
+    if active && previous.is_none() {
+        let was_fullscreen = window.is_fullscreen()?;
+        let was_topmost = window.is_always_on_top()?;
+        *previous = Some(MacOverlay { was_fullscreen, was_topmost, waiting_for_space: was_fullscreen });
+        let entered = if was_fullscreen {
+            // Cocoa sends a resize after returning to the original Space.
+            window.set_fullscreen(false)
+        } else {
+            // Simple fullscreen fills the current desktop. Native fullscreen creates a new Space.
+            window.set_simple_fullscreen(true).and_then(|()| window.set_always_on_top(true))
+        };
+        if let Err(error) = entered {
+            if !was_fullscreen { let _ = window.set_simple_fullscreen(false); }
+            *previous = None;
+            return Err(error);
+        }
+    } else if !active {
+        if let Some(overlay) = previous.as_ref() {
+            window.set_simple_fullscreen(false)?;
+            window.set_always_on_top(overlay.was_topmost)?;
+            if overlay.was_fullscreen { window.set_fullscreen(true)?; }
+            *previous = None;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+pub fn watch_space_transition(
+    window: &tauri::WebviewWindow,
+    state: std::sync::Arc<std::sync::Mutex<Option<MacOverlay>>>,
+) {
+    let target = window.clone();
+    window.on_window_event(move |event| {
+        if !matches!(event, tauri::WindowEvent::Resized(_)) { return; }
+        // A synchronous resize from simple fullscreen can re-enter this callback.
+        let Ok(mut previous) = state.try_lock() else { return };
+        let Some(overlay) = previous.as_mut() else { return };
+        if overlay.waiting_for_space && matches!(target.is_fullscreen(), Ok(false)) {
+            match target.set_simple_fullscreen(true).and_then(|()| target.set_always_on_top(true)) {
+                Ok(()) => overlay.waiting_for_space = false,
+                Err(error) => eprintln!("Desktop scene window: {error}"),
+            }
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::transition;

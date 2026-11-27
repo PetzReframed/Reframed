@@ -8,6 +8,8 @@ mod voice;
 mod background;
 #[cfg(any(not(windows), test))]
 mod desktop_fullscreen;
+#[cfg(target_os = "linux")]
+mod desktop_input;
 #[cfg(windows)]
 mod screensaver;
 
@@ -66,7 +68,8 @@ fn report_smoke_failure(message: &str) {
 }
 
 fn main() {
-    let smoke = std::env::args().any(|arg| arg == "--smoke-test");
+    let overlay_smoke = cfg!(windows) && std::env::args().any(|arg| arg == "--desktop-overlay-smoke");
+    let smoke = overlay_smoke || std::env::args().any(|arg| arg == "--smoke-test");
     let mut builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
     if !updates::PUBLIC_KEY.trim().is_empty() {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().pubkey(updates::PUBLIC_KEY.trim()).build());
@@ -90,7 +93,7 @@ fn main() {
         // The port is part of the IndexedDB origin. Bind it before opening the webview.
         #[cfg(windows)]
         let saver = if game == "petz" { screensaver::mode()? } else { None };
-        let listener = match TcpListener::bind((Ipv4Addr::LOCALHOST, port)) {
+        let listener = match TcpListener::bind((Ipv4Addr::LOCALHOST, if overlay_smoke { 0 } else { port })) {
             Ok(listener) => listener,
             #[cfg(windows)]
             Err(error) if game == "petz" && !smoke && error.kind() == io::ErrorKind::AddrInUse => {
@@ -104,12 +107,17 @@ fn main() {
             Err(error) => return Err(error.into()),
         };
         listener.set_nonblocking(true)?;
+        let port = listener.local_addr()?.port();
         let authority = listener.local_addr()?.to_string();
         let origin = format!("http://{authority}");
         let redirect = move || async move { Redirect::temporary(entry) };
         let smoke_exit_ready = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let mut routes = Router::new();
-        if smoke {
+        if overlay_smoke {
+            routes = routes.route("/__desktop_overlay_smoke", get(|| async {
+                axum::response::Html(include_str!("overlay-smoke.html"))
+            }));
+        } else if smoke {
             let ready = smoke_exit_ready.clone();
             #[cfg(windows)]
             let smoke_app = app.handle().clone();
@@ -136,6 +144,10 @@ fn main() {
         let handoff = std::sync::Arc::new(tokio::sync::Notify::new());
         #[cfg(windows)]
         let routes = if game == "petz" && !smoke { screensaver::serve(routes, app.handle().clone(), saver.map(|_| handoff.clone()))? } else { routes };
+        #[cfg(target_os = "linux")]
+        let input = desktop_input::LinuxInput::default();
+        #[cfg(target_os = "linux")]
+        let routes = if game == "petz" { input.serve(routes, app.handle().clone(), origin.clone()) } else { routes };
         let service = routes
             .route("/", get(redirect))
             .route("/games/", get(redirect))
@@ -169,8 +181,10 @@ fn main() {
         }
         let nav_app = app.handle().clone();
         #[cfg(not(windows))]
-        let previous_fullscreen = std::sync::Mutex::new(None);
-        let url = origin.parse()?;
+        let previous_fullscreen = std::sync::Arc::new(std::sync::Mutex::new(None));
+        #[cfg(target_os = "macos")]
+        let mac_overlay = previous_fullscreen.clone();
+        let url = if overlay_smoke { format!("{origin}/__desktop_overlay_smoke") } else { origin.clone() }.parse()?;
         let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
             .title(app.config().product_name.as_deref().unwrap_or("Reframed"))
             .initialization_script("window.__REFRAMED_DESKTOP__ = true;")
@@ -203,11 +217,15 @@ fn main() {
                     if let Some(window) = nav_app.get_webview_window("main") {
                         #[cfg(windows)]
                         let result = background::set(&window, active);
-                        #[cfg(not(windows))]
+                        #[cfg(target_os = "macos")]
+                        let result = desktop_fullscreen::macos(&window, &previous_fullscreen, active);
+                        #[cfg(not(any(windows, target_os = "macos")))]
                         let result = desktop_fullscreen::transition(
                             &mut previous_fullscreen.lock().unwrap_or_else(|e| e.into_inner()),
                             active, || window.is_fullscreen(), |value| window.set_fullscreen(value),
                         );
+                        #[cfg(target_os = "linux")]
+                        let result = result.and_then(|_| input.transition(&window, active));
                         if let Err(error) = result {
                             eprintln!("Desktop scene window: {error}");
                         }
@@ -229,6 +247,8 @@ fn main() {
             { window = window.initialization_script("window.__REFRAMED_WIN32_COLOR_KEY__=true;"); }
             #[cfg(not(windows))]
             { window = window.transparent(true); }
+            #[cfg(target_os = "linux")]
+            { window = window.initialization_script("window.__REFRAMED_DESKTOP_INPUT_REGION__=true;"); }
             window = window.initialization_script("window.__REFRAMED_PETZ_DESKTOP_SCENE__=true;");
             #[cfg(windows)]
             if !smoke { window = window.initialization_script("window.__REFRAMED_WINDOWS_PETZ_SAVER__=true;"); }
@@ -238,7 +258,7 @@ fn main() {
         } else {
             window = window.inner_size(1280.0, 800.0);
         }
-        if smoke {
+        if smoke && !overlay_smoke {
             window = window.initialization_script(include_str!("smoke.js"));
             let timeout_app = app.handle().clone();
             tauri::async_runtime::spawn(async move {
@@ -248,6 +268,8 @@ fn main() {
             });
         }
         let main_window = window.build()?;
+        #[cfg(target_os = "macos")]
+        if game == "petz" { desktop_fullscreen::watch_space_transition(&main_window, mac_overlay); }
         if game == "oddballz" && !smoke {
             let game_app = app.handle().clone();
             let close_request = format!("if (window.dispatchEvent(new Event('reframed-close-request', {{cancelable:true}}))) location.assign('{origin}/__desktop/close')");

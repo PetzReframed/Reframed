@@ -3029,6 +3029,7 @@ name = "reframed-desktop"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "gtk",
  "http-body-util",
  "libc",
  "open",
