@@ -1055,7 +1055,8 @@ export function bindOddballzMenubar(doc,t=createBrowserI18n().t,win=globalThis.w
  const online=desktopOnline?async()=>{if(!onlinePolicy||!onlineKeys.every(onlinePolicy.allowed))return;
   const {createBrowserOnlineOptions}=await import('../shared/browser-online-options.js');
   onlinePanel??=createBrowserOnlineOptions({container:doc.body,i18n:{t},desktopFetch:(...args)=>win.fetch(...args)});void onlinePanel.open('online');}:undefined;
- const platform=createBrowserApplicationMenuPlatform(resources,{optionsPanels:{online},i18n:{t},sendMessage:(_hwnd,message,id)=>{
+ // Each command's source button already reflects deployment availability, including How To Order.
+ const platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:{hidden:[]},optionsPanels:{online},i18n:{t},sendMessage:(_hwnd,message,id)=>{
   if(message===0x111)resources.source(id)?.click();
   return 0;
  },gameSpeed:oddballzGameSpeedOf(doc,win)});

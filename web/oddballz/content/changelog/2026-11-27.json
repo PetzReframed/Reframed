@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "How To Order appears in the Help menu when enabled in deployment settings."
+    }
+  ]
+}

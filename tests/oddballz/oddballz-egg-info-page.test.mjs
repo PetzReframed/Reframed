@@ -190,7 +190,7 @@ test('retail walkthrough navigates real startup templates, returns from nested o
    const template=templates.get(id);
    return {template,pictures:new Map(template.controls.filter(c=>c.id===6000||c.id===6001).map(c=>[c.id,new Uint8Array([c.id])]))};
   }};};
-  const settings={'hidden order':{hidden:['menu.help.how_to_order']},'disabled next':{disabled:['intro.next']},
+  const settings={full:{hidden:[]},'hidden order':{hidden:['menu.help.how_to_order']},'disabled next':{disabled:['intro.next']},
    'hidden startup':{hidden:['menu.help.startup_screens']},'disabled startup':{disabled:['menu.help.startup_screens']}};
   bindOddballzStartupScreens(doc,k=>k,load,createUiAvailability(settings[mode]),{
    createObjectURL(){const url='blob:test-'+created.length;created.push(url);return url;},revokeObjectURL(url){revoked.push(url);}});
@@ -269,7 +269,7 @@ test('Oddballz ordering deployment policy gates the pending command and mnemonic
   let release;const wait=new Promise(resolve=>{release=resolve;});
   const mounting=prepareOddballzOrder(doc,bundle,k=>k,async()=>{
    requests++;await wait;
-   return {ok:mode!=='failure',json:async()=>({[mode]:[controlKey]})};
+   return {ok:mode!=='failure',json:async()=>({hidden:[],[mode]:[controlKey]})};
   });
   assert.ok(order.hidden);assert.ok(key('h',{altKey:true}));assert.equal(key('o'),false);assert.ok(key('a'));assert.equal(aboutOpens,1);
   release();if(mode==='failure')await assert.rejects(mounting,/deployment settings/);else assert.equal(await mounting,null);

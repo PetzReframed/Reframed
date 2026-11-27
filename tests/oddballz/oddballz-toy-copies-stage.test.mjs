@@ -46,7 +46,7 @@ function armRideWalk(unit,toy){
 // A spent Pogo stays stationary while its original nap timer runs.
 function settleRideToy(toy,step){
  toy.speed=0;
- if(toy.type===21)toy.field7f73=0;
+ if(toy.type===21){toy.field7f73=0;toy.field7f87=1680;}
  clearOddballzFilmstrip(toy.player);
  step();step();
 }

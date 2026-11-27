@@ -9,7 +9,7 @@ import {createOddballzSoundSharedState} from '../../web/oddballz/sound-queue.js'
 const box=(x,y)=>({left:x,top:y,right:x+14,bottom:y+14});
 function fixture(){
  const stage={width:200,height:120},shell=createOddballzShell(stage);
- const shelf={type:1,field7f73:1,field7f77:1,field8259:0,contents:{
+ const shelf={type:1,rect:{left:0,top:0,right:200,bottom:20},field7f73:1,field7f77:1,field8259:0,contents:{
   slots:Array.from({length:25},(_,i)=>box(200+i*20,30)),
   buttons:Array.from({length:13},(_,i)=>box(i*20,10)),funnel:box(160,50)}};
  const limbo={type:4},resolveSprite=id=>id===1?shelf:limbo;

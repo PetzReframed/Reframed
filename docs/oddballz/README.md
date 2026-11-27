@@ -55,6 +55,7 @@ Defects of the original game and of this port in this area, one page each: `bugs
 | [Window reactions ignored coat strokes](bugs/port/window-reactions-ignored-coat-strokes.md) | The petting receiver skipped creatures in global state 20. |
 | [A shared funnel could take a creature released on the floor](bugs/port/shared-funnel-took-a-creature-from-the-floor.md) | Another unit's return could carry a distant creature into the funnel. |
 | [A swallowed Gravitron did not pull loose toys](bugs/port/swallowed-gravitron-did-not-pull-toys.md) | While the creature owned the Gravitron, the toy's field could not move loose playpen objects. |
+| [How To Order was missing from Help when enabled](bugs/port/how-to-order-missing-from-help.md) | A second deployment policy hid the retail ordering command after the game enabled it. |
 | [Spitting out a Gravitron could move the player’s toy](bugs/port/spitting-out-gravitron-moved-the-player-toy.md) | The spit cue could move another Gravitron and leave the swallowed toy hidden. |
 | [Swallowed Gravitron play blocked coat strokes](bugs/port/swallowed-gravitron-blocked-coat-strokes.md) | The creature ignored a free hand touching exposed coat during swallowed Gravitron play. |
 | [A bare-hand snag blocked coat strokes](bugs/port/bare-hand-snags-blocked-coat-strokes.md) | Pressing exposed coat while the creature held the bare hand could leave it hanging. |

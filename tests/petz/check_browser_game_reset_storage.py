@@ -32,12 +32,13 @@ def main():
               const {resetBrowserGame}=await import('/web/petz/browser-game-reset.js');
               const {openBrowserNativePetStorage}=await import('/web/petz/browser-native-pet-storage.js');
               const {openBrowserFileLibrary}=await import('/web/petz/browser-file-library.js');
-              const names=['petz-native.pet-heads.v1','petz-native.pet-heads.v1.blobs','petz-online.file-library.v1'];
+              const {writePetPortraitCoverage}=await import('/web/petz/browser-pet-portrait-store.js');
+              const names=['petz-native.pet-heads.v1','petz-native.pet-heads.v1.blobs','petz-online.file-library.v1','petz-portrait-coverage'];
               const check=(ok,message)=>{if(!ok)throw Error(message);};
               const open=name=>new Promise((resolve,reject)=>{const r=indexedDB.open(name);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
               const rows=async(name,store)=>{const db=await open(name);try{return await new Promise((resolve,reject)=>{const tx=db.transaction(store),r=tx.objectStore(store).getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}finally{db.close();}};
               const put=async(name,store,values)=>{const db=await open(name);try{await new Promise((resolve,reject)=>{const tx=db.transaction(store,'readwrite');tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);for(const row of values)tx.objectStore(store).put(row);});}finally{db.close();}};
-              const snapshot=async()=>({heads:await rows(names[0],'heads'),blobs:await rows(names[1],'files'),library:await rows(names[2],'files'),unrelated:await rows('options-test-unrelated','values')});
+              const snapshot=async()=>({heads:await rows(names[0],'heads'),blobs:await rows(names[1],'files'),library:await rows(names[2],'files'),masks:await rows(names[3],'masks'),unrelated:await rows('options-test-unrelated','values')});
               // An all reset with absent databases must abort implicit creation.
               let reloads=0;
               await resetBrowserGame({scope:'all',storage:localStorage,close:async()=>true,reload:()=>reloads++});
@@ -49,7 +50,11 @@ def main():
               await put(names[1],'files',[{id:'a'.repeat(64),kind:'pet',bytes:Uint8Array.of(1,2,3)}]);
               await put(names[2],'files',[{id:'p',kind:'pet',bytes:Uint8Array.of(4,5)},{id:'c',kind:'cat',bytes:Uint8Array.of(6,7)},{id:'d',kind:'dog',bytes:Uint8Array.of(8,9)},{id:'u',kind:'other',bytes:Uint8Array.of(10)}]);
               await put('options-test-unrelated','values',[{id:'keep',bytes:Uint8Array.of(11,12)}]);
+              const dib=new Uint8Array(40+108*80*3),header=new DataView(dib.buffer);
+              header.setUint32(0,40,true);header.setInt32(4,108,true);header.setInt32(8,80,true);header.setUint16(12,1,true);header.setUint16(14,24,true);
+              await writePetPortraitCoverage(dib,new Uint8Array(108*80/8).fill(255));
               const original=await snapshot(),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),events=[];
+              check(original.masks.length===1,'portrait mask was not stored');
               // These are real IDB requests/transactions; observers only record
               // successful completion order and never replace results or work.
               const audited={open(name,...args){events.push('open:'+name);const r=indexedDB.open(name,...args);r.addEventListener('success',()=>{const db=r.result,transaction=db.transaction.bind(db);db.transaction=(...args)=>{const tx=transaction(...args);tx.addEventListener('complete',()=>events.push('commit:'+name));return tx;};});return r;}};
@@ -63,7 +68,7 @@ def main():
               check(events.length===0&&same(await snapshot(),original),'rooms touched IDB');check(localStorage.getItem('unrelated')==='keep'&&localStorage.getItem('petz-port.frame-rate')===null,'rooms key scope');
               localStorage.setItem('petz-native.application.v1:setting','native');
               await resetBrowserGame({scope:'all',storage:localStorage,indexedDB:audited,close:async()=>true,reload:()=>reloads++});
-              const after=await snapshot();check(after.heads.length===0&&after.blobs.length===0,'native pet records retained');
+              const after=await snapshot();check(after.masks.length===0,'portrait masks retained');check(after.heads.length===0&&after.blobs.length===0,'native pet records retained');
               check(same(after.library,original.library.filter(r=>r.kind!=='pet')),'breed/unrelated prototype records changed');check(same(after.unrelated,original.unrelated),'unrelated DB changed');
               check(same(events,names.flatMap(name=>['open:'+name,'commit:'+name])),'wrong commit order: '+events.join(','));
               check(localStorage.getItem('unrelated')==='keep'&&localStorage.getItem('petz-native.application.v1:setting')===null,'all key scope');

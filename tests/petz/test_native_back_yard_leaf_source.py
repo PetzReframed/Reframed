@@ -14,5 +14,8 @@ class Source(unittest.TestCase):
 
  def test_drawing_wrapper_exact_reverse(self):
   body=sources()['native-toy-drawing.js'].removeprefix("import {leafCall} from '/__leaf/observer.mjs';\n")
-  body=body.replace(' function drawAlpo(value,clip,bounds,destination,_flags){return leafCall(world,value,"draw",()=>originalDrawAlpo(value,clip,bounds,destination,_flags),{clip,bounds});}\n function originalDrawAlpo(value,clip,bounds,destination,_flags){',' function drawAlpo(value,clip,bounds,destination,_flags){')
+  original='drawNativeAlpoSprite(world,value,clip,bounds,destination)'
+  observed=f'leafCall(world,value,"draw",()=>{original},{{clip,bounds}})'
+  self.assertEqual(body.count(observed),1)
+  body=body.replace(observed,original)
   self.assertEqual(body,(ROOT/'web/petz/native-toy-drawing.js').read_text())

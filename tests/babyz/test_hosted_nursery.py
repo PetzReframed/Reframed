@@ -61,7 +61,7 @@ class HostedNurseryTests(unittest.TestCase):
                 self.assertIn("style-src 'self'", response.headers['Content-Security-Policy'])
             assets = re.findall(r'(?:src|href)="(\./assets/([a-f0-9]{64})\.(css|mjs))"', html)
             self.assertIn('id="baby-save-copy"', html)
-            self.assertCountEqual([ext for _, _, ext in assets], ['css', 'mjs', 'mjs', 'mjs', 'mjs'])
+            self.assertCountEqual([ext for _, _, ext in assets], ['css'] + ['mjs'] * 5)
             for path, digest, extension in assets:
                 with urlopen(urljoin(url, path), timeout=5) as response:
                     self.assertEqual(sha256(response.read()).hexdigest(), digest)

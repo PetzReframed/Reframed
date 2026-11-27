@@ -11,8 +11,8 @@ def sources():
         body=body.replace(old,new)
     result={name:"import {leafCall} from '/__leaf/observer.mjs';\n"+body}
     drawing=(ROOT/'web/petz/native-toy-drawing.js').read_text(encoding='utf8')
-    old=' function drawAlpo(value,clip,bounds,destination,_flags){'
+    old='=>drawNativeAlpoSprite(world,value,clip,bounds,destination);'
     assert drawing.count(old)==1
-    drawing=drawing.replace(old,' function drawAlpo(value,clip,bounds,destination,_flags){return leafCall(world,value,"draw",()=>originalDrawAlpo(value,clip,bounds,destination,_flags),{clip,bounds});}\n function originalDrawAlpo(value,clip,bounds,destination,_flags){')
+    drawing=drawing.replace(old,'=>leafCall(world,value,"draw",()=>drawNativeAlpoSprite(world,value,clip,bounds,destination),{clip,bounds});')
     result['native-toy-drawing.js']="import {leafCall} from '/__leaf/observer.mjs';\n"+drawing
     return result

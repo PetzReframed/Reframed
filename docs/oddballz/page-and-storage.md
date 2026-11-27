@@ -1371,3 +1371,7 @@ The timer's pointer sample accounts for a playpen canvas that has moved within t
 The focused stationary-pointer reflow and desktop-window movement regressions passed against the page binding. They use synthetic events and the real shell sampler; browser-specific layout and device behavior have not been measured. A separate regression exercises a completed touch tap on a loose egg followed by hardware mouse movement before the next update. The touch adapter supplies the press at the egg and its release at the finger lift before the hand follows the mouse; the original egg applies the resulting left-release displacement at 1130:0ed6.
 
 Coordinator verification passed for the completed loose-egg tap, sampled touch-drag handoff and the held-egg assertion after position-only canvas reflow. These checks exercise the physical egg owner and page sampler with authored events.
+
+## Bugs
+
+- [How To Order was missing from Help when enabled](bugs/port/how-to-order-missing-from-help.md)

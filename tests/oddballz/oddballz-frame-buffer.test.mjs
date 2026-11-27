@@ -509,7 +509,7 @@ test('hatching playpen without IndexedDB marks the saved-progress warning and ke
 
 const magnetWaves=[[67,'MA_CRAK1'],[68,'MA_FDOT1'],[69,'MA_FDOT2'],[70,'MA_HIT3'],[71,'MA_NUET1'],[72,'MA_ON1'],
  [73,'MA_PICK1'],[74,'MA_STUK1'],[84,'MUTATE17'],[85,'MUTATE18','base'],[86,'MUTATE3'],[89,'MUTATE7'],[87,'MUTATE5']];
-function mountSoundFixture({iris=false,shelfTab=false,rotateTray=false,fire=false,slime=false,ball=false,magnet=false,popBox=false,popBoxStop=false,roboPogo=false,dropper=false}={}){
+function mountSoundFixture({iris=false,shelfTab=false,rotateTray=false,fire=false,slime=false,ball=false,magnet=false,popBox=false,popBoxStop=false,roboPogo=false,dropper=false,spray=false}={}){
  const f=fixture(),read=[],files=f.bundle.manifest.files;
  const bytes=Uint8Array.from([82,73,70,70,38,0,0,0,87,65,86,69,102,109,116,32,16,0,0,0,1,0,1,0,34,86,0,0,34,86,0,0,1,0,8,0,100,97,116,97,2,0,0,0,128,129]);
  const names=Array.from({length:roboPogo?149:dropper?124:slime?115:fire?100:popBoxStop?97:magnet?90:popBox?58:47},(_,i)=>'N'+i);
@@ -521,6 +521,7 @@ function mountSoundFixture({iris=false,shelfTab=false,rotateTray=false,fire=fals
  if(dropper)cues.push([13,'CAMOFLG1','retail'],[24,'DY_DROP2','retail'],[25,'DY_PICK1','retail'],[26,'DY_PUT1','retail'],
   [36,'EC_BUTA1','base'],[97,'POP2','base'],[123,'SS_BUTA1','base']);
  if(rotateTray)cues.push([44,'EC_ROTA1']);
+ if(spray)cues.push([49,'FE_SPRA1','retail'],[47,'EXPLODE1','base']);
  if(shelfTab)cues.push([41,'EC_MAX1'],[42,'EC_MIN1']);
  if(iris)cues.push([40,'EC_IRSO1'],[39,'EC_IRSC1']);
  if(fire)cues.push([98,'PULL1'],[99,'PUT2']);
@@ -690,8 +691,8 @@ test('BigMetalBall resolves every recorded Wave from the original retail module'
 
 test('individually available Shelf sounds share a startup read group',async()=>{
  const {loadOddballzShelfWaves}=await import('../../web/oddballz/shelf-sound.js');
- const f=mountSoundFixture({dropper:true,fire:true}),read=f.bundle.file;
- const stems=['EC_BUTA1','SS_BUTA1','PULL1','PUT2'];
+ const f=mountSoundFixture({dropper:true,spray:true}),read=f.bundle.file;
+ const stems=['EC_BUTA1','SS_BUTA1','FE_SPRA1','EXPLODE1'];
  const keys=stems.map(stem=>'sounds/'+stem);
  let active=0,peak=0;
  f.bundle.file=async key=>{

@@ -25,6 +25,7 @@ on:
       - 'web/petz/browser-rehoming-pet-file.js'
       - 'web/petz/byte-patches.js'
       - 'web/petz/custom-breed-file.js'
+      - 'web/petz/desktop-native-save-store.js'
       - 'web/petz/goal-selection.js'
       - 'web/petz/native-actor-storage.js'
       - 'web/petz/native-breed-*.js'
