@@ -67,10 +67,10 @@ function registerAuthoredShelfOwner(world,createOwner,slot,filmstrips){
  return owner;
 }
 
-function bindAuthoredTouch(game,canvas=new EventTarget()){
+function bindAuthoredTouch(game,canvas=new EventTarget(),win=new EventTarget()){
  const {width,height}=game.world.stage,bounds={left:12,top:24,width:width/2,height:height/2};
  Object.assign(canvas,{dataset:{},getBoundingClientRect:()=>bounds});
- bindOddballzPlaypenPointer({canvas,win:new EventTarget(),playpen:game});
+ bindOddballzPlaypenPointer({canvas,win,playpen:game});
  return (type,pointerId,{x,y},timeStamp=1000+30*game.updates)=>{
   const event=Object.assign(new Event(type,{cancelable:true}),{pointerType:'touch',pointerId,
    clientX:bounds.left+x/2,clientY:bounds.top+y/2});
@@ -234,6 +234,24 @@ test('sliding a finger into the compact Incubator before its first update leaves
  game.update();assert.equal(world.shell.x[0],inside.x);
  touch('pointerup',1,inside,1040);game.update();
  assert.deepEqual(world.crate.out,[]);
+});
+
+test('a mouse click between nearby compact tray taps lets the next touch pick up the egg',async()=>{
+ const scene=await loadOddballzPlaypen(await openAuthoredBundle());
+ const game=createOddballzPlaypen(scene,{width:375,height:300}),{world}=game;
+ const canvas=new EventTarget(),win=new EventTarget(),touch=bindAuthoredTouch(game,canvas,win);
+ const [first,second]=oddballzCrateRects(world.crate,world.place).slots;
+ const y=(first.top+first.bottom)>>1,gap={x:first.right+1,y},inside={x:first.right-2,y};
+ game.draw();assert.ok(gap.x<second.left);
+ touch('pointerdown',1,gap,1000);game.update();touch('pointerup',1,gap,1030);game.update();
+ assert.deepEqual(world.crate.out,[]);
+ const click={button:0,detail:1,clientX:42,clientY:44};
+ canvas.dispatchEvent(Object.assign(new Event('mousedown',{cancelable:true}),click,{buttons:1}));game.update();
+ win.dispatchEvent(Object.assign(new Event('mouseup'),click,{buttons:0}));game.update();
+ touch('pointerdown',2,inside,1120);game.update();
+ assert.deepEqual([world.shell.left[0],world.shell.leftDouble[0],world.egg.code,world.egg.held],[1,0,'AA',1]);
+ assert.deepEqual(world.crate.out,[{tray:1,slot:0}]);
+ touch('pointerup',2,inside,1150);game.update();
 });
 
 test('an authored tray touch uses its press position at the slot edge',servedBundle,async()=>{

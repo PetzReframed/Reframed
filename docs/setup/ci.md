@@ -253,15 +253,7 @@ validates one folder only): all dates, JSON structure, required
 messages, allowed types, duplicate keys and duplicate lines. Messages and summaries
 are limited to 1,000 characters. Missing or malformed sources fail the build.
 The source workflow also passes `--event "$GITHUB_EVENT_PATH"`: push and pull-request
-diffs that change `web/`, `resources/petz/` or `resources/oddballz/` must add or update a dated
-note in the folder of the game whose players see the change. The rule is by path:
-`web/oddballz/` and `resources/oddballz/` are Oddballz's and need a note in
-`web/oddballz/content/changelog/`; every other path under `web/` or `resources/`,
-the shared modules (`web/shared/`), the catalog and the chooser included, is Petz 5's and
-needs a note in `web/content/changelog/`, as before. A note in one game's folder does not
-answer for a change of the other's, and the notice names the folder that is missing. A
-shared change that Oddballz players see too gets an Oddballz line from its author: a
-path cannot tell, so the check does not ask for it. The source checkout fetches commit history with blob filtering, so this
+diffs that change Petz or shared player-facing files under `web/` or `resources/` produce a notice if a dated Petz entry is missing. Oddballz changes are exempt while its release notes are deferred. The source checkout fetches commit history with blob filtering, so this
 check can compare the event's base and head without downloading the asset blobs.
 The changelog check compares only `web/` and `resources/`. A pull request uses its merge base, so player changes made independently on main cannot trigger a notice on a documentation PR. A push compares its before and after commits. Changed paths use `git diff --name-status --no-renames`; the message comes directly
 from `git cat-file commit HEAD_SHA`, after the commit headers. `git show -s` is not
@@ -304,18 +296,7 @@ Repository settings under Settings > Secrets and variables > Actions:
   visibly and marks no entry delivered.
 - Variable `GAME_PUBLIC_URL` (optional): the full game URL linked from card titles.
 
-**Each game is announced by its own run of the tool** (`--game petz`, the default, and
-`--game oddballz`; `GAMES` in the tool). The job posts Petz 5's new lines, saves Petz 5's
-receipts, then posts Oddballz's and saves Oddballz's. An Oddballz card is titled
-`Oddballz Reframed YYYY-MM-DD` and links to `GAME_PUBLIC_URL` + `oddballz/`. Oddballz's delivery
-record is a separate artifact, `oddballz-changelog-delivery-receipt-<run-id>-<attempt>`
-(file `oddballz-changelog-delivery-receipt.json`), saved by its own step ("Preserve
-confirmed Oddballz delivery receipts"). The two records never stand for each other:
-Petz 5's receipts say nothing about Oddballz's lines, and an Oddballz artifact is not
-read as Petz 5's history. So Petz 5's history was not reset by this, and Oddballz's
-first run, having no record, posts Oddballz's whole history. If the Petz 5 post fails,
-the Oddballz post of that run is skipped and made by the next one. Everything below
-holds for each game with its own names.
+Production announces Petz 5 releases on Discord. Oddballz publication is deferred until the game is complete. Its existing dated entries and delivery records belong to the Oddballz history.
 
 `tools/shared/publish_changelog_discord.py` reads the dated notes from the image's source
 commit. With no delivery receipts, it posts the full existing history, oldest date

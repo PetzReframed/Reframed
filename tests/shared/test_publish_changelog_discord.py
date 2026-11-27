@@ -337,11 +337,9 @@ class PublishChangelogDiscordTests(unittest.TestCase):
         build=(ROOT/'.github/workflows/game-build.yml').read_text()
         announce=build.split('  announce-changelog:',1)[1]
         self.assertIn('web/oddballz/content',announce)
-        self.assertIn('publish_changelog_discord.py --game oddballz --receipt "$RUNNER_TEMP/'+game['file']+'"',announce)
-        self.assertIn('- name: '+game['step'],announce)
-        self.assertIn("if: always() && steps.post-oddballz.outputs.receipt == 'true'",announce)
-        self.assertIn('name: '+game['prefix']+'${{ github.run_id }}-${{ github.run_attempt }}',announce)
-        self.assertLess(announce.index('- name: '+tool.RECEIPT_STEP),announce.index('--game oddballz'),"Petz 5's receipts are saved before the Oddballz post")
+        self.assertNotIn('--game oddballz', announce)
+        self.assertNotIn('post-oddballz', announce)
+        self.assertIn('- name: '+tool.RECEIPT_STEP, announce)
 
     def test_marks_match_the_welcome_screen(self):
         source=(ROOT/'web/shared/browser-intro-welcome.js').read_text(encoding='utf-8')

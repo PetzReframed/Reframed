@@ -16,15 +16,7 @@ from server.shared.changelog import ChangelogError, GAME_FOLDERS, game_root, rea
 # Each game has its own dated notes. A game's notes folder, in repository paths:
 NOTES = {game: 'web/' + folder + '/' for game, folder in GAME_FOLDERS.items()}
 PREFIX = NOTES['petz']
-NAMES = {'petz': 'Petz 5', 'oddballz': 'Oddballz'}
-# Whose players see a changed file: Oddballz's own trees are Oddballz's; every other game or asset file, the shared
-# modules and the chooser included, is Petz 5's, as before (a shared change that Oddballz players see too gets an
-# Oddballz line by its author: a path cannot tell).
 ODDBALLZ_PREFIXES = ('web/oddballz/', 'resources/oddballz/')
-
-
-def game_of(path):
-    return 'oddballz' if path.startswith(ODDBALLZ_PREFIXES) else 'petz'
 
 
 def git(*arguments, root=ROOT):
@@ -32,17 +24,16 @@ def git(*arguments, root=ROOT):
 
 
 def check_changes(paths, message, note_paths=None):
-    """Player code/assets need a dated note in their game's folder, or an explicit internal-only commit explanation."""
-    player = [p for p in paths if p.startswith(('web/', 'resources/'))
-              and not p.startswith(tuple(NOTES.values())) and p != 'web/content/changelog.json']
-    noted = {game_of(p) for p in (paths if note_paths is None else note_paths)
-             if p.startswith(tuple(NOTES.values())) and p.endswith('.json')}
+    """Petz and shared player changes need a dated Petz note or an internal-only explanation."""
+    player = any(p.startswith(('web/', 'resources/'))
+                 and not p.startswith((*ODDBALLZ_PREFIXES, PREFIX))
+                 and p != 'web/content/changelog.json' for p in paths)
+    noted = any(p.startswith(PREFIX) and p.endswith('.json')
+                for p in (paths if note_paths is None else note_paths))
     internal = re.search(r'^Changelog:\s*none\s*[-—:]\s*\S.{9,}$', message, re.M | re.I)
-    missing = sorted({game_of(p) for p in player} - noted, reverse=True)
-    if missing and not internal:
+    if player and not noted and not internal:
         raise ChangelogError('Player-facing files changed without a dated changelog entry. Add or update '
-                             + ' and '.join(f'{NOTES[game]}YYYY-MM-DD.json ({NAMES[game]})' for game in missing)
-                             + '. For an internal-only change, explain why '
+                             + PREFIX + 'YYYY-MM-DD.json (Petz 5). For an internal-only change, explain why '
                              'in a commit trailer: Changelog: none - <reason>.')
 
 

@@ -38,18 +38,28 @@ def check_renamed_download(page):
     file = page.get_by_label("Local baby file")
     file.set_input_files({"name": "Sample.baby", "mimeType": "application/octet-stream", "buffer": original})
     name = page.get_by_label("Baby name")
+    export = page.get_by_role("button", name="Download renamed copy")
+    status = page.locator("#baby-save-copy output")
     expect(name).to_have_value("Baby")
     name.fill("Renée")
     with page.expect_download() as pending:
-        page.get_by_role("button", name="Download renamed copy").click()
+        export.click()
     download = pending.value
     assert download.suggested_filename == "renamed-Sample.baby"
     renamed = download.path().read_bytes()
     assert saved_baby_identity(renamed) == ("Renée", 3)
     assert saved_body_parts(renamed) == saved_body_parts(original)
     assert renamed[0x31e:] == original[0x31e:]
+    # Leave the valid header and body intact, but truncate the second portrait.
+    file.set_input_files({"name": "Truncated.baby", "mimeType": "application/octet-stream", "buffer": renamed[:-1]})
+    expect(status).to_have_text("Invalid Babyz body checksum or portrait framing.")
+    expect(name).to_have_value("")
+    expect(name).to_be_disabled()
+    expect(export).to_be_disabled()
     file.set_input_files({"name": download.suggested_filename, "mimeType": "application/octet-stream", "buffer": renamed})
     expect(name).to_have_value("Renée")
+    expect(export).to_be_enabled()
+    expect(status).to_be_empty()
 
 
 def open_nursery_with_backdrop(page, url):
@@ -323,11 +333,16 @@ def main():
     group.add_argument("--mobile-only", action="store_true", help="Check mobile playback across baby pickup and release")
     group.add_argument("--landing-only", action="store_true", help="Check landing completion and interruption by a second pickup")
     group.add_argument("--picture-only", action="store_true", help="Choose an indexed BMP and restore its frame on reload")
+    group.add_argument("--save-only", action="store_true", help="Export, reject a damaged copy and reopen a valid save")
     args = parser.parse_args()
     with authored_nursery_server() as url, sync_playwright() as playwright:
         browser = playwright.chromium.launch(args=["--disable-gpu"])
         try:
-            full = not (args.mobile_only or args.landing_only or args.picture_only)
+            full = not (args.mobile_only or args.landing_only or args.picture_only or args.save_only)
+            if args.save_only:
+                page = browser.new_page()
+                page.goto(url)
+                check_renamed_download(page)
             if full or args.mobile_only:
                 check_mobile(browser, url)
             if full or args.landing_only:

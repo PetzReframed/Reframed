@@ -403,11 +403,7 @@ opens the chooser in this tab. `PETZ_SKIP_PREGAME=true` skips the page, as it sk
 window's `data-welcome` is `open`, `closed` or `skipped` once the loading line has ended (what a browser check waits
 for). A changelog that cannot be read leaves the box out and says why in the console.
 
-**Oddballz's changelog.** `web/oddballz/content/changelog/YYYY-MM-DD.json`, in the form of Petz 5's
-([format](../setup/deployment-settings.md#changelog-on-the-welcome-page)), combined by the server at
-`/oddballz/content/changelog.json` (only with the chooser on) and announced on Discord in cards of its own
-([CI](../setup/ci.md#dated-player-changelog)). The first file says what an Oddballz player had when the changelog began.
-Petz 5's page shows Petz 5's files only.
+The Welcome page displays the existing dated Oddballz notes from `/oddballz/content/changelog.json` when the game chooser is enabled. New entries and Discord announcements are deferred until the game is complete. [Changelog format](../setup/deployment-settings.md#changelog-on-the-welcome-page) · [Publication policy](../setup/ci.md#dated-player-changelog)
 
 Tests: `tests/oddballz/oddballz-welcome-page.test.mjs` (the template, the size by browser window, the opened window
 with its row, box and keys on a document double, the skip setting, a missing changelog, the phone size, the page's

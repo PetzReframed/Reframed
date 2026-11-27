@@ -18,23 +18,16 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
       const response = await fetch(directory + asset.file, {headers: {Range: 'bytes=0-15'}});
       if (response.status !== 206 || response.headers.get('Content-Range') !== 'bytes 0-15/' + asset.size
           || (await response.arrayBuffer()).byteLength !== 16) throw Error('Packaged binary range failed');
-      if (petz) {
-        const bounds = document.querySelector('[data-game-view]').getBoundingClientRect();
-        const scale = Math.min(innerWidth / 1024, innerHeight / 742);
-        if (Math.abs(bounds.width - 1024 * scale) > 1 || Math.abs(bounds.height - 742 * scale) > 1
-            || Math.abs(bounds.left - (innerWidth - bounds.width) / 2) > 1
-            || Math.abs(bounds.top - (innerHeight - bounds.height) / 2) > 1) {
-          throw Error('Petz frame does not fit the packaged desktop window');
-        }
-      }
-      if (document.querySelector('button.run-icon:not([hidden]):not(:disabled)')) throw Error('Desktop still requires Run');
       const sample = () => {
         if (!petz) {
           const canvas = document.querySelector('#oddballz-playpen');
           return canvas && !canvas.hidden ? Number(canvas.dataset.updates) : 0;
         }
         const state = game.applicationSession?.snapshot();
-        if (!state || state.error) throw Error(state?.error?.message ?? 'Petz session unavailable');
+        const startupError = document.querySelector('#bootstrap-status[role="alert"]');
+        if (startupError) throw Error(startupError.textContent.trim());
+        if (!state) return 0;
+        if (state.error) throw Error(state.error.message ?? String(state.error));
         if (state.phase === 'initializing') {
           const dialog = [...document.querySelectorAll('[role="dialog"][data-native-dialog-id]')]
             .findLast(node => ['2006', '2007', '2000'].includes(node.dataset.nativeDialogId) && node.getClientRects().length);
@@ -55,6 +48,16 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
         }
         await new Promise(resolve => setTimeout(resolve, 100));
       }
+      if (petz) {
+        const bounds = document.querySelector('[data-game-view]')?.getBoundingClientRect();
+        const scale = Math.min(innerWidth / 1024, innerHeight / 742);
+        if (!bounds || Math.abs(bounds.width - 1024 * scale) > 1 || Math.abs(bounds.height - 742 * scale) > 1
+            || Math.abs(bounds.left - (innerWidth - bounds.width) / 2) > 1
+            || Math.abs(bounds.top - (innerHeight - bounds.height) / 2) > 1) {
+          throw Error('Petz frame does not fit the packaged desktop window');
+        }
+      }
+      if (document.querySelector('button.run-icon:not([hidden]):not(:disabled)')) throw Error('Desktop still requires Run');
       // Exercise the installed WebView's loopback file API in the dedicated smoke profile.
       const resourceRoot='/__desktop/resources';
       const headers={'X-Reframed-Resources':'1'};
@@ -105,7 +108,7 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
       if (!ready.ok) throw Error('Could not arm the desktop exit check');
       finish.click();
     } catch (error) {
-      location.replace('/__desktop_smoke?' + encodeURIComponent(String(error)));
+      location.replace('/__desktop_smoke?error=' + encodeURIComponent(String(error)));
     }
   }, {once: true});
 }

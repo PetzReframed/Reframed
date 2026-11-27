@@ -66,3 +66,4 @@ tests/oddballz/oddballz-fudger-alignment-lifecycle.test.mjs
 tests/oddballz/oddballz-gaps-specials-swat.test.mjs
 tests/oddballz/oddballz-gaps-food-eye.test.mjs
 tests/oddballz/oddballz-gaps-new-egg.test.mjs
+tests/shared/desktop-smoke-startup.test.mjs
