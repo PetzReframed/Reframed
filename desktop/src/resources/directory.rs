@@ -91,15 +91,41 @@ mod platform {
         checked(fs::OpenOptions::new().read(true).write(create).create_new(create)
             .custom_flags(OPEN_REPARSE).open(d.path.join(n))?)
     }
-    pub fn link(d:&Dir,n:&str,t:&Dir,m:&str)->io::Result<()>{fs::hard_link(d.path.join(n),t.path.join(m))}
-    pub fn rename(d:&Dir,n:&str,t:&Dir,m:&str)->io::Result<()>{fs::rename(d.path.join(n),t.path.join(m))}
-    pub fn rename_new(d:&Dir,n:&str,t:&Dir,m:&str)->io::Result<()>{
-        use std::os::windows::ffi::OsStrExt;
-        #[link(name="kernel32")] extern "system"{fn MoveFileExW(from:*const u16,to:*const u16,flags:u32)->i32;}
-        let from:Vec<_>=d.path.join(n).as_os_str().encode_wide().chain(Some(0)).collect();
-        let to:Vec<_>=t.path.join(m).as_os_str().encode_wide().chain(Some(0)).collect();
-        if unsafe{MoveFileExW(from.as_ptr(),to.as_ptr(),8)}==0{return Err(io::Error::last_os_error())}Ok(())
+    // A sibling name and a null RootDirectory let NT publish the child without
+    // reopening its parent for write. The parent stays pinned against junction
+    // changes and removal for the entire operation.
+    fn publish_sibling(d:&Dir,n:&str,t:&Dir,m:&str,class:i32,replace:bool)->io::Result<()>{
+        use std::{ffi::c_void,os::windows::io::AsRawHandle};
+        #[repr(C)]
+        struct FileNameInfo{replace:u32,root:*mut c_void,length:u32,name:[u16;255]}
+        #[repr(C)]
+        struct IoStatusBlock{status:usize,information:usize}
+        #[link(name="ntdll")]
+        extern "system"{
+            fn NtSetInformationFile(file:*mut c_void,status:*mut IoStatusBlock,info:*const FileNameInfo,length:u32,class:i32)->i32;
+            fn RtlNtStatusToDosError(status:i32)->u32;
+        }
+        if d.path!=t.path || m.is_empty() || m=="." || m==".." || m.contains(['/', '\\', ':', '\0']){
+            return Err(io::Error::new(io::ErrorKind::InvalidInput,"Expected a sibling resource name"))
+        }
+        let mut info=FileNameInfo{replace:u32::from(replace),root:std::ptr::null_mut(),length:0,name:[0;255]};
+        for (i,unit) in m.encode_utf16().enumerate(){
+            let slot=info.name.get_mut(i).ok_or_else(||io::Error::new(io::ErrorKind::InvalidInput,"Resource name too long"))?;
+            *slot=unit;info.length+=2;
+        }
+        // DELETE is required for rename. READ_ATTRIBUTES permits checking the
+        // source opened with OPEN_REPARSE before passing its handle to NT.
+        let file=checked(fs::OpenOptions::new().access_mode(0x10000|0x80).custom_flags(OPEN_REPARSE).open(d.path.join(n))?)?;
+        let mut status=IoStatusBlock{status:0,information:0};
+        let result=unsafe{NtSetInformationFile(file.as_raw_handle(),&mut status,&info,std::mem::size_of_val(&info) as u32,class)};
+        if result<0{return Err(io::Error::from_raw_os_error(unsafe{RtlNtStatusToDosError(result)} as i32))}
+        Ok(())
     }
+    const FILE_RENAME_INFORMATION:i32=10;
+    const FILE_LINK_INFORMATION:i32=11;
+    pub fn link(d:&Dir,n:&str,t:&Dir,m:&str)->io::Result<()>{publish_sibling(d,n,t,m,FILE_LINK_INFORMATION,false)}
+    pub fn rename(d:&Dir,n:&str,t:&Dir,m:&str)->io::Result<()>{publish_sibling(d,n,t,m,FILE_RENAME_INFORMATION,true)}
+    pub fn rename_new(d:&Dir,n:&str,t:&Dir,m:&str)->io::Result<()>{publish_sibling(d,n,t,m,FILE_RENAME_INFORMATION,false)}
     pub fn unlink(d:&Dir,n:&str)->io::Result<()>{fs::remove_file(d.path.join(n))}
     pub fn names(d:&Dir)->io::Result<Vec<String>>{
         let mut names=Vec::new();for entry in fs::read_dir(&d.path)?{if let Ok(n)=entry?.file_name().into_string(){names.push(n)}}Ok(names)
