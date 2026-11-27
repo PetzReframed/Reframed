@@ -1,6 +1,7 @@
 """Launch the application from each native package before collecting it for release."""
 import argparse
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -29,7 +30,17 @@ def only(paths, description):
 def run(*args, timeout=180):
     if '--smoke-test' in args:
         # A normal zero exit (for example, a premature window close) cannot pass.
-        result = subprocess.run(args, timeout=timeout)
+        # A release Windows GUI executable has no console. Supply explicit
+        # standard handles so WebView and native startup errors reach the job.
+        with tempfile.TemporaryDirectory() as temp:
+            report = Path(temp) / 'smoke-error.txt'
+            env = {**os.environ, 'REFRAMED_INSTALLER_SMOKE_REPORT': str(report)}
+            result = subprocess.run(args, timeout=timeout, capture_output=True, env=env)
+            if result.returncode != 73 and report.is_file():
+                print(report.read_text(encoding='utf-8', errors='replace'), file=sys.stderr, flush=True)
+        for stream in (result.stdout, result.stderr):
+            if stream:
+                print(stream.decode('utf-8', errors='replace'), file=sys.stderr, flush=True)
         if result.returncode != 73:
             raise RuntimeError(f'Installed game did not complete File > Exit (exit code {result.returncode})')
     else:

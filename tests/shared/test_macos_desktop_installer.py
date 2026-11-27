@@ -19,6 +19,22 @@ class MacOSDesktopInstallerTests(TestCase):
                     with self.assertRaisesRegex(RuntimeError, 'did not complete File > Exit'):
                         run_installer_command('game', '--smoke-test')
 
+    def test_installer_failure_surfaces_gui_subsystem_output(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+
+        messages = StringIO()
+        def gui_process(args, *, timeout, capture_output, env):
+            Path(env['REFRAMED_INSTALLER_SMOKE_REPORT']).write_text('storage error', encoding='utf-8')
+            return CompletedProcess(args, 1, stdout=b'', stderr=b'WebView startup')
+
+        with patch('tools.shared.check_desktop_installer.subprocess.run', side_effect=gui_process) as launch:
+            with redirect_stderr(messages), self.assertRaisesRegex(RuntimeError, 'exit code 1'):
+                run_installer_command('game.exe', '--smoke-test')
+        self.assertTrue(launch.call_args.kwargs['capture_output'])
+        self.assertIn('storage error', messages.getvalue())
+        self.assertIn('WebView startup', messages.getvalue())
+
     def test_launch_installed_universal_game_after_detaching_its_image(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)

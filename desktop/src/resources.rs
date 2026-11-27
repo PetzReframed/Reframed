@@ -270,7 +270,7 @@ fn mutation(s:&Store,f:&str,n:&str,method:&Method,h:&HeaderMap,input:&mut Input)
  let tf=dest.folder.as_deref().unwrap_or(f);let td=target(s,tf,&dest.name)?;
  let same_key=key(f,n)==key(tf,&dest.name);
  if !same_key&&find(td,&dest.name)?.is_some(){return Err(conflict())}
- if !changed{
+ if !changed && (!cfg!(windows)||tf==f){
   checked(s,f,n,h,&times)?;
   if same_key{if old.name!=dest.name{d.rename(&old.name,td,&dest.name)?;}}
   else{d.rename_new(&old.name,td,&dest.name)?}
@@ -279,7 +279,15 @@ fn mutation(s:&Store,f:&str,n:&str,method:&Method,h:&HeaderMap,input:&mut Input)
   write_json(&s.root,TIMES,&times)?;
   return reply(s,tf,&dest.name,&times)
  }
- let(st,id,_)=body_stage(td,input,header_number(h,"x-reframed-modified-ms")?)?;
+ let(st,id,_)=if changed{
+  body_stage(td,input,header_number(h,"x-reframed-modified-ms")?)?
+ }else{
+  // Windows pins both directories. Stage the original in the destination so
+  // the journal can publish a sibling link and recover a cross-folder move.
+  let staged=body_stage(td,&mut d.read(&old.name)?,Some(old.modified_ms))?;
+  if staged.1!=old.id{return Err(stale())}
+  staged
+ };
  checked(s,f,n,h,&times)?;
  if same_key{
   if old.name!=dest.name{d.rename(&old.name,d,&dest.name)?;}
@@ -481,6 +489,19 @@ mod tests{
   assert!(!adopted.path.join("Kit.pet").exists());
   assert_eq!(fs::read(returned.path.join("First.pet")).unwrap(),b"existing");
   assert_eq!(fs::read(returned.path.join("Kit.pet")).unwrap(),b"returned");
+ }
+ #[tokio::test]
+ async fn native_resources_move_unchanged_bytes_between_folders(){
+  let temp=tempfile::tempdir().unwrap();let s=make(temp.path());
+  let put=req(Method::PUT).header(header::IF_NONE_MATCH,"*").header("x-reframed-created-ms","1000")
+      .header("x-reframed-modified-ms","2000").body(Body::from("adopted")).unwrap();
+  run(s.clone(),path("Kit.pet"),put).await.unwrap();
+  let move_pet=req(Method::POST).header(header::IF_MATCH,format!("\"{}\"",hex(b"adopted")))
+      .body(Body::from(r#"{"folder":"returned","name":"Returned.pet"}"#)).unwrap();
+  run(s.clone(),path("Kit.pet"),move_pet).await.unwrap();
+  assert!(!s.folders["petz"].0.path.join("Kit.pet").exists());
+  let row=describe(&s,"returned","Returned.pet",&read_times(&s).unwrap()).unwrap();
+  assert_eq!((row.id,row.created_ms,row.modified_ms),(hex(b"adopted"),1000,2000));
  }
  #[test]
  fn native_resources_restore_recovery_respects_external_in_place_edits(){
