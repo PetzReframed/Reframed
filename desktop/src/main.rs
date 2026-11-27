@@ -9,7 +9,7 @@ mod background;
 mod desktop_fullscreen;
 #[cfg(target_os = "macos")]
 mod macos_overlay_smoke;
-#[cfg(any(target_os = "linux", windows))]
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 mod desktop_input;
 #[cfg(windows)]
 mod screensaver;
@@ -119,6 +119,8 @@ fn main() {
                 ([(header::CONTENT_TYPE, "text/javascript")], include_str!("../../web/petz/browser-desktop-scene.js"))
             })).route("/__desktop_overlay/browser-desktop-input-region.js", get(|| async {
                 ([(header::CONTENT_TYPE, "text/javascript")], include_str!("../../web/petz/browser-desktop-input-region.js"))
+            })).route("/__desktop_overlay/browser-desktop-pixels.js", get(|| async {
+                ([(header::CONTENT_TYPE, "text/javascript")], include_str!("../../web/petz/browser-desktop-pixels.js"))
             })).route("/__desktop_overlay_smoke", get(|| async {
                 axum::response::Html(include_str!("overlay-smoke.html"))
             }));
@@ -149,9 +151,9 @@ fn main() {
         let handoff = std::sync::Arc::new(tokio::sync::Notify::new());
         #[cfg(windows)]
         let routes = if game == "petz" && !smoke { screensaver::serve(routes, app.handle().clone(), saver.map(|_| handoff.clone()))? } else { routes };
-        #[cfg(any(target_os = "linux", windows))]
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
         let input = desktop_input::DesktopInput::default();
-        #[cfg(any(target_os = "linux", windows))]
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
         let routes = if game == "petz" { input.serve(routes, app.handle().clone(), origin.clone()) } else { routes };
         let service = routes
             .route("/", get(redirect))
@@ -227,7 +229,8 @@ fn main() {
                     let active = url.path().ends_with("/enter");
                     if let Some(window) = nav_app.get_webview_window("main") {
                         #[cfg(target_os = "macos")]
-                        let result = desktop_fullscreen::macos(&window, &previous_fullscreen, active);
+                        let result = desktop_fullscreen::macos(&window, &previous_fullscreen, active)
+                            .and_then(|()| input.macos_input(&window, active));
                         #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
                         let result = desktop_fullscreen::transition(
                             &mut previous_fullscreen.lock().unwrap_or_else(|e| e.into_inner()),
@@ -255,7 +258,7 @@ fn main() {
             window = window.transparent(true);
             #[cfg(windows)]
             { window = window.initialization_script("window.__REFRAMED_WIN32_WINDOW_REGION__=true;"); }
-            #[cfg(any(target_os = "linux", windows))]
+            #[cfg(any(target_os = "macos", target_os = "linux", windows))]
             { window = window.initialization_script("window.__REFRAMED_DESKTOP_INPUT_REGION__=true;"); }
             window = window.initialization_script("window.__REFRAMED_PETZ_DESKTOP_SCENE__=true;");
             #[cfg(windows)]

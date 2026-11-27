@@ -59,11 +59,11 @@ DESKTOP_PIXELS = """bounds=>{
  const ctx=copy.getContext('2d',{willReadFrequently:true});
  ctx.drawImage(stage,0,0);
  const pixels=ctx.getImageData(0,0,width,height).data;
- let keyed=0,visible=0,petPixels=0;
+ let transparent=0,keyed=0,visible=0,petPixels=0;
  const colours=new Set();
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
    const i=(y*width+x)*4;
-   if(!pixels[i+3])continue;
+   if(!pixels[i+3]){transparent++;continue;}
    const rgb=(pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2];
    if(rgb===0x01fe03){keyed++;continue;}
    visible++;
@@ -71,7 +71,7 @@ DESKTOP_PIXELS = """bounds=>{
      petPixels++;colours.add(rgb);
    }
  }
- return {width,height,keyed,visible,petPixels,petColours:colours.size};
+ return {width,height,transparent,keyed,visible,petPixels,petColours:colours.size};
 }"""
 
 AREA = "R=>{const b=R.owners.world.global66a820.field32a;return String.fromCharCode(...b.slice(0,b.indexOf(0)));}"
@@ -384,8 +384,16 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
                         assert bounds and bounds[0] < bounds[2] and bounds[1] < bounds[3], bounds
                         frame = page.evaluate(DESKTOP_PIXELS, bounds)
                         out[destination]['frame'] = frame
-                        assert frame['keyed'] > frame['width'] * frame['height'] // 4, frame
+                        assert frame['keyed'] == 0, frame
+                        assert frame['transparent'] > frame['width'] * frame['height'] // 4, frame
                         assert frame['petPixels'] > 0 and frame['petColours'] > 1, (bounds, frame)
+                        stage = page.locator('[data-petz-main-window] canvas').first
+                        stage.evaluate("canvas=>canvas.parentElement.focus()")
+                        for event, active in [('blur', 0), ('focus', 1)]:
+                            page.evaluate("event=>window.dispatchEvent(new Event(event))", event)
+                            wait_native(page, "(R,C,G,v)=>R.owners.world.getShlGlobals().flag28===v", active)
+                            assert stage.is_visible(), f'Desktop stage disappeared on {event}'
+                        out[destination]['focusRestored'] = True
                 assert background_events == ['enter', 'leave'], background_events
                 assert not errors, errors
                 return out

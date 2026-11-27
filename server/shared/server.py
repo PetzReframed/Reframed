@@ -795,6 +795,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/browser-native-pet-storage.js": ("petz/browser-native-pet-storage.js", "text/javascript; charset=utf-8"),
           "/petz/desktop-screen-saver.js": ("petz/desktop-screen-saver.js", "text/javascript; charset=utf-8"),
           "/petz/browser-desktop-input-region.js": ("petz/browser-desktop-input-region.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-desktop-pixels.js": ("petz/browser-desktop-pixels.js", "text/javascript; charset=utf-8"),
           "/petz/browser-desktop-scene.js": ("petz/browser-desktop-scene.js", "text/javascript; charset=utf-8"),
           "/petz/desktop-screen-saver-page.js": ("petz/desktop-screen-saver-page.js", "text/javascript; charset=utf-8"),
           "/shared/desktop-local-files.js": ("shared/desktop-local-files.js", "text/javascript; charset=utf-8"),

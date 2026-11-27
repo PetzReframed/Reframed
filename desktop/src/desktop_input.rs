@@ -1,3 +1,7 @@
+#[cfg(target_os = "macos")]
+#[path = "macos_input.rs"]
+mod macos;
+
 use axum::{
     extract::{DefaultBodyLimit, Json},
     http::{header::ORIGIN, HeaderMap, StatusCode},
@@ -13,10 +17,11 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 #[derive(Clone, Default)]
 pub struct DesktopInput {
     generation: Arc<AtomicU64>,
+    #[cfg(not(target_os = "macos"))]
     previous_topmost: Arc<Mutex<Option<bool>>>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct InputRegion {
     width: i32,
     height: i32,
@@ -53,6 +58,9 @@ impl InputRegion {
         true
     }
 
+    #[cfg(target_os = "macos")]
+    fn apply(&self, window: &WebviewWindow) -> bool { macos::apply(window, self) }
+
     #[cfg(windows)]
     fn apply(&self, window: &WebviewWindow) -> bool {
         let Ok(size) = window.inner_size() else { return false };
@@ -61,6 +69,12 @@ impl InputRegion {
 }
 
 impl DesktopInput {
+    #[cfg(target_os = "macos")]
+    pub fn macos_input(&self, window: &WebviewWindow, active: bool) -> tauri::Result<()> {
+        macos::transition(window, &self.generation, active)
+    }
+
+    #[cfg(not(target_os = "macos"))]
     pub fn set_scene(&self, window: &WebviewWindow, fullscreen: &Mutex<Option<bool>>, active: bool) -> tauri::Result<()> {
         let mut fullscreen = fullscreen.lock().unwrap_or_else(|e| e.into_inner());
         if active {
@@ -75,6 +89,7 @@ impl DesktopInput {
         result
     }
 
+    #[cfg(not(target_os = "macos"))]
     fn transition(&self, window: &WebviewWindow, active: bool) -> tauri::Result<()> {
         let mut previous = self.previous_topmost.lock().unwrap_or_else(|e| e.into_inner());
         if active && previous.is_none() {

@@ -140,6 +140,7 @@ jobs:
             /tools/shared/
             /tests/shared/requirements.txt
             /web/petz/browser-desktop-input-region.js
+            /web/petz/browser-desktop-pixels.js
             /web/petz/browser-desktop-scene.js
             /web/icons/
             /web/oddballz/icons/

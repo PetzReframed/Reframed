@@ -1144,3 +1144,23 @@ test('Profile and Adoption Pledge use the same coverage for navy foreground at t
  assert.deepEqual(raw,before);
  f.api.hostServices.releaseDC(hwnd,dc);
 });
+
+test('Desktop clears the backdrop during upload and preserves identical colors in other rooms',()=>{
+ const f=setup({wasm:null}),h=f.api.hostServices,hwnd={};
+ f.ctx.canvas={width:2,height:1};
+ f.api.bindWindow(hwnd,f.ctx);
+ f.api.setDesktopWindow(hwnd);
+ const source=f.api.createMemoryContext(),bitmap=f.dib(2,-1);
+ h.selectObject(source,bitmap);
+ f.api.bitmapPixels(bitmap).set([3,254,1,4,254,1]);
+ for(const active of [false,true,false]){
+  f.api.setDesktopTransparency(active);
+  for(const window of [hwnd,null]){
+   const dc=h.getDC(window);
+   h.bitBlt(dc,0,0,2,1,source,0,0,0xcc0020);
+   const pixels=f.ctx.frames.at(-1).image.data;
+   assert.deepEqual([...pixels],active?[0,0,0,0,1,254,4,255]:[1,254,3,255,1,254,4,255]);
+   h.releaseDC(window,dc);
+  }
+ }
+});

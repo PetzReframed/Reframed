@@ -75,13 +75,13 @@ export function createBrowserWindowPlatform(memory){
   sync(w.positionChanged,{x:a.left,y:a.top,cx:a.right-a.left,cy:a.bottom-a.top,flags});
  }
  function showWindow(hwnd,command,before){
-  const w=windows.get(hwnd);if(!w)return false;if(![0,1,2,3,5,6,9].includes(command))fail('supported ShowWindow command');
+  const w=windows.get(hwnd);if(!w)return false;if(![0,1,2,3,5,6,7,9].includes(command))fail('supported ShowWindow command');
   const previous=w.visible;before??=placementState(w);
   if((command===3||(command===9&&w.showCmd===2&&w.restoreToMaximized))&&w.maximizeRectangle)w.maximized=rectangle(sync(w.maximizeRectangle,rectangle(sync(w.viewport))));
   if(command===0)w.visible=false;
   else{
    w.visible=true;
-   if(command===2||command===6){if(w.showCmd!==2)w.restoreToMaximized=w.showCmd===3;w.showCmd=2;}
+   if(command===2||command===6||command===7){if(w.showCmd!==2)w.restoreToMaximized=w.showCmd===3;w.showCmd=2;}
    else if(command!==5){w.showCmd=command===9?(w.showCmd===2&&w.restoreToMaximized?3:1):command;if(command!==9)w.restoreToMaximized=w.showCmd===3;}
    w.dirty=true;
   }
@@ -101,7 +101,7 @@ export function createBrowserWindowPlatform(memory){
  function setWindowPlacement(hwnd,input){
   const w=windows.get(hwnd);if(!w)return false;const d=data(input,44);if(d.getUint32(0,true)!==44)return false;
   const flags=d.getUint32(4,true);if(flags!==0&&flags!==2)fail('WINDOWPLACEMENT flags0 or RESTORETOMAXIMIZED');const command=d.getUint32(8,true);
-  if(![0,1,2,3,5,6,9].includes(command))fail('supported placement show command');
+  if(![0,1,2,3,5,6,7,9].includes(command))fail('supported placement show command');
   const r=rectangle({left:d.getInt32(28,true),top:d.getInt32(32,true),right:d.getInt32(36,true),bottom:d.getInt32(40,true)}),v=rectangle(sync(w.viewport));
   // Keep an entirely displaced restored window reachable inside the owner.
   // Partly visible placement is preserved, matching the original API contract.
@@ -109,7 +109,7 @@ export function createBrowserWindowPlatform(memory){
    const width=r.right-r.left,height=r.bottom-r.top,left=Math.max(v.left,Math.min(r.left,v.right-width)),top=Math.max(v.top,Math.min(r.top,v.bottom-height));
    r.left=i32(left);r.right=i32(left+width);r.top=i32(top);r.bottom=i32(top+height);
   }
-  const before=placementState(w);w.normal=r;w.dirty=true;showWindow(hwnd,command,before);if(command===2&&flags===2)w.restoreToMaximized=true;return true;
+  const before=placementState(w);w.normal=r;w.dirty=true;showWindow(hwnd,command,before);if((command===2||command===6||command===7)&&flags===2)w.restoreToMaximized=true;return true;
  }
  // SetWindowPos with SWP_NOZORDER and only NOSIZE/NOMOVE/NOACTIVATE: the
  // normal rectangle moves or resizes in place; visibility is unchanged.

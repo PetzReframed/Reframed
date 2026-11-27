@@ -25,7 +25,7 @@ test('UpdateWindow paints invalidated owner synchronously, retaining invalidatio
 });
 test('minimized placement skips geometry consumers and unsupported flags remain explicit',()=>{
  const f=fixture();f.host.showWindow(f.hwnd,2);f.host.getWindowPlacement(f.hwnd,f.placement);assert.equal(f.data.getUint32(8,true),2);assert.equal(f.element.style.display,'none');assert.throws(()=>f.host.getWindowRect(f.hwnd,f.placement),/nonminimized/);
- f.data.setUint32(4,1,true);assert.throws(()=>f.host.setWindowPlacement(f.hwnd,f.placement),/flags0/);assert.throws(()=>f.host.showWindow(f.hwnd,7),/supported/);
+ f.data.setUint32(4,1,true);assert.throws(()=>f.host.setWindowPlacement(f.hwnd,f.placement),/flags0/);assert.throws(()=>f.host.showWindow(f.hwnd,99),/supported/);
 });
 
 test('startup minimize preserves normal placement and restores the prior maximized state',()=>{
@@ -102,4 +102,16 @@ test('a window bound with shownTop is drawn no higher than that row while the ga
  const out=heap.registerStaticStorage(new Uint8Array(16));host.getWindowRect(hwnd,out);assert.deepEqual(Array.from(new Int32Array(out.buffer,out.byteOffset,4)),[40,0,340,200]);
  host.setWindowPos(hwnd,0,40,100,0,0,0x15);assert.equal(element.style.top,'100px');host.setWindowPos(hwnd,0,40,-30,0,0,0x15);assert.equal(element.style.top,'26px');
  const other={},plain={style:{}};platform.bindWindow(other,{element:plain,rect:{left:0,top:0,right:10,bottom:10},viewport,repaint:()=>{}});assert.equal(plain.style.top,'0px');
+});
+
+test('SW_SHOWMINNOACTIVE minimizes without taking focus and restores the maximized window', () => {
+  const f = fixture();
+  f.element.focus = () => assert.fail('Minimizing must leave the active window alone');
+  f.host.showWindow(f.hwnd, 3);
+  assert.equal(f.host.showWindow(f.hwnd, 7), true);
+  assert.equal(f.host.isIconic(f.hwnd), true);
+  f.host.getWindowPlacement(f.hwnd, f.placement);
+  assert.deepEqual([f.data.getUint32(4, true), f.data.getUint32(8, true)], [2, 2]);
+  f.host.showWindow(f.hwnd, 9);
+  assert.equal(f.element.style.width, '800px');
 });

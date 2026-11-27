@@ -6,3 +6,15 @@ test('base and inactive derived Areas preserve LRESULT and ignore unrelated wind
 test('active DownloadArea window-position message runs the inherited capture child RealCheckForWindowChanges 4aee50',()=>{const f=fixture(),area=f.make('download',0xc78,NATIVE_DOWNLOAD_AREA_TABLES.root);f.world.global66a820=area;f.world.global66a138=1;f.world.nativeAreaGetWindowPlacement=()=>assert.fail('s_WMWinPosNoUpdate answers before GetWindowPlacement');assert.equal(f.api.invoke(area,0x88,f.hwnd,0x47,3,4,f.output),0);f.world.global66a138=0;assert.throws(()=>f.api.invoke(area,0x88,f.hwnd,0x47,3,4,f.output),/s_WMWinPosNoUpdate answers before|Native/);const storage=f.world.global66a0c8={};let seen;f.world.invokeNativeAreaWindowMessageVirtual=(...a)=>{seen=a;};assert.equal(f.api.invoke(area,0x88,f.hwnd,0x47,3,4,f.output),0);assert.deepEqual(seen,[area,area.field0,0x6c,storage,f.hwnd,0x47,3,4]);});
 test('ScreenSaver query writes exact output for owner generation and minimized state',()=>{const f=fixture(),area=f.make('screenSaver',0xb34,NATIVE_SPECIAL_AREA_TABLES.screenSaver);for(const [enabled,generation,minimized,want]of [[0,6,0,0],[1,5,0,0],[1,6,0,1],[0,5,1,1]]){f.heap.bytes(area)[0xb24]=enabled;area.fieldb20=generation;f.shell.flag29=minimized;assert.equal(f.api.invoke(area,0x88,f.hwnd,0x85b,0x84a50000,0,f.output),1);assert.equal(f.output.field0,want);}area.fieldb0c=f.hwnd;assert.equal(f.api.invoke(area,0x88,f.hwnd,2,0,0,f.output),1);assert.equal(area.fieldb0c,null);});
 test('Transitory deactivation preserves actual ShowWindow ordering and active scene guards',()=>{const f=fixture(),area=f.make('transitory',0xb08,NATIVE_SPECIAL_AREA_TABLES.transitory);f.world.global66a820=area;const calls=[];f.world.showWindow=(h,mode)=>{calls.push([h,mode,f.world.global66a138,f.heap.bytes(area)[0xaf8]]);};assert.equal(f.api.invoke(area,0x88,f.hwnd,0x1c,0,0,f.output),0);assert.deepEqual(calls,[[f.hwnd,7,1,0]]);assert.equal(f.heap.bytes(area)[0xaf8],1);assert.equal(f.world.global66a138,0);assert.throws(()=>f.api.invoke({field0:{address:123}},0x88,f.hwnd,5,0,0,f.output),/canonical Area/);});
+
+test('the installed Desktop overlay stays visible when another application gets focus', () => {
+  const f = fixture();
+  const area = f.make('transitory', 0xb08, NATIVE_SPECIAL_AREA_TABLES.transitory);
+  f.world.global66a820 = area;
+  f.world.desktopSceneAvailable = true;
+  f.world.showWindow = () => assert.fail('Minimizing would also hide the pets');
+  for (const [message, active] of [[0x1c, 0], [0x46, 0], [0x1c, 1]]) {
+    assert.equal(f.api.invoke(area, 0x88, f.hwnd, message, active, 0, f.output), 0);
+    assert.equal(f.heap.bytes(area)[0xaf8], 0);
+  }
+});

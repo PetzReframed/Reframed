@@ -23,7 +23,9 @@ export function createNativeApplicationAreaMessages(world){
   }
   if(table===NATIVE_SPECIAL_AREA_TABLES.transitory){
    if(area!==world.global66a820||hwnd!==shell().field540)return 0;
-   if(message===0x1c&&!wParam){world.global66a138=1;call('showWindow',shell().field540,7);byte(area,0xaf8,1);world.global66a138=0;}
+   // The installed overlay stays visible when a click through its backdrop activates another app.
+   // Ordinary application activation still handles keyboard capture, cursor state and background audio.
+   if(message===0x1c&&!wParam&&!world.desktopSceneAvailable){world.global66a138=1;call('showWindow',shell().field540,7);byte(area,0xaf8,1);world.global66a138=0;}
    else if(message===0x46&&byte(area,0xaf8)){byte(area,0xaf8,0);createNativeApplicationUpdate(world).acquireDisplay();if(world.desktopSceneAvailable){
      const stage=world.global668e30,bytes=nativeRuntimeMemoryFor(stage).bytes(stage);
      bytes[0x10]=1;bytes[0x11]=1;
