@@ -83,6 +83,10 @@
     {
       "type": "fix",
       "message": "Desktop mode gives your Petz the whole monitor to play on. Pets and toys stay at their usual size over your open windows. Click a pet or the Toy Case to interact, or click the space between them to use another app."
+    },
+    {
+      "type": "fix",
+      "message": "Taking a Chicken Treat Box or another treat box out of the Toy Case in Desktop mode no longer stops the game."
     }
   ]
 }

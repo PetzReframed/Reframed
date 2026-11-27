@@ -1,6 +1,6 @@
-import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
+import {NATIVE_LEGACY_SUNFLOWER_SEEDS as sunflower} from './native-legacy-sunflower-seeds.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
@@ -16,22 +16,13 @@ import {createNativeFilmstripLoading} from './native-filmstrip-loading.js';
 import {createNativeBannerLoading} from './native-banner-loading.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
-import {createNativePetStartupWorldReferences,castNativeStartupArea} from './native-pet-startup-world-references.js';
+import {createNativePetStartupWorldReferences,castNativeStartupArea,castNativeStartupAlpoSprite} from './native-pet-startup-world-references.js';
 import {nativeFamilyRoomToyKind,nativeFamilyRoomToyTables} from './native-family-room-toy-construction.js';
-import {NATIVE_AREA_TABLES} from './native-area-construction.js';
-import {NATIVE_DOWNLOAD_AREA_TABLES,isNativeAdoptionAreaTable} from './native-download-area-construction.js';
-import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
-import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
-import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
-import {NATIVE_UPDATE_INTERFACE_VTABLE} from './native-update-interface-construction.js';
-import {isNativeBreedHostVtable} from './native-breed-construction.js';
-import {NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {createNativeToyPickup} from './native-toy-pickup.js';
 import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
 import {createNativeSoundStartup} from './native-sound-startup.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {NATIVE_LEGACY_EXOTIC_SEEDS} from './native-legacy-exotic-seeds.js';
-import {NATIVE_LEGACY_SUNFLOWER_SEEDS as sunflower} from './native-legacy-sunflower-seeds.js';
 
 // Sprite_TBox 4a28b0..4a4f50 (tables 5b46a4/5b4670/5b4660/5b4650) and the
 // Sprite_Trea it dispenses, 4a4870..4a49fb (tables 5b4350/5b431c/5b430c/5b42fc),
@@ -123,7 +114,6 @@ export function createNativeSpriteTreatBox(world,invokeVirtual){
  const random=()=>{const value=call('nextRandom');if(!Number.isInteger(value)||value<0||value>32767)fail('MSVCRT rand');return value>>2;};
  const half=value=>Math.trunc(value/2)|0;
  const module=(actor,kind)=>{const table=actor.execution.field0,found=MODULES[table?.module?.container];if(nativeFamilyRoomToyKind(table)!==kind||!found)fail(`canonical ${kind} module table`);return found;};
- const owner=host=>{const heap=nativeRuntimeMemoryFor(host);return createNativeActorStorage(heap,heap.owner(host));};
  // Constructor tails 4a4a9e..4a4ad2 and 4a490d..4a491f.
  function construct(actor){const s=actor.execution;s.flag365c=1;s.flag365d=1;s.flag365e=1;s.flag3660=1;s.field366c=5;s.field3c68=0;s.field3c6c=0;s.field3c70=0;s.field3c74=0;return actor;}
  function constructTreat(actor){const s=actor.execution;s.flag365e=1;s.flag3661=1;s.flag3662=1;s.flag366a=0;return actor;}
@@ -196,7 +186,7 @@ export function createNativeSpriteTreatBox(world,invokeVirtual){
  // Reframed fix (see MODULES 'press'): outside the Case the treat of the Olive,
  // Popcorn and Cotton Candy boxes grabs down to the visible treats' last row.
  function treatGrab(actor,sprite){const s=actor.execution,press=module(actor,'tbox').press,clip=grabRect(sprite,s);if(press&&!inTheCase(actor))clip.fieldc=(s.field3c6c+press)|0;return clip;}
- const inTheCase=actor=>{const parent=castHost(actor.execution.field3b64),target=world.global66ab54;return nil(parent)?nil(target):parent===target;}; //FixRects' parent == g_Case
+ const inTheCase=actor=>{const parent=castHost(actor,actor.execution.field3b64),target=world.global66ab54;return nil(parent)?nil(target):parent===target;}; //FixRects' parent == g_Case
  // RemAlpoExtraCode 4a4d20 (before AlpoSprite's 4a7e00): an emptied box refills at once.
  function removed(actor){if(count(actor)===0)return virtual(actor,0x2ec);}
  function query(){
@@ -211,11 +201,8 @@ export function createNativeSpriteTreatBox(world,invokeVirtual){
  }
  const match=()=>({field0:ANY,field4:null,field8:null,fieldc:0});
  const count=actor=>query().count(actor.execution.field3430,match(),0); //GetHostSize 49e320
- function castHost(host){ //59430c(host,0,Host,AlpoSprite,0)
-  if(nil(host))return null;const table=host.field0;
-  if([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root,NATIVE_UPDATE_INTERFACE_VTABLE].includes(table)||isNativeAdoptionAreaTable(table)||isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))||isNativeEditorAreaTable(table))return null;
-  if(isNativeBreedHostVtable(table)||table===NATIVE_CASE_TABLES.host)return owner(host);
-  return call('castNativeHost',owner(host),host,'AlpoSprite');
+ function castHost(actor,host){
+  return castNativeStartupAlpoSprite(host,unknown=>call('castNativeHost',actor,unknown,'AlpoSprite'));
  }
  // FixRects 4a4d50: when moved (or forced), recapture the draw rectangle, keep
  // the inner rectangle 20 high in the Case and 25 elsewhere, and recentre every
@@ -230,7 +217,7 @@ export function createNativeSpriteTreatBox(world,invokeVirtual){
    if((Number(s.flag3bcc)&255)||(Number(force)&255)){
     s.flag3bcc=0; //+23c SetMoved(0)
     const rect=virtual(actor,0x28);s.field3c68=rect.field0;s.field3c70=rect.field8;s.field3c6c=rect.field4;s.field3c74=rect.fieldc;
-    const parent=castHost(s.field3b64);for(const n of[16,20,24,28])views.pointers.add(n);
+    const parent=castHost(actor,s.field3b64);for(const n of[16,20,24,28])views.pointers.add(n);
     let inCase;if(data.directCase){const target=world.global66ab54;inCase=nil(parent)?nil(target):parent===target;} //P4 module: cmp [g_Case+c]
     else{const temporary=createNativePetStartupWorldReferences(world).caseReference(views.record(16,16));inCase=parent===temporary.fieldc;createNativeReferenceLink(world).detach(temporary);}
     const[caseHeight,height]=data.inner??[20,25];s.field3c74=(s.field3c6c+(inCase?caseHeight:height))|0;
