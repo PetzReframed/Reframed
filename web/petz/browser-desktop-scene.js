@@ -23,7 +23,10 @@ export function createDesktopScenePresentation(workspace,view){
   const sheet=new view.CSSStyleSheet();
   sheet.replaceSync(`
    [data-petz-desktop-layer], [data-petz-desktop-layer] [data-petz-main-window] {background:${key}!important}
-   [data-petz-desktop-layer] [data-petz-main-window] {border-color:${key}!important}
+   [data-petz-desktop-layer] [data-petz-main-window] {border:0!important}
+   [data-petz-desktop-layer] [data-petz-main-window] > [data-desktop-caption] {display:none}
+   [data-petz-desktop-layer] [data-petz-main-window] > [data-desktop-menu] {position:absolute;inset:0 0 auto;z-index:1}
+   [data-petz-desktop-layer] [data-petz-main-window] > [data-desktop-client] {top:0!important}
    [data-petz-desktop-layer] [data-petz-main-window] canvas {image-rendering:pixelated}
   `);
   doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];

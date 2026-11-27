@@ -140,9 +140,9 @@ void main(){vec2 p=vec2(uRect.xy)+vec2(gl_VertexID&1,gl_VertexID>>1)*vec2(uRect.
 // Colour textures hold the frame's BGR bytes; put() writes one as RGB.
 const HEAD=`#version 300 es
 precision highp float;precision highp int;precision highp usampler2D;
-uniform ivec4 uRect;uniform ivec2 uView;out vec4 o;
+uniform ivec4 uRect;uniform ivec2 uView;uniform bool uDesktop;out vec4 o;
 ivec2 at(){return ivec2(int(gl_FragCoord.x),uView.y-1-int(gl_FragCoord.y));}
-void put(uvec3 c){o=vec4(vec3(c.bgr)/255.,1);}
+void put(uvec3 c){o=uDesktop&&all(equal(c,uvec3(3u,254u,1u)))?vec4(0.):vec4(vec3(c.bgr)/255.,1);}
 `;
 const COPY=HEAD+`uniform usampler2D uBase;
 void main(){uvec4 c=texelFetch(uBase,at(),0);float a=float(c.a)/255.;o=vec4(vec3(c.rgb)/255.*a,a);}`;
@@ -160,7 +160,7 @@ void main(){ivec2 p=at(),l=p-uRect.xy,e=p-uErase.xy;
   if(texelFetch(uMask,uMaskAt+l,0).r==0u)discard;
   if(any(lessThan(e,ivec2(0)))||any(greaterThanEqual(e,uErase.zw))){put(texelFetch(uRgb,uColorAt+l,0).rgb);return;}
  }
- uvec3 b=texelFetch(uBase,p,0).rgb;
+ uvec4 base=texelFetch(uBase,p,0);uvec3 b=uDesktop&&base.a==0u?uvec3(1u,254u,3u):base.rgb;
  for(int i=0;i<uPeelCount;i++){
   ivec4 rect=uPeelRect[i];ivec2 xy=p-rect.xy;
   if(any(lessThan(xy,ivec2(0)))||any(greaterThanEqual(xy,rect.zw)))continue;
@@ -282,14 +282,14 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
   }
   return true;
  }
- function drawMotion(motion,phase){
+ function drawMotion(motion,phase,desktop=false){
   const endpoint=phase>=1;
   if((loaded.motion!==motion||(!endpoint&&!loaded.at))&&!loadMotion(motion,endpoint))return false;
   const {patch}=motion,{width,height,layers}=patch;
   gl.uniform1i(use(P.copy,width,height).uBase,T.base.unit);quad(P.copy,0,0,width,height);
   const draws=browserFrameGpuMotionDraws(patch,phase);if(!draws.length)return true;
   const {rgb,mask,top}=loaded.at;
-  const u=use(P.layer,width,height);gl.uniform1ui(u.uTop,top);
+  const u=use(P.layer,width,height);gl.uniform1i(u.uDesktop,Number(desktop));gl.uniform1ui(u.uTop,top);
   let mode,plainGeometry;
   for(let n=0;n<draws.length;n++){
    const [i,draw,x,y]=draws[n];
@@ -382,7 +382,7 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
   }));
   loaded.poses=data;loaded.poseAt={publication,pets:at};return true;
  }
- function drawPoses(data,phase,publication=data,owned=false){
+ function drawPoses(data,phase,publication=data,owned=false,desktop=false){
   const endpoint=phase>=1;
   if((loaded.poses!==data||loaded.poseAt?.publication!==publication||
       (!loaded.poseAt?.pets&&(!owned||!endpoint&&(!loaded.poseAt.empty||data.pets.some(p=>p.poses.length)))))&&!loadPoses(data,publication,endpoint,owned,phase))return false;
@@ -408,7 +408,7 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
   }
   gl.uniform1i(use(P.copy,width,height).uBase,T.poseBase.unit);quad(P.copy,0,0,width,height);
   if(!draws.length)return true;
-  const u=use(P.pose,width,height);
+  const u=use(P.pose,width,height);gl.uniform1i(u.uDesktop,Number(desktop));
   let previousStack=null;
   function setOverlap(i){
    const stack=i===firstIndex?firstStack:overlaps?.get(i);
@@ -526,15 +526,15 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
     counts.checked>=checks&&!gl.isContextLost();
   },
   // The presenter's two compositions: (context of the visible canvas, the frame's data, phase) => drawn.
-  motion:(context,motion,phase)=>run('motion',context,motion.patch.x,motion.patch.y,motion.patch.width,motion.patch.height,()=>drawMotion(motion,phase),loan=>{
+  motion:(context,motion,phase,desktop=false)=>run('motion',context,motion.patch.x,motion.patch.y,motion.patch.width,motion.patch.height,()=>drawMotion(motion,phase,desktop===true),loan=>{
    const patch=motion.patch,base=motion.base;
    // The stock upload is a fixed-length clamped byte plane. Other sources
    // keep the constructor's original iteration and conversion behavior.
-   return composeBrowserFrameMotion(patch,base,phase,comparisonScratch(loan,base));
+   return composeBrowserFrameMotion(patch,base,phase,comparisonScratch(loan,base),desktop===true);
   },true),
-  poses:(context,data,phase,publication=data,owned=false)=>run('poses',context,data.x,data.y,data.width,data.height,()=>drawPoses(data,phase,publication,owned),loan=>{
+  poses:(context,data,phase,publication=data,owned=false,desktop=false)=>run('poses',context,data.x,data.y,data.width,data.height,()=>drawPoses(data,phase,publication,owned,desktop),loan=>{
    const base=owned&&loan?Object.getOwnPropertyDescriptor(data,'base')?.value:null;
-   return composeBrowserFramePoses(data,phase,comparisonScratch(loan,base));
+   return composeBrowserFramePoses(data,phase,comparisonScratch(loan,base),desktop);
   },owned),
   // backend: 'gpu' while phases are composed here, else 'canvas' with reason 'unavailable' (no WebGL2
   // context), 'lost', 'check' or 'error'. software: the context is a software renderer. motion and poses

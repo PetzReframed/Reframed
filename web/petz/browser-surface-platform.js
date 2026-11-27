@@ -158,11 +158,13 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   if(desktopDC)contexts.delete(desktopDC);desktopDC=null;
   if(window){desktopDC=createDisplayContext();contexts.get(desktopDC).display={hwnd:null,context:window.context,leases:0,sourceWindow:hwnd,upload:window.upload};}
  }
- function setDesktopTransparency(active){
+ function setDesktopTransparency(active,mainWindow){
   const desktop=contexts.get(desktopDC)?.display;
   if(!desktop)return;
   desktop.desktopTransparency=active;
   contexts.get(windows.get(desktop.sourceWindow)).display.desktopTransparency=active;
+  const main=contexts.get(windows.get(mainWindow))?.display;
+  if(main)main.desktopTransparency=active;
  }
  function getDC(hwnd){const dc=nil(hwnd)?desktopDC:windows.get(hwnd);if(!dc)return invalid();contexts.get(dc).display.leases++;return dc;}
  function releaseDC(hwnd,dc){const display=contexts.get(dc)?.display;if(!display||display.hwnd!==(nil(hwnd)?null:hwnd)||display.leases<=0)return 0;display.leases--;if(!display.leases){const state=contexts.get(dc);if(state.origin||state.at||state.pen!==stockPen){pens.get(state.pen)?.selected.delete(dc);state.origin=null;state.at=null;state.pen=stockPen;}}return 1;}

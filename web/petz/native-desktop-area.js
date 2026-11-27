@@ -8,7 +8,7 @@ import {createNativeApplicationSceneWindow} from './native-application-scene-win
 import {createNativeWorldBackdrop} from './native-world-backdrop.js';
 import {createNativeWorldRendererSurfaces} from './native-world-renderer-surfaces.js';
 
-// The Win32 window composites this BGR color onto the actual desktop.
+// The display turns this BGR color into transparent pixels on the desktop.
 // Actors and the Carrying Case are still drawn by the native Area and stage.
 function desktopBackdrop(world) {
  const stage=world.global668e30,heap=nativeRuntimeMemoryFor(stage),shell=world.getShlGlobals();
@@ -27,12 +27,22 @@ function desktopBackdrop(world) {
  heap.bytes(stage)[0x10]=1;
 }
 
+function resizeDesktopStage(world, active) {
+ const shell = world.getShlGlobals();
+ const width = shell.field290 - shell.field288, height = shell.field294 - shell.field28c;
+ world.setDesktopSceneViewport?.(active);
+ if (width === shell.field290 - shell.field288 && height === shell.field294 - shell.field28c) return;
+ const renderer = world.global668e30;
+ createNativeWorldRendererSurfaces(world).initialize(renderer, !shell.flag2a, true);
+}
+
 export function invokeNativeDesktopArea(world,area,slot,...args){
  const shell=()=>world.getShlGlobals(),activation=()=>createNativeAreaActivation(world);
  switch(slot){
   case 0x70:case 0x78: // Area_Fullscreen::RealGoToArea 4b2250
    createNativeAreaRegistration(world).assign(area.fieldae8,world.global66a840);
    nativeRuntimeMemoryFor(world.global668e30).bytes(world.global668e30)[0x11]=1;
+   resizeDesktopStage(world,true);
    activation().enter(area);
    createNativeAlpoDestruction(world).notify(0x32,world.getNativeNullSprite?.()??world.global66acf8,world.global66a338,0);
    world.setDesktopSceneWindow(true);
@@ -40,6 +50,7 @@ export function invokeNativeDesktopArea(world,area,slot,...args){
   case 0x74:case 0x7c: // Area_Transitory::RealExitArea 4b2040
    world.setDesktopSceneWindow(false);
    activation().exit(area);
+   resizeDesktopStage(world,false);
    return;
   case 0x54:return 3;
   case 0x3c:case 0x40:return 1;
@@ -53,8 +64,8 @@ export function invokeNativeDesktopArea(world,area,slot,...args){
   case 0x108:return createNativeApplicationSceneWindow(world).invoke(area,slot);
   case 0x48:case 0x50:{
    const [width,height]=args;
-   width.field0=slot===0x48?Math.min(560,shell().field2a4-shell().field29c):560;
-   height.field0=slot===0x48?Math.min(440,shell().field2a8-shell().field2a0):440;
+   width.field0=slot===0x48?shell().field2a4-shell().field29c:560;
+   height.field0=slot===0x48?shell().field2a8-shell().field2a0:440;
    return;
   }
   default:throw Error('Unknown Desktop Area slot +'+slot.toString(16));

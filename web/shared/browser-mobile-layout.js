@@ -274,7 +274,7 @@ function photoDialog(dialog,width,height,menuRow,scale,style){
 // be magnified and whether it is.
 const MAIN_CLIENT='[data-native-window-class] > [role=menubar] + div',EDGE=28,EDGE_STEP=8;
 export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null,onZoom=null}){
- const doc=page.ownerDocument,view=doc.defaultView,saved=new Map();let disposed=false,scheduled=false,refreshing=false,state,zoom={scale:1,x:0,y:0},geometry=null,reported;
+ const doc=page.ownerDocument,view=doc.defaultView,saved=new Map();let desktopScene=null,disposed=false,scheduled=false,refreshing=false,state,zoom={scale:1,x:0,y:0},geometry=null,reported;
  const remember=(node,key)=>{let values=saved.get(node);if(!values)saved.set(node,values=new Map());if(!values.has(key))values.set(key,node.style[key]);};
  const style=(node,values)=>{for(const [key,value]of Object.entries(values)){remember(node,key);node.style[key]=value;}};
  function restore(){for(const [node,values]of saved)for(const [key,value]of values)node.style[key]=value;saved.clear();}
@@ -358,6 +358,15 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   if(pinched&&state)return state;
   // The viewport this arrangement is for (resized, below). Phone mode is known before the desktop styles come back.
   arranged={width,height,pinched};const phone=touchBar?.capable()===true;
+  if(desktopScene){
+   if(state?.desktopScene&&state.width===desktopScene.width&&state.height===desktopScene.height)return state;
+   restore();
+   style(page,{position:'fixed',inset:'0',maxWidth:'none',margin:'0',padding:'0',overflow:'hidden'});
+   style(viewport,{position:'absolute',inset:'0',margin:'0',width:'100%',height:'100%',overflow:'hidden'});
+   style(workspace,{width:desktopScene.width+'px',height:desktopScene.height+'px',marginTop:'0',transform:'none'});
+   geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);
+   state={desktopScene:true,mobile:false,scale:1,width:desktopScene.width,height:desktopScene.height};return state;
+  }
   if(view.__REFRAMED_DESKTOP_PETZ__===true&&!phone){
    // Scale the workspace, keeping the page overlays in viewport coordinates.
    const scale=Math.min(width/1024,height/SHOWN_HEIGHT);
@@ -468,5 +477,5 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
  const mutation=new view.MutationObserver(queue);mutation.observe(workspace,{childList:true,subtree:true});
  const resize=typeof view.ResizeObserver==='function'?new view.ResizeObserver(queue):null;resize?.observe(viewport);
  view.addEventListener('resize',resized);view.visualViewport?.addEventListener('resize',resized);refresh();
- return{refresh,toggleZoom,zoomAt,panBy,snapshot:()=>state,dispose(){if(disposed)return;disposed=true;mutation.disconnect();resize?.disconnect();view.removeEventListener('resize',resized);view.visualViewport?.removeEventListener('resize',resized);doc.removeEventListener('pointerdown',down,true);doc.removeEventListener('pointermove',move,true);doc.removeEventListener('lostpointercapture',lost,true);for(const type of ['pointerup','pointercancel'])doc.removeEventListener(type,up,true);view.removeEventListener('blur',releaseGesture);view.removeEventListener('pagehide',releaseGesture);doc.removeEventListener('visibilitychange',visibilityChanged);releaseGesture();unpublish();restore();}};
+ return{refresh,setDesktopScene(active,bounds){desktopScene=active?{width:bounds.right-bounds.left,height:bounds.bottom-bounds.top}:null;refresh();},toggleZoom,zoomAt,panBy,snapshot:()=>state,dispose(){if(disposed)return;disposed=true;mutation.disconnect();resize?.disconnect();view.removeEventListener('resize',resized);view.visualViewport?.removeEventListener('resize',resized);doc.removeEventListener('pointerdown',down,true);doc.removeEventListener('pointermove',move,true);doc.removeEventListener('lostpointercapture',lost,true);for(const type of ['pointerup','pointercancel'])doc.removeEventListener(type,up,true);view.removeEventListener('blur',releaseGesture);view.removeEventListener('pagehide',releaseGesture);doc.removeEventListener('visibilitychange',visibilityChanged);releaseGesture();unpublish();restore();}};
 }

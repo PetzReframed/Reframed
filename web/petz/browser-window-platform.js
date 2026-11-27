@@ -19,7 +19,21 @@ export function createBrowserWindowPlatform(memory){
  function rectangle(r){const result={};for(const key of ['left','top','right','bottom'])result[key]=i32(r?.[key]);if(result.right<=result.left||result.bottom<=result.top)fail('positive window rectangle');return result;}
  function data(raw,size){if(nativeRuntimeMemoryFor(raw)!==memory)fail('shared output storage');const b=memory.bytes(raw,0,size);return new DataView(b.buffer,b.byteOffset,b.byteLength);}
  function sync(fn,...args){const value=fn(...args);if(value?.then)fail('synchronous window callbacks');return value;}
- function current(w){return w.showCmd===3?(w.maximized??rectangle(sync(w.viewport))):w.normal;}
+ function current(w){return w.desktopBounds??(w.showCmd===3?(w.maximized??rectangle(sync(w.viewport))):w.normal);}
+ function setDesktopBounds(hwnd,bounds){
+  const w=windows.get(hwnd),before=placementState(w);
+  if(bounds){
+   if(!w.desktopPlacement)w.desktopPlacement={normal:w.normal,maximized:w.maximized,showCmd:w.showCmd,restoreToMaximized:w.restoreToMaximized};
+   w.desktopBounds=rectangle(bounds);
+  }else{
+   if(!w.desktopPlacement)return;
+   Object.assign(w,w.desktopPlacement);w.desktopPlacement=null;w.desktopBounds=null;
+  }
+  render(w);notifyPosition(w,before);
+  const size=client(w),kind=w.showCmd===3?2:0;
+  w.lastSize=`${kind}:${size.width}:${size.height}`;
+  w.resized?.(kind,size.width,size.height);
+ }
  // A window bound with shownTop is drawn no higher than that row of the workspace, which the page shows from
  // there down (browser-game-area.js); its rectangle, the one the game reads, is unchanged.
  function render(w){
@@ -126,5 +140,5 @@ export function createBrowserWindowPlatform(memory){
  function updateWindow(hwnd){const w=windows.get(hwnd);if(!w)return false;if(w.dirty){w.dirty=false;try{sync(w.repaint,hwnd);}catch(error){w.dirty=true;throw error;}}return true;}
  const hostServices={isWindowVisible:hwnd=>windows.get(hwnd)?.visible??false,isIconic:hwnd=>windows.get(hwnd)?.showCmd===2,isZoomed:hwnd=>windows.get(hwnd)?.showCmd===3,getWindowPlacement,getWindowRect,setWindowPlacement,setWindowPos,showWindow,bringWindowToTop,updateWindow,invalidateRect,clientToScreen,getClientRect,offsetRect,
   nativeAreaGetWindowPlacement:getWindowPlacement,nativeAreaGetWindowRect:getWindowRect,nativeAreaSetWindowPlacement:setWindowPlacement,nativeAreaShowWindow:showWindow,nativeAreaUpdateWindow:updateWindow};
- return{bindWindow,unbindWindow:hwnd=>windows.delete(hwnd),invalidate,hostServices};
+ return{bindWindow,unbindWindow:hwnd=>windows.delete(hwnd),setDesktopBounds,invalidate,hostServices};
 }

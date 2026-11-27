@@ -127,6 +127,16 @@ def verify(executable):
             with sync_playwright() as playwright:
                 browser = playwright.chromium.connect_over_cdp(endpoint, timeout=10000)
                 page = next(p for c in browser.contexts for p in c.pages if p.url.endswith('/__desktop_overlay_smoke'))
+                # Transparent controls keep both screen edges in the native input
+                # region. Check their actual backdrop along with the actor padding.
+                page.evaluate("""() => {
+                    for (const side of ['left', 'right']) {
+                        const button = document.createElement('button');
+                        button.style.cssText = 'position:fixed;top:49%;width:12px;height:2%;padding:0;border:0;background:transparent';
+                        button.style[side] = '0';
+                        document.body.append(button);
+                    }
+                }""")
                 page.evaluate('window.setOverlayScene(true)')
                 required = 0x8  # WS_EX_TOPMOST
                 wait_for(lambda: style(game, -20) & required == required, 'the topmost window')
@@ -182,7 +192,11 @@ def verify(executable):
                         raise ctypes.WinError(ctypes.get_last_error())
                     return all(hit(point) == probe for point in samples)
 
-                wait_for(probe_in_front, 'the unobstructed probe window')
+                try:
+                    wait_for(probe_in_front, 'the unobstructed probe window')
+                except RuntimeError as exc:
+                    raise RuntimeError(f'Could not position reference surface: probe={probe}, game={game}, '
+                                       f'window={bounds_of(probe)}, hits={[hit(p) for p in samples]}') from exc
                 user.UpdateWindow.argtypes = [hwnd]
                 user.UpdateWindow(probe)
                 dwm = ctypes.WinDLL('dwmapi')

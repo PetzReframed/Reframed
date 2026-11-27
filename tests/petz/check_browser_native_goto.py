@@ -304,11 +304,15 @@ def check_waiting_case_travel(page, poll, tick, cat_id):
 def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=None, desktop_travel=False):
     """pet: the file of the cat to travel with (built_cat), which with_pet needs."""
     assert pet or not with_pet, 'with_pet travels with a built cat: pass its file'
-    context = browser.new_context(viewport={'width': 1200, 'height': 900})
+    monitor = {'width': 1200, 'height': 900}
+    if desktop_travel:
+        monitor = {'width': 2560, 'height': 1440} if runtime == 'worker' else {'width': 1680, 'height': 1050}
+    context = browser.new_context(viewport=monitor, screen=monitor)
     try:
         background_events = []
         if desktop_travel:
-            context.add_init_script("window.__REFRAMED_PETZ_DESKTOP_SCENE__ = true")
+            context.add_init_script("""window.__REFRAMED_PETZ_DESKTOP_SCENE__ = true;
+                localStorage.setItem('petz-port.frame-rate', '60');""")
             def background(route):
                 # The desktop host consumes these navigations without replacing the game page.
                 background_events.append(route.request.url.rsplit('/', 1)[-1])
@@ -374,12 +378,18 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
                 def require_active_cat():
                     pets = native(page, PET)
                     assert len(pets) == 1 and pets[0]['inCurrentArea'], pets
+                canvas = page.locator('[data-petz-main-window] canvas').first
+                geometry = "c=>[c.width,c.height,c.getBoundingClientRect().width,c.getBoundingClientRect().height]"
+                initial_geometry = canvas.evaluate(geometry)
                 for destination in ('Desktop', 'Family Room'):
                     trip = travel(page, poll, tick, 'global66ab54', 0x3ca4, destination,
                                   before_select=require_active_cat)
                     require_active_cat()
                     out[destination] = {'area': trip['area'], 'tick': trip['tick']}
                     if destination == 'Desktop':
+                        expected = [monitor['width'], monitor['height']] * 2
+                        actual = canvas.evaluate(geometry)
+                        assert actual == expected, (actual, expected)
                         bounds = native(page, DESKTOP_PET_BOUNDS)
                         assert bounds and bounds[0] < bounds[2] and bounds[1] < bounds[3], bounds
                         frame = page.evaluate(DESKTOP_PIXELS, bounds)
@@ -387,6 +397,26 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
                         assert frame['keyed'] == 0, frame
                         assert frame['transparent'] > frame['width'] * frame['height'] // 4, frame
                         assert frame['petPixels'] > 0 and frame['petColours'] > 1, (bounds, frame)
+                        # Read successive animation frames from the actual presentation canvas.
+                        # A keyed erase can appear only between native updates at 60 FPS.
+                        samples = page.evaluate("""async () => {
+                            const stage=document.querySelector('[data-petz-main-window] canvas');
+                            const ctx=stage.getContext('2d'), samples=[];
+                            for(let n=0;n<12;n++){
+                                await new Promise(requestAnimationFrame);
+                                const pixels=ctx.getImageData(0,0,stage.width,stage.height).data;
+                                let key=0,alpha=0;
+                                for(let p=0;p<pixels.length;p+=4){
+                                    if(!pixels[p+3])alpha++;
+                                    else if(pixels[p]===1&&pixels[p+1]===254&&pixels[p+2]===3)key++;
+                                }
+                                samples.push([key,alpha]);
+                            }
+                            return samples;
+                        }""")
+                        assert all(key == 0 and alpha > frame['width'] * frame['height'] // 4
+                                   for key, alpha in samples), samples
+                        out[destination]['framesAt60Fps'] = len(samples)
                         stage = page.locator('[data-petz-main-window] canvas').first
                         stage.evaluate("canvas=>canvas.parentElement.focus()")
                         for event, active in [('blur', 0), ('focus', 1)]:
@@ -394,6 +424,7 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
                             wait_native(page, "(R,C,G,v)=>R.owners.world.getShlGlobals().flag28===v", active)
                             assert stage.is_visible(), f'Desktop stage disappeared on {event}'
                         out[destination]['focusRestored'] = True
+                assert canvas.evaluate(geometry) == initial_geometry, (canvas.evaluate(geometry), initial_geometry)
                 assert background_events == ['enter', 'leave'], background_events
                 assert not errors, errors
                 return out
@@ -459,7 +490,10 @@ def main():
     args = parser.parse_args()
     if args.case_door_travel or args.desktop_travel:
         args.with_pet = True
-    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': not args.with_pet})
+    config = {'hidden': [], 'disabled': [], 'skipPregame': not args.with_pet}
+    if args.desktop_travel:
+        config.update(fps=60, frameInterpolation='pose')
+    base = handler_for(load_project_assets(), runtime_config=config)
 
     class Handler(base):
         def log_message(self, *a): pass

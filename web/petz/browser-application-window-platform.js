@@ -74,7 +74,7 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
   if(tree)treeFrame(hwnd,w);
   // The main window's caption strip is empty: the page does not show it (browser-game-area.js), so it has no title and no
   // Minimize, Maximize or Close box. Its 24 pixels stay, so the menu bar and the client sit where the window's insets put them.
-  if(main){element.dataset.petzMainWindow='true';const doc=container.ownerDocument,titlebar=doc.createElement('div'),bar=doc.createElement('div'),client=doc.createElement('div');Object.assign(element.style,{boxSizing:'border-box',border:'2px solid ButtonShadow',background:'ButtonFace',overflow:'hidden'});titlebar.style.height='24px';element.appendChild(titlebar);
+  if(main){element.dataset.petzMainWindow='true';const doc=container.ownerDocument,titlebar=doc.createElement('div'),bar=doc.createElement('div'),client=doc.createElement('div');Object.assign(element.style,{boxSizing:'border-box',border:'2px solid ButtonShadow',background:'ButtonFace',overflow:'hidden'});titlebar.dataset.desktopCaption='';bar.dataset.desktopMenu='';client.dataset.desktopClient='';titlebar.style.height='24px';element.appendChild(titlebar);
    element.appendChild(bar);w.menu=menuPlatform.attachMenu(menu,bar,hwnd,{main:true});Object.assign(client.style,{position:'absolute',left:'0px',right:'0px',top:'46px',bottom:'0px',overflow:'hidden'});element.appendChild(client);w.client=client;
   }
   const maximizeRectangle=main?v=>{const raw=memory.registerStackStorage(new Uint8Array(40)),d=new DataView(raw.buffer,raw.byteOffset,40);for(const [offset,value]of[[8,v.right-v.left],[12,v.bottom-v.top],[16,v.left],[20,v.top],[32,v.right-v.left],[36,v.bottom-v.top]])d.setInt32(offset,value,true);try{send(hwnd,36,0,raw);const left=d.getInt32(16,true),top=d.getInt32(20,true),result={left,top,right:left+d.getInt32(8,true),bottom:top+d.getInt32(12,true)};memory.releaseStackStorage(raw);return result;}catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(raw);throw error;}}:undefined;
@@ -186,8 +186,20 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
  }
  function endPaint(hwnd,raw){const paint=paints.get(memory.token(raw));if(!paint||paint.hwnd!==hwnd)fail('matching paint owner');surface.hostServices.releaseDC(hwnd,paint.dc);paints.delete(memory.token(raw));return true;}
  function systemParametersInfoA(action,parameter,output,flags){if(action!==48||parameter!==0||flags!==0)fail('SPI_GETWORKAREA');const owner=nativeRuntimeMemoryFor(output);if(owner&&owner!==memory)fail('shared RECT owner');const r=sync(viewport),b=owner?memory.bytes(output,0,16):output;if(!(b instanceof Uint8Array)||b.length<16)fail('bounded RECT output');const values=['left','top','right','bottom'].map(key=>r[key]);if(values.some(n=>!Number.isInteger(n)||n<-2147483648||n>2147483647)||values[2]<=values[0]||values[3]<=values[1])fail('positive signed work area');const d=new DataView(b.buffer,b.byteOffset,16);values.forEach((value,i)=>d.setInt32(i*4,value,true));return true;}
+ function setDesktopBounds(hwnd,bounds){
+  const w=windows.get(hwnd);
+  if(!w?.main)fail('the main game window for Desktop mode');
+  if(bounds){
+   w.windowedInsets??=w.insets;
+   w.insets={left:0,top:0,right:0,bottom:0};
+  }else{
+   if(!w.windowedInsets)return;
+   w.insets=w.windowedInsets;w.windowedInsets=null;
+  }
+  windowPlatform.setDesktopBounds(hwnd,bounds);
+ }
  function setWindowLongA(hwnd,index,value){const w=windows.get(hwnd);if(!w)return 0;if(index!==-21||!Number.isInteger(value))fail('GWL_USERDATA DWORD');const old=w.userData;w.userData=value|0;return old;}
  function setWindowTextA(hwnd,text){if(!windows.has(hwnd))return false;return Boolean(send(hwnd,12,0,text));}
  function getSystemMetrics(index){const value={4:24,15:22,32:2,33:2}[index];if(value===undefined)fail('implemented contained-window metric');return value;}
- return{hostServices:{beginPaint,endPaint,getSystemMetrics,registerClassA,unregisterClassA,createWindowExA,destroyWindow,defWindowProcA,setWindowLongA,setWindowTextA,systemParametersInfoA,setScrollInfo,setScrollPos,scrollWindowEx,setForegroundWindow,getForegroundWindow:()=>{const active=container.ownerDocument.activeElement;for(const [hwnd,w]of windows)if(w.element===active||w.element.contains?.(active))return hwnd;return null;},isWindow:hwnd=>windows.has(hwnd)},sendMessage:send,windowElement:hwnd=>windows.get(hwnd)?.element??null,clientElement:hwnd=>windows.get(hwnd)?.client??null,canvas:hwnd=>windows.get(hwnd)?.canvas??null,diagnostics:()=>({classes:[...classes.values()].reduce((n,v)=>n+v.size,0),windows:windows.size})};
+ return{setDesktopBounds,hostServices:{beginPaint,endPaint,getSystemMetrics,registerClassA,unregisterClassA,createWindowExA,destroyWindow,defWindowProcA,setWindowLongA,setWindowTextA,systemParametersInfoA,setScrollInfo,setScrollPos,scrollWindowEx,setForegroundWindow,getForegroundWindow:()=>{const active=container.ownerDocument.activeElement;for(const [hwnd,w]of windows)if(w.element===active||w.element.contains?.(active))return hwnd;return null;},isWindow:hwnd=>windows.has(hwnd)},sendMessage:send,windowElement:hwnd=>windows.get(hwnd)?.element??null,clientElement:hwnd=>windows.get(hwnd)?.client??null,canvas:hwnd=>windows.get(hwnd)?.canvas??null,diagnostics:()=>({classes:[...classes.values()].reduce((n,v)=>n+v.size,0),windows:windows.size})};
 }

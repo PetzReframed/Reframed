@@ -1,3 +1,4 @@
+import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeSurfacePlatform} from './native-surface-platform.js';
@@ -7,7 +8,7 @@ import {createNativeScreenSurface} from './native-screen-surface.js';
 //geometry. Surface platform43d970 and screen companion464790 are explicit:
 //constructing bytes never claims a successfully acquired bitmap/window/DC.
 export function createNativeWorldRendererSurfaces(world){
- const platform={...createNativeSurfacePlatform(world).hostServices,...createNativeScreenSurface(world).hostServices};
+ const platform={...createNativeSurfacePlatform(world).hostServices,...createNativeScreenSurface(world).hostServices,...createNativeSurfaceDestruction(world).hostServices};
  const call=(name,...args)=>{const service=world[name]===undefined?platform[name]:world[name];if(typeof service!=='function')throw new Error(`Native renderer surfaces requires ${name}.`);const v=service.call(world,...args);if(v?.then)throw new Error(`Native renderer surfaces requires synchronous ${name}.`);return v;};
  const nil=v=>v===null||v===0;
  const allocate=size=>{

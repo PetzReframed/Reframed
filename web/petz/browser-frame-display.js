@@ -193,7 +193,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   try{draw(visible,source);shown(visible,time);}
   finally{if(submitted.get(visible)!==source)source.close?.();}
  }
- function putMotionPhase(context,m,phase){
+ function putMotionPhase(context,m,phase,desktop){
   const {patch,base}=m.motion,put=context.putImageData,Image=view.ImageData;
   const previous=m.motionImage;m.motionImage=null;
   // Only the stock canvas copies the image synchronously. An adapter may keep it.
@@ -204,13 +204,13 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
    !Object.hasOwn(base,'length')&&!Object.hasOwn(base,'buffer')&&base.buffer instanceof ArrayBuffer&&
    !base.buffer.resizable&&base.length<=phaseImageLimit;
   const scratch=reuse&&previous?.data.length===base.length?previous.data:undefined;
-  const pixels=phase>=1&&base instanceof Uint8ClampedArray&&base.buffer instanceof ArrayBuffer?base:composeBrowserFrameMotion(patch,base,phase,scratch);
+  const pixels=phase>=1&&base instanceof Uint8ClampedArray&&base.buffer instanceof ArrayBuffer?base:composeBrowserFrameMotion(patch,base,phase,scratch,desktop);
   const width=patch.width,height=patch.height;
   const image=scratch&&previous.width===width&&previous.height===height?previous:new Image(pixels,width,height);
   Reflect.apply(put,context,[image,patch.x,patch.y]);
   if(reuse&&phase<2/3&&base.length+(m.poseImage?.data.length??0)<=phaseImageLimit)m.motionImage=image;
  }
- function putPosePhase(context,m,p,phase){
+ function putPosePhase(context,m,p,phase,desktop){
   // Motion and pose uploads share the publication's four-MiB retention budget.
   // Read the actual writer after composition: an adapter can replace it during the draw.
   const previous=m.poseImage;m.poseImage=null;
@@ -218,7 +218,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   const scratch=ArrayBuffer.isView(base)&&Object.getPrototypeOf(base)===Uint8ClampedArray.prototype&&
    !Object.hasOwn(base,'length')&&!Object.hasOwn(base,'buffer')&&base.buffer instanceof ArrayBuffer&&
    !base.buffer.resizable&&previous.data.length===base.length?previous.data:undefined;
-  const pixels=composeBrowserFramePoses(p,phase,scratch);
+  const pixels=composeBrowserFramePoses(p,phase,scratch,desktop);
   const Image=view.ImageData,width=p.width,height=p.height;
   const image=scratch&&Image===imageDataConstructor&&previous.width===width&&previous.height===height?previous:new Image(pixels,width,height);
   const put=context.putImageData;
@@ -264,7 +264,8 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
     m.phase=phase;m.posesShown=m.poses;shownNew=true;
     const context=m.motion||m.poses?visible.getContext('2d'):null;
     const inactiveGpu=gpu&&!gpu.ready?gpu:null;
-    if(drawMotion&&!gpu?.motion(context,m.motion,phase))putMotionPhase(context,m,phase);
+    const desktop=!!visible.closest?.('[data-petz-desktop-layer] [data-petz-main-window]');
+    if(drawMotion&&!gpu?.motion(context,m.motion,phase,desktop))putMotionPhase(context,m,phase,desktop);
     const header=m.poses;
     if(header){
      const resident=m.poseBaseShown,residentBase=m.poseBasePixels;
@@ -281,7 +282,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
         previous.width===visible.width&&previous.height===visible.height&&
         previous.x===header.x&&previous.y===header.y&&previous.w===header.width&&previous.h===header.height){
       m.gpuBase=previous;
-     }else if(m.poses&&gpu?.poses(context,m.poses,phase,m.posePublication,m.ownedPosePlanes&&m.poses===m.posePublication)){
+     }else if(m.poses&&gpu?.poses(context,m.poses,phase,m.posePublication,m.ownedPosePlanes&&m.poses===m.posePublication,desktop)){
       if(!hasPose&&m.poses===header&&gpu?.retainsEmptyPose(header,m.posePublication)&&waitingGpuHeader(header)){
        watchCanvas(visible);
        m.gpuBase={header,context,gpu,width:visible.width,height:visible.height,x:header.x,y:header.y,w:header.width,h:header.height};
@@ -304,7 +305,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
       const keep=borrowed&&(cpuOnly||fallback)&&!base.buffer.resizable;
       const sameResident=resident===p&&residentBase===base&&
        m.poseBaseX===p.x&&m.poseBaseY===p.y&&m.poseBaseWidth===p.width&&m.poseBaseHeight===p.height;
-      if(!borrowed)putPosePhase(context,m,p,phase);
+      if(!borrowed)putPosePhase(context,m,p,phase,desktop);
       else if(!keep||!sameResident||(drawMotion&&!disjoint(m.motion.patch,p,visible))){
        const width=p.width,height=p.height,image=new view.ImageData(base,width,height);
        const left=p.x,top=p.y;
