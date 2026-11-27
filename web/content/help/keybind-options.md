@@ -1,6 +1,6 @@
 # Keybind Options
 
-In Keybind Options you choose the keys you use to take photos and to drive toys.
+Use Keybind Options to change the shortcuts for the camera, driving toys and showing or hiding the menu bar. The menu bar shortcut starts on **M**.
 
 1. Click on the Options menu and choose Keybind Options...
 2. Choose a key from the list beside each control. A key can be used for one control only.

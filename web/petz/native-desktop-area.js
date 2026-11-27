@@ -43,6 +43,7 @@ export function invokeNativeDesktopArea(world,area,slot,...args){
    createNativeAreaRegistration(world).assign(area.fieldae8,world.global66a840);
    nativeRuntimeMemoryFor(world.global668e30).bytes(world.global668e30)[0x11]=1;
    resizeDesktopStage(world,true);
+   world.desktopSpriteCoverage=true;
    activation().enter(area);
    createNativeAlpoDestruction(world).notify(0x32,world.getNativeNullSprite?.()??world.global66acf8,world.global66a338,0);
    world.setDesktopSceneWindow(true);
@@ -50,6 +51,7 @@ export function invokeNativeDesktopArea(world,area,slot,...args){
   case 0x74:case 0x7c: // Area_Transitory::RealExitArea 4b2040
    world.setDesktopSceneWindow(false);
    activation().exit(area);
+   world.desktopSpriteCoverage=false;
    resizeDesktopStage(world,false);
    return;
   case 0x54:return 3;

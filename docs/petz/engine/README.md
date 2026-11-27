@@ -61,6 +61,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A window resize after a sound's mixer was deleted stopped the game](bugs/port/resize-after-a-mixer-was-deleted-stopped-the-game.md) | XSoundPauseAll dereferenced a stale mixer word. |
 | [PopScript on an unused slot stopped the game](bugs/port/popscript-on-an-unused-slot-stopped-the-game.md) | PopScript did not ignore slot -1 and inactive slots. |
 | [Deep plan re-entry overflowed the JavaScript stack](bugs/port/deep-plan-re-entry-overflowed-the-stack.md) | Nested state re-entry overflowed the JavaScript stack. |
+| [Green outlines on toys in Desktop mode](bugs/port/green-outlines-on-desktop-toys.md) | Partial sprite coverage at the edge of a toy. |
 | [The palette used the browser's CSS system colors](bugs/port/palette-used-the-browsers-css-system-colors.md) | Chromium's CSS system colors made ten palette entries wrong. |
 | [The game could not close after the Editor was used](bugs/port/close-after-editor-use-failed.md) | The Editor SurfaceMap's destructor route was missing. |
 | [A sound name with a slash stopped the game](bugs/port/a-sound-name-with-a-slash-stopped-the-game.md) | The resource lookup threw for a name that no module can hold. |

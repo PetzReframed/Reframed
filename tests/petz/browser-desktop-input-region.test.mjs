@@ -71,5 +71,40 @@ test('Windows refreshes its visual region faster and includes scaled movement he
   await timer();
   assert.deepEqual([sample.width, sample.height, delay], [320, 240, 24]);
   assert.deepEqual(payload.rects, [[304, 224, 34, 34]]);
+  pixels.fill(0);
+  await timer();
+  assert.deepEqual(payload.rects, [], 'the former sprite position is clickable again');
+  stop();
+});
+
+test('Windows keeps both ends of an outlined name visible above a pet and releases the area when hidden', async () => {
+  const width = 640, height = 480;
+  const pixels = new Uint8ClampedArray(320 * 240 * 4);
+  pixels[(100 * 320 + 120) * 4 + 3] = 255; // Pet at viewport (240, 200).
+  const sample = {getContext: () => ({clearRect() {}, drawImage() {}, getImageData: () => ({data: pixels})})};
+  const stage = {width, height, getBoundingClientRect: () => ({left: 0, top: 0, width, height})};
+  const label = {
+    width: 960, height: 720, hidden: false,
+    getBoundingClientRect: () => ({left: 40, top: 20, width: 480, height: 360}),
+    getClientRects: () => [{}],
+    petzNameTagBounds: [{left: 280, top: 260, width: 240, height: 40}],
+  };
+  const doc = {createElement: () => sample, querySelectorAll: selector => selector.includes('[data-name-tags]') ? [label] : []};
+  const workspace = {ownerDocument: doc, querySelector: () => stage};
+  let timer, rects;
+  const view = {__REFRAMED_WIN32_WINDOW_REGION__: true, innerWidth: width, innerHeight: height,
+    getComputedStyle: () => ({visibility: 'visible'}),
+    setTimeout(fn) { timer = fn; return 1; }, clearTimeout() {},
+    async fetch(_, request) { rects = JSON.parse(request.body).rects; return {ok: true}; }};
+  const covers = (x, y) => rects.some(([left, top, w, h]) => x >= left && x < left + w && y >= top && y < top + h);
+  const stop = startDesktopInputRegion(workspace, view);
+  await timer();
+  assert.ok(covers(180, 150) && covers(299, 169), 'both outline corners fit in the window region');
+  assert.ok(covers(240, 200), 'the pet remains visible below its name');
+  assert.equal(covers(70, 60), false, 'the transparent overlay leaves the desktop exposed');
+  label.hidden = true;
+  await timer();
+  assert.equal(covers(180, 150), false, 'hiding the tag releases its old position');
+  assert.ok(covers(240, 200));
   stop();
 });

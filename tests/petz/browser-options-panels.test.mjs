@@ -25,6 +25,16 @@ test('Keybind Options previews changes, rejects duplicates, restores defaults, C
  f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.keybinds.snapshot().photo,null,'Escape keeps the change, as the caption X does');assert.equal(f.overlay(),undefined);f.api.dispose();
 });
 
+test('Keybind Options reassigns the menu shortcut, rejects conflicts and resets M',async()=>{
+ const f=fixture();await f.api.open('keybind');
+ const menu=f.input('Show or hide the menu bar');
+ assert.equal(menu.value,'KeyM');
+ menu.value='Space';menu.fire('change');assert.equal(menu.value,'KeyM');
+ menu.value='KeyG';menu.fire('change');await settle();assert.equal(f.keybinds.snapshot().menu,'KeyG');
+ f.button('Reset Defaults').fire('click');await settle();assert.equal(menu.value,'KeyM');
+ assert.equal(f.keybinds.snapshot().menu,'KeyM');f.api.dispose();await settle();
+});
+
 // X and Escape keep changes. Only Cancel puts the opening values back.
 test('Keybind Escape and the caption X keep the change, and wait for a pending preview',async()=>{
  const f=fixture(),apply=f.keybinds.apply,pending=[];f.keybinds.apply=value=>new Promise(resolve=>pending.push(()=>resolve(apply(value))));

@@ -13,9 +13,33 @@ extern "system" {
     fn SetWindowRgn(hwnd: isize, region: isize, redraw: i32) -> i32;
 }
 
+#[derive(Default)]
+struct DesktopShape { saver: bool, last: Option<Vec<[i32; 4]>> }
+thread_local! { static SHAPE: std::cell::RefCell<DesktopShape> = Default::default(); }
+
+pub fn saver(window: &WebviewWindow, visible: bool) -> io::Result<()> {
+    SHAPE.with_borrow_mut(|shape| {
+        if let Some(rectangles) = &shape.last {
+            if visible { clear_region(window)?; } else { set_region(window, rectangles)?; }
+        }
+        shape.saver = visible;
+        Ok(())
+    })
+}
+
 // WebView2 composites its child HWND independently of the parent's layer key.
 // A region on the fullscreen top-level window cuts holes through both windows.
 pub fn apply(window: &WebviewWindow, rectangles: &[[i32; 4]]) -> io::Result<()> {
+    SHAPE.with_borrow_mut(|shape| {
+        if !shape.saver { set_region(window, rectangles)?; }
+        let last = shape.last.get_or_insert_with(Vec::new);
+        last.clear();
+        last.extend_from_slice(rectangles);
+        Ok(())
+    })
+}
+
+fn set_region(window: &WebviewWindow, rectangles: &[[i32; 4]]) -> io::Result<()> {
     let hwnd = window.hwnd().map_err(io::Error::other)?.0 as isize;
     let region = unsafe { CreateRectRgn(0, 0, 0, 0) };
     if region == 0 { return Err(io::Error::last_os_error()); }
@@ -45,6 +69,12 @@ pub fn apply(window: &WebviewWindow, rectangles: &[[i32; 4]]) -> io::Result<()> 
 }
 
 pub fn clear(window: &WebviewWindow) -> io::Result<()> {
+    clear_region(window)?;
+    SHAPE.with_borrow_mut(|shape| shape.last = None);
+    Ok(())
+}
+
+fn clear_region(window: &WebviewWindow) -> io::Result<()> {
     let hwnd = window.hwnd().map_err(io::Error::other)?.0 as isize;
     if unsafe { SetWindowRgn(hwnd, 0, 1) } == 0 { return Err(io::Error::last_os_error()); }
     Ok(())

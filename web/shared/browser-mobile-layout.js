@@ -1,20 +1,19 @@
 import {BROWSER_GAME_TOP} from './browser-game-area.js';
-// Presentation-only fit: native window/client geometry remains 1024 by 768. The page shows the game area from row
-// BROWSER_GAME_TOP down (browser-game-area.js), so the box that is fitted is 1024 by 742.
+// Rooms keep a 1024 by 768 logical desktop. Crop the caption and, when hidden, the 22-pixel menu.
 const SHOWN_HEIGHT=768-BROWSER_GAME_TOP;
-export function browserMobileFit(width,height){
+export function browserMobileFit(width,height,shownHeight=SHOWN_HEIGHT){
  const w=Math.max(1,Number(width)||1),h=Math.max(1,Number(height)||1);
- const scale=Math.min(1,w/1024,h/SHOWN_HEIGHT);
- return{scale,width:1024*scale,height:SHOWN_HEIGHT*scale};
+ const scale=Math.min(1,w/1024,h/shownHeight);
+ return{scale,width:1024*scale,height:shownHeight*scale};
 }
 // Where the fitted game leaves room for the touch bar. Below the game the page always keeps 64 pixels
 // (one row of 44-pixel buttons and its margins). On a device that can show the bar, a column beside the
 // game is used instead when that makes the game larger: a phone held sideways, where height is scarce.
 export const BROWSER_TOUCH_COLUMN=148;
-export function browserMobilePlacement(width,height,{bar=false}={}){
- const under=Math.max(120,height-64),below={...browserMobileFit(width,under),side:false,availableHeight:under};
+export function browserMobilePlacement(width,height,{bar=false,shownHeight=SHOWN_HEIGHT}={}){
+ const under=Math.max(120,height-64),below={...browserMobileFit(width,under,shownHeight),side:false,availableHeight:under};
  if(!bar||width-BROWSER_TOUCH_COLUMN-8<1)return below;
- const full=Math.max(120,height-8),beside=browserMobileFit(width-BROWSER_TOUCH_COLUMN-8,full);
+ const full=Math.max(120,height-8),beside=browserMobileFit(width-BROWSER_TOUCH_COLUMN-8,full,shownHeight);
  return beside.scale>below.scale?{...beside,side:true,availableHeight:full}:below;
 }
 // The magnified view of the game's client area on a small screen. Lengths are native pixels of the client
@@ -274,7 +273,7 @@ function photoDialog(dialog,width,height,menuRow,scale,style){
 // be magnified and whether it is.
 const MAIN_CLIENT='[data-native-window-class] > [role=menubar] + div',EDGE=28,EDGE_STEP=8;
 export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null,onZoom=null}){
- const doc=page.ownerDocument,view=doc.defaultView,saved=new Map();let desktopScene=null,disposed=false,scheduled=false,refreshing=false,state,zoom={scale:1,x:0,y:0},geometry=null,reported;
+ const doc=page.ownerDocument,view=doc.defaultView,saved=new Map();let gameTop=BROWSER_GAME_TOP,hostMenuHidden=false,desktopScene=null,disposed=false,scheduled=false,refreshing=false,state,zoom={scale:1,x:0,y:0},geometry=null,reported;
  const remember=(node,key)=>{let values=saved.get(node);if(!values)saved.set(node,values=new Map());if(!values.has(key))values.set(key,node.style[key]);};
  const style=(node,values)=>{for(const [key,value]of Object.entries(values)){remember(node,key);node.style[key]=value;}};
  function restore(){for(const [node,values]of saved)for(const [key,value]of values)node.style[key]=value;saved.clear();}
@@ -293,7 +292,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    for(const picture of pictures)style(picture,{width:g.cw+'px',height:g.ch+'px'});
    style(g.client,{right:'auto',bottom:'auto',width:shown.width/z+'px',height:shown.height/z+'px',transformOrigin:'0 0',transform:`scale(${z})`});
    g.client.scrollLeft=-shown.x/z;g.client.scrollTop=-shown.y/z;zoom={scale:z,x:-g.client.scrollLeft*z,y:-g.client.scrollTop*z};
-   published=true;workspace.setAttribute('data-view-zoom',[z,zoom.x,zoom.y,g.left/state.scale,g.top/state.scale+BROWSER_GAME_TOP,shown.width,shown.height].join(' '));
+   published=true;workspace.setAttribute('data-view-zoom',[z,zoom.x,zoom.y,g.left/state.scale,g.top/state.scale+gameTop,shown.width,shown.height].join(' '));
   }else{for(const node of [g.client,...pictures])revert(node);zoom={scale:1,x:0,y:0};unpublish();}
   state.zoom=z;if(g.arranged&&(g.arranged[0]!==shown.width||g.arranged[1]!==shown.height))queue();
  }
@@ -367,16 +366,24 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);
    state={desktopScene:true,mobile:false,scale:1,width:desktopScene.width,height:desktopScene.height};return state;
   }
+  const roomMenuHidden=workspace.querySelector('[data-room-menu-hidden="true"]')!==null;
+  gameTop=BROWSER_GAME_TOP+(roomMenuHidden?22:0);
+  const shownHeight=768-gameTop;
+  if(view.__REFRAMED_DESKTOP_PETZ__===true&&view.__REFRAMED_PETZ_MENU_RESIZE__===true&&
+     view.__REFRAMED_PETZ_SAVER_WINDOW__!==true&&roomMenuHidden!==hostMenuHidden){
+   hostMenuHidden=roomMenuHidden;
+   view.location.assign('/__desktop/menu/'+(roomMenuHidden?'hidden':'visible'));
+  }
   if(view.__REFRAMED_DESKTOP_PETZ__===true&&!phone){
    // Scale the workspace, keeping the page overlays in viewport coordinates.
-   const scale=Math.min(width/1024,height/SHOWN_HEIGHT);
-   if(state?.desktop&&state.scale===scale)return state;
+   const scale=Math.min(width/1024,height/shownHeight);
+   if(state?.desktop&&state.scale===scale&&state.roomMenuHidden===roomMenuHidden)return state;
    restore();
    style(page,{position:'fixed',inset:'0',maxWidth:'none',margin:'0',padding:'0',overflow:'hidden',background:'#202020'});
-   style(viewport,{position:'absolute',inset:'0',margin:'auto',width:1024*scale+'px',height:SHOWN_HEIGHT*scale+'px',overflow:'hidden'});
-   style(workspace,{marginTop:'0',transformOrigin:'0 0',transform:`scale(${scale}) translateY(${-BROWSER_GAME_TOP}px)`});
+   style(viewport,{position:'absolute',inset:'0',margin:'auto',width:1024*scale+'px',height:shownHeight*scale+'px',overflow:'hidden'});
+   style(workspace,{marginTop:'0',transformOrigin:'0 0',transform:`scale(${scale}) translateY(${-gameTop}px)`});
    geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);
-   state={desktop:true,mobile:false,scale,width:1024*scale,height:SHOWN_HEIGHT*scale};return state;
+   state={desktop:true,roomMenuHidden,mobile:false,scale,width:1024*scale,height:shownHeight*scale};return state;
   }
   const dialogScroll=new Map();for(const dialog of workspace.querySelectorAll('[data-native-dialog-id="128"],[data-native-dialog-id="183"],[data-native-dialog-id="160"],[data-native-dialog-id="163"],[data-native-dialog-id="164"],[data-native-dialog-id="2006"],[data-native-dialog-id="2007"],[data-native-dialog-id="2000"]')){const client=dialog.querySelector('[data-native-control-id="1184"],[data-native-control-id="1102"],[data-native-control-id="10002"],[data-native-control-id="1"]')?.parentElement;if(client)dialogScroll.set(dialog,{top:client.scrollTop,left:client.scrollLeft,focused:doc.activeElement});}
   // A browser panel's lists keep their place too: restore() gives their rows the desktop height for a moment, and the
@@ -385,7 +392,11 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   // A scrolled popup too: restore() gives it its desktop height, where its whole list shows and its scroll is lost.
   const popupScroll=new Map([...workspace.querySelectorAll('[data-native-popup],[data-native-submenu-panel]')].filter(e=>e.scrollTop>0).map(e=>[e,e.scrollTop]));
   restore();
-  if(width>=1056&&!(view.__REFRAMED_DESKTOP_PETZ__===true&&phone)){state={mobile:false,scale:1,width:1024,height:768};geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);return state;}
+  if(width>=1056&&!(view.__REFRAMED_DESKTOP_PETZ__===true&&phone)){
+   if(roomMenuHidden)style(workspace,{marginTop:-gameTop+'px'});
+   state={mobile:false,scale:1,width:1024,height:768};
+   geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);return state;
+  }
   // In phone mode the page is a flex box from one arrangement to the next: a column while it is measured (the places a
   // block gives), then a row or a column. Made a block even for a moment, the browser would rebuild the layout of the
   // whole page, which gives every scroll box in it a new identity in its compositor; a scroll the compositor asks the
@@ -395,12 +406,12 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   // raised by the difference (lift) into room kept above the game, where it covers none of the game's picture.
   const mainBar=phone?workspace.querySelector(MAIN_CLIENT)?.previousElementSibling:null,barHeight=mainBar?.offsetHeight||0;
   const top=Math.max(0,viewport.getBoundingClientRect().top-(parseFloat(viewport.style.marginTop)||0)),availableWidth=Math.max(1,viewport.clientWidth);
-  let place=browserMobilePlacement(availableWidth,height-top,{bar:phone}),lift=barHeight*(1-place.scale);
-  if(lift>0){place=browserMobilePlacement(availableWidth,height-top-lift,{bar:phone});lift=barHeight*(1-place.scale);}
+  let place=browserMobilePlacement(availableWidth,height-top,{bar:phone,shownHeight}),lift=barHeight*(1-place.scale);
+  if(lift>0){place=browserMobilePlacement(availableWidth,height-top-lift,{bar:phone,shownHeight});lift=barHeight*(1-place.scale);}
   const {availableHeight,side}=place,fit={scale:place.scale,width:place.width,height:place.height};
   // The workspace is scaled and raised by its unshown rows; the viewport clips them at its top edge and nowhere
   // else, since menus, popups and dialogs may reach past the fitted game.
-  state={mobile:true,...fit,side,zoom:1};style(viewport,{height:fit.height+'px',width:fit.width+'px',flex:'none',overflow:'visible',marginTop:lift+'px',clipPath:`inset(${-lift}px -100vmax -100vmax)`});style(workspace,{transformOrigin:'0 0',transform:`scale(${fit.scale}) translateY(${-BROWSER_GAME_TOP}px)`,marginTop:'0',overflow:'visible'});
+  state={mobile:true,...fit,side,zoom:1};style(viewport,{height:fit.height+'px',width:fit.width+'px',flex:'none',overflow:'visible',marginTop:lift+'px',clipPath:`inset(${-lift}px -100vmax -100vmax)`});style(workspace,{transformOrigin:'0 0',transform:`scale(${fit.scale}) translateY(${-gameTop}px)`,marginTop:'0',overflow:'visible'});
   if(side){style(page,{display:'flex',flexDirection:'row',alignItems:'flex-end',gap:'8px'});style(viewport,{marginBottom:'0'});style(touchBar.element,{width:BROWSER_TOUCH_COLUMN+'px',flex:'none'});}
   else if(phone){style(page,{display:'flex',flexDirection:'column',boxSizing:'border-box',minHeight:Math.max(0,height-Math.max(0,page.getBoundingClientRect().top))+'px'});style(touchBar.element,{marginTop:'auto'});}
   if(phone)style(doc.documentElement,{overscrollBehavior:'none'});
@@ -437,22 +448,24 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   const frameHeight=Math.max(80,roomHeight-menuRow);
   // Browser panels reflow at readable CSS dimensions; native dialogs keep
   // their authored controls and receive an independent, bounded visual fit.
-  for(const overlay of workspace.querySelectorAll('[data-browser-options]'))browserOptions(overlay,roomWidth,frameHeight,menuRow,fit.scale,style);
+  // Dialog helpers place their top relative to the normal caption crop.
+  const dialogMenuRow=menuRow+(gameTop-BROWSER_GAME_TOP)*fit.scale;
+  for(const overlay of workspace.querySelectorAll('[data-browser-options]'))browserOptions(overlay,roomWidth,frameHeight,dialogMenuRow,fit.scale,style);
   for(const [element,top]of panelScroll)if(element.isConnected&&element.scrollTop!==top)element.scrollTop=top;
   for(const dialog of workspace.querySelectorAll('[data-native-dialog-id]')){
-   if(generalOptions(dialog,roomWidth,frameHeight,menuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
-   if(petProfile(dialog,roomWidth,frameHeight,menuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
-   if(namingDialog(dialog,roomWidth,frameHeight,menuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
-   if(pledgeDialog(dialog,roomWidth,frameHeight,menuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
-   if(introPage(dialog,roomWidth,frameHeight,menuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
-   if(photoDialog(dialog,roomWidth,frameHeight,menuRow,fit.scale,style))continue;
+   if(generalOptions(dialog,roomWidth,frameHeight,dialogMenuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
+   if(petProfile(dialog,roomWidth,frameHeight,dialogMenuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
+   if(namingDialog(dialog,roomWidth,frameHeight,dialogMenuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
+   if(pledgeDialog(dialog,roomWidth,frameHeight,dialogMenuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
+   if(introPage(dialog,roomWidth,frameHeight,dialogMenuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
+   if(photoDialog(dialog,roomWidth,frameHeight,dialogMenuRow,fit.scale,style))continue;
    const target=browserMobileDialogFit(dialog.offsetWidth,dialog.offsetHeight,fit.width,frameHeight);
-   style(dialog,{transformOrigin:'0 0',transform:`translate(${target.left/fit.scale-dialog.offsetLeft}px,${(target.top+menuRow)/fit.scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${target.scale/fit.scale})`});
+   style(dialog,{transformOrigin:'0 0',transform:`translate(${target.left/fit.scale-dialog.offsetLeft}px,${(target.top+menuRow)/fit.scale+gameTop-dialog.offsetTop}px) scale(${target.scale/fit.scale})`});
   }
   if(phone)closetFilter(workspace,fit.scale,style);
   for(const popup of workspace.querySelectorAll('[data-native-popup],[data-native-submenu-panel]')){
    // A popup the game opened at a point of its picture follows that point into the magnified view.
-   let left=popup.offsetLeft*fit.scale,up=(popup.offsetTop-BROWSER_GAME_TOP)*fit.scale;const g=geometry;
+   let left=popup.offsetLeft*fit.scale,up=(popup.offsetTop-gameTop)*fit.scale;const g=geometry;
    if(g&&zoom.scale>1&&left>=g.left&&up>=g.top&&left<=g.left+g.cw*fit.scale&&up<=g.top+g.ch*fit.scale){left=g.left+((left-g.left)*zoom.scale+zoom.x*fit.scale);up=g.top+((up-g.top)*zoom.scale+zoom.y*fit.scale);}
    // A Windows popup menu's plain rows are 44 pixels high on a small screen (browser-native-popup-look.js); its owner-drawn
    // rows keep their drawing (Go To's rows with their icons, 29 pixels: gotoRowSize there). Such a menu, and a submenu of
@@ -460,7 +473,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    // window (data-native-popup alone: not a Windows menu) keeps its size.
    const low=popup.dataset.nativeTrackPopup||popup.dataset.nativeSubmenuPanel?Math.min(...[...popup.children].filter(row=>row.getAttribute('role')==='menuitem').map(row=>row.offsetHeight)):0,k=low>0&&low<44?44/low:1;
    const x=Math.min(Math.max(0,left),Math.max(0,fit.width-popup.offsetWidth*k)),y=Math.min(Math.max(menuRow,up),Math.max(menuRow,roomHeight-popup.offsetHeight*k));
-   style(popup,{transformOrigin:'0 0',transform:`translate(${x/fit.scale-popup.offsetLeft}px,${y/fit.scale+BROWSER_GAME_TOP-popup.offsetTop}px) scale(${k/fit.scale})`,maxWidth:fit.width/k+'px',maxHeight:frameHeight/k+'px',overflow:'auto'});
+   style(popup,{transformOrigin:'0 0',transform:`translate(${x/fit.scale-popup.offsetLeft}px,${y/fit.scale+gameTop-popup.offsetTop}px) scale(${k/fit.scale})`,maxWidth:fit.width/k+'px',maxHeight:frameHeight/k+'px',overflow:'auto'});
    // The limit is the list's own height: the menu's frame around it (its border and padding) has to fit in the frame too.
    const over=popup.offsetHeight-frameHeight/k;if(over>0)style(popup,{maxHeight:Math.max(0,frameHeight/k-over)+'px'});
    if(popupScroll.has(popup))popup.scrollTop=popupScroll.get(popup);
@@ -474,7 +487,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
  // scroll bar comes and goes meanwhile, which the browser reports on the next frame as a resize of the visual viewport.
  // Answered by arranging again, the page would arrange itself on every frame.
  let arranged=null;const resized=()=>{const now=browserMobileViewport(view);if(arranged&&now.width===arranged.width&&now.height===arranged.height&&now.pinched===arranged.pinched)return;queue();};
- const mutation=new view.MutationObserver(queue);mutation.observe(workspace,{childList:true,subtree:true});
+ const mutation=new view.MutationObserver(queue);mutation.observe(workspace,{childList:true,subtree:true,attributes:true,attributeFilter:['data-room-menu-hidden']});
  const resize=typeof view.ResizeObserver==='function'?new view.ResizeObserver(queue):null;resize?.observe(viewport);
  view.addEventListener('resize',resized);view.visualViewport?.addEventListener('resize',resized);refresh();
  return{refresh,setDesktopScene(active,bounds){desktopScene=active?{width:bounds.right-bounds.left,height:bounds.bottom-bounds.top}:null;refresh();},toggleZoom,zoomAt,panBy,snapshot:()=>state,dispose(){if(disposed)return;disposed=true;mutation.disconnect();resize?.disconnect();view.removeEventListener('resize',resized);view.visualViewport?.removeEventListener('resize',resized);doc.removeEventListener('pointerdown',down,true);doc.removeEventListener('pointermove',move,true);doc.removeEventListener('lostpointercapture',lost,true);for(const type of ['pointerup','pointercancel'])doc.removeEventListener(type,up,true);view.removeEventListener('blur',releaseGesture);view.removeEventListener('pagehide',releaseGesture);doc.removeEventListener('visibilitychange',visibilityChanged);releaseGesture();unpublish();restore();}};

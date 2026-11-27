@@ -111,6 +111,39 @@ test("mode3 skips, blends one/two-thirds with truncation, and copies opaque BGR"
   assert.ok(!f.events.includes("palette"));
 });
 
+test("Desktop keeps partially transparent toy edges free of the green backdrop", () => {
+  // The two partial opacities and edge colors occur together on the Bacon Treat Box.
+  const width = 6, height = 3;
+  const payload = [
+    6,
+    1, 0x41, 5,10,21, 0x82, 15,31,71, 7,19,62, 2,
+    1, 0x41, 9,16,51, 0xc1, 14,29,105, 3,
+  ];
+  const f = fixture(3, payload, width, height);
+  const stride = (width + 5) * 3, rows = height + 4;
+  const pixels = new Uint8Array(stride * rows);
+  f.views.lock = () => pixels;
+  f.views.stride = () => stride;
+  f.views.rectangle = (_surface, out) => Object.assign(out, rect(0, 0, stride / 3, rows));
+  const key = [3, 254, 1];
+  for (const [desktop, x, y] of [[false, 0, 0], [true, 0, 0], [true, 2, 2]]) {
+    f.world.desktopSpriteCoverage = desktop;
+    f.area.field0 = x;
+    f.area.field4 = y;
+    const offset = (sx, sy) => (rows - 1 - y - sy) * stride + (x + sx) * 3;
+    for (let i = 0; i < pixels.length; i += 3) pixels.set(key, i);
+    pixels.set([30, 60, 90], offset(3, 1)); // An object under the toy.
+    assert.equal(f.draw(), true);
+    const bgr = (sx, sy) => [...pixels.subarray(offset(sx, sy), offset(sx, sy) + 3)];
+    assert.deepEqual(bgr(0, 1), key, "transparent run");
+    assert.deepEqual(bgr(1, 1), desktop ? key : [3, 172, 7], "one-third edge");
+    assert.deepEqual(bgr(2, 1), desktop ? [15, 31, 71] : [11, 105, 47], "two-thirds edge");
+    assert.deepEqual(bgr(3, 1), [14, 32, 71], "two-thirds over another object");
+    assert.deepEqual(bgr(1, 2), desktop ? [9, 16, 51] : [5, 174, 17], "neighboring one-third edge");
+    assert.deepEqual(bgr(2, 2), [14, 29, 105], "opaque run");
+  }
+});
+
 test("zero low-bit counts mean128 or64, and a spanning run performs only one row adjustment", () => {
   for (const [mode, payload, count] of [[1,[0x80,1,7],128], [2,[0x80,1,7,8,9],128],
     [3,[0,0xc1,7,8,9],64], [4,[0x80,253,1,7],128]]) {

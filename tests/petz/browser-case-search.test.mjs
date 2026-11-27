@@ -2,20 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeCaseSearch,createBrowserCaseSearch,createBrowserCaseMenuToggle} from '../../web/petz/browser-case-search.js';
 
-test('the menu gear follows the drawn Case in its open and compact forms and leaves with it',()=>{
+test('the menu gear follows the large and medium Case, hides on the small Case and returns on expansion',()=>{
  const element=()=>({dataset:{},style:{},children:[],appendChild(child){this.children.push(child);}});
  const host=element(),button=element(),records=[];
  host.ownerDocument={createElement:element};
  const gear=createBrowserCaseMenuToggle({client:()=>host,button:()=>button,overlay:record=>records.push(record)});
- const s={field3c24:{},field3c60:1,field3df0:263,field140:90,field144:70,field148:290,field14c:270},actor={execution:s};
- gear.endUpdate();gear.input();
+ const s={field3c24:{},field3c60:2,field3df0:263,field140:90,field144:70,field148:290,field14c:270},actor={execution:s};
+ gear.input();gear.drawn(actor);gear.endUpdate();
  assert.deepEqual(host.children,[]);
+ s.field3c60=1;gear.input();
  gear.drawn(actor);gear.endUpdate();
  assert.deepEqual(host.children[0].children,[button]);
- assert.deepEqual([records.at(-1).x,records.at(-1).y,records.at(-1).actor],[267,244,actor]);
- s.field3c60=2;s.field140=135;s.field148=235;s.field14c=152;
+ assert.deepEqual([records.at(-1).x,records.at(-1).y,records.at(-1).actor],[267,238,actor]);
+ s.field3c60=0;s.field140=135;s.field148=235;s.field14c=152;
  gear.input();gear.drawn(actor);gear.endUpdate();
- assert.deepEqual([records.at(-1).x,records.at(-1).y,records.at(-1).actor],[212,126,actor]);
+ assert.deepEqual([records.at(-1).x,records.at(-1).y,records.at(-1).actor],[212,120,actor]);
+ s.field3c60=2;
+ gear.input();gear.drawn(actor);gear.endUpdate();
+ assert.equal(records.at(-1).hidden,true);
+ s.field3c60=0;
+ gear.input();gear.drawn(actor);gear.endUpdate();
+ assert.deepEqual([records.at(-1).hidden,records.at(-1).x,records.at(-1).y],[false,212,120]);
  gear.endUpdate();
  assert.equal(records.at(-1).hidden,true);
  assert.equal(records.at(-1).actor,null);

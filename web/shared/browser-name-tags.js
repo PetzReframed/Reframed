@@ -81,7 +81,7 @@ export function createBrowserNameTagLayer({host,target,view=target.ownerDocument
  const previousTags=[];
  function draw(tags){
   if(!tags.some(hasVisibleName)){
-   if(canvas&&!canvas.hidden)canvas.hidden=true;
+   if(canvas&&!canvas.hidden){canvas.hidden=true;canvas.petzNameTagBounds=[];}
    previousTags.length=0;
    return;
   }
@@ -118,6 +118,9 @@ export function createBrowserNameTagLayer({host,target,view=target.ownerDocument
   const context=canvas.getContext('2d');
   context.clearRect(0,0,width,height);
   const placed=drawBrowserNameTags(context,tags,{width,height,scale});
+  // The Windows Desktop window clips drawing to its OS region. Share each painted
+  // label's bounds in backing pixels, including any shift from stacking names.
+  canvas.petzNameTagBounds=placed;
   // Centering an odd-width label shifts its rounding boundary by half a pixel.
   for(let i=0;i<placed.length;i++)previousTags[i].halfPixel=(placed[i].width%2)/2;
  }

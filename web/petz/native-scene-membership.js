@@ -375,6 +375,7 @@ export function createNativeSceneMembership(world) {
     }
     sceneNotification(scene, 0x28, actor);
     assignScene(actor, scene);
+    if (scene.field0 === NATIVE_CASE_TABLES.host) world.nativePetNameTags?.removed?.(actor);
     actorNotification(actor, 0x1fc, scene);
     return actor;
   }

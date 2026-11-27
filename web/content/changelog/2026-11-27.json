@@ -1,6 +1,14 @@
 {
   "changes": [
     {
+      "type": "fix",
+      "message": "Toys such as the Unicorn and Bacon Treat Bag keep their own colours around the edges in Desktop mode."
+    },
+    {
+      "type": "fix",
+      "message": "Taking a pet out of the Toy Case in Desktop mode no longer stops the game while its breed data loads."
+    },
+    {
       "type": "tweak",
       "message": "Online Options lets you turn Rehome on or off, choose a Rehome server, and reset it. Desktop players can also choose an update server and turn automatic update checks on or off."
     },
@@ -70,7 +78,7 @@
     },
     {
       "type": "fix",
-      "message": "Pet name tags clear when travel begins and return as each pet is drawn in the new room."
+      "message": "Pet name tags clear when travel begins and return as each pet is drawn in the new room. Desktop mode shows the full name above each pet."
     },
     {
       "type": "tweak",
@@ -90,7 +98,7 @@
     },
     {
       "type": "tweak",
-      "message": "Use the gear in the lower-right corner of the Toy Case, below Search, to show or hide the menu bar. Desktop mode starts with the bar hidden. Returning to a room restores your choice. The FPS, TPS and GPU display now sits in the menu bar."
+      "message": "Press M to show or hide the menu bar, or click the gear on the medium or large Toy Case. The game window fits the room when the bar is hidden. You can change the shortcut in Keybind Options. Desktop mode starts with the bar hidden. Returning to a room restores your choice. The FPS, TPS and GPU display now sits in the menu bar."
     }
   ]
 }

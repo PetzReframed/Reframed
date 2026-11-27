@@ -541,7 +541,7 @@ its real outcome:
 - `SPI_SETSCREENSAVEACTIVE`: 0, because there is no system screen saver.
 - `ShellExecuteA`: `SE_ERR_FNF` (2), because there are no programs to launch.
 
-The translated command retains its original error-dialog behavior in the shell fixture. The player-facing File and Options rows appear only in Petz for Windows. **Activate Screen Saver Now** opens Petz in a separate full-screen window. **Screen Saver Options** selects the installed Petz screen saver for the current Windows user, enables it, and opens the Screen Saver tab in Windows settings. Installing the game leaves the user's current saver selection intact.
+The translated command retains its original error-dialog behavior in the shell fixture. The player-facing File and Options rows appear only in Petz for Windows. **Activate Screen Saver Now** shows the Petz saver full screen over the open game. Dismissing it returns you to the same game window. **Screen Saver Options** selects the installed Petz screen saver for the current Windows user, enables it, and opens the Screen Saver tab in Windows settings. Installing the game leaves the user's current saver selection intact.
 
 The Windows installer places `Petz 5 Reframed.scr` beside the game executable and payload. Windows uses `/s` for a full-screen session, `/p HWND` for its embedded preview and `/c` for Petz configuration. All three use the desktop game's loopback origin. If Petz is already running, the launcher asks that process to create the window and waits for it to close. Closing it leaves the main game open.
 
@@ -917,6 +917,9 @@ addition in `web/petz/browser-trackbar-wheel.js` and
 for comparison. See [wheel checks](../testing/interface-controls.md#trackbar-mouse-wheel).
 
 ## Bugs
+
+- [Screen saver activation failed on Windows](bugs/port/screen-saver-activation-failed-on-windows.md)
+- [Name tag on the empty Case door](bugs/port/name-tag-on-the-empty-case-door.md)
 
 - [Weather Effects preference is restored at startup](bugs/original/weather-effects-resets-at-startup.md) (original game): The saved Weather Effects option is never read back at start-up.
 - [Compressed Time resumes after switching late in the hour](bugs/original/compressed-time-stops-when-switched-late-in-the-hour.md) (original game): A switch to Compressed Time late in the hour sets a deadline the minute never reaches.

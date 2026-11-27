@@ -77,12 +77,44 @@ fn report(app: &AppHandle, error: impl std::fmt::Display) {
     app.dialog().message(error.to_string()).title("Petz 5 Screen Saver").show(|_| {});
 }
 
+// Only the in-game menu reuses the running game's WebView2 controller and profile.
+static GAME_SAVER: std::sync::Mutex<Option<(bool, bool)>> = std::sync::Mutex::new(None);
+
+fn game_saver(app: &AppHandle, show: bool) -> tauri::Result<()> {
+    let Some(window) = app.get_webview_window("main") else { return Ok(()) };
+    let mut state = GAME_SAVER.lock().unwrap_or_else(|e| e.into_inner());
+    if show {
+        if state.is_some() { return Ok(()); }
+        let fullscreen = window.is_fullscreen()?;
+        let topmost = window.is_always_on_top()?;
+        if !fullscreen { window.set_fullscreen(true)?; }
+        let opened = (|| {
+            if !topmost { window.set_always_on_top(true)?; }
+            crate::background::saver(&window, true)?;
+            window.eval("window.dispatchEvent(new Event('petz-show-screen-saver'))")
+        })();
+        if let Err(error) = opened {
+            let _ = crate::background::saver(&window, false);
+            if !topmost { let _ = window.set_always_on_top(false); }
+            if !fullscreen { let _ = window.set_fullscreen(false); }
+            return Err(error);
+        }
+        *state = Some((fullscreen, topmost));
+    } else if let Some((fullscreen, topmost)) = *state {
+        window.eval("window.dispatchEvent(new Event('petz-hide-screen-saver'))")?;
+        if !fullscreen { window.set_fullscreen(false)?; }
+        if !topmost { window.set_always_on_top(false)?; }
+        crate::background::saver(&window, false)?;
+        *state = None;
+        window.set_focus()?;
+    }
+    Ok(())
+}
+
 pub fn menu(app: AppHandle, path: &str) -> bool {
     match path {
-        "/__desktop/screensaver/activate" => {
-            tauri::async_runtime::spawn(async move {
-                if let Err(e) = show(&app, Mode::Show, false).await { report(&app, e); }
-            });
+        "/__desktop/screensaver/activate" | "/__desktop/screensaver/dismiss" => {
+            if let Err(error) = game_saver(&app, path.ends_with("/activate")) { report(&app, error); }
         }
         "/__desktop/screensaver/options" => {
             std::thread::spawn(move || { if let Err(e) = options() { report(&app, e); } });

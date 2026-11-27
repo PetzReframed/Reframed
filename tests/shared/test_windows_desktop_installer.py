@@ -112,7 +112,7 @@ class WindowsDesktopInstallerTests(TestCase):
                                 (installed / 'Petz 5 Reframed.scr').write_bytes(b'game')
                         elif '--smoke-test' in args:
                             self.assertEqual(command.name, f'{game}-reframed.exe')
-                        elif isinstance(args[0], Path) and args[0].name == 'check_windows_overlay.py':
+                        elif isinstance(args[0], Path) and args[0].name in ('check_windows_overlay.py', 'check_windows_saver_activation.py'):
                             self.assertEqual(game, 'petz')
                             self.assertEqual(args[1].name, 'petz-reframed.exe')
                         else:

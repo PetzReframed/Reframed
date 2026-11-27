@@ -94,6 +94,24 @@ test("Desktop scene accepts actors and removes graphics only while it is current
   }
 });
 
+test("moving into the Case dismisses a name tag while reattaching in the room preserves it", async () => {
+  const {NATIVE_CASE_TABLES} = await import("../../web/petz/native-case-construction.js");
+  const f = fixture(), room = f.scene(), suitcase = f.scene(), actor = f.actor(), removed = [];
+  suitcase.field0 = NATIVE_CASE_TABLES.host;
+  f.world.notifyNativeSceneMembership = () => {};
+  f.world.nativePetNameTags = {removed(pet) {
+    assert.equal(pet.execution.field3b58.fieldc, suitcase);
+    removed.push(pet);
+  }};
+  f.api.add(room, actor, -1);
+  f.api.remove(room, actor);
+  f.api.add(room, actor, -1);
+  assert.deepEqual(removed, []);
+  f.api.remove(room, actor);
+  f.api.add(suitcase, actor, -1);
+  assert.deepEqual(removed, [actor]);
+});
+
 test("dynamic add, duplicate add, removal holes and reinsertion retain native reference ownership", () => {
   const f = fixture(), host = f.scene(), a = f.actor(), b = f.actor();
   f.api.add(host, a, -1); f.api.add(host, b, -1);

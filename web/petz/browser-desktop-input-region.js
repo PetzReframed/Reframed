@@ -7,8 +7,9 @@ const controls = '[role="menubar"],[role="menu"],[role="dialog"],[role="alertdia
 function runs(mask, width, height, viewWidth, viewHeight) {
   const result = [];
   let previous = new Map();
+  let current = new Map();
   for (let y = 0; y < height; y++) {
-    const current = new Map();
+    current.clear();
     for (let x = 0; x < width;) {
       if (!mask[y * width + x]) { x++; continue; }
       const left = x++;
@@ -27,13 +28,14 @@ function runs(mask, width, height, viewWidth, viewHeight) {
       }
       if (region) current.set(key, region);
     }
+    const recycled = previous;
     previous = current;
+    current = recycled;
   }
   return result;
 }
 
-export function desktopInputRects(pixels, width, height, viewWidth, viewHeight, elements) {
-  let mask = new Uint8Array(width * height);
+export function desktopInputRects(pixels, width, height, viewWidth, viewHeight, elements, mask = new Uint8Array(width * height)) {
   for (let i = 0; i < mask.length; i++) {
     const p = i * 4;
     mask[i] = pixels[p + 3] !== 0 && (pixels[p] !== 1 || pixels[p + 1] !== 254 || pixels[p + 2] !== 3);
@@ -68,6 +70,7 @@ export function startDesktopInputRegion(workspace, view) {
   const clipsDrawing = view.__REFRAMED_WIN32_WINDOW_REGION__ === true;
   const columns = clipsDrawing ? 320 : 160, rows = clipsDrawing ? 240 : 120;
   const interval = clipsDrawing ? 24 : 125;
+  const inputMask = new Uint8Array(columns * rows);
   sample.width = columns;
   sample.height = rows;
   const ctx = sample.getContext('2d', {willReadFrequently: true});
@@ -85,12 +88,24 @@ export function startDesktopInputRegion(workspace, view) {
       ctx.clearRect(0, 0, columns, rows);
       ctx.drawImage(stage, stageBox.left * sx, stageBox.top * sy, stageBox.width * sx, stageBox.height * sy);
       const elements = [];
+      if (clipsDrawing) {
+        for (const canvas of doc.querySelectorAll('[data-petz-main-window] canvas[data-name-tags]')) {
+          if (canvas.hidden || !canvas.petzNameTagBounds?.length || !canvas.getClientRects().length ||
+              view.getComputedStyle(canvas).visibility !== 'visible') continue;
+          const box = canvas.getBoundingClientRect();
+          const scaleX = box.width / canvas.width, scaleY = box.height / canvas.height;
+          for (const label of canvas.petzNameTagBounds) {
+            const left = box.left + label.left * scaleX, top = box.top + label.top * scaleY;
+            elements.push({left, top, right: left + label.width * scaleX, bottom: top + label.height * scaleY});
+          }
+        }
+      }
       for (const node of doc.querySelectorAll(controls)) {
         if (!node.getClientRects().length || view.getComputedStyle(node).visibility !== 'visible') continue;
         elements.push(node.getBoundingClientRect());
       }
       const pixels = ctx.getImageData(0, 0, columns, rows).data;
-      const rects = desktopInputRects(pixels, columns, rows, width, height, elements);
+      const rects = desktopInputRects(pixels, columns, rows, width, height, elements, inputMask);
       if (clipsDrawing) {
         // Keep eight source pixels around moving art at every presentation scale.
         // The transparency filter still clears keyed pixels inside this margin.

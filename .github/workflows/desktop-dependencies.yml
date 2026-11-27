@@ -25,6 +25,7 @@ jobs:
             /web/petz/browser-desktop-input-region.js
             /web/petz/browser-desktop-pixels.js
             /web/petz/browser-desktop-scene.js
+            /web/shared/browser-name-tags.js
       - name: Verify the Linux desktop uses the patched GLib
         working-directory: desktop
         run: |

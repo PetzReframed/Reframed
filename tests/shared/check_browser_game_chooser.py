@@ -37,6 +37,7 @@ from tests.petz.check_browser_native_options import start
 from tests.oddballz.check_browser_oddballz_playpen import layout, pins, tray_one_glyph
 from tools.oddballz.assets.bundle import bundle
 from tools.oddballz.assets.tree import TREE_ROOT
+from tools.shared.publish_desktop_release import ASSETS, REPOSITORY
 
 SIZES = {'desktop': dict(viewport={'width': 1280, 'height': 800}),
          'phone': dict(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)}
@@ -48,7 +49,7 @@ CHOOSER = """()=>{const box=e=>{const r=e.getBoundingClientRect();return[Math.ro
   tiles:[...document.querySelectorAll('a[data-game]')].map(a=>{const tile=a.querySelector('.tile'),img=a.querySelector('img'),style=getComputedStyle(tile);
    return{game:a.dataset.game,href:a.getAttribute('href'),name:a.querySelector('.name').textContent,link:box(a),tile:box(tile),icon:box(img),picture:[img.naturalWidth,img.naturalHeight,img.complete],
     background:style.backgroundColor,radius:parseFloat(style.borderTopLeftRadius),shadow:style.boxShadow!=='none',rendering:getComputedStyle(img).imageRendering};})};}"""
-FOCUS = "()=>{const a=document.activeElement;return{game:a?.dataset?.game??null,ring:a?getComputedStyle(a).outlineStyle+' '+getComputedStyle(a).outlineWidth:null};}"
+FOCUS = "()=>{const a=document.activeElement;return{href:a?.getAttribute('href'),ring:a?getComputedStyle(a).outlineStyle+' '+getComputedStyle(a).outlineWidth:null};}"
 # The Oddballz page before its start button is pressed: no title area (no header strip, name or status line), the mark
 # on the game window that its version record is kept (a failure of the saved data leaves its key instead), the way back
 # (a command: File > Exit presses it) and the start button with the game's icon, as Petz 5's page has it.
@@ -143,16 +144,34 @@ def chooser_on(browser, origin, runtime, size, out, folder):
             assert abs((ix + iw / 2) - (x + w / 2)) <= 1 and abs((iy + ih / 2) - (y + h / 2)) <= 1 and abs(iw - ih) <= 1, t  # the icon in the tile's middle
             lx, ly, lw, lh = t['link']
             assert 0 <= lx and lx + lw <= width and 0 <= ly and ly + lh <= height and lw >= 44 and lh >= 44, t
+        release = f'https://github.com/{REPOSITORY}/releases/latest/download/'
+        hrefs = []
+        for i, tile in enumerate(look['tiles']):
+            card = page.locator('nav li').nth(i)
+            hrefs.append(tile['href'])
+            for platform, file in zip(('Windows', 'macOS', 'Linux'), ASSETS[i * 3:i * 3 + 3], strict=True):
+                link = card.get_by_role('link', name=f"Download {tile['name']} {platform}", exact=True)
+                assert link.is_visible() and link.get_attribute('href') == release + file, file
+                box = link.bounding_box()
+                assert box and box['y'] >= tile['link'][1] + tile['link'][3] - 1, (tile, box)
+                hrefs.append(release + file)
+        assert page.locator('nav a').count() == len(hrefs)
         first, second = (t['link'] for t in look['tiles'])
-        assert first[0] + first[2] <= second[0] and first[1] == second[1], look  # side by side, not over each other
+        assert first[0] + first[2] <= second[0] and first[1] == second[1], look
         if out: page.screenshot(path=str(out / f'chooser-{size}.png'))
         tiles = page.locator('a[data-game]')
         result = {'chooser': look}
         if not touch:
-            # The keyboard: Tab reaches the tiles in order with a visible ring, Enter opens the one in focus.
-            page.keyboard.press('Tab'); one = page.evaluate(FOCUS); page.keyboard.press('Tab'); two = page.evaluate(FOCUS)
-            assert (one['game'], two['game']) == ('petz5', 'oddballz') and one['ring'] == two['ring'] == 'solid 3px', (one, two)
-            result['keyboard'] = [one, two]
+            focused = []
+            for href in hrefs:
+                page.keyboard.press('Tab')
+                focus = page.evaluate(FOCUS)
+                assert focus == {'href': href, 'ring': 'solid 3px'}, focus
+                focused.append(focus)
+            result['keyboard'] = focused
+            # Return from the last installer to Oddballz and launch it with Enter.
+            for _ in range(3):
+                page.keyboard.press('Shift+Tab')
             with page.expect_navigation(): page.keyboard.press('Enter')
         else:
             with page.expect_navigation(): tiles.nth(1).tap()
@@ -210,6 +229,7 @@ def chooser_on(browser, origin, runtime, size, out, folder):
         linked, more = watched(context); linked.goto(origin + '/games/?runtime=main&assets=all')
         linked.wait_for_function("()=>document.querySelector('a[data-game=petz5]').getAttribute('href')==='/petz/?runtime=main&assets=all'")
         assert [a.get_attribute('href') for a in linked.locator('a[data-game]').all()] == ['/petz/?runtime=main&assets=all', '/oddballz/']
+        assert linked.locator('nav a[href^=https]').evaluate_all('(links)=>links.map(a=>a.href)') == [release + file for file in ASSETS]
         linked.close(); assert not more, more
         game, played = playing(context, origin, runtime)
         assert played['title'] == 'Petz 5 Reframed' and played['path'] == ('/petz/?runtime=main' if runtime == 'main' else '/petz/') and played['chooserTiles'] == 0, played

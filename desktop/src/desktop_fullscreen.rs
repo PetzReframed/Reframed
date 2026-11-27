@@ -1,3 +1,33 @@
+#[derive(Default)]
+pub struct RoomMenuSize {
+    pub hidden: bool,
+    applied_hidden: bool,
+    previous_height: Option<(tauri::PhysicalSize<u32>, u32)>,
+}
+
+impl RoomMenuSize {
+    pub fn apply(&mut self, window: &tauri::WebviewWindow) -> tauri::Result<()> {
+        if self.hidden == self.applied_hidden || window.is_maximized()? || window.is_fullscreen()? || window.is_minimized()? {
+            return Ok(());
+        }
+        let size = window.inner_size()?;
+        let from_height = if self.hidden { 742.0 } else { 720.0 };
+        let scale = (size.width as f64 / 1024.0).min(size.height as f64 / from_height);
+        let menu = (22.0 * scale).round() as u32;
+        let height = if self.hidden {
+            size.height.saturating_sub(menu).max(1)
+        } else if let Some((_, original)) = self.previous_height.filter(|(hidden, _)| *hidden == size) {
+            original
+        } else {
+            size.height.saturating_add(menu)
+        };
+        window.set_size(tauri::PhysicalSize::new(size.width, height))?;
+        self.previous_height = self.hidden.then_some((tauri::PhysicalSize::new(size.width, height), size.height));
+        self.applied_hidden = self.hidden;
+        Ok(())
+    }
+}
+
 /// Save the window's mode on entry, then restore it when leaving the Desktop scene.
 pub fn transition<E>(
     previous: &mut Option<bool>,

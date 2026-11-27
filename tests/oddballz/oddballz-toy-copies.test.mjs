@@ -125,7 +125,8 @@ test('a creature picks a free copy while another rides, feeds or licks, and can 
  for(const [type,activity] of [[17,'ridingToy'],[21,'ridingToy'],[24,'feedingTube'],[25,'lickingLocopop']]){
   const near=toy(type,1,0),far=toy(type,80,0,{copy:1}),made=[near];
   const first=creature(0,0),second=creature(2,0,{attachmentBounds:{},sm:{state:0}});
-  const {world,units}=room(new Map([[type,made]]),[first,second]);
+  const third=creature(1,0,{attachmentBounds:{},sm:{state:0}});
+  const {world,units}=room(new Map([[type,made]]),[first,second,third]);
   const w={...world,cat:second,resolveSprite:createOddballzUnitLookup(world,units[1])};
   first[activity]=near;
   attachOddballzCatTarget(w,type,7);
@@ -138,7 +139,19 @@ test('a creature picks a free copy while another rides, feeds or licks, and can 
   attachOddballzCatTarget(w,type,7);
   assert.equal(second.attachedSprite,far);
   assert.equal(first[activity],near);
-  detachOddballzCatTarget(w);far.holder={type:1};
+  // With both copies in use the lookup falls back to the first. The attachment must still refuse it.
+  const waiting={...world,cat:third,resolveSprite:createOddballzUnitLookup(world,units[2])};
+  assert.equal(waiting.resolveSprite(type),near);
+  attachOddballzCatTarget(waiting,type,7);
+  assert.equal(third.attachedType,0);
+  assert.equal(first[activity],near);
+  assert.equal(second.attachedSprite,far);
+
+  detachOddballzCatTarget(w);
+  attachOddballzCatTarget(waiting,type,7);
+  assert.equal(third.attachedSprite,far);
+  assert.equal(first[activity],near);
+  detachOddballzCatTarget(waiting);far.holder={type:1};
   first[activity]=null;
   attachOddballzCatTarget(w,type,7);
   assert.equal(second.attachedSprite,near);

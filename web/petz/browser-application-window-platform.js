@@ -78,18 +78,21 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
   function show(next){
    visible=next;
    if(!next)w.menu.close?.();
+   // Desktop overlays its menu. Only a room preference changes the page crop.
+   if(!w.windowedInsets)bar.dataset.roomMenuHidden=String(!next);
    bar.hidden=!next;bar.style.display=next?normalDisplay:'none';
    const label=i18n.t(next?'menuBar.hide':'menuBar.show');
    button.title=label;button.setAttribute('aria-label',label);button.setAttribute('aria-expanded',String(next));
   }
-  button.addEventListener('click',()=>{
+  w.toggleMenu=()=>{
    show(!visible);
    if(w.windowedInsets)return;
    roomVisible=visible;
    try{optionStorage?.setItem(key,String(visible));}catch{/* Keep the choice for this session. */}
-  });
-  button.addEventListener('focus',()=>{button.style.outline='1px dotted white';button.style.outlineOffset='-3px';});
-  button.addEventListener('blur',()=>{button.style.outline='none';});
+  };
+  button.addEventListener('click',w.toggleMenu);
+  // Let the browser show keyboard focus without drawing a ring on pointer clicks.
+  button.style.outline='';button.style.outlineOffset='-3px';
   button.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();});
   w.caseMenuButton=button;
   w.resetMenu=desktop=>show(desktop?false:roomVisible);
@@ -112,7 +115,7 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
   const maximizeRectangle=main?v=>{const raw=memory.registerStackStorage(new Uint8Array(40)),d=new DataView(raw.buffer,raw.byteOffset,40);for(const [offset,value]of[[8,v.right-v.left],[12,v.bottom-v.top],[16,v.left],[20,v.top],[32,v.right-v.left],[36,v.bottom-v.top]])d.setInt32(offset,value,true);try{send(hwnd,36,0,raw);const left=d.getInt32(16,true),top=d.getInt32(20,true),result={left,top,right:left+d.getInt32(8,true),bottom:top+d.getInt32(12,true)};memory.releaseStackStorage(raw);return result;}catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(raw);throw error;}}:undefined;
   windowPlatform.bindWindow(hwnd,{maximizeRectangle,resized:(kind,width,height)=>send(hwnd,5,kind,((height&65535)<<16)|(width&65535)),positionChanged:pos=>{if(main)taskbarButton(hwnd,w);/*WINDOWPOS: hwnd and hwndInsertAfter stay 0 (no reader)*/const raw=memory.registerStackStorage(new Uint8Array(28)),d=new DataView(raw.buffer,raw.byteOffset,28);[[8,pos.x],[12,pos.y],[16,pos.cx],[20,pos.cy],[24,pos.flags]].forEach(([at,n])=>d.setInt32(at,n,true));try{send(hwnd,0x47,0,raw);memory.releaseStackStorage(raw);}catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(raw);throw error;}},element,rect:{left:x,top:y,right:x+width,bottom:y+height},viewport,repaint:()=>{if(!w.tree||windowPlatform.hostServices.isWindowVisible(hwnd))send(hwnd,15,0,0);},visible:false,clientInsets:()=>w.insets,shownTop:tree?BROWSER_GAME_TOP:undefined});
   if(surface){if(typeof surface.bindWindow!=='function'||typeof surface.unbindWindow!=='function')fail('owned window surface');const visible=container.ownerDocument.createElement('canvas'),canvas=presenter?container.ownerDocument.createElement('canvas'):visible;canvas.width=Math.max(1,width-w.insets.left-w.insets.right);canvas.height=Math.max(1,height-w.insets.top-w.insets.bottom);Object.assign(visible.style,{display:'block',width:'100%',height:'100%',cursor:'inherit'});w.client.appendChild(visible);surface.bindWindow(hwnd,canvas);w.canvas=canvas;presenter?.bind(canvas,visible);}
-  if(main)clientInput?.bindWindow(hwnd,{client:w.client,classStyle:registered.style});
+  if(main)clientInput?.bindWindow(hwnd,{client:w.client,classStyle:registered.style,menuButton:w.caseMenuButton,toggleMenu:w.toggleMenu});
   const raw=memory.registerStackStorage(new Uint8Array(64+title.length+1)),d=new DataView(raw.buffer,raw.byteOffset,raw.byteLength),text=memory.bytes(raw,64,title.length+1);text.set(Uint8Array.from(title,c=>c.charCodeAt(0)));
   for(const [at,p]of [[0,param],[4,instance],[8,menu],[12,parent],[36,text],[40,registered.nameBytes]])memory.writePointer(raw,at,p);
   for(const [at,n]of [[16,height],[20,width],[24,y],[28,x],[32,style],[44,exStyle],[48,x],[52,y],[56,x+width],[60,y+height]])d.setInt32(at,n,true);
@@ -149,7 +152,7 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
    const node=box(w.element,bar?{right:'0',top:'19px',width:'16px',bottom:'16px',background:'Scrollbar'}:{left:'0',bottom:'0',height:'16px',right:'16px',background:'Scrollbar'}),state={min:0,max:100,page:0,pos:0,offset:0,node};
    node.setAttribute('role','scrollbar');node.setAttribute('aria-orientation',bar?'vertical':'horizontal');node.dataset.nativeScrollbar=bar?'vertical':'horizontal';
    const arrow=(face,code,css)=>{const b=box(node,{...raised,...css,width:'16px',height:'16px',textAlign:'center'},'button');b.type='button';b.tabIndex=-1;b.textContent=face;b.dataset.nativeScrollCode=String(code);return b;};
-   state.less=arrow(bar?'▲':'◀',0,{left:'0',top:'0'});state.more=arrow(bar?'▼':'▶',1,bar?{left:'0',bottom:'0'}:{right:'0',top:'0'});
+   state.less=arrow(bar?'ג–²':'ג—€',0,{left:'0',top:'0'});state.more=arrow(bar?'ג–¼':'ג–¶',1,bar?{left:'0',bottom:'0'}:{right:'0',top:'0'});
    state.thumb=box(node,{...raised,[bar?'left':'top']:'0',[bar?'width':'height']:'16px'});state.thumb.dataset.nativeScrollThumb='true';
    const message=bar?0x115:0x114,fire=(code,pos=0)=>{if(windows.has(hwnd)&&!w.destroying)send(hwnd,message,((pos&65535)<<16)|(code&65535),0);};
    // An arrow repeats while held (after 400 ms, every 50 ms); every action ends with SB_ENDSCROLL.

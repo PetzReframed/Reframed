@@ -145,7 +145,10 @@ nodeTest('authored current save opens a header-only file without reading the bod
   fs.rmdirSync(directory);
  }
 });
-nodeTest('authored current save loads from a read-only file and releases the thumbnail on retirement',()=>{
+for (const [scenario, statFails] of [
+ ['loads from a read-only file and releases the thumbnail on retirement', false],
+ ['retains the loaded pet and returns the timestamp sentinel when fstat fails', true],
+]) nodeTest('authored current save '+scenario,()=>{
  const directory=fs.mkdtempSync(join(tmpdir(),'authored-pet-'));
  const path=join(directory,'Fixture.pet');
  try{
@@ -157,13 +160,19 @@ nodeTest('authored current save loads from a read-only file and releases the thu
    assert.equal(name,'.\\Fixture.pet');
    return path;
   });
+  if(statFails) f.world.nativePetSaveFstat=fd=>{
+   assert.ok(handles.opened.has(fd));
+   handles.events.push('stat');
+   return -1;
+  };
   const stamp=new Uint8Array(4);
   f.heap.bytes(f.info,4,1)[0]=1;
   assert.equal(createNativePetSaveFileLoading(f.world).load('Fixture.pet',f.header,f.info,stamp,false),true);
   assert.deepEqual(handles.events,['open','stat','close']);
   assert.equal(handles.opened.size,0);
   const stat=fs.statSync(path);
-  assert.equal(new DataView(stamp.buffer).getInt32(0,true),Math.floor(Math.max(stat.mtimeMs,stat.ctimeMs)/1000));
+  const expectedStamp=statFails?0x7fffffff:Math.floor(Math.max(stat.mtimeMs,stat.ctimeMs)/1000);
+  assert.equal(new DataView(stamp.buffer).getInt32(0,true),expectedStamp);
   assert.equal(f.heap.bytes(f.info,4,1)[0],0);
   assert.ok(f.heap.readPointer(f.info,0x1404));
   assert.deepEqual(new Uint8Array(fs.readFileSync(path)),bytes);

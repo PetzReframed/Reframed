@@ -29,6 +29,8 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | --- | --- |
 | [Closing Petz Photo leaks its camera icon bitmap](bugs/original/petz-photo-leaks-its-camera-icon.md) | Every Petz Photo dialog leaks its camera icon bitmap. |
 | [Go To menus and More Scenes lists leak icon bitmaps](bugs/original/go-to-menus-leak-icon-bitmaps.md) | The Go To menus and the More Scenes list lose their scene icon bitmaps in four paths. |
+| [Screen saver activation failed on Windows](bugs/port/screen-saver-activation-failed-on-windows.md) | The File command failed to open the saver. |
+| [Name tag on the empty Case door](bugs/port/name-tag-on-the-empty-case-door.md) | A returned pet’s name stayed on the Case. |
 | [Paired pet portraits skip the first image column and leave stale pixels](bugs/original/paired-portraits-skip-a-column-and-leave-stale-pixels.md) | Combining two portraits skips the first image column and leaves stale pixels. |
 | [Every toy word made a pet fetch a shell (Petz 4 voice commands)](bugs/original/every-toy-word-fetches-a-shell.md) | Petz 4 answers every toy word with a search for a shell. |
 | [One loud sound made Petz 4 pets react to "a sound" forever](bugs/original/one-loud-sound-is-heard-forever.md) | After one unrecognized sound, Petz 4 pets react to "a sound" on every update. |

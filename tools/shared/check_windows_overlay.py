@@ -1,4 +1,4 @@
-"""Check a packaged Petz WebView's pixel hit testing without sending mouse input."""
+"""Check packaged Petz room window sizing and Desktop pixel hit testing without mouse input."""
 import argparse
 import ctypes
 from ctypes import wintypes
@@ -24,7 +24,7 @@ def wait_for(read, label, seconds=15):
     raise RuntimeError(f'Timed out waiting for {label}')
 
 
-def verify(executable):
+def verify(executable, name_tag_region_only=False):
     user = ctypes.WinDLL('user32', use_last_error=True)
     hwnd = wintypes.HWND
     integer = ctypes.c_int
@@ -127,16 +127,49 @@ def verify(executable):
             with sync_playwright() as playwright:
                 browser = playwright.chromium.connect_over_cdp(endpoint, timeout=10000)
                 page = next(p for c in browser.contexts for p in c.pages if p.url.endswith('/__desktop_overlay_smoke'))
-                # Transparent controls keep both screen edges in the native input
-                # region. Check their actual backdrop along with the actor padding.
-                page.evaluate("""() => {
-                    for (const side of ['left', 'right']) {
-                        const button = document.createElement('button');
-                        button.style.cssText = 'position:fixed;top:49%;width:12px;height:2%;padding:0;border:0;background:transparent';
-                        button.style[side] = '0';
-                        document.body.append(button);
-                    }
-                }""")
+                if not page.evaluate("window.__REFRAMED_DESKTOP_PETZ__ && window.__REFRAMED_PETZ_MENU_RESIZE__ === true"):
+                    raise RuntimeError('Packaged Petz shell does not support room menu resizing')
+
+                def client_size():
+                    rect = wintypes.RECT()
+                    if not client(game, ctypes.byref(rect)):
+                        raise ctypes.WinError(ctypes.get_last_error())
+                    return rect.right, rect.bottom
+
+                def menu(visible):
+                    page.evaluate("visible=>location.assign('/__desktop/menu/' + (visible ? 'visible' : 'hidden'))", visible)
+
+                original_client = client_size()
+                # GetClientRect already measures physical pixels in this DPI-aware thread.
+                # The 1024 by 742 room may have been fitted to a smaller monitor.
+                strip = 22 * min(original_client[0] / 1024, original_client[1] / 742)
+
+                def room_is_shorter():
+                    width, height = client_size()
+                    return width == original_client[0] and abs(original_client[1] - height - strip) <= 1
+
+                if not name_tag_region_only:
+                    menu(False)
+                    wait_for(room_is_shorter, 'a room client shorter by the menu height')
+                    hidden_bounds, hidden_client = bounds_of(game), client_size()
+                    assert hidden_bounds[:3] == original_bounds[:3], (original_bounds, hidden_bounds)
+                    assert original_bounds[3] - hidden_bounds[3] == original_client[1] - hidden_client[1]
+                    menu(True)
+                    wait_for(lambda: bounds_of(game) == original_bounds and client_size() == original_client,
+                             'the original room after showing the menu')
+                    menu(False)
+                    wait_for(lambda: bounds_of(game) == hidden_bounds and client_size() == hidden_client,
+                             'the same shorter room on a second hide')
+                    # Transparent controls keep both screen edges in the native input
+                    # region. Check their actual backdrop along with the actor padding.
+                    page.evaluate("""() => {
+                        for (const side of ['left', 'right']) {
+                            const button = document.createElement('button');
+                            button.style.cssText = 'position:fixed;top:49%;width:12px;height:2%;padding:0;border:0;background:transparent';
+                            button.style[side] = '0';
+                            document.body.append(button);
+                        }
+                    }""")
                 page.evaluate('window.setOverlayScene(true)')
                 required = 0x8  # WS_EX_TOPMOST
                 wait_for(lambda: style(game, -20) & required == required, 'the topmost window')
@@ -156,94 +189,179 @@ def verify(executable):
                 edge_left = wintypes.POINT(origin.x + 2, y)
                 edge_right = wintypes.POINT(origin.x + bounds.right - 3, y)
                 samples = [edge_left, left, near_left, near_right, right, edge_right]
-                # A narrow, non-activating window directly below the game receives
-                # clicks through the keyed part of the WebView even when another app is open.
-                probe_class.brush = gdi.CreateSolidBrush(0x8040D0)
-                if not probe_class.brush or not register(ctypes.byref(probe_class)):
-                    raise ctypes.WinError(ctypes.get_last_error())
-                probe = create(0x08000080, probe_class.name, '', 0x80000000,
-                               0, 0, 1, 1, None, None, probe_class.instance, None)
-                if not probe or not position(probe, -1, origin.x, y - 6, bounds.right, 13, 0x10 | 0x40):
-                    raise ctypes.WinError(ctypes.get_last_error())
-
-                def hit(point):
-                    handle = window_at(point)
-                    return root(handle, 2) if handle else None
-
-                get_dc = api('GetDC', hwnd, hwnd)
-                release_dc = api('ReleaseDC', integer, hwnd, hwnd)
-                pixel = ctypes.WinDLL('gdi32').GetPixel
-                pixel.argtypes = [hwnd, integer, integer]
-
-                def screen_colors():
-                    dc = get_dc(None)
-                    try:
-                        return [pixel(dc, p.x, p.y) for p in samples]
-                    finally:
-                        release_dc(None, dc)
-
-                def navy(color):
-                    # The monitor color profile can shift the source RGB(0,0,128).
-                    r, g, b = color & 255, (color >> 8) & 255, (color >> 16) & 255
-                    return b > 64 and b - max(r, g) > 48
-
-                def probe_in_front():
-                    if not position(probe, -1, 0, 0, 0, 0, 0x13):
+                if not name_tag_region_only:
+                    # A narrow, non-activating window directly below the game receives
+                    # clicks through the keyed part of the WebView even when another app is open.
+                    probe_class.brush = gdi.CreateSolidBrush(0x8040D0)
+                    if not probe_class.brush or not register(ctypes.byref(probe_class)):
                         raise ctypes.WinError(ctypes.get_last_error())
-                    return all(hit(point) == probe for point in samples)
+                    probe = create(0x08000080, probe_class.name, '', 0x80000000,
+                                   0, 0, 1, 1, None, None, probe_class.instance, None)
+                    if not probe or not position(probe, -1, origin.x, y - bounds.bottom // 6, bounds.right, bounds.bottom // 3, 0x10 | 0x40):
+                        raise ctypes.WinError(ctypes.get_last_error())
 
-                try:
-                    wait_for(probe_in_front, 'the unobstructed probe window')
-                except RuntimeError as exc:
-                    raise RuntimeError(f'Could not position reference surface: probe={probe}, game={game}, '
-                                       f'window={bounds_of(probe)}, hits={[hit(p) for p in samples]}') from exc
-                user.UpdateWindow.argtypes = [hwnd]
-                user.UpdateWindow(probe)
-                dwm = ctypes.WinDLL('dwmapi')
-                dwm.DwmFlush()
-                underlying = screen_colors()
-                if not position(game, -1, 0, 0, 0, 0, 0x13):
-                    raise ctypes.WinError(ctypes.get_last_error())
+                    def hit(point):
+                        handle = window_at(point)
+                        return root(handle, 2) if handle else None
 
-                def verify_hits(left_target, right_target, label):
-                    def matches():
-                        colors = screen_colors()
-                        return all(navy(c) if target == game else c == base
-                                   for c, base, target in zip(colors, underlying, [left_target] * 3 + [right_target] * 3))
+                    get_dc = api('GetDC', hwnd, hwnd)
+                    release_dc = api('ReleaseDC', integer, hwnd, hwnd)
+                    pixel = ctypes.WinDLL('gdi32').GetPixel
+                    pixel.argtypes = [hwnd, integer, integer]
+
+                    def screen_colors(points=samples):
+                        dc = get_dc(None)
+                        try:
+                            return [pixel(dc, p.x, p.y) for p in points]
+                        finally:
+                            release_dc(None, dc)
+
+                    def navy(color):
+                        # The monitor color profile can shift the source RGB(0,0,128).
+                        r, g, b = color & 255, (color >> 8) & 255, (color >> 16) & 255
+                        return b > 64 and b - max(r, g) > 48
+
+                    def probe_in_front():
+                        if not position(probe, -1, 0, 0, 0, 0, 0x13):
+                            raise ctypes.WinError(ctypes.get_last_error())
+                        return all(hit(point) == probe for point in samples)
 
                     try:
-                        wait_for(lambda: hit(left) == left_target and hit(right) == right_target, label)
-                        wait_for(matches, 'foreground art and the underlying desktop color at its edges')
-                        region = gdi.CreateRectRgn(0, 0, 0, 0)
-                        try:
-                            x0, y0, _, _ = bounds_of(game)
-                            if not region or not window_region(game, region) or not all(
-                                gdi.PtInRegion(region, p.x - x0, p.y - y0)
-                                for p in [edge_left, near_left, near_right, edge_right]
-                            ):
-                                raise RuntimeError('The probe did not sample the retained native region')
-                        finally:
-                            if region:
-                                gdi.DeleteObject(region)
+                        wait_for(probe_in_front, 'the unobstructed probe window')
                     except RuntimeError as exc:
-                        name = ctypes.create_unicode_buffer(256)
-                        window_class(hit(left), name, len(name))
-                        colors = list(map(hex, screen_colors()))
-                        raise RuntimeError(f'{label}: left={hit(left)} ({name.value}), right={hit(right)}, '
-                                           f'probe={probe}, game={game}, style={style(game, -20):#x}, '
-                                           f'points={[p.x for p in samples]}, y={y}, colors={colors}, '
-                                           f'underlying={list(map(hex, underlying))}, '
-                                           f'viewport={page.evaluate("[innerWidth,innerHeight,devicePixelRatio]")}') from exc
+                        raise RuntimeError(f'Could not position reference surface: probe={probe}, game={game}, '
+                                           f'window={bounds_of(probe)}, hits={[hit(p) for p in samples]}') from exc
+                    user.UpdateWindow.argtypes = [hwnd]
+                    user.UpdateWindow(probe)
+                    dwm = ctypes.WinDLL('dwmapi')
+                    dwm.DwmFlush()
+                    underlying = screen_colors()
+                    if not position(game, -1, 0, 0, 0, 0, 0x13):
+                        raise ctypes.WinError(ctypes.get_last_error())
 
-                verify_hits(probe, game, 'left click-through and right game input')
-                page.evaluate('window.moveOverlayArt()')
-                verify_hits(game, probe, 'hit testing after the actor moves')
+                    def verify_hits(left_target, right_target, label):
+                        def matches():
+                            colors = screen_colors()
+                            return all(navy(c) if target == game else c == base
+                                       for c, base, target in zip(colors, underlying, [left_target] * 3 + [right_target] * 3))
+
+                        try:
+                            wait_for(lambda: hit(left) == left_target and hit(right) == right_target, label)
+                            wait_for(matches, 'foreground art and the underlying desktop color at its edges')
+                            region = gdi.CreateRectRgn(0, 0, 0, 0)
+                            try:
+                                x0, y0, _, _ = bounds_of(game)
+                                if not region or not window_region(game, region) or not all(
+                                    gdi.PtInRegion(region, p.x - x0, p.y - y0)
+                                    for p in [edge_left, near_left, near_right, edge_right]
+                                ):
+                                    raise RuntimeError('The probe did not sample the retained native region')
+                            finally:
+                                if region:
+                                    gdi.DeleteObject(region)
+                        except RuntimeError as exc:
+                            name = ctypes.create_unicode_buffer(256)
+                            window_class(hit(left), name, len(name))
+                            colors = list(map(hex, screen_colors()))
+                            raise RuntimeError(f'{label}: left={hit(left)} ({name.value}), right={hit(right)}, '
+                                               f'probe={probe}, game={game}, style={style(game, -20):#x}, '
+                                               f'points={[p.x for p in samples]}, y={y}, colors={colors}, '
+                                               f'underlying={list(map(hex, underlying))}, '
+                                               f'viewport={page.evaluate("[innerWidth,innerHeight,devicePixelRatio]")}') from exc
+
+                    verify_hits(probe, game, 'left click-through and right game input')
+                    page.evaluate('window.moveOverlayArt()')
+                    verify_hits(game, probe, 'hit testing after the actor moves')
+                    # Keep the reference below the game while reading the tag. Moving it
+                    # to the foreground here would hide the very glyphs being checked.
+                    if not position(probe, game, 0, 0, 0, 0, 0x13):
+                        raise ctypes.WinError(ctypes.get_last_error())
+
+                def point_at(fraction):
+                    return wintypes.POINT(origin.x + int(fraction[0] * bounds.right),
+                                          origin.y + int(fraction[1] * bounds.bottom))
+
+                def show_tag(side, visible=True):
+                    body = page.evaluate('([side,visible])=>window.showOverlayTag(side,visible)', [side, visible])
+                    if not visible:
+                        assert page.locator('canvas[data-name-tags]').is_hidden(), 'The removed tag is still visible'
+                        return point_at(body), []
+                    # Sample opaque ink at both horizontal and both vertical extremes.
+                    # Coordinates come from the actual device-pixel tag canvas.
+                    edges = page.evaluate("""() => {
+                      const tag=document.querySelector('[data-pet-name-tags] canvas[data-name-tags]');
+                      const {width,height}=tag;
+                      const data=tag.getContext('2d').getImageData(0,0,width,height).data;
+                      if(!tag.getClientRects().length)throw Error('Name-tag canvas is hidden');
+                      let left,right,top,bottom,fill=false,outline=false;
+                      for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+                        const at=(y*width+x)*4;
+                        if(data[at+3]<250)continue;
+                        fill ||= data[at]>220&&data[at+1]>220&&data[at+2]>220;
+                        outline ||= data[at]<60&&data[at+1]<60&&data[at+2]<60;
+                        if(!left||x<left[0])left=[x,y];
+                        if(!right||x>right[0])right=[x,y];
+                        if(!top||y<top[1])top=[x,y];
+                        if(!bottom||y>bottom[1])bottom=[x,y];
+                      }
+                      if(!fill||!outline||!left||right[0]-left[0]<15||bottom[1]-top[1]<4)throw Error('Missing name-tag ink');
+                      const rect=tag.getBoundingClientRect();
+                      return [left,right,top,bottom].map(([x,y])=>[
+                        (rect.left+(x+0.5)*rect.width/width)/innerWidth,
+                        (rect.top+(y+0.5)*rect.height/height)/innerHeight
+                      ]);
+                    }""")
+                    return point_at(body), list(map(point_at, edges))
+
+                def tag_state(body, visible, cleared):
+                    region = gdi.CreateRectRgn(0, 0, 0, 0)
+                    try:
+                        if not region or not window_region(game, region):
+                            return False
+                        x0, y0, _, _ = bounds_of(game)
+                        def retained(p):
+                            return bool(gdi.PtInRegion(region, p.x - x0, p.y - y0))
+                        if not all(retained(p) for p in [body, *visible]) or any(retained(p) for p in cleared):
+                            return False
+                        if name_tag_region_only:
+                            return not retained(point_at([0.5, 0.5]))
+                        if any(hit(p) != game for p in [body, *visible]) or any(hit(p) != probe for p in cleared):
+                            return False
+                        colors = screen_colors([body, *visible, *cleared])
+                        # The tag's white fill and dark outline are both neutral.
+                        def ink(color):
+                            rgb = (color & 255, (color >> 8) & 255, (color >> 16) & 255)
+                            return color != -1 and max(rgb) - min(rgb) < 35
+                        return (navy(colors[0]) and all(ink(c) for c in colors[1:1 + len(visible)])
+                                and all(c == underlying[0] for c in colors[1 + len(visible):]))
+                    finally:
+                        if region:
+                            gdi.DeleteObject(region)
+
+                body, first = show_tag('left')
+                wait_for(lambda: tag_state(body, first, []), 'visible ink and HWND region at all four name-tag edges')
+                body, second = show_tag('right')
+                wait_for(lambda: tag_state(body, second, first), 'name tag moving with its pet and clearing its old region')
+                body, _ = show_tag('right', False)
+                # The movement margin around the pet can include the tag's former lower
+                # edge. The outer glyphs extend well beyond it even with the tag hidden.
+                wait_for(lambda: tag_state(body, [], second[:2]), 'the pet remaining while the name-tag edges clear')
                 page.evaluate('window.setOverlayScene(false)')
+                if name_tag_region_only:
+                    wait_for(lambda: bounds_of(game) == original_bounds, 'the restored Petz window')
+                    print('Packaged WebView rendered the tag fill and outline. Its HWND region retained all four '
+                          'glyph edges, moved with the tag, and cleared its former edges when hidden.')
+                    return
                 mask = required | 0x20
                 wait_for(lambda: style(game, -20) & mask == original & mask, 'original window styles')
-                wait_for(lambda: bounds_of(game) == original_bounds, 'the original window size and position')
-                print('Petz WebView displayed the underlying window color at the artwork and screen edges, '
-                      'routed input through the desktop, and restored its original bounds and styles.')
+                wait_for(lambda: bounds_of(game) == hidden_bounds and client_size() == hidden_client,
+                         'the shorter room after leaving Desktop')
+                menu(True)
+                wait_for(lambda: bounds_of(game) == original_bounds and client_size() == original_client,
+                         'the original room window size and position')
+                print('Petz WebView resized its room window by the menu height, displayed the underlying '
+                      'window color at the artwork and screen edges, routed input through Desktop, '
+                      'and restored the room bounds and styles.')
         finally:
             if probe:
                 destroy(probe)
@@ -257,4 +375,7 @@ def verify(executable):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
-    verify(parser.parse_args().executable)
+    parser.add_argument('--name-tag-region-only', action='store_true',
+                        help='verify WebView tag pixels and the Petz HWND region without a foreground reference window')
+    args = parser.parse_args()
+    verify(args.executable, args.name_tag_region_only)

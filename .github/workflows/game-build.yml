@@ -139,7 +139,7 @@ jobs:
         if: *game_checks
         env:
           REQUIRED_NODE_TEST: '^authored (Petz (II|save version 2)|current save) '
-          REQUIRED_NODE_TEST_COUNT: '30'
+          REQUIRED_NODE_TEST_COUNT: '31'
         run: |
           node --test --test-name-pattern="$REQUIRED_NODE_TEST" --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr tests/petz/native-pet-save-deserialization.test.mjs
       - name: Compile optional release copy

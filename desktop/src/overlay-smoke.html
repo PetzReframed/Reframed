@@ -7,11 +7,15 @@
   html, body, main { margin: 0; width: 100%; height: 100%; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
 </style>
-<main data-petz-main-window><canvas width="1024" height="768"></canvas></main>
+<main data-petz-main-window><canvas width="1024" height="768"></canvas>
+  <div data-pet-name-tags aria-hidden="true" style="position:absolute;inset:0 auto auto 0;width:0;height:0;pointer-events:none"></div>
+</main>
 <script type="module">
   import {createDesktopScenePresentation} from '/__desktop_overlay/browser-desktop-scene.js';
   import {clearDesktopPixels} from '/__desktop_overlay/browser-desktop-pixels.js';
+  import {createBrowserNameTagLayer} from '/__desktop_overlay/browser-name-tags.js';
   const canvas = document.querySelector('canvas');
+  const tags = createBrowserNameTagLayer({host: document.querySelector('[data-pet-name-tags]'), target: canvas});
   const context = canvas.getContext('2d');
   const present = createDesktopScenePresentation(document.body, window);
   let moved = false;
@@ -29,6 +33,17 @@
   }
   paint();
   window.moveOverlayArt = () => { moved = !moved; paint(); };
+  // The pet and its tag live on separate canvases, as they do in the game.
+  window.showOverlayTag = (side, visible) => {
+    canvas.width = innerWidth;
+    canvas.height = innerHeight;
+    const x = Math.floor(canvas.width * (side === 'left' ? 0.25 : 0.75));
+    const y = Math.floor(canvas.height / 2);
+    context.fillStyle = 'navy';
+    context.fillRect(x - 5, y, 10, 14);
+    tags.draw(visible ? [{name: 'Adopted pet', x, y}] : []);
+    return [x / canvas.width, (y + 7) / canvas.height];
+  };
   window.setOverlayScene = active => {
     desktop = active;
     paint();

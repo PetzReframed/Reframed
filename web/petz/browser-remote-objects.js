@@ -1,4 +1,4 @@
-import {browserPhotoShortcutEvent} from './browser-keybind-settings.js';
+import {browserMenuShortcutEvent,browserPhotoShortcutEvent} from './browser-keybind-settings.js';
 
 // Page objects as seen from the game worker, and worker functions as seen from
 // the page. Property reads, method calls and constructors are synchronous calls
@@ -192,7 +192,7 @@ export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent
    const message={w:id,t:encode(this===globalThis?undefined:this),g:args.map(encode)};
    if(isServing())return decode(nested(message));
    const event=args[0];
-   if(typeof Event==='function'&&event instanceof Event&&browserPhotoShortcutEvent(event))event.preventDefault();
+   if(typeof Event==='function'&&event instanceof Event&&(browserPhotoShortcutEvent(event)||browserMenuShortcutEvent(event)))event.preventDefault();
    if(typeof Event==='function'&&event instanceof Event&&event.type==='wheel')event.preventDefault();
    const typed=typeof Event==='function'&&event instanceof Event&&event.type==='beforeinput'&&event.inputType==='insertText'&&typeof event.data==='string'&&event.target?.dataset?.nativeSubclassed==='true';if(typed)event.preventDefault();
    if(typeof Event==='function'&&event instanceof Event&&event.cancelable&&!ASYNC_EVENTS.has(event.type)){

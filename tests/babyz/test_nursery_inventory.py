@@ -21,7 +21,7 @@ from tools.babyz.milk_materials import resting_milk_points
 from tools.babyz.nursery_inventory import bookshelf_inventory, nursery_inventory
 from tools.babyz.nursery_picture import frame_photo
 from tools.babyz.nursery_browser import (global_prop_audio, held_audio, movable_toy_view, matching_saved_appearance, saved_baby_identity,
-                                        saved_baby_portrait, saved_body_parts, saved_toy_placements, window_audio, write_browser_preview)
+                                        saved_baby_portrait, saved_body_and_portraits, saved_body_parts, saved_toy_placements, window_audio, write_browser_preview)
 from tools.babyz.nursery_preview import centering_offset, draw_red_picture_frame, draw_resting_toys, write_preview
 from tools.babyz.rename_save import rename_saved_baby
 from tools.babyz.pose_preview import entry_center_overlay, entry_point, entry_pose_view, entry_trig, gaze_target_offset, moved_pose_balls
@@ -182,6 +182,23 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertEqual(saved_body_parts(one.replace(b"authored", b"damaged!")), (b"", b""))
         self.assertEqual(saved_body_parts(one[:-1]), (b"", b""))
         self.assertEqual(saved_body_parts(one + picture[:-1]), (b"", b""))
+
+    def test_second_saved_portrait_keeps_order_and_requires_complete_framing(self):
+        body = b"pfmagic1\0authored"
+        header = bytearray(0x435)
+        struct.pack_into("<H", header, 0x31e, sum(body) & 0xffff)
+        first = backdrop()[14:]
+        second = first[:40] + bytes.fromhex("0000ff00") + first[44:]
+        prefix = bytes(header) + body + b"pfmagic2\0"
+
+        def record(dib):
+            return struct.pack("<I", len(dib)) + dib
+
+        self.assertEqual(saved_body_and_portraits(prefix + record(first)), (body, (first,)))
+        both = prefix + record(first) + record(second)
+        self.assertEqual(saved_body_and_portraits(both), (body, (first, second)))
+        self.assertNotEqual(saved_baby_portrait(first), saved_baby_portrait(second))
+        self.assertEqual(saved_body_and_portraits(both[:-1]), (b"", ()))
 
     def test_inventory_and_backdrop_decode(self):
         backup = self.root / "Babyz_petzabackup.exe"

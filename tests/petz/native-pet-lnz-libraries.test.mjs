@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { NATIVE_SPECIAL_AREA_TABLES } from "../../web/petz/native-special-area-construction.js";
+import { NATIVE_DOWNLOAD_AREA_TABLES } from "../../web/petz/native-download-area-construction.js";
 import { createNativePetLnzLibraries } from "../../web/petz/native-pet-lnz-libraries.js";
 import { createNativeResourceLibrary, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE } from "../../web/petz/native-resource-library.js";
 
@@ -178,3 +180,34 @@ test('canonical Adoption Center contributes its DownloadArea library through ENV
 test('a custom playscene contributes its DownloadArea library through the Editor Area slot a8',async()=>{const {nativeEditorAreaTables}=await import('../../web/petz/native-editor-area-construction.js');
  const f=fixture(),areaLibrary=createNativeResourceLibrary(f.world).constructSmall({},'playscene',null),table=nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'}).root;delete f.world.getPetLnzFallbackLibrary;f.world.getScriptCallbackGlobals=()=>({flag2b:0});f.world.global66a820={field0:table,fieldaec:areaLibrary};
  const result=f.api.prepare(f.descriptors,f.source);assert.equal(result.field8,2);assert.equal(result.field4[1].field10,'playscene');});
+
+for (const [name, table] of [
+  ["Desktop", NATIVE_SPECIAL_AREA_TABLES.transitory],
+  ["Fullscreen", NATIVE_SPECIAL_AREA_TABLES.fullscreen],
+  ["Screen Saver", NATIVE_SPECIAL_AREA_TABLES.screenSaver],
+]) {
+  test(`pet LNZ preparation in ${name} keeps the breed library and reads no area library`, () => {
+    const f = fixture();
+    delete f.world.getPetLnzFallbackLibrary;
+    f.world.getScriptCallbackGlobals = () => ({ flag2b: 0 });
+    f.world.global66a820 = {
+      field0: table,
+      get fieldaec() { assert.fail("This scene returns null from its area-library virtual"); },
+    };
+    const result = f.api.prepare(f.descriptors, f.source);
+    assert.equal(result.field8, 1);
+    assert.deepEqual(result.field10.slice(0, result.field14), ["breed", null]);
+  });
+}
+
+test("pet LNZ preparation in the base DownloadArea appends a clone of its library", () => {
+  const f = fixture();
+  const areaLibrary = createNativeResourceLibrary(f.world).constructSmall({}, "area", null);
+  delete f.world.getPetLnzFallbackLibrary;
+  f.world.getScriptCallbackGlobals = () => ({ flag2b: 0 });
+  f.world.global66a820 = { field0: NATIVE_DOWNLOAD_AREA_TABLES.root, fieldaec: areaLibrary };
+  const result = f.api.prepare(f.descriptors, f.source);
+  assert.equal(result.field8, 2);
+  assert.deepEqual(result.field10.slice(0, result.field14), ["breed", "area", null]);
+  assert.notEqual(result.field4[1], areaLibrary);
+});

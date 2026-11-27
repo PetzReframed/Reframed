@@ -180,7 +180,7 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
  });
  world.nativeCaseSearch=search;return search;
 }
-// The gear follows the lower-right of every drawn Case, including the closed Case.
+// The gear follows the lower-right of the medium Case (0) and the open toy grid (1).
 // Its actor travels with its frame so dragging and interpolated frames stay in step.
 export function createBrowserCaseMenuToggle({client,button,overlay}){
  let root,gear,actor=null,x=0,y=0,seq=0,seen=false,level=8;
@@ -193,7 +193,7 @@ export function createBrowserCaseMenuToggle({client,button,overlay}){
   close,
   drawn(next){
    const s=next.execution;
-   if(!s.field3c24||s.field148<=s.field140||s.field14c<=s.field144){close();return;}
+   if((s.field3c60!==0&&s.field3c60!==1)||!s.field3c24||s.field148<=s.field140||s.field14c<=s.field144){close();return;}
    if(!root){
     const host=client();gear=button();
     if(!host||!gear)return;
@@ -202,7 +202,7 @@ export function createBrowserCaseMenuToggle({client,button,overlay}){
     root.appendChild(gear);host.appendChild(root);
    }
    const left=s.field3c60===1?caseButtonLeft(s.field3df0):s.field148-BUTTON-3;
-   const top=s.field14c-ROW-3;
+   const top=s.field14c-ROW-9;
    if(actor===next&&x===left&&y===top)return;
    const first=actor===null;
    actor=next;x=left;y=top;publish(first?[[gear,'filter',shade(level)]]:[]);

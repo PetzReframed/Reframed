@@ -113,6 +113,9 @@ test('the menu gear restores the stored room preference after each Desktop visit
   const main=f.platform.windowElement(hwnd),bar=main.children.find(node=>node.dataset.desktopMenu!==undefined);
   const gear=f.platform.caseMenuButton(hwnd);
   assert.ok(!main.children.includes(gear),'the main window has no standalone gear');
+  assert.equal(gear.type,'button');
+  assert.equal(gear.style.outline,'','keyboard focus uses the browser focus indicator');
+  assert.equal(gear.listeners.focus,undefined,'a pointer click does not force a focus outline');
   const check=visible=>{
    assert.equal(bar.hidden,!visible);
    assert.equal(gear.attributes['aria-expanded'],String(visible));
