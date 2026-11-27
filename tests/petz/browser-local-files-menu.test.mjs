@@ -15,29 +15,29 @@ function fixture({uiConfiguration={},optionsPanels={localFiles:()=>asked.push('l
  return{asked,sent,panel,labels:()=>panel.children.map(c=>c.tag==='hr'?'-':c.textContent),row:()=>panel.children.find(c=>c.dataset.portCommand==='local-files')};
 }
 test('Local Files... takes the place of Select Skinz... and asks the page for its window',()=>{
- const f=fixture();assert.deepEqual(f.labels(),['Activate Screen Saver Now','-','Local Files...','-','Exit']);
+ const f=fixture();assert.deepEqual(f.labels(),['Local Files...','-','Activate Screen Saver Now','-','Exit']);
  const row=f.row();assert.deepEqual([row.dataset.uiControl,row.dataset.uiCommand,row.disabled],['menu.file.local_files','61403',false]);
  row.fire('click');assert.deepEqual(f.asked,['local-files']);assert.ok(!f.sent.some(([,message])=>message===0x111),'never a native command');
  assert.deepEqual(browserLocalFilesKeys(),['menu.file','menu.file.local_files','command.61403']);assert.equal(BROWSER_LOCAL_FILES_COMMAND.after,20114);
  assert.deepEqual(browserSelectSkinzKeys(),['menu.file','menu.file.select_skinz','command.20114']);
 });
 test('where Local Files is hidden, disabled or has no window, Select Skinz... stays so that a skin can be chosen',()=>{
- for(const key of ['menu.file.local_files','command.61403']){const f=fixture({uiConfiguration:{hidden:[key]}});assert.equal(f.row(),undefined,key);assert.deepEqual(f.labels(),['Activate Screen Saver Now','-','Select Skinz...','-','Exit'],key);}
- for(const key of ['menu.file.local_files','command.61403']){const f=fixture({uiConfiguration:{disabled:[key]}});assert.deepEqual(f.labels(),['Activate Screen Saver Now','-','Select Skinz...','Local Files...','-','Exit'],key);assert.equal(f.row().disabled,true);f.row().fire('click');assert.deepEqual(f.asked,[]);}
- for(const optionsPanels of [{},null]){const f=fixture({optionsPanels});assert.equal(f.row(),undefined);assert.deepEqual(f.labels(),['Activate Screen Saver Now','-','Select Skinz...','-','Exit']);}
+ for(const key of ['menu.file.local_files','command.61403']){const f=fixture({uiConfiguration:{hidden:[key]}});assert.equal(f.row(),undefined,key);assert.deepEqual(f.labels(),['Select Skinz...','-','Activate Screen Saver Now','-','Exit'],key);}
+ for(const key of ['menu.file.local_files','command.61403']){const f=fixture({uiConfiguration:{disabled:[key]}});assert.deepEqual(f.labels(),['Select Skinz...','Local Files...','-','Activate Screen Saver Now','-','Exit'],key);assert.equal(f.row().disabled,true);f.row().fire('click');assert.deepEqual(f.asked,[]);}
+ for(const optionsPanels of [{},null]){const f=fixture({optionsPanels});assert.equal(f.row(),undefined);assert.deepEqual(f.labels(),['Select Skinz...','-','Activate Screen Saver Now','-','Exit']);}
  assert.equal(fixture({editorFileMenu:true}).row(),undefined);
  // The kept row is the original command: a click sends WM_COMMAND 20114 to the window.
  const f=fixture({uiConfiguration:{hidden:['menu.file.local_files']}}),skinz=f.panel.children.find(c=>c.dataset.uiCommand==='20114');skinz.fire('click');assert.ok(f.sent.some(([,message,id])=>message===0x111&&id===20114));
 });
 test('with Select Skinz... hidden or disabled by a deployment, Local Files... keeps the place',()=>{
- assert.deepEqual(fixture({uiConfiguration:{hidden:['menu.file.select_skinz']}}).labels(),['Activate Screen Saver Now','-','Local Files...','-','Exit']);
- assert.deepEqual(fixture({uiConfiguration:{disabled:['command.20114']}}).labels(),['Activate Screen Saver Now','-','Local Files...','-','Exit']);
+ assert.deepEqual(fixture({uiConfiguration:{hidden:['menu.file.select_skinz']}}).labels(),['Local Files...','-','Activate Screen Saver Now','-','Exit']);
+ assert.deepEqual(fixture({uiConfiguration:{disabled:['command.20114']}}).labels(),['Local Files...','-','Activate Screen Saver Now','-','Exit']);
  assert.deepEqual(fixture({uiConfiguration:{hidden:['command.20114','menu.file.activate_screen_saver_now']}}).labels(),['Local Files...','-','Exit']);
  // Both hidden: neither row, and no stray separator.
  assert.deepEqual(fixture({uiConfiguration:{hidden:['menu.file.select_skinz','menu.file.local_files']}}).labels(),['Activate Screen Saver Now','-','Exit']);
 });
 test('File > Import From is in Local Files: the submenu leaves the File menu wherever Local Files can be opened',()=>{
- assert.deepEqual(fixture({importFrom:true}).labels(),['Activate Screen Saver Now','-','Local Files...','-','Exit']);
+ assert.deepEqual(fixture({importFrom:true}).labels(),['Local Files...','-','Activate Screen Saver Now','-','Exit']);
  // Where Local Files cannot be opened (hidden, disabled, no window from the page), Import From stays, with its rows.
  for(const uiConfiguration of [{hidden:['menu.file.local_files']},{disabled:['command.61403']}]){const f=fixture({importFrom:true,uiConfiguration});assert.ok(f.labels().includes('Import From'),JSON.stringify(uiConfiguration));
   const submenu=f.panel.children.find(c=>c.textContent==='Import From');submenu.fire('click');const opened=f.panel.children.find(c=>c.tag==='div'&&c.children.some(r=>r.dataset?.uiCommand==='20039'));assert.deepEqual(opened.children.map(c=>c.textContent),['Dogz 1.0...','Catz 1.0...','Petz II...','Petz 3...','Petz 4...','Petz 5...']);}
