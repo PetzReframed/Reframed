@@ -14,6 +14,7 @@ async function fixture(t){
  const web=path.join(root,'web');await fs.mkdir(path.join(web,'vendor'),{recursive:true});
  const files={'app.js':"import {value} from './shared.js'; export {value}; export const later=()=>import('./lazy.js');",'shared.js':'export const value=42;', 'lazy.js':'export const lazy=7;', 'browser-native-application-worker.js':"import {value} from './shared.js'; globalThis.workerValue=value;", 'browser-voice-recognizer-worker.js':'globalThis.voiceReady=true;', 'style.css':'body{color:black}', 'index.html':'<link rel="stylesheet" href="/petz/style.css"><script id="game-entry" type="module" src="/petz/app.js"></script>', 'vendor/fflate.js':'export const untouched=()=>42;', 'vendor/fflate.LICENSE':'fixture licence', 'native-wasm-kernels.wasm':'wasm fixture', 'native-wasm-kernels-scalar.wasm':'scalar fixture', 'browser-picture-keep-worker.js':"import {value} from './shared.js'; globalThis.pictureWorker=value;", 'browser-ballz-pose-worker.js':"import {value} from './shared.js'; globalThis.poseWorker=value;", 'vendor/jxl_dec.wasm':'decoder fixture', 'vendor/jxl_enc.wasm':'encoder fixture', 'vendor/jxl.LICENSE':'codec licence', 'vendor/jxl-third-party.LICENSE':'codec notices'};
  files['browser-mod-archive-worker.js']="import {value} from './shared.js';globalThis.fixtureModWorker=value;";
+ files['browser-rehome-network-worker.js']="import {value} from './shared.js';globalThis.fixtureRehomeWorker=value;";
  files['browser-voice-capture-worklet.js']="registerProcessor('fixture',class {});";
  for(const [name,body]of Object.entries(files))await fs.writeFile(path.join(web,name),body);
  return{root,web};
@@ -22,10 +23,11 @@ async function fixture(t){
 test('complete versioned graph is deterministic across output directories and binds exact emitted bytes',async t=>{
  const {root,web}=await fixture(t),a=path.join(root,'a'),b=path.join(root,'deeper','b');
  const first=await buildWebRelease({webRoot:web,outRoot:a}),second=await buildWebRelease({webRoot:web,outRoot:b});
- assert.equal(first.release,second.release);assert.equal(first.inputs,9);
+ assert.equal(first.release,second.release);assert.equal(first.inputs,10);
  const directory=path.join(a,'releases',first.release),bytes=await fs.readFile(path.join(directory,'manifest.json'));
  assert.equal(hash(bytes),first.release);
  const manifest=JSON.parse(bytes);assert.equal(manifest.entries.worker,'browser-native-application-worker.js');
+ assert.ok(manifest.files.some(file=>file.path==='browser-rehome-network-worker.js'));
  assert.deepEqual(await fs.readFile(path.join(directory,'fflate.js')),await fs.readFile(path.join(web,'vendor','fflate.js')));
  for(const file of manifest.files){const data=await fs.readFile(path.join(directory,file.path));assert.equal(data.length,file.size);assert.equal(hash(data),file.sha256);assert.deepEqual(data,await fs.readFile(path.join(b,'releases',second.release,file.path)));}
  assert.match(await fs.readFile(path.join(a,'index.html'),'utf8'),new RegExp('<script id="game-entry" type="module" src="/releases/'+first.release+'/app.js"'));

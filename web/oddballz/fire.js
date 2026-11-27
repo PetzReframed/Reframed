@@ -36,7 +36,7 @@ function tickLauncher(fire,w,ray){
  }else if(edge.grabbed||edge.grabbedRight){
   clearOddballzFilmstrip(player);queueOddballzFilmstrip(player,'GrabbedA');
   if(ray)playOddballzPhysicalSound(fire,103,shell);
-  if(edge.grabbed){w.cursor(cursor,1);w.resolveSprite(30).showTip(ray?0x233c:0x2341);tellOddballzCreatures(w,firstEvent+2);}
+  if(edge.grabbed){w.cursor(cursor,1);w.resolveSprite(30)?.showTip?.(ray?0x233c:0x2341);tellOddballzCreatures(w,firstEvent+2);}
  }
  if(fire.holder!==null)return;
  if(ray){

@@ -4,9 +4,10 @@
 // non-modal form (web/shared/browser-player-transfer-panel.js), which Oddballz uses. Petz 5's own use of these is
 // tests/petz/browser-player-backup.test.mjs and tests/petz/browser-player-transfer-panel.test.mjs.
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBackupArchiveWriter,crc32} from '../../web/shared/browser-file-backup.js';
+import {createBackupArchiveWriter,crc32,openBackupArchive} from '../../web/shared/browser-file-backup.js';
 import {GAME_BACKUP_LIST,GAME_BACKUP_FORMATS,backupExactKeys,backupDigest,openGameBackupArchive,createBackupSettingsStore,backupSettingsBytes,readBackupSettingsMember,localFileBackupEntries} from '../../web/shared/browser-backup-core.js';
 import {createBrowserPlayerTransferPanel} from '../../web/shared/browser-player-transfer-panel.js';
+import {Zip,ZipPassThrough} from '../../web/vendor/fflate.js';
 
 const encode=value=>new TextEncoder().encode(JSON.stringify(value));
 function archive(manifest,members={}){
@@ -19,6 +20,39 @@ function memoryStorage(entries=[]){
  const values=new Map(entries);
  return{values,get length(){return values.size;},key:i=>[...values.keys()][i]??null,getItem:key=>values.get(key)??null,setItem(key,value){values.set(key,String(value));},removeItem(key){values.delete(key);}};
 }
+
+test('opening a backup reuses ZIP metadata already read with the end record',async()=>{
+ for(const size of [32,100000]){
+  const payload=new Uint8Array(size).fill(37), source=archive({format:'mine'},{'data.bin':payload,'last.txt':encode('done')});
+  const reads=[];
+  class TrackedFile extends Blob {
+   slice(start,end){reads.push([start,end]);return super.slice(start,end);}
+  }
+  const file=new TrackedFile([source]);
+  const opened=await openBackupArchive(file,GAME_BACKUP_LIST,/^(backup\.json|data\.bin|last\.txt)$/);
+  assert.deepEqual(opened.manifest,{format:'mine'});
+  // The larger archive has two local headers before the tail: the manifest and data.bin.
+  assert.equal(reads.length,size===32?1:4,JSON.stringify(reads));
+  assert.equal(opened.manifestBytes.buffer.byteLength,opened.manifestBytes.length);
+  const member=opened.members.get('data.bin');
+  const first=await member.read();
+  assert.deepEqual(first,payload);
+  first[0]=0;
+  assert.deepEqual(await member.read(),payload);
+ }
+});
+
+test('a streamed ZIP descriptor is read at its offset within the cached tail',async()=>{
+ const parts=[];
+ const writer=new Zip((error,chunk)=>{if(error)throw error;parts.push(chunk);});
+ const member=new ZipPassThrough(GAME_BACKUP_LIST);
+ writer.add(member);
+ member.push(encode({format:'mine'}),true);
+ writer.end();
+ const opened=await openBackupArchive(new Blob(parts),GAME_BACKUP_LIST,/^backup\.json$/);
+ assert.deepEqual(opened.manifest,{format:'mine'});
+ assert.equal(opened.members.size,0);
+});
 
 test('the marks of the two games differ, and exact keys are exact',()=>{
  assert.deepEqual(GAME_BACKUP_FORMATS,{petz:'petz-player-backup',oddballz:'oddballz-player-backup'});assert.equal(GAME_BACKUP_LIST,'backup.json');

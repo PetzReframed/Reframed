@@ -67,7 +67,7 @@ The output is deterministic: the same files give the same bytes, UTF-8 with LF l
 
 ## The workflow
 
-Pull requests, pushes to main and manual runs validate the converter and build the pages with read-only access. A separate publication job runs after validation on the default branch when the repository is public and its wiki is enabled. It builds the same revision and pushes the generated pages to the repository’s own wiki using the automatic GitHub Actions token with contents write permission. The game server needs no configuration for this. [Workflow](../../.github/workflows/wiki.yml) · [Publisher](../../.github/wiki/publish.sh)
+Pull requests ready for review, pushes to main and manual runs test the converter and validate every documentation page against the tracked repository paths with read-only access. Changes confined to the converter, its unit tests and Markdown documentation run the wiki validation and skip the game build. A separate publication job runs after validation on the default branch when the repository is public and its wiki is enabled. It builds the same revision and pushes the generated pages to the repository’s own wiki using the automatic GitHub Actions token with contents write permission. The game server needs no configuration for this. [Workflow](../../.github/workflows/wiki.yml) · [Publisher](../../.github/wiki/publish.sh)
 
 ## One-time set-up
 

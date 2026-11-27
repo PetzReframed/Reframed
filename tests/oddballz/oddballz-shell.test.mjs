@@ -187,7 +187,9 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
    'pop-box-jukebox.js ../shared/browser-music-box-controller.js','pop-box-jukebox.js ../shared/browser-music-box-jukebox.js','shelf-sound.js ../shared/browser-sound-output.js','storage.js ../shared/browser-game-page.js','text-tips-canvas.js ../shared/browser-palette-platform.js',
    'welcome-page.js ../shared/browser-intro-welcome.js','welcome-page.js ../shared/browser-classic-dialog-layout.js','welcome-page.js ../shared/ui-availability.js']);
  assert.deepEqual(imports.filter(row=>row.name==='storage.js').map(row=>row.path),['./brain.js','./egg-profile-import.js','../shared/browser-game-page.js']);
- assert.doesNotMatch(read('storage.js'),/\bimport\s*\(/);
+ // Desktop opens and resets its profile store lazily. Every other dependency is listed above.
+ const storage=read('storage.js').replaceAll("import('./desktop-profiles.js')",'');
+ assert.doesNotMatch(storage,/\bimport\s*\(/);
 });
 
 test('the storage keeps a version record in its own database',async()=>{

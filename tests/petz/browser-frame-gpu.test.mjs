@@ -142,7 +142,7 @@ function fakeView(state={}){
   if(key==='getUniformLocation')return (_,name)=>name;
   if(key==='getError')return ()=>state.error;
   if(key==='isContextLost')return ()=>state.lost;
-  if(key==='readPixels')return (x,y,w,h,f,t,out)=>{state.calls.push('readPixels');const pixels=state.readbacks.length?state.readbacks.shift():state.render?.(w,h);if(pixels)out.set(pixels);};
+  if(key==='readPixels')return (x,y,w,h,f,t,out)=>{state.calls.push('readPixels');state.readTargets?.push(out);const pixels=state.readbacks.length?state.readbacks.shift():state.render?.(w,h);if(pixels)out.set(pixels);};
   if(['createProgram','createShader','createTexture'].includes(key))return ()=>({});
   return (...args)=>{state.calls.push(key);if(state.throwing===key)throw Error('injected '+key);
    if(state.arguments)state.arguments.push(key==='uniform4iv'?[key,args[0],Array.from(args[1])]:[key,...args]);
@@ -341,6 +341,31 @@ test('GPU restores both native pet rectangles before issuing either intermediate
   'the same zero count covers both pets in both passes');
 });
 
+test('overlapping GPU pet pairs reuse the rear stack without a map insertion',t=>{
+ const state=startup({arguments:[],uniformNames:['uPeelCount','uPeelRect[0]']});
+ const gpu=createBrowserFrameGpu(fakeView(state),{checks:0});
+ const pets=[0,1,2].map(i=>({
+  erase:{x:0,y:0,width:1,height:1,native:Uint8Array.of(i,0,0),under:Uint8Array.of(0,0,0)},
+  poses:[{x:0,y:0,width:1,height:1,t:1/2,pixels:Uint8Array.of(i,0,0),mask:Uint8Array.of(1)}]
+ }));
+ const set=Map.prototype.set;
+ let insertions=0;
+ t.mock.method(Map.prototype,'set',function(key,value){
+  if(Array.isArray(value?.rects)&&Array.isArray(value?.offsets))insertions++;
+  return set.call(this,key,value);
+ });
+ try{
+  for(const count of [2,3]){
+   state.arguments.length=0;insertions=0;
+   const data={x:0,y:0,width:1,height:1,base:new Uint8ClampedArray(4),pets:pets.slice(0,count)};
+   assert.equal(gpu.poses(visible().context,data,1/2),true);
+   const uniforms=state.arguments.filter(([op,location])=>op==='uniform1i'&&location==='uPeelCount');
+   assert.deepEqual(uniforms.map(call=>call[2]),count===2?[0,1,0]:[0,1,2,1,0]);
+   assert.equal(insertions,count===2?0:1);
+  }
+ }finally{gpu.dispose();}
+});
+
 test('nested GPU pet erasures replay higher native rectangles from front to rear',()=>{
  const uniformNames=['uRect','uDraw','uPeelCount','uPeelRect[0]','uPeelAt[0]'];
  const state=startup({arguments:[],uniformNames}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0});
@@ -415,6 +440,20 @@ test('nine higher pet erasures fall back for one phase and eight still draw on t
  assert.deepEqual(v.calls,[],'a rejected phase never copies a partial result to the visible canvas');
  assert.equal(gpu.poses(v.context,frame,2/3),true);
  assert.equal(gpu.state().backend,'gpu');assert.equal(gpu.state().fallbacks,1);assert.equal(gpu.state().poses,1);
+ assert.equal(v.calls.filter(([name])=>name==='drawImage').length,1);
+});
+
+test('GPU verification reuses equal-sized readback storage and detects an unwritten repeat',()=>{
+ const state=startup({readTargets:[]}),gpu=createBrowserFrameGpu(fakeView(state),{checks:3}),v=visible();
+ assert.equal(new Set(state.readTargets).size,1);
+ const {patch,base}=frame.motion;
+ state.render=(w,h)=>flipped(composeBrowserFrameMotion(patch,base,1/3),w,h);
+ assert.equal(gpu.motion(v.context,frame.motion,1/3),true);
+ state.render=()=>null;
+ assert.equal(gpu.motion(v.context,frame.motion,1/3),false);
+ assert.equal(state.readTargets.length,5);
+ assert.strictEqual(state.readTargets[3],state.readTargets[4]);
+ assert.equal(gpu.state().reason,'check');
  assert.equal(v.calls.filter(([name])=>name==='drawImage').length,1);
 });
 
@@ -553,6 +592,24 @@ test('GPU empty headers upload shared erase bytes before another owner can chang
   state.arguments.length=0;assert.equal(gpu.poses(context,joined,1/3,header),true);
   const later=state.arguments.filter(a=>a[0]==='texSubImage2D').map(a=>a.at(-1));
   assert.deepEqual(later,[pose.pixels,pose.mask],'resident erase slot still contains the first upload');
+ }finally{gpu.dispose();}
+});
+
+test('owned foreground headers with poses for a different phase upload only the visible base',()=>{
+ const state=startup({arguments:[]}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0}),context=visible().context;
+ const data=latePoseHeader();
+ for(const [i,pet] of data.pets.entries())pet.poses.push(latePose(i,25+i*20));
+ function calls(phase){
+  state.arguments.length=0;assert.equal(gpu.poses(context,data,phase,data,true),true);
+  return [state.arguments.filter(a=>a[0]==='texSubImage2D').map(a=>a.at(-1)),state.arguments.filter(a=>a[0]==='drawArrays').length];
+ }
+ try{
+  const [first,baseDraws]=calls(2/3);
+  assert.deepEqual(first.map(p=>p.buffer),[data.base.buffer]);assert.equal(baseDraws,1);
+  const [planes,draws]=calls(1/3);
+  assert.equal(planes.length,8);assert.equal(draws,5);
+  for(const {erase,poses:[pose]} of data.pets)for(const p of [erase.native,erase.under,pose.pixels,pose.mask])assert.ok(planes.includes(p));
+  assert.deepEqual(calls(1/3),[[],5]);
  }finally{gpu.dispose();}
 });
 
@@ -976,4 +1033,67 @@ test('the overlay names the backend only when the counters carry a note; both ru
  const options=application.match(/createBrowserGeneralOptionsExtension\(\{([^}]+)\}\)/)?.[1].split(',')??[];
  for(const name of ['uiConfiguration','frameRate','rateOverlay','gpuDrawing'])assert.ok(options.includes(name),'General Options receives '+name);
  assert.ok(read('server/shared/server.py').includes('"/petz/browser-frame-gpu.js": ("petz/browser-frame-gpu.js", "text/javascript; charset=utf-8"),')&&read('server/shared/server.py').includes('"/petz/browser-gpu-detection.js": ("petz/browser-gpu-detection.js", "text/javascript; charset=utf-8"),'),'the modules are served');
+});
+
+test('GPU pose verification reuses the CPU reference plane for successive owned frames',()=>{
+ const width=160,height=120,base=new Uint8ClampedArray(width*height*4).fill(255);
+ const white=new Uint8Array([255,255,255]),erase={x:0,y:0,width:1,height:1,native:white,under:white};
+ const pose={t:1/3,x:2,y:0,width:1,height:1,pixels:new Uint8Array([17,31,49]),mask:new Uint8Array([1])};
+ const data={x:0,y:0,width,height,base,pets:[{erase,poses:[pose]}]};
+ const state=startup({}),gpu=createBrowserFrameGpu(fakeView(state),{checks:3}),context=visible().context;
+ const Native=Uint8ClampedArray;let referenceCopies=0;
+ globalThis.Uint8ClampedArray=new Proxy(Native,{
+  construct(target,args){if(args[0]===base)referenceCopies++;return Reflect.construct(target,args);}
+ });
+ try{
+  for(const blue of [25,75]){
+   base[6]=blue;const header={...data},pixels=new Native(base);
+   pixels.set([49,31,17,255],8);const rendered=flipped(pixels,width,height);
+   state.render=()=>rendered;
+   assert.equal(gpu.poses(context,header,1/3,header,true),true);
+  }
+  assert.equal(referenceCopies,1);
+  base[6]=111;const header={...data};
+  assert.equal(gpu.poses(context,header,1/3,header,true),false);
+  assert.equal(gpu.state().reason,'check');
+ }finally{globalThis.Uint8ClampedArray=Native;gpu.dispose();}
+});
+
+test('GPU motion verification reuses the CPU reference plane and compares each new base',()=>{
+ const width=160,height=120,base=new Uint8ClampedArray(width*height*4).fill(255);
+ const patch={x:0,y:0,width,height,layers:[],owner:new Uint16Array(width*height)};
+ const state=startup({}),gpu=createBrowserFrameGpu(fakeView(state),{checks:3}),context=visible().context;
+ const Native=Uint8ClampedArray;let referenceCopies=0;
+ globalThis.Uint8ClampedArray=new Proxy(Native,{
+  construct(target,args){if(args[0]===base)referenceCopies++;return Reflect.construct(target,args);}
+ });
+ try{
+  for(const blue of [25,75]){
+   base[2]=blue;const rendered=flipped(base,width,height);
+   state.render=()=>rendered;
+   assert.equal(gpu.motion(context,{patch,base},1),true);
+  }
+  assert.equal(referenceCopies,1,'two 76,800-byte checks allocate one CPU plane');
+  base[2]=111;
+  assert.equal(gpu.motion(context,{patch,base},1),false,'old GPU bytes fail against the latest base');
+  assert.equal(gpu.state().reason,'check');
+ }finally{globalThis.Uint8ClampedArray=Native;gpu.dispose();}
+});
+
+test('GPU gameplay verification compares opaque RGB directly and rounds translucent pixels',()=>{
+ const width=160,height=120,base=new Uint8ClampedArray(width*height*4).fill(255);
+ const offset=(width+7)*4;base.set([61,83,171,128],offset);
+ const premultiplied=new Uint8ClampedArray(base);premultiplied.set([31,42,86,128],offset);
+ const rendered=flipped(premultiplied,width,height);
+ const patch={x:0,y:0,width,height,layers:[],owner:new Uint16Array(width*height)};
+ const state=startup({}),gpu=createBrowserFrameGpu(fakeView(state),{checks:2}),context=visible().context;
+ const round=Math.round;let rounds=0;
+ state.render=()=>{Math.round=value=>{rounds++;return round(value);};return rendered;};
+ try{
+  assert.equal(gpu.motion(context,{patch,base},1),true);
+  assert.equal(rounds,3);
+  rendered[0]--; // One opaque component differs on the last scanline.
+  assert.equal(gpu.motion(context,{patch,base},1),false);
+  assert.equal(gpu.state().reason,'check');
+ }finally{Math.round=round;gpu.dispose();}
 });

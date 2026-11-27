@@ -6,12 +6,14 @@ on:
     paths:
       - '.gitattributes'
       - '.github/workflows/petz-file-backup.yml'
+      - 'tests/shared/requirements.txt'
       - 'server/__init__.py'
       - 'server/oddballz/**'
       - 'server/petz/**'
       - 'server/shared/**'
       - 'tests/__init__.py'
       - 'tests/petz/__init__.py'
+      - 'tests/petz/package.json'
       - 'tests/shared/__init__.py'
       - 'tests/petz/browser-file-backup.test.js'
       - 'tests/petz/browser-file-library.test.js'
@@ -38,6 +40,7 @@ on:
       - 'tests/shared/browser_launch_guard.py'
       - 'tests/shared/check_browser_cross_game_storage.py'
       - 'web/games/**'
+      - 'web/package.json'
       - 'web/icons/**'
       - 'web/oddballz/**'
       - 'web/petz/**'
@@ -64,17 +67,50 @@ jobs:
         with:
           persist-credentials: false
           filter: blob:none
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            server
-            tests
-            tools
-            web
+            /*
+            !/*/
+            /server/
+            /tools/
+            /web/
+            /tests/shared/requirements.txt
+            /tests/__init__.py
+            /tests/petz/__init__.py
+            /tests/petz/package.json
+            /tests/shared/__init__.py
+            /tests/petz/browser-file-backup.test.js
+            /tests/petz/browser-file-library.test.js
+            /tests/petz/check_browser_file_backup.py
+            /tests/petz/check_browser_idle_file_transfer_menu.py
+            /tests/petz/check_browser_capabilities.py
+            /tests/petz/backup_window_download.py
+            /tests/petz/check_browser_native_pet_storage.py
+            /tests/petz/check_browser_native_playscene_storage.py
+            /tests/petz/playscene-fixture.mjs
+            /tests/petz/check_browser_game_reset_storage.py
+            /tests/petz/check_browser_picture_storage.py
+            /tests/petz/check_browser_sound_options.py
+            /tests/petz/browser-audio-fixture.mjs
+            /tests/petz/audio_probe.py
+            /tests/petz/web_probe.py
+            /tests/petz/check_browser_photo_shortcut.py
+            /tests/petz/check_browser_audio_platform.py
+            /tests/petz/check_browser_audio_suspension.py
+            /tests/petz/check_browser_control_touch.py
+            /tests/petz/check_browser_worker_error_report.py
+            /tests/petz/browser-profile-portrait-fixture.mjs
+            /tests/petz/test-pets.js
+            /tests/shared/browser_launch_guard.py
+            /tests/shared/check_browser_cross_game_storage.py
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
+          cache: pip
+          cache-dependency-path: tests/shared/requirements.txt
       - name: Install Chromium for the IndexedDB check
         run: |
-          python -m pip install 'playwright==1.65.2' 'pefile==2024.8.26'
+          python -m pip install -r tests/shared/requirements.txt
           python -m playwright install --with-deps --only-shell chromium
       - name: Verify file library and backup transactions in Chromium
         timeout-minutes: 2

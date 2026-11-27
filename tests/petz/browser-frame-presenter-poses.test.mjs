@@ -84,14 +84,40 @@ test('CPU waiting pet stays resident as a toy touches its edge through three pre
 test('CPU restores the pet pixel shared by fractional toy and pose bounds at the canvas edge',()=>{
  const {view,canvas,run}=fixture(),presenter=createBrowserFramePresenter(view),visible=canvas(40,30);
  const {header}=sample(5,'1:7'),motion=motionSample(Uint8ClampedArray.of(10,20,30,255,40,50,60,255));
- header.x=0.5;motion.patch.x=-1.75;motion.patch.y=header.y;
+ header.x=0.5;header.y+=0.75;motion.patch.x=-1.75;motion.patch.y=20.5;
+ const context=visible.getContext(),put=context.putImageData,repairs=[];
+ context.putImageData=(image,x,y,...dirty)=>{put(image,x,y);if(image.width===header.width)repairs.push(dirty);};
  // Canvas truncates both destinations. The toy covers columns -1 and 0, and the pet starts in column 0.
  try{
   presenter.submit(visible,canvas(40,30),motion,5);presenter.submitPoses(visible,header);
   run(0);run(18);
   assert.deepEqual(visible.puts.map(p=>p.width),[motion.patch.width,header.width,motion.patch.width,header.width]);
+  assert.deepEqual(repairs,[[],[0,0,1,1]]);
   assert.equal(visible.puts.at(-1).bytes,hex(header.base));
  }finally{presenter.dispose();}
+});
+
+test('waiting pet repairs only toy overlap inside the visible canvas',()=>{
+ for(const [px,tx,expectedRepairs] of [[-2,-2,[]],[-2,-1,[[2,0,1,1]]],[6,8,[]],[6,7,[[1,0,1,1]]]]){
+  const {view,canvas,run}=fixture(),presenter=createBrowserFramePresenter(view),visible=canvas(8,4);
+  const screen=new Uint8ClampedArray(8*4*4),repairs=[];
+  const {header}=sample(5,'1:7'),motion=motionSample(Uint8ClampedArray.of(10,20,30,255,40,50,60,255));
+  header.x=px;header.y=0;motion.patch.x=tx;motion.patch.y=0;
+  visible.getContext().putImageData=(image,x,y,...dirty)=>{
+   if(image.width===header.width)repairs.push(dirty);
+   const [l=0,t=0,w=image.width,h=image.height]=dirty;
+   for(let row=t;row<t+h;row++)for(let col=l;col<l+w;col++){
+    if(x+col<0||x+col>=8)continue;
+    const from=(row*image.width+col)*4;
+    screen.set(image.data.subarray(from,from+4),((row+y)*8+x+col)*4);
+   }
+  };
+  try{
+   presenter.submit(visible,canvas(8,4),motion,5);presenter.submitPoses(visible,header);
+   run(0);const initial=screen.slice();repairs.length=0;
+   run(18);assert.deepEqual(repairs,expectedRepairs);assert.deepEqual(screen,initial);
+  }finally{presenter.dispose();}
+ }
 });
 
 test('CPU waiting pose base repairs its pixels after overlapping toy motion on each phase',()=>{
@@ -109,12 +135,12 @@ test('CPU waiting pose base repairs its pixels after overlapping toy motion on e
   writes.push([image.width,...dirty]);blit(screen,image,x,y,...dirty);
  };
  try{
-  // Successive native publications touch opposite corners. A fractional
-  // destination exercises the Canvas conversion through the full-write path.
-  const cases=[[9,20,[0,0,1,1]],[15,23,[5,3,1,1]],[9.5,20,[]],[9,21,[0,1,6,1]]];
+  // Include fractional destinations on both axes and a shared corner pixel.
+  const cases=[[9,20,[0,0,1,1]],[15,23,[5,3,1,1]],[9.5,20.5,[0,0,1,1]],[9,21,[0,1,6,1]],[15.9,23.1,[5,3,1,1]]];
   for(const [i,[x,y,dirty]] of cases.entries()){
    const {header}=sample(5+i,'1:7'),motion=motionSample(Uint8ClampedArray.of(10,20,30,255,40,50,60,255));
    motion.patch.x=x;motion.patch.y=y;
+   if(i===2||i===4){header.x+=0.75;header.y+=0.75;}
    if(i===3){
     // Two toys cover opposite ends of a single uploaded patch. Its base
     // overwrites the pixels between them too, even where neither mask is set.
@@ -174,6 +200,72 @@ test('unavailable WebGL leaves a waiting pet rectangle resident until a real rep
 });
 
 for(const [mode,makePresenter] of [['CPU',createBrowserFramePresenter],['GPU fallback',unavailableGpu]]){
+ test(`waiting pose redraws a replaced RGBA plane and its changed placement (${mode})`,()=>{
+  const {view,canvas,run}=fixture(),presenter=makePresenter(view),visible=canvas(40,30);
+  const {header}=sample(5,'1:7'),original=hex(header.base);
+  const replacement=header.base.slice();replacement[0]=217;
+  const ctx=visible.getContext(),put=ctx.putImageData;
+  ctx.putImageData=(image,x,y)=>{
+   put(image,x,y);
+   // The caller still owns this header. A change after the upload must
+   // never mark the new coordinates as already painted.
+   if(image.data===replacement&&x===10){header.x=3;header.y=2;header.width=8;header.height=3;}
+  };
+  try{
+   presenter.submit(visible,canvas(40,30),null,5);presenter.submitPoses(visible,header);
+   run(0);header.base=replacement;run(18);run(36);
+   assert.deepEqual(visible.puts,[
+    {bytes:original,width:6,height:4,x:10,y:20},
+    {bytes:hex(replacement),width:6,height:4,x:10,y:20},
+    {bytes:hex(replacement),width:8,height:3,x:3,y:2}
+   ]);
+  }finally{presenter.dispose();}
+ });
+
+ test(`a late worker reply preserves the waiting pet base beneath an overlapping toy (${mode})`,()=>{
+  const {view,canvas,run}=fixture(),presenter=makePresenter(view),visible=canvas(40,30);
+  const {header,pose}=sample(5,'1:7'),motion=motionSample(Uint8ClampedArray.of(10,20,30,255,40,50,60,255));
+  motion.patch.x=header.x-1;motion.patch.y=header.y;
+  const screen=new Uint8ClampedArray(40*30*4),petWrites=[];
+  visible.getContext().putImageData=(image,x,y,left=0,top=0,width=image.width,height=image.height)=>{
+   if(image.width===header.width)petWrites.push(width*height);
+   for(let row=top;row<top+height;row++){
+    const start=(row*image.width+left)*4;
+    screen.set(image.data.subarray(start,start+width*4),((y+row)*40+x+left)*4);
+   }
+  };
+  try{
+   presenter.submit(visible,canvas(40,30),motion,5);presenter.submitPoses(visible,header,true);
+   run(0);run(18);
+   presenter.submitPose(pose(1/3));run(22);run(36);
+   assert.deepEqual(petWrites,[24,1,1]);
+   for(let row=0;row<header.height;row++){
+    const start=((header.y+row)*40+header.x)*4,length=header.width*4;
+    assert.deepEqual(screen.subarray(start,start+length),header.base.subarray(row*length,(row+1)*length));
+   }
+  }finally{presenter.dispose();}
+ });
+
+ test(`waiting pet pixels are repainted after a canvas resize or context restoration (${mode})`,()=>{
+  const {view,canvas,run}=fixture(),presenter=makePresenter(view),visible=canvas(40,30);
+  const {header}=sample(5,'1:7'),listeners=new Map(),screen=new Uint8ClampedArray(header.base.length);
+  let paints=0;
+  visible.addEventListener=(type,fn)=>listeners.set(type,fn);
+  visible.removeEventListener=(type,fn)=>{assert.equal(listeners.get(type),fn);listeners.delete(type);};
+  visible.getContext().putImageData=(image,x,y)=>{
+   assert.deepEqual([x,y],[header.x,header.y]);screen.set(image.data);paints++;
+  };
+  try{
+   presenter.submit(visible,canvas(40,30),null,5);presenter.submitPoses(visible,header);
+   run(0);assert.deepEqual(screen,header.base);
+   visible.width++;screen.fill(0);run(2);assert.deepEqual(screen,header.base);
+   screen.fill(0);listeners.get('contextrestored')({currentTarget:visible});
+   run(4);assert.deepEqual(screen,header.base);
+   run(18);run(36);assert.equal(paints,3);
+  }finally{presenter.dispose();}
+  assert.equal(listeners.size,0);
+ });
+
  test(`60 FPS preserves the visible two-thirds pose when a one-third reply arrives late (${mode})`,()=>{
   const {view,canvas,run}=fixture(),presenter=makePresenter(view),visible=canvas(40,30);
   const {header,pose,whole}=sample(5,'1:7'),second=pose(2/3);

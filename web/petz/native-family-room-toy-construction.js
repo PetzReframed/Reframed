@@ -55,6 +55,8 @@ import {createNativeSpriteFlowers} from './native-sprite-flowers.js';
 const fixed=address=>Object.freeze({address}),boxes=new WeakMap(),treats=new WeakMap(),roots=new WeakMap(),hosts=new WeakMap(),banners=new WeakSet(),drinks=new WeakSet();
 export const NATIVE_TOY_BASE_TABLES=Object.freeze([0x5ab954,0x5ab920,0x5ab910,0x5ab900].map(fixed));
 const base=NATIVE_TOY_BASE_TABLES;
+// Both grooming brushes use the same constructor layout; their tables are owned by separate modules.
+const brush={kind:'brush',tables:[0x249c,0x2468,0x2458,0x2448],vb:[0x2790,0x2788],exe:[0x5acb30,0x5acafc,0x5acaec,0x5acadc]};
 const definitions={
  'Toyz/Paint Can.toy':{kind:'paintcan',size:0x3c8c,head:0x3c80,tables:[0x38cc,0x3898,0x3888,0x3878],vb:[0x3bd0,0x3bc8],treat:{kind:'paintbrush',size:0x3c7c,head:0x3c70,tables:[0x356c,0x3538,0x3528,0x3518],vb:[0x386c,0x3864]}},
  // P4 Vacuum (original 3c94/head3c88): ToySprite-only class, compatible P5 owner.
@@ -119,9 +121,8 @@ const definitions={
  // forwards straight to ToySprite::RemInHostExtraCode 4ebe10 (no Case take-out prefix).
  'Toyz/Blue Tasselled Pillow.toy':{kind:'pillow',plainRemoval:true,tables:[0x24fc,0x24c8,0x24b8,0x24a8],vb:[0x27f0,0x27e8],exe:[0x5b1d20,0x5b1cec,0x5b1cdc,0x5b1ccc]},
  'Toyz/Wool Scratching Post.toy':{kind:'post',tables:[0x249c,0x2468,0x2458,0x2448],vb:[0x2790,0x2788],exe:[0x5b2098,0x5b2064,0x5b2054,0x5b2044]},
- 'Toyz/Blue Dog Brush.toy':{kind:'brush',tables:[0x249c,0x2468,0x2458,0x2448],vb:[0x2790,0x2788],exe:[0x5acb30,0x5acafc,0x5acaec,0x5acadc]},
- // Wood Cat Brush shares the Blue Dog Brush's .text but one byte (its adjective 10 base) and its tables.
- 'Toyz/Wood Cat Brush.toy':{kind:'brush',tables:[0x249c,0x2468,0x2458,0x2448],vb:[0x2790,0x2788],exe:[0x5acb30,0x5acafc,0x5acaec,0x5acadc]},
+ 'Toyz/Blue Dog Brush.toy':brush,
+ 'Toyz/Wood Cat Brush.toy':brush,
  // Salon Sponge/Towel both call Sprite_Brus495140, then publish their module tables.
  'Toyz/Sponge.toy':{kind:'brush',tables:[0x249c,0x2468,0x2458,0x2448],vb:[0x2790,0x2788],exe:[0x5acb30,0x5acafc,0x5acaec,0x5acadc]},
  'Toyz/Towel.toy':{kind:'brush',tables:[0x34bc,0x3488,0x3478,0x3468],vb:[0x37b0,0x37a8],exe:[0x5acb30,0x5acafc,0x5acaec,0x5acadc]},

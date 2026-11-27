@@ -5,6 +5,59 @@ import {validateBrowserHelpMenu} from '../../web/petz/browser-help-content.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createNativeApplicationUiResources,NATIVE_APPLICATION_UI_INVENTORY} from '../../web/petz/native-application-ui-resources.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {desktopScreenSaverConfiguration,openDesktopScreenSaver} from '../../web/petz/desktop-screen-saver.js';
+import {previewFrameResources,readScreenSaverSettings,screenSaverPresentation,startDesktopScreenSaver} from '../../web/petz/desktop-screen-saver-page.js';
+
+test('Petz screen saver Settings commits only on OK and keeps mode-specific controls',async()=>{
+ const rows=new Map(),assigned=[];
+ const storage={getItem:key=>rows.get(key)??null,setItem:(key,value)=>rows.set(key,value),removeItem:key=>rows.delete(key)};
+ const view={localStorage:storage,location:{search:'?screensaver=settings',assign:path=>assigned.push(path)},addEventListener(){}};
+ const mode={focus(){}},delay={},sound={},cancel={},help={};
+ const form={elements:{mode,delay,sound,cancel,help},style:{}};
+ const doc={createElement:()=>form,body:{replaceChildren(element){assert.equal(element,form);}}};
+ assert.equal(await startDesktopScreenSaver(view,doc),'handled');
+ assert.equal(mode.selectedIndex,0);assert.equal(delay.disabled,true);assert.equal(sound.disabled,false);
+ mode.selectedIndex=1;mode.onchange();assert.equal(delay.disabled,false);assert.equal(sound.disabled,true);
+ delay.value=300;cancel.onclick();assert.equal(rows.size,0);
+ mode.selectedIndex=2;mode.onchange();assert.equal(sound.disabled,false);sound.checked=false;delay.value=-12;
+ form.onsubmit({preventDefault(){}});
+ assert.deepEqual(readScreenSaverSettings(storage),{mode:2,delay:1,sound:false,adopted:0});
+ assert.deepEqual(assigned,['/__desktop/close','/__desktop/close']);
+});
+
+test('Petz screen saver reads eligible count from the game checkpoint and retains separate settings',()=>{
+ const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,v)=>values.set(key,v),removeItem:key=>values.delete(key)};
+ const key='petz-native.application.v1:80000002:SOFTWARE\\STUDIOMYTHOS\\PETZ 5\\4.00.00';
+ const defaults=readScreenSaverSettings(storage);
+ assert.deepEqual(defaults,{mode:0,delay:20,sound:true,adopted:0});
+ assert.equal(screenSaverPresentation(defaults),'slides');
+ const registry=JSON.stringify({version:1,values:[{name:'SSV NUM ADOPTED',type:3,bytes:[1,0,0,0]}]});
+ storage.setItem('petz-native.application.v1:world-checkpoint.v1',JSON.stringify({version:1,entries:[[key,registry]]}));
+ assert.equal(screenSaverPresentation(readScreenSaverSettings(storage)),'showcase');
+ storage.setItem('petz-native.desktop.screensaver.v1',JSON.stringify({mode:2,delay:400,sound:false}));
+ const random=readScreenSaverSettings(storage);
+ assert.deepEqual(random,{mode:2,delay:300,sound:false,adopted:1});
+ assert.equal(screenSaverPresentation(random,()=>0),'showcase');
+ assert.equal(screenSaverPresentation(random,()=>0.9999),'slides');
+ assert.equal(screenSaverPresentation({...random,adopted:0},()=>0),'slides');
+ assert.deepEqual([0,9,10].map(previewFrameResources),[[3060,3040],[3069,3049],[3060,3040]]);
+});
+import {createUiAvailability} from '../../web/shared/ui-availability.js';
+
+test('Petz screen saver commands require the Windows desktop host',()=>{
+ for(const [view,enabled] of [[{},false],[{__REFRAMED_DESKTOP_PETZ__:true},false],[{__REFRAMED_WINDOWS_PETZ_SAVER__:true},true]]){
+  const requests=[];view.location={assign:path=>requests.push(path)};
+  const policy=createUiAvailability(desktopScreenSaverConfiguration({},view));
+  for(const [id,action] of [[20001,'activate'],[20012,'options']]){
+   assert.equal(policy.hidden('command.'+id),!enabled);
+   assert.equal(openDesktopScreenSaver(view,action),enabled);
+  }
+  assert.equal(openDesktopScreenSaver(view,'unrecognized'),false);
+  assert.deepEqual(requests,enabled?['/__desktop/screensaver/activate','/__desktop/screensaver/options']:[]);
+  assert.equal(policy.hidden('menu.help.how_to_order'),true);
+  assert.equal(createUiAvailability(desktopScreenSaverConfiguration({hidden:['command.20001']},view)).allowed('command.20001'),false);
+ }
+});
 
 function target(){const listeners=new Map();return{listeners,addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},fire(type,event={}){for(const fn of [...listeners.get(type)??[]])fn(event);}};}
 function fixture(nativeMenuLoop=false,configuration={},editorFileMenu=false){
@@ -57,6 +110,31 @@ test('native MENU120 display labels preserve readbacks, policies, command IDs an
  const file=h.getSubMenu(handle,0);h.modifyMenuA(file,20003,0,20003,'E&xit');root.children[0].fire('click');assert.equal(f.panel().children.find(n=>n.dataset.uiCommand==='20003').textContent,'Exit');
  root.children[3].fire('click');assert.equal(f.panel().children[0].textContent,'Authored Help <literal>');f.panel().children[0].fire('click');assert.equal(requests.length,1);
  binding.dispose();h.destroyMenu(handle);assert.deepEqual(api.diagnostics(),{menus:0});
+});
+test('Petz Web opens the three community sites in the browser or desktop handler',async t=>{
+ const {api,handle}=await menuResourceFixture(t);
+ const destinations=['https://reframed.petzonline.party','https://github.com/PetzReframed/Reframed','https://discord.com/invite/6YS8SAqZsV'];
+ for(const desktop of [false,true]){
+  const f=fixture(),calls=[],sent=[],hwnd={};
+  f.binding.dispose();
+  const win=f.doc.defaultView;
+  win.__REFRAMED_DESKTOP_PETZ__=desktop;
+  win.open=(...args)=>calls.push(args);
+  win.location={assign:url=>calls.push([url])};
+  const platform=createBrowserApplicationMenuPlatform(api,{sendMessage:(...args)=>sent.push(args)});
+  const binding=platform.attachMenu(handle,f.root,hwnd);
+  for(let index=0;index<destinations.length;index++){
+   f.root.children.find(node=>node.dataset.uiControl==='menu.web').fire('click');
+   const rows=f.panel().children;
+   assert.deepEqual(rows.map(node=>node.textContent),['Reframed','GitHub','Discord']);
+   rows[index].fire('click');
+  }
+  assert.deepEqual(calls,destinations.map(url=>desktop?[url]:[url,'_blank','noopener,noreferrer']));
+  assert.ok(!sent.some(([,message])=>message===0x111));
+  for(const id of [11020,11022])assert.equal(platform.allowsCommand(hwnd,id),false);
+  binding.dispose();
+ }
+ api.hostServices.destroyMenu(handle);
 });
 test('original Import From and Select Skinz captions follow their MENU120 rows',async t=>{
  const {api,handle}=await menuResourceFixture(t),h=api.hostServices,f=fixture(),hwnd={},sent=[];
@@ -291,4 +369,21 @@ test('Report a Bug asks the page for its dialog under its stable Help policy, wi
  const f=setup({});f.open();assert.deepEqual(f.panel().children.map(n=>n.textContent),['Help...','Report a Bug...']);const row=f.panel().children[1];
  assert.equal(row.dataset.uiControl,'menu.help.report_a_bug');assert.equal(row.dataset.uiCommand,'61312');row.fire('click');assert.equal(calls,1);assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,message])=>message===0x111));
  for(const key of ['menu.help.report_a_bug','command.61312']){const hidden=setup({hidden:[key]});hidden.open();assert.deepEqual(hidden.panel().children.map(n=>n.textContent),['Help...']);const disabled=setup({disabled:[key]});disabled.open();const item=disabled.panel().children[1];assert.equal(item.disabled,true);item.fire('click');assert.equal(calls,1);assert.ok(!disabled.sent.some(([,message])=>message===0x111));}
+});
+
+test('Online Options is a top-level command with the same availability before and during play',()=>{
+ for(const idle of [false,true])for(const uiConfiguration of [{},{hidden:['menu.online']},{disabled:['command.61210']}]){
+  const f=fixture();f.binding.dispose();const calls=[],online=()=>calls.push('online'),i18n=createBrowserI18n();
+  const binding=idle?attachBrowserIdleFileMenu(f.root,{i18n,uiConfiguration,online}):
+   createBrowserApplicationMenuPlatform({menuItems:()=>[]},{i18n,uiConfiguration,sendMessage:()=>0,optionsPanels:{online}}).attachMenu({},f.root,{}, {main:true});
+  const heading=f.root.children.find(e=>e.dataset.uiControl==='menu.online');
+  if(uiConfiguration.hidden)assert.equal(heading,undefined);
+  else{
+   assert.equal(heading.textContent,'Online');assert.equal(heading.accessKey,'n');
+   heading.fire('click');const choice=f.panel().children.find(e=>e.dataset.uiControl==='menu.online.online_options');
+   assert.equal(choice.textContent,'Online Options...');assert.equal(choice.dataset.uiCommand,'61210');
+   choice.fire('click');assert.deepEqual(calls,uiConfiguration.disabled?[]:['online']);
+  }
+  binding.dispose();
+ }
 });

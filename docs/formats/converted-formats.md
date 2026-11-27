@@ -100,7 +100,8 @@ that holds pictures only is still written as version 1, byte for byte as before,
 before.
 
 **Writing** (`converted_places`, with `tools/petz/bundle_formats.mjs` in Node, through the browser's own modules).
-Candidates are the packets' references into the byte files and the SPR, WAV and BDT resources of every whole module,
+The bundle exporter reads each module's resource directory once, collecting picture and conversion candidates in the same pass.
+Conversion candidates are the packets' references into the byte files and the SPR, WAV and BDT resources of every whole module,
 without those that touch a picture's place. Each is told by its bytes (RIFF/WAVE: a sound; a version 15 BDT: an
 animation, with one of the ball counts the byte files' BHDs give; anything else is tried as a sprite). A package is
 kept only when it unpacks to the same bytes and is smaller after brotli at quality 5 than those bytes after the same

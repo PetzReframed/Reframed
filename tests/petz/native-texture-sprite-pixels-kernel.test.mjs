@@ -94,7 +94,18 @@ function finalByteScene(mode,short,checked,paletteLength=8,repeat=1,alias=false,
  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
  if(checked){const bytes=memory.bytes;memory.bytes=function(...args){return bytes.apply(this,args);};}
  const world={...memory.hostServices},alloc=n=>world.allocateNativePetConstruction(n),width=130*repeat,stride=(width+1)*3;
- const runs=[];for(let i=0;i<130;i++)runs.push(...(mode===4?[0x80|(repeat&127),1]:mode===3?[0x41,12,24,36]:[repeat&127,...Array(repeat).fill(1)]));
+ const runs=[];for(let i=0;i<130;i++){
+  if(mode===2){
+   runs.push(repeat&127);
+   for(let j=0;j<repeat*3;j++)runs.push((i*31+j*23)&255);
+  }else if(mutation==='transparent-literal'){
+   runs.push(repeat&127);
+   for(let j=0;j<repeat;j++)runs.push(i===0||i===1&&j<31||i===2&&j===0||j>=4&&j<8||j===9?253:(j*13+i)%253);
+  }else if(mode===3&&repeat>1){
+   runs.push((i%2===0?0x40:0x80)|(repeat&63));
+   for(let j=0;j<repeat*3;j++)runs.push((i*11+j*67)&255);
+  }else runs.push(...(mode===4?[0x80|(repeat&127),1]:mode===3?[0x41,12,24,36]:[repeat&127,...Array(repeat).fill(1)]));
+ }
  const sourceOverlap=mutation==='source-overlap',lead=sourceOverlap?stride-20:0,destinationLength=stride+width*3-Number(short);
  const source=alloc(sourceOverlap?Math.max(lead+4+runs.length,destinationLength):4+runs.length),encoded=memory.bytes(source);new DataView(encoded.buffer,encoded.byteOffset).setUint32(lead,4+runs.length,true);encoded.set(runs,lead+4);
  const rawDescriptors=alloc(24),descriptors=memory.bytes(rawDescriptors),d=new DataView(descriptors.buffer,descriptors.byteOffset,24);
@@ -114,6 +125,159 @@ function finalByteScene(mode,short,checked,paletteLength=8,repeat=1,alias=false,
  assert.equal(nativeRuntimeSpan(sprite)===null,checked);
  return {draw,destination,events,memory,stride,sprite,views};
 }
+
+test('authored short BGR sprite runs copy unaligned words and exact byte tails',()=>{
+ for(const repeat of [4,5,6,7,16]){
+  const fast=finalByteScene(2,false,false,1024,repeat),checked=finalByteScene(2,false,true,1024,repeat);
+  const expected=fast.destination.slice();
+  for(let i=0;i<130;i++)for(let j=0;j<repeat*3;j++)expected[fast.stride+i*repeat*3+j]=(i*31+j*23)&255;
+  assert.equal(checked.draw(),true);
+  const buffer=fast.destination.buffer,write=DataView.prototype.setUint32;
+  let packed=0;
+  try{
+   DataView.prototype.setUint32=function(...args){if(this.buffer===buffer)packed++;return write.apply(this,args);};
+   assert.equal(fast.draw(),true);
+  }finally{DataView.prototype.setUint32=write;}
+  assert.deepEqual(fast.destination,expected);assert.deepEqual(fast.destination,checked.destination);assert.deepEqual(fast.events,checked.events);
+  assert.equal(packed,130*Math.floor(repeat*3/4));
+ }
+});
+test('authored transparent sprite literals defer the palette and preserve embedded holes',()=>{
+ const scenes=[false,true].map(checked=>finalByteScene(4,false,checked,1024,32,false,'transparent-literal'));
+ const palette=Uint8Array.from({length:1024},(_,i)=>(i*41+11)&255);
+ for(const f of scenes){
+  const source=f.sprite.field8;
+  f.views.palette=()=>{f.events.push('palette');source[5+66]=17;return palette;};
+ }
+ const [fast,checked]=scenes;assert.equal(checked.draw(),true);
+ const input=fast.sprite.field8.buffer,out=fast.destination.buffer;
+ const read=DataView.prototype.getUint32,write=DataView.prototype.setUint32;
+ let indices=0,packed=0;
+ try{
+  DataView.prototype.getUint32=function(at,little){if(this.buffer===input&&at>=4)indices++;return read.call(this,at,little);};
+  DataView.prototype.setUint32=function(...args){if(this.buffer===out)packed++;return write.apply(this,args);};
+  assert.equal(fast.draw(),true);
+ }finally{DataView.prototype.getUint32=read;DataView.prototype.setUint32=write;}
+ assert.deepEqual(fast.destination,checked.destination);assert.deepEqual(fast.events,checked.events);
+ assert.equal(fast.events.filter(event=>event==='palette').length,1);
+ // The first two literals scan eight groups each before the first visible index.
+ assert.deepEqual([indices,packed],[16+128*8,128*6*3]);
+});
+test('authored transparent sprite frames skip complete literal words without opening the palette',()=>{
+ const repeat=128,scenes=[false,true].map(checked=>finalByteScene(4,false,checked,1024,repeat,false,'transparent-literal'));
+ for(const scene of scenes){
+  const source=scene.sprite.field8;
+  for(let run=0;run<130;run++)source.fill(253,5+run*(repeat+1),5+run*(repeat+1)+repeat);
+  scene.views.palette=()=>{throw Error('transparent frame requested a palette');};
+ }
+ const [fast,checked]=scenes;assert.equal(checked.draw(),true);
+ const source=fast.sprite.field8.buffer,read=DataView.prototype.getUint32;let groups=0;
+ try{
+  DataView.prototype.getUint32=function(at,little){if(this.buffer===source&&at>=4)groups++;return read.call(this,at,little);};
+  assert.equal(fast.draw(),true);
+ }finally{DataView.prototype.getUint32=read;}
+ assert.equal(groups,130*repeat/4);assert.deepEqual(fast.destination,checked.destination);
+ assert.ok(fast.destination.every(value=>value===9));assert.deepEqual(fast.events,checked.events);
+});
+test('authored transparent sprite prefix preserves a palette write into the next encoded index',()=>{
+ const scenes=[false,true].map(checked=>finalByteScene(4,false,checked,1024,16));
+ for(const f of scenes){
+  const shared=f.memory.hostServices.allocateNativePetConstruction(f.destination.length);
+  const skips=127,prefix=8,visible=f.stride+(skips+prefix)*3;
+  const nextIndex=4+skips*2+1+prefix+1,lead=visible-nextIndex;
+  const encoded=[...Array.from({length:skips},()=>[0x81,253]).flat(),16,...Array(prefix).fill(253),1,...Array(7).fill(253)];
+  new DataView(shared.buffer,shared.byteOffset).setUint32(lead,encoded.length+4,true);
+  shared.set(encoded,lead+4);f.sprite.field8=shared;
+  const table=f.sprite.field18;
+  new DataView(table.buffer,table.byteOffset).setUint32(12,lead,true);
+  f.views.lock=()=>{f.events.push('lock');return shared;};
+  const palette=new Uint8Array(1024);palette.set([2,253,253,0,253,253,61,0],4);
+  f.views.palette=()=>{f.events.push('palette');assert.equal(shared[visible],253);return palette;};
+  assert.equal(f.draw(),true);
+  // The first ink changes index 253 to 2. The next pixel must now draw colour 2.
+  assert.deepEqual([...shared.subarray(visible,visible+6)],[2,253,253,253,253,61]);
+ }
+ assert.deepEqual(scenes[0].sprite.field8,scenes[1].sprite.field8);
+ assert.deepEqual(scenes[0].events,['lock','palette','unlock']);
+ assert.deepEqual(scenes[0].events,scenes[1].events);
+});
+
+test('authored translucent sprite runs pack both one-third blends and preserve partial stores',()=>{
+ for(const short of [false,true]){
+  const f=finalByteScene(3,short,false,1024,17),checked=finalByteScene(3,short,true,1024,17);
+  for(let i=0;i<f.destination.length;i++)f.destination[i]=checked.destination[i]=(i*43+51)&255;
+  const outcome=s=>{try{return s.draw();}catch(e){return e.message;}};
+  const expected=outcome(checked),out=f.destination.buffer,set=DataView.prototype.setUint32;
+  let writes=0,actual;
+  try{
+   DataView.prototype.setUint32=function(...args){if(this.buffer===out)writes++;return set.apply(this,args);};
+   actual=outcome(f);
+  }finally{DataView.prototype.setUint32=set;}
+  assert.equal(actual,expected);
+  if(short)assert.match(actual,/in-bounds/);else assert.equal(actual,true);
+  assert.equal(writes,(short?129:130)*12);
+  assert.deepEqual(f.destination,checked.destination);assert.deepEqual(f.events,checked.events);
+ }
+});
+test('authored translucent sprite draws skip matching words in both blend directions',()=>{
+ const repeat=16;
+ const fast=finalByteScene(3,false,false,1024,repeat),checked=finalByteScene(3,false,true,1024,repeat);
+ for(const f of [fast,checked]){
+  for(let run=0;run<130;run++){
+   const start=5+run*(1+repeat*3),out=f.stride+run*repeat*3;
+   f.destination.set(f.sprite.field8.subarray(start,start+repeat*3),out);
+   f.destination[out+7]^=255;
+  }
+ }
+ assert.equal(checked.draw(),true);
+ const buffer=fast.destination.buffer,write=DataView.prototype.setUint32;let writes=0;
+ try{
+  DataView.prototype.setUint32=function(...args){if(this.buffer===buffer)writes++;return write.apply(this,args);};
+  assert.equal(fast.draw(),true);
+ }finally{DataView.prototype.setUint32=write;}
+ assert.deepEqual(fast.destination,checked.destination);assert.deepEqual(fast.events,checked.events);
+ assert.equal(writes,130);
+});
+
+test('authored indexed sprite literals pack after the first live palette lookup',()=>{
+ const fast=finalByteScene(1,false,false,1024,32),checked=finalByteScene(1,false,true,1024,32);
+ const palette=Uint8Array.from({length:1024},(_,i)=>(i*47+(i>>>2))&255);
+ for(const f of [fast,checked]){
+  const src=f.sprite.field8;
+  for(let run=0;run<130;run++)for(let i=0;i<32;i++)src[5+33*run+i]=(run*19+i*7)&255;
+  f.views.palette=()=>{f.events.push('palette');src[6]=253;return palette;};
+ }
+ assert.equal(checked.draw(),true);
+ const input=fast.sprite.field8.buffer,out=fast.destination.buffer;
+ const get=DataView.prototype.getUint32,set=DataView.prototype.setUint32;
+ let loads=0,stores=0;
+ try{
+  DataView.prototype.getUint32=function(at,little){if(this.buffer===input&&at>=4)loads++;return get.call(this,at,little);};
+  DataView.prototype.setUint32=function(at,value,little){if(this.buffer===out)stores++;return set.call(this,at,value,little);};
+  assert.equal(fast.draw(),true);
+ }finally{DataView.prototype.getUint32=get;DataView.prototype.setUint32=set;}
+ assert.deepEqual(fast.destination,checked.destination);assert.deepEqual(fast.events,checked.events);
+ const groups=7+129*8;
+ assert.deepEqual([loads,stores],[groups,groups*3]);
+});
+
+test('authored alternating sprite literals resolve two packed colours per run through native blit',()=>{
+ const repeat=32,fast=finalByteScene(1,false,false,1024,repeat),checked=finalByteScene(1,false,true,1024,repeat);
+ const palette=Uint8Array.from({length:1024},(_,i)=>(i*19+(i>>2)*47)&255);
+ for(const f of [fast,checked]){
+  const source=f.sprite.field8;
+  for(let run=0;run<130;run++)for(let i=0;i<repeat;i++)source[5+run*(repeat+1)+i]=i%2?7:129;
+  f.views.palette=()=>{f.events.push('palette');return palette;};
+ }
+ assert.equal(checked.draw(),true);
+ const get=DataView.prototype.getUint32;let reads=0;
+ try{
+  DataView.prototype.getUint32=function(...args){if(this.buffer===palette.buffer)reads++;return get.apply(this,args);};
+  assert.equal(fast.draw(),true);
+ }finally{DataView.prototype.getUint32=get;}
+ assert.deepEqual(fast.destination,checked.destination);assert.deepEqual(fast.events,checked.events);
+ assert.equal(reads,130*2);
+});
 
 test('long repeated sprite colors resolve one palette pixel per run with checked raster parity',()=>{
  const text=readFileSync(new URL('../../web/petz/native-texture-sprite-pixels-kernel.js',import.meta.url),'utf8');
@@ -136,6 +300,26 @@ test('long repeated sprite colors resolve one palette pixel per run with checked
   assert.deepEqual(f.destination,checked.destination);
   assert.deepEqual(f.events,['palette']);assert.equal(resolutions,want);
  }
+});
+
+test('long grey sprite runs fill the remaining bytes in one pass after the first checked pixel',async()=>{
+ const repeat=128,fast=finalByteScene(4,false,false,1024,repeat),checked=finalByteScene(4,false,true,1024,repeat);
+ const palette=new Uint8Array(1024);palette.set([71,71,71,0],4);
+ for(const f of [fast,checked])f.views.palette=()=>{f.events.push('palette');return palette;};
+ assert.equal(checked.draw(),true);
+ const proto=Uint8Array.prototype,old=Object.getOwnPropertyDescriptor(proto,'fill'),fill=proto.fill,fills=[];
+ let kernel;
+ try{
+  Object.defineProperty(proto,'fill',{configurable:true,writable:true,value:function(value,start,end){
+   if(this===fast.destination)fills.push([value,start,end]);
+   return fill.call(this,value,start,end);
+  }});
+  ({runNativeTextureSpriteKernel:kernel}=await import('../../web/petz/native-texture-sprite-pixels-kernel.js?count-grey-runs'));
+ }finally{if(old)Object.defineProperty(proto,'fill',old);else delete proto.fill;}
+ const src=fast.sprite.field8,table=fast.sprite.field18,d=new DataView(table.buffer,table.byteOffset,table.byteLength);
+ assert.equal(kernel(fast.views,fast.sprite,table,d,src,fast.destination,4,fast.stride,src.length,fast.stride,4),true);
+ assert.deepEqual(fast.destination,checked.destination);
+ assert.deepEqual(fills,Array.from({length:130},(_,run)=>[71,fast.stride+run*repeat*3+3,fast.stride+(run+1)*repeat*3]));
 });
 
 test('animated sprite bounds and paint reuse live descriptor and encoded byte views across frame selections',()=>{

@@ -89,7 +89,11 @@ export async function restoreNativePetFiles(entries,transaction,stage){
 }
 
 export const browserNativePetStorageLockName=name=>'petz-native-pet-storage:'+name;
-export async function openBrowserNativePetStorage({library,name='petz-native.pet-heads.v1'}={}){
+export async function openBrowserNativePetStorage({library,name='petz-native.pet-heads.v1',desktop=globalThis.__REFRAMED_DESKTOP_RESOURCES__===true}={}){
+ if(desktop){
+  const {openDesktopNativeSaveStore}=await import('./desktop-native-save-store.js');
+  return openDesktopNativeSaveStore({name,locatePet:location,validateName:filename,validateNewName:checkNewAdoptedFilename,validateBytes:inspectPetAppearance});
+ }
  if(!globalThis.indexedDB||typeof name!=='string'||!name)throw Error('Native pet storage requires IndexedDB and a database name.');
  const locks=globalThis.navigator?.locks,coordinated=typeof locks?.request==='function';
  const owned=!library;library??=await openBrowserFileLibrary({name:name+'.blobs'});let db;

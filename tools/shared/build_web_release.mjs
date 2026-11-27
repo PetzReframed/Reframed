@@ -11,7 +11,7 @@ const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const ENTRIES={app:'app.js',worker:'browser-native-application-worker.js',voiceWorker:'browser-voice-recognizer-worker.js',voiceWorklet:'browser-voice-capture-worklet.js',style:'style.css'};
 const COPIES=['native-wasm-kernels.wasm','native-wasm-kernels-scalar.wasm','style.css'];
 // Workers a module starts by URL (new URL('./name.js',import.meta.url)): built as entries of their own, not manifest entries.
-const WORKERS=['browser-picture-keep-worker.js','browser-ballz-pose-worker.js','browser-mod-archive-worker.js'];
+const WORKERS=['browser-rehome-network-worker.js','browser-picture-keep-worker.js','browser-ballz-pose-worker.js','browser-mod-archive-worker.js'];
 // The source is web/petz (Petz 5's own modules) and web/shared (those Oddballz uses too); a release is one flat folder of
 // their names. SHARED names the entries that live in web/shared.
 // A web root without those folders (a test's small one) holds every file at its top.

@@ -11,7 +11,7 @@ assert.equal(source.split('return Object.freeze({').length,2);
 // Keep actual backend/helper bodies and shader constants. Only supply a small
 // check sample and expose the existing closure variable to the test harness.
 const body=source.replace(/^import .*;\r?$/gm,'').replace(/^export /gm,'').replace('return Object.freeze({','inspectLoaded(()=>loaded);return Object.freeze({');
-const factory=inspectLoaded=>new Function('composeBrowserFrameMotion','composeBrowserFramePoses','browserGpuSoftwareRenderer','inspectLoaded','sample',`${body}\nbrowserFrameGpuSample=sample;return createBrowserFrameGpu;`)(composeBrowserFrameMotion,composeBrowserFramePoses,browserGpuSoftwareRenderer,inspectLoaded,sample);
+const factory=(inspectLoaded,motion=composeBrowserFrameMotion,poses=composeBrowserFramePoses)=>new Function('composeBrowserFrameMotion','composeBrowserFramePoses','browserGpuSoftwareRenderer','inspectLoaded','sample',`${body}\nbrowserFrameGpuSample=sample;return createBrowserFrameGpu;`)(motion,poses,browserGpuSoftwareRenderer,inspectLoaded,sample);
 function sample(){
  const base=Uint8ClampedArray.from([1,2,3,255,4,5,6,255,7,8,9,255,10,11,12,255]);
  const motion={patch:{x:0,y:0,width:2,height:2,owner:Uint16Array.of(1,0,0,0),layers:[{z:1,left:0,top:0,width:1,height:1,dx:1,dy:0,moving:true,mask:Uint8Array.of(1),color:Uint8Array.of(3,2,1),under:Uint8Array.of(6,5,4)}]},base};
@@ -52,6 +52,24 @@ function fixture(checks=0){
   }};
 }
 function released(f){assert.deepEqual(f.cache(),{motion:null,poses:null,at:null,poseAt:null},'terminal backend retains no frame payload or coordinate-table roots');assert.deepEqual(f.data,f.before,'caller arrays and metadata remain unchanged');}
+
+test('GPU startup and restoration each reuse a private CPU reference image for all three comparisons',()=>{
+ const outputs=[];
+ const observe=compositor=>(...args)=>{const output=compositor(...args);outputs.push(output);return output;};
+ const state=startup({}),gpu=factory(()=>{},observe(composeBrowserFrameMotion),observe(composeBrowserFramePoses))(fakeView(state));
+ try{
+  assert.equal(gpu.ready,true);
+  const canvas=state.canvases[0];
+  state.lost=true;canvas.listeners.webglcontextlost();
+  state.lost=false;startup(state);canvas.listeners.webglcontextrestored();
+  assert.equal(gpu.ready,true);
+  assert.equal(outputs.length,6);
+  assert.equal(new Set(outputs.slice(0,3)).size,1);
+  assert.equal(new Set(outputs.slice(3)).size,1);
+  assert.notEqual(outputs[0],outputs[3]);
+  assert.deepEqual([state.images.length,state.readbacks.length],[0,0]);
+ }finally{gpu.dispose();}
+});
 
 for(const failure of ['error','check'])test(`permanent ${failure} fallback releases all four loaded-cache roots`,()=>{
  const f=fixture(failure==='check'?3:0);f.load();const before=f.gpu.state();

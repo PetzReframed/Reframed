@@ -19,6 +19,10 @@ try {
   routes.deregister();
 }
 
-await runBrowserFileBackupCodecTests((name, run) => { test(name, run); }, (actual, expected) => {
-  assert.equal(JSON.stringify(actual), JSON.stringify(expected));
-}, assert.ok);
+const cases = new Map();
+await runBrowserFileBackupCodecTests((name, run) => {
+  assert.ok(!cases.has(name), `Duplicate backup check: ${name}`);
+  cases.set(name, run);
+}, assert.deepEqual, assert.ok);
+assert.equal(cases.size, 8, "Expected eight distinct backup codec checks");
+for (const [name, run] of cases) test(name, run);

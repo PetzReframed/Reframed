@@ -2,6 +2,8 @@ import {NATIVE_CURSOR_TABLES} from '../../web/petz/native-cursor-construction.js
 import {NATIVE_HART_TABLES} from '../../web/petz/native-hart-construction.js';
 import test from "node:test";
 import assert from "node:assert/strict";
+import {authoredChildBinding} from './admitted-breed-fixture.mjs';
+import {createNativeBreedStartupValues, NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
 import { createNativeAlpoIdAllocation } from "../../web/petz/native-alpo-id-allocation.js";
 import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
 
@@ -75,6 +77,34 @@ test("WORD rollover preserves low-sixteen-bit comparisons and signed return", ()
   const g = fixture([actor(32767)]);
   assert.equal(g.api.getUniqueId(32767), -32768);
 });
+test("footstep ID search bounds its occupancy storage and reads wrapped actor IDs in order", () => {
+  const start = 65520;
+  for (const [count, offset, expectedWords] of [[32, 0, []], [351, 0, [11]], [351, 500, []]]) {
+    const reads = [], sizes = [];
+    const actors = Array.from({ length: count }, (_, i) => {
+      const target = actor(0);
+      Object.defineProperty(target.execution, "field3694", { get() {
+        reads.push(i);
+        return (start + offset + count - 1 - i) & 65535;
+      } });
+      return target;
+    });
+    const f = fixture(actors), original = globalThis.Uint32Array;
+    let id;
+    try {
+      globalThis.Uint32Array = new Proxy(original, { construct(type, args) {
+        sizes.push(args[0]);
+        return Reflect.construct(type, args);
+      } });
+      id = f.api.getUniqueId(start);
+    } finally {
+      globalThis.Uint32Array = original;
+    }
+    assert.equal(id, ((start + (offset ? 0 : count)) << 16) >> 16);
+    assert.deepEqual(reads, actors.map((_, i) => i));
+    assert.deepEqual(sizes, expectedWords);
+  }
+});
 test("unknown actor virtuals require synchronous explicit screening", () => {
   const target = actor(100); target.execution.field0 = { address: 7 };
   const f = fixture([target]);
@@ -112,6 +142,31 @@ test("actor pointer snapshot is stable while actor IDs remain live", () => {
   };
   assert.equal(f.api.getUniqueId(100), 100);
 });
+test("footstep registry growth zeroes and copies saved pointers before live ID reads", () => {
+  const first = actor(0), second = actor(200), f = fixture([first]), writes = [];
+  f.world.isAlpoRegistryActorUnavailable = (_owner, target) => {
+    if (target === first) {
+      f.registry.actors.push(second);
+      f.registry.count = 2;
+    }
+    return false;
+  };
+  const allocate = f.world.allocateNativePetConstruction;
+  f.world.allocateNativePetConstruction = bytes => {
+    const array = allocate(bytes);
+    if (bytes !== 8) return array;
+    return new Proxy(array, { set(target, key, value) {
+      writes.push([key, value]);
+      return Reflect.set(target, key, value);
+    } });
+  };
+  Object.defineProperty(first.execution, "field3694", { get() {
+    second.execution.field3694 = 100;
+    return 101;
+  } });
+  assert.equal(f.api.getUniqueId(100), 102);
+  assert.deepEqual(writes, [["0", 0], ["0", first], ["1", 0], ["1", second]]);
+});
 test("reserved count is captured once but backing is reloaded for every pass", () => {
   const f = fixture([], [100]);
   let reads = 0;
@@ -145,11 +200,7 @@ test("exhausted WORD namespace reports the native nonterminating case explicitly
   assert.equal(f.events.some(([kind]) => kind === "free"), false);
 });
 
-test('canonical breed and Adoption/Door screening use live native unavailable bytes', {skip:!process.env.PETZ_GAME_DIR}, async()=>{
-  const {readFileSync}=await import('node:fs');
-  const {join}=await import('node:path');
-  const {createNativeBreedStartupValues}=await import('../../web/petz/native-breed-startup-values.js');
-  const binding=await createNativeBreedStartupValues({},readFileSync(join(process.env.PETZ_GAME_DIR,'Resource/Catz/Alley Cat.cat')),{});
+function checkBreedAndDoorScreening(binding){
   const targets=[actor(100),actor(101),actor(102)];
   targets[0].execution.field0=binding.vtable;targets[1].execution.field0={address:0x5b9e98};targets[2].execution.field0={address:0x5bad18};
   const f=fixture(targets);
@@ -158,6 +209,18 @@ test('canonical breed and Adoption/Door screening use live native unavailable by
   assert.equal(f.api.getUniqueId(100),100);
   targets[0].execution.field0={...binding.vtable};
   assert.throws(()=>f.api.getUniqueId(100),/isAlpoRegistryActorUnavailable/);
+}
+
+test('an admitted breed and Adoption/Door screening use live native unavailable bytes', async()=>{
+  const parent=NATIVE_BREED_STARTUP_EVIDENCE.find(row=>row.name==='Alley Cat.cat');
+  checkBreedAndDoorScreening(await authoredChildBinding(parent));
+});
+
+test('canonical breed and Adoption/Door screening use live native unavailable bytes', {skip:!process.env.PETZ_GAME_DIR}, async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {join}=await import('node:path');
+  const bytes=readFileSync(join(process.env.PETZ_GAME_DIR,'Resource/Catz/Alley Cat.cat'));
+  checkBreedAndDoorScreening(await createNativeBreedStartupValues({},bytes,{}));
 });
 
 

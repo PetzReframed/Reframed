@@ -17,6 +17,12 @@ const FILES={simd:'./native-wasm-kernels.wasm',scalar:'./native-wasm-kernels-sca
 // response type; otherwise the bytes are compiled from a copy of the response.
 // Node reads file: URLs directly.
 const displayRows=new WeakMap();
+const motionScratch=new WeakMap();
+export function nativeMotionScratch(adapter,reserve,u8,u16,mask){
+ const owned=motionScratch.get(adapter);
+ return !!owned&&reserve===owned.reserve&&u8===owned.bytes&&u16===owned.words&&
+  (mask??Object.getOwnPropertyDescriptor(adapter,'motionMask')?.value)===owned.mask;
+}
 // Delegated kernels keep each original row callback and receiver, including
 // wrappers which spread a real native adapter and replace its converter.
 export function nativeDisplayRows(adapter){
@@ -41,11 +47,14 @@ export async function createNativeWasmKernels({simd=true}={}){
  let k=null;
  for(const name of simd?['simd','scalar']:['scalar']){try{k=await instantiate(FILES[name]);simd=name==='simd';break;}catch{}}
  if(!k)return null;
- const memory=k.memory,base=k.scratchBase();let views=null;
+ const memory=k.memory,base=k.scratchBase(),motion={};let views=null;
  // Views over at least size bytes of scratch (grown in whole pages).
  function reserve(size){
   if(base+size>memory.buffer.byteLength)memory.grow(Math.ceil((base+size-memory.buffer.byteLength)/PAGE));
-  if(!views||views.u8.buffer!==memory.buffer){const b=memory.buffer;views={u8:new Uint8Array(b,base),clamped:new Uint8ClampedArray(b,base),u16:new Uint16Array(b,base)};}
+  if(!views||views.u8.buffer!==memory.buffer){
+   const b=memory.buffer;views={u8:new Uint8Array(b,base),clamped:new Uint8ClampedArray(b,base),u16:new Uint16Array(b,base)};
+   motion.bytes=views.u8;motion.words=views.u16;
+  }
   return views;
  }
  // Inspect the current memory before reserve(), which can detach borrowed views.
@@ -58,6 +67,7 @@ export async function createNativeWasmKernels({simd=true}={}){
   motionMask:(current,previous,mask,owner,n,z)=>k.motionMask(base+current,base+previous,base+mask,base+owner,n,z)};
  if(typeof k.bgrRowsToRgba==='function')displayRows.set(adapter,{single:adapter.bgrToRgba,
   rows:(src,dst,width,height,pitch)=>k.bgrRowsToRgba(base+src,base+dst,width,height,pitch)});
+ motion.reserve=reserve;motion.mask=adapter.motionMask;motionScratch.set(adapter,motion);
  return adapter;
 }
 // The shared kernels load in the background: a module worker that awaited them
@@ -67,5 +77,6 @@ export async function createNativeWasmKernels({simd=true}={}){
 export const nativeWasmKernels={ready:false,simd:false,reserve:null,bgrToRgba:null,motionMask:null};
 export const nativeWasmKernelsLoaded=createNativeWasmKernels().then(k=>{if(k){
  Object.assign(nativeWasmKernels,k);
+ motionScratch.set(nativeWasmKernels,motionScratch.get(k));
  const rows=displayRows.get(k);if(rows)displayRows.set(nativeWasmKernels,rows);
 }return k;});

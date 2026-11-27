@@ -1,13 +1,16 @@
 # syntax=docker/dockerfile:1
-FROM node:26-bookworm-slim AS web-build
+FROM node:26-bookworm-slim AS node-tools
 WORKDIR /build
+
+FROM node-tools AS web-build
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY wasm/ wasm/
-COPY web/ web/
+COPY web/petz/native-wasm-kernels.wasm web/petz/native-wasm-kernels-scalar.wasm web/petz/
 COPY tools/petz/verify-native-wasm.cjs tools/petz/
-COPY tools/shared/build_web_release.mjs tools/shared/http_brotli.mjs tools/shared/
 RUN npm run verify:wasm
+COPY web/ web/
+COPY tools/shared/build_web_release.mjs tools/shared/http_brotli.mjs tools/shared/
 ARG PETZ_BUILD_COMMIT
 RUN npm run build:web -- --out /build/web-release
 # Brotli comes from Node (Python has none): made and decoded back here, listed by the compression stage.
@@ -42,9 +45,11 @@ CMD ["python", "-m", "deploy.server", "--assets-dir", "/app/assets", "--web-rele
 
 # The server (Python) cannot decode brotli: Node decodes every prepared brotli file of the supplied context and
 # compares it with its raw file before the image may contain it.
-FROM web-build AS asset-brotli-check
-COPY --from=runtime_assets /http-compression/ /check/http-compression/
+FROM node-tools AS asset-brotli-check
+WORKDIR /check
+COPY tools/shared/http_brotli.mjs tools/shared/
 RUN --mount=type=bind,from=runtime_assets,source=/assets,target=/check/assets \
+    --mount=type=bind,from=runtime_assets,source=/http-compression,target=/check/http-compression \
     node tools/shared/http_brotli.mjs --root /check/assets/native-application --out /check/http-compression --verify \
     && node tools/shared/http_brotli.mjs --root /check/assets/help --out /check/http-compression/help --verify \
     && if [ -d /check/http-compression/oddballz ]; then node tools/shared/http_brotli.mjs --root /check/assets/oddballz/bundle --out /check/http-compression/oddballz --verify; fi \

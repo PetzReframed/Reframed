@@ -1,16 +1,37 @@
+import hashlib
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from server.petz import voice_engine
 from deploy.test_web_releases import make_image
+from deploy.web_releases import WebReleases
 from server.petz.runtime_assets import export_runtime_assets
 from tests.petz import test_runtime_assets
 from tools.shared.prepare_desktop import prepare_desktop
 
 
 class PrepareDesktopTests(unittest.TestCase):
+    def setUp(self):
+        # Bootstrap bytes are authored here so this runs in the asset-free CI checkout.
+        fixture_voice = Path(self.enterContext(TemporaryDirectory()))
+        sources = []
+        for path, size, digest in voice_engine.VOICE_ENGINE_FILES:
+            if not path.startswith('vosk/model/'):
+                target = fixture_voice / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(path.encode())
+                size, digest = target.stat().st_size, hashlib.sha256(path.encode()).hexdigest()
+            sources.append((path, size, digest))
+        for path in [*voice_engine.kept_licence_files(), 'notices/moonshine-LICENSE.txt', 'notices/moonshine-third-party.txt']:
+            target = fixture_voice / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text('Fixture license', encoding='utf-8')
+        self.enterContext(patch.object(voice_engine, 'VOICE_ROOT', fixture_voice))
+        self.enterContext(patch.object(voice_engine, 'VOICE_ENGINE_FILES', sources))
+
     def test_petz_routes_serve_the_release_and_verified_native_assets(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)
@@ -18,7 +39,8 @@ class PrepareDesktopTests(unittest.TestCase):
             manifest = test_runtime_assets.RuntimeAssetsTests().fixture(root / 'source')
             export_runtime_assets(root / 'source', root / 'assets')
             out = root / 'payload'
-            with patch.dict('os.environ', {'PETZ_FPS': 'invalid'}):
+            with patch.dict('os.environ', {'PETZ_FPS': 'invalid', 'PETZ_REHOMING_ENABLED': 'false'}), \
+                    patch('socket.socket.connect', side_effect=AssertionError('desktop preparation must be offline')):
                 prepare_desktop('petz', root / 'web', out, assets=root / 'assets')
             release = out / 'releases' / build
             self.assertEqual((release / 'app.js').read_bytes(), files['app.js'])
@@ -30,11 +52,32 @@ class PrepareDesktopTests(unittest.TestCase):
             for row in [manifest['strings'], *manifest['entries'], *manifest['bytes']['parts'], manifest['scenes'][0]['packet']]:
                 self.assertEqual((native / row['file']).stat().st_size, sizes['files'][row['file']])
             self.assertEqual(json.loads((out / 'api/native-help').read_bytes()), {'help': 'fixture'})
-            self.assertEqual(json.loads((out / 'api/runtime-config').read_bytes())['buildId'], build)
+            config = json.loads((out / 'api/runtime-config').read_bytes())
+            self.assertEqual(config['buildId'], build)
+            self.assertTrue(config['desktopStorage'])
+            self.assertEqual(config['rehoming'], {'enabled': True, 'maxPetBytes': 262144,
+                                                  'visitSeconds': 60, 'nameFilter': True})
+            self.assertFalse((out / 'api/rehoming').exists(), 'listings are served live by the desktop application')
+            packages = json.loads((out / 'voice-packages.json').read_bytes())['engines']
+            self.assertEqual(set(packages), {'vosk', 'moonshine'})
+            self.assertFalse((out / 'voice').exists())
+            for engine, rows in packages.items():
+                self.assertTrue(json.loads((out / 'api/voice-engine').read_bytes())['engines'][engine]['available'])
+                for row in rows:
+                    if 'bundled' in row:
+                        self.assertEqual((out / row['bundled']).stat().st_size, row['size'])
+                    else:
+                        self.assertTrue(row['url'].startswith('https://'))
+                        self.assertEqual(len(row['sha256']), 64)
+            self.assertTrue((out / 'notices/voice/notices/moonshine-LICENSE.txt').is_file())
             self.assertFalse((out / 'source').exists())
             self.assertFalse((out / 'oddballz').exists())
             with self.assertRaisesRegex(ValueError, 'empty directory'):
                 prepare_desktop('petz', root / 'web', out, assets=root / 'assets')
+            combined = root / 'both'
+            with self.assertRaisesRegex(ValueError, 'no Oddballz bundle'):
+                prepare_desktop('both', root / 'web', combined, assets=root / 'assets')
+            self.assertFalse(combined.exists())
 
     def test_oddballz_from_combined_runtime_omits_the_petz_game(self):
         with TemporaryDirectory() as temp:
@@ -51,4 +94,27 @@ class PrepareDesktopTests(unittest.TestCase):
             self.assertTrue((out / 'oddballz/index.html').is_file())
             self.assertTrue((out / 'api/oddballz/bundle/manifest.json').is_file())
             self.assertFalse((out / 'api/native-application').exists())
+            self.assertNotIn('rehoming', json.loads((out / 'api/runtime-config').read_bytes()))
+            self.assertFalse((out / 'api/rehoming').exists())
             self.assertFalse((out / 'releases' / build / 'app.js').exists())
+            bundle = root / 'assets/oddballz/bundle'
+            standalone = root / 'standalone'
+            prepare_desktop('oddballz', root / 'web', standalone, oddballz_bundle=bundle)
+            def contents(folder):
+                return {p.relative_to(folder): p.read_bytes() for p in folder.rglob('*') if p.is_file()}
+            self.assertEqual(contents(standalone), contents(out))
+            combined = root / 'both'
+            with patch('tools.shared.prepare_desktop.WebReleases', wraps=WebReleases) as validation:
+                prepare_desktop('both', root / 'web', combined, assets=root / 'assets')
+            validation.assert_called_once_with(root / 'web')
+            petz = root / 'petz'
+            prepare_desktop('petz', root / 'web', petz, assets=root / 'assets')
+            self.assertEqual(contents(combined / 'petz'), contents(petz))
+            self.assertEqual(contents(combined / 'oddballz'), contents(standalone))
+            blob = next(bundle.glob('*.bin'))
+            damaged = bytearray(blob.read_bytes())
+            damaged[0] ^= 1
+            blob.write_bytes(damaged)
+            with self.assertRaisesRegex(ValueError, 'integrity mismatch'):
+                prepare_desktop('oddballz', root / 'web', root / 'invalid', oddballz_bundle=bundle)
+            self.assertFalse((root / 'invalid').exists())

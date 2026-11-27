@@ -102,6 +102,18 @@ function canvasView(view={}){
  const create=view.document?.createElement;return Object.assign(view,{Blob,createImageBitmap:decode,document:{...view.document,createElement:tag=>tag==='canvas'?canvas():create(tag)}});
 }
 
+test('aligned PNG and JPEG XL frame pictures reuse their converted BMP without a canvas round trip',async()=>{
+ for(const width of [4,8]){
+  const plain=encode(width,3,opaque),source=png(width,3,plain.rgba),bmp=browserPngToBmp(source);
+  const reference=await normalizeBrowserPicture(new File([bmp],'given.bmp'),canvasView(),i18n);
+  const noCanvas={createImageBitmap(){assert.fail('aligned converted image decoded again');}};
+  for(const [bytes,name] of [[source,'given.png'],[plain.jxl,'given.jxl']]){
+   const result=await normalizeBrowserPicture(new File([bytes],name),noCanvas,i18n,keeper);
+   assert.deepEqual(result,reference);
+  }
+ }
+});
+
 test('Select a Picture and Add pictures...: a JPEG XL file is normalized exactly as the same picture as PNG or BMP',async()=>{
  const view=canvasView(),plain=encode(6,4,opaque),as=(bytes,name)=>new File([bytes],name);
  const fromJxl=await normalizeBrowserPicture(as(plain.jxl,'beach.jxl'),view,i18n,keeper),fromPng=await normalizeBrowserPicture(as(png(6,4,plain.rgba),'beach.png'),view,i18n),fromBmp=await normalizeBrowserPicture(as(browserPngToBmp(png(6,4,plain.rgba)),'beach.bmp'),view,i18n);

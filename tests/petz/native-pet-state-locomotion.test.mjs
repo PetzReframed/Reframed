@@ -6,8 +6,8 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 import {createNativePetStateLocomotion} from '../../web/petz/native-pet-state-locomotion.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
-import {existsSync} from 'node:fs';
-import {GAME,originalGetSpeed,familyToyRoots,familyToyRows} from './native-family-toy-get-speed.js';
+
+import {expectedToySpeed,familyToyRoots,familyToyRows} from './native-family-toy-get-speed.js';
 
 test('Cat Dancer locomotion GetDrawRect returns live original member bounds and rejects an unverified module',()=>{
  const f=fixture(),row=familyToyRows.find(row=>row.container==='Toyz/Yellow Cat Dancer.toy'),table=familyToyRoots(row).find(table=>table.rva===0x38a8);
@@ -21,14 +21,14 @@ test('Cat Dancer locomotion GetDrawRect returns live original member bounds and 
 
 test('canonical Family toys expose their stored binary64 speed to locomotion',()=>{
  const f=fixture(),bytes=f.heap.bytes(f.actor,0x3bd0,8),data=new DataView(bytes.buffer,bytes.byteOffset,8);let checked=0;
- for(const row of familyToyRows)for(const table of familyToyRoots(row)){const original=originalGetSpeed(row,table.rva);if(original!==null&&original!=='inherited')continue;checked++;for(const speed of [-25.5,-0,0,50,Infinity,NaN]){data.setFloat64(0,speed,true);assert.ok(Object.is(f.api.invoke(f.actor,table,0x27c),speed),`${row.container} 0x${table.rva.toString(16)}`);}assert.throws(()=>f.api.invoke(f.actor,{...table},0x27c),/invokeUnknownNativePetLocomotionVirtual/);}
+ for(const row of familyToyRows)for(const table of familyToyRoots(row)){if(expectedToySpeed(row,table.rva)!=='inherited')continue;checked++;for(const speed of [-25.5,-0,0,50,Infinity,NaN]){data.setFloat64(0,speed,true);assert.ok(Object.is(f.api.invoke(f.actor,table,0x27c),speed),`${row.container} 0x${table.rva.toString(16)}`);}assert.throws(()=>f.api.invoke(f.actor,{...table},0x27c),/invokeUnknownNativePetLocomotionVirtual/);}
  assert.ok(checked>=familyToyRows.length);
 });
 
 test('Family toys with their own module GetSpeed answer its constant to locomotion, not the stored speed',()=>{
  const f=fixture(),bytes=f.heap.bytes(f.actor,0x3bd0,8),data=new DataView(bytes.buffer,bytes.byteOffset,8),own=[];
- for(const row of familyToyRows)for(const table of familyToyRoots(row)){const original=originalGetSpeed(row,table.rva);if(original===null||original==='inherited')continue;own.push([row.container,table.rva,original]);for(const speed of [-25.5,0,50,NaN]){data.setFloat64(0,speed,true);assert.equal(f.api.invoke(f.actor,table,0x27c),original,`${row.container} 0x${table.rva.toString(16)}`);}}
- if(existsSync(`${GAME}/Resource/Toyz/Surprise.toy`))assert.deepEqual(own,[['Toyz/Flowers.toy',0x5580,1],['Toyz/Red Toy Car.toy',0x54f8,10],['Toyz/Surprise.toy',0x4598,1]]); //Sprite_BFly 100012b0, Red Toy Car 100012a0, Sprite_Bubl 10001230
+ for(const row of familyToyRows)for(const table of familyToyRoots(row)){const original=expectedToySpeed(row,table.rva);if(original==='inherited')continue;own.push([row.container,table.rva,original]);for(const speed of [-25.5,0,50,NaN]){data.setFloat64(0,speed,true);assert.equal(f.api.invoke(f.actor,table,0x27c),original,`${row.container} 0x${table.rva.toString(16)}`);}}
+ assert.deepEqual(own,[['Toyz/Flowers.toy',0x5580,1],['Toyz/Red Toy Car.toy',0x54f8,10],['Toyz/Surprise.toy',0x4598,1]]); //Sprite_BFly 100012b0, Red Toy Car 100012a0, Sprite_Bubl 10001230
 });
 
 test('completed follow-up choice preserves the table captured before the breed getter',()=>{

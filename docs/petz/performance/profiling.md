@@ -476,10 +476,13 @@ Case draw (see [row composition](update-cost-case.md#row-composition)).
 
 ### Closures built on every Mouse update
 
-What [the Mouse update](update-cost-pets-and-dispatch.md#the-idle-mouses-update) builds again on every call and
-could keep (closures only, a few microseconds each): the pet update environment for its Alpo update, the frame
-point virtuals, the biorhythm update (four times), the state machine, and in the idle state a Proxy and an
-adjective predicate factory that are used once in 101 updates.
+The [Mouse update](update-cost-pets-and-dispatch.md#the-idle-mouses-update) now constructs one biorhythm
+service for its four consecutive trait calls, down from four. Each call still reloads the live trait
+storage and captured virtual table. Idle ticks build the candidate-query proxy and adjective
+predicate only when the counter exceeds 100. The fixture follows 101 ticks from counter zero without
+allocating the proxy, then observes one query adapter on the following tick. The Alpo update
+environment, frame-point virtuals and state machine still construct their own services. The earlier
+profile estimated a few microseconds per factory. There is no new whole-update timing.
 
 ## Measurements on a quiet machine
 

@@ -52,6 +52,23 @@ import { nativeAngleTrig, rotateRawOffset } from "./texture-orientation.js";
 // order, with the receiver's ball count and scratch frame read once. Any
 // failed validation runs the checked code, which fails exactly as before.
 const scratchViews = new WeakMap();
+// A synchronous composition takes exclusive ownership until its last size read.
+// A callback can enter a second composition while the outer table is in use.
+let spareSizeDeltas = null;
+const pointViewPrototype = DataView.prototype;
+const pointBuffer = Object.getOwnPropertyDescriptor(pointViewPrototype, "buffer").get;
+const pointLength = Object.getOwnPropertyDescriptor(pointViewPrototype, "byteLength").get;
+const bufferResizable = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, "resizable")?.get;
+const bufferLength = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, "byteLength").get;
+const readShort = pointViewPrototype.getInt16, writeShort = pointViewPrototype.setInt16, readByte = pointViewPrototype.getInt8;
+const readPair = pointViewPrototype.getInt32, writePair = pointViewPrototype.setInt32;
+function privatePointView(view, required) {
+  if (!ArrayBuffer.isView(view) || Object.getPrototypeOf(view) !== pointViewPrototype ||
+      Object.hasOwn(view, "getInt16") || Object.hasOwn(view, "setInt16") || Object.hasOwn(view, "getInt8")) return false;
+  const buffer = pointBuffer.call(view);
+  return buffer instanceof ArrayBuffer && !(bufferResizable && bufferResizable.call(buffer)) &&
+    bufferLength.call(buffer) > 0 && pointLength.call(view) >= required;
+}
 // The raw difference loop rotates on scalars: rotateRawOffset's arithmetic on the
 // same table values (nativeAngleTrig of each angle -128..128, which the
 // primitive's own table holds). Its argument checks always pass there: the
@@ -204,18 +221,24 @@ export function createNativeRawFrameComposition(actor, world) {
   }
   function generateDiffFrame(nodeKey, baseFrame, fromFrame, toFrame, flag) {
     const node = receiver(nodeKey);
-    const sizes = new Int32Array(512), baseSizes = new Map(), diffSizes = new Map();
+    let baseSizes, diffSizes, firstChanged = 512, lastChanged = -1;
     const from = object(call("acquireRawFrame", nodeKey, integer(fromFrame, "from frame")), "from frame");
     const to = object(call("acquireRawFrame", nodeKey, integer(toFrame, "to frame")), "to frame");
     copyBase(node, baseFrame);
     count(node);
     const baseCount = trailerCount(baseFrame), fromCount = trailerCount(from), toCount = trailerCount(to);
+    let sizes = null;
+    if (baseCount > 0 || fromCount > 0 || toCount > 0) {
+      sizes = spareSizeDeltas ?? new Int32Array(512);
+      spareSizeDeltas = null;
+    }
     const baseChanges = baseCount > 0 ? baseFrame.sizeChanges : null;
     for (const [raw, length, sign] of [[from, fromCount, -1], [to, toCount, 1]]) {
       const changes = length > 0 ? raw.sizeChanges : null;
       for (let i = 0; i < length; i++) {
         const change = object(item(changes, i, "sizeChanges"), "size change");
         const ball = index(i16(change.ball));
+        firstChanged = Math.min(firstChanged, ball); lastChanged = Math.max(lastChanged, ball);
         sizes[ball] = (sizes[ball] + sign * i16(change.delta)) | 0;
       }
     }
@@ -223,18 +246,20 @@ export function createNativeRawFrameComposition(actor, world) {
     if (gate(values)) {
       for (const field of ["field884", "field888"]) {
         const ball = index(values[field]);
-        sizes[ball] = Math.max(0, sizes[ball]);
+        if (sizes) sizes[ball] = Math.max(0, sizes[ball]);
       }
       const first = index(values.field884), second = index(values.field888);
-      diffSizes.set(first, sizes[first]); diffSizes.set(second, sizes[second]);
+      diffSizes = new Map(); baseSizes = new Map();
+      diffSizes.set(first, sizes ? sizes[first] : 0); diffSizes.set(second, sizes ? sizes[second] : 0);
       baseSizes.set(first, 0); baseSizes.set(second, 0);
     }
     for (let i = 0; i < baseCount; i++) {
       const change = object(item(baseChanges, i, "base sizeChanges"), "base size change");
       const ball = index(i16(change.ball));
+      firstChanged = Math.min(firstChanged, ball); lastChanged = Math.max(lastChanged, ball);
       if (integer(item(definition(node).field74, ball, "field74"), "ball type") === 16) {
         const amount = Math.max(0, i16(change.delta));
-        baseSizes.set(ball, amount);
+        (baseSizes ??= new Map()).set(ball, amount);
         sizes[ball] = Math.max(amount, sizes[ball]);
       } else {
         sizes[ball] = (sizes[ball] + i16(change.delta)) | 0;
@@ -243,12 +268,25 @@ export function createNativeRawFrameComposition(actor, world) {
     const raw = rawDifference(node, from, to);
     if (raw) {
       const { balls, source, target, output } = raw;
+      const required = 14 + balls * 10;
+      const packed = Object.getOwnPropertyDescriptor(pointViewPrototype, "getInt16")?.value === readShort &&
+        Object.getOwnPropertyDescriptor(pointViewPrototype, "setInt16")?.value === writeShort &&
+        Object.getOwnPropertyDescriptor(pointViewPrototype, "getInt8")?.value === readByte && privatePointView(source, required) &&
+        privatePointView(target, required) && privatePointView(output, required);
       for (let ball = 0; ball < balls; ball++) {
         const at = 14 + ball * 10;
-        const fx = source.getInt16(at, true), tx = target.getInt16(at, true);
-        const ty = target.getInt16(at + 2, true), tz = target.getInt16(at + 4, true);
-        const fy = source.getInt16(at + 2, true), fz = source.getInt16(at + 4, true);
-        let x = tx - fx, y = ty - fy, z = tz - fz;
+        let x, y, z;
+        if (packed) {
+          const fromXY = readPair.call(source, at, true), toXY = readPair.call(target, at, true);
+          x = (toXY << 16 >> 16) - (fromXY << 16 >> 16);
+          y = (toXY >> 16) - (fromXY >> 16);
+          z = target.getInt16(at + 4, true) - source.getInt16(at + 4, true);
+        } else {
+          const fx = source.getInt16(at, true), tx = target.getInt16(at, true);
+          const ty = target.getInt16(at + 2, true), tz = target.getInt16(at + 4, true);
+          const fy = source.getInt16(at + 2, true), fz = source.getInt16(at + 4, true);
+          x = tx - fx; y = ty - fy; z = tz - fz;
+        }
         if (x !== 0 || y !== 0 || z !== 0) {
           if (!flag) {
             // rotateRawOffset([x, y, z], [byte 6, byte 7, byte 8]): XZ by 7, XY by 8, YZ by 6.
@@ -258,8 +296,13 @@ export function createNativeRawFrameComposition(actor, world) {
             if (r2 !== 0) { c = COS[r2 + 128]; s = SIN[r2 + 128]; t = (c * x + s * y) >> 8; y = (c * y - s * x) >> 8; x = t; }
             if (r0 !== 0) { c = COS[r0 + 128]; s = SIN[r0 + 128]; t = (c * y + s * z) >> 8; z = (c * z - s * y) >> 8; y = t; }
           }
-          output.setInt16(at, short(output.getInt16(at, true) + x), true);
-          output.setInt16(at + 2, short(output.getInt16(at + 2, true) + y), true);
+          if (packed) {
+            const xy = readPair.call(output, at, true);
+            writePair.call(output, at, (((xy >> 16) + y) << 16) | ((xy + x) & 65535), true);
+          } else {
+            output.setInt16(at, short(output.getInt16(at, true) + x), true);
+            output.setInt16(at + 2, short(output.getInt16(at + 2, true) + y), true);
+          }
           output.setInt16(at + 4, short(output.getInt16(at + 4, true) + z), true);
         }
       }
@@ -274,7 +317,11 @@ export function createNativeRawFrameComposition(actor, world) {
       }
     }
     values = definition(node);
-    if (gate(values) && (sizes[index(values.field884)] > 0 || sizes[index(values.field888)] > 0)) {
+    function specialSize(ball) {
+      const i = index(ball);
+      return sizes ? sizes[i] : 0;
+    }
+    if (gate(values) && (specialSize(values.field884) > 0 || specialSize(values.field888) > 0)) {
       const pivot = index(values.field880);
       let ball = index(values.field884);
       while (true) {
@@ -288,7 +335,7 @@ export function createNativeRawFrameComposition(actor, world) {
         const tz = coordinate(to, ball, 2), fz = coordinate(from, pivot, 2);
         let delta = [tx - fx, ty - fy, tz - fz];
         if (!flag) delta = rotate(node, pivot, delta);
-        if (!baseSizes.has(ball) || !diffSizes.has(ball)) fail("cannot read uninitialized special size locals");
+        if (!baseSizes?.has(ball) || !diffSizes?.has(ball)) fail("cannot read uninitialized special size locals");
         const diff = diffSizes.get(ball), total = (baseSizes.get(ball) + diff) | 0;
         if (total > 0) {
           const weight = Math.trunc(Math.imul(diff, 100) / total) | 0;
@@ -311,8 +358,11 @@ export function createNativeRawFrameComposition(actor, world) {
     // The loop below writes only the scratch frame's size changes.
     const stable = outputRaw !== null && canonical(node) && disjoint(outputRaw.bytes, node);
     let outputCount = 0;
-    for (let ball = 0; ball < (stable ? balls : count(node)); ball++) {
-      if (sizes[ball] !== 0) {
+    // Untouched trailer indices are zero. Only a live count accessor requires
+    // the full loop and its original observations.
+    const end = Math.min(balls, lastChanged + 1);
+    for (let ball = stable ? firstChanged : 0; ball < (stable ? end : count(node)); ball++) {
+      if (sizes && sizes[ball] !== 0) {
         const changes = output.sizeChanges;
         if (!Array.isArray(changes)) fail("requires scratch sizeChanges storage");
         const change = changes[outputCount] ?? (changes[outputCount] = {});
@@ -320,6 +370,12 @@ export function createNativeRawFrameComposition(actor, world) {
         change.delta = short(sizes[ball]);
         outputCount++;
       }
+    }
+    if (sizes) {
+      // The special-ball clamp leaves untouched zero cells at zero. Only
+      // trailer indices can have acquired a nonzero delta.
+      sizes.fill(0, firstChanged, lastChanged + 1);
+      spareSizeDeltas = sizes;
     }
     count(node);
     scratch(node).sizeChangeCount = short(outputCount);
@@ -352,19 +408,34 @@ export function createNativeRawFrameComposition(actor, world) {
     if (raw) {
       const { balls, source, target, output } = raw;
       const cos = COS[angle + 128], sin = SIN[angle + 128];
+      const required = 14 + balls * 10;
+      const packed = Object.getOwnPropertyDescriptor(pointViewPrototype, "getInt16")?.value === readShort &&
+        Object.getOwnPropertyDescriptor(pointViewPrototype, "setInt16")?.value === writeShort &&
+        privatePointView(source, required) && privatePointView(target, required) && privatePointView(output, required);
       for (let ball = 0; ball < balls; ball++) {
         const at = 14 + ball * 10;
-        let x = target.getInt16(at, true), y = target.getInt16(at + 2, true), z = target.getInt16(at + 4, true);
-        const firstX = source.getInt16(at, true), firstY = source.getInt16(at + 2, true), firstZ = source.getInt16(at + 4, true);
+        let x, y, z, firstX, firstY, firstZ;
+        if (packed) {
+          const xy = readPair.call(target, at, true);
+          x = xy << 16 >> 16; y = xy >> 16; z = target.getInt16(at + 4, true);
+          const firstXY = readPair.call(source, at, true);
+          firstX = firstXY << 16 >> 16; firstY = firstXY >> 16; firstZ = source.getInt16(at + 4, true);
+        } else {
+          x = target.getInt16(at, true); y = target.getInt16(at + 2, true); z = target.getInt16(at + 4, true);
+          firstX = source.getInt16(at, true); firstY = source.getInt16(at + 2, true); firstZ = source.getInt16(at + 4, true);
+        }
         if (angle !== 0) {
           const rotatedZ = short((Math.imul(cos, z) - Math.imul(sin, x)) >> 8);
           x = short((Math.imul(sin, z) + Math.imul(cos, x)) >> 8);
           z = rotatedZ;
         }
         const sumX = (Math.imul((x + xOffset) | 0, otherWeight) + Math.imul(firstX, weight)) | 0;
-        output.setInt16(at, short(Math.trunc(sumX / 100)), true);
+        const outX = short(Math.trunc(sumX / 100));
+        if (!packed) output.setInt16(at, outX, true);
         const sumY = (Math.imul((y + yOffset) | 0, otherWeight) + Math.imul(firstY, weight)) | 0;
-        output.setInt16(at + 2, short(Math.trunc(sumY / 100)), true);
+        const outY = short(Math.trunc(sumY / 100));
+        if (packed) writePair.call(output, at, (outY << 16) | (outX & 65535), true);
+        else output.setInt16(at + 2, outY, true);
         const sumZ = (Math.imul((z + zOffset) | 0, otherWeight) + Math.imul(firstZ, weight)) | 0;
         output.setInt16(at + 4, short(Math.trunc(sumZ / 100)), true);
       }

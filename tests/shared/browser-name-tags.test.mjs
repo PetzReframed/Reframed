@@ -55,6 +55,9 @@ test('tags that would cover each other are stacked: the lowest keeps its place a
  // The lower of two keeps its place whichever came first.
  assert.deepEqual(place([{name:'Bo',x:100,y:70},{name:'Bo',x:100,y:80}]).map(tag=>tag.top),[45,61]);
  assert.deepEqual(place([{name:'Bo',x:100,y:80},{name:'Bo',x:100,y:70}]).map(tag=>tag.top),[61,45]);
+ // A lower pet arriving after two level pets keeps its anchor; the two tied names keep their order.
+ const rising=place([{name:'A',x:100,y:60},{name:'B',x:100,y:60},{name:'C',x:100,y:70}]);
+ assert.deepEqual(rising.map(tag=>[tag.name,tag.top]),[['A',35],['B',19],['C',51]]);
  // No tag leaves the picture: at the top edge a stack ends.
  const crowded=place([{name:'Bo',x:100,y:30},{name:'Bo',x:100,y:30},{name:'Bo',x:100,y:30}]);
  assert.deepEqual(crowded.map(tag=>tag.top),[11,0,0]);
@@ -130,6 +133,25 @@ test('the canvas is drawn again only when a tag, the game\'s place or its size c
  f.layer.draw([{name:'Bo',x:1,y:1}]);assert.equal(f.made.length,2,'a new canvas after remove');
 });
 
+test('odd-width names repaint at the same subpixel boundary as their centered text',()=>{
+ const f=page(),tag={name:'Bo',x:99.9,y:50};
+ f.layer.draw([tag]);
+ tag.x=100;f.layer.draw([tag]);
+ tag.x=100.2;f.layer.draw([tag]);
+ const positions=f.layer.canvas.context.calls.filter(call=>call[0]==='fill').map(call=>call[2]);
+ assert.deepEqual(positions,[283,284]);
+});
+
+test('moving names repaint their pixels without rewriting unchanged overlay placement',()=>{
+ const f=page(),tag={name:'Bo',x:100,y:50};f.layer.draw([tag]);
+ const canvas=f.layer.canvas,styles=[];
+ canvas.style=new Proxy(canvas.style,{set(target,key,value){styles.push(key);target[key]=value;return true;}});
+ for(let i=0;i<60;i++){tag.x++;f.layer.draw([tag]);}
+ assert.deepEqual(styles,[]);
+ assert.equal(canvas.context.calls.filter(call=>call[0]==='fill').length,61);
+ f.target.offsetLeft++;f.layer.draw([tag]);
+ assert.deepEqual(styles,['left','top','width','height']);assert.equal(canvas.style.left,'11px');
+});
 test('a host that is not the game canvas\'s parent holds the canvas at the game canvas\'s place from its own corner',()=>{
  const f=page({inside:false});f.layer.draw([{name:'Bo',x:100,y:50}]);
  const canvas=f.made[0];

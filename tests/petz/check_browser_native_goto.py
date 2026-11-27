@@ -4,7 +4,7 @@ PETZ_SKIP_PREGAME starts the page in the Adoption Center. The check presses
 the Adoption Center's Go To button (Sprite_Adpt 4dd770 -> Oberon::PickArea
 4cec20), requires the original Go To popup (menu 122 rebuilt by 408db0, row
 states from 409a20, presented through 405b70's TrackPopupMenu) with the
-current scene and the Desktop row (a port limitation) disabled and the world
+current scene disabled and Desktop omitted and the world
 update held by Shell +554, and chooses
 Family Room (WM_COMMAND 0x2b5c+n -> 4046b0 -> SetAreaByMenuText 409900 ->
 4ceb10). In the Family Room it presses the Case's Go To button (Sprite_Case
@@ -94,7 +94,7 @@ def published_scenes():
 def expected_goto_rows(scenes, height):
     """The presented rows: [Adoption Center] + home group + travel group + the fixed rows."""
     homes, travels = expected_goto_groups(scenes, height)
-    return homes + travels + [['Editor', '11003'], ['Custom Scenes', None], ['Desktop', '11019'], ['www.petz.com', '11020'], ['Petz Publisher', '11022'], ['Exit', '11021']]
+    return homes + travels + [['Editor', '11003'], ['Custom Scenes', None], ['www.petz.com', '11020'], ['Petz Publisher', '11022'], ['Exit', '11021']]
 
 
 def expected_goto_groups(scenes, height):
@@ -363,14 +363,14 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
         # Editor are drawn as one line, so no group between separators is empty.
         assert groups[2][0] == 'Editor' and all(groups), groups
         assert first[0]['disabled'] and not first[1]['disabled'], first
-        # Port limitation: Desktop mode is not available in the browser port, so its row stays disabled.
-        assert [r['disabled'] for r in first if r['text'] == 'Desktop'] == [True], first
+        # Desktop requires a supported native shell.
+        assert [r['disabled'] for r in first if r['text'] == 'Desktop'] == [], first
         assert out['toFamilyRoom']['shell554WhileOpen'] == 1 and out['toFamilyRoom']['shell554After'] == 0, out
         out['toAdoptionCenter'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Adoption Center')
         back = out['toAdoptionCenter']['rows']
         assert [r['text'] for r in back] == [r['text'] for r in first], back
         assert [r['disabled'] for r in back if r['text'] == 'Family Room'] == [True] and not back[0]['disabled'], back
-        assert [r['disabled'] for r in back if r['text'] == 'Desktop'] == [True], back
+        assert [r['disabled'] for r in back if r['text'] == 'Desktop'] == [], back
         # With no adopted pets, a Case slot button goes to the Adoption Center (4e17a0 -> 4ceb10).
         out['toFamilyRoomAgain'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
         assert native(page, "R=>R.owners.world.global66aa04") == 0

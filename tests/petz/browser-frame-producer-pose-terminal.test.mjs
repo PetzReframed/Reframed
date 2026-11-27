@@ -7,13 +7,14 @@ import {browserFramePhaseRate} from '../../web/shared/browser-game-speed.js';
 import {createBrowserBallzPoseFrames,ballzPoseStepArea} from '../../web/petz/browser-ballz-pose-frames.js';
 import {createBrowserBallzPoseSource} from '../../web/petz/browser-ballz-pose-source.js';
 
-const source=readFileSync(new URL('../../web/petz/browser-frame-producer.js',import.meta.url),'utf8'),start=source.indexOf('export function createBrowserFrameProducer');
-assert.ok(start>=0);
+const source=readFileSync(new URL('../../web/petz/browser-frame-producer.js',import.meta.url),'utf8');
 // Observe the real private owner slot and its maps; sent() below delegates
 // unchanged while counting completions. No GC, native drawing, timers or
 // production diagnostics are required.
-const body=source.slice(start).replace('export function','function').replace('function createRemote(owners){','function createRemote(owners){observeRemoteOwner({source:()=>source,get held(){return held;},get fruitless(){return fruitless;}});');
-const factory=(observeRemoteOwner,makeSource=createBrowserBallzPoseSource)=>new Function('createBrowserFrameMotionCapture','browserFramePhases','browserFramePhaseRate','createBrowserBallzPoseFrames','ballzPoseStepArea','createBrowserBallzPoseSource','observeRemoteOwner',`return (${body});`)(createBrowserFrameMotionCapture,browserFramePhases,browserFramePhaseRate,createBrowserBallzPoseFrames,ballzPoseStepArea,makeSource,observeRemoteOwner);
+const body=source.replace(/^(?:import |export \{).*$/gm,'')
+ .replace('export function createBrowserFrameProducer','return function createBrowserFrameProducer')
+ .replace('function createRemote(owners){','function createRemote(owners){observeRemoteOwner({source:()=>source,get held(){return held;},get fruitless(){return fruitless;}});');
+const factory=(observeRemoteOwner,makeSource=createBrowserBallzPoseSource)=>new Function('createBrowserFrameMotionCapture','browserFramePhases','browserFramePhaseRate','createBrowserBallzPoseFrames','ballzPoseStepArea','createBrowserBallzPoseSource','observeRemoteOwner',body)(createBrowserFrameMotionCapture,browserFramePhases,browserFramePhaseRate,createBrowserBallzPoseFrames,ballzPoseStepArea,makeSource,observeRemoteOwner);
 
 function port(){
  const listeners=new Map(),posted=[],transfers=[];let failPost=false;

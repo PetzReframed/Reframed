@@ -34,6 +34,16 @@ test('a raised total or number of files lets in what the defaults refuse',async(
  store=await openBrowserLocalFilesStore({indexedDB:seeded(1000,1),configuration:{localFilesMaxFiles:1200}});assert.equal((await add(store)).name,'Sunset.bmp');assert.equal((await store.list()).length,1001);store.close();
 });
 
+test('desktop Local Files accepts another import beyond the browser count and size budgets',async()=>{
+ const model=memoryIndexedDB();
+ for(let i=0;i<1001;i++){
+  const name='File '+i+'.wav',key=localFileKey('songz',name);
+  model.data.files.set(key,{key,folder:'songz',name,id:'0'.repeat(64),size:32*MiB,stat});
+ }
+ const store=await openBrowserLocalFilesStore({indexedDB:model.indexedDB,configuration:{desktopStorage:true}});
+ try{assert.equal((await store.put({folder:'skinz',name:'Sunset.bmp',bytes:skinBmp(),stat})).name,'Sunset.bmp');}
+ finally{store.close();}
+});
 test('a total lowered below what is stored deletes nothing: every file stays usable, and nothing is added until they fit',async()=>{
  const {t}=createBrowserI18n(),{indexedDB}=memoryIndexedDB(),songs=[0,1,2].map(i=>song(`Long ${i}.wav`,36,220+i*20)),skin=skinBmp(); //three songs of 6.1 MiB: 18.2 MiB
  const before=await openBrowserLocalFilesStore({indexedDB});for(const [i,bytes]of songs.entries())await before.put({folder:'songz',name:`Long ${i}.wav`,bytes,stat});before.close();
@@ -81,4 +91,18 @@ test('a backup with more local files, or larger ones, than this deployment keeps
  assert.deepEqual(await restore(many,{localFilesMaxFiles:16}),{error:'It has 20 local files, and this game keeps at most 16 of them.',closed:false,stored:0});
  // Where the deployment keeps them, both restore whole.
  for(const [file,count] of [[large,3],[many,20]]){const {result,closed,stored}=await restore(file,{localFilesMaxMb:32,localFilesMaxFiles:20});assert.deepEqual([result.localFiles,closed,stored],[{imported:count,duplicates:0,kept:0,total:count},true,count]);}
+});
+
+test('desktop Restore accepts a library larger than the configured web file count',async()=>{
+ const configuration={desktopStorage:true,localFilesMaxFiles:16};
+ const open=()=>openBrowserLocalFilesStore({indexedDB:memoryIndexedDB().indexedDB,configuration});
+ const source=await open(),target=await open(),empty={async loadFiles(){return[];},async restoreFiles(){return{imported:0,duplicates:0,kept:0,total:0};}};
+ const stores={pets:empty,photos:empty,playscenes:empty,uploads:empty};
+ try{
+  const bytes=identifyLocalFile('Tune.wav',wav({seconds:0.01})).bytes;
+  for(let i=0;i<17;i++)await source.put({folder:'songz',name:'Tune '+i+'.wav',bytes,stat});
+  const {file}=await exportBrowserPlayerBackup({...stores,localFiles:source});
+  await restoreBrowserPlayerBackup({...stores,localFiles:target,file});
+  assert.equal((await target.list()).length,17);
+ }finally{source.close();target.close();}
 });

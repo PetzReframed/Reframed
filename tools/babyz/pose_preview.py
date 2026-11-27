@@ -1,0 +1,322 @@
+"""Build a frame-by-frame XY view of a baby entry action's base balls."""
+
+from contextlib import suppress
+from ctypes import c_int16, c_int32
+from itertools import groupby
+import json
+from pathlib import Path
+import struct
+
+from server.petz.assets import AssetError, PeFile, default_scale_specs, draw_small_balls, eye_specs, lnz_sections, move_specs, numbers, project_ball_specs
+from server.petz.assets import _key_ball_references
+from tools.babyz.entry_animation import entry_animation
+from tools.babyz.pose_lines import base_lines, base_polygons, room_shapes
+from tools.babyz.pose_tears import attached_position, default_attachments, offset_position, rotate_pair, rotation_coefficients, tear_balls
+from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
+
+
+def scaled_short(value: int, factor: int, shift: int) -> int:
+    return c_int16(c_int32(value * factor).value >> shift).value
+
+
+def gaze_target_offset(target, neck, center):
+    # SetEyesTarget passes each signed screen delta divided by ten to its aim controller.
+    offsets = []
+    for point, anchor, origin in zip(target, neck[:2], center, strict=True):
+        if not -(1 << 31) <= point < (1 << 31):
+            raise AssetError("Gaze target exceeds the signed room coordinate range")
+        delta = c_int32(anchor - origin - point).value
+        native_float, = struct.unpack("<f", struct.pack("<f", delta))
+        offsets.append(int(-native_float / 10))
+    return tuple(offsets)
+
+
+def moved_pose_balls(balls: list[dict], moves: list[dict], projections=()) -> list[dict]:
+    result = balls.copy()
+    for move in moves:
+        index = move["target"]
+        target = result[index]
+        position = offset_position(target["position"], balls[move["reference"]]["words"], move["offset"])
+        result[index] = {**target, "position": position}
+    for rule in projections:
+        anchor, target = rule["anchor"], rule["target"]
+        if anchor >= len(balls) or target >= len(balls):
+            continue
+        start, end = result[anchor]["position"], result[target]["position"]
+        position = tuple(c_int16(a + int(c_int32((b - a) * rule["percent"]).value / 100)).value
+                         for a, b in zip(start, end))
+        result[target] = {**result[target], "position": position}
+    return result
+
+
+def entry_trig(angle: int) -> tuple[int, int]:
+    if not -32 <= angle <= 32:
+        raise AssetError("Baby entry rotation must be between -32 and 32")
+    return rotation_coefficients(angle)
+
+
+def entry_point(position, scale: int, trig: tuple[int, int]) -> tuple[int, int, int]:
+    x, y, z = (c_int32(v * scale).value >> 8 for v in position)
+    if trig[1]:
+        x, z = rotate_pair(x, z, trig)
+    return c_int16(x).value, c_int16(y).value, c_int16(z).value
+
+
+def entry_center_overlay(room: PeFile, width: int, height: int, entry_index: int, adopted_count: int,
+                         *, room_pose: bool = False, play_nursery: bool = False) -> str:
+    """Possible draw-point centers in the unscrolled, full-backdrop shell rectangle."""
+    try:
+        surface = decode_surface_map(room.get("SRF", "NURSERY"))
+    except (ValueError, struct.error) as exc:
+        raise AssetError(f"Invalid Nursery surface map: {exc}") from exc
+    cell, horizon = surface["cellSize"], surface["horizon"]
+    if cell <= 0 or width > cell * len(horizon):
+        raise AssetError("Nursery backdrop width exceeds the surface map")
+    if entry_index == 1:
+        offset = 150 if adopted_count == 2 else -150
+    elif entry_index == 2:
+        offset = 150
+    else:
+        offset = -150 if adopted_count == 2 else 0
+    middle = width // 2 + offset
+
+    def horizon_at(x):
+        column = min(max(x, 0), width - 1) // cell
+        return max(0, horizon[column])
+
+    strips = []
+    columns = range(middle - 25, middle + 26)
+    placement = ""
+    if play_nursery:
+        floors = ",".join(str(horizon_at(x)) for x in columns)
+        room_floors = ",".join(str(horizon_at(x)) for x in range(0, width, cell))
+        materials = ",".join(surface["materials"])
+        placement = (f'data-first-x="{columns.start}" data-entry-floors="{floors}" '
+                     f'data-floor-cell="{cell}" data-room-floors="{room_floors}" data-room-materials="{materials}" ')
+    else:
+        for floor, positions in groupby(columns, horizon_at):
+            span = list(positions)
+            strips.append(f'<rect x="{span[0]}" y="{floor + 40}" width="{len(span)}" height="41" fill="#176be6" opacity=".45"/>')
+    if room_pose:
+        strips.append(f'<use id="room-entry-pose" {placement}href="#entry-reference-0" '
+                      f'transform="translate({middle} {horizon_at(middle) + 60})"/>')
+    label = "Baby in the Nursery" if play_nursery else f"Possible baby entry centers for adopted index {entry_index} with {adopted_count} adopted"
+    return (f'<svg class="entry-centers" viewBox="0 0 {width} {height}" role="img" aria-label="{label}">'
+            + "".join(strips) + "</svg>")
+
+
+def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_type: int, variant: int,
+                    *, room_pose: bool = False, entry_rotation: int = 0, tear_level: int = 0,
+                    look_at_user: bool = False, gaze_target: tuple[int, int] | None = None,
+                    interactive: bool = False, saved_appearance: bytes | None = None) -> str:
+    module = PeFile(game_dir / "Resource/BabyzRez.dll")
+    entry = entry_animation(module, (game_dir / "Babyz.exe").read_bytes(), entry_index, load_type,
+                            pose_variant=variant, include_held=interactive)
+    candidate = entry["candidates"][variant]
+    master = lnz_sections(module.get("LNZ", "BABYMASTER"))
+    appearance = lnz_sections(module.get("LNZ", "CU"))
+    reference_frames = []
+    if room_pose:
+        trig = entry_trig(entry_rotation)
+        if not master.get("default scales"):
+            raise AssetError("BABYMASTER does not declare reference scales")
+        scales = default_scale_specs(master)
+        small = draw_small_balls(master)
+    omitted = set()
+    for row in master.get("omissions", []):
+        fields = numbers(row)
+        if not fields or not fields[0].is_integer():
+            raise AssetError("Invalid BABYMASTER omission")
+        omitted.add(int(fields[0]))
+    materials = [numbers(row) for row in appearance.get("ballz info", [])]
+    moves = move_specs(appearance if "move" in appearance else master, len(materials))
+    source = appearance if "project ball" in appearance else master
+    projections = project_ball_specs(source, len(materials) + len(appearance.get("add ball", [])))
+    saved_sections = {}
+    if saved_appearance:
+        try:
+            saved_sections = lnz_sections(saved_appearance)
+            if "project ball" in saved_sections:
+                count = len(materials) + len(saved_sections.get("add ball", []))
+                with suppress(AssetError):
+                    projections = project_ball_specs(saved_sections, count)
+            if room_pose and saved_sections.get("default scales"):
+                with suppress(AssetError):
+                    scales = default_scale_specs(saved_sections)
+            if room_pose and saved_sections.get("draw small balls"):
+                with suppress(AssetError):
+                    small = draw_small_balls(saved_sections)
+            rows = saved_sections.get("ballz info", [])
+            saved_materials = [numbers(row) for row in rows]
+            if len(saved_materials) == len(materials) and all(
+                len(row) == 8 and row[0].is_integer() and 0 <= row[0] < len(colors)
+                and row[5].is_integer() and -32768 <= row[5] <= 32767 for row in saved_materials
+            ):
+                materials = saved_materials
+            if "omissions" in saved_sections:
+                ball_count = len(materials) + len(saved_sections.get("add ball", []))
+                indices = [numbers(line) for line in saved_sections["omissions"]]
+                if all(len(row) == 1 and row[0].is_integer() and 0 <= row[0] < ball_count for row in indices):
+                    omitted = {int(row[0]) for row in indices}
+            if "move" in saved_sections:
+                moves = move_specs(saved_sections, len(materials))
+        except AssetError:
+            pass
+    if len(materials) != len(candidate["firstPose"]["balls"]):
+        raise AssetError("CU base-ball count differs from the baby entry pose")
+    for row in materials:
+        if len(row) != 8 or not row[0].is_integer() or not 0 <= row[0] < len(colors) or not row[5].is_integer():
+            raise AssetError("Invalid CU base-ball material")
+    if room_pose:
+        eyes = {}
+        if gaze_target is not None:
+            neck = _key_ball_references(master, appearance, len(materials), (2,), "eye target")[0]
+            if "key balls" in saved_sections:
+                with suppress(AssetError):
+                    saved_neck = _key_ball_references(master, saved_sections, len(materials), (2,), "eye target")[0]
+                    if saved_neck >= 0:
+                        neck = saved_neck
+            if neck < 0:
+                raise AssetError("The baby gaze target requires a neck key ball")
+        eye_colors = [{"colorIndex": int(row[0])} for row in materials]
+        specs = None
+        if "eyes" in saved_sections:
+            with suppress(AssetError):
+                specs = eye_specs(master, saved_sections, eye_colors, colors)
+        if specs is None and ("eyes" in appearance or "eyes" in master):
+            specs = eye_specs(master, appearance, eye_colors, colors)
+        if specs is not None:
+            eyes = {specs[side]["ball"]: specs[side]["iris"] for side in ("right", "left")}
+        tears = tear_balls(appearance, len(materials), colors, tear_level)
+        if tear_level and "add ball" in saved_sections:
+            with suppress(AssetError):
+                tears = tear_balls(saved_sections, len(materials), colors, tear_level)
+        addition_source = saved_sections if "add ball" in saved_sections else appearance
+        attachments = default_attachments(addition_source, len(materials), colors) + tears
+        line_ball_count = max([len(materials), *(ball.index + 1 for ball in attachments)])
+        lines = base_lines(appearance, line_ball_count)
+        if "linez" in saved_sections:
+            with suppress(AssetError):
+                saved_lines = base_lines(saved_sections, line_ball_count)
+                if all(-2 <= line.fill < len(colors) for line in saved_lines):
+                    lines = saved_lines
+        polygons = base_polygons(appearance, len(materials), colors)
+        if "polygons" in saved_sections:
+            with suppress(AssetError):
+                polygons = base_polygons(saved_sections, len(materials), colors)
+        before = master.get("draw linez before ballz", [])
+        saved_before = saved_sections.get("draw linez before ballz", [])
+        if len(saved_before) == 1 and numbers(saved_before[0]) in ([0], [1]):
+            before = saved_before
+        if lines and (len(before) != 1 or numbers(before[0]) not in ([0], [1])):
+            raise AssetError("Missing or invalid BABYMASTER line draw order")
+        draw_before = bool(lines and numbers(before[0])[0])
+
+    bounds = []
+    layers = []
+    poses = list(zip(candidate["frames"], candidate["poses"], strict=True))
+    entry_count = len(poses)
+    poses.extend(candidate.get("heldFrames", []))
+    for index, (number, pose) in enumerate(poses):
+        adjustments = {item["ball"]: item["delta"] for item in pose["sizeChanges"]}
+        circles = []
+        reference = {}
+        base_half_widths = []
+        moved = moved_pose_balls(pose["balls"], moves, projections)
+        for ball_id, ball in enumerate(moved):
+            x, y, z = ball["position"]
+            row = materials[ball_id]
+            diameter = ball["size"] + int(row[5]) + adjustments.get(ball_id, 0)
+            if room_pose:
+                raw_half = c_int32(diameter * scales["balls"]).value >> 9
+                half = c_int16(1 if small and raw_half <= 0 and diameter > 0 else raw_half).value
+                base_half_widths.append(half)
+            radius = diameter / 2
+            if ball_id in omitted or radius <= 0:
+                continue
+            if index < entry_count:
+                bounds.append((x - radius, y - radius, x + radius, y + radius))
+            circles.append((z, f'<circle data-ball="{ball_id}" cx="{x}" cy="{y}" r="{radius:g}" fill="{colors[int(row[0])]}"/>'))
+            if room_pose:
+                sx, sy, sz = entry_point(ball["position"], scales["points"], trig)
+                if half > 0:
+                    reference[ball_id] = (sz, sx, sy, min(64, half), colors[int(row[0])])
+        if room_pose:
+            for attachment in attachments:
+                if attachment.index in omitted:
+                    continue
+                position = attached_position(moved[attachment.parent], attachment.offset)
+                sx, sy, sz = entry_point(position, scales["points"], trig)
+                if attachment.size_reference >= 0:
+                    offset = c_int32(attachment.diameter * scales["balls"]).value >> 8
+                    half = c_int16(base_half_widths[attachment.size_reference] + offset).value
+                else:
+                    half = scaled_short(attachment.diameter, scales["balls"], 9)
+                    if small and half <= 0 and attachment.diameter > 0:
+                        half = 1
+                if half > 0:
+                    reference[attachment.index] = (sz, sx, sy, min(64, half), attachment.fill)
+            if not reference:
+                raise AssetError("Baby reference pose has no visible base balls")
+            if not index or interactive:
+                left = min(x - r for _, x, _, r, _ in reference.values()) - 5
+                right = max(x + r for _, x, _, r, _ in reference.values()) + 5
+                top = min(y - r for _, _, y, r, _ in reference.values()) - 5
+                bottom = max(y + r for _, _, y, r, _ in reference.values()) + 5
+                frame_cx, frame_cy = int((left + right) / 2), int((top + bottom) / 2)
+                if not index:
+                    cx, cy = frame_cx, frame_cy
+            gaze_offset = (0, 0)
+            if gaze_target is not None:
+                neck_point = entry_point(moved[neck]["position"], scales["points"], trig)
+                gaze_offset = gaze_target_offset(gaze_target, neck_point, (cx, cy))
+            balls = room_shapes(reference, lines, draw_before, colors, cx, cy, polygons, eyes=eyes,
+                                frame=index, look_at_user=look_at_user, gaze_offset=gaze_offset)
+            hit_attribute = ""
+            if interactive:
+                hits = [[ball, x-cx, y-cy, radius] for ball, (_, x, y, radius, _) in
+                        sorted(reference.items(), key=lambda item: item[1][0])]
+                hit_attribute = f" data-hit-balls='{json.dumps(hits, separators=(',', ':'))}'"
+                hit_attribute += f' data-hold-center="{frame_cx-cx},{frame_cy-cy}"'
+                if len(moved) > 70:
+                    lx, ly, _ = entry_point(moved[70]["position"], scales["points"], trig)
+                    hit_attribute += f' data-landing-ball="{lx-cx},{ly-cy}" data-frame-height="{bottom-top}"'
+                # BabySprite::MapFromUBall(2) maps the pickup center to base ball 81.
+                if len(moved) > 81:
+                    gx, gy, _ = entry_point(moved[81]["position"], scales["points"], trig)
+                    hit_attribute += f' data-grab-center="{gx-cx},{gy-cy}"'
+            pose_id = f"entry-reference-{index}" if index < entry_count else candidate["heldIds"][index-entry_count]
+            if pose_id.startswith(("held-still-", "held-moving-", "landing-")) and candidate.get("stateSixPickup"):
+                hit_attribute += f' data-pickup-sequence="{candidate["stateSixPickup"]}"'
+            elif pose_id.startswith("held-reference-") and candidate["initialPickupAction"] == 17:
+                hit_attribute += ' data-pickup-sequence="held-reference-"'
+            elif pose_id.startswith("held-repickup-"):
+                hit_attribute += ' data-pickup-sequence="held-repickup-"'
+            if index >= entry_count and (cue_mask := candidate["heldCueMasks"][index-entry_count]):
+                hit_attribute += f' data-cue-mask="{cue_mask}"'
+            if index >= entry_count and candidate["heldScuffles"][index-entry_count]:
+                hit_attribute += ' data-scuffle="true"'
+            reference_frames.append(f'<g id="{pose_id}"{hit_attribute}>{balls}</g>')
+        if index >= entry_count:
+            continue
+        circles.sort(key=lambda item: item[0])
+        display = ' display="none"' if index else ""
+        layers.append(f'<g data-frame="{number}"{display}>' + "".join(circle for _, circle in circles) + '</g>')
+    if not bounds:
+        raise AssetError("Baby entry sequence has no visible base balls")
+    lefts, tops, rights, bottoms = zip(*bounds)
+    left, top, right, bottom = min(lefts), min(tops), max(rights), max(bottoms)
+    view_box = f"{left:g} {top:g} {right-left:g} {bottom-top:g}"
+    first = candidate["frames"][0]
+    reference_defs = ('<svg width="0" height="0" aria-hidden="true"><defs>' +
+                      "".join(reference_frames) + '</defs></svg>') if room_pose else ""
+    playback = (Path(__file__).resolve().parents[2] / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")
+    gaze_control = ('<label><input id="pose-gaze" type="checkbox"> Look at me</label>'
+                    if interactive and room_pose and eyes and not look_at_user else "")
+    return f"""<section aria-labelledby="baby-pose-heading"><h2 id="baby-pose-heading">Baby entry pose</h2>
+<p>Base balls in model coordinates · action {entry['action']}, variant {variant}</p>
+<svg id="baby-pose" viewBox="{view_box}" width="320" height="320" style="max-width:100%" role="img" aria-label="Baby entry pose">{''.join(layers)}</svg>
+<div><label>Frame <input id="pose-frame" type="range" min="0" max="{len(layers)-1}" value="0"></label>
+<output for="pose-frame" id="pose-number">{first}</output>
+<button type="button" id="pose-play">Play entry</button>{gaze_control}</div>{reference_defs}</section>
+<script type="module">{playback}</script>"""

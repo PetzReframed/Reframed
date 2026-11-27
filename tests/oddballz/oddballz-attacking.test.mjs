@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {changeOddballzGlobalMachine,createOddballzCat,setOddballzGlobal,tickOddballzCat} from '../../web/oddballz/states.js';
 import {createOddballzSprite} from '../../web/oddballz/egg.js';
+import {createOddballzUnitLookup} from '../../web/oddballz/units.js';
 import {createOddballzLollipop} from '../../web/oddballz/lollipop.js';
 import {createOddballzBigMetalBall,createOddballzDropper,createOddballzFire,createOddballzSlimeFood,putOddballzPhysicalInShelf} from '../../web/oddballz/physical-owner.js';
 import {createOddballzSoundSharedState} from '../../web/oddballz/sound-queue.js';
@@ -399,6 +400,39 @@ test(`throwing the ${name} at cue five uses the current yaw, retains the saved l
  assert.deepEqual(globals,[5]);stepOddballzThrowMagnet(w,0,1,assert.fail);assert.deepEqual(rolls,[]);
 });
 
+test('a throw cue and an interrupted wrestle leave a reclaimed Gravitron and its spare at rest',()=>{
+ for(const interrupted of [false,true]){
+  const {w,cat,target,rolls}=attacking(18),{body,sprite}=cat.being;
+  const spare=createOddballzSprite(18);spare.middle.x=1500;
+  const other=createOddballzCat();other.middle={...target.middle};
+  const second={cat:other},units=[w,second],room={...w,copiedToys:1,toys:new Map([[18,[target,spare]]]),units};
+  for(const unit of units)Object.assign(unit,{units,toys:room.toys,copiedToys:1,resolveSprite:createOddballzUnitLookup(room,unit)});
+  Object.assign(w,{retail:true,stage:{width:2000,height:600},afterScript(){}});
+  Object.assign(body,{endOfUpdate(){},alignedFrame(){},lookPoint:()=>target.middle,ballCount:67,defaultGlue:0});
+  cat.being.model={swatType:0};
+  function reclaim(){
+   assert.equal(cat.attachedSprite,target);
+   detachOddballzCatTarget(w);attachOddballzCatTarget(second,18,7);
+   assert.equal(second.cat.attachedSprite,target);
+   assert.equal(w.resolveSprite(18),spare,'a fresh type lookup now chooses the free copy');
+  }
+  if(interrupted){
+   pushOddballzScript(sprite,[31,32],body);rolls.push(99);
+   stepOddballzWrestleMagnet(w,1,0,assert.fail,assert.fail);
+   reclaim();cat.sm.next=5;
+   stepOddballzWrestleMagnet(w,0,1,assert.fail,assert.fail);
+  }else{
+   const row={start:sprite.any,end:sprite.any,count:1,glue:0,offset:0};
+   sprite.library={actions:Array(815).fill(row),pool:[4,OP.startPos,31,OP.endPos,6,OP.startPos,OP.cueCode,5,32,OP.endPos]};
+   sprite.library.actions[814]={...row,offset:4};
+   const globals=[];w.afterScript=reclaim;
+   stepOddballzThrowMagnet(w,1,0,n=>globals.push(n));
+   assert.deepEqual(globals,[5]);
+  }
+  assert.deepEqual([target.speed,spare.speed,target.field5f,other.attachedSprite===target,rolls],[0,0,1,true,[]]);
+ }
+});
+
 test('snag pouncing aligns to the Cursor and follows the held Grub only if the Cursor moves',()=>{
  for(const moved of [false,true]){
   const {cat,w,owners,target,transitions,rolls}=attacking();
@@ -615,6 +649,30 @@ test('eating a Grub records its authored bite cue on the following tick before a
  assert.ok(cat.events.includes(173));
  sprite.reverseTrack=1;stepOddballzGrubEating(w,0,1,assert.fail);assert.equal(sprite.reverseTrack,0);
 });
+test('a second creature cannot bite a Grub another creature caught before its eating cue',()=>{
+ for(const type of [9,10,11]){
+  const {cat,w,target,owners}=attacking(type),{sprite,body}=cat.being;
+  const carrier=createOddballzCat(),other={cat:carrier,resolveSprite:w.resolveSprite};
+  other.units=w.units=[other,w];attachOddballzCatTarget(other,type,7);
+  target.field8235=8;const globals=[];
+  const step=enter=>stepOddballzGrubEating(w,enter,0,n=>globals.push(n));
+  step(1);
+  sprite.cues=4;step(0); // Paw-to-mouth transfer.
+  sprite.cues=1|16;step(0); // Swallow and record the bite.
+  assert.deepEqual(globals,[5,5,5]);assert.equal(sprite.updates,0);
+  assert.equal(carrier.attachedSprite,target);assert.equal(cat.attachedType,0);
+  assert.deepEqual([target.shown,target.holder,target.field5f,target.field8235],[1,null,1,8]);
+  // After the carrier releases it, the same transfer cue can take the Grub.
+  detachOddballzCatTarget(other);sprite.cues=4;w.afterScript=()=>{};
+  Object.assign(body,{ballCount:67,stage:{width:800,height:600},endOfUpdate(){}});
+  pushOddballzScript(sprite,[31,32],body);step(0);
+  assert.equal(cat.attachedSprite,target);assert.equal(cat.attachedBall,7);
+  // If it already returned to the Jar before a delayed swallow, there is no second bite.
+  detachOddballzCatTarget(w);target.holder=owners.get(4);sprite.cues=1|16;step(0);
+  assert.equal(globals.at(-1),5);assert.equal(target.holder,owners.get(4));
+ }
+});
+
 test('eating rejects a returned Grub before scheduling the mouth animation',()=>{
  const {cat,w,target,owners,transitions}=attacking();target.holder=owners.get(4);
  stepOddballzGrubEating(w,1,0,n=>transitions.push(n));

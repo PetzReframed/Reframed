@@ -1,30 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {caseSkinRaster} from './fixtures/case-skin-raster.mjs';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeApplicationStorage} from '../../web/petz/native-application-construction.js';
 import {createNativeApplicationMenuCommand} from '../../web/petz/native-application-menu-command.js';
 import {claimNativeTaskContinuation} from '../../web/petz/native-runtime-continuation.js';
-import {spawnSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
 import {createNativeImportSkin} from '../../web/petz/native-import-skin.js';
 import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
-import {createNativeCaseResourcesFromPayload} from '../../web/petz/native-case-resources.js';
 import {createBrowserReadonlyFilePlatform} from '../../web/petz/browser-readonly-file-platform.js';
 import {createNativeFilmstripLoading,initializeNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
 import {createNativeCaseSkinLoading,NATIVE_CASE_SKIN_CROPS} from '../../web/petz/native-case-skin-loading.js';
 import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
 
-let packets;
-async function caseFixture(size=1){
- if(!packets){const root=fileURLToPath(new URL('../..',import.meta.url)),result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from server.petz.import_assets import load_project_assets;from server.petz.native_case_resources import native_case_resource_packet;from server.petz.native_palette_resources import native_palette_sources;a=load_project_assets();print(json.dumps(dict(case=native_case_resource_packet(a),palette=native_palette_sources(a))))'],{cwd:root,encoding:'utf8',maxBuffer:5*1024*1024});assert.equal(result.status,0,result.stderr);packets=JSON.parse(result.stdout);}
- const resources=await createNativeCaseResourcesFromPayload({payload:packets.case}),original=resources.getFileBytes('Skinz/Default.bmp'),changed=original.slice(),invalid=original.slice();
+async function caseFixture(size=1,topDown=false){
+ const {bmp:original,palette}=await caseSkinRaster(),changed=original.slice(),invalid=original.slice();
  // Keep the original bitmap and alter one real cropped pixel in the candidate.
  const [,left,top]=NATIVE_CASE_SKIN_CROPS[0],pixel=54+((599-top)*800+left)*3;changed.set([31,73,119],pixel);
+ if(topDown){
+  new DataView(changed.buffer,changed.byteOffset,changed.byteLength).setInt32(22,-600,true);
+  const stride=800*3,rows=changed.slice(54,54+600*stride);
+  for(let y=0;y<600;y++)changed.set(rows.subarray(y*stride,(y+1)*stride),54+(599-y)*stride);
+ }
  new DataView(invalid.buffer,invalid.byteOffset,invalid.byteLength).setUint16(28,8,true); // unsupported bit depth
  const paths={old:'C:\\Petz\\Skinz\\Default.bmp',next:'C:\\Petz\\Skinz\\Imported.bmp',invalid:'C:\\Petz\\Skinz\\Invalid.bmp'};
  const malformed=original.slice();malformed.set([78,79],0);const huge=original.slice();new DataView(huge.buffer,huge.byteOffset,huge.byteLength).setInt32(18,0x7fffffff,true);
  const rejected=[{path:paths.invalid,bytes:invalid},{path:'C:\\Petz\\Skinz\\Malformed.bmp',bytes:malformed},{path:'C:\\Petz\\Skinz\\Truncated.bmp',bytes:original.slice(0,64)},{path:'C:\\Petz\\Skinz\\Huge.bmp',bytes:huge}];
- const files=createBrowserReadonlyFilePlatform({files:[{path:paths.old,bytes:original},{path:paths.next,bytes:changed},...rejected]}),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),palette=Buffer.from(packets.palette.resources.find(x=>x.kind==='BMP').encoded,'base64').subarray(54,1078);
+ const files=createBrowserReadonlyFilePlatform({files:[{path:paths.old,bytes:original},{path:paths.next,bytes:changed},...rejected]}),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
  const world={...heap.hostServices,...files.hostServices,nextRandom:()=>0,getNativeRuntimeMemory:()=>heap,getShlGlobals:()=>({flag18:1,field38:'C:\\Petz',field518:null}),updateInitGasGuage(){},getNativeBitmapDibPalette:()=>palette,getNativeCaseSkinLoadingStackBytes:n=>new Uint8Array(n),getNativeCaseSkinFrameStackBytes:n=>new Uint8Array(n),getNativeApplicationCommandStackBytes:n=>new Uint8Array(n)};
  const actor=createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc)),s=actor.execution;
  world.global66ab54=actor;world.resolveReferenceLinkHead=(a,o)=>a.execution['field'+o.toString(16)];
@@ -61,6 +62,20 @@ test('actual imported BMP replaces and frees the old film for all three Case siz
   assert.deepEqual([f.s.flag3e3a,f.s.flag3e3b,f.s.flag3e3c],[0,0,0]);assert.equal(f.s.flag137,1);
   assert.equal(f.files.diagnostics().openFiles,0);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
+});
+
+test('top-down and bottom-up imported BMPs produce identical Toy Case frames',async()=>{
+ async function frames(topDown){
+  const f=await caseFixture(1,topDown);
+  assert.equal(f.api.apply(f.actor,f.paths.next),true);
+  const strip=f.s.field3c24,groups=strip.field148.field84.slice(0,strip.field148.field88);
+  assert.equal(strip.field14c,47);
+  return groups.map(group=>Buffer.from(f.heap.bytes(group.field8)).toString('base64'));
+ }
+ const bottomUp=await frames(false);
+ const topDown=await frames(true);
+ assert.ok(bottomUp.every((pixels,i)=>topDown[i]===pixels)&&topDown.length===bottomUp.length,
+  'all cropped sprite payloads must have identical rows in either BMP orientation');
 });
 
 test('native allocation exception unwinds apply scratch without changing the existing Case',async()=>{

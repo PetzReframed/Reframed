@@ -121,7 +121,7 @@ jobs:
           test ! -e "$RUNNER_TEMP/petz-browser-venv"
           python3 -m venv "$RUNNER_TEMP/petz-browser-venv"
           "$RUNNER_TEMP/petz-browser-venv/bin/python" -m pip install 'playwright==1.65.2'
-          "$RUNNER_TEMP/petz-browser-venv/bin/python" -m playwright install chromium
+          "$RUNNER_TEMP/petz-browser-venv/bin/python" -m playwright install --only-shell chromium
       - run: docker compose up --build -d --wait app
       - run: python3 deploy/smoke.py --url http://127.0.0.1:18080
       - name: Synthetic report retention and byte/file quotas across app recreation

@@ -96,8 +96,10 @@ function markContacts(bullet,w){
    if(hit)bullet.contacts[id]=1;
    continue;
   }
-  if(lookup(w,id).holder!==null||id<8||id>25||id===15||id===16)continue;
-  const target=lookup(w,id),r=target.rect;
+  if(id<8||id>25||id===15||id===16)continue;
+  const target=lookup(w,id);
+  if(!target||(w.legacyCreatureStage&&target.type!==id)||target.holder!==null)continue;
+  const r=target.rect;
   if(Math.max(left,r.left)>=Math.min(right,r.right)||Math.max(top,r.top)>=Math.min(bottom,r.bottom))continue;
   if(id===8&&(target.z===-20000||target.sm.state===71))continue;
   if(id>=9&&id<=13&&(target.behavior.state===5||target.sm.state===1))continue;

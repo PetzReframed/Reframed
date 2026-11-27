@@ -190,7 +190,32 @@ def proxy_client(peer, headers, proxy_host, resolver=socket.getaddrinfo):
     return str(ipaddress.ip_address(values[0]))
 
 
-def production_handler(base, proxy_host='', compression=(), releases=None, help_packet=None):
+def load_babyz_nursery(directory):
+    """Load only files referenced by the privately prepared Nursery page."""
+    types = {'js': 'text/javascript', 'mjs': 'text/javascript', 'css': 'text/css',
+             'png': 'image/png', 'wav': 'audio/wav'}
+    root = directory.resolve(strict=True)
+    index = root / 'index.html'
+    if index.resolve(strict=True) != index:
+        raise ValueError('Linked Nursery index')
+    page = index.read_bytes()
+    routes = {'/babyz/': (page, 'text/html; charset=utf-8', f'"{hashlib.sha256(page).hexdigest()}"')}
+    names = set(re.findall(r'"\./assets/([^"]+)"', page.decode('utf-8')))
+    for name in names:
+        if not re.fullmatch(r'[a-f0-9]{64}\.(?:js|mjs|css|png|wav)', name):
+            raise ValueError(f'Invalid Nursery resource name: {name}')
+        path = root / 'assets' / name
+        if path.resolve(strict=True) != path:
+            raise ValueError(f'Linked Nursery resource: {name}')
+        body = path.read_bytes()
+        digest, extension = name.split('.')
+        if hashlib.sha256(body).hexdigest() != digest:
+            raise ValueError(f'Nursery resource hash mismatch: {name}')
+        routes[f'/babyz/assets/{name}'] = (body, types[extension], f'"{digest}"')
+    return routes
+
+
+def production_handler(base, proxy_host='', compression=(), releases=None, help_packet=None, babyz_nursery=None):
     class Handler(base):
         # The SHA-256 of a response body that was verified when the server started (send_verified_file).
         prepared_etag = None
@@ -198,6 +223,12 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
         def is_voice_worker_response(self):
             return (super().is_voice_worker_response() or
                     bool(releases and releases.voice_worker(urlsplit(self.path).path)))
+
+        def is_rehome_network_worker_response(self):
+            selected = releases.resolve(self.path) if releases else None
+            return (super().is_rehome_network_worker_response() or
+                    bool(selected and selected[1] == 'browser-rehome-network-worker.js'
+                         and selected[1] not in selected[0].entries.values()))
 
         def send_file(self, path, content_type):
             route = urlsplit(self.path).path
@@ -284,6 +315,9 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
 
         def response_cache(self, status, body, content_type):
             parsed = urlsplit(self.path)
+            if babyz_nursery and self.command == 'GET' and status == 200 and parsed.path in babyz_nursery:
+                cache = 'no-cache' if parsed.path == '/babyz/' else 'public, max-age=31536000, immutable'
+                return cache, babyz_nursery[parsed.path][2]
             release_file = releases is not None and releases.resolve(parsed.path) is not None
             if self.command != 'GET' or status != 200 or not (allowed_get(parsed.path) or release_file):
                 return 'no-store', None
@@ -330,7 +364,19 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             logging.getLogger('petz').info('HTTP diagnostic')
 
         def do_GET(self):
-            path = urlsplit(self.path).path
+            parsed = urlsplit(self.path)
+            path = parsed.path
+            if babyz_nursery:
+                if path == '/babyz':
+                    self.send_response(308)
+                    self.send_header('Location', '/babyz/' + ('?' + parsed.query if parsed.query else ''))
+                    self.send_header('Content-Length', '0')
+                    self.end_headers()
+                    return
+                if path in babyz_nursery:
+                    body, content_type, _ = babyz_nursery[path]
+                    self.send_data(200, body, content_type)
+                    return
             if releases is not None:
                 if path == PETZ_PAGE:
                     if retired_petz_mode(urlsplit(self.path).query):
@@ -448,6 +494,8 @@ def main():
     parser.add_argument('--engine-compression-dir', type=Path, help='Verified offline engine gzip directory')
     parser.add_argument('--asset-compression-dir', type=Path, help='Verified offline application packet gzip/brotli directory (its help/ folder: the help packet)')
     parser.add_argument('--web-release-dir', type=Path, help='Validated versioned browser build')
+    parser.add_argument('--babyz-nursery-dir', type=Path, default=os.environ.get('BABYZ_NURSERY_DIR') or None,
+                        help='Opt in to /babyz/ with a prepared Nursery directory')
     parser.add_argument('--release-cache-dir', type=Path, help='Persistent directory retaining up to three browser releases')
     parser.add_argument('--bind', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=8081)
@@ -491,7 +539,8 @@ def main():
                                font_packet_path=args.assets_dir / 'native-fonts.json',
                                voice_root=args.assets_dir / 'voice', kept_voice_root=voice_dir)
         server = GameServer((args.bind, args.port), production_handler(base, os.environ.get('PETZ_TRUSTED_PROXY_HOST', ''), compression=compression, releases=releases,
-                                                                    help_packet=args.assets_dir / 'help' / 'petz5-help.json'))
+                                                                    help_packet=args.assets_dir / 'help' / 'petz5-help.json',
+                                                                    babyz_nursery=load_babyz_nursery(args.babyz_nursery_dir) if args.babyz_nursery_dir else None))
     except (OSError, ValueError, KeyError, TypeError) as error:
         logging.error('Cannot start game backend: %s', error)
         close_logging(log_state)

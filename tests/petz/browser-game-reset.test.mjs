@@ -34,6 +34,24 @@ test('reset rooms keeps protected care time with pets but resets the future offl
  assert.equal(await resetBrowserGame({...f,close:async()=>true,reload(){}}),true);
  assert.deepEqual(JSON.parse(f.values.get(key)),{...record,offline:false});assert.equal(f.values.has('petz-port.neglect-offline'),false);assert.equal(f.values.has('petz-port.neglect-put-away'),false);
 });
+test('only confirmed all-pets reset clears saved portrait masks',async()=>{
+ for(const [scope,confirmed,expected] of [['rooms',true,0],['all',false,0],['all',true,1]]){
+  let cleared=0;
+  const indexedDB={open(name){
+   const request={transaction:{abort(){queueMicrotask(()=>request.onerror());}}};
+   if(name==='petz-portrait-coverage'){
+    request.result={close(){},transaction(store,mode){
+     assert.deepEqual([store,mode],['masks','readwrite']);
+     const tx={objectStore:()=>({clear(){cleared++;queueMicrotask(()=>tx.oncomplete());}})};return tx;
+    }};
+    queueMicrotask(()=>request.onsuccess());
+   }else queueMicrotask(()=>request.onupgradeneeded({oldVersion:0}));
+   return request;
+  }};
+  assert.equal(await resetBrowserGame({...fixture(),scope,indexedDB,cacheStorage:null,close:async()=>confirmed,reload(){}}),confirmed);
+  assert.equal(cleared,expected);
+ }
+});
 test('reset all removes timing records along with pets',async()=>{
  const f=fixture(),key='petz-native.application.v1:neglect-timing';f.values.set(key,'care');
  const indexedDB={open(){const request={transaction:{abort(){queueMicrotask(()=>request.onerror());}}};queueMicrotask(()=>request.onupgradeneeded({oldVersion:0}));return request;}};
@@ -72,4 +90,25 @@ test('reset all removes the kept Voice Commands Engine and its option; room/sett
  }
  // A browser without Cache Storage resets as before.
  const f=fixture();assert.equal(await resetBrowserGame({...f,scope:'all',indexedDB,cacheStorage:null,close:async()=>true,reload(){}}),true);
+});
+test('desktop reset retains custom scenes and imports, and refuses a concurrent pet edit',async()=>{
+ const indexedDB={open(){const request={transaction:{abort(){queueMicrotask(()=>request.onerror());}}};
+  queueMicrotask(()=>request.onupgradeneeded({oldVersion:0}));return request;}};
+ const files=['petz','returned','runaway','invalid','missing-breedz','area','catz'].map(folder=>({folder,name:'Sam.pet',id:'a'.repeat(64)}));
+ let conflict=true,reloads=0;
+ const calls=[];
+ const desktopFetch=async(url,options)=>{
+  if(url==='/__desktop/resources')return Response.json({files});
+  calls.push(url);
+  if(url==='/__desktop/voice')return new Response(null,{status:204});
+  assert.equal(options.method,'DELETE');
+  assert.equal(options.headers['If-Match'],'"'+files[0].id+'"');
+  return new Response(null,{status:conflict?412:204});
+ };
+ const run=scope=>resetBrowserGame({...fixture(),scope,indexedDB,desktopFetch,cacheStorage:null,close:async()=>true,reload:()=>reloads++});
+ await run('rooms');assert.deepEqual(calls,[]);
+ await assert.rejects(run('all'),/Sam.pet.*412/);assert.equal(reloads,1);
+ calls.length=0;conflict=false;await run('all');
+ assert.deepEqual(calls,[...files.slice(0,5).map(row=>'/__desktop/resources/'+row.folder+'/Sam.pet'),'/__desktop/voice']);
+ assert.equal(reloads,2);
 });

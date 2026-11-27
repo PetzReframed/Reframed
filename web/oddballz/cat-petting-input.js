@@ -86,16 +86,18 @@ export function interruptOddballzFrozen(w,changeGlobal){
 }
 export function tryOddballzIdlePetting(w,changeGlobal,enterMagnetContact){
  const {cat,shell}=w;
+ // 10c0:25eb lets the frontmost body claim the press. The later +208 coat scan runs for each creature.
+ if(w.held&&!cat.field7e53&&w.units?.some(unit=>unit.cat!==cat&&unit.cat.field7e53))return;
  const emotional=cat.gs.state===26&&cat.sm.state===79;
  // Approach (1190:0260) sends a distant toy to locomotion 24/25. The
  // ordinary gait leave restores aim. Alignment (1190:053f) has no exit
  // work. Self-feeding (1190:073f) releases its mouth attachment. The
  // global leave (1190:0052) restores toy depth.
  const feedingOnLollipop=cat.gs.state===4&&cat.targetType===25&&[24,25,44,45,46].includes(cat.sm.state);
- // 10d8:10d5 admits the returning Cat after cue zero has put its egg
- // away, even while local 83 is still completing the hatch action.
- const emerged=cat.gs.state===28&&cat.sm.state===0x53&&cat.out===1;
- if(!pettableActivities.has(cat.gs.state)&&!isOddballzCollectionActivity(cat.gs.state)&&!emotional&&!feedingOnLollipop&&!emerged&&cat.gs.state!==38&&cat.sm.state!==101)return;
+ // 10d8:10d5 also considers the creature out during the walk to the
+ // funnel (10d8:0000, request 1), up until local 85 starts the jump.
+ const eggContact=cat.gs.state===28&&(cat.sm.state===24||cat.sm.state===25||(cat.sm.state===0x53&&cat.out===1));
+ if(!pettableActivities.has(cat.gs.state)&&!isOddballzCollectionActivity(cat.gs.state)&&!emotional&&!feedingOnLollipop&&!eggContact&&cat.gs.state!==38&&cat.sm.state!==101)return;
  const shelf={...w.resolveSprite(1).rect},middle={...cat.middle};
  if(oddballzCreaturePetBall(cat.being,shell)===-1)return;
  if(cat.z===-20000&&middle.x>=shelf.left&&middle.x<=shelf.right&&middle.y>=shelf.top&&middle.y<=shelf.bottom)return;

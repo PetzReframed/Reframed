@@ -181,7 +181,7 @@ export function createOddballzTextTips(resources,context){
   }
   finishOddballzTextTipsUpdate(owner,context,invalidate);
  };
- initializeOddballzNamedPhysicalOwner(owner,30,'Text',resources,context);
+ initializeOddballzNamedPhysicalOwner(owner,30,'Text',context.soundContext?resources:null,context);
  owner.fieldaf=1;
  // +54 allocates an 8-bit offscreen at the local origin for the bottom strip.
  owner.fieldab=createOddballzSurface(context.stage.width,measureStrip(owner,context));

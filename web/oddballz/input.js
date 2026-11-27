@@ -9,13 +9,13 @@
 export const ODDBALLZ_SHELL_HISTORY=10;
 export function createOddballzPointer(){
  return{left:0,right:0,leftDouble:0,rightDouble:0,unsampledTouchPress:false,releaseBeforeTouchRight:false,windowMoved:false,shift:false,x:-1,y:-1,active:true,
-  touchEggOrigin:null,touchRightTap:null,touchRightLift:null,touchCreatureRelease:null,rightPressedAfterLift:false,cancelledTouchPoint:null,touchReleasePoint:null,mouseAfterTouchLift:null,
+  touchEggOrigin:null,touchRightTap:null,touchRightDoublePoint:null,touchRightLift:null,touchCreatureRelease:null,rightPressedAfterLift:false,cancelledTouchPoint:null,touchReleasePoint:null,mouseAfterTouchLift:null,
   cancelTouch(){this.cancelledTouchPoint??=this.touchReleasePoint??{x:this.x,y:this.y};this.touchReleasePoint=null;},
   leftDown(touch=false,eggOrigin=null){this.left=1;this.touchRightTap=null;this.unsampledTouchPress=touch;this.touchEggOrigin=eggOrigin;},
   leftUp(completeTap=false){this.left=0;if(!completeTap){this.unsampledTouchPress=false;this.touchEggOrigin=null;}},
   rightDown(afterTouchClaim=false){this.right=1;this.rightPressedAfterLift=!!this.touchRightLift;this.touchRightTap=null;this.releaseBeforeTouchRight=afterTouchClaim;},
   rightUp(tapPoint=null){this.right=0;this.touchRightTap=tapPoint;if(!tapPoint)this.releaseBeforeTouchRight=false;},
-  leftDoubleClick(){this.unsampledTouchPress=false;this.touchRightTap=null;this.leftDouble=1;},rightDoubleClick(){this.touchRightTap=null;this.rightDouble=1;},
+  leftDoubleClick(){this.unsampledTouchPress=false;this.touchRightTap=null;this.leftDouble=1;},rightDoubleClick(point=null){this.touchRightTap=null;this.touchRightDoublePoint=point;this.rightDouble=1;},
   moveTo(x,y){this.x=Math.trunc(x);this.y=Math.trunc(y);}};
 }
 // The shell record's pointer part (word indices of [8350]): left button 0x116 (byte +0x22c; +0x22e the update
@@ -64,6 +64,7 @@ export function sampleOddballzShell(shell,pointer){
  if(carriedLift&&!pointer.rightPressedAfterLift)pointer.touchRightTap=null;
  pointer.rightPressedAfterLift=false;
  pointer.touchRightLift=null;
+ const completedEggLift=!pointer.left&&pointer.unsampledTouchPress&&pointer.touchEggOrigin&&pointer.mouseAfterTouchLift;
  pointer.mouseAfterTouchLift=null;
  pointer.touchReleasePoint=null;
  const releaseDrag=releasePoint&&(shell.left[1]||shell.right[1]||creatureRelease);
@@ -77,16 +78,19 @@ export function sampleOddballzShell(shell,pointer){
  if(pointer.releaseBeforeTouchRight&&shell.left[1])shell.right[0]=0;
  // A completed tap between timer messages contributes one press. Its release
  // is sampled normally on the following update. Mouse latches stay physical.
- // For a tray press, retain the down coordinate until the first sample,
- // including a completed tap. The live Shelf still decides what occupies it.
- const samplePoint=releaseDrag?releasePoint:(rightTap||pointer.active&&pointer.unsampledTouchPress&&pointer.touchEggOrigin||pointer);
- if(!releaseDrag&&pointer.active&&pointer.unsampledTouchPress&&!pointer.left&&shell.left[0])
-  pointer.touchReleasePoint={x:pointer.x,y:pointer.y};
+ // For a tray or loose-egg press, retain the down coordinate until the first sample,
+ // including a completed tap. The stage still decides what occupies it.
+ const doublePoint=shell.rightDouble[0]&&pointer.touchRightDoublePoint;
+ const samplePoint=releaseDrag?releasePoint:(doublePoint||rightTap||pointer.active&&pointer.unsampledTouchPress&&pointer.touchEggOrigin||pointer);
+ if(!releaseDrag&&pointer.active&&pointer.unsampledTouchPress&&!pointer.left&&shell.left[0]){
+  pointer.touchReleasePoint=completedEggLift||{x:pointer.x,y:pointer.y};
+  if(completedEggLift)pointer.mouseAfterTouchLift=completedEggLift;
+ }
  if(!releaseDrag||!pointer.active){
   pointer.touchEggOrigin=null;pointer.unsampledTouchPress=false;
   if(!rightTap||shell.right[0])pointer.touchRightTap=null;
   pointer.releaseBeforeTouchRight=false;
-  pointer.leftDouble=0;pointer.rightDouble=0;
+  pointer.leftDouble=0;pointer.rightDouble=0;pointer.touchRightDoublePoint=null;
  }
  shell.x[0]=samplePoint.x;shell.y[0]=samplePoint.y;shell.physicalPointer.x[0]=shell.x[0];shell.physicalPointer.y[0]=shell.y[0];shell.updates++;
 }

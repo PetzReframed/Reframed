@@ -406,10 +406,16 @@ without having been touched; set Presentation FPS 60 and Show FPS / TPS
 overlay, then OK. The overlay must read `GPU on`
 (not `software renderer`, not `GPU off`). Compare the overlay's FPS and TPS,
 and the page thread in the browser's performance panel, with the option on
-and off in the same scene with pets moving; `entryModule.applicationSession
-.runtime.rateCounters().drawing` in the console (after `entryModule = await
-import('/petz/app.js')`) shows the renderer string and the counts, with `checked:
-32` once the comparisons have passed.
+and off in the same scene with pets moving. Read the counters from the module
+loaded by the page so the same check works with a release build:
+
+```js
+const entryModule = await import(document.getElementById('game-entry').src);
+entryModule.applicationSession.runtime.rateCounters().drawing
+```
+
+The result includes the renderer string and the number of successful comparisons.
+The default verification budget is exhausted at `checked: 32`.
 
 ## Horizontal line-edge candidate
 

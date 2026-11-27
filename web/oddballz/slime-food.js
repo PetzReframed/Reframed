@@ -2,7 +2,7 @@ import {clearOddballzFilmstrip,keepOddballzSpriteInside,oddballzFilmstripIdle,od
 import {playOddballzPhysicalSound,putOddballzPhysicalInShelf} from './physical-owner.js';
 import {reinforceOddballzCat} from './cat-reinforcement.js';
 import {refreshOddballzShelfFlavor} from './shelf-contents.js';
-import {oddballzCreatureFor,oddballzUnits,tellOddballzCreatures} from './units.js';
+import {nearestOddballzToyContact,oddballzUnits,tellOddballzCreatures} from './units.js';
 
 const word=n=>n<<16>>16;
 
@@ -32,9 +32,11 @@ function drop(tube,w){
  w.cursor(0,0);
  if(tube.speed>50){tellOddballzCreatures(w,50);return;}
  // ac4e..ac5e expands the Cat's right edge twice, with no change to bottom.
- const u=oddballzCreatureFor(w,tube),cat=u.cat.rect,r=tube.rect;
- if(Math.max(r.left,word(cat.left-100))<Math.min(r.right,word(cat.right+200))&&
-    Math.max(r.top,word(cat.top-100))<Math.min(r.bottom,cat.bottom)){
+ const r=tube.rect;
+ const u=nearestOddballzToyContact(w,tube,({rect})=>
+  Math.max(r.left,word(rect.left-100))<Math.min(r.right,word(rect.right+200))&&
+  Math.max(r.top,word(rect.top-100))<Math.min(r.bottom,rect.bottom));
+ if(u){
   u.event(49);if(u.cat.sm.state!==84)reinforceOddballzCat(u.cat,1,u);
   // Port addition (units.js): to the other creatures it was dropped somewhere else.
   for(const unit of oddballzUnits(w))if(unit!==u)unit.event(48);
@@ -61,7 +63,7 @@ export function tickOddballzSlimeFood(tube,w){
   if(edge.dropped)drop(tube,w);
  }else if(edge.grabbed||edge.grabbedRight){
   sequence(tube,'GrabbedA');cue(tube,w,111);
-  if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30).showTip(0x2347);tellOddballzCreatures(w,47);}
+  if(edge.grabbed){w.cursor(4,1);w.resolveSprite(30)?.showTip?.(0x2347);tellOddballzCreatures(w,47);}
  }
  if(tube.holder===null){
   const rect=stepOddballzFilmstrip(tube.player,tube.rect);

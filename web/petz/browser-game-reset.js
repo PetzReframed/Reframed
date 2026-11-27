@@ -13,7 +13,7 @@ import {BROWSER_BACKGROUND_MUTE_KEY} from './browser-sound-options.js';
 // cacheStorage: the browser's Cache Storage (null where there is none). The all scope also removes the Voice Commands
 // Engine kept there (browser-voice-engine-store.js, imported only then: no voice module loads while voice commands
 // are off), with the Voice Commands option, so that the reload does not download the engine again.
-export async function resetBrowserGame({scope='rooms',storage,indexedDB=globalThis.indexedDB,cacheStorage=(()=>{try{return globalThis.caches??null;}catch{return null;}})(),close,reload,namespace='petz-native.application.v1'}){
+export async function resetBrowserGame({scope='rooms',storage,desktopFetch=null,indexedDB=globalThis.indexedDB,cacheStorage=(()=>{try{return globalThis.caches??null;}catch{return null;}})(),close,reload,namespace='petz-native.application.v1'}){
  if(!['rooms','all'].includes(scope))throw Error('Choose what to reset.');
  if(!await close())return false;
  if(scope==='all'){
@@ -29,6 +29,13 @@ export async function resetBrowserGame({scope='rooms',storage,indexedDB=globalTh
   if(coordinated)await locks.request(browserNativePetStorageLockName(name),{mode:'exclusive'},clearNative);
   else await clearNative();
   await clearPetStore(indexedDB,'petz-online.file-library.v1','files',true);
+  if(desktopFetch){
+   const {clearDesktopPetSaves}=await import('./desktop-native-save-store.js');
+   await clearDesktopPetSaves(desktopFetch);
+   const removed=await desktopFetch('/__desktop/voice',{method:'DELETE'});
+   if(!removed.ok)throw Error('Cannot clear desktop speech engine files ('+removed.status+').');
+  }
+  await clearPetStore(indexedDB,'petz-portrait-coverage','masks',false);
   await cacheStorage?.delete((await import('./browser-voice-engine-store.js')).BROWSER_VOICE_ENGINE_CACHE);
  }
  const timingKey=namespace+':neglect-timing';
@@ -42,7 +49,7 @@ export async function resetBrowserGame({scope='rooms',storage,indexedDB=globalTh
  for(let i=0;i<storage.length;i++){
   const key=storage.key(i);
   if(scope==='rooms'&&key===timingKey)continue;
-  if(key?.startsWith(namespace+':')||key?.startsWith(namespace+'-files:')||key===BROWSER_FRAME_RATE_KEY||key===BROWSER_RATE_OVERLAY_KEY||key===BROWSER_GPU_DRAWING_KEY||key===BROWSER_BACKUP_REMINDERS_KEY||key===BROWSER_BACKUP_REMINDER_INTERVAL_KEY||key===BROWSER_BACKUP_REMINDER_STARTED_KEY /*the backup reminder: on again, an hour after the next start*/||key===BROWSER_VOICE_FEEDBACK_KEY||key===BROWSER_BACKGROUND_MUTE_KEY||key===BROWSER_WEATHER_FAST_KEY||key===BROWSER_NEGLECT_OFFLINE_KEY||key===BROWSER_NEGLECT_PUT_AWAY_KEY||key===BROWSER_CATS_EAT_MICE_KEY||key===BROWSER_GROW_WHILE_AWAY_KEY||key===BROWSER_HOST_OPTIONS_KEY||key===BROWSER_PET_AUTOSAVE_KEY||key===BROWSER_LANGUAGE_KEY||key===BROWSER_KEYBINDS_KEY||key===BROWSER_PHOTO_FORMAT_KEY||key===BROWSER_PHOTO_TOYS_KEY||key===BROWSER_PHOTO_TRANSPARENT_KEY||key===BROWSER_PHOTO_NAME_TAGS_KEY||key===BROWSER_NAME_TAGS_KEY /*name tags: off again, on the pets and in photos*/||key===BROWSER_SKIP_INTRO_KEY /*Skip the intro: off again*/||key==='petz-port.room-weather'||key==='petz-port.room-lighting'||key==='petz-port.host-visits'||key==='petz-port.behavior-options' /*Behavior Options: every goal on again*/||key==='petz-port.jukebox-loop'||key==='petz-port.rehome-share'||key==='petz-port.local-files-off' /*Local Files' check boxes: everything is on again*/||scope==='all'&&key==='petz-port.voice' /*Voice Commands: off, with its engine gone*/)keys.push(key);
+  if(key?.startsWith(namespace+':')||key?.startsWith(namespace+'-files:')||key===BROWSER_FRAME_RATE_KEY||key===BROWSER_RATE_OVERLAY_KEY||key===BROWSER_GPU_DRAWING_KEY||key===BROWSER_BACKUP_REMINDERS_KEY||key===BROWSER_BACKUP_REMINDER_INTERVAL_KEY||key===BROWSER_BACKUP_REMINDER_STARTED_KEY /*the backup reminder: on again, an hour after the next start*/||key===BROWSER_VOICE_FEEDBACK_KEY||key===BROWSER_BACKGROUND_MUTE_KEY||key===BROWSER_WEATHER_FAST_KEY||key===BROWSER_NEGLECT_OFFLINE_KEY||key===BROWSER_NEGLECT_PUT_AWAY_KEY||key===BROWSER_CATS_EAT_MICE_KEY||key===BROWSER_GROW_WHILE_AWAY_KEY||key===BROWSER_HOST_OPTIONS_KEY||key===BROWSER_PET_AUTOSAVE_KEY||key===BROWSER_LANGUAGE_KEY||key===BROWSER_KEYBINDS_KEY||key===BROWSER_PHOTO_FORMAT_KEY||key===BROWSER_PHOTO_TOYS_KEY||key===BROWSER_PHOTO_TRANSPARENT_KEY||key===BROWSER_PHOTO_NAME_TAGS_KEY||key===BROWSER_NAME_TAGS_KEY /*name tags: off again, on the pets and in photos*/||key===BROWSER_SKIP_INTRO_KEY /*Skip the intro: off again*/||key==='petz-port.room-weather'||key==='petz-port.room-lighting'||key==='petz-port.host-visits'||key==='petz-port.behavior-options' /*Behavior Options: every goal on again*/||key==='petz-port.jukebox-loop'||key==='petz-port.rehome-enabled'||key==='petz-port.rehome-server'||key==='petz-port.rehome-share'||key==='petz-port.local-files-off' /*Local Files' check boxes: everything is on again*/||scope==='all'&&key==='petz-port.voice' /*Voice Commands: off, with its engine gone*/)keys.push(key);
  }
  for(const key of keys)storage.removeItem(key);
  reload();return true;

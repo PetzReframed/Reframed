@@ -122,6 +122,13 @@ test('PETZ_SKIP_PREGAME unset leaves the page waiting for Run',()=>{
   const run=buttons(root).find(x=>x.textContent==='Run');assert.equal(run.disabled,false);assert.equal(run.hidden,false);assert.equal(session.snapshot().loading,null);
  }
 });
+test('packaged Petz begins loading while the audio device awaits its first gesture',()=>{
+ const {audio,view}=audioView();view.__REFRAMED_DESKTOP__=true;
+ view.AudioContext.prototype.resume=function(){this.resumed++;return new Promise(()=>{});};
+ const {root}=dom(view),session=mountNativeApplicationPage(root,{});
+ assert.equal(session.snapshot().phase,'loading');assert.equal(audio.contexts.length,1);
+ assert.equal(audio.contexts[0].resumed,1);assert.ok(buttons(root).find(button=>button.textContent==='Run').disabled);
+});
 test('PETZ_SKIP_PREGAME waits for audio and retries a rejected activation without duplicate startup',async()=>{
  const {audio,view}=audioView(),{root}=dom(view);let rejected=true;view.AudioContext.prototype.resume=function(){this.resumed++;if(rejected)return Promise.reject(Error('activation denied'));this.state='running';return Promise.resolve();};
  const session=mountNativeApplicationPage(root,{uiConfiguration:{skipPregame:true}});assert.equal(session.snapshot().phase,'awaiting-audio');assert.equal(audio.contexts.length,1);assert.equal(audio.contexts[0].resumed,0);

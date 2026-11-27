@@ -38,8 +38,24 @@ test('a wheel turn over the playpen counts notches only while the colour list is
  const f=openPicker(),world=Object.assign(f.w,{flavorPicker:f.picker,stage:{width:640,height:480}});
  const canvas=Object.assign(new EventTarget(),{dataset:{},getBoundingClientRect:()=>({left:0,top:0,width:640,height:480})});
  bindOddballzPlaypenPointer({canvas,doc:new EventTarget(),playpen:{pointer:createOddballzPointer(),world}});
- const wheel=deltaY=>canvas.dispatchEvent(Object.assign(new Event('wheel',{cancelable:true}),{deltaY}));
+ const wheel=deltaY=>canvas.dispatchEvent(Object.assign(new Event('wheel',{cancelable:true}),{deltaY,clientX:100,clientY:150}));
  wheel(120);wheel(3);wheel(-100);assert.equal(world.flavorWheel,1);
  pointOddballzFlavorPicker(f.picker,world);assert.deepEqual(f.rows(),[4,5,6,7,8,9]);
  f.picker.field7f7b=0;wheel(120);assert.equal(world.flavorWheel,0,'a shut list counts nothing');
+});
+
+test('the open Flavorizer takes a wheel turn over its scaled palette while the rest of the canvas can scroll',()=>{
+ const f=openPicker(),world=Object.assign(f.w,{flavorPicker:f.picker,stage:{width:640,height:480}});
+ const canvas=Object.assign(new EventTarget(),{dataset:{},getBoundingClientRect:()=>({left:20,top:30,width:320,height:240})});
+ const pointer=createOddballzPointer();
+ bindOddballzPlaypenPointer({canvas,doc:new EventTarget(),playpen:{pointer,world}});
+ function wheel(clientX,clientY,ctrlKey=false){
+  const e=Object.assign(new Event('wheel',{cancelable:true}),{deltaY:120,clientX,clientY,ctrlKey});
+  canvas.dispatchEvent(e);return e.defaultPrevented;
+ }
+ assert.equal(wheel(220,105),false);assert.equal(world.flavorWheel,0);
+ assert.equal(wheel(70,105,true),false);assert.equal(world.flavorWheel,0);
+ assert.equal(wheel(70,105),true);assert.deepEqual([pointer.x,pointer.y,world.flavorWheel],[100,150,1]);
+ pointOddballzFlavorPicker(f.picker,world);assert.deepEqual(f.rows(),[4,5,6,7,8,9]);
+ f.picker.field7f7b=0;assert.equal(wheel(70,105),false);assert.equal(world.flavorWheel,0);
 });

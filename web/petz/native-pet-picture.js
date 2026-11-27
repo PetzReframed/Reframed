@@ -7,6 +7,7 @@ import {createNativeBallStateConstruction} from './native-ball-state-constructio
 import {createNativeRetainedDestruction} from './native-retained-destruction.js';
 import {copyNativeBallStateRaw} from './native-frame-reference.js';
 import {createNativePetSaveBitmap} from './native-pet-save-bitmap.js';
+import {combinePortraitCoverage} from './native-pet-portrait-coverage.js';
 import {NATIVE_PET_CONSTRUCTION_VTABLES} from './native-pet-construction.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 // Pet portrait4d3620..4d3ccb. EH5def70/map5def90 owns the copied
@@ -61,7 +62,7 @@ export function createNativePetPicture(world){
       }
      }
     }
-    if(world.renderNativePetPicture45a960!==undefined)return call('renderNativePetPicture45a960',model,state,bounds,target,4,0,0);const views=createNativeHeapRecordViews(heap,stack);views.pointers.add(0x60+0xe4);return createNativeBallzBitmapRendering(world).render(p,model,views.record(0x60,0x134),bounds,target,4,0,0);
+    if(world.renderNativePetPicture45a960!==undefined)return call('renderNativePetPicture45a960',model,state,bounds,target,4,0,0);const views=createNativeHeapRecordViews(heap,stack);views.pointers.add(0x60+0xe4);return createNativeBallzBitmapRendering(world).render(p,model,views.record(0x60,0x134),bounds,target,4,0,0,true);
    }finally{if(saved)order.set(saved);}
   }
   let eh=-1,allocation=null;
@@ -87,6 +88,7 @@ export function createNativePetPicture(world){
      const tail=(width-padding+2)*3;if(tail<width*3)for(let y=0;y<height;y++)for(let x=tail;x<width*3;x+=3){const o=40+y*width*3+x;pixels[o]=blue;pixels[o+1]=green;pixels[o+2]=red;}}
     const overlay=call('globalLock',second);let from=40,to=40+(2*width-w)*3;
     for(let y=0;y<h;y++){for(let x=0;x<w;x++){if(overlay[from]!==blue||overlay[from+1]!==green||overlay[from+2]!==red){pixels[to]=overlay[from];pixels[to+1]=overlay[from+1];pixels[to+2]=overlay[from+2];}from+=3;to+=3;}to+=(width-w)*3;}
+    combinePortraitCoverage(first,second,width,height,w,h,padding);
     const unlock=world.globalUnlock;if(typeof unlock!=='function')fail('globalUnlock');unlock.call(world,second);call('globalFree',second);unlock.call(world,first);
    }
    bitmap.install(heap.readPointer(actor.execution.field4b64,0x1404),first,243);eh=-1;states.destroy(state);heap.releaseStackStorage(stack);

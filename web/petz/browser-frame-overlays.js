@@ -14,6 +14,12 @@ export function carryBrowserFrameOverlays(previous,current){
   if(!before)return current;
   if(before===2&&supersedesPlacement(previous[0],current[0])&&supersedesPlacement(previous[1],current[1]))return current;
  }
+ // A frame without new controls carries the Case and search placements at rest.
+ if(!after&&before===2&&previous[0].element!==previous[1].element){
+  const first=previous[0],second=previous[1];
+  if(!(first.dx||first.dy||second.dx||second.dy))return previous;
+  return [first.dx||first.dy?{...first,dx:0,dy:0}:first,second.dx||second.dy?{...second,dx:0,dy:0}:second];
+ }
  if(before===1&&!after){
   const o=previous[0];return o.dx||o.dy?[{...o,dx:0,dy:0}]:previous;
  }

@@ -84,6 +84,20 @@ class TestStore:
 
 
 class ServerTests(unittest.TestCase):
+    def test_desktop_area_modules_are_served_to_game_startup(self):
+        for name in ('desktop-screen-saver', 'desktop-showcase-storage', 'native-desktop-area', 'native-screen-saver-area'):
+            path = f'petz/{name}.js'
+            with self.subTest(path=path), self.fetch('/' + path) as response:
+                self.assertEqual(response.headers.get_content_type(), 'text/javascript')
+                self.assertEqual(response.read(), (WEB_ROOT / path).read_bytes())
+
+    def test_portrait_coverage_modules_are_served_to_game_startup(self):
+        for name in ('browser-pet-portrait-store', 'native-pet-portrait-coverage'):
+            path = f'petz/{name}.js'
+            with self.subTest(path=path), self.fetch('/' + path) as response:
+                self.assertEqual(response.headers.get_content_type(), 'text/javascript')
+                self.assertEqual(response.read(), (WEB_ROOT / path).read_bytes())
+
     def test_keybind_settings_module_is_served(self):
         with self.fetch('/petz/browser-keybind-settings.js') as response:
             self.assertEqual(response.status, 200)
@@ -1121,6 +1135,58 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Malformed BHD"})
 
+    def test_authored_compact_individual_preview_reconstructs_full_http_response(self):
+        from tests.petz.fixtures.geometry_cat import write_geometry_cat
+
+        def frame(tag):
+            points = struct.pack("<3h3bB", -tag, tag, 20, 0, -128, tag, 255) * 67
+            return struct.pack("<6hH", 0, 0, 0, 0, 0, 0, 16 + tag) + points + struct.pack("<3h", 1, 5, -tag)
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            store, key = write_geometry_cat(root, animation_groups=[[frame(1), frame(2)], [frame(3)]])
+            self.addCleanup(AssetStore.pe.cache_clear)
+            textures = TextureLibrary(store, root / "textures")
+            adult = "[Species]\n1\n[Ballz Info]\n" + "1 -1 -1 0 -1 0 0 -1\n" * 67
+            ids = [2, 0, 1, 2]
+            payload = {"adult": adult, "juvenile": adult + "[Default Scales]\n82\n94\n", "frameIds": ids}
+            with (patch.object(TestStore, "breeds", store.breeds),
+                  patch.object(TestStore, "individual_model", side_effect=store.individual_model),
+                  patch.object(TestStore, "individual_raw_resources", side_effect=store.individual_raw_resources),
+                  patch.object(self.textures, "individual", side_effect=textures.individual)):
+                responses = []
+                for option in ({}, {"rawResources": True}):
+                    with self.fetch(f"/api/individual-preview/{key}", json.dumps(payload | option).encode()) as response:
+                        self.assertEqual(response.status, 200)
+                        responses.append(json.load(response))
+            full, compact = responses
+            self.assertEqual(compact["textures"], full["textures"])
+            raw = compact["rawResources"]
+            directory = b64decode(raw["directory"]["encoded"], validate=True)
+            group_count, first_end, last_end = struct.unpack_from("<3H", directory, 38 + 67*2)
+            self.assertEqual((group_count, first_end, last_end), (2, 2, 3))
+            group_starts = [0, first_end]
+            self.assertEqual([group["animation"] for group in raw["groups"]], [1, 0])
+            frames = {}
+            for group in raw["groups"]:
+                data = b64decode(group["encoded"], validate=True)
+                self.assertEqual(sha256(data).hexdigest(), group["sha256"])
+                for index, offset in enumerate(group["frameOffsets"]):
+                    points = list(struct.iter_unpack("<3h3bB", data[offset + 14:offset + 14 + 670]))
+                    count, ball, delta = struct.unpack_from("<3h", data, offset + 14 + 670)
+                    self.assertEqual(count, 1)
+                    frames[group_starts[group["animation"]] + index] = (
+                        [list(p[:3]) for p in points], [list(p[3:6]) for p in points],
+                        struct.unpack_from("<H", data, offset + 12)[0], [{"ball": ball, "delta": delta}])
+            restored = compact["model"]
+            self.assertEqual(restored["resourceFrameIds"], ids)
+            self.assertNotIn("changes", restored["sizing"])
+            for index, field in enumerate(("rawFrames", "frameRotations", "frameFlags")):
+                self.assertNotIn(field, restored)
+                restored[field] = [frames[i][index] for i in ids]
+            restored["sizing"]["changes"] = [frames[i][3] for i in ids]
+            self.assertEqual(restored, full["model"])
+
     @unittest.skipUnless(os.environ.get("PETZ_GAME_DIR"), "Set PETZ_GAME_DIR for local-asset integration tests")
     def test_installed_individual_packets_reconstruct_exactly_with_unchanged_textures(self):
         store = AssetStore(Path(os.environ["PETZ_GAME_DIR"]))
@@ -1334,6 +1400,49 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(json.load(response), {
                 "ballCount": 1, "groupCount": 1, "frameCount": 1, "encoded": "Rml4dHVyZQ=="})
 
+    def test_authored_raw_frame_http_packets_round_trip_and_reject_malformed_group(self):
+        from tests.petz.fixtures.resource_pe import resource_pe
+
+        # Group zero reuses its first physical frame after the second. The
+        # directory also names a third, separate frame in malformed group one.
+        bhd = bytearray(46)
+        struct.pack_into("<4H", bhd, 0, 46, 0, 15, 1)
+        struct.pack_into("<4H", bhd, 38, 17, 2, 3, 4)
+        directory = bytes(bhd) + struct.pack("<4I", 6, 32, 6, 6)
+        def frame(flag, x):
+            return struct.pack("<6hH3h3bBH", 0, 0, 0, 0, 0, 0, flag, x, 12, -4, -128, 1, 127, 252, 0)
+        bdt = struct.pack("<IH", 58, 15) + frame(9, 31) + frame(10, -72)
+        bad = struct.pack("<IH", 32, 15) + bytes(25)
+        module, _ = resource_pe({("BHD", "CAT"): directory, ("BDT", "CAT0"): bdt, ("BDT", "CAT1"): bad})
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for name, data in (("Catz/Ink.cat", b""), ("Area/Desk.env", b""), ("Catz 5 Rez.dll", module)):
+                path = root / "Resource" / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+            store = AssetStore(root)
+            self.addCleanup(AssetStore.pe.cache_clear)
+            key, = store.breeds
+            with (patch.object(TestStore, "breeds", store.breeds),
+                  patch.object(TestStore, "raw_frame_directory", side_effect=store.raw_frame_directory),
+                  patch.object(TestStore, "raw_frame_data", side_effect=store.raw_frame_data)):
+                for route, data, resource in ((f"/api/raw-frame-directory/{key}", directory, "CAT"),
+                                              (f"/api/raw-frames/{key}?animation=0", bdt, "CAT0")):
+                    with self.subTest(route=route), self.fetch(route) as response:
+                        self.assertEqual(response.status, 200)
+                        packet = json.load(response)
+                        self.assertEqual(b64decode(packet["encoded"], validate=True), data)
+                        self.assertEqual(packet["sha256"], sha256(data).hexdigest())
+                        self.assertEqual(packet["source"], {"container": "Catz 5 Rez.dll", "resource": resource})
+                        self.assertEqual((packet["species"], packet["ballCount"]), ("cat", 1))
+                        if resource == "CAT":
+                            self.assertEqual((packet["groupCount"], packet["frameCount"]), (2, 4))
+                        else:
+                            self.assertEqual((packet["animation"], packet["frameOffsets"]), (0, [6, 32, 6]))
+                with self.fetch(f"/api/raw-frames/{key}?animation=1") as response:
+                    self.assertEqual(response.status, 422)
+                    self.assertEqual(json.load(response), {"error": "Unsupported or truncated BDT animation"})
+
     def test_raw_frame_directory_rejects_queries_and_unknown_breeds(self):
         for query in ("?animation=0", "?variationSeed=1", "?unknown=", "?unknown"):
             with self.subTest(query=query), self.fetch("/api/raw-frame-directory/cat-test" + query) as response:
@@ -1427,21 +1536,85 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(response.status, 422)
             self.assertIn("error", json.load(response))
 
-    def test_scene(self):
-        with self.fetch("/api/scenes/scene-test") as response:
-            self.assertEqual(response.headers["Content-Type"], "image/bmp")
-            self.assertEqual(response.read(), b"BM-test")
+    def test_scene_background_route_selects_named_or_largest_non_icon_bitmap(self):
+        from tests.petz.fixtures.resource_pe import resource_pe
+
+        # The small indexed DIB must gain its BMP file header. The larger
+        # alternative already has a file header and must retain all its bytes.
+        dib = (struct.pack("<IiiHHIIiiII", 40, 2, 1, 1, 8, 0, 4, 0, 0, 2, 0)
+               + bytes.fromhex("01 05 09 00 02 06 0a 00 01 00 aa bb"))
+        indexed = struct.pack("<2sIHHI", b"BM", 66, 0, 0, 62) + dib
+        color = (struct.pack("<2sIHHI", b"BM", 78, 0, 0, 54)
+                 + struct.pack("<IiiHHIIiiII", 40, 4, 2, 1, 24, 0, 24, 0, 0, 0, 0) + bytes(range(24)))
+        icon = struct.pack("<IiiHHIIiiII", 40, 16, 1, 1, 24, 0, 48, 0, 0, 0, 0) + bytes(48)
+        pictures = {("BMP", "CATDEN"): dib, ("BMP", "WALL"): color, ("BMP", "ICON_ENTRY"): icon}
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            area = root / "Resource/Area"
+            area.mkdir(parents=True)
+            breeds = root / "Resource/Catz"
+            breeds.mkdir()
+            (breeds / "Ink.cat").touch()
+            module, _ = resource_pe(pictures)
+            (area / "Cat-Den.env").write_bytes(module)
+            (area / "Loft.env").write_bytes(module)
+            (area / "Empty.env").write_bytes(resource_pe({("BMP", "ICON_ENTRY"): icon})[0])
+            store = AssetStore(root)
+            self.addCleanup(AssetStore.pe.cache_clear)
+            keys = {path.stem: key for key, path in store.scenes.items()}
+            with (patch.object(TestStore, "scenes", store.scenes),
+                  patch.object(TestStore, "scene", side_effect=store.scene)):
+                for name, expected in (("Cat-Den", indexed), ("Loft", color)):
+                    with self.subTest(scene=name), self.fetch(f"/api/scenes/{keys[name]}") as response:
+                        self.assertEqual(response.status, 200)
+                        self.assertEqual(response.headers["Content-Type"], "image/bmp")
+                        self.assertEqual(response.read(), expected)
+                for key, status, reason in ((keys["Empty"], 422, "No bitmap background in Empty.env"),
+                                            ("missing", 404, "Unknown scene")):
+                    with self.subTest(key=key), self.fetch(f"/api/scenes/{key}") as response:
+                        self.assertEqual(response.status, status)
+                        self.assertEqual(json.load(response), {"error": reason})
 
     def test_foot_sprite_route_and_invalid_requests(self):
-        for code in ("C1", "D1", "G1", "S1", "W1"):
-            with self.subTest(code=code), self.fetch(f"/api/foot-sprites/{code}") as response:
-                self.assertEqual(response.status, 200)
-                self.assertEqual(json.load(response), {"code": code, "sequence": "FootA", "frames": []})
-        for suffix, status in (("d1", 422), ("unknown", 422), ("", 422), ("D1?frame=0", 400),
-                               ("..%2FD1", 422)):
-            with self.subTest(suffix=suffix), self.fetch("/api/foot-sprites/" + suffix) as response:
-                self.assertEqual(response.status, status)
-                self.assertIn("error", json.load(response))
+        from tests.petz.fixtures.resource_pe import resource_pe
+        from tests.petz.test_assets import synthetic_foot_sprite
+
+        codes = ("C1", "D1", "G1", "S1", "W1")
+        resources = {}
+        for index, code in enumerate(codes, 1):
+            runs = bytes([0x81, 2, 0, index, 3, index + 10, index + 20, 255])
+            resources["SPR", "FOOT_" + code] = synthetic_foot_sprite([
+                (-index, 3, 3, 2, runs), (index, -4, 2, 1, b"\x82")])
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for name in ("Catz/Ink.cat", "Area/Desk.env"):
+                path = root / "Resource" / name
+                path.parent.mkdir(parents=True)
+                path.touch()
+            module = root / "Resource/Petz 5 Rez.dll"
+            module.write_bytes(resource_pe(resources)[0])
+            store = AssetStore(root)
+            self.addCleanup(AssetStore.pe.cache_clear)
+            with patch.object(TestStore, "foot_sprite", side_effect=store.foot_sprite):
+                for index, code in enumerate(codes, 1):
+                    with self.subTest(code=code), self.fetch(f"/api/foot-sprites/{code}") as response:
+                        self.assertEqual(response.status, 200)
+                        self.assertEqual(json.load(response), {
+                            "code": code, "resource": "FOOT_" + code, "sequence": "FootA", "flags": 8,
+                            "frames": [{"left": -index, "top": 3, "width": 3, "height": 2,
+                                        "indices": [None, 0, index, index + 10, index + 20, 255]},
+                                       {"left": index, "top": -4, "width": 2, "height": 1, "indices": [None, None]}]})
+                for suffix, status in (("d1", 422), ("unknown", 422), ("", 422), ("D1?frame=0", 400),
+                                       ("..%2FD1", 422)):
+                    with self.subTest(suffix=suffix), self.fetch("/api/foot-sprites/" + suffix) as response:
+                        self.assertEqual(response.status, status)
+                        self.assertIn("error", json.load(response))
+                resources["SPR", "FOOT_W1"] = synthetic_foot_sprite([(0, 0, 2, 2, b"\x83\x81")])
+                module.write_bytes(resource_pe(resources)[0])
+                AssetStore.pe.cache_clear()
+                with self.fetch("/api/foot-sprites/W1") as response:
+                    self.assertEqual(response.status, 422)
+                    self.assertEqual(json.load(response), {"error": "Foot sprite run exceeds its row or frame"})
 
     def test_script_summary(self):
         with self.fetch("/api/scripts/cat-test?source=species:CAT") as response:

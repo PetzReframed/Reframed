@@ -29,7 +29,7 @@ export function refreshOddballzPettingSound(world){
  const ballz=world.cat.being.ballz;
  if(ballz.textureOverride===null)return;
  ballz.textureOverride=null;
- playOddballzCatSound(world,13);
+ if(world.cat.sound)playOddballzCatSound(world,13);
 }
 
 // 1130:204e (+1c8), with loop override zero: the owner supplies all four
@@ -57,11 +57,7 @@ export function playOddballzEggVoice({cat,scene,shelfSound,shell,unit},code,id){
 // (profile 137, default 1), clearing that one flag for the next launch.
 export function initializeOddballzTrayVoices(w){
  const {eggs}=w.crate;
- if(!eggs.length||!eggs.every(egg=>{
-  if(typeof egg.code!=='string')return false;
-  const code=egg.code.toLowerCase();
-  return w.shelfSound?.hasTrayVoice?.(egg.code)&&w.scene.catSoundTables?.has('\\ptzfiles\\odd\\'+code+'\\'+code+'_snd.txt');
- }))return;
+ if(!eggs.length)return;
  const integers=w.scene.creatureProfiles?.integers;
  const newEggSlots=[];
  if(!w.debugWord){
@@ -77,6 +73,13 @@ export function initializeOddballzTrayVoices(w){
  // The manager keeps the pairs themselves at +4a beside this count (+48); 11b8:0152 reads them for dialog 615.
  w.crate.newEggSlots=newEggSlots;
  if(newEggSlots.length)w.scene.writeCreatureProfile?.({newEggSlots});
+ // Registering the TAG and clearing profile 137 precede the Cat's optional tray calls.
+ w.crate.trayVoicesAvailable=eggs.some(egg=>{
+  if(typeof egg.code!=='string')return false;
+  const code=egg.code.toLowerCase();
+  return w.shelfSound?.hasTrayVoice?.(egg.code)&&w.scene.catSoundTables?.has('\\ptzfiles\\odd\\'+code+'\\'+code+'_snd.txt');
+ });
+ if(!w.crate.trayVoicesAvailable)return;
  // 10c0:0fcf sets all three words only on hidden startup.
  w.cat.field9259=0;w.cat.field925b=0;w.cat.field925d=0;
 }

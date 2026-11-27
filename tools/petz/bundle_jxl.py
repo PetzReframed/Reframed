@@ -85,16 +85,14 @@ def tree_pictures(tree: Path) -> dict:
     return found
 
 
-def picture_places(files: dict, references: dict, modules: dict, pictures: dict) -> dict:
-    """{byte file name: [(offset, length, SHA-256)]}: where the tree's pictures lie in the byte files (files: {name:
-    bytes}), in increasing order. Candidates are the packets' references (references: {name: {(offset, length)}}) and
-    the RT_BITMAP and BMP resources of every whole module (modules: {install path: [byte file, offset, size, SHA-256]};
-    a picture no packet reads still travels in its module); each is taken by the SHA-256 of its bytes."""
+def resource_ranges(files, references, modules):
+    """Group packet and whole-module spans for the picture and converted-format passes."""
     from tools.petz.assets.pe import PeError, read_pe
-    ranges = {name: set(found) for name, found in references.items()}
+    pictures = {name: set(spans) for name, spans in references.items()}
+    converted = {name: set(spans) for name, spans in references.items()}
     for target, base, size, _ in modules.values():
         try:
-            module = read_pe(bytes(files[target][base:base + size]))
+            module = read_pe(bytes(memoryview(files[target])[base:base + size]))
         except PeError:
             continue
         if module.resource_section is None:
@@ -102,7 +100,17 @@ def picture_places(files: dict, references: dict, modules: dict, pictures: dict)
         section = module.sections[module.resource_section]
         for entry in module.entries:
             if entry.type in PICTURE_TYPES:
-                ranges.setdefault(target, set()).add((base + section.offset + entry.rva - section.rva, entry.size))
+                ranges = pictures
+            elif entry.type in CONVERTED_TYPES or entry.type == "BHD":
+                ranges = converted
+            else:
+                continue
+            ranges.setdefault(target, set()).add((base + section.offset + entry.rva - section.rva, entry.size))
+    return pictures, converted
+
+
+def picture_places(files: dict, ranges: dict, pictures: dict) -> dict:
+    """Match candidate byte spans against the recorded picture sizes and hashes."""
     sizes, found = {length for length, _, _ in pictures.values()}, {}
     for name, candidates in ranges.items():
         data = files.get(name)
@@ -160,7 +168,7 @@ def form(data: bytes, places: list, pictures: dict, converted: dict | None = Non
     return head + b"".join(table) + lengths + bytes(rest) + b"".join(packages)
 
 
-def converted_places(files: dict, references: dict, modules: dict, found: dict, sounds: dict | None = None) -> tuple[dict, dict]:
+def converted_places(files: dict, ranges: dict, found: dict, sounds: dict | None = None) -> tuple[dict, dict]:
     """The sprites, PCM sounds and body animations of the byte files, beside their pictures: (found with their places
     added, {SHA-256: (kind, package)}). found is picture_places' answer and is not changed.
 
@@ -177,19 +185,7 @@ def converted_places(files: dict, references: dict, modules: dict, found: dict, 
     two conditions. A tree stream that does not rebuild the range's bytes is not used: the sound is packed with the
     project's encoder, as a sound the tree does not hold as FLAC is."""
     from bisect import bisect_left
-    from tools.petz.assets.pe import PeError, read_pe
-    ranges, balls = {name: set(spans) for name, spans in references.items()}, set()
-    for target, base, size, _ in modules.values():
-        try:
-            module = read_pe(bytes(files[target][base:base + size]))
-        except PeError:
-            continue
-        if module.resource_section is None:
-            continue
-        section = module.sections[module.resource_section]
-        for entry in module.entries:
-            if entry.type in CONVERTED_TYPES or entry.type == "BHD":
-                ranges.setdefault(target, set()).add((base + section.offset + entry.rva - section.rva, entry.size))
+    balls = set()
     chosen = {}
     for name, spans in ranges.items():
         data = files.get(name)

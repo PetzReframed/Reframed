@@ -9,6 +9,7 @@ from unittest.mock import patch
 from server.petz.assets import AssetError
 from server.petz.additional_assets import import_additional_assets, load_identity
 from server.petz.import_assets import digest
+from tests.petz.fixtures.resource_pe import resource_pe
 
 
 class AdditionalAssetsTests(unittest.TestCase):
@@ -204,17 +205,19 @@ class LoadIdentityTests(unittest.TestCase):
         records = [struct.pack('<32s32sII', b'Sprite_Box', b'Box', 10001, 3),
                    struct.pack('<32s32sII', b'Sprite_Contents', b'Contents', 10002, 3)]
         payload = struct.pack('<I', 2) + b''.join(records)
-        resource = SimpleNamespace(kind='10', name='1003', size=len(payload), offset=0)
-        pe = SimpleNamespace(resources=[resource], data=payload)
-        with patch('server.petz.additional_assets.PeFile', return_value=pe):
-            identity = load_identity(Path('test.toy'), digest(payload))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'Fixture.toy'
+            image, _ = resource_pe({(10, 1003): payload, (10, 7): b'other data'})
+            path.write_bytes(image)
+            identity = load_identity(path, digest(image))
             self.assertEqual([r['numericId'] for r in identity['records']], [10001, 10002])
             self.assertEqual(identity['internalName'], 'Sprite_Box')
             with self.assertRaisesRegex(AssetError, 'source changed'):
-                load_identity(Path('test.toy'), '0' * 64)
-            pe.data = struct.pack('<I', 3) + payload[4:]
+                load_identity(path, '0' * 64)
+            invalid, _ = resource_pe({(10, 1003): struct.pack('<I', 3) + payload[4:]})
+            path.write_bytes(invalid)
             with self.assertRaisesRegex(AssetError, 'record count'):
-                load_identity(Path('test.toy'))
+                load_identity(path)
 
 
 if __name__ == '__main__':

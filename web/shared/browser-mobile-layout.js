@@ -358,6 +358,17 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   if(pinched&&state)return state;
   // The viewport this arrangement is for (resized, below). Phone mode is known before the desktop styles come back.
   arranged={width,height,pinched};const phone=touchBar?.capable()===true;
+  if(view.__REFRAMED_DESKTOP_PETZ__===true&&!phone){
+   // Scale the workspace, keeping the page overlays in viewport coordinates.
+   const scale=Math.min(width/1024,height/SHOWN_HEIGHT);
+   if(state?.desktop&&state.scale===scale)return state;
+   restore();
+   style(page,{position:'fixed',inset:'0',maxWidth:'none',margin:'0',padding:'0',overflow:'hidden',background:'#202020'});
+   style(viewport,{position:'absolute',inset:'0',margin:'auto',width:1024*scale+'px',height:SHOWN_HEIGHT*scale+'px',overflow:'hidden'});
+   style(workspace,{marginTop:'0',transformOrigin:'0 0',transform:`scale(${scale}) translateY(${-BROWSER_GAME_TOP}px)`});
+   geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);
+   state={desktop:true,mobile:false,scale,width:1024*scale,height:SHOWN_HEIGHT*scale};return state;
+  }
   const dialogScroll=new Map();for(const dialog of workspace.querySelectorAll('[data-native-dialog-id="128"],[data-native-dialog-id="183"],[data-native-dialog-id="160"],[data-native-dialog-id="163"],[data-native-dialog-id="164"],[data-native-dialog-id="2006"],[data-native-dialog-id="2007"],[data-native-dialog-id="2000"]')){const client=dialog.querySelector('[data-native-control-id="1184"],[data-native-control-id="1102"],[data-native-control-id="10002"],[data-native-control-id="1"]')?.parentElement;if(client)dialogScroll.set(dialog,{top:client.scrollTop,left:client.scrollLeft,focused:doc.activeElement});}
   // A browser panel's lists keep their place too: restore() gives their rows the desktop height for a moment, and the
   // layout read before they are restyled would clamp a scroll made at the phone height (Local Files' lists).
@@ -365,7 +376,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   // A scrolled popup too: restore() gives it its desktop height, where its whole list shows and its scroll is lost.
   const popupScroll=new Map([...workspace.querySelectorAll('[data-native-popup],[data-native-submenu-panel]')].filter(e=>e.scrollTop>0).map(e=>[e,e.scrollTop]));
   restore();
-  if(width>=1056){state={mobile:false,scale:1,width:1024,height:768};geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);return state;}
+  if(width>=1056&&!(view.__REFRAMED_DESKTOP_PETZ__===true&&phone)){state={mobile:false,scale:1,width:1024,height:768};geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);return state;}
   // In phone mode the page is a flex box from one arrangement to the next: a column while it is measured (the places a
   // block gives), then a row or a column. Made a block even for a moment, the browser would rebuild the layout of the
   // whole page, which gives every scroll box in it a new identity in its compositor; a scroll the compositor asks the

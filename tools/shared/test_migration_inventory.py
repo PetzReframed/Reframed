@@ -8,11 +8,38 @@ from collections import Counter, defaultdict
 from pathlib import Path
 import re
 import shlex
+from textwrap import dedent
 
 
-AREAS = ("petz", "oddballz", "shared")
 ROOT = Path(__file__).resolve().parents[2]
 STATES = ("whole", "partial", "not-direct", "browser")
+
+
+def test_areas(root):
+    return sorted(p.name for p in (root / "tests").iterdir()
+                  if p.is_dir() and p.name.isidentifier() and not p.name.startswith("_"))
+
+
+def run_commands(job):
+    """Read shell commands in inline, literal and folded workflow run steps."""
+    rows = job.splitlines()
+    lines = iter(enumerate(rows))
+    for index, line in lines:
+        step = re.match(r"^(\s*)(?:- )?run:\s*(.*)$", line)
+        if not step:
+            continue
+        shell = step[2]
+        if shell in {"|", "|-", ">", ">-"}:
+            indent = line.index("run:")
+            end = index + 1
+            while end < len(rows) and (not rows[end].strip() or len(rows[end]) - len(rows[end].lstrip()) > indent):
+                next(lines)
+                end += 1
+            body = dedent("\n".join(rows[index + 1:end]))
+            if shell.startswith(">"):
+                body = re.sub(r"(?<=\S)\n(?=[^\s])", " ", body)
+            shell = body
+        yield from shell.replace("\\\n", " ").splitlines()
 
 
 def source_selections(root):
@@ -26,10 +53,19 @@ def source_selections(root):
 
     def python(selection):
         parts = selection.split(".")
-        if len(parts) >= 3 and parts[0] == "tests" and parts[1] in AREAS:
+        if len(parts) >= 3 and parts[0] == "tests":
             selections["/".join(parts[:3]) + ".py"].add(".".join(parts[3:]))
+        elif len(parts) >= 2 and parts[0] == "deploy":
+            selections["/".join(parts[:2]) + ".py"].add(".".join(parts[2:]))
 
-    for line in job[1].splitlines():
+    def commands():
+        for step in re.split(r"(?=^      - )", job[1], flags=re.M):
+            setting = re.search(r"^ +REQUIRED_NODE_TEST: '((?:[^'\n]|'')*)' *$", step, re.M)
+            required = setting[1].replace("''", "'") if setting else None
+            for line in run_commands(step):
+                yield line, required
+
+    for line, required in commands():
         command = line.strip()
         if command.startswith(("python -m unittest ", "python -m tools.shared.ci_unittest ")):
             for selection in shlex.split(command)[3:]:
@@ -46,6 +82,9 @@ def source_selections(root):
                 if row.strip().startswith("check_fixture "):
                     _, pattern, path = shlex.split(row, comments=True)
                     selections[path].add(pattern)
+                elif row.strip().startswith("check_whole_file "):
+                    _, path = shlex.split(row, comments=True)
+                    selections[path].add("")
         elif command.startswith("mapfile -t "):
             _, _, var, redirect, path = shlex.split(command)
             if redirect == "<":
@@ -53,6 +92,8 @@ def source_selections(root):
         elif command.startswith("node --test "):
             args = shlex.split(command)
             pattern = next((arg.partition("=")[2] for arg in args if arg.startswith("--test-name-pattern=")), "")
+            if required is not None and pattern in {"$REQUIRED_NODE_TEST", "${REQUIRED_NODE_TEST}"}:
+                pattern = required
             for arg in args:
                 if arg in manifests:
                     for path in manifests[arg].read_text(encoding="utf-8").splitlines():
@@ -73,46 +114,32 @@ def browser_jobs(root):
         if not section:
             continue
         for job in re.finditer(r"^  ([\w-]+):[^\n]*\n(.*?)(?=^  \S|\Z)", section[1], re.M | re.S):
-            lines = job[2].splitlines()
-            for index, line in enumerate(lines):
-                step = re.match(r"^(\s*)(?:- )?run:\s*(.*)$", line)
-                if not step:
+            for command in run_commands(job[2]):
+                try:
+                    args = shlex.split(command, comments=True)
+                except ValueError:
                     continue
-                shell = step[2]
-                if shell in {"|", "|-", ">", ">-"}:
-                    commands = []
-                    indent = line.index("run:")
-                    for row in lines[index + 1:]:
-                        if row.strip() and len(row) - len(row.lstrip()) <= indent:
-                            break
-                        commands.append(row)
-                    shell = "\n".join(commands)
-                for command in shell.replace("\\\n", " ").splitlines():
-                    try:
-                        args = shlex.split(command, comments=True)
-                    except ValueError:
+                for pos, arg in enumerate(args):
+                    if arg.rsplit("/", 1)[-1] not in {"python", "python3"}:
                         continue
-                    for pos, arg in enumerate(args):
-                        if arg.rsplit("/", 1)[-1] not in {"python", "python3"}:
-                            continue
-                        if pos and args[0] not in {"docker", "timeout", "env"} and "=" not in args[0]:
-                            continue
-                        tail = args[pos + 1:]
-                        while tail and tail[0] in {"-u", "-B", "-m"}:
-                            tail = tail[1:]
-                        if not tail:
-                            continue
-                        name = tail[0]
-                        path = name if name.endswith(".py") else name.replace(".", "/") + ".py"
-                        if re.fullmatch(r"tests/(?:petz|oddballz|shared)/check_[\w]+\.py", path):
-                            jobs[path].add(f"{workflow.name} / {job[1]}")
+                    if pos and args[0] not in {"docker", "timeout", "env"} and "=" not in args[0]:
+                        continue
+                    tail = args[pos + 1:]
+                    while tail and tail[0] in {"-u", "-B", "-m"}:
+                        tail = tail[1:]
+                    if not tail:
+                        continue
+                    name = tail[0]
+                    path = name if name.endswith(".py") else name.replace(".", "/") + ".py"
+                    if re.fullmatch(r"tests/\w+/check_[\w]+\.py", path):
+                        jobs[path].add(f"{workflow.name} / {job[1]}")
     return jobs
 
 
 def inventory(root):
     selected = source_selections(root)
     probes = browser_jobs(root)
-    for area in AREAS:
+    for area in test_areas(root):
         for file in sorted((root / "tests" / area).iterdir()):
             name = file.name
             if name.startswith("test_") and name.endswith(".py"):
@@ -133,18 +160,19 @@ def inventory(root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--area", choices=AREAS)
+    areas = test_areas(ROOT)
+    parser.add_argument("--area", choices=areas)
     parser.add_argument("--list", choices=STATES, help="also print matching file paths and named selections")
     args = parser.parse_args()
     rows = [r for r in inventory(ROOT) if not args.area or r[0] == args.area]
     counts = Counter((area, kind, state) for area, kind, state, _, _ in rows)
     print("Direct source-job selection by file. Test results and indirect coverage are unmeasured.")
     print("area      kind   whole  partial  not-direct  browser")
-    for area in (args.area,) if args.area else AREAS:
+    for area in (args.area,) if args.area else areas:
         for kind in ("Python", "Node", "probe"):
             print(f"{area:9} {kind:6}", *[f"{counts[area, kind, status]:7}" for status in STATES])
     print("Browser probes with a direct workflow invocation (any job):")
-    for area in (args.area,) if args.area else AREAS:
+    for area in (args.area,) if args.area else areas:
         probes = [jobs for group, kind, _, _, jobs in rows if group == area and kind == "probe"]
         print(f"{area}: {sum(bool(jobs) for jobs in probes)} of {len(probes)}")
     if args.list:

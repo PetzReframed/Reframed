@@ -47,6 +47,19 @@ Each module exports its kernels and its own non-shared scratch memory, starting 
 - `motionMask`: the in-between-frame capture compare in `browser-frame-motion.js` `after`. The rectangle's current
   rows, the copy taken before the actor painted, and the owner rows go to scratch. The kernel marks each changed
   pixel (mask byte 1, owner word z, branch-free). The owner rows are copied back only when something changed.
+  For a strided sprite clip that partly overlaps earlier paint, the stock adapter uploads prior depth words only
+  across the potentially painted rows. It clears the untouched prefix and suffix of scratch in bulk. In the
+  20 × 24 fixture, a two-row overlap reduces this upload from 24 row views and 480 words to two views and
+  40 words. The test preloads stale scratch and compares the complete scalar and SIMD motion patches to
+  JavaScript, including the static paint still visible under the moving clip. This count covers input depth
+  transfers only.
+  For larger clips, the first and last changed mask bytes bound the depth rows copied back from scratch.
+  Rows outside that band retain their existing screen depth, including foreground from an earlier paint.
+  The two-row-change fixture reduces a 20 × 24 strided download from 480 words to 40 and a 64 × 24 packed
+  download from 1,536 words to 128. Both WASM adapters publish the same full motion patch as JavaScript.
+  The capture checks the actual reserve function, scratch views and mask kernel used by the draw before
+  narrowing the download. A delegated kernel may restore the stock function before returning while supplying
+  different depth values outside the mask. The regression checks that those values still reach the published patch.
 
 Both kernels have a SIMD body and a scalar tail. The SIMD body does four pixels per step: one 16-byte load, then
 swizzles. A host without SIMD gets the scalar module. A host without WebAssembly gets `null` and the original JS

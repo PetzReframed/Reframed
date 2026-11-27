@@ -12,7 +12,7 @@ import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
 GAME = os.environ.get('PETZ_GAME_DIR', '')
-WEB = os.path.join(os.path.dirname(__file__), '..', '..', 'web')
+WEB = os.path.join(os.path.dirname(__file__), '..', '..', 'web', 'petz')
 SPRITE = open(os.path.join(WEB, 'native-garment-sprite.js'), encoding='utf-8').read()
 FACTORY = open(os.path.join(WEB, 'native-garment-factory.js'), encoding='utf-8').read()
 import json

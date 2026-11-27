@@ -265,6 +265,25 @@ class StoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 RehomingStore(RehomingConfig(enabled=True, directory=Path(temporary) / 'x'))
 
+    def test_portrait_mask_follows_preview_and_released_claim_then_is_removed(self):
+        with store() as (target, clock, root):
+            payload = {'pet': base64.b64encode(build_pet()).decode('ascii')}
+            for invalid in ('A' * 1439, 'A' * 1439 + '='):
+                with self.assertRaises(RehomingRejected):
+                    target.upload({**payload, 'portraitMask': invalid})
+            mask = bytes(range(216)) * 5
+            encoded = base64.b64encode(mask).decode('ascii')
+            receipt = target.upload({**payload, 'portraitMask': encoded})
+            pet = receipt['id']
+            sidecar = root / 'portraits' / (pet + '.mask')
+            self.assertEqual(sidecar.read_bytes(), mask)
+            self.assertEqual(target.preview(pet)['portraitMask'], encoded)
+            visitor = claim(target, pet)
+            self.assertEqual(visitor['portraitMask'], encoded)
+            target.release(pet, {'claim': visitor['claim']})
+            target.withdraw(pet, {'withdraw': receipt['withdraw']})
+            self.assertFalse(sidecar.exists())
+
     def test_upload_list_claim_adopted(self):
         with store() as (target, clock, root):
             receipt = upload(target, build_pet())
@@ -485,7 +504,7 @@ class StoreTests(unittest.TestCase):
 
 
 @contextmanager
-def http_server(enabled=True, *, name_filter=True):
+def http_server(enabled=True, *, name_filter=True, allowed_origins=()):
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         names = root / 'web' / 'content' / 'pet-names' / 'en'
@@ -497,7 +516,8 @@ def http_server(enabled=True, *, name_filter=True):
         handler = handler_for(SimpleNamespace(breeds={}, scenes={}), audio_root=audio_root, texture_root=texture_root,
                               web_root=root / 'web', content_images=root / 'web' / 'images', runtime_config={},
                               crash_report_config=CrashReportConfig(enabled=False),
-                              rehoming_config=RehomingConfig(enabled=enabled, directory=root / 'rehoming', name_filter=name_filter))
+                              rehoming_config=RehomingConfig(enabled=enabled, directory=root / 'rehoming', name_filter=name_filter,
+                                                             allowed_origins=allowed_origins))
         handler.log_message = lambda *args: None
         server = PetzHTTPServer(('127.0.0.1', 0), handler)
         thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': .02}, daemon=True)
@@ -521,6 +541,50 @@ def request(server, method, path, body=None, origin=True):
 
 
 class HttpTests(unittest.TestCase):
+    def test_custom_game_origins_must_be_exact_http_origins(self):
+        def origins(value):
+            return load_rehoming_config(path='missing', environ={'PETZ_REHOMING_ALLOWED_ORIGINS': value}).allowed_origins
+        self.assertEqual(origins('https://Game.Example:443, http://[::1]:8080'), ('https://game.example', 'http://[::1]:8080'))
+        for value in ('*', 'null', 'https://user@host', 'https://example/path', 'https://example?x', 'https://*.example'):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                origins(value)
+
+    def test_custom_game_cors_is_credentialless_and_limited_to_rehoming_routes(self):
+        game = 'https://game.example'
+        with http_server(allowed_origins=(game,)) as server:
+            def send(method, route, extra=None, body=None):
+                connection = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+                try:
+                    connection.request(method, route, body=body, headers={'Origin': game, 'Sec-Fetch-Site': 'cross-site', **(extra or {})})
+                    response = connection.getresponse()
+                    return response.status, response.headers, response.read()
+                finally:
+                    connection.close()
+            pets = '/api/rehoming/pets'
+            preflight = {'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type'}
+            status, headers, _ = send('OPTIONS', pets, preflight)
+            self.assertEqual((status, headers['Access-Control-Allow-Origin'], headers['Access-Control-Allow-Methods']), (204, game, 'POST'))
+            self.assertIn('Origin', headers['Vary'])
+            self.assertNotIn('Access-Control-Allow-Credentials', headers)
+            self.assertEqual(send('GET', pets)[1]['Access-Control-Allow-Origin'], game)
+            self.assertEqual(headers['Access-Control-Allow-Headers'], 'Content-Type')
+            for expected in (400, 400, 400, 429):
+                status, headers, _ = send('POST', pets, {'Content-Type': 'application/json'}, '{}')
+                self.assertEqual(status, expected)
+                self.assertEqual(headers['Access-Control-Allow-Origin'], game)
+            for method, path, extra in [
+                ('GET', '/api/runtime-config', {}), ('GET', pets, {'Origin': 'https://other.example'}),
+                ('OPTIONS', pets + '/deadbeef/claim', preflight),
+                ('OPTIONS', pets, {**preflight, 'Access-Control-Request-Headers': 'Authorization'}),
+                ('OPTIONS', pets, {'Access-Control-Request-Method': 'DELETE'}),
+                ('POST', pets, {'Content-Type': 'application/json', 'Cookie': 'session=fixture'}),
+            ]:
+                with self.subTest(method=method, path=path, extra=extra):
+                    status, headers, _ = send(method, path, extra, '{}' if method == 'POST' else None)
+                    self.assertNotIn('Access-Control-Allow-Origin', headers)
+                    if method != 'GET':
+                        self.assertGreaterEqual(status, 400)
+
     def test_flag_off_endpoints_absent(self):
         with http_server(False) as server:
             self.assertNotIn('rehoming', request(server, 'GET', '/api/runtime-config')[1])

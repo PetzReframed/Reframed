@@ -150,6 +150,14 @@ hash was identical in the Family Room and Back Yard, 60 updates each. The differ
 
 ### What remains in Case drawing
 
+For the expanded Case toolbar, the grid repaint clears a two-pixel rim around each button before
+drawing the shared borders. On ordinary integer rectangles it now walks only that rim, keeping the
+same pixel write order. Across the eight-button test layout the fill loop visits 1,904 positions,
+down from 7,344. Direct rectangle snapshots also avoid ten intermediate mapping arrays and 38
+two-element property entries per paint. The scalar oracle compares the full drawn surface for
+clipped, overlapping and narrow cells. These counts measure the grid phase of the earlier 3.0 ms
+Case profile; the change has no new frame timing.
+
 - The draw as a whole cannot be skipped when the Case looks the same. `4e40e0` allocates its unused one-byte vector
   and stores its pointer on every call (one token), moves the slider rectangle, and writes `+3e38`/`+3e39` and
   `+43a8`; leaving the call out changes

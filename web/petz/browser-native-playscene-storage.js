@@ -79,7 +79,31 @@ export async function browserPlaysceneBackupEntries(list,files){
  return{entries,skipped};
 }
 // keeper: the codec service that packs and unpacks (browser-picture-keep.js).
-export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_DATABASE,indexedDB=globalThis.indexedDB,keeper=browserPictureKeeper()}={}){
+async function exportSceneBackup(loadFiles){
+  const [{encodeFileBackup},files]=await Promise.all([import('../shared/browser-file-backup.js'),loadFiles()]),contents=new Map();
+  for(const file of files)contents.set(file.id,file.bytes);
+  const manifest={format:BROWSER_PLAYSCENE_BACKUP_FORMAT,version:BROWSER_PLAYSCENE_BACKUP_VERSION,playscenes:files.map(f=>({id:f.id,path:PREFIX+f.name,size:f.bytes.length,ctime:f.stat.ctime,mtime:f.stat.mtime}))};
+  const zip=encodeFileBackup(manifest,[...contents].map(([id,bytes])=>({id,bytes})));
+  return new File([zip],'petz-playscenes.zip',{type:'application/zip',lastModified:0});
+ }
+ // Restore validates the whole archive first, then adds every new filename in
+ // one transaction. A stored file with the same name and other content is kept.
+ // A playscene the game cannot use is left out and named in the result's skipped.
+async function restoreSceneBackup(file,restoreFiles){
+  const {decodeFileBackup}=await import('../shared/browser-file-backup.js'),{manifest,files}=await decodeFileBackup(file);
+  if(!exactKeys(manifest,['format','version','playscenes'])||manifest.format!==BROWSER_PLAYSCENE_BACKUP_FORMAT||manifest.version!==BROWSER_PLAYSCENE_BACKUP_VERSION||!Array.isArray(manifest.playscenes))throw Error('Unsupported or malformed playscene backup manifest.');
+  const {entries,skipped}=await browserPlaysceneBackupEntries(manifest.playscenes,files);
+  if(new Set([...entries,...skipped].map(e=>e.id)).size!==files.size)throw Error('Playscene backup has extra file entries.');
+  const restored=await restoreFiles(entries);
+  return skipped.length?{...restored,skipped:skipped.map(({name,reason})=>({name,reason}))}:restored;
+ }
+
+export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_DATABASE,indexedDB=globalThis.indexedDB,keeper=browserPictureKeeper(),desktop=globalThis.__REFRAMED_DESKTOP_RESOURCES__===true}={}){
+ if(desktop){
+  const {openDesktopNativeSaveStore}=await import('./desktop-native-save-store.js');
+  const disk=await openDesktopNativeSaveStore({name,sceneDirectory:BROWSER_PLAYSCENE_DIRECTORY,validateName:filename,validateBytes:playscene});
+  return {...disk,exportBackup:()=>exportSceneBackup(disk.loadFiles),restoreBackup:file=>restoreSceneBackup(file,disk.restoreFiles)};
+ }
  if(!indexedDB||typeof name!=='string'||!name)throw Error('Playscene storage requires IndexedDB and a database name.');
  const db=await new Promise((resolve,reject)=>{const request=indexedDB.open(name,1);let failed=false;
   const fail=e=>{failed=true;reject(e);};request.onblocked=()=>fail(Error('Playscene storage is blocked by another tab.'));request.onerror=()=>fail(request.error);
@@ -148,30 +172,11 @@ export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_
    observe(store.add(next),ordinal=>observe(store.delete(previous.ordinal),()=>done(record({...next,ordinal}))));
   }));
  }
- async function exportBackup(){
-  const [{encodeFileBackup},files]=await Promise.all([import('../shared/browser-file-backup.js'),loadFiles()]),contents=new Map();
-  for(const file of files)contents.set(file.id,file.bytes);
-  const manifest={format:BROWSER_PLAYSCENE_BACKUP_FORMAT,version:BROWSER_PLAYSCENE_BACKUP_VERSION,playscenes:files.map(f=>({id:f.id,path:PREFIX+f.name,size:f.bytes.length,ctime:f.stat.ctime,mtime:f.stat.mtime}))};
-  const zip=encodeFileBackup(manifest,[...contents].map(([id,bytes])=>({id,bytes})));
-  return new File([zip],'petz-playscenes.zip',{type:'application/zip',lastModified:0});
- }
- // Restore validates the whole archive first, then adds every new filename in
- // one transaction. A stored file with the same name and other content is kept.
- // A playscene the game cannot use is left out and named in the result's skipped.
- async function restoreBackup(file){
-  if(closed)throw Error('Playscene storage is closed.');
-  const {decodeFileBackup}=await import('../shared/browser-file-backup.js'),{manifest,files}=await decodeFileBackup(file);
-  if(!exactKeys(manifest,['format','version','playscenes'])||manifest.format!==BROWSER_PLAYSCENE_BACKUP_FORMAT||manifest.version!==BROWSER_PLAYSCENE_BACKUP_VERSION||!Array.isArray(manifest.playscenes))throw Error('Unsupported or malformed playscene backup manifest.');
-  const {entries,skipped}=await browserPlaysceneBackupEntries(manifest.playscenes,files);
-  if(new Set([...entries,...skipped].map(e=>e.id)).size!==files.size)throw Error('Playscene backup has extra file entries.');
-  const restored=await restoreFiles(entries);
-  return skipped.length?{...restored,skipped:skipped.map(({name,reason})=>({name,reason}))}:restored;
- }
  // Adds every checked entry whose name is not stored yet, in one transaction, each packed first (kept).
  function restoreFiles(entries){
   return restoreBrowserPictureFiles(entries,transaction,record,async({key,name,id,stat,bytes})=>({key,name,id,stat,...await kept(bytes)}));
  }
- return{loadFiles,mountFiles,listNames,convert,commit,remove,rename,exportBackup,restoreBackup,restoreFiles,close};
+ return{loadFiles,mountFiles,listNames,convert,commit,remove,rename,exportBackup:()=>exportSceneBackup(loadFiles),restoreBackup:file=>restoreSceneBackup(file,restoreFiles),restoreFiles,close};
 }
 // Startup restore and the Editor's ofstream close. Stored playscenes enter the
 // virtual Resource\Area folder before native startup, after the shipped

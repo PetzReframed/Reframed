@@ -50,6 +50,10 @@ import {carryBrowserFrameOverlays} from './browser-frame-overlays.js';
 import {createBrowserFrameGpu} from './browser-frame-gpu.js';
 import {browserFramePhaseRate} from '../shared/browser-game-speed.js';
 import {browserBallzPoseWorkerAllowed,createBrowserBallzPoseWorker,createBrowserBallzPoseLink} from './browser-ballz-pose-link.js';
+const imageDataConstructor=globalThis.ImageData;
+const canvasPrototype=globalThis.CanvasRenderingContext2D?.prototype;
+const canvasPutImage=canvasPrototype?.putImageData;
+const phaseImageLimit=4*1024*1024;
 export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=null,onRecoveredError=null}={},makeProducer){
  if(typeof view?.requestAnimationFrame!=='function'||typeof view.cancelAnimationFrame!=='function')throw TypeError('Frame presenter requires requestAnimationFrame.');
  const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map();let frame=0,fps=60,frames=0,selected=60,speed=1;
@@ -140,13 +144,16 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   if(o.tags)(nameTags??=createBrowserNameTagFrames(view))(o,phase,visible,frame);
  }
  function hasPoseAt(header,phase){return header.pets.some(pet=>pet.poses.some(p=>Math.abs(p.t-phase)<1e-9));}
- function disjoint(a,b){
+ function disjoint(a,b,canvas){
   // Compare the actual destination pixels used by putImageData, including at the canvas edge.
   const ax=Math.trunc(a.x),bx=Math.trunc(b.x),ay=Math.trunc(a.y),by=Math.trunc(b.y);
-  return ax+a.width<=bx||bx+b.width<=ax||ay+a.height<=by||by+b.height<=ay;
+  if(ax+a.width<=bx||bx+b.width<=ax||ay+a.height<=by||by+b.height<=ay)return true;
+  // The rectangles overlap, but either may lie wholly outside the canvas.
+  return !!canvas&&(ax>=canvas.width||bx>=canvas.width||ay>=canvas.height||by>=canvas.height||
+   ax+a.width<=0||bx+b.width<=0||ay+a.height<=0||by+b.height<=0);
  }
- function integerBlit(rect){
-  return rect.x===(rect.x|0)&&rect.y===(rect.y|0)&&rect.width===(rect.width|0)&&rect.width>0&&rect.height===(rect.height|0)&&rect.height>0;
+ function boundedBlit(x,y,width,height){
+  return x===(x|0)&&y===(y|0)&&width===(width|0)&&width>0&&height===(height|0)&&height>0;
  }
  const watchedCanvases=new Set();
  function restoredCanvas(event){
@@ -186,6 +193,39 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   try{draw(visible,source);shown(visible,time);}
   finally{if(submitted.get(visible)!==source)source.close?.();}
  }
+ function putMotionPhase(context,m,phase){
+  const {patch,base}=m.motion,put=context.putImageData,Image=view.ImageData;
+  const previous=m.motionImage;m.motionImage=null;
+  // Only the stock canvas copies the image synchronously. An adapter may keep it.
+  // Keep at most 4 MiB for the second intermediate phase of this publication.
+  const reuse=phase<1&&fps===60&&Image===imageDataConstructor&&put===canvasPutImage&&
+   Object.getPrototypeOf(context)===canvasPrototype&&!Object.hasOwn(context,'putImageData')&&
+   ArrayBuffer.isView(base)&&Object.getPrototypeOf(base)===Uint8ClampedArray.prototype&&
+   !Object.hasOwn(base,'length')&&!Object.hasOwn(base,'buffer')&&base.buffer instanceof ArrayBuffer&&
+   !base.buffer.resizable&&base.length<=phaseImageLimit;
+  const scratch=reuse&&previous?.data.length===base.length?previous.data:undefined;
+  const pixels=phase>=1&&base instanceof Uint8ClampedArray&&base.buffer instanceof ArrayBuffer?base:composeBrowserFrameMotion(patch,base,phase,scratch);
+  const width=patch.width,height=patch.height;
+  const image=scratch&&previous.width===width&&previous.height===height?previous:new Image(pixels,width,height);
+  Reflect.apply(put,context,[image,patch.x,patch.y]);
+  if(reuse&&phase<2/3&&base.length+(m.poseImage?.data.length??0)<=phaseImageLimit)m.motionImage=image;
+ }
+ function putPosePhase(context,m,p,phase){
+  // Motion and pose uploads share the publication's four-MiB retention budget.
+  // Read the actual writer after composition: an adapter can replace it during the draw.
+  const previous=m.poseImage;m.poseImage=null;
+  const base=previous&&Object.getOwnPropertyDescriptor(p,'base')?.value;
+  const scratch=ArrayBuffer.isView(base)&&Object.getPrototypeOf(base)===Uint8ClampedArray.prototype&&
+   !Object.hasOwn(base,'length')&&!Object.hasOwn(base,'buffer')&&base.buffer instanceof ArrayBuffer&&
+   !base.buffer.resizable&&previous.data.length===base.length?previous.data:undefined;
+  const pixels=composeBrowserFramePoses(p,phase,scratch);
+  const Image=view.ImageData,width=p.width,height=p.height;
+  const image=scratch&&Image===imageDataConstructor&&previous.width===width&&previous.height===height?previous:new Image(pixels,width,height);
+  const put=context.putImageData;
+  Reflect.apply(put,context,[image,p.x,p.y]);
+  if(fps===60&&phase<2/3&&pixels.length+(m.motionImage?.data.length??0)<=phaseImageLimit&&Image===imageDataConstructor&&
+     put===canvasPutImage&&Object.getPrototypeOf(context)===canvasPrototype&&!Object.hasOwn(context,'putImageData'))m.poseImage=image;
+ }
  let spareDrawKeys=null;
  function drainDraws(queue,visit,time){
   if(queue.size===1){visit(queue.keys().next().value,time);return;}
@@ -207,6 +247,11 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   for(const [visible,m] of motions){
    if(submitted.has(visible))continue; // Its base bitmap is still queued.
    const t=(time-m.arrival)/m.interval,phase=browserFramePhase(t,fps);
+   // Resizing the visible canvas clears its pixels even between two callbacks
+   // in the same phase. Any waiting CPU pose and toy must be repainted.
+   if(m.poseBaseShown&&(visible.width!==m.poseCanvasWidth||visible.height!==m.poseCanvasHeight)){
+    m.poseBaseShown=null;m.phase=null;
+   }
    const phaseChanged=phase!==m.phase;
    if(m.overlays&&phaseChanged)for(const o of m.overlays)place(o,phase,visible,m.frame);
    if(phaseChanged||m.posesShown!==m.poses){
@@ -219,11 +264,11 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
     m.phase=phase;m.posesShown=m.poses;shownNew=true;
     const context=m.motion||m.poses?visible.getContext('2d'):null;
     const inactiveGpu=gpu&&!gpu.ready?gpu:null;
-    if(drawMotion&&!gpu?.motion(context,m.motion,phase)){const {patch,base}=m.motion;context.putImageData(new view.ImageData(phase>=1&&base instanceof Uint8ClampedArray&&base.buffer instanceof ArrayBuffer?base:composeBrowserFrameMotion(patch,base,phase),patch.width,patch.height),patch.x,patch.y);}
+    if(drawMotion&&!gpu?.motion(context,m.motion,phase))putMotionPhase(context,m,phase);
     const header=m.poses;
     if(header){
-     const resident=m.poseBaseShown,residentBase=m.fallbackBase;
-     m.fallbackBase=null;
+     const resident=m.poseBaseShown,residentBase=m.poseBasePixels;
+     m.poseBasePixels=null;
      m.poseBaseShown=null;
      const hasPose=phase<1&&hasPoseAt(header,phase);
      if(hasPose)poseCounts.phases++;
@@ -257,20 +302,30 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
        Object.getOwnPropertyDescriptor(p,'base')?.value===base&&
        hasIntegerRectangleFields(p);
       const keep=borrowed&&(cpuOnly||fallback)&&!base.buffer.resizable;
-      const sameResident=resident===p&&(!fallback||residentBase===base&&m.fallbackX===p.x&&m.fallbackY===p.y&&m.fallbackWidth===p.width&&m.fallbackHeight===p.height);
-      if(!keep||!sameResident||(drawMotion&&!disjoint(m.motion.patch,p))){
-       const pixels=borrowed?base:composeBrowserFramePoses(p,phase);
-       const image=new view.ImageData(pixels,p.width,p.height);
-       if(keep&&sameResident&&integerBlit(p)&&integerBlit(m.motion.patch)){
+      const sameResident=resident===p&&residentBase===base&&
+       m.poseBaseX===p.x&&m.poseBaseY===p.y&&m.poseBaseWidth===p.width&&m.poseBaseHeight===p.height;
+      if(!borrowed)putPosePhase(context,m,p,phase);
+      else if(!keep||!sameResident||(drawMotion&&!disjoint(m.motion.patch,p,visible))){
+       const width=p.width,height=p.height,image=new view.ImageData(base,width,height);
+       const left=p.x,top=p.y;
+       let cropped=false;
+       if(keep&&sameResident){
         // The toy upload replaced its entire patch, including gaps between its sprites.
-        // putImageData takes the dirty rectangle relative to the source image.
-        const patch=m.motion.patch,x=Math.max(p.x,patch.x),y=Math.max(p.y,patch.y);
-        const right=Math.min(p.x+p.width,patch.x+patch.width),bottom=Math.min(p.y+p.height,patch.y+patch.height);
-        context.putImageData(image,p.x,p.y,x-p.x,y-p.y,right-x,bottom-y);
-       }else context.putImageData(image,p.x,p.y);
+        // Canvas truncates each origin before applying integer source offsets.
+        const patch=m.motion.patch,px=Math.trunc(left),py=Math.trunc(top),tx=Math.trunc(patch.x),ty=Math.trunc(patch.y);
+        if(boundedBlit(px,py,width,height)&&boundedBlit(tx,ty,patch.width,patch.height)){
+         const x=Math.max(0,px,tx),y=Math.max(0,py,ty);
+         const right=Math.min(visible.width,px+width,tx+patch.width),bottom=Math.min(visible.height,py+height,ty+patch.height);
+         context.putImageData(image,left,top,x-px,y-py,right-x,bottom-y);cropped=true;
+        }
+       }
+       if(!cropped)context.putImageData(image,left,top);
+       if(keep){m.poseBaseX=left;m.poseBaseY=top;m.poseBaseWidth=width;m.poseBaseHeight=height;}
       }
-      if(keep)m.poseBaseShown=p;
-      if(fallback){m.fallbackBase=base;m.fallbackX=p.x;m.fallbackY=p.y;m.fallbackWidth=p.width;m.fallbackHeight=p.height;}
+      if(keep){
+       watchCanvas(visible);m.poseBaseShown=p;m.poseBasePixels=base;
+       m.poseCanvasWidth=visible.width;m.poseCanvasHeight=visible.height;
+      }
      }
     }
    }
@@ -460,7 +515,12 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
     // A reply for another phase leaves the displayed pixels intact. A pending
     // header or an earlier matching reply must still reach the compositor.
     if(m.posesShown===m.poses&&m.phase!==null&&
-       (m.phase===1||!(Math.abs(pose.t-m.phase)<1e-9)))m.posesShown=joined;
+       (m.phase===1||!(Math.abs(pose.t-m.phase)<1e-9))){
+     m.posesShown=joined;
+     // A late worker reply changes only the phase lists of its private header.
+     // Keep the already-painted native rectangle until a visible pose replaces it.
+     if(m.ownedPosePlanes&&m.poseBaseShown===m.poses)m.poseBaseShown=joined;
+    }
     m.poses=joined;poseCounts.joined++;schedule();return;
    }
    // Its header has not come yet (or its frame is over): kept for the header, a few keys at most.

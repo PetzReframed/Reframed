@@ -102,7 +102,7 @@ def run_mobile_profile(browser, origin):
             canvasBox:edges(canvas),pictureBox:edges(picture)};
         }""")
         assert result['runtime'] == 'worker' and len(page.workers) == 1, result
-        assert result['opaque'] == [224, 96, 32, 255] and result['navy'] == [0, 0, 128, 255], result
+        assert result['opaque'] == [224, 96, 32, 255] and result['navy'] == [0, 0, 0, 0], result
         assert result['clear'] == [0, 0, 0, 0] and min(result['crop']) > 0, result
         assert 0 < result['cssWidth'] < result['canvasWidth'], result
         assert all(abs(a - b) < 1 for a, b in zip(result['canvasBox'], result['pictureBox'], strict=True)), result

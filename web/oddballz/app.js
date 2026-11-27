@@ -22,7 +22,7 @@ import {removeOddballzInstalledEggPacks,openOddballzStorage,oddballzPreferenceSt
 import {openOddballzLocalFilesStore,bindOddballzLocalSongs,oddballzTickedPalette,loadOddballzTickedPalette,oddballzTickedPictures,withOddballzPlayerPictures,oddballzGamePictures} from './local-files-runtime.js';
 import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,loadOddballzCursors,loadOddballzFood,loadOddballzShelfResources,loadOddballzTextTips,loadOddballzPopupStrings,loadOddballzEggTipTables,loadOddballzBrainDefaults,hasOddballzEggInfo,loadOddballzEggInfo,hasOddballzAbout,loadOddballzAbout} from './bundle.js';
 import {bindOddballzLocalFiles} from './local-files-page.js';
-import {bindOddballzBackup,oddballzBackupPlaypen} from './backup-page.js';
+import {bindOddballzBackup,oddballzBackupPlaypen,finishOddballzDesktopVisit} from './backup-page.js';
 import {bindOddballzEggInfo,bindOddballzEggName} from './egg-info-page.js';
 import {addOddballzEggCopies} from './egg-copies.js';
 import {hasOddballzHelp,loadOddballzHelp,hasOddballzOrder,loadOddballzOrder,hasOddballzStartupScreens,loadOddballzStartupScreens} from './bundle.js';
@@ -36,11 +36,11 @@ import {oddballzStartupSeed} from './raster.js';
 import {createOddballzGameSpeed} from './game-speed.js';
 import {createOddballzNameTagsSetting,oddballzNameTags} from './name-tags.js';
 import {createBrowserNameTagLayer} from '../shared/browser-name-tags.js';
-import {oddballzOnCrate} from './egg.js';
+import {oddballzEggLeftHit,oddballzOnCrate} from './egg.js';
 import {oddballzUnitEgg,oddballzUnits,oddballzUnitsOut,tellOddballzCreatures,ODDBALLZ_UNITS_DEFAULT} from './units.js';
 import {oddballzToysOutText} from './toy-copies.js';
 import {ODDBALLZ_CURSOR_RESOURCE} from './cursor.js';
-import {loadOddballzShelfWaves,createOddballzPlaypenWaveOutput,createOddballzShelfSound,ODDBALLZ_SOUND_CHANNELS} from './shelf-sound.js';
+import {loadOddballzShelfWaves,bindOddballzShelfWaves,createOddballzPlaypenWaveOutput,ODDBALLZ_SOUND_CHANNELS} from './shelf-sound.js';
 import {bindOddballzCameraNotice,bindOddballzPhotoPreview,oddballzPhotoOptions,oddballzPhotoPictures} from './photo-page.js';
 import {bindOddballzPopBoxJukebox} from './pop-box-jukebox.js';
 import {bindOddballzWelcome} from './welcome-page.js';
@@ -125,8 +125,8 @@ const TAP_SLOP=10,TAP_REPEAT=24;
 export const ODDBALLZ_TOUCH_HOLD_MS=500;
 export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMove,eggInfoDialog,generalDialog,eggNameDialog,signal}){
   // The page's pointer, in stage pixels (the canvas's CSS box spans the stage).
-  const at=(clientX,clientY)=>{
-   const r=canvas.getBoundingClientRect(),w=playpen.world.stage;
+  const at=(clientX,clientY,r=canvas.getBoundingClientRect())=>{
+   const w=playpen.world.stage;
    const width=r.width||1,height=r.height||1;
    return {clientX,clientY,x:Math.floor((clientX-r.left)*w.width/width),y:Math.floor((clientY-r.top)*w.height/height),
     left:r.left,top:r.top,pixelWidth:width/w.width,pixelHeight:height/w.height};
@@ -154,8 +154,9 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
   const sampleLayout=()=>{
    const point=touchPoint??mouse;
    if(!point)return;
-   const next=at(point.clientX,point.clientY);
-   if(point.left===next.left&&point.top===next.top&&point.pixelWidth===next.pixelWidth&&point.pixelHeight===next.pixelHeight)return;
+   const box=canvas.getBoundingClientRect(),stage=playpen.world.stage;
+   if(point.left===box.left&&point.top===box.top&&point.pixelWidth===(box.width||1)/stage.width&&point.pixelHeight===(box.height||1)/stage.height)return;
+   const next=at(point.clientX,point.clientY,box);
    let {x,y}=next;
    if(point===mouse&&(p.x!==point.x||p.y!==point.y)){
     // A swat warped the native hand. Preserve its displayed hotspot across layout
@@ -171,11 +172,13 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
   // origin at mouse events and timer samples. Resize, scroll and touch alone
   // provide no evidence that the desktop window moved.
   const sampleWindowMove=(refresh=true)=>{
-   if(!screenMouse)return;
+   // GetCursorPos/ScreenToClient uses the current origin each game update.
+   // Reflow can move the canvas without a resize, scroll, or WM_MOVE equivalent.
+   if(!screenMouse){if(refresh&&p.active)sampleLayout();return;}
    const sx=win?.screenX,sy=win?.screenY;
-   if(!Number.isFinite(sx)||!Number.isFinite(sy)){screenMouse=null;return;}
+   if(!Number.isFinite(sx)||!Number.isFinite(sy)){screenMouse=null;if(refresh&&p.active)sampleLayout();return;}
    const dx=sx-screenMouse.sx,dy=sy-screenMouse.sy;
-   if(!dx&&!dy)return;
+   if(!dx&&!dy){if(refresh&&p.active)sampleLayout();return;}
    p.windowMoved=true;
    if(!refresh)return; // the mouse event supplies its new client point
    screenMouse.sx=sx;screenMouse.sy=sy;
@@ -192,10 +195,13 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
    if(removers&&target.removeEventListener)removers.push(()=>target.removeEventListener(type,listener,capture));
   };
   const listen=()=>{
-   const touches=new Map();let lastTap=null,touchDouble=false,rightTap=null,coveredAnchor=null;
+   const touches=new Map();let lastTap=null,touchDouble=false,rightTap=null,coveredAnchor=null,touchStart=null;
    const move=(e,point=at(e.clientX,e.clientY))=>{p.shift=!!e.shiftKey;p.moveTo(point.x,point.y);canvas.dataset.pointer=`${p.x},${p.y}`;
     if(e.pointerType==='touch'){touchPoint=point;mouse=null;}else{
-     mouse=point;touchPoint=null;rightTap=null;p.unsampledTouchPress=false;p.touchRightTap=null;
+     mouse=point;touchPoint=null;rightTap=null;
+     // A hardware hover has no button edge. Keep a completed egg tap awaiting its first sample.
+     if(!(e.type==='mousemove'&&!p.left&&p.touchEggOrigin&&(p.touchReleasePoint||p.mouseAfterTouchLift)))p.unsampledTouchPress=false;
+     p.touchRightTap=null;
      // The finger may have lifted a held egg since the last native sample.
      // Release at that point before delivering the new mouse position or press.
      p.mouseAfterTouchLift??=p.touchReleasePoint;p.touchReleasePoint=null;
@@ -265,7 +271,14 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
    on(canvas,'contextmenu',e=>e.preventDefault());
    // Port addition: the wheel turns the Flavorizer's open colour list, a row a notch, as its
    // arrows do. The notches wait for the next update (flavor-picker.js), like every other input of the hand.
-   on(canvas,'wheel',e=>{const world=playpen.world;if(e.deltaY&&world.flavorPicker?.field7f7b)world.flavorWheel=(world.flavorWheel|0)+Math.sign(e.deltaY);});
+   on(canvas,'wheel',e=>{
+    const world=playpen.world,picker=world.flavorPicker;
+    if(!e.deltaY||e.ctrlKey||touches.size||!picker?.field7f7b)return;
+    const point=at(e.clientX,e.clientY),r=picker.popupBounds;
+    if(point.x<r.left||point.x>r.right||point.y<r.top||point.y>r.bottom)return;
+    move(e,point);world.flavorWheel=(world.flavorWheel|0)+Math.sign(e.deltaY);
+    e.preventDefault();
+   });
    const tapDistance=e=>Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y);
    // Pointer capture keeps e.target on the canvas even over a visible control.
    // Keep ownership so the button still releases at its last playpen point.
@@ -286,11 +299,14 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
     coveredAnchor=null;
     if(lastTap&&tapDistance(e)>TAP_SLOP)lastTap=null;
     move(e,point);
+    if(p.unsampledTouchPress&&!p.touchEggOrigin&&eggPress())p.touchEggOrigin=touchStart;
    };
-   const trayPress=()=>{
-    const {crate,place,shelf,held}=playpen.world;
-    // The first sample decides pickup or refusal at the slot the player touched.
-    return crate&&shelf&&!held&&oddballzOnCrate(crate,place,p.x,p.y,shelf)?touchPoint:null;
+   const eggPress=()=>{
+    const world=playpen.world,{crate,place,shelf,held}=world;
+    if(held)return null;
+    if(crate&&shelf&&oddballzOnCrate(crate,place,p.x,p.y,shelf))return touchPoint;
+    // Keep the press position when a finger crosses a loose egg's pickup rectangle before the first sample.
+    return oddballzUnits(world).some(({egg})=>egg?.takeable&&egg.holder===null&&oddballzEggLeftHit(egg,p.x,p.y))?touchPoint:null;
    };
    on(canvas,'pointerdown',e=>{
     if(e.pointerType==='pen'||e.pointerType==='mouse'){
@@ -311,6 +327,7 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
      const anchor=coveredAnchor??touchPoint,point=at(anchor.clientX,anchor.clientY);
      if(overTouchControl(anchor,point)){lastTap=null;rightTap=null;return;}
      if(coveredAnchor){move(e,point);coveredAnchor=null;}
+     else sampleLayout();
     }
     canvas.setPointerCapture?.(e.pointerId);touches.set(e.pointerId,e.timeStamp);
     if(touches.size===1){
@@ -320,17 +337,19 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
      coveredAnchor=null;
      if(touchDouble)p.rightDouble=0;
      move(e);
+     touchStart=touchPoint;
      const elapsed=lastTap?e.timeStamp-lastTap.time:Infinity;
      if(elapsed>=0&&elapsed<ODDBALLZ_DOUBLE_TAP_MS&&tapDistance(e)<=TAP_REPEAT){touchDouble=true;p.leftDoubleClick();lastTap=null;}
      else{
-      p.leftDown(true,trayPress());const tap=lastTap={time:e.timeStamp,x:e.clientX,y:e.clientY},id=e.pointerId;
+      p.leftDown(true,eggPress());const tap=lastTap={time:e.timeStamp,x:e.clientX,y:e.clientY},id=e.pointerId;
       // The same tap record still standing means: this finger, not moved past TAP_SLOP, not over a control, not
       // cancelled, no second finger and no mouse press since. The game must have sampled the press (the claim is its).
       // Check again at the deadline in case a control opened over the still finger.
       win?.setTimeout?.(()=>{
        if(lastTap!==tap||touches.size!==1||!touches.has(id)||!p.active||!p.left||p.right||p.unsampledTouchPress||
-          !touchPoint||overTouchControl(touchPoint)||
-          !oddballzTouchHoldLifts(playpen.world,p.x,p.y))return;
+          !touchPoint||overTouchControl(touchPoint))return;
+       sampleLayout();
+       if(!oddballzTouchHoldLifts(playpen.world,p.x,p.y))return;
        lastTap=null;p.leftUp();p.rightDown(true);
       },ODDBALLZ_TOUCH_HOLD_MS);
      }
@@ -338,7 +357,7 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
      lastTap=null;p.leftDouble=0;p.leftUp();
      const elapsed=rightTap?e.timeStamp-rightTap.time:Infinity;
      if(elapsed>=0&&elapsed<ODDBALLZ_DOUBLE_TAP_MS&&Math.hypot(e.clientX-rightTap.clientX,e.clientY-rightTap.clientY)<=TAP_REPEAT){
-      rightTap=null;touchDouble=true;p.rightDoubleClick();
+      rightTap=null;touchDouble=true;p.rightDoubleClick(touchPoint);
      }else{
       rightTap=touchPoint&&{time:e.timeStamp,clientX:e.clientX,clientY:e.clientY,finger:e.pointerId,anchor:touchPoint};
       p.rightDown(!!playpen.world.held);
@@ -363,13 +382,17 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
     if(cancelled){rememberRightLift(p);p.cancelTouch();lastTap=null;rightTap=null;p.leftDouble=0;p.rightDouble=0;}
     else checkRightTapMovement(e);
     if(first){
-     rightTap=null;
+     let completedRight=!cancelled&&touches.size===1?p.touchRightTap:null;
      if(!cancelled){
       moveTouch(e);
+      // Either finger can end a short two-finger press between shell samples.
+      if(touches.size===2&&rightTap&&!coveredAnchor&&e.timeStamp-rightTap.time<ODDBALLZ_DOUBLE_TAP_MS)
+       completedRight=touchPoint;
       rememberRightLift(touchPoint);
       if(touches.size===1&&p.left)p.touchReleasePoint??=touchPoint;
      }
-     clearTouches(!cancelled&&lastTap!==null&&e.timeStamp-lastTap.time<ODDBALLZ_DOUBLE_TAP_MS,!cancelled&&touches.size===1?p.touchRightTap:null);
+     rightTap=null;
+     clearTouches(!cancelled&&lastTap!==null&&e.timeStamp-lastTap.time<ODDBALLZ_DOUBLE_TAP_MS,completedRight);
     }
     else{
      touches.delete(e.pointerId);
@@ -473,6 +496,7 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
  let batch=null;
  function together(work){
   const mine=batch=[];
+  mine.optionWrites=[];
   mine.done=new Promise(resolve=>{mine.settle=resolve;});
   const collect=()=>{
    try{work();}
@@ -484,10 +508,11 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
    }
   };
   if(storage.together)storage.together(collect,{immediate:leaving||suspended});else collect();
+  return mine;
  }
  // A save that failed is said to the player; the writes of one checkpoint (group) that fail say it once.
  function saveFailed(error,group){
-  if(group){if(group.said)return;group.said=true;}
+  if(group){if(group.said)return;group.said=true;group.failure=error;}
   onFailure('oddballz.profileSaveFailed',error);
  }
  function retire(){
@@ -524,7 +549,19 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
   try{together(()=>checkpoint({continuing:true}));}
   catch(error){onFailure('oddballz.profileSaveFailed',error);}
  };
- retire.finish=()=>hide({persisted:false});
+ retire.finish=(drain=false)=>drain?finishDesktop():hide({persisted:false});
+ async function finishDesktop(){
+  if(retired||!storage||!scene.writeCreatureProfile)return;
+  // Saving can fail while the window remains open. Snapshot the live Brain and coat
+  // as for a continuing visit; the player can keep playing or retry the close.
+  const group=together(()=>{checkpoint({continuing:true});retryFailed();});
+  await Promise.all([group.done,...group.optionWrites]);
+  await storage.readVersion();
+  if(group.failure)throw group.failure;
+  const failed=[...unfinished].find(entry=>entry.failed);
+  if(failed)throw failed.error;
+  retire();
+ }
  function resume(){
   if(!suspended||retired)return;
   suspended=false;resumes++;
@@ -555,13 +592,13 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
   if(entries.length===1){
    const [entry]=entries;
    try{await storage.writeCreatureProfile(entry.delta,{immediate});unfinished.delete(entry);return;}
-   catch(error){entry.failed=failed=true;failure=error;}
+   catch(error){entry.failed=failed=true;entry.error=failure=error;}
   }else{
    const save=()=>Promise.allSettled(entries.map(async entry=>storage.writeCreatureProfile(entry.delta,{immediate})));
    const ends=await(storage.together?storage.together(save,{immediate}):save());
    ends.forEach((end,i)=>{
     if(end.status==='fulfilled')unfinished.delete(entries[i]);
-    else{entries[i].failed=true;if(!failed){failed=true;failure=end.reason;}}
+    else{entries[i].failed=true;entries[i].error=end.reason;if(!failed){failed=true;failure=end.reason;}}
    });
   }
   if(!failed)return;
@@ -616,6 +653,8 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
   scene.writeToyOptions=async(changes,retryOrGuard=false)=>{
    if(retired)return false;
    const group=batch;
+   let settled;
+   if(group)group.optionWrites.push(new Promise(resolve=>{settled=resolve;}));
    try{
     const guard=retryOrGuard===true?{key:46,expected:savedBackground}:retryOrGuard||undefined;
     const previous=await storage.writeToyOptions(changes,guard,{immediate:leaving||suspended});
@@ -625,6 +664,7 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
     return true;
    }
    catch(error){saveFailed(error,group);return false;}
+   finally{settled?.();}
   };
   scene.canWriteEggInfo=()=>!retired;
   scene.writeEggInfo=async delta=>{
@@ -985,7 +1025,23 @@ export function bindOddballzMenubar(doc,t=createBrowserI18n().t,win=globalThis.w
  if(oddballzMenubars.has(doc))return oddballzMenubars.get(doc).binding; // the page bound it before the playpen was made
  const exit=doc.getElementById('odd-file-exit'),back=doc.getElementById('oddballz-back'),stage=doc.getElementById('oddballz-playpen');
  // MENU 1000 command 109 at 11b0:3c5d posts WM_CLOSE, as does Shelf Quit.
- if(exit&&typeof back?.click==='function')exit.addEventListener('click',()=>back.click());
+ let closing=false;
+ if(exit&&win?.__REFRAMED_DESKTOP__===true){
+  win.addEventListener?.('reframed-close-request',event=>{event.preventDefault();exit.click();});
+  exit.addEventListener('click',async()=>{
+  if(closing)return;
+  closing=true;
+  try{
+   await finishOddballzDesktopVisit(doc);
+   win.location.assign('/__desktop/close');
+  }catch(error){
+   closing=false;
+   const notice=doc.getElementById('oddballz-playpen-note');
+   if(notice){notice.hidden=false;notice.setAttribute('role','alert');notice.textContent=t('oddballz.profileSaveFailed',{reason:String(error?.message??error)});}
+  }
+  });
+ }
+ else if(exit&&typeof back?.click==='function')exit.addEventListener('click',()=>back.click());
  else if(exit)exit.hidden=true;
  // The press that dismisses an open menu belongs to the menu, including its mouse compatibility event: it does nothing
  // in the playpen. Bound before the bar, whose own listener then closes the menu.
@@ -993,16 +1049,32 @@ export function bindOddballzMenubar(doc,t=createBrowserI18n().t,win=globalThis.w
   if(stage&&event.target===stage&&oddballzMenuOpen(bar)){event.preventDefault();event.stopPropagation();stage.focus({preventScroll:true});}
  },true);
  const resources=createOddballzMenuResources(doc),{letters}=resources;
- const platform=createBrowserApplicationMenuPlatform(resources,{i18n:{t},sendMessage:(_hwnd,message,id)=>{
+ const desktopOnline=win?.__REFRAMED_DESKTOP__===true;
+ let onlinePanel=null,onlinePolicy=null;
+ const onlineKeys=['menu.online','menu.online.online_options','command.61210'];
+ const online=desktopOnline?async()=>{if(!onlinePolicy||!onlineKeys.every(onlinePolicy.allowed))return;
+  const {createBrowserOnlineOptions}=await import('../shared/browser-online-options.js');
+  onlinePanel??=createBrowserOnlineOptions({container:doc.body,i18n:{t},desktopFetch:(...args)=>win.fetch(...args)});void onlinePanel.open('online');}:undefined;
+ // Each command's source button already reflects deployment availability, including How To Order.
+ const platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:{hidden:[]},optionsPanels:{online},i18n:{t},sendMessage:(_hwnd,message,id)=>{
   if(message===0x111)resources.source(id)?.click();
   return 0;
  },gameSpeed:oddballzGameSpeedOf(doc,win)});
  installBrowserBackUpNowStyle(doc);
  const binding=platform.attachMenu(resources.root,bar,bar,{main:true,originalOrder:true});
- const tops=resources.menuItems(resources.root),headings=menuChildren(bar).slice(0,tops.length);
+ const onlineHeader=desktopOnline?menuChildren(bar).find(item=>item.dataset?.uiControl==='menu.online'):null;
+ if(onlineHeader){
+  onlineHeader.hidden=true;
+  void import('../shared/ui-availability.js').then(async({createUiAvailability,loadUiConfiguration})=>{
+   onlinePolicy=createUiAvailability(await loadUiConfiguration((...args)=>win.fetch(...args)));
+   onlineHeader.hidden=onlineKeys.some(onlinePolicy.hidden);onlineHeader.disabled=!onlineKeys.every(onlinePolicy.allowed);
+  }).catch(()=>{onlineHeader.hidden=true;});
+ }
+ const tops=resources.menuItems(resources.root),nativeHeadings=menuChildren(bar).slice(0,tops.length),headings=onlineHeader?[...nativeHeadings,onlineHeader]:nativeHeadings;
+ if(onlineHeader){letters.set('menu.online','n');letters.set('menu.online.online_options','o');}
  let current=null;
  for(const heading of headings)heading.addEventListener('click',()=>{current=heading;});
- const sync=()=>{for(const [index,heading] of headings.entries())heading.hidden=!resources.menuItems(tops[index].children).some(item=>item.text);};
+ const sync=()=>{for(const [index,heading] of nativeHeadings.entries())heading.hidden=!resources.menuItems(tops[index].children).some(item=>item.text);};
  const rowsOf=menu=>menuChildren(menu).filter(node=>node.dataset?.uiControl&&!node.disabled);
  // Oddballz's own keys on that bar, as on the original's Windows menu: Alt with a heading's underlined letter opens its
  // menu; in an open menu the up and down arrows move along its rows, left and right open the next heading's menu, and a
@@ -1121,8 +1193,8 @@ export function bindOddballzCleanup(doc,world,redraw){
 export function bindOddballzRestoreColors(doc,world,redraw){
  const menu=doc.getElementById('odd-restore-colors');
  if(!menu||!world.retail)return;
- const foodControls=world.shelf.player&&world.slimeFood&&world.lollipop;
- if(!foodControls&&!world.cat?.being)return;
+ const foodControls=world.shelf.player&&world.slimeFood;
+ if(!world.slimeFood&&!world.lollipop&&!world.cat?.being)return;
  menu.hidden=false;
  // 11b0:3b2a..3bbf dispatches commands 5–8 synchronously. The stage
  // skips the normal game tick for each command (11a0:4bd7).
@@ -1144,11 +1216,18 @@ export function bindOddballzRestoreColors(doc,world,redraw){
  }
  function tube(){world.shelf.field8267=10;refreshOddballzShelfFlavor(world);}
  function locopop(){world.shelf.field8269=7;refreshOddballzShelfLollipop(world);}
- function everything(){oddball();tube();grubz();locopop();locopop();}
- for(const [id,restore] of [['everything',everything],['oddball',oddball],['grubz',grubz],['tube',tube],['lollipop',locopop]]){
+ function everything(){
+  oddball();
+  if(world.slimeFood)tube();
+  if(foodControls)grubz();
+  if(world.lollipop){locopop();locopop();}
+ }
+ for(const [id,restore,available] of [
+  ['everything',everything,world.slimeFood||world.lollipop],['oddball',oddball,true],
+  ['grubz',grubz,foodControls],['tube',tube,world.slimeFood],['lollipop',locopop,world.lollipop]
+ ]){
   const button=doc.getElementById('odd-restore-'+id);
-  // The creature's +88 paint reset is available before the food tools are installed.
-  button.hidden=id!=='oddball'&&!foodControls;
+  button.hidden=!available;
   if(button.hidden)continue;
   button.addEventListener('click',()=>{
    restore();redraw();
@@ -1162,9 +1241,9 @@ export function bindOddballzRestoreColors(doc,world,redraw){
 export function bindOddballzGeneralOptions(doc,world,redraw){
  const button=doc.getElementById('oddballz-general'),dialog=doc.getElementById('odd-general-dialog');
  if(!button||!dialog)return;
- const background=world.retail&&world.scene.stageContents&&world.scene.backgroundNames?.length>1&&bindOddballzBackgroundOptions(doc,dialog,world.scene,redraw);
+ const background=world.retail&&world.scene.backgroundNames?.length>1&&bindOddballzBackgroundOptions(doc,dialog,world.scene,redraw);
  const popup=world.shelfPopup&&doc.getElementById('odd-general-popup');
- if(!world.textTips&&!world.foodOwners&&!background&&!popup)return;
+ if(!world.textTips&&!world.foodOwners&&!world.slimeFood&&!background&&!popup)return;
  if(popup)doc.getElementById('odd-general-popup-row').hidden=false;
  const tips=world.textTips&&doc.getElementById('odd-general-tips');
  if(!tips)doc.getElementById('odd-general-tips-row').hidden=true;
@@ -1237,6 +1316,7 @@ export function bindOddballzToyOptions(doc,world,t=createBrowserI18n().t){
  // The Pop Box's group (Song Length, Choose Tunes) is not in this dialog: it is in the box's own panel (pop-box-jukebox.js).
  const owners=[['transformer',world.rayBullet],['seismo',world.bigMetalBall],['gravitron',world.magnet],['atomic',world.atomicBall&&world.quark],['robo-pogo',world.roboPogo]];
  if(!owners.some(([,owner])=>owner))return;
+ world.toyOptionsAvailable=true;
  const dialog=doc.getElementById('oddballz-toy-dialog'),form=dialog.querySelector('form'),controls=[];
  let session=null;
  for(const [name,owner] of owners){
@@ -1361,6 +1441,7 @@ export function bindOddballzCameraKey(doc,canvas,world,takePhoto){
 export function bindOddballzShelfHelp(world,openIndex){
  if(!openIndex||!world.retail)return;
  world.scene.helpAvailable=true;
+ enableLegacyShelfButton(world,0);
  return ()=>{
   if(world.shell.field4!==6)return;
   world.shell.field4=0;openIndex();
@@ -1453,6 +1534,7 @@ export function bindOddballzFullScreenCommand(world,doc,signal=null){
  if(!world.retail||!browserFullScreenAvailable(doc))return null;
  const {shell}=world,sync=()=>{shell.fullScreen=Number(doc.fullscreenElement!=null);};
  world.scene.fullScreenAvailable=true;sync();
+ enableLegacyShelfButton(world,2);
  doc.addEventListener('fullscreenchange',sync,signal?{signal}:undefined);
  return ()=>{
   const command=shell.field4;
@@ -1607,21 +1689,17 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   const [initialCursors,waves]=await Promise.all([deferCursors?new Map():loadOddballzCursors(bundle),loadOddballzShelfWaves(bundle)]);
   let cursors=initialCursors;
   const styles=new Map();
-  if(waves){
-   if(waves.popBoxSongs)scene.popBoxTunes=Array.from(waves.popBoxSongs.keys());
-   scene.createShelfSound=random=>{
-    waveOutput??=createOddballzPlaypenWaveOutput(win,soundLevels);
-    return createOddballzShelfSound(waves,waveOutput,random);
-   };
-  }
+  bindOddballzShelfWaves(scene,waves,()=>waveOutput??=createOddballzPlaypenWaveOutput(win,soundLevels));
   if(Object.hasOwn(bundle.manifest,'stageContents')){
    if(bundle.manifest.stageContents!==1||!waves)throw Error('Unsupported or incomplete Oddballz playpen contents.');
    const [shelf,food,tipStrings,eggTipTables,popupStrings]=await Promise.all([loadOddballzShelfResources(bundle,scene),loadOddballzFood(bundle,scene),loadOddballzTextTips(bundle),loadOddballzEggTipTables(bundle),loadOddballzPopupStrings(bundle)]);
    if(!tipStrings||!shelf.lollipop)throw Error('The Oddballz playpen contents lack hints or Lollipop resources.');
    scene.stageContents={shelf,food,tipStrings,popupStrings};
    scene.eggTipTables=eggTipTables;
+  }else if(scene.header){
+   [scene.tipStrings,scene.eggTipTables,scene.popupStrings]=await Promise.all([loadOddballzTextTips(bundle),loadOddballzEggTipTables(bundle),loadOddballzPopupStrings(bundle)]);
   }
-  if(scene.stageContents){
+  if(scene.stageContents||scene.tipStrings||scene.popupStrings){
    scene.textPlatform=createOddballzTextCanvas(doc,scene);
    scene.measureTextHeight=scene.textPlatform.measureTextHeight;
   }
@@ -1664,7 +1742,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   // Port addition (egg-copies.js): the copies of eggs the player made lie in the crate after the installed eggs.
   addOddballzEggCopies(scene);
   // File > Back Up... and Restore... (backup-page.js) ask this playpen to save, and to stop saving before a restore.
-  oddballzBackupPlaypen(doc,{checkpoint:()=>releaseProfiles?.checkpointNow?.(),finish:()=>releaseProfiles?.finish?.()});
+  oddballzBackupPlaypen(doc,{checkpoint:()=>releaseProfiles?.checkpointNow?.(),finish:drain=>releaseProfiles?.finish?.(drain)});
   if(scene.creatureProfiles?.toyOptions?.get(0x2b)===0){
    if(win)try{waveOutput??=createOddballzPlaypenWaveOutput(win,soundLevels);}catch{}
    retireOddballzSoundEffectsChoice(scene,waveOutput?.soundOptions);
@@ -1773,7 +1851,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   if(takePhoto)redressOddballzDialog(doc,614);
   const dispatchCamera=bindOddballzCameraCommand(playpen.world,win,t,takePhoto);
   const dispatchCameraKey=bindOddballzCameraKey(doc,canvas,playpen.world,takePhoto);
-  const dispatchQuit=bindOddballzQuitCommand(playpen.world,doc.getElementById('oddballz-back'));
+  const dispatchQuit=bindOddballzQuitCommand(playpen.world,doc.getElementById('odd-file-exit')??doc.getElementById('oddballz-back'));
   const dispatchDemoEgg=scene.eggs.some(row=>row.demoEggOnly)&&playpen.world.retail
    ?await bindOddballzDemoEgg(doc,playpen.world,bundle):null;
   if(stopped)return;
@@ -2052,6 +2130,7 @@ export async function mountOddballzPage(doc,options={}){
  bindOddballzBackup(doc,t,{win,notice:frame.notice,onDialog:watchOddballzDialog});
  bindOddballzMenubar(doc,t,win);
  start.addEventListener('click',launch);controls();
+ if(win?.__REFRAMED_DESKTOP__===true)void launch();
  await mountOddballzShell(doc,{...options,t});
  // Said once, here: a browser that keeps no option (oddballzOptionsNotice).
  const optionsNotice=oddballzOptionsNotice(doc,t,win);

@@ -28,7 +28,10 @@ def main():
     parser.add_argument('--pet-carry-initiated', action='store_true', help='Start pickup Plan64 from phase0 before actual carry and release')
     parser.add_argument('--pet-carry', action='store_true', help='Execute real State18 brush attachment, following geometry and release')
     parser.add_argument('--flight', action='store_true', help='Lift and throw through actual world updates, then verify airborne, landing and settling')
+    parser.add_argument('--wood-brush', action='store_true', help='Measure held Wood Cat Brush sprite ink against the projected mouth')
     args = parser.parse_args()
+    if args.wood_brush:
+        args.pet_carry = True
     if args.pet_carry_take:
         args.pet_carry_initiated = True
     if args.pet_carry_initiated:
@@ -75,7 +78,7 @@ def main():
                 page.goto(origin + '/tests/family-room-browser')
                 if args.audio or args.interaction:
                     page.get_by_role('button', name='Start').click()
-                page.evaluate(r"""({mode,metrics,ticks,withAudio,interaction,throwDrag,throwOnly,postThrowTicks,petCarry,petCarryInitiated,petCarryTake})=>{
+                page.evaluate(r"""({mode,metrics,ticks,withAudio,interaction,throwDrag,throwOnly,postThrowTicks,petCarry,petCarryInitiated,petCarryTake,woodBrush})=>{
                   window.familyPending=(async()=>{
                     window.familyStage='imports';
                     const [familyFixture,frameFixture,{fixtureAssert:assert},{readBrowserSystemColors}]=await Promise.all([import('/tests/petz/native-family-room-startup-fixture.js'),import('/tests/petz/native-family-room-frame-fixture.js'),import('/tests/petz/native-fixture-assert.js'),import('/shared/browser-palette-platform.js')]);
@@ -105,14 +108,14 @@ def main():
                     window.familyStage='offline startup';
                     const ctx=document.querySelector('canvas').getContext('2d');
                     const run=interaction?interactionFixture.runNativeFamilyRoomInteractionFixture:ticks?frameFixture.runNativeFamilyRoomFrameFixture:familyFixture.runNativeFamilyRoomFixture;
-                    const result=await run({source,inputs,assert,digest,mode,throwDrag,throwOnly,postThrowTicks,petCarry,petCarryInitiated,petCarryTake,audio:interactionAudio,tickCount:ticks,installAudioPlatform,windowElement:document.querySelector('#window'),createDisplayContext:publish=>({canvas:ctx.canvas,createImageData:(...args)=>ctx.createImageData(...args),putImageData(image,x,y){ctx.putImageData(image,x,y);publish(image);}})});
+                    const result=await run({source,inputs,assert,digest,mode,throwDrag,throwOnly,postThrowTicks,petCarry,petCarryInitiated,petCarryTake,woodBrush,audio:interactionAudio,tickCount:ticks,installAudioPlatform,windowElement:document.querySelector('#window'),createDisplayContext:publish=>({canvas:ctx.canvas,createImageData:(...args)=>ctx.createImageData(...args),putImageData(image,x,y){ctx.putImageData(image,x,y);publish(image);}})});
                     if(ticks||interaction){const rgba=ctx.getImageData(0,0,640,480).data;let visiblePixels=0;for(let i=0;i<rgba.length;i+=4)if(rgba[i]||rgba[i+1]||rgba[i+2])visiblePixels++;assert.ok(visiblePixels>0);result.visiblePixels=visiblePixels;}
                     if(audio){assert.equal(familyAudioContext.state,'running');assert.ok(played.every(sound=>sound.length>0&&sound.nonzero));result.audio={played,state:familyAudioContext.state,diagnostics:audio.diagnostics()};}
                     if(interaction){assert.equal(familyAudioContext.state,'running');assert.ok(result.interaction.audioPlays>=((petCarry||throwDrag||throwOnly)?1:2));result.audio={played:interactionAudio.played,uploads:interactionAudio.details.uploads,state:familyAudioContext.state};}
                     return result;
                   })();
                   window.familyPending.catch(error=>{window.familyFailure=String(error.stack??error);});
-                }""", {'mode': mode, 'metrics': metrics, 'ticks': args.ticks, 'withAudio': args.audio, 'interaction': args.interaction, 'throwDrag': args.throw_drag, 'throwOnly': args.throw_only, 'postThrowTicks': 20 if args.flight else 0, 'petCarry': args.pet_carry, 'petCarryInitiated': args.pet_carry_initiated, 'petCarryTake': args.pet_carry_take})
+                }""", {'mode': mode, 'metrics': metrics, 'ticks': args.ticks, 'withAudio': args.audio, 'interaction': args.interaction, 'throwDrag': args.throw_drag, 'throwOnly': args.throw_only, 'postThrowTicks': 20 if args.flight else 0, 'petCarry': args.pet_carry, 'petCarryInitiated': args.pet_carry_initiated, 'petCarryTake': args.pet_carry_take, 'woodBrush': args.wood_brush})
                 try:
                     page.wait_for_function("typeof window.releaseFamily === 'function' || window.familyFailure", timeout=60000)
                 except Exception:
@@ -126,9 +129,11 @@ def main():
                 result = page.evaluate('window.familyPending')
                 assert not errors, errors
                 assert not gameplay_requests, gameplay_requests
-                assert result['children'] == [14, 12, 16][mode] + int(args.pet_carry and mode == 0) + int(args.pet_carry_take), result
+                assert result['children'] == [14, 12, 16][mode] + int(args.pet_carry and (mode == 0 or args.wood_brush)) + int(args.pet_carry_take), result
                 assert result['defaultToys'] == [7, 6, 8][mode], result
                 assert result['petInActiveArea'], result
+                if args.wood_brush:
+                    print('Wood Cat Brush paint samples, mode', mode, result['interaction']['petCarry']['paint'], flush=True)
                 if args.pet_carry_take:
                     assert result['interaction']['petCarry']['takenByUser'] and result['interaction']['petCarry']['enteredPettingState'] == 52, result
                 if args.pet_carry:

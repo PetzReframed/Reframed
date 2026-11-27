@@ -14,7 +14,8 @@ function applyDrop(dropper,w){
  const x=dropper.middle.x,y=word(dropper.middle.y+16),colour=w.shell.field404,flavor=word(colour+1);
  let applied=false;
  for(const type of [8,9,10,11,24,25])for(const owner of oddballzOfType(w,type,w.resolveSprite(type))){
-  if(!inside(owner.rect,x,y))continue;
+  // A partial stage's lookup can return its left eye for a missing Grub or food toy.
+  if(owner?.type!==type||!inside(owner.rect,x,y))continue;
   if(type===8){
    if(owner.holder!==null)continue;
    const u=oddballzUnitOf(w,owner),cat=u.cat,ball=oddballzCreatureHitBall(cat.being,{x,y},0,0,{...cat.rect});
@@ -35,26 +36,27 @@ function applyDrop(dropper,w){
   }
   applied=true;
  }
- if(applied){dropper.field7f73=14;playOddballzPhysicalSound(dropper,24,w.shell);}
+ if(applied){dropper.field7f73=14;if(dropper.sound)playOddballzPhysicalSound(dropper,24,w.shell);}
 }
 
 // 1158:9b86, Dropper +f4.
 export function tickOddballzDropper(dropper,w){
  const {shell,stage}=w,p=dropper.player;
+ const play=id=>{if(dropper.sound)playOddballzPhysicalSound(dropper,id,shell);};
  updateOddballzSprite(dropper,shell,stage,w.random);
  if(dropper.holder===null&&shell.rightDouble[0]&&inside(dropper.rect,shell.x[0],shell.y[0]))shell.field4=2;
  const e=oddballzSpriteEdges(dropper);
  if(e.leftHolder){
-  clearOddballzFilmstrip(p);queueOddballzFilmstrip(p,'GrabbedA');playOddballzPhysicalSound(dropper,25,shell);
+  clearOddballzFilmstrip(p);queueOddballzFilmstrip(p,'GrabbedA');play(25);
   if(dropper.was.field7e49||!dropper.field7e49){w.cursor(4,1);tellOddballzCreatures(w,151);}
  }else if(e.enteredHolder){
-  playOddballzPhysicalSound(dropper,26,shell);w.cursor(0,0);tellOddballzCreatures(w,152);
+  play(26);w.cursor(0,0);tellOddballzCreatures(w,152);
  }else if(e.dropped||e.droppedRight||(!dropper.was.field7e47&&dropper.field7e47)){
-  clearOddballzFilmstrip(p);queueOddballzFilmstrip(p,'DroppedA');playOddballzPhysicalSound(dropper,24,shell);
+  clearOddballzFilmstrip(p);queueOddballzFilmstrip(p,'DroppedA');play(24);
   if(e.dropped){w.cursor(0,0);tellOddballzCreatures(w,dropper.speed>50?155:154);}
  }else if(e.grabbed||e.grabbedRight){
-  clearOddballzFilmstrip(p);queueOddballzFilmstrip(p,'GrabbedA');playOddballzPhysicalSound(dropper,25,shell);
-  if(e.grabbed){w.cursor(4,1);w.resolveSprite(30).showTip(0x2345);tellOddballzCreatures(w,153);}
+  clearOddballzFilmstrip(p);queueOddballzFilmstrip(p,'GrabbedA');play(25);
+  if(e.grabbed){w.cursor(4,1);w.resolveSprite(30)?.showTip?.(0x2345);tellOddballzCreatures(w,153);}
  }
  if(dropper.holder!==null)return;
  dropper.field7f73=Math.max(0,word(dropper.field7f73-1));

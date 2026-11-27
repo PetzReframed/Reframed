@@ -20,7 +20,7 @@ import {createNativeWorldFrameActorDrawing,isNativeFrameActorTable} from './nati
 //Recovered line and clipping bodies compose the shared surface and frame owners.
 //Only temporary CONSTRUCTION has native unwind ownership; later draw failures
 //must not be turned into successful cleanup or a completed rendered frame.
-export function createNativeBallzDrawing(world){
+export function createNativeBallzDrawing(world,beforeStacked){
  const fail=n=>{throw new Error(`Native Ballz drawing requires ${n}.`);};
  const defaults={...createNativeBallzLineDrawing(world).hostServices,...createNativeSurfaceCircle(world).hostServices,...createNativeBallzPen(world).hostServices,...createNativeBallzIris(world).hostServices,...createNativeBallzWhiskers(world).hostServices};
  const call=(n,...a)=>{if(world[n]===undefined&&typeof defaults[n]==='function')return defaults[n](...a);if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
@@ -51,7 +51,13 @@ export function createNativeBallzDrawing(world){
  const invokeOwn=(actor,p,slot,...args)=>{const table=ptr(p,0);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0&&table?.address===0x5aa34c)return createNativeSurfaceDestruction(world).invoke(p,table,slot,...args);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&isNativeFrameActorTable(table)){const heap=nativeRuntimeMemoryFor(p),owner=heap.owner(p),rect=createNativeHeapRecordViews(heap,owner).record(heap.bytes(p).byteOffset-heap.bytes(owner).byteOffset+0x140,16);return (frameActors??=createNativeWorldFrameActorDrawing(world)).virtual(p,table,0x74,rect,rect,...args);}if(world.invokeNativeBallzDrawingVirtual===undefined)fail('invokeNativeBallzDrawingVirtual for '+(table?.module?.container??'EXE')+' table '+Number(table?.rva??table?.address??0).toString(16)+' slot '+Number(slot).toString(16)+' owner '+nativeRuntimeMemoryFor(p).token(p));return call('invokeNativeBallzDrawingVirtual',actor,p,table,slot,...args);};
  //Breed palettes (native-pet-palettes.js): what the pet carries or wears as a sprite (DrawStacked, slot 70) is drawn with
  //the game's palette; a carried pet's own draw takes its own.
- const invoke=(actor,p,slot,...args)=>slot===0x70&&world.nativePetPalettes!==undefined?world.nativePetPalettes.around(null,()=>invokeOwn(actor,p,slot,...args)):invokeOwn(actor,p,slot,...args);
+ const invoke=(actor,p,slot,...args)=>{
+  if(slot===0x70){
+   beforeStacked?.(ptr(p,0));
+   if(world.nativePetPalettes!==undefined)return world.nativePetPalettes.around(null,()=>invokeOwn(actor,p,slot,...args));
+  }
+  return invokeOwn(actor,p,slot,...args);
+ };
  function allocate(n){const p=call('allocateNativePetConstruction',n);if(!nil(p)){bytes(p).fill(0);return p;}const s=call('getRawMemoryErrorState');s.parameter=String(n);s.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native Ballz drawing allocation failure'),{nativeCode:s.code});}
  const geometry=createNativeHeapFrameGeometry(world).hostServices;
  const scoped=new Proxy(world,{get(t,k){return geometry[k]??Reflect.get(t,k,t);}});

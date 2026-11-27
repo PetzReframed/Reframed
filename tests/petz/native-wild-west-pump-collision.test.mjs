@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {join} from 'node:path';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
@@ -75,16 +77,19 @@ test('Wild West pump collision: a release inside the union resolves once to an o
  f.pump.execution.field140+=300;f.pump.execution.field148+=300;f.pump.execution.field144-=100;f.pump.execution.field14c-=100;
  const start=box(300,480,320,500),end=box(700,480,720,500);assert.equal(constrainNativeWildWestPumpToy(f.scene,f.actor,start,end),true);assert.equal(end.field8,408);
 });
-test('every solid band is contained in the original lower pump artwork',{skip:!process.env.PETZ_GAME_DIR},()=>{
- const py=String.raw`import os,json,struct,hashlib
-from pathlib import Path
-from server.petz.assets import PeFile
-p=Path(os.environ['PETZ_GAME_DIR'])/'Resource/Area/Wild West.env';b=PeFile(p).get('SPR','PUMP_X1');start=8;n=b[start];rec=start+n+10
-l,t,_,_,h,w,off,raw,mode=struct.unpack_from('<hhhhHHIII',b,rec);pos=rec+28+off;end=pos+struct.unpack_from('<I',b,pos)[0];pos+=4;mask=[]
-while pos<end:
- c=b[pos];pos+=1;count=(c&63) or 64;op=c>>6;mask.extend([bool(op)]*count)
- if op:pos+=count*3
-print(json.dumps(dict(sha=hashlib.sha256(p.read_bytes()).hexdigest(),left=l,top=t,width=w,height=h,mode=mode,mask=mask)))`;
- const result=spawnSync('.venv/Scripts/python.exe',['-c',py],{encoding:'utf8',maxBuffer:1024*1024});assert.equal(result.status,0,result.stderr);const source=JSON.parse(result.stdout);assert.equal(source.sha,NATIVE_WILD_WEST_MODULE_SHA256);assert.equal(source.mode,3);assert.equal(source.mask.length,source.width*source.height);
- for(const [l,t,r,b]of NATIVE_WILD_WEST_PUMP_BASE_BANDS){assert.ok(t>=578);for(let y=t;y<b;y++)for(let x=l;x<r;x++)assert.equal(source.mask[(y-source.top)*source.width+x-source.left],true,`solid band must not occupy transparent artwork at ${x},${y}`);}
+test('the solid footprint matches the measured lower pump artwork',async()=>{
+ const bands=NATIVE_WILD_WEST_PUMP_BASE_BANDS;
+ // PumpA spans at least four pixels wide and solid across all eight rows.
+ assert.equal(bands.length,24);
+ assert.equal(createHash('sha256').update(JSON.stringify(bands)).digest('hex'),
+  'fd83a64af62337070293fbc80ee9e77b64f5748056e2797da2b4a01bfeea71e9');
+ if(process.env.PETZ_VERIFY_RETAIL==='1'){
+  const {python}=await import('./game-files.mjs');
+  const file=join(process.env.PETZ_GAME_DIR,'Resource','Area','Wild West.env');
+  const result=spawnSync(python,['-m','tests.petz.measure_wild_west_pump',file],{encoding:'utf8',timeout:30000});
+  assert.equal(result.status,0,result.error?.message??result.stderr);
+  const source=JSON.parse(result.stdout);
+  assert.equal(source.module,NATIVE_WILD_WEST_MODULE_SHA256);
+  assert.deepEqual(bands,source.spans.filter(([left,,right])=>right-left>=4));
+ }
 });

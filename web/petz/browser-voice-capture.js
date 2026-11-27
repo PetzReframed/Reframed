@@ -54,28 +54,50 @@ export function createBrowserVoiceCommands({view,application,storage=view.localS
  }
  // Picks the stored engine when installed, else the first installed one.
  function choose(engines){const ids=BROWSER_VOICE_ENGINES.map(e=>e.id).filter(id=>engines[id]?.available);return ids.includes(state.speechEngine)?state.speechEngine:ids[0]??null;}
+ let activation=0;
+ async function prepareDesktop(engine){
+  if(view.__REFRAMED_DESKTOP__!==true)return;
+  set({phase:'install',progress:null});
+  const response=await view.fetch('/__desktop/voice/'+engine,{method:'POST'});
+  if(!response.ok){
+   const body=await response.json().catch(()=>({}));
+   throw Error(String(body.detail||body.error||('HTTP '+response.status)).slice(0,160));
+  }
+ }
  async function enable(){
-  if(state.enabled||disposed)return snapshot();set({error:'',engine:'loading',progress:0});
+  if(state.enabled||state.engine==='loading'||disposed)return snapshot();const attempt=++activation;set({error:'',engine:'loading',phase:null,progress:0});
   try{
-   const answer=await json('/api/voice-engine');installed=answer.engines??{moonshine:answer};
+   const answer=await json('/api/voice-engine');if(attempt!==activation)return snapshot();installed=answer.engines??{moonshine:answer};
    const speechEngine=choose(installed);set({engines:BROWSER_VOICE_ENGINES.map(e=>({...e,available:installed[e.id]?.available===true}))});
    if(!speechEngine){set({engine:'missing',error:'',errorCode:'missing'});return snapshot();}
+   await prepareDesktop(speechEngine);if(attempt!==activation)return snapshot();set({phase:null});
    try{aliases=await loadAliases();}catch(error){aliases={};set({error:'Voice aliases (web/content/voice-aliases.json) not used: '+String(error?.message??error)});}
    const {resources}=await json('/api/voice-vocabulary');
-   await game('enable',{resources});
+   if(attempt!==activation)return snapshot();await game('enable',{resources});if(attempt!==activation)return snapshot();
    set({speechEngine});startWorker(speechEngine,installed[speechEngine]);await refreshGame();if(!worker)return snapshot(); /*the engine's files were refused meanwhile*/set({enabled:true});persist(true);
-  }catch(error){set({engine:state.engine==='loading'?'error':state.engine,error:String(error?.message??error)});}
+  }catch(error){if(attempt===activation){if(state.phase==='install'){persist(false);set({engine:'error',phase:null,error:'',errorCode:'download',errorDetail:String(error?.message??error)});}else set({engine:state.engine==='loading'?'error':state.engine,error:String(error?.message??error)});}}
   return snapshot();
  }
  // Switching engines keeps the microphone; segments wait for the new engine.
  async function useEngine(id){
   if(!BROWSER_VOICE_ENGINES.some(e=>e.id===id)||id===state.speechEngine)return snapshot();
   if(state.enabled&&!installed?.[id]?.available)return snapshot();
-  set({speechEngine:id,transcript:'',matches:[],milliseconds:null});persist(state.enabled);
+  if(state.engine==='loading')return snapshot();
+  if(state.enabled&&view.__REFRAMED_DESKTOP__===true){
+   const attempt=++activation,prior=state.engine;
+   set({engine:'loading',error:''});
+   try{await prepareDesktop(id);}catch(error){
+    if(attempt===activation)set({engine:prior,phase:null,errorCode:'installSwitch',errorDetail:String(error?.message??error)});
+    return snapshot();
+   }
+   if(attempt!==activation)return snapshot();
+  }
+  set({speechEngine:id,phase:null,transcript:'',matches:[],milliseconds:null});persist(state.enabled);
   if(state.enabled){worker?.terminate();set({engine:'loading',progress:0,error:''});startWorker(id,installed[id]);await refreshGame().catch(()=>{});}
   return snapshot();
  }
  async function disable(){
+  activation++;
   micOff();worker?.terminate();worker=null;ready=null;
   try{await game('disable');}catch(error){view.console.error(error);}
   set({enabled:false,engine:'unknown',progress:null,phase:null,practice:null,transcript:'',matches:[],focus:null});persist(false);return snapshot();
@@ -127,5 +149,5 @@ export function createBrowserVoiceCommands({view,application,storage=view.localS
  }
  const hide=()=>micOff();view.addEventListener('pagehide',hide);
  return Object.freeze({snapshot,enable,disable,useEngine,micOn,micOff,practice,subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
-  dispose(){disposed=true;micOff();worker?.terminate();worker=null;view.removeEventListener('pagehide',hide);listeners.clear();}});
+  dispose(){activation++;disposed=true;micOff();worker?.terminate();worker=null;view.removeEventListener('pagehide',hide);listeners.clear();}});
 }

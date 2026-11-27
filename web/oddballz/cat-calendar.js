@@ -38,7 +38,7 @@ export function applyOddballzPeriodicCalendar(w,readLocalTime=()=>new Date()){
  if(cat.gs.state!==6)queueSliderEvent(cat);
  cat.field93e5=0;
  applyScheduleColumn(cat,0,1+Math.trunc(minute/5));
- applyScheduleColumn(cat,1,w.resolveSprite(26).field7f73?1:2);
+ applyScheduleColumn(cat,1,(w.resolveSprite(26)?.field7f73??w.lightsOn)?1:2);
  applyScheduleColumn(cat,2,hour||24);
  applyScheduleColumn(cat,3,hour>=6&&hour<=18?1:2);
  applyScheduleColumn(cat,4,now.getDay()||7);

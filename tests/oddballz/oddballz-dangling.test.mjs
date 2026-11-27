@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as states from '../../web/oddballz/states.js';
+import {stepOddballzCarrying} from '../../web/oddballz/attacking.js';
 import {createOddballzCatSliderBank} from '../../web/oddballz/cat-sliders.js';
 import {createOddballzSoundOwner,createOddballzSoundSharedState} from '../../web/oddballz/sound-queue.js';
 import {createOddballzScriptSprite,loadOddballzScripts,ODDBALLZ_OPCODES as OP} from '../../web/oddballz/script.js';
@@ -59,6 +60,26 @@ for(const [gate,second,drift] of [[49,0,1],[49,1,2],[50,0,-3],[50,1,-2]])test(`d
  assert.ok(f.trace.some(e=>e[0]==='verb'&&e[1]==='enableSwing1'));
 });
 
+test('picking up a creature leaves the other creature’s Grub in its mouth',()=>{
+ const {w,cat,foods}=fixture(),[loose,carried,hand]=foods;
+ const other=states.createOddballzCat();
+ other.attachedType=carried.type;other.attachedSprite=carried;
+ loose.field8235=8;carried.field8235=8;hand.field8235=5;
+ w.units=[w,{cat:other}];w.held=0;cat.held=0;cat.sm.state=0;
+ cat.being.model.scale=100;cat.being.state[7]=100;cat.being.middle={x:20,y:30};
+ const shelf={rect:{left:300,top:200,right:600,bottom:400}};
+ w.resolveSprite=type=>type===1?shelf:foods.find(food=>food.type===type);
+ w.shell.x[0]=17;w.shell.y[0]=23;
+ states.checkOddballzCreaturePickup(w);
+ assert.deepEqual([cat.held,cat.sm.state],[1,states.ODDBALLZ_STATE.dangling]);
+ assert.deepEqual(foods.map(food=>food.field8235),[0,8,5]);
+ // A former carrier can also leave its activity after the new carrier has claimed the same Grub.
+ cat.targetType=carried.type;stepOddballzCarrying(w,0,1,assert.fail,assert.fail);
+ assert.equal(carried.field8235,8);assert.equal(other.attachedSprite,carried);
+ other.attachedType=0;other.attachedSprite=null;
+ stepOddballzCarrying(w,0,1,assert.fail,assert.fail);assert.equal(carried.field8235,0);
+});
+
 test('a quiet completion chooses action43 without extra random draws and queues after the actual interpreter',()=>{
  const f=fixture();f.done();f.setRandom();step(f);
  assert.deepEqual(f.plays(),[0x2b]);assert.equal(f.calls(),0);assert.equal(f.cat.ticks,1);
@@ -88,6 +109,18 @@ for(const [fear,gate,choice,emotion,action] of [[0,null,3,1,0xe0],[50,90,2,0xf,0
  const f=fixture();f.cat.fear=fear;f.cat.ticks=5;f.w.crate.funnel=1;f.done();f.setRandom(...(gate===null?[choice]:[gate,choice]));step(f);
  assert.deepEqual(f.plays(),[action,0x89]);assert.equal(f.calls(),gate===null?2:3);assert.equal(f.cat.ticks,6);
  assert.ok(f.trace.some(e=>e[0]==='emotion'&&e[1]===emotion));
+});
+
+test('a held hatchling responds to the shared funnel only within its own approach area',()=>{
+ for(const [x,actions,draws] of [[214,[0x2b],0],[213,[0xe0,0x89],2]]){
+  const f=fixture();f.cat.ticks=5;f.cat.being.middle={x,y:100};
+  f.w.shelf={rect:{left:0,right:400,top:100,bottom:180}};
+  const other={egg:{falling:1}};
+  f.w.units=[f.w,other];f.w.crate.funnel=1;f.w.crate.funnelBusy=1;
+  f.done();f.setRandom(3,100);step(f);
+  assert.deepEqual(f.plays(),actions);assert.equal(f.calls(),draws);
+  assert.equal(f.w.crate.funnel,1);assert.equal(other.egg.falling,1);
+ }
 });
 
 test('release waits for both button samples, then leaves to the exact drop/funnel successor with required dependencies',()=>{

@@ -227,3 +227,27 @@ test('an attached canvas ignores late bitmap failures only after a newer paint i
   assert.deepEqual(sent,['newest']);
  }finally{globalThis.createImageBitmap=original;}
 });
+
+test('worker context forwards readback arguments and publishes only after a draw',async t=>{
+ const called=[],sent=[];
+ const native={
+  getImageData(...args){assert.equal(this,native);called.push(args);return {pixel:7};},
+  save(){assert.equal(this,native);},
+  stroke(){assert.equal(this,native);}
+ };
+ t.mock.method(OffscreenCanvas.prototype,'getContext',()=>native);
+ const old=Object.getOwnPropertyDescriptor(globalThis,'createImageBitmap');
+ Object.defineProperty(globalThis,'createImageBitmap',{configurable:true,value:async()=>({close(){}})});
+ t.after(()=>{if(old)Object.defineProperty(globalThis,'createImageBitmap',old);else delete globalThis.createImageBitmap;});
+ const canvas=createBrowserWorkerCanvases({send:(...args)=>sent.push(args)}).wrap(remoteMirror().mirror);
+ canvas[REMOTE_ATTACH]();
+ const context=canvas.getContext('2d'),read=context.getImageData;
+ assert.equal(read,context.getImageData);
+ assert.deepEqual(read(1,2,3,4),{pixel:7});
+ context.save();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(called,[[1,2,3,4]]);assert.equal(sent.length,0);
+ context.stroke();context.stroke();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(sent.length,1);
+});

@@ -8,7 +8,7 @@ const roll=w=>draw(w)%101;
 // 10e8:1d8f. Only global entry requests the tip and changes the local state.
 export function stepOddballzGlobalSinging(w,enter,changeLocal){
  if(!enter)return;
- if(w.resolveSprite(30).field7f73)w.resolveSprite(30).showTip(9100);
+ if(w.resolveSprite(30)?.field7f73)w.resolveSprite(30).showTip?.(9100);
  changeLocal(86);
 }
 

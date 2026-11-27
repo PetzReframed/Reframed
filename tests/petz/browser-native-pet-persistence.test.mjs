@@ -284,7 +284,9 @@ test('authored live pet saves biorhythm changes and restores through fresh nativ
  };
  const shell={field30:1,flag2b:0,flag2c:1,field38:new TextEncoder().encode('C:\\Petz\0')};
  const filesystem=moveFilesystem();
- const persistence=await createBrowserNativePetPersistence({store,filesystem,now:()=>saveTime*1000});
+ let started,finish;
+ const waiting=new Promise(resolve=>started=resolve),pending=new Promise(resolve=>finish=resolve);
+ const persistence=await createBrowserNativePetPersistence({store,filesystem,now:()=>saveTime*1000,flushPortraitCoverage:()=>{started();return pending;}});
  Object.assign(world,filesystem.hostServices,{
   getShlGlobals:()=>shell,
   getScriptCallbackGlobals:()=>shell,
@@ -296,7 +298,9 @@ test('authored live pet saves biorhythm changes and restores through fresh nativ
   queryPerformanceCounter:out=>new DataView(out.buffer,out.byteOffset,out.byteLength).setUint32(0,1234,true),
   global66a85c:[actor],global66a860:1,global6587d0:0,
  });
- const result=await saveBrowserNativePets(world,persistence,{resolveRetry:()=>assert.fail('unexpected retry')});
+ const saving=saveBrowserNativePets(world,persistence,{resolveRetry:()=>assert.fail('unexpected retry')});
+ await waiting;assert.deepEqual(commits,[],'the pet head cannot publish before the pending portrait');
+ finish();const result=await saving;
  assert.deepEqual(result,{saved:1,cancelled:0});
  assert.deepEqual(commits,[[FILE,'old',{ctime:10,mtime:saveTime}]]);
  assert.equal(registry.infoRows()[0].fieldc,liveInfo);

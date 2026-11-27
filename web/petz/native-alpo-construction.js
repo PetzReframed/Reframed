@@ -33,6 +33,7 @@ import { createNativeUpdateInterfaceConstruction, NATIVE_UPDATE_INTERFACE_VTABLE
 // Unwritten padding/fields, allocator bytes and derived-class vbtables survive.
 // Contract failures preserve completed stores; no fake success or SEH unwind.
 const table = address => Object.freeze({ address });
+const fillBytes = Uint8Array.prototype.fill;
 export const NATIVE_ALPO_CONSTRUCTION_VTABLES = Object.freeze({
   root: table(0x5b5510), update: table(0x5b54dc), member364c: table(0x5b54cc),
   head: table(0x5b54bc), linkHead: table(0x5a76d0),
@@ -89,12 +90,17 @@ export function createNativeAlpoConstruction(actor, world) {
     }
     return allocation;
   };
-  function bytes(owner, property, length, clearLength) {
+  function clearIdentifierBytes(owner, property, length) {
     if (owner[property] === undefined) owner[property] = new Array(length);
     const backing = owner[property];
     if ((!Array.isArray(backing) && !(backing instanceof Uint8Array)) ||
         backing.length < length) fail(`${property} byte backing (${length})`);
-    for (let i = 0; i < clearLength; i++) backing[i] = 0;
+    if (ArrayBuffer.isView(backing) && Object.getPrototypeOf(backing) === Uint8Array.prototype &&
+        !Object.hasOwn(backing, "length")) {
+      fillBytes.call(backing, 0, 0, length);
+    } else {
+      for (let i = 0; i < length; i++) backing[i] = 0;
+    }
   }
   function headFrom(base, vbtable) {
     return member((base + integer(record(vbtable, "vbtable").field4, "vbtable displacement")) | 0);
@@ -161,17 +167,22 @@ export function createNativeAlpoConstruction(actor, world) {
   function constructIdentity() {
     const s = state();
     s.field3694 = -1;
-    for (const [offset, length] of [[0x3696, 256], [0x3796, 256], [0x3896, 260]]) {
-      bytes(s, key(offset), length, length);
-    }
-    for (const offset of [0x399c, 0x39a0, 0x39a4]) s[key(offset)] = -1;
+    clearIdentifierBytes(s, "field3696", 256);
+    clearIdentifierBytes(s, "field3796", 256);
+    clearIdentifierBytes(s, "field3896", 260);
+    s.field399c = -1;
+    s.field39a0 = -1;
+    s.field39a4 = -1;
     s.field39a8 = 0;
     s.field39ac = 0x0acb0003;
     s.field39b0 = 0;
     s.field39b2 = 0;
-    for (const offset of [0x39b4, 0x39b8, 0x39bc, 0x39c0]) s[key(offset)] = 0;
+    s.field39b4 = 0;
+    s.field39b8 = 0;
+    s.field39bc = 0;
+    s.field39c0 = 0;
     s.field3694 = -1;
-    bytes(s, "field39c4", 256, 256);
+    clearIdentifierBytes(s, "field39c4", 256);
   }
   function reference(offset, vtable) {
     const value = member(offset);

@@ -243,12 +243,32 @@ unchanged (`3d5410c8`). See
 
 ## Region add and the raindrop draws
 
+The forced-weather profile attributed 7.3–9.1 ms per update to particles. When a falling rain or
+snow particle qualifies for Fast weather, its after-draw now retires the 304 bytes of BallState in
+two contiguous copies around the live reference-list pointer, replacing 76 individual 32-bit
+loads and stores. Shared offset tables also eliminate nine temporary arrays per qualifying particle.
+The rain/snow fixture compares the entire retired actor against the word-by-word path, including
+the list pointer and state-change flag. The earlier profile gives the size of the target block.
+This change has no new whole-update timing.
+
+Rain and snow also call the same Alpo filmstrip drawing routine as toys directly. Each falling sprite
+draw avoids constructing four coordinator functions and their owner object. The weather fixture
+checks a nested snow draw triggered during rain drawing, including replacement of the live bitmap
+hook, the selected frame, clipping arguments and transparent color 253.
+
 **Where the time goes.** With rain forced on in the Back Yard (Node rain bench), region add (`47b240`) ran 758 times
 per update: 85 into an empty region, 267 recursive merges, 7.3 rows scanned per contended add (capacity 50). It cost
 7.4 ms per update, about 10 µs per call, almost all of it fixed cost per call: the 84-byte frame (provider,
 registration, release), the two shell reads (`getShell` and four shell fields each), and about 21 accesses to the
 region record. The renderer's three regions (`+14`, `+48`, `+7c`) are interior records, so each access repeats the
 full backing check. The row scan itself was under 0.1 ms.
+
+Region add keeps the four normalized source edges in locals and passes the computed signed area
+to append. This removes one temporary rectangle per call and one area multiplication per append.
+A recursive merge still passes its union as a rectangle to the next add. Applied to the observed
+758 calls and 267 merges, the former 1,025 rectangle constructions become 267. The authored test
+reenters publication from a source getter and checks edge read order, stored area and rows. No
+new timing was taken for this change.
 
 **Changes** (exact, with Fast weather on or off):
 
@@ -354,6 +374,13 @@ former modules swapped in): identical per-update frame hashes, RNG draws and liv
 Back Yard with Fast weather on and in the Back Yard with it off.
 
 ### Predicate lookups, scene order and the ordinal walk
+
+Scene ordering accounted for about 1.6 ms per update in the scene-walk profile. The direct native
+path still reads each actor's bounds, dirty flag and depth on every sort. When they match, the
+actor can reuse its previous comparison row. Sorting six stationary actors 20 times creates six
+rows instead of 120 and avoids 240 temporary field-name arrays. A change in depth creates one
+new row while preserving the previous snapshot for a sort already in progress. These counts
+describe allocation, with no new whole-scene timing.
 
 After the change above, the walks were about 11 ms per update in the browser with two pets. Of the 8.4 ms in the
 candidate, order, membership, CaseZSort and physics walks, the walking modules' own code was 2.7 ms; 3.7 ms was

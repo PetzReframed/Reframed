@@ -3,6 +3,159 @@ import assert from 'node:assert/strict';
 import {createBrowserFrameMotionCapture,composeBrowserFrameMotion} from '../../web/petz/browser-frame-motion.js';
 import {createNativeWasmKernels} from '../../web/petz/native-wasm-kernels.js';
 
+test('unchanged foreground actors defer the room depth map until the first painted pixel',async()=>{
+ const width=1024,height=768,rect={field0:10,field4:8,field8:14,fieldc:10};
+ for(const wasm of [null,await createNativeWasmKernels({simd:false})]){
+  if(wasm)assert.ok(wasm.ready);
+  const pixels=new Uint8Array(width*height*3),bitmap={},canvas={},actor={};
+  const capture=createBrowserFrameMotionCapture({wasm,surface:{
+   bitmapForSurface:()=>bitmap,bitmapOriginForSurface:()=>({x:0,y:0}),bitmapPixels:()=>pixels,
+   describeBitmap:()=>({width,height,stride:width*3,bitsPerPixel:24,topDown:true})}});
+  capture.display(canvas,{source:bitmap,x:0,y:0,sourceX:0,sourceY:0});
+  const Words=Uint16Array;let maps=0;
+  try{
+   globalThis.Uint16Array=new Proxy(Words,{construct(type,args){
+    if(args[0]===width*height)maps++;return Reflect.construct(type,args);
+   }});
+   capture.before(actor,bitmap,rect);capture.after(actor,bitmap,rect,rect);
+   assert.equal(capture.take(canvas),null);assert.equal(maps,0);
+   const other={}; // This actor takes depth 1 without painting.
+   capture.before(other,bitmap,rect);capture.after(other,bitmap,rect,rect);
+   assert.equal(maps,0);
+   capture.before(actor,bitmap,rect);pixels[(8*width+11)*3]=17;
+   capture.after(actor,bitmap,rect,{...rect,field0:12,field8:16});
+   const patch=capture.take(canvas);
+   assert.equal(maps,1);assert.deepEqual([...patch.owner].filter(Boolean),[2]);
+  }finally{globalThis.Uint16Array=Words;}
+ }
+});
+
+test('a room-sized foreground publication owns its fresh JavaScript depth map without another allocation',()=>{
+ const width=128,height=64,pixels=new Uint8Array(width*height*3),bitmap={},canvas={},actor={};
+ const capture=createBrowserFrameMotionCapture({wasm:null,surface:{
+  bitmapForSurface:()=>bitmap,bitmapOriginForSurface:()=>({x:0,y:0}),bitmapPixels:()=>pixels,
+  describeBitmap:()=>({width,height,stride:width*3,bitsPerPixel:24,topDown:true})}});
+ capture.display(canvas,{source:bitmap,x:0,y:0,sourceX:0,sourceY:0});
+ const rect={field0:0,field4:0,field8:width,fieldc:height};
+ let state;const set=Map.prototype.set;
+ try{
+  Map.prototype.set=function(key,value){if(key===bitmap&&value&&Object.hasOwn(value,'owner'))state=value;return set.call(this,key,value);};
+  capture.before(actor,bitmap,rect);capture.after(actor,bitmap,rect,rect);
+ }finally{Map.prototype.set=set;}
+ capture.take(canvas);
+ const paint=(x,ink)=>{
+  capture.before(actor,bitmap,rect);pixels.fill(ink);
+  capture.after(actor,bitmap,rect,{...rect,field0:x,field8:x+width});
+ };
+ paint(1,45);const first=state.owner,patch=capture.take(canvas);
+ assert.equal(patch.owner,first);assert.equal(state.owner,null);assert.ok(first.every(z=>z===1));
+ paint(2,85);assert.notEqual(state.owner,first);
+ const other=capture.take(canvas);other.owner.fill(7);
+ assert.ok(first.every(z=>z===1));
+});
+
+test('a self-restoring motion kernel retains its complete delegated depth output',async()=>{
+ const wasm=await createNativeWasmKernels({simd:false});assert.ok(wasm.ready);
+ const width=32,height=12,pixels=new Uint8Array(width*height*3),bitmap={},canvas={},actor={};
+ const capture=createBrowserFrameMotionCapture({wasm,surface:{
+  bitmapForSurface:()=>bitmap,bitmapOriginForSurface:()=>({x:0,y:0}),bitmapPixels:()=>pixels,
+  describeBitmap:()=>({width,height,stride:width*3,bitsPerPixel:24,topDown:true})}});
+ capture.display(canvas,{source:bitmap,x:0,y:0,sourceX:0,sourceY:0});
+ const r={field0:0,field4:0,field8:width,fieldc:height};
+ capture.before(actor,bitmap,r);capture.after(actor,bitmap,r,r);capture.take(canvas);
+ const native=wasm.motionMask,{u16}=wasm.reserve(8192);
+ wasm.motionMask=function(current,previous,mask,owner,n,z){
+  assert.equal(this,wasm);wasm.motionMask=native;
+  const result=native(current,previous,mask,owner,n,z);
+  // A diagnostic adapter can write depth beyond the bitmap differences.
+  u16[owner/2]=47;u16[owner/2+n-1]=63;
+  return result;
+ };
+ capture.before(actor,bitmap,r);pixels[6*width*3]=12;
+ capture.after(actor,bitmap,r,{...r,field0:1,field8:width+1});
+ const patch=capture.take(canvas),expected=new Uint16Array(width*height);
+ expected[0]=47;expected[6*width]=1;expected[expected.length-1]=63;
+ assert.deepEqual(patch.owner,expected);
+});
+
+test('WASM sprite capture writes back only the changed depth band',async()=>{
+ for(const clipWidth of [20,64]){
+  let reference;
+  for(const mode of ['js','scalar','simd']){
+   const wasm=mode==='js'?null:await createNativeWasmKernels({simd:mode==='simd'});
+   if(mode!=='js')assert.ok(wasm?.ready);
+   const width=64,height=24,pixels=new Uint8Array(width*height*3),bitmap={},canvas={},actor={};
+   const capture=createBrowserFrameMotionCapture({wasm,surface:{
+    bitmapForSurface:()=>bitmap,bitmapOriginForSurface:()=>({x:0,y:0}),bitmapPixels:()=>pixels,
+    describeBitmap:()=>({width,height,stride:width*3,bitsPerPixel:24,topDown:true})}});
+   capture.display(canvas,{source:bitmap,x:0,y:0,sourceX:0,sourceY:0});
+   const r={field0:0,field4:0,field8:clipWidth,fieldc:height};
+   function paint(who,shift,rows,shade){
+    capture.before(who,bitmap,r);
+    for(const y of rows)pixels[(y*width+7)*3]=shade;
+    capture.after(who,bitmap,r,{...r,field0:shift,field8:clipWidth+shift});
+   }
+   paint(actor,0,[10],21);capture.take(canvas);pixels.fill(0);
+   paint({},0,[1,22],72);
+   const scratch=wasm?.reserve(32768).u16.buffer,proto=Uint16Array.prototype;
+   if(wasm)for(const name of ['indexOf','lastIndexOf']){
+    Object.defineProperty(wasm.reserve(0).u8,name,{get(){throw Error('unexpected lookup on a retained scratch view');}});
+   }
+   const set=proto.set,descriptor=Object.getOwnPropertyDescriptor(proto,'set'),downloads=[];
+   try{
+    proto.set=function(source,...args){if(source.buffer===scratch)downloads.push(source.length);return set.call(this,source,...args);};
+    paint(actor,2,[10,11],35);
+   }finally{if(descriptor)Object.defineProperty(proto,'set',descriptor);else delete proto.set;}
+   const patch=capture.take(canvas);
+   if(mode==='js'){
+    reference=patch;
+    for(const [row,z] of [[1,1],[10,2],[11,2],[22,1]])assert.equal(patch.owner[row*patch.width+7],z);
+   }else{
+    assert.deepEqual(downloads,clipWidth===width?[2*width]:[clipWidth,clipWidth]);
+    assert.deepEqual(patch,reference);
+   }
+  }
+ }
+});
+
+test('partially overlapping WASM sprite clips upload only the prior painted depth rows',async()=>{
+ const width=64,height=32,stride=width*3;
+ let reference;
+ for(const mode of ['js','scalar','simd']){
+  const wasm=mode==='js'?null:await createNativeWasmKernels({simd:mode==='simd'});
+  if(mode!=='js')assert.ok(wasm?.ready);
+  const scratch=wasm?.reserve(8192).u16,pixels=new Uint8Array(stride*height);
+  const bitmap={},canvas={},actor={},capture=createBrowserFrameMotionCapture({wasm,surface:{
+   bitmapForSurface:()=>bitmap,bitmapOriginForSurface:()=>({x:0,y:0}),
+   describeBitmap:()=>({width,height,stride,bitsPerPixel:24,topDown:true}),bitmapPixels:()=>pixels}});
+  capture.display(canvas,{source:bitmap,x:0,y:0,sourceX:0,sourceY:0});
+  function paint(who,x,y,w,h,inkX,inkWidth){
+   const rect={field0:x,field4:y,field8:x+w,fieldc:y+h};
+   capture.before(who,bitmap,rect);
+   for(let j=y;j<y+h;j++)pixels.fill(99,j*stride+inkX*3,j*stride+(inkX+inkWidth)*3);
+   capture.after(who,bitmap,rect,rect);
+  }
+  paint(actor,10,3,20,24,10,1);capture.take(canvas);pixels.fill(0);
+  paint({},18,12,3,2,18,3);
+  scratch?.fill(0x7777);
+  const proto=Uint16Array.prototype,set=proto.set,descriptor=Object.getOwnPropertyDescriptor(proto,'set'),uploads=[];
+  try{
+   proto.set=function(source,...args){if(this===scratch)uploads.push(source.length);return set.call(this,source,...args);};
+   paint(actor,14,3,20,24,17,1);
+  }finally{if(descriptor)Object.defineProperty(proto,'set',descriptor);else delete proto.set;}
+  const patch=capture.take(canvas);
+  if(mode==='js'){
+   reference=patch;const expected=new Uint16Array(24*24);
+   for(let y=0;y<24;y++)expected[y*24+7]=2;
+   for(const y of [9,10])expected.fill(1,y*24+8,y*24+11);
+   assert.deepEqual(patch.owner,expected);
+  }else{
+   assert.deepEqual(uploads,[20,20]);
+   assert.deepEqual(patch,reference);
+  }
+ }
+});
+
 test('WASM motion masks skip prior owner row copies for horizontally disjoint actor clips',async()=>{
  const wasm=await createNativeWasmKernels({simd:false});assert.ok(wasm.ready);
  const scratch=wasm.reserve(8192).u16.buffer;
@@ -179,6 +332,33 @@ test('room-wide sprite motion copies only the painted interval of the packed dep
  }
 });
 
+test('full-width sprite clips publish narrow painted columns without copying the intervening depths',()=>{
+ const width=128,height=12,stride=3*width,bitmap={},actor={},canvas={};
+ const pixels=new Uint8Array(stride*height);
+ const capture=createBrowserFrameMotionCapture({wasm:null,surface:{
+  bitmapForSurface:()=>bitmap,bitmapOriginForSurface:()=>({x:0,y:0}),
+  describeBitmap:()=>({width,height,stride,bitsPerPixel:24,topDown:true}),bitmapPixels:()=>pixels}});
+ capture.display(canvas,{source:bitmap,x:0,y:0,sourceX:0,sourceY:0});
+ const clip={field0:0,field4:1,field8:width,fieldc:11};
+ function paint(dx,ink){
+  capture.before(actor,bitmap,clip);
+  for(let y=1;y<=10;y++)if(y!==5)pixels.fill(ink,y*stride+45*3,y*stride+47*3);
+  capture.after(actor,bitmap,clip,{...clip,field0:dx,field8:width+dx});
+ }
+ paint(0,12);capture.take(canvas);pixels.fill(0);paint(1,62);
+ const slice=Uint16Array.prototype.slice,set=Uint16Array.prototype.set;
+ let patch,words=0;
+ try{
+  Uint16Array.prototype.slice=function(...args){const view=slice.apply(this,args);words+=view.length;return view;};
+  Uint16Array.prototype.set=function(src,...args){words+=src.length;return set.call(this,src,...args);};
+  patch=capture.take(canvas);
+ }finally{Uint16Array.prototype.slice=slice;Uint16Array.prototype.set=set;}
+ assert.deepEqual([patch.x,patch.y,patch.width,patch.height],[0,1,width,10]);
+ assert.deepEqual(patch.owner,Uint16Array.from({length:width*10},(_,i)=>
+  Number(Math.floor(i/width)!==4&&(i%width===45||i%width===46))));
+ assert.equal(words,20);
+});
+
 test('depth reset clears only potentially painted words and skips already clean frames',()=>{
  const width=64,height=48,stride=width*3,pixels=new Uint8Array(stride*height),bitmap={},canvas={},actor={};
  const surface={bitmapForSurface:()=>bitmap,bitmapOriginForSurface:()=>({x:0,y:0}),
@@ -275,6 +455,42 @@ test('depth reset covers both layouts when a live bitmap changes stride at the s
  assert.deepEqual([mixed.x,mixed.width],[132,12]);
  assert.deepEqual(mixed.owner,Uint16Array.from({length:24},(_,i)=>i%12<4?2:i>=4&&i<8?1:0));
  assert.deepEqual(patch.owner,firstDepth,'later paints and clears do not own the published patch');
+});
+
+test('JS motion capture copies and clears only the painted columns of a broad sprite clip',()=>{
+ const width=512,height=48,stride=width*3,pixels=new Uint8Array(stride*height);
+ const bitmap={},canvas={},actor={},surface={bitmapForSurface:()=>bitmap,bitmapOriginForSurface:()=>({x:0,y:0}),
+  describeBitmap:()=>({width,height,stride,bitsPerPixel:24,topDown:true}),bitmapPixels:()=>pixels};
+ const capture=createBrowserFrameMotionCapture({surface,wasm:null});
+ capture.display(canvas,{source:bitmap,x:0,y:0,sourceX:0,sourceY:0});
+ function paint(left,ink){
+  const rect={field0:left,field4:4,field8:left+64,fieldc:36};
+  capture.before(actor,bitmap,rect);
+  for(let y=4;y<36;y++){
+   const offset=y*stride+(left+20+(y%2))*3;
+   pixels.fill(ink,offset,offset+3);
+  }
+  capture.after(actor,bitmap,rect,rect);
+ }
+ paint(10,77);assert.equal(capture.take(canvas),null);
+ paint(18,120);
+ const proto=Uint16Array.prototype,descriptors=Object.getOwnPropertyDescriptors(proto);
+ const set=proto.set,fill=proto.fill;let copied=0,cleared=0,patch;
+ try{
+  proto.set=function(source,offset){copied+=source.length;return set.call(this,source,offset);};
+  proto.fill=function(value,start,end){cleared+=end-start;return fill.call(this,value,start,end);};
+  patch=capture.take(canvas);
+ }finally{
+  for(const key of ['set','fill'])if(descriptors[key])Object.defineProperty(proto,key,descriptors[key]);else delete proto[key];
+ }
+ assert.deepEqual([patch.x,patch.y,patch.width,patch.height],[10,4,72,32]);
+ const expected=new Uint16Array(72*32);
+ for(let y=0;y<32;y++)expected[y*72+28+y%2]=1;
+ assert.deepEqual(patch.owner,expected);
+ assert.deepEqual([copied,cleared],[64,64]);
+ paint(12,190);const next=capture.take(canvas);
+ assert.deepEqual(patch.owner,expected);
+ for(let y=0;y<32;y++)assert.equal(next.owner[y*next.width+26+y%2],0);
 });
 
 test('static sprite clips clear depth only across changed rows in JS motion capture',()=>{
@@ -378,5 +594,56 @@ for(const mode of ['js','scalar','simd'])test(`static foreground retains occlusi
   for(let y=0;y<patch.height;y++)base.set(full.subarray(((patch.y+y)*width+patch.x)*4,((patch.y+y)*width+patch.x+patch.width)*4),y*patch.width*4);
   for(const phase of [0,0.5,1]){const composed=composeBrowserFrameMotion(patch,base,phase);for(let y=1;y<3;y++)for(let x=3;x<5;x++){const i=((y-patch.y)*patch.width+x-patch.x)*4;assert.deepEqual([...composed.subarray(i,i+4)],[0,0,200,255]);}}
   assert.equal(patch.layers.reduce((n,l)=>n+l.mask.byteLength+l.color.byteLength+l.under.byteLength,0),4*2*7);
+ }
+});
+
+test('a full-width WASM paint uploads only the previous occupied depth interval',async()=>{
+ const width=64,height=32,stride=width*3,full={field0:0,field4:0,field8:width,fieldc:height};
+ const dot={field0:31,field4:12,field8:32,fieldc:13};
+ let reference;
+ for(const mode of ['js','scalar','simd']){
+  const wasm=mode==='js'?null:await createNativeWasmKernels({simd:mode==='simd'});
+  const scratch=wasm?.reserve(32768).u16,pixels=new Uint8Array(stride*height);
+  const bitmap={},canvas={},actor={},capture=createBrowserFrameMotionCapture({wasm,surface:{
+   bitmapForSurface:()=>bitmap,bitmapOriginForSurface:()=>({x:0,y:0}),
+   describeBitmap:()=>({width,height,stride,bitsPerPixel:24,topDown:true}),bitmapPixels:()=>pixels}});
+  capture.display(canvas,{source:bitmap,x:0,y:0,sourceX:0,sourceY:0});
+  capture.before(actor,bitmap,full);capture.after(actor,bitmap,full,full);capture.take(canvas);
+  const prior={};
+  capture.before(prior,bitmap,dot);pixels[12*stride+31*3]=77;capture.after(prior,bitmap,dot,dot);
+  scratch?.fill(0x7777);
+  const proto=Uint16Array.prototype,set=proto.set,descriptor=Object.getOwnPropertyDescriptor(proto,'set'),uploads=[];
+  try{
+   proto.set=function(source,...args){if(this===scratch)uploads.push(source.length);return set.call(this,source,...args);};
+   capture.before(actor,bitmap,full);pixels[4*stride+10*3]=99;
+   capture.after(actor,bitmap,full,{...full,field0:2,field8:width+2});
+  }finally{if(descriptor)Object.defineProperty(proto,'set',descriptor);else delete proto.set;}
+  const patch=capture.take(canvas);
+  if(mode==='js'){reference=patch.owner;assert.equal(reference[12*width+31],1);assert.equal(reference[4*width+10],2);}
+  else{assert.deepEqual(uploads,[1]);assert.deepEqual(patch.owner,reference);}
+ }
+});
+
+test('single-pixel WASM paints update the owner without allocating a row view',async()=>{
+ const width=80,height=24,stride=width*3,actor={},bitmap={},canvas={};
+ const rect={field0:8,field4:2,field8:72,fieldc:22},anchor={...rect,field0:10,field8:74};
+ const dotX=33,dotY=7;
+ for(const simd of [false,true]){
+  const wasm=await createNativeWasmKernels({simd});assert.ok(wasm.ready);
+  const scratch=wasm.reserve(32768).u16,pixels=new Uint8Array(stride*height);
+  const capture=createBrowserFrameMotionCapture({wasm,surface:{bitmapForSurface:()=>bitmap,
+   bitmapOriginForSurface:()=>({x:0,y:0}),describeBitmap:()=>({width,height,stride,bitsPerPixel:24,topDown:false}),bitmapPixels:()=>pixels}});
+  capture.display(canvas,{source:bitmap,x:0,y:0,sourceX:0,sourceY:0});
+  capture.before(actor,bitmap,rect);capture.after(actor,bitmap,rect,rect);capture.take(canvas);
+  capture.before(actor,bitmap,rect);pixels[(height-1-dotY)*stride+dotX*3]=21;
+  const proto=Uint16Array.prototype,subarray=proto.subarray,own=Object.getOwnPropertyDescriptor(proto,'subarray');
+  let ownerViews=0;
+  try{
+   proto.subarray=function(...args){if(this===scratch)ownerViews++;return subarray.apply(this,args);};
+   capture.after(actor,bitmap,rect,anchor);
+  }finally{if(own)Object.defineProperty(proto,'subarray',own);else delete proto.subarray;}
+  const patch=capture.take(canvas),expected=new Uint16Array(patch.width*patch.height);
+  expected[(dotY-patch.y)*patch.width+dotX-patch.x]=1;
+  assert.deepEqual(patch.owner,expected);assert.equal(ownerViews,0);
  }
 });

@@ -358,7 +358,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   function usage(){
    const left=p.game?.failed.filter(f=>!p.rows.some(r=>r.folder===f.folder&&r.name===f.name))??[];
    const counted=p.rows.filter(r=>!external(r.folder)); //the store's own files: playscenes are kept with the game's
-   return t('localFiles.usage',{files:t('localFiles.count',{count:counted.length}),size:megabytes(counted.reduce((n,r)=>n+r.size,0)),limit:limits.totalBytes/MiB})+(p.voice?.bytes?' '+t('localFiles.usage.voice',{size:size(p.voice.bytes)}):'')+(p.gameFailed&&!p.game?' '+t('localFiles.gameUnavailable'):'')+(!running()?' '+t('localFiles.notRunning'):'')+(left.length?' '+t('localFiles.leftOut',{code:left[0].code,names:i18n.list(left.map(f=>f.name||'?').slice(0,4))}):'');
+   return t(Number.isFinite(limits.totalBytes)?'localFiles.usage':'localFiles.desktopUsage',{files:t('localFiles.count',{count:counted.length}),size:megabytes(counted.reduce((n,r)=>n+r.size,0)),limit:limits.totalBytes/MiB})+(p.store?.path?' '+t('localFiles.desktopPath',{path:p.store.path}):'')+(p.voice?.bytes?' '+t('localFiles.usage.voice',{size:size(p.voice.bytes)}):'')+(p.gameFailed&&!p.game?' '+t('localFiles.gameUnavailable'):'')+(!running()?' '+t('localFiles.notRunning'):'')+(left.length?' '+t('localFiles.leftOut',{code:left[0].code,names:i18n.list(left.map(f=>f.name||'?').slice(0,4))}):'');
   }
   return{entries,refresh,texts,check,pressed,space,keyRefused,addFile,addEnd,keep,askDelete,deleteQuestion,remove,rename,read,pending,usage,
    addBegin:()=>{dogz=[];},
@@ -370,7 +370,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    decorate:(row,entry)=>{if(entry.breed)row.dataset.breed=entry.breed.failed?'failed:'+entry.breed.failed.code:'mounted';},
    downloads:folder=>folder!==VOICE,renames:folder=>!petsFolder(folder)&&folder!==VOICE,deletes:folder=>!petsFolder(folder)||petDeletion()};
  };
- return createLocalFilesWindow({container,folders:listed,bounds:LOCAL_FILE_LIMITS,openStore,download,
+ return createLocalFilesWindow({container,folders:listed,bounds:LOCAL_FILE_LIMITS,openStore,download,introKey:globalThis.__REFRAMED_DESKTOP_RESOURCES__===true?'localFiles.desktopIntro':'localFiles.intro',
   topTool:panelDocument=>createBrowserExportTargetSelect(panelDocument,{t,storage,onChange:greyed}).element,
   tool:panelDocument=>{const made=createBrowserExportForceCheck(panelDocument,{t});ignore.box=made.box;greyed();return made.element;},restart,running,place:reopenedPlace,refusal:browserLocalFileRefusal,session,i18n,onError});
 }

@@ -20,6 +20,11 @@ export function createNativeAdoptionPetMenu(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
  const use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a),shell=()=>call('getShlGlobals');
  const global=n=>world[n]===undefined?fail(n):world[n];
+ let popup;
+ function selectIcon(owner,descriptor){
+  popup??=createNativeCasePetPopup(world);
+  return popup.selectIcon(owner,descriptor);
+ }
  function request(actor,slot){
   const heap=nativeRuntimeMemoryFor(actor),s=actor?.execution;if(!heap||!isNativeAdoptionSpriteTable(s?.field0))fail('canonical actual Adoption sprite');
   const bytes=call('getNativeAdoptionPetMenuStackBytes',0x154);if(!(bytes instanceof Uint8Array)||bytes.length!==0x154)fail('340 automatic bytes');
@@ -40,7 +45,7 @@ export function createNativeAdoptionPetMenu(world){
     d.setUint32(at(0x24),0x2c,true);d.setUint32(at(0x28),0x1b,true);d.setUint32(at(0x2c),0,true);d.setUint32(at(0x30),0,true);d.setUint32(at(0x34),row+0xbb8,true);d.setUint32(at(0x38),0,true);
     const thumbnails=s.field3d18;heap.writePointer(raw,at(0x3c),nativeRuntimeMemoryFor(thumbnails).readPointer(thumbnails,row*4));
     const live=global('global66a598'),descriptor=nativeRuntimeMemoryFor(live).bytes(live,row*0x430,0x430);
-    heap.writePointer(raw,at(0x40),use('selectNativeAdoptionMenuIcon4d70a0',(o,desc)=>createNativeCasePetPopup(world).selectIcon(o,desc),global('global66a968'),descriptor));
+    heap.writePointer(raw,at(0x40),use('selectNativeAdoptionMenuIcon4d70a0',selectIcon,global('global66a968'),descriptor));
     d.setUint32(at(0x4c),local.indexOf(0),true);d.setUint32(at(0x44),0,true);heap.writePointer(raw,at(0x48),local);
     if(!(unoffered&&unoffered.breedOff(row)))call('insertMenuItemA',heap.readPointer(raw,at(0x1c)),shown++,1,span(0x24,44));
     row++;

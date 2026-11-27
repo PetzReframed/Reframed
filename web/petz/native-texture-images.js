@@ -3,7 +3,7 @@ import { createNativeMemoryDestruction } from "./native-memory-destruction.js";
 import { createNativeTextureLoading } from "./native-texture-loading.js";
 import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE,
   NATIVE_TEXTURE_REFERENCE_LINK_VTABLE, NATIVE_TEXTURE_CACHE_LINK_VTABLE } from "./native-reference-link.js";
-import { nativeRuntimeMemoryFor } from "../shared/native-runtime-memory.js";
+import { nativeByteDataView, nativeRuntimeMemoryFor } from "../shared/native-runtime-memory.js";
 import { nativeMemoryStorage } from "./native-memory-storage.js";
 
 // XTextureData491820/4918e0/4918c0; XTexture lock492410, unlock492560,
@@ -78,12 +78,23 @@ function directRowBytes(bytes) {
     !Object.hasOwn(bytes, 'buffer') && !Object.hasOwn(bytes, 'length') && !Object.hasOwn(bytes, 'byteOffset') && !Object.hasOwn(bytes, 'byteLength') &&
     Object.getPrototypeOf(bytes.buffer) === ArrayBuffer.prototype;
 }
+// The caller has checked each complete range and excluded overlap. Preserve
+// individual stores for shared memory or externally described views.
+export function copyShortNativeTextureBytes(destination, source, to, from, count) {
+  let i = 0;
+  if (count >= 12 && Number.isInteger(to) && Number.isInteger(from) && Number.isInteger(count) &&
+      directRowBytes(source) && directRowBytes(destination) && !source.buffer.resizable && !destination.buffer.resizable) {
+    const input = nativeByteDataView(source), output = nativeByteDataView(destination);
+    for (; i + 4 <= count; i += 4) output.setUint32(to + i, input.getUint32(from + i, true), true);
+  }
+  for (; i < count; i++) destination[to + i] = source[from + i];
+}
 export function copyNativeTextureRow(destination, source, destinationOffset, sourceOffset, count, tail) {
   if (directRowBytes(destination) && directRowBytes(source) && destinationOffset >= 0 && destinationOffset <= destination.length &&
       sourceOffset >= 0 && sourceOffset <= source.length && count <= destination.length - destinationOffset && count <= source.length - sourceOffset &&
       (destination.buffer !== source.buffer || destination.byteOffset + destinationOffset + count <= source.byteOffset + sourceOffset ||
        source.byteOffset + sourceOffset + count <= destination.byteOffset + destinationOffset)) {
-    if (count <= 48) for (let i = 0; i < count; i++) destination[destinationOffset + i] = source[sourceOffset + i];
+    if (count <= 48) copyShortNativeTextureBytes(destination, source, destinationOffset, sourceOffset, count);
     else destination.set(source.subarray(sourceOffset, sourceOffset + count), destinationOffset);
     return;
   }
@@ -100,8 +111,13 @@ export function copyNativeTextureBytes(destination, source, count) {
   }
   let i = 0;
   for (; i + 4 <= count; i += 4) {
-    const word = [0, 1, 2, 3].map(j => pixel(source, i + j)[i + j]);
-    for (let j = 0; j < 4; j++) pixel(destination, i + j)[i + j] = word[j];
+    // The original forward copy loads a full word before its first store.
+    const a = pixel(source, i)[i], b = pixel(source, i + 1)[i + 1];
+    const c = pixel(source, i + 2)[i + 2], d = pixel(source, i + 3)[i + 3];
+    pixel(destination, i)[i] = a;
+    pixel(destination, i + 1)[i + 1] = b;
+    pixel(destination, i + 2)[i + 2] = c;
+    pixel(destination, i + 3)[i + 3] = d;
   }
   for (; i < count; i++) pixel(destination, i)[i] = pixel(source, i)[i];
 }

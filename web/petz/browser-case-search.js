@@ -69,8 +69,10 @@ export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>
  function drawn(actor){
   if(!open)return;const s=actor.execution;if(s.field3c60!==1){close();return;}
   const left=s.field3de8,top=s.field3dec,right=s.field3df0,upper=s.field144,lower=s.field14c;
-  if(at!==null&&at[0]===left&&at[1]===top&&at[2]===right&&at[3]===upper&&at[4]===lower)return;
-  at=[left,top,right,upper,lower];place(left,top,right,upper,lower,actor);
+  if(at&&at.left===left&&at.top===top&&at.right===right&&at.upper===upper&&at.lower===lower)return;
+  at??={};
+  at.left=left;at.top=top;at.right=right;at.upper=upper;at.lower=lower;
+  place(left,top,right,upper,lower,actor);
  }
  // End of each world update: a search no open Case ran input for closes (the Case is gone).
  function endUpdate(){if(seen)seen=false;else if(open)close();}
@@ -145,8 +147,13 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   setShown(false);root.hidden=true;host.appendChild(root);return true;
  }
  // The shade: the game picture's brightness level (43e770) on the button and the field (browserSurfaceShade below).
+ const noStyles=Object.freeze([]);
  let applied='',placedActor=null,hiddenNow=true;const filterFor=browserSurfaceShade(()=>root,'case');
- function shadeStyles(){const f=filterFor(search.level());if(f===applied)return[];applied=f;return[[button,'filter',f],[field,'filter',f]];}
+ function shadeStyles(styles){
+  const f=filterFor(search.level());
+  if(f===applied)return styles??noStyles;
+  applied=f;styles??=[];styles.push([button,'filter',f],[field,'filter',f]);return styles;
+ }
  const search=createNativeCaseSearch(world,{
   show(){if(!root)build();},
   hide(){if(!root)return;pressedShown=null;setShown(false);edit.value='';hiddenNow=true;placedActor=null;overlay({seq:++seq,element:root,x,y,hidden:true,actor:null,styles:[]});},
@@ -156,10 +163,10 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   // of its right edge, the button is 4 pixels right of it and 5 pixels above its top. The field is
   // GAP pixels above the Case's bounds (+144), or below them (+14c) when that would leave the client.
   place(left,top,right,upper,lower,actor){
-   if(!root)return;x=left-2;y=top-5;const w=(right-left-1)|0,at=(upper-ROW-GAP>=0?upper-ROW-GAP:lower+GAP)-y,styles=[];
-   if(w!==width){width=w;styles.push([field,'width',`${w}px`],[button,'left',`${w+7}px`]);}
-   if(at!==fieldTop){fieldTop=at;styles.push([field,'top',`${at}px`]);}
-   styles.push(...shadeStyles());hiddenNow=false;placedActor=actor;
+   if(!root)return;x=left-2;y=top-5;const w=(right-left-1)|0,at=(upper-ROW-GAP>=0?upper-ROW-GAP:lower+GAP)-y;let styles;
+   if(w!==width){width=w;styles=[];styles.push([field,'width',`${w}px`],[button,'left',`${w+7}px`]);}
+   if(at!==fieldTop){fieldTop=at;styles??=[];styles.push([field,'top',`${at}px`]);}
+   styles=shadeStyles(styles);hiddenNow=false;placedActor=actor;
    overlay({seq:++seq,element:root,x,y,hidden:false,actor,styles});
   },
  });

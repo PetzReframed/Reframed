@@ -1,7 +1,7 @@
 import {applyOddballzBaseResponse} from './states.js';
 import {resetOddballzPopBoxHead} from './pop-box.js';
 import {x87Double,x87Mul,x87Round,x87Store} from './raster.js';
-import {oddballzCreatureFor,oddballzEyesOf,oddballzUnits,recordOddballzCreatures,tellOddballzCreatures} from './units.js';
+import {oddballzCreatureFor,oddballzEyesOf,oddballzSnowCounter,oddballzUnits,recordOddballzCreatures,tellOddballzCreatures} from './units.js';
 import {oddballzCopiesOf,oddballzLinkedOf} from './toy-copies.js';
 
 const word=n=>n<<16>>16;
@@ -45,7 +45,7 @@ export function recordOddballzSnowContacts(snow,w){
    flags[type]=Number(hit!==undefined);continue;
   }
   const owner=lookup(w,type);
-  if(owner.holder!==null||type<8||type>25||type===15||type===22||(type===8&&oddballzCreatureFor(w,snow).cat.z===-20000)){
+  if(!owner||(w.legacyCreatureStage&&owner.type!==type)||owner.holder!==null||type<8||type>25||type===15||type===22||(type===8&&oddballzCreatureFor(w,snow).cat.z===-20000)){
    flags[type]=0;continue;
   }
   const r=lookup(w,type).rect;
@@ -81,11 +81,10 @@ function scatter(w,type,fixedSpeed,owner=lookup(w,type)){
 // Cat skips the generic event150 tail and enters the same impact animation.
 export function applyOddballzSnowContact(snow,w,type){
  if(type===8){
-  // The count of hits (+7fc5) is read on the stage's Snow (10e0:0fb9). Port addition (toy-copies.js): where each
-  // Sno-Blaster has its own Snow, every hit is counted there.
-  const counter=w.copiedToys?w.resolveSprite(29):snow;
-  counter.field7fc5=word(counter.field7fc5+1);
+  // 10e0:0fb9 reads the hit count across shots. Each creature receives the hits from every blaster that struck it.
   const several=oddballzUnits(w).length>1,u=several?snow.hitUnit:oddballzCreatureFor(w,snow);
+  const counter=oddballzSnowCounter(w,w.copiedToys?w.resolveSprite(29):snow,u.cat);
+  counter.field7fc5=word(counter.field7fc5+1);
   u.event(148);u.brain.recordEvent(148,-1);
   const banks=u.cat.being.sprite.fudgers;
   for(let i=49;i<=51;i++)if(banks[i].value!==100){

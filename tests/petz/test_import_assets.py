@@ -1,7 +1,10 @@
 import builtins
+from hashlib import sha256
 import io
+import json
 import os
 from pathlib import Path
+import struct
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -15,6 +18,38 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class GameFilesTests(unittest.TestCase):
+    def test_authored_project_tree_serves_breed_and_named_scene_resources(self):
+        from tests.petz.fixtures.resource_pe import resource_pe
+        from tools.petz.assets import tree
+
+        breed, _ = resource_pe({("LNZ", "ADULT"): b"[Ballz Info]\r\n4 6 8\r\n"})
+        dib = struct.pack("<IiiHHIIiiII", 40, 1, 1, 1, 24, 0, 4, 0, 0, 0, 0) + bytes([9, 17, 35, 0])
+        # A larger alternative must lose to the normalized scene name.
+        scene, _ = resource_pe({("BMP", "ALT"): dib + bytes(8), ("BMP", "SUNROOM"): dib})
+        with tempfile.TemporaryDirectory() as temp:
+            authored = Path(temp) / "authored"
+            authored.mkdir()
+            rows = []
+            for name, payload, stored in (("Resource/Catz/Ink.cat", breed, "breed.bin"),
+                                          ("Resource/Area/Sun Room.env", scene, "scene.bin")):
+                (authored / stored).write_bytes(payload)
+                rows.append({"target": "source/" + name, "tree": stored, "size": len(payload),
+                             "sha256": sha256(payload).hexdigest()})
+            (authored / "index.json").write_text(json.dumps({"modules": [], "files": rows}), encoding="utf-8")
+            supplied = Path(temp) / "never-built"
+            with patch.object(tree, "GAME_ROOT", authored):
+                store = load_project_assets(supplied)
+                self.addCleanup(AssetStore.pe.cache_clear)
+                cat = "cat-" + sha256(b"ink.cat").hexdigest()[:16]
+                room = "scene-" + sha256(b"sun room.env").hexdigest()[:16]
+                catalog = store.catalog()
+                self.assertEqual(catalog["breeds"], [{"id": cat, "species": "cat", "name": "Ink"}])
+                self.assertEqual(catalog["scenes"], [{"id": room, "name": "Sun Room"}])
+                resource, sections = store.breed_definition(cat)
+                self.assertEqual((resource.name, sections["ballz info"]), ("ADULT", ["4 6 8"]))
+                self.assertEqual(store.scene(room), struct.pack("<2sIHHI", b"BM", 58, 0, 0, 54) + dib)
+                self.assertFalse(supplied.exists())
+
     def test_the_game_files_come_from_the_named_tree_whatever_the_directory(self):
         from tools.petz.assets.tree import GAME_ROOT
         if not (GAME_ROOT / "index.json").is_file():

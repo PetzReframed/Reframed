@@ -356,10 +356,11 @@ def export_application_bundle(payload, destination, plan=None, pictures=None):
     if files:
         found, converted = {}, {}
         if pictures:
-            from tools.petz.bundle_jxl import FormError, converted_places, picture_places
+            from tools.petz.bundle_jxl import FormError, converted_places, picture_places, resource_ranges
             try:
-                found, converted = converted_places(files, references, modules, picture_places(files, references, modules, pictures),
-                                                    getattr(pictures, 'sounds', None))
+                picture_spans, format_spans = resource_ranges(files, references, modules)
+                found = picture_places(files, picture_spans, pictures)
+                found, converted = converted_places(files, format_spans, found, getattr(pictures, 'sounds', None))
             except FormError as error:
                 raise AssetError(str(error)) from error
 

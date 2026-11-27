@@ -64,7 +64,7 @@ def load_environment_values(keys, path=ENV_PATH, environ=None):
 def load_runtime_config(path=ENV_PATH, environ=None):
     values = load_environment_values(KEYS, path, environ)
     def controls(key):
-        rows = [RENAMED_CONTROLS.get(x.strip(), x.strip()) for x in values.get(key, '').split(',') if x.strip()]
+        rows = [RENAMED_CONTROLS.get(x.strip(), x.strip()) for x in values.get(key, 'menu.help.how_to_order,intro.how_to_order' if key == 'PETZ_UI_HIDDEN' else '').split(',') if x.strip()]
         for row in rows:
             if not re.fullmatch(r'(?:menu(?:\.[a-z0-9_]+)*|goto(?:\.[a-z0-9_]+)*|intro(?:\.(?:how_to_order|next))?|case(?:\.search)?|closet(?:\.(?:search|category))?|photo(?:\.(?:format|options))?|adoption(?:\.(?:rehome(?:\.share)?|looking_for_home))?|command\.[0-9]+|toolbar(?:\.(?:start|save_pets|import_pet|close_game|back_up|restore|loading_indicator))?|notice(?:\.saved_data)?|window(?:\.(?:minimize|maximize|close|restore_minimized))?)', row):
                 raise ValueError(f'{key}: invalid UI control {row!r}')

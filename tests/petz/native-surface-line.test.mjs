@@ -229,3 +229,21 @@ test('failed scanline growth publishes native capacity first without replacing o
  f.world.allocateNativePetConstruction=()=>null;f.world.getRawMemoryErrorState=()=>error;f.world.reportRawMemoryDiagnostic=()=>{};
  assert.throws(()=>f.scan.raster(polygon),e=>e.nativeCode===1);assert.equal(f.world.global663490,256);assert.equal(f.world.global66348c,0);assert.equal(f.world.global663488,old);
 });
+
+test('fuzzy scanlines reuse one pointer layout across record and span draws',()=>{
+ const {world,record,scan}=fixture(),polygon=record(0x34);
+ Object.assign(polygon,{field0:2,field4:0,field8:6,fieldc:0,field10:6,field14:1,field18:2,field1c:1,field2c:2,field30:2});
+ const span=nativeDrawRecordSpan(polygon,0x34);
+ let samples=0;world.nextRandom=()=>{samples++;return 4;};
+ const original=WeakMap.prototype.get,layouts=[];
+ WeakMap.prototype.get=function(key){
+  if(Array.isArray(key)&&Object.isFrozen(key)&&key.length===1&&key[0]===0)layouts.push(key);
+  return original.call(this,key);
+ };
+ try{scan.raster(polygon);scan.rasterAt(span,0);scan.raster(polygon);}
+ finally{WeakMap.prototype.get=original;}
+ assert.ok(layouts.length>=3);
+ assert.equal(new Set(layouts).size,1);
+ assert.equal(samples,2);
+ assert.deepEqual([...new Int32Array(world.global663488.buffer,world.global663488.byteOffset,4)],[2,6,2,6]);
+});

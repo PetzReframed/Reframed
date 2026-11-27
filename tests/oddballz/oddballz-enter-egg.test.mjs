@@ -71,7 +71,9 @@ test('enterEgg forms the visible shell at the published Cat point when the worki
 });
 test('enterEgg completion follows the egg, releases contents, clamps it on leaving, and enters hidden inEgg',()=>{
  const f=fixture(),{w,cat,egg,trace}=f;setOddballzGlobal(w,G.egg);tickOddballzCat(w);tickOddballzCat(w);
+ cat.fieldb1=cat.fieldb3=0;
  eggs.moveOddballzSprite(egg,-3,-2,w.stage);tickOddballzCat(w);
+ assert.deepEqual([cat.fieldb1,cat.fieldb3],[1,1],'going back into the loose egg invalidates the last visible body pose');
  assert.equal(cat.sm.state,S.inEgg);assert.equal(cat.shown,0);assert.equal(cat.holder,'egg');assert.equal(egg.takeable,1);
  assert.deepEqual(egg.rect,{left:0,top:0,right:8,bottom:8});assert.deepEqual([cat.tray,cat.slot],[1,6]);
  assert.equal(trace.filter(e=>e[0]==='release contents').length,1);assert.equal(f.calls(),2,'inEgg immediately runs its existing random gate');
@@ -127,4 +129,21 @@ test('the real world releases only owned carryable types at the funnel, preservi
   assert.deepEqual(s.middle,{x:eggs.oddballzFunnelX(shelf),y:shelf.top});assert.equal(s.speed,40);assert.equal(s.angle,-Math.PI/2);assert.deepEqual(s.fraction,{x:0,y:9});}
  for(const s of [...excluded,other]){assert.equal(s.shown,0);assert.deepEqual(s.middle,{x:7,y:8});assert.equal(s.speed,0);}
  assert.equal(other.holder,'shelf');assert.ok(excluded.every(s=>s.holder===w.cat));assert.deepEqual(w.crate.out,[]);
+});
+
+test('a hatchling jumping below the funnel lip dirties the returned egg shelf before entering its egg',()=>{
+ const {w,cat,sprite}=fixture(),shelf={rect:{left:0,right:220,top:40,bottom:60},fieldb1:0,fieldb3:0};
+ cat.sm.state=85;cat.gs.state=28;cat.out=1;cat.rect.top=41;cat.fieldb1=cat.fieldb3=0;
+ sprite.fudgers=createOddballzScriptFudgers();
+ w.resolveSprite=id=>{assert.equal(id,1);return shelf;};
+ w.refreshPlaypenTitle=()=>{
+  assert.deepEqual(w.crate.out,[]);
+  assert.deepEqual([cat.shown,cat.inEgg,cat.fieldb1,cat.fieldb3],[0,1,1,1]);
+  assert.deepEqual([shelf.fieldb1,shelf.fieldb3],[0,0]);
+ };
+ const boundary=Error('in egg');
+ Object.defineProperty(cat.sm,'next',{get(){return 85;},set(value){
+  assert.equal(value,S.inEgg);assert.deepEqual([shelf.fieldb1,shelf.fieldb3],[1,1]);throw boundary;
+ }});
+ assert.throws(()=>stepOddballzJumpInFunnel(w,0,0),error=>error===boundary);
 });

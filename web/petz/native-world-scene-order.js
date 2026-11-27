@@ -13,6 +13,9 @@ import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 //none of them is an accessor holds for good (Object.isFrozen is still read first).
 const accessorFreeTables = new WeakSet();
 const SCENE_STORAGE = Object.freeze(['field110']);
+const ORDER_TABLE = Object.freeze(['field0']);
+const ORDER_FIELDS = Object.freeze(['field140','field144','field148','field14c','field3b6c','flag3b78','field3c10']);
+const lastOrderRow = new WeakMap();
 function accessorFreeFrozen(table) {
   if (accessorFreeTables.has(table)) return true;
   if (Object.values(Object.getOwnPropertyDescriptors(table)).some(d => d.get || d.set)) return false;
@@ -83,7 +86,7 @@ export function createNativeWorldSceneOrder(world) {
   }
   function pureOrder(vector, force) {
     const count = vector.field4;
-    if (count < 2 || !['number','boolean'].includes(typeof force) || world.invokeNativeWorldSceneOrderVirtual !== undefined) return false;
+    if (count < 2 || (typeof force !== 'number' && typeof force !== 'boolean') || world.invokeNativeWorldSceneOrderVirtual !== undefined) return false;
     const rows = [], dormancy = world.nativeWeatherDormancy;
     // A sprite in modes 0/3 (in the air or landing) adds 4a9980's ground offset:
     // the Area's lowest horizon (+c0) under its rectangle, which reads only the
@@ -104,8 +107,8 @@ export function createNativeWorldSceneOrder(world) {
         if (row !== undefined) { rows.push(row); continue; }
         entries = null;
         const s = nativeActorStorageExecution(actor);
-        if (!s || !nativeHeapRecordHasDirectFields(s, ['field0']) ||
-            !nativeHeapRecordHasDirectFields(s, ['field140','field144','field148','field14c','field3b6c','flag3b78','field3c10'], true)) return false;
+        if (!s || !nativeHeapRecordHasDirectFields(s, ORDER_TABLE) ||
+            !nativeHeapRecordHasDirectFields(s, ORDER_FIELDS, true)) return false;
         const table = s.field0;
         if (!Object.isFrozen(table) || !accessorFreeFrozen(table) || !isNativeFrameRectangleTable(table)) return false;
         const mode = s.field3c10;
@@ -115,7 +118,15 @@ export function createNativeWorldSceneOrder(world) {
           if (!groundKnown) return false;
           ground = groundOffset(actor);
         }
-        rows.push({actor, left:s.field140, top:s.field144, right:s.field148, bottom:s.field14c, dirty:s.flag3b78, depth:((s.field14c+ground)+s.field3b6c)|0});
+        const left=s.field140,top=s.field144,right=s.field148,bottom=s.field14c,dirty=s.flag3b78,depth=((s.field14c+ground)+s.field3b6c)|0;
+        let orderRow=lastOrderRow.get(actor);
+        if (!orderRow||orderRow.left!==left||orderRow.top!==top||orderRow.right!==right||
+            orderRow.bottom!==bottom||orderRow.dirty!==dirty||orderRow.depth!==depth) {
+          // A nested sort may still be comparing the preceding snapshot.
+          orderRow={actor,left,top,right,bottom,dirty,depth};
+          lastOrderRow.set(actor,orderRow);
+        }
+        rows.push(orderRow);
       }
     } catch { return false; } //diagnostics occur at their original live access
     const forced = (Number(force) & 255) !== 0;

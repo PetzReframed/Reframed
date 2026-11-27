@@ -51,7 +51,7 @@ export function createBrowserFontPlatform({surface,payload}={}){
   // DT_CALCRECT: the widest line and every line's height.
   if(flags&1024){rect.field8=rect.field0+Math.max(...lines.map(l=>extent(f,l)));rect.fieldc=rect.field4+lines.length*f.height;return lines.length*f.height;}
   const o=surface.windowOrigin?.(dc);if(o){const r=rect;rect={field0:r.field0-o.x,field4:r.field4-o.y,field8:r.field8-o.x,fieldc:r.fieldc-o.y};} //logical to device coordinates (SetWindowOrgEx)
-  const target=surface.textTarget(dc),raw=target.raw??null,fg=[s.color&255,(s.color>>>8)&255,(s.color>>>16)&255],bg=[s.background&255,(s.background>>>8)&255,(s.background>>>16)&255];
+  const target=surface.textTarget(dc,rect,!!o),raw=target.raw??null,fg=[s.color&255,(s.color>>>8)&255,(s.color>>>16)&255],bg=[s.background&255,(s.background>>>8)&255,(s.background>>>16)&255];
   const left=rect.field0,clipTop=rect.field4,right=rect.field8,bottom=rect.fieldc;
   const inside=(x,y)=>x>=0&&y>=0&&x<target.width&&y<target.height&&x>=left&&x<right&&y>=clipTop&&y<bottom;
   for(let line=0;line<lines.length;line++){

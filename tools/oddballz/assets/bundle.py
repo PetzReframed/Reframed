@@ -236,14 +236,16 @@ def _tray_wave_stems(code: str, table: bytes, entries: dict) -> list[str]:
     return stems
 
 
-def _table_wave_stems(table: bytes) -> list[str]:
+def _table_wave_stems(table: bytes, slots: set[int] | None = None) -> list[str]:
     """The base names of the sound files a sound list names (upper case, in its order, each once). 1018:07b1 reads the
     rows up to the first empty line; 1020:14fc finds a row's file by its base name, whatever folder the row gives."""
     stems = []
-    for line in table.decode('latin-1').split('\n')[1:]:
+    for slot, line in enumerate(table.decode('latin-1').split('\n')[1:]):
         words = line.split()
         if not words:
             break
+        if slots is not None and slot not in slots:
+            continue
         match = re.fullmatch(r'(?:.*[\\/])?([A-Za-z0-9_]{1,8})\.WAV', words[0], re.I)
         if match and match[1].upper() not in stems:
             stems.append(match[1].upper())
@@ -435,13 +437,17 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
         info_blocks = {441, 442, 444, 445, 447, 582}  # 7055..7057, 7100..7105, 7150, 9311
         popup_blocks = (583, 588, 589)  # Type 31 also uses the shared Egg Info block 582.
         about_blocks = range(88, 96)  # AboutDlgProc loads 1400..1510, stopping at empty 1511.
+        form_blocks = range(576, 580)
+        if include_food or all(any(e.get('type') == 6 and e.get('name') == n for e in program_entries) for n in form_blocks):
+            numbers.extend(form_blocks)
         if include_food:
-            numbers.extend(range(576, 580))
             numbers.extend(sorted(info_blocks))
             if any(e.get('type') == 6 and e.get('name') in popup_blocks for e in program_entries):
                 numbers.extend(popup_blocks)
             if any(e.get('type') == 6 and e.get('name') in about_blocks for e in program_entries):
                 numbers.extend(about_blocks)
+        elif {582, *popup_blocks}.issubset({e.get('name') for e in program_entries if e.get('type') == 6}):
+            numbers.extend((582, *popup_blocks))
         for number in numbers:
             matches = [e for e in program_entries if e.get('type') == 6 and e.get('name') == number
                        and e.get('file') == 'strings.json' and e.get('kind') == 'strings']
@@ -665,11 +671,130 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
             named_resource(f"{key}/animation{n}", "common/retail", f"animations/{stem}{n}.bdt", "BDT", f"{stem}{n}")
     for stem in ("EC_OPEN1", "EC_CLOS1", "EC_SUCK1"):
         named_resource(f"sounds/{stem}", "sounds/base", f"sounds/{stem}.wav", "WAV", stem)
+    if include_food or 'sounds/CAMERA.wav' in module_entries('sounds/base'):
+        named_resource('sounds/CAMERA', 'sounds/base', 'sounds/CAMERA.wav', 'WAV', 'CAMERA')
+    # Wind's hand edges use the shared pickup and put-away sounds. Its floor
+    # handler uses the retail WU group, checked as a group by the web loader.
+    for edition, stems in (('base', ('PULL1', 'PUT2')),
+                           ('base', ('RG_EMPT1', 'RG_FIRE1', 'RG_HIT1')),
+                           ('base', ('MO_FDOT1', 'MO_HIGH1', 'MO_LOW1', 'MO_MDHT1', 'MO_MED1')),
+                           ('retail', ('BB_FDIN1', 'BB_FDOT1', 'BB_HIT1', 'BB_MOVE2', 'BB_ROLL4', 'BB_THUD2')),
+                           ('retail', ('FE_SPRA1',)),
+                           ('retail', ('POP',)),
+                           ('retail', ('POP1',)),
+                           ('retail', ('LS_OFF1', 'LS_ON1')),
+                           ('base', ('EXPLODE1',)),
+                           ('base', ('EC_IRSO1', 'EC_IRSC1')),
+                           ('base', ('EC_MAX1', 'EC_MIN1')),
+                           ('base', ('EC_BUTA1', 'SS_BUTA1')),
+                           ('base', ('EC_BUTB1', 'SS_BUTB1')),
+                           ('base', ('EC_ROTA1',)),
+                           ('retail', ('SF_PICK1', 'SF_PICK2', 'SF_PUT1', 'SF_PUT2')),
+                           ('retail', ('WU_HOP1', 'WU_HOP2', 'WU_OFF1', 'WU_ON1', 'WU_POKE1', 'WU_SOFT2', 'WU_WIND1'))):
+        folder = 'sounds/' + edition
+        if include_food or ((tree / folder / 'module.json').is_file()
+                            and all(f'sounds/{stem}.wav' in module_entries(folder) for stem in stems)):
+            for stem in stems:
+                named_resource(f'sounds/{stem}', folder, f'sounds/{stem}.wav', 'WAV', stem)
+    # 1158:3925 and 1158:3b9b use the Magnet's ODDSND table for its field and creature-size changes.
+    magnet_waves = {
+        'sounds/retail': ('MA_CRAK1', 'MA_FDOT1', 'MA_FDOT2', 'MA_HIT3', 'MA_NUET1', 'MA_ON1',
+                          'MA_PICK1', 'MA_STUK1', 'MUTATE17', 'MUTATE3', 'MUTATE7', 'MUTATE5'),
+        'sounds/base': ('MUTATE18',),
+    }
+    # The Flavorizer's Dropper (+f4) and six-swatch viewer use ODDSND 24..26 and 97.
+    flavorizer_waves = {'sounds/retail': ('DY_DROP2', 'DY_PICK1', 'DY_PUT1'), 'sounds/base': ('POP2',)}
+    for group in (magnet_waves, flavorizer_waves):
+        if not include_food and not all((tree / folder / 'module.json').is_file()
+                                        and all(f'sounds/{stem}.wav' in module_entries(folder) for stem in stems)
+                                        for folder, stems in group.items()):
+            continue
+        for folder, stems in group.items():
+            for stem in stems:
+                named_resource(f'sounds/{stem}', folder, f'sounds/{stem}.wav', 'WAV', stem)
+    # 1150:3349 plays slot 85 for an unavailable egg independently of the Magnet.
+    if 'sounds/MUTATE18' not in files and 'sounds/MUTATE18.wav' in module_entries('sounds/base'):
+        named_resource('sounds/MUTATE18', 'sounds/base', 'sounds/MUTATE18.wav', 'WAV', 'MUTATE18')
     foods = []
-    if include_food:
+    # Older compact trees can lack a launcher's companion strip.
+    for stem in ('RBUL', 'QURK'):
+        if include_food or all(f'filmstrips/{stem}.{ext}' in module_entries('common/base') for ext in ('flh', 'jxl')):
+            filmstrip(f'filmstrips/{stem}', 'common/base', stem)
+    # Earlier compact source trees may predate the loose installed songs.
+    song_paths = [f"songs/JB_TUNE{number}.WAV" for number in range(1, 5)]
+    song_rows = {row['tree']: row for row in index['files'] if row.get('tree') in song_paths}
+    if include_food or len(song_rows) == len(song_paths):
+        # 11b0:05d4 enumerates the installed Songs directory. The fourth
+        # loose WAV has one more byte than the identically named DLL entry.
+        for path in song_paths:
+            row = song_rows.get(path)
+            if not row or row['install'] != path or row['source'] != {'archive': 'ODDBALLZ.Z', 'path': path}:
+                raise TreeError(f"Missing stock Pop Box song {path}")
+            data = (tree / path).read_bytes()
+            if len(data) != row['size'] or sha256(data).hexdigest() != row['sha256']:
+                raise TreeError(f"Invalid installed Pop Box song {path}")
+            put(path, data, source=row['source'])
+            sounds.append(path)
+        for stem in ('JB_POP1', 'JB_RSET1'):
+            named_resource(f'sounds/{stem}', 'sounds/retail', f'sounds/{stem}.wav', 'WAV', stem)
+    if 'transforms/names/576' in files:
+        stems = []
+        for number in range(9200, 9251):
+            match = re.fullmatch(r'\\ptzfiles\\odd\\([a-z0-9_]+)\.lnz', table_values.get(str(number), ''), re.I)
+            if not match:
+                raise TreeError(f'Invalid transformation model path in program string {number}')
+            stems.append(match[1].upper())
+        # 1020:14fc searches the selected ODX/ODD before ODDZREZX/ODDZREZ.
+        # Identical stems in a different egg may have different models or bitmaps.
+        for code in hatch_codes:
+            egg = next(row for row in index['creatures'] if row['code'] == code)
+            scopes = [(f'{code}/{ext}', f"{egg['egg']}/{ext}") for ext in ('odx', 'odd')]
+            scopes.extend([(scope, 'common/' + scope) for scope in ('retail', 'base')])
+            scopes = [(scope, folder) for scope, folder in scopes if (tree / folder / 'module.json').is_file()]
+            materials = set()
+            for stem in stems:
+                path = f'lnz/{stem}.lnz'
+                for scope, folder in scopes:
+                    if path in module_entries(folder):
+                        key = f'transforms/{scope}/{stem}'
+                        raw = named_resource(key, folder, path, 'LNZ', stem, True)
+                        materials.update(_texture_stems(raw))
+                        break
+            for stem in sorted(materials):
+                path = f'bitmaps/{stem}.jxl'
+                for scope, folder in scopes:
+                    entry = module_entries(folder).get(path)
+                    if entry is None:
+                        continue
+                    key = f'transforms/textures/{scope}/{stem}'
+                    module_bitmap(key, folder, stem, entry)
+                    break
+                else:
+                    raise TreeError(f'{code} has no transformation texture {stem}')
+    # A compact tray uses the same egg-specific tutorial text as the full stage.
+    # Earlier source trees may have none of these tables.
+    tip_codes = {egg['code'] for egg in eggs}
+    tip_eggs = [row for row in index['creatures'] if include_food or row['code'] in tip_codes]
+    if include_food or all(f"text/{row['code']}.stb" in module_entries(row['egg'] + '/odd') for row in tip_eggs):
+        for row in tip_eggs:
+            code = row['code']
+            named_resource(f'egg-tips/{code}', row['egg'] + '/odd', f'text/{code}.stb', 'STB', code)
+    catalog = 'transforms/names/576' in files
+    listed_waves = []
+    if include_food or catalog:
         installed_folders = {egg['code']: egg['egg'] for egg in index['creatures']}
         for creature_row in hatchable:
             code = creature_row['code']
+            if not include_food:
+                folder = installed_folders[code] + '/odd'
+                sound_table = f'text/{code}_SND.txt'
+                if sound_table in module_entries(folder):
+                    table = named_resource(f'cat-sounds/{code}', folder, sound_table, 'TXT', code + '_SND')
+                    # Cat +5d4 (10f8:0981) selects the form rows. Suckling at 1190:1087 uses the egg's slot 95.
+                    slots = {6, 10, 15, 16, 17, 18, 23, 52, 54, 90, 91, 93, 95, 100, 101, 115, 137, *range(295, 315)}
+                    listed_waves.append((code, installed_folders[code], _table_wave_stems(table, slots)))
+                if brain is None:
+                    continue
             for kind, extension in (('SDB', 'odd'), ('RDB', 'odx')):
                 folder = f'{installed_folders[code]}/{extension}'
                 path = f'text/{code}.{kind.lower()}'
@@ -682,8 +807,9 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
                     creature_row.setdefault('brainTables', {})[kind] = key
             # 1118:0e83 records the selected slot's RDB open result. The
             # reduced egg supplies its own SDB in the base ODD.
-            if set(creature_row.get('brainTables', {})) == {'SDB'}:
+            if include_food and set(creature_row.get('brainTables', {})) == {'SDB'}:
                 next(egg for egg in eggs if egg['code'] == code)['demoEggOnly'] = True
+    if include_food:
         if any(egg.get('demoEggOnly') for egg in eggs):
             path = 'dialogs/618 Demo Egg Only.json'
             entry = next((row for row in program_entries if row.get('file') == path), {})
@@ -732,42 +858,7 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
                     if kind != 'tag' and path not in module_entries(folder):
                         continue
                     named_resource(f'egg-info/entries/{code}/{kind}', folder, path, kind.upper(), code)
-        if 'transforms/names/576' in files:
-            stems = []
-            for number in range(9200, 9251):
-                match = re.fullmatch(r'\\ptzfiles\\odd\\([a-z0-9_]+)\.lnz', table_values.get(str(number), ''), re.I)
-                if not match:
-                    raise TreeError(f'Invalid transformation model path in program string {number}')
-                stems.append(match[1].upper())
-            # 1020:14fc searches the selected ODX/ODD before ODDZREZX/ODDZREZ.
-            # Identical stems in a different egg may have different models or bitmaps.
-            for code in hatch_codes:
-                egg = next(row for row in index['creatures'] if row['code'] == code)
-                scopes = [(f'{code}/{ext}', f"{egg['egg']}/{ext}") for ext in ('odx', 'odd')]
-                scopes.extend([(scope, 'common/' + scope) for scope in ('retail', 'base')])
-                scopes = [(scope, folder) for scope, folder in scopes if (tree / folder / 'module.json').is_file()]
-                materials = set()
-                for stem in stems:
-                    path = f'lnz/{stem}.lnz'
-                    for scope, folder in scopes:
-                        if path in module_entries(folder):
-                            key = f'transforms/{scope}/{stem}'
-                            raw = named_resource(key, folder, path, 'LNZ', stem, True)
-                            materials.update(_texture_stems(raw))
-                            break
-                for stem in sorted(materials):
-                    path = f'bitmaps/{stem}.jxl'
-                    for scope, folder in scopes:
-                        entry = module_entries(folder).get(path)
-                        if entry is None:
-                            continue
-                        key = f'transforms/textures/{scope}/{stem}'
-                        module_bitmap(key, folder, stem, entry)
-                        break
-                    else:
-                        raise TreeError(f'{code} has no transformation texture {stem}')
-        filmstrip("filmstrips/RBUL", "common/base", "RBUL")
-        filmstrip("filmstrips/QURK", "common/base", "QURK")
+
         help_rows = [row for row in index['files'] if row.get('tree') == HELP_TREE]
         if help_rows:
             row, = help_rows
@@ -777,23 +868,8 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
             if len(data) != row['size'] or sha256(data).hexdigest() != row['sha256']:
                 raise TreeError('Invalid original Oddballz Help file bytes')
             put(HELP_ITEM, _help_packet(tree, row, data, table), source=row['source'])
-        # 11b0:05d4 enumerates the installed Songs directory. The fourth
-        # loose WAV has one more byte than the identically named DLL entry.
-        for number in range(1, 5):
-            path = f"songs/JB_TUNE{number}.WAV"
-            row = next((r for r in index['files'] if r.get('tree') == path), None)
-            if not row or row['install'] != path or row['source'] != {'archive': 'ODDBALLZ.Z', 'path': path}:
-                raise TreeError(f"Missing stock Pop Box song {path}")
-            data = (tree / path).read_bytes()
-            if len(data) != row['size'] or sha256(data).hexdigest() != row['sha256']:
-                raise TreeError(f"Invalid installed Pop Box song {path}")
-            put(path, data, source=row['source'])
-            sounds.append(path)
-        for stem in ('JB_POP1', 'JB_RSET1'):
-            named_resource(f'sounds/{stem}', 'sounds/retail', f'sounds/{stem}.wav', 'WAV', stem)
         # 1158:06e9 asks the Cat for a voice before the egg hatches, even
         # when only its tray filmstrip is available.
-        listed_waves = []
         for egg in index['creatures']:
             code = egg['code']
             name = code + '_SND'
@@ -828,28 +904,12 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
                 stems.extend(singing)
             for stem in dict.fromkeys(stems):
                 named_resource(f'cat-waves/{code}/{stem}', egg['egg'] + '/odd', f'sounds/{stem}.wav', 'WAV', stem)
-        for stem in ('CAMOFLG1', 'DY_DROP2', 'STRETCH1', 'STRETCH2', 'POP', 'POP1', 'ZZ_XTR1', 'ZZ_XTR2', 'LO_TRIP1', 'WHISTLE2',
+        for stem in ('CAMOFLG1', 'STRETCH1', 'STRETCH2', 'ZZ_XTR1', 'ZZ_XTR2', 'LO_TRIP1', 'WHISTLE2',
                      'SLIDE2', 'SPLAT1', 'BONK', 'BONK8', 'BOING', 'MUTATE13', 'EATS7', 'EATS8', 'SWAL3', 'SWAL4'):
             named_resource(f'sounds/{stem}', 'sounds/retail', f'sounds/{stem}.wav', 'WAV', stem)
-        for stem in ('THUD1', 'GROW2', 'MUTATE11', 'POP2', 'WHISTLE1', 'PAW1', 'PAW2',
+        for stem in ('THUD1', 'GROW2', 'MUTATE11', 'WHISTLE1', 'PAW1', 'PAW2',
                      'EATG5', 'EATG6', 'EATG7', 'EATG8', 'SWAL2'):
             named_resource(f'sounds/{stem}', 'sounds/base', f'sounds/{stem}.wav', 'WAV', stem)
-        for egg in index['creatures']:
-            code = egg['code']
-            named_resource(f'egg-tips/{code}', egg['egg'] + '/odd', f'text/{code}.stb', 'STB', code)
-        for stem in ("EC_IRSO1", "EC_IRSC1", "EC_MAX1", "EC_MIN1", "EC_ROTA1", "CAMERA"):
-            named_resource(f"sounds/{stem}", "sounds/base", f"sounds/{stem}.wav", "WAV", stem)
-        named_resource("sounds/FE_SPRA1", "sounds/retail", "sounds/FE_SPRA1.wav", "WAV", "FE_SPRA1")
-        named_resource("sounds/EXPLODE1", "sounds/base", "sounds/EXPLODE1.wav", "WAV", "EXPLODE1")
-        for stem in ("DY_PICK1", "DY_PUT1", "LS_OFF1", "LS_ON1", "SF_PICK1", "SF_PICK2", "SF_PUT1", "SF_PUT2",
-                     "BB_FDIN1", "BB_FDOT1", "BB_HIT1", "BB_MOVE2", "BB_ROLL4", "BB_THUD2",
-                     "MA_CRAK1", "MA_FDOT1", "MA_FDOT2", "MA_HIT3", "MA_NUET1", "MA_ON1", "MA_PICK1", "MA_STUK1",
-                     "MUTATE17", "MUTATE3", "MUTATE7", "MUTATE5",
-                     "WU_HOP1", "WU_HOP2", "WU_OFF1", "WU_ON1", "WU_POKE1", "WU_SOFT2", "WU_WIND1"):
-            named_resource(f"sounds/{stem}", "sounds/retail", f"sounds/{stem}.wav", "WAV", stem)
-        for stem in ("EC_BUTA1", "SS_BUTA1", "EC_BUTB1", "SS_BUTB1", "PULL1", "PUT2", "RG_EMPT1", "RG_FIRE1", "RG_HIT1", "MUTATE18",
-                     "MO_FDOT1", "MO_HIGH1", "MO_LOW1", "MO_MDHT1", "MO_MED1"):
-            named_resource("sounds/" + stem, "sounds/base", "sounds/" + stem + ".wav", "WAV", stem)
         for stem, edition in (("GR_FEAR1", "retail"), ("GR_FEAR3", "base"), ("GR_FEAR4", "retail"), ("GR_FEAR5", "base"),
                               ("EY_IDLE1", "base"), ("EY_IDLE2", "base"), ("EY_IDLE3", "base"),
                               ("EY_IDLE4", "retail"), ("EY_IDLE5", "retail"), ("EY_IDLE6", "retail"),
@@ -857,32 +917,6 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
                               ("GR_IDLE1", "retail"), ("GR_IDLE2", "retail"), ("GR_IDLE3", "retail"),
                               ("GR_IDLE4", "retail"), ("GR_IDLE5", "retail"), ("GR_IDLE6", "retail"), ("GR_FEAR2", "retail")):
             named_resource(f"sounds/{stem}", f"sounds/{edition}", f"sounds/{stem}.wav", "WAV", stem)
-        # The rest of what a creature's list names (1018:1580 opens a row's file through 1020:14fc: by its base name,
-        # in the egg's ODX, its ODD, then the shared libraries). The sounds above are single items the page reads at
-        # its start; the others of a creature that hatches are one voice of its egg, read when the egg is taken out.
-        # Shared-library sounds that no sounds/<STEM> item holds are one common voice, of every egg's list.
-        common = {}
-        for code, folder, stems in listed_waves:
-            own = []
-            for stem in stems:
-                for extension in ('odx', 'odd'):
-                    held = held_wave(f'{folder}/{extension}', stem)
-                    if held is not None:
-                        if f'cat-waves/{code}/{stem}' not in files:
-                            own.append((stem, f'{folder}/{extension}', *held))
-                        break
-                else:
-                    if f'sounds/{stem}' in files or stem in common:
-                        continue
-                    for library in ('sounds/retail', 'sounds/base', 'common/retail'):
-                        held = held_wave(library, stem)
-                        if held is not None:
-                            common[stem] = (stem, library, *held)
-                            break
-            if own and code in hatch_codes:
-                voices[f'cat-waves/{code}/voice'] = own
-        if common:
-            voices['cat-waves/common'] = [common[stem] for stem in sorted(common)]
         header = named_resource("food/header", "common/base", "animations/GRUB.bhd", "BHD", "GRUB")
         if len(header) < 1430 or not 1 <= (count := struct.unpack_from("<H", header, 1428)[0]) <= 1200:
             raise TreeError("GRUB has an invalid animation count")
@@ -930,6 +964,32 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
         manifest["paintPatterns"] = patterns
     if brain is not None:
         manifest['brain'] = {'file': 'brain/defaults'}
+    # The rest of what a creature's list names (1018:1580 opens a row's file through 1020:14fc: by its base name,
+    # in the egg's ODX, its ODD, then the shared libraries). The sounds above are single items the page reads at
+    # its start; the others of a creature that hatches are one voice of its egg, read when the egg is taken out.
+    # Shared-library sounds that no sounds/<STEM> item holds are one common voice, of every egg's list.
+    common = {}
+    for code, folder, stems in listed_waves:
+        own = []
+        for stem in stems:
+            for extension in ('odx', 'odd'):
+                held = held_wave(f'{folder}/{extension}', stem)
+                if held is not None:
+                    if f'cat-waves/{code}/{stem}' not in files:
+                        own.append((stem, f'{folder}/{extension}', *held))
+                    break
+            else:
+                if f'sounds/{stem}' in files or stem in common:
+                    continue
+                for library in ('sounds/retail', 'sounds/base', 'common/retail'):
+                    held = held_wave(library, stem)
+                    if held is not None:
+                        common[stem] = (stem, library, *held)
+                        break
+        if own and code in hatch_codes:
+            voices[f'cat-waves/{code}/voice'] = own
+    if common:
+        voices['cat-waves/common'] = [common[stem] for stem in sorted(common)]
     # The sounds' packages replace their WAV files: a WAV no row names any more is not written.
     sounds = list(dict.fromkeys(sounds))
     waves = {files[name]["sha256"]: blobs[files[name]["file"]] for name in sounds}

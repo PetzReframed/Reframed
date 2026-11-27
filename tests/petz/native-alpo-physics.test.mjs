@@ -15,9 +15,10 @@ import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adopti
 import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
 import {createNativeDownloadAreaConstruction} from '../../web/petz/native-download-area-construction.js';
 import {createNativeAlpoPhysicsArea} from '../../web/petz/native-alpo-physics-area.js';
+import {NATIVE_SPECIAL_AREA_TABLES} from '../../web/petz/native-special-area-construction.js';
 import {createNativeAdoptionBackgroundConstruction} from '../../web/petz/native-adoption-background-construction.js';
-import {existsSync} from 'node:fs';
-import {GAME,originalGetSpeed,familyToyRoots,familyToyRows} from './native-family-toy-get-speed.js';
+
+import {expectedToySpeed,familyToyRoots,familyToyRows} from './native-family-toy-get-speed.js';
 test('canonical pillow collision order uses signed scene indices and preserves unknown RTTI boundary',()=>{const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(r=>r.container==='Toyz/White Pillow.toy'),table=nativeFamilyRoomToyTables(module).root;
  const actor=()=>{const a=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x3c74),'alpo');a.execution.field0=table;return a;},a=actor(),b=actor(),api=createNativeAlpoPhysics(world);
  a.execution.field3b94=-1;b.execution.field3b94=2;assert.equal(api.invoke(a,table,0x1b4,b,0),0);a.execution.field3b94=3;assert.equal(api.invoke(a,table,0x1b4,b,0),1);b.execution.field3b94=3;assert.equal(api.invoke(a,table,0x1b4,b,0),0);
@@ -36,6 +37,20 @@ test('canonical adoption balls enter shared physics through the live Area and pr
  }
 });
 
+test('Screen Saver surface routes a moving sprite through 2D edge reflection and speed cutoff',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const world={...heap.hostServices,getShlGlobals:()=>({field2ac:{left:0,top:0,right:100,bottom:100}})};
+ const actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x3e00),'alpo');
+ actor.execution.field0=NATIVE_MOUSE_SPRITE_TABLES.root;
+ actor.execution.field140=95;actor.execution.field144=20;actor.execution.field148=105;actor.execution.field14c=30;
+ const b=heap.bytes(actor),d=new DataView(b.buffer,b.byteOffset,b.length);
+ d.setFloat64(0x3bd0,0.75,true);
+ const surface={field0:NATIVE_SPECIAL_AREA_TABLES.screenSaver};
+ createNativeAlpoPhysicsArea(world,createNativeAlpoPhysics(world).invoke).invoke(surface,surface.field0,0xa4,actor);
+ assert.equal(d.getFloat64(0x3bd8,true),Math.PI);
+ assert.equal(d.getFloat64(0x3bd0,true),0);
+ assert.deepEqual([actor.execution.field140,actor.execution.field148],[95,105]);
+});
 test('actual Adoption Area forwards force zero and extends native upper bounds by1000',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,global66aac0:{fieldc:null},getNativeAreaConstructionScratch:()=>new Uint8Array(0x34),getScriptCallbackGlobals:()=>({field4fc:3}),getShlGlobals:()=>({field2ac:{left:-10,top:20,right:800,bottom:600}})},module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'};
  const area=createNativeDownloadAreaConstruction(world).constructAdoption(world.allocateNativePetConstruction(0xc84),module),actor={execution:{field0:{actor:1}}},calls=[],api=createNativeAlpoPhysicsArea(world,(...args)=>calls.push(args));
@@ -67,9 +82,9 @@ test('physics RECT reuse retains shared-memory ownership rejection',()=>{const h
 test('collision filter +27c answers each Family toy module GetSpeed: own constant for butterfly, bubble and Red Toy Car, stored speed for the rest',()=>{
  // DoPhysics collect 4aa1c8: mov eax,[edi]; mov ecx,edi; call [eax+27c]; fcomp [5a9540] (1.0): the target's own virtual.
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},api=createNativeAlpoPhysics(world),actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x3cbc),'alpo'),bytes=heap.bytes(actor,0x3bd0,8),data=new DataView(bytes.buffer,bytes.byteOffset,8),own=[];let inherited=0;
- for(const row of familyToyRows)for(const table of familyToyRoots(row)){const original=originalGetSpeed(row,table.rva);if(original===null)continue;
+ for(const row of familyToyRows)for(const table of familyToyRoots(row)){const original=expectedToySpeed(row,table.rva);
   for(const speed of [-25.5,0,0.5,50,NaN]){data.setFloat64(0,speed,true);const got=api.invoke(actor,table,0x27c);if(original==='inherited')assert.ok(Object.is(got,speed),`${row.container} 0x${table.rva.toString(16)}`);else assert.equal(got,original,`${row.container} 0x${table.rva.toString(16)}`);}
   if(original==='inherited')inherited++;else own.push([row.container,table.rva,original]);}
  assert.ok(inherited>=familyToyRows.length-3);
- if(existsSync(`${GAME}/Resource/Toyz/Surprise.toy`))assert.deepEqual(own,[['Toyz/Flowers.toy',0x5580,1],['Toyz/Red Toy Car.toy',0x54f8,10],['Toyz/Surprise.toy',0x4598,1]]);
+ assert.deepEqual(own,[['Toyz/Flowers.toy',0x5580,1],['Toyz/Red Toy Car.toy',0x54f8,10],['Toyz/Surprise.toy',0x4598,1]]);
 });

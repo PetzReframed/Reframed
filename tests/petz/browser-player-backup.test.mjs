@@ -56,6 +56,22 @@ async function fixture(){
  return{cat,garden,picture,postcard,petFiles,sceneFiles,photoFiles};
 }
 
+test('a player backup restores coverage with its saved DIB while preserving the pet bytes',async()=>{
+ const thumbnail=new Uint8Array(4+40+108*80*3),view=new DataView(thumbnail.buffer);
+ view.setUint32(0,thumbnail.length-4,true);view.setUint32(4,40,true);view.setInt32(8,108,true);view.setInt32(12,80,true);view.setUint16(16,1,true);view.setUint16(18,24,true);
+ const pet=await file('Adopted Petz',FILE,authoredCurrentSave(TEST_PETS.maleCat,{thumbnail}),{ctime:1,mtime:2}),mask=new Uint8Array(1080);mask[13]=16;
+ let sourceDib;const captured=[];
+ const zip=await exportBrowserPlayerBackup({...stores([pet]),readPortraitCoverage:async dib=>{sourceDib=dib;return mask;}});
+ const members=await unzip(zip.file);
+ assert.deepEqual(members['Pets/'+FILE],pet.bytes);
+ await restoreBrowserPlayerBackup({...stores(),file:zip.file,writePortraitCoverage:async(dib,bytes)=>captured.push([dib,bytes])});
+ assert.ok(sourceDib);assert.deepEqual(captured,[[sourceDib,mask]]);
+ const noDb=async()=>{throw Error('IndexedDB unavailable');};
+ const unmasked=await exportBrowserPlayerBackup({...stores([pet]),readPortraitCoverage:noDb});
+ assert.equal(Object.hasOwn(JSON.parse(new TextDecoder().decode((await unzip(unmasked.file))['backup.json'])),'portraitMasks'),false);
+ assert.equal((await restoreBrowserPlayerBackup({...stores(),file:zip.file,writePortraitCoverage:noDb})).pets.imported,1);
+});
+
 test('export writes each pet, playscene and photo as its own named file with its exact bytes, and backup.json; restore hands each store its checked entries',async()=>{
  const {cat,garden,picture,postcard,petFiles,sceneFiles,photoFiles}=await fixture(),source=stores(petFiles,sceneFiles,photoFiles);
  const first=await exportBrowserPlayerBackup(source),again=await exportBrowserPlayerBackup(source);

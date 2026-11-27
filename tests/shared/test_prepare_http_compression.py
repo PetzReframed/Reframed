@@ -277,6 +277,53 @@ class BrotliTests(unittest.TestCase):
         for name in names:
             self.assertEqual((fresh / name).read_bytes(), (self.out / name).read_bytes())
 
+    def test_identical_files_share_compression_but_keep_separate_routes(self):
+        script = (self.root / 'app.js').read_bytes()
+        (self.root / 'second.js').write_bytes(script)
+        for name in ('tiny.js', 'tiny.css'):
+            (self.root / name).write_bytes(b'x')
+        prepared = Path(self.temp.name) / 'brotli'
+        result = self.node('--root', self.root, '--out', prepared)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('(3 compressed, 2 reused)', result.stdout)
+        with patch.object(tool, 'gzip_bytes', wraps=tool.gzip_bytes) as compress, \
+                patch.object(tool, 'atomic_write', wraps=tool.atomic_write) as write:
+            served = tool.prepare(self.root, self.out, 'engine', brotli=prepared)
+        writes = [call.args[1] for call in write.call_args_list if call.args[1].endswith('.br')]
+        self.assertEqual(len(writes), 2)
+        self.assertEqual(len(set(writes)), 2)
+        self.assertCountEqual([call.args[0] for call in compress.call_args_list],
+                              [script, b'x', (self.root / 'style.css').read_bytes()])
+        rows = {row['path']: row for row in served['entries']}
+        self.assertEqual(set(rows), {'app.js', 'second.js', 'style.css'})
+        self.assertEqual(rows['second.js'], {**rows['app.js'], 'path': 'second.js'})
+        self.assertEqual(gzip.decompress((self.out / rows['second.js']['gzip']).read_bytes()), script)
+        verified = self.node('--root', self.root, '--out', self.out, '--verify')
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        self.assertIn('(2 distinct streams decoded)', verified.stdout)
+        (self.root / 'second.js').write_bytes(script[::-1])
+        mismatch = self.node('--root', self.root, '--out', self.out, '--verify')
+        self.assertNotEqual(mismatch.returncode, 0)
+        self.assertIn('second.js', mismatch.stderr)
+        (self.root / 'second.js').write_bytes(script)
+        rows['second.js']['brSize'] += 1
+        (self.out / tool.MANIFEST).write_text(json.dumps(served))
+        mismatch = self.node('--root', self.root, '--out', self.out, '--verify')
+        self.assertNotEqual(mismatch.returncode, 0)
+        self.assertIn('Conflicting brotli representation: second.js', mismatch.stderr)
+
+    def test_valid_gzip_from_another_route_is_rebuilt_on_cache_reuse(self):
+        original = tool.prepare(self.root, self.out, 'engine')
+        stale = json.loads((self.out / tool.MANIFEST).read_bytes())
+        script, style = stale['entries']
+        for field in ('gzip', 'gzipSize', 'gzipSha256'):
+            script[field] = style[field]
+        (self.out / tool.MANIFEST).write_text(json.dumps(stale), encoding='utf-8')
+        fresh = Path(self.temp.name) / 'fresh'
+        with patch.object(tool, 'gzip_bytes', wraps=tool.gzip_bytes) as compressed:
+            self.assertEqual(tool.prepare(self.root, fresh, 'engine', cache=self.out), original)
+        compressed.assert_called_once_with((self.root / 'app.js').read_bytes())
+
     def test_representations_prepared_by_node_alone_are_taken_only_for_the_same_raw_files(self):
         prepared = Path(self.temp.name) / 'brotli'
         made = self.node('--root', self.root, '--out', prepared)

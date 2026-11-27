@@ -113,8 +113,7 @@ def run(browser, origin, hidden_origin, runtime):
         poll("s=>document.querySelector(s)!==null", OVERLAY)
         weather = extension.get_by_label('Fast weather', exact=True)
         # Adoptable pigs and bunnies is the box of File > Local Files' Breeds: Pigz and Bunnyz now, not a General Options control.
-        assert weather.is_checked() and extension.get_by_label('Adoptable pigs and bunnies (on reload)', exact=True).count() == 0
-        weather.uncheck()
+        assert weather.count() == 0 and extension.get_by_label('Adoptable pigs and bunnies (on reload)', exact=True).count() == 0
         # The port's pet rules are Behavior Options' now (Goals Reframed and Extra Options), not General Options controls.
         for moved in (PUT_AWAY, OFFLINE, 'Cats hunt and eat mice', 'Petz grow up while game is closed'):
             assert extension.get_by_label(moved, exact=True).count() == 0, moved
@@ -128,21 +127,21 @@ def run(browser, origin, hidden_origin, runtime):
         assert extension.get_by_label('Presentation FPS', exact=True).input_value() == '40'
         assert not extension.get_by_label('Show FPS / TPS overlay', exact=True).is_checked()
         assert extension.get_by_label(FEEDBACK, exact=True).is_checked()
-        assert extension.get_by_label('Fast weather', exact=True).is_checked()   # the Cancel button put it back
+        assert extension.get_by_label('Fast weather', exact=True).count() == 0
         # Escape and the titlebar X keep a change, as OK does; only the Cancel button puts it back.
         for dismissal, keep in [('escape', False), ('caption', True)]:
-            box = extension.get_by_label('Fast weather', exact=True)
+            box = extension.get_by_label(FEEDBACK, exact=True)
             if keep: box.check()
             else: box.uncheck()
-            poll("v=>localStorage.getItem('petz-port.weather-fast')===v", 'true' if keep else 'false')
+            poll("v=>localStorage.getItem('petz-port.voice-feedback')===v", 'true' if keep else 'false')
             if dismissal == 'escape': page.keyboard.press('Escape')
             else: dialog.get_by_label('Close window', exact=True).click()
             dialog.wait_for(state='detached', timeout=60000)
-            assert page.evaluate("()=>localStorage.getItem('petz-port.weather-fast')") == ('true' if keep else 'false'), dismissal
+            assert page.evaluate("()=>localStorage.getItem('petz-port.voice-feedback')") == ('true' if keep else 'false'), dismissal
             open_general(page)
             extension = page.locator(EXTENSION)
             poll("s=>document.querySelector(s+' select')!==null", EXTENSION)
-            assert extension.get_by_label('Fast weather', exact=True).is_checked() == keep, dismissal
+            assert extension.get_by_label(FEEDBACK, exact=True).is_checked() == keep, dismissal
         extension.get_by_label('Presentation FPS', exact=True).select_option('60')
         extension.get_by_label('Show FPS / TPS overlay', exact=True).check()
         extension.get_by_label(FEEDBACK, exact=True).uncheck()

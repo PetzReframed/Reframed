@@ -1,10 +1,22 @@
-"""Required Petz fixture checks for a checkout without a retail installation."""
+"""Required authored fixture checks for a checkout without retail game data."""
 import os
 from pathlib import Path
 import sys
 import unittest
 
+GAME_DATA_DIRECTORIES = (
+    "PETZ_GAME_DIR", "PETZ4_GAME_DIR", "PETZ3_GAME_DIR", "BABYZ_GAME_DIR",
+    "ODDBALLZ_DISK_DIR", "ODDBALLZ_ESP_DIR", "ODDBALLZ_BUNDLE_DIR",
+    "PETZ_ASSETS_DIR", "PETZ_APPROVED_ASSETS_DIR", "PETZ_INSTALLER_EXTRACT_DIR",
+    "PETZ_BUNDLE_V1_DIR", "PETZ_BUNDLE_V2_DIR", "PETZ_TEST_PETS_DIR",
+)
+
 SELECTIONS = (
+    "tests.babyz.test_nursery_inventory",
+    "tests.oddballz.test_oddballz_ne",
+    "tests.oddballz.test_oddballz_formats",
+    "tests.petz.test_native_adoption_resources.AuthoredAdoptionResourcesTests",
+    "tests.petz.test_native_wood_cat_brush.WoodCatBrushPortRows",
     "tests.petz.test_assets.FootSpriteTests",
     "tests.petz.test_assets.ShadingSpecTests",
     "tests.petz.test_assets.ActorTiltSpecTests",
@@ -33,6 +45,7 @@ SELECTIONS = (
     "tests.petz.test_assets.WhiskerTests",
     "tests.petz.test_assets.PaintballTests",
     "tests.petz.test_assets.GeometryTests",
+    "tests.petz.test_additional_assets",
     "tests.petz.test_assets_add.AuthoredAddToTreeTests",
     "tests.petz.test_assets_add.AuthoredImportIndexTests",
     "tests.petz.test_assets_add.ImportIntoTreeTests",
@@ -68,6 +81,9 @@ SELECTIONS = (
     "tests.petz.test_browser_native_photo_case_press.PhotoCameraTests",
     "tests.petz.test_browser_native_photo_case_press.PostcardFrameTests.test_middle_choice_without_install",
     "tests.petz.test_browser_native_photo_case_press.PressUntilTests",
+    "tests.petz.test_import_assets.GameFilesTests.test_authored_project_tree_serves_breed_and_named_scene_resources",
+    "tests.petz.test_import_assets.GameFilesTests.test_without_the_tree_there_are_no_game_files",
+    "tests.petz.test_import_assets.GameFilesTests.test_bundle_paths_stay_inside_their_root",
     "tests.petz.test_legacy_filmstrip.LegacyFilmstripTests.test_preserves_origins_metadata_padding_and_shared_frames",
     "tests.petz.test_legacy_filmstrip.LegacyFilmstripTests.test_top_down_pixels_omit_padding_and_mask_transparency",
     "tests.petz.test_legacy_filmstrip.LegacyFilmstripTests.test_rejects_truncation_dimensions_offsets_overlap_and_trailing_data",
@@ -76,6 +92,7 @@ SELECTIONS = (
     "tests.petz.test_legacy_filmstrip_conversion.LegacyFilmstripConversionTests.test_runs_split_at_128_and_rows_preserving_all_opaque_palette_values",
     "tests.petz.test_legacy_filmstrip_conversion.LegacyFilmstripConversionTests.test_unrepresentable_groups_fail_instead_of_inventing_animation",
     "tests.petz.test_name_filter",
+    "tests.petz.test_pig_first_admission",
     "tests.petz.test_native_application_icon_resources.AuthoredApplicationIconTests",
     "tests.petz.test_native_application_splash_resources.AuthoredApplicationSplashTests",
     "tests.petz.test_native_application_ui_resources.AuthoredApplicationUiTests",
@@ -84,6 +101,7 @@ SELECTIONS = (
     "tests.petz.test_native_cursor_frame.AuthoredCursorResourcesTests",
     "tests.petz.test_native_cursor_frame.CursorDecoderTests",
     "tests.petz.test_native_enchanted_box_resources.AuthoredEnchantedBoxResourcesTests",
+    "tests.petz.test_native_help_resources.NativeHelpDecoderTests",
     "tests.petz.test_native_legacy_toy_resources.AuthoredLegacyToyResourceTests",
     "tests.petz.test_native_mini_game_resources.MiniGameInventoryTests",
     "tests.petz.test_native_obstacle_course_resources.ObstacleCourseInventoryTests",
@@ -97,6 +115,10 @@ SELECTIONS = (
     "tests.petz.test_native_state_name_resources.StateNameBundleValidationTests",
     "tests.petz.test_rehoming",
     "tests.petz.test_rehoming_name_filter",
+    "tests.petz.test_server.ServerTests.test_authored_raw_frame_http_packets_round_trip_and_reject_malformed_group",
+    "tests.petz.test_server.ServerTests.test_authored_compact_individual_preview_reconstructs_full_http_response",
+    "tests.petz.test_server.ServerTests.test_foot_sprite_route_and_invalid_requests",
+    "tests.petz.test_server.ServerTests.test_scene_background_route_selects_named_or_largest_non_icon_bitmap",
     "tests.petz.test_scp.AuthoredScpResourceTests",
     "tests.petz.test_textures.TextureDecoderTests",
     "tests.petz.test_textures.TextureLibraryTests",
@@ -105,13 +127,18 @@ SELECTIONS = (
 )
 
 
+def original_asset_roots(root):
+    excluded = [root / "resources", root / "build" / "resources",
+                root / "local" / "test-pets", root / "local" / "bundle-v2" / "v1"]
+    excluded.extend(Path(os.environ[key]).resolve() for key in GAME_DATA_DIRECTORIES
+                    if os.environ.get(key))
+    return excluded
+
+
 def main():
     if not SELECTIONS:
         raise SystemExit("The required fixture inventory is empty")
-    root = Path(__file__).resolve().parents[2]
-    excluded = [root / "resources", root / "build" / "resources"]
-    excluded.extend(Path(os.environ[key]).resolve() for key in ("PETZ_GAME_DIR", "PETZ4_GAME_DIR", "PETZ3_GAME_DIR")
-                    if os.environ.get(key))
+    excluded = original_asset_roots(Path(__file__).resolve().parents[2])
     denied = set()
 
     def guard(event, args):

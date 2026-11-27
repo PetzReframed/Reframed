@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { playsceneBmp } from "./playscene-fixture.mjs";
 import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
 import { createNativeTextureBitmap, createNativeTextureBitmapStorage } from "../../web/petz/native-texture-bitmap.js";
 import { createNativeTextureCodec, createNativeBitmapPaletteTables } from "../../web/petz/native-texture-codec.js";
@@ -70,11 +71,26 @@ test("authored texture bitmap: resource loading converts padded 24-bit rows to n
   assert.deepEqual(heap.diagnostics(), baseline);
 });
 
-for (const name of ["Autumn.bmp", "Beach.bmp", "Blue Carpet.bmp"]) {
-  test(`installed ${name} decodes through direct DIB and real source drawing with owned cleanup`,
+const retail = process.env.PETZ_VERIFY_RETAIL === "1";
+const wallpapers = [
+  ["Autumn.bmp", 4, 3],
+  ["Beach.bmp", 5, 2],
+  ["Blue Carpet.bmp", 7, 4],
+];
+for (const [name, authoredWidth, authoredHeight] of wallpapers) {
+  test(`${retail ? "installed" : "authored texture bitmap:"} ${name} decodes through direct DIB and real source drawing with owned cleanup`,
     context => {
-      const input = installedBitmap(context, "Resource", "Wallpaper", name);
+      const input = retail ? installedBitmap(context, "Resource", "Wallpaper", name)
+        : playsceneBmp(authoredWidth, authoredHeight, 8);
       if (input === null) return;
+      if (!retail) {
+        // Distinct palette colours and the reserved indices for black, white and transparency.
+        for (let index = 0; index < 256; index++) input.set([index, 255 - index, index ^ 85, 0], 54 + index * 4);
+        for (const index of [0, 245]) input.fill(0, 54 + index * 4, 57 + index * 4);
+        // The codec fills row padding with the palette mapping of its key (250).
+        for (const index of [247, 250, 255]) input.fill(255, 54 + index * 4, 57 + index * 4);
+        input.set([0, 253, 255, 3], 1078);
+      }
       const view = new DataView(input.buffer, input.byteOffset, input.byteLength);
       const width = view.getInt32(18, true), height = view.getInt32(22, true);
       assert.equal(view.getUint16(28, true), 8);
@@ -150,11 +166,12 @@ for (const name of ["Autumn.bmp", "Beach.bmp", "Blue Carpet.bmp"]) {
       const texture = owners.constructSource(createNativeTextureStorage(new Uint8Array(0x144)),
         null, path, width, height, 1, -1);
       allocations.add(texture);
-      const pixels = owners.lockPixels(texture), expected = new Uint8Array(width * height);
+      const pixels = owners.lockPixels(texture), expected = new Uint8Array(stride * height);
+      expected.fill(retail ? tables.colorMap[250] : 247);
       for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
           const index = input[pixelOffset + (height - 1 - y) * stride + x];
-          expected[y * width + x] = index === 0 ? 245 : index === 255 ? 247 : index;
+          expected[y * stride + x] = index === 0 ? 245 : index === 255 ? 247 : index;
         }
       }
       assert.deepEqual(pixels, expected);
@@ -170,9 +187,9 @@ for (const name of ["Autumn.bmp", "Beach.bmp", "Blue Carpet.bmp"]) {
     });
 }
 
-test("installed 24-bit skin preserves native 555 output stride and final scratch DWORD overread",
+test(`${retail ? "installed" : "authored texture bitmap:"} 24-bit skin preserves native 555 output stride and final scratch DWORD overread`,
   context => {
-    const file = installedBitmap(context, "Skinz", "Default.bmp");
+    const file = retail ? installedBitmap(context, "Skinz", "Default.bmp") : playsceneBmp(4, 3, 24);
     if (file === null) return;
     const header = new DataView(file.buffer, file.byteOffset, file.byteLength);
     const width = header.getInt32(18, true), height = header.getInt32(22, true);

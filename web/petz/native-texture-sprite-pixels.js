@@ -1,6 +1,7 @@
 import { copyNativeTextureBytes } from "./native-texture-images.js";
 import { runNativeTextureSpriteKernel } from "./native-texture-sprite-pixels-kernel.js";
 import { nativeByteDataView } from "../shared/native-runtime-memory.js";
+import {cancelStackedPortrait} from './native-pet-portrait-coverage.js';
 
 // Borrow the whole fixed byte view; readers still use the live frame offset.
 // Delegated metadata and growable or shared storage keep the native window.
@@ -35,8 +36,10 @@ function tail(value, offset) {
   return bytes(value, offset, 0).subarray(offset);
 }
 
-export function createNativeTextureSpritePixels(world, views) {
-  function blit(sprite, frame, surface, area, sourcePoint) {
+export function createNativeTextureSpritePixels(_world, views) {
+  return {blit:(sprite,frame,surface,area,sourcePoint)=>blitNativeTextureSpritePixels(views,sprite,frame,surface,area,sourcePoint)};
+}
+export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,sourcePoint) {
     frame = signed(frame);
     if (frame < 0) return false;
     const frameCount = sprite.field1c;
@@ -73,30 +76,33 @@ export function createNativeTextureSpritePixels(world, views) {
     const length = stream ? stream.getUint32(sourceOffset, true) : new DataView(source.buffer, source.byteOffset + sourceOffset, 4).getUint32(0, true);
     sourceOffset = add(sourceOffset, 4);
     const mode = descriptor.getUint32(at + 20, true);
-    let column = 0, palette = null, runs = 0;
-    const read = () => bytes(source, sourceOffset)[sourceOffset++];
-    const skip = count => { destinationOffset = add(destinationOffset, Math.imul(count, 3)); };
-    function writeIndex(index) {
-      palette ??= views.palette();
-      for (let component = 0; component < 3; component++) {
-        const value = bytes(palette, index * 4 + component)[index * 4 + component];
-        bytes(destination, destinationOffset)[destinationOffset] = value;
-        destinationOffset = add(destinationOffset, 1);
-      }
-    }
-    function copy(count) {
-      const size = Math.imul(count, 3);
-      copyNativeTextureBytes(tail(destination, destinationOffset), tail(source, sourceOffset), size);
-      sourceOffset = add(sourceOffset, size); destinationOffset = add(destinationOffset, size);
-    }
-    function beforeEnd() {
-      const live = pointer(sprite.field8);
-      if (!(live instanceof Uint8Array) || live.buffer !== source.buffer) fail("comparable live encoded allocation");
-      return source.byteOffset + sourceOffset < live.byteOffset + descriptor.getUint32(at + 12, true) + length;
-    }
-    // The same runs over the typed arrays when nothing they store can reach their reads.
+    // Indexed modes 1 and 4 write only palette colours or skip pixels.
+    // Restore the true underlying colour before any literal RGB or blend.
+    if (mode === 2 || mode === 3) cancelStackedPortrait(surface);
+    // A successful kernel draw needs no scalar run readers or writers.
     if (mode >= 1 && mode <= 4 && !runNativeTextureSpriteKernel(views, sprite, descriptors, descriptor, source, destination,
         sourceOffset, destinationOffset, length, stride, mode, at)) {
+      let column = 0, palette = null, runs = 0;
+      const read = () => bytes(source, sourceOffset)[sourceOffset++];
+      const skip = count => { destinationOffset = add(destinationOffset, Math.imul(count, 3)); };
+      function writeIndex(index) {
+        palette ??= views.palette();
+        for (let component = 0; component < 3; component++) {
+          const value = bytes(palette, index * 4 + component)[index * 4 + component];
+          bytes(destination, destinationOffset)[destinationOffset] = value;
+          destinationOffset = add(destinationOffset, 1);
+        }
+      }
+      function copy(count) {
+        const size = Math.imul(count, 3);
+        copyNativeTextureBytes(tail(destination, destinationOffset), tail(source, sourceOffset), size);
+        sourceOffset = add(sourceOffset, size); destinationOffset = add(destinationOffset, size);
+      }
+      function beforeEnd() {
+        const live = pointer(sprite.field8);
+        if (!(live instanceof Uint8Array) || live.buffer !== source.buffer) fail("comparable live encoded allocation");
+        return source.byteOffset + sourceOffset < live.byteOffset + descriptor.getUint32(at + 12, true) + length;
+      }
       while (beforeEnd()) {
         if (++runs > 1048576) fail("bounded encoded run traversal");
         const control = read(), count = (control & (mode === 3 ? 63 : 127)) || (mode === 3 ? 64 : 128);
@@ -144,6 +150,4 @@ export function createNativeTextureSpritePixels(world, views) {
     }
     views.unlock(surface);
     return true;
-  }
-  return { blit };
 }

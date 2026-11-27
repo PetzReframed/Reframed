@@ -102,6 +102,7 @@ export function createNativeAlpoPhysics(world){
    if(slot===0x30)return child(actor,table,0x28);
    if(slot===0x27c){const own=nativeFamilyRoomToyModuleSpeed(table);if(own!==undefined)return own;const b=nativeRuntimeMemoryFor(actor).bytes(actor);let d=speedViews.get(b);if(d===undefined){d=new DataView(b.buffer,b.byteOffset,b.length);speedViews.set(b,d);}return d.getFloat64(0x3bd0,true);} //420b50; butterfly, bubble and Red Toy Car module GetSpeed constants
    if(slot===0x2c0)return run(actor,...args);if(slot===0x2bc)return area(world.global66a820,0xa4,actor);
+   if(slot===0x2c4)return runScreenSaverPhysics(actor);
    if(slot===0x2c)return createNativeAlpoDrawPoint(actor,world).setDrawRect(...args);
    if(slot===0x1b4)return order(actor,...args);
    // One body in all 612 AlpoSprite classes (tests/petz/test_native_alpo_physics_slots.py); every DoPhysics run asks
@@ -134,6 +135,39 @@ export function createNativeAlpoPhysics(world){
  }
  const areaChildren=createNativeAlpoPhysicsArea(world,child);
  function area(receiver,slot,...args){return areaChildren.invoke(receiver,receiver.field0,slot,...args);}
+ // AlpoSprite::Do2DPhysics 4a9420. The showcase has four screen edges, no
+ // floor map. Preserve fractional displacement between calls.
+ function runScreenSaverPhysics(actor){
+  const b=nativeRuntimeMemoryFor(actor).bytes(actor),d=new DataView(b.buffer,b.byteOffset,b.length);
+  const read=o=>d.getFloat64(o,true),write=(o,value)=>d.setFloat64(o,value,true);
+  const v=(slot,...args)=>child(actor,actor.execution.field0,slot,...args),rect=v(0x28);
+  const left=rect.field0,top=rect.field4,right=rect.field8,bottom=rect.fieldc,screen=world.getShlGlobals().field2ac;
+  const drag=(100-v(0x18c,10))*0.01;
+  if(v(0x1d4)&255){write(0x3be0,0);write(0x3be8,0);}
+  const pi=world.global66a078??Math.PI,tau=world.global66a0a8??2*Math.PI;
+  let angle=read(0x3bd8),speed=read(0x3bd0);
+  if(angle>pi||angle< -pi){
+   angle%=tau;
+   if(angle>pi)angle-=tau;
+   if(angle< -pi)angle+=tau;
+  }
+  let vx=Math.cos(angle)*speed,vy=Math.sin(angle)*speed;
+  const hit=()=>{if(speed>0)v(0x2a8,4,-1);};
+  if(left<screen.left&&(angle<=-pi/2||angle>=pi/2)){vx=-vx;hit();}
+  if(right>screen.right&&angle>=-pi/2&&angle<pi/2){vx=-vx;hit();}
+  if(top<screen.top&&angle<=0){vy=-vy;hit();}
+  if(bottom>screen.bottom&&angle>=0){vy=-vy;hit();}
+  angle=Math.atan2(vy,vx);speed=Math.sqrt(vx*vx+vy*vy)*drag;
+  if(speed<1)speed=0;
+  write(0x3bd8,angle);write(0x3bd0,speed);
+  function delta(component,offset){
+   let steps=integer(component),rest=component-steps+read(offset);
+   if(rest>=1){steps++;rest--;}else if(rest<=-1){steps--;rest++;}
+   write(offset,rest);return steps;
+  }
+  const dx=delta(Math.cos(angle)*speed,0x3be0),dy=delta(Math.sin(angle)*speed,0x3be8);
+  if(dx||dy)v(0x2c,{field0:(left+dx)|0,field4:(top+dy)|0,field8:(right+dx)|0,fieldc:(bottom+dy)|0});
+ }
  function run(actor,force){
   const heap=nativeRuntimeMemoryFor(actor),automatic=call('getNativeAlpoPhysicsStackBytes',actor,0x1f4);if(!(automatic instanceof Uint8Array)||automatic.length!==0x1f4)throw Error('Native Alpo physics requires exact0x1f4 automatic bytes.');
   const raw=heap.registerStackStorage(automatic),views=createNativeHeapRecordViews(heap,raw),rec=(o,n)=>views.record(o-12,n),bytes=heap.bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),s=actor.execution;

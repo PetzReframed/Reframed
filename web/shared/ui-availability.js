@@ -2,7 +2,11 @@
 import {BROWSER_PET_LIMIT_MAXIMUM,BROWSER_PET_LIMIT_DEFAULT_CAP} from './browser-pet-limit-setting.js';
 export const menuControlKey=(parent,text)=>parent+'.'+text.split('\t')[0].replace(/&/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
 export function createUiAvailability(config={}){
- const sets=['hidden','disabled'].map(name=>{const rows=config[name]??[];if(!Array.isArray(rows)||rows.some(x=>typeof x!=='string'))throw Error('Invalid UI availability configuration.');return new Set(rows);});
+ const sets=['hidden','disabled'].map(name=>{const rows=config[name]??(name==='hidden'?['menu.help.how_to_order','intro.how_to_order']:[]);if(!Array.isArray(rows)||rows.some(x=>typeof x!=='string'))throw Error('Invalid UI availability configuration.');return new Set(rows);});
+ if(config.desktopScreenSaver===false){sets[0].add('command.20001');sets[0].add('command.20012');}
+ // The Carrying Case keeps its original Web rows grayed out, including for command dispatch.
+ sets[1].add('command.11020');
+ sets[1].add('command.11022');
  const matches=(set,key)=>{for(let p=key;p;p=p.includes('.')?p.slice(0,p.lastIndexOf('.')):'')if(set.has(p))return true;return false;};
  // hiddenNow(key): a rule the running game decides (Local Files' switched-off playscenes, native-content-switch.js), asked with the exact key.
  const live=typeof config.hiddenNow==='function'?config.hiddenNow:null,hidden=key=>matches(sets[0],key)||live!==null&&live(key)===true,allowed=key=>!hidden(key)&&!matches(sets[1],key);

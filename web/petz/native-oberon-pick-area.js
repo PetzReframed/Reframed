@@ -13,10 +13,7 @@ import {runNativeTask} from './native-runtime-continuation.js';
 // 405b70 presents it through TrackPopupMenu. A chosen row reaches 4046b0, whose
 // 0x2b5c..13999 range copies the row's menu string, prefers an Area named
 // "<name>Trn" and queues the scene through 4ceb10.
-// Port limitation: Desktop mode (the Go To "Desktop" row, command 0x2b0b, the
-// Fullscreen/Active Background scene) puts pets on the Windows desktop, which
-// is not available in the browser port. 409a20 keeps that row disabled and
-// 4046b0 ignores the command.
+// Desktop selects the registered Fullscreen scene on hosts that supply native desktop composition.
 export const NATIVE_DESKTOP_COMMAND=0x2b0b;
 const ADDRESS_STRINGS=Object.freeze({0x63ac30:'Fullscreen',0x63b2c4:'Active Background',0x63b2bc:'Desktop',0x63b2b8:'Trn'});
 export function createNativeOberonPickArea(world){
@@ -42,7 +39,7 @@ export function createNativeOberonPickArea(world){
     const handle=heap.readPointer(raw,0x10+slot*4);let item=0;
     const get=()=>{d.setUint32(0x1c,0x23,true);d.setUint32(0x18,0x2c,true);return call('getMenuItemInfoA',handle,item,1,m);};
     for(let found=get();found;item++,found=get()){
-     const state=d.getUint32(0x24,true),id=d.getUint32(0x28,true),same=rowText(menu,d.getUint32(0x38,true))===name(),off=same||id===NATIVE_DESKTOP_COMMAND; //port limitation: see NATIVE_DESKTOP_COMMAND
+     const state=d.getUint32(0x24,true),id=d.getUint32(0x28,true),same=rowText(menu,d.getUint32(0x38,true))===name(),off=same||(id===NATIVE_DESKTOP_COMMAND&&world.desktopSceneAvailable!==true);
      if(off||((state&3)!==0&&id!==0x4e94)){d.setUint32(0x1c,1,true);d.setUint32(0x18,0x2c,true);d.setUint32(0x24,off?3:0,true);call('setMenuItemInfoA',handle,item,1,m);}
     }
     d.setInt32(8,(d.getInt32(8,true)-1)|0,true);

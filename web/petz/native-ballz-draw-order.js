@@ -44,6 +44,15 @@ function depthSource(frame, firstWrite, secondWrite) {
   } catch { return null; }
 }
 const SHADING_FIELDS = ['field150', 'field9cc', 'fieldaa20', 'fielda220'];
+const BASE_COUNT_FIELD = ['field150'];
+function disabledShadingStart(ballz, total) {
+  if (total <= 1 || !nativeBallzAccessorsIntact(ballz, BASE_COUNT_FIELD)) return 0;
+  const span = nativeRuntimeSpan(ballz);
+  if (!span || span.bytes !== ballz || !span.direct() || !(span.data.buffer instanceof ArrayBuffer)) return 0;
+  // With shading disabled, the base-ball iterations only read this count.
+  // Extra balls can still invoke a delegated active-cell accessor.
+  return Math.min(total, Math.max(0, integer(ballz.field150)));
+}
 function shadingSource(ballz, frame) {
   try {
     if (!nativeBallzAccessorsIntact(ballz, SHADING_FIELDS)) return null;
@@ -65,12 +74,22 @@ function round(value) {
   if (truncated < -2147483648 || truncated > 2147483647 || !Number.isFinite(value)) fail('representable native shading conversion');
   return (truncated + (value > 0 && value - truncated >= .5 ? 1 : value < 0 && truncated - value >= .5 ? -1 : 0)) | 0;
 }
-function inverseScratch(bytes) {
+function inverseScratch(bytes, privateStack) {
   const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let first = bytes.length, end = 0;
   const get = i => data.getInt32(0x28 + i * 4, true);
-  const set = (i, n) => data.setInt32(0x28 + i * 4, n, true);
+  const set = privateStack ? (i, n) => {
+    const at = 0x28 + i * 4;
+    data.setInt32(at, n, true);
+    if (at < first) first = at;
+    if (at >= end) end = at + 4;
+  } : (i, n) => data.setInt32(0x28 + i * 4, n, true);
+  function clear() {
+    if (end > first) bytes.fill(0, first, end);
+    first = bytes.length; end = 0;
+  }
   const xorSwap = (a, b) => { set(a, get(a) ^ get(b)); set(b, get(b) ^ get(a)); set(a, get(a) ^ get(b)); };
-  return { bytes, get, set, xorSwap, feet: null };
+  return { bytes, get, set, clear, xorSwap, feet: null };
 }
 
 export function createNativeBallzDrawOrder(world) {
@@ -138,7 +157,7 @@ export function createNativeBallzDrawOrder(world) {
         if (shade[i] < -6) shade[i] = -6;
         previous[i] = current;
       }
-    } else for (let i = 0; i < total; i++) {
+    } else for (let i = enabled ? 0 : disabledShadingStart(ballz, total); i < total; i++) {
       const base = integer(ballz.field150);
       if (i >= base && integer(ballz.field9cc[i - base]) <= 0) continue;
       if (!enabled) continue;
@@ -163,12 +182,12 @@ export function createNativeBallzDrawOrder(world) {
     if (scratch) {
       bytes = scratch.bytes;
       spareInverse = null; // A nested sort needs independent scratch.
-      bytes.fill(0); // A missing inverse entry reads the original zero stack.
+      scratch.clear(); // Unwritten entries still hold the original stack zeros.
     } else bytes = allocate == null ? undefined : Reflect.apply(allocate,world,[0x828]);
     if (!(bytes instanceof Uint8Array) || bytes.length < 0x828) fail('getNativeBallzDrawOrderStackBytes(0x828)');
     try {
       // Native array begins at esp+38 after four pushes: local allocation offset28.
-      scratch ??= inverseScratch(bytes);
+      scratch ??= inverseScratch(bytes, privateStack);
       const {get, set, xorSwap} = scratch;
       for (let i = 0; i < total; i++) set(integer(order[i]), i);
       for (const key of ['field8a4', 'field8a0']) {

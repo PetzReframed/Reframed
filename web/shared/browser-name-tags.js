@@ -22,7 +22,10 @@ function hasVisibleName(tag){return tag&&tag.visible!==false&&typeof tag.name===
 // stays, and may then cover another). measure(name) is the width of the name's letters in the drawing's pixels.
 // Answers {name, left, top, width, height} for each tag shown, in the order given.
 export function layoutBrowserNameTags(tags,{measure,width,height,scale=1}){
- const m=browserNameTagMetrics(scale),placed=[];
+ return layoutWithMetrics(tags,measure,width,height,scale,browserNameTagMetrics(scale));
+}
+function layoutWithMetrics(tags,measure,width,height,scale,m){
+ const placed=[];
  for(const tag of tags){
   if(!hasVisibleName(tag))continue;
   const w=Math.ceil(measure(tag.name))+2*m.edge;
@@ -30,7 +33,13 @@ export function layoutBrowserNameTags(tags,{measure,width,height,scale=1}){
  }
  if(placed.length<2)return placed;
  // Stable sorting preserves input order when two names start at the same height.
- const order=placed.slice().sort((a,b)=>b.top-a.top);
+ let order=placed;
+ for(let i=1;i<placed.length;i++){
+  if(placed[i].top>placed[i-1].top){
+   order=placed.slice().sort((a,b)=>b.top-a.top);
+   break;
+  }
+ }
  for(let index=0;index<order.length;index++){
   const tag=order[index];
   for(let moved=true;moved;){
@@ -53,7 +62,7 @@ export function drawBrowserNameTags(context,tags,{width,height,scale=1}){
  context.save();
  context.font=m.font;context.textAlign='left';context.textBaseline='middle';context.lineJoin='round';context.lineWidth=2*m.edge;
  context.strokeStyle=BROWSER_NAME_TAG_LOOK.edge;context.fillStyle=BROWSER_NAME_TAG_LOOK.fill;
- const placed=layoutBrowserNameTags(tags,{measure:name=>context.measureText(name).width,width,height,scale});
+ const placed=layoutWithMetrics(tags,name=>context.measureText(name).width,width,height,scale,m);
  for(const tag of placed){
   const x=tag.left+m.edge,y=tag.top+tag.height/2;
   context.strokeText(tag.name,x,y);context.fillText(tag.name,x,y);
@@ -80,13 +89,14 @@ export function createBrowserNameTagLayer({host,target,view=target.ownerDocument
   const width=Math.max(1,Math.round(rect.width*ratio)),height=Math.max(1,Math.round(rect.height*ratio)),scale=width/target.width;
   const inside=host===target.parentNode,left=target.offsetLeft-(inside?0:host.offsetLeft),top=target.offsetTop-(inside?0:host.offsetTop);
   const cssWidth=target.offsetWidth,cssHeight=target.offsetHeight;
-  let changed=!previousPlace||left!==previousPlace.left||top!==previousPlace.top||cssWidth!==previousPlace.cssWidth||
+  const placeChanged=!previousPlace||left!==previousPlace.left||top!==previousPlace.top||cssWidth!==previousPlace.cssWidth||
    cssHeight!==previousPlace.cssHeight||width!==previousPlace.width||height!==previousPlace.height||scale!==previousPlace.scale;
+  let changed=placeChanged;
   let index=0;
   for(const tag of tags){
    if(!hasVisibleName(tag))continue;
-   const x=Math.round(tag.x*scale),y=Math.round(tag.y*scale),previous=previousTags[index];
-   if(!previous||previous.name!==tag.name||previous.x!==x||previous.y!==y){
+   const x=tag.x*scale,y=Math.round(tag.y*scale),previous=previousTags[index];
+   if(!previous||previous.name!==tag.name||Math.round(previous.x-previous.halfPixel)!==Math.round(x-previous.halfPixel)||previous.y!==y){
     if(previous){previous.name=tag.name;previous.x=x;previous.y=y;}
     else previousTags[index]={name:tag.name,x,y};
     changed=true;
@@ -95,19 +105,21 @@ export function createBrowserNameTagLayer({host,target,view=target.ownerDocument
   }
   if(!changed&&index===previousTags.length)return;
   previousTags.length=index;
-  previousPlace={left,top,cssWidth,cssHeight,width,height,scale};
+  if(placeChanged)previousPlace={left,top,cssWidth,cssHeight,width,height,scale};
   if(!canvas){
    canvas=target.ownerDocument.createElement('canvas');canvas.dataset.nameTags='true';canvas.setAttribute('aria-hidden','true');
    Object.assign(canvas.style,{position:'absolute',pointerEvents:'none',imageRendering:'auto'});
    host.insertBefore(canvas,inside?target.nextSibling:null);
   }
-  Object.assign(canvas.style,{left:`${left}px`,top:`${top}px`,width:`${cssWidth}px`,height:`${cssHeight}px`});
+  if(placeChanged)Object.assign(canvas.style,{left:`${left}px`,top:`${top}px`,width:`${cssWidth}px`,height:`${cssHeight}px`});
   canvas.hidden=false;
   if(canvas.width!==width)canvas.width=width;
   if(canvas.height!==height)canvas.height=height;
   const context=canvas.getContext('2d');
   context.clearRect(0,0,width,height);
-  drawBrowserNameTags(context,tags,{width,height,scale});
+  const placed=drawBrowserNameTags(context,tags,{width,height,scale});
+  // Centering an odd-width label shifts its rounding boundary by half a pixel.
+  for(let i=0;i<placed.length;i++)previousTags[i].halfPixel=(placed[i].width%2)/2;
  }
  return{draw,remove(){canvas?.remove();canvas=null;previousTags.length=0;previousPlace=null;},get canvas(){return canvas;}};
 }

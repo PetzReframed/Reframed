@@ -59,6 +59,32 @@ test('the part of a new picture that changed is found as comparing every pixel w
  }
 });
 
+test('unchanged aligned frames skip the history copy, including partial final words',()=>{
+ for(const width of [3,4,7]){
+  const shown=new Uint8Array(width),pixels=shown.slice(),words=new Uint32Array(width);
+  const palette=new Uint32Array(256);
+  let copies=0;
+  shown.set=function(source,offset){copies++;return Uint8Array.prototype.set.call(this,source,offset);};
+  assert.equal(updateOddballzShownPicture(pixels,shown,words,palette,width,1),null);
+  assert.equal(copies,0);
+  pixels[width-1]=1; // Same colour, different index: history must still advance.
+  assert.equal(updateOddballzShownPicture(pixels,shown,words,palette,width,1),null);
+  assert.equal(shown[width-1],1);
+ }
+});
+
+test('a localized index change copies only its changed word into frame history',()=>{
+ const width=1280,height=3,pixels=new Uint8Array(width*height),shown=pixels.slice();
+ const words=new Uint32Array(pixels.length),palette=new Uint32Array(256);
+ palette[3]=17;
+ pixels[width+31]=3;
+ let copy;
+ shown.set=function(source,offset){copy=[source.length,offset];Uint8Array.prototype.set.call(this,source,offset);};
+ assert.deepEqual(updateOddballzShownPicture(pixels,shown,words,palette,width,height),[31,1,32,2]);
+ assert.deepEqual(copy,[4,width+28]);
+ assert.deepEqual(Uint8Array.from(shown),pixels);
+});
+
 test('RGBA conversion retains independent default outputs and all palette entries',()=>{
  const surface={pixels:Uint8Array.from({length:256},(_,i)=>i)},a=oddballzSurfaceRgba(surface,rgb),b=oddballzSurfaceRgba(surface,rgb);
  assert.notEqual(a,b);assert.deepEqual(a,expected(surface.pixels));assert.deepEqual(b,a);b.fill(0);assert.deepEqual(a,expected(surface.pixels));
@@ -447,6 +473,15 @@ test('the Oddballz page waits for its start button, shows the loading line until
  assert.equal(game.dataset.storage,undefined,'a failure of the saved data is not followed by the ready mark');
 });
 
+test('packaged Oddballz opens its bundle without pressing the picture',async()=>{
+ const f=fixture(),p=pageFrame(),release=Promise.withResolvers();let opens=0;
+ f.doc.querySelectorAll=()=>[];
+ const page=await mountOddballzPage(f.doc,{...f.options,win:{__REFRAMED_DESKTOP__:true},frame:p.frame,t:key=>key,
+  indexedDB:memoryOrigin().indexedDB,fetch:async()=>({ok:true,json:async()=>({format:'oddballz-status-v1',milestone:6,milestones:12,name:'Hatching and hands'})}),open:()=>{opens++;return release.promise;}});
+ assert.equal(opens,1);assert.equal(page.snapshot().phase,'loading');assert.equal(p.frame.start.hidden,true);
+ await page.start();assert.equal(opens,1);
+ release.reject(Object.assign(Error('no sample art'),{missing:true}));
+});
 test('an Oddballz start that fails opens the failure window with the reason; a server without the art is no failure',async()=>{
  const status=async()=>({ok:true,json:async()=>({format:'oddballz-status-v1',milestone:6,milestones:12,name:'Hatching and hands'})});
  const error=console.error;console.error=()=>{};
@@ -474,7 +509,7 @@ test('hatching playpen without IndexedDB marks the saved-progress warning and ke
 
 const magnetWaves=[[67,'MA_CRAK1'],[68,'MA_FDOT1'],[69,'MA_FDOT2'],[70,'MA_HIT3'],[71,'MA_NUET1'],[72,'MA_ON1'],
  [73,'MA_PICK1'],[74,'MA_STUK1'],[84,'MUTATE17'],[85,'MUTATE18','base'],[86,'MUTATE3'],[89,'MUTATE7'],[87,'MUTATE5']];
-function mountSoundFixture({iris=false,shelfTab=false,rotateTray=false,fire=false,slime=false,ball=false,magnet=false,popBox=false,popBoxStop=false,roboPogo=false,dropper=false}={}){
+function mountSoundFixture({iris=false,shelfTab=false,rotateTray=false,fire=false,slime=false,ball=false,magnet=false,popBox=false,popBoxStop=false,roboPogo=false,dropper=false,spray=false}={}){
  const f=fixture(),read=[],files=f.bundle.manifest.files;
  const bytes=Uint8Array.from([82,73,70,70,38,0,0,0,87,65,86,69,102,109,116,32,16,0,0,0,1,0,1,0,34,86,0,0,34,86,0,0,1,0,8,0,100,97,116,97,2,0,0,0,128,129]);
  const names=Array.from({length:roboPogo?149:dropper?124:slime?115:fire?100:popBoxStop?97:magnet?90:popBox?58:47},(_,i)=>'N'+i);
@@ -486,6 +521,7 @@ function mountSoundFixture({iris=false,shelfTab=false,rotateTray=false,fire=fals
  if(dropper)cues.push([13,'CAMOFLG1','retail'],[24,'DY_DROP2','retail'],[25,'DY_PICK1','retail'],[26,'DY_PUT1','retail'],
   [36,'EC_BUTA1','base'],[97,'POP2','base'],[123,'SS_BUTA1','base']);
  if(rotateTray)cues.push([44,'EC_ROTA1']);
+ if(spray)cues.push([49,'FE_SPRA1','retail'],[47,'EXPLODE1','base']);
  if(shelfTab)cues.push([41,'EC_MAX1'],[42,'EC_MIN1']);
  if(iris)cues.push([40,'EC_IRSO1'],[39,'EC_IRSC1']);
  if(fire)cues.push([98,'PULL1'],[99,'PUT2']);
@@ -655,8 +691,8 @@ test('BigMetalBall resolves every recorded Wave from the original retail module'
 
 test('individually available Shelf sounds share a startup read group',async()=>{
  const {loadOddballzShelfWaves}=await import('../../web/oddballz/shelf-sound.js');
- const f=mountSoundFixture({dropper:true,fire:true}),read=f.bundle.file;
- const stems=['EC_BUTA1','SS_BUTA1','PULL1','PUT2'];
+ const f=mountSoundFixture({dropper:true,spray:true}),read=f.bundle.file;
+ const stems=['EC_BUTA1','SS_BUTA1','FE_SPRA1','EXPLODE1'];
  const keys=stems.map(stem=>'sounds/'+stem);
  let active=0,peak=0;
  f.bundle.file=async key=>{

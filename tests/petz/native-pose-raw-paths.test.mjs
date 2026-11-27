@@ -202,6 +202,91 @@ function diff(flag) {
   };
 }
 
+test("packed difference-frame wraps signed coordinates independently on authored frames", () => {
+  for (const flag of [false, true]) {
+    const fast = fixture(8, {base: 2, added: 0}), slow = fixture(8, {base: 2, added: 0});
+    checked(slow);
+    for (const f of [fast, slow]) {
+      for (const frame of f.frames) frame.sizeChangeCount = 0;
+      f.frames[0].points[0] = [32767, -32768, 19];
+      f.frames[1].points[0] = [-32768, 32767, -32000];
+      f.frames[2].points[0] = [32767, -32768, 32000];
+      diff(flag)(f);
+    }
+    assert.deepEqual(fast.scratch, slow.scratch);
+    if (flag) {
+      const frame = createNativeRawFrameStorage(fast.scratch, 2);
+      assert.deepEqual([...frame.points[0]], [32766, -32767, -1517]);
+    }
+  }
+});
+
+test("packed difference-frame coordinates match stock Dog walking bytes", t => {
+  const asset = name => new URL('../../resources/petz/species/dogz/animations/'+name,import.meta.url);
+  if (!existsSync(asset('DOG.bhd'))) return t.skip('requires original Dog BHD');
+  const directory=decodeRawFrameDirectory(readFileSync(asset('DOG.bhd')));
+  const group=directory.groupEnds.findIndex(end=>end>3398), filename='DOG'+group+'.bdt';
+  if (!existsSync(asset(filename))) return t.skip('requires original Dog walking group');
+  const bdt=readFileSync(asset(filename)), count=directory.ballCount;
+  for(const flag of [false,true]){
+    const fast=fixture(8,{base:count,added:0}),slow=fixture(8,{base:count,added:0});
+    checked(slow);
+    for(const f of [fast,slow]){
+      for(const [i,frame] of f.frames.entries()){
+        const offset=directory.frameOffsets[i===2?3398:3397];
+        frame.bytes.set(bdt.subarray(offset,offset+14+count*10));
+        frame.sizeChangeCount=0;
+      }
+      diff(flag)(f);
+    }
+    assert.deepEqual(fast.scratch,slow.scratch);
+  }
+});
+
+test("difference-frame decorated coordinates retain the original six input reads per ball", () => {
+  const f=fixture(3,{base:2,added:0}), reads=[];
+  for(const [i,frame] of f.frames.entries()){
+    frame.sizeChangeCount=0;
+    if(i===0)continue;
+    const data=nativeRawFrameStorageData(frame).data;
+    data.getInt16=function(at,little){
+      if(at>=14 && at<34)reads.push([i,at]);
+      return DataView.prototype.getInt16.call(this,at,little);
+    };
+  }
+  diff(true)(f);
+  assert.deepEqual(reads,[[1,14],[2,14],[2,16],[2,18],[1,16],[1,18],[1,24],[2,24],[2,26],[2,28],[1,26],[1,28]]);
+});
+test("difference frames publish only occupied size ranges and avoid empty scratch allocation", () => {
+  for (const sparse of [false,true]) {
+    const fast=fixture(5,{base:67,added:0}), slow=fixture(5,{base:67,added:0});
+    checked(slow);
+    for (const f of [fast,slow]) {
+      for (const frame of f.frames) frame.sizeChangeCount=0;
+      if (sparse) {
+        f.frames[2].sizeChangeCount=3;
+        f.frames[2].sizeChanges[0]={ball:65,delta:3};
+        f.frames[2].sizeChanges[1]={ball:61,delta:8};
+        f.frames[2].sizeChanges[2]={ball:65,delta:-3};
+      }
+    }
+    diff(true)(slow);
+    const original=globalThis.Int32Array;
+    let accumulators=0;
+    try {
+      globalThis.Int32Array=new Proxy(original,{construct(type,args) {
+        if(args.length===1 && args[0]===512)accumulators++;
+        return Reflect.construct(type,args);
+      }});
+      diff(true)(fast);
+    } finally { globalThis.Int32Array=original; }
+    assert.deepEqual(fast.scratch,slow.scratch);
+    const trailer=new DataView(fast.scratch.buffer,fast.scratch.byteOffset+14+67*10);
+    assert.equal(trailer.getInt16(0,true),sparse?1:0);
+    if(sparse)assert.deepEqual([trailer.getInt16(2,true),trailer.getInt16(4,true)],[61,8]);
+    assert.equal(accumulators,0); // The preceding checked call warmed the shared private table if needed.
+  }
+});
 test("canonical storage is recognised and replaced accessors are not", () => {
   const f = fixture(1);
   assert.equal(nativeBallzAccessorsIntact(f.node, ["field150", "field184"]), true);

@@ -87,6 +87,8 @@ one-creature code did, which is what keeps a playpen with the option off, or on 
   its egg is back in the crate. Every unit's egg sprite is handled each update.
 - **The crate.** An egg sprite at home in the crate takes a press only while its unit has no egg out. With the most
   out already, no egg sprite takes it and the shelf answers as it always did: sound 85 and tip 9047.
+  A second press before the next Shelf draw still uses the displayed slot rectangles (`1150:2a1b`).
+  The live list of eggs out prevents it from issuing the first egg again while other slots remain available.
 - **Sprite lookups.** A unit's own lookup (`createOddballzUnitLookup`) answers its creature at type 8 and its egg at
   14. Alone, the first unit is the world and uses the world's lookup. The room's lookup answers the first unit's creature
   and egg once there are several, as the original's global Cat; the toys' scans over sprite types meet every
@@ -97,7 +99,11 @@ one-creature code did, which is what keeps a playpen with the option off, or on 
   Grub fears and approaches it.
 - **Told to all, or to one.** Facts about the room go to every unit in play. Contacts go to the creature touched:
   ray hit, Snow hit, metal ball hit, Dropper paint, Magnet shrink and contact, Robo Pogo contact, Atomic Ball burst
-  (the nearest), Slime Food dropped beside it (the others are told it was dropped elsewhere), a Locopop offered.
+  (the nearest eligible creature), Slime Food dropped beside it (the others are told it was dropped elsewhere), a Locopop offered.
+  The Atomic Ball’s orbit scan (`1158:4abd..4f5d`) skips a creature with a holder, one in local state 68, and one exactly at the ball’s centre. When another creature qualifies, its distance controls the burst counter and it receives event 107 if the ball releases its Quark.
+  The held Locopop aims at the closest creature that can accept event 98. Its offer area extends 50 pixels above and left of the creature and 100 pixels to its right, stopping at its bottom edge (`1158:b626..b632`). A creature already eating can stand in front of another eligible creature. Once a creature is licking this particular Locopop, it keeps the toy’s attention.
+  For a gentle Liqui-Food drop, each creature’s feeding area extends 100 pixels above and to its left and 200 to its right, stopping at its bottom edge (`1158:ac4e..ac5e`). The closest creature whose area overlaps the tube receives event 49 and the feeding reward. A closer creature just above the tube can fall outside that area and receives event 48.
+  Releasing a Grub from the Jar uses the same asymmetric area. The Grub’s release routine (`1108:1b55`) excludes creatures in local states `0x54` and `0x63`. If a closer creature is excluded, a hatchling within feeding reach can still receive the reinforcement.
   What happens to an egg (events `0x25` taken out of the crate, `0x26` back in it, `0x27` grabbed, `0x28` let go,
   `0x29` thrown) is told to that egg's own creature alone (`updateOddballzEgg`). In the original the Cat is always
   the creature of the one egg, and the Brain's common row for `0x28` answers with response 101, the hatch: that is
@@ -130,7 +136,8 @@ one-creature code did, which is what keeps a playpen with the option off, or on 
     sprites. From then on everything the original does with "the Cat's eye" happens with the new owner: the eye
     walks to that creature's socket, the creature goes after it, the hand can drop it on that creature.
   - A creature in its egg is found at its egg, where its eye goes (as in the original).
-  - An eye in a creature's mouth stays that creature's. A left eye never stands in for a right one: the two are
+  - An eye in a creature's mouth stays that creature's. The attach routine at `10c0:38da` sets the sprite's attachment flag while its physical holder can still be empty. The eye can change owners again after the creature releases it through `10c0:3a7f`.
+  - A left eye never stands in for a right one: the two are
     different sprites with different sockets.
   - What follows: a creature has exactly one sprite for each side at every moment, so none can hold more than
     two eyes and none can take a third; no eye is ever without a creature; a creature that alone has lost an eye
@@ -183,8 +190,9 @@ one-creature code did, which is what keeps a playpen with the option off, or on 
   constructor of every sound owner (`1018:00b0`); it constructs them all at its start, when nothing sounds. A unit
   is made during play, with a sound owner for its creature and one for each of its eyes: cleared then, the count
   ran below zero as the rows were retired, and the limit of rows in use (more than 25, `1018:1580`) no longer held.
-  `addCreatureUnit` keeps the count across the making of a unit. A copy of a toy (`world.copyToy`) is made during
-  play too and still clears it: not corrected.
+  Both `addCreatureUnit` and `world.copyToy` preserve the count while constructing new owners. The public
+  Sno-Blaster replay takes a second launcher while the first shot is flying and checks the count against the
+  occupied mixer rows after the new launcher and its projectile are constructed.
 
 **Verified.** Every test passed; identity with the unchanged copy held (soak fingerprints, natural play
 line for line); the one-creature speed gap closed to about 0.5% once the first unit became the world itself while
@@ -256,16 +264,24 @@ With many out:
   **Take All Oddballz Photo** are live with two or more out (see the Photo window's table). The shutter's event 9
   goes to every creature out, whichever is in the picture: it is a sound and a flash in the room, and the original
   tells its one Cat on either branch (egg or creature).
-- **Hand tips and touch.** The tutorial tips follow the first creature that is out, else the first unit. Hatching another creature preserves the current tip and its timer. A unit still inside its shell yields the tutorial to the creature that has hatched. The touch
+- **Hand tips and touch.** When two coats overlap, the front creature claims the initial press (`10c0:25eb`).
+  Only that creature receives the stroke and its learning reward from the later coat scan (`10e0:0000`).
+  Releasing the button frees the hand for a fresh press. The tutorial tips follow the first creature that is out, else the first unit. Hatching another creature preserves the current tip and its timer. A unit still inside its shell yields the tutorial to the creature that has hatched. The touch
   long hold lifts whichever creature took the press.
 - **Stage values** for the checks: `data-out` (each egg out as tray/slot:code) and `data-creatures` (each creature
   drawn as code:left,top,right,bottom) beside the first unit's `data-egg`, `data-creature` and `data-states`.
 - **Left as it is:** the Pop Box panel's preview plays on the first unit's sound owner (it is only a channel; the
   first unit always exists). The kept playpen rows hold toys, the Switch and colours, no creature.
 
-**Leftovers settled.** Two things falling into the funnel at once: the close that an egg's landing or a creature's
-(`1158:0608`, local 0x25's leave) asks for is skipped while another unit's egg still falls or another creature is
-still being drawn in; that one closes it in its turn. Snow and the ray meet the first loose egg they overlap,
+In a shared playpen, a Grub released on the floor stays there while another egg is returning. Its release handler (`1108:163b`) uses the Grub’s own position and the Shelf’s funnel bounds (`1150:2752`) to decide whether it enters funnel state 8 or normal release state 7.
+
+When moving the Shelf interrupts a creature’s return, the creature remains in local state `0x25` while action 44 plays. Its out flag is already set and its descent has stopped. If another egg lands during this recovery, the egg can close the reopened funnel immediately. A Grub in state 8 likewise marks its interrupted descent at `1108:1ef6`. If the player holds another egg near the funnel to reopen it, finishing the Grub’s or creature’s recovery leaves the funnel open for that egg.
+
+In a shared playpen, a returning egg (`1158:0608`), creature (local 0x25's leave), or Grub
+(`1108:1ef6`) closes the Incubator funnel only when the last of them lands. Moving the Shelf can still close
+the funnel during a return. For a loose egg still above the landing threshold, the next egg update restores
+pickup and ordinary draw depth. The egg remains out in its original slot, so the player can catch it with the
+right hand and carry it back to the tray (`1158:024a`, `1158:0608`). Snow and the ray meet the first loose egg they overlap,
 whichever unit's (`hitEgg`), as they meet the first creature and the first loose eye of a side (`hitEyes`). The tray voices' state stays on the first unit's Cat,
 which is always updated and is the one that does the shell's duties. `predictionSnapshot` in `script.js` is saved
 and restored inside one call (`try`/`finally`), so one slot serves any number of creatures.
@@ -488,8 +504,10 @@ toy, per room or in all: its only bound is the 65,536 sprite numbers of `GetUniq
   has a ray, Snow or Quark of its own, made with the copy as the stage makes the first (`world.makeToy`,
   `world.companions`); the stage's own is the first toy's. So two Transformers fire at once, two Sno-Blasters each
   throw a snowball and two Atomic Balls each flash at their own place. Each ray and Snow meets what it overlaps
-  by its own record (creature, loose egg, loose eye, toy copy). The count of Snow hits a creature reads (`+7fc5`,
-  `10e0:0fb9`) is kept on the stage's Snow for all of them. These sprites are not toys: they are not counted in
+  by its own record (creature, loose egg, loose eye, toy copy). Hits from all launchers count toward the struck
+  creature's repeated-spray reaction. Each creature's periodic update (`10e0:0fb9`) ages only its own hits, and
+  leaving Sprayed (`1180:0e40`) sends event 149 only after two hits on that creature. The first creature keeps
+  the original stage Snow counter (`+7fc5`). These sprites are not toys: they are not counted in
   the ceiling (a toy has at most one), not kept between visits (a start finds every one at rest, also the one of
   a toy left out), and one in flight at Cleanup Playpen or when its toy is put away ends its flight as the one
   always did. A page left with a shot in flight loses that shot.
@@ -561,11 +579,16 @@ the box it leaves plays on, and Repeat is one setting for all
   `pop-box-jukebox.js`). A click on another box opens it for that box; a row of the box it leaves that was being
   heard is heard no longer; that box plays on. A click on the window's own box leaves it as it is.
 - Repeat is the playpen's: a mode chosen in the window is every box's, and that of a box clicked later.
+- The compact playpen replay takes a box from the Shelf, clicks it on the floor and chooses a different tune
+  in the window. It checks the recording sent to the mixer, event 118 on Pause and the window closing when the
+  player returns the box to the Shelf.
 - The tune list, its ticks and Song Length were the playpen's already. Local Files refuses to rename or delete a
   song that any box is playing.
 - The box's tune events carry no box (116 to 120), and a creature's singing ends on 118, "a tune stopped". Among
-  several boxes a creature is told 118 by the box it has in mind, or by any box once that one plays no tune
-  (`oddballzPopBoxTells`): another box's stop does not end its singing to a box that still plays. A command from
+  several boxes, local 79 remembers the physical box the creature looks at when response 250 starts. Handling
+  a different box can change the creature's next toy target while it sings. Only the singing box's stop reaches
+  the creature while that box still plays. Outside that reaction, the same rule uses the current toy target.
+  Once the relevant box is silent, any box's stop can reach the creature (`oddballzPopBoxTells`). A command from
   the window is its box's turn, like the box's update.
 
 One Pop Box alone takes none of these paths: no head is linked, no turn is written, its stop is the original's and
@@ -610,6 +633,8 @@ no test of their own. The checks are listed under
 
 ### Robo Pogo riders
 
+A hopping or held Robo Pogo checks which creature’s rectangle it actually touches. A small creature can stand closer to the toy’s centre while a larger creature touches it from farther away. In that case the larger creature receives the contact. A hopping Pogo tests the original 50-pixel near-miss area only after ruling out direct contact. A held, charged Pogo retains its contact cooldown. These tests follow Wind’s update at `1158:7d92`.
+
 Each Robo Pogo accepts one rider. A creature claims that copy when it begins the jump and follows it through the ride. Other creatures can still approach it. Separate copies can carry riders at the same time. Picking up a Pogo ends its ride. A coat stroke, putting the toy away or returning the rider to its egg also frees that copy. Cleanup Playpen shelves it and clears the ride, so the same copy can be taken out and ridden again.
 
 ### Seismo-Ball riders and holders
@@ -628,13 +653,32 @@ Several creatures can approach one tube. The first to begin eating takes five un
 
 Several creatures can chase the same Atomic Ball and react to its burst. One creature at a time can carry or swallow that copy, and two creatures can carry their own copies. A creature approaching an occupied ball can keep following it until release. In Fetch, the creature flings or returns the ball it picked up. After returning it to the hand, it watches that same copy for movement even if another copy became its preferred target.
 
+### Gravitron carrying and swallowing
+
+The field at `1158:3925` reaches both creatures and each loose toy copy in range during the same update. Fetch can approach a Gravitron another creature carries, then retry the pickup. The two swallowing paths (`10d0:0dcd` and `10c8:1abe`) check who holds that physical magnet when their script cue arrives. Each creature can swallow its own copy and record event 83. Detaching the paw preserves the identity of the magnet being swallowed, even when another magnet is closer.
+
 ### TODO — Toy use with several creatures
+
+The compact Shelf uses the same per-toy constructors and slot wait as the full stage when toy copies are enabled.
+It offers only toys installed in its bundle. A pointer replay takes two Seismo-Balls, leaves both on the floor,
+then returns one and takes it from the Shelf again.
+
+A second pointer replay takes two Sno-Blasters and fires them from different heights while the first shot is
+still flying. Each Snow moves across its own part of the playpen, plays a launch recording and returns to Limbo.
+The Brain maps ray events 64–66 to the Transformer and Snow events 148–150 to the Sno-Blaster (`10e0:3aa5`). When two copies fire, a creature now identifies the launcher of each impact even if it handled the other launcher more recently. The replay follows the hatchling’s target through both landings; a prepared browser run with overlapping launchers remains open.
+
+Holding, wrestling and throwing remember the physical sprite taken in the grip. When another creature has claimed
+that sprite before the throw cue (`10c8:1822`) or the interrupted release (`10c8:24b8`), both it and any free copy
+stay where they are. A successful throw directs the creature's gaze to the sprite it launched.
 
 Apply limits to each physical copy. Two creatures can use separate copies of the same toy at once.
 
+A creature looking for a toy now passes over a Seismo-Ball or Robo Pogo being ridden, a tube being used for feeding,
+and a Locopop being licked when a free copy is out. The attachment and Fetch pickup checks also honor those uses
+when there is only one toy. Approaching the toy leaves it available until the ride, feeding or licking actually begins.
+
 | Toy | Simultaneous use to support |
 | --- | --- |
-| Gravitron | Its field can affect several targets at once. Carrying the device takes one holder. |
 | Pop Box | Several can listen and dance to the same box. |
 | Transformer | Keep the beam's contact and reaction rules. A creature reacting to the device does not reserve it. |
 | Sno-Blaster | Keep the snowball's contact and reaction rules. Firing does not reserve the launcher for the target. |
@@ -643,6 +687,16 @@ Apply limits to each physical copy. Two creatures can use separate copies of the
 The fixed Shelf controls keep their own behavior. The Grub Jar can supply different Grubz, with one eater per
 individual Grub. The Light Switch changes the whole room. The colour picker and camera are player controls.
 
+When two boxes start songs in one update, each listener scores both events. The original Brain keeps the earlier event on equal priority (`10e0:2e6c..3063`), and singing looks toward its source (`1110:2b10`, response 250). Each queued toy event now keeps its physical copy through scoring. The two-box replay passed. The listener kept singing when the player paused the other box and stopped when the winning song ended. Simultaneous listeners in a prepared browser playpen remain unverified.
+
+The eating action (`10c8:1abe`) checks the Grub when it starts, when the paw brings it to the mouth, and when
+the swallow cue arrives. A creature whose target is already held by another creature or back in the Jar returns
+to idle before hiding it or recording a bite. Releasing the Grub makes it available for the next mouth transfer.
+
+Picking up a creature clears its Grub carry selector (`10e0:5f91`) while preserving the Grub attached to
+another creature's mouth. The same ownership check applies when a previous carrier leaves its carrying
+activity (`1198:0596`). This lets the other creature keep holding its Grub through either transition.
+
 Test with two creatures competing for one copy and then using two copies. Check that dropping a toy, interrupting
 an interaction, returning a creature to its egg, shelving the toy and using Cleanup Playpen all release it for the
 next creature. A creature approaching a toy should never prevent another that reaches it first from using it.
@@ -650,3 +704,15 @@ next creature. A creature approaching a toy should never prevent another that re
 ## Bugs
 
 - [Idle's scan stopped the game when sprite type 33 answered nothing](bugs/port/idle-scan-stopped-when-type-33-answered-nothing.md) (port): The scan read the holder of an empty answer.
+
+Three focused funnel regressions passed for the voluntary jump, the Shelf redraw on return, and the sucked creature crossing the return threshold. The interrupted-return regression also followed the recovering creature through idle and confirmed that the other egg returned only its own slot.
+
+A creature held away from another returning egg now continues its ordinary held animation. At the funnel approach boundary it can begin the original funnel struggle while the player is still holding it. The single-creature handler at 10e0:5e5d reads the shared funnel flag. In a multi-creature playpen the held response also uses that creature’s published point and the Shelf approach rectangle from 1150:2752, as its release already does. The authored fixture checks both sides of the inclusive right edge and the animation’s random draws.
+
+The three held-creature funnel checks passed with authored actions. A Grub held across the room from a returning egg now also keeps its ordinary held action (4) and optional layer (21). Carrying the Grub back into the approach area restores action 40 and its chance of a funnel sound (147–150). The choices come from primary state 6 at 1108:163b. Checking the Grub’s position against 1150:2752 extends those choices to a shared playpen. The regression uses generated Food resources and observes sound requests. Browser animation and audible playback have not been compared with the installed game.
+
+Restore Colors > Oddball applies Ballz +88 (1030:7756) to each body: it copies the backed-up model colours, clears the per-ball paint flags and marks the coat dirty (+df8 = 0). Returning to the egg invokes +8 (1030:63d7), which saves eligible paint rows and marks the saved coat prepared (+dfa = 1). The authored single-egg test passed for a new stroke made after an earlier coat save. Slider rows belong to the tray and slot, while coats and learned tables belong to the egg key. With browser storage unavailable, these three maps now last for the whole playpen session: another unit can recall an egg with its own age and paint after the former unit takes out a different egg. An authored two-creature regression uses three slots to force this handoff. This fallback lasts until the page closes.
+
+On first visiting an egg without a coat file, the rebuilt model supplies the original colours. The Ballz owner is reused. Its per-ball paint words at +1224 survive that visit: 1030:6772 clears +dfa before checking for a file and reads the colour/flag rows only if a file exists. The explicit Restore Colors operation at 1030:7756 clears all 700 bytes at +1224. The three-slot fixture distinguishes the fresh sibling's visible colour from that retained word. Browser visual comparison remains outstanding.
+
+The coordinator verified the two-hatchling handoff and both coat-save retry scenarios, with the creature shown and hidden. These were authored runtime checks.

@@ -123,7 +123,7 @@ test('the loose BigMetalBall draws its displayed filmstrip frame at the physical
  Object.assign(ball.player,{current:1,pos:0,top:1});ball.player.words[0]=0;
  Object.assign(ball,{shown:1,rect:{left:1,top:1,right:3,bottom:2}});
  const world={stage:{width:4,height:2},scene:{colours:{index:v=>v},shelf:{named:()=>({height:1})}},
-  list:[ball],bigMetalBall:ball,shelf:{},place:{x:0,y:0},shelfWidth:1};
+  list:[ball],bigMetalBall:ball,shelf:{rect:{left:0,top:0,right:1,bottom:1}},place:{x:0,y:0},shelfWidth:1};
  const background={...world.stage,pixels:new Uint8Array(8).fill(7)};
  const paint=()=>Array.from(drawOddballzWorld(world,background).surface.pixels);
  assert.deepEqual(paint(),[7,7,7,7,7,58,7,7]);assert.equal(ball.player.pos,0);

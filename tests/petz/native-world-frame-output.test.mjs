@@ -15,6 +15,26 @@ function fixture() {
   const scene = children => ({ field110: children, field114: children.length, field118: children.length, flag109: 0 });
   return { memory, world, manager, vector, api, actor, scene };
 }
+test('destruction predicates defer scene traversal until screening and reuse its world adapter', () => {
+  const world = {}, actor = { execution: {} }, originalProxy = globalThis.Proxy;
+  let adapters = 0;
+  try {
+    globalThis.Proxy = new originalProxy(originalProxy, { construct(type, args) {
+      if (args[0] === world) adapters++;
+      return Reflect.construct(type, args);
+    } });
+    const frames = createNativeWorldFrameOutput(world);
+    for (let i = 0; i < 2; i++) frames.destroyPredicate(frames.constructPredicate({}));
+    assert.equal(adapters, 0);
+    const filter = frames.constructPredicate({});
+    world.isNativeSceneActorUnavailable = () => 1;
+    assert.equal(frames.invokePredicate(filter,filter.field0,0xc,actor),null);
+    world.isNativeSceneActorUnavailable = () => 0;
+    assert.equal(frames.invokePredicate(filter,filter.field0,0xc,actor),actor);
+    assert.equal(adapters, 1);
+    frames.destroyPredicate(filter);
+  } finally { globalThis.Proxy = originalProxy; }
+});
 test('collect captures current scene before allocation and aliases actual Oberon output bytes', () => {
   const f = fixture(), first = f.actor(false), hidden = f.actor(true), last = f.actor(false);
   const original = f.scene([first, null, hidden, last]), replacement = f.scene([hidden]);

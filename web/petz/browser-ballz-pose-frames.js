@@ -54,12 +54,43 @@ export function interpolateBallzPose(a,b,t,target,ownedSnapshot=false){
   points.fill(0);points.set(b.points);
  }
  if(copiedEndpoint)return frame;
- const fa=new DataView(a.frame.buffer,a.frame.byteOffset,a.frame.byteLength),fb=new DataView(b.frame.buffer,b.frame.byteOffset,b.frame.byteLength),out=new DataView(frameBytes.buffer,frameBytes.byteOffset,FRAME_BYTES);
+ const fa=poseWordView(a.frame.buffer,a.frame.byteOffset,a.frame.byteLength,ownedSnapshot),fb=poseWordView(b.frame.buffer,b.frame.byteOffset,b.frame.byteLength,ownedSnapshot),out=poseWordView(frameBytes.buffer,frameBytes.byteOffset,FRAME_BYTES,ownedSnapshot);
  for(let o=0;o<12;o+=2)out.setInt16(o,lerp(fa.getInt16(o,true),fb.getInt16(o,true),t),true);
  for(let i=0;i<b.count;i++)out.setInt16(0x144+i*2,lerp(fa.getInt16(0x144+i*2,true),fb.getInt16(0x144+i*2,true),t),true);
- const pa=new DataView(a.points.buffer,a.points.byteOffset,a.points.byteLength),pb=new DataView(b.points.buffer,b.points.byteOffset,b.points.byteLength),po=new DataView(points.buffer,points.byteOffset,points.byteLength);
+ const pa=poseWordView(a.points.buffer,a.points.byteOffset,a.points.byteLength,ownedSnapshot),pb=poseWordView(b.points.buffer,b.points.byteOffset,b.points.byteLength,ownedSnapshot),po=poseWordView(points.buffer,points.byteOffset,points.byteLength,ownedSnapshot);
+ const count=ownedSnapshot===true?Object.getOwnPropertyDescriptor(b,'count')?.value:0;
+ if(Number.isInteger(count)&&count>=16&&count<=512&&Number.isFinite(t)&&
+    pa.buffer instanceof ArrayBuffer&&pb.buffer instanceof ArrayBuffer&&po.buffer instanceof ArrayBuffer&&
+    !pa.buffer.resizable&&!pb.buffer.resizable&&!po.buffer.resizable&&pa.buffer!==po.buffer&&pb.buffer!==po.buffer&&
+    pa.byteLength>=count*10&&pb.byteLength>=count*10&&po.byteLength>=count*10&&
+    pa.getInt16===poseReadWord&&pb.getInt16===poseReadWord&&po.setInt16===poseWriteWord){
+  for(let at=0;at<count*10;at+=10){
+   const from=pa.getUint32(at,true),to=pb.getUint32(at,true);
+   let xy=to;
+   if(from!==to){
+    const x=lerp(from<<16>>16,to<<16>>16,t),y=lerp(from>>16,to>>16,t);
+    xy=((y<<16)|(x&65535))>>>0;
+   }
+   if(po.getUint32(at,true)!==xy)po.setUint32(at,xy,true);
+   const az=pa.getInt16(at+4,true),bz=pb.getInt16(at+4,true),z=az===bz?bz:lerp(az,bz,t);
+   if(po.getInt16(at+4,true)!==z)po.setInt16(at+4,z,true);
+  }
+  return frame;
+ }
  for(let i=0;i<b.count;i++)for(let o=0;o<6;o+=2)po.setInt16(i*10+o,lerp(pa.getInt16(i*10+o,true),pb.getInt16(i*10+o,true),t),true);
  return frame;
+}
+// Only the view is retained. Coordinates in a reused target or source are
+// still read at the same point in each phase. An offset view can change range.
+const poseWordViews=new WeakMap();
+const poseReadWord=DataView.prototype.getInt16,poseWriteWord=DataView.prototype.setInt16;
+function poseWordView(buffer,offset,length,owned){
+ if(owned!==true||!(buffer instanceof ArrayBuffer)||buffer.resizable||!buffer.byteLength||
+    !Number.isSafeInteger(offset)||!Number.isSafeInteger(length))return new DataView(buffer,offset,length);
+ const previous=poseWordViews.get(buffer);
+ if(previous&&previous.byteOffset===offset&&previous.byteLength===length)return previous;
+ const view=new DataView(buffer,offset,length);
+ poseWordViews.set(buffer,view);return view;
 }
 // Verification draws the published snapshot as both endpoints. Its native
 // frame and point words have already been copied verbatim to the draw target.
@@ -130,7 +161,7 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
  // A render is one native Ballz draw, so the cost of the pets' own draws (timed
  // whether or not capturing) is the scheduler's render-cost estimate.
  let timedActor=null,drawStarted=null,drawCost=null;
- let localDrawing,spareBallz,sparePixels;
+ let localDrawing,spareBallz,spareSurface,sparePixels,spareTextures;
  // The pose drawing worker's side of the capture (browser-frame-producer.js sets it, or null): wants(actor, ballz)
  // is whether the worker draws this pet (a pet it does not draw is captured for render() as without a worker);
  // capture(actor, ballz, destination) copies the pet's replica bytes for a continuous step and returns that part
@@ -154,7 +185,18 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   left=Math.max(-m.ox,left);top=Math.max(-m.oy,top);right=Math.min(m.info.width-m.ox,right);bottom=Math.min(m.info.height-m.oy,bottom);
   return left<right&&top<bottom?{left,top,width:right-left,height:bottom-top}:null;
  }
- function read(m,a,out=new Uint8Array(a.width*a.height*3)){for(let y=0;y<a.height;y++){const at=m.row(a.left,a.top+y);out.set(m.pixels.subarray(at,at+a.width*3),y*a.width*3);}return out;}
+ function read(m,a,out=new Uint8Array(a.width*a.height*3),saveRows){
+  for(let y=0;y<a.height;y++){
+   const at=m.row(a.left,a.top+y),row=m.pixels.subarray(at,at+a.width*3);
+   out.set(row,y*a.width*3);
+   if(saveRows)saveRows[y]=row;
+  }
+  return out;
+ }
+ function captureRows(m,a){
+  return a.height>=4&&privateWorkerSlice(m.pixels)&&privateRollback(m,a)&&
+   nativeSubarray===coordinatePrototype.subarray&&nativeSet===coordinatePrototype.set;
+ }
  // Rollback rows stay private only while the row calculation is plain data
  // and both copies use ordinary typed arrays. A custom set can retain a row.
  const rollbackGeometry=new WeakSet();
@@ -200,7 +242,13 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
      mask[pixel]=1;if(first<0)first=i;end=i+3;
     }
    }
-   if(direct){if(first>=0)pixels.set(source.subarray(first,end),offset+(first-at));}
+   if(direct){
+    if(first<0)continue;
+    const dest=offset+(first-at);
+    if(end-first===3){
+     pixels[dest]=source[first];pixels[dest+1]=source[first+1];pixels[dest+2]=source[first+2];
+    }else pixels.set(source.subarray(first,end),dest);
+   }
    else if(first>=0||short||!privateRows||Object.hasOwn(pixels,'set'))pixels.set(row,offset);
    else{
     // Preserve a replaced inherited method, including its single lookup.
@@ -277,12 +325,17 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
    }
    privateWorkerCoordinates.add(snapshot);
   }
-  const r=rect(snapshot.bounds);snapshot.area=clip(m,r.left,r.top,r.right,r.bottom);if(snapshot.area)snapshot.under=read(m,snapshot.area);
+  const r=rect(snapshot.bounds);snapshot.area=clip(m,r.left,r.top,r.right,r.bottom);
+  let rowCapture;
+  if(snapshot.area){
+   if(captureRows(m,snapshot.area))rowCapture={...snapshot.area,rows:new Array(snapshot.area.height)};
+   snapshot.under=read(m,snapshot.area,undefined,rowCapture?.rows);
+  }
   const entry=poses.get(actor);
   if(entry&&exposed.has(entry)&&entry.current)exposed.add(entry.current);
   poses.set(actor,{previous:entry?.current??null,current:snapshot});observed.add(actor);
   if(away&&continuous(entry?.current,snapshot))snapshot.replica=remote.capture(actor,ballz,destination);
-  const shared=world.nextRandom;recording={actor,shared,snapshot,m,unlock:away?remote.recordLocks():null};
+  const shared=world.nextRandom;recording={actor,shared,snapshot,m,rowCapture,unlock:away?remote.recordLocks():null};
   spent+=performance.now()-drawStarted;
   world.nextRandom=()=>{const value=shared();snapshot.draws.push(value);return value;};
  }
@@ -293,8 +346,18 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
    timedActor=null;drawStarted=null;
   }
   if(recording?.actor!==actor)return;
-  const {shared,snapshot,m,unlock}=recording,after=performance.now();world.nextRandom=shared;recording=null;unlock?.();
-  if(snapshot.area)snapshot.native=read(m,snapshot.area);
+  const {shared,snapshot,m,rowCapture,unlock}=recording,after=performance.now();world.nextRandom=shared;recording=null;unlock?.();
+  if(snapshot.area){
+   const a=snapshot.area;
+   // The native draw changes the live bytes in each retained bitmap row.
+   // Diagnostics can replace the requested rectangle between these two reads.
+   if(rowCapture&&!exposed.has(snapshot)&&captureRows(m,a)&&rowCapture.left===a.left&&rowCapture.top===a.top&&
+      rowCapture.width===a.width&&rowCapture.height===a.height){
+    const stride=a.width*3,native=new Uint8Array(stride*a.height);
+    for(let y=0;y<a.height;y++)native.set(rowCapture.rows[y],y*stride);
+    snapshot.native=native;
+   }else snapshot.native=read(m,a);
+  }
   if(snapshot.replica){
    if(snapshot.native){
     const entry=poses.get(actor);
@@ -312,12 +375,16 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   spent+=performance.now()-after;
  }
  // Interpolation is valid only within one continuous animation step.
+ function continuityView(buffer,owned){
+  return owned?poseWordView(buffer,0,buffer.byteLength,true):new DataView(buffer);
+ }
  function continuous(a,b){
   if(!a||!b||a.epoch!==b.epoch||a.ballz!==b.ballz||a.count!==b.count||a.action!==b.action||a.destination!==b.destination)return false;
   if(hasExposedSnapshots&&(missingPoints(a)||missingPoints(b)))return false;
-  const frameA=new DataView(a.state.buffer).getInt32(0xa0,true),frameB=new DataView(b.state.buffer).getInt32(0xa0,true);
+  const ownA=privateLocalSnapshots.has(a)&&!exposed.has(a),ownB=privateLocalSnapshots.has(b)&&!exposed.has(b);
+  const frameA=continuityView(a.state.buffer,ownA).getInt32(0xa0,true),frameB=continuityView(b.state.buffer,ownB).getInt32(0xa0,true);
   if(Math.abs(frameB-frameA)>1)return false;
-  const ra=new Int16Array(a.frame.buffer,0x144,a.count),rb=new Int16Array(b.frame.buffer,0x144,b.count),pa=new DataView(a.points.buffer),pb=new DataView(b.points.buffer);
+  const ra=new Int16Array(a.frame.buffer,0x144,a.count),rb=new Int16Array(b.frame.buffer,0x144,b.count),pa=continuityView(a.points.buffer,ownA),pb=continuityView(b.points.buffer,ownB);
   for(let i=0;i<a.count;i++){
    if((ra[i]>0)!==(rb[i]>0))return false;
    if(Math.abs(pa.getInt16(i*10,true)-pb.getInt16(i*10,true))>MAX_STEP||Math.abs(pa.getInt16(i*10+2,true)-pb.getInt16(i*10+2,true))>MAX_STEP)return false;
@@ -356,9 +423,29 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   const reuse=canLend&&spare?.length===ballzBytes.length;
   const ballzSaved=reuse?spare:ballzBytes.slice();
   if(reuse)nativeSet.call(ballzSaved,ballzBytes);
-  const surfaceBytes=heap.bytes(b.destination),surfaceSaved=surfaceBytes.slice();
-  const textures=b.texturesBefore.map(([bytes])=>[bytes,bytes.slice()]);
-  const random=new NativeRandom(0x5eed1234),sharedRandom=world.nextRandom,sharedCartesian=Object.getOwnPropertyDescriptor(world,'getNativeBallzDrawingCartesian');
+  const surfaceBytes=heap.bytes(b.destination),surfaceLoan=spareSurface;spareSurface=undefined;
+  const lendSurface=capturing&&ordinarySlice(surfaceBytes)&&!Object.hasOwn(surfaceBytes,'length')&&
+   !Object.hasOwn(surfaceBytes,'buffer')&&surfaceBytes.buffer instanceof ArrayBuffer&&
+   !surfaceBytes.buffer.resizable&&surfaceBytes.length===0xac;
+  const surfaceSaved=lendSurface&&surfaceLoan?surfaceLoan:surfaceBytes.slice();
+  if(lendSurface&&surfaceLoan)nativeSet.call(surfaceSaved,surfaceBytes);
+  // The two phases of a private snapshot roll back the same texture owners.
+  // Remove the loan before any draw or callback can render another pose.
+  const texturePool=spareTextures,oldTextures=texturePool?.get(b);spareTextures=undefined;
+  let keepTextures=capturing&&privateLocalSnapshots.has(b)&&!exposed.has(b);
+  let budget=1024*1024;
+  const textures=b.texturesBefore.map(([bytes],i)=>{
+   if(keepTextures){
+    keepTextures=ordinarySlice(bytes)&&!Object.hasOwn(bytes,'length')&&!Object.hasOwn(bytes,'buffer')&&
+     bytes.buffer instanceof ArrayBuffer&&!bytes.buffer.resizable&&(budget-=bytes.length)>=0;
+    const previous=oldTextures?.[i];
+    if(keepTextures&&previous?.[0]===bytes&&previous[1].length===bytes.length){
+     nativeSet.call(previous[1],bytes);return previous;
+    }
+   }
+   return [bytes,bytes.slice()];
+  });
+  const sharedRandom=world.nextRandom,sharedCartesian=Object.getOwnPropertyDescriptor(world,'getNativeBallzDrawingCartesian');
   const outer=clip(m,area.left-MARGIN,area.top-MARGIN,area.left+area.width+MARGIN,area.top+area.height+MARGIN);
   const pixelSpare=sparePixels;sparePixels=undefined;
   const pixelLength=outer.width*outer.height*3;
@@ -371,7 +458,9 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
    const sameArea=area.left===b.area.left&&area.top===b.area.top&&area.width===b.area.width&&area.height===b.area.height;
    const before=sameArea?b.under:read(m,area);
    rendering=true;ballzBytes.set(b.ballzBefore);surfaceBytes.set(b.surfaceBefore);for(const [bytes,before] of b.texturesBefore)bytes.set(before);
-   let replay=0;world.nextRandom=()=>replay<b.draws.length?b.draws[replay++]:random.next();world.getNativeBallzDrawingCartesian=()=>frame;
+   let replay=0,random;
+   world.nextRandom=()=>replay<b.draws.length?b.draws[replay++]:(random??=new NativeRandom(0x5eed1234)).next();
+   world.getNativeBallzDrawingCartesian=()=>frame;
    // Screen position is bounds - frame origin + point; all three interpolate.
    const bounds={};for(const k of ['field0','field4','field8','fieldc'])bounds[k]=lerp((t<1?a:b).bounds[k],b.bounds[k],t);
    localDrawing??=createNativeBallzDrawing(world);
@@ -394,13 +483,24 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
    if(returnPixels)sparePixels=pixelsSaved;
    const restore=ballzBytes.set;
    Reflect.apply(restore,ballzBytes,[ballzSaved]);
-   surfaceBytes.set(surfaceSaved);for(const [bytes,live] of textures)bytes.set(live);
+   const restoreSurface=surfaceBytes.set;
+   Reflect.apply(restoreSurface,surfaceBytes,[surfaceSaved]);
+   for(const [bytes,live] of textures){
+    const restore=bytes.set;
+    Reflect.apply(restore,bytes,[live]);
+    if(restore!==nativeSet)keepTextures=false;
+   }
    rendering=false;world.nextRandom=sharedRandom;
    if(sharedCartesian)Object.defineProperty(world,'getNativeBallzDrawingCartesian',sharedCartesian);else delete world.getNativeBallzDrawingCartesian;
    if(canLend&&restore===nativeSet&&capturing&&saveEpoch===epoch)spareBallz=ballzSaved;
+   if(lendSurface&&restoreSurface===nativeSet&&capturing&&saveEpoch===epoch)spareSurface=surfaceSaved;
+   if(keepTextures&&textures.length&&capturing&&saveEpoch===epoch&&!exposed.has(b)){
+    spareTextures=oldTextures?texturePool:new WeakMap();
+    spareTextures.set(b,textures);
+   }
   }
  }
- function setCapturing(on){on=Boolean(on);if(on&&!capturing)epoch++;if(!on){spareBallz=undefined;sparePixels=undefined;}capturing=on;}
+ function setCapturing(on){on=Boolean(on);if(on&&!capturing)epoch++;if(!on){spareBallz=undefined;spareSurface=undefined;sparePixels=undefined;spareTextures=undefined;}capturing=on;}
  // Pets drawn since the previous call, in first-observation order.
  function drawnActors(){const list=[...observed];observed.clear();return list;}
  // Whether a destination surface draws into the given bitmap handle.

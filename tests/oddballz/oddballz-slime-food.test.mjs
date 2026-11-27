@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {createOddballzPointer,createOddballzShell,sampleOddballzShell} from '../../web/oddballz/input.js';
-import {createOddballzSprite,setOddballzSpriteRect} from '../../web/oddballz/egg.js';
+import {createOddballzFilmstripPlayer,createOddballzSprite,setOddballzSpriteRect} from '../../web/oddballz/egg.js';
 import {createOddballzSlimeFood} from '../../web/oddballz/physical-owner.js';
 import {pointOddballzPhysicalToy} from '../../web/oddballz/grub-jar.js';
 import {tickOddballzSlimeFood} from '../../web/oddballz/slime-food.js';
@@ -28,6 +28,26 @@ function fixture(){
  function step(){sampleOddballzShell(w.shell,pointer);pointOddballzPhysicalToy(tube,w);tickOddballzSlimeFood(tube,w);}
  return {w,pointer,tube,log,step,frame:()=>frames[tube.player.current]?.name};
 }
+
+test('a gentle Liqui-Food drop rewards the creature whose feeding area reaches the tube',()=>{
+ const stage={width:640,height:480},shell=createOddballzShell(stage),pointer=createOddballzPointer();
+ const creature=y=>{
+  const cat=createOddballzSprite(8),events=[];
+  setOddballzSpriteRect(cat,{left:195,top:y-5,right:205,bottom:y+5},stage);
+  Object.assign(cat,{sm:{state:5},field9737:1,field9739:1,field973b:1,field973d:1,
+   sliders:Array.from({length:12},()=>({value:50,center:50,add(amount){this.value+=amount;}}))});
+  return {cat,events,event:id=>events.push(id)};
+ };
+ const nearer=creature(185),recipient=creature(260),shelf=createOddballzSprite(1);
+ const w={stage,shell,held:1,units:[nearer,recipient],resolveSprite:()=>shelf,cursor(){},random:{next:()=>0}};
+ const tube=createOddballzSprite(24),frames=['PlayLoopA','DroppedA'].map(name=>({name,flags:4,left:0,top:0,right:10,bottom:10}));
+ Object.assign(tube,{held:1,field7f73:100,player:createOddballzFilmstripPlayer({frames}),sound:{requestDefaults:{},admit(){}}});
+ setOddballzSpriteRect(tube,{left:195,top:195,right:205,bottom:205},stage);
+ pointer.moveTo(200,200);pointer.leftDown();sampleOddballzShell(shell,pointer);
+ pointer.leftUp();sampleOddballzShell(shell,pointer);pointOddballzPhysicalToy(tube,w);tickOddballzSlimeFood(tube,w);
+ assert.deepEqual(nearer.events,[48]);assert.deepEqual(recipient.events,[49]);
+ assert.equal(nearer.cat.sliders[11].value,50);assert.equal(recipient.cat.sliders[11].value,65);
+});
 
 test('stock Slime tube leaves its shelf, follows the pointer, and publishes the gentle Cat drop and floor pickup',stock,()=>{
  const {w,pointer,tube,log,step,frame}=fixture();

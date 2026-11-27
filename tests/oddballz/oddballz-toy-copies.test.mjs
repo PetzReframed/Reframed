@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import {ODDBALLZ_TOY_TYPES,ODDBALLZ_TOY_WAIT,ODDBALLZ_TOYS_MOST,oddballzAttachedSprite,oddballzHolds,oddballzToyFor,oddballzToyOf,
  oddballzToysLike} from '../../web/oddballz/toy-copies.js';
 import {createOddballzUnitLookup,oddballzCreatureFor,oddballzOfType} from '../../web/oddballz/units.js';
+import {attachOddballzCatTarget,detachOddballzCatTarget} from '../../web/oddballz/cat-attachment.js';
 import {createOddballzWorld} from '../../web/oddballz/world.js';
 import {ODDBALLZ_UPDATE_MS} from '../../web/oddballz/creature.js';
 import {sweepEggPresent,sweepTreePresent} from './oddballz-response-sweep-fixture.mjs';
@@ -117,6 +118,30 @@ test('among copies a creature\'s toy is the one it holds, then the one it has in
   near.holder=b;far.holder=limbo;third.holder=shelf;assert.equal(oddballzToyFor(a,made,units),far);
   far.holder=b;assert.equal(oddballzToyFor(a,made,units),third);
   third.holder=b;assert.equal(oddballzToyFor(a,made,units),near);
+ }
+});
+
+test('a creature picks a free copy while another rides, feeds or licks, and can take the first after release',()=>{
+ for(const [type,activity] of [[17,'ridingToy'],[21,'ridingToy'],[24,'feedingTube'],[25,'lickingLocopop']]){
+  const near=toy(type,1,0),far=toy(type,80,0,{copy:1}),made=[near];
+  const first=creature(0,0),second=creature(2,0,{attachmentBounds:{},sm:{state:0}});
+  const {world,units}=room(new Map([[type,made]]),[first,second]);
+  const w={...world,cat:second,resolveSprite:createOddballzUnitLookup(world,units[1])};
+  first[activity]=near;
+  attachOddballzCatTarget(w,type,7);
+  assert.equal(second.attachedType,0,'one occupied toy, type '+type);
+  made.push(far);world.copiedToys=w.copiedToys=1;
+  // Both can approach the first. Once it is in use the other creature must choose the free copy.
+  first[activity]=null;
+  assert.equal(w.resolveSprite(type),near);
+  first[activity]=near;
+  attachOddballzCatTarget(w,type,7);
+  assert.equal(second.attachedSprite,far);
+  assert.equal(first[activity],near);
+  detachOddballzCatTarget(w);far.holder={type:1};
+  first[activity]=null;
+  attachOddballzCatTarget(w,type,7);
+  assert.equal(second.attachedSprite,near);
  }
 });
 

@@ -91,13 +91,14 @@ const absent=error=>error instanceof LocalFileError&&error.code==='store'&&(erro
 // asking: a browser that has no database of it (a player without songs of their own) has an empty Songs folder, and
 // only Add Song makes one.
 export function oddballzLocalFilesWindowStore(open){
+ let resourcePath='';
  async function use(work,none){
   let store=null;
   try{store=await open({create:false});}catch(error){if(absent(error))return none();throw error;}
-  try{return await work(store);}finally{try{store.close();}catch{}}
+  try{const result=await work(store);resourcePath=store.path??resourcePath;return result;}finally{try{store.close();}catch{}}
  }
  const gone=()=>{throw new LocalFileError('missing');};
- return{list:()=>use(store=>store.list(),()=>[]),read:key=>use(store=>store.read(key),()=>null),
+ return{get path(){return resourcePath;},list:()=>use(store=>store.list(),()=>[]),read:key=>use(store=>store.read(key),()=>null),
   rename:request=>use(store=>store.rename(request),gone),remove:key=>use(store=>store.remove(key),gone),close(){}};
 }
 // open: as above. download({name, bytes}): gives the player a file, or null. win: the page's window (the guard of a
@@ -353,7 +354,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
   }
   function usage(){
    const songs=p.rows.filter(row=>row.folder===SONGS),stock=tunes()?.songs.filter(song=>tunes().stock(song.filename)).length??0;
-   return t('oddballz.localFiles.usage',{files:t('localFiles.count',{count:songs.length}),size:megabytes(songs.reduce((sum,row)=>sum+row.size,0)),limit:popBoxImportBytes/MiB,songs:Math.max(0,popBoxCapacity-stock)});
+   return t(globalThis.__REFRAMED_DESKTOP__===true?'oddballz.localFiles.desktopUsage':'oddballz.localFiles.usage',{files:t('localFiles.count',{count:songs.length}),size:megabytes(songs.reduce((sum,row)=>sum+row.size,0)),limit:popBoxImportBytes/MiB,songs:Math.max(0,popBoxCapacity-stock)})+(p.store?.path?' '+t('localFiles.desktopPath',{path:p.store.path}):'');
   }
   return{entries,texts,check,keyRefused,addFile,keep,rename,remove,read,usage,
    refresh:async()=>{p.rows=await p.store.list();},
@@ -376,7 +377,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
  // The window's toolbar is made before its session is asked for: the button made here is the one the session binds.
  let copyButton=null;
  const panel=createLocalFilesWindow({container,tool:toolbarDoc=>copyButton=classicPushButton(toolbarDoc,t('oddballz.localFiles.action.copy')),folders:ODDBALLZ_LOCAL_FILE_FOLDERS,bounds:{fileBytes:LOCAL_FILE_LIMITS.fileBytes,nameLength:NAME_LENGTH},
-  openStore:async()=>oddballzLocalFilesWindowStore(open),download,reload:false,refusal:oddballzLocalFilesRefusal,session,introKey:'oddballz.localFiles.intro',i18n:{t,list},onError});
+  openStore:async()=>oddballzLocalFilesWindowStore(open),download,reload:false,refusal:oddballzLocalFilesRefusal,session,introKey:globalThis.__REFRAMED_DESKTOP_RESOURCES__===true?'localFiles.desktopIntro':'oddballz.localFiles.intro',i18n:{t,list},onError});
  control.addEventListener('click',()=>{if(!panel.isOpen)void panel.open();});
  signal?.addEventListener('abort',()=>panel.close());
  control.hidden=false;

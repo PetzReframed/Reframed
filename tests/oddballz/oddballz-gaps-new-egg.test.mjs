@@ -3,7 +3,10 @@
 // ("Num Times Run", profile integer 138). A page double and a made-up world; no game files, browser or server.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bindOddballzNewEggs} from '../../web/oddballz/app.js';
+import {bindOddballzCreatureProfiles,bindOddballzNewEggs} from '../../web/oddballz/app.js';
+import {authoredPlaypenBundle,openAuthoredBundle} from './oddballz-authored-playpen-bundle.mjs';
+import {loadOddballzPlaypen,loadOddballzHatching} from '../../web/oddballz/bundle.js';
+import {createOddballzPlaypen} from '../../web/oddballz/playpen.js';
 import {openOddballzStorage} from '../../web/oddballz/storage.js';
 import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
 import {ODDBALLZ_DIALOG_PLANS} from '../../web/oddballz/classic-dialogs.js';
@@ -74,6 +77,35 @@ test('the run count is kept with the other program options',async()=>{
  await storage.writeToyOptions(new Map([[138,4]]));
  assert.equal((await storage.readCreatureProfiles()).toyOptions.get(138),4);
  storage.close();
+});
+
+test('a newly installed unvoiced egg is announced once on a returning compact visit',async()=>{
+ const {indexedDB}=memoryOrigin(),openStorage=()=>openOddballzStorage({indexedDB});
+ const saved=await openStorage();
+ await saved.writeToyOptions(new Map([[138,1]]));
+ await saved.writeCreatureProfile({newEggSlots:[{tray:1,slot:0}]});
+ saved.close();
+ const bundle=await openAuthoredBundle(authoredPlaypenBundle({secondEgg:true}));
+ async function visit(first){
+  const scene=await loadOddballzPlaypen(bundle);
+  Object.assign(scene,await loadOddballzHatching(bundle,scene,1));
+  const close=await bindOddballzCreatureProfiles(scene,{openStorage,onFailure:assert.fail});
+  try{
+   const game=createOddballzPlaypen(scene,{width:375,height:300}),{doc,nodes}=page();
+   const show=bindOddballzNewEggs(doc,game.world);
+   assert.equal(game.world.crate.trayVoicesAvailable,false);
+   game.update();assert.equal(show(),false);
+   game.update();assert.equal(show(),first);
+   if(first){
+    assert.equal(nodes.get('new-egg-breed').textContent,'Birch');
+    nodes.get('new-egg-ok').click();assert.equal(show(),false);
+   }
+   await settle();
+  }finally{close();}
+ }
+ await visit(true);await visit(false);
+ const reopened=await openStorage();
+ try{assert.equal((await reopened.readCreatureProfiles()).integers.get('1/1/137'),0);}finally{reopened.close();}
 });
 
 test('the plan gives every control of template 615 a page element',()=>{

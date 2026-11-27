@@ -4,11 +4,19 @@ import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind,nativeFami
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 test('original Pillow pair, Post and Brush construct real ToySprite owners and distinct canonical module tables',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},api=createNativeFamilyRoomToyConstruction(world);let previous;
- for(const index of [2,3,4,5]){
-  const module={container:inventory[index].container,sha256:inventory[index].sha256},actor=api.construct(world.allocateNativePetConstruction(0x3c74),module),s=actor.execution,t=nativeFamilyRoomToyTables(module);
+ for(const name of ['White Pillow','Wool Scratching Post','Blue Pillow','Blue Dog Brush','Wood Cat Brush']){
+  const module=inventory.find(row=>row.container===`Toyz/${name}.toy`);
+  const actor=api.construct(world.allocateNativePetConstruction(0x3c74),module),s=actor.execution,t=nativeFamilyRoomToyTables(module);
   assert.equal(s.field0,t.root);assert.equal(s.field3430.field0,t.host);assert.equal(s.field364c.field0,t.member);assert.equal(s.field3c68.field0,t.head);assert.equal(s.field3c68.field4,s.field3c68);assert.equal(s.field3c68.field8,s.field3c68);assert.equal(s.field3c60,null);
   assert.equal(s.field3c64|0,0xa5a5a5a5|0);assert.equal(s.flag365d,1);assert.equal(heap.bytes(s.field3ba0).length,128);
-  if(index===3)assert.equal(s.field366c,5);if(index===5)for(const n of [0x365c,0x365e,0x3660])assert.equal(s[`flag${n.toString(16)}`],1);
+  if(name==='Wool Scratching Post')assert.equal(s.field366c,5);
+  if(name.endsWith('Brush')){
+   assert.equal(nativeFamilyRoomToyKind(t.root),'brush');
+   for(const [table,rva] of [[t.root,0x249c],[t.host,0x2468],[t.member,0x2458],[t.head,0x2448]]){
+    assert.equal(table.module,module);assert.equal(table.rva,rva);
+   }
+   for(const n of [0x365c,0x365e,0x3660])assert.equal(s[`flag${n.toString(16)}`],1);
+  }
   assert.equal(nativeFamilyRoomToyKind({...t.root}),null);assert.notEqual(t.root,previous);previous=t.root;
  }
 });

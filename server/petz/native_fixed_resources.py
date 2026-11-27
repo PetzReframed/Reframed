@@ -1,6 +1,7 @@
 """Encode an exact data-resource inventory without transporting executable code."""
 from hashlib import sha256
 from base64 import b64encode
+from collections import defaultdict
 from server.petz.assets import AssetError, AssetStore
 from server.petz.legacy_filmstrip import legacy_filmstrip_sprite
 from server.petz.ballz_version_conversion import CONVERSION as BALLZ_CONVERSION, ballz_version15
@@ -19,12 +20,20 @@ def native_fixed_resource_packet(assets: AssetStore, inventory: list, scope: str
         pe = assets.pe(path)
         if len(pe.data) != expected['size'] or sha256(pe.data).hexdigest() != expected['sha256']:
             raise AssetError(f'{label} resource module identity mismatch')
+        records = defaultdict(list)
+        for resource in pe.resources:
+            records[resource.kind, resource.name, resource.language].append(resource)
+        pins = defaultdict(list)
+        if any('conversion' in row for row in expected['resources']):
+            for row in expected['resources']:
+                pins[row['type'], row['name'], row['language']].append(row)
         resources = []
         for row in expected['resources']:
+            key = (row['type'], row['name'], row['language'])
             if row.get('conversion') == BALLZ_CONVERSION:
                 # Replaces its source row (same type and name), so no raw copy is retained.
-                same = [r for r in expected['resources'] if (r['type'], r['name'], r['language']) == (row['type'], row['name'], row['language'])]
-                matches = [r for r in pe.resources if (r.kind, r.name, r.language) == (row['type'], row['name'], row['language'])]
+                same = pins[key]
+                matches = records[key]
                 if row['type'] not in ('BHD', 'BDT') or len(same) != 1 or len(matches) != 1 or matches[0].offset != row['offset']:
                     raise AssetError(f'{label} Ballz conversion requires its single source resource')
                 data = ballz_version15(row['type'], pe.data[matches[0].offset:matches[0].offset + matches[0].size])
@@ -36,10 +45,9 @@ def native_fixed_resource_packet(assets: AssetStore, inventory: list, scope: str
                     raise AssetError(f'{label} unsupported resource conversion')
                 inputs = []
                 for kind in ('FLH', 'FLM'):
-                    originals = [r for r in expected['resources'] if
-                                 (r['type'], r['name'], r['language']) == (kind, row['name'], row['language'])]
-                    matches = [r for r in pe.resources if
-                               (r.kind, r.name, r.language) == (kind, row['name'], row['language'])]
+                    source_key = (kind, row['name'], row['language'])
+                    originals = pins[source_key]
+                    matches = records[source_key]
                     if len(originals) != 1 or len(matches) != 1 or 'conversion' in originals[0]:
                         raise AssetError(f'{label} conversion requires retained FLH/FLM inventory')
                     original = _encoded_resource(pe, matches[0], max_resource_bytes=max_resource_bytes)
@@ -57,7 +65,7 @@ def native_fixed_resource_packet(assets: AssetStore, inventory: list, scope: str
                            'offset': row['offset'], 'size': len(data), 'sha256': sha256(data).hexdigest(),
                            'conversion': row['conversion'], 'encoded': b64encode(data).decode('ascii')}
             else:
-                matches = [r for r in pe.resources if (r.kind, r.name, r.language) == (row['type'], row['name'], row['language'])]
+                matches = records[key]
                 if len(matches) != 1:
                     raise AssetError(f'{label} resource inventory mismatch')
                 encoded = _encoded_resource(pe, matches[0], max_resource_bytes=max_resource_bytes)

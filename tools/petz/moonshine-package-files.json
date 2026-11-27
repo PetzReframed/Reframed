@@ -1,0 +1,102 @@
+{
+  "index.js": [
+    1733,
+    "02ac8a34d1d9cf84cf8d9ed49fa3ed832610495c5aef5fd751b250681e8e62ea"
+  ],
+  "agent-flow.js": [
+    25486,
+    "8435b476ef927c5422a20632b1b75b8ed83a896e6bb13af9b85ed5e4d3fadd24"
+  ],
+  "asset-downloader.js": [
+    7398,
+    "1887c3895d4d05aefacd9c7d0ca638c3b209c30de537fe65cd56595ff732d42e"
+  ],
+  "embedding-model.js": [
+    5457,
+    "17c60df8bc6efc52765221f71e67e9cf1892f5671d3e1fc3afbf5f9fff122f15"
+  ],
+  "enums.js": [
+    2058,
+    "149edff4d610640fc268a18ae0d207b443a5e5d841045e555b39788f9db802ed"
+  ],
+  "errors.js": [
+    4712,
+    "1f3abb56d6d28213adbb3f45e2c59eafecb48302d1e1a95164cdcb10c03576e0"
+  ],
+  "events.js": [
+    2105,
+    "2dd5076fcc75d27d531df3de86e3fe4829e98cb39a9e9214b252ac7b10923faa"
+  ],
+  "grapheme-to-phonemizer.js": [
+    2095,
+    "076f14e7d9d660eea1c44cd5d22eff36875cbe7db51705d3a4970ab4c1d8b1fe"
+  ],
+  "intent-recognizer.js": [
+    3733,
+    "a0893eecbab1396e52c0364790fe515cf0e268c2c16b0a69f6529ab9066df74e"
+  ],
+  "mic-transcriber.js": [
+    13397,
+    "cef76a39506424dc413e42be47f9a608fde376e2d086d68fc112518418e47d1f"
+  ],
+  "microphone-transcriber.js": [
+    5859,
+    "487cf6c24370b44ae89382f4eb6ef6836c883bab0abb414e351088452b638e14"
+  ],
+  "module.js": [
+    4053,
+    "76ac4333a21258c9d80cf27a0d7804865e8fe56314fd31baf20cf286d77d3534"
+  ],
+  "stream.js": [
+    6681,
+    "443a90c0fa92f4a75d85015f9c109ab48f4201b7546bccae0749111a885fd21b"
+  ],
+  "stt-worker-host.js": [
+    7826,
+    "4d44cc4c9a7a6f349e1b47955147b990cb1faf31e60bd8bf044a2222a056cef5"
+  ],
+  "stt-worker-protocol.js": [
+    352,
+    "a321cf5a6cb323df23de1fcd2934239c95b6229943eba04f5486099db4a5b4be"
+  ],
+  "stt-worker.js": [
+    7573,
+    "5a702ebd1bba145487a284daa7aa72ab5de3978e6a528b654f0f8065b4af1233"
+  ],
+  "text-to-speech.js": [
+    32049,
+    "7235b7cafae9cc31988a8a6d06a6ed753b147bd363035c5aac8e8361c3d3cbad"
+  ],
+  "transcriber.js": [
+    10646,
+    "7d18f6123a3a69a10a687c86662b3aa93748a27c95b26dc2f562ea34fe3f30d0"
+  ],
+  "tts-worker-host.js": [
+    4440,
+    "9be81a3edc1b17a480fd35a1b043507fd293299f487f51285e194f57b08d5d0b"
+  ],
+  "tts-worker-protocol.js": [
+    343,
+    "e6a83c0945e5c9c0d16725d60e4d0b15d72cee553798c5f055652bd9f94c5122"
+  ],
+  "tts-worker.js": [
+    2669,
+    "f657d9468e59dc51ba7c2188082d7075b4cb2f7e2c522629693c7c413306c182"
+  ],
+  "types.js": [
+    2373,
+    "7fb0bd0c6e9168b3f8b637e9267d799a570c2fb333a7fbdd69c0b067da7e2b85"
+  ],
+  "voice-clone.js": [
+    8568,
+    "0dda9172452407fa7de9ff5bdfbe5b23b08b4566fb266f1d883505f48c49010f"
+  ],
+  "moonshine.mjs": [
+    156457,
+    "a4b40a7cf7a810e3cdbe8c12f3dd47598900566117b824da690585deb79c59e2"
+  ],
+  "moonshine.wasm": [
+    13155937,
+    "d0e783f661f8be68f7af48d859d3bbc7a6381a980b35b4128fc36344218a6682"
+  ]
+}

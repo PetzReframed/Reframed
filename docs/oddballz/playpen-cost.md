@@ -138,6 +138,8 @@ Candidates not built:
   program does at `1030:427a`) and long stretches inside the resting state's watching step; they are not explained
   further yet.
 
+For an aligned stage, the presentation comparison bounds the display-history copy by the first and last changed four-byte words and checks the final zero to three trailing indices. At 1280 × 757 an identical frame avoids a 968,960-byte write. A single changed index inside a whole word copies four bytes. An index change still advances history when both indices share a colour. The indexed-frame fixtures compare pixel output and verify the copy size and destination. Hosted frame-time measurements remain open.
+
 Drawing only what changed was considered and not proposed: every owner's drawing has effects the next update reads
 (whisker strokes draw from the game's random numbers, a body's ball order and shades carry over, the eyelid keeps its
 angle, the Shelf's layout is published), so every drawing must run.

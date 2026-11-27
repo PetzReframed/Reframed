@@ -14,6 +14,7 @@ import {browserFramePhaseRate} from '../shared/browser-game-speed.js';
 import {createBrowserBallzPoseFrames,ballzPoseStepArea} from './browser-ballz-pose-frames.js';
 import {createBrowserBallzPoseSource} from './browser-ballz-pose-source.js';
 const emptyPosePlan=Object.freeze([]);
+const nativeRandomWord=value=>Number.isInteger(value)&&value>=0&&value<=32767&&!Object.is(value,-0);
 export {carryBrowserFrameOverlays} from './browser-frame-overlays.js';
 
 export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPose=()=>{},transferLocalPoses=false,poseWorker=null,interpolation='pose',now=()=>performance.now(),publishOnBind=true,clipMotionToBitmap=false}){
@@ -83,7 +84,8 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
      activeSource.settle(part);
      const job={k:'job',...part,phases,
       b:{frame:current.frame,points:current.points,bounds:current.bounds,count:current.count,
-       state:current.state,draws:Float64Array.from(current.draws)},
+       state:current.state,draws:reusableCoordinates?.(current)&&privateActor&&current.draws.every(nativeRandomWord)
+        ?Uint16Array.from(current.draws):Float64Array.from(current.draws)},
       verify:part.verify?{area:{...current.area},under:current.under,native:current.native}:null,
      };
      // What the replica learns with this job (a new pet's copies, a texture's block) is paid once.

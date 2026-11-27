@@ -42,6 +42,14 @@ function closeFixture(ownsPresenter,{cleanupError=null,poseCapture=false,motionC
  const api=new Function(...Object.keys(dependencies),"let state='initialized',closingOperation=null,closingRequest=null;"+closeBody+';return{closeReady,state:()=>state};')(...Object.values(dependencies));
  return{...api,events,captured,motion,world:dependencies.world,setConfirmed:value=>{confirmed=value;},get unsubscribed(){return unsubscribed;},get disposed(){return disposed;}};
 }
+test('normal Close waits for final portrait storage before worker teardown',async()=>{
+ const f=closeFixture(true);f.setConfirmed(true);
+ let started,finish;const waiting=new Promise(resolve=>started=resolve),pending=new Promise(resolve=>finish=resolve);
+ f.world.flushPetPortraitCoverage=()=>{started();return pending;};
+ const closing=f.closeReady();await waiting;
+ assert.ok(f.events.includes('committed'));assert.equal(f.disposed,0);
+ finish();assert.equal(await closing,true);assert.equal(f.disposed,1);
+});
 for(const owned of[true,false])test(`confirmed native Close releases frame-rate subscription and ${owned?'owned':'borrowed'} presenter correctly`,async()=>{
  const f=closeFixture(owned);
  assert.equal(await f.closeReady(),false);assert.equal(f.state(),'initialized');assert.equal(f.unsubscribed,0);assert.equal(f.disposed,0);assert.deepEqual(f.events,[]);

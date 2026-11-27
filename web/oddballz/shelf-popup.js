@@ -6,7 +6,9 @@ import {oddballzShelfSlotRect} from './shelf-contents.js';
 const slotStrings=[9300,9301,9302,9303,9304,9305,9306,9307,9308,9309,9310,9312,9313];
 const buttonStrings=[9401,9402,9403,9405,9406,9407,9408,9410,9412,9413,9415,9416,9417];
 function popupLabel(w){
- const {shelf,shell,crate}=w,{slots,buttons,funnel}=shelf.contents,strings=w.shelfPopup.strings;
+ const {shelf,shell,crate}=w,layout=shelf.contents??shelf.paintedTray,strings=w.shelfPopup.strings;
+ if(!layout)return;
+ const slots=shelf.contents?layout.slots:layout.helpSlots;
  const x=shell.x[0],y=shell.y[0],hit=r=>r&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
  if(shelf.field7f73){
   for(let i=0;i<slots.length;i++){
@@ -19,7 +21,7 @@ function popupLabel(w){
  }
  const count=shelf.field7f73?(shelf.field7f77?13:10):7;
  for(let i=0;i<count;i++){
-  if(!hit(buttons[i]))continue;
+  if(!hit(shelf.contents?layout.buttons[i]:shelf.staticButtons?.entries[i]?.rect))continue;
   // 1150:48c2 reads Shell +2b8; the port's full screen is the browser's (shell.fullScreen: shelf-contents.js).
   if(i===2)return strings.get(shell.fullScreen?9404:9403);
   if(i===6)return strings.get(shelf.field7f73?9408:9409);
@@ -27,7 +29,7 @@ function popupLabel(w){
   if((i===12&&w.retail)||((i===10||i===11)&&!w.retail))return;
   return strings.get(buttonStrings[i]);
  }
- if(count===13&&hit(funnel))return strings.get(9418);
+ if(count===13&&hit(layout.funnel))return strings.get(9418);
 }
 
 export function createOddballzShelfPopup(strings,resources,context){

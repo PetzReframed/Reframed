@@ -27,6 +27,7 @@ def make_image(root, revision='first', mutate=None, raw_manifest=None, oddballz=
     if oddballz:
         entries.update(oddballzApp='oddballz-app.js', oddballzStyle='oddballz-style.css')
     bodies = {name: (revision + ':' + name).encode() for name in entries.values()}
+    bodies['browser-rehome-network-worker.js'] = b'/* authored Rehome network worker */'
     bodies['module.js.map'] = b'{"version":3}'
     bodies['library.LICENSE'] = b'synthetic license'
     rows = [{'path': name, 'size': len(body), 'sha256': hashlib.sha256(body).hexdigest()}
@@ -114,6 +115,24 @@ class WebReleaseTests(unittest.TestCase):
             releases = WebReleases(root)
             (directory / 'app.js').write_bytes(b'x' * len(bodies['app.js']))
             with self.assertRaisesRegex(ValueError, 'changed'): releases.current.read('app.js')
+
+    def test_release_size_check_uses_the_metadata_from_the_link_check(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _, directory, _ = make_image(root)
+            release = WebReleases(root).current
+            target = directory / 'app.js'
+            original = Path.lstat
+
+            def metadata(path):
+                current = original(path)
+                if path == target:
+                    return SimpleNamespace(st_mode=current.st_mode, st_size=current.st_size + 1)
+                return current
+
+            with patch.object(Path, 'lstat', metadata), patch.object(Path, 'open', side_effect=AssertionError('opened')):
+                with self.assertRaisesRegex(ValueError, 'changed'):
+                    release.read('app.js')
 
     def test_oversized_payload_rejected_before_unbounded_read(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -205,6 +224,8 @@ class ReleaseHTTPTests(unittest.TestCase):
         root = Path(self.temporary.name)
         image = root / 'image'
         identifier, self.directory, self.bodies = make_image(image, 'compressible' * 1000)
+        (image / 'petz').mkdir(exist_ok=True)
+        (image / 'petz/browser-rehome-network-worker.js').write_bytes(b'/* authored source worker */')
         self.prefix = f'/releases/{identifier}/'
         self.releases = WebReleases(image)
         prepare(image, root / 'gzip', 'engine')
@@ -256,10 +277,18 @@ class ReleaseHTTPTests(unittest.TestCase):
         self.assertEqual(headers['Cache-Control'], 'no-cache')
         self.assertEqual(gzip.decompress(body), self.releases.index)
         self.assertIn((self.prefix + 'app.js').encode(), gzip.decompress(body))
-        for name in ('app.js', 'worker.js', 'voice.js', 'worklet.js'):
+        for name in ('app.js', 'worker.js', 'voice.js', 'worklet.js', 'browser-rehome-network-worker.js'):
             status, headers, _ = self.get(self.prefix + name)
             self.assertEqual(status, 200)
             self.assertEqual("'unsafe-eval'" in headers['Content-Security-Policy'], name == 'voice.js')
+            self.assertEqual("connect-src 'self' http: https:" in headers['Content-Security-Policy'], name == 'browser-rehome-network-worker.js')
+        self.assertNotIn("connect-src 'self' http: https:", self.get('/petz/')[1]['Content-Security-Policy'])
+        missing = self.get('/releases/' + '0' * 64 + '/browser-rehome-network-worker.js')
+        self.assertEqual(missing[0], 404)
+        self.assertNotIn("connect-src 'self' http: https:", missing[1]['Content-Security-Policy'])
+        status, headers, _ = self.get('/petz/browser-rehome-network-worker.js')
+        self.assertEqual(status, 200)
+        self.assertIn("connect-src 'self' http: https:", headers['Content-Security-Policy'])
 
     def test_legacy_petz_entry_routes_redirect_with_the_original_query(self):
         for alias in ('/index.html', '/petz'):

@@ -13,6 +13,7 @@ import {createNativeFamilyRoomLifecycle} from './native-family-room-lifecycle.js
 import {createNativeAdoptionAreaUpdate} from './native-adoption-area-update.js';
 import {createNativeWorldAdmission} from './native-world-admission.js';
 import {createNativeAdoptionAreaLifecycle} from './native-adoption-area-lifecycle.js';
+import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import { randomSample } from "./goal-selection.js";
 import { createNativePettingCursor } from "./native-petting-cursor.js";
@@ -127,7 +128,7 @@ export function createNativeWorldUpdate(shell, world) {
 
   function* dispatchSceneTask(receiver, slot, sprite = null) {
     object(receiver, "scene receiver");
-    if (receiver.field0 === NATIVE_WORLD_SCENE_VTABLE) yield* updateScenePhaseTask(receiver, slot);
+    if (receiver.field0 === NATIVE_WORLD_SCENE_VTABLE || (sprite===null && (receiver.field0===NATIVE_SPECIAL_AREA_TABLES.screenSaver||receiver.field0===NATIVE_SPECIAL_AREA_TABLES.transitory))) yield* updateScenePhaseTask(receiver, slot);
       else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeEditorAreaTable(receiver.field0)){if(slot===8)yield* createNativeEditorUpdate(world,updateScenePhaseTask).runTask(receiver);else yield* updateScenePhaseTask(receiver,slot);}
     else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeSceneAreaTable(receiver.field0)){if(slot===8)yield* createNativeSceneAreaVirtuals(world).runUpdateTask(receiver,updateScenePhaseTask);else if(slot===0)yield* createNativeSceneAreaVirtuals(world).runClicksTask(receiver,updateScenePhaseTask);else yield* updateScenePhaseTask(receiver,slot);}
     else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeNurseryAreaTable(receiver.field0)){if(slot===8)yield* createNativeNurseryLifecycle(world).runUpdateTask(receiver,updateScenePhaseTask);else yield* updateScenePhaseTask(receiver,slot);}

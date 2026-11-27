@@ -74,6 +74,15 @@ test('asynchronous save suspension holds posted input and materialized timers in
 });
 
 
+test('Screen Saver startup polls clicks separately from pointer movement',()=>{
+ const f=fixture(),raw=new Uint8Array(28),data=new DataView(raw.buffer);
+ for(const id of [0x111,0x200,0x202])f.host.postMessageA(f.hwnd,id,0,0);
+ for(const [min,max,id] of [[0x201,0x209,0x202],[0x200,0x200,0x200]]){
+  assert.equal(f.host.peekMessageA(raw,null,min,max,1),true);assert.equal(data.getUint32(4,true),id);
+  assert.equal(f.host.peekMessageA(raw,null,min,max,1),false);
+ }
+ assert.equal(f.platform.diagnostics().queued,1);f.platform.dispose();
+});
 test('PostQuitMessage coalesces and remains a low-priority thread request across filtered Peek',()=>{
  const f=fixture(),raw=new Uint8Array(28),d=new DataView(raw.buffer);f.host.postMessageA(f.hwnd,0x867,3,0);f.host.postQuitMessage(1);f.host.postQuitMessage(-7);
  assert.equal(f.host.peekMessageA(raw,null,0x100,0x108,0),false);f.run();assert.equal(f.received.length,1);

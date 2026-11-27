@@ -15,6 +15,15 @@ function dom(){
 const find=(f,tag,text)=>f.container.querySelectorAll(tag).find(e=>text===undefined||e.textContent===text);
 
 function bmp(){const b=new Uint8Array(78),d=new DataView(b.buffer);d.setUint16(0,0x4d42,true);d.setUint32(14,40,true);d.setInt32(18,3,true);d.setInt32(22,2,true);return {name:'literal {title}.bmp',size:b.length,arrayBuffer:async()=>b.slice().buffer};}
+test('picker reads a chosen BMP once and keeps the original bytes beside the normalized image',async()=>{
+ const f=dom();raster(f);const picker=createBrowserPicturePicker({...f,i18n:injected()});
+ const answer=picker.open({kind:'open-picture'}),file=bmp(),original=await file.arrayBuffer();let reads=0;
+ file.arrayBuffer=async()=>{reads++;return original;};
+ const input=find(f,'input');input.files=[file];input.fire('change');await settle();
+ find(f,'button','Use test').fire('click');const {picture,upload}=await answer;
+ assert.equal(reads,1);assert.equal(upload.bytes.buffer,original);assert.notEqual(picture.buffer,original);
+ assert.equal(new DataView(original).getInt32(18,true),3);assert.equal(new DataView(picture.buffer).getInt32(18,true),4);
+});
 function raster(f){let closed=0;const pixels=Uint8ClampedArray.from([255,0,0,255,0,255,0,255,0,0,255,255,0,0,255,255,255,255,255,255,0,0,0,255,255,255,0,255,255,255,0,255]);f.doc.defaultView.document=f.doc;f.doc.defaultView.createImageBitmap=async()=>({width:3,height:2,close(){closed++;}});const create=f.doc.createElement;f.doc.createElement=tag=>tag==='canvas'?{getContext:()=>({fillRect(){},drawImage(){},getImageData:()=>({data:pixels})})}:create(tag);return()=>closed;}
 const injected=()=>createBrowserI18n({messages:{'picturePicker.title':'Picture test','picturePicker.file':'BMP test ','picturePicker.choose':'Choose test','picturePicker.reading':'Reading test','picturePicker.use':'Use test','picturePicker.cancel':'Cancel test','picturePicker.sizeLimit':'Size test','picturePicker.dimensionsLimit':'Dimensions test','picturePicker.dimensionsMismatch':'Mismatch test'}});
 test('normalizer keeps two-argument API and full BMP bytes under injected catalog',async()=>{const f=dom(),closed=raster(f),a=await normalizeBrowserPicture(bmp(),f.doc.defaultView),b=await normalizeBrowserPicture(bmp(),f.doc.defaultView,injected());assert.deepEqual(a,b);assert.equal(a.length,78);assert.equal(new DataView(a.buffer).getInt32(18,true),4);assert.deepEqual([...a.slice(54)],[255,255,255,0,0,0,0,255,255,0,255,255,0,0,255,0,255,0,255,0,0,255,0,0]);assert.equal(closed(),2);});

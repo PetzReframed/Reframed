@@ -553,13 +553,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--url', required=True, help='Local HTTP image origin')
     parser.add_argument('--mode', choices=('disabled', 'enabled'), default='disabled')
-    parser.add_argument('--browser', action='store_true', help='Open the enabled image in a bundled headless browser (--browser-name)')
+    browser = parser.add_mutually_exclusive_group()
+    browser.add_argument('--browser-only', action='store_true', help='Run browser gameplay against an already verified enabled image')
+    browser.add_argument('--browser', action='store_true', help='Open the enabled image in a bundled headless browser (--browser-name)')
     parser.add_argument('--browser-name', choices=BROWSERS, default='chromium',
                         help='The bundled Playwright browser --browser opens (default: chromium)')
     parser.add_argument('--out', type=Path, help='Folder for failure.png and failure.txt of a failed --browser start')
     args = parser.parse_args()
-    if args.browser and args.mode != 'enabled':
-        parser.error('--browser requires --mode enabled')
+    if (args.browser or args.browser_only) and args.mode != 'enabled':
+        parser.error('Browser checks require --mode enabled')
     url = urlsplit(args.url)
     if url.scheme != 'http' or url.hostname not in {'localhost', '127.0.0.1', '::1'} or url.username is not None or url.path not in ('', '/') or url.query or url.fragment:
         parser.error('--url must be a local HTTP origin')
@@ -580,8 +582,9 @@ def main():
         status, headers, body = request(path, limit, {'Accept-Encoding': 'identity'})
         return status, headers.get_content_type(), body
 
-    check(args.mode, get, request)
-    if args.browser:
+    if not args.browser_only:
+        check(args.mode, get, request)
+    if args.browser or args.browser_only:
         check_browser(args.url.rstrip('/'), args.browser_name, args.out)
     print(f'Oddballz image probe passed ({args.mode})')
 

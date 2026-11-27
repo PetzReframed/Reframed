@@ -44,11 +44,12 @@ export function createNativeWorldFrameOutput(world) {
   };
   // Reuse traversal primitives with the original PetzNew allocator while
   // every other callback remains live and retains this=the owning world.
-  const adapter = new Proxy(world, { get(target, name) {
+  let adapter, scenes;
+  const traversalWorld = () => adapter ??= new Proxy(world, { get(target, name) {
     if (name === 'allocateNativePetConstruction') return allocate;
     const value = Reflect.get(target, name, target); return typeof value === 'function' ? value.bind(world) : value;
   } });
-  const scenes = createNativeSceneMembership(adapter);
+  const membership = () => scenes ??= createNativeSceneMembership(traversalWorld());
   function invoke(predicate, capturedTable, slot, ...args) {
     if (capturedTable !== NATIVE_WORLD_OUTPUT_PREDICATE) return call('invokeNativeWorldScenePredicate', predicate, capturedTable, slot, ...args);
     if (slot === 0) return createNativeReferenceLink(world).detach(predicate);
@@ -57,7 +58,7 @@ export function createNativeWorldFrameOutput(world) {
     const actor = args[0], dormancy = world.nativeWeatherDormancy;
     // Port addition (Fast weather): a weather particle's +68 (parked or falling) is its byte +1c8.
     if (dormancy !== undefined && world.isNativeSceneActorUnavailable === undefined && dormancy.particle(actor)) { if (dormancy.unavailableByte(actor)) return null; }
-    else if (nil(actor) || scenes.isActorUnavailable(actor)) return null;
+    else if (nil(actor) || membership().isActorUnavailable(actor)) return null;
     const inverse = predicate.fieldc === 2;
     const accepted = invoke(predicate, predicate.field0, 0x14, actor, 0);
     return (inverse ? !(Number(accepted) & 255) : Boolean(Number(accepted) & 255)) ? actor : null;
@@ -68,10 +69,10 @@ export function createNativeWorldFrameOutput(world) {
   function enumerate(scene, vector, predicate, flags = 0, parked = null) {
     if (!Number.isInteger(flags)) fail('enumeration flags DWORD');
     if (flags & 0x10) { flags ^= 0x10; vector.field4 = 0; }
-    if(flags===2)return createNativeSceneCandidateQuery(new Proxy(adapter,{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return invoke;return Reflect.get(o,k);}})).enumerate(scene,vector,predicate,flags);
+    if(flags===2)return createNativeSceneCandidateQuery(new Proxy(traversalWorld(),{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return invoke;return Reflect.get(o,k);}})).enumerate(scene,vector,predicate,flags);
     if (flags !== 0) fail('recovered flags0/2 enumeration');
-    if (parked !== null) return scenes.enumerateFlat(scene, vector, actor => parked(actor) ? null : invoke(predicate, predicate.field0, 0xc, actor));
-    return scenes.enumerateFlat(scene, vector, actor => invoke(predicate, predicate.field0, 0xc, actor));
+    if (parked !== null) return membership().enumerateFlat(scene, vector, actor => parked(actor) ? null : invoke(predicate, predicate.field0, 0xc, actor));
+    return membership().enumerateFlat(scene, vector, actor => invoke(predicate, predicate.field0, 0xc, actor));
   }
   function reserve(vector, capacity) {
     const previous = vector.field0; vector.field8 = capacity;

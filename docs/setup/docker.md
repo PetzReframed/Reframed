@@ -253,7 +253,7 @@ it is answered with gzip made in the server once per content, else plain
 visit over a network gets gzip. The server cannot decode brotli (Python has no
 decoder): the tool that makes each brotli file decodes it again and compares
 it with the raw file, the image build repeats that for every file of the
-supplied context with Node (`asset-brotli-check` stage), and the server checks
+supplied context in a separate Node stage. BuildKit mounts the raw and compressed files read-only for this comparison. The stage depends on the verification script and asset context, so a change limited to the game UI can reuse the result when the build cache is available. The server checks
 at startup that each file is the recorded one (size and SHA-256). Bundle files
 and the help packet are served from that startup check: a request reads the
 chosen representation and its recorded hash without hashing anything, as long

@@ -348,7 +348,14 @@ export async function openBackupArchive(file, manifestName, pattern) {
       count === 65535 || directory === 0xffffffff || directorySize === 0xffffffff) invalid("multidisk or ZIP64 is unsupported.");
   if (!count || count > limits.files + 1) invalid("entry count limit exceeded.");
   if (directory + directorySize !== tailStart + end) invalid("invalid ZIP directory bounds.");
-  const table = await bytesAt(directory, directorySize), view = new DataView(table.buffer);
+  const metadataAt = (start, length) => {
+    if (start >= tailStart && length >= 0 && start + length <= file.size) {
+      return tail.subarray(start - tailStart, start - tailStart + length);
+    }
+    return bytesAt(start, length);
+  };
+  const dataView = bytes => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const table = await metadataAt(directory, directorySize), view = dataView(table);
   const range = (offset, size, boundary) => { if (offset < 0 || size < 0 || offset + size > boundary) invalid("truncated ZIP structure."); };
   const extras = (bytes, offset, size) => {
     const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), finish = offset + size;
@@ -361,6 +368,7 @@ export async function openBackupArchive(file, manifestName, pattern) {
     }
   };
   const members = new Map(), spans = [];
+  let readManifest;
   let cursor = 0;
   for (let index = 0; index < count; index++) {
     range(cursor, 46, table.length);
@@ -377,14 +385,14 @@ export async function openBackupArchive(file, manifestName, pattern) {
     if (size > (path === manifestName ? limits.manifestBytes : limits.memberBytes) || (method === 0 && compressed !== size)) invalid("entry size limit or stored size mismatch.");
     extras(table, cursor + 46 + nameLength, extraLength);
     // The local header, read with room for a short extra field; a longer one is read again whole.
-    let head = await bytesAt(local, Math.min(30 + nameLength + 64, directory - local));
+    let head = await metadataAt(local, Math.min(30 + nameLength + 64, directory - local));
     if (head.length < 30) invalid("truncated ZIP structure.");
-    let headView = new DataView(head.buffer);
+    let headView = dataView(head);
     if (headView.getUint32(0, true) !== 0x04034b50 || headView.getUint16(4, true) > 20 || headView.getUint16(6, true) !== flags ||
         headView.getUint16(8, true) !== method || headView.getUint16(26, true) !== nameLength) invalid("local/central ZIP header mismatch.");
     const localExtra = headView.getUint16(28, true), data = local + 30 + nameLength + localExtra;
     range(local + 30, nameLength + localExtra, directory);
-    if (head.length < 30 + nameLength + localExtra) { head = await bytesAt(local, 30 + nameLength + localExtra); headView = new DataView(head.buffer); }
+    if (head.length < 30 + nameLength + localExtra) { head = await metadataAt(local, 30 + nameLength + localExtra); headView = dataView(head); }
     if (decoder.decode(head.subarray(30, 30 + nameLength)) !== path) invalid("local ZIP path mismatch.");
     extras(head, 30 + nameLength, localExtra);
     for (const [offset, expected] of [[14, crc], [18, compressed], [22, size]]) {
@@ -393,7 +401,7 @@ export async function openBackupArchive(file, manifestName, pattern) {
     range(data, compressed, directory);
     let finish = data + compressed;
     if (flags & 8) {
-      const tailBytes = await bytesAt(finish, Math.min(16, directory - finish)), d = new DataView(tailBytes.buffer);
+      const tailBytes = await metadataAt(finish, Math.min(16, directory - finish)), d = dataView(tailBytes);
       if (tailBytes.length < 12) invalid("truncated ZIP structure.");
       let at = 0;
       const unsigned = d.getUint32(0, true) === crc && d.getUint32(4, true) === compressed && d.getUint32(8, true) === size;
@@ -402,13 +410,14 @@ export async function openBackupArchive(file, manifestName, pattern) {
       finish += at + 12;
     }
     spans.push([local, finish]);
+    if (path === manifestName && data >= tailStart) {
+      const input = tail.subarray(data - tailStart, data - tailStart + compressed);
+      // Keep the public manifest bytes independent of the directory buffer.
+      readManifest = () => unpackMember(method === 0 ? input.slice() : input, method, size, crc);
+    }
     members.set(path, {
       size, method, crc,
-      async read() {
-        const input = await bytesAt(data, compressed), output = method === 0 ? input : inflateExact(input, size);
-        if (crc32(output) !== crc) invalid("ZIP CRC mismatch.");
-        return output;
-      },
+      async read() { return unpackMember(await bytesAt(data, compressed), method, size, crc); },
       blob: () => method === 0 ? file.slice(data, data + size) : null,
     });
     cursor += 46 + nameLength + extraLength + commentLength;
@@ -422,8 +431,17 @@ export async function openBackupArchive(file, manifestName, pattern) {
   }
   if (next !== directory) invalid("unreferenced ZIP data.");
   let manifest, manifestBytes;
-  try { manifestBytes = await members.get(manifestName).read(); manifest = JSON.parse(decoder.decode(manifestBytes)); }
+  try {
+    manifestBytes = readManifest ? readManifest() : await members.get(manifestName).read();
+    manifest = JSON.parse(decoder.decode(manifestBytes));
+  }
   catch (cause) { invalid(`manifest could not be read (${cause.message}).`); }
   members.delete(manifestName);
   return { manifest, manifestBytes, members };
+}
+
+function unpackMember(input, method, size, crc) {
+  const output = method === 0 ? input : inflateExact(input, size);
+  if (crc32(output) !== crc) invalid("ZIP CRC mismatch.");
+  return output;
 }

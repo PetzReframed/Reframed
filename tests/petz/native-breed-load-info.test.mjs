@@ -62,6 +62,28 @@ test('allocation failure preserves published capacity and unwinds native tempora
   assert.deepEqual(f.diagnostics.at(-1),[0x63ac58,0x640a98,0x16f,1]);assert.equal(f.error.parameter,'1072');f.dispose();
 });
 
+test('footprint LoadInfo writes three ANSI names in place around ID mapping',t=>{
+  const f=fixture(),raw=f.world.allocateNativePetConstruction(0x430);
+  const initial=f.api.construct(raw);
+  initial.field330.fill(0xa5);
+  const name='F\xffot',mapped=[];
+  f.world.mapNativeLoadInfoId=id=>{
+    mapped.push([id,text(initial.field2),text(initial.field102),initial.field330[0]]);
+    return 4002;
+  };
+  const from=t.mock.method(Uint8Array,'from');
+  const result=f.api.construct(raw,4000,name+'\0\u2603');
+  assert.equal(from.mock.callCount(),0);
+  assert.deepEqual(mapped,[[4000,name,name,0xa5]]);
+  assert.equal(result.field0,4002);
+  assert.deepEqual([...result.field330.subarray(0,6)],[70,255,111,116,0,0]);
+  for(const [invalid,error] of [['A\u2603',/ANSI bytes/],['a'.repeat(256),/bounded native copy/]]){
+    assert.throws(()=>f.api.variant(result,invalid,123,0),error);
+    assert.equal(text(result.field2),name);
+  }
+  f.world.freeNativePetConstruction(raw);f.dispose();
+});
+
 test('native copy reads each DWORD at its actual store boundary',()=>{
   const bytes=Uint8Array.from({length:16},(_,i)=>i);copyNativeLoadInfoBytes(bytes.subarray(2),bytes,12);
   assert.deepEqual([...bytes],[0,1,0,1,2,3,2,3,6,7,6,7,10,11,14,15]);

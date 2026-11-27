@@ -1477,6 +1477,18 @@ world updates precede import; the imported records are not admitted or updated.
 These cases establish composition of the rescan with the native owners, not
 sustained imported-pet behavior or authentic Petz II appearance.
 
+## Portrait foreground coverage
+
+Native headshots store the original 24-bit DIB. During a palette-only headshot draw, the browser port reserves a colour absent from the game and breed palettes on the private Ballz surface. It records which pixels the pet writes and restores untouched pixels before exporting the DIB. A pet pixel drawn in the original navy background colour therefore retains foreground coverage. The companion mask has one bit per pixel in top-down order, with the first pixel in bit zero. A 108 × 80 headshot uses 1,080 bytes. Paired headshots shift the mother's coverage and place the newborn's coverage using the same crop and alignment as their RGB images.
+
+The native DIB and its display bitmap share the mask as runtime metadata. The saved DIB contains only its original bytes. Salon garments attach through `Clothing::AddTo` at `429330`. Flat clothing changes the pet’s ball properties and paint, and added clothing extends its model. Both use the existing Ballz palette draw.
+
+A retained Gold or Silver Hoop or coloured Feather uses the Alpo filmstrip draw at `4ac7e0`. When its SPR decoder at `43a970` reaches indexed mode 1 or 4, opaque writes contribute to the same coverage mask as the pet and skipped runs leave it alone. Mode 1 treats index 253 in a literal run as ink. Mode 4 skips that index. Before a direct RGB or blended frame draws, the renderer restores the true backdrop and discards the mask. Other retained sprite classes, custom draw handlers and retained poses using a clipping-effect snapshot also fall back to native RGB. The one-bit mask describes opaque coverage only.
+
+Inspection of the installed toy modules found SPR mode 1 in all 414 non-away frames. Gold and Silver Hoop contained 58 and 59 frames respectively. Purple, Red and Blue Feather contained 97, 103 and 97 frames respectively. The authored retained-hoop headshot regression passed through the native attachment, draw and DIB export paths. The indexed mode 1 and 4 cases preserved backdrop-coloured foreground ink and transparent holes. The mode 3 case blended against the original backdrop and omitted the mask. In all three cases the exported DIB matched the ordinary capture byte for byte.
+
+An asset-free XBallz snapshot exports byte-identical offset crops with and without coverage capture. A separate check writes navy pet ink into an identically coloured backdrop and compares every final surface byte, including padding, against ordinary RGB drawing. The paired headshot check follows both masks through the paired crop, overlay, HBITMAP conversion and save callback. The native partner overlay still skips navy RGB. Its ink contributes to foreground coverage at that location while the DIB keeps the RGB originally chosen by the compositor. The original-resource paired replay stopped in the memory-limited JPEG XL fixture before pet construction, so that run supplied no evidence from a retail headshot.
+
 ## Runaway file handling
 
 `native-runaway-pet-command.js` implements `ThisPetIsStillHere`

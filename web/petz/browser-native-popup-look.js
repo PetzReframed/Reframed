@@ -86,7 +86,7 @@ function installTouchMenuStyle(doc){
 }
 
 // selected(element, index, mouse), when given, follows every highlight change (Windows sends WM_MENUSELECT then).
-export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=()=>null,selected:onSelected=null}){
+export function createBrowserNativePopupLook({doc,readBitmap=null,readPetPortraitCoverage=()=>null,pendingPetPortraitCoverage=()=>null,runawayBitmap=()=>null,selected:onSelected=null}){
  installTouchMenuStyle(doc);
  const panels=new WeakMap(),images=new Map(),sources=new WeakMap(),separators=new WeakSet();
  const image=handle=>{if(handle===null||handle===0||handle===undefined||!readBitmap)return null;if(!images.has(handle))images.set(handle,readBitmap(handle));return images.get(handle);};
@@ -185,7 +185,20 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=
    if(source.itemData&4){const sex=part(r,'sex',()=>css(box(doc.createElement('span'),0,top-1,M.cxMenuCheck+1,M.cyMenuCheck+2),{pointerEvents:'none'}));sex.dataset.menuSex=source.itemData&2?'female':'male';sex.style.background=source.itemData&2?C.female:C.male;}
    const icon=image(source.uncheckedBitmap);
    if(icon){const variant=disabled&&!selected?'emboss':selected?'and-highlight':'and-menu';bitmapPart(r,'icon','menuIcon',variant,()=>variant==='emboss'?embossed(icon):{width:icon.width,height:icon.height,data:andWith(icon,selected?C.highlight:C.menu)},0,top);}
-   const picture=image(source.checkedBitmap),left=picture?pictureLeft(W,picture.width):0;if(selected&&picture)bitmapPart(r,'picture','menuPicture',`copy:${left}`,()=>source.itemData&4?transparentPetPortrait(picture):picture,left,M.cyMenu);else hidePart(r,'picture');
+   const handle=source.checkedBitmap,picture=image(handle),left=picture?pictureLeft(W,picture.width):0;
+   if(selected&&picture){
+    bitmapPart(r,'picture','menuPicture',`copy:${left}`,()=>source.itemData&4?transparentPetPortrait(picture,readPetPortraitCoverage(handle)):picture,left,M.cyMenu);
+    const pending=(source.itemData&4)&&pendingPetPortraitCoverage(handle),canvas=r.parts.picture;
+    if(pending&&r.pendingPortraitCanvas!==canvas){
+     r.pendingPortraitCanvas=canvas;
+     pending.then(mask=>{
+      if(r.pendingPortraitCanvas===canvas)r.pendingPortraitCanvas=null;
+      if(!mask||r.parts.picture!==canvas||!state.container.contains(r.el))return;
+      const shot=transparentPetPortrait(picture,mask);
+      canvas.getContext('2d').putImageData(new ImageData(shot.data,shot.width,shot.height),0,0);
+     });
+    }
+   }else hidePart(r,'picture');
    labelAt(r,M.cxMenuCheck+3,disabled&&!selected?0:((M.cyMenu-M.textHeight)/2)|0,selected,disabled,CLASSIC_MENU_FONTS.gui);
    if(selected&&disabled)dither(r,'dither',0,W,H);else hidePart(r,'dither');
    const stamp=selected&&(source.itemData&1)?image(runawayBitmap()):null;

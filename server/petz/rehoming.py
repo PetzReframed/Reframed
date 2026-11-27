@@ -39,6 +39,7 @@ import re
 import secrets
 import threading
 import time
+from urllib.parse import urlsplit
 
 from server.petz.name_filter import load_name_filter
 from server.petz.pet_file import HEADER, PetFileError, read_pet, sanitize, shared_texts
@@ -48,7 +49,7 @@ ROOT = ENV_PATH.parent
 KEYS = ('PETZ_REHOMING_ENABLED', 'PETZ_REHOMING_DIR', 'PETZ_REHOMING_MAX_PETS', 'PETZ_REHOMING_MAX_TOTAL_BYTES',
         'PETZ_REHOMING_MAX_PET_BYTES', 'PETZ_REHOMING_UPLOADS_PER_IP_DAY', 'PETZ_REHOMING_ADOPTIONS_PER_IP_DAY',
         'PETZ_REHOMING_VISIT_SECONDS', 'PETZ_REHOMING_VISITS_PER_IP_DAY', 'PETZ_REHOMING_NAME_FILTER',
-        'PETZ_REHOMING_BLOCKED_WORDS_FILE', 'PETZ_REHOMING_ALLOWED_WORDS_FILE')
+        'PETZ_REHOMING_BLOCKED_WORDS_FILE', 'PETZ_REHOMING_ALLOWED_WORDS_FILE', 'PETZ_REHOMING_ALLOWED_ORIGINS')
 LOG = logging.getLogger('server.petz.rehoming')
 # Name check work for one pet: each distinct text costs its length plus four for every character that is not a
 # letter (those make the check slower). The largest family tree the reader accepts, with ordinary names, costs about
@@ -57,6 +58,7 @@ NAME_WORK = 16384
 # A visiting pet's claim lives CLAIM_SECONDS past its last renewal (the page renews
 # every RENEW_SECONDS) and never longer than the visit limit plus CLAIM_MARGIN,
 # which covers a game paused or held in a dialog during the visit.
+PORTRAIT_MASK_BYTES = 108 * 80 // 8
 CLAIM_SECONDS = 120
 RENEW_SECONDS = 30
 CLAIM_MARGIN = 1800
@@ -83,14 +85,32 @@ class RehomingConfig:
     name_filter: bool = True
     blocked_words: Path | None = None
     allowed_words: Path | None = None
+    allowed_origins: tuple[str, ...] = ()
 
     @property
     def max_request_bytes(self):
-        return 4 * ((self.max_pet_bytes + 2) // 3) + 256
+        return 4 * ((self.max_pet_bytes + 2) // 3) + 1440 + 256
 
 
 def load_rehoming_config(path=ENV_PATH, environ=None):
     values = load_environment_values(KEYS, path, environ)
+    origins = []
+    for item in values.get('PETZ_REHOMING_ALLOWED_ORIGINS', '').split(','):
+        item = item.strip()
+        if not item:
+            continue
+        match = re.fullmatch(r'https?://(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::[0-9]{1,5})?', item)
+        if not match:
+            raise ValueError('PETZ_REHOMING_ALLOWED_ORIGINS requires exact HTTP(S) origins')
+        parsed = urlsplit(item)
+        port = parsed.port
+        if port == 0:
+            raise ValueError('Invalid port in PETZ_REHOMING_ALLOWED_ORIGINS')
+        host = parsed.hostname
+        if ':' in host:
+            host = '[' + host + ']'
+        default_port = 443 if parsed.scheme == 'https' else 80
+        origins.append(f'{parsed.scheme}://{host}' + (f':{port}' if port and port != default_port else ''))
     enabled = values.get('PETZ_REHOMING_ENABLED', 'false').lower()
     if enabled not in ('true', 'false'):
         raise ValueError('PETZ_REHOMING_ENABLED must be true or false')
@@ -116,7 +136,7 @@ def load_rehoming_config(path=ENV_PATH, environ=None):
         integer('PETZ_REHOMING_ADOPTIONS_PER_IP_DAY', 5, 1, 100),
         integer('PETZ_REHOMING_VISIT_SECONDS', 60, 30, 1800),
         integer('PETZ_REHOMING_VISITS_PER_IP_DAY', 20, 1, 500), name_filter == 'true',
-        words('PETZ_REHOMING_BLOCKED_WORDS_FILE'), words('PETZ_REHOMING_ALLOWED_WORDS_FILE'))
+        words('PETZ_REHOMING_BLOCKED_WORDS_FILE'), words('PETZ_REHOMING_ALLOWED_WORDS_FILE'), tuple(dict.fromkeys(origins)))
 
 
 def load_breeds(web_root):
@@ -300,6 +320,24 @@ class RehomingStore:
                              'species': 'dog' if header[0x310] == 1 else 'cat'})
             return pets
 
+    def _portrait_path(self, pet_id):
+        return self.directory / 'portraits' / f'{pet_id}.mask'
+
+    def _remove_portrait(self, pet_id):
+        # The pet rename/unlink commits the listing transition. A mask can be reclaimed on the next upload.
+        try:
+            self._portrait_path(pet_id).unlink(missing_ok=True)
+        except OSError:
+            LOG.warning('Rehoming: could not remove a portrait mask')
+
+    def _portrait_field(self, pet_id):
+        try:
+            with self._portrait_path(pet_id).open('rb') as stream:
+                mask = stream.read(PORTRAIT_MASK_BYTES + 1)
+        except FileNotFoundError:
+            return {}
+        return {'portraitMask': base64.b64encode(mask).decode('ascii')} if len(mask) == PORTRAIT_MASK_BYTES else {}
+
     def preview(self, pet_id):
         """What a player may see of a listed pet before meeting it: the facts the strict reader finds in its
         stored (sanitized) file, how long it has been listed, and its picture block (marker, size, DIB) for the
@@ -313,6 +351,7 @@ class RehomingStore:
             match, entry = self._find('available', AVAILABLE, pet_id)
             if match is None or self._hidden(pet_id, entry.path):
                 raise RehomingRejected(404, 'adopted')
+            portrait = self._portrait_field(pet_id)
             since = int(entry.stat(follow_symlinks=False).st_mtime)
             with open(entry.path, 'rb') as stream:
                 data = stream.read(self.config.max_pet_bytes + 1)
@@ -320,12 +359,23 @@ class RehomingStore:
             pet = read_pet(data, self.breeds)
         except PetFileError as error:
             raise RehomingRejected(422, 'invalid') from error
-        return {'id': pet_id, 'name': pet['name'], 'breed': pet['breed'], 'species': pet['species'], 'since': since,
+        return {**portrait, 'id': pet_id, 'name': pet['name'], 'breed': pet['breed'], 'species': pet['species'], 'since': since,
                 'facts': pet['facts'], 'picture': base64.b64encode(data[pet['picture']:]).decode('ascii')}
 
     def upload(self, payload):
-        if not isinstance(payload, dict) or set(payload) != {'pet'} or not isinstance(payload['pet'], str):
+        if not isinstance(payload, dict) or set(payload) not in ({'pet'}, {'pet', 'portraitMask'}) or not isinstance(payload['pet'], str):
             raise RehomingRejected(400, 'Expected a pet file')
+        mask = b''
+        if 'portraitMask' in payload:
+            encoded = payload['portraitMask']
+            if not isinstance(encoded, str) or len(encoded) != 1440:
+                raise RehomingRejected(400, 'Invalid portrait mask')
+            try:
+                mask = base64.b64decode(encoded, validate=True)
+            except (ValueError, binascii.Error) as error:
+                raise RehomingRejected(400, 'Invalid portrait mask') from error
+            if len(mask) != PORTRAIT_MASK_BYTES:
+                raise RehomingRejected(400, 'Invalid portrait mask')
         if len(payload['pet']) > 4 * ((self.config.max_pet_bytes + 2) // 3):
             raise RehomingRejected(413, 'too-large')
         try:
@@ -356,7 +406,19 @@ class RehomingStore:
                 with os.scandir(self.directory / name) as entries:
                     pending += [entry.stat(follow_symlinks=False).st_size for entry in entries if entry.name.startswith('.pending-')]
             total = sum(entry.stat(follow_symlinks=False).st_size for _, entry in stored) + sum(pending)
-            if len(stored) + len(pending) + 1 > self.config.max_pets or total + len(clean) > self.config.max_total_bytes:
+            # Reclaim masks left by a process interrupted before publishing or after deleting its pet.
+            portraits = self.directory / 'portraits'
+            if portraits.exists():
+                listed_ids = {match[1] for match, _ in stored}
+                with os.scandir(portraits) as entries:
+                    for entry in entries:
+                        match = re.fullmatch(r'([0-9a-f]{24})\.mask', entry.name)
+                        if match and entry.is_file(follow_symlinks=False):
+                            if match[1] in listed_ids:
+                                total += entry.stat(follow_symlinks=False).st_size
+                            else:
+                                os.unlink(entry.path)
+            if len(stored) + len(pending) + 1 > self.config.max_pets or total + len(clean) + len(mask) > self.config.max_total_bytes:
                 raise RehomingRejected(507, 'full')
             # The same pet (its saved GUID) offered twice, for example from a restored backup.
             if any(self._header(entry.path)[0x320:HEADER] == clean[0x320:HEADER] for _, entry in stored):
@@ -367,9 +429,14 @@ class RehomingStore:
             try:
                 with os.fdopen(fd, 'wb') as stream:
                     stream.write(clean)
+                if mask:
+                    portraits.mkdir(mode=0o700, exist_ok=True)
+                    with self._portrait_path(pet_id).open('xb') as stream:
+                        stream.write(mask)
                 os.rename(staging, target)
             except BaseException:
                 staging.unlink(missing_ok=True)
+                self._remove_portrait(pet_id)
                 raise
         return {'id': pet_id, 'withdraw': withdraw, 'name': pet['name'], 'breed': pet['breed']}
 
@@ -390,6 +457,7 @@ class RehomingStore:
             # One rename takes the pet; a second claim no longer finds it.
             os.rename(entry.path, target)
             data = target.read_bytes()
+            portrait = self._portrait_field(pet_id)
         # Handed over as this version stores pets, also a pet stored by an earlier one: no owner name or comments,
         # "unknown" adopters, no relative's name the name check refuses. A file that cannot be read goes as it is;
         # the adopting browser refuses it.
@@ -398,7 +466,7 @@ class RehomingStore:
         except PetFileError:
             pass
         self._allowance('visit', address, True)
-        return {'claim': token, 'renew': RENEW_SECONDS, 'visitSeconds': self.config.visit_seconds,
+        return {**portrait, 'claim': token, 'renew': RENEW_SECONDS, 'visitSeconds': self.config.visit_seconds,
                 'pet': base64.b64encode(data).decode('ascii')}
 
     def _token(self, payload, key):
@@ -430,6 +498,7 @@ class RehomingStore:
         with self._locked():
             match, entry = self._held(pet_id, claim)
             os.unlink(entry.path)
+            self._remove_portrait(pet_id)
         self._allowance('adoption', address, True)
         return {'adopted': True}
 
@@ -451,4 +520,5 @@ class RehomingStore:
             if match is None or not secrets.compare_digest(match[2], withdraw):
                 raise RehomingRejected(409, 'adopted')
             os.unlink(entry.path)
+            self._remove_portrait(pet_id)
         return {'withdrawn': True}

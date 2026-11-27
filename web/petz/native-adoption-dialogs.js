@@ -143,7 +143,7 @@ export function createNativeAdoptionDialogs(world){
  function pledgePaint(h){
   return automatic(64,ps=>{const dc=call('beginPaint',h,ps);
   if(!nil(world.global6590f4))gdi().drawBitmap(world.global6590f4,h,dc,0x4b5,0,0);
-  if(!nil(world.global659538))gdi().drawBitmap(world.global659538,h,dc,0x465,0,0);
+  if(!nil(world.global659538))gdi().drawBitmap(world.global659538,h,dc,0x465,0,0,'over');
   for(const id of PLEDGE_LINES)gdi().drawText(global('global659534').field4,dlgText(h,id,0x200),h,dc,id,0,1);
   for(const id of PLEDGE_TAIL)gdi().drawText(world.global658f94,dlgText(h,id,0x200),h,dc,id,1,1);
   call('endPaint',h,ps);return 1;});

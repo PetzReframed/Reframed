@@ -13,9 +13,7 @@ the Back Yard, Snow Scene and Adoption Center hold 320 (256 rain `5bcc40`, 64
 snow `5bcf94`), the Beach and South Seas 256 rain. Almost all of a visit they
 are idle (`+3c74` and `+3c75` clear) and change nothing, yet every per-sprite
 pass of every update runs them. A port deviation
-removes that cost, with a switch back to the exact original path: General
-Options > Weather > **Fast weather**, on by default, kept under
-`petz-port.weather-fast`, UI key `menu.options.general_options.weather_fast`.
+removes that cost in all play sessions, including browsers with a saved `petz-port.weather-fast=false` preference. Weather Effects still controls whether weather appears.
 
 **What reads a particle (original).**
 
@@ -91,7 +89,7 @@ on: Back Yard (143 frames, `8d164397`, 592 draws), Snow Scene (242,
 `4c410035`, 792), Beach and Family Room identical per update, masked state
 equal; with a toy thrown every 40 updates, identical per update to the code
 before the fix, off and on. `tests/petz/check_browser_weather_fast.py` (both
-runtimes): the switch (default on, stored false/true, kept across a reload);
+runtimes): the optimization remains active after reload with a legacy disabled preference;
 every idle particle parked in the Adoption Center, Back Yard, Beach, Snow Scene
 and South Seas; and, with real mouse input, the Case lifted and dropped in the
 Beach and a starter toy dropped and one thrown in the Adoption Center, with the

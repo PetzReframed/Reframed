@@ -121,7 +121,7 @@ Component coverage:
   `WideCharToMultiByte(1252, 0)`.
 - **Fonts.** `tests/petz/test_native_font_code_page.py` (Windows) converts fonts and requires code page 1252, the
   faces of an English system, accented letters as glyphs of their own, raster glyphs equal to the bitmaps in
-  `sserife.fon` and `vgasys.fon`, and no private face left behind. `tests/petz/browser-font-platform.test.mjs`
+  `sserife.fon` and `vgasys.fon`, and no private face left behind. `tests/petz/browser-windows-font-platform.test.mjs`
   measures an accented run and requires the soft hyphen to be the only refused byte.
   `tests/petz/test_assets_fonts.py` covers `python -m tools.petz.assets fonts` and, on Windows, that the tree's
   raster fonts are what the converter makes. The GDI oracles (`tests/petz/test_browser_font_gdi.py`,

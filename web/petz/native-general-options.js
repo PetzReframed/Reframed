@@ -3,7 +3,6 @@ import {createNativeIntroDialog} from './native-intro-dialog.js';
 import {createNativeApplicationHelp} from './native-application-help.js';
 import {createNativeOptionWriting} from './native-option-writing.js';
 import {createNativeApplicationSettingsSave} from './native-application-settings-save.js';
-import {NATIVE_DESKTOP_SCENE_ENTERABLE} from './native-application-initialization.js';
 // Options > General Options (command 0x4e2a): DoGeneralDialog 40a890..40a90b,
 // its dialog 128 procedure 40b0b0..40bdda, the wallpaper preview 40a910..40aa51,
 // the startup-shortcut helper 40aa60 (its CoCreateInstance failure exit,
@@ -135,7 +134,7 @@ export function createNativeGeneralOptions(world){
   if(i===count)world.global658fac=(i-1)|0;
   world.global658f40=world.global658fac;
   for(const id of [0x3fc,0x3fe,0x52f])call('showWindow',item(h,id),0);
-  if(!NATIVE_DESKTOP_SCENE_ENTERABLE)call('enableWindow',item(h,0x400),0); //port limitation: Desktop mode is not available in the browser port; OK still stores the unchanged box
+  if(world.desktopSceneAvailable!==true)call('enableWindow',item(h,0x400),0); //port limitation: Desktop mode is not available in the browser port; OK still stores the unchanged box
   return 1;
  }
  // Port: a box the port layout hides (Sound Effects, and Auto Save Photos and Include Background In

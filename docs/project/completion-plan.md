@@ -15,6 +15,25 @@ Run the Petz and Oddballz regression tests on GitHub-hosted pull requests from a
 
 Prioritize Petz save compatibility and Oddballz egg interactions. For Petz, exercise save import, edits and reload through the normal readers and writers. For Oddballz, verify pickup, release and hatching through the normal playpen input path. Track remaining install-dependent tests and unexpected skips using the [fixture migration plan](../testing/fixture-migration.md). Continue to verify rendering improvements against pixel output and measured work per frame.
 
+### GitHub check duration
+
+Compare the Oddballz playpen test-step duration on comparable successful hosted
+PR runs before and after batching. Investigate any batch that reaches the job
+memory or time limit. Track Docker build and browser acceptance times separately
+so a faster source check is distinguishable from a faster release build.
+
+A pull request changing only the root README or Markdown under `docs/` runs the changelog and wiki checks and reports the required merge gate. Changes to test scripts, workflows, game files or a mixture of code and documentation run the game checks. A main-branch push still produces the engine artifact.
+
+The Oddballz retail browser check installs full Chromium for its explicit browser channel and WebKit for its phone scenarios. The authored playpen and private Petz runtime checks use Chromium's headless shell. Playwright installation dry runs confirm the selected downloads; hosted job durations remain to be measured.
+
+The source job runs the Oddballz camera, postcard, menu, collision, trick and food component suites in the same two-worker Node run as the other components. Their skipped tests appear in the component skip artifact.
+
+The production image job installs Playwright inside the browser runner. Its host Python environment handles asset export, HTTP checks and test fixtures with `pefile`.
+
+The Discord announcement job checks out five Python files and the two dated changelog directories. The source gate compares player-facing files against the pull request's merge base, so advancing the target branch cannot generate a missing-note notice for unrelated changes.
+
+Measure the time from a ready pull request to its last required check, and from a main push to a verified image. Compare equivalent changes on the same runner type and record cold and warm runs separately. Start with browser installation, repeated Node test launches and container preparation. Verify that documentation-only changes skip Docker, runtime changes exercise the image, and publication waits for the image checks. Use the hosted timings to prioritize further changes.
+
 ## Delivery contract
 
 Reframed targets the complete Petz 5 game in a browser: personality and
@@ -580,6 +599,14 @@ When smoothing a moving pet pose on the CPU, the renderer compares changed pixel
 
 The native solid-background rectangle painter now fills the first clipped row and copies it to subsequent rows on fixed private indexed and 24-bit surfaces. On a 59 × 36 test rectangle, 8,260 of 8,496 individual byte assignments are replaced with row copies. The test checks every destination byte, including padding and untouched edges, on both surfaces. Frame-time impact during play remains unmeasured.
 
+Drawing Petz and Oddballz name tags calculates font metrics once per paint. When the visible names are already ordered from bottom to top, stacking uses their placement array directly. Screen, photo and interpolated-frame checks cover tag order and placement. Live frame timing remains unmeasured.
+
+The Salon wardrobe filter reuses its texture drawing service while sampling the changing room backdrop. Each input update still samples the current 24-bit backdrop. Twelve install-free checks cover garment filtering, controls, lighting and wheel input. The complete 196-module comparison runs separately with local assets. Gameplay timing remains unmeasured.
+
+Dragging the Case reuses the search field coordinate buffer. Position-only changes share an empty style list across publications. Six install-free checks exercise Case search placement, lifecycle, controls and lighting in the required source suite. The saved Family Room comparison remains a separate local check.
+
+When two distinct stationary Case controls carry over to the next frame, the presenter reuses their placement records and array. This removes one map and one array allocation per matching publication. The presenter regression covers settling a moving control without mutating its earlier frame. In-game frame timing remains unmeasured.
+
 At the original 20 FPS, repeated display blits reuse the current source-to-screen mapping when the backing surface and both coordinate pairs stay the same. A worker-canvas regression checks that three matching blits publish three frames with one mapping allocation. It also covers movement, replacement and retirement of the surface. This establishes the allocation reduction. The effect on frame time still needs measurement.
 
 Petz drawing now delays construction of temporary Ballz stack records until it needs them. With the standard heap, an empty drawing rectangle needs one record (the pen) instead of five. The drawing path still initializes the pen and evaluates the Cartesian frame. A customized heap can observe the original binding order, including changes to the binder during frame lookup. Seventeen focused drawing tests cover those paths and the fallback circle bounds. Live frame timing remains unmeasured.
@@ -1097,6 +1124,26 @@ container smoke gate. Local backend and contract tests pass; hosted publication,
 actual Linux container startup, the external proxy/TLS integration, deployed
 browser gameplay and Mods runtime compatibility remain acceptance boundaries.
 No hosted publish or Docker run is claimed by local validation.
+
+- [ ] Measure GitHub Actions elapsed time and runner minutes for a docs-only PR, a gameplay PR and a main image build. Compare equivalent runs before and after the workflow changes, including browser installation and desktop packaging. Verify the required PR checks report on each change type and image publication still waits for acceptance.
+
+Pull requests limited to the authored Oddballz hatching, Cat periodic actions, sprite rectangle ownership, Flavorizer wheel input or walk selection test files run their complete suites in the source job. The source job also runs the complete chooser suite, including the Petz and Oddballz route checks. Changes confined to that suite skip the playpen jobs. Changes to shared fixtures or game code still trigger the applicable playpen browser checks. The playpen workflow also runs when the test package initializer changes its browser launch or environment policy, or when checkout attributes change how original resource bytes reach the runner.
+
+The wiki job validates documentation links on code-only PRs too, since deleting or moving a linked file can break a page. Its converter skips link and HTML-anchor scans for paragraphs without the respective opening character. A local comparison of the docs index, completion plan and wiki guide produced identical pages, link counts and diagnostics.
+
+The November 2026 rehoming and desktop packaging changes provide baselines for image-producing runs. Wall time includes queueing. Summed job time includes parallel jobs and uses unweighted runner seconds.
+
+| Run | Wall time | Summed job time | Source | Container |
+| --- | ---: | ---: | ---: | ---: |
+| [Rehoming PR 11](https://github.com/PetzReframed/Reframed/actions/runs/45911388558) | 22m 34s | 22m 24s | 7m 59s | 14m 21s |
+| [PR 13](https://github.com/PetzReframed/Reframed/actions/runs/45915843981) | 25m 05s | 24m 56s | 9m 59s | 14m 53s |
+| [Main at 72ce2735](https://github.com/PetzReframed/Reframed/actions/runs/45915886422) | 53m 31s | 63m 07s | 11m 26s | 16m 13s |
+
+The container job builds the standalone runtime and starts its server command offline before pulling the browser runner or preparing original assets. A runtime packaging failure ends the job there. The final image adds the verified assets to the same runtime layers and goes through browser acceptance before publication. On a builder with cached layers, changes to ordinary web files reuse the WebAssembly verification step. Changes to the kernel sources, committed binaries, verifier or compiler dependencies rerun it.
+
+The main run waited 12m 03s before its first job started. Inside the container job, asset export and offline compression took 8m 59s and Playwright runner preparation took 1m 08s. Of the six installer jobs, Windows Petz took longest at 11m 56s. The asset preparation steps now have separate names so later runs can isolate export time from compression time.
+
+Desktop packaging uses fast Deflate for the two intermediate game payloads. A 1.5 MiB sample from the prepared Petz resources, Oddballz bundle and web modules compressed to 690,453 bytes at level 1 versus 653,157 at level 6. Compare the hosted prepare and download steps together to account for the slightly larger transfer.
 
 Gameplay and drawing execute in the browser; Python imports and serves original
 resources. The original Windows game is a separate behavioral reference, not a

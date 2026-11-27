@@ -1,6 +1,6 @@
 import {clearOddballzFilmstrip,oddballzFilmstripIdle,oddballzSpriteEdges,queueOddballzFilmstrip,setOddballzSpriteRect,stepOddballzFilmstrip,updateOddballzSprite} from './egg.js';
 import {playOddballzPhysicalSound} from './physical-owner.js';
-import {oddballzCreatureFor,oddballzUnits,tellOddballzCreatures} from './units.js';
+import {nearestOddballzToyContact,oddballzCreatureFor,oddballzUnits,tellOddballzCreatures} from './units.js';
 
 const word=n=>n<<16>>16;
 const pi=3.14159265358979,turn=6.28318530717959,maxTurn=.5235987755982984,maxDrift=.39269908169872375;
@@ -41,6 +41,12 @@ function intersects(a,b,pad=0){
   Math.max(a.top,word(b.top-pad))<Math.min(a.bottom,word(b.bottom+pad));
 }
 
+// Apply Wind's rectangle test before choosing among creatures. A larger creature can
+// touch the toy while another creature's centre is nearer. Equal distances keep stage order.
+function contactUnit(pogo,w,pad=0){
+ return nearestOddballzToyContact(w,pogo,cat=>(pad||cat.z!==-20000)&&intersects(pogo.rect,cat.rect,pad));
+}
+
 // 1158:7e11..86d5. A new charge starts with three sequences. Subsequent
 // choices use the charge after its random decrement for contact and steering.
 function freeMotion(pogo,w){
@@ -72,9 +78,9 @@ function freeMotion(pogo,w){
   }
   if(draw(101)<25&&pogo.field7f73>0)pogo.field7f73--;
   if(pogo.field7f73>10){
-   const angry=pogo.field7f73>=42,u=oddballzCreatureFor(w,pogo);
-   if(intersects(pogo.rect,u.cat.rect)&&u.cat.z!==-20000)u.event(angry?139:138);
-   else if(intersects(pogo.rect,u.cat.rect,50))u.event(angry?137:136);
+   const angry=pogo.field7f73>=42,hit=contactUnit(pogo,w);
+   if(hit)hit.event(angry?139:138);
+   else contactUnit(pogo,w,50)?.event(angry?137:136);
   }
   steer(pogo,w);
  }
@@ -114,7 +120,7 @@ function handEdges(pogo,w){
   pogo.field7f89=0;
   queueOddballzFilmstrip(pogo.player,pogo.field7f73>=41?'GrabbedC':pogo.field7f73===0?'GrabbedB':'GrabbedA');
   playOddballzPhysicalSound(pogo,144,w.shell);
-  if(edge.grabbed){w.cursor(5,1);w.resolveSprite(30).showTip(pogo.field7f73>=41?0x2394:0x2344);tellOddballzCreatures(w,123);}
+  if(edge.grabbed){w.cursor(5,1);w.resolveSprite(30)?.showTip?.(pogo.field7f73>=41?0x2394:0x2344);tellOddballzCreatures(w,123);}
  }
 }
 
@@ -127,9 +133,9 @@ export function tickOddballzRoboPogo(pogo,w){
   if(shell.rightDouble[0]&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)shell.field4=2;
   if(!pogo.held&&!pogo.heldRight)freeMotion(pogo,w);
   if(pogo.held){
-   const u=oddballzCreatureFor(w,pogo);
-   if(pogo.field7f89<=0&&pogo.field7f73>=42&&u.cat.z!==-20000&&intersects(pogo.rect,u.cat.rect)){
-    pogo.field7f89=10;u.event(139);
+   if(pogo.field7f89<=0&&pogo.field7f73>=42){
+    const hit=contactUnit(pogo,w);
+    if(hit){pogo.field7f89=10;hit.event(139);}
    }
    pogo.field7f89=Math.max(0,pogo.field7f89-1);
   }

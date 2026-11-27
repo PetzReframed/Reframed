@@ -235,14 +235,19 @@ class ChangelogTests(unittest.TestCase):
             event_path.write_text(json.dumps(event), encoding='utf-8')
             # Player files without a note: said in the run's notices, and the check still passes.
             said = io.StringIO()
-            with patch.object(check_changelog, 'git', side_effect=['M\tweb/a.js', commit]), contextlib.redirect_stdout(said):
+            with patch.object(check_changelog, 'git', side_effect=['M\0web/a\nvariant.js\0', commit]), contextlib.redirect_stdout(said):
                 self.assertEqual(check_changelog.main(['--directory',str(self.directory),'--event',str(event_path)]),0)
             self.assertIn('::notice title=No changelog note::', said.getvalue())
-            with patch.object(check_changelog, 'git', side_effect=['M\tweb/a.js\nM\tweb/content/changelog/2026-11-16.json', commit]) as git, contextlib.redirect_stdout(io.StringIO()):
+            with patch.object(check_changelog, 'git', side_effect=['M\0web/a.js\0M\0web/content/changelog/2026-11-16.json\0', commit]) as git, contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(check_changelog.main(['--directory',str(self.directory),'--event',str(event_path)]),0)
                 self.assertIn('a'*40,git.call_args_list[0].args)
                 self.assertIn('b'*40,git.call_args_list[0].args)
+                self.assertEqual('--merge-base' in git.call_args_list[0].args, 'pull_request' in event)
                 self.assertEqual(git.call_args_list[1].args, ('cat-file', 'commit', 'b'*40))
+            with patch.object(check_changelog, 'git', return_value='') as git, contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(check_changelog.main(['--directory',str(self.directory),'--event',str(event_path)]),0)
+                self.assertEqual(git.call_count,1)
+                self.assertEqual(git.call_args.args[-3:],('--','web','resources'))
 
     def test_gate_reads_commit_message_with_blobs_missing_and_remote_unavailable(self):
         # A tiny real blobless clone, not a mock of Git and not a copy of the game.
@@ -276,6 +281,11 @@ class ChangelogTests(unittest.TestCase):
         git('add', '.')
         git('commit', '-qm', 'Refactor\n\nChangelog: none - Internal refactor; gameplay is unchanged.')
         head = git('rev-parse', 'HEAD')
+        git('checkout', '-qb', 'docs-only', base)
+        (origin/'README.md').write_text('Documentation\n', encoding='utf-8')
+        git('add', 'README.md')
+        git('commit', '-qm', 'Document the game')
+        docs_head = git('rev-parse', 'HEAD')
         git('clone', '--filter=blob:none', '--no-checkout', origin.as_uri(), str(clone))
         git('remote', 'set-url', 'origin', str(self.directory/'unavailable'), root=clone)
         missing_before = git('rev-list', '--objects', '--all', '--missing=print', root=clone)
@@ -284,14 +294,16 @@ class ChangelogTests(unittest.TestCase):
         trace = self.directory/'git-trace.log'
         real_git = check_changelog.git
         for event in [{'before': base, 'after': head},
-                      {'pull_request': {'base': {'sha': base}, 'head': {'sha': head}}}]:
+                      {'pull_request': {'base': {'sha': base}, 'head': {'sha': head}}},
+                      {'pull_request': {'base': {'sha': head}, 'head': {'sha': docs_head}}}]:
             event_path = self.directory/'event.json'
             event_path.write_text(json.dumps(event), encoding='utf-8')
-            error = io.StringIO()
+            error, output = io.StringIO(), io.StringIO()
             with patch.dict(os.environ, {**env, 'GIT_TRACE': str(trace)}), \
                  patch.object(check_changelog, 'git', side_effect=lambda *args: real_git(*args, root=clone)), \
-                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(error):
+                 contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
                 self.assertEqual(check_changelog.main(['--directory', str(notes), '--event', str(event_path)]), 0, error.getvalue())
+            self.assertNotIn('No changelog note', output.getvalue())
         self.assertNotIn(' fetch ', trace.read_text(encoding='utf-8'))
         self.assertEqual(git('rev-list', '--objects', '--all', '--missing=print', root=clone), missing_before)
 

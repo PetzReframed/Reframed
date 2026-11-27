@@ -13,6 +13,8 @@ import {createOddballzSprite} from '../../web/oddballz/egg.js';
 import {createOddballzCat} from '../../web/oddballz/states.js';
 import {applyOddballzSnowContact,recordOddballzSnowContacts} from '../../web/oddballz/snow-collision.js';
 import {oddballzEyesOf} from '../../web/oddballz/units.js';
+import {updateOddballzPeriodicCat} from '../../web/oddballz/cat-periodic.js';
+import {stepOddballzSprayReaction} from '../../web/oddballz/sprayed.js';
 
 const encode=text=>new TextEncoder().encode(text);
 const tablePath=code=>'\\ptzfiles\\odd\\'+code.toLowerCase()+'\\'+code.toLowerCase()+'_snd.txt';
@@ -159,6 +161,33 @@ function snowAmongEyes(draws=[]){
  return{w,snow,eyes,heard,learned,draws};
 }
 const over=(sprite,snow)=>Object.assign(sprite.rect,snow.rect);
+
+test('Snow hits on two creatures trigger the repeated spray reaction only for the one struck twice',()=>{
+ const {w,snow,heard,learned}=snowAmongEyes(Array(9).fill(0));
+ const [first,second]=w.units;
+ for(const [i,unit] of w.units.entries()){
+  Object.assign(unit,{units:w.units,resolveSprite:w.resolveSprite,retail:true});
+  const cat=unit.cat;
+  cat.rect={left:20+i*100,top:30,right:40+i*100,bottom:50};
+  cat.being={model:{extraFuzz:new Int16Array(67)},sprite:{fudgers:Array(52).fill({value:100})}};
+  cat.field9199=129;cat.field920f=84;cat.field9273=214;cat.emotionCooldown=42;
+ }
+ function hit(unit){
+  Object.assign(snow.rect,unit.cat.rect);snow.field7f73=1;
+  assert.equal(recordOddballzSnowContacts(snow,w)[8],1);
+  assert.equal(snow.hitUnit,unit);applyOddballzSnowContact(snow,w,8);
+ }
+ hit(first);hit(second);
+ stepOddballzSprayReaction(first,0,1,assert.fail);
+ assert.deepEqual(heard,[[0,148],[1,148]]);
+ assert.equal(first.cat.emotionCooldown,42);
+ updateOddballzPeriodicCat(first);
+ assert.equal(snow.field7fc5,0);
+ hit(second);stepOddballzSprayReaction(second,0,1,assert.fail);
+ assert.equal(second.cat.emotionCooldown,0);
+ assert.deepEqual(heard,[[0,148],[1,148],[1,148],[1,149]]);
+ assert.deepEqual(learned,heard.map(([unit,event])=>[unit,event,-1]));
+});
 
 test('with several creatures the Snow meets the eye it overlaps, whichever creature\'s, and moves that one',()=>{
  const {w,snow,eyes,heard,learned,draws}=snowAmongEyes([400,0]);

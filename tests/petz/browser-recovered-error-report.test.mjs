@@ -74,7 +74,8 @@ test('nothing opens once the page has failed',()=>{
 test('the page sends the errors it recovered from to the reporter and closes its window when it fails',()=>{
  const page=readFileSync(new URL('../../web/petz/native-application-page.js',import.meta.url),'utf8');
  assert.ok(page.includes("const recoveredErrors=createBrowserRecoveredErrorReporter({document:doc,t,configuration:uiConfiguration.crashReports,area:workspace,context:()=>reportContext(phase),crashed:()=>phase==='failed',"));
- assert.ok(page.includes(' function failed(reason){if(phase===\'failed\')return;recoveredErrors.close();'));
+ const failure=page.split(' function failed(reason){')[1].split('\n function ')[0];
+ assert.ok(failure.includes("if(phase==='failed')return;recoveredErrors.close();"));
  // An uncaught error stops a game that plays and is recovered from otherwise; an error event without an error opens nothing.
  assert.ok(page.includes("if(phase==='playing')runtimeFailed(reason);else if(event.error!=null)recoveredErrors.report(reason,'page error');"));
  assert.ok(page.includes("if(phase==='playing')runtimeFailed(event.reason);else recoveredErrors.report(event.reason,'unhandled rejection');"));

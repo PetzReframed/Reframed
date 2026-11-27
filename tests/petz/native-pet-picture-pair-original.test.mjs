@@ -3,6 +3,7 @@ import {writeFileSync} from 'node:fs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {createNativePetPicture} from '../../web/petz/native-pet-picture.js';
+import {nativePetPortraitCoverage} from '../../web/petz/native-pet-portrait-coverage.js';
 // CreateHeadShot 4d3620 on two live original cats. theirIdealBitmap 662cb0 is a
 // 40-byte header followed by the game palette 662cd8 (one memory, as on the page).
 // The Snapshot background is palette index 4 (43f230 fill) and the composite
@@ -26,6 +27,12 @@ test('original paired portrait: palette-4 background, mother shifted to column 1
  try{
   mother.execution.field4900=-1;createNativePetPicture(world).capture(mother);const alone=pictureOf(world,heap,info);
   replay=true;mother.execution.field4900=partner.execution.field3694;createNativePetPicture(world).capture(mother);const pair=pictureOf(world,heap,info);
+  const owner=heap.readPointer(info,0x1404),mask=nativePetPortraitCoverage(heap.readPointer(owner,4));
+  assert.equal(mask?.length,1080);assert.equal(nativePetPortraitCoverage(heap.readPointer(owner,0)),mask);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(!same(px(pair,x,H-1-y),navy)){
+   const i=y*W+x;assert.ok(mask[i>>3]&(1<<(i&7)),`visible colour at ${x},${y} has foreground coverage`);
+  }
+  assert.ok(mask.some(v=>v===0),'the private surface also contains transparent background');
   if(process.env.PETZ_PET_PORTRAIT_OUT){const {deflateSync}=await import('node:zlib');const crc=b=>{let c=~0;for(const v of b){c^=v;for(let k=0;k<8;k++)c=c>>>1^(c&1?0xedb88320:0);}return ~c>>>0;},chunk=(t,d)=>{const h=Buffer.alloc(8);h.writeUInt32BE(d.length);h.write(t,4,'latin1');const c=Buffer.alloc(4);c.writeUInt32BE(crc(Buffer.concat([Buffer.from(t,'latin1'),d])));return Buffer.concat([h,d,c]);},ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(W*3);ihdr.writeUInt32BE(H*3,4);ihdr.set([8,2,0,0,0],8);
    for(const [name,b] of [['alone',alone],['pair',pair]])writeFileSync(`${process.env.PETZ_PET_PORTRAIT_OUT}/node-${name}.dib`,b);
    for(const [name,b] of [['alone',alone],['pair',pair]])writeFileSync(`${process.env.PETZ_PET_PORTRAIT_OUT}/node-${name}.png`,Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',deflateSync(Buffer.from(png(b)))),chunk('IEND',Buffer.alloc(0))]));}

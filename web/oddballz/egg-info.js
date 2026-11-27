@@ -39,7 +39,6 @@ export function createOddballzEggInfo(world,data,outCode,openCode=outCode){
   const type=egg.key&&eggs.find(row=>row.code===egg.code&&row.collected&&!row.key);
   if(type)eggs.push({...type,tray:egg.tray,slot:egg.slot,key:egg.key});
  }
- const copied=eggs.some(row=>row.key);
  const pages=[{kind:'welcome',...data.welcome},...eggs,{kind:'collection',...data.collection}];
  let index=Math.max(0,pages.findIndex(row=>(row.key??row.code)===openCode&&row.kind==='egg'));
  const profiles=scene.creatureProfiles;
@@ -54,9 +53,10 @@ export function createOddballzEggInfo(world,data,outCode,openCode=outCode){
   if(egg){
    if(row.collected){
     name=profiles?.eggNames?.get(profileKey)??'';
-    // Port addition (units.js): with several eggs out, each one's creature gives its own live age.
+    // The book can stay open through another hatch. Match the live creature to this page's slot each time it is shown.
+    const active=world.crate?.out?world.crate.out.some(out=>out.tray===row.tray&&out.slot===slot):row.code===outCode;
     const live=world.allUnits?.length>1?oddballzUnitsOut(world).find(unit=>unit.shell.eggTray===row.tray&&unit.shell.eggSlot===slot)?.cat.sliders?.[14]?.value:
-     row.code===outCode&&(!copied||world.crate.out.some(out=>out.tray===row.tray&&out.slot===slot))?world.cat.sliders?.[14]?.value:undefined;
+     active?world.cat.sliders?.[14]?.value:undefined;
     // 11b8:3f2f asks the profile receiver for integer 20, including
     // checkpointed values from this room when durable storage is unavailable.
     const value=live!=null&&live!==-1?live:world.catProfile?.readProfileInt(20,0,row.tray,slot)??profiles?.integers?.get(profileKey+'/20')??0;

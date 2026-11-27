@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
-import {createBrowserFrameMotionCapture} from '../../web/petz/browser-frame-motion.js';
+import {createBrowserFrameMotionCapture,composeBrowserFrameMotion} from '../../web/petz/browser-frame-motion.js';
 
 function fixture(notify=true){
  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[];let capture;
@@ -23,16 +23,40 @@ function fixture(notify=true){
 
 test('successful native bitmap deletion releases only its queued motion owners', {concurrency:false},()=>{
  const f=fixture(),retired=f.make(),live=f.make(),original=Map.prototype.set;let held;
- Map.prototype.set=function(key,value){if(key===retired.handle&&value?.owner instanceof Uint16Array)held=this;return original.call(this,key,value);};
+ Map.prototype.set=function(key,value){if(key===retired.handle&&Object.hasOwn(value,'owner'))held=this;return original.call(this,key,value);};
  try{
   f.observe(retired,0,11);f.observe(retired,1,22);f.observe(live,0,33);f.observe(live,1,44);
-  assert.ok(held);assert.equal(held.size,2);const liveBytes=live.pixels.slice();
+  assert.ok(held);assert.equal(held.size,2);assert.ok(held.get(retired.handle).owner instanceof Uint16Array);const liveBytes=live.pixels.slice();
   assert.equal(f.surface.hostServices.deleteObject(retired.handle),true);
   assert.equal(held.has(retired.handle),false,'the retired handle no longer roots its owner map or queued snapshots');assert.equal(held.has(live.handle),true);
   assert.equal(f.capture.offset(retired.canvas),null);assert.equal(f.capture.take(retired.canvas),null,'queued publication does not inspect a deleted bitmap');
   const patch=f.capture.take(live.canvas);assert.deepEqual([patch.x,patch.y,patch.width,patch.height],[10,20,4,3]);assert.equal(patch.layers.length,1);
   assert.deepEqual(patch.layers[0].color,new Uint8Array(36).fill(44));assert.deepEqual(patch.layers[0].under,new Uint8Array(36).fill(33));assert.deepEqual(live.pixels,liveBytes);
  }finally{Map.prototype.set=original;}
+});
+
+test('a replacement bitmap starts partial actor depth clean and the stationary foreground still occludes its movement',()=>{
+ const f=fixture(),old=f.make(),next=f.make(),canvas=old.canvas,moving={},foreground={};
+ const bind=item=>f.capture.display(canvas,{source:item.handle,x:0,y:0,sourceX:0,sourceY:0});
+ function dot(item,actor,x,red){
+  const rect={field0:x,field4:1,field8:x+1,fieldc:2};
+  f.capture.before(actor,item.destination,rect);
+  item.pixels[12+x*3+2]=red;
+  f.capture.after(actor,item.destination,rect,rect);
+ }
+ old.pixels.fill(0);next.pixels.fill(0);
+ bind(old);dot(old,moving,0,80);dot(old,foreground,0,120);dot(old,{},1,90);
+ assert.equal(f.surface.hostServices.deleteObject(old.handle),true);
+ assert.equal(f.capture.take(canvas),null);
+ bind(next);dot(next,moving,2,80);dot(next,foreground,0,120);
+ const patch=f.capture.take(canvas);
+ assert.deepEqual([patch.x,patch.y,patch.width,patch.height],[0,1,3,1]);
+ assert.deepEqual([...patch.owner],[2,0,1]);assert.equal(patch.layers.length,1);
+ const base=Uint8ClampedArray.of(120,0,0,255,0,0,0,255,80,0,0,255);
+ for(const [phase,reds] of [[0,[120,0,0]],[0.5,[120,80,0]],[1,[120,0,80]]]){
+  const pixels=composeBrowserFrameMotion(patch,base,phase);
+  assert.deepEqual([...pixels],reds.flatMap(red=>[red,0,0,255]));
+ }
 });
 
 test('motion capture reuses one immutable bitmap description across paints and publication',()=>{

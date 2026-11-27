@@ -13,6 +13,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,ODDBALLZ_BUNDLE_ROUTE} from '../../web/oddballz/bundle.js';
 import {createOddballzPlaypen,oddballzSurfaceRgba} from '../../web/oddballz/playpen.js';
+import {bindOddballzShelfWaves,createOddballzPlaypenWaveOutput,loadOddballzShelfWaves} from '../../web/oddballz/shelf-sound.js';
 import {createBrowserPictureKeeper} from '../../web/shared/browser-picture-keep.js';
 import {expectedWalretPixels} from './oddballz-walret-hatch-reference.mjs';
 import {ODDBALLZ_UPDATE_MS} from '../../web/oddballz/creature.js';
@@ -27,11 +28,13 @@ const fetch=async url=>{const name=url.slice(ODDBALLZ_BUNDLE_ROUTE.length);if(!/
 const ACTIONS=new Set(['leftDown','leftUp','rightDown','rightUp','leftDoubleClick','rightDoubleClick']);
 try{
  const bundle=await openOddballzBundle({fetch,unpack:packed=>keeper.unpack(packed)}),out=[];
+ const waves=await loadOddballzShelfWaves(bundle);
  for(const {sizes,civilTime,startupSeed,background=null,inputs=[],looks=[[0,0]],walretReferenceAt=[],trayOneGlyph} of runs){
   let time=Date.parse(civilTime);
   if(!Number.isFinite(time)||!civilTime.endsWith('Z'))throw Error('A stage replay needs an explicit UTC civil time');
   if(!Number.isInteger(startupSeed)||startupSeed<0||startupSeed>0xffff)throw Error('A stage replay needs its original startup seed');
   const scene=await loadOddballzPlaypen(bundle,{background});Object.assign(scene,await loadOddballzHatching(bundle,scene,startupSeed)??{randomState:startupSeed});
+  bindOddballzShelfWaves(scene,waves,()=>createOddballzPlaypenWaveOutput(null));
   if(trayOneGlyph!==undefined)scene.textPlatform=trayOneTextPlatform(trayOneGlyph);
   const [width,height]=sizes[0],playpen=createOddballzPlaypen(scene,{width,height},{readLocalTime:()=>new Date(time)}),steps=[];playpen.draw();
   const give=n=>{for(const [after,what,x,y] of inputs)if(after===n){if(what==='move')playpen.pointer.moveTo(x,y);else if(ACTIONS.has(what))playpen.pointer[what]();else throw Error(`No pointer input ${what}.`);}};

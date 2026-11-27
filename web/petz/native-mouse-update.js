@@ -43,7 +43,8 @@ export function createNativeMouseUpdate(world,updateScenePhase){
     links.assign(s.field3b7c,target);s.field3b8c=nil(target)?-1:0;
     active=null;ref.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;links.detach(ref);
    }
-   for(let offset=0;offset<176;offset+=44){const traits=createNativeHeapRecordViews(heap,s.field3d4c.field0);traits.pointers.add(offset);const trait=traits.record(offset,44);createNativePetBiorhythmUpdate(world).traitVirtual(trait,trait.field0,8);}
+   const biorhythms=createNativePetBiorhythmUpdate(world);
+   for(let offset=0;offset<176;offset+=44){const traits=createNativeHeapRecordViews(heap,s.field3d4c.field0);traits.pointers.add(offset);const trait=traits.record(offset,44);biorhythms.traitVirtual(trait,trait.field0,8);}
    const states=createNativeMouseStateMachine(world,actor),machine=s.field3d48;states.invoke(machine,machine.field0,0x10);
    const embedded=s.field3d00;states.invoke(embedded,embedded.field0,0x10);
    invoke(actor,s.field0,0x108);

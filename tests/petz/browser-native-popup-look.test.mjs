@@ -112,3 +112,31 @@ test('paint-only menus receive their own mobile target while preserving original
  look.layout(panel);assert.equal(panel.dataset.nativePaintMenu,'true');assert.equal(panel.dataset.nativePlainMenu,'false');assert.ok(panel.children.every(row=>row.style.height==='18px'),'desktop/native measurement stays authored');
  const pet=look.row({id:3000,text:'Pet',type:0,state:0});panel.appendChild(pet);look.layout(panel);assert.equal(panel.dataset.nativePaintMenu,'false');assert.equal(panel.dataset.nativePlainMenu,'false');pet.remove();look.layout(panel);assert.equal(panel.dataset.nativePaintMenu,'true');
 });
+
+test('Pick A Pet uses saved capture coverage for navy fur touching the portrait edge',()=>{
+ const {doc,container}=dom(),picture=bitmap(3,3,[0,0,128]);
+ const look=createBrowserNativePopupLook({doc,readBitmap:()=>picture,readPetPortraitCoverage:handle=>handle==='pet'?Uint8Array.of(1,0):null});
+ const panel=look.panel('custom',container,0,0);
+ container.appendChild(panel);
+ const row=look.row({id:3000,itemData:4,text:'Cat',state:0,type:0,checkedBitmap:'pet'});
+ panel.appendChild(row);
+ look.layout(panel);
+ row.fire('pointerenter');
+ const pixels=row.children.find(c=>c.dataset.menuPicture).image.data;
+ assert.deepEqual([...pixels.slice(0,8)],[0,0,128,255,0,0,128,0]);
+});
+
+test('a selected Pick A Pet row receives restored coverage without another hover',async()=>{
+ for(const keptOpen of [true,false]){
+  let finish;const pending=new Promise(resolve=>finish=resolve);
+  const {doc,container}=dom(),picture=bitmap(3,3,[0,0,128]),mask=Uint8Array.of(1,0);
+  const look=createBrowserNativePopupLook({doc,readBitmap:()=>picture,pendingPetPortraitCoverage:()=>pending});
+  const panel=look.panel('custom',container,0,0),row=look.row({id:3000,itemData:4,text:'Cat',state:0,type:0,checkedBitmap:{}});
+  container.appendChild(panel);panel.appendChild(row);look.layout(panel);row.fire('pointerenter');
+  const canvas=row.children.find(c=>c.dataset.menuPicture);assert.equal(canvas.image.data[3],0);
+  if(!keptOpen)panel.remove();
+  finish(mask);await pending;
+  assert.equal(canvas.image.data[3],keptOpen?255:0);
+  assert.equal(canvas.image.data[7],0);
+ }
+});

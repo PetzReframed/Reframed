@@ -226,6 +226,14 @@ class LinkTests(unittest.TestCase):
         self.assertEqual(wiki.output["Guide-Forms.md"], FORMS_IN_THE_WIKI)
         self.assertEqual((wiki.rewritten, wiki.file_links), (22, 8))
 
+    def test_many_adjacent_replacements_preserve_unchanged_links_and_error_offsets(self):
+        group = "[one](topic-one.md)[web](https://example.com)[two](topic-three.md)"
+        page = "# Index\n\n" + group * 100 + "\n[next](missing.md) [again](topic-one.md)\n"
+        wiki = build({"guide/index.md": page, "guide/topic-three.md": "# Three\n"})
+        self.assertEqual(wiki.errors, ["guide/index.md:4: link 'missing.md' resolves to no page or file"])
+        self.assertEqual(wiki.output["Guide-Index.md"],
+                         page.replace("topic-one.md", "Guide-Topic-One").replace("topic-three.md", "Guide-Topic-Three"))
+
     def test_code_is_left_as_written(self):
         wiki = build({"guide/code.md": CODE})
         self.assertEqual(wiki.errors, [])

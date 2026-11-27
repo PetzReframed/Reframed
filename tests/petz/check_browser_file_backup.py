@@ -24,6 +24,7 @@ MODULE_ROUTES = frozenset({
     "/tests/petz/browser-file-library.test.js",
     "/tests/petz/test-pets.js",
     "/petz/browser-file-library.js",
+    "/petz/browser-pet-portrait-store.js",
     "/petz/breed-file.js",
     "/petz/byte-patches.js",
     "/petz/goal-selection.js",
@@ -68,6 +69,32 @@ START = """() => {
 }"""
 
 
+# The native renderer can retire its DIB immediately after handing it to storage.
+# A second document must see exactly the mask committed by the first.
+PORTRAIT = """async write => {
+  const store = await import('/petz/browser-pet-portrait-store.js');
+  const dib = new Uint8Array(40 + 108 * 80 * 3);
+  const h = new DataView(dib.buffer);
+  h.setUint32(0, 40, true);
+  h.setInt32(4, 108, true);
+  h.setInt32(8, 80, true);
+  h.setUint16(12, 1, true);
+  h.setUint16(14, 24, true);
+  if (write) {
+    const mask = new Uint8Array(1080);
+    mask[0] = 129;
+    mask[1079] = 32;
+    const committed = store.writePetPortraitCoverage(dib, mask);
+    dib.fill(1);
+    mask.fill(0);
+    await committed;
+    return;
+  }
+  const mask = await store.readPetPortraitCoverage(dib);
+  return mask && [mask.length, mask[0], mask[1079]];
+}"""
+
+
 def check(origin):
     errors = []
     with sync_playwright() as playwright:
@@ -88,6 +115,11 @@ def check(origin):
                 report = page.evaluate("window.fileTransactions")
                 raise AssertionError(f"File transactions timed out: {report!r}; browser errors: {errors!r}") from error
             report = page.evaluate("window.fileTransactions")
+            page.evaluate(PORTRAIT, True)
+            page.reload(timeout=15000)
+            restored = page.evaluate(PORTRAIT, False)
+            if restored != [1080, 129, 32]:
+                raise AssertionError(f"Portrait coverage did not survive reload: {restored!r}")
         finally:
             browser.close()
 

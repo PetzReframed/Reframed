@@ -1,4 +1,4 @@
-import { encodeFileBackup, decodeFileBackup, FILE_BACKUP_FORMAT, FILE_BACKUP_VERSION,
+import { encodeFileBackup, decodeFileBackup, openBackupArchive, FILE_BACKUP_FORMAT, FILE_BACKUP_VERSION,
   FILE_BACKUP_LIMITS } from "/shared/browser-file-backup.js";
 import { zipSync } from "/vendor/fflate.js";
 
@@ -14,7 +14,7 @@ const concat = chunks => {
 
 // Assemble individually generated standard entries to allow fixtures with
 // duplicate paths, descriptors, and damaged central/local headers.
-function zipFixture(entries, { level = 0, descriptor = false } = {}) {
+function zipFixture(entries, { level = 0, descriptor } = {}) {
   const locals = [], directory = [];
   let offset = 0;
   for (const [path, bytes] of entries) {
@@ -33,7 +33,7 @@ function zipFixture(entries, { level = 0, descriptor = false } = {}) {
         tailView.setUint32(dest, localHeader.getUint32(source, true), true);
         localHeader.setUint32(source, 0, true);
       }
-      local = concat([local, tail]);
+      local = concat([local, descriptor === "unsigned" ? tail.subarray(4) : tail]);
     }
     locals.push(local); directory.push(entry); offset += local.length;
   }
@@ -58,15 +58,15 @@ function backupAssertions(assert) {
       `Expected backup rejection ${text}; received ${error?.name}: ${error?.message}`);
     return error;
   };
-  const sameBytes = async (file, bytes) => {
-    const actual = new Uint8Array(await file.arrayBuffer());
+  const equalBytes = (actual, bytes) => {
     assert(actual.length === bytes.length && actual.every((byte, index) => byte === bytes[index]), "Bytes changed.");
   };
-  return { rejects, sameBytes };
+  const sameBytes = async (file, bytes) => equalBytes(new Uint8Array(await file.arrayBuffer()), bytes);
+  return { rejects, equalBytes, sameBytes };
 }
 
 export async function runBrowserFileBackupCodecTests(test, equal, assert) {
-  const { rejects, sameBytes } = backupAssertions(assert);
+  const { rejects, equalBytes, sameBytes } = backupAssertions(assert);
 
   await test("browser file backup codec: deterministic standard empty ZIP and fixed resource bounds", async () => {
     equal(FILE_BACKUP_LIMITS, { archiveBytes: 268435456, fileBytes: 268435456,
@@ -80,11 +80,15 @@ export async function runBrowserFileBackupCodecTests(test, equal, assert) {
     equal(decoded.files.size, 0);
   });
 
-  await test("browser file backup codec: STORE, DEFLATE and signed data descriptors preserve bytes", async () => {
-    const bytes = new Uint8Array(200000).fill(65), id = "a".repeat(64);
-    for (const options of [{ level: 0 }, { level: 6 }, { level: 6, descriptor: true }]) {
-      const decoded = await decodeFileBackup(repack(manifestFor([]), new Map([[id, bytes]]), options));
-      equal(Array.from(decoded.files.get(id)), Array.from(bytes));
+  await test("browser file backup codec: STORE and DEFLATE preserve bytes with either data descriptor format", async () => {
+    const bytes = Uint8Array.from({ length: 200000 }, (_, i) => i % 251), id = "a".repeat(64);
+    for (const level of [0, 6]) for (const descriptor of [undefined, "signed", "unsigned"]) {
+      const file = repack(manifestFor([]), new Map([[id, bytes]]), { level, descriptor });
+      const decoded = await decodeFileBackup(file);
+      equalBytes(decoded.files.get(id), bytes);
+      const streamed = await openBackupArchive(file, "manifest.json", /^(?:manifest\.json|files\/[a-f0-9]{64})$/);
+      equal(streamed.manifest, decoded.manifest);
+      equalBytes(await streamed.members.get("files/" + id).read(), bytes);
     }
   });
 

@@ -58,13 +58,18 @@ test('4046b0 Go To arms: fixed scenes, the row range, Exit and unknown commands'
  // The adjacent profile range has separate continuation and roster-index coverage.
  assert.equal(d(app,'main',29000,0),0);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
-test('port limitation: the Desktop row (0x2b0b) is always disabled and its command does nothing',original,async()=>{
+test('Desktop is unavailable off desktop and queues native Fullscreen on a supported desktop',original,async()=>{
  const f=await fixture('Family Room'),row=()=>f.ui.menuItems(f.menu.field5c).find(r=>r.text==='Desktop');
  assert.equal(row().id,NATIVE_DESKTOP_COMMAND);assert.equal(NATIVE_DESKTOP_COMMAND,0x2b0b);
  for(const area of['Family Room','Adoption Center','Fullscreen']){f.world.global66a820={field32a:ansi(area)};f.api.enable(f.menu);assert.equal(row().state,3,area);}
  assert.equal(states(f)['Family Room'],0);assert.equal(states(f)['Adoption Center'],0);
  const app=f.world.allocateNativePetConstruction(0x40),before=f.log.length;
  assert.equal(createNativeApplicationMenuCommand(f.world).dispatch(app,'main',NATIVE_DESKTOP_COMMAND,0),1);assert.equal(f.log.length,before);
+ f.world.desktopSceneAvailable=true;
+ f.world.global66a820={field32a:ansi('Family Room')};f.api.enable(f.menu);assert.equal(row().state,0);
+ assert.equal(createNativeApplicationMenuCommand(f.world).dispatch(app,'main',NATIVE_DESKTOP_COMMAND,0),1);
+ assert.deepEqual(f.log.at(-1),['area',f.world.global66a810,'Fullscreen']);
+ f.world.global66a820={field32a:ansi('Active Background')};f.api.enable(f.menu);assert.equal(row().state,3);
  assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 test('406920 WM_MENUSELECT holds Shell +554 for owner-drawn rows and clears it when the menu closes',()=>{

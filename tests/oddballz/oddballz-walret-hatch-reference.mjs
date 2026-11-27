@@ -42,19 +42,25 @@ export function expectedWalretPixels(scene,being,{width,height}={width:1280,heig
  }
  const {walretHome=false,looseEgg=null,funnel=null,eggInFront=true}=stageState;
  const clear=scene.colours.index(253),shelf=scene.shelf,home=scene.eggs.filter(e=>e.tray===1&&(walretHome||e.slot!==7)).sort((a,b)=>a.slot-b.slot);
- function stampAt(frame,left,top){
+ const paintSource=scene.colours.index(250),initialPaint=scene.colours.index(82);
+ function stampAt(frame,left,top,paint=false){
   for(let y=0;y<frame.height;y++)for(let x=0;x<frame.width;x++){
    const px=left+x,py=top+y,value=frame.pixels[(frame.height-1-y)*frame.stride+x];
-   if(px>=0&&px<width&&py>=0&&py<height&&value!==clear)pixels[py*width+px]=value;
+   if(px>=0&&px<width&&py>=0&&py<height&&value!==clear)pixels[py*width+px]=paint&&value===paintSource?initialPaint:value;
   }
  }
- function stamp(frame,at=frame){stampAt(frame,x+at.left-29,y+at.top-24);}
+ function stamp(frame,at=frame,paint=false){stampAt(frame,x+at.left-29,y+at.top-24,paint);}
  const slot=egg=>'Egg'+'ABCDEFGHIJKL'[egg.slot-1];
  if(funnel)stampAt(scene.funnel.named('FunlA'),funnel.left,funnel.top);
  else stamp(shelf.named('Shlf_FnlA'));
  stamp(shelf.named('ShlfA'));
  for(const egg of home)stamp(shelf.named(slot(egg)+'_Shadow'));
- for(const name of ['RGunA','BallA','MagnA','MoleA','JackA','WindA','FireA','BarsA','LPopA','GJarA','SwchA','DropA','ViewA'])stamp(shelf.named(name));
+ // 1150:353d applies the initial paint selector 7 to the Dropper and its swatch:
+ // source index 250 becomes 10 + 7 * 10 + 2 on these two stock images.
+ for(const name of ['RGunA','BallA','MagnA','MoleA','JackA','WindA','FireA','BarsA','LPopA','GJarA','SwchA','DropA','ViewA']){
+  const frame=shelf.named(name);
+  stamp(frame,frame,name==='DropA'||name==='ViewA');
+ }
  for(const egg of home)stamp(egg.filmstrip.named('PutAwayA'),shelf.named(slot(egg)));
  function stampLooseEgg(){
   const strip=scene.eggs.find(e=>e.code==='WA').filmstrip;

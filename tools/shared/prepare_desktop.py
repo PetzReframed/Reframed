@@ -9,8 +9,9 @@ import shutil
 from tempfile import TemporaryDirectory
 
 from deploy.web_releases import ODDBALLZ_PREFIX, WebReleases
+from server.petz.rehoming import RehomingConfig
 from server.petz.runtime_assets import load_runtime_assets
-from server.petz.voice_engine import voice_engines
+from tools.petz.desktop_voice import write_desktop_voice
 from server.shared.changelog import WEB_ROOT, game_root, read_changelog
 from server.shared.game_chooser import ODDBALLZ_MAX_CREATURES_DEFAULT
 from server.shared.runtime_config import load_runtime_config
@@ -22,8 +23,7 @@ def write_json(path, value):
     path.write_text(json.dumps(value, separators=(',', ':')), encoding='utf-8')
 
 
-def write_release(root, web_release, game):
-    releases = WebReleases(web_release)
+def write_release(root, releases, game):
     release = releases.current
     oddballz = game == 'oddballz'
     page = releases.oddballz_index if oddballz else releases.index
@@ -60,11 +60,9 @@ def write_petz_payload(root, assets):
     write_json(bundle / 'sizes.json', {'format': 'petz-native-application-sizes-v1', 'coding': 'identity', 'files': sizes})
     shutil.copyfile(assets.help_packet, root / 'api/native-help')
     write_json(root / 'api/voice-vocabulary', {'resources': assets.voice_vocabulary})
-    write_json(root / 'api/voice-engine', voice_engines(assets.voice_root, None))
-    write_json(root / 'api/rehoming/pets', {'pets': []})
-    for folder in ('voice', 'notices'):
-        if (assets.root / folder).is_dir():
-            shutil.copytree(assets.root / folder, root / folder)
+    write_json(root / 'api/voice-engine', write_desktop_voice(root))
+    if (assets.root / 'notices').is_dir():
+        shutil.copytree(assets.root / 'notices', root / 'notices', dirs_exist_ok=True)
 
     shutil.copytree(WEB_ROOT / 'content', root / 'content', ignore=shutil.ignore_patterns('changelog'))
     write_json(root / 'content/changelog.json', {'entries': read_changelog(game_root('petz'))})
@@ -76,33 +74,49 @@ def write_petz_payload(root, assets):
     shutil.copyfile(WEB_ROOT / 'icons/favicon.ico', root / 'favicon.ico')
 
 
+def write_game(root, releases, game, runtime, oddballz_bundle):
+    build = write_release(root, releases, game)
+    # The installer is independent of the packager's .env, process environment and online services.
+    config = load_runtime_config(Path(os.devnull), environ={})
+    config['desktopStorage'] = True
+    config['buildId'] = build
+    if game == 'petz':
+        write_petz_payload(root, runtime)
+        # The desktop server forwards player-initiated Rehome requests. Keep startup
+        # configuration local even if the hosted service is unavailable.
+        rehoming = RehomingConfig(enabled=True)
+        config['rehoming'] = {'enabled': rehoming.enabled, 'maxPetBytes': rehoming.max_pet_bytes,
+                              'visitSeconds': rehoming.visit_seconds, 'nameFilter': rehoming.name_filter}
+    else:
+        bundle = runtime.oddballz_bundle_root if runtime else Path(oddballz_bundle)
+        if bundle is None:
+            raise ValueError('Prepared runtime has no Oddballz bundle')
+        write_oddballz_payload(root, bundle)
+        config['oddballzMaxCreatures'] = ODDBALLZ_MAX_CREATURES_DEFAULT
+    write_json(root / 'api/runtime-config', config)
+    write_json(root / 'api/health', {'status': 'ok', 'mode': 'native-browser'})
+
+
 def prepare_desktop(game, web_release, out, assets=None, oddballz_bundle=None):
-    if game not in ('petz', 'oddballz') or (assets is None) == (oddballz_bundle is None):
-        raise ValueError('Select one game and one runtime asset source')
-    if game == 'petz' and assets is None:
+    if game not in ('petz', 'oddballz', 'both') or (assets is None) == (oddballz_bundle is None):
+        raise ValueError('Invalid desktop game or runtime asset selection')
+    if game != 'oddballz' and assets is None:
         raise ValueError('Petz requires a prepared runtime assets directory')
     out = Path(out).absolute()
     if out.is_symlink() or (out.exists() and (not out.is_dir() or any(out.iterdir()))):
         raise ValueError('Desktop payload output must be a new or empty directory')
     runtime = load_runtime_assets(Path(assets)) if assets is not None else None
+    releases = WebReleases(web_release)
     out.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=out.parent) as temp:
         root = Path(temp) / 'payload'
         root.mkdir()
-        build = write_release(root, web_release, game)
-        # The installer is independent of the packager's .env, process environment and online services.
-        config = load_runtime_config(Path(os.devnull), environ={})
-        config['buildId'] = build
-        if game == 'petz':
-            write_petz_payload(root, runtime)
+        if game == 'both':
+            for name in ('petz', 'oddballz'):
+                (root / name).mkdir()
+                write_game(root / name, releases, name, runtime, None)
         else:
-            bundle = runtime.oddballz_bundle_root if runtime else Path(oddballz_bundle)
-            if bundle is None:
-                raise ValueError('Prepared runtime has no Oddballz bundle')
-            write_oddballz_payload(root, bundle)
-            config['oddballzMaxCreatures'] = ODDBALLZ_MAX_CREATURES_DEFAULT
-        write_json(root / 'api/runtime-config', config)
-        write_json(root / 'api/health', {'status': 'ok', 'mode': 'native-browser'})
+            write_game(root, releases, game, runtime, oddballz_bundle)
         if out.exists():
             out.rmdir()
         root.rename(out)
@@ -110,7 +124,7 @@ def prepare_desktop(game, web_release, out, assets=None, oddballz_bundle=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--game', choices=('petz', 'oddballz'), required=True)
+    parser.add_argument('--game', choices=('petz', 'oddballz', 'both'), required=True)
     parser.add_argument('--web-release', type=Path, required=True)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--assets', type=Path, help='Validated production runtime assets directory')

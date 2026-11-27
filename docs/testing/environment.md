@@ -202,7 +202,8 @@ Every behaviour the port relies on stays pinned to the original bytes by the Pyt
   did the full-ICU Node 20.20.2 (ICU 78.2) that was tried (the cause is not verified); with such a build the check
   fails. Browsers decode the bytes correctly, so the port's behaviour is not affected.
 - **Reviewed garments.** The reviewed-garment check in `tests/petz/clothing-definition.test.mjs` needs the nine
-  downloadable garments. It reads them from `PETZ_CLOTHING_PACK_DIR` when set, else from the game's
+  downloadable garments. Set `PETZ_VERIFY_RETAIL=1` and point `PETZ_GAME_DIR` at the installation.
+  The check reads the garments from `PETZ_CLOTHING_PACK_DIR` when set, else from the game's
   `Resource/Clothes` when that holds all nine, else from the game's files as the tracked asset tree `resources/petz/`
   makes them (`game_file('Resource')` in `tools/petz/assets/source.py`; there is no `source` folder in the tree).
   An original installation has none of them.

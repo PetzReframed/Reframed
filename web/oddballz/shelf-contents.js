@@ -1,5 +1,5 @@
 // ShelfSprite 1150:4b86, geometry and physical-owner publication.
-import {oddballzFilmstripSequenceLength,oddballzSpriteEdges,queueOddballzFilmstrip,setOddballzSpriteRect} from './egg.js';
+import {createOddballzFilmstripPlayer,oddballzCrateRects,oddballzFilmstripSequenceLength,oddballzSpriteEdges,queueOddballzFilmstrip,setOddballzSpriteRect} from './egg.js';
 import {setOddballzCursor} from './cursor.js';
 import {pointOddballzPhysicalToy} from './grub-jar.js';
 import {dirtyOddballzPhysicalOwner,initializeJackHead,putOddballzPhysicalInShelf,setOddballzPhysicalHolder} from './physical-owner.js';
@@ -16,8 +16,12 @@ export function cleanupOddballzShelfToys(w){
  for(const slot of [0,1,2,3,4,5,6,7,8,11]){
   if(!w.retail&&slot!==0&&slot!==3)continue;
   for(const toy of spritesOf(w,ids[slot])){
+   // A compact playpen can lack this toy. The stage lookup falls back to an eye.
+   if(toy?.type!==ids[slot])continue;
    if(slot===4)initializeJackHead(toy,w.random);
-   toy.sound.stop();toy.sound.clear();
+   toy.sound?.stop();toy.sound?.clear();
+   // The confirmation is modeless. A toy can still be in the player's hand when Cleanup returns it.
+   if(toy.held){toy.held=0;w.held=0;w.cursor(0,0);}
    const clamp=toy.clampRect;clamp.left=clamp.right=clamp.top=clamp.bottom=0;
    putOddballzPhysicalInShelf(toy,1,w);
   }
@@ -36,24 +40,33 @@ const toys=['RGunA','BallA','MagnA','MoleA','JackA','WindA','FireA','BarsA','LPo
 export const ODDBALLZ_SHELF_BUTTONS=['Shlf_Button0A','Shlf_Button1A','Shlf_Button2A','Shlf_Button3A','Shlf_Button4A','Shlf_Button5A','Shlf_TabA',
  'Drop_Button0A','Drop_Button1A','EgCr_TabA','EgCr_Button0A','EgCr_Button1A','EgCr_Button2A'];
 const letters='ABCDEFGHIJKL';
+export function compactOddballzShelfControls(shelf,strip){
+ return shelf.staticButtons??={strip,offsets:new Int16Array(ODDBALLZ_SHELF_BUTTONS.length),entries:[]};
+}
 // Earlier bundles have the authored SHLF sequences without the physical toy owners.
 export function enableLegacyShelfButton(world,index){
  const strip=world.scene.shelf;
  if(world.scene.stageContents||world.shelf?.contents||!strip?.frames)return;
  const start=strip.frames.find(frame=>frame?.name===ODDBALLZ_SHELF_BUTTONS[index]);
  if(!start||start.flags&4||!strip.frames[start.index+1])return;
- const buttons=world.shelf.staticButtons??={strip,offsets:new Int16Array(ODDBALLZ_SHELF_BUTTONS.length),entries:[]};
+ const tab=index===6||index===9;
+ if((index===2||tab)&&oddballzFilmstripSequenceLength({strip},start.index)!==4)return;
+ if(index===6&&!strip.frames.some(frame=>frame?.name==='ShlfC'))return;
+ if(index===9&&!strip.frames.some(frame=>frame?.name==='ShlfB'))return;
+ const buttons=compactOddballzShelfControls(world.shelf,strip);
  buttons.entries[index]={start:start.index,rect:null};
+ if(tab&&!buttons.player){buttons.player=createOddballzFilmstripPlayer(strip);buttons.player.current=strip.named('ShlfA').index;}
 }
 const s16=n=>(n<<16)>>16;
 // 1150:353d. The current paint belongs to the Dropper and its two Shelf
 // images. The Lollipop keeps its previous selector until actually painted.
 export function refreshOddballzShelfPaint(w){
  const {shelf,shell}=w,selector=shell.field404;
- if(shelf.player){
-  const strip=shelf.player.strip;
-  remapOddballzFlavorFrames(shelf.player,[strip.named('DropA').index,strip.named('ViewA').index],selector,w.scene.colours,true);
-  if(w.retail){
+ const player=shelf.player??shelf.staticButtons;
+ if(player){
+  const strip=player.strip;
+  remapOddballzFlavorFrames(player,[strip.named('DropA').index,strip.named('ViewA').index],selector,w.scene.colours,true);
+  if((shelf.player||w.dropper)&&w.retail){
    for(const dropper of spritesOf(w,23))if(dropper){dropper.field7f71=s16(selector+1);remapOddballzFoodTube(dropper,selector,w.scene.colours);}
   }
   dirtyOddballzPhysicalOwner(shelf);
@@ -109,34 +122,37 @@ export function pointOddballzShelf(w){
 const retailSlotTips=[0x233c,0x233d,0x2340,0x2342,0x2343,0x2344,0x2341,0x2347,0x233f,0x2346,0x233e,0x2345,0x2345];
 const starterSlotTips=[0x233c,0x234b,0x234e,0x2342,0x2350,0x2356,0x234f,0x2352,0x234d,0x2346,0x234c,0x2351,0x2351];
 // 1150:3349 distinguishes a registered egg from its current home flag.
-function checkCratePress(w){
- const {shelf,shell,crate}=w,{crateBounds,slots,home}=shelf.contents;
+export function checkCratePress(w){
+ const {shelf,shell,crate}=w,layout=shelf.contents??shelf.paintedTray??oddballzCrateRects(crate,w.place);
+ const crateBounds=shelf.contents?layout.crateBounds:layout.crate;
  const x=shell.x[0],y=shell.y[0];
  if(!crateBounds||x<crateBounds.left||x>crateBounds.right||y<crateBounds.top||y>crateBounds.bottom)return;
  let tip=9114;
  if(shelf.field7f73&&shelf.field7f77){
-  for(let i=13;i<25;i++){
-   const r=slots[i];
+  for(let slot=0;slot<12;slot++){
+   const index=shelf.contents?slot+13:slot,r=layout.slots[index];
    if(x<r.left||x>r.right||y<r.top||y>r.bottom)continue;
-   if(!crate.eggs.some(egg=>egg.tray===crate.tray&&egg.slot===i-12))continue;
+   if(!crate.eggs.some(egg=>egg.tray===crate.tray&&egg.slot===slot+1))continue;
    // Port addition (units.js): where several may be out, the empty slot of an egg that is out says nothing until
    // the most are out; tip 9047 ("first drop this one in the funnel") would not be true before that.
-   if(crate.out.length<crate.most&&(home[i]||crate.most>1))return;
+   if(crate.out.length<crate.most&&(!layout.home||layout.home[index]||crate.most>1))return;
    tip=9047;break;
   }
  }
  w.shelfSound?.refuseEgg?.();
  w.textTips?.showTip(tip);
 }
-function explainShelfSlot(w){
+export function explainShelfSlot(w){
  if(!w.textTips?.field7f73)return;
  const {shelf,shell}=w,x=shell.x[0],y=shell.y[0];
+ const slots=shelf.contents?.slots??shelf.paintedTray?.helpSlots;
+ if(!slots||(!shelf.contents&&!shelf.field7f73))return;
  const tips=w.retail?retailSlotTips:starterSlotTips;
  for(let i=0;i<tips.length;i++){
-  const r=oddballzShelfSlotRect(shelf.contents.slots[i],i);
+  const r=oddballzShelfSlotRect(slots[i],i);
   if(x<r.left||x>r.right||y<r.top||y>r.bottom)continue;
   const needsToy=w.retail?i<9:i===0||i===3;
-  if(needsToy&&!spritesOf(w,ids[i]).some(toy=>toy?.holder===shelf))return;
+  if(needsToy&&!spritesOf(w,ids[i]).some(toy=>toy?.type===ids[i]&&toy.holder===shelf))return;
   if(!w.retail&&i===10)shell.field4=0x12;
   w.textTips.showTip(tips[i]);
   return;
@@ -153,11 +169,12 @@ export function pointOddballzShelfButtons(w,staticButtons=null){
  // a button nobody is pressing also takes the full-screen picture when the page went there by another control (the
  // menu bar's icon), so the two always show the same state; and a button held down when full screen ends (Escape,
  // which the original's full screen has no like of) is let go with its picture.
- if(!staticButtons&&shelf.contents){
+ const sizeRect=staticButtons?staticButtons.entries[2]?.rect:shelf.contents?.buttons[2];
+ if(sizeRect){
   const full=shell.fullScreen===1,rest=full?2:0,pressed=shelf.pressedButton===2;
   if(pressed?!full&&offsets[2]>1:offsets[2]!==rest){
    if(pressed){shelf.pressedButton=null;shelf.buttonOutside=false;}
-   offsets[2]=rest;dirtyShelfSlot(shelf,shelf.contents.buttons[2]);
+   offsets[2]=rest;dirtyShelfSlot(shelf,sizeRect);
   }
  }
  if(w.held){
@@ -173,22 +190,24 @@ export function pointOddballzShelfButtons(w,staticButtons=null){
  if(press&&!staticButtons){checkCratePress(w);explainShelfSlot(w);}
  if(w.retail===false&&!staticButtons)return;
  // 1150:0e3c tests shell +240 against the last published +8249 RECT.
- if(!staticButtons&&shell.rightDouble[0]){
-  const {left,top,right,bottom}=shelf.contents.toyBounds,x=shell.x[0],y=shell.y[0];
-  if(x>=left&&x<=right&&y>=top&&y<=bottom)shell.field4=2;
+ if(shell.rightDouble[0]){
+  const r=staticButtons?(w.toyOptionsAvailable&&shelf.field7f73&&shelf.paintedTray?.toyBounds):shelf.contents.toyBounds;
+  const x=shell.x[0],y=shell.y[0];
+  if(r&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)shell.field4=2;
  }
- const last=staticButtons?staticButtons.entries.length-1:shelf.field7f73?(shelf.field7f77?11:9):6;
- for(let i=staticButtons?4:0;i<=last;i++){
+ const open=staticButtons?shelf.field7f73!==0:shelf.field7f73,crateOpen=staticButtons?shelf.field7f77!==0:shelf.field7f77;
+ const last=open?(crateOpen?11:9):6;
+ for(let i=0;i<=last;i++){
   if(staticButtons&&!staticButtons.entries[i]?.rect)continue;
   const help=i===0&&w.scene?.helpAvailable;
   const camera=i===4&&(w.crate?.out?.length?w.scene?.cameraAvailable:w.scene?.showEmptyCamera);
   const quit=i===5&&w.scene?.quitAvailable;
-  const size=i===2&&!staticButtons&&w.retail&&w.scene?.fullScreenAvailable;
+  const size=i===2&&w.retail&&w.scene?.fullScreenAvailable;
   if(i<6&&!help&&!(i===1&&w.scene?.eggInfoAvailable)&&!camera&&!quit&&!size&&shelf.pressedButton!==i)continue;
   const r=staticButtons?staticButtons.entries[i].rect:shelf.contents.buttons[i],x=shell.x[0],y=shell.y[0];
   const inside=x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
   const tab=i===6||i===9;
-  if(press&&inside&&(!tab||w.lightSwitch.field7f73)){
+  if(press&&inside&&(!tab||(w.lightSwitch?.field7f73??w.lightsOn))){
    shelf.pressedButton=i;w.grabWait=3;offsets[i]++;dirtyShelfSlot(shelf,r);setOddballzCursor(w.hand,6,shell);
   }
   if(shelf.pressedButton!==i)continue;
@@ -202,12 +221,12 @@ export function pointOddballzShelfButtons(w,staticButtons=null){
    shelf.buttonOutside=false;dirtyShelfSlot(shelf,r);
    if(i===0){
     // 1150:142b..1496. The shelf announces event 10 before opening Help.
-    if(inside&&help){tellOddballzCreatures(w,10);shell.field4=6;w.shelfSound.buttonClick(w.random.next()%2===0);}
+    if(inside&&help){tellOddballzCreatures(w,10);shell.field4=6;w.shelfSound?.buttonClick(w.random.next()%2===0);}
    }else if(inside&&i===1){
     // 1150:1499..152b. Shell stores both identifiers zero-based.
     const egg=w.crate.out[0];
     tellOddballzCreatures(w,11);shell.field4=15;shell.field20c=egg?egg.tray-1:-1;shell.field20e=egg?.slot??-1;
-    w.shelfSound.buttonClick(w.random.next()%2===0);
+    w.shelfSound?.buttonClick(w.random.next()%2===0);
    }else if(i===2){
     // 1150:152c..166c, the retail branches (DS:82e0 set). The release left the frame at 0 (back to the window:
     // command 10, event 8, then sound 0x2a) or at 2 (full screen: command 9, sound 0x29, event 7, then the tip
@@ -226,14 +245,14 @@ export function pointOddballzShelfButtons(w,staticButtons=null){
     const minimized=offsets[i]!==0;
     if(i===6){
      shelf.field8259=0;
-     queueOddballzFilmstrip(shelf.player,minimized?'ShlfC':shelf.field7f77?'ShlfA':'ShlfB');
+     queueOddballzFilmstrip(staticButtons?.player??shelf.player,minimized?'ShlfC':shelf.field7f77?'ShlfA':'ShlfB');
      shelf.field7f73=Number(!minimized);
     }else{
-     queueOddballzFilmstrip(shelf.player,minimized?'ShlfB':'ShlfA');
+     queueOddballzFilmstrip(staticButtons?.player??shelf.player,minimized?'ShlfB':'ShlfA');
      shelf.field7f77=Number(!minimized);
     }
     shelf.field7f75=1;
-    tellOddballzCreatures(w,minimized?5:6);w.shelfSound.setShelfMinimized(minimized);
+    tellOddballzCreatures(w,minimized?5:6);w.shelfSound?.setShelfMinimized(minimized);
    }else if(inside&&i>=10){
     const count=oddballzEggTrayCount(w.crate);
     w.crate.tray=1+(w.crate.tray-1+(i===10?-1:1)+count)%count;
@@ -246,7 +265,7 @@ export function pointOddballzShelfButtons(w,staticButtons=null){
    }else if(inside){
     const direction=i===7?-1:1,count=16+(w.scene.colours.patterns?.length??0);
     selectOddballzShelfPaint(w,(shell.field404+direction+count)%count);
-    w.shelfSound.stepPaintSelector(direction);
+    w.shelfSound?.stepPaintSelector(direction);
    }
   }else if(inside===!!shelf.buttonOutside){
    shelf.buttonOutside=!inside;offsets[i]+=inside?1:-1;dirtyShelfSlot(shelf,r);
@@ -263,9 +282,10 @@ export function oddballzEggTrayCount(crate){
 // takes the one-based flavor and paints ball 6 using that ball's own shade.
 export function refreshOddballzShelfLollipop(w){
  const {shelf}=w;
- if(!w.retail||!shelf.player)return;
+ const player=shelf.player??(w.lollipop?shelf.staticButtons:null);
+ if(!w.retail||!player)return;
  const selector=shelf.field8269;
- remapOddballzFlavorFrames(shelf.player,[shelf.player.strip.named('LPopA').index],selector,w.scene.colours);
+ remapOddballzFlavorFrames(player,[player.strip.named('LPopA').index],selector,w.scene.colours);
  for(const lollipop of spritesOf(w,25))if(lollipop){
   lollipop.field7f71=s16(selector+1);
   paintOddballzBall(lollipop,6,selector,w);
@@ -275,9 +295,11 @@ export function refreshOddballzShelfLollipop(w){
 // 1150:38b8. Both drawings take their flavor from the Shelf selector.
 export function refreshOddballzShelfFlavor(w){
  const {shelf}=w;
- if(!w.retail||!shelf.player)return;
- const flavor=shelf.field8267,start=shelf.player.strip.named('BarsA').index;
- remapOddballzFlavorFrames(shelf.player,Array.from({length:7},(_,i)=>start+i),flavor,w.scene.colours);
+ const player=shelf.player??(w.slimeFood?shelf.staticButtons:null);
+ if(!w.retail||!player)return;
+ const flavor=shelf.field8267,start=player.strip.named('BarsA').index;
+ const count=shelf.player?7:Math.min(7,oddballzFilmstripSequenceLength(player,start));
+ remapOddballzFlavorFrames(player,Array.from({length:count},(_,i)=>start+i),flavor,w.scene.colours);
  for(const tube of spritesOf(w,24))if(tube){
   tube.field7f71=flavor+1;
   remapOddballzFoodTube(tube,flavor,w.scene.colours);
@@ -296,6 +318,14 @@ function expanded(out,a,b,c){
  out.right=s16(Math.max(a.right,b.right,c?c.right:-Infinity)+5);
  out.top=s16(Math.min(a.top,b.top,c?c.top:Infinity)-5);
  out.bottom=s16(Math.max(a.bottom,b.bottom,c?c.bottom:-Infinity)+5);
+}
+// 1150:4b86 builds the return area from the Ball, Dropper and Food slots.
+export function compactOddballzToyBounds(strip,dx,dy,foodSlot=null){
+ const bounds=zero();
+ const food=strip.named('BarsA');
+ if(foodSlot)translate(foodSlot,food,dx,dy);
+ expanded(bounds,strip.named('BallA'),strip.named('DropA'),food);
+ return translate(bounds,bounds,dx,dy);
 }
 
 // 1150:4019. The jumps for slots 3 and 4 enter straight-line code that
@@ -328,13 +358,13 @@ function dirtyShelfSlot(shelf,rect){
 // 1150:1e8a..2269 advances GJarA first, then BarsA. Automatic opening
 // ignores the grab claim; hovering with an existing grab leaves the cover alone.
 export function tickOddballzShelfCovers(world){
- const {shelf,shell}=world,{home,slots}=shelf.contents,x=s16(shell.x[0]),y=s16(shell.y[0]);
- function advance(slot,automatic,offset,length,flag,availability){
-  const rect=slots[slot],hover=x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom;
+ const {shelf,shell}=world,x=s16(shell.x[0]),y=s16(shell.y[0]);
+ function advance(rect,automatic,offset,length,flag,availability){
+  const hover=x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom;
   const opening=automatic||hover;
   if(!automatic&&hover&&world.held)return;
-  if(opening&&shelf[offset]===0)world.shelfSound.irisOpen();
-  else if(!opening&&shelf[offset]===shelf[length]-1)world.shelfSound.irisClose();
+  if(opening&&shelf[offset]===0)world.shelfSound?.irisOpen();
+  else if(!opening&&shelf[offset]===shelf[length]-1)world.shelfSound?.irisClose();
   const next=s16(shelf[offset]+(opening?1:-1));
   shelf[offset]=next;
   if(opening&&next>=shelf[length])shelf[offset]=s16(shelf[length]-1);
@@ -342,8 +372,13 @@ export function tickOddballzShelfCovers(world){
   else if(automatic||shelf.field7f73!==0)dirtyShelfSlot(shelf,rect);
   shell[availability]=Number(opening);shelf[flag]=Number(opening);
  }
- advance(9,shell.field436===0,'field825f','field825d','field825b','field438');
- advance(7,shell.field43a!==0||home[7]===0,'field8265','field8263','field8261','field43c');
+ const layout=shelf.contents;
+ if(layout)advance(layout.slots[9],shell.field436===0,'field825f','field825d','field825b','field438');
+ const rect=layout?.slots[7]??shelf.paintedTray?.foodSlot;
+ if(rect){
+  const away=layout?layout.home[7]===0:shelf.paintedTray.foodAtHome===0;
+  advance(rect,shell.field43a!==0||away,'field8265','field8263','field8261','field43c');
+ }
 }
 function offsetFrame(strip,name,offset){
  if(!Number.isInteger(offset))throw Error('Shelf contents require the native animation frame offset.');

@@ -50,6 +50,26 @@ export function createOddballzShellView(shell){
 // the crate (world.js keeps the list). A world put together without a list (the tests' own small worlds) is its own
 // one unit.
 export const oddballzUnits=w=>w.units??[w];
+// Apply a toy's native contact rectangle to each creature before picking a recipient.
+// The nearest qualifying centre wins, with stage order breaking ties.
+export function nearestOddballzToyContact(w,toy,reaches){
+ const units=oddballzUnits(w);
+ let best=null,least=Infinity;
+ for(const unit of units){
+  const {cat}=unit;
+  if((units.length>1&&cat.shown===0)||!reaches(cat))continue;
+  if(units.length===1)return unit;
+  const dx=toy.middle.x-cat.middle.x,dy=toy.middle.y-cat.middle.y,distance=dx*dx+dy*dy;
+  if(distance<least){best=unit;least=distance;}
+ }
+ return best;
+}
+// Snow +7fc5 counts hits on the one original creature across all shots. Additional creatures keep
+// their own count so their periodic updates and spray reactions consume only the hits they received.
+export function oddballzSnowCounter(w,snow=w.resolveSprite(29),cat=w.cat){
+ if(!snow||!w.units||cat===w.units[0]?.cat)return snow;
+ return cat.snowHits??={field7fc5:0};
+}
 // A unit has an egg out: the entry it put on the crate's list of eggs out (1150:3033) is still there. The tray and
 // slot alone would not say so, since another unit may take the same egg later.
 export const oddballzUnitBusy=w=>!!w.unitEntries&&w.crate.out.includes(w.unitEntries[w.unit??0]);
@@ -140,7 +160,7 @@ export const ODDBALLZ_EYE_EXCHANGE_MARGIN=30;
 const eyeHome=unit=>unit.cat.sm.state===0x54?unit.egg.middle:unit.cat.middle;
 // An eye that may change creature: out of its socket (its state machine past state 1) and on the stage, in the hand
 // or not; an eye a creature holds in its mouth stays that creature's.
-const looseEye=eye=>!!eye&&eye.sm.state!==1&&eye.holder===null;
+const looseEye=eye=>!!eye&&eye.sm.state!==1&&eye.holder===null&&!eye.field5f;
 const apart=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 // Once an update, before the eyes' own updates (world.js), with every unit made. Nothing with one unit.
 export function exchangeOddballzLooseEyes(world){

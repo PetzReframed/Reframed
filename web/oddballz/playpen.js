@@ -101,27 +101,33 @@ export const ODDBALLZ_EGG_SLOTS='ABCDEFGHIJKL';
 // the crate; each toy that is at home (a button has a frame of its own only while it is pressed or lit); each egg's
 // own "PutAwayA" frame at its slot's rectangle. toys: the places to draw, eggs: [{slot (from 1), filmstrip}] of the
 // tray shown, place: where the shelf is (else oddballzShelfPlace for this surface).
-export function drawOddballzShelf(surface,shelf,{clear,toys=ODDBALLZ_SHELF_TOYS,home=null,eggs=[],place=null,funnel=true,owner=null,tray=1,drawEggTrayNumber,staticButtons=null}){
+export function drawOddballzShelf(surface,shelf,{clear,toys=ODDBALLZ_SHELF_TOYS,home=null,eggs=[],place=null,funnel=true,owner=null,tray=1,drawEggTrayNumber,staticButtons=null,shelfOpen=true,crateOpen=true,darkSwitch=null,foodOffset=0}){
  if(owner)return drawRetailShelf(surface,owner,clear,place,funnel,eggs,tray,drawEggTrayNumber);
- const base=shelf.named('ShlfA'),at=place??oddballzShelfPlace(surface,base),dx=at.x-base.left,dy=at.y-base.top;
+ const player=staticButtons?.player,base=player?shelf.frames[player.current]:shelf.named('ShlfA');
+ const at=place??oddballzShelfPlace(surface,base),dx=at.x-base.left,dy=at.y-base.top;
  const draw=(frame,rect=frame)=>drawOddballzFrame(surface,frame,rect.left+dx,rect.top+dy,clear);
  const slot=egg=>{const letter=ODDBALLZ_EGG_SLOTS[egg.slot-1];if(!letter)throw Error(`The egg crate has no slot ${egg.slot}.`);return letter;};
  // The funnel's frame only while the funnel sprite is not out (+0x7f79; milestone 6, world.js).
- if(funnel)draw(shelf.named('Shlf_FnlA'));draw(base);
- if(staticButtons?.entries[10]||staticButtons?.entries[11])drawEggTrayNumber?.(surface,tray,at.x+(tray<10?129:126),at.y+59);
- if(staticButtons)for(let i=4;i<staticButtons.entries.length;i++){
+ if(!darkSwitch){if(crateOpen&&funnel)draw(shelf.named('Shlf_FnlA'));draw(base);}
+ if(crateOpen&&(staticButtons?.entries[10]||staticButtons?.entries[11]))drawEggTrayNumber?.(surface,tray,at.x+(tray<10?129:126),at.y+59);
+ const lastButton=shelfOpen?(crateOpen?11:9):6;
+ if(staticButtons)for(let i=0;i<staticButtons.entries.length&&i<=lastButton;i++){
   const entry=staticButtons.entries[i];if(!entry)continue;
   const offset=staticButtons.offsets[i],frame=shelf.frames[entry.start+offset];
   const rect=entry.rect??={};
   rect.left=frame.left+dx;rect.right=frame.right+dx;rect.top=frame.top+dy;rect.bottom=frame.bottom+dy;
-  if(offset)draw(frame);
+  if(!darkSwitch&&offset)draw(frame);
  }
- for(const egg of eggs)draw(shelf.named(`Egg${slot(egg)}_Shadow`));
- for(let i=0;i<ODDBALLZ_SHELF_TOYS.length;i++){
+ if(darkSwitch){draw(darkSwitch);return{x:at.x,y:at.y,width:base.width,height:base.height};}
+ if(crateOpen)for(const egg of eggs)draw(shelf.named(`Egg${slot(egg)}_Shadow`));
+ if(shelfOpen)for(let i=0;i<ODDBALLZ_SHELF_TOYS.length;i++){
   const name=ODDBALLZ_SHELF_TOYS[i];
-  if(home?home[i]:toys.includes(name))draw(shelf.named(name));
+  if(home?home[i]:toys.includes(name)){
+   const strip=staticButtons?.strip??shelf,baseFrame=strip.named(name);
+   draw(i===7&&foodOffset?strip.frames[baseFrame.index+foodOffset]:baseFrame,baseFrame);
+  }
  }
- for(const egg of eggs)draw(egg.filmstrip.named('PutAwayA'),shelf.named(`Egg${slot(egg)}`));
+ if(crateOpen)for(const egg of eggs)draw(egg.filmstrip.named('PutAwayA'),shelf.named(`Egg${slot(egg)}`));
  return{x:at.x,y:at.y,width:base.width,height:base.height};
 }
 
@@ -185,10 +191,13 @@ export function drawOddballzPlaypen({tile,shelf,eggs,colours,stage,place=null,cr
 // toyCopies: whether the Shelf hands a toy out again while that toy is out (toy-copies.js; the page asks for it).
 export function createOddballzPlaypen(scene,stage,{readLocalTime,retainTrace,creatures,toyCopies}={}){
  const random=createOddballzRandom(scene.randomState??ODDBALLZ_FUZZ_SEED),world=createOddballzWorld({...scene,eggs:scene.eggs??[]},stage,random,{readLocalTime,retainTrace,creatures,toyCopies}),pointer=createOddballzPointer();
- const base=scene.shelf.named('ShlfA');let background=null,backgroundTile=null;
+ let background=null,backgroundTile=null;
  return{world,pointer,
   get stage(){return{...world.stage};},
-  get shelf(){return{...world.place,width:base.width,height:base.height};},
+  get shelf(){
+   const {left,top,right,bottom}=world.shelf.rect;
+   return{x:left,y:top,width:right-left,height:bottom-top};
+  },
   get creature(){const c=world.cat;return c.shown&&c.being?{...c.being.rect}:null;},
   get updates(){return world.updates;},
   get being(){return world.cat.being;},
@@ -243,19 +252,31 @@ export function updateOddballzShownPicture(pixels,shown,words,palette,width,heig
   for(let i=first;i<last;i++)words[i]=palette[pixels[i]];
   if(first-start<left)left=first-start;if(last-start>right)right=last-start;if(y<top)top=y;bottom=y+1;
  };
+ let historyStart=0,historyEnd=pixels.length;
  if(!aligned)for(let y=0;y<height;y++)row(y);
  else{
   let next=0; // the first row not yet looked at
+  const firstWord=nextDifferentWord(now,before,0,now.length);
+  const tailStart=now.length*4;
+  while(historyEnd>tailStart&&shown[historyEnd-1]===pixels[historyEnd-1])historyEnd--;
+  historyStart=firstWord*4;
+  let wordEnd=now.length;
+  if(historyEnd===tailStart){
+   if(firstWord===now.length)return null;
+   wordEnd=lastDifferentWord(now,before,now.length-1,firstWord)+1;
+   historyEnd=wordEnd*4;
+  }
   // Each word whose pixels changed index: the rows that hold its four pixels, then on from the word that holds the next
   // row's start.
-  for(let w=nextDifferentWord(now,before,0,now.length);w<now.length&&next<height;w=nextDifferentWord(now,before,w+1,now.length)){
+  for(let w=firstWord;w<wordEnd&&next<height;w=nextDifferentWord(now,before,w+1,wordEnd)){
    const last=Math.min(height-1,Math.floor(((w<<2)+3)/width));
    for(let y=Math.max(next,Math.floor((w<<2)/width));y<=last;y++)row(y);
    next=last+1;w=Math.max(w,((next*width)>>2)-1);
   }
   for(let y=Math.max(next,Math.floor((now.length<<2)/width));y<height;y++)row(y); // the pixels after the last whole word
  }
- shown.set(pixels);
+ if(historyStart===0&&historyEnd===pixels.length)shown.set(pixels);
+ else shown.set(pixels.subarray(historyStart,historyEnd),historyStart);
  return top<height?[left,top,right,bottom]:null;
 }
 // The stage's colours: 4 bytes a pixel for a canvas, each index's palette colour (the 256-colour display's palette).

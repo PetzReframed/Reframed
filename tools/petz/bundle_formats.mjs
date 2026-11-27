@@ -25,17 +25,21 @@ import {packBrowserAnimation,unpackBrowserAnimation} from '../../web/shared/brow
 const job=JSON.parse(readFileSync(process.argv[2],'utf8')),results=[],seen=new Map();
 const brotli=bytes=>zlib.brotliCompressSync(bytes,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:5,[zlib.constants.BROTLI_PARAM_SIZE_HINT]:bytes.length}}).length;
 const ascii=(bytes,at,text)=>bytes.length>=at+text.length&&[...text].every((c,i)=>bytes[at+i]===c.charCodeAt(0));
-// The package of a sound's bytes with the asset tree's stream of it, or null when the tree holds none or its stream
-// and the bytes' recipe do not rebuild them. made: browserSoundFlacPack's answer for the bytes.
-function treeSound(bytes,key,made){
- const file=job.sounds?.[key];if(!file||!made)return null;
- try{const flac=new Uint8Array(readFileSync(file));return Buffer.compare(browserSoundFlacUnpack({recipe:made.recipe,flac}),bytes)?null:writeBrowserSoundFlacPackage({recipe:made.recipe,flac});}
- catch{return null;}
+// Use the recorded stream when its samples rebuild the shipped WAV exactly.
+function treeSound(bytes,key){
+ const file=job.sounds?.[key];if(!file)return null;
+ try{
+  const made=browserSoundFlacPack(bytes,readFileSync(file));
+  if(made&&!Buffer.compare(browserSoundFlacUnpack(made),bytes))return writeBrowserSoundFlacPackage(made);
+ }catch{}
+ return null;
 }
 // [kind, package] of a range's bytes (key: their SHA-256), or null.
 function convert(bytes,key){
  let kind,packed=null,unpack;
- if(ascii(bytes,0,'RIFF')&&ascii(bytes,8,'WAVE')){kind=2;unpack=unpackBrowserSound;const made=browserSoundFlacPack(bytes);packed=treeSound(bytes,key,made)??(made&&writeBrowserSoundFlacPackage(made));}
+ if(ascii(bytes,0,'RIFF')&&ascii(bytes,8,'WAVE')){kind=2;unpack=unpackBrowserSound;packed=treeSound(bytes,key);
+  if(!packed){const made=browserSoundFlacPack(bytes);if(made)packed=writeBrowserSoundFlacPackage(made);}
+ }
  else if(bytes.length>=6&&(bytes[0]|bytes[1]<<8|bytes[2]<<16|bytes[3]<<24)>>>0===bytes.length&&bytes[4]===15&&bytes[5]===0){
   kind=3;unpack=unpackBrowserAnimation;for(const balls of job.balls){packed=packBrowserAnimation(bytes,balls);if(packed)break;}
  }else{kind=1;unpack=unpackBrowserSprite;packed=packBrowserSprite(bytes);}

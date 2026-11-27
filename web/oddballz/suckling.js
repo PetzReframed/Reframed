@@ -47,9 +47,11 @@ function restoreCoat(w){
 }
 
 function sucklingSound(w){
- const {cat,shell}=w,defaults=cat.sound.requestDefaults;
+ const {cat,shell}=w;
  const pan=Math.max(-100,Math.min(100,Math.trunc((cat.middle.x<<16>>16)*200/shell.width)-100));
  w.random.next();
+ if(!cat.sound)return;
+ const defaults=cat.sound.requestDefaults;
  cat.sound.admit({loop:defaults.field3a,pan,pitch:defaults.field40,volume:defaults.field44,id:95,filenameFlag:0},shell);
 }
 

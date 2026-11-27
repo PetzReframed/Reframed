@@ -69,6 +69,30 @@ test('both sorts and output reads preserve live getter order',()=>{
  const a=fixture(),b=fixture();assert.deepEqual(draws(a.patch,0.25),reference(b.patch,0.25));assert.deepEqual(a.events,b.events);
 });
 
+test('a lone moving GPU layer needs no property descriptor probes and retains its selected coordinates',()=>{
+ const fixture=()=>{
+  const events=[],probes=[],layers=[];let left=2;
+  layers.push(new Proxy({
+   get moving(){events.push('moving');return true;},
+   get z(){assert.fail('a lone layer cannot trigger a depth comparison');},
+   get left(){events.push('left');layers[0]=layer(9,false);return left++;},
+   get top(){events.push('top');return -1;},
+   get dx(){events.push('dx');return -4;},
+   get dy(){events.push('dy');return 2;}
+  },{getOwnPropertyDescriptor(target,key){probes.push(key);return Reflect.getOwnPropertyDescriptor(target,key);}}));
+  return {patch:{layers},events,probes};
+ };
+ const actual=fixture(),oracle=fixture();
+ assert.deepEqual(draws(actual.patch,.5),reference(oracle.patch,.5));
+ assert.deepEqual(actual.events,['moving','left','top','left','dx','top','dy']);
+ assert.deepEqual(actual.probes,[]);
+ const numeric=layer(1),probes=[];
+ assert.deepEqual(draws({layers:[new Proxy(numeric,{getOwnPropertyDescriptor(target,key){
+  probes.push(key);return Reflect.getOwnPropertyDescriptor(target,key);
+ }})]},.5),reference({layers:[numeric]},.5));
+ assert.deepEqual(probes,[]);
+});
+
 test('second-sort and output failures retain the original error and read prefix',()=>{
  for(const failure of ['second-sort','output']){
   const error=Error(failure),fixture=()=>{

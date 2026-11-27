@@ -24,7 +24,7 @@ function open(picker,w){
  picker.swatches=Array.from({length:6},(_,i)=>translate(strip.named('View_View'+i+'A'),x,y));
  picker.selectors=Int16Array.from(picker.swatches,(_,i)=>(picker.field7f75+i)%count);
  setOddballzSpriteRect(picker,frame,w.stage);dirtyOddballzPhysicalOwner(picker);
- playOddballzPhysicalSound(picker,97,w.shell);
+ if(picker.sound)playOddballzPhysicalSound(picker,97,w.shell);
 }
 // 1150:7291. The first immediate scroll subtracts four extra ticks,
 // then held scrolling consumes two ticks per row.
@@ -43,7 +43,7 @@ function turn(picker,direction){
 }
 function close(picker,w){
  w.held=0;picker.field7f7b=0;putOddballzPhysicalInShelf(picker,1,w);
- playOddballzPhysicalSound(picker,97,w.shell);
+ if(picker.sound)playOddballzPhysicalSound(picker,97,w.shell);
 }
 
 // 1150:69b1..7290, the type32 +f0 override. Walking out of both rectangles

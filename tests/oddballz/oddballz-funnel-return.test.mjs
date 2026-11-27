@@ -88,6 +88,28 @@ test('an early closed funnel queues44 and restores selectors9 then7 to zero thro
  f.done();step(f);assert.equal(f.cat.sm.state,0x15);assert.equal(f.cat.z,0);assert.equal(f.sprite.fudgers[0].aimDisabled,true);
 });
 
+test('a returning egg closes the shared funnel while another creature recovers from an interrupted return',()=>{
+ const f=fixture(),w=f.w;
+ const other={...w,cat:states.createOddballzCat(),egg:eggs.createOddballzEgg(),shell:{eggTray:1,eggSlot:4}};
+ w.units=other.units=[w,other];
+ step(f,1);
+ eggs.openOddballzFunnel(w,0);step(f);
+ assert.deepEqual([f.cat.sm.state,f.cat.out,f.cat.z],[0x25,1,0]);
+ eggs.openOddballzFunnel(other,1);w.crate.funnelBusy=1;
+ const egg=other.egg;
+ Object.assign(egg,{holder:null,shown:1,falling:1,fall:1});
+ eggs.setOddballzSpriteRect(egg,{left:100,top:351,right:120,bottom:371},w.stage);
+ eggs.updateOddballzEgg(egg,other);
+ assert.equal(egg.falling,0);assert.equal(egg.holder,'shelf');
+ assert.deepEqual(w.crate.out,[{tray:2,slot:3}]);
+ assert.deepEqual([w.crate.funnel,w.crate.funnelBusy],[0,0]);
+ // The first creature finishes its recovery after the other egg is already put away.
+ f.done();step(f);
+ assert.deepEqual([f.cat.sm.state,f.cat.inEgg,f.cat.z],[0x15,0,0]);
+ assert.deepEqual(w.crate.out,[{tray:2,slot:3}]);
+ assert.deepEqual([egg.holder,w.crate.funnel,w.crate.funnelBusy],['shelf',0,0]);
+});
+
 test('recovery clamps zero against actual species bounds instead of assuming it is always allowed',()=>{
  const f=fixture();f.cat.scaleBounds={ball:[150,250],model:[20,80]};step(f,1);f.w.crate.funnel=0;step(f);
  assert.equal(f.sprite.fudgers[17].target,20);assert.equal(f.sprite.fudgers[18].target,-20);

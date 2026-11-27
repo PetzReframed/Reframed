@@ -95,7 +95,11 @@ class BrowserSelectionTests(unittest.TestCase):
         # Only a publishing run pushes, and with no status function the implied success() requires every check to pass.
         self.assertEqual(re.findall(r'^\s*if:\s*(.*)$',publish,re.M),["env.PUBLISH == 'true'"])
         for word in ('always()','failure()','cancelled()','continue-on-error'):self.assertNotIn(word,publish)
-        self.assertLess(workflow.index('--iphone webkit --packet-cache'),workflow.index('docker buildx build'))
+        production=next(s for s in steps if s.startswith('Build the production image\n'))
+        self.assertIn('docker buildx build',production)
+        self.assertLess(workflow.index('--iphone webkit --packet-cache'),workflow.index(production))
+        for browser in browsers:
+            self.assertLess(steps.index(browser),steps.index(publish))
 
 class PortableContracts(unittest.TestCase):
     def test_no_native_fixture_imports(self):

@@ -84,6 +84,20 @@ test('a new song is taken as Petz 5 takes one; a stored song only has to be what
  const kinds=oddballzLocalFileKinds();assert.deepEqual([kinds.kept('songs'),kinds.kept('eggs'),kinds.sounded('songs'),kinds.pictured('songs'),kinds.whole('songs')],[true,false,true,false,true]);
 });
 
+test('desktop Pop Box accepts a song when stored music already exceeds the web byte budget',async()=>{
+ const origin=localFilesOrigin(),open=opener(origin,testKeeper()),audio=pcmWave({frames:10});
+ const first=await addOddballzLocalSong(open,'First.wav',audio,{stockSongs:4});
+ const record=origin.local().files.get(first.filename.slice(1).toLowerCase());
+ record.size=popBoxImportBytes;
+ await assert.rejects(addOddballzLocalSong(open,'Second.wav',audio,{stockSongs:4}),localFileCode('folder-quota','64'));
+ const previous=globalThis.__REFRAMED_DESKTOP__;
+ try{
+  globalThis.__REFRAMED_DESKTOP__=true;
+  const second=await addOddballzLocalSong(open,'Second.wav',audio,{stockSongs:4});
+  assert.equal(second.filename,oddballzSongPath('Second.wav'));
+ }finally{if(previous===undefined)delete globalThis.__REFRAMED_DESKTOP__;else globalThis.__REFRAMED_DESKTOP__=previous;}
+});
+
 test('a stored song comes back byte for byte: kept as its sound package where that is smaller, as its WAV where it is not',async()=>{
  const origin=localFilesOrigin(),keeper=testKeeper(),open=opener(origin,keeper);
  const quiet=pcmWave({frames:4000,level:3}),tiny=pcmWave({bits:8,frames:1,level:1}),dressed=pcmWave({bits:8,frames:1,level:1,list:true,pad:true});

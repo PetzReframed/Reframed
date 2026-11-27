@@ -1,4 +1,15 @@
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
+mod updates;
+mod update_settings;
+mod resources;
+mod rehoming;
+mod voice;
+#[cfg(windows)]
+mod background;
+#[cfg(any(not(windows), test))]
+mod desktop_fullscreen;
+#[cfg(windows)]
+mod screensaver;
 
 use axum::{
     body::Body,
@@ -13,13 +24,28 @@ use std::{io, net::{Ipv4Addr, TcpListener}, time::Duration};
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 use tower_http::services::ServeDir;
 
+fn digest_hex(digest: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut text = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        write!(text, "{byte:02x}").expect("writing to String cannot fail");
+    }
+    text
+}
+
+#[test]
+fn digest_hex_preserves_leading_zeroes_and_lowercase() {
+    assert_eq!(digest_hex(&[0, 10, 16, 255]), "000a10ff");
+}
+
 fn server_headers(response: &mut Response, path: &str) {
     let headers = response.headers_mut();
     headers.insert("cross-origin-opener-policy", HeaderValue::from_static("same-origin"));
     headers.insert("cross-origin-embedder-policy", HeaderValue::from_static("require-corp"));
     headers.insert("cross-origin-resource-policy", HeaderValue::from_static("same-origin"));
     headers.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
-    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    let private = path.starts_with("/api/rehoming/") || path == "/__desktop/rehoming/origin";
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(if private { "no-store" } else { "no-cache" }));
     let content_type = match path {
         "/api/health" | "/api/runtime-config" | "/api/native-help" |
         "/api/voice-engine" | "/api/voice-vocabulary" | "/api/rehoming/pets" => "application/json",
@@ -33,10 +59,20 @@ fn server_headers(response: &mut Response, path: &str) {
 
 fn main() {
     let smoke = std::env::args().any(|arg| arg == "--smoke-test");
-    tauri::Builder::default().setup(move |app| {
-        let (port, entry) = match app.config().identifier.as_str() {
-            "org.reframed.petz" => (47551, "/petz/"),
-            "org.reframed.oddballz" => (47552, "/oddballz/"),
+    let mut builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+    if !updates::PUBLIC_KEY.trim().is_empty() {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().pubkey(updates::PUBLIC_KEY.trim()).build());
+    }
+    builder.setup(move |app| {
+        if smoke {
+            if let Some(path) = std::env::args_os().skip_while(|arg| arg != "--verify-update-package").nth(1) {
+                updates::verify_smoke_package(app.handle(), std::path::Path::new(&path))
+                    .map_err(|error| io::Error::other(error.to_string()))?;
+            }
+        }
+        let (port, entry, game, label) = match app.config().identifier.as_str() {
+            "org.reframed.petz" => (47551, "/petz/", "petz", "Petz-5-Reframed"),
+            "org.reframed.oddballz" => (47552, "/oddballz/", "oddballz", "Oddballz-Reframed"),
             other => return Err(io::Error::other(format!("Unknown game identifier {other}")).into()),
         };
         let root = app.path().resource_dir()?.join("payload");
@@ -44,12 +80,45 @@ fn main() {
             return Err(io::Error::new(io::ErrorKind::NotFound, format!("Missing bundled page {entry}")).into());
         }
         // The port is part of the IndexedDB origin. Bind it before opening the webview.
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))?;
+        #[cfg(windows)]
+        let saver = if game == "petz" { screensaver::mode()? } else { None };
+        let listener = match TcpListener::bind((Ipv4Addr::LOCALHOST, port)) {
+            Ok(listener) => listener,
+            #[cfg(windows)]
+            Err(error) if game == "petz" && !smoke && error.kind() == io::ErrorKind::AddrInUse => {
+                if let Some(mode) = saver {
+                    screensaver::forward(app.handle(), mode)?;
+                    app.handle().exit(0);
+                    return Ok(());
+                }
+                screensaver::take_over_listener(app.handle(), port)?
+            }
+            Err(error) => return Err(error.into()),
+        };
         listener.set_nonblocking(true)?;
         let authority = listener.local_addr()?.to_string();
         let origin = format!("http://{authority}");
         let redirect = move || async move { Redirect::temporary(entry) };
-        let service = Router::new()
+        let smoke_exit_ready = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let mut routes = Router::new();
+        if smoke {
+            let ready = smoke_exit_ready.clone();
+            routes = routes.route("/__desktop_smoke/ready", axum::routing::post(move || async move {
+                ready.store(true, std::sync::atomic::Ordering::Release);
+                StatusCode::NO_CONTENT
+            }));
+        }
+        let routes = resources::serve(routes, app.handle(), game, &origin, smoke)?;
+        let update_path = app.path().app_config_dir()?.join("update-settings.json");
+        let routes = if smoke { routes } else { update_settings::serve(routes, update_path.clone(), &origin) };
+        let routes = if game == "petz" && !smoke { rehoming::serve(routes, &origin) } else { routes };
+        let routes = if game == "petz" {
+            voice::serve(routes, &root, app.path().app_cache_dir()?.join("voice-packages"), &origin)?
+        } else { routes };
+        let handoff = std::sync::Arc::new(tokio::sync::Notify::new());
+        #[cfg(windows)]
+        let routes = if game == "petz" && !smoke { screensaver::serve(routes, app.handle().clone(), saver.map(|_| handoff.clone()))? } else { routes };
+        let service = routes
             .route("/", get(redirect))
             .route("/games/", get(redirect))
             .fallback_service(ServeDir::new(root))
@@ -65,9 +134,9 @@ fn main() {
                 }
             }));
         let server_app = app.handle().clone();
-        tauri::async_runtime::spawn(async move {
+        let server = tauri::async_runtime::spawn(async move {
             let result = match tokio::net::TcpListener::from_std(listener) {
-                Ok(listener) => axum::serve(listener, service).await,
+                Ok(listener) => axum::serve(listener, service).with_graceful_shutdown(async move { handoff.notified().await }).await,
                 Err(error) => Err(error),
             };
             if let Err(error) = result {
@@ -75,24 +144,81 @@ fn main() {
                 server_app.exit(1);
             }
         });
+        #[cfg(windows)]
+        if let Some(mode) = saver {
+            screensaver::show(app.handle(), mode)?;
+            return Ok(());
+        }
         let nav_app = app.handle().clone();
+        #[cfg(not(windows))]
+        let previous_fullscreen = std::sync::Mutex::new(None);
         let url = origin.parse()?;
         let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
             .title(app.config().product_name.as_deref().unwrap_or("Reframed"))
-            .inner_size(1280.0, 800.0)
+            .initialization_script("window.__REFRAMED_DESKTOP__ = true;")
+            .initialization_script("window.__REFRAMED_DESKTOP_RESOURCES__ = true;")
             .incognito(smoke)
             .on_navigation(move |url| {
+                if game == "petz" && matches!(url.as_str(),
+                    "https://reframed.petzonline.party/" |
+                    "https://github.com/PetzReframed/Reframed" |
+                    "https://discord.com/invite/6YS8SAqZsV"
+                ) {
+                    if let Err(error) = open::that_detached(url.as_str()) {
+                        eprintln!("Could not open the Petz Web link in the system browser: {error}");
+                    }
+                    return false;
+                }
                 if url.scheme() != "http" || url.host_str() != Some("127.0.0.1") || url.port() != Some(port) {
                     return false;
                 }
+                if url.path() == "/__desktop/close" {
+                    // The installer recognizes 73 only after the checks and the real File > Exit.
+                    let code = if !smoke { 0 }
+                        else if smoke_exit_ready.load(std::sync::atomic::Ordering::Acquire) { 73 }
+                        else { 1 };
+                    nav_app.exit(code);
+                    return false;
+                }
+                if game == "petz" && matches!(url.path(), "/__desktop/background/enter" | "/__desktop/background/leave") {
+                    let active = url.path().ends_with("/enter");
+                    if let Some(window) = nav_app.get_webview_window("main") {
+                        #[cfg(windows)]
+                        let result = background::set(&window, active);
+                        #[cfg(not(windows))]
+                        let result = desktop_fullscreen::transition(
+                            &mut previous_fullscreen.lock().unwrap_or_else(|e| e.into_inner()),
+                            active, || window.is_fullscreen(), |value| window.set_fullscreen(value),
+                        );
+                        if let Err(error) = result {
+                            eprintln!("Desktop scene window: {error}");
+                        }
+                    }
+                    return false;
+                }
+                #[cfg(windows)]
+                if !smoke && game == "petz" && screensaver::menu(nav_app.clone(), url.path()) { return false; }
                 if smoke && url.path() == "/__desktop_smoke" {
-                    let success = url.query() == Some("pass");
-                    if !success { eprintln!("Packaged game smoke check failed: {}", url.query().unwrap_or_default()); }
-                    nav_app.exit(if success { 0 } else { 1 });
+                    eprintln!("Packaged game smoke check failed: {}", url.query().unwrap_or_default());
+                    nav_app.exit(1);
                     return false;
                 }
                 true
             });
+        if game == "petz" {
+            #[cfg(windows)]
+            { window = window.initialization_script("window.__REFRAMED_WIN32_COLOR_KEY__=true;"); }
+            #[cfg(not(windows))]
+            { window = window.transparent(true); }
+            window = window.initialization_script("window.__REFRAMED_PETZ_DESKTOP_SCENE__=true;");
+            #[cfg(windows)]
+            if !smoke { window = window.initialization_script("window.__REFRAMED_WINDOWS_PETZ_SAVER__=true;"); }
+            // Native 1024 x 768 frame with the original 26-pixel caption cropped.
+            window = window.inner_size(1024.0, 742.0)
+                .initialization_script("window.__REFRAMED_DESKTOP_PETZ__ = true;");
+        } else {
+            window = window.inner_size(1280.0, 800.0);
+        }
         if smoke {
             window = window.initialization_script(include_str!("smoke.js"));
             let timeout_app = app.handle().clone();
@@ -102,7 +228,25 @@ fn main() {
                 timeout_app.exit(1);
             });
         }
-        window.build()?;
+        let main_window = window.build()?;
+        if game == "oddballz" && !smoke {
+            let game_app = app.handle().clone();
+            let close_request = format!("if (window.dispatchEvent(new Event('reframed-close-request', {{cancelable:true}}))) location.assign('{origin}/__desktop/close')");
+            main_window.on_window_event(move |event| {
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                    if let Some(window) = game_app.get_webview_window("main") {
+                        // Before the menu binds there is no live playpen to save.
+                        api.prevent_close();
+                        if let Err(error) = window.eval(&close_request) {
+                            eprintln!("Could not request the final Oddballz checkpoint: {error}");
+                        }
+                    }
+                }
+            });
+        }
+        if !smoke {
+            updates::start(app.handle().clone(), game, label, server, update_path);
+        }
         Ok(())
     }).run(tauri::generate_context!()).expect("Unable to start game");
 }

@@ -31,6 +31,26 @@ test('Pick A Pet lists all but the trailing special breeds and queues command 9 
  assert.deepEqual([f.shell.field504,f.shell.field508,f.shell.flag50c],[231,260,1]);
  assert.deepEqual(f.events.at(-1),['notice',9,f.menus[0]]);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+test('the shared menu icon selector reads each breed descriptor and the current icon owner on every request',()=>{
+ const {world,heap,api,actor,items}=setup(2,['Alley Cat','Tabby','Pig','Bunny']);
+ delete world.selectNativeAdoptionMenuIcon4d70a0;
+ const descriptors=heap.bytes(world.global66a598);
+ const data=new DataView(descriptors.buffer,descriptors.byteOffset,descriptors.byteLength);
+ data.setUint32(0x314,1,true);
+ data.setUint32(0x430+0x314,1,true);
+ data.setInt32(0x430+0x310,1,true);
+ for(const visit of [1,2]){
+  const owner=world.allocateNativePetConstruction(8);
+  const first={visit,slot:4},second={visit,slot:0};
+  heap.writePointer(owner,4,first);
+  heap.writePointer(owner,0,second);
+  world.global66a968=owner;
+  items.length=0;
+  api.request(actor,0);
+  assert.equal(items[0].unchecked,first);
+  assert.equal(items[1].unchecked,second);
+ }
+});
 test('single-species installs skip only the last breed and slot zero anchors on the first button',()=>{
  const f=setup(0,['Alley Cat','Tabby','Bunny']);f.api.request(f.actor,0);
  assert.deepEqual(f.events.filter(e=>e[0]==='insert').map(e=>e[7]),['Alley Cat','Tabby','Random']);

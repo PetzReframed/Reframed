@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 import subprocess
 import unittest
+from unittest.mock import patch
 import zipfile
 from tools.shared.build_game_artifact import allowed, package, committed_files, MOD_VALIDATOR_FILES
 
@@ -188,7 +189,9 @@ class GameBuildArtifactTests(unittest.TestCase):
             git('config', 'user.email', 'fixture@example.invalid')
             git('config', 'user.name', 'Fixture')
             git('config', 'core.autocrlf', 'false')
-            files = self.files() | {'build/resources/petz/source/original.dog': b'private'}
+            engine = self.files() | {'web/shared/one.js': b'// one', 'web/shared/copy.js': b'// one',
+                                     'server/shared/empty.py': b''}
+            files = engine | {'resources/petz/source/original.dog': b'private', 'tests/unused.py': b'test'}
             for name, data in files.items():
                 p = root/name
                 p.parent.mkdir(parents=True, exist_ok=True)
@@ -197,6 +200,14 @@ class GameBuildArtifactTests(unittest.TestCase):
             git('commit', '-qm', 'fixture')
             commit = git('rev-parse', 'HEAD').decode().strip()
             (root/'web/petz/native-application-page.js').write_bytes(b'dirty code')
-            self.assertEqual(committed_files(root, commit), self.files())
+            with patch('subprocess.check_output', wraps=subprocess.check_output) as calls:
+                self.assertEqual(committed_files(root, commit), engine)
+            listing, batch = calls.call_args_list
+            # Exercise the actual Git path filters, including the two root dotfiles.
+            listed = subprocess.check_output(listing.args[0], cwd=root).split(b'\0')
+            self.assertEqual({record.split(b'\t', 1)[1].decode() for record in listed if record}, set(engine))
+            ids = batch.kwargs['input'].splitlines()
+            self.assertEqual(len(ids), len(set(engine.values())))
+            self.assertEqual(len(set(ids)), len(ids))
 
 if __name__ == '__main__': unittest.main()

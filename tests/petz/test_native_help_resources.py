@@ -15,7 +15,106 @@ HLP_SHA256 = "fae8af2fe7b6dd8a9ce0d6b5569e663b052df55176c47a0dec2e3bf57cd8c548"
 CNT_SHA256 = "a247d0b349e8cec004d66aee637022d8bfbb5406e03707ea142a47a23d0abfc6"
 
 
+def authored_help_file(picture=None):
+    def tree(layout, rows):
+        page_size = 256
+        entries = b"".join(rows)
+        leaf = struct.pack("<HHhH", page_size - 8 - len(entries), len(rows), -1, 0xffff) + entries
+        header = struct.pack("<HHH16sHHHhHHI", 0x293b, 0, page_size, layout, 0, 0, 0, -1, 1, 1, len(rows))
+        return header + leaf.ljust(page_size, b"\0")
+
+    def record(kind, previous, following, fields, strings):
+        text_at = 21 + len(fields)
+        return struct.pack("<IIiiIB", text_at + len(strings), len(strings), previous, following, text_at, kind) + fields + strings
+
+    topic_title = b"Caf\xe9\0"
+    body_text = b"Read\0here.\0"
+    # A formatting command separates the two text runs. The picture command
+    # carries a four-byte reference to external picture zero.
+    commands = b"\x83\xff" if picture is None else b"\x86\x03\x08\x80\x00\x00\x00\x00\xff"
+    body_at = 12 + 21 + 28 + len(topic_title)
+    topic = (struct.pack("<iii", -1, 12, -1)
+             + record(2, -1, body_at, struct.pack("<7i", 0, -1, -1, 0, -1, body_at, -1), topic_title)
+             + record(0x20, 12, -1, struct.pack("<HB4xH", 0x8000, len(body_text) * 2, 0x0800) + commands, body_text))
+    title = b"Field guide\0"
+    face = b"Fixture Serif\0"
+    files = {
+        "|SYSTEM": struct.pack("<HHHIHHH", 0x036c, 33, 1, 0, 0, 1, len(title)) + title,
+        "|TOPIC": topic,
+        "|FONT": struct.pack("<4H", 1, 1, 8, 8 + len(face)) + face
+                 + struct.pack("<BBBH3B3x", 5, 21, 1, 0, 9, 41, 75),
+        "|CONTEXT": tree(b"L4", [struct.pack("<II", 0x11, 0)]),
+        "|TTLBTREE": tree(b"Lz", [struct.pack("<I", 0) + topic_title]),
+        "|KWBTREE": tree(b"i24", [b"Reading\0" + struct.pack("<HI", 1, 0)]),
+        "|KWDATA": struct.pack("<I", 0),
+    }
+    if picture is not None:
+        files["|bm0"] = picture
+    payload = bytearray()
+    directory = []
+    for name, data in sorted(files.items()):
+        directory.append(name.encode("ascii") + b"\0" + struct.pack("<I", 16 + len(payload)))
+        payload.extend(struct.pack("<IIB", 9 + len(data), len(data), 0) + data)
+    directory_at = 16 + len(payload)
+    index = tree(b"z4", directory)
+    payload.extend(struct.pack("<IIB", 9 + len(index), len(index), 0) + index)
+    return struct.pack("<4I", 0x35f3f, directory_at, 0xffffffff, 16 + len(payload)) + payload
+
+
+def authored_help_picture():
+    # Two three-pixel, byte-indexed scanlines with a padding byte on each.
+    # Literal four, repeat two, literal two.
+    packed = bytes.fromhex("84 00 01 00 ac 02 01 82 00 bd")
+    palette = bytes.fromhex("02 03 05 00 07 0b 0d 00")
+    # The low bit selects the size of each variable-length WinHelp integer.
+    fields = struct.pack("<BBHHBB6H", 6, 1, 96*2, 96*2, 1*2, 8*2, 3*2, 2*2, 2*2, 1*2, len(packed)*2, 0)
+    pixel_offset = len(fields) + 8 + len(palette)
+    return struct.pack("<HHI", 0x506c, 1, 8) + fields + struct.pack("<II", pixel_offset, 0) + palette + packed
+
+
 class NativeHelpDecoderTests(unittest.TestCase):
+    def test_authored_help_picture_reference_and_rle_bitmap(self):
+        packet = convert_help(authored_help_file(authored_help_picture()), b"1 Picture=A\r\n")
+        runs = packet["topics"][0]["body"][0]["runs"]
+        self.assertEqual(runs, [{"t": "text", "text": "Read", "font": 0},
+                                {"t": "image", "bitmap": 0, "align": "inline"},
+                                {"t": "text", "text": "here.", "font": 0}])
+        image, = packet["bitmaps"]
+        self.assertEqual((image["name"], image["mime"], image["width"], image["height"]), ("bm0", "image/bmp", 3, 2))
+        expected_header = struct.pack("<2sIHHI", b"BM", 70, 0, 0, 62)
+        expected_dib = struct.pack("<IiiHHIIiiII", 40, 3, 2, 1, 8, 0, 8, 0, 0, 2, 1)
+        expected_colors_and_pixels = bytes.fromhex("02 03 05 00 07 0b 0d 00 00 01 00 ac 01 01 00 bd")
+        self.assertEqual(b64decode(image["data"], validate=True), expected_header + expected_dib + expected_colors_and_pixels)
+
+    def test_authored_help_picture_rejects_short_final_row(self):
+        with self.assertRaisesRegex(AssetError, r"Malformed WinHelp bitmap: \|bm0"):
+            convert_help(authored_help_file(authored_help_picture()[:-1]), b"")
+
+    def test_authored_help_topic_and_contents(self):
+        hlp = authored_help_file()
+        cnt = b":Base Petz5.hlp\r\n1 Reader\r\n2 Open caf\xe9=A\r\n"
+        packet = convert_help(hlp, cnt)
+        self.assertEqual((packet["title"], packet["defaultTopic"]), ("Field guide", 0))
+        self.assertEqual(packet["source"], {
+            "hlp": {"name": "Petz5.hlp", "size": len(hlp), "sha256": sha256(hlp).hexdigest()},
+            "cnt": {"name": "Petz5.cnt", "size": len(cnt), "sha256": sha256(cnt).hexdigest()}})
+        self.assertEqual(packet["fonts"], [{"face": "Fixture Serif", "size": 10.5, "bold": True, "italic": False,
+                                           "underline": True, "strike": False, "color": "#09294b"}])
+        topic, = packet["topics"]
+        self.assertEqual((topic["title"], topic["offset"], topic["nonScroll"]), ("Café", 0, []))
+        paragraph, = topic["body"]
+        self.assertEqual(paragraph["align"], "center")
+        self.assertEqual(paragraph["runs"], [{"t": "text", "text": "Read", "font": 0}, {"t": "tab"},
+                                             {"t": "text", "text": "here.", "font": 0}])
+        self.assertEqual(packet["keywords"], [{"text": "Reading", "topics": [0]}])
+        self.assertEqual(packet["contents"], [
+            {"level": 1, "text": "Reader", "context": None, "topic": None, "anchor": None},
+            {"level": 2, "text": "Open café", "context": "A", "topic": 0, "anchor": None}])
+
+    def test_authored_help_rejects_unmapped_contents_context(self):
+        with self.assertRaisesRegex(AssetError, r"missing from \|CONTEXT: Z"):
+            convert_help(authored_help_file(), b"1 Missing=Z\r\n")
+
     def test_compressed_integers(self):
         self.assertEqual(scan_word(b"\x10", 0), (8, 1))
         self.assertEqual(scan_word(b"\x03\x01", 0), (0x81, 2))

@@ -1,3 +1,4 @@
+import {createBrowserRehomeSetting} from '../shared/browser-online-options.js';
 import {createBrowserPhotoFormatSettings} from './browser-photo-format-settings.js';
 // Dedicated worker that owns one native Application, its message queue, timers
 // and native drawing. Page objects (the game container, its document and
@@ -12,7 +13,7 @@ import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {createBrowserLanguageSettings} from './browser-language-settings.js';
 import {createBrowserPetAutosaveSettings} from './browser-pet-autosave-settings.js';
 import {createBrowserRateOverlaySetting} from './browser-rate-overlay.js';
-import {createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting,createBrowserSkipIntroSetting} from './browser-general-options-extension.js';
+import {createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting,createBrowserSkipIntroSetting} from './browser-general-options-extension.js';
 
 let bridge=null,application=null,snapshotTimer=0,frameRate=null,backupReminders=null;
 const closeRequests=new Map();let nextCloseRequest=1;
@@ -50,7 +51,8 @@ function fatalRuntimeFailure(error){
 }
 
 
-async function create({pictureSlots,buffer,roots,locale='en',saveData,photoFormat:photoPreference='png',photoOptions:photoStored=null,petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,gpuDrawing:gpu=null,voiceFeedback:feedback=true,backupReminders:reminders=true,weatherFast:fast=true,pigsBunnies:pigs=false,neglectOffline:protect=false,neglectPutAway:protectPutAway=false,catsEatMice:mice=false,growWhileAway:growAway=false,nameTags:tagsOn=false,skipIntro:skip=false}){
+async function create({pictureSlots,buffer,roots,locale='en',saveData,photoFormat:photoPreference='png',photoOptions:photoStored=null,petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,gpuDrawing:gpu=null,voiceFeedback:feedback=true,backupReminders:reminders=true,pigsBunnies:pigs=false,neglectOffline:protect=false,neglectPutAway:protectPutAway=false,catsEatMice:mice=false,growWhileAway:growAway=false,nameTags:tagsOn=false,skipIntro:skip=false,rehomeEnabled=true,rehomeDefault,rehomeServer}){
+ if(uiConfiguration?.desktopResources===true){globalThis.__REFRAMED_DESKTOP_RESOURCES__=true;globalThis.__REFRAMED_DESKTOP__=true;}
  if(pictureSlots!==undefined)limitBrowserPictureCodecSlots(pictureSlots);
  bridge=connectBrowserWorkerPage({buffer,roots,post});
  const {container,optionStorage,audioContext,viewport}=bridge;
@@ -65,8 +67,6 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  backupReminders=createBrowserBackupReminderSetting({fallback:reminders});backupReminders.subscribe(v=>post({k:'backupReminders',v}));
  // Its voice command feedback switch (port setting, on by default): the page persists it and shows the feedback.
  const voiceFeedback=createBrowserVoiceFeedbackSetting({storage:{getItem:()=>String(feedback!==false),setItem(){}}});voiceFeedback.subscribe(value=>post({k:'voiceFeedback',v:value}));
- // Its fast weather switch (port setting, on by default): the page persists it; the game here applies it.
- const weatherFast=createBrowserWeatherFastSetting({storage:{getItem:()=>String(fast!==false),setItem(){}}});weatherFast.subscribe(value=>post({k:'weatherFast',v:value}));
  const pigsBunnies=createBrowserPigsBunniesSetting({initial:pigs});pigsBunnies.subscribe(value=>post({k:'pigsBunnies',v:value})); // {pig, bunny} (a boolean is both), as the page holds it
  const neglectOffline=createBrowserNeglectOfflineSetting({storage:{getItem:()=>String(protect===true),setItem(){}}});neglectOffline.subscribe(value=>post({k:'neglectOffline',v:value}));
  const neglectPutAway=createBrowserNeglectPutAwaySetting({storage:{getItem:()=>String(protectPutAway===true),setItem(){}}});neglectPutAway.subscribe(value=>post({k:'neglectPutAway',v:value}));
@@ -78,6 +78,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  // General Options' Draw name tags on petz (port setting, off by default): the page persists it; the game here gives each frame its tags.
  const nameTags=createBrowserNameTagsSetting({storage:{getItem:()=>String(tagsOn===true),setItem(){}}});nameTags.subscribe(value=>post({k:'nameTags',v:value}));
  // General Options' Skip the intro (port setting, off by default): the page persists it; the game here reads it when it starts.
+ const rehome=createBrowserRehomeSetting({fallback:rehomeEnabled,defaultServer:rehomeDefault,desktop:true});if(rehomeServer)rehome.setServerUrl(rehomeServer);workerRehomeSetting=rehome;
  const skipIntro=createBrowserSkipIntroSetting({storage:{getItem:()=>String(skip===true),setItem(){}}});skipIntro.subscribe(value=>post({k:'skipIntro',v:value}));
  // Cached local preference; only explicit writes cross to the page's persistent owner.
  const photoFormat=createBrowserPhotoFormatSettings({storage:{getItem:key=>photoStored?.[key]??photoPreference,setItem:(key,value)=>post({k:'photoFormat',v:value,key})}}); // the Toyz and Transparent boxes by their keys (photoStored), else the format
@@ -86,7 +87,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  application=await withNativeApplicationAssets({delivery:uiConfiguration?.assetDelivery,onProgress:progress=>post({k:'progress',v:progress}),onStatus:status=>post({k:'assetStatus',v:{state:status.state,room:status.room,percent:status.percent}}),onRecoveredError:recovered},async loading=>{
  const [{createBrowserNativeApplication},{payload,assets},petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([import('./browser-native-application.js'),loading,openBrowserNativePetStorage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),import('../shared/browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())]);
  post({k:'progress',v:{stage:'prepare'}});
- return createBrowserNativeApplication({saveData,language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,weatherFast,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,catsEatMice,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
+ return createBrowserNativeApplication({saveData,language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,rehome,catsEatMice,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
   viewport:()=>viewport(),
   onFailure:reportRuntimeFailure,
   onRecoveredError:recovered,
@@ -115,7 +116,10 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  snapshotTimer=setInterval(publishSnapshot,50);
 }
 
+let workerRehomeSetting;
 const commands={
+ setRehomeEnabled:value=>workerRehomeSetting.set(value),
+ setRehomeServer:value=>workerRehomeSetting.setServerUrl(value),
  create,
  setFrameRate:fps=>frameRate.set(fps),
  setBackupReminders:value=>backupReminders.set(value===true),

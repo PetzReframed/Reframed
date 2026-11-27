@@ -174,7 +174,7 @@ def child(a):
        s.page.screenshot(path=str(out/f'{name}-{fps}.png'));save(f'{name} {fps} complete')
       if a.pose_packets is not None:
        from tests.petz.pose_packet_collection import collect
-       row['posePacketActors']=collect(s,native,OBS,a.pose_packets,name)
+       row['posePacketActors']=collect(s,native,OBS,a.pose_packets,name,row['firstAdmission']['resident']['id'])
       row['errors']=s.errors;assert not s.errors;row['status']='passed'
      except BaseException as error:row['status']='failed';row['error']=repr(error);row['traceback']=traceback.format_exc();raise
      finally:

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {authoredChildBinding} from './admitted-breed-fixture.mjs';
 import {createNativeBreedStartupValues,NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
 import {createNativePetLocomotionVirtuals} from '../../web/petz/native-pet-locomotion-virtuals.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
@@ -24,14 +25,21 @@ test('follow-up action queues each opening before publishing the captured reques
  assert.throws(()=>f.api.invoke(f.actor,table,0x564,103),/queue failed/);assert.equal(f.actor.execution.field3dbc,77);
 });
 
-test('all32 module-owned follow-up getters retain their concrete constants', {skip:!process.env.PETZ_GAME_DIR},async()=>{
+async function checkFollowUpGetters(bind){
  const expected103=['B+W Shorthair.cat','Bunny.cat','Bulldog.dog','German Shepherd.dog','Papillon.dog','Pug.dog'];
+ assert.equal(NATIVE_BREED_STARTUP_EVIDENCE.length,32);
  for(const row of NATIVE_BREED_STARTUP_EVIDENCE){
-  const data=readFileSync(join(process.env.PETZ_GAME_DIR,'Resource',row.name.endsWith('.cat')?'Catz':'Dogz',row.name));
-  const binding=await createNativeBreedStartupValues({},data,{}),f=fixture();
+  const binding=await bind(row),f=fixture();
   assert.equal(f.api.invoke(f.actor,binding.vtable,0x570),expected103.includes(row.name)?103:['Siamese.cat','Poodle.dog'].includes(row.name)?106:0,row.name);
  }
  const f=fixture();assert.equal(f.api.invoke(f.actor,table,0x570),0);
+}
+test('admitted children of all 32 breeds retain their follow-up actions',()=>checkFollowUpGetters(authoredChildBinding));
+test('all32 module-owned follow-up getters retain their concrete constants', {skip:!process.env.PETZ_GAME_DIR},async()=>{
+ await checkFollowUpGetters(row=>{
+  const data=readFileSync(join(process.env.PETZ_GAME_DIR,'Resource',row.name.endsWith('.cat')?'Catz':'Dogz',row.name));
+  return createNativeBreedStartupValues({},data,{});
+ });
 });
 function fixture(){
  const events=[],actor={execution:{field0:foreign,field3e04:20,field3e08:20,field3de4:null,field3ef4:null,field3d84:0,field3da4:7}},nil={},point={field0:50,field4:50};

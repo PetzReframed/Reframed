@@ -116,15 +116,16 @@ export function clothesClosetRowClothing(world,info){
 //   is followed outward, at most 48 pixels, to the first pixel half again as bright as the frame
 //   wood (the wall); a backdrop with no such pixel keeps the rectangle's end.
 // Colours are 0xRRGGBB; null when the background is not such a surface.
-export function clothesClosetArt(world,r){
+export function clothesClosetArt(world,r,textures){
  const renderer=world.global668e30,memory=renderer?nativeRuntimeMemoryFor(renderer):null;if(!memory)return null;
  const views=createNativeHeapRecordViews(memory,renderer);views.pointers.add(4);views.pointers.add(8);const state=views.record(0,0xbc),surface=nil(state.field8)?state.field4:state.field8;if(nil(surface))return null;
- const textures=createNativeTextureDrawing(world);if(textures.bitDepth(surface)!==24)return null;
+ textures??=createNativeTextureDrawing(world);if(textures.bitDepth(surface)!==24)return null;
  const origin=textures.origin(surface,{}),bounds=textures.rectangle(surface,{}),stride=textures.stride(surface),width=bounds.field8-bounds.field0,height=bounds.fieldc-bounds.field4,pixels=textures.lock(surface);
  try{
   const at=(x,y)=>{const column=x+origin.field0,row=height-y-origin.field4-1;if(column<0||column>=width||row<0||row>=height)return-1;const i=row*stride+column*3;return(pixels[i+2]<<16)|(pixels[i+1]<<8)|pixels[i];};
   const middle=(r.field0+r.field8)>>1,frame=at(r.field0+8,r.field4+8),rail=at(middle,r.field4+1),inset=at(middle,r.field4+5),line=at(middle,r.field4+3);if(frame<0||rail<0||inset<0||line<0)return null;
-  const dark=c=>c>=0&&light(c)<light(frame)*0.35,wall=c=>c>=0&&light(c)>light(frame)*1.5;let left=r.field0,right=r.field8,outerLeft=r.field0,outerRight=r.field8;
+  const frameLight=light(frame),shadowLimit=frameLight*0.35,wallLimit=frameLight*1.5;
+  const dark=c=>c>=0&&light(c)<shadowLimit,wall=c=>c>=0&&light(c)>wallLimit;let left=r.field0,right=r.field8,outerLeft=r.field0,outerRight=r.field8;
   if(dark(inset)){for(let x=middle;x>=r.field0;x--)if(!dark(at(x,r.field4+5))){left=x+1;break;}
    for(let x=middle;x<r.field8;x++)if(!dark(at(x,r.field4+5))){right=x;break;}} //no shadow under the rail: no opening is found
   for(let x=r.field0-1;x>=r.field0-48;x--)if(wall(at(x,r.field4+1))){outerLeft=x+1;break;}
@@ -136,6 +137,7 @@ export function clothesClosetArt(world,r){
 // count and rows replace +3ca4's count and the row index; column replaces +3ccc and runs 0..last.
 // kinds (when the list exists) is told the kinds the closet holds, once for its present rows.
 export function createNativeClothesClosetFilter(world,{show=()=>{},hide=()=>{},place=()=>{},shade=()=>{},result=()=>{},kinds=null}={}){
+ const textures=createNativeTextureDrawing(world);
  let text='',category='',pending=null,open=false,at=null,source=null,size=-1,seen=false,level=8,classes=null,listed=false,told=-1,switched=0;
  // Port addition (Local Files' check boxes, native-content-switch.js): a garment the player switched off is left out
  // of the same view, with or without a query, so the closet does not offer it; its row and the saved list stay.
@@ -165,7 +167,7 @@ export function createNativeClothesClosetFilter(world,{show=()=>{},hide=()=>{},p
  function input(actor,redraw){
   seen=true;const s=actor.execution;if(!open){open=true;at=null;switched=-1;show();}
   const r=s.field3ce0,inv=s.field3cd0;
-  if(r.field8>r.field0){const art=clothesClosetArt(world,r)??{left:r.field0,right:r.field8,outerLeft:r.field0,outerRight:r.field8,frame:-1,rail:-1,inset:-1,line:-1},now=[art.left,r.field4,art.right,(inv.field0+inv.field8)>>1,(inv.field4+inv.fieldc)>>1,art.outerLeft,art.outerRight,art.frame,art.rail,art.inset,art.line];
+  if(r.field8>r.field0){const art=clothesClosetArt(world,r,textures)??{left:r.field0,right:r.field8,outerLeft:r.field0,outerRight:r.field8,frame:-1,rail:-1,inset:-1,line:-1},now=[art.left,r.field4,art.right,(inv.field0+inv.field8)>>1,(inv.field4+inv.fieldc)>>1,art.outerLeft,art.outerRight,art.frame,art.rail,art.inset,art.line];
    if(at===null||now.some((v,i)=>v!==at[i])){at=now;place(...now);}}
   if(kinds&&!listed&&at!==null){listed=true;const present=new Set(classify(s));kinds(CLOTHES_CLOSET_CATEGORIES.filter(kind=>present.has(kind)));}
   if(pending!==null){const next=pending;pending=null;if(next[0]!==text||next[1]!==category){text=next[0];category=next[1];source=null;filtered.column=0;if(text===''&&category===''&&unoffered())middle(s);redraw();}}

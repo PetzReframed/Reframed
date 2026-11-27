@@ -25,12 +25,6 @@ import {createNativeShellStartup} from './native-shell-startup.js';
 import {createNativePaletteState} from './native-palette-state.js';
 import {createNativeApplicationUpdate} from './native-application-update.js';
 import {createNativeWorldControllerConstruction} from './native-world-controller-construction.js';
-// Port limitation: Desktop mode (the Fullscreen scene, pets on the Windows
-// desktop) is not available in the browser port, so a stored Startup in
-// Desktop Mode (+3f3) starts in the normal scene instead; the stored byte is
-// left as it is. General Options also shows that check box disabled, and the
-// Go To "Desktop" row stays disabled (NATIVE_DESKTOP_COMMAND).
-export const NATIVE_DESKTOP_SCENE_ENTERABLE=false;
 // Entire402570..402b5e outer. Controller construction is deliberately late:
 // after Shell options/catalog/UI and display acquisition, at original402913.
 // Each still-unrecovered child is an explicit address-named dependency.
@@ -80,7 +74,7 @@ export function createNativeApplicationInitialization(world){
    return afterStartup();
    function afterStartup(){
    use(0x47a3a0,p=>createNativeApplicationStartupOptions(world).initializeScreensaver(p),screensaver());use(0x47a5f0,p=>createNativeApplicationStartupOptions(world).initializeApplication(p),options());app.fieldc=1;
-   if(!use(0x4429c0,()=>createNativeApplicationCodecCheck(world).check()))return false;if(shell().flag3f3&&mode===0&&NATIVE_DESKTOP_SCENE_ENTERABLE)mode=2; //port safeguard: see NATIVE_DESKTOP_SCENE_ENTERABLE
+   if(!use(0x4429c0,()=>createNativeApplicationCodecCheck(world).check()))return false;if(shell().flag3f3&&mode===0&&world.desktopSceneAvailable===true)mode=2;
    app.field40=call('loadAcceleratorsA',module,125);use(0x405ff0,a=>createNativeApplicationMainWindow(world).initialize(a),app);
    const subMenu=world.getSubMenu;if(typeof subMenu!=='function')fail('getSubMenu');const sub=n=>{const r=subMenu.call(world,shell().field538,n);if(r?.then)fail('synchronous getSubMenu');return r;};app.field30=sub(0);app.field34=sub(1);app.field38=sub(2);
    if(shell().field278!==2){loadPetzString(0x1c01,at(0x3c,50),50);call('sprintf',at(8,52),at(0x3c,50),ansi(shell().field278===1?'Dogz':'Catz'));call('modifyMenuA',app.field38,0x4e46,0,0x4e46,at(8,52));}

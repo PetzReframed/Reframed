@@ -39,7 +39,7 @@
 //   (food-filmstrip.js), so a filmstrip changed under a running playpen would show both.
 // Only storage.js touches browser storage in this game: the store works on the indexedDB the page hands this module.
 import {openLocalFilesStoreCore,localFileKey,localFileDigest} from '../shared/browser-local-files-store-core.js';
-import {LOCAL_FILE_LIMITS,LocalFileError} from '../shared/browser-local-files-core.js';
+import {localFileLimits,LocalFileError} from '../shared/browser-local-files-core.js';
 import {browserPictureKeeper} from '../shared/browser-picture-keep.js';
 import {ODDBALLZ_LOCAL_FILES_DATABASE} from './storage.js';
 import {identifyOddballzLocalFile,checkOddballzLocalFile,oddballzLocalFileKinds,oddballzSongPath,oddballzSongName,oddballzPictureTarget} from './local-files-types.js';
@@ -50,8 +50,10 @@ const seconds=()=>Math.trunc(Date.now()/1000);
 // The store, on the IndexedDB it is given. stockSongs: the served box's own tunes, for the songs folder's bounds
 // (local-files-types.js oddballzLocalFileKinds); without it the folder has none. create: false makes no database in a
 // browser that has none (the open is then refused: absentStore): a player without songs of their own gets no database.
-export function openOddballzLocalFilesStore({indexedDB,keeper=browserPictureKeeper(),limits=LOCAL_FILE_LIMITS,stockSongs=null,create=true}={}){
- return openLocalFilesStoreCore({name:ODDBALLZ_LOCAL_FILES_DATABASE,indexedDB,limits,keeper,create,kinds:oddballzLocalFileKinds({stockSongs})});
+export async function openOddballzLocalFilesStore({indexedDB,keeper=browserPictureKeeper(),limits=localFileLimits(),stockSongs=null,create=true}={}){
+ const options={name:ODDBALLZ_LOCAL_FILES_DATABASE,indexedDB,limits,keeper,create,kinds:oddballzLocalFileKinds({stockSongs,totalSongBytes:Number.isFinite(limits.totalBytes)?undefined:Infinity})};
+ if(globalThis.__REFRAMED_DESKTOP_RESOURCES__===true)return (await import('../shared/desktop-local-files.js')).createDesktopLocalFiles(options);
+ return openLocalFilesStoreCore(options);
 }
 const storeError=(error,detail)=>error instanceof LocalFileError&&error.code==='store'&&error.detail===detail,absentStore=error=>storeError(error,'absent');
 // The store's songs for the box: songs, each {filename, bytes} with its PCM WAV, in the order they were added (their

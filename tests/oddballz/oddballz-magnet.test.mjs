@@ -33,6 +33,32 @@ test('Gravitron field applies signed stock intensity, strict range and near-cent
  }
 });
 
+test('the compact Gravitron counts a loose eye once toward critical mass even when toys are missing',()=>{
+ const {w,magnet,owners,ball,position,tick}=field(),eye=owners[12];
+ w.legacyCreatureStage=true;w.shell.magnetCriticalMass=2;
+ const lookup=w.resolveSprite;
+ w.resolveSprite=type=>[9,10,11,13,16,19].includes(type)?eye:lookup(type);
+ eye.holder=null;eye.field7f45=0.5;
+ position(22,eye);position(100,ball);tick();
+ assert.deepEqual([eye.push.active,eye.push.speed,magnet.field7f73],[1,2,1]);
+ position(22,ball);tick();
+ assert.deepEqual([ball.push.active,ball.push.speed,magnet.field7f73],[1,2,-1]);
+});
+
+test('one loose Gravitron pulls both creatures and both loose Seismo-Balls in the same update',()=>{
+ const {w,owners,ball,position,tick}=field();
+ const other=createOddballzSprite(8),copy=createOddballzSprite(17);
+ w.units=[{cat:owners[8],egg:owners[14]},{cat:other,egg:createOddballzEgg(owners[1])}];
+ w.toys=new Map([[17,[ball,copy]]]);w.copiedToys=1;
+ for(const [target,distance] of [[owners[8],100],[other,-50],[ball,50],[copy,-100]]){
+  target.holder=null;target.field7f45=0.5;position(distance,target);
+ }
+ tick();
+ assert.deepEqual([owners[8],other,ball,copy].map(target=>target.push.speed),[4,8,8,4]);
+ assert.ok(Math.cos(owners[8].push.angle)<0&&Math.cos(other.push.angle)>0);
+ assert.ok(Math.cos(ball.push.angle)<0&&Math.cos(copy.push.angle)>0);
+});
+
 test('the Gravitron pulls a freshly released tray egg by its original two pixels',()=>{
  const {w,owners,tick}=field(),shelf=owners[1];
  const slot={left:290,top:90,right:310,bottom:110};

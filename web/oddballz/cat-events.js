@@ -3,6 +3,7 @@ import {clearOddballzScript,playOddballzAction,playOddballzEmotionAnimation} fro
 import {lookAtOddballzSprite} from './petting.js';
 import {oddballzLollipopPredicate} from './food-targets.js';
 import {reinforceOddballzCat} from './cat-reinforcement.js';
+import {oddballzMindToy} from './toy-copies.js';
 
 const collectionResponses=new Map([[195,30],[221,31],[222,32],[223,24]]);
 // 10e0:3aa5 maps all 198 event numbers to the source sprite of the response.
@@ -65,7 +66,7 @@ function reactToToy(w,type){
 // 1110:1af4, +588, through the local-state gates. The caller continues its
 // ordinary post-response checks even when this virtual returns immediately.
 export function applyOddballzSpecialResponse(w,packet){return specialResponse(w,packet);}
-function specialResponse(w,packet){
+function specialResponse(w,packet,sourceToy){
  const {cat}=w,local=cat.sm.state;
  if(packet[2]===181||!oddballzCatOut(cat)||local===37||(local===35&&packet[1]!==18))return;
  if(local===30&&roll(w)>=Math.trunc(cat.sliders[0].value/2))return;
@@ -88,6 +89,7 @@ function specialResponse(w,packet){
    (source===24&&[45,47,49].includes(event))||event===17||
    (source===9&&event===22)||(source===10&&event===27)||(source===11&&event===32);
   for(let i=0;i<7;i++)stored[i]=packet[i];
+  if(id===250)cat.songResponseBox=sourceToy?.type===20?sourceToy:null;
   cat.emotionCooldown=112;
   if(!ignoreLearning&&event!==-2){cat.learningPacket=packet.slice();cat.learningCooldown=280;}
   // 1110:1e34. Cases bd and d7 modify the live XSliders before
@@ -205,22 +207,32 @@ function specialResponse(w,packet){
 // the earlier winner. takePending consumes the sole group before any scoring.
 export function selectOddballzCatEvent(cat,brain){
  const snapshot=cat.events.slice();
+ const toys=cat.eventToys;
+ if(toys)cat.eventToys=null;
  cat.events.fill(-1);
  if(brain.pendingCount!==0){
   const packet=brain.takePending();
   packet[0]=5;
   return packet;
  }
- let winner=null,priority=0;
- for(const event of snapshot){
+ let winner=null,priority=0,winningSlot=-1;
+ for(let i=0;i<snapshot.length;i++){
+  const event=snapshot[i];
   if(event===-1)continue;
   const packet=brain.chooseEvent(event);
-  if(packet[5]>priority){winner=packet;priority=packet[5];}
+  if(packet[5]>priority){winner=packet;priority=packet[5];winningSlot=i;}
  }
  if(winner===null||winner[2]===-1)return null;
  winner[0]=sources.find(([last])=>winner[1]<=last)[1];
+ // The native source word identifies one toy. With copies, keep the physical sprite of the winning slot.
+ const toy=toys?.[winningSlot];
+ if(toy?.type===winner[0]){
+  sourceToys.set(winner,toy);
+  oddballzMindToy(cat,toy);
+ }
  return winner;
 }
+const sourceToys=new WeakMap();
 
 // 2e37..39f4. Each winning response runs before its target-specific reaction.
 // A state transition can suppress that reaction on the same tick.
@@ -238,7 +250,7 @@ export function processOddballzCatEvents(w){
    return;
   }
   applyOddballzBaseResponse(w,packet);
- }else if(id>=181&&id<302)specialResponse(w,packet);
+ }else if(id>=181&&id<302)specialResponse(w,packet,sourceToys.get(packet));
  if(pending)return;
  const global=cat.gs.state,local=cat.sm.state;
  if(global===28||global===41||global===27)return;

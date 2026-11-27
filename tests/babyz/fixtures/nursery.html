@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Authored Nursery interaction fixture</title>
+<style>
+  body { margin: 0 }
+  .scene { width: 320px; touch-action: none }
+  .scene svg { display: block; width: 320px; height: 160px }
+  .scene input[data-nursery-window] { width: 44px; height: 44px; margin: 0 }
+</style>
+<div class="scene">
+  <!-- authored backdrop -->
+  <svg viewBox="0 0 320 160" aria-label="Nursery">
+    <rect width="320" height="160" fill="beige"/>
+    <path d="M0 100h320" stroke="sienna"/>
+    <defs>
+      <g id="entry-reference-0" data-hit-balls="[[81,0,0,12]]" data-grab-center="0,0"
+         data-hold-center="0,0" data-landing-ball="0,5" data-frame-height="24">
+        <circle r="12" fill="teal"/>
+      </g>
+      <g id="held-reference-0" data-hit-balls="[[81,0,0,12]]" data-grab-center="0,0"
+         data-hold-center="0,0" data-landing-ball="0,5" data-frame-height="24">
+        <ellipse rx="10" ry="12" fill="purple"/>
+      </g>
+      <g id="landing-0" data-hit-balls="[[81,0,0,12]]" data-grab-center="0,0"
+         data-hold-center="0,0" data-landing-ball="0,5" data-frame-height="24"
+         data-pickup-sequence="held-reference-">
+        <ellipse rx="12" ry="9" fill="navy"/>
+      </g>
+      <g id="landing-1" data-hit-balls="[[81,0,0,12]]" data-grab-center="0,0"
+         data-hold-center="0,0" data-landing-ball="0,5" data-frame-height="24"
+         data-pickup-sequence="held-reference-" data-cue-mask="16777216">
+        <ellipse rx="12" ry="8" fill="green"/>
+      </g>
+    </defs>
+    <use id="room-entry-pose" href="#entry-reference-0" transform="translate(60 110)"
+         data-floor-cell="320" data-room-floors="100"/>
+  </svg>
+  <input type="checkbox" aria-label="Left window" data-nursery-window="NURSERY_L_WIND">
+  <input type="checkbox" aria-label="Right window" data-nursery-window="NURSERY_R_WIND">
+  <button id="spin-mobile">Spin the mobile</button>
+  <button id="choose-picture-19" data-picture-frame="-19">Choose a picture</button>
+  <canvas hidden id="chosen-picture-19" width="15" height="15" data-storage-key="babyz:Nursery:picture:red-19" data-mat="#345678" data-border="#abcdef"></canvas>
+  <span id="rest" data-mobile-frame="normal">Rest</span>
+  <span id="turn1" data-mobile-frame="spin" hidden>First spin frame</span>
+  <span id="turn2" data-mobile-frame="spin" hidden>Second spin frame</span>
+</div>
+<output id="baby-touch"></output>
+<svg id="baby-pose" width="0" height="0"><g data-frame="0"></g></svg>
+<label>Frame <input id="pose-frame" type="range" min="0" max="0" value="0"></label>
+<output id="pose-number">0</output>
+<button id="pose-play">Play entry</button>
+<!-- inline playback -->
+<!-- mobile playback -->
+<input hidden id="picture-file-19" type="file" accept=".bmp,image/bmp">
+<output id="picture-status-19"></output>
+<!-- picture picker -->
+<!-- window state -->
+<!-- save panel -->
+</html>

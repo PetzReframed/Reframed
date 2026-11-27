@@ -29,7 +29,7 @@ class RuntimeConfigTests(unittest.TestCase):
    return load_runtime_config(path,{} if env is None else env)
  def test_defaults_and_missing_file(self):
   with tempfile.TemporaryDirectory() as directory:
-   self.assertEqual(load_runtime_config(Path(directory)/'missing',{}),{'hidden':[],'disabled':[],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'catsEatMice':False,'growWhileAway':False,'nameTags':False,'testCrash':False,'maxPets':2,'maxPetsCap':10,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all','assetBackground':True})
+   self.assertEqual(load_runtime_config(Path(directory)/'missing',{}),{'hidden':['menu.help.how_to_order','intro.how_to_order'],'disabled':[],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'catsEatMice':False,'growWhileAway':False,'nameTags':False,'testCrash':False,'maxPets':2,'maxPetsCap':10,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all','assetBackground':True})
  def test_quotes_comments_containers_and_command_ids(self):
   config=self.load('# note\nPETZ_UI_HIDDEN="menu.web, toolbar.import_pet,menu.web" # comment\nexport PETZ_UI_DISABLED=menu.file.import_from,command.20003 # exit\nPETZ_ALLOW_PROTOTYPE=false')
   self.assertEqual(config,{'hidden':['menu.web','toolbar.import_pet'],'disabled':['menu.file.import_from','command.20003'],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'catsEatMice':False,'growWhileAway':False,'nameTags':False,'testCrash':False,'maxPets':2,'maxPetsCap':10,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all','assetBackground':True})
@@ -70,6 +70,10 @@ class RuntimeConfigTests(unittest.TestCase):
   keys=['menu.tools','menu.tools.breed','command.61208','menu.options.cheat_options.love','menu.options.cheat_options.make_pregnant']
   config=self.load('PETZ_UI_HIDDEN='+','.join(keys[:3])+'\nPETZ_UI_DISABLED='+','.join(keys[3:]))
   self.assertEqual((config['hidden'],config['disabled']),(keys[:3],keys[3:]))
+ def test_online_options_menu_and_command_can_be_restricted(self):
+  config=self.load('PETZ_UI_HIDDEN=menu.online\nPETZ_UI_DISABLED=menu.online.online_options,command.61210')
+  self.assertEqual(config['hidden'],['menu.online'])
+  self.assertEqual(config['disabled'],['menu.online.online_options','command.61210'])
  def test_loading_indicator_control(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=toolbar.loading_indicator')['hidden'],['toolbar.loading_indicator'])
   with self.assertRaises(ValueError):self.load('PETZ_UI_HIDDEN=toolbar.loading_spinner')

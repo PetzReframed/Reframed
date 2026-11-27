@@ -3,6 +3,15 @@
   "productName": "Petz 5 Reframed",
   "mainBinaryName": "petz-reframed",
   "bundle": {
+    "resources": {
+      "payload/": "payload/",
+      "assets/petz-screensaver/": "payload/petz/screensaver/"
+    },
+    "windows": {
+      "nsis": {
+        "installerHooks": "src/petz-installer-hooks.nsh"
+      }
+    },
     "icon": [
       "../web/icons/icon-512.png",
       "../web/icons/favicon.ico",

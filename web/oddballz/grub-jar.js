@@ -17,7 +17,7 @@ export function sampleOddballzPhysicalFlags(toy,w){
 export function pointOddballzPhysicalToy(toy,w){
  const {shell}=w;
  sampleOddballzPhysicalFlags(toy,w);
- if(!toy.takeable||toy.holder===w.resolveSprite(4)||toy.holder===w.resolveSprite(3))return;
+ if(!toy.takeable||(toy.holder!==null&&(toy.holder===w.resolveSprite(4)||toy.holder===w.resolveSprite(3))))return;
  const x=s16(shell.x[0]),y=s16(shell.y[0]);
  if(!w.held&&oddballzPressed(shell,'left')){
   const r=toy.clampRect;
@@ -30,7 +30,8 @@ export function pointOddballzPhysicalToy(toy,w){
   toy.z=0;w.held=0;toy.held=0;
   const shelf=w.resolveSprite(1);
   // 1150:2814 excludes the Shelf itself before testing any return bounds.
-  if(toy!==shelf&&shelf.field7f73&&inside(shelf.contents.toyBounds,x,y))putOddballzPhysicalInShelf(toy,1,w);
+  const bounds=shelf.contents?.toyBounds??shelf.paintedTray?.toyBounds;
+  if(toy!==shelf&&shelf.field7f73&&bounds&&inside(bounds,x,y))putOddballzPhysicalInShelf(toy,1,w);
   if(toy.holder!==shelf)pushOddballzSprite(toy,s16(x-shell.x[1]),s16(y-shell.y[1]),ODDBALLZ_SPRITE_PHYSICS.throwMost);
   dirtyOddballzPhysicalOwner(toy);
  }

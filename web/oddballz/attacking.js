@@ -12,7 +12,7 @@ import {recordOddballzSwallowedTarget} from './eating-object.js';
 import {applyOddballzActivityCost} from './playing.js';
 import {pushOddballzSprite} from './egg.js';
 import {playOddballzMagnetContact} from './magnet.js';
-import {oddballzCanLickLocopop,oddballzSeismoBallHasRider,oddballzToyInUseByAnotherCat} from './toy-copies.js';
+import {oddballzCanLickLocopop,oddballzToyInUseByAnotherCat} from './toy-copies.js';
 
 const word=n=>n<<16>>16;
 const roll=w=>word(w.random.next())%101;
@@ -89,7 +89,7 @@ export function stepOddballzCarrying(w,enter,leave,local,global){
   detachOddballzCatTarget(w);
   if(cat.targetType>=9&&cat.targetType<=11){
    const grub=w.resolveSprite(cat.targetType);
-   if(grub.field8235===8)grub.field8235=0;
+   if(grub.field8235===8&&!oddballzToyInUseByAnotherCat(w,grub))grub.field8235=0;
   }
  }
 }
@@ -181,8 +181,7 @@ export function stepOddballzHangFromTarget(w,enter,leave,changeLocal,changeGloba
     (resolve().holder==null||(resolve().holder!==w.resolveSprite(1)&&resolve().holder!==w.resolveSprite(3)))){
   // The native transfer assumes its paw attachment can succeed. In a
   // shared playpen a licker can already own this Locopop at hand release.
-  if((type===25&&!oddballzCanLickLocopop(w,resolve()))||(type===17&&oddballzSeismoBallHasRider(w,resolve()))||
-    (type===19&&oddballzToyInUseByAnotherCat(w,resolve()))){changeGlobal(5);return;}
+  if((type===25&&!oddballzCanLickLocopop(w,resolve()))||oddballzToyInUseByAnotherCat(w,resolve(),type)){changeGlobal(5);return;}
   clearOddballzScript(sprite,2,body);
   attachOddballzCatTarget(w,type,66);trackOddballzCatTarget(w,1);
   if(!cat.field93e5&&type===24){transitionOddballzScript(sprite,12,body);changeLocal(12);}
@@ -232,12 +231,12 @@ export function stepOddballzGrubJarInteraction(w,enter,leave,global){
 
 // 10c8:24b8. Detach first, then throw the saved actor at strength 100.
 function releaseHeldFood(w){
- const {cat}=w,type=cat.field94d1,ball=type===19?w.resolveSprite(19):null;
- if(ball&&oddballzToyInUseByAnotherCat(w,ball))return;
+ const {cat}=w,type=cat.field94d1,target=cat.heldFoodTarget??w.resolveSprite(type);
+ if(oddballzToyInUseByAnotherCat(w,target,type))return;
  detachOddballzCatTarget(w);
  const i=word(w.random.next())%256;
  const dx=-Math.trunc(100*ODDBALLZ_SIN[i]/256),dy=Math.trunc(100*ODDBALLZ_COS[i]/256);
- pushOddballzSprite(ball??w.resolveSprite(type),dx,dy);
+ pushOddballzSprite(target,dx,dy);
 }
 
 // 10c8:0963, local 5 holds a target captured by a pounce or snag.
@@ -253,9 +252,11 @@ export function stepOddballzHoldFood(w,enter,leave,changeLocal,changeGlobal){
   resetOddballzCatEyelids(sprite.fudgers);cat.field93a3=0;cat.field94cf=0;
   if(type>=9&&type<=13)target().sliders[1].setValue(100);
   cat.field94d1=type;
+  cat.heldFoodTarget=target();
  }
  if(leave){
   if(!cat.field94cf)releaseHeldFood(w);
+  cat.heldFoodTarget=null;
   if(!oddballzFoodTargetHeld(w,type)&&(cat.gs.next===2||[80,7,8,6].includes(cat.sm.next)))return;
   detachOddballzCatTarget(w);return;
  }
@@ -326,9 +327,11 @@ export function stepOddballzWrestleHeldTarget(w,enter,leave,local,global){
   attachOddballzCatTarget(w,type,66);trackOddballzCatTarget(w,1);resetOddballzCatEyelids(sprite.fudgers);
   if(food)target().sliders[1].setValue(100);
   cat.field93a3=0;cat.field94d1=type;
+  cat.heldFoodTarget=target();
  }
  if(leave){
   releaseHeldFood(w);
+  cat.heldFoodTarget=null;
   if(!oddballzFoodTargetHeld(w,type)&&cat.sm.next===5)return;
   detachOddballzCatTarget(w);return;
  }
@@ -353,17 +356,18 @@ export function stepOddballzThrowHeldTarget(w,enter,leave,global){
   if(!w.retail){global(5);return;}
   attachOddballzCatTarget(w,cat.targetType,23);trackOddballzCatTarget(w,1);
   resetOddballzCatEyelids(sprite.fudgers);cat.field93a3=0;cat.field94d1=cat.targetType;
+  cat.heldFoodTarget=w.resolveSprite(cat.targetType);
   for(const action of [814,147,147])playOddballzAction(sprite,action,-1,body);
  }
- if(leave){if(cat.attachedType)releaseHeldFood(w);return;}
+ if(leave){if(cat.attachedType)releaseHeldFood(w);cat.heldFoodTarget=null;return;}
  const result=stepOddballzScript(sprite,body);w.afterScript();
  if(sprite.cues&32){
-  const ball=cat.field94d1===19?w.resolveSprite(19):null;
-  if(ball&&oddballzToyInUseByAnotherCat(w,ball)){global(5);return;}
+  const type=cat.field94d1,target=cat.heldFoodTarget??w.resolveSprite(type);
+  if(oddballzToyInUseByAnotherCat(w,target,type)){global(5);return;}
   detachOddballzCatTarget(w);
   const angle=128+body.state[9],dx=-Math.trunc(100*ODDBALLZ_SIN[angle]/256),dy=Math.trunc(100*ODDBALLZ_COS[angle]/256);
-  pushOddballzSprite(ball??w.resolveSprite(cat.field94d1),dx,dy);
-  lookAtOddballzSprite(w,cat.field94d1,3000);
+  pushOddballzSprite(target,dx,dy);
+  lookAtOddballzSprite(w,type,3000,()=>target);
  }
  if(result&1)global(5);
 }
@@ -375,13 +379,12 @@ export function stepOddballzEatingTarget(w,enter,leave,changeGlobal){
  const {cat}=w,{sprite,body}=cat.being,type=cat.targetType;
  const grub=type>=9&&type<=11;
  const resolve=()=>w.resolveSprite(type);
- const unavailable=()=>(resolve().holder!=null&&
-  (resolve().holder===w.resolveSprite(1)||resolve().holder===w.resolveSprite(3)||
-   (resolve().holder!=null&&resolve().holder===w.resolveSprite(4))))||
-  ((type===19||type===24)&&oddballzToyInUseByAnotherCat(w,resolve()));
+ const unavailable=target=>(target.holder!=null&&
+  (target.holder===w.resolveSprite(1)||target.holder===w.resolveSprite(3)||target.holder===w.resolveSprite(4)))||
+  oddballzToyInUseByAnotherCat(w,target,type);
  const play=id=>playOddballzAction(sprite,id,-1,body);
  if(enter){
-  if(type===1||unavailable()){changeGlobal(5);return;}
+  if(type===1||unavailable(resolve())){changeGlobal(5);return;}
   attachOddballzCatTarget(w,type,66);trackOddballzCatTarget(w,1);
   if(redirectOddballzOutsideStage(w,()=>w.debugWord,changeGlobal))return;
   if(resolve().field7f71===cat.field9225){
@@ -398,16 +401,16 @@ export function stepOddballzEatingTarget(w,enter,leave,changeGlobal){
  }
  if(leave){detachOddballzCatTarget(w);sprite.reverseTrack=0;return;}
  if(sprite.cues&4){
-  if(type===1||unavailable()){changeGlobal(5);return;}
+  if(type===1||unavailable(resolve())){changeGlobal(5);return;}
   attachOddballzCatTarget(w,type,7);trackOddballzCatTarget(w,1);
  }
  if(sprite.cues&1){
-  const toy=type===19||type===24?resolve():null;
-  if(toy&&oddballzToyInUseByAnotherCat(w,toy)){changeGlobal(5);return;}
-  detachOddballzCatTarget(w);hideOddballzPhysicalOwner(toy??resolve());
-  if(grub)returnOddballzEatenGrub(resolve(),w);
+  const toy=resolve();
+  if(unavailable(toy)){changeGlobal(5);return;}
+  detachOddballzCatTarget(w);hideOddballzPhysicalOwner(toy);
+  if(grub)returnOddballzEatenGrub(toy,w);
   else if(type===24){toy.field7f73=0;toy.field7f75=1;}
-  else setOddballzPhysicalHolder(toy??resolve(),w.resolveSprite(8),w);
+  else setOddballzPhysicalHolder(toy,w.resolveSprite(8),w);
  }
  if(sprite.cues&16)recordOddballzSwallowedTarget(w,type);
  const result=stepOddballzScript(sprite,body);w.afterScript();

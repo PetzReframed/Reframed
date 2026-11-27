@@ -14,7 +14,7 @@ import {createNativeTextureStorage,NATIVE_TEXTURE_VTABLE} from '../../web/petz/n
 import {createNativeTextureImages,createNativeTextureDataStorage} from '../../web/petz/native-texture-images.js';
 import {createNativeTextureSurfaceVirtuals} from '../../web/petz/native-texture-surface-virtuals.js';
 import {createNativeRawMemory} from '../../web/petz/native-raw-memory.js';
-import {existsSync,readFileSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 
 // The Ballz drawing kernel (native-ballz-draw-kernel.js) must equal the
 // checked drawing code it bypasses. Each case draws one seeded Ballz twice on
@@ -152,8 +152,12 @@ function run(f){
   stacks:f.stacks.map(raw=>new Uint8Array(raw)),frames:heap.stackDiagnostics(),heap:heap.diagnostics(),draws:f.draws(),calls:f.calls,scan:f.world.global665620,rows:live(f.world.global663488)};
 }
 function compare(name,cases,places,modes=['kernel','checked']){
- const random=generator(name.length*7919),names=Object.keys(faults),pair=modes.map(mode=>fixture(mode));let drawn=0;
+ const random=generator(name.length*7919),names=Object.keys(faults);let pair,drawn=0;
  for(let n=0;n<cases;n++){
+  // scene() constructs a new model, surfaces and textures. Its heap keeps
+  // live pointer targets, including objects left allocated by injected faults.
+  // Exercise successive draws in one world, then retire the entire fixture.
+  if(n%8===0)pair=modes.map(mode=>fixture(mode));
   // Every fault meets every injection place; a quarter of the cases have none.
   const seed=int(random,1,1e9),fault=n<cases/4?'none':names[n%names.length],at=places[Math.floor(n/names.length)%places.length],nth=int(random,1,12);
   const shared={};
@@ -531,7 +535,7 @@ test('Golden Retriever nostril highlights reuse one nested circle renderer for b
  // Colour, outline, material and ball ID from GR.lnz. Sparse builds exercise the same draw.
  const nostrils=[[244,244,-3,17],[244,244,-3,41]];
  const source=new URL('../../resources/petz/breeds/dogz/Golden Retriever/lnz/GR.lnz',import.meta.url);
- if(existsSync(source)){
+ if(process.env.PETZ_VERIFY_RETAIL==='1'){
   const lnz=readFileSync(source,'latin1');
   const rows=[...lnz.matchAll(/^([^;\r\n]+);\*[LR] nostril\s*$/gim)].map(match=>match[1].trim().split(/[\s,]+/).map(Number));
   assert.deepEqual(rows.map(fields=>[fields[0],fields[1],fields[4],fields.at(-1)]),nostrils);
@@ -672,21 +676,27 @@ test('nested, failed, escaped and replaced circle providers retain their own fra
  }finally{f.heap.releaseStackStorage(stack);}
 });
 
-test('stock Pig equal-width finger line reuses its rounded endpoint offsets and interior corners',async t=>{
+function verifyLineGeometry(definition,animation,line,ends,{divisor,includeBreedSize}){
  const root=new URL('../../resources/petz/',import.meta.url);
- const sources=['breeds/pigz/Pig/lnz/PG.lnz','species/dogz/animations/DOG.bhd','species/dogz/animations/DOG0.bdt'].map(p=>new URL(p,root));
- if(!sources.every(existsSync)){t.skip('requires the Pig definition and original Dog animation');return;}
- const lnz=readFileSync(sources[0],'latin1'),head=readFileSync(sources[1]),frames=readFileSync(sources[2]);
+ const lnz=readFileSync(new URL(definition,root),'latin1');
+ const head=readFileSync(new URL(animation+'.bhd',root)),frames=readFileSync(new URL(animation+'0.bdt',root));
  const section=name=>lnz.split('['+name+']')[1].split(/\r?\n\[/)[0].split(/\r?\n/).filter(s=>/^\s*-?\d/.test(s));
  const fields=s=>s.trim().split(/[\s,]+/).map(Number);
- const line=fields(section('Linez').find(s=>/^\s*9,\s*11,/.test(s)));
- assert.deepEqual(line.slice(0,8),[9,11,0,-1,-1,-1,100,100]);
+ const sourceLine=section('Linez').map(fields).find(row=>row[0]===line[0]&&row[1]===line[1]);
+ assert.deepEqual(sourceLine.slice(0,8),line);
  const balls=section('Ballz Info'),firstFrame=head.readUInt32LE(head.readUInt16LE(0));
- const ends=line.slice(0,2).map(id=>{
+ assert.equal(head.readUInt16LE(4),15);assert.equal(frames.readUInt16LE(4),15);
+ const measured=line.slice(0,2).map(id=>{
   const src=firstFrame+14+id*10;
-  return {x:frames.readInt16LE(src),y:frames.readInt16LE(src+2),radius:Math.trunc((head.readUInt16LE(38+id*2)+fields(balls[id])[5])/2)};
+  const diameter=head.readUInt16LE(38+id*2)+(includeBreedSize?fields(balls[id])[5]:0);
+  return {x:frames.readInt16LE(src),y:frames.readInt16LE(src+2),radius:Math.trunc(diameter/divisor)};
  });
- assert.deepEqual(ends,[{x:45,y:-15,radius:9},{x:65,y:-13,radius:9}]);
+ assert.deepEqual(measured,ends);
+}
+
+test('stock Pig equal-width finger line reuses its rounded endpoint offsets and interior corners',async()=>{
+ const line=[9,11,0,-1,-1,-1,100,100],ends=[{x:45,y:-15,radius:9},{x:65,y:-13,radius:9}];
+ if(process.env.PETZ_VERIFY_RETAIL==='1')verifyLineGeometry('breeds/pigz/Pig/lnz/PG.lnz','species/dogz/animations/DOG',line,ends,{divisor:2,includeBreedSize:true});
  // Instrument only the original 148-byte automatic frame's corner writes.
  const kernelUrl=moduleUrl('export const cornerWrites=[],zeroBounds=[],rasterCornerReads=[],initialPolygonBytes=[],initialPenBytes=[],lineAccessors=[]; let scanning=false;\n'+localSource('native-ballz-draw-kernel.js')
   .replace('constructor(bytes){this.bytes=bytes;', 'constructor(bytes){if(bytes.length===0x94||bytes.length===0x40)lineAccessors.push(bytes.length);this.bytes=bytes;')
@@ -802,15 +812,8 @@ test('stock Pig equal-width finger line reuses its rounded endpoint offsets and 
 });
 
 test('stock Bunny ankle line counts unchanged bounds in its first animation pose',t=>{
- const root=new URL('../../resources/petz/breeds/bunnyz/Bunny/',import.meta.url);
- const sources=['lnz/BN.lnz','animations/BN.bhd','animations/BN0.bdt'].map(p=>new URL(p,root));
- if(!sources.every(existsSync)){t.skip('requires the original Bunny LNZ and animation');return;}
- const lnz=readFileSync(sources[0],'latin1'),head=readFileSync(sources[1]),frames=readFileSync(sources[2]);
- const linez=lnz.split('[Linez]')[1].split(/\r?\n\[/)[0];
- const row=linez.split(/\r?\n/).find(s=>/^32,\s*0,/.test(s)).trim().split(/[\s,]+/).map(Number);
- assert.deepEqual(row,[32,0,2,-1,-1,-1,100,100]);
- const frame= head.readUInt32LE(head.readUInt16LE(0)); // BHD animation 0, frame 0
- assert.equal(head.readUInt16LE(4),15);assert.equal(frames.readUInt16LE(4),15);
+ const row=[32,0,2,-1,-1,-1,100,100],ends=[{x:43,y:-85,radius:13},{x:46,y:-56,radius:7}];
+ if(process.env.PETZ_VERIFY_RETAIL==='1')verifyLineGeometry('breeds/bunnyz/Bunny/lnz/BN.lnz','breeds/bunnyz/Bunny/animations/BN',row,ends,{divisor:4,includeBreedSize:false});
  const draw=(mode,positiveOnly)=>{
   const f=fixture(mode);scene(f,()=>0.6);
   const {ballz,model,points,world,heap}=f;ballz.field150=2;ballz.field10c0=0;
@@ -818,10 +821,10 @@ test('stock Bunny ankle line counts unchanged bounds in its first animation pose
   // are translated into this small surface; no whole-pet pose is reconstructed.
   world.drawNativeSurfaceCircle467500=()=>0;
   for(let i=0;i<2;i++){
-   const id=row[i],at=frame+14+id*10;
+   const {x,y,radius}=ends[i];
    ballz.field9a20[i]=i;put(f,model,0x87d4+i*40,1);put(f,model,0x87d8+i*40,0,1);
-   put(f,points,i*10,frames.readInt16LE(at),2);put(f,points,i*10+2,112+frames.readInt16LE(at+2),2);
-   put(f,f.frame,0x144+i*2,Math.trunc(head.readUInt16LE(38+id*2)/4),2);heap.writePointer(f.textures,i*4,null);
+   put(f,points,i*10,x,2);put(f,points,i*10+2,112+y,2);
+   put(f,f.frame,0x144+i*2,radius,2);heap.writePointer(f.textures,i*4,null);
   }
   const line=0x37d4;
   for(const [offset,value] of [[0,0],[4,1],[8,row[2]],[12,row[6]],[16,row[7]],[20,row[3]],[24,row[4]],[28,row[5]],[32,0]])put(f,model,line+offset,value);
@@ -1027,6 +1030,11 @@ for(const [place,fault] of [['ordinary',null],['shell','frame'],['lock','nullLoc
   assert.deepEqual(results[1],results[0]);
  });
 }
+test('successive seeded draws match both reference renderers across fixture retirement',()=>{
+ compare('ballz kernel',17,['shell','lock','stack']);
+ compare('ballz kernel typed push',17,['shell','lock','stack'],['kernel','reference']);
+});
+
 test('Ballz draws through the kernel equal the checked drawing code, including faults at shell, lock and stack calls',()=>{
  compare('ballz kernel',400,['shell','lock','stack']);
 });

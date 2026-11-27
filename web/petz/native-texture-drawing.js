@@ -3,6 +3,7 @@ import {nativeRuntimeMemoryFor,nativeRuntimeByteDataView,nativeRuntimePointerWor
 import { createNativeTextureImages, copyNativeTextureRow, NATIVE_TEXTURE_VTABLE } from "./native-texture-images.js";
 import { createNativeTextureDibDrawing } from "./native-texture-dib-drawing.js";
 import { createNativeTextureSprite } from "./native-texture-sprite.js";
+import {cancelStackedPortrait} from './native-pet-portrait-coverage.js';
 
 // Type1/type2 entry paths of435540; complete indexed DIB blit43a210.
 // Drawing can reenter source loading through the destination pixel virtual.
@@ -185,6 +186,7 @@ export function createNativeTextureDrawing(world) {
   function draw(bitmap, frame, surface, requested, clip, color) {
     record(bitmap);
     const initialKind = signed(bitmap.fieldc);
+    if (initialKind !== 1) cancelStackedPortrait(surface);
     if (initialKind !== 2 && (initialKind !== 1 || world?.drawNativeBitmap !== undefined)) {
       return call("drawNativeBitmap", bitmap, frame, surface, requested, clip, color);
     }
@@ -243,6 +245,7 @@ export function createNativeTextureDrawing(world) {
         sourcePoint.field0 < 0 || sourcePoint.field0 >= width ||
         sourcePoint.field4 < 0 || sourcePoint.field4 >= height) return;
     const kind = signed(bitmap.fieldc);
+    if (kind !== initialKind && kind !== 1) cancelStackedPortrait(surface);
     if (kind === 2) {
       if (signed(bitmap.field11c.field8) === 8) blitIndexedIn(memo, bitmap.field11c, surface, area, sourcePoint);
       else if (world?.blitNativeBitmapDib !== undefined) call("blitNativeBitmapDib", bitmap.field11c, surface, area, sourcePoint);

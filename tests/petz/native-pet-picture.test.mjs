@@ -4,6 +4,7 @@ import {createNativeHeapRecordViews,nativeActorRetainedView} from '../../web/pet
 import {NATIVE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
 import {NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/petz/native-pet-construction.js';
 import {createNativePetPicture} from '../../web/petz/native-pet-picture.js';
+import {beginPortraitCoverage,bindNativePetPortraitCoverage,nativePetPortraitCoverage} from '../../web/petz/native-pet-portrait-coverage.js';
 import {prepareNativeBallzStorage} from '../../web/petz/native-ballz-storage.js';
 import {createNativeBallzDrawOrder} from '../../web/petz/native-ballz-draw-order.js';
 function setup(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],world={...heap.hostServices,getNativePetPictureStackBytes:n=>new Uint8Array(n).fill(0xa5),global6626a8:{},global662cd8:new Uint8Array(1024)};
@@ -14,6 +15,34 @@ function setup(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint
  world.renderNativePetPicture45a960=(model,state,bounds,rect,color,u,o)=>{events.push(['render',{...rect},{...bounds},color,u,o]);const handle=world.globalAlloc(2,40+108*80*3);world.globalLock(handle).fill(0);world.globalUnlock(handle);return handle;};
  world.createNativeSavedBitmapFromDib43d290=(handle,palette,from,to)=>{events.push(['install',handle,palette,from,to]);return {bitmap:true};};world.deleteObject=()=>events.push(['delete']);
  return{world,heap,actor,info,events,api:createNativePetPicture(world)};}
+test('portrait coverage preserves backdrop-coloured ink and every original DIB byte',()=>{
+ const palette=new Uint8Array(1024);palette.set([254,1,254,0]);palette.set([128,0,0],16);
+ const pixels=new Uint8Array(4*16).fill(113),original=pixels.slice(),width=3,height=2;
+ original.set([128,0,0],3*16+6);pixels.set(original);
+ const finish=beginPortraitCoverage(pixels,16,4,width,height,[palette]);
+ pixels.set([128,0,0],3*16+6);pixels.set([254,1,254],2*16);
+ original.set([254,1,254],2*16);
+ assert.deepEqual([...finish()],[0b001100]);assert.deepEqual(pixels,original);
+});
+test('paired portrait coverage follows native row shifts and newborn placement through XBitmap installation',()=>{
+ const f=setup(),saved=[];
+ f.actor.execution.field4900=f.actor.execution.field3694=77;f.world.global66a860=1;
+ f.world.global66a85c=f.world.allocateNativePetConstruction(4);f.heap.writePointer(f.world.global66a85c,0,f.actor);
+ f.world.renderNativePetPicture45a960=(_model,_state,_bounds,rect)=>{
+  const w=rect.right-rect.left,h=rect.bottom-rect.top,handle=f.world.globalAlloc(0x42,40+w*h*3),mask=new Uint8Array(Math.ceil(w*h/8));
+  const ink=(x,y)=>{const i=y*w+x;mask[i>>3]|=1<<(i&7);};
+  if(w===108){const bytes=f.world.globalLock(handle);bytes[40+((h-1)*w+6)*3]=12;f.world.globalUnlock(handle);ink(6,0);ink(7,0);}
+  else ink(71,0);
+  bindNativePetPortraitCoverage(handle,mask);return handle;
+ };
+ f.world.savePetPortraitCoverage=(bytes,mask)=>saved.push({bytes:bytes.slice(),mask});
+ f.api.capture(f.actor);
+ const owner=f.info.field1404,bitmap=f.heap.readPointer(owner,0),dib=f.heap.readPointer(owner,4);
+ const mask=nativePetPortraitCoverage(bitmap),expected=new Uint8Array(1080);expected[0]=6;
+ const corner=26*108+107;expected[corner>>3]|=1<<(corner&7);
+ assert.deepEqual(mask,expected);assert.equal(nativePetPortraitCoverage(dib),mask);assert.equal(saved[0].mask,mask);
+ assert.equal(saved[0].bytes[40+(79*108+1)*3],12);assert.equal(f.heap.diagnostics().globalLocks,0);
+});
 test('portrait copies the saved pose, fits twice, transfers real DIB ownership and releases temporary retained owners',()=>{const f=setup(),before=f.heap.diagnostics().heapAllocations;f.api.capture(f.actor);assert.deepEqual(f.events.slice(0,2),[['pose',256,128],['pose',691,345]]);assert.deepEqual(f.events[2],['render',{left:-54,top:-40,right:54,bottom:40},{left:-20,top:-10,right:20,bottom:10},4,0,0]);assert.equal(f.events[3][4],243);assert.equal(f.heap.diagnostics().heapAllocations,before+1);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.heap.diagnostics().globalLocks,0);assert.equal(f.heap.bytes(f.actor.execution.field3080,0x78e8,1)[0],1);assert.equal(f.heap.readPointer(f.info.field1404,0).bitmap,true);});
 test('old picture is destroyed before replacement, and conversion failure preserves new DIB ownership while unwinding copied pose',()=>{const f=setup(),old=f.world.allocateNativePetConstruction(8),handle=f.world.globalAlloc(2,4);f.heap.writePointer(old,0,{});f.heap.writePointer(old,4,handle);f.info.field1404=old;const error={nativeCode:5};f.world.createNativeSavedBitmapFromDib43d290=()=>{throw error;};const before=f.heap.diagnostics().heapAllocations;assert.throws(()=>f.api.capture(f.actor),e=>e===error);assert.equal(f.events.filter(x=>x[0]==='delete').length,1);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.heap.diagnostics().heapAllocations,before);assert.equal(f.heap.diagnostics().globalAllocations,1);assert.equal(f.heap.readPointer(f.info.field1404,0),null);assert.ok(f.heap.readPointer(f.info.field1404,4));});
 test('contract failure preserves reached automatic/retained owners instead of inventing native unwind',()=>{const f=setup();f.world.computeNativePetPicturePose4564b0=()=>{throw Error('host contract');};assert.throws(()=>f.api.capture(f.actor),/host contract/);assert.equal(f.heap.stackDiagnostics().frames,1);});

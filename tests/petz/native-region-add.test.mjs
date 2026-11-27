@@ -27,6 +27,25 @@ function fixture(capacity = 4) {
     add: coords => { const r = rect(coords); assert.equal(api.add(target, r), r); return r; } };
 }
 
+test('publication region captures reentrant edges in order and computes an appended area once', () => {
+  const f=fixture(8), reads=[];
+  const source={
+    get field0(){reads.push('left');return 8;},
+    get field8(){reads.push('right');f.add([20,20,21,21]);return 1;},
+    get field4(){reads.push('top');return 11;},
+    get fieldc(){reads.push('bottom');return 2;},
+  };
+  let areaCalls=0;
+  const multiply=Math.imul;
+  try{
+    Math.imul=(a,b)=>{if(a===7&&b===9)areaCalls++;return multiply(a,b);};
+    assert.equal(f.api.add(f.target,source),source);
+  }finally{Math.imul=multiply;}
+  assert.deepEqual(reads,['left','right','top','bottom']);
+  assert.deepEqual(f.rows(),[[20,20,21,21],[1,2,8,11]]);
+  assert.equal(areaCalls,1);
+  assert.equal(new DataView(f.memory.bytes(f.target.fieldc).buffer).getInt32(4,true),63);
+});
 test('normalizes borrowed input without mutation, rejects zero area, grows both zero-capacity vectors', () => {
   const f = fixture(0), old = f.target.field0, oldAreas = f.target.fieldc;
   f.add([10, 10, 10, 20]); assert.equal(f.target.field4, 0); assert.equal(f.reads(), 0);

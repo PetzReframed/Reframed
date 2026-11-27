@@ -10,6 +10,26 @@ evidence that follow are Petz 5's. Oddballz's milestones are tracked in
 
 ## Recorded verification runs
 
+- The Oddballz source job covers the complete funnel-owner, photo library, food bundle, Shelf drawing, text tip and Lollipop owner fixtures. Test-only edits to those six files bypass the retail browser workflow. Both migration inventory checks passed. Hosted runner timing remains unmeasured.
+- The generated Alder replay follows a newborn through incubation, emergence, right-button pickup, carry and release. After release, the hand is free and the newborn remains visible with its original slot occupied. The Node replay passed. The Chromium check for this sequence awaits a hosted run.
+- Pet portraits use captured foreground coverage when available. Without coverage, the display clears exact navy pixels (RGB 0, 0, 128) throughout the portrait in a single pass. The original saved bitmap retains its RGB data.
+- Babyz Nursery picking during the landing animation cancels the pending landing timer. The authored playback test checks that the next scheduled callback advances the pickup pose and the cancelled landing cue stays silent. A separate extraction test covers action 20 and its cue records.
+- The Oddballz funnel replay follows an interrupted creature until it resumes idling after another egg goes back into its slot. Only the recovering creature remains out. Three additional checks cover voluntary and suction returns, including the Shelf redraw. The complete suction-return suite runs once in the asset-free source job.
+- The complete Oddballz page-input suite runs once in the asset-free source job. The required-case reporter checks egg pickup after canvas reflow and mouse takeover after a touch release. Both CI inventory checks passed locally. The updated GitHub workflow awaits a hosted run.
+- The Oddballz egg input replay checks both touch and mouse while the canvas moves under a stationary hand. The egg stays held across the move and releases at the remapped point with zero throw speed. A separate quick tap followed by a hardware hover preserves the finger's four-pixel throw displacement. These checks run the real egg input routine against synthetic page events.
+- Odd-width pet name tags now redraw when the centered text crosses a device pixel. Three focused checks covered fractional movement, unchanged positions and resizing.
+- The Adoption Pledge skips a certificate pixel readback when every visible portrait pixel is opaque. Two checks verified opaque and transparent crops, including edits to a bitmap between paints. The original portrait remains a 24-bit bitmap.
+- Rehome Bot passed 29 parser and tracker checks covering pet details, date fallbacks, restarts and older announcement records. Three picture checks covered transparent PNG output and scaling. Live Discord delivery remains unverified.
+- Two compact Oddballz Sno-Blasters fired independently in the authored replay while their shots overlapped. This checks simultaneous projectiles in the stage simulation.
+
+- An Oddballz mixed-tray replay checks the selected egg's recordings when a neighboring egg has none. With Egg Info open across a hatch, page turns read the new creature's age and the returned egg's saved age. Both focused checks passed.
+- The installed Wood Cat Brush sprite check passed for both frame origins and opaque pixels at the edges and center. The Kitchen carry offset remains open pending a measurement of the painted brush relative to the mouth during movement.
+- The Babyz Nursery picture-frame test accepts a 40-byte-header BMP and preserves the selected inset when V4 or V5 headers are rejected.
+
+- The Oddballz pointer replay folds the Incubator, resizes the playpen to its visible edge, opens it and picks up an egg. A second replay checks that an installed egg without tray audio is announced once over two visits. Both passed with authored resources. Original-game visual and audio comparisons remain open.
+- The Petz CPU presenter reused the pet upload across two intermediate phases in a mixed toy-and-pet frame. A 160 × 120 fixture checked the pixels in both phases and avoided a second 76,800-byte buffer. GPU parity checks also reused the CPU reference buffer and detected stale output. Frame-time measurements in a running game remain open.
+- The Wild West HummingBird fixture loaded both authored flight strips and completed flights in 107 and 106 ticks before retirement. The cursor fixture rebuilt five resources with repeated image IDs and different languages. Both passed without an installation.
+
 - **Hosted container build.** The GitHub container build was reported as passing for
   [game revision aab2ba23](https://github.com/PetzReframed/Reframed/commit/aab2ba23). The registry digest, the
   deployment to the live site and the duration of the browser set-up were not independently verified. In that build

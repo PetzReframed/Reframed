@@ -139,6 +139,9 @@ export function keepOddballzSpriteInside(sprite,stage){
 }
 // +0x1dc (1130:22a2): put away into the shelf (hidden, z -11000) or taken out of it (shown, held by nothing, z 0).
 export function putOddballzSpriteAway(sprite,away,shelf='shelf'){
+ // 1130:22a2 sets the tracking word before its holder/visibility virtuals,
+ // including when the hand takes or returns an egg without moving it.
+ sprite.field7e67=1;
  if(away){sprite.z=ODDBALLZ_Z.away;sprite.holder=shelf;sprite.shown=0;}else{sprite.z=0;sprite.holder=null;sprite.shown=1;}
 }
 // 1130:0ed6..1052 snapshots the four hand flags before consuming this
@@ -274,8 +277,8 @@ export function oddballzEggCrateRect(crate,place){
 // The rectangles 1150:4b86 works out as it draws: slot s's (from 0) is frame "Egg<letter>" moved with the shelf; the
 // crate's is slot 0's and slot 11's together, 5 pixels larger each way; the funnel's place (+0x7f7d) is frame
 // "Shlf_FnlA"'s; the shelf's own rectangle is "ShlfA"'s.
-export function oddballzCrateRects(crate,place){
- const base=crate.strip.named('ShlfA'),dx=place.x-base.left,dy=place.y-base.top,moved=f=>translatedRect(f,dx,dy);
+export function oddballzCrateRects(crate,place,base=crate.strip.named('ShlfA')){
+ const dx=place.x-base.left,dy=place.y-base.top,moved=f=>translatedRect(f,dx,dy);
  const slots=[...SLOT].map(letter=>moved(crate.strip.named('Egg'+letter))),a=slots[0],l=slots[11];
  return{slots,crate:eggCrateBounds(a,l),
   shelf:moved(base),funnel:moved(crate.strip.named('Shlf_FnlA'))};
@@ -286,12 +289,13 @@ const eggAt=(crate,slot)=>crate.eggs.find(egg=>egg.tray===crate.tray&&egg.slot-1
 // 1150:2a7b..2af9 scans the rectangles and occupied flags last published by Shelf draw.
 export function oddballzEggAtPoint(crate,place,x,y,shelf){
  if(crate.out.length>=crate.most||shelf?.field7f73===0||shelf?.field7f77===0)return null;
- const layout=shelf?.contents,slots=layout?.slots??oddballzCrateRects(crate,place).slots;
+ const layout=shelf?.contents,published=layout??shelf?.paintedTray,slots=published?.slots??oddballzCrateRects(crate,place).slots;
  for(let slot=0;slot<12;slot++){
   const index=layout?13+slot:slot,rect=slots[index];
-  if(!inside(rect,x,y)||(layout&&!layout.home[index]))continue;
+  if(!inside(rect,x,y)||(published?.home&&!published.home[index]))continue;
   const egg=eggAt(crate,slot);
-  if(egg&&(layout||!crate.out.some(o=>o.tray===crate.tray&&o.slot===slot)))return{slot,egg,rect};
+  // With several eggs allowed out, another press can arrive before the next Shelf draw clears this slot.
+  if(egg&&!crate.out.some(o=>o.tray===crate.tray&&o.slot===slot))return{slot,egg,rect};
  }
  return null;
 }
@@ -313,7 +317,7 @@ export function takeOddballzEgg(crate,place,shell,shelf){
  shell.eggTray=-1;shell.eggSlot=-1;
  // 1150:2b14..2c4e uses the two published endpoints even after the tray folds.
  const slots=shelf?.contents?.slots;
- return{rect:slots?eggCrateBounds(slots[13],slots[24]):oddballzEggCrateRect(crate,place)};
+ return{rect:slots?eggCrateBounds(slots[13],slots[24]):shelf?.paintedTray?.crate??oddballzEggCrateRect(crate,place)};
 }
 // 1150:2e4b: the egg is back in the crate: off the list of eggs out (the others move up). (The original also writes the
 // egg's preferences, 1118:2812: saving is milestone 11.)
@@ -350,22 +354,27 @@ export function returnOddballzEgg(crate,tray,slot,world){
 }
 // 1150:2814 for the egg (type 14): let go on the crate (shelf and crate open).
 export const oddballzOnCrate=(crate,place,x,y,shelf)=>shelf?.field7f73!==0&&shelf?.field7f77!==0&&
- inside(shelf?.contents?.crateBounds??oddballzEggCrateRect(crate,place),x,y);
+ inside(shelf?.contents?.crateBounds??shelf?.paintedTray?.crate??oddballzEggCrateRect(crate,place),x,y);
 // 1150:2752: near the funnel: x from the shelf's left to 187 short of its right, y from 200 above its top to 10 below.
-export const oddballzNearFunnel=(shelfRect,x,y)=>!(x<shelfRect.left||shelfRect.right-0xbb<x||y<shelfRect.top-200||shelfRect.top+10<y);
+export const oddballzNearFunnel=(shelfRect,x,y)=>!(x<shelfRect.left||s16(shelfRect.right-0xbb)<x||y<s16(shelfRect.top-200)||s16(shelfRect.top+10)<y);
 // Both the proximity test and funnel X read the current Shelf +2c rectangle.
 // With no physical Shelf in an older caller, only the open strip is available.
 const currentShelfRect=w=>w.shelf?.rect??oddballzShelfRect(w.crate,w.place);
 // 1150:27b0: the funnel's x, (right - 180 - left) / 2 + left of the shelf.
-export const oddballzFunnelX=shelfRect=>Math.trunc((shelfRect.right-0xb4-shelfRect.left)/2)+shelfRect.left;
+export const oddballzFunnelX=shelfRect=>s16(Math.trunc(s16(shelfRect.right-0xb4-shelfRect.left)/2)+shelfRect.left);
 // 1150:28e0: open (the funnel sprite shown, "FunlA", in place of the shelf's own funnel frame) or close (put away; both
 // the open and the busy flags cleared). The funnel sprite's rectangle is the funnel's place, z -20000.
-// by (port addition, units.js): the egg or creature whose landing closes the funnel. While another unit's egg is
-// still falling into it, or another creature is still being drawn into it (local 0x25), it stays open and busy for
-// that one, which closes it in its turn; the original has one egg and one Cat.
+// by: the egg, creature or Grub leaving the funnel. In a shared playpen the last return closes it.
 export function openOddballzFunnel(world,open,by){
  const {crate,funnel}=world;
- if(!open&&by&&world.units?.length>1&&world.units.some(({egg,cat})=>(egg!==by&&egg.falling)||(cat!==by&&cat.sm.state===0x25)))return;
+ if(!open&&by&&world.units?.length>1){
+  // Ending recovery is not a landing. A different unit may have reopened the funnel since the interruption.
+  if(crate.funnel&&((by.type===8&&by.out)||(by.type>=9&&by.type<=11&&by.field8243)))return;
+  // Local 0x25 also runs the escape animation after a moving Shelf closed the funnel.
+  // 10e0:73bf sets out again at recovery. That creature is no longer falling.
+  if(world.units.some(({egg,cat})=>(egg!==by&&egg.falling)||(cat!==by&&cat.sm.state===0x25&&!cat.out)))return;
+  if(world.foodOwners?.some(food=>food!==by&&food.sm.state===8&&!food.field8243))return;
+ }
  if(!open&&crate.funnel){
   crate.funnel=0;crate.funnelBusy=0;putOddballzSpriteAway(funnel,1,world.shelf);
   // 1018:1f02 draws even without a loaded table (including older bundles).
@@ -374,8 +383,13 @@ export function openOddballzFunnel(world,open,by){
  }else if(open&&!crate.funnel){
   crate.funnel=1;putOddballzSpriteAway(funnel,0);world.shelfSound?.open();world.note('sound',0x2b);
  }
- const base=crate.strip.named('ShlfA'),frame=crate.strip.named('Shlf_FnlA');
- setOddballzSpriteRect(funnel,translatedRect(frame,world.place.x-base.left,world.place.y-base.top),world.stage);funnel.z=ODDBALLZ_Z.funnel;
+ // 1150:28e0 passes Shelf +7f7d from the last paint to Funnel +4.
+ let rect=world.shelf?.contents?.funnel??world.shelf?.paintedTray?.funnel;
+ if(!rect){
+  const base=crate.strip.named('ShlfA'),frame=crate.strip.named('Shlf_FnlA');
+  rect=translatedRect(frame,world.place.x-base.left,world.place.y-base.top);
+ }
+ setOddballzSpriteRect(funnel,rect,world.stage);funnel.z=ODDBALLZ_Z.funnel;
 }
 // The shelf's funnel each update (1150:1cf4, part): with the shelf and crate open and the shelf still, the funnel opens
 // (or, open, plays its sound) while the Cat or a grub dangles near it or the egg is held or let go near it; otherwise an open
@@ -416,9 +430,9 @@ export function createOddballzEgg(shelf){
 
 // 1130:1108..118e chooses +2c or +130 for a left press. The egg's +130
 // (10c0:5b3c) copies the optional rectangle in absolute stage coordinates.
-function leftPressRect(sprite){
- const r=sprite.clampRect;
- return r.left===0&&r.right===0&&r.top===0&&r.bottom===0?sprite.rect:r;
+export function oddballzEggLeftHit(egg,x,y){
+ const r=egg.clampRect;
+ return inside(r.left===0&&r.right===0&&r.top===0&&r.bottom===0?egg.rect:r,x,y);
 }
 // The egg's pointer handling (+0xf0): the generic one (1130:0ed6) then its own (1158:024a).
 export function pointOddballzEgg(egg,w){
@@ -434,9 +448,10 @@ export function pointOddballzEgg(egg,w){
  // creature could then not be saved or sent home, and came out of its egg again by itself. So this holds from
  // the first egg on, with one unit made as with several.
  const available=egg.takeable&&holder?.type!==3&&holder?.type!==4&&holder!=='limbo'&&holder!=='shelfLimbo'&&
+  !(holder===shelf&&w.legacyCreatureStage&&(shelf.field7f73===0||shelf.field7f77===0))&&
   !(holder===shelf&&(w.allUnits?.length>1||w.crate.most>1)&&oddballzUnitBusy(w));
  if(available){
-  if(!w.held&&oddballzPressed(shell,'left')&&inside(leftPressRect(egg),x,y)){putOddballzSpriteAway(egg,0);w.grabWait=3;egg.z=ODDBALLZ_Z.held;w.held=1;egg.held=1;egg.hold.started=0;}
+  if(!w.held&&oddballzPressed(shell,'left')&&oddballzEggLeftHit(egg,x,y)){putOddballzSpriteAway(egg,0);w.grabWait=3;egg.z=ODDBALLZ_Z.held;w.held=1;egg.held=1;egg.hold.started=0;}
   if(egg.held&&oddballzReleased(shell,'left')){
    egg.z=0;w.held=0;egg.held=0;
    if(oddballzOnCrate(w.crate,w.place,x,y,shelf))putOddballzSpriteAway(egg,1,shelf);
@@ -453,6 +468,9 @@ export function pointOddballzEgg(egg,w){
    if(oddballzOnCrate(w.crate,w.place,x,y,shelf))putOddballzSpriteAway(egg,1,shelf);
    if(egg.holder!==shelf)pushOddballzSprite(egg,s16(shell.x[0]-shell.x[1]),s16(shell.y[0]-shell.y[1]));
   }
+  // 1158:024a retires the optional pickup rectangle after the loose Egg's
+  // button handling, before its physics update clamps a moving sprite.
+  const r=egg.clampRect;r.left=0;r.top=0;r.right=0;r.bottom=0;
  }
  if(oddballzSpriteEdges(egg).leftHolder){
   const taken=takeOddballzEgg(w.crate,w.place,shell,shelf);

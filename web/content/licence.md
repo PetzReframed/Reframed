@@ -24,6 +24,10 @@ Import manifests record provenance and checksums, not permission to redistribute
 
 Moonshine’s [third-party source directory](https://github.com/moonshine-ai/moonshine/tree/234f60faa0eb388b01cdf7e60aca232af37aefda/core/third-party) contains Eigen (MPL2 subset), kaldi-native-fbank (Apache 2.0), KissFFT (BSD-3-Clause), nlohmann JSON and ONNX Runtime (MIT), utf-8 (Boost), and utf8proc (MIT/Unicode). See also [ONNX Runtime 1.23.2’s complete notices](https://github.com/microsoft/onnxruntime/blob/v1.23.2/ThirdPartyNotices.txt) and [Emscripten’s notices](https://github.com/emscripten-core/emscripten/blob/4.0.8/LICENSE). These upstream notices cover a source-distribution superset; the exact subset linked into the packaged WASM has not been independently established.
 
+## Desktop components
+
+- **gtk-rs glib 0.18.5** — Rust bindings for GLib used by the Linux desktop app. MIT, copyright held by the gtk-rs contributors. [Full licence](https://docs.rs/crate/glib/0.18.5/source/LICENSE) and [copyright notice](https://docs.rs/crate/glib/0.18.5/source/COPYRIGHT).
+
 ## Added Bunny sounds
 
 The 25 added Bunny clips use six recordings dedicated under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/legalcode):

@@ -1,7 +1,7 @@
 import unittest
 
 from tests.petz.built_pets import names
-from tests.petz.pig_first_admission import finish_attempt, resident_pet, steady_residency, window_summary
+from tests.petz.pig_first_admission import carried_pose_pair, finish_attempt, resident_pet, steady_residency, window_summary
 
 # The pets carry the names of test pets (tests/petz/test-pets.js): the sow, a bunny (the doe), the control subject of
 # the pig cadence check (the male dog) and another pet (the boar). A newborn is named as the game names one: its
@@ -11,6 +11,16 @@ PIGLET = 'Pig' + '1'
 
 
 class FirstAdmissionTests(unittest.TestCase):
+    def test_pose_packets_follow_the_admitted_mother_and_her_resident_carried_actor(self):
+        mother = dict(name=SOW, id=71, inArea=True, state=3, flags=0, carriedById=0xffff)
+        child = dict(mother, name=PIGLET, id=72, carriedById=71)
+        other = dict(mother, id=11)
+        pets = [other, dict(child, id=12, carriedById=11),
+                dict(child, id=73, flags=0x200), dict(child, id=74, state=14), dict(child, id=75, inArea=False)]
+        self.assertIsNone(carried_pose_pair({'pets': pets + [child]}, SOW, 71))
+        self.assertIsNone(carried_pose_pair({'pets': pets + [mother]}, SOW, 71))
+        self.assertEqual(carried_pose_pair({'pets': pets + [mother, child]}, SOW, 71), [71, 72])
+
     def test_case_door_state14_in_current_area_is_still_awaiting_admission(self):
         door = {'name': SOW, 'id': 71, 'inArea': True, 'state': 14, 'flags': 0}
         self.assertIsNone(resident_pet({'pets': [door]}, SOW))

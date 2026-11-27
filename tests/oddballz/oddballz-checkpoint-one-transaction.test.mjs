@@ -221,16 +221,17 @@ for(const hidden of [false,true])test('two unfinished saves of one slot are both
  // hidden: the two saves fail on a shown page and are tried again when it is hidden. Otherwise the other way round.
  if(!hidden)play.hide();
  origin.refusePut(id=>id==='slider/1/6');
- await play.scene.writeCreatureProfile({tray:1,slot:6,values:[[20,7],[55,4]]});
+ await play.scene.writeCreatureProfile({tray:1,slot:6,paintStem:'E6',paint:'first coat',values:[[20,7],[55,4]]});
  origin.refusePut(id=>id==='slider/1/6');
  // The newer save replaces the age; the date is still the older save's to write.
- await play.scene.writeCreatureProfile({tray:1,slot:6,values:[[20,8]]});
- assert.equal(origin.row('slider/1/6'),null);assert.equal(play.failures.length,2);
+ await play.scene.writeCreatureProfile({tray:1,slot:6,paintStem:'E6',paint:'repainted coat',values:[[20,8]]});
+ assert.equal(origin.row('slider/1/6'),null);assert.equal(origin.row('paint/E6'),null);assert.equal(play.failures.length,2);
  const since=origin.mark();
  if(hidden)play.hide();else play.show();
  await settle();
  assert.deepEqual(since().map(noted=>noted.end),['committed']);
  assert.deepEqual([...sliders(origin,'slider/1/6')].sort((a,b)=>a[0]-b[0]),[[20,8],[55,4]]);
+ assert.equal(origin.row('paint/E6').paint,'repainted coat');
 });
 
 // What a checkpoint with one creature out writes, beside the same writes made a transaction each (the storage calls

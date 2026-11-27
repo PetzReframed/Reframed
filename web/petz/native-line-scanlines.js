@@ -6,6 +6,7 @@ import {spanInt,spanSetInt} from './native-draw-spans.js';
 //4681b0/468470 scan conversion,469960/434070 reserve, native lazy fuzz RNG.
 // Polygon corner fields: x at +0,+8,+10,+18 and y at +4,+c,+14,+1c.
 const CORNER_X=['field0','field8','field10','field18'],CORNER_Y=['field4','fieldc','field14','field1c'];
+const VECTOR_POINTERS=Object.freeze([0]);
 const CX=[0,8,0x10,0x18],CY=[4,0xc,0x14,0x1c];
 // The first endpoint has already updated this row. Every intervening
 // integer x lies between the endpoints and cannot change its final extrema.
@@ -33,7 +34,7 @@ export function createNativeLineScanlines(world){
  function allocate(n){const p=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(!nil(p)){bytes(p).fill(0);return p;}const s=call('getRawMemoryErrorState');s.parameter=String(n|0);s.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native scanline allocation failure'),{nativeCode:s.code});}
  const free=p=>{if(!nil(p))call('freeNativePetConstruction',p);};
  // Reused while its layout is unchanged; the vector fields themselves stay live.
- function vector(storage,offset=0){const m=nativeRuntimeMemoryFor(storage);if(!m)fail('actual shared storage');const owner=m.owner(storage);return nativePlainHeapRecord(m,owner,m.bytes(storage).byteOffset-owner.byteOffset+offset,12,[0]);}
+ function vector(storage,offset=0){const m=nativeRuntimeMemoryFor(storage);if(!m)fail('actual shared storage');const owner=m.owner(storage);return nativePlainHeapRecord(m,owner,m.bytes(storage).byteOffset-owner.byteOffset+offset,12,VECTOR_POINTERS);}
  function constructGlobals(scanStorage,fuzzStorage,registerExit=false){
   const v=vector(scanStorage);
   for(const [name,field]of [['global663488','field0'],['global66348c','field4'],['global663490','field8']])Object.defineProperty(world,name,{configurable:true,enumerable:true,get:()=>v[field],set:x=>{v[field]=x;}});
@@ -104,32 +105,30 @@ export function createNativeLineScanlines(world){
  // bounds and raster for a polygon at offset base of a validated record span
  // (native-draw-spans.js): the same reads, writes and random samples in order.
  function boundsAt(span,base){
-  const get=o=>spanInt(span,base+o),put=(o,v)=>spanSetInt(span,base+o,v);
-  let left=get(0),right=left,top=get(4),bottom=top;
-  for(let j=1;j<4;j++){const x=get(CX[j]),y=get(CY[j]);left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
-  put(0x28,(right-left+get(0x30)+1)|0);put(0x2c,(bottom-top+1)|0);put(0x24,top);put(0x20,(left-Math.trunc(get(0x30)/2))|0);
+  let left=spanInt(span,base),right=left,top=spanInt(span,base+4),bottom=top;
+  for(let j=1;j<4;j++){const x=spanInt(span,base+CX[j]),y=spanInt(span,base+CY[j]);left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
+  spanSetInt(span,base+0x28,(right-left+spanInt(span,base+0x30)+1)|0);spanSetInt(span,base+0x2c,(bottom-top+1)|0);spanSetInt(span,base+0x24,top);spanSetInt(span,base+0x20,(left-Math.trunc(spanInt(span,base+0x30)/2))|0);
   return right-left>0||bottom-top>0;
  }
  function rasterAt(span,base){
-  const get=o=>spanInt(span,base+o);
   const v=scanVector;
-  if(v.field4<get(0x2c)){const wanted=Math.max(get(0x2c),v.field4*2|0);reserve(v,wanted,8);if(wanted>v.field4)bytes(v.field0).fill(0,v.field4*8,wanted*8);v.field4=wanted;}
-  clearRows(get(0x2c));
-  world.global665620=get(0x2c);
+  if(v.field4<spanInt(span,base+0x2c)){const wanted=Math.max(spanInt(span,base+0x2c),v.field4*2|0);reserve(v,wanted,8);if(wanted>v.field4)bytes(v.field0).fill(0,v.field4*8,wanted*8);v.field4=wanted;}
+  clearRows(spanInt(span,base+0x2c));
+  world.global665620=spanInt(span,base+0x2c);
   let edges;
-  for(let j=3;j>=0;j--){const other=j>0?j-1:3;let x=get(CX[j]),y=get(CY[j]);const tx=get(CX[other]),ty=get(CY[other]),dx=Math.abs(tx-x)*2,dy=Math.abs(ty-y)*2,sx=tx>=x?1:-1,sy=ty>=y?1:-1;
+  for(let j=3;j>=0;j--){const other=j>0?j-1:3;let x=spanInt(span,base+CX[j]),y=spanInt(span,base+CY[j]);const tx=spanInt(span,base+CX[other]),ty=spanInt(span,base+CY[other]),dx=Math.abs(tx-x)*2,dy=Math.abs(ty-y)*2,sx=tx>=x?1:-1,sy=ty>=y?1:-1;
    edges??=data(v.field0);visitEdge(edges,x,y);
    if(y===ty&&dx>2&&privateHorizontalRow(edges)){visitEdge(edges,tx,y);continue;}
    if(dx>dy){let error=dy-dx/2;while(x!==tx){if(error>=0){y+=sy;error-=dx;}x+=sx;error+=dy;visitEdge(edges,x,y);}}
    else{let error=dx-dy/2;while(y!==ty){if(error>=0){x+=sx;error-=dy;}y+=sy;error+=dx;visitEdge(edges,x,y);}}
   }
-  const fuzz=get(0x30);if(fuzz<=0)return;
+  const fuzz=spanInt(span,base+0x30);if(fuzz<=0)return;
   const f=vector(global('global6634a0'),fuzz*12),oldCount=f.field4;
-  if(oldCount<get(0x2c)){const wanted=v.field4;reserve(f,wanted,4);if(wanted>f.field4)bytes(f.field0).fill(0,f.field4*4,wanted*4);f.field4=wanted;
+  if(oldCount<spanInt(span,base+0x2c)){const wanted=v.field4;reserve(f,wanted,4);if(wanted>f.field4)bytes(f.field0).fill(0,f.field4*4,wanted*4);f.field4=wanted;
    const random=world.nextRandom;if(typeof random!=='function')fail('nextRandom');
-   for(let j=oldCount;j<f.field4;j++){const level=get(0x30),sample=random.call(world);if(!Number.isInteger(sample)||sample<0||sample>32767)fail('CRT rand');data(f.field0).setInt32(j*4,(sample>>2)%(level+1)-Math.trunc(level/2),true);}
+   for(let j=oldCount;j<f.field4;j++){const level=spanInt(span,base+0x30),sample=random.call(world);if(!Number.isInteger(sample)||sample<0||sample>32767)fail('CRT rand');data(f.field0).setInt32(j*4,(sample>>2)%(level+1)-Math.trunc(level/2),true);}
   }
-  applyOffsets(get(0x2c),f);
+  applyOffsets(spanInt(span,base+0x2c),f);
  }
  return {constructGlobals,initializeGlobals:(scan,fuzz)=>constructGlobals(scan,fuzz,true),destroyScanlines,destroyFuzz,bounds,raster,boundsAt,rasterAt,reserve};
 }

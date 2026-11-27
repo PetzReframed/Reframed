@@ -1,7 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
 import {createNativeSoundResourcesFromPayload} from '../../web/petz/native-sound-resources.js';
 import {createNativeResourceModuleRegistry} from '../../web/petz/native-texture-resources.js';
 import {createNativeMemoryLoading} from '../../web/petz/native-memory-loading.js';
@@ -9,12 +7,19 @@ import {NATIVE_RAW_MEMORY_VTABLE} from '../../web/petz/native-raw-memory.js';
 // State72 plays the cursor kiss through XLoad441ce0. With no loose file,
 // FindResource442300 searches the base module (globals+518, Petz 5 Rez.dll)
 // before the WAV modules (+528), so KISSKISS1 must be transported in Rez.dll.
-const root=fileURLToPath(new URL('../..',import.meta.url));
-const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c',"import json;from server.petz.import_assets import load_project_assets;from server.petz.native_sound_resources import native_sound_resource_packet;print(json.dumps(native_sound_resource_packet(load_project_assets(),'common')))"],{cwd:root,encoding:'utf8',maxBuffer:64*1024*1024});
-assert.equal(result.status,0,result.stderr);const packet=JSON.parse(result.stdout);
-
+import {roomResourceFixture} from './fixtures/room-resource-packet.mjs';
+import {playsceneWave} from './playscene-fixture.mjs';
+import {NATIVE_SOUND_RESOURCE_INVENTORY} from '../../web/petz/native-sound-resource-inventory.js';
+const inventory=NATIVE_SOUND_RESOURCE_INVENTORY.common;
+const fromPayload=options=>createNativeSoundResourcesFromPayload({kind:'common',...options});
+const {payload:packet,create,deferred}=roomResourceFixture({room:'sound',scope:'sound-playback-common',inventory,
+ label:'Native sound resources',fromPayload,retailArgs:['common'],resourceBytes:({name})=>name==='KISSKISS1'?playsceneWave():undefined});
+test('production sound manifest assigns the cursor kiss to the base Rez module',async()=>{
+ const provider=await fromPayload({payload:deferred});
+ assert.ok(provider.hostServices.findResource(provider.modules[1],'KISSKISS1','WAV'));
+});
 test('cursor kisskiss1.WAV loads natively from the transported Petz 5 Rez.dll base module',async()=>{
- const registry=createNativeResourceModuleRegistry(),provider=await createNativeSoundResourcesFromPayload({kind:'common',payload:packet,moduleRegistry:registry});
+ const registry=createNativeResourceModuleRegistry(),provider=await create({payload:packet,moduleRegistry:registry});
  const [snd,rez]=provider.modules,services=provider.hostServices,found=[];
  assert.deepEqual([snd.container,rez.container],['Petz 5 Snd.dll','Petz 5 Rez.dll']);
  const globals={flag18:0,field38:'C:\\Petz\\',field518:rez,field528:[snd],field52c:1,field51c:[rez],field520:1},state={parameter:'',code:0,previousCode:-1};

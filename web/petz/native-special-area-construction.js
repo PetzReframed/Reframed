@@ -4,6 +4,7 @@ import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './nat
 import {NATIVE_OBERON_REFERENCE_VTABLE} from './native-oberon-construction.js';
 import {createNativeHostSavedObjects} from './native-host-saved-objects.js';
 import {createNativeHostInitialization} from './native-host-initialization.js';
+import {invokeNativeScreenSaverArea} from './native-screen-saver-area.js';
 
 // ScreenSaver4b2580..4b2657, Transitory inline4ccef6..4ccf3d using
 // Area_Fullscreen4cd270(flag0), and their Init4b2780/4b2210 bodies.
@@ -51,6 +52,7 @@ export function createNativeSpecialAreaConstruction(world){
  const scoped=new Proxy(world,{get(target,key){if(services[key])return services[key];const value=Reflect.get(target,key,target);return typeof value==='function'?value.bind(world):value;}});
  function invoke(area,table,slot){
   if(!known(table))return call('invokeUnknownNativeSpecialAreaVirtual',area,table,slot);
+  if(table===T.screenSaver&&(slot===0x70||slot===0x74))return invokeNativeScreenSaverArea(world,area,slot);
   if(slot===0x94)return invoke(area,area.field0,0x30);
   if(slot!==0x30)return call('invokeUnknownNativeSpecialAreaVirtual',area,table,slot);
   const name=table===T.screenSaver?'Screen Saver':'Fullscreen';

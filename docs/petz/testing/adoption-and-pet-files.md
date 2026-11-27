@@ -10,6 +10,8 @@ protection and the Lost and Found board. The behaviour is described in [Adoption
 Browser checks run the published page in headless Edge with their own storage and real input, end with the game's
 Close and need a new folder for `--out`.
 
+The source checks exercise Adoption Center icon selection for both sexes across all 32 breed families using authored child modules. They check the identity of the borrowed icon, including the separate icon slots owned by Bunny and Pig. With `PETZ_GAME_DIR` set, the same assertions also run against the original breed modules. [Adoption icon checks](../../../tests/petz/native-adoption-pet-icons.test.mjs).
+
 ## Saved roster startup reads
 
 The six-head startup fixture in `browser-native-pet-storage-bytes.test.mjs` uses a valid stored pet shared by six filenames. Holding a Blob read open previously exposed six concurrent reads. The loader now admits two, returns all six names in head order and gives each file independent bytes. A second check fails one read while another is held open, verifies that the lock survives the failure until its sibling finishes, and retries all five heads. These checks measure overlapping file reads rather than device memory or start time.
@@ -650,7 +652,7 @@ renamed in its Petz Profile, shared and stored without its owner's name. Two mor
 players are then each handed the pet with an owner name and an adopter put back into
 the file, as a pet stored by an earlier version would arrive: one who never entered a
 name meets it (the file loads in the game) and is offered "unknown" as Your Name, in an
-editable field beside the greyed pet name; one who adopted a pet of their own first is
+editable owner field. The pet name is also editable. A player who adopted a pet of their own first is
 offered the name they entered then, adopts the shared pet, and has it as any adopted
 pet (the Petz Profile's owner line, the saved file's owner and adopter, the remembered
 name; nothing of the name the file came with). `tests/petz/native-adoption-dialogs.test.mjs`
@@ -783,16 +785,16 @@ waits for the pet it picked), on Adopt Now (touch) the naming dialog shows its n
 visit clock stays still for three seconds while the dialog is open, C cancels, and at the
 time limit the pet walks back in by itself, is listed again and the notice says so. A opens
 the list, B chooses the pet first, and A gets "Someone has already adopted this pet."; B
-adopts it with Adopt Now: the naming dialog shows its name greyed, and it is in B's roster
-under exactly the same name, its file (named after it) is in B's pet store without the
-previous owner's name, the server's directory is empty, and after a page reload B's roster
-still has it; C's list is empty. After A's surrender without the check box and after B's
+adopts it with Adopt Now and gives it a different name. B's roster keeps the household pet
+with the offered name. The visitor's save uses the chosen name and retains its sex.
+The check verifies both entries after reload, renames the visitor through Petz Profile,
+and verifies both entries again. The server's listing and C's list are empty. After A's surrender without the check box and after B's
 adoption, focus is moved out of the game and a click goes back into it: no warning dialog
 appears, the game runs and the three Adopted Petz folder-change flags are 0. A
 second server with rehoming off opens the return dialog straight from the button (no
 question) and shows no check box, no menu row, 404 from
 `/api/rehoming/pets` and no `rehoming` configuration.
-The check passes in the main-thread and worker runtimes.
+The browser scenario supports the main-thread and worker runtimes. The naming dialog has separate source checks for keeping a name, choosing another name after a collision, and cancelling the edit.
 A press on the rehoming button while a pet stands over it goes to the pet, as in the
 original, so the check presses again, up to eight times. One main-thread run of that
 day could not take the visitor by its scruff to the door in 120 tries; the next run

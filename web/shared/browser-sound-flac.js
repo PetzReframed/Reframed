@@ -299,12 +299,14 @@ function layout(bytes){
 }
 // {recipe, flac} of a PCM WAV file's bytes, or null. Whether a package is used is the caller's choice (only where it is
 // smaller), and a caller that stores one unpacks it first and compares.
-export function browserSoundFlacPack(wav){
+// An existing FLAC stream can supply the samples. The caller verifies that it rebuilds this WAV.
+export function browserSoundFlacPack(wav,flac){
  if(!(wav instanceof Uint8Array)||wav.length>BROWSER_SOUND_FLAC_LIMITS.bytes)return null;
  const found=layout(wav);if(!found)return null;
  const {channels,bits,rate,align,start,claimed}=found,samples=Math.floor(Math.min(claimed,wav.length-start)/align),end=start+samples*align;
  if(samples<1||(start+wav.length-end)*4>BROWSER_SOUND_FLAC_LIMITS.recipe)return null; //two hex digits a byte, half the recipe's room
- const flac=encode({rate,channels,bits,samples},(blocks,at,n)=>{
+ if(flac!==undefined&&!(flac instanceof Uint8Array))return null;
+ flac??=encode({rate,channels,bits,samples},(blocks,at,n)=>{
   for(let c=0;c<channels;c++){
    const x=blocks[c];
    if(bits===8)for(let i=0,p=start+at*channels+c;i<n;i++,p+=channels)x[i]=wav[p]-128;

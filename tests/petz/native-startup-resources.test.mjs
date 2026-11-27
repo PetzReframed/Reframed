@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {createNativeStartupResourcesFromPayload, createNativeLnzResourcesFromPayload,
   createNativeResourceModuleRegistry, loadNativeStartupResources} from '../../web/petz/native-texture-resources.js';
 import {createNativeBreedStartupDispatch} from '../../web/petz/native-breed-dispatch.js';
+import {admitNativeBreedChild,NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
 import {nativeLnzInventory} from '../../web/petz/native-resource-inspection.js';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -120,38 +121,66 @@ test('fetch route, cancellation and asynchronous input snapshot preserve startup
   assert.ok((await pending).breedModuleBytes.length);
 });
 
-test('imported cat/dog, Bunny and Poodle packets preserve original entries, absent textures and concrete dispatch',async context=>{
-  const root=fileURLToPath(new URL('../..',import.meta.url));
-  if (!existsSync(`${root}/.venv/Scripts/python.exe`) || !existsSync(`${root}/resources/petz/index.json`)) {
-    context.skip('Imported resources or project Python unavailable');return;
-  }
-  const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c',
+function authoredBreedPackets(){
+  return [['Alley Cat.cat',['AC']],['Great Dane.dog',['GD']],['Bunny.cat',['BN']],['Poodle.dog',['PD','RAW_PD']]].map(([name,entries])=>{
+    const species=name.endsWith('.cat')?'cat':'dog',folder=species==='cat'?'Catz':'Dogz';
+    const rows=entries.map(entry=>['LNZ',entry,'[Ballz Info]\n1\n']);
+    rows.push(['TXT',entries[0]+'SND',name+' authored sound list']);
+    if(name==='Alley Cat.cat')rows.push(['WAV','AC_MEOWANGRY06','authored voice']);
+    const breed=modulePacket(folder+'/'+name,rows);
+    const parent=NATIVE_BREED_STARTUP_EVIDENCE.find(row=>row.name===name);
+    admitNativeBreedChild(breed.module.sha256,parent.sha256);
+    return {version:1,scope:'breed-startup-resources',species,breedId:species+'-'+hash(name.toLowerCase()).slice(0,16),
+      textures:name==='Bunny.cat'?[{index:0,type:'BMP',name:'COTTONGREY',mode:0}]:[],
+      lnz:{entry:entries.length===1?entries[0]+'.lnz':null,entries:entries.map(entry=>entry+'.lnz')},
+      breedModule:{encoded:breed.bytes.toString('base64')},modules:[breed.module,
+        modulePacket(folder+' 5 Rez.dll',[['BHD',species.toUpperCase(),'header'],['SCP',species.toUpperCase(),'script']]).module,
+        modulePacket('Petz 5 Rez.dll',[['TXT','SOUNDS_GLOBAL','shared sounds']]).module]};
+  });
+}
+
+async function retailBreedPackets(root){
+  const {python}=await import('./game-files.mjs');
+  const result=spawnSync(python,['-c',
     "import json;from server.petz.import_assets import load_project_assets;from server.petz.native_texture_resources import native_startup_resource_packet;s=load_project_assets();print(json.dumps([native_startup_resource_packet(s,i) for i,(species,p) in s.breeds.items() if p.name in ('Alley Cat.cat','Great Dane.dog','Bunny.cat','Poodle.dog')]))"],
     {cwd:root,encoding:'utf8',maxBuffer:96*1024*1024});
-  assert.equal(result.status,0,result.stderr);
-  const packets=JSON.parse(result.stdout);assert.equal(packets.length,4);
+  assert.equal(result.status,0,result.error?.message??result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+test('cat and dog packets preserve breed-specific entries, absent textures and concrete dispatch',async()=>{
+  const root=fileURLToPath(new URL('../..',import.meta.url)),retail=process.env.PETZ_VERIFY_RETAIL==='1';
+  const packets=retail?await retailBreedPackets(root):authoredBreedPackets();
+  assert.equal(packets.length,4);
   const moduleRegistry=createNativeResourceModuleRegistry(), providers=[];
   for (const payload of packets) {
     const provider=await createNativeStartupResourcesFromPayload({payload,breedId:payload.breedId,moduleRegistry});
     providers.push(provider);
     const dispatch=await createNativeBreedStartupDispatch(provider.modules[0],provider.breedModuleBytes,{});
     assert.equal(dispatch.vtable.module,provider.modules[0]);
+    assert.equal(dispatch.evidence.name,payload.modules[0].container.split('/')[1]);
     if (dispatch.evidence.name==='Alley Cat.cat') {
       const handle=provider.hostServices.findResource(provider.modules[0],'ac_meowangry06','WAV');
       const lease=provider.hostServices.loadResource(provider.modules[0],handle),bytes=provider.hostServices.lockResource(lease);
-      assert.equal(bytes.length,11060);assert.equal(hash(bytes),'4df225ef740c6cbbe8e66c038efd58f4dfb3560dc1e4e5fa8740c5515310cc09');
+      if(retail){assert.equal(bytes.length,11060);assert.equal(hash(bytes),'4df225ef740c6cbbe8e66c038efd58f4dfb3560dc1e4e5fa8740c5515310cc09');}
+      else assert.equal(Buffer.from(bytes).toString(),'authored voice');
       provider.hostServices.freeResource(lease);
     }
     if (dispatch.evidence.name==='Poodle.dog') {
       assert.equal(provider.lnz.entry,null);
       assert.deepEqual(provider.lnz.entries,['PD.lnz','RAW_PD.lnz']);
       assert.ok(provider.hostServices.findResource(provider.modules[0],'RAW_PD','LNZ'));
+      if(!retail){
+        const invalid=structuredClone(payload);
+        invalid.lnz.entry='PD.lnz';
+        await assert.rejects(create(invalid,{breedId:invalid.breedId}),/startup LnZ entry inventory mismatch/);
+      }
     }
     if (dispatch.evidence.name==='Bunny.cat') {
       assert.ok(provider.textures.some(row=>row.name==='COTTONGREY'));
       // Petz 4's COTTONGREY (a restoration) joins the unchanged module when the
       // tree has its rows (resources/petz/breeds/bunnyz/restored-rows.json); otherwise it stays absent.
-      const restored=existsSync(`${root}/resources/petz/breeds/bunnyz/restored-rows.json`);
+      const restored=retail&&existsSync(`${root}/resources/petz/breeds/bunnyz/restored-rows.json`);
       const grey=provider.hostServices.findResource(provider.modules[0],'COTTONGREY','BMP');
       if (restored) {
         assert.equal(grey.restored,'Petz 4 Catz/Bunny.cat');assert.equal(grey.offset,null);
@@ -165,7 +194,13 @@ test('imported cat/dog, Bunny and Poodle packets preserve original entries, abse
           const copy=structuredClone(payload);change(copy);
           await assert.rejects(createNativeStartupResourcesFromPayload({payload:copy,breedId:copy.breedId}),/unpinned restored|base64|budget/);
         }
-      } else assert.equal(grey,null);
+      } else {
+        assert.equal(grey,null);
+        if(!retail){
+          const invalid={...payload,restored:[{name:'COTTONGREY',type:'BMP'}]};
+          await assert.rejects(create(invalid,{breedId:invalid.breedId}),/unpinned restored resources/);
+        }
+      }
       for (const module of provider.modules.slice(1)) assert.equal(provider.hostServices.findResource(module,'COTTONGREY','BMP'),null);
     }
     if (dispatch.evidence.name==='Alley Cat.cat') assert.equal(payload.restored,undefined);

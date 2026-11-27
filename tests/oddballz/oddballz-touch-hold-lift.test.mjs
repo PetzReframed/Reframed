@@ -93,6 +93,19 @@ test('a finger held still on a creature lifts it after the hold time, with no po
  assert.deepEqual(f.buttons(),[1,0],'the next touch is an ordinary left press');
 });
 
+test('a stationary hold after layout changes lifts only a creature still within reach',()=>{
+ // Ball 36 is at x=107. At this scale the 200-pixel pickup square includes x=207.
+ for(const [left,withinReach] of [[-100,true],[-101,false]]){
+  const f=pressed();
+  f.clock.run(HOLD-1);
+  f.canvas.getBoundingClientRect=()=>({left,top:0,width:640,height:480});
+  f.clock.run(1);f.update(2);
+  assert.deepEqual([f.shell.x[0],f.shell.y[0]],[107-left,103]);
+  assert.equal(f.lifted(),withinReach);
+  assert.deepEqual(f.buttons(),withinReach?[0,1]:[1,0]);
+ }
+});
+
 test('a stationary hold cannot lift the creature through modeless Help',()=>{
  let helpOpen=false,covered=true;
  const article={closest:selector=>selector.includes('[data-help-viewer]')?article:null};

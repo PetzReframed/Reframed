@@ -11,7 +11,7 @@ import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platf
 const source=readFileSync(new URL('../../web/petz/browser-ballz-pose-frames.js',import.meta.url),'utf8');
 const factory=new Function('createNativeBallzDrawing','createNativeBallFrameStorage','NativeRandom','Uint8Array','observeRollback',
  source.replace(/^import .*;\r?$/gm,'').replace(/^export /gm,'')
- .replace('write(m,outer,pixelsSaved);','observeRollback?.(ballzSaved,pixelsSaved);write(m,outer,pixelsSaved);')+'\nreturn createBrowserBallzPoseFrames;');
+ .replace('write(m,outer,pixelsSaved);','observeRollback?.(ballzSaved,pixelsSaved,textures,surfaceSaved);write(m,outer,pixelsSaved);')+'\nreturn createBrowserBallzPoseFrames;');
 const bounds=([left,top,right,bottom])=>({field0:left,field4:top,field8:right,fieldc:bottom});
 
 function fixture(topDown,byteArray=Uint8Array,count=1,observeRollback,describe=info=>info,nativeSurface){
@@ -47,6 +47,45 @@ function fixture(topDown,byteArray=Uint8Array,count=1,observeRollback,describe=i
  return {poses,actor,pixels,background,ballz,model,destination,frame,world,bitmapInfo,row,each,capture,live,restored,get drawingServices(){return drawingServices;},setDraw:fn=>{draw=fn;}};
 }
 
+test('native pose capture reads changed pixels through the underlay row views in either bitmap orientation',()=>{
+ const proto=Object.getPrototypeOf(Uint8Array.prototype),subarray=proto.subarray;
+ let bitmap,views;
+ try{
+  proto.subarray=function(...args){
+   if(this===bitmap)views++;
+   return subarray.apply(this,args);
+  };
+  for(const topDown of [true,false]){
+   const f=fixture(topDown,Uint8Array,1,undefined,Object.freeze);
+   views=0;bitmap=f.pixels;f.capture([1,-1,4,5]);bitmap=null;
+   assert.equal(views,6);
+   const c=f.poses.current(f.actor);
+   assert.deepEqual([...c.native],Array(54).fill(222));
+   const expected=[];
+   for(let y=-1;y<5;y++)expected.push(...f.background.subarray(f.row(1,y),f.row(1,y)+9));
+   assert.deepEqual([...c.under],expected);
+   f.pixels.fill(0);assert.deepEqual([...c.native],Array(54).fill(222));
+  }
+ }finally{proto.subarray=subarray;}
+});
+
+test('local pose replay creates a private generator only after exhausting the recorded draws',()=>{
+ const f=fixture(true),rect=[0,0,2,2];
+ f.capture(rect);f.capture(rect);
+ const oracle=new NativeRandom(0x5eed1234),overflow=[oracle.next(),oracle.next()];
+ const reseed=NativeRandom.prototype.reseed,seeds=[];
+ try{
+  NativeRandom.prototype.reseed=function(seed){seeds.push(seed);return reseed.call(this,seed);};
+  const live=f.live();
+  f.setDraw(()=>assert.equal(f.world.nextRandom(),123));
+  for(const phase of [1/3,2/3])assert.ok(f.poses.render(f.actor,phase));
+  assert.deepEqual(seeds,[]);
+  f.setDraw(()=>assert.deepEqual([f.world.nextRandom(),f.world.nextRandom(),f.world.nextRandom()],[123,...overflow]));
+  for(const phase of [1/3,2/3])assert.ok(f.poses.render(f.actor,phase));
+  assert.deepEqual(seeds,[0x5eed1234,0x5eed1234]);f.restored(live);
+ }finally{NativeRandom.prototype.reseed=reseed;}
+});
+
 test('delayed local rendering rejects a replaced actor capture even before a new backing publication',()=>{
  const f=fixture(true);
  f.capture([0,0,2,2]);f.capture([1,0,3,2]);
@@ -56,6 +95,16 @@ test('delayed local rendering rejects a replaced actor capture even before a new
  assert.equal(f.poses.render(f.actor,1/2,planes,planned.native),null);
  assert.deepEqual(planes,[]);f.restored(before);
  assert.ok(f.poses.render(f.actor,1/2,planes,current.native));
+});
+
+test('native pose capture rereads a rectangle edited during the draw',()=>{
+ const f=fixture(true,Uint8Array,1,undefined,Object.freeze);
+ f.poses.observe(f.actor,f.ballz,f.frame,bounds([1,-1,4,5]),new Uint8Array(0x134),f.destination);
+ const snapshot=f.poses.snapshots(f.actor).current;
+ snapshot.area={left:4,top:1,width:2,height:2};
+ f.pixels.set([9,8,7,6,5,4],f.row(4,1));f.pixels.set([3,2,1,0,1,2],f.row(4,2));
+ f.poses.drawn(f.actor);
+ assert.deepEqual([...snapshot.native],[9,8,7,6,5,4,3,2,1,0,1,2]);
 });
 
 test('replacing a diagnostic snapshot preserves full clear before its points getter',()=>{
@@ -132,6 +181,28 @@ test('two local subframes scan private ball continuity once and honor later diag
  assert.equal(f.poses.continuous(f.actor),true);
 });
 
+test('successive local continuity checks reuse the shared endpoint views and detect the next position jump',()=>{
+ const f=fixture(true,Uint8Array,67),rect=[0,0,2,2],View=DataView,counts=[];
+ let views=0;
+ f.capture(rect);
+ try{
+  globalThis.DataView=new Proxy(View,{construct(type,args){
+   const view=Reflect.construct(type,args);
+   if(view.byteLength===670||view.byteLength===0x134)views++;
+   return view;
+  }});
+  for(const x of [0,3,28]){
+   new View(f.frame.field544.buffer).setInt16(0,x,true);
+   f.capture(rect);
+   assert.equal(f.poses.continuous(f.actor),x!==28);counts.push(views);
+  }
+  const last=f.poses.snapshots(f.actor).current;
+  new View(last.points.buffer).setInt16(0,3,true);
+  assert.equal(f.poses.continuous(f.actor),true);
+ }finally{globalThis.DataView=View;}
+ assert.deepEqual(counts,[4,6,8]);
+});
+
 test('local continuity rereads a retained point copy from a custom capture source',()=>{
  const f=fixture(true),retained=new Uint8Array(10);
  f.frame.field544.slice=function(){delete this.slice;return retained;};
@@ -191,7 +262,7 @@ test('moving pose extraction skips already identical packed rows',{concurrency:f
  }finally{Uint8Array.prototype.set=set;}
 });
 
-test('moving local pose creates bitmap row views only for rows copied after drawing',{concurrency:false},()=>{
+test('moving local pose copies isolated changed pixels without creating bitmap row views',{concurrency:false},()=>{
  const subarray=Uint8Array.prototype.subarray;
  let source=null,views=0;
  Uint8Array.prototype.subarray=function(...args){
@@ -211,7 +282,7 @@ test('moving local pose creates bitmap row views only for rows copied after draw
     });
     const pose=f.poses.render(f.actor,0.5);source=null;
     assert.deepEqual(pose.pixels,pixels);assert.deepEqual(pose.mask,mask);f.restored(live);
-    assert.equal(views,rows.length,'one post-draw bitmap view per copied row');
+    assert.equal(views,0,'one changed BGR pixel per row needs no temporary view');
    }
   }
  }finally{Uint8Array.prototype.subarray=subarray;}
@@ -240,7 +311,7 @@ test('moving local pose copies only the changed horizontal BGR spans on a privat
    });
    const pose=f.poses.render(f.actor,0.5);recording=false;
    assert.deepEqual(pose.pixels,expected);assert.deepEqual(pose.mask,mask);f.restored(before);
-   assert.deepEqual(writes.get(pose.pixels),[[15,3],[39,9]]);
+   assert.deepEqual(writes.get(pose.pixels),[[39,9]],'only the wider changed span takes a bulk copy');
   }
  }finally{recording=false;Uint8Array.prototype.set=native;}
 });
@@ -339,6 +410,54 @@ test('local pose phases reuse a full Ballz rollback allocation while restoring e
  f.poses.render(f.actor,1/3);assert.notEqual(saved[2],saved[1],'disable releases retained scratch');
 });
 
+test('local pose phases reuse the native surface rollback and release a delegated restore',()=>{
+ const saved=[],f=fixture(false,Uint8Array,1,(_b,_p,_t,surface)=>saved.push(surface));
+ const raw=new Uint8Array(0xac);raw.set(f.destination.raw);f.destination.raw=raw;
+ f.capture([0,0,2,2]);f.capture([1,0,3,2]);
+ let retained;
+ for(const [phase,value] of [[1/3,51],[2/3,87],[1/3,29]]){
+  raw[0xab]=value;
+  f.setDraw(()=>{
+   assert.equal(raw[0xab],0);raw[0xab]=3;
+   if(value===87)raw.set=function(bytes){retained=bytes;Uint8Array.prototype.set.call(this,bytes);};
+  });
+  assert.ok(f.poses.render(f.actor,phase));delete raw.set;
+  assert.equal(raw[0xab],value);
+ }
+ assert.equal(saved[0],saved[1]);assert.equal(saved[1].length,172);
+ assert.equal(retained,saved[1]);assert.notEqual(saved[2],retained);assert.equal(retained[0xab],87);
+});
+
+test('local pose phases reuse private texture rollback bytes and release a delegated restore',()=>{
+ const rows=[],f=fixture(false,Uint8Array,1,(_ballz,_pixels,textures)=>rows.push(textures));
+ const texture=new Uint8Array(32768),table=new Uint8Array(8192);
+ f.ballz.extra={raw:texture};f.world.global663488=table;
+ f.capture([0,0,2,2]);f.capture([1,0,3,2]);
+ const copy=(n,owner)=>rows[n].find(([bytes])=>bytes===owner)[1];
+ let retained;
+ for(const [phase,value] of [[1/3,51],[2/3,87],[1/3,29]]){
+  texture.fill(value);table.fill(value+1);
+  f.setDraw(()=>{
+   assert.equal(texture[0],0);assert.equal(table[0],0);texture.fill(3);table.fill(4);
+   if(value===87)texture.set=function(bytes){retained=bytes;Uint8Array.prototype.set.call(this,bytes);};
+  });
+  f.poses.render(f.actor,phase);delete texture.set;
+  assert.equal(texture.every(b=>b===value),true);assert.equal(table.every(b=>b===value+1),true);
+ }
+ for(const owner of [texture,table]){assert.equal(copy(0,owner),copy(1,owner));assert.notEqual(copy(1,owner),copy(2,owner));}
+ assert.equal(retained,copy(1,texture));assert.equal(retained.every(b=>b===87),true);
+ f.poses.setCapturing(false);f.poses.setCapturing(true);
+ f.capture([0,0,2,2]);f.capture([1,0,3,2]);f.setDraw(()=>{});f.poses.render(f.actor,1/3);
+ assert.notEqual(copy(2,texture),copy(3,texture));
+});
+test('oversize texture rollback sets retain no copies between local pose phases',()=>{
+ const saved=[],f=fixture(false,Uint8Array,1,(_b,_p,textures)=>saved.push(textures));
+ const table=new Uint8Array(1024*1024+1);f.world.global663488=table;
+ f.capture([0,0,2,2]);f.capture([1,0,3,2]);f.poses.render(f.actor,1/3);f.poses.render(f.actor,2/3);
+ const a=saved[0].find(([owner])=>owner===table),b=saved[1].find(([owner])=>owner===table);
+ assert.notEqual(a[1],b[1]);
+});
+
 test('two admitted local pose phases reuse only the private padded-area pixel rollback',()=>{
  const saved=[],f=fixture(false,Uint8Array,1,(_,pixels)=>saved.push(pixels));
  Object.freeze(f.bitmapInfo); // Production describeBitmap returns the same frozen geometry.
@@ -360,7 +479,9 @@ test('two admitted local pose phases reuse only the private padded-area pixel ro
 });
 
 test('nested local draws retain separate in-flight Ballz rollback bytes on failure',()=>{
- const saved=[],pixels=[],f=fixture(true,Uint8Array,1,(b,p)=>{saved.push(b);pixels.push(p);});
+ const saved=[],pixels=[],models=[],f=fixture(true,Uint8Array,1,(b,p,rows)=>{
+  saved.push(b);pixels.push(p);models.push(rows.find(([owner])=>owner===f.model.raw)[1]);
+ });
  Object.freeze(f.bitmapInfo);
  f.ballz.raw=new Uint8Array(0xb220);f.capture([0,0,2,2]);f.capture([1,0,3,2]);
  f.poses.render(f.actor,1/3);f.ballz.raw.fill(17);
@@ -374,6 +495,7 @@ test('nested local draws retain separate in-flight Ballz rollback bytes on failu
  f.poses.render(f.actor,2/3);f.restored(before);
  assert.equal(saved.length,3);assert.equal(saved[0],saved[2]);assert.notEqual(saved[1],saved[2]);
  assert.equal(pixels[0],pixels[2]);assert.notEqual(pixels[1],pixels[2]);
+ assert.equal(models[0],models[2]);assert.notEqual(models[1],models[2]);
 });
 
 test('a replaced bitmap restore method retains its rollback rows across later poses',()=>{

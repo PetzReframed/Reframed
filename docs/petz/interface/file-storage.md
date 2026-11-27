@@ -606,6 +606,14 @@ choosing another picture never changes a stored one. Stored pictures return to
 bitmap in `C:\Uploads` and every photo are kept only as JPEG XL packages and rebuilt
 for the game ([Pictures kept as JPEG XL](#pictures-kept-as-jpeg-xl)).
 
+Select a Picture and Add pictures read the chosen file into JavaScript once. When the original is
+a BMP, the upload uses that same buffer alongside the normalized image. This avoids a second
+file-sized buffer and read for every successful import, up to the 16 MiB selection limit.
+For PNG and JPEG XL inputs whose width is a multiple of four, the converter's 24-bit BMP already
+has exactly the stored layout. Using it directly avoids a 16 MiB RGBA canvas readback and a
+12,582,966-byte second BMP for a 2048 × 2048 picture. Imported BMPs and pictures requiring
+extension of the final column continue through the browser decoder.
+
 At startup the stored files return to their folder before the game starts,
 so an Editor playscene that uses an uploaded bitmap finds it again when the
 Editor reopens it, and an added sound is listed again in Add / Remove Sounds.
@@ -802,6 +810,8 @@ the playscene store and a mod pack's playscene passed their Node tests on the de
 Tests: `tests/petz/browser-container-form.test.mjs`, `tests/petz/test_container_form_writer.py`.
 
 ## Voice Commands Engine
+
+In the Petz desktop app, enabling Voice Commands prepares the selected Vosk or Moonshine engine. The installer includes a file catalog with pinned sources, sizes and SHA-256 digests. The desktop app downloads missing model files on first use and reuses verified files offline. File > Local Files shows both the native downloads and the browser engine cache in its storage total. Deleting the engine removes both copies.
 
 The speech engine of [Voice Commands](menus.md#native-page-menus-go-to-and-options) is not one of the game's files and is not downloaded
 with them. The first time a player turns Voice Commands on, the recognizer worker downloads the Vosk engine, its

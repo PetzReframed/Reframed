@@ -9,6 +9,8 @@ import {createNativeBallzDrawing} from './native-ballz-drawing.js';
 import {createNativeCartesianPoseCache,createNativeCartesianPoseState} from './native-cartesian-pose-cache.js';
 import {createNativeHeapFrameGeometry} from './native-heap-frame-geometry.js';
 import {createNativeSurfaceDibExport} from './native-surface-dib-export.js';
+import {beginPortraitCoverage,bindNativePetPortraitCoverage,watchStackedPortrait,finishStackedPortrait,cancelStackedPortrait} from './native-pet-portrait-coverage.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 
 // XBallz45a960..45ac37, typed catch45ac37..45ac78. Actor supplies the
 // existing shared geometry services; the original receiver is captured Ballz.
@@ -16,7 +18,7 @@ export function createNativeBallzBitmapRendering(world){
  const nil=x=>x===null||x===0,fail=n=>{throw Error(`Native Ballz bitmap rendering requires ${n}.`);},call=(n,...a)=>{if(typeof world[n]!=="function")fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
  const allocate=n=>{const p=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(!nil(p)){nativeRuntimeMemoryFor(p).bytes(p).fill(0);return p;}const e=call('getRawMemoryErrorState');e.parameter=String(n|0);e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native bitmap allocation failed'),{nativeCode:e.code});};
  const surfaces=createNativeWorldRendererSurfaces(world),links=createNativeReferenceLink(world),geometry=createNativeHeapFrameGeometry(world).hostServices,scoped=new Proxy(world,{get(t,k){return geometry[k]??Reflect.get(t,k,t);}});
- function render(actor,ballz,source,sourceRect,destinationRect,color,under,over){
+ function render(actor,ballz,source,sourceRect,destinationRect,color,under,over,captureCoverage=false){
   const heap=nativeRuntimeMemoryFor(ballz),bytes=call('getNativeBallzBitmapStackBytes',actor,0x184);if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==0x184)fail('shared Ballz and exact automatic bytes');
   const raw=heap.registerStackStorage(bytes),v=createNativeHeapRecordViews(heap,raw);v.pointers.add(0xe4);const pose=v.record(0,0x134),src=v.record(0x160,16),dst=v.record(0x170,16),surfaceRect=v.record(0x138,16),overlayRect=v.record(0x150,16);
   let retainedRaw=null,retained=null,surface=null,ownedPose=false;
@@ -39,8 +41,39 @@ export function createNativeBallzBitmapRendering(world){
     surfaceRect.field0=0;surfaceRect.field4=0;surfaceRect.field8=((dst.field8-dst.field0)+32)|0;surfaceRect.fieldc=((dst.fieldc-dst.field4)+32)|0;
     const allocation=allocate(0xac);try{surface=surfaces.constructSurface(allocation);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',allocation);throw e;}
     surfaces.initializeSurface(surface,surfaceRect,24,1,1,1);const y=(-dst.field4)|0,x=(-dst.field0)|0;let table=surface.field0;invokeNativeFramePublicationVirtual(world,surface,table,0x20,x,y);table=surface.field0;invokeNativeFramePublicationVirtual(world,surface,table,0x18,dst,color);
-    overlay(under);if(world.drawNativeBallz459140===undefined)createNativeBallzDrawing(world).draw(actor,ballz,surface,src,pose);else call('drawNativeBallz459140',actor,ballz,surface,src,pose);overlay(over);
+    let finishCoverage=null,beforeStacked;
+    if(captureCoverage&&nil(under)&&nil(over)&&surface.field94&&world.drawNativeBallz459140===undefined){
+     // A clipping effect saves a copy of the backdrop. Its later restore could
+     // reintroduce marker pixels if a stacked draw cancelled capture meanwhile.
+     let stacked=!nil(heap.readPointer(retained,0x18));
+     if(!stacked&&retained.field4>0){
+      const rows=retained.field0,owner=heap.owner(rows),base=heap.bytes(rows).byteOffset-owner.byteOffset;
+      for(let i=0;i<retained.field4&&!stacked;i++)stacked=!nil(heap.readPointer(owner,base+16*i+12));
+     }
+     if(!stacked||!heap.bytes(pose,0xe8,1)[0]){
+      const palettes=[world.global662cd8];
+      world.nativePetPalettes?.around(actor,()=>palettes.push(world.global662cd8));
+      finishCoverage=beginPortraitCoverage(heap.bytes(surface.field94),surface.field1c,surface.field18,dst.field8-dst.field0,dst.fieldc-dst.field4,palettes);
+      if(stacked&&finishCoverage){
+       watchStackedPortrait(surface,()=>{finishCoverage();finishCoverage=null;});
+       beforeStacked=table=>{
+        // Both original ornament classes inherit Alpo Draw 4ac7e0. The
+        // texture decoder checks the reached film and actual frame mode.
+        const kind=nativeAdoptionBallKind(table);
+        if((kind!=='hoop'&&kind!=='fthr')||world.invokeNativeBallzDrawingVirtual!==undefined||
+           world.invokeNativeFramePublicationVirtual!==undefined||world.drawNativeBitmap!==undefined||
+           world.drawNativeBitmapSpriteClipped!==undefined||world.blitNativeBitmapSpriteFrame!==undefined||
+           world.castNativeTextureSpriteSurface!==undefined)cancelStackedPortrait(surface);
+       };
+      }
+     }
+    }
+    try{
+     overlay(under);if(world.drawNativeBallz459140===undefined)createNativeBallzDrawing(world,beforeStacked).draw(actor,ballz,surface,src,pose);else call('drawNativeBallz459140',actor,ballz,surface,src,pose);overlay(over);
+    }finally{if(beforeStacked)finishStackedPortrait(surface);}
+    const coverage=finishCoverage?.();
     var result=world.exportNativeSurfaceDib440a60===undefined?createNativeSurfaceDibExport(world).exportBitmap(surface,dst):call('exportNativeSurfaceDib440a60',surface,dst);
+    if(coverage)bindNativePetPortraitCoverage(result,coverage);
    }catch(e){if(Number.isInteger(e?.nativeCode)){deleteSurface();const code=call('getRawMemoryErrorState').code;call('reportRawMemoryDiagnostic',0x63ac58,0x63fb90,0xd86,code);throw Object.assign(Error('Native Ballz bitmap rendering failed'),{nativeCode:call('getRawMemoryErrorState').code});}throw e;}
    deleteSurface();ownedPose=false;destroyPose();heap.releaseStackStorage(raw);return result;
   }catch(e){if(Number.isInteger(e?.nativeCode)){if(ownedPose)destroyPose(true);heap.releaseStackStorage(raw);}throw e;}

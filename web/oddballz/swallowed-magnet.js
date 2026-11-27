@@ -8,8 +8,10 @@ const word=value=>value<<16>>16;
 const roll=w=>word(w.random.next())%101;
 
 export function oddballzMagneticToyAvailable(w,type){
- const holder=()=>w.resolveSprite(type).holder;
- return holder()===null||(holder()!==w.resolveSprite(1)&&holder()!==w.resolveSprite(3));
+ const owner=w.resolveSprite(type);
+ if(w.legacyCreatureStage&&owner?.type!==type)return false;
+ const holder=()=>w.resolveSprite(type)?.holder,first=owner?.holder;
+ return first!==undefined&&(first===null||(holder()!==w.resolveSprite(1)&&holder()!==w.resolveSprite(3)));
 }
 export function oddballzMagneticCatReach(w){
  const {cat}=w;
@@ -26,7 +28,7 @@ export function tickOddballzSwallowedMagnetField(w){
  const radius=oddballzCreaturePickupDiameter(cat.being,2)/2;
  let active=false;
  for(const type of fieldTargets)for(const target of oddballzOfType(w,type,w.resolveSprite(type))){
-  if(target?.holder!==null)continue;
+  if(target?.holder!==null||(w.legacyCreatureStage&&target.type!==type))continue;
   const dx=target.middle.x-point.x,dy=target.middle.y-point.y;
   const distance=Math.sqrt(Math.fround(dx*dx+dy*dy));
   if(distance===0||distance>=400)continue;

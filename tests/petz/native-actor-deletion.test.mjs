@@ -3,25 +3,23 @@ import {createNativeFamilyRoomLair} from '../../web/petz/native-family-room-lair
 import {createNativePetUtilitySprites} from '../../web/petz/native-pet-utility-sprites.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
+import {authoredChildBinding,originalBreedBinding} from './admitted-breed-fixture.mjs';
 import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
-import {createNativeBreedStartupValues,NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
+import {NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 import {createNativePetConstruction} from '../../web/petz/native-pet-construction.js';
 import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
-const original={skip:!process.env.PETZ_GAME_DIR};
+const bindBreed=process.env.PETZ_VERIFY_RETAIL==='1'?originalBreedBinding:authoredChildBinding;
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={flag2c:0,flag2d:1,field2c8:null};
  const world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>20,getNativeNullSprite:()=>null,getShlGlobals:()=>shell,global66a860:0,global66a85c:[],global66aacc:null,global66ab54:null,global66a820:null,global66a810:{field50:0,field4c:[]},resolveReferenceLinkHead:(p,n)=>p.execution['field'+n.toString(16)]};
  const actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');createNativePetConstruction(actor,world).construct(1);return{heap,world,actor};
 }
-async function table(name){return(await createNativeBreedStartupValues({},readFileSync(join(process.env.PETZ_GAME_DIR,'Resource',name.endsWith('.cat')?'Catz':'Dogz',name)),{})).vtable;}
-test('all29 verified ordinary breeds execute full Pet deletion with borrowed-reference retirement',original,async()=>{
+test('all 29 ordinary breed tables execute full Pet deletion with borrowed-reference retirement',async()=>{
  let count=0;
  for(const row of NATIVE_BREED_STARTUP_EVIDENCE){if(['Bunny.cat','Pig.dog','Sheepdog.dog'].includes(row.name))continue;
-  const captured=await table(row.name),f=fixture(),ref=constructNativeSpriteReference({});ref.fieldc=f.actor;createNativeReferenceLink(f.world).link(ref,f.actor.execution.field4bd8);
+  const {vtable:captured}=await bindBreed(row),f=fixture(),ref=constructNativeSpriteReference({});ref.fieldc=f.actor;createNativeReferenceLink(f.world).link(ref,f.actor.execution.field4bd8);
   // Captured virtual remains authoritative even after the current root changed.
   f.actor.execution.field0={address:123};
   assert.equal(createNativeActorDeletion(f.world).invoke(f.actor,captured,0,1),f.actor);
@@ -29,8 +27,9 @@ test('all29 verified ordinary breeds execute full Pet deletion with borrowed-ref
  }
  assert.equal(count,29);
 });
-test('forged tables and unsupported slots never authorize native deletion',original,async()=>{
- const captured=await table('B+W Shorthair.cat'),actor={};const ops=createNativeActorDeletion({});
+test('forged tables and unsupported slots never authorize native deletion',async()=>{
+ const parent=NATIVE_BREED_STARTUP_EVIDENCE.find(row=>row.name==='B+W Shorthair.cat');
+ const {vtable:captured}=await bindBreed(parent),actor={};const ops=createNativeActorDeletion({});
  assert.throws(()=>ops.invoke(actor,{...captured},0,1),/recovered captured table/);
  assert.throws(()=>ops.invoke(actor,captured,8,1),/recovered captured table/);
  assert.throws(()=>createNativeActorDeletion({invokeUnknownNativeActorDeletionVirtual:()=>Promise.resolve()}).invoke(actor,{},0,1),/synchronous/);

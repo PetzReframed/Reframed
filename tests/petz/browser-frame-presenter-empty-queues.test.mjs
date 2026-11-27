@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases} from '../../web/petz/browser-frame-motion.js';
 import {createBrowserFrameProducer,carryBrowserFrameOverlays} from '../../web/petz/browser-frame-producer.js';
+import {createBrowserNameTagFrames} from '../../web/petz/browser-name-tag-frames.js';
 import {createBrowserFrameGpu} from '../../web/petz/browser-frame-gpu.js';
 import {browserFramePhaseRate} from '../../web/shared/browser-game-speed.js';
 import {browserBallzPoseWorkerAllowed,createBrowserBallzPoseWorker,createBrowserBallzPoseLink} from '../../web/petz/browser-ballz-pose-link.js';
@@ -10,12 +11,12 @@ import {browserBallzPoseWorkerAllowed,createBrowserBallzPoseWorker,createBrowser
 // Run the complete factory with its real dependencies and observe its private
 // queues and transfer result without replacing presentation or scheduling.
 const source=readFileSync(new URL('../../web/petz/browser-frame-display.js',import.meta.url),'utf8');
-const start=source.indexOf('export function createBrowserFrameDisplay');
-assert.ok(start>=0);
+const moduleBody=source.replace(/^import .+;$/gm,'');
+
 const marker='return api;';
 assert.equal(source.split(marker).length,2);
-const body=source.slice(start).replace('export function','function').replace(marker,'observeQueues(waiters,()=>overlays,takeDirectRecords);'+marker);
-const dependencies={composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases,createBrowserFrameProducer,carryBrowserFrameOverlays,createBrowserFrameGpu,browserFramePhaseRate,browserBallzPoseWorkerAllowed,createBrowserBallzPoseWorker,createBrowserBallzPoseLink};
+const body=moduleBody.replace('export function','function').replace(marker,'observeQueues(waiters,()=>overlays,takeDirectRecords);'+marker);
+const dependencies={createBrowserNameTagFrames,composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases,createBrowserFrameProducer,carryBrowserFrameOverlays,createBrowserFrameGpu,browserFramePhaseRate,browserBallzPoseWorkerAllowed,createBrowserBallzPoseWorker,createBrowserBallzPoseLink};
 const factory=new Function(...Object.keys(dependencies),'queueMicrotask','observeQueues',body+';return (view,options)=>createBrowserFrameDisplay(view,options,createBrowserFrameProducer);');
 
 function fixture(scheduleMicrotask=queueMicrotask){
@@ -325,6 +326,13 @@ test('two distinct overlay placements reuse the incoming batch and retain older 
  const placement=(element,seq)=>({element,seq,styles:[],dx:4,dy:0});
  const previous=[placement(first,2),placement(second,3)];
  const next=[placement(first,4),placement(second,5)];
+ const resting={...next[0],dx:0};
+ const carrying=[resting,next[1]];
+ const settled=carryBrowserFrameOverlays(carrying,null);
+ assert.equal(settled[0],resting);
+ assert.deepEqual(settled[1],{...next[1],dx:0});
+ assert.equal(carrying[1].dx,4);
+ assert.equal(carryBrowserFrameOverlays(settled,[]),settled);
  assert.equal(carryBrowserFrameOverlays(null,next),next);
  assert.equal(carryBrowserFrameOverlays(previous,next),next);
  const stale=[placement(first,1),next[1]];
