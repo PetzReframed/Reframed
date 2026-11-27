@@ -7,7 +7,7 @@
   body { margin: 0 }
   .scene { width: 320px; touch-action: none }
   .scene svg { display: block; width: 320px; height: 160px }
-  .scene label { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px }
+  .scene input[data-nursery-window] { width: 44px; height: 44px; margin: 0 }
 </style>
 <div class="scene">
   <!-- authored backdrop -->
@@ -37,8 +37,8 @@
     <use id="room-entry-pose" href="#entry-reference-0" transform="translate(60 110)"
          data-floor-cell="320" data-room-floors="100"/>
   </svg>
-  <label><input type="checkbox" data-nursery-window="NURSERY_L_WIND"> Left window</label>
-  <label><input type="checkbox" data-nursery-window="NURSERY_R_WIND"> Right window</label>
+  <input type="checkbox" aria-label="Left window" data-nursery-window="NURSERY_L_WIND">
+  <input type="checkbox" aria-label="Right window" data-nursery-window="NURSERY_R_WIND">
   <button id="spin-mobile">Spin the mobile</button>
   <button id="choose-picture-19" data-picture-frame="-19">Choose a picture</button>
   <canvas hidden id="chosen-picture-19" width="15" height="15" data-storage-key="babyz:Nursery:picture:red-19" data-mat="#345678" data-border="#abcdef"></canvas>

@@ -86,11 +86,21 @@ def open_nursery_with_backdrop(page, url):
 
 def check_input(browser, url, touch):
     from playwright.sync_api import expect
-    context = browser.new_context(viewport={"width": 360, "height": 360}, has_touch=touch)
+    context = browser.new_context(viewport={"width": 360, "height": 360}, has_touch=touch, is_mobile=touch)
     try:
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
+        if touch:
+            page.add_init_script("""
+              window.inputTrace = [];
+              for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture', 'click', 'change']) {
+                document.addEventListener(type, e => window.inputTrace.push([
+                  type, e.clientX, e.clientY, e.target.tagName, e.target.id,
+                  e.target.dataset.nurseryWindow, e.target.checked, e.target.disabled
+                ]), true);
+              }
+            """)
         backdrop = open_nursery_with_backdrop(page, url)
         pixels = backdrop.evaluate("""img => {
           const canvas = document.createElement('canvas');
@@ -138,7 +148,7 @@ def check_input(browser, url, touch):
         window = right if touch else left
         other = left if touch else right
         if touch:
-            page.get_by_text("Right window", exact=True).tap()
+            window.tap()
         else:
             window.press("Space")
         expect(window).to_be_checked()
@@ -146,7 +156,7 @@ def check_input(browser, url, touch):
         expect(window).to_be_checked()
         expect(other).not_to_be_checked()
         if touch:
-            page.get_by_text("Right window", exact=True).tap()
+            window.tap()
         else:
             window.press("Space")
         expect(window).not_to_be_checked()
@@ -156,6 +166,11 @@ def check_input(browser, url, touch):
         if not touch:
             check_renamed_download(page)
         assert not errors, errors
+    except Exception:
+        if touch:
+            print(page.evaluate("""() => ({events: window.inputTrace, scale: visualViewport.scale,
+              offset: [visualViewport.offsetLeft, visualViewport.offsetTop], scroll: [scrollX, scrollY]})"""))
+        raise
     finally:
         context.close()
 

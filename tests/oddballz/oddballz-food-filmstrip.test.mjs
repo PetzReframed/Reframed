@@ -73,16 +73,17 @@ test('Incubator refuses an empty slot or a second egg with one sound on the pres
 test('starter Shelf presses explain unavailable toys without resolving them and post the Switch order command',()=>{
  const slots=Array.from({length:25},(_,i)=>({left:50*i,right:50*i+40,top:10,bottom:30}));
  const shelf={field7f73:0,buttonFrameOffsets:new Int16Array(13),contents:{slots,buttons:slots.map(()=>({left:-20,right:-10,top:-20,bottom:-10}))}};
- const shell=createOddballzShell({width:800,height:100}),tips=[],toy={holder:shelf};
+ const shell=createOddballzShell({width:800,height:100}),tips=[];
+ const toys=new Map([16,19].map(type=>[type,{type,holder:shelf}]));
  const w={retail:false,shell,shelf,crate:{out:[]},held:0,textTips:{field7f73:1,showTip:id=>tips.push(id)},
-  resolveSprite(type){assert.ok([16,19].includes(type),'starter tried to resolve unavailable owner '+type);return toy;}};
+  resolveSprite(type){assert.ok(toys.has(type),'starter tried to resolve unavailable owner '+type);return toys.get(type);}};
  function sample(i,now=1,previous=0){
   shell.x[0]=slots[i].left+20;shell.y[0]=20;shell.left[0]=now;shell.left[1]=previous;
   pointOddballzShelfButtons(w);
  }
  const expected=[9020,9035,9038,9026,9040,9046,9039,9042,9037,9030,9036,9041,9041];
  for(let i=0;i<expected.length;i++){shell.field4=0;sample(i);assert.equal(tips.length,i+1);assert.equal(tips.at(-1),expected[i]);assert.equal(shell.field4,i===10?18:0);}
- tips.length=0;toy.holder=null;sample(0);sample(3);
+ tips.length=0;for(const toy of toys.values())toy.holder=null;sample(0);sample(3);
  sample(10,1,1);sample(10,0,1);w.held=1;sample(10);w.held=0;w.textTips.field7f73=0;sample(10);
  assert.deepEqual(tips,[]);assert.equal(shell.field4,0);
 });

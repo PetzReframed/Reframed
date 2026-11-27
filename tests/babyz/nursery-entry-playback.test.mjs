@@ -21,6 +21,43 @@ test("Nursery gaze control centers every frame and restores its own initial eye 
   assert.deepEqual(positions(), [["3", "-1"], ["-10", "9"]]);
 });
 
+test("Nursery windows activate once for a stationary touch and ignore interrupted gestures", () => {
+  let clicks = 0;
+  const control = {
+    dataset: {nurseryWindow: "NURSERY_R_WIND"}, click() { clicks++; },
+    addEventListener(type, handler) { this[type] = handler; },
+  };
+  const doc = {
+    querySelectorAll: () => [control], elementFromPoint: () => control,
+    addEventListener(type, handler) { this[type] = handler; },
+  };
+  restoreNurseryWindows(doc, () => ({getItem: () => null}));
+  const point = {identifier: 1, clientX: 20, clientY: 20};
+  const start = () => doc.touchstart({target: control, touches: [point]});
+  function end() {
+    const event = {touches: [], changedTouches: [point], cancelable: true,
+      preventDefault() { this.defaultPrevented = true; }};
+    control.touchend(event);
+    return Boolean(event.defaultPrevented);
+  }
+  start();
+  assert.equal(end(), true);
+  assert.equal(end(), false);
+  start();
+  control.touchmove({touches: [{...point, clientX: 40}]});
+  assert.equal(end(), false);
+  start();
+  control.touchcancel();
+  assert.equal(end(), false);
+  start();
+  doc.touchstart({target: {}, touches: [point, {...point, identifier: 2}]});
+  assert.equal(end(), false);
+  start();
+  control.disabled = true;
+  assert.equal(end(), false);
+  assert.equal(clicks, 1);
+});
+
 test("Nursery windows restore independently and remain usable when storage is blocked", () => {
   const values = new Map();
   const storage = {getItem: key => values.get(key), setItem: (key, value) => values.set(key, value)};
@@ -30,7 +67,7 @@ test("Nursery windows restore independently and remain usable when storage is bl
       addEventListener(type, handler) { this[type] = handler; },
     }));
     if (importedLeft !== undefined) windows[0].dataset.importedWindow = importedLeft;
-    restoreNurseryWindows({querySelectorAll: () => windows}, getStorage);
+    restoreNurseryWindows({querySelectorAll: () => windows, addEventListener() {}}, getStorage);
     return windows;
   }
   const first = enter(() => storage);
